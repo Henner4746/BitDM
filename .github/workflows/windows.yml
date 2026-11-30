@@ -17,6 +17,9 @@ name: Windows
 on:
   push:
     tags: ['v*']
+  # Ein PR, der diesen Workflow aendert, baut einmal zur Probe (nur `bauen`).
+  pull_request:
+    paths: ['.github/workflows/windows.yml']
   workflow_dispatch:
 
 permissions:
