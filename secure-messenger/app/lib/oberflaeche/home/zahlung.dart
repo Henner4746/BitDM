@@ -243,7 +243,11 @@ extension _Zahlung on _HomeState {
           Text(
               abgelaufen
                   ? t('payExpired')
-                  : t('payValidUntil').replaceFirst('{t}', zeitVon(rechnung.ablauf)),
+                  : t('payValidUntil').replaceFirst(
+                      '{t}',
+                      rechnung.ablauf.toLocal().year == DateTime.now().year
+                          ? zeitVon(rechnung.ablauf)
+                          : '${zeitVon(rechnung.ablauf)} ${rechnung.ablauf.toLocal().year}'),
               style: mono(size: 10, color: abgelaufen ? p.tintInk : p.dim)),
         ],
         const SizedBox(height: 8),
@@ -275,6 +279,12 @@ extension _Zahlung on _HomeState {
 
   /// Die Rueckfrage vor dem Bezahlen: Absender, GANZE Adresse, Betrag.
   Future<void> _bestaetigeZahlung(String cid, Message m, Zahlungsanfrage z) async {
+    // Die Karte rechnet den Ablauf nur beim Zeichnen; ein offener Chat kann
+    // laenger stehen als eine Rechnung gilt.
+    if (z.rechnung?.abgelaufen(DateTime.now()) ?? false) {
+      _hinweis(t('payExpired'));
+      return;
+    }
     final von = _zahlungVon(cid, m);
     final betrag = z.betragText;
     Widget zeile(String titel, Widget inhalt) => Padding(
@@ -349,6 +359,10 @@ extension _Zahlung on _HomeState {
       ),
     );
     if (ja != true || !mounted) return;
+    if (z.rechnung?.abgelaufen(DateTime.now()) ?? false) {
+      _hinweis(t('payExpired'));
+      return;
+    }
     final link = z.bezahlLink;
     final geoeffnet = await (st.walletAttrappe ?? _oeffneWalletApp)(link);
     if (!geoeffnet && mounted) await _keineWallet(z);
@@ -357,6 +371,11 @@ extension _Zahlung on _HomeState {
   /// Gibt den Link an das System. Nur [LaunchMode.externalApplication]: die
   /// Wallet soll als eigene App aufgehen, nicht in einer Ansicht in BitDM.
   static Future<bool> _oeffneWalletApp(Uri link) async {
+    // AM RECHNER SAGT launchUrl NICHT DIE WAHRHEIT: xdg-open (Linux) und
+    // ShellExecute (Windows) nehmen jedes Schema an und melden Erfolg, auch
+    // wenn keine App es oeffnet (Nachweislauf 30.11.2026 unter Linux). Also
+    // vorher fragen, ob das System einen Zustaendigen kennt.
+    if (!kIsWeb && !await _hatZustaendigen(link.scheme)) return false;
     try {
       return await launchUrl(link, mode: LaunchMode.externalApplication);
     } on Object {
@@ -364,6 +383,27 @@ extension _Zahlung on _HomeState {
       // je nach Plattform false oder eine Ausnahme. Fuer den Nutzer dasselbe.
       return false;
     }
+  }
+
+  /// Ob das System eine App fuer [schema] kennt. Android meldet das selbst
+  /// ehrlich (false aus launchUrl); hier geht es um Linux und Windows. Im
+  /// Zweifel (Werkzeug fehlt) true: dann entscheidet launchUrl.
+  static Future<bool> _hatZustaendigen(String schema) async {
+    try {
+      if (Platform.isLinux) {
+        final r = await Process.run(
+            'xdg-mime', ['query', 'default', 'x-scheme-handler/$schema']);
+        if (r.exitCode != 0) return true;
+        return '${r.stdout}'.trim().isNotEmpty;
+      }
+      if (Platform.isWindows) {
+        final r = await Process.run('reg', ['query', 'HKCR\\$schema', '/v', 'URL Protocol']);
+        return r.exitCode == 0;
+      }
+    } on Object {
+      return true;
+    }
+    return true;
   }
 
   Future<void> _keineWallet(Zahlungsanfrage z) => showDialog<void>(

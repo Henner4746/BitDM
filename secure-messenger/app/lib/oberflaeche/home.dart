@@ -6,7 +6,7 @@
 // (part) in home/*.dart.
 
 import 'dart:async';
-import 'dart:io' show File;
+import 'dart:io' show File, Platform, Process;
 import 'package:flutter/foundation.dart'
     show kDebugMode, kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart' hide ConnectionState;
