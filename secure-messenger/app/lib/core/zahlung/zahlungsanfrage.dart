@@ -280,7 +280,8 @@ class LightningRechnung {
 /// vielleicht schon mit dem Absender abgeglichen. Der Kern nimmt
 /// Bearbeitungen deshalb nur fuer MessageKind.text an.
 class Zahlungsanfrage {
-  const Zahlungsanfrage._(this.waehrung, this.ziel, this.betrag, this.notiz);
+  const Zahlungsanfrage._(this.waehrung, this.ziel, this.betrag, this.notiz,
+      [this.testnetz]);
 
   final Waehrung waehrung;
 
@@ -295,6 +296,16 @@ class Zahlungsanfrage {
 
   /// Eine kurze Notiz, bereinigt — oder null.
   final String? notiz;
+
+  /// Nur Bitcoin: ein TESTNETZ ('test', 'signet', 'regtest') — oder null
+  /// (Mainnet). Steht als `t` im Format und nur, wenn der Absender es
+  /// ausdruecklich so gemeint hat (Anfrage aus der eingebauten Wallet in
+  /// einem Testnetz). Ohne `t` wird jede Testadresse abgewiesen wie bisher;
+  /// eine App ohne diese Kennung (Fassung mit nur Stufe 1/2) zeigt sie als
+  /// Text, weil sie die Adresse nicht annimmt. Die Karte warnt gross.
+  final String? testnetz;
+
+  static const testnetze = {'test', 'signet', 'regtest'};
 
   /// Die Fassung des Formats in `v`.
   static const int fassung = 1;
@@ -317,7 +328,12 @@ class Zahlungsanfrage {
     String betragEingabe = '',
     String notizEingabe = '',
     DateTime? jetzt,
+    String? testnetz,
   }) {
+    if (testnetz != null &&
+        (waehrung != Waehrung.bitcoin || !testnetze.contains(testnetz))) {
+      throw ArgumentError.value(testnetz, 'testnetz');
+    }
     ZahlungsPruefung fehler(ZahlungsFehler f, [Waehrung? erkannt]) =>
         ZahlungsPruefung._(null, f, erkannt);
 
@@ -357,7 +373,7 @@ class Zahlungsanfrage {
     }
 
     final erkannt = erkenne(ziel);
-    final geprueft = _pruefeZiel(waehrung, ziel);
+    final geprueft = _pruefeZiel(waehrung, ziel, testnetz);
     if (geprueft.fehler != null) {
       // Eine einwandfreie Adresse der FALSCHEN Waehrung sagt das so — und
       // nicht "unbekanntes Format", als waere sie kaputt.
@@ -392,8 +408,8 @@ class Zahlungsanfrage {
       return fehler(ZahlungsFehler.notiz, erkannt);
     }
     return ZahlungsPruefung._(
-      Zahlungsanfrage._(
-          waehrung, geprueft.ziel!, betragSauber, notiz.isEmpty ? null : notiz),
+      Zahlungsanfrage._(waehrung, geprueft.ziel!, betragSauber,
+          notiz.isEmpty ? null : notiz, testnetz),
       null,
       erkannt,
     );
@@ -430,9 +446,11 @@ class Zahlungsanfrage {
 
   /// Prueft ein schon bereinigtes Ziel. Liefert die kanonische Schreibweise.
   static ({String? ziel, ZahlungsFehler? fehler}) _pruefeZiel(
-      Waehrung w, String s) {
+      Waehrung w, String s, [String? testnetz]) {
     return switch (w) {
-      Waehrung.bitcoin => _pruefeBitcoin(s),
+      Waehrung.bitcoin => testnetz == null
+          ? _pruefeBitcoin(s)
+          : _pruefeBitcoinTest(s, testnetz),
       Waehrung.lightning => _pruefeLightning(s),
       Waehrung.monero => _pruefeMonero(s),
     };
@@ -475,6 +493,34 @@ class Zahlungsanfrage {
       0x6f || 0xc4 => _nein(ZahlungsFehler.testnetz), // m…/n…, 2…
       _ => _nein(ZahlungsFehler.unbekannt),
     };
+  }
+
+  /// Wie [_pruefeBitcoin], aber NUR Adressen des Testnetzes [netz]; eine
+  /// Mainnet-Adresse ist hier ein Fehler (sonst zahlte jemand echtes Geld
+  /// auf eine Anfrage, die "Testnetz" sagt).
+  static ({String? ziel, ZahlungsFehler? fehler}) _pruefeBitcoinTest(
+      String s, String netz) {
+    final hrp = netz == 'regtest' ? 'bcrt' : 'tb';
+    final k = s.toLowerCase();
+    if (k.startsWith('${hrp}1')) {
+      final t = bech32Lesen(s);
+      if (t == null) return _nein(ZahlungsFehler.pruefsumme);
+      if (t.hrp != hrp || t.woerter.isEmpty) return _nein(ZahlungsFehler.unbekannt);
+      final p = bitsUmpacken(t.woerter.sublist(1), 5, 8);
+      final v = t.woerter.first;
+      final taugt = p != null &&
+          ((v == 0 && t.art == Bech32Art.bech32 && (p.length == 20 || p.length == 32)) ||
+              (v == 1 && t.art == Bech32Art.bech32m && p.length == 32));
+      return taugt ? (ziel: k, fehler: null) : _nein(ZahlungsFehler.unbekannt);
+    }
+    if (netz != 'regtest' && _base58Form.hasMatch(s) && s.length >= 25 && s.length <= 35) {
+      final roh = base58CheckLesen(s);
+      if (roh == null) return _nein(ZahlungsFehler.pruefsumme);
+      if (roh.length == 21 && (roh[0] == 0x6f || roh[0] == 0xc4)) {
+        return (ziel: s, fehler: null);
+      }
+    }
+    return _nein(ZahlungsFehler.unbekannt);
   }
 
   static ({String? ziel, ZahlungsFehler? fehler}) _pruefeLightning(String s) {
@@ -557,6 +603,7 @@ class Zahlungsanfrage {
         'a': ziel,
         if (betrag != null) 'b': betrag,
         if (notiz != null) 'n': notiz,
+        if (testnetz != null) 't': testnetz,
       });
 
   /// Liest eine Zahlungsanfrage von draussen (Feld `z`) oder aus der eigenen
@@ -583,7 +630,11 @@ class Zahlungsanfrage {
     final b = j['b'];
     final n = j['n'];
     if (w == null || a is! String) return null;
-    final geprueft = _pruefeZiel(w, a);
+    final t = j['t'];
+    if (t != null && (w != Waehrung.bitcoin || t is! String || !testnetze.contains(t))) {
+      return null;
+    }
+    final geprueft = _pruefeZiel(w, a, t as String?);
     if (geprueft.fehler != null || geprueft.ziel != a) return null;
     String? betrag;
     if (b != null) {
@@ -598,7 +649,7 @@ class Zahlungsanfrage {
       if (notiz.runes.length > maxNotiz) return null;
       if (notiz.isEmpty) notiz = null;
     }
-    return Zahlungsanfrage._(w, a, betrag, notiz);
+    return Zahlungsanfrage._(w, a, betrag, notiz, t);
   }
 
   /// Die Lightning-Rechnung, bei Lightning.
@@ -673,6 +724,7 @@ class Zahlungsanfrage {
   String alsKlartext() {
     final zeilen = <String>[
       'Zahlungsanfrage / Payment request',
+      if (testnetz != null) 'TESTNETZ $testnetz, kein echtes Geld / TESTNET, not real money',
       [waehrung.anzeigename, ?betragText].join(' · '),
       ?notiz,
       '`$bezahlLink`',

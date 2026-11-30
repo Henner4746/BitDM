@@ -15,11 +15,13 @@ import 'dart:typed_data';
 
 import 'models.dart';
 import 'zahlung/zahlungsanfrage.dart';
+import 'zahlung/zahlungsbeleg.dart';
 
 export 'models.dart';
 export 'errors.dart';
 export 'zahlung/zahlungsanfrage.dart'
     show Zahlungsanfrage, Waehrung, ZahlungsFehler, ZahlungsPruefung, LightningRechnung;
+export 'zahlung/zahlungsbeleg.dart' show Zahlungsbeleg;
 export 'store/sicherung.dart' show SicherungPasstNichtException;
 export 'anhang/ruhe_datei.dart' show RuheDateiKaputt, RuheDateiZuGross;
 
@@ -212,6 +214,11 @@ abstract class MessengerCore {
   /// BitDM verwahrt dabei nichts und fragt nichts ab — es schickt nur die
   /// Angaben, die der Nutzer eingegeben hat.
   Future<Message> sendeZahlungsanfrage(String contactId, Zahlungsanfrage anfrage,
+      {String? antwortAuf});
+
+  /// Schickt einen Zahlungsbeleg (txid, Betrag, Adresse) — nach einer Zahlung
+  /// aus der eingebauten Wallet.
+  Future<Message> sendeZahlungsbeleg(String contactId, Zahlungsbeleg beleg,
       {String? antwortAuf});
 
   /// Gibt die eigene Stimme ab; leer zieht sie zurueck.

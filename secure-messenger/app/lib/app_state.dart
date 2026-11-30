@@ -45,6 +45,12 @@ import 'core/real_messenger_core.dart';
 import 'core/sprache.dart';
 import 'core/net/netzweg.dart';
 import 'core/verbindungstest.dart';
+import 'core/crypto/bip39.dart';
+import 'core/wallet/adresse.dart';
+import 'core/wallet/esplora.dart';
+import 'core/wallet/transaktion.dart';
+import 'core/wallet/wallet.dart';
+import 'core/wallet/wallet_ablage.dart';
 import 'data.dart' show shortId;
 import 'fassung.dart';
 
@@ -791,6 +797,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _nachIdentitaet() async {
+    unawaited(ladeWallet());
     meineAdresse = core.myId;
     await _ladeEinstellungen();
     await raeumeAbgelaufeneWeg();
@@ -1304,6 +1311,10 @@ class AppState extends ChangeNotifier {
     _abos.clear();
 
     tresor?.sperre();
+    // Die Wallet-Schluessel liegen nicht im Tresor, aber auch sie gehoeren
+    // nicht in den Speicher einer gesperrten App (vgl. SEC-M5).
+    wallet = null;
+    walletStand = null;
     // GESPERRT AB HIER, nicht erst nach dem Schliessen der Datenbank. Seit
     // die App auch im Hintergrund sperrt, kann sie zurueckkommen, waehrend
     // `core.lock()` noch laeuft — und `vordergrund(true)` raeumte dann
@@ -2094,6 +2105,141 @@ class AppState extends ChangeNotifier {
     final von = gruppeZu(chatId) != null ? m.senderId : chatId;
     final k = kontakte.where((c) => c.id == von).firstOrNull;
     return k?.state == ContactState.active;
+  }
+
+  // ══════════════════════════════════ Eingebaute Wallet (experimentell)
+  //
+  // lib/core/wallet/. Aus, bis jemand sie auf der Wallet-Seite anlegt. Im
+  // Browser gar nicht (dart:io, und localStorage waere kein Ort fuer Geld).
+
+  WalletAblage walletAblage = GeraeteWalletAblage();
+
+  /// NUR FUER TESTS: ein Esplora ohne Netz.
+  EsploraZugangFabrik? walletZugang;
+
+  Wallet? wallet;
+  WalletStand? walletStand;
+  String? walletFehler;
+  bool walletLaedt = false;
+
+  bool get walletMoeglich => !kIsWeb;
+
+  /// Laedt die Wallet aus dem Speicher (nach dem Start und dem Entsperren).
+  Future<void> ladeWallet() async {
+    if (!walletMoeglich || wallet != null) return;
+    try {
+      final d = WalletDaten.lies(await walletAblage.lies());
+      if (d == null) return;
+      wallet = await Wallet.aus(d, zugang: walletZugang?.call(d), torAn: () => einstellungen.tor);
+      notifyListeners();
+    } on Object catch (e) {
+      walletFehler = '$e';
+    }
+  }
+
+  /// Legt eine neue Wallet an und liefert ihre Woerter — EINMAL zum
+  /// Aufschreiben. Sie entstehen aus eigenem Zufall, nicht aus der Identitaet.
+  Future<List<String>> legeWalletAn(BitcoinNetz netz, {String? esplora}) async {
+    final woerter = Wallet.neueWoerter();
+    await _setzeWallet(WalletDaten(
+        woerter: woerter, netz: netz, esplora: esplora ?? netz.esploraVorgabe));
+    return woerter;
+  }
+
+  /// Spielt eine Wallet aus [text] ein. Fehler als Schluessel fuer data.dart.
+  Future<String?> spieleWalletEin(String text, BitcoinNetz netz, {String? esplora}) async {
+    final woerter = text.trim().toLowerCase().split(RegExp(r'[\s,]+'))
+      ..removeWhere((w) => w.isEmpty);
+    if (!Bip39.validate(woerter)) return 'walletWoerterFalsch';
+    // NICHT DIE WOERTER DER IDENTITAET. Verglichen wird nur hier, nichts
+    // davon wird angezeigt oder gespeichert.
+    try {
+      final eigene = await core.getRecoveryPhrase();
+      if (eigene.join(' ') == woerter.join(' ')) return 'walletIdentitaetsWoerter';
+    } on Object {
+      // Keine Identitaet: dann kann es auch keine Verwechslung geben.
+    }
+    await _setzeWallet(WalletDaten(
+        woerter: woerter, netz: netz, esplora: esplora ?? netz.esploraVorgabe));
+    return null;
+  }
+
+  Future<void> _setzeWallet(WalletDaten d) async {
+    if (!esploraUrlTaugt(d.esplora)) throw ArgumentError.value(d.esplora, 'esplora');
+    await walletAblage.schreibe(d.alsJson());
+    wallet = await Wallet.aus(d, zugang: walletZugang?.call(d), torAn: () => einstellungen.tor);
+    walletStand = null;
+    walletFehler = null;
+    notifyListeners();
+  }
+
+  /// Anderer Esplora-Server, dasselbe Netz.
+  Future<void> setzeWalletServer(String url) async {
+    final w = wallet;
+    if (w == null) return;
+    await _setzeWallet(w.daten.mit(esplora: url.trim()));
+  }
+
+  /// Die Woerter der Wallet (fuer "Woerter zeigen", nach frischer Anmeldung).
+  List<String>? get walletWoerter => wallet?.daten.woerter;
+
+  Future<void> loescheWallet() async {
+    await walletAblage.loesche();
+    wallet = null;
+    walletStand = null;
+    notifyListeners();
+  }
+
+  Future<void> aktualisiereWallet() async {
+    final w = wallet;
+    if (w == null || walletLaedt) return;
+    walletLaedt = true;
+    walletFehler = null;
+    notifyListeners();
+    try {
+      walletStand = await w.aktualisiere();
+    } on TorGesperrt {
+      walletFehler = 'tor';
+    } on Object catch (e) {
+      walletFehler = '$e';
+    } finally {
+      walletLaedt = false;
+      notifyListeners();
+    }
+  }
+
+  /// Das Testnetz der Wallet als Code fuer Anfragen und Belege (null = Mainnet).
+  String? get walletTestnetz {
+    final n = wallet?.netz;
+    return n == null || n.echtesGeld ? null : n.code;
+  }
+
+  /// Ob die eingebaute Wallet [z] bezahlen kann: Bitcoin, dasselbe Netz.
+  bool walletKannZahlen(Zahlungsanfrage z) =>
+      wallet != null && z.waehrung == Waehrung.bitcoin && z.testnetz == walletTestnetz;
+
+  /// Schickt [zahlung] ins Netz und, wenn [chatId] gesetzt ist, den Beleg in
+  /// den Chat (Stufe 4). Liefert die txid.
+  Future<String> sendeAusWallet(GebauteZahlung zahlung,
+      {String? chatId, String? zielAdresse, String? anfrageId}) async {
+    final w = wallet!;
+    final txid = await w.sende(zahlung);
+    walletStand = w.stand;
+    if (chatId != null && zielAdresse != null) {
+      final beleg = Zahlungsbeleg.baue(
+          adresse: zielAdresse,
+          sat: zahlung.betrag,
+          txid: txid,
+          testnetz: walletTestnetz,
+          anfrage: anfrageId);
+      if (beleg != null) {
+        final m = await core.sendeZahlungsbeleg(chatId, beleg, antwortAuf: anfrageId);
+        _haengeEigeneAn(chatId, m);
+      }
+    }
+    unawaited(aktualisiereWallet());
+    notifyListeners();
+    return txid;
   }
 
   /// NUR FUER TESTS: statt die Wallet-App zu oeffnen. Liefert, ob eine App
@@ -3089,6 +3235,21 @@ class AppState extends ChangeNotifier {
     // war. Doppelt geloescht schadet nicht.
     await tresor?.delete();
     faktoren = const [];
+    // DIE WALLET GEHT MIT. Ohne aufgeschriebene Wallet-Woerter ist ihr Geld
+    // danach weg; das sagt die Wallet-Seite beim Anlegen.
+    // OHNE DARAUF ZU WARTEN: ein Schluesselspeicher, der nicht antwortet,
+    // darf das Loeschen der Identitaet nicht aufhalten (im Widget-Test
+    // antwortet der Kanal nie; fernloeschung_ui_test.dart blieb sonst
+    // stehen). Das Loeschen selbst laeuft weiter.
+    // Kurz warten (ein beendeter Prozess liesse den Eintrag sonst stehen),
+    // aber nie lange (im Widget-Test antwortet der Kanal gar nicht).
+    try {
+      await walletAblage.loesche().timeout(const Duration(milliseconds: 300));
+    } on Object {
+      // Weiter; das Loeschen laeuft im Hintergrund zu Ende.
+    }
+    wallet = null;
+    walletStand = null;
 
     hatIdentitaet = false;
     // Nach dem Loeschen gibt es nichts mehr, das gesperrt sein koennte — auch

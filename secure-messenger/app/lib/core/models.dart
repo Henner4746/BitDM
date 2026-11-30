@@ -41,6 +41,10 @@ enum MessageKind {
   /// Sicherung sie als Text mit der lesbaren Fassung (ChatRepository
   /// sicherungsInhalt) und legt die Daten daneben.
   zahlung,
+
+  /// Ein Zahlungsbeleg (Zahlungsbeleg.alsJson). Dieselben Regeln wie bei
+  /// [zahlung]: kein neues Schema, in der Sicherung als Text.
+  zahlungsbeleg,
 }
 
 /// Eine Umfrage: Frage, zwei bis zehn Antworten, Einzel- oder Mehrfachwahl.

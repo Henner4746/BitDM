@@ -25,6 +25,7 @@ import 'dart:typed_data';
 
 import '../crypto/address.dart';
 import '../zahlung/zahlungsanfrage.dart';
+import '../zahlung/zahlungsbeleg.dart';
 
 class PayloadFormatException implements Exception {
   final String grund;
@@ -272,6 +273,11 @@ class Payload {
   /// dieser Fassung, sonst null — dann bleibt es eine Textnachricht.
   final String? zahlung;
 
+  /// `zb`: ein Zahlungsbeleg (lib/core/zahlung/zahlungsbeleg.dart), nur bei
+  /// [PayloadKind.text]. Eigenes Feld, damit eine App, die nur Anfragen
+  /// kennt, ihn nie fuer eine Anfrage haelt. Beim Lesen geprueft.
+  final String? beleg;
+
   Payload({
     required this.kind,
     required this.messageId,
@@ -287,6 +293,7 @@ class Payload {
     this.kenntEpoche,
     this.sitzungsNachweis,
     this.zahlung,
+    this.beleg,
   });
 
   /// Dieselbe Nutzlast mit den Stempeln des Augenblicks. Alles andere bleibt
@@ -312,6 +319,7 @@ class Payload {
         kenntEpoche: kenntEpoche,
         sitzungsNachweis: sitzungsNachweis,
         zahlung: zahlung,
+        beleg: beleg,
       );
 
   /// Die eigene signierte Geraeteliste, fuer Kontakte und eigene Geraete.
@@ -361,6 +369,22 @@ class Payload {
         antwortAuf: antwortAuf,
         zahlung: anfrage.alsJson(),
       );
+
+  /// Ein Zahlungsbeleg: Text fuer aeltere Apps, Daten in `zb`.
+  factory Payload.beleg(String messageId, Zahlungsbeleg b, DateTime sentAt,
+          {Duration? lebensdauer, String? antwortAuf}) =>
+      Payload(
+        kind: PayloadKind.text,
+        messageId: messageId,
+        sentAt: sentAt,
+        text: b.alsKlartext(),
+        ttlSeconds: lebensdauer?.inSeconds,
+        antwortAuf: antwortAuf,
+        beleg: b.alsJson(),
+      );
+
+  Zahlungsbeleg? get zahlungsbeleg =>
+      kind == PayloadKind.text ? Zahlungsbeleg.lies(beleg) : null;
 
   /// Die Zahlungsanfrage dieser Nutzlast — oder null.
   Zahlungsanfrage? get zahlungsanfrage =>
@@ -569,6 +593,7 @@ class Payload {
       if (kenntEpoche != null) 'ke': kenntEpoche,
       if (sitzungsNachweis != null) 'gs': sitzungsNachweis,
       if (zahlung != null) 'z': zahlung,
+      if (beleg != null) 'zb': beleg,
     });
     final inhalt = <int>[kind.code, ...utf8.encode(json)];
 
@@ -786,6 +811,13 @@ class Payload {
             Zahlungsanfrage.lies(z) != null)
         ? z
         : null;
+    final zb = j['zb'];
+    final beleg = (kind == PayloadKind.text &&
+            zahlung == null &&
+            zb is String &&
+            Zahlungsbeleg.lies(zb) != null)
+        ? zb
+        : null;
 
     return Payload(
       gruppe: (istGruppenArt || quittungAusGruppe) ? g as String : null,
@@ -802,6 +834,7 @@ class Payload {
       kenntEpoche: ke as int?,
       sitzungsNachweis: gs as String?,
       zahlung: zahlung,
+      beleg: beleg,
     );
   }
 }

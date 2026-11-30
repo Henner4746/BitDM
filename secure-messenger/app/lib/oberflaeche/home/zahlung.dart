@@ -25,9 +25,13 @@ extension _Zahlung on _HomeState {
     var waehrung = Waehrung.bitcoin;
     ZahlungsPruefung? pruefung;
     var gezeigt = false;
+    // Gesetzt, wenn die Adresse aus der eigenen Wallet in einem Testnetz kommt.
+    String? testnetz;
 
     ZahlungsPruefung pruefe() => Zahlungsanfrage.pruefe(waehrung, ziel.text,
-        betragEingabe: betrag.text, notizEingabe: notiz.text);
+        betragEingabe: betrag.text,
+        notizEingabe: notiz.text,
+        testnetz: waehrung == Waehrung.bitcoin ? testnetz : null);
 
     await showDialog<void>(
       context: context,
@@ -94,6 +98,22 @@ extension _Zahlung on _HomeState {
                   child: Text(t('payReqPaste')),
                 ),
               ]),
+              if (waehrung == Waehrung.bitcoin && st.wallet != null)
+                TextButton(
+                  key: const ValueKey('zahlung-aus-wallet'),
+                  onPressed: () async {
+                    if (st.walletStand == null) await st.aktualisiereWallet();
+                    final a = st.walletStand?.empfangsAdresse;
+                    if (a == null) return;
+                    testnetz = st.walletTestnetz;
+                    ziel.text = a;
+                    geaendert(a);
+                  },
+                  child: Text('+ ${t('payFromWallet')}'),
+                ),
+              if (testnetz != null)
+                Text(t('payTestnet').replaceFirst('{n}', testnetz!),
+                    style: mono(size: 11, weight: FontWeight.w600, color: p.tintInk)),
               if (waehrung == Waehrung.lightning)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -186,6 +206,7 @@ extension _Zahlung on _HomeState {
       children: [
         Text('${t('payReq')} · ${z.waehrung.anzeigename}'.toUpperCase(),
             style: mono(size: 9, weight: FontWeight.w600, color: p.accLight, spacing: 1.1)),
+        if (z.testnetz != null) _testnetzMarke(z.testnetz!),
         const SizedBox(height: 4),
         // VON WEM — als Adresse mit Schluesselbild, denn Namen gibt es in
         // BitDM nur auf dem eigenen Geraet, und die kann jeder vergeben.
@@ -258,6 +279,13 @@ extension _Zahlung on _HomeState {
               key: ValueKey('zahlung-bezahlen-${m.id}'),
               child: anhangKnopf(t('payPay'),
                   darf && !abgelaufen ? () => _bestaetigeZahlung(cid, m, z) : null,
+                  betont: true),
+            ),
+          if (!m.isMine && st.walletKannZahlen(z))
+            KeyedSubtree(
+              key: ValueKey('zahlung-wallet-${m.id}'),
+              child: anhangKnopf(t('payWithWallet'),
+                  darf && !abgelaufen ? () => _zahleMitWallet(cid, m, z) : null,
                   betont: true),
             ),
         ]),
@@ -426,4 +454,87 @@ extension _Zahlung on _HomeState {
           ],
         ),
       );
+
+  Widget _testnetzMarke(String netz) => Padding(
+        padding: const EdgeInsets.only(top: 3),
+        child: Container(
+          key: const ValueKey('zahlung-testnetz'),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+          decoration: BoxDecoration(
+              color: p.tint, borderRadius: BorderRadius.circular(4), border: Border.all(color: p.tintLine)),
+          child: Text(t('payTestnet').replaceFirst('{n}', netz).toUpperCase(),
+              style: mono(size: 8.5, weight: FontWeight.w600, color: p.tintInk, spacing: 0.8)),
+        ),
+      );
+
+  /// Der Beleg in der Blase: Betrag, Adresse, txid — und auf Wunsch die
+  /// Pruefung mit der EIGENEN Wallet, denn der Beleg selbst beweist nichts.
+  Widget belegInhalt(String cid, Message m) {
+    final b = Zahlungsbeleg.lies(m.text);
+    if (b == null) return Text(t('paySent'), style: mono(size: 12, color: p.dim));
+    final geprueft = _belegPruefung[m.id];
+    final kannPruefen = st.wallet != null && b.testnetz == st.walletTestnetz;
+    return Column(
+      key: ValueKey('beleg-${m.id}'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('${t('paySent')} · Bitcoin'.toUpperCase(),
+            style: mono(size: 9, weight: FontWeight.w600, color: p.accLight, spacing: 1.1)),
+        if (b.testnetz != null) _testnetzMarke(b.testnetz!),
+        const SizedBox(height: 6),
+        Text(b.betragText, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.ink, height: 1.3)),
+        const SizedBox(height: 4),
+        Text(_inGruppen(b.adresse), style: mono(size: 10.5, color: p.ink, height: 1.5)),
+        const SizedBox(height: 4),
+        Text('txid ${b.txid.substring(0, 16)}…', style: mono(size: 10, color: p.muted)),
+        const SizedBox(height: 4),
+        Text(geprueft ?? t('payReceiptClaim'),
+            key: ValueKey('beleg-stand-${m.id}'),
+            style: mono(size: 10.5, color: geprueft == null ? p.dim : p.ink, height: 1.4)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          anhangKnopf(t('payCopyTxid'), () {
+            unawaited(Clipboard.setData(ClipboardData(text: b.txid)));
+            _hinweis(t('payTxidCopied'));
+          }),
+          if (!m.isMine && kannPruefen)
+            KeyedSubtree(
+              key: ValueKey('beleg-pruefen-${m.id}'),
+              child: anhangKnopf(t('payReceiptCheck'), () async {
+                setState(() => _belegPruefung[m.id] = t('payReceiptChecking'));
+                String text;
+                try {
+                  final r = await st.wallet!.pruefeZahlung(b.txid, b.adresse);
+                  final an = '${btcText(r.anAdresse)} BTC';
+                  // AELTER ALS DIE ANFRAGE? Dann belegt die Transaktion eine
+                  // fruehere Zahlung an dieselbe Adresse, nicht diese
+                  // (Review von PR #51). Ohne Bezug gilt der Beleg selbst.
+                  final bezug = st.verlaufVon(cid).where((x) => x.id == b.anfrage).firstOrNull;
+                  final seit = (bezug ?? m).timestamp.subtract(const Duration(hours: 2));
+                  if (r.bestaetigungen == null) {
+                    text = t('payReceiptMissing');
+                  } else if (r.zeit != null && r.zeit!.isBefore(seit)) {
+                    text = t('payReceiptOld').replaceFirst('{t}', zeitVon(r.zeit!));
+                  } else if (r.anAdresse < b.sat) {
+                    text = t('payReceiptShort').replaceFirst('{b}', an);
+                  } else if (r.bestaetigungen == 0) {
+                    text = t('payReceiptMempool').replaceFirst('{b}', an);
+                  } else {
+                    text = t('payReceiptFound')
+                        .replaceFirst('{c}', '${r.bestaetigungen}')
+                        .replaceFirst('{b}', an);
+                  }
+                } on TorGesperrt {
+                  text = t('walletTor');
+                } on Object catch (e) {
+                  text = t('wpErrNetz').replaceFirst('{e}', '$e');
+                }
+                if (mounted) setState(() => _belegPruefung[m.id] = text);
+              }),
+            ),
+        ]),
+      ],
+    );
+  }
 }

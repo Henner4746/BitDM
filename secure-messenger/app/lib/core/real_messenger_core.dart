@@ -2380,15 +2380,15 @@ class RealMessengerCore implements MessengerCore {
       return;
     }
 
-    // EINE ZAHLUNGSANFRAGE reist als Text mit `z` daneben (Payload.zahlung).
-    // Hier wird sie zur Karte; Payload.fromBytes hat `z` schon geprueft.
-    final zahlung = p.zahlungsanfrage;
+    // EINE ZAHLUNGSANFRAGE (oder ein Beleg) reist als Text mit `z`/`zb`
+    // daneben. Hier wird sie zur Karte; Payload.fromBytes hat schon geprueft.
+    final zahlung = _zahlungsInhalt(p);
     final nachricht = Message(
       id: p.messageId,
       chatId: von,
       senderId: von,
-      text: zahlung?.alsJson() ?? p.text,
-      kind: zahlung == null ? art : MessageKind.zahlung,
+      text: zahlung?.$2 ?? p.text,
+      kind: zahlung?.$1 ?? art,
       isMine: false,
       timestamp: p.sentAt,
       status: MessageStatus.delivered,
@@ -2625,10 +2625,10 @@ class RealMessengerCore implements MessengerCore {
     } else {
       rezept = null;
     }
-    final zahlung = p.zahlungsanfrage;
+    final zahlung = _zahlungsInhalt(p);
     final name = anhang
         ? AnhangEmpfang.sichererName(rezept!.name)
-        : (zahlung?.alsJson() ?? p.text);
+        : (zahlung?.$2 ?? p.text);
 
     // Dieselbe Regel wie beim fremden Absender: eine Kennung, die in diesem
     // Chat schon der Gegenstelle gehoert, bekommt keine zweite Nachricht.
@@ -2643,7 +2643,7 @@ class RealMessengerCore implements MessengerCore {
           ? MessageKind.anhang
           : (p.kind == PayloadKind.umfrage
               ? MessageKind.umfrage
-              : (zahlung != null ? MessageKind.zahlung : MessageKind.text)),
+              : (zahlung?.$1 ?? MessageKind.text)),
       isMine: true,
       timestamp: p.sentAt,
       // SENT UND NICHT SENDING. `unversandt()` holt alles, was auf `sending`
@@ -2775,9 +2775,9 @@ class RealMessengerCore implements MessengerCore {
     switch (p.kind) {
       case PayloadKind.text:
         if (text.isEmpty) return;
-        final zahlung = p.zahlungsanfrage;
-        if (zahlung != null) text = zahlung.alsJson();
-        art = zahlung == null ? MessageKind.text : MessageKind.zahlung;
+        final zahlung = _zahlungsInhalt(p);
+        if (zahlung != null) text = zahlung.$2;
+        art = zahlung?.$1 ?? MessageKind.text;
       case PayloadKind.umfrage:
         if (Umfrage.lies(text) == null) return;
         art = MessageKind.umfrage;
@@ -3640,6 +3640,45 @@ class RealMessengerCore implements MessengerCore {
     unawaited(_versucheZuSenden(
         contactId,
         Payload.umfrage(nachricht.id, text, nachricht.timestamp,
+            lebensdauer: frist, antwortAuf: antwortAuf),
+        eigeneNachricht: nachricht.id));
+    return nachricht;
+  }
+
+  /// Art und gespeicherter Text einer Zahlungsanfrage oder eines Belegs in
+  /// [p] — oder null, wenn [p] keins von beiden traegt.
+  static (MessageKind, String)? _zahlungsInhalt(Payload p) {
+    final a = p.zahlungsanfrage;
+    if (a != null) return (MessageKind.zahlung, a.alsJson());
+    final b = p.zahlungsbeleg;
+    if (b != null) return (MessageKind.zahlungsbeleg, b.alsJson());
+    return null;
+  }
+
+  @override
+  Future<Message> sendeZahlungsbeleg(String contactId, Zahlungsbeleg beleg,
+      {String? antwortAuf}) async {
+    _fordereChat(contactId);
+    final text = beleg.alsJson();
+    if (Zahlungsbeleg.lies(text) == null) {
+      throw ArgumentError.value(beleg.txid, 'beleg', 'taugt nicht');
+    }
+    final nachricht = Message(
+      id: _neueId(),
+      chatId: contactId,
+      senderId: myId,
+      text: text,
+      kind: MessageKind.zahlungsbeleg,
+      isMine: true,
+      timestamp: DateTime.now().toUtc(),
+      status: MessageStatus.sending,
+      antwortAuf: antwortAuf,
+    );
+    final frist = _fristFuer(contactId);
+    _chats!.speichereEigene(nachricht, lebensdauer: frist);
+    unawaited(_versucheZuSenden(
+        contactId,
+        Payload.beleg(nachricht.id, beleg, nachricht.timestamp,
             lebensdauer: frist, antwortAuf: antwortAuf),
         eigeneNachricht: nachricht.id));
     return nachricht;
@@ -5705,6 +5744,13 @@ class RealMessengerCore implements MessengerCore {
           m.id,
           Zahlungsanfrage.lies(m.text) ??
               (throw StateError('keine Zahlungsanfrage in ${m.id}')),
+          m.timestamp,
+          lebensdauer: f,
+          antwortAuf: m.antwortAuf),
+      MessageKind.zahlungsbeleg => Payload.beleg(
+          m.id,
+          Zahlungsbeleg.lies(m.text) ??
+              (throw StateError('kein Zahlungsbeleg in ${m.id}')),
           m.timestamp,
           lebensdauer: f,
           antwortAuf: m.antwortAuf),
