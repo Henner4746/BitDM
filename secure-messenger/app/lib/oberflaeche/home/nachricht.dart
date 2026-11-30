@@ -185,6 +185,8 @@ extension _Nachricht on _HomeState {
                 anhangInhalt(cid, m)
               else if (m.kind == MessageKind.umfrage)
                 umfrageInhalt(cid, m)
+              else if (m.kind == MessageKind.zahlung)
+                zahlungInhalt(cid, m)
               else
                 Align(
                   alignment: Alignment.centerLeft,

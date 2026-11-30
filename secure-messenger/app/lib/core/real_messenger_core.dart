@@ -2380,12 +2380,15 @@ class RealMessengerCore implements MessengerCore {
       return;
     }
 
+    // EINE ZAHLUNGSANFRAGE reist als Text mit `z` daneben (Payload.zahlung).
+    // Hier wird sie zur Karte; Payload.fromBytes hat `z` schon geprueft.
+    final zahlung = p.zahlungsanfrage;
     final nachricht = Message(
       id: p.messageId,
       chatId: von,
       senderId: von,
-      text: p.text,
-      kind: art,
+      text: zahlung?.alsJson() ?? p.text,
+      kind: zahlung == null ? art : MessageKind.zahlung,
       isMine: false,
       timestamp: p.sentAt,
       status: MessageStatus.delivered,
@@ -2622,7 +2625,10 @@ class RealMessengerCore implements MessengerCore {
     } else {
       rezept = null;
     }
-    final name = anhang ? AnhangEmpfang.sichererName(rezept!.name) : p.text;
+    final zahlung = p.zahlungsanfrage;
+    final name = anhang
+        ? AnhangEmpfang.sichererName(rezept!.name)
+        : (zahlung?.alsJson() ?? p.text);
 
     // Dieselbe Regel wie beim fremden Absender: eine Kennung, die in diesem
     // Chat schon der Gegenstelle gehoert, bekommt keine zweite Nachricht.
@@ -2637,7 +2643,7 @@ class RealMessengerCore implements MessengerCore {
           ? MessageKind.anhang
           : (p.kind == PayloadKind.umfrage
               ? MessageKind.umfrage
-              : MessageKind.text),
+              : (zahlung != null ? MessageKind.zahlung : MessageKind.text)),
       isMine: true,
       timestamp: p.sentAt,
       // SENT UND NICHT SENDING. `unversandt()` holt alles, was auf `sending`
@@ -2769,7 +2775,9 @@ class RealMessengerCore implements MessengerCore {
     switch (p.kind) {
       case PayloadKind.text:
         if (text.isEmpty) return;
-        art = MessageKind.text;
+        final zahlung = p.zahlungsanfrage;
+        if (zahlung != null) text = zahlung.alsJson();
+        art = zahlung == null ? MessageKind.text : MessageKind.zahlung;
       case PayloadKind.umfrage:
         if (Umfrage.lies(text) == null) return;
         art = MessageKind.umfrage;
@@ -3632,6 +3640,42 @@ class RealMessengerCore implements MessengerCore {
     unawaited(_versucheZuSenden(
         contactId,
         Payload.umfrage(nachricht.id, text, nachricht.timestamp,
+            lebensdauer: frist, antwortAuf: antwortAuf),
+        eigeneNachricht: nachricht.id));
+    return nachricht;
+  }
+
+  @override
+  Future<Message> sendeZahlungsanfrage(
+      String contactId, Zahlungsanfrage anfrage,
+      {String? antwortAuf}) async {
+    _fordereChat(contactId);
+    // Noch einmal durch die Pruefung, die auch der Empfaenger anlegt: was
+    // hier hinausgeht, muss dort als Karte ankommen und nicht als Text.
+    final text = anfrage.alsJson();
+    if (Zahlungsanfrage.lies(text) == null) {
+      throw ArgumentError.value(anfrage.ziel, 'anfrage', 'taugt nicht');
+    }
+    final bytes = utf8.encode(text).length;
+    if (bytes > kMaxTextBytes) {
+      throw MessageTooLargeException(bytes, kMaxTextBytes);
+    }
+    final nachricht = Message(
+      id: _neueId(),
+      chatId: contactId,
+      senderId: myId,
+      text: text,
+      kind: MessageKind.zahlung,
+      isMine: true,
+      timestamp: DateTime.now().toUtc(),
+      status: MessageStatus.sending,
+      antwortAuf: antwortAuf,
+    );
+    final frist = _fristFuer(contactId);
+    _chats!.speichereEigene(nachricht, lebensdauer: frist);
+    unawaited(_versucheZuSenden(
+        contactId,
+        Payload.zahlung(nachricht.id, anfrage, nachricht.timestamp,
             lebensdauer: frist, antwortAuf: antwortAuf),
         eigeneNachricht: nachricht.id));
     return nachricht;
@@ -5655,6 +5699,15 @@ class RealMessengerCore implements MessengerCore {
           lebensdauer: f, antwortAuf: m.antwortAuf),
       MessageKind.text => Payload.text(m.id, m.text, m.timestamp,
           lebensdauer: f, antwortAuf: m.antwortAuf),
+      // Lieber "gescheitert" als eine Anfrage, die anders hinausgeht, als
+      // sie in der Blase steht.
+      MessageKind.zahlung => Payload.zahlung(
+          m.id,
+          Zahlungsanfrage.lies(m.text) ??
+              (throw StateError('keine Zahlungsanfrage in ${m.id}')),
+          m.timestamp,
+          lebensdauer: f,
+          antwortAuf: m.antwortAuf),
     };
   }
 

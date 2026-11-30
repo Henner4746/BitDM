@@ -21,6 +21,7 @@ import 'package:sqlite3/common.dart';
 
 import '../fern_codewort.dart';
 import '../models.dart';
+import '../zahlung/zahlungsanfrage.dart';
 import 'encrypted_database.dart';
 import 'signal_store.dart';
 import 'signal_store_repository.dart';
@@ -1362,9 +1363,12 @@ class ChatRepository {
       // Sicherungsdatei lebten sie dann weiter, lange nachdem sie auf beiden
       // Telefonen verschwunden waren. Wer "loescht sich nach einer Stunde"
       // einstellt, meint auch: nicht in einer Datei auf dem Rechner.
-      'nachrichten': zeilen(
-          'SELECT ${_nachrichtSpalten.join(',')} FROM messages '
-          'WHERE expires_at IS NULL ORDER BY seq'),
+      'nachrichten': [
+        for (final z in zeilen(
+            'SELECT ${_nachrichtSpalten.join(',')} FROM messages '
+            'WHERE expires_at IS NULL ORDER BY seq'))
+          _zahlungAlsText(z),
+      ],
       // Reaktionen und Stimmen nur an Nachrichten, die mitkommen — sonst
       // verriete die Sicherung, dass es die verschwundene gab.
       'reaktionen': zeilen('SELECT * FROM reaktionen r WHERE EXISTS ('
@@ -1382,6 +1386,23 @@ class ChatRepository {
           'FROM anhaenge a JOIN messages m ON m.chat_id = a.chat_id '
           '  AND m.sender_id = a.sender_id AND m.id = a.message_id '
           'WHERE a.einmal = 0 AND m.expires_at IS NULL'),
+    };
+  }
+
+  /// EINE ZAHLUNGSANFRAGE GEHT ALS TEXT IN DIE SICHERUNG, die Daten daneben
+  /// unter `zahlung`. Eine aeltere App spielt nur die Spalten ein, die sie
+  /// kennt ([_nachrichtSpalten] dort) — und bekaeme sonst eine Art 3, mit
+  /// der `MessageKind.values[...]` beim Oeffnen der Unterhaltung scheitert.
+  /// So sieht sie die lesbare Fassung; diese App macht beim Einspielen
+  /// wieder eine Karte daraus ([spieleSicherungEin]).
+  static Map<String, Object?> _zahlungAlsText(Map<String, Object?> z) {
+    if (z['kind'] != MessageKind.zahlung.index) return z;
+    final anfrage = Zahlungsanfrage.lies(z['body'] as String?);
+    return {
+      ...z,
+      'kind': MessageKind.text.index,
+      'body': anfrage?.alsKlartext() ?? z['body'],
+      'zahlung': ?anfrage?.alsJson(),
     };
   }
 
@@ -1437,6 +1458,18 @@ class ChatRepository {
         final zeile = Map<String, Object?>.from(z);
         if (zeile['status'] == MessageStatus.sending.index) {
           zeile['status'] = MessageStatus.failed.index;
+        }
+        // Zurueck zur Karte, wenn die Daten taugen (siehe _zahlungAlsText).
+        final zahlung = Zahlungsanfrage.lies(zeile['zahlung'] as String?);
+        if (zahlung != null && zeile['kind'] == MessageKind.text.index) {
+          zeile['kind'] = MessageKind.zahlung.index;
+          zeile['body'] = zahlung.alsJson();
+        }
+        // Eine Art, die diese Fassung nicht kennt (aus einer spaeteren),
+        // wird Text — sonst scheiterte das Oeffnen der Unterhaltung.
+        final art = zeile['kind'];
+        if (art is! int || art < 0 || art >= MessageKind.values.length) {
+          zeile['kind'] = MessageKind.text.index;
         }
         einfuegen(raw, 'messages', _nachrichtSpalten, zeile);
         neu += raw.updatedRows;

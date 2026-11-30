@@ -644,6 +644,39 @@ class FakeMessengerCore implements MessengerCore {
   }
 
   @override
+  Future<Message> sendeZahlungsanfrage(String contactId, Zahlungsanfrage anfrage,
+      {String? antwortAuf}) async {
+    if (!_kennt(contactId)) throw UnknownContactException(contactId);
+    if (Zahlungsanfrage.lies(anfrage.alsJson()) == null) {
+      throw ArgumentError.value(anfrage.ziel, 'anfrage', 'taugt nicht');
+    }
+    final m = Message(id: _nextId(), chatId: contactId, senderId: _myId,
+        text: anfrage.alsJson(), kind: MessageKind.zahlung, isMine: true,
+        timestamp: _now, status: MessageStatus.sent, antwortAuf: antwortAuf);
+    _msgs.putIfAbsent(contactId, () => []).add(m);
+    return m;
+  }
+
+  /// Fuer Tests: der Kontakt [id] steht jetzt auf [zustand].
+  void simuliereKontaktZustand(String id, ContactState zustand) {
+    final k = _contacts[id];
+    if (k == null) return;
+    _contacts[id] = k.copyWith(state: zustand);
+    _contactCtl.add(ContactEvent(
+        type: ContactEventType.incomingRequest, contactId: id, at: _now));
+  }
+
+  /// Fuer Tests: [von] schickt eine Zahlungsanfrage.
+  Message simuliereZahlungsanfrage(String von, Zahlungsanfrage anfrage) {
+    final m = Message(id: _nextId(), chatId: von, senderId: von,
+        text: anfrage.alsJson(), kind: MessageKind.zahlung, isMine: false,
+        timestamp: _now, status: MessageStatus.delivered);
+    _msgs.putIfAbsent(von, () => []).add(m);
+    _incoming.add(m);
+    return m;
+  }
+
+  @override
   Future<void> stimme(String contactId, String umfrageId, List<int> auswahl) async {
     final i = _stelle(contactId, umfrageId);
     final u = Umfrage.lies(_msgs[contactId]![i].text);

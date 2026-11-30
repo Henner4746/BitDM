@@ -220,6 +220,7 @@ extension _Befehle on _HomeState {
                     style: mono(size: 11, color: p.muted, height: 1.45)),
               ),
             eintrag(t('pollNew'), () => _legeUmfrageAn(cid)),
+            eintrag(t('payReqNew'), () => _legeZahlungsanfrageAn(cid)),
             const SizedBox(height: 6),
           ])),
         );

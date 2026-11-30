@@ -6,7 +6,7 @@
 // (part) in home/*.dart.
 
 import 'dart:async';
-import 'dart:io' show File;
+import 'dart:io' show File, Platform, Process;
 import 'package:flutter/foundation.dart'
     show kDebugMode, kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart' hide ConnectionState;
@@ -65,6 +65,7 @@ part 'home/gruppen.dart';
 part 'home/unterhaltung.dart';
 part 'home/nachricht.dart';
 part 'home/befehle.dart';
+part 'home/zahlung.dart';
 part 'home/anhaenge.dart';
 part 'home/einstellungen.dart';
 part 'home/nahbereich.dart';

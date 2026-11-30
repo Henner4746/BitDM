@@ -31,6 +31,16 @@ enum MessageKind {
   /// Eine Umfrage. Im `text` steht [Umfrage.alsText] — Frage, Antworten und
   /// ob mehrere gewaehlt werden duerfen. Die Stimmen stehen daneben.
   umfrage,
+
+  /// Eine Zahlungsanfrage. Im `text` steht Zahlungsanfrage.alsJson
+  /// (lib/core/zahlung/zahlungsanfrage.dart), geprueft beim Empfang.
+  ///
+  /// KEIN NEUES SCHEMA: die Art steht als Zahl in einer Spalte, die es schon
+  /// gibt. Eine aeltere App, die eine Sicherung mit dieser Zahl einspielte,
+  /// kaeme mit `MessageKind.values[3]` nicht zurecht — deshalb schreibt die
+  /// Sicherung sie als Text mit der lesbaren Fassung (ChatRepository
+  /// sicherungsInhalt) und legt die Daten daneben.
+  zahlung,
 }
 
 /// Eine Umfrage: Frage, zwei bis zehn Antworten, Einzel- oder Mehrfachwahl.
