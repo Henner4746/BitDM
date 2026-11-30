@@ -16,6 +16,8 @@ import 'package:bitdm/core/wallet/transaktion.dart';
 import 'package:bitdm/core/wallet/wallet.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/esplora_attrappe.dart';
+
 const testWoerter =
     'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 
@@ -23,32 +25,6 @@ const embitTx = '02000000000102aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 Uint8List hexB(String h) => Uint8List.fromList(
     [for (var i = 0; i < h.length; i += 2) int.parse(h.substring(i, i + 2), radix: 16)]);
-
-/// Ein Esplora ohne Netz: Adresse → (Anzahl Transaktionen, UTXOs).
-class EsploraAttrappe implements EsploraZugang {
-  final anzahl = <String, int>{};
-  final muenzen = <String, List<Utxo>>{};
-  final gesendet = <String>[];
-  String? antwortTxid;
-
-  @override
-  Future<int> anzahlTransaktionen(String a) async => anzahl[a] ?? 0;
-  @override
-  Future<List<Utxo>> utxos(String a) async => muenzen[a] ?? const [];
-  @override
-  Future<List<Map<String, Object?>>> transaktionen(String a) async => const [];
-  @override
-  Future<Map<String, Object?>?> transaktion(String txid) async => null;
-  @override
-  Future<int> blockhoehe() async => 100;
-  @override
-  Future<Map<int, double>> gebuehren() async => {1: 12.5, 6: 4.0, 144: 1.0};
-  @override
-  Future<String> senden(String roh) async {
-    gesendet.add(roh);
-    return antwortTxid ?? '';
-  }
-}
 
 void main() {
   late HdSchluessel wurzel;
@@ -96,6 +72,10 @@ void main() {
     final erster = hex.substring(zeugenAb, hex.indexOf(zweiter));
     expect(erster.substring(0, 14), '02483045022100', reason: erster);
     expect(int.parse(erster.substring(14, 16), radix: 16), greaterThanOrEqualTo(0x80));
+  });
+
+  test('die Test-Attrappe rechnet die txid wie ein Server', () {
+    expect(txidAusRoh(embitTx), '186ab956828c9f053bae3f99a4227c64890a60bc4c36b285aa7646cc3ac77224');
   });
 
   test('Signaturen haben ein niedriges S und verifizieren', () {

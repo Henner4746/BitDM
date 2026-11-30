@@ -22,6 +22,7 @@ import 'package:sqlite3/common.dart';
 import '../fern_codewort.dart';
 import '../models.dart';
 import '../zahlung/zahlungsanfrage.dart';
+import '../zahlung/zahlungsbeleg.dart';
 import 'encrypted_database.dart';
 import 'signal_store.dart';
 import 'signal_store_repository.dart';
@@ -1396,6 +1397,15 @@ class ChatRepository {
   /// So sieht sie die lesbare Fassung; diese App macht beim Einspielen
   /// wieder eine Karte daraus ([spieleSicherungEin]).
   static Map<String, Object?> _zahlungAlsText(Map<String, Object?> z) {
+    if (z['kind'] == MessageKind.zahlungsbeleg.index) {
+      final b = Zahlungsbeleg.lies(z['body'] as String?);
+      return {
+        ...z,
+        'kind': MessageKind.text.index,
+        'body': b?.alsKlartext() ?? z['body'],
+        'zahlungsbeleg': ?b?.alsJson(),
+      };
+    }
     if (z['kind'] != MessageKind.zahlung.index) return z;
     final anfrage = Zahlungsanfrage.lies(z['body'] as String?);
     return {
@@ -1464,6 +1474,11 @@ class ChatRepository {
         if (zahlung != null && zeile['kind'] == MessageKind.text.index) {
           zeile['kind'] = MessageKind.zahlung.index;
           zeile['body'] = zahlung.alsJson();
+        }
+        final beleg = Zahlungsbeleg.lies(zeile['zahlungsbeleg'] as String?);
+        if (beleg != null && zeile['kind'] == MessageKind.text.index) {
+          zeile['kind'] = MessageKind.zahlungsbeleg.index;
+          zeile['body'] = beleg.alsJson();
         }
         // Eine Art, die diese Fassung nicht kennt (aus einer spaeteren),
         // wird Text — sonst scheiterte das Oeffnen der Unterhaltung.

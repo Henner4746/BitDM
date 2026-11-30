@@ -21,6 +21,9 @@ import 'esplora.dart';
 import 'schluessel.dart';
 import 'transaktion.dart';
 
+/// Baut den Esplora-Zugang zu [d] — Tests schieben hier eine Attrappe unter.
+typedef EsploraZugangFabrik = EsploraZugang Function(WalletDaten d);
+
 /// Was gespeichert wird: Woerter, Netz, Server. Als JSON im
 /// Schluesselspeicher des Systems (wallet_ablage.dart).
 class WalletDaten {

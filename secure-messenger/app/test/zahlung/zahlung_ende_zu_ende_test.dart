@@ -94,6 +94,23 @@ void main() {
     expect(alice.eingang.firstWhere((m) => m.id == antwort.id).antwortAuf, gesendet.id);
   });
 
+  test('BELEG: kommt als Beleg an, nicht als Anfrage, mit Bezug auf die Anfrage', () async {
+    final alice = await nutzer('alice');
+    final bob = await nutzer('bob');
+    await befreunde(alice, bob);
+    final anfrage = await alice.core.sendeZahlungsanfrage(bob.core.myId,
+        Zahlungsanfrage.pruefe(Waehrung.bitcoin, btcP2wpkh, betragEingabe: '0.0015').anfrage!);
+    expect(await Nutzer.warteBis(() => bob.eingang.any((m) => m.id == anfrage.id)), isTrue);
+    final beleg = Zahlungsbeleg.baue(
+        adresse: btcP2wpkh, sat: 150000, txid: 'ab' * 32, anfrage: anfrage.id)!;
+    final m = await bob.core.sendeZahlungsbeleg(alice.core.myId, beleg, antwortAuf: anfrage.id);
+    expect(await Nutzer.warteBis(() => alice.eingang.any((x) => x.id == m.id)), isTrue);
+    final drueben = alice.eingang.firstWhere((x) => x.id == m.id);
+    expect(drueben.kind, MessageKind.zahlungsbeleg);
+    expect(drueben.antwortAuf, anfrage.id);
+    expect(Zahlungsbeleg.lies(drueben.text)!.txid, 'ab' * 32);
+  });
+
   test('GRUPPE: jedes Mitglied sieht die Karte und wer sie geschickt hat', () async {
     final anna = await nutzer('anna');
     final bob = await nutzer('bob');

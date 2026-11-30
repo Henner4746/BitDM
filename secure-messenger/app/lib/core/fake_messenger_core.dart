@@ -657,6 +657,17 @@ class FakeMessengerCore implements MessengerCore {
     return m;
   }
 
+  @override
+  Future<Message> sendeZahlungsbeleg(String contactId, Zahlungsbeleg beleg,
+      {String? antwortAuf}) async {
+    if (!_kennt(contactId)) throw UnknownContactException(contactId);
+    final m = Message(id: _nextId(), chatId: contactId, senderId: _myId,
+        text: beleg.alsJson(), kind: MessageKind.zahlungsbeleg, isMine: true,
+        timestamp: _now, status: MessageStatus.sent, antwortAuf: antwortAuf);
+    _msgs.putIfAbsent(contactId, () => []).add(m);
+    return m;
+  }
+
   /// Fuer Tests: der Kontakt [id] steht jetzt auf [zustand].
   void simuliereKontaktZustand(String id, ContactState zustand) {
     final k = _contacts[id];
@@ -664,6 +675,12 @@ class FakeMessengerCore implements MessengerCore {
     _contacts[id] = k.copyWith(state: zustand);
     _contactCtl.add(ContactEvent(
         type: ContactEventType.incomingRequest, contactId: id, at: _now));
+  }
+
+  /// Fuer Tests: [m] kommt an, wie sie ist.
+  void simuliereNachricht(Message m) {
+    _msgs.putIfAbsent(m.chatId, () => []).add(m);
+    _incoming.add(m);
   }
 
   /// Fuer Tests: [von] schickt eine Zahlungsanfrage.

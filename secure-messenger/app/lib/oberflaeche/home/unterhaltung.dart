@@ -122,6 +122,9 @@ extension _Unterhaltung on _HomeState {
       final z = Zahlungsanfrage.lies(m.text);
       return [t('payReq'), ?z?.waehrung.anzeigename, ?z?.betragText].join(' · ');
     }
+    if (m.kind == MessageKind.zahlungsbeleg) {
+      return [t('paySent'), ?Zahlungsbeleg.lies(m.text)?.betragText].join(' · ');
+    }
     return Formatierung.schlicht(m.text);
   }
 

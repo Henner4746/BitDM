@@ -425,6 +425,25 @@ extension _Einstellungen on _HomeState {
           ])),
         ])),
         const SizedBox(height: 22),
+        // DIE EINGEBAUTE WALLET (experimentell). Eine Zeile, die auf eine
+        // eigene Seite fuehrt; aus, bis dort jemand eine anlegt.
+        label6(t('wallet')),
+        KeyedSubtree(
+          key: const ValueKey('wallet-zeile'),
+          child: settingCard(
+            onTap: oeffneWallet,
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t('wallet'), style: TextStyle(fontSize: 13.5, color: p.ink)),
+                  Text(t('walletSub'), style: mono(size: 11, color: p.dim)),
+                ]),
+              ),
+              Text('›', style: TextStyle(fontSize: 18, color: p.dim)),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 22),
         label6(t('emergency')),
         // Die Notfallzeile ist keine settingCard (eigene Warnfarben), braucht
         // die Huelle aber genauso: sie ist die folgenreichste Zeile der App.

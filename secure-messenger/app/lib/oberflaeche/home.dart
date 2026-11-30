@@ -35,6 +35,9 @@ import '../core/fenster.dart';
 import '../core/fern_codewort.dart';
 import '../core/push.dart';
 import '../core/qr_bild.dart';
+import '../core/wallet/adresse.dart';
+import '../core/wallet/transaktion.dart';
+import '../core/wallet/wallet.dart';
 import '../core/verbindungstest.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data.dart';
@@ -66,6 +69,7 @@ part 'home/unterhaltung.dart';
 part 'home/nachricht.dart';
 part 'home/befehle.dart';
 part 'home/zahlung.dart';
+part 'home/wallet.dart';
 part 'home/anhaenge.dart';
 part 'home/einstellungen.dart';
 part 'home/nahbereich.dart';
@@ -181,6 +185,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   /// Wann eine eintreffende Nachricht sich zu entschluesseln begann.
   final Map<String, DateTime> _entschluesseltSeit = {};
+
+  /// Ergebnis von "Pruefen" an einem Zahlungsbeleg, je Nachricht.
+  final Map<String, String> _belegPruefung = {};
 
   // ── Felder von home/anhaenge.dart
 
