@@ -65,6 +65,7 @@ part 'home/gruppen.dart';
 part 'home/unterhaltung.dart';
 part 'home/nachricht.dart';
 part 'home/befehle.dart';
+part 'home/zahlung.dart';
 part 'home/anhaenge.dart';
 part 'home/einstellungen.dart';
 part 'home/nahbereich.dart';

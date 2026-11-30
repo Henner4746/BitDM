@@ -14,9 +14,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'models.dart';
+import 'zahlung/zahlungsanfrage.dart';
 
 export 'models.dart';
 export 'errors.dart';
+export 'zahlung/zahlungsanfrage.dart'
+    show Zahlungsanfrage, Waehrung, ZahlungsFehler, ZahlungsPruefung, LightningRechnung;
 export 'store/sicherung.dart' show SicherungPasstNichtException;
 export 'anhang/ruhe_datei.dart' show RuheDateiKaputt, RuheDateiZuGross;
 
@@ -200,6 +203,15 @@ abstract class MessengerCore {
   /// Schickt eine Umfrage. Wirft [ArgumentError], wenn sie nicht taugt (zu
   /// wenige oder zu viele Antworten, zu lang).
   Future<Message> sendeUmfrage(String contactId, Umfrage umfrage,
+      {String? antwortAuf});
+
+  /// Schickt eine Zahlungsanfrage: Empfangsadresse oder Rechnung, wahlweise
+  /// mit Betrag und Notiz (lib/core/zahlung/zahlungsanfrage.dart). Wirft
+  /// [ArgumentError], wenn sie nicht taugt.
+  ///
+  /// BitDM verwahrt dabei nichts und fragt nichts ab — es schickt nur die
+  /// Angaben, die der Nutzer eingegeben hat.
+  Future<Message> sendeZahlungsanfrage(String contactId, Zahlungsanfrage anfrage,
       {String? antwortAuf});
 
   /// Gibt die eigene Stimme ab; leer zieht sie zurueck.

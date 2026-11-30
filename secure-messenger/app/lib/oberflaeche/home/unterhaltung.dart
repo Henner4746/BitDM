@@ -118,6 +118,10 @@ extension _Unterhaltung on _HomeState {
     if (m.kind == MessageKind.umfrage) {
       return '${t('poll')}: ${Umfrage.lies(m.text)?.frage ?? ''}';
     }
+    if (m.kind == MessageKind.zahlung) {
+      final z = Zahlungsanfrage.lies(m.text);
+      return [t('payReq'), ?z?.waehrung.anzeigename, ?z?.betragText].join(' · ');
+    }
     return Formatierung.schlicht(m.text);
   }
 

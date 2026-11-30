@@ -2076,6 +2076,29 @@ class AppState extends ChangeNotifier {
   Future<void> stimme(String chatId, String umfrageId, List<int> auswahl) =>
       _versuche(() => core.stimme(chatId, umfrageId, auswahl));
 
+  /// Schickt eine Zahlungsanfrage (lib/core/zahlung/zahlungsanfrage.dart).
+  Future<void> sendeZahlungsanfrage(String chatId, Zahlungsanfrage z) async {
+    final m = await core.sendeZahlungsanfrage(chatId, z);
+    _haengeEigeneAn(chatId, m);
+    notifyListeners();
+  }
+
+  /// Ob aus der Anfrage [m] heraus bezahlt werden darf: nicht die eigene, und
+  /// nicht von jemandem, dessen Kontaktanfrage noch offen ist. Wer einem
+  /// Fremden auf eine erste Nachricht hin Geld schickt, faellt auf den
+  /// haeufigsten Betrug herein; erst annehmen, dann bezahlen.
+  bool zahlungMoeglich(String chatId, Message m) {
+    if (m.isMine || m.kind != MessageKind.zahlung || m.widerrufen) return false;
+    if (gruppeZu(chatId) != null) return true;
+    final k = kontakte.where((c) => c.id == chatId).firstOrNull;
+    return k?.state == ContactState.active;
+  }
+
+  /// NUR FUER TESTS: statt die Wallet-App zu oeffnen. Liefert, ob eine App
+  /// den Link genommen hat — false fuehrt zum Hinweis "keine Wallet". Null
+  /// (immer ausser im Test): url_launcher (lib/oberflaeche/home/zahlung.dart).
+  Future<bool> Function(Uri link)? walletAttrappe;
+
   Future<void> hefteAn(String chatId, String messageId, bool an) =>
       _versuche(() => core.hefteAn(chatId, messageId, an));
 

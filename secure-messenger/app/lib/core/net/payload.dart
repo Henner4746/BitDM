@@ -24,6 +24,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../crypto/address.dart';
+import '../zahlung/zahlungsanfrage.dart';
 
 class PayloadFormatException implements Exception {
   final String grund;
@@ -258,6 +259,19 @@ class Payload {
   /// schickt. Signatur des Geraeteschluessels, base64.
   final String? sitzungsNachweis;
 
+  /// `z`: eine Zahlungsanfrage (lib/core/zahlung/zahlungsanfrage.dart), nur
+  /// bei [PayloadKind.text] — als [Zahlungsanfrage.alsJson].
+  ///
+  /// EIN FELD UND KEINE NEUE ART. Eine aeltere App verwirft eine unbekannte
+  /// Art still (siehe [PayloadKind.byCode]); ein unbekanntes Feld ueberliest
+  /// sie und zeigt den Text — und der ist hier eine lesbare Fassung der
+  /// Anfrage mit dem Zahlungslink ([Zahlungsanfrage.alsKlartext]). Dasselbe
+  /// Vorgehen wie bei [antwortAuf].
+  ///
+  /// Beim Lesen GEPRUEFT: was hier ankommt, ist eine taugliche Anfrage
+  /// dieser Fassung, sonst null — dann bleibt es eine Textnachricht.
+  final String? zahlung;
+
   Payload({
     required this.kind,
     required this.messageId,
@@ -272,6 +286,7 @@ class Payload {
     this.listenHash,
     this.kenntEpoche,
     this.sitzungsNachweis,
+    this.zahlung,
   });
 
   /// Dieselbe Nutzlast mit den Stempeln des Augenblicks. Alles andere bleibt
@@ -296,6 +311,7 @@ class Payload {
         listenHash: listenHash,
         kenntEpoche: kenntEpoche,
         sitzungsNachweis: sitzungsNachweis,
+        zahlung: zahlung,
       );
 
   /// Die eigene signierte Geraeteliste, fuer Kontakte und eigene Geraete.
@@ -331,6 +347,24 @@ class Payload {
         ttlSeconds: lebensdauer?.inSeconds,
         antwortAuf: antwortAuf,
       );
+
+  /// Eine Zahlungsanfrage: als Text die lesbare Fassung fuer aeltere Apps,
+  /// in `z` die Daten fuer neue.
+  factory Payload.zahlung(String messageId, Zahlungsanfrage anfrage,
+          DateTime sentAt, {Duration? lebensdauer, String? antwortAuf}) =>
+      Payload(
+        kind: PayloadKind.text,
+        messageId: messageId,
+        sentAt: sentAt,
+        text: anfrage.alsKlartext(),
+        ttlSeconds: lebensdauer?.inSeconds,
+        antwortAuf: antwortAuf,
+        zahlung: anfrage.alsJson(),
+      );
+
+  /// Die Zahlungsanfrage dieser Nutzlast — oder null.
+  Zahlungsanfrage? get zahlungsanfrage =>
+      kind == PayloadKind.text ? Zahlungsanfrage.lies(zahlung) : null;
 
   /// Eine Reaktion auf [ziel]. Leeres [zeichen] nimmt sie zurueck.
   factory Payload.reaktion(
@@ -534,6 +568,7 @@ class Payload {
       if (listenHash != null) 'lh': listenHash,
       if (kenntEpoche != null) 'ke': kenntEpoche,
       if (sitzungsNachweis != null) 'gs': sitzungsNachweis,
+      if (zahlung != null) 'z': zahlung,
     });
     final inhalt = <int>[kind.code, ...utf8.encode(json)];
 
@@ -741,6 +776,17 @@ class Payload {
       throw const PayloadFormatException('Geraeteliste ohne Inhalt');
     }
 
+    // DIE ZAHLUNGSANFRAGE fehlt still, wenn sie nicht taugt — dann ist es
+    // eben eine Textnachricht, deren Text die Gegenstelle selbst lesbar
+    // gemacht hat. Ein Formatfehler waere hier falsch: eine spaetere Fassung
+    // (`v` = 2) soll bei dieser App als Text ankommen, nicht verschwinden.
+    final z = j['z'];
+    final zahlung = (kind == PayloadKind.text &&
+            z is String &&
+            Zahlungsanfrage.lies(z) != null)
+        ? z
+        : null;
+
     return Payload(
       gruppe: (istGruppenArt || quittungAusGruppe) ? g as String : null,
       kind: kind,
@@ -755,6 +801,7 @@ class Payload {
       listenHash: lh as String?,
       kenntEpoche: ke as int?,
       sitzungsNachweis: gs as String?,
+      zahlung: zahlung,
     );
   }
 }
