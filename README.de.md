@@ -6,7 +6,7 @@ Diese Seite auf [Englisch](README.md).
 Konto. Deine Adresse *ist* dein öffentlicher Schlüssel.**
 
 [![Lizenz: AGPL v3](https://img.shields.io/badge/License-AGPL_3.0-6f62a8.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-2.0.1-6f62a8)
+![Version](https://img.shields.io/badge/version-2.1.0-6f62a8)
 ![Plattform](https://img.shields.io/badge/platform-Android_9%2B_%7C_Windows_%7C_Linux_%7C_Web-6f62a8)
 
 | Plattform | Zustand |
@@ -387,11 +387,15 @@ Einzelheiten in [`docs/LIBSIGNAL-UMSTIEG.md`](secure-messenger/docs/LIBSIGNAL-UM
 Die Windows-Ausgabe ist ein Verzeichnis und keine einzelne Datei. `bitdm.exe`
 ist 90 KiB groß und allein nutzlos: `sqlite3mc.dll` ist die verschlüsselte
 Datenbank, `libsignal_frb.dll` (seit 2.0.0) und `webcrypto.dll` die
-Kryptografie, und der eigentliche Dart-Code liegt in `data/app.so`. Gib den ganzen Ordner weiter. Für ein
+Kryptografie, und der eigentliche Dart-Code liegt in `data/app.so`. Gib den ganzen Ordner weiter.
+Dazu gehört Microsofts C++-Laufzeit (`msvcp140.dll`, `vcruntime140.dll`,
+`vcruntime140_1.dll`), die `windows/CMakeLists.txt` aus dem Redist-Ordner deines
+Visual Studio dazulegt. Ein frisches Windows hat sie nicht, und ohne sie startet
+`bitdm.exe` gar nicht (0xC0000135). Für ein
 Installationsprogramm statt eines Zip:
 
 ```powershell
-& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersion=2.0.1 windows\bitdm.iss
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersion=2.1.0 windows\bitdm.iss
 ```
 
 Tests:

@@ -32,6 +32,7 @@ import '../core/crypto/wordlist_english.dart';
 import '../core/crypto/address.dart';
 import '../core/empfang.dart';
 import '../core/fenster.dart';
+import '../core/geheime_ablage.dart';
 import '../core/fern_codewort.dart';
 import '../core/push.dart';
 import '../core/qr_bild.dart';
@@ -202,6 +203,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   bool sheet = false, panic = false, wiped = false, copied = false;
 
+  /// Ob die zwoelf Woerter auf 'phrase' kopiert wurden — dann steht der
+  /// Hinweis unter dem Knopf (identitaet.dart, _woerterKopierknopf).
+  bool woerterKopiert = false;
+
   /// Was das letzte "Anfrage senden" bewirkt hat; null, solange es nichts zu
   /// sagen gibt. Bis 15.10.2026 ein bool, und "wahr" hiess immer "Anfrage
   /// gesendet" — siehe [Hinzugefuegt].
@@ -367,6 +372,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _warGesperrt = gesperrtJetzt;
     _hatteIdentitaet = identitaetJetzt;
     if (gesperrtWorden || geloeschtWorden) _raeumeOberflaecheAuf();
+    // DIE IDENTITAET IST WEG — dann auch die Woerter aus der Zwischenablage,
+    // falls sie dort noch stehen. Nach einer Panik- oder Fernloeschung holten
+    // sie sonst genau das zurueck, was gerade geloescht wurde. Beim SPERREN
+    // nicht: die App sperrt im Hintergrund, und das ist der Moment, in dem
+    // jemand die Woerter in seinen Passwortmanager einfuegt.
+    if (geloeschtWorden) unawaited(GeheimeAblage.raeumeJetzt());
     if (geloeschtWorden) {
       // Filter und Suche der alten Identitaet gehoeren nicht zur neuen.
       _filter = 'alle';
@@ -410,6 +421,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
     sheet = false;
     panic = false;
+    lockFehler = null;
     enroll = null;
     stickSchritt = null;
     laeuftZeile = null;
@@ -422,6 +434,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     stickPinCtl.clear();
     pwCtl.clear();
     pwCtl2.clear();
+    // AUCH DIE ANDEREN EINGABEN mit Geheimem darin: eine eingetippte
+    // Kontaktadresse, das Codewort der Fernloeschung und — vor allem — die
+    // zwoelf Woerter auf dem Wiederherstellen-Bildschirm. Sie standen nach dem
+    // Sperren weiter im Feld und im Speicher (Sicherheitsbewertung vom
+    // 23.11.2026, SEC-M5). Der Nachrichtenentwurf (draftCtl) bleibt bewusst:
+    // eine Sperre nach einer Minute Pause soll keinen halben Absatz kosten.
+    // Was ein Dart-String einmal enthielt, laesst sich nicht ueberschreiben —
+    // hier geht es darum, dass keine Referenz mehr darauf zeigt.
+    addCtl.clear();
+    codeCtl.clear();
+    phraseCtl.clear();
     // DAS MIKROFON LAEUFT NICHT HINTER DER SPERRE WEITER.
     if (_aufnahmeSeit != null) unawaited(_verwirfAufnahme());
   }
@@ -725,7 +748,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       builder: (ctx) => AlertDialog(
         key: const ValueKey('meta-frage'),
         title: Text(t('metaAskTitle')),
-        content: Text(grund == 'metaZuGross' ? t('metaTooBig') : t('metaFailed'),
+        content: Text(
+            switch (grund) {
+              'metaZuGross' => t('metaTooBig'),
+              'metaUnbekannt' => t('metaKept'),
+              _ => t('metaFailed'),
+            },
             style: mono(size: 12, color: p.muted, height: 1.5)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),

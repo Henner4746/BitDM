@@ -4,11 +4,55 @@ Alle Fassungen der App BitDM. Details und Belege je Funktion:
 [`secure-messenger/docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md).
 Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <https://bitdm.net>.
 
-## 2.0.2 (unveröffentlicht)
+## 2.1.0 (30.11.2026)
+
+**Zahlungsanfragen im Chat.** Unter `+` › *Zahlung anfordern* schickt man eine Anfrage für Bitcoin, Lightning oder Monero: Adresse oder Rechnung, wahlweise Betrag und Notiz. Beim Empfänger erscheint sie als Karte mit QR-Code (auf dem Gerät erzeugt, ohne Netz), der Adresse in Vierergruppen, *Kopieren* und *Bezahlen*. *Bezahlen* zeigt zuerst die volle Adresse des Absenders und das volle Ziel und übergibt dann einen `bitcoin:`-, `lightning:`- oder `monero:`-Link an die Wallet-App, die man schon hat. BitDM hält dafür kein Geld und keine Schlüssel und fragt keinen Server.
+- Adressen und Rechnungen werden streng geprüft (Prüfsummen, Netz, unsichtbare und verwechselbare Zeichen). Testnetz-Adressen lehnt die Anfrage ab, außer sie ist ausdrücklich als Testnetz markiert.
+- **Wiederherstellungswörter werden abgewiesen:** Sechs oder mehr Wörter der BIP39-Liste im Adress- oder Notizfeld lässt die App nicht durch (eine verbreitete Betrugsmasche).
+- *Bezahlen* gibt es nur bei angenommenen Kontakten, und eine abgelaufene Lightning-Rechnung lässt sich nicht mehr bezahlen.
+- **Verträglich mit 2.0.1:** Die Anfrage reist als gewöhnliche Textnachricht mit einem Zusatzfeld. Ältere Apps zeigen einen lesbaren Text samt Link.
+
+**Eigene Bitcoin-Wallet: experimentell, nicht auditiert.** Unter Einstellungen › Bitcoin-Wallet lässt sich eine Wallet in der App anlegen (BIP84, native SegWit). Damit lässt sich eine Bitcoin-Zahlungsanfrage direkt aus dem Chat bezahlen; danach geht ein Beleg in den Chat, den der Empfänger mit seiner eigenen Wallet nachprüfen kann.
+- **Standard ist Signet (Testgeld).** Echtes Bitcoin (Mainnet) geht erst nach dem Haken „nicht auditiert, ich kann echtes Geld verlieren“. Diese Wallet hat noch niemand unabhängig geprüft. Lege dort nur Beträge ab, deren Verlust du verschmerzen kannst.
+- **Die Wallet hat eigene zwölf Wörter**, nie die der Identität. Sie liegen im Schlüsselspeicher des Systems, **nicht hinter der App-Sperre**. Wer das entsperrte Gerät hat, kommt an sie heran.
+- Kontostand und Versand laufen über einen Esplora-Server (Standard mempool.space, änderbar). Er sieht die Adressen der Wallet und die IP-Adresse. **Mit Tor fragt die Wallet keinen Server**, sie lädt dann nichts.
+- Lightning und Monero gibt es nicht als eigene Wallet, nur als Anfrage an eine fremde.
+- „Alles löschen“, Fernlöschung und Panik-Passwort löschen die Wallet mit.
+
+**Behebungen aus der externen Sicherheitsprüfung vom 16.–23.11.2026**
+- **Ohne App-Sperre weiter nur mit ausdrücklicher Bestätigung (SEC-H1).** Ohne Faktor liegen die Schlüssel im Schlüsselbund des Geräts, und BitDM öffnet ohne Frage. Wer den Schutz überspringt, bekommt das jetzt gesagt und muss es bestätigen. Die Texte behaupten nicht mehr, ein Faktor sei Pflicht.
+- **Warnung bei vertippten Wörtern (SEC-H2).** Etwa jedes sechzehnte vertauschte Wort besteht die Prüfsumme und ergibt eine fremde, leere Identität. Kennt der Relay nach der Wiederherstellung kein Gerät für die Wörter, sagt die App das und bietet an, sie neu einzugeben.
+- **Linux: geöffnete Anhänge landen nicht mehr im Klartext auf der Platte (SEC-M2)**, sondern in `XDG_RUNTIME_DIR` (Arbeitsspeicher, weg beim Abmelden).
+- **Nachfrage bei Dateien, deren Metadaten BitDM nicht entfernen kann (SEC-M3):** PDF, Office, GIF, TIFF, MP3, MKV/WebM und andere. Bisher gingen sie ohne Hinweis samt Metadaten hinaus.
+- **Die Sperre leert auch die Felder** für Kontaktadresse, Codewort der Fernlöschung und Wiederherstellungswörter (SEC-M5).
+- **Kontaktanfragen zeigen die volle Adresse und ihr Identicon (SEC-M7)** statt nur acht Zeichen.
+- **Das Codewort der Fernlöschung wird beim Vertrauenskontakt geschwärzt (SEC-M8)**, sobald die eigene App es angenommen hat.
+
+**Behebungen aus dem Linux-QA-Bericht vom 16.–18.11.2026**
+- **Gruppen:** Wer ausgetreten ist, kann vom Admin wieder aufgenommen werden. Viele schnelle Nachrichten in großen Gruppen gehen ohne Neuverbindung hinaus.
+- **Geräte:** Kontakte erreichen ein neu verbundenes oder übernommenes Gerät sofort statt erst nach bis zu sechs Stunden. Ein anderes Gerät abmelden verlangt eine frische Anmeldung.
+- **Tarnverkehr:** keine WebSocket-Kompression mehr, damit Tarnnachrichten nicht an ihrer Größe erkennbar sind.
+- **Anhänge:** Die Sendekarte zeigt den Fortschritt und lässt sich abbrechen; zu große Dateien werden vorher abgelehnt.
+- **Sicherung unter Linux** klappt auch ohne `xdg-user-dir` und meldet Fehler.
+- Zeilenumbrüche mit Umschalt+Enter, Hinweis bei voller Gruppe, Fehlertexte der Sperre, Tor-Text am PC.
+
+**Windows:** Installer und ZIP bringen die VC++-Laufzeit mit. Bis 2.0.1 startete `bitdm.exe` auf frischem Windows nicht (`STATUS_DLL_NOT_FOUND`).
+
+**Relay:** Gelöschte Warteschlangen-Einträge bleiben nicht mehr in der WAL-Datei der Datenbank lesbar. uvicorn läuft ohne WebSocket-Kompression (`--ws-per-message-deflate false`, für bestehende Relays per Drop-in, siehe `secure-messenger/deploy/README.md`).
+
+**Noch nicht in dieser Fassung:** Ein *fehlender* Gerätenachweis (siehe 2.0.1) wird weiter angenommen, damit Geräte mit 2.0.0 erreichbar bleiben. Ein falscher wird wie bisher abgewiesen.
 
 **Ruhigerer Themenwechsel.** Wer unter Einstellungen › Erscheinungsbild ein Thema wählt, sieht jetzt eine kurze Überblendung (0,35 s) statt eines 2,8 s langen Chiffreschleiers über dem ganzen Bildschirm. Beim Start und nach dem Entsperren steht das gespeicherte Thema sofort da; bisher glitt die App bei jedem Neustart 3,2 s lang hinein, samt Schleier. Das Wandern der Themen gleitet weiter langsam, aber ohne Schleier.
 
 **Neues App-Symbol.** Ein Anzeigefenster mit Punktmatrix, DM leuchtet im Akzent. Es ersetzt die schwarz-weiße Sprechblase.
+
+**Die zwölf Wörter lassen sich kopieren**, etwa in einen Passwortmanager: unter den Wörtern nach dem Anlegen und unter Einstellungen › Wiederherstellungswörter zeigen. Die App leert die Zwischenablage nach 60 s wieder, wenn dort noch die Wörter stehen, und sofort, wenn die Identität gelöscht wird. Was man inzwischen selbst kopiert hat, bleibt.
+- **Android** markiert sie als sensibel: Die Vorschau unten links (ab Android 13) zeigt Punkte statt der Wörter, und Tastaturen bieten sie nicht zum Einfügen an. Geleert wird auch, wenn die App gerade im Hintergrund ist. Lesen darf sie die Ablage dort nicht, also leert sie ohne Vergleich: Wer in dieser Minute in einer anderen App etwas kopiert hat, verliert es.
+- **Windows** nimmt sie aus dem Verlauf (Win+V) und aus der Cloud-Zwischenablage heraus.
+- **Linux** setzt den Hinweis, mit dem Klipper und andere Verläufe Passwörter auslassen.
+- **Im Browser** lässt sich die Zwischenablage nicht verlässlich leeren. Die App sagt das dort dazu.
+
+Die Teilgeheimnisse (Vertrauenskontakte) kopiert die App jetzt auf demselben Weg, weiter mit 30 s.
 
 ## 2.0.1 (24.10.2026)
 

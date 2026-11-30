@@ -187,7 +187,9 @@ void main() {
       expect(MessageKind.zahlung.index, 3,
           reason: 'die Zahl steht in der Datenbank und darf nie wandern');
       expect(chats.verlauf(anna).single.kind, MessageKind.zahlung);
-      expect(EncryptedDatabase.schemaVersion, 16,
+      // 17 kam mit der Wiederaufnahme in Gruppen (gruppen.aufgenommen, #33),
+      // nicht mit den Zahlungsanfragen.
+      expect(EncryptedDatabase.schemaVersion, 17,
           reason: 'Zahlungsanfragen brauchen keine neue Schemastufe');
     });
 

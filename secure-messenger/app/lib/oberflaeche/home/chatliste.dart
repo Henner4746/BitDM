@@ -336,6 +336,9 @@ extension _Chatliste on _HomeState {
       if (st.geraeteStand == ListenStand.beitrittNoetig ||
           st.geraeteStand == ListenStand.wartetAufBestaetigung)
         BeitrittsKarte(st: st, stil: _geraeteStil),
+      // VERTIPPT? Zu den eben eingegebenen Woertern kennt der Relay kein
+      // Geraet (SEC-H2, RealMessengerCore.wiederhergestelltUnbekannt).
+      if (st.wiederhergestelltUnbekannt) unbekannteWoerterKarte(),
       // SOLANGE ES KEIN APP-PASSWORT GIBT, steht das hier, und zwar ohne
       // Knopf zum Wegklicken: die Identitaet ist in dem Zustand beim
       // naechsten Neuladen weg, und das ist keine Meldung, die man einmal
@@ -458,12 +461,49 @@ extension _Chatliste on _HomeState {
         ]),
       );
 
+  Widget unbekannteWoerterKarte() => Padding(
+        key: const ValueKey('woerter-unbekannt'),
+        padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _hinweisKasten(t('restoreUnknownId')),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            outlineBtn(t('restoreUnknownAgain'), () async {
+              // Die eben angelegte Identitaet hat nichts: keine Kontakte,
+              // keinen Verlauf. Weg damit, und noch einmal eingeben.
+              await st.allesLoeschen();
+              if (mounted) setState(() => screen = 'restore');
+            }, padding: const EdgeInsets.all(9)),
+            outlineBtn(t('restoreUnknownOk'), st.wiederhergestelltStimmt,
+                accent: false, padding: const EdgeInsets.all(9)),
+          ]),
+        ]),
+      );
+
   Widget pendingCard(Contact k) => Container(
         margin: const EdgeInsets.fromLTRB(17, 8, 17, 11),
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(shortId(adresseFormatiert(k.id)), style: doto(size: 13, weight: FontWeight.w600, color: p.tintInk, spacing: 0.8)),
+          // DIE GANZE ADRESSE UND DAS BILD DAZU, nicht nur 4…4 Zeichen. Hier
+          // entscheidet der Nutzer, wen er annimmt — und acht Zeichen (rund
+          // 40 Bit) laden zu einer nachgemachten Adresse ein, die vorne und
+          // hinten gleich aussieht (Sicherheitsbewertung vom 23.11.2026,
+          // SEC-M7). Das Identicon haengt an der ganzen Adresse; es ist
+          // dasselbe, das spaeter am Chat steht.
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Identicon(k.id, 36, avp, 7),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(shortId(adresseFormatiert(k.id)), style: doto(size: 13, weight: FontWeight.w600, color: p.tintInk, spacing: 0.8)),
+                const SizedBox(height: 3),
+                SelectableText(adresseFormatiert(k.id),
+                    key: ValueKey('anfrage-adresse-${k.id}'),
+                    style: mono(size: 10.5, color: p.tintInk, height: 1.45)),
+              ]),
+            ),
+          ]),
           const SizedBox(height: 6),
           Text(t('wantsChat'), style: mono(size: 11.5, color: p.muted)),
           const SizedBox(height: 8),
