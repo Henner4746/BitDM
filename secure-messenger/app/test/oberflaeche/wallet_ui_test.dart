@@ -212,6 +212,22 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const ValueKey('beleg-stand-b1'))).data,
         '2 confirmations, 0.002 BTC to this address');
 
+    // Eine ALTE Transaktion als Beleg fuer eine neue Anfrage faellt auf.
+    final alt = 'cd' * 32;
+    netz.txs[alt] = jsonDecode(jsonEncode({
+      'txid': alt,
+      'vout': [{'scriptpubkey_address': meine, 'value': 200000}],
+      'status': {'confirmed': true, 'block_height': 50, 'block_time': 1700000000},
+    })) as Map<String, Object?>;
+    final alterBeleg = Zahlungsbeleg.baue(adresse: meine, sat: 200000, txid: alt, testnetz: 'regtest')!;
+    kern.simuliereNachricht(Message(id: 'b3', chatId: cid, senderId: cid, text: alterBeleg.alsJson(),
+        isMine: false, timestamp: DateTime.now().toUtc(), kind: MessageKind.zahlungsbeleg));
+    await warte(tester, 600);
+    await tippe(tester, find.byKey(const ValueKey('beleg-pruefen-b3')));
+    await warte(tester, 600);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('beleg-stand-b3'))).data,
+        contains('older than the request'));
+
     // Und eine Luege faellt auf: behauptet 0,005, angekommen 0,002.
     final luege = Zahlungsbeleg.baue(adresse: meine, sat: 500000, txid: txid, testnetz: 'regtest')!;
     kern.simuliereNachricht(Message(id: 'b2', chatId: cid, senderId: cid, text: luege.alsJson(),

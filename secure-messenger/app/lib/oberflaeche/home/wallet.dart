@@ -91,6 +91,10 @@ extension _Wallet on _HomeState {
         const SizedBox(height: 16),
         outlineBtn(t('walletCreate'), darf
             ? () async {
+                if (!esploraUrlTaugt(server.text)) {
+                  neu(() => fehler = 'walletServerHttps');
+                  return;
+                }
                 final w = await st.legeWalletAn(netz, esplora: server.text.trim());
                 if (!ctx.mounted) return;
                 await _zeigeWalletWoerter(ctx, w);
@@ -118,6 +122,10 @@ extension _Wallet on _HomeState {
         const SizedBox(height: 8),
         outlineBtn(t('walletRestore'), darf
             ? () async {
+                if (!esploraUrlTaugt(server.text)) {
+                  neu(() => fehler = 'walletServerHttps');
+                  return;
+                }
                 final f = await st.spieleWalletEin(woerter.text, netz, esplora: server.text.trim());
                 woerter.clear();
                 neu(() => fehler = f);
@@ -128,7 +136,17 @@ extension _Wallet on _HomeState {
     });
   }
 
-  Future<void> _zeigeWalletWoerter(BuildContext ctx, List<String> woerter) => showDialog<void>(
+  /// Mit Bildschirmschutz (geheimnisSichtbar), wie die Identitaetswoerter.
+  Future<void> _zeigeWalletWoerter(BuildContext ctx, List<String> woerter) async {
+    await st.geheimnisSichtbar(true);
+    try {
+      if (ctx.mounted) await _walletWoerterDialog(ctx, woerter);
+    } finally {
+      await st.geheimnisSichtbar(false);
+    }
+  }
+
+  Future<void> _walletWoerterDialog(BuildContext ctx, List<String> woerter) => showDialog<void>(
         context: ctx,
         barrierDismissible: false,
         builder: (c) => AlertDialog(
@@ -177,7 +195,10 @@ extension _Wallet on _HomeState {
       if (st.walletFehler != null)
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text(t('wpErrNetz').replaceFirst('{e}', st.walletFehler!),
+          child: Text(
+              st.walletFehler == 'tor'
+                  ? t('walletTor')
+                  : t('wpErrNetz').replaceFirst('{e}', st.walletFehler!),
               style: mono(size: 11, color: p.tintInk, height: 1.4)),
         ),
       const SizedBox(height: 18),
@@ -229,7 +250,13 @@ extension _Wallet on _HomeState {
             ),
       ],
       const SizedBox(height: 24),
-      outlineBtn(t('walletShowWords'), () => _zeigeWalletWoerter(ctx, w.daten.woerter)),
+      // WIE DIE WOERTER DER IDENTITAET: nur nach frischer Anmeldung
+      // (Review von PR #51). Diese Woerter SIND das Geld.
+      outlineBtn(t('walletShowWords'), () async {
+        if (!await frischBestaetigt()) return;
+        if (!ctx.mounted) return;
+        await _zeigeWalletWoerter(ctx, w.daten.woerter);
+      }),
       const SizedBox(height: 8),
       outlineBtn(t('walletDelete'), () async {
         final ja = await showDialog<bool>(
@@ -305,6 +332,9 @@ extension _Wallet on _HomeState {
     ({double schnell, double normal, double langsam}) saetze;
     try {
       saetze = await w.gebuehren();
+    } on TorGesperrt {
+      _hinweis(t('walletTor'));
+      return null;
     } on Object catch (e) {
       _hinweis(t('wpErrNetz').replaceFirst('{e}', '$e'));
       return null;
@@ -312,18 +342,22 @@ extension _Wallet on _HomeState {
     if (!ctx.mounted) return null;
     var satz = saetze.normal;
     String? txid;
+    // EINMAL JE SATZ bauen und signieren, nicht bei jedem Zeichnen des
+    // Dialogs (Review von PR #51: mit vielen Muenzen stockte die Wahl).
+    final gebaut = <double, (GebauteZahlung?, String?)>{};
+    (GebauteZahlung?, String?) baue(double s) => gebaut.putIfAbsent(s, () {
+          try {
+            return (w.baue(ziel: ziel, betrag: sat, satProVbyte: s), null);
+          } on BauFehlerException catch (e) {
+            return (null, t('wpErr_${e.fehler.name}'));
+          } on ArgumentError {
+            return (null, t('walletAddrBad'));
+          }
+        });
     await showDialog<void>(
       context: ctx,
       builder: (c) => StatefulBuilder(builder: (c, neu) {
-        GebauteZahlung? z;
-        String? fehler;
-        try {
-          z = w.baue(ziel: ziel, betrag: sat, satProVbyte: satz);
-        } on BauFehlerException catch (e) {
-          fehler = t('wpErr_${e.fehler.name}');
-        } on ArgumentError {
-          fehler = t('walletAddrBad');
-        }
+        final (z, fehler) = baue(satz);
         Widget zeile(String a, String b, {Key? key}) => Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Row(children: [
@@ -381,9 +415,11 @@ extension _Wallet on _HomeState {
                   : () async {
                       Navigator.pop(c);
                       try {
-                        txid = await st.sendeAusWallet(z!,
+                        txid = await st.sendeAusWallet(z,
                             chatId: chatId, zielAdresse: ziel, anfrageId: anfrageId);
                         _hinweis(t('wpSentOk').replaceFirst('{t}', '${txid!.substring(0, 12)}…'));
+                      } on TorGesperrt {
+                        _hinweis(t('walletTor'));
                       } on Object catch (e) {
                         _hinweis(t('wpErrNetz').replaceFirst('{e}', '$e'));
                       }

@@ -507,8 +507,15 @@ extension _Zahlung on _HomeState {
                 try {
                   final r = await st.wallet!.pruefeZahlung(b.txid, b.adresse);
                   final an = '${btcText(r.anAdresse)} BTC';
+                  // AELTER ALS DIE ANFRAGE? Dann belegt die Transaktion eine
+                  // fruehere Zahlung an dieselbe Adresse, nicht diese
+                  // (Review von PR #51). Ohne Bezug gilt der Beleg selbst.
+                  final bezug = st.verlaufVon(cid).where((x) => x.id == b.anfrage).firstOrNull;
+                  final seit = (bezug ?? m).timestamp.subtract(const Duration(hours: 2));
                   if (r.bestaetigungen == null) {
                     text = t('payReceiptMissing');
+                  } else if (r.zeit != null && r.zeit!.isBefore(seit)) {
+                    text = t('payReceiptOld').replaceFirst('{t}', zeitVon(r.zeit!));
                   } else if (r.anAdresse < b.sat) {
                     text = t('payReceiptShort').replaceFirst('{b}', an);
                   } else if (r.bestaetigungen == 0) {
@@ -518,6 +525,8 @@ extension _Zahlung on _HomeState {
                         .replaceFirst('{c}', '${r.bestaetigungen}')
                         .replaceFirst('{b}', an);
                   }
+                } on TorGesperrt {
+                  text = t('walletTor');
                 } on Object catch (e) {
                   text = t('wpErrNetz').replaceFirst('{e}', '$e');
                 }

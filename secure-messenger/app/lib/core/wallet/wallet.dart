@@ -117,11 +117,12 @@ class Wallet {
 
   /// Baut die Wallet aus [daten]. Der Seed (PBKDF2, 2048 Runden) wird hier
   /// einmal gerechnet; danach liegt nur der Kontoschluessel im Speicher.
-  static Future<Wallet> aus(WalletDaten daten, {EsploraZugang? zugang}) async {
+  static Future<Wallet> aus(WalletDaten daten,
+      {EsploraZugang? zugang, bool Function()? torAn}) async {
     final seed = await Bip39.mnemonicToSeed(daten.woerter);
     final konto = HdSchluessel.ausSeed(seed).pfad(daten.netz.kontoPfad);
     seed.fillRange(0, seed.length, 0);
-    return Wallet._(daten, konto, zugang ?? EsploraHttp(daten.esplora));
+    return Wallet._(daten, konto, zugang ?? EsploraHttp(daten.esplora, torAn: torAn));
   }
 
   /// Neue Woerter — aus EIGENEM Zufall, unabhaengig von allem anderen.
@@ -253,23 +254,45 @@ class Wallet {
       // Esplora antwortet mit der txid; weicht sie ab, ist etwas sehr falsch.
       throw EsploraFehler('Server meldet andere txid: $id');
     }
+    // DIE AUSGEGEBENEN MUENZEN SOFORT WEG aus dem Stand: sonst waehlte eine
+    // zweite Zahlung vor der naechsten Abfrage dieselben noch einmal, und der
+    // Server lehnte sie als Doppelausgabe ab (Review von PR #51).
+    final s = _stand;
+    if (s != null) {
+      final weg = {for (final m in z.eingaenge) '${m.txid}:${m.vout}'};
+      final rest = [for (final m in s.muenzen) if (!weg.contains('${m.txid}:${m.vout}')) m];
+      _stand = WalletStand(
+        bestaetigt: rest.where((m) => m.bestaetigt).fold(0, (a, m) => a + m.wert),
+        unbestaetigt: rest.where((m) => !m.bestaetigt).fold(0, (a, m) => a + m.wert),
+        empfangsAdresse: s.empfangsAdresse,
+        wechselAdresse: s.wechselAdresse,
+        muenzen: rest,
+        verlauf: s.verlauf,
+        zeit: s.zeit,
+      );
+    }
     return id;
   }
 
   /// Wie viele Bestaetigungen [txid] hat (0 = im Mempool), null = unbekannt.
   /// Dazu, wie viel davon an [adresse] ging.
-  Future<({int? bestaetigungen, int anAdresse})> pruefeZahlung(
+  Future<({int? bestaetigungen, int anAdresse, DateTime? zeit})> pruefeZahlung(
       String txid, String adresse) async {
     final t = await zugang.transaktion(txid);
-    if (t == null) return (bestaetigungen: null, anAdresse: 0);
+    if (t == null) return (bestaetigungen: null, anAdresse: 0, zeit: null);
     var an = 0;
     for (final o in (t['vout'] as List? ?? const [])) {
       if (o is Map && o['scriptpubkey_address'] == adresse) an += _zahl(o['value']);
     }
     final st = t['status'] is Map ? t['status'] as Map : const {};
-    if (st['confirmed'] != true) return (bestaetigungen: 0, anAdresse: an);
+    if (st['confirmed'] != true) return (bestaetigungen: 0, anAdresse: an, zeit: null);
     final h = await zugang.blockhoehe();
-    return (bestaetigungen: h - _zahl(st['block_height']) + 1, anAdresse: an);
+    final bt = st['block_time'];
+    return (
+      bestaetigungen: h - _zahl(st['block_height']) + 1,
+      anAdresse: an,
+      zeit: bt is int ? DateTime.fromMillisecondsSinceEpoch(bt * 1000, isUtc: true) : null,
+    );
   }
 
   /// Gebuehrensaetze fuer schnell (1-2 Bloecke), normal (6), langsam (24+).

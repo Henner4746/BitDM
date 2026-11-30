@@ -49,19 +49,45 @@ class EsploraFehler implements Exception {
   String toString() => 'EsploraFehler(${status ?? '-'}): $text';
 }
 
+/// Geworfen, solange BitDM ueber Tor laufen soll: dann fragt die Wallet
+/// GAR KEINEN Server. dart:io spricht kein SOCKS5, und ein stiller Weg
+/// vorbei an Tor verriete IP und Adressen zugleich (Review von PR #51).
+class TorGesperrt implements Exception {
+  const TorGesperrt();
+}
+
+/// Ob [url] als Esplora-Server taugt: https, oder http nur auf diesem
+/// Geraet, im eigenen Netz oder zu einer .onion-Adresse.
+bool esploraUrlTaugt(String url) {
+  final u = Uri.tryParse(url.trim());
+  if (u == null || u.host.isEmpty) return false;
+  if (u.scheme == 'https') return true;
+  if (u.scheme != 'http') return false;
+  final h = u.host;
+  return h == 'localhost' ||
+      h == '::1' ||
+      h.endsWith('.onion') ||
+      RegExp(r'^(127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)').hasMatch(h);
+}
+
 /// Esplora ueber HTTP(S). Nicht im Browser (dart:io).
 class EsploraHttp implements EsploraZugang {
-  EsploraHttp(String basis, {HttpClient? client})
+  EsploraHttp(String basis, {HttpClient? client, this.torAn})
       : basis = basis.endsWith('/') ? basis.substring(0, basis.length - 1) : basis,
         _client = client ?? (HttpClient()..connectionTimeout = const Duration(seconds: 15));
 
   final String basis;
   final HttpClient _client;
 
+  /// Liefert true, solange BitDM ueber Tor laufen soll — dann [TorGesperrt].
+  final bool Function()? torAn;
+
   /// Antworten sind klein; mehr als 4 MiB ist kein Esplora.
   static const int _hoechstens = 4 << 20;
 
   Future<String> _hole(String pfad, {String? post}) async {
+    if (torAn?.call() ?? false) throw const TorGesperrt();
+    if (!esploraUrlTaugt(basis)) throw const EsploraFehler('https erforderlich');
     final uri = Uri.parse('$basis$pfad');
     final anfrage = post == null ? await _client.getUrl(uri) : await _client.postUrl(uri);
     anfrage.headers.set(HttpHeaders.userAgentHeader, 'BitDM');

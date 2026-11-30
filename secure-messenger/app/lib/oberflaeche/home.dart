@@ -36,6 +36,7 @@ import '../core/fern_codewort.dart';
 import '../core/push.dart';
 import '../core/qr_bild.dart';
 import '../core/wallet/adresse.dart';
+import '../core/wallet/esplora.dart' show TorGesperrt, esploraUrlTaugt;
 import '../core/wallet/transaktion.dart';
 import '../core/wallet/wallet.dart';
 import '../core/verbindungstest.dart';
@@ -417,6 +418,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _antwortZiel = null;
     _bearbeitungsZiel = null;
     suchCtl.clear();
+    _belegPruefung.clear();
     stickPinCtl.clear();
     pwCtl.clear();
     pwCtl2.clear();

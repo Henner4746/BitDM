@@ -182,6 +182,43 @@ void main() {
     });
   });
 
+  group('Review von PR #51', () {
+    test('MIT TOR fragt die Wallet keinen Server — nicht einmal einen Versuch', () async {
+      final e = EsploraHttp('https://mempool.space/signet/api', torAn: () => true);
+      await expectLater(e.blockhoehe(), throwsA(isA<TorGesperrt>()));
+      await expectLater(e.senden('00'), throwsA(isA<TorGesperrt>()));
+    });
+
+    test('Esplora nur ueber https, http nur lokal oder .onion', () {
+      for (final gut in [
+        'https://mempool.space/api', 'http://127.0.0.1:3002', 'http://localhost:3000',
+        'http://192.168.178.20:3002', 'http://10.0.0.5', 'http://abc.onion/api',
+      ]) {
+        expect(esploraUrlTaugt(gut), isTrue, reason: gut);
+      }
+      for (final schlecht in ['http://mempool.space/api', 'ftp://x', 'mempool.space', '', 'http://172.32.0.1']) {
+        expect(esploraUrlTaugt(schlecht), isFalse, reason: schlecht);
+      }
+    });
+
+    test('nach dem Senden sind die ausgegebenen Muenzen sofort aus dem Stand', () async {
+      final netz = EsploraAttrappe()..echo = true;
+      final w = await Wallet.aus(
+          WalletDaten(woerter: testWoerter.split(' '), netz: BitcoinNetz.regtest, esplora: 'x'),
+          zugang: netz);
+      final a0 = w.adresse(0, 0);
+      netz.anzahl[a0] = 1;
+      netz.muenzen[a0] = [Utxo('11' * 32, 0, 100000, true), Utxo('22' * 32, 0, 100000, true)];
+      await w.aktualisiere();
+      final z1 = w.baue(ziel: w.adresse(0, 7), betrag: 50000, satProVbyte: 2);
+      await w.sende(z1);
+      expect(w.stand!.muenzen.length, 1);
+      final z2 = w.baue(ziel: w.adresse(0, 7), betrag: 50000, satProVbyte: 2);
+      expect(z2.eingaenge.single.txid, isNot(z1.eingaenge.single.txid),
+          reason: 'keine Doppelausgabe vor der naechsten Abfrage');
+    });
+  });
+
   test('Daten: Rundlauf, und kaputte Woerter werden nicht angenommen', () {
     final d = WalletDaten(
         woerter: testWoerter.split(' '),

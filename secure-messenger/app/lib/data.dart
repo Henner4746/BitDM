@@ -706,6 +706,9 @@ const Map<String, Map<String, String>> strings = {
     'walletDelete': 'Delete wallet',
     'walletDeleteAsk': 'Delete the wallet on this device? Without its 12 words the money is lost.',
     'walletAddrBad': 'Not an address of this network.',
+    'walletTor': 'BitDM is set to use Tor. The wallet cannot go through Tor yet and therefore asks no server. Turn Tor off to use the wallet.',
+    'walletServerHttps': 'The server needs https (http only on this device, in your own network or to a .onion address).',
+    'payReceiptOld': 'This transaction is older than the request ({t}). It proves an earlier payment, not this one.',
     'walletLoading': 'Asking the server …',
   },
   'de': {
@@ -1239,6 +1242,9 @@ const Map<String, Map<String, String>> strings = {
     'walletDelete': 'Wallet löschen',
     'walletDeleteAsk': 'Die Wallet auf diesem Gerät löschen? Ohne ihre 12 Wörter ist das Geld weg.',
     'walletAddrBad': 'Keine Adresse dieses Netzes.',
+    'walletTor': 'BitDM soll über Tor laufen. Die Wallet kann noch nicht über Tor und fragt deshalb keinen Server. Schalte Tor aus, um die Wallet zu benutzen.',
+    'walletServerHttps': 'Der Server braucht https (http nur auf diesem Gerät, im eigenen Netz oder zu einer .onion-Adresse).',
+    'payReceiptOld': 'Diese Transaktion ist älter als die Anfrage ({t}). Sie belegt eine frühere Zahlung, nicht diese.',
     'walletLoading': 'Frage den Server …',
   },
 };

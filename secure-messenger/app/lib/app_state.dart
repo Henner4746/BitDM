@@ -47,6 +47,7 @@ import 'core/net/netzweg.dart';
 import 'core/verbindungstest.dart';
 import 'core/crypto/bip39.dart';
 import 'core/wallet/adresse.dart';
+import 'core/wallet/esplora.dart';
 import 'core/wallet/transaktion.dart';
 import 'core/wallet/wallet.dart';
 import 'core/wallet/wallet_ablage.dart';
@@ -2129,7 +2130,7 @@ class AppState extends ChangeNotifier {
     try {
       final d = WalletDaten.lies(await walletAblage.lies());
       if (d == null) return;
-      wallet = await Wallet.aus(d, zugang: walletZugang?.call(d));
+      wallet = await Wallet.aus(d, zugang: walletZugang?.call(d), torAn: () => einstellungen.tor);
       notifyListeners();
     } on Object catch (e) {
       walletFehler = '$e';
@@ -2164,8 +2165,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _setzeWallet(WalletDaten d) async {
+    if (!esploraUrlTaugt(d.esplora)) throw ArgumentError.value(d.esplora, 'esplora');
     await walletAblage.schreibe(d.alsJson());
-    wallet = await Wallet.aus(d, zugang: walletZugang?.call(d));
+    wallet = await Wallet.aus(d, zugang: walletZugang?.call(d), torAn: () => einstellungen.tor);
     walletStand = null;
     walletFehler = null;
     notifyListeners();
@@ -2196,6 +2198,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       walletStand = await w.aktualisiere();
+    } on TorGesperrt {
+      walletFehler = 'tor';
     } on Object catch (e) {
       walletFehler = '$e';
     } finally {
@@ -2220,6 +2224,7 @@ class AppState extends ChangeNotifier {
       {String? chatId, String? zielAdresse, String? anfrageId}) async {
     final w = wallet!;
     final txid = await w.sende(zahlung);
+    walletStand = w.stand;
     if (chatId != null && zielAdresse != null) {
       final beleg = Zahlungsbeleg.baue(
           adresse: zielAdresse,
@@ -3236,7 +3241,13 @@ class AppState extends ChangeNotifier {
     // darf das Loeschen der Identitaet nicht aufhalten (im Widget-Test
     // antwortet der Kanal nie; fernloeschung_ui_test.dart blieb sonst
     // stehen). Das Loeschen selbst laeuft weiter.
-    unawaited(walletAblage.loesche().catchError((Object _) {}));
+    // Kurz warten (ein beendeter Prozess liesse den Eintrag sonst stehen),
+    // aber nie lange (im Widget-Test antwortet der Kanal gar nicht).
+    try {
+      await walletAblage.loesche().timeout(const Duration(milliseconds: 300));
+    } on Object {
+      // Weiter; das Loeschen laeuft im Hintergrund zu Ende.
+    }
     wallet = null;
     walletStand = null;
 
