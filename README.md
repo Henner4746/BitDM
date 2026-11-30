@@ -195,8 +195,8 @@ limits: [`docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.
 ### Android
 
 ```bash
-curl -fsSLO https://bitdm.net/bitdm-2.0.1.apk
-sha256sum bitdm-2.0.1.apk
+curl -fsSLO https://bitdm.net/bitdm-2.1.0.apk
+sha256sum bitdm-2.1.0.apk
 ```
 
 Android will warn you when installing. It warns about **every** app whose
@@ -205,11 +205,11 @@ These two values do, and they are not the same kind of thing:
 
 | What | Value |
 |---|---|
-| **This file** (sha256 of the APK) | `677230dd71c43520a50ba6404e9871e4705d9a98c29bc93b9ea864954dd1228e` |
+| **This file** (sha256 of the APK) | `4e69b0fe37ee0860fe0bfd79e8f9eab1e9a433114305f69083d8d54c155e6ea8` |
 | **Signing key** (certificate fingerprint) | `e325b01c08a1a679b6aac20ac9ae3ee255591b46b37dd92717f97085acc22063` |
 
 ```bash
-apksigner verify --print-certs bitdm-2.0.1.apk
+apksigner verify --print-certs bitdm-2.1.0.apk
 ```
 
 The first value covers only this file. The second covers every future
@@ -236,15 +236,17 @@ bit-identical to it.
 
 ### Windows
 
-Installer [`bitdm-windows-setup-2.0.1.exe`](https://bitdm.net/bitdm-windows-setup-2.0.1.exe)
-(14,435,528 bytes) or [`bitdm-windows-2.0.1.zip`](https://bitdm.net/bitdm-windows-2.0.1.zip)
-(17,687,369 bytes, unpack and run `bitdm.exe`). Both are also attached to the
-[GitHub release](https://github.com/Henner4746/BitDM/releases/tag/v2.0.1).
+Installer [`bitdm-windows-setup-2.1.0.exe`](https://bitdm.net/bitdm-windows-setup-2.1.0.exe)
+(14,919,934 bytes) or [`bitdm-windows-2.1.0.zip`](https://bitdm.net/bitdm-windows-2.1.0.zip)
+(17,976,596 bytes, unpack and run `bitdm.exe`). Both are also attached to the
+[GitHub release](https://github.com/Henner4746/BitDM/releases/tag/v2.1.0).
+Since 2.1.0 the `Windows` workflow builds both on a GitHub runner, and each
+carries a provenance attestation (`gh attestation verify <file> -R Henner4746/BitDM`).
 
 | What | Value |
 |---|---|
-| **Installer** (sha256) | `a79b6202ba9becfcdf58ce8a3e2516f7c81d7b713dc630a349a16146be1ba513` |
-| **Zip** (sha256) | `9c5e17c3d634a726bce34657b0fe531be2d362a4bace2960c4606ccb16c62305` |
+| **Installer** (sha256) | `98c49c708566964aa47459ac3883ebd0bcd8dfa70d5fa8f8ec29d25d4629f921` |
+| **Zip** (sha256) | `a4b42b640af3dc3d9c0057d5ce054edd65b7d393a67d16bc7290706af6600c24` |
 
 SmartScreen will warn about it, and that cannot be fixed here: Windows code
 signing needs an Authenticode certificate from a commercial CA, and the Android
@@ -265,18 +267,18 @@ entry.
 
 ### Linux
 
-`bitdm-linux-x64-2.0.1.tar.gz` on the
-[GitHub release](https://github.com/Henner4746/BitDM/releases/tag/v2.0.1), built
+`bitdm-linux-x64-2.1.0.tar.gz` on the
+[GitHub release](https://github.com/Henner4746/BitDM/releases/tag/v2.1.0), built
 by [`.github/workflows/linux.yml`](.github/workflows/linux.yml) on Ubuntu 22.04
 from the tagged source.
 
 | What | Value |
 |---|---|
-| **tar.gz** (sha256) | `fda239671e05282bb7f0070f16a1a894c6ff774e7196d689c309ee5170bb62d2` |
+| **tar.gz** (sha256) | `fe40513cea8cdbf5eb5aa8f991cc7480ba1b75364d5b4f8e9290675e4d693143` |
 
 The release also carries a build attestation:
-`gh attestation verify bitdm-linux-x64-2.0.1.tar.gz -R Henner4746/BitDM`
-checks that the file came out of that workflow for the tag `v2.0.1`.
+`gh attestation verify bitdm-linux-x64-2.1.0.tar.gz -R Henner4746/BitDM`
+checks that the file came out of that workflow for the tag `v2.1.0`.
 
 Unpack and run `./bitdm`. It needs GTK 3, libsecret and an unlocked keyring
 behind it (GNOME Keyring or another Secret Service). Without one, 2.0.0 shows a
