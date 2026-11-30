@@ -16,6 +16,7 @@
 // Linux in /tmp/bitdm-nachweis, unter Android im Cache der App
 // (adb exec-out run-as net.bitdm.app cat cache/bitdm-nachweis/…).
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -86,10 +87,23 @@ void main() {
     }
     final rv = binding.renderViews.first;
     final ebene = rv.debugLayer! as OffsetLayer;
-    final bild = await ebene.toImage(Offset.zero & rv.size,
-        pixelRatio: rv.flutterView.devicePixelRatio);
+    // Die Wurzelebene skaliert schon um das Pixelverhaeltnis des Geraets:
+    // also die PHYSISCHE Flaeche mit Faktor 1 (sonst doppelt vergroessert,
+    // was unter Linux mit Faktor 1 nicht auffiel).
+    final bild = await ebene.toImage(
+        Offset.zero & (rv.size * rv.flutterView.devicePixelRatio));
     final png = await bild.toByteData(format: ui.ImageByteFormat.png);
-    File('${ordner.path}/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+    final bytes = png!.buffer.asUint8List();
+    File('${ordner.path}/$name.png').writeAsBytesSync(bytes);
+    // Android: flutter test deinstalliert die App danach samt Cache. Deshalb
+    // geht das Bild zusaetzlich ins Protokoll (tool/nachweis_bilder.py).
+    if (Platform.isAndroid) {
+      final b64 = base64.encode(bytes);
+      for (var i = 0; i < b64.length; i += 800) {
+        // ignore: avoid_print
+        print('BILD|$name|${b64.substring(i, i + 800 > b64.length ? b64.length : i + 800)}');
+      }
+    }
     // ignore: avoid_print
     print('NACHWEIS ${ordner.path}/$name.png');
   }
@@ -190,6 +204,11 @@ void main() {
     await tester.runAsync(() => st.legeWalletAn(BitcoinNetz.regtest));
     server.erste = st.wallet!.adresse(0, 0);
     await tester.runAsync(() => st.aktualisiereWallet());
+    // Am Telefon fuellt der Chat den Schirm: erst zurueck zur Liste.
+    for (var i = 0; i < 3 && find.text('EINSTELLUNGEN').evaluate().isEmpty; i++) {
+      await tester.binding.handlePopRoute();
+      await warte(tester);
+    }
     await tippe(tester, find.text('EINSTELLUNGEN').last);
     await tippe(tester, find.byKey(const ValueKey('wallet-zeile')));
     await warte(tester, 1200);
