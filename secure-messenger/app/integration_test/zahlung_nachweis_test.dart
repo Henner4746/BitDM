@@ -164,17 +164,21 @@ void main() {
     if (keineWallet) await tippe(tester, find.text('Schließen'));
 
     // 4) Lightning und Monero als Karten.
-    kern.simuliereZahlungsanfrage(
+    final xmr = kern.simuliereZahlungsanfrage(
         cid,
         Zahlungsanfrage.pruefe(Waehrung.monero,
                 '44AFFq5kSiGBoZ4NMDwYtN18obc8AemS33DBLWs3H7otXft3XjrpDtQGv7SqSsaBYBb98uNbr2VBBEt7f2wfn3RVGQBEP3A',
                 betragEingabe: '0.5')
             .anfrage!);
     await warte(tester, 1200);
+    await tester.ensureVisible(find.byKey(ValueKey('zahlung-${xmr.id}')));
+    await warte(tester);
     await foto(tester, '4-karte-monero');
 
     // 5) Selbst anfordern: der Dialog, mit einem Tippfehler.
-    await tippe(tester, find.text('+'));
+    // Die Eingabezeile hat das LETZTE "+"; am Rechner steht oben links ein
+    // zweites (neuer Kontakt).
+    await tippe(tester, find.text('+').last);
     await tippe(tester, text('Zahlung anfordern'));
     await tester.enterText(find.byKey(const ValueKey('zahlung-ziel')),
         'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyv');
@@ -186,7 +190,7 @@ void main() {
     await tester.runAsync(() => st.legeWalletAn(BitcoinNetz.regtest));
     server.erste = st.wallet!.adresse(0, 0);
     await tester.runAsync(() => st.aktualisiereWallet());
-    await tippe(tester, find.text('SETTINGS'));
+    await tippe(tester, find.text('EINSTELLUNGEN').last);
     await tippe(tester, find.byKey(const ValueKey('wallet-zeile')));
     await warte(tester, 1200);
     await foto(tester, '6-wallet');
