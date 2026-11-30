@@ -1,0 +1,126 @@
+# Windows-Fassung bauen — auf einem Windows-Runner von GitHub.
+#
+# Bis 2.0.1 entstanden Installer und ZIP lokal auf dem Entwickler-PC. Seit
+# 2.1.0 baut sie dieser Workflow, nach demselben Muster wie linux.yml:
+#   bauen     — nur Leserecht: flutter build windows, Inno Setup, ZIP, Pruefsummen.
+#   anhaengen — holt die fertigen Dateien, prueft Namen und Pruefsummen,
+#               beglaubigt die Herkunft (Sigstore, `gh attestation verify`) und
+#               haengt sie an den Release, ohne Ueberschreiben.
+# Bei einem Versions-Tag (v*) landen die Dateien am Release (der Entwurf muss
+# dann schon stehen); von Hand gestartet nur als Artefakt des Laufs.
+#
+# Die VC++-Laufzeit (msvcp140, vcruntime140, vcruntime140_1) kommt beim Bauen
+# aus dem Redist-Ordner des Visual Studio auf dem Runner (windows/CMakeLists.txt).
+# Installer und ZIP sind nicht signiert, wie bisher.
+name: Windows
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bauen:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: secure-messenger/app
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.44.8'
+          channel: stable
+          cache: true
+      - run: flutter config --enable-windows-desktop
+      # --enforce-lockfile wie in linux.yml: genau die Fassungen aus pubspec.lock.
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build windows --release
+      - name: Inno Setup bereitstellen
+        run: |
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe fehlt nach der Installation." }
+      - name: Installer, ZIP und Pruefsummen
+        run: |
+          $zeile = Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+' | Select-Object -First 1
+          if (-not $zeile) { throw "Keine Fassung in pubspec.yaml." }
+          $v = $zeile.Matches[0].Groups[1].Value
+          $aus = Join-Path $env:GITHUB_WORKSPACE 'aus'
+          New-Item -ItemType Directory -Force $aus | Out-Null
+          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' "/DVersion=$v" "/O$aus" 'windows\bitdm.iss'
+          if ($LASTEXITCODE -ne 0) { throw "ISCC schlug fehl ($LASTEXITCODE)." }
+          # ZIP mit Python, damit die Pfade Schraegstriche tragen (Compress-Archive
+          # schrieb frueher Backslashes).
+          python -I -c "import sys,zipfile,pathlib; s=pathlib.Path(r'build\windows\x64\runner\Release'); z=zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED); [z.write(p,p.relative_to(s).as_posix()) for p in sorted(s.rglob('*')) if p.is_file()]; z.close()" (Join-Path $aus "bitdm-windows-$v.zip")
+          if ($LASTEXITCODE -ne 0) { throw "ZIP schlug fehl." }
+          foreach ($pflicht in 'bitdm.exe','libsignal_frb.dll','msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll','data/app.so') {
+            python -I -c "import sys,zipfile; n={i.lower() for i in zipfile.ZipFile(sys.argv[1]).namelist()}; sys.exit(0 if sys.argv[2].lower() in n else 1)" (Join-Path $aus "bitdm-windows-$v.zip") $pflicht
+            if ($LASTEXITCODE -ne 0) { throw "Im ZIP fehlt $pflicht." }
+          }
+          # Pruefsummen im Format `<hash> *<datei>` wie bei den bisherigen Releases
+          foreach ($f in "bitdm-windows-setup-$v.exe", "bitdm-windows-$v.zip") {
+            $h = (Get-FileHash -Algorithm SHA256 (Join-Path $aus $f)).Hash.ToLower()
+            [IO.File]::WriteAllText((Join-Path $aus "$f.sha256"), "$h *$f`n")
+            Get-Content (Join-Path $aus "$f.sha256")
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-paket
+          path: ${{ github.workspace }}/aus/
+          if-no-files-found: error
+
+  anhaengen:
+    needs: bauen
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-paket
+          path: aus
+      # Die Dateinamen kommen aus dem Bau-Auftrag, in dem fremder Code laeuft
+      # (siehe linux.yml). Deshalb gilt nur, was genau zum Tag passt, und die
+      # Werte gehen ueber `env:` hinein, nie als `${{ }}` in ein Skript.
+      - name: Dateien pruefen
+        working-directory: aus
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          if [[ ! $V =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Unerwarteter Tag." >&2; exit 1
+          fi
+          ERWARTET=$(printf '%s\n' "bitdm-windows-$V.zip" "bitdm-windows-$V.zip.sha256" \
+            "bitdm-windows-setup-$V.exe" "bitdm-windows-setup-$V.exe.sha256" | sort)
+          DA=$(ls -1 | sort)
+          if [[ "$ERWARTET" != "$DA" ]]; then
+            echo "Unerwartete Dateien aus dem Bau-Auftrag:" >&2; echo "$DA" >&2; exit 1
+          fi
+          sha256sum -c "bitdm-windows-$V.zip.sha256" "bitdm-windows-setup-$V.exe.sha256"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            aus/bitdm-windows-*.zip
+            aus/bitdm-windows-setup-*.exe
+      - name: An den Release haengen
+        working-directory: aus
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          gh release upload "${GITHUB_REF_NAME}" \
+            "bitdm-windows-setup-$V.exe" "bitdm-windows-setup-$V.exe.sha256" \
+            "bitdm-windows-$V.zip" "bitdm-windows-$V.zip.sha256" -R "$GITHUB_REPOSITORY"
