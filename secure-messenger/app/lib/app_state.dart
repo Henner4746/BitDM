@@ -2099,8 +2099,10 @@ class AppState extends ChangeNotifier {
   /// haeufigsten Betrug herein; erst annehmen, dann bezahlen.
   bool zahlungMoeglich(String chatId, Message m) {
     if (m.isMine || m.kind != MessageKind.zahlung || m.widerrufen) return false;
-    if (gruppeZu(chatId) != null) return true;
-    final k = kontakte.where((c) => c.id == chatId).firstOrNull;
+    // IN EINER GRUPPE ZAEHLT DER ABSENDER, nicht die Gruppe: ein Mitglied,
+    // das kein angenommener Kontakt ist, ist fuer diese Frage ein Fremder.
+    final von = gruppeZu(chatId) != null ? m.senderId : chatId;
+    final k = kontakte.where((c) => c.id == von).firstOrNull;
     return k?.state == ContactState.active;
   }
 
