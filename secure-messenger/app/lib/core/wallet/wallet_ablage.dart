@@ -4,11 +4,11 @@
 // Schluesselbund), unter einem EIGENEN Eintrag — getrennt vom Eintrag der
 // Identitaet (secret_store.dart), mit dem er nichts teilt.
 //
-// BEKANNTE LUECKE VOR EINER FREIGABE FUER ECHTES GELD: die Woerter liegen
-// nicht hinter der App-Sperre (lib/core/lock/), sondern nur hinter dem
-// Systemspeicher. Die Oberflaeche zeigt die Wallet nur in der entsperrten
-// App; wer das Geraet entsperrt in der Hand hat und den Systemspeicher
-// auslesen kann, kommt aber an sie heran. Steht im PR.
+// SEIT 18.12.2026 HINTER DER APP-SPERRE: Hier liegt nur noch ein
+// verschlossener Umschlag (wallet_tresor.dart), dessen Schluessel es nur bei
+// entsperrter App gibt. Bis 2.1.0 lag hier das Klartext-JSON mit den
+// Woertern; AppState.ladeWallet stellt solche Ablagen beim ersten Laden um.
+// Diese Klasse selbst verschluesselt nichts, sie legt nur ab.
 //
 // "ALLES LOESCHEN" UND DAS PANIK-PASSWORT LOESCHEN DIE WALLET MIT
 // (AppState._vergissIdentitaet). Ohne aufgeschriebene Woerter ist das Geld

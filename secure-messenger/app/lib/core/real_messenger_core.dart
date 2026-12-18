@@ -569,6 +569,18 @@ class RealMessengerCore implements MessengerCore {
     return Uint8List.fromList(k);
   }
 
+  @override
+  Future<Uint8List?> walletAblageSchluessel() async {
+    final k = _ruheSchluessel;
+    if (k == null) return null;
+    final kopie = Uint8List.fromList(k);
+    try {
+      return await KeyDerivation.walletKeyFrom(kopie);
+    } finally {
+      kopie.fillRange(0, kopie.length, 0);
+    }
+  }
+
   /// Vergisst den Ablageschluessel — mit Nullen ueberschrieben, nicht nur
   /// losgelassen. Laufende Arbeiten haben ihre eigene Kopie ([_ruheKopie]).
   void _vergissRuheSchluessel() {

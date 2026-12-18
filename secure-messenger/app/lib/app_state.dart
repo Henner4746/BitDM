@@ -51,6 +51,7 @@ import 'core/wallet/esplora.dart';
 import 'core/wallet/transaktion.dart';
 import 'core/wallet/wallet.dart';
 import 'core/wallet/wallet_ablage.dart';
+import 'core/wallet/wallet_tresor.dart';
 import 'data.dart' show shortId;
 import 'fassung.dart';
 
@@ -2157,15 +2158,32 @@ class AppState extends ChangeNotifier {
   bool get walletMoeglich => !kIsWeb;
 
   /// Laedt die Wallet aus dem Speicher (nach dem Start und dem Entsperren).
+  ///
+  /// SEIT 18.12.2026 VERSCHLOSSEN (core/wallet/wallet_tresor.dart): Die
+  /// Ablage ist ein Umschlag, dessen Schluessel es nur bei entsperrter App
+  /// gibt. Gesperrt bleibt die Wallet zu. Eine Klartext-Ablage von 2.1.0
+  /// wird beim ersten Laden gelesen und gleich verschlossen zurueckgeschrieben.
   Future<void> ladeWallet() async {
     if (!walletMoeglich || wallet != null) return;
+    Uint8List? schluessel;
     try {
-      final d = WalletDaten.lies(await walletAblage.lies());
+      final roh = await walletAblage.lies();
+      if (roh == null) return;
+      schluessel = await core.walletAblageSchluessel();
+      if (schluessel == null) return; // gesperrt: die Wallet bleibt zu
+      final verschlossen = WalletTresor.istVerschlossen(roh);
+      final klar = verschlossen ? await WalletTresor.oeffne(roh, schluessel) : roh;
+      final d = WalletDaten.lies(klar);
       if (d == null) return;
+      if (!verschlossen) {
+        await walletAblage.schreibe(await WalletTresor.verschliesse(klar, schluessel));
+      }
       wallet = await Wallet.aus(d, zugang: walletZugang?.call(d), torAn: () => einstellungen.tor);
       notifyListeners();
     } on Object catch (e) {
       walletFehler = '$e';
+    } finally {
+      schluessel?.fillRange(0, schluessel.length, 0);
     }
   }
 
@@ -2198,7 +2216,15 @@ class AppState extends ChangeNotifier {
 
   Future<void> _setzeWallet(WalletDaten d) async {
     if (!esploraUrlTaugt(d.esplora)) throw ArgumentError.value(d.esplora, 'esplora');
-    await walletAblage.schreibe(d.alsJson());
+    // NIE IM KLARTEXT. Ohne Schluessel (gesperrt) gibt es nichts zu
+    // schreiben — die Wallet-Seite gibt es dann auch nicht.
+    final schluessel = await core.walletAblageSchluessel();
+    if (schluessel == null) throw const NotInitializedException();
+    try {
+      await walletAblage.schreibe(await WalletTresor.verschliesse(d.alsJson(), schluessel));
+    } finally {
+      schluessel.fillRange(0, schluessel.length, 0);
+    }
     wallet = await Wallet.aus(d, zugang: walletZugang?.call(d), torAn: () => einstellungen.tor);
     walletStand = null;
     walletFehler = null;

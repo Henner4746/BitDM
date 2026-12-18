@@ -1,0 +1,124 @@
+// wallet_tresor_test.dart — die Woerter der Wallet liegen verschlossen,
+// hinter derselben Sperre wie die Nachrichten (seit 18.12.2026).
+//
+// Bis 2.1.0 lag in der Ablage das Klartext-JSON mit den Woertern
+// (Analyse vom 18.12.2026). Geprueft wird hier: der Umschlag selbst, dass die
+// App nie mehr Klartext schreibt, dass eine alte Ablage beim Laden umgestellt
+// wird und dass eine gesperrte App die Wallet nicht oeffnet.
+
+import 'dart:typed_data';
+
+import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/crypto/key_derivation.dart';
+import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/wallet/adresse.dart';
+import 'package:bitdm/core/wallet/wallet.dart';
+import 'package:bitdm/core/wallet/wallet_ablage.dart';
+import 'package:bitdm/core/wallet/wallet_tresor.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  final k = List<int>.generate(32, (i) => i);
+
+  group('WalletTresor', () {
+    test('Rundlauf; der Umschlag verraet die Woerter nicht', () async {
+      final woerter = Wallet.neueWoerter();
+      final klar = WalletDaten(
+              woerter: woerter, netz: BitcoinNetz.signet, esplora: BitcoinNetz.signet.esploraVorgabe)
+          .alsJson();
+      final roh = await WalletTresor.verschliesse(klar, k);
+      expect(WalletTresor.istVerschlossen(roh), isTrue);
+      for (final w in woerter) {
+        expect(roh, isNot(contains(w)));
+      }
+      expect(await WalletTresor.oeffne(roh, k), klar);
+    });
+
+    test('jedes Verschliessen nimmt einen frischen Nonce', () async {
+      final a = await WalletTresor.verschliesse('gleich', k);
+      final b = await WalletTresor.verschliesse('gleich', k);
+      expect(a, isNot(b));
+    });
+
+    test('falscher Schluessel und veraenderter Umschlag werden abgewiesen', () async {
+      final roh = await WalletTresor.verschliesse('geheim', k);
+      final falsch = List<int>.generate(32, (i) => 255 - i);
+      await expectLater(WalletTresor.oeffne(roh, falsch), throwsA(isA<WalletTresorFehler>()));
+      final kaputt = roh.replaceFirst('"v":1', '"v":2');
+      await expectLater(WalletTresor.oeffne(kaputt, k), throwsA(isA<WalletTresorFehler>()));
+      await expectLater(WalletTresor.oeffne('kein json', k), throwsA(isA<WalletTresorFehler>()));
+    });
+
+    test('die Klartext-Ablage von 2.1.0 gilt nicht als verschlossen', () {
+      expect(WalletTresor.istVerschlossen('{"v":1,"w":"a b c","n":"signet","e":"x"}'), isFalse);
+      expect(WalletTresor.istVerschlossen('kaputt'), isFalse);
+    });
+
+    test('ein Schluessel mit falscher Laenge wird nicht angenommen', () async {
+      await expectLater(WalletTresor.verschliesse('x', [1, 2, 3]), throwsArgumentError);
+    });
+  });
+
+  test('Wallet-Ablageschluessel: eigenes Label, fest, nicht der Ablageschluessel', () async {
+    final a = Uint8List.fromList(List<int>.filled(32, 9));
+    final w = await KeyDerivation.walletKeyFrom(a);
+    expect(w.length, 32);
+    expect(w, isNot(equals(a)));
+    expect(await KeyDerivation.walletKeyFrom(a), w);
+    expect(KeyDerivation.walletInfo, isNot(KeyDerivation.attachmentInfo));
+  });
+
+  group('AppState', () {
+    late FakeMessengerCore kern;
+    late SpeicherWalletAblage ablage;
+    late AppState st;
+
+    setUp(() async {
+      kern = FakeMessengerCore();
+      await kern.createIdentity(); // "entsperrt": der Kern hat seine Schluessel
+      ablage = SpeicherWalletAblage();
+      st = AppState(kern)..walletAblage = ablage;
+    });
+
+    tearDown(() => st.dispose());
+
+    test('eine neue Wallet wird nie im Klartext abgelegt', () async {
+      final woerter = await st.legeWalletAn(BitcoinNetz.signet);
+      final roh = (await ablage.lies())!;
+      expect(WalletTresor.istVerschlossen(roh), isTrue);
+      for (final w in woerter) {
+        expect(roh, isNot(contains(w)));
+      }
+    });
+
+    test('nach einem Neustart oeffnet die entsperrte App die Wallet wieder', () async {
+      final woerter = await st.legeWalletAn(BitcoinNetz.signet);
+      final neu = AppState(kern)..walletAblage = ablage;
+      addTearDown(neu.dispose);
+      await neu.ladeWallet();
+      expect(neu.walletWoerter, woerter);
+      expect(neu.walletFehler, isNull);
+    });
+
+    test('gesperrt bleibt die Wallet zu', () async {
+      await st.legeWalletAn(BitcoinNetz.signet);
+      await kern.lock();
+      final neu = AppState(kern)..walletAblage = ablage;
+      addTearDown(neu.dispose);
+      await neu.ladeWallet();
+      expect(neu.wallet, isNull);
+    });
+
+    test('eine Klartext-Ablage von 2.1.0 wird beim Laden verschlossen', () async {
+      final woerter = Wallet.neueWoerter();
+      await ablage.schreibe(WalletDaten(
+              woerter: woerter, netz: BitcoinNetz.signet, esplora: BitcoinNetz.signet.esploraVorgabe)
+          .alsJson());
+      await st.ladeWallet();
+      expect(st.walletWoerter, woerter);
+      final roh = (await ablage.lies())!;
+      expect(WalletTresor.istVerschlossen(roh), isTrue);
+      expect(roh, isNot(contains(woerter.first)));
+    });
+  });
+}
