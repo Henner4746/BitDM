@@ -573,6 +573,12 @@ class FakeMessengerCore implements MessengerCore {
     _setConn(ConnectionState.disconnected);
   }
 
+  /// Die Attrappe hat keinen Seed: ein fester Schluessel, solange
+  /// "entsperrt", wie beim echten Kern sonst nichts.
+  @override
+  Future<Uint8List?> walletAblageSchluessel() async =>
+      _init ? Uint8List.fromList(List<int>.filled(32, 0x42)) : null;
+
   // ─────────────────────────────── Reaktionen, Bearbeiten, Loeschen, Suche
   //
   // Dieselben Regeln wie der echte Kern, damit die Oberflaeche gegen die
