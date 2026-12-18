@@ -164,9 +164,9 @@ footer a{color:var(--muted)}
     <h1><span class="de">Datenschutz &amp; Impressum</span><span class="en">Privacy &amp; imprint</span></h1>
     <p class="stamp">
       <span class="de">Gilt für die App <strong>BitDM</strong> (<code>com.bitdm.bitdm</code>)
-        und für diese Website. Stand: 7. Oktober 2026.</span>
+        und für diese Website. Stand: 18. Dezember 2026.</span>
       <span class="en">Applies to the <strong>BitDM</strong> app
-        (<code>com.bitdm.bitdm</code>) and to this website. Last updated: 7 October 2026.</span>
+        (<code>com.bitdm.bitdm</code>) and to this website. Last updated: 18 December 2026.</span>
     </p>
   </header>
 
@@ -234,8 +234,17 @@ footer a{color:var(--muted)}
         (SQLite3MultipleCiphers). Ihr Schlüssel stammt ebenfalls aus den zwölf
         Wörtern.</li>
       <li>Den <strong>Sitzungszustand</strong> der Verschlüsselung.</li>
-      <li><strong>Empfangene Anhänge</strong>, entschlüsselt, im privaten Bereich
-        der App. Sie verschwinden mit der Nachricht, zu der sie gehören.</li>
+      <li><strong>Anhänge</strong>, empfangene wie eigene, im privaten Bereich der
+        App, mit AES-256-GCM verschlüsselt. Ihr Schlüssel stammt aus den zwölf
+        Wörtern und liegt nur im Speicher, solange die App entsperrt ist. Zum
+        Ansehen entsteht kurz eine entschlüsselte Kopie, die die App danach
+        wieder löscht. Anhänge verschwinden mit der Nachricht, zu der sie
+        gehören.</li>
+      <li>Nur wenn du die <strong>Bitcoin-Wallet</strong> anlegst (freiwillig,
+        experimentell): ihre eigenen zwölf Wörter im Schlüsselspeicher des
+        Geräts. In Fassung 2.1.0 liegen sie dort <strong>nicht</strong> hinter
+        der App-Sperre. Ab der nächsten Fassung liegen sie verschlüsselt dort,
+        hinter derselben Sperre wie deine Nachrichten.</li>
     </ul>
     <ul class="en">
       <li>The <strong>twelve words</strong>, more precisely the random number
@@ -246,8 +255,17 @@ footer a{color:var(--muted)}
         <em>whole file</em> with ChaCha20-Poly1305 (SQLite3MultipleCiphers). Its key
         also comes from the twelve words.</li>
       <li>The <strong>session state</strong> of the encryption.</li>
-      <li><strong>Received attachments</strong>, decrypted, in the app's private
-        area. They vanish along with the message they belong to.</li>
+      <li><strong>Attachments</strong>, received and your own, in the app's
+        private area, encrypted with AES-256-GCM. Their key comes from the
+        twelve words and is held in memory only while the app is unlocked. To
+        view one, a decrypted copy exists briefly and the app deletes it
+        afterwards. Attachments vanish along with the message they belong
+        to.</li>
+      <li>Only if you create the <strong>Bitcoin wallet</strong> (optional,
+        experimental): its own twelve words in the device keystore. In version
+        2.1.0 they are <strong>not</strong> behind the app lock there. From the
+        next version on they are stored encrypted, behind the same lock as your
+        messages.</li>
     </ul>
     <p class="de">Nichts davon verlässt das Gerät. Das automatische Android-Backup
       ist für BitDM <strong>abgeschaltet</strong>, damit dieser Bestand nicht in
@@ -289,8 +307,8 @@ footer a{color:var(--muted)}
       </div>
       <div class="plate-row">
         <dt><span class="de">Anhangstücke</span><span class="en">Attachment pieces</span></dt>
-        <dd><span class="de">Anhänge gehen <strong>nicht</strong> über den Relay, sondern liegen auf einem eigenen Rechner (dateien.bitdm.net), verschlüsselt, in Stücken von 16 MiB, ohne Dateinamen und ohne Angabe, zu wem sie gehören. Der Schlüssel kommt dort nie vorbei. Höchstens 14 Tage; abgeholte Stücke werden sofort weggeworfen.</span>
-            <span class="en">Attachments do <strong>not</strong> go through the relay; they rest on a separate machine (dateien.bitdm.net), encrypted, in 16 MiB pieces, without file names and without any indication of whom they belong to. The key never passes through there. At most 14 days; fetched pieces are discarded immediately.</span></dd>
+        <dd><span class="de">Anhänge gehen <strong>nicht</strong> über den Relay, sondern liegen auf einem eigenen Rechner (dateien.bitdm.net), verschlüsselt, in Stücken von 32 MiB, ohne Dateinamen und ohne Angabe, zu wem sie gehören. Der Schlüssel kommt dort nie vorbei. Höchstens 14 Tage; abgeholte Stücke werden sofort weggeworfen.</span>
+            <span class="en">Attachments do <strong>not</strong> go through the relay; they rest on a separate machine (dateien.bitdm.net), encrypted, in 32 MiB pieces, without file names and without any indication of whom they belong to. The key never passes through there. At most 14 days; fetched pieces are discarded immediately.</span></dd>
       </div>
       <div class="plate-row">
         <dt><span class="de">Verbindungsdaten</span><span class="en">Connection logs</span></dt>
@@ -349,12 +367,14 @@ footer a{color:var(--muted)}
     <h2><span class="de">Weitergabe an Dritte</span><span class="en">Sharing with third parties</span></h2>
     <p class="de">Es gibt keine Analysedienste, keine Werbenetzwerke, keinen
       Absturzbericht-Dienst und keinen Verkauf von Daten. Die App enthält keine
-      Werbe-SDKs. Ein Dienstleister ist dennoch beteiligt, und den nennen wir
-      hier statt ihn zu verschweigen:</p>
+      Werbe-SDKs. Ein Dienstleister ist dennoch beteiligt, und eine freiwillige
+      Funktion der App fragt einen fremden Server. Beides nennen wir hier, statt
+      es zu verschweigen:</p>
     <p class="en">There are no analytics services, no ad networks, no
       crash-reporting service and no sale of data. The app contains no
-      advertising SDKs. One service provider is nevertheless involved, and we
-      name it here instead of leaving it out:</p>
+      advertising SDKs. One service provider is nevertheless involved, and one
+      optional feature of the app asks an outside server. We name both here
+      instead of leaving them out:</p>
 
     <dl class="plate">
       <div class="plate-row">
@@ -376,6 +396,23 @@ footer a{color:var(--muted)}
             Basis: Art. 6(1)(f) GDPR. As Cloudflare is a US company, transfer to
             the USA cannot be ruled out; covered by the EU standard contractual
             clauses. <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare's privacy policy</a></span></dd>
+      </div>
+      <div class="plate-row">
+        <dt><span class="de">Bitcoin-Wallet (freiwillig)</span><span class="en">Bitcoin wallet (optional)</span></dt>
+        <dd><span class="de"><strong>Nur wenn du die Wallet in der App anlegst.</strong>
+            Für Kontostand, Gebühren und Versand fragt sie einen Esplora-Server,
+            voreingestellt <code>mempool.space</code>, in der App änderbar. Dieser
+            Server sieht deine IP-Adresse und die Adressen deiner Wallet. Ist Tor
+            eingeschaltet, fragt die Wallet keinen Server. Wir betreiben ihn nicht
+            und bekommen von diesen Abfragen nichts mit.
+            <a href="https://mempool.space/privacy-policy" rel="noopener">Datenschutzerklärung von mempool.space</a></span>
+          <span class="en"><strong>Only if you create the wallet in the app.</strong>
+            For balance, fees and sending it asks an Esplora server, by default
+            <code>mempool.space</code>, changeable in the app. That server sees
+            your IP address and your wallet's addresses. With Tor switched on,
+            the wallet asks no server. We don't run it and see nothing of these
+            requests.
+            <a href="https://mempool.space/privacy-policy" rel="noopener">mempool.space privacy policy</a></span></dd>
       </div>
       <div class="plate-row">
         <dt><span class="de">Relay-Server</span><span class="en">Relay server</span></dt>
