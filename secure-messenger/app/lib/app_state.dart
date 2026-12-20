@@ -11,6 +11,7 @@
 // Kern und wird dort geprueft.
 
 import 'dart:async';
+import 'dart:convert' show utf8;
 import 'dart:io';
 import 'dart:math';
 
@@ -24,6 +25,7 @@ import 'core/anhang/metadaten.dart';
 import 'core/app_lock.dart';
 import 'core/benachrichtigungen.dart';
 import 'core/browser/browser_zugang.dart';
+import 'core/chat_export.dart';
 import 'core/dateien.dart';
 import 'core/empfang.dart';
 import 'core/fenster.dart';
@@ -2454,6 +2456,71 @@ class AppState extends ChangeNotifier {
     } finally {
       // Die Kopie im Zwischenspeicher ist verschluesselt, aber sie hat dort
       // nichts verloren, sobald sie ihren Ort hat.
+      try {
+        await datei.delete();
+      } catch (_) {}
+    }
+  }
+
+  /// Der Name eines Chats fuer den Export: Gruppenname, Spitzname oder Kurz-ID.
+  String exportTitel(String chatId) {
+    final g = gruppeZu(chatId);
+    if (g != null) return g.name;
+    return exportAbsenderName(chatId);
+  }
+
+  /// Wer eine Nachricht geschrieben hat, fuer den Export: Spitzname, sonst die
+  /// Kurz-ID (wie in der Gruppen-Blase).
+  String exportAbsenderName(String adresse) {
+    final k = kontakte.where((c) => c.id == adresse).firstOrNull;
+    final n = k?.displayName?.trim();
+    if (n != null && n.isNotEmpty) return n;
+    return shortId(adresseFormatiert(adresse));
+  }
+
+  /// Schreibt den Chat [chatId] als Text- oder HTML-Datei und laesst den
+  /// Nutzer den Ort waehlen (derselbe Weg wie die Sicherung).
+  /// Rueckgabe: wo sie liegt, oder null, wenn abgebrochen.
+  ///
+  /// DIE DATEI IST NICHT VERSCHLUESSELT — die Oberflaeche sagt das vorher.
+  /// Der Verlauf wird frisch aus dem Kern gelesen und nicht in [verlaeufe]
+  /// abgelegt. Einmal-Ansichten kommen nicht hinein (siehe ChatExport).
+  Future<String?> exportiereChat(String chatId,
+      {required ChatExportTexte texte,
+      required String sprache,
+      bool html = false}) async {
+    final alle = await core.getMessages(chatId, limit: 0x7fffffff);
+    final karte = await core.getAnhaenge(chatId);
+    final jetzt = DateTime.now();
+    final nachrichten = ChatExport.auswahl(alle, karte, jetzt: jetzt);
+    String absender(Message m) =>
+        m.isMine ? texte.ich : exportAbsenderName(m.senderId);
+    final inhalt = html
+        ? ChatExport.alsHtml(
+            nachrichten: nachrichten,
+            absender: absender,
+            texte: texte,
+            exportiertAm: jetzt,
+            sprache: sprache)
+        : ChatExport.alsText(
+            nachrichten: nachrichten,
+            absender: absender,
+            texte: texte,
+            exportiertAm: jetzt);
+    final name = ChatExport.dateiname(exportTitel(chatId), jetzt, html: html);
+    final daten = Uint8List.fromList(utf8.encode(inhalt));
+    // Im Browser als Download, wie die Sicherung.
+    if (kIsWeb) {
+      await browserDownload(daten, name);
+      return name;
+    }
+    final tmp = await getTemporaryDirectory();
+    final datei = File('${tmp.path}${Platform.pathSeparator}$name');
+    await datei.writeAsBytes(daten, flush: true);
+    try {
+      return await imSystemDialog(() => dateien.speichere(datei.path, name));
+    } finally {
+      // Die Kopie im Zwischenspeicher ist KLARTEXT und hat dort nichts verloren.
       try {
         await datei.delete();
       } catch (_) {}
