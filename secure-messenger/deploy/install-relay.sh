@@ -114,7 +114,24 @@ dpkg -l | grep -q "^ii  libsodium23" || apt-get install -y libsodium23
 
 # ─────────────────────────────────────────────────────────── Python
 echo "== Python environment =="
-[[ -d "$APP/venv" ]] || python3 -m venv "$APP/venv"
+# fastapi ab 0.163.2 braucht Python >= 3.11 (Snyk-Luecke SNYK-PYTHON-FASTAPI-
+# 23787148, 20.12.2026); Ubuntu 22.04 bringt nur 3.10 mit. Dann holt uv ein
+# eigenes Python 3.12 nach $APP/python, nicht unter /root, denn der Dienst
+# laeuft mit ProtectHome=yes. Ein altes venv unter 3.11 wird beiseitegelegt.
+neu_genug='import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)'
+if [[ -d "$APP/venv" ]] && ! "$APP/venv/bin/python" -c "$neu_genug"; then
+    mv "$APP/venv" "$APP/venv-alt-$(date +%Y%m%d%H%M)"
+fi
+if [[ ! -d "$APP/venv" ]]; then
+    if python3 -c "$neu_genug"; then
+        python3 -m venv "$APP/venv"
+    else
+        [[ -d "$APP/uv-werkzeug" ]] || python3 -m venv "$APP/uv-werkzeug"
+        "$APP/uv-werkzeug/bin/pip" install --quiet uv
+        UV_PYTHON_INSTALL_DIR="$APP/python" "$APP/uv-werkzeug/bin/uv" python install 3.12
+        UV_PYTHON_INSTALL_DIR="$APP/python" "$APP/uv-werkzeug/bin/uv" venv --seed --python 3.12 "$APP/venv"
+    fi
+fi
 "$APP/venv/bin/pip" install --quiet --upgrade pip
 "$APP/venv/bin/pip" install --quiet -r "$SRC/requirements.txt"
 

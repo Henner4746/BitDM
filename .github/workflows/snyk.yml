@@ -68,12 +68,13 @@ jobs:
         with:
           persist-credentials: false
       # Snyk liest die INSTALLIERTEN Pakete, darum dieselbe Fassung wie auf dem
-      # Server (3.10, siehe sonar-project.properties). Mit 3.12 fehlten
-      # exceptiongroup und tomli (nur < 3.11), und Snyk brach mit
-      # SNYK-OS-PYTHON-0013 ab (erster Lauf 18.10.2026).
+      # Server (siehe sonar-project.properties). Bis 20.12.2026 war das 3.10;
+      # seit fastapi 0.163.2 (braucht >= 3.11) laeuft der Relay auf 3.12, und
+      # requirements.txt ist fuer 3.12 erzeugt. Passt die Fassung hier nicht,
+      # fehlen Pakete und Snyk bricht mit SNYK-OS-PYTHON-0013 ab.
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
-          python-version: '3.10'
+          python-version: '3.12'
       - name: libsodium fuer XEdDSA
         run: sudo apt-get update && sudo apt-get install -y libsodium23
       - name: Relay-Pakete installieren
