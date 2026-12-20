@@ -11,6 +11,8 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Gesperrt öffnet die App die Wallet nicht, und sie schreibt sie nie im Klartext.
 - Der Einführungstext der Wallet sagt das jetzt so. Der Rest bleibt: experimentell, nicht auditiert, Standard Signet.
 
+**Relay: fastapi 0.163.2 auf Python 3.12.** Snyk meldete in fastapi 0.138.0 eine schwere Lücke (SNYK-PYTHON-FASTAPI-23787148, zu aufwendige Verarbeitung bestimmter Anfragen, also Lahmlegen möglich). Der Fix in 0.163.2 braucht Python ab 3.11, der Server hatte 3.10. Darum läuft der Relay jetzt auf einem eigenen Python 3.12 (`/opt/bitdm-relay/python`, von uv). `install-relay.sh` macht das bei neuen Servern von selbst. Die Prüfsummen in `requirements.txt` sind neu erzeugt; alle 260 Relay-Tests laufen. httpx 0.28.1 bleibt gemeldet (SNYK-PYTHON-HTTPX-23352778), dafür gibt es noch keinen Fix; der Relay braucht httpx für ausgehende Push-Anfragen.
+
 ## 2.1.0 (30.11.2026)
 
 **Zahlungsanfragen im Chat.** Unter `+` › *Zahlung anfordern* schickt man eine Anfrage für Bitcoin, Lightning oder Monero: Adresse oder Rechnung, wahlweise Betrag und Notiz. Beim Empfänger erscheint sie als Karte mit QR-Code (auf dem Gerät erzeugt, ohne Netz), der Adresse in Vierergruppen, *Kopieren* und *Bezahlen*. *Bezahlen* zeigt zuerst die volle Adresse des Absenders und das volle Ziel und übergibt dann einen `bitcoin:`-, `lightning:`- oder `monero:`-Link an die Wallet-App, die man schon hat. BitDM hält dafür kein Geld und keine Schlüssel und fragt keinen Server.
