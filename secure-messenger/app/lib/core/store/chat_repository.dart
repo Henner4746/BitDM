@@ -20,6 +20,7 @@ import 'dart:typed_data';
 import 'package:sqlite3/common.dart';
 
 import '../fern_codewort.dart';
+import '../gruppen_hinweise.dart';
 import '../models.dart';
 import '../zahlung/zahlungsanfrage.dart';
 import '../zahlung/zahlungsbeleg.dart';
@@ -1355,6 +1356,36 @@ class ChatRepository {
     } on FormatException {
       return const {};
     }
+  }
+
+  // ═══════════════════════════════════════════════════ Gruppen: Hinweise
+
+  static const _hinweisPraefix = 'gruppen_hinweise:';
+
+  /// Die grauen Zeilen einer Gruppe (lib/core/gruppen_hinweise.dart),
+  /// aelteste zuerst.
+  ///
+  /// IN `meta`, NICHT IN EINER EIGENEN TABELLE — wie die Verteilerlisten. Ein
+  /// paar Dutzend Zeilen je Gruppe sind kein Grund fuer eine Schema-Stufe.
+  /// Und nicht in der Sicherung: die kennt keine Gruppen (siehe
+  /// [sicherungsInhalt]).
+  List<GruppenHinweis> gruppenHinweise(String gruppeId) =>
+      GruppenHinweis.listeAus(db.meta('$_hinweisPraefix$gruppeId'));
+
+  void speichereGruppenHinweise(String gruppeId, List<GruppenHinweis> liste) {
+    db.transaction((raw) => raw.execute(
+        'INSERT INTO meta (key, value) VALUES (?,?) '
+        'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        ['$_hinweisPraefix$gruppeId', GruppenHinweis.alsText(liste)]));
+  }
+
+  /// Die Kennung der Nachricht, die in [chatId] zuletzt eingetroffen ist
+  /// (lokale Reihenfolge, wie [verlauf]) — oder null, wenn es keine gibt.
+  String? letzteKennung(String chatId) {
+    final r = db.raw.select(
+        'SELECT id FROM messages WHERE chat_id = ? ORDER BY seq DESC LIMIT 1',
+        [chatId]);
+    return r.isEmpty ? null : r.first['id'] as String;
   }
 
   // ══════════════════════════════════════════════════════════ Sicherung
