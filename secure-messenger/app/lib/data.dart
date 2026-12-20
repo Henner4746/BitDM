@@ -1072,10 +1072,10 @@ const Map<String, Map<String, String>> strings = {
     // ---- Der Funk selbst ----
     'nearby': 'In der Nähe',
     'autoScroll': 'Neuen Nachrichten folgen',
-    'autoScrollSub': 'Springt zur neuesten Nachricht. Nicht, waehrend du weiter oben liest.',
-    'addContact': 'Kontakt hinzufuegen',
+    'autoScrollSub': 'Springt zur neuesten Nachricht. Nicht, während du weiter oben liest.',
+    'addContact': 'Kontakt hinzufügen',
     'removeContact': 'Kontakt entfernen',
-    'removeAsk': 'Diesen Kontakt und die ganze Unterhaltung entfernen? Das laesst sich nicht rueckgaengig machen.',
+    'removeAsk': 'Diesen Kontakt und die ganze Unterhaltung entfernen? Das lässt sich nicht rückgängig machen.',
     'removeDo': 'ENTFERNEN',
     'nearbyUse': 'Bluetooth benutzen',
     'nearbyUseSub':
