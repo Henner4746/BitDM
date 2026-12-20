@@ -273,7 +273,11 @@ extension _Unterhaltung on _HomeState {
                     // Gegenueber. Wer zwei Geraete vergleichen will — und
                     // genau das tut man bei einer Adresse, die der Schluessel
                     // IST —, muss die beiden erst ineinander umrechnen.
-                    Text(st.gruppeZu(cid)?.name ?? (st.istNotizen(cid) ? t('notes') : shortId(adresseFormatiert(cid))), maxLines: 1, overflow: TextOverflow.ellipsis, style: doto(size: 14, weight: FontWeight.w600, color: p.ink, spacing: 0.8)),
+                    Text(st.gruppeZu(cid)?.name ?? (st.istNotizen(cid) ? t('notes') : kontaktTitel(cid)), maxLines: 1, overflow: TextOverflow.ellipsis, style: doto(size: 14, weight: FontWeight.w600, color: p.ink, spacing: 0.8)),
+                    // Mit Spitznamen steht die Kurz-ID als eigene Zeile
+                    // darunter, damit die Adresse sichtbar bleibt.
+                    if (!Gruppe.istGruppenId(cid) && !st.istNotizen(cid))
+                      ...kurzIdUnterName(cid, size: 10),
                     // "TIPPT ..." an der Stelle der Unterzeile, nicht als
                     // eigene Zeile: sonst sprang die ganze Unterhaltung um eine
                     // Zeile, jedes Mal, wenn die Gegenseite zu tippen anfaengt.

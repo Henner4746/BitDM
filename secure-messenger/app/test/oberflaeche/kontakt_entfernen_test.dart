@@ -105,6 +105,10 @@ void main() {
     expect(textEgalWie('Remove contact'), findsOneWidget,
         reason: 'DAS IST DIE GANZE LUECKE: es gab keinen Weg dorthin');
 
+    // Seit Dezember 2026 steht "Name fuer dich" oben im Blatt; der Knopf
+    // liegt bei 600 px Hoehe darunter, und das Blatt rollt.
+    await tester.ensureVisible(textEgalWie('Remove contact'));
+    await tester.pump();
     await tester.tap(textEgalWie('Remove contact'));
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -126,6 +130,8 @@ void main() {
     final vorher = st.kontakte.length;
 
     await oeffneBlatt(tester);
+    await tester.ensureVisible(textEgalWie('Remove contact'));
+    await tester.pump();
     await tester.tap(textEgalWie('Remove contact'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(textEgalWie('Cancel'));
