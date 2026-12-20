@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 
+import 'texte/alle.dart';
+
 // ---- identity / mock constants ----
 const myId = 'B3XK-7QMD-2FTV-9SLN-4HRW-6JYC-8PZB-5NKQ';
 const c1 = 'K7QP-2M9X-4TVB-8HRS-J3NC-5WDY-6ZFM-Q2LX';
@@ -1374,10 +1376,19 @@ const Map<String, Map<String, List<(String, String)>>> geraetErsetzungen = {
 /// Der Text [k] in [lang] — fuer die Plattform, auf der die App laeuft, oder
 /// fuer die in [telefon] genannte.
 String textFuer(String lang, String k, {bool? telefon}) {
-  var text = strings[lang]![k] ?? k;
+  var text = strings[lang]![k] ?? _zusatzText(lang, k) ?? k;
   if (telefon ?? textAufTelefon) return text;
   for (final (alt, neu) in geraetErsetzungen[lang]?[k] ?? const <(String, String)>[]) {
     text = text.replaceAll(alt, neu);
   }
   return text;
+}
+
+/// Ein Text aus den Paket-Dateien in lib/texte/ (siehe [zusatzTexte]).
+String? _zusatzText(String lang, String k) {
+  for (final tabelle in zusatzTexte) {
+    final text = tabelle[lang]?[k];
+    if (text != null) return text;
+  }
+  return null;
 }
