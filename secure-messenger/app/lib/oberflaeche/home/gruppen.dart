@@ -345,9 +345,15 @@ extension _Gruppen on _HomeState {
                       child: Row(children: [
                         Identicon(a, 24, avp, 6),
                         const SizedBox(width: 8),
+                        // Wie bei den Mitgliedern: der Spitzname, die
+                        // Kurz-ID darunter (spitznamen.dart).
                         Expanded(
-                          child: Text(shortId(adresseFormatiert(a)),
-                              style: mono(size: 12, color: p.muted)),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(kontaktTitel(a),
+                                maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: mono(size: 12, color: p.muted)),
+                            ...kurzIdUnterName(a, size: 10),
+                          ]),
                         ),
                         // Aufnehmen laesst der Kern nur aktive Kontakte — wer
                         // keiner mehr ist, bekommt keinen Knopf, der dann
@@ -468,7 +474,7 @@ extension _Gruppen on _HomeState {
         backgroundColor: p.surf,
         title: Text(
             t('gruppen_verwaltung.entfernenFrage')
-                .replaceFirst('{wer}', shortId(adresseFormatiert(mitglied))),
+                .replaceFirst('{wer}', kontaktEinzeilig(mitglied)),
             style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
         content: Text(
             t('gruppen_verwaltung.entfernenText').replaceFirst('{gruppe}', g.name),
@@ -500,7 +506,7 @@ extension _Gruppen on _HomeState {
         backgroundColor: p.surf,
         title: Text(
             t('gruppen_verwaltung.wiederFrage')
-                .replaceFirst('{wer}', shortId(adresseFormatiert(wer))),
+                .replaceFirst('{wer}', kontaktEinzeilig(wer)),
             style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
         content: Text(t('gruppen_verwaltung.wiederText'),
             style: mono(size: 12.5, color: p.muted, height: 1.5)),

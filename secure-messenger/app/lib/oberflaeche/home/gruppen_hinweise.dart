@@ -18,15 +18,13 @@ extension _GruppenHinweise on _HomeState {
 
   /// Wie eine Person in der Zeile heisst: ihr Spitzname, wenn der Nutzer
   /// einen vergeben hat, sonst die Kurzform der Adresse — dieselbe wie an
-  /// den Blasen.
+  /// den Blasen. Beides kommt von derselben Stelle wie ueberall sonst
+  /// (AppState.spitznameVon, kurzId in spitznamen.dart).
   String _hinweisName(String adresse) {
-    final spitzname = st.kontakte
-        .where((k) => k.id == adresse)
-        .firstOrNull
-        ?.displayName;
+    final spitzname = st.spitznameVon(adresse);
     final sauber =
         spitzname == null ? '' : Zahlungsanfrage.bereinigeText(spitzname);
-    return sauber.isNotEmpty ? sauber : shortId(adresseFormatiert(adresse));
+    return sauber.isNotEmpty ? sauber : kurzId(adresse);
   }
 
   /// Der Satz der Zeile, ohne Uhrzeit.
