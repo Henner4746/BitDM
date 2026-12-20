@@ -6116,7 +6116,11 @@ class RealMessengerCore implements MessengerCore {
     return SafetyNumber(
       contactId: contactId,
       digits: digits,
-      qrPayload: base64.encode([...eigen, ...andere]),
+      // Beide oeffentlichen Schluessel, eigener zuerst. Der Abgleich
+      // (SafetyNumber.passtZuQr) vergleicht also die Schluessel selbst, nicht
+      // nur die 60 Ziffern daraus. Nichts davon ist geheim: der fremde
+      // Schluessel steckt ohnehin in der Adresse.
+      qrPayload: SafetyNumber.pruefQr(base64.encode(eigen), base64.encode(andere)),
     );
   }
 
@@ -6153,6 +6157,15 @@ class RealMessengerCore implements MessengerCore {
     return sb.toString();
   }
 
+  /// Merkt sich, dass der Nutzer die Pruefnummer verglichen hat (oder nimmt
+  /// es zurueck). Nur auf diesem Geraet; die Gegenseite erfaehrt nichts.
+  ///
+  /// KEINE WARNUNG BEI EINEM NEUEN SCHLUESSEL, und das ist kein Versaeumnis:
+  /// bei BitDM IST die Adresse der Schluessel (signal_store.dart,
+  /// `getIdentity`/`saveIdentity`). Fuer eine Adresse gibt es genau einen,
+  /// die Pruefnummer eines Kontakts kann sich also nie aendern. Ein anderer
+  /// Schluessel ist eine andere Adresse und damit ein neuer, ungepruefter
+  /// Kontakt.
   @override
   Future<void> setVerified(String contactId, bool verified) async {
     final k = _fordereKontakt(contactId);

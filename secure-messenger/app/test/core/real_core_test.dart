@@ -295,6 +295,41 @@ void main() {
       expect(a.groups, hasLength(12));
     }, timeout: const Timeout(Duration(minutes: 3)));
 
+    test('der Pruef-QR passt nur zur Gegenseite, und "geprueft" bleibt',
+        () async {
+      // Seit Dezember 2026 laesst sich die Pruefnummer in der Oberflaeche
+      // bestaetigen (lib/oberflaeche/home/schluessel_pruefung.dart). Hier der
+      // echte Kern dahinter: echte Schluessel im Code, echte Datenbank.
+      await beideBereit();
+      await alice.core.addContact(bob.core.myId);
+      await Nutzer.warteBis(() => bob.kontaktEreignisse.isNotEmpty);
+      await bob.core.acceptRequest(alice.core.myId);
+      await Nutzer.warteBis(() => alice.kontaktEreignisse.isNotEmpty);
+      await alice.core.sendMessage(bob.core.myId, 'damit es eine Sitzung gibt');
+      await Nutzer.warteBis(() => bob.eingang.isNotEmpty);
+
+      final bobAdresse = bob.core.myId;
+      final a = await alice.core.getSafetyNumber(bobAdresse);
+      final b = await bob.core.getSafetyNumber(alice.core.myId);
+      expect(a.passtZuQr(b.qrPayload), isTrue,
+          reason: 'der Code der Gegenseite muss passen');
+      expect(b.passtZuQr(a.qrPayload), isTrue);
+      expect(a.passtZuQr(a.qrPayload), isFalse,
+          reason: 'das eigene Spiegelbild darf nicht passen');
+
+      Future<bool> geprueft() async => (await alice.core.getContacts())
+          .singleWhere((k) => k.id == bobAdresse)
+          .verified;
+
+      expect(await geprueft(), isFalse, reason: 'ab Werk ist niemand geprueft');
+      await alice.core.setVerified(bobAdresse, true);
+      await alice.neustart();
+      expect(await geprueft(), isTrue,
+          reason: 'die Markierung muss in der Datenbank stehen');
+      await alice.core.setVerified(bobAdresse, false);
+      expect(await geprueft(), isFalse, reason: 'zuruecknehmen muss gehen');
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
     test('eine abgelehnte Anfrage verschwindet auf beiden Seiten', () async {
       await beideBereit();
       await alice.core.addContact(bob.core.myId);
