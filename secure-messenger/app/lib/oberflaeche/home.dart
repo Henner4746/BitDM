@@ -25,6 +25,7 @@ import '../core/lock/key_vault.dart';
 import '../core/lock/vault_store.dart';
 import '../core/browser/browser_zugang.dart';
 import '../core/sprache.dart';
+import '../core/teilen.dart';
 import '../core/benachrichtigungen.dart';
 import '../bewegung.dart';
 import '../masse.dart';
@@ -77,6 +78,7 @@ part 'home/einstellungen.dart';
 part 'home/nahbereich.dart';
 part 'home/tastatur.dart';
 part 'home/navigation.dart';
+part 'home/teilen.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key, required this.state});
@@ -194,6 +196,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   // ── Felder von home/anhaenge.dart
 
   Timer? _aufnahmeTakt;
+
+  // ── Felder von home/teilen.dart
+
+  /// Was aus einer anderen App geteilt wurde und noch auf Chat oder Senden
+  /// wartet. Gehoert der Oberflaeche wie der Entwurf im Eingabefeld: ein
+  /// Sperren behaelt es, ein Loeschen der Identitaet nicht.
+  late final TeilenAblauf _teilen;
 
   // ── Felder, die mehrere Teile benutzen
 
@@ -315,6 +324,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
           anzeigeThema.value = _thema;
         }
       });
+    // Geteiltes aus anderen Apps: gleich beim Start nachsehen (die App kann
+    // durch das Teilen erst gestartet worden sein), danach meldet der Kanal.
+    // VOR dem Horchen am Zustand: [_aktualisiere] greift schon darauf zu.
+    _teilen = TeilenAblauf(const SystemTeilenQuelle())..addListener(_teilenGeaendert);
+    unawaited(_teilen.pruefe());
     st.addListener(_aktualisiere);
     st.frageOhneBereinigung = _frageMetadaten;
     // Material You: die Akzentfarbe des Systems faerbt die Material-Themen.
@@ -378,6 +392,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // nicht: die App sperrt im Hintergrund, und das ist der Moment, in dem
     // jemand die Woerter in seinen Passwortmanager einfuegt.
     if (geloeschtWorden) unawaited(GeheimeAblage.raeumeJetzt());
+    // Was geteilt wurde, gehoerte zur alten Identitaet.
+    if (geloeschtWorden) unawaited(_teilen.verwirfAlles());
     if (geloeschtWorden) {
       // Filter und Suche der alten Identitaet gehoeren nicht zur neuen.
       _filter = 'alle';
@@ -477,6 +493,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     switch (zustand) {
       case AppLifecycleState.resumed:
         st.vordergrund(true);
+        // Falls die Meldung "neu" des Kanals verloren ging (Dart war noch
+        // nicht so weit): beim Zurueckkommen noch einmal nachsehen.
+        unawaited(_teilen.pruefe());
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:
@@ -487,6 +506,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       case AppLifecycleState.inactive:
         break;
     }
+  }
+
+  void _teilenGeaendert() {
+    if (mounted) setState(() {});
   }
 
   void _wechselTakt() {
@@ -525,6 +548,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     FocusManager.instance.removeListener(_fokusNachfassen);
     st.removeListener(_aktualisiere);
     if (st.frageOhneBereinigung == _frageMetadaten) st.frageOhneBereinigung = null;
+    _teilen.removeListener(_teilenGeaendert);
+    _teilen.dispose();
     _chatScroll.dispose();
     _fernAnzeigeTakt?.cancel();
     draftCtl.dispose();
@@ -618,6 +643,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
             if (enroll != null) enrollModal(),
             if (sheet && screen == 'chat') encSheet(),
             if (panic && screen == 'set') panicModal(),
+            if (_teilenSichtbar) teilenAuswahl(),
           ],
         ),
       ),

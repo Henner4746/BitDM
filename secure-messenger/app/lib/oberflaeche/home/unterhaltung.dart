@@ -328,6 +328,9 @@ extension _Unterhaltung on _HomeState {
       // nie an, ohne dass irgendwo etwas stand.
       befehlsLeiste(),
       erwaehnungsLeiste(),
+      // Aus einer anderen App geteilte Bilder, die auf "Senden" warten
+      // (home/teilen.dart).
+      geteilteLeiste(cid),
       eingabeBezug(),
       // DIE GEGENSTELLE HAT NUR EINE APP VOR 2.0.0. Ruhig, nicht als Fehler:
       // hier ist nichts schiefgegangen, und nichts geht verloren — die

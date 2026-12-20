@@ -111,6 +111,17 @@ extension _Sperre on _HomeState {
               style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
           const SizedBox(height: 22),
 
+          // GETEILT, WAEHREND DIE APP ZU WAR. Gefragt wird erst nach dem
+          // Entsperren (home/teilen.dart); hier steht nur, dass es wartet —
+          // nicht, was es ist.
+          if (_teilen.wartend != null) ...[
+            KeyedSubtree(
+              key: const ValueKey('teilen-erst-entsperren'),
+              child: _hinweisKasten(t('teilen_nach_bitdm.erstEntsperren'), warnend: false),
+            ),
+            const SizedBox(height: 14),
+          ],
+
           if (lockFehler != null) ...[
             _hinweisKasten(lockFehler!),
             const SizedBox(height: 14),
