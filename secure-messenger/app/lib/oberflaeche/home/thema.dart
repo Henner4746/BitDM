@@ -163,6 +163,10 @@ extension _Thema on _HomeState {
             selected: th.id == gewaehlt,
             label: th.nameIn(lang),
             excludeSemantics: true,
+            // `excludeSemantics` nimmt auch das Antippen des GestureDetector
+            // mit; ohne `onTap` hier haette die Kachel fuer die
+            // Vorlesefunktion keine Aktion.
+            onTap: () => _waehleThema(th.id),
             child: GestureDetector(
               key: ValueKey('thema-${th.id}'),
               onTap: () => _waehleThema(th.id),

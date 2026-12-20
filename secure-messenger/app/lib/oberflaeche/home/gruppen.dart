@@ -17,11 +17,24 @@ extension _Gruppen on _HomeState {
     final letzte = list.isEmpty ? null : list.last;
     final marken = [if (g.angeheftet) t('pinnedTag'), if (g.stumm) t('mutedTag')];
     final zeit = letzte == null ? '' : zeitVon(letzte.timestamp);
-    return InkWell(
+    final unterzeile = letzte == null ? (g.aktiv ? t('groupNew') : t('groupLeft')) : auszug(letzte);
+    // Wie eine Kontaktzeile (contactRow): ein Satz fuer die Vorlesefunktion,
+    // mit der Zahl des Ungelesenen. Das InkWell darunter bringt das Antippen
+    // und den Langdruck in diesen Knoten.
+    return Semantics(
+      container: true,
+      button: true,
+      label: _zeilenAnsage(
+          g.name,
+          screen == 'chat' && chat == g.id ? 0 : st.ungelesenIn(g.id),
+          unterzeile,
+          zeit,
+          marken),
+      child: InkWell(
       onTap: () => oeffneChat(g.id),
       onLongPress: () => unterhaltungMenue(g.id),
       onSecondaryTap: () => unterhaltungMenue(g.id),
-      child: Padding(
+      child: ExcludeSemantics(child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
         child: Row(children: [
           Container(
@@ -54,6 +67,7 @@ extension _Gruppen on _HomeState {
             ],
           ]),
         ]),
+      )),
       ),
     );
   }
@@ -68,7 +82,9 @@ extension _Gruppen on _HomeState {
             Container(
               width: 40, height: 40, alignment: Alignment.center,
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
-              child: Text('⇉', style: TextStyle(fontSize: 18, color: p.accLight, height: 1)),
+              // Nur Bild: vorgelesen werden die Texte daneben.
+              child: ExcludeSemantics(
+                  child: Text('⇉', style: TextStyle(fontSize: 18, color: p.accLight, height: 1))),
             ),
             const SizedBox(width: 11),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

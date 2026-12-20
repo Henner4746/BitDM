@@ -214,6 +214,7 @@ extension _Unterhaltung on _HomeState {
           ]),
         ),
         Semantics(
+          container: true,
           button: true,
           label: t('cancel'),
           child: Masse.trefferflaeche(
@@ -224,7 +225,9 @@ extension _Unterhaltung on _HomeState {
             }),
             child: Padding(
               padding: const EdgeInsets.all(8),
-              child: Text('×', style: TextStyle(color: p.muted, fontSize: 16, height: 1)),
+              // Der Name steht oben; das Zeichen wuerde als "mal" mitgelesen.
+              child: ExcludeSemantics(
+                  child: Text('×', style: TextStyle(color: p.muted, fontSize: 16, height: 1))),
             ),
           ),
         ),
@@ -490,16 +493,22 @@ extension _Unterhaltung on _HomeState {
             _fristKnopf(cid),
             const SizedBox(width: Masse.nah),
           ],
-          if (!st.istNotizen(cid)) GestureDetector(
+          // Vorgelesen wurde hier nur der Buchstabe "i".
+          if (!st.istNotizen(cid)) _knopfAnsage(
+              t(Gruppe.istGruppenId(cid)
+                  ? 'barrierefreiheit_semantik.gruppenInfo'
+                  : 'barrierefreiheit_semantik.chatInfo'),
+              true,
+              GestureDetector(
             onTap: Gruppe.istGruppenId(cid)
                 ? () => gruppenBlatt(cid)
                 : () { setState(() => sheet = true); _ladePruefnummer(cid); },
-            child: Container(
+            child: ExcludeSemantics(child: Container(
               width: 30, height: 30, alignment: Alignment.center,
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
               child: Text('i', style: TextStyle(color: p.accLight, fontSize: 12)),
-            ),
-          ),
+            )),
+          )),
         ]),
       ),
       Container(height: 1, color: p.lineSoft),
@@ -603,13 +612,17 @@ extension _Unterhaltung on _HomeState {
           // Waehrend ein Versand laeuft, ist er stumm — einer nach dem
           // anderen. Dass er das ist, sieht man ihm an (p.dim statt p.muted),
           // statt dass ein Tippen ins Leere geht.
-          Masse.trefferflaeche(
+          //
+          // Fuer die Vorlesefunktion hiess er nur "plus"; jetzt sagt er, was
+          // hinter ihm liegt, und waehrend eines Versands, dass er gerade
+          // nicht geht.
+          _knopfAnsage(t('barrierefreiheit_semantik.mehrAnhaengen'), st.schwebendeKennung == null, Masse.trefferflaeche(
             // DATEI ODER UMFRAGE. Ein Menue statt zweier Knoepfe: die
             // Eingabezeile ist am Telefon schon voll.
             onTap: st.schwebendeKennung == null ? () => plusMenue(cid) : null,
             // So hoch wie die Trefferflaeche: sonst stuende das Plus mittig in
             // ihr und damit hoeher als Feld und Senden (siehe Masse).
-            child: Container(
+            child: ExcludeSemantics(child: Container(
               width: Masse.eingabeHoehe, height: Masse.eingabeHoehe, alignment: Alignment.center,
               decoration: BoxDecoration(
                   color: p.surf2,
@@ -622,8 +635,8 @@ extension _Unterhaltung on _HomeState {
                       fontSize: 22,
                       fontWeight: FontWeight.w300,
                       height: 1)),
-            ),
-          ),
+            )),
+          )),
           const SizedBox(width: Masse.nah),
           Expanded(
             child: Container(
@@ -703,8 +716,8 @@ extension _Unterhaltung on _HomeState {
                         color: _spracheEinmal ? p.tint : p.surf2,
                         borderRadius: BorderRadius.circular(Masse.eingabeRund),
                         border: Border.all(color: _spracheEinmal ? p.tintLine : p.line)),
-                    child: Text('1×', style: mono(size: 11, weight: FontWeight.w600,
-                        color: _spracheEinmal ? p.tintInk : p.muted)),
+                    child: ExcludeSemantics(child: Text('1×', style: mono(size: 11, weight: FontWeight.w600,
+                        color: _spracheEinmal ? p.tintInk : p.muted))),
                   ),
                 ),
               ),
@@ -717,7 +730,7 @@ extension _Unterhaltung on _HomeState {
                   child: Container(
                     width: Masse.eingabeHoehe, height: Masse.eingabeHoehe, alignment: Alignment.center,
                     decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(Masse.eingabeRund), border: Border.all(color: p.line)),
-                    child: Text('×', style: TextStyle(color: p.muted, fontSize: 20, height: 1)),
+                    child: ExcludeSemantics(child: Text('×', style: TextStyle(color: p.muted, fontSize: 20, height: 1))),
                   ),
                 ),
               ),

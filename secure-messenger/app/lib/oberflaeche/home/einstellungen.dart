@@ -392,7 +392,7 @@ extension _Einstellungen on _HomeState {
                           style: mono(size: 11, color: p.dim)),
                     ]),
               ),
-              Text('›', style: TextStyle(fontSize: 18, color: p.dim)),
+              ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
             ])),
 
         const SizedBox(height: 22),
@@ -424,7 +424,7 @@ extension _Einstellungen on _HomeState {
                   Text(t('phraseShowSub'), style: mono(size: 11, color: p.dim)),
                 ]),
               ),
-              Text('›', style: TextStyle(fontSize: 18, color: p.dim)),
+              ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
             ]),
           ),
         ),
@@ -458,7 +458,7 @@ extension _Einstellungen on _HomeState {
                   Text(t('walletSub'), style: mono(size: 11, color: p.dim)),
                 ]),
               ),
-              Text('›', style: TextStyle(fontSize: 18, color: p.dim)),
+              ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
             ]),
           ),
         ),
@@ -466,7 +466,8 @@ extension _Einstellungen on _HomeState {
         label6(t('emergency')),
         // Die Notfallzeile ist keine settingCard (eigene Warnfarben), braucht
         // die Huelle aber genauso: sie ist die folgenreichste Zeile der App.
-        _Bedienbar(
+        // Und sie sagt der Vorlesefunktion, dass sie ein Knopf ist.
+        Semantics(container: true, button: true, child: _Bedienbar(
           imFenster: _imFenster,
           onTap: () => setState(() => panic = true),
           bau: (ueber, fokus) => GestureDetector(
@@ -480,7 +481,7 @@ extension _Einstellungen on _HomeState {
               ]),
             ),
           ),
-        ),
+        )),
         // UEBER BITDM, ganz unten: Version und der Hinweis auf die
         // Vorabversion (identitaet.dart).
         const SizedBox(height: 22),
