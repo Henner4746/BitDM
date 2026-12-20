@@ -56,7 +56,7 @@ const _fensterspalte = 560.0;
 /// Sperrbildschirm auch nicht, der ist ein eigener Fall.
 const _abfolgeSchirme = {
   'onboard', 'creating', 'phrase', 'secure', 'restore', 'test', 'nahHilfe',
-  'add',
+  'add', 'hilfe',
 };
 
 /// Um diesen Faktor waechst die Schrift der Abfolgen im Fenster.

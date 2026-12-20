@@ -64,7 +64,7 @@ extension _Navigation on _HomeState {
       // Unterbildschirme, zurueck zu ihrem Ausgangspunkt. Dieselben Ziele wie
       // die ‹-Knoepfe in den jeweiligen Kopfzeilen.
       'chat' || 'add' => 'chats',
-      'test' || 'nahHilfe' => 'set',
+      'test' || 'nahHilfe' || 'hilfe' => 'set',
       'secure' => 'id',
       'restore' => 'onboard',
 
@@ -143,6 +143,7 @@ extension _Navigation on _HomeState {
       'restore' => wiederherstellenScreen(),
       'test' => testScreen(),
       'nahHilfe' => nahHilfeScreen(),
+      'hilfe' => hilfeScreen(),
       'chats' => chatsScreen(),
       'chat' => chatScreen(),
       'set' => settingsScreen(),

@@ -62,6 +62,10 @@ extension _Einstellungen on _HomeState {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         h2(t('settings')),
         const SizedBox(height: 17),
+        // Die Hilfe steht ganz oben: wer hier landet, weil etwas nicht geht,
+        // soll nicht erst bis zum Ende scrollen muessen.
+        hilfeZeile(),
+        const SizedBox(height: 17),
         label6(t('general')),
         settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           settingHead(t('language'), t('languageSub')),

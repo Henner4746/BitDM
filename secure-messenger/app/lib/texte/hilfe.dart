@@ -2,7 +2,347 @@
 //
 // Jeder neue Schluessel beginnt mit "hilfe." und steht in 'en' UND 'de'.
 // Abgerufen wird er wie jeder andere Text mit t('hilfe.…') bzw. textFuer().
+//
+// WORAUF DIE ANTWORTEN BERUHEN (nachgelesen, nichts erfunden):
+//   * Verloren / Wiederherstellen: data.dart (restoreIntro, pwLostNote, wipeExplain,
+//     trustSub), README "Recovery on a new device", "Signing out a device".
+//   * Anfrage wartet: data.dart (reqSentNote, reqWaitsNote, peerNeedsUpdate).
+//   * Hintergrund: data.dart (bgOffNote, bgConflict, bgUntilLock), README "Platforms".
+//   * Grenzen: README "What it protects" und "Known gaps", docs/FUNKTIONSVERGLEICH.md.
+//   * Updates: README "Android" (Obtainium, eigene F-Droid-Quelle).
+//   * Tastenkuerzel: oberflaeche/home/tastatur.dart und unterhaltung.dart.
+// Aendert sich eine dieser Stellen, muss die Antwort hier mit.
 const Map<String, Map<String, String>> texteHilfe = {
-  'en': <String, String>{},
-  'de': <String, String>{},
+  'en': <String, String>{
+    'hilfe.titel': 'Help',
+    'hilfe.zeile': 'Help',
+    'hilfe.zeileSub': 'Short answers, hidden features and keyboard shortcuts.',
+    'hilfe.fragenKopf': 'Questions',
+    'hilfe.versteckKopf': 'Hidden features',
+    'hilfe.pcKopf': 'On the PC',
+
+    'hilfe.verloren.frage': 'Phone lost or broken?',
+    'hilfe.verloren.antwort':
+        'Your 12 words bring your identity back on a new device: on the start '
+        'screen choose "I already have 12 words". Old messages and contacts do '
+        'not come along. They only return from a backup (Settings › Security › '
+        'Backup), and that opens only with the same 12 words. If another device '
+        'of yours is still signed in, it confirms the new one with a code; if '
+        'none is left, the new device signs out all the others.\n\n'
+        'Without the 12 words (or the parts your trusted contacts hold) there '
+        'is no way back. There is no account and no server that could help.\n\n'
+        'If the phone was stolen, a group of your trusted contacts can have it '
+        'wiped, but only if you set that up beforehand, and only while BitDM '
+        'is unlocked and online on that phone. Whoever knows your 12 words can '
+        'take over your identity; then only a new identity helps.',
+
+    'hilfe.finden.frage': 'How do I find someone?',
+    'hilfe.finden.antwort':
+        'BitDM has no phone book and no search. There is no number and no '
+        'name, only the ID. Your own ID is under "My ID" (bottom bar), also '
+        'as a QR code, ready to share or copy.\n\n'
+        'To add someone: in the chat list tap + at the top, then scan their QR '
+        'code or paste their ID, and send the request. The safest way to '
+        'swap IDs is in person or by QR code. The chat opens as soon as the '
+        'other person accepts.',
+
+    'hilfe.wartet.frage': 'Why is my request waiting?',
+    'hilfe.wartet.antwort':
+        'The chat only opens once the other person accepts your request. '
+        'Until then it stays in your chat list. They only see it when their '
+        'BitDM reaches the relay: if they do not receive in the background, '
+        'that is when they open the app. The relay keeps messages for up to '
+        '14 days.\n\n'
+        'Also check: Is the ID right, character by character (a QR code is '
+        'safest)? Is "Nearby only" switched on? Then no request goes out; it '
+        'goes by itself once you switch it off. Does the other person still '
+        'have a version older than 2.0? Then they need to update. '
+        'Settings › Check connection shows whether your device reaches the '
+        'relay at all.',
+
+    'hilfe.hintergrund.frage': 'Why are no messages arriving in the background?',
+    'hilfe.hintergrund.antwort':
+        'By default BitDM only receives when you open the app. Background '
+        'receiving is under Settings › Receiving › "Receive in the '
+        'background" (Android only): Live, every 15 minutes, every hour, or '
+        'Push (needs the small ntfy app). Nothing is lost meanwhile: the '
+        'relay keeps messages for up to 14 days.\n\n'
+        'The usual stumbling block is the lock. The relay only answers a '
+        'signature made with your key, and that key sits behind the app lock. '
+        'With "Lock again after: Immediately" nothing arrives in the '
+        'background; with 1 or 5 minutes only until that time is up. Around '
+        'the clock it only works with "Never". On the PC the connection stays '
+        'open as long as the app is running.',
+
+    'hilfe.grenzen.frage': 'What BitDM cannot do',
+    'hilfe.grenzen.antwort':
+        '• No voice or video calls, no stories or stickers.\n'
+        '• No search by phone number or name. Contacts only come through the '
+        'ID.\n'
+        '• Groups have at most 20 members.\n'
+        '• A new device sees no old history. It only returns from a backup.\n'
+        '• Nearby mode (Bluetooth, no server) exists only on Android 12 or '
+        'newer, only for contacts you already have, and only over a few '
+        'metres.\n'
+        '• A forgotten app password cannot be reset. The messages on that '
+        'device are gone; your 12 words bring the identity back on another '
+        'device.\n'
+        '• The relay cannot read what you write, but it does see which '
+        'addresses connect when, and how much they send.\n'
+        '• No messenger protects a phone that is already compromised, or one '
+        'stolen while unlocked.\n'
+        '• BitDM has not been audited by anyone independent, and most of its '
+        'code was written by an AI. If your safety depends on the encryption '
+        '(for example under surveillance), use Signal for now.',
+
+    'hilfe.updates.frage': 'Updates',
+    'hilfe.updates.antwort':
+        'BitDM is neither in Google Play nor in the official F-Droid '
+        'catalogue. There are two ways to get updates; both deliver the same '
+        'file, and Android checks it against the same signing key:\n\n'
+        '• Obtainium fetches every new version from the GitHub releases. The '
+        'button to add BitDM to Obtainium is on bitdm.net.\n'
+        '• Our own F-Droid repository. Its address and fingerprint are in the '
+        'download section of bitdm.net.\n\n'
+        'With neither, download the new file from bitdm.net and install it '
+        'over the old one. Your identity and contacts stay. On the PC, '
+        'download the new version from bitdm.net.',
+
+    'hilfe.notiz.frage': 'Note to self',
+    'hilfe.notiz.antwort':
+        'At the bottom of the chat list, "+ Note to self" opens a chat with '
+        'nobody but you, for texts you want to keep at hand.',
+
+    'hilfe.liste.frage': 'Distribution list',
+    'hilfe.liste.antwort':
+        'At the bottom of the chat list, "+ New distribution list": one '
+        'message, sent to each person on the list separately. Nobody sees who '
+        'else got it; it arrives as an ordinary message in the one-to-one '
+        'chat.',
+
+    'hilfe.panik.frage': 'Panic word',
+    'hilfe.panik.antwort':
+        'Settings › Security › Panic word (only there once you have an app '
+        'lock). If you are ever forced to unlock, type this word at the lock '
+        'screen instead of your password. BitDM then silently deletes the '
+        'identity, all contacts and all messages, and looks freshly '
+        'installed. That cannot be undone. Your 12 words bring the identity '
+        'back. The "Panic mode" button under Emergency does the same on '
+        'the spot.',
+
+    'hilfe.vertraute.frage': 'Trusted contacts',
+    'hilfe.vertraute.antwort':
+        'Settings › Security › Trusted contacts splits your 12 words into '
+        'parts for friends. Several together (for example 3 of 5) restore your '
+        'identity; one part alone reveals nothing. Give each part to a '
+        'different person.\n\n'
+        'Right above it, "Remote wipe by trusted contacts" lets several of '
+        'them have a lost phone wiped together. It only works while BitDM is '
+        'unlocked and online on that phone.',
+
+    'hilfe.kuerzel.frage': 'Keyboard shortcuts',
+    'hilfe.kuerzel.zeigen': 'Show shortcuts',
+    'hilfe.kuerzel.titel': 'Keyboard shortcuts on the PC',
+    'hilfe.k1.taste': 'F1 or ?',
+    'hilfe.k1.was':
+        'Opens this overview. The ? only works while you are not typing in a '
+        'field.',
+    'hilfe.k2.taste': 'Enter',
+    'hilfe.k2.was':
+        'The main button of the screen (for example "Send request"). In a '
+        'chat it sends the message. On a selected button it presses it.',
+    'hilfe.k3.taste': 'Shift + Enter',
+    'hilfe.k3.was': 'New line in a message.',
+    'hilfe.k4.taste': 'Ctrl + Enter',
+    'hilfe.k4.was':
+        'Confirms in the multi-line fields (entering the 12 words, adding a '
+        'contact).',
+    'hilfe.k5.taste': 'Esc',
+    'hilfe.k5.was':
+        'One step back, or closes an open sheet. It does nothing while the 12 '
+        'words are shown, so you cannot lose them by accident.',
+    'hilfe.k6.taste': 'Tab',
+    'hilfe.k6.was': 'Moves to the next button or field.',
+  },
+  'de': <String, String>{
+    'hilfe.titel': 'Hilfe',
+    'hilfe.zeile': 'Hilfe',
+    'hilfe.zeileSub': 'Kurze Antworten, versteckte Funktionen und Tastenkürzel.',
+    'hilfe.fragenKopf': 'Fragen',
+    'hilfe.versteckKopf': 'Versteckte Funktionen',
+    'hilfe.pcKopf': 'Am PC',
+
+    'hilfe.verloren.frage': 'Telefon verloren oder kaputt?',
+    'hilfe.verloren.antwort':
+        'Mit deinen 12 Wörtern holst du deine Identität auf einem neuen Gerät '
+        'zurück: auf dem Startbildschirm „Ich habe schon 12 Wörter“. Alte '
+        'Nachrichten und Kontakte kommen damit nicht mit. Sie kommen nur aus '
+        'einer Sicherung zurück (Einstellungen › Sicherheit › Sicherung), und '
+        'die geht auch nur mit denselben 12 Wörtern auf. Ist noch ein anderes '
+        'Gerät von dir angemeldet, bestätigt es das neue mit einem Code; ist '
+        'keins mehr da, meldet das neue Gerät alle anderen ab.\n\n'
+        'Ohne die 12 Wörter (oder die Teile deiner Vertrauenskontakte) gibt es '
+        'keinen Weg zurück. Es gibt kein Konto und keinen Server, der helfen '
+        'könnte.\n\n'
+        'Wurde das Telefon gestohlen, können mehrere deiner Vertrauenskontakte '
+        'es gemeinsam löschen lassen, aber nur, wenn du das vorher eingerichtet '
+        'hast und nur, solange BitDM dort entsperrt und online ist. Wer deine '
+        '12 Wörter kennt, kann deine Identität übernehmen; dann hilft nur eine '
+        'neue.',
+
+    'hilfe.finden.frage': 'Wie finde ich jemanden?',
+    'hilfe.finden.antwort':
+        'BitDM hat kein Telefonbuch und keine Suche. Es gibt keine Nummer und '
+        'keinen Namen, nur die ID. Deine eigene ID findest du unten unter '
+        '„Meine ID“, auch als QR-Code, zum Teilen oder Kopieren.\n\n'
+        'Zum Hinzufügen tippst du in der Chatliste oben auf +, scannst den '
+        'QR-Code der anderen Person oder fügst ihre ID ein und sendest die '
+        'Anfrage. Am sichersten tauscht ihr die ID persönlich oder per '
+        'QR-Code aus. Der Chat öffnet sich, sobald die andere Person '
+        'annimmt.',
+
+    'hilfe.wartet.frage': 'Warum wartet meine Anfrage?',
+    'hilfe.wartet.antwort':
+        'Der Chat öffnet sich erst, wenn die andere Person deine Anfrage '
+        'annimmt. Bis dahin bleibt sie in deiner Chatliste stehen. Sie sieht '
+        'sie erst, wenn ihr BitDM den Relay erreicht: empfängt sie nicht im '
+        'Hintergrund, ist das erst beim Öffnen der App. Der Relay hält '
+        'Nachrichten bis zu 14 Tage.\n\n'
+        'Prüf außerdem: Stimmt die ID Zeichen für Zeichen (per QR-Code ist es '
+        'am sichersten)? Ist „Nur in der Nähe“ an? Dann geht keine Anfrage '
+        'hinaus; sie geht von selbst, sobald du den Schalter ausschaltest. '
+        'Hat die andere Person noch eine Version vor 2.0? Dann muss sie '
+        'aktualisieren. Unter Einstellungen › Verbindung prüfen siehst du, ob '
+        'dein Gerät den Relay überhaupt erreicht.',
+
+    'hilfe.hintergrund.frage': 'Warum kommen keine Nachrichten im Hintergrund?',
+    'hilfe.hintergrund.antwort':
+        'Standardmäßig empfängt BitDM nur, wenn du die App öffnest. '
+        'Empfang im Hintergrund schaltest du unter Einstellungen › Empfang › '
+        '„Im Hintergrund empfangen“ ein (nur Android): ständig, alle 15 '
+        'Minuten, stündlich oder per Anstoß (braucht die kleine ntfy-App). '
+        'Verloren geht in der Zwischenzeit nichts: Der Relay hält Nachrichten '
+        'bis zu 14 Tage.\n\n'
+        'Der häufigste Stolperstein ist die Sperre. Der Relay antwortet nur auf '
+        'eine Unterschrift mit deinem Schlüssel, und der liegt hinter der '
+        'App-Sperre. Bei „Wieder sperren nach: Sofort“ kommt im Hintergrund '
+        'nichts an, bei 1 oder 5 Minuten nur, bis die Frist um ist. Rund um die '
+        'Uhr geht es nur mit „Nie“. Am PC bleibt die Verbindung offen, solange '
+        'die App läuft.',
+
+    'hilfe.grenzen.frage': 'Was BitDM nicht kann',
+    'hilfe.grenzen.antwort':
+        '• Keine Sprach- oder Videoanrufe, keine Storys oder Sticker.\n'
+        '• Keine Suche nach Telefonnummer oder Namen. Kontakte kommen nur über '
+        'die ID.\n'
+        '• Gruppen haben höchstens 20 Mitglieder.\n'
+        '• Ein neues Gerät sieht keinen alten Verlauf. Er kommt nur aus einer '
+        'Sicherung zurück.\n'
+        '• Den Nahbereich (Bluetooth, ohne Server) gibt es nur ab Android 12, '
+        'nur mit Kontakten, die du schon hast, und nur über wenige Meter.\n'
+        '• Ein vergessenes App-Passwort lässt sich nicht zurücksetzen. Die '
+        'Nachrichten auf dem Gerät sind dann weg; mit den 12 Wörtern holst du '
+        'die Identität auf einem anderen Gerät zurück.\n'
+        '• Der Relay kann nicht lesen, was du schreibst, sieht aber, welche '
+        'Adressen sich wann verbinden und wie viel sie senden.\n'
+        '• Kein Messenger schützt ein Telefon, das schon befallen ist, oder '
+        'eines, das entsperrt gestohlen wurde.\n'
+        '• BitDM wurde noch von niemandem unabhängig geprüft, und der Großteil '
+        'des Codes stammt von einer KI. Hängt deine Sicherheit von der '
+        'Verschlüsselung ab (zum Beispiel unter Überwachung), nimm vorerst '
+        'Signal.',
+
+    'hilfe.updates.frage': 'Updates',
+    'hilfe.updates.antwort':
+        'BitDM ist weder bei Google Play noch im offiziellen F-Droid-Katalog. '
+        'Updates gibt es auf zwei Wegen; beide liefern dieselbe Datei, und '
+        'Android prüft sie gegen denselben Signaturschlüssel:\n\n'
+        '• Obtainium holt jede neue Version aus den GitHub-Veröffentlichungen. '
+        'Der Knopf, um BitDM bei Obtainium hinzuzufügen, steht auf bitdm.net.\n'
+        '• Unsere eigene F-Droid-Quelle. Adresse und Fingerabdruck stehen auf '
+        'bitdm.net im Bereich Download.\n\n'
+        'Ohne beides lädst du die neue Datei von bitdm.net und installierst '
+        'sie über die alte. Identität und Kontakte bleiben erhalten. Am PC '
+        'lädst du die neue Version von bitdm.net.',
+
+    'hilfe.notiz.frage': 'Notiz an mich',
+    'hilfe.notiz.antwort':
+        'Unten in der Chatliste öffnet „+ Notiz an mich“ einen Chat nur mit '
+        'dir selbst, für Texte, die du griffbereit haben willst.',
+
+    'hilfe.liste.frage': 'Verteilerliste',
+    'hilfe.liste.antwort':
+        'Unten in der Chatliste: „+ Neue Verteilerliste“. Eine Nachricht, '
+        'einzeln an jede Person der Liste verschickt. Niemand sieht, wer sie '
+        'noch bekam; sie kommt als gewöhnliche Nachricht im Einzelchat an.',
+
+    'hilfe.panik.frage': 'Panik-Wort',
+    'hilfe.panik.antwort':
+        'Einstellungen › Sicherheit › Panik-Wort (gibt es erst, wenn du eine '
+        'App-Sperre eingerichtet hast). Wirst du je gezwungen zu entsperren, '
+        'tippst du am Sperrbildschirm dieses Wort statt deines Passworts. '
+        'BitDM löscht dann still die Identität, alle Kontakte und alle '
+        'Nachrichten und sieht danach aus wie frisch installiert. Das lässt '
+        'sich nicht rückgängig machen. Mit den 12 Wörtern holst du die '
+        'Identität zurück. Der Knopf „Panik-Modus“ unter Notfall löscht '
+        'dasselbe sofort.',
+
+    'hilfe.vertraute.frage': 'Vertrauenskontakte',
+    'hilfe.vertraute.antwort':
+        'Einstellungen › Sicherheit › Vertrauenskontakte zerlegt deine 12 '
+        'Wörter in Teile für Freunde. Einige zusammen (zum Beispiel 3 von 5) '
+        'stellen deine Identität wieder her; ein Teil allein verrät nichts. '
+        'Gib jeden Teil einer anderen Person.\n\n'
+        'Gleich darüber lässt die „Fernlöschung durch Vertrauenskontakte“ '
+        'mehrere von ihnen ein verlorenes Telefon gemeinsam löschen. Das '
+        'wirkt nur, solange BitDM dort entsperrt und online ist.',
+
+    'hilfe.kuerzel.frage': 'Tastenkürzel',
+    'hilfe.kuerzel.zeigen': 'Kürzel anzeigen',
+    'hilfe.kuerzel.titel': 'Tastenkürzel am PC',
+    'hilfe.k1.taste': 'F1 oder ?',
+    'hilfe.k1.was':
+        'Öffnet diese Übersicht. Das ? gilt nur, solange du nicht in ein Feld '
+        'schreibst.',
+    'hilfe.k2.taste': 'Eingabe',
+    'hilfe.k2.was':
+        'Der Hauptknopf des Bildschirms (zum Beispiel „Anfrage senden“). Im '
+        'Chat schickt sie die Nachricht ab. Auf einem ausgewählten Knopf '
+        'drückt sie ihn.',
+    'hilfe.k3.taste': 'Umschalt + Eingabe',
+    'hilfe.k3.was': 'Neue Zeile in der Nachricht.',
+    'hilfe.k4.taste': 'Strg + Eingabe',
+    'hilfe.k4.was':
+        'Bestätigt in den mehrzeiligen Feldern (12 Wörter eingeben, Kontakt '
+        'hinzufügen).',
+    'hilfe.k5.taste': 'Esc',
+    'hilfe.k5.was':
+        'Einen Schritt zurück oder ein offenes Blatt schließen. Beim Anzeigen '
+        'der 12 Wörter tut sie nichts, damit du sie nicht aus Versehen '
+        'verlierst.',
+    'hilfe.k6.taste': 'Tab',
+    'hilfe.k6.was': 'Springt zum nächsten Knopf oder Feld.',
+  },
 };
+
+/// Die Fragen in der Reihenfolge der Hilfeseite. Je Name gibt es
+/// `hilfe.<name>.frage` und `hilfe.<name>.antwort`.
+const List<String> hilfeFragen = [
+  'verloren',
+  'finden',
+  'wartet',
+  'hintergrund',
+  'grenzen',
+  'updates',
+];
+
+/// Die versteckten Funktionen, ebenfalls mit `.frage` und `.antwort`.
+const List<String> hilfeVersteckt = [
+  'notiz',
+  'liste',
+  'panik',
+  'vertraute',
+];
+
+/// Die Zeilen der Kuerzel-Uebersicht: `hilfe.k<n>.taste` und `.was`.
+const int hilfeKuerzelAnzahl = 6;

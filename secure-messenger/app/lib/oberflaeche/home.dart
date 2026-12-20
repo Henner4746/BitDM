@@ -52,6 +52,8 @@ import '../core/webseite.dart';
 import '../core/woerter_probe.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data.dart';
+import '../texte/hilfe.dart'
+    show hilfeFragen, hilfeVersteckt, hilfeKuerzelAnzahl;
 import '../geraete_seite.dart';
 import '../fassung.dart';
 import '../formatierung.dart';
@@ -96,6 +98,7 @@ part 'home/fotos.dart';
 part 'home/einstellungen.dart';
 part 'home/sicherung_ablauf.dart';
 part 'home/nahbereich.dart';
+part 'home/hilfe.dart';
 part 'home/tastatur.dart';
 part 'home/navigation.dart';
 part 'home/blockieren.dart';
