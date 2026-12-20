@@ -96,6 +96,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
   }
 
+  /// Rollt das Blatt, bis [f] zu sehen ist. Das Blatt ist laenger als der
+  /// Testbildschirm, seit die Pruefnummer darin bestaetigt werden kann
+  /// (schluessel_pruefung.dart) — wie ein Nutzer muss der Test dann rollen.
+  Future<void> zeige(WidgetTester tester, Finder f) async {
+    await tester.ensureVisible(f);
+    await tester.pump();
+  }
+
   testWidgets('EIN KONTAKT LAESST SICH ENTFERNEN', (tester) async {
     await inDieUnterhaltung(tester);
     final vorher = st.kontakte.length;
@@ -105,6 +113,7 @@ void main() {
     expect(textEgalWie('Remove contact'), findsOneWidget,
         reason: 'DAS IST DIE GANZE LUECKE: es gab keinen Weg dorthin');
 
+    await zeige(tester, textEgalWie('Remove contact'));
     await tester.tap(textEgalWie('Remove contact'));
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -126,6 +135,7 @@ void main() {
     final vorher = st.kontakte.length;
 
     await oeffneBlatt(tester);
+    await zeige(tester, textEgalWie('Remove contact'));
     await tester.tap(textEgalWie('Remove contact'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(textEgalWie('Cancel'));
