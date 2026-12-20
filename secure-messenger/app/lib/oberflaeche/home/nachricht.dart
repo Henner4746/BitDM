@@ -83,6 +83,9 @@ extension _Nachricht on _HomeState {
               eintrag(t('copyMsg'), () {
                 Clipboard.setData(ClipboardData(text: m.text));
               }),
+            if (_weiterleitenAnbieten(cid, m))
+              eintrag(t('weiterleiten.aktion'),
+                  () => unawaited(_weiterleiten(cid, m))),
             if (AppState.bearbeitbar(m))
               eintrag(t('edit'), () {
                 setState(() {
@@ -115,6 +118,146 @@ extension _Nachricht on _HomeState {
       ),
     );
     if (ja == true) await st.widerrufe(cid, m.id);
+  }
+
+  // ═══════════════════════════════════════════════════════════ Weiterleiten
+  //
+  // Wohin, einmal nachfragen, dann als NEUE Nachricht los (AppState.
+  // leiteWeiter). Einmal-Ansichten und Nachrichten, die sich selbst loeschen,
+  // bekommen den Menuepunkt gar nicht (core/weiterleitung.dart).
+
+  /// Ob das Menue "Weiterleiten" zeigt. Auch bei einem Anhang, der noch nicht
+  /// geholt ist — dann sagt der Punkt, was zu tun ist, statt zu fehlen.
+  bool _weiterleitenAnbieten(String cid, Message m) {
+    final s = st.weiterleitsperreFuer(cid, m);
+    return s == null || s == Weiterleitsperre.nichtGeholt;
+  }
+
+  /// Wie ein Ziel in der Auswahl heisst — derselbe Name wie im Kopf der
+  /// Unterhaltung.
+  String _weiterleitName(String id) =>
+      st.gruppeZu(id)?.name ??
+      (st.istNotizen(id) ? t('notes') : shortId(adresseFormatiert(id)));
+
+  Future<void> _weiterleiten(String cid, Message m) async {
+    final sperre = st.weiterleitsperreFuer(cid, m);
+    if (sperre == Weiterleitsperre.nichtGeholt) {
+      _hinweis(t('weiterleiten.erstHolen'));
+      return;
+    }
+    if (sperre != null) return;
+    final ziele = st.weiterleitZiele(cid);
+    final ziel = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: p.surf,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.75),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                  child: Text(t('weiterleiten.titel'),
+                      style: doto(
+                          size: 16, weight: FontWeight.w600, color: p.ink)),
+                ),
+                if (ziele.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                    child: Text(t('weiterleiten.keineZiele'),
+                        style: mono(size: 12.5, color: p.muted, height: 1.5)),
+                  )
+                else
+                  Flexible(
+                    child: ListView(shrinkWrap: true, children: [
+                      for (final z in ziele)
+                        InkWell(
+                          key: ValueKey('weiterleiten-ziel-$z'),
+                          onTap: () => Navigator.pop(ctx, z),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 20, vertical: 14),
+                            child: Row(children: [
+                              Expanded(
+                                child: Text(_weiterleitName(z),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: mono(size: 13.5, color: p.ink)),
+                              ),
+                              if (st.gruppeZu(z) != null)
+                                marke(t('weiterleiten.gruppe')),
+                            ]),
+                          ),
+                        ),
+                    ]),
+                  ),
+                const SizedBox(height: 6),
+              ]),
+        ),
+      ),
+    );
+    if (ziel == null || !mounted) return;
+    // EINMAL NACHFRAGEN. Ein Fehlgriff in der Liste schickte die Nachricht
+    // sonst an die falsche Person — und zuruecknehmen laesst sie sich nur
+    // als eigene, innerhalb der Frist.
+    final ja = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: p.surf,
+        title: Text(
+            t('weiterleiten.frage').replaceFirst('{name}', _weiterleitName(ziel)),
+            style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+        content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(auszug(m),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: mono(size: 12.5, color: p.ink, height: 1.4)),
+              const SizedBox(height: 10),
+              Text(t('weiterleiten.erklaerung'),
+                  style: mono(size: 12, color: p.muted, height: 1.5)),
+              if (m.kind == MessageKind.anhang) ...[
+                const SizedBox(height: 6),
+                Text(t('weiterleiten.erklaerungDatei'),
+                    style: mono(size: 12, color: p.muted, height: 1.5)),
+              ],
+            ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('cancel'))),
+          TextButton(
+              key: const ValueKey('weiterleiten-ja'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('weiterleiten.aktion'))),
+        ],
+      ),
+    );
+    if (ja != true || !mounted) return;
+    // Eine Datei braucht ihre Zeit — sonst saehe es aus, als passierte nichts.
+    if (m.kind == MessageKind.anhang) _hinweis(t('weiterleiten.laeuft'));
+    bool ging;
+    try {
+      ging = await st.leiteWeiter(cid, m, ziel);
+    } catch (_) {
+      // Nicht verschlucken: die Meldung unten sagt, dass es nicht ging.
+      ging = false;
+    }
+    if (!mounted) return;
+    if (ging) {
+      _hinweis(t('weiterleiten.erledigt'));
+    } else if (st.letzterFehler == null) {
+      // Mit gesetztem Fehler sagt es schon die Zeile ueber der Eingabe.
+      _hinweis(t('weiterleiten.fehlgeschlagen'));
+    }
   }
 
   Widget msgBubble(String cid, Message m, int i) {
@@ -160,6 +303,21 @@ extension _Nachricht on _HomeState {
                     padding: const EdgeInsets.only(bottom: 3),
                     child: Text(shortId(adresseFormatiert(m.senderId)),
                         style: mono(size: 9.5, weight: FontWeight.w600, color: p.accLight)),
+                  ),
+                ),
+              // WEITERGELEITET: nur der Vermerk. Wer sie urspruenglich schrieb,
+              // weiss diese App gar nicht — es reist nicht mit
+              // (Payload.weitergeleitet). Ein Wort statt eines Pfeils, aus
+              // demselben Grund wie bei der Naehe unten.
+              if (m.weitergeleitet && !m.widerrufen)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text(t('weiterleiten.vermerk'),
+                        key: ValueKey('weitergeleitet-${m.id}'),
+                        style: mono(size: 9.5, color: p.dim)
+                            .copyWith(fontStyle: FontStyle.italic)),
                   ),
                 ),
               if (m.antwortAuf != null && !m.widerrufen)
