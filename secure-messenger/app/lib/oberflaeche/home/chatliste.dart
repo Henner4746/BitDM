@@ -47,6 +47,7 @@ extension _Chatliste on _HomeState {
                 () => st.setzeOrdnung(id, archiviert: !k.archiviert)),
             eintrag(k.stumm ? t('unmute') : t('mute'),
                 () => st.setzeOrdnung(id, stumm: !k.stumm)),
+            eintrag(t('export.menu'), () => unawaited(chatExportieren(id))),
             // Nur an einem Gegenueber: die Notizen hat man mit sich selbst,
             // und eine Gruppe hat keine einzelne ID.
             if (kontakt != null && gruppe == null && !st.istNotizen(id))
@@ -60,6 +61,63 @@ extension _Chatliste on _HomeState {
         );
       },
     );
+  }
+
+  /// "Chat exportieren": erst der deutliche Hinweis, dann Text oder Webseite.
+  ///
+  /// DER HINWEIS KOMMT VOR DEM EXPORT und nennt das Wichtige zuerst: die Datei
+  /// ist nicht verschluesselt. Abbrechen laesst alles, wie es war.
+  Future<void> chatExportieren(String id) async {
+    final art = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('export-dialog'),
+        backgroundColor: p.surf,
+        title: Text(t('export.title'),
+            style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+        content: Text(t('export.warn'),
+            style: mono(size: 12.5, color: p.muted, height: 1.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
+          TextButton(
+              key: const ValueKey('export-html'),
+              onPressed: () => Navigator.pop(ctx, 'html'),
+              child: Text(t('export.asHtml'))),
+          TextButton(
+              key: const ValueKey('export-text'),
+              onPressed: () => Navigator.pop(ctx, 'text'),
+              child: Text(t('export.asText'))),
+        ],
+      ),
+    );
+    if (art == null) return;
+    final texte = ChatExportTexte(
+      kopf: t('export.fileTitle').replaceFirst('{name}', st.exportTitel(id)),
+      exportiertAm: t('export.fileDate'),
+      hinweis: t('export.fileWarn'),
+      ohneEinmal: t('export.fileNoOnce'),
+      ich: t('export.me'),
+      anhang: t('export.attachment'),
+      umfrage: t('export.poll'),
+      zahlung: t('export.payment'),
+      geloescht: t('export.deleted'),
+      leer: t('export.empty'),
+    );
+    final String? wo;
+    try {
+      wo = await st.exportiereChat(id,
+          texte: texte, sprache: lang, html: art == 'html');
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text(t('export.failed'))));
+      }
+      return;
+    }
+    if (wo != null && mounted) {
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text('${t('export.saved')} $wo')));
+    }
   }
 
   /// Der Filter, der gerade WIRKT: im Archiv keiner. Die Leiste ist dort
