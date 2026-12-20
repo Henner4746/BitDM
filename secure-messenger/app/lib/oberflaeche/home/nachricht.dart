@@ -302,6 +302,9 @@ extension _Nachricht on _HomeState {
             // Sonst liest die Vorleseschrift die Reaktion zweimal: einmal
             // aus diesem Etikett, einmal aus dem Text darunter.
             excludeSemantics: true,
+            // Das schliesst auch das Antippen darunter aus — die eigene
+            // Reaktion zuruecknehmen geht deshalb hier noch einmal.
+            onTap: e.key == meine ? () => st.reagiere(cid, m.id, null) : null,
             child: GestureDetector(
               onTap: e.key == meine ? () => st.reagiere(cid, m.id, null) : null,
               child: Container(
