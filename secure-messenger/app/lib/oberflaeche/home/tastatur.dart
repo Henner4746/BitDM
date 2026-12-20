@@ -120,12 +120,53 @@ extension _Tastatur on _HomeState {
           : _aktivierung(haupt),
       child: baum,
     );
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): _gehZurueck,
-      },
-      child: baum,
+    // F1 UND ? ZEIGEN DIE KUERZEL. Als `Focus.onKeyEvent` und nicht als
+    // `CallbackShortcuts`: dort gaelte jede gebundene Taste als verbraucht (siehe
+    // oben, "DAS WAR DER GEFAEHRLICHSTE FEHLER"), und das ? haette sich in
+    // keinem Textfeld mehr tippen lassen. Hier entscheidet [_kuerzelTaste] von
+    // Fall zu Fall und gibt "nicht behandelt" zurueck, wenn die Taste dem Feld
+    // gehoert. Der Knoten nimmt selbst keinen Fokus und steht nicht im Tab-Weg.
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _kuerzelTaste,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): _gehZurueck,
+        },
+        child: baum,
+      ),
     );
+  }
+
+  /// F1 oder ? oeffnet die Uebersicht der Tastenkuerzel (siehe [_zeigeKuerzel]).
+  ///
+  ///   * F1 gilt immer, solange die App offen ist.
+  ///   * Das ? gilt nur, wenn der Fokus NICHT in einem Textfeld steckt — dort
+  ///     ist es ein Zeichen, das getippt werden soll (Nachricht, Adresse).
+  ///   * Nicht auf dem Sperrbildschirm und nicht, solange die App noch startet.
+  ///   * Nicht, wenn schon ein Fenster offen ist: dann ist die Home-Route nicht
+  ///     die oberste, und ein zweites Fenster ueber dem ersten waere Unsinn.
+  KeyEventResult _kuerzelTaste(FocusNode knoten, KeyEvent e) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    final f1 = e.logicalKey == LogicalKeyboardKey.f1;
+    final frage = e.character == '?' || e.logicalKey == LogicalKeyboardKey.question;
+    if (!f1 && !frage) return KeyEventResult.ignored;
+    if (!st.bereit || st.gesperrt) return KeyEventResult.ignored;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return KeyEventResult.ignored;
+    }
+    if (!f1 && _tipptInFeld()) return KeyEventResult.ignored;
+    unawaited(_zeigeKuerzel());
+    return KeyEventResult.handled;
+  }
+
+  /// Steckt der Tastaturfokus in einem Textfeld?
+  bool _tipptInFeld() {
+    final ctx = FocusManager.instance.primaryFocus?.context;
+    return ctx != null &&
+        (ctx.widget is EditableText ||
+            ctx.findAncestorWidgetOfExactType<EditableText>() != null);
   }
 
   /// Legt den Tastaturfokus dorthin, wo er hingehoert — einmal je Bild.

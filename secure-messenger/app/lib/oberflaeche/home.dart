@@ -43,6 +43,8 @@ import '../core/wallet/wallet.dart';
 import '../core/verbindungstest.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data.dart';
+import '../texte/hilfe.dart'
+    show hilfeFragen, hilfeVersteckt, hilfeKuerzelAnzahl;
 import '../geraete_seite.dart';
 import '../formatierung.dart';
 import '../core/crypto/teilgeheimnis.dart';
@@ -75,6 +77,7 @@ part 'home/wallet.dart';
 part 'home/anhaenge.dart';
 part 'home/einstellungen.dart';
 part 'home/nahbereich.dart';
+part 'home/hilfe.dart';
 part 'home/tastatur.dart';
 part 'home/navigation.dart';
 
