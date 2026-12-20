@@ -22,7 +22,15 @@ extension _Identitaet on _HomeState {
   /// und wer sie nie zu sehen bekommt, verliert seine Identitaet beim ersten
   /// kaputten Bildschirm. Deshalb liegt jetzt ein Schritt dazwischen.
   Future<void> doCreate() async {
-    setState(() { screen = 'creating'; wiped = false; woerterKopiert = false; });
+    _probe?.vergiss();
+    setState(() {
+      screen = 'creating';
+      wiped = false;
+      woerterKopiert = false;
+      _probe = null;
+      _probeFalsch = false;
+      _probeGeschafft = false;
+    });
     await st.identitaetAnlegen();
     if (!mounted) return;
     setState(() => screen = 'phrase');
@@ -204,6 +212,14 @@ extension _Identitaet on _HomeState {
                   Text(t('intro'), style: mono(size: 13.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
                   const SizedBox(height: 16),
                   bullet(t('b1')), bullet(t('b2')), bullet(t('b3')),
+                  // DIE VORABVERSION, VOR DEM ERSTEN KNOPF. Die Webseite sagt
+                  // es seit langem, die App sagte es nirgends — und wer die
+                  // Datei ueber Obtainium oder F-Droid holt, sieht die
+                  // Webseite nie (Erstnutzer-Bericht vom 20.12.2026). Hier
+                  // kurz, dauerhaft und ausfuehrlicher unter "Ueber BitDM" in
+                  // den Einstellungen ([ueberBitdmBlock]).
+                  const SizedBox(height: 8),
+                  _vorabHinweis(),
                   // IM BROWSER VOR DEM ERSTEN KNOPF, nicht irgendwo in den
                   // Einstellungen: wer hier eine Identitaet anlegt, muss
                   // wissen, dass sie das Neuladen ohne Passwort nicht
@@ -238,23 +254,21 @@ extension _Identitaet on _HomeState {
                   // auf einem neuen Telefon vor einer App, die sie nirgends
                   // annahm.
                   //
-                  // Leiser gesetzt als das Anlegen: die meisten kommen hier
-                  // zum ersten Mal an. Aber sichtbar, denn wer ihn braucht,
-                  // braucht ihn dringend.
-                  const SizedBox(height: 22),
-                  Container(height: 1, color: p.lineSoft),
-                  const SizedBox(height: 18),
-                  // EIN VERWEIS MUSS SICH WIE EINER VERHALTEN. Bisher war das
-                  // ein Text in Akzentfarbe, ueber dem der Zeiger ein
-                  // Text-Cursor blieb — am Schreibtisch das Zeichen fuer "hier
-                  // ist nichts". Und das ist der Weg, den nach einem
-                  // Geraeteverlust jemand dringend braucht.
-                  //
-                  // Unterstrichen wird nur beim Ueberfahren und im Fokus:
-                  // dauerhaft unterstrichen saehe er auf dem Telefon anders aus
-                  // als heute, und dort ist er unstrittig.
-                  _restoreVerweis(),
-                  const SizedBox(height: 6),
+                  // SEIT 20.12.2026 EIN ZWEITER KNOPF, GLEICH GROSS. Bis dahin
+                  // war das ein kleiner Verweis in 11 Punkt unter einer Linie —
+                  // leiser gesetzt, weil die meisten hier zum ersten Mal
+                  // ankommen. Im Erstnutzer-Bericht vom 20.12.2026 suchten ihn
+                  // aber gerade die, die ihn dringend brauchten (Telefon weg,
+                  // neues Geraet). Gleich gross, gleich lesbar; nur der Rahmen
+                  // bleibt ruhiger, damit "Identitaet erstellen" der erste Weg
+                  // bleibt.
+                  const SizedBox(height: 16),
+                  _knopfBreite(outlineBtn(t('restoreLink'), _zurWiederherstellung,
+                      accent: false,
+                      textColor: p.ink,
+                      padding: const EdgeInsets.all(15),
+                      fontSize: 13)),
+                  const SizedBox(height: 8),
                   Text(t('restoreLinkSub'), style: mono(size: 11, color: p.dim, height: 1.5)),
                 ],
               ),
@@ -272,33 +286,114 @@ extension _Identitaet on _HomeState {
   }
 
   /// Der Weg zur Wiederherstellung auf 'onboard'.
-  Widget _restoreVerweis() {
-    void hin() {
-      phraseCtl.clear();
-      setState(() { screen = 'restore'; restoreFehler = null; });
-    }
+  void _zurWiederherstellung() {
+    phraseCtl.clear();
+    setState(() { screen = 'restore'; restoreFehler = null; });
+  }
 
-    return _Bedienbar(
-      imFenster: _imFenster,
-      onTap: hin,
-      bau: (ueber, fokus) => GestureDetector(
+  /// Ein Verweis in Akzentfarbe, etwa "Mehr erfahren".
+  ///
+  /// EIN VERWEIS MUSS SICH WIE EINER VERHALTEN: im Fenster mit Hand-Zeiger,
+  /// Fokus und Unterstrich beim Ueberfahren (so stand es bis 20.12.2026 am
+  /// Weg zur Wiederherstellung, der jetzt ein Knopf ist). Dauerhaft
+  /// unterstrichen wird nicht — auf dem Telefon sah der Verweis nie so aus.
+  ///
+  /// IN EINER Row, damit die Trefferflaeche (48 dp, [Masse.trefferflaeche])
+  /// links anschlaegt, statt sich ueber die ganze Breite zu legen.
+  Widget _textVerweis(String text, VoidCallback hin, {Key? key}) {
+    return Row(key: key, children: [
+      _Bedienbar(
+        imFenster: _imFenster,
         onTap: hin,
-        child: Text(
-          t('restoreLink').toUpperCase(),
-          style: mono(
-            size: 11,
-            weight: FontWeight.w600,
-            color: ueber || fokus ? p.accHover : p.accLight,
-            spacing: 1.2,
-          ).copyWith(
-            decoration:
-                ueber || fokus ? TextDecoration.underline : TextDecoration.none,
-            decorationColor: p.accHover,
+        bau: (ueber, fokus) => Semantics(
+          link: true,
+          child: Masse.trefferflaeche(
+            onTap: hin,
+            child: Text(
+              text.toUpperCase(),
+              style: mono(
+                size: 11,
+                weight: FontWeight.w600,
+                color: ueber || fokus ? p.accHover : p.accLight,
+                spacing: 1.2,
+              ).copyWith(
+                decoration: ueber || fokus
+                    ? TextDecoration.underline
+                    : TextDecoration.none,
+                decorationColor: p.accHover,
+              ),
+            ),
           ),
         ),
       ),
-    );
+    ]);
   }
+
+  /// Der kurze Hinweis auf die Vorabversion, auf 'onboard'.
+  ///
+  /// RUHIG, NICHT ALS WARNUNG: kein Fehler, sondern eine ehrliche Angabe. Die
+  /// Warnfarben bleiben fuer das, was gerade schiefging (`wiped`).
+  ///
+  /// KEIN LayoutBuilder hier drin: auf dem Telefon steht 'onboard' in einer
+  /// IntrinsicHeight, und die kann ihn nicht ausmessen.
+  Widget _vorabHinweis() => Container(
+        key: const ValueKey('vorab-hinweis'),
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(11, 10, 11, 0),
+        decoration: BoxDecoration(
+            color: p.surf2,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: p.lineSoft)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text.rich(
+            TextSpan(children: [
+              TextSpan(
+                  text: '${t('einstieg.vorabTitel')}. ',
+                  style: mono(size: 11.5, weight: FontWeight.w600, color: p.ink, height: 1.45)),
+              TextSpan(text: t('einstieg.vorabKurz')),
+            ]),
+            style: mono(size: 11.5, color: p.muted, height: 1.45),
+          ),
+          _textVerweis(t('einstieg.mehrErfahren'), _oeffneVorabSeite,
+              key: const ValueKey('vorab-mehr')),
+        ]),
+      );
+
+  /// "Mehr erfahren": die Webseite im Browser des Systems, beim Abschnitt
+  /// "Was BitDM nicht kann". Nur auf Tippen — von sich aus fragt die App
+  /// keine Webseite an.
+  Future<void> _oeffneVorabSeite() async {
+    final ok = await Webseite.oeffne(Uri.parse(vorabSeite));
+    if (!ok && mounted) _hinweis(t('einstieg.seiteFehlt'));
+  }
+
+  /// "Ueber BitDM" am Ende der Einstellungen: Version und, dauerhaft, der
+  /// Hinweis auf die Vorabversion.
+  ///
+  /// EIN EIGENER BLOCK und nicht in [settingsScreen] ausgeschrieben, damit
+  /// weitere Zeilen (Nutzungsregeln, Lizenzen) hier dazukommen und nicht als
+  /// zweiter Abschnitt gleichen Namens.
+  Widget ueberBitdmBlock() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          label6(t('einstieg.ueberTitel')),
+          KeyedSubtree(
+            key: const ValueKey('ueber-bitdm'),
+            child: settingCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('BitDM · ${t('einstieg.fassung').replaceFirst('{v}', appFassung)}',
+                    style: TextStyle(fontSize: 13.5, color: p.ink)),
+                const SizedBox(height: 4),
+                Text(t('einstieg.vorabLang'),
+                    key: const ValueKey('ueber-vorab'),
+                    style: mono(size: 11, color: p.dim, height: 1.45)),
+                _textVerweis(t('einstieg.mehrErfahren'), _oeffneVorabSeite,
+                    key: const ValueKey('ueber-mehr')),
+              ]),
+            ),
+          ),
+        ],
+      );
 
   // ---- WIRD ANGELEGT ----
   //
@@ -343,7 +438,17 @@ extension _Identitaet on _HomeState {
   //
   // Gestaltet mit denselben Bausteinen wie der Rest, damit sich nichts
   // Fremdes anfuehlt.
+  //
+  // DREI STAENDE AUF EINEM BILDSCHIRM (seit 20.12.2026): die Liste, danach
+  // die Kontrolle ([_probe], lib/core/woerter_probe.dart) und, wenn sie
+  // stimmt, der freiwillige naechste Schritt ([_probeGeschafft]). Alles bleibt
+  // 'phrase' — damit gelten Screenshot-Schutz (build in home.dart) und das
+  // gesperrte Zurueck (navigation.dart) fuer alle drei, ohne zweite Regel.
   Widget phraseScreen() {
+    final probe = _probe;
+    if (probe != null) return _probeScreen(probe);
+    if (_probeGeschafft) return _probeGeschafftScreen();
+
     final woerter = st.frischePhrase ?? const <String>[];
 
     // ZWEI SPALTEN AUS DEM PLATZ DER SPALTE, nicht aus der Fensterbreite —
@@ -395,15 +500,431 @@ extension _Identitaet on _HomeState {
           ),
           child: Text(t('phraseWarn'), style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
         ),
+        // DIE KONTROLLE GING DANEBEN: zurueck bei der Liste, und der Satz
+        // steht direkt ueber dem Knopf, der sie neu startet.
+        if (_probeFalsch) ...[
+          const SizedBox(height: 12),
+          Semantics(
+            liveRegion: true,
+            child: _hinweisKasten(t('einstieg.probeFalsch')),
+          ),
+        ],
         const SizedBox(height: 12),
-        _knopfBreite(outlineBtn(t('phraseDone'), () {
-          st.phraseBestaetigt();
-          go('secure');
-        }, padding: const EdgeInsets.all(13))),
+        _knopfBreite(outlineBtn(t('phraseDone'), _woerterNotiert,
+            padding: const EdgeInsets.all(13))),
       ]),
     );
 
     return _imFenster ? SingleChildScrollView(child: inhalt) : inhalt;
+  }
+
+  /// "Habe ich notiert": statt sofort weiter erst die kurze Kontrolle.
+  ///
+  /// Ohne Woerter (das kommt auf 'phrase' nicht vor) geht es weiter wie
+  /// frueher — eine Kontrolle ohne etwas zu pruefen haelt nur auf.
+  void _woerterNotiert() {
+    final woerter = st.frischePhrase;
+    if (woerter == null || woerter.isEmpty) {
+      _probeWeiter();
+      return;
+    }
+    _probe?.vergiss();
+    setState(() {
+      _probe = WoerterProbe.neu(woerter);
+      _probeFalsch = false;
+      _probeGeschafft = false;
+    });
+  }
+
+  /// "Pruefen": stimmt alles, kommt der naechste Schritt; sonst zurueck zur
+  /// Liste, mit dem Hinweis darueber.
+  void _probePruefen() {
+    final probe = _probe;
+    if (probe == null || !probe.vollstaendig) return;
+    final ok = probe.stimmt;
+    probe.vergiss();
+    setState(() {
+      _probe = null;
+      _probeFalsch = !ok;
+      _probeGeschafft = ok;
+    });
+  }
+
+  /// "Woerter noch einmal zeigen": zurueck zur Liste, ohne Fehler.
+  void _probeZurListe() {
+    _probe?.vergiss();
+    setState(() {
+      _probe = null;
+      _probeFalsch = false;
+    });
+  }
+
+  /// "Spaeter": weiter ohne Kontrolle — und beim naechsten Start EINMAL die
+  /// Erinnerung ([_erinnereAnWoerter]). In diesem Lauf nicht mehr: sie kaeme
+  /// sonst, sobald der erste Reiter aufgeht, also eine Minute nach dem Nein.
+  void _probeSpaeter() {
+    _woerterErinnert = true;
+    unawaited(st.merkeWoerterPruefen(true));
+    _probeWeiter();
+  }
+
+  /// Weiter zur Absicherung — die Woerter sind ab hier vergessen
+  /// ([AppState.phraseBestaetigt]).
+  void _probeWeiter() {
+    _probe?.vergiss();
+    setState(() {
+      _probe = null;
+      _probeFalsch = false;
+      _probeGeschafft = false;
+    });
+    st.phraseBestaetigt();
+    go('secure');
+  }
+
+  /// Was die Eingabetaste auf 'phrase' tut (tastatur.dart, [_hauptKnopf]):
+  /// dasselbe wie der Hauptknopf des jeweiligen Stands.
+  VoidCallback? get _phraseHauptknopf {
+    final probe = _probe;
+    if (probe != null) return probe.vollstaendig ? _probePruefen : null;
+    if (_probeGeschafft) return _probeWeiter;
+    return _woerterNotiert;
+  }
+
+  /// Die Fragen der Kontrolle: je Stelle "Wort 4" und vier Woerter zur Wahl,
+  /// zwei je Zeile — dieselbe Anordnung wie die Liste davor.
+  ///
+  /// [neu] baut neu: auf 'phrase' ist das setState, im Dialog der
+  /// StatefulBuilder. Die Schluessel sind auch fuer die Tests da
+  /// (test/support/woerter_probe_hilfe.dart): `probe-frage-<k>-<stelle>` und
+  /// `probe-wahl-<k>-<wort>`.
+  Widget _probeFragen(WoerterProbe probe, void Function(VoidCallback) neu) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (var k = 0; k < probe.stellen.length; k++) ...[
+        if (k > 0) const SizedBox(height: 14),
+        Text(
+          t('einstieg.probeWort')
+              .replaceFirst('{n}', '${probe.stellen[k] + 1}')
+              .toUpperCase(),
+          key: ValueKey('probe-frage-$k-${probe.stellen[k]}'),
+          style: mono(size: 11, weight: FontWeight.w600, color: p.dim, spacing: 1.2),
+        ),
+        const SizedBox(height: 4),
+        _zweiSpaltenGitter(probe.auswahl[k].length, (i) {
+          final wort = probe.auswahl[k][i];
+          return _probeWahl(
+            wort,
+            probe.gewaehlt(k) == wort,
+            () => neu(() => probe.waehle(k, wort)),
+            ValueKey('probe-wahl-$k-$wort'),
+          );
+        }),
+      ],
+    ]);
+  }
+
+  /// Ein Wort zur Wahl. Gewaehlt: Akzentrahmen, getoente Flaeche und ein
+  /// Haken — nicht nur eine Farbe, damit es auch ohne Farbsehen zu erkennen
+  /// ist; der Screenreader hoert "ausgewaehlt".
+  ///
+  /// DER RAHMEN IST IMMER 1 PX BREIT, nur seine Farbe wechselt: eine breitere
+  /// Linie ruecke den Inhalt ein (Container zaehlt den Rahmen zum Abstand),
+  /// und die Woerter sprangen beim Antippen.
+  Widget _probeWahl(String wort, bool gewaehlt, VoidCallback onTap, Key key) =>
+      KeyedSubtree(
+        key: key,
+        child: Semantics(
+          button: true,
+          selected: gewaehlt,
+          child: _Bedienbar(
+            imFenster: _imFenster,
+            onTap: onTap,
+            bau: (ueber, fokus) => GestureDetector(
+              onTap: onTap,
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: Masse.antippMass),
+                padding: const EdgeInsets.symmetric(horizontal: 11),
+                alignment: Alignment.centerLeft,
+                decoration: BoxDecoration(
+                  color: gewaehlt
+                      ? p.tint
+                      : (ueber || fokus ? Color.alphaBlend(p.wash, p.surf2) : p.surf2),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                      color: gewaehlt
+                          ? p.accent
+                          : (ueber || fokus ? p.accHover : p.surf2)),
+                ),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(wort,
+                        style: doto(
+                            size: 15,
+                            weight: FontWeight.w600,
+                            color: gewaehlt ? p.accLight : p.ink,
+                            spacing: 0.8)),
+                  ),
+                  if (gewaehlt)
+                    ExcludeSemantics(
+                      child: Text('✓',
+                          style: mono(size: 13, weight: FontWeight.w700, color: p.accLight)),
+                    ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  /// Der Stand "Kontrolle" auf 'phrase'.
+  ///
+  /// SCROLLT IMMER, auch auf dem Telefon: drei Fragen mit je zwei Zeilen
+  /// Woertern, dazu drei Knoepfe — auf einem kleinen Bildschirm laeuft das
+  /// sonst in den Ueberlaufbalken.
+  Widget _probeScreen(WoerterProbe probe) {
+    final fertig = probe.vollstaendig;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        h2(t('einstieg.probeTitel')),
+        const SizedBox(height: 6),
+        Text(t('einstieg.probeSub'),
+            style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
+        const SizedBox(height: 16),
+        _probeFragen(probe, setState),
+        const SizedBox(height: 18),
+        // ERST BEDIENBAR, WENN JEDE FRAGE EINE WAHL HAT — und dann auch so
+        // gezeichnet. Ein Knopf, der aussieht wie sonst und nichts tut, liest
+        // sich als kaputt.
+        KeyedSubtree(
+          key: const ValueKey('probe-pruefen'),
+          child: _knopfBreite(outlineBtn(
+            t('einstieg.probePruefen'),
+            fertig ? _probePruefen : null,
+            padding: const EdgeInsets.all(13),
+            textColor: fertig ? null : p.dim,
+            rahmen: fertig ? null : p.line,
+          )),
+        ),
+        const SizedBox(height: 8),
+        KeyedSubtree(
+          key: const ValueKey('probe-liste'),
+          child: _knopfBreite(outlineBtn(t('einstieg.probeListe'), _probeZurListe,
+              accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400)),
+        ),
+        const SizedBox(height: 8),
+        KeyedSubtree(
+          key: const ValueKey('probe-spaeter'),
+          child: _knopfBreite(outlineBtn(t('einstieg.probeSpaeter'), _probeSpaeter,
+              accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400)),
+        ),
+        const SizedBox(height: 6),
+        Text(t('einstieg.probeSpaeterSub'), style: mono(size: 11, color: p.dim, height: 1.5)),
+      ]),
+    );
+  }
+
+  /// Der Stand "Alles richtig" auf 'phrase': die Bestaetigung und der
+  /// freiwillige naechste Schritt.
+  Widget _probeGeschafftScreen() => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          h2(t('einstieg.probeTitel')),
+          const SizedBox(height: 10),
+          Semantics(
+            liveRegion: true,
+            child: Text(t('einstieg.probeGut'),
+                key: const ValueKey('probe-gut'),
+                style: mono(size: 13, color: p.ink, height: 1.5)),
+          ),
+          const SizedBox(height: 16),
+          _vertrauenHinweis(),
+          const SizedBox(height: 18),
+          KeyedSubtree(
+            key: const ValueKey('probe-weiter'),
+            child: _knopfBreite(outlineBtn(t('einstieg.weiter'), _probeWeiter,
+                padding: const EdgeInsets.all(13))),
+          ),
+        ]),
+      );
+
+  /// Der freiwillige naechste Schritt nach den zwoelf Woertern: die Teile
+  /// fuer Vertrauenspersonen (lib/core/crypto/teilgeheimnis.dart).
+  ///
+  /// NUR EIN HINWEIS MIT DEM WEG, KEIN KNOPF. Die Teile gehen verschluesselt
+  /// an Kontakte (wiederherstellung.dart, `_sendeTeil`), und direkt nach dem
+  /// Anlegen gibt es noch keinen; uebrig bliebe die Zwischenablage, und dort
+  /// haben Teile der Woerter nichts verloren. Der Weg wird aus denselben
+  /// Texten gebaut wie die Einstellungen selbst — heisst die Karte dort
+  /// einmal anders, stimmt er trotzdem.
+  Widget _vertrauenHinweis() => Container(
+        key: const ValueKey('vertrauen-hinweis'),
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: p.surf2, borderRadius: BorderRadius.circular(8)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(t('einstieg.vertrauenTitel'),
+              style: TextStyle(fontSize: 13.5, color: p.ink)),
+          const SizedBox(height: 4),
+          Text(
+              t('einstieg.vertrauenText')
+                  .replaceFirst('{weg}', '${t('settings')} › ${t('trustTitle')}'),
+              style: mono(size: 11.5, color: p.dim, height: 1.5)),
+        ]),
+      );
+
+  // ---- ERINNERUNG NACH "SPAETER" ----
+
+  /// Erinnert EINMAL an die Kontrolle, wenn sie beim Anlegen auf "Spaeter"
+  /// stand ([AppPreferences.woerterPruefen]).
+  ///
+  /// Gerufen bei jeder Regung des AppState und nach dem Start (home.dart).
+  /// Nur auf den Reitern, entsperrt und mit Identitaet — nicht mitten in
+  /// einer Abfolge und nicht ueber dem Sperrbildschirm. Und nur einmal je
+  /// Lauf ([_woerterErinnert]); gespeichert "einmal" heisst: beim Zeigen
+  /// wird die Marke geloescht.
+  void _erinnereAnWoerter() {
+    if (_woerterErinnert) return;
+    if (!st.bereit || st.gesperrt || !st.hatIdentitaet) return;
+    if (!st.einstellungen.woerterPruefen) return;
+    if (!reiter.contains(screen)) return;
+    _woerterErinnert = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_zeigeWoerterErinnerung());
+    });
+  }
+
+  Future<void> _zeigeWoerterErinnerung() async {
+    // GELOESCHT SCHON BEIM ZEIGEN, nicht erst bei einer Antwort: wer die App
+    // ueber dem Dialog schliesst, ist erinnert worden.
+    unawaited(st.merkeWoerterPruefen(false));
+    final jetzt = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('woerter-erinnerung'),
+        backgroundColor: p.surf,
+        title: Text(t('einstieg.erinnerungTitel'), style: doto(size: 17, color: p.ink)),
+        content: SizedBox(
+          width: 340,
+          child: Text(
+              '${t('einstieg.erinnerungText')}\n\n${t('einstieg.erinnerungNurEinmal')}',
+              style: mono(size: 12, color: p.muted, height: 1.5)),
+        ),
+        actions: [
+          TextButton(
+              key: const ValueKey('erinnerung-nein'),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('einstieg.erinnerungNein'))),
+          TextButton(
+              key: const ValueKey('erinnerung-jetzt'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('einstieg.erinnerungJetzt'))),
+        ],
+      ),
+    );
+    if (jetzt == true && mounted) await _pruefeWoerterNachtraeglich();
+  }
+
+  /// Die Kontrolle nachtraeglich, in einem Dialog — dieselben Fragen wie auf
+  /// 'phrase'. Die Woerter kommen wie bei "Woerter zeigen" ([_zeigeWoerter])
+  /// nach frischer Anmeldung aus dem Schluesselspeicher und bleiben nur, so
+  /// lange der Dialog offen ist; der Screenshot-Schutz gilt so lange auch.
+  ///
+  /// Geht sie daneben, zeigt der Dialog die Liste — "zurueck zur Liste" wie
+  /// auf 'phrase' — und bietet die Kontrolle noch einmal an.
+  Future<void> _pruefeWoerterNachtraeglich() async {
+    if (!await frischBestaetigt()) return;
+    final List<String> woerter;
+    try {
+      woerter = await st.phraseAusEinstellungen();
+    } catch (_) {
+      _hinweis(t('phraseShowFailed'));
+      return;
+    }
+    if (!mounted || woerter.isEmpty) return;
+    await st.geheimnisSichtbar(true);
+    var probe = WoerterProbe.neu(woerter);
+    // 'probe', 'liste' (danebengegangen) oder 'gut'.
+    var stand = 'probe';
+    try {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, neu) {
+            void pruefe() => neu(() {
+                  final ok = probe.stimmt;
+                  probe.vergiss();
+                  stand = ok ? 'gut' : 'liste';
+                });
+            final Widget inhalt = switch (stand) {
+              'gut' => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t('einstieg.probeGut'),
+                      key: const ValueKey('probe-gut'),
+                      style: mono(size: 12.5, color: p.ink, height: 1.5)),
+                  const SizedBox(height: 12),
+                  _vertrauenHinweis(),
+                ]),
+              'liste' => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  _hinweisKasten(t('einstieg.probeFalsch')),
+                  const SizedBox(height: 12),
+                  _zweiSpaltenGitter(
+                    woerter.length,
+                    (i) => Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                      decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(4)),
+                      child: Row(children: [
+                        SizedBox(width: 20, child: Text('${i + 1}', style: mono(size: 10, color: p.dim))),
+                        Expanded(child: Text(woerter[i],
+                            style: doto(size: 14, weight: FontWeight.w600, color: p.ink, spacing: 0.6))),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(t('phraseShowWarn'), style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
+                ]),
+              _ => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t('einstieg.probeSub'), style: mono(size: 12, color: p.muted, height: 1.5)),
+                  const SizedBox(height: 12),
+                  _probeFragen(probe, neu),
+                ]),
+            };
+            return AlertDialog(
+              key: const ValueKey('probe-dialog'),
+              backgroundColor: p.surf,
+              title: Text(t('einstieg.probeTitel'), style: doto(size: 17, color: p.ink)),
+              content: SizedBox(width: 340, child: SingleChildScrollView(child: inhalt)),
+              actions: [
+                if (stand == 'probe') ...[
+                  TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
+                  TextButton(
+                      key: const ValueKey('probe-pruefen'),
+                      onPressed: probe.vollstaendig ? pruefe : null,
+                      child: Text(t('einstieg.probePruefen'))),
+                ] else if (stand == 'liste') ...[
+                  TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('close'))),
+                  TextButton(
+                      key: const ValueKey('probe-nochmal'),
+                      onPressed: () => neu(() {
+                            probe = WoerterProbe.neu(woerter);
+                            stand = 'probe';
+                          }),
+                      child: Text(t('einstieg.probeNochmal'))),
+                ] else
+                  TextButton(
+                      key: const ValueKey('probe-schliessen'),
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(t('close'))),
+              ],
+            );
+          },
+        ),
+      );
+    } finally {
+      probe.vergiss();
+      await st.geheimnisSichtbar(false);
+    }
   }
 
   // ---- MY ID ----
