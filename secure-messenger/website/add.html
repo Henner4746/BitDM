@@ -281,7 +281,10 @@ footer a{color:var(--muted)}
   document.getElementById('mit-id').hidden = false;
   document.getElementById('id-anzeige').textContent = lesbar;
   document.getElementById('app-link').setAttribute('href', 'bitdm://add/' + lesbar);
-  document.getElementById('browser-link').setAttribute('href', 'https://bitdm.net/app/?add=' + lesbar);
+  // Hinter dem # wie im Einladungslink selbst: mit ?add= ginge die ID in der
+  // Anfrage an den Server und stuende in dessen Protokoll. Die Web-App liest
+  // beide Formen (app/lib/core/einladung_eingang.dart, idAusWebAdresse).
+  document.getElementById('browser-link').setAttribute('href', 'https://bitdm.net/app/#add=' + lesbar);
   document.getElementById('kopieren').addEventListener('click', function(){
     var fertig = function(){ document.getElementById('kopiert').hidden = false; };
     if(navigator.clipboard && navigator.clipboard.writeText){
