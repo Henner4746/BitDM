@@ -47,6 +47,10 @@ extension _Chatliste on _HomeState {
                 () => st.setzeOrdnung(id, archiviert: !k.archiviert)),
             eintrag(k.stumm ? t('unmute') : t('mute'),
                 () => st.setzeOrdnung(id, stumm: !k.stumm)),
+            // Nur an einem Gegenueber: die Notizen hat man mit sich selbst,
+            // und eine Gruppe hat keine einzelne ID.
+            if (kontakt != null && gruppe == null && !st.istNotizen(id))
+              eintrag(t('melden.knopf'), () => unawaited(meldeBlatt(id))),
             // Nur an einem Kontakt: eine Gruppe blockiert man nicht, man
             // verlaesst sie, und die Notizen sind man selbst.
             if (kontakt != null && !st.istNotizen(id))
@@ -515,7 +519,11 @@ extension _Chatliste on _HomeState {
           // Knoepfe — also auch durch [_Bedienbar]. Nicht auf `smallBtn`
           // umgestellt: dessen Masse sind andere, und das waere eine
           // Layout-Aenderung am Telefon fuer nichts.
-          Row(children: [
+          //
+          // EIN UMBRUCH STATT EINER REIHE, seit "Melden" dazukam: drei Knoepfe
+          // passen am schmalen Telefon mit grosser Schrift nicht mehr in eine
+          // Zeile. Bei normaler Schrift sieht es aus wie vorher.
+          Wrap(spacing: 8, runSpacing: 8, children: [
             _Bedienbar(
               imFenster: _imFenster,
               onTap: () => acceptReq(k.id),
@@ -528,7 +536,6 @@ extension _Chatliste on _HomeState {
                 ),
               ),
             ),
-            const SizedBox(width: 8),
             _Bedienbar(
               imFenster: _imFenster,
               onTap: () => st.anfrageAblehnen(k.id),
@@ -538,6 +545,22 @@ extension _Chatliste on _HomeState {
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                   decoration: BoxDecoration(color: fokus ? p.wash : null, borderRadius: BorderRadius.circular(4), border: Border.all(color: ueber || fokus ? p.accHover : p.line)),
                   child: Text(t('decline').toUpperCase(), style: mono(size: 11, color: p.muted, spacing: 1.2)),
+                ),
+              ),
+            ),
+            // MELDEN (Paket "melden", winget 2.12): fuer Werbung, Betrug und
+            // Belaestigung, die als Anfrage kommen. Aendert an der Anfrage
+            // nichts — annehmen oder ablehnen bleibt eine eigene Wahl.
+            _Bedienbar(
+              imFenster: _imFenster,
+              onTap: () => meldeBlatt(k.id),
+              bau: (ueber, fokus) => GestureDetector(
+                key: ValueKey('anfrage-melden-${k.id}'),
+                onTap: () => meldeBlatt(k.id),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(color: fokus ? p.wash : null, borderRadius: BorderRadius.circular(4), border: Border.all(color: ueber || fokus ? p.accHover : p.line)),
+                  child: Text(t('melden.knopf').toUpperCase(), style: mono(size: 11, color: p.muted, spacing: 1.2)),
                 ),
               ),
             ),

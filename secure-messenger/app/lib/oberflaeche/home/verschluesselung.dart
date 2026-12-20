@@ -107,6 +107,18 @@ extension _Verschluesselung on _HomeState {
         // In diesem Blatt und nicht in der Liste: hier steht schon alles
         // andere ueber die Gegenstelle, und ein Wisch-zum-Loeschen in der
         // Chatliste waere die Sorte Geste, die man versehentlich macht.
+        //
+        // MELDEN STEHT GLEICH DARUEBER (Paket "melden", winget 2.12). Dieses
+        // Blatt geht zu, das Meldeblatt kommt als eigenes.
+        KeyedSubtree(
+          key: const ValueKey('chat-melden'),
+          child: outlineBtn(t('melden.knopf'), () {
+            final id = chat ?? c1;
+            setState(() => sheet = false);
+            unawaited(meldeBlatt(id));
+          }, accent: false, padding: const EdgeInsets.all(11)),
+        ),
+        const SizedBox(height: 6),
         outlineBtn(t('removeContact'), _entferneOffenenKontakt,
             accent: false, padding: const EdgeInsets.all(11)),
         const SizedBox(height: 6),
