@@ -13,12 +13,14 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'gruppen_hinweise.dart';
 import 'models.dart';
 import 'zahlung/zahlungsanfrage.dart';
 import 'zahlung/zahlungsbeleg.dart';
 
 export 'models.dart';
 export 'errors.dart';
+export 'gruppen_hinweise.dart';
 export 'zahlung/zahlungsanfrage.dart'
     show Zahlungsanfrage, Waehrung, ZahlungsFehler, ZahlungsPruefung, LightningRechnung;
 export 'zahlung/zahlungsbeleg.dart' show Zahlungsbeleg;
@@ -383,6 +385,12 @@ abstract class MessengerCore {
 
   /// Eine Gruppe ist entstanden oder hat sich geaendert.
   Stream<String> get gruppenGeaendert;
+
+  /// Die grauen Zeilen im Verlauf der Gruppe — wer dazukam, ging, entfernt
+  /// wurde, wie sie jetzt heisst (siehe gruppen_hinweise.dart). Aelteste
+  /// zuerst. Nur, was dieses Geraet selbst erfahren hat; eine unbekannte
+  /// Gruppe hat keine. Geaendert wird mit [gruppenGeaendert] gemeldet.
+  Future<List<GruppenHinweis>> getGruppenHinweise(String gruppeId);
 
   /// Anheften, archivieren, stummschalten — nur auf diesem Geraet.
   Future<void> setzeOrdnung(String contactId,

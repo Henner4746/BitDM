@@ -3206,17 +3206,28 @@ class RealMessengerCore implements MessengerCore {
       if (!vomAdmin && !vomNachfolger) return;
       if (stand.version <= alt.version) return;
       if (stand.version - alt.version > _groessterSprung) return;
-      chats.speichereGruppe(
-          alt.copyWith(
-            name: stand.name,
-            admin: stand.admin,
-            mitglieder: stand.mitglieder,
-            version: stand.version,
-            aktiv: stand.mitglieder.contains(myId),
-            verlassen: wiederAufgenommen ? false : null,
-            aufgenommen: stand.aufgenommen,
-          ),
-          store: store);
+      final neu = alt.copyWith(
+        name: stand.name,
+        admin: stand.admin,
+        mitglieder: stand.mitglieder,
+        version: stand.version,
+        aktiv: stand.mitglieder.contains(myId),
+        verlassen: wiederAufgenommen ? false : null,
+        aufgenommen: stand.aufgenommen,
+      );
+      chats.speichereGruppe(neu, store: store);
+      // WER FEHLT, IST ENTFERNT WORDEN — mit zwei Ausnahmen. Der Nachfolger
+      // nimmt nur den alten Admin heraus (siehe oben), und das nur, weil der
+      // gegangen ist; entfernen kann den Admin keiner. Und nach einem
+      // Wiederaufnehmen ist offen, was waehrend meiner Abwesenheit geschah —
+      // dort stuende "entfernt" geraten. Einen Austritt, der hinterher
+      // eintrifft, stellt [_nimmAustritt] richtig.
+      _merkeAenderung(alt, neu,
+          fehlt: vomNachfolger
+              ? GruppenHinweisArt.verlassen
+              : wiederAufgenommen
+                  ? GruppenHinweisArt.nichtMehrDabei
+                  : GruppenHinweisArt.entfernt);
     }
     _gruppenWechsel.add(stand.id);
   }
@@ -3226,7 +3237,14 @@ class RealMessengerCore implements MessengerCore {
   void _nimmAustritt(String von, Payload p, BitdmSignalStore store) {
     final chats = _chats!;
     final g = chats.gruppe(p.gruppe!);
-    if (g == null || !g.mitglieder.contains(von)) return;
+    if (g == null) return;
+    if (!g.mitglieder.contains(von)) {
+      // SCHON DRAUSSEN: der Stand des Admins kam vor dem Austritt und sah
+      // aus wie ein Entfernen. Die Zeile wird richtiggestellt — er ist
+      // selbst gegangen (GruppenHinweis.alsVerlassen).
+      _stelleRichtigVerlassen(g.id, von, p.sentAt);
+      return;
+    }
     final rest = [...g.mitglieder]..remove(von);
     final neu = g.copyWith(
       mitglieder: rest,
@@ -3240,6 +3258,7 @@ class RealMessengerCore implements MessengerCore {
       verlassen: von == myId ? true : null,
     );
     chats.speichereGruppe(neu, store: store);
+    _merkeAenderung(g, neu, fehlt: GruppenHinweisArt.verlassen);
 
     // BIN ICH JETZT ADMIN, VERKUENDE ICH DEN NEUEN STAND — als Admin, bei dem
     // jemand gegangen ist, ebenso wie als Nachfolger. Sonst haengt jedes
@@ -4338,6 +4357,58 @@ class RealMessengerCore implements MessengerCore {
     return _chats!.alleGruppen();
   }
 
+  // ═══════════════════════════════════════════ Gruppen: Hinweiszeilen
+
+  @override
+  Future<List<GruppenHinweis>> getGruppenHinweise(String gruppeId) async {
+    final chats = _chats;
+    if (chats == null) throw const NotInitializedException();
+    if (!_istGruppe(gruppeId)) return const [];
+    return GruppenHinweis.juengerAls(chats.gruppenHinweise(gruppeId),
+        _fristFuer(gruppeId), DateTime.now().toUtc());
+  }
+
+  /// Merkt sich, was sich von [alt] zu [neu] geaendert hat, als graue Zeilen
+  /// im Verlauf (gruppen_hinweise.dart). [fehlt]: was ueber die steht, die
+  /// nicht mehr dabei sind (siehe GruppenHinweis.zwischen).
+  ///
+  /// NACH dem Speichern der Gruppe gerufen: bricht es dazwischen ab, fehlt
+  /// hoechstens eine Zeile — doppelt steht keine da. Und ein Fehler hier
+  /// haelt den Empfang nicht auf; die Gruppe selbst ist dann schon richtig.
+  void _merkeAenderung(Gruppe alt, Gruppe neu,
+      {GruppenHinweisArt fehlt = GruppenHinweisArt.entfernt}) {
+    final chats = _chats;
+    if (chats == null) return;
+    try {
+      final jetzt = DateTime.now().toUtc();
+      final neue = GruppenHinweis.zwischen(alt, neu, jetzt,
+          nach: chats.letzteKennung(neu.id), fehlt: fehlt);
+      if (neue.isEmpty) return;
+      chats.speichereGruppenHinweise(
+          neu.id,
+          GruppenHinweis.dazu(chats.gruppenHinweise(neu.id), neue,
+              frist: _fristFuer(neu.id), jetzt: jetzt));
+    } on Exception {
+      // Eine fehlende graue Zeile ist kein Grund, eine Nachricht liegen zu
+      // lassen.
+    }
+  }
+
+  /// Siehe [_nimmAustritt] und GruppenHinweis.alsVerlassen.
+  void _stelleRichtigVerlassen(String gid, String wer, DateTime gesendet) {
+    final chats = _chats;
+    if (chats == null) return;
+    try {
+      final richtig = GruppenHinweis.alsVerlassen(chats.gruppenHinweise(gid), wer,
+          gesendet: gesendet);
+      if (richtig == null) return;
+      chats.speichereGruppenHinweise(gid, richtig);
+    } on Exception {
+      return;
+    }
+    _gruppenWechsel.add(gid);
+  }
+
   @override
   Future<Gruppe> legeGruppeAn(String name, List<String> mitglieder) async {
     if (_chats == null) throw const NotInitializedException();
@@ -4379,6 +4450,7 @@ class RealMessengerCore implements MessengerCore {
         version: fassung,
         aufgenommen: {...g.aufgenommen, for (final d in dazu) d: fassung});
     _chats!.speichereGruppe(neu);
+    _merkeAenderung(g, neu);
     _verkuendeStand(neu);
     _gruppenWechsel.add(gruppeId);
   }
@@ -4393,6 +4465,7 @@ class RealMessengerCore implements MessengerCore {
         version: g.version + 1,
         aufgenommen: Gruppe.nurFuer(g.aufgenommen, rest));
     _chats!.speichereGruppe(neu);
+    _merkeAenderung(g, neu);
     // Der Entfernte bekommt den neuen Stand auch — sonst schriebe er weiter in
     // eine Gruppe, die ihn laengst verworfen hat, und wunderte sich.
     _verkuendeStand(neu, auchAn: [mitglied]);
@@ -4408,6 +4481,7 @@ class RealMessengerCore implements MessengerCore {
     }
     final neu = g.copyWith(name: n, version: g.version + 1);
     _chats!.speichereGruppe(neu);
+    _merkeAenderung(g, neu);
     _verkuendeStand(neu);
     _gruppenWechsel.add(gruppeId);
   }
@@ -4429,12 +4503,14 @@ class RealMessengerCore implements MessengerCore {
           .catchError((Object _) => const Wegbescheid(Weg.liegt, '')));
     }
     final rest = [...g.mitglieder]..remove(myId);
-    _chats!.speichereGruppe(g.copyWith(
+    final neu = g.copyWith(
         aktiv: false,
         verlassen: true,
         admin: g.admin == myId ? Gruppe.nachfolger(g.mitglieder, myId) : null,
         mitglieder: rest,
-        aufgenommen: Gruppe.nurFuer(g.aufgenommen, rest)));
+        aufgenommen: Gruppe.nurFuer(g.aufgenommen, rest));
+    _chats!.speichereGruppe(neu);
+    _merkeAenderung(g, neu, fehlt: GruppenHinweisArt.verlassen);
     _gruppenWechsel.add(gruppeId);
   }
 

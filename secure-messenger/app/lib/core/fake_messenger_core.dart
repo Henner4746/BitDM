@@ -893,6 +893,27 @@ class FakeMessengerCore implements MessengerCore {
 
   Gruppe _g(String id) => _gruppen[id] ?? (throw UnknownContactException(id));
 
+  /// Die grauen Zeilen je Gruppe — wie im echten Kern aus dem Vergleich
+  /// alter und neuer Stand (GruppenHinweis.zwischen).
+  final _hinweise = <String, List<GruppenHinweis>>{};
+
+  @override
+  Future<List<GruppenHinweis>> getGruppenHinweise(String gruppeId) async =>
+      List.unmodifiable(_hinweise[gruppeId] ?? const <GruppenHinweis>[]);
+
+  /// Speichert [neu] und merkt sich, was sich gegenueber vorher geaendert hat.
+  void _setzeGruppe(Gruppe neu,
+      {GruppenHinweisArt fehlt = GruppenHinweisArt.entfernt}) {
+    final alt = _gruppen[neu.id];
+    _gruppen[neu.id] = neu;
+    if (alt == null) return;
+    _hinweise[neu.id] = GruppenHinweis.dazu(
+        _hinweise[neu.id] ?? const [],
+        GruppenHinweis.zwischen(alt, neu, _now,
+            nach: _msgs[neu.id]?.lastOrNull?.id, fehlt: fehlt),
+        jetzt: _now);
+  }
+
   /// Ein Chat ist ein Kontakt oder eine Gruppe — wie im echten Kern
   /// (`_fordereChat`).
   bool _kennt(String id) => _contacts.containsKey(id) || _gruppen.containsKey(id);
@@ -900,31 +921,32 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<void> fuegeZuGruppeHinzu(String gruppeId, List<String> neue) async {
     final g = _g(gruppeId);
-    _gruppen[gruppeId] = g.copyWith(
+    _setzeGruppe(g.copyWith(
         mitglieder: [...g.mitglieder, ...neue.where((n) => !g.mitglieder.contains(n))],
-        version: g.version + 1);
+        version: g.version + 1));
     _gruppenCtl.add(gruppeId);
   }
 
   @override
   Future<void> entferneAusGruppe(String gruppeId, String mitglied) async {
     final g = _g(gruppeId);
-    _gruppen[gruppeId] = g.copyWith(
-        mitglieder: [...g.mitglieder]..remove(mitglied), version: g.version + 1);
+    _setzeGruppe(g.copyWith(
+        mitglieder: [...g.mitglieder]..remove(mitglied), version: g.version + 1));
     _gruppenCtl.add(gruppeId);
   }
 
   @override
   Future<void> benenneGruppe(String gruppeId, String name) async {
     final g = _g(gruppeId);
-    _gruppen[gruppeId] = g.copyWith(name: name, version: g.version + 1);
+    _setzeGruppe(g.copyWith(name: name, version: g.version + 1));
     _gruppenCtl.add(gruppeId);
   }
 
   @override
   Future<void> verlasseGruppe(String gruppeId) async {
     final g = _g(gruppeId);
-    _gruppen[gruppeId] = g.copyWith(aktiv: false, mitglieder: [...g.mitglieder]..remove(_me));
+    _setzeGruppe(g.copyWith(aktiv: false, mitglieder: [...g.mitglieder]..remove(_me)),
+        fehlt: GruppenHinweisArt.verlassen);
     _gruppenCtl.add(gruppeId);
   }
 
