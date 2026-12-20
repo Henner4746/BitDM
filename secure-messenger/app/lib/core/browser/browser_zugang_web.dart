@@ -73,10 +73,13 @@ Future<void> browserDownload(Uint8List daten, String name) async {
 }
 
 /// Laesst eine Datei waehlen und liefert ihren Inhalt, oder null bei Abbruch.
-Future<Uint8List?> browserDateiLesen() async {
+///
+/// [annehmen] ist das accept-Attribut: was die Auswahl anbietet. '.bitdm' fuer
+/// eine Sicherung, 'image/*' fuer ein QR-Bild (kontakt_neu.dart).
+Future<Uint8List?> browserDateiLesen({String annehmen = '.bitdm'}) async {
   final wahl = web.document.createElement('input') as web.HTMLInputElement
     ..type = 'file'
-    ..accept = '.bitdm'
+    ..accept = annehmen
     ..style.display = 'none';
   web.document.body!.append(wahl);
   final fertig = Completer<Uint8List?>();

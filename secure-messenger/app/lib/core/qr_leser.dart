@@ -89,14 +89,25 @@ class QrLeser {
   /// Gibt null zurueck, wenn keiner drin ist — das ist der Normalfall bei fast
   /// jedem Bild und KEIN Fehler. Deshalb wird hier auch nichts geworfen: bei
   /// 30 Bildern je Sekunde waeren Ausnahmen als Steuerfluss teuer und laut.
-  String? lies(Uint8List yEbene, int zeilenbreite, int breite, int hoehe) {
+  ///
+  /// [gruendlich] sucht jede Zeile ab statt nur jede dritte (ZXing: "try
+  /// harder"). Fuer ein einzelnes Standbild (qr_aus_bild.dart), wo der Code
+  /// klein in einem grossen Bild stecken kann und es auf ein paar
+  /// Millisekunden nicht ankommt — fuer 30 Kamerabilder je Sekunde nicht.
+  String? lies(Uint8List yEbene, int zeilenbreite, int breite, int hoehe,
+      {bool gruendlich = false}) {
     try {
       final quelle = _YEbene(yEbene, zeilenbreite, breite, hoehe);
       // HybridBinarizer ist bei ungleichmaessiger Beleuchtung deutlich besser
       // als der einfache Histogramm-Ansatz — und ein Handy, das schraeg auf
       // einen Bildschirm gehalten wird, ist genau dieser Fall.
       final bitmap = BinaryBitmap(HybridBinarizer(quelle));
-      return _leser.decode(bitmap).text;
+      return _leser
+          .decode(bitmap,
+              hints: gruendlich
+                  ? (DecodeHints()..put(DecodeHintType.tryHarder))
+                  : null)
+          .text;
     } catch (_) {
       // NotFoundException, ChecksumException, FormatReaderException — alle
       // heissen dasselbe: in diesem Bild war nichts Lesbares.
