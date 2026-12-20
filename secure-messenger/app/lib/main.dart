@@ -21,6 +21,7 @@ import 'core/push.dart';
 import 'themen.dart';
 import 'oberflaeche/app_thema.dart';
 import 'oberflaeche/home.dart';
+import 'oberflaeche/lesbar.dart';
 
 export 'oberflaeche/app_thema.dart' show anzeigeThema, bitThema;
 export 'oberflaeche/einbrennschutz.dart';
@@ -218,15 +219,30 @@ class BitApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<Thema>(
-      valueListenable: anzeigeThema,
-      builder: (_, thema, _) => MaterialApp(
-        title: 'BitDM',
-        debugShowCheckedModeBanner: false,
-        theme: bitThema(thema.pal,
-            dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),
-        home: Home(state: state, einladungen: einladungen),
-      ),
+    // LESBARKEIT (lib/oberflaeche/lesbar.dart): Schriftgroesse und "Hoher
+    // Kontrast" kommen aus den Einstellungen und gelten fuer die ganze App,
+    // auch fuer Dialoge und Blaetter — die haengen unter dem MaterialApp.
+    return ListenableBuilder(
+      listenable: state,
+      builder: (_, _) {
+        final e = state.einstellungen;
+        return ValueListenableBuilder<Thema>(
+          valueListenable: anzeigeThema,
+          builder: (_, thema, _) => MaterialApp(
+            title: 'BitDM',
+            debugShowCheckedModeBanner: false,
+            theme: bitThema(lesbarePalette(thema.pal, hoch: e.hoherKontrast),
+                dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),
+            builder: (context, kind) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                  textScaler: LesbarSkalierer(
+                      MediaQuery.textScalerOf(context), schriftFaktorVon(e.schriftGroesse))),
+              child: kind ?? const SizedBox.shrink(),
+            ),
+            home: Home(state: state, einladungen: einladungen),
+          ),
+        );
+      },
     );
   }
 }

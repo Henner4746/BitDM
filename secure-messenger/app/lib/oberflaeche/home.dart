@@ -70,6 +70,7 @@ import 'app_thema.dart';
 import 'chat_gesten.dart';
 import 'einbrennschutz.dart';
 import 'home/ios_hinweis.dart';
+import 'lesbar.dart';
 
 part 'home/bedienbar.dart';
 part 'home/rahmen.dart';
@@ -192,6 +193,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   bool _themaGewaehlt = false;
 
   int? _gemeldetesWandern;
+
+  /// Die zuletzt angehobene Palette (siehe lib/oberflaeche/lesbar.dart), damit
+  /// die vielen Zugriffe auf [p] pro Bild nicht jedes Mal rechnen.
+  Pal? _lesbarVon;
+  bool _lesbarHoch = false;
+  Pal? _lesbarErgebnis;
 
   // ── Felder von home/zugriff.dart
 
