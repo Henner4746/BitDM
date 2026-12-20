@@ -6,7 +6,8 @@
 // enthaelt die Meldung nur ID und Grund; angehakte Nachrichten gehen genau so
 // mit, keine andere. Klappt das Mailprogramm nicht, liegt der Text in der
 // Zwischenablage. "Melden und blockieren" erscheint nur, wenn es eine
-// Blockier-Funktion gibt — und ruft sie dann auch.
+// Blockier-Funktion gibt — und ruft sie dann auch. Ab Werk ist das
+// AppState.blockiere (Paket "blockieren").
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
@@ -115,6 +116,9 @@ void main() {
 
   testWidgets('ANFRAGE: ohne Grund geht nichts hinaus, danach nur ID und Grund',
       (tester) async {
+    // Ohne Blockier-Funktion (ab Werk ist sie mit AppState.blockiere
+    // verbunden): dann darf das Blatt auch keinen Schalter zeigen.
+    st.meldenUndBlockieren = null;
     await inDieChatliste(tester);
     // Der Entwurfskern meldet die Anfrage gut eine Sekunde nach dem Verbinden.
     for (var i = 0; i < 4; i++) {
@@ -228,6 +232,30 @@ void main() {
     expect(ablage, meldeText(t: en, id: cid, grund: MeldeGrund.illegal),
         reason: 'ohne Mailprogramm gehoert der Text in die Zwischenablage');
     expect(find.text(en('melden.keinMail')), findsOneWidget);
+    await ende(tester);
+  });
+
+  testWidgets('MELDEN UND BLOCKIEREN ab Werk: die Adresse landet auf der Sperrliste',
+      (tester) async {
+    // Kein eigener Haken: die Bruecke zum Paket "blockieren" ist ab Werk da.
+    expect(st.meldenUndBlockieren, isNotNull,
+        reason: 'der Haken ist nicht mit blockiere verbunden');
+    await inDieChatliste(tester);
+    final cid = alice();
+
+    await tester.longPress(zeileAlice().first, warnIfMissed: false);
+    await warte(tester);
+    await tippe(tester, find.text(en('melden.knopf')));
+    expect(find.byKey(const ValueKey('melden-blockieren')), findsOneWidget,
+        reason: 'ab Werk fehlt der Schalter "Melden und blockieren"');
+    await tippe(tester, find.byKey(const ValueKey('melden-blockieren')));
+    await tippe(tester, find.byKey(const ValueKey('melden-grund-betrug')));
+    await tippe(tester, find.byKey(const ValueKey('melden-senden')));
+
+    expect(st.istBlockiert(cid), isTrue, reason: 'nicht auf der Sperrliste');
+    expect(st.aktiveKontakte.where((k) => k.id == cid), isEmpty,
+        reason: 'der blockierte Kontakt steht noch in der Liste');
+    expect(geoeffnet, hasLength(1), reason: 'die Meldung ging nicht hinaus');
     await ende(tester);
   });
 

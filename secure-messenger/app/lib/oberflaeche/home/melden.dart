@@ -166,6 +166,16 @@ extension _Melden on _HomeState {
       } on Object {
         blockFehler = true;
       }
+      // ZURUECK ZUR LISTE, wenn genau diese Unterhaltung offen war: das
+      // Blockieren hat sie samt Verlauf entfernt (dieselbe Regel wie
+      // _blockiereMitRueckfrage in blockieren.dart).
+      if (!blockFehler && mounted && chat == id) {
+        setState(() {
+          sheet = false;
+          chat = null;
+        });
+        go('chats');
+      }
     }
     if (!mounted) return;
 

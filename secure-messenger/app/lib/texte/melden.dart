@@ -26,7 +26,8 @@ const Map<String, Map<String, String>> texteMelden = {
     'melden.umfang':
         'The report includes: the ID, the reason and {n} messages you picked.',
     'melden.blockieren': 'Report and block',
-    'melden.blockierenSub': 'Also blocks this ID.',
+    'melden.blockierenSub':
+        'Also blocks this ID on this device and deletes the chat here. The report is put together first.',
     'melden.blockierenFehler': 'Blocking didn’t work.',
     'melden.wir':
         'What we do: we can’t see any messages, only what you send us. We can block this ID on our own relay. We report criminal content to the authorities when it is reported to us.',
@@ -69,7 +70,8 @@ const Map<String, Map<String, String>> texteMelden = {
     'melden.umfang':
         'In der Meldung steht: die ID, der Grund und {n} Nachrichten, die du ausgewählt hast.',
     'melden.blockieren': 'Melden und blockieren',
-    'melden.blockierenSub': 'Blockiert diese ID gleich mit.',
+    'melden.blockierenSub':
+        'Blockiert diese ID auf diesem Gerät gleich mit und löscht den Chat hier. Die Meldung entsteht vorher.',
     'melden.blockierenFehler': 'Blockieren hat nicht geklappt.',
     'melden.wir':
         'Was wir tun: Wir sehen keine Nachrichten, nur das, was du uns schickst. Wir können diese ID an unserem eigenen Relay sperren. Strafbare Inhalte melden wir den Behörden, wenn sie uns gemeldet werden.',

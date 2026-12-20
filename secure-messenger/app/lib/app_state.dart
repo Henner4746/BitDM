@@ -2039,11 +2039,13 @@ class AppState extends ChangeNotifier {
   ///
   /// Das Meldeblatt (lib/oberflaeche/home/melden.dart) bietet den Schalter
   /// "Melden und blockieren" NUR an, wenn hier eine Funktion steht, und ruft
-  /// sie mit der gemeldeten Adresse, bevor es die Meldung uebergibt. Die
-  /// Sperrliste selbst baut das Paket "blockieren" und setzt hier seine
-  /// Blockier-Funktion ein. Bis dahin null: das Blatt verspricht nichts, was
-  /// die App noch nicht kann.
-  Future<void> Function(String id)? meldenUndBlockieren;
+  /// sie mit der gemeldeten Adresse, bevor es die Meldung uebergibt.
+  ///
+  /// VERBUNDEN MIT [blockiere] (Paket "blockieren"): dieselbe Sperrliste wie
+  /// "Blockieren" im Chat und "Ablehnen und blockieren" an der Anfrage. Ein
+  /// Test kann eine eigene Funktion einsetzen, und null blendet den Schalter
+  /// wieder aus.
+  late Future<void> Function(String id)? meldenUndBlockieren = blockiere;
 
   /// NUR FUER TESTS: statt das Mailprogramm mit der Meldung zu oeffnen.
   /// Liefert, ob ein Programm den mailto-Link genommen hat — false fuehrt
