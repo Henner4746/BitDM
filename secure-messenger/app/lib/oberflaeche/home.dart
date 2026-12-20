@@ -41,6 +41,7 @@ import '../core/geheime_ablage.dart';
 import '../core/fern_codewort.dart';
 import '../core/meldung.dart';
 import '../core/push.dart';
+import '../core/nutzungsregeln.dart';
 import '../core/qr_bild.dart';
 import '../core/wallet/adresse.dart';
 import '../core/wallet/esplora.dart' show TorGesperrt, esploraUrlTaugt;
