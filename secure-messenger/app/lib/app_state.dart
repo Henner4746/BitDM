@@ -844,6 +844,23 @@ class AppState extends ChangeNotifier {
   int _fehlversuche = 0;
   bool _imVordergrund = true;
 
+  /// AM PC: ob das Fenster den Fokus hat.
+  ///
+  /// Am Rechner liegt ein Fenster oft offen HINTER anderen. Flutter meldet
+  /// das als `inactive`, und fuer die Sperre zaehlt das bewusst nicht als
+  /// weggelegt (home.dart, didChangeAppLifecycleState). Fuers Melden aber
+  /// schon: wer gerade im Browser schreibt, sieht die neue Nachricht nicht —
+  /// bis Dezember 2026 kam dann trotzdem keine Meldung, solange das Fenster
+  /// nicht ganz verkleinert war. Auf dem Telefon bleibt das immer true.
+  bool _fensterImFokus = true;
+
+  /// Ob das Fenster den Fokus hat — fuer Tests und die Oberflaeche.
+  bool get fensterImFokus => _fensterImFokus;
+
+  /// Ob gerade jemand hinsieht: die App ist vorne UND ihr Fenster hat den
+  /// Fokus. Nur dann ist eine neue Nachricht "gesehen".
+  bool get _siehtHin => _imVordergrund && _fensterImFokus;
+
   /// Wie viele Nachrichten seit dem letzten Hinsehen gekommen sind.
   int _ungelesen = 0;
 
@@ -858,6 +875,32 @@ class AppState extends ChangeNotifier {
   /// 30 Sekunden und nicht mehr: wer die App offen hat, soll nicht minutenlang
   /// auf eine Verbindung warten, die laengst wieder da waere.
   static const Duration maxAbstand = Duration(seconds: 30);
+
+  /// Wird von der Oberflaeche am PC gemeldet, wenn das Fenster den Fokus
+  /// verliert oder zurueckbekommt (siehe [_fensterImFokus]).
+  ///
+  /// NUR FUERS MELDEN UND LESEN. Keine Sperrfrist, kein Hintergrundempfang,
+  /// keine Verbindung: ein Fenster ohne Fokus ist nicht weggelegt, und wer
+  /// kurz in den Browser wechselt, soll nicht vor dem Sperrbildschirm stehen.
+  void fensterFokus(bool fokus) {
+    if (_fensterImFokus == fokus) return;
+    _fensterImFokus = fokus;
+    if (!fokus) return;
+    // Zurueck im Fenster: wie beim Zurueckkommen in die App ([vordergrund]).
+    // Meldung weg, Zaehler auf null — sonst zaehlte er beim naechsten
+    // Wegklicken von der alten Zahl weiter.
+    _ungelesen = 0;
+    unawaited(Benachrichtigungen.instanz.raeumeAuf());
+    // Verdeckt oder gesperrt: dann ist das Sache von [vordergrund] und dem
+    // Entsperren, und den Kern fasst hier nichts an.
+    if (!_imVordergrund || gesperrt) return;
+    // Was waehrenddessen in die offene Unterhaltung kam, ist jetzt gesehen.
+    final offen = offeneUnterhaltung;
+    if (offen != null && ungelesen.remove(offen) != null) {
+      unawaited(core.markRead(offen));
+      notifyListeners();
+    }
+  }
 
   /// Wird von der Oberflaeche gemeldet, wenn die App in den Vorder- oder
   /// Hintergrund geht.
@@ -1447,7 +1490,10 @@ class AppState extends ChangeNotifier {
           // WER GERADE HINSIEHT, HAT SIE GELESEN. Bis 25.09.2026 galt nur das
           // Oeffnen als Lesen: eine Nachricht, die in die offene Unterhaltung
           // kam, blieb "ungelesen" und bekam keine Lesebestaetigung.
-          if (m.chatId == offeneUnterhaltung && _imVordergrund) {
+          // AM PC GEHOERT DER FOKUS DAZU: ein Fenster hinter dem Browser
+          // sieht niemand an, und dieselbe Nachricht meldet sich unten auch.
+          // Gelesen ist sie, sobald das Fenster zurueck ist ([fensterFokus]).
+          if (m.chatId == offeneUnterhaltung && _siehtHin) {
             unawaited(core.markRead(m.chatId));
           } else {
             ungelesen[m.chatId] = (ungelesen[m.chatId] ?? 0) + 1;
@@ -1469,7 +1515,9 @@ class AppState extends ChangeNotifier {
         // EINE ERWAEHNUNG KOMMT DURCH — durch Stumm und Ruhezeit. Wer in
         // einer lauten Gruppe gezielt angesprochen wird, soll es merken.
         final erwaehnt = erwaehntMich(m);
-        if (!_imVordergrund && !m.isMine && (erwaehnt || (!_istStumm(m.chatId) && !ruhe))) {
+        // "Niemand sieht hin" heisst am PC auch: das Fenster hat den Fokus
+        // nicht ([_siehtHin]).
+        if (!_siehtHin && !m.isMine && (erwaehnt || (!_istStumm(m.chatId) && !ruhe))) {
           _ungelesen++;
           unawaited(Benachrichtigungen.instanz.zeigeNeueNachricht(
               anzahl: _ungelesen,

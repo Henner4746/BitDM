@@ -476,6 +476,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // andere App) und `hidden`.
     switch (zustand) {
       case AppLifecycleState.resumed:
+        // ZUERST der Fokus: kommt das Fenster aus dem Verkleinern zurueck,
+        // ist die App da noch "weg", und [AppState.fensterFokus] laesst den
+        // Rest dann [AppState.vordergrund] — samt einer faelligen Sperre.
+        st.fensterFokus(true);
         st.vordergrund(true);
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
@@ -485,7 +489,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         if (_aufnahmeSeit != null) unawaited(_verwirfAufnahme());
         st.vordergrund(false);
       case AppLifecycleState.inactive:
-        break;
+        // AM PC (Windows, Linux) heisst `inactive`: das Fenster ist offen,
+        // hat aber den Fokus verloren. Sperren wie oben: nein. Melden: ja —
+        // wer im Browser schreibt, sieht die neue Nachricht nicht.
+        if (Benachrichtigungen.wegFuer(web: kIsWeb, plattform: defaultTargetPlatform)
+            .amPc) {
+          st.fensterFokus(false);
+        }
     }
   }
 
