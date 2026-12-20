@@ -24,6 +24,7 @@ import '../models.dart';
 import '../zahlung/zahlungsanfrage.dart';
 import '../zahlung/zahlungsbeleg.dart';
 import 'encrypted_database.dart';
+import 'sicherung.dart';
 import 'signal_store.dart';
 import 'signal_store_repository.dart';
 
@@ -1371,14 +1372,30 @@ class ChatRepository {
     'status', 'expires_at', 'ueber_naehe', 'antwort_auf', 'bearbeitet_zahl',
     'bearbeitet_at', 'widerrufen', 'angeheftet',
   ];
+  // Die ganze Zeile einer Gruppe: es gibt darin nichts Ortsgebundenes. Kein
+  // Schluessel — eine Gruppe hat keinen eigenen, sie geht ueber die Sitzungen
+  // mit jedem Mitglied, und die entstehen frisch (siehe sicherung.dart).
+  static const _gruppenSpalten = [
+    'id', 'name', 'admin', 'mitglieder', 'version', 'aktiv', 'angeheftet',
+    'archiviert', 'stumm', 'frist', 'angelegt', 'verlassen', 'aufgenommen',
+  ];
 
   /// Alles, was in eine Sicherung gehoert — siehe sicherung.dart, was nicht.
   Map<String, Object?> sicherungsInhalt() {
     List<Map<String, Object?>> zeilen(String sql, [List<Object?> w = const []]) =>
         [for (final r in db.raw.select(sql, w)) Map<String, Object?>.from(r)];
     return {
-      'v': 1,
+      'v': Sicherung.fassung,
+      'stand': Sicherung.stand,
       'kontakte': zeilen('SELECT ${_kontaktSpalten.join(',')} FROM contacts'),
+      // DIE GRUPPEN, seit Stand 2 (Dezember 2026). Vorher kamen ihre
+      // Nachrichten mit, die Gruppe selbst nicht: nach einem Umzug lagen die
+      // Nachrichten in einer Unterhaltung, die es nirgends zu oeffnen gab.
+      // AUCH VERLASSENE: ihr Verlauf bleibt lesbar, und `verlassen` haelt sie
+      // draussen, wenn ein Admin, der den Austritt noch nicht kennt, einen
+      // neuen Stand verkuendet (Gruppe.verlassen).
+      'gruppen': zeilen(
+          'SELECT ${_gruppenSpalten.join(',')} FROM gruppen ORDER BY angelegt'),
       // NUR WAS BLEIBEN SOLL. Bis 25.09.2026 standen hier auch verschwindende
       // Nachrichten, solange sie noch nicht abgelaufen waren — und in der
       // Sicherungsdatei lebten sie dann weiter, lange nachdem sie auf beiden
@@ -1525,8 +1542,75 @@ class ChatRepository {
              'zustand'],
             {...z, 'zustand': AnhangZustand.angekuendigt.index});
       }
+      // GRUPPEN ERST AB STAND 2 (Sicherung.stand). Eine aeltere Sicherung
+      // hat keine; ihre Gruppennachrichten kommen trotzdem, und die Gruppe
+      // erscheint erst wieder, wenn ihr Admin einen neuen Stand verkuendet
+      // und ein Kontakt ist (RealMessengerCore._nimmGruppenStand).
+      // Eine Gruppe, die es hier schon gibt, bleibt, wie sie ist: sie ist
+      // neuer als die Sicherung oder dieselbe (INSERT OR IGNORE wie ueberall).
+      if (Sicherung.standVon(inhalt) >= 2) {
+        for (final z in liste('gruppen')) {
+          final zeile = _gruppeAusSicherung(z);
+          if (zeile != null) einfuegen(raw, 'gruppen', _gruppenSpalten, zeile);
+        }
+      }
     });
     return neu;
+  }
+
+  /// Eine Gruppenzeile aus einer Sicherung, oder null, wenn sie nicht taugt.
+  ///
+  /// DIE DATEI IST ECHT, ABER NICHT UNBEDINGT VON DIESER FASSUNG. Was hier
+  /// steht, liest [_zuGruppe] spaeter mit harten Umwandlungen — eine Zeile mit
+  /// einem Text, wo eine Zahl hingehoert, liesse dann die ganze Gruppenliste
+  /// scheitern. Deshalb wird jede Spalte vorher geprueft; eine Zeile, die
+  /// nicht taugt, faellt weg, der Rest der Sicherung kommt trotzdem.
+  static Map<String, Object?>? _gruppeAusSicherung(Map<String, Object?> z) {
+    final id = z['id'];
+    final name = z['name'];
+    final admin = z['admin'];
+    final version = z['version'];
+    if (id is! String || !Gruppe.istGruppenId(id)) return null;
+    if (name is! String || admin is! String) return null;
+    if (version is! int || version < 1 || version > Gruppe.maxVersion) {
+      return null;
+    }
+    final mitgliederRoh = z['mitglieder'];
+    if (mitgliederRoh is! String) return null;
+    try {
+      final m = jsonDecode(mitgliederRoh);
+      if (m is! List || m.any((x) => x is! String)) return null;
+    } on FormatException {
+      return null;
+    }
+    // Ein Schalter, der fehlt oder keine Zahl ist, steht auf dem Wert, den
+    // die Tabelle auch sonst hat.
+    int schalter(String k, int sonst) {
+      final w = z[k];
+      return w is int ? (w == 0 ? 0 : 1) : sonst;
+    }
+
+    final frist = z['frist'];
+    final angelegt = z['angelegt'];
+    final aufgenommen = z['aufgenommen'];
+    return {
+      'id': id,
+      'name': name,
+      'admin': admin,
+      'mitglieder': mitgliederRoh,
+      'version': version,
+      'aktiv': schalter('aktiv', 1),
+      'angeheftet': schalter('angeheftet', 0),
+      'archiviert': schalter('archiviert', 0),
+      'stumm': schalter('stumm', 0),
+      'frist': frist is int ? frist : null,
+      'angelegt': angelegt is int
+          ? angelegt
+          : DateTime.now().toUtc().millisecondsSinceEpoch,
+      'verlassen': schalter('verlassen', 0),
+      // Was nicht taugt, liest [_aufgenommenAus] ohnehin als leer.
+      'aufgenommen': aufgenommen is String ? aufgenommen : null,
+    };
   }
 
   /// Alle eigenen Nachrichten, die noch nicht beim Relay angekommen sind.
