@@ -19,6 +19,8 @@ import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/woerter_probe_hilfe.dart';
+
 void main() {
   late AppState st;
   late FakeMessengerCore kern;
@@ -51,7 +53,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('CREATE IDENTITY'));
     await warte(tester, 600);
-    await tester.tap(find.text('I WROTE THEM DOWN'));
+    await woerterNotiert(tester);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('SKIP FOR NOW'));
     await tester.pump(const Duration(milliseconds: 400));
