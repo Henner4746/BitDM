@@ -339,6 +339,12 @@ extension _Chatliste on _HomeState {
       // VERTIPPT? Zu den eben eingegebenen Woertern kennt der Relay kein
       // Geraet (SEC-H2, RealMessengerCore.wiederhergestelltUnbekannt).
       if (st.wiederhergestelltUnbekannt) unbekannteWoerterKarte(),
+      // NACH DEN ZWOELF WOERTERN gleich die Sicherung anbieten — aber nicht,
+      // solange sie vertippt sein koennen: dann ginge sie ohnehin nicht auf.
+      if (st.sicherungAnbieten && !st.wiederhergestelltUnbekannt)
+        sicherungAngebotKarte(),
+      // EINMAL NACH EINER WOCHE OHNE SICHERUNG (abschaltbar).
+      if (st.sicherungErinnerungFaellig) sicherungErinnerungKarte(),
       // SOLANGE ES KEIN APP-PASSWORT GIBT, steht das hier, und zwar ohne
       // Knopf zum Wegklicken: die Identitaet ist in dem Zustand beim
       // naechsten Neuladen weg, und das ist keine Meldung, die man einmal

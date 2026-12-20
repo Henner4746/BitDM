@@ -963,6 +963,33 @@ class AppPreferences {
         : m >= ruheVon || m < ruheBis;
   }
 
+  /// ERINNERUNG AN DIE SICHERUNG: nach [sicherungErinnernNach] ohne
+  /// Sicherung EINMAL eine Karte ueber der Chatliste. Ab Werk an, in den
+  /// Einstellungen unter "Sicherung" abschaltbar. Nur auf diesem Geraet —
+  /// es geht nichts hinaus, auch keine Benachrichtigung.
+  final bool sicherungErinnern;
+
+  /// Ab wann ohne Sicherung gezaehlt wird: die letzte Sicherung auf diesem
+  /// Geraet oder, wenn es noch keine gab, der erste Start mit dieser Angabe.
+  /// Null = noch nicht gesetzt; AppState setzt sie beim Oeffnen.
+  final DateTime? sicherungSeit;
+
+  /// Wann zuletzt erinnert wurde. Liegt das nicht VOR [sicherungSeit], ist
+  /// fuer diese Luecke schon erinnert: "einmal" heisst, bis zur naechsten
+  /// Sicherung nicht noch einmal.
+  final DateTime? sicherungErinnert;
+
+  static const Duration sicherungErinnernNach = Duration(days: 7);
+
+  /// Ob die Erinnerung an die Sicherung jetzt dran ist.
+  bool sicherungFaellig(DateTime jetzt) {
+    final seit = sicherungSeit;
+    if (!sicherungErinnern || seit == null) return false;
+    if (jetzt.difference(seit) < sicherungErinnernNach) return false;
+    final erinnert = sicherungErinnert;
+    return erinnert == null || erinnert.isBefore(seit);
+  }
+
   const AppPreferences({
     this.thema = 'nocturne',
     this.themaWandern = 0,
@@ -984,6 +1011,9 @@ class AppPreferences {
     this.panikFach,
     this.fassungSpaeter,
     this.fassungGemeldet,
+    this.sicherungErinnern = true,
+    this.sicherungSeit,
+    this.sicherungErinnert,
   });
 
   AppPreferences copyWith({
@@ -1009,6 +1039,9 @@ class AppPreferences {
     bool loeschePanikFach = false,
     String? fassungSpaeter,
     String? fassungGemeldet,
+    bool? sicherungErinnern,
+    DateTime? sicherungSeit,
+    DateTime? sicherungErinnert,
   }) =>
       AppPreferences(
         thema: thema ?? this.thema,
@@ -1032,6 +1065,9 @@ class AppPreferences {
         panikFach: loeschePanikFach ? null : (panikFach ?? this.panikFach),
         fassungSpaeter: fassungSpaeter ?? this.fassungSpaeter,
         fassungGemeldet: fassungGemeldet ?? this.fassungGemeldet,
+        sicherungErinnern: sicherungErinnern ?? this.sicherungErinnern,
+        sicherungSeit: sicherungSeit ?? this.sicherungSeit,
+        sicherungErinnert: sicherungErinnert ?? this.sicherungErinnert,
       );
 }
 

@@ -613,6 +613,10 @@ class ChatRepository {
       panikFach: (lies('panik_fach') ?? '').isEmpty ? null : lies('panik_fach'),
       fassungSpaeter: (lies('fassung_spaeter') ?? '').isEmpty ? null : lies('fassung_spaeter'),
       fassungGemeldet: (lies('fassung_gemeldet') ?? '').isEmpty ? null : lies('fassung_gemeldet'),
+      // Ab Werk AN, also `!= '0'` wie bei autoScroll.
+      sicherungErinnern: lies('sicherung_erinnern') != '0',
+      sicherungSeit: _zeitpunkt(lies('sicherung_seit')),
+      sicherungErinnert: _zeitpunkt(lies('sicherung_erinnert')),
     );
   }
 
@@ -642,7 +646,18 @@ class ChatRepository {
       setze('panik_fach', p.panikFach ?? '');
       setze('fassung_spaeter', p.fassungSpaeter ?? '');
       setze('fassung_gemeldet', p.fassungGemeldet ?? '');
+      setze('sicherung_erinnern', p.sicherungErinnern ? '1' : '0');
+      setze('sicherung_seit',
+          '${p.sicherungSeit?.toUtc().millisecondsSinceEpoch ?? ''}');
+      setze('sicherung_erinnert',
+          '${p.sicherungErinnert?.toUtc().millisecondsSinceEpoch ?? ''}');
     });
+  }
+
+  /// Ein gespeicherter Zeitpunkt (ms, UTC) oder null, wenn leer oder unlesbar.
+  static DateTime? _zeitpunkt(String? roh) {
+    final ms = int.tryParse(roh ?? '');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
   }
 
   /// [ueberNaehe] wird nur geschrieben, wenn es dasteht.
