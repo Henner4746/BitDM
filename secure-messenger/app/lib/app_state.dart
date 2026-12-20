@@ -1849,9 +1849,22 @@ class AppState extends ChangeNotifier {
     _planeVerfall();
   }
 
+  /// Zaehlt die Laeufe von [_ladeKontakteNeu].
+  int _kontakteLauf = 0;
+
+  /// EIN AELTERER LAUF UEBERSCHREIBT KEINEN NEUEREN. Ein Kontaktereignis
+  /// laedt die Liste neu, und "Anfrage senden" auch. Wird der aeltere Lauf
+  /// zuletzt fertig, stuende seine Liste von vorher da — ohne den eben
+  /// angefragten Kontakt, bis zum naechsten Ereignis (einladungslink_test,
+  /// "OFFENE APP", seit dem Zusammenfuehren im Dezember 2026). Deshalb
+  /// gilt nur, was der juengste Lauf geholt hat.
   Future<void> _ladeKontakteNeu() async {
-    kontakte = await core.getContacts();
-    gruppen = await core.getGruppen();
+    final lauf = ++_kontakteLauf;
+    final k = await core.getContacts();
+    final g = await core.getGruppen();
+    if (lauf != _kontakteLauf) return;
+    kontakte = k;
+    gruppen = g;
     notifyListeners();
   }
 
