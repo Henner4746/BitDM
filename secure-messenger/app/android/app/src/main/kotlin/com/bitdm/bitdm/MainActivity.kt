@@ -1,5 +1,6 @@
 package com.bitdm.bitdm
 
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
@@ -42,6 +43,16 @@ class MainActivity : FlutterFragmentActivity() {
     private var kryptoKanal: KryptoKanal? = null
     private var nahfunk: NahfunkKanal? = null
     private var sprache: SprachKanal? = null
+    /**
+     * Was andere Apps an BitDM teilen. Siehe TeilenKanal.kt und TeilenEmpfang.kt.
+     *
+     * LAZY UND NICHT ERST IN configureFlutterEngine: FlutterFragmentActivity
+     * haengt ihr Fragment mit einem asynchronen commit() ein, die Maschine
+     * entsteht also erst NACH onCreate. Die Absicht aus onCreate muss aber
+     * schon angenommen werden — sonst ginge ein Teilen bei geschlossener App
+     * verloren.
+     */
+    private val teilen by lazy { TeilenKanal(this) }
     private val usbKanal by lazy { UsbHidKanal(applicationContext) }
     // Einladungslinks (bitdm://add/<ID>), siehe EinladungsKanal.kt.
     private val einladung = EinladungsKanal()
@@ -98,6 +109,8 @@ class MainActivity : FlutterFragmentActivity() {
         // Leck bei jedem Neuaufbau der Activity — und die wird bei jedem
         // Drehen des Geraets neu gebaut.
         kryptoKanal?.raeumeAuf()
+        // Geteilte Bilder, die nicht verschickt wurden, bleiben nicht liegen.
+        teilen.raeumeAuf()
         // Der Stick. Ohne das bleibt die USB-Schnittstelle beansprucht, und
         // beim naechsten Start meldet das Oeffnen, sie sei belegt — von der
         // eigenen App, die es nicht mehr gibt.
@@ -125,16 +138,25 @@ class MainActivity : FlutterFragmentActivity() {
         // ersten Aufbau: baut Android die Activity neu auf, traegt sie noch
         // den alten Intent, und der Link ist laengst angekommen.
         if (savedInstanceState == null) einladung.nimm(intent)
+        // Gestartet durch Teilen (TeilenEmpfang.kt). NICHT bei einem
+        // wiederhergestellten Zustand: dann ist es dieselbe Absicht wie beim
+        // ersten Mal, und das Geteilte kaeme doppelt.
+        if (savedInstanceState == null) teilen.nimm(intent)
     }
 
     /**
-     * Ein Einladungslink, waehrend die App schon laeuft (launchMode singleTop:
-     * dieselbe Activity bekommt den neuen Intent).
+     * Ein Einladungslink oder ein Teilen, waehrend die App schon laeuft
+     * (launchMode singleTop: dieselbe Activity bekommt den neuen Intent;
+     * TeilenEmpfang startet mit SINGLE_TOP, also kommt die Absicht hier an
+     * und nicht in onCreate). Jeder Kanal nimmt nur seine eigene Absicht:
+     * der Einladungskanal ACTION_VIEW, der Teilenkanal die markierte
+     * MAIN-Absicht von TeilenEmpfang.
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         einladung.nimm(intent)
+        teilen.nimm(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -187,6 +209,11 @@ class MainActivity : FlutterFragmentActivity() {
         // Einladungslinks. Dart holt den Link vom Start selbst ab ("holeLink"),
         // auch wenn er schon in onCreate kam, bevor es diesen Kanal gab.
         einladung.verbinde(flutterEngine.dartExecutor.binaryMessenger)
+
+        // Teilen aus anderen Apps. Mit der Activity, weil die Freigabe fuer
+        // die geteilten Bilder an ihr haengt und mit ihr endet.
+        teilen.kanal = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, TeilenKanal.KANAL)
+            .also { it.setMethodCallHandler(teilen) }
 
         // Die zwoelf Woerter in die Zwischenablage: als sensibel markiert und
         // nach einer Frist wieder geleert, auch wenn die App dann im
@@ -296,8 +323,14 @@ class MainActivity : FlutterFragmentActivity() {
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, text)
                             }
+                            // BitDM selbst nicht anbieten: seit es Geteiltes
+                            // annimmt (TeilenEmpfang), stuende es sonst in
+                            // seiner eigenen Auswahl.
                             startActivity(Intent.createChooser(
-                                absicht, aufruf.argument<String>("titel")))
+                                absicht, aufruf.argument<String>("titel")).apply {
+                                putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(
+                                    ComponentName(this@MainActivity, TeilenEmpfang::class.java)))
+                            })
                             ergebnis.success(true)
                         }
                     }

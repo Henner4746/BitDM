@@ -113,6 +113,17 @@ extension _Sperre on _HomeState {
           ..._einladungWartet('einladungslink_app.wartetSperre'),
           const SizedBox(height: 22),
 
+          // GETEILT, WAEHREND DIE APP ZU WAR. Gefragt wird erst nach dem
+          // Entsperren (home/teilen.dart); hier steht nur, dass es wartet —
+          // nicht, was es ist.
+          if (_teilen.wartend != null) ...[
+            KeyedSubtree(
+              key: const ValueKey('teilen-erst-entsperren'),
+              child: _hinweisKasten(t('teilen_nach_bitdm.erstEntsperren'), warnend: false),
+            ),
+            const SizedBox(height: 14),
+          ],
+
           if (lockFehler != null) ...[
             _hinweisKasten(lockFehler!),
             const SizedBox(height: 14),

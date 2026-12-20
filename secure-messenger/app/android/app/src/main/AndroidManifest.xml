@@ -225,6 +225,46 @@
                 android:name="flutter_deeplinking_enabled"
                 android:value="false"/>
         </activity>
+        <!-- Teilen AN BitDM: ein Text (etwa ein Link aus dem Browser), ein
+             Bild oder mehrere Bilder aus der Galerie.
+
+             EIGENE, UNSICHTBARE ACTIVITY und nicht MainActivity: Android
+             startet das Ziel eines Teilens in der Aufgabe der teilenden App.
+             Mit den Filtern an MainActivity entstuende dort eine zweite
+             Flutter-Maschine neben der laufenden — zweimal dieselbe
+             Datenbank und dieselben Signal-Sitzungen. TeilenEmpfang reicht
+             nur weiter und ist sofort wieder weg; siehe TeilenEmpfang.kt.
+
+             taskAffinity="" wie bei MainActivity (gegen das Unterschieben in
+             fremde Aufgaben), noHistory und excludeFromRecents, weil hier
+             nichts zu sehen ist, wohin man zurueckkehren koennte.
+
+             KEINE NEUE BERECHTIGUNG: die teilende App gibt genau die
+             geteilten Bilder frei, sonst nichts. Videos und andere Dateien
+             nimmt BitDM hier bewusst nicht an. -->
+        <activity
+            android:name=".TeilenEmpfang"
+            android:exported="true"
+            android:taskAffinity=""
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
+        </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
