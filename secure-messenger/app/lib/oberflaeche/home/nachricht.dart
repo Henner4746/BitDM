@@ -7,10 +7,26 @@ part of '../home.dart';
 /// Die sechs Reaktionen, die Signal zuerst anbietet.
 const schnellReaktionen = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
+/// Was hinter dem "+" im Nachrichtenmenue steht.
+///
+/// EINE KLEINE FESTE AUSWAHL statt einer ganzen Emoji-Tastatur: die braeuchte
+/// eine neue Abhaengigkeit oder Tausende Zeichen in dieser Datei. Diese hier
+/// sind die, nach denen Umsteiger zuerst suchen. Alle sind einzelne Zeichen
+/// ohne Hautton-Zusatz — weit unter der Grenze, die der Kern fuer eine
+/// Reaktion setzt (Payload.reaktionMaxBytes).
+const weitereReaktionen = [
+  '👎', '🔥', '🎉', '👏', '😍', '🤔',
+  '😅', '😡', '🥳', '😎', '🙈', '💯',
+  '✅', '👀', '🤝', '💪', '😴', '🤯',
+];
+
 extension _Nachricht on _HomeState {
   /// Das Menue an einer Nachricht: Reaktionen oben, Aktionen darunter.
   void nachrichtMenue(String cid, Message m) {
     final meine = st.reaktionenZu(cid, m.id)[st.meineAdresse];
+    // Ist die eigene Reaktion eine der weiteren, steht die Auswahl gleich
+    // offen — sonst saehe man nicht, was gewaehlt ist.
+    var mehr = meine != null && weitereReaktionen.contains(meine);
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: p.surf,
@@ -33,44 +49,70 @@ extension _Nachricht on _HomeState {
                     style: mono(size: 13.5, color: warnend ? p.tintInk : p.ink)),
               ),
             );
-        return SafeArea(
+        Widget reaktion(String z) => Semantics(
+              button: true,
+              selected: meine == z,
+              label: z,
+              child: GestureDetector(
+                key: ValueKey('reaktion-$z'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  // Dieselbe noch einmal nimmt sie zurueck — wie bei Signal.
+                  st.reagiere(cid, m.id, meine == z ? null : z);
+                },
+                child: Container(
+                  width: 44, height: 44, alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      color: meine == z ? p.tint : null,
+                      shape: BoxShape.circle,
+                      border: meine == z ? Border.all(color: p.tintLine) : null),
+                  child: Text(z, style: const TextStyle(fontSize: 22)),
+                ),
+              ),
+            );
+        return StatefulBuilder(builder: (_, neu) => SafeArea(
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const SizedBox(height: 10),
             if (!m.widerrufen)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                  for (final z in schnellReaktionen)
-                    Semantics(
-                      button: true,
-                      selected: meine == z,
-                      label: z,
-                      child: GestureDetector(
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          // Dieselbe noch einmal nimmt sie zurueck — wie bei Signal.
-                          st.reagiere(cid, m.id, meine == z ? null : z);
-                        },
-                        child: Container(
-                          width: 44, height: 44, alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                              color: meine == z ? p.tint : null,
-                              shape: BoxShape.circle,
-                              border: meine == z ? Border.all(color: p.tintLine) : null),
-                          child: Text(z, style: const TextStyle(fontSize: 22)),
-                        ),
+                // EIN UMBRUCH STATT EINER ZEILE: mit dem "+" sind es sieben
+                // Kreise, und auf einem schmalen Telefon (320 dp) passten sie
+                // nicht mehr nebeneinander.
+                child: Wrap(alignment: WrapAlignment.spaceEvenly, runSpacing: 4, children: [
+                  for (final z in schnellReaktionen) reaktion(z),
+                  Semantics(
+                    button: true,
+                    label: t('chat_bedienung.mehr_reaktionen'),
+                    onTap: () => neu(() => mehr = !mehr),
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      key: const ValueKey('reaktion-mehr'),
+                      onTap: () => neu(() => mehr = !mehr),
+                      child: Container(
+                        width: 44, height: 44, alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                            color: mehr ? p.surf2 : null,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: p.line)),
+                        child: Text(mehr ? '−' : '+',
+                            style: TextStyle(color: p.muted, fontSize: 22, fontWeight: FontWeight.w300, height: 1)),
                       ),
                     ),
+                  ),
+                ]),
+              ),
+            if (!m.widerrufen && mehr)
+              Padding(
+                key: const ValueKey('reaktionen-weitere'),
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                child: Wrap(alignment: WrapAlignment.center, spacing: 4, runSpacing: 4, children: [
+                  for (final z in weitereReaktionen) reaktion(z),
                 ]),
               ),
             Container(height: 1, color: p.lineSoft),
             if (!m.widerrufen)
-              eintrag(t('reply'), () {
-                setState(() {
-                  _bearbeitungsZiel = null;
-                  _antwortZiel = m;
-                });
-              }),
+              eintrag(t('reply'), () => _antworteAuf(m)),
             if (!m.widerrufen)
               eintrag(m.angeheftetAm == null ? t('pinMsg') : t('unpinMsg'),
                   () => st.hefteAn(cid, m.id, m.angeheftetAm == null)),
@@ -96,10 +138,58 @@ extension _Nachricht on _HomeState {
             eintrag(t('deleteMe'), () => st.loescheFuerMich(cid, m.id), warnend: true),
             const SizedBox(height: 6),
           ])),
-        );
+        ));
       },
     );
   }
+
+  /// Antwortet auf [m] — aus dem Menue und beim Wischen nach rechts.
+  void _antworteAuf(Message m) {
+    setState(() {
+      _bearbeitungsZiel = null;
+      _antwortZiel = m;
+    });
+  }
+
+  /// Ob man in [cid] gerade schreiben kann. Aus einer Gruppe, in der man
+  /// nicht mehr ist, gibt es keine Schreibzeile — und damit nichts, woran
+  /// eine Antwort haengen koennte.
+  bool _kannSchreiben(String cid) =>
+      !(Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false));
+
+  /// Der kleine Knopf neben der Blase, solange die Maus ueber der Zeile steht
+  /// (siehe [ZeileMitMenueknopf]). Drei Punkte, gezeichnet statt gesetzt —
+  /// wie Aufnahme- und Stoppzeichen in der Schreibzeile.
+  Widget _menueknopf(String cid, Message m) => Semantics(
+        button: true,
+        label: t('chat_bedienung.nachricht_menue'),
+        onTap: () => nachrichtMenue(cid, m),
+        excludeSemantics: true,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            key: ValueKey('menueknopf-${m.id}'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => nachrichtMenue(cid, m),
+            child: Container(
+              width: 28, height: 28,
+              margin: const EdgeInsets.symmetric(horizontal: 6),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                  color: p.surf2,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: p.line)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (var i = 0; i < 3; i++)
+                  Container(
+                      width: 3.5, height: 3.5,
+                      margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                      decoration: BoxDecoration(color: p.muted, shape: BoxShape.circle)),
+              ]),
+            ),
+          ),
+        ),
+      );
 
   Future<void> _bestaetigeWiderruf(String cid, Message m) async {
     final ja = await showDialog<bool>(
@@ -136,8 +226,15 @@ extension _Nachricht on _HomeState {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Column(crossAxisAlignment: me ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
-      Row(mainAxisAlignment: me ? MainAxisAlignment.end : MainAxisAlignment.start, children: [
-        Flexible(
+      // AM RECHNER beim Ueberfahren ein Menueknopf, AM TELEFON nach rechts
+      // wischen zum Antworten (chat_gesten.dart). Langdruck und Rechtsklick
+      // bleiben, wie sie waren.
+      ZeileMitMenueknopf(
+        rechts: me,
+        knopf: _menueknopf(cid, m),
+        blase: WischZumAntworten(
+          onAntworten: !m.widerrufen && _kannSchreiben(cid) ? () => _antworteAuf(m) : null,
+          pfeilFarbe: p.accLight,
           child: GestureDetector(
           // Langdruck am Telefon, Rechtsklick am Rechner — dasselbe Menue.
           onLongPress: () => nachrichtMenue(cid, m),
@@ -278,7 +375,7 @@ extension _Nachricht on _HomeState {
           ),
           ),
         ),
-      ]),
+      ),
       if (reaktionen.isNotEmpty) reaktionsLeiste(cid, m, reaktionen),
       ]),
     );

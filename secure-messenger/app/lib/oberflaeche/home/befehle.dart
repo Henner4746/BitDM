@@ -98,6 +98,14 @@ extension _Befehle on _HomeState {
     );
   }
 
+  /// Schreibt "/" ins leere Feld — darueber erscheint [befehlsLeiste].
+  void _zeigeBefehle() {
+    draftCtl.value = const TextEditingValue(
+        text: '/', selection: TextSelection.collapsed(offset: 1));
+    _warBefehl = true;
+    setState(() {});
+  }
+
   /// Fuehrt einen Befehl aus. false = kein bekannter Befehl, der Text geht
   /// als Nachricht hinaus.
   Future<bool> _fuehreBefehlAus(String eingabe) async {
@@ -221,6 +229,16 @@ extension _Befehle on _HomeState {
               ),
             eintrag(t('pollNew'), () => _legeUmfrageAn(cid)),
             eintrag(t('payReqNew'), () => _legeZahlungsanfrageAn(cid)),
+            // DIE BEFEHLE WAREN NUR ZU FINDEN, WENN MAN SIE SCHON KANNTE: die
+            // Liste erscheint beim Tippen von "/", aber wer tippt ein "/"
+            // ohne Grund (Erstnutzer-Bewertung vom 20.12.2026)? Dieser Eintrag
+            // schreibt es hinein, und die Liste steht da.
+            //
+            // NUR BEI LEEREM FELD und ohne laufende Bearbeitung: sonst
+            // ueberschriebe er einen halben Satz, und waehrend einer
+            // Bearbeitung gelten Befehle ohnehin nicht (send()).
+            if (draftCtl.text.trim().isEmpty && _bearbeitungsZiel == null)
+              eintrag(t('chat_bedienung.befehle'), _zeigeBefehle),
             const SizedBox(height: 6),
           ])),
         );
