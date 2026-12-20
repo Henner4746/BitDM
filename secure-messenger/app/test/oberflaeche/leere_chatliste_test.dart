@@ -1,0 +1,126 @@
+// leere_chatliste_test.dart — Erste Schritte in der leeren Chatliste.
+
+import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/nah/funk.dart';
+import 'package:bitdm/main.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class FunkAttrappe implements Nahfunk {
+  @override
+  Future<Funkzustand> zustand() async => const Funkzustand(
+      zuAlt: false, vorhanden: true, an: true, rechte: true, jeWerbung: 20);
+  @override
+  Future<Rechtelage> fordereRechte() async => Rechtelage.erteilt;
+  @override
+  Future<void> oeffneEinstellungen() async {}
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnsupportedError('${i.memberName} wird hier nicht gebraucht');
+}
+
+void main() {
+  late AppState st;
+
+  setUp(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('bitdm/fenster'), (_) async => true);
+    st = AppState(FakeMessengerCore())..funk = FunkAttrappe();
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), null);
+    st.dispose();
+  });
+
+  Finder textEgalWie(String teil) => find.byWidgetPredicate(
+      (w) => w is Text && (w.data ?? '').toUpperCase().contains(teil.toUpperCase()));
+
+  Future<void> warte(WidgetTester tester, [int ms = 400]) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.pump(Duration(milliseconds: ms ~/ 2));
+    }
+  }
+
+  /// Onboarding durchlaufen, dann alle Kontakte entfernen: leere Chatliste.
+  Future<void> zurListe(WidgetTester tester, {bool leeren = true}) async {
+    await tester.runAsync(() async => st.boot());
+    await tester.pumpWidget(BitApp(state: st));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await warte(tester, 600);
+    await tester.tap(find.text('I WROTE THEM DOWN'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('SKIP FOR NOW'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('CHATS'));
+    await warte(tester);
+    if (leeren) {
+      for (final id in st.kontakte.map((k) => k.id).toList()) {
+        await tester.runAsync(() => st.entferneKontakt(id));
+      }
+      await warte(tester);
+    }
+  }
+
+  testWidgets('LEERE LISTE ZEIGT DIE KARTE MIT DREI SCHRITTEN UND DREI KNOEPFEN',
+      (tester) async {
+    await zurListe(tester);
+    expect(find.byKey(const ValueKey('erste-schritte')), findsOneWidget);
+    expect(textEgalWie('Wait for a yes'), findsOneWidget);
+    expect(find.textContaining('accepts'), findsOneWidget,
+        reason: 'es fehlt der Hinweis, dass der andere annehmen muss');
+    expect(textEgalWie('Invite a friend'), findsOneWidget);
+    expect(textEgalWie('Add a contact'), findsOneWidget);
+    expect(textEgalWie('How it works'), findsOneWidget);
+    expect(find.textContaining('12 words'), findsOneWidget);
+  });
+
+  testWidgets('MIT KONTAKT BLEIBT DIE KARTE WEG', (tester) async {
+    await zurListe(tester, leeren: false);
+    expect(find.byKey(const ValueKey('erste-schritte')), findsNothing);
+  });
+
+  testWidgets('SO FUNKTIONIERT ES OEFFNET EIN BLATT, VERSTANDEN SCHLIESST ES',
+      (tester) async {
+    await zurListe(tester);
+    await tester.ensureVisible(textEgalWie('How it works'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(textEgalWie('How it works'));
+    await warte(tester);
+    expect(find.byKey(const ValueKey('so-funktioniert-es')), findsOneWidget);
+    expect(find.textContaining('swap IDs'), findsOneWidget);
+    await tester.ensureVisible(textEgalWie('Got it'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(textEgalWie('Got it'));
+    await warte(tester);
+    expect(find.byKey(const ValueKey('so-funktioniert-es')), findsNothing);
+  });
+
+  testWidgets('KONTAKT HINZUFUEGEN UND FREUND EINLADEN VERLASSEN DIE LISTE',
+      (tester) async {
+    await zurListe(tester);
+    await tester.ensureVisible(textEgalWie('Add a contact'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(textEgalWie('Add a contact'));
+    await warte(tester);
+    expect(find.byKey(const ValueKey('erste-schritte')), findsNothing);
+    expect(textEgalWie('Send request'), findsWidgets);
+
+    await tester.tap(find.text('‹').first, warnIfMissed: false);
+    await warte(tester);
+    await tester.ensureVisible(textEgalWie('Invite a friend'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(textEgalWie('Invite a friend'));
+    await warte(tester);
+    expect(find.byKey(const ValueKey('erste-schritte')), findsNothing);
+  });
+}

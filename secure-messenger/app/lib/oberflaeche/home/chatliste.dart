@@ -289,6 +289,67 @@ extension _Chatliste on _HomeState {
   void _zumHinzufuegen() =>
       setState(() { screen = 'add'; addCtl.clear(); reqErgebnis = null; });
 
+  /// Die Karte in der leeren Chatliste: drei Schritte und drei Knoepfe.
+  /// "Freund einladen" fuehrt auf "Meine ID", dort sitzt das Einladen.
+  Widget _ersteSchritte() => Padding(
+        key: const ValueKey('erste-schritte'),
+        padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: p.surf,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: p.line),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            label6(t('leere_chatliste.titel')),
+            _schritt(1, t('leere_chatliste.schritt1_titel'), t('leere_chatliste.schritt1_text')),
+            _schritt(2, t('leere_chatliste.schritt2_titel'), t('leere_chatliste.schritt2_text')),
+            _schritt(3, t('leere_chatliste.schritt3_titel'), t('leere_chatliste.schritt3_text')),
+            outlineBtn(t('leere_chatliste.einladen'), () => go('id')),
+            const SizedBox(height: 8),
+            outlineBtn(t('leere_chatliste.hinzufuegen'), _zumHinzufuegen, accent: false),
+            const SizedBox(height: 8),
+            outlineBtn(t('leere_chatliste.wie'), _zeigeSoFunktioniertEs, accent: false),
+            const SizedBox(height: 14),
+            Text(t('leere_chatliste.geraete'),
+                style: mono(size: 11, color: p.dim, height: 1.6)),
+          ]),
+        ),
+      );
+
+  /// Das Blatt "So funktioniert es": ID tauschen, Anfrage, annehmen, schreiben.
+  void _zeigeSoFunktioniertEs() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: p.surf,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+              key: const ValueKey('so-funktioniert-es'),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                label6(t('leere_chatliste.wie_titel')),
+                for (final k in const ['wie_1', 'wie_2', 'wie_3', 'wie_4'])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(t('leere_chatliste.$k'),
+                        style: mono(size: 12, color: p.ink, height: 1.6)),
+                  ),
+                const SizedBox(height: 4),
+                outlineBtn(t('leere_chatliste.schliessen'), () => Navigator.pop(ctx)),
+              ]),
+        ),
+      ),
+    );
+  }
+
   Widget chatsScreen() {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
@@ -432,10 +493,7 @@ extension _Chatliste on _HomeState {
               ),
             ),
           if (contacts.isEmpty && st.offeneAnfragen.isEmpty && st.eigeneAnfragen.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 24, 22, 16),
-              child: Text(t('noChats'), style: mono(size: 12, color: p.dim, height: 1.6)),
-            ),
+            _ersteSchritte(),
           // Hier stand bis Dezember 2026 "Namen gibt es nicht, auch nicht
           // lokal". Jetzt gibt es sie — nur auf diesem Geraet (spitznamen.dart).
           Padding(padding: const EdgeInsets.fromLTRB(22, 16, 22, 16), child: Text(t('spitznamen.liste'), style: mono(size: 11, color: p.dim, height: 1.5))),
