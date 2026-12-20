@@ -733,6 +733,11 @@ def relay(tmp_path, monkeypatch):
     # Die Meldung "Adressdach fast voll" (SV-3) kommt hoechstens einmal je
     # Stunde - je Test von vorn.
     monkeypatch.setattr(rs, "_dach_gemeldet", None, raising=False)
+    # Die Sperrliste (winget 2.12) liegt je Test im eigenen Ordner und fehlt,
+    # bis ein Test sie schreibt. Ohne das laese jeder Test die Vorgabe unter
+    # /var/lib - auf einem Relay-Rechner also die echte Liste.
+    monkeypatch.setenv("BITDM_SPERRLISTE", str(tmp_path / "sperrliste.txt"))
+    monkeypatch.setattr(rs, "_sperrstand", rs._Sperrstand("", None, frozenset()))
     try:
         yield rs
     finally:
@@ -6076,3 +6081,244 @@ def test_eine_zugestellte_zeile_steht_danach_nicht_mehr_in_der_datei(relay, tmp_
             roh += datei.read_bytes()
     assert absender.encode() not in roh, "der Absender steht noch in der Datei"
     assert empfaenger.encode() not in roh, "der Empfaenger steht noch in der Datei"
+
+
+# ── Sperrliste des Betreibers (winget-Richtlinie 2.12, 20.12.2026) ──────────
+#
+# Gemeldete Adressen sperrt der Betreiber in einer Datei (BITDM_SPERRLISTE,
+# siehe SPERRLISTE_VORGABE im Server). Die Fixture legt den Pfad in den
+# Ordner des Tests; die Datei fehlt, bis ein Test sie schreibt.
+
+def _sperre(rs, *adressen, text=None):
+    """Schreibt die Sperrliste und schiebt ihre mtime eine Sekunde vor.
+
+    Das Vorschieben ersetzt das Warten: zwei Schreibvorgaenge im selben
+    Timer-Tick haben dieselbe mtime, und zwei Adressen sind gleich lang -
+    ohne es saehe der Relay die zweite Fassung womoeglich nicht. Von Hand
+    liegen zwischen zwei Aenderungen Sekunden.
+    """
+    pfad = Path(rs.sperrliste_pfad())
+    vorher = pfad.stat().st_mtime_ns if pfad.is_file() else 0
+    pfad.write_text(text if text is not None
+                    else "".join(a + "\n" for a in adressen), encoding="utf-8")
+    neu = max(pfad.stat().st_mtime_ns, vorher + 1_000_000_000)
+    os.utime(pfad, ns=(neu, neu))
+    return pfad
+
+
+def test_sperrliste_nimmt_kommentare_und_jede_schreibweise(relay, capsys):
+    """Das Format, wie der Betreiber es schreibt - und dass ins Journal nur
+    Zahlen kommen, keine Adressen."""
+    rs = relay
+    a, b, c = (make_user()["user_id"] for _ in range(3))
+    getippt = "-".join(b[i:i + 8].upper() for i in range(0, 56, 8))
+    # Das letzte Zeichen traegt nur Bits der Pruefsumme: ein anderes dort ist
+    # sicher ein Tippfehler.
+    vertippt = c[:-1] + ("a" if c[-1] != "a" else "b")
+    _sperre(rs, text=(
+        "﻿# Meldungen vom 20.12.2026\n"
+        f"{a}\n"
+        "\n"
+        f"  {getippt}   # Belaestigung, Meldung 7\n"
+        f"{vertippt}\n"
+        "kein-eintrag\n"
+    ))
+
+    assert rs.gesperrte_adressen() == {a, b}
+    assert rs.gesperrt(a) and rs.gesperrt(b) and not rs.gesperrt(c)
+    aus = capsys.readouterr().out
+    assert "keine gueltige Adresse in Zeile 5, 6" in aus
+    assert "2 Adressen gesperrt" in aus
+    for adresse in (a, b, c, vertippt):
+        assert adresse not in aus and adresse.upper() not in aus, \
+            "eine Adresse steht im Journal"
+
+
+def test_sperrliste_gilt_ohne_neustart_und_faellt_mit_der_datei(relay):
+    rs = relay
+    a, b = make_user()["user_id"], make_user()["user_id"]
+    assert not rs.gesperrt(a), "ohne Datei ist niemand gesperrt"
+
+    pfad = _sperre(rs, a)
+    assert rs.gesperrt(a)
+    # Gleich lang, derselbe Inode - nur die mtime verraet die Aenderung.
+    _sperre(rs, b)
+    assert not rs.gesperrt(a) and rs.gesperrt(b)
+
+    pfad.unlink()
+    assert not rs.gesperrt(b), "eine geloeschte Liste sperrt weiter"
+
+
+def test_eine_unlesbare_sperrliste_hebt_keine_sperre_auf(relay, capsys):
+    """Ein falsches Recht oder ein Ordner an der Stelle darf eine Sperre nicht
+    still aufheben - und die Klage kommt einmal, nicht bei jedem Rahmen."""
+    rs = relay
+    a = make_user()["user_id"]
+    pfad = _sperre(rs, a)
+    assert rs.gesperrt(a)
+
+    pfad.unlink()
+    pfad.mkdir()
+    capsys.readouterr()
+    assert rs.gesperrt(a)
+    assert "[!] Sperrliste" in capsys.readouterr().out
+    assert rs.gesperrt(a)
+    assert "[!]" not in capsys.readouterr().out
+
+
+def test_eine_riesige_datei_wird_nicht_gelesen(relay, monkeypatch):
+    """Zeigt BITDM_SPERRLISTE versehentlich auf etwas Grosses, bleibt es bei
+    der Liste von vorher."""
+    rs = relay
+    a, b = make_user()["user_id"], make_user()["user_id"]
+    _sperre(rs, a)
+    assert rs.gesperrt(a)
+    monkeypatch.setattr(rs, "SPERRLISTE_MAX_BYTES", 100)
+    _sperre(rs, b, a)                       # 114 Byte
+    assert rs.gesperrt(a) and not rs.gesperrt(b)
+
+
+def test_eine_gesperrte_adresse_meldet_sich_nicht_an(relay):
+    rs = relay
+    mallory, alice = make_user(), make_user()
+    _sperre(rs, mallory["user_id"])
+
+    with pytest.raises(rs.HTTPException) as fehler:
+        _melde_an(rs, mallory)
+    assert fehler.value.status_code == rs.SPERRE_HTTP == 423
+    assert fehler.value.detail == rs.SPERRE_GRUND
+    assert _geraete(rs, mallory["user_id"]) == []
+    # Die Gegenprobe: alle anderen melden sich an wie bisher.
+    assert _melde_an(rs, alice)["ok"] is True
+
+
+def test_ohne_schluessel_verraet_der_relay_keine_sperre(relay):
+    """Wer nur die Adresse kennt, bekommt dieselbe Absage wie bei jeder
+    anderen Adresse - gefragt wird die Liste erst nach dem Besitznachweis."""
+    rs = relay
+    mallory, fremder = make_user(), make_user()
+    _lege_an(rs, mallory)
+    _sperre(rs, mallory["user_id"])
+
+    nonce = rs.issue_nonce(mallory["user_id"])
+    with pytest.raises(rs.HTTPException) as fehler:
+        _registriere_mit(rs, mallory, nonce, priv=fremder["priv"])
+    assert fehler.value.status_code == 403
+
+    sock = _StummerSocket(mallory["user_id"], fremder["priv"])
+    asyncio.run(rs.ws_endpoint(sock))
+    assert sock.geschlossen == 4403
+    assert rs.SPERRE_GRUND not in json.dumps(sock.gesendet)
+
+
+def test_eine_gesperrte_adresse_kommt_nicht_ueber_die_websocket(relay):
+    rs = relay
+    mallory, alice = make_user(), make_user()
+    _lege_an(rs, mallory, n_otk=30)
+    _puffere(rs, mallory["user_id"], alice["user_id"])
+    _sperre(rs, mallory["user_id"])
+
+    sock = _StummerSocket(mallory["user_id"], mallory["priv"], antworten=[
+        {"type": "message", "to": alice["user_id"], "ciphertext": b64(b"x")}])
+    asyncio.run(rs.ws_endpoint(sock))
+
+    assert sock.geschlossen == rs.WS_GESPERRT == 4423
+    assert [m for m in sock.gesendet if m.get("type") == "auth_result"] == [
+        {"type": "auth_result", "ok": False, "reason": rs.SPERRE_GRUND}]
+    assert not [m for m in sock.gesendet if m.get("type") == "message"]
+    assert rs.connections == {}
+    # Die Post an sie bleibt liegen: eine Sperre loescht nichts.
+    assert len(_warteschlange(rs, mallory["user_id"])) == 1
+
+
+def test_eine_offene_leitung_endet_mit_dem_naechsten_rahmen(relay):
+    """Die Sperre faellt zwischen Anmeldung und erstem Rahmen - so, wie der
+    Betreiber sie setzt, waehrend jemand verbunden ist."""
+    rs = relay
+    mallory, alice = make_user(), make_user()
+    _lege_an(rs, mallory, n_otk=30)
+    _lege_an(rs, alice)
+    sock = _StummerSocket(
+        mallory["user_id"], mallory["priv"],
+        antworten=[{"type": "message", "to": alice["user_id"],
+                    "ciphertext": b64(b"x"), "id": "m1"}],
+        bei_auth=lambda: _sperre(rs, mallory["user_id"]))
+    asyncio.run(rs.ws_endpoint(sock))
+
+    assert sock.geschlossen == rs.WS_GESPERRT
+    assert {"type": "error", "reason": rs.SPERRE_GRUND} in sock.gesendet
+    assert not [m for m in sock.gesendet if m.get("type") == "ack"]
+    assert _warteschlange(rs, alice["user_id"]) == []
+    assert rs.connections == {}
+
+
+def test_an_eine_gesperrte_adresse_nimmt_der_relay_nichts_an(relay):
+    """Weder gepuffert noch live noch fluechtig - und der Absender erfaehrt
+    nicht, dass gesperrt wurde."""
+    rs = relay
+    alice, mallory = make_user(), make_user()
+    _lege_an(rs, alice, n_otk=30)
+    _lege_an(rs, mallory)
+    zuhoerer = _Zuhoerer()
+    _verbinde(rs, mallory, zuhoerer)
+    _sperre(rs, mallory["user_id"])
+
+    raus = _sitzung(rs, alice, [
+        # Abgetippt: die Liste gilt fuer die kanonische Form.
+        {"type": "message", "to": mallory["user_id"].upper(),
+         "ciphertext": b64(b"x"), "id": "m1"},
+        {"type": "message", "to": mallory["user_id"], "ciphertext": b64(b"x"),
+         "id": "m2", "fluechtig": True},
+    ])
+
+    assert [m for m in raus if m.get("type") == "error"] == [
+        {"type": "error", "reason": rs.ZUSTELLUNG_GESPERRT_GRUND, "id": "m1"},
+        {"type": "error", "reason": rs.ZUSTELLUNG_GESPERRT_GRUND, "id": "m2"},
+    ]
+    assert "gesperrt" not in rs.ZUSTELLUNG_GESPERRT_GRUND.lower()
+    assert not [m for m in raus if m.get("type") == "ack"]
+    assert zuhoerer.empfangen == []
+    assert _warteschlange(rs, mallory["user_id"]) == []
+
+
+def test_wartende_post_eines_gesperrten_bleibt_liegen_bis_die_sperre_faellt(relay):
+    """Was vor der Sperre gepuffert wurde, geht nicht mehr hinaus - und
+    kommt doch noch an, wenn der Betreiber die Sperre zuruecknimmt."""
+    rs = relay
+    bob, alice, mallory = make_user(), make_user(), make_user()
+    _lege_an(rs, bob, n_otk=30)
+    _puffere(rs, bob["user_id"], mallory["user_id"])
+    _puffere(rs, bob["user_id"], alice["user_id"])
+    pfad = _sperre(rs, mallory["user_id"])
+
+    # Ohne Nachweis (alte App): was zugestellt wird, loescht der Relay gleich.
+    raus = _sitzung(rs, bob)
+    assert [m["from"] for m in raus if m.get("type") == "message"] == [
+        alice["user_id"]]
+    assert len(_warteschlange(rs, bob["user_id"])) == 1
+
+    pfad.unlink()
+    raus = _sitzung(rs, bob)
+    assert [m["from"] for m in raus if m.get("type") == "message"] == [
+        mallory["user_id"]]
+    assert _warteschlange(rs, bob["user_id"]) == []
+
+
+def test_die_sperrliste_steht_beim_start_im_journal(tmp_path, monkeypatch, capsys):
+    """Ueber den echten lifespan, wie test_relay_namen_werden_beim_start_gemeldet."""
+    from fastapi.testclient import TestClient
+    import relay_server as rs
+
+    monkeypatch.setattr(rs, "DB_PATH", tmp_path / "relay.db")
+    monkeypatch.setattr(rs, "db", None, raising=False)
+    monkeypatch.setattr(rs, "_queue_zeilen", 0)
+    monkeypatch.setattr(rs, "_kyber_zeilen", 0)
+    monkeypatch.setattr(rs, "_sperrstand", rs._Sperrstand("", None, frozenset()))
+    liste = tmp_path / "sperrliste.txt"
+    liste.write_text(make_user()["user_id"] + "\n", encoding="utf-8")
+    monkeypatch.setenv("BITDM_SPERRLISTE", str(liste))
+
+    with TestClient(rs.app) as client:
+        assert client.get("/health").status_code == 200
+    assert f"[i] Sperrliste {liste}: 1 Adresse gesperrt" in \
+        capsys.readouterr().out.splitlines()

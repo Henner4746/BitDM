@@ -51,6 +51,11 @@ S8  KYBER-PREKEYS (16.10.2026, docs/LIBSIGNAL-UMSTIEG.md, MEHRGERAETE.md §15).
     ohne Kyber sieht Byte fuer Byte aus wie vorher. Was es auf der Platte
     kostet und warum es dafuer ein eigenes Dach gibt, steht bei
     KYBER_OTK_MAX_GESAMT.
+S9  SPERRLISTE (20.12.2026, winget-Richtlinie 2.12). Der Betreiber kann
+    gemeldete Adressen in einer Datei sperren (BITDM_SPERRLISTE); sie wird
+    ohne Neustart neu gelesen. Gesperrte melden sich nicht mehr an, und an
+    sie und von ihnen wird nichts mehr zugestellt. Einzelheiten bei
+    SPERRLISTE_VORGABE.
 
 Ausserdem: Adressformat auf 56 Zeichen umgestellt (3-Byte-Pruefsumme statt 2),
 damit Base32 glatt aufgeht und kein Padding abgeschnitten werden muss.
@@ -930,6 +935,189 @@ def b64d(s: str) -> bytes:
 
 def b64e(b: bytes) -> str:
     return base64.b64encode(b).decode("ascii")
+
+
+# --------------------------------------------------------------------------- #
+#  Sperrliste des Betreibers  (gemeldete Adressen, winget-Richtlinie 2.12)
+# --------------------------------------------------------------------------- #
+#
+# Wer eine Adresse wegen Missbrauch meldet, braucht einen Betreiber, der sie
+# auf SEINEM Relay sperren kann. Mehr kann ein Relay nicht: er liest keine
+# Nachrichten (Ende-zu-Ende), und er sperrt eine ADRESSE, keinen Menschen —
+# eine neue Adresse kostet nichts. Die Sperre beendet eine laufende
+# Belaestigung ueber diesen Relay; sie ist kein Ausschluss fuer immer.
+#
+# DIE DATEI PFLEGT DER BETREIBER VON HAND. Eine Adresse je Zeile, `#` leitet
+# einen Kommentar ein (auch hinter einer Adresse), Leerzeilen zaehlen nicht.
+# Schreibweise wie in der App: Gross/klein, Leerzeichen und Bindestriche sind
+# egal, die Pruefsumme muss stimmen. Neu gelesen wird, sobald sich die Datei
+# aendert (Inode, mtime, Groesse) — ohne Neustart.
+#
+# WAS GESPERRT HEISST:
+#   - /register und die Anmeldung an /ws werden abgewiesen, und zwar ERST NACH
+#     dem Besitznachweis. Davor koennte jeder, der eine Adresse kennt, ohne
+#     Schluessel nachsehen, ob sie gesperrt ist; so erfaehrt es nur, wem sie
+#     gehoert.
+#   - Eine Leitung, die schon steht, endet beim naechsten Rahmen.
+#   - Nachrichten AN die Adresse nimmt der Relay nicht mehr an, auch keine
+#     fluechtigen.
+#   - Was VON ihr schon in einer Warteschlange liegt, wird nicht mehr
+#     zugestellt. Es bleibt liegen, bis QUEUE_TTL_SECONDS es wegraeumt — wird
+#     die Sperre aufgehoben (ein Irrtum), kommt es doch noch an. Geloescht wird
+#     wegen einer Sperre nichts.
+#
+# WAS NICHT PROTOKOLLIERT WIRD: wer abgewiesen wurde und wann. Ins Journal
+# kommt nur, WIE VIELE Adressen gelten und welche ZEILEN unbrauchbar sind
+# (Nummern, nie Inhalte) — damit der Betreiber sieht, dass seine Aenderung
+# angekommen ist.
+#
+# Fehlt die Datei, ist niemand gesperrt. Ist sie da, aber nicht lesbar (Recht,
+# Ordner statt Datei, zu gross), gilt die zuletzt gelesene Liste weiter: ein
+# falsches Recht an der Datei soll keine Sperre still aufheben.
+SPERRLISTE_VORGABE = "/var/lib/bitdm-relay/sperrliste.txt"
+
+# Eine Adresse ist 57 Byte mit Zeilenende; 4 MiB sind also ueber 70 000
+# Adressen. Mehr ist keine Sperrliste, sondern eine falsche Datei (etwa die
+# Datenbank) — die wird nicht gelesen.
+SPERRLISTE_MAX_BYTES = 4 * 1024**2
+
+# Was ein Gesperrter zu hoeren bekommt: dass es an seiner Adresse und an
+# diesem Relay liegt — nicht, warum, und nicht, wer gemeldet hat.
+SPERRE_GRUND = "Adresse auf diesem Relay gesperrt"
+# Was ein Absender an eine gesperrte Adresse hoert. BEWUSST OHNE "gesperrt":
+# dass jemand gesperrt wurde, geht dessen Kontakte nichts an.
+ZUSTELLUNG_GESPERRT_GRUND = "Zustellung nicht moeglich"
+
+# HTTP 423 ("Locked") und WebSocket-Schluss 4423. NICHT 403/4403: das heisst
+# "Besitznachweis falsch". Eine App, die eine Sperre erkennen und dann nicht
+# weiter klopfen will, soll das am Code koennen und nicht am Text.
+SPERRE_HTTP = 423
+WS_GESPERRT = 4423
+
+
+class _Sperrstand(NamedTuple):
+    pfad: str
+    # Woran eine Aenderung zu erkennen ist, siehe _sperrliste_kennung.
+    kennung: tuple | None
+    adressen: frozenset
+
+
+# None als Kennung gibt es nie aus _sperrliste_kennung — der erste Aufruf liest
+# also immer.
+_sperrstand = _Sperrstand("", None, frozenset())
+# Nur fuers Neulesen: /register laeuft im Threadpool, /ws auf dem Event-Loop,
+# und beide sollen dieselbe Datei nicht zweimal gleichzeitig zerlegen. Gelesen
+# wird der Stand ohne Sperre — er wird nur als Ganzes ersetzt.
+_sperrsperre = threading.Lock()
+
+
+def sperrliste_pfad() -> str:
+    """BITDM_SPERRLISTE, sonst SPERRLISTE_VORGABE.
+
+    BEI JEDEM AUFRUF GELESEN, aus demselben Grund wie kyber_pflicht().
+    """
+    return os.getenv("BITDM_SPERRLISTE", SPERRLISTE_VORGABE)
+
+
+def _sperrliste_kennung(pfad: str) -> tuple:
+    """Woran zu erkennen ist, dass sich die Datei geaendert hat.
+
+    () heisst: keine Datei. Inode UND mtime UND Groesse, weil jede allein
+    etwas verpasst: ein Editor, der eine neue Datei an die Stelle legt, aendert
+    den Inode; die mtime des Kernels ist nur so fein wie ein Timer-Tick; und
+    `echo ... >> datei` aendert sicher die Groesse.
+    """
+    try:
+        st = os.stat(pfad)
+    except FileNotFoundError:
+        return ()
+    except OSError as exc:
+        # Etwa ein Ordner davor ohne Leserecht. Eine eigene Kennung, damit die
+        # Meldung EINMAL kommt und nicht bei jedem Rahmen.
+        return ("nicht lesbar", exc.errno)
+    return (st.st_ino, st.st_mtime_ns, st.st_size)
+
+
+def zerlege_sperrliste(text: str) -> tuple[frozenset, list[int]]:
+    """Der Inhalt der Datei. Rueckgabe: (Adressen in der kanonischen Form,
+    Nummern der Zeilen, die keine gueltige Adresse sind).
+
+    Kanonisch heisst: so, wie sie in `identities`, `connections` und `queue`
+    steht (encode_id(decode_id(...)), dieselbe Regel wie beim Versand).
+    Base32 kennt kein `#`, ein Kommentar kann also nie eine Adresse kuerzen.
+    """
+    adressen: set[str] = set()
+    kaputt: list[int] = []
+    for nummer, zeile in enumerate(text.splitlines(), start=1):
+        eintrag = zeile.split("#", 1)[0].strip()
+        if not eintrag:
+            continue
+        try:
+            adressen.add(encode_id(decode_id(eintrag)))
+        except ValueError:
+            kaputt.append(nummer)
+    return frozenset(adressen), kaputt
+
+
+def _lade_sperrliste(pfad: str, kennung: tuple, alt: _Sperrstand) -> _Sperrstand:
+    """Liest die Datei neu und meldet das Ergebnis ins Journal. Ruft NUR auf,
+    wer _sperrsperre haelt."""
+    if kennung == ():
+        print(f"[i] Keine Sperrliste unter {pfad}: niemand gesperrt")
+        return _Sperrstand(pfad, kennung, frozenset())
+    try:
+        if kennung[0] == "nicht lesbar":
+            raise OSError(kennung[1], "nicht lesbar")
+        if kennung[2] > SPERRLISTE_MAX_BYTES:
+            raise OSError(f"groesser als {SPERRLISTE_MAX_BYTES} Byte")
+        # utf-8-sig: ein Editor unter Windows schreibt gern eine BOM davor, und
+        # die stuende sonst vor der ersten Adresse.
+        with open(pfad, encoding="utf-8-sig", errors="replace") as datei:
+            text = datei.read(SPERRLISTE_MAX_BYTES + 1)
+    except OSError as exc:
+        print(f"[!] Sperrliste {pfad} nicht lesbar ({exc.strerror or exc}): "
+              f"es gilt weiter die zuletzt gelesene "
+              f"({_anzahl_adressen(len(alt.adressen))} gesperrt)")
+        return _Sperrstand(pfad, kennung, alt.adressen)
+    adressen, kaputt = zerlege_sperrliste(text)
+    if kaputt:
+        nummern = ", ".join(str(n) for n in kaputt[:10])
+        if len(kaputt) > 10:
+            nummern += f" und {len(kaputt) - 10} weitere"
+        print(f"[!] Sperrliste {pfad}: keine gueltige Adresse in Zeile "
+              f"{nummern} - gilt NICHT")
+    print(f"[i] Sperrliste {pfad}: {_anzahl_adressen(len(adressen))} gesperrt")
+    return _Sperrstand(pfad, kennung, adressen)
+
+
+def _anzahl_adressen(n: int) -> str:
+    return f"{n} Adresse" if n == 1 else f"{n} Adressen"
+
+
+def gesperrte_adressen() -> frozenset:
+    """Die gesperrten Adressen, kanonisch. Liest die Datei nur, wenn sie sich
+    seit dem letzten Mal geaendert hat.
+
+    Kostet je Aufruf ein stat() — Mikrosekunden, auch auf dem Event-Loop. Ein
+    Takt ("hoechstens einmal je Sekunde") sparte daran nichts Spuerbares und
+    liesse eine Sperre spaeter greifen, als der Betreiber sie gesetzt hat.
+    """
+    global _sperrstand
+    pfad = sperrliste_pfad()
+    kennung = _sperrliste_kennung(pfad)
+    stand = _sperrstand
+    if stand.pfad == pfad and stand.kennung == kennung:
+        return stand.adressen
+    with _sperrsperre:
+        stand = _sperrstand
+        if stand.pfad != pfad or stand.kennung != kennung:
+            _sperrstand = _lade_sperrliste(pfad, kennung, stand)
+        return _sperrstand.adressen
+
+
+def gesperrt(adresse: str) -> bool:
+    """Ob `adresse` (kanonisch) auf der Sperrliste steht."""
+    return adresse in gesperrte_adressen()
 
 
 # --------------------------------------------------------------------------- #
@@ -2511,6 +2699,10 @@ async def lifespan(app: FastAPI):
     # Zuerst, damit ein falscher Name im Journal oben steht (Befund 8 der
     # Nachpruefung vom 24.10.2026, siehe RELAY_NAME_LABEL).
     melde_relay_namen()
+    # Ebenso die Sperrliste: ob sie gefunden wurde und wie viele Adressen
+    # gelten, steht so gleich beim Start im Journal und nicht erst bei der
+    # ersten Anmeldung.
+    gesperrte_adressen()
     db = init_db(DB_PATH)
     purged = purge_expired()
     if purged:
@@ -3069,6 +3261,13 @@ def register(req: RegisterRequest, request: Request):
         # derselben Signatur das Nonce genommen (oder es ist gerade
         # abgelaufen). Genau einmal heisst genau einmal.
         raise HTTPException(401, "kein gueltiges Nonce — erst /register/challenge")
+
+    # DIE SPERRLISTE ERST JETZT, mit nachgewiesenem Besitz (siehe
+    # SPERRLISTE_VORGABE): davor erfuehre jeder ohne Schluessel, ob eine
+    # Adresse gesperrt ist. Das Nonce ist verbraucht, wie nach jeder anderen
+    # Absage hier auch; eine Marke fuer eine neue Adresse kostet es nicht.
+    if gesperrt(bundle.user_id):
+        raise HTTPException(SPERRE_HTTP, SPERRE_GRUND)
 
     # Jetzt, mit nachgewiesenem Besitz, die Kyber-Signaturen. Scheitert eine,
     # ist das Nonce schon verbraucht; der Client holt fuer den naechsten
@@ -4123,6 +4322,18 @@ async def _vorraum(ws: WebSocket):
         await ws.send_json({"type": "auth_result", "ok": False})
         await ws.close(code=4403)
         return None
+    # DIE SPERRLISTE ERST HIER, nach dem Besitznachweis — dieselbe Regel wie
+    # in register(). Vor der Signatur waere /ws?user_id=<adresse> eine
+    # Auskunft fuer jeden, ob diese Adresse gesperrt ist.
+    #
+    # Ein auth_result, weil der Client genau darauf wartet; `reason` lesen
+    # die Apps bis heute nicht, sie sehen "Anmeldung abgelehnt". Den
+    # Unterschied zu 4403 traegt der Schlusscode (WS_GESPERRT).
+    if gesperrt(user_id):
+        await ws.send_json({"type": "auth_result", "ok": False,
+                            "reason": SPERRE_GRUND})
+        await ws.close(code=WS_GESPERRT)
+        return None
     return user_id, device_id, reply, geraeteschluessel
 
 
@@ -4247,7 +4458,14 @@ async def ws_endpoint(ws: WebSocket):
             (user_id, device_id)
         ).fetchall()
         zugestellt: list[int] = []
+        # Post von gesperrten Absendern geht nicht hinaus und wird auch nicht
+        # geloescht: sie bleibt bis QUEUE_TTL_SECONDS liegen und kommt doch
+        # noch an, falls die Sperre ein Irrtum war (siehe SPERRLISTE_VORGABE).
+        # Einmal je Verbindung gelesen, nicht je Zeile.
+        gesperrte = gesperrte_adressen()
         for row_id, sender, sender_device, ciphertext, ts in rows:
+            if sender in gesperrte:
+                continue
             await ws.send_json({
                 "type": "message",
                 "from": sender,
@@ -4343,6 +4561,19 @@ async def ws_endpoint(ws: WebSocket):
             if not budget.nimm():
                 try:
                     await ws.close(code=4429)
+                except Exception:
+                    pass
+                break
+
+            # GESPERRT, WAEHREND DIE LEITUNG STEHT. Die Sperrliste gilt, sobald
+            # die Datei geaendert ist (gesperrte_adressen); wer da schon
+            # verbunden war, geht mit seinem naechsten Rahmen, welcher Art auch
+            # immer — Nachricht, Marke, Tarnverkehr oder Nachweis. Gebremst
+            # wird vorher (Rahmenbudget), damit auch das nicht frei ist.
+            if gesperrt(user_id):
+                try:
+                    await ws.send_json({"type": "error", "reason": SPERRE_GRUND})
+                    await ws.close(code=WS_GESPERRT)
                 except Exception:
                     pass
                 break
@@ -4635,6 +4866,17 @@ async def ws_endpoint(ws: WebSocket):
                 to = encode_id(decode_id(to))
             except ValueError:
                 await ws.send_json({"type": "error", "reason": "Zieladresse ungueltig", **ref})
+                continue
+
+            # AN EINE GESPERRTE ADRESSE nimmt der Relay nichts mehr an, auch
+            # nichts Fluechtiges: keine Zeile, kein Durchreichen, kein Anstoss.
+            # Nach dem Kanonisieren, sonst kaeme eine abgetippte Schreibweise
+            # an der Liste vorbei; vor jeder Bremse, damit eine Absage nichts
+            # vom Eimer des Absenders kostet. Der Wortlaut sagt nicht, warum
+            # (ZUSTELLUNG_GESPERRT_GRUND).
+            if gesperrt(to):
+                await ws.send_json(
+                    {"type": "error", "reason": ZUSTELLUNG_GESPERRT_GRUND, **ref})
                 continue
 
             # Gibt es diese Adresse ueberhaupt, und was ist ihr KLEINSTES
