@@ -491,6 +491,21 @@ nicht uebertraegt, darf auch mit einer leeren Kontaktliste anfangen, die sich
 ab dann mitfuehrt. `ponytail:`-Kommentar an `chat_repository.dart:44` mit
 dieser Decke.
 
+**Nachtrag Dezember 2026 (Erstnutzer-Paket), was bewusst je Geraet bleibt:**
+
+- **Spitznamen** (`contacts.display_name`, „Name fuer dich“) werden zwischen
+  den eigenen Geraeten absichtlich nicht abgeglichen; `setzeSpitzname`
+  schreibt nur in die Ablage, nichts geht in den Ausgang oder den Spiegel. Wer
+  ein zweites Geraet koppelt, sieht dort zunaechst nur Kurz-IDs. Mit kommen sie
+  nur ueber die eigene verschluesselte Sicherung.
+- **„Geprueft“** (`contacts.verified`) gilt ebenfalls nur auf dem Geraet, auf
+  dem man die Pruefung gemacht hat.
+- **Blockieren** wirkt nur auf diesem Geraet. Schreibt man auf einem eigenen
+  Zweitgeraet an eine Adresse, die hier blockiert ist, legt der Spiegel den
+  Kontakt hier wieder an; ihre Antworten verwirft dieses Geraet trotzdem.
+- **Entwuerfe je Chat** liegen nur im Arbeitsspeicher des einen Geraets.
+- **Der Vermerk „Weitergeleitet“** (`w` = 1) reist mit dem Spiegel mit.
+
 ### 5.3 „Von mir selbst" erkennen
 
 **`von == myId` genuegt, und es ist kryptographisch statt behauptet.** Eine

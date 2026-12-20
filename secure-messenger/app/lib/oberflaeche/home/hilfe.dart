@@ -61,9 +61,13 @@ extension _Hilfe on _HomeState {
                 ),
                 const SizedBox(width: 8),
                 // Das Zeichen sagt nur "auf/zu"; vorgelesen wird es nicht.
+                // Offen steht derselbe Winkel gedreht da: "⌄" fehlt den
+                // Ersatzschriften (test/oberflaeche/schriftzeichen_test.dart).
                 ExcludeSemantics(
-                  child: Text(offen ? '⌄' : '›',
-                      style: TextStyle(fontSize: 18, color: p.dim)),
+                  child: RotatedBox(
+                    quarterTurns: offen ? 1 : 0,
+                    child: Text('›', style: TextStyle(fontSize: 18, color: p.dim)),
+                  ),
                 ),
               ]),
               if (offen) ...[

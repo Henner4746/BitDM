@@ -41,8 +41,9 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byWidgetPredicate((w) =>
-        w is Text && (w.data ?? '').toLowerCase().contains('12 words')).first);
+    // Genau der Knopf: seit Dezember 2026 nennt auch der Satz darueber
+    // ('b3', "... with your 12 words.") die 12 Woerter.
+    await tester.tap(find.text('I ALREADY HAVE 12 WORDS'));
     await warte(tester);
   }
 

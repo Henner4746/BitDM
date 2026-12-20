@@ -114,6 +114,16 @@ void main() {
       }
     });
 
+    test('Hintergrund nennt den Akku-Knopf so, wie er heisst', () {
+      // Der Knopf kommt aus dem Paket empfang_hinweise (Einstellungen › Empfang).
+      for (final sprache in ['en', 'de']) {
+        final a = textFuer(sprache, 'hilfe.hintergrund.antwort');
+        expect(a, contains(textFuer(sprache, 'empfang_hinweise.akkuOeffnen')),
+            reason: '$sprache: "empfang_hinweise.akkuOeffnen" heisst jetzt anders');
+        expect(a, contains('Xiaomi'));
+      }
+    });
+
     test('Jemanden finden nennt Einladungslink und QR-Bild so, wie die Knoepfe heissen', () {
       // Die Knoepfe kommen aus den Paketen freund_einladen und qr_am_pc.
       for (final sprache in ['en', 'de']) {

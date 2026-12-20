@@ -1,6 +1,6 @@
 # Funktionsvergleich — BitDM neben Signal, SimpleX, Session, Briar, Threema, Cwtch
 
-Stand 25.09.2026. Aufgeschrieben, nachdem die Funktionen der vergleichbaren
+Stand 25.09.2026, ergänzt am 21.12.2026 um die vierte Runde. Aufgeschrieben, nachdem die Funktionen der vergleichbaren
 Messenger recherchiert und die fehlenden in BitDM eingebaut wurden. Jede
 Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
 
@@ -66,17 +66,47 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
 | Tor (SOCKS5/Orbot) und Relay als Onion-Dienst | Molly, Cwtch | ✅ kein DNS-Leck, TLS über dem Tunnel | `test/net/netzweg_test.dart` |
 | Tarnverkehr | Loopix (Forschung) | ✅ wahlweise, gegen Beobachter der Leitung | `server/test_relay.py` |
 
+### Vierte Runde (Erstnutzer-Paket, Dezember 2026, noch nicht veröffentlicht)
+
+| Funktion | Vorbild | BitDM | Belegt durch |
+|---|---|---|---|
+| Absender blockieren | Signal, WhatsApp | ✅ nur auf diesem Gerät; Nachrichten, Anfragen und Quittungen werden vor dem Entschlüsseln verworfen, auch die neuen Gruppennachrichten der Person | `test/net/blockieren_test.dart`, `test/store/blockiert_test.dart`, `test/oberflaeche/blockieren_test.dart` |
+| Missbrauch melden | Signal, WhatsApp | ✅ als E-Mail aus dem eigenen Mailprogramm an kontakt@bitdm.net, Nachrichten nur auf Auswahl (ab Werk keine) | `test/core/meldung_test.dart`, `test/oberflaeche/melden_test.dart` |
+| Sperrliste am Relay | winget-Richtlinie 2.12 | ✅ Datei des Betreibers, ohne Neustart, im Journal nur die Anzahl | `server/test_relay.py` |
+| Spitznamen | alle | ✅ nur auf diesem Gerät, nie gesendet, nicht an die eigenen Geräte, nur in der eigenen Sicherung | `test/store/spitznamen_test.dart`, `test/core/spitzname_kern_test.dart`, `test/oberflaeche/spitznamen_ui_test.dart` |
+| Kontakt als geprüft markieren, QR-Abgleich | Signal, Threema | ✅ Abzeichen im Chatkopf, nur auf diesem Gerät; Code zeigen überall, scannen nur Android | `test/core/pruef_qr_test.dart`, `test/oberflaeche/schluessel_pruefung_test.dart` |
+| Weiterleiten | alle | ✅ Vermerk „Weitergeleitet“ ohne Absender, Kennung oder Zeit des Originals | `test/core/weiterleitung_test.dart`, `test/net/weiterleiten_ende_zu_ende_test.dart`, `test/oberflaeche/weiterleiten_test.dart`, `test/store/schema18_test.dart` |
+| Entwurf je Chat, Wischen zum Antworten | Signal | ✅ Entwürfe nur im Arbeitsspeicher; Wischen nur mit Finger oder Stift | `test/oberflaeche/chat_bedienung_test.dart` |
+| Mehr Reaktionen | Signal | ✅ feste Auswahl von 24 Emojis, keine freie Emoji-Tastatur | `chat_bedienung_test` |
+| Mehrere Fotos, Kamera, Bildunterschrift | alle | ✅ bis 30 auf einmal (am PC eins), Unterschrift als eigene Nachricht | `test/anhang/fotos_senden_test.dart`, `test/oberflaeche/fotos_menue_test.dart`, `test/oberflaeche/kamera_foto_test.dart` |
+| Aus anderen Apps teilen | alle | ✅ Android: Text und bis 10 Bilder, gesendet erst auf Knopfdruck | `test/core/teilen_test.dart`, `test/oberflaeche/teilen_nach_bitdm_test.dart` |
+| Chat exportieren | WhatsApp, Threema | ✅ Text oder HTML, mit Warnung, dass die Datei unverschlüsselt ist | `test/core/chat_export_test.dart`, `test/oberflaeche/chat_export_ui_test.dart` |
+| Hinweiszeilen in Gruppen | Signal | ✅ nur auf dem Gerät, am Protokoll ändert sich nichts | `test/core/gruppen_hinweise_test.dart`, `test/net/gruppen_hinweise_test.dart`, `test/oberflaeche/gruppen_hinweise_test.dart` |
+| Ausgetretene wieder aufnehmen, Gruppenblatt | Signal | ✅ Liste nur beim Admin; Entfernen mit Rückfrage; Anheften, Stumm und Frist im Blatt | `test/store/ausgetretene_test.dart`, `test/oberflaeche/gruppen_verwaltung_test.dart` |
+| Gruppen in der Sicherung, Erinnerung | Signal, Threema | ✅ ab `stand` 2; Erinnerung nach 7 Tagen, abschaltbar | `test/store/sicherung_gruppen_test.dart`, `test/core/sicherung_erinnerung_test.dart`, `test/oberflaeche/sicherung_karten_test.dart` |
+| Einladungslink | Signal, SimpleX | ✅ füllt nur das Feld, fügt nie von selbst hinzu; wartet bei gesperrter App nur im Arbeitsspeicher | `test/core/einladung_test.dart`, `test/core/einladung_eingang_test.dart`, `test/oberflaeche/einladungslink_test.dart` |
+| Freund einladen | alle | ✅ fertiger Text mit Link, wird nie von selbst gesendet | `test/core/freund_einladen_test.dart`, `test/oberflaeche/freund_einladen_test.dart` |
+| QR-Code aus einem Bild | WhatsApp (QR aus der Galerie) | ✅ am PC und im Browser, PNG/JPG bis 20 MB, bleibt auf dem Gerät | `test/core/qr_aus_bild_test.dart`, `test/core/id_finden_test.dart`, `test/oberflaeche/qr_am_pc_test.dart` |
+| Erste Schritte in der leeren Chatliste | — | ✅ drei Schritte mit Knöpfen und Erklärblatt | `test/oberflaeche/leere_chatliste_test.dart` |
+| Wörter-Kontrolle beim Einrichten | Wallets (BIP39) | ✅ drei Stellen, antippen statt tippen; findet Schreibfehler, kein Schutz | `test/core/woerter_probe_test.dart`, `test/oberflaeche/einstieg_test.dart` |
+| Anzeige der Passwort-Stärke | Bitwarden, KeePassXC | ✅ drei Stufen auf derselben Schätzung wie die Ablehnung | `test/lock/passwort_staerke_test.dart` |
+| Benachrichtigungen am PC | Signal Desktop | ✅ Windows und Linux, ohne Inhalt, nur ohne Fensterfokus | `test/core/pc_benachrichtigungen_test.dart`, `test/core/pc_fenster_fokus_test.dart`, `test/oberflaeche/pc_fenster_fokus_ui_test.dart` |
+| Schriftgröße, hoher Kontrast | Signal, Android | ✅ drei Stufen zusätzlich zur Systemschrift; gedämpfte Schrift mindestens 4,5:1, kleinste Schrift 10 pt | `test/oberflaeche/lesbar_test.dart` |
+| Ansagen für Bildschirmleser | Signal | ✅ Knöpfe mit Rolle und Namen, Chatzeilen als ein Satz | `test/oberflaeche/barrierefreiheit_semantik_test.dart` |
+| Hilfe in der App, Tastenkürzel am PC | Signal, Threema | ✅ Einstellungen › Hilfe; F1 oder `?` zeigt Eingabe, Umschalt+Eingabe, Strg+Eingabe, Esc und Tab | `test/oberflaeche/hilfe_test.dart` |
+| Echte Umlaute in allen deutschen Texten | — | ✅ Liste typischer Umschreibungen | `test/oberflaeche/umlaute_test.dart` |
+
 ## Was bewusst NICHT gebaut wurde — und warum
 
 | Funktion | Vorbild | Warum nicht |
 |---|---|---|
 | Sender Keys für Gruppen | Signal (seit 2021) | Sie sind eine Maßnahme für **Effizienz** in großen Gruppen, keine für Sicherheit — und haben sogar die schwächere Erholung nach einem Einbruch ins Gerät. Bei höchstens 20 Mitgliedern ist die Verteilung über die Zweiersitzungen (wie bei Session und SimpleX) die bessere Wahl. Der eigentliche Gewinn — ein Upload statt zwanzig — bräuchte außerdem einen Relay mit Mehrfachzustellung. |
 | Linkvorschau | Signal, WhatsApp | Die Vorschau lädt die Seite — also erfährt der fremde Server, dass und wann jemand den Link bekommen hat. Das widerspricht dem Grund, warum es BitDM gibt. |
-| Anzeigenamen/Spitznamen | alle | Die App sagt ausdrücklich „Namen gibt es nicht — auch nicht lokal“ (`noNames`). Das ist eine Produktentscheidung, keine Lücke. |
+| Profilnamen, die mitreisen | Signal, WhatsApp | Ein Name, der mit jeder Anfrage oder Nachricht hinausgeht, ist eine Angabe mehr über den Menschen hinter der Adresse. Bis Dezember 2026 hieß es hier auch „Namen gibt es nicht — auch nicht lokal“ (`noNames`). Das stimmt nicht mehr: Seit der vierten Runde gibt es Spitznamen, die nur auf dem eigenen Gerät liegen, nie gesendet und nicht mit den eigenen anderen Geräten abgeglichen werden (siehe oben). |
 | Anrufe (Sprache, Video) | Signal, Session, Threema | Braucht WebRTC und TURN-Server, die Metadaten sehen. Ein eigenes Vorhaben mit eigener Bedrohungsanalyse. |
-| Post-Quanten-Schlüsseltausch (PQXDH) | Signal, SimpleX | `libsignal_protocol_dart` 0.8.2 kennt kein Kyber. Hängt an der Bibliothek. |
+| Post-Quanten-Schlüsseltausch (PQXDH) | Signal, SimpleX | **Überholt, seit 2.0.0 gebaut:** libsignal mit PQXDH (X25519 und Kyber-1024), siehe `LIBSIGNAL-UMSTIEG.md`. Bis dahin stand hier, dass `libsignal_protocol_dart` 0.8.2 kein Kyber kennt. |
 | Keine dauerhafte Kennung | SimpleX | Bei BitDM IST die Adresse der Schlüssel — der Kern des Entwurfs. |
-| Storys, Sticker, Zahlungen | Signal | Kein Messenger-Kern; jede davon vergrößert die Angriffsfläche. |
+| Storys, Sticker | Signal | Kein Messenger-Kern; jede davon vergrößert die Angriffsfläche. Zahlungen standen bis 2.1.0 ebenfalls hier; seitdem gibt es Zahlungsanfragen im Chat und eine experimentelle, nicht auditierte Bitcoin-Wallet (siehe `CHANGELOG.md`). |
 | Gruppen über 20 | Signal (1000) | Ohne Sender-Keys kostet jede Nachricht einen Umschlag je Mitglied und Gerät; die Relay-Bremse (180 im Schub, 6/s) setzt die Grenze. Sender-Keys wären der Ausbau. |
 | Verborgene Chats | Threema | Nicht gebaut. Das Panik-Passwort deckt den Zwangsfall ab. |
 
@@ -116,8 +146,33 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
 - **Tipp-Anzeige:** braucht einen Relay mit flüchtigen Rahmen (ab dieser
   Fassung von `relay_server.py`). Gegen einen alten Relay sendet der Client
   keine, statt dass sie gepuffert werden und Telefone wecken.
-- **Sicherung:** Anhänge selbst sind nicht enthalten, nur ihre Anleitungen —
-  holbar, solange sie im Zwischenlager liegen (14 Tage).
+- **Sicherung:** Enthalten sind Kontakte samt Spitznamen, Gruppen (auch
+  verlassene, seit `stand` 2 im Dezember 2026), Nachrichten, Reaktionen,
+  Stimmen, die Anleitungen der Anhänge und auf Wunsch die Dateien bis 100 MB.
+  Ohne die Dateien sind Anhänge nur holbar, solange sie im Zwischenlager
+  liegen (14 Tage). Nie enthalten: Schlüssel und Sitzungen. Nicht enthalten:
+  Blockierliste, Verteilerlisten, Gruppen-Hinweiszeilen, die Liste der
+  Ausgetretenen. Eine ältere Sicherung bringt ältere Gruppenstände zurück; die
+  Mitglieder verwerfen Änderungen eines Admins, bis seine Fassung wieder höher
+  ist.
+- **Blockieren** wirkt nur auf diesem Gerät und löscht dort den Chat. Einen
+  Modus „blockieren, Chat behalten“ gibt es nicht; wer Belege braucht, meldet
+  vorher. Ältere Gruppennachrichten der Person bleiben sichtbar.
+- **Melden** geht nur für Einzelkontakte, nicht für Gruppen oder einzelne
+  Gruppenmitglieder, und läuft über das eigene Mailprogramm. Die Sperre am
+  Relay trifft nur diese Adresse auf diesem Relay; die App zeigt einer
+  gesperrten Adresse noch keinen eigenen Text.
+- **Einladungslinks:** Unter Android ab 12 öffnen https-Links erst nach
+  Freigabe in den App-Einstellungen (ohne autoVerify, damit Android bei der
+  Installation nicht bei bitdm.net nachfragt); `bitdm://` geht direkt. Unter
+  Linux fehlt die Anmeldung beim System (keine `.desktop`-Datei). Am PC startet
+  ein Link bei offener App eine zweite Instanz.
+- **Weiterleiten** geht an ein Ziel auf einmal; der Vermerk „Weitergeleitet“
+  ist nicht erzwingbar, ein veränderter Client kann ihn weglassen.
+- **Fotos und Teilen:** Mehrfachauswahl am PC noch eins pro Durchgang; Teilen
+  an BitDM nur unter Android und nur Text und Bilder.
+- **Bildschirmleser:** belegt ist nur, was die App an die Vorlesefunktion
+  weitergibt (Widget-Tests), nicht, wie es mit TalkBack oder NVDA klingt.
 - **Metadaten:** HEIC, Videos und Dokumente gehen unverändert hinaus — nur
   JPEG, PNG und WebP werden bereinigt.
 - **Themen:** vor dem Entsperren gilt Nocturne; das gewählte Thema liegt in der

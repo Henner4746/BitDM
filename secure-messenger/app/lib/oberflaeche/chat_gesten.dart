@@ -120,9 +120,11 @@ class _WischZumAntwortenState extends State<WischZumAntworten>
               child: ExcludeSemantics(
                 child: Opacity(
                   opacity: anteil,
-                  child: Text('↩',
-                      style: TextStyle(
-                          color: widget.pfeilFarbe, fontSize: 18, height: 1)),
+                  // Ein Symbol der App-eigenen Material-Schrift statt "↩":
+                  // das Zeichen fehlt den Ersatzschriften, und im Browser
+                  // holte die Engine es sonst bei jedem Layout nach
+                  // (test/oberflaeche/schriftzeichen_test.dart).
+                  child: Icon(Icons.reply, size: 18, color: widget.pfeilFarbe),
                 ),
               ),
             ),

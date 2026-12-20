@@ -9,12 +9,14 @@ website/
 ├─ vs.html         BitDM neben anderen Messengern (Vergleich)
 ├─ docs.html       Server selbst betreiben
 ├─ privacy.html    Datenschutzerklärung + Impressum   ← Play-Pflicht
+├─ terms.html      Nutzungsregeln, Meldeweg, Sperre am Relay   ← winget 2.12
+├─ add.html        Ziel der Einladungslinks bitdm.net/add#<ID> (noindex, nicht in der Sitemap)
 ├─ messenger-without-phone-number.html      Ratgeber: ohne Telefonnummer
 ├─ messaging-without-internet-bluetooth.html Ratgeber: ohne Internet, per Bluetooth
 ├─ anonymous-messenger-without-account.html Ratgeber: anonym, ohne Konto
 ├─ llms.txt        maschinenlesbare Kurzfassung für KI-Werkzeuge
 ├─ robots.txt      alles lesbar ausser /app/
-├─ sitemap.xml     alle Seiten oben + llms.txt, je mit .html
+├─ sitemap.xml     alle Seiten oben außer add.html, + llms.txt, je mit .html
 ├─ 1e0f…5274.txt   IndexNow-Schlüssel (öffentlich mit Absicht, siehe unten)
 ├─ favicon.ico     Seitenzeichen 16/32/48 px, favicon.svg dasselbe als Vektor
 ├─ bilder/bitdm-zeichen.svg  das volle Zeichen als Vektor (app/tool/symbol)
@@ -49,6 +51,38 @@ beiden Seiten eine leere Liste — das ist nachprüfbar, nicht behauptet.
 Eine Zusage in der Datenschutzerklärung, die der Server nicht einhält, wäre eine
 falsche Angabe gegenüber Google **und** gegenüber den Nutzern. Punkt 5 ist
 deshalb bereits umgesetzt und nachgewiesen; die Punkte 1 bis 4 stehen noch aus.
+
+## Bei jedem Release nachziehen
+
+- **Dateinamen, Größen und Version** der Downloads stehen in `index.html`
+  **und** in `add.html` (Abschnitt „Noch kein BitDM?“). Beide anfassen.
+- In der Linux-Karte von `index.html` steht der Dateiname
+  (`bitdm-linux-x64-<fassung>.tar.gz`) zusätzlich im Fließtext.
+- Der Satz „keine Benachrichtigungen“ in der Linux-Karte darf erst entfallen,
+  wenn die Benachrichtigungen unter Linux auf einem echten Rechner geprüft
+  sind (siehe `../docs/LINUX.md`).
+- Die Hilfe-Antworten der App zu Obtainium und F-Droid
+  (`app/lib/texte/hilfe.dart`) müssen zu `index.html` passen (Knopf „Zu
+  Obtainium hinzufügen“, Bereich `#download`).
+- Der Anker `#grenzen` („Was BitDM nicht kann“) ist ein Ziel aus der App
+  („Mehr erfahren“ im Einstieg und unter Über BitDM) und muss bleiben.
+
+## Einladungsseite `/add`
+
+`add.html` liest die ID nur aus `location.hash`; der Teil nach `#` geht nie an
+den Server. Gültig sind 56 Zeichen aus a–z und 2–7, Groß- und Kleinschreibung,
+Bindestriche und Leerzeichen zählen nicht. Knöpfe: „In BitDM öffnen“
+(`bitdm://add/<ID>`, der verlässliche Weg in die App, weil Android ab 12
+https-Links ohne autoVerify im Browser lässt), „ID kopieren“ und unter „Noch
+kein BitDM?“ die Downloads und „Im Browser öffnen“. Für die Web-App lieber
+`/app/#add=<ID>` als `?add=<ID>` verlinken, denn der Teil nach `#` geht nicht an
+den Server. Ein kleines Inline-Skript, kein externes Skript, nichts wird
+gesendet. Die Seite hat `noindex` und steht bewusst nicht in `sitemap.xml`;
+nginx liefert `/add` über `try_files $uri.html` aus.
+
+`terms.html` steht in der Sitemap. `deploy/indexnow.py` und der Such-Wächter
+lesen die Sitemap, die Seite muss also beim nächsten Einspielen der Website mit
+ausgeliefert werden.
 
 ## Cloudflare
 
@@ -291,12 +325,17 @@ Beide Sprachen liegen im HTML; umgeschaltet wird über ein Attribut auf `<html>`
 Der Text entsteht nicht erst durch ein Skript — wer Englisch liest, hat
 Deutsch einen Klick entfernt schon geladen.
 
-- **Startseite und Vergleich (`vs.html`) sind englisch zuerst** — die
-  Startseite seit 27.09.2026, der Vergleich seit 14.10.2026. `lang="en"`,
-  Titel, Beschreibung und Vorschaukarte sind englisch, auch für deutsche
-  Browser. Grund: Suchmaschinen und KI-Leser ordnen eine Seite nach diesen
-  Angaben einer Sprache zu; mit `lang="de"` war der Vergleich für die Suche
-  „BitDM vs Signal" eine deutsche Seite.
+- **Die Startseite folgt seit Dezember 2026 der Browsersprache**
+  (`navigator.language` beginnt mit `de` → Deutsch, sonst Englisch). Eine
+  gemerkte Wahl geht vor; die Erkennung selbst wird nicht gespeichert. Das
+  ersetzt die Regel vom 27.09.2026 („englisch zuerst, auch für deutsche
+  Browser“) für das, was Menschen sehen. Für Suchmaschinen bleibt das HTML
+  englisch: `lang="en"`, Titel, Beschreibung und Vorschaukarte.
+- **Der Vergleich (`vs.html`) ist englisch zuerst** (seit 14.10.2026),
+  `lang="en"`, Titel, Beschreibung und Vorschaukarte englisch, auch für
+  deutsche Browser. Grund: Suchmaschinen und KI-Leser ordnen eine Seite nach
+  diesen Angaben einer Sprache zu; mit `lang="de"` war der Vergleich für die
+  Suche „BitDM vs Signal" eine deutsche Seite.
 - **Die drei Ratgeber sind ebenfalls englisch zuerst** (seit 14.10.2026).
   Jeder beantwortet genau eine Suchfrage und hat deshalb einen sprechenden
   englischen Dateinamen. Die Antworten unter „Short answers“ stehen
@@ -304,6 +343,7 @@ Deutsch einen Klick entfernt schon geladen.
   Fakten nur aus dem Repository; was dort fehlt, steht auch hier nicht.
 - **`docs.html` und `privacy.html` sind deutsch zuerst** und folgen der
   Browsersprache — die Datenschutzerklärung ist ein deutscher Rechtstext.
+  `terms.html` und `add.html` folgen ebenfalls der Browsersprache.
 
 Die Wahl im Umschalter gilt seitenübergreifend (`localStorage` `bitdm-lang`)
 und schlägt jede Voreinstellung. Ein kleines Skript ganz oben im `<head>`

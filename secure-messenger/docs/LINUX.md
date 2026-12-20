@@ -380,6 +380,17 @@ einen Eintrag im Anwendungsmenue schon. Absichtlich nicht dazuerfunden, solange
 niemand ein Paket baut — eine `.desktop`-Datei, die auf einen Pfad zeigt, den
 kein Paket anlegt, ist eine Datei, die nur so aussieht, als waere sie fertig.
 
+**Fuer Einladungslinks** (`bitdm://add/<ID>`, seit dem Erstnutzer-Paket) gehoert
+in eine kuenftige `.desktop`-Datei `Exec=<pfad>/bitdm %u` und
+`MimeType=x-scheme-handler/bitdm;`, dazu einmal
+`xdg-mime default <datei>.desktop x-scheme-handler/bitdm`. Die
+`APPLICATION_ID` ist `com.bitdm.bitdm`. Die App liest den Link schon heute aus
+den Startargumenten (`main(List<String> args)`, nur ein Argument, das ein Link
+ist). Achtung: Es gibt am PC keinen Schutz gegen eine zweite Instanz. Ein
+Link bei schon offener App startet eine zweite BitDM auf derselben Datenbank;
+Abhilfe waere `GApplication` ohne `NON_UNIQUE` mit Weitergabe ueber
+`command-line`.
+
 ---
 
 ## Die verschluesselte Datenbank: woher sqlite3mc auf Linux kommt
@@ -531,23 +542,34 @@ Android-Vordergrunddienst mit dauerhafter Benachrichtigung
 (`EmpfangsDienst.kt`). Auf Linux gibt es das nicht. Die App empfaengt, solange
 sie offen ist, und sonst nicht.
 
-### Benachrichtigungen — heute nein, und das ist eine echte kleine Luecke
+### Benachrichtigungen — ja, seit dem Erstnutzer-Paket (Dezember 2026)
 
-`flutter_local_notifications_linux` 8.0.1 steckt in `pubspec.lock` und ist
-reines Dart ueber D-Bus. Es koennte also gehen. Es geht aber nicht, weil
-`lib/core/benachrichtigungen.dart:52-56` beim `initialize()` nur
+Bis 2.1.0 gab `lib/core/benachrichtigungen.dart` beim `initialize()` nur
+`AndroidInitializationSettings` mit. Der Aufruf landete im `catch`, `_bereit`
+blieb `false`, und die App lief ohne Benachrichtigungen. Jetzt richtet sie
+zusaetzlich `LinuxInitializationSettings` ein; die Meldung geht ueber
+`flutter_local_notifications_linux` (reines Dart) per D-Bus an den
+Benachrichtigungsdienst des Desktops.
 
-```dart
-InitializationSettings(
-  android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-)
-```
-
-uebergibt — ohne `linux:`-Eintrag. Der Aufruf landet im `catch` daneben,
-`_bereit` bleibt `false`, und die App startet einfach ohne Benachrichtigungen.
-Kein Absturz, aber auch kein Hinweis auf eine neue Nachricht. Das liesse sich
-mit einer `LinuxInitializationSettings` beheben, im Unterschied zu allem
-anderen in diesem Abschnitt.
+- **Gleicher neutraler Text wie auf Android:** Titel „BitDM“, nur „Neue
+  Nachricht“ bzw. „N neue Nachrichten“. Kein Absender, kein Inhalt, keine
+  Knoepfe.
+- **Wann:** sobald das BitDM-Fenster den Fokus verliert (`inactive` gilt am PC
+  als Fokusverlust, `AppState.fensterFokus`), nicht erst nach dem Verkleinern.
+  Eine Nachricht in der offenen Unterhaltung gilt erst als gelesen
+  (Lesebestaetigung), wenn das Fenster den Fokus wieder hat.
+- **Ein Klick holt das Fenster nicht nach vorn.** Ohne neue Abhaengigkeit
+  oder Aenderung am Startprogramm gibt es dafuer keinen Weg; die
+  Standardaktion heisst deshalb „BitDM“, nicht „Oeffnen“.
+- **Sperrbildschirm:** Linux kennt kein „auf dem Sperrbildschirm verbergen“ je
+  Meldung wie Android. Ob sie dort erscheint, entscheidet der Desktop; der
+  Text verraet nur, dass etwas da ist.
+- Die Warnung vor einer Fernloeschung ist `critical` und laeuft nicht ab.
+- **Ungeprueft auf einem echten Desktop.** Belegt ist der Dart-Teil
+  (`test/core/pc_benachrichtigungen_test.dart`,
+  `test/core/pc_fenster_fokus_test.dart`). Erst nach einer Pruefung auf einem
+  echten Rechner darf der Satz „keine Benachrichtigungen“ in der Linux-Karte
+  der Webseite entfallen.
 
 ### Anhaenge — aussuchen und oeffnen ja (seit 2.0.0)
 
@@ -602,6 +624,15 @@ Scan-Knopf steht deshalb hinter `_nurAufAndroid` (`if (_nurAufAndroid)
 smallBtn(t('scan'), _scanneQr)` im Kontaktbildschirm).
 Adressen werden auf Linux getippt oder eingefuegt; sie sind 56 Zeichen lang und
 tragen eine 3-Byte-Pruefsumme, ein Tippfehler faellt also auf.
+
+Seit dem Erstnutzer-Paket (Dezember 2026) gibt es dafuer zwei Wege ohne
+Kamera: **„QR-Bild oeffnen“** liest einen QR-Code aus einem Bild (PNG oder JPG
+bis 20 MB, etwa ein Bildschirmfoto vom Telefon des anderen;
+`lib/core/qr_aus_bild.dart`, Engine-Decoder plus `zxing2`), und
+**„Einfuegen“** erkennt neben der rohen ID auch Einladungslinks
+(`https://bitdm.net/add#…`, `bitdm://add/…`) und ganze Einladungstexte
+(`lib/core/id_finden.dart`). Ein Bild aus der Zwischenablage geht nicht:
+Flutters Clipboard kennt nur Text.
 
 ### Screenshot-Sperre — ohne Wirkung, und sie sagt es
 
@@ -660,8 +691,8 @@ Damit der naechste nicht dasselbe zweimal herausfindet:
 
 Und zwei Punkte, die nicht in diesem Dokument fehlen, sondern in der App:
 
-* `benachrichtigungen.dart` uebergibt keine `LinuxInitializationSettings`. Das
-  ist die einzige der Linux-Luecken oben, die sich mit wenigen Zeilen schliessen
-  laesst.
+* ~~`benachrichtigungen.dart` uebergibt keine `LinuxInitializationSettings`.~~
+  Erledigt im Erstnutzer-Paket (Dezember 2026), siehe „Benachrichtigungen“
+  oben; offen ist nur die Pruefung auf einem echten Desktop.
 * Ob `unifiedpush_linux` 1.0.0 ueberhaupt traegt, ist ungeprueft. Solange es
   ungeprueft ist, gehoert Push auf Linux hinter die Weiche, wo es heute steht.

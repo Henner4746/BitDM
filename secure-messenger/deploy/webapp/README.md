@@ -84,6 +84,17 @@ Cloudflare vorher schon zwischengespeichert hatte, bleibt bis zum Ablauf dort
 Ohne den types-Block kommt `sqlite3mc.wasm` als `application/octet-stream`,
 und `WebAssembly.instantiateStreaming` verweigert es.
 
+**Die CSP erlaubt keine Inline-Skripte** (`script-src 'self'`, ohne
+`'unsafe-inline'`). Deshalb kommt der Ladebildschirm in `app/web/index.html`
+(seit Dezember 2026, BitDM-Farben `#0b0c12`) **ohne Skript** aus, nur mit
+HTML und CSS; Inline-Stile erlaubt `style-src 'unsafe-inline'`. Wer dort
+später etwas mit Skript ergänzt, muss es als eigene Datei ausliefern, sonst
+blockiert der Browser es still. Der Hinweis „Zum Home-Bildschirm hinzufügen“
+für Safari auf dem iPhone merkt sich das Schließen nur in `localStorage`,
+nichts geht übers Netz. Einladungslinks erreichen die Web-App als
+`/app/#add=<ID>` (auch `?add=<ID>` und `#/?add=<ID>`); der Teil nach `#` geht
+nicht an den Server.
+
 ## nginx: relay.bitdm.net (CORS)
 
 `relay_server.py` schickt keine CORS-Kopfzeilen und soll es auch nicht: die
