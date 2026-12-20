@@ -930,6 +930,13 @@ class AppPreferences {
   /// Alle wie viele Minuten das Thema von allein weiterwandert. 0 = nie.
   final int themaWandern;
 
+  /// Schriftgroesse der App: 'normal', 'gross' oder 'sehrgross'. Kommt zu der
+  /// des Systems HINZU (siehe lib/oberflaeche/lesbar.dart).
+  final String schriftGroesse;
+
+  /// "Hoher Kontrast": kraeftigere Schrift und Linien, kein Grau auf Grau.
+  final bool hoherKontrast;
+
   /// Die gewaehlte Sprache ('en', 'de') oder null = die des Systems.
   final String? sprache;
 
@@ -966,6 +973,8 @@ class AppPreferences {
   const AppPreferences({
     this.thema = 'nocturne',
     this.themaWandern = 0,
+    this.schriftGroesse = 'normal',
+    this.hoherKontrast = false,
     this.sprache,
     this.entschluesseln = true,
     this.tor = false,
@@ -989,6 +998,8 @@ class AppPreferences {
   AppPreferences copyWith({
     String? thema,
     int? themaWandern,
+    String? schriftGroesse,
+    bool? hoherKontrast,
     String? sprache,
     bool? entschluesseln,
     bool? tor,
@@ -1013,6 +1024,8 @@ class AppPreferences {
       AppPreferences(
         thema: thema ?? this.thema,
         themaWandern: themaWandern ?? this.themaWandern,
+        schriftGroesse: schriftGroesse ?? this.schriftGroesse,
+        hoherKontrast: hoherKontrast ?? this.hoherKontrast,
         sprache: sprache ?? this.sprache,
         entschluesseln: entschluesseln ?? this.entschluesseln,
         tor: tor ?? this.tor,

@@ -53,6 +53,7 @@ import '../fido_probe_screen.dart';
 import '../qr_scan_screen.dart';
 import 'app_thema.dart';
 import 'einbrennschutz.dart';
+import 'lesbar.dart';
 
 part 'home/bedienbar.dart';
 part 'home/rahmen.dart';
@@ -143,6 +144,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   bool _themaGewaehlt = false;
 
   int? _gemeldetesWandern;
+
+  /// Die zuletzt angehobene Palette (siehe lib/oberflaeche/lesbar.dart), damit
+  /// die vielen Zugriffe auf [p] pro Bild nicht jedes Mal rechnen.
+  Pal? _lesbarVon;
+  bool _lesbarHoch = false;
+  Pal? _lesbarErgebnis;
 
   // ── Felder von home/zugriff.dart
 

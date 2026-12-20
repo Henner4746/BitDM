@@ -87,6 +87,26 @@ extension _Einstellungen on _HomeState {
                   st.einstellungen.copyWith(themaWandern: int.parse(v)))),
         ])),
         const SizedBox(height: 3),
+        // LESBARKEIT: Schriftgroesse und hoher Kontrast, siehe lesbar.dart.
+        settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          settingHead(t('barrierefreiheit_darstellung.schrift_titel'),
+              t('barrierefreiheit_darstellung.schrift_hinweis')),
+          const SizedBox(height: 8),
+          segmented(schriftStufen, [
+            t('barrierefreiheit_darstellung.schrift_normal'),
+            t('barrierefreiheit_darstellung.schrift_gross'),
+            t('barrierefreiheit_darstellung.schrift_sehrgross'),
+          ], st.einstellungen.schriftGroesse,
+              (v) => st.setzeEinstellungen(st.einstellungen.copyWith(schriftGroesse: v))),
+        ])),
+        const SizedBox(height: 3),
+        toggleRow(
+            t('barrierefreiheit_darstellung.kontrast_titel'),
+            t('barrierefreiheit_darstellung.kontrast_hinweis'),
+            st.einstellungen.hoherKontrast,
+            () => st.setzeEinstellungen(st.einstellungen.copyWith(
+                hoherKontrast: !st.einstellungen.hoherKontrast))),
+        const SizedBox(height: 3),
         toggleRow(t('quietHours'), t('quietHoursSub'), st.einstellungen.ruheAn,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(ruheAn: !st.einstellungen.ruheAn))),
         if (st.einstellungen.ruheAn)
