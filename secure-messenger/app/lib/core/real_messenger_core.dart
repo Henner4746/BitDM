@@ -4414,6 +4414,21 @@ class RealMessengerCore implements MessengerCore {
         angeheftet: angeheftet, archiviert: archiviert, stumm: stumm));
   }
 
+  @override
+  Future<void> setzeSpitzname(String contactId, String? name) async {
+    // EINE GRUPPE HAT KEINEN SPITZNAMEN. Ihr Name gehoert allen Mitgliedern
+    // und geht deshalb hinaus (benenneGruppe) — das Gegenteil von dem, was
+    // hier versprochen wird.
+    if (_istGruppe(contactId)) throw UnknownContactException(contactId);
+    final k = _fordereKontakt(contactId);
+    // NUR DIE ABLAGE. Kein Ausgang, kein Spiegel, kein Ereignis an den
+    // Nahbereich: der Funk sieht Adressen, keine Namen (siehe
+    // _richteNaheEin, "Ein geaenderter Anzeigename ... aendert am Funk
+    // nichts").
+    _chats!.speichereKontakt(
+        k.copyWith(displayName: Spitzname.bereinigt(name)));
+  }
+
   /// Schickt eine Steuernachricht, die nicht verloren gehen darf.
   ///
   /// ERST IN DEN AUSGANG, DANN SENDEN — dieselbe Reihenfolge wie bei einer

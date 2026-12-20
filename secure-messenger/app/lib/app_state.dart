@@ -2576,6 +2576,19 @@ class AppState extends ChangeNotifier {
     await _ladeKontakteNeu();
   }
 
+  /// Der Spitzname, den der Mensch [adresse] gegeben hat, oder null.
+  ///
+  /// Nur auf diesem Geraet (siehe core/spitzname.dart). Nie in Text, der
+  /// hinausgeht — Erwaehnungen bleiben bei der Kurz-ID ([erwaehnungVon]).
+  String? spitznameVon(String adresse) =>
+      kontakte.where((k) => k.id == adresse).firstOrNull?.displayName;
+
+  /// Setzt den Spitznamen, oder nimmt ihn weg ([name] null oder leer).
+  Future<void> setzeSpitzname(String adresse, String? name) async {
+    await core.setzeSpitzname(adresse, name);
+    await _ladeKontakteNeu();
+  }
+
   /// Was die letzte Suche gefunden hat. Leer, solange nicht gesucht wird.
   List<Message> suchTreffer = const [];
   String suchText = '';
