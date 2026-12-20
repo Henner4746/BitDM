@@ -38,7 +38,8 @@ import 'package:flutter/services.dart';
 /// Wie oft im Hintergrund nach Nachrichten gesehen wird.
 enum EmpfangsTakt {
   /// Nur beim Oeffnen der App. Kein Dienst, keine Benachrichtigung, kein
-  /// Akkuverbrauch. Ab Werk eingestellt.
+  /// Akkuverbrauch. Nicht der Standard: ab Werk gilt [viertelstunde] (siehe
+  /// KeyVault.empfangsTaktAbWerk); "aus" gibt es nur, wenn jemand es waehlt.
   aus(0),
 
   /// Dauerhaft verbunden. Nachrichten kommen in dem Moment an, in dem sie
@@ -85,6 +86,22 @@ enum EmpfangsTakt {
 
   Duration get abstand => Duration(minutes: minuten < 0 ? 0 : minuten);
 }
+
+/// Ob beim Waehlen der Sperrfrist [sekunden] gewarnt werden muss: "sofort"
+/// (0) sperrt beim Weglegen, und gesperrt kann die App im Hintergrund nichts
+/// empfangen (siehe oben, "Die harte Einschraenkung"). Gewarnt wird nur, wenn
+/// es etwas zu verlieren gibt — mit Sperre und eingeschaltetem Empfang.
+bool sofortSperreWarnen({
+  required EmpfangsTakt takt,
+  required int sekunden,
+  required bool hatFaktor,
+}) =>
+    hatFaktor && sekunden == 0 && takt.an;
+
+/// Ob der Hinweis auf die Akku-Optimierung des Herstellers erscheint: nur
+/// auf Android, und nur wenn Empfang im Hintergrund gewuenscht ist.
+bool akkuHinweisZeigen({required EmpfangsTakt takt, required bool android}) =>
+    android && takt.an;
 
 /// Der Vordergrunddienst auf der Android-Seite.
 class EmpfangsDienst {

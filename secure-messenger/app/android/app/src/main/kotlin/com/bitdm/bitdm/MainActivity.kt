@@ -303,6 +303,28 @@ class MainActivity : FlutterFragmentActivity() {
                             ergebnis.success(true)
                         }
                     }
+                    // Die Akku-Einstellungen fuer BitDM. Hersteller (Xiaomi,
+                    // Samsung u. a.) beenden Apps im Hintergrund; erlauben kann
+                    // das nur der Mensch dort. Kein Berechtigungseintrag noetig:
+                    // die Liste der Akku-Optimierung oeffnet sich ohne, und der
+                    // Zweitweg ist die Seite "App-Info".
+                    "oeffneAkkuEinstellungen" -> {
+                        val ok = try {
+                            startActivity(Intent(
+                                android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                            true
+                        } catch (e: Exception) {
+                            try {
+                                startActivity(Intent(
+                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    android.net.Uri.parse("package:$packageName")))
+                                true
+                            } catch (e2: Exception) {
+                                false
+                            }
+                        }
+                        ergebnis.success(ok)
+                    }
                     else -> ergebnis.notImplemented()
                 }
             }

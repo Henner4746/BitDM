@@ -197,6 +197,32 @@ extension _Einstellungen on _HomeState {
               const SizedBox(height: 10),
               _hinweisKasten(t('bgUntilLock'), warnend: false),
             ],
+
+            // AKKU-OPTIMIERUNG DER HERSTELLER (nur Android): Xiaomi, Samsung
+            // u. a. beenden Apps im Hintergrund, auch mit Dienst. Das kann die
+            // App nicht abstellen — nur der Mensch in den Systemeinstellungen.
+            if (akkuHinweisZeigen(takt: st.empfangsTakt, android: _nurAufAndroid)) ...[
+              const SizedBox(height: 10),
+              Container(
+                key: const ValueKey('akku-hinweis'),
+                width: double.infinity,
+                padding: const EdgeInsets.all(Masse.innen),
+                decoration: BoxDecoration(
+                    color: p.surf2,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: p.line)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t('empfang_hinweise.akkuTitel'),
+                      style: mono(size: 11.5, weight: FontWeight.w600, color: p.ink, height: 1.5)),
+                  const SizedBox(height: 4),
+                  Text(t('empfang_hinweise.akkuText'),
+                      style: mono(size: 11.5, color: p.muted, height: 1.5)),
+                  const SizedBox(height: 8),
+                  _kleinerKnopf(t('empfang_hinweise.akkuOeffnen'),
+                      () => FremdeApp.oeffneAkkuEinstellungen()),
+                ]),
+              ),
+            ],
           ])),
         ],
 
@@ -502,7 +528,7 @@ extension _Einstellungen on _HomeState {
         const SizedBox(height: 11),
         h2(t('pushGuideTitle'), size: 20),
         const SizedBox(height: 8),
-        Text(t('pushGuideIntro'),
+        Text(t('empfang_hinweise.pushKurz'),
             style: mono(size: 12, color: p.muted, height: 1.55)),
         const SizedBox(height: 16),
 
