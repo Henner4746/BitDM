@@ -40,7 +40,7 @@ extension _Hilfe on _HomeState {
                 Text(t('hilfe.zeileSub'), style: mono(size: 11, color: p.dim)),
               ]),
             ),
-            Text('›', style: TextStyle(fontSize: 18, color: p.dim)),
+            ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
           ]),
         ),
       );
@@ -60,8 +60,11 @@ extension _Hilfe on _HomeState {
                       style: TextStyle(fontSize: 13.5, color: p.ink)),
                 ),
                 const SizedBox(width: 8),
-                Text(offen ? '⌄' : '›',
-                    style: TextStyle(fontSize: 18, color: p.dim)),
+                // Das Zeichen sagt nur "auf/zu"; vorgelesen wird es nicht.
+                ExcludeSemantics(
+                  child: Text(offen ? '⌄' : '›',
+                      style: TextStyle(fontSize: 18, color: p.dim)),
+                ),
               ]),
               if (offen) ...[
                 const SizedBox(height: 8),
@@ -105,7 +108,7 @@ extension _Hilfe on _HomeState {
                       style: TextStyle(fontSize: 13.5, color: p.ink)),
                 ),
                 const SizedBox(width: 8),
-                Text('›', style: TextStyle(fontSize: 18, color: p.dim)),
+                ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
               ]),
             ),
           ),

@@ -456,7 +456,7 @@ extension _Identitaet on _HomeState {
                     Text(t('nutzungsregeln.zeileSub'), style: mono(size: 11, color: p.dim, height: 1.4)),
                   ]),
                 ),
-                Text('›', style: TextStyle(fontSize: 18, color: p.dim)),
+                ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
               ]),
             ),
           ),
