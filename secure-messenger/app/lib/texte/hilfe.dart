@@ -11,6 +11,9 @@
 //   * Grenzen: README "What it protects" und "Known gaps", docs/FUNKTIONSVERGLEICH.md.
 //   * Updates: README "Android" (Obtainium, eigene F-Droid-Quelle).
 //   * Tastenkuerzel: oberflaeche/home/tastatur.dart und unterhaltung.dart.
+//   * Jemanden finden: texte/freund_einladen.dart ("Freund einladen" auf
+//     "Meine ID"), texte/qr_am_pc.dart ("QR-Bild öffnen"), einladungslink.dart
+//     (der Link fuellt nur das Feld, gesendet wird erst mit "Anfrage senden").
 // Aendert sich eine dieser Stellen, muss die Antwort hier mit.
 const Map<String, Map<String, String>> texteHilfe = {
   'en': <String, String>{
@@ -40,9 +43,11 @@ const Map<String, Map<String, String>> texteHilfe = {
     'hilfe.finden.antwort':
         'BitDM has no phone book and no search. There is no number and no '
         'name, only the ID. Your own ID is under "My ID" (bottom bar), also '
-        'as a QR code, ready to share or copy.\n\n'
+        'as a QR code, ready to share or copy. "Invite a friend" there passes '
+        'on a link that opens BitDM with your ID already filled in.\n\n'
         'To add someone: in the chat list tap + at the top, then scan their QR '
-        'code or paste their ID, and send the request. The safest way to '
+        'code or paste their ID or invite link (on the PC and in the browser: "Open QR image"), '
+        'and send the request. Nothing is added before you do. The safest way to '
         'swap IDs is in person or by QR code. The chat opens as soon as the '
         'other person accepts.',
 
@@ -194,10 +199,14 @@ const Map<String, Map<String, String>> texteHilfe = {
     'hilfe.finden.antwort':
         'BitDM hat kein Telefonbuch und keine Suche. Es gibt keine Nummer und '
         'keinen Namen, nur die ID. Deine eigene ID findest du unten unter '
-        '„Meine ID“, auch als QR-Code, zum Teilen oder Kopieren.\n\n'
+        '„Meine ID“, auch als QR-Code, zum Teilen oder Kopieren. „Freund '
+        'einladen“ gibt dort einen Link weiter, der BitDM mit deiner ID im '
+        'Feld öffnet.\n\n'
         'Zum Hinzufügen tippst du in der Chatliste oben auf +, scannst den '
-        'QR-Code der anderen Person oder fügst ihre ID ein und sendest die '
-        'Anfrage. Am sichersten tauscht ihr die ID persönlich oder per '
+        'QR-Code der anderen Person oder fügst ihre ID oder ihren '
+        'Einladungslink ein (am PC und im Browser: „QR-Bild öffnen“) und sendest die '
+        'Anfrage. Vorher wird niemand hinzugefügt. Am sichersten tauscht ihr '
+        'die ID persönlich oder per '
         'QR-Code aus. Der Chat öffnet sich, sobald die andere Person '
         'annimmt.',
 

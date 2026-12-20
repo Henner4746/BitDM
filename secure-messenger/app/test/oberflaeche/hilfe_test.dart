@@ -114,6 +114,17 @@ void main() {
       }
     });
 
+    test('Jemanden finden nennt Einladungslink und QR-Bild so, wie die Knoepfe heissen', () {
+      // Die Knoepfe kommen aus den Paketen freund_einladen und qr_am_pc.
+      for (final sprache in ['en', 'de']) {
+        final a = textFuer(sprache, 'hilfe.finden.antwort');
+        for (final schluessel in ['freund_einladen.knopf', 'qr_am_pc.bildOeffnen', 'myId']) {
+          expect(a, contains(textFuer(sprache, schluessel)),
+              reason: '$sprache: "$schluessel" heisst jetzt anders');
+        }
+      }
+    });
+
     test('Updates: Obtainium und die eigene F-Droid-Quelle stehen drin', () {
       for (final sprache in ['en', 'de']) {
         final a = textFuer(sprache, 'hilfe.updates.antwort');
