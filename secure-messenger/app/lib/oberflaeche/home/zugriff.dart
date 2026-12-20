@@ -162,6 +162,30 @@ extension _Zugriff on _HomeState {
   /// Stellt um, wann die App sich von selbst wieder abschliesst.
   Future<void> _setzeSperrfrist(int sekunden) async {
     if (sekunden == st.sperrfristAlsZahl) return;
+    // "Sofort" nimmt dem Hintergrundempfang den Boden — einmal deutlich
+    // sagen, bevor es gilt. Vor der Anmeldung, damit Abbrechen nichts kostet.
+    if (sofortSperreWarnen(
+        takt: st.empfangsTakt, sekunden: sekunden, hatFaktor: st.faktoren.isNotEmpty)) {
+      final trotzdem = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          key: const ValueKey('sofort-warnung'),
+          title: Text(t('empfang_hinweise.sofortTitel')),
+          content: Text(t('empfang_hinweise.sofortText'),
+              style: mono(size: 12, color: p.muted, height: 1.5)),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(t('empfang_hinweise.sofortAbbrechen'))),
+            TextButton(
+                key: const ValueKey('sofort-trotzdem'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(t('empfang_hinweise.sofortTrotzdem'))),
+          ],
+        ),
+      );
+      if (trotzdem != true || !mounted) return;
+    }
     // Eine laengere Frist ist eine schwaechere Sperre — erst ausweisen.
     if (!await frischBestaetigt()) return;
     try {

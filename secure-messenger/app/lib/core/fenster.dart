@@ -65,6 +65,16 @@ class FremdeApp {
       return false;
     }
   }
+
+  /// Oeffnet die Akku-Einstellungen des Systems fuer BitDM (Android). Wo das
+  /// nicht geht, false — der Hinweistext bleibt dann ohne Knopf-Wirkung.
+  static Future<bool> oeffneAkkuEinstellungen() async {
+    try {
+      return await _kanal.invokeMethod<bool>('oeffneAkkuEinstellungen') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }
 
 /// Die Akzentfarbe des Systems (Material You, ab Android 12), oder null.
