@@ -82,6 +82,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
   }
 
+  /// Holt "Remove contact" ins Bild, dann erst tippen.
+  ///
+  /// Das Blatt scrollt (sheetCard). Seit "Melden" und "Blockieren" darin
+  /// stehen, liegt der Knopf im 800x600-Testfenster unter dem Rand.
+  Future<void> tippeEntfernen(WidgetTester tester) async {
+    await tester.ensureVisible(textEgalWie('Remove contact'));
+    await tester.pump();
+    await tester.tap(textEgalWie('Remove contact'));
+  }
+
   /// Oeffnet das Blatt ueber den Kontaktnamen in der Kopfzeile.
   Future<void> oeffneBlatt(WidgetTester tester) async {
     // UEBER "DETAILS" UND NICHT UEBER DIE ADRESSE.
@@ -105,7 +115,7 @@ void main() {
     expect(textEgalWie('Remove contact'), findsOneWidget,
         reason: 'DAS IST DIE GANZE LUECKE: es gab keinen Weg dorthin');
 
-    await tester.tap(textEgalWie('Remove contact'));
+    await tippeEntfernen(tester);
     await tester.pump(const Duration(milliseconds: 400));
 
     // Die Rueckfrage muss kommen — Entfernen nimmt den Verlauf mit.
@@ -126,7 +136,7 @@ void main() {
     final vorher = st.kontakte.length;
 
     await oeffneBlatt(tester);
-    await tester.tap(textEgalWie('Remove contact'));
+    await tippeEntfernen(tester);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(textEgalWie('Cancel'));
     await tester.pump(const Duration(milliseconds: 600));
