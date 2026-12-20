@@ -43,6 +43,8 @@ class MainActivity : FlutterFragmentActivity() {
     private var nahfunk: NahfunkKanal? = null
     private var sprache: SprachKanal? = null
     private val usbKanal by lazy { UsbHidKanal(applicationContext) }
+    // Einladungslinks (bitdm://add/<ID>), siehe EinladungsKanal.kt.
+    private val einladung = EinladungsKanal()
 
     /**
      * Die Antwort des Dateiwaehlers.
@@ -119,6 +121,20 @@ class MainActivity : FlutterFragmentActivity() {
         // sie danach ab; die andere Richtung liesse sich nicht nachholen.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         super.onCreate(savedInstanceState)
+        // Der Einladungslink, mit dem die App gestartet wurde. NUR beim
+        // ersten Aufbau: baut Android die Activity neu auf, traegt sie noch
+        // den alten Intent, und der Link ist laengst angekommen.
+        if (savedInstanceState == null) einladung.nimm(intent)
+    }
+
+    /**
+     * Ein Einladungslink, waehrend die App schon laeuft (launchMode singleTop:
+     * dieselbe Activity bekommt den neuen Intent).
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        einladung.nimm(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -167,6 +183,10 @@ class MainActivity : FlutterFragmentActivity() {
         dateiKanal = DateiKanal(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DateiKanal.KANAL)
             .setMethodCallHandler(dateiKanal)
+
+        // Einladungslinks. Dart holt den Link vom Start selbst ab ("holeLink"),
+        // auch wenn er schon in onCreate kam, bevor es diesen Kanal gab.
+        einladung.verbinde(flutterEngine.dartExecutor.binaryMessenger)
 
         // Die zwoelf Woerter in die Zwischenablage: als sensibel markiert und
         // nach einer Frist wieder geleert, auch wenn die App dann im

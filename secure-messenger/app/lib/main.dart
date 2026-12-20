@@ -15,6 +15,7 @@ import 'core/lock/vault_store.dart';
 import 'core/secret_store.dart';
 import 'core/browser/browser_zugang.dart';
 import 'core/benachrichtigungen.dart';
+import 'core/einladung_eingang.dart';
 import 'core/empfang.dart';
 import 'core/push.dart';
 import 'themen.dart';
@@ -67,8 +68,18 @@ Uri? get relayTorUri => relayOnion.isNotEmpty
 /// Laeuft die App als Android-App (nicht im Browser auf einem Telefon)?
 bool get _aufAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-Future<void> main() async {
+/// [args] sind die Startargumente am Rechner. Gelesen wird daraus nur ein
+/// Einladungslink (`bitdm://add/<ID>`, siehe core/einladung_eingang.dart);
+/// unter Android und im Browser ist die Liste leer.
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // EINLADUNGSLINKS VOM START. Im Browser aus der Adresse (/app/#add=<ID>),
+  // am Rechner aus den Startargumenten. Android bringt seinen Link selbst
+  // ueber den Kanal (Home). Die ID wartet nur im Arbeitsspeicher, bis die
+  // App offen ist, und fuellt dann "Kontakt hinzufuegen" vor — mehr nicht.
+  final einladungen = Einladungseingang()
+    ..nimmId(kIsWeb ? idAusWebAdresse(Uri.base) : idAusStartargumenten(args));
 
   // Ein Verzeichnis, das dem Betriebssystem gehoert und nicht in Sicherungen
   // oder in den Dateimanager wandert.
@@ -194,13 +205,16 @@ Future<void> main() async {
     unawaited(zustand.push!.starte());
   }
 
-  runApp(BitApp(state: zustand));
+  runApp(BitApp(state: zustand, einladungen: einladungen));
 }
 
 class BitApp extends StatelessWidget {
-  const BitApp({super.key, required this.state});
+  const BitApp({super.key, required this.state, this.einladungen});
 
   final AppState state;
+
+  /// Wo ein Einladungslink vom Start wartet (siehe main).
+  final Einladungseingang? einladungen;
 
   @override
   Widget build(BuildContext context) {
@@ -211,7 +225,7 @@ class BitApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: bitThema(thema.pal,
             dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),
-        home: Home(state: state),
+        home: Home(state: state, einladungen: einladungen),
       ),
     );
   }

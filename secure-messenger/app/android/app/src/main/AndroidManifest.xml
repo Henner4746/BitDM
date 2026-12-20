@@ -183,6 +183,47 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- ═══════════════════════════════════ EINLADUNGSLINKS (12/2026)
+                 Ein Link oeffnet "Kontakt hinzufuegen" mit der ID im Feld.
+                 Hinzugefuegt wird NIE von selbst, erst mit "Anfrage senden".
+                 Weitergereicht wird in EinladungsKanal.kt, gedeutet in
+                 lib/core/einladung.dart.
+
+                 bitdm://add/<ID>: das eigene Schema, oeffnet die App direkt. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="bitdm" android:host="add"/>
+            </intent-filter>
+            <!-- https://bitdm.net/add#<ID>, BEWUSST OHNE autoVerify.
+
+                 Mit autoVerify fragt Android bei der Installation selbst bei
+                 bitdm.net nach (/.well-known/assetlinks.json) — eine Anfrage,
+                 die verraet, dass auf diesem Geraet gerade BitDM installiert
+                 wurde. Und die Datei muesste den Signaturschluessel jeder
+                 Fassung kennen (eigener Bau, F-Droid). Ohne autoVerify oeffnet
+                 Android 12 und neuer den Link im Browser, solange der Nutzer
+                 ihn nicht selbst unter "Standardmaessig oeffnen" fuer BitDM
+                 freigibt; darunter fragt Android. Der sichere Weg in die App
+                 ist deshalb bitdm://add/ oben. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="bitdm.net"/>
+                <data android:host="www.bitdm.net"/>
+                <data android:path="/add"/>
+                <data android:path="/add/"/>
+            </intent-filter>
+            <!-- Flutters eigene Deep-Link-Weiche AUS. Sie ist seit Flutter
+                 3.27 an und schoebe jeden Link als Weg in den Navigator — den
+                 BitDM nicht benutzt (die Bildschirme wechseln ueber eine
+                 Variable). Ein unbekannter Weg endet dort in einem Fehler. -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false"/>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

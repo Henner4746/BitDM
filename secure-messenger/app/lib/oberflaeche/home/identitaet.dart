@@ -212,6 +212,9 @@ extension _Identitaet on _HomeState {
                     const SizedBox(height: 12),
                     webHinweis(t('webOnboard')),
                   ],
+                  // Ein Einladungslink wartet, bis BitDM eingerichtet ist
+                  // (home/einladungslink.dart).
+                  ..._einladungWartet('einladungslink_app.wartetEinrichtung'),
                   // Gerade abgemeldet (geraete_seite.dart): warum die App
                   // aussieht wie frisch installiert, und wie es zurueckgeht.
                   if (st.abgemeldetHinweis) ...[

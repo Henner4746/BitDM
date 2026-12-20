@@ -83,6 +83,26 @@ Source: "..\build\windows\x64\runner\Release\*";          DestDir: "{app}"; \
 Name: "{group}\{#Name}";           Filename: "{app}\{#ExeName}"
 Name: "{autodesktop}\{#Name}";     Filename: "{app}\{#ExeName}"; Tasks: desktopicon
 
+[Registry]
+; EINLADUNGSLINKS (Dezember 2026): bitdm://add/<ID> startet BitDM mit dem Link
+; als Startargument, und die App oeffnet "Kontakt hinzufuegen" mit der ID im
+; Feld (lib/core/einladung_eingang.dart). Hinzugefuegt wird nie von selbst.
+;
+; HKA ist ohne Adminrechte HKCU, mit ihnen HKLM — passend zu
+; PrivilegesRequired=lowest oben. uninsdeletekey nimmt den ganzen Schluessel
+; beim Deinstallieren wieder mit; ein Link liefe sonst ins Leere.
+;
+; "%1" IN ANFUEHRUNGSZEICHEN: der Link ist ein einziges Argument. Die App liest
+; aus den Argumenten nur einen Einladungslink und sonst nichts.
+Root: HKA; Subkey: "Software\Classes\bitdm"; ValueType: string; ValueName: ""; \
+  ValueData: "URL:BitDM"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\bitdm"; ValueType: string; \
+  ValueName: "URL Protocol"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\bitdm\DefaultIcon"; ValueType: string; \
+  ValueName: ""; ValueData: """{app}\{#ExeName}"",0"
+Root: HKA; Subkey: "Software\Classes\bitdm\shell\open\command"; \
+  ValueType: string; ValueName: ""; ValueData: """{app}\{#ExeName}"" ""%1"""
+
 [Run]
 Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#Name}}"; \
   Flags: nowait postinstall skipifsilent

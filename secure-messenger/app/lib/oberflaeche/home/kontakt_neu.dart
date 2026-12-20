@@ -121,6 +121,9 @@ extension _KontaktNeu on _HomeState {
           if (_nurAufAndroid) const SizedBox(width: 8),
           if (_nurAufAndroid) smallBtn(t('scan'), _scanneQr),
         ]),
+        // Kam die ID aus einem Einladungslink: sagen, dass noch nichts
+        // passiert ist (home/einladungslink.dart).
+        if (_einladungsId != null) _einladungsHinweis(),
         const SizedBox(height: 16),
         _knopfBreite(outlineBtn(t('sendReq'), sendReq, padding: const EdgeInsets.all(13))),
         if (reqErgebnis case final erg?) ...[
