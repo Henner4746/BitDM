@@ -808,6 +808,7 @@ class AppState extends ChangeNotifier {
     // bis zufaellig ein Kontaktereignis sie nachlud, und jede Zeile sagte
     // "Neuer Kontakt" statt der letzten Nachricht (Emulatorlauf).
     gruppen = await core.getGruppen();
+    ausgetretene = await core.getAusgetretene();
     await _ladeVorschauen();
     await _ladeUngelesen();
     await _ladeVerteiler();
@@ -1364,6 +1365,7 @@ class AppState extends ChangeNotifier {
     suchText = '';
     suchTreffer = const [];
     verteiler = const [];
+    ausgetretene = const {};
     _tipptBis.clear();
     ungelesen = {};
     frischeNachrichten.clear();
@@ -1859,8 +1861,17 @@ class AppState extends ChangeNotifier {
 
   Gruppe? gruppeZu(String id) => gruppen.where((g) => g.id == id).firstOrNull;
 
+  /// Wer aus welcher Gruppe selbst ausgetreten ist (MessengerCore
+  /// .getAusgetretene) — fuer die Liste "Ausgetreten" im Gruppenblatt.
+  /// Nachgeladen mit den Gruppen, vergessen beim Sperren.
+  Map<String, List<String>> ausgetretene = const {};
+
+  List<String> ausgetreteneIn(String gruppeId) =>
+      ausgetretene[gruppeId] ?? const [];
+
   Future<void> _ladeGruppenNeu() async {
     gruppen = await core.getGruppen();
+    ausgetretene = await core.getAusgetretene();
     notifyListeners();
   }
 

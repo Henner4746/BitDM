@@ -851,6 +851,29 @@ class FakeMessengerCore implements MessengerCore {
     _gruppen[gruppeId] = g.copyWith(
         mitglieder: [...g.mitglieder, ...neue.where((n) => !g.mitglieder.contains(n))],
         version: g.version + 1);
+    _ausgetreten[gruppeId]?.removeWhere(neue.contains);
+    _gruppenCtl.add(gruppeId);
+  }
+
+  /// Wer selbst gegangen ist — wie im echten Kern nur die, die nicht wieder
+  /// aufgenommen wurden.
+  final _ausgetreten = <String, List<String>>{};
+
+  @override
+  Future<Map<String, List<String>>> getAusgetretene() async => {
+        for (final e in _ausgetreten.entries)
+          if (e.value.isNotEmpty) e.key: [...e.value],
+      };
+
+  /// Fuer Tests: [wer] tritt aus der Gruppe [gruppeId] aus.
+  void simuliereAustritt(String gruppeId, String wer) {
+    final g = _g(gruppeId);
+    if (!g.mitglieder.contains(wer) || wer == _me) return;
+    _gruppen[gruppeId] = g.copyWith(
+        mitglieder: [...g.mitglieder]..remove(wer), version: g.version + 1);
+    (_ausgetreten[gruppeId] ??= [])
+      ..remove(wer)
+      ..add(wer);
     _gruppenCtl.add(gruppeId);
   }
 
@@ -885,6 +908,13 @@ class FakeMessengerCore implements MessengerCore {
 
   @override
   Future<void> setzeChatFrist(String contactId, Duration? frist) async {
+    // Auch fuer Gruppen, wie im echten Kern.
+    final g = _gruppen[contactId];
+    if (g != null) {
+      _gruppen[contactId] = g.copyWith(fristSekunden: frist?.inSeconds);
+      _gruppenCtl.add(contactId);
+      return;
+    }
     final c = _contacts[contactId];
     if (c == null) throw UnknownContactException(contactId);
     _contacts[contactId] = c.copyWith(fristSekunden: frist?.inSeconds);
@@ -892,6 +922,14 @@ class FakeMessengerCore implements MessengerCore {
 
   @override
   Future<void> setzeOrdnung(String contactId, {bool? angeheftet, bool? archiviert, bool? stumm}) async {
+    // Auch fuer Gruppen, wie im echten Kern.
+    final g = _gruppen[contactId];
+    if (g != null) {
+      _gruppen[contactId] =
+          g.copyWith(angeheftet: angeheftet, archiviert: archiviert, stumm: stumm);
+      _gruppenCtl.add(contactId);
+      return;
+    }
     final c = _contacts[contactId];
     if (c == null) throw UnknownContactException(contactId);
     _contacts[contactId] = c.copyWith(angeheftet: angeheftet, archiviert: archiviert, stumm: stumm);

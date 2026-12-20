@@ -287,6 +287,34 @@ void main() {
         isTrue, reason: 'Carl nahm Bobs Nachricht nicht an');
   });
 
+  test('AUSGETRETEN: DER ADMIN SIEHT, WER GING — NICHT, WEN ER ENTFERNTE',
+      () async {
+    // Erstnutzer-Bewertung vom 20.12.2026: das Wiederaufnehmen gab es
+    // (T1-GRP-003), aber niemand fand die Leute, die man wieder aufnehmen
+    // kann. Die Liste "Ausgetreten" im Gruppenblatt kommt von hier.
+    final (:anna, :bob, :carl, :gid) = await gruppe();
+    expect(await anna.core.getAusgetretene(), isEmpty);
+
+    await bob.core.verlasseGruppe(gid);
+    final ende = DateTime.now().add(const Duration(seconds: 20));
+    while ((await anna.core.getAusgetretene())[gid] == null &&
+        DateTime.now().isBefore(ende)) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect((await anna.core.getAusgetretene())[gid], [bob.core.myId]);
+    expect(await bob.core.getAusgetretene(), isEmpty,
+        reason: 'wer selbst ging, steht nicht in seiner eigenen Liste');
+
+    // Wen Anna entfernt, der ist nicht "ausgetreten".
+    await anna.core.entferneAusGruppe(gid, carl.core.myId);
+    expect((await anna.core.getAusgetretene())[gid], [bob.core.myId]);
+
+    // Wieder aufgenommen: aus der Liste heraus — bei Anna sofort.
+    await anna.core.fuegeZuGruppeHinzu(gid, [bob.core.myId]);
+    expect(await anna.core.getAusgetretene(), isEmpty);
+    await wartetAufGruppe(bob, gid);
+  });
+
   test('AUSTRETEN: DIE ANDEREN WISSEN ES, DER VERLAUF BLEIBT', () async {
     final (:anna, :bob, carl: _, :gid) = await gruppe();
     final vorher = await bob.core.sendMessage(gid, 'Ich bin dann mal weg');
