@@ -53,6 +53,7 @@ import '../fido_probe_screen.dart';
 import '../qr_scan_screen.dart';
 import 'app_thema.dart';
 import 'einbrennschutz.dart';
+import 'home/ios_hinweis.dart';
 
 part 'home/bedienbar.dart';
 part 'home/rahmen.dart';

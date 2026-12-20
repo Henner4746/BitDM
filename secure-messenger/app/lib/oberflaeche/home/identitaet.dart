@@ -211,6 +211,14 @@ extension _Identitaet on _HomeState {
                   if (kIsWeb) ...[
                     const SizedBox(height: 12),
                     webHinweis(t('webOnboard')),
+                    // Nur Safari auf dem iPhone, einmal, schliessbar.
+                    IosHinweis(
+                      text: t('web_einstieg.homeHinweis'),
+                      schliessenText: t('web_einstieg.homeHinweisZu'),
+                      fuellung: p.tint,
+                      rand: p.tintLine,
+                      schrift: p.tintInk,
+                    ),
                   ],
                   // Gerade abgemeldet (geraete_seite.dart): warum die App
                   // aussieht wie frisch installiert, und wie es zurueckgeht.
