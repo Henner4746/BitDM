@@ -17,3 +17,8 @@ Future<Uint8List?> browserDateiLesen({String annehmen = '.bitdm'}) =>
 
 void browserNeuLaden() =>
     throw UnsupportedError('browserNeuLaden gibt es nur im Browser');
+
+bool browserHomeHinweisNoetig() => false;
+
+void browserHomeHinweisMerken() =>
+    throw UnsupportedError('browserHomeHinweisMerken gibt es nur im Browser');

@@ -39,9 +39,13 @@
   try {
     var l = localStorage.getItem('bitdm-lang');
   } catch (e) {}
-  // ENGLISCH IST DER STANDARD (seit 27.09.2026), auch fuer deutsche Browser.
-  // Deutsch nur, wer es mit dem Umschalter waehlt — die Wahl bleibt gemerkt.
-  if (l !== 'de' && l !== 'en') l = 'en';
+  // Eine gemerkte Wahl (Umschalter) hat Vorrang. Ohne Wahl nimmt die Seite die
+  // Sprache des Browsers: beginnt sie mit "de", Deutsch, sonst Englisch.
+  // Gemerkt wird nur, was jemand selbst umschaltet, nicht die Erkennung.
+  // Fuer Suchmaschinen aendert sich nichts: das HTML bleibt Englisch.
+  if (l !== 'de' && l !== 'en') {
+    l = /^de/i.test((navigator.language || '')) ? 'de' : 'en';
+  }
   var r = document.documentElement;
   r.setAttribute('data-lang', l);
   r.setAttribute('lang', l);
@@ -637,6 +641,17 @@ html.chat-wartet .blase.zuletzt.da{opacity:1; transform:none;
   text-transform:uppercase; color:var(--lit-mid)}
 .dl-dein .dl-dein-marke{display:inline}
 .dl-nur{display:none}
+/* "In 3 Schritten starten" und die Installationshilfe unter den Knoepfen. */
+.schritte{margin:0 0 clamp(16px,2.4vw,24px); padding:16px 18px; border:1px solid var(--line);
+  border-radius:var(--r-lg); background:var(--panel); max-width:46em}
+.schritte h3{font-size:16px; margin:0 0 8px}
+.schritte ol{margin:0; padding-left:1.4em; font-size:15px; line-height:1.6; color:var(--body)}
+.schritte li+li{margin-top:2px}
+.dl-etikett{font:600 11px/1 'Chivo Mono',monospace; letter-spacing:.08em; color:var(--lit-mid);
+  border:1px solid var(--line-soft); border-radius:99px; padding:4px 9px}
+.dl-hilfe{margin:0; padding:10px 12px; border-left:2px solid var(--lit-mid); background:var(--panel-2,transparent);
+  font-size:14px; line-height:1.55; color:var(--body)}
+.dl-hilfe b{color:var(--lit-hi)}
 html[data-geraet="ios"] .dl-nur[data-fuer="ios"],
 html[data-geraet="mac"] .dl-nur[data-fuer="mac"]{display:block}
 
@@ -1070,12 +1085,25 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       <span class="de">Herunterladen</span><span class="en">Download</span>
     </h2>
 
+    <div class="schritte" id="schritte">
+      <h3><span class="de">In 3 Schritten starten</span><span class="en">Get started in 3 steps</span></h3>
+      <ol>
+        <li><span class="de"><b>Herunterladen:</b> nimm den Knopf für dein Gerät.</span>
+            <span class="en"><b>Download:</b> use the button for your device.</span></li>
+        <li><span class="de"><b>Installieren:</b> öffne die Datei. Eine Warnung ist bei einer kleinen, unsignierten App normal; die Hilfe steht direkt unter den Knöpfen.</span>
+            <span class="en"><b>Install:</b> open the file. A warning is normal for a small, unsigned app; the help is right below the buttons.</span></li>
+        <li><span class="de"><b>Freund einladen:</b> zeig ihm deinen QR-Code oder schick ihm deinen Link. Allein gibt es niemanden zum Schreiben.</span>
+            <span class="en"><b>Invite a friend:</b> show them your QR code or send them your link. On your own there is nobody to write to.</span></li>
+      </ol>
+    </div>
+
     <div class="dl-liste">
 
       <article class="dl" data-plattform="android">
         <div class="dl-kopf">
           <h3>Android</h3>
           <span class="dl-dein-marke"><span class="de">Dein Gerät</span><span class="en">Your device</span></span>
+          <span class="dl-etikett"><span class="de">vollständig</span><span class="en">complete</span></span>
         </div>
         <p class="dl-meta">
           <span class="de">Version 2.1.0 · 53 MB · ab Android 9</span>
@@ -1107,6 +1135,16 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
             <span class="de">In Obtainium hinzufügen</span><span class="en">Add to Obtainium</span>
           </a>
         </div>
+        <p class="dl-hilfe">
+          <span class="de"><b>Android fragt nach einer Erlaubnis.</b> Tippe auf die
+            heruntergeladene Datei und wähle „Aus dieser Quelle erlauben“, dann
+            „Installieren“. Das ist bei einer kleinen App ohne Google Play normal:
+            Android fragt bei jeder Datei, die nicht aus dem Play Store kommt.</span>
+          <span class="en"><b>Android asks for permission.</b> Tap the downloaded file
+            and choose "Allow from this source", then "Install". This is normal for a
+            small app outside Google Play: Android asks for every file that doesn't
+            come from the Play Store.</span>
+        </p>
         <p class="dl-text">
           <span class="de">Beim Installieren warnt Android, weil Google das Zertifikat
             nicht kennt. Ob du die echte Datei hast, zeigen die Prüfwerte. Updates
@@ -1202,6 +1240,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         <div class="dl-kopf">
           <h3>Windows</h3>
           <span class="dl-dein-marke"><span class="de">Dein Gerät</span><span class="en">Your device</span></span>
+          <span class="dl-etikett"><span class="de">gut als Zweitgerät</span><span class="en">good as a second device</span></span>
         </div>
         <p class="dl-meta">
           <span class="de">Version 2.1.0 · x64 · Installer 14 MB, Zip 17 MB</span>
@@ -1215,6 +1254,14 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
             <span class="de">Zip herunterladen</span><span class="en">Download zip</span>
           </a>
         </div>
+        <p class="dl-hilfe">
+          <span class="de"><b>Windows warnt („SmartScreen“).</b> Klicke auf „Weitere
+            Informationen“ und dann auf „Trotzdem ausführen“. Die Warnung kommt, weil
+            die App klein und nicht signiert ist, nicht weil etwas nicht stimmt.</span>
+          <span class="en"><b>Windows shows a warning ("SmartScreen").</b> Click "More
+            info", then "Run anyway". The warning appears because the app is small and
+            unsigned, not because something is wrong.</span>
+        </p>
         <p class="dl-text">
           <span class="de">Der Installer kommt ohne Adminrechte aus und richtet BitDM
             nur für deinen Benutzer ein. Beim ersten Start warnt Windows, weil die
@@ -1254,6 +1301,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         <div class="dl-kopf">
           <h3>Linux</h3>
           <span class="dl-dein-marke"><span class="de">Dein Gerät</span><span class="en">Your device</span></span>
+          <span class="dl-etikett"><span class="de">zum Ausprobieren</span><span class="en">to try out</span></span>
         </div>
         <p class="dl-meta">
           <span class="de">Version 2.1.0 · x64 · braucht GTK 3 und libsecret</span>
@@ -1265,14 +1313,19 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           </a>
         </div>
         <p class="dl-text">
-          <span class="de">GitHub baut das Paket aus diesem Quellcode. Auspacken,
+          <span class="de">Auf der GitHub-Seite lädst du die Datei
+            <code>bitdm-linux-x64-2.1.0.tar.gz</code> herunter. Auspacken,
             <code>./bitdm</code> starten; ohne entsperrten Schlüsselbund zeigt es
-            eine Meldung mit „Erneut versuchen“. Getestet haben wir es bisher nur in einem Debian-Container.
-            Zum Selbstbauen siehe <code>docs/LINUX.md</code>.</span>
-          <span class="en">GitHub builds the package from this source. Unpack
-            it and run <code>./bitdm</code>; if your keyring isn't unlocked, it
-            shows a message with "Try again". We've only tested it in a Debian container so far.
-            To build it yourself, see <code>docs/LINUX.md</code>.</span>
+            eine Meldung mit „Erneut versuchen“. Benachrichtigungen gibt es unter
+            Linux noch nicht; sie kommen erst mit der nächsten Fassung. Getestet haben
+            wir es bisher nur in einem Debian-Container. Zum Selbstbauen siehe
+            <code>docs/LINUX.md</code>.</span>
+          <span class="en">On the GitHub page, download the file
+            <code>bitdm-linux-x64-2.1.0.tar.gz</code>. Unpack it and run
+            <code>./bitdm</code>; if your keyring isn't unlocked, it shows a message
+            with "Try again". There are no notifications on Linux yet; they come with
+            the next version. We've only tested it in a Debian container so far. To
+            build it yourself, see <code>docs/LINUX.md</code>.</span>
         </p>
       </article>
 
@@ -1284,6 +1337,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         <div class="dl-kopf">
           <h3><span class="de">Im Browser</span><span class="en">In the browser</span></h3>
           <span class="dl-dein-marke"><span class="de">Für dein Gerät</span><span class="en">For your device</span></span>
+          <span class="dl-etikett"><span class="de">zum Ausprobieren</span><span class="en">to try out</span></span>
         </div>
         <p class="dl-meta">
           <span class="de">Ohne Installation</span><span class="en">Nothing to install</span>
@@ -1303,12 +1357,12 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         </div>
         <p class="dl-text">
           <span class="de">Nachrichten, Gruppen und Kontakte gehen, Anhänge,
-            Sprachnachrichten und der Nahbereich nicht. Bei geschlossenem Tab kommt
-            nichts an. Ohne App-Passwort ist deine Identität nach dem Neuladen weg,
+            Sprachnachrichten und der Nahbereich nicht. Nachrichten kommen nur an,
+            solange der Tab offen ist. Ohne App-Passwort ist deine Identität nach dem Neuladen weg,
             und du holst sie mit den zwölf Wörtern zurück.</span>
           <span class="en">Messages, groups and contacts work; attachments, voice
-            messages and nearby mode don't. Nothing comes in while the tab is
-            closed. Without an app password your identity is gone after a reload,
+            messages and nearby mode don't. Messages only arrive while the tab
+            is open. Without an app password your identity is gone after a reload,
             and you'll need the twelve words again.</span>
         </p>
       </article>
@@ -2308,7 +2362,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
   /* ── Sprache ───────────────────────────────────────────────────────────
      Ohne JavaScript bleibt Deutsch stehen; hier wird nur umgeschaltet. */
   var root = document.documentElement;
-  function setLang(l){
+  function setLang(l, merken){
     root.setAttribute('data-lang', l);
     root.setAttribute('lang', l);
     document.querySelectorAll('[data-set-lang]').forEach(function(b){
@@ -2325,7 +2379,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         el.setAttribute(a, l === 'en' ? el.getAttribute('data-en-' + a) : el[merk]);
       });
     });
-    try{ localStorage.setItem('bitdm-lang', l); }catch(e){}
+    if (merken) { try{ localStorage.setItem('bitdm-lang', l); }catch(e){} }
     /* Sagt der Adressanzeige Bescheid. Ueber ein Ereignis und nicht über
        einen direkten Aufruf: setLang steht weiter oben als die Anzeige, und
        eine Reihenfolge-Abhaengigkeit zwischen zwei Blöcken derselben Datei
@@ -2333,11 +2387,11 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     try{ window.dispatchEvent(new Event('bitdm-sprache')); }catch(e){}
   }
   document.querySelectorAll('[data-set-lang]').forEach(function(b){
-    b.addEventListener('click', function(){ setLang(b.dataset.setLang); });
+    b.addEventListener('click', function(){ setLang(b.dataset.setLang, true); });
   });
-  var saved = null;
-  try{ saved = localStorage.getItem('bitdm-lang'); }catch(e){}
-  setLang(saved === 'de' || saved === 'en' ? saved : 'en');
+  /* Die Sprache steht seit dem Kopf der Seite fest (gemerkte Wahl, sonst
+     Browsersprache); hier wird nur der Rest nachgezogen, ohne zu speichern. */
+  setLang(root.getAttribute('data-lang') === 'de' ? 'de' : 'en', false);
 
   /* ── Adressanzeige ─────────────────────────────────────────────────────
      Erzeugt eine Zeichenkette im echten Format: Base32-Alphabet, 56 Stellen,

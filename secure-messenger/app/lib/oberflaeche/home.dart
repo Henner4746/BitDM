@@ -67,6 +67,7 @@ import '../kamera_foto_screen.dart';
 import 'app_thema.dart';
 import 'chat_gesten.dart';
 import 'einbrennschutz.dart';
+import 'home/ios_hinweis.dart';
 
 part 'home/bedienbar.dart';
 part 'home/rahmen.dart';
