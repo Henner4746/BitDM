@@ -646,6 +646,20 @@ class Message {
   /// nicht die, die gerade eingestellt ist.
   final int? fristSekunden;
 
+  /// Diese Nachricht wurde aus einer anderen Unterhaltung weitergeleitet. Die
+  /// Blase sagt es dazu (siehe Payload.weitergeleitet, warum nur der Vermerk
+  /// reist und nicht, wer sie urspruenglich schrieb).
+  final bool weitergeleitet;
+
+  /// Wann diese Nachricht von selbst verschwindet (Loeschfrist) — oder null,
+  /// wenn sie bleibt.
+  ///
+  /// Gilt fuer eigene WIE empfangene: aus der Datenbank (`expires_at`), und
+  /// der Kern setzt es auch an der Text- oder Anhangnachricht, die er gerade
+  /// verschickt oder empfangen hat. Eine solche Nachricht darf nicht
+  /// weitergeleitet werden — die Kopie lebte sonst nach der Frist weiter.
+  final DateTime? verfaelltAm;
+
   const Message({
     required this.id,
     required this.chatId,
@@ -665,6 +679,8 @@ class Message {
     this.geplantFuer,
     this.sternAm,
     this.fristSekunden,
+    this.weitergeleitet = false,
+    this.verfaelltAm,
   });
 
   Message copyWith(
@@ -674,7 +690,8 @@ class Message {
           bool? bearbeitet,
           bool? widerrufen,
           DateTime? sternAm,
-          bool ohneStern = false}) =>
+          bool ohneStern = false,
+          DateTime? verfaelltAm}) =>
       Message(
         id: id,
         chatId: chatId,
@@ -694,6 +711,8 @@ class Message {
         geplantFuer: geplantFuer,
         sternAm: ohneStern ? null : (sternAm ?? this.sternAm),
         fristSekunden: fristSekunden,
+        weitergeleitet: weitergeleitet,
+        verfaelltAm: verfaelltAm ?? this.verfaelltAm,
       );
 }
 

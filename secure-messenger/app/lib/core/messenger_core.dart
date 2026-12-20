@@ -177,8 +177,14 @@ abstract class MessengerCore {
   /// [geheim]: der Text verschwindet nach der Zustellung aus dem eigenen
   /// Verlauf und geht nicht an die eigenen Zweitgeraete (Teile der zwoelf
   /// Woerter fuer Vertrauenskontakte).
+  ///
+  /// [weitergeleitet]: der Text stammt aus einer anderen Unterhaltung. Es
+  /// reist nur der Vermerk (Payload.weitergeleitet), nie der alte Absender.
   Future<Message> sendMessage(String contactId, String text,
-      {String? antwortAuf, DateTime? um, bool geheim = false});
+      {String? antwortAuf,
+      DateTime? um,
+      bool geheim = false,
+      bool weitergeleitet = false});
 
   // ------------------------------------------ reactions, edits, deletions
 
@@ -382,8 +388,14 @@ abstract class MessengerCore {
   /// [name] und [groesse] werden hereingereicht, wenn der Pfad sie nicht
   /// hergibt. Der Dateiwaehler liefert /proc/self/fd/<nr>; dort waere der
   /// geratene Name "7".
+  ///
+  /// [weitergeleitet]: wie bei [sendMessage]. Die Datei geht NEU hinaus — neu
+  /// verschluesselt und neu hochgeladen, nicht die Anleitung des Originals.
   Future<Message> sendeAnhang(String contactId, File datei,
-      {String? name, int? groesse, bool einmal = false});
+      {String? name,
+      int? groesse,
+      bool einmal = false,
+      bool weitergeleitet = false});
 
   /// Haelt den laufenden [sendeAnhang] auf: es geht kein weiteres Stueck
   /// hinaus, und [sendeAnhang] wirft `AnhangAbgebrochen`. Nichts kommt in den

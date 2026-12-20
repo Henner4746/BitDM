@@ -278,6 +278,18 @@ class Payload {
   /// kennt, ihn nie fuer eine Anfrage haelt. Beim Lesen geprueft.
   final String? beleg;
 
+  /// `w`: diese Nachricht wurde weitergeleitet — nur bei [PayloadKind.text]
+  /// und [PayloadKind.anhang].
+  ///
+  /// NUR DER VERMERK, KEIN ABSENDER. Wer sie urspruenglich geschrieben hat,
+  /// reist nicht mit: keine Adresse, keine Kennung der alten Nachricht, keine
+  /// Zeit. Sonst verriete jede Weiterleitung, wer mit wem schreibt.
+  ///
+  /// Eine aeltere App kennt das Feld nicht und zeigt die Nachricht ohne
+  /// Vermerk — dasselbe Vorgehen wie bei [antwortAuf]. Erzwingbar ist der
+  /// Vermerk nicht: ein veraenderter Client kann ihn weglassen.
+  final bool weitergeleitet;
+
   Payload({
     required this.kind,
     required this.messageId,
@@ -294,6 +306,7 @@ class Payload {
     this.sitzungsNachweis,
     this.zahlung,
     this.beleg,
+    this.weitergeleitet = false,
   });
 
   /// Dieselbe Nutzlast mit den Stempeln des Augenblicks. Alles andere bleibt
@@ -320,6 +333,7 @@ class Payload {
         sitzungsNachweis: sitzungsNachweis,
         zahlung: zahlung,
         beleg: beleg,
+        weitergeleitet: weitergeleitet,
       );
 
   /// Die eigene signierte Geraeteliste, fuer Kontakte und eigene Geraete.
@@ -346,7 +360,9 @@ class Payload {
   }
 
   factory Payload.text(String messageId, String text, DateTime sentAt,
-          {Duration? lebensdauer, String? antwortAuf}) =>
+          {Duration? lebensdauer,
+          String? antwortAuf,
+          bool weitergeleitet = false}) =>
       Payload(
         kind: PayloadKind.text,
         messageId: messageId,
@@ -354,6 +370,7 @@ class Payload {
         text: text,
         ttlSeconds: lebensdauer?.inSeconds,
         antwortAuf: antwortAuf,
+        weitergeleitet: weitergeleitet,
       );
 
   /// Eine Zahlungsanfrage: als Text die lesbare Fassung fuer aeltere Apps,
@@ -500,7 +517,9 @@ class Payload {
   /// abweisen, und zwar NACHDEM die ganze Datei schon im Lager liegt. Die
   /// Stueckzahl ist deshalb in rezept.dart begrenzt, nicht hier.
   factory Payload.anhang(String messageId, String rezept, DateTime sentAt,
-          {Duration? lebensdauer, String? antwortAuf}) =>
+          {Duration? lebensdauer,
+          String? antwortAuf,
+          bool weitergeleitet = false}) =>
       Payload(
         kind: PayloadKind.anhang,
         messageId: messageId,
@@ -508,6 +527,7 @@ class Payload {
         text: rezept,
         ttlSeconds: lebensdauer?.inSeconds,
         antwortAuf: antwortAuf,
+        weitergeleitet: weitergeleitet,
       );
 
   /// Verpackt [innen] fuer die Gruppe [gruppe] — dieselbe Huelle wie der
@@ -605,6 +625,7 @@ class Payload {
       if (sitzungsNachweis != null) 'gs': sitzungsNachweis,
       if (zahlung != null) 'z': zahlung,
       if (beleg != null) 'zb': beleg,
+      if (weitergeleitet) 'w': 1,
     });
     final inhalt = <int>[kind.code, ...utf8.encode(json)];
 
@@ -830,6 +851,12 @@ class Payload {
         ? zb
         : null;
 
+    // DER WEITERLEITUNGS-VERMERK gilt nur, wo er etwas bedeutet: an Text und
+    // Anhang. Alles andere als genau 1 heisst "nicht weitergeleitet" — still,
+    // wie bei der Zahlungsanfrage: die Nachricht selbst bleibt lesbar.
+    final weitergeleitet = j['w'] == 1 &&
+        (kind == PayloadKind.text || kind == PayloadKind.anhang);
+
     return Payload(
       gruppe: (istGruppenArt || quittungAusGruppe) ? g as String : null,
       kind: kind,
@@ -846,6 +873,7 @@ class Payload {
       sitzungsNachweis: gs as String?,
       zahlung: zahlung,
       beleg: beleg,
+      weitergeleitet: weitergeleitet,
     );
   }
 }

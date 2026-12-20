@@ -238,13 +238,16 @@ class FakeMessengerCore implements MessengerCore {
 
   @override
   Future<Message> sendMessage(String contactId, String text,
-      {String? antwortAuf, DateTime? um, bool geheim = false}) async {
+      {String? antwortAuf,
+      DateTime? um,
+      bool geheim = false,
+      bool weitergeleitet = false}) async {
     if (!_init) throw const NotInitializedException();
     if (!_kennt(contactId)) throw UnknownContactException(contactId);
     final bytes = utf8.encode(text).length;
     if (bytes > kMaxTextBytes) throw MessageTooLargeException(bytes, kMaxTextBytes);
     final geplant = um != null && um.isAfter(_now);
-    final msg = Message(id: _nextId(), chatId: contactId, senderId: _myId, text: text, isMine: true, timestamp: geplant ? um.toUtc() : _now, status: MessageStatus.sending, antwortAuf: antwortAuf, geplantFuer: geplant ? um.toUtc() : null);
+    final msg = Message(id: _nextId(), chatId: contactId, senderId: _myId, text: text, isMine: true, timestamp: geplant ? um.toUtc() : _now, status: MessageStatus.sending, antwortAuf: antwortAuf, geplantFuer: geplant ? um.toUtc() : null, weitergeleitet: weitergeleitet);
     _msgs.putIfAbsent(contactId, () => []).add(msg);
     // Eine geplante bleibt im Entwurfskern einfach liegen — es gibt keinen
     // Nachversand, der sie spaeter schicken koennte.
@@ -294,7 +297,10 @@ class FakeMessengerCore implements MessengerCore {
 
   @override
   Future<Message> sendeAnhang(String contactId, File datei,
-      {String? name, int? groesse, bool einmal = false}) async {
+      {String? name,
+      int? groesse,
+      bool einmal = false,
+      bool weitergeleitet = false}) async {
     if (!_init) throw const NotInitializedException();
     if (!_kennt(contactId)) {
       throw UnknownContactException(contactId);
@@ -326,7 +332,8 @@ class FakeMessengerCore implements MessengerCore {
         kind: MessageKind.anhang,
         isMine: true,
         timestamp: _now,
-        status: MessageStatus.sending);
+        status: MessageStatus.sending,
+        weitergeleitet: weitergeleitet);
     _msgs.putIfAbsent(contactId, () => []).add(msg);
     _anhaenge.putIfAbsent(contactId, () => {})[id] = AnhangEintrag(
         messageId: id,
@@ -738,7 +745,7 @@ class FakeMessengerCore implements MessengerCore {
       id: m.id, chatId: m.chatId, senderId: m.senderId, text: m.text,
       kind: m.kind, isMine: m.isMine, timestamp: m.timestamp, status: m.status,
       antwortAuf: m.antwortAuf, bearbeitet: m.bearbeitet, widerrufen: m.widerrufen,
-      angeheftetAm: an ? _now : null,
+      angeheftetAm: an ? _now : null, weitergeleitet: m.weitergeleitet,
     );
     // Hoechstens drei, wie im echten Kern.
     final angeheftet = liste.where((x) => x.angeheftetAm != null).toList()
@@ -749,6 +756,7 @@ class FakeMessengerCore implements MessengerCore {
         id: alt.id, chatId: alt.chatId, senderId: alt.senderId, text: alt.text,
         kind: alt.kind, isMine: alt.isMine, timestamp: alt.timestamp, status: alt.status,
         antwortAuf: alt.antwortAuf, bearbeitet: alt.bearbeitet, widerrufen: alt.widerrufen,
+        weitergeleitet: alt.weitergeleitet,
       );
     }
     _verlaufCtl.add(contactId);
