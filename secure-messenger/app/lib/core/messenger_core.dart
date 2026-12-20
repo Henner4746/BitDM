@@ -531,6 +531,14 @@ abstract class MessengerCore {
   /// start: it asks the secret store, which is where the lock lives.
   Future<void> lock();
 
+  /// Der Schluessel, mit dem die Ablage der Bitcoin-Wallet verschlossen
+  /// wird (wallet/wallet_tresor.dart), oder null, solange gesperrt.
+  ///
+  /// Er haengt am Ablageschluessel der Anhaenge und lebt damit genau so lange
+  /// wie dieser: von [initialize] bis [lock]. Jeder Aufruf liefert eine
+  /// frische Kopie; der Aufrufer ueberschreibt sie nach Gebrauch.
+  Future<Uint8List?> walletAblageSchluessel();
+
   /// Release all resources and CLOSE every stream above. The instance is
   /// unusable afterwards. Call on app shutdown.
   Future<void> dispose();

@@ -95,6 +95,19 @@ class KeyDerivation {
   /// abgelegten Anhangdateien werden unlesbar.
   static const String attachmentInfo = 'bitdm attachments at rest v1';
 
+  /// HKDF-Label des Wallet-Ablageschluessels (seit 18.12.2026, siehe
+  /// wallet/wallet_tresor.dart). Abgeleitet aus dem ABLAGESCHLUESSEL, nicht
+  /// aus dem Seed: den Seed haelt die App nach dem Entsperren nicht fest, den
+  /// Ablageschluessel schon, und zwar genau so lange, wie die Wallet offen
+  /// sein darf. Der Ablageschluessel ist gleichverteilt (selbst ein
+  /// HKDF-Ausgang), HKDF darf ihn also ohne Salz weiter aufteilen.
+  /// Aenderung = jede verschlossene Wallet-Ablage wird unlesbar.
+  static const String walletInfo = 'bitdm wallet at rest v1';
+
+  /// Der Wallet-Ablageschluessel zu einem [attachmentKey].
+  static Future<Uint8List> walletKeyFrom(Uint8List attachmentKey) =>
+      _hkdf(attachmentKey, walletInfo);
+
   /// HKDF-Label des Geraeteinfo-Schluessels. Aenderung = die Namen in allen
   /// bestehenden Geraetelisten werden unlesbar (die Listen selbst gelten
   /// weiter, sie sind nicht damit verschluesselt).
