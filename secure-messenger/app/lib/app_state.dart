@@ -2579,9 +2579,11 @@ class AppState extends ChangeNotifier {
 
   /// Wer eine Nachricht geschrieben hat, fuer den Export: Spitzname, sonst die
   /// Kurz-ID (wie in der Gruppen-Blase).
+  ///
+  /// Der Name kommt aus [spitznameVon] — derselben Stelle wie in der
+  /// Oberflaeche, damit Datei und App denselben Namen zeigen.
   String exportAbsenderName(String adresse) {
-    final k = kontakte.where((c) => c.id == adresse).firstOrNull;
-    final n = k?.displayName?.trim();
+    final n = spitznameVon(adresse)?.trim();
     if (n != null && n.isNotEmpty) return n;
     return shortId(adresseFormatiert(adresse));
   }

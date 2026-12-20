@@ -125,8 +125,9 @@ extension _Teilen on _HomeState {
 
   Widget _teilenZeile(String id, bool gruppe) {
     final g = gruppe ? st.gruppeZu(id) : null;
-    final titel = g?.name ??
-        (st.istNotizen(id) ? t('notes') : shortId(adresseFormatiert(id)));
+    // Wie in der Chatliste: der Spitzname, darunter die Kurz-ID
+    // (spitznamen.dart).
+    final titel = g?.name ?? (st.istNotizen(id) ? t('notes') : kontaktTitel(id));
     return InkWell(
       key: ValueKey('teilen-ziel-$id'),
       onTap: () => _teileNach(id),
@@ -147,7 +148,9 @@ extension _Teilen on _HomeState {
               Text(titel, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: doto(size: 14, weight: FontWeight.w600, color: p.ink, spacing: 0.8)),
               if (g != null)
-                Text(t('teilen_nach_bitdm.gruppe'), style: mono(size: 10.5, color: p.dim)),
+                Text(t('teilen_nach_bitdm.gruppe'), style: mono(size: 10.5, color: p.dim))
+              else if (!st.istNotizen(id))
+                ...kurzIdUnterName(id),
             ]),
           ),
         ]),
@@ -159,15 +162,21 @@ extension _Teilen on _HomeState {
   /// oeffnen. Gesendet wird hier nichts.
   Future<void> _teileNach(String id) async {
     final text = _teilen.ordneZu(id);
+    // ERST DER CHAT, DANN DER TEXT. Jeder Chat hat seinen eigenen Entwurf
+    // (_wechsleEntwurf in unterhaltung.dart): der Wechsel legt, was im Feld
+    // steht, beim alten Chat ab und holt den Entwurf des Ziels. Stuende der
+    // geteilte Text schon vorher im Feld, landete er beim falschen Chat.
+    // [oeffneChat] setzt den Chat, bevor es zum ersten Mal wartet.
+    final offen = oeffneChat(id);
     if (text != null) {
-      // ANHAENGEN, NICHT ERSETZEN: was schon im Feld stand, hat jemand
-      // getippt, und das soll das Teilen nicht kosten.
+      // ANHAENGEN, NICHT ERSETZEN: was im Entwurf dieses Chats schon stand,
+      // hat jemand getippt, und das soll das Teilen nicht kosten.
       final vorher = draftCtl.text;
       final neu = vorher.trim().isEmpty ? text : '$vorher\n$text';
       draftCtl.value = TextEditingValue(
           text: neu, selection: TextSelection.collapsed(offset: neu.length));
     }
-    await oeffneChat(id);
+    await offen;
   }
 
   /// Die Leiste ueber der Schreibzeile mit den bereitliegenden Bildern.
@@ -245,8 +254,12 @@ extension _Teilen on _HomeState {
       if (!await st.wartBisOffen()) return false;
       st.vergissFehler();
       _selbstGeschrieben = true;
-      await st.anhangSenden(cid, b.datei, name: b.name, groesse: b.groesse);
-      return st.letzterFehler == null;
+      // WIE BEI DEN FOTOS (fotos.dart): ein "Nein" auf die Rueckfrage laesst
+      // nur dieses Bild weg. Abbrechen auf der Karte und Fehler halten es und
+      // den Rest zurueck — vorher galt ein Abbrechen als erledigt (es setzt
+      // keinen Fehler), und das naechste Bild ging gleich hinterher.
+      final aus = await st.anhangSenden(cid, b.datei, name: b.name, groesse: b.groesse);
+      return aus == AnhangAusgang.gesendet || aus == AnhangAusgang.abgelehnt;
     });
   }
 }

@@ -225,9 +225,11 @@ extension _Nachricht on _HomeState {
 
   /// Wie ein Ziel in der Auswahl heisst — derselbe Name wie im Kopf der
   /// Unterhaltung.
+  /// Eine Zeile: der Spitzname mit der Kurz-ID dahinter (spitznamen.dart),
+  /// damit in Liste und Rueckfrage klar ist, an wen es wirklich geht.
   String _weiterleitName(String id) =>
       st.gruppeZu(id)?.name ??
-      (st.istNotizen(id) ? t('notes') : shortId(adresseFormatiert(id)));
+      (st.istNotizen(id) ? t('notes') : kontaktEinzeilig(id));
 
   Future<void> _weiterleiten(String cid, Message m) async {
     final sperre = st.weiterleitsperreFuer(cid, m);
