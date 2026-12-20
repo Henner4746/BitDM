@@ -285,60 +285,33 @@ extension _Einstellungen on _HomeState {
         toggleRow(t('coverTitle'), t('coverSub'), st.einstellungen.tarnverkehr,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(tarnverkehr: !st.einstellungen.tarnverkehr))),
         const SizedBox(height: 3),
-        // SICHERUNG: Kontakte und Verlauf als verschluesselte Datei, die nur
-        // mit den zwoelf Woertern aufgeht. Zwei Knoepfe, weil es zwei Wege
-        // sind, und die Erklaerung darunter sagt, was NICHT darin ist.
+        // SICHERUNG: Kontakte, Gruppen und Verlauf als verschluesselte Datei,
+        // die nur mit den zwoelf Woertern aufgeht. Zwei Knoepfe, weil es zwei
+        // Wege sind, und die Erklaerung darunter sagt, was NICHT darin ist.
+        // Beide Wege stehen in sicherung_ablauf.dart — die Karten ueber der
+        // Chatliste rufen dieselben auf.
         settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          settingHead(t('backup'), t('backupSub')),
+          settingHead(t('backup'), t('sicherung.untertitel')),
           const SizedBox(height: 8),
           Row(children: [
-            Expanded(child: outlineBtn(t('backupCreate'), () async {
-              // Mit oder ohne die Dateien selbst — ohne ist klein und
-              // verschickbar, mit ist vollstaendig (bis 100 MB).
-              final mit = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: Text(t('backup')),
-                  content: Text(t('backupFilesAsk'), style: mono(size: 12, color: p.muted, height: 1.5)),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('backupNoFiles'))),
-                    TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('backupWithFiles'))),
-                  ],
-                ),
-              );
-              if (mit == null) return;
-              // EIN FEHLER WIRD GESAGT. Bis 22.11.2026 flog er hier still
-              // hinaus: der Dialog war zu, eine Datei gab es nicht, und
-              // niemand erfuhr warum (QA-Bericht vom 18.11.2026, T1-BAK-001).
-              final String? wo;
-              try {
-                wo = await st.sichere(mitDateien: mit);
-              } catch (_) {
-                if (mounted) {
-                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                      SnackBar(content: Text(t('backupFailed'))));
-                }
-                return;
-              }
-              if (wo != null && mounted) {
-                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                    SnackBar(content: Text('${t('backupSaved')} $wo')));
-              }
-            }, padding: const EdgeInsets.all(9))),
+            Expanded(child: outlineBtn(t('backupCreate'), () => unawaited(_sicherungErstellen()),
+                padding: const EdgeInsets.all(9))),
             const SizedBox(width: 8),
-            Expanded(child: outlineBtn(t('backupRestore'), () async {
-              final n = await st.spieleSicherungEin();
-              if (n != null && mounted) {
-                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                    SnackBar(content: Text('${t('backupRestored')} $n')));
-              }
-            }, accent: false, padding: const EdgeInsets.all(9))),
+            Expanded(child: outlineBtn(t('backupRestore'), () => unawaited(_sicherungEinspielen()),
+                accent: false, padding: const EdgeInsets.all(9))),
           ]),
           if (st.letzterFehler == 'sicherungPasstNicht') ...[
             const SizedBox(height: 6),
             Text(t('backupWrong'), style: mono(size: 11.5, color: p.tintInk, height: 1.4)),
           ],
         ])),
+        const SizedBox(height: 3),
+        // DIE ERINNERUNG: einmal nach 7 Tagen ohne Sicherung eine Karte ueber
+        // der Chatliste. Nur hier, nur auf diesem Geraet.
+        toggleRow(t('sicherung.erinnernTitel'), t('sicherung.erinnernSub'),
+            st.einstellungen.sicherungErinnern,
+            () => st.setzeEinstellungen(st.einstellungen.copyWith(
+                sicherungErinnern: !st.einstellungen.sicherungErinnern))),
         const SizedBox(height: 3),
         // DAS PANIK-WORT (frueher "Panik-Passwort"; ein Wort oder Satz). Nur,
         // wenn es eine Sperre gibt — ohne Sperre fragt die App nach nichts,

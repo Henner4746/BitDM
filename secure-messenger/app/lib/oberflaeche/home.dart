@@ -92,6 +92,7 @@ part 'home/wallet.dart';
 part 'home/anhaenge.dart';
 part 'home/fotos.dart';
 part 'home/einstellungen.dart';
+part 'home/sicherung_ablauf.dart';
 part 'home/nahbereich.dart';
 part 'home/tastatur.dart';
 part 'home/navigation.dart';

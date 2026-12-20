@@ -826,6 +826,7 @@ class AppState extends ChangeNotifier {
     unawaited(ladeWallet());
     meineAdresse = core.myId;
     await _ladeEinstellungen();
+    await _sicherungZaehltAb();
     await raeumeAbgelaufeneWeg();
     kontakte = await core.getContacts();
     // AUCH DIE GRUPPEN UND JE EINE VORSCHAU. Bis 25.09.2026 lud der Start nur
@@ -1979,6 +1980,7 @@ class AppState extends ChangeNotifier {
     frischePhrase = await core.createIdentity();
     hatIdentitaet = true;
     abgemeldetHinweis = false;
+    sicherungAnbieten = false;
     await _nachIdentitaet();
     notifyListeners();
   }
@@ -1993,6 +1995,10 @@ class AppState extends ChangeNotifier {
       await core.restoreIdentity(woerter);
       hatIdentitaet = true;
       abgemeldetHinweis = false;
+      // DAS EINSPIELEN GLEICH ANBIETEN (Karte ueber der Chatliste): die
+      // Woerter bringen die Identitaet zurueck, Kontakte und Verlauf nur eine
+      // Sicherung.
+      sicherungAnbieten = true;
       // Eine alte Meldung vom Fehlversuch davor gehoert nicht mehr hierher.
       if (letzterFehler == 'phraseUngueltig') letzterFehler = null;
       await _nachIdentitaet();
@@ -2577,6 +2583,61 @@ class AppState extends ChangeNotifier {
     await _ladeKontakteNeu();
   }
 
+  // ═════════════════════════════════════ Sicherung: Angebot und Erinnerung
+  //
+  // ZWEI KARTEN UEBER DER CHATLISTE, beide nur auf diesem Geraet und ohne
+  // dass etwas hinausgeht. Bis Dezember 2026 lag die Sicherung allein in den
+  // Einstellungen: wer mit den zwoelf Woertern wiederherstellte, fand das
+  // Einspielen nicht, und wer nie sicherte, erfuhr erst beim verlorenen
+  // Telefon, dass die Woerter allein den Verlauf nicht zurueckbringen
+  // (Erstnutzer-Bewertung vom 20.12.2026).
+
+  /// Nach dem Wiederherstellen mit den zwoelf Woertern: "Sicherung
+  /// einspielen" anbieten. Nur bis zum Einspielen oder "Nicht jetzt" — und
+  /// nur in dieser Sitzung; die Einstellungen haben das Einspielen weiter.
+  bool sicherungAnbieten = false;
+
+  void sicherungAngebotWeg() {
+    sicherungAnbieten = false;
+    notifyListeners();
+  }
+
+  /// Ob die Erinnerung "seit einer Woche keine Sicherung" jetzt dran ist.
+  ///
+  /// NUR, WENN ES ETWAS ZU SICHERN GIBT: ein Kontakt (nicht die Notizen) oder
+  /// eine Gruppe. Eine leere App an eine Sicherung zu erinnern, hiesse, um
+  /// eine Datei ohne Inhalt zu bitten. Und nicht neben dem Angebot nach dem
+  /// Wiederherstellen — dort geht es ums Einspielen, nicht ums Erstellen.
+  bool get sicherungErinnerungFaellig {
+    if (!hatIdentitaet || gesperrt || sicherungAnbieten) return false;
+    final etwas = gruppen.isNotEmpty ||
+        aktiveKontakte.any((k) => !istNotizen(k.id));
+    return etwas && einstellungen.sicherungFaellig(DateTime.now().toUtc());
+  }
+
+  /// "Nicht jetzt" an der Erinnerung: bis zur naechsten Sicherung kommt sie
+  /// nicht wieder (AppPreferences.sicherungErinnert).
+  Future<void> sicherungErinnerungWeg() async {
+    await _merkeEinstellung(
+        (e) => e.copyWith(sicherungErinnert: DateTime.now().toUtc()));
+    notifyListeners();
+  }
+
+  /// Eine Sicherung ist gespeichert: die Woche beginnt von vorn.
+  Future<void> sicherungGemacht() async {
+    await _merkeEinstellung(
+        (e) => e.copyWith(sicherungSeit: DateTime.now().toUtc()));
+    notifyListeners();
+  }
+
+  /// Beginnt die Woche, wenn sie noch nie begonnen hat — beim ersten Oeffnen
+  /// mit dieser Fassung, nach dem Anlegen oder Wiederherstellen.
+  Future<void> _sicherungZaehltAb() async {
+    if (einstellungen.sicherungSeit != null) return;
+    await _merkeEinstellung(
+        (e) => e.copyWith(sicherungSeit: DateTime.now().toUtc()));
+  }
+
   /// Erstellt die Sicherung und laesst den Nutzer einen Ort waehlen.
   /// Rueckgabe: wo sie liegt, oder null, wenn abgebrochen.
   Future<String?> sichere({bool mitDateien = false}) async {
@@ -2592,13 +2653,16 @@ class AppState extends ChangeNotifier {
     // Woertern UND einer Datenbank oder Sicherung zurueck.
     if (kIsWeb) {
       await browserDownload(daten, name);
+      await sicherungGemacht();
       return name;
     }
     final tmp = await getTemporaryDirectory();
     final datei = File('${tmp.path}${Platform.pathSeparator}$name');
     await datei.writeAsBytes(daten, flush: true);
     try {
-      return await imSystemDialog(() => dateien.speichere(datei.path, name));
+      final wo = await imSystemDialog(() => dateien.speichere(datei.path, name));
+      if (wo != null) await sicherungGemacht();
+      return wo;
     } finally {
       // Die Kopie im Zwischenspeicher ist verschluesselt, aber sie hat dort
       // nichts verloren, sobald sie ihren Ort hat.
@@ -2698,6 +2762,7 @@ class AppState extends ChangeNotifier {
   Future<int?> _spieleEin(Uint8List daten) async {
     try {
       final n = await core.spieleSicherungEin(daten);
+      sicherungAnbieten = false;
       await _ladeKontakteNeu();
       for (final id in verlaeufe.keys.toList()) {
         await _ladeNeu(id);
@@ -3801,6 +3866,7 @@ class AppState extends ChangeNotifier {
     reaktionen.clear();
     stimmen.clear();
     frischePhrase = null;
+    sicherungAnbieten = false;
     letzterFehler = null;
     letzteTechnischeMeldung = null;
     verbindung = ConnectionState.disconnected;
