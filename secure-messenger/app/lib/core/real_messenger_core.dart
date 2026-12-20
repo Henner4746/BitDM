@@ -2542,6 +2542,11 @@ class RealMessengerCore implements MessengerCore {
     // EINE ZAHLUNGSANFRAGE (oder ein Beleg) reist als Text mit `z`/`zb`
     // daneben. Hier wird sie zur Karte; Payload.fromBytes hat schon geprueft.
     final zahlung = _zahlungsInhalt(p);
+    // Die Lebensdauer kommt vom ABSENDER: er hat entschieden, wie lange seine
+    // Nachricht leben soll, und das gilt auf beiden Geraeten. Eine eigene
+    // Einstellung hier draufzurechnen wuerde seine Entscheidung stillschweigend
+    // uebergehen.
+    final ttl = p.ttlSeconds == null ? null : Duration(seconds: p.ttlSeconds!);
     final nachricht = Message(
       id: p.messageId,
       chatId: von,
@@ -2553,13 +2558,10 @@ class RealMessengerCore implements MessengerCore {
       status: MessageStatus.delivered,
       ueberNaehe: ueberNaehe,
       antwortAuf: p.antwortAuf,
+      weitergeleitet: p.weitergeleitet,
+      verfaelltAm: _verfallAb(ttl),
     );
 
-    // Die Lebensdauer kommt vom ABSENDER: er hat entschieden, wie lange seine
-    // Nachricht leben soll, und das gilt auf beiden Geraeten. Eine eigene
-    // Einstellung hier draufzurechnen wuerde seine Entscheidung stillschweigend
-    // uebergehen.
-    final ttl = p.ttlSeconds == null ? null : Duration(seconds: p.ttlSeconds!);
     final neu = neuerKontakt == null
         ? chats.speichereEmpfangen(nachricht, store, lebensdauer: ttl)
         : chats.speichereEmpfangenMitKontakt(nachricht, neuerKontakt, store,
@@ -2622,6 +2624,7 @@ class RealMessengerCore implements MessengerCore {
     // daran denken.
     final name = AnhangEmpfang.sichererName(rezept.name);
 
+    final ttl = p.ttlSeconds == null ? null : Duration(seconds: p.ttlSeconds!);
     final nachricht = Message(
       id: p.messageId,
       chatId: von,
@@ -2636,6 +2639,8 @@ class RealMessengerCore implements MessengerCore {
       // ist, und das ist hier die Ankuendigung.
       ueberNaehe: ueberNaehe,
       antwortAuf: p.antwortAuf,
+      weitergeleitet: p.weitergeleitet,
+      verfaelltAm: _verfallAb(ttl),
     );
     final eintrag = AnhangEintrag(
       messageId: p.messageId,
@@ -2647,7 +2652,6 @@ class RealMessengerCore implements MessengerCore {
       einmal: rezept.einmal,
     );
 
-    final ttl = p.ttlSeconds == null ? null : Duration(seconds: p.ttlSeconds!);
     final neu = neuerKontakt == null
         ? chats.speichereEmpfangen(nachricht, store,
             lebensdauer: ttl, anhang: eintrag, rezept: p.text)
@@ -2793,6 +2797,7 @@ class RealMessengerCore implements MessengerCore {
     // Chat schon der Gegenstelle gehoert, bekommt keine zweite Nachricht.
     if (chats.kennungFremdBelegt(chat, p.messageId, myId)) return;
 
+    final ttl = p.ttlSeconds == null ? null : Duration(seconds: p.ttlSeconds!);
     final nachricht = Message(
       id: p.messageId,
       chatId: chat,
@@ -2812,6 +2817,8 @@ class RealMessengerCore implements MessengerCore {
       // Haken- und Lesezustand bleiben deshalb je Geraet.
       status: MessageStatus.sent,
       antwortAuf: p.antwortAuf,
+      weitergeleitet: p.weitergeleitet,
+      verfaelltAm: _verfallAb(ttl),
     );
     // `zustand` und `pfad` sind ORTSGEBUNDEN: die Datei liegt auf dem anderen
     // Geraet. Hier entsteht nur der Eintrag, und der bleibt "angekuendigt".
@@ -2830,7 +2837,6 @@ class RealMessengerCore implements MessengerCore {
           )
         : null;
 
-    final ttl = p.ttlSeconds == null ? null : Duration(seconds: p.ttlSeconds!);
     final neu = kontakt == null
         ? chats.speichereEmpfangen(
             nachricht,
@@ -2967,6 +2973,7 @@ class RealMessengerCore implements MessengerCore {
       default:
         return;
     }
+    final ttl = p.ttlSeconds == null ? null : Duration(seconds: p.ttlSeconds!);
     final nachricht = Message(
       id: p.messageId,
       chatId: gid,
@@ -2978,11 +2985,12 @@ class RealMessengerCore implements MessengerCore {
       status: von == myId ? MessageStatus.sent : MessageStatus.delivered,
       ueberNaehe: ueberNaehe,
       antwortAuf: p.antwortAuf,
+      weitergeleitet: p.weitergeleitet,
+      verfaelltAm: _verfallAb(ttl),
     );
     // Dieselbe Regel wie im Einzelchat: eine Kennung, die in dieser Gruppe
     // schon ein ANDERES Mitglied benutzt, wird nicht angenommen.
     if (chats.kennungFremdBelegt(gid, p.messageId, von)) return;
-    final ttl = p.ttlSeconds == null ? null : Duration(seconds: p.ttlSeconds!);
     final neu = chats.speichereEmpfangen(nachricht, store,
         lebensdauer: ttl, anhang: eintrag, rezept: eintrag == null ? null : p.text);
     if (neu) {
@@ -3754,13 +3762,17 @@ class RealMessengerCore implements MessengerCore {
 
   @override
   Future<Message> sendMessage(String contactId, String text,
-      {String? antwortAuf, DateTime? um, bool geheim = false}) async {
+      {String? antwortAuf,
+      DateTime? um,
+      bool geheim = false,
+      bool weitergeleitet = false}) async {
     _fordereChat(contactId);
     final bytes = utf8.encode(text).length;
     if (bytes > kMaxTextBytes) {
       throw MessageTooLargeException(bytes, kMaxTextBytes);
     }
     final geplant = um != null && um.isAfter(DateTime.now());
+    final frist = _fristFuer(contactId);
 
     final nachricht = Message(
       id: _neueId(),
@@ -3774,12 +3786,13 @@ class RealMessengerCore implements MessengerCore {
       status: MessageStatus.sending,
       antwortAuf: antwortAuf,
       geplantFuer: geplant ? um.toUtc() : null,
+      weitergeleitet: weitergeleitet,
+      verfaelltAm: _verfallAb(frist),
     );
     // ERST speichern, DANN senden. Stuerzt die App zwischen beidem ab, steht
     // die Nachricht als unversandt in der Datenbank und wird beim naechsten
     // Verbinden wiederholt. Umgekehrt waere sie beim Empfaenger und hier
     // verschwunden.
-    final frist = _fristFuer(contactId);
     _chats!.speichereEigene(nachricht, lebensdauer: frist);
     if (geheim) _chats!.setzeGeheim(nachricht.id, true);
 
@@ -3791,7 +3804,9 @@ class RealMessengerCore implements MessengerCore {
     unawaited(_versucheZuSenden(
         contactId,
         Payload.text(nachricht.id, text, nachricht.timestamp,
-            lebensdauer: frist, antwortAuf: antwortAuf),
+            lebensdauer: frist,
+            antwortAuf: antwortAuf,
+            weitergeleitet: weitergeleitet),
         eigeneNachricht: nachricht.id));
 
     return nachricht;
@@ -4437,6 +4452,14 @@ class RealMessengerCore implements MessengerCore {
     return eigen == 0 ? null : Duration(seconds: eigen);
   }
 
+  /// [Message.verfaelltAm] fuer die Nachricht, die SOFORT in die Oberflaeche
+  /// geht. Die Datenbank legt ihren Zeitpunkt beim Speichern selbst fest
+  /// (ChatRepository._schreibeNachricht); auf die Millisekunde gleich muss das
+  /// nicht sein — es zaehlt, DASS sie verfaellt, etwa fuer die Sperre beim
+  /// Weiterleiten.
+  static DateTime? _verfallAb(Duration? lebensdauer) =>
+      lebensdauer == null ? null : DateTime.now().toUtc().add(lebensdauer);
+
   @override
   Stream<TippMeldung> get tippen => _tippen.stream;
 
@@ -4621,7 +4644,10 @@ class RealMessengerCore implements MessengerCore {
 
   @override
   Future<Message> sendeAnhang(String contactId, File datei,
-      {String? name, int? groesse, bool einmal = false}) async {
+      {String? name,
+      int? groesse,
+      bool einmal = false,
+      bool weitergeleitet = false}) async {
     _fordereChat(contactId);
     _anhangAbbruch = false;
 
@@ -4674,6 +4700,7 @@ class RealMessengerCore implements MessengerCore {
       isMine: true,
       timestamp: DateTime.now().toUtc(),
       status: MessageStatus.sending,
+      weitergeleitet: weitergeleitet,
     );
     // EINE EIGENE KOPIE im Anhangordner — sonst zeigte "Oeffnen" beim eigenen
     // Anhang ins Leere: der Dateiwaehler reicht /proc/self/fd/<nr> herein,
@@ -4735,10 +4762,12 @@ class RealMessengerCore implements MessengerCore {
     unawaited(_versucheZuSenden(
         contactId,
         Payload.anhang(id, anleitung.alsText(), nachricht.timestamp,
-            lebensdauer: frist),
+            lebensdauer: frist, weitergeleitet: weitergeleitet),
         eigeneNachricht: id));
 
-    return nachricht;
+    // Die Frist steht erst nach dem Hochladen fest — die Oberflaeche bekommt
+    // sie trotzdem gleich mit, nicht erst beim naechsten Neuladen.
+    return nachricht.copyWith(verfaelltAm: _verfallAb(frist));
   }
 
   /// Siehe [brichAnhangVersandAb]. Faellt am Anfang jedes [sendeAnhang].
@@ -6104,11 +6133,16 @@ class RealMessengerCore implements MessengerCore {
               : rezept,
           m.timestamp,
           lebensdauer: f,
-          antwortAuf: m.antwortAuf),
+          antwortAuf: m.antwortAuf,
+          weitergeleitet: m.weitergeleitet),
       MessageKind.umfrage => Payload.umfrage(m.id, m.text, m.timestamp,
           lebensdauer: f, antwortAuf: m.antwortAuf),
+      // FUENFTENS (Dezember 2026) DER VERMERK "weitergeleitet": eine
+      // Weiterleitung, die erst im Nachversand hinausgeht, traegt ihn genauso.
       MessageKind.text => Payload.text(m.id, m.text, m.timestamp,
-          lebensdauer: f, antwortAuf: m.antwortAuf),
+          lebensdauer: f,
+          antwortAuf: m.antwortAuf,
+          weitergeleitet: m.weitergeleitet),
       // Lieber "gescheitert" als eine Anfrage, die anders hinausgeht, als
       // sie in der Blase steht.
       MessageKind.zahlung => Payload.zahlung(

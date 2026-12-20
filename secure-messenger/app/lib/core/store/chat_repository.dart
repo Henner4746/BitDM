@@ -483,8 +483,8 @@ class ChatRepository {
       'INSERT OR IGNORE INTO messages '
       '(id, chat_id, sender_id, body, kind, is_mine, sent_at, received_at, '
       ' status, expires_at, ueber_naehe, schon_beim_relay, antwort_auf, '
-      ' faellig, frist) '
-      'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      ' faellig, frist, weitergeleitet) '
+      'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       [
         m.id,
         m.chatId,
@@ -503,6 +503,7 @@ class ChatRepository {
         // Die Frist beim VERFASSEN, fuer den Nachversand (Schema 14). 0 heisst
         // "ohne"; bei Empfangenem bleibt es NULL — dort gilt `expires_at`.
         empfangen ? null : (lebensdauer?.inSeconds ?? 0),
+        m.weitergeleitet ? 1 : 0,
       ],
     );
     return raw.updatedRows > 0;
@@ -1440,7 +1441,7 @@ class ChatRepository {
   static const _nachrichtSpalten = [
     'id', 'chat_id', 'sender_id', 'body', 'kind', 'is_mine', 'sent_at',
     'status', 'expires_at', 'ueber_naehe', 'antwort_auf', 'bearbeitet_zahl',
-    'bearbeitet_at', 'widerrufen', 'angeheftet',
+    'bearbeitet_at', 'widerrufen', 'angeheftet', 'weitergeleitet',
   ];
 
   /// Alles, was in eine Sicherung gehoert — siehe sicherung.dart, was nicht.
@@ -1590,6 +1591,10 @@ class ChatRepository {
         if (art is! int || art < 0 || art >= MessageKind.values.length) {
           zeile['kind'] = MessageKind.text.index;
         }
+        // EINE SICHERUNG VOR SCHEMA 18 kennt den Vermerk nicht. NULL in einer
+        // Spalte NOT NULL liesse `INSERT OR IGNORE` die ganze Nachricht still
+        // fallen — deshalb hier immer 0 oder 1.
+        zeile['weitergeleitet'] = zeile['weitergeleitet'] == 1 ? 1 : 0;
         einfuegen(raw, 'messages', _nachrichtSpalten, zeile);
         neu += raw.updatedRows;
       }
@@ -1674,5 +1679,10 @@ class ChatRepository {
             : DateTime.fromMillisecondsSinceEpoch(r['faellig'] as int,
                 isUtc: true),
         fristSekunden: r['frist'] as int?,
+        weitergeleitet: ((r['weitergeleitet'] as int?) ?? 0) != 0,
+        verfaelltAm: r['expires_at'] == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(r['expires_at'] as int,
+                isUtc: true),
       );
 }

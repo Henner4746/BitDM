@@ -80,7 +80,7 @@ void main() {
 
     final db = EncryptedDatabase.open(pfad, ich.databaseKey);
     addTearDown(db.close);
-    expect(db.meta('schema_version'), '17');
+    expect(db.meta('schema_version'), '${EncryptedDatabase.schemaVersion}');
     expect(_gruppen(db.raw), [for (final g in vorher) {...g, 'aufgenommen': null}]);
     final g = ChatRepository(db, SignalStoreRepository(db)).gruppe(_gid)!;
     expect(g.aufgenommen, isEmpty);
@@ -100,7 +100,7 @@ void main() {
 
     final db = EncryptedDatabase.open(pfad, ich.databaseKey);
     addTearDown(db.close);
-    expect(db.meta('schema_version'), '17');
+    expect(db.meta('schema_version'), '${EncryptedDatabase.schemaVersion}');
     expect(ChatRepository(db, SignalStoreRepository(db)).gruppe(_gid)!.aufgenommen,
         {'bitdmbbbb': 5});
   });

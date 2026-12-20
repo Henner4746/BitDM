@@ -48,9 +48,16 @@ class ZaehlKern extends FakeMessengerCore {
 
   @override
   Future<Message> sendMessage(String contactId, String text,
-      {String? antwortAuf, DateTime? um, bool geheim = false}) {
+      {String? antwortAuf,
+      DateTime? um,
+      bool geheim = false,
+      bool weitergeleitet = false}) {
     if (contactId == scheitertAn) throw StateError('Leitung weg');
-    return super.sendMessage(contactId, text, antwortAuf: antwortAuf, um: um, geheim: geheim);
+    return super.sendMessage(contactId, text,
+        antwortAuf: antwortAuf,
+        um: um,
+        geheim: geheim,
+        weitergeleitet: weitergeleitet);
   }
 
   @override

@@ -43,6 +43,8 @@ import 'core/messenger_core.dart';
 import 'core/nah/funk.dart';
 import 'core/real_messenger_core.dart';
 import 'core/sprache.dart';
+import 'core/weiterleitung.dart';
+export 'core/weiterleitung.dart' show Weiterleitsperre;
 import 'core/net/netzweg.dart';
 import 'core/verbindungstest.dart';
 import 'core/crypto/bip39.dart';
@@ -2854,7 +2856,10 @@ class AppState extends ChangeNotifier {
   /// erst, wenn alles oben ist — bis dahin traegt [fortschritt] den Stand
   /// unter [schwebendeKennung].
   Future<void> anhangSenden(String chatId, File datei,
-      {String? name, int? groesse, bool einmal = false}) async {
+      {String? name,
+      int? groesse,
+      bool einmal = false,
+      bool weitergeleitet = false}) async {
     if (schwebendeKennung != null) {
       // EINER NACH DEM ANDEREN. Zwei gleichzeitige Uploads teilen sich die
       // Leitung, verdoppeln den Speicherbedarf und machen den Fortschritt
@@ -2920,7 +2925,10 @@ class AppState extends ChangeNotifier {
       }
       if (_anhangAbgebrochen) return;
       final m = await core.sendeAnhang(chatId, datei,
-          name: name, groesse: groesse, einmal: einmal);
+          name: name,
+          groesse: groesse,
+          einmal: einmal,
+          weitergeleitet: weitergeleitet);
       // EINE NEUE LISTE, KEIN `.add`: dieselbe Falle wie in [senden] — die
       // Liste kommt vom Kern, und ob sie wachsen darf, entscheidet er. Der
       // Entwurfskern gibt eine unveraenderliche zurueck; das `.add` warf dort,
@@ -3185,6 +3193,91 @@ class AppState extends ChangeNotifier {
       letzterFehler = 'zuLang';
       notifyListeners();
     }
+  }
+
+  // ═══════════════════════════════════════════════════════════ Weiterleiten
+
+  /// Ob [m] aus [chatId] weitergeleitet werden darf — null heisst ja.
+  ///
+  /// Die Regel steht in core/weiterleitung.dart. Hier kommt dazu, was nur
+  /// diese Schicht weiss: der Anhang-Eintrag und ob es der Browser ist. Dort
+  /// gibt es keine Klartextdatei ([anhangAlsDatei]) — ein Anhang laesst sich
+  /// im Browser nicht neu verschicken.
+  Weiterleitsperre? weiterleitsperreFuer(String chatId, Message m) {
+    final a = m.kind == MessageKind.anhang ? anhangZu(chatId, m.id) : null;
+    final sperre = weiterleitsperre(m, a);
+    if (sperre == null && kIsWeb && m.kind == MessageKind.anhang) {
+      return Weiterleitsperre.nichtDa;
+    }
+    return sperre;
+  }
+
+  /// Wohin weitergeleitet werden kann: die Notizen, jeder angenommene
+  /// Kontakt und jede Gruppe, in der man noch ist — ohne [ohne], die
+  /// Unterhaltung, aus der die Nachricht kommt.
+  List<String> weiterleitZiele(String ohne) => [
+        for (final k in aktiveKontakte)
+          if (k.id != ohne && istNotizen(k.id)) k.id,
+        for (final k in aktiveKontakte)
+          if (k.id != ohne && !istNotizen(k.id)) k.id,
+        for (final g in gruppen)
+          if (g.id != ohne && g.aktiv) g.id,
+      ];
+
+  /// Leitet [m] aus [vonChat] nach [zielChat] weiter. Rueckgabe: ob sie
+  /// hinausging (oder im Ausgang liegt, wie jede andere Nachricht auch).
+  ///
+  /// ALS NEUE NACHRICHT VON MIR: neue Kennung, neue Zeit, die Frist der
+  /// Ziel-Unterhaltung, kein Antwortbezug — und der Vermerk "weitergeleitet".
+  /// Wer sie urspruenglich schrieb, geht NICHT mit; die Gegenstelle sieht nur
+  /// den Vermerk (Payload.weitergeleitet).
+  ///
+  /// DIE SPERRE WIRD HIER NOCH EINMAL GEFRAGT, nicht nur im Menue: eine
+  /// Blase kann veraltet sein, und eine Einmal-Ansicht darf auch dann nicht
+  /// hinaus.
+  Future<bool> leiteWeiter(String vonChat, Message m, String zielChat) async {
+    if (weiterleitsperreFuer(vonChat, m) != null) return false;
+    if (!weiterleitZiele(vonChat).contains(zielChat)) return false;
+    if (m.kind == MessageKind.anhang) {
+      return _leiteAnhangWeiter(vonChat, m, zielChat);
+    }
+    final text = m.text.trim();
+    if (text.isEmpty) return false;
+    try {
+      final neu =
+          await core.sendMessage(zielChat, text, weitergeleitet: true);
+      _haengeEigeneAn(zielChat, neu);
+      notifyListeners();
+      return true;
+    } on MessageTooLargeException {
+      letzterFehler = 'zuLang';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Ein Anhang geht NEU hinaus: entschluesselt in eine kurzlebige Datei und
+  /// ueber [anhangSenden] neu verschluesselt und hochgeladen — mit derselben
+  /// Bereinigung der Metadaten wie jede andere Datei. Die Anleitung des
+  /// Originals reist nicht weiter; sie traegt dessen Schluessel und dessen
+  /// Ablauf im Lager.
+  Future<bool> _leiteAnhangWeiter(
+      String vonChat, Message m, String zielChat) async {
+    final a = anhangZu(vonChat, m.id);
+    if (a == null) return false;
+    final klar = await anhangAlsDatei(vonChat, m.id);
+    if (klar == null) return false;
+    // ERKANNT AN DER NEUEN BLASE, nicht an einer Fehlermeldung: ein
+    // Abbrechen auf der Karte setzt keine und schickt trotzdem nichts.
+    final vorher = {for (final x in verlaufVon(zielChat)) x.id};
+    try {
+      await anhangSenden(zielChat, klar,
+          name: a.name, groesse: a.groesse, weitergeleitet: true);
+    } finally {
+      await gibAnhangFrei(klar);
+    }
+    return verlaufVon(zielChat)
+        .any((x) => x.isMine && x.weitergeleitet && !vorher.contains(x.id));
   }
 
   /// Setzt eine Meldung, die die Oberflaeche uebersetzen kann.
