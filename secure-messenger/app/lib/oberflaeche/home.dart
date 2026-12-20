@@ -20,6 +20,7 @@ import '../core/fido/ctap.dart';
 import '../core/fido/stick_zugang.dart';
 import '../core/lock/hardware_key_factor.dart';
 import '../core/lock/unlock_factor.dart';
+import '../core/lock/passwort_staerke.dart';
 import '../core/lock/geraete_fach.dart';
 import '../core/lock/key_vault.dart';
 import '../core/lock/vault_store.dart';
