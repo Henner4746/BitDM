@@ -70,6 +70,25 @@ class GewaehlteDatei {
   File get datei => File(pfad);
 }
 
+/// Mehrere ausgewaehlte Dateien auf einmal (Fotos), siehe
+/// [DateiWahl.waehlenMehrere].
+///
+/// JEDE von ihnen hat ihren eigenen Zettel und muss an [DateiWahl.gibFrei] —
+/// auch die, die am Ende nicht gesendet werden.
+class MehrereGewaehlt {
+  const MehrereGewaehlt(this.dateien, {this.ausgelassen = 0, this.zuViele = 0});
+
+  final List<GewaehlteDatei> dateien;
+
+  /// Gewaehlt, aber nicht zu oeffnen — etwa weil sie nur in der Cloud liegen
+  /// (siehe DateiKanal.kt, "DER FALL, DER NICHT GEHT"). Fehlen in [dateien].
+  final int ausgelassen;
+
+  /// Ueber die Hoechstzahl hinaus gewaehlt und deshalb gar nicht erst
+  /// geoeffnet. Fehlen in [dateien].
+  final int zuViele;
+}
+
 /// Woher eine Datei kommt und wohin eine geht.
 ///
 /// EINE SCHNITTSTELLE UND KEINE STATISCHE KLASSE, damit sich das Ganze
@@ -92,6 +111,19 @@ abstract class DateiWahl {
   const DateiWahl();
 
   Future<GewaehlteDatei?> waehlen();
+
+  /// Mehrere Dateien auf einmal, fuer Fotos. Null, wenn abgebrochen wurde.
+  ///
+  /// [nurBilder]: der Dialog zeigt nur Bilder, wo er das kann. [hoechstens]:
+  /// mehr werden nicht geoeffnet (siehe [MehrereGewaehlt.zuViele]).
+  ///
+  /// Mit Rumpf: wo es keine Mehrfachauswahl gibt (Attrappen in Tests), wird
+  /// eine einzelne Datei gewaehlt — der Weg danach ist derselbe.
+  Future<MehrereGewaehlt?> waehlenMehrere(
+      {bool nurBilder = false, int hoechstens = 30}) async {
+    final eine = await waehlen();
+    return eine == null ? null : MehrereGewaehlt([eine]);
+  }
 
   /// Null, wenn [waehlen] hier einen Dialog zeigen kann — sonst der Grund,
   /// als Schluessel fuer die Oberflaeche: 'anhangWeb' im Browser,
@@ -125,6 +157,10 @@ class SystemDateiWahl extends DateiWahl {
 
   @override
   Future<GewaehlteDatei?> waehlen() => Dateien.waehlen();
+  @override
+  Future<MehrereGewaehlt?> waehlenMehrere(
+          {bool nurBilder = false, int hoechstens = 30}) =>
+      Dateien.waehlenMehrere(nurBilder: nurBilder, hoechstens: hoechstens);
   @override
   Future<void> gibFrei(String zettel) => Dateien.gibFrei(zettel);
   @override
@@ -185,13 +221,7 @@ class Dateien {
     try {
       final a = await _kanal.invokeMapMethod<String, Object?>('waehlen');
       if (a == null) return null;
-      return GewaehlteDatei(
-        pfad: a['pfad']! as String,
-        name: a['name']! as String,
-        groesse: a['groesse']! as int,
-        zettel: a['zettel']! as String,
-        kopiert: a['kopiert'] as bool? ?? false,
-      );
+      return _gewaehlt(a);
     } on MissingPluginException {
       // Im Browser und in Widget-Tests. Die Oberflaeche fragt vorher
       // [DateiWahl.auswahlFehlt] und bietet die Auswahl dort gar nicht an.
@@ -199,6 +229,47 @@ class Dateien {
     } on PlatformException {
       return null;
     }
+  }
+
+  static GewaehlteDatei _gewaehlt(Map<Object?, Object?> a) => GewaehlteDatei(
+        pfad: a['pfad']! as String,
+        name: a['name']! as String,
+        groesse: a['groesse']! as int,
+        zettel: a['zettel']! as String,
+        kopiert: a['kopiert'] as bool? ?? false,
+      );
+
+  /// Mehrere Dateien auf einmal (Fotos). Null, wenn abgebrochen wurde.
+  ///
+  /// ANDROID: derselbe Dialog wie bei [waehlen], mit EXTRA_ALLOW_MULTIPLE —
+  /// wieder ohne Berechtigung, die App bekommt genau die gewaehlten Dateien.
+  ///
+  /// AM PC kennen die Startprogramme (datei_kanal.cpp/.cc) nur 'waehlen';
+  /// die Frage kommt dort als MissingPluginException zurueck, und es wird
+  /// eine einzelne Datei gewaehlt. Ehrlich weniger, aber kein toter Knopf.
+  static Future<MehrereGewaehlt?> waehlenMehrere(
+      {bool nurBilder = false, int hoechstens = 30}) async {
+    final Map<String, Object?>? a;
+    try {
+      a = await _kanal.invokeMapMethod<String, Object?>('waehlenMehrere',
+          {'nurBilder': nurBilder, 'hoechstens': hoechstens});
+    } on MissingPluginException {
+      final eine = await waehlen();
+      return eine == null ? null : MehrereGewaehlt([eine]);
+    } on PlatformException {
+      return null;
+    }
+    if (a == null) return null;
+    final liste = a['dateien'];
+    return MehrereGewaehlt(
+      [
+        if (liste is List)
+          for (final e in liste)
+            if (e is Map) _gewaehlt(e),
+      ],
+      ausgelassen: a['ausgelassen'] as int? ?? 0,
+      zuViele: a['zuViele'] as int? ?? 0,
+    );
   }
 
   /// Speichert eine Datei an einem Ort nach Wahl des Nutzers.

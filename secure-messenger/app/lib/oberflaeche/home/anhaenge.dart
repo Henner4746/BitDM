@@ -476,6 +476,17 @@ extension _Anhaenge on _HomeState {
                 anhangKopf(st.schwebenderName ?? '…',
                     f?.gesamtBytes ?? 0,
                     statt: f == null ? t('attachSend') : null),
+                // MEHRERE FOTOS: welches gerade dran ist. Der Knopf daneben
+                // haelt auch alle folgenden auf (AppState.bilderSenden).
+                if (st.stapel case final s?) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                      t('fotos.stapel')
+                          .replaceFirst('{n}', '${s.nr}')
+                          .replaceFirst('{m}', '${s.zahl}'),
+                      key: const ValueKey('anhang-stapel'),
+                      style: mono(size: 9.5, color: p.dim)),
+                ],
                 const SizedBox(height: Masse.innen),
                 Row(children: [
                   // Der Balken nimmt, was neben dem Knopf bleibt — fest 200

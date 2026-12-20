@@ -210,8 +210,22 @@ extension _Befehle on _HomeState {
         return SafeArea(
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const SizedBox(height: 8),
+            // FOTOS ZUERST: der haeufigste Anhang (Erstnutzer-Bewertung vom
+            // 20.12.2026). Die Kamera nur, wo es sie gibt — sonst gar nicht,
+            // statt eines Punkts, der auf Druck nichts tut.
+            if (kameraFotoMoeglich())
+              eintrag(t('fotos.kamera'), fehlt == null ? () => fotoAufnehmen(cid) : null),
+            eintrag(t('fotos.auswaehlen'), fehlt == null ? () => fotosWaehlen(cid) : null),
             eintrag(t('attach'), fehlt == null ? () => anhangWaehlen(cid) : null),
             eintrag(t('attachOnce'), fehlt == null ? () => anhangWaehlen(cid, einmal: true) : null),
+            // DIE GRENZE VOR DEM SENDEN, nicht erst als Fehler danach.
+            if (fehlt == null)
+              Padding(
+                key: const ValueKey('anhang-grenze'),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: Text(t('fotos.grenze').replaceFirst('{grenze}', fotoGrenzeText()),
+                    style: mono(size: 11, color: p.dim, height: 1.45)),
+              ),
             if (fehlt != null)
               Padding(
                 key: const ValueKey('anhang-grund'),

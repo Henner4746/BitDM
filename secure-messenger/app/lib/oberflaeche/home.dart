@@ -51,6 +51,7 @@ import '../themen.dart';
 import '../painters.dart';
 import '../fido_probe_screen.dart';
 import '../qr_scan_screen.dart';
+import '../kamera_foto_screen.dart';
 import 'app_thema.dart';
 import 'einbrennschutz.dart';
 
@@ -73,6 +74,7 @@ part 'home/befehle.dart';
 part 'home/zahlung.dart';
 part 'home/wallet.dart';
 part 'home/anhaenge.dart';
+part 'home/fotos.dart';
 part 'home/einstellungen.dart';
 part 'home/nahbereich.dart';
 part 'home/tastatur.dart';

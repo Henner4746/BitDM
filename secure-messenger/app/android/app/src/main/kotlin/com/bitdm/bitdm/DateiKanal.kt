@@ -89,9 +89,22 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
     private var wartend: MethodChannel.Result? = null
     private var laufendeNummer = 0
 
+    /** Ob die offene Auswahl mehrere Dateien zulaesst ("waehlenMehrere"), und
+     *  wie viele davon hoechstens geoeffnet werden. Dieselbe Anfragenummer wie
+     *  "waehlen" — es ist ohnehin nur eine Auswahl gleichzeitig offen, und
+     *  MainActivity muss davon nichts wissen. */
+    private var wartendMehrere = false
+    private var hoechstens = 1
+
     override fun onMethodCall(aufruf: MethodCall, ergebnis: MethodChannel.Result) {
         when (aufruf.method) {
             "waehlen" -> waehlen(ergebnis)
+            "waehlenMehrere" -> waehlen(
+                ergebnis,
+                mehrere = true,
+                nurBilder = aufruf.argument<Boolean>("nurBilder") ?: false,
+                bis = aufruf.argument<Int>("hoechstens") ?: 30,
+            )
             "gibFrei" -> {
                 gibFrei(aufruf.argument<String>("zettel"))
                 ergebnis.success(null)
@@ -104,7 +117,12 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
         }
     }
 
-    private fun waehlen(ergebnis: MethodChannel.Result) {
+    private fun waehlen(
+        ergebnis: MethodChannel.Result,
+        mehrere: Boolean = false,
+        nurBilder: Boolean = false,
+        bis: Int = 1,
+    ) {
         if (wartend != null) {
             // Zwei Auswahldialoge gleichzeitig gibt es nicht. Ohne diese
             // Zeile bliebe der erste Aufruf fuer immer haengen.
@@ -112,6 +130,8 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
             return
         }
         wartend = ergebnis
+        wartendMehrere = mehrere
+        hoechstens = if (bis < 1) 1 else bis
 
         // ACTION_OPEN_DOCUMENT und NICHT ACTION_GET_CONTENT: letzteres darf
         // dem Aufrufer eine fluechtige Kopie geben und kennt keine dauerhafte
@@ -119,7 +139,10 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
         // Original — und genau das wird hier gebraucht.
         val absicht = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
+            // NUR BILDER, wenn "Fotos auswaehlen" fragt: der Dialog zeigt dann
+            // die Bilder des Geraets statt aller Ordner.
+            type = if (nurBilder) "image/*" else "*/*"
+            if (mehrere) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
@@ -127,6 +150,7 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
             activity.startActivityForResult(absicht, ANFRAGE_WAEHLEN)
         } catch (e: ActivityNotFoundException) {
             wartend = null
+            wartendMehrere = false
             ergebnis.error("keineAuswahl", "Kein Dateiwaehler auf diesem Geraet", null)
         }
     }
@@ -183,6 +207,11 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
     fun antwort(ergebnisCode: Int, daten: Intent?) {
         val warte = wartend ?: return
         wartend = null
+        if (wartendMehrere) {
+            wartendMehrere = false
+            antwortMehrere(warte, ergebnisCode, daten)
+            return
+        }
 
         val uri = if (ergebnisCode == Activity.RESULT_OK) daten?.data else null
         if (uri == null) {
@@ -349,6 +378,155 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
                 }
             }
         }
+    }
+
+    /**
+     * Die Antwort auf "waehlenMehrere": eine Liste derselben Karten wie bei
+     * "waehlen", dazu, wie viele weggelassen wurden.
+     *
+     * ALLES AUF DEM KOPIERFADEN, nicht nur das Kopieren: bei dreissig Fotos
+     * reichen schon die Abfragen beim ContentResolver und das Probeoeffnen, um
+     * den Hauptfaden spuerbar anzuhalten. Die Ergebnisse gehen gesammelt auf
+     * den Hauptfaden zurueck — [offene] und [kopien] gehoeren ihm, dort
+     * arbeitet auch gibFrei().
+     *
+     * KEINE DAUERHAFTE FREIGABE (takePersistableUriPermission) wie bei einer
+     * einzelnen Datei: Android haelt davon je App nur eine begrenzte Zahl, und
+     * Fotos werden sofort gesendet und danach nicht wieder gelesen.
+     */
+    private fun antwortMehrere(warte: MethodChannel.Result, ergebnisCode: Int, daten: Intent?) {
+        val uris = mutableListOf<Uri>()
+        if (ergebnisCode == Activity.RESULT_OK && daten != null) {
+            val clip = daten.clipData
+            if (clip != null) {
+                for (i in 0 until clip.itemCount) {
+                    clip.getItemAt(i).uri?.let { uris.add(it) }
+                }
+            } else {
+                daten.data?.let { uris.add(it) }
+            }
+        }
+        if (uris.isEmpty()) {
+            // Abgebrochen — wie bei einer einzelnen Datei: null.
+            warte.success(null)
+            return
+        }
+        val genommen = uris.take(hoechstens)
+        val zuViele = uris.size - genommen.size
+        // Die Zettel hier vergeben, auf dem Hauptfaden: laufendeNummer gehoert
+        // ihm.
+        val zettel = genommen.map { "d${laufendeNummer++}" }
+        try {
+            kopierfaden.execute {
+                val fertig = mutableListOf<Map<String, Any>>()
+                val neuOffen = mutableMapOf<String, ParcelFileDescriptor>()
+                val neuKopiert = mutableMapOf<String, File>()
+                var ausgelassen = 0
+                for (i in genommen.indices) {
+                    val eintrag = try {
+                        oeffneEine(genommen[i], zettel[i], neuOffen, neuKopiert)
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    if (eintrag == null) ausgelassen++ else fertig.add(eintrag)
+                }
+                val weggelassen = ausgelassen
+                hauptfaden.post {
+                    offene.putAll(neuOffen)
+                    kopien.putAll(neuKopiert)
+                    warte.success(mapOf(
+                        "dateien" to fertig,
+                        "ausgelassen" to weggelassen,
+                        "zuViele" to zuViele,
+                    ))
+                }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            // Nach raeumeAuf(): die App geht gerade zu.
+            warte.error("nichtLesbar", "Die Auswahl laesst sich gerade nicht oeffnen", null)
+        }
+    }
+
+    /**
+     * Eine Datei aus einer Mehrfachauswahl, mit denselben Schritten wie in
+     * [antwort]: Name und Groesse erfragen, Deskriptor oeffnen, eine Pipe
+     * ablehnen, den kurzen Weg pruefen, sonst kopieren. Laeuft auf dem
+     * Kopierfaden. Null heisst: diese eine geht nicht, die anderen schon.
+     */
+    private fun oeffneEine(
+        uri: Uri,
+        zettel: String,
+        offen: MutableMap<String, ParcelFileDescriptor>,
+        kopiert: MutableMap<String, File>,
+    ): Map<String, Any>? {
+        var name = "datei"
+        var groesse = -1L
+        try {
+            activity.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val ni = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (ni >= 0 && !c.isNull(ni)) name = c.getString(ni)
+                    val gi = c.getColumnIndex(OpenableColumns.SIZE)
+                    // getLong, nicht getInt — siehe antwort().
+                    if (gi >= 0 && !c.isNull(gi)) groesse = c.getLong(gi)
+                }
+            }
+        } catch (_: Exception) {
+            // Groesse kommt dann aus dem Deskriptor.
+        }
+
+        val gefunden: ParcelFileDescriptor? = try {
+            activity.contentResolver.openFileDescriptor(uri, "r")
+        } catch (_: Exception) {
+            null
+        }
+        val pfd = gefunden ?: return null
+
+        // Eine Pipe (Cloud): nicht positionierbar, also nicht zu senden.
+        val statGroesse = pfd.statSize
+        if (statGroesse < 0) {
+            try { pfd.close() } catch (_: Exception) {}
+            return null
+        }
+        if (groesse < 0) groesse = statGroesse
+
+        val ohneKopie = "/proc/self/fd/${pfd.fd}"
+        val gehtOhneKopie = try {
+            java.io.FileInputStream(ohneKopie).use { it.read() }
+            true
+        } catch (_: Exception) {
+            false
+        }
+        if (gehtOhneKopie) {
+            offen[zettel] = pfd
+            return mapOf(
+                "pfad" to ohneKopie,
+                "name" to name,
+                "groesse" to groesse,
+                "zettel" to zettel,
+                "kopiert" to false,
+            )
+        }
+
+        val ziel = File(activity.cacheDir, "anhang-$zettel.bin")
+        try {
+            java.io.FileInputStream(pfd.fileDescriptor).use { ein ->
+                java.io.FileOutputStream(ziel).use { aus -> ein.copyTo(aus, 1 shl 20) }
+            }
+        } catch (_: Throwable) {
+            try { ziel.delete() } catch (_: Exception) {}
+            return null
+        } finally {
+            try { pfd.close() } catch (_: Exception) {}
+        }
+        kopiert[zettel] = ziel
+        return mapOf(
+            "pfad" to ziel.absolutePath,
+            "name" to name,
+            "groesse" to ziel.length(),
+            "zettel" to zettel,
+            "kopiert" to true,
+        )
     }
 
     private fun gibFrei(zettel: String?) {

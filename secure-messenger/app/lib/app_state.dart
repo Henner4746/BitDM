@@ -77,6 +77,27 @@ enum Hinzugefuegt {
   schonKontakt,
 }
 
+/// Wie ein [AppState.anhangSenden] ausging.
+///
+/// Gebraucht, seit mehrere Fotos nacheinander hinausgehen
+/// ([AppState.bilderSenden]): nach einem Fehler oder Abbruch soll kein
+/// weiteres folgen, nach einem Nein bei der Metadaten-Rueckfrage nur dieses
+/// eine wegbleiben.
+enum AnhangAusgang {
+  /// Ist im Verlauf und unterwegs.
+  gesendet,
+
+  /// Der Nutzer wollte nicht (Rueckfrage zu verbliebenen Metadaten: Nein).
+  /// Kein Fehler.
+  abgelehnt,
+
+  /// Mit dem Knopf auf der Karte abgebrochen. Kein Fehler.
+  abgebrochen,
+
+  /// Ging nicht; der Grund steht in [AppState.letzterFehler].
+  fehler,
+}
+
 class AppState extends ChangeNotifier {
   AppState(this.core,
       {this.tresor,
@@ -2755,7 +2776,11 @@ class AppState extends ChangeNotifier {
   /// Laeuft bei drei Gigabyte minutenlang. Der Verlauf bekommt die Nachricht
   /// erst, wenn alles oben ist — bis dahin traegt [fortschritt] den Stand
   /// unter [schwebendeKennung].
-  Future<void> anhangSenden(String chatId, File datei,
+  ///
+  /// Rueckgabe: wie es ausging ([AnhangAusgang]). Wer es nicht braucht,
+  /// uebergeht sie — die Meldung fuer den Nutzer steht ohnehin in
+  /// [letzterFehler].
+  Future<AnhangAusgang> anhangSenden(String chatId, File datei,
       {String? name, int? groesse, bool einmal = false}) async {
     if (schwebendeKennung != null) {
       // EINER NACH DEM ANDEREN. Zwei gleichzeitige Uploads teilen sich die
@@ -2763,7 +2788,7 @@ class AppState extends ChangeNotifier {
       // unlesbar. Der Nutzer merkt davon nur, dass der Knopf wartet.
       letzterFehler = 'anhangLaeuft';
       notifyListeners();
-      return;
+      return AnhangAusgang.fehler;
     }
     // DIE GROESSE ZUERST, vor jeder Rueckfrage und vor der Karte. Sonst
     // fragte die App bei einem zu grossen Video erst, ob es ohne Bereinigung
@@ -2777,7 +2802,7 @@ class AppState extends ChangeNotifier {
     if (vorab != null && vorab > AnhangVersand.hoechstGroesse) {
       letzterFehler = 'anhangZuGross:$vorab:${AnhangVersand.hoechstGroesse}';
       notifyListeners();
-      return;
+      return AnhangAusgang.fehler;
     }
     schwebendeKennung = '${DateTime.now().microsecondsSinceEpoch}';
     schwebenderName = name ?? datei.uri.pathSegments.last;
@@ -2816,11 +2841,14 @@ class AppState extends ChangeNotifier {
         final frage = frageOhneBereinigung;
         final trotzdem = frage != null && await frage(warnung);
         if (!trotzdem) {
-          if (frage == null) letzterFehler = 'metaNichtEntfernt';
-          return;
+          if (frage == null) {
+            letzterFehler = 'metaNichtEntfernt';
+            return AnhangAusgang.fehler;
+          }
+          return AnhangAusgang.abgelehnt;
         }
       }
-      if (_anhangAbgebrochen) return;
+      if (_anhangAbgebrochen) return AnhangAusgang.abgebrochen;
       final m = await core.sendeAnhang(chatId, datei,
           name: name, groesse: groesse, einmal: einmal);
       // EINE NEUE LISTE, KEIN `.add`: dieselbe Falle wie in [senden] — die
@@ -2830,15 +2858,20 @@ class AppState extends ChangeNotifier {
       // (gefunden am 25.09.2026 beim Test der Sprachnachrichten).
       _haengeEigeneAn(chatId, m);
       anhaenge[chatId] = await core.getAnhaenge(chatId);
+      return AnhangAusgang.gesendet;
     } on AnhangAbgebrochen {
       // Gewollt. Nichts zu melden.
+      return AnhangAusgang.abgebrochen;
     } on AnhangZuGross catch (e) {
       letzterFehler = 'anhangZuGross:${e.groesse}:${e.grenze}';
+      return AnhangAusgang.fehler;
     } on LagerVoll {
       letzterFehler = 'lagerVoll';
+      return AnhangAusgang.fehler;
     } catch (e) {
       letzterFehler = _anhangFehler(e);
       _merkeTechnisch(e);
+      return AnhangAusgang.fehler;
     } finally {
       // Die bereinigte Kopie hat ihren Zweck erfuellt — der Kern hat sie
       // gelesen und verschluesselt.
@@ -2874,6 +2907,83 @@ class AppState extends ChangeNotifier {
     if (schwebendeKennung == null) return;
     _anhangAbgebrochen = true;
     await core.brichAnhangVersandAb();
+  }
+
+  /// Hoechstens so viele Fotos auf einmal ("Fotos auswaehlen").
+  ///
+  /// Sie gehen nacheinander hinaus, jedes mit eigener Karte; dreissig sind
+  /// mehr, als jemand in einem Rutsch durchsehen will, und die Auswahl haelt
+  /// bis zum Senden je Foto eine Dateikennung (oder eine Kopie) offen.
+  static const int hoechstBilder = 30;
+
+  /// Die Obergrenze je Datei, wie das Lager sie annimmt. Fuer die Anzeige
+  /// VOR dem Senden — geprueft wird in [anhangSenden].
+  static const int anhangHoechstGroesse = AnhangVersand.hoechstGroesse;
+
+  /// Ob eine Datei dieser Groesse durchs Lager passt.
+  static bool passtInsLager(int groesse) =>
+      groesse <= AnhangVersand.hoechstGroesse;
+
+  /// Waehrend [bilderSenden]: das wievielte Foto gerade hinausgeht, von wie
+  /// vielen. Null, wenn nur eine Datei geht. Fuer die Karte "Wird geschickt".
+  ({int nr, int zahl})? stapel;
+
+  /// Schickt mehrere Fotos nacheinander und danach die Bildunterschrift.
+  ///
+  /// JEDES FOTO GEHT DURCH [anhangSenden] — also durch dieselbe Bereinigung
+  /// (Ort, Kamera, Aufnahmezeit raus, neutraler Name), dieselbe Rueckfrage,
+  /// wenn das nicht geht, und dieselbe Groessenpruefung wie jede andere Datei.
+  /// Einen zweiten Weg hinaus gibt es nicht; daran haengt das Versprechen
+  /// "Dein Foto verraet nicht, wo du warst".
+  ///
+  /// NACH EINEM FEHLER ODER ABBRUCH geht keins mehr hinaus — sonst stuende
+  /// bei abgerissener Leitung dieselbe Meldung dreissigmal da. Ein Nein bei
+  /// der Metadaten-Rueckfrage laesst nur dieses eine Foto weg.
+  ///
+  /// DIE UNTERSCHRIFT ist eine gewoehnliche Nachricht direkt nach den Fotos:
+  /// so kommt sie auch bei einer aelteren App-Fassung an, und die Anleitung
+  /// eines Anhangs bleibt, wie sie ist. Sie geht nur, wenn mindestens ein
+  /// Foto durch ist und nicht abgebrochen wurde — allein ergaebe sie keinen
+  /// Sinn. Ob sie ging, steht in der Rueckgabe; die Oberflaeche legt sie
+  /// sonst zurueck in die Schreibzeile, statt sie zu verlieren.
+  Future<({int gesendet, bool unterschriftGesendet})> bilderSenden(
+      String chatId, List<({File datei, String name, int groesse})> bilder,
+      {String unterschrift = ''}) async {
+    var gesendet = 0;
+    var weiter = true;
+    try {
+      for (var i = 0; i < bilder.length && weiter; i++) {
+        stapel = bilder.length > 1 ? (nr: i + 1, zahl: bilder.length) : null;
+        final b = bilder[i];
+        switch (await anhangSenden(chatId, b.datei, name: b.name, groesse: b.groesse)) {
+          case AnhangAusgang.gesendet:
+            gesendet++;
+          case AnhangAusgang.abgelehnt:
+            break;
+          case AnhangAusgang.abgebrochen:
+          case AnhangAusgang.fehler:
+            weiter = false;
+        }
+      }
+    } finally {
+      stapel = null;
+      notifyListeners();
+    }
+    final text = unterschrift.trim();
+    if (!weiter || gesendet == 0 || text.isEmpty) {
+      return (gesendet: gesendet, unterschriftGesendet: false);
+    }
+    final vorher = verlaufVon(chatId).length;
+    try {
+      await senden(chatId, text);
+    } catch (e) {
+      _merkeTechnisch(e);
+      return (gesendet: gesendet, unterschriftGesendet: false);
+    }
+    return (
+      gesendet: gesendet,
+      unterschriftGesendet: verlaufVon(chatId).length > vorher,
+    );
   }
 
   /// Fragt, ob eine Datei trotz verbliebener Metadaten hinausgehen soll.
@@ -3396,6 +3506,7 @@ class AppState extends ChangeNotifier {
     schwebendeKennung = null;
     schwebenderName = null;
     schwebenderChat = null;
+    stapel = null;
     _ungelesen = 0;
     _weggelegtUm = null;
     _tipptIn = null;
