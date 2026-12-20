@@ -165,7 +165,8 @@ extension _Gruppen on _HomeState {
                     contentPadding: EdgeInsets.zero,
                     value: gewaehlt.contains(k.id),
                     onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
-                    title: Text(shortId(adresseFormatiert(k.id)), style: mono(size: 12, color: p.ink)),
+                    title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
+                    subtitle: kurzIdUntertitel(k.id),
                   ),
                 if (fehler != null) Text(fehler!, style: mono(size: 11.5, color: p.tintInk)),
               ]),
@@ -218,7 +219,8 @@ extension _Gruppen on _HomeState {
                     contentPadding: EdgeInsets.zero,
                     value: gewaehlt.contains(k.id),
                     onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
-                    title: Text(shortId(adresseFormatiert(k.id)), style: mono(size: 12, color: p.ink)),
+                    title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
+                    subtitle: kurzIdUntertitel(k.id),
                   ),
                 if (fehler != null) Text(fehler!, style: mono(size: 11.5, color: p.tintInk)),
               ]),
@@ -275,10 +277,15 @@ extension _Gruppen on _HomeState {
                     child: Row(children: [
                       Identicon(m, 24, avp, 6),
                       const SizedBox(width: 8),
+                      // Mit Spitznamen: der Name, die Kurz-ID darunter.
                       Expanded(
-                        child: Text(
-                            st.istNotizen(m) ? t('groupYou') : shortId(adresseFormatiert(m)),
-                            style: mono(size: 12, color: p.ink)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(
+                              st.istNotizen(m) ? t('groupYou') : kontaktTitel(m),
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: mono(size: 12, color: p.ink)),
+                          if (!st.istNotizen(m)) ...kurzIdUnterName(m, size: 10),
+                        ]),
                       ),
                       if (m == g.admin) Text(t('groupAdmin'), style: mono(size: 10, color: p.accLight)),
                       if (admin && m != st.meineAdresse)
@@ -372,7 +379,8 @@ extension _Gruppen on _HomeState {
                     contentPadding: EdgeInsets.zero,
                     value: gewaehlt.contains(k.id),
                     onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
-                    title: Text(shortId(adresseFormatiert(k.id)), style: mono(size: 12, color: p.ink)),
+                    title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
+                    subtitle: kurzIdUntertitel(k.id),
                   ),
               ]),
             ),
@@ -445,8 +453,11 @@ extension _Gruppen on _HomeState {
                 child: Row(children: [
                   Identicon(mitglied, 22, avp, 5),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(shortId(adresseFormatiert(mitglied)),
-                      style: mono(size: 12.5, color: p.ink))),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(kontaktTitel(mitglied), maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: mono(size: 12.5, color: p.ink)),
+                    ...kurzIdUnterName(mitglied, size: 10),
+                  ])),
                   Text(haben.contains(mitglied) ? '✓✓' : '✓',
                       style: TextStyle(fontSize: 12, color: haben.contains(mitglied) ? p.accLight : p.dim)),
                 ]),

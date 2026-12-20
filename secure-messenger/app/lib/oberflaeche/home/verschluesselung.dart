@@ -22,6 +22,12 @@ extension _Verschluesselung on _HomeState {
       sheetCard(children: [
         Center(child: Container(width: 36, height: 3, decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(99)))),
         const SizedBox(height: 11),
+        // ZUERST DER NAME: das ist es, wofuer die meisten dieses Blatt
+        // oeffnen. Nur auf diesem Geraet (spitznamen.dart).
+        spitznamenBereich(chat ?? c1),
+        const SizedBox(height: 11),
+        Container(height: 1, color: p.lineSoft),
+        const SizedBox(height: 11),
         h2(t('encryption'), size: 20),
         const SizedBox(height: 11),
         kvRow(t('protocol'), 'Double-Ratchet, X25519'),

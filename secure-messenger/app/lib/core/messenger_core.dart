@@ -24,6 +24,7 @@ export 'zahlung/zahlungsanfrage.dart'
 export 'zahlung/zahlungsbeleg.dart' show Zahlungsbeleg;
 export 'store/sicherung.dart' show SicherungPasstNichtException;
 export 'anhang/ruhe_datei.dart' show RuheDateiKaputt, RuheDateiZuGross;
+export 'spitzname.dart' show Spitzname;
 
 /// Max UTF-8 byte length of a single text message.
 const int kMaxTextBytes = 4096;
@@ -380,6 +381,16 @@ abstract class MessengerCore {
   /// Anheften, archivieren, stummschalten — nur auf diesem Geraet.
   Future<void> setzeOrdnung(String contactId,
       {bool? angeheftet, bool? archiviert, bool? stumm});
+
+  /// Gibt einem Kontakt einen Namen, den nur dieses Geraet kennt — oder
+  /// nimmt ihn weg ([name] null oder leer). Geglaettet wird mit
+  /// `Spitzname.bereinigt`.
+  ///
+  /// NUR AUF DIESEM GERAET: nichts davon geht hinaus, weder an die
+  /// Gegenstelle noch an den Relay noch an die eigenen anderen Geraete.
+  /// Wirft [UnknownContactException] fuer eine Adresse, die kein Kontakt ist
+  /// (auch fuer eine Gruppe).
+  Future<void> setzeSpitzname(String contactId, String? name);
 
   /// Broadcast stream of newly received, already-DECRYPTED inbound messages.
   /// The core also persists them; this is the live push for the UI.

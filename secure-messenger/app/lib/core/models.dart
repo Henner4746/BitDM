@@ -743,7 +743,9 @@ typedef Reaktionen = Map<String, String>;
 
 class Contact {
   final String id; // address (derived from the peer identity public key)
-  final String? displayName; // local-only nickname; the network never sees names
+  /// Spitzname, nur auf diesem Geraet (siehe spitzname.dart). Kein Netz,
+  /// kein anderes Geraet und keine Gegenstelle bekommt ihn je zu sehen.
+  final String? displayName;
   final DateTime addedAt;
   final ContactState state;
   final bool verified; // true once the user compared the SafetyNumber
@@ -810,7 +812,9 @@ class Contact {
   });
 
   Contact copyWith({
-    String? displayName,
+    // Ein Waechter wie bei [fristSekunden]: null loescht den Spitznamen
+    // (Spitzname.bereinigt) und muss sich von "nicht angegeben" unterscheiden.
+    Object? displayName = _unveraendert,
     ContactState? state,
     bool? verified,
     bool? zeigtAnwesenheit,
@@ -826,7 +830,9 @@ class Contact {
       Contact(
         id: id,
         addedAt: addedAt,
-        displayName: displayName ?? this.displayName,
+        displayName: identical(displayName, _unveraendert)
+            ? this.displayName
+            : displayName as String?,
         state: state ?? this.state,
         verified: verified ?? this.verified,
         zeigtAnwesenheit: zeigtAnwesenheit ?? this.zeigtAnwesenheit,

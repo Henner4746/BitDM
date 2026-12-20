@@ -207,7 +207,7 @@ extension _Chatliste on _HomeState {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(
                         st.gruppeZu(m.chatId)?.name ??
-                            (st.istNotizen(m.chatId) ? t('notes') : shortId(adresseFormatiert(m.chatId))),
+                            (st.istNotizen(m.chatId) ? t('notes') : kontaktEinzeilig(m.chatId)),
                         maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: doto(size: 13, weight: FontWeight.w600, color: p.ink, spacing: 0.8)),
                     const SizedBox(height: 2),
@@ -436,7 +436,9 @@ extension _Chatliste on _HomeState {
               padding: const EdgeInsets.fromLTRB(22, 24, 22, 16),
               child: Text(t('noChats'), style: mono(size: 12, color: p.dim, height: 1.6)),
             ),
-          Padding(padding: const EdgeInsets.fromLTRB(22, 16, 22, 16), child: Text(t('noNames'), style: mono(size: 11, color: p.dim, height: 1.5))),
+          // Hier stand bis Dezember 2026 "Namen gibt es nicht, auch nicht
+          // lokal". Jetzt gibt es sie — nur auf diesem Geraet (spitznamen.dart).
+          Padding(padding: const EdgeInsets.fromLTRB(22, 16, 22, 16), child: Text(t('spitznamen.liste'), style: mono(size: 11, color: p.dim, height: 1.5))),
         ]),
       ),
     ]);
@@ -609,7 +611,9 @@ extension _Chatliste on _HomeState {
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(st.istNotizen(id) ? t('notes') : shortId(adresseFormatiert(id)), style: doto(size: 15, weight: FontWeight.w600, color: p.ink, spacing: 0.8, height: 1.1)),
+              // DER SPITZNAME OBEN, DIE KURZ-ID DARUNTER (spitznamen.dart).
+              Text(st.istNotizen(id) ? t('notes') : kontaktTitel(id), maxLines: 1, overflow: TextOverflow.ellipsis, style: doto(size: 15, weight: FontWeight.w600, color: p.ink, spacing: 0.8, height: 1.1)),
+              if (!st.istNotizen(id)) ...kurzIdUnterName(id),
               const SizedBox(height: 3),
               Text(last, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(size: 12, color: p.dim)),
             ]),

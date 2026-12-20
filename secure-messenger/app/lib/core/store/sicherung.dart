@@ -1,10 +1,10 @@
 // sicherung.dart — der Verlauf als verschluesselte Datei.
 //
-// WAS DRIN IST: Kontakte, Nachrichten, Reaktionen, Stimmen und die
-// Anleitungen der Anhaenge (damit sich ein Anhang holen laesst, solange er
-// noch im Zwischenlager liegt — 14 Tage). Die Dateien selbst NICHT: sie
-// koennen Gigabyte gross sein, und eine Sicherung, die man nicht verschicken
-// oder ablegen kann, macht niemand.
+// WAS DRIN IST: Kontakte (samt Spitznamen), Nachrichten, Reaktionen,
+// Stimmen und die Anleitungen der Anhaenge (damit sich ein Anhang holen
+// laesst, solange er noch im Zwischenlager liegt — 14 Tage). Die Dateien
+// selbst NICHT: sie koennen Gigabyte gross sein, und eine Sicherung, die man
+// nicht verschicken oder ablegen kann, macht niemand.
 //
 // WAS BEWUSST NICHT DRIN IST: Schluessel und Signal-Sitzungen. Eine Sitzung
 // ist eine Hashkette mit genau einer gueltigen Zukunft (docs/MEHRGERAETE.md

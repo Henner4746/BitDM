@@ -937,6 +937,13 @@ class FakeMessengerCore implements MessengerCore {
   }
 
   @override
+  Future<void> setzeSpitzname(String contactId, String? name) async {
+    final c = _contacts[contactId];
+    if (c == null) throw UnknownContactException(contactId);
+    _contacts[contactId] = c.copyWith(displayName: Spitzname.bereinigt(name));
+  }
+
+  @override
   Future<void> dispose() async {
     await _gruppenCtl.close();
     await _tippCtl.close();

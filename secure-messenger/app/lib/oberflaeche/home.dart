@@ -67,6 +67,7 @@ part 'home/wiederherstellung.dart';
 part 'home/verschluesselung.dart';
 part 'home/chatliste.dart';
 part 'home/kontakt_neu.dart';
+part 'home/spitznamen.dart';
 part 'home/gruppen.dart';
 part 'home/unterhaltung.dart';
 part 'home/nachricht.dart';

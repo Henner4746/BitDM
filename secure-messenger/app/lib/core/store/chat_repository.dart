@@ -21,6 +21,7 @@ import 'package:sqlite3/common.dart';
 
 import '../fern_codewort.dart';
 import '../models.dart';
+import '../spitzname.dart';
 import '../zahlung/zahlungsanfrage.dart';
 import '../zahlung/zahlungsbeleg.dart';
 import 'encrypted_database.dart';
@@ -1426,6 +1427,14 @@ class ChatRepository {
     'address', 'added_at', 'state', 'verified', 'zeigt_anwesenheit',
     'angeheftet', 'archiviert', 'stumm', 'frist',
   ];
+
+  /// Der Spitzname geht MIT in die Sicherung, aber nicht ueber
+  /// [_kontaktSpalten] hinein: beim Einspielen wird er erst geglaettet
+  /// (Spitzname.bereinigt) und fuellt nur eine leere Stelle — siehe
+  /// [spieleSicherungEin]. Eine aeltere App spielt nur die Spalten ein, die
+  /// sie kennt, und uebergeht ihn.
+  static const _spitznameSpalte = 'display_name';
+
   static const _nachrichtSpalten = [
     'id', 'chat_id', 'sender_id', 'body', 'kind', 'is_mine', 'sent_at',
     'status', 'expires_at', 'ueber_naehe', 'antwort_auf', 'bearbeitet_zahl',
@@ -1438,7 +1447,8 @@ class ChatRepository {
         [for (final r in db.raw.select(sql, w)) Map<String, Object?>.from(r)];
     return {
       'v': 1,
-      'kontakte': zeilen('SELECT ${_kontaktSpalten.join(',')} FROM contacts'),
+      'kontakte': zeilen('SELECT ${_kontaktSpalten.join(',')}, '
+          '$_spitznameSpalte FROM contacts'),
       // NUR WAS BLEIBEN SOLL. Bis 25.09.2026 standen hier auch verschwindende
       // Nachrichten, solange sie noch nicht abgelaufen waren — und in der
       // Sicherungsdatei lebten sie dann weiter, lange nachdem sie auf beiden
@@ -1539,6 +1549,18 @@ class ChatRepository {
     db.transaction((raw) {
       for (final z in liste('kontakte')) {
         einfuegen(raw, 'contacts', _kontaktSpalten, z);
+        // DER SPITZNAME FUELLT NUR EINE LUECKE. Steht hier schon einer, ist
+        // er neuer als die Sicherung — dieselbe Regel wie `INSERT OR IGNORE`.
+        // Fehlt er hier (der Kontakt kam vor dem Einspielen von selbst
+        // wieder), kommt der aus der Sicherung dazu. Geglaettet wie beim
+        // Setzen: die Datei kann veraendert sein.
+        final name = Spitzname.bereinigt(z[_spitznameSpalte]);
+        if (name != null) {
+          raw.execute(
+              'UPDATE contacts SET $_spitznameSpalte = ? '
+              'WHERE address = ? AND $_spitznameSpalte IS NULL',
+              [name, z['address']]);
+        }
       }
       for (final z in liste('nachrichten')) {
         // EINE EIGENE, DIE NIE HINAUSGING, BLEIBT LIEGEN — als gescheitert,

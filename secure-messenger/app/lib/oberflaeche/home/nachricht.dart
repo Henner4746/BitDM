@@ -158,8 +158,8 @@ extension _Nachricht on _HomeState {
                   alignment: Alignment.centerLeft,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 3),
-                    child: Text(shortId(adresseFormatiert(m.senderId)),
-                        style: mono(size: 9.5, weight: FontWeight.w600, color: p.accLight)),
+                    // Mit Spitznamen: der Name, die Kurz-ID dahinter.
+                    child: absenderZeile(m.senderId),
                   ),
                 ),
               if (m.antwortAuf != null && !m.widerrufen)
