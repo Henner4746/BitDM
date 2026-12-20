@@ -67,6 +67,7 @@ part 'home/verschluesselung.dart';
 part 'home/chatliste.dart';
 part 'home/kontakt_neu.dart';
 part 'home/gruppen.dart';
+part 'home/gruppen_hinweise.dart';
 part 'home/unterhaltung.dart';
 part 'home/nachricht.dart';
 part 'home/befehle.dart';

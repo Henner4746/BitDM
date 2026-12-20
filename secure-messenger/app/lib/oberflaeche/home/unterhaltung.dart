@@ -240,7 +240,11 @@ extension _Unterhaltung on _HomeState {
       hints.add(t("hintEph") + fristText(st.fristFuer(cid)));
     }
     final list = st.verlaufVon(cid);
-    _haltUnten(cid, list.length);
+    // GRAUE ZEILEN IN GRUPPEN: wer dazukam, ging, entfernt wurde. Sie zaehlen
+    // fuer den Bildlauf mit — eine neue Zeile soll man sehen, denn wer
+    // dazukommt, liest jede weitere Nachricht mit.
+    final hinweise = gruppenHinweiseFuer(cid, list);
+    _haltUnten(cid, list.length + hinweise.fold<int>(0, (n, l) => n + l.length));
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(17, 8, 17, 8),
@@ -304,7 +308,8 @@ extension _Unterhaltung on _HomeState {
           padding: const EdgeInsets.all(17),
           children: [
             Center(child: Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(hints.join(' · '), textAlign: TextAlign.center, style: mono(size: 10.5, color: p.dim, height: 1.5)))),
-            for (int i = 0; i < list.length; i++)
+            for (int i = 0; i < list.length; i++) ...[
+              for (final h in hinweise[i]) gruppenHinweisZeile(h),
               // Nur die LETZTE Nachricht bewegt sich. Wuerde die ganze Liste
               // beim Oeffnen hereingleiten, waere das eine Vorfuehrung, keine
               // Auskunft — und beim Scrollen zurueck wuerde alles noch einmal
@@ -317,6 +322,8 @@ extension _Unterhaltung on _HomeState {
                 )
               else
                 msgBubble(cid, list[i], i),
+            ],
+            for (final h in hinweise[list.length]) gruppenHinweisZeile(h),
             // Ganz unten, weil es die neueste "Nachricht" ist — auch wenn es
             // noch keine gibt.
             if (st.schwebenderChat == cid) schwebenderAnhang(),

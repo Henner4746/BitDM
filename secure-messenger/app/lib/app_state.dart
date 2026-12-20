@@ -1356,6 +1356,8 @@ class AppState extends ChangeNotifier {
   void _vergissAngezeigtes() {
     sterne = const [];
     anhaenge.clear();
+    // Wer wann dazukam und ging — aus der Datenbank wie die Verlaeufe.
+    gruppenHinweise.clear();
     // Entschluesselte Vorschaubilder — Klartext wie die Verlaeufe. Die
     // Klartextdateien raeumt der Kern beim Sperren selbst weg.
     _vergissVorschau();
@@ -1487,6 +1489,9 @@ class AppState extends ChangeNotifier {
       ..add(core.verlaufGeaendert.listen((chat) => unawaited(_ladeNeu(chat))))
       ..add(core.tippen.listen(_nimmTippen))
       ..add(core.gruppenGeaendert.listen((_) => unawaited(_ladeGruppenNeu())))
+      // Jede Aenderung einer Gruppe kann eine graue Zeile bringen: wer
+      // dazukam, wer ging. Wer gerade hinsieht, soll sie sofort sehen.
+      ..add(core.gruppenGeaendert.listen((id) => unawaited(_ladeGruppenHinweise(id))))
       ..add(core.fernloeschungAusgeloest.listen((f) {
         fernloeschung = f;
         _planeFernloeschung();
@@ -1859,6 +1864,25 @@ class AppState extends ChangeNotifier {
 
   Gruppe? gruppeZu(String id) => gruppen.where((g) => g.id == id).firstOrNull;
 
+  /// Die grauen Zeilen im Gruppenverlauf (lib/core/gruppen_hinweise.dart) —
+  /// nur fuer Gruppen, deren Verlauf hier geladen ist, wie [verlaeufe].
+  final Map<String, List<GruppenHinweis>> gruppenHinweise = {};
+
+  List<GruppenHinweis> hinweiseZu(String id) => gruppenHinweise[id] ?? const [];
+
+  /// Liest die Zeilen einer Gruppe neu — aber nur, wenn ihr Verlauf schon
+  /// geladen ist (siehe [_ladeNeu]).
+  Future<void> _ladeGruppenHinweise(String id) async {
+    if (!Gruppe.istGruppenId(id) || !verlaeufe.containsKey(id)) return;
+    try {
+      gruppenHinweise[id] = await core.getGruppenHinweise(id);
+    } on MessengerException {
+      // Gesperrt oder weg: dann gibt es auch nichts anzuzeigen.
+      return;
+    }
+    notifyListeners();
+  }
+
   Future<void> _ladeGruppenNeu() async {
     gruppen = await core.getGruppen();
     notifyListeners();
@@ -2023,6 +2047,9 @@ class AppState extends ChangeNotifier {
     anhaenge[id] = await core.getAnhaenge(id);
     reaktionen[id] = await core.getReaktionen(id);
     stimmen[id] = await core.getStimmen(id);
+    if (Gruppe.istGruppenId(id)) {
+      gruppenHinweise[id] = await core.getGruppenHinweise(id);
+    }
     ungelesen.remove(id);
     notifyListeners();
     unawaited(core.markRead(id));
