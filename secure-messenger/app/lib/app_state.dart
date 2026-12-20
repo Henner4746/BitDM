@@ -1992,6 +1992,22 @@ class AppState extends ChangeNotifier {
     await _ladeKontakteNeu();
   }
 
+  /// HAKEN FUER "MELDEN UND BLOCKIEREN" (Paket "melden", 20.12.2026).
+  ///
+  /// Das Meldeblatt (lib/oberflaeche/home/melden.dart) bietet den Schalter
+  /// "Melden und blockieren" NUR an, wenn hier eine Funktion steht, und ruft
+  /// sie mit der gemeldeten Adresse, bevor es die Meldung uebergibt. Die
+  /// Sperrliste selbst baut das Paket "blockieren" und setzt hier seine
+  /// Blockier-Funktion ein. Bis dahin null: das Blatt verspricht nichts, was
+  /// die App noch nicht kann.
+  Future<void> Function(String id)? meldenUndBlockieren;
+
+  /// NUR FUER TESTS: statt das Mailprogramm mit der Meldung zu oeffnen.
+  /// Liefert, ob ein Programm den mailto-Link genommen hat — false fuehrt
+  /// dazu, dass der Meldetext in die Zwischenablage geht. Null (immer ausser
+  /// im Test): url_launcher (lib/oberflaeche/home/melden.dart).
+  Future<bool> Function(Uri link)? mailAttrappe;
+
   // ══════════════════════════════════════════════════════════════ Nachrichten
 
   List<Message> verlaufVon(String id) => verlaeufe[id] ?? const [];
