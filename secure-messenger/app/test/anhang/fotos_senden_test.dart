@@ -25,10 +25,16 @@ class MerkKern extends FakeMessengerCore {
 
   @override
   Future<Message> sendeAnhang(String contactId, File datei,
-      {String? name, int? groesse, bool einmal = false}) async {
+      {String? name,
+      int? groesse,
+      bool einmal = false,
+      bool weitergeleitet = false}) async {
     gesendet.add((name: name ?? '', bytes: await datei.readAsBytes()));
     return super.sendeAnhang(contactId, datei,
-        name: name, groesse: groesse, einmal: einmal);
+        name: name,
+        groesse: groesse,
+        einmal: einmal,
+        weitergeleitet: weitergeleitet);
   }
 }
 
