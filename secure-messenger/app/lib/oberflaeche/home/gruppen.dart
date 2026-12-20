@@ -138,11 +138,17 @@ extension _Gruppen on _HomeState {
     ).whenComplete(() => _entsorgeNachDemSchliessen([text]));
   }
 
-  Future<void> _legeVerteilerAnDialog() async {
+  /// Eine Verteilerliste anlegen. [vorauswahl] kreuzt vorab an — etwa die
+  /// Mitglieder einer vollen Gruppe, aus deren Blatt man hierher kommt; wer
+  /// davon kein aktiver Kontakt ist, steht ohnehin nicht zur Wahl.
+  Future<void> _legeVerteilerAnDialog({Iterable<String> vorauswahl = const []}) async {
     final name = TextEditingController();
-    final gewaehlt = <String>{};
     String? fehler;
     final kandidaten = st.aktiveKontakte.where((k) => !st.istNotizen(k.id)).toList();
+    final gewaehlt = <String>{
+      for (final k in kandidaten)
+        if (vorauswahl.contains(k.id)) k.id,
+    };
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -153,6 +159,9 @@ extension _Gruppen on _HomeState {
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t('listExplain'), style: mono(size: 11, color: p.dim, height: 1.5)),
+                const SizedBox(height: 4),
+                Text(t('gruppen_verwaltung.verteilerGrenze'),
+                    style: mono(size: 11, color: p.dim, height: 1.5)),
                 TextField(controller: name, maxLength: Gruppe.maxName, enableIMEPersonalizedLearning: false,
                     style: mono(size: 13, color: p.ink),
                     decoration: InputDecoration(hintText: t('listName'), counterText: '', hintStyle: mono(size: 13, color: p.dim))),
@@ -177,6 +186,13 @@ extension _Gruppen on _HomeState {
               onPressed: () async {
                 if (name.text.trim().isEmpty || gewaehlt.isEmpty) {
                   neu(() => fehler = t('listInvalid'));
+                  return;
+                }
+                // SAGEN STATT ABSCHNEIDEN. AppState.legeVerteilerAn nimmt
+                // nur die ersten 50; wer mehr ankreuzte, verlor den Rest,
+                // ohne es zu erfahren.
+                if (gewaehlt.length > Verteiler.maxMitglieder) {
+                  neu(() => fehler = t('gruppen_verwaltung.verteilerZuViele'));
                   return;
                 }
                 Navigator.pop(ctx);
@@ -221,6 +237,12 @@ extension _Gruppen on _HomeState {
                     title: Text(shortId(adresseFormatiert(k.id)), style: mono(size: 12, color: p.ink)),
                   ),
                 if (fehler != null) Text(fehler!, style: mono(size: 11.5, color: p.tintInk)),
+                // Die Grenze von 20 und der Weg darueber hinaus — HIER, wo
+                // man an sie stoesst, und nicht erst in der Fehlermeldung.
+                const SizedBox(height: 8),
+                Text(t('gruppen_verwaltung.verteilerKurz'),
+                    key: const ValueKey('gruppe-neu-verteiler-hinweis'),
+                    style: mono(size: 10.5, color: p.dim, height: 1.5)),
               ]),
             ),
           ),
@@ -247,7 +269,13 @@ extension _Gruppen on _HomeState {
   }
 
   /// Das Blatt einer Gruppe: Mitglieder, und fuer den Admin Hinzufuegen,
-  /// Entfernen, Umbenennen. Austreten fuer alle.
+  /// Entfernen, Umbenennen und Wiederaufnehmen. Fuer alle Anheften, Stumm,
+  /// Frist und Austreten.
+  ///
+  /// ES HOERT AUF DEN ZUSTAND (ListenableBuilder statt StatefulBuilder):
+  /// Entfernen, Wiederaufnehmen, Anheften und die Frist kommen ueber den Kern
+  /// zurueck, und das Blatt zeigt sie, sobald sie da sind — nicht erst nach
+  /// dem naechsten Oeffnen.
   void gruppenBlatt(String gid) {
     showModalBottomSheet<void>(
       context: context,
@@ -255,10 +283,16 @@ extension _Gruppen on _HomeState {
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
-      builder: (ctx) => StatefulBuilder(builder: (ctx, neu) {
+      builder: (ctx) => ListenableBuilder(listenable: st, builder: (ctx, _) {
         final g = st.gruppeZu(gid);
         if (g == null) return const SizedBox.shrink();
         final admin = g.admin == st.meineAdresse && g.aktiv;
+        // NUR DER ADMIN SIEHT DIE AUSGETRETENEN. Nur er kann sie wieder
+        // aufnehmen, und nur bei ihm ist die Liste sicher vollstaendig: bei
+        // ihm laeuft jeder Austritt durch, bei den anderen kann der neue
+        // Stand des Admins vor dem Austritt ankommen.
+        final ausgetreten = admin ? st.ausgetreteneIn(gid) : const <String>[];
+        final voll = g.mitglieder.length >= Gruppe.maxMitglieder;
         return SafeArea(
           child: SingleChildScrollView(
             child: Padding(
@@ -281,30 +315,79 @@ extension _Gruppen on _HomeState {
                             style: mono(size: 12, color: p.ink)),
                       ),
                       if (m == g.admin) Text(t('groupAdmin'), style: mono(size: 10, color: p.accLight)),
+                      // EIN KNOPF MIT TEXT UND RUECKFRAGE. Hier stand ein "×",
+                      // das ohne Frage sofort entfernte — direkt neben dem
+                      // Namen, mit dem man die Zeile eigentlich nur lesen
+                      // wollte (Erstnutzer-Bewertung vom 20.12.2026).
                       if (admin && m != st.meineAdresse)
-                        IconButton(
-                          tooltip: t('groupRemove'),
-                          onPressed: () async {
-                            await st.entferneAusGruppe(gid, m);
-                            neu(() {});
-                          },
-                          icon: Text('×', style: TextStyle(color: p.muted, fontSize: 16)),
+                        TextButton(
+                          key: ValueKey('gruppe-entfernen-$m'),
+                          onPressed: () => _entferneNachRueckfrage(gid, m),
+                          child: Text(t('gruppen_verwaltung.entfernen'),
+                              style: mono(size: 11, color: p.muted)),
                         ),
                     ]),
                   ),
+                if (ausgetreten.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  label6(t('gruppen_verwaltung.ausgetreten')),
+                  for (final a in ausgetreten)
+                    Padding(
+                      key: ValueKey('ausgetreten-$a'),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(children: [
+                        Identicon(a, 24, avp, 6),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(shortId(adresseFormatiert(a)),
+                              style: mono(size: 12, color: p.muted)),
+                        ),
+                        // Aufnehmen laesst der Kern nur aktive Kontakte — wer
+                        // keiner mehr ist, bekommt keinen Knopf, der dann
+                        // nichts taete, sondern einen Satz, warum nicht.
+                        if (st.aktiveKontakte.any((k) => k.id == a))
+                          TextButton(
+                            key: ValueKey('gruppe-wieder-$a'),
+                            onPressed: voll ? null : () => _nimmWiederAufNachRueckfrage(gid, a),
+                            child: Text(t('gruppen_verwaltung.wiederAufnehmen'),
+                                style: mono(size: 11, color: voll ? p.dim : p.accLight)),
+                          )
+                        else
+                          Text(t('gruppen_verwaltung.keinKontakt'),
+                              style: mono(size: 10.5, color: p.dim)),
+                      ]),
+                    ),
+                ],
                 const SizedBox(height: 10),
                 if (admin) ...[
-                  outlineBtn(t('groupAdd'), () async {
-                    Navigator.pop(ctx);
-                    await _fuegeMitgliederHinzuDialog(gid);
-                  }, padding: const EdgeInsets.all(10)),
-                  const SizedBox(height: 6),
+                  // VOLL HEISST NICHT ZU ENDE. Fuer Ankuendigungen an mehr
+                  // Leute gibt es die Verteilerliste — bisher stand sie nur
+                  // unten in der Chatliste, und wer an die 20 stiess, fand
+                  // sie nicht.
+                  if (voll) ...[
+                    Text(t('gruppen_verwaltung.verteilerHinweis'),
+                        key: const ValueKey('gruppe-verteiler-hinweis'),
+                        style: mono(size: 11, color: p.muted, height: 1.5)),
+                    const SizedBox(height: 8),
+                    outlineBtn(t('listCreate'), () async {
+                      Navigator.pop(ctx);
+                      await _legeVerteilerAnDialog(vorauswahl: g.mitglieder);
+                    }, padding: const EdgeInsets.all(10)),
+                    const SizedBox(height: 6),
+                  ] else ...[
+                    outlineBtn(t('groupAdd'), () async {
+                      Navigator.pop(ctx);
+                      await _fuegeMitgliederHinzuDialog(gid);
+                    }, padding: const EdgeInsets.all(10)),
+                    const SizedBox(height: 6),
+                  ],
                   outlineBtn(t('groupRename'), () async {
                     Navigator.pop(ctx);
                     await _benenneGruppeDialog(gid);
                   }, accent: false, padding: const EdgeInsets.all(10)),
                   const SizedBox(height: 6),
                 ],
+                ..._gruppenEinstellungen(g),
                 if (g.aktiv)
                   outlineBtn(t('groupLeave'), () async {
                     Navigator.pop(ctx);
@@ -316,6 +399,117 @@ extension _Gruppen on _HomeState {
         );
       }),
     );
+  }
+
+  /// Anheften, Stumm und Frist einer Gruppe — dasselbe wie im Menue am
+  /// langen Druck, aber dort, wo man ohnehin nach der Gruppe sieht. Den
+  /// langen Druck findet ein Erstnutzer nicht.
+  ///
+  /// Anheften und Stumm gelten nur auf diesem Geraet (MessengerCore
+  /// .setzeOrdnung). Die Frist reist mit jeder eigenen Nachricht mit, darum
+  /// nur in einer Gruppe, in der man noch schreiben kann.
+  List<Widget> _gruppenEinstellungen(Gruppe g) => [
+        const SizedBox(height: 8),
+        label6(t('gruppen_verwaltung.einstellungen')),
+        KeyedSubtree(
+          key: const ValueKey('gruppe-anheften'),
+          child: toggleRow(t('pin'), t('gruppen_verwaltung.anheftenSub'), g.angeheftet,
+              () => unawaited(st.setzeOrdnung(g.id, angeheftet: !g.angeheftet))),
+        ),
+        const SizedBox(height: 6),
+        KeyedSubtree(
+          key: const ValueKey('gruppe-stumm'),
+          child: toggleRow(t('mute'), t('gruppen_verwaltung.stummSub'), g.stumm,
+              () => unawaited(st.setzeOrdnung(g.id, stumm: !g.stumm))),
+        ),
+        if (g.aktiv) ...[
+          const SizedBox(height: 12),
+          label6(t('selfDestruct')),
+          KeyedSubtree(
+            key: const ValueKey('gruppe-frist'),
+            child: segmented(
+              ['std', 'off', '1h', '24h', '7d'],
+              [t('chatFristStd'), t('off'), t('h1'), t('h24'), t('d7')],
+              _fristSchluesselVon(g.fristSekunden),
+              (v) => unawaited(st.setzeChatFrist(
+                  g.id, v == 'std' ? null : (_fristen[v] ?? Duration.zero))),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(t('gruppen_verwaltung.fristSub'), style: mono(size: 10.5, color: p.dim)),
+        ],
+        const SizedBox(height: 14),
+      ];
+
+  /// Dieselbe Einteilung wie im Verschluesselungsblatt (_chatFristSchluessel),
+  /// nur aus der Gruppe statt aus einem Kontakt gelesen.
+  String _fristSchluesselVon(int? s) {
+    if (s == null) return 'std';
+    if (s == 0) return 'off';
+    if (s <= 3600) return '1h';
+    if (s <= 86400) return '24h';
+    return '7d';
+  }
+
+  /// Ein Mitglied entfernen — nach Rueckfrage, mit Name und Folgen.
+  Future<void> _entferneNachRueckfrage(String gid, String mitglied) async {
+    final g = st.gruppeZu(gid);
+    if (g == null) return;
+    final ja = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: p.surf,
+        title: Text(
+            t('gruppen_verwaltung.entfernenFrage')
+                .replaceFirst('{wer}', shortId(adresseFormatiert(mitglied))),
+            style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+        content: Text(
+            t('gruppen_verwaltung.entfernenText').replaceFirst('{gruppe}', g.name),
+            style: mono(size: 12.5, color: p.muted, height: 1.5)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('cancel'))),
+          TextButton(
+              key: const ValueKey('gruppe-entfernen-ja'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('gruppen_verwaltung.entfernen'))),
+        ],
+      ),
+    );
+    if (ja != true || !mounted) return;
+    await st.entferneAusGruppe(gid, mitglied);
+  }
+
+  /// Jemanden, der selbst gegangen ist, wieder aufnehmen — nach Rueckfrage.
+  ///
+  /// Derselbe Weg wie "Mitglieder hinzufuegen" (AppState.fuegeZuGruppeHinzu):
+  /// der Kern traegt die Aufnahmefassung ein, an der das Geraet des
+  /// Zurueckgeholten erkennt, dass es wirklich wieder dazugehoert.
+  Future<void> _nimmWiederAufNachRueckfrage(String gid, String wer) async {
+    final ja = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: p.surf,
+        title: Text(
+            t('gruppen_verwaltung.wiederFrage')
+                .replaceFirst('{wer}', shortId(adresseFormatiert(wer))),
+            style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+        content: Text(t('gruppen_verwaltung.wiederText'),
+            style: mono(size: 12.5, color: p.muted, height: 1.5)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('cancel'))),
+          TextButton(
+              key: const ValueKey('gruppe-wieder-ja'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('gruppen_verwaltung.wiederAufnehmen'))),
+        ],
+      ),
+    );
+    if (ja != true || !mounted) return;
+    await st.fuegeZuGruppeHinzu(gid, [wer]);
   }
 
   /// Austreten — nach Rueckfrage.
@@ -421,6 +615,29 @@ extension _Gruppen on _HomeState {
   // Alle · Ungelesen · Gruppen · ★. Nur eine Sicht, nichts wird verschoben —
   // und "ungelesen" folgt derselben Regel wie der Punkt an der Zeile, damit
   // Filter und Punkt sich nie widersprechen.
+
+  /// Die Haken an einer eigenen Nachricht. In einer Gruppe lassen sie sich
+  /// antippen und zeigen, wer sie schon hat ([_zeigeZustellung]) — bisher
+  /// ging das nur ueber das Menue am langen Druck, und das fand niemand.
+  /// Im Einzelchat bleiben sie, wie sie sind: dort gibt es nur einen.
+  Widget tippbareHaken(String cid, Message m, Widget haken) {
+    if (st.gruppeZu(cid) == null) return haken;
+    return Semantics(
+      button: true,
+      label: t('gruppen_verwaltung.hakenAnsage'),
+      child: GestureDetector(
+        key: ValueKey('haken-${m.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => unawaited(_zeigeZustellung(cid, m)),
+        // Etwas Rand zum Treffen, nur seitlich: hoeher darf die Fusszeile
+        // der Blase dafuer nicht werden.
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: haken,
+        ),
+      ),
+    );
+  }
 
   /// Wer in der Gruppe eine eigene Nachricht schon hat.
   Future<void> _zeigeZustellung(String gid, Message m) async {
