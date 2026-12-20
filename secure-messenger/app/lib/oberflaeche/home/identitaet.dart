@@ -163,6 +163,46 @@ extension _Identitaet on _HomeState {
     Future.delayed(const Duration(milliseconds: 1400), () { if (mounted) setState(() => copied = false); });
   }
 
+  /// Der fertige Einladungstext in der eingestellten Sprache.
+  String get _einladungsText => einladungsText(st.meineAdresse, lang);
+
+  /// "Freund einladen": Android oeffnet den Teilen-Dialog, alle anderen
+  /// Plattformen legen den Text in die Zwischenablage und sagen es.
+  Future<void> freundEinladen() async {
+    if (st.meineAdresse.isEmpty) return;
+    final text = _einladungsText;
+    if (_nurAufAndroid) {
+      final ok = await FremdeApp.teile(text, titel: t('freund_einladen.knopf'));
+      if (!ok && mounted) _hinweis(t('shareFailed'));
+      return;
+    }
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+    } on Object {
+      _hinweis(t('freund_einladen.kopierFehler'));
+      return;
+    }
+    _hinweis(t('freund_einladen.kopiert'));
+  }
+
+  /// "Per E-Mail": oeffnet einen Entwurf im Mailprogramm, nur mit Betreff und
+  /// Text, ohne Empfaenger. Gesendet wird er vom Menschen.
+  Future<void> freundPerMail() async {
+    if (st.meineAdresse.isEmpty) return;
+    final link = einladungsMailto(st.meineAdresse, lang);
+    var ok = false;
+    try {
+      // Wie bei der Wallet (zahlung.dart): Linux und Windows melden bei
+      // launchUrl auch Erfolg, wenn kein Programm zustaendig ist.
+      if (kIsWeb || await _Zahlung._hatZustaendigen(link.scheme)) {
+        ok = await launchUrl(link, mode: LaunchMode.externalApplication);
+      }
+    } on Object {
+      ok = false;
+    }
+    if (!ok && mounted) _hinweis(t('freund_einladen.mailFehler'));
+  }
+
   // ---- ONBOARD ----
   Widget onboardScreen() {
     return LayoutBuilder(builder: (ctx, con) {
@@ -523,6 +563,25 @@ extension _Identitaet on _HomeState {
                   titel: t('share'));
               if (!ok && mounted) _hinweis(t('shareFailed'));
             }, accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400)),
+          ],
+        ]),
+        const SizedBox(height: 8),
+        // FREUND EINLADEN: ein fertiger Text mit Link, Download und ID, auf
+        // jeder Plattform. Der Mensch gibt ihn selbst weiter; die App
+        // verschickt nichts.
+        Row(children: [
+          Expanded(child: KeyedSubtree(
+              key: const ValueKey('freund-einladen'),
+              child: outlineBtn(t('freund_einladen.knopf'), freundEinladen,
+                  padding: const EdgeInsets.all(11)))),
+          if (!_nurAufAndroid) ...[
+            const SizedBox(width: 8),
+            Expanded(child: KeyedSubtree(
+                key: const ValueKey('freund-einladen-mail'),
+                child: outlineBtn(t('freund_einladen.mail'), freundPerMail,
+                    accent: false,
+                    padding: const EdgeInsets.all(11),
+                    weight: FontWeight.w400))),
           ],
         ]),
         const SizedBox(height: 16),
