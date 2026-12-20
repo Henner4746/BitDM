@@ -1936,6 +1936,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Merkt sich, ob die zwoelf Woerter noch zu pruefen sind — "Spaeter" bei
+  /// der Kontrolle setzt es, die Erinnerung beim naechsten Start nimmt es
+  /// wieder weg ([AppPreferences.woerterPruefen]).
+  ///
+  /// Scheitert nie laut: ein Hinweis darf keinen Fehler ausloesen.
+  Future<void> merkeWoerterPruefen(bool offen) async {
+    if (einstellungen.woerterPruefen == offen) return;
+    await _merkeEinstellung((e) => e.copyWith(woerterPruefen: offen));
+    notifyListeners();
+  }
+
   Future<List<String>> phraseAusEinstellungen() => core.getRecoveryPhrase();
 
   // ═════════════════════════════════════════════════════════════════ Kontakte
