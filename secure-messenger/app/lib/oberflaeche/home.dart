@@ -30,6 +30,7 @@ import '../bewegung.dart';
 import '../masse.dart';
 import '../core/crypto/wordlist_english.dart';
 import '../core/crypto/address.dart';
+import '../core/einladung_eingang.dart';
 import '../core/empfang.dart';
 import '../core/fenster.dart';
 import '../core/geheime_ablage.dart';
@@ -77,11 +78,16 @@ part 'home/einstellungen.dart';
 part 'home/nahbereich.dart';
 part 'home/tastatur.dart';
 part 'home/navigation.dart';
+part 'home/einladungslink.dart';
 
 class Home extends StatefulWidget {
-  const Home({super.key, required this.state});
+  const Home({super.key, required this.state, this.einladungen});
 
   final AppState state;
+
+  /// Wo Einladungslinks vom Start warten (main.dart). Ohne: ein eigener,
+  /// leerer Eingang — auf Android fuellt ihn der Kanal trotzdem.
+  final Einladungseingang? einladungen;
 
   @override
   State<Home> createState() => _HomeState();
@@ -194,6 +200,23 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   // ── Felder von home/anhaenge.dart
 
   Timer? _aufnahmeTakt;
+
+  // ── Felder von home/einladungslink.dart
+
+  /// Wo ein Einladungslink wartet, bis die App ihn zeigen darf.
+  late final Einladungseingang _einladungen =
+      widget.einladungen ?? Einladungseingang();
+
+  /// Der Draht zu Android, oder null.
+  EinladungsKanal? _einladungsKanal;
+
+  /// Ob nach dem naechsten Bild schon ein Blick auf den wartenden Link
+  /// geplant ist ([_planeEinladung]).
+  bool _einladungGeplant = false;
+
+  /// Die ID, die zuletzt aus einem Link ins Feld kam — fuer den Hinweis
+  /// darunter. Faellt weg, sobald im Feld etwas anderes steht.
+  String? _einladungsId;
 
   // ── Felder, die mehrere Teile benutzen
 
@@ -344,7 +367,23 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       FocusManager.instance.addListener(_fokusNachfassen);
     }
     _setzeMeldetexte();
+    // Einladungslinks: vom Start (main.dart) und, auf Android, jeder spaetere.
+    _einladungen.addListener(_einladungAngekommen);
+    if (_nurAufAndroid) {
+      _einladungsKanal = EinladungsKanal()..horche(_einladungen.nimmLink);
+    }
     _starte();
+  }
+
+  /// Ein Einladungslink ist angekommen. Neu bauen genuegt: das plant den
+  /// Blick darauf ([_planeEinladung]) und zeigt auf Sperr- und Startbildschirm,
+  /// dass er wartet.
+  ///
+  /// HIER UND NICHT IN home/einladungslink.dart: ein Horcher muss sich beim
+  /// Abbau wieder abmelden lassen, und das geht nur mit derselben Methode.
+  /// Eine Methode aus einer Extension ergibt bei jedem Abgreifen eine neue.
+  void _einladungAngekommen() {
+    if (mounted) setState(() {});
   }
 
   /// Startet den Zustand und waehlt danach den ersten Bildschirm — beim
@@ -382,6 +421,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       // Filter und Suche der alten Identitaet gehoeren nicht zur neuen.
       _filter = 'alle';
       _zeigeArchiv = false;
+      // Ein wartender Einladungslink auch nicht: nach einer Panik- oder
+      // Fernloeschung soll die App aussehen wie frisch installiert.
+      _einladungen.vergiss();
     }
     // DIE IDENTITAET IST WEG — etwa durch eine Fernloeschung, die ablief,
     // waehrend die Chatliste offen war. Dann gehoert der Bildschirm zum
@@ -443,6 +485,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // Was ein Dart-String einmal enthielt, laesst sich nicht ueberschreiben —
     // hier geht es darum, dass keine Referenz mehr darauf zeigt.
     addCtl.clear();
+    _einladungsId = null;
     codeCtl.clear();
     phraseCtl.clear();
     // DAS MIKROFON LAEUFT NICHT HINTER DER SPERRE WEITER.
@@ -524,6 +567,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // dieselbe Frage neu aufkommt.
     FocusManager.instance.removeListener(_fokusNachfassen);
     st.removeListener(_aktualisiere);
+    _einladungen.removeListener(_einladungAngekommen);
+    _einladungsKanal?.schliesse();
     if (st.frageOhneBereinigung == _frageMetadaten) st.frageOhneBereinigung = null;
     _chatScroll.dispose();
     _fernAnzeigeTakt?.cancel();
@@ -592,6 +637,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       _phraseGeschuetzt = phraseSichtbar;
       unawaited(st.geheimnisSichtbar(phraseSichtbar));
     }
+
+    // Wartet ein Einladungslink? Dann nach diesem Bild nachsehen, ob er jetzt
+    // aufgehen darf. Am Bauen und nicht an jedem Weg: Entsperren, Einrichten
+    // und Wiederherstellen enden an vielen Stellen, gebaut wird nach jeder.
+    _planeEinladung();
 
     final Widget geruest = Scaffold(
       backgroundColor: p.bg,

@@ -109,6 +109,8 @@ extension _Sperre on _HomeState {
           const SizedBox(height: 8),
           Text(t("lockedSub"),
               style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
+          // Ein Einladungslink wartet aufs Entsperren (home/einladungslink.dart).
+          ..._einladungWartet('einladungslink_app.wartetSperre'),
           const SizedBox(height: 22),
 
           if (lockFehler != null) ...[
