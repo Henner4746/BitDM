@@ -47,6 +47,10 @@ extension _Chatliste on _HomeState {
                 () => st.setzeOrdnung(id, archiviert: !k.archiviert)),
             eintrag(k.stumm ? t('unmute') : t('mute'),
                 () => st.setzeOrdnung(id, stumm: !k.stumm)),
+            // Nur an einem Kontakt: eine Gruppe blockiert man nicht, man
+            // verlaesst sie, und die Notizen sind man selbst.
+            if (kontakt != null && !st.istNotizen(id))
+              eintrag(t('blockieren.knopf'), () => _blockiereMitRueckfrage(id)),
             const SizedBox(height: 6),
           ])),
         );
@@ -538,6 +542,7 @@ extension _Chatliste on _HomeState {
               ),
             ),
           ]),
+          anfrageBlockierenKnopf(k),
         ]),
       );
 

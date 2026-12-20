@@ -225,6 +225,10 @@ extension _Einstellungen on _HomeState {
             () => st.setzeEinstellungen(st.einstellungen.copyWith(
                 readReceipts: !st.einstellungen.readReceipts))),
         const SizedBox(height: 3),
+        // BLOCKIERT: wer hier steht, dessen Nachrichten und Anfragen
+        // verwirft dieses Geraet still — und hier wird es aufgehoben.
+        blockiertKarte(),
+        const SizedBox(height: 3),
         // FERNLOESCHUNG: gemeinsam koennen Vertrauenskontakte dieses Geraet
         // loeschen lassen (k von n, 24 Stunden, 10 Minuten Countdown).
         settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

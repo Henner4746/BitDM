@@ -77,6 +77,7 @@ part 'home/einstellungen.dart';
 part 'home/nahbereich.dart';
 part 'home/tastatur.dart';
 part 'home/navigation.dart';
+part 'home/blockieren.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key, required this.state});
