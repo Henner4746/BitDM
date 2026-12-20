@@ -26,6 +26,8 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/woerter_probe_hilfe.dart';
+
 class FunkAttrappe implements Nahfunk {
   @override
   Future<Funkzustand> zustand() async => const Funkzustand(
@@ -84,7 +86,7 @@ void main() {
     await tester.tap(find.text('CREATE IDENTITY'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await tester.tap(find.text('I WROTE THEM DOWN'));
+    await woerterNotiert(tester);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('SKIP FOR NOW'));
     await tester.pump(const Duration(milliseconds: 400));

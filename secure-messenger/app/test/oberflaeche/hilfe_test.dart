@@ -23,6 +23,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/woerter_probe_hilfe.dart';
+
 void main() {
   late AppState st;
 
@@ -156,7 +158,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.text('I WROTE THEM DOWN'));
+    await woerterNotiert(tester);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('SKIP FOR NOW'));
