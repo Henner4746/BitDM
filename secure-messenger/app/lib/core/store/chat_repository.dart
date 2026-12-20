@@ -613,6 +613,7 @@ class ChatRepository {
       panikFach: (lies('panik_fach') ?? '').isEmpty ? null : lies('panik_fach'),
       fassungSpaeter: (lies('fassung_spaeter') ?? '').isEmpty ? null : lies('fassung_spaeter'),
       fassungGemeldet: (lies('fassung_gemeldet') ?? '').isEmpty ? null : lies('fassung_gemeldet'),
+      woerterPruefen: lies('woerter_pruefen') == '1',
     );
   }
 
@@ -642,6 +643,7 @@ class ChatRepository {
       setze('panik_fach', p.panikFach ?? '');
       setze('fassung_spaeter', p.fassungSpaeter ?? '');
       setze('fassung_gemeldet', p.fassungGemeldet ?? '');
+      setze('woerter_pruefen', p.woerterPruefen ? '1' : '0');
     });
   }
 

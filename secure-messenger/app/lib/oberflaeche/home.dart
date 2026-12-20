@@ -44,9 +44,12 @@ import '../core/wallet/esplora.dart' show TorGesperrt, esploraUrlTaugt;
 import '../core/wallet/transaktion.dart';
 import '../core/wallet/wallet.dart';
 import '../core/verbindungstest.dart';
+import '../core/webseite.dart';
+import '../core/woerter_probe.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data.dart';
 import '../geraete_seite.dart';
+import '../fassung.dart';
 import '../formatierung.dart';
 import '../core/crypto/teilgeheimnis.dart';
 import '../schluesselbild.dart';
@@ -128,6 +131,24 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   /// Fuer welchen Bildschirm [_sorgeFuerFokus] den Fokus schon gesetzt hat.
   String? _zuletztFokussiert;
+
+  // ── Felder von home/identitaet.dart
+
+  /// Die laufende Kontrolle der zwoelf Woerter auf 'phrase', oder null
+  /// (lib/core/woerter_probe.dart). Haelt die drei abgefragten Woerter —
+  /// deshalb vergisst [_raeumeOberflaecheAuf] sie mit.
+  WoerterProbe? _probe;
+
+  /// Ob die letzte Kontrolle danebenging: dann steht der Hinweis bei der
+  /// Liste, ueber "Habe ich notiert".
+  bool _probeFalsch = false;
+
+  /// Ob die Kontrolle stimmt: dann steht auf 'phrase' der naechste Schritt.
+  bool _probeGeschafft = false;
+
+  /// Ob in diesem Lauf schon an die Kontrolle erinnert wurde — oder gerade
+  /// erst "Spaeter" gesagt (identitaet.dart, [_erinnereAnWoerter]).
+  bool _woerterErinnert = false;
 
   // ── Felder von home/navigation.dart
 
@@ -409,6 +430,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       if (!mounted) return;
       // Wer schon eine Identitaet hat, sieht das Onboarding nicht wieder.
       setState(() => screen = st.hatIdentitaet ? 'chats' : 'onboard');
+      _erinnereAnWoerter();
     });
   }
 
@@ -450,6 +472,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     }
     _planeFernAnzeige();
     _uebernimmEinstellungen();
+    _erinnereAnWoerter();
     setState(() {});
   }
 
@@ -505,6 +528,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _einladungsId = null;
     codeCtl.clear();
     phraseCtl.clear();
+    // Die Kontrolle der zwoelf Woerter haelt drei davon (identitaet.dart).
+    _probe?.vergiss();
+    _probe = null;
     // DAS MIKROFON LAEUFT NICHT HINTER DER SPERRE WEITER.
     if (_aufnahmeSeit != null) unawaited(_verwirfAufnahme());
   }

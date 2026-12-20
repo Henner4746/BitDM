@@ -964,6 +964,13 @@ class AppPreferences {
   /// es bei jedem Start nicht erneut piept.
   final String? fassungGemeldet;
 
+  /// DIE ZWOELF WOERTER SIND NOCH NICHT GEPRUEFT: beim Anlegen stand bei der
+  /// Kontrolle "Spaeter" (lib/core/woerter_probe.dart). Beim naechsten Start
+  /// erinnert die App EINMAL daran und setzt es danach zurueck — ob der Nutzer
+  /// dann prueft oder nicht. Ab Werk aus: wer wiederherstellt, hat die Woerter
+  /// ja schon in der Hand.
+  final bool woerterPruefen;
+
   /// Das gewaehlte Thema (siehe lib/themen.dart), als Kennung.
   final String thema;
 
@@ -1024,6 +1031,7 @@ class AppPreferences {
     this.panikFach,
     this.fassungSpaeter,
     this.fassungGemeldet,
+    this.woerterPruefen = false,
   });
 
   AppPreferences copyWith({
@@ -1049,6 +1057,7 @@ class AppPreferences {
     bool loeschePanikFach = false,
     String? fassungSpaeter,
     String? fassungGemeldet,
+    bool? woerterPruefen,
   }) =>
       AppPreferences(
         thema: thema ?? this.thema,
@@ -1072,6 +1081,7 @@ class AppPreferences {
         panikFach: loeschePanikFach ? null : (panikFach ?? this.panikFach),
         fassungSpaeter: fassungSpaeter ?? this.fassungSpaeter,
         fassungGemeldet: fassungGemeldet ?? this.fassungGemeldet,
+        woerterPruefen: woerterPruefen ?? this.woerterPruefen,
       );
 }
 

@@ -50,6 +50,9 @@ extension _Navigation on _HomeState {
     if (enroll != null) return '#enroll';
     if (panic && screen == 'set') return '#panic';
     if (sheet && screen == 'chat') return '#sheet';
+    // MITTEN IN DER KONTROLLE DER ZWOELF WOERTER: zurueck zur Liste, nicht
+    // aus der App. Die Liste selbst bleibt ohne Zurueck (siehe unten).
+    if (screen == 'phrase' && _probe != null) return '#probe';
 
     // Gesperrt: die Geste darf die Sperre nicht umgehen. Sie beendet die App,
     // und das ist richtig so — die Identitaet bleibt verschlossen.
@@ -85,6 +88,8 @@ extension _Navigation on _HomeState {
         setState(() => panic = false);
       case '#sheet':
         setState(() => sheet = false);
+      case '#probe':
+        _probeZurListe();
       case 'onboard':
         setState(() { screen = 'onboard'; restoreFehler = null; });
       case 'id' when screen == 'secure':

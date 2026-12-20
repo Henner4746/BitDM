@@ -216,10 +216,8 @@ extension _Tastatur on _HomeState {
     if (enroll != null || panic || sheet) return null;
     return switch (screen) {
       'onboard' => doCreate,
-      'phrase' => () {
-          st.phraseBestaetigt();
-          go('secure');
-        },
+      // Seit 20.12.2026 mit der Kontrolle dazwischen (identitaet.dart).
+      'phrase' => _phraseHauptknopf,
       'secure' => _weiterNachSchutz,
       'restore' => _stelleWieder,
       'add' => sendReq,
