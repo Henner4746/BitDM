@@ -61,6 +61,7 @@ import '../qr_scan_screen.dart';
 import '../core/id_finden.dart';
 import '../core/qr_aus_bild.dart';
 import 'app_thema.dart';
+import 'chat_gesten.dart';
 import 'einbrennschutz.dart';
 
 part 'home/bedienbar.dart';
@@ -228,6 +229,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Welche der angehefteten Nachrichten die Leiste gerade zeigt.
   int _angeheftetStelle = 0;
 
+  /// Die Entwuerfe der Unterhaltungen, die gerade NICHT offen sind — je Chat
+  /// der ungesendete Text und worauf er antwortet. Nur im Speicher, wie das
+  /// Eingabefeld selbst; siehe [_wechsleEntwurf].
+  final Map<String, ({String text, String? antwortAuf})> _entwuerfe = {};
+
   // ── Felder von home/nachricht.dart
 
   /// Wann eine eintreffende Nachricht sich zu entschluesseln begann.
@@ -261,7 +267,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   String screen = 'onboard';
 
-  String? chat;
+  String? _chat;
+
+  /// Die offene Unterhaltung. Ein Wechsel tauscht den Entwurf im Eingabefeld
+  /// aus ([_wechsleEntwurf], unterhaltung.dart) — an JEDER Stelle, die den
+  /// Chat setzt, ohne dass sie daran denken muss.
+  String? get chat => _chat;
+
+  set chat(String? neu) {
+    if (neu == _chat) return;
+    _wechsleEntwurf(_chat, neu);
+    _chat = neu;
+  }
 
   bool sheet = false, panic = false, wiped = false, copied = false;
 
@@ -464,6 +481,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       // Ein wartender Einladungslink auch nicht: nach einer Panik- oder
       // Fernloeschung soll die App aussehen wie frisch installiert.
       _einladungen.vergiss();
+      // Und die Entwuerfe: ungesendeter Text der alten Identitaet hat in der
+      // neuen nichts verloren — auch nicht im Speicher.
+      _entwuerfe.clear();
     }
     // DIE IDENTITAET IST WEG — etwa durch eine Fernloeschung, die ablief,
     // waehrend die Chatliste offen war. Dann gehoert der Bildschirm zum
@@ -525,6 +545,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // Sperren weiter im Feld und im Speicher (Sicherheitsbewertung vom
     // 23.11.2026, SEC-M5). Der Nachrichtenentwurf (draftCtl) bleibt bewusst:
     // eine Sperre nach einer Minute Pause soll keinen halben Absatz kosten.
+    // Dasselbe gilt fuer die Entwuerfe der anderen Chats (_entwuerfe); sie
+    // gehen erst mit der Identitaet (_aktualisiere, geloeschtWorden).
     // Was ein Dart-String einmal enthielt, laesst sich nicht ueberschreiben —
     // hier geht es darum, dass keine Referenz mehr darauf zeigt.
     addCtl.clear();

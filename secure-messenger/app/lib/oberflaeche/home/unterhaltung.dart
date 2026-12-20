@@ -46,6 +46,50 @@ extension _Unterhaltung on _HomeState {
     });
   }
 
+  /// Tauscht beim Wechsel der Unterhaltung den Entwurf aus.
+  ///
+  /// EIN FELD FUER ALLE CHATS. Bis 20.12.2026 blieb der halbe Satz beim
+  /// Wechsel einfach stehen — und landete im FALSCHEN Chat, bereit zum
+  /// Abschicken an jemand anderen. Jetzt merkt sich jeder Chat seinen Text
+  /// und worauf er antwortet, wie bei Signal und WhatsApp.
+  ///
+  /// NUR IM SPEICHER, nie auf der Platte — dann muss dort auch nichts
+  /// verschluesselt werden, und nichts bleibt liegen. Nach einem Neustart ist
+  /// der Entwurf weg; das ist der Preis. Beim Sperren bleibt er, wie das
+  /// Eingabefeld selbst (siehe _raeumeOberflaecheAuf).
+  ///
+  /// Eine laufende BEARBEITUNG endet beim Wechsel, wie mit dem Kreuz: ihr Text
+  /// gehoert zur alten Nachricht und waere als Entwurf eine neue.
+  ///
+  /// [neu] null heisst: diesen Chat gibt es nicht mehr (Kontakt entfernt,
+  /// Identitaet geloescht). Dann geht sein Entwurf mit.
+  void _wechsleEntwurf(String? alt, String? neu) {
+    if (alt != null) {
+      final text = _bearbeitungsZiel == null ? draftCtl.text : '';
+      final antwort = _antwortZiel?.id;
+      if (neu == null || (text.trim().isEmpty && antwort == null)) {
+        _entwuerfe.remove(alt);
+      } else {
+        _entwuerfe[alt] = (text: text, antwortAuf: antwort);
+      }
+    }
+    final e = neu == null ? null : _entwuerfe.remove(neu);
+    // Den Bezug ueber die Kennung zurueckholen, nicht als gemerkte Nachricht:
+    // ist sie inzwischen weg, faellt er still weg, statt auf etwas zu zeigen,
+    // das es nicht mehr gibt.
+    final bezug = e?.antwortAuf;
+    _antwortZiel = bezug == null || neu == null
+        ? null
+        : st.verlaufVon(neu).where((m) => m.id == bezug && !m.widerrufen).firstOrNull;
+    _bearbeitungsZiel = null;
+    final text = e?.text ?? '';
+    draftCtl.value = TextEditingValue(
+        text: text, selection: TextSelection.collapsed(offset: text.length));
+    // Damit die Leisten ueber dem Feld (Befehle, Erwaehnungen) beim naechsten
+    // Tastendruck sicher neu gezeichnet werden.
+    _warBefehl = true;
+  }
+
   /// Setzt an der Schreibmarke einen Zeilenumbruch ein (Umschalt+Eingabe).
   void _neueZeile() {
     final v = draftCtl.value;
@@ -219,6 +263,149 @@ extension _Unterhaltung on _HomeState {
     );
   }
 
+  // ═══════════════════════════════════════════ Selbstloeschen im Chatkopf
+  //
+  // BIS 20.12.2026 NUR UEBER "/timer" ODER DAS SCHLOSS-BLATT. Wer weder den
+  // Befehl kannte noch auf das "i" tippte, fand die Frist nicht — und sah
+  // auch nicht, ob gerade eine galt. Jetzt steht eine Uhr im Kopf: leer, wenn
+  // nichts verfaellt, gefaerbt mit der Frist, wenn doch. Antippen waehlt.
+
+  /// Nur wo man schreiben kann und es eine Frist gibt: nicht in den Notizen
+  /// (kein Gegenueber, kein Kontakt, an dem sie haengt), nicht in einer
+  /// Gruppe, aus der man ausgetreten ist.
+  bool _fristWaehlbar(String cid) =>
+      !st.istNotizen(cid) &&
+      !(Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false));
+
+  /// Was fuer diesen Chat eingestellt ist — 'std' folgt den Einstellungen.
+  /// Wie [_chatFristSchluessel], aber auch fuer Gruppen.
+  String _fristWahl(String cid) {
+    final s = Gruppe.istGruppenId(cid)
+        ? st.gruppeZu(cid)?.fristSekunden
+        : st.kontakte.where((k) => k.id == cid).firstOrNull?.fristSekunden;
+    if (s == null) return 'std';
+    if (s == 0) return 'off';
+    if (s <= 3600) return '1h';
+    if (s <= 86400) return '24h';
+    return '7d';
+  }
+
+  Widget _fristKnopf(String cid) {
+    final frist = st.fristFuer(cid);
+    final an = frist != null;
+    return Semantics(
+      // Ein eigener Knoten: sonst haengt die Vorleseschrift das Etikett an
+      // den Namen des Gegenuebers daneben.
+      container: true,
+      button: true,
+      label: '${t('selfDestruct')}: ${fristText(frist)}',
+      // Mit eigenem onTap: excludeSemantics nimmt auch das Antippen des
+      // GestureDetector darunter aus dem Baum der Vorleseschrift.
+      onTap: () => _waehleFrist(cid),
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const ValueKey('frist-knopf'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _waehleFrist(cid),
+        child: Container(
+          height: 30,
+          constraints: const BoxConstraints(minWidth: 30),
+          padding: EdgeInsets.symmetric(horizontal: an ? 8 : 0),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+              color: an ? p.tint : null,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: an ? p.tintLine : p.line)),
+          // Dasselbe Zeichen wie "wird gesendet" an einer Blase: es ist in
+          // der Schrift der App gezeichnet und braucht keinen Emoji-Satz.
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text('◷', style: TextStyle(color: an ? p.tintInk : p.muted, fontSize: 14, height: 1)),
+            if (an) ...[
+              const SizedBox(width: 5),
+              Text(fristText(frist),
+                  style: mono(size: 10.5, weight: FontWeight.w600, color: p.tintInk)),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Die Auswahl hinter der Uhr: dieselben fuenf Werte wie im Schloss-Blatt
+  /// und bei "/timer".
+  void _waehleFrist(String cid) {
+    final jetzt = _fristWahl(cid);
+    final werte = <String, String>{
+      // "Standard" sagt dazu, was der Standard GERADE ist — sonst muesste man
+      // dafuer in die Einstellungen.
+      'std': '${t('chatFristStd')} (${fristText(st.einstellungen.messageLifetime)})',
+      'off': t('off'),
+      '1h': t('h1'),
+      '24h': t('h24'),
+      '7d': t('d7'),
+    };
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: p.surf,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                  child: Text(t('selfDestruct'),
+                      style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Text(t('chat_bedienung.frist_erklaerung'),
+                      style: mono(size: 11.5, color: p.muted, height: 1.5)),
+                ),
+                for (final MapEntry(key: k, value: text) in werte.entries)
+                  Semantics(
+                    button: true,
+                    selected: k == jetzt,
+                    child: InkWell(
+                      key: ValueKey('frist-$k'),
+                      onTap: () async {
+                        Navigator.pop(ctx);
+                        try {
+                          await st.setzeChatFrist(
+                              cid, k == 'std' ? null : (_fristen[k] ?? Duration.zero));
+                        } on MessengerException {
+                          // Etwa: den Chat gibt es inzwischen nicht mehr.
+                          // Nicht still schlucken — sonst sieht es aus, als
+                          // waere die Frist gesetzt.
+                          _hinweis(t('chat_bedienung.frist_fehler'));
+                        }
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                        child: Row(children: [
+                          Expanded(
+                            child: Text(text,
+                                style: mono(
+                                    size: 13.5,
+                                    weight: k == jetzt ? FontWeight.w600 : FontWeight.w400,
+                                    color: k == jetzt ? p.accLight : p.ink)),
+                          ),
+                          if (k == jetzt) Text('✓', style: mono(size: 13.5, color: p.accLight)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 6),
+              ]),
+        ),
+      ),
+    );
+  }
+
   // ---- CHAT ----
   Widget chatScreen() {
     final cid = chat ?? c1;
@@ -293,6 +480,11 @@ extension _Unterhaltung on _HomeState {
           if (!Gruppe.istGruppenId(cid) && st.istGeprueft(cid)) ...[
             _gepruefAbzeichen(key: const ValueKey('kopf-geprueft')),
             const SizedBox(width: 8),
+          ],
+          if (_fristWaehlbar(cid)) ...[
+            const SizedBox(width: Masse.nah),
+            _fristKnopf(cid),
+            const SizedBox(width: Masse.nah),
           ],
           if (!st.istNotizen(cid)) GestureDetector(
             onTap: Gruppe.istGruppenId(cid)
@@ -560,14 +752,43 @@ extension _Unterhaltung on _HomeState {
           // AUSGEFUELLT, SOBALD ES ETWAS ZU SENDEN GIBT. Vorher immer nur
           // umrandet, ob das Feld leer war oder nicht; jetzt sieht man der
           // Zeile an, ob ein Tippen auf Senden etwas tut. Antippbar bleibt
-          // der Knopf trotzdem: send() und _planeSenden() tun bei leerem Feld
-          // ohnehin nichts.
+          // der Knopf trotzdem: bei leerem Feld sagt er, was er sonst noch
+          // kann (siehe unten), und _planeSenden() tut dann ohnehin nichts.
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: draftCtl,
             builder: (context, wert, _) {
               final bereit = wert.text.trim().isNotEmpty;
-              return GestureDetector(
-                onTap: send,
+              // DAS PLANEN WAR UNSICHTBAR. Langer Druck und Rechtsklick planen
+              // laengst, aber nichts am Knopf sagte das (Erstnutzer-Bewertung
+              // vom 20.12.2026). Jetzt steht es im Hinweis daran:
+              // am Rechner beim Ueberfahren, am Telefon beim Tippen auf den
+              // noch leeren Knopf — dort tut ein Tippen sonst nichts. Die
+              // Vorleseschrift liest ihn ohnehin mit.
+              //
+              // "manual", nicht der Standard: der Hinweis erscheint am Telefon
+              // sonst auf langen Druck — und genau der plant.
+              return Tooltip(
+                message: _imFenster
+                    ? t('chat_bedienung.planen_pc')
+                    : t('chat_bedienung.planen_halten'),
+                triggerMode: TooltipTriggerMode.manual,
+                waitDuration: const Duration(milliseconds: 600),
+                decoration: BoxDecoration(
+                    color: p.surf2,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: p.line)),
+                textStyle: mono(size: 11, color: p.ink),
+                child: Builder(builder: (innen) => GestureDetector(
+                key: const ValueKey('senden-knopf'),
+                // Das Feld JETZT fragen, nicht [bereit]: das stammt vom
+                // letzten Bauen und kann einen Tastendruck alt sein.
+                onTap: () {
+                  if (draftCtl.text.trim().isNotEmpty) {
+                    unawaited(send());
+                  } else {
+                    innen.findAncestorStateOfType<TooltipState>()?.ensureTooltipVisible();
+                  }
+                },
                 // LANGER DRUCK PLANT, wie bei Signal. Rechtsklick am Rechner.
                 onLongPress: _planeSenden,
                 onSecondaryTap: _planeSenden,
@@ -583,6 +804,7 @@ extension _Unterhaltung on _HomeState {
                       style: mono(size: 11.5, weight: FontWeight.w600,
                           color: bereit ? p.onAcc : p.muted, spacing: 1.2)),
                 ),
+              )),
               );
             },
           ),
