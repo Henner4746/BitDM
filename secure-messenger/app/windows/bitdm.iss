@@ -103,6 +103,17 @@ Root: HKA; Subkey: "Software\Classes\bitdm\DefaultIcon"; ValueType: string; \
 Root: HKA; Subkey: "Software\Classes\bitdm\shell\open\command"; \
   ValueType: string; ValueName: ""; ValueData: """{app}\{#ExeName}"" ""%1"""
 
+; Benachrichtigungen (lib/core/benachrichtigungen.dart): beim Start traegt
+; BitDM sich unter seiner Kennung "BitDM.Messenger" bei Windows ein — ohne
+; das zeigt Windows einer App ohne Paket keine Meldung. Der Installer legt
+; dabei nichts an (dontcreatekey), er nimmt die beiden Schluessel nur beim
+; Deinstallieren wieder mit (uninsdeletekey). Die Kennung steht genauso in
+; Benachrichtigungen.windowsKennung.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\BitDM.Messenger"; \
+  Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\PushNotifications\Backup\BitDM.Messenger"; \
+  Flags: dontcreatekey uninsdeletekey
+
 [Run]
 Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#Name}}"; \
   Flags: nowait postinstall skipifsilent
