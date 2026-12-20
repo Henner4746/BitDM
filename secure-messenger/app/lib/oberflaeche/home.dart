@@ -58,6 +58,8 @@ import '../themen.dart';
 import '../painters.dart';
 import '../fido_probe_screen.dart';
 import '../qr_scan_screen.dart';
+import '../core/id_finden.dart';
+import '../core/qr_aus_bild.dart';
 import 'app_thema.dart';
 import 'einbrennschutz.dart';
 
