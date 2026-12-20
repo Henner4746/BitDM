@@ -1,0 +1,294 @@
+<!doctype html>
+<!--
+  Einladungsseite: https://bitdm.net/add#<ID>
+
+  Die ID steht hinter dem #. Der Browser schickt diesen Teil nie an den Server;
+  er wird nur hier im Browser gelesen. Kein externes Skript, kein CDN, kein
+  Tracker. Bewusst nicht in sitemap.xml und mit noindex.
+  Ein QR-Code ist weggelassen: ohne externes Skript waere dafuer ein eigener
+  Encoder noetig, das lohnt sich hier nicht.
+-->
+<html lang="de" data-lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Einladung | BitDM</title>
+<meta name="description" content="Einladung zu BitDM, einem Messenger ohne Telefonnummer.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0c12">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+
+<style>
+@font-face{font-family:'Doto';src:url('/fonts/Doto.ttf') format('truetype');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Chivo Mono';src:url('/fonts/ChivoMono.ttf') format('truetype');font-weight:100 900;font-display:swap}
+
+:root{
+  --ground:#0b0c12; --panel:#161826; --panel-2:#12141f;
+  --line:#3f424d; --line-soft:#272a38;
+  --lit-hi:#d2cefd; --lit:#b5abfc; --lit-mid:#9184d9;
+  --unlit:#5d5294; --unlit-deep:#423a6a; --dim:#8a80c2;
+  --ink:#f3f5fe; --body:#cfd3e5; --muted:#9397ab;
+  --r-lg:14px; --r:8px; --r-sm:4px; --r-pill:99px;
+  --rail:clamp(18px,4vw,56px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0; background:var(--ground); color:var(--body);
+  font:400 16px/1.7 'Chivo Mono',ui-monospace,monospace; -webkit-font-smoothing:antialiased}
+
+/* !important: Sprachsichtbarkeit ist querschnittlich und darf von keiner
+   Bauteil-Regel ueberstimmt werden. Ohne das gewinnt `header.page .screen
+   {display:block}` bei gleicher Spezifitaet durch spaetere Position. */
+html[data-lang="de"] .en{display:none!important}
+html[data-lang="en"] .de{display:none!important}
+
+.screen{font:600 11px/1 'Chivo Mono',monospace; letter-spacing:.16em;
+  text-transform:uppercase; color:var(--muted)}
+.screen-lit{color:var(--lit-mid)}
+
+h1,h2{font-family:'Doto',monospace; font-weight:700; letter-spacing:.02em;
+  text-transform:uppercase; color:var(--ink); margin:0; line-height:1.1}
+a{color:var(--lit)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--lit); outline-offset:3px; border-radius:var(--r-sm)}
+
+.wrap{max-width:760px; margin:0 auto; padding:0 var(--rail)}
+
+.bezel{position:sticky; top:0; z-index:40;
+  background:linear-gradient(180deg,#0d0e16 0%,rgba(11,12,18,.92) 100%);
+  border-bottom:1px solid var(--line-soft); backdrop-filter:saturate(140%) blur(8px)}
+.bezel-in{display:flex; align-items:center; gap:20px; height:58px;
+  max-width:1180px; margin:0 auto; padding:0 var(--rail)}
+.mark{display:flex; align-items:baseline; gap:10px; margin-right:auto; text-decoration:none}
+.mark-name{font-family:'Doto',monospace; font-weight:700; font-size:21px;
+  letter-spacing:.04em; color:var(--ink); text-transform:uppercase}
+.back{color:var(--muted); text-decoration:none;
+  font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
+  transition:color .18s}
+.back:hover{color:var(--lit)}
+.toggle{display:flex; border:1px solid var(--line); border-radius:var(--r-pill);
+  padding:2px; background:var(--panel-2)}
+.toggle button{appearance:none; border:0; background:transparent; cursor:pointer;
+  padding:5px 11px; border-radius:var(--r-pill); color:var(--muted);
+  font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
+  transition:color .18s, background .18s}
+.toggle button:hover{color:var(--body)}
+.toggle button[aria-pressed="true"]{background:var(--unlit-deep); color:var(--lit-hi)}
+
+header.page{padding:clamp(44px,7vw,80px) 0 clamp(22px,3vw,32px)}
+header.page .screen{display:block; margin-bottom:15px}
+header.page h1{font-size:clamp(24px,4.6vw,38px)}
+header.page .stamp{margin:20px 0 0; font-size:12.5px; color:var(--muted)}
+
+section{padding:clamp(28px,4vw,42px) 0; border-top:1px solid var(--line-soft)}
+section h2{font-size:clamp(16px,2.6vw,21px); margin-bottom:18px}
+section p{margin:0 0 15px; max-width:68ch}
+section p:last-child{margin-bottom:0}
+section ul{margin:0 0 15px; padding-left:20px; max-width:68ch}
+section li{margin-bottom:9px}
+strong{color:var(--lit-hi); font-weight:600}
+
+/* Die eine Aussage, um die es hier eigentlich geht */
+.headline-claim{
+  border:1px solid var(--line); border-left:1px solid var(--line);
+  border-radius:var(--r-lg); background:var(--panel);
+  padding:clamp(20px,3vw,28px); margin:0 0 26px;
+}
+.headline-claim p{margin:0; font-size:clamp(15px,2vw,17px); line-height:1.65; color:var(--lit-hi)}
+
+.plate{border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; margin:0 0 15px}
+.plate-row{display:grid; grid-template-columns:minmax(130px,.8fr) 1.4fr;
+  border-bottom:1px solid var(--line-soft)}
+.plate-row:last-child{border-bottom:0}
+.plate-row dt{padding:14px 16px; background:var(--panel-2); border-right:1px solid var(--line-soft);
+  font:600 10.5px/1.5 'Chivo Mono',monospace; letter-spacing:.13em;
+  text-transform:uppercase; color:var(--muted)}
+.plate-row dd{margin:0; padding:14px 16px; background:var(--panel); font-size:14px; line-height:1.6}
+@media (max-width:560px){
+  .plate-row{grid-template-columns:1fr}
+  .plate-row dt{border-right:0; border-bottom:1px solid var(--line-soft)}
+}
+
+/* footer.wrap UND NICHT NUR footer — sonst greift nichts davon.
+   `.wrap` setzt `margin:0 auto` und `padding:0 var(--rail)`, beides
+   Kurzschreibweisen: sie setzen also auch margin-top und padding-top auf 0.
+   Eine Klasse sticht ein Element-Kennzeichen unabhaengig von der Reihenfolge,
+   damit gewann `.wrap`. Ergebnis: der Strich klebte oben am Text (gemessen
+   1 Pixel Abstand statt 38 bis 58) und stand zugleich ohne Luft unter dem
+   letzten Abschnitt.
+
+   ZWEITER PUNKT, beim Nachmessen aufgefallen: der Strich lag am Fuss ueber
+   die ganze Breite, waehrend der Strich der Fussnote — und jede andere Linie
+   der Seite — um den Rand eingerueckt ist. Zwei Striche im selben Block auf
+   verschiedenen Fluchten. Der Rahmen sitzt deshalb jetzt an .foot-grid, also
+   INNERHALB des Randes, und beide liegen auf einer Linie. */
+footer.wrap{padding:0 var(--rail) 44px; margin:34px auto 0}
+/* Der Fuss dieser Seite ist nur ein Absatz, kein .foot-grid wie auf der
+   Startseite — die Linie gehoert deshalb HIER hin. Der erste Versuch
+   traf .foot-grid und liess sie damit ganz verschwinden. */
+footer.wrap > p{border-top:1px solid var(--line-soft); padding-top:34px}
+footer p{margin:0; font-size:11.5px; line-height:1.7; color:var(--muted)}
+footer a{color:var(--muted)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important; transition-duration:.01ms!important}
+}
+.screen{display:block}
+.einl{border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel);
+  padding:clamp(20px,3vw,28px); margin:0 0 22px}
+.einl-id{font:600 clamp(15px,3.4vw,20px)/1.6 'Chivo Mono',monospace; letter-spacing:.06em;
+  color:var(--lit-hi); word-break:break-all; margin:6px 0 20px}
+.knoepfe{display:flex; flex-wrap:wrap; gap:12px}
+.btn{display:inline-block; appearance:none; cursor:pointer; text-decoration:none;
+  border:1px solid var(--line); border-radius:var(--r); background:var(--panel-2); color:var(--body);
+  padding:13px 18px; font:600 12px/1.2 'Chivo Mono',monospace; letter-spacing:.1em;
+  text-transform:uppercase; transition:color .18s, border-color .18s}
+.btn:hover{color:var(--lit); border-color:var(--lit-mid)}
+.btn-primary{background:var(--unlit-deep); color:var(--lit-hi); border-color:var(--unlit)}
+.hinweis{font-size:13.5px; color:var(--muted); margin:16px 0 0}
+.fehler{border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel);
+  padding:clamp(20px,3vw,28px); margin:0 0 22px}
+[hidden]{display:none!important}
+</style>
+</head>
+
+<body>
+
+<header class="bezel">
+  <div class="bezel-in">
+    <a class="mark" href="/"><span class="mark-name">BitDM</span></a>
+    <a class="back" href="/">
+      <span class="de">← Zur Startseite</span><span class="en">← Home</span>
+    </a>
+    <div class="toggle" role="group" aria-label="Sprache / Language">
+      <button type="button" data-set-lang="de" aria-pressed="true">DE</button>
+      <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <header class="page">
+    <span class="screen screen-lit de">Einladung</span>
+    <span class="screen screen-lit en">Invitation</span>
+    <h1><span class="de">Jemand lädt dich zu BitDM ein</span><span class="en">Someone invites you to BitDM</span></h1>
+  </header>
+
+  <section id="mit-id" hidden>
+    <div class="einl">
+      <span class="screen"><span class="de">BitDM-Adresse der Einladung</span><span class="en">BitDM address in this invitation</span></span>
+      <p class="einl-id" id="id-anzeige"></p>
+      <div class="knoepfe">
+        <a class="btn btn-primary" id="app-link" href="#">
+          <span class="de">In BitDM öffnen</span><span class="en">Open in BitDM</span>
+        </a>
+        <button class="btn" type="button" id="kopieren">
+          <span class="de">ID kopieren</span><span class="en">Copy ID</span>
+        </button>
+      </div>
+      <p class="hinweis" id="kopiert" hidden>
+        <span class="de">Kopiert.</span><span class="en">Copied.</span>
+      </p>
+      <p class="hinweis">
+        <span class="de">Der Link fügt niemanden von selbst hinzu: Er füllt nur das Feld „Kontakt hinzufügen“ aus. Bestätigen musst du selbst.</span>
+        <span class="en">The link never adds anyone by itself. It only fills in the “Add contact” field. You confirm it yourself.</span>
+      </p>
+      <p class="hinweis">
+        <span class="de">Die ID steht hinter dem # im Link. Dein Browser schickt diesen Teil nie an den Server; er wird nur hier auf deinem Gerät gelesen.</span>
+        <span class="en">The ID sits after the # in the link. Your browser never sends that part to the server; it is only read here on your device.</span>
+      </p>
+    </div>
+  </section>
+
+  <section id="ohne-id" hidden>
+    <div class="fehler">
+      <p class="de">In diesem Link steckt keine gültige BitDM-Adresse. Bitte frag die Person, die dich eingeladen hat, nach dem vollständigen Link, und öffne ihn noch einmal.</p>
+      <p class="en">This link doesn't contain a valid BitDM address. Please ask the person who invited you for the complete link and open it again.</p>
+    </div>
+  </section>
+
+  <section id="noch-nicht">
+    <h2><span class="de">Noch kein BitDM?</span><span class="en">No BitDM yet?</span></h2>
+    <p>
+      <span class="de">BitDM ist ein kostenloser Messenger mit Ende-zu-Ende-Verschlüsselung, ohne Telefonnummer.</span>
+      <span class="en">BitDM is a free messenger with end-to-end encryption and no phone number.</span>
+    </p>
+    <div class="knoepfe">
+      <a class="btn" href="/bitdm-2.1.0.apk" download>
+        <span class="de">Android (APK)</span><span class="en">Android (APK)</span>
+      </a>
+      <a class="btn" href="/bitdm-windows-setup-2.1.0.exe" download>
+        <span class="de">Windows (Installer)</span><span class="en">Windows (installer)</span>
+      </a>
+      <a class="btn" href="https://github.com/Henner4746/BitDM/releases/tag/v2.1.0" rel="noopener">
+        <span class="de">Linux (GitHub)</span><span class="en">Linux (GitHub)</span>
+      </a>
+      <a class="btn" id="browser-link" href="/app/">
+        <span class="de">Im Browser öffnen</span><span class="en">Open in the browser</span>
+      </a>
+    </div>
+    <p class="hinweis">
+      <span class="de">Im Browser fehlen Anhänge und der Nahbereich. Für das iPhone und den Mac gibt es keine App. Mehr dazu auf der <a href="/#download">Startseite</a>.</span>
+      <span class="en">The browser version has no attachments or nearby mode. There is no iPhone or Mac app. More on the <a href="/#download">home page</a>.</span>
+    </p>
+  </section>
+
+</main>
+
+<footer class="wrap">
+  <p>
+    <span class="de">BitDM ist quelloffen unter AGPL-3.0:
+      <a href="https://github.com/Henner4746/BitDM" rel="noopener">Quellcode auf GitHub</a>.
+      <a href="/privacy.html">Datenschutz &amp; Impressum</a></span>
+    <span class="en">BitDM is open source under AGPL-3.0:
+      <a href="https://github.com/Henner4746/BitDM" rel="noopener">source on GitHub</a>.
+      <a href="/privacy.html">Privacy &amp; imprint</a></span>
+  </p>
+</footer>
+
+<script>
+(function(){
+  'use strict';
+  var root = document.documentElement;
+  function setLang(l){
+    root.setAttribute('data-lang', l);
+    root.setAttribute('lang', l);
+    document.querySelectorAll('[data-set-lang]').forEach(function(b){
+      b.setAttribute('aria-pressed', String(b.dataset.setLang === l));
+    });
+    try{ localStorage.setItem('bitdm-lang', l); }catch(e){}
+  }
+  document.querySelectorAll('[data-set-lang]').forEach(function(b){
+    b.addEventListener('click', function(){ setLang(b.dataset.setLang); });
+  });
+  var saved = null;
+  try{ saved = localStorage.getItem('bitdm-lang'); }catch(e){}
+  setLang(saved || ((navigator.language||'de').slice(0,2) === 'de' ? 'de' : 'en'));
+
+  // ID aus dem Teil nach dem #. Adressen sind 56 Zeichen Base32 (a-z, 2-7).
+  var roh = '';
+  try{ roh = decodeURIComponent(location.hash.replace(/^#/, '')); }catch(e){}
+  var id = roh.toLowerCase().replace(/[\s-]/g, '');
+  var gueltig = /^[a-z2-7]{56}$/.test(id);
+  if(!gueltig){
+    document.getElementById('ohne-id').hidden = false;
+    return;
+  }
+  var lesbar = id.match(/.{1,4}/g).join('-');
+  document.getElementById('mit-id').hidden = false;
+  document.getElementById('id-anzeige').textContent = lesbar;
+  document.getElementById('app-link').setAttribute('href', 'bitdm://add/' + lesbar);
+  document.getElementById('browser-link').setAttribute('href', 'https://bitdm.net/app/?add=' + lesbar);
+  document.getElementById('kopieren').addEventListener('click', function(){
+    var fertig = function(){ document.getElementById('kopiert').hidden = false; };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(lesbar).then(fertig, function(){});
+    }
+  });
+})();
+</script>
+</body>
+</html>
