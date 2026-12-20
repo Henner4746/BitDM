@@ -27,6 +27,7 @@ import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/woerter_probe_hilfe.dart';
 
 class FakeBasis implements SecretStore {
   Uint8List? inhalt = Uint8List.fromList(List.generate(16, (i) => i + 7));
@@ -214,7 +215,7 @@ void main() {
         reason: 'die zwoelf Woerter bleiben stehen');
     expect(feldMit(formatiert), findsNothing);
 
-    await tester.tap(find.text('I WROTE THEM DOWN'));
+    await woerterNotiert(tester);
     await tester.pump(const Duration(milliseconds: 400));
     expect(feldMit(formatiert), findsNothing,
         reason: 'auch das Absichern wird nicht unterbrochen');

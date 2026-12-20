@@ -15,6 +15,7 @@ import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -77,7 +78,7 @@ void main() {
     await tester.tap(find.text('CREATE IDENTITY'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await tester.tap(find.text('I WROTE THEM DOWN'));
+    await woerterNotiert(tester);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('SKIP FOR NOW'));
     await tester.pump(const Duration(milliseconds: 400));
