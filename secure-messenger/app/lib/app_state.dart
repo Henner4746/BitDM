@@ -3193,6 +3193,22 @@ class AppState extends ChangeNotifier {
 
   Future<SafetyNumber> pruefnummer(String id) => core.getSafetyNumber(id);
 
+  /// Ob der Nutzer die Pruefnummer dieses Kontakts als verglichen markiert
+  /// hat. Nur auf diesem Geraet; die Gegenseite erfaehrt davon nichts.
+  bool istGeprueft(String kontaktId) =>
+      kontakte.any((k) => k.id == kontaktId && k.verified);
+
+  /// Markiert einen Kontakt als geprueft oder nimmt das zurueck.
+  ///
+  /// `setVerified` stand seit jeher im Kern; gerufen hat es bis Dezember 2026
+  /// niemand (Erstnutzer-Bewertung vom 20.12.2026). Wie bei der Anwesenheit
+  /// wird die Liste danach neu geholt statt der eine Eintrag ersetzt.
+  Future<void> setzeGeprueft(String kontaktId, bool geprueft) async {
+    await core.setVerified(kontaktId, geprueft);
+    kontakte = await core.getContacts();
+    notifyListeners();
+  }
+
   // ══════════════════════════════════════════════════════════ Einstellungen
 
   AppPreferences einstellungen = const AppPreferences();

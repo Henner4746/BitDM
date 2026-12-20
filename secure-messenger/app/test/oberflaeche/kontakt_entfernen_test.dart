@@ -84,8 +84,9 @@ void main() {
 
   /// Holt "Remove contact" ins Bild, dann erst tippen.
   ///
-  /// Das Blatt scrollt (sheetCard). Seit "Melden" und "Blockieren" darin
-  /// stehen, liegt der Knopf im 800x600-Testfenster unter dem Rand.
+  /// Das Blatt scrollt (sheetCard). Seit "Melden", "Blockieren", "Name fuer
+  /// dich" und die Pruefnummer-Bestaetigung darin stehen, liegt der Knopf im
+  /// 800x600-Testfenster unter dem Rand — wie ein Nutzer muss der Test rollen.
   Future<void> tippeEntfernen(WidgetTester tester) async {
     await tester.ensureVisible(textEgalWie('Remove contact'));
     await tester.pump();

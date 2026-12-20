@@ -549,7 +549,12 @@ class FakeMessengerCore implements MessengerCore {
       }
       sb.write((h % 100000).toString().padLeft(5, '0'));
     }
-    return SafetyNumber(contactId: contactId, digits: sb.toString().substring(0, 60), qrPayload: 'bitdm-sn:$seed');
+    // Derselbe Aufbau wie im echten Kern, nur mit den Adressen statt der
+    // Schluessel: die Gegenseite traegt beide Teile umgekehrt.
+    return SafetyNumber(
+        contactId: contactId,
+        digits: sb.toString().substring(0, 60),
+        qrPayload: SafetyNumber.pruefQr(_myId, contactId));
   }
 
   @override

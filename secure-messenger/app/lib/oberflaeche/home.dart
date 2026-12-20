@@ -65,6 +65,7 @@ part 'home/notfall.dart';
 part 'home/identitaet.dart';
 part 'home/wiederherstellung.dart';
 part 'home/verschluesselung.dart';
+part 'home/schluessel_pruefung.dart';
 part 'home/chatliste.dart';
 part 'home/kontakt_neu.dart';
 part 'home/spitznamen.dart';
@@ -173,6 +174,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   SafetyNumber? pruefnummer;
 
   String? pruefnummerFehler;
+
+  // ── Felder von home/schluessel_pruefung.dart
+
+  /// Ob der eigene Pruef-QR im Verschluesselungs-Blatt aufgeklappt ist.
+  bool _pruefQrZeigen = false;
+
+  /// Was der letzte Scan eines Pruef-QR ergab: null (noch keiner), true
+  /// (passt) oder false (passt nicht).
+  bool? _qrAbgleich;
 
   // ── Felder von home/unterhaltung.dart
 
@@ -431,6 +441,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     laeuftZeile = null;
     pruefnummer = null;
     pruefnummerFehler = null;
+    _pruefQrZeigen = false;
+    _qrAbgleich = null;
     _antwortZiel = null;
     _bearbeitungsZiel = null;
     suchCtl.clear();

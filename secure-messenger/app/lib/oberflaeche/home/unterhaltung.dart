@@ -288,6 +288,12 @@ extension _Unterhaltung on _HomeState {
               ]),
             ),
           ),
+          // GEPRUEFT steht dort, wo man auf das Gegenueber schaut, nicht nur
+          // im Blatt dahinter (schluessel_pruefung.dart).
+          if (!Gruppe.istGruppenId(cid) && st.istGeprueft(cid)) ...[
+            _gepruefAbzeichen(key: const ValueKey('kopf-geprueft')),
+            const SizedBox(width: 8),
+          ],
           if (!st.istNotizen(cid)) GestureDetector(
             onTap: Gruppe.istGruppenId(cid)
                 ? () => gruppenBlatt(cid)

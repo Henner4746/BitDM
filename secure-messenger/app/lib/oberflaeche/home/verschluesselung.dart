@@ -6,7 +6,7 @@ part of '../home.dart';
 
 extension _Verschluesselung on _HomeState {
   Future<void> _ladePruefnummer(String id) async {
-    setState(() { pruefnummer = null; pruefnummerFehler = null; });
+    setState(() { pruefnummer = null; pruefnummerFehler = null; _vergissPruefAbgleich(); });
     try {
       final n = await st.pruefnummer(id);
       if (mounted) setState(() => pruefnummer = n);
@@ -30,7 +30,16 @@ extension _Verschluesselung on _HomeState {
         const SizedBox(height: 11),
         h2(t('encryption'), size: 20),
         const SizedBox(height: 11),
-        kvRow(t('protocol'), 'Double-Ratchet, X25519'),
+        // DER ECHTE STAND SEIT 2.0.0. Hier stand fest 'Double-Ratchet, X25519'
+        // — der Stand der Nachbildung bis 1.9.x. Die Webseite nannte laengst
+        // PQXDH mit Kyber-1024, und die App wirkte, als stimme sie nicht
+        // (Erstnutzer-Bewertung vom 20.12.2026).
+        kvRow(t('protocol'), t('schluessel_pruefung.protokoll')),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(t('schluessel_pruefung.protokollDetail'),
+              style: mono(size: 10.5, color: p.dim, height: 1.45)),
+        ),
         kvRow(t('selfDestruct'), fristText(st.fristFuer(chat ?? c1))),
         // JE UNTERHALTUNG, wie bei Signal. "Standard" folgt den
         // Einstellungen; alles andere gilt nur hier — und nur fuer das, was
@@ -66,6 +75,8 @@ extension _Verschluesselung on _HomeState {
                 child: Text(g, style: doto(size: 14, weight: FontWeight.w600, color: p.ink, spacing: 1.2)),
               ),
           ]),
+        // Bestaetigen, zuruecknehmen, per QR abgleichen: schluessel_pruefung.dart.
+        ..._pruefBereich(chat ?? c1),
 
         const SizedBox(height: 14),
         label6(t('keyArt')),
@@ -78,7 +89,9 @@ extension _Verschluesselung on _HomeState {
         const SizedBox(height: 8),
         Container(height: 1, color: p.lineSoft),
         const SizedBox(height: 8),
-        Text(t('verifyNote'), style: mono(size: 11, color: p.dim, height: 1.5)),
+        // NICHT MEHR 'verifyNote': der bat, "den Sitzungsschluessel" zu
+        // vergleichen, und den zeigt die App nirgends.
+        Text(t('schluessel_pruefung.hinweis'), style: mono(size: 11, color: p.dim, height: 1.5)),
 
         // ANWESENHEIT JE KONTAKT.
         //

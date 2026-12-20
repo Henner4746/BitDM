@@ -1083,9 +1083,50 @@ class SafetyNumber {
   final String digits;
 
   /// Opaque payload the UI renders as a QR for scanning the peer in person.
+  ///
+  /// Seit Dezember 2026 im Format von [pruefQr]: erst der eigene Teil, dann
+  /// der der Gegenseite. Verglichen wird er nur mit [passtZuQr].
   final String qrPayload;
 
   const SafetyNumber({required this.contactId, required this.digits, required this.qrPayload});
+
+  /// Woran ein Pruef-QR von BitDM zu erkennen ist. Die 1 ist die Fassung des
+  /// Formats; ein spaeteres bekommt eine neue Zahl, statt dieses umzudeuten.
+  static const String pruefQrVorsilbe = 'bitdm-pruef:1:';
+
+  /// Baut den Inhalt des Pruef-QR aus dem eigenen Teil und dem der
+  /// Gegenseite (im echten Kern: die beiden oeffentlichen Schluessel).
+  ///
+  /// ABSICHTLICH NICHT SORTIERT, anders als [digits]. Die Gegenseite traegt
+  /// dieselben zwei Teile in umgekehrter Reihenfolge. So passt ein Code, der
+  /// nur das eigene Bild zurueckspiegelt (Bildschirmfoto, zweites eigenes
+  /// Geraet), gerade NICHT.
+  static String pruefQr(String eigen, String fremd) =>
+      '$pruefQrVorsilbe$eigen:$fremd';
+
+  /// Ob [text] ueberhaupt ein Pruef-QR von BitDM ist.
+  ///
+  /// Fuer den Scanner: jeder andere QR-Code (eine Adresse, ein WLAN, eine
+  /// Speisekarte) wird uebergangen, statt als "passt nicht" zu erschrecken.
+  static bool istPruefQr(String text) => _teile(text) != null;
+
+  /// Ob der gescannte Pruef-QR der Gegenseite zu diesem passt.
+  ///
+  /// Passt nur, wenn er dieselben zwei Teile in umgekehrter Reihenfolge
+  /// traegt: ihr "eigen" ist unser "fremd" und umgekehrt.
+  bool passtZuQr(String gescannt) {
+    final hier = _teile(qrPayload);
+    final dort = _teile(gescannt.trim());
+    if (hier == null || dort == null) return false;
+    return hier.$1 == dort.$2 && hier.$2 == dort.$1;
+  }
+
+  static (String, String)? _teile(String text) {
+    if (!text.startsWith(pruefQrVorsilbe)) return null;
+    final teile = text.substring(pruefQrVorsilbe.length).split(':');
+    if (teile.length != 2 || teile[0].isEmpty || teile[1].isEmpty) return null;
+    return (teile[0], teile[1]);
+  }
 
   /// [digits] split into 12 groups of 5 for display.
   List<String> get groups {
