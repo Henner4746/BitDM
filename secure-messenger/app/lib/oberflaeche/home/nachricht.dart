@@ -515,7 +515,8 @@ extension _Nachricht on _HomeState {
                   const SizedBox(width: 5),
                   // Ein Haken je erreichter Stufe: abgeschickt, zugestellt,
                   // gelesen. Solange sie noch beim Absender liegt, eine Uhr.
-                  Text(
+                  // In einer Gruppe antippbar (gruppen.dart, tippbareHaken).
+                  tippbareHaken(cid, m, Text(
                     switch (m.status) {
                       MessageStatus.sending => '◷',
                       MessageStatus.sent => '✓',
@@ -528,7 +529,7 @@ extension _Nachricht on _HomeState {
                         color: m.status == MessageStatus.read
                             ? p.accLight
                             : p.dim),
-                  ),
+                  )),
                 ],
               ]),
             ]),

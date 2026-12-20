@@ -367,6 +367,11 @@ abstract class MessengerCore {
   /// Welche Mitglieder eine eigene Gruppennachricht schon haben.
   Future<Set<String>> zugestelltAn(String gruppe, String messageId);
 
+  /// Wer aus einer Gruppe SELBST ausgetreten und seitdem nicht wieder
+  /// aufgenommen ist: Gruppenkennung → Adressen. Wer entfernt wurde, steht
+  /// nicht darin. Nur, was DIESES Geraet mitbekommen hat; nur oertlich.
+  Future<Map<String, List<String>>> getAusgetretene();
+
   /// Verteilerlisten — nur oertlich, der Relay erfaehrt nichts.
   Future<List<Verteiler>> getVerteiler();
   Future<void> speichereVerteiler(List<Verteiler> liste);

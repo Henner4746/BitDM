@@ -3141,6 +3141,48 @@ class RealMessengerCore implements MessengerCore {
     return _chats!.zugestelltAn(gruppe, messageId);
   }
 
+  @override
+  Future<Map<String, List<String>>> getAusgetretene() async {
+    final chats = _chats;
+    if (chats == null) throw const NotInitializedException();
+    final gruppen = {for (final g in chats.alleGruppen()) g.id: g};
+    final aus = <String, List<String>>{};
+    for (final e in chats.ausgetretene().entries) {
+      final g = gruppen[e.key];
+      if (g == null) continue;
+      // Wer wieder drin ist, gehoert nicht in die Liste — auch dann nicht,
+      // wenn das Aufraeumen beim Wiederaufnehmen einmal ausblieb.
+      final liste = [for (final a in e.value) if (!g.mitglieder.contains(a)) a];
+      if (liste.isNotEmpty) aus[e.key] = liste;
+    }
+    return aus;
+  }
+
+  /// Fuehrt die oertliche Liste "Ausgetreten" einer Gruppe nach
+  /// (ChatRepository.ausgetretene): [dazu] ist gerade selbst gegangen,
+  /// [wiederDa] steht wieder unter den Mitgliedern und faellt heraus.
+  ///
+  /// NUR AUF DIESEM GERAET. Es geht nichts hinaus, und am Gruppenstand
+  /// aendert sich nichts.
+  ///
+  /// WER ENTFERNT WURDE, KOMMT NICHT HINEIN. Die Liste heisst "Ausgetreten":
+  /// wen der Admin selbst hinausgenommen hat, kennt er, und ein Knopf
+  /// "Wieder aufnehmen" daneben waere eine Einladung zum Fehlgriff.
+  void _fuehreAusgetreteneNach(String gid,
+      {String? dazu, Iterable<String> wiederDa = const []}) {
+    final chats = _chats;
+    if (chats == null) return;
+    final alle = chats.ausgetretene();
+    final vorher = alle[gid] ?? const <String>[];
+    if (dazu == null && !vorher.any(wiederDa.contains)) return;
+    alle[gid] = [
+      for (final a in vorher)
+        if (a != dazu && !wiederDa.contains(a)) a,
+      ?dazu,
+    ];
+    chats.speichereAusgetretene(alle);
+  }
+
   /// Der Stand einer Gruppe, verkuendet vom Admin.
   ///
   /// EINE NEUE GRUPPE NUR VON EINEM KONTAKT. Sonst koennte jeder, der eine
@@ -3229,6 +3271,9 @@ class RealMessengerCore implements MessengerCore {
                   ? GruppenHinweisArt.nichtMehrDabei
                   : GruppenHinweisArt.entfernt);
     }
+    // Wen der Admin wieder aufgenommen hat, der ist nicht mehr "ausgetreten"
+    // — wichtig fuer den Fall, dass dieses Geraet spaeter selbst Admin wird.
+    _fuehreAusgetreteneNach(stand.id, wiederDa: stand.mitglieder);
     _gruppenWechsel.add(stand.id);
   }
 
@@ -3259,6 +3304,9 @@ class RealMessengerCore implements MessengerCore {
     );
     chats.speichereGruppe(neu, store: store);
     _merkeAenderung(g, neu, fehlt: GruppenHinweisArt.verlassen);
+    // FUER DIE LISTE "AUSGETRETEN" im Gruppenblatt. Das eigene Zweitgeraet
+    // gehoert nicht hinein: sich selbst nimmt man nicht wieder auf.
+    if (von != myId) _fuehreAusgetreteneNach(g.id, dazu: von);
 
     // BIN ICH JETZT ADMIN, VERKUENDE ICH DEN NEUEN STAND — als Admin, bei dem
     // jemand gegangen ist, ebenso wie als Nachfolger. Sonst haengt jedes
@@ -4451,6 +4499,7 @@ class RealMessengerCore implements MessengerCore {
         aufgenommen: {...g.aufgenommen, for (final d in dazu) d: fassung});
     _chats!.speichereGruppe(neu);
     _merkeAenderung(g, neu);
+    _fuehreAusgetreteneNach(gruppeId, wiederDa: dazu);
     _verkuendeStand(neu);
     _gruppenWechsel.add(gruppeId);
   }

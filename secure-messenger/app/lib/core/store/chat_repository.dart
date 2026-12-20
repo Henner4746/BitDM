@@ -1076,6 +1076,46 @@ class ChatRepository {
         ['blockiert', jsonEncode([for (final b in liste) b.alsJson()])]));
   }
 
+  /// WER AUS EINER GRUPPE SELBST AUSGETRETEN IST — Gruppenkennung → Adressen,
+  /// in der Reihenfolge des Austritts. Fuer die Liste "Ausgetreten" im
+  /// Gruppenblatt, aus der der Admin jemanden wieder aufnehmen kann.
+  ///
+  /// NUR OERTLICH, wie die Verteilerlisten: als JSON in der verschluesselten
+  /// Datenbank, nie auf der Leitung und nicht in der Sicherung (die Gruppen
+  /// selbst reisen dort auch nicht mit). In `meta` und nicht als Spalte an
+  /// `gruppen`: das ist eine Anzeige, kein Teil des Gruppenstands, und eine
+  /// eigene Schema-Stufe waere fuer eine Liste von Namen zu viel.
+  ///
+  /// Was nicht taugt, gilt als leer — die Liste ist eine Bequemlichkeit, und
+  /// "Mitglieder hinzufuegen" bleibt der Weg, der immer geht.
+  Map<String, List<String>> ausgetretene() {
+    final roh = db.meta('gruppen_ausgetreten');
+    if (roh == null || roh.isEmpty) return {};
+    try {
+      final j = jsonDecode(roh);
+      if (j is! Map) return {};
+      return {
+        for (final e in j.entries)
+          if (e.key is String && e.value is List)
+            e.key as String: (e.value as List).whereType<String>().toList(),
+      };
+    } on FormatException {
+      return {};
+    }
+  }
+
+  /// Schreibt [ausgetretene]. Gruppen ohne Eintrag fallen heraus.
+  void speichereAusgetretene(Map<String, List<String>> alle) {
+    final rein = {
+      for (final e in alle.entries)
+        if (e.value.isNotEmpty) e.key: e.value,
+    };
+    db.transaction((raw) => raw.execute(
+        'INSERT INTO meta (key, value) VALUES (?,?) '
+        'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        ['gruppen_ausgetreten', jsonEncode(rein)]));
+  }
+
   /// Merkt sich, dass [chatId] bis zur neuesten Nachricht gelesen ist.
   /// Nur vorwaerts — ein spaeterer Aufruf mit weniger Nachrichten setzt nichts
   /// zurueck.
