@@ -474,6 +474,25 @@ extension _Einstellungen on _HomeState {
             ),
           ),
         ),
+        const SizedBox(height: 22),
+        // ÜBER BITDM: die Nutzungsregeln liegen auf der Webseite. Tippen öffnet
+        // sie im Browser, sonst geht nichts ins Netz.
+        label6(t('nutzungsregeln.ueber')),
+        KeyedSubtree(
+          key: const ValueKey('nutzungsregeln-zeile'),
+          child: settingCard(
+            onTap: () => _oeffneLink(nutzungsregelnUrl),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t('nutzungsregeln.zeile'), style: TextStyle(fontSize: 13.5, color: p.ink)),
+                  Text(t('nutzungsregeln.zeileSub'), style: mono(size: 11, color: p.dim, height: 1.4)),
+                ]),
+              ),
+              Text('›', style: TextStyle(fontSize: 18, color: p.dim)),
+            ]),
+          ),
+        ),
       ]),
     );
   }
