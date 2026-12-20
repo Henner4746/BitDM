@@ -31,6 +31,7 @@ import '../masse.dart';
 import '../core/crypto/wordlist_english.dart';
 import '../core/crypto/address.dart';
 import '../core/empfang.dart';
+import '../core/freund_einladen.dart';
 import '../core/fenster.dart';
 import '../core/geheime_ablage.dart';
 import '../core/fern_codewort.dart';
