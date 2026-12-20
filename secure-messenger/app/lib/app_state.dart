@@ -812,6 +812,7 @@ class AppState extends ChangeNotifier {
     await _ladeUngelesen();
     await _ladeVerteiler();
     await _ladeFernloeschung();
+    await _ladeBlockierte();
     _hoereZu();
     // Was der Relay schon vor diesem Abo gesagt hat (etwa vor dem Sperren).
     final fassung = core.neuesteFassung;
@@ -1364,6 +1365,7 @@ class AppState extends ChangeNotifier {
     suchText = '';
     suchTreffer = const [];
     verteiler = const [];
+    blockierte = const [];
     _tipptBis.clear();
     ungelesen = {};
     frischeNachrichten.clear();
@@ -1963,6 +1965,8 @@ class AppState extends ChangeNotifier {
       // VOR dem Neuladen: danach steht der Kontakt schon im neuen Zustand da.
       final warAktiv =
           kontakte.any((c) => c.id == k.id && c.state == ContactState.active);
+      // Der Kern hat eine Blockierung dieser Adresse dabei aufgehoben.
+      await _ladeBlockierte();
       await _ladeKontakteNeu();
       final art = switch (k.state) {
         ContactState.active =>
@@ -1990,6 +1994,45 @@ class AppState extends ChangeNotifier {
     await core.declineRequest(id);
     verlaeufe.remove(id);
     await _ladeKontakteNeu();
+  }
+
+  // ═══════════════════════════════════════════════════════════════ Blockiert
+  //
+  // Paket "blockieren" (Dezember 2026, winget-Richtlinie 2.12). NICHT zu
+  // verwechseln mit [gesperrt]: das ist die App-Sperre.
+
+  /// Die auf diesem Geraet blockierten Adressen (Einstellungen → Blockiert).
+  List<BlockierteAdresse> blockierte = const [];
+
+  bool istBlockiert(String adresse) =>
+      blockierte.any((b) => b.adresse == adresse);
+
+  Future<void> _ladeBlockierte() async {
+    try {
+      blockierte = await core.getBlockierte();
+    } on MessengerException {
+      blockierte = const [];
+    }
+  }
+
+  /// Blockiert [id] auf diesem Geraet.
+  ///
+  /// Der Kontakt verschwindet samt Verlauf, und was von der Adresse kommt,
+  /// verwirft der Kern still. Fuer eine offene Anfrage ist das "Ablehnen und
+  /// blockieren" — anders als [anfrageAblehnen] geht dabei KEINE Absage
+  /// hinaus.
+  Future<void> blockiere(String id) async {
+    await core.blockiere(id);
+    verlaeufe.remove(id);
+    ungelesen.remove(id);
+    await _ladeBlockierte();
+    await _ladeKontakteNeu();
+  }
+
+  Future<void> hebeBlockierungAuf(String adresse) async {
+    await core.hebeBlockierungAuf(adresse);
+    await _ladeBlockierte();
+    notifyListeners();
   }
 
   // ══════════════════════════════════════════════════════════════ Nachrichten

@@ -155,7 +155,9 @@ class FakeMessengerCore implements MessengerCore {
     _setConn(ConnectionState.online);
     // simulate an inbound contact request shortly after connecting
     Timer(const Duration(milliseconds: 900), () {
-      if (_contactCtl.isClosed) return;
+      // Eine blockierte Adresse fragt nicht noch einmal an — wie im echten
+      // Kern, der ihre Anfrage still verwirft.
+      if (_contactCtl.isClosed || _blockiert.containsKey(_c3)) return;
       _contacts[_c3] = Contact(id: _c3, addedAt: _now, state: ContactState.incomingPending);
       _contactCtl.add(ContactEvent(type: ContactEventType.incomingRequest, contactId: _c3, at: _now));
     });
@@ -184,6 +186,8 @@ class FakeMessengerCore implements MessengerCore {
     if (!_init) throw const NotInitializedException();
     if (!isValidAddress(address)) throw InvalidAddressException(address);
     final id = address.trim();
+    // Wer eine blockierte Adresse selbst hinzufuegt, hebt die Blockierung auf.
+    _blockiert.remove(id);
     // Derselbe Vertrag wie im echten Kern: eine wartende Anfrage wird
     // angenommen, jeder andere bekannte Kontakt bleibt, wie er ist.
     final vorhanden = _contacts[id];
@@ -225,6 +229,38 @@ class FakeMessengerCore implements MessengerCore {
     _msgs.remove(contactId);
     _contactCtl.add(ContactEvent(type: ContactEventType.removed, contactId: contactId, at: _now));
   }
+
+  // ──────────────────────────────────────────────────────────── Blockieren
+
+  /// Adresse -> Eintrag, in der Reihenfolge des Blockierens.
+  final _blockiert = <String, BlockierteAdresse>{};
+
+  @override
+  Future<void> blockiere(String adresse) async {
+    if (!_init) throw const NotInitializedException();
+    final id = adresse.trim();
+    if (!isValidAddress(id) || id == _myId) {
+      throw InvalidAddressException(adresse);
+    }
+    _blockiert.putIfAbsent(
+        id,
+        () => BlockierteAdresse(
+            adresse: id, seit: _now, name: _contacts[id]?.displayName));
+    // Wie im echten Kern: der Kontakt samt Verlauf geht, eine Absage nicht.
+    if (_contacts.remove(id) != null) {
+      _msgs.remove(id);
+      _contactCtl.add(ContactEvent(
+          type: ContactEventType.removed, contactId: id, at: _now));
+    }
+  }
+
+  @override
+  Future<void> hebeBlockierungAuf(String adresse) async =>
+      _blockiert.remove(adresse.trim());
+
+  @override
+  Future<List<BlockierteAdresse>> getBlockierte() async =>
+      List.unmodifiable(_blockiert.values);
 
   @override
   Stream<ContactEvent> get contactEvents => _contactCtl.stream;
@@ -545,6 +581,7 @@ class FakeMessengerCore implements MessengerCore {
   Future<void> wipeEverything() async {
     _msgs.clear();
     _contacts.clear();
+    _blockiert.clear();
     _myId = '';
     _init = false;
     _hasIdentity = false;
@@ -693,6 +730,8 @@ class FakeMessengerCore implements MessengerCore {
 
   /// Fuer Tests: [m] kommt an, wie sie ist.
   void simuliereNachricht(Message m) {
+    // Von einer blockierten Adresse kommt nichts an, auch nicht in Gruppen.
+    if (!m.isMine && _blockiert.containsKey(m.senderId)) return;
     _msgs.putIfAbsent(m.chatId, () => []).add(m);
     _incoming.add(m);
   }

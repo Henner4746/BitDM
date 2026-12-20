@@ -110,6 +110,13 @@ extension _Verschluesselung on _HomeState {
         outlineBtn(t('removeContact'), _entferneOffenenKontakt,
             accent: false, padding: const EdgeInsets.all(11)),
         const SizedBox(height: 6),
+        // Gleich darunter, weil es dasselbe mitnimmt — und dazu verwirft, was
+        // danach noch von dieser Adresse kommt.
+        outlineBtn(t('blockieren.knopf'), () {
+          final id = chat;
+          if (id != null) _blockiereMitRueckfrage(id);
+        }, accent: false, padding: const EdgeInsets.all(11)),
+        const SizedBox(height: 6),
         outlineBtn(t('close'), () => setState(() => sheet = false), padding: const EdgeInsets.all(11)),
       ]),
     );

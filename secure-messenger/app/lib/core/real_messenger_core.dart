@@ -2161,6 +2161,22 @@ class RealMessengerCore implements MessengerCore {
     // einem unawaited-Ablauf, den niemand faengt.
     if (store == null || chats == null) return;
 
+    // BLOCKIERT (Paket "blockieren", Dezember 2026): STILL VERWERFEN, und zwar
+    // VOR allem anderen — vor der Geraeteliste (die fragte sonst beim Relay
+    // nach) und vor dem Entschluesseln. Nichts wird gespeichert, keine
+    // Anfrage angelegt, nichts gemeldet, und es geht keine Quittung an den
+    // Absender. Bestaetigt wird nur dem EIGENEN Relay, damit er die Zeile
+    // loescht und sie nicht bei jedem Verbinden wiederkommt; der Absender
+    // erfaehrt davon nichts (sein `ack` hatte er schon beim Absenden).
+    //
+    // AUSSER IN EINER GEMEINSAMEN GRUPPE: dann wird entschluesselt, und unten
+    // bleibt nur, was die Gruppe zusammenhaelt ([_haeltGruppeZusammen]).
+    final blockiert = von != myId && chats.istBlockiert(von);
+    if (blockiert && !_teiltGruppeMit(von)) {
+      _bestaetigeEmpfang(nachweisFuer);
+      return;
+    }
+
     // STUFE 2: Post von einem Geraet, das nicht in der signierten Liste des
     // Absenders steht, wird nicht einmal entschluesselt — auch nicht, wenn
     // es die eigene Adresse ist (ein abgemeldetes Zweitgeraet, ein vom Relay
@@ -2256,6 +2272,17 @@ class RealMessengerCore implements MessengerCore {
       // erneut zu schicken hilft niemandem. Wirft das Schreiben selbst,
       // kommt diese Zeile nicht dran — dann bleibt die Zeile beim Relay
       // liegen, und das ist richtig so.
+      _bestaetigeEmpfang(nachweisFuer);
+      return;
+    }
+
+    // BLOCKIERT, ABER IN EINER GEMEINSAMEN GRUPPE (siehe oben): alles ausser
+    // dem, was die Gruppe zusammenhaelt, still verwerfen. Den
+    // Sitzungsfortschritt festschreiben wie bei jeder Steuernachricht — sonst
+    // liesse sich die naechste Gruppennachricht dieses Mitglieds nicht mehr
+    // entschluesseln.
+    if (blockiert && !_haeltGruppeZusammen(payload)) {
+      chats.speichereNurSitzung(store);
       _bestaetigeEmpfang(nachweisFuer);
       return;
     }
@@ -2461,7 +2488,9 @@ class RealMessengerCore implements MessengerCore {
     // festgeschrieben.
     _chats!.speichereNurSitzung(_store!);
 
-    if (art.needsUserAttention) {
+    // Von einer blockierten Adresse auch keine Rueckfrage an den Nutzer —
+    // hier kommt sie nur noch an, wenn sie in einer gemeinsamen Gruppe ist.
+    if (art.needsUserAttention && !_chats!.istBlockiert(von)) {
       _contacts.add(ContactEvent(
           type: ContactEventType.incomingRequest,
           contactId: von,
@@ -2866,6 +2895,12 @@ class RealMessengerCore implements MessengerCore {
     final gid = huelle.gruppe!;
     final g = _chats!.gruppe(gid);
     if (g == null || !g.aktiv || !g.mitglieder.contains(von)) return;
+    // EIN BLOCKIERTES MITGLIED SCHREIBT HIER NICHTS MEHR HINEIN: keine
+    // Nachricht, keine Reaktion, keine Stimme, kein Anheften — und weil
+    // [_legeGruppenNachrichtAb] gar nicht erst laeuft, auch keine Quittung an
+    // ihn. Die anderen Mitglieder sehen seine Nachrichten weiter; das hier
+    // gilt nur auf diesem Geraet.
+    if (_chats!.istBlockiert(von)) return;
     final Payload p;
     try {
       p = huelle.innere;
@@ -2983,6 +3018,9 @@ class RealMessengerCore implements MessengerCore {
   /// eine Reaktion, bis ein Weg offen ist ([_sendeUnversandtes]).
   Future<void> _stelleQuittungZu(String an, Payload p) async {
     try {
+      // Waehrend die Quittung ihre Zufallszeit abwartete, kann der Nutzer den
+      // Absender blockiert haben. Dann geht sie nicht mehr hinaus.
+      if (_chats?.istBlockiert(an) ?? false) return;
       await _sendeSteuerung(an, p);
     } catch (_) {
       // Gesperrt oder geloescht, waehrend die Quittung wartete.
@@ -3482,6 +3520,11 @@ class RealMessengerCore implements MessengerCore {
     if (adresse == myId) {
       throw InvalidAddressException('$address (das ist die eigene Adresse)');
     }
+    // WER EINE BLOCKIERTE ADRESSE SELBST HINZUFUEGT, HEBT DIE BLOCKIERUNG
+    // AUF. Sonst ginge die Anfrage hinaus, und die Zusage darauf verwuerfe
+    // dieses Geraet still — ein Kontakt, der fuer immer auf "wartet" stuende,
+    // ohne dass irgendwo ein Grund zu sehen waere.
+    _chats!.hebeBlockierungAuf(adresse);
 
     final vorhanden = _chats!.kontakt(adresse);
     // WER SCHON ANGEFRAGT HAT UND JETZT HINZUGEFUEGT WIRD, IST ANGENOMMEN.
@@ -3576,6 +3619,89 @@ class RealMessengerCore implements MessengerCore {
     _nahGeheimnisse.remove(contactId);
     await _richteNaheEin();
   }
+
+  // ═════════════════════════════════════════════════════════════ Blockieren
+  //
+  // Paket "blockieren" (Dezember 2026, winget-Richtlinie 2.12). Bis dahin
+  // loeschte "Ablehnen" nur den Kontakt, und dieselbe Adresse konnte sofort
+  // wieder anfragen — eine Sperrliste gab es nicht. Verworfen wird in
+  // [_nimmUmschlagJetzt]; hier wird nur die Liste gefuehrt.
+
+  @override
+  Future<void> blockiere(String adresse) async {
+    final chats = _chats;
+    if (chats == null) throw const NotInitializedException();
+    final a = BitdmAddress.normalize(adresse);
+    if (!BitdmAddress.isValid(a)) throw InvalidAddressException(adresse);
+    if (a == myId) {
+      throw InvalidAddressException('$adresse (das ist die eigene Adresse)');
+    }
+    final k = chats.kontakt(a);
+    // ERST IN DIE LISTE, DANN DEN KONTAKT WEG. Andersherum laege zwischen den
+    // beiden Schritten ein Augenblick, in dem eine Nachricht von ihm wieder
+    // eine Anfrage anlegte — und nach einem Absturz dort waere er weg, aber
+    // nicht blockiert.
+    chats.blockiere(BlockierteAdresse(
+        adresse: a, seit: DateTime.now().toUtc(), name: k?.displayName));
+    if (k == null) return;
+    // WIE removeContact, MIT ZWEI UNTERSCHIEDEN.
+    //
+    // KEINE ABSAGE, anders als declineRequest: die Gegenstelle soll es nicht
+    // erfahren. `entferneKontakt` leert ausserdem den Ausgang dieser Adresse;
+    // eine Quittung, die noch auf ihren Weg wartete, geht also auch nicht
+    // mehr hinaus.
+    //
+    // DIE SITZUNG BLEIBT. Sie zu loeschen schuetzte hier nichts mehr — was
+    // von dieser Adresse kommt, wird vor dem Entschluesseln verworfen
+    // ([_nimmUmschlagJetzt]). Gebraucht wird sie
+    // aber in einer gemeinsamen Gruppe: dort kommen Aenderungen am
+    // Gruppenstand von ihr weiter an, und was man selbst in die Gruppe
+    // schreibt, geht weiter auch an sie.
+    final weg = chats.entferneKontakt(a);
+    await _loescheDateien(weg.dateien);
+    // Kein Leuchtfeuer mehr fuer jemanden, den man gerade blockiert hat.
+    _nahGeheimnisse.remove(a);
+    await _richteNaheEin();
+  }
+
+  @override
+  Future<void> hebeBlockierungAuf(String adresse) async {
+    final chats = _chats;
+    if (chats == null) throw const NotInitializedException();
+    chats.hebeBlockierungAuf(BitdmAddress.normalize(adresse));
+  }
+
+  @override
+  Future<List<BlockierteAdresse>> getBlockierte() async {
+    final chats = _chats;
+    if (chats == null) throw const NotInitializedException();
+    return chats.blockierte();
+  }
+
+  /// Ob [adresse] mit uns in einer Gruppe ist, in der wir noch Mitglied sind.
+  ///
+  /// Dann darf ihr Umschlag nicht schon vor dem Entschluesseln weg: darin
+  /// kann ein neuer Gruppenstand stecken, und ohne ihn liefe die Gruppe auf
+  /// diesem Geraet auseinander (siehe [_haeltGruppeZusammen]).
+  bool _teiltGruppeMit(String adresse) => _chats!
+      .alleGruppen()
+      .any((g) => g.aktiv && g.mitglieder.contains(adresse));
+
+  /// Was von einer blockierten Adresse trotzdem angenommen wird: nur das, was
+  /// eine gemeinsame Gruppe zusammenhaelt. Gruppennachrichten selbst
+  /// ([PayloadKind.gruppe]) laufen weiter nach [_nimmGruppe] und werden dort
+  /// verworfen — Reaktionen, Abstimmungen und Anheften mit.
+  static bool _haeltGruppeZusammen(Payload p) => switch (p.kind) {
+        PayloadKind.gruppe ||
+        PayloadKind.gruppenStand ||
+        PayloadKind.gruppenAustritt ||
+        PayloadKind.geraeteliste =>
+          true,
+        // Die Quittung fuer EIGENE Gruppennachrichten: sie aendert nur, wann
+        // dort zwei Haken stehen.
+        PayloadKind.deliveryReceipt => p.gruppe != null,
+        _ => false,
+      };
 
   @override
   Stream<ContactEvent> get contactEvents => _contacts.stream;

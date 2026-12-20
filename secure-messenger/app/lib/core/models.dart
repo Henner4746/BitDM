@@ -220,6 +220,40 @@ class Fernloeschung {
   }
 }
 
+/// Eine blockierte Adresse (seit Dezember 2026, Paket "blockieren",
+/// winget-Richtlinie 2.12).
+///
+/// NUR AUF DIESEM GERAET. Die Liste liegt in der verschluesselten Datenbank;
+/// weder der Relay noch die Gegenstelle noch die eigenen anderen Geraete
+/// erfahren davon. Was von der Adresse kommt, verwirft der Kern still: nichts
+/// wird gespeichert, nichts gemeldet, und es geht keine Quittung zurueck.
+class BlockierteAdresse {
+  const BlockierteAdresse(
+      {required this.adresse, required this.seit, this.name});
+
+  /// Die Adresse in Normalform.
+  final String adresse;
+
+  /// Wann blockiert wurde (UTC).
+  final DateTime seit;
+
+  /// Der lokale Name, den der Kontakt beim Blockieren hatte. Der Kontakt
+  /// selbst ist danach weg — ohne diesen Namen stuende in der Liste nur
+  /// noch eine Adresse.
+  final String? name;
+
+  Map<String, Object?> alsJson() => {
+        'a': adresse,
+        't': seit.toUtc().millisecondsSinceEpoch,
+        'n': ?name,
+      };
+
+  static BlockierteAdresse ausJson(Map<String, Object?> j) => BlockierteAdresse(
+      adresse: j['a']! as String,
+      seit: DateTime.fromMillisecondsSinceEpoch(j['t']! as int, isUtc: true),
+      name: j['n'] as String?);
+}
+
 /// Eine Verteilerliste: EINE Nachricht an mehrere Kontakte, verschickt als
 /// einzelne Nachrichten. Die Empfaenger erfahren nichts voneinander — fuer sie
 /// ist es eine gewoehnliche Nachricht im Einzelchat. Nur auf diesem Geraet.

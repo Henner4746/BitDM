@@ -2,7 +2,61 @@
 //
 // Jeder neue Schluessel beginnt mit "blockieren." und steht in 'en' UND 'de'.
 // Abgerufen wird er wie jeder andere Text mit t('blockieren.…') bzw. textFuer().
+//
+// EHRLICH BLEIBEN: Blockieren wirkt nur auf diesem Geraet. Der andere bekommt
+// keine Nachricht darueber — er kann aber merken, dass seine Nachrichten nie
+// als zugestellt erscheinen. Das steht so in der Rueckfrage.
 const Map<String, Map<String, String>> texteBlockieren = {
-  'en': <String, String>{},
-  'de': <String, String>{},
+  'en': <String, String>{
+    'blockieren.knopf': 'Block',
+    'blockieren.ablehnenUndBlockieren': 'Decline and block',
+    'blockieren.titel': 'Block this contact?',
+    'blockieren.anfrageTitel': 'Decline and block?',
+    'blockieren.wirkung':
+        'From now on, this device quietly drops everything from this address: messages, contact requests and receipts. You get no notification, and the sender gets no delivery receipt.',
+    'blockieren.chatWeg':
+        'The contact and the whole chat are deleted from this device. This cannot be undone.',
+    'blockieren.anfrageWeg':
+        'The request is deleted. No refusal is sent.',
+    'blockieren.gruppen':
+        'In groups you share, you no longer see their new messages. The others still do, and what you write in the group still reaches them.',
+    'blockieren.ehrlich':
+        'They are not told that you blocked them. They may notice that their messages never show as delivered. Blocking only applies on this device, not on your other devices. You can undo it in Settings under "Blocked".',
+    'blockieren.tun': 'BLOCK',
+    'blockieren.erledigt': 'Blocked on this device.',
+    'blockieren.fehler': 'Blocking did not work. Please try again.',
+    'blockieren.liste': 'Blocked',
+    'blockieren.listeSub':
+        'This device quietly drops messages and requests from these addresses. Only here, not on your other devices.',
+    'blockieren.leer': 'You have not blocked anyone.',
+    'blockieren.aufheben': 'Unblock',
+    'blockieren.aufgehoben':
+        'Unblocked. This address can write to you again. The old chat does not come back.',
+  },
+  'de': <String, String>{
+    'blockieren.knopf': 'Blockieren',
+    'blockieren.ablehnenUndBlockieren': 'Ablehnen und blockieren',
+    'blockieren.titel': 'Kontakt blockieren?',
+    'blockieren.anfrageTitel': 'Ablehnen und blockieren?',
+    'blockieren.wirkung':
+        'Ab jetzt verwirft dieses Gerät alles von dieser Adresse still: Nachrichten, Kontaktanfragen und Bestätigungen. Du bekommst keine Benachrichtigung, und die Person bekommt keine Empfangsbestätigung.',
+    'blockieren.chatWeg':
+        'Der Kontakt und der ganze Chat werden von diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen.',
+    'blockieren.anfrageWeg':
+        'Die Anfrage wird gelöscht. Eine Absage geht nicht hinaus.',
+    'blockieren.gruppen':
+        'In gemeinsamen Gruppen siehst du die neuen Nachrichten dieser Person nicht mehr. Die anderen sehen sie weiter, und was du in die Gruppe schreibst, bekommt sie weiter.',
+    'blockieren.ehrlich':
+        'Die Person erfährt nicht, dass du sie blockiert hast. Sie kann aber merken, dass ihre Nachrichten nie als zugestellt erscheinen. Das Blockieren gilt nur auf diesem Gerät, nicht auf deinen anderen Geräten. Aufheben kannst du es in den Einstellungen unter „Blockiert“.',
+    'blockieren.tun': 'BLOCKIEREN',
+    'blockieren.erledigt': 'Auf diesem Gerät blockiert.',
+    'blockieren.fehler': 'Das Blockieren hat nicht geklappt. Versuch es noch einmal.',
+    'blockieren.liste': 'Blockiert',
+    'blockieren.listeSub':
+        'Nachrichten und Anfragen von diesen Adressen verwirft dieses Gerät still. Nur hier, nicht auf deinen anderen Geräten.',
+    'blockieren.leer': 'Du hast niemanden blockiert.',
+    'blockieren.aufheben': 'Aufheben',
+    'blockieren.aufgehoben':
+        'Aufgehoben. Diese Adresse kann dir wieder schreiben. Der alte Chat kommt nicht zurück.',
+  },
 };
