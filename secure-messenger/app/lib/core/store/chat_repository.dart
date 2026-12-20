@@ -1011,6 +1011,66 @@ class ChatRepository {
         ['verteiler', jsonEncode(liste.map((v) => v.alsJson()).toList())]));
   }
 
+  // ════════════════════════════════════════════════════════════ Blockiert
+
+  /// Die blockierten Adressen (Paket "blockieren", Dezember 2026) — als JSON
+  /// in der verschluesselten Datenbank, wie die Verteilerlisten. Keine eigene
+  /// Tabelle: es sind wenige Zeilen, und eine Tabelle hiesse eine neue
+  /// Schemafassung fuer jede Datenbank auf jedem Geraet.
+  ///
+  /// EIN KAPUTTER EINTRAG KOSTET NUR SICH SELBST, nicht die ganze Liste. Eine
+  /// Sperrliste, die beim ersten unlesbaren Eintrag leer zurueckkaeme, hoebe
+  /// still jede Blockierung auf.
+  List<BlockierteAdresse> blockierte() {
+    final roh = db.meta('blockiert');
+    if (roh == null || roh.isEmpty) return const [];
+    final Object? liste;
+    try {
+      liste = jsonDecode(roh);
+    } on FormatException {
+      return const [];
+    }
+    if (liste is! List) return const [];
+    final aus = <BlockierteAdresse>[];
+    for (final e in liste) {
+      if (e is! Map) continue;
+      try {
+        aus.add(BlockierteAdresse.ausJson(e.cast<String, Object?>()));
+      } catch (_) {
+        // Ein Eintrag, der nicht so aussieht wie einer: auslassen.
+      }
+    }
+    return aus;
+  }
+
+  /// Ob von [adresse] alles still verworfen wird.
+  bool istBlockiert(String adresse) =>
+      blockierte().any((b) => b.adresse == adresse);
+
+  /// Nimmt [b] in die Liste auf. Steht die Adresse schon darin, bleibt der
+  /// alte Eintrag — samt Zeitpunkt und Namen von damals.
+  void blockiere(BlockierteAdresse b) {
+    final alle = blockierte();
+    if (alle.any((x) => x.adresse == b.adresse)) return;
+    _schreibeBlockierte([...alle, b]);
+  }
+
+  /// Nimmt [adresse] aus der Liste. Rueckgabe: ob sie darin stand.
+  bool hebeBlockierungAuf(String adresse) {
+    final alle = blockierte();
+    final rest = [for (final b in alle) if (b.adresse != adresse) b];
+    if (rest.length == alle.length) return false;
+    _schreibeBlockierte(rest);
+    return true;
+  }
+
+  void _schreibeBlockierte(List<BlockierteAdresse> liste) {
+    db.transaction((raw) => raw.execute(
+        'INSERT INTO meta (key, value) VALUES (?,?) '
+        'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        ['blockiert', jsonEncode([for (final b in liste) b.alsJson()])]));
+  }
+
   /// Merkt sich, dass [chatId] bis zur neuesten Nachricht gelesen ist.
   /// Nur vorwaerts — ein spaeterer Aufruf mit weniger Nachrichten setzt nichts
   /// zurueck.

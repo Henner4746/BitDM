@@ -155,6 +155,35 @@ abstract class MessengerCore {
   /// accepted by peer, declined, removed). See [ContactEvent].
   Stream<ContactEvent> get contactEvents;
 
+  // ----------------------------------------------------------- Blockieren
+  //
+  // Hinzugekommen 2026-12-20 (Paket "blockieren", winget-Richtlinie 2.12).
+  // NUR AUF DIESEM GERAET: weder der Relay noch die Gegenstelle noch die
+  // eigenen anderen Geraete erfahren davon.
+
+  /// Blockiert [adresse]: was von ihr kommt — Nachrichten, Anfragen,
+  /// Quittungen —, verwirft der Kern ab jetzt still. Nichts wird gespeichert,
+  /// nichts gemeldet, und es geht nichts an sie zurueck.
+  ///
+  /// Ist sie ein Kontakt (auch eine offene Anfrage), verschwindet er samt
+  /// Verlauf und Anhaengen von diesem Geraet — wie bei [removeContact], aber
+  /// OHNE Absage: das ist "Ablehnen und blockieren". In gemeinsamen Gruppen
+  /// bleibt sie Mitglied; ihre Nachrichten dort kommen nicht mehr an, ihre
+  /// Aenderungen am Gruppenstand schon (sonst liefe die Gruppe auseinander).
+  ///
+  /// Wirft `InvalidAddressException` (auch fuer die eigene Adresse) und
+  /// `NotInitializedException`.
+  Future<void> blockiere(String adresse);
+
+  /// Hebt die Blockierung auf. Ein entfernter Kontakt kommt dadurch nicht
+  /// zurueck; die Adresse kann aber wieder schreiben und anfragen. Auch
+  /// [addContact] hebt sie auf — wer eine Adresse selbst hinzufuegt, will
+  /// von ihr hoeren.
+  Future<void> hebeBlockierungAuf(String adresse);
+
+  /// Die blockierten Adressen, in der Reihenfolge des Blockierens.
+  Future<List<BlockierteAdresse>> getBlockierte();
+
   // ------------------------------------------------------------- messages
   /// Local history for a conversation, oldest → newest.
   /// Throws `UnknownContactException`.
