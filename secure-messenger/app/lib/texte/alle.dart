@@ -1,0 +1,57 @@
+// Zusaetzliche Texte, je Paket eine Datei. Die grosse Tabelle [strings] in
+// data.dart bleibt die erste Quelle; was dort fehlt, wird hier gesucht.
+// So koennen viele Aenderungen gleichzeitig neue Texte anlegen, ohne sich in
+// data.dart in die Quere zu kommen.
+import 'leere_chatliste.dart';
+import 'freund_einladen.dart';
+import 'einladungslink_app.dart';
+import 'qr_am_pc.dart';
+import 'teilen_nach_bitdm.dart';
+import 'spitznamen.dart';
+import 'blockieren.dart';
+import 'melden.dart';
+import 'nutzungsregeln.dart';
+import 'pc_benachrichtigungen.dart';
+import 'empfang_hinweise.dart';
+import 'gruppen_hinweise.dart';
+import 'gruppen_verwaltung.dart';
+import 'sicherung.dart';
+import 'schluessel_pruefung.dart';
+import 'einstieg.dart';
+import 'passwort_staerke.dart';
+import 'weiterleiten.dart';
+import 'chat_bedienung.dart';
+import 'fotos.dart';
+import 'export.dart';
+import 'web_einstieg.dart';
+import 'barrierefreiheit_semantik.dart';
+import 'barrierefreiheit_darstellung.dart';
+import 'hilfe.dart';
+
+const List<Map<String, Map<String, String>>> zusatzTexte = [
+  texteLeereChatliste,
+  texteFreundEinladen,
+  texteEinladungslinkApp,
+  texteQrAmPc,
+  texteTeilenNachBitdm,
+  texteSpitznamen,
+  texteBlockieren,
+  texteMelden,
+  texteNutzungsregeln,
+  textePcBenachrichtigungen,
+  texteEmpfangHinweise,
+  texteGruppenHinweise,
+  texteGruppenVerwaltung,
+  texteSicherung,
+  texteSchluesselPruefung,
+  texteEinstieg,
+  textePasswortStaerke,
+  texteWeiterleiten,
+  texteChatBedienung,
+  texteFotos,
+  texteExport,
+  texteWebEinstieg,
+  texteBarrierefreiheitSemantik,
+  texteBarrierefreiheitDarstellung,
+  texteHilfe,
+];

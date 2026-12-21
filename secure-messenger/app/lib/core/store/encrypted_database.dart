@@ -79,7 +79,7 @@ class EncryptedDatabase {
   CommonDatabase get raw => _db;
 
   /// Aktuelle Fassung des Schemas. Wird bei jeder Aenderung erhoeht.
-  static const int schemaVersion = 17;
+  static const int schemaVersion = 18;
 
   /// Verhindert, dass dieselbe Datei im selben Isolate zweimal offen ist.
   ///
@@ -286,6 +286,8 @@ class EncryptedDatabase {
             _schemaV16(db);
           case 17:
             _schemaV17(db);
+          case 18:
+            _schemaV18(db);
           default:
             throw StateError('keine Migration nach Schema $naechste');
         }
@@ -665,6 +667,20 @@ class EncryptedDatabase {
   /// WIEDERHOLBAR wie [_schemaV8].
   static void _schemaV17(CommonDatabase db) {
     _spalteDazu(db, 'gruppen', 'aufgenommen', 'TEXT');
+  }
+
+  /// WEITERGELEITET (Erstnutzer-Paket, Dezember 2026).
+  ///
+  /// `messages.weitergeleitet`: 1, wenn die Nachricht aus einer anderen
+  /// Unterhaltung weitergeleitet wurde — eigene wie empfangene (Payload `w`).
+  /// Nur der Vermerk; wer sie urspruenglich schrieb, steht nirgends.
+  ///
+  /// BESTEHENDE ZEILEN BEKOMMEN DIE 0: vor dieser Stufe gab es kein
+  /// Weiterleiten. KEIN INDEX, danach wird nie gesucht (wie bei ueber_naehe).
+  ///
+  /// WIEDERHOLBAR wie [_schemaV8].
+  static void _schemaV18(CommonDatabase db) {
+    _spalteDazu(db, 'messages', 'weitergeleitet', 'INTEGER NOT NULL DEFAULT 0');
   }
 
   /// GRUPPENHAKEN: welches Mitglied eine eigene Gruppennachricht schon hat.

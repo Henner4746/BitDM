@@ -180,6 +180,18 @@ password. Where each comes from, what is deliberately missing and the known
 limits: [`docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md)
 (German).
 
+**In the next version** (not released yet, see [`CHANGELOG.md`](CHANGELOG.md),
+German): block senders and report abuse (by email from your own mail app; the
+app itself sends nothing), nicknames only you see, marking contacts as
+verified, forwarding, chat export (unencrypted, with a warning), several photos
+at once, sharing from other apps (Android), invite links and reading a QR image
+on the PC, notifications on Windows and Linux, text size and high contrast,
+in-app help and keyboard shortcuts on the PC (F1 or `?`). Buttons and the chat
+list are labelled for screen readers; nobody has checked that with TalkBack on
+a real device yet. After you write down the 12 words, the app asks for three of
+them (tap, don't type). That catches typos but is not a security feature: a
+guess is right 1 time in 64.
+
 ---
 
 ## Get it
@@ -263,7 +275,13 @@ signed in until you sign it out.
 The installer comes from
 [`app/windows/bitdm.iss`](secure-messenger/app/windows/bitdm.iss). It installs
 into `%LOCALAPPDATA%` without asking for admin rights and adds no autostart
-entry.
+entry. It does not register `bitdm://` for invite links yet: a link would
+start a second BitDM next to the open one, on the same database, and there is
+no guard against that on the PC yet. From the next version on, BitDM creates
+`HKCU\Software\Classes\AppUserModelId\BitDM.Messenger` and an entry under
+`…\PushNotifications\Backup\BitDM.Messenger` for notifications on first
+start. Uninstalling removes both. The id `BitDM.Messenger` and its GUID
+must never change, or Windows loses track of the notifications.
 
 ### Linux
 
@@ -389,6 +407,15 @@ cd secure-messenger && py -m pytest server/test_relay.py server/test_blob.py -q 
 ```
 
 How many tests each side has is listed once, under [Layout](#layout).
+
+Some app tests start a real relay and blob store in Python: `py -3` on
+Windows, `python3` elsewhere. Without fastapi and uvicorn there, they fail with
+"Relay startete nicht". Point them at a venv built from
+`server/requirements.txt` with `BITDM_PYTHON=/path/to/venv/bin/python flutter test`.
+Widget tests that go through onboarding call `woerterNotiert(tester)` from
+`test/support/woerter_probe_hilfe.dart` (it answers the word check) instead of
+tapping "I WROTE THEM DOWN"; do not use "Later" there, or the reminder shows up
+on the next start.
 
 The relay tests do not just check that delivery works. They check the attacks:
 registration without proof of possession, wrong signatures, overwriting someone
@@ -561,7 +588,9 @@ concerned. Two separate bugs in this project had that single root cause.
   build also sent and received messages over a local relay. The file dialog
   for attachments passed its test under Xvfb too. Not tested: a real desktop
   (Wayland, GPU drivers), other distributions, and a released build against
-  relay.bitdm.net. The app sets up no notifications on Linux.
+  relay.bitdm.net. Up to 2.1.0 the app sets up no notifications on Linux; the
+  next version does, but that is only checked in tests, not on a real
+  desktop.
 - **The Windows binaries are unsigned**, installer and zip alike.
 - **Groups are limited:** up to 20 members, fan-out over one-to-one sessions
   (no sender keys; reasoning in `docs/FUNKTIONSVERGLEICH.md`). As long as one

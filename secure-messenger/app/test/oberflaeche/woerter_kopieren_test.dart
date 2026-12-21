@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/woerter_probe_hilfe.dart';
 
 const _woerter = 'abandon abandon abandon abandon abandon abandon '
     'abandon abandon abandon abandon abandon about';
@@ -132,7 +133,7 @@ void main() {
     expect(schutz.last, isTrue);
 
     // Der Weg weiter ist derselbe wie vorher.
-    await tester.tap(find.text('I WROTE THEM DOWN'));
+    await woerterNotiert(tester);
     await warte(tester);
     expect(find.text('SKIP FOR NOW'), findsOneWidget);
   });
@@ -168,7 +169,7 @@ void main() {
       expect(aufrufe.map((c) => c.method), ['kopiere', 'leere']);
       expect(ablage, isNull);
 
-      await tester.tap(find.text('I WROTE THEM DOWN'));
+      await woerterNotiert(tester);
       await warte(tester);
       expect(find.text('SKIP FOR NOW'), findsOneWidget);
     } finally {

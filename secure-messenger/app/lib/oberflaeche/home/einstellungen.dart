@@ -62,6 +62,10 @@ extension _Einstellungen on _HomeState {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         h2(t('settings')),
         const SizedBox(height: 17),
+        // Die Hilfe steht ganz oben: wer hier landet, weil etwas nicht geht,
+        // soll nicht erst bis zum Ende scrollen muessen.
+        hilfeZeile(),
+        const SizedBox(height: 17),
         label6(t('general')),
         settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           settingHead(t('language'), t('languageSub')),
@@ -86,6 +90,26 @@ extension _Einstellungen on _HomeState {
               (v) => st.setzeEinstellungen(
                   st.einstellungen.copyWith(themaWandern: int.parse(v)))),
         ])),
+        const SizedBox(height: 3),
+        // LESBARKEIT: Schriftgroesse und hoher Kontrast, siehe lesbar.dart.
+        settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          settingHead(t('barrierefreiheit_darstellung.schrift_titel'),
+              t('barrierefreiheit_darstellung.schrift_hinweis')),
+          const SizedBox(height: 8),
+          segmented(schriftStufen, [
+            t('barrierefreiheit_darstellung.schrift_normal'),
+            t('barrierefreiheit_darstellung.schrift_gross'),
+            t('barrierefreiheit_darstellung.schrift_sehrgross'),
+          ], st.einstellungen.schriftGroesse,
+              (v) => st.setzeEinstellungen(st.einstellungen.copyWith(schriftGroesse: v))),
+        ])),
+        const SizedBox(height: 3),
+        toggleRow(
+            t('barrierefreiheit_darstellung.kontrast_titel'),
+            t('barrierefreiheit_darstellung.kontrast_hinweis'),
+            st.einstellungen.hoherKontrast,
+            () => st.setzeEinstellungen(st.einstellungen.copyWith(
+                hoherKontrast: !st.einstellungen.hoherKontrast))),
         const SizedBox(height: 3),
         toggleRow(t('quietHours'), t('quietHoursSub'), st.einstellungen.ruheAn,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(ruheAn: !st.einstellungen.ruheAn))),
@@ -197,6 +221,32 @@ extension _Einstellungen on _HomeState {
               const SizedBox(height: 10),
               _hinweisKasten(t('bgUntilLock'), warnend: false),
             ],
+
+            // AKKU-OPTIMIERUNG DER HERSTELLER (nur Android): Xiaomi, Samsung
+            // u. a. beenden Apps im Hintergrund, auch mit Dienst. Das kann die
+            // App nicht abstellen — nur der Mensch in den Systemeinstellungen.
+            if (akkuHinweisZeigen(takt: st.empfangsTakt, android: _nurAufAndroid)) ...[
+              const SizedBox(height: 10),
+              Container(
+                key: const ValueKey('akku-hinweis'),
+                width: double.infinity,
+                padding: const EdgeInsets.all(Masse.innen),
+                decoration: BoxDecoration(
+                    color: p.surf2,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: p.line)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t('empfang_hinweise.akkuTitel'),
+                      style: mono(size: 11.5, weight: FontWeight.w600, color: p.ink, height: 1.5)),
+                  const SizedBox(height: 4),
+                  Text(t('empfang_hinweise.akkuText'),
+                      style: mono(size: 11.5, color: p.muted, height: 1.5)),
+                  const SizedBox(height: 8),
+                  _kleinerKnopf(t('empfang_hinweise.akkuOeffnen'),
+                      () => FremdeApp.oeffneAkkuEinstellungen()),
+                ]),
+              ),
+            ],
           ])),
         ],
 
@@ -224,6 +274,10 @@ extension _Einstellungen on _HomeState {
         toggleRow(t("readReceipts"), t("readReceiptsSub"), st.einstellungen.readReceipts,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(
                 readReceipts: !st.einstellungen.readReceipts))),
+        const SizedBox(height: 3),
+        // BLOCKIERT: wer hier steht, dessen Nachrichten und Anfragen
+        // verwirft dieses Geraet still — und hier wird es aufgehoben.
+        blockiertKarte(),
         const SizedBox(height: 3),
         // FERNLOESCHUNG: gemeinsam koennen Vertrauenskontakte dieses Geraet
         // loeschen lassen (k von n, 24 Stunden, 10 Minuten Countdown).
@@ -281,60 +335,33 @@ extension _Einstellungen on _HomeState {
         toggleRow(t('coverTitle'), t('coverSub'), st.einstellungen.tarnverkehr,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(tarnverkehr: !st.einstellungen.tarnverkehr))),
         const SizedBox(height: 3),
-        // SICHERUNG: Kontakte und Verlauf als verschluesselte Datei, die nur
-        // mit den zwoelf Woertern aufgeht. Zwei Knoepfe, weil es zwei Wege
-        // sind, und die Erklaerung darunter sagt, was NICHT darin ist.
+        // SICHERUNG: Kontakte, Gruppen und Verlauf als verschluesselte Datei,
+        // die nur mit den zwoelf Woertern aufgeht. Zwei Knoepfe, weil es zwei
+        // Wege sind, und die Erklaerung darunter sagt, was NICHT darin ist.
+        // Beide Wege stehen in sicherung_ablauf.dart — die Karten ueber der
+        // Chatliste rufen dieselben auf.
         settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          settingHead(t('backup'), t('backupSub')),
+          settingHead(t('backup'), t('sicherung.untertitel')),
           const SizedBox(height: 8),
           Row(children: [
-            Expanded(child: outlineBtn(t('backupCreate'), () async {
-              // Mit oder ohne die Dateien selbst — ohne ist klein und
-              // verschickbar, mit ist vollstaendig (bis 100 MB).
-              final mit = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: Text(t('backup')),
-                  content: Text(t('backupFilesAsk'), style: mono(size: 12, color: p.muted, height: 1.5)),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('backupNoFiles'))),
-                    TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('backupWithFiles'))),
-                  ],
-                ),
-              );
-              if (mit == null) return;
-              // EIN FEHLER WIRD GESAGT. Bis 22.11.2026 flog er hier still
-              // hinaus: der Dialog war zu, eine Datei gab es nicht, und
-              // niemand erfuhr warum (QA-Bericht vom 18.11.2026, T1-BAK-001).
-              final String? wo;
-              try {
-                wo = await st.sichere(mitDateien: mit);
-              } catch (_) {
-                if (mounted) {
-                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                      SnackBar(content: Text(t('backupFailed'))));
-                }
-                return;
-              }
-              if (wo != null && mounted) {
-                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                    SnackBar(content: Text('${t('backupSaved')} $wo')));
-              }
-            }, padding: const EdgeInsets.all(9))),
+            Expanded(child: outlineBtn(t('backupCreate'), () => unawaited(_sicherungErstellen()),
+                padding: const EdgeInsets.all(9))),
             const SizedBox(width: 8),
-            Expanded(child: outlineBtn(t('backupRestore'), () async {
-              final n = await st.spieleSicherungEin();
-              if (n != null && mounted) {
-                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                    SnackBar(content: Text('${t('backupRestored')} $n')));
-              }
-            }, accent: false, padding: const EdgeInsets.all(9))),
+            Expanded(child: outlineBtn(t('backupRestore'), () => unawaited(_sicherungEinspielen()),
+                accent: false, padding: const EdgeInsets.all(9))),
           ]),
           if (st.letzterFehler == 'sicherungPasstNicht') ...[
             const SizedBox(height: 6),
             Text(t('backupWrong'), style: mono(size: 11.5, color: p.tintInk, height: 1.4)),
           ],
         ])),
+        const SizedBox(height: 3),
+        // DIE ERINNERUNG: einmal nach 7 Tagen ohne Sicherung eine Karte ueber
+        // der Chatliste. Nur hier, nur auf diesem Geraet.
+        toggleRow(t('sicherung.erinnernTitel'), t('sicherung.erinnernSub'),
+            st.einstellungen.sicherungErinnern,
+            () => st.setzeEinstellungen(st.einstellungen.copyWith(
+                sicherungErinnern: !st.einstellungen.sicherungErinnern))),
         const SizedBox(height: 3),
         // DAS PANIK-WORT (frueher "Panik-Passwort"; ein Wort oder Satz). Nur,
         // wenn es eine Sperre gibt — ohne Sperre fragt die App nach nichts,
@@ -385,7 +412,7 @@ extension _Einstellungen on _HomeState {
                           style: mono(size: 11, color: p.dim)),
                     ]),
               ),
-              Text('›', style: TextStyle(fontSize: 18, color: p.dim)),
+              ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
             ])),
 
         const SizedBox(height: 22),
@@ -417,7 +444,7 @@ extension _Einstellungen on _HomeState {
                   Text(t('phraseShowSub'), style: mono(size: 11, color: p.dim)),
                 ]),
               ),
-              Text('›', style: TextStyle(fontSize: 18, color: p.dim)),
+              ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
             ]),
           ),
         ),
@@ -451,7 +478,7 @@ extension _Einstellungen on _HomeState {
                   Text(t('walletSub'), style: mono(size: 11, color: p.dim)),
                 ]),
               ),
-              Text('›', style: TextStyle(fontSize: 18, color: p.dim)),
+              ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
             ]),
           ),
         ),
@@ -459,7 +486,8 @@ extension _Einstellungen on _HomeState {
         label6(t('emergency')),
         // Die Notfallzeile ist keine settingCard (eigene Warnfarben), braucht
         // die Huelle aber genauso: sie ist die folgenreichste Zeile der App.
-        _Bedienbar(
+        // Und sie sagt der Vorlesefunktion, dass sie ein Knopf ist.
+        Semantics(container: true, button: true, child: _Bedienbar(
           imFenster: _imFenster,
           onTap: () => setState(() => panic = true),
           bau: (ueber, fokus) => GestureDetector(
@@ -473,7 +501,11 @@ extension _Einstellungen on _HomeState {
               ]),
             ),
           ),
-        ),
+        )),
+        // UEBER BITDM, ganz unten: Version und der Hinweis auf die
+        // Vorabversion (identitaet.dart).
+        const SizedBox(height: 22),
+        ueberBitdmBlock(),
       ]),
     );
   }
@@ -502,7 +534,7 @@ extension _Einstellungen on _HomeState {
         const SizedBox(height: 11),
         h2(t('pushGuideTitle'), size: 20),
         const SizedBox(height: 8),
-        Text(t('pushGuideIntro'),
+        Text(t('empfang_hinweise.pushKurz'),
             style: mono(size: 12, color: p.muted, height: 1.55)),
         const SizedBox(height: 16),
 

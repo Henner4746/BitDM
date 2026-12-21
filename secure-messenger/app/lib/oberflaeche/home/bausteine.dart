@@ -129,12 +129,12 @@ extension _Bausteine on _HomeState {
     // p.accHover lag seit dem Entwurf in beiden Paletten und wurde nirgends
     // benutzt (data.dart:58/80, nachgesehen am 30.07.2026). Die Entscheidung
     // war also getroffen, nur nie angeschlossen.
-    return _Bedienbar(
+    return _knopfAnsage(labelTxt, onTap != null, _Bedienbar(
       imFenster: _imFenster,
       onTap: onTap,
       bau: (ueber, fokus) => GestureDetector(
         onTap: onTap,
-        child: Container(
+        child: ExcludeSemantics(child: Container(
           padding: padding ?? const EdgeInsets.symmetric(vertical: 13),
           alignment: Alignment.center,
           decoration: BoxDecoration(
@@ -147,10 +147,35 @@ extension _Bausteine on _HomeState {
           ),
           child: Text(labelTxt.toUpperCase(),
               style: mono(size: fontSize, weight: weight, color: textColor ?? (accent ? p.ink : p.muted), spacing: fontSize * 0.12)),
-        ),
+        )),
       ),
-    );
+    ));
   }
+
+  /// Sagt der Vorlesefunktion, dass [knopf] ein Knopf ist, wie er heisst und
+  /// ob er gerade geht.
+  ///
+  /// DIE EIGENEN KNOEPFE WAREN FUER DEN SCREENREADER NUR TEXT. Ein
+  /// GestureDetector um einen Container meldet zwar "antippbar", aber keine
+  /// Rolle: vorgelesen wurde die Beschriftung, nicht dass es ein Knopf ist,
+  /// und ob er gerade gesperrt ist, sagte niemand (Erstnutzer-Bewertung vom
+  /// 20.12.2026).
+  ///
+  /// `container` macht daraus einen eigenen Knoten, sonst verschmilzt der
+  /// Knopf mit dem Text daneben. KEIN `excludeSemantics` HIER: das Antippen
+  /// (vom GestureDetector) und der Fokus am Rechner (von [_Bedienbar])
+  /// muessen in diesen Knoten hineinlaufen, sonst fehlt ihm die Aktion zum
+  /// Antippen. Ausgeblendet wird an der Aufrufstelle nur, was UNTER dem
+  /// GestureDetector liegt — die sichtbare Beschriftung steht in
+  /// Grossbuchstaben da, und ein Wort in Grossbuchstaben kann je nach Stimme
+  /// buchstabiert werden; ein Zeichen wie '‹' hat gar keinen brauchbaren Namen.
+  Widget _knopfAnsage(String name, bool geht, Widget knopf) => Semantics(
+        container: true,
+        button: true,
+        enabled: geht,
+        label: name,
+        child: knopf,
+      );
 
   /// Ein kleiner runder Knopf. SICHTBAR 30 dp, ANTIPPBAR 48.
   ///
@@ -159,13 +184,17 @@ extension _Bausteine on _HomeState {
   /// bekommt eine Oberflaeche aus lauter Klotzen; wer ihn bei 30 laesst, wird
   /// danebengetippt — nicht von ungeschickten Leuten, sondern von allen, nur
   /// unterschiedlich oft.
-  Widget iconBtn(String glyph, VoidCallback onTap, {Color? color, double fontSize = 15}) =>
-      _Bedienbar(
+  ///
+  /// [name] ist das, was die Vorlesefunktion sagt. '‹' ist auf jedem
+  /// Bildschirm, der es zeigt, der sichtbare Weg zurueck, und heisst deshalb
+  /// ohne Angabe "Zurueck"; jedes andere Zeichen braucht einen eigenen Namen.
+  Widget iconBtn(String glyph, VoidCallback onTap, {Color? color, double fontSize = 15, String? name}) =>
+      _knopfAnsage(name ?? (glyph == '‹' ? t('barrierefreiheit_semantik.zurueck') : glyph), true, _Bedienbar(
         imFenster: _imFenster,
         onTap: onTap,
         bau: (ueber, fokus) => Masse.trefferflaeche(
           onTap: onTap,
-          child: Container(
+          child: ExcludeSemantics(child: Container(
             width: 30, height: 30, alignment: Alignment.center,
             decoration: BoxDecoration(
                 color: fokus ? p.wash : null,
@@ -173,9 +202,9 @@ extension _Bausteine on _HomeState {
                 border: Border.all(
                     color: ueber || fokus ? p.accHover : p.line)),
             child: Text(glyph, style: TextStyle(color: ueber ? p.accHover : (color ?? p.muted), fontSize: fontSize, height: 1)),
-          ),
+          )),
         ),
-      );
+      ));
 
   Widget bullet(String s) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
@@ -195,12 +224,12 @@ extension _Bausteine on _HomeState {
         ]),
       );
 
-  Widget smallBtn(String labelTxt, VoidCallback onTap) => _Bedienbar(
+  Widget smallBtn(String labelTxt, VoidCallback onTap) => _knopfAnsage(labelTxt, true, _Bedienbar(
         imFenster: _imFenster,
         onTap: onTap,
         bau: (ueber, fokus) => Masse.trefferflaeche(
           onTap: onTap,
-          child: Container(
+          child: ExcludeSemantics(child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
             decoration: BoxDecoration(
                 color: fokus ? p.wash : null,
@@ -212,9 +241,9 @@ extension _Bausteine on _HomeState {
                     weight: FontWeight.w400,
                     color: ueber ? p.accHover : p.muted,
                     spacing: 1.2)),
-          ),
+          )),
         ),
-      );
+      ));
 
   /// Was ueber der Eingabezeile steht, wenn etwas schiefging.
   ///
@@ -268,7 +297,11 @@ extension _Bausteine on _HomeState {
   /// [_Bedienbar] je Aufrufstelle waere derselbe Fehler in sechs Ausfuehrungen —
   /// die siebte Zeile haette ihn wieder. Ohne [onTap] bleibt die Karte reine
   /// Anzeige (die Fingerabdruck-Zeile), und dort gehoert kein Zeigerwechsel hin.
-  Widget settingCard({required Widget child, VoidCallback? onTap}) {
+  ///
+  /// Eine antippbare Karte sagt der Vorlesefunktion auch, dass sie ein Knopf
+  /// ist; ihr Name ist der Text darin. [knopf] ist nur fuer [toggleRow]
+  /// abschaltbar: die sagt "Schalter, an" und braucht keinen zweiten Knoten.
+  Widget settingCard({required Widget child, VoidCallback? onTap, bool knopf = true}) {
     Widget karte(bool ueber, bool fokus) => Container(
           width: double.infinity,
           padding: const EdgeInsets.all(11),
@@ -285,12 +318,14 @@ extension _Bausteine on _HomeState {
           child: child,
         );
     if (onTap == null) return karte(false, false);
-    return _Bedienbar(
+    final bedienbar = _Bedienbar(
       imFenster: _imFenster,
       onTap: onTap,
       bau: (ueber, fokus) =>
           GestureDetector(onTap: onTap, child: karte(ueber, fokus)),
     );
+    if (!knopf) return bedienbar;
+    return Semantics(container: true, button: true, child: bedienbar);
   }
 
   Widget settingHead(String title, String sub) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -305,7 +340,9 @@ extension _Bausteine on _HomeState {
       child: Row(children: [
         for (int i = 0; i < keys.length; i++)
           Expanded(
-            child: _Bedienbar(
+            // Welche Wahl gilt, sieht man an der Fuellung — die
+            // Vorlesefunktion erfaehrt es nur ueber `selected`.
+            child: Semantics(container: true, button: true, selected: cur == keys[i], child: _Bedienbar(
               imFenster: _imFenster,
               onTap: () => onPick(keys[i]),
               bau: (ueber, fokus) => GestureDetector(
@@ -322,7 +359,7 @@ extension _Bausteine on _HomeState {
                   child: Text(labels[i], style: mono(size: 11, weight: FontWeight.w500, color: cur == keys[i] ? p.tintInk : p.muted)),
                 ),
               ),
-            ),
+            )),
           ),
       ]),
     );
@@ -352,6 +389,7 @@ extension _Bausteine on _HomeState {
         container: true,
         child: settingCard(
           onTap: onTap,
+          knopf: false,
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -533,9 +571,9 @@ extension _Bausteine on _HomeState {
   }
 
   /// Ein kleiner Knopf innerhalb einer Anleitung.
-  Widget _kleinerKnopf(String text, VoidCallback tun) => Masse.trefferflaeche(
+  Widget _kleinerKnopf(String text, VoidCallback tun) => _knopfAnsage(text, true, Masse.trefferflaeche(
         onTap: tun,
-        child: Container(
+        child: ExcludeSemantics(child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
           decoration: BoxDecoration(
               color: p.surf,
@@ -547,8 +585,8 @@ extension _Bausteine on _HomeState {
                   weight: FontWeight.w500,
                   color: p.accLight,
                   spacing: 1.1)),
-        ),
-      );
+        )),
+      ));
 
   Future<void> _oeffneLink(String url) async {
     try {

@@ -188,6 +188,19 @@ angeheftete Nachrichten, Notiz an mich, Tipp-Anzeige, Suche, verschlüsselte
 Sicherung, Panik-Passwort. Was davon woher kommt, was bewusst fehlt und welche
 Grenzen es gibt: [`docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md).
 
+**In der nächsten Fassung** (noch nicht veröffentlicht, siehe
+[`CHANGELOG.md`](CHANGELOG.md)): Absender blockieren und Missbrauch melden
+(per E-Mail aus dem eigenen Mailprogramm, die App schickt selbst nichts),
+Spitznamen, die nur du siehst, Kontakte als geprüft markieren, Weiterleiten,
+Chat exportieren (unverschlüsselt, mit Warnung), mehrere Fotos auf einmal,
+Teilen aus anderen Apps (Android), Einladungslinks und QR-Bild am PC,
+Benachrichtigungen unter Windows und Linux, Schriftgröße und hoher Kontrast,
+Hilfe in der App und Tastenkürzel am PC (F1 oder `?`). Knöpfe und Chatliste
+sind für Screenreader beschriftet; mit TalkBack auf einem echten Gerät ist das
+noch nicht nachgeprüft. Nach dem Notieren der 12 Wörter fragt die App drei
+davon ab (antippen, nicht tippen). Das findet Schreibfehler, ist aber kein
+Sicherheitsmerkmal: Raten trifft in 1 von 64 Fällen.
+
 ---
 
 ## Holen
@@ -274,7 +287,15 @@ angemeldet, bis du es abmeldest.
 Der Installer entsteht aus
 [`app/windows/bitdm.iss`](secure-messenger/app/windows/bitdm.iss). Er
 installiert nach `%LOCALAPPDATA%`, ohne Administratorrechte zu verlangen, und
-legt keinen Autostart-Eintrag an.
+legt keinen Autostart-Eintrag an. `bitdm://` für Einladungslinks meldet er
+noch nicht an: Ein Link startete sonst neben der offenen App eine zweite BitDM
+auf derselben Datenbank, und dagegen gibt es am PC noch keinen Schutz. Ab der
+nächsten Fassung legt BitDM beim ersten Start für die Benachrichtigungen
+`HKCU\Software\Classes\AppUserModelId\BitDM.Messenger` und einen Eintrag
+unter `…\PushNotifications\Backup\BitDM.Messenger` an. Beim Deinstallieren
+entfernt der Installer beide wieder. Die Kennung
+`BitDM.Messenger` und ihre GUID dürfen sich nie ändern, sonst verliert Windows
+die Zuordnung der Meldungen.
 
 ### Linux
 
@@ -408,6 +429,16 @@ cd secure-messenger && py -m pytest server/test_relay.py server/test_blob.py -q 
 ```
 
 Wie viele Tests jede Seite hat, steht an einer Stelle: unter [Aufbau](#aufbau).
+
+Ein Teil der App-Tests startet einen echten Relay und das Zwischenlager in
+Python: unter Windows mit `py -3`, sonst mit `python3`. Fehlen dort fastapi
+und uvicorn, scheitern diese Tests mit „Relay startete nicht“. Ein venv mit
+`server/requirements.txt` gibt man mit
+`BITDM_PYTHON=/pfad/zum/venv/bin/python flutter test` vor. Widget-Tests, die
+durch den Einstieg gehen, rufen `woerterNotiert(tester)` aus
+`test/support/woerter_probe_hilfe.dart` (beantwortet die Wörter-Kontrolle),
+statt „I WROTE THEM DOWN“ anzutippen; „Later“ dort nicht benutzen, sonst kommt
+beim nächsten Start die Erinnerung.
 
 Die Relay-Tests prüfen nicht bloß, dass die Zustellung funktioniert. Sie prüfen
 die Angriffe: Registrierung ohne Besitznachweis, falsche Signaturen,
@@ -591,7 +622,9 @@ Zwei getrennte Fehler in diesem Projekt hatten genau diese eine Ursache.
   und empfangen. Der Dateidialog für Anhänge hat seinen Test unter Xvfb
   ebenfalls bestanden. Nicht getestet: ein echter Desktop (Wayland,
   Grafiktreiber), andere Distributionen und eine veröffentlichte Fassung gegen
-  relay.bitdm.net. Benachrichtigungen richtet die App unter Linux nicht ein.
+  relay.bitdm.net. Benachrichtigungen richtet die App unter Linux bis 2.1.0
+  nicht ein; die nächste Fassung tut es, geprüft ist das aber nur im Test,
+  nicht auf einem echten Desktop.
 - **Die Windows-Dateien sind unsigniert**, Installer wie Zip.
 - **Gruppen mit Grenzen:** bis 20 Mitglieder, Verteilung über Einzelsitzungen
   (keine Sender Keys; Begründung in `docs/FUNKTIONSVERGLEICH.md`). Solange ein

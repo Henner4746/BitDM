@@ -1,0 +1,123 @@
+// sicherung_ablauf.dart — Sicherung erstellen und einspielen, dazu die zwei
+// Karten ueber der Chatliste: das Angebot nach dem Wiederherstellen und die
+// Erinnerung nach einer Woche ohne Sicherung.
+//
+// Teil von home.dart (part). Der Zustand (Felder) steht in _HomeState bzw.
+// in AppState (sicherungAnbieten, sicherungErinnerungFaellig).
+//
+// EIN WEG, ZWEI EINGAENGE. Erstellen und Einspielen standen bis Dezember 2026
+// als Closures in den Einstellungen; jetzt rufen auch die Karten sie auf, und
+// es soll nicht zwei Fassungen desselben Dialogs geben, von denen eine den
+// Fehler sagt und die andere nicht (QA-Bericht vom 18.11.2026, T1-BAK-001).
+part of '../home.dart';
+
+extension _SicherungAblauf on _HomeState {
+  /// Fragt "mit oder ohne Dateien", erstellt die Sicherung und sagt, wo sie
+  /// liegt — oder dass es nicht ging.
+  Future<void> _sicherungErstellen() async {
+    // Mit oder ohne die Dateien selbst — ohne ist klein und verschickbar,
+    // mit ist vollstaendig (bis 100 MB).
+    final mit = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t('backup')),
+        content: Text(t('backupFilesAsk'), style: mono(size: 12, color: p.muted, height: 1.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('backupNoFiles'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('backupWithFiles'))),
+        ],
+      ),
+    );
+    if (mit == null) return;
+    // EIN FEHLER WIRD GESAGT. Bis 22.11.2026 flog er hier still hinaus: der
+    // Dialog war zu, eine Datei gab es nicht, und niemand erfuhr warum
+    // (QA-Bericht vom 18.11.2026, T1-BAK-001).
+    final String? wo;
+    try {
+      wo = await st.sichere(mitDateien: mit);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(content: Text(t('backupFailed'))));
+      }
+      return;
+    }
+    if (wo != null && mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text('${t('backupSaved')} $wo')));
+    }
+  }
+
+  /// Laesst eine Sicherung waehlen und spielt sie ein. Passt sie nicht zu
+  /// diesen Woertern, steht das unter dem Knopf (`sicherungPasstNicht`);
+  /// jeder andere Fehler kommt als Meldung, statt still zu verschwinden.
+  Future<void> _sicherungEinspielen() async {
+    final int? n;
+    try {
+      n = await st.spieleSicherungEin();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(content: Text(t('sicherung.einspielenFehler'))));
+      }
+      return;
+    }
+    if (n != null && mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text('${t('backupRestored')} $n')));
+    }
+  }
+
+  /// Eine ruhige Karte ueber der Chatliste — derselbe Aufbau wie die Karte
+  /// "neue Fassung" (updateKarte), damit sie nicht lauter ist als die.
+  Widget _sicherungKarte(Key key, String text, String ja, VoidCallback aufJa,
+      VoidCallback aufNichtJetzt, {Widget? darunter}) {
+    return Container(
+      key: key,
+      margin: const EdgeInsets.fromLTRB(17, 8, 17, 0),
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+          color: p.surf2,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: p.line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(text, style: mono(size: 12, color: p.ink, height: 1.4)),
+        if (darunter != null) ...[const SizedBox(height: 6), darunter],
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: outlineBtn(ja, aufJa, padding: const EdgeInsets.all(8))),
+          const SizedBox(width: 8),
+          Expanded(child: outlineBtn(t('sicherung.nichtJetzt'), aufNichtJetzt,
+              accent: false, padding: const EdgeInsets.all(8))),
+        ]),
+      ]),
+    );
+  }
+
+  /// GLEICH NACH DEM WIEDERHERSTELLEN: die Woerter bringen die Identitaet
+  /// zurueck, Kontakte, Gruppen und Verlauf nur eine Sicherung. Vorher stand
+  /// das Einspielen allein in den Einstellungen, und dort sucht nach einem
+  /// Umzug niemand (Erstnutzer-Bewertung vom 20.12.2026).
+  Widget sicherungAngebotKarte() => _sicherungKarte(
+        const ValueKey('sicherung-angebot'),
+        t('sicherung.angebotText'),
+        t('sicherung.angebotEinspielen'),
+        () => unawaited(_sicherungEinspielen()),
+        st.sicherungAngebotWeg,
+        darunter: st.letzterFehler == 'sicherungPasstNicht'
+            ? Text(t('backupWrong'),
+                style: mono(size: 11.5, color: p.tintInk, height: 1.4))
+            : null,
+      );
+
+  /// EINMAL NACH EINER WOCHE OHNE SICHERUNG (AppPreferences.sicherungFaellig).
+  /// "Nicht jetzt" nimmt sie bis zur naechsten Sicherung weg; abschalten
+  /// laesst sie sich in den Einstellungen.
+  Widget sicherungErinnerungKarte() => _sicherungKarte(
+        const ValueKey('sicherung-erinnerung'),
+        t('sicherung.erinnerungText'),
+        t('sicherung.erinnerungSichern'),
+        () => unawaited(_sicherungErstellen()),
+        () => unawaited(st.sicherungErinnerungWeg()),
+      );
+}

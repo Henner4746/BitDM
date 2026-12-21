@@ -1,10 +1,11 @@
 // sicherung.dart — der Verlauf als verschluesselte Datei.
 //
-// WAS DRIN IST: Kontakte, Nachrichten, Reaktionen, Stimmen und die
-// Anleitungen der Anhaenge (damit sich ein Anhang holen laesst, solange er
-// noch im Zwischenlager liegt — 14 Tage). Die Dateien selbst NICHT: sie
-// koennen Gigabyte gross sein, und eine Sicherung, die man nicht verschicken
-// oder ablegen kann, macht niemand.
+// WAS DRIN IST: Kontakte (samt Spitznamen), Gruppen (seit Stand 2),
+// Nachrichten, Reaktionen, Stimmen und die Anleitungen der Anhaenge (damit
+// sich ein Anhang holen laesst, solange er noch im Zwischenlager liegt — 14
+// Tage). Die Dateien selbst nur auf Wunsch und bis [Sicherung.dateienGrenze]:
+// sie koennen Gigabyte gross sein, und eine Sicherung, die man nicht
+// verschicken oder ablegen kann, macht niemand.
 //
 // WAS BEWUSST NICHT DRIN IST: Schluessel und Signal-Sitzungen. Eine Sitzung
 // ist eine Hashkette mit genau einer gueltigen Zukunft (docs/MEHRGERAETE.md
@@ -23,6 +24,16 @@
 // FORMAT: "BITDM-SICHERUNG-1" (17 Byte) ‖ Nonce (12) ‖ Chiffretext ‖ MAC (16).
 // ChaCha20-Poly1305, die Magie steht als zusaetzliche Daten mit im MAC — eine
 // Datei mit vertauschtem Kopf geht nicht auf.
+//
+// ZWEI ZAHLEN IM INHALT. `v` ([Sicherung.fassung]) ist die Fassung, die ein
+// Leser verstehen MUSS — eine andere weist er ab. `stand`
+// ([Sicherung.stand]) sagt, welche Teile darin sind: fehlt er, ist es eine
+// Sicherung von vor Dezember 2026 (Stand 1, ohne Gruppen). Ein neuer Teil
+// erhoeht nur den Stand, nicht `v`: eine aeltere App liest dann alles, was
+// sie kennt, und ueberliest den Rest — so wie sie die Zahlungsdaten neben
+// einer Nachricht ueberliest (ChatRepository._zahlungAlsText). Mit `v` = 2
+// meldete sie dagegen "andere Identitaet oder beschaedigt", und das stimmte
+// nicht.
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -44,6 +55,22 @@ class Sicherung {
   static final Uint8List magie =
       Uint8List.fromList(utf8.encode('BITDM-SICHERUNG-1'));
   static const String info = 'bitdm backup key v1';
+
+  /// Die Fassung, die ein Leser verstehen muss (`v` im Inhalt).
+  static const int fassung = 1;
+
+  /// Welche Teile in einer neuen Sicherung stehen (`stand` im Inhalt).
+  ///
+  /// 1 — bis Dezember 2026: Kontakte, Nachrichten, Reaktionen, Stimmen,
+  ///     Anhaenge. Das Feld fehlte damals.
+  /// 2 — dazu die Gruppen.
+  static const int stand = 2;
+
+  /// Der Stand eines eingelesenen Inhalts; ohne Angabe 1.
+  static int standVon(Map<String, Object?> inhalt) {
+    final s = inhalt['stand'];
+    return s is int && s >= 1 ? s : 1;
+  }
 
   /// Wie viele Bytes Anhangdateien hoechstens in eine Sicherung gehen.
   ///
@@ -99,7 +126,7 @@ class Sicherung {
           'gehoert zu einer anderen Identitaet oder ist beschaedigt');
     }
     final j = jsonDecode(utf8.decode(klar));
-    if (j is! Map || j['v'] != 1) {
+    if (j is! Map || j['v'] != fassung) {
       throw const SicherungPasstNichtException('unbekannte Fassung');
     }
     return j.cast<String, Object?>();

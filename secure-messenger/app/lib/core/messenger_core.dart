@@ -13,17 +13,20 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'gruppen_hinweise.dart';
 import 'models.dart';
 import 'zahlung/zahlungsanfrage.dart';
 import 'zahlung/zahlungsbeleg.dart';
 
 export 'models.dart';
 export 'errors.dart';
+export 'gruppen_hinweise.dart';
 export 'zahlung/zahlungsanfrage.dart'
     show Zahlungsanfrage, Waehrung, ZahlungsFehler, ZahlungsPruefung, LightningRechnung;
 export 'zahlung/zahlungsbeleg.dart' show Zahlungsbeleg;
 export 'store/sicherung.dart' show SicherungPasstNichtException;
 export 'anhang/ruhe_datei.dart' show RuheDateiKaputt, RuheDateiZuGross;
+export 'spitzname.dart' show Spitzname;
 
 /// Max UTF-8 byte length of a single text message.
 const int kMaxTextBytes = 4096;
@@ -155,6 +158,35 @@ abstract class MessengerCore {
   /// accepted by peer, declined, removed). See [ContactEvent].
   Stream<ContactEvent> get contactEvents;
 
+  // ----------------------------------------------------------- Blockieren
+  //
+  // Hinzugekommen 2026-12-20 (Paket "blockieren", winget-Richtlinie 2.12).
+  // NUR AUF DIESEM GERAET: weder der Relay noch die Gegenstelle noch die
+  // eigenen anderen Geraete erfahren davon.
+
+  /// Blockiert [adresse]: was von ihr kommt — Nachrichten, Anfragen,
+  /// Quittungen —, verwirft der Kern ab jetzt still. Nichts wird gespeichert,
+  /// nichts gemeldet, und es geht nichts an sie zurueck.
+  ///
+  /// Ist sie ein Kontakt (auch eine offene Anfrage), verschwindet er samt
+  /// Verlauf und Anhaengen von diesem Geraet — wie bei [removeContact], aber
+  /// OHNE Absage: das ist "Ablehnen und blockieren". In gemeinsamen Gruppen
+  /// bleibt sie Mitglied; ihre Nachrichten dort kommen nicht mehr an, ihre
+  /// Aenderungen am Gruppenstand schon (sonst liefe die Gruppe auseinander).
+  ///
+  /// Wirft `InvalidAddressException` (auch fuer die eigene Adresse) und
+  /// `NotInitializedException`.
+  Future<void> blockiere(String adresse);
+
+  /// Hebt die Blockierung auf. Ein entfernter Kontakt kommt dadurch nicht
+  /// zurueck; die Adresse kann aber wieder schreiben und anfragen. Auch
+  /// [addContact] hebt sie auf — wer eine Adresse selbst hinzufuegt, will
+  /// von ihr hoeren.
+  Future<void> hebeBlockierungAuf(String adresse);
+
+  /// Die blockierten Adressen, in der Reihenfolge des Blockierens.
+  Future<List<BlockierteAdresse>> getBlockierte();
+
   // ------------------------------------------------------------- messages
   /// Local history for a conversation, oldest → newest.
   /// Throws `UnknownContactException`.
@@ -177,8 +209,14 @@ abstract class MessengerCore {
   /// [geheim]: der Text verschwindet nach der Zustellung aus dem eigenen
   /// Verlauf und geht nicht an die eigenen Zweitgeraete (Teile der zwoelf
   /// Woerter fuer Vertrauenskontakte).
+  ///
+  /// [weitergeleitet]: der Text stammt aus einer anderen Unterhaltung. Es
+  /// reist nur der Vermerk (Payload.weitergeleitet), nie der alte Absender.
   Future<Message> sendMessage(String contactId, String text,
-      {String? antwortAuf, DateTime? um, bool geheim = false});
+      {String? antwortAuf,
+      DateTime? um,
+      bool geheim = false,
+      bool weitergeleitet = false});
 
   // ------------------------------------------ reactions, edits, deletions
 
@@ -329,6 +367,11 @@ abstract class MessengerCore {
   /// Welche Mitglieder eine eigene Gruppennachricht schon haben.
   Future<Set<String>> zugestelltAn(String gruppe, String messageId);
 
+  /// Wer aus einer Gruppe SELBST ausgetreten und seitdem nicht wieder
+  /// aufgenommen ist: Gruppenkennung → Adressen. Wer entfernt wurde, steht
+  /// nicht darin. Nur, was DIESES Geraet mitbekommen hat; nur oertlich.
+  Future<Map<String, List<String>>> getAusgetretene();
+
   /// Verteilerlisten — nur oertlich, der Relay erfaehrt nichts.
   Future<List<Verteiler>> getVerteiler();
   Future<void> speichereVerteiler(List<Verteiler> liste);
@@ -348,9 +391,25 @@ abstract class MessengerCore {
   /// Eine Gruppe ist entstanden oder hat sich geaendert.
   Stream<String> get gruppenGeaendert;
 
+  /// Die grauen Zeilen im Verlauf der Gruppe — wer dazukam, ging, entfernt
+  /// wurde, wie sie jetzt heisst (siehe gruppen_hinweise.dart). Aelteste
+  /// zuerst. Nur, was dieses Geraet selbst erfahren hat; eine unbekannte
+  /// Gruppe hat keine. Geaendert wird mit [gruppenGeaendert] gemeldet.
+  Future<List<GruppenHinweis>> getGruppenHinweise(String gruppeId);
+
   /// Anheften, archivieren, stummschalten — nur auf diesem Geraet.
   Future<void> setzeOrdnung(String contactId,
       {bool? angeheftet, bool? archiviert, bool? stumm});
+
+  /// Gibt einem Kontakt einen Namen, den nur dieses Geraet kennt — oder
+  /// nimmt ihn weg ([name] null oder leer). Geglaettet wird mit
+  /// `Spitzname.bereinigt`.
+  ///
+  /// NUR AUF DIESEM GERAET: nichts davon geht hinaus, weder an die
+  /// Gegenstelle noch an den Relay noch an die eigenen anderen Geraete.
+  /// Wirft [UnknownContactException] fuer eine Adresse, die kein Kontakt ist
+  /// (auch fuer eine Gruppe).
+  Future<void> setzeSpitzname(String contactId, String? name);
 
   /// Broadcast stream of newly received, already-DECRYPTED inbound messages.
   /// The core also persists them; this is the live push for the UI.
@@ -382,8 +441,14 @@ abstract class MessengerCore {
   /// [name] und [groesse] werden hereingereicht, wenn der Pfad sie nicht
   /// hergibt. Der Dateiwaehler liefert /proc/self/fd/<nr>; dort waere der
   /// geratene Name "7".
+  ///
+  /// [weitergeleitet]: wie bei [sendMessage]. Die Datei geht NEU hinaus — neu
+  /// verschluesselt und neu hochgeladen, nicht die Anleitung des Originals.
   Future<Message> sendeAnhang(String contactId, File datei,
-      {String? name, int? groesse, bool einmal = false});
+      {String? name,
+      int? groesse,
+      bool einmal = false,
+      bool weitergeleitet = false});
 
   /// Haelt den laufenden [sendeAnhang] auf: es geht kein weiteres Stueck
   /// hinaus, und [sendeAnhang] wirft `AnhangAbgebrochen`. Nichts kommt in den

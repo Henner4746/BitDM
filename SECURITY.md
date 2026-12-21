@@ -37,7 +37,24 @@ Inhalt lesbar für den Relay, Adressen fälschbar, Metadaten, die über das in d
 Datenschutzerklärung Genannte hinausgehen, Umgehung der App-Sperre, der
 Fernlöschung oder der Einmal-Ansicht. Seit 2.0.0 auch: eine Sitzung ohne Kyber,
 ein abgemeldetes Gerät, das weiter Nachrichten bekommt oder wieder hereinkommt,
-ein Gerät, das ohne Code beitritt, ohne die anderen abzumelden.
+ein Gerät, das ohne Code beitritt, ohne die anderen abzumelden. Mit dem
+Erstnutzer-Paket (Dezember 2026, noch nicht veröffentlicht) auch:
+
+- ein **Einladungslink**, der etwas abschickt. Er darf nur das Feld füllen, nur
+  im Arbeitsspeicher warten, vor der Sperre die ID nicht zeigen und nach
+  Panik- oder Fernlöschung nicht mehr da sein.
+- ein **Prüf-QR** (`bitdm-pruef:1:<eigener Schlüssel>:<fremder Schlüssel>`),
+  der eine falsche Gegenseite oder das eigene Spiegelbild als „geprüft“
+  durchlässt. Eine Warnung „Sicherheitsnummer hat sich geändert“ gibt es
+  bewusst nicht: Die Adresse ist der Schlüssel, ein anderer Schlüssel ist ein
+  anderer Kontakt.
+- eine **blockierte Adresse**, deren Nachrichten doch gespeichert, angezeigt
+  oder quittiert werden.
+- Chatinhalte, die **unverschlüsselt in eine Datei** kommen, außer beim
+  ausdrücklichen Export (mit Warnung; die Zwischendatei wird nach dem
+  Speichern gelöscht).
+- eine **Sperre am Relay**, die Adressen ins Journal schreibt oder einem
+  Fremden ohne Besitznachweis verrät, dass eine Adresse gesperrt ist.
 
 ## Nicht im Umfang / Out of scope
 

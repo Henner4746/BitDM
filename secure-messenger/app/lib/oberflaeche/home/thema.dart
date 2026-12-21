@@ -91,9 +91,23 @@ extension _Thema on _HomeState {
     }
   }
 
-  Pal get p => _vonThema == null
-      ? _thema.pal
-      : Pal.lerp(_vonThema!.pal, _thema.pal, Curves.easeInOut.transform(_wechsel.value));
+  /// Die Palette, mit der die Oberflaeche zeichnet: die des Themas, aber mit
+  /// gedaempfter Schrift, die auch klein noch lesbar ist (4,5 : 1), und bei
+  /// "Hoher Kontrast" mit kraeftigeren Farben und Linien. Siehe lesbar.dart.
+  Pal get p {
+    final roh = _vonThema == null
+        ? _thema.pal
+        : Pal.lerp(_vonThema!.pal, _thema.pal, Curves.easeInOut.transform(_wechsel.value));
+    final hoch = st.einstellungen.hoherKontrast;
+    // Ausserhalb eines Wechsels ist [roh] immer dieselbe const-Instanz; im
+    // Wechsel entsteht pro Zugriff eine neue und wird eben neu gerechnet.
+    if (identical(roh, _lesbarVon) && hoch == _lesbarHoch) return _lesbarErgebnis!;
+    final lesbar = lesbarePalette(roh, hoch: hoch);
+    _lesbarVon = roh;
+    _lesbarHoch = hoch;
+    _lesbarErgebnis = lesbar;
+    return lesbar;
+  }
 
   List<Color> get avp => _schriftThema.avatar;
 
@@ -163,6 +177,10 @@ extension _Thema on _HomeState {
             selected: th.id == gewaehlt,
             label: th.nameIn(lang),
             excludeSemantics: true,
+            // `excludeSemantics` nimmt auch das Antippen des GestureDetector
+            // mit; ohne `onTap` hier haette die Kachel fuer die
+            // Vorlesefunktion keine Aktion.
+            onTap: () => _waehleThema(th.id),
             child: GestureDetector(
               key: ValueKey('thema-${th.id}'),
               onTap: () => _waehleThema(th.id),

@@ -52,6 +52,30 @@ Abweichungen vom Plan:
   Android-Durchstich (zwei Emulatoren) hatte am selben Tag der 2.0.0-Stand vor
   der Aufteilung bestanden.
 
+### Nachtrag 21.12.2026: Teile seit der Aufteilung
+
+`home.dart` hat jetzt 937 Zeilen und 33 Teile. Dazugekommen sind mit 2.1.0
+`home/zahlung.dart` und `home/wallet.dart`, mit dem Erstnutzer-Paket
+(Dezember 2026) diese:
+
+| Teil | Was |
+|---|---|
+| `home/schluessel_pruefung.dart` | Als geprüft markieren, Prüf-QR zeigen und abgleichen, Abzeichen |
+| `home/spitznamen.dart` | „Name für dich“ und `kontaktTitel(id)`, der Name für alle Listen |
+| `home/gruppen_hinweise.dart` | die grauen Hinweiszeilen im Gruppenverlauf |
+| `home/melden.dart` | das Meldeblatt (den Meldetext baut `lib/core/meldung.dart`) |
+| `home/blockieren.dart` | Rückfragen, „Ablehnen und blockieren“, Liste „Blockiert“ |
+| `home/fotos.dart` | Foto aufnehmen, Fotos auswählen, Vorschau mit Bildunterschrift |
+| `home/sicherung_ablauf.dart` | Erstellen und Einspielen, gemeinsam für Einstellungen und Karten |
+| `home/hilfe.dart` | die Hilfeseite und die Übersicht der Tastenkürzel |
+| `home/einladungslink.dart` | wartende Einladungslinks öffnen „Kontakt hinzufügen“ |
+| `home/teilen.dart` | „Teilen mit“ für Text und Bilder aus anderen Apps |
+
+Keine `part`-Dateien, sondern eigene Widgets: `home/ios_hinweis.dart` (Hinweis
+für Safari auf dem iPhone), `oberflaeche/chat_gesten.dart` (Wischen zum
+Antworten, Menüknopf beim Überfahren) und `oberflaeche/lesbar.dart`
+(Kontrast und Schriftgröße).
+
 ## Ausgangslage
 
 `main.dart` hat 8 540 Zeilen. Davon sind 7 982 (Zeile 559–8540) **eine einzige

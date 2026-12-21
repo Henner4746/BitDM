@@ -220,6 +220,40 @@ class Fernloeschung {
   }
 }
 
+/// Eine blockierte Adresse (seit Dezember 2026, Paket "blockieren",
+/// winget-Richtlinie 2.12).
+///
+/// NUR AUF DIESEM GERAET. Die Liste liegt in der verschluesselten Datenbank;
+/// weder der Relay noch die Gegenstelle noch die eigenen anderen Geraete
+/// erfahren davon. Was von der Adresse kommt, verwirft der Kern still: nichts
+/// wird gespeichert, nichts gemeldet, und es geht keine Quittung zurueck.
+class BlockierteAdresse {
+  const BlockierteAdresse(
+      {required this.adresse, required this.seit, this.name});
+
+  /// Die Adresse in Normalform.
+  final String adresse;
+
+  /// Wann blockiert wurde (UTC).
+  final DateTime seit;
+
+  /// Der lokale Name, den der Kontakt beim Blockieren hatte. Der Kontakt
+  /// selbst ist danach weg — ohne diesen Namen stuende in der Liste nur
+  /// noch eine Adresse.
+  final String? name;
+
+  Map<String, Object?> alsJson() => {
+        'a': adresse,
+        't': seit.toUtc().millisecondsSinceEpoch,
+        'n': ?name,
+      };
+
+  static BlockierteAdresse ausJson(Map<String, Object?> j) => BlockierteAdresse(
+      adresse: j['a']! as String,
+      seit: DateTime.fromMillisecondsSinceEpoch(j['t']! as int, isUtc: true),
+      name: j['n'] as String?);
+}
+
 /// Eine Verteilerliste: EINE Nachricht an mehrere Kontakte, verschickt als
 /// einzelne Nachrichten. Die Empfaenger erfahren nichts voneinander — fuer sie
 /// ist es eine gewoehnliche Nachricht im Einzelchat. Nur auf diesem Geraet.
@@ -646,6 +680,20 @@ class Message {
   /// nicht die, die gerade eingestellt ist.
   final int? fristSekunden;
 
+  /// Diese Nachricht wurde aus einer anderen Unterhaltung weitergeleitet. Die
+  /// Blase sagt es dazu (siehe Payload.weitergeleitet, warum nur der Vermerk
+  /// reist und nicht, wer sie urspruenglich schrieb).
+  final bool weitergeleitet;
+
+  /// Wann diese Nachricht von selbst verschwindet (Loeschfrist) — oder null,
+  /// wenn sie bleibt.
+  ///
+  /// Gilt fuer eigene WIE empfangene: aus der Datenbank (`expires_at`), und
+  /// der Kern setzt es auch an der Text- oder Anhangnachricht, die er gerade
+  /// verschickt oder empfangen hat. Eine solche Nachricht darf nicht
+  /// weitergeleitet werden — die Kopie lebte sonst nach der Frist weiter.
+  final DateTime? verfaelltAm;
+
   const Message({
     required this.id,
     required this.chatId,
@@ -665,6 +713,8 @@ class Message {
     this.geplantFuer,
     this.sternAm,
     this.fristSekunden,
+    this.weitergeleitet = false,
+    this.verfaelltAm,
   });
 
   Message copyWith(
@@ -674,7 +724,8 @@ class Message {
           bool? bearbeitet,
           bool? widerrufen,
           DateTime? sternAm,
-          bool ohneStern = false}) =>
+          bool ohneStern = false,
+          DateTime? verfaelltAm}) =>
       Message(
         id: id,
         chatId: chatId,
@@ -694,6 +745,8 @@ class Message {
         geplantFuer: geplantFuer,
         sternAm: ohneStern ? null : (sternAm ?? this.sternAm),
         fristSekunden: fristSekunden,
+        weitergeleitet: weitergeleitet,
+        verfaelltAm: verfaelltAm ?? this.verfaelltAm,
       );
 }
 
@@ -709,7 +762,9 @@ typedef Reaktionen = Map<String, String>;
 
 class Contact {
   final String id; // address (derived from the peer identity public key)
-  final String? displayName; // local-only nickname; the network never sees names
+  /// Spitzname, nur auf diesem Geraet (siehe spitzname.dart). Kein Netz,
+  /// kein anderes Geraet und keine Gegenstelle bekommt ihn je zu sehen.
+  final String? displayName;
   final DateTime addedAt;
   final ContactState state;
   final bool verified; // true once the user compared the SafetyNumber
@@ -776,7 +831,9 @@ class Contact {
   });
 
   Contact copyWith({
-    String? displayName,
+    // Ein Waechter wie bei [fristSekunden]: null loescht den Spitznamen
+    // (Spitzname.bereinigt) und muss sich von "nicht angegeben" unterscheiden.
+    Object? displayName = _unveraendert,
     ContactState? state,
     bool? verified,
     bool? zeigtAnwesenheit,
@@ -792,7 +849,9 @@ class Contact {
       Contact(
         id: id,
         addedAt: addedAt,
-        displayName: displayName ?? this.displayName,
+        displayName: identical(displayName, _unveraendert)
+            ? this.displayName
+            : displayName as String?,
         state: state ?? this.state,
         verified: verified ?? this.verified,
         zeigtAnwesenheit: zeigtAnwesenheit ?? this.zeigtAnwesenheit,
@@ -924,11 +983,25 @@ class AppPreferences {
   /// es bei jedem Start nicht erneut piept.
   final String? fassungGemeldet;
 
+  /// DIE ZWOELF WOERTER SIND NOCH NICHT GEPRUEFT: beim Anlegen stand bei der
+  /// Kontrolle "Spaeter" (lib/core/woerter_probe.dart). Beim naechsten Start
+  /// erinnert die App EINMAL daran und setzt es danach zurueck — ob der Nutzer
+  /// dann prueft oder nicht. Ab Werk aus: wer wiederherstellt, hat die Woerter
+  /// ja schon in der Hand.
+  final bool woerterPruefen;
+
   /// Das gewaehlte Thema (siehe lib/themen.dart), als Kennung.
   final String thema;
 
   /// Alle wie viele Minuten das Thema von allein weiterwandert. 0 = nie.
   final int themaWandern;
+
+  /// Schriftgroesse der App: 'normal', 'gross' oder 'sehrgross'. Kommt zu der
+  /// des Systems HINZU (siehe lib/oberflaeche/lesbar.dart).
+  final String schriftGroesse;
+
+  /// "Hoher Kontrast": kraeftigere Schrift und Linien, kein Grau auf Grau.
+  final bool hoherKontrast;
 
   /// Die gewaehlte Sprache ('en', 'de') oder null = die des Systems.
   final String? sprache;
@@ -963,9 +1036,38 @@ class AppPreferences {
         : m >= ruheVon || m < ruheBis;
   }
 
+  /// ERINNERUNG AN DIE SICHERUNG: nach [sicherungErinnernNach] ohne
+  /// Sicherung EINMAL eine Karte ueber der Chatliste. Ab Werk an, in den
+  /// Einstellungen unter "Sicherung" abschaltbar. Nur auf diesem Geraet —
+  /// es geht nichts hinaus, auch keine Benachrichtigung.
+  final bool sicherungErinnern;
+
+  /// Ab wann ohne Sicherung gezaehlt wird: die letzte Sicherung auf diesem
+  /// Geraet oder, wenn es noch keine gab, der erste Start mit dieser Angabe.
+  /// Null = noch nicht gesetzt; AppState setzt sie beim Oeffnen.
+  final DateTime? sicherungSeit;
+
+  /// Wann zuletzt erinnert wurde. Liegt das nicht VOR [sicherungSeit], ist
+  /// fuer diese Luecke schon erinnert: "einmal" heisst, bis zur naechsten
+  /// Sicherung nicht noch einmal.
+  final DateTime? sicherungErinnert;
+
+  static const Duration sicherungErinnernNach = Duration(days: 7);
+
+  /// Ob die Erinnerung an die Sicherung jetzt dran ist.
+  bool sicherungFaellig(DateTime jetzt) {
+    final seit = sicherungSeit;
+    if (!sicherungErinnern || seit == null) return false;
+    if (jetzt.difference(seit) < sicherungErinnernNach) return false;
+    final erinnert = sicherungErinnert;
+    return erinnert == null || erinnert.isBefore(seit);
+  }
+
   const AppPreferences({
     this.thema = 'nocturne',
     this.themaWandern = 0,
+    this.schriftGroesse = 'normal',
+    this.hoherKontrast = false,
     this.sprache,
     this.entschluesseln = true,
     this.tor = false,
@@ -984,11 +1086,17 @@ class AppPreferences {
     this.panikFach,
     this.fassungSpaeter,
     this.fassungGemeldet,
+    this.woerterPruefen = false,
+    this.sicherungErinnern = true,
+    this.sicherungSeit,
+    this.sicherungErinnert,
   });
 
   AppPreferences copyWith({
     String? thema,
     int? themaWandern,
+    String? schriftGroesse,
+    bool? hoherKontrast,
     String? sprache,
     bool? entschluesseln,
     bool? tor,
@@ -1009,10 +1117,16 @@ class AppPreferences {
     bool loeschePanikFach = false,
     String? fassungSpaeter,
     String? fassungGemeldet,
+    bool? woerterPruefen,
+    bool? sicherungErinnern,
+    DateTime? sicherungSeit,
+    DateTime? sicherungErinnert,
   }) =>
       AppPreferences(
         thema: thema ?? this.thema,
         themaWandern: themaWandern ?? this.themaWandern,
+        schriftGroesse: schriftGroesse ?? this.schriftGroesse,
+        hoherKontrast: hoherKontrast ?? this.hoherKontrast,
         sprache: sprache ?? this.sprache,
         entschluesseln: entschluesseln ?? this.entschluesseln,
         tor: tor ?? this.tor,
@@ -1032,6 +1146,10 @@ class AppPreferences {
         panikFach: loeschePanikFach ? null : (panikFach ?? this.panikFach),
         fassungSpaeter: fassungSpaeter ?? this.fassungSpaeter,
         fassungGemeldet: fassungGemeldet ?? this.fassungGemeldet,
+        woerterPruefen: woerterPruefen ?? this.woerterPruefen,
+        sicherungErinnern: sicherungErinnern ?? this.sicherungErinnern,
+        sicherungSeit: sicherungSeit ?? this.sicherungSeit,
+        sicherungErinnert: sicherungErinnert ?? this.sicherungErinnert,
       );
 }
 
@@ -1043,9 +1161,50 @@ class SafetyNumber {
   final String digits;
 
   /// Opaque payload the UI renders as a QR for scanning the peer in person.
+  ///
+  /// Seit Dezember 2026 im Format von [pruefQr]: erst der eigene Teil, dann
+  /// der der Gegenseite. Verglichen wird er nur mit [passtZuQr].
   final String qrPayload;
 
   const SafetyNumber({required this.contactId, required this.digits, required this.qrPayload});
+
+  /// Woran ein Pruef-QR von BitDM zu erkennen ist. Die 1 ist die Fassung des
+  /// Formats; ein spaeteres bekommt eine neue Zahl, statt dieses umzudeuten.
+  static const String pruefQrVorsilbe = 'bitdm-pruef:1:';
+
+  /// Baut den Inhalt des Pruef-QR aus dem eigenen Teil und dem der
+  /// Gegenseite (im echten Kern: die beiden oeffentlichen Schluessel).
+  ///
+  /// ABSICHTLICH NICHT SORTIERT, anders als [digits]. Die Gegenseite traegt
+  /// dieselben zwei Teile in umgekehrter Reihenfolge. So passt ein Code, der
+  /// nur das eigene Bild zurueckspiegelt (Bildschirmfoto, zweites eigenes
+  /// Geraet), gerade NICHT.
+  static String pruefQr(String eigen, String fremd) =>
+      '$pruefQrVorsilbe$eigen:$fremd';
+
+  /// Ob [text] ueberhaupt ein Pruef-QR von BitDM ist.
+  ///
+  /// Fuer den Scanner: jeder andere QR-Code (eine Adresse, ein WLAN, eine
+  /// Speisekarte) wird uebergangen, statt als "passt nicht" zu erschrecken.
+  static bool istPruefQr(String text) => _teile(text) != null;
+
+  /// Ob der gescannte Pruef-QR der Gegenseite zu diesem passt.
+  ///
+  /// Passt nur, wenn er dieselben zwei Teile in umgekehrter Reihenfolge
+  /// traegt: ihr "eigen" ist unser "fremd" und umgekehrt.
+  bool passtZuQr(String gescannt) {
+    final hier = _teile(qrPayload);
+    final dort = _teile(gescannt.trim());
+    if (hier == null || dort == null) return false;
+    return hier.$1 == dort.$2 && hier.$2 == dort.$1;
+  }
+
+  static (String, String)? _teile(String text) {
+    if (!text.startsWith(pruefQrVorsilbe)) return null;
+    final teile = text.substring(pruefQrVorsilbe.length).split(':');
+    if (teile.length != 2 || teile[0].isEmpty || teile[1].isEmpty) return null;
+    return (teile[0], teile[1]);
+  }
 
   /// [digits] split into 12 groups of 5 for display.
   List<String> get groups {

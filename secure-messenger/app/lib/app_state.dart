@@ -11,6 +11,7 @@
 // Kern und wird dort geprueft.
 
 import 'dart:async';
+import 'dart:convert' show utf8;
 import 'dart:io';
 import 'dart:math';
 
@@ -24,6 +25,7 @@ import 'core/anhang/metadaten.dart';
 import 'core/app_lock.dart';
 import 'core/benachrichtigungen.dart';
 import 'core/browser/browser_zugang.dart';
+import 'core/chat_export.dart';
 import 'core/dateien.dart';
 import 'core/empfang.dart';
 import 'core/fenster.dart';
@@ -43,8 +45,11 @@ import 'core/messenger_core.dart';
 import 'core/nah/funk.dart';
 import 'core/real_messenger_core.dart';
 import 'core/sprache.dart';
+import 'core/weiterleitung.dart';
+export 'core/weiterleitung.dart' show Weiterleitsperre;
 import 'core/net/netzweg.dart';
 import 'core/verbindungstest.dart';
+import 'core/crypto/address.dart';
 import 'core/crypto/bip39.dart';
 import 'core/wallet/adresse.dart';
 import 'core/wallet/esplora.dart';
@@ -75,6 +80,27 @@ enum Hinzugefuegt {
 
   /// Schon ein bestaetigter Kontakt. Gesendet wurde nichts.
   schonKontakt,
+}
+
+/// Wie ein [AppState.anhangSenden] ausging.
+///
+/// Gebraucht, seit mehrere Fotos nacheinander hinausgehen
+/// ([AppState.bilderSenden]): nach einem Fehler oder Abbruch soll kein
+/// weiteres folgen, nach einem Nein bei der Metadaten-Rueckfrage nur dieses
+/// eine wegbleiben.
+enum AnhangAusgang {
+  /// Ist im Verlauf und unterwegs.
+  gesendet,
+
+  /// Der Nutzer wollte nicht (Rueckfrage zu verbliebenen Metadaten: Nein).
+  /// Kein Fehler.
+  abgelehnt,
+
+  /// Mit dem Knopf auf der Karte abgebrochen. Kein Fehler.
+  abgebrochen,
+
+  /// Ging nicht; der Grund steht in [AppState.letzterFehler].
+  fehler,
 }
 
 class AppState extends ChangeNotifier {
@@ -801,6 +827,7 @@ class AppState extends ChangeNotifier {
     unawaited(ladeWallet());
     meineAdresse = core.myId;
     await _ladeEinstellungen();
+    await _sicherungZaehltAb();
     await raeumeAbgelaufeneWeg();
     kontakte = await core.getContacts();
     // AUCH DIE GRUPPEN UND JE EINE VORSCHAU. Bis 25.09.2026 lud der Start nur
@@ -808,10 +835,12 @@ class AppState extends ChangeNotifier {
     // bis zufaellig ein Kontaktereignis sie nachlud, und jede Zeile sagte
     // "Neuer Kontakt" statt der letzten Nachricht (Emulatorlauf).
     gruppen = await core.getGruppen();
+    ausgetretene = await core.getAusgetretene();
     await _ladeVorschauen();
     await _ladeUngelesen();
     await _ladeVerteiler();
     await _ladeFernloeschung();
+    await _ladeBlockierte();
     _hoereZu();
     // Was der Relay schon vor diesem Abo gesagt hat (etwa vor dem Sperren).
     final fassung = core.neuesteFassung;
@@ -844,6 +873,23 @@ class AppState extends ChangeNotifier {
   int _fehlversuche = 0;
   bool _imVordergrund = true;
 
+  /// AM PC: ob das Fenster den Fokus hat.
+  ///
+  /// Am Rechner liegt ein Fenster oft offen HINTER anderen. Flutter meldet
+  /// das als `inactive`, und fuer die Sperre zaehlt das bewusst nicht als
+  /// weggelegt (home.dart, didChangeAppLifecycleState). Fuers Melden aber
+  /// schon: wer gerade im Browser schreibt, sieht die neue Nachricht nicht —
+  /// bis Dezember 2026 kam dann trotzdem keine Meldung, solange das Fenster
+  /// nicht ganz verkleinert war. Auf dem Telefon bleibt das immer true.
+  bool _fensterImFokus = true;
+
+  /// Ob das Fenster den Fokus hat — fuer Tests und die Oberflaeche.
+  bool get fensterImFokus => _fensterImFokus;
+
+  /// Ob gerade jemand hinsieht: die App ist vorne UND ihr Fenster hat den
+  /// Fokus. Nur dann ist eine neue Nachricht "gesehen".
+  bool get _siehtHin => _imVordergrund && _fensterImFokus;
+
   /// Wie viele Nachrichten seit dem letzten Hinsehen gekommen sind.
   int _ungelesen = 0;
 
@@ -858,6 +904,32 @@ class AppState extends ChangeNotifier {
   /// 30 Sekunden und nicht mehr: wer die App offen hat, soll nicht minutenlang
   /// auf eine Verbindung warten, die laengst wieder da waere.
   static const Duration maxAbstand = Duration(seconds: 30);
+
+  /// Wird von der Oberflaeche am PC gemeldet, wenn das Fenster den Fokus
+  /// verliert oder zurueckbekommt (siehe [_fensterImFokus]).
+  ///
+  /// NUR FUERS MELDEN UND LESEN. Keine Sperrfrist, kein Hintergrundempfang,
+  /// keine Verbindung: ein Fenster ohne Fokus ist nicht weggelegt, und wer
+  /// kurz in den Browser wechselt, soll nicht vor dem Sperrbildschirm stehen.
+  void fensterFokus(bool fokus) {
+    if (_fensterImFokus == fokus) return;
+    _fensterImFokus = fokus;
+    if (!fokus) return;
+    // Zurueck im Fenster: wie beim Zurueckkommen in die App ([vordergrund]).
+    // Meldung weg, Zaehler auf null — sonst zaehlte er beim naechsten
+    // Wegklicken von der alten Zahl weiter.
+    _ungelesen = 0;
+    unawaited(Benachrichtigungen.instanz.raeumeAuf());
+    // Verdeckt oder gesperrt: dann ist das Sache von [vordergrund] und dem
+    // Entsperren, und den Kern fasst hier nichts an.
+    if (!_imVordergrund || gesperrt) return;
+    // Was waehrenddessen in die offene Unterhaltung kam, ist jetzt gesehen.
+    final offen = offeneUnterhaltung;
+    if (offen != null && ungelesen.remove(offen) != null) {
+      unawaited(core.markRead(offen));
+      notifyListeners();
+    }
+  }
 
   /// Wird von der Oberflaeche gemeldet, wenn die App in den Vorder- oder
   /// Hintergrund geht.
@@ -1356,6 +1428,8 @@ class AppState extends ChangeNotifier {
   void _vergissAngezeigtes() {
     sterne = const [];
     anhaenge.clear();
+    // Wer wann dazukam und ging — aus der Datenbank wie die Verlaeufe.
+    gruppenHinweise.clear();
     // Entschluesselte Vorschaubilder — Klartext wie die Verlaeufe. Die
     // Klartextdateien raeumt der Kern beim Sperren selbst weg.
     _vergissVorschau();
@@ -1364,6 +1438,8 @@ class AppState extends ChangeNotifier {
     suchText = '';
     suchTreffer = const [];
     verteiler = const [];
+    blockierte = const [];
+    ausgetretene = const {};
     _tipptBis.clear();
     ungelesen = {};
     frischeNachrichten.clear();
@@ -1447,7 +1523,10 @@ class AppState extends ChangeNotifier {
           // WER GERADE HINSIEHT, HAT SIE GELESEN. Bis 25.09.2026 galt nur das
           // Oeffnen als Lesen: eine Nachricht, die in die offene Unterhaltung
           // kam, blieb "ungelesen" und bekam keine Lesebestaetigung.
-          if (m.chatId == offeneUnterhaltung && _imVordergrund) {
+          // AM PC GEHOERT DER FOKUS DAZU: ein Fenster hinter dem Browser
+          // sieht niemand an, und dieselbe Nachricht meldet sich unten auch.
+          // Gelesen ist sie, sobald das Fenster zurueck ist ([fensterFokus]).
+          if (m.chatId == offeneUnterhaltung && _siehtHin) {
             unawaited(core.markRead(m.chatId));
           } else {
             ungelesen[m.chatId] = (ungelesen[m.chatId] ?? 0) + 1;
@@ -1469,7 +1548,9 @@ class AppState extends ChangeNotifier {
         // EINE ERWAEHNUNG KOMMT DURCH — durch Stumm und Ruhezeit. Wer in
         // einer lauten Gruppe gezielt angesprochen wird, soll es merken.
         final erwaehnt = erwaehntMich(m);
-        if (!_imVordergrund && !m.isMine && (erwaehnt || (!_istStumm(m.chatId) && !ruhe))) {
+        // "Niemand sieht hin" heisst am PC auch: das Fenster hat den Fokus
+        // nicht ([_siehtHin]).
+        if (!_siehtHin && !m.isMine && (erwaehnt || (!_istStumm(m.chatId) && !ruhe))) {
           _ungelesen++;
           unawaited(Benachrichtigungen.instanz.zeigeNeueNachricht(
               anzahl: _ungelesen,
@@ -1487,6 +1568,9 @@ class AppState extends ChangeNotifier {
       ..add(core.verlaufGeaendert.listen((chat) => unawaited(_ladeNeu(chat))))
       ..add(core.tippen.listen(_nimmTippen))
       ..add(core.gruppenGeaendert.listen((_) => unawaited(_ladeGruppenNeu())))
+      // Jede Aenderung einer Gruppe kann eine graue Zeile bringen: wer
+      // dazukam, wer ging. Wer gerade hinsieht, soll sie sofort sehen.
+      ..add(core.gruppenGeaendert.listen((id) => unawaited(_ladeGruppenHinweise(id))))
       ..add(core.fernloeschungAusgeloest.listen((f) {
         fernloeschung = f;
         _planeFernloeschung();
@@ -1847,9 +1931,22 @@ class AppState extends ChangeNotifier {
     _planeVerfall();
   }
 
+  /// Zaehlt die Laeufe von [_ladeKontakteNeu].
+  int _kontakteLauf = 0;
+
+  /// EIN AELTERER LAUF UEBERSCHREIBT KEINEN NEUEREN. Ein Kontaktereignis
+  /// laedt die Liste neu, und "Anfrage senden" auch. Wird der aeltere Lauf
+  /// zuletzt fertig, stuende seine Liste von vorher da — ohne den eben
+  /// angefragten Kontakt, bis zum naechsten Ereignis (einladungslink_test,
+  /// "OFFENE APP", seit dem Zusammenfuehren im Dezember 2026). Deshalb
+  /// gilt nur, was der juengste Lauf geholt hat.
   Future<void> _ladeKontakteNeu() async {
-    kontakte = await core.getContacts();
-    gruppen = await core.getGruppen();
+    final lauf = ++_kontakteLauf;
+    final k = await core.getContacts();
+    final g = await core.getGruppen();
+    if (lauf != _kontakteLauf) return;
+    kontakte = k;
+    gruppen = g;
     notifyListeners();
   }
 
@@ -1859,8 +1956,36 @@ class AppState extends ChangeNotifier {
 
   Gruppe? gruppeZu(String id) => gruppen.where((g) => g.id == id).firstOrNull;
 
+  /// Die grauen Zeilen im Gruppenverlauf (lib/core/gruppen_hinweise.dart) —
+  /// nur fuer Gruppen, deren Verlauf hier geladen ist, wie [verlaeufe].
+  final Map<String, List<GruppenHinweis>> gruppenHinweise = {};
+
+  List<GruppenHinweis> hinweiseZu(String id) => gruppenHinweise[id] ?? const [];
+
+  /// Liest die Zeilen einer Gruppe neu — aber nur, wenn ihr Verlauf schon
+  /// geladen ist (siehe [_ladeNeu]).
+  Future<void> _ladeGruppenHinweise(String id) async {
+    if (!Gruppe.istGruppenId(id) || !verlaeufe.containsKey(id)) return;
+    try {
+      gruppenHinweise[id] = await core.getGruppenHinweise(id);
+    } on MessengerException {
+      // Gesperrt oder weg: dann gibt es auch nichts anzuzeigen.
+      return;
+    }
+    notifyListeners();
+  }
+
+  /// Wer aus welcher Gruppe selbst ausgetreten ist (MessengerCore
+  /// .getAusgetretene) — fuer die Liste "Ausgetreten" im Gruppenblatt.
+  /// Nachgeladen mit den Gruppen, vergessen beim Sperren.
+  Map<String, List<String>> ausgetretene = const {};
+
+  List<String> ausgetreteneIn(String gruppeId) =>
+      ausgetretene[gruppeId] ?? const [];
+
   Future<void> _ladeGruppenNeu() async {
     gruppen = await core.getGruppen();
+    ausgetretene = await core.getAusgetretene();
     notifyListeners();
   }
 
@@ -1904,6 +2029,7 @@ class AppState extends ChangeNotifier {
     frischePhrase = await core.createIdentity();
     hatIdentitaet = true;
     abgemeldetHinweis = false;
+    sicherungAnbieten = false;
     await _nachIdentitaet();
     notifyListeners();
   }
@@ -1918,6 +2044,10 @@ class AppState extends ChangeNotifier {
       await core.restoreIdentity(woerter);
       hatIdentitaet = true;
       abgemeldetHinweis = false;
+      // DAS EINSPIELEN GLEICH ANBIETEN (Karte ueber der Chatliste): die
+      // Woerter bringen die Identitaet zurueck, Kontakte und Verlauf nur eine
+      // Sicherung.
+      sicherungAnbieten = true;
       // Eine alte Meldung vom Fehlversuch davor gehoert nicht mehr hierher.
       if (letzterFehler == 'phraseUngueltig') letzterFehler = null;
       await _nachIdentitaet();
@@ -1933,6 +2063,17 @@ class AppState extends ChangeNotifier {
   /// Der Nutzer hat bestaetigt, dass er die Woerter notiert hat.
   void phraseBestaetigt() {
     frischePhrase = null;
+    notifyListeners();
+  }
+
+  /// Merkt sich, ob die zwoelf Woerter noch zu pruefen sind — "Spaeter" bei
+  /// der Kontrolle setzt es, die Erinnerung beim naechsten Start nimmt es
+  /// wieder weg ([AppPreferences.woerterPruefen]).
+  ///
+  /// Scheitert nie laut: ein Hinweis darf keinen Fehler ausloesen.
+  Future<void> merkeWoerterPruefen(bool offen) async {
+    if (einstellungen.woerterPruefen == offen) return;
+    await _merkeEinstellung((e) => e.copyWith(woerterPruefen: offen));
     notifyListeners();
   }
 
@@ -1963,6 +2104,8 @@ class AppState extends ChangeNotifier {
       // VOR dem Neuladen: danach steht der Kontakt schon im neuen Zustand da.
       final warAktiv =
           kontakte.any((c) => c.id == k.id && c.state == ContactState.active);
+      // Der Kern hat eine Blockierung dieser Adresse dabei aufgehoben.
+      await _ladeBlockierte();
       await _ladeKontakteNeu();
       final art = switch (k.state) {
         ContactState.active =>
@@ -1991,6 +2134,68 @@ class AppState extends ChangeNotifier {
     verlaeufe.remove(id);
     await _ladeKontakteNeu();
   }
+
+  // ═══════════════════════════════════════════════════════════════ Blockiert
+  //
+  // Paket "blockieren" (Dezember 2026, winget-Richtlinie 2.12). NICHT zu
+  // verwechseln mit [gesperrt]: das ist die App-Sperre.
+
+  /// Die auf diesem Geraet blockierten Adressen (Einstellungen → Blockiert).
+  List<BlockierteAdresse> blockierte = const [];
+
+  /// Ob [adresse] blockiert ist, gleich in welcher Schreibweise sie kommt
+  /// (mit Strichen, Leerzeichen oder gross geschrieben, wie aus dem Feld
+  /// "Kontakt hinzufuegen" oder einem Einladungslink).
+  bool istBlockiert(String adresse) {
+    final a = BitdmAddress.normalize(adresse);
+    return blockierte.any((b) => BitdmAddress.normalize(b.adresse) == a);
+  }
+
+  Future<void> _ladeBlockierte() async {
+    try {
+      blockierte = await core.getBlockierte();
+    } on MessengerException {
+      blockierte = const [];
+    }
+  }
+
+  /// Blockiert [id] auf diesem Geraet.
+  ///
+  /// Der Kontakt verschwindet samt Verlauf, und was von der Adresse kommt,
+  /// verwirft der Kern still. Fuer eine offene Anfrage ist das "Ablehnen und
+  /// blockieren" — anders als [anfrageAblehnen] geht dabei KEINE Absage
+  /// hinaus.
+  Future<void> blockiere(String id) async {
+    await core.blockiere(id);
+    verlaeufe.remove(id);
+    ungelesen.remove(id);
+    await _ladeBlockierte();
+    await _ladeKontakteNeu();
+  }
+
+  Future<void> hebeBlockierungAuf(String adresse) async {
+    await core.hebeBlockierungAuf(adresse);
+    await _ladeBlockierte();
+    notifyListeners();
+  }
+
+  /// HAKEN FUER "MELDEN UND BLOCKIEREN" (Paket "melden", 20.12.2026).
+  ///
+  /// Das Meldeblatt (lib/oberflaeche/home/melden.dart) bietet den Schalter
+  /// "Melden und blockieren" NUR an, wenn hier eine Funktion steht, und ruft
+  /// sie mit der gemeldeten Adresse, bevor es die Meldung uebergibt.
+  ///
+  /// VERBUNDEN MIT [blockiere] (Paket "blockieren"): dieselbe Sperrliste wie
+  /// "Blockieren" im Chat und "Ablehnen und blockieren" an der Anfrage. Ein
+  /// Test kann eine eigene Funktion einsetzen, und null blendet den Schalter
+  /// wieder aus.
+  late Future<void> Function(String id)? meldenUndBlockieren = blockiere;
+
+  /// NUR FUER TESTS: statt das Mailprogramm mit der Meldung zu oeffnen.
+  /// Liefert, ob ein Programm den mailto-Link genommen hat — false fuehrt
+  /// dazu, dass der Meldetext in die Zwischenablage geht. Null (immer ausser
+  /// im Test): url_launcher (lib/oberflaeche/home/melden.dart).
+  Future<bool> Function(Uri link)? mailAttrappe;
 
   // ══════════════════════════════════════════════════════════════ Nachrichten
 
@@ -2023,6 +2228,9 @@ class AppState extends ChangeNotifier {
     anhaenge[id] = await core.getAnhaenge(id);
     reaktionen[id] = await core.getReaktionen(id);
     stimmen[id] = await core.getStimmen(id);
+    if (Gruppe.istGruppenId(id)) {
+      gruppenHinweise[id] = await core.getGruppenHinweise(id);
+    }
     ungelesen.remove(id);
     notifyListeners();
     unawaited(core.markRead(id));
@@ -2429,6 +2637,61 @@ class AppState extends ChangeNotifier {
     await _ladeKontakteNeu();
   }
 
+  // ═════════════════════════════════════ Sicherung: Angebot und Erinnerung
+  //
+  // ZWEI KARTEN UEBER DER CHATLISTE, beide nur auf diesem Geraet und ohne
+  // dass etwas hinausgeht. Bis Dezember 2026 lag die Sicherung allein in den
+  // Einstellungen: wer mit den zwoelf Woertern wiederherstellte, fand das
+  // Einspielen nicht, und wer nie sicherte, erfuhr erst beim verlorenen
+  // Telefon, dass die Woerter allein den Verlauf nicht zurueckbringen
+  // (Erstnutzer-Bewertung vom 20.12.2026).
+
+  /// Nach dem Wiederherstellen mit den zwoelf Woertern: "Sicherung
+  /// einspielen" anbieten. Nur bis zum Einspielen oder "Nicht jetzt" — und
+  /// nur in dieser Sitzung; die Einstellungen haben das Einspielen weiter.
+  bool sicherungAnbieten = false;
+
+  void sicherungAngebotWeg() {
+    sicherungAnbieten = false;
+    notifyListeners();
+  }
+
+  /// Ob die Erinnerung "seit einer Woche keine Sicherung" jetzt dran ist.
+  ///
+  /// NUR, WENN ES ETWAS ZU SICHERN GIBT: ein Kontakt (nicht die Notizen) oder
+  /// eine Gruppe. Eine leere App an eine Sicherung zu erinnern, hiesse, um
+  /// eine Datei ohne Inhalt zu bitten. Und nicht neben dem Angebot nach dem
+  /// Wiederherstellen — dort geht es ums Einspielen, nicht ums Erstellen.
+  bool get sicherungErinnerungFaellig {
+    if (!hatIdentitaet || gesperrt || sicherungAnbieten) return false;
+    final etwas = gruppen.isNotEmpty ||
+        aktiveKontakte.any((k) => !istNotizen(k.id));
+    return etwas && einstellungen.sicherungFaellig(DateTime.now().toUtc());
+  }
+
+  /// "Nicht jetzt" an der Erinnerung: bis zur naechsten Sicherung kommt sie
+  /// nicht wieder (AppPreferences.sicherungErinnert).
+  Future<void> sicherungErinnerungWeg() async {
+    await _merkeEinstellung(
+        (e) => e.copyWith(sicherungErinnert: DateTime.now().toUtc()));
+    notifyListeners();
+  }
+
+  /// Eine Sicherung ist gespeichert: die Woche beginnt von vorn.
+  Future<void> sicherungGemacht() async {
+    await _merkeEinstellung(
+        (e) => e.copyWith(sicherungSeit: DateTime.now().toUtc()));
+    notifyListeners();
+  }
+
+  /// Beginnt die Woche, wenn sie noch nie begonnen hat — beim ersten Oeffnen
+  /// mit dieser Fassung, nach dem Anlegen oder Wiederherstellen.
+  Future<void> _sicherungZaehltAb() async {
+    if (einstellungen.sicherungSeit != null) return;
+    await _merkeEinstellung(
+        (e) => e.copyWith(sicherungSeit: DateTime.now().toUtc()));
+  }
+
   /// Erstellt die Sicherung und laesst den Nutzer einen Ort waehlen.
   /// Rueckgabe: wo sie liegt, oder null, wenn abgebrochen.
   Future<String?> sichere({bool mitDateien = false}) async {
@@ -2444,6 +2707,77 @@ class AppState extends ChangeNotifier {
     // Woertern UND einer Datenbank oder Sicherung zurueck.
     if (kIsWeb) {
       await browserDownload(daten, name);
+      await sicherungGemacht();
+      return name;
+    }
+    final tmp = await getTemporaryDirectory();
+    final datei = File('${tmp.path}${Platform.pathSeparator}$name');
+    await datei.writeAsBytes(daten, flush: true);
+    try {
+      final wo = await imSystemDialog(() => dateien.speichere(datei.path, name));
+      if (wo != null) await sicherungGemacht();
+      return wo;
+    } finally {
+      // Die Kopie im Zwischenspeicher ist verschluesselt, aber sie hat dort
+      // nichts verloren, sobald sie ihren Ort hat.
+      try {
+        await datei.delete();
+      } catch (_) {}
+    }
+  }
+
+  /// Der Name eines Chats fuer den Export: Gruppenname, Spitzname oder Kurz-ID.
+  String exportTitel(String chatId) {
+    final g = gruppeZu(chatId);
+    if (g != null) return g.name;
+    return exportAbsenderName(chatId);
+  }
+
+  /// Wer eine Nachricht geschrieben hat, fuer den Export: Spitzname, sonst die
+  /// Kurz-ID (wie in der Gruppen-Blase).
+  ///
+  /// Der Name kommt aus [spitznameVon] — derselben Stelle wie in der
+  /// Oberflaeche, damit Datei und App denselben Namen zeigen.
+  String exportAbsenderName(String adresse) {
+    final n = spitznameVon(adresse)?.trim();
+    if (n != null && n.isNotEmpty) return n;
+    return shortId(adresseFormatiert(adresse));
+  }
+
+  /// Schreibt den Chat [chatId] als Text- oder HTML-Datei und laesst den
+  /// Nutzer den Ort waehlen (derselbe Weg wie die Sicherung).
+  /// Rueckgabe: wo sie liegt, oder null, wenn abgebrochen.
+  ///
+  /// DIE DATEI IST NICHT VERSCHLUESSELT — die Oberflaeche sagt das vorher.
+  /// Der Verlauf wird frisch aus dem Kern gelesen und nicht in [verlaeufe]
+  /// abgelegt. Einmal-Ansichten kommen nicht hinein (siehe ChatExport).
+  Future<String?> exportiereChat(String chatId,
+      {required ChatExportTexte texte,
+      required String sprache,
+      bool html = false}) async {
+    final alle = await core.getMessages(chatId, limit: 0x7fffffff);
+    final karte = await core.getAnhaenge(chatId);
+    final jetzt = DateTime.now();
+    final nachrichten = ChatExport.auswahl(alle, karte, jetzt: jetzt);
+    String absender(Message m) =>
+        m.isMine ? texte.ich : exportAbsenderName(m.senderId);
+    final inhalt = html
+        ? ChatExport.alsHtml(
+            nachrichten: nachrichten,
+            absender: absender,
+            texte: texte,
+            exportiertAm: jetzt,
+            sprache: sprache)
+        : ChatExport.alsText(
+            nachrichten: nachrichten,
+            absender: absender,
+            texte: texte,
+            exportiertAm: jetzt);
+    final name = ChatExport.dateiname(exportTitel(chatId), jetzt, html: html);
+    final daten = Uint8List.fromList(utf8.encode(inhalt));
+    // Im Browser als Download, wie die Sicherung.
+    if (kIsWeb) {
+      await browserDownload(daten, name);
       return name;
     }
     final tmp = await getTemporaryDirectory();
@@ -2452,8 +2786,7 @@ class AppState extends ChangeNotifier {
     try {
       return await imSystemDialog(() => dateien.speichere(datei.path, name));
     } finally {
-      // Die Kopie im Zwischenspeicher ist verschluesselt, aber sie hat dort
-      // nichts verloren, sobald sie ihren Ort hat.
+      // Die Kopie im Zwischenspeicher ist KLARTEXT und hat dort nichts verloren.
       try {
         await datei.delete();
       } catch (_) {}
@@ -2483,6 +2816,7 @@ class AppState extends ChangeNotifier {
   Future<int?> _spieleEin(Uint8List daten) async {
     try {
       final n = await core.spieleSicherungEin(daten);
+      sicherungAnbieten = false;
       await _ladeKontakteNeu();
       for (final id in verlaeufe.keys.toList()) {
         await _ladeNeu(id);
@@ -2573,6 +2907,19 @@ class AppState extends ChangeNotifier {
       {bool? angeheftet, bool? archiviert, bool? stumm}) async {
     await core.setzeOrdnung(chatId,
         angeheftet: angeheftet, archiviert: archiviert, stumm: stumm);
+    await _ladeKontakteNeu();
+  }
+
+  /// Der Spitzname, den der Mensch [adresse] gegeben hat, oder null.
+  ///
+  /// Nur auf diesem Geraet (siehe core/spitzname.dart). Nie in Text, der
+  /// hinausgeht — Erwaehnungen bleiben bei der Kurz-ID ([erwaehnungVon]).
+  String? spitznameVon(String adresse) =>
+      kontakte.where((k) => k.id == adresse).firstOrNull?.displayName;
+
+  /// Setzt den Spitznamen, oder nimmt ihn weg ([name] null oder leer).
+  Future<void> setzeSpitzname(String adresse, String? name) async {
+    await core.setzeSpitzname(adresse, name);
     await _ladeKontakteNeu();
   }
 
@@ -2755,15 +3102,22 @@ class AppState extends ChangeNotifier {
   /// Laeuft bei drei Gigabyte minutenlang. Der Verlauf bekommt die Nachricht
   /// erst, wenn alles oben ist — bis dahin traegt [fortschritt] den Stand
   /// unter [schwebendeKennung].
-  Future<void> anhangSenden(String chatId, File datei,
-      {String? name, int? groesse, bool einmal = false}) async {
+  ///
+  /// Rueckgabe: wie es ausging ([AnhangAusgang]). Wer es nicht braucht,
+  /// uebergeht sie — die Meldung fuer den Nutzer steht ohnehin in
+  /// [letzterFehler].
+  Future<AnhangAusgang> anhangSenden(String chatId, File datei,
+      {String? name,
+      int? groesse,
+      bool einmal = false,
+      bool weitergeleitet = false}) async {
     if (schwebendeKennung != null) {
       // EINER NACH DEM ANDEREN. Zwei gleichzeitige Uploads teilen sich die
       // Leitung, verdoppeln den Speicherbedarf und machen den Fortschritt
       // unlesbar. Der Nutzer merkt davon nur, dass der Knopf wartet.
       letzterFehler = 'anhangLaeuft';
       notifyListeners();
-      return;
+      return AnhangAusgang.fehler;
     }
     // DIE GROESSE ZUERST, vor jeder Rueckfrage und vor der Karte. Sonst
     // fragte die App bei einem zu grossen Video erst, ob es ohne Bereinigung
@@ -2777,7 +3131,7 @@ class AppState extends ChangeNotifier {
     if (vorab != null && vorab > AnhangVersand.hoechstGroesse) {
       letzterFehler = 'anhangZuGross:$vorab:${AnhangVersand.hoechstGroesse}';
       notifyListeners();
-      return;
+      return AnhangAusgang.fehler;
     }
     schwebendeKennung = '${DateTime.now().microsecondsSinceEpoch}';
     schwebenderName = name ?? datei.uri.pathSegments.last;
@@ -2816,13 +3170,19 @@ class AppState extends ChangeNotifier {
         final frage = frageOhneBereinigung;
         final trotzdem = frage != null && await frage(warnung);
         if (!trotzdem) {
-          if (frage == null) letzterFehler = 'metaNichtEntfernt';
-          return;
+          if (frage == null) {
+            letzterFehler = 'metaNichtEntfernt';
+            return AnhangAusgang.fehler;
+          }
+          return AnhangAusgang.abgelehnt;
         }
       }
-      if (_anhangAbgebrochen) return;
+      if (_anhangAbgebrochen) return AnhangAusgang.abgebrochen;
       final m = await core.sendeAnhang(chatId, datei,
-          name: name, groesse: groesse, einmal: einmal);
+          name: name,
+          groesse: groesse,
+          einmal: einmal,
+          weitergeleitet: weitergeleitet);
       // EINE NEUE LISTE, KEIN `.add`: dieselbe Falle wie in [senden] — die
       // Liste kommt vom Kern, und ob sie wachsen darf, entscheidet er. Der
       // Entwurfskern gibt eine unveraenderliche zurueck; das `.add` warf dort,
@@ -2830,15 +3190,20 @@ class AppState extends ChangeNotifier {
       // (gefunden am 25.09.2026 beim Test der Sprachnachrichten).
       _haengeEigeneAn(chatId, m);
       anhaenge[chatId] = await core.getAnhaenge(chatId);
+      return AnhangAusgang.gesendet;
     } on AnhangAbgebrochen {
       // Gewollt. Nichts zu melden.
+      return AnhangAusgang.abgebrochen;
     } on AnhangZuGross catch (e) {
       letzterFehler = 'anhangZuGross:${e.groesse}:${e.grenze}';
+      return AnhangAusgang.fehler;
     } on LagerVoll {
       letzterFehler = 'lagerVoll';
+      return AnhangAusgang.fehler;
     } catch (e) {
       letzterFehler = _anhangFehler(e);
       _merkeTechnisch(e);
+      return AnhangAusgang.fehler;
     } finally {
       // Die bereinigte Kopie hat ihren Zweck erfuellt — der Kern hat sie
       // gelesen und verschluesselt.
@@ -2874,6 +3239,83 @@ class AppState extends ChangeNotifier {
     if (schwebendeKennung == null) return;
     _anhangAbgebrochen = true;
     await core.brichAnhangVersandAb();
+  }
+
+  /// Hoechstens so viele Fotos auf einmal ("Fotos auswaehlen").
+  ///
+  /// Sie gehen nacheinander hinaus, jedes mit eigener Karte; dreissig sind
+  /// mehr, als jemand in einem Rutsch durchsehen will, und die Auswahl haelt
+  /// bis zum Senden je Foto eine Dateikennung (oder eine Kopie) offen.
+  static const int hoechstBilder = 30;
+
+  /// Die Obergrenze je Datei, wie das Lager sie annimmt. Fuer die Anzeige
+  /// VOR dem Senden — geprueft wird in [anhangSenden].
+  static const int anhangHoechstGroesse = AnhangVersand.hoechstGroesse;
+
+  /// Ob eine Datei dieser Groesse durchs Lager passt.
+  static bool passtInsLager(int groesse) =>
+      groesse <= AnhangVersand.hoechstGroesse;
+
+  /// Waehrend [bilderSenden]: das wievielte Foto gerade hinausgeht, von wie
+  /// vielen. Null, wenn nur eine Datei geht. Fuer die Karte "Wird geschickt".
+  ({int nr, int zahl})? stapel;
+
+  /// Schickt mehrere Fotos nacheinander und danach die Bildunterschrift.
+  ///
+  /// JEDES FOTO GEHT DURCH [anhangSenden] — also durch dieselbe Bereinigung
+  /// (Ort, Kamera, Aufnahmezeit raus, neutraler Name), dieselbe Rueckfrage,
+  /// wenn das nicht geht, und dieselbe Groessenpruefung wie jede andere Datei.
+  /// Einen zweiten Weg hinaus gibt es nicht; daran haengt das Versprechen
+  /// "Dein Foto verraet nicht, wo du warst".
+  ///
+  /// NACH EINEM FEHLER ODER ABBRUCH geht keins mehr hinaus — sonst stuende
+  /// bei abgerissener Leitung dieselbe Meldung dreissigmal da. Ein Nein bei
+  /// der Metadaten-Rueckfrage laesst nur dieses eine Foto weg.
+  ///
+  /// DIE UNTERSCHRIFT ist eine gewoehnliche Nachricht direkt nach den Fotos:
+  /// so kommt sie auch bei einer aelteren App-Fassung an, und die Anleitung
+  /// eines Anhangs bleibt, wie sie ist. Sie geht nur, wenn mindestens ein
+  /// Foto durch ist und nicht abgebrochen wurde — allein ergaebe sie keinen
+  /// Sinn. Ob sie ging, steht in der Rueckgabe; die Oberflaeche legt sie
+  /// sonst zurueck in die Schreibzeile, statt sie zu verlieren.
+  Future<({int gesendet, bool unterschriftGesendet})> bilderSenden(
+      String chatId, List<({File datei, String name, int groesse})> bilder,
+      {String unterschrift = ''}) async {
+    var gesendet = 0;
+    var weiter = true;
+    try {
+      for (var i = 0; i < bilder.length && weiter; i++) {
+        stapel = bilder.length > 1 ? (nr: i + 1, zahl: bilder.length) : null;
+        final b = bilder[i];
+        switch (await anhangSenden(chatId, b.datei, name: b.name, groesse: b.groesse)) {
+          case AnhangAusgang.gesendet:
+            gesendet++;
+          case AnhangAusgang.abgelehnt:
+            break;
+          case AnhangAusgang.abgebrochen:
+          case AnhangAusgang.fehler:
+            weiter = false;
+        }
+      }
+    } finally {
+      stapel = null;
+      notifyListeners();
+    }
+    final text = unterschrift.trim();
+    if (!weiter || gesendet == 0 || text.isEmpty) {
+      return (gesendet: gesendet, unterschriftGesendet: false);
+    }
+    final vorher = verlaufVon(chatId).length;
+    try {
+      await senden(chatId, text);
+    } catch (e) {
+      _merkeTechnisch(e);
+      return (gesendet: gesendet, unterschriftGesendet: false);
+    }
+    return (
+      gesendet: gesendet,
+      unterschriftGesendet: verlaufVon(chatId).length > vorher,
+    );
   }
 
   /// Fragt, ob eine Datei trotz verbliebener Metadaten hinausgehen soll.
@@ -3089,6 +3531,91 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  // ═══════════════════════════════════════════════════════════ Weiterleiten
+
+  /// Ob [m] aus [chatId] weitergeleitet werden darf — null heisst ja.
+  ///
+  /// Die Regel steht in core/weiterleitung.dart. Hier kommt dazu, was nur
+  /// diese Schicht weiss: der Anhang-Eintrag und ob es der Browser ist. Dort
+  /// gibt es keine Klartextdatei ([anhangAlsDatei]) — ein Anhang laesst sich
+  /// im Browser nicht neu verschicken.
+  Weiterleitsperre? weiterleitsperreFuer(String chatId, Message m) {
+    final a = m.kind == MessageKind.anhang ? anhangZu(chatId, m.id) : null;
+    final sperre = weiterleitsperre(m, a);
+    if (sperre == null && kIsWeb && m.kind == MessageKind.anhang) {
+      return Weiterleitsperre.nichtDa;
+    }
+    return sperre;
+  }
+
+  /// Wohin weitergeleitet werden kann: die Notizen, jeder angenommene
+  /// Kontakt und jede Gruppe, in der man noch ist — ohne [ohne], die
+  /// Unterhaltung, aus der die Nachricht kommt.
+  List<String> weiterleitZiele(String ohne) => [
+        for (final k in aktiveKontakte)
+          if (k.id != ohne && istNotizen(k.id)) k.id,
+        for (final k in aktiveKontakte)
+          if (k.id != ohne && !istNotizen(k.id)) k.id,
+        for (final g in gruppen)
+          if (g.id != ohne && g.aktiv) g.id,
+      ];
+
+  /// Leitet [m] aus [vonChat] nach [zielChat] weiter. Rueckgabe: ob sie
+  /// hinausging (oder im Ausgang liegt, wie jede andere Nachricht auch).
+  ///
+  /// ALS NEUE NACHRICHT VON MIR: neue Kennung, neue Zeit, die Frist der
+  /// Ziel-Unterhaltung, kein Antwortbezug — und der Vermerk "weitergeleitet".
+  /// Wer sie urspruenglich schrieb, geht NICHT mit; die Gegenstelle sieht nur
+  /// den Vermerk (Payload.weitergeleitet).
+  ///
+  /// DIE SPERRE WIRD HIER NOCH EINMAL GEFRAGT, nicht nur im Menue: eine
+  /// Blase kann veraltet sein, und eine Einmal-Ansicht darf auch dann nicht
+  /// hinaus.
+  Future<bool> leiteWeiter(String vonChat, Message m, String zielChat) async {
+    if (weiterleitsperreFuer(vonChat, m) != null) return false;
+    if (!weiterleitZiele(vonChat).contains(zielChat)) return false;
+    if (m.kind == MessageKind.anhang) {
+      return _leiteAnhangWeiter(vonChat, m, zielChat);
+    }
+    final text = m.text.trim();
+    if (text.isEmpty) return false;
+    try {
+      final neu =
+          await core.sendMessage(zielChat, text, weitergeleitet: true);
+      _haengeEigeneAn(zielChat, neu);
+      notifyListeners();
+      return true;
+    } on MessageTooLargeException {
+      letzterFehler = 'zuLang';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Ein Anhang geht NEU hinaus: entschluesselt in eine kurzlebige Datei und
+  /// ueber [anhangSenden] neu verschluesselt und hochgeladen — mit derselben
+  /// Bereinigung der Metadaten wie jede andere Datei. Die Anleitung des
+  /// Originals reist nicht weiter; sie traegt dessen Schluessel und dessen
+  /// Ablauf im Lager.
+  Future<bool> _leiteAnhangWeiter(
+      String vonChat, Message m, String zielChat) async {
+    final a = anhangZu(vonChat, m.id);
+    if (a == null) return false;
+    final klar = await anhangAlsDatei(vonChat, m.id);
+    if (klar == null) return false;
+    // ERKANNT AN DER NEUEN BLASE, nicht an einer Fehlermeldung: ein
+    // Abbrechen auf der Karte setzt keine und schickt trotzdem nichts.
+    final vorher = {for (final x in verlaufVon(zielChat)) x.id};
+    try {
+      await anhangSenden(zielChat, klar,
+          name: a.name, groesse: a.groesse, weitergeleitet: true);
+    } finally {
+      await gibAnhangFrei(klar);
+    }
+    return verlaufVon(zielChat)
+        .any((x) => x.isMine && x.weitergeleitet && !vorher.contains(x.id));
+  }
+
   /// Setzt eine Meldung, die die Oberflaeche uebersetzen kann.
   ///
   /// Nimmt einen SCHLUESSEL und keinen fertigen Satz: die Sprache waehlt die
@@ -3118,6 +3645,22 @@ class AppState extends ChangeNotifier {
   }
 
   Future<SafetyNumber> pruefnummer(String id) => core.getSafetyNumber(id);
+
+  /// Ob der Nutzer die Pruefnummer dieses Kontakts als verglichen markiert
+  /// hat. Nur auf diesem Geraet; die Gegenseite erfaehrt davon nichts.
+  bool istGeprueft(String kontaktId) =>
+      kontakte.any((k) => k.id == kontaktId && k.verified);
+
+  /// Markiert einen Kontakt als geprueft oder nimmt das zurueck.
+  ///
+  /// `setVerified` stand seit jeher im Kern; gerufen hat es bis Dezember 2026
+  /// niemand (Erstnutzer-Bewertung vom 20.12.2026). Wie bei der Anwesenheit
+  /// wird die Liste danach neu geholt statt der eine Eintrag ersetzt.
+  Future<void> setzeGeprueft(String kontaktId, bool geprueft) async {
+    await core.setVerified(kontaktId, geprueft);
+    kontakte = await core.getContacts();
+    notifyListeners();
+  }
 
   // ══════════════════════════════════════════════════════════ Einstellungen
 
@@ -3377,6 +3920,7 @@ class AppState extends ChangeNotifier {
     reaktionen.clear();
     stimmen.clear();
     frischePhrase = null;
+    sicherungAnbieten = false;
     letzterFehler = null;
     letzteTechnischeMeldung = null;
     verbindung = ConnectionState.disconnected;
@@ -3396,6 +3940,7 @@ class AppState extends ChangeNotifier {
     schwebendeKennung = null;
     schwebenderName = null;
     schwebenderChat = null;
+    stapel = null;
     _ungelesen = 0;
     _weggelegtUm = null;
     _tipptIn = null;

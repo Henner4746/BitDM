@@ -34,6 +34,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../test/support/woerter_probe_hilfe.dart';
+
 class _FunkAus implements Nahfunk {
   @override
   Future<Funkzustand> zustand() async => const Funkzustand(
@@ -142,7 +144,9 @@ void main() {
     await warte(tester);
     await tippe(tester, find.text('CREATE IDENTITY'));
     await warte(tester, 1200);
-    await tippe(tester, find.text('I WROTE THEM DOWN'));
+    // Seit 20.12.2026 mit der Kontrolle der zwoelf Woerter dazwischen.
+    await woerterNotiert(tester);
+    await warte(tester);
     await tippe(tester, find.text('SKIP FOR NOW'));
 
     // Auf Deutsch, wie Henrik die App benutzt.

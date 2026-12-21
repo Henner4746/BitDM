@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:web/web.dart' as web;
 
 import '../lock/fach_ablage.dart';
+import 'home_hinweis.dart';
 
 /// Die Fachdatei der App-Sperre in localStorage.
 ///
@@ -73,10 +74,13 @@ Future<void> browserDownload(Uint8List daten, String name) async {
 }
 
 /// Laesst eine Datei waehlen und liefert ihren Inhalt, oder null bei Abbruch.
-Future<Uint8List?> browserDateiLesen() async {
+///
+/// [annehmen] ist das accept-Attribut: was die Auswahl anbietet. '.bitdm' fuer
+/// eine Sicherung, 'image/*' fuer ein QR-Bild (kontakt_neu.dart).
+Future<Uint8List?> browserDateiLesen({String annehmen = '.bitdm'}) async {
   final wahl = web.document.createElement('input') as web.HTMLInputElement
     ..type = 'file'
-    ..accept = '.bitdm'
+    ..accept = annehmen
     ..style.display = 'none';
   web.document.body!.append(wahl);
   final fertig = Completer<Uint8List?>();
@@ -111,3 +115,34 @@ Future<Uint8List?> browserDateiLesen() async {
 /// Laedt die Seite neu — fuer den Update-Hinweis: im Browser IST das
 /// Aktualisieren, der Server liefert die neue Fassung aus.
 void browserNeuLaden() => web.window.location.reload();
+
+/// Wo gemerkt wird, dass der "Zum Home-Bildschirm"-Hinweis geschlossen wurde.
+/// Nur diese eine Tatsache, kein Name und keine Kennung.
+const String _homeHinweisSchluessel = 'bitdm-home-hinweis';
+
+/// Ob der Hinweis "Zum Home-Bildschirm hinzufuegen" jetzt erscheinen soll:
+/// nur in Safari auf dem iPhone/iPad, nicht in der schon hinzugefuegten App
+/// und nur, bis er geschlossen wurde. Es geht nichts ueber das Netz.
+bool browserHomeHinweisNoetig() {
+  try {
+    final nav = web.window.navigator;
+    return homeHinweisNoetig(
+      userAgent: nav.userAgent,
+      beruehrpunkte: nav.maxTouchPoints,
+      alsApp: web.window.matchMedia('(display-mode: standalone)').matches,
+      geschlossen: web.window.localStorage.getItem(_homeHinweisSchluessel) != null,
+    );
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Merkt, dass der Hinweis geschlossen wurde (einmal, dann nie wieder).
+void browserHomeHinweisMerken() {
+  try {
+    web.window.localStorage.setItem(_homeHinweisSchluessel, '1');
+  } catch (_) {
+    // Kein localStorage (privater Tab): der Hinweis kommt beim naechsten
+    // Besuch wieder, das ist harmlos.
+  }
+}

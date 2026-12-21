@@ -2,45 +2,67 @@
 <html lang="en">
 <head>
   <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
+    Ist die Web-App nicht unter der Wurzel erreichbar, stellt der Bau den
+    Pfad hier ein: der Platzhalter unten wird durch --base-href ersetzt, und
+    der Pfad muss mit einem Schraegstrich beginnen und enden.
   -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="BitDM: Ende-zu-Ende-verschlüsselter Messenger ohne Telefonnummer. End-to-end encrypted messenger without a phone number.">
+  <meta name="theme-color" content="#0b0c12">
+  <meta name="color-scheme" content="dark">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="bitdm">
+  <meta name="apple-mobile-web-app-title" content="BitDM">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>bitdm</title>
+  <title>BitDM</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- LADEBILDSCHIRM in den Farben der Webseite (dunkler Grund, helles Violett).
+       Nur Stil und ein paar Elemente, kein Skript und nichts von aussen: die
+       CSP von bitdm.net/app/ erlaubt Stil im Dokument, Skripte nur von dort.
+       Der Hintergrund steht auch auf html und body, damit zwischen Laden und
+       erstem Bild kein weisser Blitz entsteht (das Flutter-Standardbild ist
+       weiss). Sobald Flutter seine Ansicht anlegt, blendet :has() den
+       Ladebildschirm aus; ein Browser ohne :has() laesst ihn hinter der App
+       stehen, wo ihn nichts sieht. -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b0c12; }
+    #lade {
+      position: fixed; inset: 0; z-index: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 18px; color: #b5abfc; background: #0b0c12;
+      font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+    }
+    #lade b { font-size: 34px; font-weight: 800; letter-spacing: .06em; color: #d2cefd; }
+    #lade .balken { width: 120px; height: 3px; background: #272a38; overflow: hidden; border-radius: 2px; }
+    #lade .balken i { display: block; width: 40%; height: 100%; background: #b5abfc;
+      animation: bitdm-lauf 1.4s ease-in-out infinite; }
+    @keyframes bitdm-lauf { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+    @media (prefers-reduced-motion: reduce) { #lade .balken i { animation: none; width: 100%; } }
+    body:has(flutter-view) #lade, body:has(flt-glass-pane) #lade { display: none; }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <div id="lade" role="status" aria-label="BitDM">
+    <b>BitDM</b>
+    <div class="balken" aria-hidden="true"><i></i></div>
+  </div>
+  <noscript>
+    <p style="position:relative;z-index:1;color:#d2cefd;font-family:sans-serif;text-align:center;padding:24px">
+      BitDM braucht JavaScript. / BitDM needs JavaScript.
+    </p>
+  </noscript>
   <!-- VOR flutter_bootstrap.js und ohne async: libsignal im Browser ohne
        'unsafe-eval' in der CSP. Begruendung in der Datei selbst. -->
   <script src="libsignal_ohne_eval.js"></script>

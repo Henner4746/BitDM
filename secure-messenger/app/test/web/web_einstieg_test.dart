@@ -1,0 +1,155 @@
+// web_einstieg_test.dart — Einstieg ueber Webseite und Web-App.
+//   * wann der Hinweis "Zum Home-Bildschirm hinzufuegen" erscheint,
+//   * dass er sich schliessen laesst und das gemerkt wird,
+//   * dass die Texte in beiden Sprachen da sind,
+//   * dass manifest.json, Ladebildschirm und Webseite zu BitDM passen.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:bitdm/core/browser/home_hinweis.dart';
+import 'package:bitdm/data.dart';
+import 'package:bitdm/oberflaeche/home/ios_hinweis.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _iphoneSafari =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 '
+    '(KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
+const _iphoneChrome =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 '
+    '(KHTML, like Gecko) CriOS/124.0 Mobile/15E148 Safari/604.1';
+const _androidChrome =
+    'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 '
+    '(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
+const _macSafari =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 '
+    '(KHTML, like Gecko) Version/17.4 Safari/605.1.15';
+
+bool _noetig(String ua,
+        {int punkte = 5, bool app = false, bool zu = false}) =>
+    homeHinweisNoetig(
+        userAgent: ua, beruehrpunkte: punkte, alsApp: app, geschlossen: zu);
+
+/// Der Ordner mit website/, oder null — auf dem Pruefrechner liegt nur app/
+/// und server/, dann wird der Webseiten-Test uebersprungen.
+String? _wurzel() {
+  var d = Directory.current.absolute;
+  while (!File('${d.path}/website/index.html').existsSync()) {
+    final oben = d.parent;
+    if (oben.path == d.path) return null;
+    d = oben;
+  }
+  return d.path;
+}
+
+void main() {
+  group('Wann der Home-Bildschirm-Hinweis erscheint', () {
+    test('Safari auf dem iPhone: ja', () => expect(_noetig(_iphoneSafari), isTrue));
+    test('iPad im Desktop-Modus (meldet sich als Mac, hat Beruehrung): ja', () {
+      expect(_noetig(_macSafari, punkte: 5), isTrue);
+    });
+    test('Mac mit Maus: nein', () => expect(_noetig(_macSafari, punkte: 0), isFalse));
+    test('Chrome auf dem iPhone: nein', () => expect(_noetig(_iphoneChrome), isFalse));
+    test('Android: nein', () => expect(_noetig(_androidChrome), isFalse));
+    test('schon als App geoeffnet: nein',
+        () => expect(_noetig(_iphoneSafari, app: true), isFalse));
+    test('schon geschlossen: nein',
+        () => expect(_noetig(_iphoneSafari, zu: true), isFalse));
+  });
+
+  group('Der Hinweis als Widget', () {
+    Widget bau(bool Function() noetig, VoidCallback merken) => MaterialApp(
+          home: Scaffold(
+            body: IosHinweis(
+              text: 'Hinweistext',
+              schliessenText: 'Schließen',
+              fuellung: Colors.black,
+              rand: Colors.white,
+              schrift: Colors.white,
+              noetig: noetig,
+              merken: merken,
+            ),
+          ),
+        );
+
+    testWidgets('nicht noetig: nichts zu sehen', (t) async {
+      await t.pumpWidget(bau(() => false, () {}));
+      expect(find.byKey(const ValueKey('ios-home-hinweis')), findsNothing);
+    });
+
+    testWidgets('Schliessen blendet aus und merkt es genau einmal', (t) async {
+      var gemerkt = 0;
+      await t.pumpWidget(bau(() => true, () => gemerkt++));
+      expect(find.text('Hinweistext'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('ios-home-hinweis-zu')));
+      await t.pump();
+      expect(find.text('Hinweistext'), findsNothing);
+      expect(gemerkt, 1);
+    });
+  });
+
+  group('Texte', () {
+    test('beide Sprachen haben beide Schluessel', () {
+      for (final l in ['de', 'en']) {
+        for (final k in ['web_einstieg.homeHinweis', 'web_einstieg.homeHinweisZu']) {
+          final s = textFuer(l, k);
+          expect(s, isNotEmpty, reason: '$l/$k');
+          expect(s, isNot(k), reason: '$l/$k fehlt');
+        }
+      }
+      expect(textFuer('de', 'web_einstieg.homeHinweis'), contains('Home-Bildschirm'));
+    });
+  });
+
+  group('Web-App und Webseite', () {
+    test('manifest.json: Name BitDM, eigene Beschreibung, BitDM-Farben', () {
+      final m = jsonDecode(File('web/manifest.json').readAsStringSync())
+          as Map<String, dynamic>;
+      expect(m['name'], 'BitDM');
+      expect(m['short_name'], 'BitDM');
+      expect(m['description'], isNot(contains('Flutter')));
+      expect(m['background_color'], '#0b0c12');
+      expect(m['theme_color'], '#0b0c12');
+    });
+
+    test('app/web/index.html: BitDM statt Flutter-Platzhalter, ohne fremde Quellen', () {
+      final h = File('web/index.html').readAsStringSync();
+      expect(h, isNot(contains('A new Flutter project')));
+      expect(h, contains('<title>BitDM</title>'));
+      expect(h, contains('id="lade"'));
+      expect(h, isNot(RegExp(r'<script[^>]*src="https?:')));
+      expect(h, isNot(RegExp(r'https?://(?!www\.w3\.org)[a-z]')),
+          reason: 'kein CDN, keine fremde Adresse (ausser Kommentar-Links)');
+    });
+
+    test('Webseite: Browsersprache, gemerkte Wahl zuerst, Kasten, Hilfe, Linux, Etiketten', () {
+      final h = File('${_wurzel()}/website/index.html').readAsStringSync();
+      expect(h, contains(r"/^de/i.test((navigator.language || ''))"));
+      // Die Erkennung kommt erst, wenn keine gemerkte Wahl da ist.
+      expect(h.indexOf("l !== 'de' && l !== 'en'"),
+          lessThan(h.indexOf('navigator.language')));
+      // Die Erkennung wird nicht gespeichert.
+      expect(h, contains("setLang(root.getAttribute('data-lang') === 'de' ? 'de' : 'en', false)"));
+      expect(h, contains('id="schritte"'));
+      expect(h, contains('In 3 Schritten starten'));
+      expect(h, contains('Aus dieser Quelle erlauben'));
+      expect(h, contains('Weitere'));
+      expect(h, contains('Trotzdem ausführen'));
+      // Ob die Datei echt ist, zeigen nur die Pruefwerte; unsigniert ist nur
+      // Windows, die APK ist signiert.
+      expect(h, isNot(contains('nicht weil etwas nicht stimmt')));
+      expect(h, isNot(contains('unsignierten App')));
+      expect(h, contains('bitdm-linux-x64-2.1.0.tar.gz'));
+      // Fehlende Benachrichtigungen, ohne Termin (website/README.md). Bis
+      // 21.12.2026 hiess es "kommen erst mit der nächsten Fassung".
+      expect(h, contains(RegExp(r'In 2\.1\.0 gibt es unter Linux noch\s+keine Benachrichtigungen')));
+      expect(h, isNot(contains('kommen erst mit der nächsten Fassung')));
+      for (final e in ['vollständig', 'gut als Zweitgerät', 'zum Ausprobieren']) {
+        expect(h, contains(e));
+      }
+      // Pruefwerte bleiben aufklappbar.
+      expect('class="pruef-auf"'.allMatches(h).length, greaterThanOrEqualTo(3));
+    }, skip: _wurzel() == null ? 'website/ liegt hier nicht' : false);
+  });
+}

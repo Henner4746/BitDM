@@ -35,6 +35,7 @@ BitDM ("Verschlüsselt schreiben, ohne Konto") is built for people who want priv
 - [FAQ](https://bitdm.net/#faq): messenger without phone number, alternatives to WhatsApp/Signal/Threema, security, offline use
 - [Documentation](https://bitdm.net/docs.html)
 - [Privacy and imprint](https://bitdm.net/privacy.html)
+- [Rules of use](https://bitdm.net/terms.html)
 - [Comparison: BitDM next to other messengers](https://bitdm.net/vs.html): WhatsApp, Signal, Threema, Session, SimpleX compared by phone number, identifier, open source, price, offline mode, own server
 
 ## Guides

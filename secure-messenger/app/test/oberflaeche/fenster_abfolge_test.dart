@@ -33,6 +33,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -196,7 +197,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.text('I WROTE THEM DOWN'));
+    await woerterNotiert(tester);
     await tester.pump(const Duration(milliseconds: 400));
   }
 
@@ -466,14 +467,16 @@ void main() {
     expect(find.text('MY ID'), findsWidgets,
         reason: 'wir stehen nicht auf "Meine ID"');
 
-    // Das Gitter der Vierergruppen ist auf diesem Bildschirm das einzige Wrap.
-    // Nachgezaehlt am 30.07.2026: main.dart hat fuenf Wrap. Dieses hier steht in
-    // `_zweiSpaltenGitter` (und wird nur von 'phrase' und 'id' benutzt), die
-    // anderen vier auf 'restore' bei den einzeln geprueften Woertern, im Bogen
-    // bei der Pruefnummer, in `_schritt` der Push-Hilfe und im Sprungbogen des
-    // Entwicklermodus. Auf 'test' und im Nahbereich steht KEINS — das stand hier
-    // vorher und war falsch.
-    final gitter = find.byType(Wrap);
+    // Das Gitter der Vierergruppen steht in `_zweiSpaltenGitter` (rahmen.dart,
+    // benutzt von 'phrase' und 'id'). Bis Dezember 2026 war es auf diesem
+    // Bildschirm das einzige Wrap. Seit "Melden" an der Anfrage steht (Paket
+    // melden), sind Annehmen/Ablehnen/Melden in der Chatliste links ebenfalls
+    // ein Wrap. Deshalb sucht der Test das Gitter an seiner Form: ein Wrap,
+    // dessen Kinder alle feste Kaesten (SizedBox) sind.
+    final gitter = find.byWidgetPredicate((w) =>
+        w is Wrap &&
+        w.children.isNotEmpty &&
+        w.children.every((c) => c is SizedBox));
     expect(gitter, findsOneWidget);
     final kaesten = find.descendant(of: gitter, matching: find.byType(SizedBox));
     expect(kaesten.evaluate().length, greaterThanOrEqualTo(4),

@@ -39,9 +39,131 @@ extension _KontaktNeu on _HomeState {
     setState(() => addCtl.text = adresseFormatiert(BitdmAddress.normalize(adresse)));
   }
 
+  /// Ob "QR-Bild öffnen" hier geht: am PC (Windows, Linux) ueber die
+  /// Dateiwahl des Kanals bitdm/dateien, im Browser ueber ein
+  /// <input type=file>. Auf Android gibt es dafuer den Kamera-Scanner; macOS
+  /// und iOS haben keine Dateiwahl ([DateiWahl.auswahlFehlt]) — dort waere es
+  /// ein Knopf, der nichts tut.
+  bool get _qrBildGehtHier =>
+      !_nurAufAndroid && (kIsWeb || st.dateien.auswahlFehlt == null);
+
+  /// Sagt, warum nichts ins Feld kam. Laenger sichtbar als [_hinweis]: es ist
+  /// ein ganzer Satz, und er sagt, was man jetzt tun kann.
+  void _qrHinweis(String schluessel) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(t(schluessel)), duration: const Duration(seconds: 5)));
+  }
+
+  /// "Einfügen": holt die ID aus der Zwischenablage — eine rohe ID, einen
+  /// Einladungslink oder einen ganzen Einladungstext mit Link darin
+  /// ([findeId]).
+  ///
+  /// BIS DEZEMBER 2026 kam der Text ungeprueft ins Feld. Ein Einladungslink
+  /// endete dann beim Senden als "keine gueltige BitDM-ID", obwohl die ID
+  /// darin stand. Jetzt kommt nur eine gueltige ID ins Feld, und wenn keine da
+  /// ist, steht da, warum.
+  Future<void> _fuegeEin() async {
+    final d = await Clipboard.getData(Clipboard.kTextPlain);
+    if (!mounted) return;
+    final txt = d?.text?.trim() ?? '';
+    final id = txt.isEmpty ? null : findeId(txt, gueltig: st.adresseGueltig);
+    if (id == null) {
+      _qrHinweis('qr_am_pc.keineIdInAblage');
+      return;
+    }
+    setState(() => addCtl.text = adresseFormatiert(id));
+  }
+
+  /// "QR-Bild öffnen": ein Bild waehlen (PNG, JPG) und den QR-Code darin
+  /// lesen. Fuer PC und Browser, wo es keinen Kamera-Scanner gibt.
+  ///
+  /// Das Bild wird nur hier gelesen (qr_aus_bild.dart): nichts wird
+  /// gespeichert, nichts gesendet. Und wie beim Scannen fuellt ein Fund nur
+  /// das Feld; die Anfrage schickt der Mensch.
+  Future<void> _qrAusBild() async {
+    final erg = kIsWeb ? await _qrBildImBrowser() : await _qrBildVomGeraet();
+    if (erg == null || !mounted) return; // abgebrochen
+    final inhalt = erg.inhalt;
+    if (inhalt == null) {
+      _qrHinweis(switch (erg.fehler) {
+        QrBildFehler.zuGross => 'qr_am_pc.bildZuGross',
+        QrBildFehler.unlesbar => 'qr_am_pc.bildUnlesbar',
+        _ => 'qr_am_pc.keinQrImBild',
+      });
+      return;
+    }
+    final id = findeId(inhalt, gueltig: st.adresseGueltig);
+    if (id == null) {
+      _qrHinweis('qr_am_pc.qrOhneId');
+      return;
+    }
+    setState(() => addCtl.text = adresseFormatiert(id));
+  }
+
+  Future<QrBildErgebnis?> _qrBildImBrowser() async {
+    final Uint8List? bytes;
+    try {
+      bytes = await browserDateiLesen(annehmen: 'image/*');
+    } catch (_) {
+      // Der Browser konnte die gewaehlte Datei nicht lesen.
+      return const QrBildErgebnis.fehler(QrBildFehler.unlesbar);
+    }
+    return bytes == null ? null : qrAusBildDatei(bytes);
+  }
+
+  /// Ueber dieselbe Dateiwahl wie "Datei anhaengen". Der Zugang geht IMMER
+  /// zurueck, und gleich nach dem Lesen, nicht erst nach dem Suchen — siehe
+  /// [anhangWaehlen].
+  Future<QrBildErgebnis?> _qrBildVomGeraet() async {
+    final g = await st.imSystemDialog(st.dateien.waehlen);
+    if (g == null) return null;
+    final Uint8List bytes;
+    try {
+      if (g.groesse > qrBildHoechstens) {
+        return const QrBildErgebnis.fehler(QrBildFehler.zuGross);
+      }
+      bytes = await g.datei.readAsBytes();
+    } on Exception {
+      return const QrBildErgebnis.fehler(QrBildFehler.unlesbar);
+    } finally {
+      await st.dateien.gibFrei(g.zettel);
+    }
+    return qrAusBildDatei(bytes);
+  }
+
+  /// Was im Feld steht, als ID zum Senden — oder '' fuer "noch nicht senden".
+  ///
+  /// Am PC fuegt man mit Strg+V direkt ins Feld ein, an "Einfügen" vorbei —
+  /// steht dort ein Einladungslink oder ein ganzer Einladungstext, wird die
+  /// ID daraus genommen und das Feld zeigt sie. Eine blosse ID geht genau wie
+  /// bisher hinaus.
+  ///
+  /// EINE AUS TEXT GEZOGENE ID GEHT NICHT IM SELBEN DRUCK HINAUS. Bis
+  /// 21.12.2026 ging die Anfrage sofort an die erste gueltige ID im Text —
+  /// sichtbar wurde sie erst danach, und bei mehreren IDs war es nicht
+  /// unbedingt die gemeinte. Jetzt steht sie zuerst im Feld, und gesendet
+  /// wird mit dem naechsten Druck auf "Anfrage senden", wie bei "Einfügen"
+  /// (id_finden.dart: ein Fund fuellt nur das Feld).
+  String _idAusFeld() {
+    final roh = addCtl.text;
+    final blank = roh.replaceAll(RegExp(r'[\s\-]'), '');
+    if (blank.isEmpty || st.adresseGueltig(blank)) return blank;
+    final id = findeId(roh, gueltig: st.adresseGueltig);
+    if (id == null) return blank; // der Kern meldet "ungueltig", wie bisher
+    addCtl.text = adresseFormatiert(id);
+    _qrHinweis('qr_am_pc.idAusText');
+    return '';
+  }
+
   Future<void> sendReq() async {
-    final eingabe = addCtl.text.replaceAll(RegExp(r'[\s\-]'), '');
+    final eingabe = _idAusFeld();
     if (eingabe.isEmpty) return;
+    // Eine blockierte ID: erst fragen. Das Hinzufuegen hebt die Blockierung
+    // auf (blockieren.dart, _darfBlockierteAnfragen).
+    if (!await _darfBlockierteAnfragen(eingabe)) return;
     final r = await st.kontaktHinzufuegen(eingabe);
     if (!mounted) return;
     // HATTE DIE GEGENSEITE SCHON ANGEFRAGT, war das ein Annehmen — und dann
@@ -100,12 +222,7 @@ extension _KontaktNeu on _HomeState {
         ),
         const SizedBox(height: 8),
         Row(children: [
-          smallBtn(t('paste'), () async {
-            final d = await Clipboard.getData(Clipboard.kTextPlain);
-            final txt = d?.text?.trim();
-            if (txt == null || txt.isEmpty || !mounted) return;
-            setState(() => addCtl.text = txt);
-          }),
+          smallBtn(t('paste'), _fuegeEin),
           // KEIN QR-SCANNER AUSSERHALB VON ANDROID. pubspec.lock bringt nur
           // camera_android_camerax, camera_avfoundation und camera_web mit —
           // auf Windows und Linux wirft `availableCameras()` eine
@@ -120,7 +237,16 @@ extension _KontaktNeu on _HomeState {
           // dort bleibt der Knopf sichtbar.
           if (_nurAufAndroid) const SizedBox(width: 8),
           if (_nurAufAndroid) smallBtn(t('scan'), _scanneQr),
+          // STATT DES SCANNERS AM PC UND IM BROWSER: ein QR-Code als Bild
+          // (Bildschirmfoto, Bild aus einer Mail). Begruendung bei
+          // [_qrBildGehtHier].
+          if (_qrBildGehtHier) const SizedBox(width: 8),
+          if (_qrBildGehtHier)
+            smallBtn(t('qr_am_pc.bildOeffnen'), _qrAusBild),
         ]),
+        // Kam die ID aus einem Einladungslink: sagen, dass noch nichts
+        // passiert ist (home/einladungslink.dart).
+        if (_einladungsId != null) _einladungsHinweis(),
         const SizedBox(height: 16),
         _knopfBreite(outlineBtn(t('sendReq'), sendReq, padding: const EdgeInsets.all(13))),
         if (reqErgebnis case final erg?) ...[

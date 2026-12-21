@@ -83,6 +83,43 @@ Source: "..\build\windows\x64\runner\Release\*";          DestDir: "{app}"; \
 Name: "{group}\{#Name}";           Filename: "{app}\{#ExeName}"
 Name: "{autodesktop}\{#Name}";     Filename: "{app}\{#ExeName}"; Tasks: desktopicon
 
+[Registry]
+; EINLADUNGSLINKS (bitdm://add/<ID>) MELDET DER INSTALLER NOCH NICHT AN.
+;
+; Eingetragen war bis zum 21.12.2026 "{app}\{#ExeName}" "%1" unter
+; Software\Classes\bitdm. Jeder Klick auf einen Link startete damit einen
+; NEUEN Prozess, und runner\main.cpp hat keinen Schutz gegen eine zweite
+; Instanz. Bei offener App (der Normalfall, BitDM laeuft im Hintergrund)
+; liefen danach zwei Kerne auf derselben verschluesselten Datenbank, mit je
+; eigenem Signal-Zustand im Speicher und zwei Relay-Verbindungen fuer dasselbe
+; Geraet. Der eine schreibt dann veraltete Ratchet-Staende ueber die des
+; anderen, und Sitzungen zerbrechen. Android verhindert genau das mit einem
+; Umweg (EinladungEmpfang.kt, TeilenEmpfang.kt); Linux traegt den Handler aus
+; demselben Grund nicht ein (docs/LINUX.md).
+;
+; VORAUSSETZUNG FUER DIE WIEDERAUFNAHME: in wWinMain ein benannter Mutex; gibt
+; es schon eine Instanz, den Link per WM_COPYDATA an deren Fenster geben und
+; beenden. Die laufende App reicht ihn ueber den Kanal bitdm/einladung
+; ("neu", "holeLink", wie EinladungsKanal.kt) an Einladungseingang.nimmLink
+; weiter. Erst dann die vier Zeilen wieder eintragen (HKA, uninsdeletekey,
+; "%1" in Anfuehrungszeichen, siehe git log dieser Datei).
+;
+; Bis dahin oeffnet bitdm.net/add den Link im Browser und bietet "ID
+; kopieren"; in BitDM fuegt man sie unter "Kontakt hinzufuegen" ein. Die App
+; liest einen Link aus den Startargumenten weiterhin (main.dart), wenn jemand
+; sie von Hand damit startet.
+
+; Benachrichtigungen (lib/core/benachrichtigungen.dart): beim Start traegt
+; BitDM sich unter seiner Kennung "BitDM.Messenger" bei Windows ein — ohne
+; das zeigt Windows einer App ohne Paket keine Meldung. Der Installer legt
+; dabei nichts an (dontcreatekey), er nimmt die beiden Schluessel nur beim
+; Deinstallieren wieder mit (uninsdeletekey). Die Kennung steht genauso in
+; Benachrichtigungen.windowsKennung.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\BitDM.Messenger"; \
+  Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\PushNotifications\Backup\BitDM.Messenger"; \
+  Flags: dontcreatekey uninsdeletekey
+
 [Run]
 Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#Name}}"; \
   Flags: nowait postinstall skipifsilent

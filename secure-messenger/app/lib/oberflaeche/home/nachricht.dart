@@ -7,10 +7,26 @@ part of '../home.dart';
 /// Die sechs Reaktionen, die Signal zuerst anbietet.
 const schnellReaktionen = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
+/// Was hinter dem "+" im Nachrichtenmenue steht.
+///
+/// EINE KLEINE FESTE AUSWAHL statt einer ganzen Emoji-Tastatur: die braeuchte
+/// eine neue Abhaengigkeit oder Tausende Zeichen in dieser Datei. Diese hier
+/// sind die, nach denen Umsteiger zuerst suchen. Alle sind einzelne Zeichen
+/// ohne Hautton-Zusatz — weit unter der Grenze, die der Kern fuer eine
+/// Reaktion setzt (Payload.reaktionMaxBytes).
+const weitereReaktionen = [
+  '👎', '🔥', '🎉', '👏', '😍', '🤔',
+  '😅', '😡', '🥳', '😎', '🙈', '💯',
+  '✅', '👀', '🤝', '💪', '😴', '🤯',
+];
+
 extension _Nachricht on _HomeState {
   /// Das Menue an einer Nachricht: Reaktionen oben, Aktionen darunter.
   void nachrichtMenue(String cid, Message m) {
     final meine = st.reaktionenZu(cid, m.id)[st.meineAdresse];
+    // Ist die eigene Reaktion eine der weiteren, steht die Auswahl gleich
+    // offen — sonst saehe man nicht, was gewaehlt ist.
+    var mehr = meine != null && weitereReaktionen.contains(meine);
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: p.surf,
@@ -33,44 +49,70 @@ extension _Nachricht on _HomeState {
                     style: mono(size: 13.5, color: warnend ? p.tintInk : p.ink)),
               ),
             );
-        return SafeArea(
+        Widget reaktion(String z) => Semantics(
+              button: true,
+              selected: meine == z,
+              label: z,
+              child: GestureDetector(
+                key: ValueKey('reaktion-$z'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  // Dieselbe noch einmal nimmt sie zurueck — wie bei Signal.
+                  st.reagiere(cid, m.id, meine == z ? null : z);
+                },
+                child: Container(
+                  width: 44, height: 44, alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      color: meine == z ? p.tint : null,
+                      shape: BoxShape.circle,
+                      border: meine == z ? Border.all(color: p.tintLine) : null),
+                  child: Text(z, style: const TextStyle(fontSize: 22)),
+                ),
+              ),
+            );
+        return StatefulBuilder(builder: (_, neu) => SafeArea(
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const SizedBox(height: 10),
             if (!m.widerrufen)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                  for (final z in schnellReaktionen)
-                    Semantics(
-                      button: true,
-                      selected: meine == z,
-                      label: z,
-                      child: GestureDetector(
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          // Dieselbe noch einmal nimmt sie zurueck — wie bei Signal.
-                          st.reagiere(cid, m.id, meine == z ? null : z);
-                        },
-                        child: Container(
-                          width: 44, height: 44, alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                              color: meine == z ? p.tint : null,
-                              shape: BoxShape.circle,
-                              border: meine == z ? Border.all(color: p.tintLine) : null),
-                          child: Text(z, style: const TextStyle(fontSize: 22)),
-                        ),
+                // EIN UMBRUCH STATT EINER ZEILE: mit dem "+" sind es sieben
+                // Kreise, und auf einem schmalen Telefon (320 dp) passten sie
+                // nicht mehr nebeneinander.
+                child: Wrap(alignment: WrapAlignment.spaceEvenly, runSpacing: 4, children: [
+                  for (final z in schnellReaktionen) reaktion(z),
+                  Semantics(
+                    button: true,
+                    label: t('chat_bedienung.mehr_reaktionen'),
+                    onTap: () => neu(() => mehr = !mehr),
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      key: const ValueKey('reaktion-mehr'),
+                      onTap: () => neu(() => mehr = !mehr),
+                      child: Container(
+                        width: 44, height: 44, alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                            color: mehr ? p.surf2 : null,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: p.line)),
+                        child: Text(mehr ? '−' : '+',
+                            style: TextStyle(color: p.muted, fontSize: 22, fontWeight: FontWeight.w300, height: 1)),
                       ),
                     ),
+                  ),
+                ]),
+              ),
+            if (!m.widerrufen && mehr)
+              Padding(
+                key: const ValueKey('reaktionen-weitere'),
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                child: Wrap(alignment: WrapAlignment.center, spacing: 4, runSpacing: 4, children: [
+                  for (final z in weitereReaktionen) reaktion(z),
                 ]),
               ),
             Container(height: 1, color: p.lineSoft),
             if (!m.widerrufen)
-              eintrag(t('reply'), () {
-                setState(() {
-                  _bearbeitungsZiel = null;
-                  _antwortZiel = m;
-                });
-              }),
+              eintrag(t('reply'), () => _antworteAuf(m)),
             if (!m.widerrufen)
               eintrag(m.angeheftetAm == null ? t('pinMsg') : t('unpinMsg'),
                   () => st.hefteAn(cid, m.id, m.angeheftetAm == null)),
@@ -83,6 +125,9 @@ extension _Nachricht on _HomeState {
               eintrag(t('copyMsg'), () {
                 Clipboard.setData(ClipboardData(text: m.text));
               }),
+            if (_weiterleitenAnbieten(cid, m))
+              eintrag(t('weiterleiten.aktion'),
+                  () => unawaited(_weiterleiten(cid, m))),
             if (AppState.bearbeitbar(m))
               eintrag(t('edit'), () {
                 setState(() {
@@ -96,10 +141,58 @@ extension _Nachricht on _HomeState {
             eintrag(t('deleteMe'), () => st.loescheFuerMich(cid, m.id), warnend: true),
             const SizedBox(height: 6),
           ])),
-        );
+        ));
       },
     );
   }
+
+  /// Antwortet auf [m] — aus dem Menue und beim Wischen nach rechts.
+  void _antworteAuf(Message m) {
+    setState(() {
+      _bearbeitungsZiel = null;
+      _antwortZiel = m;
+    });
+  }
+
+  /// Ob man in [cid] gerade schreiben kann. Aus einer Gruppe, in der man
+  /// nicht mehr ist, gibt es keine Schreibzeile — und damit nichts, woran
+  /// eine Antwort haengen koennte.
+  bool _kannSchreiben(String cid) =>
+      !(Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false));
+
+  /// Der kleine Knopf neben der Blase, solange die Maus ueber der Zeile steht
+  /// (siehe [ZeileMitMenueknopf]). Drei Punkte, gezeichnet statt gesetzt —
+  /// wie Aufnahme- und Stoppzeichen in der Schreibzeile.
+  Widget _menueknopf(String cid, Message m) => Semantics(
+        button: true,
+        label: t('chat_bedienung.nachricht_menue'),
+        onTap: () => nachrichtMenue(cid, m),
+        excludeSemantics: true,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            key: ValueKey('menueknopf-${m.id}'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => nachrichtMenue(cid, m),
+            child: Container(
+              width: 28, height: 28,
+              margin: const EdgeInsets.symmetric(horizontal: 6),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                  color: p.surf2,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: p.line)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (var i = 0; i < 3; i++)
+                  Container(
+                      width: 3.5, height: 3.5,
+                      margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                      decoration: BoxDecoration(color: p.muted, shape: BoxShape.circle)),
+              ]),
+            ),
+          ),
+        ),
+      );
 
   Future<void> _bestaetigeWiderruf(String cid, Message m) async {
     final ja = await showDialog<bool>(
@@ -115,6 +208,148 @@ extension _Nachricht on _HomeState {
       ),
     );
     if (ja == true) await st.widerrufe(cid, m.id);
+  }
+
+  // ═══════════════════════════════════════════════════════════ Weiterleiten
+  //
+  // Wohin, einmal nachfragen, dann als NEUE Nachricht los (AppState.
+  // leiteWeiter). Einmal-Ansichten und Nachrichten, die sich selbst loeschen,
+  // bekommen den Menuepunkt gar nicht (core/weiterleitung.dart).
+
+  /// Ob das Menue "Weiterleiten" zeigt. Auch bei einem Anhang, der noch nicht
+  /// geholt ist — dann sagt der Punkt, was zu tun ist, statt zu fehlen.
+  bool _weiterleitenAnbieten(String cid, Message m) {
+    final s = st.weiterleitsperreFuer(cid, m);
+    return s == null || s == Weiterleitsperre.nichtGeholt;
+  }
+
+  /// Wie ein Ziel in der Auswahl heisst — derselbe Name wie im Kopf der
+  /// Unterhaltung.
+  /// Eine Zeile: der Spitzname mit der Kurz-ID dahinter (spitznamen.dart),
+  /// damit in Liste und Rueckfrage klar ist, an wen es wirklich geht.
+  String _weiterleitName(String id) =>
+      st.gruppeZu(id)?.name ??
+      (st.istNotizen(id) ? t('notes') : kontaktEinzeilig(id));
+
+  Future<void> _weiterleiten(String cid, Message m) async {
+    final sperre = st.weiterleitsperreFuer(cid, m);
+    if (sperre == Weiterleitsperre.nichtGeholt) {
+      _hinweis(t('weiterleiten.erstHolen'));
+      return;
+    }
+    if (sperre != null) return;
+    final ziele = st.weiterleitZiele(cid);
+    final ziel = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: p.surf,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.75),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                  child: Text(t('weiterleiten.titel'),
+                      style: doto(
+                          size: 16, weight: FontWeight.w600, color: p.ink)),
+                ),
+                if (ziele.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                    child: Text(t('weiterleiten.keineZiele'),
+                        style: mono(size: 12.5, color: p.muted, height: 1.5)),
+                  )
+                else
+                  Flexible(
+                    child: ListView(shrinkWrap: true, children: [
+                      for (final z in ziele)
+                        InkWell(
+                          key: ValueKey('weiterleiten-ziel-$z'),
+                          onTap: () => Navigator.pop(ctx, z),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 20, vertical: 14),
+                            child: Row(children: [
+                              Expanded(
+                                child: Text(_weiterleitName(z),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: mono(size: 13.5, color: p.ink)),
+                              ),
+                              if (st.gruppeZu(z) != null)
+                                marke(t('weiterleiten.gruppe')),
+                            ]),
+                          ),
+                        ),
+                    ]),
+                  ),
+                const SizedBox(height: 6),
+              ]),
+        ),
+      ),
+    );
+    if (ziel == null || !mounted) return;
+    // EINMAL NACHFRAGEN. Ein Fehlgriff in der Liste schickte die Nachricht
+    // sonst an die falsche Person — und zuruecknehmen laesst sie sich nur
+    // als eigene, innerhalb der Frist.
+    final ja = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: p.surf,
+        title: Text(
+            t('weiterleiten.frage').replaceFirst('{name}', _weiterleitName(ziel)),
+            style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+        content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(auszug(m),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: mono(size: 12.5, color: p.ink, height: 1.4)),
+              const SizedBox(height: 10),
+              Text(t('weiterleiten.erklaerung'),
+                  style: mono(size: 12, color: p.muted, height: 1.5)),
+              if (m.kind == MessageKind.anhang) ...[
+                const SizedBox(height: 6),
+                Text(t('weiterleiten.erklaerungDatei'),
+                    style: mono(size: 12, color: p.muted, height: 1.5)),
+              ],
+            ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('cancel'))),
+          TextButton(
+              key: const ValueKey('weiterleiten-ja'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('weiterleiten.aktion'))),
+        ],
+      ),
+    );
+    if (ja != true || !mounted) return;
+    // Eine Datei braucht ihre Zeit — sonst saehe es aus, als passierte nichts.
+    if (m.kind == MessageKind.anhang) _hinweis(t('weiterleiten.laeuft'));
+    bool ging;
+    try {
+      ging = await st.leiteWeiter(cid, m, ziel);
+    } catch (_) {
+      // Nicht verschlucken: die Meldung unten sagt, dass es nicht ging.
+      ging = false;
+    }
+    if (!mounted) return;
+    if (ging) {
+      _hinweis(t('weiterleiten.erledigt'));
+    } else if (st.letzterFehler == null) {
+      // Mit gesetztem Fehler sagt es schon die Zeile ueber der Eingabe.
+      _hinweis(t('weiterleiten.fehlgeschlagen'));
+    }
   }
 
   Widget msgBubble(String cid, Message m, int i) {
@@ -136,8 +371,15 @@ extension _Nachricht on _HomeState {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Column(crossAxisAlignment: me ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
-      Row(mainAxisAlignment: me ? MainAxisAlignment.end : MainAxisAlignment.start, children: [
-        Flexible(
+      // AM RECHNER beim Ueberfahren ein Menueknopf, AM TELEFON nach rechts
+      // wischen zum Antworten (chat_gesten.dart). Langdruck und Rechtsklick
+      // bleiben, wie sie waren.
+      ZeileMitMenueknopf(
+        rechts: me,
+        knopf: _menueknopf(cid, m),
+        blase: WischZumAntworten(
+          onAntworten: !m.widerrufen && _kannSchreiben(cid) ? () => _antworteAuf(m) : null,
+          pfeilFarbe: p.accLight,
           child: GestureDetector(
           // Langdruck am Telefon, Rechtsklick am Rechner — dasselbe Menue.
           onLongPress: () => nachrichtMenue(cid, m),
@@ -158,8 +400,23 @@ extension _Nachricht on _HomeState {
                   alignment: Alignment.centerLeft,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 3),
-                    child: Text(shortId(adresseFormatiert(m.senderId)),
-                        style: mono(size: 9.5, weight: FontWeight.w600, color: p.accLight)),
+                    // Mit Spitznamen: der Name, die Kurz-ID dahinter.
+                    child: absenderZeile(m.senderId),
+                  ),
+                ),
+              // WEITERGELEITET: nur der Vermerk. Wer sie urspruenglich schrieb,
+              // weiss diese App gar nicht — es reist nicht mit
+              // (Payload.weitergeleitet). Ein Wort statt eines Pfeils, aus
+              // demselben Grund wie bei der Naehe unten.
+              if (m.weitergeleitet && !m.widerrufen)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text(t('weiterleiten.vermerk'),
+                        key: ValueKey('weitergeleitet-${m.id}'),
+                        style: mono(size: 9.5, color: p.dim)
+                            .copyWith(fontStyle: FontStyle.italic)),
                   ),
                 ),
               if (m.antwortAuf != null && !m.widerrufen)
@@ -258,7 +515,8 @@ extension _Nachricht on _HomeState {
                   const SizedBox(width: 5),
                   // Ein Haken je erreichter Stufe: abgeschickt, zugestellt,
                   // gelesen. Solange sie noch beim Absender liegt, eine Uhr.
-                  Text(
+                  // In einer Gruppe antippbar (gruppen.dart, tippbareHaken).
+                  tippbareHaken(cid, m, Text(
                     switch (m.status) {
                       MessageStatus.sending => '◷',
                       MessageStatus.sent => '✓',
@@ -271,14 +529,14 @@ extension _Nachricht on _HomeState {
                         color: m.status == MessageStatus.read
                             ? p.accLight
                             : p.dim),
-                  ),
+                  )),
                 ],
               ]),
             ]),
           ),
           ),
         ),
-      ]),
+      ),
       if (reaktionen.isNotEmpty) reaktionsLeiste(cid, m, reaktionen),
       ]),
     );
@@ -302,6 +560,9 @@ extension _Nachricht on _HomeState {
             // Sonst liest die Vorleseschrift die Reaktion zweimal: einmal
             // aus diesem Etikett, einmal aus dem Text darunter.
             excludeSemantics: true,
+            // Das schliesst auch das Antippen darunter aus — die eigene
+            // Reaktion zuruecknehmen geht deshalb hier noch einmal.
+            onTap: e.key == meine ? () => st.reagiere(cid, m.id, null) : null,
             child: GestureDetector(
               onTap: e.key == meine ? () => st.reagiere(cid, m.id, null) : null,
               child: Container(

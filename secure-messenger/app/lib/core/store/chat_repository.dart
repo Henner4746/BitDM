@@ -20,10 +20,13 @@ import 'dart:typed_data';
 import 'package:sqlite3/common.dart';
 
 import '../fern_codewort.dart';
+import '../gruppen_hinweise.dart';
 import '../models.dart';
+import '../spitzname.dart';
 import '../zahlung/zahlungsanfrage.dart';
 import '../zahlung/zahlungsbeleg.dart';
 import 'encrypted_database.dart';
+import 'sicherung.dart';
 import 'signal_store.dart';
 import 'signal_store_repository.dart';
 
@@ -482,8 +485,8 @@ class ChatRepository {
       'INSERT OR IGNORE INTO messages '
       '(id, chat_id, sender_id, body, kind, is_mine, sent_at, received_at, '
       ' status, expires_at, ueber_naehe, schon_beim_relay, antwort_auf, '
-      ' faellig, frist) '
-      'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      ' faellig, frist, weitergeleitet) '
+      'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       [
         m.id,
         m.chatId,
@@ -502,6 +505,7 @@ class ChatRepository {
         // Die Frist beim VERFASSEN, fuer den Nachversand (Schema 14). 0 heisst
         // "ohne"; bei Empfangenem bleibt es NULL — dort gilt `expires_at`.
         empfangen ? null : (lebensdauer?.inSeconds ?? 0),
+        m.weitergeleitet ? 1 : 0,
       ],
     );
     return raw.updatedRows > 0;
@@ -586,6 +590,10 @@ class ChatRepository {
     return AppPreferences(
       thema: (lies('thema') ?? '').isEmpty ? 'nocturne' : lies('thema')!,
       themaWandern: int.tryParse(lies('thema_wandern') ?? '') ?? 0,
+      schriftGroesse: const ['normal', 'gross', 'sehrgross'].contains(lies('schrift_groesse'))
+          ? lies('schrift_groesse')!
+          : 'normal',
+      hoherKontrast: lies('hoher_kontrast') == '1',
       sprache: (lies('sprache') ?? '').isEmpty ? null : lies('sprache'),
       entschluesseln: lies('entschluesseln') != '0',
       tor: lies('tor') == '1',
@@ -612,6 +620,11 @@ class ChatRepository {
       panikFach: (lies('panik_fach') ?? '').isEmpty ? null : lies('panik_fach'),
       fassungSpaeter: (lies('fassung_spaeter') ?? '').isEmpty ? null : lies('fassung_spaeter'),
       fassungGemeldet: (lies('fassung_gemeldet') ?? '').isEmpty ? null : lies('fassung_gemeldet'),
+      woerterPruefen: lies('woerter_pruefen') == '1',
+      // Ab Werk AN, also `!= '0'` wie bei autoScroll.
+      sicherungErinnern: lies('sicherung_erinnern') != '0',
+      sicherungSeit: _zeitpunkt(lies('sicherung_seit')),
+      sicherungErinnert: _zeitpunkt(lies('sicherung_erinnert')),
     );
   }
 
@@ -623,6 +636,8 @@ class ChatRepository {
           ['$_praefix$k', v]);
       setze('thema', p.thema);
       setze('thema_wandern', '${p.themaWandern}');
+      setze('schrift_groesse', p.schriftGroesse);
+      setze('hoher_kontrast', p.hoherKontrast ? '1' : '0');
       setze('sprache', p.sprache ?? '');
       setze('entschluesseln', p.entschluesseln ? '1' : '0');
       setze('tor', p.tor ? '1' : '0');
@@ -641,7 +656,19 @@ class ChatRepository {
       setze('panik_fach', p.panikFach ?? '');
       setze('fassung_spaeter', p.fassungSpaeter ?? '');
       setze('fassung_gemeldet', p.fassungGemeldet ?? '');
+      setze('woerter_pruefen', p.woerterPruefen ? '1' : '0');
+      setze('sicherung_erinnern', p.sicherungErinnern ? '1' : '0');
+      setze('sicherung_seit',
+          '${p.sicherungSeit?.toUtc().millisecondsSinceEpoch ?? ''}');
+      setze('sicherung_erinnert',
+          '${p.sicherungErinnert?.toUtc().millisecondsSinceEpoch ?? ''}');
     });
+  }
+
+  /// Ein gespeicherter Zeitpunkt (ms, UTC) oder null, wenn leer oder unlesbar.
+  static DateTime? _zeitpunkt(String? roh) {
+    final ms = int.tryParse(roh ?? '');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
   }
 
   /// [ueberNaehe] wird nur geschrieben, wenn es dasteht.
@@ -1011,6 +1038,106 @@ class ChatRepository {
         ['verteiler', jsonEncode(liste.map((v) => v.alsJson()).toList())]));
   }
 
+  // ════════════════════════════════════════════════════════════ Blockiert
+
+  /// Die blockierten Adressen (Paket "blockieren", Dezember 2026) — als JSON
+  /// in der verschluesselten Datenbank, wie die Verteilerlisten. Keine eigene
+  /// Tabelle: es sind wenige Zeilen, und eine Tabelle hiesse eine neue
+  /// Schemafassung fuer jede Datenbank auf jedem Geraet.
+  ///
+  /// EIN KAPUTTER EINTRAG KOSTET NUR SICH SELBST, nicht die ganze Liste. Eine
+  /// Sperrliste, die beim ersten unlesbaren Eintrag leer zurueckkaeme, hoebe
+  /// still jede Blockierung auf.
+  List<BlockierteAdresse> blockierte() {
+    final roh = db.meta('blockiert');
+    if (roh == null || roh.isEmpty) return const [];
+    final Object? liste;
+    try {
+      liste = jsonDecode(roh);
+    } on FormatException {
+      return const [];
+    }
+    if (liste is! List) return const [];
+    final aus = <BlockierteAdresse>[];
+    for (final e in liste) {
+      if (e is! Map) continue;
+      try {
+        aus.add(BlockierteAdresse.ausJson(e.cast<String, Object?>()));
+      } catch (_) {
+        // Ein Eintrag, der nicht so aussieht wie einer: auslassen.
+      }
+    }
+    return aus;
+  }
+
+  /// Ob von [adresse] alles still verworfen wird.
+  bool istBlockiert(String adresse) =>
+      blockierte().any((b) => b.adresse == adresse);
+
+  /// Nimmt [b] in die Liste auf. Steht die Adresse schon darin, bleibt der
+  /// alte Eintrag — samt Zeitpunkt und Namen von damals.
+  void blockiere(BlockierteAdresse b) {
+    final alle = blockierte();
+    if (alle.any((x) => x.adresse == b.adresse)) return;
+    _schreibeBlockierte([...alle, b]);
+  }
+
+  /// Nimmt [adresse] aus der Liste. Rueckgabe: ob sie darin stand.
+  bool hebeBlockierungAuf(String adresse) {
+    final alle = blockierte();
+    final rest = [for (final b in alle) if (b.adresse != adresse) b];
+    if (rest.length == alle.length) return false;
+    _schreibeBlockierte(rest);
+    return true;
+  }
+
+  void _schreibeBlockierte(List<BlockierteAdresse> liste) {
+    db.transaction((raw) => raw.execute(
+        'INSERT INTO meta (key, value) VALUES (?,?) '
+        'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        ['blockiert', jsonEncode([for (final b in liste) b.alsJson()])]));
+  }
+
+  /// WER AUS EINER GRUPPE SELBST AUSGETRETEN IST — Gruppenkennung → Adressen,
+  /// in der Reihenfolge des Austritts. Fuer die Liste "Ausgetreten" im
+  /// Gruppenblatt, aus der der Admin jemanden wieder aufnehmen kann.
+  ///
+  /// NUR OERTLICH, wie die Verteilerlisten: als JSON in der verschluesselten
+  /// Datenbank, nie auf der Leitung und nicht in der Sicherung (die Gruppen
+  /// selbst reisen dort auch nicht mit). In `meta` und nicht als Spalte an
+  /// `gruppen`: das ist eine Anzeige, kein Teil des Gruppenstands, und eine
+  /// eigene Schema-Stufe waere fuer eine Liste von Namen zu viel.
+  ///
+  /// Was nicht taugt, gilt als leer — die Liste ist eine Bequemlichkeit, und
+  /// "Mitglieder hinzufuegen" bleibt der Weg, der immer geht.
+  Map<String, List<String>> ausgetretene() {
+    final roh = db.meta('gruppen_ausgetreten');
+    if (roh == null || roh.isEmpty) return {};
+    try {
+      final j = jsonDecode(roh);
+      if (j is! Map) return {};
+      return {
+        for (final e in j.entries)
+          if (e.key is String && e.value is List)
+            e.key as String: (e.value as List).whereType<String>().toList(),
+      };
+    } on FormatException {
+      return {};
+    }
+  }
+
+  /// Schreibt [ausgetretene]. Gruppen ohne Eintrag fallen heraus.
+  void speichereAusgetretene(Map<String, List<String>> alle) {
+    final rein = {
+      for (final e in alle.entries)
+        if (e.value.isNotEmpty) e.key: e.value,
+    };
+    db.transaction((raw) => raw.execute(
+        'INSERT INTO meta (key, value) VALUES (?,?) '
+        'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        ['gruppen_ausgetreten', jsonEncode(rein)]));
+  }
+
   /// Merkt sich, dass [chatId] bis zur neuesten Nachricht gelesen ist.
   /// Nur vorwaerts — ein spaeterer Aufruf mit weniger Nachrichten setzt nichts
   /// zurueck.
@@ -1357,6 +1484,36 @@ class ChatRepository {
     }
   }
 
+  // ═══════════════════════════════════════════════════ Gruppen: Hinweise
+
+  static const _hinweisPraefix = 'gruppen_hinweise:';
+
+  /// Die grauen Zeilen einer Gruppe (lib/core/gruppen_hinweise.dart),
+  /// aelteste zuerst.
+  ///
+  /// IN `meta`, NICHT IN EINER EIGENEN TABELLE — wie die Verteilerlisten. Ein
+  /// paar Dutzend Zeilen je Gruppe sind kein Grund fuer eine Schema-Stufe.
+  /// Und nicht in der Sicherung: die kennt keine Gruppen (siehe
+  /// [sicherungsInhalt]).
+  List<GruppenHinweis> gruppenHinweise(String gruppeId) =>
+      GruppenHinweis.listeAus(db.meta('$_hinweisPraefix$gruppeId'));
+
+  void speichereGruppenHinweise(String gruppeId, List<GruppenHinweis> liste) {
+    db.transaction((raw) => raw.execute(
+        'INSERT INTO meta (key, value) VALUES (?,?) '
+        'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        ['$_hinweisPraefix$gruppeId', GruppenHinweis.alsText(liste)]));
+  }
+
+  /// Die Kennung der Nachricht, die in [chatId] zuletzt eingetroffen ist
+  /// (lokale Reihenfolge, wie [verlauf]) — oder null, wenn es keine gibt.
+  String? letzteKennung(String chatId) {
+    final r = db.raw.select(
+        'SELECT id FROM messages WHERE chat_id = ? ORDER BY seq DESC LIMIT 1',
+        [chatId]);
+    return r.isEmpty ? null : r.first['id'] as String;
+  }
+
   // ══════════════════════════════════════════════════════════ Sicherung
 
   /// Die Spalten, die in eine Sicherung gehen — ausdruecklich aufgezaehlt
@@ -1366,10 +1523,25 @@ class ChatRepository {
     'address', 'added_at', 'state', 'verified', 'zeigt_anwesenheit',
     'angeheftet', 'archiviert', 'stumm', 'frist',
   ];
+
+  /// Der Spitzname geht MIT in die Sicherung, aber nicht ueber
+  /// [_kontaktSpalten] hinein: beim Einspielen wird er erst geglaettet
+  /// (Spitzname.bereinigt) und fuellt nur eine leere Stelle — siehe
+  /// [spieleSicherungEin]. Eine aeltere App spielt nur die Spalten ein, die
+  /// sie kennt, und uebergeht ihn.
+  static const _spitznameSpalte = 'display_name';
+
   static const _nachrichtSpalten = [
     'id', 'chat_id', 'sender_id', 'body', 'kind', 'is_mine', 'sent_at',
     'status', 'expires_at', 'ueber_naehe', 'antwort_auf', 'bearbeitet_zahl',
-    'bearbeitet_at', 'widerrufen', 'angeheftet',
+    'bearbeitet_at', 'widerrufen', 'angeheftet', 'weitergeleitet',
+  ];
+  // Die ganze Zeile einer Gruppe: es gibt darin nichts Ortsgebundenes. Kein
+  // Schluessel — eine Gruppe hat keinen eigenen, sie geht ueber die Sitzungen
+  // mit jedem Mitglied, und die entstehen frisch (siehe sicherung.dart).
+  static const _gruppenSpalten = [
+    'id', 'name', 'admin', 'mitglieder', 'version', 'aktiv', 'angeheftet',
+    'archiviert', 'stumm', 'frist', 'angelegt', 'verlassen', 'aufgenommen',
   ];
 
   /// Alles, was in eine Sicherung gehoert — siehe sicherung.dart, was nicht.
@@ -1377,8 +1549,20 @@ class ChatRepository {
     List<Map<String, Object?>> zeilen(String sql, [List<Object?> w = const []]) =>
         [for (final r in db.raw.select(sql, w)) Map<String, Object?>.from(r)];
     return {
-      'v': 1,
-      'kontakte': zeilen('SELECT ${_kontaktSpalten.join(',')} FROM contacts'),
+      'v': Sicherung.fassung,
+      'stand': Sicherung.stand,
+      // Samt Spitznamen (Paket spitznamen): sie leben nur auf diesem Geraet,
+      // und ohne sie stuende nach einem Umzug ueberall wieder die Kurz-ID.
+      'kontakte': zeilen('SELECT ${_kontaktSpalten.join(',')}, '
+          '$_spitznameSpalte FROM contacts'),
+      // DIE GRUPPEN, seit Stand 2 (Dezember 2026). Vorher kamen ihre
+      // Nachrichten mit, die Gruppe selbst nicht: nach einem Umzug lagen die
+      // Nachrichten in einer Unterhaltung, die es nirgends zu oeffnen gab.
+      // AUCH VERLASSENE: ihr Verlauf bleibt lesbar, und `verlassen` haelt sie
+      // draussen, wenn ein Admin, der den Austritt noch nicht kennt, einen
+      // neuen Stand verkuendet (Gruppe.verlassen).
+      'gruppen': zeilen(
+          'SELECT ${_gruppenSpalten.join(',')} FROM gruppen ORDER BY angelegt'),
       // NUR WAS BLEIBEN SOLL. Bis 25.09.2026 standen hier auch verschwindende
       // Nachrichten, solange sie noch nicht abgelaufen waren — und in der
       // Sicherungsdatei lebten sie dann weiter, lange nachdem sie auf beiden
@@ -1462,8 +1646,18 @@ class ChatRepository {
   ///
   /// `INSERT OR IGNORE` ueberall: was schon hier ist, ist neuer als die
   /// Sicherung oder dasselbe. Rueckgabe: wie viele Nachrichten dazukamen.
+  ///
+  /// BLOCKIERTE BLEIBEN DRAUSSEN: ihr Kontakt, der Verlauf mit ihnen, ihre
+  /// Reaktionen, Stimmen und Anhaenge darin. Blockieren hat das alles
+  /// geloescht ([entferneKontakt]); eine aeltere Sicherung brachte es bis
+  /// 21.12.2026 als aktiven Chat zurueck, waehrend die Blockierung blieb.
+  /// Man konnte ihm schreiben, und alles von ihm verwarf das Geraet still.
+  /// Die Blockierung gilt weiter, wie sie eingestellt ist; aufheben geht in
+  /// den Einstellungen. Gruppen bleiben, wie beim Blockieren selbst.
   int spieleSicherungEin(Map<String, Object?> inhalt) {
     var neu = 0;
+    final blockiert = {for (final b in blockierte()) b.adresse};
+    bool draussen(Object? adresse) => blockiert.contains(adresse);
     List<Map<String, Object?>> liste(String k) =>
         ((inhalt[k] as List?) ?? const [])
             .map((e) => (e as Map).cast<String, Object?>())
@@ -1478,9 +1672,23 @@ class ChatRepository {
 
     db.transaction((raw) {
       for (final z in liste('kontakte')) {
+        if (draussen(z['address'])) continue;
         einfuegen(raw, 'contacts', _kontaktSpalten, z);
+        // DER SPITZNAME FUELLT NUR EINE LUECKE. Steht hier schon einer, ist
+        // er neuer als die Sicherung — dieselbe Regel wie `INSERT OR IGNORE`.
+        // Fehlt er hier (der Kontakt kam vor dem Einspielen von selbst
+        // wieder), kommt der aus der Sicherung dazu. Geglaettet wie beim
+        // Setzen: die Datei kann veraendert sein.
+        final name = Spitzname.bereinigt(z[_spitznameSpalte]);
+        if (name != null) {
+          raw.execute(
+              'UPDATE contacts SET $_spitznameSpalte = ? '
+              'WHERE address = ? AND $_spitznameSpalte IS NULL',
+              [name, z['address']]);
+        }
       }
       for (final z in liste('nachrichten')) {
+        if (draussen(z['chat_id'])) continue;
         // EINE EIGENE, DIE NIE HINAUSGING, BLEIBT LIEGEN — als gescheitert,
         // nicht als unterwegs. Sonst schickte ein frisch eingerichtetes
         // Telefon Nachrichten los, die jemand vor Wochen getippt und
@@ -1506,18 +1714,25 @@ class ChatRepository {
         if (art is! int || art < 0 || art >= MessageKind.values.length) {
           zeile['kind'] = MessageKind.text.index;
         }
+        // EINE SICHERUNG VOR SCHEMA 18 kennt den Vermerk nicht. NULL in einer
+        // Spalte NOT NULL liesse `INSERT OR IGNORE` die ganze Nachricht still
+        // fallen — deshalb hier immer 0 oder 1.
+        zeile['weitergeleitet'] = zeile['weitergeleitet'] == 1 ? 1 : 0;
         einfuegen(raw, 'messages', _nachrichtSpalten, zeile);
         neu += raw.updatedRows;
       }
       for (final z in liste('reaktionen')) {
+        if (draussen(z['chat_id'])) continue;
         einfuegen(raw, 'reaktionen',
             ['chat_id', 'message_id', 'von', 'zeichen', 'at'], z);
       }
       for (final z in liste('stimmen')) {
+        if (draussen(z['chat_id'])) continue;
         einfuegen(raw, 'stimmen',
             ['chat_id', 'umfrage_id', 'von', 'auswahl', 'at'], z);
       }
       for (final z in liste('anhaenge')) {
+        if (draussen(z['chat_id'])) continue;
         einfuegen(
             raw,
             'anhaenge',
@@ -1525,8 +1740,75 @@ class ChatRepository {
              'zustand'],
             {...z, 'zustand': AnhangZustand.angekuendigt.index});
       }
+      // GRUPPEN ERST AB STAND 2 (Sicherung.stand). Eine aeltere Sicherung
+      // hat keine; ihre Gruppennachrichten kommen trotzdem, und die Gruppe
+      // erscheint erst wieder, wenn ihr Admin einen neuen Stand verkuendet
+      // und ein Kontakt ist (RealMessengerCore._nimmGruppenStand).
+      // Eine Gruppe, die es hier schon gibt, bleibt, wie sie ist: sie ist
+      // neuer als die Sicherung oder dieselbe (INSERT OR IGNORE wie ueberall).
+      if (Sicherung.standVon(inhalt) >= 2) {
+        for (final z in liste('gruppen')) {
+          final zeile = _gruppeAusSicherung(z);
+          if (zeile != null) einfuegen(raw, 'gruppen', _gruppenSpalten, zeile);
+        }
+      }
     });
     return neu;
+  }
+
+  /// Eine Gruppenzeile aus einer Sicherung, oder null, wenn sie nicht taugt.
+  ///
+  /// DIE DATEI IST ECHT, ABER NICHT UNBEDINGT VON DIESER FASSUNG. Was hier
+  /// steht, liest [_zuGruppe] spaeter mit harten Umwandlungen — eine Zeile mit
+  /// einem Text, wo eine Zahl hingehoert, liesse dann die ganze Gruppenliste
+  /// scheitern. Deshalb wird jede Spalte vorher geprueft; eine Zeile, die
+  /// nicht taugt, faellt weg, der Rest der Sicherung kommt trotzdem.
+  static Map<String, Object?>? _gruppeAusSicherung(Map<String, Object?> z) {
+    final id = z['id'];
+    final name = z['name'];
+    final admin = z['admin'];
+    final version = z['version'];
+    if (id is! String || !Gruppe.istGruppenId(id)) return null;
+    if (name is! String || admin is! String) return null;
+    if (version is! int || version < 1 || version > Gruppe.maxVersion) {
+      return null;
+    }
+    final mitgliederRoh = z['mitglieder'];
+    if (mitgliederRoh is! String) return null;
+    try {
+      final m = jsonDecode(mitgliederRoh);
+      if (m is! List || m.any((x) => x is! String)) return null;
+    } on FormatException {
+      return null;
+    }
+    // Ein Schalter, der fehlt oder keine Zahl ist, steht auf dem Wert, den
+    // die Tabelle auch sonst hat.
+    int schalter(String k, int sonst) {
+      final w = z[k];
+      return w is int ? (w == 0 ? 0 : 1) : sonst;
+    }
+
+    final frist = z['frist'];
+    final angelegt = z['angelegt'];
+    final aufgenommen = z['aufgenommen'];
+    return {
+      'id': id,
+      'name': name,
+      'admin': admin,
+      'mitglieder': mitgliederRoh,
+      'version': version,
+      'aktiv': schalter('aktiv', 1),
+      'angeheftet': schalter('angeheftet', 0),
+      'archiviert': schalter('archiviert', 0),
+      'stumm': schalter('stumm', 0),
+      'frist': frist is int ? frist : null,
+      'angelegt': angelegt is int
+          ? angelegt
+          : DateTime.now().toUtc().millisecondsSinceEpoch,
+      'verlassen': schalter('verlassen', 0),
+      // Was nicht taugt, liest [_aufgenommenAus] ohnehin als leer.
+      'aufgenommen': aufgenommen is String ? aufgenommen : null,
+    };
   }
 
   /// Alle eigenen Nachrichten, die noch nicht beim Relay angekommen sind.
@@ -1590,5 +1872,10 @@ class ChatRepository {
             : DateTime.fromMillisecondsSinceEpoch(r['faellig'] as int,
                 isUtc: true),
         fristSekunden: r['frist'] as int?,
+        weitergeleitet: ((r['weitergeleitet'] as int?) ?? 0) != 0,
+        verfaelltAm: r['expires_at'] == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(r['expires_at'] as int,
+                isUtc: true),
       );
 }

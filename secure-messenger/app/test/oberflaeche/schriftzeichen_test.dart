@@ -32,6 +32,14 @@ const _ohneGlyphe = <int, String>{
   0x1F44D: 'Reaktion 👍', 0x2764: 'Reaktion ❤', 0xFE0F: 'Emoji-Darstellung',
   0x1F602: 'Reaktion 😂', 0x1F62E: 'Reaktion 😮', 0x1F622: 'Reaktion 😢',
   0x1F64F: 'Reaktion 🙏',
+  // Die 18 weiteren Reaktionen hinter dem "+" (weitereReaktionen in
+  // home/nachricht.dart, Dezember 2026): derselbe Grund.
+  0x1F44E: 'Reaktion 👎', 0x1F525: 'Reaktion 🔥', 0x1F389: 'Reaktion 🎉',
+  0x1F44F: 'Reaktion 👏', 0x1F60D: 'Reaktion 😍', 0x1F914: 'Reaktion 🤔',
+  0x1F605: 'Reaktion 😅', 0x1F621: 'Reaktion 😡', 0x1F973: 'Reaktion 🥳',
+  0x1F60E: 'Reaktion 😎', 0x1F648: 'Reaktion 🙈', 0x1F4AF: 'Reaktion 💯',
+  0x2705: 'Reaktion ✅', 0x1F440: 'Reaktion 👀', 0x1F91D: 'Reaktion 🤝',
+  0x1F4AA: 'Reaktion 💪', 0x1F634: 'Reaktion 😴', 0x1F92F: 'Reaktion 🤯',
   // Steht nur in den CJK-Schriften der Engine. Im Browser noch offen.
   0x2592: 'Spoiler-Platzhalter ▒',
   0x30C4: '/shrug ¯\\_(ツ)_/¯',

@@ -151,11 +151,69 @@ Alle mit Vorgabe; ueberschreiben per `Environment=` in der Unit
 | `BITDM_PUSH_PARALLEL` | 200 | Geraete, die gleichzeitig angestossen werden; je Geraet hoechstens ein Anstoss unterwegs plus einer fuer alles, was waehrenddessen kam (Audit SV-7). Darueber entfaellt der Anstoss, die Nachricht bleibt in der Warteschlange |
 | `BITDM_RELAY_NAMEN` | leer | Namen, unter denen die App diesen Relay erreicht, durch Kommas getrennt (z. B. `relay.bitdm.net,<onion>.onion`). Nur dafuer nimmt der Relay die Anmeldung mit Kontext an (Audit KR-2); leer = nur die alte Form. `install-relay.sh` traegt die Domain ein, die Onion-Adresse von Hand anhaengen. **Ohne Port** (`relay.bitdm.net`, nicht `relay.bitdm.net:443`): ungueltige Eintraege werden beim Start abgelehnt und mit `[!]` im Journal gemeldet, die angenommenen Namen stehen dort mit `[i] Relay-Namen` |
 | `BITDM_ANMELDUNG_PFLICHT` | aus | genau `1`: die alte Anmeldeform ohne Kontext (Apps bis 2.0.0) wird abgewiesen. **Erst einschalten, wenn keine solche App mehr unterwegs ist** |
+| `BITDM_SPERRLISTE` | `/var/lib/bitdm-relay/sperrliste.txt` | Datei mit gesperrten Adressen (eine je Zeile, `#` fuer Kommentare), wird ohne Neustart neu gelesen; fehlt sie, ist niemand gesperrt. Siehe „Adressen sperren“ |
 
 **`LimitNOFILE` hochsetzen.** Jede WebSocket ist ein Dateideskriptor. Mit dem
 Vorraum-Deckel (1000) plus den angemeldeten Verbindungen reichen die frueheren
 4096 nicht mehr sicher; am Deckel scheitert sonst `accept()` fuer alle, statt
 dass der Relay selbst ordentlich abweist. `install-relay.sh` setzt jetzt 16384.
+
+## Adressen sperren (Meldungen, winget 2.12)
+
+Gemeldete Adressen (Meldungen kommen per Mail an kontakt@bitdm.net, siehe
+`website/terms.html`) sperrt der Betreiber von Hand in einer Datei:
+`/var/lib/bitdm-relay/sperrliste.txt`, anderer Ort per `BITDM_SPERRLISTE`.
+
+- **Format:** eine Adresse je Zeile. `#` leitet einen Kommentar ein, auch
+  hinter der Adresse (z. B. Datum und Meldungsnummer). Gross- und
+  Kleinschreibung, Leerzeichen und Bindestriche sind egal, die Pruefsumme muss
+  stimmen. Es zaehlt die reine Adresse: ein Einladungslink
+  (`bitdm.net/add#…`) wird als ungueltige Zeile gemeldet. Die Meldung aus der
+  App nennt die ID in Vierergruppen mit `-`, das geht so.
+- **Ohne Neustart:** Sobald die Datei gespeichert ist, gilt sie (der Relay
+  merkt Inode, mtime und Groesse). Zur Kontrolle:
+  `journalctl -u bitdm-relay` zeigt `[i] Sperrliste …: N Adressen gesperrt`
+  und bei Tippfehlern `[!] … keine gueltige Adresse in Zeile …`.
+- **Rechte:** `/var/lib/bitdm-relay` gehoert `bitdm-relay` (0700). Die Datei
+  muss fuer den Dienst lesbar sein, z. B.
+  `install -m 0640 -o root -g bitdm-relay /dev/null /var/lib/bitdm-relay/sperrliste.txt`.
+  Ist sie nicht lesbar oder groesser als 4 MiB, bleibt die zuletzt gelesene
+  Liste in Kraft, und im Journal steht ein `[!]`. Ein falsches Recht hebt
+  also keine Sperre still auf.
+
+**Wirkung:** Eine gesperrte Adresse kann sich nicht mehr anmelden
+(`/register`: HTTP 423, `/ws`: Schluss 4423, Text „Adresse auf diesem Relay
+gesperrt“), auch nicht in einer schon offenen Verbindung: die endet beim
+naechsten Rahmen. Beide Pruefungen laufen erst nach dem Besitznachweis; wer nur
+die Adresse kennt, bekommt wie bisher 403/4403 und erfaehrt nichts von der
+Sperre. Nachrichten an die Adresse stellt der Relay nicht zu und speichert sie
+auch nicht. Der Absender bekommt dabei dieselbe Antwort wie bei einem
+Empfaenger, der gerade nicht verbunden ist (ein `ack`, mit derselben Bremse),
+erfaehrt also nicht, dass die Adresse gesperrt ist. Bis 21.12.2026 kam hier ein
+eigener Fehlertext, an dem jeder mit einer eigenen Adresse eine Sperre
+erkennen konnte. Was waehrend der Sperre an die Adresse ging, ist verloren und
+kommt auch nach dem Aufheben nicht nach. Wartende Post von ihr wird nicht
+zugestellt, aber auch nicht geloescht: nimmt man die Adresse wieder heraus,
+kommt sie innerhalb der 14 Tage doch an.
+
+**Was die Sperre NICHT kann:** Sie gilt nur auf diesem Relay und nur fuer
+diese Adresse. Eine neue Adresse kostet nichts, und Inhalte kann der Relay
+nicht lesen. Nicht gesperrt sind `GET /prekey/<Adresse>`, die Geraeteliste und
+Zwischenlager-Marken, die vor der Sperre ausgestellt wurden (bis 12 h gueltig).
+Die App wertet 423/4423 noch nicht aus: sie zeigt „Anmeldung abgelehnt“ und
+versucht es mit wachsendem Abstand weiter.
+
+**Protokoll:** Ins Journal kommen nur die Anzahl der Adressen und die Nummern
+ungueltiger Zeilen, nie Adressen. Wer abgewiesen wurde und wann, wird nicht
+festgehalten. Ob eine Adresse gesperrt ist, erfaehrt nur, wer ihren Schluessel
+hat.
+
+**Sicherung:** `/var/lib/bitdm-relay` steht in `/etc/vps-backup/excludes.txt`
+(siehe unten), die Sperrliste dort wird also NICHT gesichert. Wer sie behalten
+will, legt sie z. B. nach `/etc/bitdm/sperrliste.txt` und setzt per
+`systemctl edit bitdm-relay` die Zeile
+`Environment=BITDM_SPERRLISTE=/etc/bitdm/sperrliste.txt` (unter
+`ProtectSystem=strict` ist `/etc` lesbar).
 
 ## Das Backup laesst den Relay bewusst aus
 

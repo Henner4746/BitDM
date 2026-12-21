@@ -162,6 +162,30 @@ extension _Zugriff on _HomeState {
   /// Stellt um, wann die App sich von selbst wieder abschliesst.
   Future<void> _setzeSperrfrist(int sekunden) async {
     if (sekunden == st.sperrfristAlsZahl) return;
+    // "Sofort" nimmt dem Hintergrundempfang den Boden — einmal deutlich
+    // sagen, bevor es gilt. Vor der Anmeldung, damit Abbrechen nichts kostet.
+    if (sofortSperreWarnen(
+        takt: st.empfangsTakt, sekunden: sekunden, hatFaktor: st.faktoren.isNotEmpty)) {
+      final trotzdem = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          key: const ValueKey('sofort-warnung'),
+          title: Text(t('empfang_hinweise.sofortTitel')),
+          content: Text(t('empfang_hinweise.sofortText'),
+              style: mono(size: 12, color: p.muted, height: 1.5)),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(t('empfang_hinweise.sofortAbbrechen'))),
+            TextButton(
+                key: const ValueKey('sofort-trotzdem'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(t('empfang_hinweise.sofortTrotzdem'))),
+          ],
+        ),
+      );
+      if (trotzdem != true || !mounted) return;
+    }
     // Eine laengere Frist ist eine schwaechere Sperre — erst ausweisen.
     if (!await frischBestaetigt()) return;
     try {
@@ -218,13 +242,11 @@ extension _Zugriff on _HomeState {
       pwCtl.clear();
       pwCtl2.clear();
       if (mounted) setState(() => enroll = null);
-    } on WeakPassphraseException catch (e) {
-      // Die Zahl mitzugeben ist der Unterschied zwischen "zu schwach" und
-      // "zu schwach, und zwar um so viel".
+    } on WeakPassphraseException {
+      // Die Bit-Zahl steht nicht mehr in der Meldung (Erstnutzer verstanden
+      // sie nicht); die Ablehnung selbst bleibt exakt dieselbe.
       if (mounted) {
-        setState(() => lockFehler = t('pwWeak')
-            .replaceFirst('{ist}', '${e.geschaetzteBits}')
-            .replaceFirst('{soll}', '${e.verlangteBits}'));
+        setState(() => lockFehler = t('passwort_staerke.zuSchwach'));
       }
     } catch (e) {
       if (mounted) setState(() => lockFehler = '$e');
@@ -519,6 +541,7 @@ extension _Zugriff on _HomeState {
         Text(t('pwIntro'), style: mono(size: 12.5, color: p.muted, height: 1.6)),
         const SizedBox(height: 14),
         _geheimFeld(pwCtl, t('pwHint'), autofokus: true),
+        _staerkeAnzeige(),
         const SizedBox(height: 8),
         _geheimFeld(pwCtl2, t('pwAgain')),
         const SizedBox(height: 12),
@@ -540,6 +563,45 @@ extension _Zugriff on _HomeState {
         const SizedBox(height: 10),
         Text(t('pwLostNote'), style: mono(size: 11, color: p.dim, height: 1.5)),
       ]),
+    );
+  }
+
+  /// Balken mit drei Stufen unter dem Passwortfeld, mit einem kurzen Tipp.
+  ///
+  /// Nur Anzeige: angenommen wird ein Passwort weiter allein nach
+  /// PassphraseFactor.minimumBitsOhneGeraet (siehe core/lock/passwort_staerke.dart).
+  /// Die Stufe steht auch als Wort da, nicht nur als Farbe.
+  Widget _staerkeAnzeige() {
+    return ListenableBuilder(
+      listenable: pwCtl,
+      builder: (context, _) {
+        if (pwCtl.text.isEmpty) return const SizedBox.shrink();
+        final stufe = stufeFuerPasswort(pwCtl.text);
+        final voll = stufe.index + 1;
+        return Padding(
+          key: const ValueKey('passwort-staerke'),
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              for (var i = 0; i < 3; i++) ...[
+                if (i > 0) const SizedBox(width: 4),
+                Expanded(
+                    child: Container(
+                        height: 4,
+                        decoration: BoxDecoration(
+                            color: i < voll ? p.accent : p.line,
+                            borderRadius: BorderRadius.circular(2)))),
+              ],
+            ]),
+            const SizedBox(height: 6),
+            Text('${t('passwort_staerke.titel')}: ${t(stufenSchluessel(stufe))}',
+                style: mono(size: 11.5, weight: FontWeight.w600, color: p.ink)),
+            const SizedBox(height: 2),
+            Text(t(tippSchluessel(stufe)),
+                style: mono(size: 11, color: p.muted, height: 1.5)),
+          ]),
+        );
+      },
     );
   }
 

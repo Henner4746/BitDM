@@ -19,6 +19,7 @@ import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -66,7 +67,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.text('I WROTE THEM DOWN'));
+    await woerterNotiert(tester);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('SKIP FOR NOW'));
     await tester.pump(const Duration(milliseconds: 400));
@@ -80,6 +81,17 @@ void main() {
             (w) => w is Text && (w.data ?? '').contains('2L-X')).first,
         warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 600));
+  }
+
+  /// Holt "Remove contact" ins Bild, dann erst tippen.
+  ///
+  /// Das Blatt scrollt (sheetCard). Seit "Melden", "Blockieren", "Name fuer
+  /// dich" und die Pruefnummer-Bestaetigung darin stehen, liegt der Knopf im
+  /// 800x600-Testfenster unter dem Rand — wie ein Nutzer muss der Test rollen.
+  Future<void> tippeEntfernen(WidgetTester tester) async {
+    await tester.ensureVisible(textEgalWie('Remove contact'));
+    await tester.pump();
+    await tester.tap(textEgalWie('Remove contact'));
   }
 
   /// Oeffnet das Blatt ueber den Kontaktnamen in der Kopfzeile.
@@ -105,7 +117,7 @@ void main() {
     expect(textEgalWie('Remove contact'), findsOneWidget,
         reason: 'DAS IST DIE GANZE LUECKE: es gab keinen Weg dorthin');
 
-    await tester.tap(textEgalWie('Remove contact'));
+    await tippeEntfernen(tester);
     await tester.pump(const Duration(milliseconds: 400));
 
     // Die Rueckfrage muss kommen — Entfernen nimmt den Verlauf mit.
@@ -126,7 +138,7 @@ void main() {
     final vorher = st.kontakte.length;
 
     await oeffneBlatt(tester);
-    await tester.tap(textEgalWie('Remove contact'));
+    await tippeEntfernen(tester);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(textEgalWie('Cancel'));
     await tester.pump(const Duration(milliseconds: 600));

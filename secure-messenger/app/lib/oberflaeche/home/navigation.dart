@@ -48,8 +48,13 @@ extension _Navigation on _HomeState {
     // Ueberlagerungen zuerst, in der Reihenfolge, in der sie uebereinander
     // liegen: was oben liegt, geht zuerst.
     if (enroll != null) return '#enroll';
+    // Die Frage "an wen?" beim Teilen liegt ueber allem anderen.
+    if (_teilenSichtbar) return '#teilen';
     if (panic && screen == 'set') return '#panic';
     if (sheet && screen == 'chat') return '#sheet';
+    // MITTEN IN DER KONTROLLE DER ZWOELF WOERTER: zurueck zur Liste, nicht
+    // aus der App. Die Liste selbst bleibt ohne Zurueck (siehe unten).
+    if (screen == 'phrase' && _probe != null) return '#probe';
 
     // Gesperrt: die Geste darf die Sperre nicht umgehen. Sie beendet die App,
     // und das ist richtig so — die Identitaet bleibt verschlossen.
@@ -59,7 +64,7 @@ extension _Navigation on _HomeState {
       // Unterbildschirme, zurueck zu ihrem Ausgangspunkt. Dieselben Ziele wie
       // die ‹-Knoepfe in den jeweiligen Kopfzeilen.
       'chat' || 'add' => 'chats',
-      'test' || 'nahHilfe' => 'set',
+      'test' || 'nahHilfe' || 'hilfe' => 'set',
       'secure' => 'id',
       'restore' => 'onboard',
 
@@ -81,10 +86,15 @@ extension _Navigation on _HomeState {
     switch (ziel) {
       case '#enroll':
         setState(() { enroll = null; stickSchritt = null; });
+      case '#teilen':
+        // Zurueck heisst hier "Abbrechen", wie der Knopf im Blatt.
+        unawaited(_teilen.verwirfWartendes());
       case '#panic':
         setState(() => panic = false);
       case '#sheet':
         setState(() => sheet = false);
+      case '#probe':
+        _probeZurListe();
       case 'onboard':
         setState(() { screen = 'onboard'; restoreFehler = null; });
       case 'id' when screen == 'secure':
@@ -133,6 +143,7 @@ extension _Navigation on _HomeState {
       'restore' => wiederherstellenScreen(),
       'test' => testScreen(),
       'nahHilfe' => nahHilfeScreen(),
+      'hilfe' => hilfeScreen(),
       'chats' => chatsScreen(),
       'chat' => chatScreen(),
       'set' => settingsScreen(),

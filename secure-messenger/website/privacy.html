@@ -164,9 +164,9 @@ footer a{color:var(--muted)}
     <h1><span class="de">Datenschutz &amp; Impressum</span><span class="en">Privacy &amp; imprint</span></h1>
     <p class="stamp">
       <span class="de">Gilt für die App <strong>BitDM</strong> (<code>com.bitdm.bitdm</code>)
-        und für diese Website. Stand: 18. Dezember 2026.</span>
+        und für diese Website. Stand: 21. Dezember 2026.</span>
       <span class="en">Applies to the <strong>BitDM</strong> app
-        (<code>com.bitdm.bitdm</code>) and to this website. Last updated: 18 December 2026.</span>
+        (<code>com.bitdm.bitdm</code>) and to this website. Last updated: 21 December 2026.</span>
     </p>
   </header>
 
@@ -183,9 +183,9 @@ footer a{color:var(--muted)}
         encrypted and unreadable to the server.</p>
     </div>
     <p class="de">Was der Server dennoch sieht, steht weiter unten unter
-      „Verarbeitung auf dem Server", vollständig und ohne Beschönigung.</p>
-    <p class="en">What the server does see is listed below under „Processing on
-      the server", completely and without glossing over.</p>
+      „Verarbeitung auf dem Server“, vollständig und ohne Beschönigung.</p>
+    <p class="en">What the server does see is listed below under “Processing on
+      the server”, completely and without glossing over.</p>
   </section>
 
   <section id="impressum">
@@ -361,6 +361,43 @@ footer a{color:var(--muted)}
       mail client opens. There is <strong>no recipient list on a
       server</strong>: your address only sits in a mailbox if you send the mail
       yourself, and is deleted after the notification.</p>
+    <p class="de">Die Seite für Einladungslinks (<code>/add</code>) hat ein
+      kleines eigenes Skript, das die ID aus dem Link liest und anzeigt. Es
+      sendet nichts, und der Teil des Links nach dem <code>#</code>, in dem die
+      ID steht, geht nie an unseren Server.</p>
+    <p class="en">The page for invite links (<code>/add</code>) has a small
+      script of its own that reads the ID from the link and shows it. It sends
+      nothing, and the part of the link after the <code>#</code>, where the ID
+      is, never reaches our server.</p>
+  </section>
+
+  <section>
+    <h2><span class="de">Meldungen über Missbrauch</span><span class="en">Abuse reports</span></h2>
+    <p class="de">Ab der nächsten Fassung lässt sich ein Kontakt in der App
+      melden. Die App schickt dafür selbst nichts: Sie baut einen Text und
+      öffnet <strong>dein Mailprogramm</strong> mit einer Mail an
+      kontakt@bitdm.net, die du selbst abschickst. Darin stehen die gemeldete
+      ID, der Grund und nur die Nachrichten, die du selbst ankreuzt (ab Werk
+      keine). Mit der Mail sehen wir deine Mailadresse, und angekreuzte
+      Nachrichten kommen <strong>im Klartext per E-Mail</strong> an, also nicht
+      so gut geschützt wie in BitDM. Wir nutzen die Meldung nur, um sie zu
+      bearbeiten: Eine gemeldete ID können wir an unserem Relay sperren, und
+      strafbare Inhalte, die uns gemeldet werden, melden wir den Behörden.
+      Die Sperrliste am Relay enthält nur Adressen, kein Protokoll darüber, wer
+      abgewiesen wurde. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (Schutz der
+      Nutzer und des Dienstes vor Missbrauch).</p>
+    <p class="en">From the next version on, a contact can be reported in the
+      app. The app itself sends nothing for this: it builds a text and opens
+      <strong>your mail app</strong> with a mail to kontakt@bitdm.net that you
+      send yourself. It holds the reported ID, the reason and only the messages
+      you tick yourself (none by default). With the mail we see your email
+      address, and ticked messages arrive <strong>in plain text by
+      email</strong>, so less protected than inside BitDM. We use a report only
+      to handle it: we can block a reported ID on our relay, and we report
+      criminal content that is reported to us to the authorities. The block
+      list on the relay holds only addresses, no record of who was turned
+      away. Legal basis: Art. 6(1)(f) GDPR (protecting users and the service
+      against abuse).</p>
   </section>
 
   <section>
@@ -438,12 +475,12 @@ footer a{color:var(--muted)}
       lodge a complaint with a supervisory authority.</p>
     <p class="de"><strong>Praktischer Hinweis:</strong> Wir können dich nicht
       identifizieren. Es gibt kein Konto und keinen Namen, nur öffentliche
-      Schlüssel. Eine Auskunft zu „deinen" Daten setzt deshalb voraus, dass du
+      Schlüssel. Eine Auskunft zu „deinen“ Daten setzt deshalb voraus, dass du
       nachweist, über den privaten Schlüssel zu einer Adresse zu verfügen.
       Deinstallieren löscht alle lokalen Daten sofort; serverseitig verfällt
       alles binnen 14 Tagen von selbst.</p>
     <p class="en"><strong>Practical note:</strong> we cannot identify you. There
-      is no account and no name, only public keys. Any request about „your" data
+      is no account and no name, only public keys. Any request about “your” data
       therefore requires you to prove control of the private key for an address.
       Uninstalling deletes all local data immediately; on the server everything
       expires by itself within 14 days.</p>
@@ -479,6 +516,7 @@ footer a{color:var(--muted)}
       <a href="https://github.com/Henner4746/BitDM" rel="noopener">source on GitHub</a>,
       videos on <a href="https://www.youtube.com/@BitDM" rel="noopener">YouTube</a>.
       Google Play and the Google Play logo are trademarks of Google LLC.</span>
+    <span class="de"><a href="terms.html">Nutzungsregeln</a></span><span class="en"><a href="terms.html">Rules of use</a></span>
   </p>
 </footer>
 

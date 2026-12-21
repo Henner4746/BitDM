@@ -22,6 +22,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fido/fake_stick.dart';
+import '../support/woerter_probe_hilfe.dart';
 
 class FakeBasis implements SecretStore {
   Uint8List? inhalt = Uint8List.fromList(List.generate(16, (i) => i + 7));
@@ -265,7 +266,7 @@ void main() {
     await bisDa(tester, find.text('I WROTE THEM DOWN'));
     await warte(tester);
     expect(schutz.last, isTrue, reason: 'die frischen Woerter standen ohne Schutz da');
-    await tester.tap(find.text('I WROTE THEM DOWN'));
+    await woerterNotiert(tester);
     await warte(tester);
     expect(schutz.last, isFalse, reason: 'der Schutz blieb nach den Woertern erzwungen');
   });

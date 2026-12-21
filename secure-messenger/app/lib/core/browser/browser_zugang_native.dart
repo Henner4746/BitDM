@@ -12,8 +12,13 @@ FachAblage browserFachAblage(String schluessel) =>
 Future<void> browserDownload(Uint8List daten, String name) =>
     throw UnsupportedError('browserDownload gibt es nur im Browser');
 
-Future<Uint8List?> browserDateiLesen() =>
+Future<Uint8List?> browserDateiLesen({String annehmen = '.bitdm'}) =>
     throw UnsupportedError('browserDateiLesen gibt es nur im Browser');
 
 void browserNeuLaden() =>
     throw UnsupportedError('browserNeuLaden gibt es nur im Browser');
+
+bool browserHomeHinweisNoetig() => false;
+
+void browserHomeHinweisMerken() =>
+    throw UnsupportedError('browserHomeHinweisMerken gibt es nur im Browser');

@@ -1,0 +1,296 @@
+// kamera_foto_screen.dart — ein Foto aufnehmen, um es zu schicken.
+//
+// Dasselbe Kamerapaket wie beim QR-Scan (qr_scan_screen.dart), nur mit
+// Ausloeser statt Bildstrom. Das Foto bleibt auf dem Geraet, bis der Nutzer
+// in der Vorschau "Senden" drueckt. Dann geht es den Weg jedes Anhangs:
+// Metadaten raus, neutraler Name, verschluesselt (AppState.anhangSenden).
+// Danach wird die Aufnahme geloescht — gesendet oder nicht (home/fotos.dart).
+//
+// WO ES DIE KAMERA GIBT: nur in der Android-App. Das Paket camera bringt fuer
+// Windows und Linux keine Umsetzung mit (camera_windows ist nicht
+// eingebunden, fuer Linux gibt es keine), und im Browser fehlt der Anhang-Weg
+// ganz. Dort zeigt das Plus-Menue den Punkt gar nicht erst
+// ([kameraFotoMoeglich]).
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+
+/// Ob es "Foto aufnehmen" hier gibt. Nur in der Android-App.
+///
+/// [imBrowser] MUSS zuerst geprueft werden: im Browser auf einem Android-
+/// Telefon meldet defaultTargetPlatform android (siehe Dateien.auswahlFehltAuf).
+bool kameraFotoMoeglich({bool imBrowser = kIsWeb, TargetPlatform? plattform}) =>
+    !imBrowser && (plattform ?? defaultTargetPlatform) == TargetPlatform.android;
+
+/// So nennt camera_android_camerax eine Aufnahme im Zwischenspeicher der App:
+/// `File.createTempFile("CAP", ".jpg", cacheDir)` (ImageCaptureProxyApi). Die
+/// Zahl dahinter kann unter Android negativ sein.
+final _kameraRest = RegExp(r'^CAP-?\d+\.jpg$');
+
+/// Loescht Aufnahmen, die ein frueherer Lauf liegen liess — etwa weil die App
+/// zwischen Aufnehmen und Senden beendet wurde. Sie liegen unverschluesselt
+/// und MIT ihren Metadaten im Zwischenspeicher; dort haben sie nichts
+/// verloren. Rueckgabe: wie viele es waren. Wirft nie.
+///
+/// Nur aufrufen, solange kein Anhang hinausgeht: eine Aufnahme, die gerade
+/// gesendet wird, sieht genauso aus.
+Future<int> raeumeKameraResteAuf([Directory? ordner]) async {
+  var weg = 0;
+  try {
+    final d = ordner ?? await getTemporaryDirectory();
+    await for (final e in d.list(followLinks: false)) {
+      if (e is! File) continue;
+      if (!_kameraRest.hasMatch(e.uri.pathSegments.last)) continue;
+      try {
+        await e.delete();
+        weg++;
+      } catch (_) {
+        // Liegt fest — beim naechsten Mal.
+      }
+    }
+  } catch (_) {
+    // Kein Zwischenspeicher, kein Zugriff: dann gibt es auch nichts zu tun.
+  }
+  return weg;
+}
+
+/// Gibt den Pfad der Aufnahme zurueck, oder null, wenn abgebrochen wurde.
+///
+/// Wer einen Pfad bekommt, ist fuer die Datei verantwortlich und loescht sie,
+/// sobald sie nicht mehr gebraucht wird.
+class KameraFotoScreen extends StatefulWidget {
+  const KameraFotoScreen({
+    super.key,
+    required this.hinweis,
+    required this.keineKamera,
+    required this.abbrechen,
+    required this.ausloesen,
+    required this.wechseln,
+  });
+
+  final String hinweis;
+  final String keineKamera;
+  final String abbrechen;
+
+  /// Fuer den Bildschirmleser: der Ausloeser ist ein Kreis ohne Text.
+  final String ausloesen;
+  final String wechseln;
+
+  @override
+  State<KameraFotoScreen> createState() => _KameraFotoScreenState();
+}
+
+class _KameraFotoScreenState extends State<KameraFotoScreen> {
+  CameraController? _kamera;
+  List<CameraDescription> _kameras = const [];
+  int _welche = 0;
+  bool _nimmtAuf = false;
+  String? _fehler;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_starte());
+  }
+
+  Future<void> _starte() async {
+    try {
+      final kameras = await availableCameras();
+      if (kameras.isEmpty) {
+        if (mounted) setState(() => _fehler = widget.keineKamera);
+        return;
+      }
+      _kameras = kameras;
+      // Die hintere zuerst: Fotos fuer andere macht man meist von etwas,
+      // nicht von sich.
+      final hinten =
+          kameras.indexWhere((c) => c.lensDirection == CameraLensDirection.back);
+      await _oeffne(hinten < 0 ? 0 : hinten);
+    } on CameraException catch (e) {
+      _zeigeFehler(e);
+    } catch (_) {
+      // Kein Kamera-Plugin (etwa MissingPluginException): dasselbe wie
+      // keine Kamera, nicht ein Absturz.
+      if (mounted) setState(() => _fehler = widget.keineKamera);
+    }
+  }
+
+  Future<void> _oeffne(int welche) async {
+    final alt = _kamera;
+    if (mounted) setState(() => _kamera = null);
+    await alt?.dispose();
+    // HOHE AUFLOESUNG, anders als beim QR-Scan: hier ist das Bild das
+    // Ergebnis. ultraHigh (bis 3840x2160) und nicht max — das waeren bei
+    // manchen Telefonen 50 Megapixel und Dateien weit ueber dem, was die
+    // Bereinigung im Speicher zerlegt (AppState.bildGrenze).
+    //
+    // enableAudio: false — ein Foto braucht kein Mikrofon, und ohne das Flag
+    // fordert der Kameratreiber es mit an.
+    final ctl = CameraController(
+      _kameras[welche],
+      ResolutionPreset.ultraHigh,
+      enableAudio: false,
+    );
+    try {
+      await ctl.initialize();
+    } on CameraException catch (e) {
+      await ctl.dispose();
+      _zeigeFehler(e);
+      return;
+    }
+    if (!mounted) {
+      await ctl.dispose();
+      return;
+    }
+    setState(() {
+      _kamera = ctl;
+      _welche = welche;
+    });
+  }
+
+  void _zeigeFehler(CameraException e) {
+    // Auch eine verweigerte Berechtigung landet hier. Kein Absturz, ein
+    // Hinweis — wie beim QR-Scan.
+    if (mounted) {
+      setState(() => _fehler = '${widget.keineKamera}\n\n${e.description ?? e.code}');
+    }
+  }
+
+  Future<void> _ausloesen() async {
+    final ctl = _kamera;
+    if (ctl == null || _nimmtAuf || !ctl.value.isInitialized) return;
+    setState(() => _nimmtAuf = true);
+    try {
+      final bild = await ctl.takePicture();
+      if (!mounted) {
+        // Die Seite ist zu (etwa durch die Sperre), das Foto kam trotzdem:
+        // dann gehoert es niemandem — weg damit.
+        try {
+          await File(bild.path).delete();
+        } catch (_) {}
+        return;
+      }
+      Navigator.of(context).pop(bild.path);
+    } on CameraException catch (e) {
+      if (!mounted) return;
+      setState(() => _nimmtAuf = false);
+      _zeigeFehler(e);
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_kamera?.dispose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kamera = _kamera;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Stack(children: [
+          if (kamera != null)
+            Center(child: CameraPreview(kamera))
+          else if (_fehler != null)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Text(_fehler!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.6)),
+              ),
+            )
+          else
+            const Center(
+                child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 1, color: Colors.white24))),
+          Positioned(
+            left: 24, right: 24, top: 16,
+            child: Text(widget.hinweis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.5)),
+          ),
+          Positioned(
+            left: 16, right: 16, bottom: 24,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      key: const ValueKey('kamera-abbrechen'),
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(widget.abbrechen.toUpperCase(),
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 12, letterSpacing: 1.2)),
+                    ),
+                  ),
+                ),
+                // DER AUSLOESER. Ein Kreis, gross genug fuer den Daumen; grau,
+                // solange die Kamera nicht bereit ist oder gerade aufnimmt —
+                // ein zweiter Druck wuerde sonst ein zweites Foto anstossen.
+                Semantics(
+                  button: true,
+                  enabled: kamera != null && !_nimmtAuf,
+                  label: widget.ausloesen,
+                  child: GestureDetector(
+                    key: const ValueKey('kamera-ausloesen'),
+                    onTap: kamera != null && !_nimmtAuf ? _ausloesen : null,
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                            color: kamera != null && !_nimmtAuf
+                                ? Colors.white
+                                : Colors.white24,
+                            width: 4),
+                      ),
+                      padding: const EdgeInsets.all(5),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: kamera != null && !_nimmtAuf
+                              ? Colors.white
+                              : Colors.white24,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: _kameras.length > 1
+                        ? TextButton(
+                            key: const ValueKey('kamera-wechseln'),
+                            onPressed: kamera == null || _nimmtAuf
+                                ? null
+                                : () => _oeffne((_welche + 1) % _kameras.length),
+                            child: Text(widget.wechseln.toUpperCase(),
+                                textAlign: TextAlign.end,
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 12, letterSpacing: 1.2)),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}

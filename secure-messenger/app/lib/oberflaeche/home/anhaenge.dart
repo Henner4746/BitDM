@@ -259,9 +259,9 @@ extension _Anhaenge on _HomeState {
   /// Der Knopf unter einer Anhang-Blase. Schmaler als outlineBtn, damit er in
   /// eine Blase passt, ohne sie zu sprengen.
   Widget anhangKnopf(String text, VoidCallback? tun, {bool betont = false}) =>
-      Masse.trefferflaeche(
+      _knopfAnsage(text, tun != null, Masse.trefferflaeche(
         onTap: tun,
-        child: Container(
+        child: ExcludeSemantics(child: Container(
           height: 30,
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -275,8 +275,8 @@ extension _Anhaenge on _HomeState {
                   weight: FontWeight.w600,
                   color: tun == null ? p.dim : p.ink,
                   spacing: 1.1)),
-        ),
-      );
+        )),
+      ));
 
   /// Der Kopf jeder Anhang-Blase: Kaestchen, Name, Groesse.
   Widget anhangKopf(String name, int groesse, {String? statt}) => Row(
@@ -357,7 +357,9 @@ extension _Anhaenge on _HomeState {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (bild) ...[
-            GestureDetector(
+            // Das Vorschaubild ist ein Knopf ohne Text: Antippen oeffnet es
+            // gross. Ohne Namen hoerte man an dieser Stelle nichts.
+            _knopfAnsage(t('barrierefreiheit_semantik.bildOeffnen'), true, GestureDetector(
               key: ValueKey('bild-${m.id}'),
               onTap: () => zeigeBild(cid, a),
               child: ClipRRect(
@@ -376,7 +378,7 @@ extension _Anhaenge on _HomeState {
                   },
                 ),
               ),
-            ),
+            )),
             const SizedBox(height: Masse.nah),
           ],
           anhangKopf(a.name, a.groesse),
@@ -476,6 +478,17 @@ extension _Anhaenge on _HomeState {
                 anhangKopf(st.schwebenderName ?? '…',
                     f?.gesamtBytes ?? 0,
                     statt: f == null ? t('attachSend') : null),
+                // MEHRERE FOTOS: welches gerade dran ist. Der Knopf daneben
+                // haelt auch alle folgenden auf (AppState.bilderSenden).
+                if (st.stapel case final s?) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                      t('fotos.stapel')
+                          .replaceFirst('{n}', '${s.nr}')
+                          .replaceFirst('{m}', '${s.zahl}'),
+                      key: const ValueKey('anhang-stapel'),
+                      style: mono(size: 9.5, color: p.dim)),
+                ],
                 const SizedBox(height: Masse.innen),
                 Row(children: [
                   // Der Balken nimmt, was neben dem Knopf bleibt — fest 200
@@ -489,7 +502,9 @@ extension _Anhaenge on _HomeState {
                     tooltip: t('attachCancel'),
                     visualDensity: VisualDensity.compact,
                     onPressed: st.brichAnhangAb,
-                    icon: Text('×', style: TextStyle(color: p.muted, fontSize: 16)),
+                    // Der Name kommt aus dem Tooltip.
+                    icon: ExcludeSemantics(
+                        child: Text('×', style: TextStyle(color: p.muted, fontSize: 16))),
                   ),
                 ]),
               ],

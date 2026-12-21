@@ -88,8 +88,58 @@ _appendToChat(msg);
 - Display `sn.groups` (**12 groups of 5 digits**) and render `sn.qrPayload` as a QR.
 - After the user compares in person → `await core.setVerified(contactId, true)`.
   `Contact.verified` reflects the result.
+- **Since Dec 2026:** the QR has the fixed format
+  `bitdm-pruef:1:<base64 own public key>:<base64 peer public key>`
+  (`SafetyNumber.pruefQr`, `istPruefQr`, `passtZuQr`). The match compares the
+  keys themselves, crosswise; one's own mirror image (a screenshot, one's own
+  second device) deliberately does not match. Nothing secret is in it.
+- There is **no "safety number changed" warning**, and the UI must not invent
+  one: the address *is* the key, so a contact's number can never change. A
+  different key is a different address, i.e. a new, unverified contact.
+  `verified` stays on this device; the peer is not told.
 
-## 8. Shutdown
+## 8. Blocking (added 2026-12-20, winget policy 2.12)
+- `blockiere(address)` removes contact, history, attachments and outbox on
+  this device **without** a decline (that is "decline and block"). The
+  Signal session stays, so shared groups keep working. Own address and invalid
+  addresses are rejected. `hebeBlockierungAuf(address)` undoes it,
+  `getBlockierte()` lists `BlockierteAdresse`.
+- Effect, only on this device: envelopes from a blocked address are dropped
+  before decryption, before the device list, without storing anything. No
+  request, no `incomingMessages` or `contactEvents` event, no notification and
+  no receipt to the sender. Only the own relay gets its acknowledgement so the
+  row disappears there. Neither the relay, the peer nor the own other devices
+  learn about it.
+- Shared group: the member stays a member. Group state (name, members, leave),
+  device lists and group receipts are still accepted; their new group
+  messages, reactions, votes and pins are dropped. Own group messages still go
+  to them.
+- `addContact(address)` lifts a block — otherwise the acceptance of one's own
+  request would be dropped silently.
+- The list is a `meta` entry (`blockiert`) in the encrypted database and is
+  **not** in the backup.
+
+## 9. Nicknames, group hints, members who left (added Dec 2026)
+- `setzeSpitzname(contactId, name)` writes `contacts.display_name` only:
+  nothing goes to the outbox, the mirror or the near-field link. Groups and
+  unknown ids throw `UnknownContactException`; `null` or empty deletes.
+  `Spitzname.bereinigt` trims, strips control and direction characters and
+  cuts to 40 code points. The UI shows `kontaktTitel(id)` with the short ID
+  next to it; mentions and notifications stay without names.
+- `getGruppenHinweise(groupId)` returns the grey lines (`GruppenHinweis`,
+  `GruppenHinweisArt`: added, left, removed, renamed, "no longer in the
+  group"). They are derived on this device by comparing group states; the
+  protocol is unchanged. Stored in `meta` (`gruppen_hinweise:<id>`), at most
+  200 per group, following the chat's expiry, not in the backup.
+- `getAusgetretene()` maps group id → addresses that left on their own
+  (`meta` `gruppen_ausgetreten`, never on the wire). Only the admin's list is
+  reliably complete, so only the admin sees it.
+- `sendMessage(..., weitergeleitet: true)` and `sendeAnhang(...,
+  weitergeleitet: true)` set the payload field `w` = 1 ("forwarded"), without
+  sender, id or time of the original. What may be forwarded is decided in one
+  place, `lib/core/weiterleitung.dart`.
+
+## 10. Shutdown
 - `await core.dispose()` — closes every stream; the instance is unusable after.
 
 ## Threading / isolates
@@ -126,4 +176,9 @@ _appendToChat(msg);
 | `markRead(id)`                     | `Future<void>`                |
 | `getSafetyNumber(id)`              | `Future<SafetyNumber>`        |
 | `setVerified(id,bool)`             | `Future<void>`                |
+| `blockiere(a)` / `hebeBlockierungAuf(a)` | `Future<void>`          |
+| `getBlockierte()`                  | `Future<List<BlockierteAdresse>>` |
+| `setzeSpitzname(id,name?)`         | `Future<void>`                |
+| `getGruppenHinweise(groupId)`      | `Future<List<GruppenHinweis>>` |
+| `getAusgetretene()`                | `Future<Map<String, List<String>>>` |
 | `dispose()`                        | `Future<void>`                |

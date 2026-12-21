@@ -79,6 +79,24 @@ void main() {
       expect(p.entschluesseln, isFalse);
     }, timeout: const Timeout(Duration(minutes: 2)));
 
+    test('Schriftgroesse und hoher Kontrast kommen nach dem Neustart zurueck',
+        () async {
+      final a = nutzer('alice');
+      addTearDown(a.aufraeumen);
+      await a.starten();
+      await a.core.createIdentity();
+      final vorher = await a.core.getPreferences();
+      expect(vorher.schriftGroesse, 'normal');
+      expect(vorher.hoherKontrast, isFalse);
+
+      await a.core.setPreferences(
+          vorher.copyWith(schriftGroesse: 'sehrgross', hoherKontrast: true));
+      await a.neustart();
+      final p = await a.core.getPreferences();
+      expect(p.schriftGroesse, 'sehrgross');
+      expect(p.hoherKontrast, isTrue);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
     test('ohne Zutun sind Lesebestaetigungen an und nichts verfaellt',
         () async {
       final a = nutzer('alice');
