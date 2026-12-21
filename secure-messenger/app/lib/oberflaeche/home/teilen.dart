@@ -14,11 +14,15 @@ part of '../home.dart';
 extension _Teilen on _HomeState {
   /// Ob gerade nach dem Chat gefragt wird.
   ///
-  /// Nur auf den Reitern und im Chat: mitten im Anlegen, auf den zwoelf
-  /// Woertern oder im Wiederherstellen waere die Frage ein Weg, sich aus
-  /// einem Ablauf herauszutippen, der nur einmal kommt. Das Geteilte wartet
-  /// dann, bis man dort angekommen ist. Waehrend Bilder hinausgehen ebenfalls
-  /// nicht (siehe [TeilenAblauf.ordneZu]).
+  /// Auf den Reitern, im Chat und auf "Kontakt hinzufuegen": mitten im
+  /// Anlegen, auf den zwoelf Woertern oder im Wiederherstellen waere die
+  /// Frage ein Weg, sich aus einem Ablauf herauszutippen, der nur einmal
+  /// kommt. Das Geteilte wartet dann, bis man dort angekommen ist. Waehrend
+  /// Bilder hinausgehen ebenfalls nicht (siehe [TeilenAblauf.ordneZu]).
+  ///
+  /// "KONTAKT HINZUFUEGEN" GEHOERT DAZU: Bis zur Android-Probe vom 21.12.2026
+  /// fehlte es. Wer dort zuletzt war (etwa ueber einen Einladungslink) und
+  /// dann etwas teilte, sah BitDM nach vorn kommen, und nichts geschah.
   bool get _teilenSichtbar =>
       _teilen.wartend != null &&
       !_teilen.sendet &&
@@ -26,7 +30,7 @@ extension _Teilen on _HomeState {
       st.hatIdentitaet &&
       !st.gesperrt &&
       enroll == null &&
-      (reiter.contains(screen) || screen == 'chat');
+      (reiter.contains(screen) || screen == 'chat' || screen == 'add');
 
   /// Wohin geteilt werden kann: aktive Gruppen, dann Kontakte (auch die
   /// Notizen). Angeheftete jeweils zuerst, wie in der Chatliste.

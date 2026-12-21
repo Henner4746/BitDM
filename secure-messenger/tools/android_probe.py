@@ -12,7 +12,8 @@ GEPRUEFT WIRD
   2. Einrichten bis zur eigenen ID; danach oeffnet sich "Add contact" von
      selbst mit der ID aus dem Link, und NICHTS wird von allein gesendet.
   3. https-Link in die laufende App: dieselbe Activity, derselbe Prozess.
-  4. Geteilter Text und geteiltes Bild: die Auswahl bzw. der Hinweis kommt.
+  4. Geteilter Text; ein Bild ohne Leseerlaubnis; ein Bildschirmfoto ueber
+     den Teilen-Knopf von Android: die Auswahl bzw. ein Hinweis kommt.
   5. Kein Absturz im Protokoll.
 
 WELCHER SERVER: nur ein Relay auf diesem Rechner (server/tools/testaufbau.py),
@@ -213,7 +214,8 @@ def main() -> int:
     pruefe("geteilter Text: Auswahl oder ehrlicher Hinweis", n is not None, texte())
     pruefe("nach dem Teilen nur eine MainActivity", activities() == 1, str(activities()))
 
-    # 5. Bild teilen.
+    # 5. Bild ohne Leseerlaubnis: BitDM muss etwas sagen statt zu schweigen.
+    # (`am start` gibt fuer EXTRA_STREAM keine Erlaubnis mit, echte Apps schon.)
     png = aus / "probe.png"
     png.write_bytes(bytes.fromhex(
         "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
@@ -231,13 +233,39 @@ def main() -> int:
         time.sleep(1)
         intent("-a", "android.intent.action.SEND", "-t", "image/png",
                "--eu", "android.intent.extra.STREAM",
-               f"content://media/external/images/media/{m.group(1)}",
-               "--grant-read-uri-permission", "-p", PAKET)
-        n = warte(r"share with|you have no chat yet|1 picture", 30)
-        bild("bild-geteilt")
-        pruefe("geteiltes Bild kommt an", n is not None, texte())
+               f"content://media/external/images/media/{m.group(1)}", "-p", PAKET)
+        n = warte(r"nothing arrived|could not be taken over|1 picture", 30)
+        bild("bild-ohne-erlaubnis")
+        pruefe("Bild ohne Leseerlaubnis: die App sagt es", n is not None, texte())
 
-    # 6. Abstuerze.
+    # 6. Der echte Weg: Bildschirmfoto -> "Teilen" von Android -> BitDM.
+    adb("shell", "input", "keyevent", "3")
+    time.sleep(2)
+    adb("shell", "input", "keyevent", "120")
+    n = warte(r"^share( screenshot)?$", 15)
+    bild("bildschirmfoto")
+    if n:
+        tippe(n)
+        time.sleep(3)
+        ziel = warte(r"^bitdm", 15)
+        if not ziel:
+            # Die Auswahl zeigt oben nur einige Apps: nach oben schieben.
+            adb("shell", "input", "swipe", "540", "1900", "540", "700", "400")
+            time.sleep(2)
+            ziel = warte(r"^bitdm", 15)
+        bild("auswahl-android")
+        if ziel:
+            tippe(ziel)
+            n = warte(r"share with|you have no chat yet|1 picture", 30)
+            bild("bild-geteilt")
+            pruefe("Bildschirmfoto ueber Android geteilt kommt an",
+                   n is not None and not finde(r"nothing arrived"), texte())
+        else:
+            pruefe("BitDM steht in der Teilen-Auswahl von Android", False, texte())
+    else:
+        pruefe("Android bot beim Bildschirmfoto kein Teilen an", False, texte())
+
+    # 7. Abstuerze.
     log = adb("logcat", "-d", still=True, timeout=120)
     (aus / "logcat.txt").write_text(log, encoding="utf-8")
     abst = [z for z in log.splitlines()
