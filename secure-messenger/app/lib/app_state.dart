@@ -49,6 +49,7 @@ import 'core/weiterleitung.dart';
 export 'core/weiterleitung.dart' show Weiterleitsperre;
 import 'core/net/netzweg.dart';
 import 'core/verbindungstest.dart';
+import 'core/crypto/address.dart';
 import 'core/crypto/bip39.dart';
 import 'core/wallet/adresse.dart';
 import 'core/wallet/esplora.dart';
@@ -2142,8 +2143,13 @@ class AppState extends ChangeNotifier {
   /// Die auf diesem Geraet blockierten Adressen (Einstellungen → Blockiert).
   List<BlockierteAdresse> blockierte = const [];
 
-  bool istBlockiert(String adresse) =>
-      blockierte.any((b) => b.adresse == adresse);
+  /// Ob [adresse] blockiert ist, gleich in welcher Schreibweise sie kommt
+  /// (mit Strichen, Leerzeichen oder gross geschrieben, wie aus dem Feld
+  /// "Kontakt hinzufuegen" oder einem Einladungslink).
+  bool istBlockiert(String adresse) {
+    final a = BitdmAddress.normalize(adresse);
+    return blockierte.any((b) => BitdmAddress.normalize(b.adresse) == a);
+  }
 
   Future<void> _ladeBlockierte() async {
     try {

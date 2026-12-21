@@ -3599,6 +3599,11 @@ class RealMessengerCore implements MessengerCore {
     // AUF. Sonst ginge die Anfrage hinaus, und die Zusage darauf verwuerfe
     // dieses Geraet still — ein Kontakt, der fuer immer auf "wartet" stuende,
     // ohne dass irgendwo ein Grund zu sehen waere.
+    //
+    // DIE OBERFLAECHE FRAGT VORHER (home/blockieren.dart,
+    // _darfBlockierteAnfragen): ein Einladungslink kann das Feld mit der ID
+    // eines Blockierten vorfuellen, und still aufgehoben haette ein Druck auf
+    // "Anfrage senden" die Sperre fuer ihn beendet.
     _chats!.hebeBlockierungAuf(adresse);
 
     final vorhanden = _chats!.kontakt(adresse);

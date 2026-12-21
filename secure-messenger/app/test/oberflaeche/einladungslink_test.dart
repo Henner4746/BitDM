@@ -231,6 +231,33 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  // Den Link kann die blockierte Person selbst geschickt haben. Bis
+  // 21.12.2026 hob "Anfrage senden" die Blockierung dann still auf.
+  testWidgets('BLOCKIERTE ID IM LINK: Hinweis, Rueckfrage, und Abbrechen laesst sie',
+      (tester) async {
+    st = mitIdentitaet();
+    await starte(tester);
+    await tester.runAsync(() => st.blockiere(neu));
+    await warte(tester);
+
+    eingang.nimmLink(einladungsAppLink(neu));
+    await warte(tester);
+
+    expect(feldMit(formatiert), findsOneWidget);
+    expect(find.text(en('blockieren.einladungBlockiert')), findsOneWidget);
+    expect(find.text(en('einladungslink_app.vorausgefuellt')), findsNothing);
+
+    await tester.tap(find.text(en('sendReq').toUpperCase()));
+    await warte(tester);
+    expect(find.byKey(const ValueKey('blockiert-hinzufuegen-frage')),
+        findsOneWidget);
+    await tester.tap(find.text(en('cancel')).last);
+    await warte(tester);
+
+    expect(st.istBlockiert(neu), isTrue);
+    expect(istKontakt(neu), isFalse, reason: 'abgebrochen und doch angefragt');
+  });
+
   testWidgets('KAPUTTER LINK: der Hinweis sagt es, bevor jemand sendet',
       (tester) async {
     st = mitIdentitaet();

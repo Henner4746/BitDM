@@ -67,13 +67,19 @@ extension _Einladungslink on _HomeState {
             return const SizedBox.shrink();
           }
           final gueltig = st.adresseGueltig(id);
+          // EINE BLOCKIERTE ID SAGT ES GLEICH HIER. Den Link kann die
+          // blockierte Person selbst geschickt haben; "Anfrage senden" fragt
+          // dann noch einmal nach (blockieren.dart, _darfBlockierteAnfragen).
+          final blockiert = gueltig && st.istBlockiert(id);
           return Padding(
             padding: const EdgeInsets.only(top: 12),
             child: _hinweisKasten(
-                t(gueltig
-                    ? 'einladungslink_app.vorausgefuellt'
-                    : 'einladungslink_app.linkKaputt'),
-                warnend: !gueltig),
+                t(!gueltig
+                    ? 'einladungslink_app.linkKaputt'
+                    : blockiert
+                        ? 'blockieren.einladungBlockiert'
+                        : 'einladungslink_app.vorausgefuellt'),
+                warnend: !gueltig || blockiert),
           );
         },
       );

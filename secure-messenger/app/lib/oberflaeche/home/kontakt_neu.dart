@@ -153,6 +153,9 @@ extension _KontaktNeu on _HomeState {
   Future<void> sendReq() async {
     final eingabe = _idAusFeld();
     if (eingabe.isEmpty) return;
+    // Eine blockierte ID: erst fragen. Das Hinzufuegen hebt die Blockierung
+    // auf (blockieren.dart, _darfBlockierteAnfragen).
+    if (!await _darfBlockierteAnfragen(eingabe)) return;
     final r = await st.kontaktHinzufuegen(eingabe);
     if (!mounted) return;
     // HATTE DIE GEGENSEITE SCHON ANGEFRAGT, war das ein Annehmen — und dann

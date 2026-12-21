@@ -78,6 +78,62 @@ extension _Blockieren on _HomeState {
         SnackBar(content: Text(t('blockieren.erledigt'))));
   }
 
+  /// Vor "Anfrage senden": ist die ID blockiert, erst fragen. true heisst
+  /// weitermachen (nicht blockiert, oder ausdruecklich bestaetigt).
+  ///
+  /// DER KERN HEBT DIE BLOCKIERUNG BEIM HINZUFUEGEN AUF (addContact), und bis
+  /// zum 21.12.2026 geschah das still. Ein Einladungslink fuellt das Feld vor,
+  /// und den kann auch die blockierte Person selbst schicken. Wer nur 56
+  /// Zeichen sieht, erkennt sie nicht wieder: Kontakt und Spitzname sind seit
+  /// dem Blockieren weg. Deshalb nennt die Frage den Namen von damals, wenn
+  /// es einen gab.
+  Future<bool> _darfBlockierteAnfragen(String eingabe) async {
+    // Beide Seiten in derselben Schreibweise: im Feld darf die ID mit
+    // Strichen, Leerzeichen oder in Grossbuchstaben stehen.
+    final adresse = BitdmAddress.normalize(eingabe);
+    final b = st.blockierte
+        .where((x) => BitdmAddress.normalize(x.adresse) == adresse)
+        .firstOrNull;
+    if (b == null) return true;
+    Widget absatz(String text) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(text, style: mono(size: 12.5, color: p.muted, height: 1.5)),
+        );
+    final name = b.name?.trim();
+    final ja = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('blockiert-hinzufuegen-frage'),
+        backgroundColor: p.surf,
+        title: Text(t('blockieren.hinzufuegenTitel'),
+            style: mono(size: 15, weight: FontWeight.w500, color: p.ink)),
+        content: SingleChildScrollView(
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                absatz(t('blockieren.hinzufuegenText')),
+                if (name != null && name.isNotEmpty)
+                  absatz(t('blockieren.hinzufuegenName').replaceAll('{name}', name)),
+              ]),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t('cancel'), style: mono(size: 12.5, color: p.muted)),
+          ),
+          TextButton(
+            key: const ValueKey('blockiert-hinzufuegen-bestaetigen'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t('blockieren.hinzufuegenTun'),
+                style: mono(size: 12.5, weight: FontWeight.w500, color: p.accLight)),
+          ),
+        ],
+      ),
+    );
+    return ja == true && mounted;
+  }
+
   Future<void> _hebeBlockierungAuf(String adresse) async {
     try {
       await st.hebeBlockierungAuf(adresse);

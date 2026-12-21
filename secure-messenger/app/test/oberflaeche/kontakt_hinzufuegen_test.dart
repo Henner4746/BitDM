@@ -138,6 +138,49 @@ void main() {
 
     expect(find.text(en('reqSentNote')), findsOneWidget);
     expect(find.text(en('reqWaitsNote')), findsNothing);
+    expect(find.byKey(const ValueKey('blockiert-hinzufuegen-frage')),
+        findsNothing, reason: 'nicht blockiert: keine Rueckfrage');
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  // EINE BLOCKIERTE ID HEBT DIE BLOCKIERUNG NICHT STILL AUF. Ein
+  // Einladungslink kann das Feld vorfuellen, auch einer, den die blockierte
+  // Person selbst geschickt hat; bis 21.12.2026 hob "Anfrage senden" die
+  // Blockierung dann ohne ein Wort auf.
+  testWidgets('BLOCKIERTE ID: erst die Frage, Abbrechen laesst die Blockierung',
+      (tester) async {
+    await zumHinzufuegen(tester);
+    await tester.runAsync(() async => st.blockiere(neu));
+    await tester.pump();
+    expect(st.istBlockiert(neu), isTrue);
+
+    // Mit Strichen und gross geschrieben: dieselbe ID.
+    final geschrieben = neu.toUpperCase().replaceAllMapped(
+        RegExp(r'.{4}'), (m) => '${m[0]}-');
+    await sendeAnfrage(tester, geschrieben);
+    expect(find.byKey(const ValueKey('blockiert-hinzufuegen-frage')),
+        findsOneWidget, reason: 'die Anfrage ging ohne Rueckfrage hinaus');
+    expect(find.text(textFuer('en', 'blockieren.hinzufuegenText')),
+        findsOneWidget);
+    await tester.tap(find.text(textFuer('en', 'cancel')).last);
+    await tester.runAsync(
+        () async => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(st.istBlockiert(neu), isTrue,
+        reason: 'Abbrechen hat die Blockierung aufgehoben');
+    expect(find.text(en('reqSentNote')), findsNothing);
+
+    // Jetzt wirklich: aufheben und senden.
+    await sendeAnfrage(tester, neu);
+    await tester.tap(
+        find.byKey(const ValueKey('blockiert-hinzufuegen-bestaetigen')));
+    await tester.runAsync(
+        () async => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(st.istBlockiert(neu), isFalse);
+    expect(find.text(en('reqSentNote')), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
   });
 }

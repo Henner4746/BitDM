@@ -32,6 +32,15 @@ const Map<String, Map<String, String>> texteBlockieren = {
     'blockieren.aufheben': 'Unblock',
     'blockieren.aufgehoben':
         'Unblocked. This address can write to you again. The old chat does not come back.',
+    // Kontakt hinzufuegen mit einer blockierten ID (eingetippt, eingefuegt
+    // oder aus einem Einladungslink): erst fragen, dann aufheben.
+    'blockieren.hinzufuegenTitel': 'You blocked this ID',
+    'blockieren.hinzufuegenText':
+        'If you send the request, you unblock this ID. It can then write to you again. The old chat does not come back.',
+    'blockieren.hinzufuegenName': 'When you blocked it, the contact was called "{name}".',
+    'blockieren.hinzufuegenTun': 'UNBLOCK AND SEND',
+    'blockieren.einladungBlockiert':
+        'You blocked this ID. Before a request goes out, BitDM asks whether you want to unblock it.',
   },
   'de': <String, String>{
     'blockieren.knopf': 'Blockieren',
@@ -58,5 +67,12 @@ const Map<String, Map<String, String>> texteBlockieren = {
     'blockieren.aufheben': 'Aufheben',
     'blockieren.aufgehoben':
         'Aufgehoben. Diese Adresse kann dir wieder schreiben. Der alte Chat kommt nicht zurück.',
+    'blockieren.hinzufuegenTitel': 'Diese ID hast du blockiert',
+    'blockieren.hinzufuegenText':
+        'Wenn du die Anfrage sendest, hebst du die Blockierung auf. Dann kann dir diese ID wieder schreiben. Der alte Chat kommt nicht zurück.',
+    'blockieren.hinzufuegenName': 'Beim Blockieren hieß der Kontakt „{name}“.',
+    'blockieren.hinzufuegenTun': 'AUFHEBEN UND SENDEN',
+    'blockieren.einladungBlockiert':
+        'Diese ID hast du blockiert. Bevor eine Anfrage hinausgeht, fragt BitDM, ob du die Blockierung aufheben willst.',
   },
 };
