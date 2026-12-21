@@ -54,7 +54,8 @@ class MainActivity : FlutterFragmentActivity() {
      */
     private val teilen by lazy { TeilenKanal(this) }
     private val usbKanal by lazy { UsbHidKanal(applicationContext) }
-    // Einladungslinks (bitdm://add/<ID>), siehe EinladungsKanal.kt.
+    // Einladungslinks (bitdm://add/<ID>), siehe EinladungsKanal.kt und
+    // EinladungEmpfang.kt.
     private val einladung = EinladungsKanal()
 
     /**
@@ -147,10 +148,12 @@ class MainActivity : FlutterFragmentActivity() {
     /**
      * Ein Einladungslink oder ein Teilen, waehrend die App schon laeuft
      * (launchMode singleTop: dieselbe Activity bekommt den neuen Intent;
-     * TeilenEmpfang startet mit SINGLE_TOP, also kommt die Absicht hier an
-     * und nicht in onCreate). Jeder Kanal nimmt nur seine eigene Absicht:
-     * der Einladungskanal ACTION_VIEW, der Teilenkanal die markierte
-     * MAIN-Absicht von TeilenEmpfang.
+     * EinladungEmpfang und TeilenEmpfang starten mit SINGLE_TOP, also kommt
+     * die Absicht hier an und nicht in onCreate). Jeder Kanal nimmt nur seine
+     * eigene Absicht: der Einladungskanal die MAIN-Absicht mit dem Link von
+     * EinladungEmpfang (oder ein ACTION_VIEW, falls jemand MainActivity
+     * direkt aufruft), der Teilenkanal die markierte MAIN-Absicht von
+     * TeilenEmpfang.
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

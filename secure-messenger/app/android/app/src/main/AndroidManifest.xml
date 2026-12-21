@@ -183,13 +183,38 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- ═══════════════════════════════════ EINLADUNGSLINKS (12/2026)
-                 Ein Link oeffnet "Kontakt hinzufuegen" mit der ID im Feld.
-                 Hinzugefuegt wird NIE von selbst, erst mit "Anfrage senden".
-                 Weitergereicht wird in EinladungsKanal.kt, gedeutet in
-                 lib/core/einladung.dart.
+            <!-- Flutters eigene Deep-Link-Weiche AUS. Sie ist seit Flutter
+                 3.27 an und schoebe jeden Link als Weg in den Navigator — den
+                 BitDM nicht benutzt (die Bildschirme wechseln ueber eine
+                 Variable). Ein unbekannter Weg endet dort in einem Fehler.
+                 Bleibt, obwohl die Einladungslinks seit 21.12.2026 bei
+                 EinladungEmpfang ankommen: MainActivity ist exportiert, und
+                 eine fremde App kann sie direkt mit einem Link aufrufen. -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false"/>
+        </activity>
+        <!-- ═══════════════════════════════════ EINLADUNGSLINKS (12/2026)
+             Ein Link oeffnet "Kontakt hinzufuegen" mit der ID im Feld.
+             Hinzugefuegt wird NIE von selbst, erst mit "Anfrage senden".
+             Gedeutet wird in lib/core/einladung.dart.
 
-                 bitdm://add/<ID>: das eigene Schema, oeffnet die App direkt. -->
+             EIGENE, UNSICHTBARE ACTIVITY und nicht MainActivity, aus demselben
+             Grund wie beim Teilen darunter: Mail-, SMS- und Messenger-Apps
+             oeffnen einen angetippten Link oft ohne NEW_TASK, und Android legt
+             das Ziel dann in deren Aufgabe an. Mit den Filtern an MainActivity
+             (bis 21.12.2026) entstuende dort eine zweite Flutter-Maschine neben
+             der laufenden. EinladungEmpfang reicht den Link nur an
+             MainActivity weiter und ist sofort wieder weg; siehe
+             EinladungEmpfang.kt und EinladungsKanal.kt. -->
+        <activity
+            android:name=".EinladungEmpfang"
+            android:exported="true"
+            android:taskAffinity=""
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <!-- bitdm://add/<ID>: das eigene Schema, oeffnet die App direkt. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -217,13 +242,6 @@
                 <data android:path="/add"/>
                 <data android:path="/add/"/>
             </intent-filter>
-            <!-- Flutters eigene Deep-Link-Weiche AUS. Sie ist seit Flutter
-                 3.27 an und schoebe jeden Link als Weg in den Navigator — den
-                 BitDM nicht benutzt (die Bildschirme wechseln ueber eine
-                 Variable). Ein unbekannter Weg endet dort in einem Fehler. -->
-            <meta-data
-                android:name="flutter_deeplinking_enabled"
-                android:value="false"/>
         </activity>
         <!-- Teilen AN BitDM: ein Text (etwa ein Link aus dem Browser), ein
              Bild oder mehrere Bilder aus der Galerie.
