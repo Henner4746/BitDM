@@ -8,12 +8,7 @@
 // stimmt ueberall.
 const Map<String, Map<String, String>> texteEinstieg = {
   'en': <String, String>{
-    // Vorabversion: einmal beim Einrichten, dauerhaft unter "Über BitDM".
-    'einstieg.vorabTitel': 'Pre-release',
-    'einstieg.vorabKurz':
-        "BitDM hasn't had an independent audit yet. If your safety depends on the encryption, use Signal until then.",
-    'einstieg.vorabLang':
-        "This is a pre-release. BitDM hasn't had an independent audit yet. If your safety depends on the encryption, for example as a journalist or under surveillance, use Signal until then.",
+    // "Über BitDM" am Ende der Einstellungen.
     'einstieg.mehrErfahren': 'Learn more',
     'einstieg.seiteFehlt':
         'The page could not be opened. You can find it at bitdm.net.',
@@ -51,11 +46,6 @@ const Map<String, Map<String, String>> texteEinstieg = {
     'einstieg.erinnerungNein': 'Not now',
   },
   'de': <String, String>{
-    'einstieg.vorabTitel': 'Vorabversion',
-    'einstieg.vorabKurz':
-        'BitDM ist noch nicht unabhängig geprüft. Hängt deine Sicherheit an der Verschlüsselung, nimm bis dahin Signal.',
-    'einstieg.vorabLang':
-        'Das ist eine Vorabversion. BitDM ist noch nicht unabhängig geprüft. Hängt deine Sicherheit an der Verschlüsselung, etwa als Journalistin oder unter Überwachung, nimm bis dahin Signal.',
     'einstieg.mehrErfahren': 'Mehr erfahren',
     'einstieg.seiteFehlt':
         'Die Seite ließ sich nicht öffnen. Du findest sie unter bitdm.net.',

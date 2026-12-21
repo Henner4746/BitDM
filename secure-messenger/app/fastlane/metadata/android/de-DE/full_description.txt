@@ -33,7 +33,4 @@ Push ist freiwillig und läuft über UnifiedPush (zum Beispiel ntfy), nie über 
 <b>Anti-Feature: gebundenes Netzwerk</b>
 Nachrichten laufen über den Relay relay.bitdm.net, den der Entwickler betreibt; Anhänge über dateien.bitdm.net. Der Relay ist freie Software (AGPL-3.0) und mit einem Befehl selbst aufgesetzt, aber die Serveradresse lässt sich derzeit nur beim Bauen der App ändern, nicht in der App. Alle Beteiligten brauchen denselben Relay; eine Föderation gibt es nicht.
 
-<b>Stand</b>
-Diese Software ist <b>nicht unabhängig geprüft</b> worden. Lies die bekannten Lücken im README, bevor du dich auf sie verlässt.
-
 Quellcode, Relay und Dokumentation: https://github.com/Henner4746/BitDM

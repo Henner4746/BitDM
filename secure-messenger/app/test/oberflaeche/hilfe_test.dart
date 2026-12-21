@@ -152,11 +152,11 @@ void main() {
       }
     });
 
-    test('die Grenzen sind ehrlich: keine Anrufe, kein Audit', () {
+    test('die Grenzen sind ehrlich: keine Anrufe, kein alter Verlauf', () {
       expect(textFuer('de', 'hilfe.grenzen.antwort'), contains('anrufe'));
-      expect(textFuer('de', 'hilfe.grenzen.antwort'), contains('unabhängig'));
+      expect(textFuer('de', 'hilfe.grenzen.antwort'), contains('Verlauf'));
       expect(textFuer('en', 'hilfe.grenzen.antwort'), contains('calls'));
-      expect(textFuer('en', 'hilfe.grenzen.antwort'), contains('audited'));
+      expect(textFuer('en', 'hilfe.grenzen.antwort'), contains('history'));
     });
 
     test('echte Umlaute, kein Zeichensalat', () {

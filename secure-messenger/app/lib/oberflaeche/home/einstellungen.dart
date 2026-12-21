@@ -502,8 +502,8 @@ extension _Einstellungen on _HomeState {
             ),
           ),
         )),
-        // UEBER BITDM, ganz unten: Version und der Hinweis auf die
-        // Vorabversion (identitaet.dart).
+        // UEBER BITDM, ganz unten: Version, Webseite, Nutzungsregeln
+        // (identitaet.dart).
         const SizedBox(height: 22),
         ueberBitdmBlock(),
       ]),

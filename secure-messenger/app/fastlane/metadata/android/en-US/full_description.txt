@@ -33,7 +33,4 @@ Push is optional and goes through UnifiedPush (for example ntfy), never Google. 
 <b>Anti-feature: tethered network</b>
 Messages travel through the relay at relay.bitdm.net, run by the developer; attachments use dateien.bitdm.net. The relay is free software (AGPL-3.0) and one command sets up your own, but the server address can currently only be changed when building the app, not in the app itself. All participants need the same relay; there is no federation.
 
-<b>Status</b>
-This software has <b>not been independently audited</b>. Read the known gaps in the README before relying on it.
-
 Source code, relay and documentation: https://github.com/Henner4746/BitDM
