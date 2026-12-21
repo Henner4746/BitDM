@@ -1646,8 +1646,18 @@ class ChatRepository {
   ///
   /// `INSERT OR IGNORE` ueberall: was schon hier ist, ist neuer als die
   /// Sicherung oder dasselbe. Rueckgabe: wie viele Nachrichten dazukamen.
+  ///
+  /// BLOCKIERTE BLEIBEN DRAUSSEN: ihr Kontakt, der Verlauf mit ihnen, ihre
+  /// Reaktionen, Stimmen und Anhaenge darin. Blockieren hat das alles
+  /// geloescht ([entferneKontakt]); eine aeltere Sicherung brachte es bis
+  /// 21.12.2026 als aktiven Chat zurueck, waehrend die Blockierung blieb.
+  /// Man konnte ihm schreiben, und alles von ihm verwarf das Geraet still.
+  /// Die Blockierung gilt weiter, wie sie eingestellt ist; aufheben geht in
+  /// den Einstellungen. Gruppen bleiben, wie beim Blockieren selbst.
   int spieleSicherungEin(Map<String, Object?> inhalt) {
     var neu = 0;
+    final blockiert = {for (final b in blockierte()) b.adresse};
+    bool draussen(Object? adresse) => blockiert.contains(adresse);
     List<Map<String, Object?>> liste(String k) =>
         ((inhalt[k] as List?) ?? const [])
             .map((e) => (e as Map).cast<String, Object?>())
@@ -1662,6 +1672,7 @@ class ChatRepository {
 
     db.transaction((raw) {
       for (final z in liste('kontakte')) {
+        if (draussen(z['address'])) continue;
         einfuegen(raw, 'contacts', _kontaktSpalten, z);
         // DER SPITZNAME FUELLT NUR EINE LUECKE. Steht hier schon einer, ist
         // er neuer als die Sicherung — dieselbe Regel wie `INSERT OR IGNORE`.
@@ -1677,6 +1688,7 @@ class ChatRepository {
         }
       }
       for (final z in liste('nachrichten')) {
+        if (draussen(z['chat_id'])) continue;
         // EINE EIGENE, DIE NIE HINAUSGING, BLEIBT LIEGEN — als gescheitert,
         // nicht als unterwegs. Sonst schickte ein frisch eingerichtetes
         // Telefon Nachrichten los, die jemand vor Wochen getippt und
@@ -1710,14 +1722,17 @@ class ChatRepository {
         neu += raw.updatedRows;
       }
       for (final z in liste('reaktionen')) {
+        if (draussen(z['chat_id'])) continue;
         einfuegen(raw, 'reaktionen',
             ['chat_id', 'message_id', 'von', 'zeichen', 'at'], z);
       }
       for (final z in liste('stimmen')) {
+        if (draussen(z['chat_id'])) continue;
         einfuegen(raw, 'stimmen',
             ['chat_id', 'umfrage_id', 'von', 'auswahl', 'at'], z);
       }
       for (final z in liste('anhaenge')) {
+        if (draussen(z['chat_id'])) continue;
         einfuegen(
             raw,
             'anhaenge',

@@ -117,4 +117,43 @@ void main() {
     expect(chats.istBlockiert(anna), isTrue);
     expect(chats.blockierte(), hasLength(1));
   });
+
+  // EINE AELTERE SICHERUNG HOLT KEINEN BLOCKIERTEN ZURUECK. Bis 21.12.2026
+  // stand er danach als aktiver Chat in der Liste, mit Verlauf, waehrend das
+  // Geraet alles von ihm still verwarf, und zugleich unter "Blockiert".
+  test('EINSPIELEN LAESST BLOCKIERTE SAMT VERLAUF DRAUSSEN', () {
+    const ich = 'ichichichichichichichichichichichichichichichichichichic';
+    void lege(String chat, String id) => chats.speichereEigene(Message(
+          id: id,
+          chatId: chat,
+          senderId: ich,
+          text: 'an $chat',
+          isMine: true,
+          timestamp: t0,
+        ));
+    chats.speichereKontakt(Contact(
+        id: anna, addedAt: t0, state: ContactState.active, displayName: 'Anna'));
+    chats.speichereKontakt(
+        Contact(id: bert, addedAt: t0, state: ContactState.active));
+    lege(anna, 'a1');
+    lege(bert, 'b1');
+    final sicherung = chats.sicherungsInhalt();
+
+    // Blockieren wie im Kern: erst in die Liste, dann der Kontakt weg.
+    chats.blockiere(BlockierteAdresse(adresse: anna, seit: t0, name: 'Anna'));
+    chats.entferneKontakt(anna);
+    chats.entferneKontakt(bert);
+
+    final neu = chats.spieleSicherungEin(sicherung);
+
+    expect(chats.kontakt(anna), isNull,
+        reason: 'der blockierte Kontakt ist wieder da');
+    expect(chats.verlauf(anna), isEmpty,
+        reason: 'der Verlauf mit dem Blockierten ist wieder da');
+    expect(chats.istBlockiert(anna), isTrue,
+        reason: 'die Blockierung gilt weiter, wie eingestellt');
+    expect(chats.kontakt(bert), isNotNull, reason: 'der Rest kommt zurueck');
+    expect(chats.verlauf(bert).map((m) => m.id), ['b1']);
+    expect(neu, 1, reason: 'nur die Nachricht an Bert zaehlt');
+  });
 }
