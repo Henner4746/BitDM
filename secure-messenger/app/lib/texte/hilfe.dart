@@ -54,13 +54,14 @@ const Map<String, Map<String, String>> texteHilfe = {
         'To add someone: in the chat list tap + at the top, then scan their QR '
         'code or paste their ID or invite link (on the PC and in the browser: "Open QR image"), '
         'and send the request. Nothing is added before you do. The safest way to '
-        'swap IDs is in person or by QR code. The chat opens as soon as the '
-        'other person accepts.',
+        'swap IDs is in person or by QR code. As soon as the other person '
+        'accepts, the chat is in your chat list and you can write.',
 
     'hilfe.wartet.frage': 'Why is my request waiting?',
     'hilfe.wartet.antwort':
-        'The chat only opens once the other person accepts your request. '
-        'Until then it stays in your chat list. They only see it when their '
+        'You can only write once the other person accepts your request. '
+        'Until then it stays in your chat list as "Pending"; after that the '
+        'chat is there. They only see it when their '
         'BitDM reaches the relay: if they do not receive in the background, '
         'that is when they open the app. The relay keeps messages for up to '
         '14 days.\n\n'
@@ -219,14 +220,15 @@ const Map<String, Map<String, String>> texteHilfe = {
         'Einladungslink ein (am PC und im Browser: „QR-Bild öffnen“) und sendest die '
         'Anfrage. Vorher wird niemand hinzugefügt. Am sichersten tauscht ihr '
         'die ID persönlich oder per '
-        'QR-Code aus. Der Chat öffnet sich, sobald die andere Person '
-        'annimmt.',
+        'QR-Code aus. Sobald die andere Person annimmt, steht der Chat in '
+        'deiner Chatliste und ihr könnt schreiben.',
 
     'hilfe.wartet.frage': 'Warum wartet meine Anfrage?',
     'hilfe.wartet.antwort':
-        'Der Chat öffnet sich erst, wenn die andere Person deine Anfrage '
-        'annimmt. Bis dahin bleibt sie in deiner Chatliste stehen. Sie sieht '
-        'sie erst, wenn ihr BitDM den Relay erreicht: empfängt sie nicht im '
+        'Schreiben könnt ihr erst, wenn die andere Person deine Anfrage '
+        'annimmt. Bis dahin steht die Anfrage als „Ausstehend“ in deiner '
+        'Chatliste, danach ist dort der Chat. Die andere Person sieht die '
+        'Anfrage erst, wenn ihr BitDM den Relay erreicht: empfängt sie nicht im '
         'Hintergrund, ist das erst beim Öffnen der App. Der Relay hält '
         'Nachrichten bis zu 14 Tage.\n\n'
         'Prüf außerdem: Stimmt die ID Zeichen für Zeichen (per QR-Code ist es '

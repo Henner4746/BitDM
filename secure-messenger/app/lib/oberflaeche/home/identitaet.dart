@@ -21,17 +21,42 @@ extension _Identitaet on _HomeState {
   /// nicht: die Phrase ist der EINZIGE Weg zurueck, wenn das Telefon weg ist,
   /// und wer sie nie zu sehen bekommt, verliert seine Identitaet beim ersten
   /// kaputten Bildschirm. Deshalb liegt jetzt ein Schritt dazwischen.
+  ///
+  /// EIN DOPPELKLICK LEGT EINMAL AN. Gefragt wird, ob [screen] noch
+  /// 'onboard' ist, und nicht, ob gerade etwas laeuft: im Browser rechnet das
+  /// Anlegen auf demselben Faden, der auch zeichnet. Der zweite Klick kommt
+  /// dann oft erst an, wenn die Identitaet schon FERTIG ist, trifft aber noch
+  /// den alten Knopf. Bis 21.12.2026 setzte er den Bildschirm zurueck auf
+  /// "wird angelegt", der Kern warf ("es gibt bereits eine Identitaet"), und
+  /// dabei blieb es.
   Future<void> doCreate() async {
+    if (screen != 'onboard') return;
     _probe?.vergiss();
     setState(() {
       screen = 'creating';
+      _anlegenGescheitert = false;
       wiped = false;
       woerterKopiert = false;
       _probe = null;
       _probeFalsch = false;
       _probeGeschafft = false;
     });
-    await st.identitaetAnlegen();
+    try {
+      await st.identitaetAnlegen();
+    } on Object {
+      // STEHEN DIE WOERTER SCHON DA, gibt es die Identitaet, und es scheiterte
+      // nur etwas danach: dann muss man sie sehen. Sonst zurueck an den
+      // Anfang, von dort geht es noch einmal — der Kern laesst nach einem
+      // Fehlschlag nichts liegen (RealMessengerCore._nimmZurueck).
+      if (st.frischePhrase == null) {
+        if (!mounted) return;
+        setState(() {
+          screen = 'onboard';
+          _anlegenGescheitert = true;
+        });
+        return;
+      }
+    }
     if (!mounted) return;
     setState(() => screen = 'phrase');
   }
@@ -292,6 +317,10 @@ extension _Identitaet on _HomeState {
                       decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
                       child: Text(t('wiped'), style: mono(size: 12, color: p.tintInk)),
                     ),
+                  ],
+                  if (_anlegenGescheitert) ...[
+                    const SizedBox(height: 12),
+                    _hinweisKasten(t('createFailed')),
                   ],
                   const SizedBox(height: 20),
                   _knopfBreite(outlineBtn(t('create'), doCreate, padding: const EdgeInsets.all(15), fontSize: 13)),

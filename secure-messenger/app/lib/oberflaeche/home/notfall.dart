@@ -232,9 +232,21 @@ extension _Notfall on _HomeState {
   /// einem Entwurf war das folgenlos; jetzt liegen echte Nachrichten und eine
   /// echte Identitaet dahinter, und ein Knopf, der "alles geloescht" behauptet
   /// und es nicht tut, waere in dieser App der schlimmste denkbare Fehler.
+  ///
+  /// BRICHT ES AB, geht die Rueckfrage wieder auf und sagt es — von dort geht
+  /// es noch einmal. Bis 21.12.2026 blieb die Ansicht dann bei "Identität wird
+  /// angelegt" stehen, ohne ein Wort. Der zweite Klick eines Doppelklicks
+  /// findet [panic] schon geschlossen und tut nichts.
   Future<void> doWipe() async {
-    setState(() { panic = false; screen = 'creating'; });
-    await st.allesLoeschen();
+    if (!panic) return;
+    setState(() { panic = false; _loeschenGescheitert = false; screen = 'creating'; });
+    try {
+      await st.allesLoeschen();
+    } on Object {
+      if (!mounted) return;
+      setState(() { panic = true; _loeschenGescheitert = true; screen = 'set'; });
+      return;
+    }
     if (!mounted) return;
     setState(() {
       final l = lang;
@@ -337,6 +349,10 @@ extension _Notfall on _HomeState {
           h2(t('panicTitle'), size: 20),
           const SizedBox(height: 11),
           Text(t('panicBody'), style: mono(size: 12.5, color: p.muted, height: 1.5)),
+          if (_loeschenGescheitert) ...[
+            const SizedBox(height: 11),
+            _hinweisKasten(t('wipeFailed')),
+          ],
           const SizedBox(height: 16),
           Row(children: [
             Expanded(child: outlineBtn(t('cancel'), () => setState(() => panic = false), accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400)),

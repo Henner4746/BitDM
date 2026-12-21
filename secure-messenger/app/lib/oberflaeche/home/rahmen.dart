@@ -247,11 +247,13 @@ extension _Rahmen on _HomeState {
     );
   }
 
+  /// "Noch keine Chats" nur, wenn es keine gibt. Bis 21.12.2026 stand der
+  /// Satz hier immer, auch neben einer Liste mit ungelesenen Nachrichten.
   Widget _nichtsGewaehlt() => Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Text(
-            t('noChats'),
+            t(contacts.isEmpty && st.gruppen.isEmpty ? 'noChats' : 'chooseChat'),
             textAlign: TextAlign.center,
             style: mono(size: 12, color: p.dim, height: 1.6),
           ),

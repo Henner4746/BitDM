@@ -143,6 +143,98 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  group('DIE KARTE FOLGT DER ANFRAGE', () {
+    final ausstehend = find.text(en('pending').toUpperCase());
+    final chatOeffnen = find.text(textFuer('en', 'openChat').toUpperCase());
+
+    /// Der Uebungskern nimmt nach 1,2 s von selbst an.
+    Future<void> gegenseiteNimmtAn(WidgetTester tester) async {
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(st.aktiveKontakte.map((k) => k.id), contains(neu),
+          reason: 'die Voraussetzung stimmt nicht: noch nicht angenommen');
+    }
+
+    // Zweiertest der Web-Fassung am 21.12.2026: angenommen, die erste
+    // Nachricht war schon da, und hier stand weiter "Ausstehend".
+    testWidgets('ANGENOMMEN: "Ausstehend" geht weg, "Chat öffnen" fuehrt hinein',
+        (tester) async {
+      await zumHinzufuegen(tester);
+      await sendeAnfrage(tester, neu);
+      expect(ausstehend, findsOneWidget);
+      expect(chatOeffnen, findsNothing,
+          reason: 'vor der Annahme gibt es keinen Chat');
+
+      await gegenseiteNimmtAn(tester);
+
+      expect(ausstehend, findsNothing,
+          reason: 'die Karte sagt weiter "Ausstehend", obwohl angenommen ist');
+      expect(find.text(en('reqSentNote')), findsNothing);
+      expect(find.text(en('reqAccepted').toUpperCase()), findsOneWidget);
+      expect(find.text(en('reqAcceptedNote')), findsOneWidget);
+
+      await tester.tap(chatOeffnen);
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(en('sendReq').toUpperCase()), findsNothing,
+          reason: 'der Knopf fuehrt nicht in den Chat');
+      expect(st.offeneUnterhaltung, neu);
+    });
+
+    testWidgets('ABGELEHNT: dann steht nichts mehr aus', (tester) async {
+      await zumHinzufuegen(tester);
+      await sendeAnfrage(tester, neu);
+      expect(ausstehend, findsOneWidget);
+      await tester.runAsync(() => st.core.declineRequest(neu));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(ausstehend, findsNothing);
+      expect(find.text(en('reqSentNote')), findsNothing);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('AUF EINEM KLEINEN TELEFON MIT TASTATUR ist "Chat öffnen" '
+        'zu erreichen', (tester) async {
+      await zumHinzufuegen(tester);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 270);
+      addTearDown(tester.view.reset);
+      await tester.pump(const Duration(milliseconds: 400));
+      await sendeAnfrage(tester, neu);
+      await gegenseiteNimmtAn(tester);
+
+      await tester.ensureVisible(chatOeffnen);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(chatOeffnen);
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(st.offeneUnterhaltung, neu);
+    });
+  });
+
+  test('KEIN TEXT VERSPRICHT, dass der Chat von selbst aufgeht', () {
+    // Bis 21.12.2026 stand das an fuenf Stellen, und es stimmte nie.
+    for (final (sprache, falsch) in [
+      ('de', RegExp('Chat öffnet sich')),
+      ('en', RegExp('chat (only )?opens', caseSensitive: false)),
+    ]) {
+      for (final k in const [
+        'reqSentNote',
+        'reqWaitsNote',
+        'hilfe.finden.antwort',
+        'hilfe.wartet.antwort',
+        'leere_chatliste.schritt3_text',
+      ]) {
+        final text = textFuer(sprache, k);
+        expect(text, isNot(k), reason: '$k fehlt in "$sprache"');
+        expect(text, isNot(contains(falsch)), reason: '$sprache: $k');
+      }
+    }
+  });
+
   // EINE BLOCKIERTE ID HEBT DIE BLOCKIERUNG NICHT STILL AUF. Ein
   // Einladungslink kann das Feld vorfuellen, auch einer, den die blockierte
   // Person selbst geschickt hat; bis 21.12.2026 hob "Anfrage senden" die
