@@ -134,12 +134,19 @@ extension _KontaktNeu on _HomeState {
     return qrAusBildDatei(bytes);
   }
 
-  /// Was im Feld steht, als ID zum Senden.
+  /// Was im Feld steht, als ID zum Senden — oder '' fuer "noch nicht senden".
   ///
   /// Am PC fuegt man mit Strg+V direkt ins Feld ein, an "Einfügen" vorbei —
   /// steht dort ein Einladungslink oder ein ganzer Einladungstext, wird die
-  /// ID daraus genommen und das Feld zeigt sie, damit sichtbar ist, an wen
-  /// die Anfrage geht. Eine blosse ID geht genau wie bisher hinaus.
+  /// ID daraus genommen und das Feld zeigt sie. Eine blosse ID geht genau wie
+  /// bisher hinaus.
+  ///
+  /// EINE AUS TEXT GEZOGENE ID GEHT NICHT IM SELBEN DRUCK HINAUS. Bis
+  /// 21.12.2026 ging die Anfrage sofort an die erste gueltige ID im Text —
+  /// sichtbar wurde sie erst danach, und bei mehreren IDs war es nicht
+  /// unbedingt die gemeinte. Jetzt steht sie zuerst im Feld, und gesendet
+  /// wird mit dem naechsten Druck auf "Anfrage senden", wie bei "Einfügen"
+  /// (id_finden.dart: ein Fund fuellt nur das Feld).
   String _idAusFeld() {
     final roh = addCtl.text;
     final blank = roh.replaceAll(RegExp(r'[\s\-]'), '');
@@ -147,7 +154,8 @@ extension _KontaktNeu on _HomeState {
     final id = findeId(roh, gueltig: st.adresseGueltig);
     if (id == null) return blank; // der Kern meldet "ungueltig", wie bisher
     addCtl.text = adresseFormatiert(id);
-    return id;
+    _qrHinweis('qr_am_pc.idAusText');
+    return '';
   }
 
   Future<void> sendReq() async {

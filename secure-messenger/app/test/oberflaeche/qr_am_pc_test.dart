@@ -8,7 +8,8 @@
 // Hier geprueft:
 //   * "Einfügen" holt die ID aus einem Link oder einer ganzen Einladung und
 //     sagt, wenn in der Zwischenablage keine ist;
-//   * ein Link, der direkt ins Feld kam (Strg+V), geht als ID hinaus;
+//   * ein Link, der direkt ins Feld kam (Strg+V), wird erst zur ID im Feld
+//     und geht erst beim naechsten "Anfrage senden" hinaus;
 //   * "QR-Bild öffnen" gibt es am PC (und nicht dort, wo der Scanner ist oder
 //     keine Dateiwahl), liest ein echtes PNG ueber die Dateiwahl und gibt den
 //     Zugang zur Datei immer zurueck.
@@ -210,21 +211,29 @@ void main() {
       await ausklingen(tester);
     });
 
-    testWidgets('EIN LINK DIREKT IM FELD (Strg+V) geht als ID hinaus',
-        (tester) async {
+    testWidgets('EIN LINK DIREKT IM FELD (Strg+V): erst die ID zeigen, '
+        'gesendet wird beim zweiten Druck', (tester) async {
       await zumHinzufuegen(tester);
       await tester.enterText(
           find.byWidgetPredicate((w) => w is TextField && w.maxLines == 3).last,
-          einladungsLink(neu));
+          'Schreib mir: ${einladungsLink(neu)}');
       await tester.pump();
       await tester.tap(textEgalWie(en('sendReq')));
       await warte(tester);
 
       expect(find.text(en('badAddress')), findsNothing);
-      expect(find.text(en('reqSentNote')), findsOneWidget);
       expect(feld(tester), adresseFormatiert(neu),
-          reason: 'das Feld zeigt, an wen die Anfrage ging');
-      expect(st.kontakte.map((k) => k.id), contains(neu));
+          reason: 'das Feld zeigt, an wen die Anfrage gehen wird');
+      expect(find.text(en('qr_am_pc.idAusText')), findsOneWidget);
+      expect(find.text(en('reqSentNote')), findsNothing,
+          reason: 'bis 21.12.2026 ging die Anfrage schon im ersten Druck');
+      expect(st.kontakte.map((k) => k.id.toLowerCase()), isNot(contains(neu)));
+      await ausklingen(tester);
+
+      await tester.tap(textEgalWie(en('sendReq')));
+      await warte(tester);
+      expect(find.text(en('reqSentNote')), findsOneWidget);
+      expect(st.kontakte.map((k) => k.id.toLowerCase()), contains(neu));
       await ausklingen(tester);
     });
   });
