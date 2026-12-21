@@ -29,7 +29,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          submodules: recursive
 
       - name: KVM fuer den Emulator freigeben
         run: |
@@ -46,6 +45,14 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # Wie in ci.yml/linux.yml: das Submodul .flutter kennt ohne Tags seine
+      # eigene Fassung nicht ("0.0.0-unknown"), pub bricht dann ab.
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.44.8'
+          channel: stable
+          cache: true
+
       - name: Relay-Umgebung
         run: |
           sudo apt-get update
@@ -55,14 +62,13 @@ jobs:
       - name: Release-APK fuer den Emulator bauen
         working-directory: secure-messenger/app
         run: |
-          export PATH="$PWD/.flutter/bin:$PATH"
           keytool -genkeypair -keystore "$RUNNER_TEMP/probe.jks" -alias probe \
             -storepass probeprobe -keypass probeprobe -keyalg RSA -keysize 2048 \
             -validity 30 -dname "CN=Probe"
           printf 'storeFile=%s\nstorePassword=probeprobe\nkeyAlias=probe\nkeyPassword=probeprobe\n' \
             "$RUNNER_TEMP/probe.jks" > android/key.properties
           flutter --version
-          flutter pub get
+          flutter pub get --enforce-lockfile
           flutter build apk --release --target-platform android-x64 \
             --dart-define=BITDM_RELAY=http://10.0.2.2:8611 \
             --dart-define=BITDM_LAGER=http://10.0.2.2:8612
