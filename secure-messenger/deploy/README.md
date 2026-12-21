@@ -186,10 +186,15 @@ Gemeldete Adressen (Meldungen kommen per Mail an kontakt@bitdm.net, siehe
 gesperrt“), auch nicht in einer schon offenen Verbindung: die endet beim
 naechsten Rahmen. Beide Pruefungen laufen erst nach dem Besitznachweis; wer nur
 die Adresse kennt, bekommt wie bisher 403/4403 und erfaehrt nichts von der
-Sperre. Nachrichten an die Adresse weist der Relay mit „Zustellung nicht
-moeglich“ ab, bewusst ohne das Wort „gesperrt“. Wartende Post von ihr wird
-nicht zugestellt, aber auch nicht geloescht: nimmt man die Adresse wieder
-heraus, kommt sie innerhalb der 14 Tage doch an.
+Sperre. Nachrichten an die Adresse stellt der Relay nicht zu und speichert sie
+auch nicht. Der Absender bekommt dabei dieselbe Antwort wie bei einem
+Empfaenger, der gerade nicht verbunden ist (ein `ack`, mit derselben Bremse),
+erfaehrt also nicht, dass die Adresse gesperrt ist. Bis 21.12.2026 kam hier ein
+eigener Fehlertext, an dem jeder mit einer eigenen Adresse eine Sperre
+erkennen konnte. Was waehrend der Sperre an die Adresse ging, ist verloren und
+kommt auch nach dem Aufheben nicht nach. Wartende Post von ihr wird nicht
+zugestellt, aber auch nicht geloescht: nimmt man die Adresse wieder heraus,
+kommt sie innerhalb der 14 Tage doch an.
 
 **Was die Sperre NICHT kann:** Sie gilt nur auf diesem Relay und nur fuer
 diese Adresse. Eine neue Adresse kostet nichts, und Inhalte kann der Relay

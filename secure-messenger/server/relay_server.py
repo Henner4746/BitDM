@@ -959,8 +959,11 @@ def b64e(b: bytes) -> str:
 #     Schluessel nachsehen, ob sie gesperrt ist; so erfaehrt es nur, wem sie
 #     gehoert.
 #   - Eine Leitung, die schon steht, endet beim naechsten Rahmen.
-#   - Nachrichten AN die Adresse nimmt der Relay nicht mehr an, auch keine
-#     fluechtigen.
+#   - Nachrichten AN die Adresse stellt der Relay nicht mehr zu, auch keine
+#     fluechtigen. Der Absender bekommt dabei DIESELBE Antwort wie bei einem
+#     Empfaenger, der gerade nicht verbunden ist (ein `ack`), und nichts wird
+#     gespeichert. Eine eigene Absage verriete jedem, der sich eine Adresse
+#     anlegt, ob eine fremde Adresse gesperrt ist.
 #   - Was VON ihr schon in einer Warteschlange liegt, wird nicht mehr
 #     zugestellt. Es bleibt liegen, bis QUEUE_TTL_SECONDS es wegraeumt — wird
 #     die Sperre aufgehoben (ein Irrtum), kommt es doch noch an. Geloescht wird
@@ -983,10 +986,13 @@ SPERRLISTE_MAX_BYTES = 4 * 1024**2
 
 # Was ein Gesperrter zu hoeren bekommt: dass es an seiner Adresse und an
 # diesem Relay liegt — nicht, warum, und nicht, wer gemeldet hat.
+#
+# Ein Absender AN eine gesperrte Adresse hoert dagegen keinen eigenen Text,
+# sondern ein gewoehnliches `ack` (siehe ws_endpoint). Bis 21.12.2026 bekam er
+# "Zustellung nicht moeglich", und weil dieser Text sonst nirgends vorkam, war
+# er ein eindeutiges Zeichen: jeder mit einer eigenen Adresse konnte damit
+# nachsehen, ob eine fremde gesperrt ist.
 SPERRE_GRUND = "Adresse auf diesem Relay gesperrt"
-# Was ein Absender an eine gesperrte Adresse hoert. BEWUSST OHNE "gesperrt":
-# dass jemand gesperrt wurde, geht dessen Kontakte nichts an.
-ZUSTELLUNG_GESPERRT_GRUND = "Zustellung nicht moeglich"
 
 # HTTP 423 ("Locked") und WebSocket-Schluss 4423. NICHT 403/4403: das heisst
 # "Besitznachweis falsch". Eine App, die eine Sperre erkennen und dann nicht
@@ -4868,17 +4874,6 @@ async def ws_endpoint(ws: WebSocket):
                 await ws.send_json({"type": "error", "reason": "Zieladresse ungueltig", **ref})
                 continue
 
-            # AN EINE GESPERRTE ADRESSE nimmt der Relay nichts mehr an, auch
-            # nichts Fluechtiges: keine Zeile, kein Durchreichen, kein Anstoss.
-            # Nach dem Kanonisieren, sonst kaeme eine abgetippte Schreibweise
-            # an der Liste vorbei; vor jeder Bremse, damit eine Absage nichts
-            # vom Eimer des Absenders kostet. Der Wortlaut sagt nicht, warum
-            # (ZUSTELLUNG_GESPERRT_GRUND).
-            if gesperrt(to):
-                await ws.send_json(
-                    {"type": "error", "reason": ZUSTELLUNG_GESPERRT_GRUND, **ref})
-                continue
-
             # Gibt es diese Adresse ueberhaupt, und was ist ihr KLEINSTES
             # Geraet? Ohne die erste Frage nimmt die Warteschlange 32
             # Zufallsbytes mit selbst gerechneter Pruefsumme genauso an wie
@@ -4926,6 +4921,37 @@ async def ws_endpoint(ws: WebSocket):
                         (to, ziel_geraet)).fetchone() is None):
                 await ws.send_json(
                     {"type": "error", "reason": "Zielgeraet unbekannt", **ref})
+                continue
+
+            # AN EINE GESPERRTE ADRESSE geht nichts mehr hinaus, auch nichts
+            # Fluechtiges: keine Zeile, kein Durchreichen, kein Anstoss.
+            #
+            # DER ABSENDER HOERT DASSELBE WIE BEI EINEM EMPFAENGER, DER GERADE
+            # NICHT VERBUNDEN IST: dieselbe Bremse (msg_limit_ok, wie beim
+            # Puffern und beim Fluechtigen), dann ein `ack`. Ein Gesperrter
+            # ist nie verbunden (die Anmeldung scheitert), also ist das genau
+            # die Antwort, die er sonst auch bekaeme. Bis 21.12.2026 kam hier
+            # ein eigener Fehlertext, und der verriet jedem, der sich eine
+            # Adresse anlegt, ob eine fremde gesperrt ist (deploy/README.md,
+            # SECURITY.md: das erfaehrt nur, wer ihren Schluessel hat).
+            #
+            # HIER und nicht weiter oben: erst nach dem Kanonisieren (sonst
+            # kaeme eine abgetippte Schreibweise an der Liste vorbei) und nach
+            # den Fragen nach Adresse und Geraet. Die beantwortet der Relay
+            # fuer eine gesperrte Adresse genauso wie fuer jede andere; ein
+            # Unterschied dort waere wieder ein Erkennungszeichen.
+            #
+            # Was in dieser Zeit an sie ging, ist weg. Wird die Sperre
+            # aufgehoben, kommt es nicht nach; nur was schon VOR der Sperre
+            # fuer sie in der Warteschlange lag, bleibt dort bis
+            # QUEUE_TTL_SECONDS.
+            if gesperrt(to):
+                if not msg_limit_ok(user_id):
+                    await ws.send_json(
+                        {"type": "error", "reason": "zu viele Nachrichten",
+                         "to": to, **ref})
+                    continue
+                await ws.send_json({"type": "ack", "to": to, **ref})
                 continue
 
             target = connections.get(to, {}).get(ziel_geraet)

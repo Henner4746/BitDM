@@ -6252,33 +6252,46 @@ def test_eine_offene_leitung_endet_mit_dem_naechsten_rahmen(relay):
     assert rs.connections == {}
 
 
-def test_an_eine_gesperrte_adresse_nimmt_der_relay_nichts_an(relay):
-    """Weder gepuffert noch live noch fluechtig - und der Absender erfaehrt
-    nicht, dass gesperrt wurde."""
+def test_an_eine_gesperrte_adresse_geht_nichts_hinaus(relay):
+    """Weder gepuffert noch live noch fluechtig - und der Absender hoert
+    dasselbe wie bei einer Adresse, die gerade nicht verbunden ist.
+
+    Bis 21.12.2026 kam hier "Zustellung nicht moeglich", ein Text, den es
+    sonst nirgends gab. Wer sich eine Adresse anlegte, konnte damit bei jeder
+    fremden nachsehen, ob sie gesperrt ist."""
     rs = relay
-    alice, mallory = make_user(), make_user()
+    alice, mallory, bob = make_user(), make_user(), make_user()
     _lege_an(rs, alice, n_otk=30)
     _lege_an(rs, mallory)
+    _lege_an(rs, bob)
     zuhoerer = _Zuhoerer()
     _verbinde(rs, mallory, zuhoerer)
     _sperre(rs, mallory["user_id"])
 
-    raus = _sitzung(rs, alice, [
-        # Abgetippt: die Liste gilt fuer die kanonische Form.
-        {"type": "message", "to": mallory["user_id"].upper(),
-         "ciphertext": b64(b"x"), "id": "m1"},
-        {"type": "message", "to": mallory["user_id"], "ciphertext": b64(b"x"),
-         "id": "m2", "fluechtig": True},
-    ])
+    def schicke(an):
+        raus = _sitzung(rs, alice, [
+            # Abgetippt: die Liste gilt fuer die kanonische Form.
+            {"type": "message", "to": an.upper(), "ciphertext": b64(b"x"),
+             "id": "m1"},
+            {"type": "message", "to": an, "ciphertext": b64(b"x"),
+             "id": "m2", "fluechtig": True},
+        ])
+        return [m for m in raus if m.get("type") in ("ack", "error")]
 
-    assert [m for m in raus if m.get("type") == "error"] == [
-        {"type": "error", "reason": rs.ZUSTELLUNG_GESPERRT_GRUND, "id": "m1"},
-        {"type": "error", "reason": rs.ZUSTELLUNG_GESPERRT_GRUND, "id": "m2"},
+    an_gesperrt = schicke(mallory["user_id"])
+    an_offline = schicke(bob["user_id"])
+
+    assert an_gesperrt == [
+        {"type": "ack", "to": mallory["user_id"], "id": "m1"},
+        {"type": "ack", "to": mallory["user_id"], "id": "m2"},
     ]
-    assert "gesperrt" not in rs.ZUSTELLUNG_GESPERRT_GRUND.lower()
-    assert not [m for m in raus if m.get("type") == "ack"]
-    assert zuhoerer.empfangen == []
+    # DER GANZE UNTERSCHIED ist die Adresse im ack.
+    assert [{**m, "to": "x"} for m in an_gesperrt] == [
+        {**m, "to": "x"} for m in an_offline]
+    assert zuhoerer.empfangen == [], "an den Gesperrten ging etwas hinaus"
     assert _warteschlange(rs, mallory["user_id"]) == []
+    assert len(_warteschlange(rs, bob["user_id"])) == 1, \
+        "die Gegenprobe puffert nicht wie sonst"
 
 
 def test_wartende_post_eines_gesperrten_bleibt_liegen_bis_die_sperre_faellt(relay):
