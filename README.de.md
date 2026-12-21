@@ -34,14 +34,6 @@ Drei Prüfsummen-Bytes statt zwei, und der Grund ist eine Zeile wert: 35 Byte
 gehen glatt in base32 auf, es gibt also nie ein `=` abzuschneiden und wieder
 anzuhängen. Der Nebeneffekt sind 24 statt 16 Bit Vertipper-Erkennung.
 
-> [!WARNING]
-> **Diese Software wurde nicht unabhängig geprüft.** Sie verschickt echte
-> Nachrichten, und die Überlegung hinter jedem Teil ist aufgeschrieben, aber
-> niemand von außen hat das Ergebnis durchgesehen. Lies
-> [Bekannte Lücken](#bekannte-lücken), bevor du dich darauf verlässt.
-> Hängt deine Sicherheit an der Verschlüsselung, etwa als Journalistin oder
-> unter Überwachung, nimm bis zu einer unabhängigen Prüfung Signal.
-
 ---
 
 ## Wie eine Nachricht reist
