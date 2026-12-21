@@ -10,13 +10,19 @@
 // draussen.
 //
 // WAS NICHT DRIN IST: Einmal-Ansichten (auch die schon angesehenen), Nachrichten,
-// die noch geplant und nicht gesendet sind. Fuer alle geloeschte Nachrichten
-// stehen nur als Vermerk da, ihr Inhalt ist ohnehin weg.
+// die noch geplant und nicht gesendet sind, Nachrichten mit Loeschfrist und
+// Teile der zwoelf Woerter ("BITDM-TEIL-…"). Dieselbe Regel wie beim
+// Weiterleiten (core/weiterleitung.dart) und bei der Sicherung (dort nur
+// `expires_at IS NULL`): wer "loescht sich nach einer Stunde" einstellt, meint
+// auch "nicht in einer Datei auf dem Rechner", und ein Teil der Woerter
+// gehoert genau einer Person. Fuer alle geloeschte Nachrichten stehen nur als
+// Vermerk da, ihr Inhalt ist ohnehin weg.
 //
 // DIE DATEI IST NICHT VERSCHLUESSELT. Das sagt die Oberflaeche VOR dem Export
 // und der Kopf der Datei noch einmal.
 
 import 'models.dart';
+import 'weiterleitung.dart';
 
 /// Die Texte, die in der Datei vorkommen, in der Sprache der App. Die
 /// Oberflaeche fuellt sie aus der Textdatei; hier stehen keine Woerter fest.
@@ -43,7 +49,8 @@ class ChatExportTexte {
   /// Der Hinweis, dass die Datei nicht verschluesselt ist.
   final String hinweis;
 
-  /// Der Hinweis, dass Einmal-Ansichten fehlen.
+  /// Der Hinweis, was fehlt: Einmal-Ansichten, Nachrichten mit Loeschfrist
+  /// und Teile der zwoelf Woerter.
   final String ohneEinmal;
 
   final String ich;
@@ -65,6 +72,8 @@ class ChatExport {
   ///
   /// [anhaenge] ist die Karte der Anhaenge dieses Chats (Nachrichtenkennung →
   /// Eintrag). Eine Einmal-Ansicht fliegt raus, egal in welchem Zustand.
+  /// Ebenso jede Nachricht, die sich von selbst loescht, und jeder Teil der
+  /// zwoelf Woerter (siehe Kopf dieser Datei).
   static List<Message> auswahl(
     List<Message> alle,
     Map<String, AnhangEintrag> anhaenge, {
@@ -73,7 +82,9 @@ class ChatExport {
     return [
       for (final m in alle)
         if (!(anhaenge[m.id]?.einmal ?? false) &&
-            !(m.geplantFuer != null && m.geplantFuer!.isAfter(jetzt)))
+            !(m.geplantFuer != null && m.geplantFuer!.isAfter(jetzt)) &&
+            !verschwindetVonSelbst(m) &&
+            !istWoerterTeil(m))
           m,
     ];
   }

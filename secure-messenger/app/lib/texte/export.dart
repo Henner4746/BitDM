@@ -9,7 +9,8 @@ const Map<String, Map<String, String>> texteExport = {
     'export.warn':
         'The file is NOT encrypted. Anyone who gets it can read the whole chat. '
         'It holds dates, times, names and texts. Attachments appear only as file names. '
-        'View-once items are left out. Keep the file somewhere safe and delete it when you no longer need it.',
+        'View-once items, messages that delete themselves and parts of the twelve words are left out. '
+        'Keep the file somewhere safe and delete it when you no longer need it.',
     'export.asText': 'As text',
     'export.asHtml': 'As web page',
     'export.saved': 'Saved:',
@@ -18,7 +19,8 @@ const Map<String, Map<String, String>> texteExport = {
     'export.fileDate': 'Exported on {zeit}',
     'export.fileWarn':
         'NOTE: This file is NOT encrypted. Anyone who gets it can read it.',
-    'export.fileNoOnce': 'View-once items are not included.',
+    'export.fileNoOnce':
+        'Not included: view-once items, messages that delete themselves and parts of the twelve words.',
     'export.me': 'Me',
     'export.attachment': 'Attachment',
     'export.poll': 'Poll',
@@ -32,7 +34,8 @@ const Map<String, Map<String, String>> texteExport = {
     'export.warn':
         'Die Datei ist NICHT verschlüsselt. Wer sie in die Hände bekommt, kann den ganzen Chat lesen. '
         'Sie enthält Datum, Uhrzeit, Namen und Texte. Anhänge stehen nur als Dateiname darin. '
-        'Einmal-Ansichten fehlen. Bewahre die Datei sicher auf und lösche sie, wenn du sie nicht mehr brauchst.',
+        'Einmal-Ansichten, Nachrichten, die sich selbst löschen, und Teile der zwölf Wörter fehlen. '
+        'Bewahre die Datei sicher auf und lösche sie, wenn du sie nicht mehr brauchst.',
     'export.asText': 'Als Text',
     'export.asHtml': 'Als Webseite',
     'export.saved': 'Gespeichert:',
@@ -41,7 +44,8 @@ const Map<String, Map<String, String>> texteExport = {
     'export.fileDate': 'Exportiert am {zeit}',
     'export.fileWarn':
         'ACHTUNG: Diese Datei ist NICHT verschlüsselt. Wer sie bekommt, kann sie lesen.',
-    'export.fileNoOnce': 'Einmal-Ansichten sind nicht enthalten.',
+    'export.fileNoOnce':
+        'Nicht enthalten: Einmal-Ansichten, Nachrichten, die sich selbst löschen, und Teile der zwölf Wörter.',
     'export.me': 'Ich',
     'export.attachment': 'Anhang',
     'export.poll': 'Umfrage',

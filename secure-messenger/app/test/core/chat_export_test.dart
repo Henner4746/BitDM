@@ -36,6 +36,8 @@ Message _nachricht(String id, String text,
         DateTime? zeit,
         bool widerrufen = false,
         DateTime? geplantFuer,
+        DateTime? verfaelltAm,
+        int? fristSekunden,
         String von = 'anna'}) =>
     Message(
       id: id,
@@ -48,6 +50,8 @@ Message _nachricht(String id, String text,
       timestamp: zeit ?? DateTime(2026, 12, 20, 14, 3),
       widerrufen: widerrufen,
       geplantFuer: geplantFuer,
+      verfaelltAm: verfaelltAm,
+      fristSekunden: fristSekunden,
     );
 
 String _absender(Message m) => m.isMine ? 'Ich' : 'Anna';
@@ -157,6 +161,32 @@ void main() {
       final ids = ChatExport.auswahl(alle, const {}, jetzt: heute).map((m) => m.id);
       expect(ids, ['b']);
     });
+
+    // Dieselbe Regel wie beim Weiterleiten und bei der Sicherung: eine Kopie
+    // in einer Klartext-Datei lebte nach der Frist weiter.
+    test('Nachrichten mit Löschfrist fehlen, eigene wie empfangene', () {
+      final alle = [
+        _nachricht('a', 'bleibt'),
+        _nachricht('b', 'verfällt', verfaelltAm: heute.add(const Duration(hours: 1))),
+        _nachricht('c', 'eigene mit Frist', ich: true, fristSekunden: 3600),
+        _nachricht('d', 'eigene ohne Frist', ich: true, fristSekunden: 0),
+        _nachricht('e', 'bild.jpg',
+            kind: MessageKind.anhang, verfaelltAm: heute.add(const Duration(days: 1))),
+      ];
+      final ids = ChatExport.auswahl(alle, const {}, jetzt: heute).map((m) => m.id);
+      expect(ids, ['a', 'd']);
+    });
+
+    test('Teile der zwölf Wörter fehlen, in jeder Schreibweise', () {
+      final alle = [
+        _nachricht('a', 'BITDM-TEIL-1-2-3-abcdef'),
+        _nachricht('b', 'bitdm teil 1 abcdef', ich: true),
+        _nachricht('c', 'Bitte aufheben:\nBITDM_TEIL_1_xyz'),
+        _nachricht('d', 'BitDM, Teil zwei kommt morgen'),
+      ];
+      final ids = ChatExport.auswahl(alle, const {}, jetzt: heute).map((m) => m.id);
+      expect(ids, ['d'], reason: 'ein Satz ohne Formatversion ist kein Teil');
+    });
   });
 
   group('HTML-Format', () {
@@ -263,6 +293,18 @@ void main() {
       expect(s, isNot(contains('einmal-ansicht')),
           reason: 'Einmal-Ansichten werden nicht exportiert');
       expect(s, isNot(contains('geheim.jpg')), reason: 'nie ein Pfad');
+    });
+
+    test('ein Teil der zwölf Wörter kommt nicht in die Datei', () async {
+      final id = await chat();
+      await core.sendMessage(id, 'BITDM-TEIL-2-3-1-GEHEIMNUTZLAST');
+      await core.sendMessage(id, 'Normaler Satz');
+
+      await st.exportiereChat(id, texte: _texte, sprache: 'de');
+
+      final s = speicher.inhalt!;
+      expect(s, contains('Ich: Normaler Satz'));
+      expect(s, isNot(contains('GEHEIMNUTZLAST')));
     });
 
     test('HTML: andere Endung, ein HTML-Dokument', () async {

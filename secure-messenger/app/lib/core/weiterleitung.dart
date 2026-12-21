@@ -47,6 +47,19 @@ enum Weiterleitsperre {
 /// Satz wie "BitDM, Teil zwei" nicht gemeint ist.
 final _teilAnfang = RegExp(r'BITDM[\s\-_]*TEIL[\s\-_]*\d', caseSensitive: false);
 
+/// Loescht sich [m] von selbst? Beides zaehlt: der Verfall aus der Datenbank
+/// (eigene wie empfangene) und die Frist, mit der eine eigene verfasst wurde.
+///
+/// AUCH FUER DEN CHAT-EXPORT (core/chat_export.dart): eine Kopie, die nach
+/// der Frist weiterlebt, ist dort genauso falsch wie beim Weiterleiten.
+bool verschwindetVonSelbst(Message m) =>
+    m.verfaelltAm != null || (m.fristSekunden ?? 0) > 0;
+
+/// Ist [m] ein Teil der zwoelf Woerter ("BITDM-TEIL-…")? Ein solcher Teil
+/// reist immer als Text. Auch der Chat-Export laesst ihn weg.
+bool istWoerterTeil(Message m) =>
+    m.kind == MessageKind.text && _teilAnfang.hasMatch(m.text);
+
 /// Darf [m] weitergeleitet werden? null heisst ja.
 ///
 /// [anhang] ist der Eintrag zu einem Anhang, oder null, wenn keiner bekannt
@@ -60,13 +73,9 @@ Weiterleitsperre? weiterleitsperre(Message m, AnhangEintrag? anhang) {
   // VOR allem anderen: eine Einmal-Ansicht bleibt gesperrt, gleich in
   // welchem Zustand ihre Datei gerade ist.
   if (anhang?.einmal ?? false) return Weiterleitsperre.einmal;
-  // Beides: der Verfall aus der Datenbank (eigene wie empfangene) und die
-  // Frist, mit der eine eigene verfasst wurde.
-  if (m.verfaelltAm != null || (m.fristSekunden ?? 0) > 0) {
-    return Weiterleitsperre.frist;
-  }
+  if (verschwindetVonSelbst(m)) return Weiterleitsperre.frist;
   if (m.kind == MessageKind.text) {
-    return _teilAnfang.hasMatch(m.text) ? Weiterleitsperre.geheim : null;
+    return istWoerterTeil(m) ? Weiterleitsperre.geheim : null;
   }
   if (anhang == null) return Weiterleitsperre.nichtDa;
   return switch (anhang.zustand) {
