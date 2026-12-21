@@ -1090,8 +1090,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       <ol>
         <li><span class="de"><b>Herunterladen:</b> nimm den Knopf für dein Gerät.</span>
             <span class="en"><b>Download:</b> use the button for your device.</span></li>
-        <li><span class="de"><b>Installieren:</b> öffne die Datei. Eine Warnung ist bei einer kleinen, unsignierten App normal; die Hilfe steht direkt unter den Knöpfen.</span>
-            <span class="en"><b>Install:</b> open the file. A warning is normal for a small, unsigned app; the help is right below the buttons.</span></li>
+        <li><span class="de"><b>Installieren:</b> öffne die Datei. Eine Warnung ist bei einer kleinen App außerhalb der App-Stores normal; die Hilfe steht direkt unter den Knöpfen.</span>
+            <span class="en"><b>Install:</b> open the file. A warning is normal for a small app from outside the app stores; the help is right below the buttons.</span></li>
         <li><span class="de"><b>Freund einladen:</b> zeig ihm deinen QR-Code oder schick ihm deine ID. Allein gibt es niemanden zum Schreiben.</span>
             <span class="en"><b>Invite a friend:</b> show them your QR code or send them your ID. On your own there is nobody to write to.</span></li>
       </ol>
@@ -1257,10 +1257,11 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         <p class="dl-hilfe">
           <span class="de"><b>Windows warnt („SmartScreen“).</b> Klicke auf „Weitere
             Informationen“ und dann auf „Trotzdem ausführen“. Die Warnung kommt, weil
-            die App klein und nicht signiert ist, nicht weil etwas nicht stimmt.</span>
+            die App nicht signiert ist. Ob du die echte Datei hast, zeigen die Prüfwerte
+            unten.</span>
           <span class="en"><b>Windows shows a warning ("SmartScreen").</b> Click "More
-            info", then "Run anyway". The warning appears because the app is small and
-            unsigned, not because something is wrong.</span>
+            info", then "Run anyway". The warning appears because the app is unsigned.
+            The check values below tell you whether you have the genuine file.</span>
         </p>
         <p class="dl-text">
           <span class="de">Der Installer kommt ohne Adminrechte aus und richtet BitDM
@@ -1316,15 +1317,17 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           <span class="de">Auf der GitHub-Seite lädst du die Datei
             <code>bitdm-linux-x64-2.1.0.tar.gz</code> herunter. Auspacken,
             <code>./bitdm</code> starten; ohne entsperrten Schlüsselbund zeigt es
-            eine Meldung mit „Erneut versuchen“. Benachrichtigungen gibt es unter
-            Linux noch nicht; sie kommen erst mit der nächsten Fassung. Getestet haben
+            eine Meldung mit „Erneut versuchen“. In 2.1.0 gibt es unter Linux noch
+            keine Benachrichtigungen. Im Quellcode sind sie schon eingebaut, auf einem
+            echten Rechner aber noch nicht geprüft. Getestet haben
             wir es bisher nur in einem Debian-Container. Zum Selbstbauen siehe
             <code>docs/LINUX.md</code>.</span>
           <span class="en">On the GitHub page, download the file
             <code>bitdm-linux-x64-2.1.0.tar.gz</code>. Unpack it and run
             <code>./bitdm</code>; if your keyring isn't unlocked, it shows a message
-            with "Try again". There are no notifications on Linux yet; they come with
-            the next version. We've only tested it in a Debian container so far. To
+            with "Try again". Version 2.1.0 has no notifications on Linux yet. They are
+            already built into the source code, but not yet tested on a real computer.
+            We've only tested it in a Debian container so far. To
             build it yourself, see <code>docs/LINUX.md</code>.</span>
         </p>
       </article>

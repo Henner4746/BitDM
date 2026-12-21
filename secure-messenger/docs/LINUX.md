@@ -568,8 +568,8 @@ Benachrichtigungsdienst des Desktops.
 - **Ungeprueft auf einem echten Desktop.** Belegt ist der Dart-Teil
   (`test/core/pc_benachrichtigungen_test.dart`,
   `test/core/pc_fenster_fokus_test.dart`). Erst nach einer Pruefung auf einem
-  echten Rechner darf der Satz „keine Benachrichtigungen“ in der Linux-Karte
-  der Webseite entfallen.
+  echten Rechner darf der Satz zu den Benachrichtigungen in der Linux-Karte
+  der Webseite entfallen (Wortlaut je Fassung: `website/README.md`).
 
 ### Anhaenge — aussuchen und oeffnen ja (seit 2.0.0)
 

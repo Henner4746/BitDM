@@ -136,8 +136,15 @@ void main() {
       expect(h, contains('Aus dieser Quelle erlauben'));
       expect(h, contains('Weitere'));
       expect(h, contains('Trotzdem ausführen'));
+      // Ob die Datei echt ist, zeigen nur die Pruefwerte; unsigniert ist nur
+      // Windows, die APK ist signiert.
+      expect(h, isNot(contains('nicht weil etwas nicht stimmt')));
+      expect(h, isNot(contains('unsignierten App')));
       expect(h, contains('bitdm-linux-x64-2.1.0.tar.gz'));
-      expect(h, contains('nächsten Fassung'));
+      // Fehlende Benachrichtigungen, ohne Termin (website/README.md). Bis
+      // 21.12.2026 hiess es "kommen erst mit der nächsten Fassung".
+      expect(h, contains(RegExp(r'In 2\.1\.0 gibt es unter Linux noch\s+keine Benachrichtigungen')));
+      expect(h, isNot(contains('kommen erst mit der nächsten Fassung')));
       for (final e in ['vollständig', 'gut als Zweitgerät', 'zum Ausprobieren']) {
         expect(h, contains(e));
       }

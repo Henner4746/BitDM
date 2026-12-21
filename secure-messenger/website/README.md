@@ -58,9 +58,12 @@ deshalb bereits umgesetzt und nachgewiesen; die Punkte 1 bis 4 stehen noch aus.
   **und** in `add.html` (Abschnitt „Noch kein BitDM?“). Beide anfassen.
 - In der Linux-Karte von `index.html` steht der Dateiname
   (`bitdm-linux-x64-<fassung>.tar.gz`) zusätzlich im Fließtext.
-- Der Satz „keine Benachrichtigungen“ in der Linux-Karte darf erst entfallen,
-  wenn die Benachrichtigungen unter Linux auf einem echten Rechner geprüft
-  sind (siehe `../docs/LINUX.md`).
+- Der Satz zu den Benachrichtigungen in der Linux-Karte nennt die Fassung
+  („In 2.1.0 gibt es unter Linux noch keine Benachrichtigungen“). Bringt das
+  Release sie mit, sie sind aber noch ungeprüft, heißt er: „Benachrichtigungen
+  sind dabei, auf einem echten Rechner aber noch nicht geprüft.“ Ganz entfallen
+  darf er erst, wenn sie unter Linux auf einem echten Rechner geprüft sind
+  (siehe `../docs/LINUX.md`). Nie einen Termin versprechen.
 - Die Hilfe-Antworten der App zu Obtainium und F-Droid
   (`app/lib/texte/hilfe.dart`) müssen zu `index.html` passen (Knopf „Zu
   Obtainium hinzufügen“, Bereich `#download`).
