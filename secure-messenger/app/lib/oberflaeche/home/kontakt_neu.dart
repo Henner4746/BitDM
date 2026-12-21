@@ -170,15 +170,78 @@ extension _KontaktNeu on _HomeState {
     // geht der Chat auf, genau wie beim Annehmen auf der Karte ([acceptReq]).
     final id = r.id;
     if (r.art == Hinzugefuegt.angenommen && id != null) {
-      await Benachrichtigungen.instanz.frageErlaubnis();
-      if (!mounted) return;
-      await st.unterhaltungOeffnen(id);
-      if (!mounted) return;
-      setState(() { reqErgebnis = null; screen = 'chat'; chat = id; });
+      await _zumNeuenChat(id);
       return;
     }
-    setState(() =>
-        reqErgebnis = r.art == Hinzugefuegt.ungueltig ? null : r.art);
+    setState(() => reqErgebnis = r.art == Hinzugefuegt.ungueltig ? null : r);
+  }
+
+  /// Oeffnet den Chat mit einem Kontakt, der gerade erst einer wurde.
+  Future<void> _zumNeuenChat(String id) async {
+    await Benachrichtigungen.instanz.frageErlaubnis();
+    if (!mounted) return;
+    await st.unterhaltungOeffnen(id);
+    if (!mounted) return;
+    setState(() { reqErgebnis = null; screen = 'chat'; chat = id; });
+  }
+
+  /// Die Karte unter "Anfrage senden": was aus der Anfrage geworden ist.
+  ///
+  /// DER STAND KOMMT VOM KONTAKT, nicht vom Senden. Bis 21.12.2026 stand hier
+  /// nur, was der Druck auf den Knopf ergeben hatte, und dabei blieb es: die
+  /// Gegenseite hatte laengst angenommen und schon geschrieben, und die Karte
+  /// sagte weiter "Ausstehend – der Chat öffnet sich, sobald die Gegenseite
+  /// bestätigt" (Zweiertest der Web-Fassung). Home horcht am AppState, die
+  /// Karte wechselt also in dem Augenblick, in dem die Zusage eintrifft.
+  ///
+  /// EIN KNOPF STATT EINES SPRUNGS: von selbst aufzugehen risse jemanden aus
+  /// dem Feld, der gerade die naechste ID eintippt.
+  Widget _anfrageKarte(({Hinzugefuegt art, String? id}) erg) {
+    final kontakt = st.kontakte.where((k) => k.id == erg.id).firstOrNull;
+    // Abgelehnt, entfernt oder blockiert: dann steht nichts mehr aus. Die
+    // Chatliste laesst ihn genauso still fallen.
+    if (kontakt == null) return const SizedBox.shrink();
+    final offen = kontakt.state != ContactState.active;
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: p.surf, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          // "Ausstehend" nur, wo etwas aussteht, "Angenommen" nur, wo etwas
+          // angefragt war.
+          if (erg.art != Hinzugefuegt.schonKontakt) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(4)),
+              child: Text(t(offen ? 'pending' : 'reqAccepted').toUpperCase(), style: mono(size: 10, weight: FontWeight.w500, color: p.tintInk, spacing: 1.2)),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Text(shortId(adresseFormatiert(kontakt.id)),
+              style: doto(size: 13, weight: FontWeight.w600, color: p.muted, spacing: 0.8)),
+        ]),
+        const SizedBox(height: 6),
+        // Vorgelesen, wenn er wechselt: die Zusage kommt, ohne dass jemand
+        // etwas gedrueckt hat.
+        Semantics(
+          liveRegion: true,
+          child: Text(
+              t(switch (erg.art) {
+                Hinzugefuegt.schonKontakt => 'reqKnownNote',
+                _ when !offen => 'reqAcceptedNote',
+                Hinzugefuegt.wartet => 'reqWaitsNote',
+                _ => 'reqSentNote',
+              }),
+              style: mono(size: 12, color: p.muted, height: 1.4)),
+        ),
+        if (!offen) ...[
+          const SizedBox(height: 12),
+          _knopfBreite(outlineBtn(t('openChat'), () => _zumNeuenChat(kontakt.id),
+              padding: const EdgeInsets.all(11))),
+        ],
+      ]),
+    );
   }
 
   // ---- ADD ----
@@ -249,38 +312,7 @@ extension _KontaktNeu on _HomeState {
         if (_einladungsId != null) _einladungsHinweis(),
         const SizedBox(height: 16),
         _knopfBreite(outlineBtn(t('sendReq'), sendReq, padding: const EdgeInsets.all(13))),
-        if (reqErgebnis case final erg?) ...[
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: p.surf, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                // "Ausstehend" nur, wo etwas aussteht.
-                if (erg != Hinzugefuegt.schonKontakt) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(4)),
-                    child: Text(t('pending').toUpperCase(), style: mono(size: 10, weight: FontWeight.w500, color: p.tintInk, spacing: 1.2)),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Text(
-                    shortId(adresseFormatiert(
-                        addCtl.text.replaceAll(RegExp(r'[\s\-]'), ''))),
-                    style: doto(size: 13, weight: FontWeight.w600, color: p.muted, spacing: 0.8)),
-              ]),
-              const SizedBox(height: 6),
-              Text(
-                  t(switch (erg) {
-                    Hinzugefuegt.wartet => 'reqWaitsNote',
-                    Hinzugefuegt.schonKontakt => 'reqKnownNote',
-                    _ => 'reqSentNote',
-                  }),
-                  style: mono(size: 12, color: p.muted, height: 1.4)),
-            ]),
-          ),
-        ],
+        if (reqErgebnis case final erg?) _anfrageKarte(erg),
         if (st.letzterFehler == 'adresseUngueltig') ...[
           const SizedBox(height: 12),
           Text(t('badAddress'), style: mono(size: 11.5, color: p.accLight, height: 1.5)),
@@ -295,6 +327,17 @@ extension _KontaktNeu on _HomeState {
       ]),
     );
 
-    return _imFenster ? SingleChildScrollView(child: inhalt) : inhalt;
+    if (_imFenster) return SingleChildScrollView(child: inhalt);
+    // AUCH AM TELEFON SCROLLBAR, wie 'onboard': mit offener Tastatur ist der
+    // Platz auf einem kleinen Telefon kuerzer als der Inhalt, und "Chat
+    // öffnen" in der Karte laege unerreichbar dahinter.
+    return LayoutBuilder(
+      builder: (_, con) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: con.maxHeight),
+          child: IntrinsicHeight(child: inhalt),
+        ),
+      ),
+    );
   }
 }

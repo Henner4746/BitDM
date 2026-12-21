@@ -4,6 +4,13 @@ Alle Fassungen der App BitDM. Details und Belege je Funktion:
 [`secure-messenger/docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md).
 Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <https://bitdm.net>.
 
+## 2.2.1 (unveröffentlicht)
+
+**Die ersten Schritte haken nicht mehr.** Drei Fehler aus dem Zweiertest der Web-Fassung vom 21.12.2026; alle drei gab es schon in 2.1.0.
+- **„Kontakt hinzufügen“ merkt, wenn die Anfrage angenommen ist.** Bisher stand dort weiter „Ausstehend“, auch wenn schon Nachrichten ankamen. Jetzt wechselt die Karte auf „Angenommen“ und bietet „Chat öffnen“ an; auch bei einem Kontakt, den es schon gab. Von selbst öffnet sich der Chat nicht, damit niemand mitten im Tippen herausgerissen wird. Die Texte, auch in der Hilfe und den ersten Schritten, versprechen das nicht mehr. Lehnt die Gegenseite ab, verschwindet die Karte, so wie die Zeile in der Chatliste. Auf kleinen Telefonen lässt sich der Bildschirm bei offener Tastatur jetzt scrollen.
+- **Ein Doppelklick auf „Identität erstellen“ hängt nicht mehr.** Der zweite Klick zählt nicht. Dasselbe gilt für „Wiederherstellen“ und „Alles löschen“. Schlägt einer der drei Schritte fehl, bleibt die App nicht mehr bei „Identität wird angelegt“ stehen, sondern sagt es und lässt es noch einmal versuchen. Dazu räumt die App eine halb angelegte Identität jetzt weg; bisher scheiterte jeder weitere Versuch an „es gibt bereits eine Identität“. Liegt es beim Wiederherstellen am Gerät, gibt die App nicht mehr den zwölf Wörtern die Schuld.
+- **Breite Ansicht:** Rechts steht „Wähle links einen Chat“, sobald es Chats gibt, statt immer „Noch keine Chats“.
+
 ## 2.2.0 (21.12.2026)
 
 **Die Wörter der Bitcoin-Wallet liegen jetzt hinter der App-Sperre.** Bis 2.1.0 lagen sie als Klartext im Schlüsselspeicher des Systems: Wer das entsperrte Gerät hatte und diesen Speicher auslesen konnte, kam an sie heran. Jetzt liegt dort nur noch ein mit AES-256-GCM verschlossener Umschlag (`lib/core/wallet/wallet_tresor.dart`). Seinen Schlüssel gibt es nur, solange die App entsperrt ist: Er stammt aus dem Ablageschlüssel der Anhänge (HKDF, Label `bitdm wallet at rest v1`). Damit steht die Wallet hinter derselben Sperre wie die Nachrichten. Ohne App-Sperre schützt sie wie bisher nur der Systemspeicher.

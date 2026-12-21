@@ -145,10 +145,15 @@ const Map<String, Map<String, String>> strings = {
     'restoreUnknownId': 'The server knows no device for these 12 words. A single mistyped word can still pass the check and lead to a different, empty identity. Check every word and the order. If they are right (an identity unused for a long time, or another server), keep it.',
     'restoreUnknownAgain': 'Enter the words again', 'restoreUnknownOk': 'The words are right',
     'creating': 'Creating identity',
+    'createFailed': 'That did not work. No identity was created. Please try again.',
+    'restoreFailed': 'Restoring did not work on this device. The words themselves are valid. Please try again.',
+    'wipeFailed': 'Deleting did not finish. Some data may still be on this device. Please try again.',
     'phraseTitle': 'Your 12 words',
     'phraseSub': 'This is the only way back if this phone is lost, broken or wiped. There is no server that could restore it for you. Your chats and contacts do not come back with them; only a backup brings them back.',
     'phraseWarn': 'Write them down on paper, in this order. Anyone who has them IS you. Never photograph them, never type them into a website.',
     'phraseDone': 'I wrote them down',
+    // Rechts in der breiten Ansicht, wenn links schon Chats stehen.
+    'chooseChat': 'Choose a chat on the left.',
     'noChats': 'No chats yet. To start one, share your ID with a friend or add theirs.\n\nIf you entered your 12 words here: old messages stay on the other device. Everything new shows up on both.',
     'badAddress': 'That is not a valid BitDM ID. Check for typos: the ID carries a checksum.',
     'tooLong': 'That message is too long. BitDM carries up to 4096 characters at a time. Split it into two.',
@@ -225,14 +230,19 @@ const Map<String, Map<String, String>> strings = {
     'connBeitritt': 'Device not confirmed',
     'shareFailed': 'No app to share with was found.',
     'addTitle': 'Add contact', 'idLabel': 'BitDM ID', 'paste': 'Paste', 'scan': 'Scan QR', 'sendReq': 'Send request',
-    'pending': 'Pending', 'reqSentNote': 'Request sent. The chat opens once the other side confirms.',
+    // reqSentNote und reqWaitsNote versprechen den Knopf 'openChat', der auf
+    // derselben Karte erscheint (kontakt_neu.dart, _anfrageKarte). Bis
+    // 21.12.2026 hiess es "der Chat öffnet sich" — von selbst tat er das nie.
+    'pending': 'Pending', 'reqSentNote': 'Request sent. Once the other side accepts, you can open the chat here.',
+    'reqAccepted': 'Accepted', 'reqAcceptedNote': 'You are contacts now and can write to each other.',
+    'openChat': 'Open chat',
     'peerNeedsUpdate': 'The other side has to update BitDM (2.0 or newer). Until then your messages wait here and go out on their own afterwards.',
     // Mit "nur in der Naehe" geht eine Kontaktanfrage nicht hinaus (nahweg_test
     // "EIN NEUER KONTAKT ENTSTEHT NICHT UEBER FUNK"). Bis 15.10.2026 stand hier
     // trotzdem "Anfrage gesendet".
     'reqWaitsNote': 'Saved, but not sent: with “Nearby only” on, a contact '
         'request does not go out. It goes by itself once you switch that off. '
-        'The chat opens once the other side confirms.',
+        'Once the other side accepts, you can open the chat here.',
     'reqKnownNote': 'Already one of your contacts; nothing was sent.',
 
     'addFoot': 'No messages are transmitted before confirmation. A contact can be removed unilaterally at any time.',
@@ -742,10 +752,14 @@ const Map<String, Map<String, String>> strings = {
     'restoreUnknownId': 'Zu diesen 12 Wörtern kennt der Server kein Gerät. Ein einzelnes vertauschtes Wort kann die Prüfung trotzdem bestehen und zu einer anderen, leeren Identität führen. Prüfe jedes Wort und die Reihenfolge. Stimmen sie (lange unbenutzt oder ein anderer Server), behalte sie.',
     'restoreUnknownAgain': 'Wörter neu eingeben', 'restoreUnknownOk': 'Die Wörter stimmen',
     'creating': 'Identität wird angelegt',
+    'createFailed': 'Das hat nicht geklappt. Es wurde keine Identität angelegt. Versuch es noch einmal.',
+    'restoreFailed': 'Auf diesem Gerät hat das Wiederherstellen nicht geklappt. Die Wörter selbst sind gültig. Versuch es noch einmal.',
+    'wipeFailed': 'Das Löschen wurde nicht fertig. Vielleicht liegen noch Daten auf diesem Gerät. Versuch es noch einmal.',
     'phraseTitle': 'Deine 12 Wörter',
     'phraseSub': 'Das ist der einzige Weg zurück, wenn dieses Telefon verloren, kaputt oder gelöscht ist. Es gibt keinen Server, der sie wiederherstellen könnte. Chats und Kontakte kommen damit nicht zurück, nur mit einer Sicherung.',
     'phraseWarn': 'Schreib sie auf Papier, in dieser Reihenfolge. Wer sie hat, IST du. Niemals abfotografieren, niemals auf einer Webseite eingeben.',
     'phraseDone': 'Habe ich notiert',
+    'chooseChat': 'Wähle links einen Chat.',
     'noChats': 'Noch keine Chats. Teile deine ID, damit dich jemand hinzufügen kann.\n\nHast du hier deine 12 Wörter eingegeben? Dann bleiben alte Nachrichten auf dem anderen Gerät. Alles Neue erscheint auf beiden.',
     'badAddress': 'Das ist keine gültige BitDM-ID. Prüfe sie auf Tippfehler.',
     'tooLong': 'Diese Nachricht ist zu lang. BitDM trägt bis zu 4096 Zeichen auf einmal. Teile sie in zwei.',
@@ -822,12 +836,14 @@ const Map<String, Map<String, String>> strings = {
     'connBeitritt': 'Gerät nicht bestätigt',
     'shareFailed': 'Es wurde keine App zum Teilen gefunden.',
     'addTitle': 'Kontakt hinzufügen', 'idLabel': 'BitDM-ID', 'paste': 'Einfügen', 'scan': 'QR scannen', 'sendReq': 'Anfrage senden',
-    'pending': 'Ausstehend', 'reqSentNote': 'Anfrage gesendet. Der Chat öffnet sich, sobald die Gegenseite bestätigt.',
+    'pending': 'Ausstehend', 'reqSentNote': 'Anfrage gesendet. Sobald die Gegenseite annimmt, kannst du den Chat hier öffnen.',
+    'reqAccepted': 'Angenommen', 'reqAcceptedNote': 'Ihr seid jetzt Kontakte und könnt euch schreiben.',
+    'openChat': 'Chat öffnen',
     'peerNeedsUpdate': 'Die Gegenseite muss BitDM aktualisieren (ab 2.0). Bis dahin warten deine Nachrichten hier und gehen danach von selbst hinaus.',
     'reqWaitsNote': 'Gespeichert, aber nicht gesendet: mit „Nur in der Nähe“ '
         'geht keine Kontaktanfrage hinaus. Sie geht von selbst, sobald du den '
-        'Schalter ausschaltest. Der Chat öffnet sich, sobald die Gegenseite '
-        'bestätigt.',
+        'Schalter ausschaltest. Sobald die Gegenseite annimmt, kannst du den '
+        'Chat hier öffnen.',
     'reqKnownNote': 'Steht schon in deinen Kontakten; gesendet wurde nichts.',
 
     'addFoot': 'Vor der Bestätigung werden keine Nachrichten übertragen. Ein Kontakt kann jederzeit einseitig entfernt werden.',

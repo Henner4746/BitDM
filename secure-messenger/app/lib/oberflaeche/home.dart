@@ -163,6 +163,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Ob die Kontrolle stimmt: dann steht auf 'phrase' der naechste Schritt.
   bool _probeGeschafft = false;
 
+  /// Ob das letzte "Identität erstellen" scheiterte: dann steht auf 'onboard',
+  /// dass nichts angelegt wurde ([doCreate]).
+  bool _anlegenGescheitert = false;
+
   /// Ob in diesem Lauf schon an die Kontrolle erinnert wurde — oder gerade
   /// erst "Spaeter" gesagt (identitaet.dart, [_erinnereAnWoerter]).
   bool _woerterErinnert = false;
@@ -211,6 +215,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   // ── Felder von home/notfall.dart
 
   final codeCtl = TextEditingController();
+
+  /// Ob das letzte "Alles löschen" abbrach: dann sagt es die Rueckfrage, die
+  /// dafuer wieder aufgeht ([doWipe]).
+  bool _loeschenGescheitert = false;
 
   /// Zeichnet den Balken nach, solange eine Fernloeschung laeuft — einmal je
   /// Minute, in der letzten Minute jede Sekunde. Ohne Wecker stand "10 Min."
@@ -315,7 +323,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Was das letzte "Anfrage senden" bewirkt hat; null, solange es nichts zu
   /// sagen gibt. Bis 15.10.2026 ein bool, und "wahr" hiess immer "Anfrage
   /// gesendet" — siehe [Hinzugefuegt].
-  Hinzugefuegt? reqErgebnis;
+  ///
+  /// MIT DER KENNUNG DES KONTAKTS: wie es um die Anfrage JETZT steht, sagt
+  /// der Kontakt und nicht dieses Ergebnis (kontakt_neu.dart, _anfrageKarte).
+  ({Hinzugefuegt art, String? id})? reqErgebnis;
 
   /// Woran [_haltUnten] erkennt, dass sich etwas geaendert hat. Ohne dieses
   /// Gedaechtnis wuerde bei JEDEM Neubauen gescrollt — und neu gebaut wird
@@ -583,6 +594,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // Was ein Dart-String einmal enthielt, laesst sich nicht ueberschreiben —
     // hier geht es darum, dass keine Referenz mehr darauf zeigt.
     addCtl.clear();
+    reqErgebnis = null;
     _einladungsId = null;
     codeCtl.clear();
     phraseCtl.clear();

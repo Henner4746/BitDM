@@ -3,7 +3,9 @@
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/nah/funk.dart';
+import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,7 +64,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    // In der breiten Ansicht steht das Wort auch ueber der Liste.
+    await tester.tap(find.text('CHATS').last);
     await warte(tester);
     if (leeren) {
       for (final id in st.kontakte.map((k) => k.id).toList()) {
@@ -123,5 +126,35 @@ void main() {
     await tester.tap(textEgalWie('Invite a friend'));
     await warte(tester);
     expect(find.byKey(const ValueKey('erste-schritte')), findsNothing);
+  });
+
+  // Zweiertest der Web-Fassung am 21.12.2026: links ein Chat mit einer
+  // ungelesenen Nachricht, rechts daneben "Noch keine Chats. Teile deine ID".
+  testWidgets('BREITE ANSICHT: mit Chats steht rechts "Wähle links einen Chat", '
+      'ohne Chats der Weg zum ersten', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      tester.view.physicalSize = const Size(1600, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      String en(String k) => textFuer('en', k, telefon: false);
+
+      await zurListe(tester, leeren: false);
+      expect(st.aktiveKontakte, isNotEmpty);
+      expect(find.text(en('noChats')), findsNothing,
+          reason: 'links stehen Chats, rechts steht, es gebe keine');
+      expect(find.text(en('chooseChat')), findsOneWidget);
+
+      for (final id in st.kontakte.map((k) => k.id).toList()) {
+        await tester.runAsync(() => st.entferneKontakt(id));
+      }
+      await warte(tester);
+      expect(find.text(en('chooseChat')), findsNothing);
+      expect(find.text(en('noChats')), findsOneWidget);
+
+      expect(textFuer('de', 'chooseChat'), 'Wähle links einen Chat.');
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }

@@ -120,11 +120,18 @@ void main() {
   bool istKontakt(String id) =>
       st.kontakte.any((k) => k.id.toLowerCase() == id);
 
+  /// Bestaetigte Kontakte und eigene Anfragen — was die App selbst angelegt
+  /// haben kann. OHNE die eingehenden: der Uebungskern meldet 1,3 s nach dem
+  /// Verbinden von sich aus eine, in echter Zeit, und auf einem langsamen
+  /// Rechner fiel sie mitten in den Test (3 statt 2 Kontakte, 21.12.2026).
+  int selbstHinzugefuegt() =>
+      st.aktiveKontakte.length + st.eigeneAnfragen.length;
+
   testWidgets('OFFENE APP: der Link fuellt das Feld vor und fuegt NICHTS hinzu',
       (tester) async {
     st = mitIdentitaet();
     await starte(tester);
-    final vorher = st.kontakte.length;
+    final vorher = selbstHinzugefuegt();
 
     eingang.nimmLink(einladungsAppLink(neu));
     await warte(tester);
@@ -134,7 +141,7 @@ void main() {
     expect(find.text(en('einladungslink_app.vorausgefuellt')), findsOneWidget);
     expect(istKontakt(neu), isFalse,
         reason: 'ein Link darf niemanden von selbst anfragen');
-    expect(st.kontakte.length, vorher);
+    expect(selbstHinzugefuegt(), vorher);
 
     // Erst "Anfrage senden" fragt an — mit genau der ID aus dem Link.
     await tester.tap(find.text(en('sendReq').toUpperCase()));

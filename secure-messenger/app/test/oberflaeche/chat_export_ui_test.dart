@@ -98,6 +98,25 @@ void main() {
     await warte(tester);
   }
 
+  /// Wartet, bis der Export wirklich fertig ist: die Meldung mit dem Ort
+  /// kommt als Letztes, nach Schreiben, Speichern und Aufraeumen.
+  ///
+  /// AUF DIE BEDINGUNG UND NICHT AUF ZEIT: die Datei geht mit `flush` auf die
+  /// echte Platte. Bis 21.12.2026 standen hier feste 300 ms, und auf dem
+  /// Windows-Rechner der CI reichten sie einmal nicht.
+  Future<void> bisGespeichert(WidgetTester tester) async {
+    final ende = DateTime.now().add(const Duration(seconds: 20));
+    while (textEgalWie('Saved:').evaluate().isEmpty) {
+      if (DateTime.now().isAfter(ende)) {
+        fail('der Export wurde in 20 s nicht fertig (Datei: ${speicher.name})');
+      }
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+  }
+
+  /// Fuer "es passiert NICHTS": darauf laesst sich nur eine Weile warten.
   Future<void> ioAbwarten(WidgetTester tester) async {
     await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 300)));
     await warte(tester);
@@ -124,8 +143,7 @@ void main() {
     await zurListe(tester);
     await menueOeffnen(tester);
     await tester.tap(find.byKey(const ValueKey('export-text')));
-    await warte(tester);
-    await ioAbwarten(tester);
+    await bisGespeichert(tester);
 
     expect(speicher.name, endsWith('.txt'));
     expect(speicher.inhalt, contains('Did you get the file?'));
@@ -137,8 +155,7 @@ void main() {
     await zurListe(tester);
     await menueOeffnen(tester);
     await tester.tap(find.byKey(const ValueKey('export-html')));
-    await warte(tester);
-    await ioAbwarten(tester);
+    await bisGespeichert(tester);
 
     expect(speicher.name, endsWith('.html'));
     expect(speicher.inhalt, startsWith('<!DOCTYPE html>'));

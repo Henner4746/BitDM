@@ -727,17 +727,54 @@ class RealMessengerCore implements MessengerCore {
     if (verwaisteDatenbankMoeglich) await loescheDatenbank(databasePath);
     await secretStore.write(entropie);
     _hatIdentitaet = true;
-    try {
-      await _oeffne(entropie);
-    } on DatabaseUnlockException {
-      // EIN ABGEMELDETES GERAET (geraeteverwaltung.dart): seine Datenbank
-      // liegt noch da, verschluesselt mit den ALTEN Woertern. Frische
-      // Entropie oeffnet sie nie; wer hier eine neue Identitaet anlegt, hat
-      // sich gegen die alte entschieden.
-      await loescheDatenbank(databasePath);
-      await _oeffne(entropie);
-    }
+    // EIN ABGEMELDETES GERAET (geraeteverwaltung.dart): seine Datenbank
+    // liegt noch da, verschluesselt mit den ALTEN Woertern. Frische
+    // Entropie oeffnet sie nie; wer hier eine neue Identitaet anlegt, hat
+    // sich gegen die alte entschieden.
+    await _oeffneNeue(entropie, fremdeDatenbankWeg: true);
     return woerter;
+  }
+
+  /// Oeffnet eine Identitaet, deren Entropie eben erst geschrieben wurde —
+  /// oder nimmt sie wieder zurueck.
+  ///
+  /// [fremdeDatenbankWeg]: eine liegengebliebene Datenbank, die sich damit
+  /// nicht oeffnen laesst, wird geloescht und frisch angelegt.
+  Future<void> _oeffneNeue(Uint8List entropie,
+      {required bool fremdeDatenbankWeg}) async {
+    try {
+      try {
+        await _oeffne(entropie);
+      } on DatabaseUnlockException {
+        if (!fremdeDatenbankWeg) rethrow;
+        await loescheDatenbank(databasePath);
+        await _oeffne(entropie);
+      }
+    } catch (_) {
+      await _nimmZurueck();
+      rethrow;
+    }
+  }
+
+  /// Vergisst eine Identitaet, die eben erst geschrieben wurde und sich dann
+  /// nicht oeffnen liess.
+  ///
+  /// OHNE DAS WAERE JEDER ZWEITE VERSUCH VERGEBENS: die Entropie laege schon
+  /// im Schluesselspeicher, und [createIdentity] wie [restoreIdentity] wiesen
+  /// danach alles mit "es gibt bereits eine Identitaet" ab. Verloren geht
+  /// nichts — beide schreiben nur, wenn vorher keine da war, und die zwoelf
+  /// Woerter einer neuen hat noch niemand gesehen.
+  ///
+  /// WIRFT NIE: gemeldet gehoert der Fehler, der hierher fuehrte.
+  Future<void> _nimmZurueck() async {
+    try {
+      await lock();
+      await secretStore.delete();
+      _hatIdentitaet = false;
+    } catch (_) {
+      // Die Entropie liess sich nicht loeschen. Dann oeffnet der naechste
+      // Start diese Identitaet.
+    }
   }
 
   @override
@@ -751,17 +788,12 @@ class RealMessengerCore implements MessengerCore {
     _abgewiesen = false;
     await secretStore.write(entropie);
     _hatIdentitaet = true;
-    try {
-      await _oeffne(entropie);
-    } on DatabaseUnlockException {
-      // IM BROWSER: die liegengebliebene Datenbank gehoert zu einer ANDEREN
-      // Identitaet (bei denselben Woertern ginge sie auf, samt Verlauf).
-      // Oeffnen laesst sie sich nie mehr, also weg damit und frisch anfangen.
-      // Auf dem Geraet bleibt es beim Fehler wie bisher.
-      if (!verwaisteDatenbankMoeglich) rethrow;
-      await loescheDatenbank(databasePath);
-      await _oeffne(entropie);
-    }
+    // IM BROWSER: die liegengebliebene Datenbank gehoert zu einer ANDEREN
+    // Identitaet (bei denselben Woertern ginge sie auf, samt Verlauf).
+    // Oeffnen laesst sie sich nie mehr, also weg damit und frisch anfangen.
+    // Auf dem Geraet bleibt es beim Fehler wie bisher.
+    await _oeffneNeue(entropie,
+        fremdeDatenbankWeg: verwaisteDatenbankMoeglich);
     // FUERS ERSTE VERBINDEN VORGEMERKT: kennt der Relay zu diesen Woertern
     // gar kein Geraet, ist das oft ein Tippfehler — siehe
     // [wiederhergestelltUnbekannt]. In der Datei, damit es auch gilt, wenn

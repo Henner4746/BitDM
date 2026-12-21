@@ -2053,7 +2053,11 @@ class AppState extends ChangeNotifier {
       await _nachIdentitaet();
       notifyListeners();
       return true;
-    } on MessengerException {
+    } on InvalidRecoveryPhraseException {
+      // NUR DIESER FEHLER LIEGT AN DEN WOERTERN. Bis 21.12.2026 stand hier
+      // jeder MessengerException — ein Schluesselspeicher, der nicht
+      // schreibt, hiess dann "die Woerter ergeben nichts". Alles andere
+      // meldet der Bildschirm (wiederherstellung.dart).
       letzterFehler = 'phraseUngueltig';
       notifyListeners();
       return false;

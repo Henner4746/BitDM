@@ -142,13 +142,16 @@ extension _Wiederherstellung on _HomeState {
   }
 
   Future<void> _stelleWieder() async {
-    var woerter = _phraseWoerter;
+    // EIN DOPPELKLICK STELLT EINMAL WIEDER HER — wie bei [doCreate].
+    if (screen != 'restore') return;
+    final woerter = _phraseWoerter;
     setState(() => restoreFehler = null);
 
     // TEILE VON VERTRAUENSKONTAKTEN statt der Woerter: stehen sie im Feld,
     // werden daraus die zwoelf Woerter, und danach geht es genau so weiter,
     // als haette jemand sie getippt — mit derselben Pruefsumme am Ende.
     if (phraseCtl.text.toUpperCase().contains('BITDM-TEIL')) {
+      final List<String> ausTeilen;
       try {
         final teile = phraseCtl.text
             .split(RegExp(r'(?=BITDM-TEIL)', caseSensitive: false))
@@ -156,24 +159,12 @@ extension _Wiederherstellung on _HomeState {
             .where((s) => s.isNotEmpty)
             .map(Teil.ausText)
             .toList();
-        woerter = woerterAusTeilen(teile);
+        ausTeilen = woerterAusTeilen(teile);
       } catch (e) {
         setState(() => restoreFehler = '${t('restorePartsBad')} $e');
         return;
       }
-      setState(() => screen = 'creating');
-      final ok = await st.identitaetWiederherstellen(woerter);
-      if (!mounted) return;
-      if (ok) {
-        phraseCtl.clear();
-        setState(() => screen = 'chats');
-      } else {
-        setState(() {
-          screen = 'restore';
-          restoreFehler = t('restoreChecksum');
-        });
-      }
-      return;
+      return _fuehreWiederherstellungAus(ausTeilen);
     }
 
     if (woerter.length != kRecoveryPhraseWords) {
@@ -187,22 +178,36 @@ extension _Wiederherstellung on _HomeState {
       return;
     }
 
+    return _fuehreWiederherstellungAus(woerter);
+  }
+
+  /// Der letzte Schritt beider Wege, aus den Woertern und aus den Teilen.
+  ///
+  /// AUS 'creating' FUEHRT IMMER EIN WEG HERAUS. Bis 21.12.2026 blieb die
+  /// Ansicht dort stehen, sobald das Wiederherstellen warf statt false zu
+  /// melden.
+  Future<void> _fuehreWiederherstellungAus(List<String> woerter) async {
     setState(() => screen = 'creating');
-    final ok = await st.identitaetWiederherstellen(woerter);
-    if (!mounted) return;
-    if (ok) {
-      phraseCtl.clear();
-      setState(() => screen = 'chats');
-    } else {
+    String? fehler;
+    try {
       // Die Woerter stehen alle in der Liste, aber die Pruefsumme stimmt
       // nicht: es sind die richtigen Woerter in der falschen Reihenfolge,
       // oder eines ist ein anderes aus derselben Liste. Das muss anders
       // klingen als "ein Wort kenne ich nicht".
-      setState(() {
-        screen = 'restore';
-        restoreFehler = t('restoreChecksum');
-      });
+      if (!await st.identitaetWiederherstellen(woerter)) {
+        fehler = 'restoreChecksum';
+      }
+    } on Object {
+      // An den Woertern lag es nicht. Ist die Identitaet trotzdem da,
+      // scheiterte nur etwas danach, und es geht weiter.
+      if (!st.hatIdentitaet) fehler = 'restoreFailed';
     }
+    if (!mounted) return;
+    if (fehler == null) phraseCtl.clear();
+    setState(() {
+      screen = fehler == null ? 'chats' : 'restore';
+      restoreFehler = fehler == null ? null : t(fehler);
+    });
   }
 
   Widget wiederherstellenScreen() {

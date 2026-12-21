@@ -140,10 +140,25 @@ void main() {
       // Windows, die APK ist signiert.
       expect(h, isNot(contains('nicht weil etwas nicht stimmt')));
       expect(h, isNot(contains('unsignierten App')));
-      expect(h, contains('bitdm-linux-x64-2.1.0.tar.gz'));
-      // Fehlende Benachrichtigungen, ohne Termin (website/README.md). Bis
-      // 21.12.2026 hiess es "kommen erst mit der nächsten Fassung".
-      expect(h, contains(RegExp(r'In 2\.1\.0 gibt es unter Linux noch\s+keine Benachrichtigungen')));
+      // DIE LINUX-DATEI IN DERSELBEN FASSUNG WIE DIE SEITE. Verglichen wird
+      // die Seite mit sich selbst und nicht mit [appFassung]: die Downloads
+      // ziehen erst NACH dem Release nach, dazwischen ist die App schon
+      // weiter. Fest hineingeschrieben (2.1.0) machte der Test am 21.12.2026
+      // genau das Nachziehen rot.
+      final fassung = RegExp(r'"softwareVersion": "(\d+\.\d+\.\d+)"')
+          .firstMatch(h)
+          ?.group(1);
+      expect(fassung, isNotNull, reason: 'softwareVersion fehlt');
+      final linux = RegExp(r'bitdm-linux-x64-(\d+\.\d+\.\d+)\.tar\.gz')
+          .allMatches(h)
+          .map((m) => m.group(1))
+          .toList();
+      expect(linux, isNotEmpty, reason: 'die Linux-Datei steht nicht da');
+      expect(linux, everyElement(fassung));
+      // Benachrichtigungen unter Linux: dabei, aber ungeprueft, und ohne
+      // Termin (website/README.md).
+      expect(h, contains(RegExp(r'Benachrichtigungen\s+sind dabei, auf einem '
+          r'echten Rechner aber noch nicht\s+geprüft')));
       expect(h, isNot(contains('kommen erst mit der nächsten Fassung')));
       for (final e in ['vollständig', 'gut als Zweitgerät', 'zum Ausprobieren']) {
         expect(h, contains(e));
