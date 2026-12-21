@@ -6,7 +6,7 @@ Diese Seite auf [Englisch](README.md).
 Konto. Deine Adresse *ist* dein öffentlicher Schlüssel.**
 
 [![Lizenz: AGPL v3](https://img.shields.io/badge/License-AGPL_3.0-6f62a8.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-2.1.0-6f62a8)
+![Version](https://img.shields.io/badge/version-2.2.0-6f62a8)
 ![Plattform](https://img.shields.io/badge/platform-Android_9%2B_%7C_Windows_%7C_Linux_%7C_Web-6f62a8)
 
 | Plattform | Zustand |
@@ -188,8 +188,7 @@ angeheftete Nachrichten, Notiz an mich, Tipp-Anzeige, Suche, verschlüsselte
 Sicherung, Panik-Passwort. Was davon woher kommt, was bewusst fehlt und welche
 Grenzen es gibt: [`docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md).
 
-**In der nächsten Fassung** (noch nicht veröffentlicht, siehe
-[`CHANGELOG.md`](CHANGELOG.md)): Absender blockieren und Missbrauch melden
+**Neu in 2.2.0** (Einzelheiten in [`CHANGELOG.md`](CHANGELOG.md)): Absender blockieren und Missbrauch melden
 (per E-Mail aus dem eigenen Mailprogramm, die App schickt selbst nichts),
 Spitznamen, die nur du siehst, Kontakte als geprüft markieren, Weiterleiten,
 Chat exportieren (unverschlüsselt, mit Warnung), mehrere Fotos auf einmal,
@@ -216,8 +215,8 @@ Sicherheitsmerkmal: Raten trifft in 1 von 64 Fällen.
 ### Android
 
 ```bash
-curl -fsSLO https://bitdm.net/bitdm-2.1.0.apk
-sha256sum bitdm-2.1.0.apk
+curl -fsSLO https://bitdm.net/bitdm-2.2.0.apk
+sha256sum bitdm-2.2.0.apk
 ```
 
 Android warnt beim Installieren. Es warnt bei **jeder** App, deren Zertifikat
@@ -226,11 +225,11 @@ Werte sagen etwas, und sie sind nicht dasselbe:
 
 | Was | Wert |
 |---|---|
-| **Diese Datei** (sha256 des APK) | `4e69b0fe37ee0860fe0bfd79e8f9eab1e9a433114305f69083d8d54c155e6ea8` |
+| **Diese Datei** (sha256 des APK) | `8bd515239136956e6b55855b71f3c9323ae348c5587b5b1e717cbbb3b7542236` |
 | **Signierschlüssel** (Zertifikatsabdruck) | `e325b01c08a1a679b6aac20ac9ae3ee255591b46b37dd92717f97085acc22063` |
 
 ```bash
-apksigner verify --print-certs bitdm-2.1.0.apk
+apksigner verify --print-certs bitdm-2.2.0.apk
 ```
 
 Der erste Wert deckt nur diese eine Datei. Der zweite deckt jede künftige
@@ -258,17 +257,17 @@ Testbau von 1.9.1 war bitgleich mit der APK oben.
 
 ### Windows
 
-Installer [`bitdm-windows-setup-2.1.0.exe`](https://bitdm.net/bitdm-windows-setup-2.1.0.exe)
-(14.919.934 Byte) oder [`bitdm-windows-2.1.0.zip`](https://bitdm.net/bitdm-windows-2.1.0.zip)
-(17.976.596 Byte, auspacken und `bitdm.exe` starten). Beide hängen auch am
-[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/v2.1.0).
+Installer [`bitdm-windows-setup-2.2.0.exe`](https://bitdm.net/bitdm-windows-setup-2.2.0.exe)
+(15.122.652 Byte) oder [`bitdm-windows-2.2.0.zip`](https://bitdm.net/bitdm-windows-2.2.0.zip)
+(18.260.136 Byte, auspacken und `bitdm.exe` starten). Beide hängen auch am
+[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/v2.2.0).
 Seit 2.1.0 baut beide der Workflow `Windows` auf einem GitHub-Runner, und jede
 trägt eine Herkunftsbeglaubigung (`gh attestation verify <datei> -R Henner4746/BitDM`).
 
 | Was | Wert |
 |---|---|
-| **Installer** (sha256) | `98c49c708566964aa47459ac3883ebd0bcd8dfa70d5fa8f8ec29d25d4629f921` |
-| **Zip** (sha256) | `a4b42b640af3dc3d9c0057d5ce054edd65b7d393a67d16bc7290706af6600c24` |
+| **Installer** (sha256) | `1807886e4abb6b7ab67c25966567268d8af7171f98e17fd1193cd1d2027d1edd` |
+| **Zip** (sha256) | `86c3759e171e26c47abd11a9d0547242f5a8225747af90851e9b7666251f5c43` |
 
 SmartScreen wird davor warnen, und daran ist hier nichts zu ändern: das
 Signieren von Windows-Programmen braucht ein Authenticode-Zertifikat von einer
@@ -289,8 +288,8 @@ Der Installer entsteht aus
 installiert nach `%LOCALAPPDATA%`, ohne Administratorrechte zu verlangen, und
 legt keinen Autostart-Eintrag an. `bitdm://` für Einladungslinks meldet er
 noch nicht an: Ein Link startete sonst neben der offenen App eine zweite BitDM
-auf derselben Datenbank, und dagegen gibt es am PC noch keinen Schutz. Ab der
-nächsten Fassung legt BitDM beim ersten Start für die Benachrichtigungen
+auf derselben Datenbank, und dagegen gibt es am PC noch keinen Schutz. Seit
+2.2.0 legt BitDM beim ersten Start für die Benachrichtigungen
 `HKCU\Software\Classes\AppUserModelId\BitDM.Messenger` und einen Eintrag
 unter `…\PushNotifications\Backup\BitDM.Messenger` an. Beim Deinstallieren
 entfernt der Installer beide wieder. Die Kennung
@@ -299,18 +298,18 @@ die Zuordnung der Meldungen.
 
 ### Linux
 
-`bitdm-linux-x64-2.1.0.tar.gz` am
-[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/v2.1.0),
+`bitdm-linux-x64-2.2.0.tar.gz` am
+[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/v2.2.0),
 gebaut von [`.github/workflows/linux.yml`](.github/workflows/linux.yml) auf
 Ubuntu 22.04 aus dem markierten Quellcode.
 
 | Was | Wert |
 |---|---|
-| **tar.gz** (sha256) | `fe40513cea8cdbf5eb5aa8f991cc7480ba1b75364d5b4f8e9290675e4d693143` |
+| **tar.gz** (sha256) | `6107ef51224b8db3022b829a458eb98512bdc66e7b7ba0cb12d7177c05ed566a` |
 
 Am Release hängt außerdem ein Herkunftsnachweis:
-`gh attestation verify bitdm-linux-x64-2.1.0.tar.gz -R Henner4746/BitDM`
-prüft, dass die Datei aus genau diesem Workflow für das Tag `v2.1.0` stammt.
+`gh attestation verify bitdm-linux-x64-2.2.0.tar.gz -R Henner4746/BitDM`
+prüft, dass die Datei aus genau diesem Workflow für das Tag `v2.2.0` stammt.
 
 Auspacken und `./bitdm` starten. Gebraucht werden GTK 3, libsecret und
 dahinter ein entsperrter Schlüsselbund (GNOME Keyring oder ein anderer Secret
@@ -418,7 +417,7 @@ Visual Studio dazulegt. Ein frisches Windows hat sie nicht, und ohne sie startet
 Installationsprogramm statt eines Zip:
 
 ```powershell
-& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersion=2.1.0 windows\bitdm.iss
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersion=2.2.0 windows\bitdm.iss
 ```
 
 Tests:
@@ -622,9 +621,8 @@ Zwei getrennte Fehler in diesem Projekt hatten genau diese eine Ursache.
   und empfangen. Der Dateidialog für Anhänge hat seinen Test unter Xvfb
   ebenfalls bestanden. Nicht getestet: ein echter Desktop (Wayland,
   Grafiktreiber), andere Distributionen und eine veröffentlichte Fassung gegen
-  relay.bitdm.net. Benachrichtigungen richtet die App unter Linux bis 2.1.0
-  nicht ein; die nächste Fassung tut es, geprüft ist das aber nur im Test,
-  nicht auf einem echten Desktop.
+  relay.bitdm.net. Benachrichtigungen richtet die App unter Linux seit 2.2.0
+  ein; geprüft ist das aber nur im Test, nicht auf einem echten Desktop.
 - **Die Windows-Dateien sind unsigniert**, Installer wie Zip.
 - **Gruppen mit Grenzen:** bis 20 Mitglieder, Verteilung über Einzelsitzungen
   (keine Sender Keys; Begründung in `docs/FUNKTIONSVERGLEICH.md`). Solange ein

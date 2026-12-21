@@ -6,7 +6,7 @@ This page in [German](README.de.md).
 Your address *is* your public key.**
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_3.0-6f62a8.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-2.1.0-6f62a8)
+![Version](https://img.shields.io/badge/version-2.2.0-6f62a8)
 ![Platform](https://img.shields.io/badge/platform-Android_9%2B_%7C_Windows_%7C_Linux_%7C_Web-6f62a8)
 
 | Platform | State |
@@ -180,17 +180,17 @@ password. Where each comes from, what is deliberately missing and the known
 limits: [`docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md)
 (German).
 
-**In the next version** (not released yet, see [`CHANGELOG.md`](CHANGELOG.md),
-German): block senders and report abuse (by email from your own mail app; the
-app itself sends nothing), nicknames only you see, marking contacts as
-verified, forwarding, chat export (unencrypted, with a warning), several photos
-at once, sharing from other apps (Android), invite links and reading a QR image
-on the PC, notifications on Windows and Linux, text size and high contrast,
-in-app help and keyboard shortcuts on the PC (F1 or `?`). Buttons and the chat
-list are labelled for screen readers; nobody has checked that with TalkBack on
-a real device yet. After you write down the 12 words, the app asks for three of
-them (tap, don't type). That catches typos but is not a security feature: a
-guess is right 1 time in 64.
+**New in 2.2.0** (details in [`CHANGELOG.md`](CHANGELOG.md), German): block
+senders and report abuse (by email from your own mail app; the app itself sends
+nothing), nicknames only you see, marking contacts as verified, forwarding,
+chat export (unencrypted, with a warning), several photos at once, sharing from
+other apps (Android), invite links and reading a QR image on the PC,
+notifications on Windows and Linux, text size and high contrast, in-app help
+and keyboard shortcuts on the PC (F1 or `?`). Buttons and the chat list are
+labelled for screen readers; nobody has checked that with TalkBack on a real
+device yet. After you write down the 12 words, the app asks for three of them
+(tap, don't type). That catches typos but is not a security feature: a guess is
+right 1 time in 64.
 
 ---
 
@@ -207,8 +207,8 @@ guess is right 1 time in 64.
 ### Android
 
 ```bash
-curl -fsSLO https://bitdm.net/bitdm-2.1.0.apk
-sha256sum bitdm-2.1.0.apk
+curl -fsSLO https://bitdm.net/bitdm-2.2.0.apk
+sha256sum bitdm-2.2.0.apk
 ```
 
 Android will warn you when installing. It warns about **every** app whose
@@ -217,11 +217,11 @@ These two values do, and they are not the same kind of thing:
 
 | What | Value |
 |---|---|
-| **This file** (sha256 of the APK) | `4e69b0fe37ee0860fe0bfd79e8f9eab1e9a433114305f69083d8d54c155e6ea8` |
+| **This file** (sha256 of the APK) | `8bd515239136956e6b55855b71f3c9323ae348c5587b5b1e717cbbb3b7542236` |
 | **Signing key** (certificate fingerprint) | `e325b01c08a1a679b6aac20ac9ae3ee255591b46b37dd92717f97085acc22063` |
 
 ```bash
-apksigner verify --print-certs bitdm-2.1.0.apk
+apksigner verify --print-certs bitdm-2.2.0.apk
 ```
 
 The first value covers only this file. The second covers every future
@@ -248,17 +248,17 @@ bit-identical to it.
 
 ### Windows
 
-Installer [`bitdm-windows-setup-2.1.0.exe`](https://bitdm.net/bitdm-windows-setup-2.1.0.exe)
-(14,919,934 bytes) or [`bitdm-windows-2.1.0.zip`](https://bitdm.net/bitdm-windows-2.1.0.zip)
-(17,976,596 bytes, unpack and run `bitdm.exe`). Both are also attached to the
-[GitHub release](https://github.com/Henner4746/BitDM/releases/tag/v2.1.0).
+Installer [`bitdm-windows-setup-2.2.0.exe`](https://bitdm.net/bitdm-windows-setup-2.2.0.exe)
+(15,122,652 bytes) or [`bitdm-windows-2.2.0.zip`](https://bitdm.net/bitdm-windows-2.2.0.zip)
+(18,260,136 bytes, unpack and run `bitdm.exe`). Both are also attached to the
+[GitHub release](https://github.com/Henner4746/BitDM/releases/tag/v2.2.0).
 Since 2.1.0 the `Windows` workflow builds both on a GitHub runner, and each
 carries a provenance attestation (`gh attestation verify <file> -R Henner4746/BitDM`).
 
 | What | Value |
 |---|---|
-| **Installer** (sha256) | `98c49c708566964aa47459ac3883ebd0bcd8dfa70d5fa8f8ec29d25d4629f921` |
-| **Zip** (sha256) | `a4b42b640af3dc3d9c0057d5ce054edd65b7d393a67d16bc7290706af6600c24` |
+| **Installer** (sha256) | `1807886e4abb6b7ab67c25966567268d8af7171f98e17fd1193cd1d2027d1edd` |
+| **Zip** (sha256) | `86c3759e171e26c47abd11a9d0547242f5a8225747af90851e9b7666251f5c43` |
 
 SmartScreen will warn about it, and that cannot be fixed here: Windows code
 signing needs an Authenticode certificate from a commercial CA, and the Android
@@ -277,7 +277,7 @@ The installer comes from
 into `%LOCALAPPDATA%` without asking for admin rights and adds no autostart
 entry. It does not register `bitdm://` for invite links yet: a link would
 start a second BitDM next to the open one, on the same database, and there is
-no guard against that on the PC yet. From the next version on, BitDM creates
+no guard against that on the PC yet. Since 2.2.0, BitDM creates
 `HKCU\Software\Classes\AppUserModelId\BitDM.Messenger` and an entry under
 `…\PushNotifications\Backup\BitDM.Messenger` for notifications on first
 start. Uninstalling removes both. The id `BitDM.Messenger` and its GUID
@@ -285,18 +285,18 @@ must never change, or Windows loses track of the notifications.
 
 ### Linux
 
-`bitdm-linux-x64-2.1.0.tar.gz` on the
-[GitHub release](https://github.com/Henner4746/BitDM/releases/tag/v2.1.0), built
+`bitdm-linux-x64-2.2.0.tar.gz` on the
+[GitHub release](https://github.com/Henner4746/BitDM/releases/tag/v2.2.0), built
 by [`.github/workflows/linux.yml`](.github/workflows/linux.yml) on Ubuntu 22.04
 from the tagged source.
 
 | What | Value |
 |---|---|
-| **tar.gz** (sha256) | `fe40513cea8cdbf5eb5aa8f991cc7480ba1b75364d5b4f8e9290675e4d693143` |
+| **tar.gz** (sha256) | `6107ef51224b8db3022b829a458eb98512bdc66e7b7ba0cb12d7177c05ed566a` |
 
 The release also carries a build attestation:
-`gh attestation verify bitdm-linux-x64-2.1.0.tar.gz -R Henner4746/BitDM`
-checks that the file came out of that workflow for the tag `v2.1.0`.
+`gh attestation verify bitdm-linux-x64-2.2.0.tar.gz -R Henner4746/BitDM`
+checks that the file came out of that workflow for the tag `v2.2.0`.
 
 Unpack and run `./bitdm`. It needs GTK 3, libsecret and an unlocked keyring
 behind it (GNOME Keyring or another Secret Service). Without one, 2.0.0 shows a
@@ -396,7 +396,7 @@ It also holds Microsoft's C++ runtime (`msvcp140.dll`, `vcruntime140.dll`,
 For an installer instead of a zip:
 
 ```powershell
-& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersion=2.1.0 windows\bitdm.iss
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersion=2.2.0 windows\bitdm.iss
 ```
 
 Tests:
@@ -588,9 +588,8 @@ concerned. Two separate bugs in this project had that single root cause.
   build also sent and received messages over a local relay. The file dialog
   for attachments passed its test under Xvfb too. Not tested: a real desktop
   (Wayland, GPU drivers), other distributions, and a released build against
-  relay.bitdm.net. Up to 2.1.0 the app sets up no notifications on Linux; the
-  next version does, but that is only checked in tests, not on a real
-  desktop.
+  relay.bitdm.net. Since 2.2.0 the app sets up notifications on Linux, but that
+  is only checked in tests, not on a real desktop.
 - **The Windows binaries are unsigned**, installer and zip alike.
 - **Groups are limited:** up to 20 members, fan-out over one-to-one sessions
   (no sender keys; reasoning in `docs/FUNKTIONSVERGLEICH.md`). As long as one
