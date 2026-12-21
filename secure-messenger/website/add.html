@@ -275,28 +275,39 @@ footer a{color:var(--muted)}
   setLang(saved || ((navigator.language||'de').slice(0,2) === 'de' ? 'de' : 'en'));
 
   // ID aus dem Teil nach dem #. Adressen sind 56 Zeichen Base32 (a-z, 2-7).
-  var roh = '';
-  try{ roh = decodeURIComponent(location.hash.replace(/^#/, '')); }catch(e){}
-  var id = roh.toLowerCase().replace(/[\s-]/g, '');
-  var gueltig = /^[a-z2-7]{56}$/.test(id);
-  if(!gueltig){
-    document.getElementById('ohne-id').hidden = false;
-    return;
+  //
+  // BEI JEDEM 'hashchange' NEU, nicht nur beim Laden: oeffnet man im selben
+  // Tab einen zweiten Einladungslink, aendert sich nur der Teil nach #, und
+  // der Browser laedt die Seite nicht neu. Bis 21.12.2026 standen dann noch
+  // die alte ID, der alte App-Link und der alte Kopierwert da.
+  var lesbar = '';
+  function zeige(){
+    var roh = '';
+    try{ roh = decodeURIComponent(location.hash.replace(/^#/, '')); }catch(e){}
+    var id = roh.toLowerCase().replace(/[\s-]/g, '');
+    var gueltig = /^[a-z2-7]{56}$/.test(id);
+    lesbar = gueltig ? id.match(/.{1,4}/g).join('-') : '';
+    document.getElementById('ohne-id').hidden = gueltig;
+    document.getElementById('mit-id').hidden = !gueltig;
+    document.getElementById('kopiert').hidden = true;
+    document.getElementById('id-anzeige').textContent = lesbar;
+    document.getElementById('app-link').setAttribute('href', gueltig ? 'bitdm://add/' + lesbar : '#');
+    // Hinter dem # wie im Einladungslink selbst: mit ?add= ginge die ID in der
+    // Anfrage an den Server und stuende in dessen Protokoll. Die Web-App liest
+    // beide Formen (app/lib/core/einladung_eingang.dart, idAusWebAdresse).
+    document.getElementById('browser-link').setAttribute('href',
+        gueltig ? 'https://bitdm.net/app/#add=' + lesbar : '/app/');
   }
-  var lesbar = id.match(/.{1,4}/g).join('-');
-  document.getElementById('mit-id').hidden = false;
-  document.getElementById('id-anzeige').textContent = lesbar;
-  document.getElementById('app-link').setAttribute('href', 'bitdm://add/' + lesbar);
-  // Hinter dem # wie im Einladungslink selbst: mit ?add= ginge die ID in der
-  // Anfrage an den Server und stuende in dessen Protokoll. Die Web-App liest
-  // beide Formen (app/lib/core/einladung_eingang.dart, idAusWebAdresse).
-  document.getElementById('browser-link').setAttribute('href', 'https://bitdm.net/app/#add=' + lesbar);
   document.getElementById('kopieren').addEventListener('click', function(){
-    var fertig = function(){ document.getElementById('kopiert').hidden = false; };
+    var wert = lesbar;
+    if(!wert) return;
+    var fertig = function(){ if(wert === lesbar) document.getElementById('kopiert').hidden = false; };
     if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(lesbar).then(fertig, function(){});
+      navigator.clipboard.writeText(wert).then(fertig, function(){});
     }
   });
+  window.addEventListener('hashchange', zeige);
+  zeige();
 })();
 </script>
 </body>
