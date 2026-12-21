@@ -53,6 +53,14 @@ jobs:
           channel: stable
           cache: true
 
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: probe-gradle-${{ hashFiles('secure-messenger/app/android/**/*.gradle*', 'secure-messenger/app/android/gradle/wrapper/*.properties', 'secure-messenger/app/pubspec.lock') }}
+          restore-keys: probe-gradle-
+
       - name: Relay-Umgebung
         run: |
           sudo apt-get update
@@ -69,9 +77,15 @@ jobs:
             "$RUNNER_TEMP/probe.jks" > android/key.properties
           flutter --version
           flutter pub get --enforce-lockfile
-          flutter build apk --release --target-platform android-x64 \
-            --dart-define=BITDM_RELAY=http://10.0.2.2:8611 \
-            --dart-define=BITDM_LAGER=http://10.0.2.2:8612
+          # Maven Central weist Runner zeitweise mit 429 ab (21.12.2026).
+          for versuch in 1 2 3 4; do
+            flutter build apk --release --target-platform android-x64 \
+              --dart-define=BITDM_RELAY=http://10.0.2.2:8611 \
+              --dart-define=BITDM_LAGER=http://10.0.2.2:8612 && break
+            [ "$versuch" = 4 ] && exit 1
+            echo "Versuch $versuch gescheitert, warte"
+            sleep $((versuch * 60))
+          done
           ls -la build/app/outputs/flutter-apk/
 
       - name: Relay auf dem Runner
