@@ -227,6 +227,13 @@ void main() {
       expect(ChatExport.dateiname('😀😀', DateTime(2026, 12, 20), html: false),
           'bitdm-chat-chat-2026-12-20.txt');
     });
+
+    test('der Hinweis beim Spitznamen nennt den Export', () {
+      // Der Spitzname steht im Klartext in der Datei und in ihrem Namen.
+      // Bis 21.12.2026 sagte der Hinweis, nur die Sicherung nehme ihn mit.
+      expect(textFuer('de', 'spitznamen.hinweis'), contains('Chat-Export'));
+      expect(textFuer('en', 'spitznamen.hinweis'), contains('chat export'));
+    });
   });
 
   group('AppState.exportiereChat', () {

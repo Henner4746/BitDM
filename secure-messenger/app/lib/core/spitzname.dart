@@ -9,7 +9,9 @@
 // Nutzlast, die ihn traegt — nicht an die Gegenstelle, nicht an den Relay,
 // nicht als Spiegel an die eigenen anderen Geraete (chat_repository.dart,
 // "WAS ZWISCHEN ZWEI EIGENEN GERAETEN NICHT ABGEGLICHEN WIRD"). Mit kommt er
-// nur in die verschluesselte Sicherung, die der Mensch selbst anlegt.
+// nur in die verschluesselte Sicherung, die der Mensch selbst anlegt, und in
+// einen Chat-Export, den er selbst macht (Klartext, auch im Dateinamen;
+// AppState.exportTitel). Der Hinweis spitznamen.hinweis sagt beides.
 //
 // DESHALB GEHT ER AUCH NIE IN EINE ERWAEHNUNG. `@...` steht im Text einer
 // Nachricht und wandert damit zu allen in der Gruppe; dort bleibt es bei der
