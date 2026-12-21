@@ -275,11 +275,12 @@ signed in until you sign it out.
 The installer comes from
 [`app/windows/bitdm.iss`](secure-messenger/app/windows/bitdm.iss). It installs
 into `%LOCALAPPDATA%` without asking for admin rights and adds no autostart
-entry. From the next version on it also registers `bitdm://` for invite links
-(`HKCU\Software\Classes\bitdm`, under HKLM with admin rights), and BitDM
-creates `HKCU\Software\Classes\AppUserModelId\BitDM.Messenger` and an entry
-under `…\PushNotifications\Backup\BitDM.Messenger` for notifications on first
-start. Uninstalling removes all three. The id `BitDM.Messenger` and its GUID
+entry. It does not register `bitdm://` for invite links yet: a link would
+start a second BitDM next to the open one, on the same database, and there is
+no guard against that on the PC yet. From the next version on, BitDM creates
+`HKCU\Software\Classes\AppUserModelId\BitDM.Messenger` and an entry under
+`…\PushNotifications\Backup\BitDM.Messenger` for notifications on first
+start. Uninstalling removes both. The id `BitDM.Messenger` and its GUID
 must never change, or Windows loses track of the notifications.
 
 ### Linux

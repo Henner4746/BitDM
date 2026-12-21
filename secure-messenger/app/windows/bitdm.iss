@@ -84,24 +84,30 @@ Name: "{group}\{#Name}";           Filename: "{app}\{#ExeName}"
 Name: "{autodesktop}\{#Name}";     Filename: "{app}\{#ExeName}"; Tasks: desktopicon
 
 [Registry]
-; EINLADUNGSLINKS (Dezember 2026): bitdm://add/<ID> startet BitDM mit dem Link
-; als Startargument, und die App oeffnet "Kontakt hinzufuegen" mit der ID im
-; Feld (lib/core/einladung_eingang.dart). Hinzugefuegt wird nie von selbst.
+; EINLADUNGSLINKS (bitdm://add/<ID>) MELDET DER INSTALLER NOCH NICHT AN.
 ;
-; HKA ist ohne Adminrechte HKCU, mit ihnen HKLM — passend zu
-; PrivilegesRequired=lowest oben. uninsdeletekey nimmt den ganzen Schluessel
-; beim Deinstallieren wieder mit; ein Link liefe sonst ins Leere.
+; Eingetragen war bis zum 21.12.2026 "{app}\{#ExeName}" "%1" unter
+; Software\Classes\bitdm. Jeder Klick auf einen Link startete damit einen
+; NEUEN Prozess, und runner\main.cpp hat keinen Schutz gegen eine zweite
+; Instanz. Bei offener App (der Normalfall, BitDM laeuft im Hintergrund)
+; liefen danach zwei Kerne auf derselben verschluesselten Datenbank, mit je
+; eigenem Signal-Zustand im Speicher und zwei Relay-Verbindungen fuer dasselbe
+; Geraet. Der eine schreibt dann veraltete Ratchet-Staende ueber die des
+; anderen, und Sitzungen zerbrechen. Android verhindert genau das mit einem
+; Umweg (EinladungEmpfang.kt, TeilenEmpfang.kt); Linux traegt den Handler aus
+; demselben Grund nicht ein (docs/LINUX.md).
 ;
-; "%1" IN ANFUEHRUNGSZEICHEN: der Link ist ein einziges Argument. Die App liest
-; aus den Argumenten nur einen Einladungslink und sonst nichts.
-Root: HKA; Subkey: "Software\Classes\bitdm"; ValueType: string; ValueName: ""; \
-  ValueData: "URL:BitDM"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\bitdm"; ValueType: string; \
-  ValueName: "URL Protocol"; ValueData: ""
-Root: HKA; Subkey: "Software\Classes\bitdm\DefaultIcon"; ValueType: string; \
-  ValueName: ""; ValueData: """{app}\{#ExeName}"",0"
-Root: HKA; Subkey: "Software\Classes\bitdm\shell\open\command"; \
-  ValueType: string; ValueName: ""; ValueData: """{app}\{#ExeName}"" ""%1"""
+; VORAUSSETZUNG FUER DIE WIEDERAUFNAHME: in wWinMain ein benannter Mutex; gibt
+; es schon eine Instanz, den Link per WM_COPYDATA an deren Fenster geben und
+; beenden. Die laufende App reicht ihn ueber den Kanal bitdm/einladung
+; ("neu", "holeLink", wie EinladungsKanal.kt) an Einladungseingang.nimmLink
+; weiter. Erst dann die vier Zeilen wieder eintragen (HKA, uninsdeletekey,
+; "%1" in Anfuehrungszeichen, siehe git log dieser Datei).
+;
+; Bis dahin oeffnet bitdm.net/add den Link im Browser und bietet "ID
+; kopieren"; in BitDM fuegt man sie unter "Kontakt hinzufuegen" ein. Die App
+; liest einen Link aus den Startargumenten weiterhin (main.dart), wenn jemand
+; sie von Hand damit startet.
 
 ; Benachrichtigungen (lib/core/benachrichtigungen.dart): beim Start traegt
 ; BitDM sich unter seiner Kennung "BitDM.Messenger" bei Windows ein — ohne

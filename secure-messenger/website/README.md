@@ -73,7 +73,9 @@ deshalb bereits umgesetzt und nachgewiesen; die Punkte 1 bis 4 stehen noch aus.
 den Server. Gültig sind 56 Zeichen aus a–z und 2–7, Groß- und Kleinschreibung,
 Bindestriche und Leerzeichen zählen nicht. Knöpfe: „In BitDM öffnen“
 (`bitdm://add/<ID>`, der verlässliche Weg in die App, weil Android ab 12
-https-Links ohne autoVerify im Browser lässt), „ID kopieren“ und unter „Noch
+https-Links ohne autoVerify im Browser lässt; am PC ist `bitdm://` noch nicht
+angemeldet, dort hilft nur „ID kopieren“, und die Seite sagt das), „ID
+kopieren“ und unter „Noch
 kein BitDM?“ die Downloads und „Im Browser öffnen“. Für die Web-App lieber
 `/app/#add=<ID>` als `?add=<ID>` verlinken, denn der Teil nach `#` geht nicht an
 den Server. Ein kleines Inline-Skript, kein externes Skript, nichts wird

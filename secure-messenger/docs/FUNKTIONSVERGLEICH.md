@@ -164,9 +164,10 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
   gesperrten Adresse noch keinen eigenen Text.
 - **Einladungslinks:** Unter Android ab 12 öffnen https-Links erst nach
   Freigabe in den App-Einstellungen (ohne autoVerify, damit Android bei der
-  Installation nicht bei bitdm.net nachfragt); `bitdm://` geht direkt. Unter
-  Linux fehlt die Anmeldung beim System (keine `.desktop`-Datei). Am PC startet
-  ein Link bei offener App eine zweite Instanz.
+  Installation nicht bei bitdm.net nachfragt); `bitdm://` geht direkt. Am PC
+  meldet sich BitDM für `bitdm://` noch nicht an, weder unter Windows noch unter
+  Linux: Ein Link startete bei offener App eine zweite Instanz auf derselben
+  Datenbank. Dort öffnet der Link bitdm.net/add, und man kopiert die ID.
 - **Weiterleiten** geht an ein Ziel auf einmal; der Vermerk „Weitergeleitet“
   ist nicht erzwingbar, ein veränderter Client kann ihn weglassen.
 - **Fotos und Teilen:** Mehrfachauswahl am PC noch eins pro Durchgang; Teilen

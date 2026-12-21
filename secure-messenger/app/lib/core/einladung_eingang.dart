@@ -2,11 +2,17 @@
 //
 // Das Format steht in einladung.dart. Hier steht, wie ein Link HEREINKOMMT:
 //
-//   Android        MainActivity.kt / EinladungsKanal.kt, Kanal bitdm/einladung:
-//                  der Link vom Start und jeder, den Android spaeter bringt.
+//   Android        EinladungEmpfang.kt nimmt ihn an und reicht ihn an
+//                  MainActivity weiter, EinladungsKanal.kt bringt ihn ueber
+//                  den Kanal bitdm/einladung: der Link vom Start und jeder,
+//                  den Android spaeter bringt.
 //   Web-Fassung    /app/?add=<ID> oder /app/#add=<ID>, einmal beim Start
 //                  aus Uri.base (main.dart).
 //   Linux/Windows  bitdm://add/<ID> als Startargument (main.dart, main(args)).
+//                  ANGEMELDET IST DAS SCHEMA DORT NOCH NICHT: ein Link bei
+//                  offener App startete eine zweite BitDM auf derselben
+//                  Datenbank (windows/bitdm.iss, docs/LINUX.md). Ein Link
+//                  oeffnet am PC also bitdm.net/add, und man kopiert die ID.
 //
 // Was er bewirkt, ist ueberall dasselbe: "Kontakt hinzufuegen" geht mit der ID
 // im Feld auf (home/einladungslink.dart). HINZUGEFUEGT WIRD NIE VON SELBST, erst
