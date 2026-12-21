@@ -66,8 +66,11 @@ kein Standortteilen. Ergebnis erfahrungsgemäß USK 0 / PEGI 3 mit dem Zusatz
 
 ## Zielgruppe
 
-18+ empfohlen: ein Ende-zu-Ende-Messenger ohne Moderation ist für Kinder
-nicht gedacht, und „für Kinder" zöge die Familienrichtlinien nach sich.
+18+ empfohlen: BitDM ist Ende-zu-Ende verschlüsselt, wir können Nachrichten
+weder lesen noch vorab prüfen. Es gibt Nutzungsregeln (bitdm.net/terms),
+Blockieren und Melden in der App und eine Sperrliste an unserem Relay. Das
+ersetzt keine Aufsicht: Für Kinder ist BitDM nicht gedacht, und „für Kinder"
+zöge die Familienrichtlinien nach sich.
 
 ## Was nur Henrik tun kann
 
