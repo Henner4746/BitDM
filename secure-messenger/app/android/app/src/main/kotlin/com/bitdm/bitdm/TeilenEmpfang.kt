@@ -72,7 +72,26 @@ class TeilenEmpfang : Activity() {
             try {
                 startActivity(weiter)
             } catch (_: Exception) {
-                // Nichts zu retten: dann kam das Teilen eben nicht an.
+                // Meist fehlt die Leseerlaubnis fuer ein Bild (die teilende
+                // App hat sie nicht mitgegeben): Android verweigert dann den
+                // Start mit SecurityException. Still bleiben hiesse, der
+                // Mensch tippt auf BitDM und es passiert nichts. Darum ohne
+                // die Bilder weiter, sie zaehlen als nicht uebernommen — die
+                // App sagt es dann (Android-Probe, 21.12.2026).
+                if (auszug.bilder.isNotEmpty()) {
+                    weiter.removeExtra(Intent.EXTRA_STREAM)
+                    weiter.clipData = null
+                    weiter.flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    weiter.putExtra(TeilenKanal.EXTRA_ABGELEHNT,
+                        auszug.abgelehnt + auszug.bilder.size)
+                    try {
+                        startActivity(weiter)
+                    } catch (_: Exception) {
+                        // Dann kam das Teilen wirklich nicht an.
+                    }
+                }
             }
         }
         finish()

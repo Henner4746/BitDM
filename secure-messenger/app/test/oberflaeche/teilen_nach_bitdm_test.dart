@@ -241,6 +241,23 @@ void main() {
         reason: 'abgebrochen und trotzdem im Eingabefeld');
   });
 
+  testWidgets('AUCH AUF "KONTAKT HINZUFUEGEN" KOMMT DIE FRAGE', (tester) async {
+    // Android-Probe vom 21.12.2026: dort zuletzt gewesen, dann geteilt, und
+    // BitDM kam nach vorn, ohne etwas zu sagen.
+    await starte(tester);
+    await tester.tap(find.text('CHATS').first);
+    await warte(tester);
+    await tester.tap(find.text('+').first);
+    await warte(tester);
+    expect(find.text('SEND REQUEST'), findsOneWidget, reason: 'nicht auf Kontakt hinzufuegen');
+
+    naechstes = {'text': 'Hallo'};
+    await meldeNeu();
+    await warte(tester);
+    expect(find.byKey(const ValueKey('teilen-text')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('NUR ABGELEHNTES: EINE AUSKUNFT STATT DER FRAGE', (tester) async {
     naechstes = {'uebersprungen': 2};
     await starte(tester);

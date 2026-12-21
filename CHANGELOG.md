@@ -4,7 +4,7 @@ Alle Fassungen der App BitDM. Details und Belege je Funktion:
 [`secure-messenger/docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md).
 Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <https://bitdm.net>.
 
-## Noch nicht veröffentlicht
+## 2.2.0 (21.12.2026)
 
 **Die Wörter der Bitcoin-Wallet liegen jetzt hinter der App-Sperre.** Bis 2.1.0 lagen sie als Klartext im Schlüsselspeicher des Systems: Wer das entsperrte Gerät hatte und diesen Speicher auslesen konnte, kam an sie heran. Jetzt liegt dort nur noch ein mit AES-256-GCM verschlossener Umschlag (`lib/core/wallet/wallet_tresor.dart`). Seinen Schlüssel gibt es nur, solange die App entsperrt ist: Er stammt aus dem Ablageschlüssel der Anhänge (HKDF, Label `bitdm wallet at rest v1`). Damit steht die Wallet hinter derselben Sperre wie die Nachrichten. Ohne App-Sperre schützt sie wie bisher nur der Systemspeicher.
 - **Umstellung von selbst:** Eine Ablage von 2.1.0 liest die App beim ersten Öffnen der Wallet einmal und schreibt sie sofort verschlossen zurück.
