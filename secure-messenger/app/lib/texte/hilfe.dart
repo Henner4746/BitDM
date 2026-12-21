@@ -13,7 +13,10 @@
 //   * Tastenkuerzel: oberflaeche/home/tastatur.dart und unterhaltung.dart.
 //   * Jemanden finden: texte/freund_einladen.dart ("Freund einladen" auf
 //     "Meine ID"), texte/qr_am_pc.dart ("QR-Bild öffnen"), einladungslink.dart
-//     (der Link fuellt nur das Feld, gesendet wird erst mit "Anfrage senden").
+//     (der Link fuellt nur das Feld, gesendet wird erst mit "Anfrage senden"),
+//     website/add.html und CHANGELOG "Einladungslinks" (am PC ist bitdm://
+//     nicht angemeldet, dort oeffnet der Link nur die Seite; Android ab 12
+//     ohne Freigabe ebenfalls erst die Seite, mit "In BitDM öffnen").
 // Aendert sich eine dieser Stellen, muss die Antwort hier mit.
 const Map<String, Map<String, String>> texteHilfe = {
   'en': <String, String>{
@@ -44,7 +47,10 @@ const Map<String, Map<String, String>> texteHilfe = {
         'BitDM has no phone book and no search. There is no number and no '
         'name, only the ID. Your own ID is under "My ID" (bottom bar), also '
         'as a QR code, ready to share or copy. "Invite a friend" there passes '
-        'on a link that opens BitDM with your ID already filled in.\n\n'
+        'on a link with your ID. On Android it opens BitDM with your ID '
+        'already filled in, from Android 12 on usually through the page '
+        'bitdm.net/add and "Open in BitDM". On a PC and on an iPhone it only '
+        'opens that page, where the ID can be copied.\n\n'
         'To add someone: in the chat list tap + at the top, then scan their QR '
         'code or paste their ID or invite link (on the PC and in the browser: "Open QR image"), '
         'and send the request. Nothing is added before you do. The safest way to '
@@ -78,7 +84,7 @@ const Map<String, Map<String, String>> texteHilfe = {
         'restrictions or switch off battery optimization for it.\n\n'
         'The usual stumbling block is the lock. The relay only answers a '
         'signature made with your key, and that key sits behind the app lock. '
-        'With "Lock again after: Immediately" nothing arrives in the '
+        'With "Lock again after: Instantly" nothing arrives in the '
         'background; with 1 or 5 minutes only until that time is up. Around '
         'the clock it only works with "Never". On the PC the connection stays '
         'open as long as the app is running.',
@@ -204,8 +210,10 @@ const Map<String, Map<String, String>> texteHilfe = {
         'BitDM hat kein Telefonbuch und keine Suche. Es gibt keine Nummer und '
         'keinen Namen, nur die ID. Deine eigene ID findest du unten unter '
         '„Meine ID“, auch als QR-Code, zum Teilen oder Kopieren. „Freund '
-        'einladen“ gibt dort einen Link weiter, der BitDM mit deiner ID im '
-        'Feld öffnet.\n\n'
+        'einladen“ gibt dort einen Link mit deiner ID weiter. Auf Android '
+        'öffnet er BitDM mit deiner ID im Feld, ab Android 12 meist über die '
+        'Seite bitdm.net/add und „In BitDM öffnen“. Am PC und auf dem iPhone '
+        'öffnet er nur diese Seite; dort lässt sich die ID kopieren.\n\n'
         'Zum Hinzufügen tippst du in der Chatliste oben auf +, scannst den '
         'QR-Code der anderen Person oder fügst ihre ID oder ihren '
         'Einladungslink ein (am PC und im Browser: „QR-Bild öffnen“) und sendest die '

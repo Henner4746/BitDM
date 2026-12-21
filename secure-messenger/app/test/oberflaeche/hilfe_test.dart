@@ -93,6 +93,9 @@ void main() {
         ('wartet', 'connTestRow'),
         ('hintergrund', 'bgReceive'),
         ('hintergrund', 'lockDelay'),
+        // Bis 21.12.2026 hiess die Option im Englischen hier "Immediately",
+        // in den Einstellungen aber "Instantly".
+        ('hintergrund', 'delayNow'),
         ('hintergrund', 'receiving'),
         ('notiz', 'notes'),
         ('liste', 'listCreate'),
@@ -132,6 +135,11 @@ void main() {
           expect(a, contains(textFuer(sprache, schluessel)),
               reason: '$sprache: "$schluessel" heisst jetzt anders');
         }
+        // Am PC und auf dem iPhone oeffnet der Link die Webseite, nicht die
+        // App (bitdm:// ist dort nicht angemeldet). Bis 21.12.2026 hiess es,
+        // der Link oeffne BitDM.
+        expect(a, contains('bitdm.net/add'));
+        expect(a, contains('iPhone'));
       }
     });
 
