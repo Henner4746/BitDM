@@ -427,7 +427,9 @@ extension _Anhaenge on _HomeState {
         child: Wrap(spacing: Masse.nah, runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center, children: [
           marke(t('onceTag')),
-          if (a.zustand == AnhangZustand.laedt)
+          if (_dateiNurInDerApp(a, m))
+            _nurInDerApp(m)
+          else if (a.zustand == AnhangZustand.laedt)
             SizedBox(width: 140, child: _holBalken(cid, m.id, f?.anteil ?? 0, mitZahl: false))
           else if (laeuft)
             SizedBox(width: 120, child: fortschrittsBalken(f?.anteil ?? 0, mitZahl: false))
@@ -531,7 +533,10 @@ extension _Anhaenge on _HomeState {
                 statt: a.zustand == AnhangZustand.da && !laeuft
                     ? '${groesseText(a.groesse)} · ${t('attachHere')}'
                     : null),
-          if (laeuft) ...[
+          if (_dateiNurInDerApp(a, m)) ...[
+            const SizedBox(height: Masse.nah),
+            _nurInDerApp(m),
+          ] else if (laeuft) ...[
             const SizedBox(height: Masse.innen),
             // MIT ABBRECHEN beim Holen (seit 22.12.2026): wer unterwegs aus
             // Versehen ein Video von einem Gigabyte antippte, konnte es nur
@@ -576,6 +581,22 @@ extension _Anhaenge on _HomeState {
       ),
     );
   }
+
+  /// IM BROWSER GEHEN DATEIEN NICHT (kein dart:io), und das steht gleich da.
+  /// Vorher bot die Blase "Datei holen" an, zeigte dann 0 % und scheiterte
+  /// (Nachttest k1-8).
+  bool _dateiNurInDerApp(AnhangEintrag a, Message m) =>
+      imBrowser &&
+      !m.isMine &&
+      const {AnhangZustand.angekuendigt, AnhangZustand.laedt, AnhangZustand.gescheitert}
+          .contains(a.zustand);
+
+  Widget _nurInDerApp(Message m) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 220),
+        child: Text(t('n_lesbar.nurInDerApp'),
+            key: ValueKey('nur-in-der-app-${m.id}'),
+            style: mono(size: 11, color: p.muted, height: 1.45)),
+      );
 
   /// Der Balken beim Holen, mit einem Knopf zum Abbrechen daneben.
   Widget _holBalken(String cid, String messageId, double anteil, {bool mitZahl = true}) =>
