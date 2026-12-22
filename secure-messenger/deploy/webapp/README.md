@@ -95,6 +95,13 @@ nichts geht übers Netz. Einladungslinks erreichen die Web-App als
 `/app/#add=<ID>` (auch `?add=<ID>` und `#/?add=<ID>`); der Teil nach `#` geht
 nicht an den Server.
 
+**Es arbeitet immer nur ein Tab.** Ein zweiter zeigt „BitDM ist schon in einem
+anderen Tab offen“ mit „Hier benutzen“ und lädt bis dahin weder Datenbank noch
+Verbindung (`app/lib/core/browser/tab_waechter.dart`). Dafür stehen in
+`localStorage` höchstens `bitdm-tab` (nur ohne Web Locks: Zufallszahl und
+Uhrzeit) und `bitdm-tab-nur-hier` (ob es ein App-Passwort gibt). Beim Prüfen mit
+zwei Clients deshalb zwei Browserprofile nehmen, nicht zwei Tabs.
+
 ## nginx: relay.bitdm.net (CORS)
 
 `relay_server.py` schickt keine CORS-Kopfzeilen und soll es auch nicht: die
