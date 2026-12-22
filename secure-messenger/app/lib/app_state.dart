@@ -2423,7 +2423,7 @@ class AppState extends ChangeNotifier {
       if (!verschlossen) {
         await walletAblage.schreibe(await WalletTresor.verschliesse(klar, schluessel));
       }
-      wallet = await Wallet.aus(d, zugang: walletZugang?.call(d), torAn: () => einstellungen.tor);
+      wallet = await _baueWallet(d);
       notifyListeners();
     } on Object catch (e) {
       walletFehler = '$e';
@@ -2431,6 +2431,18 @@ class AppState extends ChangeNotifier {
       schluessel?.fillRange(0, schluessel.length, 0);
     }
   }
+
+  Future<Wallet> _baueWallet(WalletDaten d) => Wallet.aus(d,
+      zugang: walletZugang?.call(d),
+      torAn: () => einstellungen.tor,
+      nahbereichAn: () => einstellungen.nurNahbereich);
+
+  /// Warum die Wallet gerade keinen Server fragt, oder null. Fuer die
+  /// Wallet-Seite: sie sagt es, solange es so ist, und nicht erst nach einem
+  /// Versuch.
+  WalletOhneNetz? get walletOhneNetz => einstellungen.nurNahbereich
+      ? const NahbereichGesperrt()
+      : (einstellungen.tor ? const TorGesperrt() : null);
 
   /// Legt eine neue Wallet an und liefert ihre Woerter — EINMAL zum
   /// Aufschreiben. Sie entstehen aus eigenem Zufall, nicht aus der Identitaet.
@@ -2470,7 +2482,7 @@ class AppState extends ChangeNotifier {
     } finally {
       schluessel.fillRange(0, schluessel.length, 0);
     }
-    wallet = await Wallet.aus(d, zugang: walletZugang?.call(d), torAn: () => einstellungen.tor);
+    wallet = await _baueWallet(d);
     walletStand = null;
     walletFehler = null;
     notifyListeners();
@@ -2501,8 +2513,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       walletStand = await w.aktualisiere();
-    } on TorGesperrt {
-      walletFehler = 'tor';
+    } on WalletOhneNetz {
+      // Kein Fehler: die Seite sagt es selbst, siehe [walletOhneNetz].
     } on Object catch (e) {
       walletFehler = '$e';
     } finally {

@@ -175,30 +175,41 @@ extension _Wallet on _HomeState {
   Widget _walletAnsicht(BuildContext ctx) {
     final w = st.wallet!;
     final s = st.walletStand;
+    final ohneNetz = st.walletOhneNetz;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        _netzMarke(w.netz),
-        const Spacer(),
-        TextButton(
-          key: const ValueKey('wallet-aktualisieren'),
-          onPressed: st.walletLaedt ? null : () => st.aktualisiereWallet(),
-          child: Text(st.walletLaedt ? t('walletLoading') : t('walletRefresh')),
+      // Wrap: bei grosser Schrift rutscht der Knopf unter die Marke, statt
+      // rechts hinauszulaufen.
+      SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _netzMarke(w.netz),
+            TextButton(
+              key: const ValueKey('wallet-aktualisieren'),
+              onPressed: st.walletLaedt ? null : () => st.aktualisiereWallet(),
+              child: Text(st.walletLaedt ? t('walletLoading') : t('walletRefresh')),
+            ),
+          ],
         ),
-      ]),
+      ),
       const SizedBox(height: 10),
       Text(t('walletBalance').toUpperCase(), style: mono(size: 9.5, weight: FontWeight.w600, color: p.dim, spacing: 1.1)),
-      Text(s == null ? '…' : '${btcText(s.bestaetigt)} BTC',
+      // "…" heisst "wird geladen" — ohne Netz kommt nichts.
+      Text(s == null ? (ohneNetz == null ? '…' : '–') : '${btcText(s.bestaetigt)} BTC',
           key: const ValueKey('wallet-guthaben'),
           style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: p.ink)),
       if (s != null && s.unbestaetigt != 0)
         Text('+ ${btcText(s.unbestaetigt)} BTC ${t('walletPending')}', style: mono(size: 11.5, color: p.muted)),
-      if (st.walletFehler != null)
+      if (ohneNetz != null || st.walletFehler != null)
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
-              st.walletFehler == 'tor'
-                  ? t('walletTor')
+              ohneNetz != null
+                  ? t(ohneNetz.text)
                   : t('wpErrNetz').replaceFirst('{e}', st.walletFehler!),
+              key: const ValueKey('wallet-netz-hinweis'),
               style: mono(size: 11, color: p.tintInk, height: 1.4)),
         ),
       const SizedBox(height: 18),
@@ -332,8 +343,8 @@ extension _Wallet on _HomeState {
     ({double schnell, double normal, double langsam}) saetze;
     try {
       saetze = await w.gebuehren();
-    } on TorGesperrt {
-      _hinweis(t('walletTor'));
+    } on WalletOhneNetz catch (e) {
+      _hinweis(t(e.text));
       return null;
     } on Object catch (e) {
       _hinweis(t('wpErrNetz').replaceFirst('{e}', '$e'));
@@ -418,8 +429,8 @@ extension _Wallet on _HomeState {
                         txid = await st.sendeAusWallet(z,
                             chatId: chatId, zielAdresse: ziel, anfrageId: anfrageId);
                         _hinweis(t('wpSentOk').replaceFirst('{t}', '${txid!.substring(0, 12)}…'));
-                      } on TorGesperrt {
-                        _hinweis(t('walletTor'));
+                      } on WalletOhneNetz catch (e) {
+                        _hinweis(t(e.text));
                       } on Object catch (e) {
                         _hinweis(t('wpErrNetz').replaceFirst('{e}', '$e'));
                       }

@@ -44,7 +44,7 @@ import '../core/push.dart';
 import '../core/nutzungsregeln.dart';
 import '../core/qr_bild.dart';
 import '../core/wallet/adresse.dart';
-import '../core/wallet/esplora.dart' show TorGesperrt, esploraUrlTaugt;
+import '../core/wallet/esplora.dart' show WalletOhneNetz, esploraUrlTaugt;
 import '../core/wallet/transaktion.dart';
 import '../core/wallet/wallet.dart';
 import '../core/verbindungstest.dart';

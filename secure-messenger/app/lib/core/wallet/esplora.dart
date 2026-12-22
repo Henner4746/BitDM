@@ -51,11 +51,26 @@ class EsploraFehler implements Exception {
   String toString() => 'EsploraFehler(${status ?? '-'}): $text';
 }
 
-/// Geworfen, solange BitDM ueber Tor laufen soll: dann fragt die Wallet
-/// GAR KEINEN Server. dart:io spricht kein SOCKS5, und ein stiller Weg
-/// vorbei an Tor verriete IP und Adressen zugleich (Review von PR #51).
-class TorGesperrt implements Exception {
-  const TorGesperrt();
+/// Geworfen, solange die Wallet GAR KEINEN Server fragen darf. Kein
+/// Netzfehler, sondern eine Einstellung — [text] ist der Schluessel des
+/// Satzes, der das sagt.
+sealed class WalletOhneNetz implements Exception {
+  const WalletOhneNetz(this.text);
+  final String text;
+}
+
+/// Solange BitDM ueber Tor laufen soll: dart:io spricht kein SOCKS5, und ein
+/// stiller Weg vorbei an Tor verriete IP und Adressen zugleich (Review von
+/// PR #51).
+class TorGesperrt extends WalletOhneNetz {
+  const TorGesperrt() : super('walletTor');
+}
+
+/// Solange "Nur in der Naehe" an ist. Der Schalter verspricht "ueberhaupt
+/// keinen Server"; bis 2.2.0 fragte die Wallet trotzdem (Nachttest vom
+/// 22.12.2026) und zeigte dem Wallet-Server IP und Adressen.
+class NahbereichGesperrt extends WalletOhneNetz {
+  const NahbereichGesperrt() : super('n_sicher.walletNahbereich');
 }
 
 /// Ob [url] als Esplora-Server taugt: https, oder http nur auf diesem
@@ -68,7 +83,7 @@ bool esploraUrlTaugt(String url) {
 
 /// Esplora ueber HTTP(S). Nicht im Browser (dart:io).
 class EsploraHttp implements EsploraZugang {
-  EsploraHttp(String basis, {HttpClient? client, this.torAn})
+  EsploraHttp(String basis, {HttpClient? client, this.torAn, this.nahbereichAn})
       : basis = basis.endsWith('/') ? basis.substring(0, basis.length - 1) : basis,
         _client = client ?? (HttpClient()..connectionTimeout = const Duration(seconds: 15));
 
@@ -78,10 +93,15 @@ class EsploraHttp implements EsploraZugang {
   /// Liefert true, solange BitDM ueber Tor laufen soll — dann [TorGesperrt].
   final bool Function()? torAn;
 
+  /// Liefert true, solange "Nur in der Naehe" an ist — dann
+  /// [NahbereichGesperrt].
+  final bool Function()? nahbereichAn;
+
   /// Antworten sind klein; mehr als 4 MiB ist kein Esplora.
   static const int _hoechstens = 4 << 20;
 
   Future<String> _hole(String pfad, {String? post}) async {
+    if (nahbereichAn?.call() ?? false) throw const NahbereichGesperrt();
     if (torAn?.call() ?? false) throw const TorGesperrt();
     if (!esploraUrlTaugt(basis)) throw const EsploraFehler('https erforderlich');
     final uri = Uri.parse('$basis$pfad');
