@@ -201,9 +201,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// ID" ([_Navigation.go]).
   bool _schutzNachUmzug = false;
 
-  /// Das App-Passwort wird gerade angelegt (home/browser_start.dart).
-  bool _pwLaeuft = false;
-
   /// Welche Nummern (1 bis 12) bei der letzten Kontrolle nicht stimmten: dann
   /// steht der Hinweis ueber der Liste. Leer: nichts zu sagen.
   List<int> _probeFalsch = const [];
@@ -454,6 +451,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   /// Ob das Passwort, das gerade eingerichtet wird, das alte ersetzt.
   bool _pwErsetzt = false;
+
+  /// Ob gerade ein Passwort-Fach angelegt wird (siehe [_passwortAnlegen]).
+  bool _pwLaeuft = false;
 
   /// Was bei der Wiederherstellung schiefging, im Klartext.
   String? restoreFehler;

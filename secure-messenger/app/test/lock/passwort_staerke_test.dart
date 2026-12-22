@@ -61,6 +61,12 @@ void main() {
         'Januar2026Februar2026',
         '1qay2wsx3edc4rfv',
         'BitDM-Passwort-2026!',
+        // Mit Umlaut getippt wie ausgeschrieben.
+        'Frühling2026!',
+        'München2026München',
+        'Fußball1234!',
+        'März2026April2026',
+        'Tschüss2026!',
       ]) {
         expect(stufeFuerPasswort(pw), PasswortStufe.schwach, reason: pw);
       }

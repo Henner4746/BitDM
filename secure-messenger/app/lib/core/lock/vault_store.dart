@@ -280,7 +280,21 @@ class VaultSecretStore implements SecretStore {
   /// Puffers (real_messenger_core.dart liest, leitet ab, vergisst).
   @override
   Future<Uint8List?> read() async {
-    final v = await _roh();
+    final KeyVault? v;
+    try {
+      v = await _roh();
+    } on VaultFormatException {
+      // WAR UEBERHAUPT EINE SPERRE DA? Die Datei gibt es auch ohne Faktor, sie
+      // haelt dann nur den Empfangstakt. Beim ersten Faktor verlaesst die
+      // Entropie die Basis; liegt sie noch dort, gab es keinen, und die App
+      // oeffnet wie immer. Sonst waere jemand ausgesperrt, der nie eine Sperre
+      // eingerichtet hat. Die naechste Einstellung ersetzt die kaputte Datei.
+      final offen = await basis.read();
+      if (offen == null) rethrow;
+      _faecher = null;
+      _geladen = true;
+      return offen;
+    }
     if (v == null || v.isEmpty) return basis.read();
     final o = _offen;
     if (o == null) throw const LockedException();

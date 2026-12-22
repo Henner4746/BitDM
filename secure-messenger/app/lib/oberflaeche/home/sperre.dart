@@ -17,19 +17,24 @@ extension _Sperre on _HomeState {
             ? t('stickPinWrong')
             : t('stickPinWrongLeft').replaceFirst('{n}', '$verbleibend'),
         StickPinNoetigException() => t('stickPinNeeded'),
-        FachschluesselUngueltig() => _bioUngueltigText(),
+        FachschluesselUngueltig(:final art) => _ungueltigText(art),
         GeraetKannNicht(:final grund) => t(grund),
         _ => stickMeldung(e, t),
       };
 
-  /// Warum der Fingerabdruck nicht mehr gilt, und was jetzt hilft: eine andere
-  /// Methode, wenn es eine gibt, sonst die zwoelf Woerter.
-  String _bioUngueltigText() {
-    final andere = st.sperreBietetPasswort ||
-        st.hatFaktor(UnlockFactorKind.deviceCredential) ||
-        st.hatFaktor(UnlockFactorKind.hardwareKey);
-    return '${t('n_sperre.bioUngueltig')} '
-        '${t(andere ? 'n_sperre.bioAnderer' : 'n_sperre.bioWoerter')}';
+  /// Warum der Fingerabdruck (oder die Geraetesperre) nicht mehr gilt, und was
+  /// jetzt hilft: eine andere Methode, wenn es eine gibt, und die zwoelf
+  /// Woerter.
+  ///
+  /// DIE WOERTER STEHEN IMMER DABEI. Gesperrt ist nicht zu erkennen, ob das
+  /// Passwort-Fach daneben ein echtes ist oder das Panik-Wort. "Entsperre
+  /// anders" allein schickte jemanden mit Fingerabdruck und Panik-Wort an das
+  /// Feld, das alles loescht.
+  String _ungueltigText(UnlockFactorKind art) {
+    final s = neuEinrichten[art] ?? neuEinrichten[UnlockFactorKind.biometric]!;
+    final andere = st.faktoren.any(
+        (f) => f.kind != art && !st.ungueltigeFaktoren.contains(f.kind));
+    return '${t(s.grund)} ${t(andere ? s.anderer : s.woerter)}';
   }
 
   /// Der Schluesselspeicher des Systems war beim Start nicht zu lesen
@@ -362,9 +367,18 @@ extension _Sperre on _HomeState {
   }
 
   /// Nach dem Oeffnen: gleich eine Sperre einrichten, die der Nutzer auch
-  /// aufbekommt — ein neues Passwort, auf Android auch den Fingerabdruck.
-  Future<void> _bieteNeueSperre(String text) async {
-    final bio = _nurAufAndroid && st.hatFaktor(UnlockFactorKind.biometric);
+  /// aufbekommt — ein neues Passwort, auf Android auch den Fingerabdruck und
+  /// die Geraetesperre, wenn es sie gab.
+  ///
+  /// [mitPasswort] false: das App-Passwort geht ja, ein neues waere hier nur
+  /// eine Frage zu viel.
+  Future<void> _bieteNeueSperre(String text, {bool mitPasswort = true}) async {
+    final geraet = _nurAufAndroid
+        ? [
+            for (final e in neuEinrichten.entries)
+              if (st.hatFaktor(e.key)) e.value
+          ]
+        : const <NeuEinrichten>[];
     final wahl = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -379,15 +393,16 @@ extension _Sperre on _HomeState {
               key: const ValueKey('neue-sperre-spaeter'),
               onPressed: () => Navigator.pop(ctx),
               child: Text(t('n_sperre.spaeter'))),
-          if (bio)
+          for (final s in geraet)
             TextButton(
-                key: const ValueKey('neue-sperre-bio'),
-                onPressed: () => Navigator.pop(ctx, 'bio'),
-                child: Text(t('n_sperre.neuBio'))),
-          TextButton(
-              key: const ValueKey('neue-sperre-pw'),
-              onPressed: () => Navigator.pop(ctx, 'pw'),
-              child: Text(t('n_sperre.neuPasswort'))),
+                key: ValueKey('neue-sperre-${s.zeile}'),
+                onPressed: () => Navigator.pop(ctx, s.zeile),
+                child: Text(t(s.knopf))),
+          if (mitPasswort)
+            TextButton(
+                key: const ValueKey('neue-sperre-pw'),
+                onPressed: () => Navigator.pop(ctx, 'pw'),
+                child: Text(t('n_sperre.neuPasswort'))),
         ],
       ),
     );
@@ -395,8 +410,8 @@ extension _Sperre on _HomeState {
     switch (wahl) {
       case 'pw':
         await _richtePasswortEin(ersetzt: true);
-      case 'bio':
-        await _richteBioNeuEin();
+      case 'bio' || 'devpin':
+        await _richteNeuEin(zeilenArt[wahl]!);
       default:
         // Der Beleg aus den Woertern bleibt nicht liegen, bis zufaellig
         // jemand anders die Einstellungen oeffnet.
@@ -512,15 +527,15 @@ extension _Sperre on _HomeState {
     if (offen) await _nachEntsperren();
   }
 
-  /// Offen, aber der Fingerabdruck gilt nicht mehr: gleich anbieten, ihn neu
-  /// einzurichten. Sonst scheitert er beim naechsten Mal wieder.
+  /// Offen, aber der Fingerabdruck oder die Geraetesperre gilt nicht mehr:
+  /// gleich anbieten, sie neu einzurichten. Sonst scheitern sie beim naechsten
+  /// Mal wieder.
   Future<void> _nachEntsperren() async {
-    if (!mounted ||
-        st.gesperrt ||
-        !st.ungueltigeFaktoren.contains(UnlockFactorKind.biometric)) {
-      return;
-    }
-    await _bieteNeueSperre(t('n_sperre.neuNachFinger'));
+    if (!mounted || st.gesperrt) return;
+    final art = neuEinrichten.keys.where(st.ungueltigeFaktoren.contains).firstOrNull;
+    if (art == null) return;
+    await _bieteNeueSperre(t(neuEinrichten[art]!.offen),
+        mitPasswort: !st.hatFaktor(UnlockFactorKind.passphrase));
   }
 
   /// Verlangt eine FRISCHE Anmeldung, bevor etwas Folgenreiches passiert: die

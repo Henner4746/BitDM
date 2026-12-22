@@ -482,9 +482,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         bereit = true;
         return;
       } on VaultFormatException {
-        // DIE FACHDATEI IST UNLESBAR, und das heisst: es gab eine Sperre,
-        // also eine Identitaet. Bis 22.12.2026 zeigte die App hier den ersten
-        // Start, und "Identitaet anlegen" haette die Datenbank geloescht.
+        // DIE FACHDATEI IST UNLESBAR, und im Schluesselspeicher liegt nichts:
+        // es gab eine Sperre, also eine Identitaet (sonst oeffnet
+        // VaultSecretStore.read ohne sie). Bis 22.12.2026 zeigte die App hier
+        // den ersten Start, und "Identitaet anlegen" haette die Datenbank
+        // geloescht.
         // Der Sperrbildschirm hat ohne Faktor noch zwei Wege: die zwoelf
         // Woerter und das Zuruecksetzen.
         schluesselspeicherZu = false;
@@ -686,6 +688,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _amFaktor = true;
     try {
       await t.entsperreMit(faktor);
+      // NOCH EINMAL LESEN. Zu gibt der Tresor "nie sperren" als "sofort" aus
+      // und zeigt den Platzhalter wie ein Passwort; erst offen kennt er beide.
+      // Bis 22.12.2026 blieb es nach einem Neustart bei "sofort" — die App
+      // sperrte beim ersten Weglegen, und der Empfang endete, obwohl "nie"
+      // eingestellt war. Und mit dem Platzhalter in der Liste scheiterte
+      // [ersetzePasswort] an einem Fach, das es gar nicht mehr gab. VOR
+      // [_faktorFertig]: das rechnet schon mit der Frist.
+      await _ladeFaktoren();
     } on FachschluesselUngueltig {
       ungueltigeFaktoren.add(faktor.kind);
       rethrow;
@@ -925,6 +935,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       _keystoreFaktor(UnlockFactorKind.biometric),
       ersetzeAlte: true);
 
+  /// Dasselbe fuer die Geraetesperre — nachdem sie am Geraet einmal
+  /// ausgeschaltet war.
+  Future<void> ersetzeGeraetePin() => _fuegeHinzu(
+      _keystoreFaktor(UnlockFactorKind.deviceCredential),
+      ersetzeAlte: true);
+
   /// Nimmt einen Sicherheitsschluessel als Faktor auf.
   ///
   /// Verlangt ZWEI Beruehrungen: einmal, um den Zugang anzulegen, einmal, um
@@ -962,6 +978,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         : const <KeySlot>[];
     _amFaktor = true;
     try {
+      if (faktor is PassphraseFactor) await _pruefeGegenPanik(t, faktor);
       await t.fuegeHinzu(faktor, nachweis: _nachweis);
       _nachweis = null;
       ungueltigeFaktoren.remove(faktor.kind);
@@ -980,6 +997,25 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       _faktorFertig();
       notifyListeners();
     }
+  }
+
+  /// Die Gegenprobe zu [setzePanikPasswort]: das neue App-Passwort darf nicht
+  /// das Panik-Wort sein. Sonst haette dasselbe Wort zwei Bedeutungen, und
+  /// beim naechsten Entsperren gewaenne das Loeschen. Wirft
+  /// [PanikGleichException].
+  ///
+  /// OHNE FRISCHEN NACHWEIS SAGT SIE NICHTS — der Tresor lehnt gleich danach
+  /// selbst ab. Sonst liesse sich hier durchprobieren, welches Wort loescht.
+  Future<void> _pruefeGegenPanik(
+      VaultSecretStore t, PassphraseFactor faktor) async {
+    if (!hatPanikPasswort || !t.nachweisGilt(_nachweis)) return;
+    final fach = faktoren.firstWhere((s) => s.id == einstellungen.panikFach);
+    try {
+      await faktor.unlock(fach);
+    } on UnlockFailedException {
+      return; // Gut so: ein anderes Wort.
+    }
+    throw const PanikGleichException();
   }
 
   /// Entfernt einen Faktor.

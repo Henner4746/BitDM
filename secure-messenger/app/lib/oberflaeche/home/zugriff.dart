@@ -32,6 +32,40 @@ const Map<String, UnlockFactorKind> zeilenArt = {
   'pw': UnlockFactorKind.passphrase,
 };
 
+/// Was die App sagt und anbietet, wenn der Schluessel einer Anmeldeart im
+/// Geraet ungueltig wurde ([FachschluesselUngueltig]). Alles Textschluessel,
+/// ausser [zeile] (siehe [zugriffsZeilen]).
+typedef NeuEinrichten = ({
+  String zeile,
+  String grund,
+  String anderer,
+  String woerter,
+  String offen,
+  String knopf,
+  String fertig,
+});
+
+const Map<UnlockFactorKind, NeuEinrichten> neuEinrichten = {
+  UnlockFactorKind.biometric: (
+    zeile: 'bio',
+    grund: 'n_sperre.bioUngueltig',
+    anderer: 'n_sperre.bioAnderer',
+    woerter: 'n_sperre.bioWoerter',
+    offen: 'n_sperre.neuNachFinger',
+    knopf: 'n_sperre.neuBio',
+    fertig: 'n_sperre.bioFertig',
+  ),
+  UnlockFactorKind.deviceCredential: (
+    zeile: 'devpin',
+    grund: 'n_sperre.geraetUngueltig',
+    anderer: 'n_sperre.geraetAnderer',
+    woerter: 'n_sperre.geraetWoerter',
+    offen: 'n_sperre.neuNachGeraet',
+    knopf: 'n_sperre.neuGeraet',
+    fertig: 'n_sperre.geraetFertig',
+  ),
+};
+
 // EHEMALS STATISCHE MITGLIEDER VON _HomeState (Aufteilung, Schritt 5).
 //
 // Eine `extension on _HomeState` erreicht statische Mitglieder der Klasse
@@ -79,10 +113,11 @@ extension _Zugriff on _HomeState {
     // die zwoelf Woerter zeigen. Ohne Faktor fragt [frischBestaetigt] nicht —
     // dann gibt es nichts, womit man sich ausweisen koennte.
     if (!await frischBestaetigt()) return;
-    // UNGUELTIG GEWORDEN (neuer Finger am Telefon): ersetzen, nicht entfernen.
-    // Das Fach oeffnet nichts mehr, und wer die Zeile antippt, will es zurueck.
-    if (vorhanden.isNotEmpty && _biometrieUngueltig(art)) {
-      await _richteBioNeuEin();
+    // UNGUELTIG GEWORDEN (neuer Finger am Telefon, Bildschirmsperre einmal
+    // aus): ersetzen, nicht entfernen. Das Fach oeffnet nichts mehr, und wer
+    // die Zeile antippt, will es zurueck.
+    if (vorhanden.isNotEmpty && _istUngueltig(art)) {
+      await _richteNeuEin(art);
       return;
     }
     if (vorhanden.isNotEmpty) {
@@ -102,18 +137,26 @@ extension _Zugriff on _HomeState {
     }
   }
 
-  bool _biometrieUngueltig(UnlockFactorKind? art) =>
-      art == UnlockFactorKind.biometric &&
-      st.ungueltigeFaktoren.contains(UnlockFactorKind.biometric);
+  bool _istUngueltig(UnlockFactorKind? art) =>
+      neuEinrichten.containsKey(art) && st.ungueltigeFaktoren.contains(art);
 
-  /// Setzt den Fingerabdruck neu auf, nachdem sein Schluessel ungueltig wurde
-  /// (AppState.ersetzeBiometrie).
-  Future<void> _richteBioNeuEin() async {
-    await _richteKeystoreEin(
-        'bio', UnlockFactorKind.biometric, st.ersetzeBiometrie);
+  /// Setzt den Fingerabdruck oder die Geraetesperre neu auf, nachdem der
+  /// Schluessel dahinter ungueltig wurde (AppState.ersetzeBiometrie).
+  ///
+  /// GESAGT WIRD ES NUR, WENN ES GEKLAPPT HAT. Ein Abbruch im Anmeldedialog
+  /// setzt keinen Fehler (er ist eine Entscheidung) — daraus "geht wieder" zu
+  /// schliessen, war falsch: beim naechsten Mal stuende der Nutzer davor.
+  Future<void> _richteNeuEin(UnlockFactorKind art) async {
+    final s = neuEinrichten[art]!;
+    final geklappt = await _richteKeystoreEin(
+        s.zeile,
+        art,
+        art == UnlockFactorKind.biometric
+            ? st.ersetzeBiometrie
+            : st.ersetzeGeraetePin);
     if (!mounted) return;
-    if (lockFehler == null && !st.ungueltigeFaktoren.contains(UnlockFactorKind.biometric)) {
-      _hinweis(t('n_sperre.bioFertig'));
+    if (geklappt) {
+      _hinweis(t(s.fertig));
     } else if (lockFehler != null && screen != 'set' && screen != 'secure') {
       // Der Fehlerkasten steht nur auf den beiden Seiten mit den Zeilen.
       _hinweis(lockFehler!);
@@ -129,8 +172,8 @@ extension _Zugriff on _HomeState {
   ///
   /// Deshalb jetzt drei Dinge: vorher fragen, ob es ueberhaupt gehen KANN;
   /// waehrenddessen zeigen, dass etwas laeuft; und jeden Fehler sichtbar
-  /// machen.
-  Future<void> _richteKeystoreEin(
+  /// machen. Rueckgabe: ob das Fach jetzt da ist.
+  Future<bool> _richteKeystoreEin(
       String zeile, UnlockFactorKind art, Future<void> Function() anlegen) async {
     setState(() {
       lockFehler = null;
@@ -144,9 +187,9 @@ extension _Zugriff on _HomeState {
         if (mounted) {
           setState(() => lockFehler = t(stand.grund ?? 'lockNoScreenLockBody'));
         }
-        return;
+        return false;
       }
-      await _mitNachweis(anlegen);
+      return await _mitNachweis(anlegen);
     } on AnmeldungFehlgeschlagen catch (e) {
       // Ein Abbruch ist keine Panne, sondern eine Entscheidung — dafuer keine
       // rote Meldung.
@@ -162,6 +205,7 @@ extension _Zugriff on _HomeState {
     } finally {
       if (mounted) setState(() => laeuftZeile = null);
     }
+    return false;
   }
 
   /// Fuehrt [tun] aus — und holt EINMAL eine neue Bestaetigung, wenn der
@@ -276,7 +320,11 @@ extension _Zugriff on _HomeState {
   /// DIE MELDUNG GEHT MIT, sonst stand "zu schwach" danach auf der Seite
   /// darunter, ohne dass noch ein Passwort zu sehen war. Und ein abgebrochenes
   /// Passwort bleibt nicht im Feld liegen.
+  ///
+  /// NICHT, SOLANGE ES GERADE ANGELEGT WIRD: das Blatt waere zu, das Passwort
+  /// gaelte trotzdem, und der Nutzer haelt es fuer abgebrochen.
   void _schliesseBlatt() {
+    if (_pwLaeuft) return;
     pwCtl.clear();
     pwCtl2.clear();
     setState(() {
@@ -292,14 +340,30 @@ extension _Zugriff on _HomeState {
   }
 
   /// Legt das Passwort-Fach an.
+  ///
+  /// NUR EINMAL GLEICHZEITIG. Argon2id rechnet spuerbar lang. Wer in der Zeit
+  /// noch einmal tippte oder die Eingabetaste drueckte, liess zwei Laeufe
+  /// dieselbe Fachdatei schreiben: je nach Tempo gab es zwei Faecher, oder
+  /// unter dem Passwort stand der rohe Fehler des Dateisystems.
   Future<void> _passwortAnlegen() async {
+    if (_pwLaeuft) return;
     final pw = pwCtl.text;
     if (pw != pwCtl2.text) {
       setState(() => lockFehler = t('pwMismatch'));
       return;
     }
-    setState(() => lockFehler = null);
+    setState(() {
+      lockFehler = null;
+      _pwLaeuft = true;
+    });
     try {
+      // EIN BILD LANG WARTEN: im Browser rechnet Argon2id auf demselben Faden,
+      // der zeichnet. Ohne die Pause staende der alte Knopf ein paar Sekunden
+      // unveraendert da, und man drueckt ihn noch einmal.
+      if (imBrowser) {
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        if (!mounted) return;
+      }
       if (!await _mitNachweis(() => _pwErsetzt
           ? st.ersetzePasswort(pw)
           : st.fuegePasswortHinzu(pw))) {
@@ -314,8 +378,13 @@ extension _Zugriff on _HomeState {
       if (mounted) {
         setState(() => lockFehler = t(ablehnungFuerPasswort(pw)));
       }
+    } on PanikGleichException {
+      if (mounted) setState(() => lockFehler = t('n_sperre.pwIstPanik'));
     } catch (e) {
       if (mounted) setState(() => lockFehler = '$e');
+    } finally {
+      _pwLaeuft = false;
+      if (mounted) setState(() {});
     }
   }
 
@@ -484,7 +553,7 @@ extension _Zugriff on _HomeState {
     final blockiert = laeuftZeile != null && !laeuft;
 
     // Der Haken bleibt nicht stehen, wenn der Schluessel dahinter tot ist.
-    final ungueltig = on && _biometrieUngueltig(art);
+    final ungueltig = on && _istUngueltig(art);
 
     final mark = laeuft ? '·' : (ungueltig ? '!' : (on ? '✓' : '·'));
     final right = laeuft
@@ -637,13 +706,14 @@ extension _Zugriff on _HomeState {
         const SizedBox(height: 12),
         Row(children: [
           Expanded(
-              child: outlineBtn(t('cancel'), _schliesseBlatt,
+              child: outlineBtn(t('cancel'), _pwLaeuft ? null : _schliesseBlatt,
                   accent: false,
                   padding: const EdgeInsets.all(11),
                   weight: FontWeight.w400)),
           const SizedBox(width: 8),
           Expanded(
-              child: outlineBtn(t('add'), _passwortAnlegen,
+              child: outlineBtn(t(_pwLaeuft ? 'n_sperre.pwLaeuft' : 'add'),
+                  _pwLaeuft ? null : _passwortAnlegen,
                   padding: const EdgeInsets.all(11))),
         ]),
         const SizedBox(height: 12),
@@ -820,12 +890,13 @@ extension _Zugriff on _HomeState {
   List<Widget> _methodenHinweis() {
     if (zugriffsZeilen.where(_faktorGehtHier).length < 2) return const [];
     final arten = {for (final s in st.sichtbareFaktoren) s.kind};
-    // FINGERABDRUCK UND STICK KOENNEN WEGFALLEN, ohne dass man etwas falsch
-    // macht: der eine durch einen neuen Finger, der andere durch Verlust.
+    // DIESE DREI KOENNEN WEGFALLEN, ohne dass man es kommen sieht: durch einen
+    // neuen Finger, durch eine ausgeschaltete Bildschirmsperre, durch Verlust.
     final allein = arten.length != 1
         ? null
         : switch (arten.single) {
             UnlockFactorKind.biometric => 'n_sperre.nurBio',
+            UnlockFactorKind.deviceCredential => 'n_sperre.nurGeraet',
             UnlockFactorKind.hardwareKey => 'n_sperre.nurStick',
             _ => null,
           };

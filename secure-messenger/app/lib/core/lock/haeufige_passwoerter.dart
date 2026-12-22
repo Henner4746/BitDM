@@ -33,6 +33,8 @@ const Set<String> haeufigePasswoerter = {
   'sonnenschein', 'schnucki', 'mausi', 'hasi', 'engel', 'prinzessin', 'einhorn',
   'ficken', 'arschloch', 'scheisse', 'christian', 'stefan', 'andreas', 'sabine',
   'alexander', 'sebastian', 'florian', 'martin', 'katharina',
+  // Dieselben mit Umlaut getippt.
+  'frühling', 'münchen', 'fußball', 'scheiße', 'märz', 'tschüss', 'tschuess',
   // Monate, in beiden Sprachen — meist mit einer Jahreszahl dahinter.
   'januar', 'februar', 'maerz', 'april', 'august', 'september', 'oktober',
   'november', 'dezember', 'january', 'february', 'october', 'december',

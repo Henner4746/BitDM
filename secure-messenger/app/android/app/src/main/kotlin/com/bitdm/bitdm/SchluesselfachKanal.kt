@@ -10,6 +10,7 @@ import androidx.fragment.app.FragmentActivity
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.security.KeyStore
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -206,8 +207,15 @@ class SchluesselfachKanal(private val activity: FragmentActivity) :
 
     // ══════════════════════════════════════════════════════════════ Schluessel
 
+    /** Der vorhandene Schluessel dieser Anmeldeart, oder null. */
+    private fun hole(art: String): SecretKey? {
+        val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        return ks.getKey(alias(art), null) as? SecretKey
+    }
+
     /**
-     * Holt den Schluessel oder legt ihn an.
+     * Holt den Schluessel oder legt ihn an. NUR ZUM VERSCHLIESSEN: beim
+     * Oeffnen kann ein neuer Schluessel nichts, siehe [arbeite].
      *
      * setUserAuthenticationParameters(0, ...) heisst: JEDE Benutzung verlangt
      * eine frische Anmeldung. Mit einer Frist groesser null wuerde statt dessen
@@ -216,8 +224,7 @@ class SchluesselfachKanal(private val activity: FragmentActivity) :
      * durchwinkt.
      */
     private fun holeOderLege(art: String): SecretKey {
-        val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        (ks.getKey(alias(art), null) as? SecretKey)?.let { return it }
+        hole(art)?.let { return it }
 
         val bauer = KeyGenParameterSpec.Builder(
             alias(art),
@@ -332,8 +339,17 @@ class SchluesselfachKanal(private val activity: FragmentActivity) :
             cipher = if (iv == null) {
                 zumVerschliessen(art)
             } else {
+                // KEIN SCHLUESSEL DA: Android loescht ihn, sobald jemand die
+                // Bildschirmsperre ausschaltet. Bis 22.12.2026 entstand hier
+                // still ein neuer; nach der Anmeldung kam dann nur "ging nicht
+                // auf", auch mit der richtigen PIN, und nie der Grund.
+                val vorhanden = hole(art)
+                if (vorhanden == null) {
+                    ergebnis.error("SCHLUESSEL_UNGUELTIG", null, null)
+                    return
+                }
                 Cipher.getInstance(UMFORMUNG).apply {
-                    init(Cipher.DECRYPT_MODE, holeOderLege(art),
+                    init(Cipher.DECRYPT_MODE, vorhanden,
                         GCMParameterSpec(TAG_BITS, iv))
                 }
             }
@@ -370,6 +386,12 @@ class SchluesselfachKanal(private val activity: FragmentActivity) :
                     } else {
                         try {
                             ergebnis.success(rechne(c))
+                        } catch (e: AEADBadTagException) {
+                            // Der Schluessel ist nicht der, mit dem
+                            // verschlossen wurde: "neu einrichten" hatte ihn
+                            // schon ersetzt und wurde dann abgebrochen. Fuer
+                            // den Nutzer ist das derselbe Fall wie ungueltig.
+                            ergebnis.error("SCHLUESSEL_UNGUELTIG", null, null)
                         } catch (e: Exception) {
                             ergebnis.error("RECHNEN",
                                 e.message ?: "${e.javaClass.simpleName}", null)

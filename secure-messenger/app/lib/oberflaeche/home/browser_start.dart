@@ -183,15 +183,8 @@ extension _BrowserStart on _HomeState {
 
   Future<void> _browserPasswortFestlegen() async {
     if (_pwLaeuft) return;
-    setState(() => _pwLaeuft = true);
-    // EIN BILD LANG WARTEN: im Browser rechnet Argon2id auf demselben Faden,
-    // der zeichnet. Ohne die Pause staende der alte Knopf ein paar Sekunden
-    // unveraendert da, und man drueckt ihn noch einmal.
-    await Future<void>.delayed(const Duration(milliseconds: 60));
-    if (!mounted) return;
     await _passwortAnlegen();
     if (!mounted) return;
-    setState(() => _pwLaeuft = false);
     if (st.faktoren.isNotEmpty && screen == 'secure') go('id');
   }
 }
