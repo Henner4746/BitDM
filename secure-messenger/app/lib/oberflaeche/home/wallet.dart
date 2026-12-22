@@ -24,14 +24,14 @@ extension _Wallet on _HomeState {
             foregroundColor: p.ink,
             title: Text(t('wallet'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
           ),
-          body: SafeArea(
+          body: _escapeAusFeld(SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
               child: !st.walletMoeglich
                   ? Text(t('walletWeb'), style: mono(size: 12.5, color: p.muted))
                   : (st.wallet == null ? _walletAnlegen(ctx) : _walletAnsicht(ctx)),
             ),
-          ),
+          )),
         ),
       ),
     ));
