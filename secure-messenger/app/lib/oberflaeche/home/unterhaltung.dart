@@ -821,8 +821,9 @@ extension _Unterhaltung on _HomeState {
                 },
                 style: mono(size: 14, color: p.ink),
                 cursorColor: p.accent,
-                textInputAction:
-                    _amRechner ? TextInputAction.send : TextInputAction.newline,
+                textInputAction: _amRechner
+                    ? eingabeAktion(TextInputAction.send)
+                    : TextInputAction.newline,
                 // Leer mit Absicht: ohne sie gibt das Feld beim Abschicken den
                 // Fokus ab, und der naechste Satz ging ins Leere.
                 onEditingComplete: () {},

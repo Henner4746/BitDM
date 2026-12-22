@@ -10,6 +10,7 @@
 import 'package:flutter/material.dart';
 
 import '../masse.dart';
+import 'eingabetaste.dart';
 
 class GeheimFeld extends StatefulWidget {
   const GeheimFeld({
@@ -82,11 +83,15 @@ class _GeheimFeldState extends State<GeheimFeld> {
         keyboardType: widget.nurZahlen
             ? TextInputType.number
             : (_sichtbar ? TextInputType.visiblePassword : null),
-        textInputAction: widget.weiter,
+        textInputAction:
+            widget.beiFertig == null ? widget.weiter : eingabeAktion(widget.weiter),
         onEditingComplete: widget.beiFertig == null ? null : () {},
         onSubmitted: widget.beiFertig == null ? null : (_) => widget.beiFertig!(),
         onChanged: widget.beiAenderung == null ? null : (_) => widget.beiAenderung!(),
         style: widget.schrift,
+        // Das Auge macht das Feld hoeher als eine Zeile; ohne das hier sass
+        // der Text oben am Rand.
+        textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
           border: widget.rahmenlos ? InputBorder.none : null,
           hintText: widget.hinweis,
