@@ -70,10 +70,14 @@ void main() {
     await neu.core.connect();
     expect(neu.core.geraeteStand, ListenStand.beitrittNoetig);
     await neu.core.setzeZurueck();
-    expect(
-        await Nutzer.warteBis(
-            () => neu.core.connectionState == ConnectionState.online),
-        isTrue);
+    // Klappt der erste Anlauf nicht (Bremse des Relays, volle Maschine),
+    // verbindet in der App AppState neu. Hier gibt es nur den Kern.
+    bool online() => neu.core.connectionState == ConnectionState.online;
+    for (var i = 0; i < 6; i++) {
+      if (await Nutzer.warteBis(online, frist: const Duration(seconds: 5))) break;
+      await neu.core.connect();
+    }
+    expect(online(), isTrue);
     return neu;
   }
 
