@@ -19,6 +19,15 @@ class Suchwort {
 
   bool get leer => _kurz.isEmpty;
 
+  /// Wie [stecktIn], aber nur ab einem Wortanfang ("ann" findet "Anna Meier",
+  /// "nna" nicht) — fuer Vorschlaege, die beim Tippen aufgehen.
+  bool beginntWortIn(String text) {
+    if (leer) return false;
+    final klein = text.toLowerCase();
+    return ' ${_falte(klein, ausgeschrieben: false)}'.contains(' $_kurz') ||
+        ' ${_falte(klein, ausgeschrieben: true)}'.contains(' $_lang');
+  }
+
   /// Ob das Suchwort in [text] vorkommt.
   bool stecktIn(String text) {
     if (leer) return false;

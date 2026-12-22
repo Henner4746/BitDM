@@ -30,7 +30,7 @@ extension _Befehle on _HomeState {
           if ((erwaehnung: AppState.erwaehnungVon(m), name: st.spitznameVon(m))
               case final e
               when (idPasst && e.erwaehnung.substring(1).startsWith(teil)) ||
-                  (e.name != null && wort.stecktIn(e.name!)))
+                  (e.name != null && wort.beginntWortIn(e.name!)))
             e,
     ];
   }

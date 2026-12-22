@@ -21,8 +21,7 @@ void main() {
   const strg = LogicalKeyboardKey.controlLeft;
   const alt = LogicalKeyboardKey.altLeft;
 
-  final suche = find.byWidgetPredicate(
-      (w) => w is TextField && w.decoration?.hintText == 'Search messages');
+  final suche = find.byKey(const ValueKey('suchfeld'));
 
   bool sucheHatFokus(WidgetTester tester) =>
       tester.widget<TextField>(suche).focusNode!.hasFocus;

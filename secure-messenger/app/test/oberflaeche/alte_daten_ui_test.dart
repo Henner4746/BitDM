@@ -213,7 +213,9 @@ void main() {
       await tester.tap(wiederherstellen);
       await warte(tester);
       expect(st.bereit, isTrue);
-      expect(find.text('CHATS'), findsWidgets);
+      // Wie nach jedem Wiederherstellen: erst die Frage nach dem Schutz.
+      expect(st.hatIdentitaet, isTrue);
+      expect(find.text(textFuer('en', 'secureTitle')), findsOneWidget);
     });
 
     testWidgets('ohne Woerter: erst nach der Rueckfrage wird geloescht', (tester) async {

@@ -172,6 +172,7 @@ void main() {
 
   group('Die Bildunterschrift', () {
     test('KOMMT ALS EIGENE NACHRICHT DIREKT NACH DEN FOTOS', () async {
+      await st.unterhaltungOeffnen(an);
       final vorher = st.verlaufVon(an).length;
       final r = await st.bilderSenden(an, [
         bild('a.jpg', probe('mit_gps.jpg')),
@@ -187,6 +188,7 @@ void main() {
     });
 
     test('OHNE UNTERSCHRIFT NUR DIE FOTOS', () async {
+      await st.unterhaltungOeffnen(an);
       final vorher = st.verlaufVon(an).length;
       final r = await st.bilderSenden(an, [bild('a.jpg', probe('mit_gps.jpg'))]);
       expect(r, (gesendet: 1, unterschriftGesendet: false));

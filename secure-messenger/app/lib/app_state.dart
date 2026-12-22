@@ -2328,14 +2328,22 @@ class AppState extends ChangeNotifier {
   /// angefragten Kontakt, bis zum naechsten Ereignis (einladungslink_test,
   /// "OFFENE APP", seit dem Zusammenfuehren im Dezember 2026). Deshalb
   /// gilt nur, was der juengste Lauf geholt hat.
-  Future<void> _ladeKontakteNeu() async {
+  ///
+  /// WER UEBERHOLT WURDE, WARTET AUF DEN JUENGSTEN: sonst kehrte "Gruppe
+  /// anlegen" zurueck, bevor die neue Gruppe in der Liste steht.
+  Future<void> _ladeKontakteNeu() => _kontakteLaden = _ladeKontakteJetzt();
+
+  Future<void>? _kontakteLaden;
+
+  Future<void> _ladeKontakteJetzt() async {
     final lauf = ++_kontakteLauf;
     final k = await core.getContacts();
     final g = await core.getGruppen();
     final v = await _holeVorschauen();
     // Auch nicht nach dem Sperren: die Liste ist dann geleert worden, und
     // hier kaeme sie im Klartext zurueck.
-    if (lauf != _kontakteLauf || gesperrt) return;
+    if (lauf != _kontakteLauf) return _kontakteLaden;
+    if (gesperrt) return;
     final vorher = kontakte;
     kontakte = k;
     gruppen = g;
@@ -2378,11 +2386,10 @@ class AppState extends ChangeNotifier {
       ausgetretene[gruppeId] ?? const [];
 
   Future<void> _ladeGruppenNeu() async {
-    gruppen = await core.getGruppen();
     ausgetretene = await core.getAusgetretene();
-    // Auch die Zeile dazu: eine eben angelegte Gruppe steht oben.
-    vorschauen = await _holeVorschauen() ?? vorschauen;
-    notifyListeners();
+    // Mit den Kontakten zusammen, damit ein aelterer Lauf die Gruppen nicht
+    // ueberschreibt. Auch die Vorschau: eine eben angelegte Gruppe steht oben.
+    await _ladeKontakteNeu();
   }
 
   Future<String> legeGruppeAn(String name, List<String> mitglieder) async {
@@ -4246,11 +4253,12 @@ class AppState extends ChangeNotifier {
   ///
   /// `setVerified` stand seit jeher im Kern; gerufen hat es bis Dezember 2026
   /// niemand (Erstnutzer-Bewertung vom 20.12.2026). Wie bei der Anwesenheit
-  /// wird die Liste danach neu geholt statt der eine Eintrag ersetzt.
+  /// wird die Liste danach neu geholt statt der eine Eintrag ersetzt — ueber
+  /// [_ladeKontakteNeu], sonst nimmt ein noch laufendes Laden den Haken
+  /// wieder weg.
   Future<void> setzeGeprueft(String kontaktId, bool geprueft) async {
     await core.setVerified(kontaktId, geprueft);
-    kontakte = await core.getContacts();
-    notifyListeners();
+    await _ladeKontakteNeu();
   }
 
   // ══════════════════════════════════════════════════════════ Einstellungen
@@ -4361,8 +4369,7 @@ class AppState extends ChangeNotifier {
     // Die Liste selbst neu holen statt den einen Eintrag zu ersetzen: sonst
     // stehen hier zwei Wahrheiten, und beim naechsten Nachladen gewinnt die
     // aus der Datenbank ohnehin.
-    kontakte = await core.getContacts();
-    notifyListeners();
+    await _ladeKontakteNeu();
   }
 
   Future<void> oeffneSystemeinstellungen() async {
