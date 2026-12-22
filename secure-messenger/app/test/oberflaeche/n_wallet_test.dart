@@ -11,6 +11,7 @@ import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/wallet/adresse.dart';
 import 'package:bitdm/core/wallet/esplora.dart';
+import 'package:bitdm/core/wallet/wallet.dart';
 import 'package:bitdm/core/wallet/wallet_ablage.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
@@ -153,6 +154,7 @@ void main() {
       expect(k('zahlung-bezahlt-${m.id}'), findsNothing);
       await bezahle(tester, m);
       expect(k('wallet-ergebnis-gesendet'), findsOneWidget, reason: 'das Ergebnis bleibt stehen');
+      expect(find.text(t('wpTitle')), findsNothing, reason: '"senden?" fragt niemand mehr');
       await warte(tester, 12);
       expect(k('wallet-ergebnis-gesendet'), findsOneWidget);
       await tippe(tester, k('wallet-ergebnis-zu'));
@@ -322,6 +324,44 @@ void main() {
       await warte(tester);
     });
 
+    testWidgets('steht sie schon unklar da, heisst es nie "nichts gesendet"', (tester) async {
+      await starte(tester);
+      final m = await anfrageImChat(tester);
+      netz.sendeFehler = TimeoutException('30 s');
+      await bezahle(tester, m);
+      await tippe(tester, k('wallet-ergebnis-zu'));
+      // "Trotzdem noch einmal": gleiche Muenzen, gleicher Betrag, also Byte
+      // fuer Byte DIESELBE Zahlung. Dieser Versuch kommt nicht einmal zum
+      // Server; was aus dem ersten wurde, weiss trotzdem niemand.
+      await tippe(tester, k('zahlung-wallet-${m.id}'));
+      await tippe(tester, k('zahlung-trotzdem'));
+      netz.sendeFehler = const EsploraUnerreichbar('zu');
+      await tippe(tester, k('wallet-jetzt-senden'));
+      expect(netz.gesendet.toSet(), hasLength(1));
+      expect(find.textContaining('nichts gesendet'), findsNothing);
+      expect(k('wallet-ergebnis-unklar'), findsOneWidget);
+      expect(st.unklareZahlungen, hasLength(1));
+      await tippe(tester, k('wallet-ergebnis-zu'));
+    });
+
+    testWidgets('anders bezahlt: "dieselbe noch einmal" zahlte jetzt doppelt', (tester) async {
+      await starte(tester);
+      final m = await anfrageImChat(tester);
+      netz.sendeFehler = TimeoutException('30 s');
+      await bezahle(tester, m);
+      await tippe(tester, k('wallet-ergebnis-zu'));
+      // Bezahlt hat inzwischen das andere Geraet, mit anderen Muenzen.
+      kern.simuliereNachricht(Message(id: 'e2', chatId: chat(), senderId: st.meineAdresse,
+          text: Zahlungsbeleg.baue(adresse: _ziel, sat: 100000, txid: 'cd' * 32,
+              testnetz: 'regtest', anfrage: m.id)!.alsJson(),
+          isMine: true, timestamp: DateTime.now().toUtc(), kind: MessageKind.zahlungsbeleg));
+      await warte(tester);
+      await tippe(tester, k('zahlung-wallet-${m.id}'));
+      expect(find.text(t('n_wallet.nochmalTitel')), findsOneWidget);
+      expect(k('zahlung-dieselbe'), findsNothing);
+      await tippe(tester, k('zahlung-nicht-nochmal'));
+    });
+
     testWidgets('von der Wallet-Seite aus: unklar steht oben und laesst sich entfernen',
         (tester) async {
       await starte(tester);
@@ -389,8 +429,12 @@ void main() {
 
     await tester.enterText(k('wallet-einspielen-woerter'), 'abandon abandon ability');
     await tippe(tester, knopf);
-    expect(text(tester, 'wallet-fehler'), contains('3 Wörter'));
+    expect(text(tester, 'wallet-fehler'), contains('Anzahl der Wörter: 3.'));
     expect(st.wallet, isNull);
+
+    await tester.enterText(k('wallet-einspielen-woerter'), 'abandon');
+    await tippe(tester, knopf);
+    expect(text(tester, 'wallet-fehler'), contains('Anzahl der Wörter: 1.'));
 
     await tester.enterText(k('wallet-einspielen-woerter'), falsch.replaceFirst('winer', 'winner'));
     await tippe(tester, knopf);
@@ -425,6 +469,23 @@ void main() {
     netz.muenzen[st.wallet!.adresse(0, 0)]!.add(Utxo('99' * 32, 0, 50000000, true));
     await tippe(tester, k('wallet-zeile'));
     expect(text(tester, 'wallet-guthaben'), '1.5 BTC');
+  });
+
+  testWidgets('Fund 10: auch vor dem Bezahlen im Chat wird ein alter Stand neu geholt',
+      (tester) async {
+    await starte(tester);
+    final m = await anfrageImChat(tester);
+    // Vor einer Stunde war die Wallet leer; das Geld kam erst danach.
+    final s = st.walletStand!;
+    st.walletStand = WalletStand(bestaetigt: 0, unbestaetigt: 0,
+        empfangsAdresse: s.empfangsAdresse, wechselAdresse: s.wechselAdresse,
+        muenzen: const [], verlauf: const [],
+        zeit: s.zeit.subtract(const Duration(hours: 1)));
+    final vorher = netz.abfragen;
+    await tippe(tester, k('zahlung-wallet-${m.id}'));
+    expect(netz.abfragen, greaterThan(vorher));
+    expect(st.walletStand!.bestaetigt, 100000000);
+    expect(tester.widget<TextButton>(k('wallet-jetzt-senden')).onPressed, isNotNull);
   });
 
   testWidgets('Fund 2: bei 429 ein Satz statt HTML, und ein anderer Server nur auf Wunsch',
