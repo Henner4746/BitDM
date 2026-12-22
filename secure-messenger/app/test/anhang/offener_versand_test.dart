@@ -333,8 +333,9 @@ void main() {
   });
 
   test('GERAET VOLL IST KEIN NETZFEHLER', () async {
-    kern.wirft = const FileSystemException(
-        'write', 'x', OSError('No space left on device', 28));
+    // Windows meldet "voll" mit einer eigenen Nummer (ERROR_DISK_FULL).
+    kern.wirft = FileSystemException('write', 'x',
+        OSError('No space left on device', Platform.isWindows ? 112 : 28));
     final r = await st.versende(versand([datei('plan.txt')]));
     expect(st.letzterFehler, 'anhangKeinPlatz');
     expect(r.offen, isTrue, reason: 'wenn Platz ist, geht sie');

@@ -255,7 +255,9 @@ void main() {
 
     wahl
       ..teilenGeht = false
-      ..wirft = const FileSystemException('voll', 'x', OSError('voll', 28));
+      // Windows meldet "voll" mit einer eigenen Nummer (ERROR_DISK_FULL).
+      ..wirft = FileSystemException(
+          'voll', 'x', OSError('voll', Platform.isWindows ? 112 : 28));
     await tippe(tester, find.text('SPEICHERN'));
     expect(find.text('Teilen …'), findsNothing, reason: 'am PC gibt es kein Teilen-Menü');
     await tippe(tester, find.text('Speichern unter …'));
