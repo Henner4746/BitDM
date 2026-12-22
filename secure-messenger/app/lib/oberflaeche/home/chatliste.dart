@@ -215,9 +215,41 @@ extension _Chatliste on _HomeState {
     );
   }
 
-  List<Contact> get sichtbareKontakte {
-    final hier = st.aktiveKontakte.where((c) => c.archiviert == _zeigeArchiv);
-    return [...hier.where((c) => c.angeheftet), ...hier.where((c) => !c.angeheftet)];
+  /// Alle Unterhaltungen, die [zeigen] will, in der Reihenfolge der Liste:
+  /// Kontakte, Gruppen und Notizen gemischt, die mit der neuesten Nachricht
+  /// oben ([ordneChats]).
+  ///
+  /// Bis Dezember 2026 standen erst alle Gruppen, dann alle Kontakte, jeweils
+  /// nach dem Tag des Hinzufuegens. Bei zwanzig Chats musste man suchen, wo
+  /// etwas Neues war.
+  List<String> _chatFolge(bool Function(String id, bool gruppe, bool archiviert) zeigen) =>
+      ordneChats([
+        for (final k in st.aktiveKontakte)
+          if (zeigen(k.id, false, k.archiviert))
+            (id: k.id, angeheftet: k.angeheftet, seit: k.addedAt),
+        for (final g in st.gruppen)
+          if (zeigen(g.id, true, g.archiviert))
+            // Wann sie angelegt wurde, steht nur in der Vorschau.
+            (id: g.id, angeheftet: g.angeheftet, seit: DateTime.utc(1970)),
+      ], st.vorschauen);
+
+  /// Die Zeile einer Unterhaltung.
+  ///
+  /// ERST GEBAUT, WENN SIE ZU SEHEN IST (der [Builder]): bei dreihundert Chats
+  /// entstuenden sonst bei jedem Tastendruck in der Suche und bei jeder neuen
+  /// Nachricht dreihundert Zeilen samt gezeichneter Bilder. Der Schluessel
+  /// haelt eine Zeile bei ihrer Unterhaltung, wenn sie nach oben rueckt.
+  Widget _chatZeile(String id) => Builder(
+      key: ValueKey('chat-$id'),
+      builder: (_) {
+        final g = st.gruppeZu(id);
+        return g == null ? contactRow(id) : gruppenZeile(g);
+      });
+
+  /// Die Zeit rechts in der Zeile, leer ohne Nachricht.
+  String _zeilenZeit(String id) {
+    final zeit = st.vorschauen[id]?.zeit;
+    return zeit == null ? '' : listenZeit(zeit, jetzt: DateTime.now(), t: t);
   }
 
   /// Suchfeld und Treffer. Ohne Suchtext steht hier nur das Feld.
@@ -415,6 +447,12 @@ extension _Chatliste on _HomeState {
   }
 
   Widget chatsScreen() {
+    final chats = _chatFolge(
+        (id, gruppe, archiviert) => archiviert == _zeigeArchiv && _passt(id, gruppe));
+    bool oben(String id) =>
+        st.gruppeZu(id)?.angeheftet ??
+        st.kontakte.any((k) => k.id == id && k.angeheftet);
+    final angeheftet = chats.takeWhile(oben).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(22, 11, 22, 8),
@@ -516,15 +554,13 @@ extension _Chatliste on _HomeState {
           // Liste und musste annehmen, es habe nicht funktioniert.
           for (final k in st.eigeneAnfragen) wartendeAnfrage(k),
           ],
-          // ANGEHEFTET HEISST GANZ OBEN — ueber beide Arten hinweg. Vorher
-          // standen erst alle Gruppen, dann alle Kontakte, und ein angehefteter
-          // Kontakt blieb unter jeder Gruppe (Emulatorlauf 25.09.2026).
+          // ANGEHEFTET HEISST GANZ OBEN — ueber beide Arten hinweg, und auch
+          // ueber den Verteilerlisten. Die haben keine letzte Nachricht (sie
+          // geht in die einzelnen Chats) und stehen deshalb fest dazwischen.
+          for (final id in angeheftet) _chatZeile(id),
           if (!_zeigeArchiv && _wirksamerFilter == 'alle')
             for (final v in st.verteiler) verteilerZeile(v),
-          for (final g in sichtbareGruppen.where((g) => g.angeheftet && _passt(g.id, true))) gruppenZeile(g),
-          for (final k in sichtbareKontakte.where((k) => k.angeheftet && _passt(k.id, false))) contactRow(k.id),
-          for (final g in sichtbareGruppen.where((g) => !g.angeheftet && _passt(g.id, true))) gruppenZeile(g),
-          for (final k in sichtbareKontakte.where((k) => !k.angeheftet && _passt(k.id, false))) contactRow(k.id),
+          for (final id in chats.skip(angeheftet.length)) _chatZeile(id),
           if (!_zeigeArchiv && !st.kontakte.any((k) => st.istNotizen(k.id)) && st.meineAdresse.isNotEmpty)
             InkWell(
               onTap: () async {
@@ -706,8 +742,7 @@ extension _Chatliste on _HomeState {
       );
 
   Widget contactRow(String id) {
-    final list = st.verlaufVon(id);
-    final letzte = list.isEmpty ? null : list.last;
+    final letzte = st.vorschauen[id]?.nachricht;
     // Leere Notizen sind kein "neuer Kontakt" — das stand dort bis 25.09.2026.
     final last = letzte == null
         ? (st.istNotizen(id) ? t('notesEmpty') : t('newContact'))
@@ -717,7 +752,7 @@ extension _Chatliste on _HomeState {
       if (k?.angeheftet ?? false) t('pinnedTag'),
       if (k?.stumm ?? false) t('mutedTag'),
     ];
-    final time = letzte == null ? '' : zeitVon(letzte.timestamp);
+    final time = _zeilenZeit(id);
     // Ungelesen: die letzte Nachricht kam von der Gegenstelle und diese
     // Unterhaltung ist gerade nicht offen.
     // DIE ECHTE ZAHL statt "die letzte Nachricht ist fremd": die alte Regel

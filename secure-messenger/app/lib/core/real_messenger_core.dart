@@ -4222,6 +4222,18 @@ class RealMessengerCore implements MessengerCore {
   }
 
   @override
+  Future<void> markiereUngelesen(String contactId) async {
+    _fordereChat(contactId);
+    _chats!.merkeUngelesen(contactId);
+  }
+
+  @override
+  Future<Map<String, ChatVorschau>> vorschauen() async {
+    if (_chats == null) throw const NotInitializedException();
+    return _chats!.vorschauen();
+  }
+
+  @override
   Future<List<Message>> sterne() async {
     if (_chats == null) throw const NotInitializedException();
     return _chats!.sterne();
