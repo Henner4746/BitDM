@@ -116,6 +116,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     final scanner = find.byType(QrScanScreen);
     expect(scanner, findsOneWidget, reason: 'der Scanner ging nicht auf');
+    // Verbotene Kamera ist nicht "keine Kamera": hier hilft die Einstellung.
+    expect(tester.widget<QrScanScreen>(scanner).keinZugriff, isNotNull);
     Navigator.of(tester.element(scanner)).pop(gelesen);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 100));

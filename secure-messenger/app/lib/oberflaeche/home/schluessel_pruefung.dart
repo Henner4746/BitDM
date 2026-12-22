@@ -141,6 +141,7 @@ extension _SchluesselPruefung on _HomeState {
           titel: t('schluessel_pruefung.scanTitel'),
           hinweis: t('schluessel_pruefung.scanHinweis'),
           keineKamera: t('scanNoCamera'),
+          keinZugriff: t('n_einladen.scanKeinZugriff'),
           stattdessen: t('n_einladen.pruefStattdessen'),
           abbrechen: t('cancel'),
           // Jeder andere QR-Code wird uebergangen, der Leser sucht weiter.

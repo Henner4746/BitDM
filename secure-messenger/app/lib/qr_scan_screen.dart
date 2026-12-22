@@ -96,7 +96,12 @@ class _QrScanScreenState extends State<QrScanScreen> {
       ? text
       : '$text\n\n${widget.stattdessen}';
 
+  /// Zeigt [text] statt der Kamera. AUCH, WENN IHR BILD SCHON DA STAND: der
+  /// Bildstrom startet erst danach, und scheitert er, liest den Sucher niemand.
   void _zeigeFehler(String text) {
+    final tot = _kamera;
+    _kamera = null;
+    unawaited(tot?.dispose());
     if (mounted) setState(() => _fehler = _mitAusweg(text));
   }
 
@@ -276,8 +281,10 @@ class _QrScanScreenState extends State<QrScanScreen> {
           ),
           Positioned(
             left: 24, right: 24, bottom: 84,
-            // Ohne Kamera gibt es nichts, worauf man sie halten koennte.
-            child: _fehler != null || _dauert
+            // Ohne Kamera gibt es nichts, worauf man sie halten koennte. Kommt
+            // sie nach [_geduld] doch noch (jemand las erst die Frage nach der
+            // Erlaubnis), gehoeren Hinweis und "falscher Code" wieder hierher.
+            child: _kamera == null && (_fehler != null || _dauert)
                 ? const SizedBox.shrink()
                 : _fremd && widget.fremderCode != null
                     ? _meldung(widget.fremderCode!)
