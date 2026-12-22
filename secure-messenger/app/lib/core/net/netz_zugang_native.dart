@@ -69,6 +69,28 @@ class _IoLeitung implements WsLeitung {
   }
 }
 
+/// Ist ein Netz da, und laesst sich der Name des Servers aufloesen?
+///
+/// KEINE FREMDE ADRESSE WIRD ANGESPROCHEN. "Internet pruefen" heisst sonst
+/// ueberall, einen grossen Anbieter anzurufen; BitDM verriete ihm damit, dass
+/// es laeuft. Gefragt wird nur nach dem Namen, nach dem das Verbinden ohnehin
+/// fragt — und ueber Tor ([ohneNamen]) nicht einmal das.
+Future<Netzlage> pruefeNetzlage(Uri server, {bool ohneNamen = false}) async {
+  try {
+    if ((await NetworkInterface.list()).isEmpty) return Netzlage.keinNetz;
+  } on Object {
+    // Nicht zu erfahren: dann entscheidet der Name.
+  }
+  if (ohneNamen) return Netzlage.da;
+  try {
+    final a = await InternetAddress.lookup(server.host)
+        .timeout(const Duration(seconds: 6));
+    return a.isEmpty ? Netzlage.keinInternet : Netzlage.da;
+  } on Object {
+    return Netzlage.keinInternet;
+  }
+}
+
 /// Eine HTTP-Anfrage mit optionalem JSON-Rumpf.
 ///
 /// Wirft [NetzNichtErreichbar], wenn keine Verbindung zustande kommt (vorher:

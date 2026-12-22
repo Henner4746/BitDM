@@ -70,6 +70,7 @@ export 'net/geraeteliste.dart' show ListenStand, GeraetAnzeige;
 part 'eigene_geraete.dart';
 part 'geraeteverwaltung.dart';
 part 'gruppen_kern.dart';
+part 'leitung.dart';
 part 'nachreichen.dart';
 
 class RealMessengerCore implements MessengerCore {
@@ -506,6 +507,9 @@ class RealMessengerCore implements MessengerCore {
   /// Was die eigenen Geraete einander noch zu sagen haben
   /// (eigene_geraete.dart).
   final _abgleich = _Abgleichstand();
+
+  /// Lebt die Leitung, und wen kennt der Relay nicht (leitung.dart).
+  final _leitung = _Leitungsstand();
 
   var _conn = ConnectionState.disconnected;
 
@@ -1360,6 +1364,7 @@ class RealMessengerCore implements MessengerCore {
     if (_conn == ConnectionState.online) _holtNichtMehrAb();
     if (s == ConnectionState.online) _holtAb();
     _conn = s;
+    _stelleLeitungswache();
     if (!_connCtl.isClosed) _connCtl.add(s);
   }
 
@@ -1973,7 +1978,17 @@ class RealMessengerCore implements MessengerCore {
         unawaited(_verarbeiteEingang(e));
       case RelayPreKeysLow():
         unawaited(_fuelleNachUndMelde());
-      case RelayDisconnected(:final closeCode):
+      case RelayDisconnected(
+          :final closeCode,
+          :final stillTot,
+          :final hatGeantwortet
+        ):
+        // VOR dem Zustandswechsel, wie bei [_merkeAbsage].
+        _leitung.stillTot = !stillTot
+            ? 0
+            : hatGeantwortet
+                ? 1
+                : _leitung.stillTot + 1;
         // MITTEN IN DER VERBINDUNG GESPERRT: das ist kein Abriss, nach dem es
         // gleich weitergeht.
         if (closeCode == 4423) {
@@ -6846,7 +6861,7 @@ class RealMessengerCore implements MessengerCore {
       if (relay == null) throw const NotInitializedException();
       // DAS VOLLE BUENDEL BRINGT ALLE GERAETE AUF EINMAL, jedes mit eigenem
       // Einmalschluessel. Ein Abruf je Geraet waere derselbe Weg mehrmals.
-      ziele = await _bauSitzungen(store, an, await relay.fetchBundle(an));
+      ziele = await _bauSitzungen(store, an, await _holeErstesBuendel(relay, an));
       _chats?.setzeGeraeteGeprueft(
         an,
         DateTime.now().toUtc().millisecondsSinceEpoch,
@@ -7999,6 +8014,7 @@ class RealMessengerCore implements MessengerCore {
     _alteDatenImBrowser = false;
 
     _hatIdentitaet = false;
+    _leitung.vergiss();
     _setzeVerbindung(ConnectionState.disconnected);
     abgeholtBis = null;
   }
@@ -8038,6 +8054,7 @@ class RealMessengerCore implements MessengerCore {
     _bremsWecker?.cancel();
     _bremsPause = bremsPauseAnfang;
     _vergissPlatz();
+    _leitung.vergiss();
     _gruppeDraussen.clear();
     beendeHinzufuegen();
     final info = _infoSchluessel;
@@ -8076,6 +8093,7 @@ class RealMessengerCore implements MessengerCore {
     _hinzufuegeTakt?.cancel();
     await _geraeteCtl.close();
     await _abgleich.wechsel.close();
+    await _leitung.schliesse();
     await _raeumeVerbindungAb();
     await _nahAbo?.cancel();
     _nahAbo = null;

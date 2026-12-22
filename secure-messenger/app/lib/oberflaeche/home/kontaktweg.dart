@@ -37,11 +37,14 @@ extension _Kontaktweg on _HomeState {
   /// an ihnen vorbei zu denen, mit denen er wirklich schreibt. Zu tun gibt es
   /// hier nichts — anders als bei Anfragen von anderen, die oben bleiben.
   /// GANZ WEG DUERFEN SIE NICHT: wer jemanden hinzufuegte und dann eine leere
-  /// Liste sah, nahm an, es habe nicht geklappt.
+  /// Liste sah, nahm an, es habe nicht geklappt. UND EINE FALSCHE ID STEHT NIE
+  /// IN DER SAMMELZEILE: da kommt keine Antwort, und das soll man sehen.
   List<Widget> _eigeneAnfragenZeilen() {
-    final alle = st.eigeneAnfragen;
+    final falsch = st.eigeneAnfragen.where((k) => st.serverKenntNicht(k.id)).toList();
+    final alle = st.eigeneAnfragen.where((k) => !st.serverKenntNicht(k.id)).toList();
     final zusammen = alle.length >= _anfragenZusammen;
     return [
+      for (final k in falsch) wartendeAnfrage(k),
       if (zusammen) _anfragenSammelzeile(alle.length),
       if (!zusammen || _eigeneAnfragenOffen)
         for (final k in alle) wartendeAnfrage(k),
@@ -90,6 +93,13 @@ extension _Kontaktweg on _HomeState {
     );
   }
 
+  /// Was unter dem Namen steht. Kennt der Server die ID nicht, ist DAS die
+  /// Nachricht, nicht das Datum: vertippt sich jemand, wartete er sonst fuer
+  /// immer (t06, Fund 3).
+  String _wartetWarum(Contact k) => st.serverKenntNicht(k.id)
+      ? t('n_leitung.idUnbekannt')
+      : _wartetSeit(k);
+
   /// Eine Anfrage, die WIR gestellt haben und die noch offen ist.
   ///
   /// KEIN CHAT DAHINTER: es gibt noch keinen Kontakt, und ein Chat, in dem man
@@ -102,7 +112,7 @@ extension _Kontaktweg on _HomeState {
     return Semantics(
       container: true,
       button: true,
-      label: '${kontaktTitel(k.id)}, ${_wartetSeit(k)}',
+      label: '${kontaktTitel(k.id)}, ${_wartetWarum(k)}',
       child: _Bedienbar(
         imFenster: _imFenster,
         onTap: auf,
@@ -126,8 +136,8 @@ extension _Kontaktweg on _HomeState {
                     const SizedBox(height: 3),
                     // DARF UMBRECHEN: abgeschnitten fehlte gerade das Datum,
                     // und um das geht es.
-                    Text(_wartetSeit(k),
-                        maxLines: 3,
+                    Text(_wartetWarum(k),
+                        maxLines: 6,
                         overflow: TextOverflow.ellipsis,
                         style: mono(size: 12, color: p.dim)),
                   ]),
@@ -201,6 +211,10 @@ extension _Kontaktweg on _HomeState {
                   Text(_wartetSeit(k),
                       style: mono(size: 12.5, color: p.ink, height: 1.5)),
                   const SizedBox(height: 6),
+                  if (st.serverKenntNicht(id))
+                    Text(t('n_leitung.idUnbekannt'),
+                        style: mono(size: 11.5, color: p.ink, height: 1.5))
+                  else
                   // Mit "nur in der Naehe" ging sie noch gar nicht hinaus.
                   Text(
                       t(st.einstellungen.nurNahbereich

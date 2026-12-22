@@ -338,25 +338,8 @@ extension _Nahbereich on _HomeState {
                       style: mono(size: 10.5, color: p.dim)),
               ]),
               // DER GRUND STEHT DABEI, nicht in einem Protokoll, das niemand
-              // findet. Unuebersetzt: er soll weitergegeben werden koennen,
-              // und eine uebersetzte Fehlermeldung ist beim Suchen wertlos.
-              if (sch.detail != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 28, top: 6),
-                  // Nur ein ausgeschalteter Schalter ist kein technischer
-                  // Grund: der steht in der Sprache der App.
-                  child: SelectableText(
-                      sch.schluessel == 'pruefFunk' && sch.befund == Befund.uebersprungen
-                          ? t('n_dialoge.funkAus')
-                          : sch.detail!,
-                      style: mono(size: 11, color: p.muted, height: 1.5)),
-                ),
-              if (sch.hinweis != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 28, top: 6),
-                  child: Text(t(sch.hinweis!),
-                      style: mono(size: 11, color: p.muted, height: 1.5)),
-                ),
+              // findet — und was man dagegen tun kann (home/leitung.dart).
+              ..._pruefWorte(sch),
               if (sch.befund == Befund.hinweis &&
                   sch.schluessel == 'pruefNahbereich')
                 Padding(
@@ -391,6 +374,11 @@ extension _Nahbereich on _HomeState {
           fontSize: 11,
           padding: const EdgeInsets.symmetric(vertical: 12),
         )),
+
+        if (st.testSchritte.isNotEmpty && !st.testLaeuft) ...[
+          const SizedBox(height: 10),
+          _pruefKopieren(),
+        ],
 
         // WAS ZULETZT SCHIEFGING, auch wenn der Test gerade gruen ist. Ein
         // Fehler, der nur manchmal auftritt, waere sonst nicht zu fassen: bis

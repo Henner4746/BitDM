@@ -688,6 +688,7 @@ extension _Unterhaltung on _HomeState {
       // Was noch nicht hinaus ist (home/anhang_mehr.dart).
       offeneVersandKarten(cid),
       geplantLeiste(cid),
+      keineVerbindungZeile(cid),
       // Gehoert zum Feld: ein Klick auf das Kreuz nimmt ihm nicht den Fokus.
       TextFieldTapRegion(child: eingabeBezug()),
       // DIE GEGENSTELLE HAT NUR EINE APP VOR 2.0.0. Ruhig, nicht als Fehler:
