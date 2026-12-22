@@ -999,6 +999,9 @@ extension EigeneGeraete on RealMessengerCore {
   ({String schluessel, String? name})? get _fragendes {
     final n = _abgleich.neuesGeraet;
     if (n == null || _store == null) return null;
+    // NUR, WER SELBST DAZUGEHOERT, kann einen Code zeigen. Ein abgemeldetes
+    // Geraet fragte sonst nach dem, das es gerade abgemeldet hatte (r1).
+    if (_geraeteStand != ListenStand.mitglied) return null;
     final da = _listeVon(myId)?.geraete ?? const <GeraeteEintrag>[];
     return da.any((e) => base64.encode(e.schluessel) == n.schluessel) ? null : n;
   }

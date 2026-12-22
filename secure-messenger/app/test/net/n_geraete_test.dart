@@ -584,6 +584,15 @@ void main() {
               'bestaetigt ist');
     });
 
+    test('selbst nicht (mehr) in der Liste: keine Frage nach anderen', () async {
+      await aufbau();
+      laptop = await bobsGeraet('bob-laptop');
+      expect(await Nutzer.warteBis(() => handy.core.neuesGeraetDa), isTrue);
+      expect(handy.core.geraeteStand, ListenStand.mitglied);
+      expect(laptop.core.geraeteStand, isNot(ListenStand.mitglied));
+      expect(laptop.core.neuesGeraetDa, isFalse);
+    });
+
     test('nach "Alles loeschen" fragt eine neue Identitaet nicht nach dem '
         'fremden Geraet der alten', () async {
       await aufbau();

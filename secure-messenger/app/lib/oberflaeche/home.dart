@@ -1120,7 +1120,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       child: _mitTasten(AnnotatedRegion<SystemUiOverlayStyle>(
         // Die Symbole der Statusleiste passend zum Thema — sonst stehen sie
         // auf einem dunklen Thema schwarz auf fast schwarz.
-        value: _schriftThema.dunkel ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        // Und die Leiste mit den drei Knoepfen unten in unserer Farbe: Android
+        // 15 legte dort sonst einen hellgrauen Schleier ueber das dunkle Thema.
+        value: (_schriftThema.dunkel ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+            .copyWith(
+                systemNavigationBarColor: p.navbg,
+                systemNavigationBarDividerColor: Colors.transparent,
+                systemNavigationBarIconBrightness:
+                    _schriftThema.dunkel ? Brightness.light : Brightness.dark,
+                systemNavigationBarContrastEnforced: false),
         // Der Stack bleibt, auch mit einem Kind: hier lag bis 24.10.2026 der
         // Chiffreschleier eines Themenwechsels (siehe [wechsleThema]), und
         // eine andere Baumform liesse Eingabefelder und Bildlauf ihren Stand
