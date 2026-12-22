@@ -3,7 +3,6 @@ package com.bitdm.bitdm
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
-import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -37,6 +36,9 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
 
     private val kanal = "bitdm/fenster"
+
+    // Screenshots und das Bild in der App-Uebersicht, siehe Fensterschutz.kt.
+    private val schutz = Fensterschutz(this)
 
     private var sprache: SprachKanal? = null
     private var schluesselfach: SchluesselfachKanal? = null
@@ -88,6 +90,16 @@ class MainActivity : FlutterFragmentActivity() {
         super.onRequestPermissionsResult(nummer, rechte, ergebnisse)
     }
 
+    override fun onPause() {
+        schutz.beimWeglegen()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        schutz.beimZurueckkommen()
+    }
+
     override fun onStop() {
         super.onStop()
         // Nicht mehr sichtbar: das Mikrofon aus. Siehe SprachKanal.beimVerlassen.
@@ -122,7 +134,7 @@ class MainActivity : FlutterFragmentActivity() {
         // ist. Sonst waere das allererste Bild — und damit die Vorschau in der
         // App-Uebersicht — ungeschuetzt. Wer die Sperre nicht will, schaltet
         // sie danach ab; die andere Richtung liesse sich nicht nachholen.
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        schutz.wendeAn()
         // Die Maschine muss hinterlegt sein, BEVOR das Fragment sie sucht.
         BitdmMaschine.hole(this)
         // NULL UND NICHT savedInstanceState: darin steckt das alte
@@ -192,13 +204,14 @@ class MainActivity : FlutterFragmentActivity() {
                 when (aufruf.method) {
                     "setzeScreenshotSperre" -> {
                         val an = aufruf.argument<Boolean>("an") ?: true
-                        runOnUiThread {
-                            if (an) {
-                                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                            } else {
-                                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                            }
-                        }
+                        runOnUiThread { schutz.setzeScreenshotSperre(an) }
+                        ergebnis.success(true)
+                    }
+                    // Kein Bild in der App-Uebersicht, auch wenn Screenshots
+                    // erlaubt sind (AppState.vorschauVerbergen).
+                    "setzeVorschauSperre" -> {
+                        val an = aufruf.argument<Boolean>("an") ?: true
+                        runOnUiThread { schutz.setzeVorschauSperre(an) }
                         ergebnis.success(true)
                     }
                     // Reicht Text an den Teilen-Dialog des Systems weiter.

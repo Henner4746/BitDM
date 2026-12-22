@@ -1,0 +1,202 @@
+// panik_spurlos_test.dart — nach dem Panik-Wort sieht BitDM aus wie frisch
+// installiert, gleich, wo man gerade war.
+//
+// DER FEHLER, DEN DAS ABFAENGT: zurueck an den Anfang ging es nur von
+// Chatliste, Chat, "Meine ID" und Einstellungen. Auf jedem anderen Bildschirm
+// blieb man stehen, mit einer App ohne Identitaet dahinter. Und im
+// Bestaetigungsdialog meldete sie danach noch "Entsperren fehlgeschlagen".
+//
+// Echter Tresor und echtes Argon2id wie in sperre_oberflaeche_test.
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/lock/vault_store.dart';
+import 'package:bitdm/core/secret_store.dart';
+import 'package:bitdm/data.dart' show textFuer;
+import 'package:bitdm/main.dart';
+import 'package:flutter/material.dart' hide ConnectionState;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/n_dialoge_hilfe.dart' show aufPlattform;
+
+class FakeBasis implements SecretStore {
+  Uint8List? inhalt = Uint8List.fromList(List.generate(16, (i) => i + 7));
+  @override
+  Future<Uint8List?> read() async => inhalt;
+  @override
+  Future<void> write(Uint8List e) async => inhalt = e;
+  @override
+  Future<void> delete() async => inhalt = null;
+}
+
+const _echtes = 'Kupfer-Regen-Turm-Zaun-9042';
+const _panik = 'rote Katze im Schnee';
+
+void main() {
+  late Directory verzeichnis;
+  late AppState st;
+
+  setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), (_) async => true);
+    verzeichnis = Directory.systemTemp.createTempSync('bitdm-spurlos');
+    st = AppState(
+      FakeMessengerCore()..simulateExistingIdentity = true,
+      tresor: VaultSecretStore(
+          datei: vaultDateiIn(verzeichnis.path), basis: FakeBasis(), jetzt: () => 1000),
+    );
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), null);
+    st.dispose();
+    try {
+      verzeichnis.deleteSync(recursive: true);
+    } catch (_) {}
+  });
+
+  Future<void> warte(WidgetTester tester, [int runden = 4]) async {
+    for (var i = 0; i < runden; i++) {
+      await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  /// Wartet in echter Zeit (Argon2id), bis die Identitaet weg ist.
+  Future<void> bisWeg(WidgetTester tester) async {
+    for (var i = 0; i < 80 && st.hatIdentitaet; i++) {
+      await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await warte(tester);
+  }
+
+  Future<void> starte(WidgetTester tester, {Size groesse = const Size(420, 1400)}) async {
+    await tester.binding.setSurfaceSize(groesse);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.runAsync(() => st.boot());
+    await tester.pumpWidget(BitApp(state: st));
+    await warte(tester);
+    await tester.runAsync(() async {
+      await st.fuegePasswortHinzu(_echtes);
+      expect(await st.bestaetigeMitPasswort(_echtes), isTrue);
+      await st.setzePanikPasswort(_panik);
+    });
+    await warte(tester);
+  }
+
+  /// Der erste Bildschirm, und nichts, das verraet, dass eben etwas geschah.
+  void wieNeu(String wo) {
+    expect(st.hatIdentitaet, isFalse, reason: '$wo: nicht geloescht');
+    expect(find.text('CREATE IDENTITY'), findsOneWidget, reason: '$wo: nicht am Anfang');
+    expect(find.byType(SnackBar), findsNothing, reason: '$wo: eine Meldung');
+    expect(find.byType(AlertDialog), findsNothing, reason: '$wo: ein Dialog blieb offen');
+    expect(find.byType(SimpleDialog), findsNothing, reason: '$wo: ein Dialog blieb offen');
+    expect(find.byType(BottomSheet), findsNothing, reason: '$wo: ein Blatt blieb offen');
+    expect(find.textContaining('deleted'), findsNothing, reason: '$wo: sagt "geloescht"');
+    expect(find.textContaining('failed'), findsNothing, reason: '$wo: sagt "fehlgeschlagen"');
+    expect(find.text('LOCKED'), findsNothing, reason: '$wo: noch gesperrt');
+  }
+
+  Future<void> panikAmSperrbildschirm(WidgetTester tester) async {
+    await tester.runAsync(() => st.sperreWieder());
+    await warte(tester);
+    expect(find.text('LOCKED'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('sperre-passwort')), _panik);
+    await tester.tap(find.text('UNLOCK'));
+    await bisWeg(tester);
+  }
+
+  testWidgets('AM SPERRBILDSCHIRM, DAVOR "KONTAKT HINZUFUEGEN" MIT TEXT IM FELD', (tester) async {
+    await starte(tester);
+    await tester.tap(find.bySemanticsLabel('Add contact').first);
+    await warte(tester);
+    expect(find.text(textFuer('en', 'addTitle').toUpperCase()), findsWidgets, reason: 'Voraussetzung: "add" ist offen');
+    await panikAmSperrbildschirm(tester);
+    wieNeu('add');
+    await warte(tester, 12);
+  });
+
+  testWidgets('AM SPERRBILDSCHIRM, DAVOR DIE HILFE', (tester) async {
+    await starte(tester);
+    await tester.tap(find.text('SETTINGS'));
+    await warte(tester);
+    final hilfe = find.byKey(const ValueKey('hilfe-zeile'));
+    await tester.ensureVisible(hilfe);
+    await tester.tap(hilfe);
+    await warte(tester);
+    expect(hilfe, findsNothing, reason: 'Voraussetzung: die Hilfe ist offen');
+    await panikAmSperrbildschirm(tester);
+    wieNeu('hilfe');
+    await warte(tester, 12);
+  });
+
+  testWidgets('IM BESTAETIGUNGSDIALOG: KEIN "ENTSPERREN FEHLGESCHLAGEN" DANACH', (tester) async {
+    await starte(tester);
+    await tester.tap(find.text('SETTINGS'));
+    await warte(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('woerter-zeigen')));
+    await tester.tap(find.byKey(const ValueKey('woerter-zeigen')));
+    await warte(tester);
+    expect(find.text('Confirm it is you'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, _panik);
+    await tester.tap(find.text('Unlock'));
+    await bisWeg(tester);
+    wieNeu('bestaetigen');
+    await warte(tester, 12);
+  });
+
+  testWidgets('MIT OFFENEM DIALOG UND OFFENEM BLATT DARUEBER', (tester) async {
+    await starte(tester);
+    final ctx = tester.element(find.byType(Scaffold).first);
+    unawaited(showModalBottomSheet<void>(context: ctx, builder: (_) => const Text('ein Blatt')));
+    await warte(tester);
+    unawaited(showDialog<void>(
+        context: ctx, builder: (_) => const AlertDialog(content: Text('ein Dialog'))));
+    await warte(tester);
+    expect(find.text('ein Dialog'), findsOneWidget);
+    // Wie bei der Fernloeschung: es geschieht, waehrend jemand hinsieht.
+    await tester.runAsync(() => st.allesLoeschen());
+    await warte(tester);
+    wieNeu('Dialog und Blatt');
+  });
+
+  aufPlattform('AM PC (BREITES FENSTER) GENAUSO', (tester) async {
+    await starte(tester, groesse: const Size(1280, 800));
+    await tester.tap(find.text('SETTINGS').first);
+    await warte(tester);
+    await panikAmSperrbildschirm(tester);
+    wieNeu('breit');
+    await warte(tester, 12);
+  });
+
+  testWidgets('NICHTS BLEIBT VON DER VORIGEN SPRACHWAHL', (tester) async {
+    // Das Testgeraet steht auf Englisch, in der App war Deutsch gewaehlt.
+    await starte(tester);
+    await tester.runAsync(
+        () => st.setzeEinstellungen(st.einstellungen.copyWith(sprache: 'de')));
+    await warte(tester);
+    expect(find.text('EINSTELLUNGEN'), findsOneWidget);
+    await tester.runAsync(() => st.allesLoeschen());
+    await warte(tester);
+    wieNeu('Sprache');
+  });
+
+  testWidgets('WER SELBST IN RUHE LOESCHT, LIEST WEITER, DASS ALLES WEG IST', (tester) async {
+    await starte(tester);
+    await tester.tap(find.text('SETTINGS'));
+    await warte(tester);
+    await tester.ensureVisible(find.text('Panic mode'));
+    await tester.tap(find.text('Panic mode'));
+    await warte(tester);
+    await tester.tap(find.text('DELETE').last);
+    await bisWeg(tester);
+    expect(find.text('CREATE IDENTITY'), findsOneWidget);
+    expect(find.textContaining('All data was deleted'), findsOneWidget);
+  });
+}

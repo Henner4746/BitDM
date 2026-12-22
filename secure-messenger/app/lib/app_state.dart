@@ -11,7 +11,7 @@
 // Kern und wird dort geprueft.
 
 import 'dart:async';
-import 'dart:convert' show utf8;
+import 'dart:convert' show jsonDecode, jsonEncode, utf8;
 import 'dart:io';
 import 'dart:math';
 
@@ -40,6 +40,7 @@ import 'core/fido/ctap.dart';
 import 'core/fido/stick_zugang.dart';
 import 'core/gruppen_meldung.dart';
 import 'core/kontakt_meldung.dart';
+import 'core/lock/fach_ablage.dart';
 import 'core/lock/geraete_fach.dart';
 import 'core/lock/hardware_key_factor.dart';
 import 'core/lock/key_vault.dart';
@@ -70,6 +71,7 @@ import 'core/wallet/wallet_tresor.dart';
 import 'data.dart' show shortId;
 import 'fassung.dart';
 
+part 'app_state_anzeige.dart';
 part 'app_state_empfang.dart';
 part 'app_state_gruppen.dart';
 
@@ -461,6 +463,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       _resteGeraeumt = true;
       unawaited(raeumeSendeResteAuf());
     }
+    // Ein neues Fenster (oberflaeche/buehne.dart) weiss noch von nichts.
+    _gemeldeteVorschau = null;
     try {
       await _ladeFaktoren();
       // NOCH EINMAL, UND SIE IST GESPERRT: die Oberflaeche wurde neu
@@ -630,8 +634,6 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     final beleg = await t.oeffneMitEntropie(entropie,
         oeffnetDatenbank: (e) async =>
             await _echt?.oeffnetDatenbank(e) ?? false);
-    // War die Fachdatei unlesbar, gibt es ab jetzt eine leere.
-    await _ladeFaktoren();
     try {
       final ok = await _nachDemOeffnen();
       _nachweis = ok ? beleg : null;
@@ -872,6 +874,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   }
 
   Future<bool> _nachDemOeffnen() async {
+    // ERST JETZT GILT, WAS IN DER FACHDATEI STEHT. Bei zugem Tresor heisst
+    // "nie sperren" dort "sofort" ([VaultSecretStore.faecher]), und ein
+    // Platzhalter sieht aus wie ein zweites Passwort. Bis 22.12.2026 las hier
+    // niemand neu: nach jedem Neustart galt nach dem Entsperren "sofort", und
+    // damit war auch der Empfang im Hintergrund still aus.
+    await _ladeFaktoren();
     try {
       hatIdentitaet = await core.initialize();
       gesperrt = false;
@@ -1037,6 +1045,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     entwuerfe.remove(id);
     geplante.remove(id);
     _verwirfVersandeVon(id);
+    await _ladeVertrauteNeu();
     notifyListeners();
   }
 
@@ -1885,6 +1894,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   bool get _leitungGewollt =>
       (_imVordergrund || verbindungImHintergrund || _leitungBleibt) &&
       !gesperrt &&
+      !_loescht &&
       !_fernNachfrist;
 
   Future<void> _versucheVerbindung() async {
@@ -2194,6 +2204,18 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       return;
     }
     _planeFernloeschung();
+  }
+
+  /// Der Kern nimmt einen entfernten Kontakt auch aus der Liste der
+  /// Vertrauten. HIER NUR NACHLESEN, nichts neu planen: ein laufender
+  /// Countdown laeuft weiter. Bis 22.12.2026 stand hier bis zum Neustart die
+  /// alte Liste, und wer sie speicherte, trug den Entfernten wieder ein.
+  Future<void> _ladeVertrauteNeu() async {
+    try {
+      fernloeschung = await core.getFernloeschung();
+    } on MessengerException {
+      // Gerade gesperrt: nach dem Entsperren wird ohnehin neu gelesen.
+    }
   }
 
   /// Ob ein Fernloesch-Codewort gesetzt ist. Das Wort selbst kennt niemand
@@ -2901,6 +2923,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// hinaus.
   Future<void> blockiere(String id) async {
     await core.blockiere(id);
+    await _ladeVertrauteNeu();
     vergissVerlauf(id);
     ungelesen.remove(id);
     _verwirfVersandeVon(id);
@@ -5409,9 +5432,20 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _fehlversuche = 0;
     unawaited(Benachrichtigungen.instanz.nimmWarnungWeg());
 
-    await core.wipeEverything();
-    await _vergissIdentitaet();
+    // Der Kern meldet dabei "getrennt", und das plante sonst einen neuen
+    // Versuch: dauerte das Aufraeumen laenger als dessen Wartezeit, ging er
+    // an einen Kern ohne Identitaet.
+    _loescht = true;
+    try {
+      await core.wipeEverything();
+      await _vergissIdentitaet();
+    } finally {
+      _loescht = false;
+    }
   }
+
+  /// Ob [allesLoeschen] gerade laeuft.
+  bool _loescht = false;
 
   /// Der Ausweg, wenn der Schluesselspeicher dauerhaft nicht aufgeht UND die
   /// zwoelf Woerter fehlen ([schluesselspeicherAusweg]): alles loeschen und
@@ -5498,6 +5532,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _einstellungenBekannt = false;
     einstellungen = const AppPreferences();
     await _wendeSchutzAn();
+    await _vergissAnzeige();
     notifyListeners();
   }
 
@@ -5527,7 +5562,17 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     super.notifyListeners();
     // NACH den Horchern: die Oberflaeche stellt dort die Sprache um.
     _meldePlan();
+    _meldeVorschau();
+    _merkeAnzeige();
   }
+
+  /// Was man sieht, solange BitDM zu ist — siehe app_state_anzeige.dart.
+  ///
+  /// Wo Sprache und Thema fuer den Sperrbildschirm liegen. Null in Tests.
+  FachAblage? anzeigeAblage;
+  AnzeigeMerker? _anzeigeMerker;
+  Future<void> _anzeigeLauf = Future<void>.value();
+  bool? _gemeldeteVorschau;
 
   @override
   void dispose() {

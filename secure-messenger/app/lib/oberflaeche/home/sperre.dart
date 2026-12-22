@@ -550,7 +550,8 @@ extension _Sperre on _HomeState {
   /// Ohne eingerichteten Faktor gibt es nichts, womit man sich ausweisen
   /// koennte; dann fragt die App nur nach, wenn [frage] gesetzt ist.
   /// Rueckgabe: ob weitergemacht werden darf.
-  Future<bool> frischBestaetigt({String? frage}) async {
+  /// [ja] und [nein]: eigene Woerter fuer die beiden Knoepfe dieser Frage.
+  Future<bool> frischBestaetigt({String? frage, String? ja, String? nein}) async {
     if (!st.brauchtFrischeAnmeldung) {
       if (frage == null) return true;
       final ok = await showDialog<bool>(
@@ -560,8 +561,8 @@ extension _Sperre on _HomeState {
           title: Text(t('confirmTitle')),
           content: Text(frage, style: mono(size: 12, color: p.muted, height: 1.5)),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('confirmYes'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(nein ?? t('cancel'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ja ?? t('confirmYes'))),
           ],
         ),
       );
@@ -629,7 +630,9 @@ extension _Sperre on _HomeState {
               (pin) => st.bestaetigeMitStick(weg: stickWeg, pin: pin));
           if (ok == null) return false;
       }
-      if (ok != true) _hinweis(t('unlockFailed'));
+      // NACH DEM PANIK-WORT KEIN WORT: "Entsperren fehlgeschlagen" ueber einer
+      // frisch aussehenden App verriete, dass gerade etwas geschah.
+      if (ok != true && st.hatIdentitaet) _hinweis(t('unlockFailed'));
       return ok == true;
     } on AnmeldungFehlgeschlagen catch (e) {
       if (!e.abgebrochen) _hinweis(t(e.grund));

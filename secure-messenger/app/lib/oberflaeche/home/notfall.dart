@@ -7,7 +7,26 @@
 part of '../home.dart';
 
 extension _Notfall on _HomeState {
-  /// Der rote Balken ueber der Chatliste, solange eine Fernloeschung laeuft.
+  /// Stellt den Balken einer laufenden Fernloeschung ueber [kind] — auf JEDEM
+  /// Bildschirm, an dieser einen Stelle.
+  ///
+  /// Bis 22.12.2026 stand er nur ueber der Chatliste. Wer gerade schrieb oder
+  /// auf "Meine ID" war, sah zehn Minuten lang nichts, und dann war alles weg.
+  /// Nicht auf dem Sperrbildschirm: dort liest ihn, wer das Geraet gefunden
+  /// hat, und abbrechen kann ohnehin nur, wer entsperrt.
+  ///
+  /// IMMER DIESELBE SPALTE, auch ohne Balken: sonst baute sein Erscheinen den
+  /// Inhalt darunter neu, und Bildlauf und Eingabefeld fingen von vorn an.
+  Widget mitFernBanner(Widget kind) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (st.fernloeschung.faellig != null && st.hatIdentitaet && !st.gesperrt)
+            fernBanner(),
+          Expanded(child: kind),
+        ],
+      );
+
+  /// Der rote Balken selbst.
   ///
   /// Die Zeit ist die ECHTE: bis zur Faelligkeit oder, wenn sie schon vorbei
   /// war, bis zum Ende der Nachfrist ([AppState.fernFrist]). In der letzten
@@ -17,13 +36,21 @@ extension _Notfall on _HomeState {
     // Aufgerundet: "noch 0 s", solange es noch nicht passiert ist, waere
     // falsch. Die Nachfrist (genau 60 s) steht damit sofort in Sekunden da.
     final sek = (f.difference(DateTime.now().toUtc()).inMilliseconds / 1000).ceil();
-    final text = sek <= 60
-        ? t('wipeBannerSec').replaceFirst('{s}', '${sek < 0 ? 0 : sek}')
-        : t('wipeBanner').replaceFirst('{m}', '${(sek / 60).ceil()}');
-    return Container(
+    // KLEIN, WENN DIE TASTATUR OFFEN IST: mit grosser Schrift bliebe vom Chat
+    // sonst nur der Balken uebrig, und schreiben ginge nicht mehr.
+    final bild = MediaQuery.of(context);
+    final knapp = bild.viewInsets.bottom > 0 || bild.size.height < 460;
+    final text = (sek <= 60
+            ? t(knapp ? 'n_notfall.fernKurzSek' : 'wipeBannerSec')
+            : t(knapp ? 'n_notfall.fernKurz' : 'wipeBanner'))
+        .replaceFirst('{s}', '${sek < 0 ? 0 : sek}')
+        .replaceFirst('{m}', '${(sek / 60).ceil()}');
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: knapp ? 1.2 : 2,
+      child: Container(
       key: const ValueKey('fern-banner'),
-      margin: const EdgeInsets.fromLTRB(17, 8, 17, 0),
-      padding: const EdgeInsets.all(11),
+      margin: EdgeInsets.fromLTRB(17, knapp ? 2 : 8, 17, 0),
+      padding: EdgeInsets.all(knapp ? 4 : 11),
       decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
       child: Row(children: [
         Expanded(child: Text(text,
@@ -32,11 +59,18 @@ extension _Notfall on _HomeState {
         outlineBtn(t('cancel'), () async {
           // NUR MIT FRISCHER ANMELDUNG. Sonst haelt jeder, der das entsperrte
           // Telefon gerade hat, die Loeschung auf, die wegen ihm laeuft.
-          if (!await frischBestaetigt(frage: t('wipeCancelAsk'))) return;
+          if (!await frischBestaetigt(
+              frage: t('wipeCancelAsk'),
+              // "Abbrechen" hiesse hier zweierlei: die Loeschung oder die Frage.
+              ja: t('n_notfall.fernStoppen'),
+              nein: t('n_notfall.fernWeiter'))) {
+            return;
+          }
           await st.brichFernloeschungAb();
           _hinweis(t('wipeCancelled'));
-        }, padding: const EdgeInsets.all(8)),
+        }, padding: EdgeInsets.all(knapp ? 5 : 8)),
       ]),
+      ),
     );
   }
 
@@ -70,33 +104,47 @@ extension _Notfall on _HomeState {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, neu) => AlertDialog(
+          key: const ValueKey('fern-einrichten'),
           title: Text(t('wipeTitle')),
           content: SizedBox(
             width: 320,
-            child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t('wipeExplain'), style: mono(size: 11, color: p.dim, height: 1.5)),
-                const SizedBox(height: 8),
+                _hinweisKasten(t('n_notfall.fernGrenze')),
+                const SizedBox(height: 10),
                 SwitchListTile(
                   dense: true, contentPadding: EdgeInsets.zero,
-                  value: an, onChanged: (v) => neu(() => an = v),
+                  value: an, onChanged: (v) => neu(() { an = v; fehler = null; }),
                   title: Text(t('wipeEnable'), style: mono(size: 12.5, color: p.ink)),
                 ),
                 Text(t('wipeThreshold'), style: mono(size: 11, color: p.muted)),
                 const SizedBox(height: 4),
-                segmented(['2', '3', '4'], ['2', '3', '4'], '$k', (v) => neu(() => k = int.parse(v))),
+                segmented(['2', '3', '4'], ['2', '3', '4'], '$k', (v) => neu(() { k = int.parse(v); fehler = null; })),
                 const SizedBox(height: 6),
+                if (kandidaten.isEmpty)
+                  Text(t('trustNoContacts'), style: mono(size: 12, color: p.muted)),
                 for (final kontakt in kandidaten)
                   CheckboxListTile(
                     dense: true, contentPadding: EdgeInsets.zero,
                     value: gewaehlt.contains(kontakt.id),
-                    onChanged: (v) => neu(() => v == true ? gewaehlt.add(kontakt.id) : gewaehlt.remove(kontakt.id)),
+                    onChanged: (v) => neu(() {
+                      v == true ? gewaehlt.add(kontakt.id) : gewaehlt.remove(kontakt.id);
+                      fehler = null;
+                    }),
                     title: Text(kontaktTitel(kontakt.id), style: mono(size: 12, color: p.ink)),
                     subtitle: kurzIdUntertitel(kontakt.id),
                   ),
-                if (fehler != null) Text(fehler!, style: mono(size: 11.5, color: p.tintInk)),
-              ]),
-            ),
+                const SizedBox(height: 10),
+                Text(t('wipeExplain'), style: mono(size: 11, color: p.dim, height: 1.5)),
+              ]))),
+              // UNTER DER LISTE UND NICHT IN IHR: dort stand die Meldung am
+              // Ende des Rollbereichs, und "Speichern" tat scheinbar nichts.
+              if (fehler != null) ...[
+                const SizedBox(height: 10),
+                _hinweisKasten(fehler!),
+              ],
+            ]),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
@@ -146,7 +194,11 @@ extension _Notfall on _HomeState {
           key: const ValueKey('fern-erklaerung'),
           title: Text(t('wipeTitle')),
           content: SingleChildScrollView(
-              child: Text(t('wipeExplain'), style: mono(size: 12, color: p.muted, height: 1.5))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _hinweisKasten(t('n_notfall.fernGrenze')),
+            const SizedBox(height: 10),
+            Text(t('wipeExplain'), style: mono(size: 12, color: p.muted, height: 1.5)),
+          ])),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('close'))),
           ],
@@ -269,6 +321,38 @@ extension _Notfall on _HomeState {
     _zeigeGeloescht();
   }
 
+  /// Panik-Wort oder Fernloeschung: ab jetzt sieht die App aus wie frisch
+  /// installiert — GLEICH, WELCHER BILDSCHIRM OFFEN WAR.
+  ///
+  /// Bis 22.12.2026 ging es nur von der Chatliste, dem Chat, "Meine ID" und
+  /// den Einstellungen an den Anfang. Wer auf "Kontakt hinzufuegen", der Hilfe
+  /// oder den zwoelf Woertern stand, blieb dort, mit einer App ohne Identitaet
+  /// dahinter — und genau das faellt auf.
+  ///
+  /// Kein Satz, dass etwas geloescht wurde ([_zeigeGeloescht]): der gehoert zu
+  /// dem, der in Ruhe selbst loescht.
+  void _wieFrischInstalliert() {
+    screen = 'onboard';
+    chat = null;
+    wiped = false;
+    copied = false;
+    woerterKopiert = 0;
+    restoreFehler = null;
+    _anlegenGescheitert = false;
+    _loeschenGescheitert = false;
+    _probeFalsch = const [];
+    _probeGeschafft = false;
+    _schutzNachUmzug = false;
+    draftCtl.clear();
+    // Auch die Sprache ist wieder die des Geraets, wie nach dem Einrichten.
+    // Das Thema folgt den Einstellungen und ist damit schon zurueck. NICHT
+    // nach einer Abmeldung: dort steht ein Satz, den man lesen koennen muss.
+    if (!st.abgemeldetHinweis) {
+      lang = _HomeState._systemSprache;
+      _setzeMeldetexte();
+    }
+  }
+
   /// Der erste Start nach dem Loeschen, mit dem Satz, dass alles weg ist.
   void _zeigeGeloescht() {
     setState(() {
@@ -284,6 +368,49 @@ extension _Notfall on _HomeState {
       suchCtl.clear();
       draftCtl.clear(); addCtl.clear(); nameCtl.clear(); codeCtl.clear();
     });
+  }
+
+  /// Eine eingerichtete Methode wurde angetippt: aendern (true), entfernen
+  /// (false) oder doch nichts (null)?
+  ///
+  /// BIS 22.12.2026 WAR EIN NEUES PASSWORT NUR UEBER DEN UMWEG zu haben: das
+  /// alte entfernen, dann ein neues anlegen. War es die letzte Methode, stand
+  /// die App dazwischen offen, und das Panik-Wort war danach weg, ohne dass
+  /// es irgendwo stand.
+  Future<bool?> _aendernOderEntfernen(UnlockFactorKind art) async {
+    final istPasswort = art == UnlockFactorKind.passphrase;
+    final letzte = st.sichtbareFaktoren.length == 1;
+    if (!istPasswort && !letzte) return false;
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('methode-frage'),
+        backgroundColor: p.surf,
+        title: Text(t(istPasswort ? 'pw' : 'n_notfall.letzteTitel'),
+            style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+        content: SingleChildScrollView(
+          child: Text(
+              [
+                if (istPasswort) t('n_notfall.pwFrage'),
+                if (letzte) t('n_notfall.letzteText'),
+                if (letzte && st.hatPanikPasswort) t('n_notfall.panikGehtMit'),
+              ].join('\n\n'),
+              style: mono(size: 12.5, color: p.muted, height: 1.5)),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
+          TextButton(
+              key: const ValueKey('methode-entfernen'),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('remove'), style: TextStyle(color: p.tintInk))),
+          if (istPasswort)
+            TextButton(
+                key: const ValueKey('passwort-aendern'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(t('n_notfall.pwAendern'))),
+        ],
+      ),
+    );
   }
 
   Future<void> _richtePanikPasswortEin() async {
@@ -388,13 +515,25 @@ extension _Notfall on _HomeState {
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(color: p.surf, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.line)),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          h2(t('panicTitle'), size: 20),
-          const SizedBox(height: 11),
-          Text(t('panicBody'), style: mono(size: 12.5, color: p.muted, height: 1.5)),
-          if (_loeschenGescheitert) ...[
+          // Der Text rollt, die Knoepfe bleiben stehen: mit grosser Schrift
+          // ist er laenger als ein kleines Telefon.
+          Flexible(child: SingleChildScrollView(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: [
+            h2(t('panicTitle'), size: 20),
             const SizedBox(height: 11),
-            _hinweisKasten(t('wipeFailed')),
-          ],
+            Text(t('panicBody'), style: mono(size: 12.5, color: p.muted, height: 1.5)),
+            // DIE WALLET HAT EIGENE WOERTER. Die zwoelf der Identitaet holen
+            // das Geld nicht zurueck, und bis 22.12.2026 stand hier nichts
+            // davon, dass sie mitgeht. Auch eine, die sich nicht lesen laesst.
+            if (st.wallet != null || st.walletUnlesbar) ...[
+              const SizedBox(height: 11),
+              _hinweisKasten(t('n_notfall.walletGehtMit')),
+            ],
+            if (_loeschenGescheitert) ...[
+              const SizedBox(height: 11),
+              _hinweisKasten(t('wipeFailed')),
+            ],
+          ]))),
           const SizedBox(height: 16),
           Row(children: [
             Expanded(child: outlineBtn(t('cancel'), () => setState(() => panic = false), accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400)),

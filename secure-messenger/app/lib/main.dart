@@ -217,6 +217,16 @@ Future<void> main(List<String> args) async {
     // MissingPluginException ins Protokoll.
     ..funk = _aufAndroid ? (Nahfunk()..horcheAuf()) : null;
 
+  // DER SPERRBILDSCHIRM in der gewaehlten Sprache und im gewaehlten Thema.
+  // Beides steht sonst nur in der Datenbank, und die ist dann noch zu.
+  zustand.anzeigeAblage = kIsWeb
+      ? browserFachAblage(AnzeigeMerker.dateiname)
+      : AnzeigeMerker.ablageIn(ablageWeg);
+  await zustand.ladeAnzeige();
+  for (final thema in bauThemen()) {
+    if (thema.id == zustand.anzeigeThemaId) anzeigeThema.value = thema;
+  }
+
   // OHNE BILDSCHIRM GESTARTET: Android hat BitDM geweckt, um nachzusehen (oder
   // ein Anstoss kam, oder das Handy ist neu gestartet). Siehe
   // app_state_empfang.dart und BitdmMaschine.kt.
@@ -305,7 +315,7 @@ class BitApp extends StatelessWidget {
             debugShowCheckedModeBanner: false,
             // Kalender, Uhr und ihre Knoepfe in der Sprache der App.
             locale: sprachOrt(
-                e.sprache, WidgetsBinding.instance.platformDispatcher.locale),
+                state.anzeigeSprache, WidgetsBinding.instance.platformDispatcher.locale),
             supportedLocales: appSprachen,
             localizationsDelegates: appSprachpakete,
             theme: bitThema(lesbarePalette(thema.pal, hoch: e.hoherKontrast),

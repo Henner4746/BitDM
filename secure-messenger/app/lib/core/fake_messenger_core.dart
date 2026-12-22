@@ -229,6 +229,7 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<void> removeContact(String contactId) async {
     _contacts.remove(contactId);
+    _vergissVertrauten(contactId);
     _msgs.remove(contactId);
     _contactCtl.add(ContactEvent(type: ContactEventType.removed, contactId: contactId, at: _now));
   }
@@ -251,6 +252,7 @@ class FakeMessengerCore implements MessengerCore {
             adresse: id, seit: _now, name: _contacts[id]?.displayName));
     // Wie im echten Kern: der Kontakt samt Verlauf geht, eine Absage nicht.
     if (_contacts.remove(id) != null) {
+      _vergissVertrauten(id);
       _msgs.remove(id);
       _contactCtl.add(ContactEvent(
           type: ContactEventType.removed, contactId: id, at: _now));
@@ -503,6 +505,11 @@ class FakeMessengerCore implements MessengerCore {
       };
 
   Fernloeschung _fl = const Fernloeschung();
+
+  /// Wie im echten Kern (chat_repository.dart, entferneKontakt).
+  void _vergissVertrauten(String id) => _fl = _fl.copyWith(
+      vertraute: [..._fl.vertraute]..remove(id),
+      anfragen: {..._fl.anfragen}..remove(id));
   final _flCtl = StreamController<Fernloeschung>.broadcast();
 
   @override

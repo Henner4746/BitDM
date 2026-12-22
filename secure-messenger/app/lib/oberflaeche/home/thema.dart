@@ -68,7 +68,7 @@ extension _Thema on _HomeState {
   /// Das Thema aus den Einstellungen — nicht das, zu dem das Wandern die
   /// Anzeige gerade gebracht hat ([_thema]).
   Thema get _gewaehltesThema => _themen.firstWhere(
-      (t) => t.id == st.einstellungen.thema,
+      (t) => t.id == st.anzeigeThemaId,
       orElse: () => _themen.first);
 
   /// Uebernimmt, was in den Einstellungen steht — beim Start, nach dem
@@ -79,8 +79,10 @@ extension _Thema on _HomeState {
   /// Thema sofort da: das ist kein Wechsel, den jemand sehen wollte.
   void _uebernimmEinstellungen() {
     final e = st.einstellungen;
-    if (e.thema != _gemeldetesThema) {
-      _gemeldetesThema = e.thema;
+    // Gesperrt nach einem Kaltstart sind die Einstellungen noch zu; dann gilt
+    // der Zettel mit Sprache und Thema (app_state_anzeige.dart).
+    if (st.anzeigeThemaId != _gemeldetesThema) {
+      _gemeldetesThema = st.anzeigeThemaId;
       final gewaehlt = _themaGewaehlt;
       _themaGewaehlt = false;
       final ziel = _gewaehltesThema;
@@ -95,7 +97,7 @@ extension _Thema on _HomeState {
       _planeWandern(e.themaWandern);
       if (aus) wechsleThema(_gewaehltesThema);
     }
-    final sprache = e.sprache;
+    final sprache = st.anzeigeSprache;
     if (sprache != null && sprache != lang) {
       lang = sprache;
       _setzeMeldetexte();

@@ -48,80 +48,12 @@ extension _Wiederherstellung on _HomeState {
       await st.geheimnisSichtbar(false);
       return;
     }
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t('trustSheetTitle').replaceFirst('{k}', '$k').replaceFirst('{n}', '$n'),
-                style: mono(size: 14, weight: FontWeight.w600, color: p.ink, height: 1.4)),
-            const SizedBox(height: 6),
-            Text(t('trustWarn').replaceFirst('{k}', '$k'),
-                style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
-            const SizedBox(height: 12),
-            for (var i = 0; i < teile.length; i++)
-              Container(
-                key: ValueKey('teil-$i'),
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                    color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${t('trustPart')} ${i + 1} / $n',
-                      style: mono(size: 10, weight: FontWeight.w600, color: p.dim, spacing: 1)),
-                  const SizedBox(height: 4),
-                  SelectableText(teile[i].alsText(), style: mono(size: 11, color: p.ink, height: 1.5)),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Expanded(child: outlineBtn(t('copy'), () async {
-                      // Derselbe Weg wie fuer die ganzen Woerter (als sensibel
-                      // markiert, aus dem Verlauf heraus), nur mit der
-                      // kuerzeren Frist, die hier schon immer galt.
-                      final ok = await GeheimeAblage.kopiere(teile[i].alsText(),
-                          frist: ablageFrist);
-                      _hinweis(t(ok ? 'copiedSecret' : 'copySecretFailed'));
-                    }, padding: const EdgeInsets.all(8))),
-                    const SizedBox(width: 8),
-                    Expanded(child: outlineBtn(t('trustSend'), () => _sendeTeil(teile[i]),
-                        accent: false, padding: const EdgeInsets.all(8))),
-                  ]),
-                ]),
-              ),
-          ]),
-        ),
-      ),
-    ).whenComplete(() => st.geheimnisSichtbar(false));
-  }
-
-  /// Schickt einen Teil verschluesselt an einen Kontakt.
-  Future<void> _sendeTeil(Teil teil) async {
-    final kandidaten = st.aktiveKontakte.where((k) => !st.istNotizen(k.id)).toList();
-    if (kandidaten.isEmpty) {
-      _hinweis(t('trustNoContacts'));
-      return;
+    // Das Blatt selbst steht in teile_verteilen.dart.
+    try {
+      await _verteileTeile(teile, k);
+    } finally {
+      await st.geheimnisSichtbar(false);
     }
-    final ziel = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(t('trustSend')),
-        children: [
-          for (final k in kandidaten)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, k.id),
-              child: Text(kontaktEinzeilig(k.id), style: mono(size: 13, color: p.ink, height: 1.4)),
-            ),
-        ],
-      ),
-    );
-    if (ziel == null) return;
-    // GEHEIM: nach der Zustellung aus dem eigenen Verlauf geschwaerzt und
-    // nicht an die eigenen Zweitgeraete gespiegelt — sonst laegen alle Teile
-    // hier im Klartext, und die frische Anmeldung vor "Teile erzeugen" waere
-    // mit einem Blick in den Verlauf umgangen.
-    final ging = await st.senden(ziel, '${t('trustMsg')}\n\n${teil.alsText()}', geheim: true);
-    _hinweis(t(ging ? 'trustSent' : 'n_pcstart.teilNicht'));
   }
 
   /// Die eingegebenen Woerter, klein und ohne Leerraum.
@@ -161,17 +93,11 @@ extension _Wiederherstellung on _HomeState {
     // TEILE VON VERTRAUENSKONTAKTEN statt der Woerter: stehen sie im Feld,
     // werden daraus die zwoelf Woerter, und danach geht es genau so weiter,
     // als haette jemand sie getippt — mit derselben Pruefsumme am Ende.
-    if (phraseCtl.text.toUpperCase().contains('BITDM-TEIL')) {
+    if (_teileImFeld) {
       try {
-        final teile = phraseCtl.text
-            .split(RegExp(r'(?=BITDM-TEIL)', caseSensitive: false))
-            .map((s) => s.trim())
-            .where((s) => s.isNotEmpty)
-            .map(Teil.ausText)
-            .toList();
-        return woerterAusTeilen(teile);
-      } catch (e) {
-        setState(() => restoreFehler = '${t('restorePartsBad')} $e');
+        return woerterAusTeilen(teileImText(phraseCtl.text).gut);
+      } catch (_) {
+        setState(() => restoreFehler = _teileFehler());
         return null;
       }
     }
@@ -498,7 +424,7 @@ extension _Wiederherstellung on _HomeState {
             if (txt == null || txt.isEmpty || !mounted) return;
             setState(() { phraseCtl.text = txt; restoreFehler = null; });
           }),
-          Text('${woerter.length} / $kRecoveryPhraseWords',
+          Text(_teileImFeld ? _teileZaehler : '${woerter.length} / $kRecoveryPhraseWords',
               style: mono(
                   size: 11,
                   weight: FontWeight.w600,
@@ -507,7 +433,7 @@ extension _Wiederherstellung on _HomeState {
         const SizedBox(height: 14),
 
         // Die Woerter einzeln, damit sichtbar wird, WELCHES nicht stimmt.
-        if (woerter.isNotEmpty)
+        if (woerter.isNotEmpty && !_teileImFeld)
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (var i = 0; i < woerter.length; i++)
               Container(

@@ -1009,6 +1009,9 @@ extension _Identitaet on _HomeState {
     if (!st.bereit || st.gesperrt || !st.hatIdentitaet) return;
     if (!st.einstellungen.woerterPruefen) return;
     if (!reiter.contains(screen)) return;
+    // Laeuft eine Fernloeschung, zaehlt nur ihr Balken. Ein Dialog darueber
+    // verdeckte ihn, und die Woerter fragt die App danach immer noch ab.
+    if (st.fernloeschung.faellig != null) return;
     _woerterErinnert = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_zeigeWoerterErinnerung());

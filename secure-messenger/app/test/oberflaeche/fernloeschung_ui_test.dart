@@ -70,7 +70,9 @@ void main() {
     expect(find.byKey(const ValueKey('nachfrage')), findsOneWidget,
         reason: 'ein einziger Tipp hielt die Fernloeschung auf');
     expect(st.fernloeschung.faellig, isNotNull);
-    await tester.tap(find.text('Yes'));
+    // "Abbrechen" hiesse hier zweierlei; die Knoepfe sagen, was geschieht.
+    expect(find.text('Let it run'), findsOneWidget);
+    await tester.tap(find.text('Stop the wipe'));
     await warte(tester);
     expect(find.byKey(const ValueKey('fern-banner')), findsNothing);
     expect(st.fernloeschung.faellig, isNull);

@@ -101,6 +101,7 @@ part 'home/sperre.dart';
 part 'home/zugriff.dart';
 part 'home/notfall.dart';
 part 'home/identitaet.dart';
+part 'home/teile_verteilen.dart';
 part 'home/wiederherstellung.dart';
 part 'home/verschluesselung.dart';
 part 'home/schluessel_pruefung.dart';
@@ -416,7 +417,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Die Sprache: gewaehlt (in den Einstellungen gespeichert) oder die des
   /// Systems. Bis 25.09.2026 stand hier fest 'en', und nichts davon ueberlebte
   /// einen Neustart — wer Deutsch wollte, stellte es jedes Mal neu ein.
-  String lang =
+  String lang = _systemSprache;
+
+  static String get _systemSprache =>
       WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'de' ? 'de' : 'en';
 
   // ═════════════════════════════════════════════════════════════ Themen
@@ -557,6 +560,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     unawaited(_teilen.pruefe());
     st.addListener(_aktualisiere);
     st.frageOhneBereinigung = _frageMetadaten;
+    // Schon das erste Bild so, wie es zuletzt war (main.dart, ladeAnzeige).
+    if (anzeigeThema.value.id == st.anzeigeThemaId) _thema = _gewaehltesThema;
+    lang = st.anzeigeSprache ?? lang;
     // Material You: die Akzentfarbe des Systems faerbt die Material-Themen.
     unawaited(SystemFarbe.akzent().then((farbe) {
       if (farbe == null || !mounted) return;
@@ -665,6 +671,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       // neuen nichts verloren — auch nicht im Speicher.
       _entwuerfe.clear();
       _entwurfTakt?.cancel();
+      // 'creating' ausgenommen: dort loescht der Nutzer selbst, und was
+      // danach kommt, steht schon fest ([doWipe], [_machPlatzFuerWoerter]).
+      if (screen != 'creating') _wieFrischInstalliert();
     }
     // DIE IDENTITAET IST WEG — etwa durch eine Fernloeschung, die ablief,
     // waehrend die Chatliste offen war. Dann gehoert der Bildschirm zum
@@ -953,7 +962,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         child: Stack(
           children: [
             if (_amSchreibtisch)
-              SafeArea(top: false, child: schreibtischGeruest())
+              SafeArea(top: false, child: mitFernBanner(schreibtischGeruest()))
             else
               _aufTelefonbreite(Column(
                 children: [
@@ -961,7 +970,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
                     child: SafeArea(
                       top: false,
                       bottom: !eigeneLeiste,
-                      child: buildScreen(),
+                      child: mitFernBanner(buildScreen()),
                     ),
                   ),
                   if (showNav) KeyedSubtree(key: _navSchluessel, child: buildNav()),
