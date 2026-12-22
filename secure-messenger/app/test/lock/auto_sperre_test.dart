@@ -91,6 +91,7 @@ void main() {
       await st.fuegeBiometrieHinzu();
       await st.setzeSperrfrist(0);
       st.verbindungImHintergrund = true;
+      expect(await st.bestaetigeMitBiometrie(), isTrue);
       await st.fuegePasswortHinzu('Kupfer-Regen-Turm-Zaun-9042');
       expect(st.sperrfristAlsZahl, 0);
     });

@@ -149,7 +149,13 @@ extension _Sperre on _HomeState {
           if (bio) knopf(t('unlockBio'), _entsperreMitBiometrie),
           if (pin) knopf(t('unlockDevPin'), _entsperreMitGeraetePin),
           if (_sperreNurPasswort)
-            ..._sperrFeld()
+            // MIT SCHLUESSEL: die Meldung darueber kommt und geht. Ohne ihn
+            // wurde das Feld jedes Mal neu gebaut, und die Eingabe riss ab.
+            KeyedSubtree(
+                key: const ValueKey('sperr-feld'),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: _sperrFeld()))
           else if (pw)
             knopf(t('unlockPw'), _fragePasswort),
           if (stick) ...[

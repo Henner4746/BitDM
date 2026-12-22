@@ -310,20 +310,24 @@ extension _Wiederherstellung on _HomeState {
         ),
         ),
         const SizedBox(height: 6),
-        Row(children: [
+        // Bei grosser Schrift bricht der Zaehler um, statt ueberzulaufen.
+        SizedBox(width: double.infinity, child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
           smallBtn(t('paste'), () async {
             final d = await Clipboard.getData(Clipboard.kTextPlain);
             final txt = d?.text?.trim();
             if (txt == null || txt.isEmpty || !mounted) return;
             setState(() { phraseCtl.text = txt; restoreFehler = null; });
           }),
-          const Spacer(),
           Text('${woerter.length} / $kRecoveryPhraseWords',
               style: mono(
                   size: 11,
                   weight: FontWeight.w600,
                   color: vollstaendig && unbekannt.isEmpty ? p.accLight : p.dim)),
-        ]),
+        ])),
         const SizedBox(height: 14),
 
         // Die Woerter einzeln, damit sichtbar wird, WELCHES nicht stimmt.

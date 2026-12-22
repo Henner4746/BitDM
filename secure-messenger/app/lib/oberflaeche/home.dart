@@ -17,7 +17,6 @@ import '../core/real_messenger_core.dart';
 import '../core/app_lock.dart';
 import '../core/chat_export.dart';
 import '../core/fido/client_pin.dart';
-import '../core/fido/ctap.dart';
 import '../core/fido/stick_zugang.dart';
 import '../core/lock/hardware_key_factor.dart';
 import '../core/lock/unlock_factor.dart';
