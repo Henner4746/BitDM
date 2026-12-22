@@ -11,6 +11,7 @@ import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/net/payload.dart';
 import 'package:bitdm/core/store/chat_repository.dart';
 import 'package:bitdm/core/store/encrypted_database.dart';
+import 'package:bitdm/core/store/gruppen_ablage.dart';
 import 'package:bitdm/core/store/signal_store_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -141,6 +142,17 @@ void main() {
       // Zweimal schadet nicht.
       chats.legeZurueck(h);
       expect(da(), ['a', 'b', 'c']);
+    });
+
+    test('RUECKGAENGIG IN EINER GRUPPE: wer sie bekommt und wer sie hat, bleibt', () {
+      const gid = 'g-NNNNNNNNNNNNNNNNNNNNNN';
+      eigene('b', chat: gid, status: MessageStatus.sent);
+      expect(chats.merkeEmpfaenger(gid, 'b', ['anna', 'bert'], 'ich'), {'anna', 'bert'});
+      final h = chats.nimmHeraus(gid, 'b');
+      expect(chats.empfaengerVon(gid, 'b', 'ich'), isNull);
+      chats.legeZurueck(h);
+      expect(chats.empfaengerVon(gid, 'b', 'ich'), {'anna', 'bert'},
+          reason: 'ohne die Liste kommen die zwei Haken nie mehr');
     });
 
     test('CHAT LEEREN trifft nur diesen Chat, auch Geplantes, und laesst den Kontakt', () {

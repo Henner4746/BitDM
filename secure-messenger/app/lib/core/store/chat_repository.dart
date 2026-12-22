@@ -1688,26 +1688,26 @@ class ChatRepository {
   /// der Unterhaltung — im Einzelchat ich oder die Gegenstelle, in einer
   /// Gruppe irgendein Mitglied. Nur oertlich, also harmlos, wenn eine
   /// Gegenstelle ihre Kennung absichtlich gleich gewaehlt hat.
-  Aufgeraeumt loescheNachrichtJeder(String chatId, String id) {
-    var dateien = <String>[];
-    var weg = 0;
-    db.transaction((raw) {
-      dateien = _anhangDateien(raw,
-          'SELECT pfad FROM anhaenge WHERE chat_id = ? AND message_id = ?',
-          [chatId, id]);
-      raw.execute('DELETE FROM anhaenge WHERE chat_id = ? AND message_id = ?',
-          [chatId, id]);
-      raw.execute('DELETE FROM messages WHERE chat_id = ? AND id = ?',
-          [chatId, id]);
-      weg = raw.updatedRows;
-      if (weg > 0) _raeumeReaktionenAuf(raw);
-    });
+  Aufgeraeumt loescheNachrichtJeder(String chatId, String id) =>
+      db.transaction((raw) => _loescheJeder(raw, chatId, id));
+
+  static Aufgeraeumt _loescheJeder(CommonDatabase raw, String chatId, String id) {
+    final dateien = _anhangDateien(raw,
+        'SELECT pfad FROM anhaenge WHERE chat_id = ? AND message_id = ?',
+        [chatId, id]);
+    raw.execute('DELETE FROM anhaenge WHERE chat_id = ? AND message_id = ?',
+        [chatId, id]);
+    raw.execute('DELETE FROM messages WHERE chat_id = ? AND id = ?',
+        [chatId, id]);
+    final weg = raw.updatedRows;
+    if (weg > 0) _raeumeReaktionenAuf(raw);
     return Aufgeraeumt(weg, dateien);
   }
 
   /// Wie [loescheNachrichtJeder], gibt aber alles heraus, was dazugehoerte —
   /// fuer "Rueckgaengig" ([legeZurueck]). Die Dateien loescht der Aufrufer
-  /// erst, wenn die Frist dafuer um ist.
+  /// erst, wenn die Frist dafuer um ist; bis dahin stehen sie in
+  /// [nochZuLoeschen].
   Herausgenommen nimmHeraus(String chatId, String id) {
     final wo = [chatId, id];
     // Vor dem Loeschen gelesen, in der Reihenfolge des Zuruecklegens.
@@ -1717,6 +1717,8 @@ class ChatRepository {
         ('anhaenge', 'message_id'),
         ('reaktionen', 'message_id'),
         ('stimmen', 'umfrage_id'),
+        // Wer sie in einer Gruppe bekommen soll und wer sie schon hat.
+        ('gruppen_quittung', 'message_id'),
       ])
         tabelle: [
           for (final r in db.raw
@@ -1724,11 +1726,55 @@ class ChatRepository {
             Map.of(r),
         ],
     };
-    return Herausgenommen(chatId, id, zeilen, loescheNachrichtJeder(chatId, id).dateien);
+    return db.transaction((raw) {
+      final dateien = _loescheJeder(raw, chatId, id).dateien;
+      if (dateien.isNotEmpty) {
+        _merkeZuLoeschen(raw, {..._vorgemerkt(), ...dateien});
+      }
+      return Herausgenommen(chatId, id, zeilen, dateien);
+    });
+  }
+
+  static const _zuLoeschen = 'dateien_zu_loeschen';
+
+  Set<String> _vorgemerkt() {
+    try {
+      return {...(jsonDecode(db.meta(_zuLoeschen) ?? '[]') as List).cast<String>()};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static void _merkeZuLoeschen(CommonDatabase raw, Set<String> pfade) => pfade.isEmpty
+      ? raw.execute('DELETE FROM meta WHERE key = ?', [_zuLoeschen])
+      : raw.execute(
+          'INSERT INTO meta (key, value) VALUES (?,?) '
+          'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+          [_zuLoeschen, jsonEncode(pfade.toList())]);
+
+  /// Dateien, deren Nachricht weg ist, die aber noch auf "Rueckgaengig"
+  /// warteten. IN DER DATENBANK GEMERKT: wischt jemand die App in diesen
+  /// Sekunden weg, wuesste sonst niemand mehr von ihnen, und das geloeschte
+  /// Foto laege fuer immer im Speicher.
+  ///
+  /// Ohne die, an denen doch wieder eine Nachricht haengt.
+  List<String> nochZuLoeschen() => [
+        for (final p in _vorgemerkt())
+          if (db.raw.select('SELECT 1 FROM anhaenge WHERE pfad = ? LIMIT 1', [p]).isEmpty) p,
+      ];
+
+  /// [pfade] sind geloescht.
+  void sindGeloescht(Iterable<String> pfade) {
+    final vorher = _vorgemerkt();
+    if (vorher.isEmpty) return;
+    db.transaction((raw) => _merkeZuLoeschen(raw, vorher.difference(pfade.toSet())));
   }
 
   /// Legt zurueck, was [nimmHeraus] nahm: dieselben Zeilen an dieselbe Stelle.
   void legeZurueck(Herausgenommen h) => db.transaction((raw) {
+        if (h.dateien.isNotEmpty) {
+          _merkeZuLoeschen(raw, _vorgemerkt().difference(h.dateien.toSet()));
+        }
         for (final MapEntry(key: tabelle, value: zeilen) in h.zeilen.entries) {
           for (final z in zeilen) {
             // OR IGNORE: kam sie inzwischen ueber einen zweiten Weg noch
