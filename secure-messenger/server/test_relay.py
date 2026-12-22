@@ -6969,3 +6969,30 @@ def test_nginx_conf_wird_nur_angehoben(tmp_path, vorher, nachher):
         subprocess.run(["bash", "-euo", "pipefail", "-c", ablauf, "x", str(conf)],
                        check=True)
         assert conf.read_text() == nachher
+
+
+@pytest.mark.skipif(shutil.which("sed") is None or os.name == "nt",
+                    reason="das Skript laeuft auf Linux")
+@pytest.mark.parametrize("nginx_sagt", ["true", "false"])
+def test_die_alte_nginx_conf_bleibt_daneben_liegen(tmp_path, nginx_sagt):
+    """Der Rueckweg. Beim zweiten Lauf (jedes Update des Relays) wurde er mit
+    der schon angehobenen Fassung ueberschrieben."""
+    text = _install_skript()
+    funktion = re.search(r"^hebe_an\(\) \{.*?^\}\n", text, re.S | re.M).group(0)
+    stueck = re.search(r"^NGINX_CONF=/etc/nginx/nginx\.conf\n(.*?)^cat > ", text,
+                       re.S | re.M).group(1)
+    conf = tmp_path / "nginx.conf"
+    alt = "events {\n\tworker_connections 768;\n}\n"
+    conf.write_text(alt)
+    ablauf = (f"nginx() {{ {nginx_sagt}; }}\n{funktion}"
+              f'DATEIEN=16384\nNGINX_CONF="$1"\n{stueck}')
+    for _ in range(2):
+        subprocess.run(["bash", "-euo", "pipefail", "-c", ablauf, "x", str(conf)],
+                       check=True)
+    daneben = tmp_path / "nginx.conf.vor-bitdm"
+    if nginx_sagt == "true":
+        assert "worker_connections 16384;" in conf.read_text()
+        assert daneben.read_text() == alt
+    else:
+        assert conf.read_text() == alt
+        assert not daneben.exists()
