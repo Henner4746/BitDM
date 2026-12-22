@@ -108,8 +108,8 @@ void main() {
     await warte(tester);
     expect(zeile(), findsWidgets, reason: 'im Archiv fehlt sie');
     await menuePunkt(tester, 'Unarchive');
-    await tester.tap(textEgalWie('Back to chats'));
-    await warte(tester);
+    // Es war der einzige: das Archiv schliesst sich von selbst.
+    expect(textEgalWie('Back to chats'), findsNothing);
     expect(zeile(), findsWidgets);
     expect(textEgalWie('ARCHIVED'), findsNothing);
   });

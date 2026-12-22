@@ -218,11 +218,7 @@ extension _Unterhaltung on _HomeState {
           button: true,
           label: t('cancel'),
           child: Masse.trefferflaeche(
-            onTap: () => setState(() {
-              if (bearbeitung) draftCtl.clear();
-              _antwortZiel = null;
-              _bearbeitungsZiel = null;
-            }),
+            onTap: _verwirfBezug,
             child: Padding(
               padding: const EdgeInsets.all(8),
               // Der Name steht oben; das Zeichen wuerde als "mal" mitgelesen.
@@ -234,6 +230,15 @@ extension _Unterhaltung on _HomeState {
       ]),
     );
   }
+
+  /// Bricht Antwort oder Bearbeiten ab: das Kreuz und die Zurueck-Geste. Der
+  /// Text einer Bearbeitung geht mit — als Entwurf waere er eine neue
+  /// Nachricht. Eine angefangene Antwort behaelt ihren Text.
+  void _verwirfBezug() => setState(() {
+        if (_bearbeitungsZiel != null) draftCtl.clear();
+        _antwortZiel = null;
+        _bearbeitungsZiel = null;
+      });
 
   /// Die Leiste unter der Kopfzeile: die angeheftete Nachricht, bei mehreren
   /// schaltet Antippen zur naechsten weiter.
@@ -475,7 +480,10 @@ extension _Unterhaltung on _HomeState {
                     // "TIPPT ..." an der Stelle der Unterzeile, nicht als
                     // eigene Zeile: sonst sprang die ganze Unterhaltung um eine
                     // Zeile, jedes Mal, wenn die Gegenseite zu tippen anfaengt.
+                    // Eine Zeile wie die beiden darueber: an einem schmalen
+                    // Telefon stand hier sonst "VERSCHLUE / SSELT".
                     Text(st.tipptGerade(cid) ? t('typing').toUpperCase() : t('encDetails').toUpperCase(),
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: mono(size: 10, color: st.tipptGerade(cid) ? p.accLight : p.dim, spacing: 1)),
                   ]),
                 ),
@@ -485,7 +493,12 @@ extension _Unterhaltung on _HomeState {
           // GEPRUEFT steht dort, wo man auf das Gegenueber schaut, nicht nur
           // im Blatt dahinter (schluessel_pruefung.dart).
           if (!Gruppe.istGruppenId(cid) && st.istGeprueft(cid)) ...[
-            _gepruefAbzeichen(key: const ValueKey('kopf-geprueft')),
+            // Schmal oder bei grosser Schrift nur der Haken: das ganze Wort
+            // liess dem Namen daneben bei 360 Pixeln vier Zeichen.
+            _gepruefAbzeichen(
+                key: const ValueKey('kopf-geprueft'),
+                kurz: MediaQuery.textScalerOf(context).scale(20) * 20 >
+                    MediaQuery.sizeOf(context).width),
             const SizedBox(width: 8),
           ],
           if (_fristWaehlbar(cid)) ...[

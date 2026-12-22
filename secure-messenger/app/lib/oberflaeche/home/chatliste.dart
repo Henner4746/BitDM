@@ -8,8 +8,9 @@ extension _Chatliste on _HomeState {
   /// Adressen der Unterhaltungen, die in der Liste erscheinen.
   List<String> get contacts => st.aktiveKontakte.map((c) => c.id).toList();
 
-  /// Das Menue an einer Unterhaltung in der Liste.
-  void unterhaltungMenue(String id) {
+  /// Das Menue an einer Unterhaltung in der Liste. [stelle] ist der Mauszeiger
+  /// beim Rechtsklick ([_zeigeMenue]).
+  void unterhaltungMenue(String id, {Offset? stelle}) {
     final kontakt = st.kontakte.where((c) => c.id == id).firstOrNull;
     final gruppe = st.gruppeZu(id);
     if (kontakt == null && gruppe == null) return;
@@ -18,16 +19,9 @@ extension _Chatliste on _HomeState {
       archiviert: kontakt?.archiviert ?? gruppe!.archiviert,
       stumm: kontakt?.stumm ?? gruppe!.stumm,
     );
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: p.surf,
-      // HOEHER ALS DIE VORGABE, WENN NOETIG. Ohne das darf ein Blatt nur
-      // 9/16 des Bildschirms hoch sein, und das Nachrichtenmenue lief im
-      // Querformat unten ueber (Widget-Test, 600 px Hoehe: 18 px zu viel).
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
-      builder: (ctx) {
+    _zeigeMenue(
+      stelle: stelle,
+      (ctx) {
         Widget eintrag(String text, VoidCallback tun) => InkWell(
               onTap: () {
                 Navigator.pop(ctx);
@@ -44,7 +38,7 @@ extension _Chatliste on _HomeState {
             eintrag(k.angeheftet ? t('unpin') : t('pin'),
                 () => st.setzeOrdnung(id, angeheftet: !k.angeheftet)),
             eintrag(k.archiviert ? t('unarchive') : t('archive'),
-                () => st.setzeOrdnung(id, archiviert: !k.archiviert)),
+                () => unawaited(_archiviere(id, !k.archiviert))),
             eintrag(k.stumm ? t('unmute') : t('mute'),
                 () => st.setzeOrdnung(id, stumm: !k.stumm)),
             // NICHT AM OFFENEN CHAT: den sieht man gerade an.
@@ -71,6 +65,19 @@ extension _Chatliste on _HomeState {
   Future<void> _alsUngelesen(String id) async {
     if (!await st.markiereUngelesen(id)) _hinweis(t('n_liste.nichtsZuLesen'));
   }
+
+  /// Ins Archiv oder zurueck. Mit dem letzten Chat schliesst sich das Archiv:
+  /// die leere Liste danach sah aus, als waeren alle Chats weg.
+  Future<void> _archiviere(String id, bool archiviert) async {
+    await st.setzeOrdnung(id, archiviert: archiviert);
+    if (!mounted || !_zeigeArchiv || _imArchiv > 0) return;
+    setState(() => _zeigeArchiv = false);
+  }
+
+  /// Wie viele Unterhaltungen im Archiv liegen.
+  int get _imArchiv =>
+      st.aktiveKontakte.where((c) => c.archiviert).length +
+      st.gruppen.where((g) => g.archiviert).length;
 
   /// "Chat exportieren": erst der deutliche Hinweis, dann Text oder Webseite.
   ///
@@ -230,9 +237,9 @@ extension _Chatliste on _HomeState {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(17, 4, 17, 2),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
+      // Umbrechen statt schieben: bei grosser Schrift stand der Stern hinter dem
+      // Rand, und mit der Maus kam man nicht an ihn heran.
+      child: Wrap(runSpacing: 6, children: [
           for (final f in filter)
             Padding(
               padding: const EdgeInsets.only(right: 6),
@@ -262,8 +269,7 @@ extension _Chatliste on _HomeState {
                 ),
               ),
             ),
-        ]),
-      ),
+      ]),
     );
   }
 
@@ -304,6 +310,10 @@ extension _Chatliste on _HomeState {
     return zeit == null ? '' : listenZeit(zeit, jetzt: DateTime.now(), t: t);
   }
 
+  /// Alle Unterhaltungen von oben nach unten, so wie [chatsScreen] sie zeigt —
+  /// fuer den Wechsel mit Alt + Pfeil.
+  List<String> get _chatReihe => _chatFolge(
+      (id, gruppe, archiviert) => archiviert == _zeigeArchiv && _passt(id, gruppe));
   Future<void> acceptReq(String id) async {
     await st.anfrageAnnehmen(id);
     if (!mounted) return;
@@ -605,8 +615,7 @@ extension _Chatliste on _HomeState {
                 child: Text('+ ${t('listCreate')}', style: mono(size: 12, color: p.accLight)),
               ),
             ),
-          if (!_zeigeArchiv &&
-              (st.aktiveKontakte.any((c) => c.archiviert) || st.gruppen.any((g) => g.archiviert)))
+          if (!_zeigeArchiv && _imArchiv > 0)
             InkWell(
               onTap: () => setState(() => _zeigeArchiv = true),
               child: Padding(
@@ -614,7 +623,7 @@ extension _Chatliste on _HomeState {
                 child: Row(children: [
                   Flexible(
                     child: Text(
-                        '${t('archived').toUpperCase()} (${st.aktiveKontakte.where((c) => c.archiviert).length + st.gruppen.where((g) => g.archiviert).length})',
+                        '${t('archived').toUpperCase()} ($_imArchiv)',
                         style: mono(size: 11, color: p.muted, spacing: 1.2)),
                   ),
                   // SONST MERKT ES NIEMAND: Eine Nachricht in einem
@@ -790,6 +799,7 @@ extension _Chatliste on _HomeState {
     return Semantics(
       container: true,
       button: true,
+      selected: _offenDaneben(id) ? true : null,
       label: _zeilenAnsage(
           _ansageName(id), zahl, last, time, marken),
       child: _Bedienbar(
@@ -799,11 +809,14 @@ extension _Chatliste on _HomeState {
       onTap: () => oeffneChat(id),
       // Langdruck am Telefon, Rechtsklick am Rechner — dasselbe Menue.
       onLongPress: () => unterhaltungMenue(id),
-      onSecondaryTap: () => unterhaltungMenue(id),
+      onSecondaryTapUp: (d) => unterhaltungMenue(id, stelle: d.globalPosition),
       // Die Ansage steht oben in einem Satz; die Texte der Zeile wuerden
       // sie nur ein zweites Mal und in anderer Reihenfolge vorlesen.
       child: ExcludeSemantics(child: Container(
-        color: ueber || fokus ? p.wash : Colors.transparent,
+        color: ueber || fokus
+            ? p.wash
+            : (_offenDaneben(id) ? p.surf2 : Colors.transparent),
+        foregroundDecoration: _offenStreifen(id),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
         child: Row(children: [
           Identicon(id, 40, avp, 8),

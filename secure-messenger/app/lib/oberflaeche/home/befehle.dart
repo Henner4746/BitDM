@@ -7,21 +7,32 @@ part of '../home.dart';
 const _befehle = ['timer', 'verify', 'poll', 'theme', 'shrug', 'wipe'];
 
 extension _Befehle on _HomeState {
-  /// Vorschlaege fuer "@" in einer Gruppe: die Mitglieder ausser mir, nach
-  /// Kurz-ID oder nach dem Namen, den man ihnen gegeben hat.
-  List<String> _passendeErwaehnungen() {
+  /// Vorschlaege fuer "@" in einer Gruppe: die Mitglieder ausser mir, gesucht
+  /// ueber die Kurz-ID ODER den Namen, den man ihnen hier gegeben hat.
+  ///
+  /// GESCHRIEBEN WIRD IMMER DIE KURZ-ID ([erwaehnung]). Der Name liegt nur auf
+  /// diesem Geraet und verlaesst es nie (core/spitzname.dart); die Gegenseite
+  /// erkennt sich ohnehin nur an ihrer ID (AppState.erwaehntMich).
+  List<({String erwaehnung, String? name})> _passendeErwaehnungen() {
     final g = st.gruppeZu(chat ?? '');
     final text = draftCtl.text;
     final at = text.lastIndexOf('@');
     if (g == null || at < 0) return const [];
     final teil = text.substring(at + 1).toUpperCase();
-    if (teil.contains(' ') || teil.contains('\n')) return const [];
-    return g.mitglieder
-        .where((m) => m != st.meineAdresse)
-        .where((m) =>
-            AppState.erwaehnungVon(m).substring(1).startsWith(teil) ||
-            Suchwort(teil).stecktIn(st.spitznameVon(m) ?? ''))
-        .toList();
+    if (teil.contains('\n')) return const [];
+    // Ein Leerzeichen beendet die Suche nach der ID. Ein Name darf eins haben
+    // ("@Anna M"); gesucht wird wie in der Chatliste ("muller" findet Müller).
+    final idPasst = !teil.contains(' ');
+    final wort = Suchwort(teil);
+    return [
+      for (final m in g.mitglieder)
+        if (m != st.meineAdresse)
+          if ((erwaehnung: AppState.erwaehnungVon(m), name: st.spitznameVon(m))
+              case final e
+              when (idPasst && e.erwaehnung.substring(1).startsWith(teil)) ||
+                  (e.name != null && wort.stecktIn(e.name!)))
+            e,
+    ];
   }
 
   /// Die Leiste mit den Mitgliedern, sobald in einer Gruppe "@" getippt wird.
@@ -34,7 +45,7 @@ extension _Befehle on _HomeState {
       decoration: BoxDecoration(
           color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
       child: Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final (e, name) in passend.map((m) => (AppState.erwaehnungVon(m), st.spitznameVon(m))))
+        for (final (erwaehnung: e, name: name) in passend)
           GestureDetector(
             key: ValueKey('erwaehne-$e'),
             onTap: () {
@@ -47,9 +58,9 @@ extension _Befehle on _HomeState {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(99), border: Border.all(color: p.tintLine)),
-              // DER NAME NUR HIER, NICHT IM TEXT: er ist privat, und in die
-              // Nachricht kommt weiter die Kurz-ID (spitzname.dart).
-              child: Text(name == null ? e : '$name · ${e.substring(1)}',
+              // Mit Namen steht die Kurz-ID dahinter: sie ist es, die gleich
+              // in der Nachricht steht.
+              child: Text(name == null ? e : '$name · $e',
                   style: mono(size: 11, weight: FontWeight.w600, color: p.accLight)),
             ),
           ),

@@ -16,6 +16,7 @@ extension _Gruppen on _HomeState {
     return Semantics(
       container: true,
       button: true,
+      selected: _offenDaneben(g.id) ? true : null,
       label: _zeilenAnsage(
           g.name,
           screen == 'chat' && chat == g.id ? 0 : st.ungelesenIn(g.id),
@@ -25,8 +26,10 @@ extension _Gruppen on _HomeState {
       child: OhneBrowserMenue(child: InkWell(
       onTap: () => oeffneChat(g.id),
       onLongPress: () => unterhaltungMenue(g.id),
-      onSecondaryTap: () => unterhaltungMenue(g.id),
-      child: ExcludeSemantics(child: Padding(
+      onSecondaryTapUp: (d) => unterhaltungMenue(g.id, stelle: d.globalPosition),
+      child: ExcludeSemantics(child: Container(
+        color: _offenDaneben(g.id) ? p.surf2 : null,
+        foregroundDecoration: _offenStreifen(g.id),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
         child: Row(children: [
           Container(
@@ -64,6 +67,11 @@ extension _Gruppen on _HomeState {
     );
   }
 
+  /// "1 Mitglied", "3 Mitglieder". Bis 2.2.0 stand auch bei einem "1 Mitglieder".
+  String _mitgliederZahl(int n) => n == 1
+      ? t('n_dialoge.mitgliedEins')
+      : t('n_dialoge.mitgliederViele').replaceFirst('{n}', '$n');
+
   /// Eine Zeile fuer eine Verteilerliste — Antippen oeffnet das Schreibblatt.
   Widget verteilerZeile(Verteiler v) => InkWell(
         key: ValueKey('verteiler-${v.id}'),
@@ -83,7 +91,7 @@ extension _Gruppen on _HomeState {
               Text(v.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: doto(size: 14, weight: FontWeight.w600, color: p.ink, spacing: 0.8)),
               const SizedBox(height: 3),
-              Text('${t('listTag')} · ${v.mitglieder.length} ${t('groupMembers')}',
+              Text('${t('listTag')} · ${_mitgliederZahl(v.mitglieder.length)}',
                   style: mono(size: 11.5, color: p.muted)),
             ])),
           ]),

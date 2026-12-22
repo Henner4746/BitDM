@@ -4,6 +4,30 @@
 // und was beim Sperren vergessen wird, regelt _raeumeOberflaecheAuf dort.
 part of '../home.dart';
 
+/// Legt das kleine Menue an die Stelle, an der geklickt wurde — und schiebt
+/// es so weit herein, dass es ganz im Fenster steht.
+class _AnDerMaus extends SingleChildLayoutDelegate {
+  const _AnDerMaus(this.stelle);
+
+  final Offset stelle;
+
+  /// So viel bleibt bis zum Fensterrand frei.
+  static const _luft = 8.0;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints c) =>
+      BoxConstraints.loose(c.biggest).deflate(const EdgeInsets.all(_luft));
+
+  @override
+  Offset getPositionForChild(Size platz, Size kind) => Offset(
+        math.max(_luft, math.min(stelle.dx, platz.width - kind.width - _luft)),
+        math.max(_luft, math.min(stelle.dy, platz.height - kind.height - _luft)),
+      );
+
+  @override
+  bool shouldRelayout(_AnDerMaus alt) => alt.stelle != stelle;
+}
+
 /// Fristen, die die Oberflaeche anbietet. null = aus.
 const Map<String, Duration?> _fristen = {
   "off": null,
@@ -358,12 +382,12 @@ extension _Bausteine on _HomeState {
                           ? p.tint
                           : (ueber || fokus ? p.wash : Colors.transparent),
                       borderRadius: BorderRadius.circular(4)),
-                  // KLEINER STATT UMGEBROCHEN: bei grosser Schrift brach
-                  // "Ständig" mitten im Wort.
+                  // NIE MITTEN IM WORT UMBRECHEN: bei grosser Schrift stand
+                  // hier "Staendi / g". Was nicht passt, wird so weit kleiner,
+                  // bis es in eine Zeile passt.
                   child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(labels[i], style: mono(size: 11, weight: FontWeight.w500, color: cur == keys[i] ? p.tintInk : p.muted)),
-                  ),
+                      fit: BoxFit.scaleDown,
+                      child: Text(labels[i], maxLines: 1, style: mono(size: 11, weight: FontWeight.w500, color: cur == keys[i] ? p.tintInk : p.muted))),
                 ),
               ),
             )),
@@ -419,6 +443,56 @@ extension _Bausteine on _HomeState {
   // ══════════════════════════════════════════════════════════ In der Naehe
 
   // ---- OVERLAYS ----
+
+  /// Oeffnet ein Menue: als Blatt von unten — oder, wenn mit der Maus geklickt
+  /// wurde ([stelle]), als kleines Menue genau dort.
+  ///
+  /// EIN INHALT FUER BEIDES. Bis 2.2.0 kam auch am Rechner das Telefonblatt,
+  /// quer ueber den unteren Fensterrand und weit weg vom Zeiger. Die Eintraege
+  /// sind dieselben; nur wo sie stehen, haengt am Zeiger.
+  void _zeigeMenue(WidgetBuilder inhalt, {Offset? stelle, double breite = 280}) {
+    if (stelle != null && _imFenster) {
+      unawaited(showGeneralDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        // Kein Abdunkeln: ein Menue ist kein Dialog.
+        barrierColor: Colors.transparent,
+        transitionDuration: const Duration(milliseconds: 90),
+        pageBuilder: (ctx, _, _) => CustomSingleChildLayout(
+          delegate: _AnDerMaus(stelle),
+          child: Material(
+            key: const ValueKey('maus-menue'),
+            color: p.surf,
+            elevation: 6,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: BorderSide(color: p.line)),
+            child: SizedBox(width: breite, child: inhalt(ctx)),
+          ),
+        ),
+      ));
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: p.surf,
+      // HOEHER ALS DIE VORGABE, WENN NOETIG. Ohne das darf ein Blatt nur
+      // 9/16 des Bildschirms hoch sein, und das Nachrichtenmenue lief im
+      // Querformat unten ueber (Widget-Test, 600 px Hoehe: 18 px zu viel).
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+      builder: inhalt,
+    );
+  }
+
+  /// Verdunkelt alles dahinter und zeigt [child] darauf.
+  ///
+  /// HOECHSTENS SO BREIT WIE EINE FENSTERSPALTE. Am Rechner gingen die Blaetter
+  /// sonst ueber das ganze Fenster: 1900 Pixel lange Zeilen und ein Knopf von
+  /// Rand zu Rand. Am hochkant gehaltenen Telefon aendert sich nichts.
   Widget scrim(Widget child, {Alignment align = Alignment.bottomCenter, VoidCallback? onTapOutside}) {
     return Positioned.fill(
       child: GestureDetector(
@@ -426,7 +500,11 @@ extension _Bausteine on _HomeState {
         child: Container(
           color: p.scrim,
           alignment: align,
-          child: GestureDetector(onTap: () {}, child: child),
+          child: GestureDetector(
+              onTap: () {},
+              child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _fensterspalte),
+                  child: child)),
         ),
       ),
     );

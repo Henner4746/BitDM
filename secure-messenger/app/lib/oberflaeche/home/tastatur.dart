@@ -93,6 +93,9 @@ extension _Tastatur on _HomeState {
   /// zurueckfuehren, wenn ein Textfeld oder ein Knopf den Fokus hat. Es haengt
   /// aber UNTER dem FocusScope der Route — liegt der Fokus dort, kommt Escape
   /// nicht an. Dagegen stehen [_sorgeFuerFokus] und [_fokusNachfassen].
+  ///
+  /// NUR DER ERSTE DRUCK ZAEHLT (`includeRepeats: false`): wer die Taste eine
+  /// halbe Sekunde haelt, schloesse sonst mit dem Blatt gleich den Chat mit.
   Widget _mitTasten(Widget kind) {
     if (!_imFenster) return kind;
     _sorgeFuerFokus();
@@ -132,12 +135,46 @@ extension _Tastatur on _HomeState {
       onKeyEvent: _kuerzelTaste,
       child: CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): _gehZurueck,
+          const SingleActivator(LogicalKeyboardKey.escape, includeRepeats: false):
+              _escape,
         },
         child: baum,
       ),
     );
   }
+
+  /// Was Escape schliesst: IMMER DAS OBERSTE, und davon nur eins.
+  ///
+  /// Dialog, Blatt, Menue, Bild und Wallet sind eigene Routen UEBER dieser
+  /// Seite. Bis 2.2.0 ging Escape trotzdem an [_gehZurueck], sobald der Fokus
+  /// noch hier unten lag: hinter dem offenen Blatt schloss sich der Chat, das
+  /// Blatt blieb stehen. Erst wenn nichts mehr darueber liegt, gilt die
+  /// Ordnung der Zurueck-Ziele.
+  void _escape() {
+    final nav = Navigator.maybeOf(context);
+    if (nav == null || _homeObenauf) {
+      _gehZurueck();
+      return;
+    }
+    // popUntil mit "ja" beim ersten Blick schliesst nichts; es ist nur der
+    // einzige oeffentliche Weg, die oberste Route zu erfahren.
+    Route<dynamic>? oben;
+    nav.popUntil((r) {
+      oben = r;
+      return true;
+    });
+    final r = oben;
+    // Ein Dialog, der sich nicht durch Danebentippen schliessen laesst (die
+    // zwoelf Woerter der Wallet), will eine Antwort. Die Taste nimmt sie ihm
+    // nicht ab. Ganze Seiten sind davon nicht betroffen: sie haben ein
+    // Zurueck, und Escape ist dasselbe.
+    if (r is ModalRoute && r is! PageRoute && !r.barrierDismissible) return;
+    // maybePop, damit eine Seite mit eigenem PopScope gefragt wird.
+    unawaited(nav.maybePop());
+  }
+
+  /// Liegt nichts ueber dieser Seite?
+  bool get _homeObenauf => ModalRoute.of(context)?.isCurrent ?? true;
 
   /// F1 oder ? oeffnet die Uebersicht der Tastenkuerzel (siehe [_zeigeKuerzel]).
   ///
@@ -149,16 +186,88 @@ extension _Tastatur on _HomeState {
   ///     die oberste, und ein zweites Fenster ueber dem ersten waere Unsinn.
   KeyEventResult _kuerzelTaste(FocusNode knoten, KeyEvent e) {
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    if (!st.bereit || st.gesperrt) return KeyEventResult.ignored;
+    if (!_homeObenauf) return KeyEventResult.ignored;
+    final tun = _fensterKuerzel(e.logicalKey);
+    if (tun != null) {
+      tun();
+      return KeyEventResult.handled;
+    }
     final f1 = e.logicalKey == LogicalKeyboardKey.f1;
     final frage = e.character == '?' || e.logicalKey == LogicalKeyboardKey.question;
     if (!f1 && !frage) return KeyEventResult.ignored;
-    if (!st.bereit || st.gesperrt) return KeyEventResult.ignored;
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) {
-      return KeyEventResult.ignored;
-    }
     if (!f1 && _tipptInFeld()) return KeyEventResult.ignored;
     unawaited(_zeigeKuerzel());
     return KeyEventResult.handled;
+  }
+
+  /// Suche, neuer Kontakt und Chatwechsel — oder null, wenn die Taste hier
+  /// nichts bedeutet.
+  ///
+  ///   * Strg + F   in die Suche. Der Browser gibt die Taste her, und seine
+  ///                eigene Suche faende in der gezeichneten Seite ohnehin nichts.
+  ///   * Strg + N   neuer Kontakt. IM BROWSER GEHT DAS NICHT, er oeffnet damit
+  ///                ein Fenster; deshalb gilt ueberall auch Alt + N.
+  ///   * Alt + Pfeil hoch/runter  der vorige oder naechste Chat der Liste.
+  ///
+  /// HIER UND NICHT IN `CallbackShortcuts`: dieser Knoten liegt naeher am
+  /// Textfeld als Flutters Tasten fuer Textfelder. Im Browser verschlucken die
+  /// Alt + Pfeil, sobald man in ein Feld schreibt.
+  ///
+  /// STRG UND ALT ZUGLEICH IST AltGr und gehoert dem, der gerade tippt.
+  VoidCallback? _fensterKuerzel(LogicalKeyboardKey taste) {
+    final tasten = HardwareKeyboard.instance;
+    final strg = tasten.isControlPressed ||
+        (defaultTargetPlatform == TargetPlatform.macOS && tasten.isMetaPressed);
+    final alt = tasten.isAltPressed;
+    if (strg == alt || tasten.isShiftPressed) return null;
+    // Erst wenn es eine Identitaet und eine Chatliste gibt — und nicht, solange
+    // etwas darueber liegt, das eine Antwort will.
+    if (!_schreibtischSchirme.contains(screen) &&
+        !const {'add', 'test', 'hilfe', 'nahHilfe'}.contains(screen)) {
+      return null;
+    }
+    if (enroll != null || _teilenSichtbar || sheet || panic) return null;
+    if (strg && taste == LogicalKeyboardKey.keyF) return _zurSuche;
+    // Am Mac setzt Alt + N beim Schreiben die Tilde (ñ).
+    final tilde = alt && defaultTargetPlatform == TargetPlatform.macOS && _tipptInFeld();
+    if (taste == LogicalKeyboardKey.keyN && !tilde) {
+      // Schon dort: das halb ausgefuellte Feld bleibt stehen.
+      return screen == 'add' ? _addFokus.requestFocus : _zumHinzufuegen;
+    }
+    if (alt && taste == LogicalKeyboardKey.arrowUp) return () => _wechsleChat(-1);
+    if (alt && taste == LogicalKeyboardKey.arrowDown) return () => _wechsleChat(1);
+    return null;
+  }
+
+  /// Schreibmarke ins Suchfeld, mit dem alten Suchtext markiert: gleich
+  /// weitertippen ersetzt ihn.
+  void _zurSuche() {
+    // Bei zwei Spalten steht die Suche schon links; sonst erst zur Liste.
+    if (!_amSchreibtisch && screen != 'chats') {
+      go('chats');
+      // Sonst holte sich der Tastenfang den Fokus, der dem Feld gehoert
+      // ([_sorgeFuerFokus]).
+      _zuletztFokussiert = 'chats';
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _suchFokus.requestFocus();
+      suchCtl.selection =
+          TextSelection(baseOffset: 0, extentOffset: suchCtl.text.length);
+    });
+  }
+
+  /// Oeffnet den Nachbarn des offenen Chats, wie er in der Liste steht. Ist
+  /// keiner offen, den ersten bzw. den letzten. Am Ende bleibt es stehen.
+  void _wechsleChat(int schritt) {
+    final reihe = _chatReihe;
+    if (reihe.isEmpty) return;
+    final jetzt = screen == 'chat' ? reihe.indexOf(chat ?? '') : -1;
+    final ziel = jetzt < 0
+        ? (schritt > 0 ? 0 : reihe.length - 1)
+        : (jetzt + schritt).clamp(0, reihe.length - 1);
+    if (ziel != jetzt) unawaited(oeffneChat(reihe[ziel]));
   }
 
   /// Steckt der Tastaturfokus in einem Textfeld?
@@ -195,6 +304,15 @@ extension _Tastatur on _HomeState {
     _zuletztFokussiert = bild;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // NICHT, WENN EIN BLATT ODER DIALOG DARUEBER LIEGT. Dessen FocusScope
+      // sah hier wie "niemand hat den Fokus" aus, und der Tastenfang nahm ihn
+      // dem Blatt gleich nach dem Aufgehen weg: ein Rechtsklick nimmt dem
+      // Eingabefeld den Fokus und oeffnet im selben Bild das Menue. Die Marke
+      // geloest lassen, dann kommt der Fokus nach dem Schliessen wieder.
+      if (!_homeObenauf) {
+        _zuletztFokussiert = null;
+        return;
+      }
       // "Frei" heisst: es hat niemand ECHTES den Fokus. Der Tastenfang selbst
       // zaehlt dazu — sonst haette er den Feldern beim Bildschirmwechsel den
       // Fokus weggenommen und behalten (am 30.07.2026 genau so gemessen: auf

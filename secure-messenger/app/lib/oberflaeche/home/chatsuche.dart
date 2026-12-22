@@ -26,6 +26,7 @@ extension _Chatsuche on _HomeState {
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
               child: TextField(
                 key: const ValueKey('suchfeld'),
+                focusNode: _suchFokus,
                 controller: suchCtl,
                 enableIMEPersonalizedLearning: false,
                 onChanged: st.suche,

@@ -143,7 +143,11 @@ extension _Hilfe on _HomeState {
                         children: [
                           SizedBox(
                             width: 140,
-                            child: Text(t('hilfe.k$i.taste'),
+                            child: Text(
+                                // Strg + N gehoert im Browser dem Browser.
+                                t(i == 8 && kIsWeb
+                                    ? 'n_dialoge.k8.tasteWeb'
+                                    : 'hilfe.k$i.taste'),
                                 style: mono(
                                     size: 12,
                                     weight: FontWeight.w600,

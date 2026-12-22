@@ -304,6 +304,9 @@ extension _Nahbereich on _HomeState {
         const SizedBox(height: 16),
 
         for (final sch in st.testSchritte)
+          // Funk gibt es nur unter Android. Am Rechner stand hier "der Schalter
+          // steht auf aus", und einen Schalter dafuer gibt es dort nicht.
+          if (_nurAufAndroid || kIsWeb || sch.schluessel != 'pruefFunk')
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
@@ -335,7 +338,12 @@ extension _Nahbereich on _HomeState {
               if (sch.detail != null)
                 Padding(
                   padding: const EdgeInsets.only(left: 28, top: 6),
-                  child: SelectableText(sch.detail!,
+                  // Nur ein ausgeschalteter Schalter ist kein technischer
+                  // Grund: der steht in der Sprache der App.
+                  child: SelectableText(
+                      sch.schluessel == 'pruefFunk' && sch.befund == Befund.uebersprungen
+                          ? t('n_dialoge.funkAus')
+                          : sch.detail!,
                       style: mono(size: 11, color: p.muted, height: 1.5)),
                 ),
               if (sch.hinweis != null)

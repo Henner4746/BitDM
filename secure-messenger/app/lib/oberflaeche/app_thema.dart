@@ -56,6 +56,9 @@ ThemeData bitThema(Pal p,
     fontFamilyFallback: symbolSchriften,
     scaffoldBackgroundColor: p.bg,
     dialogTheme: DialogThemeData(
+      // Am breiten Schirm nicht breiter als eine Spalte: ein langer Satz zog
+      // den Dialog sonst bis an beide Fensterraender.
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
       backgroundColor: p.surf,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
@@ -71,6 +74,8 @@ ThemeData bitThema(Pal p,
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
+      // Dieselbe Grenze wie am Dialog und am eigenen Blatt (scrim).
+      constraints: const BoxConstraints(maxWidth: 560),
       backgroundColor: p.surf,
       surfaceTintColor: Colors.transparent,
       // Derselbe Griff wie am eigenen Blatt ([sheetCard]): 36 x 3 in p.line.
@@ -133,9 +138,16 @@ ThemeData bitThema(Pal p,
       cancelButtonStyle: TextButton.styleFrom(foregroundColor: p.muted),
       confirmButtonStyle: TextButton.styleFrom(foregroundColor: p.accLight),
     ),
+    // SCHWEBEND, damit eine Meldung ueber den Reitern und der Schreibzeile
+    // stehen kann statt darauf. Wie weit darueber, weiss Home
+    // (_meldungsRand in home/rahmen.dart).
     snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
       backgroundColor: p.surf2,
       contentTextStyle: m(12.5, farbe: p.ink),
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10), side: BorderSide(color: p.line)),
     ),
   );
 }
