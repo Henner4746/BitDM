@@ -193,6 +193,8 @@ html:not([data-geraet="mac"]) .nur-mac{display:none!important}
 .schritte > li:not(:last-child)::after{content:''; position:absolute; left:16.5px; top:37px; bottom:9px;
   width:1px; background:var(--line-soft)}
 .schritte h2{margin:0 0 14px; font-size:clamp(17px,2.8vw,21px); line-height:1.35}
+/* Die Schritte im Kasten am PC: eine Stufe unter dessen Ueberschrift. */
+.schritte h3{margin:0 0 12px; font:600 16px/1.6 'Chivo Mono',monospace; color:var(--ink)}
 .schritte:focus-visible,.schritte > li:focus{outline:none}
 .schritte > li:focus-visible::before{outline:2px solid var(--lit); outline-offset:3px}
 .schritte.klein > li{padding:0 0 18px 42px; font-size:15px; line-height:1.6}
@@ -305,24 +307,30 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
           <a class="btn btn-primary" id="apk" href="/bitdm-2.2.0.apk" download>
             <span class="de">Für Android laden</span><span class="en">Download for Android</span>
           </a>
+          <!-- Dasselbe wie auf der Startseite: Chromes Meldung ist nach Sekunden weg. -->
+          <p class="hinweis warn" id="apk-laedt" role="status" hidden>
+            <span class="de">Lädt. Danach auf „Öffnen“ tippen. Meldung schon weg? Öffne im Menü deines Browsers „Downloads“ und tippe auf die Datei.</span>
+            <span class="en">Downloading. Then tap “Open”. Is the message already gone? Open “Downloads” in your browser's menu and tap the file.</span>
+          </p>
           <p class="hinweis" id="apk-kopiert" role="status" hidden>
             <span class="de">Deine Einladung ist jetzt kopiert. Findest du nicht hierher zurück, tippe in BitDM unter „Kontakt hinzufügen“ auf „Einfügen“.</span>
             <span class="en">Your invitation is copied now. If you can't find your way back here, tap “Paste” in BitDM under “Add contact”.</span>
           </p>
+          <!-- Sie kommt sofort nach dem Tippen, darum steht sie nicht nur
+               zum Aufklappen da. -->
+          <p class="hinweis">
+            <span class="de">Dein Browser fragt gleich nach: „Die Datei könnte schädlich sein“. Das steht vor jeder App, die nicht aus dem Play Store kommt. Willst du BitDM, tippe auf „Trotzdem herunterladen“.</span>
+            <span class="en">Your browser will ask first: “File might be harmful”. You see this for every app from outside the Play Store. If you want BitDM, tap “Download anyway”.</span>
+          </p>
           <details class="auf">
-            <summary><span class="de">Android fragt nach oder warnt?</span><span class="en">Android asks or warns?</span></summary>
-            <p>
-              <span class="de">Das ist normal: Android fragt bei jeder Datei, die nicht aus dem Play Store kommt.</span>
-              <span class="en">That is normal: Android asks for every file that doesn't come from the Play Store.</span>
-            </p>
+            <summary><span class="de">Android fragt noch mehr?</span><span class="en">Android asks more?</span></summary>
             <ul>
               <li>
-                <span class="de"><strong>„Datei könnte schädlich sein“:</strong> tippe auf „Trotzdem herunterladen“.</span>
-                <span class="en"><strong>“File might be harmful”:</strong> tap “Download anyway”.</span>
-              </li>
-              <li>
-                <span class="de"><strong>Der Browser darf keine Apps installieren:</strong> tippe auf „Einstellungen“, schalte „Aus dieser Quelle erlauben“ ein und geh einen Schritt zurück.</span>
-                <span class="en"><strong>Your browser may not install apps:</strong> tap “Settings”, turn on “Allow from this source” and go back one step.</span>
+                <!-- "Dieser Quelle vertrauen" heisst der Schalter auf deutschem
+                     Android 17 (22.12.2026). Zurueck nur im Notfall: bei Chrome
+                     kommt "Installieren" von selbst, und Zurueck braeche ab. -->
+                <span class="de"><strong>Dein Browser darf noch keine Apps installieren:</strong> tippe auf „Einstellungen“ und schalte „Dieser Quelle vertrauen“ ein. Auf manchen Handys heißt der Schalter etwas anders. Kommt „Installieren“ nicht von selbst, geh einen Schritt zurück.</span>
+                <span class="en"><strong>Your browser may not install apps yet:</strong> tap “Settings” and turn on “Allow from this source”. On some phones the switch has a slightly different name. If “Install” doesn't appear by itself, go back one step.</span>
               </li>
               <li>
                 <span class="de"><strong>Play Protect meldet sich:</strong> tippe auf „Weitere Details“ und dann auf „Trotzdem installieren“.</span>
@@ -338,8 +346,8 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
         <li>
           <h2><span class="de">Installieren und hierher zurück</span><span class="en">Install it and come back here</span></h2>
           <p>
-            <span class="de">Tippe auf die geladene Datei und auf „Installieren“. Komm danach auf diese Seite zurück.</span>
-            <span class="en">Tap the downloaded file, then “Install”. Come back to this page afterwards.</span>
+            <span class="de">Tippe auf „Öffnen“, sobald die Datei da ist, dann auf „Installieren“. Komm danach auf diese Seite zurück.</span>
+            <span class="en">Tap “Open” once the file is there, then “Install”. Come back to this page afterwards.</span>
           </p>
         </li>
         <li id="schritt3" tabindex="-1">
@@ -428,18 +436,39 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
       </p>
     </section>
 
-    <!-- WINDOWS, LINUX UND ALLES UNBEKANNTE -->
+    <!-- WINDOWS, LINUX UND ALLES UNBEKANNTE.
+         DER BROWSER ZUERST (seit 22.12.2026), wie auf iPhone und Mac: dort ist
+         die Einladung schon ausgefuellt, und man ist nach einem Klick da. Vorher
+         stand der Knopf ganz unten, unter drei Schritten zum Installieren. -->
     <section class="weg" data-fuer="pc">
+      <a class="btn btn-primary btn-gross browser-link" href="/app/">
+        <span class="de">Im Browser starten</span><span class="en">Start in the browser</span>
+      </a>
+      <p class="hinweis">
+        <span class="de">Du musst nichts installieren. Die Einladung ist schon ausgefüllt; erst mit „Anfrage senden“ geht etwas hinaus.</span>
+        <span class="en">Nothing to install. The invitation is already filled in; nothing is sent until you press “Send request”.</span>
+      </p>
+      <p class="hinweis">
+        <span class="de"><strong>Leg beim Einrichten ein App-Passwort fest.</strong> Ohne Passwort kommst du nach dem Schließen nur mit deinen 12 Wörtern wieder hinein.</span>
+        <span class="en"><strong>Set an app password during setup.</strong> Without one, you need your 12 words to get back in after closing it.</span>
+      </p>
+      <div class="einl kasten">
+      <h2><span class="de">Lieber als Programm?</span><span class="en">Prefer a program?</span></h2>
+      <p>
+        <span class="de">Damit kannst du auch Dateien schicken. So nimmst du die Einladung mit:</span>
+        <span class="en">It can send files too. This is how you take the invitation along:</span>
+      </p>
       <ol class="schritte">
         <li>
-          <h2><span class="de">BitDM laden</span><span class="en">Get BitDM</span></h2>
+          <h3><span class="de">BitDM laden</span><span class="en">Get BitDM</span></h3>
           <div class="knoepfe">
-            <a class="btn btn-primary" data-system="windows" href="/bitdm-windows-setup-2.2.0.exe" download>
+            <a class="btn" data-system="windows" href="/bitdm-windows-setup-2.2.0.exe" download>
               <span class="de">BitDM für Windows</span><span class="en">BitDM for Windows</span>
             </a>
-            <!-- Eigener Tab: sonst ist diese Seite weg, bevor Schritt 2 die Einladung kopiert. -->
-            <a class="btn btn-primary" data-system="linux" href="https://github.com/Henner4746/BitDM/releases/tag/v2.2.0" target="_blank" rel="noopener">
-              <span class="de">BitDM für Linux (GitHub)</span><span class="en">BitDM for Linux (GitHub)</span>
+            <!-- Direkt auf die Datei: GitHub schickt sie als Download, diese
+                 Seite bleibt also stehen, bis Schritt 2 die Einladung kopiert. -->
+            <a class="btn" data-system="linux" href="https://github.com/Henner4746/BitDM/releases/download/v2.2.0/bitdm-linux-x64-2.2.0.tar.gz" rel="noopener">
+              <span class="de">BitDM für Linux</span><span class="en">BitDM for Linux</span>
             </a>
           </div>
           <details class="auf" data-system="windows">
@@ -450,28 +479,25 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
             </p>
           </details>
           <p class="hinweis" data-system="linux">
-            <span class="de">Lade dort <code>bitdm-linux-x64-2.2.0.tar.gz</code>, entpacke die Datei und starte <code>./bitdm</code>.</span>
-            <span class="en">Download <code>bitdm-linux-x64-2.2.0.tar.gz</code> there, unpack it and run <code>./bitdm</code>.</span>
+            <span class="de">Entpacke die Datei in einen eigenen Ordner und starte dort <code>./bitdm</code>. Ob sie echt ist, zeigen die Prüfwerte auf der <a href="/#download">Startseite</a>.</span>
+            <span class="en">Unpack the file into a folder of its own and run <code>./bitdm</code> there. The check values on the <a href="/#download">home page</a> tell you whether it is genuine.</span>
           </p>
         </li>
         <li>
-          <h2><span class="de">Einladung kopieren</span><span class="en">Copy the invitation</span></h2>
-          <button class="btn btn-primary einladung-kopieren" type="button">
+          <h3><span class="de">Einladung kopieren</span><span class="en">Copy the invitation</span></h3>
+          <button class="btn einladung-kopieren" type="button">
             <span class="de">Einladung kopieren</span><span class="en">Copy invitation</span>
           </button>
         </li>
         <li>
-          <h2><span class="de">In BitDM einfügen</span><span class="en">Paste it into BitDM</span></h2>
+          <h3><span class="de">In BitDM einfügen</span><span class="en">Paste it into BitDM</span></h3>
           <p>
             <span class="de">Richte BitDM ein. Klicke in der Chatliste auf + und auf „Einfügen“, dann auf „Anfrage senden“.</span>
             <span class="en">Set up BitDM. In the chat list, click + and “Paste”, then “Send request”.</span>
           </p>
         </li>
       </ol>
-      <p class="statt">
-        <span class="de">Lieber nichts installieren?</span><span class="en">Rather not install anything?</span>
-        <a class="browser-link" href="/app/"><span class="de">Im Browser starten</span><span class="en">Start in the browser</span></a>
-      </p>
+      </div>
     </section>
 
     <div class="mehr">
@@ -484,7 +510,7 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
         <ul>
           <li><a href="/bitdm-2.2.0.apk" download><span class="de">Android (APK)</span><span class="en">Android (APK)</span></a></li>
           <li><a href="/bitdm-windows-setup-2.2.0.exe" download><span class="de">Windows (Installer)</span><span class="en">Windows (installer)</span></a></li>
-          <li><a href="https://github.com/Henner4746/BitDM/releases/tag/v2.2.0" rel="noopener">Linux (GitHub)</a></li>
+          <li><a href="https://github.com/Henner4746/BitDM/releases/download/v2.2.0/bitdm-linux-x64-2.2.0.tar.gz" rel="noopener">Linux (tar.gz)</a></li>
           <li><a class="browser-link" href="/app/"><span class="de">iPhone, Mac und alle anderen: im Browser</span><span class="en">iPhone, Mac and everything else: in the browser</span></a></li>
         </ul>
         <p>
@@ -613,7 +639,7 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
     el('mit-id').hidden = !id;
     el('ohne-id').hidden = !!id;
     el('id-anzeige').textContent = lesbar();
-    ['apk-kopiert', 'nichts', 'leiste'].forEach(function(x){ el(x).hidden = true; });
+    ['apk-laedt', 'apk-kopiert', 'nichts', 'leiste'].forEach(function(x){ el(x).hidden = true; });
     if(id) el('app-link').setAttribute('href', 'bitdm://add/' + lesbar());
     else el('app-link').removeAttribute('href');
     // Hinter dem # wie im Einladungslink selbst: mit ?add= ginge die ID in der
@@ -682,6 +708,7 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
   // Beim Laden der APK gleich mitkopieren und es dazuschreiben: nach dem
   // Installieren steht dort "Öffnen", und dann kommt kaum jemand hierher zurück.
   el('apk').addEventListener('click', function(){
+    el('apk-laedt').hidden = false;
     if(id) kopiere(einladung(), function(ok){ el('apk-kopiert').hidden = !ok; });
   });
 
