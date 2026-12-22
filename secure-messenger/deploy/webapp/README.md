@@ -47,6 +47,10 @@ deshalb eine eigene Datei. Fehlt sie, startet die App trotzdem, aber bei
 abgerissener Leitung läuft der Balken endlos. `web/favicon-neu.png` ist das
 Symbol des Tabs mit Punkt, solange Nachrichten ungelesen sind.
 
+`web/feld_fokus.js` gehört auch dazu: Mit Vorlesehilfe behält das Schreibfeld
+damit beim Tipp auf „Senden“ die Schreibmarke. Fehlt sie, geht dort oft nur die
+erste Nachricht hinaus.
+
 In der Konsole steht danach „Buffers cannot be shared due to missing
 cross-origin headers“. Das ist gewollt: COOP/COEP bräuchte nur der
 Worker-Pool von flutter_rust_bridge, und den baut libsignal nicht ein.

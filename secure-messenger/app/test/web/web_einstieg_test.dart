@@ -147,7 +147,7 @@ void main() {
       }
       final skripte = RegExp(r'<script([^>]*)>([^<]*)</script>').allMatches(h).toList();
       expect(skripte.map((m) => RegExp(r'src="([^"]+)"').firstMatch(m.group(1)!)?.group(1)),
-          ['lade.js', 'libsignal_ohne_eval.js', 'flutter_bootstrap.js']);
+          ['lade.js', 'libsignal_ohne_eval.js', 'feld_fokus.js', 'flutter_bootstrap.js']);
       expect(skripte.map((m) => m.group(2)!.trim()), everyElement(isEmpty),
           reason: 'die CSP von bitdm.net/app/ laesst kein Skript im Dokument zu');
 
@@ -166,6 +166,17 @@ void main() {
       }
       // Fehlt lade.js, startet die App trotzdem.
       expect(start, contains('window.bitdmLade ||'));
+    });
+
+    // Ohne die Datei ging mit Vorlesehilfe je Chat oft nur EINE Nachricht
+    // hinaus. Ob sie wirkt, zeigt nur ein echter Browser; hier steht fest,
+    // dass sie sich an das Merkmal haelt, das Flutter seinen Feldern gibt.
+    test('feld_fokus.js: nur Felder der Vorlesehilfe, der Klick bleibt heil', () {
+      final s = File('web/feld_fokus.js').readAsStringSync();
+      expect(s, contains("addEventListener('mousedown'"));
+      expect(s, contains("getAttribute('data-semantics-role') !== 'text-field'"));
+      expect(s, contains('ziel !== feld && ziel.contains(feld)'));
+      expect(s, isNot(contains('stopPropagation')));
     });
 
     test('Symbol mit Punkt fuer neue Nachrichten liegt bei und ist gleich gross', () {

@@ -16,6 +16,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Der Schutz vor Doppeltipps verschluckt keinen gewollten Tipp auf einen Knopf daneben mehr.
 - „Chat leeren“ nimmt auch die Meldung zu einer nicht gesendeten Datei mit.
 - Fenster zum Ausfüllen nennen Vorlesehilfen wie TalkBack ihren Titel.
+- Im Browser mit Vorlesehilfe gehen beliebig viele Nachrichten hintereinander hinaus. Bisher nahm das Schreibfeld nach der ersten oft keinen Buchstaben mehr an.
 - Kennt der Server eine ID nicht, fragt BitDM auch dann später noch einmal nach, wenn die Absage im Hintergrund kam. Nach dem Entsperren blitzt „Keine Verbindung“ nicht mehr auf.
 
 ## 2.3.0 (22.12.2026)
