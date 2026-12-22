@@ -38,6 +38,7 @@ import 'crypto/key_derivation.dart';
 import 'crypto/signal_errors.dart';
 import 'crypto/sitzungsdatensatz.dart';
 import 'crypto/signal_identity.dart';
+import 'crypto/signal_laden.dart';
 import 'fern_codewort.dart';
 import 'messenger_core.dart';
 import 'nah/funk.dart';
@@ -773,7 +774,10 @@ class RealMessengerCore implements MessengerCore {
     if (entropie == null) {
       await _sieheNachAltenDaten();
       // Fuer das, was als Naechstes kommt: anlegen oder wiederherstellen.
-      if (_imBrowser) unawaited(sqliteVorladen());
+      if (_imBrowser) {
+        unawaited(sqliteVorladen());
+        unawaited(signalVorladen());
+      }
       return false;
     }
     await _oeffne(entropie);
@@ -1053,6 +1057,15 @@ class RealMessengerCore implements MessengerCore {
     // (sqlite_zugang_native.dart:21), Android sieht davon also nichts. Es muss
     // hier stehen und nicht in EncryptedDatabase.open, weil open() synchron ist.
     await sqliteVorbereiten();
+    // DIE NATIVE SIGNAL-BIBLIOTHEK LADEN, bevor irgendein Schluessel
+    // angefasst wird (offizielle libsignal seit 2.0.0, ueber Rust). Einmal je
+    // Isolate genuegt; ein zweiter Aufruf tut nichts. Im Browser laedt das
+    // das WASM-Modul aus web/pkg/ (crypto/signal_laden_web.dart).
+    //
+    // UND BEVOR DIE DATENBANK AUFGEHT: scheitert es dort am Netz, bliebe sie
+    // offen liegen, und jeder weitere Versuch endete bis zum Neuladen in
+    // "bereits offen" (gemessen am 22.12.2026).
+    await signalLaden();
     final db = EncryptedDatabase.open(databasePath, keys.databaseKey);
     _ruheSchluessel = Uint8List.fromList(keys.attachmentKey);
     _infoSchluessel = Uint8List.fromList(keys.deviceInfoKey);
@@ -1063,11 +1076,6 @@ class RealMessengerCore implements MessengerCore {
     _geraeteStand = db.meta('geraeteliste_mitglied') != null
         ? ListenStand.mitglied
         : ListenStand.unbekannt;
-    // DIE NATIVE SIGNAL-BIBLIOTHEK LADEN, bevor irgendein Schluessel
-    // angefasst wird (offizielle libsignal seit 2.0.0, ueber Rust). Einmal je
-    // Isolate genuegt; ein zweiter Aufruf tut nichts. Im Browser laedt das
-    // das WASM-Modul aus web/pkg/.
-    await LibSignal.init();
     final signalRepo = SignalStoreRepository(db);
     // Sitzungen aus der Zeit der Dart-Nachbildung (bis 1.9.x) gibt es hier
     // nicht mehr: Schema-Stufe 15 hat sie beim Oeffnen verworfen

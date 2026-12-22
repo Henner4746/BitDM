@@ -37,6 +37,25 @@ String lies(Directory ordner, String pfad) =>
     File('${ordner.path}${Platform.pathSeparator}$pfad').readAsStringSync();
 
 void main() {
+  // Der Lader von flutter_rust_bridge wartet fuer immer, wenn sein Skript nicht
+  // ankommt: ohne Netz stand "Identitaet wird angelegt" endlos da (22.12.2026).
+  test('libsignal wird erst geholt und dann geladen, nie ohne Ende', () {
+    final web = File('lib/core/crypto/signal_laden_web.dart').readAsStringSync();
+    for (final datei in ['pkg/libsignal_frb.js', 'pkg/libsignal_frb_bg.wasm']) {
+      expect(web, contains("_hole('$datei')"));
+    }
+    expect(web, contains('LibSignal.init().timeout('));
+    final kern = File('lib/core/real_messenger_core.dart').readAsStringSync();
+    // Vor der Datenbank: sonst bleibt sie nach einem Fehlschlag offen, und
+    // der zweite Versuch geht nicht mehr.
+    final laden = kern.indexOf('await signalLaden();');
+    expect(laden, greaterThan(0));
+    expect(laden,
+        lessThan(kern.indexOf('final db = EncryptedDatabase.open(databasePath')));
+    expect(kern, isNot(contains('LibSignal.init()')),
+        reason: 'im Browser nur ueber signalLaden()');
+  });
+
   const erwartet = 'window.wasm_bindgen = wasm_bindgen';
 
   group('flutter_rust_bridge laedt die Anbindung so, wie das Skript es erwartet',
