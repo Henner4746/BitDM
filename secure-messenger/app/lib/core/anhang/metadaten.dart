@@ -586,6 +586,13 @@ class _Kasten {
   final int ende;
 }
 
+/// 64 Bit big endian, ohne `ByteData.getUint64`: Das wirft im Browser immer
+/// ("Uint64 accessor not supported by dart2js"). Ein Video mit 64-Bit-Laengen,
+/// wie es Kameras bei grossen Aufnahmen schreiben, liess sich dort sonst nicht
+/// saeubern.
+int _uint64(ByteData bd, int i) =>
+    bd.getUint32(i) * 0x100000000 + bd.getUint32(i + 4);
+
 /// Die Kaesten zwischen [a] und [e] — oder null, wenn einer ueber das Ende
 /// hinausragt. Dann stimmt etwas nicht, und es wird nichts angefasst.
 List<_Kasten>? _kaesten(Uint8List b, int a, int e) {
@@ -596,7 +603,7 @@ List<_Kasten>? _kaesten(Uint8List b, int a, int e) {
     var kopf = 8;
     if (laenge == 1) {
       if (a + 16 > e) return null;
-      final gross = bd.getUint64(a + 8);
+      final gross = _uint64(bd, a + 8);
       if (gross > e - a) return null;
       laenge = gross;
       kopf = 16;
@@ -786,7 +793,7 @@ List<int>? _stueckStellen(Uint8List b, _Kasten moov) {
             if (t.inhalt + 8 + anzahl * breite > t.ende) return null;
             for (var n = 0; n < anzahl; n++) {
               final p = t.inhalt + 8 + n * breite;
-              stellen.add(breite == 4 ? bd.getUint32(p) : bd.getUint64(p));
+              stellen.add(breite == 4 ? bd.getUint32(p) : _uint64(bd, p));
             }
           }
         }
@@ -946,7 +953,7 @@ Map<int, List<(int, int)>>? _warenOrte(
       0 => 0,
       2 => bd.getUint16(i),
       4 => bd.getUint32(i),
-      _ => bd.getUint64(i),
+      _ => _uint64(bd, i),
     };
     i += groesse;
     return wert;
