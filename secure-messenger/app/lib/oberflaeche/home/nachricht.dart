@@ -22,21 +22,16 @@ const weitereReaktionen = [
 
 extension _Nachricht on _HomeState {
   /// Das Menue an einer Nachricht: Reaktionen oben, Aktionen darunter.
-  void nachrichtMenue(String cid, Message m) {
+  void nachrichtMenue(String cid, Message m, {Offset? stelle}) {
     final meine = st.reaktionenZu(cid, m.id)[st.meineAdresse];
     // Ist die eigene Reaktion eine der weiteren, steht die Auswahl gleich
     // offen — sonst saehe man nicht, was gewaehlt ist.
     var mehr = meine != null && weitereReaktionen.contains(meine);
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: p.surf,
-      // HOEHER ALS DIE VORGABE, WENN NOETIG. Ohne das darf ein Blatt nur
-      // 9/16 des Bildschirms hoch sein, und das Nachrichtenmenue lief im
-      // Querformat unten ueber (Widget-Test, 600 px Hoehe: 18 px zu viel).
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
-      builder: (ctx) {
+    _zeigeMenue(
+      stelle: stelle,
+      // Breit genug fuer die sieben Reaktionskreise in einer Reihe.
+      breite: 344,
+      (ctx) {
         Widget eintrag(String text, VoidCallback tun, {bool warnend = false}) =>
             InkWell(
               onTap: () {
@@ -173,7 +168,7 @@ extension _Nachricht on _HomeState {
           child: GestureDetector(
             key: ValueKey('menueknopf-${m.id}'),
             behavior: HitTestBehavior.opaque,
-            onTap: () => nachrichtMenue(cid, m),
+            onTapUp: (d) => nachrichtMenue(cid, m, stelle: d.globalPosition),
             child: Container(
               width: 28, height: 28,
               margin: const EdgeInsets.symmetric(horizontal: 6),
@@ -383,7 +378,7 @@ extension _Nachricht on _HomeState {
           child: GestureDetector(
           // Langdruck am Telefon, Rechtsklick am Rechner — dasselbe Menue.
           onLongPress: () => nachrichtMenue(cid, m),
-          onSecondaryTap: () => nachrichtMenue(cid, m),
+          onSecondaryTapUp: (d) => nachrichtMenue(cid, m, stelle: d.globalPosition),
           child: Container(
             constraints: const BoxConstraints(maxWidth: 252),
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),

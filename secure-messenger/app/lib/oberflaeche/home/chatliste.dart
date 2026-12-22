@@ -8,8 +8,9 @@ extension _Chatliste on _HomeState {
   /// Adressen der Unterhaltungen, die in der Liste erscheinen.
   List<String> get contacts => st.aktiveKontakte.map((c) => c.id).toList();
 
-  /// Das Menue an einer Unterhaltung in der Liste.
-  void unterhaltungMenue(String id) {
+  /// Das Menue an einer Unterhaltung in der Liste. [stelle] ist der Mauszeiger
+  /// beim Rechtsklick ([_zeigeMenue]).
+  void unterhaltungMenue(String id, {Offset? stelle}) {
     final kontakt = st.kontakte.where((c) => c.id == id).firstOrNull;
     final gruppe = st.gruppeZu(id);
     if (kontakt == null && gruppe == null) return;
@@ -18,16 +19,9 @@ extension _Chatliste on _HomeState {
       archiviert: kontakt?.archiviert ?? gruppe!.archiviert,
       stumm: kontakt?.stumm ?? gruppe!.stumm,
     );
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: p.surf,
-      // HOEHER ALS DIE VORGABE, WENN NOETIG. Ohne das darf ein Blatt nur
-      // 9/16 des Bildschirms hoch sein, und das Nachrichtenmenue lief im
-      // Querformat unten ueber (Widget-Test, 600 px Hoehe: 18 px zu viel).
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
-      builder: (ctx) {
+    _zeigeMenue(
+      stelle: stelle,
+      (ctx) {
         Widget eintrag(String text, VoidCallback tun) => InkWell(
               onTap: () {
                 Navigator.pop(ctx);
@@ -741,7 +735,7 @@ extension _Chatliste on _HomeState {
       onTap: () => oeffneChat(id),
       // Langdruck am Telefon, Rechtsklick am Rechner — dasselbe Menue.
       onLongPress: () => unterhaltungMenue(id),
-      onSecondaryTap: () => unterhaltungMenue(id),
+      onSecondaryTapUp: (d) => unterhaltungMenue(id, stelle: d.globalPosition),
       // Die Ansage steht oben in einem Satz; die Texte der Zeile wuerden
       // sie nur ein zweites Mal und in anderer Reihenfolge vorlesen.
       child: ExcludeSemantics(child: Container(

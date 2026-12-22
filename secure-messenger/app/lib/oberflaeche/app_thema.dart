@@ -56,6 +56,9 @@ ThemeData bitThema(Pal p,
     fontFamilyFallback: symbolSchriften,
     scaffoldBackgroundColor: p.bg,
     dialogTheme: DialogThemeData(
+      // Am breiten Schirm nicht breiter als eine Spalte: ein langer Satz zog
+      // den Dialog sonst bis an beide Fensterraender.
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
       backgroundColor: p.surf,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
@@ -71,6 +74,8 @@ ThemeData bitThema(Pal p,
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
+      // Dieselbe Grenze wie am Dialog und am eigenen Blatt (scrim).
+      constraints: const BoxConstraints(maxWidth: 560),
       backgroundColor: p.surf,
       surfaceTintColor: Colors.transparent,
       // Derselbe Griff wie am eigenen Blatt ([sheetCard]): 36 x 3 in p.line.
