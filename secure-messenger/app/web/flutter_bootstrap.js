@@ -11,8 +11,34 @@
 // README.md dort; ein Teil kommt erst beim Ausliefern dazu). Die eigenen
 // Sonderzeichen (✓ ◷ ★ …) bringt die App seit 17.10.2026 selbst mit, siehe
 // symbolSchriften in lib/themen.dart.
-_flutter.loader.load({
-  config: {
-    fontFallbackBaseUrl: "fontfallback/",
-  },
-});
+//
+// DER START MELDET SICH BEIM LADEBILDSCHIRM (lade.js). Ohne das hing der Balken
+// endlos, wenn die Leitung riss: Flutter selbst sagt in dem Fall gar nichts.
+{
+  const lade = window.bitdmLade || { schritt() {}, fehler() {} };
+  const einstellung = { fontFallbackBaseUrl: "fontfallback/" };
+  _flutter.loader
+    .load({
+      config: einstellung,
+      onEntrypointLoaded: async (start) => {
+        lade.schritt("app");
+        try {
+          const app = await start.initializeEngine(einstellung);
+          lade.schritt("bereit");
+          await app.runApp();
+        } catch (e) {
+          lade.fehler();
+          throw e;
+        }
+      },
+    })
+    .catch((e) => {
+      lade.fehler();
+      throw e;
+    });
+  // Den Zeichenmotor holt der Lader nebenher und legt sein Versprechen hier ab.
+  Promise.resolve(window.flutterCanvasKitLoaded).then(
+    () => lade.schritt("motor"),
+    () => lade.fehler(),
+  );
+}

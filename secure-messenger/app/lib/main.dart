@@ -250,7 +250,10 @@ Future<void> main(List<String> args) async {
     browserNetzHorchen(zustand.netzGemeldet);
     // DIREKT AM BROWSER und nicht nur ueber MaterialApp: ein verdeckter Tab
     // zeichnet nicht, und gerade dort braucht es die Zahl.
-    zustand.addListener(() => browserTitel(tabTitel(zustand.ungelesenGesamt)));
+    zustand.addListener(() {
+      browserTitel(tabTitel(zustand.ungelesenGesamt));
+      browserSymbol(neu: zustand.ungelesenGesamt > 0);
+    });
     // Nach dem Abgeben laedt sich der Tab selbst neu. Der Browser fragt dabei
     // nicht noch einmal: das hat der andere Tab schon getan (tab_hinweis.dart).
     void ohneRueckfrage() {

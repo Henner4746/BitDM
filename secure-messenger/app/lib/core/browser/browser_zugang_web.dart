@@ -193,6 +193,16 @@ void browserTitel(String titel) {
   if (web.document.title != titel) web.document.title = titel;
 }
 
+/// Zeigt das Symbol des Tabs mit oder ohne Punkt. Viele Tabs sind so schmal,
+/// dass vom Namen (und der Zahl darin) nichts zu sehen ist.
+void browserSymbol({required bool neu}) {
+  final ziel = neu ? 'favicon-neu.png' : 'favicon.png';
+  final link = web.document.querySelector('link[rel="icon"]');
+  if (link != null && link.getAttribute('href') != ziel) {
+    link.setAttribute('href', ziel);
+  }
+}
+
 /// Meldet, wenn der Rechner sein Netz verliert (false) oder wieder hat (true).
 void browserNetzHorchen(void Function(bool da) beiWechsel) {
   web.window
