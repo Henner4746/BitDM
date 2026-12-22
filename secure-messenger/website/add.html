@@ -11,8 +11,21 @@
 <html lang="de" data-lang="de">
 <head>
 <meta charset="utf-8">
+<!-- Sprache wie auf der Startseite: eine selbst gewaehlte gilt, sonst zaehlt der
+     Browser (Deutsch oder Englisch). Vor dem Zeichnen, damit nichts aufblitzt. -->
+<script>
+(function () {
+  try {
+    var l = localStorage.getItem('bitdm-lang');
+  } catch (e) {}
+  if (l !== 'de' && l !== 'en') l = /^de/i.test(navigator.language || '') ? 'de' : 'en';
+  var r = document.documentElement;
+  r.setAttribute('data-lang', l);
+  r.setAttribute('lang', l);
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Einladung | BitDM</title>
+<title data-de="Einladung | BitDM" data-en="Invitation | BitDM">Einladung | BitDM</title>
 <meta name="description" content="Einladung zu BitDM, einem Messenger ohne Telefonnummer.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -20,10 +33,24 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+<!-- Vorschau, wenn jemand den Einladungslink in einem anderen Messenger teilt.
+     OHNE og:url: manche Dienste oeffnen beim Antippen diese Adresse statt des
+     geteilten Links, und dann fehlt der Teil nach dem #, also die ID. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BitDM">
+<meta property="og:title" content="Einladung zu BitDM">
+<meta property="og:description" content="Ein Messenger ohne Telefonnummer und ohne Konto. Öffne den Link, um die Einladung anzunehmen.">
+<meta property="og:image" content="https://bitdm.net/bilder/vorschau-de.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BitDM: Messenger ohne Telefonnummer. Rechts ein Chat in der App.">
+<meta property="og:locale" content="de_DE">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
 
 <style>
-@font-face{font-family:'Doto';src:url('/fonts/Doto.ttf') format('truetype');font-weight:100 900;font-display:swap}
-@font-face{font-family:'Chivo Mono';src:url('/fonts/ChivoMono.ttf') format('truetype');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Doto';src:url('/fonts/Doto.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Chivo Mono';src:url('/fonts/ChivoMono.woff2') format('woff2');font-weight:100 900;font-display:swap}
 
 :root{
   --ground:#0b0c12; --panel:#161826; --panel-2:#12141f;
@@ -35,7 +62,8 @@
   --rail:clamp(18px,4vw,56px);
 }
 *,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+/* 74 px: sonst verschwindet die Ueberschrift eines Ankers unter der Kopfleiste. */
+html{-webkit-text-size-adjust:100%; scroll-padding-top:74px}
 body{margin:0; background:var(--ground); color:var(--body);
   font:400 16px/1.7 'Chivo Mono',ui-monospace,monospace; -webkit-font-smoothing:antialiased}
 
@@ -64,14 +92,20 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--lit); outline-offse
 .mark{display:flex; align-items:baseline; gap:10px; margin-right:auto; text-decoration:none}
 .mark-name{font-family:'Doto',monospace; font-weight:700; font-size:21px;
   letter-spacing:.04em; color:var(--ink); text-transform:uppercase}
-.back{color:var(--muted); text-decoration:none;
+.back{color:var(--muted); text-decoration:none; padding:12px 0;
   font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
   transition:color .18s}
 .back:hover{color:var(--lit)}
+.laden{padding:10px 13px; border:1px solid var(--unlit); border-radius:var(--r);
+  background:var(--unlit-deep); color:var(--lit-hi); text-decoration:none;
+  font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase}
+.laden:hover{background:#4d4482}
+/* Am Handy ist nur Platz fuer einen der beiden; zur Startseite fuehrt auch der Name. */
+@media (max-width:560px){.back{display:none} .bezel-in{gap:12px}}
 .toggle{display:flex; border:1px solid var(--line); border-radius:var(--r-pill);
   padding:2px; background:var(--panel-2)}
 .toggle button{appearance:none; border:0; background:transparent; cursor:pointer;
-  padding:5px 11px; border-radius:var(--r-pill); color:var(--muted);
+  padding:9px 12px; border-radius:var(--r-pill); color:var(--muted);
   font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
   transition:color .18s, background .18s}
 .toggle button:hover{color:var(--body)}
@@ -125,10 +159,9 @@ strong{color:var(--lit-hi); font-weight:600}
    verschiedenen Fluchten. Der Rahmen sitzt deshalb jetzt an .foot-grid, also
    INNERHALB des Randes, und beide liegen auf einer Linie. */
 footer.wrap{padding:0 var(--rail) 44px; margin:34px auto 0}
-/* Der Fuss dieser Seite ist nur ein Absatz, kein .foot-grid wie auf der
-   Startseite — die Linie gehoert deshalb HIER hin. Der erste Versuch
-   traf .foot-grid und liess sie damit ganz verschwinden. */
-footer.wrap > p{border-top:1px solid var(--line-soft); padding-top:34px}
+.fuss-links{display:flex; flex-wrap:wrap; gap:4px 22px; margin:0 0 14px;
+  border-top:1px solid var(--line-soft); padding-top:26px}
+.fuss-links a{padding:7px 0; color:var(--body); font-size:14px}
 footer p{margin:0; font-size:11.5px; line-height:1.7; color:var(--muted)}
 footer a{color:var(--muted)}
 
@@ -160,7 +193,10 @@ footer a{color:var(--muted)}
   <div class="bezel-in">
     <a class="mark" href="/"><span class="mark-name">BitDM</span></a>
     <a class="back" href="/">
-      <span class="de">← Zur Startseite</span><span class="en">← Home</span>
+      <span class="de">← Startseite</span><span class="en">← Home</span>
+    </a>
+    <a class="laden" href="/#download">
+      <span class="de">Herunterladen</span><span class="en">Download</span>
     </a>
     <div class="toggle" role="group" aria-label="Sprache / Language">
       <button type="button" data-set-lang="de" aria-pressed="true">DE</button>
@@ -177,9 +213,16 @@ footer a{color:var(--muted)}
     <h1><span class="de">Jemand lädt dich zu BitDM ein</span><span class="en">Someone invites you to BitDM</span></h1>
   </header>
 
+  <noscript>
+    <div class="fehler">
+      <p>Ohne JavaScript kann diese Seite die ID nicht anzeigen. Sie steht im Link hinter dem Zeichen #. Kopiere sie von dort und füge sie in BitDM unter „Kontakt hinzufügen“ ein.</p>
+      <p lang="en">Without JavaScript this page can't show the ID. It's in the link, after the # sign. Copy it from there and paste it into BitDM under “Add contact”.</p>
+    </div>
+  </noscript>
+
   <section id="mit-id" hidden>
     <div class="einl">
-      <span class="screen"><span class="de">BitDM-Adresse der Einladung</span><span class="en">BitDM address in this invitation</span></span>
+      <span class="screen"><span class="de">BitDM-ID der Einladung</span><span class="en">BitDM ID in this invitation</span></span>
       <p class="einl-id" id="id-anzeige"></p>
       <div class="knoepfe">
         <a class="btn btn-primary" id="app-link" href="#">
@@ -193,7 +236,7 @@ footer a{color:var(--muted)}
         <span class="de">Kopiert.</span><span class="en">Copied.</span>
       </p>
       <p class="hinweis">
-        <span class="de">„In BitDM öffnen“ geht mit der Android-App ab Fassung 2.2.0. Am PC kopierst du die ID und fügst sie in BitDM unter „Kontakt hinzufügen“ ein.</span>
+        <span class="de">„In BitDM öffnen“ geht mit der Android-App ab Version 2.2.0. Am PC kopierst du die ID und fügst sie in BitDM unter „Kontakt hinzufügen“ ein.</span>
         <span class="en">“Open in BitDM” works with the Android app from version 2.2.0 on. On a PC, copy the ID and paste it into BitDM under “Add contact”.</span>
       </p>
       <p class="hinweis">
@@ -209,8 +252,8 @@ footer a{color:var(--muted)}
 
   <section id="ohne-id" hidden>
     <div class="fehler">
-      <p class="de">In diesem Link steckt keine gültige BitDM-Adresse. Bitte frag die Person, die dich eingeladen hat, nach dem vollständigen Link, und öffne ihn noch einmal.</p>
-      <p class="en">This link doesn't contain a valid BitDM address. Please ask the person who invited you for the complete link and open it again.</p>
+      <p class="de">In diesem Link steckt keine gültige BitDM-ID. Bitte frag die Person, die dich eingeladen hat, nach dem vollständigen Link, und öffne ihn noch einmal.</p>
+      <p class="en">This link doesn't contain a valid BitDM ID. Please ask the person who invited you for the complete link and open it again.</p>
     </div>
   </section>
 
@@ -235,23 +278,26 @@ footer a{color:var(--muted)}
       </a>
     </div>
     <p class="hinweis">
-      <span class="de">Im Browser fehlen Anhänge und der Nahbereich. Für das iPhone und den Mac gibt es keine App. Mehr dazu auf der <a href="/#download">Startseite</a>.</span>
-      <span class="en">The browser version has no attachments or nearby mode. There is no iPhone or Mac app. More on the <a href="/#download">home page</a>.</span>
+      <span class="de">Im Browser fehlen Anhänge, Sprachnachrichten und der Nahbereich. <strong>Am iPhone</strong> kopiere zuerst die ID aus der Einladung. Tippe dann auf „Im Browser öffnen“, lege BitDM in Safari über „Teilen“ auf den Home-Bildschirm und richte es erst dort ein. Sonst kann Safari deine ID und deine Nachrichten löschen, wenn du es eine Woche lang nicht öffnest. Mehr dazu auf der <a href="/#download">Startseite</a>.</span>
+      <span class="en">The browser version has no attachments, voice messages or nearby mode. <strong>On an iPhone</strong>, copy the ID from the invitation first. Then tap “Open in the browser”, use “Share” in Safari to add BitDM to the Home Screen and only set it up there. Otherwise Safari may delete your ID and messages if you don't open it for a week. More on the <a href="/#download">home page</a>.</span>
     </p>
   </section>
 
 </main>
 
 <footer class="wrap">
+  <div class="fuss-links">
+    <a href="/"><span class="de">Startseite</span><span class="en">Home</span></a>
+    <a href="/#download"><span class="de">Herunterladen</span><span class="en">Download</span></a>
+    <a href="/privacy.html"><span class="de">Datenschutz</span><span class="en">Privacy</span></a>
+    <a href="/privacy.html#impressum"><span class="de">Impressum</span><span class="en">Imprint</span></a>
+    <a href="/terms.html"><span class="de">Nutzungsregeln</span><span class="en">Rules of use</span></a>
+  </div>
   <p>
     <span class="de">BitDM ist quelloffen unter AGPL-3.0:
-      <a href="https://github.com/Henner4746/BitDM" rel="noopener">Quellcode auf GitHub</a>.
-      <a href="/privacy.html">Datenschutz &amp; Impressum</a> ·
-      <a href="/terms.html">Nutzungsregeln</a></span>
+      <a href="https://github.com/Henner4746/BitDM" rel="noopener">Quellcode auf GitHub</a>.</span>
     <span class="en">BitDM is open source under AGPL-3.0:
-      <a href="https://github.com/Henner4746/BitDM" rel="noopener">source on GitHub</a>.
-      <a href="/privacy.html">Privacy &amp; imprint</a> ·
-      <a href="/terms.html">Rules of use</a></span>
+      <a href="https://github.com/Henner4746/BitDM" rel="noopener">source on GitHub</a>.</span>
   </p>
 </footer>
 
@@ -259,20 +305,21 @@ footer a{color:var(--muted)}
 (function(){
   'use strict';
   var root = document.documentElement;
-  function setLang(l){
+  var titel = document.querySelector('title');
+  function setLang(l, merken){
     root.setAttribute('data-lang', l);
     root.setAttribute('lang', l);
+    document.title = titel.getAttribute('data-' + l);
     document.querySelectorAll('[data-set-lang]').forEach(function(b){
       b.setAttribute('aria-pressed', String(b.dataset.setLang === l));
     });
-    try{ localStorage.setItem('bitdm-lang', l); }catch(e){}
+    // Gemerkt wird nur, was jemand selbst umschaltet (privacy.html sagt das zu).
+    if(merken){ try{ localStorage.setItem('bitdm-lang', l); }catch(e){} }
   }
   document.querySelectorAll('[data-set-lang]').forEach(function(b){
-    b.addEventListener('click', function(){ setLang(b.dataset.setLang); });
+    b.addEventListener('click', function(){ setLang(b.dataset.setLang, true); });
   });
-  var saved = null;
-  try{ saved = localStorage.getItem('bitdm-lang'); }catch(e){}
-  setLang(saved || ((navigator.language||'de').slice(0,2) === 'de' ? 'de' : 'en'));
+  setLang(root.getAttribute('data-lang') === 'de' ? 'de' : 'en', false);
 
   // ID aus dem Teil nach dem #. Adressen sind 56 Zeichen Base32 (a-z, 2-7).
   //

@@ -19,20 +19,21 @@
 <html lang="en" data-lang="en">
 <head>
 <meta charset="utf-8">
-<!-- Sprachblitz verhindern: Begruendung im gleichen Block der Startseite. -->
+<!-- Sprache wie auf der Startseite: eine selbst gewaehlte gilt, sonst zaehlt der
+     Browser (Deutsch oder Englisch). Vor dem Zeichnen, damit nichts aufblitzt. -->
 <script>
 (function () {
   try {
     var l = localStorage.getItem('bitdm-lang');
   } catch (e) {}
-  if (l !== 'de' && l !== 'en') l = 'en';
+  if (l !== 'de' && l !== 'en') l = /^de/i.test(navigator.language || '') ? 'de' : 'en';
   var r = document.documentElement;
   r.setAttribute('data-lang', l);
   r.setAttribute('lang', l);
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Messenger without a phone number: how it works | BitDM</title>
+<title data-de="Messenger ohne Telefonnummer: So geht es | BitDM" data-en="Messenger without a phone number: how it works | BitDM">Messenger without a phone number: how it works | BitDM</title>
 <meta name="description" content="Use a messenger without a phone number: an ID, an invite link or your public key as the address. What each one reveals and what you give up.">
 <link rel="canonical" href="https://bitdm.net/messenger-without-phone-number.html">
 <meta name="theme-color" content="#0b0c12">
@@ -45,8 +46,13 @@
 <meta property="og:url" content="https://bitdm.net/messenger-without-phone-number.html">
 <meta property="og:title" content="Messenger without a phone number: how it works">
 <meta property="og:description" content="An ID, an invite link or your public key as the address. What each way reveals and what you give up for it.">
+<meta property="og:image" content="https://bitdm.net/bilder/vorschau-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BitDM: messenger without a phone number. On the right a chat in the app.">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
 <!-- Datenblock, kein Skript. Die FAQ-Antworten sind woertlich die englischen
      Antworten unten auf der Seite — sichtbarer Text und Datenblock duerfen
      nicht auseinanderlaufen. Beim Aendern beide anfassen. -->
@@ -61,7 +67,7 @@
       "description": "Use a messenger without a phone number: an ID, an invite link or your public key as the address. What each one reveals and what you give up.",
       "inLanguage": ["en", "de"],
       "datePublished": "2026-10-14",
-      "dateModified": "2026-10-14",
+      "dateModified": "2026-12-22",
       "mainEntityOfPage": "https://bitdm.net/messenger-without-phone-number.html",
       "author": {"@id": "https://bitdm.net/#projekt", "@type": "Organization", "name": "BitDM", "url": "https://bitdm.net/"},
       "publisher": {"@id": "https://bitdm.net/#projekt", "@type": "Organization", "name": "BitDM", "url": "https://bitdm.net/"},
@@ -74,12 +80,12 @@
         {
           "@type": "Question",
           "name": "Is there a messenger that works without a phone number?",
-          "acceptedAnswer": {"@type": "Answer", "text": "Yes, several. Threema and Session give you an ID, SimpleX uses a separate invite link for each contact, and in BitDM your public key is your address. BitDM is free and open source under AGPL-3.0."}
+          "acceptedAnswer": {"@type": "Answer", "text": "Yes, several. Threema and Session give you an ID, SimpleX uses a separate invite link for each contact, and in BitDM your public key is your ID. BitDM is free and open source under AGPL-3.0."}
         },
         {
           "@type": "Question",
           "name": "How do I add someone without a phone number?",
-          "acceptedAnswer": {"@type": "Answer", "text": "In BitDM you scan the other person's QR code or paste their 56-character address. The app doesn't upload anything from your address book."}
+          "acceptedAnswer": {"@type": "Answer", "text": "In BitDM you open the other person's invite link, scan their QR code or paste their 56-character ID. The app doesn't upload anything from your address book."}
         },
         {
           "@type": "Question",
@@ -93,8 +99,8 @@
 </script>
 
 <style>
-@font-face{font-family:'Doto';src:url('fonts/Doto.ttf') format('truetype');font-weight:100 900;font-display:swap}
-@font-face{font-family:'Chivo Mono';src:url('fonts/ChivoMono.ttf') format('truetype');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Doto';src:url('/fonts/Doto.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Chivo Mono';src:url('/fonts/ChivoMono.woff2') format('woff2');font-weight:100 900;font-display:swap}
 
 :root{
   --ground:#0b0c12; --panel:#161826; --panel-2:#12141f;
@@ -106,7 +112,8 @@
   --rail:clamp(18px,4vw,56px);
 }
 *,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+/* 74 px: sonst verschwindet die Ueberschrift eines Ankers unter der Kopfleiste. */
+html{-webkit-text-size-adjust:100%; scroll-padding-top:74px}
 body{margin:0; background:var(--ground); color:var(--body);
   font:400 16px/1.7 'Chivo Mono',ui-monospace,monospace; -webkit-font-smoothing:antialiased}
 
@@ -133,14 +140,20 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--lit); outline-offse
 .mark{display:flex; align-items:baseline; gap:10px; margin-right:auto; text-decoration:none}
 .mark-name{font-family:'Doto',monospace; font-weight:700; font-size:21px;
   letter-spacing:.04em; color:var(--ink); text-transform:uppercase}
-.back{color:var(--muted); text-decoration:none;
+.back{color:var(--muted); text-decoration:none; padding:12px 0;
   font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
   transition:color .18s}
 .back:hover{color:var(--lit)}
+.laden{padding:10px 13px; border:1px solid var(--unlit); border-radius:var(--r);
+  background:var(--unlit-deep); color:var(--lit-hi); text-decoration:none;
+  font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase}
+.laden:hover{background:#4d4482}
+/* Am Handy ist nur Platz fuer einen der beiden; zur Startseite fuehrt auch der Name. */
+@media (max-width:560px){.back{display:none} .bezel-in{gap:12px}}
 .toggle{display:flex; border:1px solid var(--line); border-radius:var(--r-pill);
   padding:2px; background:var(--panel-2)}
 .toggle button{appearance:none; border:0; background:transparent; cursor:pointer;
-  padding:5px 11px; border-radius:var(--r-pill); color:var(--muted);
+  padding:9px 12px; border-radius:var(--r-pill); color:var(--muted);
   font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
   transition:color .18s, background .18s}
 .toggle button:hover{color:var(--body)}
@@ -180,10 +193,23 @@ code{font:500 13px/1 'Chivo Mono',monospace; color:var(--lit-hi)}
 .qa dd{margin:0 0 20px}
 .qa dd:last-child{margin-bottom:0}
 
+/* Der Weg weiter, wenn man fertig gelesen hat. */
+.probier{border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel);
+  padding:clamp(20px,3vw,28px); margin-top:clamp(10px,2vw,20px)}
+.probier-knoepfe{display:flex; flex-wrap:wrap; gap:10px; margin-top:18px}
+.knopf{display:inline-block; padding:14px 18px; border:1px solid var(--line); border-radius:var(--r);
+  background:var(--panel-2); color:var(--body); text-decoration:none;
+  font:600 11px/1.2 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase}
+.knopf:hover{border-color:var(--unlit); color:var(--lit-hi)}
+.knopf-voll{background:var(--unlit-deep); border-color:var(--unlit); color:var(--lit-hi)}
+.knopf-voll:hover{background:#4d4482}
+
 /* footer.wrap UND NICHT NUR footer — sonst greift nichts davon
    (siehe den Kommentar in docs.html: .wrap ueberstimmt die Kurzschreibweisen). */
 footer.wrap{padding:0 var(--rail) 44px; margin:34px auto 0}
-footer.wrap > p{border-top:1px solid var(--line-soft); padding-top:34px}
+.fuss-links{display:flex; flex-wrap:wrap; gap:4px 22px; margin:0 0 14px;
+  border-top:1px solid var(--line-soft); padding-top:26px}
+.fuss-links a{padding:7px 0; color:var(--body); font-size:14px}
 footer p{margin:0; font-size:11.5px; line-height:1.7; color:var(--muted)}
 footer a{color:var(--muted)}
 
@@ -199,7 +225,10 @@ footer a{color:var(--muted)}
   <div class="bezel-in">
     <a class="mark" href="/"><span class="mark-name">BitDM</span></a>
     <a class="back" href="/">
-      <span class="de">← Zurück</span><span class="en">← Back</span>
+      <span class="de">← Startseite</span><span class="en">← Home</span>
+    </a>
+    <a class="laden" href="/#download">
+      <span class="de">Herunterladen</span><span class="en">Download</span>
     </a>
     <div class="toggle" role="group" aria-label="Sprache / Language">
       <button type="button" data-set-lang="de" aria-pressed="false">DE</button>
@@ -215,8 +244,8 @@ footer a{color:var(--muted)}
     <span class="screen screen-lit en">Guide</span>
     <h1><span class="de">Messenger ohne Telefonnummer</span><span class="en">Messenger without a phone number</span></h1>
     <p class="stamp">
-      <span class="de">Welche Wege es ohne Nummer gibt und was du bei jedem hergibst. Stand: 14.&nbsp;Oktober 2026.</span>
-      <span class="en">The ways to do it without a number, and what each one gives away. As of 14&nbsp;October 2026.</span>
+      <span class="de">Welche Wege es ohne Nummer gibt und was du bei jedem hergibst. Stand: 22.&nbsp;Dezember 2026.</span>
+      <span class="en">The ways to do it without a number, and what each one gives away. As of 22&nbsp;December 2026.</span>
     </p>
   </header>
 
@@ -246,10 +275,10 @@ footer a{color:var(--muted)}
         <span class="en">There's no permanent identifier at all. Each contact gets its own link, and nobody can find you unless you've given them one. But there's also no fixed address you could print on a card.</span>
       </li>
       <li>
-        <span class="way-name de">Der Schlüssel als Adresse (BitDM)</span>
-        <span class="way-name en">The key as the address (BitDM)</span>
-        <span class="de">Beim ersten Start erzeugt BitDM auf deinem Telefon ein Schlüsselpaar. Die 56 Zeichen lange Adresse, die du siehst, ist dessen öffentliche Hälfte plus drei Prüfbytes gegen Tippfehler. Weil die Adresse der Schlüssel <em>ist</em>, schlägt kein Server ihn in einem Verzeichnis nach, und deshalb kann auch keiner deinen Kontakten einen falschen unterschieben.</span>
-        <span class="en">When you first start BitDM, it creates a key pair on your phone. The 56-character address it shows is the public half, plus three check bytes to catch typos. Because the address <em>is</em> the key, there's no directory for a server to look it up in, so no server can give your contacts the wrong one.</span>
+        <span class="way-name de">Der Schlüssel als ID (BitDM)</span>
+        <span class="way-name en">The key as the ID (BitDM)</span>
+        <span class="de">Beim ersten Start erzeugt BitDM auf deinem Telefon ein Schlüsselpaar. Die 56 Zeichen lange ID, die du siehst, ist dessen öffentliche Hälfte plus drei Prüfbytes gegen Tippfehler. Weil die ID der Schlüssel <em>ist</em>, schlägt kein Server ihn in einem Verzeichnis nach, und deshalb kann auch keiner deinen Kontakten einen falschen unterschieben.</span>
+        <span class="en">When you first start BitDM, it creates a key pair on your phone. The 56-character ID it shows is the public half, plus three check bytes to catch typos. Because the ID <em>is</em> the key, there's no directory for a server to look it up in, so no server can give your contacts the wrong one.</span>
       </li>
     </ul>
     <p class="de">Die Tabelle auf der <a href="vs.html">Vergleichsseite</a> stellt Signal, WhatsApp und die drei oben nebeneinander und zeigt, was jeder verlangt und bietet.</p>
@@ -259,17 +288,17 @@ footer a{color:var(--muted)}
   <section>
     <h2><span class="de">Was du dafür aufgibst</span><span class="en">What you give up</span></h2>
     <ul class="de">
-      <li><strong>Keine SMS, die dir das Konto zurückholt.</strong> In BitDM sind zwölf Wörter der einzige Weg zurück; mit ihnen stellst du deine Identität auf einem neuen Gerät wieder her. Verlierst du sie, ist die Adresse weg, und niemand kann sie zurücksetzen. Du kannst die Wörter auch in Teile für Vertrauenspersonen zerlegen; je nach Wahl stellen 2 von 3, 3 von 5 oder 4 von 7 Teilen sie wieder her.</li>
-      <li><strong>Niemand stößt zufällig auf dich.</strong> Weil kein Adressbuch hochgeladen wird, findet dich keiner aus Versehen, gezielt suchen kann dich aber auch keiner. Adressen tauscht ihr per QR-Code oder durch Einfügen aus.</li>
-      <li><strong>Deine Adresse ist eine feste Kennung.</strong> Wer deine BitDM-Adresse hat, kann dir schreiben, solange du sie benutzt. Eine neue Adresse ist eine neue Identität, die du allen Kontakten neu geben musst. SimpleX umgeht das mit Links je Kontakt; bei BitDM ist die Adresse als Schlüssel der Kern des Entwurfs.</li>
-      <li><strong>Kontakte haben keine Namen.</strong> BitDM zeigt jeden als Adresse und Muster. Namen vergeben kannst du nicht, auch nicht lokal.</li>
+      <li><strong>Keine SMS, die dir das Konto zurückholt.</strong> In BitDM sind zwölf Wörter der einzige Weg zurück; mit ihnen stellst du deine Identität auf einem neuen Gerät wieder her. Verlierst du sie, ist die ID weg, und niemand kann sie zurücksetzen. Du kannst die Wörter auch in Teile für Vertrauenspersonen zerlegen; je nach Wahl stellen 2 von 3, 3 von 5 oder 4 von 7 Teilen sie wieder her.</li>
+      <li><strong>Niemand stößt zufällig auf dich.</strong> Weil kein Adressbuch hochgeladen wird, findet dich keiner aus Versehen, gezielt suchen kann dich aber auch keiner. Ihr tauscht eure IDs per Einladungslink, per QR-Code oder durch Einfügen.</li>
+      <li><strong>Deine ID ist eine feste Kennung.</strong> Wer deine BitDM-ID hat, kann dir schreiben, solange du sie benutzt. Eine neue ID ist eine neue Identität, die du allen Kontakten neu geben musst. SimpleX umgeht das mit Links je Kontakt; bei BitDM ist die ID als Schlüssel der Kern des Entwurfs.</li>
+      <li><strong>Namen gibst du selbst.</strong> BitDM kennt keine Namen und zeigt jeden als ID und Muster. Du kannst jedem Kontakt einen Namen geben, den nur du siehst.</li>
       <li><strong>Wer die zwölf Wörter hat, gilt als du.</strong> Mit denselben Wörtern und einem Code von einem vorhandenen Gerät kommt ein weiteres dazu (bis zu fünf). Ein gestohlenes Telefon meldest du ab; kennt der Dieb aber auch die Wörter, kann er dasselbe mit deinen Geräten tun, und dann hilft nur eine neue Identität.</li>
     </ul>
     <ul class="en">
-      <li><strong>No text message to recover your account.</strong> In BitDM, twelve words are the only way back, and they restore your identity on a new device. If you lose them, the address is gone, and there's nobody who could reset it. You can also split the words into parts for people you trust; depending on what you pick, 2 of 3, 3 of 5 or 4 of 7 parts restore them.</li>
-      <li><strong>Nobody stumbles across you.</strong> Since no address book gets uploaded, people can't find you by accident, but they can't look you up on purpose either. You swap addresses by QR code or by pasting them.</li>
-      <li><strong>Your address is a fixed identifier.</strong> Anyone who has your BitDM address can write to you for as long as you use it. A new address means a new identity, which you'd have to hand out to your contacts again. SimpleX gets around this with per-contact links; in BitDM, using the key as the address is the core of the design.</li>
-      <li><strong>Contacts have no names.</strong> BitDM shows each one as an address and a pattern. You can't name them, not even locally.</li>
+      <li><strong>No text message to recover your account.</strong> In BitDM, twelve words are the only way back, and they restore your identity on a new device. If you lose them, the ID is gone, and there's nobody who could reset it. You can also split the words into parts for people you trust; depending on what you pick, 2 of 3, 3 of 5 or 4 of 7 parts restore them.</li>
+      <li><strong>Nobody stumbles across you.</strong> Since no address book gets uploaded, people can't find you by accident, but they can't look you up on purpose either. You swap IDs by invite link, by QR code or by pasting them.</li>
+      <li><strong>Your ID is a fixed identifier.</strong> Anyone who has your BitDM ID can write to you for as long as you use it. A new ID means a new identity, which you'd have to hand out to your contacts again. SimpleX gets around this with per-contact links; in BitDM, using the key as the ID is the core of the design.</li>
+      <li><strong>You name people yourself.</strong> BitDM knows no names and shows each contact as an ID and a pattern. You can give each one a name that only you see.</li>
       <li><strong>Anyone with the twelve words counts as you.</strong> With the same words and a code from a device you already have, you can add another one (up to five). A stolen phone can be signed out; if the thief knows the words too, they can do the same to your devices, and then only a new identity helps.</li>
     </ul>
   </section>
@@ -278,17 +307,17 @@ footer a{color:var(--muted)}
     <h2><span class="de">Kurze Antworten</span><span class="en">Short answers</span></h2>
     <dl class="qa de">
       <dt>Gibt es einen Messenger ohne Telefonnummer?</dt>
-      <dd>Ja, mehrere. Threema und Session geben dir eine Kennung, SimpleX nutzt für jeden Kontakt einen eigenen Einladungslink, und bei BitDM ist dein öffentlicher Schlüssel die Adresse. BitDM ist kostenlos und quelloffen unter AGPL-3.0.</dd>
+      <dd>Ja, mehrere. Threema und Session geben dir eine Kennung, SimpleX nutzt für jeden Kontakt einen eigenen Einladungslink, und bei BitDM ist dein öffentlicher Schlüssel die ID. BitDM ist kostenlos und quelloffen unter AGPL-3.0.</dd>
       <dt>Wie füge ich jemanden ohne Telefonnummer hinzu?</dt>
-      <dd>In BitDM scannst du den QR-Code der anderen Person oder fügst ihre 56 Zeichen lange Adresse ein. Die App lädt nichts aus deinem Adressbuch hoch.</dd>
+      <dd>In BitDM öffnest du den Einladungslink der anderen Person, scannst ihren QR-Code oder fügst ihre 56 Zeichen lange ID ein. Die App lädt nichts aus deinem Adressbuch hoch.</dd>
       <dt>Wie bekomme ich mein Konto ohne Telefonnummer zurück?</dt>
       <dd>Es gibt kein Konto, das jemand zurücksetzen müsste. Auf einem neuen Gerät holst du deine Identität mit deinen zwölf Wörtern zurück oder mit den Teilen, die du Vertrauenspersonen gegeben hast. Alte Nachrichten kommen nur aus einer verschlüsselten Sicherung zurück.</dd>
     </dl>
     <dl class="qa en">
       <dt>Is there a messenger that works without a phone number?</dt>
-      <dd>Yes, several. Threema and Session give you an ID, SimpleX uses a separate invite link for each contact, and in BitDM your public key is your address. BitDM is free and open source under AGPL-3.0.</dd>
+      <dd>Yes, several. Threema and Session give you an ID, SimpleX uses a separate invite link for each contact, and in BitDM your public key is your ID. BitDM is free and open source under AGPL-3.0.</dd>
       <dt>How do I add someone without a phone number?</dt>
-      <dd>In BitDM you scan the other person's QR code or paste their 56-character address. The app doesn't upload anything from your address book.</dd>
+      <dd>In BitDM you open the other person's invite link, scan their QR code or paste their 56-character ID. The app doesn't upload anything from your address book.</dd>
       <dt>How do I get my account back without a phone number?</dt>
       <dd>There's no account to reset. On a new device you restore your identity with your 12 words, or with the parts you gave to trusted contacts. Old messages only come back from an encrypted backup.</dd>
     </dl>
@@ -308,9 +337,28 @@ footer a{color:var(--muted)}
     </ul>
   </section>
 
+  <!-- Nur der Weg zum Download, kein Knopf direkt in die Web-App: auf dem iPhone
+       muss sie erst auf den Home-Bildschirm, und das steht dort. -->
+  <section class="probier">
+    <h2><span class="de">BitDM ausprobieren</span><span class="en">Try BitDM</span></h2>
+    <p class="de">Kostenlos, ohne Nummer und ohne Konto. Für Android, Windows und Linux, auf iPhone und Mac im Browser.</p>
+    <p class="en">Free, no number, no account. For Android, Windows and Linux; on iPhone and Mac it runs in the browser.</p>
+    <div class="probier-knoepfe">
+      <a class="knopf knopf-voll" href="/#download"><span class="de">Herunterladen</span><span class="en">Download</span></a>
+      <a class="knopf" href="/#schritte"><span class="de">So geht es</span><span class="en">How it works</span></a>
+    </div>
+  </section>
+
 </main>
 
 <footer class="wrap">
+  <div class="fuss-links">
+    <a href="/"><span class="de">Startseite</span><span class="en">Home</span></a>
+    <a href="/#download"><span class="de">Herunterladen</span><span class="en">Download</span></a>
+    <a href="/privacy.html"><span class="de">Datenschutz</span><span class="en">Privacy</span></a>
+    <a href="/privacy.html#impressum"><span class="de">Impressum</span><span class="en">Imprint</span></a>
+    <a href="/terms.html"><span class="de">Nutzungsregeln</span><span class="en">Rules of use</span></a>
+  </div>
   <p>
     <span class="de">BitDM ist quelloffen unter AGPL-3.0:
       <a href="https://github.com/Henner4746/BitDM" rel="noopener">Quellcode auf GitHub</a>.
@@ -322,7 +370,6 @@ footer a{color:var(--muted)}
       Explainer videos on <a href="https://www.youtube.com/@BitDM" rel="noopener">YouTube</a>.
       An independent security audit is still pending.
       All names and products mentioned are trademarks of their respective owners.</span>
-    <span class="de"><a href="terms.html">Nutzungsregeln</a></span><span class="en"><a href="terms.html">Rules of use</a></span>
   </p>
 </footer>
 
@@ -330,21 +377,21 @@ footer a{color:var(--muted)}
 (function(){
   'use strict';
   var root = document.documentElement;
-  function setLang(l){
+  var titel = document.querySelector('title');
+  function setLang(l, merken){
     root.setAttribute('data-lang', l);
     root.setAttribute('lang', l);
+    document.title = titel.getAttribute('data-' + l);
     document.querySelectorAll('[data-set-lang]').forEach(function(b){
       b.setAttribute('aria-pressed', String(b.dataset.setLang === l));
     });
-    try{ localStorage.setItem('bitdm-lang', l); }catch(e){}
+    // Gemerkt wird nur, was jemand selbst umschaltet (privacy.html sagt das zu).
+    if(merken){ try{ localStorage.setItem('bitdm-lang', l); }catch(e){} }
   }
   document.querySelectorAll('[data-set-lang]').forEach(function(b){
-    b.addEventListener('click', function(){ setLang(b.dataset.setLang); });
+    b.addEventListener('click', function(){ setLang(b.dataset.setLang, true); });
   });
-  var saved = null;
-  try{ saved = localStorage.getItem('bitdm-lang'); }catch(e){}
-  // Englisch ist der Standard, auch fuer deutsche Browser — wie auf der Startseite.
-  setLang(saved === 'de' || saved === 'en' ? saved : 'en');
+  setLang(root.getAttribute('data-lang') === 'de' ? 'de' : 'en', false);
 })();
 </script>
 </body>

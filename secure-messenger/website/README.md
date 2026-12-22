@@ -11,17 +11,18 @@ website/
 ├─ privacy.html    Datenschutzerklärung + Impressum   ← Play-Pflicht
 ├─ terms.html      Nutzungsregeln, Meldeweg, Sperre am Relay   ← winget 2.12
 ├─ add.html        Ziel der Einladungslinks bitdm.net/add#<ID> (noindex, nicht in der Sitemap)
+├─ 404.html        „Seite nicht gefunden“ (noindex, nicht in der Sitemap; braucht eine Zeile in nginx)
 ├─ messenger-without-phone-number.html      Ratgeber: ohne Telefonnummer
 ├─ messaging-without-internet-bluetooth.html Ratgeber: ohne Internet, per Bluetooth
 ├─ anonymous-messenger-without-account.html Ratgeber: anonym, ohne Konto
 ├─ llms.txt        maschinenlesbare Kurzfassung für KI-Werkzeuge
 ├─ robots.txt      alles lesbar ausser /app/
-├─ sitemap.xml     alle Seiten oben außer add.html, + llms.txt, je mit .html
+├─ sitemap.xml     alle Seiten oben außer add.html und 404.html, + llms.txt, je mit .html
 ├─ 1e0f…5274.txt   IndexNow-Schlüssel (öffentlich mit Absicht, siehe unten)
 ├─ favicon.ico     Seitenzeichen 16/32/48 px, favicon.svg dasselbe als Vektor
 ├─ bilder/bitdm-zeichen.svg  das volle Zeichen als Vektor (app/tool/symbol)
-├─ bilder/         App-Icon
-├─ fonts/          Doto + Chivo Mono (SIL OFL, lokal eingebettet)
+├─ bilder/         App-Icon, dazu vorschau-de.png und vorschau-en.png (1200 × 630, Vorschaubild für geteilte Links)
+├─ fonts/          Doto + Chivo Mono (SIL OFL, lokal eingebettet): die Seiten laden .woff2, die .ttf sind die Quelle
 └─ README.md
 ```
 
@@ -31,6 +32,12 @@ Die Gestaltung erbt die Nocturne-Welt aus App und Prototyp und tritt als
 **Frontplatte eines Signalgeräts** auf — Anzeigen, eingebrannte Beschriftungen,
 Statusleuchten. Der Richtungsvertrag steht im Kopfkommentar von `index.html`,
 die durchgehenden Systemregeln in `../DESIGN.md`.
+
+**Der erste Bildschirm spricht einfache Sprache** (seit 22.12.2026): was BitDM
+ist, wofür es gut ist, wie man anfängt. Fachwörter und Einschränkungen stehen
+weiter unten, vor allem unter „Was BitDM nicht kann“ und „Wie sicher ist
+BitDM?“. In allen Texten heißt es **ID** (nicht „Adresse“) und **Version**
+(nicht „Fassung“).
 
 Eine Regel ist keine Gestaltungslaune, sondern Produktversprechen: **die Seite
 lädt nichts von Dritten.** Keine Schriften von Google, keine Skripte, keine
@@ -67,6 +74,27 @@ deshalb bereits umgesetzt und nachgewiesen; die Punkte 1 bis 4 stehen noch aus.
   Obtainium hinzufügen“, Bereich `#download`).
 - Der Anker `#grenzen` („Was BitDM nicht kann“) ist ein Ziel aus der App
   („Mehr erfahren“ im Einstieg und unter Über BitDM) und muss bleiben.
+- `privacy.html` beschreibt, was die Server speichern und wie lange. Ändert sich
+  am Relay oder am Zwischenlager eine Frist, eine Tabelle oder ein Protokoll,
+  gehört die Änderung im selben Zug dorthin.
+- Die häufigen Fragen stehen in `index.html` zweimal: sichtbar und als
+  JSON-LD im Kopf (englisch). Immer beide ändern.
+
+## Schriften und Vorschaubilder neu erzeugen
+
+Beides entsteht auf dem Bauserver, nicht am PC, und liegt fertig im Repo.
+
+```bash
+python3 -m venv venv && venv/bin/pip install fonttools brotli
+venv/bin/fonttools ttLib.woff2 compress fonts/ChivoMono.ttf   # ebenso Doto.ttf
+```
+
+Eine geänderte Schrift braucht einen neuen Dateinamen, denn die Browser
+behalten sie bis zu einem Jahr. Die Vorschaubilder sind Bildschirmfotos einer
+kleinen HTML-Seite in 1200 × 630 mit denselben Farben und Schriften. Die
+Angaben `og:image`, `og:image:width` und `twitter:card` stehen in jeder Seite;
+`add.html` hat bewusst kein `og:url`, damit kein Dienst eine Einladung ohne ihre
+ID weitergibt.
 
 ## Einladungsseite `/add`
 
@@ -193,7 +221,7 @@ server {
 
     location / { try_files $uri $uri.html $uri/ =404; }
     # KEIN add_header hier — siehe Fallstrick 1.
-    location ~* \.ttf$  { expires 1y; }
+    location ~* \.ttf$  { expires 1y; }     # neu: \.(ttf|woff2)$, siehe unten
     location ~* \.html$ { expires 10m; }
     location ~ /\.      { deny all; }
     # NACH der Sperre: sonst lieferte sie jede .txt unter /.well-known/ aus.
@@ -212,6 +240,13 @@ server {
     }
 }
 ```
+
+**Beim nächsten Ausrollen dazu** (seit 22.12.2026 gibt es `404.html` und die
+WOFF2-Schriften, live ist die Konfiguration oben): die eigene Fehlerseite, ein
+Jahr Haltbarkeit auch für `.woff2`, und `*.md` samt `_test-*` nicht mehr
+ausliefern. Die fertigen Zeilen und die Prüfbefehle stehen in
+`../deploy/README.md`, Abschnitt „Die Webseite“. Ohne sie läuft die Seite
+genauso, nur zeigt ein falscher Link weiter die nackte Meldung von nginx.
 
 **Die Textdateien im Wurzelordner** (seit 18.10.2026):
 
@@ -328,30 +363,30 @@ Beide Sprachen liegen im HTML; umgeschaltet wird über ein Attribut auf `<html>`
 Der Text entsteht nicht erst durch ein Skript — wer Englisch liest, hat
 Deutsch einen Klick entfernt schon geladen.
 
-- **Die Startseite folgt seit Dezember 2026 der Browsersprache**
-  (`navigator.language` beginnt mit `de` → Deutsch, sonst Englisch). Eine
-  gemerkte Wahl geht vor; die Erkennung selbst wird nicht gespeichert. Das
-  ersetzt die Regel vom 27.09.2026 („englisch zuerst, auch für deutsche
-  Browser“) für das, was Menschen sehen. Für Suchmaschinen bleibt das HTML
-  englisch: `lang="en"`, Titel, Beschreibung und Vorschaukarte.
-- **Der Vergleich (`vs.html`) ist englisch zuerst** (seit 14.10.2026),
-  `lang="en"`, Titel, Beschreibung und Vorschaukarte englisch, auch für
-  deutsche Browser. Grund: Suchmaschinen und KI-Leser ordnen eine Seite nach
-  diesen Angaben einer Sprache zu; mit `lang="de"` war der Vergleich für die
-  Suche „BitDM vs Signal" eine deutsche Seite.
-- **Die drei Ratgeber sind ebenfalls englisch zuerst** (seit 14.10.2026).
-  Jeder beantwortet genau eine Suchfrage und hat deshalb einen sprechenden
-  englischen Dateinamen. Die Antworten unter „Short answers“ stehen
-  wörtlich auch im FAQPage-Datenblock im Kopf — wer sie ändert, ändert beide.
-  Fakten nur aus dem Repository; was dort fehlt, steht auch hier nicht.
-- **`docs.html` und `privacy.html` sind deutsch zuerst** und folgen der
-  Browsersprache — die Datenschutzerklärung ist ein deutscher Rechtstext.
-  `terms.html` und `add.html` folgen ebenfalls der Browsersprache.
+**Eine Regel für alle Seiten** (seit 22.12.2026): Wer die Sprache selbst
+umgeschaltet hat, bekommt sie überall. Sonst entscheidet der Browser: beginnt
+`navigator.language` mit `de`, ist die Seite deutsch, sonst englisch. Gemerkt
+wird nur der eigene Klick (`localStorage` `bitdm-lang`), nie die Erkennung.
+Vorher galt je Seite etwas anderes; wer von der deutschen Startseite zum
+Vergleich ging, stand plötzlich auf einer englischen Seite.
 
-Die Wahl im Umschalter gilt seitenübergreifend (`localStorage` `bitdm-lang`)
-und schlägt jede Voreinstellung. Ein kleines Skript ganz oben im `<head>`
-setzt sie, bevor etwas gezeichnet ist — sonst blitzt die andere Sprache kurz
-auf.
+Was ohne Skript gilt, zum Beispiel für Suchmaschinen, steht fest im HTML
+(`<html lang>`, Titel, Beschreibung, Vorschaukarte):
+
+- **Startseite, Vergleich, die drei Ratgeber:** englisch. Suchmaschinen und
+  KI-Leser ordnen eine Seite nach diesen Angaben einer Sprache zu; mit
+  `lang="de"` war der Vergleich für die Suche „BitDM vs Signal" eine deutsche
+  Seite. Jeder Ratgeber beantwortet genau eine Suchfrage und hat deshalb einen
+  sprechenden englischen Dateinamen. Die Antworten unter „Short answers“
+  stehen wörtlich auch im FAQPage-Datenblock im Kopf; wer sie ändert, ändert
+  beide. Fakten nur aus dem Repository; was dort fehlt, steht auch hier nicht.
+- **`docs.html`, `privacy.html`, `terms.html`, `add.html`, `404.html`:**
+  deutsch. Die Datenschutzerklärung ist ein deutscher Rechtstext.
+
+Ein kleines Skript ganz oben im `<head>` setzt die Sprache, bevor etwas
+gezeichnet ist, sonst blitzt die andere kurz auf. Der Titel im Reiter wechselt
+mit (`<title data-de data-en>`). Eine neue Seite übernimmt beide Skripte
+(oben im Kopf und unten vor `</body>`) unverändert von einer Unterseite.
 
 Beim Ändern von Texten **immer beide Sprachfassungen anfassen**. Ein `.de`-Block
 ohne passenden `.en`-Block erscheint sonst je nach Umschaltung als Lücke.

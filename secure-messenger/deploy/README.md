@@ -215,6 +215,221 @@ will, legt sie z. B. nach `/etc/bitdm/sperrliste.txt` und setzt per
 `Environment=BITDM_SPERRLISTE=/etc/bitdm/sperrliste.txt` (unter
 `ProtectSystem=strict` ist `/etc` lesbar).
 
+## Das Zwischenlager für Anhänge
+
+Anhaenge laufen nicht ueber den Relay. Bilder, Dateien und Sprachnachrichten
+liegen verschluesselt in einem zweiten Dienst, dem Zwischenlager. `install.sh`
+und `install-relay.sh` richten ihn **nicht** ein. Fehlt er, kommen Textnachrichten
+an, aber jeder Anhang scheitert mit einer Meldung, die nach Netzfehler aussieht.
+
+Diese Anleitung gilt fuer einen eigenen Server. Sie legt das Lager auf dieselbe
+Maschine wie den Relay und nimmt dessen Python und dessen Quelltext, dann reicht
+spaeter ein `git pull` fuer beide. Bei `bitdm.net` steht das Lager auf einem
+eigenen Rechner; Grenzen und Begruendungen: `../docs/ZWISCHENLAGER.md`.
+
+**Der Name.** Die App leitet ihn vom Relay ab: aus `relay.example.org` wird
+`dateien.example.org`. Wer anders heissen will, baut die App zusaetzlich mit
+`--dart-define=BITDM_LAGER=https://<name>`. Auch hier gilt die graue Wolke:
+der Name zeigt direkt auf die Maschine.
+
+**1. Nutzer, Ordner, gemeinsames Geheimnis.** Der Relay unterschreibt damit die
+Erlaubnis zum Hochladen, das Lager prueft sie. Beide brauchen denselben Wert:
+
+```bash
+useradd --system --no-create-home --home-dir /nonexistent \
+  --shell /usr/sbin/nologin --comment "BitDM Zwischenlager" bitdmblob
+install -d -o bitdmblob -g bitdmblob -m 0750 /srv/storage/bitdm-blobs
+usermod -aG bitdmblob www-data        # nginx liefert die Dateien selbst aus
+
+install -d -m 0711 /etc/bitdm         # nicht 0700: Sperrliste und Waechter liegen auch hier
+umask 077
+openssl rand -base64 48 | tr -d '\n' > /etc/bitdm/blob.secret
+printf 'BITDM_BLOB_SECRET=%s\n' "$(cat /etc/bitdm/blob.secret)" > /etc/bitdm/blob.env
+umask 022
+```
+
+`blob.env` lesen die Dienste (systemd oeffnet sie als root), `blob.secret`
+braucht nur das Pruefskript unten.
+
+**2. Der Dienst**, `/etc/systemd/system/bitdm-blob.service`:
+
+```ini
+[Unit]
+Description=BitDM Zwischenlager (verschluesselte Anhaenge)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=bitdmblob
+Group=bitdmblob
+WorkingDirectory=/opt/bitdm/secure-messenger/server
+EnvironmentFile=/etc/bitdm/blob.env
+Environment=BITDM_BLOB_DIR=/srv/storage/bitdm-blobs
+Environment=PYTHONDONTWRITEBYTECODE=1
+# Unter so viel freiem Platz wird nichts mehr angenommen. Die Vorgabe sind
+# 50 GiB; auf einer kleinen Platte wiese das Lager sonst JEDEN Anhang ab (507).
+Environment=BITDM_BLOB_MIN_FREE=5368709120
+# EIN Prozess: verbrauchte Marken und Reservierungen stehen im Arbeitsspeicher.
+ExecStart=/opt/bitdm-relay/venv/bin/uvicorn blob_server:app \
+    --host 127.0.0.1 --port 8081 --no-access-log --log-level warning
+Restart=on-failure
+RestartSec=5s
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/storage/bitdm-blobs
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target
+```
+
+**3. Das Aufraeumen.** Der Dienst loescht nichts nach Zeit. Ohne diesen Timer
+bleiben Anhaenge fuer immer liegen, statt nach 14 Tagen zu verschwinden.
+`/etc/systemd/system/bitdm-blob-kehr.service`:
+
+```ini
+[Unit]
+Description=BitDM Zwischenlager aufraeumen (aelter als 14 Tage)
+
+[Service]
+Type=oneshot
+User=bitdmblob
+Group=bitdmblob
+Environment=BITDM_BLOB_DIR=/srv/storage/bitdm-blobs
+ExecStart=/opt/bitdm-relay/venv/bin/python /opt/bitdm/secure-messenger/server/blob_kehrmaschine.py
+```
+
+und `/etc/systemd/system/bitdm-blob-kehr.timer`:
+
+```ini
+[Unit]
+Description=BitDM Zwischenlager taeglich aufraeumen
+
+[Timer]
+OnCalendar=*-*-* 04:17:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+**4. Dem Relay Bescheid sagen**, mit `systemctl edit bitdm-relay`:
+
+```ini
+[Service]
+EnvironmentFile=/etc/bitdm/blob.env
+Environment=BITDM_BLOB_BASE=https://dateien.example.org
+```
+
+```bash
+systemctl daemon-reload
+systemctl enable --now bitdm-blob bitdm-blob-kehr.timer
+systemctl restart bitdm-relay
+curl -s http://127.0.0.1:8081/health        # {"ok":true,...}
+```
+
+Wird das Geheimnis spaeter getauscht, muessen **beide** Dienste neu starten.
+Sonst scheitert jeder Upload mit 403, und sonst faellt nichts auf.
+
+**5. nginx.** Das Zertifikat holt man wie beim Relay
+(`certbot certonly --webroot -w /var/www/acme -d dateien.example.org`), dafuer
+muss der erste `server`-Block unten schon stehen:
+
+```nginx
+server {
+    listen 80;
+    listen [::]:80;
+    server_name dateien.example.org;
+    location /.well-known/acme-challenge/ { root /var/www/acme; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name dateien.example.org;
+    ssl_certificate     /etc/letsencrypt/live/dateien.example.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/dateien.example.org/privkey.pem;
+
+    # Kein Protokoll: darin staende, wer wann welchen Anhang holt.
+    access_log off;
+    error_log  /var/log/nginx/dateien.error.log crit;
+
+    # Hochladen: nur mit Marke vom Relay. Ein Stueck hat hoechstens 33 MiB.
+    location ~ "^/ablegen/[a-z2-7]{52}$" {
+        client_max_body_size    34m;
+        # Sonst schreibt nginx erst alles auf seine eigene Platte.
+        proxy_request_buffering off;
+        proxy_http_version      1.1;
+        proxy_read_timeout      300s;
+        proxy_pass http://127.0.0.1:8081;
+    }
+    location ~ "^/wegwerfen/[a-z2-7]{52}$" {
+        proxy_pass http://127.0.0.1:8081;
+    }
+
+    # Herunterladen: nginx direkt von der Platte, kann Fortsetzen von sich aus.
+    location ~ "^/blob/([a-z2-7]{52})$" {
+        default_type application/octet-stream;
+        alias /srv/storage/bitdm-blobs/$1;
+    }
+
+    # Alles andere, auch /health: gibt es hier nicht.
+    location / { return 404; }
+}
+```
+
+**6. Pruefen.** `../server/abnahme_zwischenlager.sh` legt ab, holt, loescht und
+probiert, was nicht gehen darf. In der Zeile `BASIS=` vorher den eigenen Namen
+eintragen. Fuer die ganze Kette mit dem Relay gibt es
+`../server/durchstich_zwischenlager.py`, dort steht der Name in `RELAY`.
+
+## Die Webseite
+
+Statische Dateien aus `../website`, dazu ein vHost mit eigenen
+Sicherheitskopfzeilen. Er steht in `../website/README.md`. Drei Dinge haengen an
+nginx und nicht an den Dateien:
+
+```nginx
+# Eigene Seite statt der nackten Meldung von nginx. "internal": wer
+# /404.html selbst aufruft, bekommt dieselbe Seite, aber mit Status 404.
+error_page 404 /404.html;
+location = /404.html { internal; }
+
+# Die Seite laedt die Schriften seit 22.12.2026 als WOFF2.
+location ~* \.(ttf|woff2)$ { expires 1y; }
+
+# Notizen fuer Entwickler und Testseiten liegen im selben Ordner, gehoeren
+# aber nicht ins Netz.
+location ~* \.md$          { return 404; }
+location ^~ /_test-        { return 404; }
+```
+
+- Der Block mit `ttf` ersetzt den alten, der nur `\.ttf$` kannte.
+- **Kein `add_header` in diese Bloecke.** Es loescht alle Kopfzeilen, die vom
+  `server`-Block kommen, auch die CSP.
+- `404.html` benutzt nur Pfade mit `/` am Anfang, weil sie unter jeder Adresse
+  erscheint, auch unter `/ordner/x`.
+- Aendert sich eine Schrift, braucht sie einen neuen Dateinamen: der Browser
+  behaelt die alte sonst bis zu einem Jahr.
+
+```bash
+nginx -t && systemctl reload nginx
+curl -s -o /dev/null -w '%{http_code}\n' https://bitdm.net/gibt-es-nicht    # 404
+curl -s https://bitdm.net/gibt-es-nicht | grep -c 'data-lang'               # nicht 0
+curl -sI https://bitdm.net/gibt-es-nicht | grep -i content-security-policy  # muss da sein
+curl -s -o /dev/null -w '%{http_code}\n' https://bitdm.net/README.md        # 404
+```
+
 ## Das Backup laesst den Relay bewusst aus
 
 `/var/lib/bitdm-relay` steht in `/etc/vps-backup/excludes.txt`.

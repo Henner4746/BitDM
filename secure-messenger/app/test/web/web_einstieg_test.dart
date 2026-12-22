@@ -132,7 +132,8 @@ void main() {
       // Die Erkennung wird nicht gespeichert.
       expect(h, contains("setLang(root.getAttribute('data-lang') === 'de' ? 'de' : 'en', false)"));
       expect(h, contains('id="schritte"'));
-      expect(h, contains('In 3 Schritten starten'));
+      expect(h, contains('So geht es'));
+      expect(h, contains('12 Wörter aufschreiben.'));
       expect(h, contains('Aus dieser Quelle erlauben'));
       expect(h, contains('Weitere'));
       expect(h, contains('Trotzdem ausführen'));
