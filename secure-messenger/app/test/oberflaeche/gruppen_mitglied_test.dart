@@ -113,6 +113,9 @@ void main() {
     expect(find.text('Not in your contacts. You only know each other from the group.'),
         findsOneWidget);
 
+    // Ein solcher Name ist nicht in der Sicherung; also steht es auch so da.
+    expect(find.textContaining('not part of a backup'), findsOneWidget);
+
     String? kopie;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform, (c) async {

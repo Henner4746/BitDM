@@ -4,7 +4,6 @@
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
-import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/data.dart';
 import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
