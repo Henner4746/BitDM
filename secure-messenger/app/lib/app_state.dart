@@ -2318,9 +2318,16 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       !m.widerrufen &&
       DateTime.now().toUtc().difference(m.timestamp) <= kBearbeitungsFrist;
 
+  /// Geplant, und ihre Zeit ist noch nicht da: sie liegt nur auf diesem Geraet.
+  static bool nochGeplant(Message m) =>
+      m.status == MessageStatus.sending &&
+      (m.geplantFuer?.isAfter(DateTime.now()) ?? false);
+
   static bool widerrufbar(Message m) =>
       m.isMine &&
       !m.widerrufen &&
+      // Noch bei niemandem angekommen: da gibt es nichts zurueckzunehmen.
+      !nochGeplant(m) &&
       DateTime.now().toUtc().difference(m.timestamp) <= kWiderrufsFrist;
 
   Future<void> reagiere(String chatId, String messageId, String? zeichen) =>
@@ -2336,6 +2343,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   Future<void> widerrufe(String chatId, String messageId) =>
       _versuche(() => core.widerrufe(chatId, messageId));
+
+  /// "Erneut senden" an einer gescheiterten Nachricht.
+  Future<void> erneutSenden(String chatId, String messageId) async {
+    var geht = true;
+    await _versuche(() async => geht = await core.sendeErneut(chatId, messageId));
+    if (!geht) setzeFehler('nichtNochmal');
+  }
 
   /// chatId → umfrageId → wer → Auswahl.
   final Map<String, Map<String, Stimmen>> stimmen = {};

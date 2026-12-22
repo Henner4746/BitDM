@@ -173,6 +173,7 @@ extension _Unterhaltung on _HomeState {
     final f = st.letzterFehler;
     if (f == 'nichtGesendet') return t('n_verlauf.nichtGesendet');
     if (f == 'nachrichtWeg') return t('n_verlauf.nachrichtWeg');
+    if (f == 'nichtNochmal') return t('n_verlauf.nichtNochmal');
     if (f != 'zuLang') return null;
     final n = zuVieleZeichen(draftCtl.text);
     // Ohne Text im Feld kam es von anderswo (Weiterleiten, Umfrage).

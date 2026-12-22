@@ -111,6 +111,8 @@ extension _Nachricht on _HomeState {
                 ]),
               ),
             Container(height: 1, color: p.lineSoft),
+            if (_istGescheitert(m) && _kannSchreiben(cid))
+              eintrag(t('n_verlauf.nochmal'), () => unawaited(st.erneutSenden(cid, m.id))),
             if (!m.widerrufen)
               eintrag(t('reply'), () => _antworteAuf(m)),
             if (!m.widerrufen)
@@ -144,7 +146,8 @@ extension _Nachricht on _HomeState {
               }),
             if (AppState.widerrufbar(m))
               eintrag(t('deleteAll'), () => _bestaetigeWiderruf(cid, m), warnend: true),
-            eintrag(t('deleteMe'), () => st.loescheFuerMich(cid, m.id), warnend: true),
+            eintrag(AppState.nochGeplant(m) ? t('n_verlauf.geplantWeg') : t('deleteMe'),
+                () => unawaited(_bestaetigeFuerMich(cid, m)), warnend: true),
             const SizedBox(height: 6),
           ])),
         ));
@@ -201,6 +204,33 @@ extension _Nachricht on _HomeState {
           ),
         ),
       );
+
+  /// "Fuer mich loeschen" fragt nach: der Punkt steht im Menue ganz unten, da
+  /// tippt man leicht daneben, und zurueck gibt es keinen Weg.
+  Future<void> _bestaetigeFuerMich(String cid, Message m) async {
+    final geplant = AppState.nochGeplant(m);
+    final ja = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('fuer-mich-frage'),
+        backgroundColor: p.surf,
+        scrollable: true,
+        title: Text(t('n_verlauf.wegFrage'),
+            style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+        content: Text(
+            geplant ? t('n_verlauf.wegGeplant') : t('n_verlauf.wegNurHier'),
+            style: mono(size: 12.5, color: p.muted, height: 1.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
+          TextButton(
+              key: const ValueKey('fuer-mich-ja'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('delete'))),
+        ],
+      ),
+    );
+    if (ja == true) await st.loescheFuerMich(cid, m.id);
+  }
 
   Future<void> _bestaetigeWiderruf(String cid, Message m) async {
     final ja = await showDialog<bool>(
@@ -535,7 +565,11 @@ extension _Nachricht on _HomeState {
                       style: mono(size: 9.5, color: p.accLight))
                 else
                 Text(time, style: mono(size: 9.5, color: p.dim)),
-                if (me && !(m.geplantFuer != null && m.status == MessageStatus.sending)) ...[
+                // ZURUECKGENOMMEN, BEVOR SIE HINAUSGING: keine Uhr. Sie wird
+                // nicht mehr geschickt, die Uhr bliebe fuer immer stehen.
+                if (me &&
+                    !(m.widerrufen && m.status == MessageStatus.sending) &&
+                    !(m.geplantFuer != null && m.status == MessageStatus.sending)) ...[
                   const SizedBox(width: 5),
                   // Ein Haken je erreichter Stufe: abgeschickt, zugestellt,
                   // gelesen. Solange sie noch beim Absender liegt, eine Uhr.
@@ -561,8 +595,40 @@ extension _Nachricht on _HomeState {
           ),
         ),
       ),
+      if (_istGescheitert(m)) _gescheitertZeile(cid, m),
       if (reaktionen.isNotEmpty) reaktionsLeiste(cid, m, reaktionen),
       ]),
+    );
+  }
+
+  bool _istGescheitert(Message m) =>
+      m.isMine && !m.widerrufen && m.status == MessageStatus.failed;
+
+  /// Unter einer Nachricht, die nicht hinausging: was los ist, und der Weg
+  /// heraus. Bis 2.2.0 stand dort nur ein "!" — ob das "wichtig" heisst oder
+  /// "kaputt", und was man tun kann, sagte niemand.
+  ///
+  /// Wo man nicht (mehr) schreiben kann, etwa nach dem Austritt aus einer
+  /// Gruppe, steht nur, dass sie nicht ankam: noch einmal hilft dort nicht.
+  Widget _gescheitertZeile(String cid, Message m) {
+    final nochmal = _kannSchreiben(cid);
+    final text = nochmal
+        ? '${t('n_verlauf.gescheitert')} · ${t('n_verlauf.nochmal')}'
+        : t('n_verlauf.gescheitert');
+    return Semantics(
+      button: nochmal,
+      child: GestureDetector(
+        key: ValueKey('gescheitert-${m.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: nochmal ? () => unawaited(st.erneutSenden(cid, m.id)) : null,
+        child: Padding(
+          // Unten und links Platz zum Treffen, ohne dass es nach Leere aussieht.
+          padding: const EdgeInsets.fromLTRB(24, 6, 2, 10),
+          child: Text(text,
+              textAlign: TextAlign.end,
+              style: mono(size: 11.5, weight: FontWeight.w600, color: p.tintInk)),
+        ),
+      ),
     );
   }
 

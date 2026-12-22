@@ -826,6 +826,16 @@ class FakeMessengerCore implements MessengerCore {
       ];
 
   @override
+  Future<bool> sendeErneut(String contactId, String messageId) async {
+    final liste = _msgs[contactId] ?? const <Message>[];
+    final i = liste.indexWhere((m) => m.id == messageId && m.isMine);
+    if (i < 0 || liste[i].status != MessageStatus.failed) return false;
+    liste[i] = liste[i].copyWith(status: MessageStatus.sent);
+    _verlaufCtl.add(contactId);
+    return true;
+  }
+
+  @override
   Future<void> loescheFuerMich(String contactId, String messageId) async {
     _stelle(contactId, messageId);
     _msgs[contactId]!.removeWhere((m) => m.id == messageId);

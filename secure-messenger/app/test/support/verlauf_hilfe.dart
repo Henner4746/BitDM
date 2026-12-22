@@ -62,6 +62,7 @@ class VerlaufKern extends FakeMessengerCore {
           bool eigene = false,
           DateTime? um,
           String? antwortAuf,
+          DateTime? angeheftetAm,
           MessageStatus status = MessageStatus.delivered}) =>
       Message(
           id: id ?? 'v${_nr++}',
@@ -71,7 +72,8 @@ class VerlaufKern extends FakeMessengerCore {
           isMine: eigene,
           timestamp: (um ?? DateTime.now()).toUtc(),
           status: status,
-          antwortAuf: antwortAuf);
+          antwortAuf: antwortAuf,
+          angeheftetAm: angeheftetAm);
 
   /// [n] Nachrichten, abwechselnd fremd und eigen: "Zeile 0" ist die aelteste.
   void fuelle(int n, {DateTime Function(int i)? um}) {
@@ -94,6 +96,36 @@ class VerlaufKern extends FakeMessengerCore {
     mengen.add(limit);
     return List.unmodifiable(
         verlauf.length > limit ? verlauf.sublist(verlauf.length - limit) : verlauf);
+  }
+
+  @override
+  Future<List<Message>> getEinzelne(String contactId, Set<String> ids) async => [
+        for (final m in contactId == partner ? verlauf : const <Message>[])
+          if (ids.contains(m.id) || m.angeheftetAm != null) m,
+      ];
+
+  /// Was "Fuer mich loeschen" weggenommen hat.
+  final List<String> geloescht = [];
+
+  @override
+  Future<void> loescheFuerMich(String contactId, String messageId) async {
+    geloescht.add(messageId);
+    verlauf.removeWhere((m) => m.id == messageId);
+    meldeWechsel();
+  }
+
+  /// Was "Erneut senden" angefasst hat, und ob es daran etwas zu holen gibt.
+  final List<String> nochmal = [];
+  bool nochmalGeht = true;
+
+  @override
+  Future<bool> sendeErneut(String contactId, String messageId) async {
+    nochmal.add(messageId);
+    if (!nochmalGeht) return false;
+    final i = verlauf.indexWhere((m) => m.id == messageId);
+    verlauf[i] = verlauf[i].copyWith(status: MessageStatus.sending);
+    meldeWechsel();
+    return true;
   }
 
   @override
@@ -186,7 +218,10 @@ Future<void> bisZurListe(WidgetTester tester, AppState st) async {
 /// Verlauf fuellen und die Unterhaltung mit [oeffnePartner] oeffnen.
 Future<void> bisZumPartner(WidgetTester tester, AppState st, VerlaufKern kern) async {
   await bisZurListe(tester, st);
-  kern.partner = st.verlaeufe.keys.first;
+  kern.partner =
+      st.kontakte.firstWhere((k) => adresseFormatiert(k.id).contains('2L-X')).id;
+  // Sonst steht eine neue Nachricht erst als Zeichensalat da.
+  await st.setzeEinstellungen(st.einstellungen.copyWith(entschluesseln: false));
 }
 
 Future<void> oeffnePartner(WidgetTester tester) async {

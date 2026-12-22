@@ -860,6 +860,33 @@ class ChatRepository {
     return ging;
   }
 
+  /// Aendert den Text einer GEPLANTEN eigenen Nachricht, deren Zeit noch nicht
+  /// da ist. Sie liegt nur hier: es gibt niemanden, dem eine Bearbeitung zu
+  /// melden waere, und keinen Vermerk "bearbeitet".
+  ///
+  /// [bearbeite] lehnt sie ab, weil ihr Zeitpunkt in der Zukunft liegt.
+  bool aendereGeplante(
+      String chatId, String senderId, String id, String text, DateTime jetzt) {
+    var ging = false;
+    db.transaction((raw) {
+      raw.execute(
+          'UPDATE messages SET body = ? '
+          'WHERE chat_id = ? AND sender_id = ? AND id = ? AND kind = ? '
+          '  AND widerrufen = 0 AND status = ? AND faellig > ?',
+          [
+            text,
+            chatId,
+            senderId,
+            id,
+            MessageKind.text.index,
+            MessageStatus.sending.index,
+            jetzt.toUtc().millisecondsSinceEpoch,
+          ]);
+      ging = raw.updatedRows > 0;
+    });
+    return ging;
+  }
+
   /// "Fuer alle loeschen": leert eine Nachricht und laesst die Stelle stehen.
   ///
   /// Dieselben Regeln fuer den Absender wie bei [bearbeite]; die Frist

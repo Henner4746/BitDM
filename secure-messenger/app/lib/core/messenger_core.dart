@@ -284,6 +284,14 @@ abstract class MessengerCore {
   /// "Angeheftet", deren Nachricht vor dem geladenen Teil steht.
   Future<List<Message>> getEinzelne(String contactId, Set<String> ids);
 
+  /// Schickt eine eigene, gescheiterte Nachricht noch einmal los — dieselbe,
+  /// mit derselben Kennung und derselben Stelle im Verlauf. Kam sie doch schon
+  /// an, erkennt die Gegenseite sie daran wieder.
+  ///
+  /// false: daran ist nichts mehr zu wiederholen (nicht gescheitert, oder ein
+  /// Anhang, zu dem hier nichts mehr liegt).
+  Future<bool> sendeErneut(String contactId, String messageId);
+
   /// Meldet die Unterhaltung (Kontaktadresse), deren Verlauf sich geaendert
   /// hat, OHNE dass eine neue Nachricht dazukam: bearbeitet, widerrufen,
   /// Reaktion gesetzt. Die Oberflaeche laedt diese Unterhaltung dann neu.

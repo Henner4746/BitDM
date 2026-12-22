@@ -24,6 +24,17 @@ const Map<String, Map<String, String>> texteNVerlauf = {
     'n_verlauf.nachUntenEine': '1 new message. Go to the newest',
     'n_verlauf.nachUntenNeue': '{n} new messages. Go to the newest',
     'n_verlauf.nachrichtWeg': 'This message is no longer here.',
+    // Eine Nachricht, die nicht hinausging.
+    'n_verlauf.gescheitert': 'Not sent',
+    'n_verlauf.nochmal': 'Send again',
+    'n_verlauf.nichtNochmal':
+        'This cannot be sent again. Please send it as a new message.',
+    // "Fuer mich loeschen" und eine geplante, die noch nicht draussen ist.
+    'n_verlauf.geplantWeg': 'Delete and do not send',
+    'n_verlauf.wegFrage': 'Delete this message?',
+    'n_verlauf.wegNurHier':
+        'It disappears only on this device. You cannot undo this.',
+    'n_verlauf.wegGeplant': 'It will not be sent. You cannot undo this.',
     // Links. {seite} ist der Name der Seite, z. B. bitdm.net.
     'n_verlauf.linkMenue': 'Open link: {seite}',
     'n_verlauf.linkEinladung': 'Invitation',
@@ -59,6 +70,16 @@ const Map<String, Map<String, String>> texteNVerlauf = {
     'n_verlauf.nachUntenEine': '1 neue Nachricht. Zur neuesten',
     'n_verlauf.nachUntenNeue': '{n} neue Nachrichten. Zur neuesten',
     'n_verlauf.nachrichtWeg': 'Diese Nachricht gibt es hier nicht mehr.',
+    'n_verlauf.gescheitert': 'Nicht gesendet',
+    'n_verlauf.nochmal': 'Erneut senden',
+    'n_verlauf.nichtNochmal':
+        'Das lässt sich nicht noch einmal senden. Schick es bitte neu.',
+    'n_verlauf.geplantWeg': 'Löschen und nicht senden',
+    'n_verlauf.wegFrage': 'Diese Nachricht löschen?',
+    'n_verlauf.wegNurHier':
+        'Sie verschwindet nur auf diesem Gerät. Das lässt sich nicht rückgängig machen.',
+    'n_verlauf.wegGeplant':
+        'Sie wird dann nicht gesendet. Das lässt sich nicht rückgängig machen.',
     'n_verlauf.linkMenue': 'Link öffnen: {seite}',
     'n_verlauf.linkEinladung': 'Einladung',
     'n_verlauf.linkFrage': 'Diesen Link öffnen?',
