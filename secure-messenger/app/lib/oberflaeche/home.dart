@@ -521,6 +521,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Ob die laufende Aufnahme als Einmal-Ansicht hinausgeht (Schalter "1×").
   bool _spracheEinmal = false;
 
+  /// Einmal-Ansichten, die gerade aufgehen (siehe oeffneEinmal).
+  final _einmalGehtAuf = <(String, String)>{};
+
   String _filter = 'alle';
 
   // setState IST @protected. Die Bildschirme und Bausteine stehen als

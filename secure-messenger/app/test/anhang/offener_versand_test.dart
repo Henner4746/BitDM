@@ -9,6 +9,7 @@
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/anhang/anhang_versand.dart';
 import 'package:bitdm/core/anhang/offener_versand.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart';
@@ -106,6 +107,23 @@ void main() {
     expect(frei, 1);
   });
 
+  test('LEITUNG GERADE ZU (StateError AUS dart:io): AUCH KEIN DATEIFEHLER', () async {
+    // So antwortet WebSocket.add auf einer geschlossenen Leitung.
+    kern.wirft = StateError('StreamSink is closed');
+    final r = await st.versende(versand([datei('plan.txt')]));
+    expect(st.letzterFehler, 'anhangFehler');
+    expect(r.offen, isTrue, reason: 'die Datei war weg, obwohl nur das Netz fehlte');
+    expect(frei, 0);
+  });
+
+  test('DIE DATEI HAT SICH GEAENDERT: DAS LIEGT AN IHR', () async {
+    kern.wirft = const AnhangGeaendert();
+    final r = await st.versende(versand([datei('plan.txt')]));
+    expect(st.letzterFehler, 'anhangDatei');
+    expect(r.offen, isFalse);
+    expect(frei, 1);
+  });
+
   test('ABGEBROCHEN: SIE BLEIBT AUCH, OHNE FEHLERMELDUNG', () async {
     void ab() {
       final k = st.schwebendeKennung;
@@ -154,6 +172,67 @@ void main() {
     await bis(() => st.letzterFehler != null);
     expect(st.letzterFehler, 'anhangLeer',
         reason: 'eins.txt ging nicht hinaus, und niemand erfuhr es');
+  });
+
+  test('WAS WARTET, DRAENGELT SICH NICHT ZWISCHEN GETEILTE BILDER', () async {
+    final aus = <AnhangAusgang>[];
+    final geteilt = st.amStueck(() async {
+      for (final n in ['a.txt', 'b.txt']) {
+        aus.add(await st.anhangSenden(an, datei(n).datei, name: n, groesse: 64));
+      }
+    });
+    await st.versende(versand([datei('wartet.txt')]));
+    expect(st.offeneVersande.single.wartet, isTrue);
+    await geteilt;
+    expect(aus, [AnhangAusgang.gesendet, AnhangAusgang.gesendet],
+        reason: 'das zweite bekam "Es geht schon eine Datei hinaus"');
+    await bis(() => kern.gesendet.length == 3 && st.offeneVersande.isEmpty);
+    expect(kern.gesendet, ['a.txt', 'b.txt', 'wartet.txt']);
+  });
+
+  test('ZWEI ZUGLEICH, OHNE BEKANNTE GROESSE: TROTZDEM NUR EINER', () async {
+    final a = datei('a.txt').datei, b = datei('b.txt').datei;
+    final aus = await Future.wait(
+        [st.anhangSenden(an, a, name: 'a.txt'), st.anhangSenden(an, b, name: 'b.txt')]);
+    expect(aus, unorderedEquals([AnhangAusgang.gesendet, AnhangAusgang.fehler]));
+    expect(kern.gesendet, hasLength(1));
+  });
+
+  test('KONTAKT ENTFERNT: SEINE KARTEN GEHEN MIT, DIE ANDEREN BLEIBEN', () async {
+    final andere = (await kern.getContacts()).firstWhere((k) => k.id != an).id;
+    kern.wirft = const SocketException('weg');
+    await st.versende(versand([datei('plan.txt')]));
+    await st.hebeAuf(OffenerVersand(andere, [datei('fuer-andere.txt')]));
+    await st.entferneKontakt(an);
+    expect(st.offeneVersande.single.chatId, andere);
+    expect(frei, 1, reason: 'die Karte war nicht mehr zu erreichen, die Datei blieb');
+  });
+
+  test('ENTFERNT ODER BLOCKIERT, WAEHREND ES HOCHLAEDT: ES BRICHT AB UND BLEIBT NICHT LIEGEN',
+      () async {
+    for (final weg in [st.entferneKontakt, st.blockiere]) {
+      frei = 0;
+      final wer = (await kern.getContacts())
+          .firstWhere((k) => k.state == ContactState.active)
+          .id;
+      final lauf = st.versende(OffenerVersand(wer, [datei('gross.txt', 4096)],
+          freigabe: () async => frei++));
+      await bis(() => st.fortschritt[st.schwebendeKennung] != null);
+      await weg(wer);
+      expect((await lauf).gesendet, 0, reason: 'es ging noch an jemanden, den man entfernt hat');
+      expect(st.offeneVersande, isEmpty);
+      expect(frei, 1);
+    }
+  });
+
+  test('IST DER KONTAKT WIEDER DA, WIRD AUCH WIEDER AUFGEHOBEN', () async {
+    final vorher = [...st.kontakte];
+    await st.entferneKontakt(an);
+    await st.hebeAuf(versand([datei('zu-spaet.txt')]));
+    expect(st.offeneVersande, isEmpty);
+    st.kontakte = vorher;
+    await st.hebeAuf(versand([datei('neu.txt')]));
+    expect(st.offeneVersande, hasLength(1));
   });
 
   test('FOTO-STAPEL REISST AB: DER REST UND DIE UNTERSCHRIFT WARTEN ZUSAMMEN',

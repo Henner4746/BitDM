@@ -452,6 +452,15 @@ void main() {
           throwsA(isNot(isA<AnhangZuGross>())));
     });
 
+    test('DIE DATEI WURDE KUERZER: EIN EIGENER FEHLER, KEIN StateError', () async {
+      // StateError wirft auch dart:io, wenn die Leitung zum Relay zu ist —
+      // AppState muss das eine vom anderen unterscheiden.
+      await expectLater(
+          versand.schicke(await dateiMit(ordner, 10), groesse: 20),
+          throwsA(isA<AnhangGeaendert>()));
+      expect(lager.bloecke, isEmpty);
+    });
+
     test('zu viele Stuecke faellt VOR der Uebertragung auf', () async {
       // Wer eines Tages die Stueckgroesse verkleinert, soll es hier merken —
       // und nicht daran, dass der letzte Umschlag beim Relay abprallt,
