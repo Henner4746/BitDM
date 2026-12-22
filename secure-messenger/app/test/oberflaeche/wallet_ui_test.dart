@@ -98,7 +98,7 @@ void main() {
     await warte(tester);
     await tippe(tester, find.byKey(const ValueKey('wallet-zeile')));
     expect(find.byKey(const ValueKey('wallet-seite')), findsOneWidget);
-    expect(textEgalWie('NOT AUDITED'), findsOneWidget);
+    expect(textEgalWie('EXPERIMENTAL'), findsOneWidget);
 
     // Mainnet nur mit Haken.
     await tippe(tester, find.byKey(const ValueKey('wallet-wahl-main')));
