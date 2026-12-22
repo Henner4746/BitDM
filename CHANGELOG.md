@@ -36,6 +36,13 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Wer die Fernlöschung ausschaltet, hält auch einen laufenden Countdown an.
 - „Alles löschen“ entfernt dein Gerät auch vom Server, wenn du verbunden bist.
 - „Nur in der Nähe“ gilt auch für die Wallet. Tor lässt sich vor der ersten Verbindung einschalten. Unverschlüsselte Verbindungen gehen nur noch im eigenen Netz.
+- „Nie sperren“ und jede andere Wahl gelten auch nach einem Neustart weiter.
+- Das Passwort lässt sich direkt ändern. Das Panik-Wort bleibt dabei erhalten.
+- Nach dem Panik-Wort sieht BitDM immer aus wie frisch installiert, egal was offen war.
+- Eine laufende Fernlöschung ist in den Chats und auf allen Reitern zu sehen. Beim Einrichten steht, was sie nicht kann.
+- Beim Aufteilen der 12 Wörter fragt BitDM vor dem Senden nach und zeigt, wer welchen Teil hat.
+- „Alles löschen“ sagt genau, was zurückkommt und was nicht, und nennt deine Wallet.
+- Ist BitDM gesperrt, zeigt die App-Übersicht keinen Chat mehr. Der Sperrbildschirm erscheint gleich in deiner Sprache und deinem Thema.
 
 **Einstieg.**
 - Die 12 Wörter sind bei jeder Schriftgröße vollständig zu sehen. Wer beim Aufschreiben schließt, wird beim nächsten Start an die Kontrolle erinnert, und die Kontrolle sagt, welches Wort nicht stimmt.
