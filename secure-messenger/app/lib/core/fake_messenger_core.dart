@@ -483,6 +483,13 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<Set<String>> zugestelltAn(String gruppe, String messageId) async => const {};
 
+  /// Wie im echten Kern: die Mitglieder im Augenblick des Sendens.
+  final _empfaenger = <String, Set<String>>{};
+
+  @override
+  Future<Set<String>?> empfaengerVon(String gruppe, String messageId) async =>
+      _empfaenger['$gruppe:$messageId'];
+
   Fernloeschung _fl = const Fernloeschung();
   final _flCtl = StreamController<Fernloeschung>.broadcast();
 

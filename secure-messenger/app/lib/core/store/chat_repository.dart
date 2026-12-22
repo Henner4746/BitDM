@@ -167,7 +167,11 @@ class ChatRepository {
   ///
   /// Rueckgabe: die lokalen Dateien der Anhaenge. Der Aufrufer muss sie
   /// loeschen — siehe [loescheAbgelaufene].
-  Aufgeraeumt entferneKontakt(String adresse) {
+  ///
+  /// [behalte]: was im Ausgang bleibt, obwohl der Kontakt geht — Staende und
+  /// Austritte gemeinsamer Gruppen (gruppen_kern.dart).
+  Aufgeraeumt entferneKontakt(String adresse,
+      {bool Function(Uint8List nutzlast)? behalte}) {
     var dateien = <String>[];
     db.transaction((raw) {
       dateien = _anhangDateien(
@@ -179,7 +183,15 @@ class ChatRepository {
       // Was noch an diesen Kontakt hinaus wollte, will jetzt nirgendwohin
       // mehr: eine Reaktion an jemanden, der nicht mehr in der Liste steht,
       // waere ein Lebenszeichen, das der Nutzer gerade abgestellt hat.
-      raw.execute('DELETE FROM ausgang WHERE chat_id = ?', [adresse]);
+      if (behalte == null) {
+        raw.execute('DELETE FROM ausgang WHERE chat_id = ?', [adresse]);
+      } else {
+        for (final r in raw.select(
+            'SELECT seq, nutzlast FROM ausgang WHERE chat_id = ?', [adresse])) {
+          if (behalte(r['nutzlast'] as Uint8List)) continue;
+          raw.execute('DELETE FROM ausgang WHERE seq = ?', [r['seq']]);
+        }
+      }
       raw.execute('DELETE FROM contacts WHERE address = ?', [adresse]);
       // Auch der Vermerk "ruht" ([ruhendeAnfragen]): seine Adresse soll nicht
       // liegenbleiben, und eine neue Anfrage faengt von vorn an.
@@ -1059,16 +1071,21 @@ class ChatRepository {
         'SELECT 1 FROM messages WHERE chat_id = ? AND id = ? AND sender_id = ?',
         [gid, messageId, ich]);
     if (eigen.isEmpty) return null;
+    // `am = 0` heisst "ging an ihn, noch nicht bestaetigt"
+    // (gruppen_ablage.dart, merkeEmpfaenger).
     db.transaction((raw) => raw.execute(
-        'INSERT OR IGNORE INTO gruppen_quittung (chat_id, message_id, mitglied, am) '
-        'VALUES (?,?,?,?)',
+        'INSERT INTO gruppen_quittung (chat_id, message_id, mitglied, am) '
+        'VALUES (?,?,?,?) '
+        'ON CONFLICT(chat_id, message_id, mitglied) DO UPDATE SET am = excluded.am '
+        'WHERE am = 0',
         [gid, messageId, mitglied, DateTime.now().toUtc().millisecondsSinceEpoch]));
     return zugestelltAn(gid, messageId);
   }
 
   Set<String> zugestelltAn(String gid, String messageId) => {
         for (final r in db.raw.select(
-            'SELECT mitglied FROM gruppen_quittung WHERE chat_id = ? AND message_id = ?',
+            'SELECT mitglied FROM gruppen_quittung '
+            'WHERE chat_id = ? AND message_id = ? AND am > 0',
             [gid, messageId]))
           r['mitglied'] as String,
       };
@@ -1581,6 +1598,13 @@ class ChatRepository {
         'DELETE FROM stimmen WHERE NOT EXISTS ('
         '  SELECT 1 FROM messages m '
         '  WHERE m.chat_id = stimmen.chat_id AND m.id = stimmen.umfrage_id)');
+    // SEIT 22.12.2026 STEHT HIER JE NACHRICHT EINE ZEILE FUER JEDES MITGLIED
+    // (gruppen_ablage.dart). NOT IN statt der Einzelabfrage oben: die liefe je
+    // Zeile ueber die ganze Gruppe, das hier baut die Liste einmal.
+    raw.execute(
+        'DELETE FROM gruppen_quittung WHERE (chat_id, message_id) NOT IN ('
+        '  SELECT chat_id, id FROM messages '
+        '  WHERE chat_id IN (SELECT DISTINCT chat_id FROM gruppen_quittung))');
   }
 
   // ═══════════════════════════════════════════════════════════════ Umfragen

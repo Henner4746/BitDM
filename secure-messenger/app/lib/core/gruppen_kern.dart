@@ -1,0 +1,146 @@
+// gruppen_kern.dart — damit in Gruppen nichts still verloren geht (Teil des
+// Kerns, Paket "gruppen", 22.12.2026).
+//
+// DER BEFUND (T08): wer einen Kontakt entfernte, bekam dessen Nachrichten in
+// der gemeinsamen Gruppe nicht mehr — ohne Hinweis, auf beiden Seiten. Mit dem
+// Kontakt war die Sitzung weg, und der andere verschluesselte weiter mit ihr.
+//
+// DREI DINGE HELFEN DAGEGEN:
+//   1. Die Sitzung bleibt, solange man eine Gruppe teilt (removeContact).
+//   2. Fehlt sie trotzdem (frueher entfernt, dann von einem Dritten in eine
+//      Gruppe geholt; oder vor dieser Fassung geloescht), sagt dieses Geraet
+//      es: die NACHFORDERUNG. Schon sie baut eine neue Sitzung.
+//   3. Der andere schickt darauf nach, was an dieses Mitglied ging und nie
+//      bestaetigt wurde.
+//
+// DIE NACHFORDERUNG IST EINE LEERE GRUPPENQUITTUNG: Zustellquittung mit
+// Gruppe, ohne Kennungen. Fassungen bis 2.2.0 nehmen sie als "nichts
+// bestaetigt" und tun nichts — aber die neue Sitzung haben sie damit, und ab
+// da kommt ihre Post wieder an.
+
+part of 'real_messenger_core.dart';
+
+/// Wie weit zurueck nachgereicht wird — so lange haette auch der Relay einen
+/// Umschlag aufgehoben.
+const Duration _nachreichFrist = Duration(days: 14);
+
+extension Gruppenkern on RealMessengerCore {
+  /// Ob die Sache [was] jetzt (wieder) dran ist — hoechstens einmal je
+  /// [gruppenTakt]. Zehn unlesbare Umschlaege auf einmal sollen EINE
+  /// Nachforderung ergeben, und niemand soll das Nachreichen als Pumpe
+  /// benutzen koennen.
+  bool _gruppeDran(String was) {
+    final jetzt = DateTime.now();
+    final zuletzt = _gruppeZuletzt[was];
+    if (zuletzt != null && jetzt.difference(zuletzt) < gruppenTakt) return false;
+    _gruppeZuletzt[was] = jetzt;
+    return true;
+  }
+
+  /// Ein Umschlag von [von] war nicht zu oeffnen, weil es hier keine Sitzung
+  /// gibt. Teilen wir eine Gruppe, geht dort seine Post verloren — siehe oben.
+  ///
+  /// NICHT BEI BLOCKIERTEN: fuer sie waere es ein Lebenszeichen. Und nicht bei
+  /// einer kaputten Nachricht, nur bei fehlender Sitzung (dieselbe Grenze wie
+  /// `shouldRebuildSession` in signal_errors.dart).
+  void _fordereGruppenpostNach(String von) {
+    final chats = _chats;
+    if (chats == null || von == myId || chats.istBlockiert(von)) return;
+    for (final g in chats.alleGruppen()) {
+      if (g.aktiv && g.mitglieder.contains(von)) _fordereNach(von, g.id);
+    }
+  }
+
+  void _fordereNach(String von, String gid) {
+    if (!_gruppeDran('fordere:$gid:$von')) return;
+    unawaited(_sendeSteuerung(
+        von,
+        Payload(
+            kind: PayloadKind.deliveryReceipt,
+            messageId: _neueId(),
+            sentAt: DateTime.now().toUtc(),
+            gruppe: gid)));
+  }
+
+  /// [von] fordert nach: ihm fehlt Post aus [g].
+  ///
+  /// WER GEGANGEN IST, SAGT ES NOCH EINMAL — sonst fuehrte er mich weiter als
+  /// Mitglied. Der Verwalter schickt den Stand mit; bekannt ist er einfach
+  /// eine Wiederholung.
+  void _reicheNach(String von, Gruppe g) {
+    if (!g.mitglieder.contains(von)) return;
+    if (!g.aktiv && !g.verlassen) return;
+    if (!_gruppeDran('reiche:${g.id}:$von')) return;
+    if (!g.aktiv) {
+      unawaited(_sendeSteuerung(von,
+          Payload.gruppenAustritt(_neueId(), g.id, DateTime.now().toUtc())));
+      return;
+    }
+    if (g.admin == myId) _schickeStandAn(g, von);
+    unawaited(_reicheNachrichtenNach(von, g.id));
+  }
+
+  void _schickeStandAn(Gruppe g, String an) => unawaited(_sendeSteuerung(
+      an,
+      Payload.gruppenStand(
+          _neueId(), g.id, g.standText(), DateTime.now().toUtc())));
+
+  /// Die eigenen Nachrichten, die an [an] gingen und die er nie bestaetigt
+  /// hat. Ueber den Ausgang wie eine Reaktion: einzeln an ihn, und wer eine
+  /// schon hat, verwirft sie am eindeutigen Index.
+  Future<void> _reicheNachrichtenNach(String an, String gid) async {
+    final offen = _chats?.nichtBestaetigtVon(
+        gid, an, myId, DateTime.now().toUtc().subtract(_nachreichFrist));
+    if (offen == null) return;
+    for (final m in offen) {
+      final chats = _chats;
+      // Gesperrt oder geloescht, waehrend es lief.
+      if (chats == null) return;
+      // Was selbst noch wartet, holt der gewoehnliche Nachversand.
+      if (m.status == MessageStatus.sending || m.status == MessageStatus.failed) {
+        continue;
+      }
+      final Payload p;
+      try {
+        p = RealMessengerCore.nachversand(m, _fristFuer(gid),
+            rezept: m.kind == MessageKind.anhang
+                ? chats.rezeptText(gid, myId, m.id)
+                : null);
+      } on StateError {
+        continue;
+      }
+      try {
+        await _sendeSteuerung(an, Payload.inGruppe(gid, p));
+      } catch (_) {
+        return;
+      }
+    }
+  }
+
+  /// Was im Ausgang liegen bleibt, wenn der Kontakt geht: Staende, Austritte
+  /// und Nachrichten seiner Gruppen. Sie gehoeren der Gruppe, nicht dem Chat
+  /// mit ihm.
+  ///
+  /// BIS 22.12.2026 LEERTE DAS ENTFERNEN DEN GANZEN AUSGANG DIESER ADRESSE:
+  /// wer ohne Netz jemanden aus der Gruppe und danach aus den Kontakten nahm,
+  /// dessen "du bist nicht mehr dabei" ging nie hinaus.
+  ///
+  /// [ohneQuittungen]: beim Blockieren. Quittungen an ihn gehen dann nirgends
+  /// mehr hinaus.
+  static bool _bleibtImAusgang(Uint8List nutzlast, {bool ohneQuittungen = false}) {
+    final Payload p;
+    try {
+      p = Payload.fromBytes(nutzlast);
+    } on PayloadFormatException {
+      return false;
+    }
+    return switch (p.kind) {
+      PayloadKind.gruppe ||
+      PayloadKind.gruppenStand ||
+      PayloadKind.gruppenAustritt =>
+        true,
+      PayloadKind.deliveryReceipt => !ohneQuittungen && p.gruppe != null,
+      _ => false,
+    };
+  }
+}
