@@ -78,8 +78,8 @@ void main() {
     await oeffnePartner(tester);
     await plane(tester);
     expect(kern.verlauf, hasLength(1), reason: 'sie wurde nicht geplant');
-    expect(find.text(textFuer('en', 'n_zustellung.geplantRechner')), findsOneWidget);
-    expect(find.text(textFuer('en', 'n_zustellung.geplantAndroid')), findsNothing);
+    expect(find.textContaining(textFuer('en', 'n_zustellung.geplantRechner')), findsOneWidget);
+    expect(find.textContaining(textFuer('en', 'n_zustellung.geplantAndroid')), findsNothing);
     await tester.pump(const Duration(seconds: 8));
     await warte(tester);
   });

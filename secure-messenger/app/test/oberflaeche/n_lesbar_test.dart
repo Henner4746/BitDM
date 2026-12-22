@@ -327,6 +327,10 @@ void main() {
         await rolleBis(tester, textMit(demoEins), find.byType(ListView));
         await oeffneDemoChat(tester);
         await warte(tester, 800);
+        // Auf einem vollen Bauserver dauert das Laden laenger.
+        for (var i = 0; i < 20 && textMit('Nachricht 11').evaluate().isEmpty; i++) {
+          await warte(tester, 100);
+        }
         final letzte = textMit('Nachricht 11').last;
         final uhr = tester.getRect(letzte);
         expect(uhr.bottom, lessThan(tester.getTopLeft(s('eingabezeile')).dy));

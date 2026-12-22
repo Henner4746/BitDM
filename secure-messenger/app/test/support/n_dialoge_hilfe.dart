@@ -2,6 +2,7 @@
 // Dialogen und Tasten: App mit fertiger Identitaet (Demo-Kontakte des
 // Entwurfskerns) in der gewuenschten Fenstergroesse und Plattform.
 
+import 'package:bitdm/core/wallet/wallet_ablage.dart';
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/dateien.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
@@ -75,7 +76,10 @@ Future<AppState> starteApp(WidgetTester tester,
 
   final st = AppState(FakeMessengerCore()..simulateExistingIdentity = true,
       dateien: dateien)
-    ..funk = NahfunkAttrappe();
+    ..funk = NahfunkAttrappe()
+    // Ohne sie gilt die Ablage als unlesbar, und die Warnungen reden von einer
+    // Wallet, die es nicht gibt.
+    ..walletAblage = SpeicherWalletAblage();
   addTearDown(st.dispose);
   await tester.runAsync(() async {
     await st.boot();

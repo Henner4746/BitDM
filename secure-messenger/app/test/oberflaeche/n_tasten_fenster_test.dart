@@ -121,6 +121,9 @@ void main() {
       debugDefaultTargetPlatformOverride = plattform;
       try {
         await koerper(tester);
+        if (tester.binding.lifecycleState == AppLifecycleState.hidden) {
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        }
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
         await warte(tester);
         await tester.pump(const Duration(seconds: 3));
@@ -156,6 +159,8 @@ void main() {
     await starte(tester);
     // Verkleinert, und zurueck: es kommt nur `inactive`, nie `resumed`.
     gtkFokus = false;
+    // Den Zwischenschritt fuellt im Betrieb Flutter selbst auf.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     await warte(tester);
     gtkFokus = true;
@@ -180,6 +185,8 @@ void main() {
     // liefe die Sperrfrist nicht.
     await starte(tester);
     gtkFokus = true;
+    // Den Zwischenschritt fuellt im Betrieb Flutter selbst auf.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     await warte(tester);
     final id = demoId(st, demoEins);

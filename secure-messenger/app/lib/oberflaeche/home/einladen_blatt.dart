@@ -37,9 +37,13 @@ import '../lesbar.dart';
 ///
 /// [perMail] oeffnet einen Mailentwurf und sagt, ob das ging; ohne ihn gibt es
 /// den Knopf nicht (Android: dort steht Mail im Teilen-Dialog).
-Future<void> zeigeEinladenBlatt(BuildContext context, AppState st,
+///
+/// Rueckgabe: ob hier etwas geteilt, verschickt oder gespeichert wurde. Wer
+/// nur nachgesehen hat, wartet auf keine Antwort.
+Future<bool> zeigeEinladenBlatt(BuildContext context, AppState st,
     {Future<bool> Function()? perMail}) async {
-  if (st.meineAdresse.isEmpty) return;
+  if (st.meineAdresse.isEmpty) return false;
+  var benutzt = false;
   await showModalBottomSheet<void>(
     context: context,
     // Hoeher als 9/16 des Bildschirms, wenn noetig, und dann rollbar.
@@ -47,15 +51,19 @@ Future<void> zeigeEinladenBlatt(BuildContext context, AppState st,
     useSafeArea: true,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
-    builder: (_) => EinladenBlatt(st: st, perMail: perMail),
+    builder: (_) => EinladenBlatt(
+        st: st, perMail: perMail, beimBenutzen: () => benutzt = true),
   );
+  return benutzt;
 }
 
 class EinladenBlatt extends StatefulWidget {
-  const EinladenBlatt({super.key, required this.st, this.perMail});
+  const EinladenBlatt(
+      {super.key, required this.st, this.perMail, this.beimBenutzen});
 
   final AppState st;
   final Future<bool> Function()? perMail;
+  final VoidCallback? beimBenutzen;
 
   @override
   State<EinladenBlatt> createState() => _EinladenBlattState();
@@ -82,6 +90,7 @@ class _EinladenBlattState extends State<EinladenBlatt> {
 
   Future<void> _tu(Future<String?> Function() was) async {
     if (_beschaeftigt) return;
+    widget.beimBenutzen?.call();
     setState(() {
       _beschaeftigt = true;
       _meldung = null;

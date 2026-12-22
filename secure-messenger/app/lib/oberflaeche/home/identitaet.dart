@@ -294,10 +294,11 @@ extension _Identitaet on _HomeState {
   /// bekommt das Blatt einen Knopf dafuer.
   Future<void> freundEinladen() async {
     if (st.meineAdresse.isEmpty) return;
-    await zeigeEinladenBlatt(context, st,
+    final eingeladen = await zeigeEinladenBlatt(context, st,
         perMail: _nurAufAndroid ? null : freundPerMail);
     // Erst wenn das Blatt zu ist: wer eingeladen hat, wartet auf eine Antwort.
-    if (mounted) await _frageHinweise('Einladung');
+    // Wer es nur angesehen hat, nicht (Nachttest r10, 22.12.2026).
+    if (eingeladen && mounted) await _frageHinweise('Einladung');
   }
 
   /// "Per E-Mail": oeffnet einen Entwurf im Mailprogramm, nur mit Betreff und
