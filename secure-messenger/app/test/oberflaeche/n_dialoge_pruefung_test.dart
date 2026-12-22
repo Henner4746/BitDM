@@ -84,6 +84,36 @@ void main() {
     expect(st.offeneUnterhaltung, isNotNull);
   });
 
+  aufPlattform('STRG+N UND ZURUECK: DER CHAT GEHT WIEDER UNTEN AUF', (tester) async {
+    final st = await starteApp(tester, groesse: const Size(700, 700));
+    await oeffneDemoChat(tester);
+    final cid = st.offeneUnterhaltung!;
+    int fremde() => st.verlaufVon(cid).where((m) => !m.isMine).length;
+    final vorher = fremde();
+    for (var i = 0; i < 25; i++) {
+      await tester.runAsync(() => st.senden(cid, 'Zeile $i mit etwas mehr Text darin'));
+    }
+    // Der Entwurfskern antwortet auf jede Zeile nach 1,1 s echter Zeit.
+    for (var i = 0; i < 200 && fremde() < vorher + 25; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    }
+    await warte(tester, 800);
+
+    await mitStrg(tester, LogicalKeyboardKey.keyN);
+    expect(textMit('ADD CONTACT'), findsOneWidget);
+    await escape(tester);
+    await oeffneDemoChat(tester);
+    expect(st.offeneUnterhaltung, cid);
+    final lage = tester
+        .widgetList<ListView>(find.byType(ListView))
+        .map((l) => l.controller)
+        .whereType<ScrollController>()
+        .first
+        .position;
+    expect(lage.pixels, greaterThan(300),
+        reason: 'der Chat ging bei der aeltesten Nachricht auf');
+  });
+
   aufPlattform('ESCAPE IN DER SUCHE VERLAESST DIE SUCHE, NICHT DEN CHAT DANEBEN', (tester) async {
     final st = await starteApp(tester);
     await oeffneDemoChat(tester);
@@ -98,6 +128,20 @@ void main() {
 
     await escape(tester);
     expect(st.offeneUnterhaltung, isNull, reason: 'danach gilt wieder die alte Ordnung');
+  });
+
+  aufPlattform('DAS ARCHIV SCHLIESST SICH AUCH, WENN DER LETZTE CHAT ENTFERNT WIRD', (tester) async {
+    final st = await starteApp(tester);
+    final id = demoId(st, demoZwei);
+    await tester.runAsync(() => st.setzeOrdnung(id, archiviert: true));
+    await warte(tester);
+    await tester.tap(textMit('ARCHIVED ('));
+    await warte(tester);
+    expect(textMit('Back to chats'), findsOneWidget);
+    await tester.runAsync(() => st.entferneKontakt(id));
+    await warte(tester);
+    expect(textMit('Back to chats'), findsNothing, reason: 'es sah aus, als waeren alle Chats weg');
+    expect(textMit(demoEins), findsWidgets);
   });
 
   aufPlattform('DAS RECHTSKLICK-MENUE WAECHST NICHT AUS DEM FENSTER, WENN MAN "+" OEFFNET',

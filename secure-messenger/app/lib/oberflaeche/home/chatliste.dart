@@ -38,7 +38,7 @@ extension _Chatliste on _HomeState {
             eintrag(k.angeheftet ? t('unpin') : t('pin'),
                 () => st.setzeOrdnung(id, angeheftet: !k.angeheftet)),
             eintrag(k.archiviert ? t('unarchive') : t('archive'),
-                () => unawaited(_archiviere(id, !k.archiviert))),
+                () => st.setzeOrdnung(id, archiviert: !k.archiviert)),
             eintrag(k.stumm ? t('unmute') : t('mute'),
                 () => st.setzeOrdnung(id, stumm: !k.stumm)),
             eintrag(t('export.menu'), () => unawaited(chatExportieren(id))),
@@ -55,14 +55,6 @@ extension _Chatliste on _HomeState {
         );
       },
     );
-  }
-
-  /// Ins Archiv oder zurueck. Mit dem letzten Chat schliesst sich das Archiv:
-  /// die leere Liste danach sah aus, als waeren alle Chats weg.
-  Future<void> _archiviere(String id, bool archiviert) async {
-    await st.setzeOrdnung(id, archiviert: archiviert);
-    if (!mounted || !_zeigeArchiv || _imArchiv > 0) return;
-    setState(() => _zeigeArchiv = false);
   }
 
   /// Wie viele Unterhaltungen im Archiv liegen.
@@ -368,8 +360,14 @@ extension _Chatliste on _HomeState {
 
   /// Was das '+' in der Kopfzeile tut. Als Methode, weil [_Bedienbar] die
   /// Handlung zweimal braucht — fuer den Zeiger und fuer den Tipp.
-  void _zumHinzufuegen() =>
-      setState(() { screen = 'add'; addCtl.clear(); reqErgebnis = null; });
+  ///
+  /// UEBER [go], seit Strg + N auch aus einem offenen Chat hierher fuehrt: sonst
+  /// ging derselbe Chat danach bei der aeltesten Nachricht auf.
+  void _zumHinzufuegen() {
+    addCtl.clear();
+    reqErgebnis = null;
+    go('add');
+  }
 
   /// Die Karte in der leeren Chatliste: drei Schritte und drei Knoepfe.
   /// "Freund einladen" fuehrt auf "Meine ID", dort sitzt das Einladen.

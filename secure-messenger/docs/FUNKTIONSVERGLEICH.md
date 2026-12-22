@@ -93,7 +93,7 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
 | Benachrichtigungen am PC | Signal Desktop | ✅ Windows und Linux, ohne Inhalt, nur ohne Fensterfokus | `test/core/pc_benachrichtigungen_test.dart`, `test/core/pc_fenster_fokus_test.dart`, `test/oberflaeche/pc_fenster_fokus_ui_test.dart` |
 | Schriftgröße, hoher Kontrast | Signal, Android | ✅ drei Stufen zusätzlich zur Systemschrift; gedämpfte Schrift mindestens 4,5:1, kleinste Schrift 10 pt | `test/oberflaeche/lesbar_test.dart` |
 | Ansagen für Bildschirmleser | Signal | ✅ Knöpfe mit Rolle und Namen, Chatzeilen als ein Satz | `test/oberflaeche/barrierefreiheit_semantik_test.dart` |
-| Hilfe in der App, Tastenkürzel am PC | Signal, Threema | ✅ Einstellungen › Hilfe; F1 oder `?` zeigt Eingabe, Umschalt+Eingabe, Strg+Eingabe, Esc und Tab | `test/oberflaeche/hilfe_test.dart` |
+| Hilfe in der App, Tastenkürzel am PC | Signal, Threema | ✅ Einstellungen › Hilfe; F1 oder `?` zeigt Eingabe, Umschalt+Eingabe, Strg+Eingabe, Esc, Tab, Strg+F, Strg+N und Alt+Pfeil | `test/oberflaeche/hilfe_test.dart`, `test/oberflaeche/n_dialoge_kuerzel_test.dart` |
 | Echte Umlaute in allen deutschen Texten | — | ✅ Liste typischer Umschreibungen | `test/oberflaeche/umlaute_test.dart` |
 
 ## Was bewusst NICHT gebaut wurde — und warum

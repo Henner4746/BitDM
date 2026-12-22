@@ -538,6 +538,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     if (geloeschtWorden) unawaited(GeheimeAblage.raeumeJetzt());
     // Was geteilt wurde, gehoerte zur alten Identitaet.
     if (geloeschtWorden) unawaited(_teilen.verwirfAlles());
+    // MIT DEM LETZTEN CHAT SCHLIESST SICH DAS ARCHIV: zurueckgeholt, entfernt
+    // oder verlassen. Die leere Liste danach sah aus, als waeren alle Chats weg.
+    if (_zeigeArchiv && _imArchiv == 0) _zeigeArchiv = false;
     if (geloeschtWorden) {
       // Filter und Suche der alten Identitaet gehoeren nicht zur neuen.
       _filter = 'alle';
