@@ -6830,6 +6830,24 @@ def test_eine_anmeldung_zaehlt_fuer_die_lange_frist(relay):
     assert rs.db.execute("SELECT angemeldet FROM geraetelisten").fetchone()[0] == 1
 
 
+def test_eine_spaeter_angelegte_liste_zaehlt_auch(relay, monkeypatch):
+    """Der uebliche Weg: erst das Geraet, spaeter die Liste. Bis zur naechsten
+    Anmeldung koennen Monate vergehen; geht das Geraet vorher ("Alles
+    loeschen", dreissig Tage weg), war die Liste mit dem naechsten Aufraeumen
+    weg statt nach einem Jahr."""
+    rs = relay
+    anna = make_user()
+    a = _geraet()
+    _lege_an(rs, anna)
+    _setze(rs, _liste(anna, 1, {1: a}, 1))
+    start = time.time()
+    with rs.db:
+        rs.db.execute("DELETE FROM identities WHERE user_id=?", (anna["user_id"],))
+    monkeypatch.setattr(rs.time, "time", lambda: start + 40 * 24 * 3600)
+    assert rs.raeume_verwaiste_listen() == 0
+    assert rs.gespeicherte_liste(anna["user_id"]) is not None
+
+
 def test_bestehende_listen_gelten_als_angemeldet(tmp_path):
     """Die Umstellung einer Datenbank von 2.2.0."""
     import relay_server as rs

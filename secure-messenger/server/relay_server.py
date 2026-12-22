@@ -4040,13 +4040,20 @@ async def setze_geraeteliste(req: GeraetelisteRequest, request: Request):
         kyber_weg = 0
         with db:
             db.execute(
+                # `angemeldet` gleich richtig: wer seine Liste erst anlegt,
+                # wenn das Geraet schon da ist, meldet sich danach womoeglich
+                # monatelang nicht neu an. Mit einer 0 waere die Liste weg,
+                # sobald das letzte Geraet geht (raeume_verwaiste_listen), und
+                # mit ihr, welche Geraete abgemeldet sind.
                 "INSERT INTO geraetelisten (user_id, epoche, liste,"
-                " sig_identitaet, sig_geraet, geaendert) VALUES (?,?,?,?,?,?)"
+                " sig_identitaet, sig_geraet, geaendert, angemeldet)"
+                " VALUES (?,?,?,?,?,?,"
+                " EXISTS(SELECT 1 FROM identities WHERE user_id=?))"
                 " ON CONFLICT(user_id) DO UPDATE SET epoche=excluded.epoche,"
                 " liste=excluded.liste, sig_identitaet=excluded.sig_identitaet,"
                 " sig_geraet=excluded.sig_geraet, geaendert=excluded.geaendert",
                 (uid, neu.epoche, neu.roh, neu.sig_identitaet, neu.sig_geraet,
-                 time.time()))
+                 time.time(), uid))
             for g in weg:
                 kyber_weg += loesche_geraet(uid, g)
             # Erledigt: Anfragen fuer Kennungen, die jetzt in der Liste stehen.
