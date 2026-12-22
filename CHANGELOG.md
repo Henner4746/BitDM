@@ -53,6 +53,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 
 **Einladen und Kontakte.**
 - „Freund einladen“ zeigt einen QR-Code, den jede Handykamera lesen kann. Der Scanner in BitDM liest auch Einladungslinks.
+- Der Einladungslink von jemandem, der schon dein Kontakt ist, öffnet gleich den Chat.
 - Eine Anfrage kommt wieder an, wenn ihr euch vorher blockiert, abgelehnt oder entfernt hattet.
 - Deine offene Anfrage kannst du antippen: Name geben, Einladung noch einmal schicken oder zurückziehen.
 - Du kannst einem Kontakt schon beim Hinzufügen einen Namen geben. Den siehst nur du.
@@ -101,14 +102,23 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 **PC und Browser.**
 - Escape schließt immer, was obenauf liegt. Neue Tasten: Strg+F, Strg+N (im Browser Alt+N), Alt+Pfeil. F1 zeigt alle.
 - Windows und Linux: Das Fenster merkt sich Größe und Ort, ein Klick auf eine Meldung holt BitDM nach vorn.
+- Die Eingabetaste bestätigt auch in Gruppe, Verteilerliste, Fotofenster und bei der BitDM-ID.
+- Linux: Ein Fenster ohne Fokus zählt nicht mehr als gelesen. Fehlt der Schlüsselbund, reicht nach dem Entsperren die Eingabetaste.
 - Windows: Beim Deinstallieren fragt BitDM, ob auch deine Nachrichten weg sollen. Ohne Antwort bleiben sie.
 - Linux: Menüeintrag mit Symbol und Einladungslinks (`./menu-entry.sh`). Das Archiv entpackt sich in einen Ordner `bitdm`.
 - Browser: Emoji sind bunt statt Kästchen, und Hebräisch, Arabisch, Chinesisch, Japanisch und Koreanisch sind lesbar. Die Schriften kommen von BitDM selbst, erst wenn sie gebraucht werden.
 - Browser: Ohne App-Passwort fragt er nach, bevor du die Seite verlässt. Die Zahl ungelesener Nachrichten steht im Tab.
+- Browser: Mit Vorlesehilfe geht nicht mehr nur die erste Nachricht hinaus.
 - Browser: Nach den 12 Wörtern legst du gleich ein App-Passwort fest. So bleibt deine Identität auch nach dem Schließen da. Gab es dort schon eine, holt BitDM sie mit deinen Wörtern zurück.
 - Browser: Der Ladebildschirm zeigt, wie weit er ist, und lädt nach einem Abriss weiter.
 - iPhone: Der Einladungslink lässt sich in BitDM vom Home-Bildschirm einfügen.
 - Ist Tor an und Orbot läuft nicht, steht das in der Chatliste.
+
+**Lesbar und vorlesbar.**
+- Mit TalkBack und anderen Vorlesehilfen ist jede Chatzeile und jede Nachricht ein eigener Halt, mit Absender und Uhrzeit. Was ein offenes Blatt verdeckt, wird nicht mehr mitgelesen.
+- 12 Wörter, BitDM-ID und Prüfnummer stehen in klarer Schrift.
+- Mit großer Schrift stehen Knöpfe untereinander, statt Wörter abzuschneiden. Karten über der Chatliste rollen mit.
+- Das Schreibfeld ist am Handy breiter: Aufnahme und Senden teilen sich einen Knopf.
 
 **Eigener Relay.** Höhere Grenzen, eine Obergrenze für Verbindungen, und jede Absage nennt ihren Grund. `install-relay.sh` stellt nginx passend ein. Erst den Relay erneuern, dann die App; beide Reihenfolgen laufen aber.
 
