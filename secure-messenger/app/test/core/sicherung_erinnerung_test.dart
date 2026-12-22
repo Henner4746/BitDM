@@ -18,11 +18,15 @@ import 'package:bitdm/core/crypto/bip39.dart';
 import 'package:bitdm/core/crypto/key_derivation.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart';
+import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:bitdm/core/store/chat_repository.dart';
 import 'package:bitdm/core/store/encrypted_database.dart';
 import 'package:bitdm/core/store/signal_store_repository.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/relay_attrappe.dart';
+import '../support/signal_hilfe.dart';
 
 void main() {
   final t0 = DateTime.utc(2026, 12, 1, 12);
@@ -164,6 +168,48 @@ void main() {
       expect(neu.sicherungAnbieten, isFalse);
       await pumpEventQueue();
       expect((await kern2.getPreferences()).sicherungAngebot, isFalse);
+    });
+
+    test('AUCH IM ECHTEN KERN stehen die beiden Merker sofort in der Datenbank',
+        () async {
+      // Sie werden still geschrieben (AppState._merkeVorab): scheiterte das
+      // hier, merkte es sonst niemand.
+      await signalBereit();
+      final ordner = Directory.systemTemp.createTempSync('bitdm_merker');
+      addTearDown(() {
+        try {
+          ordner.deleteSync(recursive: true);
+        } on FileSystemException {
+          // Windows gibt Handles verzoegert frei.
+        }
+      });
+      final lage = Relaylage();
+      Future<(AppState, RealMessengerCore)> neu(String name) async {
+        final kern = RealMessengerCore(
+          secretStore: SpeicherImKopf(),
+          databasePath: '${ordner.path}${Platform.pathSeparator}$name.db',
+          relayUri: Uri.parse('http://127.0.0.1:1'),
+          relayFactory: (uri, id) => RelayAttrappe(id, lage),
+        );
+        final st = AppState(kern)..updateBenachrichtigen = false;
+        addTearDown(st.dispose);
+        await st.boot();
+        return (st, kern);
+      }
+
+      final (a, kernA) = await neu('angelegt');
+      await a.identitaetAnlegen(kontrolleOffen: true);
+      expect(a.einstellungen.woerterPruefen, isTrue);
+      expect(a.sicherungAnbieten, isFalse);
+      expect((await kernA.getPreferences()).woerterPruefen, isTrue);
+      await a.merkeWoerterPruefen(false);
+      expect((await kernA.getPreferences()).woerterPruefen, isFalse);
+
+      final (b, kernB) = await neu('zurueck');
+      expect(await b.identitaetWiederherstellen(Bip39.generate()), isTrue);
+      expect(b.sicherungAnbieten, isTrue);
+      expect(b.einstellungen.woerterPruefen, isFalse);
+      expect((await kernB.getPreferences()).sicherungAngebot, isTrue);
     });
 
     test('eine NEU angelegte Identitaet bekommt kein Angebot', () async {

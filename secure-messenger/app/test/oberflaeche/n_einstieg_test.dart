@@ -6,16 +6,22 @@
 //     naechsten Start erinnert;
 //   * die Kontrolle nennt die falschen Nummern;
 //   * "Woerter neu eingeben" loescht nichts, was noch gebraucht wird;
-//   * nach dem Wiederherstellen kommt der Schutz-Schritt.
+//   * nach dem Wiederherstellen kommt der Schutz-Schritt;
+//   * Reiter, "Meine ID", "Kontakt hinzufuegen" und die Texte am PC.
 //
 // Die Woerter sind die des Entwurfskerns ("abandon … about"); kein Geheimnis.
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/crypto/address.dart';
 import 'package:bitdm/core/crypto/bip39.dart';
+import 'package:bitdm/core/einladung.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/id_finden.dart';
 import 'package:bitdm/core/messenger_core.dart' show AppPreferences;
+import 'package:bitdm/core/qr_bild.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
@@ -265,6 +271,19 @@ void main() {
     });
   });
 
+  /// Der ganze Weg ueber die Oberflaeche, bis in die Chatliste.
+  Future<void> stelleWieder(WidgetTester tester, List<String> woerter) async {
+    await tippe(tester, find.text(txt('en', 'restoreLink').toUpperCase()));
+    await tester.enterText(find.byType(TextField).first, woerter.join(' '));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tippe(tester, find.text(txt('en', 'restoreDo').toUpperCase()).last);
+    await warte(tester, 1600);
+    expect(find.text('SKIP FOR NOW'), findsOneWidget,
+        reason: 'wer umzog, wurde nie nach einem Schutz gefragt');
+    await tippe(tester, find.text('SKIP FOR NOW'));
+    await tippe(tester, find.byKey(const ValueKey('ohne-schutz-weiter')));
+  }
+
   group('WOERTER NEU EINGEBEN (die Karte nach dem Wiederherstellen)', () {
     final karte = find.byKey(const ValueKey('woerter-unbekannt'));
     final feld = find.byType(TextField);
@@ -277,11 +296,11 @@ void main() {
       addTearDown(us.dispose);
       final woerter = Bip39.generate();
       await starte(tester, mit: us);
-      await tester.runAsync(() => us.identitaetWiederherstellen(woerter));
-      us.unbekannt = true;
-      await tester.pumpWidget(const SizedBox());
-      await tester.pumpWidget(BitApp(state: us));
-      await warte(tester, 800);
+      await stelleWieder(tester, woerter);
+      us
+        ..unbekannt = true
+        ..notifyListeners();
+      await warte(tester);
       expect(karte, findsOneWidget);
       await tippe(tester, find.text(txt('en', 'restoreUnknownAgain').toUpperCase()));
       return woerter;
@@ -322,7 +341,6 @@ void main() {
       await tester.enterText(feld, woerter.join(' '));
       await tippe(tester, find.text('‹'));
       expect(karte, findsOneWidget, reason: 'zurueck fuehrte nicht zur Liste');
-      // Und die Woerter liegen nicht mehr im Feld.
       expect(us.hatIdentitaet, isTrue);
     });
 
@@ -356,17 +374,199 @@ void main() {
       'Chatliste', (tester) async {
     groesse(tester, const Size(420, 1400));
     await starte(tester);
-    await tippe(tester, find.text(txt('en', 'restoreLink').toUpperCase()));
-    await tester.enterText(find.byType(TextField).first, Bip39.generate().join(' '));
-    await tester.pump(const Duration(milliseconds: 100));
-    await tippe(tester, find.text(txt('en', 'restoreDo').toUpperCase()).last);
-    await warte(tester, 1600);
-    expect(find.text('SKIP FOR NOW'), findsOneWidget,
-        reason: 'wer umzog, wurde nie nach einem Schutz gefragt');
-    await tippe(tester, find.text('SKIP FOR NOW'));
-    await tippe(tester, find.byKey(const ValueKey('ohne-schutz-weiter')));
+    await stelleWieder(tester, Bip39.generate());
     expect(find.byKey(const ValueKey('sicherung-angebot')), findsOneWidget,
         reason: 'danach gehoert die Chatliste hin, nicht "Meine ID"');
+  });
+
+  testWidgets('WIEDERHERSTELLEN: das Feld ist auf dem ersten Bild, und '
+      'versehentlich zurueck loescht nichts', (tester) async {
+    sprache(tester, 'de');
+    groesse(tester, const Size(360, 640), schrift: 1.3);
+    await starte(tester);
+    await tippe(tester, find.text(txt('de', 'restoreLink').toUpperCase()));
+    final feld = find.byType(TextField);
+    expect(tester.getRect(feld).bottom, lessThan(640),
+        reason: 'drei Absaetze standen vor dem Feld, zu sehen war es nicht');
+    expect(tester.takeException(), isNull);
+
+    await tester.enterText(feld, 'abandon ability able');
+    await tippe(tester, find.text('‹'));
+    expect(find.text(txt('de', 'create').toUpperCase()), findsOneWidget);
+    await tippe(tester, find.text(txt('de', 'restoreLink').toUpperCase()));
+    expect(tester.widget<TextField>(feld).controller!.text, 'abandon ability able');
+  });
+
+  group('MIT IDENTITAET', () {
+    /// Direkt in die Chatliste, wie nach einem gewoehnlichen Start.
+    Future<void> inDieApp(WidgetTester tester, [String s = 'en']) async {
+      kern.simulateExistingIdentity = true;
+      await starte(tester);
+      await tippe(tester, find.text(txt(s, 'navChats').toUpperCase()).last);
+    }
+
+    Finder reiterText(String s, String k) =>
+        find.text(txt(s, k).toUpperCase()).last;
+
+    for (final s in ['en', 'de']) {
+      for (final schrift in [1.0, 1.3, 1.5, 2.0]) {
+        testWidgets('DIE REITER STEHEN IN EINER ZEILE: $s, 360 breit, '
+            'Schrift $schrift', (tester) async {
+          sprache(tester, s);
+          groesse(tester, const Size(360, 640), schrift: schrift);
+          await inDieApp(tester, s);
+          expect(tester.takeException(), isNull);
+          for (final k in ['navChats', 'navId', 'navSet']) {
+            final absatz = tester.renderObject<RenderParagraph>(find.descendant(
+                of: reiterText(s, k), matching: find.byType(RichText)));
+            final zeilen = absatz
+                .getBoxesForSelection(TextSelection(
+                    baseOffset: 0, extentOffset: txt(s, k).length))
+                .map((b) => b.top.round())
+                .toSet();
+            expect(zeilen, hasLength(1), reason: '${txt(s, k)} bricht um');
+            // Und bleibt im eigenen Drittel.
+            expect(tester.getRect(reiterText(s, k)).width, lessThanOrEqualTo(360));
+          }
+        });
+      }
+    }
+
+    testWidgets('DIE 12 WOERTER STEHEN OBEN IN DEN EINSTELLUNGEN', (tester) async {
+      groesse(tester, const Size(411, 891));
+      await inDieApp(tester);
+      await tippe(tester, reiterText('en', 'navSet'));
+      expect(tester.getRect(find.byKey(const ValueKey('woerter-zeigen'))).bottom,
+          lessThan(891 / 2), reason: 'elf Wischer weit unten sucht sie niemand');
+      await tippe(tester, find.byKey(const ValueKey('woerter-zeigen')));
+      expect(find.byKey(const ValueKey('woerter-dialog')), findsOneWidget);
+      await tippe(tester, find.text(txt('en', 'close')).last);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('DER DIALOG MIT DEN WOERTERN: kein Wort bricht um, auch bei '
+        'doppelter Schrift', (tester) async {
+      groesse(tester, const Size(360, 640), schrift: 2.0);
+      await inDieApp(tester);
+      // Links am Reiter: rechts unten liegt im Entwicklungsbau der Knopf "≡"
+      // darueber.
+      await tester.tapAt(tester.getRect(reiterText('en', 'navSet')).centerLeft +
+          const Offset(4, 0));
+      await warte(tester);
+      await tippe(tester, find.byKey(const ValueKey('woerter-zeigen')));
+      expect(tester.takeException(), isNull);
+      final wort = find.text('abandon').first;
+      final absatz = tester.renderObject<RenderParagraph>(
+          find.descendant(of: wort, matching: find.byType(RichText)));
+      expect(absatz.getMaxIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(absatz.size.width + 0.5));
+      await tippe(tester, find.text(txt('en', 'close')).last);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('MEINE ID: der Code zeigt die ID, auf Wunsch den Link, und '
+        'nach dem Verlassen wieder die ID', (tester) async {
+      groesse(tester, const Size(411, 1200));
+      await inDieApp(tester);
+      await tippe(tester, reiterText('en', 'navId'));
+      String inhalt() => tester.widget<QrBild>(find.byType(QrBild)).inhalt;
+      expect(inhalt(), st.meineAdresse,
+          reason: 'die Scanner bis 2.2.0 nehmen nur die nackte ID an');
+      await tippe(tester, find.text(txt('en', 'n_einstieg.qrKamera')));
+      expect(inhalt(), einladungsLink(st.meineAdresse));
+      expect(find.text(txt('en', 'n_einstieg.qrKameraText')), findsOneWidget);
+      // Beide liest der Scanner ab jetzt.
+      for (final gelesen in [st.meineAdresse, inhalt()]) {
+        final ich = BitdmAddress.normalize(st.meineAdresse);
+        expect(findeId(gelesen, gueltig: (id) => id == ich), ich);
+      }
+      await tippe(tester, reiterText('en', 'navSet'));
+      await tippe(tester, reiterText('en', 'navId'));
+      expect(inhalt(), st.meineAdresse);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    for (final s in ['en', 'de']) {
+      for (final schrift in [1.0, 2.0]) {
+        testWidgets('MEINE ID laeuft nicht ueber: $s, 360x640, Schrift $schrift',
+            (tester) async {
+          sprache(tester, s);
+          groesse(tester, const Size(360, 640), schrift: schrift);
+          await inDieApp(tester, s);
+          await tippe(tester, reiterText(s, 'navId'));
+          await tippe(tester, find.text(txt(s, 'n_einstieg.qrKamera')));
+          expect(tester.takeException(), isNull);
+          await tester.pump(const Duration(seconds: 2));
+        });
+      }
+    }
+
+    testWidgets('DIE EIGENE ID heisst "deine eigene ID", und die Meldung geht '
+        'mit der naechsten Eingabe', (tester) async {
+      groesse(tester, const Size(411, 1200));
+      await inDieApp(tester);
+      Future<void> sende(String id) async {
+        await tester.enterText(find.byType(TextField).last, id);
+        await tester.pump();
+        await tippe(tester, find.text(txt('en', 'sendReq').toUpperCase()));
+      }
+
+      await tippe(tester, find.text('+'));
+      final meldung = find.byKey(const ValueKey('adress-fehler'));
+      // Mit Strichen und gross geschrieben, wie aus der Zwischenablage.
+      await sende(adresseFormatiert(st.meineAdresse).toUpperCase());
+      expect(find.text(txt('en', 'n_einstieg.eigeneId')), findsOneWidget);
+      expect(find.text(txt('en', 'badAddress')), findsNothing);
+
+      await tester.enterText(find.byType(TextField).last, 'etwas anderes');
+      await tester.pump();
+      expect(meldung, findsNothing,
+          reason: 'die alte Meldung stand neben der neuen Eingabe');
+
+      // Und beim Verlassen der Seite geht sie auch.
+      await sende(st.meineAdresse);
+      expect(meldung, findsOneWidget);
+      await tippe(tester, find.text('‹'));
+      await tippe(tester, find.text('+'));
+      expect(meldung, findsNothing);
+      expect(st.letzterFehler, isNull);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('DIE KARTE ZU EINER ID geht, sobald eine andere im Feld steht',
+        (tester) async {
+      groesse(tester, const Size(411, 1200));
+      await inDieApp(tester);
+      final bekannt = st.aktiveKontakte.firstWhere((k) => !st.istNotizen(k.id)).id;
+      await tippe(tester, find.text('+'));
+      await tester.enterText(find.byType(TextField).last, bekannt);
+      await tester.pump();
+      await tippe(tester, find.text(txt('en', 'sendReq').toUpperCase()));
+      expect(find.text(txt('en', 'reqKnownNote')), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, 'x');
+      await tester.pump();
+      expect(find.text(txt('en', 'reqKnownNote')), findsNothing);
+      await tester.pump(const Duration(seconds: 2));
+    });
+  });
+
+  testWidgets('OHNE SCANNER KEIN "SCANNE": Schritt 2 am PC', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      groesse(tester, const Size(800, 1400));
+      kern.simulateExistingIdentity = true;
+      await starte(tester);
+      for (final id in st.kontakte.map((k) => k.id).toList()) {
+        await tester.runAsync(() => st.entferneKontakt(id));
+      }
+      await warte(tester);
+      expect(find.byKey(const ValueKey('erste-schritte')), findsOneWidget);
+      expect(find.textContaining('scan'), findsNothing);
+      expect(find.text(txt('en', 'n_einstieg.schritt2OhneKamera')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }
 
@@ -374,6 +574,10 @@ void main() {
 class _ZaehlenderKern extends FakeMessengerCore {
   int geloescht = 0;
   List<String>? zuletztWiederhergestellt;
+
+  // Der Entwurfskern zaehlt nur die Woerter; hier geht es um die Pruefsumme.
+  @override
+  bool isValidRecoveryPhrase(List<String> words) => Bip39.validate(words);
 
   @override
   Future<void> wipeEverything() {

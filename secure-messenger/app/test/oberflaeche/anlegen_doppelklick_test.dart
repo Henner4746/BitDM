@@ -165,8 +165,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
 
-    testWidgets('DOPPELKLICK: einmal wiederhergestellt, dann die Chatliste',
-        (tester) async {
+    testWidgets('DOPPELKLICK: einmal wiederhergestellt, dann der Schutz-Schritt '
+        'und die Chatliste', (tester) async {
       await mitWoertern(tester);
       await tester.tap(los.last);
       await tester.tap(los.last);
@@ -175,6 +175,15 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(kern.wiederhergestellt, 1);
       expect(arbeitet, findsNothing);
+      // Der Schutz-Schritt kommt seit dem 22.12.2026 auch hier.
+      for (final f in [
+        find.text('SKIP FOR NOW'),
+        find.byKey(const ValueKey('ohne-schutz-weiter')),
+      ]) {
+        await tester.ensureVisible(f);
+        await tester.tap(f);
+        await warte(tester);
+      }
       expect(find.byKey(const ValueKey('sicherung-angebot')), findsOneWidget,
           reason: 'wir stehen nicht auf der Chatliste');
     });
