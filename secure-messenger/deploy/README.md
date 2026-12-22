@@ -241,7 +241,7 @@ useradd --system --no-create-home --home-dir /nonexistent \
 install -d -o bitdmblob -g bitdmblob -m 0750 /srv/storage/bitdm-blobs
 usermod -aG bitdmblob www-data        # nginx liefert die Dateien selbst aus
 
-install -d -m 0700 /etc/bitdm
+install -d -m 0711 /etc/bitdm         # nicht 0700: Sperrliste und Waechter liegen auch hier
 umask 077
 openssl rand -base64 48 | tr -d '\n' > /etc/bitdm/blob.secret
 printf 'BITDM_BLOB_SECRET=%s\n' "$(cat /etc/bitdm/blob.secret)" > /etc/bitdm/blob.env
