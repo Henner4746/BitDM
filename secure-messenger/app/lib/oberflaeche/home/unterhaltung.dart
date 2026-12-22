@@ -4,12 +4,6 @@
 // und was beim Sperren vergessen wird, regelt _raeumeOberflaecheAuf dort.
 part of '../home.dart';
 
-/// Ein Befehl der Schreibzeile (/shrug) sollte etwas schicken, und es wurde
-/// nicht angenommen. Den Grund hat AppState.letzterFehler schon.
-class SendenAbgelehnt implements Exception {
-  const SendenAbgelehnt();
-}
-
 extension _Unterhaltung on _HomeState {
   /// Tauscht beim Wechsel der Unterhaltung den Entwurf aus.
   ///
@@ -18,10 +12,9 @@ extension _Unterhaltung on _HomeState {
   /// Abschicken an jemand anderen. Jetzt merkt sich jeder Chat seinen Text
   /// und worauf er antwortet, wie bei Signal und WhatsApp.
   ///
-  /// NUR IM SPEICHER, nie auf der Platte — dann muss dort auch nichts
-  /// verschluesselt werden, und nichts bleibt liegen. Nach einem Neustart ist
-  /// der Entwurf weg; das ist der Preis. Beim Sperren bleibt er, wie das
-  /// Eingabefeld selbst (siehe _raeumeOberflaecheAuf).
+  /// SEIT 22.12.2026 AUCH IN DER VERSCHLUESSELTEN ABLAGE (AppState.entwuerfe,
+  /// [_sichereEntwurf]): bis dahin lag er nur im Speicher, und mit der App war
+  /// auch der halbe Absatz weg (Testlauf t04).
   ///
   /// Eine laufende BEARBEITUNG endet beim Wechsel, wie mit dem Kreuz: ihr Text
   /// gehoert zur alten Nachricht und waere als Entwurf eine neue.
@@ -29,16 +22,9 @@ extension _Unterhaltung on _HomeState {
   /// [neu] null heisst: diesen Chat gibt es nicht mehr (Kontakt entfernt,
   /// Identitaet geloescht). Dann geht sein Entwurf mit.
   void _wechsleEntwurf(String? alt, String? neu) {
-    if (alt != null) {
-      final text = _bearbeitungsZiel == null ? draftCtl.text : '';
-      final antwort = _antwortZiel?.id;
-      if (neu == null || (text.trim().isEmpty && antwort == null)) {
-        _entwuerfe.remove(alt);
-      } else {
-        _entwuerfe[alt] = (text: text, antwortAuf: antwort);
-      }
-    }
-    final e = neu == null ? null : _entwuerfe.remove(neu);
+    if (alt != null) neu == null ? st.merkeEntwurf(alt, null) : _sichereEntwurf();
+    _entwurfTakt?.cancel();
+    final e = neu == null ? null : _entwuerfe[neu];
     // Den Bezug ueber die Kennung zurueckholen, nicht als gemerkte Nachricht:
     // ist sie inzwischen weg, faellt er still weg, statt auf etwas zu zeigen,
     // das es nicht mehr gibt.
@@ -47,12 +33,49 @@ extension _Unterhaltung on _HomeState {
         ? null
         : st.verlaufVon(neu).where((m) => m.id == bezug && !m.widerrufen).firstOrNull;
     _bearbeitungsZiel = null;
+    if (bezug != null && _antwortZiel == null && neu != null) {
+      unawaited(_holeBezug(neu, bezug));
+    }
     final text = e?.text ?? '';
     draftCtl.value = TextEditingValue(
         text: text, selection: TextSelection.collapsed(offset: text.length));
     // Damit die Leisten ueber dem Feld (Befehle, Erwaehnungen) beim naechsten
     // Tastendruck sicher neu gezeichnet werden.
     _warBefehl = true;
+  }
+
+  /// Nach einem Neustart ist der Verlauf noch nicht geladen, wenn der Entwurf
+  /// ins Feld kommt: die Nachricht, auf die er antwortet, kommt dann nach.
+  Future<void> _holeBezug(String cid, String id) async {
+    final List<Message> da;
+    try {
+      da = await st.core.getEinzelne(cid, {id});
+    } on MessengerException {
+      return;
+    }
+    final m = da.where((m) => m.id == id && !m.widerrufen).firstOrNull;
+    if (m == null || !mounted || chat != cid) return;
+    if (_antwortZiel != null || _bearbeitungsZiel != null) return;
+    setState(() => _antwortZiel = m);
+  }
+
+  /// Schreibt fest, was in der offenen Unterhaltung angefangen ist: beim
+  /// Wechseln und Weglegen, und waehrend des Tippens in jeder Pause.
+  ///
+  /// EINE BEARBEITUNG IST KEIN ENTWURF: ihr Text gehoert zur alten Nachricht.
+  /// Was davor im Feld stand, bleibt gemerkt.
+  void _sichereEntwurf() {
+    _entwurfTakt?.cancel();
+    final cid = chat;
+    if (cid == null || _bearbeitungsZiel != null) return;
+    st.merkeEntwurf(cid, (text: draftCtl.text, antwortAuf: _antwortZiel?.id));
+  }
+
+  /// Nicht bei jedem Buchstaben: jede Aenderung ist ein Schreiben in die
+  /// Datenbank, und im Browser legt das die ganze Datei neu ab.
+  void _planeEntwurf() {
+    _entwurfTakt?.cancel();
+    _entwurfTakt = Timer(const Duration(milliseconds: 1500), _sichereEntwurf);
   }
 
   /// Setzt an der Schreibmarke einen Zeilenumbruch ein (Umschalt+Eingabe).
@@ -93,19 +116,27 @@ extension _Unterhaltung on _HomeState {
   /// [roh] ist, was beim Abschicken dastand. Hat jemand inzwischen
   /// weitergetippt, bleibt das Neue stehen; hat er den Chat gewechselt, liegt
   /// der Text als Entwurf bei [cid] und geht dort weg.
-  void _entwurfAngenommen(String cid, String roh) {
+  ///
+  /// [bezugBleibt]: es war ein Befehl. Der sagt nichts, die angefangene
+  /// Antwort gilt also weiter dem naechsten Satz (Testlauf t05, Fund 5).
+  void _entwurfAngenommen(String cid, String roh, {bool bezugBleibt = false}) {
     if (chat != cid) {
-      if (_entwuerfe[cid]?.text == roh) _entwuerfe.remove(cid);
+      if (_entwuerfe[cid]?.text == roh) st.merkeEntwurf(cid, null);
       return;
     }
     final jetzt = draftCtl.text;
-    final rest = jetzt.startsWith(roh) ? jetzt.substring(roh.length) : jetzt;
+    var rest = jetzt.startsWith(roh) ? jetzt.substring(roh.length) : jetzt;
+    if (rest.isEmpty && _bearbeitungsZiel != null) rest = _entwuerfe[cid]?.text ?? '';
     draftCtl.value = TextEditingValue(
         text: rest, selection: TextSelection.collapsed(offset: rest.length));
     setState(() {
+      if (bezugBleibt) return;
       _antwortZiel = null;
       _bearbeitungsZiel = null;
     });
+    // SOFORT, nicht erst nach der Pause: sonst stuende die gesendete
+    // Nachricht nach einem Absturz noch einmal im Feld.
+    _sichereEntwurf();
   }
 
   Future<void> send() async {
@@ -121,17 +152,21 @@ extension _Unterhaltung on _HomeState {
   /// scheiterte — bei "zu lang" 4097 Zeichen auf einmal, und bei einer
   /// Ablage, die ein zweites Fenster weitergeschrieben hatte, ohne jede
   /// Meldung (Testlauf vom 22.12.2026).
-  Future<void> _schicke(String d, {DateTime? um}) async {
+  ///
+  /// Rueckgabe: ob es angenommen ist.
+  Future<bool> _schicke(String d, {DateTime? um}) async {
     final cid = chat;
-    if (cid == null || _sendetGerade) return;
+    if (cid == null || _sendetGerade) return false;
     final roh = draftCtl.text;
     final bearbeitet = _bearbeitungsZiel;
     final antwort = _antwortZiel;
     _sendetGerade = true;
     var ging = false;
+    var befehl = false;
     try {
-      if (um == null && d.startsWith('/') && bearbeitet == null && await _fuehreBefehlAus(d)) {
-        ging = true;
+      if (um == null && bearbeitet == null && _istBefehl(d)) {
+        befehl = true;
+        ging = await _fuehreBefehlAus(d);
       } else {
         _vergissPlanFehler();
         if (bearbeitet != null) {
@@ -141,11 +176,9 @@ extension _Unterhaltung on _HomeState {
           // selbst, der Neubau laeuft also noch waehrend dieses `await`.
           // Danach waere die Marke zu spaet.
           _selbstGeschrieben = true;
-          ging = await st.senden(cid, d, antwortAuf: antwort?.id, um: um);
+          ging = await st.senden(cid, _ausgeschrieben(d), antwortAuf: antwort?.id, um: um);
         }
       }
-    } on SendenAbgelehnt {
-      ging = false;
     } catch (_) {
       // WAS AUCH IMMER ES WAR: der Text bleibt stehen, und es steht da. Der
       // technische Grund liegt in AppState.letzteTechnischeMeldung.
@@ -155,9 +188,9 @@ extension _Unterhaltung on _HomeState {
       _sendetGerade = false;
       if (!ging) _selbstGeschrieben = false;
     }
-    if (!mounted) return;
+    if (!mounted) return ging;
     if (ging) {
-      _entwurfAngenommen(cid, roh);
+      _entwurfAngenommen(cid, roh, bezugBleibt: befehl);
       // Eine Meldung von vorhin gilt nicht mehr, wenn es jetzt ging.
       if (const {'zuLang', 'nichtGesendet'}.contains(st.letzterFehler)) {
         st.vergissFehler();
@@ -165,6 +198,7 @@ extension _Unterhaltung on _HomeState {
     }
     // Am Handy bleibt der Fokus von selbst, dort tippt niemand daneben.
     if (_amRechner) _fokusInsFeld();
+    return ging;
   }
 
   /// Was die Schreibzeile selbst zu melden hat. Null: dann gilt
@@ -209,26 +243,14 @@ extension _Unterhaltung on _HomeState {
   Future<void> _planeSenden() async {
     final d = draftCtl.text.trim();
     if (d.isEmpty || chat == null || _bearbeitungsZiel != null) return;
-    _vergissPlanFehler();
-    final jetzt = DateTime.now();
-    final tag = await showDatePicker(
-        context: context,
-        initialDate: jetzt,
-        firstDate: jetzt,
-        lastDate: jetzt.add(const Duration(days: 365)),
-        helpText: t('scheduleTitle'));
-    if (tag == null || !mounted) return;
-    final zeit = await showTimePicker(
-        context: context,
-        initialTime: TimeOfDay.fromDateTime(jetzt.add(const Duration(hours: 1))));
-    if (zeit == null) return;
-    final um = DateTime(tag.year, tag.month, tag.day, zeit.hour, zeit.minute);
-    if (!um.isAfter(DateTime.now())) {
-      st.setzeFehler('geplantVorbei');
+    // Sonst ging "/timer 1h" zur geplanten Zeit als Text hinaus.
+    if (_istBefehl(d)) {
+      _hinweis(t('n_zeit.befehlNichtPlanbar'));
       return;
     }
-    if (!mounted) return;
-    await _schicke(d, um: um);
+    final um = await _frageZeitpunkt();
+    if (um == null || !mounted) return;
+    if (await _schicke(d, um: um)) _sageGeplant(um);
   }
 
   /// Ein kurzer Auszug einer Nachricht — fuer Zitat, Antwortleiste und Liste.
@@ -302,9 +324,10 @@ extension _Unterhaltung on _HomeState {
 
   /// Bricht Antwort oder Bearbeiten ab: das Kreuz und die Zurueck-Geste. Der
   /// Text einer Bearbeitung geht mit — als Entwurf waere er eine neue
-  /// Nachricht. Eine angefangene Antwort behaelt ihren Text.
+  /// Nachricht —, und was davor angefangen war, steht wieder da. Eine
+  /// angefangene Antwort behaelt ihren Text.
   void _verwirfBezug() => setState(() {
-        if (_bearbeitungsZiel != null) draftCtl.clear();
+        if (_bearbeitungsZiel != null) draftCtl.text = _entwuerfe[chat]?.text ?? '';
         _antwortZiel = null;
         _bearbeitungsZiel = null;
       });
@@ -352,11 +375,10 @@ extension _Unterhaltung on _HomeState {
   // auch nicht, ob gerade eine galt. Jetzt steht eine Uhr im Kopf: leer, wenn
   // nichts verfaellt, gefaerbt mit der Frist, wenn doch. Antippen waehlt.
 
-  /// Nur wo man schreiben kann und es eine Frist gibt: nicht in den Notizen
-  /// (kein Gegenueber, kein Kontakt, an dem sie haengt), nicht in einer
-  /// Gruppe, aus der man ausgetreten ist.
+  /// Nur wo man schreiben kann: nicht in einer Gruppe, aus der man ausgetreten
+  /// ist. IN DEN NOTIZEN SCHON: dort verfiel zwar alles nach der Vorgabe, aber
+  /// der Knopf fehlte, und "/timer" wirkte trotzdem (Testlauf t05, Fund 7).
   bool _fristWaehlbar(String cid) =>
-      !st.istNotizen(cid) &&
       !(Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false));
 
   /// Was fuer diesen Chat eingestellt ist — 'std' folgt den Einstellungen.
@@ -365,7 +387,8 @@ extension _Unterhaltung on _HomeState {
     final s = Gruppe.istGruppenId(cid)
         ? st.gruppeZu(cid)?.fristSekunden
         : st.kontakte.where((k) => k.id == cid).firstOrNull?.fristSekunden;
-    if (s == null) return 'std';
+    // Fuer die Notizen gilt die Vorgabe nicht (AppState.fristFuer).
+    if (s == null) return st.istNotizen(cid) ? 'off' : 'std';
     if (s == 0) return 'off';
     if (s <= 3600) return '1h';
     if (s <= 86400) return '24h';
@@ -420,7 +443,8 @@ extension _Unterhaltung on _HomeState {
     final werte = <String, String>{
       // "Standard" sagt dazu, was der Standard GERADE ist — sonst muesste man
       // dafuer in die Einstellungen.
-      'std': '${t('chatFristStd')} (${fristText(st.einstellungen.messageLifetime)})',
+      if (!st.istNotizen(cid))
+        'std': '${t('chatFristStd')} (${fristText(st.einstellungen.messageLifetime)})',
       'off': t('off'),
       '1h': t('h1'),
       '24h': t('h24'),
@@ -555,7 +579,8 @@ extension _Unterhaltung on _HomeState {
                     // Zeile, jedes Mal, wenn die Gegenseite zu tippen anfaengt.
                     // Eine Zeile wie die beiden darueber: an einem schmalen
                     // Telefon stand hier sonst "VERSCHLUE / SSELT".
-                    Text(st.tipptGerade(cid) ? t('typing').toUpperCase() : t('encDetails').toUpperCase(),
+                    // Bei den Notizen gibt es keine Details zum Antippen.
+                    Text((st.tipptGerade(cid) ? t('typing') : t(st.istNotizen(cid) ? 'n_zeit.notizKopf' : 'encDetails')).toUpperCase(),
                         maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: mono(size: 10, color: st.tipptGerade(cid) ? p.accLight : p.dim, spacing: 1)),
                   ]),
@@ -615,6 +640,7 @@ extension _Unterhaltung on _HomeState {
       geteilteLeiste(cid),
       // Was noch nicht hinaus ist (home/anhang_mehr.dart).
       offeneVersandKarten(cid),
+      geplantLeiste(cid),
       // Gehoert zum Feld: ein Klick auf das Kreuz nimmt ihm nicht den Fokus.
       TextFieldTapRegion(child: eingabeBezug()),
       // DIE GEGENSTELLE HAT NUR EINE APP VOR 2.0.0. Ruhig, nicht als Fehler:
@@ -737,6 +763,7 @@ extension _Unterhaltung on _HomeState {
                       _neueZeile,
                   const SingleActivator(LogicalKeyboardKey.numpadEnter, shift: true):
                       _neueZeile,
+                  ..._befehlsTasten(),
                 },
                 child: TextField(
                 key: const ValueKey('schreibfeld'),
@@ -756,6 +783,7 @@ extension _Unterhaltung on _HomeState {
                 // verschluesselt.
                 enableIMEPersonalizedLearning: false,
                 onChanged: (text) {
+                  _planeEntwurf();
                   // Der Hinweis zaehlt mit, bis es passt.
                   if (st.letzterFehler == 'zuLang') {
                     if (zuVieleZeichen(text) == 0) {
@@ -772,6 +800,8 @@ extension _Unterhaltung on _HomeState {
                   // danach, damit die Leiste auch wieder verschwindet.
                   // "/" am Anfang oder ein "@" in einer Gruppe: die Leisten
                   // darueber haengen am Text.
+                  _befehlStelle = null;
+                  if (!text.startsWith('/')) _befehleZu = false;
                   final befehl = text.startsWith('/') ||
                       (text.contains('@') && st.gruppeZu(cid) != null);
                   if (befehl || _warBefehl) setState(() {});

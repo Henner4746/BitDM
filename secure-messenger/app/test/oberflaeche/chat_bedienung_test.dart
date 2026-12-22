@@ -213,7 +213,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('frist-off')));
     await warte(tester);
     expect(st.fristFuer(cid), isNull);
-    expect(find.bySemanticsLabel('Self-destructing messages: Off'), findsOneWidget);
+    expect(find.bySemanticsLabel('Disappearing messages: Off'), findsOneWidget);
 
     await tester.tap(uhr);
     await warte(tester);
@@ -222,7 +222,7 @@ void main() {
     expect(st.fristFuer(cid), const Duration(hours: 1));
     expect(find.descendant(of: uhr, matching: find.text('1 hour')), findsOneWidget,
         reason: 'die Uhr zeigt nicht, dass eine Frist gilt');
-    expect(find.bySemanticsLabel('Self-destructing messages: 1 hour'), findsOneWidget);
+    expect(find.bySemanticsLabel('Disappearing messages: 1 hour'), findsOneWidget);
 
     // Die gewaehlte steht mit Haken da; "Standard" folgt wieder den
     // Einstellungen.

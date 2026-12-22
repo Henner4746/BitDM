@@ -1,0 +1,118 @@
+// eingabe_dialog.dart — ein Fenster zum Ausfuellen: Umfrage, Verteilerliste.
+//
+// ZWEI DINGE MACHTE DER GEWOEHNLICHE AlertDialog FALSCH (Testlauf t05,
+// Fund 8 und 9): im Querformat blieben neben der Tastatur nur Titel und
+// Knoepfe uebrig, man tippte blind. Und ein Tipp daneben warf alles weg, was
+// schon dastand, ohne zu fragen.
+//
+// Teil von home.dart (part).
+part of '../home.dart';
+
+extension _EingabeDialog on _HomeState {
+  /// Zeigt [inhalt] unter [titel], mit "Abbrechen" und [tun].
+  ///
+  /// EIN AUFBAU FUER ALLE GROESSEN. Der Titel rollt mit, nur die Knoepfe
+  /// stehen fest; wird es eng, faellt der Rand weg. Zwei verschiedene
+  /// Aufbauten waeren schoener, aber beim Aufgehen der Tastatur wechselte
+  /// einer in den anderen, und das Feld verloere den Fokus.
+  ///
+  /// [gefuellt]: steht etwas da, das verloren ginge? Dann fragen Danebentippen,
+  /// Zurueck und Escape erst nach. "Abbrechen" ist deutlich genug.
+  Future<void> _zeigeEingabe({
+    required String titel,
+    required bool Function() gefuellt,
+    required List<Widget> Function(StateSetter neu) inhalt,
+    required String tun,
+    required FutureOr<void> Function(BuildContext ctx, StateSetter neu) beiTun,
+  }) =>
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(builder: (ctx, neu) {
+          final mq = MediaQuery.of(ctx);
+          final eng = mq.size.height - mq.viewInsets.bottom < 480;
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (weg, _) async {
+              if (weg) return;
+              if (gefuellt() && !await _sollVerwerfen(ctx)) return;
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: Dialog(
+              key: const ValueKey('eingabe-dialog'),
+              backgroundColor: p.surf,
+              insetPadding: EdgeInsets.symmetric(
+                  horizontal: mq.size.width < 480 || eng ? 12 : 40, vertical: eng ? 4 : 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(20, eng ? 10 : 20, 20, 4),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text(titel, style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+                        const SizedBox(height: 6),
+                        ...inhalt(neu),
+                      ]),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(12, 0, 12, eng ? 2 : 10),
+                    child: OverflowBar(alignment: MainAxisAlignment.end, children: [
+                      TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
+                      TextButton(
+                          key: const ValueKey('eingabe-tun'),
+                          onPressed: () => beiTun(ctx, neu),
+                          child: Text(tun)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          );
+        }),
+      );
+
+  Future<bool> _sollVerwerfen(BuildContext ctx) async =>
+      await showDialog<bool>(
+        context: ctx,
+        builder: (c) => AlertDialog(
+          backgroundColor: p.surf,
+          title: Text(t('n_zeit.verwerfenFrage'),
+              style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(c, false), child: Text(t('n_zeit.verwerfenNein'))),
+            TextButton(
+                key: const ValueKey('eingabe-verwerfen'),
+                onPressed: () => Navigator.pop(c, true),
+                child: Text(t('n_zeit.verwerfenJa'))),
+          ],
+        ),
+      ) ??
+      false;
+
+  /// Ein Feld darin. DER NAME STEHT ALS BESCHRIFTUNG, nicht nur als Hinweis:
+  /// der verschwindet mit dem ersten Buchstaben, und die Vorleseschrift las
+  /// dann ein Feld ohne Namen vor. "Weiter" springt ins naechste Feld.
+  Widget _eingabeFeld(TextEditingController feld, String name,
+          {Key? key, required int max, FocusNode? fokus, bool zuerst = false, bool zuletzt = false}) =>
+      TextField(
+        key: key,
+        controller: feld,
+        focusNode: fokus,
+        autofocus: zuerst,
+        maxLength: max,
+        enableIMEPersonalizedLearning: false,
+        textInputAction: zuletzt ? TextInputAction.done : TextInputAction.next,
+        style: mono(size: 13, color: p.ink),
+        decoration: InputDecoration(
+            labelText: name, counterText: '', labelStyle: mono(size: 13, color: p.dim)),
+      );
+
+  /// Was an den Eingaben nicht stimmt. Wird von selbst vorgelesen.
+  Widget _eingabeFehler(String text) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Semantics(
+            liveRegion: true, child: Text(text, style: mono(size: 11.5, color: p.tintInk, height: 1.45))),
+      );
+}

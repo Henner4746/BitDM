@@ -10,7 +10,7 @@ import 'dart:convert' show utf8;
 import 'dart:io' show File, Platform, Process;
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart'
-    show kDebugMode, kIsWeb, defaultTargetPlatform, listEquals, TargetPlatform;
+    show kDebugMode, kIsWeb, defaultTargetPlatform, listEquals, TargetPlatform, setEquals;
 import 'package:flutter/gestures.dart' show GestureBinding, PointerScrollEvent;
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/widgets.dart' as flutter show ConnectionState;
@@ -107,12 +107,16 @@ part 'home/kontakt_neu.dart';
 part 'home/kontaktweg.dart';
 part 'home/spitznamen.dart';
 part 'home/gruppen.dart';
+part 'home/verteiler.dart';
 part 'home/gruppen_hinweise.dart';
 part 'home/unterhaltung.dart';
 part 'home/nachricht.dart';
 part 'home/verlauf_teile.dart';
+part 'home/restzeit.dart';
+part 'home/geplant.dart';
 part 'home/links_oeffnen.dart';
 part 'home/befehle.dart';
+part 'home/eingabe_dialog.dart';
 part 'home/zahlung.dart';
 part 'home/melden.dart';
 part 'home/wallet.dart';
@@ -293,13 +297,21 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Ob die Schreibzeile beim letzten Tastendruck mit "/" begann.
   bool _warBefehl = false;
 
+  /// Welcher Befehl der Liste mit den Pfeiltasten gewaehlt ist, und ob Escape
+  /// sie zugemacht hat (befehle.dart).
+  int? _befehlStelle;
+  bool _befehleZu = false;
+
   /// Welche der angehefteten Nachrichten die Leiste gerade zeigt.
   int _angeheftetStelle = 0;
 
-  /// Die Entwuerfe der Unterhaltungen, die gerade NICHT offen sind — je Chat
-  /// der ungesendete Text und worauf er antwortet. Nur im Speicher, wie das
-  /// Eingabefeld selbst; siehe [_wechsleEntwurf].
-  final Map<String, ({String text, String? antwortAuf})> _entwuerfe = {};
+  /// Die Entwuerfe je Unterhaltung: der ungesendete Text und worauf er
+  /// antwortet. Der des offenen Chats hinkt dem Feld etwas hinterher
+  /// ([_sichereEntwurf]).
+  Map<String, Entwurf> get _entwuerfe => st.entwuerfe;
+
+  /// Sichert den Entwurf, sobald das Tippen kurz ruht ([_sichereEntwurf]).
+  Timer? _entwurfTakt;
 
   // ── Felder von home/nachricht.dart
 
@@ -638,6 +650,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       // Und die Entwuerfe: ungesendeter Text der alten Identitaet hat in der
       // neuen nichts verloren — auch nicht im Speicher.
       _entwuerfe.clear();
+      _entwurfTakt?.cancel();
     }
     // DIE IDENTITAET IST WEG — etwa durch eine Fernloeschung, die ablief,
     // waehrend die Chatliste offen war. Dann gehoert der Bildschirm zum
@@ -700,8 +713,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // Sperren weiter im Feld und im Speicher (Sicherheitsbewertung vom
     // 23.11.2026, SEC-M5). Der Nachrichtenentwurf (draftCtl) bleibt bewusst:
     // eine Sperre nach einer Minute Pause soll keinen halben Absatz kosten.
-    // Dasselbe gilt fuer die Entwuerfe der anderen Chats (_entwuerfe); sie
-    // gehen erst mit der Identitaet (_aktualisiere, geloeschtWorden).
+    // Die Entwuerfe der anderen Chats (_entwuerfe) stehen in der Datenbank und
+    // kommen nach dem Entsperren von dort wieder.
     // Was ein Dart-String einmal enthielt, laesst sich nicht ueberschreiben —
     // hier geht es darum, dass keine Referenz mehr darauf zeigt.
     addCtl.clear();
@@ -759,6 +772,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         // waehrend die App laengst verdeckt war. Bis 22.12.2026 wurde sie
         // dabei still verworfen; jetzt wartet sie als Karte.
         if (_aufnahmeSeit != null) unawaited(_haltAufnahmeAn());
+        // VOR dem Weglegen: das kann sperren, und danach ist die Ablage zu.
+        // Und Android beendet die App oft gerade dann.
+        _sichereEntwurf();
         st.vordergrund(false);
       case AppLifecycleState.inactive:
         // AM PC (Windows, Linux) heisst `inactive`: das Fenster ist offen,
@@ -817,6 +833,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _teilen.removeListener(_teilenGeaendert);
     _teilen.dispose();
     _fernAnzeigeTakt?.cancel();
+    _entwurfTakt?.cancel();
     draftCtl.dispose();
     suchCtl.dispose();
     addCtl.dispose();

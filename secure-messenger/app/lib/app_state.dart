@@ -968,6 +968,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     await core.removeContact(id);
     kontakte.removeWhere((k) => k.id == id);
     vergissVerlauf(id);
+    entwuerfe.remove(id);
+    geplante.remove(id);
     notifyListeners();
   }
 
@@ -1077,6 +1079,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     await _ladeVorschauen();
     await _ladeUngelesen();
     await _ladeVerteiler();
+    await _ladeEntwuerfe();
     await _ladeFernloeschung();
     await _ladeBlockierte();
     _hoereZu();
@@ -1200,6 +1203,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       // Schon im Hintergrund zugesperrt (oder gerade dabei): nichts, was
       // jetzt folgt, darf den Kern noch anfassen.
       if (gesperrt) return;
+      // VOR DEM ERSTEN BILD: im Hintergrund lief kein Wecker. Das Aufraeumen
+      // unten geht durch die Datenbank, und so lange stand Abgelaufenes noch
+      // einmal da (Testlauf vom 22.12.2026).
+      if (vergissAbgelaufene()) notifyListeners();
       // Was im Hintergrund in die offene Unterhaltung kam, ist jetzt gesehen.
       final offen = offeneUnterhaltung;
       if (offen != null && ungelesen.remove(offen) != null) {
@@ -1774,6 +1781,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     suchText = '';
     suchTreffer = const [];
     verteiler = const [];
+    entwuerfe.clear();
+    geplante.clear();
     blockierte = const [];
     ausgetretene = const {};
     _tipptBis.clear();
@@ -2019,6 +2028,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         vorschauen[u.chatId]?.nachricht?.id != u.messageId) {
       unawaited(_ladeVorschauen());
     }
+    // Ab jetzt laeuft ihre Frist, auch in einem Chat, der nicht geladen ist.
+    if (u.status == MessageStatus.sent) _planeVerfall();
     final liste = verlaeufe[u.chatId];
     final i = liste?.indexWhere((m) => m.id == u.messageId) ?? -1;
     if (i < 0) {
@@ -2031,8 +2042,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       if (_fruehStatus.length > 64) _fruehStatus.remove(_fruehStatus.keys.first);
       return;
     }
-    liste![i] = liste[i].copyWith(status: u.status);
+    final vorher = liste![i];
+    liste[i] = vorher.mitStatus(u.status);
     notifyListeners();
+    // EINE GEPLANTE RUECKT DABEI ANS ENDE (ChatRepository.setzeStatus).
+    if (vorher.geplantFuer != null && vorher.wartetAufVersand && u.status.istDraussen) {
+      unawaited(_ladeNeu(u.chatId));
+    }
   }
 
   /// Ungelesene fremde Nachrichten je Unterhaltung (nur die mit welchen).
@@ -2277,6 +2293,32 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     }
   }
 
+  /// Angefangene Nachrichten je Unterhaltung, auch nach einem Neustart
+  /// ([MessengerCore.getEntwuerfe]). Klartext: geht beim Sperren mit weg und
+  /// kommt danach aus der Datenbank wieder.
+  final Map<String, Entwurf> entwuerfe = {};
+
+  Future<void> _ladeEntwuerfe() async {
+    try {
+      final da = await core.getEntwuerfe();
+      if (!gesperrt) entwuerfe.addAll(da);
+    } on MessengerException {
+      return;
+    }
+  }
+
+  /// Merkt sich, was in [chatId] angefangen ist; null oder leer heisst nichts.
+  /// Geschrieben wird nur eine Aenderung.
+  void merkeEntwurf(String chatId, Entwurf? e) {
+    final neu = e == null || (e.text.trim().isEmpty && e.antwortAuf == null) ? null : e;
+    if (entwuerfe[chatId] == neu) return;
+    neu == null ? entwuerfe.remove(chatId) : entwuerfe[chatId] = neu;
+    if (gesperrt || !hatIdentitaet) return;
+    // Ein Entwurf ist kein Grund fuer eine Fehlermeldung: der Text steht ja
+    // noch im Feld.
+    unawaited(core.speichereEntwurf(chatId, neu).catchError((Object e) => _merkeTechnisch(e)));
+  }
+
   /// Verteilerlisten (siehe [Verteiler]).
   List<Verteiler> verteiler = const [];
 
@@ -2298,6 +2340,21 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     notifyListeners();
   }
 
+  /// Neuer Name oder andere Leute fuer die Liste [id].
+  Future<void> aendereVerteiler(String id, String name, List<String> mitglieder) async {
+    verteiler = [
+      for (final v in verteiler)
+        v.id != id
+            ? v
+            : Verteiler(
+                id: id,
+                name: name.trim(),
+                mitglieder: mitglieder.take(Verteiler.maxMitglieder).toList()),
+    ];
+    await core.speichereVerteiler(verteiler);
+    notifyListeners();
+  }
+
   Future<void> loescheVerteiler(String id) async {
     verteiler = verteiler.where((v) => v.id != id).toList();
     await core.speichereVerteiler(verteiler);
@@ -2314,14 +2371,28 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// JE MITGLIED GEFANGEN. Vorher brach der erste Fehler die Schleife ab: die
   /// Haelfte der Liste bekam die Nachricht, der Rest nicht, und die Meldung
   /// sagte nichts davon.
-  Future<({int gesendet, int fehlgeschlagen})> sendeAnVerteiler(
-      String id, String text) async {
+  ///
+  /// `gescheitert` und `keinKontakt` nennen WEN es traf: "an 3 von 5" half
+  /// niemandem (Testlauf t08, Fund 10). Wer kein Kontakt mehr ist, wurde
+  /// vorher sogar stillschweigend uebersprungen. [nur]: noch einmal allein an
+  /// die, bei denen es scheiterte — sonst bekaeme der Rest sie doppelt.
+  Future<
+      ({
+        int gesendet,
+        int fehlgeschlagen,
+        List<String> gescheitert,
+        List<String> keinKontakt
+      })> sendeAnVerteiler(String id, String text, {Set<String>? nur}) async {
     final v = verteiler.where((x) => x.id == id).firstOrNull;
-    if (v == null || text.trim().isEmpty) return (gesendet: 0, fehlgeschlagen: 0);
+    final gescheitert = <String>[], keinKontakt = <String>[];
     var gesendet = 0;
     var fehlgeschlagen = 0;
-    for (final m in v.mitglieder) {
-      if (!aktiveKontakte.any((k) => k.id == m)) continue;
+    for (final m in v == null || text.trim().isEmpty ? const <String>[] : v.mitglieder) {
+      if (nur != null && !nur.contains(m)) continue;
+      if (!aktiveKontakte.any((k) => k.id == m)) {
+        keinKontakt.add(m);
+        continue;
+      }
       final fehlerVorher = letzterFehler;
       try {
         letzterFehler = null;
@@ -2332,15 +2403,22 @@ class AppState extends ChangeNotifier with VerlaufLaden {
           letzterFehler = fehlerVorher;
         } else {
           fehlgeschlagen++;
+          gescheitert.add(m);
           if (letzterFehler != 'zuLang') letzterFehler = fehlerVorher;
         }
       } catch (e) {
         fehlgeschlagen++;
+        gescheitert.add(m);
         _merkeTechnisch(e);
         letzterFehler = fehlerVorher;
       }
     }
-    return (gesendet: gesendet, fehlgeschlagen: fehlgeschlagen);
+    return (
+      gesendet: gesendet,
+      fehlgeschlagen: fehlgeschlagen,
+      gescheitert: gescheitert,
+      keinKontakt: keinKontakt,
+    );
   }
 
   Future<void> _ladeUngelesen() async {
@@ -2368,7 +2446,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     final frueh = _fruehStatus.remove(m.id);
     final mit = frueh == null || frueh.index <= m.status.index
         ? m
-        : m.copyWith(status: frueh);
+        : m.mitStatus(frueh);
     verlaeufe[chatId] = [...?verlaeufe[chatId], mit];
     _merkeVorschau(mit);
     neuAb.remove(chatId);
@@ -2818,6 +2896,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     unawaited(holeVonSelbst());
     reaktionen[id] = await core.getReaktionen(id);
     stimmen[id] = await core.getStimmen(id);
+    await _ladeGeplante(id);
     if (Gruppe.istGruppenId(id)) {
       gruppenHinweise[id] = await core.getGruppenHinweise(id);
     }
@@ -2864,6 +2943,42 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     reaktionen[chat] = await core.getReaktionen(chat);
     stimmen[chat] = await core.getStimmen(chat);
     anhaenge[chat] = await core.getAnhaenge(chat);
+    await _ladeGeplante(chat);
+    notifyListeners();
+  }
+
+  /// Was in einer Unterhaltung noch auf seine Zeit wartet, das Naechste
+  /// zuerst. Eigens gefragt und nicht aus dem Verlauf gesucht: der ist nur zum
+  /// Teil geladen.
+  final Map<String, List<Message>> geplante = {};
+
+  Future<void> _ladeGeplante(String chat) async {
+    final da = await core.getGeplante(chat);
+    if (gesperrt) return;
+    geplante[chat] = da;
+  }
+
+  /// Verschiebt eine geplante Nachricht; ohne [um] geht sie gleich hinaus.
+  /// false: dafuer ist es zu spaet, sie ist schon weg.
+  Future<bool> verschiebeGeplante(String chatId, String messageId, DateTime? um) =>
+      core.verschiebeGeplante(chatId, messageId, um);
+
+  Future<bool> holeGeloeschteZurueck(String chatId, String messageId) =>
+      core.holeGeloeschteZurueck(chatId, messageId);
+
+  /// "Chat leeren" — nur auf diesem Geraet, und nicht zurueckzuholen.
+  Future<void> leereChat(String chatId) async {
+    await core.leereChat(chatId);
+    vergissVerlauf(chatId);
+    for (final ablage in [reaktionen, stimmen, anhaenge, gruppenHinweise, geplante]) {
+      ablage.remove(chatId);
+    }
+    ungelesen.remove(chatId);
+    sterne = [for (final m in sterne) if (m.chatId != chatId) m];
+    suchTreffer = [for (final m in suchTreffer) if (m.chatId != chatId) m];
+    await _ladeVorschauen();
+    // Ist er gerade offen, muss er leer dastehen und nicht ungeladen.
+    if (offeneUnterhaltung == chatId) await _oeffne(chatId);
     notifyListeners();
   }
 
@@ -2914,14 +3029,17 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Stimmen stimmenZu(String chatId, String umfrageId) =>
       stimmen[chatId]?[umfrageId] ?? const {};
 
-  Future<void> sendeUmfrage(String chatId, Umfrage u) async {
-    final m = await core.sendeUmfrage(chatId, u);
+  Future<void> sendeUmfrage(String chatId, Umfrage u, {String? antwortAuf}) async {
+    final m = await core.sendeUmfrage(chatId, u, antwortAuf: antwortAuf);
     _haengeEigeneAn(chatId, m);
     notifyListeners();
   }
 
   Future<void> stimme(String chatId, String umfrageId, List<int> auswahl) =>
       _versuche(() => core.stimme(chatId, umfrageId, auswahl));
+
+  Future<void> beendeUmfrage(String chatId, String umfrageId) =>
+      _versuche(() => core.beendeUmfrage(chatId, umfrageId));
 
   /// Schickt eine Zahlungsanfrage (lib/core/zahlung/zahlungsanfrage.dart).
   Future<void> sendeZahlungsanfrage(String chatId, Zahlungsanfrage z) async {
@@ -3276,7 +3394,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     final eigen = Gruppe.istGruppenId(chatId)
         ? gruppeZu(chatId)?.fristSekunden
         : kontakte.where((k) => k.id == chatId).firstOrNull?.fristSekunden;
-    if (eigen == null) return einstellungen.messageLifetime;
+    if (eigen == null) return istNotizen(chatId) ? null : einstellungen.messageLifetime;
     return eigen == 0 ? null : Duration(seconds: eigen);
   }
 
@@ -4632,6 +4750,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       // Eine neue Liste zu bauen kostet bei Chatlaengen nichts und macht die
       // Annahme ueberfluessig.
       _haengeEigeneAn(id, m);
+      if (m.geplantFuer != null) await _ladeGeplante(id);
       notifyListeners();
       return true;
     } on MessageTooLargeException {
@@ -4907,6 +5026,31 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       // Kein Grund, irgendetwas anzuhalten: es gibt Geraete ohne diesen
       // Bildschirm, und der Nutzer findet ihn dann von Hand.
     }
+  }
+
+  /// Nimmt Abgelaufenes aus allem, was schon geladen ist — ohne Datenbank und
+  /// damit noch vor dem naechsten Bild. Rueckgabe: ob etwas weg ist.
+  bool vergissAbgelaufene() {
+    final jetzt = DateTime.now().toUtc();
+    bool um(Message m) => m.abgelaufen(jetzt);
+    var weg = vergissAbgelaufeneVerlaeufe(um);
+    if (sterne.any(um)) {
+      sterne = [for (final m in sterne) if (!um(m)) m];
+      weg = true;
+    }
+    if (suchTreffer.any(um)) {
+      suchTreffer = [for (final m in suchTreffer) if (!um(m)) m];
+      weg = true;
+    }
+    for (final e in vorschauen.entries.toList()) {
+      final m = e.value.nachricht;
+      if (m == null || !um(m)) continue;
+      // Was davor stand, weiss nur die Datenbank; [raeumeAbgelaufeneWeg] holt
+      // es gleich nach.
+      vorschauen[e.key] = ChatVorschau(aktiv: e.value.aktiv);
+      weg = true;
+    }
+    return weg;
   }
 
   /// Raeumt Abgelaufenes weg und meldet, ob sich etwas geaendert hat.

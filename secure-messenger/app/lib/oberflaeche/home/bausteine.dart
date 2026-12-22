@@ -66,12 +66,19 @@ extension _Bausteine on _HomeState {
     return "7d";
   }
 
-  /// Eine kurze Rueckmeldung am unteren Rand.
-  void _hinweis(String text) {
+  /// Eine kurze Rueckmeldung am unteren Rand. [dauer] laenger, wo es mehr zu
+  /// lesen oder mit [aktion] etwas zu tun gibt.
+  void _hinweis(String text,
+      {Duration dauer = const Duration(seconds: 2), SnackBarAction? aktion}) {
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 2)));
+      ..showSnackBar(SnackBar(
+          content: Text(text),
+          duration: dauer,
+          action: aktion,
+          // Sonst bliebe eine mit Knopf stehen, bis jemand sie wegwischt.
+          persist: false));
   }
 
   /// Eine kleine Rahmen-Marke in Monoschrift — derselbe Aufbau wie die
