@@ -46,7 +46,7 @@ extension _EingabeDialog on _HomeState {
             onPopInvokedWithResult: (weg, _) async {
               if (weg) return;
               if (gefuellt() && !await _sollVerwerfen(ctx, frage)) return;
-              _schliesse(ctx);
+              if (ctx.mounted) _schliesse(ctx);
             },
             child: Dialog(
               key: const ValueKey('eingabe-dialog'),

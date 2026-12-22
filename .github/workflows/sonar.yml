@@ -44,7 +44,7 @@ jobs:
     needs: token
     if: needs.token.outputs.da == 'ja'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,6 +64,33 @@ jobs:
       - name: Pakete holen
         working-directory: secure-messenger/app
         run: flutter pub get --enforce-lockfile
+
+      # DIE ABDECKUNG (seit 22.12.2026). Sonar misst nicht selbst; ohne diese
+      # Berichte stand jeder Pull-Request bei 0 % und war rot. Ob die Tests
+      # gruen sind, entscheidet ci.yml. Hier wird nur gemessen, deshalb haelt
+      # ein roter Test den Lauf nicht auf.
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Relay-Pakete und libsodium
+        run: |
+          sudo apt-get update && sudo apt-get install -y libsodium23
+          pip install --only-binary :all: --require-hashes \
+            -r secure-messenger/server/requirements.txt \
+            -r secure-messenger/server/requirements-test.txt
+      - name: Abdeckung des Relays messen
+        working-directory: secure-messenger/server
+        run: |
+          python -m coverage run --source=. --omit='test_*.py' -m pytest -q \
+            || echo "::warning::Relay-Tests rot, siehe ci.yml"
+          python -m coverage xml -o coverage.xml
+      - name: Abdeckung der App messen
+        working-directory: secure-messenger/app
+        run: |
+          flutter test --coverage --timeout 120s \
+            || echo "::warning::App-Tests rot, siehe ci.yml"
+          # Die Pfade im Bericht gelten ab app/, Sonar sucht ab der Wurzel.
+          sed -i 's#^SF:#SF:secure-messenger/app/#' coverage/lcov.info
 
       # VORHER KLAR SAGEN, WAS FEHLT. Beim ersten Lauf (18.10.2026) meldete der
       # Scanner nur "403 Forbidden" beim Holen der Java-Laufzeit. Dieser Schritt

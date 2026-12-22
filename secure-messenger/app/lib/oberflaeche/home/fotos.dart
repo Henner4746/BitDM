@@ -208,7 +208,7 @@ extension _Fotos on _HomeState {
               if (unterschrift.text.trim().isNotEmpty && !await _sollVerwerfen(ctx, null)) {
                 return;
               }
-              _schliesse(ctx);
+              if (ctx.mounted) _schliesse(ctx);
             },
             child: AlertDialog(
             key: const ValueKey('foto-vorschau'),

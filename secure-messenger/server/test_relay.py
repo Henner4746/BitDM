@@ -1539,7 +1539,7 @@ def test_anstoss_geht_ueber_loopback_raus(relay, klage_frisch, monkeypatch, caps
 
 
 def test_fuenfhundert_wird_bemerkt(relay, klage_frisch, monkeypatch, capsys):
-    """httpx wirft bei 5xx nicht von sich aus.
+    """httpcore wirft bei 5xx nicht von sich aus.
 
     Ohne die Statuspruefung bliebe ein antwortender, aber ablehnender
     Push-Server genauso unsichtbar wie vorher der gesperrte Connect.
@@ -6051,14 +6051,14 @@ def test_sv7_ein_client_fuer_alle_anstoesse(relay, klage_frisch, monkeypatch):
     empfaenger = make_user()
     _mit_endpunkt(rs, empfaenger)
     gebaut = []
-    echt = rs.httpx.AsyncClient
+    echt = rs.httpcore.AsyncConnectionPool
 
     class Zaehler(echt):
         def __init__(self, *a, **kw):
             gebaut.append(1)
             super().__init__(*a, **kw)
 
-    monkeypatch.setattr(rs.httpx, "AsyncClient", Zaehler)
+    monkeypatch.setattr(rs.httpcore, "AsyncConnectionPool", Zaehler)
     gesehen = []
     srv = _push_server(gesehen)
     try:
@@ -6079,6 +6079,49 @@ def test_sv7_ein_client_fuer_alle_anstoesse(relay, klage_frisch, monkeypatch):
         srv.shutdown()
     assert len(gesehen) == 5
     assert len(gebaut) == 1, f"{len(gebaut)} Clients fuer fuenf Anstoesse"
+
+
+def test_anstoss_packt_die_antwort_nicht_aus(relay, klage_frisch, monkeypatch, capsys):
+    """SNYK-PYTHON-HTTPX-23352778: ein Push-Server, der 50 MB in 50 KB packt,
+    darf den Relay keinen Speicher kosten. Der Anstoss gilt trotzdem."""
+    import gzip
+    import http.server
+    import tracemalloc
+
+    rs = relay
+    empfaenger = make_user()
+    _mit_endpunkt(rs, empfaenger)
+    bombe = gzip.compress(b"\0" * 50_000_000)
+
+    class Antwort(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.send_response(200)
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Content-Length", str(len(bombe)))
+            self.end_headers()
+            self.wfile.write(bombe)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Antwort)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setattr(
+            rs, "PUSH_ZIEL_BASIS", f"http://127.0.0.1:{srv.server_address[1]}")
+
+        async def lauf():
+            await rs.stosse_an(empfaenger["user_id"], 1)
+            await rs.schliesse_push_klient()
+
+        tracemalloc.start()
+        asyncio.run(lauf())
+        spitze = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+        srv.shutdown()
+    assert spitze < 5_000_000, f"{spitze} Byte fuer einen Anstoss"
+    assert "Anstoss geht nicht raus" not in capsys.readouterr().out
 
 
 def test_sv7_eine_flut_an_ein_geraet_weckt_es_nicht_hundertmal(relay, monkeypatch):

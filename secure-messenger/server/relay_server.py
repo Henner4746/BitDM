@@ -85,7 +85,7 @@ import time
 import urllib.parse
 from typing import NamedTuple
 
-import httpx
+import httpcore
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -4152,6 +4152,11 @@ def hole_beitritte(user_id: str, request: Request):
 
 PUSH_TIMEOUT = 8.0
 
+# Mehr liest der Relay von der Antwort des Push-Servers nicht. Gebraucht wird
+# nur der Status; der Rest wird ausgelesen, damit die Verbindung fuer den
+# naechsten Anstoss offen bleibt (ntfy antwortet mit rund 150 Byte).
+PUSH_ANTWORT_MAX = 64 * 1024
+
 # Nur eigene Push-Server. Ein Endpunkt, den ein Client frei waehlen darf,
 # machte diesen Relay zu einem Werkzeug, mit dem sich beliebige fremde Server
 # anschreiben lassen — jemand traegt eine fremde Adresse ein und laesst den
@@ -4313,7 +4318,12 @@ async def _stosse_an_bis_nichts_nachkam(user_id: str, device_id: int) -> None:
 
 # EIN Client fuer alle Anstoesse, statt einer je Anstoss (SV-7).
 #
-# httpx.AsyncClient baut beim Anlegen einen TLS-Kontext samt CA-Buendel,
+# HTTPCORE UND NICHT HTTPX (22.12.2026). httpx packt gepackte Antworten
+# selbst aus, ohne Grenze: ein paar Kilobyte vom Push-Server konnten den
+# Speicher fuellen (SNYK-PYTHON-HTTPX-23352778, noch ohne reparierte Fassung).
+# httpcore ist die Schicht darunter und packt nichts aus.
+#
+# Der Client baut beim Anlegen einen TLS-Kontext samt CA-Buendel,
 # synchron, also auf dem Event-Loop: gemessen 180 ms (Windows), unter Linux
 # weniger, aber nicht null - je gepufferter Nachricht. Auch auf
 # relay.bitdm.net, wo der POST ueber die Schleife und ohne TLS geht.
@@ -4321,14 +4331,18 @@ async def _stosse_an_bis_nichts_nachkam(user_id: str, device_id: int) -> None:
 # MIT DER SCHLEIFE GEMERKT: eine Verbindung im Pool gehoert zu der Schleife,
 # auf der sie aufgebaut wurde. Im Betrieb gibt es genau eine; die Tests
 # starten je asyncio.run eine neue und bekommen dann einen neuen Client.
-_push_klient: tuple[asyncio.AbstractEventLoop, httpx.AsyncClient] | None = None
+_push_klient: tuple[asyncio.AbstractEventLoop, httpcore.AsyncConnectionPool] | None = None
 
 
-def push_klient() -> httpx.AsyncClient:
+def push_klient() -> httpcore.AsyncConnectionPool:
     global _push_klient
     schleife = asyncio.get_running_loop()
     if _push_klient is None or _push_klient[0] is not schleife:
-        _push_klient = (schleife, httpx.AsyncClient(timeout=PUSH_TIMEOUT))
+        # Dieselben Grenzen, die httpx von sich aus setzte.
+        _push_klient = (schleife, httpcore.AsyncConnectionPool(
+            ssl_context=httpcore.default_ssl_context(),
+            max_connections=100, max_keepalive_connections=20,
+            keepalive_expiry=5.0))
     return _push_klient[1]
 
 
@@ -4338,6 +4352,20 @@ async def schliesse_push_klient() -> None:
     if _push_klient is not None:
         klient, _push_klient = _push_klient[1], None
         await klient.aclose()
+
+
+async def _leerer_post(ziel: str) -> int:
+    """Ein POST ohne Inhalt. Zurueck kommt nur der Status."""
+    fristen = dict.fromkeys(("connect", "read", "write", "pool"), PUSH_TIMEOUT)
+    async with push_klient().stream(
+            "POST", ziel, headers={"User-Agent": "bitdm-relay"}, content=b"",
+            extensions={"timeout": fristen}) as antwort:
+        gelesen = 0
+        async for stueck in antwort.aiter_stream():
+            gelesen += len(stueck)
+            if gelesen > PUSH_ANTWORT_MAX:
+                break
+        return antwort.status
 
 
 async def stosse_an(user_id: str, device_id: int) -> None:
@@ -4358,10 +4386,10 @@ async def stosse_an(user_id: str, device_id: int) -> None:
     if row is None or not row[0]:
         return
     try:
-        # NICHT follow_redirects=True. httpx folgt ab Werk nicht; ein
-        # Umzug wuerde den POST sonst an einen beliebigen Host tragen und
-        # den Host-Pin aus PUSH_ERLAUBTE_HOSTS aushebeln.
-        antwort = await push_klient().post(anstoss_ziel(row[0]), content=b"")
+        # KEINER UMLEITUNG FOLGEN, httpcore tut es nie. Ein Umzug wuerde den
+        # POST sonst an einen beliebigen Host tragen und den Host-Pin aus
+        # PUSH_ERLAUBTE_HOSTS aushebeln.
+        status = await _leerer_post(anstoss_ziel(row[0]))
     except Exception as exc:
         # Ein Anstoss, der nicht ankommt, ist kein Fehler des Absenders — die
         # Nachricht liegt in der Warteschlange und wird beim naechsten Start
@@ -4369,11 +4397,11 @@ async def stosse_an(user_id: str, device_id: int) -> None:
         # dauerhaft kaputter Push-Server niemandem auf.
         _push_ging_daneben(f"{type(exc).__name__}: {exc}")
         return
-    # httpx wirft bei 4xx/5xx NICHT von sich aus. Ohne diese Zeile bliebe ein
+    # httpcore wirft bei 4xx/5xx NICHT von sich aus. Ohne diese Zeile bliebe ein
     # antwortender, aber ablehnender Push-Server genauso unsichtbar wie vorher
     # der gesperrte Connect.
-    if antwort.status_code >= 400:
-        _push_ging_daneben(f"HTTP {antwort.status_code}")
+    if status >= 400:
+        _push_ging_daneben(f"HTTP {status}")
 
 
 # Wie viele Verbindungen gerade im Vorraum stehen: angenommen, aber noch

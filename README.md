@@ -420,7 +420,7 @@ How many tests each side has is listed once, under [Layout](#layout).
 Some app tests start a real relay and blob store in Python: `py -3` on
 Windows, `python3` elsewhere. Without fastapi and uvicorn there, they fail with
 "Relay startete nicht". Point them at a venv built from
-`server/requirements.txt` with `BITDM_PYTHON=/path/to/venv/bin/python flutter test`.
+`server/requirements.txt` and `server/requirements-test.txt` with `BITDM_PYTHON=/path/to/venv/bin/python flutter test`.
 Widget tests that go through onboarding call `woerterNotiert(tester)` from
 `test/support/woerter_probe_hilfe.dart` (it answers the word check) instead of
 tapping "I WROTE THEM DOWN"; do not use "Later" there, or the reminder shows up

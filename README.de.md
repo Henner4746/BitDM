@@ -443,7 +443,7 @@ Wie viele Tests jede Seite hat, steht an einer Stelle: unter [Aufbau](#aufbau).
 Ein Teil der App-Tests startet einen echten Relay und das Zwischenlager in
 Python: unter Windows mit `py -3`, sonst mit `python3`. Fehlen dort fastapi
 und uvicorn, scheitern diese Tests mit „Relay startete nicht“. Ein venv mit
-`server/requirements.txt` gibt man mit
+`server/requirements.txt` und `server/requirements-test.txt` gibt man mit
 `BITDM_PYTHON=/pfad/zum/venv/bin/python flutter test` vor. Widget-Tests, die
 durch den Einstieg gehen, rufen `woerterNotiert(tester)` aus
 `test/support/woerter_probe_hilfe.dart` (beantwortet die Wörter-Kontrolle),
