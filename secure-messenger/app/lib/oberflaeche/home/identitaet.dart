@@ -684,7 +684,14 @@ extension _Identitaet on _HomeState {
       ]),
     );
 
-    if (_imFenster) return SingleChildScrollView(child: inhalt);
+    // DER SCHLUESSEL TRENNT DIE LISTE VON DER KONTROLLE. Ohne ihn hielt Flutter
+    // beide fuer dasselbe Rollfeld und behielt die Stelle: im niedrigen
+    // Fenster kam man nach einer falschen Antwort unten heraus, und welche
+    // Nummer nicht stimmte, stand ueber dem Bild.
+    if (_imFenster) {
+      return SingleChildScrollView(
+          key: const ValueKey('woerter-lauf'), child: inhalt);
+    }
     // AUF DEM TELEFON SCROLLT ALLES, UND DER KNOPF STEHT FEST DARUNTER.
     //
     // Bis 22.12.2026 scrollten nur die Woerter, und zwar in dem, was die Texte
@@ -1019,9 +1026,13 @@ extension _Identitaet on _HomeState {
         title: Text(t('einstieg.erinnerungTitel'), style: doto(size: 17, color: p.ink)),
         content: SizedBox(
           width: 340,
-          child: Text(
-              '${t('einstieg.erinnerungText')}\n\n${t('einstieg.erinnerungNurEinmal')}',
-              style: mono(size: 12, color: p.muted, height: 1.5)),
+          // Bei grosser Schrift laenger als das Bild; ohne Rollen fehlte das
+          // Ende, und damit der Weg zu den Woertern.
+          child: SingleChildScrollView(
+            child: Text(
+                '${t('einstieg.erinnerungText')}\n\n${t('einstieg.erinnerungNurEinmal')}',
+                style: mono(size: 12, color: p.muted, height: 1.5)),
+          ),
         ),
         actions: [
           TextButton(
