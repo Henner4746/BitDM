@@ -21,8 +21,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'errors.dart';
@@ -91,11 +90,12 @@ class DeviceSecretStore implements SecretStore {
   /// NICHT UNTER LINUX: dort ist der haeufigste Fehler ein gesperrter
   /// Schluesselbund, und jeder Versuch fragt den Nutzer nach dem Passwort.
   Future<String?> _liesNochmal() async {
+    Future<String?> versuch() => ohneVerlust(() => _storage.read(key: _schluessel));
     try {
-      return await _storage.read(key: _schluessel);
+      return await versuch();
     } catch (_) {
       if (defaultTargetPlatform == TargetPlatform.linux) rethrow;
-      return _storage.read(key: _schluessel);
+      return versuch();
     }
   }
 
@@ -105,37 +105,24 @@ class DeviceSecretStore implements SecretStore {
       throw ArgumentError('Entropie muss 16 Bytes haben, hat ${entropy.length}');
     }
     try {
-      await _storage.write(key: _schluessel, value: base64.encode(entropy));
+      await ohneVerlust(
+          () => _storage.write(key: _schluessel, value: base64.encode(entropy)));
     } catch (e) {
       throw SchluesselspeicherException(
           'Schluesselspeicher nicht beschreibbar (${e.runtimeType})');
     }
   }
 
-  /// LOESCHEN MUSS AUCH GEHEN, WENN LESEN NICHT MEHR GEHT. Das Paket oeffnet
-  /// vor jedem Loeschen den Speicher, und bei einem kaputten Schluessel
-  /// scheitert schon das — "Alles loeschen" und das Panik-Passwort brachen
-  /// dann ab, BEVOR die Datenbank an der Reihe war. Erst hier, wo ohnehin
-  /// alles weg soll, darf das Paket den ganzen Speicher zuruecksetzen
-  /// (`resetOnError: true`). Damit geht auch die Wallet-Ablage; sie war mit
-  /// demselben Schluessel verschlossen und genauso unlesbar.
-  ///
-  /// NUR UNTER ANDROID: nur dort kennt das Paket diesen Schalter.
+  /// LOESCHEN MUSS AUCH GEHEN, WENN LESEN NICHT MEHR GEHT. "Alles loeschen"
+  /// und das Panik-Passwort brachen sonst ab, BEVOR die Datenbank an der Reihe
+  /// war. Erst hier, wo ohnehin alles weg soll, darf der ganze Speicher
+  /// zurueckgesetzt werden ([loescheNotfallsAlles]). Damit geht auch die
+  /// Wallet-Ablage; sie lag im selben Speicher und war genauso unlesbar.
   @override
   Future<void> delete() async {
     try {
-      await _storage.delete(key: _schluessel);
+      await loescheNotfallsAlles(_storage, _schluessel);
     } catch (e) {
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-        try {
-          await _storage.delete(
-              key: _schluessel,
-              aOptions: schluesselspeicherAndroid.copyWith(resetOnError: true));
-          return;
-        } catch (_) {
-          // Weiter mit dem ersten Fehler.
-        }
-      }
       throw SchluesselspeicherException(
           'Schluesselspeicher nicht loeschbar (${e.runtimeType})');
     }

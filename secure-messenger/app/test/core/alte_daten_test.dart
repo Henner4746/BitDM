@@ -152,6 +152,29 @@ void main() {
       expect(anhang().existsSync(), isFalse);
     });
 
+    test('NACH EINEM HARTEN ENDE liegt das Schreibprotokoll noch da: falsche '
+        'Woerter beschaedigen nichts', () async {
+      // Android beendet Apps, ohne sie zu fragen. Was zuletzt kam, steht dann
+      // nur in "-wal", und wer die Datei schliesst, schreibt es zurueck.
+      await kern.restoreIdentity(alteWoerter);
+      await kern.setPreferences((await kern.getPreferences()).copyWith(themaWandern: 41));
+      final hart = '${ordner.path}${Platform.pathSeparator}hart.db';
+      for (final endung in const ['', '-wal']) {
+        File('$pfad$endung').copySync('$hart$endung');
+      }
+      expect(File('$hart-wal').lengthSync(), greaterThan(0));
+      await kern.dispose();
+      pfad = hart;
+      kern = neuerKern(InMemorySecretStore());
+      await kern.initialize();
+      for (var i = 0; i < 2; i++) {
+        await expectLater(
+            kern.restoreIdentity(Bip39.generate()), throwsA(isA<AlteDatenException>()));
+      }
+      expect(await kern.restoreIdentity(alteWoerter), alteAdresse);
+      expect(await spur(), 41);
+    });
+
     test('DIE RICHTIGEN WOERTER BEHALTEN DIE DATEN, auch mit Zustimmung', () async {
       await kern.restoreIdentity(alteWoerter, alteDatenVerwerfen: true);
       expect(await spur(), 37);

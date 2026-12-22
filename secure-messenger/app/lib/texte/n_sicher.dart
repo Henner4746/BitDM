@@ -34,11 +34,11 @@ const Map<String, Map<String, String>> texteNSicher = {
         'Restart the device first. Often it works again after that.\n\nIf you start over, your identity, your messages and the wallet on this device are deleted for good.',
     'n_sicher.neuAnfangenJa': 'Delete everything',
     'n_sicher.neuAnfangenFehler':
-        'That did not work either. Open the settings of your device, choose BitDM under Apps and clear its storage.',
+        'That did not work either. Restart the device and try again. On Android you can also open the settings, choose BitDM under Apps and clear its storage.',
 
     // Wallet.
     'n_sicher.walletUnlesbar':
-        'The wallet storage of this device cannot be read right now. Nothing was deleted. Try again, or restart the device.',
+        'The wallet on this device cannot be opened right now. Nothing was deleted. Try again, or restart the device.\n\nIf it stays like this, you can delete it and set it up again with its own 12 words.',
     'n_sicher.walletNichtGeloescht':
         'The wallet could not be deleted. Restart the device and try again.',
     'n_sicher.walletNahbereich':
@@ -75,10 +75,10 @@ const Map<String, Map<String, String>> texteNSicher = {
         'Starte das Gerät zuerst neu. Oft geht es danach wieder.\n\nFängst du neu an, sind deine Identität, deine Nachrichten und die Wallet auf diesem Gerät endgültig gelöscht.',
     'n_sicher.neuAnfangenJa': 'Alles löschen',
     'n_sicher.neuAnfangenFehler':
-        'Auch das ging nicht. Öffne die Einstellungen deines Geräts, wähle unter Apps BitDM und lösche den Speicher.',
+        'Auch das ging nicht. Starte das Gerät neu und versuch es noch einmal. Unter Android kannst du auch die Einstellungen öffnen, unter Apps BitDM wählen und den Speicher löschen.',
 
     'n_sicher.walletUnlesbar':
-        'Der Wallet-Speicher dieses Geräts lässt sich gerade nicht lesen. Gelöscht wurde nichts. Versuch es noch einmal oder starte das Gerät neu.',
+        'Die Wallet auf diesem Gerät geht gerade nicht auf. Gelöscht wurde nichts. Versuch es noch einmal oder starte das Gerät neu.\n\nBleibt es dabei, kannst du sie löschen und mit ihren eigenen 12 Wörtern neu einrichten.',
     'n_sicher.walletNichtGeloescht':
         'Die Wallet ließ sich nicht löschen. Starte das Gerät neu und versuch es noch einmal.',
     'n_sicher.walletNahbereich':
