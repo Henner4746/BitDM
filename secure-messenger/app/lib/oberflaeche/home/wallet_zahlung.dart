@@ -53,8 +53,12 @@ extension _WalletZahlen on _HomeState {
       String cid, Message m, Future<void> Function(bool nochmal) weiter) async {
     final b = st.bezahltStand(cid, m.id);
     if (b == null) return weiter(false);
-    // Dieselbe noch einmal geht nur mit der Wallet, zu der sie gehoert.
-    final v = st.unklareZahlungen.where((x) => x.txid == b.unklar?.txid).firstOrNull;
+    // Dieselbe noch einmal geht nur mit der Wallet, zu der sie gehoert — und
+    // nicht, wenn eine ANDERE Zahlung die Anfrage schon beglichen hat: dann
+    // waere die unklare von vorher eine zweite.
+    final v = b.sicher
+        ? null
+        : st.unklareZahlungen.where((x) => x.txid == b.unklar?.txid).firstOrNull;
     final wahl = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
@@ -209,15 +213,23 @@ class _WalletZahlungState extends State<_WalletZahlung> {
   @override
   void initState() {
     super.initState();
-    if (widget.vermerk == null) unawaited(_lade());
+    // ERST NACH DIESEM BILD: die Abfrage meldet sich bei der ganzen
+    // Oberflaeche, und die baut gerade dieses Fenster.
+    if (widget.vermerk == null) unawaited(Future.microtask(_lade));
   }
 
   Future<void> _lade() async {
     if (_fehler != null) setState(() => _fehler = null);
     Object? f;
     try {
-      // Nach einer unklaren Zahlung erst fragen, welches Geld noch da ist.
-      if (st.walletStand == null || st.unklareZahlungen.isNotEmpty) {
+      // ERST FRAGEN, WELCHES GELD NOCH DA IST — aus dem Chat heraus war die
+      // Wallet-Seite vielleicht seit Stunden nicht offen. Neues Geld fehlte
+      // dann, und was dieselbe Wallet auf einem anderen Geraet ausgegeben hat,
+      // ginge hier ein zweites Mal hinaus und verdraengte jene Zahlung.
+      final alt = st.walletStand?.zeit;
+      if (alt == null ||
+          st.unklareZahlungen.isNotEmpty ||
+          DateTime.now().difference(alt) > const Duration(seconds: 30)) {
         await st.aktualisiereWallet(schnell: true);
       }
       final w = st.wallet;
@@ -377,7 +389,12 @@ class _WalletZahlungState extends State<_WalletZahlung> {
       canPop: _schritt != _Zahlschritt.sendet,
       child: AlertDialog(
         backgroundColor: p.surf,
-        title: Text(t('wpTitle'), style: h.mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+        // Die Frage "senden?" nur, solange sie noch offen ist.
+        title: Text(
+            t(_schritt == _Zahlschritt.laedt || _schritt == _Zahlschritt.frage
+                ? 'wpTitle'
+                : 'wallet'),
+            style: h.mono(size: 15, weight: FontWeight.w600, color: p.ink)),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (_schritt == _Zahlschritt.sendet)

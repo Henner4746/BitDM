@@ -141,30 +141,22 @@ extension WalletZahlungen on AppState {
       } on Object {
         throw const NichtVermerktException();
       }
-      Future<void> weg() async {
-        if (vorher) return;
+      try {
+        await w.sende(zahlung);
+      } on ZahlungUnklar {
+        rethrow;
+      } on Object catch (e) {
+        final sicherNicht =
+            e is ZahlungNichtGesendet || e is ZahlungAbgelehnt || e is WalletOhneNetz;
+        // "Nichts gesendet" gilt nur fuer DIESEN Versuch: was aus dem frueheren
+        // mit derselben Transaktion wurde, weiss weiter niemand.
+        if (!sicherNicht || vorher) throw ZahlungUnklar('$e', v.txid);
         try {
           await vergissZahlung(v);
         } on Object {
           // Gesperrt: dann steht "unklar" da, bis die Wallet nachsieht.
         }
-      }
-
-      try {
-        await w.sende(zahlung);
-      } on ZahlungNichtGesendet {
-        await weg();
         rethrow;
-      } on ZahlungAbgelehnt {
-        await weg();
-        rethrow;
-      } on WalletOhneNetz {
-        await weg();
-        rethrow;
-      } on ZahlungUnklar {
-        rethrow;
-      } on Object catch (e) {
-        throw ZahlungUnklar('$e', v.txid);
       }
       if (identical(w, wallet)) walletStand = w.stand;
       await _schliesseAb(v);
