@@ -114,8 +114,14 @@ extension Gruppenkern on RealMessengerCore {
       final chats = _chats;
       // Gesperrt oder geloescht, waehrend es lief.
       if (chats == null) return;
-      // Was selbst noch wartet, holt der gewoehnliche Nachversand.
-      if (m.status == MessageStatus.sending || m.status == MessageStatus.failed) {
+      // Was selbst noch wartet, holt der gewoehnliche Nachversand — ABER NUR,
+      // WENN SIE AN IHN NOCH NICHT HINAUS IST. In einer grossen Gruppe fordert
+      // er nach, waehrend sie noch an die anderen geht; und liegt sie wegen
+      // eines anderen Mitglieds, ueberspringt der Nachversand ihn, weil der
+      // Relay seine (unlesbare) schon angenommen hat ([_gruppeDraussen]).
+      final anIhn = _gruppeDraussen['$gid:${m.id}']?.contains(an) ?? false;
+      if (m.status == MessageStatus.failed ||
+          (m.status == MessageStatus.sending && !anIhn)) {
         continue;
       }
       final Payload p;
