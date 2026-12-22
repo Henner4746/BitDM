@@ -220,7 +220,7 @@ void main() {
     await zurListe(tester);
     await tester.tap(textEgalWie('+ New group'));
     await warte(tester);
-    final dialog = find.byType(AlertDialog);
+    final dialog = find.byKey(const ValueKey('eingabe-dialog'));
     await tester.enterText(
         find.descendant(of: dialog, matching: find.byType(TextField)), 'Wanderung');
     await tester.tap(find.descendant(of: dialog, matching: find.byType(Checkbox)).first);
