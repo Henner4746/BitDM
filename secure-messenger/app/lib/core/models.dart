@@ -986,6 +986,11 @@ class AppPreferences {
   /// sehen, was er geschrieben hat.
   final bool autoScroll;
 
+  /// Ob Fotos und Sprachnachrichten in der offenen Unterhaltung von selbst
+  /// geholt werden: 'nie', 'wlan' (ab Werk) oder 'immer'. Was dabei nie von
+  /// selbst geschieht, steht in core/anhang/auto_holen.dart.
+  final String bilderHolen;
+
   /// "Tippt gerade" zeigen und senden. Ab Werk AUS: es verraet, wann jemand
   /// die App offen hat. (Die Lesebestaetigungen sind dagegen ab Werk AN, wie
   /// bei Signal — test/core/preferences_test.dart haelt das fest. Die
@@ -1121,6 +1126,7 @@ class AppPreferences {
     this.nurNahbereich = false,
     this.naheAn = false,
     this.autoScroll = true,
+    this.bilderHolen = 'wlan',
     this.tippAnzeige = false,
     this.panikFach,
     this.fassungSpaeter,
@@ -1153,6 +1159,7 @@ class AppPreferences {
     bool? nurNahbereich,
     bool? naheAn,
     bool? autoScroll,
+    String? bilderHolen,
     bool? tippAnzeige,
     String? panikFach,
     bool loeschePanikFach = false,
@@ -1185,6 +1192,7 @@ class AppPreferences {
         nurNahbereich: nurNahbereich ?? this.nurNahbereich,
         naheAn: naheAn ?? this.naheAn,
         autoScroll: autoScroll ?? this.autoScroll,
+        bilderHolen: bilderHolen ?? this.bilderHolen,
         tippAnzeige: tippAnzeige ?? this.tippAnzeige,
         panikFach: loeschePanikFach ? null : (panikFach ?? this.panikFach),
         fassungSpaeter: fassungSpaeter ?? this.fassungSpaeter,

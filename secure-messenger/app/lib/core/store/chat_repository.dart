@@ -637,6 +637,9 @@ class ChatRepository {
       // Eintrag muss also true ergeben. Bei den beiden darueber ist es
       // umgekehrt, und die Schreibweise ist der einzige Unterschied.
       autoScroll: lies('auto_scroll') != '0',
+      bilderHolen: const ['nie', 'wlan', 'immer'].contains(lies('bilder_holen'))
+          ? lies('bilder_holen')!
+          : 'wlan',
       tippAnzeige: lies('tipp_anzeige') == '1',
       panikFach: (lies('panik_fach') ?? '').isEmpty ? null : lies('panik_fach'),
       fassungSpaeter: (lies('fassung_spaeter') ?? '').isEmpty ? null : lies('fassung_spaeter'),
@@ -675,6 +678,7 @@ class ChatRepository {
       setze('nur_nahbereich', p.nurNahbereich ? '1' : '0');
       setze('nahe_an', p.naheAn ? '1' : '0');
       setze('auto_scroll', p.autoScroll ? '1' : '0');
+      setze('bilder_holen', p.bilderHolen);
       setze('tipp_anzeige', p.tippAnzeige ? '1' : '0');
       setze('panik_fach', p.panikFach ?? '');
       setze('fassung_spaeter', p.fassungSpaeter ?? '');

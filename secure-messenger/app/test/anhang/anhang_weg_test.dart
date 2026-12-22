@@ -419,7 +419,7 @@ void main() {
       final leer = File('${ordner.path}${Platform.pathSeparator}leer.bin');
       await leer.writeAsBytes([]);
       await expectLater(
-          versand.schicke(leer), throwsA(isA<AnhangZuGross>()));
+          versand.schicke(leer), throwsA(isA<AnhangLeer>()));
     });
 
     test('T2-5GB: ABGEBROCHEN ZWISCHEN DEN STUECKEN — kein weiteres geht hinaus',
@@ -427,9 +427,13 @@ void main() {
       // QA-Bericht vom 18.11.2026: ein Versand von Gigabytes liess sich nicht
       // aufhalten. Hier bricht der Nutzer ab, nachdem das erste Stueck oben
       // ist.
+      final abbruch = Abbruch();
       await expectLater(
           versand.schicke(await dateiMit(ordner, 4 * stueckGroesse),
-              abgebrochen: () => relay.ausgestellt.isNotEmpty),
+              abbruch: abbruch,
+              fortschritt: (s) {
+                if (s.fertigeBytes >= stueckGroesse) abbruch.loeseAus();
+              }),
           throwsA(isA<AnhangAbgebrochen>()));
       expect(relay.ausgestellt, hasLength(1),
           reason: 'nach dem Abbruch ging noch ein Stueck hinaus');
@@ -520,6 +524,51 @@ void main() {
 
     test('ein absurd langer Name wird gekuerzt', () {
       expect(AnhangEmpfang.sichererName('x' * 500).length, lessThan(200));
+    });
+
+    test('UMLAUTE, LEERZEICHEN UND FREMDE SCHRIFTEN BLEIBEN', () {
+      for (final name in [
+        'Rechnung für Müller.pdf',
+        'Straßenplan (Ost) – Größe 2.png',
+        'Отчёт.docx',
+        '写真.jpg',
+        "L'été à Nîmes & co.txt",
+      ]) {
+        expect(AnhangEmpfang.sichererName(name), name);
+      }
+    });
+
+    test('LANG MIT UMLAUTEN: DIE ENDUNG BLEIBT, UND ES PASST AUF DIE PLATTE', () {
+      final n = AnhangEmpfang.sichererName('${'ü' * 300}.pdf');
+      expect(n, endsWith('.pdf'));
+      expect(n.length, greaterThan(50));
+      expect(utf8.encode(n).length, lessThanOrEqualTo(180));
+      expect(utf8.encode(AnhangEmpfang.sichererName('写' * 300)).length,
+          lessThanOrEqualTo(180));
+    });
+
+    test('UNSICHTBARES VERSCHWINDET, DIE WAHRE ENDUNG STEHT DA', () {
+      expect(AnhangEmpfang.sichererName('foto\u202Egpj.exe'), 'fotogpj.exe');
+      expect(AnhangEmpfang.sichererName('\u200Ba\u2066b\u2069\uFEFF\u061C.txt'), 'ab.txt');
+      expect(AnhangEmpfang.sichererName('rechnung.pdf${' ' * 80}.exe'),
+          'rechnung.pdf .exe');
+      expect(AnhangEmpfang.sichererName('a\u0000b\nc.txt'), 'a_b c.txt');
+      expect(AnhangEmpfang.sichererName('\u3164\u2800'), 'anhang');
+    });
+
+    test('WAS EIN DATEISYSTEM MISSVERSTEHT, GEHT NICHT DURCH', () {
+      expect(AnhangEmpfang.sichererName(r'a/b\c:d*e?f"g<h>i|j.txt'),
+          'a_b_c_d_e_f_g_h_i_j.txt');
+      expect(AnhangEmpfang.sichererName('programm.exe. . .'), 'programm.exe');
+      expect(AnhangEmpfang.sichererName('.versteckt'), 'versteckt');
+      for (final geraet in ['CON', 'con.txt', 'Aux.pdf', 'NUL', 'com1.log', 'LPT9.x.y', 'prn ', 'COM\u00B9.txt']) {
+        final n = AnhangEmpfang.sichererName(geraet);
+        expect(n, startsWith('_'), reason: '"$geraet" wurde "$n"');
+      }
+      expect(AnhangEmpfang.sichererName('Konto.txt'), 'Konto.txt');
+      expect(AnhangEmpfang.sichererName('com10.txt'), 'com10.txt');
+      // Ein halbes Ersatzpaar laesst sich nicht als UTF-8 schreiben.
+      expect(AnhangEmpfang.sichererName('a\uD800.txt'), 'a_.txt');
     });
   });
 }

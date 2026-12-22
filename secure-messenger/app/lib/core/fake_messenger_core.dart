@@ -11,7 +11,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'anhang/anhang_versand.dart' show AnhangAbgebrochen;
+import 'anhang/abbruch.dart';
 import 'fern_codewort.dart';
 import 'messenger_core.dart'; // re-exports models.dart + errors.dart
 import 'suchwort.dart';
@@ -324,13 +324,24 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<Map<String, AnhangEintrag>> getAnhaenge(String contactId) async {
     if (!_init) throw const NotInitializedException();
-    return Map.unmodifiable(_anhaenge[contactId] ?? const {});
+    // Eine eigene Karte, wie beim echten Kern (dort kommt sie frisch aus der
+    // Datenbank): AppState schreibt Wechsel hinein.
+    return Map.of(_anhaenge[contactId] ?? const {});
   }
 
   bool _anhangAbbruch = false;
 
   @override
   Future<void> brichAnhangVersandAb() async => _anhangAbbruch = true;
+
+  final Set<String> _holenAbgebrochen = {};
+
+  @override
+  Future<void> brichAnhangHolenAb(String contactId, String messageId) async {
+    if (_anhaenge[contactId]?[messageId]?.zustand == AnhangZustand.laedt) {
+      _holenAbgebrochen.add(messageId);
+    }
+  }
 
   @override
   Future<Message> sendeAnhang(String contactId, File datei,
@@ -394,8 +405,13 @@ class FakeMessengerCore implements MessengerCore {
     if (e.zustand == AnhangZustand.da) return e;
 
     _setzeAnhang(e.copyWith(zustand: AnhangZustand.laedt));
+    _holenAbgebrochen.remove(messageId);
     for (var i = 1; i <= 5; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 60));
+      if (_holenAbgebrochen.remove(messageId)) {
+        _setzeAnhang(e.copyWith(zustand: AnhangZustand.angekuendigt));
+        throw const AnhangAbgebrochen();
+      }
       if (_anhangStandCtl.isClosed) break;
       _anhangStandCtl.add(AnhangFortschritt(
           messageId: messageId,
@@ -773,6 +789,14 @@ class FakeMessengerCore implements MessengerCore {
         () => Contact(id: von, addedAt: _now, state: ContactState.incomingPending));
     _contactCtl.add(ContactEvent(
         type: ContactEventType.incomingRequest, contactId: von, at: _now));
+  }
+
+  /// Fuer Tests: ein Anhang wurde angekuendigt — Nachricht und Eintrag.
+  void simuliereAnhang(Message m, AnhangEintrag e) {
+    _anhaenge.putIfAbsent(e.chatId, () => {})[e.messageId] = e;
+    simuliereNachricht(m);
+    // Wie der echte Kern: erst die Nachricht, dann ihr Anhang.
+    _anhangWechselCtl.add(e);
   }
 
   /// Fuer Tests: [m] kommt an, wie sie ist.

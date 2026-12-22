@@ -607,6 +607,8 @@ extension _Unterhaltung on _HomeState {
       // Aus einer anderen App geteilte Bilder, die auf "Senden" warten
       // (home/teilen.dart).
       geteilteLeiste(cid),
+      // Was noch nicht hinaus ist (home/anhang_mehr.dart).
+      offeneVersandKarten(cid),
       // Gehoert zum Feld: ein Klick auf das Kreuz nimmt ihm nicht den Fokus.
       TextFieldTapRegion(child: eingabeBezug()),
       // DIE GEGENSTELLE HAT NUR EINE APP VOR 2.0.0. Ruhig, nicht als Fehler:
@@ -676,21 +678,23 @@ extension _Unterhaltung on _HomeState {
           // Knoepfe dieser Zeile gehoeren zum Feld: am Rechner nahm ihm ein
           // Klick auf "Senden" sonst den Fokus.
           child: TextFieldTapRegion(child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          // Waehrend einer Aufnahme eine eigene Zeile (home/sprach_blase.dart).
+          if (nimmtAuf(cid)) ...aufnahmeZeile(cid) else ...[
           // DIESER KNOPF WAR EIN BILD. Bis zum 26.07.2026 stand hier ein
           // Container ohne GestureDetector: er sah aus wie ein Knopf, liess
           // sich druecken und tat nichts. Jetzt haengt die Dateiauswahl daran.
           //
-          // Waehrend ein Versand laeuft, ist er stumm — einer nach dem
-          // anderen. Dass er das ist, sieht man ihm an (p.dim statt p.muted),
-          // statt dass ein Tippen ins Leere geht.
+          // Waehrend ein Versand laeuft, bleibt er offen (seit 22.12.2026):
+          // was dazukommt, stellt sich an (AppState.versende). Vorher war er
+          // in JEDER Unterhaltung gesperrt, solange irgendwo ein Video
+          // hochlud.
           //
           // Fuer die Vorlesefunktion hiess er nur "plus"; jetzt sagt er, was
-          // hinter ihm liegt, und waehrend eines Versands, dass er gerade
-          // nicht geht.
-          _knopfAnsage(t('barrierefreiheit_semantik.mehrAnhaengen'), st.schwebendeKennung == null, Masse.trefferflaeche(
+          // hinter ihm liegt.
+          _knopfAnsage(t('barrierefreiheit_semantik.mehrAnhaengen'), true, Masse.trefferflaeche(
             // DATEI ODER UMFRAGE. Ein Menue statt zweier Knoepfe: die
             // Eingabezeile ist am Telefon schon voll.
-            onTap: st.schwebendeKennung == null ? () => plusMenue(cid) : null,
+            onTap: () => plusMenue(cid),
             // So hoch wie die Trefferflaeche: sonst stuende das Plus mittig in
             // ihr und damit hoeher als Feld und Senden (siehe Masse).
             child: ExcludeSemantics(child: Container(
@@ -698,11 +702,10 @@ extension _Unterhaltung on _HomeState {
               decoration: BoxDecoration(
                   color: p.surf2,
                   borderRadius: BorderRadius.circular(Masse.eingabeRund),
-                  border: Border.all(
-                      color: st.schwebendeKennung == null ? p.line : p.lineSoft)),
+                  border: Border.all(color: p.line)),
               child: Text('+',
                   style: TextStyle(
-                      color: st.schwebendeKennung == null ? p.muted : p.dim,
+                      color: p.muted,
                       fontSize: 22,
                       fontWeight: FontWeight.w300,
                       height: 1)),
@@ -783,75 +786,30 @@ extension _Unterhaltung on _HomeState {
           ),
           const SizedBox(width: Masse.nah),
           // SPRACHNACHRICHT: nur, wo es den Kanal gibt (Android). Einmal
-          // tippen nimmt auf, noch einmal tippen schickt; das Kreuz daneben
-          // verwirft. Kein "gedrueckt halten": das verlangt eine ruhige Hand,
-          // und ein verrutschter Daumen schickte eine halbe Nachricht.
+          // tippen nimmt auf; dann steht statt dieser Zeile [aufnahmeZeile]
+          // da, mit "Senden" und Verwerfen. Kein "gedrueckt halten": das
+          // verlangt eine ruhige Hand, und ein verrutschter Daumen schickte
+          // eine halbe Nachricht.
           if (st.spracheMoeglich && _bearbeitungsZiel == null) ...[
-            if (_aufnahmeSeit != null) ...[
-              Semantics(
-                button: true,
-                toggled: _spracheEinmal,
-                label: t('onceToggle'),
-                child: GestureDetector(
-                  key: const ValueKey('sprache-einmal'),
-                  onTap: () => setState(() => _spracheEinmal = !_spracheEinmal),
-                  child: Container(
-                    width: Masse.eingabeHoehe, height: Masse.eingabeHoehe, alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                        color: _spracheEinmal ? p.tint : p.surf2,
-                        borderRadius: BorderRadius.circular(Masse.eingabeRund),
-                        border: Border.all(color: _spracheEinmal ? p.tintLine : p.line)),
-                    child: ExcludeSemantics(child: Text('1×', style: mono(size: 11, weight: FontWeight.w600,
-                        color: _spracheEinmal ? p.tintInk : p.muted))),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Semantics(
-                button: true,
-                label: t('voiceDiscard'),
-                child: GestureDetector(
-                  onTap: _verwirfAufnahme,
-                  child: Container(
-                    width: Masse.eingabeHoehe, height: Masse.eingabeHoehe, alignment: Alignment.center,
-                    decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(Masse.eingabeRund), border: Border.all(color: p.line)),
-                    child: ExcludeSemantics(child: Text('×', style: TextStyle(color: p.muted, fontSize: 20, height: 1))),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-            ],
             Semantics(
               button: true,
-              label: _aufnahmeSeit == null ? t('voice') : t('voiceSend'),
+              label: t('voice'),
               child: GestureDetector(
-                onTap: () => _aufnahmeSeit == null ? _starteAufnahme(cid) : _schickeAufnahme(cid),
+                onTap: () => _starteAufnahme(cid),
                 child: Container(
-                  key: ValueKey(_aufnahmeSeit == null ? 'mikro-bereit' : 'mikro-laeuft'),
+                  key: const ValueKey('mikro-bereit'),
                   height: Masse.eingabeHoehe, alignment: Alignment.center,
                   constraints: const BoxConstraints(minWidth: Masse.eingabeHoehe),
-                  padding: EdgeInsets.symmetric(horizontal: _aufnahmeSeit == null ? 0 : 12),
                   decoration: BoxDecoration(
-                      color: _aufnahmeSeit == null ? p.surf2 : p.tint,
+                      color: p.surf2,
                       borderRadius: BorderRadius.circular(Masse.eingabeRund),
-                      border: Border.all(color: _aufnahmeSeit == null ? p.line : p.tintLine)),
-                  // GEZEICHNET, NICHT GESETZT: Punkt = aufnehmen, Quadrat =
-                  // anhalten, wie an jedem Rekorder. Als Textzeichen (● ■)
-                  // hing ihre Groesse an der Schrift — das ● war in Chivo Mono
-                  // ein Stecknadelkopf neben dem vollen "+" (Emulatorlauf
-                  // 25.09.2026).
-                  child: _aufnahmeSeit == null
-                      ? Container(
-                          width: 12, height: 12,
-                          decoration: BoxDecoration(color: p.muted, shape: BoxShape.circle))
-                      : Row(mainAxisSize: MainAxisSize.min, children: [
-                          Container(
-                              width: 9, height: 9,
-                              decoration: BoxDecoration(
-                                  color: p.tintInk, borderRadius: BorderRadius.circular(1.5))),
-                          const SizedBox(width: 8),
-                          Text(_aufnahmeDauer(), style: mono(size: 12, color: p.tintInk)),
-                        ]),
+                      border: Border.all(color: p.line)),
+                  // GEZEICHNET, NICHT GESETZT. Als Textzeichen (●) hing die
+                  // Groesse an der Schrift — in Chivo Mono ein Stecknadelkopf
+                  // neben dem vollen "+" (Emulatorlauf 25.09.2026).
+                  child: Container(
+                      width: 12, height: 12,
+                      decoration: BoxDecoration(color: p.muted, shape: BoxShape.circle)),
                 ),
               ),
             ),
@@ -916,6 +874,7 @@ extension _Unterhaltung on _HomeState {
               );
             },
           ),
+          ],
           ])),
         ),
       ),
@@ -925,16 +884,20 @@ extension _Unterhaltung on _HomeState {
   String? chatFehlerText() {
     final f = st.letzterFehler;
     if (f == null) return null;
+    // Ein Fehler beim Senden in einer ANDEREN Unterhaltung steht dort.
+    if (!st.fehlerGehoertZu(chat ?? c1)) return null;
+    final anhang = anhangFehlerText(f);
+    if (anhang != null) return anhang;
     if (f == 'zuLang') return t('tooLong');
     if (f == 'nichtMehrMoeglich') return t('notPossible');
     if (f == 'geplantVorbei') return t('schedulePast');
     if (f == 'mikrofonNein') return t('micDenied');
     if (f == 'mikrofonDauerhaft') return t('micDeniedForever');
     if (f == 'aufnahmeFehler') return t('micFailed');
-    if (f == 'lagerVoll') return t('attachFull');
-    if (f == 'tagesmenge') return t('attachQuota');
+    if (f == 'lagerVoll') return t('attachFull') + stapelRestText(f);
+    if (f == 'tagesmenge') return t('attachQuota') + stapelRestText(f);
     if (f == 'anhangKaputt') return t('attachBroken');
-    if (f == 'anhangNetz' || f == 'anhangFehler') return t('attachNet');
+    if (f == 'anhangNetz' || f == 'anhangFehler') return t('attachNet') + stapelRestText(f);
     if (f == 'anhangWeb') return t('attachWeb');
     if (f == 'anhangLaeuft') return t('attachBusy');
     if (f == 'anhangKeineApp') return t('attachNoApp');

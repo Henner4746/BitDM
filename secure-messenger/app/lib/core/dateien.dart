@@ -142,6 +142,22 @@ abstract class DateiWahl {
   /// Mit Rumpf statt abstrakt: Attrappen in Tests, die davon nichts wissen,
   /// bleiben so unveraendert gueltig.
   Future<String?> speichere(String quelle, String name) async => null;
+
+  /// Wie [speichere], fuer eine Datei, die von der GEGENSTELLE kam: am PC mit
+  /// der Markierung "aus dem Internet" (Windows), damit ein Programm darin
+  /// nicht ohne Rueckfrage startet.
+  Future<String?> speichereAnhang(String quelle, String name) => speichere(quelle, name);
+
+  /// Ob es hier ein Teilen-Menue gibt (nur Android).
+  bool get teilenGeht => false;
+
+  /// Reicht die Datei [pfad] ueber das Teilen-Menue weiter. False, wenn keine
+  /// App sie nimmt.
+  Future<bool> teile(String pfad, {String? name}) async => false;
+
+  /// Ob das Netz gerade nichts kostet: WLAN oder Kabel ohne Datenlimit. Im
+  /// Zweifel false — dann wird nichts von selbst geholt.
+  Future<bool> ohneDatenlimit() async => false;
 }
 
 /// Die echte, ueber den Kanal in DateiKanal.kt (bzw. datei_kanal.cpp/.cc).
@@ -169,6 +185,15 @@ class SystemDateiWahl extends DateiWahl {
   @override
   Future<String?> speichere(String quelle, String name) =>
       Dateien.speichere(quelle, name);
+  @override
+  Future<String?> speichereAnhang(String quelle, String name) =>
+      Dateien.speichere(quelle, name, vonAussen: true);
+  @override
+  bool get teilenGeht => !imBrowser && defaultTargetPlatform == TargetPlatform.android;
+  @override
+  Future<bool> teile(String pfad, {String? name}) => Dateien.teile(pfad, name: name);
+  @override
+  Future<bool> ohneDatenlimit() => Dateien.ohneDatenlimit(imBrowser: imBrowser);
 }
 
 class Dateien {
@@ -276,26 +301,117 @@ class Dateien {
   ///
   /// ANDROID: der "Speichern unter"-Dialog des Systems (ACTION_CREATE_DOCUMENT)
   /// — wieder ohne Berechtigung, der Nutzer waehlt genau diesen einen Ort.
-  /// AM RECHNER beantworten die Startprogramme 'speichern' nicht (das kommt
-  /// als MissingPluginException an); die Datei landet dann im
-  /// Download-Ordner, und die Rueckgabe sagt, wo.
-  static Future<String?> speichere(String quelle, String name) async {
+  /// AM RECHNER fragt das Startprogramm nur nach dem Ort ('speicherort'),
+  /// kopiert wird hier. Kennt es den Dialog nicht, landet die Datei im
+  /// Download-Ordner, unter einem freien Namen, und die Rueckgabe sagt, wo.
+  ///
+  /// WIRFT, WENN DAS SCHREIBEN SCHEITERT (seit 22.12.2026). Vorher kam null
+  /// zurueck, dasselbe wie bei "abgebrochen" — bei vollem Geraet sah es aus,
+  /// als waere nichts gewesen.
+  static Future<String?> speichere(String quelle, String name,
+      {bool vonAussen = false}) async {
     try {
       final ok = await _kanal
           .invokeMethod<bool>('speichern', {'pfad': quelle, 'name': name});
       return ok == true ? name : null;
     } on MissingPluginException {
+      return _speichereAmPc(quelle, name, vonAussen: vonAussen);
+    } on PlatformException catch (e) {
+      if (e.code == 'speichern') {
+        throw FileSystemException('Speichern gescheitert: ${e.message}');
+      }
+      return null;
+    }
+  }
+
+  static Future<String?> _speichereAmPc(String quelle, String name,
+      {required bool vonAussen}) async {
+    String? ziel;
+    try {
+      ziel = await _kanal.invokeMethod<String>('speicherort', {'name': name});
+      if (ziel == null) return null; // abgebrochen
+    } on MissingPluginException {
+      ziel = null;
+    } on PlatformException {
+      ziel = null; // kein Dialog auf diesem Rechner
+    }
+    if (ziel == null) {
       final ordner = await ablageOrdner([
         getDownloadsDirectory,
         getApplicationDocumentsDirectory,
         () async => _heimordner(),
         getApplicationSupportDirectory,
       ]);
-      final ziel = '${ordner.path}${Platform.pathSeparator}$name';
+      ziel = await freierName(ordner, name);
+    }
+    final gabEsSchon = await File(ziel).exists();
+    try {
       await File(quelle).copy(ziel);
-      return ziel;
-    } on PlatformException {
-      return null;
+    } catch (_) {
+      // Halb kopiert ist nicht gespeichert. EINE DATEI, DIE SCHON DA WAR,
+      // bleibt aber liegen: ist sie nur gesperrt, hat das Kopieren sie nicht
+      // angefasst.
+      if (!gabEsSchon) {
+        try {
+          await File(ziel).delete();
+        } catch (_) {}
+      }
+      rethrow;
+    }
+    if (vonAussen && Platform.isWindows) await _markiereAlsFremd(ziel);
+    return ziel;
+  }
+
+  /// Ein Pfad in [ordner], an dem noch nichts liegt: "foto.jpg", sonst
+  /// "foto (2).jpg". NIE UEBERSCHREIBEN — ohne Dialog hat niemand gefragt, ob
+  /// die vorhandene Datei weg darf.
+  @visibleForTesting
+  static Future<String> freierName(Directory ordner, String name) async {
+    final punkt = name.lastIndexOf('.');
+    final rumpf = punkt > 0 ? name.substring(0, punkt) : name;
+    final endung = punkt > 0 ? name.substring(punkt) : '';
+    for (var n = 1;; n++) {
+      final p = '${ordner.path}${Platform.pathSeparator}'
+          '${n == 1 ? name : '$rumpf ($n)$endung'}';
+      if (await FileSystemEntity.type(p) == FileSystemEntityType.notFound) return p;
+    }
+  }
+
+  /// Die Markierung, die auch Browser setzen (Zone.Identifier): mit ihr fragt
+  /// Windows nach, bevor es ein Programm aus einem Anhang startet. Beim
+  /// Oeffnen macht das IAttachmentExecute (datei_kanal.cpp); eine
+  /// gespeicherte Kopie kaeme ohne diese Zeilen als eigene Datei daher.
+  static Future<void> _markiereAlsFremd(String pfad) async {
+    try {
+      await File('$pfad:Zone.Identifier')
+          .writeAsString('[ZoneTransfer]\r\nZoneId=3\r\n');
+    } catch (_) {
+      // Ein USB-Stick mit FAT kennt das nicht. Gespeichert ist sie trotzdem.
+    }
+  }
+
+  static Future<bool> teile(String pfad, {String? name}) async {
+    try {
+      return await _kanal
+              .invokeMethod<bool>('teile', {'pfad': pfad, 'name': name}) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Siehe [DateiWahl.ohneDatenlimit]. AM PC gilt jedes Netz als frei; dort
+  /// gibt es keinen Kanal fuer die Frage, und Mobilfunk ist die Ausnahme.
+  static Future<bool> ohneDatenlimit({bool imBrowser = kIsWeb}) async {
+    if (imBrowser) return false;
+    if (defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux) {
+      return true;
+    }
+    try {
+      return await _kanal.invokeMethod<bool>('ohneDatenlimit') ?? false;
+    } catch (_) {
+      return false;
     }
   }
 

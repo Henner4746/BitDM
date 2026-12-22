@@ -466,10 +466,15 @@ abstract class MessengerCore {
       bool einmal = false,
       bool weitergeleitet = false});
 
-  /// Haelt den laufenden [sendeAnhang] auf: es geht kein weiteres Stueck
+  /// Haelt den laufenden [sendeAnhang] auf: es geht kein weiteres Byte
   /// hinaus, und [sendeAnhang] wirft `AnhangAbgebrochen`. Nichts kommt in den
   /// Verlauf. Ohne laufenden Versand tut es nichts.
   Future<void> brichAnhangVersandAb();
+
+  /// Haelt ein laufendes [holeAnhang] auf. Der Anhang steht danach wieder auf
+  /// [AnhangZustand.angekuendigt] und laesst sich von vorn holen; [holeAnhang]
+  /// wirft `AnhangAbgebrochen`. Ohne laufenden Empfang tut es nichts.
+  Future<void> brichAnhangHolenAb(String contactId, String messageId);
 
   /// Eine empfangene Einmal-Ansicht wurde angesehen: Datei loeschen, Zustand
   /// [AnhangZustand.verbraucht]. Tut nichts bei einem gewoehnlichen Anhang.

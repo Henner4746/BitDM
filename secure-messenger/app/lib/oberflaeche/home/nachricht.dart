@@ -127,6 +127,8 @@ extension _Nachricht on _HomeState {
             for (final link in _linksIn(m))
               eintrag(t('n_verlauf.linkMenue').replaceFirst('{seite}', link.anzeige),
                   () => _linkAngetippt(link.text)),
+            if (speicherbarerAnhang(cid, m) case final a?)
+              eintrag(t('n_anhang.speichern'), () => unawaited(anhangWeitergeben(a))),
             if (_weiterleitenAnbieten(cid, m))
               eintrag(t('weiterleiten.aktion'),
                   () => unawaited(_weiterleiten(cid, m))),

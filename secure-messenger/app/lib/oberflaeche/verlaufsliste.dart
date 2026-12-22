@@ -73,6 +73,7 @@ class Verlaufsliste extends StatefulWidget {
     this.mitlaufen = true,
     this.eigene = false,
     this.eigeneGezeigt,
+    this.ansEnde = 0,
     this.hatAeltere = false,
     this.holeAeltere,
     this.sprung,
@@ -102,6 +103,10 @@ class Verlaufsliste extends StatefulWidget {
 
   /// Gerufen, sobald [eigene] seinen Dienst getan hat.
   final VoidCallback? eigeneGezeigt;
+
+  /// Zaehlt hoch, wenn die Liste ans Ende soll, ohne dass eine Nachricht
+  /// dazukam: gleich steht dort die Karte "Wird geschickt".
+  final int ansEnde;
 
   final bool hatAeltere;
   final VoidCallback? holeAeltere;
@@ -226,6 +231,12 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
     }
     if (!_stellen.containsKey(_gesehenBis)) {
       _gesehenBis = _ersatzFuer(_gesehenBis, alteReihe);
+    }
+
+    if (widget.ansEnde != alt.ansEnde) {
+      _ankereUnten();
+      _zaehle();
+      return;
     }
 
     final letzte = _reihe.lastOrNull;

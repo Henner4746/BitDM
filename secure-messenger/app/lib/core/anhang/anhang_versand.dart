@@ -38,10 +38,21 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 
 import '../net/relay_client.dart';
+import 'abbruch.dart';
 import 'lager_client.dart';
 import 'rezept.dart';
 import 'native_krypto.dart';
 import 'stueck_krypto.dart';
+
+export 'abbruch.dart' show Abbruch, AnhangAbgebrochen;
+
+/// Die Datei hat 0 Byte. Bis 22.12.2026 lief das als [AnhangZuGross] mit
+/// Groesse 0 hinaus, und wer eine leere Datei waehlte, las "zu gross".
+class AnhangLeer implements Exception {
+  const AnhangLeer();
+  @override
+  String toString() => 'AnhangLeer: die Datei hat 0 Byte';
+}
 
 class AnhangZuGross implements Exception {
   const AnhangZuGross(this.groesse, this.grenze);
@@ -49,14 +60,6 @@ class AnhangZuGross implements Exception {
   final int grenze;
   @override
   String toString() => 'AnhangZuGross: $groesse Byte, erlaubt sind $grenze';
-}
-
-/// Der Nutzer hat den Versand abgebrochen ([AnhangVersand.schicke],
-/// `abgebrochen`). Kein Fehler, den jemand sehen muss.
-class AnhangAbgebrochen implements Exception {
-  const AnhangAbgebrochen();
-  @override
-  String toString() => 'AnhangAbgebrochen';
 }
 
 /// Wie weit der Versand ist. Fuer den Fortschrittsbalken.
@@ -143,7 +146,7 @@ class AnhangVersand {
     String? name,
     int? groesse,
     void Function(VersandStand)? fortschritt,
-    bool Function()? abgebrochen,
+    Abbruch? abbruch,
   }) async {
     // HEREINREICHBAR, weil der Pfad nicht immer einer ist. Der Dateiwaehler
     // liefert /proc/self/fd/<nr> — einen Zeiger des Kerns auf eine offene
@@ -151,9 +154,7 @@ class AnhangVersand {
     // eines Sonderdateisystems zu verlassen; der Anbieter hat die Zahl
     // ohnehin schon genannt.
     final gesamt = groesse ?? await datei.length();
-    if (gesamt <= 0) {
-      throw const AnhangZuGross(0, hoechstGroesse);
-    }
+    if (gesamt <= 0) throw const AnhangLeer();
     if (gesamt > hoechstGroesse) {
       throw AnhangZuGross(gesamt, hoechstGroesse);
     }
@@ -189,13 +190,16 @@ class AnhangVersand {
 
     try {
       for (var i = 0; i < zahl; i++) {
-        // ABBRECHEN ZWISCHEN DEN STUECKEN. Bis 22.11.2026 liess sich ein
-        // laufender Versand gar nicht aufhalten: bei fuenf Gigabyte stand
-        // die Karte "Wird geschickt" eine Viertelstunde und mehr da, ohne
-        // Knopf (QA-Bericht vom 18.11.2026, T2-5GB). Was schon oben liegt,
-        // verfaellt im Lager von selbst — ohne Anleitung kann es niemand
-        // zusammensetzen.
-        if (abgebrochen?.call() ?? false) throw const AnhangAbgebrochen();
+        // ABBRECHEN ZWISCHEN DEN STUECKEN — und seit 22.12.2026 auch
+        // MITTEN DARIN ([LagerClient.lege] bekommt denselben Abbruch): bis
+        // dahin wirkte der Knopf bei allem unter 32 MiB gar nicht, weil es
+        // dort kein "dazwischen" gibt. Bis 22.11.2026 liess sich ein
+        // laufender Versand ueberhaupt nicht aufhalten: bei fuenf Gigabyte
+        // stand die Karte "Wird geschickt" eine Viertelstunde und mehr da,
+        // ohne Knopf (QA-Bericht vom 18.11.2026, T2-5GB). Was schon oben
+        // liegt, verfaellt im Lager von selbst — ohne Anleitung kann es
+        // niemand zusammensetzen.
+        abbruch?.pruefe();
         final jetzt = await naechstes!;
         // ANSTOSSEN, NICHT ABWARTEN. Das ist die ganze Verschraenkung: der
         // await auf `naechstes` steht am Anfang des naechsten Durchlaufs,
@@ -210,8 +214,9 @@ class AnhangVersand {
         // Stueck sind das 64 MiB statt 48.
         jetzt.klar = null;
 
-        final marke = await relay.holeMarke(
-            jetzt.stueck.kennung, jetzt.geheim.length);
+        final holen =
+            relay.holeMarke(jetzt.stueck.kennung, jetzt.geheim.length);
+        final marke = await (abbruch == null ? holen : abbruch.oder(holen));
         await lager.lege(
           Marke(
             kennung: marke.kennung,
@@ -220,6 +225,7 @@ class AnhangVersand {
             marke: marke.marke,
           ),
           jetzt.geheim,
+          abbruch: abbruch,
           // GEDECKELT auf die Klargroesse. Hochgeladen wird das Stueck MIT
           // seinem 16-Byte-Beglaubigungsanhang; gemeint ist aber die Datei,
           // die der Nutzer sieht. Ohne den Deckel zaehlt der Balken bei 25
@@ -237,6 +243,10 @@ class AnhangVersand {
         fertige.add(jetzt.stueck);
         fertigeBytes += jetzt.stueck.klarGroesse;
       }
+
+      // AUCH NACH DEM LETZTEN STUECK: solange die Anleitung nicht unterwegs
+      // ist, hat niemand etwas bekommen, und das × auf der Karte gilt.
+      abbruch?.pruefe();
 
       summeSink.close();
       final pruefsumme = Uint8List.fromList((await summeSink.hash()).bytes);

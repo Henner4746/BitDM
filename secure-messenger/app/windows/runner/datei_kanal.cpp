@@ -115,6 +115,44 @@ void Waehle(HWND fenster, flutter::MethodResult<EncodableValue>& ergebnis) {
   }));
 }
 
+// Der Dialog "Speichern unter" (seit 22.12.2026). Antwortet mit dem Pfad, mit
+// null bei Abbruch. Geschrieben wird hier nichts — das macht dateien.dart mit
+// dem Pfad, ohne diese Nachrichtenschleife aufzuhalten.
+//
+// Gefragt, bevor etwas ersetzt wird, hat dann schon Windows
+// (FOS_OVERWRITEPROMPT).
+void FrageSpeicherort(HWND fenster, const std::wstring& name,
+                      flutter::MethodResult<EncodableValue>& ergebnis) {
+  ComPtr<IFileSaveDialog> dialog;
+  if (FAILED(CoCreateInstance(CLSID_FileSaveDialog, nullptr,
+                              CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
+    ergebnis.Error("keineAuswahl", "Kein Dateidialog auf diesem Rechner");
+    return;
+  }
+  FILEOPENDIALOGOPTIONS optionen = 0;
+  dialog->GetOptions(&optionen);
+  dialog->SetOptions(optionen | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT |
+                     FOS_PATHMUSTEXIST | FOS_NOREADONLYRETURN |
+                     FOS_NOCHANGEDIR | FOS_DONTADDTORECENT);
+  dialog->SetFileName(name.c_str());
+
+  const HRESULT gezeigt = dialog->Show(fenster);
+  if (gezeigt == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
+    ergebnis.Success();
+    return;
+  }
+  ComPtr<IShellItem> eintrag;
+  PWSTR roh = nullptr;
+  if (FAILED(gezeigt) || FAILED(dialog->GetResult(&eintrag)) ||
+      FAILED(eintrag->GetDisplayName(SIGDN_FILESYSPATH, &roh))) {
+    ergebnis.Error("keineAuswahl", "Der Dateidialog lieferte keinen Pfad");
+    return;
+  }
+  const std::wstring pfad(roh);
+  CoTaskMemFree(roh);
+  ergebnis.Success(EncodableValue(Utf8FromUtf16(pfad.c_str())));
+}
+
 // Reicht eine empfangene Datei an das Programm weiter, das Windows dafuer
 // vorsieht. Rueckgabe wie unter Android: false heisst "nichts konnte sie
 // oeffnen".
@@ -197,6 +235,14 @@ void DateiKanal::Bearbeite(
     }
     waehlt_ = true;
     Waehle(fenster_(), *ergebnis);
+    waehlt_ = false;
+  } else if (methode == "speicherort") {
+    if (waehlt_) {
+      ergebnis->Error("laeuft", "Es ist schon eine Auswahl offen");
+      return;
+    }
+    waehlt_ = true;
+    FrageSpeicherort(fenster_(), TextFeld(aufruf.arguments(), "name"), *ergebnis);
     waehlt_ = false;
   } else if (methode == "gibFrei") {
     // Nichts festgehalten, nichts freizugeben.

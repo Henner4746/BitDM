@@ -21,6 +21,7 @@ extension _VerlaufTeile on _HomeState {
       mitlaufen: st.einstellungen.autoScroll,
       eigene: _selbstGeschrieben,
       eigeneGezeigt: () => _selbstGeschrieben = false,
+      ansEnde: _ansEndeNr,
       hatAeltere: st.hatAeltere(cid),
       holeAeltere: () => unawaited(st.ladeAeltere(cid)),
       sprung: sprung == null || sprung.chatId != cid
