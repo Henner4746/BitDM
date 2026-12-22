@@ -337,6 +337,41 @@ void main() {
     });
   });
 
+  group('Ablehnen', () {
+    Message von(String id, {required bool ich}) => Message(
+        id: ich ? 'm-ich' : 'm-er',
+        chatId: id,
+        senderId: ich ? kern.myId : id,
+        text: 'Bis Sonntag',
+        timestamp: DateTime.now().toUtc(),
+        isMine: ich,
+        status: MessageStatus.delivered);
+
+    testWidgets('MIT EINEM GESPRAECH DAHINTER fragt es erst nach', (tester) async {
+      await starte(tester);
+      final id = st.offeneAnfragen.single.id;
+      kern.verlauf = (x) => [if (x == id) von(id, ich: true)];
+      await tippe(tester, find.text(en('decline').toUpperCase()));
+      expect(find.byKey(const ValueKey('ablehnen-frage')), findsOneWidget,
+          reason: 'ein Tipp loeschte den ganzen Verlauf');
+      await tippe(tester, find.text(en('cancel')));
+      expect(st.offeneAnfragen, hasLength(1));
+
+      await tippe(tester, find.text(en('decline').toUpperCase()));
+      await tippe(tester, find.byKey(const ValueKey('ablehnen-frage-ja')));
+      expect(st.offeneAnfragen, isEmpty);
+    });
+
+    testWidgets('EIN FREMDER, der nur vorweg schrieb: ohne Umweg', (tester) async {
+      await starte(tester);
+      final id = st.offeneAnfragen.single.id;
+      kern.verlauf = (x) => [if (x == id) von(id, ich: false)];
+      await tippe(tester, find.text(en('decline').toUpperCase()));
+      expect(find.byKey(const ValueKey('ablehnen-frage')), findsNothing);
+      expect(st.offeneAnfragen, isEmpty);
+    });
+  });
+
   testWidgets('DIE KOPFZEILE geht auch neben dem Namen auf', (tester) async {
     await starte(tester);
     await tippe(tester, textEgalWie('2L-X').first);

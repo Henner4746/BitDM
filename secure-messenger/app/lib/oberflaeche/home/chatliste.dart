@@ -735,9 +735,9 @@ extension _Chatliste on _HomeState {
             )),
             _knopfAnsage(t('decline'), true, _Bedienbar(
               imFenster: _imFenster,
-              onTap: () => st.anfrageAblehnen(k.id),
+              onTap: () => unawaited(_lehneAb(k.id)),
               bau: (ueber, fokus) => GestureDetector(
-                onTap: () => st.anfrageAblehnen(k.id),
+                onTap: () => unawaited(_lehneAb(k.id)),
                 child: ExcludeSemantics(child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                   decoration: BoxDecoration(color: fokus ? p.wash : null, borderRadius: BorderRadius.circular(4), border: Border.all(color: ueber || fokus ? p.accHover : p.line)),
@@ -766,6 +766,24 @@ extension _Chatliste on _HomeState {
           anfrageBlockierenKnopf(k),
         ]),
       );
+
+  /// Ablehnen nimmt den ganzen Verlauf mit. Fragt jemand neu an, mit dem es
+  /// schon ein Gespraech gibt (neues Handy, Kontakt drueben geloescht), waere
+  /// das mit einem Tipp weg — deshalb dann erst fragen.
+  Future<void> _lehneAb(String id) async {
+    if (await st.schonGeschriebenMit(id)) {
+      if (!mounted) return;
+      final ja = await _frageLoeschen(
+        schluessel: 'ablehnen-frage',
+        titel: t('n_kontaktweg.ablehnenTitel'),
+        text: t('n_kontaktweg.ablehnenText'),
+        nein: t('cancel'),
+        ja: t('n_kontaktweg.ablehnenJa'),
+      );
+      if (!ja || !mounted) return;
+    }
+    await st.anfrageAblehnen(id);
+  }
 
   /// "Entwurf: …" statt der letzten Nachricht, wie bei WhatsApp und Signal —
   /// sonst weiss niemand, in welchem Chat der halbe Satz liegt. Nicht fuer den

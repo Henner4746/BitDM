@@ -25,6 +25,13 @@ const Map<String, Map<String, String>> texteKontaktweg = {
         'The entry disappears from your list. The request may still be visible '
             'on the other device. You can ask again at any time.',
     'n_kontaktweg.zurueckziehenJa': 'Withdraw',
+    // Nur wenn mit der Person schon geschrieben wurde.
+    'n_kontaktweg.ablehnenTitel': 'Decline and delete the chat?',
+    'n_kontaktweg.ablehnenText':
+        'You have already written with this person. If you decline, all '
+            'messages with them are deleted from this device. This cannot be '
+            'undone.',
+    'n_kontaktweg.ablehnenJa': 'Decline and delete',
     'n_kontaktweg.nameFeld': 'Name (optional, only you see it)',
     'n_kontaktweg.wartetAufNetz':
         'Saved, but not sent yet. The request goes out as soon as you are '
@@ -54,6 +61,12 @@ const Map<String, Map<String, String>> texteKontaktweg = {
         'Der Eintrag verschwindet aus deiner Liste. Auf dem anderen Gerät kann '
             'die Anfrage noch zu sehen sein. Du kannst jederzeit neu anfragen.',
     'n_kontaktweg.zurueckziehenJa': 'Zurückziehen',
+    'n_kontaktweg.ablehnenTitel': 'Ablehnen und Chat löschen?',
+    'n_kontaktweg.ablehnenText':
+        'Mit dieser Person hast du schon geschrieben. Lehnst du ab, werden '
+            'alle Nachrichten mit ihr auf diesem Gerät gelöscht. Das lässt '
+            'sich nicht rückgängig machen.',
+    'n_kontaktweg.ablehnenJa': 'Ablehnen und löschen',
     'n_kontaktweg.nameFeld': 'Name (freiwillig, siehst nur du)',
     'n_kontaktweg.wartetAufNetz':
         'Gespeichert, aber noch nicht gesendet. Die Anfrage geht hinaus, '

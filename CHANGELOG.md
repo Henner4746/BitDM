@@ -15,17 +15,23 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Kommt eine Nachricht nach 14 Tagen nicht an, steht „Nicht angekommen“ daran, mit „Noch einmal senden“.
 - Zwei Haken stehen nur noch an Nachrichten, die wirklich angekommen sind. Fehlt die Bestätigung nach einem Tag, steht das darunter.
 - Scheitert das Senden oder Speichern, bleibt dein Text im Feld, und BitDM sagt, warum.
+- Nachrichten mit Selbstlöschen verschwinden nicht mehr, bevor sie gesendet sind: Die Frist beginnt erst, wenn sie hinausgehen.
+- Neues Handy ohne Sicherung: Was Freunde in den letzten 14 Tagen geschrieben haben, kommt an, sobald ihr euch wieder hinzugefügt habt.
+- „Ablehnen“ fragt nach, wenn du mit der Person schon geschrieben hast. Bisher war der Chat sofort weg.
 
 **Empfang und Meldungen (Android).**
 - BitDM empfängt weiter, wenn du die App mit „Zurück“ schließt oder wegwischst, auch nach einem Neustart des Handys. Der ständige Empfang endet nicht mehr nach sechs Stunden. Nach dem Update BitDM einmal öffnen, damit er startet.
 - Meldung bei neuer Kontaktanfrage und wenn deine angenommen wurde, auch am PC und im Browser. Antippen öffnet den richtigen Chat.
 - Meldungen stehen auf dem Sperrbildschirm, ohne Namen und Inhalt.
 - BitDM fragt rechtzeitig, ob es Bescheid sagen darf, und zeigt, wenn Hinweise ausgeschaltet sind.
+- Nach einem Neustart sagt BitDM mit App-Passwort einmal, dass du es öffnen musst, damit Nachrichten ankommen.
+- „Anstoß“ ohne ntfy schaltet den Empfang nicht mehr ab.
 
 **Sperre und Schlüssel.**
 - Passwort vergessen oder Fingerabdruck geändert: Am Sperrbildschirm öffnen die 12 Wörter BitDM wieder, die Nachrichten bleiben. Als letzter Ausweg lässt sich BitDM dort zurücksetzen, nach zwei Rückfragen.
 - Ein Fehler im Schlüsselspeicher von Android löscht nicht mehr still Identität, Nachrichten und Wallet.
 - Leicht zu erratende Passwörter wie „Passwort1234“ werden nicht mehr angenommen. Bestehende gelten weiter.
+- Das Beispiel-Passwort aus der App wird nicht mehr angenommen.
 - Am PC und im Browser sperrt BitDM neu eingerichtet erst nach 5 Minuten im Hintergrund. Bestehende Einstellungen bleiben.
 - Wer die Fernlöschung ausschaltet, hält auch einen laufenden Countdown an.
 - „Alles löschen“ entfernt dein Gerät auch vom Server, wenn du verbunden bist.
@@ -43,6 +49,19 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Du kannst einem Kontakt schon beim Hinzufügen einen Namen geben. Den siehst nur du.
 - Wer dir schreibt, bevor du ihn angenommen hast, bekommt noch keine Zustellbestätigung.
 
+**Mehrere Geräte.**
+- Ein neues Gerät bekommt Kontakte, Gruppen, Blockierungen und Namen von selbst und verpasst die ersten Nachrichten nicht mehr. Der alte Verlauf bleibt auf dem alten Gerät.
+- Anfragen, Gelesenes, Blockieren, Anheften und Archiv gelten auf allen deinen Geräten.
+- Gibt jemand anderswo deine 12 Wörter ein, fragen deine Geräte: „Warst du das?“
+- Beim Verbinden steht die Restzeit des Codes da, und ein falscher Code wird gemeldet. Geräte lassen sich benennen.
+
+**Gruppen.**
+- Eine neue Gruppe kommt nach, sobald ihr euch als Kontakte habt. Du siehst, wer sie noch nicht bestätigt hat.
+- Nachrichten gehen nicht mehr verloren, wenn du ein Mitglied aus deinen Kontakten entfernt hast.
+- Mitglieder lassen sich antippen: ganze ID, Name nur für dich, hinzufügen, blockieren.
+- BitDM sagt, wer dich hinzugefügt hat und wann du Admin wirst. Eine verlassene Gruppe lässt sich löschen.
+- „Zugestellt an“ nennt die, die beim Senden dabei waren. Der Absender steht auch in der Chatliste und im Zitat.
+
 **Chatliste und Chat.**
 - Die Liste ordnet nach der neuesten Nachricht und zeigt Uhrzeit, „Gestern“, Wochentag oder Datum. Die Suche findet auch Kontakte, Gruppen und Listen.
 - Beim Hochscrollen kommst du bis zur ersten Nachricht; bisher war nach 50 Schluss. Ein Chat öffnet bei der neuesten, und wer weiter oben liest, bleibt dort.
@@ -50,6 +69,12 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Links sind antippbar. BitDM zeigt vorher die ganze Adresse und warnt bei verdächtigen.
 - Am Handy macht die Eingabetaste eine neue Zeile, am PC sendet sie wie bisher.
 - Geplante Nachrichten lassen sich vor dem Senden ändern.
+- Geplantes geht unter Android auch hinaus, wenn BitDM zu ist. Eine Liste über dem Schreibfeld zeigt, was wartet.
+- Selbstlöschende Nachrichten zeigen ihre Restzeit. „Notiz an mich“ löscht nichts mehr von selbst.
+- Angefangener Text bleibt auch nach einem Neustart stehen. In der Liste steht „Entwurf“.
+- „Für mich löschen“ lässt sich sechs Sekunden lang zurücknehmen. Neu: „Chat leeren“.
+- Umfragen lassen sich beenden, Verteilerlisten ändern. Ein Tipp daneben wirft Eingaben nicht mehr weg.
+- Gelesene Nachrichten erkennst du an einem gefüllten Feld um die Haken, nicht nur an der Farbe.
 
 **Fotos, Dateien, Sprachnachrichten.**
 - Scheitert das Senden, warten sie im Chat, bis du sie sendest oder verwirfst. Abbrechen stoppt sofort. Holen geht nach einem Funkloch dort weiter, wo es aufhörte.
@@ -57,6 +82,12 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Empfangene Fotos erscheinen als Bild im Chat. Von deinen Kontakten holt BitDM sie im WLAN von selbst (einstellbar).
 - Fotos und Dateien lassen sich speichern, unter Android auch teilen.
 - Sprachnachrichten zeigen ihre Dauer und lassen sich anhalten und schneller hören (Android).
+- PDFs, Videos und andere Dateien lassen sich aus anderen Apps an BitDM teilen, bis 1 GB je Datei. Vor dem Senden steht da, was an wen geht.
+
+**Sicherung.**
+- Sie gilt erst als gespeichert, wenn die Datei wirklich ganz ist. Bei vollem Speicher kommt eine Fehlermeldung.
+- Auch Blockierungen, Verteilerlisten, markierte Nachrichten und Einstellungen ziehen mit um. Alte Nachrichten stehen danach vor den neuen und zählen nicht als ungelesen.
+- Vor dem Erstellen steht, dass selbstlöschende Nachrichten nicht hineinkommen.
 
 **PC und Browser.**
 - Escape schließt immer, was obenauf liegt. Neue Tasten: Strg+F, Strg+N (im Browser Alt+N), Alt+Pfeil. F1 zeigt alle.
@@ -65,6 +96,10 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Linux: Menüeintrag mit Symbol und Einladungslinks (`./menu-entry.sh`). Das Archiv entpackt sich in einen Ordner `bitdm`.
 - Browser: Emoji sind bunt statt Kästchen, und Hebräisch, Arabisch, Chinesisch, Japanisch und Koreanisch sind lesbar. Die Schriften kommen von BitDM selbst, erst wenn sie gebraucht werden.
 - Browser: Ohne App-Passwort fragt er nach, bevor du die Seite verlässt. Die Zahl ungelesener Nachrichten steht im Tab.
+- Browser: Nach den 12 Wörtern legst du gleich ein App-Passwort fest. So bleibt deine Identität auch nach dem Schließen da. Gab es dort schon eine, holt BitDM sie mit deinen Wörtern zurück.
+- Browser: Der Ladebildschirm zeigt, wie weit er ist, und lädt nach einem Abriss weiter.
+- iPhone: Der Einladungslink lässt sich in BitDM vom Home-Bildschirm einfügen.
+- Ist Tor an und Orbot läuft nicht, steht das in der Chatliste.
 
 **Eigener Relay.** Höhere Grenzen, eine Obergrenze für Verbindungen, und jede Absage nennt ihren Grund. `install-relay.sh` stellt nginx passend ein. Erst den Relay erneuern, dann die App; beide Reihenfolgen laufen aber.
 

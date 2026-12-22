@@ -55,7 +55,7 @@ void main() {
   }
 
   final leiste = find.byKey(const ValueKey('geplant-leiste'));
-  const ehrlich = 'Geht hinaus, sobald BitDM danach Verbindung hat.';
+  const ehrlich = 'Geht kurz nach dieser Zeit hinaus';
 
   group('Geplant', () {
     testWidgets('BEIM PLANEN steht, wann sie wirklich hinausgeht', (tester) async {

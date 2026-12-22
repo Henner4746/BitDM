@@ -2809,6 +2809,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     await _ladeKontakteNeu();
   }
 
+  /// Ob mit [id] schon ein Gespraech da ist, an dem ich selbst beteiligt war.
+  /// Ablehnen loescht es mit; bei einer Anfrage von jemand Neuem gibt es
+  /// hoechstens das, was er vorweg geschrieben hat.
+  Future<bool> schonGeschriebenMit(String id) async =>
+      (await core.getMessages(id, limit: 500)).any((m) => m.isMine);
+
   Future<void> anfrageAblehnen(String id) async {
     await core.declineRequest(id);
     vergissVerlauf(id);
