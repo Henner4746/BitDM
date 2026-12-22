@@ -1,0 +1,868 @@
+// eigene_geraete.dart — was die Geraete EINER Identitaet einander sagen.
+//
+// Teil von real_messenger_core.dart. Paket "geraete" (22.12.2026).
+//
+// WARUM ES DAS GIBT. "Alles Neue erscheint auf beiden" steht im Startbildschirm,
+// und es stimmte nicht:
+//   * Direkt nach dem Koppeln kannte das alte Geraet das neue in der Liste,
+//     hatte aber noch keine Sitzung mit ihm. Es sah genau einmal nach — in
+//     derselben Sekunde, in der das neue noch gar nicht angemeldet war — und
+//     danach erst beim naechsten Verbinden wieder. Bis dahin ging jede eigene
+//     Nachricht am neuen Geraet vorbei, und niemand merkte sie sich.
+//   * Gruppen, die es vor dem Koppeln schon gab, erfuhr das neue Geraet nie.
+//     Jede Nachricht darin verwarf es still.
+//   * Eine abgelehnte Anfrage, eine Sperre und "gelesen" blieben auf dem
+//     Geraet, auf dem sie passierten.
+//
+// DIE NUTZLAST ist [PayloadKind.abgleich] (21): JSON in `x`, die Art in `a`.
+// Fassungen bis 2.2.0 kennen sie nicht und uebergehen sie still. Sie wird NUR
+// von der eigenen Adresse genommen und geht nur an Geraete der eigenen,
+// signierten Liste — Ende-zu-Ende verschluesselt wie jede Nachricht.
+//
+// KEIN GERAET DER LISTE KANN DAMIT EINEN VERLAUF LOESCHEN (derselbe Grundsatz
+// wie bei _wirdAbgemeldet): eine Sperre von nebenan sperrt, laesst den Chat
+// aber stehen, und eine abgelehnte Anfrage nimmt nur eine noch OFFENE weg.
+part of 'real_messenger_core.dart';
+
+/// Was der Abgleich sich im laufenden Prozess merkt.
+class _Abgleichstand {
+  Timer? nachfassTimer;
+  int nachfassVersuch = 0;
+
+  /// Geraete, die in dieser Sitzung lange genug keine Schluessel zeigten.
+  /// Nach ihnen wird erst nach dem naechsten Start wieder gefragt.
+  final aufgegeben = <int>{};
+
+  DateTime? bitteZuletzt;
+  final gebeten = <int>{};
+
+  /// Chat -> (Absender, Kennung) der neuesten gelesenen Nachricht, die die
+  /// anderen Geraete noch nicht kennen.
+  final gelesen = <String, (String, String)>{};
+  Timer? gelesenWecker;
+
+  final wechsel = StreamController<void>.broadcast();
+
+  /// Anfragen mit falschem Code: die Nachweise, die schon bekannt sind, und
+  /// wie viele seit dem Zeigen des Codes dazukamen.
+  final codeNachweise = <String>{};
+  bool codeGrundlinie = false;
+  int falscheCodes = 0;
+
+  /// Ein Geraet mit den zwoelf Woertern, das hier niemand erwartet hat.
+  ({String schluessel, String? name})? neuesGeraet;
+  final abgewinkt = <String>{};
+
+  DateTime? vorgestellt;
+
+  /// Laeuft sie noch, wartet das Beitreten darauf: beide suchen sich eine
+  /// freie Kennung, und zwei zugleich naehmen sich zwei verschiedene.
+  Future<void> vorstellung = Future<void>.value();
+
+  void halte() {
+    nachfassTimer?.cancel();
+    nachfassTimer = null;
+    gelesenWecker?.cancel();
+    gelesenWecker = null;
+  }
+}
+
+extension EigeneGeraete on RealMessengerCore {
+  /// Wie oft nach einem Geraet gesehen wird, das in der Liste steht, mit dem
+  /// es aber noch keine Sitzung gibt. Kurz am Anfang: das neue Geraet meldet
+  /// sich binnen Sekunden an. Zusammen gut sieben Minuten.
+  static const nachfassAbstaende = <Duration>[
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 3),
+    Duration(seconds: 5),
+    Duration(seconds: 8),
+    Duration(seconds: 13),
+    Duration(seconds: 20),
+    Duration(seconds: 30),
+    Duration(minutes: 1),
+    Duration(minutes: 2),
+    Duration(minutes: 3),
+  ];
+
+  /// So oft bittet ein Geraet hoechstens um den Abgleich — je Verbindung
+  /// einmal. Ein anderes Geraet mit 2.2.0 antwortet nie.
+  static const _bittenHoechstens = 12;
+
+  /// Wie gross ein Stueck des Abgleichs wird. Der Relay nimmt 64 KiB; die
+  /// Anfuehrungszeichen im JSON werden noch einmal maskiert.
+  static const _stueckBytes = 16000;
+
+  static const _gruppenpostHoechstens = 300;
+
+  /// Ein anderes eigenes Geraet hat Kontakte, Gruppen, Sperren, Namen oder den
+  /// Lesestand veraendert.
+  Stream<void> get eigeneGeaendert => _abgleich.wechsel.stream;
+
+  // ═══════════════════════════════════════════════ Wer noch keine Sitzung hat
+
+  /// Eigene Geraete, die in der Liste stehen, an die sich aber (noch) nichts
+  /// verschluesseln laesst. Fuer sie wird aufgehoben, was hinausgeht.
+  ///
+  /// NUR, WER IN DEN LETZTEN ZWEI WOCHEN DAZUKAM: ein Eintrag, der nie
+  /// Schluessel hinterlegt hat, sammelte sonst fuer immer Nachzuegler.
+  Set<int> _wartendeEigene(BitdmSignalStore store) {
+    final liste = _listeVon(myId);
+    if (liste == null || liste.geraete.length < 2) return const {};
+    final da = _bekannteGeraete(store, myId);
+    final jetzt = DateTime.now().toUtc();
+    final schluessel = _infoSchluessel;
+    final aus = <int>{};
+    for (final e in liste.geraete) {
+      if (e.id == geraetId || da.contains(e.id)) continue;
+      final seit = schluessel == null
+          ? null
+          : GeraeteInfo.entschluessle(schluessel, e.info)?.seit;
+      if (seit == null ||
+          jetzt.difference(seit) <= RealMessengerCore.nachzueglerFrist) {
+        aus.add(e.id);
+      }
+    }
+    return aus;
+  }
+
+  bool _hatEigeneGeraete(BitdmSignalStore store) =>
+      _bekannteGeraete(store, myId).isNotEmpty ||
+      _wartendeEigene(store).isNotEmpty;
+
+  /// Schickt [p] an die eigenen Geraete, mit denen es eine Sitzung gibt. Was
+  /// fehlt, steht im Zettel.
+  Future<_Geraetestand> _anEigene(BitdmSignalStore store, Payload p,
+      {Set<int>? nur}) async {
+    final stand = _Geraetestand(nur: nur);
+    // OHNE SITZUNG NICHT ANFANGEN: _sendePayload holte dafuer das eigene
+    // Buendel, und das kostet jedes Mal Einmalschluessel.
+    if (_bekannteGeraete(store, myId).isEmpty) return stand;
+    try {
+      await _sendePayload(myId, p, spiegeln: false, stand: stand);
+    } catch (_) {
+      // Was fehlt, steht in `stand`.
+    }
+    return stand;
+  }
+
+  /// Wird nach jedem Nachsehen gerufen ([_frischeEigeneGeraeteAuf]): fehlt
+  /// noch ein Geraet, kommt in wachsenden Abstaenden der naechste Versuch.
+  void _planeNachfassen() {
+    final a = _abgleich;
+    a.nachfassTimer?.cancel();
+    a.nachfassTimer = null;
+    final store = _store;
+    if (store == null || !_relayOffen) return;
+    final offen = _wartendeEigene(store).difference(a.aufgegeben);
+    if (offen.isEmpty) {
+      a.nachfassVersuch = 0;
+      return;
+    }
+    if (a.nachfassVersuch >= nachfassAbstaende.length) {
+      a.aufgegeben.addAll(offen);
+      a.nachfassVersuch = 0;
+      return;
+    }
+    a.nachfassTimer = Timer(nachfassAbstaende[a.nachfassVersuch++],
+        () => unawaited(_frischeEigeneGeraeteAuf()));
+  }
+
+  // ═══════════════════════════════════════════════════════════════ Abgleich
+
+  Payload _abgleichNutzlast(Map<String, Object?> j) =>
+      Payload.abgleich(_neueId(), jsonEncode(j), DateTime.now().toUtc());
+
+  /// Sagt den anderen eigenen Geraeten etwas, das nicht verloren gehen darf:
+  /// erst in den Ausgang, dann senden, wie [_sendeSteuerung].
+  void _sagEigenen(Map<String, Object?> j) {
+    final store = _store;
+    final chats = _chats;
+    if (store == null || chats == null || !_hatEigeneGeraete(store)) return;
+    final p = _abgleichNutzlast(j);
+    final seq = chats.legeInAusgang(myId, p.toBytes());
+    unawaited(_versucheAusgang(seq, myId, p));
+  }
+
+  /// Ein Gruppenstand oder Austritt fuer die eigenen Geraete, als Mitglied wie
+  /// alle anderen auch. Bis 22.12.2026 ging das einmal direkt hinaus: lag die
+  /// Leitung gerade, erfuhr das Zweitgeraet nie davon.
+  void _sagEigenenInGruppe(String gruppe, Payload p) {
+    final store = _store;
+    final chats = _chats;
+    if (store == null || chats == null || !_hatEigeneGeraete(store)) return;
+    final seq = chats.legeInAusgang(myId, p.toBytes());
+    unawaited(_versucheAusgang(seq, myId, p));
+  }
+
+  /// Bittet die anderen eigenen Geraete um das, was hier fehlt.
+  ///
+  /// ZWEI DINGE AUF EINMAL: die Bitte bringt Kontakte und Gruppen, und als
+  /// Erstnachricht baut sie beim alten Geraet sofort die Sitzung — auch bei
+  /// einem mit 2.2.0, das den Inhalt gar nicht versteht.
+  ///
+  /// `voll` nach einem Beitritt. Ein Geraet, das schon vor dieser Fassung
+  /// gekoppelt war, bittet einmal um die GRUPPEN: die fehlen ihm genauso, und
+  /// Gruppen lassen sich nicht loeschen — bei Kontakten kaeme zurueck, was
+  /// jemand auf nur einem Geraet entfernt hat.
+  Future<void> _bitteUmAbgleich() async {
+    final store = _store;
+    final db = _db;
+    if (store == null || db == null || !_relayOffen) return;
+    if (_geraeteStand != ListenStand.mitglied) return;
+    final m = db.meta('abgleich');
+    if (m == 'fertig') return;
+    final da = _bekannteGeraete(store, myId).toSet();
+    if (da.isEmpty) return;
+    final a = _abgleich;
+    final jetzt = DateTime.now();
+    final zuletzt = a.bitteZuletzt;
+    if (a.gebeten.containsAll(da) &&
+        zuletzt != null &&
+        jetzt.difference(zuletzt) < const Duration(minutes: 1)) {
+      return;
+    }
+    final teile = (m ?? 'gruppen:0').split(':');
+    final versuch = int.tryParse(teile.last) ?? 0;
+    if (versuch >= _bittenHoechstens) {
+      _setzeMeta('abgleich', 'fertig');
+      return;
+    }
+    a.bitteZuletzt = jetzt;
+    a.gebeten.addAll(da);
+    _setzeMeta('abgleich', '${teile.first}:${versuch + 1}');
+    await _anEigene(
+        store, _abgleichNutzlast({'a': 'bitte', 'w': teile.first}));
+  }
+
+  /// Antwortet auf eine Bitte — nur dem Geraet, das gefragt hat.
+  Future<void> _schickeStand(int geraet, {required bool nurGruppen}) async {
+    final store = _store;
+    if (store == null) return;
+    for (final p in _standTeile(nurGruppen: nurGruppen)) {
+      if (!identical(_store, store)) return;
+      final s = await _anEigene(store, p, nur: {geraet});
+      // Nicht weiter gegen eine tote Leitung: das Geraet fragt beim naechsten
+      // Verbinden noch einmal.
+      if (!s.draussen.contains(geraet)) return;
+    }
+  }
+
+  List<Payload> _standTeile({required bool nurGruppen}) {
+    final chats = _chats;
+    if (chats == null) return const [];
+    final eintraege = <(String, Map<String, Object?>)>[
+      if (!nurGruppen) ...[
+        for (final b in chats.blockierte()) ('b', b.alsJson()),
+        for (final k in chats.alleKontakte())
+          if (k.id != myId) ('k', _kontaktAlsJson(k)),
+        for (final e in _geraetenamen().entries) ('d', {'k': e.key, 'n': e.value}),
+      ],
+      for (final g in chats.alleGruppen()) ('g', _gruppeAlsJson(g)),
+    ];
+    final teile = <Map<String, List<Object?>>>[{}];
+    var groesse = 0;
+    for (final (art, j) in eintraege) {
+      final n = utf8.encode(jsonEncode(j)).length;
+      if (groesse > 0 && groesse + n > _stueckBytes) {
+        teile.add({});
+        groesse = 0;
+      }
+      (teile.last[art] ??= []).add(j);
+      groesse += n;
+    }
+    return [
+      for (var i = 0; i < teile.length; i++)
+        _abgleichNutzlast({'a': 'stand', 'i': i, 's': teile.length, ...teile[i]}),
+    ];
+  }
+
+  /// "GEPRUEFT" UND "STUMM" REISEN NICHT MIT. Den Sicherheitscode vergleicht
+  /// man mit einem Geraet in der Hand (Spezifikation §9), und stumm ist oft
+  /// gerade nur EIN Geraet.
+  Map<String, Object?> _kontaktAlsJson(Contact k) => {
+        'i': k.id,
+        'z': switch (k.state) {
+          ContactState.active => 'a',
+          ContactState.outgoingPending => 'o',
+          ContactState.incomingPending => 'e',
+        },
+        't': k.addedAt.toUtc().millisecondsSinceEpoch,
+        'n': ?k.displayName,
+        'f': ?k.fristSekunden,
+        if (k.angeheftet) 'p': 1,
+        if (k.archiviert) 'r': 1,
+        if (k.state == ContactState.outgoingPending &&
+            (_chats?.ruhendeAnfragen().contains(k.id) ?? false))
+          'u': 1,
+      };
+
+  Map<String, Object?> _gruppeAlsJson(Gruppe g) => {
+        'i': g.id,
+        's': g.standText(),
+        if (!g.aktiv) 'x': 1,
+        if (g.verlassen) 'w': 1,
+        'f': ?g.fristSekunden,
+        if (g.angeheftet) 'p': 1,
+        if (g.archiviert) 'r': 1,
+      };
+
+  /// Name, Frist, Angeheftet oder Archiv einer Unterhaltung hat sich hier
+  /// geaendert: die anderen Geraete ziehen nach.
+  void _meldeAenderung(String chat) {
+    if (chat == myId) return;
+    if (_istGruppe(chat)) {
+      final g = _chats?.gruppe(chat);
+      if (g != null) {
+        _sagEigenen({'a': 'aenderung', 'g': [_gruppeAlsJson(g)]});
+      }
+      return;
+    }
+    final k = _chats?.kontakt(chat);
+    if (k != null) {
+      _sagEigenen({'a': 'aenderung', 'k': [_kontaktAlsJson(k)]});
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════ Eingang
+
+  /// Nur von der EIGENEN Adresse gerufen (_nimmUmschlagJetzt).
+  void _nimmAbgleich(Payload p, int vonGeraet, BitdmSignalStore store) {
+    final Object? j = jsonDecode(p.text);
+    if (j is! Map) return;
+    final wann = p.sentAt;
+    switch (j['a']) {
+      case 'bitte':
+        unawaited(_schickeStand(vonGeraet, nurGruppen: j['w'] == 'gruppen'));
+        return;
+      case 'stand':
+        _nimmStand(j, store, ueberschreiben: false);
+        final i = j['i'];
+        final s = j['s'];
+        if (i is int && s is int && i >= s - 1) _setzeMeta('abgleich', 'fertig');
+      case 'aenderung':
+        _nimmStand(j, store, ueberschreiben: true);
+      case 'abgelehnt':
+        _nimmAblehnungVonNebenan(j['i'], wann);
+      case 'sperre':
+        final adresse = j['i'];
+        if (adresse is! String) return;
+        if (j['an'] == 1) {
+          final n = j['n'];
+          _nimmSperreVonNebenan(adresse, wann, n is String ? n : null);
+        } else {
+          _nimmFreigabeVonNebenan(adresse, wann);
+        }
+      case 'gelesen':
+        final c = j['c'];
+        if (c is Map) _nimmGelesen(c.cast<String, Object?>());
+      case 'geraetename':
+        final k = j['k'];
+        final n = j['n'];
+        if (k is String) _merkeGeraetename(k, n is String ? n : null);
+        _meldeGeraete();
+      default:
+        // Eine spaetere Fassung.
+        return;
+    }
+    if (!_abgleich.wechsel.isClosed) _abgleich.wechsel.add(null);
+  }
+
+  void _nimmStand(Map<Object?, Object?> j, BitdmSignalStore store,
+      {required bool ueberschreiben}) {
+    Iterable<Map<Object?, Object?>> liste(String k) =>
+        j[k] is List ? (j[k] as List).whereType<Map<Object?, Object?>>() : const [];
+    for (final b in liste('b')) {
+      final a = b['a'];
+      final t = b['t'];
+      final n = b['n'];
+      if (a is String && t is int) {
+        _nimmSperreVonNebenan(
+            a, _zeitAus(t), n is String ? n : null);
+      }
+    }
+    for (final k in liste('k')) {
+      _nimmKontaktVonNebenan(k, ueberschreiben: ueberschreiben);
+    }
+    for (final g in liste('g')) {
+      _nimmGruppeVonNebenan(g, store, ueberschreiben: ueberschreiben);
+    }
+    final namen = _geraetenamen();
+    for (final d in liste('d')) {
+      final k = d['k'];
+      final n = d['n'];
+      if (k is String && n is String && !namen.containsKey(k)) {
+        _merkeGeraetename(k, n);
+      }
+    }
+  }
+
+  static DateTime _zeitAus(int ms) {
+    final jetzt = DateTime.now().toUtc();
+    if (ms < 0 || ms > jetzt.millisecondsSinceEpoch) return jetzt;
+    return DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+  }
+
+  static int? _fristAus(Object? f) =>
+      f is int && f >= 0 && f <= 365 * 24 * 3600 ? f : null;
+
+  bool _taugtAlsFremde(String a) =>
+      a != myId && BitdmAddress.normalize(a) == a && BitdmAddress.isValid(a);
+
+  void _nimmKontaktVonNebenan(Map<Object?, Object?> j,
+      {required bool ueberschreiben}) {
+    final chats = _chats!;
+    final id = j['i'];
+    if (id is! String || !_taugtAlsFremde(id) || chats.istBlockiert(id)) return;
+    final zustand = switch (j['z']) {
+      'a' => ContactState.active,
+      'o' => ContactState.outgoingPending,
+      'e' => ContactState.incomingPending,
+      _ => null,
+    };
+    if (zustand == null) return;
+    final name = Spitzname.bereinigt(j['n']);
+    final alt = chats.kontakt(id);
+    if (alt == null) {
+      final t = j['t'];
+      chats.speichereKontakt(Contact(
+        id: id,
+        displayName: name,
+        addedAt: _zeitAus(t is int ? t : -1),
+        state: zustand,
+        fristSekunden: _fristAus(j['f']),
+        angeheftet: j['p'] == 1,
+        archiviert: j['r'] == 1,
+      ));
+      if (j['u'] == 1) chats.lasseAnfrageRuhen(id);
+      return;
+    }
+    // DER ZUSTAND GEHT NUR VORWAERTS: angenommen bleibt angenommen, auch wenn
+    // das andere Geraet die Zusage noch nicht kennt.
+    var neu = alt.state != ContactState.active && zustand == ContactState.active
+        ? alt.copyWith(state: ContactState.active)
+        : alt;
+    neu = ueberschreiben
+        ? neu.copyWith(
+            displayName: name,
+            fristSekunden: _fristAus(j['f']),
+            angeheftet: j['p'] == 1,
+            archiviert: j['r'] == 1)
+        : neu.copyWith(displayName: neu.displayName ?? name);
+    chats.speichereKontakt(neu);
+  }
+
+  void _nimmGruppeVonNebenan(Map<Object?, Object?> j, BitdmSignalStore store,
+      {required bool ueberschreiben}) {
+    final chats = _chats!;
+    final id = j['i'];
+    final s = j['s'];
+    if (id is! String || s is! String) return;
+    final stand = Gruppe.lies(id, s, adresseTaugt: BitdmAddress.isValid);
+    if (stand == null) return;
+    final alt = chats.gruppe(id);
+    if (alt == null) {
+      // NICHT NUR VOM ADMIN wie bei [_nimmGruppenStand]: es ist die Liste, die
+      // MEIN anderes Geraet vom Admin bekommen hat. Wer dort schreibt, wird
+      // weiter gegen sie geprueft.
+      chats.speichereGruppe(
+          stand.copyWith(
+            aktiv: j['x'] != 1 && stand.mitglieder.contains(myId),
+            verlassen: j['w'] == 1,
+            fristSekunden: _fristAus(j['f']),
+            angeheftet: j['p'] == 1,
+            archiviert: j['r'] == 1,
+          ),
+          store: store);
+      _gruppenWechsel.add(id);
+      _spieleGruppenpostNach(id, store);
+      return;
+    }
+    var neu = alt;
+    if (!alt.verlassen && stand.version > alt.version) {
+      neu = neu.copyWith(
+          name: stand.name,
+          admin: stand.admin,
+          mitglieder: stand.mitglieder,
+          version: stand.version,
+          aktiv: j['x'] != 1 && stand.mitglieder.contains(myId),
+          aufgenommen: stand.aufgenommen);
+    }
+    if (ueberschreiben) {
+      neu = neu.copyWith(
+          fristSekunden: _fristAus(j['f']),
+          angeheftet: j['p'] == 1,
+          archiviert: j['r'] == 1);
+    }
+    if (identical(neu, alt)) return;
+    chats.speichereGruppe(neu, store: store);
+    if (neu.version != alt.version) _merkeAenderung(alt, neu);
+    _gruppenWechsel.add(id);
+  }
+
+  /// Dieselbe Anfrage wurde auf einem anderen Geraet abgelehnt.
+  ///
+  /// NUR EINE OFFENE, und nur eine, die schon da war: fragt die Person nach
+  /// der Absage noch einmal, ist das eine neue Anfrage.
+  void _nimmAblehnungVonNebenan(Object? id, DateTime wann) {
+    final chats = _chats!;
+    if (id is! String) return;
+    final k = chats.kontakt(id);
+    if (k == null ||
+        k.state != ContactState.incomingPending ||
+        k.addedAt.isAfter(wann)) {
+      return;
+    }
+    unawaited(_loescheDateien(chats.entferneKontakt(id).dateien));
+    _nahGeheimnisse.remove(id);
+    _contacts.add(ContactEvent(
+        type: ContactEventType.removed, contactId: id, at: DateTime.now().toUtc()));
+  }
+
+  void _nimmSperreVonNebenan(String adresse, DateTime seit, String? name) {
+    final chats = _chats!;
+    if (!_taugtAlsFremde(adresse) || chats.istBlockiert(adresse)) return;
+    final k = chats.kontakt(adresse);
+    chats.blockiere(BlockierteAdresse(
+        adresse: adresse,
+        seit: seit,
+        name: k?.displayName ?? Spitzname.bereinigt(name)));
+    // DER VERLAUF BLEIBT HIER STEHEN (Kopf dieser Datei). Eine offene Anfrage
+    // dagegen ist damit beantwortet.
+    if (k != null && k.state != ContactState.active) {
+      unawaited(_loescheDateien(chats.entferneKontakt(adresse).dateien));
+    }
+    _nahGeheimnisse.remove(adresse);
+  }
+
+  void _nimmFreigabeVonNebenan(String adresse, DateTime wann) {
+    final chats = _chats!;
+    final b = chats.blockierte().where((x) => x.adresse == adresse).firstOrNull;
+    // Danach hier neu blockiert? Dann gilt das Neuere.
+    if (b == null || b.seit.isAfter(wann)) return;
+    chats.hebeBlockierungAuf(adresse);
+  }
+
+  // ═══════════════════════════════════════════════════════════════ Gelesen
+
+  /// VOR dem Merken hier gerufen ([markRead]): nur wenn wirklich etwas
+  /// ungelesen war, erfahren es die anderen Geraete.
+  void _merkeGelesenFuerEigene(String chat) {
+    final store = _store;
+    final db = _db;
+    if (store == null || db == null || _bekannteGeraete(store, myId).isEmpty) {
+      return;
+    }
+    final r = db.raw.select(
+        'SELECT sender_id, id FROM messages WHERE chat_id = ?1 AND is_mine = 0 '
+        'AND seq > COALESCE((SELECT bis_seq FROM gelesen WHERE chat_id = ?1), 0) '
+        'ORDER BY seq DESC LIMIT 1',
+        [chat]);
+    if (r.isEmpty) return;
+    _abgleich.gelesen[chat] =
+        (r.first['sender_id'] as String, r.first['id'] as String);
+    // GESAMMELT UND VERZOEGERT: wer durch fuenf Chats blaettert, schickt eine
+    // Meldung, und der Zeitpunkt verraet dem Relay nicht den Griff zum Geraet.
+    _abgleich.gelesenWecker ??= Timer(
+        const Duration(seconds: 1) + quittungsVerzug(),
+        () => unawaited(_schickeGelesen()));
+  }
+
+  /// OHNE AUSGANG: der Lesestand ist eine Bequemlichkeit und beim naechsten
+  /// Lesen ueberholt. Ohne Leitung wartet er bis zum naechsten Verbinden.
+  Future<void> _schickeGelesen() async {
+    final a = _abgleich;
+    a.gelesenWecker?.cancel();
+    a.gelesenWecker = null;
+    final store = _store;
+    if (store == null) return a.gelesen.clear();
+    if (a.gelesen.isEmpty || !_relayOffen) return;
+    final jetzt = {...a.gelesen};
+    a.gelesen.clear();
+    final s = await _anEigene(
+        store,
+        _abgleichNutzlast({
+          'a': 'gelesen',
+          'c': {for (final e in jetzt.entries) e.key: [e.value.$1, e.value.$2]},
+        }));
+    if (s.draussen.isEmpty) {
+      for (final e in jetzt.entries) {
+        a.gelesen.putIfAbsent(e.key, () => e.value);
+      }
+    }
+  }
+
+  void _nimmGelesen(Map<String, Object?> chats, {bool nochmal = true}) {
+    final db = _db;
+    if (db == null) return;
+    final fehlt = <String, Object?>{};
+    for (final e in chats.entries) {
+      final w = e.value;
+      if (w is! List || w.length != 2 || w[0] is! String || w[1] is! String) {
+        continue;
+      }
+      // NACH DER KENNUNG, nicht nach der Stelle: jedes Geraet zaehlt seinen
+      // Verlauf selbst.
+      final r = db.raw.select(
+          'SELECT seq FROM messages WHERE chat_id = ? AND sender_id = ? AND id = ?',
+          [e.key, w[0], w[1]]);
+      if (r.isEmpty) {
+        fehlt[e.key] = w;
+        continue;
+      }
+      db.transaction((raw) => raw.execute(
+          'INSERT INTO gelesen (chat_id, bis_seq) VALUES (?,?) '
+          'ON CONFLICT(chat_id) DO UPDATE SET bis_seq = MAX(bis_seq, excluded.bis_seq)',
+          [e.key, r.first['seq']]));
+    }
+    // DIE NACHRICHT IST VIELLEICHT NOCH UNTERWEGS: nach langer Zeit offline
+    // kommen beide zugleich, und jeder Absender hat seine eigene Reihe.
+    if (fehlt.isEmpty || !nochmal) return;
+    final store = _store;
+    Timer(const Duration(seconds: 5), () {
+      if (store == null || !identical(_store, store)) return;
+      _nimmGelesen(fehlt, nochmal: false);
+      if (!_abgleich.wechsel.isClosed) _abgleich.wechsel.add(null);
+    });
+  }
+
+  // ═══════════════════════════════════════ Gruppenpost vor der Gruppe
+
+  /// Eine Nachricht aus einer Gruppe, die dieses Geraet noch nicht kennt.
+  ///
+  /// Die Mitglieder schreiben einem neuen Geraet, sobald sie es in der Liste
+  /// sehen — das kann vor dem Abgleich sein. Verworfen waere sie fuer immer
+  /// weg: der Relay hat seinen Nachweis dann schon.
+  void _hebeGruppenpostAuf(String von, Payload huelle, bool ueberNaehe) {
+    final db = _db;
+    if (db == null) return;
+    // VON FREMDEN NUR, solange der Abgleich aussteht. Sonst fuellte jeder, der
+    // eine Gruppenkennung erfindet, die Datenbank.
+    if (von != myId &&
+        ((_listeVon(myId)?.geraete.length ?? 1) < 2 ||
+            db.meta('abgleich') == 'fertig')) {
+      return;
+    }
+    final jetzt = DateTime.now().toUtc();
+    final alle = db.raw.select(
+        "SELECT key FROM meta WHERE key >= 'gruppenpost:' AND key < 'gruppenpost:~' "
+        'ORDER BY key');
+    // `gruppenpost:<Zeit>:<laufende Nummer>:<Gruppe>` — sortiert ist zugleich
+    // die Reihenfolge, in der sie kamen.
+    final weg = [
+      for (final (i, r) in alle.indexed)
+        if (i <= alle.length - _gruppenpostHoechstens ||
+            jetzt.millisecondsSinceEpoch -
+                    (int.tryParse((r['key'] as String).split(':')[1]) ?? 0) >
+                RealMessengerCore.nachzueglerFrist.inMilliseconds)
+          r['key'] as String,
+    ];
+    final nummer = '${_gruppenpostNummer = (_gruppenpostNummer + 1) % 1000000}'
+        .padLeft(6, '0');
+    db.transaction((raw) {
+      for (final k in weg) {
+        raw.execute('DELETE FROM meta WHERE key = ?', [k]);
+      }
+      raw.execute('INSERT OR REPLACE INTO meta (key, value) VALUES (?,?)', [
+        'gruppenpost:${'${jetzt.millisecondsSinceEpoch}'.padLeft(15, '0')}:'
+            '$nummer:${huelle.gruppe}',
+        jsonEncode({
+          'v': von,
+          'b': base64.encode(huelle.toBytes()),
+          if (ueberNaehe) 'n': 1,
+        }),
+      ]);
+    });
+  }
+
+  /// Die Gruppe ist jetzt da: was auf sie wartete, kommt in den Verlauf.
+  void _spieleGruppenpostNach(String gruppe, BitdmSignalStore store) {
+    final db = _db;
+    if (db == null) return;
+    for (final r in db.raw.select(
+        "SELECT key, value FROM meta WHERE key >= 'gruppenpost:' "
+        "AND key < 'gruppenpost:~' ORDER BY key")) {
+      final key = r['key'] as String;
+      if (!key.endsWith(':$gruppe')) continue;
+      try {
+        final j = (jsonDecode(r['value'] as String) as Map).cast<String, Object?>();
+        _nimmGruppe(j['v']! as String,
+            Payload.fromBytes(base64.decode(j['b']! as String)), j['n'] == 1, store);
+      } catch (e) {
+        if (!RealMessengerCore._istFormatfehler(e)) rethrow;
+      }
+      _loescheMeta(key);
+    }
+  }
+
+  // ═══════════════════════════════════════ Falscher Code, fremdes Geraet
+
+  /// Wie oft auf den gezeigten Code eine Anfrage mit einem ANDEREN Code kam.
+  int get falscheCodes => _abgleich.falscheCodes;
+
+  void _beginneCodeWache() {
+    final a = _abgleich;
+    a.codeNachweise.clear();
+    a.codeGrundlinie = false;
+    a.falscheCodes = 0;
+    // Wer den Code zeigt, erwartet das Geraet.
+    a.neuesGeraet = null;
+  }
+
+  void _merkeFalscheCodes(List<Beitrittsanfrage> fremde) {
+    final a = _abgleich;
+    final schluessel = _infoSchluessel;
+    var neu = 0;
+    for (final f in fremde) {
+      if (!a.codeNachweise.add(base64.encode(f.nachweis))) continue;
+      // EINE VORSTELLUNG IST KEIN VERSUCH: das Geraet hat noch gar keinen Code.
+      if (schluessel != null &&
+          (GeraeteInfo.entschluessle(schluessel, f.info)?.vorstellung ?? false)) {
+        continue;
+      }
+      neu++;
+    }
+    // WAS BEIM ERSTEN BLICK SCHON DALAG, galt einem frueheren Code.
+    final erster = !a.codeGrundlinie;
+    a.codeGrundlinie = true;
+    if (erster || neu == 0) return;
+    a.falscheCodes += neu;
+    _meldeGeraete();
+  }
+
+  /// Ein Geraet mit den richtigen Woertern sagt den anderen, dass es da ist —
+  /// einmal, sobald es merkt, dass es nicht in der Liste steht.
+  ///
+  /// WARUM: bis 22.12.2026 sah ein Dieb der zwoelf Woerter nach dem Eingeben
+  /// nur "nicht bestaetigt", und der Besitzer erfuhr nichts davon. Jetzt fragt
+  /// jedes Geraet der Liste: "Warst du das?" Wer die Woerter mit einem
+  /// eigenen Programm benutzt, laesst das natuerlich weg.
+  ///
+  /// EINE GEWOEHNLICHE BEITRITTSANFRAGE mit einem Nachweis zu einem Code, den
+  /// niemand kennt; der Relay lernt nichts Neues. Die richtige Anfrage mit
+  /// Code ersetzt sie dort (gleiche Kennung).
+  Future<void> _stelleDichVor(Geraeteliste liste) async {
+    final a = _abgleich;
+    final store = _store;
+    final schluessel = _infoSchluessel;
+    if (store == null || schluessel == null) return;
+    final jetzt = DateTime.now();
+    final zuletzt = a.vorgestellt;
+    if (zuletzt != null && jetzt.difference(zuletzt) < _beitrittsFrist) return;
+    a.vorgestellt = jetzt;
+    try {
+      final relay = _httpRelay();
+      await _sorgeFuerFreieKennung(relay, liste);
+      final gs = await _gibGeraeteschluessel();
+      if (!identical(_store, store) ||
+          _geraeteStand != ListenStand.beitrittNoetig) {
+        return;
+      }
+      await relay.beantrageBeitritt(Beitrittsanfrage.unterschreibe(
+        identitaet: store.identity,
+        geraeteschluessel: gs,
+        deviceId: geraetId,
+        info: GeraeteInfo(_plattformName(), jetzt, vorstellung: true)
+            .verschluessle(schluessel),
+        code: Beitrittscode.neu(),
+      ));
+    } catch (_) {
+      // Eine Hoeflichkeit; beitreten geht auch ohne.
+    }
+  }
+
+  /// Ein Geraet mit meinen Woertern, dem hier gerade niemand einen Code zeigt.
+  String? get neuesGeraetName => _abgleich.neuesGeraet?.name;
+  bool get neuesGeraetDa => _abgleich.neuesGeraet != null;
+
+  /// Der Nutzer hat die Frage beantwortet; dasselbe Geraet fragt nicht wieder.
+  void vergissNeuesGeraet() {
+    final n = _abgleich.neuesGeraet;
+    if (n == null) return;
+    _abgleich.abgewinkt.add(n.schluessel);
+    _abgleich.neuesGeraet = null;
+    _meldeGeraete();
+  }
+
+  Future<void> _pruefeFremdeAnfrage() async {
+    final relay = _relay;
+    if (relay == null || _store == null) return;
+    if (_geraeteStand != ListenStand.mitglied) return;
+    try {
+      final liste = _eigeneListeOderNull();
+      final schluessel = _infoSchluessel;
+      if (liste == null || schluessel == null) return;
+      final da = {for (final e in liste.geraete) base64.encode(e.schluessel)};
+      for (final roh in await relay.holeBeitritte(myId)) {
+        final Beitrittsanfrage a;
+        try {
+          a = Beitrittsanfrage.pruefe(roh, adresse: myId);
+        } on GeraetelisteUngueltig {
+          continue;
+        }
+        final k = base64.encode(a.schluessel);
+        if (da.contains(k) || _abgleich.abgewinkt.contains(k)) continue;
+        if (_hinzufuegeCode != null) return;
+        _abgleich.neuesGeraet = (
+          schluessel: k,
+          name: GeraeteInfo.entschluessle(schluessel, a.info)?.name,
+        );
+        _meldeGeraete();
+        return;
+      }
+    } catch (_) {
+      // Beim naechsten Hinweis des Relays.
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════ Namen der Geraete
+
+  /// Geraeteschluessel (base64) -> der Name, den der Nutzer vergeben hat.
+  ///
+  /// NICHT IN DER SIGNIERTEN LISTE, obwohl deren Info verschluesselt ist: eine
+  /// Umbenennung waere eine neue Epoche und ginge an alle Kontakte hinaus.
+  Map<String, String> _geraetenamen() {
+    try {
+      final j = jsonDecode(_db?.meta('geraetenamen') ?? '{}');
+      return {
+        if (j is Map)
+          for (final e in j.entries)
+            if (e.key is String && e.value is String)
+              e.key as String: e.value as String,
+      };
+    } on FormatException {
+      return {};
+    }
+  }
+
+  void _merkeGeraetename(String schluessel, String? name) {
+    final liste = _listeVon(myId);
+    // NUR GERAETE DER LISTE: abgemeldete fallen hier zugleich heraus.
+    final da = {
+      if (liste != null)
+        for (final e in liste.geraete) base64.encode(e.schluessel),
+    };
+    final alle = _geraetenamen()..removeWhere((k, _) => !da.contains(k));
+    final rein = Spitzname.bereinigt(name);
+    if (rein == null) {
+      alle.remove(schluessel);
+    } else if (da.contains(schluessel)) {
+      alle[schluessel] = rein;
+    }
+    _setzeMeta('geraetenamen', jsonEncode(alle));
+  }
+
+  /// Gibt dem eigenen Geraet [id] einen Namen; null nimmt ihn zurueck. Die
+  /// anderen eigenen Geraete erfahren ihn, sonst niemand.
+  Future<void> benenneGeraet(int id, String? name) async {
+    if (_store == null) throw const NotInitializedException();
+    final e = _listeVon(myId)?.geraete.where((x) => x.id == id).firstOrNull;
+    if (e == null) return;
+    final k = base64.encode(e.schluessel);
+    _merkeGeraetename(k, name);
+    _sagEigenen({'a': 'geraetename', 'k': k, 'n': ?Spitzname.bereinigt(name)});
+    _meldeGeraete();
+  }
+}
+
+int _gruppenpostNummer = 0;

@@ -788,8 +788,8 @@ typedef Reaktionen = Map<String, String>;
 
 class Contact {
   final String id; // address (derived from the peer identity public key)
-  /// Spitzname, nur auf diesem Geraet (siehe spitzname.dart). Kein Netz,
-  /// kein anderes Geraet und keine Gegenstelle bekommt ihn je zu sehen.
+  /// Spitzname, nur auf den eigenen Geraeten (siehe spitzname.dart). Kein
+  /// Relay und keine Gegenstelle bekommt ihn je zu sehen.
   final String? displayName;
   final DateTime addedAt;
   final ContactState state;

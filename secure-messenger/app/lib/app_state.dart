@@ -264,6 +264,23 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Die Kennung des Geraets, das zuletzt ueber einen Code hinzukam.
   int? get zuletztHinzugefuegt => _echt?.zuletztHinzugefuegt;
 
+  /// Bis wann der gezeigte Code gilt.
+  DateTime? get beitrittscodeBis => _echt?.beitrittscodeBis;
+
+  /// Wie oft auf ihn eine Anfrage mit einem falschen Code kam.
+  int get falscheCodes => _echt?.falscheCodes ?? 0;
+
+  /// Ein Geraet mit meinen zwoelf Woertern hat sich gemeldet, ohne dass hier
+  /// ein Code offen ist (core/eigene_geraete.dart).
+  bool get neuesGeraetDa => _echt?.neuesGeraetDa ?? false;
+  String? get neuesGeraetName => _echt?.neuesGeraetName;
+  void vergissNeuesGeraet() => _echt?.vergissNeuesGeraet();
+
+  Future<void> benenneGeraet(int id, String? name) async {
+    await _echt?.benenneGeraet(id, name);
+    notifyListeners();
+  }
+
   /// Ob dieses Geraet in diesem Lauf abgemeldet wurde — fuer den Hinweis auf
   /// dem Startbildschirm. Nach einem Neustart ist er weg: die Woerter, und mit
   /// ihnen alles, was es darueber wusste, sind dann nicht mehr da.
@@ -1970,6 +1987,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
           notifyListeners();
         }
       }))
+      // Ein anderes eigenes Geraet: Kontakte, Sperren, Lesestand, Namen.
+      ..add((_echt?.eigeneGeaendert ?? const Stream<void>.empty())
+          .listen((_) => unawaited(_nachEigenemGeraet())))
       ..add(core.messageStatusUpdates.listen(_uebernehmeStatus))
       ..add(core.anhangAenderungen.listen((a) {
         anhaenge.putIfAbsent(a.chatId, () => {})[a.messageId] = a;
@@ -2341,6 +2361,19 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       }
     }
     return (gesendet: gesendet, fehlgeschlagen: fehlgeschlagen);
+  }
+
+  /// Etwas kam von einem anderen eigenen Geraet (core/eigene_geraete.dart).
+  Future<void> _nachEigenemGeraet() async {
+    await _ladeBlockierte();
+    await _ladeKontakteNeu();
+    final vorher = ungelesen.isNotEmpty;
+    await _ladeUngelesen();
+    // DORT GELESEN, HIER ERLEDIGT: ist nichts mehr ungelesen, soll auch kein
+    // Hinweis auf neue Nachrichten mehr stehen.
+    if (vorher && ungelesen.isEmpty && !gesperrt) {
+      unawaited(Benachrichtigungen.instanz.raeumeAuf());
+    }
   }
 
   Future<void> _ladeUngelesen() async {

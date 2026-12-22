@@ -10,9 +10,8 @@ extension _Blockieren on _HomeState {
   /// Blockiert [id] — nach einer Rueckfrage, die sagt, was das bewirkt.
   ///
   /// MIT RUECKFRAGE, weil es den Verlauf mitnimmt, und weil der Nutzer
-  /// wissen soll, was Blockieren NICHT kann: es gilt nur auf diesem Geraet,
-  /// und die Gegenseite kann am fehlenden "zugestellt" merken, dass etwas
-  /// ist. [anfrage]: der Knopf an einer offenen Anfrage ("Ablehnen und
+  /// wissen soll, was Blockieren NICHT kann: die Gegenseite kann am fehlenden
+  /// "zugestellt" merken, dass etwas ist. [anfrage]: der Knopf an einer offenen Anfrage ("Ablehnen und
   /// blockieren") — dort gibt es keinen Chat, der verloren ginge.
   Future<void> _blockiereMitRueckfrage(String id, {bool anfrage = false}) async {
     Widget absatz(String k) => Padding(
@@ -133,6 +132,27 @@ extension _Blockieren on _HomeState {
     );
     return ja == true && mounted;
   }
+
+  /// Statt der Schreibzeile: diese Person ist auf einem ANDEREN eigenen
+  /// Geraet blockiert worden. Der Chat steht hier noch (geloescht wird nur,
+  /// wo man es tut), aber was man schriebe, bliebe ohne Antwort: von ihr
+  /// kommt nichts mehr an.
+  Widget blockiertZeile(String cid) => Container(
+        key: const ValueKey('chat-blockiert'),
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(17, 12, 17, 14),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: p.lineSoft))),
+        child: SafeArea(
+          top: false,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(t('n_geraete.chatBlockiert'),
+                textAlign: TextAlign.center,
+                style: mono(size: 12, color: p.muted, height: 1.45)),
+            const SizedBox(height: 8),
+            smallBtn(t('blockieren.aufheben'), () => _hebeBlockierungAuf(cid)),
+          ]),
+        ),
+      );
 
   Future<void> _hebeBlockierungAuf(String adresse) async {
     try {

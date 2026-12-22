@@ -165,7 +165,10 @@ extension _Nachricht on _HomeState {
   /// Ob man in [cid] gerade schreiben kann. Aus einer Gruppe, in der man
   /// nicht mehr ist, gibt es keine Schreibzeile — und damit nichts, woran
   /// eine Antwort haengen koennte.
+  /// Ebenso wenig bei jemandem, den man auf einem anderen Geraet blockiert hat
+  /// (blockieren.dart, blockiertZeile).
   bool _kannSchreiben(String cid) =>
+      !st.istBlockiert(cid) &&
       !(Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false));
 
   /// Der kleine Knopf neben der Blase, solange die Maus ueber der Zeile steht

@@ -118,11 +118,16 @@ class GeraetAnzeige {
     required this.istDieses,
     this.name,
     this.seit,
+    this.eigenerName,
   });
   final int id;
   final bool istDieses;
 
-  /// Null, wenn die Info sich nicht lesen laesst (kaputt, fremd).
+  /// Der Name, den der Nutzer vergeben hat (eigene_geraete.dart) — oder null.
+  final String? eigenerName;
+
+  /// Was fuer ein Geraet es ist ("Android", "Windows"). Null, wenn die Info
+  /// sich nicht lesen laesst (kaputt, fremd).
   final String? name;
   final DateTime? seit;
 }
@@ -655,9 +660,14 @@ class Beitrittsanfrage {
 /// (Schluessel aus KeyDerivation `deviceInfoKey`). AES-256-GCM mit
 /// Zufallsnonce: `base64(nonce(12) ‖ Chiffrat ‖ Tag(16))`.
 class GeraeteInfo {
-  const GeraeteInfo(this.name, this.seit);
+  const GeraeteInfo(this.name, this.seit, {this.vorstellung = false});
   final String name;
   final DateTime seit;
+
+  /// Nur in einer Beitrittsanfrage: das Geraet hat noch KEINEN Code, es sagt
+  /// nur, dass es da ist (eigene_geraete.dart, _stelleDichVor). Aeltere
+  /// Fassungen ueberlesen das Feld; der Relay sieht nur Rauschen.
+  final bool vorstellung;
 
   static final _aes = DartAesGcm.with256bits();
 
@@ -665,6 +675,7 @@ class GeraeteInfo {
     final klar = utf8.encode(jsonEncode({
       'n': name.length > 60 ? name.substring(0, 60) : name,
       's': seit.toUtc().millisecondsSinceEpoch ~/ 1000,
+      if (vorstellung) 'v': 1,
     }));
     final box = _aes.encryptSync(klar,
         secretKeyData: SecretKeyData(schluessel),
@@ -686,7 +697,8 @@ class GeraeteInfo {
       final s = j['s'];
       if (n is! String || s is! int) return null;
       return GeraeteInfo(
-          n, DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true));
+          n, DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true),
+          vorstellung: j['v'] == 1);
     } catch (_) {
       return null;
     }

@@ -54,17 +54,12 @@ class ChatRepository {
 
   /// WAS ZWISCHEN ZWEI EIGENEN GERAETEN NICHT ABGEGLICHEN WIRD.
   ///
-  /// Es gibt keinen Listenabgleich. Kontakte entstehen auf dem zweiten Geraet
-  /// beilaeufig: eingehend ohnehin (die Gegenstelle faechert an beide Geraete),
-  /// ausgehend ueber den Spiegel. Nicht mitkommen deshalb Kontakte, die nur
-  /// angelegt und nie beschrieben wurden, sowie [Contact.displayName] und
-  /// [Contact.verified].
-  ///
-  /// Das ist die faule Fassung von "dieselben Kontakte" und trifft den
-  /// vereinbarten Umfang: wer alte Verlaeufe nicht uebertraegt, darf auch mit
-  /// einer leeren Kontaktliste anfangen, die sich ab dann mitfuehrt.
-  /// ponytail: kein Kontaktabgleich, nur Mitfuehren ab dem Koppeln. Ausbau
-  /// erst, wenn jemandem die fehlenden Anzeigenamen wirklich auffallen.
+  /// Beim Koppeln kommen seit 22.12.2026 Kontakte, Gruppen, Blockierte und
+  /// Namen mit (eigene_geraete.dart); bis dahin fing das zweite Geraet leer
+  /// an. NICHT mit kommen der alte Verlauf (dafuer gibt es die Sicherung),
+  /// [Contact.verified] und stumm — und ein hier ENTFERNTER Kontakt bleibt
+  /// auf den anderen Geraeten stehen: kein Geraet loescht einem anderen einen
+  /// Verlauf.
   List<Contact> alleKontakte() {
     return db.raw
         .select('SELECT * FROM contacts ORDER BY added_at DESC')
