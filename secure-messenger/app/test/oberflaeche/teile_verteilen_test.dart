@@ -6,6 +6,8 @@
 // einem von drei Teilen aufhoerte, erfuhr nicht, dass das nichts nuetzt. Und
 // beim Wiederherstellen stand der Rohtext einer Ausnahme und "32 / 12".
 
+import 'dart:async';
+
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/crypto/teilgeheimnis.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
@@ -13,6 +15,7 @@ import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:bitdm/oberflaeche/home.dart' show teileImText;
 import 'package:flutter/material.dart' hide ConnectionState;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/n_dialoge_hilfe.dart';
@@ -97,6 +100,30 @@ void main() {
     await warte(tester, 800);
     expect(find.byKey(const ValueKey('teile-zu-wenige')), findsNothing);
     expect(find.byKey(const ValueKey('teil-0')), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+  }, plattform: TargetPlatform.android);
+
+  aufPlattform('BLATT ZU, WAEHREND EIN TEIL NOCH KOPIERT WIRD: KEIN FEHLER',
+      (tester) async {
+    // Die Ablage antwortet erst, wenn das Blatt laengst zu ist.
+    const kanal = MethodChannel('bitdm/ablage');
+    final fertig = Completer<bool>();
+    final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    await _oeffneBlatt(tester);
+    m.setMockMethodCallHandler(
+        kanal, (c) async => c.method == 'kopiere' ? fertig.future : null);
+    addTearDown(() => m.setMockMethodCallHandler(kanal, null));
+    final knopf = _imTeil(0, textFuer('en', 'copy')).first;
+    await tester.ensureVisible(knopf);
+    await warte(tester, 1);
+    await tester.tap(knopf);
+    await warte(tester);
+    await tester.tapAt(const Offset(200, 10));
+    await warte(tester, 800);
+    expect(find.byKey(const ValueKey('teil-0')), findsNothing);
+    fertig.complete(true);
+    await warte(tester);
+    expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 6));
   }, plattform: TargetPlatform.android);
 
