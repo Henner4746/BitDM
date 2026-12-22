@@ -1,4 +1,5 @@
-// eingabe_dialog.dart — ein Fenster zum Ausfuellen: Umfrage, Verteilerliste.
+// eingabe_dialog.dart — ein Fenster zum Ausfuellen: Umfrage, Verteilerliste,
+// Name eines Kontakts, Gruppe und Zahlungsanfrage.
 //
 // ZWEI DINGE MACHTE DER GEWOEHNLICHE AlertDialog FALSCH (Testlauf t05,
 // Fund 8 und 9): im Querformat blieben neben der Tastatur nur Titel und
@@ -18,12 +19,19 @@ extension _EingabeDialog on _HomeState {
   ///
   /// [gefuellt]: steht etwas da, das verloren ginge? Dann fragen Danebentippen,
   /// Zurueck und Escape erst nach. "Abbrechen" ist deutlich genug.
+  ///
+  /// [tunKey] nennt den Knopf, wo ihn schon jemand unter einem eigenen Namen
+  /// kennt. [ausserdem] ist ein dritter Knopf ganz links, etwa "Name löschen".
+  /// [frage] ersetzt die allgemeine Rueckfrage "Eingaben verwerfen?".
   Future<void> _zeigeEingabe({
     required String titel,
     required bool Function() gefuellt,
     required List<Widget> Function(StateSetter neu) inhalt,
     required String tun,
     required FutureOr<void> Function(BuildContext ctx, StateSetter neu) beiTun,
+    Key tunKey = const ValueKey('eingabe-tun'),
+    ({Key key, String text, void Function(BuildContext ctx) tu})? ausserdem,
+    ({String titel, String text})? frage,
   }) =>
       showDialog<void>(
         context: context,
@@ -34,7 +42,7 @@ extension _EingabeDialog on _HomeState {
             canPop: false,
             onPopInvokedWithResult: (weg, _) async {
               if (weg) return;
-              if (gefuellt() && !await _sollVerwerfen(ctx)) return;
+              if (gefuellt() && !await _sollVerwerfen(ctx, frage)) return;
               if (ctx.mounted) Navigator.pop(ctx);
             },
             child: Dialog(
@@ -58,9 +66,14 @@ extension _EingabeDialog on _HomeState {
                   Padding(
                     padding: EdgeInsets.fromLTRB(12, 0, 12, eng ? 2 : 10),
                     child: OverflowBar(alignment: MainAxisAlignment.end, children: [
+                      if (ausserdem != null)
+                        TextButton(
+                            key: ausserdem.key,
+                            onPressed: () => ausserdem.tu(ctx),
+                            child: Text(ausserdem.text, style: mono(size: 12.5, color: p.muted))),
                       TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
                       TextButton(
-                          key: const ValueKey('eingabe-tun'),
+                          key: tunKey,
                           onPressed: () => beiTun(ctx, neu),
                           child: Text(tun)),
                     ]),
@@ -72,13 +85,17 @@ extension _EingabeDialog on _HomeState {
         }),
       );
 
-  Future<bool> _sollVerwerfen(BuildContext ctx) async =>
+  Future<bool> _sollVerwerfen(BuildContext ctx, ({String titel, String text})? frage) async =>
       await showDialog<bool>(
         context: ctx,
         builder: (c) => AlertDialog(
           backgroundColor: p.surf,
-          title: Text(t('n_zeit.verwerfenFrage'),
+          scrollable: true,
+          title: Text(frage?.titel ?? t('n_zeit.verwerfenFrage'),
               style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+          content: frage == null
+              ? null
+              : Text(frage.text, style: mono(size: 12.5, color: p.muted, height: 1.5)),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(c, false), child: Text(t('n_zeit.verwerfenNein'))),

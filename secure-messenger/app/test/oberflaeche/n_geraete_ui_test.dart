@@ -219,8 +219,53 @@ void main() {
     await warte(tester);
     expect(find.text('Wohnzimmer'), findsOneWidget);
     expect(kern.eigeneGeraete.single.eigenerName, 'Wohnzimmer');
+
+    // LEER GESPEICHERT: der eigene Name ist wieder weg, die Art steht da.
+    await tester.tap(find.byKey(ValueKey('umbenennen-${kern.geraetId}')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.enterText(
+        find.byKey(const ValueKey('geraetename-eingabe')), '  ');
+    await tester.tap(find.byKey(const ValueKey('geraetename-speichern')));
+    await warte(tester);
+    expect(find.text('Wohnzimmer'), findsNothing);
+    expect(kern.eigeneGeraete.single.eigenerName, isNull);
     await schliesseAlles(tester);
   });
+
+  for (final (sprache, schrift) in [('de', 1.0), ('en', 1.0), ('de', 1.5), ('de', 2.0)]) {
+    testWidgets('UMBENENNEN QUER MIT TASTATUR: das Feld ist zu sehen ($sprache, $schrift)',
+        (tester) async {
+      await aufbau(tester);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 360);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+          rahmen(GeraeteKachel(st: st, stil: _stil(sprache)), schrift: schrift));
+      await tester.tap(find.byKey(const ValueKey('geraete-verwalten')));
+      await tester.pump(const Duration(milliseconds: 400));
+      final knopf = find.byKey(ValueKey('umbenennen-${kern.geraetId}'));
+      await tester.ensureVisible(knopf);
+      await tester.pump();
+      await tester.tap(knopf);
+      await tester.pump(const Duration(milliseconds: 400));
+      final feld = find.byKey(const ValueKey('geraetename-eingabe'));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.enterText(feld, 'Wohnzimmer');
+      // Das Feld rollt von selbst heran, in ein paar Bildern.
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.descendant(of: feld, matching: find.byType(EditableText)).hitTestable(),
+          findsOneWidget,
+          reason: 'die Schreibstelle liegt hinter Titel oder Knoepfen');
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('geraetename-speichern')));
+      await warte(tester);
+      expect(kern.eigeneGeraete.single.eigenerName, 'Wohnzimmer');
+      await schliesseAlles(tester);
+    });
+  }
 
   testWidgets('UNBESTAETIGT: keine Knoepfe, die nur scheitern koennen',
       (tester) async {

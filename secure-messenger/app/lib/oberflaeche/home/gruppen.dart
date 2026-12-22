@@ -79,61 +79,43 @@ extension _Gruppen on _HomeState {
     final gewaehlt = <String>{};
     String? fehler;
     final kandidaten = st.aktiveKontakte.where((k) => !st.istNotizen(k.id)).toList();
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => _fragtVorVerwerfen(
-        leer: () => name.text.trim().isEmpty && gewaehlt.isEmpty,
-        child: StatefulBuilder(
-        builder: (ctx, neu) => AlertDialog(
-          backgroundColor: p.surf,
-          title: Text(t('groupCreate'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-          content: SizedBox(
-            width: 320,
-            child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                TextField(controller: name, maxLength: Gruppe.maxName, enableIMEPersonalizedLearning: false,
-                    style: mono(size: 13, color: p.ink),
-                    decoration: InputDecoration(hintText: t('groupName'), counterText: '', hintStyle: mono(size: 13, color: p.dim))),
-                const SizedBox(height: 6),
-                if (kandidaten.isEmpty)
-                  Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
-                for (final k in kandidaten)
-                  CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    value: gewaehlt.contains(k.id),
-                    onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
-                    title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
-                    subtitle: kurzIdUntertitel(k.id),
-                  ),
-                if (fehler != null) Text(fehler!, style: mono(size: 11.5, color: p.tintInk)),
-                // Die Grenze von 20 und der Weg darueber hinaus — HIER, wo
-                // man an sie stoesst, und nicht erst in der Fehlermeldung.
-                const SizedBox(height: 8),
-                Text(t('gruppen_verwaltung.verteilerKurz'),
-                    key: const ValueKey('gruppe-neu-verteiler-hinweis'),
-                    style: mono(size: 10.5, color: p.dim, height: 1.5)),
-              ]),
-            ),
+    await _zeigeEingabe(
+      titel: t('groupCreate'),
+      gefuellt: () => name.text.trim().isNotEmpty || gewaehlt.isNotEmpty,
+      frage: (titel: t('n_gruppen.verwerfenFrage'), text: t('n_gruppen.verwerfenText')),
+      inhalt: (neu) => [
+        _eingabeFeld(name, t('groupName'), max: Gruppe.maxName, zuletzt: true),
+        const SizedBox(height: 6),
+        if (kandidaten.isEmpty)
+          Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
+        for (final k in kandidaten)
+          CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            value: gewaehlt.contains(k.id),
+            onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
+            title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
+            subtitle: kurzIdUntertitel(k.id),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-            TextButton(
-              onPressed: () async {
-                if (name.text.trim().isEmpty || gewaehlt.isEmpty ||
-                    gewaehlt.length + 1 > Gruppe.maxMitglieder) {
-                  neu(() => fehler = t('groupInvalid'));
-                  return;
-                }
-                Navigator.pop(ctx);
-                final id = await st.legeGruppeAn(name.text, gewaehlt.toList());
-                if (mounted) oeffneChat(id);
-              },
-              child: Text(t('actCreate')),
-            ),
-          ],
-        ),
-      )),
+        if (fehler != null) _eingabeFehler(fehler!),
+        // Die Grenze von 20 und der Weg darueber hinaus — HIER, wo
+        // man an sie stoesst, und nicht erst in der Fehlermeldung.
+        const SizedBox(height: 8),
+        Text(t('gruppen_verwaltung.verteilerKurz'),
+            key: const ValueKey('gruppe-neu-verteiler-hinweis'),
+            style: mono(size: 10.5, color: p.dim, height: 1.5)),
+      ],
+      tun: t('actCreate'),
+      beiTun: (ctx, neu) async {
+        if (name.text.trim().isEmpty || gewaehlt.isEmpty ||
+            gewaehlt.length + 1 > Gruppe.maxMitglieder) {
+          neu(() => fehler = t('groupInvalid'));
+          return;
+        }
+        Navigator.pop(ctx);
+        final id = await st.legeGruppeAn(name.text, gewaehlt.toList());
+        if (mounted) oeffneChat(id);
+      },
     );
     _entsorgeNachDemSchliessen([name]);
   }
@@ -453,80 +435,52 @@ extension _Gruppen on _HomeState {
     final kandidaten = st.aktiveKontakte
         .where((k) => !st.istNotizen(k.id) && !g.mitglieder.contains(k.id))
         .toList();
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) => AlertDialog(
-          backgroundColor: p.surf,
-          title: Text(t('groupAdd'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-          content: SizedBox(
-            width: 320,
-            child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (kandidaten.isEmpty)
-                  Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
-                for (final k in kandidaten)
-                  CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    value: gewaehlt.contains(k.id),
-                    onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
-                    title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
-                    subtitle: kurzIdUntertitel(k.id),
-                  ),
-              ]),
-            ),
+    await _zeigeEingabe(
+      titel: t('groupAdd'),
+      gefuellt: () => gewaehlt.isNotEmpty,
+      inhalt: (neu) => [
+        if (kandidaten.isEmpty)
+          Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
+        for (final k in kandidaten)
+          CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            value: gewaehlt.contains(k.id),
+            onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
+            title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
+            subtitle: kurzIdUntertitel(k.id),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-            TextButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                if (gewaehlt.isNotEmpty) await st.fuegeZuGruppeHinzu(gid, gewaehlt.toList());
-              },
-              child: Text(t('n_gruppen.hinzufuegen')),
-            ),
-          ],
-        ),
-      ),
+      ],
+      tun: t('n_gruppen.hinzufuegen'),
+      beiTun: (ctx, _) async {
+        Navigator.pop(ctx);
+        if (gewaehlt.isNotEmpty) await st.fuegeZuGruppeHinzu(gid, gewaehlt.toList());
+      },
     );
   }
 
   Future<void> _benenneGruppeDialog(String gid) async {
-    final name = TextEditingController(text: st.gruppeZu(gid)?.name ?? '');
+    final alt = st.gruppeZu(gid)?.name ?? '';
+    final name = TextEditingController(text: alt);
     // EIN LEERER NAME WIRD GESAGT. Bis 22.12.2026 schloss sich das Fenster,
     // und die Gruppe hiess weiter wie vorher — ohne ein Wort.
     var fehlt = false;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, neu) => AlertDialog(
-        backgroundColor: p.surf,
-        scrollable: true,
-        title: Text(t('groupRename'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          TextField(controller: name, maxLength: Gruppe.maxName, enableIMEPersonalizedLearning: false,
-              style: mono(size: 13, color: p.ink)),
-          if (fehlt)
-            Semantics(
-              liveRegion: true,
-              child: Text(t('n_gruppen.nameFehlt'), style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
-            ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-          TextButton(
-            onPressed: () async {
-              if (name.text.trim().isEmpty) {
-                neu(() => fehlt = true);
-                return;
-              }
-              Navigator.pop(ctx);
-              await st.benenneGruppe(gid, name.text);
-            },
-            child: Text(t('actSave')),
-          ),
-        ],
-      )),
+    await _zeigeEingabe(
+      titel: t('groupRename'),
+      gefuellt: () => name.text.trim() != alt.trim(),
+      inhalt: (_) => [
+        _eingabeFeld(name, t('groupName'), max: Gruppe.maxName, zuerst: true, zuletzt: true),
+        if (fehlt) _eingabeFehler(t('n_gruppen.nameFehlt')),
+      ],
+      tun: t('actSave'),
+      beiTun: (ctx, neu) async {
+        if (name.text.trim().isEmpty) {
+          neu(() => fehlt = true);
+          return;
+        }
+        Navigator.pop(ctx);
+        await st.benenneGruppe(gid, name.text);
+      },
     );
     _entsorgeNachDemSchliessen([name]);
   }

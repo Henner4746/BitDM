@@ -120,6 +120,9 @@ Future<void> zeigeGeraete(BuildContext context, AppState st, GeraeteStil stil) =
       builder: (ctx) => AlertDialog(
         key: const ValueKey('geraete-dialog'),
         backgroundColor: stil.p.surf,
+        // Er liegt noch darunter, wenn das Namensfenster die Tastatur holt:
+        // quer passten Titel und Knopf allein schon nicht mehr.
+        scrollable: true,
         title: Text(stil.t('geraeteTitel'),
             style: stil.titel(17, stil.p.ink)),
         content: SizedBox(
@@ -350,11 +353,14 @@ class _NameFensterState extends State<_NameFenster> {
     return AlertDialog(
       key: const ValueKey('geraetename-dialog'),
       backgroundColor: s.p.surf,
+      // DIE UEBERSCHRIFT ROLLT MIT, und das Fenster darf bis fast an den Rand:
+      // quer mit Tastatur bleiben 160 dp, und Titel und Knoepfe nahmen sie
+      // ganz — vom Feld war nichts mehr zu sehen (22.12.2026).
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
       title: Text(s.t('n_geraete.nameTitel'), style: s.titel(16, s.p.ink)),
-      content: SingleChildScrollView(
-        child: _nameFeld(s, _name,
-            autofokus: true, fertig: () => Navigator.pop(context, _name.text)),
-      ),
+      content: _nameFeld(s, _name,
+          autofokus: true, fertig: () => Navigator.pop(context, _name.text)),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),

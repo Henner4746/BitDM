@@ -54,8 +54,6 @@ const Map<String, Map<String, String>> texteNGruppen = {
     'n_gruppen.nameFehlt': 'The group needs a name.',
     'n_gruppen.verwerfenFrage': 'Discard the new group?',
     'n_gruppen.verwerfenText': 'The name and your selection are not saved.',
-    'n_gruppen.verwerfen': 'Discard',
-    'n_gruppen.weiter': 'Keep editing',
 
     // Verlassen
     'n_gruppen.verlassenText':
@@ -127,8 +125,6 @@ const Map<String, Map<String, String>> texteNGruppen = {
     'n_gruppen.nameFehlt': 'Die Gruppe braucht einen Namen.',
     'n_gruppen.verwerfenFrage': 'Neue Gruppe verwerfen?',
     'n_gruppen.verwerfenText': 'Der Name und deine Auswahl werden nicht gespeichert.',
-    'n_gruppen.verwerfen': 'Verwerfen',
-    'n_gruppen.weiter': 'Weiter bearbeiten',
 
     'n_gruppen.verlassenText':
         'Du bekommst dann keine Nachrichten dieser Gruppe mehr. Der Verlauf bleibt auf diesem Gerät. Zurück kommst du nur, wenn {wer} dich wieder hinzufügt.',
