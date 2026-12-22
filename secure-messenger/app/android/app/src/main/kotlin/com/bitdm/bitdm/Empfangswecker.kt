@@ -119,7 +119,9 @@ class Empfangswecker : BroadcastReceiver() {
             // Mit Dart geht auch eine Nachricht hinaus, deren Zeit kam,
             // waehrend das Handy aus war.
             if (plan.dienstVonSelbst()) {
-                EmpfangsDienst.starte(context, plan.titel, plan.text)
+                // Hat jemand BitDM gleich nach dem Update schon offen, braucht
+                // es den Dienst nicht: Dart startet ihn beim Weglegen selbst.
+                if (!BitdmMaschine.gezeigt) EmpfangsDienst.starte(context, plan.titel, plan.text)
             } else if (wartet) {
                 seheNach(context)
             }

@@ -121,9 +121,21 @@ extension HintergrundEmpfang on AppState {
         // Inzwischen gesperrt: dann gibt es nichts mehr zu holen.
         return;
       }
+      // VERBINDET DER START SCHON ([_nachIdentitaet]), kehrte connect() eben
+      // sofort zurueck. Dann auf dessen Ausgang warten: sonst waere nach drei
+      // kurzen Pausen Schluss, und das Trennen unten risse genau die
+      // Verbindung ab, die im schwachen Netz oder ueber Tor gleich stuende.
+      if (core.connectionState == ConnectionState.connecting) {
+        await core.connectionStateChanges
+            .firstWhere((s) => s != ConnectionState.connecting)
+            .timeout(blickGeduld, onTimeout: () => ConnectionState.error)
+            .catchError((_) => ConnectionState.error);
+      }
       // Der Stand kommt ueber einen Strom an, also einen Schritt spaeter.
       await Future<void>.delayed(Duration.zero);
       if (verbindung == ConnectionState.online) break;
+      // Immer noch nicht fertig: dann reicht die Zeit fuer nichts mehr.
+      if (verbindung == ConnectionState.connecting) break;
       if (_imVordergrund || abgewiesen) return;
       if (!empfangMoeglich && !_geplanteFaellig) return;
       // Gleich nach dem Aufwachen ist das Netz oft noch nicht da.

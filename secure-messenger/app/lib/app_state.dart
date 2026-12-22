@@ -1325,11 +1325,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   final _gemeldeteChats = <String>{};
 
   /// Wie lange ein Blick die Verbindung offen haelt, damit der Relay seine
-  /// Warteschlange leeren kann, wie oft er es versucht und mit welcher Pause.
+  /// Warteschlange leeren kann, wie oft er es versucht und mit welcher Pause;
+  /// und wie lange er auf eine Verbindung wartet, die schon im Aufbau ist.
   /// Zusammen unter BitdmMaschine.BLICK_HOECHSTENS_MS. Veraenderlich nur fuer
   /// Tests.
   Duration blickOffen = const Duration(seconds: 20);
   Duration blickPause = const Duration(seconds: 4);
+  Duration blickGeduld = const Duration(seconds: 20);
   static const int blickVersuche = 3;
 
   /// Woher die Zeit der naechsten geplanten Nachricht kommt. Nur der echte
@@ -1473,9 +1475,15 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // Inzwischen kann die App zurueck, gesperrt oder umgestellt sein.
     if (_imVordergrund) return _beendeHintergrundempfang();
     if (!empfangMoeglich) return _beendeHintergrundempfang();
-    if (dienst.laeuft) {
+    if (dienst.laeuft && empfangsHindernis != null) {
+      // ES GEHT WIEDER. Eben ging noch der alte Text hinaus ("Sieht alle 15
+      // Minuten nach"): vorher war nicht zu wissen, ob Android den Dienst
+      // zulaesst. Also noch einmal — bei laufendem Dienst erneuert das nur den
+      // Text —, und der Plan erfaehrt es auch.
       empfangsHindernis = null;
-    } else {
+      notifyListeners();
+      return _starteHintergrundempfang();
+    } else if (!dienst.laeuft) {
       // Android laesst den Dienst gerade nicht zu.
       empfangBeendet('nichtErlaubt');
     }
@@ -1516,8 +1524,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> _beendeHintergrundempfang() async {
     _empfangsTimer?.cancel();
     _empfangsTimer = null;
-    final dienst = empfangsDienst;
-    if (dienst != null && dienst.laeuft) await dienst.stoppe();
+    // OHNE NACHZUSEHEN, OB ER LAEUFT: nach einem Neustart des Handys oder
+    // einem Update startet Android ihn selbst (Empfangswecker.kt), und Dart
+    // weiss davon nichts. Wer die App in dem Moment oeffnete, behielt die
+    // dauerhafte Meldung — auch, wenn er den Empfang ausschaltete.
+    await empfangsDienst?.stoppe();
   }
 
   // ═══════════════════════════════════════════════════════ Von selbst zusperren

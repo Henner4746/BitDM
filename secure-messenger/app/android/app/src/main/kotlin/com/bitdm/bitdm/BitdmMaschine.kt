@@ -66,6 +66,9 @@ object BitdmMaschine {
 
     val da: Boolean get() = maschine != null
 
+    /** Ob gerade ein Fenster offen ist. */
+    val gezeigt: Boolean get() = traeger != null
+
     /** Ob Dart schon laeuft. */
     val laeuft: Boolean get() = maschine?.dartExecutor?.isExecutingDart == true
 

@@ -11,6 +11,7 @@ import 'package:bitdm/core/empfangswecker.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/lock/keystore_factor.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
+import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/secret_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -97,9 +98,11 @@ class ZaehlKern extends FakeMessengerCore {
     return super.initialize();
   }
 
+  /// Wie der echte Kern: ist schon ein Aufbau im Gang, kehrt er sofort zurueck.
   @override
   Future<void> connect() async {
     verbunden++;
+    if (connectionState == ConnectionState.connecting) return;
     if (netz) await super.connect();
   }
 

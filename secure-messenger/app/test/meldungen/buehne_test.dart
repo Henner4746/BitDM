@@ -60,12 +60,35 @@ void main() {
 
   testWidgets('Start ohne Oberflaeche: leer, bis ein Fenster kommt', (tester) async {
     final buch = <String>[];
+    melde(tester, AppLifecycleState.detached);
     await tester.pumpWidget(Buehne(
         state: a.st, offen: false, oberflaeche: (_) => _Zeuge(buch)));
+    // Ohne Fenster zeichnet Flutter nicht von selbst. In der App baut runApp
+    // die Buehne trotzdem sofort auf; hier muss man nachhelfen, sonst entstuende
+    // sie erst, wenn das Fenster schon da ist.
+    tester.binding.scheduleForcedFrame();
+    await tester.pump();
+    expect(find.byType(Buehne), findsOneWidget);
     expect(buch, isEmpty);
     melde(tester, AppLifecycleState.resumed);
     await tester.pump();
     expect(buch, ['auf']);
+  });
+
+  testWidgets('Das Fenster war schneller als main(): die App bleibt nicht leer',
+      (tester) async {
+    // MUTATION: die Frage nach lifecycleState in initState streichen. Wer
+    // gleich nach einem Update auf "Oeffnen" tippt, saehe eine leere Seite.
+    final buch = <String>[];
+    a.st.vordergrund(false); // wie nach starteImHintergrund
+    final vorher = a.dienst.gestoppt;
+    melde(tester, AppLifecycleState.resumed);
+    await tester.pumpWidget(Buehne(
+        state: a.st, offen: false, oberflaeche: (_) => _Zeuge(buch)));
+    expect(buch, ['auf']);
+    expect(find.text('BitDM'), findsOneWidget);
+    expect(a.dienst.gestoppt, greaterThan(vorher),
+        reason: 'auch der Zustand muss wissen, dass jemand hinsieht');
   });
 
   testWidgets('verdeckt ist nicht zu', (tester) async {

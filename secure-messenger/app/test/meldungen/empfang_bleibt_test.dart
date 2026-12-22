@@ -9,6 +9,8 @@
 // das Zurueckfallen und was dabei gesagt wird. Dass die Flutter-Maschine das
 // Schliessen wirklich ueberlebt, geht nur auf einem Geraet.
 
+import 'dart:async';
+
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/empfang.dart';
 import 'package:bitdm/core/empfangswecker.dart';
@@ -166,6 +168,49 @@ void main() {
       expect(a.dienst.laeuft, isTrue);
       expect(a.meldungen.gezeigt, isEmpty);
     });
+
+    test('verbindet der Start schon, wartet der Blick darauf', () async {
+      // Vom Wecker gestartet: BitDM verbindet beim Aufgehen, und der Blick
+      // kommt dazu. Im schwachen Netz oder ueber Tor dauert das laenger als
+      // seine Pausen (hier 400 gegen 10 ms) — dann riss er sie wieder ab.
+      final stand = <ConnectionState>[];
+      a.kern.connectionStateChanges.listen(stand.add);
+      final start = a.st.starteImHintergrund();
+      await a.st.blick();
+      await start;
+      await ruhig(500);
+      expect(stand, [
+        ConnectionState.connecting,
+        ConnectionState.online,
+        ConnectionState.disconnected,
+      ]);
+    });
+
+    test('kommt sie nicht zustande, wartet er nicht ewig', () async {
+      a.st.blickGeduld = const Duration(milliseconds: 20);
+      unawaited(a.st.starteImHintergrund());
+      final uhr = Stopwatch()..start();
+      await a.st.blick();
+      expect(uhr.elapsedMilliseconds, lessThan(350));
+      // Einmal der Start, einmal der Blick. Weitere Versuche warteten nur noch
+      // einmal ebenso lange, und Android laesst ihm keine Minute.
+      expect(a.kern.verbunden, 2);
+      expect(a.kern.getrennt, greaterThan(0));
+    });
+
+    test('oeffnet jemand die App waehrend des Starts, geht der Dienst aus', () async {
+      // Gestartet hat ihn Android (nach Neustart oder Update), nicht Dart:
+      // `laeuft` ist also false. MUTATION: in _beendeHintergrundempfang wieder
+      // danach fragen — dann bliebe die dauerhafte Meldung neben der offenen App.
+      final start = a.st.starteImHintergrund();
+      a.st.vordergrund(true);
+      await start;
+      expect(a.dienst.laeuft, isFalse);
+      expect(a.dienst.gestoppt, greaterThan(0));
+      final bisher = a.dienst.gestoppt;
+      await a.st.setzeEmpfangsTakt(EmpfangsTakt.aus);
+      expect(a.dienst.gestoppt, greaterThan(bisher));
+    });
   });
 
   group('Bis zur Sperre', () {
@@ -242,6 +287,10 @@ void main() {
       a.st.vordergrund(false);
       await ruhig();
       expect(a.st.empfangsHindernis, isNull);
+      // Und die dauerhafte Meldung sagt es auch: sonst stuende dort weiter
+      // "Sieht alle 15 Minuten nach", obwohl laengst alles sofort kommt.
+      expect(a.dienst.texte.last, a.st.empfangLaeuftText);
+      expect(a.wecker.plan.text, a.st.empfangLaeuftText);
     });
 
     test('im Takt ist es kein Alarm: der Wecker klingelt ja weiter', () async {
