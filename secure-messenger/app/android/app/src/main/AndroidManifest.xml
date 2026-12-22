@@ -148,7 +148,10 @@
     <!-- ACCESS_NETWORK_STATE bleibt: sie ist eine "normale" Berechtigung, die
          der Nutzer nie zu Gesicht bekommt, und sie wird gebraucht, um beim
          Wiederverbinden nicht ins Leere zu funken, wenn ohnehin kein Netz da
-         ist. -->
+         ist. Seit 22.12.2026 fragt auch BitDM selbst danach (DateiKanal.kt,
+         "Fotos von selbst holen: nur im WLAN"), deshalb steht sie jetzt hier
+         und haengt nicht mehr an einer Bibliothek. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 
     <!-- usesCleartextTraffic="false": ab minSdk 28 ohnehin die Vorgabe der
          Plattform; hier ausdruecklich, damit es auch gilt, falls minSdk je

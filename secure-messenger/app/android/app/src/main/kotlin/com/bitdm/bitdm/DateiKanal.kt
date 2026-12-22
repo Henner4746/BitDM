@@ -2,9 +2,14 @@ package com.bitdm.bitdm
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
@@ -111,6 +116,9 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
             }
             "oeffne" -> ergebnis.success(
                 oeffne(aufruf.argument<String>("pfad"), aufruf.argument<String>("name")))
+            "teile" -> ergebnis.success(
+                teile(aufruf.argument<String>("pfad"), aufruf.argument<String>("name")))
+            "ohneDatenlimit" -> ergebnis.success(ohneDatenlimit())
             "speichern" -> speichern(
                 aufruf.argument<String>("pfad"), aufruf.argument<String>("name"), ergebnis)
             else -> ergebnis.notImplemented()
@@ -171,7 +179,12 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
         speichernWartend = Pair(ergebnis, pfad)
         val absicht = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/octet-stream"
+            // DIE ART, DIE ZUR ENDUNG GEHOERT, und nicht [mimeTyp]: passt sie
+            // nicht zusammen, haengt Android eine zweite Endung an
+            // ("chat.html.txt"). Eine Sicherung (.bitdm) hat keine.
+            type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(
+                (name ?: "").substringAfterLast('.', "").lowercase())
+                ?: "application/octet-stream"
             putExtra(Intent.EXTRA_TITLE, name ?: "bitdm-sicherung.bin")
         }
         try {
@@ -198,6 +211,12 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
                 } ?: throw java.io.IOException("Ziel laesst sich nicht oeffnen")
                 hauptfaden.post { warte.success(true) }
             } catch (e: Exception) {
+                // Das Ziel hat der Dialog schon angelegt. Leer oder halb
+                // geschrieben sieht es aus wie eine gespeicherte Datei.
+                try {
+                    DocumentsContract.deleteDocument(activity.contentResolver, uri)
+                } catch (_: Exception) {
+                }
                 hauptfaden.post { warte.error("speichern", e.message, null) }
             }
         }
@@ -583,6 +602,51 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
             // Fehler im Programm, kein Grund abzustuerzen.
             false
         }
+    }
+
+    /**
+     * Reicht eine entschluesselte Kopie ueber das Teilen-Menue weiter. Derselbe
+     * FileProvider wie beim Oeffnen: Leserecht auf genau diese eine Datei.
+     */
+    private fun teile(pfad: String?, name: String?): Boolean {
+        val datei = pfad?.let { File(it) } ?: return false
+        if (!datei.exists()) return false
+        return try {
+            val uri = FileProvider.getUriForFile(
+                activity, activity.packageName + PROVIDER, datei)
+            val absicht = Intent(Intent.ACTION_SEND).apply {
+                type = mimeTyp(name ?: datei.name)
+                putExtra(Intent.EXTRA_STREAM, uri)
+                // clipData, damit das Leserecht auch durch den Auswahldialog
+                // hindurch bei der gewaehlten App ankommt.
+                clipData = android.content.ClipData.newRawUri(null, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            // BitDM selbst nicht anbieten, wie beim Teilen von Text
+            // (MainActivity): in BitDM geht das mit "Weiterleiten".
+            activity.startActivity(Intent.createChooser(absicht, null).apply {
+                putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(
+                    ComponentName(activity, TeilenEmpfang::class.java)))
+            })
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        } catch (e: IllegalArgumentException) {
+            false // wie in oeffne()
+        }
+    }
+
+    /**
+     * Ob das aktive Netz nichts kostet (WLAN oder Kabel ohne Datenlimit). Fuer
+     * "Fotos von selbst holen: nur im WLAN". Ein VPN erbt die Eigenschaft von
+     * dem Netz darunter. Im Zweifel nein.
+     */
+    private fun ohneDatenlimit(): Boolean = try {
+        val netze = activity.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        netze.getNetworkCapabilities(netze.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ?: false
+    } catch (_: SecurityException) {
+        false
     }
 
     private fun mimeTyp(name: String): String {

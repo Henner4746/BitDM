@@ -14,8 +14,8 @@
 //
 // "waehlen" und "oeffne" gibt es hier, "gibFrei" ist leer (der Pfad ist die
 // Originaldatei, es wird nichts festgehalten). "speichern" fehlt mit Absicht:
-// ohne Antwort legt dateien.dart die Datei in den Download-Ordner und sagt,
-// wohin.
+// ohne Antwort fragt dateien.dart nach "speicherort" — hier nur der Dialog
+// "Speichern unter", kopiert wird dort.
 class DateiKanal {
  public:
   // [fenster] liefert das Fenster, ueber dem die Dialoge stehen.
