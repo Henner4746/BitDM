@@ -960,6 +960,9 @@ class AppState extends ChangeNotifier {
       final offen = offeneUnterhaltung;
       if (offen != null && ungelesen.remove(offen) != null) {
         unawaited(core.markRead(offen));
+        // Bescheid sagen: sonst blieb die alte Zahl an der Chatzeile und im
+        // Namen des Browser-Tabs stehen, bis zufaellig etwas anderes kam.
+        notifyListeners();
       }
       unawaited(raeumeAbgelaufeneWeg());
       _fehlversuche = 0;

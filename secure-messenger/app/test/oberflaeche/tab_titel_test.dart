@@ -35,4 +35,26 @@ void main() {
     st.dispose();
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('zurueck im Tab: die offene Unterhaltung zaehlt sofort nicht mehr',
+      (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('bitdm/fenster'), (_) async => null);
+    final kern = FakeMessengerCore()..simulateExistingIdentity = true;
+    final st = AppState(kern)..verbindungImHintergrund = true;
+    unawaited(st.boot());
+    await tester.pump(const Duration(seconds: 3));
+    final id = st.aktiveKontakte.first.id;
+    st.offeneUnterhaltung = id;
+    st.vordergrund(false);
+    st.ungelesen = {id: 2};
+    var titel = tabTitel(st.ungelesenGesamt);
+    expect(titel, '(2) BitDM');
+    // So haengt main.dart daran.
+    st.addListener(() => titel = tabTitel(st.ungelesenGesamt));
+    st.vordergrund(true);
+    expect(titel, 'BitDM');
+    st.dispose();
+    await tester.pump(const Duration(seconds: 5));
+  });
 }
