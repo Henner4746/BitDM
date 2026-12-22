@@ -270,7 +270,7 @@ void main() {
       //           false- in die true-Liste geschoben
       final bob = await Fremder.mitGeraeten([1]);
       await alsGeraet1Angemeldet();
-      await mitZweitgeraet();
+      final zweit = await mitZweitgeraet();
       final vorher = lage.buendel!;
       lage.buendel = (wen) => wen == bob.adresse ? bob.karte() : vorher(wen);
 
@@ -299,19 +299,26 @@ void main() {
           reason: 'ein Text MUSS an das eigene Zweitgeraet gespiegelt werden — '
               'sonst misst der Rest nichts');
 
+      Future<List<Payload>> gelesen() async => [
+            for (final g in lage.gesendet.where((g) => g.an == kern.myId))
+              Payload.fromBytes(await Envelope.fromBytes(g.umschlag)
+                  .decrypt(chiffreVon(zweit.store, geraet: 2), adr(kern.myId)))
+          ];
+      expect((await gelesen()).last.kind, PayloadKind.spiegel);
+
       lage.gesendet.clear();
       await kern.declineRequest(bob.adresse);
       // Ein Spiegel waere auf demselben Weg laengst draussen.
       await Future<void>.delayed(const Duration(milliseconds: 300));
 
-      // AUF DIE GERAETENUMMERN ABGEBILDET und nicht auf die Umschlaege: die
-      // rote Meldung soll die Aussage tragen und nicht vierhundert Bytes
-      // Chiffretext.
-      expect(lage.gesendet.where((g) => g.an == kern.myId).map((g) => g.geraet),
-          isEmpty,
+      // SEIT 22.12.2026 ERFAEHRT DAS ZWEITGERAET DIE ABSAGE, aber nicht als
+      // Spiegel: der Abgleich (eigene_geraete.dart) nimmt nur eine noch
+      // OFFENE Anfrage weg, und nur eine, die aelter ist als die Absage.
+      final hin = await gelesen();
+      expect(hin.map((p) => p.kind), [PayloadKind.abgleich],
           reason: 'eine Absage darf nicht als Spiegel beim Relay liegen '
-              'bleiben — sie ist die einzige Art, die auf dem anderen Geraet '
-              'etwas wegnimmt');
+              'bleiben');
+      expect(hin.single.text, contains('"abgelehnt"'));
       expect(lage.gesendet.where((g) => g.an == bob.adresse), isNotEmpty,
           reason: 'die Absage selbst geht sehr wohl an den Kontakt');
     }, timeout: const Timeout(Duration(minutes: 2)));

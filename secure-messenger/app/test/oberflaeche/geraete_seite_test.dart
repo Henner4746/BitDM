@@ -184,7 +184,7 @@ void main() {
     expect(Beitrittscode.lies(code), isNotNull, reason: code);
     expect(kern.beitrittscode, code);
     // Schliessen beendet das Hinzufuegen — der Code gilt danach nicht mehr.
-    await tester.tap(find.text(_t('close')).last);
+    await tester.tap(find.byKey(const ValueKey('code-schliessen')));
     await tester.pumpAndSettle();
     expect(kern.beitrittscode, isNull);
   });

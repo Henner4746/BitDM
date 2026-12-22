@@ -570,6 +570,9 @@ extension _Chatliste on _HomeState {
               ),
             ),
           if (!_zeigeArchiv) ...[
+          // EIN FREMDES GERAET MIT MEINEN WOERTERN geht vor allem anderen
+          // (geraete_seite.dart).
+          if (st.neuesGeraetDa) NeuesGeraetKarte(st: st, stil: _geraeteStil),
           // IN DER LISTE und nicht darueber wie die anderen Karten: bei
           // grosser Schrift bliebe sonst von der Liste nichts uebrig.
           if (_hinweisKarteZeigen)
@@ -646,7 +649,7 @@ extension _Chatliste on _HomeState {
           if (contacts.isEmpty && st.offeneAnfragen.isEmpty && st.eigeneAnfragen.isEmpty)
             _ersteSchritte(),
           // Hier stand bis Dezember 2026 "Namen gibt es nicht, auch nicht
-          // lokal". Jetzt gibt es sie — nur auf diesem Geraet (spitznamen.dart).
+          // lokal". Jetzt gibt es sie — nur fuer einen selbst (spitznamen.dart).
           Padding(padding: const EdgeInsets.fromLTRB(22, 16, 22, 16), child: Text(t('spitznamen.liste'), style: mono(size: 11, color: p.dim, height: 1.5))),
         ]),
       ),
@@ -833,7 +836,7 @@ extension _Chatliste on _HomeState {
   /// MIT SCREENREADER KLANGEN ALLE KONTAKTE GLEICH: jede Zeile begann mit
   /// einer Kurz-ID wie "UBLF…5DR5" (Erstnutzer-Bewertung vom 20.12.2026).
   /// Hat der Nutzer einem Kontakt einen eigenen Namen gegeben, kommt der
-  /// zuerst. Er liegt nur auf diesem Geraet ([Contact.displayName]); die
+  /// zuerst. Er liegt nur auf den eigenen Geraeten ([Contact.displayName]); die
   /// Ansage aendert daran nichts. Sonst bleibt es die Kurz-ID, wie sie auch
   /// zu sehen ist.
   ///

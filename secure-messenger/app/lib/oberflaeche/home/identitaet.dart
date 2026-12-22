@@ -421,6 +421,17 @@ extension _Identitaet on _HomeState {
                       fontSize: 13)),
                   const SizedBox(height: 8),
                   Text(t('restoreLinkSub'), style: mono(size: 11, color: p.dim, height: 1.5)),
+                  // AM RECHNER UND IM BROWSER ist BitDM oft das ZWEITE Geraet.
+                  // "Verloren oder gewechselt?" trifft das nicht, und wer
+                  // stattdessen neu anfaengt, hat zwei Identitaeten.
+                  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                        t('n_geraete.startMitbenutzen')
+                            .replaceFirst('{knopf}', t('restoreLink')),
+                        key: const ValueKey('start-mitbenutzen'),
+                        style: mono(size: 11, color: p.dim, height: 1.5)),
+                  ],
                   // NICHT IM BROWSER: der kann weder SOCKS noch .onion.
                   if (!kIsWeb) ..._torBeimStart(),
                   ..._einladungAusAblage(),
