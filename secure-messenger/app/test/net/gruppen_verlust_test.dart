@@ -333,6 +333,9 @@ void main() {
     expect((await bob.core.getContacts()).where((k) => k.id == fremd), isEmpty);
     await bob.neustart();
     expect(await bob.core.getMitgliedsNamen(), {fremd: 'Carl aus dem Verein'});
+    // Unter "Blockiert" steht der Name, nicht nur die Kurz-ID.
+    await bob.core.blockiere(fremd);
+    expect((await bob.core.getBlockierte()).single.name, 'Carl aus dem Verein');
     await bob.core.setzeMitgliedsName(fremd, null);
     expect(await bob.core.getMitgliedsNamen(), isEmpty);
   }, timeout: const Timeout(Duration(minutes: 3)));

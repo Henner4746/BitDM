@@ -248,7 +248,9 @@ class FakeMessengerCore implements MessengerCore {
     _blockiert.putIfAbsent(
         id,
         () => BlockierteAdresse(
-            adresse: id, seit: _now, name: _contacts[id]?.displayName));
+            adresse: id,
+            seit: _now,
+            name: _contacts[id]?.displayName ?? _mitgliedsNamen[id]));
     // Wie im echten Kern: der Kontakt samt Verlauf geht, eine Absage nicht.
     if (_contacts.remove(id) != null) {
       _msgs.remove(id);

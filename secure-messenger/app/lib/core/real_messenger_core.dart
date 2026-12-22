@@ -4140,7 +4140,11 @@ class RealMessengerCore implements MessengerCore {
     // eine Anfrage anlegte — und nach einem Absturz dort waere er weg, aber
     // nicht blockiert.
     chats.blockiere(BlockierteAdresse(
-        adresse: a, seit: DateTime.now().toUtc(), name: k?.displayName));
+        adresse: a,
+        seit: DateTime.now().toUtc(),
+        // Auch der Name eines Mitglieds, das kein Kontakt ist: unter
+        // "Blockiert" staende sonst nur seine Kurz-ID.
+        name: k?.displayName ?? chats.mitgliedsNamen()[a]));
     if (k == null) return;
     // WIE removeContact, MIT ZWEI UNTERSCHIEDEN.
     //
