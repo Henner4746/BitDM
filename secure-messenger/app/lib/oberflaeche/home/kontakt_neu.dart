@@ -303,7 +303,8 @@ extension _KontaktNeu on _HomeState {
             cursorColor: p.accent,
             decoration: InputDecoration.collapsed(
                 hintText: null,
-                hint: ExcludeSemantics(child: Text(beispielAdresse, style: doto(size: 15, weight: FontWeight.w600, color: p.dim, spacing: 1.4, height: 1.7)))),
+                // So viele Zeilen wie das Feld, sonst waechst es mit.
+                hint: ExcludeSemantics(child: Text(beispielAdresse, maxLines: 3, overflow: TextOverflow.ellipsis, style: doto(size: 15, weight: FontWeight.w600, color: p.dim, spacing: 1.4, height: 1.7)))),
           )),
         ),
         ),
