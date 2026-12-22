@@ -3054,6 +3054,16 @@ connections: dict[str, dict[int, WebSocket]] = {}
 # Ein Tupel waere sauberer, aendert aber jede Fundstelle von `connections`.
 nachweisfaehig: dict[str, dict[int, bool]] = {}
 
+# Verbindungen, die ihren Rueckstand gerade erst abholen (stelle_nach).
+#
+# WAS WAEHRENDDESSEN FUER SIE ANKOMMT, STELLT SICH HINTEN AN, statt live
+# vorbeizugehen. Sonst sprang eine neue Nachricht ueber Tausende wartende
+# hinweg, und das Zielgeraet hebt je Sitzung nur die letzten 2000
+# uebersprungenen Schluessel auf (libsignal): alles Aeltere waere dort nicht
+# mehr zu entschluesseln, die App verwirft es und meldet es als empfangen. Seit
+# ein eigenes Zweitgeraet 5000 Kopien aufheben darf, kann das vorkommen.
+holt_nach: set[WebSocket] = set()
+
 def queue_summe() -> tuple[int, int]:
     """(Zeilen, Bytes) der ganzen Warteschlange, mitgefuehrt."""
     return db.execute("SELECT zeilen, bytes FROM queue_summe").fetchone()
@@ -4523,9 +4533,11 @@ async def stelle_nach(ws: WebSocket, user_id: str, device_id: int,
     ZEILE FUER ZEILE GELESEN, nicht alles auf einmal: bei den Deckeln seit
     22.12.2026 waeren das je Verbindung bis zu 128 MiB auf einmal im Speicher,
     und die Unit hat MemoryMax=512M. Im Speicher stehen nur die Kennungen.
-    Zugleich ist damit festgelegt, was zum Rueckstand gehoert: was waehrend der
-    Zustellung neu dazukommt, geht live hinaus und steht nicht in der Liste,
-    kommt also nicht doppelt.
+
+    BIS NICHTS MEHR DA IST, Runde um Runde: was waehrend der Zustellung neu
+    dazukommt, legt der Absender nur ab (`holt_nach`), und die naechste Runde
+    holt es. Zwischen der letzten leeren Runde und dem Austragen steht kein
+    await, es faellt also nichts dazwischen und nichts kommt doppelt.
 
     NUR die dieses Geraets. `recipient` allein trennt nicht mehr: beide
     Geraete haben dieselbe Adresse, und ohne `recipient_device` bekaeme jedes
@@ -4533,16 +4545,23 @@ async def stelle_nach(ws: WebSocket, user_id: str, device_id: int,
     es nicht hat, und der erste Fehlversuch schreibt den Ratchet-Fortschritt
     fest.
     """
-    kennungen = [z[0] for z in db.execute(
-        "SELECT id FROM queue WHERE recipient=? AND recipient_device=?"
-        " ORDER BY id", (user_id, device_id))]
+    def rest():
+        """Die Kennungen, der Reihe nach, bis eine Runde leer bleibt."""
+        letzte = 0
+        while kennungen := [z[0] for z in db.execute(
+                "SELECT id FROM queue WHERE recipient=? AND recipient_device=?"
+                " AND id>? ORDER BY id", (user_id, device_id, letzte))]:
+            yield from kennungen
+            letzte = kennungen[-1]
+        holt_nach.discard(ws)
+
     zugestellt: list[int] = []
     # Post von gesperrten Absendern geht nicht hinaus und wird auch nicht
     # geloescht: sie bleibt bis QUEUE_TTL_SECONDS liegen und kommt doch noch
     # an, falls die Sperre ein Irrtum war (siehe SPERRLISTE_VORGABE). Einmal je
     # Verbindung gelesen, nicht je Zeile.
     gesperrte = gesperrte_adressen()
-    for nr, row_id in enumerate(kennungen, 1):
+    for nr, row_id in enumerate(rest(), 1):
         if nr % NACHSTELL_HAEPPCHEN == 0:
             # send_json gibt den Event-Loop nur ab, wenn der Schreibpuffer
             # voll ist; ohne diese Pause haelt ein grosser Rueckstand alle
@@ -4847,6 +4866,7 @@ async def ws_endpoint(ws: WebSocket):
     # der es reisst, weil dort der ganze Rueckstand durch den Socket geht.
     connections.setdefault(user_id, {})[device_id] = ws
     nachweisfaehig.setdefault(user_id, {})[device_id] = nachweis
+    holt_nach.add(ws)
     eingang = Eingang(ws)
     budget = Rahmenbudget()
     try:
@@ -5358,6 +5378,12 @@ async def ws_endpoint(ws: WebSocket):
                     )
                 zeile = cur.lastrowid
 
+                # Holt das Geraet seinen Rueckstand gerade erst ab, kommt sie
+                # dort als letzte dran statt an allem vorbei (`holt_nach`).
+                if target in holt_nach:
+                    await ws.send_json({"type": "ack", "to": to, **ref})
+                    continue
+
                 # Das `q` ist der ganze Unterschied: damit weiss der
                 # Empfaenger, WAS er bestaetigen soll. Ohne es koennte er die
                 # Zeile nie loeschen lassen.
@@ -5468,6 +5494,7 @@ async def ws_endpoint(ws: WebSocket):
         pass
     finally:
         eingang.zu()
+        holt_nach.discard(ws)
         if connections.get(user_id, {}).get(device_id) is ws:
             del connections[user_id][device_id]
             # Nur zusammen mit dem Eintrag, und nur wenn er UNS gehoert: hat

@@ -715,6 +715,7 @@ def relay(tmp_path, monkeypatch):
     monkeypatch.setattr(rs, "_ws_im_vorraum", 0)
     monkeypatch.setattr(rs, "connections", {})
     monkeypatch.setattr(rs, "nachweisfaehig", {})
+    monkeypatch.setattr(rs, "holt_nach", set())
     # Der Kyber-Stand gehoert zur frischen Datenbank wie der der Warteschlange
     # — sonst erbte ein Test das Dach (KYBER_OTK_MAX_GESAMT) des vorigen.
     monkeypatch.setattr(rs, "_kyber_zeilen", 0)
@@ -3414,6 +3415,74 @@ def test_waehrend_der_nachzustellung_geht_kein_anderer_rahmen_verloren(relay):
     # Und nichts doppelt.
     kennungen = [m["q"] for m in sock.gesendet if m.get("type") == "message"]
     assert len(set(kennungen)) == n
+
+
+def test_was_beim_abholen_ankommt_stellt_sich_hinten_an(relay):
+    """Eine neue Nachricht darf nicht am wartenden Rueckstand vorbei.
+
+    libsignal hebt je Sitzung nur die letzten 2000 uebersprungenen Schluessel
+    auf. Sprang eine neue ueber mehr als so viele hinweg, war der Rest auf dem
+    Zweitgeraet nicht mehr zu lesen, und die App bestaetigte ihn trotzdem.
+    """
+    rs = relay
+    anna = make_user()
+    _lege_an(rs, anna, geraet=1, n_otk=30)
+    _lege_an(rs, anna, geraet=2, n_otk=30)
+    n = 2 * rs.NACHSTELL_HAEPPCHEN + 10
+    _puffere(rs, anna["user_id"], anna["user_id"], n=n, geraet=2)
+
+    handy = _StummerSocket(
+        anna["user_id"], anna["priv"], nachweis=True, geraet=1, antworten=[
+            {"type": "message", "to": anna["user_id"], "to_device": 2,
+             "ciphertext": b64(b"neu%d" % i), "id": f"n{i}"} for i in range(3)])
+
+    class Tablet(_LangsamerSocket):
+        async def send_json(self, obj):
+            await super().send_json(obj)
+            # Mitten im Abholen schreibt das Handy drei neue.
+            if obj.get("type") == "message" and self._nachrichten == 5:
+                await rs.ws_endpoint(handy)
+            self.weg = self._nachrichten == n + 3
+
+    tablet = Tablet(anna["user_id"], anna["priv"], nachweis=True, geraet=2,
+                    bestaetigt=True)
+    asyncio.run(asyncio.wait_for(rs.ws_endpoint(tablet), 20))
+
+    assert [m["id"] for m in handy.gesendet if m.get("type") == "ack"] == [
+        "n0", "n1", "n2"]
+    bekommen = [m for m in tablet.gesendet if m.get("type") == "message"]
+    kennungen = [m["q"] for m in bekommen]
+    assert kennungen == sorted(set(kennungen)), "eine kam vor einer aelteren"
+    assert [m["ciphertext"] for m in bekommen[n:]] == [
+        b64(b"neu%d" % i) for i in range(3)]
+    assert _wartet(rs) == 0
+    assert rs.holt_nach == set()
+
+
+def test_nach_dem_abholen_geht_es_wieder_live(relay):
+    """Die Gegenprobe: ist der Rueckstand durch, wartet nichts bis zum
+    naechsten Verbinden."""
+    rs = relay
+    anna, bob = make_user(), make_user()
+    _lege_an(rs, anna, n_otk=30)
+    _lege_an(rs, bob, n_otk=30)
+    _puffere(rs, bob["user_id"], anna["user_id"], n=3)
+    sock = _LangsamerSocket(bob["user_id"], bob["priv"], nachweis=True,
+                            bestaetigt=True)
+
+    async def lauf():
+        aufgabe = asyncio.ensure_future(rs.ws_endpoint(sock))
+        while rs.holt_nach or not sock._nachrichten:
+            await asyncio.sleep(0.001)
+        await rs.ws_endpoint(_StummerSocket(
+            anna["user_id"], anna["priv"], nachweis=True, antworten=[
+                {"type": "message", "to": bob["user_id"],
+                 "ciphertext": b64(b"live"), "id": "l"}]))
+        assert sock._nachrichten == 4
+        sock.weg = True
+        await aufgabe
+
+    asyncio.run(asyncio.wait_for(lauf(), 20))
 
 
 # ------------------------------------------------ 4  Laengen im Buendel
