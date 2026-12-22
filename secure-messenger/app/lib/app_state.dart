@@ -598,8 +598,6 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     final beleg = await t.oeffneMitEntropie(entropie,
         oeffnetDatenbank: (e) async =>
             await _echt?.oeffnetDatenbank(e) ?? false);
-    // War die Fachdatei unlesbar, gibt es ab jetzt eine leere.
-    await _ladeFaktoren();
     try {
       final ok = await _nachDemOeffnen();
       _nachweis = ok ? beleg : null;
@@ -832,6 +830,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   }
 
   Future<bool> _nachDemOeffnen() async {
+    // ERST JETZT GILT, WAS IN DER FACHDATEI STEHT. Bei zugem Tresor heisst
+    // "nie sperren" dort "sofort" ([VaultSecretStore.faecher]), und ein
+    // Platzhalter sieht aus wie ein zweites Passwort. Bis 22.12.2026 las hier
+    // niemand neu: nach jedem Neustart galt nach dem Entsperren "sofort", und
+    // damit war auch der Empfang im Hintergrund still aus.
+    await _ladeFaktoren();
     try {
       hatIdentitaet = await core.initialize();
       gesperrt = false;
