@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart'
-    show kIsWeb, defaultTargetPlatform, TargetPlatform;
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 
+import 'core/browser/im_browser.dart';
 import 'texte/alle.dart';
 import 'texte/n_webtabs.dart' show browserFassung;
 
@@ -383,13 +384,10 @@ const Map<String, Map<String, String>> strings = {
     'attachNet': 'That did not go through. Check the connection and try again.',
     'attachWeb': 'Files do not work in the browser; that needs the app.',
     'attachNoPicker': 'There is no file picker on this system; that needs the app for Android, Windows or Linux.',
-    'webOnboard': 'Browser version, limited. Without an app password your identity '
-        'only lasts until the page is reloaded. After that you get it back with '
-        'your 12 words. With an app password it stays in this browser, encrypted. '
-        'Nearby radio, files and voice messages are app-only.',
-    'webVolatile': 'Browser: without an app password your identity is gone when '
-        'the page reloads. Set one under Settings › Access, then it stays here, '
-        'encrypted.',
+    'webOnboard': 'In the browser, messages only arrive while the tab is open. '
+        'Files, voice messages and nearby radio are app-only.',
+    'webVolatile': 'Without an app password your identity is gone as soon as you '
+        'reload the page or close the tab.',
     'attachBusy': 'One file at a time. Wait for the current one.',
     'attachNoApp': 'No app on this device can open that kind of file.',
     'attachUnreadable': 'This attachment could not be decrypted on this device.',
@@ -768,7 +766,7 @@ const Map<String, Map<String, String>> strings = {
     'scanHint': 'Halte die Kamera auf den QR-Code des anderen. Es wird nichts gespeichert und nichts gesendet; das Bild wird nur auf diesem Gerät gelesen.',
     'scanNoCamera': 'Keine Kamera gefunden, oder sie startet nicht.',
     'locked': 'Gesperrt',
-    'lockedSub': 'Die Identität auf diesem Telefon ist verschlossen. Sie geht nur mit einer eingerichteten Entsperr-Methode oder deinen 12 Wörtern auf. Der Schlüssel selbst liegt nirgends lesbar auf diesem Gerät, auch nicht mit Root, auch nicht mit der Datei in der Hand.',
+    'lockedSub': 'Die Identität auf diesem Telefon ist verschlossen. Sie geht nur mit einer eingerichteten Entsperr-Methode oder deinen 12 Wörtern auf. Der Schlüssel selbst liegt nirgends lesbar auf diesem Gerät, auch nicht für jemanden, der es ganz in der Hand hat oder seine Dateien kopiert.',
     'unlock': 'Entsperren',
     'unlockStick': 'Mit Sicherheitsschlüssel',
     'lockedNoFactor': 'Die Datei mit deiner App-Sperre ist beschädigt, deshalb geht keine Entsperr-Methode mehr. Deine Nachrichten sind noch da. Öffne BitDM mit deinen 12 Wörtern und richte danach eine neue Sperre ein.',
@@ -979,13 +977,10 @@ const Map<String, Map<String, String>> strings = {
     'attachNet': 'Das ging nicht durch. Prüf die Verbindung und versuch es noch einmal.',
     'attachWeb': 'Dateien gehen im Browser nicht; dafür braucht es die App.',
     'attachNoPicker': 'Auf diesem System gibt es keine Dateiauswahl; dafür braucht es die App für Android, Windows oder Linux.',
-    'webOnboard': 'Browser-Fassung, eingeschränkt. Ohne App-Passwort bleibt deine '
-        'Identität nur bis zum Neuladen der Seite. Danach holst du sie mit den '
-        '12 Wörtern zurück. Mit App-Passwort bleibt sie verschlüsselt in diesem '
-        'Browser. Nahfunk, Dateien und Sprachnachrichten gibt es nur in der App.',
-    'webVolatile': 'Browser: Ohne App-Passwort ist deine Identität beim Neuladen '
-        'weg. Richte unter Einstellungen › Zugriff eines ein, dann bleibt sie '
-        'hier, verschlüsselt.',
+    'webOnboard': 'Im Browser kommen Nachrichten nur an, solange der Tab offen '
+        'ist. Dateien, Sprachnachrichten und Nahfunk gibt es nur in der App.',
+    'webVolatile': 'Ohne App-Passwort ist deine Identität weg, sobald du die '
+        'Seite neu lädst oder den Tab schließt.',
     'attachBusy': 'Eine Datei nach der anderen. Warte, bis die aktuelle durch ist.',
     'attachNoApp': 'Keine App auf diesem Gerät kann diese Art Datei öffnen.',
     'attachUnreadable': 'Dieser Anhang ließ sich auf diesem Gerät nicht entschlüsseln.',
@@ -1289,7 +1284,7 @@ const Map<String, Map<String, String>> strings = {
 /// Im Browser NICHT, auch auf einem Telefon nicht — dort weiss die App nicht,
 /// worauf sie laeuft, und "dieses Geraet" stimmt in beiden Faellen.
 bool get textAufTelefon =>
-    !kIsWeb &&
+    !imBrowser &&
     (defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS);
 
@@ -1382,10 +1377,10 @@ const Map<String, Map<String, List<(String, String)>>> geraetErsetzungen = {
 
 /// Der Text [k] in [lang] — fuer die Plattform, auf der die App laeuft, oder
 /// fuer die in [telefon] und [browser] genannte.
-String textFuer(String lang, String k, {bool? telefon, bool browser = kIsWeb}) {
+String textFuer(String lang, String k, {bool? telefon, bool? browser}) {
   // Was im Browser etwas ganz anderes ist als in der App (texte/n_webtabs.dart).
-  final imBrowser = browser ? browserFassung[lang]![k] : null;
-  if (imBrowser != null) return imBrowser;
+  final eigener = (browser ?? imBrowser) ? browserFassung[lang]![k] : null;
+  if (eigener != null) return eigener;
   var text = strings[lang]![k] ?? _zusatzText(lang, k) ?? k;
   if (telefon ?? textAufTelefon) return text;
   for (final (alt, neu) in geraetErsetzungen[lang]?[k] ?? const <(String, String)>[]) {

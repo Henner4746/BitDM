@@ -139,6 +139,47 @@ void main() {
           reason: 'kein CDN, keine fremde Adresse (ausser Kommentar-Links)');
     });
 
+    // Riss die Leitung beim Laden, lief der Balken endlos (22.12.2026).
+    test('Ladebildschirm: lade.js zuerst, kein Skript im Dokument, der Start meldet sich', () {
+      final h = File('web/index.html').readAsStringSync();
+      for (final id in ['lade', 'lade-text', 'lade-knopf']) {
+        expect(h, contains('id="$id"'));
+      }
+      final skripte = RegExp(r'<script([^>]*)>([^<]*)</script>').allMatches(h).toList();
+      expect(skripte.map((m) => RegExp(r'src="([^"]+)"').firstMatch(m.group(1)!)?.group(1)),
+          ['lade.js', 'libsignal_ohne_eval.js', 'flutter_bootstrap.js']);
+      expect(skripte.map((m) => m.group(2)!.trim()), everyElement(isEmpty),
+          reason: 'die CSP von bitdm.net/app/ laesst kein Skript im Dokument zu');
+
+      final lade = File('web/lade.js').readAsStringSync();
+      expect(lade, contains("addEventListener('error'"));
+      expect(lade, contains("addEventListener('online'"));
+      expect(lade, contains('20000'));
+      expect(lade, contains('Noch einmal'));
+      expect(lade, contains('rund 5 MB'));
+      expect(lade, isNot(contains('innerHTML')));
+
+      final start = File('web/flutter_bootstrap.js').readAsStringSync();
+      expect(start, contains('fontFallbackBaseUrl: "fontfallback/"'));
+      for (final s in ['schritt("app")', 'schritt("motor")', 'schritt("bereit")', 'lade.fehler()']) {
+        expect(start, contains(s));
+      }
+      // Fehlt lade.js, startet die App trotzdem.
+      expect(start, contains('window.bitdmLade ||'));
+    });
+
+    test('Symbol mit Punkt fuer neue Nachrichten liegt bei und ist gleich gross', () {
+      (int, int) masse(String datei) {
+        final b = File(datei).readAsBytesSync().buffer.asByteData();
+        return (b.getUint32(16), b.getUint32(20));
+      }
+
+      expect(masse('web/favicon-neu.png'), masse('web/favicon.png'));
+      expect(File('web/index.html').readAsStringSync(),
+          contains(RegExp(r'<link rel="icon"[^>]*href="favicon\.png"')),
+          reason: 'browserSymbol() sucht genau dieses Element');
+    });
+
     test('Webseite: Browsersprache, gemerkte Wahl zuerst, Kasten, Hilfe, Linux, Etiketten', () {
       final h = File('${_wurzel()}/website/index.html').readAsStringSync();
       expect(h, contains(r"/^de/i.test((navigator.language || ''))"));

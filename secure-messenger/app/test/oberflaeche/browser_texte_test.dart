@@ -26,6 +26,18 @@ void main() {
     }
   });
 
+  // Seit dem Paket "meldungen" (22.12.2026) kann der Browser melden; die Hilfe
+  // sagte weiter "Benachrichtigungen gibt es dort nicht".
+  test('die Hilfe sagt, was der Browser bei neuen Nachrichten zeigt', () {
+    final de = textFuer('de', 'hilfe.hintergrund.antwort', browser: true);
+    expect(de, isNot(contains('gibt es dort nicht')));
+    expect(de, contains('roter Punkt am Symbol'));
+    expect(de, contains('Erlaubst du Hinweise'));
+    final en = textFuer('en', 'hilfe.hintergrund.antwort', browser: true);
+    expect(en, isNot(contains('no notifications')));
+    expect(en, contains('red dot'));
+  });
+
   test('ohne App-Passwort: im Browser kein Schluesselbund, kein "ohne Rueckfrage"', () {
     for (final k in ['secureSub', 'secureSkipBody', 'minOne']) {
       final de = textFuer('de', k, browser: true);

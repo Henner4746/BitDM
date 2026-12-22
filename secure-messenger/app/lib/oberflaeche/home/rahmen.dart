@@ -36,7 +36,7 @@ const _telefonbreite = 460.0;
 /// breite Telefone. Das Web ist mitgezaehlt — dort greift zusaetzlich die
 /// Breitenpruefung, ein Telefonbrowser bleibt also im Vollbild.
 bool get _imFenster =>
-    kIsWeb ||
+    imBrowser ||
     defaultTargetPlatform == TargetPlatform.windows ||
     defaultTargetPlatform == TargetPlatform.linux ||
     defaultTargetPlatform == TargetPlatform.macOS;

@@ -169,14 +169,18 @@ bool browserNurHierGemerkt() {
 /// entscheiden still, Firefox FRAGT den Menschen: dort nur, wenn gerade ein
 /// App-Passwort festgelegt wurde ([eingerichtet]) — wer ablehnt, soll die
 /// Frage nicht bei jedem Start wiedersehen.
-Future<void> browserSpeicherBehalten({required bool eingerichtet}) async {
+///
+/// Rueckgabe: ob er es zugesagt hat. Das steht unter Einstellungen > Zugriff —
+/// ein Browser, der ablehnt, darf die Daten loeschen, und das soll man wissen.
+/// null, wenn er die Frage gar nicht kennt.
+Future<bool?> browserSpeicherBehalten({required bool eingerichtet}) async {
   try {
     final nav = web.window.navigator;
-    if (!eingerichtet && nav.userAgent.contains('Firefox/')) return;
-    if ((await nav.storage.persisted().toDart).toDart) return;
-    await nav.storage.persist().toDart;
+    if ((await nav.storage.persisted().toDart).toDart) return true;
+    if (!eingerichtet && nav.userAgent.contains('Firefox/')) return false;
+    return (await nav.storage.persist().toDart).toDart;
   } catch (_) {
-    // Kann der Browser das nicht, bleibt alles, wie es war.
+    return null;
   }
 }
 
@@ -187,6 +191,16 @@ const String _homeHinweisSchluessel = 'bitdm-home-hinweis';
 /// Setzt den Namen des Tabs.
 void browserTitel(String titel) {
   if (web.document.title != titel) web.document.title = titel;
+}
+
+/// Zeigt das Symbol des Tabs mit oder ohne Punkt. Viele Tabs sind so schmal,
+/// dass vom Namen (und der Zahl darin) nichts zu sehen ist.
+void browserSymbol({required bool neu}) {
+  final ziel = neu ? 'favicon-neu.png' : 'favicon.png';
+  final link = web.document.querySelector('link[rel="icon"]');
+  if (link != null && link.getAttribute('href') != ziel) {
+    link.setAttribute('href', ziel);
+  }
 }
 
 /// Meldet, wenn der Rechner sein Netz verliert (false) oder wieder hat (true).
@@ -203,6 +217,15 @@ bool browserSafariAmMac() {
       userAgent: nav.userAgent, beruehrpunkte: nav.maxTouchPoints);
 }
 
+/// Ob BitDM vom Home-Bildschirm oder als eigenes Fenster geoeffnet wurde.
+bool browserAlsApp() {
+  try {
+    return web.window.matchMedia('(display-mode: standalone)').matches;
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Ob der Hinweis "Zum Home-Bildschirm hinzufuegen" jetzt erscheinen soll:
 /// nur in Safari, nicht in der schon hinzugefuegten App und nur, bis er
 /// geschlossen wurde. Es geht nichts ueber das Netz.
@@ -212,7 +235,7 @@ bool browserHomeHinweisNoetig() {
     return homeHinweisNoetig(
       userAgent: nav.userAgent,
       beruehrpunkte: nav.maxTouchPoints,
-      alsApp: web.window.matchMedia('(display-mode: standalone)').matches,
+      alsApp: browserAlsApp(),
       geschlossen: web.window.localStorage.getItem(_homeHinweisSchluessel) != null,
     );
   } catch (_) {

@@ -31,6 +31,7 @@ import '../core/lock/geraete_fach.dart';
 import '../core/lock/key_vault.dart';
 import '../core/lock/vault_store.dart';
 import '../core/browser/browser_zugang.dart';
+import '../core/browser/im_browser.dart';
 import '../core/anhang/offener_versand.dart';
 import '../core/sprache.dart';
 import '../core/suchwort.dart';
@@ -127,6 +128,7 @@ part 'home/hilfe.dart';
 part 'home/tastatur.dart';
 part 'home/navigation.dart';
 part 'home/alte_daten.dart';
+part 'home/browser_start.dart';
 part 'home/blockieren.dart';
 part 'home/einladungslink.dart';
 part 'home/teilen.dart';
@@ -189,6 +191,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// nicht nach dem Anlegen. Dann geht es danach zur Chatliste statt zu "Meine
   /// ID" ([_Navigation.go]).
   bool _schutzNachUmzug = false;
+
+  /// Das App-Passwort wird gerade angelegt (home/browser_start.dart).
+  bool _pwLaeuft = false;
 
   /// Welche Nummern (1 bis 12) bei der letzten Kontrolle nicht stimmten: dann
   /// steht der Hinweis ueber der Liste. Leer: nichts zu sagen.

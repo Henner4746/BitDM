@@ -41,6 +41,12 @@ bräuchte flutter_rust_bridge `'unsafe-eval'` in der CSP und bleibt sonst beim
 Anlegen der Identität stehen (Begründung im Skript,
 `test/web/libsignal_ohne_eval_test.dart` wacht darüber).
 
+`web/lade.js` gehört ebenso dazu: Fortschritt, der Satz nach 20 Sekunden und
+„Noch einmal“ auf dem Ladebildschirm. Die CSP erlaubt kein Skript im Dokument,
+deshalb eine eigene Datei. Fehlt sie, startet die App trotzdem, aber bei
+abgerissener Leitung läuft der Balken endlos. `web/favicon-neu.png` ist das
+Symbol des Tabs mit Punkt, solange Nachrichten ungelesen sind.
+
 In der Konsole steht danach „Buffers cannot be shared due to missing
 cross-origin headers“. Das ist gewollt: COOP/COEP bräuchte nur der
 Worker-Pool von flutter_rust_bridge, und den baut libsignal nicht ein.

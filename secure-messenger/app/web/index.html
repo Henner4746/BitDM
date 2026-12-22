@@ -29,8 +29,9 @@
   <link rel="manifest" href="manifest.json">
 
   <!-- LADEBILDSCHIRM in den Farben der Webseite (dunkler Grund, helles Violett).
-       Nur Stil und ein paar Elemente, kein Skript und nichts von aussen: die
-       CSP von bitdm.net/app/ erlaubt Stil im Dokument, Skripte nur von dort.
+       Hier nur Stil und ein paar Elemente, kein Skript und nichts von aussen:
+       die CSP von bitdm.net/app/ erlaubt Stil im Dokument, Skripte nur als
+       Datei von dort. Fortschritt, Groesse und "Noch einmal" macht lade.js.
        Der Hintergrund steht auch auf html und body, damit zwischen Laden und
        erstem Bild kein weisser Blitz entsteht (das Flutter-Standardbild ist
        weiss). Sobald Flutter seine Ansicht anlegt, blendet :has() den
@@ -49,20 +50,43 @@
     #lade .balken i { display: block; width: 40%; height: 100%; background: #b5abfc;
       animation: bitdm-lauf 1.4s ease-in-out infinite; }
     @keyframes bitdm-lauf { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
-    @media (prefers-reduced-motion: reduce) { #lade .balken i { animation: none; width: 100%; } }
+    /* Mit lade.js: der Balken fuellt sich mit dem, was wirklich da ist, und nur
+       ein heller Streifen darin laeuft weiter. */
+    #lade.echt .balken i { width: var(--stand, 3%); transform: none; animation: none;
+      transition: width .4s ease-out; position: relative; overflow: hidden; }
+    #lade.echt .balken { position: relative; }
+    #lade.echt .balken::after { content: ""; position: absolute; inset: 0; width: 30%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent);
+      animation: bitdm-lauf 1.8s ease-in-out infinite; }
+    #lade.steht .balken::after { display: none; }
+    #lade-text { margin: 0; min-height: 3em; max-width: 30ch; padding: 0 22px; box-sizing: border-box;
+      text-align: center; font-size: 13px; line-height: 1.5; color: #a9adc1; }
+    #lade-knopf { font: inherit; font-size: 13px; font-weight: 600; color: #d2cefd; background: none;
+      border: 1px solid #b5abfc; border-radius: 6px; min-height: 44px; padding: 0 20px; cursor: pointer; }
+    #lade-knopf:focus-visible { outline: 2px solid #d2cefd; outline-offset: 3px; }
+    #lade-knopf[hidden] { display: block; visibility: hidden; }
+    @media (prefers-reduced-motion: reduce) {
+      #lade .balken i { animation: none; width: 100%; }
+      #lade.echt .balken i { width: var(--stand, 3%); transition: none; }
+      #lade.echt .balken::after { display: none; }
+    }
     body:has(flutter-view) #lade, body:has(flt-glass-pane) #lade { display: none; }
   </style>
 </head>
 <body>
-  <div id="lade" role="status" aria-label="BitDM">
+  <div id="lade">
     <b>BitDM</b>
     <div class="balken" aria-hidden="true"><i></i></div>
+    <p id="lade-text" role="status"></p>
+    <button id="lade-knopf" type="button" hidden></button>
   </div>
   <noscript>
     <p style="position:relative;z-index:1;color:#d2cefd;font-family:sans-serif;text-align:center;padding:24px">
       BitDM braucht JavaScript. / BitDM needs JavaScript.
     </p>
   </noscript>
+  <!-- Zuerst: faengt auch, wenn eine der Dateien darunter nicht ankommt. -->
+  <script src="lade.js"></script>
   <!-- VOR flutter_bootstrap.js und ohne async: libsignal im Browser ohne
        'unsafe-eval' in der CSP. Begruendung in der Datei selbst. -->
   <script src="libsignal_ohne_eval.js"></script>

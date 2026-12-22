@@ -28,3 +28,18 @@ String stufenSchluessel(PasswortStufe s) => 'passwort_staerke.${s.name}';
 
 /// Schluessel des kurzen Tipps zur Stufe.
 String tippSchluessel(PasswortStufe s) => 'passwort_staerke.tipp_${s.name}';
+
+/// Derselbe Tipp, aber mit einem eigenen Satz, wenn jemand das Beispiel
+/// abgetippt hat. "Nimm zum Beispiel Baum Lampe …" hilft ihm nicht weiter.
+String tippFuerPasswort(String passwort) {
+  final stufe = stufeFuerPasswort(passwort);
+  return stufe == PasswortStufe.schwach && PassphraseFactor.enthaeltBeispiel(passwort)
+      ? 'passwort_staerke.beispiel'
+      : tippSchluessel(stufe);
+}
+
+/// Und dasselbe fuer die Meldung nach dem Ablehnen.
+String ablehnungFuerPasswort(String passwort) =>
+    PassphraseFactor.enthaeltBeispiel(passwort)
+        ? 'passwort_staerke.beispiel'
+        : 'passwort_staerke.zuSchwach';

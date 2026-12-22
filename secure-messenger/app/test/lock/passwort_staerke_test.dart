@@ -66,10 +66,37 @@ void main() {
       }
     });
 
-    test('vier zufaellige Woerter gehen weiter — auch die aus den Tipps', () {
+    // Bis 22.12.2026 nahm BitDM sein eigenes Beispiel an und nannte es "Stark".
+    test('DAS BEISPIEL AUS DEN TIPPS ist schwach, und der Tipp sagt warum', () {
       for (final pw in [
         'Baum Lampe Fluss Wolke',
+        'baumlampeflusswolke',
+        'Baum-Lampe-Fluss-Wolke-2026',
+        'Wolke Fluss Lampe Baum!',
+        'B4um L4mpe Flu55 W0lke',
         'tree lamp river cloud',
+        'TreeLampRiverCloud1',
+      ]) {
+        expect(stufeFuerPasswort(pw), PasswortStufe.schwach, reason: pw);
+        expect(tippFuerPasswort(pw), 'passwort_staerke.beispiel', reason: pw);
+        expect(ablehnungFuerPasswort(pw), 'passwort_staerke.beispiel', reason: pw);
+        expect(PassphraseFactor(pw, geraeteGebunden: false).neueKdfParams,
+            throwsA(isA<WeakPassphraseException>()),
+            reason: pw);
+      }
+      // Die Beispiele in den Texten sind genau die gesperrten.
+      expect(PassphraseFactor.enthaeltBeispiel(
+          textFuer('de', 'passwort_staerke.tipp_schwach')), isTrue);
+      expect(PassphraseFactor.enthaeltBeispiel(
+          textFuer('en', 'passwort_staerke.tipp_schwach')), isTrue);
+      // Ein einzelnes Wort daraus schadet nicht.
+      expect(tippFuerPasswort('Baum'), 'passwort_staerke.tipp_schwach');
+      expect(stufeFuerPasswort('Kupfer Baum Ofen Lampe'),
+          isNot(PasswortStufe.schwach));
+    });
+
+    test('vier zufaellige Woerter gehen weiter', () {
+      for (final pw in [
         'Schwert Erste Garten Wert',
         'Kupfer-Regen-Turm-Zaun-9042',
         'x7Kq!pR2vLm9',
@@ -79,7 +106,7 @@ void main() {
     });
 
     test('ein Muster macht ein gutes Passwort nicht schlecht', () {
-      expect(stufeFuerPasswort('Baum Lampe Fluss Wolke 2026'),
+      expect(stufeFuerPasswort('Schwert Erste Garten Wert 2026'),
           isNot(PasswortStufe.schwach));
       // Und nie gewinnt es durch ein Muster dazu.
       expect(PassphraseFactor.schaetzeBits('1234'), lessThan(14));
@@ -112,6 +139,7 @@ void main() {
     final schluessel = <String>{
       'passwort_staerke.titel',
       'passwort_staerke.zuSchwach',
+      'passwort_staerke.beispiel',
       for (final s in PasswortStufe.values) ...[
         stufenSchluessel(s),
         tippSchluessel(s),

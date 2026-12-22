@@ -8,8 +8,8 @@ const Map<String, Map<String, String>> texteWebEinstieg = {
         'On the iPhone, put BitDM on your Home Screen first and set it up '
             'there: tap the Share button in Safari, then "Add to Home '
             'Screen". Otherwise Safari may delete your chats if you do not '
-            'open BitDM for 7 days. Got an invite link? Paste it there under '
-            '"Add contact".',
+            'open BitDM for 7 days. Got an invite link? Copy it first and '
+            'paste it there, BitDM on the Home Screen does not know it.',
     'web_einstieg.homeHinweisZu': 'Close tip',
   },
   'de': <String, String>{
@@ -18,7 +18,8 @@ const Map<String, Map<String, String>> texteWebEinstieg = {
             'es erst dort ein: Tippe in Safari auf „Teilen“ und dann auf „Zum '
             'Home-Bildschirm“. Sonst kann Safari deine Chats löschen, wenn du '
             'BitDM 7 Tage lang nicht öffnest. Hast du einen Einladungslink? '
-            'Füge ihn dort unter „Kontakt hinzufügen“ ein.',
+            'Kopier ihn vorher und füg ihn dort ein, BitDM auf dem '
+            'Home-Bildschirm kennt ihn nicht.',
     'web_einstieg.homeHinweisZu': 'Hinweis schließen',
   },
 };

@@ -778,7 +778,12 @@ class RealMessengerCore implements MessengerCore {
     _raeumeKlartextAuf();
     final entropie = await secretStore.read();
     _hatIdentitaet = entropie != null;
-    if (entropie == null) return false;
+    if (entropie == null) {
+      await _sieheNachAltenDaten();
+      // Fuer das, was als Naechstes kommt: anlegen oder wiederherstellen.
+      if (_imBrowser) unawaited(sqliteVorladen());
+      return false;
+    }
     await _oeffne(entropie);
     return true;
   }
@@ -787,16 +792,34 @@ class RealMessengerCore implements MessengerCore {
   /// eine Identitaet gibt: nach einer Abmeldung, oder wenn der
   /// Schluesselspeicher den Schluessel verloren hat oder nicht herausgibt.
   ///
-  /// NICHT IM BROWSER: dort ist das der Normalfall nach jedem Neuladen ohne
-  /// App-Passwort, und die Oberflaeche sagt es an anderer Stelle
-  /// (`verwaisteDatenbankMoeglich`, `webOnboard`).
+  /// IM BROWSER IST DAS DER NORMALFALL nach jedem Neuladen ohne App-Passwort
+  /// (`verwaisteDatenbankMoeglich`). Bis 22.12.2026 zaehlte es deshalb nicht,
+  /// und genau das kostete Leute ihre Identitaet: am naechsten Tag stand die
+  /// Startseite da wie beim ersten Mal, und "Identitaet erstellen" loeschte die
+  /// Datenbank ohne ein Wort. Dort laesst sich nicht nebenbei nachsehen; was
+  /// gilt, hat [_sieheNachAltenDaten] gemerkt.
   bool get alteDatenDa {
-    if (_imBrowser || _store != null || _hatIdentitaet) return false;
+    if (_store != null || _hatIdentitaet) return false;
+    if (_imBrowser) return _alteDatenImBrowser;
     try {
       final f = File(databasePath);
       return f.existsSync() && f.lengthSync() > 0;
     } on FileSystemException {
       return false;
+    }
+  }
+
+  bool _alteDatenImBrowser = false;
+
+  /// Sieht im Browser nach, ob eine alte Datenbank daliegt ([alteDatenDa]).
+  /// Auf dem Geraet nichts zu tun: dort fragt der Getter die Datei.
+  Future<void> _sieheNachAltenDaten() async {
+    if (!_imBrowser) return;
+    try {
+      _alteDatenImBrowser = await datenbankVorhanden(databasePath);
+    } catch (_) {
+      // Kein IndexedDB (privater Tab): dann liegt da auch nichts.
+      _alteDatenImBrowser = false;
     }
   }
 
@@ -822,6 +845,7 @@ class RealMessengerCore implements MessengerCore {
   /// Panik-Passwort nichts mehr hier liegt.
   Future<void> _verwirfAlteDaten() async {
     await loescheDatenbank(databasePath);
+    _alteDatenImBrowser = false;
     if (_imBrowser) return;
     final basis = File(databasePath).parent;
     for (final name in const ['anhaenge', 'sprache']) {
@@ -862,6 +886,7 @@ class RealMessengerCore implements MessengerCore {
     // das Paket den Eintrag geloescht, siehe secret_store.dart), waren damit
     // auch die Nachrichten weg, die mit den zwoelf Woertern noch aufgegangen
     // waeren.
+    await _sieheNachAltenDaten();
     if (alteDatenDa) {
       if (!alteDatenVerwerfen) throw const AlteDatenException();
       await _verwirfAlteDaten();
@@ -875,8 +900,7 @@ class RealMessengerCore implements MessengerCore {
     // Neustart nicht ueberlebt hat. Frische Entropie oeffnet sie mit
     // Sicherheit nicht — ohne dieses Loeschen endete "Identitaet erstellen"
     // in einer DatabaseUnlockException. Wer die alte zurueckwill, nimmt den
-    // anderen Weg, die zwoelf Woerter; darauf weist die Oberflaeche im
-    // Browser hin.
+    // anderen Weg, die zwoelf Woerter; gefragt ist das oben schon.
     if (verwaisteDatenbankMoeglich) await loescheDatenbank(databasePath);
     await secretStore.write(entropie);
     _hatIdentitaet = true;
@@ -960,6 +984,7 @@ class RealMessengerCore implements MessengerCore {
     }
     if (!Bip39.validate(words)) throw const InvalidRecoveryPhraseException();
     final entropie = Bip39.mnemonicToEntropy(words);
+    await _sieheNachAltenDaten();
     final passtNicht = alteDatenDa && !await _passtZuAltenDaten(entropie);
     if (passtNicht && !alteDatenVerwerfen) throw const AlteDatenException();
     // ERST DER SPEICHER, DANN DIE DATEN: laesst er sich nicht einmal
@@ -7728,6 +7753,8 @@ class RealMessengerCore implements MessengerCore {
     // Auf dem Geraet die drei Dateien, im Browser die Eintraege in IndexedDB
     // (sqlite_zugang_*.dart).
     await loescheDatenbank(databasePath);
+    // Nach "Alles loeschen" verraet die Startseite nicht, dass hier jemand war.
+    _alteDatenImBrowser = false;
 
     _hatIdentitaet = false;
     _setzeVerbindung(ConnectionState.disconnected);

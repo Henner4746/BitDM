@@ -309,6 +309,8 @@ extension _Identitaet on _HomeState {
 
   // ---- ONBOARD ----
   Widget onboardScreen() {
+    // Im Browser steht anderes im Vordergrund (home/browser_start.dart).
+    if (imBrowser) return _browserStart();
     return LayoutBuilder(builder: (ctx, con) {
       // IM FENSTER OBEN ANSCHLAGEN. Der Inhalt ist etwa 700 px hoch; in dem
       // 984x1040 grossen Fenster vom 30.07.2026 blieben durch die Zentrierung
@@ -348,24 +350,6 @@ extension _Identitaet on _HomeState {
                   Text(t('intro'), style: mono(size: 13.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
                   const SizedBox(height: 16),
                   bullet(t('b1')), bullet(t('b2')), bullet(t('b3')),
-                  // IM BROWSER VOR DEM ERSTEN KNOPF, nicht irgendwo in den
-                  // Einstellungen: wer hier eine Identitaet anlegt, muss
-                  // wissen, dass sie das Neuladen ohne Passwort nicht
-                  // ueberlebt (main() bei `basis:`).
-                  if (kIsWeb) ...[
-                    const SizedBox(height: 12),
-                    webHinweis(t('webOnboard')),
-                    // Nur Safari (iPhone, iPad, Mac), einmal, schliessbar.
-                    IosHinweis(
-                      text: t(browserSafariAmMac()
-                          ? 'n_webtabs.macHinweis'
-                          : 'web_einstieg.homeHinweis'),
-                      schliessenText: t('web_einstieg.homeHinweisZu'),
-                      fuellung: p.tint,
-                      rand: p.tintLine,
-                      schrift: p.tintInk,
-                    ),
-                  ],
                   // Ein Einladungslink wartet, bis BitDM eingerichtet ist
                   // (home/einladungslink.dart).
                   ..._einladungWartet('einladungslink_app.wartetEinrichtung'),
@@ -421,10 +405,10 @@ extension _Identitaet on _HomeState {
                       fontSize: 13)),
                   const SizedBox(height: 8),
                   Text(t('restoreLinkSub'), style: mono(size: 11, color: p.dim, height: 1.5)),
-                  // AM RECHNER UND IM BROWSER ist BitDM oft das ZWEITE Geraet.
-                  // "Verloren oder gewechselt?" trifft das nicht, und wer
-                  // stattdessen neu anfaengt, hat zwei Identitaeten.
-                  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) ...[
+                  // AM RECHNER ist BitDM oft das ZWEITE Geraet. "Verloren oder
+                  // gewechselt?" trifft das nicht, und wer stattdessen neu
+                  // anfaengt, hat zwei Identitaeten.
+                  if (defaultTargetPlatform != TargetPlatform.android) ...[
                     const SizedBox(height: 6),
                     Text(
                         t('n_geraete.startMitbenutzen')
@@ -432,8 +416,8 @@ extension _Identitaet on _HomeState {
                         key: const ValueKey('start-mitbenutzen'),
                         style: mono(size: 11, color: p.dim, height: 1.5)),
                   ],
-                  // NICHT IM BROWSER: der kann weder SOCKS noch .onion.
-                  if (!kIsWeb) ..._torBeimStart(),
+                  // Im Browser fehlt das: der kann weder SOCKS noch .onion.
+                  ..._torBeimStart(),
                   ..._einladungAusAblage(),
                 ],
               ),

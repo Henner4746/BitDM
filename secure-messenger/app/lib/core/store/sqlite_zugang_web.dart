@@ -62,10 +62,48 @@ CommonDatabase oeffneDatei(String pfad, {bool nurLesen = false}) =>
 
 /// Laedt das WASM-Modul und haengt das virtuelle Dateisystem daran.
 ///
-/// Mehrfachaufruf ist erlaubt und tut ab dem zweiten Mal nichts. Nicht gegen
-/// zwei GLEICHZEITIGE Aufrufe abgesichert: der einzige Aufrufer ist
-/// `RealMessengerCore._oeffne`, und der laeuft je Identitaet einmal.
-Future<void> sqliteVorbereiten() async {
+/// Mehrfachaufruf ist erlaubt, auch gleichzeitig: der Start holt das Modul im
+/// Hintergrund schon ab ([sqliteVorladen]), und wer waehrenddessen "Identitaet
+/// erstellen" drueckt, wartet auf denselben Lauf. Nach einem Fehlschlag faengt
+/// der naechste Aufruf von vorn an.
+Future<void> sqliteVorbereiten() =>
+    _vorbereitung ??= _bereiteVor().onError<Object>((fehler, spur) {
+      _vorbereitung = null;
+      Error.throwWithStackTrace(fehler, spur);
+    });
+
+Future<void>? _vorbereitung;
+
+/// Holt das WASM-Modul, bevor es jemand braucht (0,8 MB). Bis 22.12.2026 kam es
+/// erst beim Druck auf "Identitaet erstellen": bei 3G elf Sekunden Warten, ohne
+/// Netz eine Fehlermeldung. Scheitert still, dann holt es eben jener Druck.
+Future<void> sqliteVorladen() async {
+  try {
+    await sqliteVorbereiten();
+  } catch (_) {
+    // Siehe oben.
+  }
+}
+
+/// Das Dateisystem in IndexedDB, einmal geoeffnet. GETRENNT VOM MODUL: um
+/// nachzusehen, ob eine alte Datenbank daliegt, braucht es SQLite nicht.
+Future<IndexedDbFileSystem> _oeffneDateisystem() =>
+    _oeffnung ??= IndexedDbFileSystem.open(dbName: 'bitdm', vfsName: _vfsName)
+        .then((fs) => _dateisystem = fs)
+        .onError<Object>((fehler, spur) {
+      _oeffnung = null;
+      Error.throwWithStackTrace(fehler, spur);
+    });
+
+Future<IndexedDbFileSystem>? _oeffnung;
+
+/// Ob unter [pfad] eine Datenbank liegt — ohne sie zu oeffnen.
+Future<bool> datenbankVorhanden(String pfad) async {
+  final fs = await _oeffneDateisystem();
+  return fs.xAccess(fs.xFullPathName(pfad), 0) != 0;
+}
+
+Future<void> _bereiteVor() async {
   if (_laufzeit != null) return;
 
   // sqlite3mc.wasm, nicht sqlite3.wasm: nur die MultipleCiphers-Fassung kennt
@@ -110,11 +148,9 @@ Future<void> sqliteVorbereiten() async {
   // encrypted_database.dart: im schlimmsten Fall ein verbrauchter Prekey ohne
   // die zugehoerige neue Sitzung, also ein toter Gespraechsfaden mit diesem
   // einen Gegenueber. Auf dem Telefon ist das ausgeschlossen, im Browser nicht.
-  final dateisystem =
-      await IndexedDbFileSystem.open(dbName: 'bitdm', vfsName: _vfsName);
+  final dateisystem = await _oeffneDateisystem();
   modul.registerVirtualFileSystem(dateisystem, makeDefault: true);
 
-  _dateisystem = dateisystem;
   _laufzeit = modul;
 }
 
@@ -129,8 +165,7 @@ Future<void> sqliteVorbereiten() async {
 /// Loeschen der Identitaet darf nicht davon abhaengen, ob in dieser Sitzung
 /// schon eine Datenbank offen war.
 Future<void> loescheDatenbank(String pfad) async {
-  await sqliteVorbereiten();
-  final fs = _dateisystem!;
+  final fs = await _oeffneDateisystem();
   for (final endung in const ['', '-journal']) {
     // UEBER xFullPathName. SQLite oeffnet 'bitdm.db' als '/bitdm.db' — es
     // fragt die VFS vorher nach dem vollen Namen —, und das Dateisystem
