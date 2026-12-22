@@ -191,6 +191,10 @@ MyApplication* my_application_new() {
   // the application to be recognized beyond its binary name.
   g_set_prgname(APPLICATION_ID);
 
+  // Der Name fuer Menschen, zum Beispiel ueber dem Dateidialog. Dort stand
+  // sonst "com.bitdm.bitdm".
+  g_set_application_name("BitDM");
+
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
                                      G_APPLICATION_HANDLES_COMMAND_LINE,

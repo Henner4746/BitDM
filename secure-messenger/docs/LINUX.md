@@ -619,6 +619,8 @@ Benachrichtigungsdienst des Desktops.
   Knoepfe.
 - **Wann:** sobald das BitDM-Fenster den Fokus verliert (`inactive` gilt am PC
   als Fokusverlust, `AppState.fensterFokus`), nicht erst nach dem Verkleinern.
+  Ausnahme: Unter Openbox kam die Meldung erst beim Verkleinern (Nachttest
+  22.12.2026).
   Eine Nachricht in der offenen Unterhaltung gilt erst als gelesen
   (Lesebestaetigung), wenn das Fenster den Fokus wieder hat.
 - **Ein Klick holt das Fenster nach vorn** (seit 22.12.2026, Kanal
