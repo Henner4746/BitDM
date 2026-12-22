@@ -85,6 +85,10 @@ void main() {
       final s = strings[sprache]!;
       expect(s['secureSub'], isNot(contains('before the app unlocks')));
       expect(s['secureSub'], isNot(contains('bevor die App entsperrt')));
+      // Seit 22.12.2026 kommt die Seite auch nach dem Wiederherstellen: dann
+      // hat vielleicht noch ein zweites Geraet dieselben Woerter.
+      expect(s['secureSub'], isNot(contains('only here')));
+      expect(s['secureSub'], isNot(contains('nur hier')));
       // Den letzten Faktor kann man entfernen (vault_store.dart) — "bleibt
       // erforderlich" stimmte nicht.
       expect(s['minOne'], isNot(contains('required')));
