@@ -17,6 +17,7 @@
 
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 
@@ -73,6 +74,42 @@ class Thema {
 /// test/oberflaeche/schriftzeichen_test.dart, geschnitten wird mit
 /// tool/schrift/untermenge.py.
 const symbolSchriften = <String>['BitDM Symbole', 'BitDM Mathe'];
+
+/// Zeichen, fuer die die Flutter-Engine im Browser alle Stuecke der bunten
+/// Emoji-Schrift holt, bis auf die Flaggen: je eines, das nur in Stueck 1 bis
+/// 9 und 11 vorkommt, und vier, die Stueck 10 zusammen am besten abdeckt.
+/// Nachgerechnet in test/oberflaeche/schriftzeichen_test.dart.
+const emojiWecker = '🏁⏫⏰🎀🎠🍅🌀👦👋🪉' '🍄🍋💥🚶';
+
+var _emojiGeweckt = false;
+
+/// Laedt im Browser die bunten Emoji (1,3 MB, einmal je Browser).
+///
+/// VON SELBST NIMMT DIE ENGINE OFT DIE FALSCHE SCHRIFT. Sie holt nicht die
+/// passende, sondern die, die die meisten fehlenden Zeichen abdeckt: "☕⚽✨"
+/// kam darum schwarz-weiss aus Noto Sans Symbols 2 (22.12.2026). Sind die
+/// bunten einmal da, gehen sie vor. Und das Reaktionsmenue zeigt sonst beim
+/// ersten Oeffnen einen Moment lang Kaestchen.
+///
+/// ERST MIT DEM ERSTEN CHAT ODER DER ERSTEN VORSCHAU, nicht beim Start: der
+/// soll nicht langsamer werden. Flaggen (0,7 MB) gibt es nur in ihrem Stueck,
+/// die findet die Engine allein.
+void emojiImBrowserLaden() {
+  if (!kIsWeb || _emojiGeweckt) return;
+  _emojiGeweckt = true;
+  // EIN BILD MEHR NACH JEDER NEUEN SCHRIFT. WebKit zeigte das letzte sonst
+  // erst, wenn sich wieder etwas bewegte: bis dahin blieb ✅ ein Kaestchen.
+  final bindung = WidgetsBinding.instance;
+  PaintingBinding.instance.systemFonts.addListener(
+    () => bindung.addPostFrameCallback((_) => bindung.scheduleForcedFrame()),
+  );
+  TextPainter(
+    text: const TextSpan(text: emojiWecker),
+    textDirection: TextDirection.ltr,
+  )
+    ..layout()
+    ..dispose();
+}
 
 /// Dasselbe Alphabet wie die Adressen: A-Z und 2-7.
 const _base32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';

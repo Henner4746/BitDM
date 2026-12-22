@@ -8,6 +8,7 @@
 # Binaerdateien nie anfassen.
 *.ttf   binary
 *.otf   binary
+*.woff2 binary
 *.png   binary
 *.jpg   binary
 *.jar   binary

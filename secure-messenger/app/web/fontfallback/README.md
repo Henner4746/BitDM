@@ -1,60 +1,76 @@
 # Schrift-Ersatz für die Web-Fassung
 
-Die Flutter-Engine sucht fehlende Zeichen unter `fontFallbackBaseUrl`
-(gesetzt in `web/flutter_bootstrap.js`). Ab Werk ist das
-`https://fonts.gstatic.com/s/`; hier liegen die Dateien unter denselben
-Pfaden, damit die Web-Fassung nichts von Dritten lädt.
+Die Flutter-Engine holt im Browser für jedes Zeichen, das den Schriften der
+App fehlt, eine Noto-Schrift. Ab Werk kommt sie von
+`https://fonts.gstatic.com/s/`. Hier liegen dieselben Dateien unter denselben
+Pfaden (`fontFallbackBaseUrl` in `web/flutter_bootstrap.js`), damit die
+Web-Fassung nichts von Dritten lädt.
 
-| Datei | Schrift | Quelle | Lizenz |
-|---|---|---|---|
-| `roboto/v32/KFOmCnqEu92Fr1Me4GZLCzYlKw.woff2` | Roboto (Standard der Engine) | fonts.gstatic.com, 25.09.2026 | SIL OFL 1.1 |
-| `notosanssymbols/v43/rP2up3q65F…VFRkzrbQ.woff2` | Noto Sans Symbols (Umlaute und Satzzeichen in der Systemschrift, s. u.) | fonts.gstatic.com, 25.09.2026 | SIL OFL 1.1 |
-| `notosanssymbols2/v24/I_uyMoGduATTei9eI8daxVHDyfisHr71-vrgfE71.woff2` | Noto Sans Symbols 2, Stück 3 (Geometrie, Pfeile, Dingbats: ↯ ⌖ ☺ …) | fonts.gstatic.com, 17.10.2026, 382 716 Bytes | SIL OFL 1.1 |
+**Der erste Start wird davon nicht langsamer.** Er lädt nur Roboto (63 KB).
+Alles andere kommt erst bei Bedarf und bleibt danach im Browser
+(gemessen am 22.12.2026):
+
+| Wann | Was der Browser lädt |
+|---|---|
+| der erste Chat oder die erste Vorschau in der Liste | alle Emoji außer Flaggen, 1,3 MB |
+| eine Flagge kommt vor | 709 KB |
+| ein Satz Hebräisch / Arabisch | 21 / 66 KB |
+| ein Satz Chinesisch / Koreanisch | rund 120 / 35 KB |
+
+Die Emoji holt `emojiImBrowserLaden()` (`lib/themen.dart`) ausdrücklich.
+Allein nähme die Engine für „☕⚽✨“ die schwarz-weiße Noto Sans Symbols 2.
+
+## Was wo liegt
+
+`SHA256SUMS` nennt **alle** 725 Dateien, die diese Flutter-Fassung anfragen
+kann, zusammen 22 MB.
+
+- **Im Repo (43 Dateien, 4 MB):** Roboto, alle Emoji, Symbole, Mathematik
+  (auch für 𝓢𝓬𝓱𝓶𝓾𝓬𝓴𝓼𝓬𝓱𝓻𝓲𝓯𝓽), Latein/Griechisch/Kyrillisch und die Schriften
+  lebender Sprachen von Arabisch bis Tibetisch.
+- **Beim Ausliefern dazugelegt (682 Dateien, 18 MB):** Chinesisch,
+  Japanisch, Koreanisch (12 MB) und seltene oder historische Schriften. Das
+  macht `tool/schrift/web_schriften.sh`, und zwar mit Prüfsumme. Im Repo
+  würden sie es fast verdoppeln, und mit jeder neuen Fassung der Schriften
+  noch einmal, ohne dass man sie je wieder los wird.
+
+**Es müssen alle da sein, auch wenn niemand Keilschrift schreibt.** Die Engine
+wählt die Datei, die die meisten fehlenden Zeichen abdeckt, nicht die, die man
+erwartet: Griechisch mit Vietnamesisch holte beim Test ein Stück Noto Sans SC,
+Japanisch zwei Stücke Noto Sans HK. Fehlt eine Datei, bleibt ein Kästchen
+stehen, und die Engine fragt bei jedem neuen Layout erneut (im offenen Chat
+alle zwei Sekunden, so am 16.10.2026 passiert).
 
 ## Die eigenen Zeichen der App kommen nicht von hier
 
 ✓ ◷ ★ ● ○ ◌ ◍ ◎ ⇉ ≡ ∿ → ≈ stehen seit 17.10.2026 als kleine Untermengen in
 der App selbst (`assets/fonts/*-BitDM.ttf`, `symbolSchriften` in
-`lib/themen.dart`). Vorher holte die Engine sie hier ab. Stück 3 fehlte, und
-weil die Engine einen gescheiterten Abruf nicht als endgültig verbucht,
-fragte sie bei jedem neuen Layout erneut: im offenen Chat alle zwei Sekunden
-eine 404 (16.10.2026, ausgelöst von ✓ und ◷ am Zustellstatus).
+`lib/themen.dart`). Emoji gehören ausdrücklich **nicht** dorthin: eine
+Ersatzschrift der App kommt vor der Emoji-Schrift des Telefons.
 
-## Wofür die Dateien hier noch da sind
+## Lizenzen
 
-**Noto Sans Symbols** lädt fast jede Sitzung, und zwar wegen „ä“, „–“ oder
-„…“, nicht wegen Symbolen. Text in der Systemschrift (Nachrichten, die
-Material-Themen) steht im Browser in einer Familie, die CanvasKit nicht kennt
-(unter Windows „Segoe UI“ aus Flutters Typography).
-Für die Prüfung, ob nachgeladen werden muss, zählt Roboto nicht mit, also
-gilt jedes Zeichen ab U+00A0 als fehlend. Bei Gleichstand wählt die Engine
-Noto Sans Symbols. Gezeichnet wird danach trotzdem mit Roboto.
-
-**Stück 3** ist für Text, den Kontakte schicken. Fehlt ein Zeichen aus
-diesem Block allein, wählt die Engine Stück 3 bei knapp drei Vierteln der
-Zeichen. Beim Rest bevorzugt sie bei Gleichstand Noto Sans SC (■ □ ▪ ⇦ …)
-oder einen Teil von Noto Color Emoji (✈ ⌚ ☕ …), und beide liegen hier nicht.
-Fehlen mehrere Zeichen zugleich, gewinnt die Schrift, die die meisten
-abdeckt, bei Symbolen meist Stück 3. Was hier fehlt (Emoji, Kyrillisch,
-CJK …), erscheint als Kästchen und löst dieselbe Schleife aus.
+Alle Noto-Schriften: SIL OFL 1.1, Urheber je Schrift in `OFL.txt`.
+Roboto: diese Fassung (2.137) steht noch unter der Apache License 2.0, Text in
+`Apache-2.0-Roboto.txt`. Beide Texte werden mit ausgeliefert. Die Dateien sind
+unverändert.
 
 ## Wenn Flutter aktualisiert wird
 
-Pfad und Version stehen in der Flutter-Engine
-(`flutter_web_sdk/lib/_engine/engine/font_fallback_data.dart`,
+Pfad und Fassung stehen in der Engine
+(`flutter_web_sdk/lib/_engine/engine/font_fallback_data.dart`, Roboto in
 `canvaskit/fonts.dart`) und ändern sich mit Flutter-Updates. Dann schlägt
-`test/oberflaeche/schriftzeichen_test.dart` an, sofern auf dem Rechner ein
-Web-Bau liegt: „kennt diese Engine nicht mehr“ für eine Datei hier, oder
-eine Liste von Zeichen, deren Datei hier fehlt. Die neue Datei unter dem
-neuen Pfad holen und die Zeile oben anpassen.
+`test/oberflaeche/schriftzeichen_test.dart` an, sofern auf dem Rechner einmal
+ein Web-Bau lief. Neu schreiben, im App-Ordner:
 
-Welche Datei die Engine für ein Zeichen will, steht ebenfalls in
-`font_fallback_data.dart`: `encodedFontSetRanges` ordnet jedem Bereich eine
-Schriftmenge zu, die Kommentare nennen sie im Klartext. Gewählt wird in
-`font_fallbacks.dart` (`_selectFont`): erst die Schrift, die die meisten
-fehlenden Zeichen abdeckt, bei Gleichstand Noto Sans Symbols, dann
-Noto Sans SC, sonst die mit dem kleinsten Index. Im Browser zeigt die
-Konsole jede fehlende Datei als 404 bzw. als CSP-Verstoß gegen
-fonts.gstatic.com. Auf bitdm.net antwortet nginx wegen `try_files` statt
-mit 404 mit der `index.html`. Auch daran scheitert die Engine und fragt
-erneut.
+    E=<flutter>/bin/cache/flutter_web_sdk/lib/_engine/engine
+    mkdir /tmp/schriften && cd /tmp/schriften
+    grep -ohE "[a-z0-9]+/v[0-9]+/[^']+\.woff2" $E/font_fallback_data.dart $E/canvaskit/fonts.dart |
+      LC_ALL=C sort -u > liste
+    sed 's#.*#url = "https://fonts.gstatic.com/s/&"\noutput = "&"#' liste |
+      curl -fsS --parallel --retry 5 --create-dirs -K -
+    xargs sha256sum < liste > SHA256SUMS
+
+`SHA256SUMS` hierher, dazu die Dateien der Ordner, die es hier schon gibt (alte
+Fassungen löschen). Kommt eine Schrift neu dazu, ihren Urheber in `OFL.txt`
+nachtragen.
