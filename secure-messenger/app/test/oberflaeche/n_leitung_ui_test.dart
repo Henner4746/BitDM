@@ -83,6 +83,11 @@ void main() {
       await st.boot();
       await st.setzeEinstellungen(st.einstellungen
           .copyWith(sprache: sprache, nurNahbereich: nurNahe));
+      // Der Entwurfskern verbindet sich in ECHTER Zeit. Kaeme das erst mitten
+      // im Test an, waere "keine Verbindung" gleich wieder vorbei.
+      while (kern.connectionState == ConnectionState.connecting) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
     });
     await tester.pumpWidget(BitApp(state: st));
     await warte(tester);
