@@ -28,6 +28,7 @@ import 'barrierefreiheit_semantik.dart';
 import 'barrierefreiheit_darstellung.dart';
 import 'hilfe.dart';
 import 'n_relay.dart';
+import 'n_webtabs.dart';
 
 const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteLeereChatliste,
@@ -56,4 +57,5 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteBarrierefreiheitDarstellung,
   texteHilfe,
   texteRelay,
+  texteNWebtabs,
 ];

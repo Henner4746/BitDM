@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 
 import 'texte/alle.dart';
+import 'texte/n_webtabs.dart' show browserFassung;
 
 // ---- identity / mock constants ----
 const myId = 'B3XK-7QMD-2FTV-9SLN-4HRW-6JYC-8PZB-5NKQ';
@@ -150,7 +151,7 @@ const Map<String, Map<String, String>> strings = {
     'wipeFailed': 'Deleting did not finish. Some data may still be on this device. Please try again.',
     'phraseTitle': 'Your 12 words',
     'phraseSub': 'This is the only way back if this phone is lost, broken or wiped. There is no server that could restore it for you. Your chats and contacts do not come back with them; only a backup brings them back.',
-    'phraseWarn': 'Write them down on paper, in this order. Anyone who has them IS you. Never photograph them, never type them into a website.',
+    'phraseWarn': 'Write them down on paper, in this order. Anyone who has them IS you. Never photograph them and never type them into a website. The only exception is BitDM in the browser at bitdm.net/app.',
     'phraseDone': 'I wrote them down',
     // Rechts in der breiten Ansicht, wenn links schon Chats stehen.
     'chooseChat': 'Choose a chat on the left.',
@@ -757,7 +758,7 @@ const Map<String, Map<String, String>> strings = {
     'wipeFailed': 'Das Löschen wurde nicht fertig. Vielleicht liegen noch Daten auf diesem Gerät. Versuch es noch einmal.',
     'phraseTitle': 'Deine 12 Wörter',
     'phraseSub': 'Das ist der einzige Weg zurück, wenn dieses Telefon verloren, kaputt oder gelöscht ist. Es gibt keinen Server, der sie wiederherstellen könnte. Chats und Kontakte kommen damit nicht zurück, nur mit einer Sicherung.',
-    'phraseWarn': 'Schreib sie auf Papier, in dieser Reihenfolge. Wer sie hat, IST du. Niemals abfotografieren, niemals auf einer Webseite eingeben.',
+    'phraseWarn': 'Schreib sie auf Papier, in dieser Reihenfolge. Wer sie hat, IST du. Niemals abfotografieren und niemals auf einer Webseite eingeben. Einzige Ausnahme: BitDM im Browser unter bitdm.net/app.',
     'phraseDone': 'Habe ich notiert',
     'chooseChat': 'Wähle links einen Chat.',
     'noChats': 'Noch keine Chats. Teile deine ID, damit dich jemand hinzufügen kann.\n\nHast du hier deine 12 Wörter eingegeben? Dann bleiben alte Nachrichten auf dem anderen Gerät. Alles Neue erscheint auf beiden.',
@@ -1386,8 +1387,11 @@ const Map<String, Map<String, List<(String, String)>>> geraetErsetzungen = {
 };
 
 /// Der Text [k] in [lang] — fuer die Plattform, auf der die App laeuft, oder
-/// fuer die in [telefon] genannte.
-String textFuer(String lang, String k, {bool? telefon}) {
+/// fuer die in [telefon] und [browser] genannte.
+String textFuer(String lang, String k, {bool? telefon, bool browser = kIsWeb}) {
+  // Was im Browser etwas ganz anderes ist als in der App (texte/n_webtabs.dart).
+  final imBrowser = browser ? browserFassung[lang]![k] : null;
+  if (imBrowser != null) return imBrowser;
   var text = strings[lang]![k] ?? _zusatzText(lang, k) ?? k;
   if (telefon ?? textAufTelefon) return text;
   for (final (alt, neu) in geraetErsetzungen[lang]?[k] ?? const <(String, String)>[]) {

@@ -975,6 +975,9 @@ class AppState extends ChangeNotifier {
       final offen = offeneUnterhaltung;
       if (offen != null && ungelesen.remove(offen) != null) {
         unawaited(core.markRead(offen));
+        // Bescheid sagen: sonst blieb die alte Zahl an der Chatzeile und im
+        // Namen des Browser-Tabs stehen, bis zufaellig etwas anderes kam.
+        notifyListeners();
       }
       unawaited(raeumeAbgelaufeneWeg());
       _fehlversuche = 0;
@@ -1478,6 +1481,27 @@ class AppState extends ChangeNotifier {
     await core.connect();
   }
 
+  /// NUR IM BROWSER: er meldet, dass das Netz weg ([da] false) oder wieder da
+  /// ist (Ereignisse offline/online, main.dart).
+  ///
+  /// Die Leitung selbst merkt es erst, wenn der naechste Rahmen nicht
+  /// durchkommt — bis dahin stand oben minutenlang "Verbunden" (Nachttest vom
+  /// 22.12.2026, 110 Sekunden). Auf dem Weg zurueck wartete der Zeitgeber bis
+  /// zu 45 Sekunden.
+  void netzGemeldet(bool da) {
+    if (!hatIdentitaet || gesperrt) return;
+    if (!da) {
+      // Trennen, nicht nur anzeigen. Das plant auch den naechsten Versuch:
+      // meldet der Browser es faelschlich, geht es damit von selbst weiter.
+      unawaited(core.disconnect());
+      return;
+    }
+    _fehlversuche = 0;
+    if (verbindung != ConnectionState.online && !einstellungen.nurNahbereich) {
+      unawaited(_versucheVerbindung());
+    }
+  }
+
   void _planeWiederverbindung() {
     if (!_leitungGewollt || _wiederverbindung != null) return;
     // Kein Wiederverbinden gegen den Willen des Nutzers. Ohne diese Zeile
@@ -1670,6 +1694,13 @@ class AppState extends ChangeNotifier {
   Map<String, int> ungelesen = {};
 
   int ungelesenIn(String chatId) => ungelesen[chatId] ?? 0;
+
+  /// Alle ungelesenen Nachrichten zusammen, ohne die stummgeschalteten
+  /// Unterhaltungen — fuer den Namen des Browser-Tabs. Wer etwas
+  /// stummschaltet, will auch davon nichts sehen.
+  int get ungelesenGesamt => ungelesen.entries
+      .where((e) => !_istStumm(e.key))
+      .fold(0, (summe, e) => summe + e.value);
 
   /// Welche Unterhaltung die Oberflaeche gerade zeigt, oder null. Die
   /// Oberflaeche setzt das beim Zeichnen.
@@ -4021,6 +4052,21 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// NUR IM BROWSER: macht alles zu, bevor dieser Tab an einen anderen abgibt
+  /// (core/browser/tab_waechter.dart). Danach ist dieser Zustand nicht mehr zu
+  /// gebrauchen, die Seite laedt sich neu.
+  ///
+  /// Nicht [sperreWieder]: das tut ohne App-Passwort gar nichts. Und nicht
+  /// [dispose]: das wartet nicht, bis Verbindung und Datenbank wirklich zu
+  /// sind — genau darauf kommt es hier an.
+  Future<void> gibAb() async {
+    _entsorgt = true;
+    _haltTakteAn();
+    tresor?.sperre();
+    wallet = null;
+    await core.lock();
+  }
+
   /// Ob [dispose] schon lief. Ein Kernereignis, das danach noch ankommt
   /// (ein Nachladen, das vor dem Abbau begann), soll ins Leere laufen und
   /// nicht mit "used after being disposed" werfen.
@@ -4035,6 +4081,13 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _entsorgt = true;
+    _haltTakteAn();
+    unawaited(core.dispose());
+    super.dispose();
+  }
+
+  /// Alle Wecker aus und keine Ereignisse vom Kern mehr.
+  void _haltTakteAn() {
     _wiederverbindung?.cancel();
     _wiederverbindung = null;
     _hintergrundSperre?.cancel();
@@ -4045,8 +4098,6 @@ class AppState extends ChangeNotifier {
       unawaited(a.cancel());
     }
     _abos.clear();
-    unawaited(core.dispose());
-    super.dispose();
   }
 }
 

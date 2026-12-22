@@ -796,7 +796,7 @@ extension _Chatliste on _HomeState {
       child: _Bedienbar(
       imFenster: _imFenster,
       onTap: () => oeffneChat(id),
-      bau: (ueber, fokus) => GestureDetector(
+      bau: (ueber, fokus) => OhneBrowserMenue(child: GestureDetector(
       onTap: () => oeffneChat(id),
       // Langdruck am Telefon, Rechtsklick am Rechner — dasselbe Menue.
       onLongPress: () => unterhaltungMenue(id),
@@ -832,7 +832,7 @@ extension _Chatliste on _HomeState {
           ]),
         ]),
       )),
-      ),
+      )),
       ),
     );
   }

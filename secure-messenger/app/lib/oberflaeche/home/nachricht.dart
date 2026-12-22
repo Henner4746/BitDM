@@ -383,7 +383,7 @@ extension _Nachricht on _HomeState {
         blase: WischZumAntworten(
           onAntworten: !m.widerrufen && _kannSchreiben(cid) ? () => _antworteAuf(m) : null,
           pfeilFarbe: p.accLight,
-          child: GestureDetector(
+          child: OhneBrowserMenue(child: GestureDetector(
           // Langdruck am Telefon, Rechtsklick am Rechner — dasselbe Menue.
           onLongPress: () => nachrichtMenue(cid, m),
           onSecondaryTap: () => nachrichtMenue(cid, m),
@@ -558,7 +558,7 @@ extension _Nachricht on _HomeState {
               ],
             ]),
           ),
-          ),
+          )),
         ),
       ),
       if (reaktionen.isNotEmpty) reaktionsLeiste(cid, m, reaktionen),

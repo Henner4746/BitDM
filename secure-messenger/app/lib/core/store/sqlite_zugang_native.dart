@@ -51,6 +51,10 @@ Future<void> loescheDatenbank(String pfad) async {
   }
 }
 
+/// Absichtlich leer: hier schreibt SQLite selbst in die Datei, beim COMMIT.
+/// Das Gegenstueck im Browser wartet auf IndexedDB.
+Future<void> datenbankFestschreiben() async {}
+
 /// Auf dem Geraet liegt die Entropie im Schluesselspeicher und ueberlebt den
 /// Neustart; eine Datenbank ohne Schluessel entsteht hier nicht im Normalfall.
 /// Das Verhalten bleibt deshalb, wie es war. Begruendung fuer den Browser in

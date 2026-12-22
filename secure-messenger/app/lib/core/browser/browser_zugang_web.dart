@@ -116,13 +116,96 @@ Future<Uint8List?> browserDateiLesen({String annehmen = '.bitdm'}) async {
 /// Aktualisieren, der Server liefert die neue Fassung aus.
 void browserNeuLaden() => web.window.location.reload();
 
+/// Wo der arbeitende Tab vermerkt, dass es seine Identitaet nur in seinem
+/// Arbeitsspeicher gibt (kein App-Passwort). Ein zweiter Tab warnt daran,
+/// bevor er uebernimmt. Nur diese eine Tatsache, kein Name und keine Kennung.
+const String _nurHierSchluessel = 'bitdm-tab-nur-hier';
+
+/// Die Rueckfrage des Browsers beim Verlassen ("Website verlassen?"). Den
+/// Wortlaut bestimmt er selbst. Ein festes Objekt, damit das Abmelden dasselbe
+/// trifft wie das Anmelden.
+final JSFunction _verlassenFrage = ((web.BeforeUnloadEvent e) {
+  e.preventDefault();
+  // Chrome vor 119 und Safari fragen nur, wenn das hier gesetzt ist.
+  e.returnValue = 'BitDM';
+}).toJS;
+
+/// Vermerkt, ob es die Identitaet nur in diesem Tab gibt — fuer andere Tabs und
+/// fuer die Rueckfrage beim Verlassen.
+///
+/// NUR DANN ANGEMELDET, nicht immer: mit App-Passwort geht beim Neuladen
+/// nichts verloren, und eine Seite, die jedes Mal fragt, klickt man weg. In
+/// Safari auf dem iPhone fragt der Browser trotz allem nie.
+void browserNurHier(bool nurHier) {
+  if (nurHier) {
+    web.window.addEventListener('beforeunload', _verlassenFrage);
+  } else {
+    web.window.removeEventListener('beforeunload', _verlassenFrage);
+  }
+  try {
+    final speicher = web.window.localStorage;
+    if (nurHier) {
+      speicher.setItem(_nurHierSchluessel, '1');
+    } else {
+      speicher.removeItem(_nurHierSchluessel);
+    }
+  } catch (_) {
+    // Kein localStorage: dann warnt der andere Tab eben nicht.
+  }
+}
+
+/// Was [browserNurHier] zuletzt vermerkt hat, auch in einem anderen Tab.
+bool browserNurHierGemerkt() {
+  try {
+    return web.window.localStorage.getItem(_nurHierSchluessel) != null;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Bittet den Browser, die Daten von BitDM nicht von selbst wegzuraeumen.
+///
+/// Ohne die Bitte darf er das, wenn der Platz knapp wird. Chrome und Safari
+/// entscheiden still, Firefox FRAGT den Menschen: dort nur, wenn gerade ein
+/// App-Passwort festgelegt wurde ([eingerichtet]) — wer ablehnt, soll die
+/// Frage nicht bei jedem Start wiedersehen.
+Future<void> browserSpeicherBehalten({required bool eingerichtet}) async {
+  try {
+    final nav = web.window.navigator;
+    if (!eingerichtet && nav.userAgent.contains('Firefox/')) return;
+    if ((await nav.storage.persisted().toDart).toDart) return;
+    await nav.storage.persist().toDart;
+  } catch (_) {
+    // Kann der Browser das nicht, bleibt alles, wie es war.
+  }
+}
+
 /// Wo gemerkt wird, dass der "Zum Home-Bildschirm"-Hinweis geschlossen wurde.
 /// Nur diese eine Tatsache, kein Name und keine Kennung.
 const String _homeHinweisSchluessel = 'bitdm-home-hinweis';
 
+/// Setzt den Namen des Tabs.
+void browserTitel(String titel) {
+  if (web.document.title != titel) web.document.title = titel;
+}
+
+/// Meldet, wenn der Rechner sein Netz verliert (false) oder wieder hat (true).
+void browserNetzHorchen(void Function(bool da) beiWechsel) {
+  web.window
+    ..addEventListener('offline', ((web.Event _) => beiWechsel(false)).toJS)
+    ..addEventListener('online', ((web.Event _) => beiWechsel(true)).toJS);
+}
+
+/// Ob das hier Safari am Mac ist (dort heisst es "Zum Dock hinzufuegen").
+bool browserSafariAmMac() {
+  final nav = web.window.navigator;
+  return safariAmMac(
+      userAgent: nav.userAgent, beruehrpunkte: nav.maxTouchPoints);
+}
+
 /// Ob der Hinweis "Zum Home-Bildschirm hinzufuegen" jetzt erscheinen soll:
-/// nur in Safari auf dem iPhone/iPad, nicht in der schon hinzugefuegten App
-/// und nur, bis er geschlossen wurde. Es geht nichts ueber das Netz.
+/// nur in Safari, nicht in der schon hinzugefuegten App und nur, bis er
+/// geschlossen wurde. Es geht nichts ueber das Netz.
 bool browserHomeHinweisNoetig() {
   try {
     final nav = web.window.navigator;

@@ -284,9 +284,11 @@ extension _Identitaet on _HomeState {
                   if (kIsWeb) ...[
                     const SizedBox(height: 12),
                     webHinweis(t('webOnboard')),
-                    // Nur Safari auf dem iPhone, einmal, schliessbar.
+                    // Nur Safari (iPhone, iPad, Mac), einmal, schliessbar.
                     IosHinweis(
-                      text: t('web_einstieg.homeHinweis'),
+                      text: t(browserSafariAmMac()
+                          ? 'n_webtabs.macHinweis'
+                          : 'web_einstieg.homeHinweis'),
                       schliessenText: t('web_einstieg.homeHinweisZu'),
                       fuellung: p.tint,
                       rand: p.tintLine,

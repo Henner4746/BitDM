@@ -26,6 +26,8 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'anhang/lager_client.dart';
 import 'net/netzweg.dart';
 import 'net/relay_client.dart';
@@ -47,7 +49,8 @@ enum Befund {
 }
 
 class Schritt {
-  const Schritt(this.schluessel, this.befund, {this.detail, this.dauer});
+  const Schritt(this.schluessel, this.befund,
+      {this.detail, this.hinweis, this.dauer});
 
   /// Uebersetzungsschluessel des Namens. KEIN fertiger Satz: die Sprache
   /// waehlt die Oberflaeche.
@@ -59,6 +62,10 @@ class Schritt {
   /// Darf eine Fehlermeldung enthalten, aber NIEMALS eine Blob-Kennung oder
   /// eine Adresse: der Bericht wird abfotografiert und weitergereicht.
   final String? detail;
+
+  /// Uebersetzungsschluessel eines Satzes FUER DEN NUTZER, wo es keinen Fehler
+  /// weiterzugeben gibt, sondern etwas hier schlicht nicht vorkommt.
+  final String? hinweis;
 
   final Duration? dauer;
 
@@ -128,9 +135,14 @@ abstract class TestUmgebung {
 }
 
 class Verbindungstest {
-  Verbindungstest(this.umgebung, {this.zeitgrenze = const Duration(seconds: 12)});
+  Verbindungstest(this.umgebung,
+      {this.zeitgrenze = const Duration(seconds: 12), this.imBrowser = kIsWeb});
 
   final TestUmgebung umgebung;
+
+  /// Im Browser fehlen Funk und Anhaenge. Das sagt der Test dann, statt es als
+  /// Fehler oder als Schalter auf "aus" auszugeben.
+  final bool imBrowser;
   final Duration zeitgrenze;
 
   static final _zufall = Random.secure();
@@ -215,7 +227,13 @@ class Verbindungstest {
     // fehlt" liess sich zwar rueckschliessen, dass naheAn falsch ist, aber
     // das ist ein Schluss fuer jemanden, der den Quelltext kennt — nicht die
     // Auskunft, fuer die dieser Bildschirm gebaut ist.
-    if (umgebung.naheAn) {
+    //
+    // Im Browser gibt es weder den Funk noch den Schalter. "Der Schalter steht
+    // auf aus" schickte dort jeden auf die Suche danach.
+    if (imBrowser) {
+      merke(const Schritt('pruefFunk', Befund.uebersprungen,
+          hinweis: 'n_webtabs.pruefKeinFunk'));
+    } else if (umgebung.naheAn) {
       merke(Schritt(
         'pruefFunk',
         umgebung.naheLaeuft ? Befund.gut : Befund.schlecht,
@@ -301,6 +319,15 @@ class Verbindungstest {
         detail: a.$1, dauer: a.$2));
 
     // ── 5. Zwischenlager, den ganzen Weg ───────────────────────────────
+    //
+    // Nicht im Browser: dort gibt es keine Anhaenge (das Lager spricht
+    // dart:io). Bis 22.12.2026 stand hier ein rotes Ausrufezeichen, als waere
+    // etwas kaputt.
+    if (imBrowser) {
+      merke(const Schritt('pruefLager', Befund.uebersprungen,
+          hinweis: 'n_webtabs.pruefKeinLager'));
+      return Testbericht(schritte);
+    }
     final l = await _messen(_lagerDurchstich);
     merke(Schritt('pruefLager', l.$1 == null ? Befund.gut : Befund.schlecht,
         detail: l.$1, dauer: l.$2));
@@ -395,10 +422,6 @@ class Verbindungstest {
     }
     if (e is HandshakeException) return 'TLS-Handschlag gescheitert';
     if (e is HttpException) return e.message;
-    // Im Browser: das Zwischenlager spricht dart:io (lager_client.dart), und
-    // das wirft dort UnsupportedError. Ohne diese Zeile stuende im Bericht
-    // nur "UnsupportedError".
-    if (e is UnsupportedError) return 'im Browser nicht moeglich';
     return e.runtimeType.toString();
   }
 }

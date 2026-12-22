@@ -13,15 +13,21 @@ import 'core/lock/geraete_fach.dart';
 import 'core/lock/key_vault.dart';
 import 'core/lock/vault_store.dart';
 import 'core/secret_store.dart';
+import 'core/browser/adress_wechsel.dart';
 import 'core/browser/browser_zugang.dart';
+import 'core/browser/identitaets_wache.dart';
+import 'core/browser/tab_draht.dart';
 import 'core/benachrichtigungen.dart';
 import 'core/einladung_eingang.dart';
 import 'core/empfang.dart';
 import 'core/push.dart';
+import 'core/store/sqlite_zugang.dart' show datenbankFestschreiben;
 import 'themen.dart';
 import 'oberflaeche/app_thema.dart';
 import 'oberflaeche/home.dart';
 import 'oberflaeche/lesbar.dart';
+import 'oberflaeche/tab_hinweis.dart';
+import 'oberflaeche/tab_titel.dart';
 
 export 'oberflaeche/app_thema.dart' show anzeigeThema, bitThema;
 export 'oberflaeche/einbrennschutz.dart';
@@ -81,6 +87,17 @@ Future<void> main(List<String> args) async {
   // App offen ist, und fuellt dann "Kontakt hinzufuegen" vor — mehr nicht.
   final einladungen = Einladungseingang()
     ..nimmId(kIsWeb ? idAusWebAdresse(Uri.base) : idAusStartargumenten(args));
+
+  // Und der Link, der in einem schon offenen Tab aufgeht.
+  if (kIsWeb) {
+    WidgetsBinding.instance.addObserver(AdressWechsel(einladungen.nimmId));
+  }
+
+  // IM BROWSER ARBEITET NUR EIN TAB (core/browser/tab_waechter.dart). Ist
+  // schon einer da, haelt main() HIER an und zeigt nur den Hinweis: weder die
+  // Datenbank noch eine Verbindung sind bis dahin aufgemacht.
+  final tabs = kIsWeb ? browserTabWaechter() : null;
+  if (tabs != null) await warteAufTab(tabs, einladungen);
 
   // Ein Verzeichnis, das dem Betriebssystem gehoert und nicht in Sicherungen
   // oder in den Dateimanager wandert.
@@ -206,6 +223,35 @@ Future<void> main(List<String> args) async {
     unawaited(zustand.push!.starte());
   }
 
+  if (tabs != null) {
+    final wache = IdentitaetsWache(
+        nurImTab: browserNurHier, behalten: browserSpeicherBehalten);
+    void pruefe() => wache.pruefe(
+          bereit: zustand.bereit,
+          hatIdentitaet: zustand.hatIdentitaet,
+          hatPasswort: zustand.faktoren.isNotEmpty,
+        );
+    zustand.addListener(pruefe);
+    browserNetzHorchen(zustand.netzGemeldet);
+    // DIREKT AM BROWSER und nicht nur ueber MaterialApp: ein verdeckter Tab
+    // zeichnet nicht, und gerade dort braucht es die Zahl.
+    zustand.addListener(() => browserTitel(tabTitel(zustand.ungelesenGesamt)));
+    // Nach dem Abgeben laedt sich der Tab selbst neu. Der Browser fragt dabei
+    // nicht noch einmal: das hat der andere Tab schon getan (tab_hinweis.dart).
+    void ohneRueckfrage() {
+      zustand.removeListener(pruefe);
+      browserNurHier(false);
+    }
+
+    tabs
+      ..beiVerdraengt = ohneRueckfrage
+      ..beiAbgabe = () async {
+        ohneRueckfrage();
+        await zustand.gibAb();
+        await datenbankFestschreiben();
+      };
+  }
+
   runApp(BitApp(state: zustand, einladungen: einladungen));
 }
 
@@ -229,7 +275,7 @@ class BitApp extends StatelessWidget {
         return ValueListenableBuilder<Thema>(
           valueListenable: anzeigeThema,
           builder: (_, thema, _) => MaterialApp(
-            title: 'BitDM',
+            title: kIsWeb ? tabTitel(state.ungelesenGesamt) : 'BitDM',
             debugShowCheckedModeBanner: false,
             theme: bitThema(lesbarePalette(thema.pal, hoch: e.hoherKontrast),
                 dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),

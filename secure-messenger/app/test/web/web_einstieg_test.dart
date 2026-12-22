@@ -25,6 +25,9 @@ const _androidChrome =
 const _macSafari =
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 '
     '(KHTML, like Gecko) Version/17.4 Safari/605.1.15';
+const _macChrome =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
+    '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
 bool _noetig(String ua,
         {int punkte = 5, bool app = false, bool zu = false}) =>
@@ -49,7 +52,15 @@ void main() {
     test('iPad im Desktop-Modus (meldet sich als Mac, hat Beruehrung): ja', () {
       expect(_noetig(_macSafari, punkte: 5), isTrue);
     });
-    test('Mac mit Maus: nein', () => expect(_noetig(_macSafari, punkte: 0), isFalse));
+    // Safari raeumt auch am Mac nach 7 Tagen auf; dort heisst es "Zum Dock".
+    test('Safari am Mac: ja, mit eigenem Text; Chrome am Mac: nein', () {
+      expect(_noetig(_macSafari, punkte: 0), isTrue);
+      expect(safariAmMac(userAgent: _macSafari, beruehrpunkte: 0), isTrue);
+      expect(safariAmMac(userAgent: _macSafari, beruehrpunkte: 5), isFalse,
+          reason: 'das ist ein iPad');
+      expect(safariAmMac(userAgent: _iphoneSafari, beruehrpunkte: 5), isFalse);
+      expect(_noetig(_macChrome, punkte: 0), isFalse);
+    });
     test('Chrome auf dem iPhone: nein', () => expect(_noetig(_iphoneChrome), isFalse));
     test('Android: nein', () => expect(_noetig(_androidChrome), isFalse));
     test('schon als App geoeffnet: nein',
@@ -99,6 +110,11 @@ void main() {
         }
       }
       expect(textFuer('de', 'web_einstieg.homeHinweis'), contains('Home-Bildschirm'));
+      // Der Grund gehoert dazu: Safari loescht nach 7 Tagen ohne Besuch.
+      for (final k in ['web_einstieg.homeHinweis', 'n_webtabs.macHinweis']) {
+        expect(textFuer('de', k), contains('7 Tage'));
+        expect(textFuer('en', k), contains('7 days'));
+      }
     });
   });
 

@@ -144,6 +144,13 @@ Future<void> loescheDatenbank(String pfad) async {
   await fs.flush();
 }
 
+/// Wartet, bis alles bisher Geschriebene wirklich in IndexedDB steht.
+///
+/// Das Dateisystem schreibt sonst nebenher weg (siehe HALTBARKEIT oben). Bevor
+/// ein Tab an den naechsten abgibt, muss es durch sein: der liest die Datei
+/// sofort (core/browser/tab_waechter.dart).
+Future<void> datenbankFestschreiben() async => _dateisystem?.flush();
+
 /// IM BROWSER UEBERLEBT DIE IDENTITAET OHNE APP-PASSWORT KEINEN NEUSTART —
 /// die Datenbank schon.
 ///

@@ -6,8 +6,10 @@
 //                  MainActivity weiter, EinladungsKanal.kt bringt ihn ueber
 //                  den Kanal bitdm/einladung: der Link vom Start und jeder,
 //                  den Android spaeter bringt.
-//   Web-Fassung    /app/?add=<ID> oder /app/#add=<ID>, einmal beim Start
-//                  aus Uri.base (main.dart).
+//   Web-Fassung    /app/?add=<ID> oder /app/#add=<ID>, beim Start aus
+//                  Uri.base (main.dart), im schon offenen Tab ueber
+//                  browser/adress_wechsel.dart. Geht der Link in einem ZWEITEN
+//                  Tab auf, reicht der ihn weiter (browser/tab_waechter.dart).
 //   Linux/Windows  bitdm://add/<ID> als Startargument (main.dart, main(args)).
 //                  ANGEMELDET IST DAS SCHEMA DORT NOCH NICHT: ein Link bei
 //                  offener App startete eine zweite BitDM auf derselben
