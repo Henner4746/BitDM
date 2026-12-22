@@ -453,6 +453,8 @@ extension Geraeteverwaltung on RealMessengerCore {
 
     await secretStore.delete();
     _hatIdentitaet = false;
+    // Die Datenbank liegt noch da; auf dem Geraet sieht [alteDatenDa] selbst nach.
+    _alteDatenImBrowser = true;
     _abmeldung = (
       zeit: DateTime.fromMillisecondsSinceEpoch(liste.zeit * 1000, isUtc: true),
       von: name,

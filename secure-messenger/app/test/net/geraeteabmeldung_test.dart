@@ -200,6 +200,8 @@ void main() {
       expect(await Nutzer.warteBis(() => tablet.eingang.any((m) => m.id == vorher)),
           isTrue);
 
+      // Als liefe dort der Browser: der sieht nicht selbst nach der Datei.
+      tablet.core.indexedDbFuerTests = () async => File(tablet.pfad).existsSync();
       // Das Tablet geht verloren. Bob meldet es am Telefon ab.
       await handy.core.meldeGeraetAb(tabletKennung);
 
@@ -215,6 +217,8 @@ void main() {
       expect(File(tablet.pfad).existsSync(), isTrue,
           reason: 'die Datenbank bleibt — verschluesselt, nur mit den Woertern '
               'wieder zu oeffnen');
+      expect(tablet.core.alteDatenDa, isTrue,
+          reason: 'und die Startseite weiss davon, ohne neu zu laden');
       expect(await geraeteAmRelay(bob), [handy.core.geraetId]);
 
       // Annas naechste Nachricht: nur noch ans Telefon, und beim Relay liegt

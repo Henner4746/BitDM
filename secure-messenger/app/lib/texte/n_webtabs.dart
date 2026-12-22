@@ -91,7 +91,6 @@ const Map<String, Map<String, String>> browserFassung = {
         'Your identity exists only in this tab. Without an app password it is '
             'gone as soon as you reload the page or close the tab. With an app '
             'password it stays in this browser, encrypted.',
-    'createNote': 'Takes just a moment.',
     'lockedSub':
         'The identity in this browser is sealed. It opens only with your app '
             'password or your 12 words. The key is nowhere in readable form.',
@@ -141,7 +140,6 @@ const Map<String, Map<String, String>> browserFassung = {
         'Deine Identität gibt es nur in diesem Tab. Ohne App-Passwort ist sie '
             'weg, sobald du die Seite neu lädst oder den Tab schließt. Mit '
             'App-Passwort bleibt sie in diesem Browser, verschlüsselt.',
-    'createNote': 'Dauert nur einen Moment.',
     'lockedSub':
         'Die Identität in diesem Browser ist verschlossen. Sie geht nur mit '
             'deinem App-Passwort oder deinen 12 Wörtern auf. Der Schlüssel '
