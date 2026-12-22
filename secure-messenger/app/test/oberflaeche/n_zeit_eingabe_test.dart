@@ -93,6 +93,19 @@ void main() {
       await warte(tester, 2400);
     });
 
+    testWidgets('/wipe IN DEN NOTIZEN sagt, wo es geht', (tester) async {
+      await auf(tester);
+      await st.notizenOeffnen();
+      await warte(tester);
+      await tester.tap(zeileMit('Notiz an mich').hitTestable().first, warnIfMissed: false);
+      await warte(tester, 600);
+      await sende(tester, '/wipe');
+      expect(find.text('Das geht nur im Chat mit einer Person.'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(kern.gesendet, isEmpty);
+      await warte(tester, 2400);
+    });
+
     testWidgets('DIE MELDUNG NACH /timer verdeckt das Schreibfeld nicht', (tester) async {
       await auf(tester, groesse: const Size(360, 640));
       await oeffnePartner(tester);
