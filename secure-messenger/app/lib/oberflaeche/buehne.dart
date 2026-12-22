@@ -45,7 +45,18 @@ class _BuehneState extends State<Buehne> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    final b = WidgetsBinding.instance..addObserver(this);
+    // DAS FENSTER KANN SCHNELLER SEIN ALS main(): Android startet BitDM ohne
+    // Bildschirm (etwa gleich nach einem Update), und in derselben Sekunde
+    // tippt jemand auf "Oeffnen". Die Meldung "Fenster da" kam dann an, bevor
+    // hier jemand horchte. Ohne diese Frage bliebe die App ganz leer, bis man
+    // sie verlaesst und wiederkommt.
+    if (!_offen &&
+        (b.lifecycleState == AppLifecycleState.resumed ||
+            b.lifecycleState == AppLifecycleState.inactive)) {
+      _offen = true;
+      _meldeFenster();
+    }
     if (_offen) _begruesse();
   }
 
@@ -86,13 +97,15 @@ class _BuehneState extends State<Buehne> with WidgetsBindingObserver {
       ..finalizeTree();
   }
 
+  /// Das Fenster ist da: hier und nicht in Home, das gibt es noch nicht. Und
+  /// davor, damit eine ueberfaellige Sperre zu ist, bevor etwas gezeichnet
+  /// wird.
+  void _meldeFenster() => widget.state
+    ..fensterFokus(true)
+    ..vordergrund(true);
+
   void _oeffne() {
-    // Das Fenster ist da: hier und nicht in Home, das gibt es noch nicht. Und
-    // davor, damit eine ueberfaellige Sperre zu ist, bevor etwas gezeichnet
-    // wird.
-    widget.state
-      ..fensterFokus(true)
-      ..vordergrund(true);
+    _meldeFenster();
     setState(() {
       _offen = true;
       _auftritt++;
