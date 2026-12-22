@@ -492,6 +492,7 @@ html[data-lang="en"] .toggle::before{transform:translateX(100%)}
 @media (min-width:960px){.held{grid-template-columns:minmax(0,1fr) minmax(0,480px)}}
 .held .screen{display:block}
 .held h1{font-size:clamp(34px,5.6vw,60px); line-height:1.02; margin:14px 0 22px; text-wrap:balance}
+.held h1 .dp{font-family:'Chivo Mono',monospace; font-weight:600}
 .held-lede{font-size:clamp(17px,1.7vw,19.5px); line-height:1.6; color:var(--body);
   max-width:34em; margin:0 0 18px}
 .held-fakten{list-style:none; margin:0 0 26px; padding:0; display:flex; flex-wrap:wrap;
@@ -533,7 +534,7 @@ html[data-geraet="chromeos"] .held-nur[data-fuer="chromeos"]{display:inline}
 /* ════════════ Die Chatansicht ════════════
    EIN NACHBAU, KEIN BILDSCHIRMFOTO. Die Android-App setzt FLAG_SECURE, ein
    Foto vom Telefon ist schwarz. Darum hier die Oberflaeche aus chatScreen()
-   und msgBubble() in main.dart, Mass fuer Mass: Farben aus palDark
+   und msgBubble() der App, Mass fuer Mass: Farben aus palDark
    (data.dart), Blasen 252 px breit mit 8/2-Ecken, Text 13,5 px in der
    Systemschrift, Zeit 9,5 px Chivo Mono, "Direkt" als Marke an der Nachricht.
    Zeigen darf er nur, was die App kann. Die Inhalte sind erfunden; die
@@ -541,9 +542,6 @@ html[data-geraet="chromeos"] .held-nur[data-fuer="chromeos"]{display:inline}
    nachziehen. */
 .held-chat{margin:0; padding:clamp(16px,2.4vw,24px)}
 .held-chat .display-head{margin-bottom:16px}
-/* Der Zusatz "Nachbau" faellt hier auch auf dem Telefon nicht weg: er sagt,
-   dass die Inhalte erfunden sind. */
-@media (max-width:520px){.held-chat .display-head .screen:not(.screen-lit){display:block}}
 .app{position:relative; z-index:1; max-width:392px; margin:0 auto; overflow:hidden;
   background:#161826; border:1px solid var(--line); border-radius:var(--r-lg);
   color:#e9e9ed; font-family:var(--sans)}
@@ -559,19 +557,19 @@ html[data-geraet="chromeos"] .held-nur[data-fuer="chromeos"]{display:inline}
 .app-ident i{display:block}
 .app-wer{flex:1; min-width:0; margin-left:8px}
 .app-id{display:block; font:600 14px/1.2 'Doto',monospace; letter-spacing:.8px; color:#e9e9ed}
-.app-unter{display:block; font:400 10px/1.4 var(--mono); letter-spacing:1px; color:#75798c;
+.app-unter{display:block; font:400 10px/1.4 var(--mono); letter-spacing:1px; color:#9397ab;
   text-transform:uppercase}
 .app-info{color:var(--lit); font-size:12px}
 .app-strich{height:1px; background:rgba(233,233,237,.14)}
 .app-verlauf{padding:17px 17px 9px; display:flex; flex-direction:column}
-.app-hinweis{margin:0 0 8px; text-align:center; font:400 10.5px/1.5 var(--mono); color:#75798c}
+.app-hinweis{margin:0 0 8px; text-align:center; font:400 10.5px/1.5 var(--mono); color:#9397ab}
 .blase{align-self:flex-start; max-width:252px; margin:0 0 8px; padding:8px 11px;
   background:#232532; border-radius:8px 8px 8px 2px}
 .blase.ich{align-self:flex-end; background:#2b2741; border:1px solid var(--unlit-deep);
   border-radius:8px 8px 2px 8px}
 .blase p{margin:0; font-size:13.5px; line-height:1.4; color:#e9e9ed}
 .blase-fuss{display:flex; justify-content:flex-end; align-items:center; margin-top:3px;
-  font:400 9.5px/1 var(--mono); color:#75798c}
+  font:400 9.5px/1 var(--mono); color:#9397ab}
 .direkt{margin-right:6px; padding:4px 5px; border:1px solid var(--unlit-deep); border-radius:4px;
   font:600 8px/1 var(--mono); letter-spacing:.9px; text-transform:uppercase; color:var(--lit)}
 .haken{margin-left:5px}
@@ -582,7 +580,7 @@ html[data-geraet="chromeos"] .held-nur[data-fuer="chromeos"]{display:inline}
   border:1px solid var(--line); border-radius:8px; color:#9397ab; font-size:16px; line-height:1}
 .app-feld{flex:1; min-width:0; padding:2px 11px; background:#1c1e2c;
   border:1px solid var(--line); border-radius:8px;
-  font:400 13.5px/1.4 var(--mono); color:#75798c; white-space:nowrap; overflow:hidden}
+  font:400 13.5px/1.4 var(--mono); color:#9397ab; white-space:nowrap; overflow:hidden}
 .app-mikro{flex:none; width:36px; height:36px; display:grid; place-items:center;
   border:1px solid var(--line); border-radius:8px}
 .app-mikro::before{content:''; width:11px; height:11px; border-radius:50%; background:#9397ab}
@@ -602,6 +600,14 @@ html.chat-wartet .blase.zuletzt.da{opacity:1; transform:none;
 .adresse-text{max-width:66ch; margin-top:clamp(22px,3vw,30px)}
 .adresse-text p{font-size:17px; line-height:1.65; color:var(--body); margin:0 0 14px}
 .adresse-text strong, .held strong{color:var(--lit-hi); font-weight:600}
+
+/* ════════════ Warum BitDM? ════════════ */
+.warum{padding-top:clamp(28px,4vw,44px)}
+.warum-liste{list-style:none; margin:0; padding:0; display:grid; gap:20px clamp(22px,3vw,40px)}
+@media (min-width:760px){.warum-liste{grid-template-columns:repeat(3,1fr)}}
+.warum-liste li{border-top:1px solid var(--line); padding-top:16px}
+.warum-liste h3{font:600 17px/1.35 'Chivo Mono',monospace; letter-spacing:0; text-transform:none; margin:0 0 7px}
+.warum-liste p{margin:0; font-size:15.5px; line-height:1.6; color:var(--body)}
 
 /* ════════════ Herunterladen ════════════
    Eine Karte je Plattform. Die ERSTE ist die grosse: ohne Skript Android,
@@ -644,6 +650,8 @@ html.chat-wartet .blase.zuletzt.da{opacity:1; transform:none;
 .schritte h3{font-size:16px; margin:0 0 8px}
 .schritte ol{margin:0; padding-left:1.4em; font-size:15px; line-height:1.6; color:var(--body)}
 .schritte li+li{margin-top:2px}
+.schritte .gut{margin:12px 0 0; padding-top:11px; border-top:1px solid var(--line-soft);
+  font-size:15px; line-height:1.6; color:var(--body)}
 .dl-etikett{font:600 11px/1 'Chivo Mono',monospace; letter-spacing:.08em; color:var(--lit-mid);
   border:1px solid var(--line-soft); border-radius:99px; padding:4px 9px}
 .dl-hilfe{margin:0; padding:10px 12px; border-left:2px solid var(--lit-mid); background:var(--panel-2,transparent);
@@ -933,23 +941,21 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
            messenger" einen Ratgeber, dessen Ueberschrift "Messenger"
            enthaelt. Die Startseite soll bei der eigenen Marke die Seite sein. -->
       <h1 id="held-titel">
-        <span class="de">BitDM: Messenger ohne Telefonnummer</span>
-        <span class="en">BitDM: messenger without a phone number</span>
+        <!-- Der Doppelpunkt in Chivo Mono: in Doto sieht er aus wie ein Kreuz. -->
+        <span class="de">BitDM<span class="dp">:</span> Messenger ohne Telefonnummer</span>
+        <span class="en">BitDM<span class="dp">:</span> messenger without a phone number</span>
       </h1>
       <p class="held-lede">
-        <span class="de">BitDM will weder Nummer noch E-Mail oder Namen. Ihr
-          tauscht eine Adresse oder einen QR-Code, und jede Nachricht ist
-          Ende-zu-Ende verschlüsselt. Sind die Telefone nah beieinander, geht
-          sie auch ohne Internet durch, per Bluetooth.</span>
-        <span class="en">BitDM doesn't ask for your number, e-mail address or
-          name. You swap an address or a QR code, and every message is
-          end-to-end encrypted. If the phones are close together, it also gets
-          through over Bluetooth without internet.</span>
+        <span class="de">Schreib Freunden und Familie, ohne deine Nummer
+          herzugeben. Kein Konto, keine Werbung, und nur ihr könnt die
+          Nachrichten lesen.</span>
+        <span class="en">Write to friends and family without giving out your
+          number. No account, no ads, and only you and they can read it.</span>
       </p>
       <ul class="held-fakten">
         <li><span class="de">Kostenlos</span><span class="en">Free</span></li>
         <li><span class="de">Quelloffen</span><span class="en">Open source</span></li>
-        <li><span class="de">Ohne Werbung</span><span class="en">No ads</span></li>
+        <li><span class="de">Aus Deutschland</span><span class="en">Made in Germany</span></li>
       </ul>
 
       <!-- EIN KNOPF JE GERAET, sichtbar ist genau einer (CSS .held-dl,
@@ -982,8 +988,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         </a>
         <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
         <p class="held-meta">
-          <span class="de">Version 2.2.0, x64, braucht GTK 3, libsecret und einen entsperrten Schlüsselbund. Getestet bisher nur in einem Container.</span>
-          <span class="en">Version 2.2.0, x64, needs GTK 3, libsecret and an unlocked keyring. Only tested in a container so far.</span>
+          <span class="de">Version 2.2.0, x64. <a href="#download">Was du brauchst</a>, steht beim Download.</span>
+          <span class="en">Version 2.2.0, x64. <a href="#download">What you need</a> is listed under Download.</span>
         </p>
       </div>
       <div class="held-dl" data-fuer="web">
@@ -992,7 +998,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         </a>
         <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
         <p class="held-meta">
-          <span class="held-nur" data-fuer="ios"><span class="de">Für das iPhone gibt es keine App. </span><span class="en">There is no iPhone app. </span></span>
+          <span class="held-nur" data-fuer="ios"><span class="de">Für das iPhone gibt es keine App. Lege BitDM <a href="#download">zuerst auf den Home-Bildschirm</a>, sonst kann Safari deine ID löschen. </span><span class="en">There is no iPhone app. <a href="#download">Add BitDM to the Home Screen first</a>, otherwise Safari may delete your ID. </span></span>
           <span class="held-nur" data-fuer="mac"><span class="de">Für den Mac gibt es keine App. </span><span class="en">There is no Mac app. </span></span>
           <span class="de">Ohne Installation, aber im Browser fehlen Anhänge und Nahbereich.</span>
           <span class="en">Nothing to install, but no attachments or nearby mode in the browser.</span>
@@ -1000,26 +1006,27 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </div>
     </div>
 
-    <!-- DIE CHATANSICHT: Nachbau aus main.dart, siehe CSS ".app". Kontakte
-         heissen in BitDM nicht, sie erscheinen als Kurzadresse und Muster
-         ('noNames' in data.dart). UBLF…5DR5 und das Muster sind aus einer
-         erfundenen Adresse mit bitHash() aus painters.dart gerechnet, wie die
-         App es tut. "Direkt" steht an Nachrichten, die ueber Bluetooth kamen,
-         weil der Relay nicht erreichbar war: darum die Huette ohne Netz. -->
+    <!-- DIE CHATANSICHT: Nachbau, siehe CSS ".app". Seit 2.2.0 gibt man
+         Kontakten eigene Namen: oben der Name, darunter die Kurz-ID, dann
+         "Verschluesselt", wie im Kopf der Unterhaltung
+         (oberflaeche/home/unterhaltung.dart). UBLF…5DR5 und das Muster sind
+         aus einer erfundenen Adresse mit bitHash() aus painters.dart
+         gerechnet, wie die App es tut. "Direkt" steht an Nachrichten, die
+         ueber Bluetooth kamen, weil der Relay nicht erreichbar war: darum die
+         Huette ohne Netz. -->
     <figure class="display held-chat">
       <figcaption class="display-head">
         <span class="screen screen-lit de">Ein Chat in der App</span>
         <span class="screen screen-lit en">A chat in the app</span>
         <span class="rule"></span>
-        <span class="screen de">Nachbau, Inhalt erfunden</span>
-        <span class="screen en">Replica, made-up content</span>
       </figcaption>
       <div class="app">
         <div class="app-kopf">
           <span class="app-knopf" aria-hidden="true">‹</span>
           <span class="app-ident" aria-hidden="true"><i style="background:#9184d9"></i><i style="background:#b5abfc"></i><i style="background:#796cbf"></i><i style="background:#b5abfc"></i><i style="background:#5d5294"></i><i style="background:#796cbf"></i><i style="background:#b5abfc"></i><i style="background:#796cbf"></i><i style="background:#292b31"></i></span>
           <span class="app-wer">
-            <span class="app-id">UBLF…5DR5</span>
+            <span class="app-id">Mara</span>
+            <span class="app-unter">UBLF…5DR5</span>
             <span class="app-unter"><span class="de">Verschlüsselt · Details</span><span class="en">Encrypted · Details</span></span>
           </span>
           <span class="app-knopf app-info" aria-hidden="true">i</span>
@@ -1054,6 +1061,33 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     </figure>
   </section>
 
+  <!-- ═══════════ Warum BitDM? ═══════════
+       SEIT 22.12.2026: drei Gruende in je drei Saetzen, bevor es ans
+       Herunterladen geht. Die lange Fassung steht unten im Technikteil.
+       Dass Signal und WhatsApp eine Nummer verlangen: vs.html, "Belege". -->
+  <section class="wrap warum" aria-labelledby="warum-titel">
+    <h2 id="warum-titel" class="dl-titel">
+      <span class="de">Warum BitDM?</span><span class="en">Why BitDM?</span>
+    </h2>
+    <ul class="warum-liste">
+      <li>
+        <h3><span class="de">Deine Nummer bleibt bei dir</span><span class="en">Your number stays yours</span></h3>
+        <p><span class="de">Signal und WhatsApp brauchen sie zum Anmelden. BitDM fragt nie danach.</span>
+           <span class="en">Signal and WhatsApp need it to sign up. BitDM never asks for it.</span></p>
+      </li>
+      <li>
+        <h3><span class="de">Verschlüsselt mit Signals Technik</span><span class="en">Encrypted with Signal's technology</span></h3>
+        <p><span class="de">BitDM benutzt dieselbe offene Bibliothek wie Signal.</span>
+           <span class="en">BitDM uses the same open library as Signal.</span></p>
+      </li>
+      <li>
+        <h3><span class="de">Geht auch im Funkloch</span><span class="en">Works without signal too</span></h3>
+        <p><span class="de">Zwei Android-Handys in der Nähe schreiben sich über Bluetooth. Einmal einschalten, beide brauchen Android 12.</span>
+           <span class="en">Two Android phones close together message each other over Bluetooth. Switch it on once; both need Android 12.</span></p>
+      </li>
+    </ul>
+  </section>
+
   <!-- ═══════════ Herunterladen ═══════════
        SEIT 15.10.2026 EINE KARTE JE PLATTFORM, DAS EIGENE GERAET ZUERST.
        Vorher standen acht gleich grosse Kaesten untereinander, auf dem Telefon
@@ -1080,15 +1114,19 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     </h2>
 
     <div class="schritte" id="schritte">
-      <h3><span class="de">In 3 Schritten starten</span><span class="en">Get started in 3 steps</span></h3>
+      <h3><span class="de">So geht es</span><span class="en">How it works</span></h3>
       <ol>
-        <li><span class="de"><b>Herunterladen:</b> nimm den Knopf für dein Gerät.</span>
-            <span class="en"><b>Download:</b> use the button for your device.</span></li>
-        <li><span class="de"><b>Installieren:</b> öffne die Datei. Eine Warnung ist bei einer kleinen App außerhalb der App-Stores normal; die Hilfe steht direkt unter den Knöpfen.</span>
-            <span class="en"><b>Install:</b> open the file. A warning is normal for a small app from outside the app stores; the help is right below the buttons.</span></li>
-        <li><span class="de"><b>Freund einladen:</b> zeig ihm deinen QR-Code oder schick ihm deine ID. Allein gibt es niemanden zum Schreiben.</span>
-            <span class="en"><b>Invite a friend:</b> show them your QR code or send them your ID. On your own there is nobody to write to.</span></li>
+        <li><span class="de"><b>Installieren.</b> Deine ID entsteht auf dem Gerät, ohne Anmeldung. Eine Warnung beim Installieren ist normal; die Hilfe steht direkt unter den Knöpfen.</span>
+            <span class="en"><b>Install.</b> Your ID is created on the device, no sign-up. A warning during install is normal; the help is right below the buttons.</span></li>
+        <li><span class="de"><b>12 Wörter aufschreiben.</b> Damit kommst du nach einem Handywechsel zurück.</span>
+            <span class="en"><b>Write down 12 words.</b> They bring you back when you change phones.</span></li>
+        <li><span class="de"><b>Freund einladen.</b> Schick ihm deinen Link oder zeig ihm deinen QR-Code.</span>
+            <span class="en"><b>Invite a friend.</b> Send them your link or show them your QR code.</span></li>
       </ol>
+      <p class="gut">
+        <span class="de"><b>Gut zu wissen:</b> Keine Anrufe, Gruppen bis 20 Leute. Für iPhone und Mac gibt es BitDM im Browser.</span>
+        <span class="en"><b>Good to know:</b> No calls, groups of up to 20 people. On iPhone and Mac, BitDM runs in the browser.</span>
+      </p>
     </div>
 
     <div class="dl-liste">
@@ -1404,22 +1442,18 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     <!-- BIS 18.10.2026 STAND DER KASTEN IM SEITENKOPF unter dem Downloadknopf.
          Er sollte aus dem ersten Bildschirm heraus; hier unter den Geraeten
          sieht ihn, wer eine Datei holt. -->
-    <!-- SEIT 2.2.0 (21.12.2026): die Neuheit dieser Fassung. BEI JEDEM RELEASE
+    <!-- SEIT 2.2.0 (21.12.2026): was diese Version Neues bringt. BEI JEDEM RELEASE
          nachziehen; nach 2.1.0 stand hier drei Wochen lang noch 2.0.0.
          Der Hinweis fuer 1.9.x bleibt als letzter Satz: 1.9.x und ab 2.0.0
          bauen keine Sitzung miteinander auf (libsignal, PQXDH Pflicht). -->
     <p class="vorab">
-      <b><span class="de">Neu: Fassung 2.2.0</span><span class="en">New: version 2.2.0</span></b>
-      <span class="de">Absender blockieren und Missbrauch melden,
-        Einladungslinks, Namen, die nur du siehst, Weiterleiten, mehrere Fotos
-        auf einmal und Hilfe in der App. Benachrichtigungen gibt es jetzt auch
-        unter Windows und Linux, dort aber noch nicht auf echten Rechnern
-        geprüft. Wer noch 1.9.x hat: Seit 2.0.0 müssen beide Seiten
-        aktualisieren.</span>
-      <span class="en">Block senders and report abuse, invite links,
-        names only you see, forwarding, several photos at once and help inside
-        the app. Notifications are now included on Windows and Linux too, but
-        not yet tested on real computers. Still on 1.9.x? Since 2.0.0 both sides need to update.</span>
+      <b><span class="de">Neu in 2.2.0</span><span class="en">New in 2.2.0</span></b>
+      <span class="de">Namen für Kontakte, Einladungslinks, Weiterleiten,
+        mehrere Fotos auf einmal und Hilfe in der App. Wer noch 1.9.x hat: Seit
+        2.0.0 müssen beide Seiten aktualisieren.</span>
+      <span class="en">Names for contacts, invite links, forwarding, several
+        photos at once and help inside the app. Still on 1.9.x? Since 2.0.0 both
+        sides need to update.</span>
     </p>
 
     <p class="dl-fehlt">
