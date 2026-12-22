@@ -6,7 +6,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 
 ## 2.3.0 (unveröffentlicht)
 
-**Große Prüfung vom 22.12.2026.** Jeder Menüpunkt wurde auf acht Android-Geräten (Android 11 bis 17), im Browser und unter Linux ausprobiert. Diese Fassung behebt, was dabei auffiel.
+**Große Prüfung vom 22.12.2026.** Die App wurde Menü für Menü auf virtuellen Android-Geräten (Android 11 bis 17), im Browser und unter Linux durchprobiert. Diese Fassung behebt, was dabei auffiel.
 
 **Nachrichten gehen nicht mehr verloren.**
 - Ist jemand lange offline, hebt der Relay viel mehr auf. Bisher verschwanden ab 101 wartenden Nachrichten die ältesten still. Was nicht mehr passt, lehnt der Relay ab, und die App schickt es später von selbst.
