@@ -279,12 +279,12 @@ Der Installer entsteht aus
 [`app/windows/bitdm.iss`](secure-messenger/app/windows/bitdm.iss). Er
 installiert nach `%LOCALAPPDATA%`, ohne Administratorrechte zu verlangen, und
 legt keinen Autostart-Eintrag an. `bitdm://` für Einladungslinks meldet er
-noch nicht an: Ein Link startete sonst neben der offenen App eine zweite BitDM
-auf derselben Datenbank, und dagegen gibt es am PC noch keinen Schutz. Seit
+noch nicht an; füg stattdessen die ID ein. Seit
 2.2.0 legt BitDM beim ersten Start für die Benachrichtigungen
 `HKCU\Software\Classes\AppUserModelId\BitDM.Messenger` und einen Eintrag
 unter `…\PushNotifications\Backup\BitDM.Messenger` an. Beim Deinstallieren
-entfernt der Installer beide wieder. Die Kennung
+entfernt der Installer beide wieder und fragt, ob auch deine Nachrichten und
+deine Identität weg sollen; ohne Antwort bleiben sie. Die Kennung
 `BitDM.Messenger` und ihre GUID dürfen sich nie ändern, sonst verliert Windows
 die Zuordnung der Meldungen.
 

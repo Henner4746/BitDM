@@ -89,11 +89,18 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
+            // COMPANYNAME UND PRODUCTNAME NIE AENDERN, auch nicht "schoener".
+            // Aus genau diesen beiden bauen path_provider_windows und
+            // flutter_secure_storage_windows den Datenordner
+            // %APPDATA%\com.bitdm\bitdm. Mit einem anderen Namen faende
+            // BitDM nach dem Aktualisieren weder Identitaet noch Nachrichten.
+            // Was Windows anzeigt (Task-Manager, "Oeffnen mit"), ist
+            // FileDescription.
             VALUE "CompanyName", "com.bitdm" "\0"
-            VALUE "FileDescription", "bitdm" "\0"
+            VALUE "FileDescription", "BitDM" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "bitdm" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.bitdm. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Henrik. GNU AGPL v3.0" "\0"
             VALUE "OriginalFilename", "bitdm.exe" "\0"
             VALUE "ProductName", "bitdm" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
