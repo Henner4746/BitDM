@@ -17,8 +17,9 @@ import 'package:bitdm/core/crypto/bip39.dart';
 import 'package:bitdm/core/einladung.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/id_finden.dart';
-import 'package:bitdm/core/messenger_core.dart' show AppPreferences;
+import 'package:bitdm/core/messenger_core.dart' show AppPreferences, Contact;
 import 'package:bitdm/core/qr_bild.dart';
+import 'package:bitdm/core/wallet/wallet_ablage.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:flutter/foundation.dart';
@@ -292,7 +293,9 @@ void main() {
     /// Eine Identitaet aus gueltigen Woertern, die der Relay nicht kennt.
     Future<List<String>> mitKarte(WidgetTester tester) async {
       groesse(tester, const Size(420, 1600));
-      us = _UnbekannterStand(kern)..updateBenachrichtigen = false;
+      us = _UnbekannterStand(kern)
+        ..updateBenachrichtigen = false
+        ..walletAblage = SpeicherWalletAblage();
       addTearDown(us.dispose);
       final woerter = Bip39.generate();
       await starte(tester, mit: us);
@@ -367,6 +370,50 @@ void main() {
       expect(kern.geloescht, 1);
       expect(us.hatIdentitaet, isTrue);
       expect(kern.zuletztWiederhergestellt, andere);
+    });
+
+    /// Eine leere Identitaet: ohne Kontakte und Gruppen der Kern-Attrappe.
+    Future<void> leereAlles(WidgetTester tester) async {
+      us
+        ..kontakte = []
+        ..gruppen = [];
+      await tester.enterText(feld, Bip39.generate().join(' '));
+    }
+
+    testWidgets('EINE LEERE IDENTITAET wird ohne Frage ersetzt', (tester) async {
+      await mitKarte(tester);
+      await leereAlles(tester);
+      us.unbekannt = false;
+      await los(tester);
+      expect(find.byKey(const ValueKey('identitaet-ersetzen')), findsNothing);
+      expect(kern.geloescht, 1);
+    });
+
+    testWidgets('NUR NOTIZEN: auch die gehen nicht ohne Frage verloren',
+        (tester) async {
+      await mitKarte(tester);
+      await leereAlles(tester);
+      us.kontakte = [Contact(id: us.core.myId, addedAt: DateTime(2026))];
+      expect(us.istNotizen(us.kontakte.single.id), isTrue);
+      await los(tester);
+      expect(find.byKey(const ValueKey('identitaet-ersetzen')), findsOneWidget);
+      expect(find.textContaining('wallet'), findsNothing,
+          reason: 'hier gibt es keine');
+      expect(kern.geloescht, 0);
+    });
+
+    testWidgets('EINE WALLET: die Frage sagt, dass ihr Geld ohne ihre eigenen '
+        'Woerter weg ist', (tester) async {
+      await mitKarte(tester);
+      await leereAlles(tester);
+      // Eine, die sich nicht oeffnen laesst: geloescht wuerde sie trotzdem.
+      await us.walletAblage.schreibe('nicht lesbar');
+      expect(us.wallet, isNull);
+      await los(tester);
+      expect(find.byKey(const ValueKey('identitaet-ersetzen')), findsOneWidget);
+      expect(find.textContaining(txt('en', 'n_einstieg.ersetzenWallet')),
+          findsOneWidget);
+      expect(kern.geloescht, 0);
     });
   });
 

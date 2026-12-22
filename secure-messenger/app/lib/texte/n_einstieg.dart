@@ -19,6 +19,8 @@ const Map<String, Map<String, String>> texteNEinstieg = {
     'n_einstieg.ersetzenTitel': 'Replace this identity?',
     'n_einstieg.ersetzenText':
         'These words belong to a different identity. The one on this device, with its contacts and messages, will be deleted here.',
+    'n_einstieg.ersetzenWallet':
+        'A wallet on this device is deleted too. Without its own 12 words, its money is gone.',
     'n_einstieg.ersetzenJa': 'Delete and replace',
 
     // Auf den Code zum Hinzufuegen dieses Geraets kam keine Antwort.
@@ -48,6 +50,8 @@ const Map<String, Map<String, String>> texteNEinstieg = {
     'n_einstieg.ersetzenTitel': 'Identität ersetzen?',
     'n_einstieg.ersetzenText':
         'Diese Wörter gehören zu einer anderen Identität. Die jetzige wird hier gelöscht, mit ihren Kontakten und Nachrichten.',
+    'n_einstieg.ersetzenWallet':
+        'Auch eine Wallet auf diesem Gerät wird gelöscht. Ohne ihre eigenen 12 Wörter ist das Geld darin weg.',
     'n_einstieg.ersetzenJa': 'Löschen und ersetzen',
 
     'n_einstieg.beitrittStumm':
