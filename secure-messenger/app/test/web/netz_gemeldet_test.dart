@@ -76,7 +76,8 @@ void main() {
   testWidgets('ohne Identitaet verbindet sich nichts', (tester) async {
     final kern = _Kern();
     final st = AppState(kern);
-    await st.boot();
+    unawaited(st.boot());
+    await tester.pump(const Duration(seconds: 2));
     st.netzGemeldet(false);
     st.netzGemeldet(true);
     await tester.pump(const Duration(seconds: 2));
