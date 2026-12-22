@@ -3118,12 +3118,21 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   /// "Chat leeren" — nur auf diesem Geraet, und nicht zurueckzuholen.
   Future<void> leereChat(String chatId) async {
+    // AUCH WAS NOCH NICHT HINAUS IST (seit 22.12.2026). Die Frage davor sagt
+    // es zu, aber die Karten ueber der Schreibzeile blieben stehen, und eine
+    // Datei, die gerade hochlud, ging nach dem Leeren noch hinaus.
+    _versandGeleert[chatId] = (_versandGeleert[chatId] ?? 0) + 1;
+    _gibVersandeHer(chatId);
     await core.leereChat(chatId);
     vergissVerlauf(chatId);
     for (final ablage in [reaktionen, stimmen, anhaenge, gruppenHinweise, geplante]) {
       ablage.remove(chatId);
     }
-    ungelesen.remove(chatId);
+    // Wie beim Lesen am anderen Geraet ([_nachEigenemGeraet]): ist nichts mehr
+    // ungelesen, soll auch keine Benachrichtigung mehr darauf zeigen.
+    if (ungelesen.remove(chatId) != null && ungelesen.isEmpty) {
+      unawaited(Benachrichtigungen.instanz.raeumeAuf());
+    }
     sterne = [for (final m in sterne) if (m.chatId != chatId) m];
     suchTreffer = [for (final m in suchTreffer) if (m.chatId != chatId) m];
     await _ladeVorschauen();
@@ -4347,6 +4356,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     }
     v.wartet = false;
     _versandLaeuft = true;
+    final geleert = _versandGeleert[v.chatId];
     var r = (gesendet: 0, unterschriftGesendet: false);
     var rest = v.dateien;
     try {
@@ -4377,6 +4387,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     } finally {
       _versandLaeuft = false;
     }
+    // Der Chat wurde geleert, waehrend es lief ([leereChat]).
+    if (_versandGeleert[v.chatId] != geleert) rest = const [];
     if (rest.isEmpty) {
       await v.gibFrei();
       notifyListeners();
@@ -4430,6 +4442,16 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         if (k.id != chatId) k
     ];
     _entfernteChats.add(chatId);
+    _gibVersandeHer(chatId);
+  }
+
+  /// Wie oft ein Chat geleert wurde: aendert sich das waehrend eines Versands,
+  /// kommt sein Rest nicht zurueck auf die Karte ([versende]).
+  final _versandGeleert = <String, int>{};
+
+  /// Was an [chatId] noch hinausgehen sollte, geht weg; was gerade hochlaedt,
+  /// bricht ab.
+  void _gibVersandeHer(String chatId) {
     final weg = [
       for (final v in offeneVersande)
         if (v.chatId == chatId) v

@@ -225,6 +225,34 @@ void main() {
     }
   });
 
+  test('CHAT LEEREN: WAS NOCH NICHT HINAUS IST, GEHT MIT, DIE ANDEREN BLEIBEN', () async {
+    final andere = (await kern.getContacts()).firstWhere((k) => k.id != an).id;
+    kern.wirft = const SocketException('weg');
+    await st.versende(versand([datei('plan.txt')]));
+    await st.hebeAuf(OffenerVersand(andere, [datei('fuer-andere.txt')]));
+    await st.leereChat(an);
+    expect(st.offeneVersande.single.chatId, andere,
+        reason: 'die Karte stand nach "auch noch nicht gesendete" weiter da');
+    expect(frei, 1);
+    // Danach geht es weiter wie vorher.
+    await st.versende(versand([datei('neu.txt')]));
+    expect(st.offeneVersande, hasLength(2));
+  });
+
+  test('CHAT LEEREN, WAEHREND ES HOCHLAEDT: ES BRICHT AB UND KOMMT NICHT ZURUECK', () async {
+    final lauf = st.versende(versand([datei('gross.txt', 4096)]));
+    await bis(() => st.fortschritt[st.schwebendeKennung] != null);
+    // Und eine zweite wartet dahinter.
+    await st.versende(versand([datei('danach.txt')]));
+    await st.leereChat(an);
+    final r = await lauf;
+    expect(r.gesendet, 0, reason: 'sie ging nach dem Leeren noch hinaus');
+    expect(r.offen, isFalse);
+    expect(st.offeneVersande, isEmpty);
+    expect(frei, 2);
+    expect(st.verlaufVon(an), isEmpty);
+  });
+
   test('IST DER KONTAKT WIEDER DA, WIRD AUCH WIEDER AUFGEHOBEN', () async {
     final vorher = [...st.kontakte];
     await st.entferneKontakt(an);

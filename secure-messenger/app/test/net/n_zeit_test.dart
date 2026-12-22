@@ -162,6 +162,26 @@ void main() {
     expect(await Nutzer.warteBis(() => bob.eingang.any((x) => x.id == m.id)), isTrue);
   });
 
+  test('CHAT LEEREN MIT GEPLANTEM: es geht nicht mehr hinaus, auch nicht nach dem Neustart', () async {
+    final (:alice, :bob, erste: _) = await paar();
+    final an = bob.core.myId;
+    final gleich = await alice.core.sendMessage(an, 'gleich',
+        um: DateTime.now().add(const Duration(seconds: 2)));
+    final spaeter = await alice.core.sendMessage(an, 'spaeter',
+        um: DateTime.now().add(const Duration(seconds: 4)));
+    await alice.core.leereChat(an);
+    expect(await alice.core.getGeplante(an), isEmpty);
+    await Future<void>.delayed(const Duration(seconds: 3));
+    await alice.neustart();
+    await alice.core.connect();
+    await Future<void>.delayed(const Duration(seconds: 3));
+    // Was danach geschrieben wird, kommt an — die Leitung stand also.
+    final m = await alice.core.sendMessage(an, 'danach');
+    expect(await Nutzer.warteBis(() => bob.eingang.any((x) => x.id == m.id)), isTrue);
+    expect(bob.eingang.where((x) => x.id == gleich.id || x.id == spaeter.id), isEmpty,
+        reason: 'eine geplante Nachricht ging nach dem Leeren hinaus');
+  });
+
   test('IN DEN NOTIZEN GILT DIE GRUNDEINSTELLUNG NICHT, eine eigene schon', () async {
     final (:alice, bob: _, erste: _) = await paar();
     final ich = await alice.core.oeffneNotizen();
