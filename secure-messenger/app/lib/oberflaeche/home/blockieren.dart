@@ -161,8 +161,11 @@ extension _Blockieren on _HomeState {
       return;
     }
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(t('blockieren.aufgehoben'))));
+    // STEHT DER CHAT NOCH DA (blockiert wurde auf einem anderen Geraet), waere
+    // "Der alte Chat kommt nicht zurueck" falsch.
+    final nochDa = st.kontakte.any((k) => k.id == adresse);
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+        content: Text(t(nochDa ? 'n_geraete.wiederFrei' : 'blockieren.aufgehoben'))));
   }
 
   /// "Ablehnen und blockieren" unter Annehmen/Ablehnen einer Anfrage.

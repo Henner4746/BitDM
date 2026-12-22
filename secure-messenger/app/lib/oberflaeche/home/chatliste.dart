@@ -54,7 +54,9 @@ extension _Chatliste on _HomeState {
             // Nur an einem Kontakt: eine Gruppe blockiert man nicht, man
             // verlaesst sie, und die Notizen sind man selbst.
             if (kontakt != null && !st.istNotizen(id))
-              eintrag(t('blockieren.knopf'), () => _blockiereMitRueckfrage(id)),
+              st.istBlockiert(id)
+                  ? eintrag(t('blockieren.aufheben'), () => unawaited(_hebeBlockierungAuf(id)))
+                  : eintrag(t('blockieren.knopf'), () => _blockiereMitRueckfrage(id)),
             const SizedBox(height: 6),
           ])),
         );

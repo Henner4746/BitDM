@@ -160,7 +160,7 @@ extension _Gruppen on _HomeState {
   Future<void> _legeVerteilerAnDialog({Iterable<String> vorauswahl = const []}) async {
     final name = TextEditingController();
     String? fehler;
-    final kandidaten = st.aktiveKontakte.where((k) => !st.istNotizen(k.id)).toList();
+    final kandidaten = st.schreibbareKontakte.where((k) => !st.istNotizen(k.id)).toList();
     final gewaehlt = <String>{
       for (final k in kandidaten)
         if (vorauswahl.contains(k.id)) k.id,
@@ -228,7 +228,7 @@ extension _Gruppen on _HomeState {
     final name = TextEditingController();
     final gewaehlt = <String>{};
     String? fehler;
-    final kandidaten = st.aktiveKontakte.where((k) => !st.istNotizen(k.id)).toList();
+    final kandidaten = st.schreibbareKontakte.where((k) => !st.istNotizen(k.id)).toList();
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -574,7 +574,7 @@ extension _Gruppen on _HomeState {
     final g = st.gruppeZu(gid);
     if (g == null) return;
     final gewaehlt = <String>{};
-    final kandidaten = st.aktiveKontakte
+    final kandidaten = st.schreibbareKontakte
         .where((k) => !st.istNotizen(k.id) && !g.mitglieder.contains(k.id))
         .toList();
     await showDialog<void>(

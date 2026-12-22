@@ -36,7 +36,7 @@ extension _Teilen on _HomeState {
   /// Notizen). Angeheftete jeweils zuerst, wie in der Chatliste.
   List<({String id, bool gruppe})> _teilenZiele() {
     final gruppen = st.gruppen.where((g) => g.aktiv).toList();
-    final kontakte = st.aktiveKontakte;
+    final kontakte = st.schreibbareKontakte;
     return [
       for (final g in gruppen.where((g) => g.angeheftet)) (id: g.id, gruppe: true),
       for (final k in kontakte.where((k) => k.angeheftet)) (id: k.id, gruppe: false),
