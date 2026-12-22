@@ -293,6 +293,12 @@ extension _Anhaenge on _HomeState {
       await st.dateien.gibFrei(gewaehlt.zettel);
       return;
     }
+    // ERST ZEIGEN, DANN SENDEN (datei_vorschau.dart).
+    if (!await _dateiVorschau(cid, gewaehlt, einmal: einmal) ||
+        !mounted || st.gesperrt) {
+      await st.dateien.gibFrei(gewaehlt.zettel);
+      return;
+    }
     _zeigeVersand();
     await st.versende(OffenerVersand(
       cid,

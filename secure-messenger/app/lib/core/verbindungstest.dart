@@ -174,6 +174,17 @@ class Verbindungstest {
     }
   }
 
+  /// Ob auf [p] ein SOCKS5-Proxy antwortet. Wirft nie. Fuer die Karte in der
+  /// Chatliste (oberflaeche/tor_hinweis.dart).
+  static Future<bool> torAntwortet(SocksZiel p) async {
+    try {
+      await _pruefeSocks(p);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Laeuft die Kette durch. Meldet jeden Schritt einzeln ueber [beiSchritt],
   /// damit die Oberflaeche mitwaechst, statt am Ende alles auf einmal zu
   /// zeigen.
