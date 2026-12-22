@@ -74,14 +74,20 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--lit); outline-offse
 .mark{display:flex; align-items:baseline; gap:10px; margin-right:auto; text-decoration:none}
 .mark-name{font-family:'Doto',monospace; font-weight:700; font-size:21px;
   letter-spacing:.04em; color:var(--ink); text-transform:uppercase}
-.back{color:var(--muted); text-decoration:none;
+.back{color:var(--muted); text-decoration:none; padding:12px 0;
   font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
   transition:color .18s}
 .back:hover{color:var(--lit)}
+.laden{padding:10px 13px; border:1px solid var(--unlit); border-radius:var(--r);
+  background:var(--unlit-deep); color:var(--lit-hi); text-decoration:none;
+  font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase}
+.laden:hover{background:#4d4482}
+/* Am Handy ist nur Platz fuer einen der beiden; zur Startseite fuehrt auch der Name. */
+@media (max-width:560px){.back{display:none} .bezel-in{gap:12px}}
 .toggle{display:flex; border:1px solid var(--line); border-radius:var(--r-pill);
   padding:2px; background:var(--panel-2)}
 .toggle button{appearance:none; border:0; background:transparent; cursor:pointer;
-  padding:5px 11px; border-radius:var(--r-pill); color:var(--muted);
+  padding:9px 12px; border-radius:var(--r-pill); color:var(--muted);
   font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
   transition:color .18s, background .18s}
 .toggle button:hover{color:var(--body)}
@@ -135,10 +141,9 @@ strong{color:var(--lit-hi); font-weight:600}
    verschiedenen Fluchten. Der Rahmen sitzt deshalb jetzt an .foot-grid, also
    INNERHALB des Randes, und beide liegen auf einer Linie. */
 footer.wrap{padding:0 var(--rail) 44px; margin:34px auto 0}
-/* Der Fuss dieser Seite ist nur ein Absatz, kein .foot-grid wie auf der
-   Startseite — die Linie gehoert deshalb HIER hin. Der erste Versuch
-   traf .foot-grid und liess sie damit ganz verschwinden. */
-footer.wrap > p{border-top:1px solid var(--line-soft); padding-top:34px}
+.fuss-links{display:flex; flex-wrap:wrap; gap:4px 22px; margin:0 0 14px;
+  border-top:1px solid var(--line-soft); padding-top:26px}
+.fuss-links a{padding:7px 0; color:var(--body); font-size:14px}
 footer p{margin:0; font-size:11.5px; line-height:1.7; color:var(--muted)}
 footer a{color:var(--muted)}
 
@@ -154,7 +159,10 @@ footer a{color:var(--muted)}
   <div class="bezel-in">
     <a class="mark" href="/"><span class="mark-name">BitDM</span></a>
     <a class="back" href="/">
-      <span class="de">← Zurück</span><span class="en">← Back</span>
+      <span class="de">← Startseite</span><span class="en">← Home</span>
+    </a>
+    <a class="laden" href="/#download">
+      <span class="de">Herunterladen</span><span class="en">Download</span>
     </a>
     <div class="toggle" role="group" aria-label="Sprache / Language">
       <button type="button" data-set-lang="de" aria-pressed="true">DE</button>
@@ -358,6 +366,13 @@ footer a{color:var(--muted)}
 </main>
 
 <footer class="wrap">
+  <div class="fuss-links">
+    <a href="/"><span class="de">Startseite</span><span class="en">Home</span></a>
+    <a href="/#download"><span class="de">Herunterladen</span><span class="en">Download</span></a>
+    <a href="/privacy.html"><span class="de">Datenschutz</span><span class="en">Privacy</span></a>
+    <a href="/privacy.html#impressum"><span class="de">Impressum</span><span class="en">Imprint</span></a>
+    <a href="/terms.html"><span class="de">Nutzungsregeln</span><span class="en">Rules of use</span></a>
+  </div>
   <p>
     <span class="de">BitDM ist quelloffen unter AGPL-3.0:
       <a href="https://github.com/Henner4746/BitDM" rel="noopener">Quellcode auf GitHub</a>,
@@ -367,7 +382,6 @@ footer a{color:var(--muted)}
       <a href="https://github.com/Henner4746/BitDM" rel="noopener">source on GitHub</a>,
       videos on <a href="https://www.youtube.com/@BitDM" rel="noopener">YouTube</a>.
       Google Play and the Google Play logo are trademarks of Google LLC.</span>
-    <span class="de"><a href="terms.html">Nutzungsregeln</a></span><span class="en"><a href="terms.html">Rules of use</a></span>
   </p>
 </footer>
 
