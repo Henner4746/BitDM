@@ -123,11 +123,18 @@ extension _Notfall on _HomeState {
         k != vorher.schwelle ||
         gewaehlt.length != vorher.vertraute.length ||
         !gewaehlt.containsAll(vorher.vertraute);
-    if (vorher.an && geaendert && !await frischBestaetigt(frage: t('wipeChangeAsk'))) {
+    // NICHTS GEAENDERT HEISST NICHTS SPEICHERN: sonst vergaesse "Sichern" ohne
+    // jede Anmeldung die Anfragen, die schon da sind.
+    if (vorher.an && !geaendert) return;
+    if (vorher.an && !await frischBestaetigt(frage: t('wipeChangeAsk'))) {
       return;
     }
+    // Ein laufender Countdown gehoert zur alten Einstellung und endet hier —
+    // siehe AppState.setzeFernloeschung. Das sagen, wie beim Abbrechen.
+    final lief = st.fernloeschung.faellig != null;
     await st.setzeFernloeschung(st.fernloeschung.copyWith(
         an: an, schwelle: k, vertraute: gewaehlt.toList(), anfragen: const {}));
+    if (lief && st.fernloeschung.faellig == null) _hinweis(t('wipeCancelled'));
   }
 
   /// Wie die Fernloeschung funktioniert — derselbe Text wie im Dialog zum

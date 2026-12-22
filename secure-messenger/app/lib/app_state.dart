@@ -1664,6 +1664,16 @@ class AppState extends ChangeNotifier {
     try {
       fernloeschung = await core.getFernloeschung();
       fernCodewortGesetzt = await core.hatFernCodewort();
+      if (!fernloeschung.an && fernloeschung.faellig != null) {
+        // ABGESCHALTET, ABER NOCH FAELLIG. Bis 2.2.0 liess das Abschalten den
+        // Countdown stehen (Nachttest vom 22.12.2026). Wer mittendrin
+        // aktualisiert, haette sonst doch noch alles verloren. Abschalten geht
+        // nur mit frischer Anmeldung — dieser Stand ist also gewollt.
+        await core.setzeFernloeschung(
+            fernloeschung.copyWith(anfragen: const {}, ohneFaellig: true));
+        fernloeschung = await core.getFernloeschung();
+        unawaited(Benachrichtigungen.instanz.nimmWarnungWeg());
+      }
     } on MessengerException {
       return;
     }
@@ -1700,10 +1710,42 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Speichert die Einstellung.
+  ///
+  /// ABSCHALTEN, ANDERE VERTRAUTE ODER EINE ANDERE SCHWELLE BRECHEN EINEN
+  /// LAUFENDEN COUNTDOWN AB, wie "Abbrechen". Bis 2.2.0 lief er weiter: wer
+  /// die Fernloeschung ausschaltete, dem wurde nach zehn Minuten trotzdem
+  /// alles geloescht (Nachttest vom 22.12.2026). Die Entscheidung faellt HIER
+  /// und nicht im Dialog, damit sie kein Aufrufer vergessen kann.
+  ///
+  /// Die Oberflaeche verlangt dafuer dieselbe frische Anmeldung wie fuers
+  /// Abbrechen (notfall.dart).
   Future<void> setzeFernloeschung(Fernloeschung f) async {
-    await core.setzeFernloeschung(f);
+    final vorher = fernloeschung;
+    final umgestellt = !f.an ||
+        f.schwelle != vorher.schwelle ||
+        !setEquals(f.vertraute.toSet(), vorher.vertraute.toSet());
+    final neu = umgestellt
+        ? f.copyWith(anfragen: const {}, ohneFaellig: true)
+        : f;
+    // Der Wecker zuerst: laeuft er waehrend des Speicherns ab, waere alles weg.
+    if (neu.faellig == null) _fernTakt?.cancel();
+    await core.setzeFernloeschung(neu);
     fernloeschung = await core.getFernloeschung();
+    if (fernloeschung.faellig == null) _beendeCountdown();
     notifyListeners();
+  }
+
+  void _beendeCountdown() {
+    if (fernFrist != null) {
+      unawaited(Benachrichtigungen.instanz.nimmWarnungWeg());
+    }
+    fernFrist = null;
+    _fernNachfrist = false;
+    if (_verbindeNachAbbruch) {
+      _verbindeNachAbbruch = false;
+      unawaited(core.connect());
+    }
   }
 
   /// Bricht einen laufenden Countdown ab und vergisst die Anfragen.
@@ -1711,17 +1753,8 @@ class AppState extends ChangeNotifier {
   /// Die Oberflaeche verlangt vorher eine frische Anmeldung (main.dart,
   /// `frischBestaetigt`) — sonst koennte jeder mit dem entsperrten Telefon
   /// die Loeschung aufhalten, die gerade wegen ihm laeuft.
-  Future<void> brichFernloeschungAb() async {
-    _fernTakt?.cancel();
-    unawaited(Benachrichtigungen.instanz.nimmWarnungWeg());
-    fernFrist = null;
-    _fernNachfrist = false;
-    await setzeFernloeschung(fernloeschung.copyWith(anfragen: const {}, ohneFaellig: true));
-    if (_verbindeNachAbbruch) {
-      _verbindeNachAbbruch = false;
-      unawaited(core.connect());
-    }
-  }
+  Future<void> brichFernloeschungAb() => setzeFernloeschung(
+      fernloeschung.copyWith(anfragen: const {}, ohneFaellig: true));
 
   Future<void> sendeLoeschanfrage(String contactId) => core.sendeLoeschanfrage(contactId);
 
