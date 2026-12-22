@@ -141,6 +141,7 @@ Alle mit Vorgabe; ueberschreiben per `Environment=` in der Unit
 | `BITDM_MEM_PRUNE_AT` | 50 000 | ab dieser Groesse wird zusaetzlich (max. 1x/s) aufgeraeumt; sonst alle 60 s |
 | `BITDM_WS_AUTH_TIMEOUT` | 10 | Sekunden fuer die Antwort auf die Challenge (frueher 30) |
 | `BITDM_WS_PREAUTH_MAX` | 1000 | gleichzeitig nicht angemeldete WebSockets; darueber Close 1013 |
+| `BITDM_WS_MAX` | 7500 | gleichzeitig angemeldete WebSockets; darueber bekommt nur der Neue eine Absage (`code: ueberlastet`, Close 1013). **Gehoert zu `MemoryMax`**, rund 15 je MiB |
 | `BITDM_FRAME_BURST` / `BITDM_FRAME_REFILL` | 1000 / 50 pro s | Rahmen je Verbindung, jede Art; darueber Close 4429 |
 | `BITDM_LIVE_BURST` / `BITDM_LIVE_REFILL` | 600 / 20 pro s | Live-Durchreichen an alte Clients (ohne Empfangsnachweis), je Absender |
 | `BITDM_BLOB_MAX` | 33 MiB | groesstes Stueck je Marke — **muss zu `bitdm-blob` passen** |
@@ -149,6 +150,7 @@ Alle mit Vorgabe; ueberschreiben per `Environment=` in der Unit
 | `BITDM_NEUE_ADRESSEN` | 100 | **neue** Adressen je Herkunft und Tag (IPv6 je /48); Erneuern und weitere Geraete zaehlen nicht (Audit SV-3) |
 | `BITDM_NEUE_ADRESSEN_ONION` | 500 | neue Adressen je Tag ueber den Onion-Dienst, fuer alle Tor-Nutzer zusammen |
 | `BITDM_NIE_VERBUNDEN_TTL` | 48 h | eine Adresse, die sich nach dem Registrieren nie per `/ws` angemeldet hat, wird danach geraeumt (sonst `BITDM_GERAET_TTL`, 30 Tage) |
+| `BITDM_GERAETELISTE_TTL` | 1 Jahr | so lange bleibt die Geraeteliste einer Adresse, die kein Geraet mehr hat; hat sich nie eines angemeldet, gilt `BITDM_NIE_VERBUNDEN_TTL` |
 | `BITDM_PUSH_PARALLEL` | 200 | Geraete, die gleichzeitig angestossen werden; je Geraet hoechstens ein Anstoss unterwegs plus einer fuer alles, was waehrenddessen kam (Audit SV-7). Darueber entfaellt der Anstoss, die Nachricht bleibt in der Warteschlange |
 | `BITDM_RELAY_NAMEN` | leer | Namen, unter denen die App diesen Relay erreicht, durch Kommas getrennt (z. B. `relay.bitdm.net,<onion>.onion`). Nur dafuer nimmt der Relay die Anmeldung mit Kontext an (Audit KR-2); leer = nur die alte Form. `install-relay.sh` traegt die Domain ein, die Onion-Adresse von Hand anhaengen. **Ohne Port** (`relay.bitdm.net`, nicht `relay.bitdm.net:443`): ungueltige Eintraege werden beim Start abgelehnt und mit `[!]` im Journal gemeldet, die angenommenen Namen stehen dort mit `[i] Relay-Namen` |
 | `BITDM_ANMELDUNG_PFLICHT` | aus | genau `1`: die alte Anmeldeform ohne Kontext (Apps bis 2.0.0) wird abgewiesen. **Erst einschalten, wenn keine solche App mehr unterwegs ist** |
@@ -163,10 +165,27 @@ zustellen kann, darf ein Einzelner umso weniger liegen haben, je voller das
 Geraet oder die Tabelle ist (`TOPF_STUFEN`): bis zur Haelfte seinen vollen
 Deckel, bis drei Viertel ein Zehntel, darueber ein Hundertstel.
 
-**`LimitNOFILE` hochsetzen.** Jede WebSocket ist ein Dateideskriptor. Mit dem
-Vorraum-Deckel (1000) plus den angemeldeten Verbindungen reichen die frueheren
-4096 nicht mehr sicher; am Deckel scheitert sonst `accept()` fuer alle, statt
-dass der Relay selbst ordentlich abweist. `install-relay.sh` setzt jetzt 16384.
+**Wie viele Verbindungen gehen** (gemessen am 22.12.2026). Vier Zahlen muessen
+zusammenpassen, die kleinste gewinnt:
+
+| Wo | Zahl | Am Deckel |
+|---|---|---|
+| Relay | `BITDM_WS_MAX` 7500 | der Neue bekommt eine Absage mit Wartezeit, sonst merkt es niemand |
+| Unit | `MemoryMax` 512M | rund 50 KB je Verbindung; bei etwa 10 000 beendet das System den Relay, nach fuenf Sekunden startet er, alle kommen zurueck, von vorn |
+| Unit | `LimitNOFILE` 16384 | `accept()` scheitert fuer alle |
+| nginx | `worker_connections` 16384 je Prozess, `worker_rlimit_nofile` 32768 | jede WebSocket zaehlt doppelt; die 768 aus dem Paket waren nach rund 380 Apps je Prozess voll, auch fuer die anderen Seiten |
+
+`install-relay.sh` setzt alle vier. Mehr Speicher heisst mehr Verbindungen:
+`BITDM_SPEICHER_MIB=1024 ./install-relay.sh …` rechnet alles um. `nginx.conf`
+wird nur angehoben, nie gesenkt; die alte liegt daneben als
+`nginx.conf.vor-bitdm`.
+
+**Absagen tragen einen Code** (seit 22.12.2026), im JSON neben `detail`, dazu
+`retry_after` in Sekunden, wo es eine Wartezeit gibt: `gebremst` (429),
+`neue_adressen` (429), `gesperrt` (423), `geraete_voll` (507), `relay_voll`
+(503), `ueberlastet` (503, bei `/ws` im `auth_result`). Der volle Relay
+antwortete bis dahin 507, und jede App bis 2.2.0 zeigte darauf „zu viele
+Geraete“.
 
 ## Adressen sperren (Meldungen, winget 2.12)
 
@@ -210,8 +229,9 @@ kommt sie innerhalb der 14 Tage doch an.
 diese Adresse. Eine neue Adresse kostet nichts, und Inhalte kann der Relay
 nicht lesen. Nicht gesperrt sind `GET /prekey/<Adresse>`, die Geraeteliste und
 Zwischenlager-Marken, die vor der Sperre ausgestellt wurden (bis 12 h gueltig).
-Die App wertet 423/4423 noch nicht aus: sie zeigt „Anmeldung abgelehnt“ und
-versucht es mit wachsendem Abstand weiter.
+Die App bis 2.2.0 wertet 423/4423 nicht aus: sie zeigt „keine Verbindung“ und
+versucht es mit wachsendem Abstand weiter. Neuere sagen, dass die Adresse auf
+diesem Relay gesperrt ist, und versuchen es nicht mehr von selbst.
 
 **Protokoll:** Ins Journal kommen nur die Anzahl der Adressen und die Nummern
 ungueltiger Zeilen, nie Adressen. Wer abgewiesen wurde und wann, wird nicht
