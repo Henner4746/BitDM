@@ -238,10 +238,13 @@ und `jni` als FFI-Plugin. Deren `linux/CMakeLists.txt` nachgelesen:
   nur gegen `flutter` und `PkgConfig::GTK`. Nichts Neues.
 
 Die Kette ist es wert, aufgeschrieben zu werden, weil sie ueberrascht: von den
-fuenf Plugins stammen **drei** aus etwas, das BitDM auf Linux gar nicht
-benutzt. `unifiedpush_linux` 1.0.0 haengt an `window_manager` und an
+fuenf Plugins kommen **drei** auch ueber etwas herein, das BitDM auf Linux gar
+nicht benutzt. `unifiedpush_linux` 1.0.0 haengt an `window_manager` und an
 `webpush_encryption`, dieses an `webcrypto`, und `window_manager` bringt
-`screen_retriever` mit. Ein Push-Weg, der auf Linux abgeschaltet ist, zieht auf
+`screen_retriever` mit. `window_manager` steht inzwischen auch selbst in
+`pubspec.yaml`: BitDM fragt es unter Linux, ob das Fenster den Fokus hat
+(`app/lib/core/fenster_fokus.dart`). Wer UnifiedPush einmal herausnimmt, muss es
+also behalten. Ein Push-Weg, der auf Linux abgeschaltet ist, zieht auf
 diese Weise BoringSSL in den Bau. Das ist kein Fehler, aber es erklaert die
 Bauzeit und den Assembler in der Liste oben.
 * **`jni` 1.0.0** ruft in `src/CMakeLists.txt:20` `find_package(JNI COMPONENTS JVM)`
