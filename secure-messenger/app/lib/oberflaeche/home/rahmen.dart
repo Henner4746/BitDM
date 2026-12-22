@@ -247,6 +247,22 @@ extension _Rahmen on _HomeState {
         ],
       );
 
+  /// Steht dieser Chat gerade rechts offen? Nur bei zwei Spalten — am Telefon
+  /// sieht man Liste und Chat nie zugleich.
+  bool _offenDaneben(String id) =>
+      _amSchreibtisch && screen == 'chat' && chat == id;
+
+  /// Der Streifen links an der Zeile des offenen Chats.
+  ///
+  /// Bis 2.2.0 sahen links alle Zeilen gleich aus: welcher Chat rechts offen
+  /// ist, stand nur in dessen Kopf. Gezeichnet wird VOR der Zeile
+  /// (`foregroundDecoration`) und nicht als Rand, damit nichts verrutscht,
+  /// wenn man weiterklickt.
+  BoxDecoration? _offenStreifen(String id) => _offenDaneben(id)
+      ? BoxDecoration(
+          border: Border(left: BorderSide(color: p.accent, width: 3)))
+      : null;
+
   /// Was rechts steht, haengt am gewaehlten Bildschirm.
   ///
   /// 'chats' heisst hier NICHT "die Liste nochmal", sondern "es ist nichts

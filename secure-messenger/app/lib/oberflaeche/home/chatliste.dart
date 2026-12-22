@@ -214,6 +214,17 @@ extension _Chatliste on _HomeState {
     return [...hier.where((c) => c.angeheftet), ...hier.where((c) => !c.angeheftet)];
   }
 
+  /// Alle Unterhaltungen von oben nach unten, so wie [chatsScreen] sie zeigt —
+  /// fuer den Wechsel mit Alt + Pfeil.
+  List<String> get _chatReihe => [
+        for (final oben in const [true, false]) ...[
+          for (final g in sichtbareGruppen)
+            if (g.angeheftet == oben && _passt(g.id, true)) g.id,
+          for (final k in sichtbareKontakte)
+            if (k.angeheftet == oben && _passt(k.id, false)) k.id,
+        ],
+      ];
+
   /// Suchfeld und Treffer. Ohne Suchtext steht hier nur das Feld.
   Widget suchFeld() => Container(
         margin: const EdgeInsets.fromLTRB(17, 8, 17, 4),
@@ -221,6 +232,7 @@ extension _Chatliste on _HomeState {
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
         child: TextField(
           controller: suchCtl,
+          focusNode: _suchFokus,
           enableIMEPersonalizedLearning: false,
           onChanged: st.suche,
           style: mono(size: 13, color: p.ink),
@@ -726,6 +738,7 @@ extension _Chatliste on _HomeState {
     return Semantics(
       container: true,
       button: true,
+      selected: _offenDaneben(id) ? true : null,
       label: _zeilenAnsage(
           _ansageName(id), zahl, last, time, marken),
       child: _Bedienbar(
@@ -739,7 +752,10 @@ extension _Chatliste on _HomeState {
       // Die Ansage steht oben in einem Satz; die Texte der Zeile wuerden
       // sie nur ein zweites Mal und in anderer Reihenfolge vorlesen.
       child: ExcludeSemantics(child: Container(
-        color: ueber || fokus ? p.wash : Colors.transparent,
+        color: ueber || fokus
+            ? p.wash
+            : (_offenDaneben(id) ? p.surf2 : Colors.transparent),
+        foregroundDecoration: _offenStreifen(id),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
         child: Row(children: [
           Identicon(id, 40, avp, 8),

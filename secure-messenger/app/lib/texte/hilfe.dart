@@ -172,8 +172,9 @@ const Map<String, Map<String, String>> texteHilfe = {
         'contact).',
     'hilfe.k5.taste': 'Esc',
     'hilfe.k5.was':
-        'One step back, or closes an open sheet. It does nothing while the 12 '
-        'words are shown, so you cannot lose them by accident.',
+        'Closes what is on top: a menu, a sheet, a picture or the reply line. '
+        'After that, one step back. It does nothing while the 12 words are '
+        'shown, so you cannot lose them by accident.',
     'hilfe.k6.taste': 'Tab',
     'hilfe.k6.was': 'Moves to the next button or field.',
   },
@@ -337,9 +338,9 @@ const Map<String, Map<String, String>> texteHilfe = {
         'hinzufügen).',
     'hilfe.k5.taste': 'Esc',
     'hilfe.k5.was':
-        'Einen Schritt zurück oder ein offenes Blatt schließen. Beim Anzeigen '
-        'der 12 Wörter tut sie nichts, damit du sie nicht aus Versehen '
-        'verlierst.',
+        'Schließt, was obenauf liegt: Menü, Blatt, Bild oder die Antwortzeile. '
+        'Danach geht es einen Schritt zurück. Beim Anzeigen der 12 Wörter tut '
+        'sie nichts, damit du sie nicht aus Versehen verlierst.',
     'hilfe.k6.taste': 'Tab',
     'hilfe.k6.was': 'Springt zum nächsten Knopf oder Feld.',
   },
@@ -365,4 +366,5 @@ const List<String> hilfeVersteckt = [
 ];
 
 /// Die Zeilen der Kuerzel-Uebersicht: `hilfe.k<n>.taste` und `.was`.
-const int hilfeKuerzelAnzahl = 6;
+/// Ab 7 stehen die Texte in n_dialoge.dart.
+const int hilfeKuerzelAnzahl = 9;

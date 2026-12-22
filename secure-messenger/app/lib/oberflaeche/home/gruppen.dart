@@ -24,6 +24,7 @@ extension _Gruppen on _HomeState {
     return Semantics(
       container: true,
       button: true,
+      selected: _offenDaneben(g.id) ? true : null,
       label: _zeilenAnsage(
           g.name,
           screen == 'chat' && chat == g.id ? 0 : st.ungelesenIn(g.id),
@@ -33,8 +34,10 @@ extension _Gruppen on _HomeState {
       child: InkWell(
       onTap: () => oeffneChat(g.id),
       onLongPress: () => unterhaltungMenue(g.id),
-      onSecondaryTap: () => unterhaltungMenue(g.id),
-      child: ExcludeSemantics(child: Padding(
+      onSecondaryTapUp: (d) => unterhaltungMenue(g.id, stelle: d.globalPosition),
+      child: ExcludeSemantics(child: Container(
+        color: _offenDaneben(g.id) ? p.surf2 : null,
+        foregroundDecoration: _offenStreifen(g.id),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
         child: Row(children: [
           Container(

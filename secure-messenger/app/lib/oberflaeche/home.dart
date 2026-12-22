@@ -403,6 +403,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   final suchCtl = TextEditingController();
 
+  /// Fuer Strg + F (home/tastatur.dart, [_zurSuche]).
+  final _suchFokus = FocusNode(debugLabel: 'Suche');
+
   final addCtl = TextEditingController();
 
   /// Nur fuer den sichtbaren Fokusrahmen der beiden mehrzeiligen Felder.
@@ -732,6 +735,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     phraseCtl.dispose();
     _phraseFokus.dispose();
     _addFokus.dispose();
+    _suchFokus.dispose();
     _tastenFokus.dispose();
     super.dispose();
   }
