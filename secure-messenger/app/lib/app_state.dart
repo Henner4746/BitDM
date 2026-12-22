@@ -5188,7 +5188,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (rest < Duration.zero) rest = Duration.zero;
     rest += const Duration(seconds: 1);
     final um = jetzt.add(rest);
-    if (_verfallTakt != null && !um.isBefore(_verfallUm)) return;
+    // UEBERFAELLIG heisst: der Rechner hat geschlafen, und der Zeitgeber
+    // schlief mit. Er klingelte sonst erst nach der ganzen alten Wartezeit.
+    final verschlafen = _verfallUm.isBefore(jetzt.subtract(const Duration(seconds: 2)));
+    if (_verfallTakt != null && !um.isBefore(_verfallUm) && !verschlafen) return;
     _verfallTakt?.cancel();
     _verfallUm = um;
     _verfallTakt = Timer(rest, () {

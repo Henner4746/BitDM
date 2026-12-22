@@ -406,8 +406,6 @@ extension _Befehle on _HomeState {
     _entsorgeNachDemSchliessen([frage, ...optionen, neues]);
   }
 
-  /// Eine Umfrage in der Blase: Frage, und je Antwort Anzahl und Balken.
-  /// Antippen waehlt oder nimmt die Wahl zurueck.
   /// Ob ich die Umfrage in [m] beenden kann: meine, und sie laeuft noch.
   bool _umfrageLaeuft(Message m) =>
       m.isMine &&
@@ -439,6 +437,8 @@ extension _Befehle on _HomeState {
     if (ja == true) await st.beendeUmfrage(cid, m.id);
   }
 
+  /// Eine Umfrage in der Blase: Frage, und je Antwort Anzahl und Balken.
+  /// Antippen waehlt oder nimmt die Wahl zurueck.
   Widget umfrageInhalt(String cid, Message m) {
     final u = Umfrage.lies(m.text);
     if (u == null) return const SizedBox.shrink();

@@ -9,13 +9,24 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/verlauf_hilfe.dart';
 
+/// Zaehlt mit, wie oft aufgeraeumt wurde.
+class _Zaehlkern extends VerlaufKern {
+  int aufgeraeumt = 0;
+
+  @override
+  Future<int> purgeExpiredMessages() {
+    aufgeraeumt++;
+    return super.purgeExpiredMessages();
+  }
+}
+
 void main() {
-  late VerlaufKern kern;
+  late _Zaehlkern kern;
   late AppState st;
 
   setUp(() {
     meldeFensterkanal();
-    kern = VerlaufKern();
+    kern = _Zaehlkern();
     st = AppState(kern)..funk = FunkAttrappe();
   });
   tearDown(() {
@@ -93,6 +104,7 @@ void main() {
       mit('mein', const Duration(minutes: 11, seconds: 50), eigene: true, frist: 3600),
       mit('wartet', const Duration(minutes: 2),
           eigene: true, status: MessageStatus.sending, frist: 604800),
+      mit('tage', const Duration(days: 3, hours: 2)),
       kern.baue('bleibt', id: 'ohne'),
     ]);
     await oeffnePartner(tester);
@@ -103,6 +115,7 @@ void main() {
     final griff = tester.ensureSemantics();
     expect(find.bySemanticsLabel(RegExp('Verschwindet in 5 Std.')), findsWidgets);
     expect(find.bySemanticsLabel(RegExp('Verschwindet 7 Tage nach dem Senden')), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp('Verschwindet in 3 Tagen')), findsWidgets);
     griff.dispose();
     await warte(tester, 2400);
   });
@@ -154,6 +167,25 @@ void main() {
     // SOFORT, ohne ein await dazwischen: das naechste Bild kommt sonst zuerst.
     expect(st.verlaufVon(kern.partner!).map((m) => m.id), ['bleibt', 'ungesendet']);
     expect(st.sterne, isEmpty);
+    await warte(tester, 2400);
+  });
+
+  testWidgets('HAT DER RECHNER GESCHLAFEN, wird gleich danach aufgeraeumt', (tester) async {
+    stelleGroesse(tester, const Size(411, 891));
+    await bisZumPartner(tester, st, kern);
+    final faellig = DateTime.now().add(const Duration(seconds: 1));
+    st.verfallsQuelle = () => faellig;
+    // Irgendeine Nachricht stellt den Wecker.
+    await st.senden(kern.partner!, 'eins');
+    final vorher = kern.aufgeraeumt;
+    // SCHLAFEN heisst: die Uhr geht weiter, die Zeitgeber nicht. Genau das ist
+    // hier echtes Warten ohne pump.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 4300)));
+    await st.senden(kern.partner!, 'zwei');
+    await tester.pump(const Duration(milliseconds: 1050));
+    expect(kern.aufgeraeumt, greaterThan(vorher),
+        reason: 'der Wecker sitzt die ganze alte Wartezeit noch einmal ab');
+    st.verfallsQuelle = () => null;
     await warte(tester, 2400);
   });
 
