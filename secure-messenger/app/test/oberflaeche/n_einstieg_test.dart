@@ -17,7 +17,9 @@ import 'package:bitdm/core/crypto/bip39.dart';
 import 'package:bitdm/core/einladung.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/id_finden.dart';
-import 'package:bitdm/core/messenger_core.dart' show AppPreferences, Contact;
+import 'package:bitdm/core/messenger_core.dart' show AppPreferences;
+import 'package:bitdm/core/models.dart' show Contact;
+import 'package:bitdm/core/net/geraeteliste.dart' show ListenStand;
 import 'package:bitdm/core/qr_bild.dart';
 import 'package:bitdm/core/wallet/wallet_ablage.dart';
 import 'package:bitdm/data.dart' show textFuer;
@@ -597,6 +599,79 @@ void main() {
     });
   });
 
+  testWidgets('NIEDRIGES FENSTER: welche Nummer nicht stimmte, steht im Bild',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      groesse(tester, const Size(700, 480));
+      await bisZuDenWoertern(tester);
+      final woerter = List.of(st.frischePhrase!);
+      await tippe(tester, find.text(txt('en', 'phraseDone').toUpperCase()));
+      await beantworteProbe(tester, woerter, falsch: true);
+      await tippe(tester, find.byKey(const ValueKey('probe-pruefen')));
+      final hinweis = find.textContaining("don't match");
+      expect(hinweis, findsOneWidget);
+      expect(tester.getRect(hinweis).top, greaterThanOrEqualTo(0),
+          reason: 'die Seite stand noch dort, wo der Knopf "Pruefen" war');
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('DIE ERINNERUNG ist auch bei doppelter Schrift ganz zu lesen',
+      (tester) async {
+    sprache(tester, 'de');
+    groesse(tester, const Size(360, 640), schrift: 2);
+    kern.simulateExistingIdentity = true;
+    await kern.setPreferences(const AppPreferences(woerterPruefen: true));
+    await starte(tester);
+    final text = find.textContaining('BitDM fragt nicht noch einmal');
+    expect(text, findsOneWidget);
+    final absatz = tester.renderObject<RenderParagraph>(
+        find.descendant(of: text, matching: find.byType(RichText)));
+    expect(absatz.size.height,
+        greaterThanOrEqualTo(absatz.getMaxIntrinsicHeight(absatz.size.width) - 1),
+        reason: 'die zweite Haelfte war abgeschnitten');
+    expect(find.byKey(const ValueKey('erinnerung-jetzt')).hitTestable(), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('ERST DAS GERAET, DANN DIE SICHERUNG: beide Karten zusammen '
+      'passen nicht auf ein kleines Telefon', (tester) async {
+    sprache(tester, 'de');
+    groesse(tester, const Size(360, 640));
+    kern.simulateExistingIdentity = true;
+    await kern.setPreferences(const AppPreferences(sicherungAngebot: true));
+    final us = _UnbekannterStand(kern)
+      ..updateBenachrichtigen = false
+      ..stand = ListenStand.beitrittNoetig;
+    addTearDown(us.dispose);
+    await starte(tester, mit: us);
+    final angebot = find.byKey(const ValueKey('sicherung-angebot'));
+    expect(find.byKey(const ValueKey('beitritts-karte')), findsOneWidget);
+    expect(angebot, findsNothing);
+    expect(tester.takeException(), isNull, reason: 'Ueberlauf');
+
+    // Warten, bis die Karte sagt, dass keine Antwort kommt.
+    us
+      ..stand = ListenStand.wartetAufBestaetigung
+      ..notifyListeners();
+    await warte(tester);
+    await tester.pump(const Duration(seconds: 21));
+    expect(find.byKey(const ValueKey('beitritt-stumm')), findsOneWidget);
+    expect(angebot, findsNothing);
+    expect(tester.takeException(), isNull, reason: 'Ueberlauf');
+
+    // Dabei: jetzt das Angebot.
+    us
+      ..stand = ListenStand.mitglied
+      ..notifyListeners();
+    await warte(tester);
+    expect(find.byKey(const ValueKey('beitritts-karte')), findsNothing);
+    expect(angebot, findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('OHNE SCANNER KEIN "SCANNE": Schritt 2 am PC', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     try {
@@ -644,6 +719,10 @@ class _UnbekannterStand extends AppState {
   _UnbekannterStand(super.core);
 
   bool unbekannt = false;
+  ListenStand? stand;
+
+  @override
+  ListenStand get geraeteStand => stand ?? super.geraeteStand;
 
   @override
   bool get wiederhergestelltUnbekannt => unbekannt;

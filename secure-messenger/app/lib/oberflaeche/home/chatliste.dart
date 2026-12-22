@@ -480,7 +480,12 @@ extension _Chatliste on _HomeState {
       if (st.wiederhergestelltUnbekannt) unbekannteWoerterKarte(),
       // NACH DEN ZWOELF WOERTERN gleich die Sicherung anbieten — aber nicht,
       // solange sie vertippt sein koennen: dann ginge sie ohnehin nicht auf.
-      if (st.sicherungAnbieten && !st.wiederhergestelltUnbekannt)
+      // Und erst, wenn dieses Geraet dazugehoert: beide Karten zusammen passen
+      // auf ein kleines Telefon nicht, und das Angebot uebersteht Neustarts.
+      if (st.sicherungAnbieten &&
+          !st.wiederhergestelltUnbekannt &&
+          st.geraeteStand != ListenStand.beitrittNoetig &&
+          st.geraeteStand != ListenStand.wartetAufBestaetigung)
         sicherungAngebotKarte(),
       // EINMAL NACH EINER WOCHE OHNE SICHERUNG (abschaltbar).
       if (st.sicherungErinnerungFaellig) sicherungErinnerungKarte(),
