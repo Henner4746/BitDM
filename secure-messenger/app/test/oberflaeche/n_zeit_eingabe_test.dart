@@ -2,6 +2,8 @@
 // Verteilerliste) und das Schreiben an eine Verteilerliste
 // (Testlauf t05 Fund 3, 5, 8, 9, 12, 13; t08 Fund 9 bis 11; 22.12.2026).
 
+import 'dart:async';
+
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:flutter/material.dart' hide ConnectionState;
@@ -222,6 +224,25 @@ void main() {
       await warte(tester, 2400);
     });
 
+    testWidgets('ZWEIMAL AUF SENDEN GETIPPT ist eine Umfrage', (tester) async {
+      await auf(tester);
+      await oeffnePartner(tester);
+      await sende(tester, '/poll');
+      await tester.enterText(felder().at(0), 'Wann?');
+      await tester.enterText(felder().at(1), 'Heute');
+      await tester.enterText(felder().at(2), 'Morgen');
+      kern.halt = Completer();
+      await tester.tap(tun);
+      await tester.pump();
+      await tester.tap(tun, warnIfMissed: false);
+      await tester.pump();
+      kern.halt!.complete();
+      await warte(tester, 600);
+      expect(kern.umfragen, ['Wann?']);
+      expect(dialog, findsNothing);
+      await warte(tester, 2400);
+    });
+
     for (final (groesse, schrift, sprache) in [
       (const Size(320, 480), 1.0, 'de'),
       (const Size(360, 640), 2.0, 'de'),
@@ -308,6 +329,23 @@ void main() {
       await tippe(tester, 'Senden');
       expect(kern.gesendet, [(ids.last, 'Grillen am Samstag')]);
       expect(text, findsNothing);
+      await warte(tester, 2400);
+    });
+
+    testWidgets('WAEHREND ES SENDET, nimmt das Feld nichts Neues an', (tester) async {
+      await mitListe(tester);
+      kern.scheitertBei.add(ids.last);
+      await oeffneListe(tester);
+      await tester.enterText(text, 'Grillen am Samstag');
+      await tester.pump();
+      kern.halt = Completer();
+      await tippe(tester, 'Senden');
+      expect(tester.widget<TextField>(text).readOnly, isTrue,
+          reason: 'der neue Text ginge danach nur an die Gescheiterten');
+      kern.halt!.complete();
+      await warte(tester, 600);
+      expect(zeileMit('Nicht gesendet an:'), findsOneWidget);
+      expect(tester.widget<TextField>(text).readOnly, isFalse);
       await warte(tester, 2400);
     });
 

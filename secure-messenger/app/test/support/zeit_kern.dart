@@ -1,6 +1,8 @@
 // zeit_kern.dart — der Verlaufskern, der auch planen, verschieben, leeren und
 // zurueckholen kann (Paket "zeit", Dezember 2026).
 
+import 'dart:async';
+
 import 'package:bitdm/core/messenger_core.dart';
 
 import 'verlauf_hilfe.dart';
@@ -12,6 +14,20 @@ class ZeitKern extends VerlaufKern {
   /// Was hinausging: an wen, welcher Text.
   final List<(String, String)> gesendet = [];
 
+  /// Haelt das Senden an, bis der Test es weiterlaufen laesst.
+  Completer<void>? halt;
+
+  /// Die Fragen der verschickten Umfragen.
+  final List<String> umfragen = [];
+
+  @override
+  Future<Message> sendeUmfrage(String contactId, Umfrage umfrage,
+      {String? antwortAuf}) async {
+    umfragen.add(umfrage.frage);
+    await halt?.future;
+    return super.sendeUmfrage(contactId, umfrage, antwortAuf: antwortAuf);
+  }
+
   int _stelleVon(String id) => verlauf.indexWhere((m) => m.id == id);
 
   @override
@@ -20,6 +36,7 @@ class ZeitKern extends VerlaufKern {
       DateTime? um,
       bool geheim = false,
       bool weitergeleitet = false}) async {
+    await halt?.future;
     if (scheitertBei.contains(contactId)) throw const NotInitializedException();
     final Message m;
     if (um != null && contactId == partner) {
