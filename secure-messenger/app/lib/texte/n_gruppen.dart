@@ -32,6 +32,7 @@ const Map<String, Map<String, String>> texteNGruppen = {
     'n_gruppen.zumChat': 'Open chat',
     'n_gruppen.anfrageGesendet': 'Request sent.',
     'n_gruppen.anfrageWartet': 'Saved. The request goes out as soon as there is a connection.',
+    'n_gruppen.anfrageNurNah': 'Saved, but not sent: with “Nearby only” on, no request goes out. It goes by itself once you switch that off.',
     'n_gruppen.jetztKontakt': 'Now in your contacts.',
     'n_gruppen.blockTitel': 'Block this person?',
 
@@ -108,6 +109,7 @@ const Map<String, Map<String, String>> texteNGruppen = {
     'n_gruppen.zumChat': 'Chat öffnen',
     'n_gruppen.anfrageGesendet': 'Anfrage gesendet.',
     'n_gruppen.anfrageWartet': 'Gespeichert. Die Anfrage geht hinaus, sobald eine Verbindung da ist.',
+    'n_gruppen.anfrageNurNah': 'Gespeichert, aber nicht gesendet: Mit „Nur in der Nähe“ geht keine Anfrage hinaus. Sie geht von selbst, sobald du den Schalter ausschaltest.',
     'n_gruppen.jetztKontakt': 'Steht jetzt in deinen Kontakten.',
     'n_gruppen.blockTitel': 'Diese Person blockieren?',
 
