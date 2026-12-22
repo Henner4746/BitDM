@@ -1089,21 +1089,42 @@ extension _Identitaet on _HomeState {
         // Kameras nicht; ZXing kehrt nicht von sich aus um. Der Code hier soll
         // aber von JEDER App gelesen werden koennen, nicht nur von BitDM.
         // Deshalb bricht diese eine Flaeche mit dem dunklen Thema.
-        Center(
-          child: Container(
+        //
+        // ZWEI INHALTE, EIN BILD. Der Scanner der Fassungen 2.0.0 bis 2.2.0
+        // nimmt nur die nackte ID an und sucht bei einem Link endlos weiter;
+        // eine Kamera-App dagegen kann mit der nackten ID nichts anfangen und
+        // braucht den Link. Vorgabe bleibt deshalb die ID, und der Link kommt
+        // auf Wunsch: fuer den Freund, der BitDM noch nicht hat. Nach dem
+        // Verlassen der Seite gilt wieder die Vorgabe ([_Umschalter]).
+        _Umschalter(bau: (alsLink, stelle) => Column(children: [
+          Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
                 color: const Color(0xFFF2F2F2),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: p.line)),
             child: QrBild(
-              st.meineAdresse,
+              alsLink ? einladungsLink(st.meineAdresse) : st.meineAdresse,
               vordergrund: const Color(0xFF0B0B10),
               hintergrund: const Color(0xFFF2F2F2),
               kante: 220,
             ),
           ),
-        ),
+          const SizedBox(height: 10),
+          segmented(
+            const ['id', 'link'],
+            [t('n_einstieg.qrBitdm'), t('n_einstieg.qrKamera')],
+            alsLink ? 'link' : 'id',
+            (v) => stelle(v == 'link'),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: Text(
+                t(alsLink ? 'n_einstieg.qrKameraText' : 'n_einstieg.qrBitdmText'),
+                style: mono(size: 11, color: p.dim, height: 1.5)),
+          ),
+        ])),
         const SizedBox(height: 16),
 
         // EINE BESCHRIFTUNG FUER DIE GANZE ADRESSE, nicht vierzehn.
@@ -1245,4 +1266,24 @@ class _ScrollMitLeisteState extends State<_ScrollMitLeiste> {
         thumbColor: widget.farbe,
         child: SingleChildScrollView(controller: _lauf, child: widget.child),
       );
+}
+
+/// Haelt eine Wahl zwischen zwei Ansichten, SOLANGE SIE DASTEHT. Verlaesst man
+/// den Bildschirm, gilt wieder die Vorgabe (false) — ein Feld in _HomeState
+/// muesste dafuer an jedem Weg hinaus zurueckgesetzt werden.
+class _Umschalter extends StatefulWidget {
+  const _Umschalter({required this.bau});
+
+  final Widget Function(bool an, ValueChanged<bool> stelle) bau;
+
+  @override
+  State<_Umschalter> createState() => _UmschalterState();
+}
+
+class _UmschalterState extends State<_Umschalter> {
+  bool _an = false;
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.bau(_an, (an) => setState(() => _an = an));
 }
