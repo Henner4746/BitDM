@@ -675,6 +675,11 @@ extension _Gruppen on _HomeState {
     if (g == null) return;
     final haben = await st.zugestelltAn(gid, m.id);
     if (!mounted) return;
+    // Nach zwei Wochen hat der Server sie weggeworfen: wer sie bis dahin nicht
+    // hat, bekommt sie nicht mehr von selbst ([Message.nichtAngekommen]).
+    final zuSpaet = m.nichtAngekommen(DateTime.now());
+    final fehlt = g.mitglieder
+        .any((x) => x != st.meineAdresse && !haben.contains(x));
     showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -696,11 +701,23 @@ extension _Gruppen on _HomeState {
                     Text(kontaktTitel(mitglied), maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: mono(size: 12.5, color: p.ink)),
                     ...kurzIdUnterName(mitglied, size: 10),
+                    if (zuSpaet && !haben.contains(mitglied))
+                      Text(t('relay.nichtDa'),
+                          style: mono(size: 10.5, color: p.muted, height: 1.4)),
                   ])),
-                  Text(haben.contains(mitglied) ? '✓✓' : '✓',
+                  Text(haben.contains(mitglied) ? '✓✓' : zuSpaet ? '!' : '✓',
                       style: TextStyle(fontSize: 12, color: haben.contains(mitglied) ? p.accLight : p.dim)),
                 ]),
               ),
+            // Nur an die, die sie nicht haben. Kein Anhang: der ginge neu an
+            // alle, auch an die, die ihn laengst haben.
+            if (zuSpaet && fehlt && m.kind != MessageKind.anhang && _kannSchreiben(gid)) ...[
+              const SizedBox(height: 10),
+              outlineBtn(t('relay.nochmal'), () {
+                Navigator.of(ctx).pop();
+                unawaited(st.nochmalSenden(gid, m));
+              }, padding: const EdgeInsets.all(10)),
+            ],
           ]),
         ),
       ),

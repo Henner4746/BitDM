@@ -737,13 +737,53 @@ class ChatRepository {
   /// schreiben.
   ///
   /// NUR VORWAERTS. Die Spalte faellt nie auf 0 zurueck; was einmal beim Relay
-  /// war, war es.
+  /// war, war es. Einzige Ausnahme: [setzeNochmal].
+  ///
+  /// SEIT 22.12.2026 STEHT DIE ZEIT DARIN statt einer 1 (Millisekunden). Der
+  /// Relay hebt eine Nachricht vierzehn Tage auf, und nur mit diesem Zeitpunkt
+  /// laesst sich danach sagen, dass sie nicht ankam
+  /// ([Message.nichtAngekommen]). Aeltere Fassungen lesen "ungleich 0", fuer
+  /// sie bleibt es ein Vermerk; dafuer braucht es keine neue Spalte.
   void merkeBeimRelay(String chatId, String senderId, String messageId) {
     db.transaction((raw) => raw.execute(
-        'UPDATE messages SET schon_beim_relay = 1 '
-        'WHERE chat_id=? AND sender_id=? AND id=?',
-        [chatId, senderId, messageId]));
+        'UPDATE messages SET schon_beim_relay = ? '
+        'WHERE chat_id=? AND sender_id=? AND id=?', [
+          DateTime.now().toUtc().millisecondsSinceEpoch,
+          chatId,
+          senderId,
+          messageId
+        ]));
   }
+
+  /// Macht aus jedem Zeitpunkt wieder den blossen Vermerk (1): sie WAREN beim
+  /// Relay, aber ob sie ankamen, laesst sich nicht mehr sagen
+  /// (RealMessengerCore `_pruefeEigeneFunkstille`).
+  void vergissRelayZeiten() => db.transaction((raw) => raw.execute(
+      'UPDATE messages SET schon_beim_relay = 1 WHERE schon_beim_relay > 1'));
+
+  /// Stellt eine eigene Nachricht, die nie ankam, zurueck auf "wird gesendet":
+  /// der Nachversand nimmt sie wieder mit. Rueckgabe: ob sie noch auf
+  /// "gesendet" stand.
+  ///
+  /// MIT DERSELBEN KENNUNG: kam sie doch an und nur die Quittung ging
+  /// verloren, erkennt der Empfaenger die Wiederholung, zeigt sie nicht
+  /// zweimal und quittiert noch einmal. BEIDE WEGE SIND WIEDER OFFEN — was vor
+  /// zwei Wochen beim Relay lag, hat er laengst weggeworfen.
+  bool setzeNochmal(String chatId, String senderId, String messageId) =>
+      db.transaction((raw) {
+        raw.execute(
+            'UPDATE messages SET status = ?, schon_beim_relay = 0, '
+            'schon_in_der_naehe = 0, ueber_naehe = 0 '
+            'WHERE chat_id=? AND sender_id=? AND id=? AND is_mine = 1 '
+            'AND widerrufen = 0 AND status = ?', [
+          MessageStatus.sending.index,
+          chatId,
+          senderId,
+          messageId,
+          MessageStatus.sent.index,
+        ]);
+        return raw.updatedRows > 0;
+      });
 
   /// Dasselbe fuer den anderen Weg — siehe [merkeBeimRelay].
   void merkeInDerNaehe(String chatId, String senderId, String messageId) {
@@ -1888,6 +1928,11 @@ class ChatRepository {
         ueberNaehe: (r['ueber_naehe'] as int) != 0,
         schonInDerNaehe: (r['schon_in_der_naehe'] as int) != 0,
         schonBeimRelay: (r['schon_beim_relay'] as int) != 0,
+        // 1 ist der alte Vermerk ohne Zeit (siehe [merkeBeimRelay]).
+        beimRelaySeit: (r['schon_beim_relay'] as int) > 1
+            ? DateTime.fromMillisecondsSinceEpoch(r['schon_beim_relay'] as int,
+                isUtc: true)
+            : null,
         antwortAuf: r['antwort_auf'] as String?,
         bearbeitet: (r['bearbeitet_zahl'] as int) > 0,
         widerrufen: (r['widerrufen'] as int) != 0,

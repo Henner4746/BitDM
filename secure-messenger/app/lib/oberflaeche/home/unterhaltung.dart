@@ -855,6 +855,7 @@ extension _Unterhaltung on _HomeState {
     if (f == 'anhangKeineApp') return t('attachNoApp');
     if (f == 'anhangUnlesbar') return t('attachUnreadable');
     if (f == 'anhangFehlt') return t('attachMissing');
+    if (f == 'relay.anhangFehlt' || f == 'relay.lagerFehlt') return t(f);
     if (f == 'nurNahbereich') return t('nearOnlyNoAttach');
     if (f.startsWith('anhangZuGross:')) return t('attachTooBig');
     if (f == 'metaNichtEntfernt') return t('metaNotRemoved');

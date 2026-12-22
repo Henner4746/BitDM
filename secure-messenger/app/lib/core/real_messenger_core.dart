@@ -932,6 +932,7 @@ class RealMessengerCore implements MessengerCore {
     _signalRepo = signalRepo;
     _store = store;
     _chats = ChatRepository(db, signalRepo);
+    _pruefeEigeneFunkstille(db);
 
     // DIE GERAETEKENNUNG, SOWEIT SIE SCHON FESTSTEHT.
     //
@@ -1187,8 +1188,38 @@ class RealMessengerCore implements MessengerCore {
 
   void _setzeVerbindung(ConnectionState s) {
     if (_conn == s) return;
+    if (_conn == ConnectionState.online || s == ConnectionState.online) {
+      _merkeZuletztOnline();
+    }
     _conn = s;
     if (!_connCtl.isClosed) _connCtl.add(s);
+  }
+
+  /// Wann dieses Geraet zuletzt mit dem Relay sprach — gebraucht von
+  /// [_pruefeEigeneFunkstille], sonst von niemandem.
+  void _merkeZuletztOnline() {
+    try {
+      _setzeMeta('relay_zuletzt_online',
+          '${DateTime.now().toUtc().millisecondsSinceEpoch}');
+    } catch (_) {
+      // Ein Vermerk weniger; daran darf keine Verbindung scheitern.
+    }
+  }
+
+  /// WER SELBST ZWEI WOCHEN WEG WAR, WEISS ES NICHT. Auch eine Quittung hebt
+  /// der Relay nur vierzehn Tage auf: in einer so langen Pause kann sie dort
+  /// verfallen sein, obwohl die Nachricht laengst ankam. Dann bleibt es bei
+  /// "gesendet", statt "nicht angekommen" zu behaupten
+  /// ([Message.nichtAngekommen]).
+  ///
+  /// BEIM OEFFNEN UND NICHT BEIM VERBINDEN: da ist noch kein Verlauf geladen.
+  void _pruefeEigeneFunkstille(EncryptedDatabase db) {
+    final ms = int.tryParse(db.meta('relay_zuletzt_online') ?? '');
+    if (ms == null) return;
+    final zuletzt = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+    if (DateTime.now().toUtc().difference(zuletzt) > Message.relayHebtAuf) {
+      _chats?.vergissRelayZeiten();
+    }
   }
 
   @override
@@ -5747,8 +5778,8 @@ class RealMessengerCore implements MessengerCore {
         // hinaus traegt: die Wegwahl lebt nur einen Versand lang, der naechste
         // Anlauf baut eine frische und waehlte ohne ihn wieder frei.
         //
-        // Nur bei einer liegengebliebenen: bei einer, die draussen ist, liest
-        // ihn nie jemand — `unversandt()` sieht nur, was auf "sending" steht.
+        // Bei einer, die draussen ist, steht er weiter unten — dort zaehlt
+        // nicht der Weg, sondern der Zeitpunkt.
         if (eigeneNachricht != null && bescheid.beimRelay && !schonBeimRelay) {
           _chats?.merkeBeimRelay(an, myId, eigeneNachricht);
         }
@@ -5775,6 +5806,10 @@ class RealMessengerCore implements MessengerCore {
         // aus der Liste.
         _chats!.setzeStatus(an, myId, eigeneNachricht, MessageStatus.sent,
             ueberNaehe: bescheid.weg == Weg.naehe);
+        // AB JETZT LAEUFT DIE FRIST BEIM RELAY ([Message.nichtAngekommen]).
+        if (bescheid.weg == Weg.relay) {
+          _chats!.merkeBeimRelay(an, myId, eigeneNachricht);
+        }
         // DEN STAND AUS DER ABLAGE MELDEN, nicht blind "gesendet": die
         // Ablage geht nur vorwaerts, und bei einem Nachtrag kann die
         // Quittung laengst da sein.
@@ -5800,6 +5835,24 @@ class RealMessengerCore implements MessengerCore {
     } catch (_) {
       if (!vorlaeufig) _bleibtLiegen(an, eigeneNachricht);
     }
+  }
+
+  /// Schickt eine eigene Nachricht noch einmal, die nie ankam
+  /// ([Message.nichtAngekommen]). Rueckgabe: ob sie jetzt wieder unterwegs ist.
+  ///
+  /// KEINE ANHAENGE: deren Stuecke hat das Lager nach denselben vierzehn Tagen
+  /// geloescht, die Anleitung ginge ins Leere. Sie gehen neu hinaus (app_state
+  /// `nochmalSenden`). In einer Gruppe bekommt sie nur, wer sie nicht schon
+  /// quittiert hat ([_sendeAnGruppe]).
+  Future<bool> sendeNochmal(String chat, String messageId) async {
+    final chats = _chats;
+    if (chats == null) return false;
+    final m = chats.nachricht(chat, myId, messageId);
+    if (m == null || m.kind == MessageKind.anhang) return false;
+    if (!chats.setzeNochmal(chat, myId, messageId)) return false;
+    _bleibtLiegen(chat, messageId);
+    _stosseNachversandAn();
+    return true;
   }
 
   /// Nichts ging raus — die Nachricht bleibt liegen.

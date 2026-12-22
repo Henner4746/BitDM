@@ -2549,6 +2549,38 @@ class AppState extends ChangeNotifier {
       verlaufVon(chatId).where((m) => m.angeheftetAm != null).toList()
         ..sort((a, b) => b.angeheftetAm!.compareTo(a.angeheftetAm!));
 
+  /// "Noch einmal senden" an einer Nachricht, die nie ankam
+  /// ([Message.nichtAngekommen]).
+  ///
+  /// EIN ANHANG GEHT NEU HINAUS, mit neuer Kennung: seine Stuecke hat das
+  /// Lager nach denselben vierzehn Tagen geloescht. Die alte Blase
+  /// verschwindet erst, wenn die neue da ist — sonst staende das Bild zweimal
+  /// da, oder bei einem Fehler gar nicht mehr.
+  Future<void> nochmalSenden(String chatId, Message m) async {
+    if (m.kind != MessageKind.anhang) {
+      await _versuche(() async => _echt?.sendeNochmal(chatId, m.id));
+      return;
+    }
+    final a = anhangZu(chatId, m.id);
+    // Einmal-Ansichten und grosse Dateien behaelt die App nicht.
+    if (a == null || a.pfad == null) {
+      setzeFehler('relay.anhangFehlt');
+      return;
+    }
+    final klar = await anhangAlsDatei(chatId, m.id);
+    if (klar == null) return;
+    final vorher = {for (final x in verlaufVon(chatId)) x.id};
+    try {
+      await anhangSenden(chatId, klar,
+          name: a.name, groesse: a.groesse, weitergeleitet: m.weitergeleitet);
+    } finally {
+      await gibAnhangFrei(klar);
+    }
+    if (verlaufVon(chatId).any((x) => x.isMine && !vorher.contains(x.id))) {
+      await loescheFuerMich(chatId, m.id);
+    }
+  }
+
   Future<void> loescheFuerMich(String chatId, String messageId) =>
       _versuche(() => core.loescheFuerMich(chatId, messageId));
 

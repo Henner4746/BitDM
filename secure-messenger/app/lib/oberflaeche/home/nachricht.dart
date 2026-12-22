@@ -355,6 +355,9 @@ extension _Nachricht on _HomeState {
   Widget msgBubble(String cid, Message m, int i) {
     final me = m.isMine;
     final time = zeitVon(m.timestamp);
+    // In einer Gruppe steht es je Mitglied hinter den Haken (_zeigeZustellung).
+    final nichtDa =
+        !Gruppe.istGruppenId(cid) && m.nichtAngekommen(DateTime.now());
     // Sprachnachrichten gibt es in Fassung 1 noch nicht — der Entwurf zeigte
     // sie, der Kern kennt nur Text. Lieber nichts anzeigen, als etwas
     // vorzutaeuschen — die Darstellung dafuer steht in der Versionsgeschichte
@@ -517,7 +520,7 @@ extension _Nachricht on _HomeState {
                   // gelesen. Solange sie noch beim Absender liegt, eine Uhr.
                   // In einer Gruppe antippbar (gruppen.dart, tippbareHaken).
                   tippbareHaken(cid, m, Text(
-                    switch (m.status) {
+                    nichtDa ? '!' : switch (m.status) {
                       MessageStatus.sending => '◷',
                       MessageStatus.sent => '✓',
                       MessageStatus.delivered => '✓✓',
@@ -532,6 +535,27 @@ extension _Nachricht on _HomeState {
                   )),
                 ],
               ]),
+              // NIE ABGEHOLT, und der Server hat sie nach zwei Wochen
+              // weggeworfen: das steht hier, statt fuer immer "gesendet".
+              if (nichtDa) ...[
+                const SizedBox(height: 4),
+                Text(t('relay.nichtDa'),
+                    key: ValueKey('nicht-da-${m.id}'),
+                    textAlign: TextAlign.end,
+                    style: mono(size: 10.5, color: p.ink, height: 1.4)),
+                if (_kannSchreiben(cid) && !st.istBlockiert(cid)) ...[
+                  const SizedBox(height: 5),
+                  outlineBtn(
+                      t('relay.nochmal'),
+                      st.schwebendeKennung != null
+                          ? null
+                          : () => unawaited(st.nochmalSenden(cid, m)),
+                      accent: false,
+                      fontSize: 10.5,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8)),
+                ],
+              ],
             ]),
           ),
           ),
