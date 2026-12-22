@@ -247,6 +247,31 @@ void main() {
     });
   });
 
+  test('NACH EINEM NEUSTART mit dem Passwort offen: es laesst sich ersetzen, '
+      'und der Platzhalter zaehlt nicht als zweites', () async {
+    await vorbereitet(() => st.fuegePasswortHinzu(altesPw));
+    expect(await st.entsperreMitPasswort(altesPw), isTrue);
+    expect(st.sichtbareFaktoren, hasLength(1),
+        reason: 'der Platzhalter steht als Faktor da');
+    await st.bestaetigeMitPasswort(altesPw);
+    await st.ersetzePasswort(neuesPw);
+    expect(st.sichtbareFaktoren, hasLength(1));
+    await st.sperreWieder();
+    expect(await st.entsperreMitPasswort(neuesPw), isTrue);
+  });
+
+  test('"NIE" UND DIE FRIST GELTEN AUCH NACH EINEM NEUSTART, sobald entsperrt '
+      'ist', () async {
+    await vorbereitet(() async {
+      await st.fuegePasswortHinzu(altesPw);
+      await st.setzeSperrfrist(-1);
+    });
+    expect(st.sperrfristAlsZahl, 0, reason: 'zu ist sie noch nicht geprueft');
+    await st.entsperreMitPasswort(altesPw);
+    expect(st.sperrfristAlsZahl, -1,
+        reason: 'die App sperrte beim ersten Weglegen, und der Empfang endete');
+  });
+
   group('Die Fachdatei ist beschaedigt', () {
     test('ES GAB GAR KEINE SPERRE: dann oeffnet die App wie immer', () async {
       // Die Datei gibt es auch ohne Faktor — sie haelt den Empfangstakt. Die

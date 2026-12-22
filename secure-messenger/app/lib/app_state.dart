@@ -571,6 +571,14 @@ class AppState extends ChangeNotifier {
     _amFaktor = true;
     try {
       await t.entsperreMit(faktor);
+      // NOCH EINMAL LESEN. Zu gibt der Tresor "nie sperren" als "sofort" aus
+      // und zeigt den Platzhalter wie ein Passwort; erst offen kennt er beide.
+      // Bis 22.12.2026 blieb es nach einem Neustart bei "sofort" — die App
+      // sperrte beim ersten Weglegen, und der Empfang endete, obwohl "nie"
+      // eingestellt war. Und mit dem Platzhalter in der Liste scheiterte
+      // [ersetzePasswort] an einem Fach, das es gar nicht mehr gab. VOR
+      // [_faktorFertig]: das rechnet schon mit der Frist.
+      await _ladeFaktoren();
     } on FachschluesselUngueltig {
       ungueltigeFaktoren.add(faktor.kind);
       rethrow;
