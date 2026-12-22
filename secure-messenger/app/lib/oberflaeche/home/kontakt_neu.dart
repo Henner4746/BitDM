@@ -18,25 +18,27 @@ extension _KontaktNeu on _HomeState {
           hinweis: t('scanHint'),
           keineKamera: t('scanNoCamera'),
           abbrechen: t('cancel'),
-          // BEIDE STELLEN MUESSEN NORMALISIEREN, und beide auf dieselbe Art.
+          keinZugriff: t('n_einladen.scanKeinZugriff'),
+          stattdessen: t('n_einladen.scanStattdessen'),
+          fremderCode: t('n_einladen.scanFremderCode'),
+          // EINE ROHE ID ODER EIN EINLADUNGSLINK ([findeId]), und an beiden
+          // Stellen dieselbe Funktion.
           //
-          // Hier stand `RegExp(r'[s-]')` — eine Zeichenklasse aus 's' und '-',
-          // nicht "Leerraum oder Strich". Aus jeder gescannten Adresse fiel
+          // Bis 22.12.2026 ging hier nur die rohe ID; einen QR-Code mit
+          // Einladungslink uebersah der Leser stumm. Noch frueher stand hier
+          // `RegExp(r'[s-]')` — eine Zeichenklasse aus 's' und '-', nicht
+          // "Leerraum oder Strich". Aus jeder gescannten Adresse fiel
           // damit der Buchstabe s heraus, und Adressen sind Base32 in
           // Kleinbuchstaben: s kommt in fast jeder vor. Die Pruefsumme
           // scheiterte, der Leser nahm den Code NIE an und suchte weiter. Von
           // aussen sah es aus, als koenne die App keine QR-Codes lesen.
-          //
-          // Unten in dieser Methode war derselbe Fehler schon behoben — hier
-          // oben nicht, und HIER faellt die Entscheidung. Deshalb steht jetzt
-          // an beiden Stellen dieselbe Funktion statt einer zweiten
-          // handgeschriebenen Fassung davon.
-          istGueltig: (s) => st.adresseGueltig(BitdmAddress.normalize(s)),
+          istGueltig: (s) => findeId(s, gueltig: st.adresseGueltig) != null,
         ),
       ),
     );
     if (adresse == null || !mounted) return;
-    setState(() => addCtl.text = adresseFormatiert(BitdmAddress.normalize(adresse)));
+    final id = findeId(adresse, gueltig: st.adresseGueltig);
+    if (id != null) setState(() => addCtl.text = adresseFormatiert(id));
   }
 
   /// Ob "QR-Bild öffnen" hier geht: am PC (Windows, Linux) ueber die
