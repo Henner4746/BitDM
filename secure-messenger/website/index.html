@@ -321,7 +321,8 @@
   --mono:'Chivo Mono',ui-monospace,monospace;
 }
 *,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+/* 74 px: sonst verschwindet die Ueberschrift eines Ankers unter der Kopfleiste. */
+html{-webkit-text-size-adjust:100%; scroll-padding-top:74px}
 body{
   margin:0; background:var(--ground); color:var(--body);
   font:400 17px/1.6 var(--sans);
@@ -653,6 +654,7 @@ html.chat-wartet .blase.zuletzt.da{opacity:1; transform:none;
 .schritte h3{font-size:16px; margin:0 0 8px}
 .schritte ol{margin:0; padding-left:1.4em; font-size:15px; line-height:1.6; color:var(--body)}
 .schritte li+li{margin-top:2px}
+.schritte b{color:var(--lit-hi)}
 .schritte .gut{margin:12px 0 0; padding-top:11px; border-top:1px solid var(--line-soft);
   font-size:15px; line-height:1.6; color:var(--body)}
 .dl-etikett{font:600 11px/1 'Chivo Mono',monospace; letter-spacing:.08em; color:var(--lit-mid);
