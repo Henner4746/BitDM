@@ -167,6 +167,16 @@ void main() {
               'Benachrichtigung neben der offenen App waere nur Laerm');
     });
 
+    // Fernloeschung: die Frist laeuft ab, waehrend BitDM weggelegt ist.
+    test('ALLES GELOESCHT, WAEHREND ES WEGGELEGT WAR: die Meldung geht mit', () async {
+      st.vordergrund(false);
+      await Future<void>.delayed(Duration.zero);
+      expect(dienst.laeuft, isTrue);
+      await st.allesLoeschen();
+      expect(dienst.laeuft, isFalse,
+          reason: '"Empfangsbereit" stuende da, obwohl es keine Identitaet mehr gibt');
+    });
+
     test('Ausschalten beendet einen laufenden Dienst sofort', () async {
       st.vordergrund(false);
       await Future<void>.delayed(Duration.zero);

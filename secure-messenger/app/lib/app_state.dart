@@ -5726,6 +5726,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // Nach dem Loeschen gibt es nichts mehr, das gesperrt sein koennte — auch
     // wenn die Fernloeschung waehrend der Sperre ablief.
     gesperrt = false;
+    // LIEF DIE FERNLOESCHUNG IM HINTERGRUND AB, blieb die dauerhafte Meldung
+    // "Empfangsbereit" stehen, bis jemand BitDM oeffnete: sie behauptete etwas,
+    // das nicht mehr stimmte, und verriet, dass hier eben noch eine Identitaet
+    // war (Nachpruefung vom 22.12.2026).
+    unawaited(_beendeHintergrundempfang());
     meineAdresse = '';
     kontakte = const [];
     gruppen = const [];
