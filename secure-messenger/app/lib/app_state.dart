@@ -3559,6 +3559,11 @@ class AppState extends ChangeNotifier {
     if (e is UnsupportedError) return 'anhangWeb';
     final t = e.toString();
     if (t.contains('Tagesmenge')) return 'tagesmenge';
+    // Ein eigener Relay ohne Zwischenlager: "pruef die Verbindung" schickte
+    // auf eine Suche, die nichts findet.
+    if (t.contains('Zwischenlager nicht eingerichtet')) {
+      return 'relay.lagerFehlt';
+    }
     if (e is AnhangKaputt) return 'anhangKaputt';
     if (e is LagerException || e is RelayException) return 'anhangNetz';
     return 'anhangFehler';
