@@ -772,7 +772,14 @@ class RealMessengerCore implements MessengerCore {
     final entropie = await secretStore.read();
     _hatIdentitaet = entropie != null;
     if (entropie == null) {
-      await _sieheNachAltenDaten();
+      try {
+        // MIT FRIST: antwortet IndexedDB gar nicht, bliebe die Seite sonst leer.
+        await _sieheNachAltenDaten().timeout(const Duration(seconds: 10));
+      } catch (_) {
+        // IndexedDB fehlt (privater Tab) oder klemmt. Die Startseite steht
+        // trotzdem; vor dem Anlegen und Wiederherstellen wird noch einmal
+        // nachgesehen, und dort zaehlt ein Fehler.
+      }
       // Fuer das, was als Naechstes kommt: anlegen oder wiederherstellen.
       if (_imBrowser) {
         unawaited(sqliteVorladen());
@@ -796,7 +803,7 @@ class RealMessengerCore implements MessengerCore {
   /// gilt, hat [_sieheNachAltenDaten] gemerkt.
   bool get alteDatenDa {
     if (_store != null || _hatIdentitaet) return false;
-    if (_imBrowser) return _alteDatenImBrowser;
+    if (_imBrowser || indexedDbFuerTests != null) return _alteDatenImBrowser;
     try {
       final f = File(databasePath);
       return f.existsSync() && f.lengthSync() > 0;
@@ -807,16 +814,21 @@ class RealMessengerCore implements MessengerCore {
 
   bool _alteDatenImBrowser = false;
 
+  /// Nur fuer Tests: antwortet statt IndexedDB auf die Frage, ob eine alte
+  /// Datenbank daliegt. Gesetzt fragt der Kern so nach wie im Browser.
+  @visibleForTesting
+  Future<bool> Function()? indexedDbFuerTests;
+
   /// Sieht im Browser nach, ob eine alte Datenbank daliegt ([alteDatenDa]).
   /// Auf dem Geraet nichts zu tun: dort fragt der Getter die Datei.
+  ///
+  /// WIRFT, WENN SICH NICHT NACHSEHEN LAESST. "Weiss nicht" ist kein "nichts
+  /// da": wer danach anlegt, loeschte sonst doch wieder ohne Rueckfrage.
   Future<void> _sieheNachAltenDaten() async {
-    if (!_imBrowser) return;
-    try {
-      _alteDatenImBrowser = await datenbankVorhanden(databasePath);
-    } catch (_) {
-      // Kein IndexedDB (privater Tab): dann liegt da auch nichts.
-      _alteDatenImBrowser = false;
-    }
+    final test = indexedDbFuerTests;
+    if (test == null && !_imBrowser) return;
+    _alteDatenImBrowser =
+        await (test != null ? test() : datenbankVorhanden(databasePath));
   }
 
   /// Ob die alte Datenbank mit [entropie] aufgeht. Veraendert nichts, wenn
@@ -910,23 +922,13 @@ class RealMessengerCore implements MessengerCore {
   /// Oeffnet eine Identitaet, deren Entropie eben erst geschrieben wurde —
   /// oder nimmt sie wieder zurueck.
   ///
-  /// [fremdeDatenbankWeg]: eine liegengebliebene Datenbank, die sich damit
-  /// nicht oeffnen laesst, wird geloescht und frisch angelegt (nur im
-  /// Browser).
-  ///
   /// [datenbankFrisch]: vorher lag hier keine. Scheitert das Oeffnen, geht
   /// die angefangene Datei wieder mit — sonst faende der naechste Versuch
   /// "alte Nachrichten", die es nie gab.
   Future<void> _oeffneNeue(Uint8List entropie,
-      {bool fremdeDatenbankWeg = false, bool datenbankFrisch = false}) async {
+      {bool datenbankFrisch = false}) async {
     try {
-      try {
-        await _oeffne(entropie);
-      } on DatabaseUnlockException {
-        if (!fremdeDatenbankWeg) rethrow;
-        await loescheDatenbank(databasePath);
-        await _oeffne(entropie);
-      }
+      await _oeffne(entropie);
     } catch (_) {
       await _nimmZurueck();
       if (datenbankFrisch) await loescheDatenbank(databasePath);
@@ -991,12 +993,7 @@ class RealMessengerCore implements MessengerCore {
     _merkeAbsage(null);
     await secretStore.write(entropie);
     _hatIdentitaet = true;
-    // IM BROWSER: die liegengebliebene Datenbank gehoert zu einer ANDEREN
-    // Identitaet (bei denselben Woertern ginge sie auf, samt Verlauf).
-    // Oeffnen laesst sie sich nie mehr, also weg damit und frisch anfangen.
-    // Auf dem Geraet ist das oben schon gefragt.
-    await _oeffneNeue(entropie,
-        fremdeDatenbankWeg: verwaisteDatenbankMoeglich);
+    await _oeffneNeue(entropie);
     // FUERS ERSTE VERBINDEN VORGEMERKT: kennt der Relay zu diesen Woertern
     // gar kein Geraet, ist das oft ein Tippfehler — siehe
     // [wiederhergestelltUnbekannt]. In der Datei, damit es auch gilt, wenn
