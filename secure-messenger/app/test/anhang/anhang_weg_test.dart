@@ -561,7 +561,7 @@ void main() {
           'a_b_c_d_e_f_g_h_i_j.txt');
       expect(AnhangEmpfang.sichererName('programm.exe. . .'), 'programm.exe');
       expect(AnhangEmpfang.sichererName('.versteckt'), 'versteckt');
-      for (final geraet in ['CON', 'con.txt', 'Aux.pdf', 'NUL', 'com1.log', 'LPT9.x.y', 'prn ']) {
+      for (final geraet in ['CON', 'con.txt', 'Aux.pdf', 'NUL', 'com1.log', 'LPT9.x.y', 'prn ', 'COM\u00B9.txt']) {
         final n = AnhangEmpfang.sichererName(geraet);
         expect(n, startsWith('_'), reason: '"$geraet" wurde "$n"');
       }

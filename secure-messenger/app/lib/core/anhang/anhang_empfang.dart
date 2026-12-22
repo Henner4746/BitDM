@@ -330,8 +330,10 @@ class AnhangEmpfang {
     return s.isEmpty ? 'anhang' : s;
   }
 
-  static final _geraeteNamen =
-      RegExp(r'^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(COM|LPT)[0-9¹²³])$');
+  /// Auch mit hochgestellter Eins, Zwei und Drei (U+00B9, B2, B3): fuer
+  /// Windows ist das derselbe Anschluss.
+  static final _geraeteNamen = RegExp(
+      r'^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(COM|LPT)[0-9\u00B9\u00B2\u00B3])$');
 
   static String _ohneRaender(String s) =>
       s.replaceAll(RegExp(r'^[. ]+'), '').replaceAll(RegExp(r'[. ]+$'), '');
