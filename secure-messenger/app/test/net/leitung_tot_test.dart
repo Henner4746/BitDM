@@ -503,6 +503,36 @@ void main() {
       st.dispose();
     }, timeout: const Timeout(Duration(minutes: 1)));
 
+    // Daran haengt die Zeile im Chat (home/leitung.dart).
+    test('SEIT WANN KEINE VERBINDUNG DA IST: ab dem Abbruch, bis sie wieder '
+        'steht, und nie bei "nur in der Naehe"', () async {
+      final st = AppState(kern)..updateBenachrichtigen = false;
+      await st.boot();
+      await st.identitaetAnlegen();
+      bool online() => st.verbindung == ConnectionState.online;
+      expect(await warte(online, const Duration(seconds: 5)), isTrue);
+      expect(st.ohneNetzSeit, isNull);
+
+      relay.herein(const RelayDisconnected(1006));
+      expect(await warte(() => !online(), const Duration(seconds: 2)), isTrue);
+      final seit = st.ohneNetzSeit;
+      expect(seit, isNotNull);
+      // Der Wiederaufbau zwischendurch ("verbindet") stellt sie nicht zurueck.
+      expect(
+          await warte(() {
+            if (!online()) expect(st.ohneNetzSeit, seit);
+            return online();
+          }, const Duration(seconds: 5)),
+          isTrue);
+      expect(st.ohneNetzSeit, isNull);
+
+      await st.setzeEinstellungen(
+          st.einstellungen.copyWith(nurNahbereich: true));
+      expect(await warte(() => !online(), const Duration(seconds: 5)), isTrue);
+      expect(st.ohneNetzSeit, isNull);
+      st.dispose();
+    }, timeout: const Timeout(Duration(minutes: 1)));
+
     test('EIN TRENNEN, DAS LANGE DAUERT, reisst die naechste Leitung nicht mit',
         () async {
       await kern.initialize();
