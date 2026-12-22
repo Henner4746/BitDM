@@ -286,14 +286,14 @@ footer a{color:var(--muted)}
     <ul class="de">
       <li><strong>Android 12 oder neuer auf beiden Telefonen.</strong> Ältere Versionen behandeln eine Bluetooth-Suche wie eine Ortung und verlangen dafür den Standortzugriff, um den BitDM nicht bittet. Dort lehnt die App den Nahbereich ab und nennt den Grund.</li>
       <li><strong>Bluetooth LE 5.0 auf beiden Seiten.</strong> Bluetooth 4.2 empfängt die erweiterte Werbung nicht, die BitDM benutzt; gemessen an einem ESP32-Prüfstand.</li>
-      <li><strong>Die andere Person als Kontakt.</strong> Du findest nur Leute, die schon in deinen Kontakten sind. Sogar die erste Nachricht an einen neuen Kontakt geht über Funk, weil die nötigen Schlüssel mitgeschickt werden; dafür muss die andere Seite kurz in Reichweite sein.</li>
+      <li><strong>Die andere Person als Kontakt.</strong> Du findest nur Leute, die schon in deinen Kontakten sind. Eine Kontaktanfrage geht nicht über Bluetooth. Fügst du jemanden ohne Internet hinzu, wartet die Anfrage, bis du wieder eine Verbindung hast.</li>
       <li><strong>Nur Text.</strong> Anhänge brauchen den Speicherserver, deshalb lehnt die App sie bei „Nur in der Nähe“ sofort mit einem Hinweis ab.</li>
       <li><strong>Die Android-App.</strong> Unter Windows, Linux und im Browser gibt es keinen Nahbereich.</li>
     </ul>
     <ul class="en">
       <li><strong>Android 12 or newer on both phones.</strong> Older versions treat a Bluetooth scan as locating you and demand location access, which BitDM doesn't ask for. On those, the app refuses nearby mode and tells you why.</li>
       <li><strong>Bluetooth LE 5.0 on both sides.</strong> Bluetooth 4.2 can't receive the extended advertising BitDM uses (measured on an ESP32 test rig).</li>
-      <li><strong>The other person as a contact.</strong> You'll only find people who are already in your contacts. Even the first message to a new contact goes over the air, with its keys sent along, so the other side needs to be in range for a moment.</li>
+      <li><strong>The other person as a contact.</strong> You'll only find people who are already in your contacts. A contact request doesn't go over Bluetooth. If you add someone without internet, the request waits until you're connected again.</li>
       <li><strong>Text only.</strong> Attachments need the storage server, so in “nearby only” the app turns them down right away and tells you.</li>
       <li><strong>The Android app.</strong> Windows, Linux and the browser don't have nearby mode.</li>
     </ul>

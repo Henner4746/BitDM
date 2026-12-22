@@ -648,7 +648,7 @@ html.chat-wartet .blase.zuletzt.da{opacity:1; transform:none;
   text-transform:uppercase; color:var(--lit-mid)}
 .dl-dein .dl-dein-marke{display:inline}
 .dl-nur{display:none}
-/* "In 3 Schritten starten" und die Installationshilfe unter den Knoepfen. */
+/* "So geht es" und die Installationshilfe unter den Knoepfen. */
 .schritte{margin:0 0 clamp(16px,2.4vw,24px); padding:16px 18px; border:1px solid var(--line);
   border-radius:var(--r-lg); background:var(--panel); max-width:46em}
 .schritte h3{font-size:16px; margin:0 0 8px}
@@ -997,7 +997,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         </a>
         <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
         <p class="held-meta">
-          <span class="held-nur" data-fuer="ios"><span class="de">Für das iPhone gibt es keine App. Lege BitDM <a href="#download">zuerst auf den Home-Bildschirm</a>, sonst kann Safari deine ID löschen. </span><span class="en">There is no iPhone app. <a href="#download">Add BitDM to the Home Screen first</a>, otherwise Safari may delete your ID. </span></span>
+          <span class="held-nur" data-fuer="ios"><span class="de">Für das iPhone gibt es keine App. Lege BitDM auf den Home-Bildschirm, <a href="#download">bevor du es einrichtest</a>, sonst kann Safari deine ID löschen. </span><span class="en">There is no iPhone app. Add BitDM to the Home Screen <a href="#download">before you set it up</a>, otherwise Safari may delete your ID. </span></span>
           <span class="held-nur" data-fuer="mac"><span class="de">Für den Mac gibt es keine App. </span><span class="en">There is no Mac app. </span></span>
           <span class="de">Ohne Installation, aber im Browser fehlen Anhänge und Nahbereich.</span>
           <span class="en">Nothing to install, but no attachments or nearby mode in the browser.</span>
@@ -1080,7 +1080,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
            <span class="en">BitDM uses the same open library as Signal.</span></p>
       </li>
       <li>
-        <h3><span class="de">Geht auch im Funkloch</span><span class="en">Works without signal too</span></h3>
+        <h3><span class="de">Geht auch im Funkloch</span><span class="en">Works with no reception too</span></h3>
         <p><span class="de">Zwei Android-Handys in der Nähe schreiben sich über Bluetooth. Einmal einschalten, beide brauchen Android 12.</span>
            <span class="en">Two Android phones close together message each other over Bluetooth. Switch it on once; both need Android 12.</span></p>
       </li>
@@ -1396,18 +1396,25 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           <!-- webkit.org/tracking-prevention: Safari loescht gespeicherte Daten
                einer Seite nach sieben Tagen Nutzung ohne Besuch; Seiten auf dem
                Home-Bildschirm nimmt es davon aus. Ihr Speicher ist von dem in
-               Safari getrennt, deshalb erst ablegen, dann einrichten. -->
+               Safari getrennt, deshalb erst ablegen, dann einrichten. ERST den
+               Knopf: von dieser Seite aus landete nicht BitDM, sondern die
+               Webseite auf dem Home-Bildschirm (nur /app/ hat ein Manifest).
+               Das App-Passwort, weil ohne eines auch dort nichts bleibt. -->
           <span class="de">Für das iPhone gibt es keine App, aber BitDM läuft in Safari.
-            <b>Lege es zuerst auf den Home-Bildschirm</b> (Teilen, „Zum
-            Home-Bildschirm“) und richte es erst dort ein. Sonst kann Safari
-            deine ID und deine Nachrichten löschen, wenn du BitDM eine Woche lang
-            nicht öffnest. Die ID holst du mit den zwölf Wörtern zurück, die
+            <b>Lege es auf den Home-Bildschirm, bevor du es einrichtest:</b> Tippe
+            hier auf „Im Browser öffnen“, dann in Safari auf „Teilen“ und „Zum
+            Home-Bildschirm“. Öffne BitDM ab dann über das neue Symbol und lege
+            dort ein App-Passwort fest. In Safari selbst können deine ID und deine
+            Nachrichten gelöscht werden, wenn du BitDM eine Woche lang nicht
+            öffnest. Die ID holst du mit den zwölf Wörtern zurück, die
             Nachrichten nicht.</span>
           <span class="en">There is no iPhone app, but BitDM runs in Safari.
-            <b>Add it to the Home Screen first</b> (Share, “Add to Home Screen”)
-            and only set it up there. Otherwise Safari may delete your ID and
-            your messages if you don't open BitDM for a week. The twelve words
-            bring the ID back, but not the messages.</span>
+            <b>Add it to the Home Screen before you set it up:</b> tap “Open in
+            the browser” here, then “Share” and “Add to Home Screen” in Safari.
+            From then on, open BitDM with the new icon and set an app password
+            there. In Safari itself, your ID and your messages may be deleted if
+            you don't open BitDM for a week. The twelve words bring the ID back,
+            but not the messages.</span>
         </p>
         <p class="dl-text dl-nur" data-fuer="mac">
           <span class="de">Für den Mac gibt es keine App, aber BitDM läuft im
@@ -1469,10 +1476,10 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       <h3><span class="de">Bescheid sagen</span><span class="en">Notify me</span></h3>
       <p>
         <span class="de">Du willst wissen, wann eine neue Version da ist? Schreib
-          uns kurz, dann antworten wir dir. Eine Liste auf einem Server führen
+          uns kurz, dann sagen wir dir Bescheid. Eine Liste auf einem Server führen
           wir nicht; deine Adresse liegt nur in unserem Postfach.</span>
         <span class="en">Want to know when there's a new version? Drop us a line
-          and we'll reply. We don't keep a list on a server; your address only
+          and we'll let you know. We don't keep a list on a server; your address only
           sits in our mailbox.</span>
       </p>
       <!--email_off--><a class="btn btn-primary de" href="mailto:kontakt@bitdm.net?subject=BitDM%3A%20neue%20Versionen&amp;body=Bitte%20gebt%20mir%20Bescheid%2C%20wenn%20eine%20neue%20Version%20da%20ist.">Mail öffnen</a><a class="btn btn-primary en" href="mailto:kontakt@bitdm.net?subject=BitDM%3A%20new%20versions&amp;body=Please%20let%20me%20know%20when%20there%20is%20a%20new%20version.">Open mail</a><!--/email_off-->
@@ -1546,7 +1553,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     <div class="display">
       <div class="display-head">
         <span class="screen screen-lit de">ID · öffentlicher Schlüssel</span>
-        <span class="screen screen-lit en">Address · public key</span>
+        <span class="screen screen-lit en">ID · public key</span>
         <span class="rule"></span>
         <span class="screen de">Beispiel</span>
         <span class="screen en">Example</span>
@@ -1768,14 +1775,17 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     </div>
 
     <p class="hint">
-      <span class="de">Bei einem ganz neuen Kontakt laufen mit der ersten
-        Nachricht auch die Schlüssel über Funk, die Gegenseite muss also kurz in
-        Reichweite sein. Anhänge lassen sich so nicht schicken. Die Reichweite
-        haben wir auf zwei Metern im selben Raum gemessen.</span>
-      <span class="en">For a brand-new contact, keys are exchanged over the air
-        with the first message, so the other phone has to be in range for a
-        moment. Attachments can't be sent this way. We measured the range at two
-        metres in the same room.</span>
+      <!-- BIS 22.12.2026 STAND HIER, ein ganz neuer Kontakt gehe auch ueber
+           Funk. Eine Kontaktanfrage geht nur ueber den Relay (data.dart,
+           reqWaitsNote; nahweg_test "EIN NEUER KONTAKT ENTSTEHT NICHT UEBER
+           FUNK"). -->
+      <span class="de">Kontakte werdet ihr vorher über das Internet, eine
+        Kontaktanfrage geht nicht über Bluetooth. Auch Anhänge lassen sich so
+        nicht schicken. Die Reichweite haben wir auf zwei Metern im selben Raum
+        gemessen.</span>
+      <span class="en">Become contacts over the internet beforehand; a contact
+        request doesn't go over Bluetooth. Attachments can't be sent this way
+        either. We measured the range at two metres in the same room.</span>
     </p>
   </section>
 
@@ -2560,7 +2570,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       /* Bei reduzierter Bewegung sofort der Endwert. Kein Zwischenschritt,
          kein Rattern — und dieselbe Adresse wie für alle anderen. */
       for (var i = 0; i < cells.length; i++) cells[i].textContent = addr[i];
-      box.setAttribute('aria-label', (document.documentElement.getAttribute('data-lang') === 'en' ? 'Example address: ' : 'Beispieladresse: ') + addr);
+      box.setAttribute('aria-label', (document.documentElement.getAttribute('data-lang') === 'en' ? 'Example ID: ' : 'Beispiel-ID: ') + addr);
       return;
     }
 
@@ -2608,7 +2618,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         laufend = null;
         /* Die Beschriftung erst am Ende setzen. Während des Laufs saehe eine
            Vorlesehilfe sonst 56 Zwischenstaende. */
-        box.setAttribute('aria-label', (document.documentElement.getAttribute('data-lang') === 'en' ? 'Example address: ' : 'Beispieladresse: ') + addr);
+        box.setAttribute('aria-label', (document.documentElement.getAttribute('data-lang') === 'en' ? 'Example ID: ' : 'Beispiel-ID: ') + addr);
       }
     }
     requestAnimationFrame(frame);
