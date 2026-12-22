@@ -216,7 +216,8 @@ Sicherheitsmerkmal: Raten trifft in 1 von 64 Fällen.
    und schalte „Dieser Quelle vertrauen“ ein. Auf manchen Handys heißt der
    Schalter etwas anders.
 4. Tippe auf „Installieren“. Kommt die Frage nicht von selbst, geh einen
-   Schritt zurück.
+   Schritt zurück. Meldet sich danach Play Protect, tippe auf „Weitere Details“
+   und dann auf „Trotzdem installieren“.
 
 Android fragt das bei **jeder** App, die nicht aus dem Play Store kommt. Über
 diese Datei sagt die Frage nichts. Diese zwei Werte sagen etwas, und sie sind
