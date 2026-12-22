@@ -9,6 +9,7 @@ import 'package:bitdm/main.dart';
 import 'package:bitdm/texte/n_meldungen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -262,6 +263,20 @@ void main() {
               ..addFont(Future.value(ByteData.sublistView(daten))))
             .load();
       }
+    });
+
+    testWidgets('die Wahl des Empfangs bricht nicht mitten im Wort', (t) async {
+      // So hoch, dass die ganze Seite auf einmal dasteht.
+      await starte(t, groesse: const Size(360, 6000), schrift: 2, sprache: 'de');
+      // Links antippen: rechts liegt der Knopf der Testfassung darueber.
+      await t.tapAt(t.getTopLeft(find.text('EINSTELLUNGEN')) + const Offset(6, 6));
+      await warte(t);
+      final absatz = t.renderObject<RenderParagraph>(
+          find.descendant(of: find.text('Ständig'), matching: find.byType(RichText)));
+      expect(
+          absatz.getBoxesForSelection(
+              const TextSelection(baseOffset: 0, extentOffset: 7)),
+          hasLength(1));
     });
 
     for (final g in const [Size(360, 640), Size(411, 891), Size(1280, 800)]) {
