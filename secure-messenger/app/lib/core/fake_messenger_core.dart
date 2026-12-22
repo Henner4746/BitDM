@@ -158,7 +158,9 @@ class FakeMessengerCore implements MessengerCore {
       // Eine blockierte Adresse fragt nicht noch einmal an — wie im echten
       // Kern, der ihre Anfrage still verwirft.
       if (_contactCtl.isClosed || _blockiert.containsKey(_c3)) return;
-      _contacts[_c3] = Contact(id: _c3, addedAt: _now, state: ContactState.incomingPending);
+      // Nur einmal: eine zweite Anfrage ersetzt auch im echten Kern keinen
+      // Kontakt — sonst waeren Annahme und Name wieder weg.
+      _contacts.putIfAbsent(_c3, () => Contact(id: _c3, addedAt: _now, state: ContactState.incomingPending));
       _contactCtl.add(ContactEvent(type: ContactEventType.incomingRequest, contactId: _c3, at: _now));
     });
   }

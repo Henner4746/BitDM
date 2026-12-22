@@ -71,6 +71,7 @@ import 'chat_gesten.dart';
 import 'einbrennschutz.dart';
 import 'home/ios_hinweis.dart';
 import 'lesbar.dart';
+import 'zustellhinweis.dart';
 
 part 'home/bedienbar.dart';
 part 'home/rahmen.dart';
@@ -85,6 +86,7 @@ part 'home/verschluesselung.dart';
 part 'home/schluessel_pruefung.dart';
 part 'home/chatliste.dart';
 part 'home/kontakt_neu.dart';
+part 'home/kontaktweg.dart';
 part 'home/spitznamen.dart';
 part 'home/gruppen.dart';
 part 'home/gruppen_hinweise.dart';
@@ -389,6 +391,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   final addCtl = TextEditingController();
 
+  /// Der Name, den man beim Hinzufuegen gleich mitgibt (home/kontaktweg.dart).
+  final nameCtl = TextEditingController();
+
   /// Nur fuer den sichtbaren Fokusrahmen der beiden mehrzeiligen Felder.
   ///
   /// Beide liegen in einem Container, der den Rahmen zeichnet und vom Feld
@@ -594,6 +599,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // Was ein Dart-String einmal enthielt, laesst sich nicht ueberschreiben —
     // hier geht es darum, dass keine Referenz mehr darauf zeigt.
     addCtl.clear();
+    nameCtl.clear();
     reqErgebnis = null;
     _einladungsId = null;
     codeCtl.clear();
@@ -707,6 +713,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     draftCtl.dispose();
     suchCtl.dispose();
     addCtl.dispose();
+    nameCtl.dispose();
     codeCtl.dispose();
     stickPinCtl.dispose();
     pwCtl.dispose();

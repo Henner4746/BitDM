@@ -434,6 +434,7 @@ extension _Unterhaltung on _HomeState {
     // fuer den Bildlauf mit — eine neue Zeile soll man sehen, denn wer
     // dazukommt, liest jede weitere Nachricht mit.
     final hinweise = gruppenHinweiseFuer(cid, list);
+    final offen = _zustellhinweiseIn(cid, list);
     _haltUnten(cid, list.length + hinweise.fold<int>(0, (n, l) => n + l.length));
     return Column(children: [
       Padding(
@@ -448,6 +449,9 @@ extension _Unterhaltung on _HomeState {
           ],
           Expanded(
             child: GestureDetector(
+              // AUCH DIE LEERE FLAECHE NEBEN DEM NAMEN. Ohne das zaehlten nur
+              // Bild und Buchstaben, und ein Tipp daneben tat nichts (T07).
+              behavior: HitTestBehavior.opaque,
               // Die Notizen haben kein Gegenueber — keine Pruefnummer, kein
               // Kontakt zum Entfernen. Das Blatt waere leer oder falsch.
               onTap: Gruppe.istGruppenId(cid)
@@ -533,6 +537,8 @@ extension _Unterhaltung on _HomeState {
                 )
               else
                 msgBubble(cid, list[i], i),
+              if (offen[list[i].id] case final h?)
+                _zustellhinweisZeile(list[i].id, h),
             ],
             for (final h in hinweise[list.length]) gruppenHinweisZeile(h),
             // Ganz unten, weil es die neueste "Nachricht" ist — auch wenn es

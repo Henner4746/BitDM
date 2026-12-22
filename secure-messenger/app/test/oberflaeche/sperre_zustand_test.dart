@@ -263,8 +263,9 @@ void main() {
   test('FALSCHE ADRESSE, DANN RICHTIGE: DIE ALTE MELDUNG VERSCHWINDET', () async {
     expect((await st.kontaktHinzufuegen('zu-kurz')).art, Hinzugefuegt.ungueltig);
     expect(st.letzterFehler, 'adresseUngueltig');
+    // Der Uebungskern verbindet sich hier noch.
     expect((await st.kontaktHinzufuegen('abcdefghijklmnopqrstuvwxyz0123456789')).art,
-        Hinzugefuegt.angefragt);
+        Hinzugefuegt.wartetAufNetz);
     expect(st.letzterFehler, isNull);
   });
 

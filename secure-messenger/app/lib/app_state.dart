@@ -68,12 +68,15 @@ enum Hinzugefuegt {
   /// Die Adresse taugt nicht.
   ungueltig,
 
-  /// Die Anfrage ist unterwegs oder geht beim naechsten Verbinden.
+  /// Die Anfrage ist unterwegs.
   angefragt,
 
   /// Mit "nur in der Naehe" geht eine Kontaktanfrage nicht hinaus; sie
   /// wartet, bis der Schalter aus ist.
   wartet,
+
+  /// Gerade keine Verbindung: sie geht beim naechsten Verbinden hinaus.
+  wartetAufNetz,
 
   /// Die Gegenseite hatte schon angefragt — jetzt seid ihr Kontakte.
   angenommen,
@@ -2100,10 +2103,16 @@ class AppState extends ChangeNotifier {
 
   /// Fuegt hinzu und sagt, was daraus geworden ist — und mit welcher Kennung,
   /// damit die Oberflaeche einen angenommenen Kontakt gleich oeffnen kann.
-  Future<({Hinzugefuegt art, String? id})> kontaktHinzufuegen(
-      String adresse) async {
+  ///
+  /// [name]: der Name, den man gleich mitgibt (freiwillig, nur auf diesem
+  /// Geraet). Hat der Kontakt schon einen, bleibt der alte.
+  Future<({Hinzugefuegt art, String? id})> kontaktHinzufuegen(String adresse,
+      {String? name}) async {
     try {
       final k = await core.addContact(adresse);
+      if (k.displayName == null && Spitzname.bereinigt(name) != null) {
+        await core.setzeSpitzname(k.id, name);
+      }
       if (letzterFehler == 'adresseUngueltig') letzterFehler = null;
       // VOR dem Neuladen: danach steht der Kontakt schon im neuen Zustand da.
       final warAktiv =
@@ -2118,7 +2127,9 @@ class AppState extends ChangeNotifier {
         // haengt am Schalter, nicht daran, wann sie gestellt wurde.
         _ => einstellungen.nurNahbereich
             ? Hinzugefuegt.wartet
-            : Hinzugefuegt.angefragt,
+            : verbindung == ConnectionState.online
+                ? Hinzugefuegt.angefragt
+                : Hinzugefuegt.wartetAufNetz,
       };
       return (art: art, id: k.id);
     } on InvalidAddressException {

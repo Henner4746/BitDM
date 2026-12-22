@@ -164,8 +164,11 @@ extension _KontaktNeu on _HomeState {
     // Eine blockierte ID: erst fragen. Das Hinzufuegen hebt die Blockierung
     // auf (blockieren.dart, _darfBlockierteAnfragen).
     if (!await _darfBlockierteAnfragen(eingabe)) return;
-    final r = await st.kontaktHinzufuegen(eingabe);
+    final r = await st.kontaktHinzufuegen(eingabe, name: nameCtl.text);
     if (!mounted) return;
+    // Er gehoert zu DIESER ID. Bliebe er stehen, bekaeme der naechste Kontakt
+    // denselben Namen.
+    if (r.art != Hinzugefuegt.ungueltig) nameCtl.clear();
     // HATTE DIE GEGENSEITE SCHON ANGEFRAGT, war das ein Annehmen — und dann
     // geht der Chat auf, genau wie beim Annehmen auf der Karte ([acceptReq]).
     final id = r.id;
@@ -218,8 +221,9 @@ extension _KontaktNeu on _HomeState {
             ),
             const SizedBox(width: 8),
           ],
-          Text(shortId(adresseFormatiert(kontakt.id)),
-              style: doto(size: 13, weight: FontWeight.w600, color: p.muted, spacing: 0.8)),
+          Flexible(child: Text(kontaktTitel(kontakt.id),
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: doto(size: 13, weight: FontWeight.w600, color: p.muted, spacing: 0.8))),
         ]),
         const SizedBox(height: 6),
         // Vorgelesen, wenn er wechselt: die Zusage kommt, ohne dass jemand
@@ -231,6 +235,11 @@ extension _KontaktNeu on _HomeState {
                 Hinzugefuegt.schonKontakt => 'reqKnownNote',
                 _ when !offen => 'reqAcceptedNote',
                 Hinzugefuegt.wartet => 'reqWaitsNote',
+                // Kommt die Verbindung, geht sie hinaus — dann stimmt der
+                // gewoehnliche Satz.
+                Hinzugefuegt.wartetAufNetz
+                    when st.verbindung != ConnectionState.online =>
+                  'n_kontaktweg.wartetAufNetz',
                 _ => 'reqSentNote',
               }),
               style: mono(size: 12, color: p.muted, height: 1.4)),
@@ -310,6 +319,7 @@ extension _KontaktNeu on _HomeState {
         // Kam die ID aus einem Einladungslink: sagen, dass noch nichts
         // passiert ist (home/einladungslink.dart).
         if (_einladungsId != null) _einladungsHinweis(),
+        namensFeld(),
         const SizedBox(height: 16),
         _knopfBreite(outlineBtn(t('sendReq'), sendReq, padding: const EdgeInsets.all(13))),
         if (reqErgebnis case final erg?) _anfrageKarte(erg),

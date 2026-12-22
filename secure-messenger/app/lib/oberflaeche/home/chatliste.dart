@@ -351,7 +351,7 @@ extension _Chatliste on _HomeState {
   /// Was das '+' in der Kopfzeile tut. Als Methode, weil [_Bedienbar] die
   /// Handlung zweimal braucht — fuer den Zeiger und fuer den Tipp.
   void _zumHinzufuegen() =>
-      setState(() { screen = 'add'; addCtl.clear(); reqErgebnis = null; });
+      setState(() { screen = 'add'; addCtl.clear(); nameCtl.clear(); reqErgebnis = null; });
 
   /// Die Karte in der leeren Chatliste: drei Schritte und drei Knoepfe.
   /// "Freund einladen" fuehrt auf "Meine ID", dort sitzt das Einladen.
@@ -576,33 +576,6 @@ extension _Chatliste on _HomeState {
     ]);
   }
 
-  /// Eine Anfrage, die WIR gestellt haben und die noch offen ist.
-  ///
-  /// Bewusst nicht antippbar: es gibt noch keine Sitzung, und ein Chat, in dem
-  /// man nicht schreiben kann, waere verwirrender als gar keiner.
-  Widget wartendeAnfrage(Contact k) => Container(
-        color: Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
-        child: Row(children: [
-          Opacity(opacity: 0.45, child: Identicon(k.id, 40, avp, 8)),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(shortId(adresseFormatiert(k.id)),
-                  style: doto(size: 15, weight: FontWeight.w600, color: p.muted, spacing: 0.8, height: 1.1)),
-              const SizedBox(height: 3),
-              Text(t('waitingForAccept'), maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(size: 12, color: p.dim)),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), border: Border.all(color: p.line)),
-            child: Text(t('pending').toUpperCase(), style: mono(size: 10, color: p.dim, spacing: 1.2)),
-          ),
-        ]),
-      );
-
   Widget unbekannteWoerterKarte() => Padding(
         key: const ValueKey('woerter-unbekannt'),
         padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
@@ -638,7 +611,7 @@ extension _Chatliste on _HomeState {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(shortId(adresseFormatiert(k.id)), style: doto(size: 13, weight: FontWeight.w600, color: p.tintInk, spacing: 0.8)),
+                Text(kontaktTitel(k.id), maxLines: 2, overflow: TextOverflow.ellipsis, style: doto(size: 13, weight: FontWeight.w600, color: p.tintInk, spacing: 0.8)),
                 const SizedBox(height: 3),
                 SelectableText(adresseFormatiert(k.id),
                     key: ValueKey('anfrage-adresse-${k.id}'),
@@ -700,6 +673,7 @@ extension _Chatliste on _HomeState {
                 )),
               ),
             )),
+            anfrageNameKnopf(k.id),
           ]),
           anfrageBlockierenKnopf(k),
         ]),
