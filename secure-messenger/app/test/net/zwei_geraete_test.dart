@@ -604,12 +604,17 @@ void main() {
       await handy.core.connect();
       await kenntEigeneGeraete(handy, 2);
 
-      expect(await tablet.core.getContacts(), isEmpty,
-          reason: 'ein frisch gekoppeltes Geraet faengt mit einer leeren '
-              'Unterhaltungsliste an (§9)');
-      await expectLater(tablet.core.getMessages(anna.core.myId),
-          throwsA(isA<UnknownContactException>()),
-          reason: 'es gibt keinen Chat mit Anna, weil nichts uebertragen wird');
+      // DIE LEUTE JA, DAS GESAGTE NICHT. Bis 22.12.2026 fing die Liste ganz
+      // leer an; seitdem kommen Kontakte und Gruppen mit (eigene_geraete.dart).
+      final ende = DateTime.now().add(const Duration(seconds: 20));
+      while ((await tablet.core.getContacts()).isEmpty &&
+          DateTime.now().isBefore(ende)) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect((await tablet.core.getContacts()).single.id, anna.core.myId);
+      expect(await tablet.core.getMessages(anna.core.myId), isEmpty,
+          reason: 'ein frisch gekoppeltes Geraet faengt mit einem leeren '
+              'Verlauf an (§9)');
 
       // UND AB JETZT ALLES: dieselbe Nachricht wie in Fall 3, nur dass hier
       // bewiesen wird, dass der leere Verlauf oben nicht daran lag, dass das

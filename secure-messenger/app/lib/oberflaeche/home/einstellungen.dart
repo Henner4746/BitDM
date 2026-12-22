@@ -101,6 +101,26 @@ extension _Einstellungen on _HomeState {
     ];
   }
 
+  Widget geraeteZeile() {
+    final n = st.eigeneGeraete.length;
+    return KeyedSubtree(
+      key: const ValueKey('einstellungen-geraete'),
+      child: settingCard(
+        onTap: () => zeigeGeraete(context, st, _geraeteStil),
+        child: Row(children: [
+          Expanded(
+              child: settingHead(
+                  t('geraeteTitel'),
+                  n > 1
+                      ? t('n_geraete.zeileMehr').replaceFirst('{n}', '$n')
+                      : t('n_geraete.zeileEins'))),
+          ExcludeSemantics(
+              child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
+        ]),
+      ),
+    );
+  }
+
   // ---- SETTINGS ----
   Widget settingsScreen() {
     return SingleChildScrollView(
@@ -116,6 +136,12 @@ extension _Einstellungen on _HomeState {
         // Wischer weiter unten bei der Identitaet, und die Erinnerung sagte
         // nur "in den Einstellungen".
         _woerterZeile(),
+        // GERAETE: ein zweites hinzufuegen oder ein verlorenes abmelden. Bis
+        // 22.12.2026 ging das nur ueber "Meine ID", und dort sucht es niemand.
+        if (st.hatGeraeteliste) ...[
+          const SizedBox(height: 3),
+          geraeteZeile(),
+        ],
         const SizedBox(height: 17),
         label6(t('general')),
         settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
