@@ -325,6 +325,11 @@ extension _Wiederherstellung on _HomeState {
     final woerter = _phraseWoerter;
     final unbekannt = _unbekannteWoerter;
     final vollstaendig = woerter.length == kRecoveryPhraseWords;
+    // OBEN NUR DER ERSTE ABSATZ. Alle drei vor dem Feld schoben es auf einem
+    // kleinen Telefon aus dem Bild: man las eine Seite Text und sah nirgends,
+    // wo die Woerter hinsollen. Der zweite ("Alte Nachrichten kommen nicht
+    // mit") steht vor dem Knopf, der dritte (andere Geraete) darunter.
+    final absaetze = t('restoreIntro').split('\n\n');
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
@@ -342,12 +347,9 @@ extension _Wiederherstellung on _HomeState {
           Expanded(child: h2(t('restoreTitle'), size: 24)),
         ]),
         const SizedBox(height: 12),
-        Text(t('restoreIntro'),
+        Text(absaetze.first,
             style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
-        const SizedBox(height: 6),
-        Text(t('restoreParts'),
-            style: mono(size: 11, color: p.dim, height: 1.5)),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
 
         // DER RAHMEN ZEIGT DEN FOKUS — IM FENSTER. Der Kasten zeichnet den
         // Rahmen, das Feld darin weiss nichts davon; beim Hineinklicken oder
@@ -433,10 +435,20 @@ extension _Wiederherstellung on _HomeState {
           _hinweisKasten(restoreFehler!),
         ],
 
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
+        Text(absaetze[1],
+            style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
+        const SizedBox(height: 14),
         _knopfBreite(outlineBtn(t('restoreDo'), _stelleWieder,
             padding: const EdgeInsets.all(14), fontSize: 13)),
         const SizedBox(height: 14),
+
+        Text(t('restoreParts'),
+            style: mono(size: 11, color: p.dim, height: 1.5)),
+        const SizedBox(height: 12),
+        Text(absaetze.skip(2).join('\n\n'),
+            style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
+        const SizedBox(height: 12),
 
         // WAS DIE WIEDERHERSTELLUNG NICHT ZURUECKBRINGT. Das gehoert VOR die
         // Handlung, nicht danach: wer hier erwartet, seine Unterhaltungen
