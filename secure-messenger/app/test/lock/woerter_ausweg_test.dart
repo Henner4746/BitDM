@@ -272,6 +272,46 @@ void main() {
         reason: 'die App sperrte beim ersten Weglegen, und der Empfang endete');
   });
 
+  group('Das neue Passwort darf nicht das Panik-Wort sein', () {
+    const panikSatz = 'Moewe-Anker-Salz-Kran-7715';
+
+    test('SONST LOESCHTE DAS NAECHSTE ENTSPERREN ALLES', () async {
+      final woerter = await vorbereitet(() async {
+        await st.fuegePasswortHinzu(altesPw);
+        await st.bestaetigeMitPasswort(altesPw);
+        await st.setzePanikPasswort(panikSatz);
+      });
+      await st.entsperreMitWoertern(woerter);
+      await expectLater(st.ersetzePasswort(panikSatz),
+          throwsA(isA<PanikGleichException>()));
+
+      // Es ist nichts passiert, und der Beleg gilt noch fuer ein anderes.
+      expect(st.hatIdentitaet, isTrue);
+      expect(st.sichtbareFaktoren, hasLength(1));
+      await st.ersetzePasswort(neuesPw);
+      await st.sperreWieder();
+      expect(await st.entsperreMitPasswort(neuesPw), isTrue);
+      expect(st.hatIdentitaet, isTrue);
+    });
+
+    test('auch nicht als erstes Passwort neben dem Fingerabdruck — und ohne '
+        'frische Anmeldung sagt die App nicht, dass es das Panik-Wort ist',
+        () async {
+      await vorbereitet(() async {
+        await st.fuegeBiometrieHinzu();
+        await st.bestaetigeMitBiometrie();
+        await st.setzePanikPasswort(panikSatz);
+      });
+      await st.entsperreMitBiometrie();
+      await expectLater(st.fuegePasswortHinzu(panikSatz),
+          throwsA(isA<NachweisNoetigException>()));
+      await st.bestaetigeMitBiometrie();
+      await expectLater(st.fuegePasswortHinzu(panikSatz),
+          throwsA(isA<PanikGleichException>()));
+      expect(st.hatFaktor(UnlockFactorKind.passphrase), isFalse);
+    });
+  });
+
   group('Die Bildschirmsperre des Geraets war zwischendurch aus', () {
     test('DER GRUND KOMMT DURCH, und nach den Woertern gilt sie wieder',
         () async {

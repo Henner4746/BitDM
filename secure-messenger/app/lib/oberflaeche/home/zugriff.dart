@@ -318,7 +318,11 @@ extension _Zugriff on _HomeState {
   /// DIE MELDUNG GEHT MIT, sonst stand "zu schwach" danach auf der Seite
   /// darunter, ohne dass noch ein Passwort zu sehen war. Und ein abgebrochenes
   /// Passwort bleibt nicht im Feld liegen.
+  ///
+  /// NICHT, SOLANGE ES GERADE ANGELEGT WIRD: das Blatt waere zu, das Passwort
+  /// gaelte trotzdem, und der Nutzer haelt es fuer abgebrochen.
   void _schliesseBlatt() {
+    if (_pwLaeuft) return;
     pwCtl.clear();
     pwCtl2.clear();
     setState(() {
@@ -334,13 +338,22 @@ extension _Zugriff on _HomeState {
   }
 
   /// Legt das Passwort-Fach an.
+  ///
+  /// NUR EINMAL GLEICHZEITIG. Argon2id rechnet spuerbar lang. Wer in der Zeit
+  /// noch einmal tippte oder die Eingabetaste drueckte, liess zwei Laeufe
+  /// dieselbe Fachdatei schreiben: je nach Tempo gab es zwei Faecher, oder
+  /// unter dem Passwort stand der rohe Fehler des Dateisystems.
   Future<void> _passwortAnlegen() async {
+    if (_pwLaeuft) return;
     final pw = pwCtl.text;
     if (pw != pwCtl2.text) {
       setState(() => lockFehler = t('pwMismatch'));
       return;
     }
-    setState(() => lockFehler = null);
+    setState(() {
+      lockFehler = null;
+      _pwLaeuft = true;
+    });
     try {
       if (!await _mitNachweis(() => _pwErsetzt
           ? st.ersetzePasswort(pw)
@@ -356,8 +369,13 @@ extension _Zugriff on _HomeState {
       if (mounted) {
         setState(() => lockFehler = t('passwort_staerke.zuSchwach'));
       }
+    } on PanikGleichException {
+      if (mounted) setState(() => lockFehler = t('n_sperre.pwIstPanik'));
     } catch (e) {
       if (mounted) setState(() => lockFehler = '$e');
+    } finally {
+      _pwLaeuft = false;
+      if (mounted) setState(() {});
     }
   }
 
@@ -695,13 +713,14 @@ extension _Zugriff on _HomeState {
         ],
         Row(children: [
           Expanded(
-              child: outlineBtn(t('cancel'), _schliesseBlatt,
+              child: outlineBtn(t('cancel'), _pwLaeuft ? null : _schliesseBlatt,
                   accent: false,
                   padding: const EdgeInsets.all(11),
                   weight: FontWeight.w400)),
           const SizedBox(width: 8),
           Expanded(
-              child: outlineBtn(t('add'), _passwortAnlegen,
+              child: outlineBtn(t(_pwLaeuft ? 'n_sperre.pwLaeuft' : 'add'),
+                  _pwLaeuft ? null : _passwortAnlegen,
                   padding: const EdgeInsets.all(11))),
         ]),
         const SizedBox(height: 10),

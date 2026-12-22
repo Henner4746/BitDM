@@ -8,6 +8,9 @@ const Map<String, Map<String, String>> texteNSperre = {
     // Passwortfelder.
     'n_sperre.zeigen': 'Show password',
     'n_sperre.verbergen': 'Hide password',
+    'n_sperre.pwLaeuft': 'Setting up …',
+    'n_sperre.pwIstPanik':
+        'That is your panic word. It deletes everything instead of unlocking. Choose a different password.',
 
     // Sperrbildschirm: der Ausweg.
     'n_sperre.anders': 'Other ways to unlock / Forgot password?',
@@ -151,6 +154,9 @@ const Map<String, Map<String, String>> texteNSperre = {
   'de': <String, String>{
     'n_sperre.zeigen': 'Passwort anzeigen',
     'n_sperre.verbergen': 'Passwort verbergen',
+    'n_sperre.pwLaeuft': 'Wird eingerichtet …',
+    'n_sperre.pwIstPanik':
+        'Das ist dein Panik-Wort. Es löscht alles, statt zu entsperren. Nimm ein anderes Passwort.',
 
     'n_sperre.anders': 'Anders entsperren / Passwort vergessen?',
     'n_sperre.titel': 'Anders öffnen',

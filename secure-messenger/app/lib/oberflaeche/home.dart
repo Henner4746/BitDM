@@ -384,6 +384,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Ob das Passwort, das gerade eingerichtet wird, das alte ersetzt.
   bool _pwErsetzt = false;
 
+  /// Ob gerade ein Passwort-Fach angelegt wird (siehe [_passwortAnlegen]).
+  bool _pwLaeuft = false;
+
   /// Was bei der Wiederherstellung schiefging, im Klartext.
   String? restoreFehler;
 

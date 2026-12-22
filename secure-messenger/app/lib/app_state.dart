@@ -861,6 +861,7 @@ class AppState extends ChangeNotifier {
         : const <KeySlot>[];
     _amFaktor = true;
     try {
+      if (faktor is PassphraseFactor) await _pruefeGegenPanik(t, faktor);
       await t.fuegeHinzu(faktor, nachweis: _nachweis);
       _nachweis = null;
       ungueltigeFaktoren.remove(faktor.kind);
@@ -879,6 +880,25 @@ class AppState extends ChangeNotifier {
       _faktorFertig();
       notifyListeners();
     }
+  }
+
+  /// Die Gegenprobe zu [setzePanikPasswort]: das neue App-Passwort darf nicht
+  /// das Panik-Wort sein. Sonst haette dasselbe Wort zwei Bedeutungen, und
+  /// beim naechsten Entsperren gewaenne das Loeschen. Wirft
+  /// [PanikGleichException].
+  ///
+  /// OHNE FRISCHEN NACHWEIS SAGT SIE NICHTS — der Tresor lehnt gleich danach
+  /// selbst ab. Sonst liesse sich hier durchprobieren, welches Wort loescht.
+  Future<void> _pruefeGegenPanik(
+      VaultSecretStore t, PassphraseFactor faktor) async {
+    if (!hatPanikPasswort || !t.nachweisGilt(_nachweis)) return;
+    final fach = faktoren.firstWhere((s) => s.id == einstellungen.panikFach);
+    try {
+      await faktor.unlock(fach);
+    } on UnlockFailedException {
+      return; // Gut so: ein anderes Wort.
+    }
+    throw const PanikGleichException();
   }
 
   /// Entfernt einen Faktor.

@@ -402,6 +402,53 @@ void main() {
     });
   });
 
+  group('Passwort einrichten', () {
+    final eins = find.byKey(const ValueKey('passwort-eins'));
+    final zwei = find.byKey(const ValueKey('passwort-zwei'));
+
+    // Bis 22.12.2026 schrieben dann zwei Laeufe gleichzeitig dieselbe
+    // Fachdatei: je nach Tempo gab es zwei Faecher, oder der zweite Lauf
+    // scheiterte und zeigte "PathNotFoundException: Cannot rename file …".
+    testWidgets('ZWEIMAL GETIPPT LEGT NUR EINES AN', (tester) async {
+      await starte(tester);
+      await tippe(tester, find.text('SETTINGS'));
+      await tippe(tester, find.text(textFuer('en', 'unlockPw')).first);
+      await tester.enterText(eins, echtes);
+      await tester.enterText(zwei, echtes);
+      final knopf = find.text(textFuer('en', 'add').toUpperCase()).last;
+      await tester.tap(knopf);
+      await tester.tap(knopf);
+      await bis(tester, () => eins.evaluate().isEmpty);
+      // Auch einem zweiten Lauf Zeit lassen, fertig zu werden.
+      await bis(tester, () => false, runden: 20);
+      expect(st.sichtbareFaktoren, hasLength(1),
+          reason: 'das zweite bliebe nach dem Entfernen des ersten stehen');
+      expect(find.textContaining('Exception'), findsNothing);
+      expect(eins, findsNothing);
+    });
+
+    testWidgets('DAS PANIK-WORT WIRD ABGELEHNT, mit Grund', (tester) async {
+      const panik = 'Moewe-Anker-Salz-Kran-7715';
+      await starte(tester);
+      await tester.runAsync(() => st.fuegePasswortHinzu(echtes));
+      await tester.runAsync(() => st.bestaetigeMitPasswort(echtes));
+      await tester.runAsync(() => st.setzePanikPasswort(panik));
+      await tester.runAsync(() => st.sperreWieder());
+      await warte(tester);
+      await mitWoertern(tester, woerter);
+      await bis(tester, () => neueSperre.evaluate().isNotEmpty);
+      await tester.tap(find.byKey(const ValueKey('neue-sperre-pw')));
+      await warte(tester);
+      await tester.enterText(eins, panik);
+      await tester.enterText(zwei, panik);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      final grund = find.text(textFuer('en', 'n_sperre.pwIstPanik'));
+      await bis(tester, () => grund.evaluate().isNotEmpty || eins.evaluate().isEmpty);
+      expect(grund, findsOneWidget);
+      expect(st.hatIdentitaet, isTrue);
+    });
+  });
+
   group('Zugriff in den Einstellungen', () {
     testWidgets('NUR FINGERABDRUCK: eine zweite Methode wird empfohlen', (tester) async {
       await starte(tester);
