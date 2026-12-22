@@ -371,6 +371,12 @@ extension _Einstellungen on _HomeState {
                       .replaceFirst('{n}', '${st.fernloeschung.vertraute.length}')
                   : t('wipeSetup'),
               _richteFernloeschungEin, padding: const EdgeInsets.all(9)),
+          // Etwa, weil ein Vertrauter aus den Kontakten entfernt wurde.
+          if (st.fernloeschung.an &&
+              st.fernloeschung.vertraute.length < st.fernloeschung.schwelle) ...[
+            const SizedBox(height: 8),
+            _hinweisKasten(t('n_notfall.fernZuWenige')),
+          ],
           const SizedBox(height: 10),
           // DAS CODEWORT: statt /wipe schreibt ein Vertrauenskontakt das
           // vereinbarte Wort. Angezeigt wird nur, OB es gesetzt ist — das

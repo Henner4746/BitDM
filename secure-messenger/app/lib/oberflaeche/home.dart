@@ -919,7 +919,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         child: Stack(
           children: [
             if (_amSchreibtisch)
-              SafeArea(top: false, child: schreibtischGeruest())
+              SafeArea(top: false, child: mitFernBanner(schreibtischGeruest()))
             else
               _aufTelefonbreite(Column(
                 children: [
@@ -927,7 +927,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
                     child: SafeArea(
                       top: false,
                       bottom: !eigeneLeiste,
-                      child: buildScreen(),
+                      child: mitFernBanner(buildScreen()),
                     ),
                   ),
                   if (showNav) KeyedSubtree(key: _navSchluessel, child: buildNav()),

@@ -992,6 +992,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     await core.removeContact(id);
     kontakte.removeWhere((k) => k.id == id);
     vergissVerlauf(id);
+    await _ladeVertrauteNeu();
     notifyListeners();
   }
 
@@ -2113,6 +2114,18 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _planeFernloeschung();
   }
 
+  /// Der Kern nimmt einen entfernten Kontakt auch aus der Liste der
+  /// Vertrauten. HIER NUR NACHLESEN, nichts neu planen: ein laufender
+  /// Countdown laeuft weiter. Bis 22.12.2026 stand hier bis zum Neustart die
+  /// alte Liste, und wer sie speicherte, trug den Entfernten wieder ein.
+  Future<void> _ladeVertrauteNeu() async {
+    try {
+      fernloeschung = await core.getFernloeschung();
+    } on MessengerException {
+      // Gerade gesperrt: nach dem Entsperren wird ohnehin neu gelesen.
+    }
+  }
+
   /// Ob ein Fernloesch-Codewort gesetzt ist. Das Wort selbst kennt niemand
   /// mehr — gespeichert ist nur ein gesalzener Hash (fern_codewort.dart).
   bool fernCodewortGesetzt = false;
@@ -2722,6 +2735,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// hinaus.
   Future<void> blockiere(String id) async {
     await core.blockiere(id);
+    await _ladeVertrauteNeu();
     vergissVerlauf(id);
     ungelesen.remove(id);
     await _ladeBlockierte();

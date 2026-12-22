@@ -513,7 +513,6 @@ extension _Chatliste on _HomeState {
         ]),
       ),
       Container(height: 1, color: p.lineSoft),
-      if (st.fernloeschung.faellig != null) fernBanner(),
       if (st.updateHinweis != null) updateKarte(st.updateHinweis!),
       // NICHT IN DER GERAETELISTE: Code eingeben oder alle anderen abmelden
       // (geraete_seite.dart). Ohne das stuende hier nur "keine Verbindung".
