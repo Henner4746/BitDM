@@ -4053,7 +4053,9 @@ class RealMessengerCore implements MessengerCore {
     final aktiv = k.copyWith(
         state: ContactState.active, displayName: k.displayName ?? displayName);
     _chats!.speichereKontakt(aktiv);
-    unawaited(_antworte(k.id, PayloadKind.contactAccept));
+    // Erst die Zusage, dann die Gruppen — wie in [_nimmAnfrage].
+    unawaited(_antworte(k.id, PayloadKind.contactAccept)
+        .whenComplete(() => _schickeGruppenAn(k.id)));
     // Was er vor der Annahme schrieb, bekommt jetzt seine zwei Haken.
     unawaited(_holeQuittungenNach(k.id));
     return aktiv;
