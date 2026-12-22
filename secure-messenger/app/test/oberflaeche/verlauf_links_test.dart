@@ -161,7 +161,9 @@ void main() {
             ..add(kern.baue('blieb liegen',
                 id: 'g', eigene: true, status: MessageStatus.failed))
             ..add(kern.baue('Schau: $lang', id: 'l'));
+          st.ungelesen[kern.partner!] = 1;
           await oeffnePartner(tester);
+          expect(find.byKey(const ValueKey('neue-linie')), findsOneWidget);
           for (final sprache in const ['en', 'de']) {
             await st.setzeEinstellungen(st.einstellungen.copyWith(sprache: sprache));
             await warte(tester);
