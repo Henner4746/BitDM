@@ -414,7 +414,7 @@ html[data-lang="en"] .toggle::before{transform:translateX(100%)}
 .toggle button[aria-pressed="true"]{color:var(--lit-hi)}
 
 .src-link{
-  display:inline-flex; align-items:center; gap:8px; text-decoration:none;
+  display:inline-flex; align-items:center; gap:8px; text-decoration:none; padding:12px 0;
   color:var(--muted); font:600 11px/1 'Chivo Mono',monospace;
   letter-spacing:.14em; text-transform:uppercase; transition:color .18s cubic-bezier(.33,1,.68,1);
 }
@@ -665,7 +665,7 @@ html[data-geraet="mac"] .dl-nur[data-fuer="mac"]{display:block}
 
 /* Pruefwerte zum Aufklappen */
 .pruef-auf{border-top:1px solid var(--line-soft); padding-top:8px}
-.pruef-auf summary{cursor:pointer; list-style:none; display:flex; align-items:center; gap:9px;
+.pruef-auf summary{cursor:pointer; list-style:none; display:flex; align-items:center; gap:9px; min-height:30px;
   padding:6px 0; font:600 11px/1 'Chivo Mono',monospace; letter-spacing:.14em;
   text-transform:uppercase; color:var(--muted); transition:color .18s cubic-bezier(.33,1,.68,1)}
 .pruef-auf summary::-webkit-details-marker{display:none}
