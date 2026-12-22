@@ -200,7 +200,7 @@ void main() {
       await bisDa(tester, find.text('Confirm it is you'));
       expect(find.text('Confirm it is you'), findsOneWidget, reason: 'keine Rueckfrage');
       await tester.enterText(find.byType(TextField).last, passwort);
-      await tester.tap(find.text('Unlock'));
+      await tester.tap(find.text('Confirm'));
       await bisDa(tester, find.byKey(const ValueKey('woerter-dialog')), runden: 40);
     }
 
@@ -417,7 +417,7 @@ void main() {
     // Mit dem richtigen Passwort: gesetzt.
     await gibEin();
     await tester.enterText(find.byType(TextField).last, echtes);
-    await tester.tap(find.text('Unlock'));
+    await tester.tap(find.text('Confirm'));
     for (var i = 0; i < 60 && !st.fernCodewortGesetzt; i++) {
       await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump(const Duration(milliseconds: 50));

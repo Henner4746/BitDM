@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/messenger_core.dart';
+import 'package:bitdm/oberflaeche/home.dart' show Home;
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -243,6 +244,45 @@ void main() {
       await warte(tester, 2400);
     });
 
+    // Im Browser kommen beide Klicks, bevor das naechste Bild gezeichnet ist.
+    testWidgets('DOPPELKLICK OHNE BILD DAZWISCHEN: eine Umfrage, und die App steht noch',
+        (tester) async {
+      await auf(tester);
+      await oeffnePartner(tester);
+      await sende(tester, '/poll');
+      await tester.enterText(felder().at(0), 'Wann?');
+      await tester.enterText(felder().at(1), 'Heute');
+      await tester.enterText(felder().at(2), 'Morgen');
+      await tester.pump();
+      await tester.tap(tun);
+      await tester.tap(tun, warnIfMissed: false);
+      await warte(tester, 600);
+      expect(kern.umfragen, ['Wann?']);
+      expect(dialog, findsNothing);
+      expect(find.byType(Home), findsOneWidget, reason: 'der Bildschirm ist schwarz');
+      await warte(tester, 2400);
+    });
+
+    testWidgets('ABBRECHEN, WAEHREND ES HINAUSGEHT, schliesst nur das Fenster', (tester) async {
+      await auf(tester);
+      await oeffnePartner(tester);
+      await sende(tester, '/poll');
+      await tester.enterText(felder().at(0), 'Wann?');
+      await tester.enterText(felder().at(1), 'Heute');
+      await tester.enterText(felder().at(2), 'Morgen');
+      kern.halt = Completer();
+      await tester.tap(tun);
+      await tester.pump();
+      await tester.tap(find.descendant(of: dialog, matching: find.text('Abbrechen')));
+      await tester.pump(const Duration(milliseconds: 20));
+      // Es ging hinaus, bevor das Fenster ausgeblendet war.
+      kern.halt!.complete();
+      await warte(tester, 600);
+      expect(dialog, findsNothing);
+      expect(find.byType(Home), findsOneWidget, reason: 'der Bildschirm ist schwarz');
+      await warte(tester, 2400);
+    });
+
     for (final (groesse, schrift, sprache) in [
       (const Size(320, 480), 1.0, 'de'),
       (const Size(360, 640), 2.0, 'de'),
@@ -310,6 +350,26 @@ void main() {
       await tippe(tester, 'Senden');
       expect(kern.gesendet, isEmpty);
       expect(text, findsOneWidget);
+      await warte(tester, 2400);
+    });
+
+    testWidgets('DOPPELKLICK AUF SENDEN: eine Nachricht je Person, und die App steht noch',
+        (tester) async {
+      await mitListe(tester);
+      await oeffneListe(tester);
+      await tester.enterText(text, 'Grillen am Samstag');
+      await tester.pump();
+      final knopf = find
+          .byWidgetPredicate((w) => w is Text && w.data?.toUpperCase() == 'SENDEN')
+          .last;
+      await tester.ensureVisible(knopf);
+      await tester.pump();
+      await tester.tap(knopf);
+      await tester.tap(knopf, warnIfMissed: false);
+      await warte(tester, 600);
+      expect(kern.gesendet.map((g) => g.$1), ids);
+      expect(text, findsNothing);
+      expect(find.byType(Home), findsOneWidget, reason: 'der Bildschirm ist schwarz');
       await warte(tester, 2400);
     });
 

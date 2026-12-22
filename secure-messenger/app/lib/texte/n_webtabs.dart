@@ -113,6 +113,10 @@ const Map<String, Map<String, String>> browserFassung = {
     'minOne':
         'Without an app password your identity is gone as soon as you reload '
             'the page or close the tab.',
+    'n_notfall.letzteText':
+        'If you remove it, your identity exists only in this tab. As soon as '
+            'you reload the page or close the tab, it is gone, and you need '
+            'your 12 words to get it back.',
     'sicherung.untertitel':
         'Contacts, groups and history as an encrypted file. It only opens '
             'with your 12 words. Keys and attachments are not included.',
@@ -165,6 +169,10 @@ const Map<String, Map<String, String>> browserFassung = {
     'minOne':
         'Ohne App-Passwort ist deine Identität weg, sobald du die Seite neu '
             'lädst oder den Tab schließt.',
+    'n_notfall.letzteText':
+        'Wenn du sie entfernst, gibt es deine Identität nur noch in diesem '
+            'Tab. Sobald du die Seite neu lädst oder den Tab schließt, ist sie '
+            'weg, und du brauchst deine 12 Wörter, um sie zurückzuholen.',
     'sicherung.untertitel':
         'Kontakte, Gruppen und Verlauf als verschlüsselte Datei. Sie geht nur '
             'mit deinen 12 Wörtern auf. Schlüssel und Anhänge sind nicht darin.',

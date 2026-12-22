@@ -64,6 +64,17 @@ void main() {
     test('es gibt Themen zu pruefen', () => expect(themen, isNotEmpty));
 
     for (final th in themen) {
+      test('"RUECKGAENGIG" IN DER MELDUNG IST ZU LESEN: ${th.id}', () {
+        for (final hoch in [false, true]) {
+          final pal = lesbarePalette(th.pal, hoch: hoch);
+          final leiste = bitThema(pal, dunkel: th.dunkel).snackBarTheme;
+          expect(kontrastVerhaeltnis(leiste.actionTextColor!, leiste.backgroundColor!),
+              greaterThanOrEqualTo(4.5));
+        }
+      });
+    }
+
+    for (final th in themen) {
       test('${th.id}: muted und dim haben mindestens 4,5 : 1', () {
         final p = lesbarePalette(th.pal);
         for (final g in schriftGruende(p)) {

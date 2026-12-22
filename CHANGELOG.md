@@ -45,7 +45,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - „Nie sperren“ und jede andere Wahl gelten auch nach einem Neustart weiter.
 - Das Passwort lässt sich direkt ändern. Das Panik-Wort bleibt dabei erhalten.
 - Nach dem Panik-Wort sieht BitDM immer aus wie frisch installiert, egal was offen war.
-- Eine laufende Fernlöschung ist in den Chats und auf allen Reitern zu sehen. Beim Einrichten steht, was sie nicht kann.
+- Eine laufende Fernlöschung ist in den Chats und auf allen Reitern zu sehen. Beim Einrichten steht, was sie nicht kann. Läuft sie ab, während BitDM weggelegt ist, geht auch die Meldung „Empfangsbereit“ weg.
 - Beim Aufteilen der 12 Wörter fragt BitDM vor dem Senden nach und zeigt, wer welchen Teil hat.
 - „Alles löschen“ sagt genau, was zurückkommt und was nicht, und nennt deine Wallet.
 - Ist BitDM gesperrt, zeigt die App-Übersicht keinen Chat mehr. Der Sperrbildschirm erscheint gleich in deiner Sprache und deinem Thema.
@@ -90,7 +90,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Angefangener Text bleibt auch nach einem Neustart stehen. In der Liste steht „Entwurf“.
 - „Für mich löschen“ lässt sich sechs Sekunden lang zurücknehmen. Neu: „Chat leeren“.
 - Umfragen lassen sich beenden, Verteilerlisten ändern. Ein Tipp daneben wirft Eingaben nicht mehr weg.
-- Fenster zum Ausfüllen bleiben auch quer mit offener Tastatur sichtbar. Der zweite Tipp eines Doppeltipps trifft nichts mehr, was gerade erst aufging.
+- Fenster zum Ausfüllen bleiben auch quer mit offener Tastatur sichtbar. Der zweite Tipp eines Doppeltipps trifft nichts mehr, was gerade erst auf- oder zuging. Im Browser konnte er die ganze App schwarz machen.
 - „Bearbeiten“ ohne Änderung setzt kein „bearbeitet“ mehr. „Zurück“ hebt einen Filter der Chatliste auf, statt BitDM zu schließen.
 - Gelesene Nachrichten erkennst du an einem gefüllten Feld um die Haken, nicht nur an der Farbe.
 

@@ -275,11 +275,14 @@ void main() {
     await tester.tap(find.text(en('sendReq').toUpperCase()));
     // Auf den Text warten und nicht auf die Uhr: der Rechner ist mal voll.
     for (var i = 0;
-        i < 60 && find.text(en('n_kontaktweg.wartetAufNetz')).evaluate().isEmpty;
+        i < 200 && find.text(en('n_kontaktweg.wartetAufNetz')).evaluate().isEmpty;
         i++) {
       await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await tester.pump(const Duration(milliseconds: 50));
+      // DIE TESTUHR KAUM WEITER: nach 1,2 s nimmt der Uebungskern an, und dann
+      // steht hier nur noch "angenommen". Auf einem vollen Rechner war das
+      // schneller als der Text, um den es geht.
+      await tester.pump(const Duration(milliseconds: 5));
     }
     expect(find.text(en('n_kontaktweg.wartetAufNetz')), findsOneWidget);
     expect(find.text(en('reqSentNote')), findsNothing);

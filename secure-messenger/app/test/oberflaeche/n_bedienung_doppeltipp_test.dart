@@ -140,6 +140,37 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
     });
 
+    testWidgets('BEIM SCHLIESSEN zaehlt der zweite Klick nicht', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        navigatorObservers: [DoppeltippBeobachter()],
+        builder: (_, kind) => DoppeltippSchutz(child: kind!),
+        home: Builder(
+          builder: (context) => Center(
+            child: TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (ctx) => AlertDialog(actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx), child: const Text('Zu')),
+                ]),
+              ),
+              child: const Text('Auf'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('Auf'));
+      await tester.pumpAndSettle();
+      await tester.pump(DoppeltippSchutz.dauer);
+      final zu = tester.getCenter(find.text('Zu'));
+      await tester.tapAt(zu);
+      await tester.tapAt(zu);
+      await tester.pumpAndSettle();
+      expect(find.text('Zu'), findsNothing);
+      expect(find.text('Auf'), findsOneWidget, reason: 'die App dahinter ging mit zu');
+      await tester.pump(DoppeltippSchutz.dauer);
+    });
+
     testWidgets('TASTATUR UND VORLESEN wirken sofort', (tester) async {
       final griff = tester.ensureSemantics();
       await baue(tester);
@@ -164,6 +195,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       await tester.tapAt(knopf, kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
+      // Kein Doppelklick mehr: der Klick danach soll wieder etwas oeffnen.
+      await tester.pump(DoppeltippSchutz.dauer);
       await tester.tapAt(knopf);
       await tester.pumpAndSettle();
       expect(find.text('Ja'), findsOneWidget, reason: 'der Klick daneben schloss das Menue nicht');

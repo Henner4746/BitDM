@@ -150,6 +150,9 @@ ThemeData bitThema(Pal p,
       behavior: SnackBarBehavior.floating,
       backgroundColor: p.surf2,
       contentTextStyle: m(12.5, farbe: p.ink),
+      // Ohne dies nahm Material ein dunkles Violett: "Rückgängig" war im dunklen
+      // Thema kaum zu lesen (2,7 zu 1).
+      actionTextColor: p.accLight,
       elevation: 2,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10), side: BorderSide(color: p.line)),

@@ -58,6 +58,8 @@ extension _Verteilerlisten on _HomeState {
         final bereit = roh.isNotEmpty && zuViel == 0 && !laeuft && offen.isNotEmpty;
 
         Future<void> schicke() async {
+          // Ein zweiter Klick, bevor der Knopf grau ist: siehe eingabe_dialog.dart.
+          if (laeuft) return;
           neu(() {
             laeuft = true;
             meldung = null;
@@ -69,7 +71,7 @@ extension _Verteilerlisten on _HomeState {
           if (r.fehlgeschlagen > 0 && st.letzterFehler == 'zuLang') st.vergissFehler();
           final namen = [for (final m in [...r.gescheitert, ...r.keinKontakt]) kontaktEinzeilig(m)];
           if (r.gescheitert.isEmpty && r.gesendet > 0) {
-            if (ctx.mounted) Navigator.pop(ctx);
+            _schliesse(ctx);
             _hinweis(namen.isEmpty
                 ? t('listSent').replaceFirst('{n}', '${r.gesendet}')
                 : '${t('listSent').replaceFirst('{n}', '${r.gesendet}')}. '
@@ -147,7 +149,7 @@ extension _Verteilerlisten on _HomeState {
               _knopfPaar(
                 outlineBtn(t('listDelete'), () async {
                   if (!await _listeWirklichLoeschen(ctx, v)) return;
-                  if (ctx.mounted) Navigator.pop(ctx);
+                  _schliesse(ctx);
                   await st.loescheVerteiler(v.id);
                 }, accent: false, padding: const EdgeInsets.all(10)),
                 outlineBtn(t('n_zeit.listeAendern'), () async {

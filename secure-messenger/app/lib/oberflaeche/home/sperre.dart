@@ -640,7 +640,10 @@ extension _Sperre on _HomeState {
         case UnlockFactorKind.passphrase:
           pwCtl.clear();
           final eingegeben = await _frageGeheimnis(
-              titel: t('freshAuthTitle'), ctl: pwCtl, hinweis: t('freshAuthPw'));
+              titel: t('freshAuthTitle'),
+              ctl: pwCtl,
+              hinweis: t('freshAuthPw'),
+              tun: t('n_notfall.bestaetigen'));
           final pw = pwCtl.text;
           pwCtl.clear();
           if (eingegeben != true || !mounted) return false;
@@ -784,6 +787,8 @@ extension _Sperre on _HomeState {
     required TextEditingController ctl,
     required String hinweis,
     bool nurZahlen = false,
+    // Beim Nachweis mitten in der App ist nichts zu entsperren.
+    String? tun,
   }) {
     return showDialog<bool>(
       context: context,
@@ -812,7 +817,7 @@ extension _Sperre on _HomeState {
           TextButton(
               onPressed: () => Navigator.of(ctx).pop(true),
               child:
-                  Text(t('unlock'), style: mono(size: 12, color: p.accLight))),
+                  Text(tun ?? t('unlock'), style: mono(size: 12, color: p.accLight))),
         ],
       ),
     );

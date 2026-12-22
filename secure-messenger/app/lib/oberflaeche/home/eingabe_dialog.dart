@@ -46,7 +46,7 @@ extension _EingabeDialog on _HomeState {
             onPopInvokedWithResult: (weg, _) async {
               if (weg) return;
               if (gefuellt() && !await _sollVerwerfen(ctx, frage)) return;
-              if (ctx.mounted) Navigator.pop(ctx);
+              _schliesse(ctx);
             },
             child: Dialog(
               key: const ValueKey('eingabe-dialog'),
@@ -80,6 +80,12 @@ extension _EingabeDialog on _HomeState {
                           onPressed: laeuft
                               ? null
                               : () async {
+                                  // Der Knopf wird erst mit dem naechsten Bild
+                                  // grau. Zwei Klicks davor schickten zweimal
+                                  // und schlossen zweimal: das Fenster und die
+                                  // App dahinter, der Bildschirm blieb schwarz
+                                  // (Nachpruefung vom 22.12.2026).
+                                  if (laeuft) return;
                                   neu(() => laeuft = true);
                                   try {
                                     await beiTun(ctx, neu);
@@ -96,6 +102,15 @@ extension _EingabeDialog on _HomeState {
           );
         }),
       );
+  }
+
+  /// Schliesst das Fenster von [ctx], aber nur, wenn es noch das oberste ist.
+  ///
+  /// Nach einem `await` immer hiermit: hat inzwischen "Abbrechen" oder ein
+  /// zweiter Klick geschlossen, lebt [ctx] noch, bis das Fenster ausgeblendet
+  /// ist, und `Navigator.pop` naehme dann die App dahinter weg.
+  void _schliesse(BuildContext ctx) {
+    if (ctx.mounted && (ModalRoute.of(ctx)?.isCurrent ?? false)) Navigator.pop(ctx);
   }
 
   Future<bool> _sollVerwerfen(BuildContext ctx, ({String titel, String text})? frage) async =>

@@ -162,7 +162,7 @@ void main() {
     await warte(tester);
     expect(find.text('Confirm it is you'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, _panik);
-    await tester.tap(find.text('Unlock'));
+    await tester.tap(find.text('Confirm'));
     await bisWeg(tester);
     wieNeu('bestaetigen');
     await warte(tester, 12);

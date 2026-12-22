@@ -432,7 +432,7 @@ extension _Notfall on _HomeState {
                 () => st.setzePanikPasswort(eins.text))) {
               return;
             }
-            if (ctx.mounted) Navigator.pop(ctx);
+            _schliesse(ctx);
           } on PanikWortUngueltigException catch (e) {
             if (ctx.mounted) {
               neu(() => fehler = t(e.grund == PanikWortFehler.zuKurz

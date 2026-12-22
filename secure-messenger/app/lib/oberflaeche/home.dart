@@ -1124,6 +1124,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         // 15 legte dort sonst einen hellgrauen Schleier ueber das dunkle Thema.
         value: (_schriftThema.dunkel ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
             .copyWith(
+                // Bis Android 14 legte Flutter hier von sich aus ein Viertel
+                // Schwarz hinter die Uhr: im hellen Thema ein grauer Balken.
+                statusBarColor: Colors.transparent,
                 systemNavigationBarColor: p.navbg,
                 systemNavigationBarDividerColor: Colors.transparent,
                 systemNavigationBarIconBrightness:

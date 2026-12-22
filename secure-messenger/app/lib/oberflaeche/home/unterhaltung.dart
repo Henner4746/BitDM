@@ -627,9 +627,14 @@ extension _Unterhaltung on _HomeState {
                     if (!niedrig) Text(st.tipptGerade(cid)
                             ? t('typing').toUpperCase()
                             : [
-                                if (st.gruppeZu(cid) case final g?)
+                                // Bei einer Gruppe ohne "verschluesselt": mit
+                                // der Zahl davor war "Details" abgeschnitten,
+                                // und dass man hier tippen kann, sagt nur das.
+                                if (st.gruppeZu(cid) case final g?) ...[
                                   _mitgliederZahl(g.mitglieder.length),
-                                t(st.istNotizen(cid) ? 'n_zeit.notizKopf' : 'encDetails'),
+                                  t('encDetails').split(' · ').last,
+                                ] else
+                                  t(st.istNotizen(cid) ? 'n_zeit.notizKopf' : 'encDetails'),
                               ].join(' · ').toUpperCase(),
                         maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: mono(size: 10, color: st.tipptGerade(cid) ? p.accLight : p.dim, spacing: 1)),

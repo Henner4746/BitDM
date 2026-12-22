@@ -410,7 +410,7 @@ extension _Befehle on _HomeState {
           if (ctx.mounted) neu(() => fehler = t('n_zeit.umfrageNichtGesendet'));
           return;
         }
-        if (ctx.mounted) Navigator.pop(ctx);
+        _schliesse(ctx);
         if (mounted && antwort != null && chat == cid) setState(() => _antwortZiel = null);
       },
     );

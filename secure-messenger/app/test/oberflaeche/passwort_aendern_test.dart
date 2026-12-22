@@ -116,7 +116,7 @@ void main() {
     // Das Blatt faehrt noch herein; sonst trifft der Tipp daneben.
     await warte(tester);
     await tester.enterText(find.byType(TextField).last, _altes);
-    await tester.tap(find.text('Unlock'));
+    await tester.tap(find.text('Confirm'));
   }
 
   Future<void> tippeNeu(WidgetTester tester, String pw) async {

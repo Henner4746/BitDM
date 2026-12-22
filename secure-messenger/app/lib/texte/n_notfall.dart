@@ -8,6 +8,7 @@ const Map<String, Map<String, String>> texteNNotfall = {
   'en': <String, String>{
     // Passwort aendern, Methode entfernen.
     'n_notfall.aendern': 'Change',
+    'n_notfall.bestaetigen': 'Confirm',
     'n_notfall.loescht': 'Deleting…',
     'n_notfall.pwFrage': 'Do you want to change the password or remove it?',
     'n_notfall.pwAendern': 'Change password',
@@ -60,6 +61,7 @@ const Map<String, Map<String, String>> texteNNotfall = {
   },
   'de': <String, String>{
     'n_notfall.aendern': 'Ändern',
+    'n_notfall.bestaetigen': 'Bestätigen',
     'n_notfall.loescht': 'Wird gelöscht…',
     'n_notfall.pwFrage': 'Möchtest du das Passwort ändern oder entfernen?',
     'n_notfall.pwAendern': 'Passwort ändern',

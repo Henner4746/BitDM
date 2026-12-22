@@ -64,10 +64,20 @@ class _DoppeltippSchutzState extends State<DoppeltippSchutz> {
 }
 
 /// Sagt [DoppeltippSchutz], wenn der Navigator einen Dialog, ein Blatt oder ein
-/// Menue oeffnet. Ganze Seiten gehoeren nicht dazu.
+/// Menue oeffnet oder schliesst. Ganze Seiten gehoeren nicht dazu.
 class DoppeltippBeobachter extends NavigatorObserver {
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    final hier = navigator?.context;
+    if (route is PopupRoute && hier != null) DoppeltippSchutz.geoeffnet(hier);
+  }
+
+  /// AUCH BEIM SCHLIESSEN. Ein Doppelklick auf "Senden" schloss das Fenster,
+  /// und der zweite Klick traf, was darunter lag, oder noch einmal denselben
+  /// Knopf: dann ging die App dahinter mit zu, und der Bildschirm blieb schwarz
+  /// (Nachpruefung am Browser, 22.12.2026).
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     final hier = navigator?.context;
     if (route is PopupRoute && hier != null) DoppeltippSchutz.geoeffnet(hier);
   }
