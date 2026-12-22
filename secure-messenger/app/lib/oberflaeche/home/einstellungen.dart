@@ -106,7 +106,9 @@ extension _Einstellungen on _HomeState {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(22, 11, 22, 22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        h2(t('settings')),
+        // Ein einziges langes Wort: bei grosser Schrift lieber kleiner als
+        // "EINSTELLUNG / EN".
+        FittedBox(fit: BoxFit.scaleDown, child: h2(t('settings'))),
         const SizedBox(height: 17),
         // Die Hilfe steht ganz oben: wer hier landet, weil etwas nicht geht,
         // soll nicht erst bis zum Ende scrollen muessen.
