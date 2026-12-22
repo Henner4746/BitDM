@@ -15,6 +15,7 @@
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/lock/key_vault.dart' show KeyVault;
 import 'package:bitdm/data.dart';
 import 'package:bitdm/main.dart';
 import 'package:bitdm/texte/hilfe.dart';
@@ -157,6 +158,27 @@ void main() {
       expect(textFuer('de', 'hilfe.grenzen.antwort'), contains('Verlauf'));
       expect(textFuer('en', 'hilfe.grenzen.antwort'), contains('calls'));
       expect(textFuer('en', 'hilfe.grenzen.antwort'), contains('history'));
+    });
+
+    // Bis 22.12.2026 behauptete die Hilfe, ab Werk empfange BitDM nur beim
+    // Oeffnen. Voreingestellt sind 15 Minuten.
+    test('DIE HILFE NENNT DIE VOREINSTELLUNG DES EMPFANGS, WIE SIE IST', () {
+      expect(textFuer('de', 'hilfe.hintergrund.antwort'),
+          contains('alle ${KeyVault.empfangsTaktAbWerk} Minuten'));
+      expect(textFuer('en', 'hilfe.hintergrund.antwort'),
+          contains('every ${KeyVault.empfangsTaktAbWerk} minutes'));
+      expect(textFuer('de', 'hilfe.hintergrund.antwort'),
+          isNot(contains('nur, wenn du die App öffnest')));
+      // Mit "Sofort" und App-Sperre kommt trotzdem nichts — das steht dabei.
+      expect(textFuer('de', 'hilfe.hintergrund.antwort'),
+          contains('Sofort“ kommt im Hintergrund nichts an'));
+    });
+
+    test('DER RELAY SIEHT, WER AN WEN SCHREIBT, UND DIE HILFE SAGT ES', () {
+      expect(textFuer('de', 'hilfe.grenzen.antwort'),
+          contains('welche ID wann an welche andere schreibt'));
+      expect(textFuer('en', 'hilfe.grenzen.antwort'),
+          contains('which ID writes to which other ID'));
     });
 
     test('echte Umlaute, kein Zeichensalat', () {

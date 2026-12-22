@@ -7,8 +7,13 @@
 //   * Verloren / Wiederherstellen: data.dart (restoreIntro, pwLostNote, wipeExplain,
 //     trustSub), README "Recovery on a new device", "Signing out a device".
 //   * Anfrage wartet: data.dart (reqSentNote, reqWaitsNote, peerNeedsUpdate).
-//   * Hintergrund: data.dart (bgOffNote, bgConflict, bgUntilLock), README "Platforms".
+//   * Hintergrund: key_vault.dart (empfangsTaktAbWerk = 15 Minuten, bis
+//     22.12.2026 stand hier "nur beim Oeffnen"), AppState.empfangMoeglich,
+//     data.dart (bgOffNote, bgConflict, bgUntilLock), README "Platforms".
+//     Im Browser gilt eine andere Antwort (Paket "webtabs").
 //   * Grenzen: README "What it protects" und "Known gaps", docs/FUNKTIONSVERGLEICH.md.
+//     Dass der Relay Absender UND Empfaenger sieht: server/relay_server.py
+//     (er muss jeden Umschlag zustellen) und website/privacy.html.
 //   * Updates: README "Android" (Obtainium, eigene F-Droid-Quelle).
 //   * Tastenkuerzel: oberflaeche/home/tastatur.dart und unterhaltung.dart.
 //   * Jemanden finden: texte/freund_einladen.dart ("Freund einladen" auf
@@ -62,8 +67,8 @@ const Map<String, Map<String, String>> texteHilfe = {
         'You can only write once the other person accepts your request. '
         'Until then it stays in your chat list as "Pending"; after that the '
         'chat is there. They only see it when their '
-        'BitDM reaches the relay: if they do not receive in the background, '
-        'that is when they open the app. The relay keeps messages for up to '
+        'BitDM reaches the relay. That can take until they next open the app, '
+        'above all with an app lock. The relay keeps messages for up to '
         '14 days.\n\n'
         'Also check: Is the ID right, character by character (a QR code is '
         'safest)? Is "Nearby only" switched on? Then no request goes out; it '
@@ -74,21 +79,26 @@ const Map<String, Map<String, String>> texteHilfe = {
 
     'hilfe.hintergrund.frage': 'Why are no messages arriving in the background?',
     'hilfe.hintergrund.antwort':
-        'By default BitDM only receives when you open the app. Background '
-        'receiving is under Settings › Receiving › "Receive in the '
-        'background" (Android only): Live, every 15 minutes, every hour, or '
-        'Push (needs the small ntfy app). Nothing is lost meanwhile: the '
-        'relay keeps messages for up to 14 days.\n\n'
-        'Some phones (Xiaomi, Samsung, Huawei, Oppo and others) still stop '
-        'apps in the background to save battery. "Open battery settings" '
-        'under Settings › Receiving takes you there: allow BitDM without '
-        'restrictions or switch off battery optimization for it.\n\n'
-        'The usual stumbling block is the lock. The relay only answers a '
-        'signature made with your key, and that key sits behind the app lock. '
-        'With "Lock again after: Instantly" nothing arrives in the '
-        'background; with 1 or 5 minutes only until that time is up. Around '
-        'the clock it only works with "Never". On the PC the connection stays '
-        'open as long as the app is running.',
+        'On Android, BitDM checks for new messages every 15 minutes, even '
+        'when you are not using it. You can change that under Settings › '
+        'Receiving › "Receive in the background": live, less often, by push '
+        '(needs a push app such as ntfy) or off. Nothing is lost meanwhile: '
+        'the relay keeps messages for up to 14 days.\n\n'
+        'If nothing arrives, it is usually the app lock. While BitDM is '
+        'locked it cannot fetch anything: the relay only answers a signature '
+        'made with your key, and that key sits behind the lock. With "Lock '
+        'again after: Instantly" nothing arrives in the background; with 1 or '
+        '5 minutes only until that time is up. Around the clock it only works '
+        'with "Never", or without an app lock.\n\n'
+        'Some phones (Xiaomi, Samsung, Huawei, Oppo and others) stop apps in '
+        'the background to save battery. "Open battery settings" under '
+        'Settings › Receiving takes you there: allow BitDM without '
+        'restrictions or switch off battery optimization for it. If messages '
+        'do arrive but nothing pops up, notifications for BitDM are switched '
+        'off on the phone.\n\n'
+        'On the PC, messages arrive as long as BitDM is running and not '
+        'locked. If you close it, they wait at the relay and arrive when you '
+        'open it again.',
 
     'hilfe.grenzen.frage': 'What BitDM cannot do',
     'hilfe.grenzen.antwort':
@@ -103,9 +113,10 @@ const Map<String, Map<String, String>> texteHilfe = {
         '• A forgotten app password cannot be reset. The messages on that '
         'device are gone; your 12 words bring the identity back on another '
         'device.\n'
-        '• The relay cannot read what you write, but it does see which '
-        'addresses connect when, and how much they send.\n'
-        '• No messenger protects a phone that is already compromised, or one '
+        '• The relay cannot read what you write. But it does see which ID '
+        'writes to which other ID, when, and how much, and without Tor also '
+        'your IP address. It does not know any names.\n'
+        '• No messenger protects a device that is already compromised, or one '
         'stolen while unlocked.',
 
     'hilfe.updates.frage': 'Updates',
@@ -148,7 +159,8 @@ const Map<String, Map<String, String>> texteHilfe = {
         'Settings › Security › Trusted contacts splits your 12 words into '
         'parts for friends. Several together (for example 3 of 5) restore your '
         'identity; one part alone reveals nothing. Give each part to a '
-        'different person.\n\n'
+        'different person. A part you send as a message never disappears by '
+        'itself, whatever timer the chat has.\n\n'
         'Right above it, "Remote wipe by trusted contacts" lets several of '
         'them have a lost phone wiped together. It only works while BitDM is '
         'unlocked and online on that phone.',
@@ -225,9 +237,9 @@ const Map<String, Map<String, String>> texteHilfe = {
         'Schreiben könnt ihr erst, wenn die andere Person deine Anfrage '
         'annimmt. Bis dahin steht die Anfrage als „Ausstehend“ in deiner '
         'Chatliste, danach ist dort der Chat. Die andere Person sieht die '
-        'Anfrage erst, wenn ihr BitDM den Relay erreicht: empfängt sie nicht im '
-        'Hintergrund, ist das erst beim Öffnen der App. Der Relay hält '
-        'Nachrichten bis zu 14 Tage.\n\n'
+        'Anfrage erst, wenn ihr BitDM den Relay erreicht. Das kann dauern, bis '
+        'sie die App das nächste Mal öffnet, vor allem mit App-Sperre. Der '
+        'Relay hält Nachrichten bis zu 14 Tage.\n\n'
         'Prüf außerdem: Stimmt die ID Zeichen für Zeichen (per QR-Code ist es '
         'am sichersten)? Ist „Nur in der Nähe“ an? Dann geht keine Anfrage '
         'hinaus; sie geht von selbst, sobald du den Schalter ausschaltest. '
@@ -237,22 +249,27 @@ const Map<String, Map<String, String>> texteHilfe = {
 
     'hilfe.hintergrund.frage': 'Warum kommen keine Nachrichten im Hintergrund?',
     'hilfe.hintergrund.antwort':
-        'Standardmäßig empfängt BitDM nur, wenn du die App öffnest. '
-        'Empfang im Hintergrund schaltest du unter Einstellungen › Empfang › '
-        '„Im Hintergrund empfangen“ ein (nur Android): ständig, alle 15 '
-        'Minuten, stündlich oder per Anstoß (braucht die kleine ntfy-App). '
+        'Auf Android sieht BitDM alle 15 Minuten nach neuen Nachrichten, auch '
+        'wenn du es gerade nicht benutzt. Ändern kannst du das unter '
+        'Einstellungen › Empfang › „Im Hintergrund empfangen“: ständig, '
+        'seltener, per Anstoß (braucht eine Push-App wie ntfy) oder aus. '
         'Verloren geht in der Zwischenzeit nichts: Der Relay hält Nachrichten '
         'bis zu 14 Tage.\n\n'
-        'Manche Handys (Xiaomi, Samsung, Huawei, Oppo und andere) beenden '
-        'Apps im Hintergrund trotzdem, um Akku zu sparen. „Akku-Einstellungen '
-        'öffnen“ unter Einstellungen › Empfang führt dorthin: BitDM ohne '
-        'Einschränkungen erlauben oder die Akku-Optimierung dafür ausschalten.\n\n'
-        'Der häufigste Stolperstein ist die Sperre. Der Relay antwortet nur auf '
+        'Kommt nichts an, liegt es meist an der App-Sperre. Solange BitDM '
+        'gesperrt ist, kann es nichts abholen: Der Relay antwortet nur auf '
         'eine Unterschrift mit deinem Schlüssel, und der liegt hinter der '
-        'App-Sperre. Bei „Wieder sperren nach: Sofort“ kommt im Hintergrund '
-        'nichts an, bei 1 oder 5 Minuten nur, bis die Frist um ist. Rund um die '
-        'Uhr geht es nur mit „Nie“. Am PC bleibt die Verbindung offen, solange '
-        'die App läuft.',
+        'Sperre. Bei „Wieder sperren nach: Sofort“ kommt im Hintergrund nichts '
+        'an, bei 1 oder 5 Minuten nur, bis die Frist um ist. Rund um die Uhr '
+        'geht es nur mit „Nie“ oder ohne App-Sperre.\n\n'
+        'Manche Handys (Xiaomi, Samsung, Huawei, Oppo und andere) beenden '
+        'Apps im Hintergrund, um Akku zu sparen. „Akku-Einstellungen öffnen“ '
+        'unter Einstellungen › Empfang führt dorthin: BitDM ohne '
+        'Einschränkungen erlauben oder die Akku-Optimierung dafür '
+        'ausschalten. Kommen Nachrichten an, aber ohne Hinweis, sind die '
+        'Benachrichtigungen für BitDM im Handy ausgeschaltet.\n\n'
+        'Am PC kommen Nachrichten an, solange BitDM läuft und nicht gesperrt '
+        'ist. Schließt du es, warten sie beim Relay und kommen beim nächsten '
+        'Öffnen.',
 
     'hilfe.grenzen.frage': 'Was BitDM nicht kann',
     'hilfe.grenzen.antwort':
@@ -267,9 +284,10 @@ const Map<String, Map<String, String>> texteHilfe = {
         '• Ein vergessenes App-Passwort lässt sich nicht zurücksetzen. Die '
         'Nachrichten auf dem Gerät sind dann weg; mit den 12 Wörtern holst du '
         'die Identität auf einem anderen Gerät zurück.\n'
-        '• Der Relay kann nicht lesen, was du schreibst, sieht aber, welche '
-        'Adressen sich wann verbinden und wie viel sie senden.\n'
-        '• Kein Messenger schützt ein Telefon, das schon befallen ist, oder '
+        '• Der Relay kann nicht lesen, was du schreibst. Er sieht aber, welche '
+        'ID wann an welche andere schreibt und wie viel, und ohne Tor auch '
+        'deine IP-Adresse. Namen kennt er nicht.\n'
+        '• Kein Messenger schützt ein Gerät, das schon befallen ist, oder '
         'eines, das entsperrt gestohlen wurde.',
 
     'hilfe.updates.frage': 'Updates',
@@ -312,7 +330,9 @@ const Map<String, Map<String, String>> texteHilfe = {
         'Einstellungen › Sicherheit › Vertrauenskontakte zerlegt deine 12 '
         'Wörter in Teile für Freunde. Einige zusammen (zum Beispiel 3 von 5) '
         'stellen deine Identität wieder her; ein Teil allein verrät nichts. '
-        'Gib jeden Teil einer anderen Person.\n\n'
+        'Gib jeden Teil einer anderen Person. Ein Teil, den du als Nachricht '
+        'schickst, verschwindet nie von selbst, egal welche Frist im Chat '
+        'eingestellt ist.\n\n'
         'Gleich darüber lässt die „Fernlöschung durch Vertrauenskontakte“ '
         'mehrere von ihnen ein verlorenes Telefon gemeinsam löschen. Das '
         'wirkt nur, solange BitDM dort entsperrt und online ist.',
