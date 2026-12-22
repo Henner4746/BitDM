@@ -119,14 +119,17 @@ void main() {
     }
   });
 
-  test('der Chat weckt die Emoji-Schrift, der Start nicht', () {
+  test('Chat und Vorschau wecken die Emoji-Schrift, der Start nicht', () {
     // kIsWeb ist im Test falsch, darum am Quelltext geprueft.
-    final rufer = [
+    final quelle = [
       for (final f in Directory('lib').listSync(recursive: true).whereType<File>())
-        if (f.path.endsWith('.dart') && f.readAsStringSync().contains('emojiImBrowserLaden();'))
-          f.uri.pathSegments.last,
+        if (f.path.endsWith('.dart')) f.readAsStringSync(),
+    ].join('\n');
+    final rufer = [
+      for (final m in RegExp(r'(\w+)\([^)]*\) \{\s*(?://.*\s*)*emojiImBrowserLaden\(\);').allMatches(quelle)) m[1],
     ];
-    expect(rufer, ['unterhaltung.dart']);
+    expect(rufer, unorderedEquals(['auszug', 'chatScreen']));
+    expect('emojiImBrowserLaden();'.allMatches(quelle), hasLength(2), reason: 'ein weiterer Aufruf');
   });
 
   final engine = _engineOrdner();

@@ -166,6 +166,8 @@ extension _Unterhaltung on _HomeState {
 
   /// Ein kurzer Auszug einer Nachricht — fuer Zitat, Antwortleiste und Liste.
   String auszug(Message m) {
+    // Die Chatliste steht nach einem Neuladen vor dem ersten Chat da.
+    emojiImBrowserLaden();
     if (m.widerrufen) return t('deletedMsg');
     if (m.kind == MessageKind.anhang && sprachName.hasMatch(m.text)) {
       return t('voice');

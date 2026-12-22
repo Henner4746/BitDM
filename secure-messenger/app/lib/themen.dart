@@ -91,11 +91,18 @@ var _emojiGeweckt = false;
 /// bunten einmal da, gehen sie vor. Und das Reaktionsmenue zeigt sonst beim
 /// ersten Oeffnen einen Moment lang Kaestchen.
 ///
-/// ERST IM CHAT, nicht beim Start: der soll nicht langsamer werden. Flaggen
-/// (0,7 MB) gibt es nur in ihrem Stueck, die findet die Engine allein.
+/// ERST MIT DEM ERSTEN CHAT ODER DER ERSTEN VORSCHAU, nicht beim Start: der
+/// soll nicht langsamer werden. Flaggen (0,7 MB) gibt es nur in ihrem Stueck,
+/// die findet die Engine allein.
 void emojiImBrowserLaden() {
   if (!kIsWeb || _emojiGeweckt) return;
   _emojiGeweckt = true;
+  // EIN BILD MEHR NACH JEDER NEUEN SCHRIFT. WebKit zeigte das letzte sonst
+  // erst, wenn sich wieder etwas bewegte: bis dahin blieb ✅ ein Kaestchen.
+  final bindung = WidgetsBinding.instance;
+  PaintingBinding.instance.systemFonts.addListener(
+    () => bindung.addPostFrameCallback((_) => bindung.scheduleForcedFrame()),
+  );
   TextPainter(
     text: const TextSpan(text: emojiWecker),
     textDirection: TextDirection.ltr,

@@ -12,7 +12,7 @@ Alles andere kommt erst bei Bedarf und bleibt danach im Browser
 
 | Wann | Was der Browser lädt |
 |---|---|
-| der erste Chat geht auf | alle Emoji außer Flaggen, 1,3 MB |
+| der erste Chat oder die erste Vorschau in der Liste | alle Emoji außer Flaggen, 1,3 MB |
 | eine Flagge kommt vor | 709 KB |
 | ein Satz Hebräisch / Arabisch | 21 / 66 KB |
 | ein Satz Chinesisch / Koreanisch | rund 120 / 35 KB |
