@@ -2602,15 +2602,45 @@ class RealMessengerCore implements MessengerCore {
     if (neuerKontakt != null && neu) _meldeAnfrage(von);
 
     // Doppelt zugestellte Nachrichten nicht noch einmal melden.
-    if (neu) {
-      _incoming.add(nachricht);
-      unawaited(_sendeQuittung(von, p.messageId));
-    } else {
-      // ABER NOCH EINMAL QUITTIEREN. Eine Wiederholung heisst: beim Absender
-      // steht sie noch nicht auf "zugestellt" — die erste Quittung ist
-      // verloren gegangen. Ohne diese Zeile schickte er sie bei jedem
-      // Verbinden erneut, und der Haken kaeme nie.
-      unawaited(_sendeQuittung(von, p.messageId));
+    if (neu) _incoming.add(nachricht);
+    // ABER NOCH EINMAL QUITTIEREN. Eine Wiederholung heisst: beim Absender
+    // steht sie noch nicht auf "zugestellt" — die erste Quittung ist
+    // verloren gegangen. Ohne das schickte er sie bei jedem Verbinden
+    // erneut, und der Haken kaeme nie.
+    _quittiereEingang(von, p.messageId);
+  }
+
+  /// Quittiert eine eben abgelegte Nachricht — AUSSER BEI EINER OFFENEN
+  /// ANFRAGE.
+  ///
+  /// Wer einen Fremden noch nicht angenommen hat, gibt ihm damit auch kein
+  /// Lebenszeichen (G2, Fund 11): die Quittung sagte bisher jedem, der die
+  /// Adresse kennt, dass sie benutzt wird und wann das Geraet am Netz ist.
+  /// Blockieren und Ablehnen versprechen genau das Gegenteil. Mit der Annahme
+  /// holt [_nimmAn] sie nach; bis dahin steht beim Absender ein Haken, und
+  /// das stimmt ja auch.
+  void _quittiereEingang(String von, String messageId) {
+    if (_chats?.kontakt(von)?.state == ContactState.incomingPending) return;
+    unawaited(_sendeQuittung(von, messageId));
+  }
+
+  /// Die Quittungen, die [_quittiereEingang] bei einer offenen Anfrage
+  /// zurueckgehalten hat.
+  ///
+  /// GEBUENDELT: eine Quittung darf mehrere Kennungen nennen, das lesen alle
+  /// Fassungen. In Stuecken, weil ein Fremder beliebig viel geschrieben haben
+  /// kann und die Nutzlast eine Grenze hat.
+  Future<void> _holeQuittungenNach(String von) async {
+    final alle = _chats?.fremdeKennungen(von) ?? const <String>[];
+    if (alle.isEmpty) return;
+    await Future<void>.delayed(quittungsVerzug());
+    const jeStueck = 50;
+    for (var i = 0; i < alle.length; i += jeStueck) {
+      await _stelleQuittungZu(
+          von,
+          Payload.control(PayloadKind.deliveryReceipt, _neueId(),
+              DateTime.now().toUtc(),
+              refs: alle.sublist(i, min(i + jeStueck, alle.length))));
     }
   }
 
@@ -2696,7 +2726,7 @@ class RealMessengerCore implements MessengerCore {
       _anhangWechsel.add(eintrag);
     }
     // Auch bei einer Wiederholung — siehe [_legeEingangAb].
-    unawaited(_sendeQuittung(von, p.messageId));
+    _quittiereEingang(von, p.messageId);
   }
 
   /// Was ein anderes Geraet DERSELBEN Identitaet gerade verschickt hat.
@@ -3548,11 +3578,14 @@ class RealMessengerCore implements MessengerCore {
     for (final ref in refs) {
       final seq = chats.seqVon(von, ref, myId);
       if (seq == null) continue;
-      if (status == MessageStatus.read) {
-        chats.markiereGelesenBis(von, myId, seq);
-      } else {
-        chats.setzeStatus(von, myId, ref, status);
-      }
+      // DIE GENANNTE IMMER, DIE FRUEHEREN NUR, WENN SIE ANKAMEN. Eine
+      // Lesebestaetigung bis 2.2.0 nennt allein die neueste und meint "alles
+      // bis hierher"; was davon hier noch auf einem Haken steht, hat drueben
+      // niemand gelesen ([ChatRepository.markiereGelesenBis]).
+      chats.setzeStatus(von, myId, ref, status);
+      final mit = status == MessageStatus.read
+          ? chats.markiereGelesenBis(von, myId, seq)
+          : const <String>[];
       // ZUGESTELLT: eine geheime Nachricht wird jetzt aus dem eigenen Verlauf
       // geschwaerzt. Vorher nicht — bis zur Quittung braucht der Nachversand
       // den Text (auch der Relay-Nachschub nach einer Funkzustellung).
@@ -3561,11 +3594,15 @@ class RealMessengerCore implements MessengerCore {
         chats.setzeGeheim(ref, false);
         _verlaufWechsel.add(von);
       }
-      _meldeStatus(MessageStatusUpdate(
-          messageId: ref,
-          chatId: von,
-          status: status,
-          at: DateTime.now().toUtc()));
+      for (final id in [...mit, ref]) {
+        _meldeStatus(MessageStatusUpdate(
+            messageId: id,
+            chatId: von,
+            // Den Stand aus der Ablage: er geht nur vorwaerts, und eine
+            // Zustellquittung kann nach der Lesebestaetigung eintreffen.
+            status: chats.nachricht(von, myId, id)?.status ?? status,
+            at: DateTime.now().toUtc()));
+      }
     }
   }
 
@@ -3686,6 +3723,8 @@ class RealMessengerCore implements MessengerCore {
         state: ContactState.active, displayName: k.displayName ?? displayName);
     _chats!.speichereKontakt(aktiv);
     unawaited(_antworte(k.id, PayloadKind.contactAccept));
+    // Was er vor der Annahme schrieb, bekommt jetzt seine zwei Haken.
+    unawaited(_holeQuittungenNach(k.id));
     return aktiv;
   }
 
@@ -5336,6 +5375,12 @@ class RealMessengerCore implements MessengerCore {
   @override
   Future<void> markRead(String contactId) async {
     _fordereChat(contactId);
+    // WAS NEU IST, WIRD BEIM NAMEN GENANNT, nicht nur die neueste (seit
+    // 22.12.2026). Die Gegenseite hebt eine fruehere Nachricht nur noch dann
+    // auf "gelesen", wenn sie zugestellt ist — und die Zustellquittung wartet
+    // ihre eigene Zufallszeit ab, kann also NACH dieser hier ankommen. Apps
+    // bis 2.2.0 lesen jede Kennung als "bis hierher", das passt auch.
+    final genannt = _chats?.zuBestaetigen(contactId) ?? const <String>[];
     // ZUERST DIE EIGENE ZAHL, unabhaengig vom Schalter darunter: ob die
     // Gegenseite eine Lesebestaetigung bekommt, ist eine andere Frage als die,
     // ob hier noch ein Zaehler stehen soll.
@@ -5351,11 +5396,11 @@ class RealMessengerCore implements MessengerCore {
       return;
     }
 
-    final ungelesen = _db!.raw.select(
-        'SELECT id FROM messages WHERE chat_id=? AND is_mine=0 ORDER BY seq DESC LIMIT 1',
-        [contactId]);
-    if (ungelesen.isEmpty) return;
-    final ref = ungelesen.first['id'] as String;
+    // Auch "gelesen" ist ein Lebenszeichen, siehe [_quittiereEingang].
+    if (genannt.isEmpty ||
+        _chats?.kontakt(contactId)?.state == ContactState.incomingPending) {
+      return;
+    }
     // Verzoegert wie die Zustellquittung — siehe [quittungsVerzug]. Beim
     // Lesen verraet der Zeitpunkt, wann jemand die App offen hat.
     unawaited(Future<void>.delayed(quittungsVerzug()).then((_) async {
@@ -5363,7 +5408,7 @@ class RealMessengerCore implements MessengerCore {
       await _versucheZuSenden(
           contactId,
           Payload.control(PayloadKind.readReceipt, _neueId(), DateTime.now().toUtc(),
-              refs: [ref]));
+              refs: genannt));
     }));
   }
 

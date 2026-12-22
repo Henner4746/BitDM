@@ -349,4 +349,94 @@ void main() {
       expect(a.eingang.single.text, 'gern');
     }, timeout: const Timeout(Duration(minutes: 3)));
   });
+
+  Future<MessageStatus> haken(Nutzer bei, Nutzer chat, String id) async =>
+      (await bei.core.getMessages(chat.core.myId))
+          .singleWhere((m) => m.id == id)
+          .status;
+
+  test('(7) DIE ZWEI HAKEN KOMMEN MIT DER ANNAHME, nicht vorher', () async {
+    final a = await nutzer('a');
+    final b = await nutzer('b');
+    // A hat B schon als Kontakt, B kennt A nicht (mehr).
+    a.core.ablageFuerTest.speichereKontakt(
+        Contact(id: b.core.myId, addedAt: DateTime.now().toUtc()));
+    final eins = await a.core.sendMessage(b.core.myId, 'eins');
+    final zwei = await a.core.sendMessage(b.core.myId, 'zwei');
+    expect(await Nutzer.warteBis(() => b.eingang.length == 2), isTrue);
+    expect(await stand(b, a), ContactState.incomingPending);
+    await Future<void>.delayed(const Duration(seconds: 2));
+    expect(await haken(a, b, eins.id), MessageStatus.sent);
+    expect(await haken(a, b, zwei.id), MessageStatus.sent);
+
+    await b.core.acceptRequest(a.core.myId);
+    expect(
+        await Nutzer.warteBis(() => [eins, zwei].every((m) =>
+            a.statusEreignisse.any((s) =>
+                s.messageId == m.id && s.status == MessageStatus.delivered))),
+        isTrue,
+        reason: 'ohne Nachholen blieben sie fuer immer auf einem Haken');
+    expect(await haken(a, b, eins.id), MessageStatus.delivered);
+    expect(await haken(a, b, zwei.id), MessageStatus.delivered);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  group('(2) Haken, die stimmen', () {
+    test('WAS WAEHREND "ENTFERNT" VERLORENGING, BLEIBT AUF EINEM HAKEN',
+        () async {
+      final (a, b) = await kontakte();
+      await b.core.removeContact(a.core.myId);
+      final verloren = await a.core.sendMessage(b.core.myId, 'verloren');
+      expect(
+          await Nutzer.warteBis(() => a.statusEreignisse.any((s) =>
+              s.messageId == verloren.id && s.status == MessageStatus.sent)),
+          isTrue);
+      // Sicher drueben angekommen und dort verworfen, bevor es weitergeht.
+      await Future<void>.delayed(const Duration(seconds: 1));
+
+      await b.core.addContact(a.core.myId);
+      expect(await wird(b, a, ContactState.active), isTrue);
+      final danach = await a.core.sendMessage(b.core.myId, 'danach');
+      expect(
+          await Nutzer.warteBis(
+              () => b.eingang.any((m) => m.id == danach.id)),
+          isTrue);
+      await b.core.markRead(a.core.myId);
+      expect(
+          await Nutzer.warteBis(() => a.statusEreignisse.any((s) =>
+              s.messageId == danach.id && s.status == MessageStatus.read)),
+          isTrue);
+
+      expect(await haken(a, b, danach.id), MessageStatus.read);
+      expect(await haken(a, b, verloren.id), MessageStatus.sent,
+          reason: 'sie stand auf "gelesen", und niemand hatte sie je gesehen');
+      expect(a.statusEreignisse.where((s) => s.messageId == verloren.id &&
+          s.status == MessageStatus.read), isEmpty);
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
+    test('DIE LESEBESTAETIGUNG UEBERHOLT DIE ZUSTELLQUITTUNG: beide gelesen',
+        () async {
+      // Beide warten ihre eigene Zufallszeit ab. Weil die Bestaetigung jede
+      // neue Nachricht nennt, bleibt keine gelesene auf einem Haken stehen.
+      final (a, b) = await kontakte();
+      var n = 0;
+      b.core.quittungsVerzug =
+          () => n++ < 2 ? const Duration(seconds: 6) : Duration.zero;
+      final eins = await a.core.sendMessage(b.core.myId, 'eins');
+      final zwei = await a.core.sendMessage(b.core.myId, 'zwei');
+      expect(await Nutzer.warteBis(() => b.eingang.length == 2), isTrue);
+      await b.core.markRead(a.core.myId);
+      expect(
+          await Nutzer.warteBis(
+              () => [eins, zwei].every((m) => a.statusEreignisse.any((s) =>
+                  s.messageId == m.id && s.status == MessageStatus.read)),
+              frist: const Duration(seconds: 5)),
+          isTrue);
+      // Und die spaeten Quittungen nehmen das nicht zurueck.
+      await Future<void>.delayed(const Duration(seconds: 7));
+      expect(await haken(a, b, eins.id), MessageStatus.read);
+      expect(await haken(a, b, zwei.id), MessageStatus.read);
+      expect(a.statusEreignisse.last.status, MessageStatus.read,
+          reason: 'die offene Unterhaltung zeigt, was hier gemeldet wird');
+    }, timeout: const Timeout(Duration(minutes: 3)));
+  });
 }
