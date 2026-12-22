@@ -81,6 +81,7 @@ import '../kamera_foto_screen.dart';
 import 'app_thema.dart';
 import 'browser_menue.dart';
 import 'chat_gesten.dart';
+import 'doppeltipp.dart';
 import 'einbrennschutz.dart';
 import 'geheim_feld.dart';
 import 'home/einladen_blatt.dart';
@@ -980,10 +981,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
                   if (showNav) KeyedSubtree(key: _navSchluessel, child: buildNav()),
                 ],
               )),
-            if (enroll != null) enrollModal(),
-            if (sheet && screen == 'chat') encSheet(),
-            if (panic && screen == 'set') panicModal(),
-            if (_teilenSichtbar) teilenAuswahl(),
+            // Sie liegen nicht im Navigator und melden sich deshalb selbst
+            // beim Doppeltippschutz (doppeltipp.dart).
+            if (enroll != null)
+              GeradeGeoeffnet(key: const ValueKey('auf-enroll'), child: enrollModal()),
+            if (sheet && screen == 'chat')
+              GeradeGeoeffnet(key: const ValueKey('auf-sheet'), child: encSheet()),
+            if (panic && screen == 'set')
+              GeradeGeoeffnet(key: const ValueKey('auf-panik'), child: panicModal()),
+            if (_teilenSichtbar)
+              GeradeGeoeffnet(key: const ValueKey('auf-teilen'), child: teilenAuswahl()),
           ],
         ),
       ),

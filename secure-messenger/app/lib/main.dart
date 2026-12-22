@@ -27,6 +27,7 @@ import 'core/store/sqlite_zugang.dart' show datenbankFestschreiben;
 import 'themen.dart';
 import 'oberflaeche/app_thema.dart';
 import 'oberflaeche/buehne.dart';
+import 'oberflaeche/doppeltipp.dart';
 import 'oberflaeche/home.dart';
 import 'oberflaeche/lesbar.dart';
 import 'oberflaeche/meldetexte.dart';
@@ -324,8 +325,9 @@ class BitApp extends StatelessWidget {
               data: MediaQuery.of(context).copyWith(
                   textScaler: LesbarSkalierer(
                       MediaQuery.textScalerOf(context), schriftFaktorVon(e.schriftGroesse))),
-              child: kind ?? const SizedBox.shrink(),
+              child: DoppeltippSchutz(child: kind ?? const SizedBox.shrink()),
             ),
+            navigatorObservers: [DoppeltippBeobachter()],
             home: Home(state: state, einladungen: einladungen),
           ),
         );
