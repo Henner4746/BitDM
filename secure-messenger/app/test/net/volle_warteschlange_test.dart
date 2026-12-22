@@ -126,12 +126,13 @@ void main() {
       'hinaus, sobald Platz ist', () async {
     final bob = await Fremder.mitGeraeten([1]);
     await verbinde([bob]);
+    // Lang genug, dass auch eine ueberlastete Maschine nicht dazwischenfunkt.
+    kern.platzPause = const Duration(seconds: 3);
     lage.platzVoll.add('${bob.adresse}:1');
 
     final m = await kern.sendMessage(bob.adresse, 'eins');
-    await ruhe();
+    expect(await warteBis(() => versuche(bob.adresse, 1) == 1), isTrue);
     expect(status(bob.adresse, m.id), MessageStatus.sending);
-    expect(versuche(bob.adresse, 1), 1);
 
     // WAEHREND DER PAUSE wird nicht weiter dagegen verschluesselt: jeder
     // Versuch kostet einen Kettenschluessel.
@@ -172,7 +173,9 @@ void main() {
     expect(await warteBis(() => status(bob.adresse, m.id) == MessageStatus.sent),
         isTrue,
         reason: 'Bob hat sie auf seinem Handy — die Uhr waere falsch');
-    await ruhe();
+    await warteBis(() =>
+        zahl(kern.myId, 2) == 1 &&
+        kern.ablageFuerTest.nachzuegler().isNotEmpty);
     expect(zahl(bob.adresse, 1), 1);
     expect(zahl(kern.myId, 2), 1,
         reason: 'die Kopie fuers eigene Tablet darf nicht an Bobs Tablet '
@@ -199,6 +202,7 @@ void main() {
         isTrue);
     final notiz = await kern.sendMessage(kern.myId, 'Einkauf');
     await kern.reagiere(bob.adresse, m.id, 'x');
+    await warteBis(() => kern.ablageFuerTest.nachzuegler().length == 2);
     await ruhe();
     expect(zahl(kern.myId, 2), 0);
     expect(kern.ablageFuerTest.nachzuegler().map((n) => n.id).toSet(),
