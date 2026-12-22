@@ -3364,8 +3364,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   }
 
   /// Erstellt die Sicherung und laesst den Nutzer einen Ort waehlen.
-  /// Rueckgabe: wo sie liegt, oder null, wenn abgebrochen.
-  Future<String?> sichere({bool mitDateien = false}) async {
+  /// Rueckgabe: wo sie liegt, oder null, wenn abgebrochen. Und ob sie dort
+  /// nachweislich ganz ist (DateiWahl.speichereSicherung).
+  Future<({String wo, bool geprueft})?> sichere({bool mitDateien = false}) async {
     final daten = await core.erstelleSicherung(mitDateien: mitDateien);
     final heute = DateTime.now();
     final name = 'bitdm-sicherung-'
@@ -3379,7 +3380,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (kIsWeb) {
       await browserDownload(daten, name);
       await sicherungGemacht();
-      return name;
+      return (wo: name, geprueft: true);
     }
     final tmp = await getTemporaryDirectory();
     final datei = File('${tmp.path}${Platform.pathSeparator}$name');
@@ -3387,7 +3388,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       // IM try: ist das Geraet voll, bliebe sonst eine halbe Kopie liegen und
       // machte es noch voller.
       await datei.writeAsBytes(daten, flush: true);
-      final wo = await imSystemDialog(() => dateien.speichere(datei.path, name));
+      final wo =
+          await imSystemDialog(() => dateien.speichereSicherung(datei.path, name));
       if (wo != null) await sicherungGemacht();
       return wo;
     } finally {

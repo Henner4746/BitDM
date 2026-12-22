@@ -2,7 +2,7 @@
 // Tor ohne Orbot, Vorschau vor dem Senden, Dateien aus anderen Apps, Kamera.
 //
 // Jeder neue Schluessel beginnt mit "n_rest." und steht in 'en' UND 'de'.
-// Platzhalter: {n}, {grenze}, {wer}.
+// Platzhalter: {n}, {grenze}, {wer}, {port}, {name}.
 const Map<String, Map<String, String>> texteNRest = {
   'en': <String, String>{
     'n_rest.datenschutz': 'Privacy policy',
@@ -46,6 +46,10 @@ const Map<String, Map<String, String>> texteNRest = {
     'n_rest.standZugestellt': 'Delivered',
     'n_rest.standGelesen': 'Read',
     'n_rest.standNichtDa': 'Not delivered',
+    // Sicherung an einem Ort, der sich nicht nachlesen laesst
+    // (home/sicherung_ablauf.dart)
+    'n_rest.sicherungOffen':
+        'Handed over: {name}. BitDM cannot check whether the file has fully arrived there yet. Please take a look in a moment.',
   },
   'de': <String, String>{
     'n_rest.datenschutz': 'Datenschutzerklärung',
@@ -53,7 +57,7 @@ const Map<String, Map<String, String>> texteNRest = {
         'Was wo gespeichert wird und wie lange. Öffnet bitdm.net im Browser.',
     // Vor dem Senden (home/datei_vorschau.dart)
     'n_rest.dateiTitel': 'Diese Datei senden?',
-    'n_rest.einmalTitel': 'Foto zum einmal Ansehen senden?',
+    'n_rest.einmalTitel': 'Foto zum einmaligen Ansehen senden?',
     'n_rest.gehtAn': 'Geht an {wer}.',
     'n_rest.einmalHinweis':
         'Die andere Seite kann das Foto einmal öffnen, danach ist es weg. Den Bildschirm abfotografieren kann sie trotzdem.',
@@ -89,5 +93,9 @@ const Map<String, Map<String, String>> texteNRest = {
     'n_rest.standZugestellt': 'Zugestellt',
     'n_rest.standGelesen': 'Gelesen',
     'n_rest.standNichtDa': 'Nicht angekommen',
+    // Sicherung an einem Ort, der sich nicht nachlesen laesst
+    // (home/sicherung_ablauf.dart)
+    'n_rest.sicherungOffen':
+        'Übergeben: {name}. Ob die Datei dort schon ganz angekommen ist, kann BitDM nicht prüfen. Bitte sieh gleich dort nach.',
   },
 };

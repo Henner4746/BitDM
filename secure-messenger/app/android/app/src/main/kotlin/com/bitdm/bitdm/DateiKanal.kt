@@ -94,6 +94,19 @@ class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
 
         /** Der Name im Manifest, mit ${applicationId} davor. */
         private const val PROVIDER = ".dateien"
+
+        /** Wo eine gespeicherte Datei sofort dort liegt, wo sie hingehoert:
+         *  Speicher des Geraets, SD-Karte, USB-Stick, Downloads. Alles andere
+         *  (Drive, Nextcloud ...) laedt erst nach dem Schliessen hoch. */
+        private val OERTLICH = setOf(
+            "com.android.externalstorage.documents",
+            "com.android.providers.downloads.documents",
+            "com.android.providers.media.documents",
+        )
+
+        /** Groesseres wird bei einem fremden Anbieter nicht nachgelesen: das
+         *  hiesse womoeglich, es gleich wieder herunterzuladen. */
+        private const val NACHLESEN_FERN = 32L * 1024 * 1024
     }
 
     /** Offene Deskriptoren, nach Griff. Siehe oben: NICHT detachFd(). */
@@ -211,7 +224,8 @@ class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
      * auf dem Hauptfaden.
      *
      * Antwort: der Name, unter dem die Datei jetzt wirklich da ist. Null, wenn
-     * abgebrochen wurde.
+     * abgebrochen wurde. Liess sie sich nicht nachlesen ([schreibeGeprueft]),
+     * eine Map mit "name" und "ungeprueft".
      */
     private fun speichern(pfad: String?, name: String?, ergebnis: MethodChannel.Result) {
         if (pfad == null || speichernWartend != null) {
@@ -262,12 +276,15 @@ class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
         }
         kopierfaden.execute {
             try {
-                schreibeGeprueft(File(wunsch.quelle), uri)
+                val geprueft = schreibeGeprueft(File(wunsch.quelle), uri)
                 // DER GEWAEHLTE NAME, nicht der vorgeschlagene: im Dialog laesst
                 // er sich aendern, und bei einem vergebenen haengt Android "(1)"
                 // an. Wer die Datei spaeter sucht, braucht den richtigen.
                 val name = anzeigename(uri) ?: wunsch.name
-                hauptfaden.post { warte.success(name) }
+                hauptfaden.post {
+                    warte.success(
+                        if (geprueft) name else mapOf("name" to name, "ungeprueft" to true))
+                }
             } catch (e: Exception) {
                 // Das Ziel hat der Dialog schon angelegt. Leer oder halb
                 // geschrieben sieht es aus wie eine gespeicherte Datei.
@@ -281,8 +298,8 @@ class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
     }
 
     /**
-     * Schreibt [quelle] nach [uri] und kommt nur zurueck, wenn die Datei dort
-     * GANZ angekommen ist. Sonst eine Ausnahme.
+     * Schreibt [quelle] nach [uri]. Rueckgabe: true, wenn die Datei dort
+     * nachweislich GANZ angekommen ist. Eine Ausnahme, wenn nicht.
      *
      * WARUM NICHT EINFACH openOutputStream: bei vollem Speicher nimmt Android
      * die Bytes erst einmal an und merkt beim Wegschreiben, dass der Platz
@@ -293,11 +310,15 @@ class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
      * Darum zweierlei: fsync, das den Fehler wirklich nennt, und danach alles
      * noch einmal lesen und mit der Quelle vergleichen. Das Lesen faengt auch
      * Anbieter, die fsync nicht kennen.
+     *
+     * FALSE HEISST: angenommen, aber nicht nachzulesen. Ein Anbieter in der
+     * Cloud uebernimmt die Datei erst nach dem Schliessen, manche erst nach
+     * dem Hochladen; bis dahin liest man dort noch die leere. Das ist kein
+     * Beweis, dass etwas fehlt — die Datei deshalb zu loeschen, naehme eine
+     * gute Sicherung weg. Die Oberflaeche sagt, dass nachzusehen ist.
      */
-    private fun schreibeGeprueft(quelle: File, uri: Uri) {
+    private fun schreibeGeprueft(quelle: File, uri: Uri): Boolean {
         val pfd = zumSchreiben(uri)
-        // Ein Anbieter in der Cloud gibt statt einer Datei ein Rohr.
-        val rohr = pfd.statSize < 0
         try {
             val aus = java.io.FileOutputStream(pfd.fileDescriptor)
             val n = quelle.inputStream().use { it.copyTo(aus, 1 shl 18) }
@@ -323,21 +344,12 @@ class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
             throw e
         }
 
-        // EIN ROHR IST MIT DEM SCHLIESSEN NICHT DURCH: der Anbieter liest
-        // vielleicht noch. Dann ein paar Mal nachsehen, statt eine gute Datei
-        // fuer kaputt zu halten.
-        var versuche = if (rohr) 10 else 1
-        while (true) {
-            val da = try {
-                app.contentResolver.openInputStream(uri)?.use { ziel ->
-                    quelle.inputStream().use { Dateivergleich.gleich(it, ziel) }
-                } ?: false
-            } catch (_: Exception) {
-                false
-            }
-            if (da) return
-            if (--versuche <= 0) throw java.io.IOException("unvollstaendig angekommen")
-            Thread.sleep(500)
+        val oertlich = uri.authority in OERTLICH
+        if (!oertlich && quelle.length() > NACHLESEN_FERN) return false
+        return Dateivergleich.probe(oertlich) {
+            app.contentResolver.openInputStream(uri)?.use { ziel ->
+                quelle.inputStream().use { Dateivergleich.gleich(it, ziel) }
+            } ?: false
         }
     }
 
