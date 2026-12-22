@@ -35,15 +35,17 @@ extension _Geplant on _HomeState {
     return um;
   }
 
+  /// WANN GEPLANTES WIRKLICH HINAUSGEHT: das haengt am Geraet und an der
+  /// Sperre, und niemand kaeme von selbst darauf.
+  String get _wannGeplantes => t(st.verbindungImHintergrund
+      ? 'n_zustellung.geplantRechner'
+      : st.faktoren.isEmpty
+          ? 'n_zustellung.geplantAndroid'
+          : 'n_zustellung.geplantGesperrt');
+
   void _sageGeplant(DateTime um) => _hinweis(
       '${t('n_zeit.geplantFuer').replaceFirst('{zeit}', zeitVon(um.toUtc()))} '
-      // WANN SIE WIRKLICH HINAUSGEHT, gleich dazu: das haengt am Geraet und
-      // an der Sperre, und niemand kaeme von selbst darauf.
-      '${t(st.verbindungImHintergrund
-          ? 'n_zustellung.geplantRechner'
-          : st.faktoren.isEmpty
-              ? 'n_zustellung.geplantAndroid'
-              : 'n_zustellung.geplantGesperrt')}',
+      '$_wannGeplantes',
       dauer: const Duration(seconds: 7));
 
   /// Ueber dem Schreibfeld, solange hier etwas wartet. Im Verlauf steht es
@@ -103,7 +105,7 @@ extension _Geplant on _HomeState {
                 Text(t('n_zeit.geplantTitel'),
                     style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
                 const SizedBox(height: 4),
-                Text(t('n_zeit.geplantEhrlich'),
+                Text(_wannGeplantes,
                     style: mono(size: 11.5, color: p.muted, height: 1.5)),
                 const SizedBox(height: 8),
                 if (liste.isEmpty)

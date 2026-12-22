@@ -31,7 +31,6 @@ const Map<String, Map<String, String>> texteNZeit = {
     'n_zeit.umfrageBeendet': 'Poll ended',
     // Geplante Nachrichten. {zeit} ist Uhrzeit oder Tag und Uhrzeit.
     'n_zeit.geplantFuer': 'Scheduled for {zeit}.',
-    'n_zeit.geplantEhrlich': 'It goes out as soon as BitDM is connected after that.',
     'n_zeit.geplantTitel': 'Scheduled messages',
     'n_zeit.geplantEine': '1 scheduled message',
     'n_zeit.geplantViele': '{n} scheduled messages',
@@ -80,7 +79,6 @@ const Map<String, Map<String, String>> texteNZeit = {
     'n_zeit.umfrageEndeJa': 'Beenden',
     'n_zeit.umfrageBeendet': 'Umfrage beendet',
     'n_zeit.geplantFuer': 'Geplant für {zeit}.',
-    'n_zeit.geplantEhrlich': 'Geht hinaus, sobald BitDM danach Verbindung hat.',
     'n_zeit.geplantTitel': 'Geplante Nachrichten',
     'n_zeit.geplantEine': '1 geplante Nachricht',
     'n_zeit.geplantViele': '{n} geplante Nachrichten',

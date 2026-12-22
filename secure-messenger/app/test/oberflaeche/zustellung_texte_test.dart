@@ -52,7 +52,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await plane(tester);
       expect(kern.verlauf, hasLength(1), reason: 'sie wurde nicht geplant');
-      expect(find.text(textFuer(sprache, 'n_zustellung.geplantAndroid')), findsOneWidget);
+      expect(find.textContaining(textFuer(sprache, 'n_zustellung.geplantAndroid')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pump(const Duration(seconds: 8));
       await warte(tester);
@@ -64,7 +64,7 @@ void main() {
     await bisZumPartner(tester, st, kern);
     await oeffnePartner(tester);
     await plane(tester);
-    expect(find.text(textFuer('en', 'n_zustellung.geplantRechner')), findsOneWidget);
+    expect(find.textContaining(textFuer('en', 'n_zustellung.geplantRechner')), findsOneWidget);
     await tester.pump(const Duration(seconds: 8));
     await warte(tester);
   });
