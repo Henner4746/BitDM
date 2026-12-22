@@ -112,6 +112,7 @@ void main() {
   for (final (groesse, schrift, system) in [
     (const Size(360, 640), 'normal', 1.0),
     (const Size(360, 640), 'sehrgross', 1.0),
+    (const Size(360, 640), 'normal', 1.5),
     (const Size(411, 891), 'normal', 1.0),
     (const Size(411, 891), 'normal', 1.5),
     (const Size(411, 891), 'sehrgross', 1.0),
@@ -122,8 +123,9 @@ void main() {
       await starteApp(tester,
           groesse: groesse, schrift: schrift, systemSchrift: system, sprache: 'de');
       await zuDenEinstellungen(tester, 'EINSTELLUNGEN');
-      for (final wort in ['Ständig', '15 Min.', 'Deutsch', 'Sehr groß']) {
-        final text = find.text(wort);
+      for (final wort in ['Einstellungen', 'Ständig', '15 Min.', 'Deutsch', 'Sehr groß']) {
+        // Die Ueberschrift, nicht der Reiter unten.
+        final text = wort == 'Einstellungen' ? textMit(wort).first : find.text(wort);
         expect(text, findsWidgets, reason: wort);
         for (final e in find.descendant(of: text, matching: find.byType(RichText)).evaluate()) {
           final r = e.renderObject! as RenderParagraph;
