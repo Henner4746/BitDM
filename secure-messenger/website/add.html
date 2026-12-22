@@ -5,14 +5,45 @@
   Die ID steht hinter dem #. Der Browser schickt diesen Teil nie an den Server;
   er wird nur hier im Browser gelesen. Kein externes Skript, kein CDN, kein
   Tracker. Bewusst nicht in sitemap.xml und mit noindex.
-  Ein QR-Code ist weggelassen: ohne externes Skript waere dafuer ein eigener
-  Encoder noetig, das lohnt sich hier nicht.
+
+  EIN WEG JE GERAET (seit 22.12.2026). Bis dahin war der Hauptknopf überall
+  "In BitDM öffnen". Wer eine Einladung bekommt, hat BitDM aber meistens noch
+  nicht, und auf dem iPhone kann der Knopf nie gehen.
 -->
 <html lang="de" data-lang="de">
 <head>
 <meta charset="utf-8">
+<!-- Sprache wie auf der Startseite: eine selbst gewaehlte gilt, sonst zaehlt der
+     Browser (Deutsch oder Englisch). Vor dem Zeichnen, damit nichts aufblitzt. -->
+<script>
+(function () {
+  try {
+    var l = localStorage.getItem('bitdm-lang');
+  } catch (e) {}
+  if (l !== 'de' && l !== 'en') l = /^de/i.test(navigator.language || '') ? 'de' : 'en';
+  var r = document.documentElement;
+  r.setAttribute('data-lang', l);
+  r.setAttribute('lang', l);
+
+  /* Das Geraet, wie auf der Startseite (index.html): nur die Browserkennung,
+     nichts wird gespeichert oder verschickt. data-weg sagt, welcher Weg unten
+     zu sehen ist; ohne Treffer der fuer den PC mit beiden Downloads. */
+  var ua = navigator.userAgent || '';
+  var p = (navigator.userAgentData && navigator.userAgentData.platform) || '';
+  var tippMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;   // iPad im Desktop-Modus
+  var geraet =
+    /Android/i.test(ua + p)                   ? 'android' :
+    /iPhone|iPad|iPod/.test(ua) || tippMac    ? 'ios' :
+    /CrOS|Chrome OS/i.test(ua + p)            ? 'chromeos' :
+    /Windows/i.test(ua + p)                   ? 'windows' :
+    /Macintosh|Mac OS X|macOS/i.test(ua + p)  ? 'mac' :
+    /Linux|X11/i.test(ua + p)                 ? 'linux' : 'unbekannt';
+  r.setAttribute('data-geraet', geraet);
+  r.setAttribute('data-weg', {android:'android', ios:'iphone', mac:'mac', chromeos:'mac'}[geraet] || 'pc');
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Einladung | BitDM</title>
+<title data-de="Einladung | BitDM" data-en="Invitation | BitDM">Einladung | BitDM</title>
 <meta name="description" content="Einladung zu BitDM, einem Messenger ohne Telefonnummer.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
@@ -20,10 +51,26 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+<!-- Vorschau, wenn jemand den Einladungslink in einem anderen Messenger teilt.
+     OHNE og:url: manche Dienste oeffnen beim Antippen diese Adresse statt des
+     geteilten Links, und dann fehlt der Teil nach dem #, also die ID.
+     ZWEISPRACHIG: der Dienst, der die Vorschau holt, kennt die Sprache des
+     Empfaengers nicht. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BitDM">
+<meta property="og:title" content="Jemand lädt dich zu BitDM ein · You're invited to BitDM">
+<meta property="og:description" content="Ein Messenger ohne Telefonnummer. A messenger that needs no phone number.">
+<meta property="og:image" content="https://bitdm.net/bilder/vorschau-de.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BitDM: Messenger ohne Telefonnummer. Rechts ein Chat in der App.">
+<meta property="og:locale" content="de_DE">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
 
 <style>
-@font-face{font-family:'Doto';src:url('/fonts/Doto.ttf') format('truetype');font-weight:100 900;font-display:swap}
-@font-face{font-family:'Chivo Mono';src:url('/fonts/ChivoMono.ttf') format('truetype');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Doto';src:url('/fonts/Doto.woff2') format('woff2'),url('/fonts/Doto.ttf') format('truetype');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Chivo Mono';src:url('/fonts/ChivoMono.woff2') format('woff2'),url('/fonts/ChivoMono.ttf') format('truetype');font-weight:100 900;font-display:swap}
 
 :root{
   --ground:#0b0c12; --panel:#161826; --panel-2:#12141f;
@@ -35,7 +82,8 @@
   --rail:clamp(18px,4vw,56px);
 }
 *,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+/* 74 px: sonst verschwindet die Ueberschrift eines Ankers unter der Kopfleiste. */
+html{-webkit-text-size-adjust:100%; scroll-padding-top:74px}
 body{margin:0; background:var(--ground); color:var(--body);
   font:400 16px/1.7 'Chivo Mono',ui-monospace,monospace; -webkit-font-smoothing:antialiased}
 
@@ -64,14 +112,14 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--lit); outline-offse
 .mark{display:flex; align-items:baseline; gap:10px; margin-right:auto; text-decoration:none}
 .mark-name{font-family:'Doto',monospace; font-weight:700; font-size:21px;
   letter-spacing:.04em; color:var(--ink); text-transform:uppercase}
-.back{color:var(--muted); text-decoration:none;
+.back{color:var(--muted); text-decoration:none; padding:12px 0;
   font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
   transition:color .18s}
 .back:hover{color:var(--lit)}
 .toggle{display:flex; border:1px solid var(--line); border-radius:var(--r-pill);
   padding:2px; background:var(--panel-2)}
 .toggle button{appearance:none; border:0; background:transparent; cursor:pointer;
-  padding:5px 11px; border-radius:var(--r-pill); color:var(--muted);
+  padding:9px 12px; border-radius:var(--r-pill); color:var(--muted);
   font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
   transition:color .18s, background .18s}
 .toggle button:hover{color:var(--body)}
@@ -79,7 +127,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--lit); outline-offse
 
 header.page{padding:clamp(44px,7vw,80px) 0 clamp(22px,3vw,32px)}
 header.page .screen{display:block; margin-bottom:15px}
-header.page h1{font-size:clamp(24px,4.6vw,38px)}
+header.page h1{font-size:clamp(24px,4.6vw,38px); text-wrap:balance}
 header.page .stamp{margin:20px 0 0; font-size:12.5px; color:var(--muted)}
 
 section{padding:clamp(28px,4vw,42px) 0; border-top:1px solid var(--line-soft)}
@@ -89,27 +137,6 @@ section p:last-child{margin-bottom:0}
 section ul{margin:0 0 15px; padding-left:20px; max-width:68ch}
 section li{margin-bottom:9px}
 strong{color:var(--lit-hi); font-weight:600}
-
-/* Die eine Aussage, um die es hier eigentlich geht */
-.headline-claim{
-  border:1px solid var(--line); border-left:1px solid var(--line);
-  border-radius:var(--r-lg); background:var(--panel);
-  padding:clamp(20px,3vw,28px); margin:0 0 26px;
-}
-.headline-claim p{margin:0; font-size:clamp(15px,2vw,17px); line-height:1.65; color:var(--lit-hi)}
-
-.plate{border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; margin:0 0 15px}
-.plate-row{display:grid; grid-template-columns:minmax(130px,.8fr) 1.4fr;
-  border-bottom:1px solid var(--line-soft)}
-.plate-row:last-child{border-bottom:0}
-.plate-row dt{padding:14px 16px; background:var(--panel-2); border-right:1px solid var(--line-soft);
-  font:600 10.5px/1.5 'Chivo Mono',monospace; letter-spacing:.13em;
-  text-transform:uppercase; color:var(--muted)}
-.plate-row dd{margin:0; padding:14px 16px; background:var(--panel); font-size:14px; line-height:1.6}
-@media (max-width:560px){
-  .plate-row{grid-template-columns:1fr}
-  .plate-row dt{border-right:0; border-bottom:1px solid var(--line-soft)}
-}
 
 /* footer.wrap UND NICHT NUR footer — sonst greift nichts davon.
    `.wrap` setzt `margin:0 auto` und `padding:0 var(--rail)`, beides
@@ -125,10 +152,9 @@ strong{color:var(--lit-hi); font-weight:600}
    verschiedenen Fluchten. Der Rahmen sitzt deshalb jetzt an .foot-grid, also
    INNERHALB des Randes, und beide liegen auf einer Linie. */
 footer.wrap{padding:0 var(--rail) 44px; margin:34px auto 0}
-/* Der Fuss dieser Seite ist nur ein Absatz, kein .foot-grid wie auf der
-   Startseite — die Linie gehoert deshalb HIER hin. Der erste Versuch
-   traf .foot-grid und liess sie damit ganz verschwinden. */
-footer.wrap > p{border-top:1px solid var(--line-soft); padding-top:34px}
+.fuss-links{display:flex; flex-wrap:wrap; gap:4px 22px; margin:0 0 14px;
+  border-top:1px solid var(--line-soft); padding-top:26px}
+.fuss-links a{padding:7px 0; color:var(--body); font-size:14px}
 footer p{margin:0; font-size:11.5px; line-height:1.7; color:var(--muted)}
 footer a{color:var(--muted)}
 
@@ -136,20 +162,91 @@ footer a{color:var(--muted)}
   *,*::before,*::after{animation-duration:.01ms!important; transition-duration:.01ms!important}
 }
 .screen{display:block}
+header.page .unter{margin:16px 0 0; font-size:clamp(15px,2vw,17px); color:var(--lit-hi)}
+header.page{padding-bottom:clamp(14px,2vw,22px)}
+
+/* Der Weg fuers eigene Geraet; alle anderen bleiben weg. */
+.weg{display:none; border-top:0; padding-top:6px}
+html[data-weg="android"] .weg[data-fuer="android"],
+html[data-weg="iphone"] .weg[data-fuer="iphone"],
+html[data-weg="mac"] .weg[data-fuer="mac"],
+html[data-weg="pc"] .weg[data-fuer="pc"]{display:block}
+html[data-geraet="windows"] [data-system="linux"],
+html[data-geraet="linux"] [data-system="windows"],
+html:not([data-geraet="mac"]) .nur-mac{display:none!important}
+
+.schon,.statt{font-size:14px; color:var(--muted)}
+.schon{margin-bottom:22px!important}
+.statt{margin-top:26px!important}
+.verweis{appearance:none; border:0; background:none; padding:12px 4px; margin:-12px 0; cursor:pointer;
+  color:var(--lit); font:inherit; text-decoration:underline}
+.statt a{display:inline-block; padding:12px 0; margin:-12px 0}
+
+.schritte{list-style:none; counter-reset:schritt; margin:0; padding:0}
+.schritte > li{counter-increment:schritt; position:relative; margin:0; padding:0 0 30px 54px; max-width:68ch}
+.schritte > li:last-child{padding-bottom:4px}
+.schritte > li::before{content:counter(schritt); position:absolute; left:0; top:-3px;
+  width:34px; height:34px; border:1px solid var(--unlit); border-radius:50%;
+  background:var(--panel); color:var(--lit-hi); text-align:center;
+  font:600 14px/32px 'Chivo Mono',monospace}
+/* Der Faden zwischen den Schritten. */
+.schritte > li:not(:last-child)::after{content:''; position:absolute; left:16.5px; top:37px; bottom:9px;
+  width:1px; background:var(--line-soft)}
+.schritte h2{margin:0 0 14px; font-size:clamp(17px,2.8vw,21px); line-height:1.35}
+.schritte:focus-visible,.schritte > li:focus{outline:none}
+.schritte > li:focus-visible::before{outline:2px solid var(--lit); outline-offset:3px}
+.schritte.klein > li{padding:0 0 18px 42px; font-size:15px; line-height:1.6}
+.schritte.klein > li::before{width:26px; height:26px; font-size:12px; line-height:24px; top:-1px}
+.schritte.klein > li:not(:last-child)::after{left:12.5px; top:30px; bottom:4px}
+
 .einl{border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel);
-  padding:clamp(20px,3vw,28px); margin:0 0 22px}
-.einl-id{font:600 clamp(15px,3.4vw,20px)/1.6 'Chivo Mono',monospace; letter-spacing:.06em;
-  color:var(--lit-hi); word-break:break-all; margin:6px 0 20px}
+  padding:clamp(18px,3vw,28px); margin:0 0 22px}
+.kasten{margin-top:26px}
+.kasten h2{font-size:clamp(16px,2.6vw,20px); margin-bottom:12px}
+.einl-id{font:600 clamp(15px,3.4vw,18px)/1.6 'Chivo Mono',monospace; letter-spacing:.06em;
+  color:var(--lit-hi); overflow-wrap:anywhere; user-select:all; -webkit-user-select:all}
 .knoepfe{display:flex; flex-wrap:wrap; gap:12px}
-.btn{display:inline-block; appearance:none; cursor:pointer; text-decoration:none;
+.btn{display:inline-block; appearance:none; cursor:pointer; text-decoration:none; text-align:center;
   border:1px solid var(--line); border-radius:var(--r); background:var(--panel-2); color:var(--body);
-  padding:13px 18px; font:600 12px/1.2 'Chivo Mono',monospace; letter-spacing:.1em;
+  padding:16px 20px; font:600 13px/1.25 'Chivo Mono',monospace; letter-spacing:.08em;
   text-transform:uppercase; transition:color .18s, border-color .18s}
 .btn:hover{color:var(--lit); border-color:var(--lit-mid)}
 .btn-primary{background:var(--unlit-deep); color:var(--lit-hi); border-color:var(--unlit)}
-.hinweis{font-size:13.5px; color:var(--muted); margin:16px 0 0}
+.btn-gross{font-size:15px; padding:20px 26px}
+@media (max-width:560px){
+  .btn-primary{display:block; width:100%}
+  .kasten .btn{display:block; width:100%}
+}
+section p.hinweis,.hinweis{font-size:14px; line-height:1.6; color:var(--muted); margin:14px 0 0}
+section p.warn{color:var(--lit-hi); border-left:2px solid var(--lit-mid); padding:2px 0 2px 12px}
+code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); overflow-wrap:anywhere}
+
+/* Zum Aufklappen, wie "Prüfwerte" auf der Startseite. */
+.auf summary{cursor:pointer; list-style:none; display:flex; align-items:center; gap:9px;
+  padding:13px 0; font-size:14px; line-height:1.4; color:var(--body); transition:color .18s}
+.auf summary::-webkit-details-marker{display:none}
+.auf summary::before{content:'+'; color:var(--lit); width:1ch}
+.auf[open] summary::before{content:'\2013'}
+.auf summary:hover{color:var(--lit)}
+.auf summary:focus-visible{outline:2px solid var(--lit); outline-offset:3px; border-radius:var(--r-sm)}
+.auf p,.auf ul{font-size:14px; line-height:1.65}
+.auf p{margin:0 0 12px; max-width:68ch}
+.auf ul{margin:0 0 12px; padding-left:20px; max-width:68ch}
+.auf li{margin-bottom:8px}
+.auf .btn{margin:0 0 14px}
+.auf .einl-id{margin:4px 0 14px}
+.schritte .auf{margin-top:6px}
+.mehr{border-top:1px solid var(--line-soft); padding:10px 0 0}
+.mehr .auf + .auf{border-top:1px solid var(--line-soft)}
+
 .fehler{border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel);
   padding:clamp(20px,3vw,28px); margin:0 0 22px}
+.fehler h2{margin-bottom:12px}
+#ohne-id{border-top:0; padding-top:6px}
+
+.leiste{position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:50; margin:0;
+  width:max-content; max-width:calc(100vw - 36px); padding:13px 18px; border-radius:var(--r);
+  border:1px solid var(--unlit); background:var(--unlit-deep); color:var(--lit-hi); font-size:14px; line-height:1.5}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -160,7 +257,7 @@ footer a{color:var(--muted)}
   <div class="bezel-in">
     <a class="mark" href="/"><span class="mark-name">BitDM</span></a>
     <a class="back" href="/">
-      <span class="de">← Zur Startseite</span><span class="en">← Home</span>
+      <span class="de">← Startseite</span><span class="en">← Home</span>
     </a>
     <div class="toggle" role="group" aria-label="Sprache / Language">
       <button type="button" data-set-lang="de" aria-pressed="true">DE</button>
@@ -175,83 +272,286 @@ footer a{color:var(--muted)}
     <span class="screen screen-lit de">Einladung</span>
     <span class="screen screen-lit en">Invitation</span>
     <h1><span class="de">Jemand lädt dich zu BitDM ein</span><span class="en">Someone invites you to BitDM</span></h1>
+    <p class="unter">
+      <span class="de">Ein Messenger ohne Telefonnummer. Kostenlos und Ende-zu-Ende-verschlüsselt.</span>
+      <span class="en">A messenger that needs no phone number. Free and end-to-end encrypted.</span>
+    </p>
   </header>
 
-  <section id="mit-id" hidden>
-    <div class="einl">
-      <span class="screen"><span class="de">BitDM-Adresse der Einladung</span><span class="en">BitDM address in this invitation</span></span>
-      <p class="einl-id" id="id-anzeige"></p>
-      <div class="knoepfe">
-        <a class="btn btn-primary" id="app-link" href="#">
-          <span class="de">In BitDM öffnen</span><span class="en">Open in BitDM</span>
-        </a>
-        <button class="btn" type="button" id="kopieren">
+  <noscript>
+    <div class="fehler">
+      <p>Ohne JavaScript kann diese Seite die Einladung nicht lesen. Die ID steht im Link hinter dem Zeichen #. Hol dir BitDM auf der <a href="/#download">Startseite</a>, kopier den ganzen Link und tippe in BitDM unter „Kontakt hinzufügen“ auf „Einfügen“.</p>
+      <p lang="en">Without JavaScript this page can't read the invitation. The ID is in the link, after the # sign. Get BitDM on the <a href="/#download">home page</a>, copy the whole link and tap “Paste” in BitDM under “Add contact”.</p>
+    </div>
+  </noscript>
+
+  <!-- KEINE SPRUNGMARKEN (href="#...") AUF DIESER SEITE: sie ersetzten den Teil
+       hinter dem #, und dort steht die Einladung. -->
+  <div id="mit-id" hidden>
+
+    <!-- ANDROID -->
+    <section class="weg" data-fuer="android">
+      <p class="schon">
+        <span class="de">BitDM schon da?</span><span class="en">Already have BitDM?</span>
+        <button type="button" class="verweis" id="zu-schritt3">
+          <span class="de">Direkt zu Schritt 3</span><span class="en">Go to step 3</span>
+        </button>
+      </p>
+      <ol class="schritte">
+        <li>
+          <h2><span class="de">BitDM laden</span><span class="en">Get BitDM</span></h2>
+          <a class="btn btn-primary" id="apk" href="/bitdm-2.2.0.apk" download>
+            <span class="de">Für Android laden</span><span class="en">Download for Android</span>
+          </a>
+          <p class="hinweis" id="apk-kopiert" role="status" hidden>
+            <span class="de">Deine Einladung ist jetzt kopiert. Findest du nicht hierher zurück, tippe in BitDM unter „Kontakt hinzufügen“ auf „Einfügen“.</span>
+            <span class="en">Your invitation is copied now. If you can't find your way back here, tap “Paste” in BitDM under “Add contact”.</span>
+          </p>
+          <details class="auf">
+            <summary><span class="de">Android fragt nach oder warnt?</span><span class="en">Android asks or warns?</span></summary>
+            <p>
+              <span class="de">Das ist normal: Android fragt bei jeder Datei, die nicht aus dem Play Store kommt.</span>
+              <span class="en">That is normal: Android asks for every file that doesn't come from the Play Store.</span>
+            </p>
+            <ul>
+              <li>
+                <span class="de"><strong>„Datei könnte schädlich sein“:</strong> tippe auf „Trotzdem herunterladen“.</span>
+                <span class="en"><strong>“File might be harmful”:</strong> tap “Download anyway”.</span>
+              </li>
+              <li>
+                <span class="de"><strong>Der Browser darf keine Apps installieren:</strong> tippe auf „Einstellungen“, schalte „Aus dieser Quelle erlauben“ ein und geh einen Schritt zurück.</span>
+                <span class="en"><strong>Your browser may not install apps:</strong> tap “Settings”, turn on “Allow from this source” and go back one step.</span>
+              </li>
+              <li>
+                <span class="de"><strong>Play Protect meldet sich:</strong> tippe auf „Weitere Details“ und dann auf „Trotzdem installieren“.</span>
+                <span class="en"><strong>Play Protect speaks up:</strong> tap “More details”, then “Install anyway”.</span>
+              </li>
+            </ul>
+            <p>
+              <span class="de">Ob du die echte Datei hast, zeigen die Prüfwerte auf der <a href="/#download">Startseite</a>.</span>
+              <span class="en">The check values on the <a href="/#download">home page</a> tell you whether you have the genuine file.</span>
+            </p>
+          </details>
+        </li>
+        <li>
+          <h2><span class="de">Installieren und hierher zurück</span><span class="en">Install it and come back here</span></h2>
+          <p>
+            <span class="de">Tippe auf die geladene Datei und auf „Installieren“. Komm danach auf diese Seite zurück.</span>
+            <span class="en">Tap the downloaded file, then “Install”. Come back to this page afterwards.</span>
+          </p>
+        </li>
+        <li id="schritt3" tabindex="-1">
+          <h2><span class="de">Einladung öffnen</span><span class="en">Open the invitation</span></h2>
+          <a class="btn btn-primary" id="app-link">
+            <span class="de">Einladung öffnen</span><span class="en">Open invitation</span>
+          </a>
+          <p class="hinweis warn" id="nichts" role="status" hidden>
+            <span class="de">Hat sich nichts geöffnet? Dann fehlt BitDM noch. Fang mit Schritt 1 an.</span>
+            <span class="en">Nothing opened? Then BitDM isn't installed yet. Start with step 1.</span>
+          </p>
+          <p class="hinweis">
+            <span class="de">BitDM hilft dir beim Einrichten und füllt die ID für dich aus. Erst wenn du auf „Anfrage senden“ tippst, geht etwas hinaus.</span>
+            <span class="en">BitDM helps you set up and fills in the ID for you. Nothing is sent until you tap “Send request”.</span>
+          </p>
+        </li>
+      </ol>
+      <p class="statt">
+        <span class="de">Lieber nichts installieren?</span><span class="en">Rather not install anything?</span>
+        <a class="browser-link" href="/app/"><span class="de">Im Browser starten</span><span class="en">Start in the browser</span></a>
+      </p>
+    </section>
+
+    <!-- IPHONE UND IPAD.
+         ERST AUF DEN HOME-BILDSCHIRM, DANN EINRICHTEN: vom Home-Bildschirm aus
+         hat BitDM einen eigenen Speicher. Wer es in Safari einrichtet und danach
+         ablegt, steht vor einer leeren App (Nachttest vom 22.12.2026, k4). Und
+         weil dort auch die Einladung fehlt, kommt sie ueber die Zwischenablage
+         mit. -->
+    <section class="weg" data-fuer="iphone">
+      <a class="btn btn-primary btn-gross browser-link" href="/app/">
+        <span class="de">Im Browser starten</span><span class="en">Start in the browser</span>
+      </a>
+      <p class="hinweis">
+        <span class="de">Du brauchst keine App. BitDM läuft in Safari, und die Einladung ist schon ausgefüllt.</span>
+        <span class="en">You don't need an app. BitDM runs in Safari, and the invitation is already filled in.</span>
+      </p>
+      <div class="einl kasten">
+        <h2><span class="de">Willst du BitDM behalten?</span><span class="en">Want to keep BitDM?</span></h2>
+        <p>
+          <span class="de">Dann leg es zuerst auf den Home-Bildschirm und richte es erst dort ein. Sonst kann Safari deine ID und deine Nachrichten löschen, wenn du BitDM 7 Tage nicht öffnest.</span>
+          <span class="en">Then add it to the Home Screen first and only set it up there. Otherwise Safari may delete your ID and messages if you don't open BitDM for 7 days.</span>
+        </p>
+        <ol class="schritte klein">
+          <li>
+            <button class="btn einladung-kopieren" type="button">
+              <span class="de">Einladung kopieren</span><span class="en">Copy invitation</span>
+            </button>
+          </li>
+          <li>
+            <span class="de">Tippe oben auf „Im Browser starten“, dann in Safari auf „Teilen“ und „Zum Home-Bildschirm“.</span>
+            <span class="en">Tap “Start in the browser” above, then “Share” in Safari and “Add to Home Screen”.</span>
+          </li>
+          <li>
+            <span class="de">Öffne BitDM vom Home-Bildschirm und richte es dort ein. <strong>Leg dabei ein App-Passwort fest:</strong> Ohne Passwort kommst du nach dem Schließen nur mit deinen 12 Wörtern wieder hinein.</span>
+            <span class="en">Open BitDM from the Home Screen and set it up there. <strong>Set an app password:</strong> without one, you need your 12 words to get back in after closing it.</span>
+          </li>
+          <li>
+            <span class="de">Tippe in BitDM unter „Kontakt hinzufügen“ auf „Einfügen“ und dann auf „Anfrage senden“.</span>
+            <span class="en">In BitDM, tap “Paste” under “Add contact”, then “Send request”.</span>
+          </li>
+        </ol>
+        <p class="hinweis">
+          <span class="de">Neue Nachrichten siehst du dort erst, wenn du BitDM öffnest.</span>
+          <span class="en">There you only see new messages once you open BitDM.</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- MAC UND CHROMEBOOK -->
+    <section class="weg" data-fuer="mac">
+      <a class="btn btn-primary btn-gross browser-link" href="/app/">
+        <span class="de">Im Browser starten</span><span class="en">Start in the browser</span>
+      </a>
+      <p class="hinweis">
+        <span class="de">Du brauchst keine App. Die Einladung ist schon ausgefüllt; erst mit „Anfrage senden“ geht etwas hinaus.</span>
+        <span class="en">You don't need an app. The invitation is already filled in; nothing is sent until you press “Send request”.</span>
+      </p>
+      <p class="hinweis">
+        <span class="de"><strong>Leg beim Einrichten ein App-Passwort fest.</strong> Ohne Passwort kommst du nach dem Schließen nur mit deinen 12 Wörtern wieder hinein.</span>
+        <span class="en"><strong>Set an app password during setup.</strong> Without one, you need your 12 words to get back in after closing it.</span>
+      </p>
+      <p class="hinweis nur-mac">
+        <span class="de">Safari kann deine ID und deine Nachrichten löschen, wenn du BitDM 7 Tage nicht öffnest. Firefox, Chrome und Edge tun das nicht.</span>
+        <span class="en">Safari may delete your ID and messages if you don't open BitDM for 7 days. Firefox, Chrome and Edge don't.</span>
+      </p>
+    </section>
+
+    <!-- WINDOWS, LINUX UND ALLES UNBEKANNTE -->
+    <section class="weg" data-fuer="pc">
+      <ol class="schritte">
+        <li>
+          <h2><span class="de">BitDM laden</span><span class="en">Get BitDM</span></h2>
+          <div class="knoepfe">
+            <a class="btn btn-primary" data-system="windows" href="/bitdm-windows-setup-2.2.0.exe" download>
+              <span class="de">BitDM für Windows</span><span class="en">BitDM for Windows</span>
+            </a>
+            <a class="btn btn-primary" data-system="linux" href="https://github.com/Henner4746/BitDM/releases/tag/v2.2.0" rel="noopener">
+              <span class="de">BitDM für Linux (GitHub)</span><span class="en">BitDM for Linux (GitHub)</span>
+            </a>
+          </div>
+          <details class="auf" data-system="windows">
+            <summary><span class="de">Windows warnt?</span><span class="en">Windows warns?</span></summary>
+            <p>
+              <span class="de">Klicke auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“. Die Warnung kommt, weil BitDM nicht signiert ist. Ob du die echte Datei hast, zeigen die Prüfwerte auf der <a href="/#download">Startseite</a>.</span>
+              <span class="en">Click “More info”, then “Run anyway”. The warning appears because BitDM is unsigned. The check values on the <a href="/#download">home page</a> tell you whether you have the genuine file.</span>
+            </p>
+          </details>
+          <p class="hinweis" data-system="linux">
+            <span class="de">Lade dort <code>bitdm-linux-x64-2.2.0.tar.gz</code>, entpacke die Datei und starte <code>./bitdm</code>.</span>
+            <span class="en">Download <code>bitdm-linux-x64-2.2.0.tar.gz</code> there, unpack it and run <code>./bitdm</code>.</span>
+          </p>
+        </li>
+        <li>
+          <h2><span class="de">Einladung kopieren</span><span class="en">Copy the invitation</span></h2>
+          <button class="btn btn-primary einladung-kopieren" type="button">
+            <span class="de">Einladung kopieren</span><span class="en">Copy invitation</span>
+          </button>
+        </li>
+        <li>
+          <h2><span class="de">In BitDM einfügen</span><span class="en">Paste it into BitDM</span></h2>
+          <p>
+            <span class="de">Richte BitDM ein. Klicke in der Chatliste auf + und auf „Einfügen“, dann auf „Anfrage senden“.</span>
+            <span class="en">Set up BitDM. In the chat list, click + and “Paste”, then “Send request”.</span>
+          </p>
+        </li>
+      </ol>
+      <p class="statt">
+        <span class="de">Lieber nichts installieren?</span><span class="en">Rather not install anything?</span>
+        <a class="browser-link" href="/app/"><span class="de">Im Browser starten</span><span class="en">Start in the browser</span></a>
+      </p>
+    </section>
+
+    <div class="mehr">
+      <details class="auf">
+        <summary><span class="de">Anderes Gerät</span><span class="en">Another device</span></summary>
+        <p>
+          <span class="de">Am einfachsten öffnest du den Einladungslink auf dem Gerät, auf dem du BitDM haben willst. Oder du lädst BitDM hier:</span>
+          <span class="en">The easiest way is to open the invite link on the device where you want BitDM. Or get BitDM here:</span>
+        </p>
+        <ul>
+          <li><a href="/bitdm-2.2.0.apk" download><span class="de">Android (APK)</span><span class="en">Android (APK)</span></a></li>
+          <li><a href="/bitdm-windows-setup-2.2.0.exe" download><span class="de">Windows (Installer)</span><span class="en">Windows (installer)</span></a></li>
+          <li><a href="https://github.com/Henner4746/BitDM/releases/tag/v2.2.0" rel="noopener">Linux (GitHub)</a></li>
+          <li><a class="browser-link" href="/app/"><span class="de">iPhone, Mac und alle anderen: im Browser</span><span class="en">iPhone, Mac and everything else: in the browser</span></a></li>
+        </ul>
+        <p>
+          <span class="de">Im Browser fehlen Anhänge, Sprachnachrichten und der Nahbereich.</span>
+          <span class="en">The browser version has no attachments, voice messages or nearby mode.</span>
+        </p>
+      </details>
+      <details class="auf" id="id-auf">
+        <summary><span class="de">ID anzeigen</span><span class="en">Show the ID</span></summary>
+        <p class="einl-id" id="id-anzeige"></p>
+        <button class="btn" type="button" id="id-kopieren">
           <span class="de">ID kopieren</span><span class="en">Copy ID</span>
         </button>
-      </div>
-      <p class="hinweis" id="kopiert" hidden>
-        <span class="de">Kopiert.</span><span class="en">Copied.</span>
-      </p>
-      <p class="hinweis">
-        <span class="de">„In BitDM öffnen“ geht mit der Android-App ab Fassung 2.2.0. Am PC kopierst du die ID und fügst sie in BitDM unter „Kontakt hinzufügen“ ein.</span>
-        <span class="en">“Open in BitDM” works with the Android app from version 2.2.0 on. On a PC, copy the ID and paste it into BitDM under “Add contact”.</span>
-      </p>
-      <p class="hinweis">
-        <span class="de">Der Link fügt niemanden von selbst hinzu: Er füllt nur das Feld „Kontakt hinzufügen“ aus. Bestätigen musst du selbst.</span>
-        <span class="en">The link never adds anyone by itself. It only fills in the “Add contact” field. You confirm it yourself.</span>
-      </p>
-      <p class="hinweis">
-        <span class="de">Die ID steht hinter dem # im Link. Dein Browser schickt diesen Teil nie an den Server; er wird nur hier auf deinem Gerät gelesen.</span>
-        <span class="en">The ID sits after the # in the link. Your browser never sends that part to the server; it is only read here on your device.</span>
-      </p>
+        <p>
+          <span class="de">Die Person, die dich einlädt, sieht ihre ID in BitDM unter „Meine ID“. Seid ihr unsicher, vergleicht die beiden.</span>
+          <span class="en">The person inviting you sees their ID in BitDM under “My ID”. If in doubt, compare the two.</span>
+        </p>
+      </details>
+      <details class="auf">
+        <summary><span class="de">Was sieht der Server?</span><span class="en">What does the server see?</span></summary>
+        <p>
+          <span class="de">Nur, dass diese Seite geladen wurde. Die ID steht im Link hinter dem #. Diesen Teil schickt dein Browser nie mit; er wird nur hier auf deinem Gerät gelesen.</span>
+          <span class="en">Only that this page was loaded. The ID sits after the # in the link. Your browser never sends that part; it is only read here on your device.</span>
+        </p>
+        <p>
+          <span class="de">Der Link fügt niemanden von selbst hinzu. Er füllt nur das Feld „Kontakt hinzufügen“ aus, senden musst du selbst.</span>
+          <span class="en">The link never adds anyone by itself. It only fills in the “Add contact” field; sending is up to you.</span>
+        </p>
+      </details>
     </div>
-  </section>
+  </div>
 
   <section id="ohne-id" hidden>
     <div class="fehler">
-      <p class="de">In diesem Link steckt keine gültige BitDM-Adresse. Bitte frag die Person, die dich eingeladen hat, nach dem vollständigen Link, und öffne ihn noch einmal.</p>
-      <p class="en">This link doesn't contain a valid BitDM address. Please ask the person who invited you for the complete link and open it again.</p>
+      <h2><span class="de">Der Link ist unvollständig</span><span class="en">The link is incomplete</span></h2>
+      <p>
+        <span class="de">In diesem Link steckt keine gültige BitDM-ID. Bitte die Person, die dich eingeladen hat, ihn noch einmal ganz zu schicken.</span>
+        <span class="en">This link doesn't contain a valid BitDM ID. Ask the person who invited you to send the complete link again.</span>
+      </p>
+      <p>
+        <span class="de">BitDM kannst du dir trotzdem schon holen:</span>
+        <span class="en">You can get BitDM in the meantime:</span>
+      </p>
+      <div class="knoepfe">
+        <a class="btn btn-primary" href="/#download"><span class="de">Herunterladen</span><span class="en">Download</span></a>
+        <a class="btn" href="/app/"><span class="de">Im Browser starten</span><span class="en">Start in the browser</span></a>
+      </div>
     </div>
   </section>
 
-  <section id="noch-nicht">
-    <h2><span class="de">Noch kein BitDM?</span><span class="en">No BitDM yet?</span></h2>
-    <p>
-      <span class="de">BitDM ist ein kostenloser Messenger mit Ende-zu-Ende-Verschlüsselung, ohne Telefonnummer.</span>
-      <span class="en">BitDM is a free messenger with end-to-end encryption and no phone number.</span>
-    </p>
-    <div class="knoepfe">
-      <a class="btn" href="/bitdm-2.2.0.apk" download>
-        <span class="de">Android (APK)</span><span class="en">Android (APK)</span>
-      </a>
-      <a class="btn" href="/bitdm-windows-setup-2.2.0.exe" download>
-        <span class="de">Windows (Installer)</span><span class="en">Windows (installer)</span>
-      </a>
-      <a class="btn" href="https://github.com/Henner4746/BitDM/releases/tag/v2.2.0" rel="noopener">
-        <span class="de">Linux (GitHub)</span><span class="en">Linux (GitHub)</span>
-      </a>
-      <a class="btn" id="browser-link" href="/app/">
-        <span class="de">Im Browser öffnen</span><span class="en">Open in the browser</span>
-      </a>
-    </div>
-    <p class="hinweis">
-      <span class="de">Im Browser fehlen Anhänge und der Nahbereich. Für das iPhone und den Mac gibt es keine App. Mehr dazu auf der <a href="/#download">Startseite</a>.</span>
-      <span class="en">The browser version has no attachments or nearby mode. There is no iPhone or Mac app. More on the <a href="/#download">home page</a>.</span>
-    </p>
-  </section>
+  <!-- Nach "Einladung kopieren" und "ID kopieren": eine Leiste unten, weil der
+       Knopf an mehreren Stellen steht und auf dem Handy der Text daneben leicht
+       unter dem Rand liegt. -->
+  <p class="leiste" id="leiste" role="status" hidden></p>
 
 </main>
 
 <footer class="wrap">
+  <div class="fuss-links">
+    <a href="/"><span class="de">Startseite</span><span class="en">Home</span></a>
+    <a href="/#download"><span class="de">Herunterladen</span><span class="en">Download</span></a>
+    <a href="/privacy.html"><span class="de">Datenschutz</span><span class="en">Privacy</span></a>
+    <a href="/privacy.html#impressum"><span class="de">Impressum</span><span class="en">Imprint</span></a>
+    <a href="/terms.html"><span class="de">Nutzungsregeln</span><span class="en">Rules of use</span></a>
+  </div>
   <p>
     <span class="de">BitDM ist quelloffen unter AGPL-3.0:
-      <a href="https://github.com/Henner4746/BitDM" rel="noopener">Quellcode auf GitHub</a>.
-      <a href="/privacy.html">Datenschutz &amp; Impressum</a> ·
-      <a href="/terms.html">Nutzungsregeln</a></span>
+      <a href="https://github.com/Henner4746/BitDM" rel="noopener">Quellcode auf GitHub</a>.</span>
     <span class="en">BitDM is open source under AGPL-3.0:
-      <a href="https://github.com/Henner4746/BitDM" rel="noopener">source on GitHub</a>.
-      <a href="/privacy.html">Privacy &amp; imprint</a> ·
-      <a href="/terms.html">Rules of use</a></span>
+      <a href="https://github.com/Henner4746/BitDM" rel="noopener">source on GitHub</a>.</span>
   </p>
 </footer>
 
@@ -259,53 +559,149 @@ footer a{color:var(--muted)}
 (function(){
   'use strict';
   var root = document.documentElement;
-  function setLang(l){
+  var titel = document.querySelector('title');
+  function setLang(l, merken){
     root.setAttribute('data-lang', l);
     root.setAttribute('lang', l);
+    document.title = titel.getAttribute('data-' + l);
     document.querySelectorAll('[data-set-lang]').forEach(function(b){
       b.setAttribute('aria-pressed', String(b.dataset.setLang === l));
     });
-    try{ localStorage.setItem('bitdm-lang', l); }catch(e){}
+    // Gemerkt wird nur, was jemand selbst umschaltet (privacy.html sagt das zu).
+    if(merken){ try{ localStorage.setItem('bitdm-lang', l); }catch(e){} }
   }
   document.querySelectorAll('[data-set-lang]').forEach(function(b){
-    b.addEventListener('click', function(){ setLang(b.dataset.setLang); });
+    b.addEventListener('click', function(){ setLang(b.dataset.setLang, true); });
   });
-  var saved = null;
-  try{ saved = localStorage.getItem('bitdm-lang'); }catch(e){}
-  setLang(saved || ((navigator.language||'de').slice(0,2) === 'de' ? 'de' : 'en'));
+  setLang(root.getAttribute('data-lang') === 'de' ? 'de' : 'en', false);
 
-  // ID aus dem Teil nach dem #. Adressen sind 56 Zeichen Base32 (a-z, 2-7).
-  //
+  /* Die ID aus dem Teil nach dem #, oder ''. 56 Zeichen Base32 (a-z, 2-7);
+     Gross- und Kleinschreibung, Striche und Leerzeichen zaehlen nicht.
+
+     ALLES AB DEM ERSTEN & ODER ? GEHOERT NICHT ZUR ID. Ein Name oder ein
+     Einmal-Code haengt spaeter einmal dort. Er wird uebergangen und nie
+     angezeigt: sonst koennte jeder einen Satz seiner Wahl auf diese Seite
+     schreiben. ERST ABSCHNEIDEN, DANN ENTSCHLUESSELN, damit ein kaputtes
+     %-Zeichen im Zusatz die ID nicht mitnimmt.
+
+     Dieselben Regeln wie idAusEinladung (app/lib/core/einladung.dart). Der
+     Test app/test/web/einladungsseite_test.dart fuehrt GENAU DIESE FUNKTION
+     aus; die beiden Marken darum muessen stehen bleiben. */
+  /*id-aus-hash*/
+  function idAusHash(hash){
+    var roh = hash.replace(/^#/, '').split(/[&?]/)[0];
+    try{ roh = decodeURIComponent(roh); }catch(e){ return ''; }
+    var id = roh.replace(/\/+$/, '').toLowerCase().replace(/[\s-]/g, '');
+    return /^[a-z2-7]{56}$/.test(id) ? id : '';
+  }
+  /*/id-aus-hash*/
+
+  function el(id){ return document.getElementById(id); }
+  function alle(wahl, tu){ document.querySelectorAll(wahl).forEach(tu); }
+
   // BEI JEDEM 'hashchange' NEU, nicht nur beim Laden: oeffnet man im selben
   // Tab einen zweiten Einladungslink, aendert sich nur der Teil nach #, und
   // der Browser laedt die Seite nicht neu. Bis 21.12.2026 standen dann noch
   // die alte ID, der alte App-Link und der alte Kopierwert da.
-  var lesbar = '';
+  var id = '';
+  function lesbar(){ return id ? id.match(/.{1,4}/g).join('-') : ''; }
   function zeige(){
-    var roh = '';
-    try{ roh = decodeURIComponent(location.hash.replace(/^#/, '')); }catch(e){}
-    var id = roh.toLowerCase().replace(/[\s-]/g, '');
-    var gueltig = /^[a-z2-7]{56}$/.test(id);
-    lesbar = gueltig ? id.match(/.{1,4}/g).join('-') : '';
-    document.getElementById('ohne-id').hidden = gueltig;
-    document.getElementById('mit-id').hidden = !gueltig;
-    document.getElementById('kopiert').hidden = true;
-    document.getElementById('id-anzeige').textContent = lesbar;
-    document.getElementById('app-link').setAttribute('href', gueltig ? 'bitdm://add/' + lesbar : '#');
+    id = idAusHash(location.hash);
+    el('mit-id').hidden = !id;
+    el('ohne-id').hidden = !!id;
+    el('id-anzeige').textContent = lesbar();
+    ['apk-kopiert', 'nichts', 'leiste'].forEach(function(x){ el(x).hidden = true; });
+    if(id) el('app-link').setAttribute('href', 'bitdm://add/' + lesbar());
+    else el('app-link').removeAttribute('href');
     // Hinter dem # wie im Einladungslink selbst: mit ?add= ginge die ID in der
     // Anfrage an den Server und stuende in dessen Protokoll. Die Web-App liest
     // beide Formen (app/lib/core/einladung_eingang.dart, idAusWebAdresse).
-    document.getElementById('browser-link').setAttribute('href',
-        gueltig ? 'https://bitdm.net/app/#add=' + lesbar : '/app/');
+    alle('.browser-link', function(a){
+      a.setAttribute('href', id ? '/app/#add=' + id : '/app/');
+    });
   }
-  document.getElementById('kopieren').addEventListener('click', function(){
-    var wert = lesbar;
-    if(!wert) return;
-    var fertig = function(){ if(wert === lesbar) document.getElementById('kopiert').hidden = false; };
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(wert).then(fertig, function(){});
+
+  /* Kopieren. navigator.clipboard gibt es nur auf https und nicht in jedem
+     eingebauten Browser; dann der alte Weg ueber ein unsichtbares Feld. */
+  function kopiere(text, fertig){
+    function alt(){
+      var f = document.createElement('textarea');
+      f.value = text;
+      f.setAttribute('readonly', '');
+      f.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(f);
+      f.select();
+      var ok = false;
+      try{ ok = document.execCommand('copy'); }catch(e){}
+      f.remove();
+      fertig(ok);
     }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ fertig(true); }, alt);
+    }else alt();
+  }
+
+  var leisteUhr = 0;
+  function sage(de, en){
+    var l = el('leiste');
+    l.textContent = '';
+    [['de', de], ['en', en]].forEach(function(t){
+      var s = document.createElement('span');
+      s.className = t[0];
+      s.textContent = t[1];
+      l.appendChild(s);
+    });
+    l.hidden = false;
+    clearTimeout(leisteUhr);
+    leisteUhr = setTimeout(function(){ l.hidden = true; }, 6000);
+  }
+  function kopiertOderNicht(de, en){
+    return function(ok){
+      if(ok){ sage(de, en); return; }
+      // Nicht nur "ging nicht": die ID zum Markieren hinstellen.
+      el('id-auf').open = true;
+      el('id-auf').scrollIntoView({block: 'center'});
+      sage('Kopieren ging nicht. Markiere die ID und kopiere sie von Hand.',
+           'Copying didn\u2019t work. Select the ID and copy it by hand.');
+    };
+  }
+  // Der LINK, nicht die ID: "Einfügen" in BitDM nimmt beides, und wer ihn
+  // sonstwo einfuegt, hat weiter einen Link in der Hand. Ohne Zusaetze.
+  function einladung(){ return 'https://bitdm.net/add#' + id; }
+  alle('.einladung-kopieren', function(b){
+    b.addEventListener('click', function(){
+      if(id) kopiere(einladung(), kopiertOderNicht('Einladung kopiert.', 'Invitation copied.'));
+    });
   });
+  el('id-kopieren').addEventListener('click', function(){
+    if(id) kopiere(lesbar(), kopiertOderNicht('ID kopiert.', 'ID copied.'));
+  });
+  // Beim Laden der APK gleich mitkopieren und es dazuschreiben: nach dem
+  // Installieren steht dort "Öffnen", und dann kommt kaum jemand hierher zurück.
+  el('apk').addEventListener('click', function(){
+    if(id) kopiere(einladung(), function(ok){ el('apk-kopiert').hidden = !ok; });
+  });
+
+  /* "Einladung öffnen" OHNE BITDM TUT NICHTS, und der Browser sagt es nicht.
+     Ist die Seite nach 1,5 s noch vorn, fehlt BitDM. Geht BitDM auf oder fragt
+     der Browser nach, verliert die Seite vorher den Fokus. */
+  var warteUhr = 0;
+  function gewechselt(){ clearTimeout(warteUhr); }
+  document.addEventListener('visibilitychange', function(){ if(document.hidden) gewechselt(); });
+  window.addEventListener('pagehide', gewechselt);
+  window.addEventListener('blur', gewechselt);
+  el('app-link').addEventListener('click', function(){
+    el('nichts').hidden = true;
+    clearTimeout(warteUhr);
+    warteUhr = setTimeout(function(){
+      if(!document.hidden) el('nichts').hidden = false;
+    }, 1500);
+  });
+  el('zu-schritt3').addEventListener('click', function(){
+    el('schritt3').scrollIntoView({block: 'center'});
+    el('schritt3').focus({preventScroll: true});
+  });
+
   window.addEventListener('hashchange', zeige);
   zeige();
 })();

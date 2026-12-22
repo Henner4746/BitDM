@@ -55,7 +55,8 @@ deshalb bereits umgesetzt und nachgewiesen; die Punkte 1 bis 4 stehen noch aus.
 ## Bei jedem Release nachziehen
 
 - **Dateinamen, Größen und Version** der Downloads stehen in `index.html`
-  **und** in `add.html` (Abschnitt „Noch kein BitDM?“). Beide anfassen.
+  **und** in `add.html` (je Gerät und unter „Anderes Gerät“). Beide anfassen,
+  `app/test/web/einladungsseite_test.dart` vergleicht sie.
 - In der Linux-Karte von `index.html` steht der Dateiname
   (`bitdm-linux-x64-<fassung>.tar.gz`) zusätzlich im Fließtext.
 - Der Satz zu den Benachrichtigungen in der Linux-Karte heißt seit 2.2.0:
@@ -72,16 +73,32 @@ deshalb bereits umgesetzt und nachgewiesen; die Punkte 1 bis 4 stehen noch aus.
 
 `add.html` liest die ID nur aus `location.hash`; der Teil nach `#` geht nie an
 den Server. Gültig sind 56 Zeichen aus a–z und 2–7, Groß- und Kleinschreibung,
-Bindestriche und Leerzeichen zählen nicht. Knöpfe: „In BitDM öffnen“
-(`bitdm://add/<ID>`, der verlässliche Weg in die App, weil Android ab 12
-https-Links ohne autoVerify im Browser lässt; am PC ist `bitdm://` noch nicht
-angemeldet, dort hilft nur „ID kopieren“, und die Seite sagt das), „ID
-kopieren“ und unter „Noch
-kein BitDM?“ die Downloads und „Im Browser öffnen“. Für die Web-App lieber
-`/app/#add=<ID>` als `?add=<ID>` verlinken, denn der Teil nach `#` geht nicht an
-den Server. Ein kleines Inline-Skript, kein externes Skript, nichts wird
-gesendet. Die Seite hat `noindex` und steht bewusst nicht in `sitemap.xml`;
-nginx liefert `/add` über `try_files $uri.html` aus.
+Bindestriche und Leerzeichen zählen nicht. Alles ab dem ersten `&` oder `?` in
+diesem Teil wird übergangen und nie angezeigt (Platz für spätere Zusätze); die
+App hält es genauso (`app/lib/core/einladung.dart`).
+
+**Ein Weg je Gerät** (seit 22.12.2026), erkannt nur an der Browserkennung:
+
+- **Android:** laden, installieren, „Einladung öffnen“ (`bitdm://add/<ID>`, der
+  verlässliche Weg in die App, weil Android ab 12 https-Links ohne autoVerify
+  im Browser lässt). Ist die Seite 1,5 s nach dem Tippen noch vorn, sagt sie,
+  dass BitDM fehlt. Der Download kopiert die Einladung gleich mit, falls jemand
+  nicht zur Seite zurückfindet.
+- **iPhone und iPad:** „Im Browser starten“ und die vier Schritte zum
+  Home-Bildschirm. Die Reihenfolge ist wichtig: vom Home-Bildschirm aus hat
+  BitDM einen eigenen Speicher und kennt weder die Identität noch die Einladung
+  aus Safari. Deshalb erst kopieren und ablegen, dann einrichten.
+- **Mac, Chromebook:** „Im Browser starten“.
+- **Windows, Linux:** laden, „Einladung kopieren“, in BitDM einfügen, denn
+  `bitdm://` ist dort noch nicht überall angemeldet. Unbekannte Geräte sehen
+  beide Downloads.
+
+Für die Web-App immer `/app/#add=<ID>` verlinken, nie `?add=<ID>`, denn der Teil
+nach `#` geht nicht an den Server. Aus demselben Grund hat die Seite keine
+Sprungmarken (`href="#…"`), sie würden die ID aus der Adresse werfen. Ein
+Inline-Skript, kein externes, nichts wird gesendet. Die Seite hat `noindex` und
+steht bewusst nicht in `sitemap.xml`; nginx liefert `/add` über
+`try_files $uri.html` aus.
 
 `terms.html` steht in der Sitemap. `deploy/indexnow.py` und der Such-Wächter
 lesen die Sitemap, die Seite muss also beim nächsten Einspielen der Website mit
