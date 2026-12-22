@@ -4811,7 +4811,7 @@ class RealMessengerCore implements MessengerCore {
       bool einmal = false,
       bool weitergeleitet = false}) async {
     _fordereChat(contactId);
-    _anhangAbbruch = false;
+    final abbruch = _versandAbbruch = Abbruch();
 
     // EIN ANHANG BRAUCHT DEN SERVER, und zwar zweimal: der Relay stellt die
     // Marke aus, das Lager nimmt die Stuecke. Beides faellt weg, wenn nur
@@ -4839,7 +4839,8 @@ class RealMessengerCore implements MessengerCore {
     //
     // Deshalb wird hier gewartet und notfalls neu verbunden. Eine Nachricht
     // geht nicht verloren, nur weil die Leitung eine Sekunde lang stand.
-    final relay = await _wartAufVerbindung();
+    // Und das Warten selbst laesst sich abbrechen (22.12.2026).
+    final relay = await abbruch.oder(_wartAufVerbindung());
 
     final id = _neueId();
     final angezeigt =
@@ -4893,14 +4894,13 @@ class RealMessengerCore implements MessengerCore {
       einmal: einmal,
     );
 
-    // Auch das Warten auf die Verbindung (oben) kann lang sein.
-    if (_anhangAbbruch) throw const AnhangAbgebrochen();
     final versand = AnhangVersand(relay: relay, lager: _lager());
     final Rezept rezept;
     try {
+      abbruch.pruefe();
       rezept = await versand.schicke(datei,
           name: angezeigt, groesse: wirklicheGroesse,
-          abgebrochen: () => _anhangAbbruch,
+          abbruch: abbruch,
           fortschritt: (s) => _anhangStand.add(AnhangFortschritt(
                 messageId: id,
                 chatId: contactId,
@@ -4911,6 +4911,10 @@ class RealMessengerCore implements MessengerCore {
       // NICHTS IN DEN VERLAUF, wenn das Hochladen scheitert. Eine Nachricht
       // "Datei" ohne Datei dahinter waere beim Empfaenger nicht einzuloesen —
       // und hier eine, die aussieht, als waere sie unterwegs.
+      //
+      // UND DIE EIGENE KOPIE GEHT WIEDER: ohne Eintrag im Verlauf zeigt nichts
+      // mehr auf sie, und jeder neue Versuch legte eine weitere daneben.
+      if (eigenerPfad != null) unawaited(_loescheDateien([eigenerPfad]));
       rethrow;
     }
 
@@ -4932,11 +4936,19 @@ class RealMessengerCore implements MessengerCore {
     return nachricht.copyWith(verfaelltAm: _verfallAb(frist));
   }
 
-  /// Siehe [brichAnhangVersandAb]. Faellt am Anfang jedes [sendeAnhang].
-  bool _anhangAbbruch = false;
+  /// Siehe [brichAnhangVersandAb]. Neu bei jedem [sendeAnhang].
+  Abbruch _versandAbbruch = Abbruch();
+
+  /// Je laufendem [holeAnhang], nach Unterhaltung und Nachricht. Mehrere
+  /// zugleich sind moeglich — jeder Knopf bricht nur seinen eigenen ab.
+  final Map<(String, String), Abbruch> _holAbbruch = {};
 
   @override
-  Future<void> brichAnhangVersandAb() async => _anhangAbbruch = true;
+  Future<void> brichAnhangVersandAb() async => _versandAbbruch.loeseAus();
+
+  @override
+  Future<void> brichAnhangHolenAb(String contactId, String messageId) async =>
+      _holAbbruch[(contactId, messageId)]?.loeseAus();
 
   @override
   Future<AnhangEintrag> holeAnhang(String contactId, String messageId) async {
@@ -4984,12 +4996,21 @@ class RealMessengerCore implements MessengerCore {
     if (text == null) throw StateError('keine Anleitung zu $messageId');
     final rezept = Rezept.ausText(text);
 
+    // ZWEIMAL ZUGLEICH GIBT ES NICHT. Das automatische Holen und ein Druck auf
+    // den Knopf koennen sich ueberschneiden; der zweite wartete sonst auf
+    // dieselben Bytes und liesse am Ende eine Datei uebrig, auf die nichts
+    // zeigt.
+    final laufend = (contactId, messageId);
+    if (_holAbbruch.containsKey(laufend)) {
+      throw StateError('Anhang $messageId wird schon geholt');
+    }
+    final abbruch = _holAbbruch[laufend] = Abbruch();
+
     _setzeAnhang(eintrag, AnhangZustand.laedt);
 
     // In den Anhangordner und NICHT in den allgemeinen Downloads-Ordner: was
     // hier liegt, gehoert zu einer Unterhaltung und verschwindet mit ihr.
     final ordner = _anhangOrdner;
-    await ordner.create(recursive: true);
     // BEIDE TEILE GESAEUBERT, obwohl payload.dart die Kennung schon prueft.
     // Der Name wurde beim Ablegen gesaeubert, die Kennung beim Empfang — aber
     // hier laufen sie zu einem PFAD zusammen, und ein Pfad ist die Stelle, an
@@ -5003,9 +5024,9 @@ class RealMessengerCore implements MessengerCore {
     // Datei, und das Umbenennen am Ende ueberschrieb die des anderen. Jetzt
     // ein frischer Zufallsname, der nie eine vorhandene Datei trifft; der
     // angezeigte Name bleibt davon unberuehrt am Eintrag.
-    final ziel = _freieAnhangDatei(ordner, eintrag.name);
-
     try {
+      await ordner.create(recursive: true);
+      final ziel = _freieAnhangDatei(ordner, eintrag.name);
       final fertig = await AnhangEmpfang(lager: _lager()).hole(
         rezept,
         ziel,
@@ -5020,6 +5041,7 @@ class RealMessengerCore implements MessengerCore {
         // der Marke selbst auf (blob_kehrmaschine.py); lesbar ist dort ohne
         // den Schluessel aus der Anleitung ohnehin nichts.
         danachWegwerfen: false,
+        abbruch: abbruch,
         fortschritt: (s) => _anhangStand.add(AnhangFortschritt(
               messageId: messageId,
               chatId: contactId,
@@ -5027,6 +5049,16 @@ class RealMessengerCore implements MessengerCore {
               gesamtBytes: s.gesamtBytes,
             )),
       );
+      // INZWISCHEN GELOESCHT? Wer die Nachricht (oder den ganzen Chat)
+      // wegwirft, waehrend ihr Anhang noch unterwegs ist, wirft auch ihn weg.
+      // Ohne diese Zeile blieb die Datei im Ordner liegen, ohne dass
+      // irgendetwas noch auf sie zeigte.
+      if (_chats?.anhaenge(contactId)[messageId] == null) {
+        try {
+          await fertig.delete();
+        } catch (_) {}
+        throw const AnhangAbgebrochen();
+      }
       return _setzeAnhang(eintrag, AnhangZustand.da, pfad: fertig.path);
     } on LagerLeer {
       // EIGENER ZUSTAND und nicht "gescheitert": nach vierzehn Tagen ist der
@@ -5034,9 +5066,16 @@ class RealMessengerCore implements MessengerCore {
       // "Noch einmal versuchen" waere hier eine Luege.
       _setzeAnhang(eintrag, AnhangZustand.weg);
       rethrow;
+    } on AnhangAbgebrochen {
+      // ZURUECK AUF ANFANG und nicht "gescheitert": es ist nichts
+      // schiefgegangen, und derselbe Knopf holt ihn wieder.
+      _setzeAnhang(eintrag, AnhangZustand.angekuendigt);
+      rethrow;
     } catch (_) {
       _setzeAnhang(eintrag, AnhangZustand.gescheitert);
       rethrow;
+    } finally {
+      _holAbbruch.remove(laufend);
     }
   }
 
