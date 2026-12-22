@@ -2869,7 +2869,12 @@ class RealMessengerCore implements MessengerCore {
     }
     // OHNE SITZUNG, ABER IN EINER GEMEINSAMEN GRUPPE: das war vielleicht eine
     // Gruppennachricht. Nicht still verlieren, sondern nachfordern.
-    if (art == SignalFailure.noSession) _fordereGruppenpostNach(von);
+    if (art == SignalFailure.noSession) {
+      _fordereGruppenpostNach(von);
+    } else if (art == SignalFailure.unreadable &&
+        fehler is LibSignalException) {
+      _fordereNachKreuzung(von);
+    }
     // Alles Uebrige wird verworfen. Eine Nachricht, die sich nicht
     // entschluesseln laesst, ist entweder doppelt, veraltet oder nicht von der
     // Gegenstelle — in keinem Fall etwas, das der Nutzer sehen sollte.

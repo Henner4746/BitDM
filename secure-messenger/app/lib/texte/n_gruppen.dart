@@ -23,6 +23,8 @@ const Map<String, Map<String, String>> texteNGruppen = {
     'n_gruppen.angefragt': 'Contact request sent. It is still open.',
     'n_gruppen.fragtAn': 'Wants to be your contact. The request is in your chat list.',
     'n_gruppen.blockiert': 'Blocked. You do not see their new messages.',
+    'n_gruppen.nameHinweis':
+        'Only on this device. It is never sent, not even to your other devices, and it is not part of a backup.',
     'n_gruppen.ganzeId': 'Full ID',
     'n_gruppen.idKopieren': 'Copy ID',
     'n_gruppen.idKopiert': 'ID copied',
@@ -97,6 +99,8 @@ const Map<String, Map<String, String>> texteNGruppen = {
     'n_gruppen.angefragt': 'Kontaktanfrage gesendet. Sie ist noch offen.',
     'n_gruppen.fragtAn': 'Möchte dein Kontakt werden. Die Anfrage steht in deiner Chatliste.',
     'n_gruppen.blockiert': 'Blockiert. Neue Nachrichten dieser Person siehst du nicht.',
+    'n_gruppen.nameHinweis':
+        'Nur auf diesem Gerät. Er wird nie gesendet, auch nicht an deine anderen Geräte, und steht nicht in der Sicherung.',
     'n_gruppen.ganzeId': 'Ganze ID',
     'n_gruppen.idKopieren': 'ID kopieren',
     'n_gruppen.idKopiert': 'ID kopiert',

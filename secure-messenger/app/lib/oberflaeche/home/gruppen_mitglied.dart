@@ -123,6 +123,14 @@ extension _GruppenMitglied on _HomeState {
     }));
   }
 
+  /// Was unter "Name fuer dich" steht. Der Name eines Mitglieds, das kein
+  /// Kontakt ist, liegt nicht in der Sicherung — dann darf dort nicht stehen,
+  /// dass sie ihn mitnimmt.
+  String spitznamenHinweis(String adresse) =>
+      t(st.kontakte.any((k) => k.id == adresse)
+          ? 'spitznamen.hinweis'
+          : 'n_gruppen.nameHinweis');
+
   /// "Lena ansehen" — fuer das Menue an einer Nachricht.
   String mitgliedOeffnenText(String adresse) =>
       t('n_gruppen.mitgliedOeffnen').replaceFirst('{wer}', kontaktTitel(adresse));

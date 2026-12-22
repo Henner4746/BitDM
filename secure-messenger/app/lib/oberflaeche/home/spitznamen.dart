@@ -89,7 +89,7 @@ extension _Spitznamen on _HomeState {
               () => _spitznamenDialog(adresse)),
         ]),
         const SizedBox(height: 6),
-        Text(t('spitznamen.hinweis'),
+        Text(spitznamenHinweis(adresse),
             style: mono(size: 10.5, color: p.dim, height: 1.45)),
       ],
     );
@@ -127,7 +127,7 @@ extension _Spitznamen on _HomeState {
                   hintStyle: mono(size: 13, color: p.dim)),
             ),
             const SizedBox(height: 8),
-            Text(t('spitznamen.hinweis'),
+            Text(spitznamenHinweis(adresse),
                 style: mono(size: 11, color: p.dim, height: 1.45)),
           ]),
         ),
