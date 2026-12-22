@@ -299,14 +299,20 @@ echo "== nginx =="
 # kostet je Prozess rund 7 MiB. nginx.conf gehoert allen Seiten hier, deshalb
 # mit Rueckweg: gefaellt sie nginx danach nicht, kommt die alte zurueck.
 NGINX_CONF=/etc/nginx/nginx.conf
-cp -p "$NGINX_CONF" "$NGINX_CONF.vor-bitdm"
+VORHER=$(mktemp)
+cp -p "$NGINX_CONF" "$VORHER"
 hebe_an "$NGINX_CONF" worker_connections   "$DATEIEN"         in
 hebe_an "$NGINX_CONF" worker_rlimit_nofile "$((DATEIEN * 2))" vor
-if ! nginx -t; then
-    cp -p "$NGINX_CONF.vor-bitdm" "$NGINX_CONF"
+if nginx -t; then
+    # Nur wenn sich etwas geaendert hat: sonst laege nach dem zweiten Lauf die
+    # schon angehobene Fassung als "alte" daneben.
+    cmp -s "$VORHER" "$NGINX_CONF" || cp -p "$VORHER" "$NGINX_CONF.vor-bitdm"
+else
+    cp -p "$VORHER" "$NGINX_CONF"
     echo "[!] nginx.conf nicht geaendert: worker_connections und" \
          "worker_rlimit_nofile bitte von Hand auf $DATEIEN bzw. $((DATEIEN * 2)) setzen" >&2
 fi
+rm -f "$VORHER"
 
 cat > /etc/nginx/conf.d/bitdm-relay-limits.conf <<'LIM'
 # Absichtlich WEIT. Die eigentliche Verteidigung sitzt im Relay und greift je
