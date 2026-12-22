@@ -147,7 +147,11 @@ extension _SprachBlase on _HomeState {
                 statt: [
                   if (f.data case final d?) dauerText(d),
                   groesseText(a.groesse),
-                ].join(' · ')),
+                ].join(' · '),
+                ansage: [
+                  if (f.data case final d?) _dauerAnsage(d),
+                  groesseText(a.groesse),
+                ].join(', ')),
           ),
           const SizedBox(height: Masse.nah),
           anhangKnopf(t('voicePlay'), () => oeffneAnhang(a), betont: true),

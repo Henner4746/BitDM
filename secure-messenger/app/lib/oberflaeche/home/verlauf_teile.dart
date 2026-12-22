@@ -150,6 +150,7 @@ extension _VerlaufTeile on _HomeState {
         padding: const EdgeInsets.only(top: 6, bottom: 12),
         child: Center(
           child: Semantics(
+            container: true,
             header: true,
             child: Text(_tagesname(tag, heute),
                 textAlign: TextAlign.center,
@@ -172,6 +173,7 @@ extension _VerlaufTeile on _HomeState {
               constraints: BoxConstraints(maxWidth: platz.maxWidth * 0.8),
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Semantics(
+                container: true,
                 header: true,
                 child: Text(t('n_verlauf.neue'),
                     textAlign: TextAlign.center,

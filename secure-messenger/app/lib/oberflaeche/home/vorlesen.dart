@@ -25,11 +25,13 @@ extension _Vorlesen on _HomeState {
   ///
   /// Der Absender steht vorn, alles Uebrige (Text, Zeit, Haken) laeuft aus
   /// [blase] in diesen Knoten hinein. Was sich antippen laesst (Zitat, Link,
-  /// "Öffnen", Abspielen), bleibt ein eigener Halt gleich dahinter.
+  /// "Öffnen", Abspielen), bleibt ein eigener Halt gleich dahinter. Nur das
+  /// Aufdecken eines Spoilers gehoert zur Nachricht selbst: doppelt tippen.
   Widget _alsNachricht(String cid, Message m, Widget blase) => Semantics(
         key: ValueKey('ansage-${m.id}'),
         container: true,
         label: _werSagt(cid, m),
+        onLongPress: () => nachrichtMenue(cid, m),
         onLongPressHint: t('n_vorlesen.menue'),
         // In einer Gruppe fuehrt der Name oben in der Blase zum Mitglied. Als
         // eigener Halt stuende er doppelt da, deshalb hier als Aktion.
