@@ -215,7 +215,7 @@ will, legt sie z. B. nach `/etc/bitdm/sperrliste.txt` und setzt per
 `Environment=BITDM_SPERRLISTE=/etc/bitdm/sperrliste.txt` (unter
 `ProtectSystem=strict` ist `/etc` lesbar).
 
-## Das Zwischenlager fuer Anhaenge
+## Das Zwischenlager für Anhänge
 
 Anhaenge laufen nicht ueber den Relay. Bilder, Dateien und Sprachnachrichten
 liegen verschluesselt in einem zweiten Dienst, dem Zwischenlager. `install.sh`

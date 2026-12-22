@@ -4,7 +4,7 @@ Stand: 25.07.2026, Grenzen und Sichtbarkeit korrigiert am 25.09.2026 (Audit).
 Server steht und ist geprüft.
 
 Ein eigenes Lager einrichten, Schritt für Schritt: `../deploy/README.md`,
-Abschnitt „Das Zwischenlager fuer Anhaenge“.
+Abschnitt „Das Zwischenlager für Anhänge“.
 
 ## Wofür es da ist
 
