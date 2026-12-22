@@ -277,14 +277,6 @@ extension _Identitaet on _HomeState {
                   Text(t('intro'), style: mono(size: 13.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
                   const SizedBox(height: 16),
                   bullet(t('b1')), bullet(t('b2')), bullet(t('b3')),
-                  // DIE VORABVERSION, VOR DEM ERSTEN KNOPF. Die Webseite sagt
-                  // es seit langem, die App sagte es nirgends — und wer die
-                  // Datei ueber Obtainium oder F-Droid holt, sieht die
-                  // Webseite nie (Erstnutzer-Bericht vom 20.12.2026). Hier
-                  // kurz, dauerhaft und ausfuehrlicher unter "Ueber BitDM" in
-                  // den Einstellungen ([ueberBitdmBlock]).
-                  const SizedBox(height: 8),
-                  _vorabHinweis(),
                   // IM BROWSER VOR DEM ERSTEN KNOPF, nicht irgendwo in den
                   // Einstellungen: wer hier eine Identitaet anlegt, muss
                   // wissen, dass sie das Neuladen ohne Passwort nicht
@@ -409,46 +401,19 @@ extension _Identitaet on _HomeState {
     ]);
   }
 
-  /// Der kurze Hinweis auf die Vorabversion, auf 'onboard'.
-  ///
-  /// RUHIG, NICHT ALS WARNUNG: kein Fehler, sondern eine ehrliche Angabe. Die
-  /// Warnfarben bleiben fuer das, was gerade schiefging (`wiped`).
-  ///
-  /// KEIN LayoutBuilder hier drin: auf dem Telefon steht 'onboard' in einer
-  /// IntrinsicHeight, und die kann ihn nicht ausmessen.
-  Widget _vorabHinweis() => Container(
-        key: const ValueKey('vorab-hinweis'),
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(11, 10, 11, 0),
-        decoration: BoxDecoration(
-            color: p.surf2,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: p.lineSoft)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text.rich(
-            TextSpan(children: [
-              TextSpan(
-                  text: '${t('einstieg.vorabTitel')}. ',
-                  style: mono(size: 11.5, weight: FontWeight.w600, color: p.ink, height: 1.45)),
-              TextSpan(text: t('einstieg.vorabKurz')),
-            ]),
-            style: mono(size: 11.5, color: p.muted, height: 1.45),
-          ),
-          _textVerweis(t('einstieg.mehrErfahren'), _oeffneVorabSeite,
-              key: const ValueKey('vorab-mehr')),
-        ]),
-      );
-
-  /// "Mehr erfahren": die Webseite im Browser des Systems, beim Abschnitt
-  /// "Was BitDM nicht kann". Nur auf Tippen — von sich aus fragt die App
-  /// keine Webseite an.
-  Future<void> _oeffneVorabSeite() async {
-    final ok = await Webseite.oeffne(Uri.parse(vorabSeite));
+  /// "Mehr erfahren": die Webseite im Browser des Systems. Nur auf Tippen —
+  /// von sich aus fragt die App keine Webseite an.
+  Future<void> _oeffneWebseite() async {
+    final ok = await Webseite.oeffne(Uri.parse(webseiteUrl));
     if (!ok && mounted) _hinweis(t('einstieg.seiteFehlt'));
   }
 
-  /// "Ueber BitDM" am Ende der Einstellungen: Version und, dauerhaft, der
-  /// Hinweis auf die Vorabversion.
+  /// "Ueber BitDM" am Ende der Einstellungen: die Version und der Weg zur
+  /// Webseite.
+  ///
+  /// KEIN HINWEIS AUF "VORABVERSION" ODER FEHLENDES AUDIT IN DER APP
+  /// (Henriks Entscheidung vom 22.12.2026). Das steht im Kleingedruckten der
+  /// Webseite, unter "Was BitDM nicht kann".
   ///
   /// EIN EIGENER BLOCK und nicht in [settingsScreen] ausgeschrieben, damit
   /// weitere Zeilen (Nutzungsregeln, Lizenzen) hier dazukommen und nicht als
@@ -463,11 +428,7 @@ extension _Identitaet on _HomeState {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('BitDM · ${t('einstieg.fassung').replaceFirst('{v}', appFassung)}',
                     style: TextStyle(fontSize: 13.5, color: p.ink)),
-                const SizedBox(height: 4),
-                Text(t('einstieg.vorabLang'),
-                    key: const ValueKey('ueber-vorab'),
-                    style: mono(size: 11, color: p.dim, height: 1.45)),
-                _textVerweis(t('einstieg.mehrErfahren'), _oeffneVorabSeite,
+                _textVerweis(t('einstieg.mehrErfahren'), _oeffneWebseite,
                     key: const ValueKey('ueber-mehr')),
               ]),
             ),

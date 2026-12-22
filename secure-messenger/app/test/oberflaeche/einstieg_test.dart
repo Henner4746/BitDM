@@ -1,8 +1,9 @@
 // einstieg_test.dart — der Einstieg nach dem Erstnutzer-Bericht vom
 // 20.12.2026:
 //
-//   * der Hinweis "Vorabversion, nicht unabhaengig geprueft" beim Einrichten
-//     und dauerhaft unter "Ueber BitDM", "Mehr erfahren" fuehrt zu bitdm.net;
+//   * kein "Vorabversion" und kein Rat zu einem anderen Messenger, nirgends in
+//     der App (Henriks Entscheidung vom 22.12.2026); "Mehr erfahren" unter
+//     "Ueber BitDM" fuehrt zu bitdm.net;
 //   * "Ich habe schon 12 Woerter" als zweiter Knopf, gleich gross;
 //   * nach "Habe ich notiert" die Kontrolle — falsch fuehrt zur Liste
 //     zurueck, richtig zum freiwilligen naechsten Schritt
@@ -15,7 +16,8 @@ import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart' show AppPreferences;
 import 'package:bitdm/core/webseite.dart';
-import 'package:bitdm/data.dart' show textFuer;
+import 'package:bitdm/data.dart' show strings, textFuer;
+import 'package:bitdm/texte/alle.dart' show zusatzTexte;
 import 'package:bitdm/fassung.dart';
 import 'package:bitdm/main.dart';
 import 'package:flutter/foundation.dart';
@@ -108,28 +110,28 @@ void main() {
   final secure = find.text('SECURE THIS DEVICE');
 
   group('ANFANG', () {
-    testWidgets('DER HINWEIS AUF DIE VORABVERSION steht vor dem ersten Knopf, '
-        'und "Mehr erfahren" oeffnet bitdm.net', (tester) async {
+    testWidgets('DER ERSTE BILDSCHIRM raet nicht von BitDM ab', (tester) async {
       await starte(tester);
-      final hinweis = find.byKey(const ValueKey('vorab-hinweis'));
-      expect(hinweis, findsOneWidget, reason: 'die App sagt nirgends, dass sie '
-          'nicht unabhaengig geprueft ist');
-      expect(find.textContaining(en('einstieg.vorabKurz')), findsOneWidget);
-      expect(tester.getTopLeft(hinweis).dy,
-          lessThan(tester.getTopLeft(find.text('CREATE IDENTITY')).dy),
-          reason: 'der Hinweis gehoert VOR das Anlegen');
+      expect(find.text('CREATE IDENTITY'), findsOneWidget);
+      for (final wort in ['Pre-release', 'audit', 'use Signal']) {
+        expect(find.textContaining(wort, findRichText: true), findsNothing,
+            reason: '"$wort" steht wieder auf dem ersten Bildschirm');
+      }
+      expect(find.text('LEARN MORE'), findsNothing);
+    });
 
-      await tippe(tester, find.descendant(
-          of: find.byKey(const ValueKey('vorab-mehr')),
-          matching: find.text('LEARN MORE')));
-      expect(geoeffnet, [Uri.parse('https://bitdm.net/#grenzen')]);
-      expect(find.text(en('einstieg.seiteFehlt')), findsNothing);
-
-      // Geht der Browser nicht auf, sagt die App es — und wo die Seite ist.
-      seiteGeht = false;
-      await tippe(tester, find.text('LEARN MORE'));
-      expect(find.text(en('einstieg.seiteFehlt')), findsOneWidget);
-      expect(st.hatIdentitaet, isFalse, reason: 'der Verweis hat etwas angelegt');
+    test('KEIN TEXT DER APP nennt sie Vorabversion, spricht vom fehlenden '
+        'Audit oder schickt die Leute zu Signal', () {
+      final verboten = RegExp(
+          r'pre-?release|vorabversion|\baudit|auditiert|unabhängig geprüft|'
+          r'independently|use signal|nimm (bis dahin|vorerst) signal',
+          caseSensitive: false);
+      for (final tabelle in [strings, ...zusatzTexte]) {
+        tabelle.forEach((sprache, texte) => texte.forEach((schluessel, text) {
+              expect(text, isNot(contains(verboten)),
+                  reason: '$sprache/$schluessel');
+            }));
+      }
     });
 
     testWidgets('"I ALREADY HAVE 12 WORDS" IST EIN KNOPF, so gross wie '
@@ -339,8 +341,8 @@ void main() {
     });
   });
 
-  testWidgets('UEBER BITDM: Version und Vorabversion dauerhaft in den '
-      'Einstellungen', (tester) async {
+  testWidgets('UEBER BITDM: Version und Webseite in den Einstellungen',
+      (tester) async {
     kern.simulateExistingIdentity = true;
     await starte(tester);
     await tippe(tester, find.text('SETTINGS'));
@@ -350,10 +352,14 @@ void main() {
     expect(find.text('ABOUT BITDM'), findsOneWidget);
     expect(find.descendant(of: block, matching: find.text('BitDM · Version $appFassung')),
         findsOneWidget);
-    expect(find.descendant(of: block, matching: find.text(en('einstieg.vorabLang'))),
-        findsOneWidget);
     await tippe(tester, find.descendant(of: block, matching: find.text('LEARN MORE')));
-    expect(geoeffnet, [Uri.parse('https://bitdm.net/#grenzen')]);
+    expect(geoeffnet, [Uri.parse('https://bitdm.net/')]);
+    expect(find.text(en('einstieg.seiteFehlt')), findsNothing);
+
+    // Geht der Browser nicht auf, sagt die App es — und wo die Seite ist.
+    seiteGeht = false;
+    await tippe(tester, find.descendant(of: block, matching: find.text('LEARN MORE')));
+    expect(find.text(en('einstieg.seiteFehlt')), findsOneWidget);
   });
 
   testWidgets('IM FENSTER: die Eingabetaste startet die Kontrolle, prueft erst '

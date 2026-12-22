@@ -106,10 +106,7 @@ const Map<String, Map<String, String>> texteHilfe = {
         '• The relay cannot read what you write, but it does see which '
         'addresses connect when, and how much they send.\n'
         '• No messenger protects a phone that is already compromised, or one '
-        'stolen while unlocked.\n'
-        '• BitDM has not been audited by anyone independent, and most of its '
-        'code was written by an AI. If your safety depends on the encryption '
-        '(for example under surveillance), use Signal for now.',
+        'stolen while unlocked.',
 
     'hilfe.updates.frage': 'Updates',
     'hilfe.updates.antwort':
@@ -273,11 +270,7 @@ const Map<String, Map<String, String>> texteHilfe = {
         '• Der Relay kann nicht lesen, was du schreibst, sieht aber, welche '
         'Adressen sich wann verbinden und wie viel sie senden.\n'
         '• Kein Messenger schützt ein Telefon, das schon befallen ist, oder '
-        'eines, das entsperrt gestohlen wurde.\n'
-        '• BitDM wurde noch von niemandem unabhängig geprüft, und der Großteil '
-        'des Codes stammt von einer KI. Hängt deine Sicherheit von der '
-        'Verschlüsselung ab (zum Beispiel unter Überwachung), nimm vorerst '
-        'Signal.',
+        'eines, das entsperrt gestohlen wurde.',
 
     'hilfe.updates.frage': 'Updates',
     'hilfe.updates.antwort':

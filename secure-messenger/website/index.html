@@ -186,7 +186,7 @@
    "name": "Is BitDM an alternative to WhatsApp, Signal or Threema?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "For everyday use, yes. It uses the Signal protocol, like Signal and WhatsApp, and since version 2.0.0 also Signal's own library, libsignal. BitDM is a pre-release and hasn't been independently audited. Signal and WhatsApp need your phone number and BitDM doesn't; compared with Threema, BitDM is free, and both app and server are open source."
+    "text": "For everyday use, yes. It uses the Signal protocol, like Signal and WhatsApp, and since version 2.0.0 also Signal's own library, libsignal. Signal and WhatsApp need your phone number and BitDM doesn't; compared with Threema, BitDM is free, and both app and server are open source."
    }
   },
   {
@@ -266,7 +266,7 @@
    "name": "Who is BitDM for?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Anyone who wants to write privately without handing out a phone number, such as families, friends or teams. If your safety depends on the encryption holding, for example as a journalist or under surveillance, use Signal until BitDM has had an independent audit. BitDM is only a messenger, not a commerce platform or a subscription service."
+    "text": "Anyone who wants to write privately without handing out a phone number, such as families, friends or teams. BitDM is only a messenger, not a commerce platform or a subscription service."
    }
   },
   {
@@ -378,8 +378,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{
 .mark{display:flex; align-items:baseline; gap:10px; margin-right:auto; text-decoration:none}
 .mark-name{font-family:'Doto',monospace; font-weight:700; font-size:21px;
   letter-spacing:.04em; color:var(--ink); text-transform:uppercase}
-.mark-rev{font:500 11px/1 'Chivo Mono',monospace; letter-spacing:.16em;
-  color:var(--dim); text-transform:uppercase}
 
 /* Kippschalter für die Sprache — ein echtes Bedienelement, kein Link */
 .toggle{display:flex; border:1px solid var(--line); border-radius:var(--r-pill);
@@ -486,7 +484,7 @@ html[data-lang="en"] .toggle::before{transform:translateX(100%)}
    NEU GEORDNET AM 17.10.2026 nach einer Durchsicht von aussen: oben stand
    eine Schluesselanzeige ueber die volle Breite, der Download begann am
    Desktop erst an der Unterkante. Jetzt oben, was man davon hat, wie ein
-   Chat aussieht, der Download und der Hinweis auf die Vorabversion. Die
+   Chat aussieht, und der Download. Die
    Adressanzeige mit Zaehlwerk steht unveraendert weiter unten und eroeffnet
    dort die Technik.
    NUR OBEN UND UNTEN polstern: .wrap traegt den seitlichen Rand. */
@@ -524,7 +522,7 @@ html[data-geraet="ios"] .held-nur[data-fuer="ios"],
 html[data-geraet="mac"] .held-nur[data-fuer="mac"],
 html[data-geraet="chromeos"] .held-nur[data-fuer="chromeos"]{display:inline}
 
-/* Der Hinweis auf die Vorabversion: in den Farben, mit denen die App selbst
+/* Der Neuigkeiten-Kasten unter dem Download: in den Farben, mit denen die App selbst
    Hinweise zeigt (webHinweis in main.dart: tint, tintLine, tintInk). */
 .vorab{margin:26px 0 0; max-width:34em; padding:14px 16px; border-radius:var(--r);
   background:#2b2741; border:1px solid var(--unlit-deep); color:var(--lit-hi);
@@ -903,8 +901,6 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
   <div class="wrap bezel-in">
     <a class="mark" href="#top">
       <span class="mark-name">BitDM</span>
-      <span class="mark-rev de">Vorabversion</span>
-      <span class="mark-rev en">Pre-release</span>
     </a>
     <a class="src-link" href="https://github.com/Henner4746/BitDM" rel="noopener">
       <span class="de">Quellcode</span><span class="en">Source</span>
@@ -923,8 +919,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
 
   <!-- ═══════════ Erster Bildschirm ═══════════
        SEIT DER NEUORDNUNG (17.10.2026) steht hier, was man davon hat, wie ein
-       Chat aussieht, der Download fuer das eigene Geraet und der Hinweis auf
-       die Vorabversion. Vorher fuellten Schluesselanzeige, Generator und eine
+       Chat aussieht, und der Download fuer das eigene Geraet. Vorher fuellten Schluesselanzeige, Generator und eine
        Erklaerung zur Kryptografie den ersten Bildschirm, und der Download
        begann am Desktop an der Unterkante. Die Adressanzeige steht jetzt als
        erstes Technik-Modul unter dem Download. -->
@@ -1396,16 +1391,6 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         not yet tested on real computers. Still on 1.9.x? Since 2.0.0 both sides need to update.</span>
     </p>
 
-    <p class="vorab">
-      <b><span class="de">Vorabversion</span><span class="en">Pre-release</span></b>
-      <span class="de">BitDM ist noch nicht unabhängig geprüft. Hängt deine
-        Sicherheit an der Verschlüsselung, etwa als Journalistin oder unter
-        Überwachung, nimm bis dahin Signal. <a href="#grenzen">Was BitDM nicht kann</a></span>
-      <span class="en">BitDM hasn't had an independent audit yet. If your
-        safety depends on the encryption, for example as a journalist or under
-        surveillance, use Signal until then. <a href="#grenzen">What BitDM can't do</a></span>
-    </p>
-
     <p class="dl-fehlt">
       <span class="de">Kein Google Play, keine App für iPhone oder Mac.</span>
       <span class="en">No Google Play, no app for iPhone or Mac.</span>
@@ -1816,11 +1801,11 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       <p class="de">Das Protokoll stammt von Signal, und seit Fassung 2.0.0 auch
         der Code dafür: <strong>libsignal</strong>, Signals eigene Bibliothek in
         Rust. Bis 1.9.x war es libsignal_protocol_dart, eine Dart-Portierung aus
-        der Community. Ein unabhängiges Audit von BitDM gibt es noch nicht.</p>
+        der Community.</p>
       <p class="en">The protocol is Signal's, and since version 2.0.0 so is the
         code that runs it: <strong>libsignal</strong>, Signal's own library,
         written in Rust. Up to 1.9.x it was libsignal_protocol_dart, a community
-        Dart port. BitDM hasn't had an independent audit yet.</p>
+        Dart port.</p>
     </div>
 
     <dl class="plate">
@@ -2127,16 +2112,16 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
             <span class="en">No external security audit. Our own review on 25.09.2026 turned up about 80 issues, all fixed (version 1.8.1), but that's no substitute for an independent audit. Please report vulnerabilities privately to <!--email_off-->kontakt@bitdm.net<!--/email_off-->.</span></dd>
       </div>
       <div class="plate-row">
-        <dt><span class="de">Reife</span><span class="en">Maturity</span></dt>
+        <dt><span class="de">Bezug</span><span class="en">Where to get it</span></dt>
         <!-- "NOCH NICHT VEROEFFENTLICHT" stimmte bis 25.09.2026: seitdem liegt die
              APK hier und auf GitHub (Releases v1.6.1 bis v1.9.1). Nicht in Google
-             Play oder F-Droid, und im Alltag noch nicht erprobt — das bleibt stehen.
+             Play oder F-Droid.
              Bis 15.10.2026 stand hier "bei F-Droid beantragt"; F-Droid hat den
              Antrag (fdroiddata!52566) an dem Tag abgelehnt. Seit demselben Abend
              gibt es das eigene Verzeichnis bitdm.net/fdroid/repo — im
              offiziellen Katalog ist BitDM weiterhin nicht. -->
-        <dd><span class="de">Vorabversion. Zu haben hier, auf GitHub und im eigenen F-Droid-Verzeichnis, nicht aber im offiziellen F-Droid-Katalog oder in Google Play. Im Alltag erprobt ist es noch nicht.</span>
-            <span class="en">Pre-release. Download it here, on GitHub or from our own F-Droid repository. It isn't in the official F-Droid catalogue or on Google Play and hasn't been proven in daily use yet.</span></dd>
+        <dd><span class="de">Hier, auf GitHub und im eigenen F-Droid-Verzeichnis, nicht aber im offiziellen F-Droid-Katalog oder in Google Play.</span>
+            <span class="en">Here, on GitHub or from our own F-Droid repository. It isn't in the official F-Droid catalogue or on Google Play.</span></dd>
       </div>
     </dl>
   </section>
@@ -2222,8 +2207,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </details>
       <details class="faq-item">
         <summary><span class="de">Ist BitDM eine Alternative zu WhatsApp, Signal oder Threema?</span><span class="en">Is BitDM an alternative to WhatsApp, Signal or Threema?</span></summary>
-        <p class="de">Für den Alltag ja. Es nutzt das Signal-Protokoll wie Signal und WhatsApp und seit Fassung 2.0.0 auch Signals eigene Bibliothek libsignal. BitDM ist eine Vorabversion und noch nicht unabhängig geprüft. Signal und WhatsApp wollen deine Telefonnummer, BitDM nicht; anders als Threema ist BitDM kostenlos, und App und Server sind beide quelloffen.</p>
-        <p class="en">For everyday use, yes. It uses the Signal protocol, like Signal and WhatsApp, and since version 2.0.0 also Signal's own library, libsignal. BitDM is a pre-release and hasn't been independently audited. Signal and WhatsApp need your phone number and BitDM doesn't; compared with Threema, BitDM is free, and both app and server are open source.</p>
+        <p class="de">Für den Alltag ja. Es nutzt das Signal-Protokoll wie Signal und WhatsApp und seit Fassung 2.0.0 auch Signals eigene Bibliothek libsignal. Signal und WhatsApp wollen deine Telefonnummer, BitDM nicht; anders als Threema ist BitDM kostenlos, und App und Server sind beide quelloffen.</p>
+        <p class="en">For everyday use, yes. It uses the Signal protocol, like Signal and WhatsApp, and since version 2.0.0 also Signal's own library, libsignal. Signal and WhatsApp need your phone number and BitDM doesn't; compared with Threema, BitDM is free, and both app and server are open source.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Was kostet BitDM?</span><span class="en">How much does BitDM cost?</span></summary>
@@ -2272,8 +2257,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </details>
       <details class="faq-item">
         <summary><span class="de">Für wen ist BitDM?</span><span class="en">Who is BitDM for?</span></summary>
-        <p class="de">Für alle, die privat schreiben wollen, ohne ihre Telefonnummer herauszugeben, etwa Familien, Freundeskreise oder Teams. Hängt deine Sicherheit davon ab, dass die Verschlüsselung hält, zum Beispiel als Journalistin oder unter Überwachung, dann nimm Signal, bis BitDM unabhängig geprüft ist. BitDM ist nur ein Messenger, keine Handelsplattform und kein Abo-Dienst.</p>
-        <p class="en">Anyone who wants to write privately without handing out a phone number, such as families, friends or teams. If your safety depends on the encryption holding, for example as a journalist or under surveillance, use Signal until BitDM has had an independent audit. BitDM is only a messenger, not a commerce platform or a subscription service.</p>
+        <p class="de">Für alle, die privat schreiben wollen, ohne ihre Telefonnummer herauszugeben, etwa Familien, Freundeskreise oder Teams. BitDM ist nur ein Messenger, keine Handelsplattform und kein Abo-Dienst.</p>
+        <p class="en">Anyone who wants to write privately without handing out a phone number, such as families, friends or teams. BitDM is only a messenger, not a commerce platform or a subscription service.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Hat BitDM etwas mit BiT DMS, BITE oder Bitmanagement zu tun?</span><span class="en">Is BitDM related to BiT DMS, BITE or Bitmanagement?</span></summary>
@@ -2351,11 +2336,11 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     </div>
   </div>
   <p class="foot-note">
-    <span class="de">BitDM ist eine Vorabversion. Adresse und zwölf Wörter oben sind
+    <span class="de">BitDM hatte noch kein unabhängiges Sicherheitsaudit. Adresse und zwölf Wörter oben sind
       Beispiele, keine echten Schlüssel. Der Chat ganz oben ist ein Nachbau der
       Android-App mit erfundenen Inhalten; ein Bildschirmfoto bleibt dort wegen des
       Screenshot-Schutzes schwarz.</span>
-    <span class="en">BitDM is a pre-release. The address and the twelve words above
+    <span class="en">BitDM hasn't had an independent security audit yet. The address and the twelve words above
       are examples, not real keys. The chat at the very top is a replica of the Android app
       with made-up content; a screenshot there stays black because of the
       screenshot protection.</span>

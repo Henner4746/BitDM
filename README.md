@@ -34,13 +34,6 @@ Three checksum bytes rather than two, for a reason worth one line: 35 bytes
 divide evenly into base32, so there is never a `=` to strip and re-append. The
 side effect is 24 bits of typo detection instead of 16.
 
-> [!WARNING]
-> **This software has not been independently audited.** It sends real messages
-> and the reasoning behind each part is written down, but no outside party has
-> reviewed the result. Read [Known gaps](#known-gaps) before you rely on it.
-> If your safety depends on the encryption, for example as a journalist or
-> under surveillance, use Signal until BitDM has had an independent audit.
-
 ---
 
 ## How a message travels

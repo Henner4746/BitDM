@@ -8,10 +8,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Wohin "Mehr erfahren" beim Hinweis auf die Vorabversion fuehrt: der
-/// Abschnitt "Was BitDM nicht kann", gleich unter demselben Hinweis auf der
-/// Startseite.
-const String vorabSeite = 'https://bitdm.net/#grenzen';
+/// Wohin "Mehr erfahren" unter "Ueber BitDM" fuehrt.
+const String webseiteUrl = 'https://bitdm.net/';
 
 class Webseite {
   Webseite._();
