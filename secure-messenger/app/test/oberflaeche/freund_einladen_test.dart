@@ -136,14 +136,14 @@ void main() {
     expect(zwischenablage, isNull);
   });
 
-  testWidgets('Linux: "Link kopieren" sagt es im Blatt, Mail ist da',
+  testWidgets('Linux: "Einladung kopieren" sagt es im Blatt, Mail ist da',
       (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     try {
       await bisId(tester);
       await blattAuf(tester);
       expect(find.byKey(const ValueKey('einladen-mail')), findsOneWidget);
-      expect(find.text('COPY LINK'), findsOneWidget);
+      expect(find.text('COPY INVITATION'), findsOneWidget);
       final meldung = await druckeUndLies(tester, 'einladen-teilen');
       expect(meldung, contains('Invitation copied'));
       expect(geteilt, isEmpty);
