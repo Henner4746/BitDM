@@ -541,6 +541,56 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<void> speichereVerteiler(List<Verteiler> liste) async => _verteiler = List.of(liste);
 
+  final Map<String, Entwurf> _entwuerfe = {};
+
+  @override
+  Future<Map<String, Entwurf>> getEntwuerfe() async => Map.of(_entwuerfe);
+
+  @override
+  Future<void> speichereEntwurf(String contactId, Entwurf? entwurf) async =>
+      entwurf == null ? _entwuerfe.remove(contactId) : _entwuerfe[contactId] = entwurf;
+
+  @override
+  Future<List<Message>> getGeplante(String contactId) async => [
+        for (final m in _msgs[contactId] ?? const <Message>[])
+          if (m.isMine && !m.widerrufen && m.status == MessageStatus.sending)
+            if (m.geplantFuer?.isAfter(DateTime.now()) ?? false) m,
+      ]..sort((a, b) => a.geplantFuer!.compareTo(b.geplantFuer!));
+
+  @override
+  Future<bool> verschiebeGeplante(
+      String contactId, String messageId, DateTime? um) async {
+    if ((await getGeplante(contactId)).every((m) => m.id != messageId)) return false;
+    final i = _stelle(contactId, messageId);
+    final m = _msgs[contactId]![i];
+    _msgs[contactId]![i] = Message(
+        id: m.id, chatId: m.chatId, senderId: m.senderId, text: m.text,
+        isMine: true, timestamp: (um ?? DateTime.now()).toUtc(),
+        geplantFuer: um?.toUtc(), antwortAuf: m.antwortAuf,
+        status: um == null ? MessageStatus.sent : MessageStatus.sending);
+    _verlaufCtl.add(contactId);
+    return true;
+  }
+
+  ({int stelle, Message m})? _geloeschte;
+
+  @override
+  Future<bool> holeGeloeschteZurueck(String contactId, String messageId) async {
+    final g = _geloeschte;
+    if (g == null || g.m.id != messageId) return false;
+    _geloeschte = null;
+    _msgs[contactId]!.insert(g.stelle.clamp(0, _msgs[contactId]!.length), g.m);
+    _verlaufCtl.add(contactId);
+    return true;
+  }
+
+  @override
+  Future<void> leereChat(String contactId) async {
+    _msgs[contactId]?.clear();
+    _reaktionen.remove(contactId);
+    _verlaufCtl.add(contactId);
+  }
+
   @override
   Future<void> verbraucheEinmal(String contactId, String messageId) async {
     final e = _anhaenge[contactId]?[messageId];
@@ -823,7 +873,7 @@ class FakeMessengerCore implements MessengerCore {
   Future<void> stimme(String contactId, String umfrageId, List<int> auswahl) async {
     final i = _stelle(contactId, umfrageId);
     final u = Umfrage.lies(_msgs[contactId]![i].text);
-    if (u == null || !u.gueltig(auswahl)) {
+    if (u == null || !u.gueltig(auswahl) || u.beendetAm != null) {
       throw const BearbeitungNichtMoeglichException('keine taugliche Stimme');
     }
     final je = _stimmen.putIfAbsent(contactId, () => {}).putIfAbsent(umfrageId, () => {});
@@ -832,6 +882,19 @@ class FakeMessengerCore implements MessengerCore {
     } else {
       je[_myId] = List.of(auswahl);
     }
+    _verlaufCtl.add(contactId);
+  }
+
+  @override
+  Future<void> beendeUmfrage(String contactId, String umfrageId) async {
+    final i = _stelle(contactId, umfrageId);
+    final m = _msgs[contactId]![i];
+    final u = m.isMine ? Umfrage.lies(m.text) : null;
+    if (u == null || u.beendetAm != null) {
+      throw const BearbeitungNichtMoeglichException('keine offene eigene Umfrage');
+    }
+    _msgs[contactId]![i] =
+        m.copyWith(text: u.beendet(DateTime.now()).alsText());
     _verlaufCtl.add(contactId);
   }
 
@@ -898,7 +961,8 @@ class FakeMessengerCore implements MessengerCore {
 
   @override
   Future<void> loescheFuerMich(String contactId, String messageId) async {
-    _stelle(contactId, messageId);
+    final i = _stelle(contactId, messageId);
+    _geloeschte = (stelle: i, m: _msgs[contactId]![i]);
     _msgs[contactId]!.removeWhere((m) => m.id == messageId);
     _reaktionen[contactId]?.remove(messageId);
     _verlaufCtl.add(contactId);

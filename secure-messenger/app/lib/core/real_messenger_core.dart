@@ -3165,10 +3165,12 @@ class RealMessengerCore implements MessengerCore {
       String chat, String von, Payload p, BitdmSignalStore store) {
     final auswahl = p.auswahl;
     if (auswahl == null) return;
-    if (_chats!.setzeStimme(chat, p.refs.single, von, auswahl, p.sentAt,
-        store: store)) {
-      _verlaufWechsel.add(chat);
-    }
+    final gezaehlt = _chats!.setzeStimme(
+        chat, p.refs.single, von, auswahl, p.sentAt,
+        store: store);
+    final beendet = p.umfrageEnde &&
+        _chats!.beendeUmfrage(chat, p.refs.single, von, p.sentAt);
+    if (gezaehlt || beendet) _verlaufWechsel.add(chat);
   }
 
   void _nimmAnheften(String chat, Payload p, BitdmSignalStore store) {
@@ -4202,6 +4204,7 @@ class RealMessengerCore implements MessengerCore {
       geplantFuer: geplant ? um.toUtc() : null,
       weitergeleitet: weitergeleitet,
       verfaelltAm: _verfallAb(frist),
+      fristSekunden: frist?.inSeconds,
     );
     // ERST speichern, DANN senden. Stuerzt die App zwischen beidem ab, steht
     // die Nachricht als unversandt in der Datenbank und wird beim naechsten
@@ -4543,7 +4546,7 @@ class RealMessengerCore implements MessengerCore {
         Payload.umfrage(nachricht.id, text, nachricht.timestamp,
             lebensdauer: frist, antwortAuf: antwortAuf),
         eigeneNachricht: nachricht.id));
-    return nachricht;
+    return _mitFrist(nachricht, frist);
   }
 
   /// Art und gespeicherter Text einer Zahlungsanfrage oder eines Belegs in
@@ -4582,7 +4585,7 @@ class RealMessengerCore implements MessengerCore {
         Payload.beleg(nachricht.id, beleg, nachricht.timestamp,
             lebensdauer: frist, antwortAuf: antwortAuf),
         eigeneNachricht: nachricht.id));
-    return nachricht;
+    return _mitFrist(nachricht, frist);
   }
 
   @override
@@ -4618,7 +4621,7 @@ class RealMessengerCore implements MessengerCore {
         Payload.zahlung(nachricht.id, anfrage, nachricht.timestamp,
             lebensdauer: frist, antwortAuf: antwortAuf),
         eigeneNachricht: nachricht.id));
-    return nachricht;
+    return _mitFrist(nachricht, frist);
   }
 
   @override
@@ -4632,6 +4635,20 @@ class RealMessengerCore implements MessengerCore {
     _verlaufWechsel.add(contactId);
     unawaited(_sendeSteuerung(
         contactId, Payload.stimme(_neueId(), umfrageId, auswahl, jetzt)));
+  }
+
+  @override
+  Future<void> beendeUmfrage(String contactId, String umfrageId) async {
+    _fordereChat(contactId);
+    final jetzt = DateTime.now().toUtc();
+    final meine =
+        _chats!.stimmen(contactId)[umfrageId]?[myId] ?? const <int>[];
+    if (!_chats!.beendeUmfrage(contactId, umfrageId, myId, jetzt)) {
+      throw const BearbeitungNichtMoeglichException('keine offene eigene Umfrage');
+    }
+    _verlaufWechsel.add(contactId);
+    unawaited(_sendeSteuerung(contactId,
+        Payload.stimme(_neueId(), umfrageId, meine, jetzt, ende: true)));
   }
 
   @override
@@ -4749,9 +4766,83 @@ class RealMessengerCore implements MessengerCore {
     // nur die Kennung an. Beide zu loeschen ist fuer ein oertliches Loeschen
     // harmlos — schlimmstenfalls faellt eine Nachricht weg, deren Kennung die
     // Gegenstelle absichtlich gleich gewaehlt hat.
-    final weg = chats.loescheNachrichtJeder(contactId, messageId);
-    unawaited(_loescheDateien(weg.dateien));
+    _vergissGeloeschte();
+    _geloeschte = chats.nimmHeraus(contactId, messageId);
+    _geloeschteTakt = Timer(rueckholFrist, _vergissGeloeschte);
     _verlaufWechsel.add(contactId);
+  }
+
+  /// Das zuletzt Geloeschte, solange "Rueckgaengig" noch geht. AUS DER ABLAGE
+  /// IST ES DA SCHON HERAUS: stirbt die App jetzt, ist es geloescht, nicht
+  /// wieder da. Nur die Dateien warten so lange.
+  Herausgenommen? _geloeschte;
+  Timer? _geloeschteTakt;
+
+  void _vergissGeloeschte() {
+    _geloeschteTakt?.cancel();
+    _geloeschteTakt = null;
+    final weg = _geloeschte;
+    _geloeschte = null;
+    if (weg != null) unawaited(_loescheDateien(weg.dateien));
+  }
+
+  @override
+  Future<bool> holeGeloeschteZurueck(String contactId, String messageId) async {
+    _fordereChat(contactId);
+    final g = _geloeschte;
+    if (g == null || g.chatId != contactId || g.id != messageId) return false;
+    _geloeschteTakt?.cancel();
+    _geloeschteTakt = null;
+    _geloeschte = null;
+    _chats!.legeZurueck(g);
+    _verlaufWechsel.add(contactId);
+    // Auch der Wecker und der Nachversand: es kann eine geplante sein oder
+    // eine, die noch hinaus soll.
+    _planeGeplante();
+    _stosseNachversandAn();
+    return true;
+  }
+
+  @override
+  Future<void> leereChat(String contactId) async {
+    _fordereChat(contactId);
+    _vergissGeloeschte();
+    final weg = _chats!.leereChat(contactId);
+    unawaited(_loescheDateien(weg.dateien));
+    _planeGeplante();
+    _verlaufWechsel.add(contactId);
+  }
+
+  @override
+  Future<List<Message>> getGeplante(String contactId) async {
+    _fordereChat(contactId);
+    return _chats!.geplanteIn(contactId);
+  }
+
+  @override
+  Future<bool> verschiebeGeplante(
+      String contactId, String messageId, DateTime? um) async {
+    _fordereChat(contactId);
+    final jetzt = DateTime.now().toUtc();
+    if (!_chats!.verschiebeGeplante(contactId, myId, messageId, um ?? jetzt, jetzt)) {
+      return false;
+    }
+    _planeGeplante();
+    if (um == null) _stosseNachversandAn();
+    _verlaufWechsel.add(contactId);
+    return true;
+  }
+
+  @override
+  Future<Map<String, Entwurf>> getEntwuerfe() async {
+    if (_chats == null) throw const NotInitializedException();
+    return _chats!.entwuerfe();
+  }
+
+  @override
+  Future<void> speichereEntwurf(String contactId, Entwurf? entwurf) async {
+    if (_chats == null) throw const NotInitializedException();
+    _chats!.speichereEntwurf(contactId, entwurf);
   }
 
   @override
@@ -5135,7 +5226,11 @@ class RealMessengerCore implements MessengerCore {
     final eigen = _istGruppe(chat)
         ? _chats?.gruppe(chat)?.fristSekunden
         : _chats?.kontakt(chat)?.fristSekunden;
-    if (eigen == null) return _prefs.messageLifetime;
+    // DIE VORGABE GILT NICHT FUER DIE NOTIZEN. Sie heisst "so lange sollen
+    // meine Chats halten"; einen Notizzettel, der sich deshalb nach einem Tag
+    // selbst leert, hat niemand bestellt (Testlauf vom 22.12.2026). Wer es
+    // dort will, stellt es dort ein.
+    if (eigen == null) return chat == myId ? null : _prefs.messageLifetime;
     return eigen == 0 ? null : Duration(seconds: eigen);
   }
 
@@ -5146,6 +5241,9 @@ class RealMessengerCore implements MessengerCore {
   /// Weiterleiten.
   static DateTime? _verfallAb(Duration? lebensdauer) =>
       lebensdauer == null ? null : DateTime.now().toUtc().add(lebensdauer);
+
+  static Message _mitFrist(Message m, Duration? frist) => m.copyWith(
+      verfaelltAm: _verfallAb(frist), fristSekunden: frist?.inSeconds);
 
   @override
   Stream<TippMeldung> get tippen => _tippen.stream;
@@ -5499,7 +5597,7 @@ class RealMessengerCore implements MessengerCore {
 
     // Die Frist steht erst nach dem Hochladen fest — die Oberflaeche bekommt
     // sie trotzdem gleich mit, nicht erst beim naechsten Neuladen.
-    return nachricht.copyWith(verfaelltAm: _verfallAb(frist));
+    return _mitFrist(nachricht, frist);
   }
 
   /// Siehe [brichAnhangVersandAb]. Neu bei jedem [sendeAnhang].
@@ -7449,6 +7547,7 @@ class RealMessengerCore implements MessengerCore {
   /// aussen, dass dieses Geraet gerade laeuft.
   @override
   Future<void> lock() async {
+    _vergissGeloeschte();
     _beitrittsTimer?.cancel();
     _beitrittsTimer = null;
     _bremsWecker?.cancel();
@@ -7485,6 +7584,7 @@ class RealMessengerCore implements MessengerCore {
 
   @override
   Future<void> dispose() async {
+    _vergissGeloeschte();
     _geraeuschTakt?.cancel();
     _beitrittsTimer?.cancel();
     _hinzufuegeTakt?.cancel();
