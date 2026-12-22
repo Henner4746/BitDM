@@ -207,4 +207,76 @@ void main() {
     expect(von('m-2'), MessageStatus.read);
     expect(von('m-3'), MessageStatus.read);
   });
+
+  test('EINE VERLORENE NACHRICHT WIRD NICHT GELESEN, nur weil eine spaetere es '
+      'wurde', () {
+    // m-1 (aus setUp) nahm der Relay an, angekommen ist sie nie: abgelaufen,
+    // blockiert, drueben entfernt. m-2 ist zugestellt. Bis 2.2.0 bekamen beide
+    // zwei Haken (G2, Fund 5).
+    final ablage = kern.ablageFuerTest;
+    setze(MessageStatus.sent);
+    ablage.speichereEigene(Message(
+      id: 'm-2',
+      chatId: chat,
+      senderId: kern.myId,
+      text: 'm-2',
+      kind: MessageKind.text,
+      isMine: true,
+      timestamp: DateTime.now().toUtc(),
+      status: MessageStatus.sending,
+    ));
+    ablage.setzeStatus(chat, kern.myId, 'm-2', MessageStatus.delivered);
+
+    expect(
+        ablage.markiereGelesenBis(
+            chat, kern.myId, ablage.seqVon(chat, 'm-2', kern.myId)!),
+        ['m-2']);
+
+    MessageStatus von(String id) =>
+        ablage.verlauf(chat).singleWhere((m) => m.id == id).status;
+    expect(von('m-1'), MessageStatus.sent,
+        reason: 'zwei Haken an einer Nachricht, die nie ankam');
+    expect(von('m-2'), MessageStatus.read);
+
+    // Kommt ihre Quittung doch noch, ist sie zugestellt — nicht gelesen.
+    setze(MessageStatus.delivered);
+    expect(von('m-1'), MessageStatus.delivered);
+  });
+
+  test('NUR UEBER DIE NAEHE GEGANGEN: "gelesen" fuer eine spaetere nimmt sie '
+      'nicht aus dem Nachversand', () {
+    final ablage = kern.ablageFuerTest;
+    ablage.setzeStatus(chat, kern.myId, nachricht, MessageStatus.sent,
+        ueberNaehe: true);
+    ablage.markiereGelesenBis(
+        chat, kern.myId, ablage.seqVon(chat, nachricht, kern.myId)! + 5);
+    expect(ablage.unversandt(mitVorlaeufigen: true).map((m) => m.id),
+        [nachricht]);
+  });
+
+  test('die Lesebestaetigung nennt, was seit dem letzten Lesen kam', () {
+    final ablage = kern.ablageFuerTest;
+    void fremd(String id) => ablage.speichereEigene(Message(
+          id: id,
+          chatId: chat,
+          senderId: chat,
+          text: id,
+          kind: MessageKind.text,
+          isMine: false,
+          timestamp: DateTime.now().toUtc(),
+          status: MessageStatus.delivered,
+        ));
+    expect(ablage.zuBestaetigen(chat), isEmpty);
+    fremd('f1');
+    fremd('f2');
+    expect(ablage.zuBestaetigen(chat), ['f2', 'f1']);
+    ablage.merkeGelesen(chat);
+    expect(ablage.zuBestaetigen(chat), ['f2'],
+        reason: 'die neueste immer: eine verlorene Bestaetigung holt sich so '
+            'beim naechsten Oeffnen nach');
+    fremd('f3');
+    fremd('f4');
+    expect(ablage.zuBestaetigen(chat), ['f4', 'f3']);
+    expect(ablage.zuBestaetigen(chat, hoechstens: 1), ['f4']);
+  });
 }

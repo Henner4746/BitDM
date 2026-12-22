@@ -34,6 +34,7 @@ extension _VerlaufTeile on _HomeState {
   List<Verlaufseintrag> _verlaufseintraege(String cid, List<Message> list) {
     // GRAUE ZEILEN IN GRUPPEN: wer dazukam, ging, entfernt wurde.
     final hinweise = gruppenHinweiseFuer(cid, list);
+    final offen = _zustellhinweiseIn(cid, list);
     final neuAb = st.neuAb[cid];
     final heute = _tagVon(DateTime.now());
     // Der Tag der letzten Tageszeile.
@@ -90,6 +91,7 @@ extension _VerlaufTeile on _HomeState {
           ...davor,
           KeyedSubtree(
               key: const ValueKey('blase'), child: msgBubble(cid, m, i, zeit: zeit)),
+          if (offen[m.id] case final h?) _zustellhinweisZeile(m.id, h),
           ...danach,
         ]),
       ));

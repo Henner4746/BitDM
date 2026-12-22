@@ -520,6 +520,9 @@ extension _Unterhaltung on _HomeState {
           ],
           Expanded(
             child: GestureDetector(
+              // AUCH DIE LEERE FLAECHE NEBEN DEM NAMEN. Ohne das zaehlten nur
+              // Bild und Buchstaben, und ein Tipp daneben tat nichts (T07).
+              behavior: HitTestBehavior.opaque,
               // Die Notizen haben kein Gegenueber — keine Pruefnummer, kein
               // Kontakt zum Entfernen. Das Blatt waere leer oder falsch.
               onTap: Gruppe.istGruppenId(cid)

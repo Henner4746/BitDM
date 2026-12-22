@@ -13,9 +13,10 @@
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/messenger_core.dart' show ConnectionState;
 import 'package:bitdm/data.dart';
 import 'package:bitdm/main.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/woerter_probe_hilfe.dart';
@@ -64,7 +65,14 @@ void main() {
   }
 
   Future<void> sendeAnfrage(WidgetTester tester, String adresse) async {
-    await tester.enterText(find.byType(TextField).last, adresse);
+    // Das Feld fuer die ID — nicht das fuer den Namen, das darunter erscheint,
+    // sobald eine ID dasteht.
+    await tester.enterText(
+        find
+            .byWidgetPredicate((w) =>
+                w is TextField && w.key != const ValueKey('neuer-name'))
+            .last,
+        adresse);
     await tester.pump();
     await tester.tap(find.text(en('sendReq').toUpperCase()));
     await tester.runAsync(
@@ -97,6 +105,12 @@ void main() {
 
     test('mit Internet: angefragt', () async {
       await bereit();
+      // Noch im Verbinden: hinaus ging sie dann noch nicht.
+      expect((await st.kontaktHinzufuegen(neu)).art,
+          Hinzugefuegt.wartetAufNetz);
+      for (var i = 0; i < 60 && st.verbindung != ConnectionState.online; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
       expect((await st.kontaktHinzufuegen(neu)).art, Hinzugefuegt.angefragt);
     });
 

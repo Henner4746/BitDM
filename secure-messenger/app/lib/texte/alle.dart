@@ -39,6 +39,7 @@ import 'n_pcstart.dart';
 import 'n_einladen.dart';
 import 'n_verlauf.dart';
 import 'n_anhang.dart';
+import 'n_kontaktweg.dart';
 
 const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteLeereChatliste,
@@ -78,4 +79,5 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteNEinladen,
   texteNVerlauf,
   texteNAnhang,
+  texteKontaktweg,
 ];

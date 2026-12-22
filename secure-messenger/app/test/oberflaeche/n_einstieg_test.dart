@@ -490,7 +490,7 @@ void main() {
       groesse(tester, const Size(411, 1200));
       await inDieApp(tester);
       Future<void> sende(String id) async {
-        await tester.enterText(find.byType(TextField).last, id);
+        await tester.enterText(find.byKey(const ValueKey('neue-id')), id);
         await tester.pump();
         await tippe(tester, find.text(txt('en', 'sendReq').toUpperCase()));
       }
@@ -502,7 +502,7 @@ void main() {
       expect(find.text(txt('en', 'n_einstieg.eigeneId')), findsOneWidget);
       expect(find.text(txt('en', 'badAddress')), findsNothing);
 
-      await tester.enterText(find.byType(TextField).last, 'etwas anderes');
+      await tester.enterText(find.byKey(const ValueKey('neue-id')), 'etwas anderes');
       await tester.pump();
       expect(meldung, findsNothing,
           reason: 'die alte Meldung stand neben der neuen Eingabe');
@@ -523,11 +523,11 @@ void main() {
       await inDieApp(tester);
       final bekannt = st.aktiveKontakte.firstWhere((k) => !st.istNotizen(k.id)).id;
       await tippe(tester, find.text('+'));
-      await tester.enterText(find.byType(TextField).last, bekannt);
+      await tester.enterText(find.byKey(const ValueKey('neue-id')), bekannt);
       await tester.pump();
       await tippe(tester, find.text(txt('en', 'sendReq').toUpperCase()));
       expect(find.text(txt('en', 'reqKnownNote')), findsOneWidget);
-      await tester.enterText(find.byType(TextField).last, 'x');
+      await tester.enterText(find.byKey(const ValueKey('neue-id')), 'x');
       await tester.pump();
       expect(find.text(txt('en', 'reqKnownNote')), findsNothing);
       await tester.pump(const Duration(seconds: 2));

@@ -163,7 +163,6 @@ const Map<String, Map<String, String>> strings = {
 
     'scanHint': 'Point the camera at the QR code of the other person. Nothing is stored, nothing is sent; the picture is only read on this device.',
     'scanNoCamera': 'No camera found, or it does not start.',
-    'waitingForAccept': 'Request sent, waiting for confirmation',
     'locked': 'Locked',
     'lockedSub': 'The identity on this phone is sealed. It opens only with an unlock method you set up or with your 12 words. The key itself is nowhere on this device in readable form, not even for someone with full control of the device or a copy of its files.',
     'unlock': 'Unlock',
@@ -769,7 +768,6 @@ const Map<String, Map<String, String>> strings = {
 
     'scanHint': 'Halte die Kamera auf den QR-Code des anderen. Es wird nichts gespeichert und nichts gesendet; das Bild wird nur auf diesem Gerät gelesen.',
     'scanNoCamera': 'Keine Kamera gefunden, oder sie startet nicht.',
-    'waitingForAccept': 'Anfrage gesendet, wartet auf Bestätigung',
     'locked': 'Gesperrt',
     'lockedSub': 'Die Identität auf diesem Telefon ist verschlossen. Sie geht nur mit einer eingerichteten Entsperr-Methode oder deinen 12 Wörtern auf. Der Schlüssel selbst liegt nirgends lesbar auf diesem Gerät, auch nicht mit Root, auch nicht mit der Datei in der Hand.',
     'unlock': 'Entsperren',

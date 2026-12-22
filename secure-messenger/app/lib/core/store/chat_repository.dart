@@ -181,6 +181,10 @@ class ChatRepository {
       // waere ein Lebenszeichen, das der Nutzer gerade abgestellt hat.
       raw.execute('DELETE FROM ausgang WHERE chat_id = ?', [adresse]);
       raw.execute('DELETE FROM contacts WHERE address = ?', [adresse]);
+      // Auch der Vermerk "ruht" ([ruhendeAnfragen]): seine Adresse soll nicht
+      // liegenbleiben, und eine neue Anfrage faengt von vorn an.
+      final ruht = ruhendeAnfragen();
+      if (ruht.remove(adresse)) _schreibeRuhende(raw, ruht);
       // UND SEIN LOESCHRECHT. Bis 25.09.2026 blieb ein entfernter Kontakt in
       // der Liste der Vertrauten stehen: wer ihn rauswarf, weil er ihm nicht
       // mehr traute, liess ihm ausgerechnet die Stimme fuer "loesch dieses
@@ -821,31 +825,50 @@ class ChatRepository {
         [chatId, senderId, messageId]));
   }
 
-  /// Setzt alle eigenen Nachrichten eines Gespraechs auf gelesen, sofern sie
-  /// nicht schon weiter sind.
+  /// Setzt alle ZUGESTELLTEN eigenen Nachrichten eines Gespraechs bis
+  /// [bisSeq] auf gelesen und gibt ihre Kennungen zurueck.
   ///
   /// Nur vorwaerts: eine bereits gelesene Nachricht faellt nicht auf
   /// "zugestellt" zurueck, wenn eine spaete Bestaetigung eintrudelt.
   ///
-  /// NUR WAS DRAUSSEN IST. Bis 25.09.2026 hiess die Bedingung `status <
-  /// read` — und darunter liegt auch `sending`. Eine Lesebestaetigung fuer
+  /// NUR WAS WIRKLICH ANKAM. "Gelesen bis hierher" sagt etwas ueber die
+  /// Nachrichten, die drueben liegen, und nichts ueber die uebrigen. Bis
+  /// 22.12.2026 hob die Bestaetigung auch jede fruehere mit EINEM Haken auf
+  /// "gelesen" (G2, Fund 5) — also gerade die, die drueben nie ankam: im
+  /// Relay abgelaufen, waehrend einer Blockierung verworfen, an einen
+  /// entfernten Kontakt geschickt. Der Absender sah zwei Haken an einer
+  /// verlorenen Nachricht. Die in der Bestaetigung GENANNTEN hebt der
+  /// Aufrufer selbst ([RealMessengerCore._quittiere]): sie wurden gelesen,
+  /// auch wenn ihre Zustellquittung noch unterwegs ist.
+  ///
+  /// Dasselbe galt fuer eine, die erst nur ueber die Naehe ging: sie fiel mit
+  /// "gelesen" aus dem Nachversand ueber den Relay ([unversandt]).
+  ///
+  /// UND NIE, WAS NOCH NICHT DRAUSSEN IST. Bis 25.09.2026 hiess die Bedingung
+  /// `status < read` — und darunter liegt auch `sending`. Eine Lesebestaetigung fuer
   /// eine SPAETERE Nachricht setzte damit jede fruehere, die noch gar nicht
   /// verschickt war, auf "gelesen": eine geplante Nachricht (im Emulatorlauf
   /// fuer 12:57 geplant, um 12:11 schon mit zwei Haken) ebenso wie eine, die
   /// im Funkloch haengengeblieben war. Der Nachversand sucht nur nach
   /// `sending` — beide waeren nie mehr hinausgegangen.
-  void markiereGelesenBis(String chatId, String senderId, int bisSeq) {
-    db.transaction((raw) => raw.execute(
-        'UPDATE messages SET status = ? '
-        'WHERE chat_id=? AND sender_id=? AND seq <= ? AND status IN (?, ?)',
-        [
-          MessageStatus.read.index,
-          chatId,
-          senderId,
-          bisSeq,
-          MessageStatus.sent.index,
-          MessageStatus.delivered.index,
-        ]));
+  List<String> markiereGelesenBis(String chatId, String senderId, int bisSeq) {
+    var gehoben = const <String>[];
+    db.transaction((raw) {
+      final wo = [chatId, senderId, bisSeq, MessageStatus.delivered.index];
+      gehoben = [
+        for (final r in raw.select(
+            'SELECT id FROM messages '
+            'WHERE chat_id=? AND sender_id=? AND seq <= ? AND status = ?',
+            wo))
+          r['id'] as String
+      ];
+      if (gehoben.isEmpty) return;
+      raw.execute(
+          'UPDATE messages SET status = ? '
+          'WHERE chat_id=? AND sender_id=? AND seq <= ? AND status = ?',
+          [MessageStatus.read.index, ...wo]);
+    });
+    return gehoben;
   }
 
   // ═══════════════════════════════════ Antworten, Bearbeiten, Widerrufen
@@ -1098,6 +1121,38 @@ class ChatRepository {
         ['geheim', jsonEncode(alle.toList())]));
   }
 
+  /// EIGENE ANFRAGEN, AUF DIE EINE ABSAGE KAM (seit 22.12.2026): sie bleiben
+  /// in der Liste stehen, werden aber nicht mehr wiederholt — siehe
+  /// [RealMessengerCore._lehnteAb]. In der Datenbank, denn wiederholt wird
+  /// gerade nach einem Neustart.
+  Set<String> ruhendeAnfragen() {
+    final roh = db.meta('anfragen_ruhen');
+    if (roh == null || roh.isEmpty) return <String>{};
+    try {
+      return (jsonDecode(roh) as List).whereType<String>().toSet();
+    } catch (_) {
+      return <String>{};
+    }
+  }
+
+  void lasseAnfrageRuhen(String adresse) {
+    final alle = ruhendeAnfragen();
+    if (!alle.add(adresse)) return;
+    db.transaction((raw) => _schreibeRuhende(raw, alle));
+  }
+
+  void weckeAnfrage(String adresse) {
+    final alle = ruhendeAnfragen();
+    if (!alle.remove(adresse)) return;
+    db.transaction((raw) => _schreibeRuhende(raw, alle));
+  }
+
+  static void _schreibeRuhende(CommonDatabase raw, Set<String> alle) =>
+      raw.execute(
+          'INSERT INTO meta (key, value) VALUES (?,?) '
+          'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+          ['anfragen_ruhen', jsonEncode(alle.toList())]);
+
   /// Ersetzt den Text einer EIGENEN Nachricht — fuer [geheimeNachrichten]
   /// nach der Zustellung. Anders als [bearbeite] ohne Zaehler und Frist: das
   /// ist keine Bearbeitung, die die Gegenstelle sieht, sondern ein lokales
@@ -1243,6 +1298,32 @@ class ChatRepository {
         'ON CONFLICT(chat_id) DO UPDATE SET bis_seq = MAX(bis_seq, excluded.bis_seq)',
         [chatId, chatId]));
   }
+
+  /// Die Kennungen, die eine Lesebestaetigung nennt: die neueste fremde
+  /// Nachricht und dazu alle, die seit dem letzten [merkeGelesen] kamen —
+  /// hoechstens [hoechstens], die neueste zuerst.
+  ///
+  /// Muss deshalb VOR [merkeGelesen] gefragt werden.
+  List<String> zuBestaetigen(String chatId, {int hoechstens = 50}) => [
+        for (final r in db.raw.select(
+            'SELECT id FROM messages WHERE chat_id = ?1 AND is_mine = 0 AND ('
+            '  seq > COALESCE((SELECT bis_seq FROM gelesen WHERE chat_id = ?1), 0)'
+            '  OR seq = (SELECT MAX(seq) FROM messages '
+            '            WHERE chat_id = ?1 AND is_mine = 0)) '
+            'ORDER BY seq DESC LIMIT ?2',
+            [chatId, hoechstens]))
+          r['id'] as String,
+      ];
+
+  /// Die Kennungen aller Nachrichten der Gegenseite in [chatId], aelteste
+  /// zuerst — fuer die Quittungen, die beim Annehmen nachgeholt werden.
+  List<String> fremdeKennungen(String chatId) => [
+        for (final r in db.raw.select(
+            'SELECT id FROM messages WHERE chat_id = ? AND is_mine = 0 '
+            'ORDER BY seq',
+            [chatId]))
+          r['id'] as String,
+      ];
 
   /// Wie viele fremde Nachrichten je Unterhaltung noch nicht gelesen sind.
   /// Unterhaltungen ohne ungelesene fehlen in der Karte.

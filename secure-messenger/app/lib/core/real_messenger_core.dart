@@ -2829,15 +2829,45 @@ class RealMessengerCore implements MessengerCore {
     if (neuerKontakt != null && neu) _meldeAnfrage(von);
 
     // Doppelt zugestellte Nachrichten nicht noch einmal melden.
-    if (neu) {
-      _incoming.add(nachricht);
-      unawaited(_sendeQuittung(von, p.messageId));
-    } else {
-      // ABER NOCH EINMAL QUITTIEREN. Eine Wiederholung heisst: beim Absender
-      // steht sie noch nicht auf "zugestellt" — die erste Quittung ist
-      // verloren gegangen. Ohne diese Zeile schickte er sie bei jedem
-      // Verbinden erneut, und der Haken kaeme nie.
-      unawaited(_sendeQuittung(von, p.messageId));
+    if (neu) _incoming.add(nachricht);
+    // ABER NOCH EINMAL QUITTIEREN. Eine Wiederholung heisst: beim Absender
+    // steht sie noch nicht auf "zugestellt" — die erste Quittung ist
+    // verloren gegangen. Ohne das schickte er sie bei jedem Verbinden
+    // erneut, und der Haken kaeme nie.
+    _quittiereEingang(von, p.messageId);
+  }
+
+  /// Quittiert eine eben abgelegte Nachricht — AUSSER BEI EINER OFFENEN
+  /// ANFRAGE.
+  ///
+  /// Wer einen Fremden noch nicht angenommen hat, gibt ihm damit auch kein
+  /// Lebenszeichen (G2, Fund 11): die Quittung sagte bisher jedem, der die
+  /// Adresse kennt, dass sie benutzt wird und wann das Geraet am Netz ist.
+  /// Blockieren und Ablehnen versprechen genau das Gegenteil. Mit der Annahme
+  /// holt [_nimmAn] sie nach; bis dahin steht beim Absender ein Haken, und
+  /// das stimmt ja auch.
+  void _quittiereEingang(String von, String messageId) {
+    if (_chats?.kontakt(von)?.state == ContactState.incomingPending) return;
+    unawaited(_sendeQuittung(von, messageId));
+  }
+
+  /// Die Quittungen, die [_quittiereEingang] bei einer offenen Anfrage
+  /// zurueckgehalten hat.
+  ///
+  /// GEBUENDELT: eine Quittung darf mehrere Kennungen nennen, das lesen alle
+  /// Fassungen. In Stuecken, weil ein Fremder beliebig viel geschrieben haben
+  /// kann und die Nutzlast eine Grenze hat.
+  Future<void> _holeQuittungenNach(String von) async {
+    final alle = _chats?.fremdeKennungen(von) ?? const <String>[];
+    if (alle.isEmpty) return;
+    await Future<void>.delayed(quittungsVerzug());
+    const jeStueck = 50;
+    for (var i = 0; i < alle.length; i += jeStueck) {
+      await _stelleQuittungZu(
+          von,
+          Payload.control(PayloadKind.deliveryReceipt, _neueId(),
+              DateTime.now().toUtc(),
+              refs: alle.sublist(i, min(i + jeStueck, alle.length))));
     }
   }
 
@@ -2923,7 +2953,7 @@ class RealMessengerCore implements MessengerCore {
       _anhangWechsel.add(eintrag);
     }
     // Auch bei einer Wiederholung — siehe [_legeEingangAb].
-    unawaited(_sendeQuittung(von, p.messageId));
+    _quittiereEingang(von, p.messageId);
   }
 
   /// Was ein anderes Geraet DERSELBEN Identitaet gerade verschickt hat.
@@ -3699,11 +3729,26 @@ class RealMessengerCore implements MessengerCore {
         at: DateTime.now().toUtc()));
   }
 
-  /// Die Gegenstelle sagt ab: UNSERE Anfrage ist damit erledigt.
+  /// Die Gegenstelle sagt ab: UNSERE Anfrage wird nicht mehr wiederholt.
   ///
-  /// NUR AUS `outgoingPending`, und das ist der ganze Befund. [entferneKontakt]
-  /// loescht in einer Transaktion Nachrichten BEIDER Seiten, Anhaenge,
-  /// Reaktionen, Stimmen, den Ausgang, den Kontakt samt lokalem Namen und
+  /// UND SONST PASSIERT NICHTS SICHTBARES (seit 22.12.2026). Bis dahin
+  /// verschwand der Eintrag beim Anfragenden ohne ein Wort (T07) — man suchte
+  /// ihn, hielt es fuer einen Fehler und fragte noch einmal an. Ein Satz
+  /// "wurde abgelehnt" waere das andere Extrem: er stellt den bloss, der
+  /// abgelehnt hat, und das Annehmen soll freiwillig bleiben. Signal und
+  /// Threema sagen es deshalb auch nicht. Der Eintrag bleibt also stehen, mit
+  /// dem Datum, seit dem er wartet, und laesst sich zurueckziehen
+  /// (home/kontaktweg.dart) — fuer den Anfragenden sieht eine Absage aus wie
+  /// eine Anfrage, die niemand beantwortet.
+  ///
+  /// WOZU DIE ABSAGE DANN NOCH REIST: ohne sie fragte die App bei jedem
+  /// Verbinden wieder an, und drueben laege jedes Mal eine neue Karte. Apps
+  /// bis 2.2.0 entfernen den Eintrag darauf weiter ganz.
+  ///
+  /// NUR AUS `outgoingPending`, und das bleibt so. Bis 2.2.0 raeumte die
+  /// Absage mit [entferneKontakt] auf, und das loescht in einer Transaktion
+  /// Nachrichten BEIDER Seiten, Anhaenge, Reaktionen, Stimmen, den Ausgang,
+  /// den Kontakt samt lokalem Namen und
   /// „verifiziert“ — und seine Stimme bei der Fernloeschung. Ohne
   /// Zustandspruefung konnte das JEDER Kontakt jederzeit ausloesen, auch ein
   /// langst angenommener: eine einzige Steuernachricht, und der gesamte
@@ -3719,12 +3764,10 @@ class RealMessengerCore implements MessengerCore {
     final chats = _chats!;
     final k = chats.kontakt(von);
     if (k == null || k.state != ContactState.outgoingPending) return;
-    final weg = chats.entferneKontakt(von);
-    // Die Anhangdateien mit, wie in [removeContact] und [declineRequest].
-    // Bis hierher wurde die Rueckgabe verworfen, und die (ruhend
-    // verschluesselten) Dateien blieben verwaist liegen.
-    unawaited(_loescheDateien(weg.dateien));
-    _nahGeheimnisse.remove(von);
+    chats.lasseAnfrageRuhen(von);
+    // FUER DEN KERN UND SEINE TESTS, nicht fuer den Bildschirm: die
+    // Oberflaeche laedt darauf nur die Kontakte neu, und an denen hat sich
+    // nichts geaendert.
     _contacts.add(ContactEvent(
         type: ContactEventType.requestDeclined,
         contactId: von,
@@ -3775,11 +3818,14 @@ class RealMessengerCore implements MessengerCore {
     for (final ref in refs) {
       final seq = chats.seqVon(von, ref, myId);
       if (seq == null) continue;
-      if (status == MessageStatus.read) {
-        chats.markiereGelesenBis(von, myId, seq);
-      } else {
-        chats.setzeStatus(von, myId, ref, status);
-      }
+      // DIE GENANNTE IMMER, DIE FRUEHEREN NUR, WENN SIE ANKAMEN. Eine
+      // Lesebestaetigung bis 2.2.0 nennt allein die neueste und meint "alles
+      // bis hierher"; was davon hier noch auf einem Haken steht, hat drueben
+      // niemand gelesen ([ChatRepository.markiereGelesenBis]).
+      chats.setzeStatus(von, myId, ref, status);
+      final mit = status == MessageStatus.read
+          ? chats.markiereGelesenBis(von, myId, seq)
+          : const <String>[];
       // ZUGESTELLT: eine geheime Nachricht wird jetzt aus dem eigenen Verlauf
       // geschwaerzt. Vorher nicht — bis zur Quittung braucht der Nachversand
       // den Text (auch der Relay-Nachschub nach einer Funkzustellung).
@@ -3788,11 +3834,15 @@ class RealMessengerCore implements MessengerCore {
         chats.setzeGeheim(ref, false);
         _verlaufWechsel.add(von);
       }
-      _meldeStatus(MessageStatusUpdate(
-          messageId: ref,
-          chatId: von,
-          status: status,
-          at: DateTime.now().toUtc()));
+      for (final id in [...mit, ref]) {
+        _meldeStatus(MessageStatusUpdate(
+            messageId: id,
+            chatId: von,
+            // Den Stand aus der Ablage: er geht nur vorwaerts, und eine
+            // Zustellquittung kann nach der Lesebestaetigung eintreffen.
+            status: chats.nachricht(von, myId, id)?.status ?? status,
+            at: DateTime.now().toUtc()));
+      }
     }
   }
 
@@ -3835,14 +3885,19 @@ class RealMessengerCore implements MessengerCore {
   void _wiederholeKontaktanfragen() {
     final chats = _chats;
     if (chats == null) return;
+    final ruhen = chats.ruhendeAnfragen();
     for (final k in chats.alleKontakte()) {
       if (k.state != ContactState.outgoingPending) continue;
-      unawaited(_versucheZuSenden(
-          k.id,
-          Payload.control(
-              PayloadKind.contactRequest, _neueId(), DateTime.now().toUtc())));
+      // Hier kam schon eine Absage ([_lehnteAb]): nicht noch einmal fragen.
+      if (ruhen.contains(k.id)) continue;
+      _frageAn(k.id);
     }
   }
+
+  void _frageAn(String adresse) => unawaited(_versucheZuSenden(
+      adresse,
+      Payload.control(
+          PayloadKind.contactRequest, _neueId(), DateTime.now().toUtc())));
 
   @override
   Future<Contact> addContact(String address, {String? displayName}) async {
@@ -3872,16 +3927,26 @@ class RealMessengerCore implements MessengerCore {
     // den Kontakt einfach zurueck: nichts ging hinaus, und der Bildschirm
     // sagte trotzdem "Anfrage gesendet".
     if (vorhanden?.state == ContactState.incomingPending) {
-      final aktiv = _nimmAn(vorhanden!, displayName: displayName);
+      final aktiv =
+          _nimmAn(vorhanden!, displayName: Spitzname.bereinigt(displayName));
       // Wie in [acceptRequest]: der Nahbereich nimmt nur aktive Kontakte.
       unawaited(_richteNaheEin());
       return aktiv;
+    }
+    // NOCH EINMAL GEDRUECKT, NOCH EINMAL GEFRAGT (T07): die Oberflaeche sagt
+    // darauf "Anfrage gesendet", und bis 2.2.0 ging nichts hinaus. Drueben
+    // bleibt es bei einer Karte. Nach einer Absage gilt das ebenso — von
+    // selbst fragt die App nicht mehr, der Mensch darf.
+    if (vorhanden?.state == ContactState.outgoingPending) {
+      _chats!.weckeAnfrage(adresse);
+      _frageAn(adresse);
+      return vorhanden!;
     }
     if (vorhanden != null) return vorhanden;
 
     final kontakt = Contact(
       id: adresse,
-      displayName: displayName,
+      displayName: Spitzname.bereinigt(displayName),
       addedAt: DateTime.now().toUtc(),
       state: ContactState.outgoingPending,
     );
@@ -3890,9 +3955,7 @@ class RealMessengerCore implements MessengerCore {
     // NICHT abgewartet: das Anlegen eines Kontakts darf nicht am Funk haengen.
     unawaited(_richteNaheEin());
 
-    unawaited(_versucheZuSenden(adresse,
-        Payload.control(PayloadKind.contactRequest, _neueId(),
-            DateTime.now().toUtc())));
+    _frageAn(adresse);
     return kontakt;
   }
 
@@ -3913,6 +3976,8 @@ class RealMessengerCore implements MessengerCore {
         state: ContactState.active, displayName: k.displayName ?? displayName);
     _chats!.speichereKontakt(aktiv);
     unawaited(_antworte(k.id, PayloadKind.contactAccept));
+    // Was er vor der Annahme schrieb, bekommt jetzt seine zwei Haken.
+    unawaited(_holeQuittungenNach(k.id));
     return aktiv;
   }
 
@@ -3943,7 +4008,7 @@ class RealMessengerCore implements MessengerCore {
 
   @override
   Future<void> removeContact(String contactId) async {
-    _fordereKontakt(contactId);
+    final war = _fordereKontakt(contactId);
     final weg = _chats!.entferneKontakt(contactId);
     // Die Anhaenge dieser Unterhaltung mit. Sonst laege der Verlauf zwar nicht
     // mehr da, die Dateien aber schon — bei einem entfernten Kontakt das
@@ -3951,8 +4016,20 @@ class RealMessengerCore implements MessengerCore {
     await _loescheDateien(weg.dateien);
     // Die Sitzung mit abraeumen: bliebe sie stehen, liessen sich Nachrichten
     // dieser Gegenstelle weiterhin entschluesseln.
-    await _store!.deleteAllSessions(contactId);
-    _signalRepo!.commit(_store!);
+    //
+    // ZWEI AUSNAHMEN (22.12.2026), beide gegen stillen Verlust:
+    //   * EINE GEMEINSAME GRUPPE. Ohne Sitzung verwarf dieses Geraet alles,
+    //     was der Entfernte dort schreibt, still — bis man selbst einmal in
+    //     die Gruppe schrieb. Dieselbe Abwaegung wie in [blockiere]. Schreibt
+    //     er direkt, ist das wie bei jedem Fremden eine neue Anfrage.
+    //   * EINE ZURUECKGEZOGENE EIGENE ANFRAGE. Nimmt die Gegenseite sie
+    //     trotzdem noch an und schreibt, soll das als Anfrage ankommen und
+    //     nicht im Nichts landen.
+    if (war.state != ContactState.outgoingPending &&
+        !_teiltGruppeMit(contactId)) {
+      await _store!.deleteAllSessions(contactId);
+      _signalRepo!.commit(_store!);
+    }
     // Sein Geheimnis mit, sonst leuchtete der Kern fuer einen Kontakt weiter,
     // den es nicht mehr gibt — und ein entfernter Kontakt saehe, wo man ist.
     _nahGeheimnisse.remove(contactId);
@@ -5856,6 +5933,12 @@ class RealMessengerCore implements MessengerCore {
   @override
   Future<void> markRead(String contactId) async {
     _fordereChat(contactId);
+    // WAS NEU IST, WIRD BEIM NAMEN GENANNT, nicht nur die neueste (seit
+    // 22.12.2026). Die Gegenseite hebt eine fruehere Nachricht nur noch dann
+    // auf "gelesen", wenn sie zugestellt ist — und die Zustellquittung wartet
+    // ihre eigene Zufallszeit ab, kann also NACH dieser hier ankommen. Apps
+    // bis 2.2.0 lesen jede Kennung als "bis hierher", das passt auch.
+    final genannt = _chats?.zuBestaetigen(contactId) ?? const <String>[];
     // ZUERST DIE EIGENE ZAHL, unabhaengig vom Schalter darunter: ob die
     // Gegenseite eine Lesebestaetigung bekommt, ist eine andere Frage als die,
     // ob hier noch ein Zaehler stehen soll.
@@ -5871,11 +5954,11 @@ class RealMessengerCore implements MessengerCore {
       return;
     }
 
-    final ungelesen = _db!.raw.select(
-        'SELECT id FROM messages WHERE chat_id=? AND is_mine=0 ORDER BY seq DESC LIMIT 1',
-        [contactId]);
-    if (ungelesen.isEmpty) return;
-    final ref = ungelesen.first['id'] as String;
+    // Auch "gelesen" ist ein Lebenszeichen, siehe [_quittiereEingang].
+    if (genannt.isEmpty ||
+        _chats?.kontakt(contactId)?.state == ContactState.incomingPending) {
+      return;
+    }
     // Verzoegert wie die Zustellquittung — siehe [quittungsVerzug]. Beim
     // Lesen verraet der Zeitpunkt, wann jemand die App offen hat.
     unawaited(Future<void>.delayed(quittungsVerzug()).then((_) async {
@@ -5883,7 +5966,7 @@ class RealMessengerCore implements MessengerCore {
       await _versucheZuSenden(
           contactId,
           Payload.control(PayloadKind.readReceipt, _neueId(), DateTime.now().toUtc(),
-              refs: [ref]));
+              refs: genannt));
     }));
   }
 
@@ -6229,6 +6312,10 @@ class RealMessengerCore implements MessengerCore {
           'diese Adresse hat kein anderes Geraet',
         );
       }
+    } else if (frischtAuf &&
+        p.kind == PayloadKind.contactRequest &&
+        await _anfrageBrauchtNeueSitzung(store, an, ziele)) {
+      ziele = await _erneuereSitzungen(store, an, ziele);
     } else if (frischtAuf) {
       // AUFFRISCHEN, ABER NIE AUF KOSTEN DES VERSANDS: schlaegt es fehl, geht
       // die Nachricht an die bekannten Geraete hinaus. Die eigene Adresse ist
@@ -6587,9 +6674,67 @@ class RealMessengerCore implements MessengerCore {
         geraeteFenster.inMilliseconds;
   }
 
+  /// Muss eine KONTAKTANFRAGE an [an] mit einer neuen Sitzung beginnen?
+  ///
+  /// GEFUNDEN AM 22.12.2026 (T07): A blockiert B, B entfernt A, A hebt auf und
+  /// fragt neu an — die Anfrage kam nie an, auch nicht bei der Wiederholung.
+  /// Wer blockiert, BEHAELT seine Sitzung; wer entfernt, loescht sie
+  /// ([removeContact]). A verschluesselte also mit einer Sitzung, die es bei
+  /// B nicht mehr gibt, und B verwarf den Umschlag still ("noSession",
+  /// [_behandleEingangsfehler]). Eine Rueckmeldung gibt es mit Absicht nicht:
+  /// sie waere ein Lebenszeichen an jemanden, den B entfernt hat.
+  ///
+  /// Eine Anfrage ist der Anfang einer Bekanntschaft und darf deshalb nichts
+  /// voraussetzen. Neu aufgebaut wird
+  ///   * die ERSTE Anfrage an einen eben angelegten Kontakt (sein Vermerk
+  ///     `geraete_geprueft` steht auf 0), und
+  ///   * jede Wiederholung ueber eine Sitzung, die die Gegenseite schon
+  ///     einmal bestaetigt hat. Solange sie das NICHT hat, schickt libsignal
+  ///     ohnehin PreKey-Nachrichten, die sich ihre Sitzung selbst mitbringen.
+  ///
+  /// Damit kostet eine unbeantwortete Anfrage genau EINEN Einmalschluessel der
+  /// Gegenseite und nicht einen je Verbindung.
+  Future<bool> _anfrageBrauchtNeueSitzung(
+      BitdmSignalStore store, String an, List<int> bekannt) async {
+    if ((_chats?.geraeteGeprueft(an) ?? 0) == 0) return true;
+    for (final g in bekannt) {
+      final satz =
+          await store.loadSession(ProtocolAddress(name: an, deviceId: g));
+      if (satz != null && offenerBasisschluessel(satz.serialize()) == null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Baut die Sitzungen mit [an] neu auf, OBWOHL welche da sind.
+  ///
+  /// libsignal legt den alten Stand dabei im selben Datensatz ab: was auf ihm
+  /// noch unterwegs ist, laesst sich weiter lesen. Darum hier kein
+  /// `deleteAllSessions`.
+  ///
+  /// Kommt kein Buendel, geht die Anfrage ueber die alte Sitzung hinaus —
+  /// ohne Vermerk, damit das naechste Verbinden es noch einmal versucht.
+  Future<List<int>> _erneuereSitzungen(
+      BitdmSignalStore store, String an, List<int> bekannt) async {
+    final relay = _relay;
+    if (relay == null) return bekannt;
+    try {
+      final neu = await _bauSitzungen(store, an, await relay.fetchBundle(an),
+          erneuern: true);
+      if (neu.isEmpty) return bekannt;
+      _chats?.setzeGeraeteGeprueft(
+          an, DateTime.now().toUtc().millisecondsSinceEpoch);
+      return neu;
+    } catch (_) {
+      return bekannt;
+    }
+  }
+
   /// Baut fuer jedes Geraet der Antwort eine Sitzung und gibt ihre Kennungen.
   ///
-  /// Eine schon bestehende Sitzung wird NICHT ersetzt: ein neuer Aufbau
+  /// Eine schon bestehende Sitzung wird NICHT ersetzt, ausser mit [erneuern]
+  /// (nur Kontaktanfragen, [_erneuereSitzungen]): ein neuer Aufbau
   /// archiviert den alten Zustand, aber die Sendekette begaenne von vorn, und
   /// die Gegenstelle muesste den Wechsel erst mitbekommen. Fuer ein Geraet,
   /// mit dem wir schon reden, waere das Arbeit gegen den laufenden Betrieb.
@@ -6609,8 +6754,9 @@ class RealMessengerCore implements MessengerCore {
   Future<List<int>> _bauSitzungen(
     BitdmSignalStore store,
     String an,
-    RelayBundleResponse antwort,
-  ) async {
+    RelayBundleResponse antwort, {
+    bool erneuern = false,
+  }) async {
     // DAS BUENDEL MUSS FUER DIE ANGEFRAGTE ADRESSE SEIN. Zusammen mit der
     // Pruefung in `PreKeyBundleBridge.fromRelay` (Schluessel ergibt userId)
     // schliesst das die Kette: angefragt == userId == Schluessel.
@@ -6625,7 +6771,8 @@ class RealMessengerCore implements MessengerCore {
       ziele = await _signalExklusiv(() async {
         final vorher = store.schnappschuss();
         try {
-          return await _bauSitzungenOhneRiegel(store, an, antwort);
+          return await _bauSitzungenOhneRiegel(store, an, antwort,
+              erneuern: erneuern);
         } catch (_) {
           store.stelleWiederHer(vorher);
           rethrow;
@@ -6666,8 +6813,9 @@ class RealMessengerCore implements MessengerCore {
   Future<List<int>> _bauSitzungenOhneRiegel(
     BitdmSignalStore store,
     String an,
-    RelayBundleResponse antwort,
-  ) async {
+    RelayBundleResponse antwort, {
+    bool erneuern = false,
+  }) async {
     final ziele = <int>[];
     GegenstelleOhneKyberException? veraltet;
     // Die Geraeteliste, die der Relay mitschickt — geprueft und gemerkt
@@ -6690,17 +6838,28 @@ class RealMessengerCore implements MessengerCore {
       if (b.deviceId < 1 || b.deviceId > geraeteKennungMax) continue;
       if (an == myId && await _istEigenesBuendel(store, b)) continue;
       final ziel = ProtocolAddress(name: an, deviceId: b.deviceId);
-      if (!await store.containsSession(ziel)) {
+      final steht = await store.containsSession(ziel);
+      if (!steht || erneuern) {
         // DAS BUENDEL GEHOERT ZUM GERAET DER LISTE (§12.5 a). Sonst baut der
         // Kontakt eine Sitzung "zum Laptop", die nur das abgemeldete Tablet
         // ausrechnen kann — sein Buendel ist vom Identitaetsschluessel ja
         // genauso unterschrieben.
-        if (!_buendelPasstZurListe(an, b, liste)) continue;
+        //
+        // Beim ERNEUERN bleibt in beiden Faellen die Sitzung, die es schon
+        // gibt: das Geraet ist dann so erreichbar wie vorher.
+        if (!_buendelPasstZurListe(an, b, liste)) {
+          if (steht) ziele.add(b.deviceId);
+          continue;
+        }
         final PreKeyBundle buendel;
         try {
           buendel = PreKeyBundleBridge.fromRelay(b, deviceId: b.deviceId);
         } on GegenstelleOhneKyberException catch (e) {
-          veraltet ??= e;
+          if (steht) {
+            ziele.add(b.deviceId);
+          } else {
+            veraltet ??= e;
+          }
           continue;
         }
         await _sitzungsBauer(store).processPreKeyBundle(ziel, buendel);

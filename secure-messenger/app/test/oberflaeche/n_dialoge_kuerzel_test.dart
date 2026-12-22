@@ -52,7 +52,7 @@ void main() {
       await mit(tester, halten, LogicalKeyboardKey.keyN);
       expect(textMit('ADD CONTACT'), findsOneWidget);
       // Noch einmal: was schon im Feld steht, bleibt.
-      final feld = find.byType(TextField).last;
+      final feld = find.byKey(const ValueKey('neue-id'));
       await tester.enterText(feld, 'BITD');
       await warte(tester);
       await mit(tester, halten, LogicalKeyboardKey.keyN);

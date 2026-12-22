@@ -282,7 +282,7 @@ extension _Notfall on _HomeState {
       _filter = 'alle';
       _zeigeArchiv = false;
       suchCtl.clear();
-      draftCtl.clear(); addCtl.clear(); codeCtl.clear();
+      draftCtl.clear(); addCtl.clear(); nameCtl.clear(); codeCtl.clear();
     });
   }
 

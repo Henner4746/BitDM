@@ -354,7 +354,10 @@ void main() {
       expect(find.text(titel), findsOneWidget,
           reason: 'wir stehen nicht auf dem Bildschirm mit dem $name');
 
-      final feld = find.byType(TextField);
+      // Ohne das Feld fuer den Namen: es erscheint unter dem Adressfeld,
+      // sobald dort etwas steht.
+      final feld = find.byWidgetPredicate((w) =>
+          w is TextField && w.key != const ValueKey('neuer-name'));
       expect(feld, findsOneWidget,
           reason: 'auf diesem Bildschirm gibt es genau ein Textfeld');
       await tester.enterText(feld, 'alpha beta gamma');
