@@ -686,6 +686,11 @@ abstract class MessengerCore {
   /// frische Kopie; der Aufrufer ueberschreibt sie nach Gebrauch.
   Future<Uint8List?> walletAblageSchluessel();
 
+  /// Die Vermerke ueber eigene Zahlungen (wallet/vermerk.dart), oder null.
+  /// Beides wirft, solange gesperrt.
+  Future<String?> walletVermerke();
+  Future<void> setzeWalletVermerke(String json);
+
   /// Release all resources and CLOSE every stream above. The instance is
   /// unusable afterwards. Call on app shutdown.
   Future<void> dispose();

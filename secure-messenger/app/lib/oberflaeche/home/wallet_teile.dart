@@ -1,0 +1,436 @@
+// wallet_teile.dart — was auf der Wallet-Seite Eingaben haelt, und was sie
+// ueber den Server sagt.
+//
+// EIGENE StatefulWidgets, KEINE FELDER IM build: die Seite zeichnet sich bei
+// jeder Nachricht neu. Bis 2.2.0 entstanden die Eingabefelder dabei neu, und
+// Adresse, Betrag, Server und halb getippte Woerter waren weg (Nachttest vom
+// 22.12.2026, t03 Fund 5).
+//
+// Teil von home.dart (part).
+part of '../home.dart';
+
+/// Oeffentliche Esplora-Server zum Antippen. NUR ANGEBOTEN, nie von selbst
+/// genommen: jeder sieht die Adressen der Wallet und die IP.
+const _bekannteServer = {
+  BitcoinNetz.mainnet: ['https://mempool.space/api', 'https://blockstream.info/api'],
+  BitcoinNetz.testnet: ['https://mempool.space/testnet4/api'],
+  BitcoinNetz.signet: [
+    'https://mempool.space/signet/api',
+    'https://blockstream.info/signet/api',
+  ],
+};
+
+extension _WalletTeile on _HomeState {
+  /// Was am Server schiefging, als Satz — nie seine rohe Antwort. Die war bei
+  /// einer Abweisung eine halbe Webseite.
+  String _walletFehlerText(Object e) => switch (e) {
+        WalletOhneNetz() => t(e.text),
+        EsploraUnerreichbar() => t('n_wallet.unerreichbar')
+            .replaceFirst('{s}', Uri.tryParse(st.wallet?.daten.esplora ?? '')?.host ?? ''),
+        EsploraFehler(status: 429) => t('n_wallet.zuViele'),
+        EsploraFehler(status: final s?) =>
+          t('n_wallet.stoerung').replaceFirst('{c}', '$s'),
+        TimeoutException() || IOException() => t('n_wallet.keineAntwort'),
+        _ => t('n_wallet.unverstaendlich'),
+      };
+
+  /// Warum der Server eine Zahlung nicht nimmt.
+  String? _ablehnungText(ZahlungAbgelehnt e) {
+    final art = ablehnungAus(e.text);
+    if (art != Ablehnung.sonst) return t('n_wallet.grund_${art.name}');
+    final g = knotenMeldung(e.text);
+    return g == null ? null : t('n_wallet.grund_sonst').replaceFirst('{g}', g);
+  }
+
+  /// Immer mit Datum: "Bezahlt am 14:32" sagt nicht, ob das heute war.
+  String _tagUndZeit(DateTime utc) {
+    final l = utc.toLocal();
+    String zwei(int n) => n.toString().padLeft(2, '0');
+    final jahr = l.year == DateTime.now().year ? '' : '${l.year} ';
+    return '${zwei(l.day)}.${zwei(l.month)}.$jahr'
+        '${jahr.isEmpty ? ' ' : ''}${zwei(l.hour)}:${zwei(l.minute)}';
+  }
+
+  Widget _walletUeberschrift(String s) => Text(s.toUpperCase(),
+      style: mono(size: 9.5, weight: FontWeight.w600, color: p.dim, spacing: 1.1));
+
+  /// Der Server und der Weg zu einem anderen.
+  Widget _walletServerZeile(BuildContext ctx, Wallet w) => Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          Text(t('n_wallet.server').replaceFirst('{s}', Uri.parse(w.daten.esplora).host),
+              style: mono(size: 11, color: p.muted)),
+          TextButton(
+            key: const ValueKey('wallet-server-aendern'),
+            onPressed: () => showDialog<void>(
+                context: ctx, builder: (_) => _WalletServer(h: this, wallet: w)),
+            child: Text(t('n_wallet.serverAendern')),
+          ),
+        ],
+      );
+
+  /// Zahlungen, von denen niemand weiss, ob sie ankamen. Oben auf der Seite,
+  /// damit niemand sie uebersieht und einfach neu bezahlt.
+  Widget _walletUnklare(BuildContext ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final v in st.unklareZahlungen)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Column(
+                key: ValueKey('wallet-unklar-${v.txid}'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _hinweisKasten(t('n_wallet.unklarZeile')
+                      .replaceFirst('{b}', '${btcText(v.sat)} BTC')
+                      .replaceFirst('{t}', _tagUndZeit(v.zeit))),
+                  Wrap(spacing: 8, children: [
+                    TextButton(
+                      key: ValueKey('wallet-unklar-ansehen-${v.txid}'),
+                      onPressed: () => _zeigeUnklare(ctx, v),
+                      child: Text(t('n_wallet.ansehen')),
+                    ),
+                    TextButton(
+                      key: ValueKey('wallet-unklar-vergessen-${v.txid}'),
+                      onPressed: () => _vergissUnklare(ctx, v),
+                      child: Text(t('n_wallet.vergessen')),
+                    ),
+                  ]),
+                ],
+              ),
+            ),
+        ],
+      );
+
+  Future<void> _vergissUnklare(BuildContext ctx, WalletVermerk v) async {
+    final ja = await showDialog<bool>(
+      context: ctx,
+      builder: (c) => AlertDialog(
+        backgroundColor: p.surf,
+        content: Text(t('n_wallet.vergessenFrage'),
+            style: mono(size: 12.5, color: p.ink, height: 1.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t('cancel'))),
+          TextButton(
+              key: const ValueKey('wallet-unklar-vergessen-ja'),
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(t('n_wallet.vergessen'))),
+        ],
+      ),
+    );
+    if (ja == true) await st.vergissZahlung(v);
+  }
+}
+
+/// Neue Wallet anlegen oder eine einspielen.
+class _WalletAnlegen extends StatefulWidget {
+  const _WalletAnlegen({required this.h});
+  final _HomeState h;
+
+  @override
+  State<_WalletAnlegen> createState() => _WalletAnlegenState();
+}
+
+class _WalletAnlegenState extends State<_WalletAnlegen> {
+  _HomeState get h => widget.h;
+  Pal get p => h.p;
+  String t(String k) => h.t(k);
+
+  var _netz = BitcoinNetz.signet;
+  var _mainnetOk = false;
+
+  /// Zweimal "Anlegen" ergaebe zwei Wallets, und die zweite ueberschriebe die
+  /// erste, waehrend jemand deren Woerter abschreibt.
+  var _arbeitet = false;
+  String? _fehler;
+  final _woerter = TextEditingController();
+  late final _server = TextEditingController(text: _netz.esploraVorgabe);
+
+  @override
+  void dispose() {
+    _woerter.dispose();
+    _server.dispose();
+    super.dispose();
+  }
+
+  Future<void> _tu(Future<String?> Function() arbeit) async {
+    if (_arbeitet) return;
+    if (!esploraUrlTaugt(_server.text)) {
+      return setState(() => _fehler = t('walletServerHttps'));
+    }
+    setState(() {
+      _arbeitet = true;
+      _fehler = null;
+    });
+    String? f;
+    try {
+      f = await arbeit();
+    } on Object {
+      f = t('n_wallet.nichtGespeichert');
+    }
+    if (!mounted) return;
+    setState(() {
+      _arbeitet = false;
+      _fehler = f;
+    });
+  }
+
+  Future<String?> _legeAn() async {
+    // VOR DEM ANLEGEN GEHOLT: danach zeigt die Seite die fertige Wallet, und
+    // dieses Widget gibt es nicht mehr.
+    final seite = Navigator.of(context).context;
+    final w = await h.st.legeWalletAn(_netz, esplora: _server.text.trim());
+    if (seite.mounted) await h._zeigeWalletWoerter(seite, w);
+    unawaited(h.st.aktualisiereWallet());
+    return null;
+  }
+
+  Future<String?> _spieleEin() async {
+    final e = pruefeWalletWoerter(walletWoerterAus(_woerter.text));
+    if (e != null) {
+      return t('n_wallet.woerter_${e.art.name}')
+          .replaceFirst('{n}', '${e.stelle}')
+          .replaceFirst('{w}', e.wort);
+    }
+    final f = await h.st.spieleWalletEin(_woerter.text, _netz, esplora: _server.text.trim());
+    if (f != null) return t(f);
+    // Erst jetzt: ein Tippfehler darf nicht alle zwoelf kosten.
+    if (mounted) _woerter.clear();
+    unawaited(h.st.aktualisiereWallet());
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final darf = (!_netz.echtesGeld || _mainnetOk) && !_arbeitet;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(t('walletIntro'), style: h.mono(size: 12, color: p.muted, height: 1.55)),
+      const SizedBox(height: 16),
+      h._walletUeberschrift(t('walletNet')),
+      const SizedBox(height: 6),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final n in [BitcoinNetz.signet, BitcoinNetz.testnet, BitcoinNetz.regtest, BitcoinNetz.mainnet])
+          ChoiceChip(
+            key: ValueKey('wallet-wahl-${n.code}'),
+            label: Text(n.echtesGeld ? 'Mainnet' : n.code, style: h.mono(size: 12, color: p.ink)),
+            selected: _netz == n,
+            onSelected: (_) => setState(() {
+              _netz = n;
+              _server.text = n.esploraVorgabe;
+              _mainnetOk = false;
+            }),
+          ),
+      ]),
+      if (_netz.echtesGeld)
+        Row(children: [
+          Checkbox(
+              key: const ValueKey('wallet-mainnet-ok'),
+              value: _mainnetOk,
+              onChanged: (v) => setState(() => _mainnetOk = v ?? false)),
+          Expanded(child: Text(t('walletMainnetOk'), style: h.mono(size: 11, color: p.tintInk, height: 1.4))),
+        ]),
+      const SizedBox(height: 10),
+      TextField(
+        key: const ValueKey('wallet-server'),
+        controller: _server,
+        autocorrect: false,
+        enableSuggestions: false,
+        style: h.mono(size: 12, color: p.ink),
+        decoration: InputDecoration(labelText: t('walletServer'), labelStyle: h.mono(size: 11, color: p.dim)),
+      ),
+      const SizedBox(height: 16),
+      h.outlineBtn(t('walletCreate'), darf ? () => _tu(_legeAn) : null),
+      const SizedBox(height: 18),
+      TextField(
+        key: const ValueKey('wallet-einspielen-woerter'),
+        controller: _woerter,
+        minLines: 2,
+        maxLines: 5,
+        autocorrect: false,
+        enableSuggestions: false,
+        enableIMEPersonalizedLearning: false,
+        style: h.mono(size: 12, color: p.ink),
+        decoration: InputDecoration(hintText: t('walletRestoreHint'), hintStyle: h.mono(size: 12, color: p.dim)),
+      ),
+      if (_fehler != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(_fehler!, key: const ValueKey('wallet-fehler'),
+                style: h.mono(size: 11.5, color: p.tintInk, height: 1.4)),
+          ),
+        ),
+      const SizedBox(height: 8),
+      h.outlineBtn(t('walletRestore'), darf ? () => _tu(_spieleEin) : null),
+    ]);
+  }
+}
+
+/// "An Adresse senden" auf der Wallet-Seite.
+class _WalletSenden extends StatefulWidget {
+  const _WalletSenden({required this.h, required this.netz, super.key});
+  final _HomeState h;
+  final BitcoinNetz netz;
+
+  @override
+  State<_WalletSenden> createState() => _WalletSendenState();
+}
+
+class _WalletSendenState extends State<_WalletSenden> {
+  _HomeState get h => widget.h;
+  Pal get p => h.p;
+  String t(String k) => h.t(k);
+
+  final _ziel = TextEditingController();
+  final _betrag = TextEditingController();
+  var _alles = false;
+  String? _fehler;
+
+  @override
+  void dispose() {
+    _ziel.dispose();
+    _betrag.dispose();
+    super.dispose();
+  }
+
+  Future<void> _weiter() async {
+    final adr = _ziel.text.trim();
+    if (skriptFuer(adr, widget.netz) == null) {
+      return setState(() => _fehler = t('walletAddrBad'));
+    }
+    final sat = _alles ? null : satAusBtc(_betrag.text);
+    if (!_alles && sat == null) return setState(() => _fehler = t('payErr_betrag'));
+    setState(() => _fehler = null);
+    final raus = await h._walletRueckfrage(context, ziel: adr, sat: sat);
+    if (!raus || !mounted) return;
+    _ziel.clear();
+    _betrag.clear();
+    setState(() => _alles = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        h._walletUeberschrift(t('walletSendTo')),
+        TextField(
+          key: const ValueKey('wallet-senden-ziel'),
+          controller: _ziel,
+          autocorrect: false,
+          enableSuggestions: false,
+          style: h.mono(size: 12, color: p.ink),
+          decoration: InputDecoration(
+              hintText: widget.netz.echtesGeld ? 'bc1…' : '${widget.netz.hrp}1…',
+              hintStyle: h.mono(size: 12, color: p.dim)),
+        ),
+        Row(children: [
+          Expanded(
+            child: TextField(
+              key: const ValueKey('wallet-senden-betrag'),
+              controller: _betrag,
+              enabled: !_alles,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              style: h.mono(size: 12, color: p.ink),
+              decoration: InputDecoration(hintText: t('wpAmount'), hintStyle: h.mono(size: 12, color: p.dim)),
+            ),
+          ),
+          Checkbox(value: _alles, onChanged: (v) => setState(() => _alles = v ?? false)),
+          Text(t('walletSendAll'), style: h.mono(size: 11.5, color: p.muted)),
+        ]),
+        if (_fehler != null)
+          Text(_fehler!, key: const ValueKey('wallet-senden-fehler'), style: h.mono(size: 11, color: p.tintInk)),
+        const SizedBox(height: 8),
+        h.outlineBtn(t('walletPrepare'), () => unawaited(_weiter())),
+      ]);
+}
+
+/// Einen anderen Esplora-Server einstellen. Bis 2.2.0 ging das nach dem
+/// Anlegen nicht mehr (Fund 19).
+class _WalletServer extends StatefulWidget {
+  const _WalletServer({required this.h, required this.wallet});
+  final _HomeState h;
+  final Wallet wallet;
+
+  @override
+  State<_WalletServer> createState() => _WalletServerState();
+}
+
+class _WalletServerState extends State<_WalletServer> {
+  _HomeState get h => widget.h;
+  Pal get p => h.p;
+  String t(String k) => h.t(k);
+
+  late final _feld = TextEditingController(text: widget.wallet.daten.esplora);
+  var _arbeitet = false;
+  String? _fehler;
+
+  @override
+  void dispose() {
+    _feld.dispose();
+    super.dispose();
+  }
+
+  Future<void> _nimm() async {
+    final neu = _feld.text.trim();
+    if (!esploraUrlTaugt(neu)) return setState(() => _fehler = t('walletServerHttps'));
+    if (neu == widget.wallet.daten.esplora) return Navigator.pop(context);
+    setState(() => _arbeitet = true);
+    try {
+      await h.st.setzeWalletServer(neu);
+    } on Object {
+      if (!mounted) return;
+      return setState(() {
+        _arbeitet = false;
+        _fehler = t('n_wallet.nichtGespeichert');
+      });
+    }
+    unawaited(h.st.aktualisiereWallet());
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        backgroundColor: p.surf,
+        title: Text(t('n_wallet.serverAendern'),
+            style: h.mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            TextField(
+              key: const ValueKey('wallet-server-feld'),
+              controller: _feld,
+              autocorrect: false,
+              enableSuggestions: false,
+              style: h.mono(size: 12, color: p.ink),
+              decoration: InputDecoration(labelText: t('walletServer'), labelStyle: h.mono(size: 11, color: p.dim)),
+            ),
+            const SizedBox(height: 10),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final s in _bekannteServer[widget.wallet.netz] ?? const <String>[])
+                ActionChip(
+                  key: ValueKey('wallet-server-$s'),
+                  label: Text(Uri.parse(s).host, style: h.mono(size: 11.5, color: p.ink)),
+                  onPressed: () => setState(() {
+                    _feld.text = s;
+                    _fehler = null;
+                  }),
+                ),
+            ]),
+            if (_fehler != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(_fehler!, key: const ValueKey('wallet-server-fehler'),
+                    style: h.mono(size: 11.5, color: p.tintInk, height: 1.4)),
+              ),
+            const SizedBox(height: 10),
+            Text(t('n_wallet.serverHinweis'), style: h.mono(size: 11, color: p.muted, height: 1.5)),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(t('cancel'))),
+          TextButton(
+              key: const ValueKey('wallet-server-nehmen'),
+              onPressed: _arbeitet ? null : _nimm,
+              child: Text(t('n_wallet.serverNehmen'))),
+        ],
+      );
+}

@@ -64,16 +64,20 @@ import 'core/crypto/address.dart';
 import 'core/crypto/bip39.dart';
 import 'core/wallet/adresse.dart';
 import 'core/wallet/esplora.dart';
+import 'core/wallet/sendefehler.dart';
 import 'core/wallet/transaktion.dart';
+import 'core/wallet/vermerk.dart';
 import 'core/wallet/wallet.dart';
 import 'core/wallet/wallet_ablage.dart';
 import 'core/wallet/wallet_tresor.dart';
+import 'core/wallet/woerter.dart';
 import 'data.dart' show shortId;
 import 'fassung.dart';
 
 part 'app_state_anzeige.dart';
 part 'app_state_empfang.dart';
 part 'app_state_gruppen.dart';
+part 'app_state_wallet.dart';
 
 /// Was "Kontakt hinzufuegen" wirklich bewirkt hat.
 ///
@@ -1887,6 +1891,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // nicht in den Speicher einer gesperrten App (vgl. SEC-M5).
     wallet = null;
     walletStand = null;
+    walletVermerke = const [];
     // GESPERRT AB HIER, nicht erst nach dem Schliessen der Datenbank. Seit
     // die App auch im Hintergrund sperrt, kann sie zurueckkommen, waehrend
     // `core.lock()` noch laeuft — und `vordergrund(true)` raeumte dann
@@ -3357,8 +3362,17 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   Wallet? wallet;
   WalletStand? walletStand;
-  String? walletFehler;
+  Object? walletFehler;
   bool walletLaedt = false;
+
+  /// Welche Wallet gerade fragt, und bis wann.
+  (Wallet, Future<void>)? _walletLauf;
+
+  /// Eigene Zahlungen, siehe app_state_wallet.dart.
+  List<WalletVermerk> walletVermerke = const [];
+  Future<void> _vermerkKette = Future<void>.value();
+  final Set<String> _schliesstGerade = {};
+  bool walletSendet = false;
 
   /// Ob hier eine Wallet liegen KOENNTE, die sich gerade nicht lesen laesst.
   ///
@@ -3376,7 +3390,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// gibt. Gesperrt bleibt die Wallet zu. Eine Klartext-Ablage von 2.1.0
   /// wird beim ersten Laden gelesen und gleich verschlossen zurueckgeschrieben.
   Future<void> ladeWallet() async {
-    if (!walletMoeglich || wallet != null) return;
+    if (!walletMoeglich) return;
+    await _ladeVermerke();
+    if (wallet != null) return;
     Uint8List? schluessel;
     try {
       final roh = await walletAblage.lies();
@@ -3409,7 +3425,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       walletFehler = null;
       notifyListeners();
     } on Object catch (e) {
-      walletFehler = '$e';
+      walletFehler = e;
       walletUnlesbar = true;
       notifyListeners();
     } finally {
@@ -3440,9 +3456,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   /// Spielt eine Wallet aus [text] ein. Fehler als Schluessel fuer data.dart.
   Future<String?> spieleWalletEin(String text, BitcoinNetz netz, {String? esplora}) async {
-    final woerter = text.trim().toLowerCase().split(RegExp(r'[\s,]+'))
-      ..removeWhere((w) => w.isEmpty);
-    if (!Bip39.validate(woerter)) return 'walletWoerterFalsch';
+    final woerter = walletWoerterAus(text);
+    if (pruefeWalletWoerter(woerter) != null) return 'walletWoerterFalsch';
     // NICHT DIE WOERTER DER IDENTITAET. Verglichen wird nur hier, nichts
     // davon wird angezeigt oder gespeichert.
     try {
@@ -3494,20 +3509,37 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     notifyListeners();
   }
 
-  Future<void> aktualisiereWallet() async {
+  /// Laeuft schon eine Abfrage, wartet der Aufrufer auf die. Bis 2.2.0 kam er
+  /// sofort zurueck und stand ohne Stand da.
+  Future<void> aktualisiereWallet({bool schnell = false}) {
     final w = wallet;
-    if (w == null || walletLaedt) return;
+    if (w == null) return Future.value();
+    final lauf = _walletLauf;
+    if (lauf != null && identical(lauf.$1, w)) return lauf.$2;
+    final f = _frageWallet(w, schnell);
+    _walletLauf = (w, f);
+    return f;
+  }
+
+  Future<void> _frageWallet(Wallet w, bool schnell) async {
     walletLaedt = true;
     walletFehler = null;
     notifyListeners();
     try {
-      walletStand = await w.aktualisiere();
+      final s = await w.aktualisiere(schnell: schnell);
+      // Inzwischen gesperrt, geloescht oder ein anderer Server.
+      if (!identical(w, wallet)) return;
+      walletStand = s;
+      await _pruefeOffene(w);
     } on WalletOhneNetz {
       // Kein Fehler: die Seite sagt es selbst, siehe [walletOhneNetz].
     } on Object catch (e) {
-      walletFehler = '$e';
+      if (identical(w, wallet)) walletFehler = e;
     } finally {
-      walletLaedt = false;
+      if (identical(_walletLauf?.$1, w)) {
+        _walletLauf = null;
+        walletLaedt = false;
+      }
       notifyListeners();
     }
   }
@@ -3521,30 +3553,6 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Ob die eingebaute Wallet [z] bezahlen kann: Bitcoin, dasselbe Netz.
   bool walletKannZahlen(Zahlungsanfrage z) =>
       wallet != null && z.waehrung == Waehrung.bitcoin && z.testnetz == walletTestnetz;
-
-  /// Schickt [zahlung] ins Netz und, wenn [chatId] gesetzt ist, den Beleg in
-  /// den Chat (Stufe 4). Liefert die txid.
-  Future<String> sendeAusWallet(GebauteZahlung zahlung,
-      {String? chatId, String? zielAdresse, String? anfrageId}) async {
-    final w = wallet!;
-    final txid = await w.sende(zahlung);
-    walletStand = w.stand;
-    if (chatId != null && zielAdresse != null) {
-      final beleg = Zahlungsbeleg.baue(
-          adresse: zielAdresse,
-          sat: zahlung.betrag,
-          txid: txid,
-          testnetz: walletTestnetz,
-          anfrage: anfrageId);
-      if (beleg != null) {
-        final m = await core.sendeZahlungsbeleg(chatId, beleg, antwortAuf: anfrageId);
-        _haengeEigeneAn(chatId, m);
-      }
-    }
-    unawaited(aktualisiereWallet());
-    notifyListeners();
-    return txid;
-  }
 
   /// NUR FUER TESTS: statt die Wallet-App zu oeffnen. Liefert, ob eine App
   /// den Link genommen hat — false fuehrt zum Hinweis "keine Wallet". Null
@@ -5684,6 +5692,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     }
     wallet = null;
     walletStand = null;
+    walletVermerke = const [];
     walletUnlesbar = false;
 
     hatIdentitaet = false;

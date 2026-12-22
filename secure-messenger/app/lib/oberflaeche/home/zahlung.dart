@@ -25,8 +25,11 @@ extension _Zahlung on _HomeState {
     var waehrung = Waehrung.bitcoin;
     ZahlungsPruefung? pruefung;
     var gezeigt = false;
-    // Gesetzt, wenn die Adresse aus der eigenen Wallet in einem Testnetz kommt.
+    // Gesetzt, wenn die Adresse aus der eigenen Wallet in einem Testnetz kommt
+    // — und nur, solange genau die im Feld steht. Sonst galt danach jede echte
+    // Adresse als falsch, bis man das Fenster neu oeffnete (t03 Fund 17).
     String? testnetz;
+    String? ausWallet;
 
     ZahlungsPruefung pruefe() => Zahlungsanfrage.pruefe(waehrung, ziel.text,
         betragEingabe: betrag.text,
@@ -43,6 +46,7 @@ extension _Zahlung on _HomeState {
         // Eingabe eindeutig eine andere ist und dort taugt. Wer eine
         // Lightning-Rechnung in das Bitcoin-Feld legt, will Lightning.
         void geaendert(String _) {
+          if (ziel.text.trim() != ausWallet) testnetz = null;
           var p = pruefe();
           if (p.fehler == ZahlungsFehler.falscheWaehrung && p.erkannt != null) {
             waehrung = p.erkannt!;
@@ -105,6 +109,7 @@ extension _Zahlung on _HomeState {
                     final a = st.walletStand?.empfangsAdresse;
                     if (a == null) return;
                     testnetz = st.walletTestnetz;
+                    ausWallet = a;
                     ziel.text = a;
                     geaendert(a);
                   },
@@ -191,6 +196,7 @@ extension _Zahlung on _HomeState {
     final darf = st.zahlungMoeglich(cid, m);
     final von = _zahlungVon(cid, m);
     final betrag = z.betragText;
+    final bezahlt = m.isMine ? null : st.bezahltStand(cid, m.id);
     return Column(
       key: ValueKey('zahlung-${m.id}'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -265,6 +271,7 @@ extension _Zahlung on _HomeState {
                           : '${zeitVon(rechnung.ablauf)} ${rechnung.ablauf.toLocal().year}'),
               style: mono(size: 10, color: abgelaufen ? p.tintInk : p.dim)),
         ],
+        if (bezahlt != null) _bezahltZeile(m, bezahlt),
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 6, children: [
           anhangKnopf(t('payCopy'), () => _kopiereZiel(z)),
@@ -272,15 +279,19 @@ extension _Zahlung on _HomeState {
             KeyedSubtree(
               key: ValueKey('zahlung-bezahlen-${m.id}'),
               child: anhangKnopf(t('payPay'),
-                  darf && !abgelaufen ? () => _bestaetigeZahlung(cid, m, z) : null,
-                  betont: true),
+                  darf && !abgelaufen
+                      ? () => _wennNichtBezahlt(cid, m, (_) => _bestaetigeZahlung(cid, m, z))
+                      : null,
+                  betont: bezahlt == null),
             ),
           if (!m.isMine && st.walletKannZahlen(z))
             KeyedSubtree(
               key: ValueKey('zahlung-wallet-${m.id}'),
               child: anhangKnopf(t('payWithWallet'),
-                  darf && !abgelaufen ? () => _zahleMitWallet(cid, m, z) : null,
-                  betont: true),
+                  darf && !abgelaufen
+                      ? () => _wennNichtBezahlt(cid, m, (n) => _zahleMitWallet(cid, m, z, n))
+                      : null,
+                  betont: bezahlt == null),
             ),
         ]),
         if (!m.isMine && !darf && !m.widerrufen)
@@ -523,14 +534,14 @@ extension _Zahlung on _HomeState {
                   } else if (r.bestaetigungen == 0) {
                     text = t('payReceiptMempool').replaceFirst('{b}', an);
                   } else {
-                    text = t('payReceiptFound')
+                    text = t(r.bestaetigungen == 1 ? 'n_wallet.eineBestaetigung' : 'payReceiptFound')
                         .replaceFirst('{c}', '${r.bestaetigungen}')
                         .replaceFirst('{b}', an);
                   }
                 } on WalletOhneNetz catch (e) {
                   text = t(e.text);
                 } on Object catch (e) {
-                  text = t('wpErrNetz').replaceFirst('{e}', '$e');
+                  text = _walletFehlerText(e);
                 }
                 if (mounted) setState(() => _belegPruefung[m.id] = text);
               }),

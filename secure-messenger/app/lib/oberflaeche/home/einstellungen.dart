@@ -569,7 +569,7 @@ extension _Einstellungen on _HomeState {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(t('wallet'), style: TextStyle(fontSize: 13.5, color: p.ink)),
-                  Text(t('walletSub'), style: mono(size: 11, color: p.dim)),
+                  Text(t(st.walletMoeglich ? 'walletSub' : 'walletWeb'), style: mono(size: 11, color: p.dim)),
                 ]),
               ),
               ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),

@@ -750,6 +750,14 @@ class FakeMessengerCore implements MessengerCore {
   Future<Uint8List?> walletAblageSchluessel() async =>
       _init ? Uint8List.fromList(List<int>.filled(32, 0x42)) : null;
 
+  String? _walletVermerke;
+  @override
+  Future<String?> walletVermerke() async =>
+      _init ? _walletVermerke : throw const NotInitializedException();
+  @override
+  Future<void> setzeWalletVermerke(String json) async =>
+      _init ? _walletVermerke = json : throw const NotInitializedException();
+
   // ─────────────────────────────── Reaktionen, Bearbeiten, Loeschen, Suche
   //
   // Dieselben Regeln wie der echte Kern, damit die Oberflaeche gegen die

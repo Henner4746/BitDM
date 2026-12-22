@@ -658,6 +658,17 @@ class RealMessengerCore implements MessengerCore {
     }
   }
 
+  @override
+  Future<String?> walletVermerke() async =>
+      (_db ?? (throw const NotInitializedException())).meta('wallet_zahlungen');
+
+  @override
+  Future<void> setzeWalletVermerke(String json) async =>
+      (_db ?? (throw const NotInitializedException())).transaction((raw) => raw.execute(
+          'INSERT INTO meta (key, value) VALUES (?,?) '
+          'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+          ['wallet_zahlungen', json]));
+
   /// Vergisst den Ablageschluessel — mit Nullen ueberschrieben, nicht nur
   /// losgelassen. Laufende Arbeiten haben ihre eigene Kopie ([_ruheKopie]).
   void _vergissRuheSchluessel() {

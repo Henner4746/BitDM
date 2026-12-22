@@ -51,6 +51,7 @@ import 'n_vorlesen.dart';
 import 'n_lesbar.dart';
 import 'n_bedienung.dart';
 import 'n_leitung.dart';
+import 'n_wallet.dart';
 
 const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteLeereChatliste,
@@ -102,4 +103,5 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteNLesbar,
   texteNBedienung,
   texteNLeitung,
+  texteNWallet,
 ];

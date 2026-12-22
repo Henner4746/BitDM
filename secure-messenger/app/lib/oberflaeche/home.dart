@@ -7,7 +7,7 @@
 
 import 'dart:async';
 import 'dart:convert' show utf8;
-import 'dart:io' show File, Platform, Process;
+import 'dart:io' show File, IOException, Platform, Process;
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart'
     show kDebugMode, kIsWeb, defaultTargetPlatform, listEquals, TargetPlatform, setEquals;
@@ -57,9 +57,13 @@ import '../core/push.dart';
 import '../core/nutzungsregeln.dart';
 import '../core/qr_bild.dart';
 import '../core/wallet/adresse.dart';
-import '../core/wallet/esplora.dart' show WalletOhneNetz, esploraUrlTaugt;
+import '../core/wallet/esplora.dart'
+    show EsploraFehler, EsploraUnerreichbar, WalletOhneNetz, esploraUrlTaugt;
+import '../core/wallet/sendefehler.dart';
 import '../core/wallet/transaktion.dart';
+import '../core/wallet/vermerk.dart';
 import '../core/wallet/wallet.dart';
+import '../core/wallet/woerter.dart';
 import '../core/verbindungstest.dart';
 import '../core/webseite.dart';
 import '../core/woerter_probe.dart';
@@ -132,6 +136,8 @@ part 'home/eingabe_dialog.dart';
 part 'home/zahlung.dart';
 part 'home/melden.dart';
 part 'home/wallet.dart';
+part 'home/wallet_teile.dart';
+part 'home/wallet_zahlung.dart';
 part 'home/anhaenge.dart';
 part 'home/anhang_mehr.dart';
 part 'home/sprach_blase.dart';
