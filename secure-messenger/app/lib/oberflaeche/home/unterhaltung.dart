@@ -218,11 +218,7 @@ extension _Unterhaltung on _HomeState {
           button: true,
           label: t('cancel'),
           child: Masse.trefferflaeche(
-            onTap: () => setState(() {
-              if (bearbeitung) draftCtl.clear();
-              _antwortZiel = null;
-              _bearbeitungsZiel = null;
-            }),
+            onTap: _verwirfBezug,
             child: Padding(
               padding: const EdgeInsets.all(8),
               // Der Name steht oben; das Zeichen wuerde als "mal" mitgelesen.
@@ -234,6 +230,15 @@ extension _Unterhaltung on _HomeState {
       ]),
     );
   }
+
+  /// Bricht Antwort oder Bearbeiten ab: das Kreuz und die Zurueck-Geste. Der
+  /// Text einer Bearbeitung geht mit — als Entwurf waere er eine neue
+  /// Nachricht. Eine angefangene Antwort behaelt ihren Text.
+  void _verwirfBezug() => setState(() {
+        if (_bearbeitungsZiel != null) draftCtl.clear();
+        _antwortZiel = null;
+        _bearbeitungsZiel = null;
+      });
 
   /// Die Leiste unter der Kopfzeile: die angeheftete Nachricht, bei mehreren
   /// schaltet Antippen zur naechsten weiter.

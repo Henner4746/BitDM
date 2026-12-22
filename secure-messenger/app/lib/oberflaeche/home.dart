@@ -463,6 +463,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       _phraseFokus.addListener(_aktualisiere);
       _addFokus.addListener(_aktualisiere);
       FocusManager.instance.addListener(_fokusNachfassen);
+      FocusManager.instance.addLateKeyEventHandler(_spaeteTaste);
     }
     _setzeMeldetexte();
     // Einladungslinks: vom Start (main.dart) und, auf Android, jeder spaetere.
@@ -696,6 +697,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // am 30.07.2026). Steht hier ohne Weiche, damit nicht bei jedem Gegenlesen
     // dieselbe Frage neu aufkommt.
     FocusManager.instance.removeListener(_fokusNachfassen);
+    FocusManager.instance.removeLateKeyEventHandler(_spaeteTaste);
     st.removeListener(_aktualisiere);
     _einladungen.removeListener(_einladungAngekommen);
     _einladungsKanal?.schliesse();
@@ -920,6 +922,24 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // `primaryFocus` nicht mehr der Scope.
     _zuletztFokussiert = null;
     _sorgeFuerFokus();
+  }
+
+  /// Escape, das niemand sonst genommen hat.
+  ///
+  /// GANZE SEITEN (Wallet, Bild im Vollbild, Kontaktseite) liegen neben Home im
+  /// Navigator und nicht darunter: dort erreicht die Taste [_mitTasten] nie, und
+  /// Flutter schliesst mit Escape nur Dialoge und Blaetter. Man sass vor dem
+  /// Bild und kam nur mit der Maus wieder heraus. Hier landet jede Taste, die im
+  /// Fokusbaum keiner behandelt hat — eine Stelle fuer alle Seiten.
+  ///
+  /// IN HOME.DART UND NICHT IM TEIL: ein Horcher muss sich mit derselben
+  /// Methode wieder abmelden lassen (siehe [_einladungAngekommen]).
+  KeyEventResult _spaeteTaste(KeyEvent e) {
+    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    _escape();
+    return KeyEventResult.handled;
   }
 
   /// Fragt, ob ein Bild oder Video hinausgehen soll, obwohl seine Metadaten
