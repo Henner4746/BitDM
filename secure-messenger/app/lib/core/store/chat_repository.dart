@@ -846,11 +846,20 @@ class ChatRepository {
     // stand. `seq` ist die Reihenfolge des Verlaufs, und in dem erscheint sie
     // erst jetzt. Eigene Nachrichten zaehlen nicht als ungelesen, die Marke in
     // `gelesen` stoert das also nicht.
+    //
+    // DER ZAEHLER DER TABELLE GEHT MIT. Ein UPDATE zieht ihn nicht von selbst
+    // nach: war diese Nachricht wieder verschwunden, bekam die naechste
+    // empfangene dieselbe Nummer — und die galt in `gelesen` schon als
+    // gelesen. Sie kam an, ohne je als ungelesen zu zaehlen.
     raw.execute(
-        'UPDATE messages SET seq = (SELECT MAX(seq) + 1 FROM messages) '
+        'UPDATE messages SET seq = 1 + MAX((SELECT MAX(seq) FROM messages), '
+        "  (SELECT MAX(seq) FROM sqlite_sequence WHERE name = 'messages')) "
         'WHERE chat_id=? AND sender_id=? AND id=? '
         'AND seq < (SELECT MAX(seq) FROM messages)',
         [chatId, senderId, messageId]);
+    raw.execute('UPDATE sqlite_sequence SET seq = '
+        'MAX(seq, (SELECT MAX(m.seq) FROM messages m)) '
+        "WHERE name = 'messages'");
   }
 
   /// Haelt fest, dass dieser Umschlag schon einmal beim Relay war.
