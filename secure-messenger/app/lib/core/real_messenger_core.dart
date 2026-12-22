@@ -3502,11 +3502,26 @@ class RealMessengerCore implements MessengerCore {
         at: DateTime.now().toUtc()));
   }
 
-  /// Die Gegenstelle sagt ab: UNSERE Anfrage ist damit erledigt.
+  /// Die Gegenstelle sagt ab: UNSERE Anfrage wird nicht mehr wiederholt.
   ///
-  /// NUR AUS `outgoingPending`, und das ist der ganze Befund. [entferneKontakt]
-  /// loescht in einer Transaktion Nachrichten BEIDER Seiten, Anhaenge,
-  /// Reaktionen, Stimmen, den Ausgang, den Kontakt samt lokalem Namen und
+  /// UND SONST PASSIERT NICHTS SICHTBARES (seit 22.12.2026). Bis dahin
+  /// verschwand der Eintrag beim Anfragenden ohne ein Wort (T07) — man suchte
+  /// ihn, hielt es fuer einen Fehler und fragte noch einmal an. Ein Satz
+  /// "wurde abgelehnt" waere das andere Extrem: er stellt den bloss, der
+  /// abgelehnt hat, und das Annehmen soll freiwillig bleiben. Signal und
+  /// Threema sagen es deshalb auch nicht. Der Eintrag bleibt also stehen, mit
+  /// dem Datum, seit dem er wartet, und laesst sich zurueckziehen
+  /// (home/kontaktweg.dart) — fuer den Anfragenden sieht eine Absage aus wie
+  /// eine Anfrage, die niemand beantwortet.
+  ///
+  /// WOZU DIE ABSAGE DANN NOCH REIST: ohne sie fragte die App bei jedem
+  /// Verbinden wieder an, und drueben laege jedes Mal eine neue Karte. Apps
+  /// bis 2.2.0 entfernen den Eintrag darauf weiter ganz.
+  ///
+  /// NUR AUS `outgoingPending`, und das bleibt so. Bis 2.2.0 raeumte die
+  /// Absage mit [entferneKontakt] auf, und das loescht in einer Transaktion
+  /// Nachrichten BEIDER Seiten, Anhaenge, Reaktionen, Stimmen, den Ausgang,
+  /// den Kontakt samt lokalem Namen und
   /// „verifiziert“ — und seine Stimme bei der Fernloeschung. Ohne
   /// Zustandspruefung konnte das JEDER Kontakt jederzeit ausloesen, auch ein
   /// langst angenommener: eine einzige Steuernachricht, und der gesamte
@@ -3522,12 +3537,10 @@ class RealMessengerCore implements MessengerCore {
     final chats = _chats!;
     final k = chats.kontakt(von);
     if (k == null || k.state != ContactState.outgoingPending) return;
-    final weg = chats.entferneKontakt(von);
-    // Die Anhangdateien mit, wie in [removeContact] und [declineRequest].
-    // Bis hierher wurde die Rueckgabe verworfen, und die (ruhend
-    // verschluesselten) Dateien blieben verwaist liegen.
-    unawaited(_loescheDateien(weg.dateien));
-    _nahGeheimnisse.remove(von);
+    chats.lasseAnfrageRuhen(von);
+    // FUER DEN KERN UND SEINE TESTS, nicht fuer den Bildschirm: die
+    // Oberflaeche laedt darauf nur die Kontakte neu, und an denen hat sich
+    // nichts geaendert.
     _contacts.add(ContactEvent(
         type: ContactEventType.requestDeclined,
         contactId: von,
@@ -3645,14 +3658,19 @@ class RealMessengerCore implements MessengerCore {
   void _wiederholeKontaktanfragen() {
     final chats = _chats;
     if (chats == null) return;
+    final ruhen = chats.ruhendeAnfragen();
     for (final k in chats.alleKontakte()) {
       if (k.state != ContactState.outgoingPending) continue;
-      unawaited(_versucheZuSenden(
-          k.id,
-          Payload.control(
-              PayloadKind.contactRequest, _neueId(), DateTime.now().toUtc())));
+      // Hier kam schon eine Absage ([_lehnteAb]): nicht noch einmal fragen.
+      if (ruhen.contains(k.id)) continue;
+      _frageAn(k.id);
     }
   }
+
+  void _frageAn(String adresse) => unawaited(_versucheZuSenden(
+      adresse,
+      Payload.control(
+          PayloadKind.contactRequest, _neueId(), DateTime.now().toUtc())));
 
   @override
   Future<Contact> addContact(String address, {String? displayName}) async {
@@ -3682,16 +3700,26 @@ class RealMessengerCore implements MessengerCore {
     // den Kontakt einfach zurueck: nichts ging hinaus, und der Bildschirm
     // sagte trotzdem "Anfrage gesendet".
     if (vorhanden?.state == ContactState.incomingPending) {
-      final aktiv = _nimmAn(vorhanden!, displayName: displayName);
+      final aktiv =
+          _nimmAn(vorhanden!, displayName: Spitzname.bereinigt(displayName));
       // Wie in [acceptRequest]: der Nahbereich nimmt nur aktive Kontakte.
       unawaited(_richteNaheEin());
       return aktiv;
+    }
+    // NOCH EINMAL GEDRUECKT, NOCH EINMAL GEFRAGT (T07): die Oberflaeche sagt
+    // darauf "Anfrage gesendet", und bis 2.2.0 ging nichts hinaus. Drueben
+    // bleibt es bei einer Karte. Nach einer Absage gilt das ebenso — von
+    // selbst fragt die App nicht mehr, der Mensch darf.
+    if (vorhanden?.state == ContactState.outgoingPending) {
+      _chats!.weckeAnfrage(adresse);
+      _frageAn(adresse);
+      return vorhanden!;
     }
     if (vorhanden != null) return vorhanden;
 
     final kontakt = Contact(
       id: adresse,
-      displayName: displayName,
+      displayName: Spitzname.bereinigt(displayName),
       addedAt: DateTime.now().toUtc(),
       state: ContactState.outgoingPending,
     );
@@ -3700,9 +3728,7 @@ class RealMessengerCore implements MessengerCore {
     // NICHT abgewartet: das Anlegen eines Kontakts darf nicht am Funk haengen.
     unawaited(_richteNaheEin());
 
-    unawaited(_versucheZuSenden(adresse,
-        Payload.control(PayloadKind.contactRequest, _neueId(),
-            DateTime.now().toUtc())));
+    _frageAn(adresse);
     return kontakt;
   }
 

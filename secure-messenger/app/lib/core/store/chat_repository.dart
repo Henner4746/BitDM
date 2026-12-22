@@ -179,6 +179,10 @@ class ChatRepository {
       // waere ein Lebenszeichen, das der Nutzer gerade abgestellt hat.
       raw.execute('DELETE FROM ausgang WHERE chat_id = ?', [adresse]);
       raw.execute('DELETE FROM contacts WHERE address = ?', [adresse]);
+      // Auch der Vermerk "ruht" ([ruhendeAnfragen]): seine Adresse soll nicht
+      // liegenbleiben, und eine neue Anfrage faengt von vorn an.
+      final ruht = ruhendeAnfragen();
+      if (ruht.remove(adresse)) _schreibeRuhende(raw, ruht);
       // UND SEIN LOESCHRECHT. Bis 25.09.2026 blieb ein entfernter Kontakt in
       // der Liste der Vertrauten stehen: wer ihn rauswarf, weil er ihm nicht
       // mehr traute, liess ihm ausgerechnet die Stimme fuer "loesch dieses
@@ -1021,6 +1025,38 @@ class ChatRepository {
         'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
         ['geheim', jsonEncode(alle.toList())]));
   }
+
+  /// EIGENE ANFRAGEN, AUF DIE EINE ABSAGE KAM (seit 22.12.2026): sie bleiben
+  /// in der Liste stehen, werden aber nicht mehr wiederholt — siehe
+  /// [RealMessengerCore._lehnteAb]. In der Datenbank, denn wiederholt wird
+  /// gerade nach einem Neustart.
+  Set<String> ruhendeAnfragen() {
+    final roh = db.meta('anfragen_ruhen');
+    if (roh == null || roh.isEmpty) return <String>{};
+    try {
+      return (jsonDecode(roh) as List).whereType<String>().toSet();
+    } catch (_) {
+      return <String>{};
+    }
+  }
+
+  void lasseAnfrageRuhen(String adresse) {
+    final alle = ruhendeAnfragen();
+    if (!alle.add(adresse)) return;
+    db.transaction((raw) => _schreibeRuhende(raw, alle));
+  }
+
+  void weckeAnfrage(String adresse) {
+    final alle = ruhendeAnfragen();
+    if (!alle.remove(adresse)) return;
+    db.transaction((raw) => _schreibeRuhende(raw, alle));
+  }
+
+  static void _schreibeRuhende(CommonDatabase raw, Set<String> alle) =>
+      raw.execute(
+          'INSERT INTO meta (key, value) VALUES (?,?) '
+          'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+          ['anfragen_ruhen', jsonEncode(alle.toList())]);
 
   /// Ersetzt den Text einer EIGENEN Nachricht — fuer [geheimeNachrichten]
   /// nach der Zustellung. Anders als [bearbeite] ohne Zaehler und Frist: das
