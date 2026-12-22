@@ -375,7 +375,8 @@ class RealMessengerCore implements MessengerCore {
   int? get geraeteZahl => _geraeteZahl;
 
   /// Der Relay hat DIESES Geraet endgueltig abgewiesen — die Adresse hat schon
-  /// [geraeteMax] Geraete (HTTP 507, Spezifikation §6).
+  /// [geraeteMax] Geraete (HTTP 507, Spezifikation §6), oder sie ist gesperrt
+  /// (seit 22.12.2026; welches von beiden, sagt [relayAbsage]).
   ///
   /// KEIN NETZFEHLER, UND DESHALB EINE EIGENE ZAHL. Der Relay hat 507 statt
   /// 429 gerade deswegen gewaehlt: "das ist keine Bremse, die nachgibt". Ohne
@@ -390,6 +391,43 @@ class RealMessengerCore implements MessengerCore {
   bool _relayKenntGeraete = false;
 
   bool get abgewiesen => _abgewiesen;
+
+  /// Warum der letzte Verbindungsversuch scheiterte, wenn der Relay es GESAGT
+  /// hat — null bei einem gewoehnlichen Netzfehler und solange alles laeuft.
+  ///
+  /// BLEIBT STEHEN, WAEHREND NEU VERSUCHT WIRD: sonst verschwaende der Hinweis
+  /// in der Chatliste bei jedem Versuch fuer eine Sekunde.
+  RelayAbsage? _absage;
+  RelayAbsage? get relayAbsage => _absage;
+
+  /// Wie lange es sich lohnt zu warten, bevor wieder geklopft wird — die Zahl
+  /// des Relays, sonst eine passende. Null: der gewoehnliche Abstand.
+  Duration? _absageWarten;
+  Duration? get relayWarten => _absageWarten;
+
+  /// Laenger wird nicht gewartet, auch wenn der Relay mehr verlangt: die Sperre
+  /// gegen zu viele neue Konten rechnet in Tagen, aber ein Handy wechselt das
+  /// Netz, und dann ginge es sofort.
+  static const Duration relayWartenHoechstens = Duration(hours: 1);
+
+  void _merkeAbsage(Object? fehler) {
+    final a = fehler is RelayException ? fehler.absage : null;
+    _absage = a;
+    // ZWEI SIND ENDGUELTIG, bis jemand etwas tut: volle Geraeteliste und
+    // Sperre. Dagegen klopft der Wecker nicht an.
+    _abgewiesen = a == RelayAbsage.geraeteVoll || a == RelayAbsage.gesperrt;
+    var w = fehler is RelayException ? fehler.warten : null;
+    w ??= switch (a) {
+      RelayAbsage.gebremst => const Duration(seconds: 10),
+      RelayAbsage.neueKonten || RelayAbsage.relayVoll => relayWartenHoechstens,
+      _ => null,
+    };
+    _absageWarten = a == null
+        ? null
+        : w != null && w > relayWartenHoechstens
+            ? relayWartenHoechstens
+            : w;
+  }
 
   // ═══════════════════════════ Geraeteliste (geraeteverwaltung.dart)
   //
@@ -737,7 +775,7 @@ class RealMessengerCore implements MessengerCore {
       throw StateError('es gibt bereits eine Identitaet');
     }
     _abmeldung = null;
-    _abgewiesen = false;
+    _merkeAbsage(null);
     final woerter = Bip39.generate();
     final entropie = Bip39.mnemonicToEntropy(woerter);
     // NUR IM BROWSER (verwaisteDatenbankMoeglich): dort kann eine
@@ -808,7 +846,7 @@ class RealMessengerCore implements MessengerCore {
     if (!Bip39.validate(words)) throw const InvalidRecoveryPhraseException();
     final entropie = Bip39.mnemonicToEntropy(words);
     _abmeldung = null;
-    _abgewiesen = false;
+    _merkeAbsage(null);
     await secretStore.write(entropie);
     _hatIdentitaet = true;
     // IM BROWSER: die liegengebliebene Datenbank gehoert zu einer ANDEREN
@@ -1169,6 +1207,7 @@ class RealMessengerCore implements MessengerCore {
     // Die Verbindung bleibt auf "getrennt" und nicht auf "Fehler": es ist
     // kein Fehler, sondern eine Entscheidung des Nutzers.
     if (_prefs.nurNahbereich) {
+      _merkeAbsage(null);
       await _raeumeVerbindungAb();
       _setzeVerbindung(ConnectionState.disconnected);
       return;
@@ -1227,6 +1266,8 @@ class RealMessengerCore implements MessengerCore {
       // soll nicht klopfen.
       if (!await _pruefeEigeneListe(relay)) {
         if (ueberholt()) return _gibAuf(relay);
+        _absage = null;
+        _absageWarten = null;
         await _raeumeVerbindungAb();
         if (_geraeteStand != ListenStand.abgemeldet) {
           _setzeVerbindung(ConnectionState.error);
@@ -1242,6 +1283,7 @@ class RealMessengerCore implements MessengerCore {
       await relay.connect();
       if (ueberholt()) return _gibAuf(relay);
 
+      _merkeAbsage(null);
       _setzeVerbindung(ConnectionState.online);
       _planeGeraeusch();
       // DIE EIGENEN GERAETE NACH JEDEM VERBINDEN, nicht nach dem
@@ -1277,8 +1319,9 @@ class RealMessengerCore implements MessengerCore {
       // dieses Geraet wirklich abgemeldet ist, entscheidet nur sie.
       if (fehler is RelayAbgemeldetFehler) unawaited(_frischeEigeneListeAuf());
       // VOR dem Zustandswechsel: an ihm haengt der Wiederverbindungszeitgeber
-      // (app_state `_planeWiederverbindung`), und der liest [abgewiesen].
-      _abgewiesen = fehler is RelayException && fehler.statusCode == 507;
+      // (app_state `_planeWiederverbindung`), und der liest [abgewiesen] und
+      // [relayWarten].
+      _merkeAbsage(fehler);
       await _raeumeVerbindungAb();
       _setzeVerbindung(ConnectionState.error);
     }
@@ -1647,7 +1690,14 @@ class RealMessengerCore implements MessengerCore {
         unawaited(_verarbeiteEingang(e));
       case RelayPreKeysLow():
         unawaited(_fuelleNachUndMelde());
-      case RelayDisconnected():
+      case RelayDisconnected(:final closeCode):
+        // MITTEN IN DER VERBINDUNG GESPERRT: das ist kein Abriss, nach dem es
+        // gleich weitergeht.
+        if (closeCode == 4423) {
+          _merkeAbsage(const RelayException('gesperrt', code: 'gesperrt'));
+          _setzeVerbindung(ConnectionState.error);
+          break;
+        }
         _setzeVerbindung(ConnectionState.disconnected);
       case RelayProtocolError():
         // Nicht toedlich. Die Verbindung steht weiter.

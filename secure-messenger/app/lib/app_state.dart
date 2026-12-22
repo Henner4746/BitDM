@@ -39,7 +39,7 @@ import 'core/lock/key_vault.dart';
 import 'core/lock/keystore_factor.dart';
 import 'core/lock/unlock_factor.dart';
 import 'core/lock/vault_store.dart';
-import 'core/net/relay_client.dart' show RelayException;
+import 'core/net/relay_client.dart' show RelayAbsage, RelayException;
 import 'core/push.dart';
 import 'core/messenger_core.dart';
 import 'core/nah/funk.dart';
@@ -190,6 +190,21 @@ class AppState extends ChangeNotifier {
     final c = core;
     return c is RealMessengerCore && c.abgewiesen;
   }
+
+  /// Was der Relay zuletzt als Grund genannt hat, wenn er dieses Geraet nicht
+  /// hereinliess — null bei einem gewoehnlichen Netzfehler.
+  RelayAbsage? get relayAbsage {
+    final c = core;
+    return c is RealMessengerCore ? c.relayAbsage : null;
+  }
+
+  /// Wann die App es von selbst wieder versucht; null, wenn gleich oder gar
+  /// nicht. Nur fuer die Anzeige.
+  DateTime? get naechsterVersuch => _naechsterVersuch;
+  DateTime? _naechsterVersuch;
+
+  /// "Noch einmal versuchen" auf dem Hinweis dazu.
+  Future<void> verbindeJetzt() => _versucheVerbindung();
 
   // ═══════════════════════════════ Geraeteliste (docs/GERAETEABMELDUNG.md)
   //
@@ -1458,6 +1473,7 @@ class AppState extends ChangeNotifier {
   Future<void> _versucheVerbindung() async {
     _wiederverbindung?.cancel();
     _wiederverbindung = null;
+    _naechsterVersuch = null;
     if (!hatIdentitaet || !_leitungGewollt) return;
     await core.connect();
   }
@@ -1488,7 +1504,14 @@ class AppState extends ChangeNotifier {
         milliseconds: _zufall.nextInt(gedeckelt.inMilliseconds ~/ 2 + 1));
     _fehlversuche++;
 
-    _wiederverbindung = Timer(gedeckelt + streuung, () {
+    // NICHT FRUEHER, ALS DER RELAY BITTET (Retry-After). Wer nach "zu viele
+    // Anfragen" jede Sekunde wiederkommt, haelt die Bremse selbst zu.
+    final bitte = _echt?.relayWarten;
+    final abstand =
+        (bitte != null && bitte > gedeckelt ? bitte : gedeckelt) + streuung;
+    if (bitte != null) _naechsterVersuch = DateTime.now().add(abstand);
+
+    _wiederverbindung = Timer(abstand, () {
       _wiederverbindung = null;
       unawaited(_versucheVerbindung());
     });

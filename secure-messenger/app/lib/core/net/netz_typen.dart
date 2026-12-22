@@ -31,6 +31,19 @@ class NetzNichtErreichbar implements Exception {
   String toString() => 'NetzNichtErreichbar: $grund';
 }
 
+/// Der Server war da, hat die WebSocket aber mit einem HTTP-Status abgelehnt
+/// (nginx-Bremse, Relay startet neu). Nur auf dem Geraet zu erfahren — der
+/// Browser verschweigt auch das.
+class WsAbgelehnt implements Exception {
+  const WsAbgelehnt(this.status, this.grund);
+
+  final int status;
+  final String grund;
+
+  @override
+  String toString() => grund;
+}
+
 /// Eine offene WebSocket-Verbindung.
 ///
 /// So schmal wie das, was RelayClient von dart:io-WebSocket tatsaechlich
