@@ -12,6 +12,21 @@
 part of '../home.dart';
 
 extension _SicherungAblauf on _HomeState {
+  /// Sagt, was herauskam. EINE MELDUNG ERSETZT DIE VORIGE: sonst stand nach
+  /// einem geglueckten zweiten Versuch noch "nicht gespeichert" da, und das
+  /// "Gespeichert" kam erst, wenn der alte Satz abgelaufen war.
+  void _sicherungMelden(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Der rote Satz unter den Knoepfen gilt dem VORIGEN Versuch.
+  void _vergissSicherungsfehler() {
+    if (st.letzterFehler == 'sicherungPasstNicht') st.vergissFehler();
+  }
+
   /// Fragt "mit oder ohne Dateien", erstellt die Sicherung und sagt, wo sie
   /// liegt — oder dass es nicht ging.
   Future<void> _sicherungErstellen() async {
@@ -30,6 +45,7 @@ extension _SicherungAblauf on _HomeState {
       ),
     );
     if (mit == null) return;
+    _vergissSicherungsfehler();
     // EIN FEHLER WIRD GESAGT. Bis 22.11.2026 flog er hier still hinaus: der
     // Dialog war zu, eine Datei gab es nicht, und niemand erfuhr warum
     // (QA-Bericht vom 18.11.2026, T1-BAK-001).
@@ -37,35 +53,31 @@ extension _SicherungAblauf on _HomeState {
     try {
       wo = await st.sichere(mitDateien: mit);
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            SnackBar(content: Text(t('backupFailed'))));
-      }
+      _sicherungMelden(t('backupFailed'));
       return;
     }
-    if (wo != null && mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text('${t('backupSaved')} $wo')));
-    }
+    if (wo != null) _sicherungMelden('${t('backupSaved')} $wo');
   }
 
   /// Laesst eine Sicherung waehlen und spielt sie ein. Passt sie nicht zu
   /// diesen Woertern, steht das unter dem Knopf (`sicherungPasstNicht`);
   /// jeder andere Fehler kommt als Meldung, statt still zu verschwinden.
   Future<void> _sicherungEinspielen() async {
+    _vergissSicherungsfehler();
     final int? n;
     try {
       n = await st.spieleSicherungEin();
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            SnackBar(content: Text(t('sicherung.einspielenFehler'))));
-      }
+      _sicherungMelden(t('sicherung.einspielenFehler'));
       return;
     }
-    if (n != null && mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text('${t('backupRestored')} $n')));
+    if (n == null) return;
+    _sicherungMelden('${t('backupRestored')} $n');
+    // JETZT SIND WIEDER LEUTE DA, DIE SCHREIBEN KOENNEN. Auf dem neuen Geraet
+    // darf BitDM noch nicht melden, und gefragt wurde sonst erst bei der
+    // naechsten eigenen Anfrage — also nach einem Umzug womoeglich nie.
+    if (st.aktiveKontakte.any((k) => !st.istNotizen(k.id)) || st.gruppen.isNotEmpty) {
+      await _frageHinweise('Umzug');
     }
   }
 

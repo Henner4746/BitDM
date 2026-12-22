@@ -308,19 +308,27 @@ class Dateien {
   /// WIRFT, WENN DAS SCHREIBEN SCHEITERT (seit 22.12.2026). Vorher kam null
   /// zurueck, dasselbe wie bei "abgebrochen" — bei vollem Geraet sah es aus,
   /// als waere nichts gewesen.
+  ///
+  /// UND NUR, WAS GANZ ANGEKOMMEN IST, GILT ALS GESPEICHERT: beide Wege lesen
+  /// die Datei danach noch einmal und vergleichen sie mit der Quelle
+  /// (DateiKanal.kt, schreibeGeprueft; hier [_kopiereGeprueft]). Eine
+  /// abgeschnittene Sicherung faellt sonst erst auf, wenn man sie braucht.
+  ///
+  /// Rueckgabe: unter Android der Name, den die Datei wirklich bekam, am
+  /// Rechner der Pfad.
   static Future<String?> speichere(String quelle, String name,
       {bool vonAussen = false}) async {
     try {
-      final ok = await _kanal
-          .invokeMethod<bool>('speichern', {'pfad': quelle, 'name': name});
-      return ok == true ? name : null;
+      final a = await _kanal
+          .invokeMethod<String>('speichern', {'pfad': quelle, 'name': name});
+      return a == null || a.isNotEmpty ? a : name;
     } on MissingPluginException {
       return _speichereAmPc(quelle, name, vonAussen: vonAussen);
     } on PlatformException catch (e) {
-      if (e.code == 'speichern') {
-        throw FileSystemException('Speichern gescheitert: ${e.message}');
-      }
-      return null;
+      // "laeuft": es ist schon ein Dialog offen, der antwortet selbst. Alles
+      // andere (voll, kein Dateiwaehler) ist ein Fehler und wird gesagt.
+      if (e.code == 'laeuft') return null;
+      throw FileSystemException('Speichern gescheitert: ${e.message}');
     }
   }
 
@@ -344,22 +352,68 @@ class Dateien {
       ]);
       ziel = await freierName(ordner, name);
     }
+    // SOLL EINE VORHANDENE DATEI ERSETZT WERDEN, entsteht die neue daneben und
+    // nimmt erst ganz fertig ihren Platz ein. Sonst waere bei vollem
+    // Datentraeger beides weg: die alte Sicherung und die neue.
     final gabEsSchon = await File(ziel).exists();
+    final neu = gabEsSchon ? '$ziel.bitdm-neu' : ziel;
     try {
-      await File(quelle).copy(ziel);
+      await _kopiereGeprueft(File(quelle), File(neu));
+      if (gabEsSchon) await File(neu).rename(ziel);
     } catch (_) {
-      // Halb kopiert ist nicht gespeichert. EINE DATEI, DIE SCHON DA WAR,
-      // bleibt aber liegen: ist sie nur gesperrt, hat das Kopieren sie nicht
-      // angefasst.
-      if (!gabEsSchon) {
-        try {
-          await File(ziel).delete();
-        } catch (_) {}
-      }
+      // Halb kopiert ist nicht gespeichert.
+      try {
+        await File(neu).delete();
+      } catch (_) {}
       rethrow;
     }
     if (vonAussen && Platform.isWindows) await _markiereAlsFremd(ziel);
     return ziel;
+  }
+
+  /// Das reine Kopieren. Austauschbar, damit ein Test eine Platte nachstellen
+  /// kann, die weniger behaelt, als sie sagt.
+  @visibleForTesting
+  static Future<void> Function(File quelle, File ziel) kopierer =
+      (quelle, ziel) async => quelle.copy(ziel.path);
+
+  /// Kopiert und kommt nur zurueck, wenn [ziel] danach dasselbe enthaelt.
+  static Future<void> _kopiereGeprueft(File quelle, File ziel) async {
+    await kopierer(quelle, ziel);
+    // AUF DIE PLATTE, nicht nur in den Puffer des Systems: erst dabei faellt
+    // auf, dass ein Stick voll oder schon abgezogen ist.
+    final auf = await ziel.open(mode: FileMode.append);
+    try {
+      await auf.flush();
+    } finally {
+      await auf.close();
+    }
+    if (!await _gleich(quelle, ziel)) {
+      throw FileSystemException('unvollstaendig gespeichert', ziel.path);
+    }
+  }
+
+  static Future<bool> _gleich(File a, File b) async {
+    if (await a.length() != await b.length()) return false;
+    final vonA = await a.open();
+    try {
+      final vonB = await b.open();
+      try {
+        while (true) {
+          final x = await vonA.read(1 << 20);
+          final y = await vonB.read(1 << 20);
+          if (x.length != y.length) return false;
+          if (x.isEmpty) return true;
+          for (var i = 0; i < x.length; i++) {
+            if (x[i] != y[i]) return false;
+          }
+        }
+      } finally {
+        await vonB.close();
+      }
+    } finally {
+      await vonA.close();
+    }
   }
 
   /// Ein Pfad in [ordner], an dem noch nichts liegt: "foto.jpg", sonst

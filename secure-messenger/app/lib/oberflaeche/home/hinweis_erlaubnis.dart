@@ -29,8 +29,9 @@ extension _HinweisErlaubnis on _HomeState {
     unawaited(st.setzeEinstellungen(st.einstellungen.copyWith(hinweisStand: stand)));
   }
 
-  /// Fragt EINMAL nach der Erlaubnis. [anlass]: 'Anfrage', 'Einladung' oder
-  /// 'Annahme' — daraus wird der Satz, der sagt, wofuer.
+  /// Fragt EINMAL nach der Erlaubnis. [anlass]: 'Anfrage', 'Einladung',
+  /// 'Annahme' oder 'Umzug' (eine Sicherung ist eingespielt) — daraus wird der
+  /// Satz, der sagt, wofuer.
   ///
   /// ERST DIE EIGENE FRAGE, DANN DIE VON ANDROID: ein Nein dort gilt nach dem
   /// zweiten Mal fuer immer. Ein Nein hier laesst sich zuruecknehmen.
