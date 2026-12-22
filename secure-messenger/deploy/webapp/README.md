@@ -7,10 +7,18 @@ Einstellungen nicht nur dort liegen.
 
     cd app
     flutter build web --release --base-href /app/ --no-web-resources-cdn
+    bash tool/schrift/web_schriften.sh build/web/fontfallback
     tar -C build/web -czf ../releases/bitdm-web-1.8.0.tar.gz .
 
 `--no-web-resources-cdn` ist Pflicht: ohne lädt Flutter CanvasKit von
 gstatic.com, und die CSP unten verbietet das (zu Recht).
+
+`web_schriften.sh` legt die Schriften dazu, die nicht im Repo liegen
+(Chinesisch, Japanisch, Koreanisch, seltene; 18 MB, geprüft gegen
+`fontfallback/SHA256SUMS`). Ohne diesen Schritt bleiben solche Nachrichten
+Kästchen, und der Browser fragt die Dateien in einer Schleife an. Das Archiv
+wird dadurch rund 38 statt 16 MB groß; der Browser lädt davon nur, was gerade
+gebraucht wird (`app/web/fontfallback/README.md`).
 
 ### Seit 2.0.0: libsignal als WASM
 
@@ -46,6 +54,7 @@ Relay mit Kyber-Pflicht, Anfrage, Annahme, Nachricht und Antwort.
     curl -fsSLO https://github.com/Henner4746/BitDM/releases/download/v1.8.0/bitdm-web-1.8.0.tar.gz
     echo "eefb8e6a61edb4a1294d7c4e9dcce027f9804b35a2c35461d55372523397c7d0  bitdm-web-1.8.0.tar.gz" | sha256sum -c
     rm -rf app.neu && mkdir app.neu && tar -C app.neu -xzf bitdm-web-1.8.0.tar.gz
+    (cd app.neu/fontfallback && sha256sum -c --quiet SHA256SUMS)   # muss still bleiben, sonst nicht weiter
     rm -rf app.alt && { [ -d app ] && mv app app.alt; true; } && mv app.neu app
 
 `website/app/` steht in `.gitignore` — der Bau gehört nicht ins Repo.
@@ -75,7 +84,27 @@ location ^~ /app/ {
     add_header Cache-Control "no-cache" always;
     try_files $uri $uri/ /app/index.html;
 }
+
+# Schriften zum Nachladen (Emoji, andere Alphabete). Fassung und Kennung
+# stehen im Pfad, der Inhalt aendert sich nie: ein Jahr behalten, sonst fragt
+# jede Sitzung jede Datei neu nach. Cache-Control hier OHNE `always`, damit
+# sich niemand eine 404 ein Jahr lang merkt. Und bei einer fehlenden Datei
+# eine ehrliche 404 statt der index.html.
+location ^~ /app/fontfallback/ {
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    types { font/woff2 woff2; }
+    default_type text/plain;
+    try_files $uri =404;
+}
 ```
+
+Der zweite Block ist im Dezember 2026 dazugekommen (vorher gab es im Browser keine
+Emoji). Ohne ihn geht es auch, dann aber mit einer Nachfrage je
+Datei und Sitzung. Nachprüfen:
+
+    curl -sI https://bitdm.net/app/fontfallback/notosanshebrew/<…>.woff2   # 200, font/woff2, immutable
+    curl -sI https://bitdm.net/app/fontfallback/gibtesnicht.woff2          # 404, kein Cache-Control
 
 Das `no-cache` kam erst nach dem ersten Ausliefern dazu (25.09.2026). Was
 Cloudflare vorher schon zwischengespeichert hatte, bleibt bis zum Ablauf dort
