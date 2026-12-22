@@ -158,6 +158,24 @@ void main() {
     await tippe(tester, find.text('OPEN WITH THE 12 WORDS'));
   }
 
+  // Nachttest r10 vom 22.12.2026: der Erklaertext fuellte den ganzen Schirm.
+  testWidgets('KLEIN MIT GROSSER SCHRIFT: das Passwortfeld ist ohne Wischen da',
+      (tester) async {
+    await gesperrtMitPasswort(tester,
+        groesse: const Size(360, 640), schrift: 2, sprache: 'de');
+    expect(tester.getRect(feld).bottom, lessThan(640));
+    final satz = find.byKey(const ValueKey('sperre-erklaerung'));
+    expect(satz, findsOneWidget);
+    expect(tester.getRect(satz).top, greaterThan(tester.getRect(feld).bottom));
+  });
+
+  testWidgets('NORMAL steht der Satz weiter ueber dem Feld', (tester) async {
+    await gesperrtMitPasswort(tester, groesse: const Size(400, 800));
+    expect(
+        tester.getRect(find.byKey(const ValueKey('sperre-erklaerung'))).bottom,
+        lessThan(tester.getRect(feld).top));
+  });
+
   // Nachttest r4 vom 22.12.2026: es blieb stehen, mit dem Auge sogar lesbar.
   testWidgets('WEGGELEGT: EIN HALBES PASSWORT IST DANACH WEG', (tester) async {
     await gesperrtMitPasswort(tester);

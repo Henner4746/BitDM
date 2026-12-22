@@ -2644,9 +2644,15 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     await _ladeKontakteNeu();
     final vorher = ungelesen.isNotEmpty;
     await _ladeUngelesen();
+    if (gesperrt) return;
     // DORT GELESEN, HIER ERLEDIGT: ist nichts mehr ungelesen, soll auch kein
-    // Hinweis auf neue Nachrichten mehr stehen.
-    if (vorher && ungelesen.isEmpty && !gesperrt) {
+    // Hinweis auf neue Nachrichten mehr stehen. Ebenso, wenn nur noch Altes
+    // ungelesen ist, das die Meldung gar nicht meint.
+    final erledigt = _gemeldeteChats.isNotEmpty &&
+        !_gemeldeteChats.any(ungelesen.containsKey);
+    if ((vorher && ungelesen.isEmpty) || erledigt) {
+      _ungelesen = 0;
+      _gemeldeteChats.clear();
       unawaited(Benachrichtigungen.instanz.raeumeAuf());
     }
   }

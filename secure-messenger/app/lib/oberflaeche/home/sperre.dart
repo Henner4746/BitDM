@@ -144,16 +144,23 @@ extension _Sperre on _HomeState {
       );
     }
 
+    // KLEINES TELEFON MIT GROSSER SCHRIFT: der Satz zur Sperre fuellte den
+    // ganzen Schirm, und zum Passwortfeld musste man bei jedem Entsperren erst
+    // hinunterwischen (r10, 22.12.2026). Dort steht er deshalb UNTER dem Feld.
+    final sicht = MediaQuery.of(context);
+    final eng = sicht.size.height / sicht.textScaler.scale(1) < 480;
+    final erklaerung = Text(t("lockedSub"),
+        key: const ValueKey('sperre-erklaerung'),
+        style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6));
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(28, 28, 28, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 40),
+          SizedBox(height: eng ? 0 : 40),
           h2(t("locked")),
-          const SizedBox(height: 8),
-          Text(t("lockedSub"),
-              style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
+          if (!eng) ...[const SizedBox(height: 8), erklaerung],
           // AM RECHNER bleibt das Fenster oft stundenlang so stehen, und
           // nichts verriet, dass solange nichts ankommt.
           if (_imFenster) ...[
@@ -221,6 +228,7 @@ extension _Sperre on _HomeState {
                 padding: const EdgeInsets.all(13),
                 weight: FontWeight.w400),
           ),
+          if (eng) ...[const SizedBox(height: 18), erklaerung],
         ],
       ),
     );

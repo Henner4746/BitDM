@@ -1148,7 +1148,13 @@ extension _Identitaet on _HomeState {
               key: const ValueKey('probe-dialog'),
               backgroundColor: p.surf,
               title: Text(t('einstieg.probeTitel'), style: doto(size: 17, color: p.ink)),
-              content: SizedBox(width: 340, child: SingleChildScrollView(child: inhalt)),
+              // JEDER STAND FAENGT OBEN AN. Mit derselben Rollstellung stand
+              // nach einer falschen Antwort Wort 11 oben, und der Kasten mit
+              // "Wort 7 stimmt nicht" lag darueber (r9, 22.12.2026).
+              content: SizedBox(
+                  width: 340,
+                  child: SingleChildScrollView(
+                      key: ValueKey('probe-stand-$stand'), child: inhalt)),
               actions: [
                 if (stand == 'probe') ...[
                   TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
