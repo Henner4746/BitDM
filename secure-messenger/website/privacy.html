@@ -336,7 +336,8 @@ footer a{color:var(--muted)}
     <dl class="plate">
       <!-- FRISTEN AM CODE, nicht aus dem Kopf (server/relay_server.py):
            QUEUE_TTL 14 Tage, GERAET_TTL 30 Tage, NIE_VERBUNDEN_TTL 48 Stunden,
-           BEITRITT_TTL 10 Minuten, BLOB_FENSTER 25 Stunden. Fuer die Tabelle
+           BEITRITT_TTL 10 Minuten (geloescht wird stuendlich, janitor),
+           BLOB_FENSTER 25 Stunden. Fuer die Tabelle
            geraetelisten gibt es dort keinen Loeschbefehl. Anhaenge:
            blob_kehrmaschine.py, 14 Tage; die App wirft geholte Stuecke seit
            1.8.1 NICHT mehr sofort weg (real_messenger_core.dart,
@@ -369,8 +370,8 @@ footer a{color:var(--muted)}
       </div>
       <div class="plate-row">
         <dt><span class="de">Weiteres Gerät</span><span class="en">Adding a device</span></dt>
-        <dd><span class="de">Meldest du ein weiteres Gerät an, liegt die Anfrage höchstens 10 Minuten auf dem Server.</span>
-            <span class="en">When you add another device, the request stays on the server for at most 10 minutes.</span></dd>
+        <dd><span class="de">Meldest du ein weiteres Gerät an, gilt die Anfrage 10 Minuten. Spätestens eine Stunde danach ist sie vom Server gelöscht.</span>
+            <span class="en">When you add another device, the request is valid for 10 minutes. It's deleted from the server within an hour after that.</span></dd>
       </div>
       <div class="plate-row">
         <dt><span class="de">Anhänge</span><span class="en">Attachments</span></dt>
@@ -462,19 +463,28 @@ footer a{color:var(--muted)}
       script of its own that reads the ID from the link and shows it. It sends
       nothing, and the part of the link after the <code>#</code>, where the ID
       is, never reaches our server.</p>
-    <!-- main.dart: im Browser InMemorySecretStore; sqlite_zugang.dart: dauerhaft
-         nur mit App-Passwort. -->
-    <p class="de">BitDM im Browser (<code>bitdm.net/app</code>) legt deine ID und
-      deine Nachrichten im Speicher des Browsers auf deinem Gerät ab, wenn du ein
-      App-Passwort festlegst. Ohne App-Passwort gibt es beides nur, solange der
-      Tab offen ist; nach dem Neuladen oder Schließen ist es weg. Die
-      Dateien der App kommen von dieser Website, also über Cloudflare. Deine
+    <!-- main.dart: im Browser InMemorySecretStore. Weg ist nach dem Neuladen nur
+         der Schluessel; die verschluesselte Datenbank bleibt in IndexedDB
+         (sqlite_zugang_web.dart, verwaisteDatenbankMoeglich) und geht mit den
+         zwoelf Woertern wieder auf. -->
+    <p class="de">BitDM im Browser (<code>bitdm.net/app</code>) speichert deine
+      Nachrichten verschlüsselt im Browser auf deinem Gerät. Mit einem
+      App-Passwort kommst du nach dem Neuladen wieder hinein. Ohne App-Passwort
+      gibt es den Schlüssel nur, solange der Tab offen ist: Danach liegen die
+      Daten weiter verschlüsselt im Browser, und nur deine zwölf Wörter öffnen
+      sie wieder. Gelöscht werden sie, wenn du dort eine neue Identität
+      erstellst, den Panik-Modus auslöst oder die Websitedaten von bitdm.net
+      löschst. Safari kann sie nach einer Woche ohne Besuch von selbst löschen.
+      Die Dateien der App kommen von dieser Website, also über Cloudflare. Deine
       Nachrichten gehen direkt zum Relay, nicht über Cloudflare.</p>
-    <p class="en">BitDM in the browser (<code>bitdm.net/app</code>) keeps your ID
-      and your messages in the browser's storage on your device if you set an app
-      password. Without one, both exist only while the tab is open and are gone
-      once you reload or close it. The app's files
-      come from this website, so through Cloudflare. Your messages go straight
+    <p class="en">BitDM in the browser (<code>bitdm.net/app</code>) stores your
+      messages encrypted in the browser on your device. With an app password you
+      get back in after a reload. Without one, the key exists only while the tab
+      is open: after that the data stays in the browser, still encrypted, and
+      only your twelve words open it again. It's deleted when you create a
+      new identity there, trigger panic mode or delete the site data of
+      bitdm.net. Safari may delete it by itself after a week without a visit.
+      The app's files come from this website, so through Cloudflare. Your messages go straight
       to the relay, not through Cloudflare.</p>
   </section>
 
