@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/gestures.dart' show GestureBinding, PointerScrollEvent;
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/widgets.dart' as flutter show ConnectionState;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import '../app_state.dart';
 import '../core/messenger_core.dart';
@@ -116,6 +117,7 @@ part 'home/gruppen_hinweise.dart';
 part 'home/unterhaltung.dart';
 part 'home/nachricht.dart';
 part 'home/haken.dart';
+part 'home/vorlesen.dart';
 part 'home/verlauf_teile.dart';
 part 'home/restzeit.dart';
 part 'home/geplant.dart';

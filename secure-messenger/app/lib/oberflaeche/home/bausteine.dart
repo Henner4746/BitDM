@@ -137,12 +137,24 @@ extension _Bausteine on _HomeState {
         );
 
   // ---- small UI atoms ----
-  Widget h2(String s, {double size = 26}) =>
-      Text(s.toUpperCase(), style: doto(size: size, weight: FontWeight.w700, color: p.ink, spacing: 0.4, height: 1.1));
+  //
+  // DIE UEBERSCHRIFTEN SIND FUER DIE VORLESEFUNKTION WELCHE (`header`): damit
+  // springt man von Abschnitt zu Abschnitt, statt durch acht Bildschirme
+  // Einstellungen zu wischen. Vorgelesen in gewoehnlicher Schreibweise, ein
+  // Wort in Grossbuchstaben buchstabiert manche Stimme.
+  Widget h2(String s, {double size = 26}) => Semantics(
+        container: true,
+        header: true,
+        child: Text(s.toUpperCase(), semanticsLabel: s, style: doto(size: size, weight: FontWeight.w700, color: p.ink, spacing: 0.4, height: 1.1)),
+      );
 
   Widget label6(String s) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text(s.toUpperCase(), style: mono(size: 10, color: p.dim, spacing: 1.8)),
+        child: Semantics(
+          container: true,
+          header: true,
+          child: Text(s.toUpperCase(), semanticsLabel: s, style: mono(size: 10, color: p.dim, spacing: 1.8)),
+        ),
       );
 
   /// [onTap] darf null sein: dann ist der Knopf sichtbar, aber nicht bedienbar
@@ -531,18 +543,40 @@ extension _Bausteine on _HomeState {
   /// HOECHSTENS SO BREIT WIE EINE FENSTERSPALTE. Am Rechner gingen die Blaetter
   /// sonst ueber das ganze Fenster: 1900 Pixel lange Zeilen und ein Knopf von
   /// Rand zu Rand. Am hochkant gehaltenen Telefon aendert sich nichts.
-  Widget scrim(Widget child, {Alignment align = Alignment.bottomCenter, VoidCallback? onTapOutside}) {
+  ///
+  /// WAS VERDECKT IST, WIRD NICHT MEHR VORGELESEN. Diese Blaetter sind keine
+  /// eigene Seite im Navigator, sondern liegen nur obenauf. Bis 22.12.2026
+  /// ging TalkBack deshalb erst durch den ganzen verdeckten Chat, und bei
+  /// "Alles löschen?" hoerte man die Warnung gar nicht (Nachttest t12, Fund 1).
+  /// `BlockSemantics` nimmt alles davor Gezeichnete heraus, und der Bereich
+  /// (`scopesRoute`) sagt [titel] an und holt die Vorlesefunktion hinein, wie
+  /// bei einem Dialog von Flutter.
+  ///
+  /// Das Danebentippen steht nicht im Vorlesebaum: es waere ein namenloser
+  /// Halt ueber den ganzen Bildschirm. Jedes Blatt hat unten seinen Knopf, und
+  /// die Zurueck-Geste schliesst es auch.
+  Widget scrim(Widget child, {required String titel, Alignment align = Alignment.bottomCenter, VoidCallback? onTapOutside}) {
     return Positioned.fill(
-      child: GestureDetector(
-        onTap: onTapOutside,
-        child: Container(
-          color: p.scrim,
-          alignment: align,
+      child: BlockSemantics(
+        child: Semantics(
+          scopesRoute: true,
+          namesRoute: true,
+          explicitChildNodes: true,
+          label: titel,
           child: GestureDetector(
-              onTap: () {},
-              child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: _fensterspalte),
-                  child: child)),
+            excludeFromSemantics: true,
+            onTap: onTapOutside,
+            child: Container(
+              color: p.scrim,
+              alignment: align,
+              child: GestureDetector(
+                  excludeFromSemantics: true,
+                  onTap: () {},
+                  child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: _fensterspalte),
+                      child: child)),
+            ),
+          ),
         ),
       ),
     );
@@ -591,11 +625,12 @@ extension _Bausteine on _HomeState {
 
   Widget kvRow(String k, String v, {bool mono2 = false}) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        // Name und Wert sind EIN Halt.
+        child: Semantics(container: true, child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Flexible(child: Text(k, style: mono(size: 12, color: p.muted))),
           const SizedBox(width: 16),
           Text(v, style: mono2 ? doto(size: 12, weight: FontWeight.w600, color: p.ink, spacing: 0.8) : TextStyle(fontSize: 12, color: p.ink)),
-        ]),
+        ])),
       );
 
   /// Ein Textfeld im Stil der App, fuer Geheimnisse — mit Auge zum Anzeigen

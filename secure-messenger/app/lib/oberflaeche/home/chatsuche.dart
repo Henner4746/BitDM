@@ -35,7 +35,8 @@ extension _Chatsuche on _HomeState {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-              child: TextField(
+              // EIN EIGENER HALT, nicht Teil der Seite (Nachttest t12).
+              child: Semantics(container: true, child: TextField(
                 key: const ValueKey('suchfeld'),
                 focusNode: _suchFokus,
                 controller: suchCtl,
@@ -45,7 +46,7 @@ extension _Chatsuche on _HomeState {
                 cursorColor: p.accent,
                 decoration: InputDecoration.collapsed(
                     hintText: t('search'), hintStyle: mono(size: 13, color: p.dim)),
-              ),
+              )),
             ),
           ),
           if (st.suchText.isNotEmpty)
@@ -116,7 +117,7 @@ extension _Chatsuche on _HomeState {
 
   Widget _trefferTitel(String text) => Padding(
         padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
-        child: Semantics(header: true, child: label6(text)),
+        child: label6(text),
       );
 
   /// Oeffnet die Unterhaltung einer gefundenen Nachricht, bei der Nachricht.
@@ -130,7 +131,7 @@ extension _Chatsuche on _HomeState {
   Widget nachrichtTreffer(Message m) => InkWell(
         key: ValueKey('treffer-${m.chatId}-${m.id}'),
         onTap: () => unawaited(_oeffneTreffer(m)),
-        child: Padding(
+        child: Semantics(button: true, child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
           child: Row(children: [
             // WIE IN DER CHATLISTE: eine Gruppe mit Namen und Mitgliederzahl,
@@ -163,6 +164,6 @@ extension _Chatsuche on _HomeState {
             Text(listenZeit(m.timestamp, jetzt: DateTime.now(), t: t),
                 style: mono(size: 10.5, color: p.dim)),
           ]),
-        ),
+        )),
       );
 }

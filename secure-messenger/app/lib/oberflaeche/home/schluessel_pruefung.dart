@@ -95,6 +95,7 @@ extension _SchluesselPruefung on _HomeState {
                   key: const ValueKey('pruef-qr'),
                   vordergrund: Colors.black,
                   hintergrund: Colors.white,
+                  ansage: t('n_vorlesen.qrPruefnummer'),
                   kante: 200),
             ),
           ),

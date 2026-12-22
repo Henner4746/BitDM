@@ -117,7 +117,12 @@ extension _Tastatur on _HomeState {
     //
     // Sonst aendert hier nichts seine Form: der Zweig oben haengt an
     // [_imFenster], und das ist die Plattform, keine Regung des Zustands.
-    Widget baum = Focus(focusNode: _tastenFokus, child: kind);
+    //
+    // NICHT IM VORLESEBAUM: der Knoten liegt um die ganze Seite und nahm fuer
+    // Bildschirmleser alles auf, was keinen eigenen hat. Ueberschriften und
+    // Texte waren dann ein einziger Halt in Fenstergroesse. Fuer den aeusseren
+    // Fokus darunter gilt dasselbe.
+    Widget baum = Focus(focusNode: _tastenFokus, includeSemantics: false, child: kind);
     baum = Actions(
       actions: haupt == null
           ? const <Type, Action<Intent>>{}
@@ -133,6 +138,7 @@ extension _Tastatur on _HomeState {
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
+      includeSemantics: false,
       onKeyEvent: _kuerzelTaste,
       child: CallbackShortcuts(
         bindings: {

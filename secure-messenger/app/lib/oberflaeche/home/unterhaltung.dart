@@ -560,7 +560,7 @@ extension _Unterhaltung on _HomeState {
             const SizedBox(width: 11),
           ],
           Expanded(
-            child: GestureDetector(
+            child: Semantics(container: true, button: !st.istNotizen(cid), child: GestureDetector(
               // AUCH DIE LEERE FLAECHE NEBEN DEM NAMEN. Ohne das zaehlten nur
               // Bild und Buchstaben, und ein Tipp daneben tat nichts (T07).
               behavior: HitTestBehavior.opaque,
@@ -611,7 +611,7 @@ extension _Unterhaltung on _HomeState {
                   ]),
                 ),
               ]),
-            ),
+            )),
           ),
           // GEPRUEFT steht dort, wo man auf das Gegenueber schaut, nicht nur
           // im Blatt dahinter (schluessel_pruefung.dart).
@@ -847,6 +847,7 @@ extension _Unterhaltung on _HomeState {
           // eine halbe Nachricht.
           if (st.spracheMoeglich && _bearbeitungsZiel == null) ...[
             Semantics(
+              container: true,
               button: true,
               label: t('voice'),
               child: GestureDetector(
@@ -888,7 +889,7 @@ extension _Unterhaltung on _HomeState {
               //
               // "manual", nicht der Standard: der Hinweis erscheint am Telefon
               // sonst auf langen Druck — und genau der plant.
-              return Tooltip(
+              return _knopfAnsage(t('send'), true, Tooltip(
                 message: _imFenster
                     ? t('chat_bedienung.planen_pc')
                     : t('chat_bedienung.planen_halten'),
@@ -921,12 +922,12 @@ extension _Unterhaltung on _HomeState {
                       color: bereit ? p.accent : p.surf2,
                       borderRadius: BorderRadius.circular(Masse.eingabeRund),
                       border: Border.all(color: bereit ? p.accent : p.line)),
-                  child: Text(t('send').toUpperCase(),
+                  child: ExcludeSemantics(child: Text(t('send').toUpperCase(),
                       style: mono(size: 11.5, weight: FontWeight.w600,
-                          color: bereit ? p.onAcc : p.muted, spacing: 1.2)),
+                          color: bereit ? p.onAcc : p.muted, spacing: 1.2))),
                 ),
               ))),
-              );
+              ));
             },
           ),
           ],

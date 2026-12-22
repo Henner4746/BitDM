@@ -319,6 +319,11 @@ extension _Nahbereich on _HomeState {
                 SizedBox(
                   width: 28,
                   child: Text(zeichen(sch.befund),
+                      // "Mittelpunkt" und "Strich" sagen niemandem etwas.
+                      semanticsLabel: switch (sch.befund) {
+                        Befund.hinweis || Befund.uebersprungen => '',
+                        _ => null,
+                      },
                       style: mono(
                           size: 11,
                           weight: FontWeight.w600,

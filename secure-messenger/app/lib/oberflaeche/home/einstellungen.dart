@@ -621,6 +621,7 @@ extension _Einstellungen on _HomeState {
   /// nur den eigenen Push-Server annimmt.
   Widget pushHilfeModal() {
     return scrim(
+      titel: t('pushGuideTitle'),
       onTapOutside: () => setState(() => enroll = null),
       sheetCard(children: [
         Center(

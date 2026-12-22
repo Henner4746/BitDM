@@ -367,7 +367,8 @@ extension _Chatliste on _HomeState {
         ),
       ConnectionState.disconnected => (p.dim, t('connOffline'), false),
     };
-    return Row(mainAxisSize: MainAxisSize.min, children: [
+    // Ein eigener Halt, in gewoehnlicher Schreibweise (n_vorlesen).
+    return Semantics(container: true, label: text, child: ExcludeSemantics(child: Row(mainAxisSize: MainAxisSize.min, children: [
       AtmenderPunkt(farbe: farbe, aktiv: aktiv, groesse: 7),
       const SizedBox(width: 6),
       // Kuerzen statt ueberlaufen, wenn die Kopfzeile eng wird (siehe dort):
@@ -381,7 +382,7 @@ extension _Chatliste on _HomeState {
               maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
       ),
-    ]);
+    ])));
   }
 
   /// Was das '+' in der Kopfzeile tut. Als Methode, weil [_Bedienbar] die
@@ -610,7 +611,7 @@ extension _Chatliste on _HomeState {
               },
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(22, 12, 22, 8),
-                child: Text('+ ${t('notes')}', style: mono(size: 12, color: p.accLight)),
+                child: _plusText(t('notes')),
               ),
             ),
           // Das Archiv ist ein Eintrag am Ende der Liste, wie bei Signal —
@@ -620,7 +621,7 @@ extension _Chatliste on _HomeState {
               onTap: _legeGruppeAnDialog,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(22, 12, 22, 8),
-                child: Text('+ ${t('groupCreate')}', style: mono(size: 12, color: p.accLight)),
+                child: _plusText(t('groupCreate')),
               ),
             ),
           if (!_zeigeArchiv && st.meineAdresse.isNotEmpty)
@@ -629,7 +630,7 @@ extension _Chatliste on _HomeState {
               onTap: _legeVerteilerAnDialog,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(22, 4, 22, 8),
-                child: Text('+ ${t('listCreate')}', style: mono(size: 12, color: p.accLight)),
+                child: _plusText(t('listCreate')),
               ),
             ),
           if (!_zeigeArchiv && _imArchiv > 0)
