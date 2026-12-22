@@ -4,6 +4,8 @@
 
 #include <flutter/standard_method_codec.h>
 
+#include "einzelstart.h"
+#include "fenster_platz.h"
 #include "flutter/generated_plugin_registrant.h"
 
 // Aeltere Windows-SDKs kennen den Wert noch nicht (winuser.h, ab 10.0.19041).
@@ -20,6 +22,9 @@ bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
     return false;
   }
+
+  // Vor allem, was die Groesse liest.
+  zeige_mit_ = StelleFensterEin(GetHandle());
 
   RECT frame = GetClientArea();
 
@@ -47,6 +52,12 @@ bool FlutterWindow::OnCreate() {
   fenster_kanal_->SetMethodCallHandler(
       [this](const flutter::MethodCall<flutter::EncodableValue>& aufruf,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> ergebnis) {
+        if (aufruf.method_name() == "nachVorn") {
+          // Nach dem Klick auf eine Meldung (lib/core/fenster.dart).
+          HoleNachVorn(GetHandle());
+          ergebnis->Success(flutter::EncodableValue(true));
+          return;
+        }
         if (aufruf.method_name() != "setzeScreenshotSperre") {
           ergebnis->NotImplemented();
           return;
@@ -76,8 +87,11 @@ bool FlutterWindow::OnCreate() {
   geheime_ablage_ = std::make_unique<GeheimeAblage>(
       flutter_controller_->engine()->messenger(), [this]() { return GetHandle(); });
 
+  einladung_kanal_ = std::make_unique<EinladungKanal>(
+      flutter_controller_->engine()->messenger());
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+    this->Show(zeige_mit_);
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -100,6 +114,32 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // VOR DEN PLUGINS. window_manager beantwortet WM_GETMINMAXINFO selbst, und
+  // die Engine WM_CLOSE; weiter unten kaemen beide nie an. Beide gehen danach
+  // trotzdem ihren Weg — nur das WM_COPYDATA von BitDM ist hier zu Ende.
+  switch (message) {
+    case WM_COPYDATA: {
+      std::string link;
+      // Noch nicht so weit, oder schon am Abbauen: keine Zusage, dann versucht
+      // es der andere Prozess gleich noch einmal.
+      if (!flutter_controller_ || !einladung_kanal_ ||
+          !LiesUebergabe(lparam, &link)) {
+        break;
+      }
+      einladung_kanal_->Nimm(link);
+      HoleNachVorn(hwnd);
+      return kUebergabeAngenommen;
+    }
+    case WM_GETMINMAXINFO:
+      SetzeMindestgroesse(hwnd, reinterpret_cast<MINMAXINFO*>(lparam));
+      break;
+    case WM_EXITSIZEMOVE:
+    case WM_CLOSE:
+    case WM_ENDSESSION:
+      MerkeFenster(hwnd);
+      break;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
