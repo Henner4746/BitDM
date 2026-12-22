@@ -164,9 +164,9 @@ footer a{color:var(--muted)}
     <h1><span class="de">Datenschutz &amp; Impressum</span><span class="en">Privacy &amp; imprint</span></h1>
     <p class="stamp">
       <span class="de">Gilt für die App <strong>BitDM</strong> (<code>com.bitdm.bitdm</code>)
-        und für diese Website. Stand: 21. Dezember 2026.</span>
+        und für diese Website. Stand: 22. Dezember 2026.</span>
       <span class="en">Applies to the <strong>BitDM</strong> app
-        (<code>com.bitdm.bitdm</code>) and to this website. Last updated: 21 December 2026.</span>
+        (<code>com.bitdm.bitdm</code>) and to this website. Last updated: 22 December 2026.</span>
     </p>
   </header>
 
@@ -242,8 +242,8 @@ footer a{color:var(--muted)}
         gehören.</li>
       <li>Nur wenn du die <strong>Bitcoin-Wallet</strong> anlegst (freiwillig,
         experimentell): ihre eigenen zwölf Wörter im Schlüsselspeicher des
-        Geräts. In Fassung 2.1.0 liegen sie dort <strong>nicht</strong> hinter
-        der App-Sperre. Ab Fassung 2.2.0 liegen sie verschlüsselt dort,
+        Geräts. In Version 2.1.0 liegen sie dort <strong>nicht</strong> hinter
+        der App-Sperre. Ab Version 2.2.0 liegen sie verschlüsselt dort,
         hinter derselben Sperre wie deine Nachrichten.</li>
     </ul>
     <ul class="en">
@@ -269,12 +269,27 @@ footer a{color:var(--muted)}
     </ul>
     <p class="de">Nichts davon verlässt das Gerät. Das automatische Android-Backup
       ist für BitDM <strong>abgeschaltet</strong>, damit dieser Bestand nicht in
-      eine Cloud-Sicherung gerät. Beim Deinstallieren wird alles gelöscht. Ohne
-      die zwölf Wörter ist die Identität dann endgültig verloren.</p>
+      eine Cloud-Sicherung gerät.</p>
     <p class="en">None of this leaves the device. Android auto-backup is
       <strong>disabled</strong> for BitDM so that this data cannot end up in a
-      cloud backup. Uninstalling deletes everything. Without the twelve words,
-      the identity is then permanently lost.</p>
+      cloud backup.</p>
+    <!-- Windows und Linux: app/windows/bitdm.iss ([UninstallDelete]) laesst
+         %APPDATA%\com.bitdm absichtlich liegen, docs/LINUX.md nennt den Ordner
+         dort. Bis 22.12.2026 stand hier "Beim Deinstallieren wird alles
+         geloescht"; das stimmt nur auf Android. -->
+    <p class="de"><strong>Beim Deinstallieren:</strong> Auf Android wird alles
+      gelöscht. Unter Windows und Linux bleiben deine ID und deine Nachrichten
+      auf dem Rechner, damit sie nach einer neuen Installation wieder da sind.
+      Willst du sie loswerden, tippe in der App vorher auf „Einstellungen“ und
+      dann auf „Panik-Modus“; der löscht alles. Im Browser geht das genauso,
+      oder du löschst dort die Websitedaten von bitdm.net. Ohne die zwölf Wörter ist deine ID danach endgültig weg.</p>
+    <p class="en"><strong>When you uninstall:</strong> on Android everything is
+      deleted. On Windows and Linux your ID and your messages stay on the
+      computer, so they're back after you install BitDM again. To get rid of
+      them, open “Settings” in the app first and tap “Panic mode”; it deletes
+      everything. In the browser it works the same way, or you delete the site
+      data of bitdm.net there. Without the
+      twelve words, your ID is then gone for good.</p>
   </section>
 
   <section>
@@ -285,44 +300,66 @@ footer a{color:var(--muted)}
     <p class="en">To deliver messages we operate a relay server. It
       <strong>cannot read</strong> messages, but it inevitably sees the following:</p>
     <dl class="plate">
+      <!-- FRISTEN AM CODE, nicht aus dem Kopf (server/relay_server.py):
+           QUEUE_TTL 14 Tage, GERAET_TTL 30 Tage, NIE_VERBUNDEN_TTL 48 Stunden,
+           BEITRITT_TTL 10 Minuten, BLOB_FENSTER 25 Stunden. Fuer die Tabelle
+           geraetelisten gibt es dort keinen Loeschbefehl. Anhaenge:
+           blob_kehrmaschine.py, 14 Tage; die App wirft geholte Stuecke seit
+           1.8.1 NICHT mehr sofort weg (real_messenger_core.dart,
+           danachWegwerfen: false), weil Zweitgeraete und Gruppen sie noch
+           brauchen. Aendert sich dort etwas, gehoert es auch hierher. -->
       <div class="plate-row">
-        <dt><span class="de">Adressen</span><span class="en">Addresses</span></dt>
-        <dd><span class="de">Absender- und Empfängeradresse jeder Nachricht. Das sind öffentliche Schlüssel, keine Klarnamen.</span>
-            <span class="en">Sender and recipient address of every message. These are public keys, not real names.</span></dd>
+        <dt><span class="de">IDs</span><span class="en">IDs</span></dt>
+        <dd><span class="de">Die ID von Absender und Empfänger jeder Nachricht. Das sind öffentliche Schlüssel, keine Namen.</span>
+            <span class="en">The sender's and recipient's ID of every message. These are public keys, not names.</span></dd>
       </div>
       <div class="plate-row">
         <dt><span class="de">Zeit &amp; Größe</span><span class="en">Time &amp; size</span></dt>
-        <dd><span class="de">Zeitpunkt der Zustellung und Länge des verschlüsselten Pakets. Die ist auf Vielfache von 256 Byte aufgerundet, die genaue Länge einer Nachricht sieht er also nicht.</span>
+        <dd><span class="de">Zeitpunkt der Zustellung und Länge des verschlüsselten Pakets. Die ist auf Vielfache von 256 Byte aufgerundet, die genaue Länge einer Nachricht sieht er also nicht.</span>
             <span class="en">Time of delivery and length of the encrypted packet. That length is rounded up to multiples of 256 bytes, so it does not see the exact length of a message.</span></dd>
       </div>
       <div class="plate-row">
-        <dt><span class="de">Schlüsselpakete</span><span class="en">Key bundles</span></dt>
-        <dd><span class="de">Öffentliche Vorabschlüssel, damit man auch offline erreichbar ist.</span>
-            <span class="en">Public prekeys, so you are reachable while offline.</span></dd>
+        <dt><span class="de">Wartende Nachrichten</span><span class="en">Waiting messages</span></dt>
+        <dd><span class="de">Nicht zugestellte Nachrichten, verschlüsselt, höchstens 14 Tage. Zugestellte werden sofort gelöscht.</span>
+            <span class="en">Undelivered messages, encrypted, for at most 14 days. Delivered ones are removed immediately.</span></dd>
       </div>
       <div class="plate-row">
-        <dt><span class="de">Zwischenspeicher</span><span class="en">Queue</span></dt>
-        <dd><span class="de">Unzugestellte verschlüsselte Nachrichten, höchstens 14 Tage. Zugestellte werden sofort gelöscht.</span>
-            <span class="en">Undelivered encrypted messages, at most 14 days. Delivered ones are removed immediately.</span></dd>
+        <dt><span class="de">Eintrag je Gerät</span><span class="en">Entry per device</span></dt>
+        <dd><span class="de">Zu deiner ID je Gerät: öffentliche Schlüssel, damit dich andere auch erreichen, wenn du offline bist, der Zeitpunkt der letzten Verbindung und, nur wenn du Push einrichtest, die Push-Adresse. Der Eintrag wird 30 Tage nach der letzten Verbindung gelöscht.</span>
+            <span class="en">For your ID, per device: public keys, so others can reach you while you're offline, the time of the last connection and, only if you set up push, the push address. The entry is deleted 30 days after the last connection.</span></dd>
       </div>
       <div class="plate-row">
-        <dt><span class="de">Anhangstücke</span><span class="en">Attachment pieces</span></dt>
-        <dd><span class="de">Anhänge gehen <strong>nicht</strong> über den Relay, sondern liegen auf einem eigenen Rechner (dateien.bitdm.net), verschlüsselt, in Stücken von 32 MiB, ohne Dateinamen und ohne Angabe, zu wem sie gehören. Der Schlüssel kommt dort nie vorbei. Höchstens 14 Tage; abgeholte Stücke werden sofort weggeworfen.</span>
-            <span class="en">Attachments do <strong>not</strong> go through the relay; they rest on a separate machine (dateien.bitdm.net), encrypted, in 32 MiB pieces, without file names and without any indication of whom they belong to. The key never passes through there. At most 14 days; fetched pieces are discarded immediately.</span></dd>
+        <dt><span class="de">Geräteliste</span><span class="en">Device list</span></dt>
+        <dd><span class="de">Welche Geräte zu deiner ID gehören: je Gerät eine Nummer, ein öffentlicher Schlüssel und der verschlüsselte Gerätename. Wer deine ID kennt, kann die Liste abrufen und sieht so, wie viele Geräte du hast. Deine Kontakte brauchen sie, um nur an echte Geräte zu verschlüsseln. Diese Liste hat <strong>keine Löschfrist</strong>, sie bleibt auf dem Server.</span>
+            <span class="en">Which devices belong to your ID: a number, a public key and the encrypted device name for each. Anyone who knows your ID can fetch the list and so see how many devices you have. Your contacts need it so they only encrypt to real devices. This list has <strong>no deletion date</strong>; it stays on the server.</span></dd>
       </div>
       <div class="plate-row">
-        <dt><span class="de">Verbindungsdaten</span><span class="en">Connection logs</span></dt>
-        <dd><span class="de">Gekürzte IP-Adresse und Zeitstempel im Server-Protokoll, 7 Tage, zur Störungssuche.</span>
-            <span class="en">Truncated IP address and timestamp in the server log, 7 days, for troubleshooting.</span></dd>
+        <dt><span class="de">Weiteres Gerät</span><span class="en">Adding a device</span></dt>
+        <dd><span class="de">Meldest du ein weiteres Gerät an, liegt die Anfrage höchstens 10 Minuten auf dem Server.</span>
+            <span class="en">When you add another device, the request stays on the server for at most 10 minutes.</span></dd>
+      </div>
+      <div class="plate-row">
+        <dt><span class="de">Anhänge</span><span class="en">Attachments</span></dt>
+        <dd><span class="de">Anhänge gehen <strong>nicht</strong> über den Relay, sondern liegen auf einem eigenen Rechner (dateien.bitdm.net), verschlüsselt, in Stücken von höchstens 32 MiB, ohne Dateinamen und ohne Angabe, zu wem sie gehören. Der Schlüssel kommt dort nie vorbei. Sie bleiben 14 Tage liegen, auch wenn sie schon abgeholt sind, denn deine anderen Geräte und die übrigen Mitglieder einer Gruppe brauchen sie noch. Der Relay merkt sich rund einen Tag lang, wie viel deine ID je Stunde abgelegt hat, damit niemand den Speicher füllt.</span>
+            <span class="en">Attachments do <strong>not</strong> go through the relay; they rest on a separate machine (dateien.bitdm.net), encrypted, in pieces of at most 32 MiB, without file names and without any indication of whom they belong to. The key never passes through there. They stay for 14 days even after they've been fetched, because your other devices and the other members of a group still need them. For about a day the relay remembers how much your ID stored per hour, so nobody can fill up the storage.</span></dd>
+      </div>
+      <!-- Belege: deploy/install-relay.sh (access_log off, --no-access-log,
+           error_log auf Stufe crit, logrotate weekly rotate 4). Die Zeile zum
+           Anhang-Server steht hier weiter wie bisher; seine nginx-Datei liegt
+           nicht im Repo. -->
+      <div class="plate-row">
+        <dt><span class="de">IP-Adresse</span><span class="en">IP address</span></dt>
+        <dd><span class="de">Solange du verbunden bist, sieht der Relay deine IP-Adresse. Er zählt damit Anfragen, um Überlastung abzuwehren, und führt <strong>kein Zugriffsprotokoll</strong>. Nur bei schweren Störungen kann der Webserver davor eine Fehlerzeile mit IP-Adresse schreiben; sie ist nach höchstens fünf Wochen gelöscht. Der Server für Anhänge protokolliert gekürzte IP-Adresse und Zeitpunkt, 7 Tage, zur Störungssuche.</span>
+            <span class="en">While you're connected, the relay sees your IP address. It uses it to count requests and fend off overload, and keeps <strong>no access log</strong>. Only during severe faults can the web server in front of it write an error line containing an IP address; it's gone after five weeks at most. The attachment server logs a truncated IP address and the time, for 7 days, for troubleshooting.</span></dd>
       </div>
     </dl>
-    <p class="de"><strong>Ehrlich gesagt:</strong> Diese Verbindungsdaten sind
+    <p class="de"><strong>Ehrlich gesagt:</strong> Das alles sind
       Metadaten. Ende-zu-Ende-Verschlüsselung schützt den Inhalt, nicht die
       Tatsache der Kommunikation. Wer daraus ableiten will, wer mit wem spricht,
       könnte das grundsätzlich tun. Wir sammeln so wenig wie möglich und
       bewahren so kurz wie möglich auf, aber wir behaupten nicht, dass gar
       nichts anfällt.</p>
-    <p class="en"><strong>Honestly:</strong> these connection records are
+    <p class="en"><strong>Honestly:</strong> all of this is
       metadata. End-to-end encryption protects content, not the fact that
       communication happened. Anyone wanting to infer who talks to whom could in
       principle do so. We collect as little as possible and keep it as briefly as
@@ -334,15 +371,37 @@ footer a{color:var(--muted)}
   </section>
 
   <section>
+    <h2><span class="de">Push (freiwillig, nur Android)</span><span class="en">Push (optional, Android only)</span></h2>
+    <!-- app/lib/core/push.dart, server/relay_server.py (Anstossen: leerer POST,
+         nur push.bitdm.net). Kein Firebase. -->
+    <p class="de">Ab Werk benutzt BitDM kein Push. Du kannst es einschalten, wenn
+      du ohnehin die App ntfy benutzt. Dann bekommt der Relay eine zufällige
+      Push-Adresse auf unserem Server <code>push.bitdm.net</code> und schickt
+      dorthin ein <strong>leeres</strong> Zeichen, sobald eine Nachricht für dich
+      wartet: ohne Absender, ohne Inhalt, ohne Anzahl. Der Push-Server sieht also
+      Zeitpunkt und Häufigkeit und die IP-Adresse, mit der sich die ntfy-App
+      verbindet. Google ist daran nicht beteiligt. Schaltest du Push ab, löscht
+      der Relay die Adresse.</p>
+    <p class="en">BitDM doesn't use push out of the box. You can switch it on if
+      you use the ntfy app anyway. The relay then gets a random push address on
+      our server <code>push.bitdm.net</code> and sends an <strong>empty</strong>
+      signal there as soon as a message is waiting for you: no sender, no
+      content, no count. So the push server sees when and how often, and the IP
+      address the ntfy app connects from. Google isn't involved. When you switch
+      push off, the relay deletes the address.</p>
+  </section>
+
+  <section>
     <h2><span class="de">Diese Website</span><span class="en">This website</span></h2>
     <p class="de">Diese Seite lädt <strong>nichts von Dritten</strong>: keine
       Schriften, keine Skripte, keine Zählpixel, keine eingebetteten Videos. Es
-      werden keine Cookies gesetzt. Deine Sprachwahl bleibt ausschließlich lokal
-      im Browser (<code>localStorage</code>) und wird nicht übertragen.</p>
+      werden keine Cookies gesetzt. Stellst du die Sprache selbst um, merkt sich
+      das nur dein Browser (<code>localStorage</code>); es wird nicht
+      übertragen.</p>
     <p class="en">This page loads <strong>nothing from third parties</strong>: no
       fonts, no scripts, no tracking pixels, no embedded video. No cookies are
-      set. Your language choice stays in your browser only
-      (<code>localStorage</code>) and is not transmitted.</p>
+      set. If you switch the language yourself, only your browser remembers it
+      (<code>localStorage</code>); it is not transmitted.</p>
     <p class="de">Auf unserem Server fällt beim Aufruf ein Protokolleintrag an
       (Zeitpunkt, aufgerufene Datei), gespeichert für 7 Tage. Weil die Seite
       über Cloudflare ausgeliefert wird, sieht unser Server dabei
@@ -352,15 +411,15 @@ footer a{color:var(--muted)}
       requested file), kept for 7 days. Because the page is delivered through
       Cloudflare, our server sees <strong>no visitor IP addresses</strong>; it
       only sees Cloudflare. See the next section.</p>
-    <p class="de">Trägst du im Benachrichtigungsfeld eine E-Mail-Adresse ein,
-      öffnet sich dein Mailprogramm. Es gibt <strong>keine Empfängerliste auf
-      einem Server</strong>: deine Adresse liegt nur dann in einem Postfach,
-      wenn du die Mail selbst abschickst, und wird nach der Benachrichtigung
-      gelöscht.</p>
-    <p class="en">If you enter an email address in the notification field, your
-      mail client opens. There is <strong>no recipient list on a
-      server</strong>: your address only sits in a mailbox if you send the mail
-      yourself, and is deleted after the notification.</p>
+    <p class="de">Der Knopf „Mail öffnen“ bei „Bescheid sagen“ öffnet nur dein
+      Mailprogramm. Es gibt <strong>keine Empfängerliste auf einem
+      Server</strong>: deine Adresse liegt nur dann in unserem Postfach, wenn du
+      die Mail selbst abschickst. Schreib uns, wenn du keine Nachricht mehr
+      willst, dann löschen wir sie.</p>
+    <p class="en">The “Open mail” button under “Notify me” only opens your mail
+      app. There is <strong>no recipient list on a server</strong>: your address
+      only sits in our mailbox if you send the mail yourself. Write to us when
+      you don't want any more messages, and we delete it.</p>
     <p class="de">Die Seite für Einladungslinks (<code>/add</code>) hat ein
       kleines eigenes Skript, das die ID aus dem Link liest und anzeigt. Es
       sendet nichts, und der Teil des Links nach dem <code>#</code>, in dem die
@@ -369,14 +428,22 @@ footer a{color:var(--muted)}
       script of its own that reads the ID from the link and shows it. It sends
       nothing, and the part of the link after the <code>#</code>, where the ID
       is, never reaches our server.</p>
+    <p class="de">BitDM im Browser (<code>bitdm.net/app</code>) speichert deine
+      ID und deine Nachrichten im Speicher des Browsers auf deinem Gerät. Die
+      Dateien der App kommen von dieser Website, also über Cloudflare. Deine
+      Nachrichten gehen direkt zum Relay, nicht über Cloudflare.</p>
+    <p class="en">BitDM in the browser (<code>bitdm.net/app</code>) keeps your ID
+      and your messages in the browser's storage on your device. The app's files
+      come from this website, so through Cloudflare. Your messages go straight
+      to the relay, not through Cloudflare.</p>
   </section>
 
   <section>
     <h2><span class="de">Meldungen über Missbrauch</span><span class="en">Abuse reports</span></h2>
-    <p class="de">Ab Fassung 2.2.0 lässt sich ein Kontakt in der App
+    <p class="de">Ab Version 2.2.0 lässt sich ein Kontakt in der App
       melden. Die App schickt dafür selbst nichts: Sie baut einen Text und
       öffnet <strong>dein Mailprogramm</strong> mit einer Mail an
-      kontakt@bitdm.net, die du selbst abschickst. Darin stehen die gemeldete
+      <!--email_off-->kontakt@bitdm.net<!--/email_off-->, die du selbst abschickst. Darin stehen die gemeldete
       ID, der Grund und nur die Nachrichten, die du selbst ankreuzt (ab Werk
       keine). Mit der Mail sehen wir deine Mailadresse, und angekreuzte
       Nachrichten kommen <strong>im Klartext per E-Mail</strong> an, also nicht
@@ -388,8 +455,8 @@ footer a{color:var(--muted)}
       Nutzer und des Dienstes vor Missbrauch).</p>
     <p class="en">From version 2.2.0 on, a contact can be reported in the
       app. The app itself sends nothing for this: it builds a text and opens
-      <strong>your mail app</strong> with a mail to kontakt@bitdm.net that you
-      send yourself. It holds the reported ID, the reason and only the messages
+      <strong>your mail app</strong> with a mail to
+      <!--email_off-->kontakt@bitdm.net<!--/email_off--> that you send yourself. It holds the reported ID, the reason and only the messages
       you tick yourself (none by default). With the mail we see your email
       address, and ticked messages arrive <strong>in plain text by
       email</strong>, so less protected than inside BitDM. We use a report only
@@ -416,19 +483,23 @@ footer a{color:var(--muted)}
     <dl class="plate">
       <div class="plate-row">
         <dt>Cloudflare</dt>
-        <dd><span class="de"><strong>Nur diese Website</strong>, nicht die App und
-            nicht der Relay. Cloudflare, Inc. (USA) liefert
-            <code>bitdm.net</code> aus und sieht dabei IP-Adresse,
-            Zeitpunkt, Browserkennung und aufgerufene Seite jedes Besuchers.
+        <dd><span class="de"><strong>Diese Website und BitDM im Browser</strong>
+            (<code>bitdm.net/app</code>), nicht die installierte App und nicht
+            der Relay. Cloudflare, Inc. (USA) liefert <code>bitdm.net</code> aus
+            und sieht dabei IP-Adresse, Zeitpunkt, Browserkennung und
+            aufgerufene Seite jedes Besuchers, bei BitDM im Browser also auch,
+            wann du die App lädst. Nachrichten laufen nicht darüber.
             Zweck: Schutz vor Überlastungsangriffen und Verbergen der
             Server-Adresse. Grundlage: Art. 6 Abs. 1 lit. f DSGVO. Da Cloudflare
             ein US-Unternehmen ist, kann eine Übermittlung in die USA nicht
             ausgeschlossen werden; abgesichert über die Standardvertragsklauseln
             der EU. <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Datenschutzerklärung von Cloudflare</a></span>
-          <span class="en"><strong>This website only</strong>, not the app and not
-            the relay. Cloudflare, Inc. (USA) delivers
-            <code>bitdm.net</code> and thereby sees each visitor's IP
-            address, time, browser identifier and requested page. Purpose:
+          <span class="en"><strong>This website and BitDM in the browser</strong>
+            (<code>bitdm.net/app</code>), not the installed app and not the
+            relay. Cloudflare, Inc. (USA) delivers <code>bitdm.net</code> and
+            thereby sees each visitor's IP address, time, browser identifier and
+            requested page; for BitDM in the browser that includes when you load
+            the app. Messages don't pass through it. Purpose:
             protection against overload attacks and hiding the server address.
             Basis: Art. 6(1)(f) GDPR. As Cloudflare is a US company, transfer to
             the USA cannot be ruled out; covered by the EU standard contractual
@@ -476,14 +547,21 @@ footer a{color:var(--muted)}
     <p class="de"><strong>Praktischer Hinweis:</strong> Wir können dich nicht
       identifizieren. Es gibt kein Konto und keinen Namen, nur öffentliche
       Schlüssel. Eine Auskunft zu „deinen“ Daten setzt deshalb voraus, dass du
-      nachweist, über den privaten Schlüssel zu einer Adresse zu verfügen.
-      Deinstallieren löscht alle lokalen Daten sofort; serverseitig verfällt
-      alles binnen 14 Tagen von selbst.</p>
+      nachweist, über den privaten Schlüssel zu einer ID zu verfügen.</p>
+    <p class="de"><strong>Auf dem Server</strong> verschwinden wartende
+      Nachrichten und Anhänge nach 14 Tagen von selbst, der Eintrag deines
+      Geräts 30 Tage nach der letzten Verbindung. Die Geräteliste bleibt.
+      Panik-Modus und Deinstallieren löschen nur auf deinem Gerät, dem
+      Server sagen sie nichts. Schreib uns, wenn auch deine Geräteliste weg
+      soll.</p>
     <p class="en"><strong>Practical note:</strong> we cannot identify you. There
       is no account and no name, only public keys. Any request about “your” data
-      therefore requires you to prove control of the private key for an address.
-      Uninstalling deletes all local data immediately; on the server everything
-      expires by itself within 14 days.</p>
+      therefore requires you to prove control of the private key for an ID.</p>
+    <p class="en"><strong>On the server</strong>, waiting messages and
+      attachments disappear by themselves after 14 days, your device's entry 30
+      days after its last connection. The device list stays. Panic mode
+      and uninstalling only delete on your device; they don't tell the server.
+      Write to us if you want your device list gone too.</p>
   </section>
 
   <section>
