@@ -463,6 +463,21 @@ void main() {
       expect(find.text('Angesehen, weg'), findsOneWidget);
     });
 
+    testWidgets('DOPPELT GETIPPT: EIN BILD, NICHT ZWEI UEBEREINANDER', (tester) async {
+      final cid = await inDenChat(tester);
+      await kommt(tester, cid, 'einmal.png',
+          zustand: AnhangZustand.da, inhalt: png(), einmal: true);
+      final knopf = find.text('ANSEHEN');
+      await tester.ensureVisible(knopf);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(knopf);
+      await tester.tap(knopf);
+      await warte(tester);
+      await warte(tester);
+      expect(find.byType(InteractiveViewer, skipOffstage: false), findsOneWidget,
+          reason: 'nach dem Schliessen stand die Einmal-Ansicht noch einmal da');
+    });
+
     testWidgets('LAESST SICH NICHT ZEIGEN: NICHT VERBRAUCHT', (tester) async {
       final cid = await inDenChat(tester);
       final m = await kommt(tester, cid, 'einmal.heic',

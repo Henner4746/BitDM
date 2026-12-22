@@ -205,7 +205,20 @@ extension _Anhaenge on _HomeState {
   }
 
   /// Holt (falls noetig) und oeffnet eine empfangene Einmal-Ansicht.
+  ///
+  /// DOPPELT GETIPPT ZAEHLT EINMAL. Bis das Bild entschluesselt ist, steht der
+  /// Knopf noch da; der zweite Tipp legte dasselbe Bild ein zweites Mal
+  /// darueber, und nach dem Schliessen war es noch einmal zu sehen.
   Future<void> oeffneEinmal(String cid, Message m) async {
+    if (!_einmalGehtAuf.add((cid, m.id))) return;
+    try {
+      await _oeffneEinmal(cid, m);
+    } finally {
+      _einmalGehtAuf.remove((cid, m.id));
+    }
+  }
+
+  Future<void> _oeffneEinmal(String cid, Message m) async {
     var a = st.anhangZu(cid, m.id);
     if (a == null) return;
     final sprache = sprachName.hasMatch(a.name);
