@@ -143,7 +143,27 @@ extension EigeneGeraete on RealMessengerCore {
     } catch (_) {
       // Was fehlt, steht in `stand`.
     }
+    await _vergissFremdeSitzungen(store);
     return stand;
+  }
+
+  /// WAEHREND DES SENDENS ABGEMELDET: das Verschluesseln schreibt die Sitzung
+  /// zurueck, die die neue Liste eben geloescht hat. Benutzt wuerde sie nie
+  /// ([_bekannteGeraete] fragt die Liste), aber sie soll auch nicht daliegen.
+  Future<void> _vergissFremdeSitzungen(BitdmSignalStore store) async {
+    // Waehrend des Sendens kann auch gesperrt oder abgemeldet worden sein.
+    if (!identical(_store, store)) return;
+    final liste = _listeVon(myId);
+    if (liste == null) return;
+    final weg = [
+      for (final g in store.geraeteVon(myId))
+        if (g != geraetId && !liste.kennungen.contains(g)) g,
+    ];
+    if (weg.isEmpty) return;
+    for (final g in weg) {
+      await store.deleteSession(ProtocolAddress(name: myId, deviceId: g));
+    }
+    _signalRepo?.commit(store);
   }
 
   /// Wird nach jedem Nachsehen gerufen ([_frischeEigeneGeraeteAuf]): fehlt
