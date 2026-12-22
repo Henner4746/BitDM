@@ -25,7 +25,7 @@ abstract class WalletAblage {
 }
 
 class GeraeteWalletAblage implements WalletAblage {
-  GeraeteWalletAblage({FlutterSecureStorage? speicher})
+  GeraeteWalletAblage({FlutterSecureStorage? speicher, this.nurWallet})
       : _speicher = speicher ??
             // Dieselben Angaben wie fuer die Identitaet: ein Lesefehler kommt
             // als Fehler an, statt den Eintrag zu loeschen. Hier geht es um
@@ -35,12 +35,23 @@ class GeraeteWalletAblage implements WalletAblage {
   final FlutterSecureStorage _speicher;
   static const _schluessel = 'bitdm_wallet_v1';
 
+  /// Ob in diesem Speicher gerade NUR die Wallet liegt. Mit App-Sperre ist das
+  /// so, dann steht die Identitaet in der Fachdatei.
+  ///
+  /// Nur dann darf [loesche] einen Speicher zuruecksetzen, der nicht mehr
+  /// aufgeht. Ohne das waere es eine Sackgasse: die alte Wallet nicht zu
+  /// lesen, nicht zu loeschen, und deshalb auch keine neue anzulegen.
+  final Future<bool> Function()? nurWallet;
+
   @override
-  Future<String?> lies() => _speicher.read(key: _schluessel);
+  Future<String?> lies() => ohneVerlust(() => _speicher.read(key: _schluessel));
   @override
-  Future<void> schreibe(String json) => _speicher.write(key: _schluessel, value: json);
+  Future<void> schreibe(String json) =>
+      ohneVerlust(() => _speicher.write(key: _schluessel, value: json));
   @override
-  Future<void> loesche() => _speicher.delete(key: _schluessel);
+  Future<void> loesche() async => await nurWallet?.call() ?? false
+      ? loescheNotfallsAlles(_speicher, _schluessel)
+      : ohneVerlust(() => _speicher.delete(key: _schluessel));
 }
 
 class SpeicherWalletAblage implements WalletAblage {

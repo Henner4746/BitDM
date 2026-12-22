@@ -2477,7 +2477,8 @@ class AppState extends ChangeNotifier {
   // lib/core/wallet/. Aus, bis jemand sie auf der Wallet-Seite anlegt. Im
   // Browser gar nicht (dart:io, und localStorage waere kein Ort fuer Geld).
 
-  WalletAblage walletAblage = GeraeteWalletAblage();
+  late WalletAblage walletAblage =
+      GeraeteWalletAblage(nurWallet: () async => await tresor?.hatFaecher() ?? false);
 
   /// NUR FUER TESTS: ein Esplora ohne Netz.
   EsploraZugangFabrik? walletZugang;
