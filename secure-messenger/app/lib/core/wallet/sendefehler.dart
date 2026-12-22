@@ -39,6 +39,11 @@ enum Ablehnung { gebuehr, schonAusgegeben, staub, kette, sonst }
 
 Ablehnung ablehnungAus(String antwort) {
   final a = antwort.toLowerCase();
+  // VOR DER GEBUEHR: "insufficient fee, rejecting replacement" heisst, dass
+  // dieselben Muenzen schon in einer anderen Zahlung stecken. Der Rat "Waehle
+  // eine schnellere" verdraengte die erste — wer sie bekommen sollte, ginge
+  // leer aus.
+  if (a.contains('replacement')) return Ablehnung.schonAusgegeben;
   if (a.contains('fee not met') || a.contains('insufficient fee') ||
       a.contains('min relay fee')) {
     return Ablehnung.gebuehr;

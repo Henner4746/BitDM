@@ -31,10 +31,15 @@ class SpeicherImKopf implements SecretStore {
 }
 
 class _Stumm extends EsploraAttrappe {
+  /// Gesetzt: der Server antwortet erst dann, und zwar gut.
+  Completer<void>? halt;
+
   @override
   Future<String> senden(String roh) async {
     gesendet.add(roh);
-    throw TimeoutException('30 s');
+    if (halt == null) throw TimeoutException('30 s');
+    await halt!.future;
+    return txidAusRoh(roh);
   }
 }
 
@@ -93,6 +98,25 @@ void main() {
     await neustart();
     final b = st.bezahltStand('c', 'a1')!;
     expect([b.sicher, b.sat, b.unklar], [true, 100000, null]);
+
+    // GESPERRT, WAEHREND DIE ZAHLUNG HINAUSGEHT: die Antwort laesst sich nicht
+    // mehr festhalten. Danach muss trotzdem noch gewarnt werden.
+    await st.aktualisiereWallet();
+    netz.halt = Completer<void>();
+    final z2 = st.wallet!.baue(ziel: _ziel, betrag: 200000, satProVbyte: 2);
+    final laeuft = st.sendeAusWallet(z2, chatId: 'c', zielAdresse: _ziel, anfrageId: 'a2');
+    while (netz.gesendet.length < 2) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    await kern.lock();
+    netz.halt!.complete();
+    expect(await laeuft, z2.txid, reason: 'gesendet ist gesendet');
+    await neustart();
+    expect(st.bezahltStand('c', 'a2')!.sicher, isFalse);
+    netz.txs[z2.txid] = {'txid': z2.txid};
+    await st.aktualisiereWallet();
+    expect(st.bezahltStand('c', 'a2')!.sicher, isTrue);
+    expect(st.bezahltStand('c', 'a1')!.sicher, isTrue);
 
     // Wen man bezahlt hat, steht nirgends im Klartext.
     st.dispose();

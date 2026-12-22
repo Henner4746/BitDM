@@ -30,7 +30,7 @@ const Map<String, Map<String, String>> texteNWallet = {
     'n_wallet.nichtsGesendet': 'Nothing was sent.',
     'n_wallet.abgelehnt': 'The server did not accept the payment. Nothing was sent.',
     'n_wallet.selbeAbgelehnt': 'The server does not accept it right now.',
-    'n_wallet.laeuftSchon': 'Another payment is just going out. Wait a moment.',
+    'n_wallet.laeuftSchon': 'Another payment is going out right now. Wait a moment.',
     'n_wallet.nichtVermerkt':
         'BitDM could not note the payment on this device. That is why nothing was sent.',
     'n_wallet.grund_gebuehr': 'The fee is too low. Choose a faster one.',
@@ -50,7 +50,7 @@ const Map<String, Map<String, String>> texteNWallet = {
 
     // Der Server.
     'n_wallet.zuViele':
-        'The server is not taking any more questions right now. Wait a few minutes, then tap “Refresh”. You can also set another server.',
+        'The server is not taking any more questions right now. Wait a few minutes, then try again. You can also set another server on the wallet page.',
     'n_wallet.unerreichbar': 'No connection to {s}. Check your internet connection.',
     'n_wallet.keineAntwort': 'The server does not answer. Try again later.',
     'n_wallet.stoerung': 'The server has a problem right now (error {c}). Try again later.',
@@ -69,7 +69,7 @@ const Map<String, Map<String, String>> texteNWallet = {
     'n_wallet.woerter_unbekanntesWort':
         'Word {n} is not in the word list: “{w}”. Check how it is spelled.',
     'n_wallet.woerter_anzahl':
-        'These are {n} words. A wallet has 12, 15, 18, 21 or 24.',
+        'Number of words: {n}. A wallet has 12, 15, 18, 21 or 24.',
     'n_wallet.woerter_pruefsumme':
         'The words exist, but they do not belong together. Check the order, and whether one word is wrong.',
 
@@ -119,7 +119,7 @@ const Map<String, Map<String, String>> texteNWallet = {
         'Diesen Eintrag entfernen? BitDM sieht dann nicht mehr nach und warnt dich nicht mehr, wenn du noch einmal bezahlst. Die Zahlung selbst wird dadurch nicht gestoppt.',
 
     'n_wallet.zuViele':
-        'Der Server nimmt gerade keine weiteren Fragen an. Warte ein paar Minuten und tippe dann auf „Aktualisieren“. Du kannst auch einen anderen Server einstellen.',
+        'Der Server nimmt gerade keine weiteren Fragen an. Warte ein paar Minuten und versuch es dann noch einmal. Auf der Wallet-Seite kannst du auch einen anderen Server einstellen.',
     'n_wallet.unerreichbar': 'Keine Verbindung zu {s}. Prüfe deine Internetverbindung.',
     'n_wallet.keineAntwort': 'Der Server antwortet nicht. Versuch es später noch einmal.',
     'n_wallet.stoerung':
@@ -139,7 +139,7 @@ const Map<String, Map<String, String>> texteNWallet = {
     'n_wallet.woerter_unbekanntesWort':
         'Wort {n} steht nicht in der Wortliste: „{w}“. Prüfe, wie es geschrieben wird.',
     'n_wallet.woerter_anzahl':
-        'Das sind {n} Wörter. Eine Wallet hat 12, 15, 18, 21 oder 24.',
+        'Anzahl der Wörter: {n}. Eine Wallet hat 12, 15, 18, 21 oder 24.',
     'n_wallet.woerter_pruefsumme':
         'Die Wörter gibt es, aber sie passen nicht zusammen. Prüfe die Reihenfolge und ob ein Wort falsch ist.',
 

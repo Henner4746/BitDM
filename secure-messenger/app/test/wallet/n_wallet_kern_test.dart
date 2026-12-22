@@ -199,6 +199,19 @@ void main() {
       expect(w.stand!.muenzen, hasLength(2), reason: 'das Geld ist noch da');
     });
 
+    test('"insufficient fee" beim ERSETZEN heisst: das Geld ist schon unterwegs', () {
+      // Bitcoin Core sagt das, wenn dieselben Muenzen schon in einer anderen
+      // Zahlung stecken. "Waehle eine schnellere" waere hier der falsche Rat:
+      // mit hoeherer Gebuehr verdraengte die zweite Zahlung die erste.
+      expect(
+          ablehnungAus('sendrawtransaction RPC error: {"code":-26,"message":"insufficient fee, '
+              'rejecting replacement ${'ab' * 32}, less fees than conflicting txs; '
+              '0.00000141 < 0.00000282"}'),
+          Ablehnung.schonAusgegeben);
+      expect(ablehnungAus('replacement-adds-unconfirmed'), Ablehnung.schonAusgegeben);
+      expect(ablehnungAus('mempool min fee not met, 141 < 300'), Ablehnung.gebuehr);
+    });
+
     test('keine Verbindung oder 429: sicher nicht gesendet', () async {
       netz.sendeFehler = const EsploraUnerreichbar('zu');
       expect(await sende(), isA<ZahlungNichtGesendet>());
