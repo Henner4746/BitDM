@@ -74,6 +74,39 @@ class Sprache {
     }
   }
 
+  static Future<void> pause() => _still('pause');
+  static Future<void> weiter() => _still('weiter');
+
+  /// Wie schnell abgespielt wird, 1 = wie gesprochen. Die Tonhoehe bleibt.
+  static Future<void> setzeTempo(double tempo) => _still('tempo', {'wert': tempo});
+
+  /// Wie weit der Spieler ist. Null, wenn gerade nichts laeuft (zu Ende
+  /// gespielt, angehalten mit [halt], oder es gibt hier keinen Spieler).
+  static Future<({Duration stand, Duration dauer})?> stand() async {
+    try {
+      final m = await _kanal.invokeMapMethod<String, Object?>('stand');
+      if (m == null) return null;
+      return (
+        stand: Duration(milliseconds: m['ms'] as int? ?? 0),
+        dauer: Duration(milliseconds: m['dauer'] as int? ?? 0),
+      );
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  static Future<void> _still(String was, [Map<String, Object?>? mit]) async {
+    try {
+      await _kanal.invokeMethod<void>(was, mit);
+    } on MissingPluginException {
+      // hier gibt es keinen Spieler
+    } on PlatformException {
+      // schon zu Ende
+    }
+  }
+
   static Future<void> halt() async {
     try {
       await _kanal.invokeMethod<void>('halt');
