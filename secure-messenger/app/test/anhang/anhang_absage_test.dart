@@ -15,12 +15,16 @@ class _Kern extends FakeMessengerCore {
   Object? absage;
   int gesendet = 0;
 
+  /// Wird gerufen, waehrend der Upload laeuft.
+  Future<void> Function()? unterwegs;
+
   @override
   Future<Message> sendeAnhang(String contactId, File datei,
       {String? name,
       int? groesse,
       bool einmal = false,
       bool weitergeleitet = false}) async {
+    await unterwegs?.call();
     final a = absage;
     if (a != null) throw a;
     gesendet++;
@@ -34,6 +38,10 @@ class _Kern extends FakeMessengerCore {
         timestamp: DateTime.now(),
         weitergeleitet: weitergeleitet);
   }
+
+  /// Einer, der wirklich im Verlauf steht, mit Datei.
+  Future<Message> echterAnhang(String contactId, File datei) =>
+      super.sendeAnhang(contactId, datei, name: 'notiz.txt', groesse: 5);
 }
 
 void main() {
@@ -101,5 +109,47 @@ void main() {
     await st.nochmalSenden(chat, m);
     expect(st.letzterFehler, 'relay.anhangFehlt');
     expect(kern.gesendet, 0);
+  });
+
+  /// Ein Anhang, der nie ankam und dessen Datei noch da ist.
+  Future<Message> alterAnhang() async {
+    final m = await kern.echterAnhang(chat, datei);
+    await st.unterhaltungOeffnen(chat);
+    expect(st.anhangZu(chat, m.id)?.pfad, isNotNull);
+    return m;
+  }
+
+  /// Nach dem Loeschen liest die App den Verlauf neu; so lange warten.
+  Future<bool> nochDa(Message m) async {
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    return st.verlaufVon(chat).any((x) => x.id == m.id);
+  }
+
+  test('SCHEITERT DER UPLOAD, BLEIBT DIE ALTE DA, auch wenn man inzwischen '
+      'etwas anderes geschrieben hat', () async {
+    final m = await alterAnhang();
+    kern
+      ..unterwegs = (() => st.senden(chat, 'schreibe derweil weiter'))
+      ..absage = const RelayException('Verbindung verloren');
+    await st.nochmalSenden(chat, m);
+    expect(st.verlaufVon(chat).map((x) => x.text),
+        contains('schreibe derweil weiter'));
+    expect(await nochDa(m), isTrue,
+        reason: 'die Datei ist weg, und nichts ging hinaus');
+
+    kern
+      ..unterwegs = null
+      ..absage = null;
+    await st.nochmalSenden(chat, m);
+    expect(kern.gesendet, 1);
+    expect(await nochDa(m), isFalse, reason: 'das Bild steht zweimal da');
+  });
+
+  test('DOPPELT GETIPPT geht sie einmal hinaus', () async {
+    final m = await alterAnhang();
+    await Future.wait(
+        [st.nochmalSenden(chat, m), st.nochmalSenden(chat, m)]);
+    expect(kern.gesendet, 1);
+    expect(st.letzterFehler, isNull);
   });
 }
