@@ -545,10 +545,11 @@ class FakeMessengerCore implements MessengerCore {
       };
 
   @override
-  Future<void> markiereUngelesen(String contactId) async {
+  Future<bool> markiereUngelesen(String contactId) async {
     if (!_kennt(contactId)) throw UnknownContactException(contactId);
     final i = _msgs[contactId]?.lastIndexWhere((m) => !m.isMine && !m.widerrufen) ?? -1;
     if (i >= 0 && i < (_gelesenBis[contactId] ?? 0)) _gelesenBis[contactId] = i;
+    return i >= 0;
   }
 
   @override

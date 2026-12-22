@@ -2281,9 +2281,11 @@ class AppState extends ChangeNotifier {
   }
 
   /// "Als ungelesen markieren": die neueste fremde Nachricht zaehlt wieder.
-  Future<void> markiereUngelesen(String id) async {
-    await core.markiereUngelesen(id);
+  /// false, wenn dort noch niemand sonst geschrieben hat.
+  Future<bool> markiereUngelesen(String id) async {
+    final ging = await core.markiereUngelesen(id);
     await _ladeUngelesen();
+    return ging;
   }
 
   Future<void> unterhaltungOeffnen(String id) async {

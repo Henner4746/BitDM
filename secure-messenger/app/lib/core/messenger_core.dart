@@ -522,9 +522,9 @@ abstract class MessengerCore {
   Future<Map<String, int>> ungelesenJeChat();
 
   /// Stellt die neueste fremde Nachricht in [contactId] wieder auf ungelesen.
-  /// Nur auf diesem Geraet, die Gegenstelle erfaehrt nichts. Tut nichts, wenn
-  /// dort noch niemand sonst geschrieben hat.
-  Future<void> markiereUngelesen(String contactId);
+  /// Nur auf diesem Geraet, die Gegenstelle erfaehrt nichts. false, wenn dort
+  /// noch niemand sonst geschrieben hat.
+  Future<bool> markiereUngelesen(String contactId);
 
   /// Je Kontakt und Gruppe die neueste Nachricht und wann dort zuletzt etwas
   /// war — fuer die Zeilen und die Reihenfolge der Chatliste.

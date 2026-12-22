@@ -4222,9 +4222,9 @@ class RealMessengerCore implements MessengerCore {
   }
 
   @override
-  Future<void> markiereUngelesen(String contactId) async {
+  Future<bool> markiereUngelesen(String contactId) async {
     _fordereChat(contactId);
-    _chats!.merkeUngelesen(contactId);
+    return _chats!.merkeUngelesen(contactId);
   }
 
   @override

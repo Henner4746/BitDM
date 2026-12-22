@@ -47,6 +47,11 @@ extension _Chatliste on _HomeState {
                 () => st.setzeOrdnung(id, archiviert: !k.archiviert)),
             eintrag(k.stumm ? t('unmute') : t('mute'),
                 () => st.setzeOrdnung(id, stumm: !k.stumm)),
+            // NICHT AM OFFENEN CHAT: den sieht man gerade an.
+            if (st.ungelesenIn(id) > 0)
+              eintrag(t('n_liste.alsGelesen'), () => unawaited(st.markiereGelesen(id)))
+            else if (st.offeneUnterhaltung != id && st.vorschauen[id]?.nachricht != null && !st.istNotizen(id))
+              eintrag(t('n_liste.alsUngelesen'), () => unawaited(_alsUngelesen(id))),
             eintrag(t('export.menu'), () => unawaited(chatExportieren(id))),
             // Nur an einem Gegenueber: die Notizen hat man mit sich selbst,
             // und eine Gruppe hat keine einzelne ID.
@@ -61,6 +66,10 @@ extension _Chatliste on _HomeState {
         );
       },
     );
+  }
+
+  Future<void> _alsUngelesen(String id) async {
+    if (!await st.markiereUngelesen(id)) _hinweis(t('n_liste.nichtsZuLesen'));
   }
 
   /// "Chat exportieren": erst der deutliche Hinweis, dann Text oder Webseite.
@@ -531,9 +540,22 @@ extension _Chatliste on _HomeState {
               onTap: () => setState(() => _zeigeArchiv = true),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(22, 12, 22, 8),
-                child: Text(
-                    '${t('archived').toUpperCase()} (${st.aktiveKontakte.where((c) => c.archiviert).length + st.gruppen.where((g) => g.archiviert).length})',
-                    style: mono(size: 11, color: p.muted, spacing: 1.2)),
+                child: Row(children: [
+                  Flexible(
+                    child: Text(
+                        '${t('archived').toUpperCase()} (${st.aktiveKontakte.where((c) => c.archiviert).length + st.gruppen.where((g) => g.archiviert).length})',
+                        style: mono(size: 11, color: p.muted, spacing: 1.2)),
+                  ),
+                  // SONST MERKT ES NIEMAND: Eine Nachricht in einem
+                  // archivierten Chat war von der Liste aus nicht zu sehen.
+                  if (_ungelesenImArchiv > 0) ...[
+                    const SizedBox(width: 10),
+                    Semantics(
+                      label: _ungelesenAnsage(_ungelesenImArchiv),
+                      child: ExcludeSemantics(child: ungelesenMarke(_ungelesenImArchiv)),
+                    ),
+                  ],
+                ]),
               ),
             ),
           if (contacts.isEmpty && st.offeneAnfragen.isEmpty && st.eigeneAnfragen.isEmpty)
@@ -761,6 +783,14 @@ extension _Chatliste on _HomeState {
   /// koennte die sichtbare Zeile und die Ansage auseinanderlaufen lassen.
   String _ansageName(String id) =>
       st.istNotizen(id) ? t('notes') : kontaktTitel(id);
+
+  /// Alles Ungelesene in archivierten Chats zusammen.
+  int get _ungelesenImArchiv => [
+        for (final k in st.aktiveKontakte)
+          if (k.archiviert) st.ungelesenIn(k.id),
+        for (final g in st.gruppen)
+          if (g.archiviert) st.ungelesenIn(g.id),
+      ].fold(0, (summe, n) => summe + n);
 
   /// "3 ungelesene Nachrichten" — die echte Zahl, auch wo die Pille "99+"
   /// zeigt. Leer, wenn nichts ungelesen ist.

@@ -18,6 +18,7 @@ const Map<String, Map<String, String>> texteNListe = {
     // Im Menue einer Unterhaltung.
     'n_liste.alsUngelesen': 'Mark as unread',
     'n_liste.alsGelesen': 'Mark as read',
+    'n_liste.nichtsZuLesen': 'Nobody has written to you here yet.',
   },
   'de': <String, String>{
     'n_liste.gestern': 'Gestern',
@@ -32,5 +33,6 @@ const Map<String, Map<String, String>> texteNListe = {
 
     'n_liste.alsUngelesen': 'Als ungelesen markieren',
     'n_liste.alsGelesen': 'Als gelesen markieren',
+    'n_liste.nichtsZuLesen': 'Hier hat dir noch niemand geschrieben.',
   },
 };
