@@ -38,9 +38,13 @@ extension _Verteilerlisten on _HomeState {
   void verteilerBlatt(Verteiler alt) {
     final text = TextEditingController();
     String? meldung;
-    // Wer die Nachricht nicht bekam. Der naechste Versuch geht nur an sie —
-    // solange der Text derselbe ist.
-    Set<String>? offen;
+    // Wer die Nachricht schon hat. Der naechste Versuch geht nur an die
+    // anderen — solange der Text derselbe ist.
+    //
+    // NICHT "wer sie nicht bekam" (bis 22.12.2026): wer danach ueber "Liste
+    // ändern" jemanden dazunahm, sah ihn auf der Liste, und der naechste
+    // Versuch liess ihn still aus.
+    final bekommen = <String>{};
     var gesendet = '';
     var laeuft = false;
     showModalBottomSheet<void>(
@@ -50,7 +54,8 @@ extension _Verteilerlisten on _HomeState {
         final v = st.verteiler.where((x) => x.id == alt.id).firstOrNull ?? alt;
         final roh = _ausgeschrieben(text.text.trim());
         final zuViel = zuVieleZeichen(roh);
-        final bereit = roh.isNotEmpty && zuViel == 0 && !laeuft;
+        final offen = {...v.mitglieder}..removeAll(bekommen);
+        final bereit = roh.isNotEmpty && zuViel == 0 && !laeuft && offen.isNotEmpty;
 
         Future<void> schicke() async {
           neu(() {
@@ -58,6 +63,7 @@ extension _Verteilerlisten on _HomeState {
             meldung = null;
           });
           final r = await st.sendeAnVerteiler(v.id, roh, nur: offen);
+          bekommen.addAll(offen.difference({...r.gescheitert, ...r.keinKontakt}));
           // Den Grund sagt dieses Blatt; stehen geblieben hinge er sonst ueber
           // dem naechsten Chat.
           if (r.fehlgeschlagen > 0 && st.letzterFehler == 'zuLang') st.vergissFehler();
@@ -74,7 +80,6 @@ extension _Verteilerlisten on _HomeState {
           neu(() {
             laeuft = false;
             gesendet = text.text;
-            offen = r.gescheitert.isEmpty ? null : r.gescheitert.toSet();
             meldung = [
               if (r.gesendet > 0) '${t('listSent').replaceFirst('{n}', '${r.gesendet}')}.',
               if (r.gescheitert.isNotEmpty)
@@ -113,7 +118,7 @@ extension _Verteilerlisten on _HomeState {
                   onChanged: (jetzt) => neu(() {
                     // Ein anderer Text ist eine neue Nachricht, an alle.
                     if (jetzt == gesendet) return;
-                    offen = null;
+                    bekommen.clear();
                     meldung = null;
                   }),
                   decoration: InputDecoration(border: InputBorder.none, hintText: t('message'),
@@ -145,7 +150,19 @@ extension _Verteilerlisten on _HomeState {
                 const SizedBox(width: 8),
                 Expanded(child: outlineBtn(t('n_zeit.listeAendern'), () async {
                   await _legeVerteilerAnDialog(aendere: v);
-                  if (ctx.mounted) neu(() {});
+                  if (!ctx.mounted) return;
+                  neu(() {
+                    if (bekommen.isEmpty) return;
+                    // Die Namen von vorhin stimmen nicht mehr.
+                    final jetzt = st.verteiler.where((x) => x.id == v.id).firstOrNull ?? v;
+                    final rest = [
+                      for (final m in jetzt.mitglieder)
+                        if (!bekommen.contains(m)) kontaktEinzeilig(m),
+                    ];
+                    meldung = rest.isEmpty
+                        ? t('n_bedienung.listeFertig')
+                        : t('n_zeit.listeGescheitert').replaceFirst('{wer}', rest.join(', '));
+                  });
                 }, accent: false, padding: const EdgeInsets.all(10))),
               ]),
             ]),

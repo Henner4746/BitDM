@@ -311,6 +311,55 @@ void main() {
       await warte(tester, 2400);
     });
 
+    testWidgets('ERST HALB GESENDET, DANN DIE LISTE GEAENDERT: an alle, die ihn noch nicht haben', (tester) async {
+      await auf(tester);
+      // Ein dritter Kontakt; der Entwurfskern nimmt nach 1,2 s an.
+      await st.kontaktHinzufuegen('zyxwvutsrqponmlkjihgfedcba9876543210');
+      await tester.pump(const Duration(seconds: 2));
+      await warte(tester);
+      ids = [for (final k in st.aktiveKontakte) if (!st.istNotizen(k.id)) k.id];
+      expect(ids.length, greaterThanOrEqualTo(3));
+      // Der Letzte steht noch nicht drauf, und beim Vorletzten scheitert es.
+      final (weg, neu) = (ids[ids.length - 2], ids.last);
+      await tester.runAsync(
+          () => st.legeVerteilerAn('Nachbarn', ids.sublist(0, ids.length - 1)));
+      await warte(tester);
+      kern.scheitertBei.add(weg);
+      await oeffneListe(tester);
+      await tester.enterText(text, 'Grillen am Samstag');
+      await tester.pump();
+      await tippe(tester, 'Senden');
+      kern.gesendet.clear();
+      kern.scheitertBei.clear();
+
+      Future<void> kreuze(String id) async {
+        await tippe(tester, 'Liste ändern');
+        final zeile = find.byType(CheckboxListTile).at(ids.indexOf(id));
+        await tester.ensureVisible(zeile);
+        await tester.tap(zeile);
+        await warte(tester);
+        await tester.tap(tun);
+        await warte(tester, 600);
+      }
+
+      // Runter mit dem, bei dem es scheiterte: jetzt haben ihn alle.
+      await kreuze(weg);
+      expect(zeileMit('Nicht gesendet an:'), findsNothing);
+      expect(find.text('Alle auf dieser Liste haben die Nachricht schon.'), findsOneWidget);
+      await tippe(tester, 'Senden');
+      expect(kern.gesendet, isEmpty, reason: 'wer ihn hat, bekam ihn doppelt');
+      expect(text, findsOneWidget);
+
+      // Und ein Neuer drauf.
+      await kreuze(neu);
+      expect(zeileMit('Nicht gesendet an:'), findsOneWidget);
+      await tippe(tester, 'Senden');
+      expect(kern.gesendet, [(neu, 'Grillen am Samstag')],
+          reason: 'wer neu auf der Liste stand, wurde still ausgelassen');
+      expect(text, findsNothing);
+      await warte(tester, 2400);
+    });
+
     testWidgets('LOESCHEN FRAGT NACH', (tester) async {
       await mitListe(tester);
       await oeffneListe(tester);
