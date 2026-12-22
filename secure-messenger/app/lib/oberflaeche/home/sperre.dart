@@ -32,20 +32,48 @@ extension _Sperre on _HomeState {
   /// waere sie weg.
   Widget schluesselspeicherScreen() {
     final aufLinux = !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
+    return _startHaeltAn(
+      key: const ValueKey('schluesselspeicher-zu'),
+      titel: t('keyStoreTitle'),
+      text: t(aufLinux ? 'keyStoreLinux' : 'keyStoreOther'),
+      beruhigung: t('keyStoreSafe'),
+    );
+  }
+
+  /// Ein zweites BitDM auf derselben Datenbank (AppState.schonOffen).
+  ///
+  /// Normalerweise sieht das niemand: das Startprogramm holt das offene
+  /// Fenster nach vorn, statt ein zweites zu bauen. Hier landet man, wenn das
+  /// nicht ging — und dann soll dastehen, warum dieses Fenster nichts tut.
+  Widget schonOffenScreen() => _startHaeltAn(
+        key: const ValueKey('schon-offen'),
+        titel: t('n_pcstart.offenTitel'),
+        text: t('n_pcstart.offenText'),
+        beruhigung: t('n_pcstart.offenSicher'),
+      );
+
+  /// Der Start kommt nicht weiter: was los ist, dass nichts verloren ist, und
+  /// "Erneut versuchen". Mehr nicht.
+  Widget _startHaeltAn({
+    required Key key,
+    required String titel,
+    required String text,
+    required String beruhigung,
+  }) {
     final laeuft = st.startetGerade;
     return SingleChildScrollView(
-      key: const ValueKey('schluesselspeicher-zu'),
+      key: key,
       padding: const EdgeInsets.fromLTRB(28, 28, 28, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 40),
-          h2(t('keyStoreTitle')),
+          h2(titel),
           const SizedBox(height: 8),
-          Text(t(aufLinux ? 'keyStoreLinux' : 'keyStoreOther'),
+          Text(text,
               style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
           const SizedBox(height: 22),
-          _hinweisKasten(t('keyStoreSafe'), warnend: false),
+          _hinweisKasten(beruhigung, warnend: false),
           const SizedBox(height: 14),
           outlineBtn(
               t(laeuft ? 'keyStoreTrying' : 'keyStoreRetry'),

@@ -126,6 +126,7 @@ extension _Navigation on _HomeState {
 
   Widget buildScreen() {
     if (!st.bereit) {
+      if (st.schonOffen) return schonOffenScreen();
       return st.schluesselspeicherZu
           ? schluesselspeicherScreen()
           : const SizedBox.shrink();

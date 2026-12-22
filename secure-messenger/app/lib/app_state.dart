@@ -339,6 +339,13 @@ class AppState extends ChangeNotifier {
   /// ohne entsperrten Schluesselbund blieb das Fenster leer, ohne ein Wort.
   bool schluesselspeicherZu = false;
 
+  /// Ob beim letzten [boot] schon ein ANDERES BitDM auf diesem Rechner lief
+  /// (core/store/instanz_sperre.dart).
+  ///
+  /// Wie bei [schluesselspeicherZu] bleibt [bereit] dann false: dieses Fenster
+  /// fasst nichts an, zeigt nur, was los ist, und bietet "Erneut versuchen".
+  bool schonOffen = false;
+
   /// Ob [boot] gerade laeuft — der Knopf "Erneut versuchen" ruht solange.
   bool get startetGerade => _bootLauf != null;
   Future<void>? _bootLauf;
@@ -369,6 +376,7 @@ class AppState extends ChangeNotifier {
         // Es GIBT eine Identitaet, sie liegt nur in einem Fach, das noch
         // niemand geoeffnet hat. Das ist kein Fehler, sondern der Zweck.
         schluesselspeicherZu = false;
+        schonOffen = false;
         hatIdentitaet = true;
         gesperrt = true;
         bereit = true;
@@ -376,9 +384,14 @@ class AppState extends ChangeNotifier {
       } on SchluesselspeicherException {
         // Der Speicher ist zu, nicht leer — siehe [schluesselspeicherZu].
         schluesselspeicherZu = true;
+        schonOffen = false;
+        return;
+      } on SchonOffenException {
+        schonOffen = true;
         return;
       }
       schluesselspeicherZu = false;
+      schonOffen = false;
       if (hatIdentitaet) await _nachIdentitaet();
       bereit = true;
     } finally {

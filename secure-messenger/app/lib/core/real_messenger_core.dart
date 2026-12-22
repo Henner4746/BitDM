@@ -53,6 +53,7 @@ import 'net/relay_client.dart';
 import 'secret_store.dart';
 import 'store/chat_repository.dart';
 import 'store/encrypted_database.dart';
+import 'store/instanz_sperre.dart';
 import 'store/signal_store.dart';
 import 'store/sicherung.dart';
 import 'store/signal_store_repository.dart';
@@ -696,6 +697,10 @@ class RealMessengerCore implements MessengerCore {
   @override
   Future<bool> initialize() async {
     if (_store != null) return true;
+    // ALLERERSTER SCHRITT: laeuft schon ein BitDM auf dieser Datenbank, darf
+    // hier nichts mehr folgen — auch nicht das Aufraeumen gleich darunter, das
+    // dem anderen Fenster seine gerade geoeffneten Dateien wegnaehme.
+    _nimmInstanzSperre();
     // RESTE VOM LETZTEN LAUF: ist die App abgestuerzt oder abgeschossen
     // worden, waehrend eine entschluesselte Kopie herausgegeben war, liegt
     // sie noch da. VOR dem Lesen der Entropie — bei gesperrter App wirft das
@@ -708,8 +713,22 @@ class RealMessengerCore implements MessengerCore {
     return true;
   }
 
+  /// Ob dieser Kern die Sperre schon haelt (store/instanz_sperre.dart).
+  bool _haeltInstanzSperre = false;
+
+  /// Haelt die Datenbank fuer diesen Prozess fest, oder wirft
+  /// [SchonOffenException]. Einmal genommen bleibt sie bis [dispose] — auch
+  /// ueber [lock] hinweg: eine gesperrte App hat die Datenbank zwar zu, ist
+  /// aber immer noch das eine BitDM, das laeuft.
+  void _nimmInstanzSperre() {
+    if (_haeltInstanzSperre) return;
+    if (!InstanzSperre.nimm(databasePath)) throw const SchonOffenException();
+    _haeltInstanzSperre = true;
+  }
+
   @override
   Future<List<String>> createIdentity() async {
+    _nimmInstanzSperre();
     if (_store != null || await secretStore.read() != null) {
       throw StateError('es gibt bereits eine Identitaet');
     }
@@ -779,6 +798,7 @@ class RealMessengerCore implements MessengerCore {
 
   @override
   Future<String> restoreIdentity(List<String> words) async {
+    _nimmInstanzSperre();
     if (_store != null || await secretStore.read() != null) {
       throw StateError('es gibt bereits eine Identitaet');
     }
@@ -6704,7 +6724,13 @@ class RealMessengerCore implements MessengerCore {
     _chats = null;
     _signalRepo = null;
     _vergissRuheSchluessel();
-    _raeumeKlartextAuf();
+    // Ein Kern, der die Sperre nie bekam, gehoert zu einem zweiten Fenster —
+    // die Kopien dort sind nicht seine.
+    if (_haeltInstanzSperre) {
+      _raeumeKlartextAuf();
+      _haeltInstanzSperre = false;
+      InstanzSperre.gibFrei(databasePath);
+    }
     await _connCtl.close();
     await _incoming.close();
     await _status.close();
