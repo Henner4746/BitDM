@@ -247,7 +247,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// "Neu verbinden": auch dann, wenn die Leitung zu stehen scheint.
   Future<void> neuVerbinden() async {
     _fehlversuche = 0;
-    if (verbindung == ConnectionState.online) await core.disconnect();
+    _echt?.leitungAufgeben();
     await _versucheVerbindung();
   }
 
@@ -2060,6 +2060,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   void _hoereZu() {
     if (_abos.isNotEmpty) return;
+    // Nach dem Entsperren verbindet sie sich erst: was davor war, zaehlt nicht.
+    ohneNetzSeit = null;
     _echt?.leitungBeobachten = _imVordergrund || verbindungImHintergrund;
     _abos
       ..add(core.connectionStateChanges.listen((s) {

@@ -30,6 +30,19 @@ import '../support/relay_process.dart';
 
 const _kurz = Duration(milliseconds: 400);
 
+/// Eine tote Leitung zu schliessen dauert: die Gegenseite antwortet ja nicht
+/// (dart:io wartet fuenf Sekunden, der Browser drei).
+class _ZaehesRelay extends ZaehlRelay {
+  _ZaehesRelay(super.identity, super.lage, this.schliessen);
+  final Duration Function() schliessen;
+  @override
+  Future<void> dispose() async {
+    final d = schliessen();
+    if (d > Duration.zero) await Future<void>.delayed(d);
+    await super.dispose();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
@@ -149,6 +162,20 @@ void main() {
       expect(abbrueche(), isEmpty);
       // Danach gilt die gewoehnliche Geduld.
       antwort = (_, _) {};
+      await expectLater(schicke(), throwsA(isA<RelayException>()));
+      expect(client.isConnected, isFalse);
+    });
+
+    // Der Abgleich zwischen zwei Geraeten schickt Stuecke von zwanzig,
+    // dreissig Kilobyte. Mit fester Frist fiele auf gedrosselter Leitung
+    // mitten im Hochladen jedes Mal die Verbindung, und danach ginge es von
+    // vorn los.
+    test('EIN GROSSER RAHMEN BEKOMMT MEHR ZEIT, ein kleiner nicht', () async {
+      antwort = (s, m) =>
+          Timer(const Duration(milliseconds: 1500), () => bestaetige(s, m));
+      await client.connect();
+      await client.send('b' * 56, Uint8List.fromList(List.filled(4000, 1)));
+      expect(client.isConnected, isTrue);
       await expectLater(schicke(), throwsA(isA<RelayException>()));
       expect(client.isConnected, isFalse);
     });
@@ -414,8 +441,10 @@ void main() {
     late Relaylage lage;
     late RealMessengerCore kern;
     late ZaehlRelay relay;
+    var schliessen = Duration.zero;
 
     setUp(() async {
+      schliessen = Duration.zero;
       ordner = await Directory.systemTemp.createTemp('bitdm-pausen');
       lage = Relaylage();
       kern = RealMessengerCore(
@@ -423,7 +452,7 @@ void main() {
         databasePath: '${ordner.path}${Platform.pathSeparator}t.db',
         relayUri: Uri.parse('http://127.0.0.1:1'),
         relayFactory: (uri, id) {
-          final r = ZaehlRelay(id, lage);
+          final r = _ZaehesRelay(id, lage, () => schliessen);
           lage.gebaut.add(r);
           return relay = r;
         },
@@ -438,6 +467,89 @@ void main() {
 
     Future<bool> warte(bool Function() f, Duration frist) =>
         Nutzer.warteBis(f, frist: frist);
+
+    // Wer hier drueckt, hat meist gerade eine tote Leitung. Es dauerte, bis
+    // sie zu war, und so lange stand weiter "Verbunden" da. Wer deshalb noch
+    // einmal drueckte, verband sich, und Sekunden spaeter riss das erste
+    // Trennen die neue Leitung wieder mit.
+    test('"NEU VERBINDEN" WARTET NICHT AUF DIE TOTE LEITUNG, und zweimal '
+        'gedrueckt gibt es nur eine neue', () async {
+      final st = AppState(kern)..updateBenachrichtigen = false;
+      await st.boot();
+      await st.identitaetAnlegen();
+      bool online() => st.verbindung == ConnectionState.online;
+      expect(await warte(online, const Duration(seconds: 5)), isTrue);
+      final vorher = lage.gebaut.length;
+
+      schliessen = const Duration(seconds: 2);
+      unawaited(st.neuVerbinden());
+      expect(
+          await warte(
+              () =>
+                  lage.gebaut.length > vorher &&
+                  kern.connectionState == ConnectionState.online,
+              const Duration(seconds: 1)),
+          isTrue);
+      expect(lage.gebaut, hasLength(vorher + 1));
+
+      unawaited(st.neuVerbinden());
+      unawaited(st.neuVerbinden());
+      await Future<void>.delayed(const Duration(seconds: 5));
+      expect(online(), isTrue);
+      expect(lage.gebaut, hasLength(vorher + 2));
+      expect(lage.gebaut.where((r) => r.verbunden), hasLength(1),
+          reason: 'eine vergessene Leitung meldet spaeter ihren Abbruch, und '
+              'die App hielte ihn fuer den der neuen');
+      st.dispose();
+    }, timeout: const Timeout(Duration(minutes: 1)));
+
+    // Daran haengt die Zeile im Chat (home/leitung.dart).
+    test('SEIT WANN KEINE VERBINDUNG DA IST: ab dem Abbruch, bis sie wieder '
+        'steht, und nie bei "nur in der Naehe"', () async {
+      final st = AppState(kern)..updateBenachrichtigen = false;
+      await st.boot();
+      await st.identitaetAnlegen();
+      bool online() => st.verbindung == ConnectionState.online;
+      expect(await warte(online, const Duration(seconds: 5)), isTrue);
+      expect(st.ohneNetzSeit, isNull);
+
+      relay.herein(const RelayDisconnected(1006));
+      expect(await warte(() => !online(), const Duration(seconds: 2)), isTrue);
+      final seit = st.ohneNetzSeit;
+      expect(seit, isNotNull);
+      // Der Wiederaufbau zwischendurch ("verbindet") stellt sie nicht zurueck.
+      expect(
+          await warte(() {
+            if (!online()) expect(st.ohneNetzSeit, seit);
+            return online();
+          }, const Duration(seconds: 5)),
+          isTrue);
+      expect(st.ohneNetzSeit, isNull);
+
+      await st.setzeEinstellungen(
+          st.einstellungen.copyWith(nurNahbereich: true));
+      expect(await warte(() => !online(), const Duration(seconds: 5)), isTrue);
+      expect(st.ohneNetzSeit, isNull);
+      st.dispose();
+    }, timeout: const Timeout(Duration(minutes: 1)));
+
+    test('EIN TRENNEN, DAS LANGE DAUERT, reisst die naechste Leitung nicht mit',
+        () async {
+      await kern.initialize();
+      await kern.createIdentity();
+      await kern.connect();
+      expect(kern.connectionState, ConnectionState.online);
+      schliessen = const Duration(seconds: 1);
+      final erstes = kern.disconnect();
+      // In den Vordergrund und gleich wieder weg, dann noch einmal zurueck.
+      await kern.disconnect();
+      await kern.connect();
+      expect(kern.connectionState, ConnectionState.online);
+      await erstes;
+      expect(kern.connectionState, ConnectionState.online);
+      schliessen = Duration.zero;
+      await kern.dispose();
+    });
 
     test('EIN RELAY, DER HEREINLAESST UND DANN SCHWEIGT, wird nicht im Takt '
         'bestuermt', () async {

@@ -208,8 +208,15 @@ extension _Leitungsansicht on _HomeState {
 }
 
 /// Nimmt BitDM-Adressen aus [text], mit und ohne Striche.
+///
+/// Am Stueck oder in VIERERGRUPPEN mit immer demselben Trenner, wie
+/// BitdmAddress.format sie setzt. Trenner an jeder Stelle machten auch aus einem
+/// englischen Satz ohne Komma eine Adresse. Nach oben offen: klebt etwas an der
+/// Adresse, faellt lieber das mit weg, als dass ihr Ende stehen bleibt.
 String ohneAdressen(String text) => text.replaceAll(
-    RegExp(r'[a-z2-7](?:[- ]?[a-z2-7]){55}', caseSensitive: false), '[ID]');
+    RegExp(r'[a-z2-7]{56,}|[a-z2-7]{4}([- ])(?:[a-z2-7]{4}\1){12,}[a-z2-7]{4}',
+        caseSensitive: false),
+    '[ID]');
 
 /// Zeigt [bau] erst, wenn [seit] ein paar Sekunden her ist.
 ///
