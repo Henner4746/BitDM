@@ -313,9 +313,17 @@ extension _KontaktNeu on _HomeState {
         const SizedBox(height: 16),
         _knopfBreite(outlineBtn(t('sendReq'), sendReq, padding: const EdgeInsets.all(13))),
         if (reqErgebnis case final erg?) _anfrageKarte(erg),
-        if (st.letzterFehler == 'adresseUngueltig') ...[
+        if (st.adressFehler) ...[
           const SizedBox(height: 12),
-          Text(t('badAddress'), style: mono(size: 11.5, color: p.accLight, height: 1.5)),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+                t(st.letzterFehler == 'eigeneId'
+                    ? 'n_einstieg.eigeneId'
+                    : 'badAddress'),
+                key: const ValueKey('adress-fehler'),
+                style: mono(size: 11.5, color: p.accLight, height: 1.5)),
+          ),
         ],
         // Wie auf 'secure': im Fenster schob der Spacer die 11-pt-Fussnote an
         // den unteren Fensterrand, mit mehreren hundert Pixeln Leere darueber.

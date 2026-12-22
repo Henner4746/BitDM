@@ -863,6 +863,7 @@ extension _Unterhaltung on _HomeState {
     // roh stand dann "phraseUngueltig" ueber der Eingabezeile.
     if (f == 'phraseUngueltig') return t('phraseInvalid');
     if (f == 'adresseUngueltig') return t('badAddress');
+    if (f == 'eigeneId') return t('n_einstieg.eigeneId');
     if (f == 'pushFremd') return t('pushForeign');
     if (f == 'sicherungPasstNicht') return t('backupWrong');
     // WAS HIER NICHT AUFGEZAEHLT IST, WIRD TROTZDEM GEZEIGT.

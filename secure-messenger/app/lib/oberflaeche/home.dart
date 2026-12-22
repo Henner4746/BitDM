@@ -394,6 +394,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   final addCtl = TextEditingController();
 
+  /// Was zuletzt in [addCtl] stand, siehe [_addGeaendert].
+  String _addZuletzt = '';
+
   /// Nur fuer den sichtbaren Fokusrahmen der beiden mehrzeiligen Felder.
   ///
   /// Beide liegen in einem Container, der den Rahmen zeichnet und vom Feld
@@ -469,6 +472,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       _addFokus.addListener(_aktualisiere);
       FocusManager.instance.addListener(_fokusNachfassen);
     }
+    addCtl.addListener(_addGeaendert);
     _setzeMeldetexte();
     // Einladungslinks: vom Start (main.dart) und, auf Android, jeder spaetere.
     _einladungen.addListener(_einladungAngekommen);
@@ -487,6 +491,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Eine Methode aus einer Extension ergibt bei jedem Abgreifen eine neue.
   void _einladungAngekommen() {
     if (mounted) setState(() {});
+  }
+
+  /// DIE AUSKUNFT UNTER "ANFRAGE SENDEN" GEHOERT ZU DER ID, DIE IM FELD
+  /// STAND. Aendert sich das Feld, geht sie weg: "Steht schon in deinen
+  /// Kontakten" stand sonst auch unter der naechsten, ganz anderen ID.
+  void _addGeaendert() {
+    // Auch ein Cursorsprung meldet sich hier.
+    if (addCtl.text == _addZuletzt) return;
+    _addZuletzt = addCtl.text;
+    if (!mounted) return;
+    if (reqErgebnis != null) setState(() => reqErgebnis = null);
+    st.vergissAdressFehler();
   }
 
   /// Startet den Zustand und waehlt danach den ersten Bildschirm — beim

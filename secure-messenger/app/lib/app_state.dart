@@ -2124,9 +2124,18 @@ class AppState extends ChangeNotifier {
   /// damit die Oberflaeche einen angenommenen Kontakt gleich oeffnen kann.
   Future<({Hinzugefuegt art, String? id})> kontaktHinzufuegen(
       String adresse) async {
+    // DIE EIGENE ID lehnt der Kern ab wie einen Tippfehler, und dann stand da
+    // "keine gueltige BitDM-ID". Sie ist gueltig, es ist nur die falsche: wer
+    // sie aus der Zwischenablage einfuegt, soll das erfahren.
+    if (meineAdresse.isNotEmpty &&
+        BitdmAddress.normalize(adresse) == BitdmAddress.normalize(meineAdresse)) {
+      letzterFehler = 'eigeneId';
+      notifyListeners();
+      return (art: Hinzugefuegt.ungueltig, id: null);
+    }
     try {
       final k = await core.addContact(adresse);
-      if (letzterFehler == 'adresseUngueltig') letzterFehler = null;
+      vergissAdressFehler();
       // VOR dem Neuladen: danach steht der Kontakt schon im neuen Zustand da.
       final warAktiv =
           kontakte.any((c) => c.id == k.id && c.state == ContactState.active);
@@ -3667,6 +3676,15 @@ class AppState extends ChangeNotifier {
     if (letzterFehler == null) return;
     letzterFehler = null;
     notifyListeners();
+  }
+
+  /// Ob die letzte Meldung zum Feld "Kontakt hinzufuegen" gehoert.
+  bool get adressFehler =>
+      letzterFehler == 'adresseUngueltig' || letzterFehler == 'eigeneId';
+
+  /// Nimmt nur eine Meldung zu diesem Feld weg, keine andere.
+  void vergissAdressFehler() {
+    if (adressFehler) vergissFehler();
   }
 
   /// Setzt eine Fehlermeldung, die nicht aus einem Kernaufruf kommt — etwa

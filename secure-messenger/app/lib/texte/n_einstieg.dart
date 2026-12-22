@@ -24,6 +24,9 @@ const Map<String, Map<String, String>> texteNEinstieg = {
     // Auf den Code zum Hinzufuegen dieses Geraets kam keine Antwort.
     'n_einstieg.beitrittStumm':
         'No answer yet. Compare the code and keep it open on the other device. If it is wrong, cancel and enter it again.',
+
+    // "Kontakt hinzufuegen" mit der eigenen ID.
+    'n_einstieg.eigeneId': "That is your own ID. Enter your friend's ID here.",
   },
   'de': <String, String>{
     'n_einstieg.woerterSub': 'Schreib sie jetzt auf, in dieser Reihenfolge.',
@@ -38,5 +41,7 @@ const Map<String, Map<String, String>> texteNEinstieg = {
 
     'n_einstieg.beitrittStumm':
         'Noch keine Antwort. Vergleiche den Code und lass ihn auf dem anderen Gerät offen. Stimmt er nicht, brich ab und gib ihn neu ein.',
+
+    'n_einstieg.eigeneId': 'Das ist deine eigene ID. Hier kommt die ID deines Freundes hinein.',
   },
 };
