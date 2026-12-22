@@ -121,8 +121,27 @@ void browserNeuLaden() => web.window.location.reload();
 /// bevor er uebernimmt. Nur diese eine Tatsache, kein Name und keine Kennung.
 const String _nurHierSchluessel = 'bitdm-tab-nur-hier';
 
-/// Vermerkt, ob es die Identitaet nur in diesem Tab gibt.
+/// Die Rueckfrage des Browsers beim Verlassen ("Website verlassen?"). Den
+/// Wortlaut bestimmt er selbst. Ein festes Objekt, damit das Abmelden dasselbe
+/// trifft wie das Anmelden.
+final JSFunction _verlassenFrage = ((web.BeforeUnloadEvent e) {
+  e.preventDefault();
+  // Chrome vor 119 und Safari fragen nur, wenn das hier gesetzt ist.
+  e.returnValue = 'BitDM';
+}).toJS;
+
+/// Vermerkt, ob es die Identitaet nur in diesem Tab gibt — fuer andere Tabs und
+/// fuer die Rueckfrage beim Verlassen.
+///
+/// NUR DANN ANGEMELDET, nicht immer: mit App-Passwort geht beim Neuladen
+/// nichts verloren, und eine Seite, die jedes Mal fragt, klickt man weg. In
+/// Safari auf dem iPhone fragt der Browser trotz allem nie.
 void browserNurHier(bool nurHier) {
+  if (nurHier) {
+    web.window.addEventListener('beforeunload', _verlassenFrage);
+  } else {
+    web.window.removeEventListener('beforeunload', _verlassenFrage);
+  }
   try {
     final speicher = web.window.localStorage;
     if (nurHier) {
@@ -141,6 +160,23 @@ bool browserNurHierGemerkt() {
     return web.window.localStorage.getItem(_nurHierSchluessel) != null;
   } catch (_) {
     return false;
+  }
+}
+
+/// Bittet den Browser, die Daten von BitDM nicht von selbst wegzuraeumen.
+///
+/// Ohne die Bitte darf er das, wenn der Platz knapp wird. Chrome und Safari
+/// entscheiden still, Firefox FRAGT den Menschen: dort nur, wenn gerade ein
+/// App-Passwort festgelegt wurde ([eingerichtet]) — wer ablehnt, soll die
+/// Frage nicht bei jedem Start wiedersehen.
+Future<void> browserSpeicherBehalten({required bool eingerichtet}) async {
+  try {
+    final nav = web.window.navigator;
+    if (!eingerichtet && nav.userAgent.contains('Firefox/')) return;
+    if ((await nav.storage.persisted().toDart).toDart) return;
+    await nav.storage.persist().toDart;
+  } catch (_) {
+    // Kann der Browser das nicht, bleibt alles, wie es war.
   }
 }
 

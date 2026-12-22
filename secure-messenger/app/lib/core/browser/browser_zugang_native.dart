@@ -21,6 +21,9 @@ void browserNeuLaden() =>
 void browserNurHier(bool nurHier) =>
     throw UnsupportedError('browserNurHier gibt es nur im Browser');
 
+Future<void> browserSpeicherBehalten({required bool eingerichtet}) =>
+    throw UnsupportedError('browserSpeicherBehalten gibt es nur im Browser');
+
 bool browserHomeHinweisNoetig() => false;
 
 void browserHomeHinweisMerken() =>

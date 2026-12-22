@@ -15,6 +15,7 @@ import 'core/lock/vault_store.dart';
 import 'core/secret_store.dart';
 import 'core/browser/adress_wechsel.dart';
 import 'core/browser/browser_zugang.dart';
+import 'core/browser/identitaets_wache.dart';
 import 'core/browser/tab_draht.dart';
 import 'core/benachrichtigungen.dart';
 import 'core/einladung_eingang.dart';
@@ -222,14 +223,28 @@ Future<void> main(List<String> args) async {
   }
 
   if (tabs != null) {
-    tabs.beiAbgabe = () async {
-      await zustand.gibAb();
-      await datenbankFestschreiben();
-    };
-    // Ein anderer Tab warnt daran, bevor er uebernimmt.
-    void vermerke() => browserNurHier(zustand.identitaetNurImSpeicher);
-    vermerke();
-    zustand.addListener(vermerke);
+    final wache = IdentitaetsWache(
+        nurImTab: browserNurHier, behalten: browserSpeicherBehalten);
+    void pruefe() => wache.pruefe(
+          bereit: zustand.bereit,
+          hatIdentitaet: zustand.hatIdentitaet,
+          hatPasswort: zustand.faktoren.isNotEmpty,
+        );
+    zustand.addListener(pruefe);
+    // Nach dem Abgeben laedt sich der Tab selbst neu. Der Browser fragt dabei
+    // nicht noch einmal: das hat der andere Tab schon getan (tab_hinweis.dart).
+    void ohneRueckfrage() {
+      zustand.removeListener(pruefe);
+      browserNurHier(false);
+    }
+
+    tabs
+      ..beiVerdraengt = ohneRueckfrage
+      ..beiAbgabe = () async {
+        ohneRueckfrage();
+        await zustand.gibAb();
+        await datenbankFestschreiben();
+      };
   }
 
   runApp(BitApp(state: zustand, einladungen: einladungen));

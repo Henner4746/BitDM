@@ -3955,13 +3955,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Ob es die Identitaet NUR im Arbeitsspeicher dieses Tabs gibt: im Browser,
-  /// solange kein App-Passwort eingerichtet ist (main.dart, `basis:`). Neu
-  /// laden, Schliessen oder ein anderer Tab, der uebernimmt, kosten sie dann.
-  ///
-  /// Nur im Browser fragen — auf dem Geraet liegt sie im Schluesselspeicher.
-  bool get identitaetNurImSpeicher => hatIdentitaet && faktoren.isEmpty;
-
   /// NUR IM BROWSER: macht alles zu, bevor dieser Tab an einen anderen abgibt
   /// (core/browser/tab_waechter.dart). Danach ist dieser Zustand nicht mehr zu
   /// gebrauchen, die Seite laedt sich neu.

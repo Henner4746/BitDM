@@ -187,6 +187,8 @@ void main() {
         (tester) async {
       await eins.waechter.starte();
       await zwei.waechter.starte();
+      var dran = false;
+      unawaited(zwei.waechter.dran.then((_) => dran = true));
       zwei.sichtbar = false;
       eins.platz.gibFrei();
       await tester.pump(const Duration(seconds: 10));
@@ -195,7 +197,7 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       await tester.pump();
       expect(zwei.waechter.arbeitet, isTrue);
-      await expectLater(zwei.waechter.dran, completes);
+      expect(dran, isTrue);
       schluss();
     });
   });
@@ -319,7 +321,7 @@ void main() {
       unawaited(st.boot());
       await tester.pump(const Duration(seconds: 3));
       expect(kern.connectionState, ConnectionState.online);
-      expect(st.identitaetNurImSpeicher, isTrue);
+      expect(st.faktoren, isEmpty);
 
       await st.gibAb();
       await tester.pump(const Duration(minutes: 2));
