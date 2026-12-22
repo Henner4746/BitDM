@@ -111,7 +111,7 @@ extension _Navigation on _HomeState {
     if (ziel == null) return;
     switch (ziel) {
       case '#enroll':
-        setState(() { enroll = null; stickSchritt = null; });
+        _schliesseBlatt();
       case '#teilen':
         // Zurueck heisst hier "Abbrechen", wie der Knopf im Blatt.
         unawaited(_teilen.verwirfWartendes());

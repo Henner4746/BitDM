@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/crypto/bip39.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/lock/key_vault.dart' show UnlockFailedException;
 import 'package:bitdm/core/lock/keystore_factor.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/secret_store.dart';
@@ -168,7 +169,11 @@ void main() {
           () => find.byKey(const ValueKey('passwort-zwei')).evaluate().isEmpty);
 
       await tester.runAsync(() => st.sperreWieder());
-      expect(await tester.runAsync(() => st.entsperreMitPasswort(echtes)), isFalse,
+      expect(
+          await tester.runAsync(() => st
+              .entsperreMitPasswort(echtes)
+              .onError<UnlockFailedException>((_, _) => false)),
+          isFalse,
           reason: 'das vergessene Passwort oeffnet immer noch');
       expect(await tester.runAsync(() => st.entsperreMitPasswort(neues)), isTrue);
     });
@@ -256,13 +261,23 @@ void main() {
         expect(fehler, findsOneWidget);
         expect(tester.widget<TextField>(feld).focusNode!.hasFocus, isTrue);
 
-        // Beim Weitertippen verschwindet die alte Meldung.
-        await tester.enterText(feld, echtes);
+        // OHNE NEU HINEINZUKLICKEN weitertippen. Die Meldung steht UEBER dem
+        // Feld; ohne festen Schluessel baute Flutter das Feld dabei neu, und
+        // die Eingabe riss ab — nach dem Fehlversuch und noch einmal nach dem
+        // ersten Zeichen.
+        expect(tester.testTextInput.hasAnyClients, isTrue,
+            reason: 'nach dem Fehlversuch ging Tippen ins Leere');
+        tester.testTextInput.enterText('K');
         await tester.pump();
         expect(fehler, findsNothing);
+        expect(tester.testTextInput.hasAnyClients, isTrue,
+            reason: 'nach dem ersten Zeichen ging Tippen ins Leere');
+        tester.testTextInput.enterText(echtes);
         await tester.testTextInput.receiveAction(TextInputAction.done);
         await bis(tester, () => !st.gesperrt);
         expect(st.gesperrt, isFalse);
+        // Der falsche Kern meldet kurz nach dem Verbinden eine Anfrage.
+        await tester.pump(const Duration(seconds: 2));
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
@@ -281,6 +296,7 @@ void main() {
     testWidgets('mit Fingerabdruck bleibt es beim Knopf', (tester) async {
       await starte(tester);
       await tester.runAsync(() => st.fuegePasswortHinzu(echtes));
+      await tester.runAsync(() => st.bestaetigeMitPasswort(echtes));
       await tester.runAsync(() => st.fuegeBiometrieHinzu());
       await tester.runAsync(() => st.sperreWieder());
       await warte(tester);
@@ -314,6 +330,7 @@ void main() {
       expect(find.text(textFuer('en', 'n_sperre.jedeAllein')), findsOneWidget);
       expect(find.text(textFuer('en', 'n_sperre.nurBio')), findsOneWidget);
 
+      await tester.runAsync(() => st.bestaetigeMitBiometrie());
       await tester.runAsync(() => st.fuegePasswortHinzu(echtes));
       await warte(tester);
       expect(find.text(textFuer('en', 'n_sperre.nurBio')), findsNothing);
@@ -342,6 +359,16 @@ void main() {
 
       await tester.enterText(eins, 'x');
       await tester.pump();
+      expect(zuSchwach, findsNothing);
+
+      // ABBRECHEN NIMMT DIE MELDUNG MIT: sie stand sonst auf der Seite darunter.
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.enterText(zwei, 'x');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await bis(tester, () => zuSchwach.evaluate().isNotEmpty);
+      expect(zuSchwach, findsOneWidget);
+      await tippe(tester, find.text(textFuer('en', 'cancel').toUpperCase()));
+      expect(eins, findsNothing);
       expect(zuSchwach, findsNothing);
     });
   });
