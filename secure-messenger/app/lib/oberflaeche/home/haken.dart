@@ -10,19 +10,24 @@
 part of '../home.dart';
 
 extension _Haken on _HomeState {
+  (String, String) _haken(Message m, {required bool nichtDa}) => nichtDa
+      ? ('!', 'n_rest.standNichtDa')
+      : switch (m.status) {
+          MessageStatus.sending => ('◷', 'n_rest.standWartet'),
+          MessageStatus.sent => ('✓', 'n_rest.standGesendet'),
+          MessageStatus.delivered => ('✓✓', 'n_rest.standZugestellt'),
+          MessageStatus.read => ('✓✓', 'n_rest.standGelesen'),
+          MessageStatus.failed => ('!', 'n_rest.standNichtDa'),
+        };
+
+  /// Der Stand in Worten.
+  String _hakenAnsage(Message m, {required bool nichtDa}) =>
+      t(_haken(m, nichtDa: nichtDa).$2);
+
   Widget _hakenZeichen(Message m, {required bool nichtDa}) {
     final gelesen = !nichtDa && m.status == MessageStatus.read;
-    final (zeichen, ansage) = nichtDa
-        ? ('!', 'n_rest.standNichtDa')
-        : switch (m.status) {
-            MessageStatus.sending => ('◷', 'n_rest.standWartet'),
-            MessageStatus.sent => ('✓', 'n_rest.standGesendet'),
-            MessageStatus.delivered => ('✓✓', 'n_rest.standZugestellt'),
-            MessageStatus.read => ('✓✓', 'n_rest.standGelesen'),
-            MessageStatus.failed => ('!', 'n_rest.standNichtDa'),
-          };
-    final text = Text(zeichen,
-        semanticsLabel: t(ansage),
+    final text = Text(_haken(m, nichtDa: nichtDa).$1,
+        semanticsLabel: _hakenAnsage(m, nichtDa: nichtDa),
         style: mono(size: 9.5, color: gelesen ? p.bg : p.dim));
     if (!gelesen) return text;
     return Container(

@@ -378,7 +378,8 @@ extension _Anhaenge on _HomeState {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          endungsKaestchen(name),
+          // Die Endung steht auch im Namen daneben.
+          ExcludeSemantics(child: endungsKaestchen(name)),
           const SizedBox(width: Masse.nah),
           Flexible(
             child: Column(
@@ -391,9 +392,13 @@ extension _Anhaenge on _HomeState {
                 Text(name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
+                    // Vorgelesen "Anhang: Foto.jpg": sonst hoert man nur einen
+                    // Dateinamen und weiss nicht, was das ist.
+                    semanticsLabel: name == t('voice') ? name : '${t('attachment')}: $name',
                     style: mono(size: 12, color: p.ink, height: 1.35)),
                 const SizedBox(height: 2),
                 Text(statt ?? groesseText(groesse),
+                    semanticsLabel: statt?.replaceAll(' · ', ', '),
                     style: mono(size: 9.5, color: p.dim)),
               ],
             ),

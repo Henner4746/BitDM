@@ -1947,6 +1947,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
           // sieht niemand an, und dieselbe Nachricht meldet sich unten auch.
           // Gelesen ist sie, sobald das Fenster zurueck ist ([fensterFokus]).
           if (m.chatId == offeneUnterhaltung && _siehtHin) {
+            neuImOffenenChat = (id: m.id, um: DateTime.now());
             unawaited(core.markRead(m.chatId));
           } else {
             merkeErsteNeue(m);
@@ -2113,9 +2114,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   @override
   String? get offeneUnterhaltung => _offeneUnterhaltung;
   String? _offeneUnterhaltung;
+
+  /// Die letzte fremde Nachricht, die kam, waehrend man ihren Chat ansah: die
+  /// Oberflaeche sagt sie einmal an (home/vorlesen.dart).
+  ({String id, DateTime um})? neuImOffenenChat;
   set offeneUnterhaltung(String? id) {
     if (id == _offeneUnterhaltung) return;
     _offeneUnterhaltung = id;
+    neuImOffenenChat = null;
     // NACH dem Zeichnen: gesetzt wird das mitten darin.
     if (id != null) scheduleMicrotask(() => unawaited(holeVonSelbst()));
   }

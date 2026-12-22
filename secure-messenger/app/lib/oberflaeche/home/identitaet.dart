@@ -1201,6 +1201,7 @@ extension _Identitaet on _HomeState {
               vordergrund: const Color(0xFF0B0B10),
               hintergrund: const Color(0xFFF2F2F2),
               kante: 220,
+              ansage: t('n_vorlesen.qrMeineId'),
             ),
           ),
         ),

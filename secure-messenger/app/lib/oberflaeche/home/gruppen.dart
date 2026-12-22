@@ -541,9 +541,13 @@ extension _Gruppen on _HomeState {
   /// antippen und zeigen, wer sie schon hat ([_zeigeZustellung]) — bisher
   /// ging das nur ueber das Menue am langen Druck, und das fand niemand.
   /// Im Einzelchat bleiben sie, wie sie sind: dort gibt es nur einen.
-  Widget tippbareHaken(String cid, Message m, Widget haken) {
+  ///
+  /// [ansage] ist der Stand in Worten: er gehoert zur Nachricht, der Knopf
+  /// dahinter ist ein eigener Halt.
+  Widget tippbareHaken(String cid, Message m, Widget haken, {required String ansage}) {
     if (st.gruppeZu(cid) == null) return haken;
-    return Semantics(
+    return Semantics(label: ansage, child: Semantics(
+      container: true,
       button: true,
       label: t('gruppen_verwaltung.hakenAnsage'),
       child: GestureDetector(
@@ -554,10 +558,10 @@ extension _Gruppen on _HomeState {
         // der Blase dafuer nicht werden.
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: haken,
+          child: ExcludeSemantics(child: haken),
         ),
       ),
-    );
+    ));
   }
 
   /// Wer in der Gruppe eine eigene Nachricht schon hat.

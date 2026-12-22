@@ -38,6 +38,7 @@ class QrBild extends StatelessWidget {
     required this.vordergrund,
     required this.hintergrund,
     this.kante = 125,
+    this.ansage,
     super.key,
   });
 
@@ -48,8 +49,18 @@ class QrBild extends StatelessWidget {
   /// Kantenlaenge in logischen Punkten.
   final double kante;
 
+  /// Was die Vorlesefunktion dazu sagt. Ohne Namen wird das Bild uebergangen.
+  final String? ansage;
+
   @override
   Widget build(BuildContext context) {
+    final bild = _bild();
+    return ansage == null
+        ? bild
+        : Semantics(container: true, image: true, label: ansage, child: bild);
+  }
+
+  Widget _bild() {
     final m = _matrix(inhalt);
     return SizedBox(
       width: kante,

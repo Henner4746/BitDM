@@ -240,7 +240,8 @@ extension _Wallet on _HomeState {
             padding: const EdgeInsets.all(6),
             color: Colors.white,
             child: QrBild('bitcoin:${s.empfangsAdresse}',
-                vordergrund: Colors.black, hintergrund: Colors.white, kante: 120),
+                vordergrund: Colors.black, hintergrund: Colors.white, kante: 120,
+                ansage: t('n_vorlesen.qrWallet')),
           ),
           const SizedBox(width: 12),
           Expanded(

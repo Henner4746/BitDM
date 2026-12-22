@@ -437,7 +437,7 @@ extension _Nachricht on _HomeState {
       ZeileMitMenueknopf(
         rechts: me,
         knopf: _menueknopf(cid, m),
-        blase: WischZumAntworten(
+        blase: _alsNachricht(cid, m, WischZumAntworten(
           onAntworten: !m.widerrufen && _kannSchreiben(cid) ? () => _antworteAuf(m) : null,
           pfeilFarbe: p.accLight,
           child: OhneBrowserMenue(child: GestureDetector(
@@ -462,12 +462,12 @@ extension _Nachricht on _HomeState {
                     padding: const EdgeInsets.only(bottom: 3),
                     // Mit Spitznamen: der Name, die Kurz-ID dahinter.
                     // Antippen zeigt, wer das ist.
-                    child: GestureDetector(
+                    child: ExcludeSemantics(child: GestureDetector(
                       key: ValueKey('absender-${m.id}'),
                       behavior: HitTestBehavior.opaque,
                       onTap: () => mitgliedBlatt(m.senderId),
                       child: absenderZeile(m.senderId),
-                    ),
+                    )),
                   ),
                 ),
               // WEITERGELEITET: nur der Vermerk. Wer sie urspruenglich schrieb,
@@ -489,7 +489,9 @@ extension _Nachricht on _HomeState {
               // geladen ist.
               if (m.antwortAuf != null && !m.widerrufen)
                 Semantics(
+                  container: true,
                   button: bezug != null,
+                  label: t('replyTo'),
                   child: GestureDetector(
                     key: ValueKey('zitat-${m.id}'),
                     behavior: HitTestBehavior.opaque,
@@ -538,12 +540,12 @@ extension _Nachricht on _HomeState {
                   child: entschluesselt(
                       m,
                       TextStyle(fontSize: 13.5, color: p.ink, height: 1.4),
-                      FormatierterText(m.text,
+                      _mitLinkHalten(m, FormatierterText(m.text,
                           stil: TextStyle(fontSize: 13.5, color: p.ink, height: 1.4),
                           festStil: mono(size: 12.5, color: p.ink, height: 1.4),
                           verdeckt: p.muted,
                           linkFarbe: p.accLight,
-                          onLink: _linkAngetippt)),
+                          onLink: _linkAngetippt))),
                 ),
               const SizedBox(height: 3),
               // BRICHT UM statt ueberzulaufen: mit Naehe-Marke, "bearbeitet"
@@ -562,6 +564,7 @@ extension _Nachricht on _HomeState {
                 // Schrift ueberhaupt hat, weiss man erst auf dem Geraet.
                 if (m.ueberNaehe) ...[
                   Semantics(
+                    container: true,
                     button: true,
                     label: t('viaNearbyTitle'),
                     child: GestureDetector(
@@ -574,18 +577,19 @@ extension _Nachricht on _HomeState {
                         decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(4),
                             border: Border.all(color: p.tintLine)),
-                        child: Text(t('viaNearby').toUpperCase(),
+                        child: ExcludeSemantics(child: Text(t('viaNearby').toUpperCase(),
                             style: mono(
                                 size: 8,
                                 weight: FontWeight.w600,
                                 color: p.accLight,
-                                spacing: 0.9)),
+                                spacing: 0.9))),
                       ),
                     ),
                   ),
                 ],
                 if (m.sternAm != null && !m.widerrufen) ...[
                   Text('★', key: ValueKey('stern-${m.id}'),
+                      semanticsLabel: t('n_vorlesen.stern'),
                       style: TextStyle(fontSize: 10, color: p.accLight, height: 1)),
                   const SizedBox(width: 5),
                 ],
@@ -618,7 +622,8 @@ extension _Nachricht on _HomeState {
                   // Ein Haken je erreichter Stufe: abgeschickt, zugestellt,
                   // gelesen. Solange sie noch beim Absender liegt, eine Uhr.
                   // In einer Gruppe antippbar (gruppen.dart, tippbareHaken).
-                  tippbareHaken(cid, m, _hakenZeichen(m, nichtDa: nichtDa)),
+                  tippbareHaken(cid, m, _hakenZeichen(m, nichtDa: nichtDa),
+                      ansage: _hakenAnsage(m, nichtDa: nichtDa)),
                 ],
               ]),
               // NIE ABGEHOLT, und der Server hat sie nach zwei Wochen
@@ -645,7 +650,7 @@ extension _Nachricht on _HomeState {
             ]),
           ),
           )),
-        ),
+        )),
       ),
       if (_istGescheitert(m)) _gescheitertZeile(cid, m),
       if (reaktionen.isNotEmpty) reaktionsLeiste(cid, m, reaktionen),
@@ -668,7 +673,9 @@ extension _Nachricht on _HomeState {
         ? '${t('n_verlauf.gescheitert')} · ${t('n_verlauf.nochmal')}'
         : t('n_verlauf.gescheitert');
     return Semantics(
+      container: true,
       button: nochmal,
+      label: text.replaceAll(' · ', '. '),
       child: GestureDetector(
         key: ValueKey('gescheitert-${m.id}'),
         behavior: HitTestBehavior.opaque,
@@ -676,9 +683,9 @@ extension _Nachricht on _HomeState {
         child: Padding(
           // Unten und links Platz zum Treffen, ohne dass es nach Leere aussieht.
           padding: const EdgeInsets.fromLTRB(24, 6, 2, 10),
-          child: Text(text,
+          child: ExcludeSemantics(child: Text(text,
               textAlign: TextAlign.end,
-              style: mono(size: 11.5, weight: FontWeight.w600, color: p.tintInk)),
+              style: mono(size: 11.5, weight: FontWeight.w600, color: p.tintInk))),
         ),
       ),
     );

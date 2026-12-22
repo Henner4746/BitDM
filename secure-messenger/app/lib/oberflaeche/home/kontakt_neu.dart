@@ -275,7 +275,8 @@ extension _KontaktNeu on _HomeState {
           Expanded(child: h2(t('addTitle'), size: 20)),
         ]),
         const SizedBox(height: 16),
-        Text(t('idLabel').toUpperCase(), style: mono(size: 10.5, color: p.dim, spacing: 1.6)),
+        // Der Name steht am Feld selbst.
+        ExcludeSemantics(child: Text(t('idLabel').toUpperCase(), style: mono(size: 10.5, color: p.dim, spacing: 1.6))),
         const SizedBox(height: 6),
         // Strg+Eingabe schickt die Anfrage; Begruendung siehe 'restore'. Der
         // Rahmen zeigt den Fokus, damit man das leere Feld am Zug erkennt.
@@ -288,15 +289,22 @@ extension _KontaktNeu on _HomeState {
               border: Border.all(
                   color: _imFenster && _addFokus.hasFocus ? p.accent : p.line)),
           padding: const EdgeInsets.all(11),
-          child: TextField(
+          child: Semantics(
+            // "BitDM-ID" STATT DER BEISPIEL-ID: die wurde Zeichen fuer Zeichen
+            // vorgelesen und klang, als stuende schon etwas im Feld.
+            container: true,
+            label: t('idLabel'),
+            child: TextField(
             key: const ValueKey('neue-id'),
             controller: addCtl,
             focusNode: _addFokus,
             maxLines: 3,
             style: doto(size: 15, weight: FontWeight.w600, color: p.ink, spacing: 1.4, height: 1.7),
             cursorColor: p.accent,
-            decoration: InputDecoration.collapsed(hintText: beispielAdresse, hintStyle: doto(size: 15, weight: FontWeight.w600, color: p.dim, spacing: 1.4, height: 1.7)),
-          ),
+            decoration: InputDecoration.collapsed(
+                hintText: null,
+                hint: ExcludeSemantics(child: Text(beispielAdresse, style: doto(size: 15, weight: FontWeight.w600, color: p.dim, spacing: 1.4, height: 1.7)))),
+          )),
         ),
         ),
         const SizedBox(height: 8),

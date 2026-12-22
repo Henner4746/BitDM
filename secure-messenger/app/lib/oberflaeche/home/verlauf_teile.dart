@@ -94,6 +94,7 @@ extension _VerlaufTeile on _HomeState {
               key: const ValueKey('blase'), child: msgBubble(cid, m, i, zeit: zeit)),
           if (offen[m.id] case final h?) _zustellhinweisZeile(m.id, h),
           ...danach,
+          ..._neuAnsage(cid, m),
         ]),
       ));
     }
@@ -184,7 +185,10 @@ extension _VerlaufTeile on _HomeState {
 
   /// Der Knopf "nach unten", mit der Zahl der neuen Nachrichten.
   Widget _nachUntenKnopf(int neue, VoidCallback nachUnten) => Semantics(
+        container: true,
         button: true,
+        // Wer weiter oben liest, hoert hier, dass unten etwas Neues steht.
+        liveRegion: neue > 0,
         label: neue == 0
             ? t('n_verlauf.nachUnten')
             : t(neue == 1 ? 'n_verlauf.nachUntenEine' : 'n_verlauf.nachUntenNeue')

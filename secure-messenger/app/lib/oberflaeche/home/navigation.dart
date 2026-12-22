@@ -213,6 +213,12 @@ extension _Navigation on _HomeState {
     }
 
     return GestureDetector(
+      // NICHT IM VORLESEBAUM. Mit der Wischgeste bekam die ganze Seite einen
+      // Knoten, und der nahm alles auf, was keinen eigenen hatte: in der
+      // Chatliste war der erste Halt "Chats, verbunden, Nachrichten
+      // durchsuchen", so gross wie der Bildschirm und ein Textfeld (Nachttest
+      // t12, Fund 2). Zum Wechseln gibt es dort die Reiter.
+      excludeFromSemantics: true,
       // Nur waagerecht. Ohne diese Beschraenkung faengt die Geste jedes
       // Scrollen ab.
       onHorizontalDragEnd: (details) {
@@ -254,6 +260,9 @@ extension _Navigation on _HomeState {
   // ---- NAV ----
   Widget buildNav() {
     final active = screen == 'chat' ? 'chats' : screen;
+    // SONST MERKT ES NIEMAND, der gerade auf "Meine ID" steht: genau dort kommt
+    // nach dem Einladen die Anfrage an (Nachttest k1, Fund 6).
+    final neu = _neuesInChats;
     final items = [
       ['chats', t('navChats')],
       ['id', t('navId')],
@@ -266,9 +275,10 @@ extension _Navigation on _HomeState {
         child: Row(children: [
           for (final it in items)
             Expanded(
-              child: GestureDetector(
+              child: _reiterAnsage(it[1], gewaehlt: active == it[0], neu: it[0] == 'chats' ? neu : 0,
+                  knopf: GestureDetector(
                 onTap: () => go(it[0]),
-                child: Container(
+                child: ExcludeSemantics(child: Container(
                   padding: const EdgeInsets.fromLTRB(4, 11, 4, 15),
                   // Der Balken und die Schriftfarbe wandern mit. Ein Sprung
                   // sagt "es ist etwas anderes", eine Bewegung sagt "du bist
@@ -282,14 +292,23 @@ extension _Navigation on _HomeState {
                     style: mono(size: 10.5, weight: FontWeight.w500, color: active == it[0] ? p.ink : p.dim, spacing: 1.2),
                     // EINE ZEILE, NOTFALLS KLEINER. "EINSTELLUNGEN" brach auf
                     // 360 dp schon bei Schrift 1,3 zu "EINSTELLUNGE / N" um.
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(it[1].toUpperCase(),
-                          maxLines: 1, softWrap: false),
-                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      // LEER, HAELT ABER DIE ZEILENHOEHE: die Zahl macht die
+                      // Zeile breiter und damit bei grosser Schrift kleiner,
+                      // und die ganze Leiste ruckte bei jeder neuen Nachricht.
+                      const Text(''),
+                      Flexible(child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Text(it[1].toUpperCase(),
+                              maxLines: 1, softWrap: false),
+                          if (it[0] == 'chats' && neu > 0) _reiterZahl(neu),
+                        ]),
+                      )),
+                    ]),
                   ),
-                ),
-              ),
+                )),
+              )),
             ),
         ]),
       ),

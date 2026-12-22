@@ -98,6 +98,9 @@ extension _SprachBlase on _HomeState {
                             if (ganz != null) dauerText(ganz),
                           ].join(' / ').ifLeer(groesseText(a.groesse)),
                           key: ValueKey('sprache-zeit-${a.messageId}'),
+                          // NUR DIE LAENGE, nicht der laufende Stand: der
+                          // zaehlte sonst in die eigene Nachricht hinein.
+                          semanticsLabel: ganz == null ? null : _dauerAnsage(ganz),
                           style: mono(size: 9.5, color: p.dim));
                     },
                   ),

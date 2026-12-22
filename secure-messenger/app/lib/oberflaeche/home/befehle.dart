@@ -465,6 +465,7 @@ extension _Befehle on _HomeState {
       const SizedBox(height: 6),
       for (var i = 0; i < u.optionen.length; i++)
         Semantics(
+          container: true,
           button: mitmachen,
           selected: meine.contains(i),
           label: '${u.optionen[i]}, ${zaehler[i]}',
@@ -480,7 +481,7 @@ extension _Befehle on _HomeState {
                   : (u.mehrfach ? [...meine, i] : [i]);
               st.stimme(cid, m.id, neu);
             },
-            child: Padding(
+            child: ExcludeSemantics(child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
@@ -494,12 +495,13 @@ extension _Befehle on _HomeState {
                 // Ohne Prozentzeile: die Zahl steht rechts schon da.
                 fortschrittsBalken(gesamt == 0 ? 0 : zaehler[i] / gesamt, mitZahl: false),
               ]),
-            ),
+            )),
           ),
         ),
       // Die Namen zu den Zahlen, nur in Gruppen (gruppen_mitglied.dart).
       if (gesamt > 0 && Gruppe.istGruppenId(cid))
         Semantics(
+          container: true,
           button: true,
           child: GestureDetector(
             key: ValueKey('wer-stimmte-${m.id}'),
