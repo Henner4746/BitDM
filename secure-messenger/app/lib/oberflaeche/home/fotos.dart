@@ -205,7 +205,7 @@ extension _Fotos on _HomeState {
             canPop: false,
             onPopInvokedWithResult: (weg, _) async {
               if (weg) return;
-              if (unterschrift.text.trim().isNotEmpty && !await _sollVerwerfen(ctx)) {
+              if (unterschrift.text.trim().isNotEmpty && !await _sollVerwerfen(ctx, null)) {
                 return;
               }
               if (ctx.mounted) Navigator.pop(ctx);

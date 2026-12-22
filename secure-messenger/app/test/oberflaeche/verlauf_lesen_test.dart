@@ -244,6 +244,40 @@ void main() {
     expect(y, greaterThan(tester.getTopLeft(find.text('Zeile 7')).dy));
   });
 
+  // Nachttest r5 vom 22.12.2026: Android trennt im Hintergrund die Leitung,
+  // und die Nachrichten kommen erst nach dem Zurueckkommen.
+  testWidgets('KOMMT ES ERST NACH DEM ZURUECKKOMMEN AN, STEHT DIE LINIE TROTZDEM',
+      (tester) async {
+    await bisZumPartner(tester, st, kern);
+    stelleGroesse(tester, const Size(600, 1400));
+    kern.fuelle(8);
+    await oeffnePartner(tester);
+    st.vordergrund(false);
+    final weg = DateTime.now().toUtc().subtract(const Duration(seconds: 5));
+    await warte(tester);
+    st.vordergrund(true);
+    await warte(tester);
+    kern.empfange(kern.baue('neu eins', id: 'n1', um: weg));
+    kern.empfange(kern.baue('neu zwei', id: 'n2', um: weg));
+    await warte(tester);
+    expect(st.neuAb[kern.partner!], 'n1');
+    expect(find.byKey(const ValueKey('neue-linie')), findsOneWidget);
+  });
+
+  testWidgets('WAS LIVE KOMMT, BEKOMMT KEINE LINIE', (tester) async {
+    await bisZumPartner(tester, st, kern);
+    kern.fuelle(8);
+    await oeffnePartner(tester);
+    st.vordergrund(false);
+    await warte(tester);
+    st.vordergrund(true);
+    await warte(tester);
+    kern.empfange(kern.baue('gerade eben', id: 'n1',
+        um: DateTime.now().toUtc().add(const Duration(seconds: 1))));
+    await warte(tester);
+    expect(st.neuAb[kern.partner!], isNot('n1'));
+  });
+
   testWidgets('HOCHGESCROLLT: DER KNOPF ZAEHLT DIE NEUEN UND FUEHRT NACH UNTEN',
       (tester) async {
     await bisZumPartner(tester, st, kern);

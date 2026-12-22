@@ -93,6 +93,8 @@ extension _Navigation on _HomeState {
       return '#suche';
     }
     if (screen == 'chats' && _zeigeArchiv) return '#archiv';
+    // Und den Filter: aus "★" heraus beendete Zurueck sonst die App.
+    if (screen == 'chats' && _filter != 'alle') return '#filter';
 
     return switch (screen) {
       // Unterbildschirme, zurueck zu ihrem Ausgangspunkt. Dieselben Ziele wie
@@ -138,6 +140,8 @@ extension _Navigation on _HomeState {
         _sucheLeeren();
       case '#archiv':
         setState(() => _zeigeArchiv = false);
+      case '#filter':
+        setState(() => _filter = 'alle');
       case 'onboard' || 'chats' when screen == 'restore':
         _verlasseWiederherstellung();
       case 'id' when screen == 'secure':

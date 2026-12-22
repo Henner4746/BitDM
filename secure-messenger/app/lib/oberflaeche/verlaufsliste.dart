@@ -666,6 +666,11 @@ class _ZeileState extends State<_Zeile> {
       decoration: BoxDecoration(
           color: widget.leuchtet ? widget.farbe : widget.farbe.withAlpha(0),
           borderRadius: BorderRadius.circular(8)),
+      // AUCH UEBER DIE BLASE: nur dahinter gemalt, leuchtete der leere Platz
+      // daneben, und die gesuchte Nachricht blieb grau.
+      foregroundDecoration: BoxDecoration(
+          color: widget.farbe.withAlpha(widget.leuchtet ? 90 : 0),
+          borderRadius: BorderRadius.circular(8)),
       child: widget.kind,
     );
     return _gleitet ? Hereingleiten(vonRechts: widget.vonRechts, child: zeile) : zeile;

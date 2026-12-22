@@ -219,6 +219,7 @@ mixin VerlaufLaden on ChangeNotifier {
   /// Zu rufen, sobald der Verlauf geladen ist und BEVOR der Zaehler auf null
   /// geht.
   void merkeNeuAb(String id) {
+    zurueckUm = null;
     var rest = ungelesen[id] ?? 0;
     if (rest == 0) {
       // Dieselbe Unterhaltung noch einmal geoeffnet: die Linie bleibt.
@@ -238,6 +239,22 @@ mixin VerlaufLaden on ChangeNotifier {
   /// waehrend niemand hinsieht, bekommt die Linie.
   void merkeErsteNeue(Message m) {
     if ((ungelesen[m.chatId] ?? 0) == 0) neuAb[m.chatId] = m.id;
+  }
+
+  /// Seit wann die App wieder vorn ist — bis klar ist, ob in der offenen
+  /// Unterhaltung noch etwas nachkommt.
+  DateTime? zurueckUm;
+
+  /// Zu rufen fuer eine Nachricht, die in den offenen Chat kommt, waehrend
+  /// jemand hinsieht. Android trennt die Leitung im Hintergrund oft; was in der
+  /// Zeit geschrieben wurde, kommt dann erst NACH dem Zurueckkommen und galt
+  /// sofort als gelesen — ohne Linie (Nachttest r5, 22.12.2026). Die erste
+  /// entscheidet: ist sie von jetzt, wartete nichts.
+  void merkeNachzuegler(Message m) {
+    final um = zurueckUm;
+    if (um == null) return;
+    zurueckUm = null;
+    if (m.timestamp.isBefore(um)) neuAb[m.chatId] = m.id;
   }
 
   /// Die letzten [wieViele] Nachrichten, ohne sie abzulegen — fuer das

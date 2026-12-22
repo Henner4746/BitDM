@@ -198,6 +198,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('filter-gruppen')));
     await warte(tester);
     expect(zeile(), findsNothing, reason: 'unter "Gruppen" steht ein Kontakt');
+    // Zurueck hebt den Filter auf, statt die App zu beenden.
+    await tester.binding.handlePopRoute();
+    await warte(tester);
+    expect(zeile(), findsWidgets);
     await tester.tap(find.byKey(const ValueKey('filter-alle')));
     await warte(tester);
     expect(zeile(), findsWidgets);
@@ -222,7 +226,7 @@ void main() {
     await zurListe(tester);
     await tester.tap(textEgalWie('+ New group'));
     await warte(tester);
-    final dialog = find.byType(AlertDialog);
+    final dialog = find.byKey(const ValueKey('eingabe-dialog'));
     await tester.enterText(
         find.descendant(of: dialog, matching: find.byType(TextField)), 'Wanderung');
     await tester.tap(find.descendant(of: dialog, matching: find.byType(Checkbox)).first);

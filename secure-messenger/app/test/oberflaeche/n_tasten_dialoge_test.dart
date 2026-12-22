@@ -148,7 +148,7 @@ void main() {
       await tester.tap(textMit('New group').first);
       await warte(tester);
       final name = find.descendant(
-          of: find.byType(AlertDialog), matching: find.byType(TextField));
+          of: find.byKey(const ValueKey('eingabe-dialog')), matching: find.byType(TextField));
       expect(hatFokus(tester, name), isTrue);
       tester.testTextInput.enterText('Kegeln');
       await warte(tester);

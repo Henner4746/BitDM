@@ -1328,7 +1328,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       if (vergissAbgelaufene()) notifyListeners();
       // Was im Hintergrund in die offene Unterhaltung kam, ist jetzt gesehen.
       final offen = offeneUnterhaltung;
+      zurueckUm = offen == null ? null : DateTime.now();
       if (offen != null && ungelesen.remove(offen) != null) {
+        // Die Linie steht schon, vor der ersten davon.
+        zurueckUm = null;
         unawaited(core.markRead(offen));
         // Bescheid sagen: sonst blieb die alte Zahl an der Chatzeile und im
         // Namen des Browser-Tabs stehen, bis zufaellig etwas anderes kam.
@@ -2051,6 +2054,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
           // Gelesen ist sie, sobald das Fenster zurueck ist ([fensterFokus]).
           if (m.chatId == offeneUnterhaltung && _siehtHin) {
             neuImOffenenChat = (id: m.id, um: DateTime.now());
+            merkeNachzuegler(m);
             unawaited(core.markRead(m.chatId));
           } else {
             merkeErsteNeue(m);
@@ -2632,6 +2636,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     verlaeufe[chatId] = [...?verlaeufe[chatId], mit];
     _merkeVorschau(mit);
     neuAb.remove(chatId);
+    zurueckUm = null;
     _planeVerfall();
     // WER SCHREIBT, HAT ANGEFANGEN, und fragt nicht mehr nach der Sicherung.
     // Eine Karte, die nur Wegtippen kennt, stuende sonst ewig da.
