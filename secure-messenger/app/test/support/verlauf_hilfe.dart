@@ -47,7 +47,12 @@ class VerlaufKern extends FakeMessengerCore {
 
   final _ein = StreamController<Message>.broadcast();
   final _wechsel = StreamController<String>.broadcast();
+  final _status = StreamController<MessageStatusUpdate>.broadcast();
   int _nr = 0;
+
+  /// Laeuft einmal, gleich nachdem [getMessages] gelesen hat und bevor der
+  /// Aufrufer es bekommt.
+  void Function()? nachDemLesen;
 
   @override
   Stream<Message> get incomingMessages => _ein.stream;
@@ -56,6 +61,16 @@ class VerlaufKern extends FakeMessengerCore {
   Stream<String> get verlaufGeaendert => _wechsel.stream;
 
   void meldeWechsel() => _wechsel.add(partner!);
+
+  @override
+  Stream<MessageStatusUpdate> get messageStatusUpdates => _status.stream;
+
+  void setzeStatus(String id, MessageStatus status) {
+    final i = verlauf.indexWhere((m) => m.id == id);
+    verlauf[i] = verlauf[i].copyWith(status: status);
+    _status.add(MessageStatusUpdate(
+        messageId: id, chatId: partner!, status: status, at: DateTime.now().toUtc()));
+  }
 
   Message baue(String text,
           {String? id,
@@ -94,8 +109,12 @@ class VerlaufKern extends FakeMessengerCore {
       return super.getMessages(contactId, limit: limit, before: before);
     }
     mengen.add(limit);
-    return List.unmodifiable(
+    final gelesen = List<Message>.unmodifiable(
         verlauf.length > limit ? verlauf.sublist(verlauf.length - limit) : verlauf);
+    final danach = nachDemLesen;
+    nachDemLesen = null;
+    danach?.call();
+    return gelesen;
   }
 
   @override
@@ -122,9 +141,11 @@ class VerlaufKern extends FakeMessengerCore {
   Future<bool> sendeErneut(String contactId, String messageId) async {
     nochmal.add(messageId);
     if (!nochmalGeht) return false;
-    final i = verlauf.indexWhere((m) => m.id == messageId);
-    verlauf[i] = verlauf[i].copyWith(status: MessageStatus.sending);
-    meldeWechsel();
+    // Wie der echte Kern: nur eine gescheiterte.
+    if (verlauf.firstWhere((m) => m.id == messageId).status != MessageStatus.failed) {
+      return false;
+    }
+    setzeStatus(messageId, MessageStatus.sending);
     return true;
   }
 
@@ -154,6 +175,7 @@ class VerlaufKern extends FakeMessengerCore {
   Future<void> dispose() async {
     await _ein.close();
     await _wechsel.close();
+    await _status.close();
     await super.dispose();
   }
 }

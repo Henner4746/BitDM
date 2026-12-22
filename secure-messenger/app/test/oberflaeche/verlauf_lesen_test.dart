@@ -103,6 +103,44 @@ void main() {
     expect(da.toSet(), hasLength(da.length), reason: 'doppelt');
   });
 
+  testWidgets('ZWEI LESEN NEBENEINANDER: WAS SCHON DA WAR, BLEIBT DA', (tester) async {
+    await bisZumPartner(tester, st, kern);
+    kern.fuelle(200);
+    await oeffnePartner(tester);
+    final id = kern.partner!;
+    // Beim Hochscrollen kommt gerade eine Reaktion an.
+    await tester.runAsync(() => Future.wait([st.ladeAeltere(id), st.holeVerlauf(id)]));
+    expect(st.verlaufVon(id), hasLength(100),
+        reason: 'das zweite Lesen warf die aelteren wieder hinaus');
+  });
+
+  testWidgets('EIN HAKEN, DER WAEHREND DES LESENS KOMMT, GEHT NICHT VERLOREN',
+      (tester) async {
+    await bisZumPartner(tester, st, kern);
+    kern.fuelle(5);
+    kern.setzeStatus('z3', MessageStatus.sending);
+    await oeffnePartner(tester);
+    final id = kern.partner!;
+    kern.nachDemLesen = () => kern.setzeStatus('z3', MessageStatus.delivered);
+    await tester.runAsync(() => st.holeVerlauf(id));
+    expect(st.verlaufVon(id)[3].status, MessageStatus.delivered,
+        reason: 'die Uhr blieb bis zum naechsten Oeffnen stehen');
+  });
+
+  testWidgets('NACH DEM ENTSPERREN: DIE LINIE STEHT AUCH VOR MEHR ALS FUENFZIG NEUEN',
+      (tester) async {
+    await bisZumPartner(tester, st, kern);
+    kern.verlauf.addAll([for (var i = 0; i < 120; i++) kern.baue('Zeile $i', id: 'z$i')]);
+    await oeffnePartner(tester);
+    final id = kern.partner!;
+    // Der Chat war offen, als zugesperrt wurde; ungelesen sind achtzig.
+    expect(st.offeneUnterhaltung, id);
+    st.vergissVerlauf(id);
+    st.ungelesen[id] = 80;
+    await tester.runAsync(() => st.unterhaltungOeffnen(id));
+    expect(st.neuAb[id], 'z40');
+  });
+
   testWidgets('TAGESZEILEN: HEUTE, GESTERN, DATUM, DAS JAHR NUR WENN NOETIG',
       (tester) async {
     await bisZumPartner(tester, st, kern);
@@ -259,7 +297,24 @@ void main() {
           .runAsync(() => st.oeffneChatBeiNachricht(kern.partner!, 'gibt es nicht'));
       await warte(tester);
       expect(imBild(tester, zeile(119)), isTrue);
-      expect(find.text('This message is no longer here.'), findsOneWidget);
+      final satz = find.text('This message is no longer here.');
+      expect(satz, findsOneWidget);
+
+      // Der naechste Sprung gelingt: dann stimmt der Satz nicht mehr.
+      await tester.runAsync(() => st.oeffneChatBeiNachricht(kern.partner!, 'z20'));
+      await warte(tester);
+      expect(imBild(tester, zeile(20)), isTrue);
+      expect(satz, findsNothing);
+      await warte(tester, 2000);
+
+      // Und wer weiterschreibt, hat ihn gelesen.
+      await tester
+          .runAsync(() => st.oeffneChatBeiNachricht(kern.partner!, 'gibt es nicht'));
+      await warte(tester);
+      expect(satz, findsOneWidget);
+      await tester.enterText(schreibfeld, 'x');
+      await warte(tester);
+      expect(satz, findsNothing);
     });
 
     testWidgets('ein gewoehnliches Oeffnen danach geht wieder unten auf', (tester) async {
@@ -357,6 +412,23 @@ void main() {
     expect(kern.nochmal, ['g', 'g']);
     expect(zeileG, findsNothing);
     expect(find.text('blieb liegen'), findsOneWidget);
+    expect(find.textContaining('cannot be sent again'), findsNothing,
+        reason: 'es ging, aber da steht noch, dass es nicht geht');
+  });
+
+  testWidgets('ZWEIMAL SCHNELL AUF "ERNEUT SENDEN" IST KEIN FEHLER', (tester) async {
+    await bisZumPartner(tester, st, kern);
+    kern.verlauf.add(kern.baue('blieb liegen',
+        id: 'g', eigene: true, status: MessageStatus.failed));
+    await oeffnePartner(tester);
+    final ort = tester.getCenter(find.byKey(const ValueKey('gescheitert-g')));
+    // Ohne ein Bild dazwischen: die Zeile steht beim zweiten Tipp noch da.
+    await tester.tapAt(ort);
+    await tester.tapAt(ort);
+    await warte(tester);
+    expect(kern.nochmal, ['g', 'g'], reason: 'Vorbedingung: beide Tipps trafen');
+    expect(st.letzterFehler, isNull,
+        reason: '"Schick es bitte neu" braechte sie doppelt zum Empfaenger');
   });
 
   testWidgets('"FUER MICH LOESCHEN" FRAGT NACH, UND EINE GEPLANTE SAGT, WAS PASSIERT',

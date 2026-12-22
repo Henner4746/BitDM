@@ -15,6 +15,8 @@
 // Ein Mixin in eigener Datei und nicht noch mehr in app_state.dart, damit die
 // Regeln an einer Stelle beisammen sind.
 
+import 'dart:math' show max;
+
 import 'package:flutter/foundation.dart';
 
 import 'core/messenger_core.dart';
@@ -55,15 +57,15 @@ mixin VerlaufLaden on ChangeNotifier {
 
   /// Wie viele das Oeffnen holt: alles Ungelesene und etwas davor, damit die
   /// Linie "Neue Nachrichten" im geladenen Teil liegt.
-  int mengeBeimOeffnen(String id) => id == offeneUnterhaltung
-      ? geladeneMenge(id)
-      : ((ungelesen[id] ?? 0) + 20).clamp(schub, _hoechstensBeimOeffnen);
+  int mengeBeimOeffnen(String id) {
+    final n = ((ungelesen[id] ?? 0) + 20).clamp(schub, _hoechstensBeimOeffnen);
+    return id == offeneUnterhaltung ? max(n, geladeneMenge(id)) : n;
+  }
 
   /// Liest [id] neu in [verlaeufe]: genau die neuesten [menge], oder ohne
   /// [menge] alles, was schon da war, und [mehr] aeltere davor. Meldet nichts;
   /// das tut, wer es ruft.
   Future<void> holeVerlauf(String id, {int? menge, int mehr = 0}) async {
-    final gewuenscht = menge ?? geladeneMenge(id) + mehr;
     final bekannt = {
       if (menge == null)
         for (final m in verlaeufe[id] ?? const <Message>[]) m.id,
@@ -71,7 +73,10 @@ mixin VerlaufLaden on ChangeNotifier {
     var neue = 0;
     for (var versuch = 0; versuch < 8; versuch++) {
       final vorher = verlaeufe[id];
-      final wieViele = gewuenscht + neue;
+      // JEDES MAL NEU GERECHNET: lief ein zweites Lesen nebenher, ist
+      // inzwischen womoeglich mehr da als vorhin, und das darf nicht wieder
+      // herausfallen.
+      final wieViele = (menge ?? geladeneMenge(id) + mehr) + neue;
       final liste = List.of(await core.getMessages(id, limit: wieViele));
       // WAS INZWISCHEN DAZUKAM, KOMMT OBENDRAUF. Nach einem Funkloch stroemen
       // schnell hundert Nachrichten herein; mit der Zahl vom Anfang fielen

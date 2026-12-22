@@ -2145,7 +2145,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       return;
     }
     final vorher = liste![i];
-    liste[i] = vorher.mitStatus(u.status);
+    // Eine neue Liste: daran merkt [holeVerlauf], dass sich etwas aenderte,
+    // waehrend es las. Sonst legte es den alten Haken wieder darueber.
+    verlaeufe[u.chatId] = [...liste]..[i] = vorher.mitStatus(u.status);
     notifyListeners();
     // EINE GEPLANTE RUECKT DABEI ANS ENDE (ChatRepository.setzeStatus).
     if (vorher.geplantFuer != null && vorher.wartetAufVersand && u.status.istDraussen) {
@@ -3021,6 +3023,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// mehr, geht der Chat unten auf, und [letzterFehler] sagt es.
   Future<void> oeffneChatBeiNachricht(String chatId, String nachrichtId) async {
     sprung = null;
+    _vergissNachrichtFehler();
     final gefunden = await ladeBisNachricht(chatId, nachrichtId);
     await _oeffne(chatId,
         menge: max(geladeneMenge(chatId), mengeBeimOeffnen(chatId)));
@@ -3033,6 +3036,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   Future<void> unterhaltungOeffnen(String id) {
     sprung = null;
+    _vergissNachrichtFehler();
     return _oeffne(id);
   }
 
@@ -3168,9 +3172,22 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   /// "Erneut senden" an einer gescheiterten Nachricht.
   Future<void> erneutSenden(String chatId, String messageId) async {
+    _vergissNachrichtFehler();
     var geht = true;
     await _versuche(() async => geht = await core.sendeErneut(chatId, messageId));
-    if (!geht) setzeFehler('nichtNochmal');
+    if (geht) return;
+    // SCHON UNTERWEGS, vom ersten von zwei schnellen Tipps: das ist kein
+    // Fehler. "Schick es bitte neu" braechte sie doppelt zum Empfaenger.
+    final m = verlaufVon(chatId).where((m) => m.id == messageId).firstOrNull;
+    if (m == null || m.status == MessageStatus.failed) setzeFehler('nichtNochmal');
+  }
+
+  /// Eine Meldung zu EINER Nachricht gilt bis zum naechsten Versuch. Bliebe
+  /// sie stehen, hielte man den gelungenen fuer gescheitert.
+  void _vergissNachrichtFehler() {
+    if (const {'nachrichtWeg', 'nichtNochmal'}.contains(letzterFehler)) {
+      vergissFehler();
+    }
   }
 
   /// chatId → umfrageId → wer → Auswahl.

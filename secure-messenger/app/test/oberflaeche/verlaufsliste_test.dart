@@ -275,6 +275,57 @@ void main() {
     expect(rahmen(tester, 'm59'), vorher);
   });
 
+  testWidgets('IN EINEM KURZEN CHAT IST DIE NEUE IMMER ZU SEHEN, AUCH OHNE MITLAUFEN',
+      (tester) async {
+    final z = _zeilen(3);
+    await tester.pumpWidget(_Buehne(z, mitlaufen: false));
+    for (final fremd in const [false, true]) {
+      b(tester).aendere(() {
+        b(tester).eigene = !fremd;
+        z.add(_Zeile('neu $fremd', fremd: fremd));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(rahmen(tester, 'neu $fremd').bottom, closeTo(ende(tester), 0.01),
+          reason: 'sie steht unter dem Rand, obwohl oben noch Platz ist');
+    }
+  });
+
+  testWidgets('WIRD MEHR PLATZ, ALS ALTES DA IST, KOMMT DAS NEUE INS BILD', (tester) async {
+    final z = [for (var i = 0; i < 8; i++) _Zeile('m$i')];
+    await tester.pumpWidget(_Buehne(z));
+    // Die Tastatur ist offen, man liest oben, unten kommt etwas dazu.
+    b(tester).aendere(() => b(tester).hoehe = 300);
+    await tester.pump();
+    ort(tester).jumpTo(200);
+    await tester.pump();
+    b(tester).aendere(() => z.add(_Zeile('neu')));
+    await tester.pump();
+    b(tester).aendere(() => b(tester).hoehe = 600);
+    await tester.pumpAndSettle();
+    expect(rahmen(tester, 'neu').bottom, closeTo(ende(tester), 0.01),
+        reason: 'oben klafft eine Luecke, und das Neue steht unter dem Rand');
+    expect(find.byKey(const ValueKey('runter')), findsNothing);
+  });
+
+  testWidgets('DIE EIGENE KOMMT INS BILD, AUCH WENN DARUNTER UNGEBAUTES LIEGT',
+      (tester) async {
+    final z = _zeilen(60);
+    await tester.pumpWidget(_Buehne(z));
+    ort(tester).jumpTo(320);
+    await tester.pump();
+    // Man liest etwas weiter oben, unten kommt Neues dazu, dann schreibt man.
+    b(tester).aendere(() => z.addAll([_Zeile('f1'), _Zeile('f2')]));
+    await tester.pump();
+    b(tester).aendere(() {
+      b(tester).eigene = true;
+      z.add(_Zeile('meine', fremd: false));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(rahmen(tester, 'meine').bottom, closeTo(ende(tester), 0.01));
+  });
+
   testWidgets('AELTERE KOMMEN DAZU, OHNE DASS SICH ETWAS BEWEGT', (tester) async {
     final z = _zeilen(50);
     await tester.pumpWidget(_Buehne(z));

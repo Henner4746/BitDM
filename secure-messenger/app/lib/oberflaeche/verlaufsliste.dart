@@ -166,6 +166,11 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
   /// Ende: sonst baute Flutter erst alle Zeilen dazwischen, Stueck fuer Stueck.
   int _frisch = 0;
 
+  /// Ein Sprung oder das Schliessen einer Luecke braucht mehrere Bilder.
+  /// Finge dazwischen ein zweites Schliessen an, rechneten beide mit halb
+  /// alten Massen, und das Ziel laege daneben.
+  bool _richtetAus = false;
+
   int _sprungNr = 0;
   bool _zeigeKnopf = false;
   int _neue = 0;
@@ -253,10 +258,17 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
     }
     if (eigene) widget.eigeneGezeigt?.call();
     final ankerWarUnten = _anker == alteReihe.lastOrNull;
-    if (widget.mitlaufen && (eigene || _abstand <= _nahAmEnde)) {
+    // PASST BISHER ALLES AUFS BILD, gibt es keine Stelle, die zu halten waere.
+    // Ohne diese Ausnahme stand die neue unter dem Rand, obwohl darueber noch
+    // Platz war, und bei einer eigenen kam nicht einmal der Knopf.
+    final passt = switch (_ort) {
+      final o? => o.maxScrollExtent - o.minScrollExtent < 1,
+      null => false,
+    };
+    if (passt || widget.mitlaufen && (eigene || _abstand <= _nahAmEnde)) {
       if (alteReihe.isNotEmpty) _gleitet = letzte;
       final weitWeg = _abstand > (_ort?.viewportDimension ?? 0);
-      ankerWarUnten || weitWeg ? _ankereUnten() : _legeAnsEnde(true);
+      ankerWarUnten || weitWeg ? _ankereUnten() : _geheAnsEnde();
     } else if (ankerWarUnten) {
       // Der Anker ist nicht mehr der letzte und verliert den Rand unter sich.
       // Ohne den Ausgleich ruckte alles um diese paar Punkte nach unten.
@@ -296,6 +308,16 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
     _legeAnsEnde(true);
   }
 
+  /// Stellt die Ansicht ans Ende und laesst den Anker, wo er ist.
+  ///
+  /// ERST AUF DAS BISHERIGE ENDE: kommt weit unter dem Bild etwas dazu, legt
+  /// Flutter dort nicht neu und kennt das neue Ende noch gar nicht. Die eigene
+  /// Nachricht blieb dann unsichtbar.
+  void _geheAnsEnde() {
+    _stelleAuf(_ort?.minScrollExtent ?? 0);
+    _legeAnsEnde(true);
+  }
+
   /// Setzt [_ansEnde] fuer das naechste Legen, und nur dafuer.
   void _legeAnsEnde(bool? wert) {
     _ansEnde = wert;
@@ -305,7 +327,11 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
 
   void _nachDemBau(VoidCallback tun) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _ort != null) tun();
+      if (mounted && _ort != null) {
+        tun();
+      } else {
+        _richtetAus = false;
+      }
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
@@ -321,6 +347,7 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
     final i = widget.eintraege.indexWhere((e) => e.nachrichtId == s.nachrichtId);
     if (i < 0) return false;
     _anker = _reihe[i];
+    _richtetAus = true;
     _stelleAuf(0);
     // Nicht am Ende halten: dafuer muessten alle Zeilen bis dorthin gebaut
     // werden, nur um sie gleich wieder wegzuwerfen.
@@ -340,16 +367,20 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
     return true;
   }
 
+  /// Wie hoch alles vom Anker aufwaerts ist.
+  double get _oben =>
+      (_mitte.currentContext?.findRenderObject() as RenderSliver?)
+          ?.geometry
+          ?.scrollExtent ??
+      double.infinity;
+
   /// Nahe am Anfang des Verlaufs: steht ueber der aeltesten Nachricht nichts
   /// mehr, rueckt alles nach oben, bis sie anliegt.
   void _schliesseLuecke() {
     final o = _ort!;
-    final oben = (_mitte.currentContext?.findRenderObject() as RenderSliver?)
-            ?.geometry
-            ?.scrollExtent ??
-        double.infinity;
-    if (oben >= o.viewportDimension) return _pruefe();
-    final ziel = math.min(o.pixels, oben - o.viewportDimension);
+    _richtetAus = _oben < o.viewportDimension;
+    if (!_richtetAus) return _pruefe();
+    final ziel = math.min(o.pixels, _oben - o.viewportDimension);
     _lauf.jumpTo(math.max(ziel, o.minScrollExtent));
     _nachDemBau(_ankereAmRand);
   }
@@ -364,7 +395,10 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
   void _ankereAmRand() {
     final o = _ort!;
     final flaeche = o.context.notificationContext?.findRenderObject();
-    if (flaeche is! RenderBox || !flaeche.hasSize) return;
+    if (flaeche is! RenderBox || !flaeche.hasSize) {
+      _richtetAus = false;
+      return;
+    }
     final rand = flaeche.localToGlobal(Offset(0, flaeche.size.height)).dy;
     String? gewaehlt;
     var darunter = double.infinity;
@@ -388,7 +422,10 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
         _stelleAuf(darunter);
       }
     });
-    _nachDemBau(_pruefe);
+    _nachDemBau(() {
+      _richtetAus = false;
+      _pruefe();
+    });
   }
 
   // ═══════════════════════════════════════════════════════ Nach unten
@@ -414,6 +451,15 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
     }
     final o = _ort;
     if (!mounted || o == null) return;
+    // DIE TASTATUR GEHT ZU, DAS FENSTER WIRD GROESSER, etwas wird geloescht:
+    // dann kann ueber dem Anker weniger stehen, als aufs Bild passt. Darueber
+    // klaffte eine Luecke, und darunter stand Neues, das keiner sah.
+    if (!_richtetAus &&
+        o.minScrollExtent < 0 &&
+        _oben < o.viewportDimension - 1 &&
+        !o.isScrollingNotifier.value) {
+      return _schliesseLuecke();
+    }
     final vorher = (_zeigeKnopf, _neue);
     _zaehle();
     if (vorher != (_zeigeKnopf, _neue)) setState(() {});
@@ -437,8 +483,9 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
         .then((_) {
       // Die Laenge unterhalb war geschaetzt, oder unterwegs kam etwas dazu.
       // Nicht, wenn inzwischen ein Finger auf der Liste liegt.
-      if (!mounted || _abstand <= 1 || (_ort?.isScrollingNotifier.value ?? true)) return;
-      _lauf.jumpTo(o.minScrollExtent);
+      if (!mounted || (_ort?.isScrollingNotifier.value ?? true)) return;
+      _geheAnsEnde();
+      _nachDemBau(_pruefe);
     }));
   }
 
