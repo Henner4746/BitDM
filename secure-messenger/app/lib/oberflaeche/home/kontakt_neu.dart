@@ -18,30 +18,27 @@ extension _KontaktNeu on _HomeState {
           hinweis: t('scanHint'),
           keineKamera: t('scanNoCamera'),
           abbrechen: t('cancel'),
-          // BEIDE STELLEN MUESSEN DASSELBE LESEN, und beide auf dieselbe Art
-          // ([findeId]: normalisiert und nimmt auch den Einladungslink, den
-          // "Meine ID" fuer Kamera-Apps zeigt; Fassungen bis 2.2.0 lasen nur
-          // die nackte ID).
+          keinZugriff: t('n_einladen.scanKeinZugriff'),
+          stattdessen: t('n_einladen.scanStattdessen'),
+          fremderCode: t('n_einladen.scanFremderCode'),
+          // EINE ROHE ID ODER EIN EINLADUNGSLINK ([findeId]), und an beiden
+          // Stellen dieselbe Funktion.
           //
-          // Hier stand `RegExp(r'[s-]')` — eine Zeichenklasse aus 's' und '-',
-          // nicht "Leerraum oder Strich". Aus jeder gescannten Adresse fiel
+          // Bis 22.12.2026 ging hier nur die rohe ID; einen QR-Code mit
+          // Einladungslink uebersah der Leser stumm. Noch frueher stand hier
+          // `RegExp(r'[s-]')` — eine Zeichenklasse aus 's' und '-', nicht
+          // "Leerraum oder Strich". Aus jeder gescannten Adresse fiel
           // damit der Buchstabe s heraus, und Adressen sind Base32 in
           // Kleinbuchstaben: s kommt in fast jeder vor. Die Pruefsumme
           // scheiterte, der Leser nahm den Code NIE an und suchte weiter. Von
           // aussen sah es aus, als koenne die App keine QR-Codes lesen.
-          //
-          // Unten in dieser Methode war derselbe Fehler schon behoben — hier
-          // oben nicht, und HIER faellt die Entscheidung. Deshalb steht jetzt
-          // an beiden Stellen dieselbe Funktion statt einer zweiten
-          // handgeschriebenen Fassung davon.
           istGueltig: (s) => findeId(s, gueltig: st.adresseGueltig) != null,
         ),
       ),
     );
     if (adresse == null || !mounted) return;
     final id = findeId(adresse, gueltig: st.adresseGueltig);
-    if (id == null) return;
-    setState(() => addCtl.text = adresseFormatiert(id));
+    if (id != null) setState(() => addCtl.text = adresseFormatiert(id));
   }
 
   /// Ob "QR-Bild öffnen" hier geht: am PC (Windows, Linux) ueber die
@@ -71,10 +68,9 @@ extension _KontaktNeu on _HomeState {
   /// darin stand. Jetzt kommt nur eine gueltige ID ins Feld, und wenn keine da
   /// ist, steht da, warum.
   Future<void> _fuegeEin() async {
-    final d = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = await _ablageText();
     if (!mounted) return;
-    final txt = d?.text?.trim() ?? '';
-    final id = txt.isEmpty ? null : findeId(txt, gueltig: st.adresseGueltig);
+    final id = findeId(text, gueltig: st.adresseGueltig);
     if (id == null) {
       _qrHinweis('qr_am_pc.keineIdInAblage');
       return;
@@ -301,9 +297,8 @@ extension _KontaktNeu on _HomeState {
           // KEIN QR-SCANNER AUSSERHALB VON ANDROID. pubspec.lock bringt nur
           // camera_android_camerax, camera_avfoundation und camera_web mit —
           // auf Windows und Linux wirft `availableCameras()` eine
-          // MissingPluginException, und `_starte()` in qr_scan_screen.dart
-          // faengt nur CameraException. Der Druck landete also auf einer Seite
-          // mit Fehlerbild statt auf einem Scanner. Im Web gibt es camera_web,
+          // MissingPluginException. Der Druck landete also auf einer Seite mit
+          // Fehlermeldung statt auf einem Scanner. Im Web gibt es camera_web,
           // dort ist aber `startImageStream` nicht umgesetzt — dasselbe Ende.
           //
           // Dieselbe Begruendung wie bei den Anmeldefaktoren (`_faktorGehtHier`):
@@ -337,6 +332,11 @@ extension _KontaktNeu on _HomeState {
                 style: mono(size: 11.5, color: p.accLight, height: 1.5)),
           ),
         ],
+        // WER KEINE ID HAT, WEIL DER ANDERE BITDM NOCH NICHT HAT, stand hier
+        // vor einem Feld, das er nicht fuellen kann.
+        const SizedBox(height: 4),
+        _textVerweis(t('n_einladen.nochNicht'), freundEinladen,
+            key: const ValueKey('add-einladen')),
         // Wie auf 'secure': im Fenster schob der Spacer die 11-pt-Fussnote an
         // den unteren Fensterrand, mit mehreren hundert Pixeln Leere darueber.
         // Und weil Spacer und Scrollview nicht zusammengehen, war der

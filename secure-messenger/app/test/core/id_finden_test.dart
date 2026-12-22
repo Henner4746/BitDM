@@ -43,6 +43,14 @@ void main() {
       expect(finde('"${einladungsLink(id)}"!'), id);
     });
 
+    test('ein Link mit Zusatz, allein und mitten im Satz', () {
+      final link = '${einladungsLink(id)}&n=Lisa';
+      expect(finde(link), id);
+      expect(finde('Schreib mir: $link, bis dann!'), id);
+      expect(finde('bitdm://add/%zz und dann ${einladungsLink(id)}'), id,
+          reason: 'etwas Kaputtes davor darf nicht werfen');
+    });
+
     test('eine ID mit Text davor, wie sie aus "ID kopieren" kommt', () {
       final formatiert = BitdmAddress.format(id).toUpperCase();
       expect(finde('Meine ID: $formatiert'), id);

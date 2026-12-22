@@ -301,6 +301,118 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  // iPhone (das BitDM vom Home-Bildschirm kennt die Einladung aus Safari
+  // nicht), PC, oder nach dem Installieren nicht zurueckgefunden: der Link
+  // liegt nur in der Zwischenablage.
+  group('ICH HABE EINE EINLADUNG', () {
+    /// Was die Zwischenablage hergibt; null wirft, wie im Browser, wenn der
+    /// Mensch das Lesen ablehnt.
+    void ablage(String? text) {
+      bote().setMockMethodCallHandler(SystemChannels.platform, (aufruf) async {
+        if (aufruf.method != 'Clipboard.getData') return null;
+        if (text == null) throw PlatformException(code: 'paste_fail');
+        return <String, dynamic>{'text': text};
+      });
+      addTearDown(() => bote()
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+    }
+
+    final knopf = find.byKey(const ValueKey('onboard-einladung'));
+    Finder verweis() =>
+        find.text(en('n_einladen.habeEinladung').toUpperCase());
+
+    testWidgets('liest erst auf Tipp und wartet dann wie ein Link',
+        (tester) async {
+      var gelesen = 0;
+      st = AppState(FakeMessengerCore());
+      await starte(tester);
+      bote().setMockMethodCallHandler(SystemChannels.platform, (aufruf) async {
+        if (aufruf.method != 'Clipboard.getData') return null;
+        gelesen++;
+        return <String, dynamic>{
+          'text': 'Schreib mir auf BitDM: ${einladungsLink(neu)}&n=Ben.'
+        };
+      });
+      addTearDown(() => bote()
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      await warte(tester);
+      expect(knopf, findsOneWidget);
+      expect(gelesen, 0, reason: 'die Zwischenablage nie von selbst lesen');
+
+      await tester.tap(verweis());
+      await warte(tester);
+      expect(gelesen, 1);
+      expect(eingang.wartend, neu);
+      expect(find.text(en('einladungslink_app.wartetEinrichtung')),
+          findsOneWidget);
+      expect(find.text(en('n_einladen.einladungGenommen')), findsOneWidget);
+      expect(knopf, findsNothing, reason: 'eine Einladung ist ja da');
+      expect(find.textContaining(formatiert.substring(0, 9)), findsNothing);
+    });
+
+    for (final (name, text) in [
+      ('leer', ''),
+      ('etwas anderes', 'Milch, Brot, Eier'),
+      ('Lesen abgelehnt', null),
+    ]) {
+      testWidgets('$name: der Hinweis sagt, was zu tun ist', (tester) async {
+        st = AppState(FakeMessengerCore());
+        await starte(tester);
+        ablage(text);
+
+        await tester.tap(verweis());
+        await warte(tester);
+        expect(eingang.wartend, isNull);
+        expect(find.text(en('n_einladen.keineEinladungInAblage')),
+            findsOneWidget);
+        expect(knopf, findsOneWidget, reason: 'noch einmal versuchen');
+      });
+    }
+
+    for (final sprache in ['de', 'en']) {
+      testWidgets('$sprache, 360x640, Schrift 2.0: kein Überlauf',
+          (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        st = AppState(FakeMessengerCore());
+        await tester.binding.setSurfaceSize(const Size(360, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.runAsync(() => st.boot());
+        await tester.runAsync(() async => st.setzeEinstellungen(
+            st.einstellungen.copyWith(sprache: sprache)));
+        await tester.pumpWidget(BitApp(state: st, einladungen: eingang));
+        await warte(tester);
+        ablage(einladungsLink(neu));
+
+        final wort = find.text(
+            textFuer(sprache, 'n_einladen.habeEinladung', telefon: true)
+                .toUpperCase());
+        await tester.ensureVisible(wort);
+        await tester.pump();
+        expect(tester.getTopLeft(wort).dx, lessThan(30),
+            reason: 'links am Rand, wie der Text darüber');
+        await tester.tap(wort);
+        await warte(tester);
+        expect(eingang.wartend, neu);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('"Einfügen" bleibt nicht stumm, wenn das Lesen abgelehnt wird',
+        (tester) async {
+      st = mitIdentitaet();
+      await starte(tester);
+      eingang.nimmLink(einladungsAppLink(neu));
+      await warte(tester);
+      ablage(null);
+      await tester.tap(find.text(en('paste').toUpperCase()));
+      await warte(tester);
+      expect(find.text(en('qr_am_pc.keineIdInAblage')), findsOneWidget);
+      // Der Uebungskern verbindet mit Verzoegerung (connect, 0,9 s).
+      await tester.pump(const Duration(seconds: 2));
+    });
+  });
+
   // Den Link kann die blockierte Person selbst geschickt haben. Bis
   // 21.12.2026 hob "Anfrage senden" die Blockierung dann still auf.
   testWidgets('BLOCKIERTE ID IM LINK: Hinweis, Rueckfrage, und Abbrechen laesst sie',

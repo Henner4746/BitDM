@@ -190,7 +190,8 @@ class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
 
     /**
      * "Speichern unter" des Systems. Die Quelle ist eine Datei im privaten
-     * Bereich von BitDM (die fertige, verschluesselte Sicherung); kopiert wird
+     * Bereich von BitDM (die fertige, verschluesselte Sicherung, ein
+     * exportierter Chat, die Einladung als Bild); kopiert wird
      * erst, wenn der Nutzer einen Ort gewaehlt hat — auf dem Kopierfaden, nicht
      * auf dem Hauptfaden.
      */
@@ -202,7 +203,10 @@ class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
         speichernWartend = Pair(ergebnis, pfad)
         val absicht = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/octet-stream"
+            // Als Bild gemeldet, sonst taucht die Einladung nicht in der
+            // Galerie auf. Alles andere bleibt "irgendeine Datei".
+            type = if (name?.endsWith(".png") == true) "image/png"
+                else "application/octet-stream"
             putExtra(Intent.EXTRA_TITLE, name ?: "bitdm-sicherung.bin")
         }
         try {

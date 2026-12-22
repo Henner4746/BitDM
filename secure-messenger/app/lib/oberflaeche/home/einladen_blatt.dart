@@ -1,0 +1,281 @@
+// einladen_blatt.dart — das Blatt "Freund einladen": QR-Code mit dem
+// Einladungslink, teilen, als Bild speichern.
+//
+// Aufgerufen ueber _HomeState.freundEinladen() (identitaet.dart), aus "Meine
+// ID" und aus "Kontakt hinzufügen". EIGENE DATEI UND KEIN part von home.dart:
+// alles, was es braucht, steht im AppState und in [anzeigeThema].
+//
+// IM QR-CODE STEHT DER LINK, nicht die nackte ID wie unter "Meine ID". Wer
+// BitDM noch nicht hat, haelt seine gewoehnliche Kamera darauf und landet auf
+// der Einladungsseite, die beim Einrichten hilft. Der Code unter "Meine ID"
+// bleibt die nackte ID, weil 2.0.0 bis 2.2.0 beim Scannen nichts anderes
+// annehmen.
+
+import 'dart:async';
+import 'dart:io' show File, Platform;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../../app_state.dart';
+import '../../core/browser/browser_zugang.dart';
+import '../../core/einladung.dart';
+import '../../core/einladung_bild.dart';
+import '../../core/fenster.dart';
+import '../../core/freund_einladen.dart';
+import '../../core/qr_bild.dart';
+import '../../data.dart';
+import '../../masse.dart';
+import '../../themen.dart';
+import '../app_thema.dart';
+import '../lesbar.dart';
+
+/// Oeffnet das Blatt. Ohne eigene ID geschieht nichts: dann gibt es nichts,
+/// wozu man einladen koennte.
+///
+/// [perMail] oeffnet einen Mailentwurf und sagt, ob das ging; ohne ihn gibt es
+/// den Knopf nicht (Android: dort steht Mail im Teilen-Dialog).
+Future<void> zeigeEinladenBlatt(BuildContext context, AppState st,
+    {Future<bool> Function()? perMail}) async {
+  if (st.meineAdresse.isEmpty) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    // Hoeher als 9/16 des Bildschirms, wenn noetig, und dann rollbar.
+    isScrollControlled: true,
+    useSafeArea: true,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+    builder: (_) => EinladenBlatt(st: st, perMail: perMail),
+  );
+}
+
+class EinladenBlatt extends StatefulWidget {
+  const EinladenBlatt({super.key, required this.st, this.perMail});
+
+  final AppState st;
+  final Future<bool> Function()? perMail;
+
+  @override
+  State<EinladenBlatt> createState() => _EinladenBlattState();
+}
+
+class _EinladenBlattState extends State<EinladenBlatt> {
+  /// Was der letzte Druck ergeben hat. IM BLATT und nicht als Leiste am
+  /// unteren Rand: die laege hinter dem Blatt.
+  String? _meldung;
+  bool _beschaeftigt = false;
+
+  AppState get st => widget.st;
+
+  String get _lang =>
+      st.einstellungen.sprache ??
+      (WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'de'
+          ? 'de'
+          : 'en');
+
+  String t(String k) => textFuer(_lang, k);
+
+  bool get _android =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  Future<void> _tu(Future<String?> Function() was) async {
+    if (_beschaeftigt) return;
+    setState(() {
+      _beschaeftigt = true;
+      _meldung = null;
+    });
+    String? ergebnis;
+    try {
+      ergebnis = await was();
+    } catch (_) {
+      ergebnis = t('n_einladen.blattFehler');
+    }
+    if (mounted) {
+      setState(() {
+        _beschaeftigt = false;
+        _meldung = ergebnis;
+      });
+    }
+  }
+
+  /// Android oeffnet den Teilen-Dialog. Alle anderen kopieren: den Kanal zum
+  /// Teilen gibt es nur auf Android, und ein Text in der Zwischenablage passt
+  /// in jeden Chat.
+  Future<String?> _teile() async {
+    final text = einladungsText(st.meineAdresse, _lang);
+    if (_android) {
+      final ok = await FremdeApp.teile(text, titel: t('freund_einladen.knopf'));
+      return ok ? null : t('shareFailed');
+    }
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+    } on Object {
+      return t('freund_einladen.kopierFehler');
+    }
+    return t('freund_einladen.kopiert');
+  }
+
+  Future<String?> _mail() async =>
+      await widget.perMail!() ? null : t('freund_einladen.mailFehler');
+
+  Future<String?> _speichere() async {
+    final daten = await einladungAlsPng(
+      einladungsLink(st.meineAdresse),
+      zeile: t('n_einladen.bildZeile'),
+      schrift: anzeigeThema.value.monoSchrift,
+    );
+    if (daten == null) return t('n_einladen.blattFehler');
+    // Ohne ID im Namen: ein Dateiname steht in jeder Liste.
+    final name = t('n_einladen.bildName');
+    if (kIsWeb) {
+      await browserDownload(daten, name);
+      return t('n_einladen.bildGespeichert');
+    }
+    final tmp = await getTemporaryDirectory();
+    final datei = File('${tmp.path}${Platform.pathSeparator}$name');
+    await datei.writeAsBytes(daten, flush: true);
+    try {
+      final wo = await st
+          .imSystemDialog(() => st.dateien.speichere(datei.path, name));
+      if (wo == null) return null; // abgebrochen
+      // Am PC ist es ein Pfad: dann sagen, wo das Bild liegt.
+      return wo == name
+          ? t('n_einladen.bildGespeichert')
+          : '${t('n_einladen.bildGespeichert')} $wo';
+    } finally {
+      try {
+        await datei.delete();
+      } catch (_) {}
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Thema>(
+      valueListenable: anzeigeThema,
+      builder: (ctx, thema, _) {
+        final p =
+            lesbarePalette(thema.pal, hoch: st.einstellungen.hoherKontrast);
+
+        TextStyle schrift(double groesse, Color farbe,
+                {String? familie,
+                FontWeight dicke = FontWeight.w400,
+                double? abstand,
+                double hoehe = 1.5}) =>
+            TextStyle(
+              fontFamily: familie ?? thema.monoSchrift,
+              fontFamilyFallback: symbolSchriften,
+              fontVariations: [FontVariation('wght', dicke.value.toDouble())],
+              fontSize: groesse,
+              fontWeight: dicke,
+              color: farbe,
+              letterSpacing: abstand,
+              height: hoehe,
+            );
+
+        Widget knopf(String text, Future<String?> Function() tun,
+                {required String schluessel, bool betont = false}) =>
+            OutlinedButton(
+              key: ValueKey(schluessel),
+              onPressed: _beschaeftigt ? null : () => unawaited(_tu(tun)),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+                foregroundColor: betont ? p.ink : p.muted,
+                side: BorderSide(color: betont ? p.accent : p.line),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+                textStyle: schrift(12, p.ink,
+                    dicke: betont ? FontWeight.w600 : FontWeight.w400,
+                    abstand: 1.4),
+              ),
+              child: Text(text.toUpperCase(), textAlign: TextAlign.center),
+            );
+
+        // 6 statt 5 Bildpunkte je Modul, wo die Hoehe reicht (45 Module mit
+        // Ruhezone). Auf einem kleinen Bildschirm soll "Link teilen" noch
+        // ohne Rollen zu sehen sein.
+        final kante = MediaQuery.sizeOf(ctx).height < 700 ? 225.0 : 270.0;
+        const hell = Color(0xFFF2F2F2);
+
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+                Masse.rand, 4, Masse.rand, Masse.block),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(t('freund_einladen.knopf').toUpperCase(),
+                      style: schrift(20, p.ink,
+                          familie: thema.anzeigeSchrift,
+                          dicke: FontWeight.w700,
+                          abstand: 0.4,
+                          hoehe: 1.2)),
+                ),
+                const SizedBox(height: Masse.eng),
+                Text(t('n_einladen.blattText'), style: schrift(12, p.muted)),
+                const SizedBox(height: Masse.block),
+                // Dunkel auf hell in jedem Thema, aus demselben Grund wie
+                // unter "Meine ID": umgekehrt lesen ihn viele Kameras nicht.
+                Center(
+                  child: Semantics(
+                    image: true,
+                    label: t('n_einladen.qrAnsage'),
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                          color: hell,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: p.line)),
+                      child: QrBild(
+                        einladungsLink(st.meineAdresse),
+                        key: const ValueKey('einladen-qr'),
+                        vordergrund: const Color(0xFF0B0B10),
+                        hintergrund: hell,
+                        kante: kante,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: Masse.block),
+                knopf(
+                    t(_android
+                        ? 'n_einladen.linkTeilen'
+                        : 'n_einladen.linkKopieren'),
+                    _teile,
+                    schluessel: 'einladen-teilen',
+                    betont: true),
+                if (widget.perMail != null) ...[
+                  const SizedBox(height: Masse.nah),
+                  knopf(t('freund_einladen.mail'), _mail,
+                      schluessel: 'einladen-mail'),
+                ],
+                const SizedBox(height: Masse.nah),
+                knopf(t('n_einladen.alsBild'), _speichere,
+                    schluessel: 'einladen-bild'),
+                if (_meldung case final m?) ...[
+                  const SizedBox(height: Masse.innen),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(m,
+                        key: const ValueKey('einladen-meldung'),
+                        style: schrift(12, p.accLight)),
+                  ),
+                ],
+                const SizedBox(height: Masse.innen),
+                Text(t('n_einladen.blattFuss'), style: schrift(11, p.dim)),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

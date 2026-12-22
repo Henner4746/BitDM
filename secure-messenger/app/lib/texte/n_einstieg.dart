@@ -32,12 +32,6 @@ const Map<String, Map<String, String>> texteNEinstieg = {
     'n_einstieg.schritt2OhneKamera':
         "Enter your friend's ID, or paste their invitation link, and send a request.",
 
-    // Der QR-Code auf "Meine ID": nackte ID oder Einladungslink.
-    'n_einstieg.qrBitdm': 'For BitDM',
-    'n_einstieg.qrBitdmText': 'Your friend scans it in BitDM under "Add contact".',
-    'n_einstieg.qrKamera': 'For any camera',
-    'n_einstieg.qrKameraText':
-        'For friends without BitDM: any camera app reads it and opens your invitation.',
   },
   'de': <String, String>{
     'n_einstieg.woerterSub': 'Schreib sie jetzt auf, in dieser Reihenfolge.',
@@ -58,10 +52,5 @@ const Map<String, Map<String, String>> texteNEinstieg = {
     'n_einstieg.schritt2OhneKamera':
         'Gib die ID deines Freundes ein oder füge seinen Einladungslink ein und sende eine Anfrage.',
 
-    'n_einstieg.qrBitdm': 'Für BitDM',
-    'n_einstieg.qrBitdmText': 'Dein Freund scannt ihn in BitDM unter „Kontakt hinzufügen“.',
-    'n_einstieg.qrKamera': 'Für jede Kamera',
-    'n_einstieg.qrKameraText':
-        'Für Freunde ohne BitDM: Jede Kamera-App liest ihn und öffnet deine Einladung.',
   },
 };
