@@ -98,6 +98,7 @@ part 'home/sperre.dart';
 part 'home/zugriff.dart';
 part 'home/notfall.dart';
 part 'home/identitaet.dart';
+part 'home/teile_verteilen.dart';
 part 'home/wiederherstellung.dart';
 part 'home/verschluesselung.dart';
 part 'home/schluessel_pruefung.dart';

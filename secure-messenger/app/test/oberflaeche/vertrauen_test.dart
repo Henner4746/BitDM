@@ -68,6 +68,7 @@ void main() {
         w is Text && (w.data ?? '').toUpperCase() == 'RESTORE').last);
     await warte(tester);
     expect(st.hatIdentitaet, isFalse);
-    expect(find.textContaining('do not fit together'), findsOneWidget);
+    // Bis 22.12.2026: "do not fit together" — auch wenn nur einer fehlte.
+    expect(find.text('Recognized: part 2, 4. Still needed: 1.'), findsOneWidget);
   });
 }
