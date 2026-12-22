@@ -105,8 +105,11 @@ extension _Gruppen on _HomeState {
                 TextField(controller: name, maxLength: Gruppe.maxName, enableIMEPersonalizedLearning: false,
                     // Am Rechner gleich tippen, und die Eingabetaste ist
                     // "Anlegen". Fehlt etwas, bleibt die Schreibmarke stehen.
+                    // Am Handy schliesst "Fertig" weiter nur die Tastatur.
                     autofocus: _amRechner,
-                    textInputAction: eingabeAktion(TextInputAction.done),
+                    textInputAction: _amRechner
+                        ? eingabeAktion(TextInputAction.done)
+                        : TextInputAction.done,
                     onEditingComplete: _amRechner ? () {} : null,
                     onSubmitted: _amRechner ? (_) => unawaited(anlegen(ctx, neu)) : null,
                     style: mono(size: 13, color: p.ink),
