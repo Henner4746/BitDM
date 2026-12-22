@@ -4820,7 +4820,12 @@ class RealMessengerCore implements MessengerCore {
     }
     final inhalt =
         await Sicherung.entpacke(daten, await Sicherung.schluessel(entropie));
-    final neu = chats.spieleSicherungEin(inhalt);
+    // Ein Freund, der dem neuen Geraet schon schrieb, steht hier nur als
+    // Anfrage. Wie bei "Annehmen": aktiv, und er erfaehrt es.
+    final neu = chats.spieleSicherungEin(inhalt, warSchonFreund: (a) {
+      final k = chats.kontakt(a);
+      if (k?.state == ContactState.incomingPending) _nimmAn(k!);
+    });
     // Mitgesicherte Dateien zurueck in den Anhangordner — nur dort, wo der
     // Anhang hier noch nicht liegt.
     final dateien = inhalt['dateien'];

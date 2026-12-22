@@ -3490,6 +3490,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       final n = await core.spieleSicherungEin(daten);
       sicherungAngebotWeg();
       await _ladeKontakteNeu();
+      // Eingespieltes zaehlt nicht als ungelesen (chat_repository.dart).
+      ungelesen = await core.ungelesenJeChat();
       for (final id in verlaeufe.keys.toList()) {
         await _ladeNeu(id);
       }

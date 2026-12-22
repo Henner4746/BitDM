@@ -22,7 +22,15 @@ extension _SicherungAblauf on _HomeState {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t('backup')),
-        content: Text(t('backupFilesAsk'), style: mono(size: 12, color: p.muted, height: 1.5)),
+        content: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t('backupFilesAsk'), style: mono(size: 12, color: p.muted, height: 1.5)),
+              const SizedBox(height: 10),
+              Text(t('n_zustellung.sicherungOhne'),
+                  style: mono(size: 12, color: p.muted, height: 1.5)),
+            ])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('backupNoFiles'))),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('backupWithFiles'))),
