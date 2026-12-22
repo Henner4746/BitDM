@@ -122,7 +122,11 @@ void main() {
   testWidgets('EINE EINLADUNG GEHT IN "KONTAKT HINZUFUEGEN" AUF, NICHT IM BROWSER',
       (tester) async {
     await bisZumPartner(tester, st, kern);
-    final link = einladungsLink(kern.partner!);
+    // Jemand, der noch kein Kontakt ist: bei einem Kontakt geht der Chat auf
+    // (einladungslink_test.dart).
+    final fremd = kern.partner!.replaceFirst('alice', 'berta');
+    expect(fremd, isNot(kern.partner));
+    final link = einladungsLink(fremd);
     kern.verlauf.add(kern.baue('Hier: $link', id: 'l'));
     await oeffnePartner(tester);
     await tester.tapOnText(find.textRange.ofSubstring('bitdm.net/add'));
@@ -132,7 +136,7 @@ void main() {
     final felder = tester
         .widgetList<EditableText>(find.byType(EditableText))
         .map((f) => f.controller.text.replaceAll('-', '').toLowerCase());
-    expect(felder, contains(kern.partner!.toLowerCase()));
+    expect(felder, contains(fremd.toLowerCase()));
   });
 
   testWidgets('AUCH UEBER DAS MENUE — ABER NICHT, WAS UNTER EINEM SPOILER STEHT',

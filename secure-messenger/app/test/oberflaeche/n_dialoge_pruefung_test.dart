@@ -24,7 +24,7 @@ void main() {
   }
 
   final suche = find.byWidgetPredicate(
-      (w) => w is TextField && w.decoration?.hintText == 'Search messages');
+      (w) => w is TextField && w.decoration?.hintText == 'Search chats and messages');
 
   // Ein Textfeld reicht Escape nur an die naechste Handlung ueber sich weiter.
   // Das war die des Scaffold, und die tat nichts.
@@ -37,6 +37,10 @@ void main() {
     await tester.ensureVisible(zeile);
     await tester.pump();
     await tester.tap(zeile);
+    await warte(tester);
+    // Der Start las noch die echte Ablage, und die gibt es im Test nicht. Seine
+    // Absage kommt erst jetzt an: noch einmal lesen, wie "Nochmal versuchen".
+    await tester.runAsync(st.ladeWallet);
     await warte(tester);
     final feld = find.byKey(const ValueKey('wallet-einspielen-woerter'));
     await tester.ensureVisible(feld);
@@ -105,13 +109,13 @@ void main() {
     await oeffneDemoChat(tester);
     expect(st.offeneUnterhaltung, cid);
     final lage = tester
-        .widgetList<ListView>(find.byType(ListView))
-        .map((l) => l.controller)
-        .whereType<ScrollController>()
-        .first
+        .widget<CustomScrollView>(find.byKey(const ValueKey('verlaufsliste')))
+        .controller!
         .position;
-    expect(lage.pixels, greaterThan(300),
-        reason: 'der Chat ging bei der aeltesten Nachricht auf');
+    // Die Liste laeuft umgekehrt: unten ist der kleinste Wert.
+    expect(lage.maxScrollExtent - lage.minScrollExtent, greaterThan(300));
+    expect(lage.pixels - lage.minScrollExtent, lessThan(60),
+        reason: 'der Chat ging nicht bei der neuesten Nachricht auf');
   });
 
   aufPlattform('ESCAPE IN DER SUCHE VERLAESST DIE SUCHE, NICHT DEN CHAT DANEBEN', (tester) async {

@@ -478,14 +478,18 @@ void main() {
     test('vier Stuecke brauchen weniger als vier volle Runden', () async {
       // BEIDE Seiten muessen kuenstlich langsam sein, sonst ist nichts zu
       // sehen: ueber die Schleife dauert ein Upload wenige Millisekunden, und
-      // dann kostet fehlende Verschraenkung fast nichts. Mit je 100 ms:
+      // dann kostet fehlende Verschraenkung fast nichts. Mit je 300 ms:
       //
-      //   nacheinander:  4 x (100 + 100)          = 800 ms
-      //   ineinander:    100 + 4 x max(100, 100)  = 500 ms
+      //   nacheinander:  4 x (300 + 300)          = 2400 ms
+      //   ineinander:    300 + 4 x max(300, 300)  = 1500 ms
       //
       // Der erste Durchgang laesst sich nicht verschraenken — es gibt noch
-      // nichts, womit. Deshalb 100 ms Vorlauf in der zweiten Zeile.
-      const bremse = Duration(milliseconds: 100);
+      // nichts, womit. Deshalb 300 ms Vorlauf in der zweiten Zeile.
+      //
+      // 300 und nicht mehr 100: auf einem ausgelasteten Rechner gingen allein
+      // 280 ms fuer das Drumherum drauf, und der Test war rot, ohne dass etwas
+      // kaputt war (Nacht 2026-12-22).
+      const bremse = Duration(milliseconds: 300);
       lager.bremseBeimAblegen = bremse;
       final langsam = AnhangVersand(
         relay: relay,
@@ -499,14 +503,14 @@ void main() {
       uhr.stop();
 
       expect(relay.ausgestellt, hasLength(4));
-      expect(uhr.elapsedMilliseconds, lessThan(700),
+      expect(uhr.elapsedMilliseconds, lessThan(2100),
           reason: 'gemessen: ${uhr.elapsedMilliseconds} ms — nacheinander '
-              'waeren es rund 800 ms, ineinander rund 500');
-      // Und die untere Schranke: schneller als 500 ms KANN es nicht sein.
+              'waeren es rund 2400 ms, ineinander rund 1500');
+      // Und die untere Schranke: schneller als 1500 ms KANN es nicht sein.
       // Waere es das, misst der Test etwas anderes als gedacht — zum
       // Beispiel eine Bremse, die gar nicht greift.
-      expect(uhr.elapsedMilliseconds, greaterThan(400),
-          reason: 'unter 500 ms kann es nicht gehen; dann bremst etwas nicht');
+      expect(uhr.elapsedMilliseconds, greaterThan(1400),
+          reason: 'unter 1500 ms kann es nicht gehen; dann bremst etwas nicht');
     }, timeout: const Timeout(Duration(seconds: 30)));
   });
 

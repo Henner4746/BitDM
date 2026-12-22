@@ -3271,7 +3271,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     try {
       final roh = await walletAblage.lies();
       if (roh == null) {
-        walletUnlesbar = false;
+        // MELDEN: die Seite steht vielleicht schon da und sagt noch, die
+        // Wallet lasse sich nicht oeffnen. Ohne das half auch "Nochmal
+        // versuchen" nichts.
+        if (walletUnlesbar) {
+          walletUnlesbar = false;
+          notifyListeners();
+        }
         return;
       }
       schluessel = await core.walletAblageSchluessel();
