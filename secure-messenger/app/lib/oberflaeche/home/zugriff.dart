@@ -552,7 +552,9 @@ extension _Zugriff on _HomeState {
                       height: 12,
                       child: CircularProgressIndicator(
                           strokeWidth: 1.6, color: p.accLight))
-                  : Text(mark, style: doto(size: 12, weight: FontWeight.w600, color: on ? p.accLight : p.dim)),
+                  // Nur fuers Auge: vorgelesen kam "Mittelpunkt" vor jeder
+                  // Zeile. Den Stand sagt das Wort rechts.
+                  : ExcludeSemantics(child: Text(mark, style: doto(size: 12, weight: FontWeight.w600, color: on ? p.accLight : p.dim))),
             ),
             const SizedBox(width: 11),
             Expanded(
@@ -594,6 +596,7 @@ extension _Zugriff on _HomeState {
     final en = enroll!;
     if (en == 'keineSperre') {
       return scrim(
+        titel: t('lockNoScreenLock'),
         onTapOutside: () => setState(() => enroll = null),
         sheetCard(children: [
           const SizedBox(height: 8),
@@ -622,6 +625,7 @@ extension _Zugriff on _HomeState {
   /// da und wird nicht erst beim Absenden nachgereicht.
   Widget passwortModal() {
     return scrim(
+      titel: t('enrollPw'),
       onTapOutside: _schliesseBlatt,
       sheetCard(children: [
         Center(
@@ -731,6 +735,7 @@ extension _Zugriff on _HomeState {
   Widget stickModal() {
     final laeuft = stickSchritt != null;
     return scrim(
+      titel: t('enrollHw'),
       onTapOutside: laeuft ? () {} : _schliesseBlatt,
       sheetCard(children: [
         Center(

@@ -88,6 +88,7 @@ extension _Teilen on _HomeState {
     final ziele = _teilenZiele();
     final text = g.text;
     return scrim(
+      titel: t('teilen_nach_bitdm.titel'),
       sheetCard(children: [
         Center(child: Container(width: 36, height: 3, decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(99)))),
         const SizedBox(height: 11),

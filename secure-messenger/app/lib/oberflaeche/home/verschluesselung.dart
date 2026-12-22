@@ -18,6 +18,8 @@ extension _Verschluesselung on _HomeState {
 
   Widget encSheet() {
     return scrim(
+      // Wie der Knopf heisst, der es oeffnet.
+      titel: t('barrierefreiheit_semantik.chatInfo'),
       onTapOutside: () => setState(() => sheet = false),
       sheetCard(children: [
         Center(child: Container(width: 36, height: 3, decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(99)))),
@@ -67,14 +69,15 @@ extension _Verschluesselung on _HomeState {
         else if (pruefnummer == null)
           Text('…', style: mono(size: 13, color: p.dim))
         else
-          Wrap(spacing: 6, runSpacing: 6, children: [
+          // Am Stueck, nicht zwoelf Halte.
+          Semantics(container: true, child: Wrap(spacing: 6, runSpacing: 6, children: [
             for (final g in pruefnummer!.groups)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                 decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(4)),
                 child: Text(g, style: doto(size: 14, weight: FontWeight.w600, color: p.ink, spacing: 1.2)),
               ),
-          ]),
+          ])),
         // Bestaetigen, zuruecknehmen, per QR abgleichen: schluessel_pruefung.dart.
         ..._pruefBereich(chat ?? c1),
 

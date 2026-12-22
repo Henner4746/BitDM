@@ -382,6 +382,7 @@ extension _Notfall on _HomeState {
 
   Widget panicModal() {
     return scrim(
+      titel: t('panicTitle'),
       align: Alignment.center,
       Container(
         margin: const EdgeInsets.all(22),
