@@ -60,6 +60,14 @@ extension _Navigation on _HomeState {
     // und das ist richtig so — die Identitaet bleibt verschlossen.
     if (st.gesperrt) return null;
 
+    // IN DER CHATLISTE ERST DIE SUCHE, DANN DAS ARCHIV SCHLIESSEN. Bis
+    // Dezember 2026 beendete Zurueck dort die App. Am Schreibtisch steht die
+    // Liste neben dem offenen Chat; Escape im Suchfeld meint die Suche.
+    if (_sucht && (screen == 'chats' || (screen == 'chat' && _amSchreibtisch))) {
+      return '#suche';
+    }
+    if (screen == 'chats' && _zeigeArchiv) return '#archiv';
+
     return switch (screen) {
       // Unterbildschirme, zurueck zu ihrem Ausgangspunkt. Dieselben Ziele wie
       // die ‹-Knoepfe in den jeweiligen Kopfzeilen.
@@ -95,6 +103,10 @@ extension _Navigation on _HomeState {
         setState(() => sheet = false);
       case '#probe':
         _probeZurListe();
+      case '#suche':
+        _sucheLeeren();
+      case '#archiv':
+        setState(() => _zeigeArchiv = false);
       case 'onboard':
         setState(() { screen = 'onboard'; restoreFehler = null; });
       case 'id' when screen == 'secure':

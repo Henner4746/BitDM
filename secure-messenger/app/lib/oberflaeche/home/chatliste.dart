@@ -252,72 +252,6 @@ extension _Chatliste on _HomeState {
     return zeit == null ? '' : listenZeit(zeit, jetzt: DateTime.now(), t: t);
   }
 
-  /// Suchfeld und Treffer. Ohne Suchtext steht hier nur das Feld.
-  Widget suchFeld() => Container(
-        margin: const EdgeInsets.fromLTRB(17, 8, 17, 4),
-        decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-        child: TextField(
-          controller: suchCtl,
-          enableIMEPersonalizedLearning: false,
-          onChanged: st.suche,
-          style: mono(size: 13, color: p.ink),
-          cursorColor: p.accent,
-          decoration: InputDecoration.collapsed(
-              hintText: t('search'), hintStyle: mono(size: 13, color: p.dim)),
-        ),
-      );
-
-  /// Nachrichten als Trefferzeilen — fuer die Suche und fuer die Sterne.
-  Widget suchTreffer({List<Message>? liste, String? leer}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if ((liste ?? st.suchTreffer).isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
-            child: Text(leer ?? t('noResults'), style: mono(size: 12, color: p.dim, height: 1.5)),
-          ),
-        for (final m in liste ?? st.suchTreffer)
-          InkWell(
-            onTap: () {
-              suchCtl.clear();
-              st.suche('');
-              oeffneChat(m.chatId);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-              child: Row(children: [
-                // WIE IN DER CHATLISTE: eine Gruppe mit Namen und Mitgliederzahl,
-                // die Notizen als Notizen. Vorher stand hier fuer jede
-                // Unterhaltung die rohe Kennung, bei Gruppen also "G-XL…" statt
-                // des Namens — und der Text roh, mit Sternchen und dem Spoiler
-                // im Klartext (Emulatorlauf 25.09.2026).
-                if (st.gruppeZu(m.chatId) case final g?)
-                  Container(
-                    width: 32, height: 32, alignment: Alignment.center,
-                    decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
-                    child: Text('${g.mitglieder.length}', style: doto(size: 13, weight: FontWeight.w600, color: p.tintInk)),
-                  )
-                else
-                  Identicon(m.chatId, 32, avp, 8),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(
-                        st.gruppeZu(m.chatId)?.name ??
-                            (st.istNotizen(m.chatId) ? t('notes') : kontaktEinzeilig(m.chatId)),
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: doto(size: 13, weight: FontWeight.w600, color: p.ink, spacing: 0.8)),
-                    const SizedBox(height: 2),
-                    Text(auszug(m), maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: mono(size: 12, color: p.muted)),
-                  ]),
-                ),
-                const SizedBox(width: 8),
-                Text(zeitVon(m.timestamp), style: mono(size: 10.5, color: p.dim)),
-              ]),
-            ),
-          ),
-      ]);
-
   Future<void> acceptReq(String id) async {
     await Benachrichtigungen.instanz.frageErlaubnis();
     await st.anfrageAnnehmen(id);
@@ -328,6 +262,8 @@ extension _Chatliste on _HomeState {
   }
 
   Future<void> oeffneChat(String id) async {
+    // Wer aus der Suche heraus oeffnet, will danach wieder seine Liste sehen.
+    _sucheLeeren();
     setState(() { screen = 'chat'; chat = id; sheet = false; });
     await st.unterhaltungOeffnen(id);
   }
@@ -527,14 +463,12 @@ extension _Chatliste on _HomeState {
           child: webHinweis(t('webVolatile')),
         ),
       suchFeld(),
-      if (st.suchText.trim().isEmpty && !_zeigeArchiv) filterLeiste(),
+      if (!_sucht && !_zeigeArchiv) filterLeiste(),
       Expanded(
-        child: st.suchText.trim().isNotEmpty
-            ? ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: [suchTreffer()])
+        child: _sucht
+            ? suchErgebnis()
             : _wirksamerFilter == 'stern'
-            ? ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: [
-                suchTreffer(liste: st.sterne, leer: t('starEmpty')),
-              ])
+            ? sternListe()
             : ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: [
           if (_zeigeArchiv)
             InkWell(
