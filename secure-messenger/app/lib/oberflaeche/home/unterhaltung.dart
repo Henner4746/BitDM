@@ -24,6 +24,7 @@ extension _Unterhaltung on _HomeState {
   void _wechsleEntwurf(String? alt, String? neu) {
     if (alt != null) neu == null ? st.merkeEntwurf(alt, null) : _sichereEntwurf();
     _entwurfTakt?.cancel();
+    _bezugOffen = null;
     final e = neu == null ? null : _entwuerfe[neu];
     // Den Bezug ueber die Kennung zurueckholen, nicht als gemerkte Nachricht:
     // ist sie inzwischen weg, faellt er still weg, statt auf etwas zu zeigen,
@@ -34,7 +35,8 @@ extension _Unterhaltung on _HomeState {
         : st.verlaufVon(neu).where((m) => m.id == bezug && !m.widerrufen).firstOrNull;
     _bearbeitungsZiel = null;
     if (bezug != null && _antwortZiel == null && neu != null) {
-      unawaited(_holeBezug(neu, bezug));
+      _bezugOffen = (chat: neu, id: bezug, bearbeitung: false);
+      unawaited(_holeBezug());
     }
     final text = e?.text ?? '';
     draftCtl.value = TextEditingValue(
@@ -44,19 +46,24 @@ extension _Unterhaltung on _HomeState {
     _warBefehl = true;
   }
 
-  /// Nach einem Neustart ist der Verlauf noch nicht geladen, wenn der Entwurf
-  /// ins Feld kommt: die Nachricht, auf die er antwortet, kommt dann nach.
-  Future<void> _holeBezug(String cid, String id) async {
-    final List<Message> da;
+  /// Holt [_bezugOffen] aus der Ablage: nach einem Neustart, wenn der Entwurf
+  /// vor dem Verlauf da ist, und nach dem Entsperren.
+  Future<void> _holeBezug() async {
+    final b = _bezugOffen;
+    if (b == null) return;
+    var da = const <Message>[];
     try {
-      da = await st.core.getEinzelne(cid, {id});
+      da = await st.core.getEinzelne(b.chat, {b.id});
     } on MessengerException {
-      return;
+      // Schon wieder zu: dann beim naechsten Entsperren.
+      if (st.gesperrt) return;
     }
-    final m = da.where((m) => m.id == id && !m.widerrufen).firstOrNull;
-    if (m == null || !mounted || chat != cid) return;
+    if (!mounted || _bezugOffen != b) return;
+    _bezugOffen = null;
+    final m = da.where((m) => m.id == b.id && !m.widerrufen).firstOrNull;
+    if (m == null || chat != b.chat) return;
     if (_antwortZiel != null || _bearbeitungsZiel != null) return;
-    setState(() => _antwortZiel = m);
+    setState(() => b.bearbeitung ? _bearbeitungsZiel = m : _antwortZiel = m);
   }
 
   /// Schreibt fest, was in der offenen Unterhaltung angefangen ist: beim
@@ -67,7 +74,8 @@ extension _Unterhaltung on _HomeState {
   void _sichereEntwurf() {
     _entwurfTakt?.cancel();
     final cid = chat;
-    if (cid == null || _bearbeitungsZiel != null) return;
+    // Solange der Bezug noch kommt, waere es ein Entwurf ohne ihn.
+    if (cid == null || _bearbeitungsZiel != null || _bezugOffen != null) return;
     st.merkeEntwurf(cid, (text: draftCtl.text, antwortAuf: _antwortZiel?.id));
   }
 
@@ -134,6 +142,7 @@ extension _Unterhaltung on _HomeState {
       if (bezugBleibt) return;
       _antwortZiel = null;
       _bearbeitungsZiel = null;
+      _bezugOffen = null;
     });
     // SOFORT, nicht erst nach der Pause: sonst stuende die gesendete
     // Nachricht nach einem Absturz noch einmal im Feld.
@@ -233,7 +242,6 @@ extension _Unterhaltung on _HomeState {
     return n;
   }
 
-  /// Fragt nach Tag und Uhrzeit und plant die Nachricht im Eingabefeld.
   /// "Die Zeit ist schon vorbei" gilt fuer EINEN Versuch. Stehen blieb sie
   /// sonst auch dann noch, als der naechste Versuch laengst geplant war
   /// (Emulatorlauf 25.09.2026).
@@ -241,6 +249,7 @@ extension _Unterhaltung on _HomeState {
     if (st.letzterFehler == 'geplantVorbei') st.vergissFehler();
   }
 
+  /// Fragt nach Tag und Uhrzeit und plant die Nachricht im Eingabefeld.
   Future<void> _planeSenden() async {
     final d = draftCtl.text.trim();
     if (d.isEmpty || chat == null || _bearbeitungsZiel != null) return;
@@ -377,8 +386,9 @@ extension _Unterhaltung on _HomeState {
   // nichts verfaellt, gefaerbt mit der Frist, wenn doch. Antippen waehlt.
 
   /// Nur wo man schreiben kann: nicht bei Blockierten, nicht in einer Gruppe,
-  /// aus der man ausgetreten ist. IN DEN NOTIZEN SCHON: dort verfiel zwar alles nach der Vorgabe, aber
-  /// der Knopf fehlte, und "/timer" wirkte trotzdem (Testlauf t05, Fund 7).
+  /// aus der man ausgetreten ist. IN DEN NOTIZEN SCHON: dort verfiel zwar alles
+  /// nach der Vorgabe, aber der Knopf fehlte, und "/timer" wirkte trotzdem
+  /// (Testlauf t05, Fund 7).
   bool _fristWaehlbar(String cid) =>
       !st.istBlockiert(cid) &&
       !(Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false));

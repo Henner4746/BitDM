@@ -463,6 +463,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   Message? _bearbeitungsZiel;
 
+  /// Eines davon, solange nur die Kennung da ist und die Nachricht noch aus der
+  /// Ablage kommt ([_holeBezug]).
+  ({String chat, String id, bool bearbeitung})? _bezugOffen;
+
   /// Zeigt die Chatliste das Archiv statt der gewoehnlichen Unterhaltungen?
   bool _zeigeArchiv = false;
 
@@ -628,10 +632,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     final gesperrtJetzt = st.gesperrt;
     final identitaetJetzt = st.hatIdentitaet;
     final gesperrtWorden = gesperrtJetzt && !_warGesperrt;
+    final entsperrtWorden = !gesperrtJetzt && _warGesperrt;
     final geloeschtWorden = st.bereit && !identitaetJetzt && _hatteIdentitaet;
     _warGesperrt = gesperrtJetzt;
     _hatteIdentitaet = identitaetJetzt;
     if (gesperrtWorden || geloeschtWorden) _raeumeOberflaecheAuf();
+    if (entsperrtWorden) unawaited(_holeBezug());
     // DIE IDENTITAET IST WEG — dann auch die Woerter aus der Zwischenablage,
     // falls sie dort noch stehen. Nach einer Panik- oder Fernloeschung holten
     // sie sonst genau das zurueck, was gerade geloescht wurde. Beim SPERREN
@@ -700,6 +706,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     pruefnummerFehler = null;
     _pruefQrZeigen = false;
     _qrAbgleich = null;
+    // Der angefangene Text bleibt im Feld (siehe unten), also auch, wozu er
+    // gehoert — aber nur die Kennung. Ohne sie ginge der Rest einer Antwort
+    // nach dem Entsperren ohne Zitat hinaus und eine halbe Bearbeitung als neue
+    // Nachricht.
+    final bezug = _bearbeitungsZiel ?? _antwortZiel;
+    if (!st.gesperrt) {
+      _bezugOffen = null;
+    } else if (bezug != null) {
+      _bezugOffen =
+          (chat: bezug.chatId, id: bezug.id, bearbeitung: _bearbeitungsZiel != null);
+    }
     _antwortZiel = null;
     _bearbeitungsZiel = null;
     suchCtl.clear();

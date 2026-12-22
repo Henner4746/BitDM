@@ -2333,10 +2333,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Merkt sich, was in [chatId] angefangen ist; null oder leer heisst nichts.
   /// Geschrieben wird nur eine Aenderung.
   void merkeEntwurf(String chatId, Entwurf? e) {
+    // Hinter der Sperre bleibt kein Klartext liegen ([entwuerfe]).
+    if (gesperrt) return;
     final neu = e == null || (e.text.trim().isEmpty && e.antwortAuf == null) ? null : e;
     if (entwuerfe[chatId] == neu) return;
     neu == null ? entwuerfe.remove(chatId) : entwuerfe[chatId] = neu;
-    if (gesperrt || !hatIdentitaet) return;
+    if (!hatIdentitaet) return;
     // Ein Entwurf ist kein Grund fuer eine Fehlermeldung: der Text steht ja
     // noch im Feld.
     unawaited(core.speichereEntwurf(chatId, neu).catchError((Object e) => _merkeTechnisch(e)));
