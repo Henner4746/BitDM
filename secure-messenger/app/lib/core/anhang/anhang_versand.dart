@@ -54,6 +54,15 @@ class AnhangLeer implements Exception {
   String toString() => 'AnhangLeer: die Datei hat 0 Byte';
 }
 
+/// Die Datei ist kuerzer geworden, waehrend sie hinausging. Eine EIGENE Art
+/// und kein StateError: den wirft auch dart:io, wenn die Leitung zum Relay
+/// gerade zu ist — und dann ist mit der Datei alles in Ordnung.
+class AnhangGeaendert implements Exception {
+  const AnhangGeaendert();
+  @override
+  String toString() => 'AnhangGeaendert: die Datei hat sich waehrend des Sendens geaendert';
+}
+
 class AnhangZuGross implements Exception {
   const AnhangZuGross(this.groesse, this.grenze);
   final int groesse;
@@ -284,7 +293,7 @@ class AnhangVersand {
     await leser.setPosition(ab);
     final klar = await leser.read(laenge);
     if (klar.length != laenge) {
-      throw StateError('Datei hat sich waehrend des Sendens geaendert');
+      throw const AnhangGeaendert();
     }
 
     final schluessel = _zufallsBytes(32);

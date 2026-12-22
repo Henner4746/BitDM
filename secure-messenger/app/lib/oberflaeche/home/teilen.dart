@@ -188,7 +188,7 @@ extension _Teilen on _HomeState {
     final bilder = _teilen.vorbereitetFuer(cid);
     if (bilder.isEmpty) return const SizedBox.shrink();
     // Einer nach dem anderen: laeuft schon ein Anhang, wartet der Knopf.
-    final frei = !_teilen.sendet && st.schwebendeKennung == null;
+    final frei = !_teilen.sendet && st.versandFrei;
     return Container(
       key: const ValueKey('teilen-leiste'),
       width: double.infinity,
@@ -252,7 +252,7 @@ extension _Teilen on _HomeState {
   /// Scheitert eines (Netz, Speicher voll), bleiben es und der Rest liegen;
   /// der Grund steht wie bei jedem Anhang ueber der Schreibzeile.
   Future<void> _sendeGeteilte(String cid) async {
-    await _teilen.sendeVorbereitete(cid, (b) async {
+    await st.amStueck(() => _teilen.sendeVorbereitete(cid, (b) async {
       // Doch gesperrt (etwa waehrend der Rueckfrage weggelegt): erst nach dem
       // Entsperren weiter, statt an der geschlossenen Datenbank zu scheitern.
       if (!await st.wartBisOffen()) return false;
@@ -264,6 +264,6 @@ extension _Teilen on _HomeState {
       // keinen Fehler), und das naechste Bild ging gleich hinterher.
       final aus = await st.anhangSenden(cid, b.datei, name: b.name, groesse: b.groesse);
       return aus == AnhangAusgang.gesendet || aus == AnhangAusgang.abgelehnt;
-    });
+    }));
   }
 }

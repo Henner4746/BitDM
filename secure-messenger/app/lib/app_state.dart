@@ -773,6 +773,7 @@ class AppState extends ChangeNotifier {
     await core.removeContact(id);
     kontakte.removeWhere((k) => k.id == id);
     verlaeufe.remove(id);
+    _verwirfVersandeVon(id);
     notifyListeners();
   }
 
@@ -2208,6 +2209,7 @@ class AppState extends ChangeNotifier {
     await core.blockiere(id);
     verlaeufe.remove(id);
     ungelesen.remove(id);
+    _verwirfVersandeVon(id);
     await _ladeBlockierte();
     await _ladeKontakteNeu();
   }
@@ -3211,6 +3213,17 @@ class AppState extends ChangeNotifier {
       int? groesse,
       bool einmal = false,
       bool weitergeleitet = false}) async {
+    // DIE GROESSE ZUERST, vor jeder Rueckfrage und vor der Karte. Sonst
+    // fragte die App bei einem zu grossen Video erst, ob es ohne Bereinigung
+    // hinaus soll, und sagte danach "zu gross". Und VOR der Pruefung, ob
+    // schon etwas hinausgeht: zwischen ihr und dem Belegen darf nichts
+    // warten, sonst kommen zwei zugleich durch.
+    int? vorab;
+    try {
+      vorab = groesse ?? await datei.length();
+    } catch (_) {
+      vorab = null;
+    }
     if (schwebendeKennung != null) {
       // EINER NACH DEM ANDEREN. Zwei gleichzeitige Uploads teilen sich die
       // Leitung, verdoppeln den Speicherbedarf und machen den Fortschritt
@@ -3222,15 +3235,6 @@ class AppState extends ChangeNotifier {
     // EIN NEUER VERSUCH, EIN NEUER STAND: die Meldung vom letzten Mal blieb
     // sonst stehen, auch wenn es jetzt klappt (Testlauf vom 22.12.2026).
     vergissAnhangFehler();
-    // DIE GROESSE ZUERST, vor jeder Rueckfrage und vor der Karte. Sonst
-    // fragte die App bei einem zu grossen Video erst, ob es ohne Bereinigung
-    // hinaus soll, und sagte danach "zu gross".
-    int? vorab;
-    try {
-      vorab = groesse ?? await datei.length();
-    } catch (_) {
-      vorab = null;
-    }
     if (vorab != null && vorab > AnhangVersand.hoechstGroesse) {
       _setzeAnhangFehler(
           'anhangZuGross:$vorab:${AnhangVersand.hoechstGroesse}', chatId);
@@ -3319,7 +3323,11 @@ class AppState extends ChangeNotifier {
       // DIE DATEI SELBST, nicht das Netz: verschoben, geloescht, ohne
       // Leserecht, oder sie aendert sich gerade. "Pruef die Verbindung"
       // schickte den Nutzer an die falsche Stelle.
-      final datei = e is FileSystemException || e is StateError;
+      //
+      // KEIN StateError HIER: den wirft dart:io, wenn die Leitung zum Relay
+      // gerade zu ist. Er galt als "Datei nicht lesbar", und damit war die
+      // Datei weg statt aufgehoben ([_nurDieseDatei]).
+      final datei = e is FileSystemException || e is AnhangGeaendert;
       _setzeAnhangFehler(
           _keinPlatz(e)
               ? 'anhangKeinPlatz'
@@ -3358,8 +3366,30 @@ class AppState extends ChangeNotifier {
   /// NUR SOLANGE ENTSPERRT, siehe offener_versand.dart.
   List<OffenerVersand> offeneVersande = const [];
 
-  /// Ein Versand ueber [versende] ist unterwegs (auch zwischen zwei Fotos).
+  /// Ein Versand ueber [versende] oder [amStueck] ist unterwegs (auch
+  /// zwischen zwei Fotos).
   bool _versandLaeuft = false;
+
+  /// Ob gerade nichts hinausgeht, auch nicht zwischen zwei Fotos.
+  bool get versandFrei =>
+      !_versandLaeuft && schwebendeKennung == null && stapel == null;
+
+  /// Fuer mehrere Anhaenge hintereinander, die nicht ueber [versende] gehen
+  /// (Geteiltes, home/teilen.dart). Was sich inzwischen anstellt, wartet bis
+  /// zum Ende: sonst ginge es zwischen zwei Bildern los, und das naechste
+  /// bekaeme "Es geht schon eine Datei hinaus". Laeuft schon etwas,
+  /// geschieht nichts.
+  Future<void> amStueck(Future<void> Function() tu) async {
+    if (!versandFrei) return;
+    _versandLaeuft = true;
+    try {
+      await tu();
+    } finally {
+      _versandLaeuft = false;
+      notifyListeners();
+      _naechsterVersand();
+    }
+  }
 
   /// Schickt [v] los, oder stellt es an, wenn gerade etwas anderes
   /// hinausgeht. Was nicht hinausgeht, bleibt in [offeneVersande].
@@ -3376,7 +3406,7 @@ class AppState extends ChangeNotifier {
       for (final o in offeneVersande)
         if (!identical(o, v)) o
     ];
-    if (_versandLaeuft || schwebendeKennung != null || stapel != null) {
+    if (!versandFrei) {
       v.wartet = true;
       await hebeAuf(v);
       return (gesendet: 0, unterschriftGesendet: false, offen: true);
@@ -3429,9 +3459,11 @@ class AppState extends ChangeNotifier {
   }
 
   /// Legt [v] zu [offeneVersande] — oder gibt es her, wenn inzwischen
-  /// gesperrt ist.
+  /// gesperrt ist oder es die Unterhaltung nicht mehr gibt.
   Future<void> hebeAuf(OffenerVersand v) async {
-    if (gesperrt || !hatIdentitaet || _entsorgt) {
+    final chatWeg = _entfernteChats.contains(v.chatId) &&
+        !kontakte.any((k) => k.id == v.chatId);
+    if (gesperrt || !hatIdentitaet || _entsorgt || chatWeg) {
       await v.gibFrei();
       return;
     }
@@ -3450,6 +3482,34 @@ class AppState extends ChangeNotifier {
     await v.gibFrei();
   }
 
+  /// Unterhaltungen, die seit dem Start entfernt oder blockiert wurden. Kommt
+  /// der Kontakt wieder, zaehlt [kontakte] (siehe [hebeAuf]).
+  final _entfernteChats = <String>{};
+
+  /// Den Kontakt gibt es nicht mehr: was noch an ihn hinausgehen sollte, geht
+  /// auch. Die Karte faende niemand mehr, und eine Aufnahme laege
+  /// unverschluesselt da. Was gerade hochlaedt, bricht ab; [hebeAuf] gibt es
+  /// dann her.
+  void _verwirfVersandeVon(String chatId) {
+    kontakte = [
+      for (final k in kontakte)
+        if (k.id != chatId) k
+    ];
+    _entfernteChats.add(chatId);
+    final weg = [
+      for (final v in offeneVersande)
+        if (v.chatId == chatId) v
+    ];
+    offeneVersande = [
+      for (final v in offeneVersande)
+        if (v.chatId != chatId) v
+    ];
+    for (final v in weg) {
+      unawaited(v.gibFrei());
+    }
+    if (schwebenderChat == chatId) unawaited(brichAnhangAb());
+  }
+
   void _verwirfAlleVersande() {
     final alle = offeneVersande;
     offeneVersande = const [];
@@ -3460,8 +3520,7 @@ class AppState extends ChangeNotifier {
 
   /// Der naechste, der nur auf einen anderen gewartet hat.
   void _naechsterVersand() {
-    if (_versandLaeuft || schwebendeKennung != null || stapel != null) return;
-    if (gesperrt || _entsorgt) return;
+    if (!versandFrei || gesperrt || _entsorgt) return;
     for (final v in offeneVersande) {
       if (v.wartet) {
         unawaited(_ausDerReihe(v));
@@ -4408,6 +4467,7 @@ class AppState extends ChangeNotifier {
     _fernNachfrist = false;
     _verbindeNachAbbruch = false;
     _einmalNachholen.clear();
+    _entfernteChats.clear();
     offeneUnterhaltung = null;
     schwebendeKennung = null;
     schwebenderName = null;
