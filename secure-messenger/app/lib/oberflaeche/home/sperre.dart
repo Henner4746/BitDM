@@ -148,7 +148,8 @@ extension _Sperre on _HomeState {
     // ganzen Schirm, und zum Passwortfeld musste man bei jedem Entsperren erst
     // hinunterwischen (r10, 22.12.2026). Dort steht er deshalb UNTER dem Feld.
     final sicht = MediaQuery.of(context);
-    final eng = sicht.size.height / sicht.textScaler.scale(1) < 480;
+    // Mit 14 gemessen: der eigene Massstab hebt winzige Groessen an.
+    final eng = sicht.size.height / (sicht.textScaler.scale(14) / 14) < 480;
     final erklaerung = Text(t("lockedSub"),
         key: const ValueKey('sperre-erklaerung'),
         style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6));
