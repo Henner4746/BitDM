@@ -319,7 +319,9 @@ class PassphraseFactor extends KekUnlockFactor {
         if (ohneErsatz.startsWith(wort, i)) nimm(wort.length, 10);
       }
       if (_jahr.matchAsPrefix(klein, i) != null) nimm(4, 7);
-      if (_beispiel.matchAsPrefix(ohneErsatz, i) case final Match m) nimm(m.end - i, 8);
+      for (final form in [klein, ohneErsatz]) {
+        if (_beispiel.matchAsPrefix(form, i) case final Match m) nimm(m.end - i, 8);
+      }
       final reihe = _reihe(klein, i);
       if (reihe > 0) nimm(reihe, 8);
       final schonDa = _schonDagewesen(klein, i);
@@ -339,19 +341,20 @@ class PassphraseFactor extends KekUnlockFactor {
   static final RegExp _jahr = RegExp(r'(19|20)[0-9][0-9]');
 
   /// DAS BEISPIEL AUS DER APP ("Baum Lampe Fluss Wolke", texte/
-  /// passwort_staerke.dart), auch umgestellt oder zusammengeschrieben. Es steht
+  /// passwort_staerke.dart), auch umgestellt, zusammengeschrieben oder mit
+  /// Zahlen dazwischen ("Baum1Lampe2Fluss3Wolke"). Es steht
   /// bei jedem in der Meldung; bis 22.12.2026 wurde es angenommen und als
   /// "Stark" gelobt. Wer die Beispiele aendert, aendert hier mit.
   static final RegExp _beispiel = RegExp(
-      r'(?:(?:baum|lampe|fluss|wolke)[^a-z0-9]*){3,}'
-      r'|(?:(?:tree|lamp|river|cloud)[^a-z0-9]*){3,}');
+      r'(?:(?:baum|lampe|fluss|wolke)[^a-z]*){3,}'
+      r'|(?:(?:tree|lamp|river|cloud)[^a-z]*){3,}');
 
   /// Ob [s] das Beispiel aus der App enthaelt — fuer die Meldung daneben.
-  static bool enthaeltBeispiel(String s) => _beispiel.hasMatch(s
-      .toLowerCase()
-      .split('')
-      .map((c) => _ersatzZeichen[c] ?? c)
-      .join());
+  static bool enthaeltBeispiel(String s) {
+    final klein = s.toLowerCase();
+    return _beispiel.hasMatch(klein) ||
+        _beispiel.hasMatch(klein.split('').map((c) => _ersatzZeichen[c] ?? c).join());
+  }
 
   static const Map<String, String> _ersatzZeichen = {
     '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't',
