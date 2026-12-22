@@ -104,7 +104,7 @@ extension _Gruppen on _HomeState {
           Text(t('listExplain'), style: mono(size: 11, color: p.dim, height: 1.5)),
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final m in v.mitglieder) marke(shortId(adresseFormatiert(m))),
+            for (final m in v.mitglieder) marke(kontaktTitel(m)),
           ]),
           const SizedBox(height: 12),
           Container(

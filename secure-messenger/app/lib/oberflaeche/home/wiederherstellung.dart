@@ -110,7 +110,7 @@ extension _Wiederherstellung on _HomeState {
           for (final k in kandidaten)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, k.id),
-              child: Text(shortId(adresseFormatiert(k.id)), style: mono(size: 13, color: p.ink)),
+              child: Text(kontaktEinzeilig(k.id), style: mono(size: 13, color: p.ink, height: 1.4)),
             ),
         ],
       ),

@@ -208,15 +208,16 @@ extension _Zahlung on _HomeState {
             style: mono(size: 9, weight: FontWeight.w600, color: p.accLight, spacing: 1.1)),
         if (z.testnetz != null) _testnetzMarke(z.testnetz!),
         const SizedBox(height: 4),
-        // VON WEM — als Adresse mit Schluesselbild, denn Namen gibt es in
-        // BitDM nur auf dem eigenen Geraet, und die kann jeder vergeben.
+        // VON WEM — mit Schluesselbild und Kurz-ID. Der Name, den man selbst
+        // vergeben hat, steht davor: er kommt nie von der Gegenseite, also
+        // kann ihn auch niemand vortaeuschen.
         Row(mainAxisSize: MainAxisSize.min, children: [
           SchluesselbildAnsicht(schluessel: von, farbe: p.accLight, leer: p.line, punkt: 2.5,
               beschriftung: t('keyArtLabel')),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-                m.isMine ? t('payMine') : '${t('payFrom')} ${shortId(adresseFormatiert(von))}',
+                m.isMine ? t('payMine') : '${t('payFrom')} ${kontaktEinzeilig(von)}',
                 style: mono(size: 10.5, color: p.muted)),
           ),
         ]),
@@ -338,9 +339,17 @@ extension _Zahlung on _HomeState {
                       beschriftung: t('keyArtLabel')),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(adresseFormatiert(von),
-                        key: const ValueKey('zahlung-frage-von'),
-                        style: mono(size: 11.5, color: p.ink, height: 1.45)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (st.spitznameVon(von) case final name?)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 3),
+                          child: Text(name,
+                              style: mono(size: 12.5, weight: FontWeight.w600, color: p.ink)),
+                        ),
+                      Text(adresseFormatiert(von),
+                          key: const ValueKey('zahlung-frage-von'),
+                          style: mono(size: 11.5, color: p.ink, height: 1.45)),
+                    ]),
                   ),
                 ])),
             zeile(
