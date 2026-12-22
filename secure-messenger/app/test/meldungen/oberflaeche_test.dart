@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/empfang.dart';
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/buehne.dart';
 import 'package:bitdm/texte/n_meldungen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -55,6 +56,46 @@ void main() {
     await t.tap(zeile);
     await warte(t);
   }
+
+  testWidgets('Fenster zu bei offenen zwoelf Woertern: der Dialog endet ordentlich',
+      (t) async {
+    // Wird die Oberflaeche nur weggeworfen, kehrt showDialog nie zurueck und
+    // nichts danach laeuft: hier bliebe der Bildschirmschutz fuer immer an;
+    // ein Einmal-Bild gaelte weiter als ungesehen.
+    final schutz = <bool>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('bitdm/fenster'), (ruf) async {
+      if (ruf.method != 'setzeScreenshotSperre') return null;
+      schutz.add((ruf.arguments as Map)['an'] as bool);
+      return true;
+    });
+    await t.binding.setSurfaceSize(const Size(420, 1800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.runAsync(() => a.st.boot());
+    await t.runAsync(() => a.st.setzeEinstellungen(a.st.einstellungen
+        .copyWith(sprache: 'en', blockScreenshots: false)));
+    await t.pumpWidget(
+        Buehne(state: a.st, oberflaeche: (_) => BitApp(state: a.st)));
+    await warte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    await t.ensureVisible(find.byKey(const ValueKey('woerter-zeigen')));
+    await t.tap(find.byKey(const ValueKey('woerter-zeigen')));
+    await warte(t);
+    expect(find.byKey(const ValueKey('woerter-dialog')), findsOneWidget);
+    expect(schutz.last, isTrue);
+
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.detached);
+    await warte(t);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await warte(t);
+    expect(find.byKey(const ValueKey('woerter-dialog')), findsNothing);
+    expect(schutz.last, isFalse);
+    // Der Kern der Attrappe verbindet beim Wiederkommen neu; auslaufen lassen.
+    for (var i = 0; i < 3; i++) {
+      await t.pump(const Duration(seconds: 1));
+    }
+  });
 
   group('Die Frage nach der Frist', () {
     Future<void> ersterFaktor(WidgetTester t) async {

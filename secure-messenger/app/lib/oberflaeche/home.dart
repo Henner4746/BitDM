@@ -654,6 +654,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         // waehrend die App laengst verdeckt war.
         if (_aufnahmeSeit != null) unawaited(_verwirfAufnahme());
         st.vordergrund(false);
+        // DAS FENSTER GEHT, BitDM BLEIBT (buehne.dart). Was noch offen ist,
+        // erst ordentlich schliessen: ein Einmal-Bild gilt dann als gesehen,
+        // die lesbare Kopie eines grossen Bildes ist weg, und der
+        // Bildschirmschutz der zwoelf Woerter bleibt nicht fuer immer an.
+        // Wird die Oberflaeche nur weggeworfen, laeuft nichts davon mehr.
+        if (zustand == AppLifecycleState.detached && _nurAufAndroid) {
+          _raeumeOberflaecheAuf();
+        }
       case AppLifecycleState.inactive:
         // AM PC (Windows, Linux) heisst `inactive`: das Fenster ist offen,
         // hat aber den Fokus verloren. Sperren wie oben: nein. Melden: ja —
