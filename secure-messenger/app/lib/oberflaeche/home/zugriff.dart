@@ -52,13 +52,13 @@ const Map<String, UnlockFactorKind> zeilenArt = {
 /// einer MissingPluginException — sichtbar als Bedienelement, das auf Tippen
 /// mit einem Fehler antwortet statt mit einer Wirkung.
 ///
-/// `kIsWeb` MUSS mitgeprueft werden: im Browser auf einem Android-Telefon
+/// `imBrowser` MUSS mitgeprueft werden: im Browser auf einem Android-Telefon
 /// meldet `defaultTargetPlatform` android, Kanaele gibt es dort aber keine.
 ///
 /// Im Widget-Test meldet Flutter android, dort bleibt also alles sichtbar
 /// und keiner der vorhandenen Tests aendert sein Verhalten.
 bool get _nurAufAndroid =>
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    !imBrowser && defaultTargetPlatform == TargetPlatform.android;
 
 extension _Zugriff on _HomeState {
   /// Richtet einen Faktor ein oder entfernt ihn.
@@ -297,7 +297,7 @@ extension _Zugriff on _HomeState {
       // Die Bit-Zahl steht nicht mehr in der Meldung (Erstnutzer verstanden
       // sie nicht); die Ablehnung selbst bleibt exakt dieselbe.
       if (mounted) {
-        setState(() => lockFehler = t('passwort_staerke.zuSchwach'));
+        setState(() => lockFehler = t(ablehnungFuerPasswort(pw)));
       }
     } catch (e) {
       if (mounted) setState(() => lockFehler = '$e');
@@ -392,6 +392,8 @@ extension _Zugriff on _HomeState {
   }
 
   Widget secureScreen() {
+    // Im Browser ist das App-Passwort kein Extra (home/browser_start.dart).
+    if (imBrowser) return _browserSchutz();
     // DER SPACER WAR DER AUFFAELLIGSTE EINZELNE GRUND, warum die Abfolgen im
     // Fenster nicht wie eine Desktop-App aussahen: auf dem Desktop bleibt von
     // den vier Zugriffszeilen nur eine uebrig (siehe `_faktorGehtHier` — nur
@@ -609,8 +611,36 @@ extension _Zugriff on _HomeState {
         const SizedBox(height: 11),
         h2(t('enrollPw'), size: 20),
         const SizedBox(height: 10),
-        Text(t('pwIntro'), style: mono(size: 12.5, color: p.muted, height: 1.6)),
-        const SizedBox(height: 14),
+        ..._passwortFelder(_passwortAnlegen),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+              child: outlineBtn(t('cancel'), () => setState(() => enroll = null),
+                  accent: false,
+                  padding: const EdgeInsets.all(11),
+                  weight: FontWeight.w400)),
+          const SizedBox(width: 8),
+          Expanded(
+              child: outlineBtn(t('add'), _passwortAnlegen,
+                  padding: const EdgeInsets.all(11))),
+        ]),
+        const SizedBox(height: 12),
+        // UNTER DEM FELD. Darueber schob die lange Erklaerung es bei offener
+        // Tastatur aus dem Bild (iPhone, 22.12.2026); was man VORHER wissen
+        // muss, steht in einem Satz davor ([_passwortFelder]).
+        Text(t('pwIntro'), style: mono(size: 11.5, color: p.muted, height: 1.6)),
+        const SizedBox(height: 10),
+        Text(t('pwLostNote'), style: mono(size: 11, color: p.dim, height: 1.5)),
+      ]),
+    );
+  }
+
+  /// Beide Passwortfelder mit Staerke-Anzeige und Fehlermeldung — fuer das Blatt
+  /// ([passwortModal]) und den Schritt im Browser (home/browser_start.dart).
+  List<Widget> _passwortFelder(VoidCallback fertig) => [
+        Text(t('n_browser.passwortKurz'),
+            style: mono(size: 12.5, color: p.muted, height: 1.6)),
+        const SizedBox(height: 10),
         _geheimFeld(pwCtl, t('pwHint'),
             feldKey: const ValueKey('passwort-eins'),
             fokus: _pwFokus,
@@ -623,29 +653,13 @@ extension _Zugriff on _HomeState {
             feldKey: const ValueKey('passwort-zwei'),
             fokus: _pwFokus2,
             weiter: TextInputAction.done,
-            beiFertig: _passwortAnlegen,
+            beiFertig: fertig,
             beiAenderung: _vergissPasswortFehler),
-        const SizedBox(height: 12),
         if (lockFehler != null) ...[
-          _hinweisKasten(lockFehler!),
           const SizedBox(height: 12),
+          _hinweisKasten(lockFehler!),
         ],
-        Row(children: [
-          Expanded(
-              child: outlineBtn(t('cancel'), () => setState(() => enroll = null),
-                  accent: false,
-                  padding: const EdgeInsets.all(11),
-                  weight: FontWeight.w400)),
-          const SizedBox(width: 8),
-          Expanded(
-              child: outlineBtn(t('add'), _passwortAnlegen,
-                  padding: const EdgeInsets.all(11))),
-        ]),
-        const SizedBox(height: 10),
-        Text(t('pwLostNote'), style: mono(size: 11, color: p.dim, height: 1.5)),
-      ]),
-    );
-  }
+      ];
 
   /// Balken mit drei Stufen unter dem Passwortfeld, mit einem kurzen Tipp.
   ///
@@ -678,7 +692,7 @@ extension _Zugriff on _HomeState {
             Text('${t('passwort_staerke.titel')}: ${t(stufenSchluessel(stufe))}',
                 style: mono(size: 11.5, weight: FontWeight.w600, color: p.ink)),
             const SizedBox(height: 2),
-            Text(t(tippSchluessel(stufe)),
+            Text(t(tippFuerPasswort(pwCtl.text)),
                 style: mono(size: 11, color: p.muted, height: 1.5)),
           ]),
         );
@@ -821,5 +835,20 @@ extension _Zugriff on _HomeState {
           const SizedBox(height: 6),
           _hinweisKasten(lockFehler!),
         ],
+        // WAS DER BROWSER ZUM SPEICHER GESAGT HAT (navigator.storage.persist).
+        // Erst mit Passwort von Belang: ohne liegt hier nichts von Dauer.
+        if (imBrowser && st.faktoren.isNotEmpty)
+          ValueListenableBuilder<bool?>(
+            valueListenable: speicherZusage,
+            builder: (_, ja, _) => ja == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    key: const ValueKey('speicher-zusage'),
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                        t(ja ? 'n_browser.speicherJa' : 'n_browser.speicherNein'),
+                        style: mono(size: 11, color: p.dim, height: 1.5)),
+                  ),
+          ),
       ];
 }

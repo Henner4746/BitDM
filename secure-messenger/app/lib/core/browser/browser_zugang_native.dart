@@ -21,7 +21,7 @@ void browserNeuLaden() =>
 void browserNurHier(bool nurHier) =>
     throw UnsupportedError('browserNurHier gibt es nur im Browser');
 
-Future<void> browserSpeicherBehalten({required bool eingerichtet}) =>
+Future<bool?> browserSpeicherBehalten({required bool eingerichtet}) =>
     throw UnsupportedError('browserSpeicherBehalten gibt es nur im Browser');
 
 void browserTitel(String titel) =>
@@ -31,6 +31,8 @@ void browserNetzHorchen(void Function(bool da) beiWechsel) =>
     throw UnsupportedError('browserNetzHorchen gibt es nur im Browser');
 
 bool browserSafariAmMac() => false;
+
+bool browserAlsApp() => false;
 
 bool browserHomeHinweisNoetig() => false;
 

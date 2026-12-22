@@ -279,14 +279,45 @@ extension _Bausteine on _HomeState {
   /// selbst einmal gesetzt und nirgends gezeigt.
   /// Der dauerhafte Hinweis der Browser-Fassung. Gleiche Farben wie die
   /// Meldung nach dem Loeschen (`wiped`) — ein Hinweis, kein Fehler.
-  Widget webHinweis(String text) => Container(
+  ///
+  /// Mit [knopf] steht der Weg gleich darunter, und der ganze Kasten nimmt den
+  /// Tipp: eine Warnung, die nur sagt, wo man suchen muss, hilft nicht.
+  Widget webHinweis(String text, {String? knopf, VoidCallback? beiKnopf}) {
+    if (knopf == null || beiKnopf == null) return _webKasten(text, null);
+    return Semantics(
+      button: true,
+      label: '$text $knopf',
+      excludeSemantics: true,
+      onTap: beiKnopf,
+      child: _Bedienbar(
+        imFenster: _imFenster,
+        onTap: beiKnopf,
+        bau: (ueber, fokus) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: beiKnopf,
+          child: _webKasten(text, knopf, hervor: ueber || fokus),
+        ),
+      ),
+    );
+  }
+
+  Widget _webKasten(String text, String? knopf, {bool hervor = false}) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
             color: p.tint,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: p.tintLine)),
-        child: Text(text, style: mono(size: 11.5, color: p.tintInk, height: 1.45)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(text, style: mono(size: 11.5, color: p.tintInk, height: 1.45)),
+          if (knopf != null) ...[
+            const SizedBox(height: 6),
+            Text('$knopf ›',
+                style: mono(size: 12, weight: FontWeight.w600, color: p.tintInk, height: 1.45)
+                    .copyWith(
+                        decoration: hervor ? TextDecoration.underline : TextDecoration.none)),
+          ],
+        ]),
       );
 
   /// Ein Balken. Duenn, ohne Rahmen, ohne Rundung an den Enden — er soll den

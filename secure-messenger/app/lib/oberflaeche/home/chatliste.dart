@@ -533,10 +533,12 @@ extension _Chatliste on _HomeState {
       // Knopf zum Wegklicken: die Identitaet ist in dem Zustand beim
       // naechsten Neuladen weg, und das ist keine Meldung, die man einmal
       // liest und dann vergessen darf.
-      if (kIsWeb && st.faktoren.isEmpty)
+      if (imBrowser && st.faktoren.isEmpty)
         Padding(
+          key: const ValueKey('ohne-passwort'),
           padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
-          child: webHinweis(t('webVolatile')),
+          child: webHinweis(t('webVolatile'),
+              knopf: t('n_browser.passwortJetzt'), beiKnopf: () => methodAct('pw')),
         ),
       suchFeld(),
       if (!_sucht && !_zeigeArchiv) filterLeiste(),

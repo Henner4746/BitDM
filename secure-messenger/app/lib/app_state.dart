@@ -2543,6 +2543,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       notifyListeners();
       return false;
     }
+    // Vorher gemerkt: nach dem Zurueckholen gibt es keine "alten" Daten mehr.
+    final lagNochHier = alteDaten && !alteDatenVerwerfen;
     try {
       final echt = _echt;
       if (echt == null) {
@@ -2555,8 +2557,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       _identitaetDa();
       // DAS EINSPIELEN GLEICH ANBIETEN (Karte ueber der Chatliste): die
       // Woerter bringen die Identitaet zurueck, Kontakte und Verlauf nur eine
-      // Sicherung.
-      await _merkeVorab((e) => e.copyWith(sicherungAngebot: true));
+      // Sicherung. Nicht, wenn alles noch hier lag und eben wieder aufging.
+      //
+      // UND KEINE FRAGE NACH DEN WOERTERN: wer sie gerade eingetippt hat, hat
+      // sie bewiesen. Im Browser liegt der Merker aus der verlorenen Sitzung
+      // noch in der alten Datenbank (Nachttest vom 22.12.2026).
+      await _merkeVorab(
+          (e) => e.copyWith(
+              sicherungAngebot: !lagNochHier, woerterPruefen: false));
       // Eine alte Meldung vom Fehlversuch davor gehoert nicht mehr hierher.
       if (letzterFehler == 'phraseUngueltig') letzterFehler = null;
       await _nachIdentitaet();

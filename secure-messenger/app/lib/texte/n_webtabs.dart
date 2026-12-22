@@ -86,6 +86,21 @@ const Map<String, Map<String, String>> browserFassung = {
         'Your identity exists only in this tab. Without an app password it is '
             'gone as soon as you reload the page or close the tab. With an app '
             'password it stays in this browser, encrypted.',
+    'createNote': 'Takes just a moment.',
+    'lockedSub':
+        'The identity in this browser is sealed. It opens only with your app '
+            'password or your 12 words. The key is nowhere in readable form.',
+    'secureSkipAsk': 'Just trying it out?',
+    'secureSkipYes': 'Go on without a password',
+    'n_sicher.alteDatenTitel': 'Delete the old identity?',
+    'n_sicher.alteDatenFrage':
+        'This browser still holds the contacts and messages of your earlier '
+            'identity. With your 12 words you get everything back.\n\n'
+            'If you start over, they are deleted, and nobody can reach you '
+            'under your old ID any more. This cannot be undone.',
+    'n_sicher.alteDatenWoerter':
+        'This browser still holds encrypted messages. If they belong to your '
+            '12 words, they will be back afterwards.',
     'secureSkipBody':
         'Without an app password your identity exists only in this tab. As '
             'soon as you reload the page or close the tab, it is gone, and '
@@ -99,8 +114,10 @@ const Map<String, Map<String, String>> browserFassung = {
             'with your 12 words. Keys and attachments are not included.',
     'hilfe.hintergrund.antwort':
         'In the browser BitDM only receives while its tab is open and '
-            'unlocked. It shows no notifications; the number in the tab title '
-            'tells you how many messages are new. Nothing is lost meanwhile: '
+            'unlocked. A red dot on the tab icon and the number in the tab '
+            'title tell you that messages are new. If you allow notifications, '
+            'your browser shows them too, but only during that time. '
+            'Nothing is lost meanwhile: '
             'the relay keeps messages for up to 14 days.\n\n'
             'BitDM always works in one tab only. If you open it a second '
             'time, you can choose which tab goes on.\n\n'
@@ -119,6 +136,23 @@ const Map<String, Map<String, String>> browserFassung = {
         'Deine Identität gibt es nur in diesem Tab. Ohne App-Passwort ist sie '
             'weg, sobald du die Seite neu lädst oder den Tab schließt. Mit '
             'App-Passwort bleibt sie in diesem Browser, verschlüsselt.',
+    'createNote': 'Dauert nur einen Moment.',
+    'lockedSub':
+        'Die Identität in diesem Browser ist verschlossen. Sie geht nur mit '
+            'deinem App-Passwort oder deinen 12 Wörtern auf. Der Schlüssel '
+            'liegt nirgends lesbar.',
+    'secureSkipAsk': 'Nur ausprobieren?',
+    'secureSkipYes': 'Ohne Passwort weiter',
+    'n_sicher.alteDatenTitel': 'Alte Identität löschen?',
+    'n_sicher.alteDatenFrage':
+        'In diesem Browser liegen noch Kontakte und Nachrichten deiner früheren '
+            'Identität. Mit deinen 12 Wörtern bekommst du alles zurück.\n\n'
+            'Fängst du neu an, werden sie gelöscht, und unter deiner alten ID '
+            'erreicht dich niemand mehr. Das lässt sich nicht rückgängig '
+            'machen.',
+    'n_sicher.alteDatenWoerter':
+        'In diesem Browser liegen noch verschlüsselte Nachrichten. Gehören sie '
+            'zu deinen 12 Wörtern, sind sie danach wieder da.',
     'secureSkipBody':
         'Ohne App-Passwort gibt es deine Identität nur in diesem Tab. Sobald '
             'du die Seite neu lädst oder den Tab schließt, ist sie weg, und '
@@ -133,8 +167,9 @@ const Map<String, Map<String, String>> browserFassung = {
             'mit deinen 12 Wörtern auf. Schlüssel und Anhänge sind nicht darin.',
     'hilfe.hintergrund.antwort':
         'Im Browser empfängt BitDM nur, solange der Tab offen und entsperrt '
-            'ist. Benachrichtigungen gibt es dort nicht; die Zahl im Namen des '
-            'Tabs zeigt, wie viele Nachrichten neu sind. Verloren geht in der '
+            'ist. Ein roter Punkt am Symbol und die Zahl im Namen des Tabs '
+            'zeigen, dass Nachrichten neu sind. Erlaubst du Hinweise, zeigt sie '
+            'auch dein Browser, aber nur in dieser Zeit. Verloren geht in der '
             'Zwischenzeit nichts: Der Relay hält Nachrichten bis zu 14 '
             'Tage.\n\n'
             'BitDM arbeitet immer nur in einem Tab. Öffnest du es ein zweites '

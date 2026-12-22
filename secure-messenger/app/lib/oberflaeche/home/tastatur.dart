@@ -334,6 +334,10 @@ extension _Tastatur on _HomeState {
           _pwFokus.requestFocus();
         case 'add':
           _addFokus.requestFocus();
+        // Nur am Rechner: im Browser eines Handys spraenge sonst die Tastatur
+        // auf und deckte zu, worum es geht.
+        case 'secure' when imBrowser && _amRechner && st.faktoren.isEmpty:
+          _pwFokus.requestFocus();
         // Ohne Feld (Gruppe, in der man nicht mehr ist) bleibt es beim Fang.
         case 'chat' when _amRechner && _entwurfFokus.context != null:
           _entwurfFokus.requestFocus();
@@ -387,10 +391,16 @@ extension _Tastatur on _HomeState {
     // Solange eine Ueberlagerung offen ist, gehoert die Taste ihr.
     if (enroll != null || panic || sheet) return null;
     return switch (screen) {
-      'onboard' => doCreate,
+      // Nach einem Verlust im Browser ist "Mit 12 Woertern" der Hauptknopf.
+      'onboard' => imBrowser && st.alteDaten && !st.abgemeldetHinweis
+          ? _zurWiederherstellung
+          : doCreate,
       // Seit 20.12.2026 mit der Kontrolle dazwischen (identitaet.dart).
       'phrase' => _phraseHauptknopf,
-      'secure' => _weiterNachSchutz,
+      // Im Browser steht dort das Passwortfeld (home/browser_start.dart).
+      'secure' => imBrowser && st.faktoren.isEmpty
+          ? _browserPasswortFestlegen
+          : _weiterNachSchutz,
       'restore' => _stelleWieder,
       'add' => sendReq,
       'test' => st.testLaeuft ? null : () => st.verbindungPruefen(),

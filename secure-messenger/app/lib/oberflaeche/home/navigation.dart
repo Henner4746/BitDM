@@ -20,6 +20,9 @@ extension _Navigation on _HomeState {
     if (screen == 'secure') {
       if (s == 'id' && _schutzNachUmzug) s = 'chats';
       _schutzNachUmzug = false;
+      // Ein halb getipptes Passwort bleibt nicht im Feld stehen.
+      pwCtl.clear();
+      pwCtl2.clear();
     }
     // Die Richtung mitfuehren, damit ein Tippen auf die Leiste genauso
     // aussieht wie ein Wischen dorthin. Sonst kaeme der Bildschirm beim Tippen
@@ -193,7 +196,21 @@ extension _Navigation on _HomeState {
     // Nur auf den drei Reitern gewischt und ueberblendet. Anderswo waere
     // beides falsch: der Chat scrollt, und ein Wechsel dorthin ist kein
     // Nachbarschaftswechsel, sondern ein Sprung.
-    if (!reiter.contains(screen)) return inhalt;
+    //
+    // JEDER FAENGT OBEN AN (Schluessel). Ohne ihn stand an derselben Stelle
+    // im Baum wieder ein SingleChildScrollView, und der erbte den Bildlauf des
+    // vorigen: nach "Habe ich notiert" war die Ueberschrift "Kurz pruefen"
+    // abgeschnitten. Auf 'phrase' zaehlt der Stand mit.
+    if (!reiter.contains(screen)) {
+      final stand = screen != 'phrase'
+          ? ''
+          : _probe != null
+              ? '-probe'
+              : _probeGeschafft
+                  ? '-geschafft'
+                  : '';
+      return KeyedSubtree(key: ValueKey('bild-$screen$stand'), child: inhalt);
+    }
 
     return GestureDetector(
       // Nur waagerecht. Ohne diese Beschraenkung faengt die Geste jedes

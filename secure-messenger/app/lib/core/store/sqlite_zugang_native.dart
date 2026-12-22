@@ -58,6 +58,13 @@ Future<void> loescheDatenbank(String pfad) async {
   }
 }
 
+/// Hier fragt der Kern die Datei selbst (`RealMessengerCore.alteDatenDa`). Das
+/// Gegenstueck im Browser sieht in IndexedDB nach.
+Future<bool> datenbankVorhanden(String pfad) async => File(pfad).existsSync();
+
+/// Hier gibt es nichts zu holen, SQLite steckt in der App.
+Future<void> sqliteVorladen() async {}
+
 /// Absichtlich leer: hier schreibt SQLite selbst in die Datei, beim COMMIT.
 /// Das Gegenstueck im Browser wartet auf IndexedDB.
 Future<void> datenbankFestschreiben() async {}

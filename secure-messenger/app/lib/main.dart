@@ -16,6 +16,7 @@ import 'core/secret_store.dart';
 import 'core/browser/adress_wechsel.dart';
 import 'core/browser/browser_zugang.dart';
 import 'core/browser/identitaets_wache.dart';
+import 'core/browser/im_browser.dart' show speicherZusage;
 import 'core/browser/tab_draht.dart';
 import 'core/benachrichtigungen.dart';
 import 'core/einladung_eingang.dart';
@@ -237,7 +238,9 @@ Future<void> main(List<String> args) async {
 
   if (tabs != null) {
     final wache = IdentitaetsWache(
-        nurImTab: browserNurHier, behalten: browserSpeicherBehalten);
+        nurImTab: browserNurHier,
+        behalten: ({required eingerichtet}) async => speicherZusage.value =
+            await browserSpeicherBehalten(eingerichtet: eingerichtet));
     void pruefe() => wache.pruefe(
           bereit: zustand.bereit,
           hatIdentitaet: zustand.hatIdentitaet,

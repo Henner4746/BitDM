@@ -352,6 +352,10 @@ extension _Wiederherstellung on _HomeState {
     // wo die Woerter hinsollen. Der zweite ("Alte Nachrichten kommen nicht
     // mit") steht vor dem Knopf, der dritte (andere Geraete) darunter.
     final absaetze = t('restoreIntro').split('\n\n');
+    // LIEGEN DIE NACHRICHTEN NOCH HIER, stimmt das Gegenteil von "Alte
+    // Nachrichten kommen nicht mit" — dann stehen dieser Satz und der letzte
+    // ganz unten nicht da. Bis 22.12.2026 stand beides untereinander.
+    final liegtNochHier = st.alteDaten || st.schluesselspeicherZu;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -370,9 +374,7 @@ extension _Wiederherstellung on _HomeState {
         const SizedBox(height: 12),
         Text(absaetze.first,
             style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
-        // Der Satz oben sagt "alte Nachrichten kommen nicht mit". Liegen sie
-        // noch auf diesem Geraet, stimmt das Gegenteil.
-        if (st.alteDaten || st.schluesselspeicherZu) ...[
+        if (liegtNochHier) ...[
           const SizedBox(height: 12),
           _hinweisKasten(t('n_sicher.alteDatenWoerter'), warnend: false),
         ],
@@ -380,9 +382,11 @@ extension _Wiederherstellung on _HomeState {
         ..._phrasenEingabe(_stelleWieder),
 
         const SizedBox(height: 14),
-        Text(absaetze[1],
-            style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
-        const SizedBox(height: 14),
+        if (!liegtNochHier) ...[
+          Text(absaetze[1],
+              style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
+          const SizedBox(height: 14),
+        ],
         _knopfBreite(outlineBtn(t('restoreDo'), _stelleWieder,
             padding: const EdgeInsets.all(14), fontSize: 13)),
         const SizedBox(height: 14),
@@ -392,12 +396,13 @@ extension _Wiederherstellung on _HomeState {
         const SizedBox(height: 12),
         Text(absaetze.skip(2).join('\n\n'),
             style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
-        const SizedBox(height: 12),
+        if (!liegtNochHier) const SizedBox(height: 12),
 
         // WAS DIE WIEDERHERSTELLUNG NICHT ZURUECKBRINGT. Das gehoert VOR die
         // Handlung, nicht danach: wer hier erwartet, seine Unterhaltungen
         // wiederzusehen, wird sonst zweimal enttaeuscht.
-        Text(t('restoreNote'), style: mono(size: 11, color: p.dim, height: 1.55)),
+        if (!liegtNochHier)
+          Text(t('restoreNote'), style: mono(size: 11, color: p.dim, height: 1.55)),
       ]),
     );
   }
