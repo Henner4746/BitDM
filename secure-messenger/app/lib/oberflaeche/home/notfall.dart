@@ -318,6 +318,49 @@ extension _Notfall on _HomeState {
     });
   }
 
+  /// Eine eingerichtete Methode wurde angetippt: aendern (true), entfernen
+  /// (false) oder doch nichts (null)?
+  ///
+  /// BIS 22.12.2026 WAR EIN NEUES PASSWORT NUR UEBER DEN UMWEG zu haben: das
+  /// alte entfernen, dann ein neues anlegen. War es die letzte Methode, stand
+  /// die App dazwischen offen, und das Panik-Wort war danach weg, ohne dass
+  /// es irgendwo stand.
+  Future<bool?> _aendernOderEntfernen(UnlockFactorKind art) async {
+    final istPasswort = art == UnlockFactorKind.passphrase;
+    final letzte = st.sichtbareFaktoren.length == 1;
+    if (!istPasswort && !letzte) return false;
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('methode-frage'),
+        backgroundColor: p.surf,
+        title: Text(t(istPasswort ? 'pw' : 'n_notfall.letzteTitel'),
+            style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+        content: SingleChildScrollView(
+          child: Text(
+              [
+                if (istPasswort) t('n_notfall.pwFrage'),
+                if (letzte) t('n_notfall.letzteText'),
+                if (letzte && st.hatPanikPasswort) t('n_notfall.panikGehtMit'),
+              ].join('\n\n'),
+              style: mono(size: 12.5, color: p.muted, height: 1.5)),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
+          TextButton(
+              key: const ValueKey('methode-entfernen'),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('remove'), style: TextStyle(color: p.tintInk))),
+          if (istPasswort)
+            TextButton(
+                key: const ValueKey('passwort-aendern'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(t('n_notfall.pwAendern'))),
+        ],
+      ),
+    );
+  }
+
   Future<void> _richtePanikPasswortEin() async {
     final eins = TextEditingController();
     final zwei = TextEditingController();

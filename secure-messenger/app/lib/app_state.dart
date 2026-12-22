@@ -934,6 +934,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     final alte = ersetzeAlte
         ? sichtbareFaktoren.where((s) => s.kind == faktor.kind).toList()
         : const <KeySlot>[];
+    // Ohne gueltigen Nachweis lehnt der Tresor gleich ab; dann soll hier auch
+    // nicht zu erfahren sein, ob ein Wort das Panik-Wort ist.
+    if (faktor is PassphraseFactor && t.nachweisGilt(_nachweis)) {
+      await _pruefeNichtDasPanikWort(faktor);
+    }
     _amFaktor = true;
     try {
       await t.fuegeHinzu(faktor, nachweis: _nachweis);
@@ -954,6 +959,21 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       _faktorFertig();
       notifyListeners();
     }
+  }
+
+  /// DAS PANIK-WORT DARF NICHT ZUM PASSWORT WERDEN — die Gegenrichtung zur
+  /// Probe in [setzePanikPasswort]. Sonst haette dasselbe Wort zwei
+  /// Bedeutungen, und das naechste Entsperren koennte alles loeschen.
+  Future<void> _pruefeNichtDasPanikWort(PassphraseFactor faktor) async {
+    final fach =
+        faktoren.where((s) => s.id == einstellungen.panikFach).firstOrNull;
+    if (fach == null) return;
+    try {
+      await faktor.unlock(fach);
+    } on UnlockFailedException {
+      return;
+    }
+    throw const PanikGleichException();
   }
 
   /// Entfernt einen Faktor.

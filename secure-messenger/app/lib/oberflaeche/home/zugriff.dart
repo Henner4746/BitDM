@@ -78,7 +78,15 @@ extension _Zugriff on _HomeState {
     // in der Hand hatte, legte ein eigenes Passwort an und liess sich damit
     // die zwoelf Woerter zeigen. Ohne Faktor fragt [frischBestaetigt] nicht —
     // dann gibt es nichts, womit man sich ausweisen koennte.
+    //
+    // NOCH DAVOR DIE FRAGE, WAS GEMEINT IST (notfall.dart): aendern oder
+    // entfernen, und was beim Entfernen sonst noch weggeht.
+    final aendern = vorhanden.isNotEmpty && !_biometrieUngueltig(art)
+        ? await _aendernOderEntfernen(art)
+        : false;
+    if (aendern == null) return;
     if (!await frischBestaetigt()) return;
+    if (aendern) return _richtePasswortEin(ersetzt: true);
     // UNGUELTIG GEWORDEN (neuer Finger am Telefon): ersetzen, nicht entfernen.
     // Das Fach oeffnet nichts mehr, und wer die Zeile antippt, will es zurueck.
     if (vorhanden.isNotEmpty && _biometrieUngueltig(art)) {
@@ -293,6 +301,9 @@ extension _Zugriff on _HomeState {
       pwCtl.clear();
       pwCtl2.clear();
       if (mounted) setState(() => enroll = null);
+      if (_pwErsetzt) _hinweis(t('n_notfall.pwGeaendert'));
+    } on PanikGleichException {
+      if (mounted) setState(() => lockFehler = t('n_notfall.pwIstPanik'));
     } on WeakPassphraseException {
       // Die Bit-Zahl steht nicht mehr in der Meldung (Erstnutzer verstanden
       // sie nicht); die Ablehnung selbst bleibt exakt dieselbe.
@@ -476,7 +487,7 @@ extension _Zugriff on _HomeState {
             ? t('n_sperre.neu')
         : statusMode
             ? (on ? t('on2') : t('offMethod'))
-            : (on ? t('remove') : t('add'));
+            : (on ? t(key == 'pw' ? 'n_notfall.aendern' : 'remove') : t('add'));
 
     // ALS KNOPF ANSAGEN, UND OB ER GERADE GEHT.
     //
@@ -607,7 +618,7 @@ extension _Zugriff on _HomeState {
                 decoration: BoxDecoration(
                     color: p.line, borderRadius: BorderRadius.circular(99)))),
         const SizedBox(height: 11),
-        h2(t('enrollPw'), size: 20),
+        h2(t(_pwErsetzt ? 'n_notfall.pwNeuTitel' : 'enrollPw'), size: 20),
         const SizedBox(height: 10),
         Text(t('pwIntro'), style: mono(size: 12.5, color: p.muted, height: 1.6)),
         const SizedBox(height: 14),
@@ -638,7 +649,7 @@ extension _Zugriff on _HomeState {
                   weight: FontWeight.w400)),
           const SizedBox(width: 8),
           Expanded(
-              child: outlineBtn(t('add'), _passwortAnlegen,
+              child: outlineBtn(t(_pwErsetzt ? 'actSave' : 'add'), _passwortAnlegen,
                   padding: const EdgeInsets.all(11))),
         ]),
         const SizedBox(height: 10),
