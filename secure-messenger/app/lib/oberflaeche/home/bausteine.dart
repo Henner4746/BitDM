@@ -507,6 +507,12 @@ extension _Bausteine on _HomeState {
   /// quer ueber den unteren Fensterrand und weit weg vom Zeiger. Die Eintraege
   /// sind dieselben; nur wo sie stehen, haengt am Zeiger.
   void _zeigeMenue(WidgetBuilder inhalt, {Offset? stelle, double breite = 280}) {
+    // AM HANDY MIT GESCHLOSSENER TASTATUR den Fokus vorher abgeben. Sonst gibt
+    // Flutter ihn beim Schliessen des Menues dem Feld zurueck, und die
+    // Tastatur springt auf, obwohl man sie gerade zugemacht hatte.
+    if (!_imFenster && View.of(context).viewInsets.bottom == 0) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
     if (stelle != null && _imFenster) {
       unawaited(showGeneralDialog<void>(
         context: context,
@@ -635,7 +641,8 @@ extension _Bausteine on _HomeState {
         child: Semantics(container: true, child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Flexible(child: Text(k, style: mono(size: 12, color: p.muted))),
           const SizedBox(width: 16),
-          Text(v, style: mono2 ? doto(size: 12, weight: FontWeight.w600, color: p.ink, spacing: 0.8) : TextStyle(fontSize: 12, color: p.ink)),
+          // Bricht um, statt bei grosser Schrift rechts hinauszulaufen.
+          Flexible(child: Text(v, textAlign: TextAlign.end, style: mono2 ? doto(size: 12, weight: FontWeight.w600, color: p.ink, spacing: 0.8) : TextStyle(fontSize: 12, color: p.ink))),
         ])),
       );
 

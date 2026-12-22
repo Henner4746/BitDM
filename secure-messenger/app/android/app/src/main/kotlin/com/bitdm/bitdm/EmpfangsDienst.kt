@@ -237,6 +237,10 @@ class EmpfangsDienst : Service() {
             .setSmallIcon(R.drawable.ic_meldung)
             .setContentIntent(oeffnen)
             .setOngoing(true)
+            // EINE EIGENE GRUPPE, sonst buendelt Android sie mit "Neue
+            // Nachricht", und ein Tipp auf das Buendel oeffnet nicht mehr den
+            // Chat (benachrichtigungen.dart, nachrichtDetails).
+            .setGroup("empfang")
             // Auf dem Sperrbildschirm nur der Kanalname, kein Text. Selbst
             // "Empfangsbereit" verraet noch, dass jemand diese App benutzt.
             .setVisibility(Notification.VISIBILITY_SECRET)

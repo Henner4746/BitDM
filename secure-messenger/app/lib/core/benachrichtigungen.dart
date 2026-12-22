@@ -220,7 +220,11 @@ class Benachrichtigungen {
       // oben, "Auf dem Sperrbildschirm sichtbar".
       visibility: NotificationVisibility.public,
       // Keine Vorschau, kein Absender — also auch keine Gruppierung
-      // nach Gespraech, die wieder verriete, mit wem.
+      // nach Gespraech, die wieder verriete, mit wem. EINE GRUPPE TRAEGT SIE
+      // TROTZDEM: ohne buendelt Android sie von selbst mit "Empfangsbereit"
+      // (EmpfangsDienst.kt), und ein Tipp auf das Buendel oeffnet nur die
+      // Liste statt des Chats (Nachttest r3, 22.12.2026).
+      groupKey: 'nachricht',
       showWhen: false,
       category: AndroidNotificationCategory.message,
     ),
@@ -247,6 +251,7 @@ class Benachrichtigungen {
       importance: Importance.high,
       priority: Priority.high,
       visibility: NotificationVisibility.public,
+      groupKey: 'hinweis',
       showWhen: false,
       onlyAlertOnce: true,
     ),

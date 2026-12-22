@@ -158,6 +158,31 @@ void main() {
     await tippe(tester, find.text('OPEN WITH THE 12 WORDS'));
   }
 
+  // Nachttest r4 vom 22.12.2026: es blieb stehen, mit dem Auge sogar lesbar.
+  testWidgets('WEGGELEGT: EIN HALBES PASSWORT IST DANACH WEG', (tester) async {
+    await gesperrtMitPasswort(tester);
+    Future<void> kurzWeg() async {
+      for (final z in [
+        AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused,
+        AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(z);
+      }
+      await warte(tester);
+    }
+
+    await tester.enterText(feld, 'fast fert');
+    await kurzWeg();
+    expect(tester.widget<TextField>(feld).controller!.text, isEmpty);
+
+    // Die Woerter bleiben kurz: manche holen sie aus einer anderen App.
+    await tippe(tester, anders);
+    final woerterFeld = find.descendant(of: hilfe, matching: find.byType(TextField));
+    await tester.enterText(woerterFeld, 'abandon ability');
+    await kurzWeg();
+    expect(tester.widget<TextField>(woerterFeld).controller!.text, 'abandon ability');
+  });
+
   group('Mit den zwoelf Woertern', () {
     testWidgets('OEFFNET, UND DANACH GIBT ES EIN NEUES PASSWORT', (tester) async {
       await gesperrtMitPasswort(tester);

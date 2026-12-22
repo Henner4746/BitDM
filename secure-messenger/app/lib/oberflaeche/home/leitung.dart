@@ -53,6 +53,7 @@ extension _Leitungsansicht on _HomeState {
         imFenster: _imFenster,
         onTap: _verbindungsBlatt,
         bau: (ueber, fokus) => Semantics(
+          container: true,
           button: true,
           child: GestureDetector(
             key: const ValueKey('verbindungsstand'),

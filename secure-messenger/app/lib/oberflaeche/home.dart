@@ -812,6 +812,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     );
   }
 
+  /// Seit wann BitDM gesperrt im Hintergrund liegt.
+  DateTime? _sperreVerlassenUm;
+
+  /// WER DAS HANDY WEGLEGT, laesst am Sperrbildschirm nichts Halbes stehen
+  /// (Nachttest r4, 22.12.2026): ein fast fertiges Passwort, mit dem Auge sogar
+  /// lesbar, oder elf der zwoelf Woerter. Das Passwort geht sofort. Die Woerter
+  /// erst nach zwei Minuten: manche holen sie einzeln aus einer anderen App.
+  void _vergissHalbeWoerter() {
+    final um = _sperreVerlassenUm;
+    _sperreVerlassenUm = null;
+    if (um == null || !st.gesperrt) return;
+    if (DateTime.now().difference(um) >= const Duration(minutes: 2)) phraseCtl.clear();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState zustand) {
     // WICHTIG: `inactive` zaehlt NICHT als weggelegt.
@@ -831,6 +845,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         // Rest dann [AppState.vordergrund] — samt einer faelligen Sperre.
         st.fensterFokus(true);
         st.vordergrund(true);
+        _vergissHalbeWoerter();
         // Falls die Meldung "neu" des Kanals verloren ging (Dart war noch
         // nicht so weit): beim Zurueckkommen noch einmal nachsehen.
         unawaited(_teilen.pruefe());
@@ -845,6 +860,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         // VOR dem Weglegen: das kann sperren, und danach ist die Ablage zu.
         // Und Android beendet die App oft gerade dann.
         _sichereEntwurf();
+        if (st.gesperrt) {
+          pwCtl.clear();
+          _sperreVerlassenUm ??= DateTime.now();
+        }
         st.vordergrund(false);
         // DAS FENSTER GEHT, BitDM BLEIBT (buehne.dart). Was noch offen ist,
         // erst ordentlich schliessen: ein Einmal-Bild gilt dann als gesehen,

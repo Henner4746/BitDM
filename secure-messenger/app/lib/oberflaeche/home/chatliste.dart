@@ -369,8 +369,9 @@ extension _Chatliste on _HomeState {
         ),
       ConnectionState.disconnected => (p.dim, t('connOffline'), false),
     };
-    // Ein eigener Halt, in gewoehnlicher Schreibweise (n_vorlesen).
-    return Semantics(container: true, label: text, child: ExcludeSemantics(child: Row(mainAxisSize: MainAxisSize.min, children: [
+    // In gewoehnlicher Schreibweise (n_vorlesen). Der eigene Halt ist der Knopf
+    // drumherum ([_verbindungsKnopf]): Name und Antippen gehoeren zusammen.
+    return Semantics(label: text, child: ExcludeSemantics(child: Row(mainAxisSize: MainAxisSize.min, children: [
       AtmenderPunkt(farbe: farbe, aktiv: aktiv, groesse: 7),
       const SizedBox(width: 6),
       // Kuerzen statt ueberlaufen, wenn die Kopfzeile eng wird (siehe dort):

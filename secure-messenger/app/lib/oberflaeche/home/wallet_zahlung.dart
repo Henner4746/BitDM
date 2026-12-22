@@ -112,26 +112,38 @@ extension _WalletZahlen on _HomeState {
     var sat = z.betrag == null ? null : satAusBtc(z.betrag!);
     if (sat == null) {
       final feld = TextEditingController();
-      sat = await showDialog<int>(
-        context: context,
-        builder: (c) => AlertDialog(
-          backgroundColor: p.surf,
-          content: TextField(
-            key: const ValueKey('wallet-betrag-frage'),
-            controller: feld,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: mono(size: 13, color: p.ink),
-            decoration: InputDecoration(hintText: t('wpAmount'), hintStyle: mono(size: 12, color: p.dim)),
+      var ungueltig = false;
+      void fertig(BuildContext ctx, StateSetter neu) {
+        final wert = satAusBtc(feld.text);
+        if (wert == null) {
+          neu(() => ungueltig = true);
+          return;
+        }
+        sat = wert;
+        Navigator.pop(ctx);
+      }
+
+      await _zeigeEingabe(
+        titel: t('wpAmount'),
+        gefuellt: () => feld.text.trim().isNotEmpty,
+        inhalt: (neu) => [
+          Builder(
+            builder: (ctx) => TextField(
+              key: const ValueKey('wallet-betrag-frage'),
+              controller: feld,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              onSubmitted: (_) => fertig(ctx, neu),
+              style: mono(size: 13, color: p.ink),
+              decoration: InputDecoration(
+                  labelText: t('wpAmount'), labelStyle: mono(size: 13, color: p.dim)),
+            ),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c), child: Text(t('cancel'))),
-            TextButton(
-                key: const ValueKey('wallet-betrag-weiter'),
-                onPressed: () => Navigator.pop(c, satAusBtc(feld.text)),
-                child: Text(t('walletPrepare'))),
-          ],
-        ),
+          if (ungueltig) _eingabeFehler(t('payErr_betrag')),
+        ],
+        tun: t('walletPrepare'),
+        tunKey: const ValueKey('wallet-betrag-weiter'),
+        beiTun: fertig,
       );
       _entsorgeNachDemSchliessen([feld]);
       if (sat == null || !mounted) return;

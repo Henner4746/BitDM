@@ -377,6 +377,35 @@ void main() {
     });
   });
 
+  testWidgets('Anfrage ohne Betrag: quer mit Tastatur sichtbar, Unsinn wird genannt', (tester) async {
+    await starte(tester);
+    await anfrageImChat(tester);
+    final m = kern.simuliereZahlungsanfrage(chat(),
+        Zahlungsanfrage.pruefe(Waehrung.bitcoin, _ziel, testnetz: 'regtest').anfrage!);
+    await warte(tester);
+    await tippe(tester, k('zahlung-wallet-${m.id}'));
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+    await warte(tester);
+    expect(tester.takeException(), isNull);
+    for (final f in ['wallet-betrag-frage', 'wallet-betrag-weiter']) {
+      expect(tester.getRect(k(f)).bottom, lessThanOrEqualTo(180), reason: f);
+    }
+
+    await tester.enterText(k('wallet-betrag-frage'), 'viel');
+    await tippe(tester, k('wallet-betrag-weiter'));
+    expect(find.text(t('payErr_betrag')), findsOneWidget);
+    expect(netz.gesendet, isEmpty);
+
+    await tester.enterText(k('wallet-betrag-frage'), '0,002');
+    await tippe(tester, k('wallet-betrag-weiter'));
+    tester.view.viewInsets = FakeViewPadding.zero;
+    tester.view.physicalSize = const Size(800, 1400);
+    await warte(tester);
+    expect(text(tester, 'wallet-frage-betrag'), '0.002 BTC');
+    expect(netz.gesendet, isEmpty, reason: 'erst nach "Jetzt senden"');
+  });
+
   testWidgets('Fund 8: falsche Woerter bleiben stehen, das falsche wird genannt', (tester) async {
     await starte(tester, wallet: false);
     await oeffneWallet(tester);
