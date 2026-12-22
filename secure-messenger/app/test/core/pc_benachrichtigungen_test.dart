@@ -241,7 +241,8 @@ void main() {
       await b.starte();
       await b.raeumeAuf();
       await b.nimmWarnungWeg();
-      expect(plugin.rufe, ['weg 1', 'weg 2']);
+      // 4: "vielleicht neue Nachrichten", das zeigt dort auch Android selbst.
+      expect(plugin.rufe, ['weg 1', 'weg 4', 'weg 2']);
     });
 
     test('ohne Benachrichtigungsdienst startet die App trotzdem, still', () async {

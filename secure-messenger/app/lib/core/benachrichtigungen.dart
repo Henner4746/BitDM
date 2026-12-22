@@ -467,7 +467,9 @@ class Benachrichtigungen {
       for (final id in _hinweise) {
         // [_vielleicht] zeigt auch Android selbst (Oeffnungshinweis.kt), und
         // davon weiss [_stehen] nichts.
-        if (auchFremde || id == _vielleicht || _stehen.contains(id)) {
+        if (auchFremde ||
+            (id == _vielleicht && weg == MeldeWeg.android) ||
+            _stehen.contains(id)) {
           await _plugin.cancel(id: id);
         }
       }

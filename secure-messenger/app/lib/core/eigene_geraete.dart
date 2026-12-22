@@ -33,6 +33,11 @@ class _Abgleichstand {
   /// Nach ihnen wird erst nach dem naechsten Start wieder gefragt.
   final aufgegeben = <int>{};
 
+  /// Nach Geraeten von FREUNDEN sehen, die noch keine Schluessel hinterlegt
+  /// haben (nachreichen.dart): Adresse -> Wecker, Adresse:Fassung -> Versuche.
+  final kontaktWecker = <String, Timer>{};
+  final kontaktVersuche = <String, int>{};
+
   DateTime? bitteZuletzt;
   final gebeten = <int>{};
 
@@ -64,6 +69,11 @@ class _Abgleichstand {
     nachfassTimer = null;
     gelesenWecker?.cancel();
     gelesenWecker = null;
+    for (final w in kontaktWecker.values) {
+      w.cancel();
+    }
+    kontaktWecker.clear();
+    kontaktVersuche.clear();
   }
 }
 

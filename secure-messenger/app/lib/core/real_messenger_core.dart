@@ -6935,12 +6935,19 @@ class RealMessengerCore implements MessengerCore {
     // ist nach der Zustellung geschwaerzt und liesse sich nicht neu verpacken.
     final geheim = nachricht != null &&
         (_chats?.geheimeNachrichten().contains(nachricht) ?? false);
-    if (nachricht != null && !geheim && stand.nurVolleFehlen) {
+    // Und ein eben gekoppeltes Geraet, das noch keine Schluessel hinterlegt
+    // hat: es bekommt die Nachricht, sobald es so weit ist.
+    final ohne = stand.nur == null && stand.draussen.isNotEmpty
+        ? _nochOhneSitzung(store, an)
+        : const <int>{};
+    if (nachricht != null &&
+        !geheim &&
+        (stand.nurVolleFehlen || (ohne.isNotEmpty && stand.liegt.isEmpty))) {
       _chats?.merkeNachzuegler(Nachzuegler(
           chat: chat ?? an,
           id: nachricht,
           an: an,
-          geraete: {...stand.voll},
+          geraete: {...stand.voll, ...ohne},
           seit: DateTime.now().toUtc()));
       einesLiegt = false;
     }
@@ -7383,8 +7390,17 @@ class RealMessengerCore implements MessengerCore {
             DateTime.now().add(const Duration(minutes: 1));
         bekannt = _bekannteGeraete(store, an);
       }
+      // STEHT EIN GERAET NOCH OHNE SCHLUESSEL DA, gilt die Frage nicht sechs
+      // Stunden als beantwortet ([Nachreichen._seheNochmalNach]).
+      void stemple() => _chats?.setzeGeraeteGeprueft(
+          an,
+          _seheNochmalNach(store, an)
+              ? jetzt -
+                  geraeteFenster.inMilliseconds +
+                  geraeteWiederholung.inMilliseconds
+              : jetzt);
       if (liste.toSet().difference(bekannt.toSet()).isEmpty) {
-        _chats?.setzeGeraeteGeprueft(an, jetzt);
+        stemple();
         return bekannt;
       }
       // DER STEMPEL GEHOERT HINTER DEN SITZUNGSAUFBAU, nicht davor.
@@ -7398,7 +7414,7 @@ class RealMessengerCore implements MessengerCore {
       // Gegenstelle bliebe bis zu zwoelf statt der zugesagten sechs Stunden
       // unbeliefert (Spezifikation §4).
       final neu = await _bauSitzungen(store, an, await relay.fetchBundle(an));
-      _chats?.setzeGeraeteGeprueft(an, jetzt);
+      stemple();
       return neu.isEmpty ? bekannt : neu;
     } catch (_) {
       // KEIN VOLLER STEMPEL, ABER AUCH KEIN "SOFORT WIEDER": ohne jeden

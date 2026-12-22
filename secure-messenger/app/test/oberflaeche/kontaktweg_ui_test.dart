@@ -273,9 +273,14 @@ void main() {
         find.byType(TextField).last, 'zyxwvutsrqponmlkjihgfedcba9876543210');
     await tester.pump();
     await tester.tap(find.text(en('sendReq').toUpperCase()));
-    await tester.runAsync(
-        () async => Future<void>.delayed(const Duration(milliseconds: 50)));
-    await tester.pump(const Duration(milliseconds: 300));
+    // Auf den Text warten und nicht auf die Uhr: der Rechner ist mal voll.
+    for (var i = 0;
+        i < 60 && find.text(en('n_kontaktweg.wartetAufNetz')).evaluate().isEmpty;
+        i++) {
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     expect(find.text(en('n_kontaktweg.wartetAufNetz')), findsOneWidget);
     expect(find.text(en('reqSentNote')), findsNothing);
 
@@ -425,9 +430,12 @@ void main() {
 
   test('ueber eine Absage steht nirgends etwas', () {
     for (final texte in texteKontaktweg.values) {
-      for (final t in texte.values) {
-        expect(t.toLowerCase(),
-            isNot(anyOf(contains('ablehn'), contains('abgelehnt'), contains('declin'))));
+      for (final e in texte.entries) {
+        // Die Rueckfrage beim EIGENEN Ablehnen verraet niemandem etwas.
+        if (e.key.startsWith('n_kontaktweg.ablehnen')) continue;
+        expect(e.value.toLowerCase(),
+            isNot(anyOf(contains('ablehn'), contains('abgelehnt'), contains('declin'))),
+            reason: e.key);
       }
     }
   });

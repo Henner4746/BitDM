@@ -53,4 +53,57 @@ extension Nachreichen on RealMessengerCore {
     }
     _stosseNachversandAn();
   }
+
+  // ═══════════════════════════════════ Ein Geraet ohne hinterlegte Schluessel
+  //
+  // DER AUGENBLICK DES KOPPELNS. Das alte Geraet hat das neue schon in seine
+  // Liste geschrieben und verteilt sie, das neue meldet sich beim Relay erst
+  // eine Sekunde spaeter an. Schickte ein Freund genau dazwischen etwas — eine
+  // Quittung genuegt —, sah er nach, fand das Geraet beim Relay nicht und
+  // merkte sich "geprueft": sechs Stunden lang bekam es nichts von ihm.
+  // Gefunden am 22.12.2026 beim Zusammenfuehren (test/net/n_geraete_test.dart).
+
+  /// Wann nach einem solchen Geraet noch einmal gesehen wird.
+  static const kontaktAbstaende = <Duration>[
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 15),
+    Duration(minutes: 1),
+    Duration(minutes: 5),
+  ];
+
+  /// Geraete aus der signierten Liste von [an], an die sich noch nichts
+  /// verschluesseln laesst. Leer, sobald alle Versuche verbraucht sind: ein
+  /// Geraet mit einer App vor 2.0.0 bekommt nie eine Sitzung.
+  Set<int> _nochOhneSitzung(BitdmSignalStore store, String an) {
+    if (an == myId) return const {};
+    final liste = _listeVon(an);
+    if (liste == null || _listeVeraltet(an)) return const {};
+    final offen = {...liste.kennungen}..removeAll(store.geraeteVon(an));
+    if (offen.isEmpty) return const {};
+    final a = _abgleich;
+    final versuche = a.kontaktVersuche['$an:${liste.epoche}'] ?? 0;
+    final wartet = a.kontaktWecker[an]?.isActive ?? false;
+    return wartet || versuche < kontaktAbstaende.length ? offen : const {};
+  }
+
+  /// Nach jedem Nachsehen bei [an] gerufen ([_frischeGeraeteAuf]). Rueckgabe:
+  /// ob noch eines aussteht und deshalb bald wieder gefragt wird.
+  bool _seheNochmalNach(BitdmSignalStore store, String an) {
+    if (_nochOhneSitzung(store, an).isEmpty) return false;
+    final a = _abgleich;
+    if (a.kontaktWecker[an]?.isActive ?? false) return true;
+    final schluessel = '$an:${_listeVon(an)!.epoche}';
+    final versuch = a.kontaktVersuche[schluessel] ?? 0;
+    a.kontaktVersuche[schluessel] = versuch + 1;
+    a.kontaktWecker[an] = Timer(kontaktAbstaende[versuch], () async {
+      a.kontaktWecker.remove(an);
+      if (!identical(_store, store) || !_relayOffen) return;
+      final vorher = _bekannteGeraete(store, an);
+      final jetzt = await _frischeGeraeteAuf(store, an, vorher);
+      if (!identical(_store, store)) return;
+      if (jetzt.any((g) => !vorher.contains(g))) _stosseNachversandAn();
+    });
+    return true;
+  }
 }

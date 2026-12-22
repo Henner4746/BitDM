@@ -117,6 +117,8 @@ void main() {
     expect(Geraeteliste.pruefe(lage.listen[kern.myId], adresse: kern.myId)
         .kennungen, {kern.geraetId},
         reason: 'nach dem Zuruecksetzen steht nur dieses Geraet in der Liste');
+    // Das Zuruecksetzen verbindet neu; der Wecker dazu endet mit der Leitung.
+    await tester.runAsync(() => kern.disconnect());
   });
 
   testWidgets('AUF EINEN FALSCHEN CODE KOMMT NIE EINE ANTWORT: nach kurzer Zeit '
