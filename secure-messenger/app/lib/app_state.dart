@@ -3199,6 +3199,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<bool> bearbeite(String chatId, String messageId, String text) async {
     final sauber = text.trim();
     if (sauber.isEmpty) return false;
+    // NICHTS GEAENDERT, NICHTS ZU TUN. Sonst stand auf beiden Seiten
+    // "bearbeitet", und eine der erlaubten Bearbeitungen war verbraucht
+    // (t06, 22.12.2026). True: die Schreibzeile verlaesst das Bearbeiten.
+    if (verlaeufe[chatId]?.any((m) =>
+            m.id == messageId && !m.widerrufen && m.text.trim() == sauber) ??
+        false) {
+      return true;
+    }
     return _versuche(() => core.bearbeite(chatId, messageId, sauber));
   }
 
