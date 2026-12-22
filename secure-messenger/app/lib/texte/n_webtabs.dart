@@ -1,5 +1,5 @@
-// Texte fuer das Paket "webtabs" (Nachtreparatur vom 22.12.2026): alles, was
-// es nur im Browser gibt.
+// Texte fuer das Paket "webtabs" (Nachtreparatur vom 22.12.2026): was es nur im
+// Browser gibt, und ganz unten ([browserFassung]) was dort anders ist.
 //
 // Jeder Schluessel beginnt mit "n_webtabs." und steht in 'en' UND 'de'.
 const Map<String, Map<String, String>> texteNWebtabs = {
@@ -27,6 +27,13 @@ const Map<String, Map<String, String>> texteNWebtabs = {
             'tab closes BitDM.',
     'n_webtabs.tabFrageJa': 'I have them, continue here',
     'n_webtabs.tabFrageNein': 'Cancel',
+    'n_webtabs.macHinweis':
+        'In Safari on the Mac, add BitDM to the Dock first and set it up '
+            'there: File › Add to Dock. Otherwise Safari may delete your '
+            'chats if you do not open BitDM for 7 days.',
+    'n_webtabs.pruefKeinFunk': 'Not available in the browser, only in the app.',
+    'n_webtabs.pruefKeinLager':
+        'Not available in the browser. Attachments need the app.',
   },
   'de': <String, String>{
     'n_webtabs.tabTitel': 'BitDM ist schon in einem anderen Tab offen',
@@ -53,5 +60,93 @@ const Map<String, Map<String, String>> texteNWebtabs = {
             'im anderen Tab geschlossen wird.',
     'n_webtabs.tabFrageJa': 'Ja, hier weitermachen',
     'n_webtabs.tabFrageNein': 'Abbrechen',
+    'n_webtabs.macHinweis':
+        'Leg BitDM in Safari am Mac zuerst ins Dock und richte es erst dort '
+            'ein: Ablage › Zum Dock hinzufügen. Sonst kann Safari deine Chats '
+            'löschen, wenn du BitDM 7 Tage lang nicht öffnest.',
+    'n_webtabs.pruefKeinFunk': 'Gibt es im Browser nicht, nur in der App.',
+    'n_webtabs.pruefKeinLager':
+        'Gibt es im Browser nicht. Für Anhänge brauchst du die App.',
+  },
+};
+
+/// Vorhandene Texte, die im Browser etwas ANDERES sagen muessen. Der Schluessel
+/// ist der aus data.dart oder lib/texte/; textFuer() nimmt im Browser den Text
+/// von hier.
+///
+/// Dort stehen sie fuer die App und waren im Browser falsch: ohne App-Passwort
+/// liegt nichts "im Schluesselbund", und BitDM "oeffnet" auch nicht "ohne
+/// Rueckfrage" — die Identitaet ist nach dem Neuladen weg (main.dart, `basis:`).
+///
+/// NUR, WO DIE AUSSAGE ANDERS IST. Fuer ein anderes Wort ("Geraet" statt
+/// "Telefon") gibt es [geraetErsetzungen] in data.dart.
+const Map<String, Map<String, String>> browserFassung = {
+  'en': <String, String>{
+    'secureSub':
+        'Your identity exists only in this tab. Without an app password it is '
+            'gone as soon as you reload the page or close the tab. With an app '
+            'password it stays in this browser, encrypted.',
+    'secureSkipBody':
+        'Without an app password your identity exists only in this tab. As '
+            'soon as you reload the page or close the tab, it is gone, and '
+            'you need your 12 words to get it back. You can set an app '
+            'password later under Settings › Access.',
+    'minOne':
+        'Without an app password your identity is gone as soon as you reload '
+            'the page or close the tab.',
+    'sicherung.untertitel':
+        'Contacts, groups and history as an encrypted file. It only opens '
+            'with your 12 words. Keys and attachments are not included.',
+    'hilfe.hintergrund.antwort':
+        'In the browser BitDM only receives while its tab is open and '
+            'unlocked. It shows no notifications; the number in the tab title '
+            'tells you how many messages are new. Nothing is lost meanwhile: '
+            'the relay keeps messages for up to 14 days.\n\n'
+            'BitDM always works in one tab only. If you open it a second '
+            'time, you can choose which tab goes on.\n\n'
+            'To receive messages all the time, use the app for Android, '
+            'Windows or Linux from bitdm.net.',
+    'hilfe.updates.antwort':
+        'In the browser there is nothing to install: loading the page always '
+            'gives you the newest version. If the tab has been open for a '
+            'long time, reload it.\n\n'
+            'Without an app password your identity is gone after that. So set '
+            'one first under Settings › Access.\n\n'
+            'The app for Android, Windows and Linux is on bitdm.net.',
+  },
+  'de': <String, String>{
+    'secureSub':
+        'Deine Identität gibt es nur in diesem Tab. Ohne App-Passwort ist sie '
+            'weg, sobald du die Seite neu lädst oder den Tab schließt. Mit '
+            'App-Passwort bleibt sie in diesem Browser, verschlüsselt.',
+    'secureSkipBody':
+        'Ohne App-Passwort gibt es deine Identität nur in diesem Tab. Sobald '
+            'du die Seite neu lädst oder den Tab schließt, ist sie weg, und '
+            'du brauchst deine 12 Wörter, um sie zurückzuholen. Ein '
+            'App-Passwort kannst du später unter Einstellungen › Zugriff '
+            'festlegen.',
+    'minOne':
+        'Ohne App-Passwort ist deine Identität weg, sobald du die Seite neu '
+            'lädst oder den Tab schließt.',
+    'sicherung.untertitel':
+        'Kontakte, Gruppen und Verlauf als verschlüsselte Datei. Sie geht nur '
+            'mit deinen 12 Wörtern auf. Schlüssel und Anhänge sind nicht darin.',
+    'hilfe.hintergrund.antwort':
+        'Im Browser empfängt BitDM nur, solange der Tab offen und entsperrt '
+            'ist. Benachrichtigungen gibt es dort nicht; die Zahl im Namen des '
+            'Tabs zeigt, wie viele Nachrichten neu sind. Verloren geht in der '
+            'Zwischenzeit nichts: Der Relay hält Nachrichten bis zu 14 '
+            'Tage.\n\n'
+            'BitDM arbeitet immer nur in einem Tab. Öffnest du es ein zweites '
+            'Mal, kannst du wählen, in welchem es weitergeht.\n\n'
+            'Willst du ständig erreichbar sein, nimm die App für Android, '
+            'Windows oder Linux von bitdm.net.',
+    'hilfe.updates.antwort':
+        'Im Browser musst du nichts installieren: Beim Laden der Seite kommt '
+            'immer die neueste Version. Ist der Tab schon lange offen, lade '
+            'ihn neu.\n\n'
+            'Ohne App-Passwort ist deine Identität danach weg. Leg also vorher '
+            'unter Einstellungen › Zugriff eins fest.\n\n'
+            'Die App für Android, Windows und Linux gibt es auf bitdm.net.',
   },
 };

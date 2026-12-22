@@ -184,9 +184,16 @@ Future<void> browserSpeicherBehalten({required bool eingerichtet}) async {
 /// Nur diese eine Tatsache, kein Name und keine Kennung.
 const String _homeHinweisSchluessel = 'bitdm-home-hinweis';
 
+/// Ob das hier Safari am Mac ist (dort heisst es "Zum Dock hinzufuegen").
+bool browserSafariAmMac() {
+  final nav = web.window.navigator;
+  return safariAmMac(
+      userAgent: nav.userAgent, beruehrpunkte: nav.maxTouchPoints);
+}
+
 /// Ob der Hinweis "Zum Home-Bildschirm hinzufuegen" jetzt erscheinen soll:
-/// nur in Safari auf dem iPhone/iPad, nicht in der schon hinzugefuegten App
-/// und nur, bis er geschlossen wurde. Es geht nichts ueber das Netz.
+/// nur in Safari, nicht in der schon hinzugefuegten App und nur, bis er
+/// geschlossen wurde. Es geht nichts ueber das Netz.
 bool browserHomeHinweisNoetig() {
   try {
     final nav = web.window.navigator;

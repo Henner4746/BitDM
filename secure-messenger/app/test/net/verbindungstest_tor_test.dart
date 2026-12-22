@@ -11,10 +11,20 @@ import 'package:bitdm/core/anhang/lager_client.dart';
 import 'package:bitdm/core/net/netzweg.dart';
 import 'package:bitdm/core/net/relay_client.dart';
 import 'package:bitdm/core/verbindungstest.dart';
+import 'package:bitdm/data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Ein Relay, der steht und die eigene Adresse kennt.
+class _Relay extends Fake implements RelayClient {
+  @override
+  bool get isConnected => true;
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      i.memberName == #fetchBundle ? Future<Never>.error('egal') : super.noSuchMethod(i);
+}
+
 class _Umgebung implements TestUmgebung {
-  _Umgebung(this.torProxy);
+  _Umgebung(this.torProxy, {this.relayClient});
 
   @override
   final SocksZiel? torProxy;
@@ -25,7 +35,7 @@ class _Umgebung implements TestUmgebung {
   @override
   String? get eigeneAdresse => 'a' * 56;
   @override
-  RelayClient? get relayClient => null;
+  final RelayClient? relayClient;
   @override
   bool get nurNahbereich => false;
   @override
@@ -91,6 +101,21 @@ void main() {
     // Der Relay ist in dieser Umgebung nicht verbunden — der naechste Schritt
     // wird also wirklich ausgefuehrt und scheitert, statt uebersprungen zu werden.
     expect(b.schritte.firstWhere((s) => s.schluessel == 'pruefRelay').befund, Befund.schlecht);
+  });
+
+  // Nachttest vom 22.12.2026: im Browser stand bei Bluetooth "der Schalter
+  // steht auf aus", den es dort nicht gibt, und beim Zwischenlager ein rotes
+  // Ausrufezeichen mit "im Browser nicht moeglich".
+  test('IM BROWSER: Funk und Anhaenge gibt es dort nicht, und das ist kein Fehler', () async {
+    final b = await Verbindungstest(_Umgebung(null, relayClient: _Relay()),
+            imBrowser: true)
+        .lauf();
+    for (final k in ['pruefFunk', 'pruefLager']) {
+      final s = b.schritte.firstWhere((s) => s.schluessel == k);
+      expect(s.befund, Befund.uebersprungen, reason: k);
+      expect(s.detail, isNull, reason: k);
+      expect(textFuer('de', s.hinweis!), contains('Browser'), reason: k);
+    }
   });
 
   test('TOR AUS: kein Tor-Schritt', () async {

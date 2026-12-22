@@ -24,6 +24,8 @@ void browserNurHier(bool nurHier) =>
 Future<void> browserSpeicherBehalten({required bool eingerichtet}) =>
     throw UnsupportedError('browserSpeicherBehalten gibt es nur im Browser');
 
+bool browserSafariAmMac() => false;
+
 bool browserHomeHinweisNoetig() => false;
 
 void browserHomeHinweisMerken() =>

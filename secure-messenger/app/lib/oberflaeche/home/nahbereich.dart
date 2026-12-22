@@ -338,6 +338,12 @@ extension _Nahbereich on _HomeState {
                   child: SelectableText(sch.detail!,
                       style: mono(size: 11, color: p.muted, height: 1.5)),
                 ),
+              if (sch.hinweis != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 28, top: 6),
+                  child: Text(t(sch.hinweis!),
+                      style: mono(size: 11, color: p.muted, height: 1.5)),
+                ),
               if (sch.befund == Befund.hinweis &&
                   sch.schluessel == 'pruefNahbereich')
                 Padding(
