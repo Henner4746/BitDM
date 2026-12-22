@@ -442,7 +442,7 @@ void main() {
       await tester.enterText(eins, panik);
       await tester.enterText(zwei, panik);
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      final grund = find.text(textFuer('en', 'n_sperre.pwIstPanik'));
+      final grund = find.text(textFuer('en', 'n_notfall.pwIstPanik'));
       await bis(tester, () => grund.evaluate().isNotEmpty || eins.evaluate().isEmpty);
       expect(grund, findsOneWidget);
       expect(st.hatIdentitaet, isTrue);

@@ -389,8 +389,6 @@ extension _Zugriff on _HomeState {
       if (mounted) {
         setState(() => lockFehler = t(ablehnungFuerPasswort(pw)));
       }
-    } on PanikGleichException {
-      if (mounted) setState(() => lockFehler = t('n_sperre.pwIstPanik'));
     } catch (e) {
       if (mounted) setState(() => lockFehler = '$e');
     } finally {
