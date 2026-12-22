@@ -4,7 +4,6 @@
 // nach einem Kaltstart.
 
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:bitdm/core/dateien.dart';
 import 'package:bitdm/core/empfang.dart';

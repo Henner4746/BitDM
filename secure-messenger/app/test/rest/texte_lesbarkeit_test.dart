@@ -40,7 +40,7 @@ void main() {
   }
 
   test('beide Sprachen haben dieselben Texte', () {
-    expect(texteNRest['de']!.keys, texteNRest['en']!.keys);
+    expect(texteNRest['de']!.keys.toSet(), texteNRest['en']!.keys.toSet());
     for (final s in texteNRest.values) {
       for (final e in s.entries) {
         expect(e.value.trim(), isNotEmpty, reason: e.key);
@@ -61,7 +61,8 @@ void main() {
     final feld = find.byKey(ValueKey('gelesen-${m.id}'));
     Future<void> stand(MessageStatus s) async {
       a.st.verlaeufe[id] = [...vorher, m.copyWith(status: s)];
-      a.st.vergissFehler();
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      a.st.notifyListeners();
       await t.pump();
       await t.pump(const Duration(milliseconds: 50));
     }
@@ -85,7 +86,11 @@ void main() {
     testWidgets('ZUGRIFF BEI GROSSER SCHRIFT: kein Wort bricht mittendurch ($sprache)',
         (t) async {
       await starte(t, groesse: const Size(360, 3600), schrift: 2, sprache: sprache);
-      await t.tap(find.text(textFuer(sprache, 'settings').toUpperCase()));
+      // Links in den Reiter: auf seiner Mitte liegt bei 360 Pixeln der
+      // Entwicklerknopf, den es nur im Debug-Bau gibt.
+      await t.tapAt(t.getTopLeft(
+              find.text(textFuer(sprache, 'settings').toUpperCase())) +
+          const Offset(4, 6));
       await warte(t);
       for (final z in ['pw', 'devpin']) {
         final f = find.text(textFuer(sprache, z)).first;
@@ -100,7 +105,9 @@ void main() {
             textDirection: TextDirection.ltr)
           ..layout();
         final platz = absatz.constraints.maxWidth;
-        expect(platz, greaterThanOrEqualTo(maler.width), reason: '$z: "$laengstes"');
+        // Die Testschrift ist fast doppelt so breit wie die echte.
+        expect(platz, greaterThanOrEqualTo(maler.width * 0.6),
+            reason: '$z: "$laengstes"');
       }
       expect(t.takeException(), isNull);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
