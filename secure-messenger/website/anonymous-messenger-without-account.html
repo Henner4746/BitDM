@@ -35,7 +35,7 @@
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title data-de="Anonymer Messenger ohne Konto | BitDM" data-en="Anonymous messenger without an account | BitDM">Anonymous messenger without an account | BitDM</title>
-<meta name="description" content="No account, phone number or e-mail: your address is your public key and 12 words bring it back. What the server still sees and how to reduce it.">
+<meta name="description" content="No account, phone number or e-mail: your ID is your public key and 12 words bring it back. What the server still sees and how to reduce it.">
 <link rel="canonical" href="https://bitdm.net/anonymous-messenger-without-account.html">
 <meta name="theme-color" content="#0b0c12">
 <meta name="color-scheme" content="dark">
@@ -46,7 +46,7 @@
 <meta property="og:site_name" content="BitDM">
 <meta property="og:url" content="https://bitdm.net/anonymous-messenger-without-account.html">
 <meta property="og:title" content="Anonymous messenger without an account">
-<meta property="og:description" content="No account, phone number or e-mail, since your address is your public key. What the server still sees and how to reduce it.">
+<meta property="og:description" content="No account, phone number or e-mail, since your ID is your public key. What the server still sees and how to reduce it.">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="de_DE">
 <!-- Datenblock, kein Skript. FAQ-Antworten = die englischen Antworten unten. -->
@@ -58,7 +58,7 @@
       "@type": "Article",
       "@id": "https://bitdm.net/anonymous-messenger-without-account.html#article",
       "headline": "Anonymous messenger without an account",
-      "description": "No account, phone number or e-mail: your address is your public key and 12 words bring it back. What the server still sees and how to reduce it.",
+      "description": "No account, phone number or e-mail: your ID is your public key and 12 words bring it back. What the server still sees and how to reduce it.",
       "inLanguage": ["en", "de"],
       "datePublished": "2026-10-14",
       "dateModified": "2026-12-22",
@@ -74,12 +74,12 @@
         {
           "@type": "Question",
           "name": "Can I use a messenger without an account?",
-          "acceptedAnswer": {"@type": "Answer", "text": "Yes. BitDM has no sign-up, so you need no phone number, e-mail, username or password at a server. The app creates your key pair on your phone, and the public key is your address."}
+          "acceptedAnswer": {"@type": "Answer", "text": "Yes. BitDM has no sign-up, so you need no phone number, e-mail, username or password at a server. The app creates your key pair on your phone, and the public key is your ID."}
         },
         {
           "@type": "Question",
           "name": "Is BitDM anonymous?",
-          "acceptedAnswer": {"@type": "Answer", "text": "Pseudonymous fits better than anonymous. Your address contains nothing about you, but it's a permanent identifier. The relay can't read messages, though it does see which address writes to which and when, and also your IP address unless you connect through Tor."}
+          "acceptedAnswer": {"@type": "Answer", "text": "Pseudonymous fits better than anonymous. Your ID contains nothing about you, but it's a permanent identifier. The relay can't read messages, though it does see which ID writes to which and when, and also your IP address unless you connect through Tor."}
         },
         {
           "@type": "Question",
@@ -227,18 +227,18 @@ footer a{color:var(--muted)}
       <p class="en">BitDM has no sign-up, so you need no phone number, e-mail, username or password at a server. <strong>Your identity is a key pair created on your phone.</strong></p>
     </div>
     <ul class="de">
-      <li><strong>Deine Adresse ist der öffentliche Schlüssel.</strong> Die App erzeugt das Schlüsselpaar beim ersten Start, und die 56 Zeichen lange Adresse ist seine öffentliche Hälfte. Die privaten Schlüssel bleiben auf dem Gerät.</li>
-      <li><strong>Der Relay bekommt nur öffentliche Schlüssel.</strong> Dein Telefon legt dort ein Bündel öffentlicher Schlüssel ab, damit andere ein verschlüsseltes Gespräch mit dir beginnen können. Eine Unterschrift belegt, dass das Telefon die Adresse besitzt; über dich steht darin nichts.</li>
+      <li><strong>Deine ID ist der öffentliche Schlüssel.</strong> Die App erzeugt das Schlüsselpaar beim ersten Start, und die 56 Zeichen lange ID ist seine öffentliche Hälfte. Die privaten Schlüssel bleiben auf dem Gerät.</li>
+      <li><strong>Der Relay bekommt nur öffentliche Schlüssel.</strong> Dein Telefon legt dort ein Bündel öffentlicher Schlüssel ab, damit andere ein verschlüsseltes Gespräch mit dir beginnen können. Eine Unterschrift belegt, dass das Telefon die ID besitzt; über dich steht darin nichts.</li>
       <li><strong>Kein hochgeladenes Adressbuch, keine Namen auf dem Server.</strong> BitDM zeigt Kontakte als ID und Muster. Du kannst jedem einen Namen geben; er bleibt auf deinem Gerät und wird nie gesendet.</li>
       <li><strong>Zwölf Wörter statt Passwort-Zurücksetzen.</strong> Mit ihnen holst du deine Identität auf ein neues Gerät. Du kannst sie auch in Teile für Vertrauenspersonen zerlegen; mehrere zusammen stellen die Identität wieder her, ein einzelner verrät nichts.</li>
     </ul>
     <ul class="en">
-      <li><strong>Your address is the public key.</strong> The app makes the key pair on first launch, and the 56-character address is its public half. The private keys stay on the device.</li>
-      <li><strong>The relay only gets public keys.</strong> Your phone puts a bundle of public keys on the relay so other people can start an encrypted conversation with you. It's signed to prove the phone holds the address, and it contains nothing about you.</li>
+      <li><strong>Your ID is the public key.</strong> The app makes the key pair on first launch, and the 56-character ID is its public half. The private keys stay on the device.</li>
+      <li><strong>The relay only gets public keys.</strong> Your phone puts a bundle of public keys on the relay so other people can start an encrypted conversation with you. It's signed to prove the phone holds the ID, and it contains nothing about you.</li>
       <li><strong>No uploaded address book, no names on the server.</strong> BitDM shows contacts as an ID and a pattern. You can give each one a name; it stays on your device and is never sent.</li>
       <li><strong>Twelve words instead of a password reset.</strong> With them you restore your identity on a new device. You can also split them into parts for people you trust; a few together restore your identity, but one alone reveals nothing.</li>
     </ul>
-    <p class="de"><strong>Der Haken</strong> ist, dass jeder mit den zwölf Wörtern als du gilt. Seit Fassung 2.0.0 braucht ein weiteres Gerät zusätzlich einen Code von einem vorhandenen, und abmelden lässt sich jedes. Wer die Wörter hat, kann aber auf einem neuen Gerät alle anderen abmelden. Die Wörter gehören auf Papier und in keine Cloud.</p>
+    <p class="de"><strong>Der Haken</strong> ist, dass jeder mit den zwölf Wörtern als du gilt. Seit Version 2.0.0 braucht ein weiteres Gerät zusätzlich einen Code von einem vorhandenen, und abmelden lässt sich jedes. Wer die Wörter hat, kann aber auf einem neuen Gerät alle anderen abmelden. Die Wörter gehören auf Papier und in keine Cloud.</p>
     <p class="en"><strong>The catch</strong> is that anyone with the twelve words counts as you. Since version 2.0.0 another device also needs a code from one you already have, and any device can be signed out. But whoever has the words can sign out all the others from a new device. Keep the words on paper and out of any cloud.</p>
   </section>
 
@@ -289,13 +289,13 @@ footer a{color:var(--muted)}
   <section>
     <h2><span class="de">Wo Anonymität hier aufhört</span><span class="en">Where anonymity ends here</span></h2>
     <ul class="de">
-      <li><strong>Deine Adresse ist ein Pseudonym.</strong> Sie enthält nichts über dich, bleibt aber gleich, solange du sie benutzt. Taucht sie irgendwo neben deinem Namen auf, lässt sie sich mit dir verbinden.</li>
+      <li><strong>Deine ID ist ein Pseudonym.</strong> Sie enthält nichts über dich, bleibt aber gleich, solange du sie benutzt. Taucht sie irgendwo neben deinem Namen auf, lässt sie sich mit dir verbinden.</li>
       <li><strong>Dass du BitDM benutzt, sieht man</strong> an der Verbindung zu einem Relay, im Nahbereich auch an der Bluetooth-Werbung.</li>
       <li><strong>Ein kompromittiertes Gerät</strong>, etwa durch Root-Zugriff oder eine bösartige Tastatur, schlägt jeden Messenger, auch diesen.</li>
-      <li><strong>Kein unabhängiges Audit.</strong> Niemand außerhalb des Projekts hat geprüft, wie BitDM Protokoll und Bibliothek einsetzt. Die Bibliothek selbst ist seit Fassung 2.0.0 Signals eigene, libsignal.</li>
+      <li><strong>Kein unabhängiges Audit.</strong> Niemand außerhalb des Projekts hat geprüft, wie BitDM Protokoll und Bibliothek einsetzt. Die Bibliothek selbst ist seit Version 2.0.0 Signals eigene, libsignal.</li>
     </ul>
     <ul class="en">
-      <li><strong>Your address is a pseudonym.</strong> It contains nothing about you, but it stays the same for as long as you use it, so once it appears next to your name, people can link the two.</li>
+      <li><strong>Your ID is a pseudonym.</strong> It contains nothing about you, but it stays the same for as long as you use it, so once it appears next to your name, people can link the two.</li>
       <li><strong>Using BitDM is visible</strong> as a connection to a relay, and in nearby mode through the Bluetooth advertising.</li>
       <li><strong>A compromised device</strong> (say, root access or a malicious keyboard) beats any messenger, this one included.</li>
       <li><strong>No independent audit.</strong> Nobody outside the project has checked how BitDM uses the protocol and the library. Since version 2.0.0 the library itself is Signal's own, libsignal.</li>
@@ -306,17 +306,17 @@ footer a{color:var(--muted)}
     <h2><span class="de">Kurze Antworten</span><span class="en">Short answers</span></h2>
     <dl class="qa de">
       <dt>Kann ich einen Messenger ohne Konto benutzen?</dt>
-      <dd>Ja. BitDM kennt keine Anmeldung, du brauchst weder Telefonnummer noch E-Mail, Nutzernamen oder Passwort bei einem Server. Die App erzeugt dein Schlüsselpaar auf deinem Telefon, und der öffentliche Schlüssel ist deine Adresse.</dd>
+      <dd>Ja. BitDM kennt keine Anmeldung, du brauchst weder Telefonnummer noch E-Mail, Nutzernamen oder Passwort bei einem Server. Die App erzeugt dein Schlüsselpaar auf deinem Telefon, und der öffentliche Schlüssel ist deine ID.</dd>
       <dt>Ist BitDM anonym?</dt>
-      <dd>Pseudonym trifft es besser als anonym. Deine Adresse enthält nichts über dich, ist aber eine feste Kennung. Der Relay kann keine Nachrichten lesen, sieht aber, welche Adresse welcher wann schreibt, und auch deine IP-Adresse, außer du verbindest dich über Tor.</dd>
+      <dd>Pseudonym trifft es besser als anonym. Deine ID enthält nichts über dich, ist aber eine feste Kennung. Der Relay kann keine Nachrichten lesen, sieht aber, welche ID welcher wann schreibt, und auch deine IP-Adresse, außer du verbindest dich über Tor.</dd>
       <dt>Wie bekomme ich meine Identität ohne Konto zurück?</dt>
       <dd>Mit deinen zwölf Wörtern oder mit den Teilen, die du Vertrauenspersonen gegeben hast. Alte Nachrichten bekommst du nur aus einer verschlüsselten Sicherung zurück.</dd>
     </dl>
     <dl class="qa en">
       <dt>Can I use a messenger without an account?</dt>
-      <dd>Yes. BitDM has no sign-up, so you need no phone number, e-mail, username or password at a server. The app creates your key pair on your phone, and the public key is your address.</dd>
+      <dd>Yes. BitDM has no sign-up, so you need no phone number, e-mail, username or password at a server. The app creates your key pair on your phone, and the public key is your ID.</dd>
       <dt>Is BitDM anonymous?</dt>
-      <dd>Pseudonymous fits better than anonymous. Your address contains nothing about you, but it's a permanent identifier. The relay can't read messages, though it does see which address writes to which and when, and also your IP address unless you connect through Tor.</dd>
+      <dd>Pseudonymous fits better than anonymous. Your ID contains nothing about you, but it's a permanent identifier. The relay can't read messages, though it does see which ID writes to which and when, and also your IP address unless you connect through Tor.</dd>
       <dt>How do I get my identity back without an account?</dt>
       <dd>With your 12 words, or with the parts you gave to trusted contacts. Old messages only come back from an encrypted backup.</dd>
     </dl>

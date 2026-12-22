@@ -133,7 +133,7 @@
       "name": "BitDM",
       "alternateName": "BitDM Messenger",
       "url": "https://bitdm.net/",
-      "description": "BitDM is an end-to-end encrypted messenger without phone number, e-mail or username: your address is your public key. It uses the Signal protocol (PQXDH with Curve25519 and Kyber-1024, Double Ratchet, AES-256) through Signal's official library, libsignal, encrypts attachments with AES-256-GCM, works over a relay, over Tor and directly between nearby phones via Bluetooth without internet. Open source under AGPL-3.0.",
+      "description": "BitDM is an end-to-end encrypted messenger without phone number, e-mail or username: your ID is your public key. It uses the Signal protocol (PQXDH with Curve25519 and Kyber-1024, Double Ratchet, AES-256) through Signal's official library, libsignal, encrypts attachments with AES-256-GCM, works over a relay, over Tor and directly between nearby phones via Bluetooth without internet. Open source under AGPL-3.0.",
       "applicationCategory": "CommunicationApplication",
       "applicationSubCategory": "Encrypted messenger",
       "operatingSystem": "Android, Windows, Linux, Web browser",
@@ -169,7 +169,7 @@
    "name": "What is BitDM?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "A free, open-source messenger with end-to-end encryption. You don't need a phone number, e-mail address or username; your address is your public key."
+    "text": "A free, open-source messenger with end-to-end encryption. You don't need a phone number, e-mail address or username; your ID is your public key."
    }
   },
   {
@@ -177,7 +177,7 @@
    "name": "Is there a messenger that works without a phone number?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Yes. BitDM never asks for your number, e-mail or name, and it doesn't upload your address book. You add contacts by their address or a QR code."
+    "text": "Yes. BitDM never asks for your number, e-mail or name, and it doesn't upload your address book. You add contacts by their ID or a QR code."
    }
   },
   {
@@ -209,7 +209,7 @@
    "name": "What can the server see?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "No content and no names. It does see which address writes to which and when, the rough size and your IP address. Tor hides your IP address but not who writes to whom. Only nearby mode over Bluetooth skips the server entirely."
+    "text": "No content and no names. It does see which ID writes to which and when, the rough size and your IP address. Tor hides your IP address but not who writes to whom. Only nearby mode over Bluetooth skips the server entirely."
    }
   },
   {
@@ -233,7 +233,7 @@
    "name": "What happens if I lose my phone?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Your twelve words restore your identity on a new device. If you have no other device left, sign out all the old ones there: the lost phone gets nothing after that and can't get back onto the relay. Anyone who knows your twelve words can do the same, though. If the phone was stolen unlocked or the words were lying around, only a new identity helps."
+    "text": "Your twelve words restore your identity on a new device. If you have no other device left, sign out all the old ones there: the lost phone gets nothing after that and can't get back onto the server. Anyone who knows your twelve words can do the same, though. If the phone was stolen unlocked or the words were lying around, only a new identity helps."
    }
   },
   {
@@ -1531,8 +1531,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
        beim Laden ungesehen weiter unten. -->
   <section class="wrap mod" id="adresse">
     <div class="mod-head">
-      <span class="screen screen-lit de">Modul · Adresse</span>
-      <span class="screen screen-lit en">Module · address</span>
+      <span class="screen screen-lit de">Modul · Deine ID</span>
+      <span class="screen screen-lit en">Module · Your ID</span>
       <h2>
         <span class="de">Deine Identität passt in 56 Zeichen</span>
         <span class="en">Your identity fits in 56 characters</span>
@@ -1540,7 +1540,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     </div>
     <div class="display">
       <div class="display-head">
-        <span class="screen screen-lit de">Adresse · öffentlicher Schlüssel</span>
+        <span class="screen screen-lit de">ID · öffentlicher Schlüssel</span>
         <span class="screen screen-lit en">Address · public key</span>
         <span class="rule"></span>
         <span class="screen de">Beispiel</span>
@@ -1558,7 +1558,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
            dieselbe wie jeder andere. Sie ist ein Beispiel und kein
            Schlüssel — das steht in der Fussnote der Seite. -->
       <div id="addr" role="img"
-           aria-label="Beispiel einer BitDM-Adresse: 56 Zeichen in 14 Gruppen" data-en-aria-label="Example of a BitDM address: 56 characters in 14 groups"
+           aria-label="Beispiel einer BitDM-ID: 56 Zeichen in 14 Gruppen" data-en-aria-label="Example of a BitDM ID: 56 characters in 14 groups"
         ><span class="grp"><span class="ch">m</span><span class="ch">b</span><span class="ch">m</span><span class="ch">7</span></span><span class="grp"><span class="ch">7</span><span class="ch">4</span><span class="ch">g</span><span class="ch">7</span></span><span class="grp"><span class="ch">o</span><span class="ch">w</span><span class="ch">k</span><span class="ch">l</span></span><span class="grp"><span class="ch">4</span><span class="ch">i</span><span class="ch">q</span><span class="ch">v</span></span><span class="grp"><span class="ch">p</span><span class="ch">i</span><span class="ch">7</span><span class="ch">a</span></span><span class="grp"><span class="ch">w</span><span class="ch">e</span><span class="ch">c</span><span class="ch">f</span></span><span class="grp"><span class="ch">4</span><span class="ch">h</span><span class="ch">y</span><span class="ch">c</span></span><span class="grp"><span class="ch">t</span><span class="ch">o</span><span class="ch">h</span><span class="ch">4</span></span><span class="grp"><span class="ch">z</span><span class="ch">k</span><span class="ch">7</span><span class="ch">y</span></span><span class="grp"><span class="ch">b</span><span class="ch">l</span><span class="ch">r</span><span class="ch">i</span></span><span class="grp"><span class="ch">z</span><span class="ch">l</span><span class="ch">x</span><span class="ch">w</span></span><span class="grp"><span class="ch">y</span><span class="ch">w</span><span class="ch">b</span><span class="ch">o</span></span><span class="grp"><span class="ch">c</span><span class="ch">p</span><span class="ch">g</span><span class="ch">y</span></span><span class="grp"><span class="ch">7</span><span class="ch">c</span><span class="ch">w</span><span class="ch">y</span></span></div>
 
       <div class="display-foot">
@@ -1578,13 +1578,13 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     <div class="adresse-text">
       <p class="de">
         Die meisten Messenger wollen als Erstes deine Telefonnummer, BitDM will
-        gar nichts. Beim ersten Start erzeugt die App ein Schlüsselpaar; die Adresse
+        gar nichts. Beim ersten Start erzeugt die App ein Schlüsselpaar; die ID
         oben ist dessen öffentlicher Teil, lesbar kodiert und mit einer Prüfsumme
         gegen Vertipper.
       </p>
       <p class="de">
         <strong>Ein Server kann dir also keinen falschen Schlüssel
-        unterschieben</strong>, denn dafür müsste er eine Adresse ändern, die du schon hast.
+        unterschieben</strong>, denn dafür müsste er eine ID ändern, die du schon hast.
       </p>
       <!-- BIS 17.10.2026 STAND HIER "libsignal, derselben Bibliothek, die
            Signal benutzt". Das hatte 25dd038 an dieser Stelle uebersehen:
@@ -1592,18 +1592,18 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
            (18.10.2026) stimmt es: die App rechnet mit Signals libsignal. -->
       <p class="de">
         Verschlüsselt wird mit dem <strong>Signal-Protokoll</strong>, seit
-        Fassung 2.0.0 über Signals eigene Bibliothek libsignal. Jede Nachricht bekommt ihren
+        Version 2.0.0 über Signals eigene Bibliothek libsignal. Jede Nachricht bekommt ihren
         eigenen Schlüssel für <strong>AES mit 256 Bit</strong>. Weiter unten
         stehen alle Verfahren Zeile für Zeile.
       </p>
       <p class="en">
         Most messengers want your phone number first; BitDM doesn't ask for
-        anything. On first launch the app generates a key pair. The address above
+        anything. On first launch the app generates a key pair. The ID above
         is the public half, in a readable encoding with a checksum against typos.
       </p>
       <p class="en">
         <strong>A server can't slip you a fake key</strong>, since it would have
-        to change an address you already have.
+        to change an ID you already have.
       </p>
       <p class="en">
         For encryption BitDM uses the <strong>Signal protocol</strong>, and
@@ -1658,7 +1658,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
            gruppenStand, _sendeSteuerung in real_messenger_core.dart). -->
       <li class="no"><span class="what de">Namen, die du Kontakten gibst</span><span class="what en">Names you give your contacts</span><span class="verdict de">bleiben bei dir</span><span class="verdict en">stay with you</span></li>
       <li class="no"><span class="what de">Name einer Gruppe</span><span class="what en">A group's name</span><span class="verdict de">unsichtbar</span><span class="verdict en">invisible</span></li>
-      <li class="yes"><span class="what de">Absender- und Empfängeradresse</span><span class="what en">Sender and recipient address</span><span class="verdict de">sichtbar</span><span class="verdict en">visible</span></li>
+      <li class="yes"><span class="what de">Absender- und Empfänger-ID</span><span class="what en">Sender and recipient ID</span><span class="verdict de">sichtbar</span><span class="verdict en">visible</span></li>
       <li class="yes"><span class="what de">Zeitpunkt und ungefähre Größe</span><span class="what en">Time and rough size</span><span class="verdict de">sichtbar</span><span class="verdict en">visible</span></li>
       <li class="no"><span class="what de">Die genaue Länge einer Nachricht</span><span class="what en">The exact length of a message</span><span class="verdict de">unsichtbar</span><span class="verdict en">invisible</span></li>
       <li class="yes"><span class="what de">Wer gerade verbunden ist, mit welcher IP-Adresse</span><span class="what en">Who is currently connected, from which IP address</span><span class="verdict de">sichtbar</span><span class="verdict en">visible</span></li>
@@ -1707,10 +1707,10 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
 
     <p>
       <span class="de">Knifflig ist das <em>Finden</em>. Sendet ein Telefon seine
-        Adresse aus, kennt sie jeder in Reichweite, und wer sie über Tage immer
+        ID aus, kennt sie jeder in Reichweite, und wer sie über Tage immer
         wieder auffängt, kann verfolgen, wo du unterwegs bist.</span>
       <span class="en">The tricky part is <em>finding</em> each other. If a phone
-        broadcast its address, everyone in range would learn it, and anyone who
+        broadcast its ID, everyone in range would learn it, and anyone who
         caught it again over several days could follow your movements.</span>
     </p>
 
@@ -1749,14 +1749,14 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </figure>
       <figure>
         <img src="bilder/meine-id.webp" width="620" height="1200" loading="lazy"
-             alt="Der eigene Ausweis: ein QR-Code und dieselbe Adresse in
+             alt="Der eigene Ausweis: ein QR-Code und dieselbe ID in
                   vierzehn Blöcken zum Vorlesen."
-             data-en-alt="Your own ID: a QR code and the same address in
+             data-en-alt="Your own ID: a QR code and the same ID in
                   fourteen blocks to read out loud.">
         <figcaption>
-          <span class="de">Deine Adresse, also dein Schlüssel, als QR-Code und in
+          <span class="de">Deine ID, also dein Schlüssel, als QR-Code und in
             Blöcken zum Vorlesen.</span>
-          <span class="en">Your address, which is your key, as a QR code and in
+          <span class="en">Your ID, which is your key, as a QR code and in
             blocks to read out.</span>
         </figcaption>
       </figure>
@@ -1795,7 +1795,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     <div class="path">
       <div class="step">
         <span class="screen de">Schritt 1</span><span class="screen en">Step 1</span>
-        <h3><span class="de">Adresse eintragen</span><span class="en">Add the address</span></h3>
+        <h3><span class="de">ID eintragen</span><span class="en">Add the ID</span></h3>
         <p class="de">Du fügst die 56 Zeichen deines Gegenübers ein. Bei einem
           Vertipper passt die Prüfsumme nicht, also wird nichts gesendet.</p>
         <p class="en">Paste your contact's 56 characters. With a typo the checksum
@@ -1877,7 +1877,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </h2>
       <!-- BIS 17.10.2026 STAND HIER "libsignal, der Bibliothek hinter Signal".
            25dd038 hatte die Stelle uebersehen. -->
-      <p class="de">Das Protokoll stammt von Signal, und seit Fassung 2.0.0 auch
+      <p class="de">Das Protokoll stammt von Signal, und seit Version 2.0.0 auch
         der Code dafür: <strong>libsignal</strong>, Signals eigene Bibliothek in
         Rust. Bis 1.9.x war es libsignal_protocol_dart, eine Dart-Portierung aus
         der Community.</p>
@@ -1905,8 +1905,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </div>
       <div class="plate-row">
         <dt><span class="de">Unterschriften</span><span class="en">Signatures</span></dt>
-        <dd><span class="de">XEdDSA: Ed25519-Signaturen mit demselben Curve25519-Schlüssel, der auch die Adresse ist.</span>
-            <span class="en">XEdDSA: Ed25519 signatures using the same Curve25519 key that is also the address.</span></dd>
+        <dd><span class="de">XEdDSA: Ed25519-Signaturen mit demselben Curve25519-Schlüssel, der auch die ID ist.</span>
+            <span class="en">XEdDSA: Ed25519 signatures using the same Curve25519 key that is also the ID.</span></dd>
       </div>
       <div class="plate-row">
         <dt><span class="de">Länge verschleiern</span><span class="en">Length hiding</span></dt>
@@ -1919,9 +1919,9 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
             <span class="en">BIP39 (PBKDF2-HMAC-SHA512, 2048 rounds) turns them into a seed, from which HKDF-SHA256 derives separate keys for identity and database. The words themselves are the original.</span></dd>
       </div>
       <div class="plate-row">
-        <dt><span class="de">Die Adresse</span><span class="en">The address</span></dt>
-        <dd><span class="de">32 Byte öffentlicher Schlüssel plus 3 Byte SHA-256-Prüfsumme in Base32, zusammen 56 Zeichen. Wer deine Adresse hat, hat damit deinen Schlüssel.</span>
-            <span class="en">32 bytes of public key plus a 3-byte SHA-256 checksum in Base32, 56 characters in total. If someone has your address, they have your key.</span></dd>
+        <dt><span class="de">Die ID</span><span class="en">The ID</span></dt>
+        <dd><span class="de">32 Byte öffentlicher Schlüssel plus 3 Byte SHA-256-Prüfsumme in Base32, zusammen 56 Zeichen. Wer deine ID hat, hat damit deinen Schlüssel.</span>
+            <span class="en">32 bytes of public key plus a 3-byte SHA-256 checksum in Base32, 56 characters in total. If someone has your ID, they have your key.</span></dd>
       </div>
     </dl>
   </section>
@@ -2191,7 +2191,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </div>
       <div class="plate-row">
         <dt><span class="de">Prüfung</span><span class="en">Audit</span></dt>
-        <dd><span class="de">Kein externes Sicherheitsaudit. Unsere eigene Prüfung am 25.09.2026 fand rund 80 Befunde, alle behoben (Fassung 1.8.1); sie ersetzt aber kein unabhängiges Audit. Schwachstellen bitte vertraulich an <!--email_off-->kontakt@bitdm.net<!--/email_off-->.</span>
+        <dd><span class="de">Kein externes Sicherheitsaudit. Unsere eigene Prüfung am 25.09.2026 fand rund 80 Befunde, alle behoben (Version 1.8.1); sie ersetzt aber kein unabhängiges Audit. Schwachstellen bitte vertraulich an <!--email_off-->kontakt@bitdm.net<!--/email_off-->.</span>
             <span class="en">No external security audit. Our own review on 25.09.2026 turned up about 80 issues, all fixed (version 1.8.1), but that's no substitute for an independent audit. Please report vulnerabilities privately to <!--email_off-->kontakt@bitdm.net<!--/email_off-->.</span></dd>
       </div>
       <div class="plate-row">
@@ -2242,8 +2242,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </div>
       <div class="fact">
         <span class="num">56</span>
-        <p class="de">Zeichen je Adresse, mit Prüfsumme. Jeder einzelne Vertipper fällt auf.</p>
-        <p class="en">Characters per address, with a checksum, so a single typo won't go unnoticed.</p>
+        <p class="de">Zeichen je ID, mit Prüfsumme. Jeder einzelne Vertipper fällt auf.</p>
+        <p class="en">Characters per ID, with a checksum, so a single typo won't go unnoticed.</p>
       </div>
       <div class="fact">
         <span class="num">0</span>
@@ -2280,17 +2280,17 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     <div class="faq">
       <details class="faq-item">
         <summary><span class="de">Was ist BitDM?</span><span class="en">What is BitDM?</span></summary>
-        <p class="de">Ein kostenloser, quelloffener Messenger mit Ende-zu-Ende-Verschlüsselung. Du brauchst weder Telefonnummer noch E-Mail oder Benutzernamen; deine Adresse ist dein öffentlicher Schlüssel.</p>
-        <p class="en">A free, open-source messenger with end-to-end encryption. You don't need a phone number, e-mail address or username; your address is your public key.</p>
+        <p class="de">Ein kostenloser, quelloffener Messenger mit Ende-zu-Ende-Verschlüsselung. Du brauchst weder Telefonnummer noch E-Mail oder Benutzernamen; deine ID ist dein öffentlicher Schlüssel.</p>
+        <p class="en">A free, open-source messenger with end-to-end encryption. You don't need a phone number, e-mail address or username; your ID is your public key.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Gibt es einen Messenger ohne Telefonnummer?</span><span class="en">Is there a messenger that works without a phone number?</span></summary>
-        <p class="de">Ja. BitDM fragt nie nach Nummer, E-Mail oder Namen und lädt kein Adressbuch hoch. Kontakte fügst du über ihre Adresse oder einen QR-Code hinzu.</p>
-        <p class="en">Yes. BitDM never asks for your number, e-mail or name, and it doesn't upload your address book. You add contacts by their address or a QR code.</p>
+        <p class="de">Ja. BitDM fragt nie nach Nummer, E-Mail oder Namen und lädt kein Adressbuch hoch. Kontakte fügst du über ihre ID oder einen QR-Code hinzu.</p>
+        <p class="en">Yes. BitDM never asks for your number, e-mail or name, and it doesn't upload your address book. You add contacts by their ID or a QR code.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Ist BitDM eine Alternative zu WhatsApp, Signal oder Threema?</span><span class="en">Is BitDM an alternative to WhatsApp, Signal or Threema?</span></summary>
-        <p class="de">Für den Alltag ja. Es nutzt das Signal-Protokoll wie Signal und WhatsApp und seit Fassung 2.0.0 auch Signals eigene Bibliothek libsignal. Signal und WhatsApp wollen deine Telefonnummer, BitDM nicht; anders als Threema ist BitDM kostenlos, und App und Server sind beide quelloffen.</p>
+        <p class="de">Für den Alltag ja. Es nutzt das Signal-Protokoll wie Signal und WhatsApp und seit Version 2.0.0 auch Signals eigene Bibliothek libsignal. Signal und WhatsApp wollen deine Telefonnummer, BitDM nicht; anders als Threema ist BitDM kostenlos, und App und Server sind beide quelloffen.</p>
         <p class="en">For everyday use, yes. It uses the Signal protocol, like Signal and WhatsApp, and since version 2.0.0 also Signal's own library, libsignal. Signal and WhatsApp need your phone number and BitDM doesn't; compared with Threema, BitDM is free, and both app and server are open source.</p>
       </details>
       <details class="faq-item">
@@ -2300,13 +2300,13 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </details>
       <details class="faq-item">
         <summary><span class="de">Wie sicher ist BitDM?</span><span class="en">How secure is BitDM?</span></summary>
-        <p class="de">Nachrichten laufen über das Signal-Protokoll (PQXDH mit Curve25519 und Kyber-1024, Double Ratchet, AES-256), seit Fassung 2.0.0 mit Signals eigener Bibliothek libsignal. Anhänge über AES-256-GCM, auch gespeichert auf dem Gerät. Ein unabhängiges Sicherheitsaudit von BitDM gibt es noch nicht, aber jeder kann im offenen Quellcode nachsehen.</p>
+        <p class="de">Nachrichten laufen über das Signal-Protokoll (PQXDH mit Curve25519 und Kyber-1024, Double Ratchet, AES-256), seit Version 2.0.0 mit Signals eigener Bibliothek libsignal. Anhänge über AES-256-GCM, auch gespeichert auf dem Gerät. Ein unabhängiges Sicherheitsaudit von BitDM gibt es noch nicht, aber jeder kann im offenen Quellcode nachsehen.</p>
         <p class="en">Messages use the Signal protocol (PQXDH with Curve25519 and Kyber-1024, Double Ratchet, AES-256), and since version 2.0.0 Signal's own library, libsignal. Attachments use AES-256-GCM, including when stored on the device. There's no independent security audit of BitDM yet, but the source is open for anyone to check.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Was sieht der Server?</span><span class="en">What can the server see?</span></summary>
-        <p class="de">Keinen Inhalt und keine Namen. Er sieht aber, welche Adresse wann an welche schreibt, die ungefähre Größe und deine IP-Adresse. Tor verbirgt die IP-Adresse, nicht aber, wer an wen schreibt. Ganz am Server vorbei geht nur der Nahbereich über Bluetooth.</p>
-        <p class="en">No content and no names. It does see which address writes to which and when, the rough size and your IP address. Tor hides your IP address but not who writes to whom. Only nearby mode over Bluetooth skips the server entirely.</p>
+        <p class="de">Keinen Inhalt und keine Namen. Er sieht aber, welche ID wann an welche schreibt, die ungefähre Größe und deine IP-Adresse. Tor verbirgt die IP-Adresse, nicht aber, wer an wen schreibt. Ganz am Server vorbei geht nur der Nahbereich über Bluetooth.</p>
+        <p class="en">No content and no names. It does see which ID writes to which and when, the rough size and your IP address. Tor hides your IP address but not who writes to whom. Only nearby mode over Bluetooth skips the server entirely.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Funktioniert BitDM ohne Internet?</span><span class="en">Does BitDM work without internet?</span></summary>
@@ -2320,8 +2320,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </details>
       <details class="faq-item">
         <summary><span class="de">Was passiert, wenn mein Telefon weg ist?</span><span class="en">What happens if I lose my phone?</span></summary>
-        <p class="de">Mit deinen zwölf Wörtern holst du deine Identität auf ein neues Gerät zurück. Hast du kein anderes Gerät mehr, meldest du dort alle alten ab: Das verlorene Telefon bekommt danach nichts mehr und kommt beim Relay nicht wieder hinein. Das kann allerdings auch, wer deine zwölf Wörter kennt. Wurde das Telefon entsperrt mitgenommen oder lagen die Wörter herum, hilft nur eine neue Identität.</p>
-        <p class="en">Your twelve words restore your identity on a new device. If you have no other device left, sign out all the old ones there: the lost phone gets nothing after that and can't get back onto the relay. Anyone who knows your twelve words can do the same, though. If the phone was stolen unlocked or the words were lying around, only a new identity helps.</p>
+        <p class="de">Mit deinen zwölf Wörtern holst du deine Identität auf ein neues Gerät zurück. Hast du kein anderes Gerät mehr, meldest du dort alle alten ab: Das verlorene Telefon bekommt danach nichts mehr und kommt nicht wieder auf den Server. Das kann allerdings auch, wer deine zwölf Wörter kennt. Wurde das Telefon entsperrt mitgenommen oder lagen die Wörter herum, hilft nur eine neue Identität.</p>
+        <p class="en">Your twelve words restore your identity on a new device. If you have no other device left, sign out all the old ones there: the lost phone gets nothing after that and can't get back onto the server. Anyone who knows your twelve words can do the same, though. If the phone was stolen unlocked or the words were lying around, only a new identity helps.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Sieht man meine Chats, wenn ich den Bildschirm teile?</span><span class="en">Can others see my chats when I share my screen?</span></summary>
@@ -2419,11 +2419,11 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     </div>
   </div>
   <p class="foot-note">
-    <span class="de">BitDM hatte noch kein unabhängiges Sicherheitsaudit. Adresse und zwölf Wörter oben sind
+    <span class="de">BitDM hatte noch kein unabhängiges Sicherheitsaudit. Die ID und die zwölf Wörter oben sind
       Beispiele, keine echten Schlüssel. Der Chat ganz oben ist ein Nachbau der
       Android-App mit erfundenen Inhalten; ein Bildschirmfoto bleibt dort wegen des
       Screenshot-Schutzes schwarz.</span>
-    <span class="en">BitDM hasn't had an independent security audit yet. The address and the twelve words above
+    <span class="en">BitDM hasn't had an independent security audit yet. The ID and the twelve words above
       are examples, not real keys. The chat at the very top is a replica of the Android app
       with made-up content; a screenshot there stays black because of the
       screenshot protection.</span>

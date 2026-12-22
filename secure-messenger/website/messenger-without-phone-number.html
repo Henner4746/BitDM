@@ -75,12 +75,12 @@
         {
           "@type": "Question",
           "name": "Is there a messenger that works without a phone number?",
-          "acceptedAnswer": {"@type": "Answer", "text": "Yes, several. Threema and Session give you an ID, SimpleX uses a separate invite link for each contact, and in BitDM your public key is your address. BitDM is free and open source under AGPL-3.0."}
+          "acceptedAnswer": {"@type": "Answer", "text": "Yes, several. Threema and Session give you an ID, SimpleX uses a separate invite link for each contact, and in BitDM your public key is your ID. BitDM is free and open source under AGPL-3.0."}
         },
         {
           "@type": "Question",
           "name": "How do I add someone without a phone number?",
-          "acceptedAnswer": {"@type": "Answer", "text": "In BitDM you scan the other person's QR code or paste their 56-character address. The app doesn't upload anything from your address book."}
+          "acceptedAnswer": {"@type": "Answer", "text": "In BitDM you open the other person's invite link, scan their QR code or paste their 56-character ID. The app doesn't upload anything from your address book."}
         },
         {
           "@type": "Question",
@@ -247,10 +247,10 @@ footer a{color:var(--muted)}
         <span class="en">There's no permanent identifier at all. Each contact gets its own link, and nobody can find you unless you've given them one. But there's also no fixed address you could print on a card.</span>
       </li>
       <li>
-        <span class="way-name de">Der Schlüssel als Adresse (BitDM)</span>
-        <span class="way-name en">The key as the address (BitDM)</span>
-        <span class="de">Beim ersten Start erzeugt BitDM auf deinem Telefon ein Schlüsselpaar. Die 56 Zeichen lange Adresse, die du siehst, ist dessen öffentliche Hälfte plus drei Prüfbytes gegen Tippfehler. Weil die Adresse der Schlüssel <em>ist</em>, schlägt kein Server ihn in einem Verzeichnis nach, und deshalb kann auch keiner deinen Kontakten einen falschen unterschieben.</span>
-        <span class="en">When you first start BitDM, it creates a key pair on your phone. The 56-character address it shows is the public half, plus three check bytes to catch typos. Because the address <em>is</em> the key, there's no directory for a server to look it up in, so no server can give your contacts the wrong one.</span>
+        <span class="way-name de">Der Schlüssel als ID (BitDM)</span>
+        <span class="way-name en">The key as the ID (BitDM)</span>
+        <span class="de">Beim ersten Start erzeugt BitDM auf deinem Telefon ein Schlüsselpaar. Die 56 Zeichen lange ID, die du siehst, ist dessen öffentliche Hälfte plus drei Prüfbytes gegen Tippfehler. Weil die ID der Schlüssel <em>ist</em>, schlägt kein Server ihn in einem Verzeichnis nach, und deshalb kann auch keiner deinen Kontakten einen falschen unterschieben.</span>
+        <span class="en">When you first start BitDM, it creates a key pair on your phone. The 56-character ID it shows is the public half, plus three check bytes to catch typos. Because the ID <em>is</em> the key, there's no directory for a server to look it up in, so no server can give your contacts the wrong one.</span>
       </li>
     </ul>
     <p class="de">Die Tabelle auf der <a href="vs.html">Vergleichsseite</a> stellt Signal, WhatsApp und die drei oben nebeneinander und zeigt, was jeder verlangt und bietet.</p>
@@ -260,16 +260,16 @@ footer a{color:var(--muted)}
   <section>
     <h2><span class="de">Was du dafür aufgibst</span><span class="en">What you give up</span></h2>
     <ul class="de">
-      <li><strong>Keine SMS, die dir das Konto zurückholt.</strong> In BitDM sind zwölf Wörter der einzige Weg zurück; mit ihnen stellst du deine Identität auf einem neuen Gerät wieder her. Verlierst du sie, ist die Adresse weg, und niemand kann sie zurücksetzen. Du kannst die Wörter auch in Teile für Vertrauenspersonen zerlegen; je nach Wahl stellen 2 von 3, 3 von 5 oder 4 von 7 Teilen sie wieder her.</li>
-      <li><strong>Niemand stößt zufällig auf dich.</strong> Weil kein Adressbuch hochgeladen wird, findet dich keiner aus Versehen, gezielt suchen kann dich aber auch keiner. Adressen tauscht ihr per QR-Code oder durch Einfügen aus.</li>
-      <li><strong>Deine Adresse ist eine feste Kennung.</strong> Wer deine BitDM-Adresse hat, kann dir schreiben, solange du sie benutzt. Eine neue Adresse ist eine neue Identität, die du allen Kontakten neu geben musst. SimpleX umgeht das mit Links je Kontakt; bei BitDM ist die Adresse als Schlüssel der Kern des Entwurfs.</li>
+      <li><strong>Keine SMS, die dir das Konto zurückholt.</strong> In BitDM sind zwölf Wörter der einzige Weg zurück; mit ihnen stellst du deine Identität auf einem neuen Gerät wieder her. Verlierst du sie, ist die ID weg, und niemand kann sie zurücksetzen. Du kannst die Wörter auch in Teile für Vertrauenspersonen zerlegen; je nach Wahl stellen 2 von 3, 3 von 5 oder 4 von 7 Teilen sie wieder her.</li>
+      <li><strong>Niemand stößt zufällig auf dich.</strong> Weil kein Adressbuch hochgeladen wird, findet dich keiner aus Versehen, gezielt suchen kann dich aber auch keiner. Ihr tauscht eure IDs per Einladungslink, per QR-Code oder durch Einfügen.</li>
+      <li><strong>Deine ID ist eine feste Kennung.</strong> Wer deine BitDM-ID hat, kann dir schreiben, solange du sie benutzt. Eine neue ID ist eine neue Identität, die du allen Kontakten neu geben musst. SimpleX umgeht das mit Links je Kontakt; bei BitDM ist die ID als Schlüssel der Kern des Entwurfs.</li>
       <li><strong>Namen gibst du selbst.</strong> BitDM kennt keine Namen und zeigt jeden als ID und Muster. Du kannst jedem Kontakt einen Namen geben, den nur du siehst.</li>
       <li><strong>Wer die zwölf Wörter hat, gilt als du.</strong> Mit denselben Wörtern und einem Code von einem vorhandenen Gerät kommt ein weiteres dazu (bis zu fünf). Ein gestohlenes Telefon meldest du ab; kennt der Dieb aber auch die Wörter, kann er dasselbe mit deinen Geräten tun, und dann hilft nur eine neue Identität.</li>
     </ul>
     <ul class="en">
-      <li><strong>No text message to recover your account.</strong> In BitDM, twelve words are the only way back, and they restore your identity on a new device. If you lose them, the address is gone, and there's nobody who could reset it. You can also split the words into parts for people you trust; depending on what you pick, 2 of 3, 3 of 5 or 4 of 7 parts restore them.</li>
-      <li><strong>Nobody stumbles across you.</strong> Since no address book gets uploaded, people can't find you by accident, but they can't look you up on purpose either. You swap addresses by QR code or by pasting them.</li>
-      <li><strong>Your address is a fixed identifier.</strong> Anyone who has your BitDM address can write to you for as long as you use it. A new address means a new identity, which you'd have to hand out to your contacts again. SimpleX gets around this with per-contact links; in BitDM, using the key as the address is the core of the design.</li>
+      <li><strong>No text message to recover your account.</strong> In BitDM, twelve words are the only way back, and they restore your identity on a new device. If you lose them, the ID is gone, and there's nobody who could reset it. You can also split the words into parts for people you trust; depending on what you pick, 2 of 3, 3 of 5 or 4 of 7 parts restore them.</li>
+      <li><strong>Nobody stumbles across you.</strong> Since no address book gets uploaded, people can't find you by accident, but they can't look you up on purpose either. You swap IDs by invite link, by QR code or by pasting them.</li>
+      <li><strong>Your ID is a fixed identifier.</strong> Anyone who has your BitDM ID can write to you for as long as you use it. A new ID means a new identity, which you'd have to hand out to your contacts again. SimpleX gets around this with per-contact links; in BitDM, using the key as the ID is the core of the design.</li>
       <li><strong>You name people yourself.</strong> BitDM knows no names and shows each contact as an ID and a pattern. You can give each one a name that only you see.</li>
       <li><strong>Anyone with the twelve words counts as you.</strong> With the same words and a code from a device you already have, you can add another one (up to five). A stolen phone can be signed out; if the thief knows the words too, they can do the same to your devices, and then only a new identity helps.</li>
     </ul>
@@ -279,17 +279,17 @@ footer a{color:var(--muted)}
     <h2><span class="de">Kurze Antworten</span><span class="en">Short answers</span></h2>
     <dl class="qa de">
       <dt>Gibt es einen Messenger ohne Telefonnummer?</dt>
-      <dd>Ja, mehrere. Threema und Session geben dir eine Kennung, SimpleX nutzt für jeden Kontakt einen eigenen Einladungslink, und bei BitDM ist dein öffentlicher Schlüssel die Adresse. BitDM ist kostenlos und quelloffen unter AGPL-3.0.</dd>
+      <dd>Ja, mehrere. Threema und Session geben dir eine Kennung, SimpleX nutzt für jeden Kontakt einen eigenen Einladungslink, und bei BitDM ist dein öffentlicher Schlüssel die ID. BitDM ist kostenlos und quelloffen unter AGPL-3.0.</dd>
       <dt>Wie füge ich jemanden ohne Telefonnummer hinzu?</dt>
-      <dd>In BitDM scannst du den QR-Code der anderen Person oder fügst ihre 56 Zeichen lange Adresse ein. Die App lädt nichts aus deinem Adressbuch hoch.</dd>
+      <dd>In BitDM öffnest du den Einladungslink der anderen Person, scannst ihren QR-Code oder fügst ihre 56 Zeichen lange ID ein. Die App lädt nichts aus deinem Adressbuch hoch.</dd>
       <dt>Wie bekomme ich mein Konto ohne Telefonnummer zurück?</dt>
       <dd>Es gibt kein Konto, das jemand zurücksetzen müsste. Auf einem neuen Gerät holst du deine Identität mit deinen zwölf Wörtern zurück oder mit den Teilen, die du Vertrauenspersonen gegeben hast. Alte Nachrichten kommen nur aus einer verschlüsselten Sicherung zurück.</dd>
     </dl>
     <dl class="qa en">
       <dt>Is there a messenger that works without a phone number?</dt>
-      <dd>Yes, several. Threema and Session give you an ID, SimpleX uses a separate invite link for each contact, and in BitDM your public key is your address. BitDM is free and open source under AGPL-3.0.</dd>
+      <dd>Yes, several. Threema and Session give you an ID, SimpleX uses a separate invite link for each contact, and in BitDM your public key is your ID. BitDM is free and open source under AGPL-3.0.</dd>
       <dt>How do I add someone without a phone number?</dt>
-      <dd>In BitDM you scan the other person's QR code or paste their 56-character address. The app doesn't upload anything from your address book.</dd>
+      <dd>In BitDM you open the other person's invite link, scan their QR code or paste their 56-character ID. The app doesn't upload anything from your address book.</dd>
       <dt>How do I get my account back without a phone number?</dt>
       <dd>There's no account to reset. On a new device you restore your identity with your 12 words, or with the parts you gave to trusted contacts. Old messages only come back from an encrypted backup.</dd>
     </dl>
