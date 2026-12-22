@@ -288,6 +288,10 @@ class FakeMessengerCore implements MessengerCore {
     final geplant = um != null && um.isAfter(_now);
     final msg = Message(id: _nextId(), chatId: contactId, senderId: _myId, text: text, isMine: true, timestamp: geplant ? um.toUtc() : _now, status: MessageStatus.sending, antwortAuf: antwortAuf, geplantFuer: geplant ? um.toUtc() : null, weitergeleitet: weitergeleitet);
     _msgs.putIfAbsent(contactId, () => []).add(msg);
+    final gruppe = _gruppen[contactId];
+    if (gruppe != null) {
+      _empfaenger['$contactId:${msg.id}'] = {...gruppe.mitglieder}..remove(_me);
+    }
     // Eine geplante bleibt im Entwurfskern einfach liegen — es gibt keinen
     // Nachversand, der sie spaeter schicken koennte.
     if (geplant) return msg;
@@ -489,6 +493,14 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<Set<String>?> empfaengerVon(String gruppe, String messageId) async =>
       _empfaenger['$gruppe:$messageId'];
+
+  /// Fuer Tests: wer die Gruppe noch nicht bestaetigt hat.
+  final gruppenWartende = <String, Map<String, DateTime>>{};
+
+  @override
+  Future<Map<String, Map<String, DateTime>>> getGruppenWartende() async => {
+        for (final e in gruppenWartende.entries) e.key: {...e.value},
+      };
 
   Fernloeschung _fl = const Fernloeschung();
   final _flCtl = StreamController<Fernloeschung>.broadcast();
@@ -1056,9 +1068,79 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<void> verlasseGruppe(String gruppeId) async {
     final g = _g(gruppeId);
-    _setzeGruppe(g.copyWith(aktiv: false, mitglieder: [...g.mitglieder]..remove(_me)),
+    _setzeGruppe(
+        g.copyWith(
+            aktiv: false,
+            verlassen: true,
+            admin: g.admin == _me ? Gruppe.nachfolger(g.mitglieder, _me) : null,
+            mitglieder: [...g.mitglieder]..remove(_me)),
         fehlt: GruppenHinweisArt.verlassen);
     _gruppenCtl.add(gruppeId);
+  }
+
+  @override
+  Future<void> loescheGruppe(String gruppeId) async {
+    if (_g(gruppeId).aktiv) {
+      throw const BearbeitungNichtMoeglichException('erst austreten');
+    }
+    _gruppen.remove(gruppeId);
+    _gruppeSeit.remove(gruppeId);
+    _hinweise.remove(gruppeId);
+    _msgs.remove(gruppeId);
+    _gruppenCtl.add(gruppeId);
+  }
+
+  final _mitgliedsNamen = <String, String>{};
+
+  @override
+  Future<Map<String, String>> getMitgliedsNamen() async => {..._mitgliedsNamen};
+
+  @override
+  Future<void> setzeMitgliedsName(String adresse, String? name) async {
+    final sauber = Spitzname.bereinigt(name);
+    if (sauber == null) {
+      _mitgliedsNamen.remove(adresse);
+    } else {
+      _mitgliedsNamen[adresse] = sauber;
+    }
+  }
+
+  /// Fuer Tests: ein anderer legt eine Gruppe an und nimmt mich auf — oder
+  /// ([g] gibt es schon) aendert sie.
+  void simuliereStand(Gruppe g) {
+    if (_gruppen.containsKey(g.id)) {
+      _setzeGruppe(g.copyWith(aktiv: g.mitglieder.contains(_me)));
+    } else {
+      _gruppen[g.id] = g;
+      _gruppeSeit[g.id] = _now;
+      _msgs[g.id] = [];
+      if (g.admin != _me) {
+        _hinweise[g.id] = [GruppenHinweis.neuBeiMir(g, _me, _now)];
+      }
+    }
+    _gruppenCtl.add(g.id);
+  }
+
+  /// Fuer Tests: Reaktion und Stimme eines anderen.
+  void simuliereReaktion(String chat, String id, String von, String zeichen) {
+    _reaktionen.putIfAbsent(chat, () => {}).putIfAbsent(id, () => {})[von] = zeichen;
+    _verlaufCtl.add(chat);
+  }
+
+  void simuliereStimme(String chat, String id, String von, List<int> auswahl) {
+    _stimmen.putIfAbsent(chat, () => {}).putIfAbsent(id, () => {})[von] = auswahl;
+    _verlaufCtl.add(chat);
+  }
+
+  /// Fuer Tests: eine Nachricht von [von] in einer Gruppe — der Entwurfskern
+  /// antwortet sonst nur in Einzelchats sinnvoll.
+  Message simuliereGruppenpost(String gid, String von, String text) {
+    final m = Message(
+        id: _nextId(), chatId: gid, senderId: von, text: text, isMine: false,
+        timestamp: _now, status: MessageStatus.delivered);
+    _msgs.putIfAbsent(gid, () => []).add(m);
+    _incoming.add(m);
+    return m;
   }
 
   @override

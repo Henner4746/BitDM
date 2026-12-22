@@ -118,11 +118,18 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
   (wie bei Signal). Zustellhaken je Mitglied seit 25.09.2026, Lesehaken in
   Gruppen bewusst nicht. Noch keine Sender Keys: jede Nachricht geht einzeln
   über die Zweiersitzung an jedes Mitglied.
-- **Einladungen nur von Kontakten:** Die Regel in `_nimmGruppenStand` schützt
-  gegen einen *veränderten* Client ohne alte Sitzung. Der vorhandene Test
-  bleibt auch ohne sie grün, weil beim Entfernen eines Kontakts die Sitzung
-  mitgeht — die Regel selbst ist über die Schnittstelle des echten Kerns
-  nicht erreichbar (Kommentar in `gruppen_test.dart`).
+- **Gruppenpost nachfordern (seit 22.12.2026, `core/gruppen_kern.dart`):**
+  Fehlt die Sitzung zu einem Mitglied, schickt die App eine Zustellquittung
+  mit `gruppe`, aber ohne `refs`. Der andere reicht darauf nach, was er an
+  dieses Mitglied schickte und nie bestätigt bekam (höchstens 50 Nachrichten,
+  14 Tage). Fassungen bis 2.2.0 übergehen die leere Quittung, haben damit aber
+  wieder eine Sitzung. Reaktionen und Änderungen werden nicht nachgereicht.
+- **Einladungen nur von Kontakten:** Einen neuen Stand nimmt nur an, wer den
+  Admin als aktiven Kontakt hat (`_nimmGruppenStand`). Seit 22.12.2026
+  bestätigt der Empfänger ihn mit einer Gruppenquittung, die die Kennung des
+  Stands nennt; der Admin sieht, wer fehlt, und schickt den Stand nach dem
+  Annehmen und einmal am Tag wieder. Fassungen bis 2.2.0 gelten als
+  bestätigt, sobald irgendetwas aus der Gruppe von ihnen kommt.
 - **Notizen:** Bearbeiten, Reaktionen und Löschen in den Notizen bleiben auf
   dem Gerät, auf dem sie passieren; nur neue Notizen werden gespiegelt.
 - **Tor:** ab Werk aus und nur mit laufendem Orbot (SOCKS5, Standard
@@ -152,7 +159,9 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
   Ohne die Dateien sind Anhänge nur holbar, solange sie im Zwischenlager
   liegen (14 Tage). Nie enthalten: Schlüssel und Sitzungen. Nicht enthalten:
   Blockierliste, Verteilerlisten, Gruppen-Hinweiszeilen, die Liste der
-  Ausgetretenen. Eine ältere Sicherung bringt ältere Gruppenstände zurück; die
+  Ausgetretenen, Namen für Gruppenmitglieder ohne Kontakt und an wen eine
+  Gruppennachricht ging. Eine ältere Sicherung bringt ältere Gruppenstände
+  zurück; die
   Mitglieder verwerfen Änderungen eines Admins, bis seine Fassung wieder höher
   ist.
 - **Blockieren** wirkt nur auf diesem Gerät und löscht dort den Chat. Einen

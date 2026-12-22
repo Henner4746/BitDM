@@ -388,6 +388,11 @@ abstract class MessengerCore {
   /// geschrieben, oder nicht von hier).
   Future<Set<String>?> empfaengerVon(String gruppe, String messageId);
 
+  /// Wer eine Gruppe, die man selbst verwaltet, noch nicht bestaetigt hat:
+  /// Gruppenkennung → Adresse → seit wann. Entweder ist sein Geraet aus, oder
+  /// er hat einen nicht in den Kontakten; dann nimmt es die Gruppe nicht an.
+  Future<Map<String, Map<String, DateTime>>> getGruppenWartende();
+
   /// Wer aus einer Gruppe SELBST ausgetreten und seitdem nicht wieder
   /// aufgenommen ist: Gruppenkennung → Adressen. Wer entfernt wurde, steht
   /// nicht darin. Nur, was DIESES Geraet mitbekommen hat; nur oertlich.
@@ -408,6 +413,16 @@ abstract class MessengerCore {
 
   /// Austreten. Der Verlauf bleibt lesbar; schreiben geht danach nicht mehr.
   Future<void> verlasseGruppe(String gruppeId);
+
+  /// Loescht eine Gruppe, in der man nicht mehr ist, samt Verlauf und
+  /// Anhaengen — nur auf diesem Geraet. Wirft
+  /// [BearbeitungNichtMoeglichException], solange man noch dabei ist.
+  Future<void> loescheGruppe(String gruppeId);
+
+  /// Wie der Nutzer Gruppenmitglieder nennt, die nicht in seinen Kontakten
+  /// stehen (Adresse → Name). Nur auf diesem Geraet, wie [setzeSpitzname].
+  Future<Map<String, String>> getMitgliedsNamen();
+  Future<void> setzeMitgliedsName(String adresse, String? name);
 
   /// Eine Gruppe ist entstanden oder hat sich geaendert.
   Stream<String> get gruppenGeaendert;

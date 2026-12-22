@@ -37,6 +37,7 @@ import 'core/fern_codewort.dart';
 import 'core/fido/client_pin.dart';
 import 'core/fido/ctap.dart';
 import 'core/fido/stick_zugang.dart';
+import 'core/gruppen_meldung.dart';
 import 'core/kontakt_meldung.dart';
 import 'core/lock/geraete_fach.dart';
 import 'core/lock/hardware_key_factor.dart';
@@ -69,6 +70,7 @@ import 'data.dart' show shortId;
 import 'fassung.dart';
 
 part 'app_state_empfang.dart';
+part 'app_state_gruppen.dart';
 
 /// Was "Kontakt hinzufuegen" wirklich bewirkt hat.
 ///
@@ -1074,6 +1076,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // "Neuer Kontakt" statt der letzten Nachricht (Emulatorlauf).
     gruppen = await core.getGruppen();
     ausgetretene = await core.getAusgetretene();
+    _nimmGruppenExtra(await _holeGruppenExtra());
     await _ladeVorschauen();
     await _ladeUngelesen();
     await _ladeVerteiler();
@@ -1758,6 +1761,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     anhaenge.clear();
     // Wer wann dazukam und ging — aus der Datenbank wie die Verlaeufe.
     gruppenHinweise.clear();
+    gruppenExtra.leere();
     // Entschluesselte Vorschaubilder — Klartext wie die Verlaeufe. Die
     // Klartextdateien raeumt der Kern beim Sperren selbst weg.
     _vergissVorschau();
@@ -2398,22 +2402,29 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     final lauf = ++_kontakteLauf;
     final k = await core.getContacts();
     final g = await core.getGruppen();
+    final x = await _holeGruppenExtra();
     final v = await _holeVorschauen();
     // Auch nicht nach dem Sperren: die Liste ist dann geleert worden, und
     // hier kaeme sie im Klartext zurueck.
     if (lauf != _kontakteLauf) return _kontakteLaden;
     if (gesperrt) return;
     final vorher = kontakte;
+    final gruppenVorher = gruppen;
     kontakte = k;
     gruppen = g;
+    _nimmGruppenExtra(x);
     if (v != null) vorschauen = v;
     _meldeKontakte(vorher);
+    _meldeGruppen(gruppenVorher);
     notifyListeners();
   }
 
   // ═══════════════════════════════════════════════════════════════ Gruppen
 
   List<Gruppe> gruppen = const [];
+
+  /// Wartende und Namen (app_state_gruppen.dart).
+  final GruppenExtra gruppenExtra = GruppenExtra();
 
   Gruppe? gruppeZu(String id) => gruppen.where((g) => g.id == id).firstOrNull;
 
@@ -3573,12 +3584,26 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   ///
   /// Nur auf diesem Geraet (siehe core/spitzname.dart). Nie in Text, der
   /// hinausgeht — Erwaehnungen bleiben bei der Kurz-ID ([erwaehnungVon]).
+  ///
+  /// AUCH FUER GRUPPENMITGLIEDER, DIE KEIN KONTAKT SIND (seit 22.12.2026):
+  /// ihr Name liegt in einer eigenen Liste ([GruppenExtra.namen]).
   String? spitznameVon(String adresse) =>
-      kontakte.where((k) => k.id == adresse).firstOrNull?.displayName;
+      kontakte.where((k) => k.id == adresse).firstOrNull?.displayName ??
+      gruppenExtra.namen[adresse];
 
   /// Setzt den Spitznamen, oder nimmt ihn weg ([name] null oder leer).
+  ///
+  /// Steht fuer die Adresse schon ein Mitgliedsname da, geht der mit: sonst
+  /// kaeme nach "Name loeschen" der alte wieder zum Vorschein.
   Future<void> setzeSpitzname(String adresse, String? name) async {
-    await core.setzeSpitzname(adresse, name);
+    // Ohne Kontakt nur fuer jemanden aus einer Gruppe. Gibt es keine, war es
+    // ein Kontakt, der inzwischen weg ist — dann sagt es der Kern wie bisher.
+    final ausGruppe =
+        !kontakte.any((k) => k.id == adresse) && gruppen.isNotEmpty;
+    if (!ausGruppe) await core.setzeSpitzname(adresse, name);
+    if (ausGruppe || gruppenExtra.namen.containsKey(adresse)) {
+      await core.setzeMitgliedsName(adresse, name);
+    }
     await _ladeKontakteNeu();
   }
 

@@ -20,6 +20,10 @@
 
 part of 'real_messenger_core.dart';
 
+/// Wie oft der Stand an jemanden wiederholt wird, der ihn nie bestaetigt hat.
+/// Ein kleiner Umschlag am Tag; er heilt, was auf dem Weg verlorenging.
+const Duration _standWiederholung = Duration(days: 1);
+
 /// Wie weit zurueck nachgereicht wird — so lange haette auch der Relay einen
 /// Umschlag aufgehoben.
 const Duration _nachreichFrist = Duration(days: 14);
@@ -113,6 +117,91 @@ extension Gruppenkern on RealMessengerCore {
         await _sendeSteuerung(an, Payload.inGruppe(gid, p));
       } catch (_) {
         return;
+      }
+    }
+  }
+
+  /// Die erste graue Zeile einer Gruppe, die gerade bei mir ankam. Nicht fuer
+  /// eine, die mein anderes Geraet angelegt hat.
+  void _merkeNeuBeiMir(Gruppe g) {
+    if (g.admin == myId) return;
+    try {
+      _chats!.speichereGruppenHinweise(g.id,
+          [GruppenHinweis.neuBeiMir(g, myId, DateTime.now().toUtc())]);
+    } on Exception {
+      // Wie in [_merkeAenderung]: eine fehlende Zeile haelt nichts auf.
+    }
+  }
+
+  /// WER RAUS IST, REAGIERT UND STIMMT NICHT MEHR AB. Bis 22.12.2026 ging das
+  /// noch: es stand auf dem eigenen Bildschirm und kam bei niemandem an
+  /// (T08, Fund 8).
+  void _fordereMitglied(String chat) {
+    if (!_istGruppe(chat) || (_chats!.gruppe(chat)?.aktiv ?? false)) return;
+    throw const BearbeitungNichtMoeglichException('nicht mehr Mitglied');
+  }
+
+  // ═════════════════════════════════════ Neue Gruppe, die drueben nicht ankam
+  //
+  // EINE NEUE GRUPPE NIMMT NUR AN, WER DEN VERWALTER ALS KONTAKT HAT
+  // ([_nimmGruppenStand]) — sonst koennte jeder jeden in Gruppen stecken. Bis
+  // 22.12.2026 fiel der Stand dort still weg: der Verwalter sah ihn als
+  // Mitglied, die Haken blieben bei einem, und auch nach dem Annehmen kam
+  // nichts mehr (T08, Fund 3).
+  //
+  // Jetzt bestaetigt der Empfaenger einen neuen Stand mit einer
+  // Gruppenquittung. Fehlt sie, sagt es die Oberflaeche; und nimmt er mich an,
+  // geht der Stand noch einmal hinaus. An der Regel selbst aendert sich nichts.
+
+  /// Der Empfaenger: "ich habe die Gruppe". Fassungen bis 2.2.0 kennen die
+  /// genannte Kennung nicht und uebergehen es.
+  void _bestaetigeStand(String an, String gid, String kennung) {
+    if (an == myId) return;
+    unawaited(_sendeGruppenQuittung(an, gid, kennung));
+  }
+
+  /// Aus [gid] kam etwas von [von]: also hat er die Gruppe.
+  void _gruppeBestaetigt(String gid, String von) {
+    if (_chats!.vergissWartende(gid, von)) _gruppenWechsel.add(gid);
+  }
+
+  /// [an] ist (wieder) ein Kontakt auf beiden Seiten: die Gruppen, die ich
+  /// verwalte und in denen er steht, noch einmal an ihn. Wer sie hat,
+  /// verwirft die Wiederholung an der Fassung.
+  void _schickeGruppenAn(String an) {
+    final chats = _chats;
+    if (chats == null || chats.kontakt(an)?.state != ContactState.active) return;
+    final meine = [
+      for (final g in chats.alleGruppen())
+        if (g.aktiv && g.admin == myId && g.mitglieder.contains(an)) g,
+    ];
+    if (meine.isEmpty || !_gruppeDran('gruppen:$an')) return;
+    for (final g in meine) {
+      _schickeStandAn(g, an);
+      chats.merkeWartende(g.id, [an], DateTime.now().toUtc(), neue: false);
+      // Und was ich inzwischen hineinschrieb. Nachfordern kann er es nicht:
+      // ohne Kontakt war hier auch die Sitzung weg, und aus einem Umschlag,
+      // den er nicht oeffnen konnte, weiss er nicht einmal, welche Gruppe es
+      // war. Kommt es vor dem Stand an, fordert er selbst nach ([_fordereNach]).
+      unawaited(_reicheNachrichtenNach(an, g.id));
+    }
+  }
+
+  /// Beim Verbinden: wer seit einem Tag nichts bestaetigt hat, bekommt den
+  /// Stand noch einmal.
+  void _erinnereWartende() {
+    final chats = _chats;
+    if (chats == null) return;
+    final jetzt = DateTime.now().toUtc();
+    for (final e in chats.wartende().entries) {
+      final g = chats.gruppe(e.key);
+      if (g == null || !g.aktiv || g.admin != myId) continue;
+      for (final w in e.value.entries) {
+        if (!g.mitglieder.contains(w.key)) continue;
+        if (jetzt.difference(w.value.zuletzt) < _standWiederholung) continue;
+        if (chats.kontakt(w.key)?.state != ContactState.active) continue;
+        _schickeStandAn(g, w.key);
+        chats.merkeWartende(g.id, [w.key], jetzt, neue: false);
       }
     }
   }
