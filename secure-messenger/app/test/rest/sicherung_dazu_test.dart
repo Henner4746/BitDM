@@ -107,6 +107,39 @@ void main() {
     expect(e.messageLifetime, const Duration(hours: 1));
   });
 
+  test('ALTE SICHERUNG AUF EINEM GERAET IN GEBRAUCH: sie schaltet nichts zurueck',
+      () {
+    final damals = alt(const AppPreferences(
+        readReceipts: false,
+        tarnverkehr: true,
+        blockScreenshots: false,
+        tippAnzeige: true,
+        messageLifetime: Duration(days: 1)));
+    final e = einstellungenAusSicherung(const AppPreferences(), damals, inGebrauch: true);
+    expect(e.blockScreenshots, isTrue, reason: 'der Schutz ging still wieder aus');
+    expect(e.tippAnzeige, isFalse);
+    expect(e.messageLifetime, isNull,
+        reason: 'neue Nachrichten loeschten sich still wieder von selbst');
+    // Was weniger verraet, kommt trotzdem.
+    expect((e.readReceipts, e.tarnverkehr), (false, true));
+    // Beim Umzug kommt alles.
+    final neu = einstellungenAusSicherung(const AppPreferences(), damals);
+    expect((neu.blockScreenshots, neu.messageLifetime), (false, const Duration(days: 1)));
+  });
+
+  test('in Gebrauch ist ein Geraet erst mit einer eigenen Nachricht', () {
+    final r = ablage()..speichereKontakt(kontakt(_anna, ContactState.active));
+    Message m(String id, {required bool meine}) => Message(
+        id: id, chatId: _anna, senderId: meine ? 'ich' : _anna, text: 'x',
+        timestamp: DateTime.utc(2026, 5, 1), isMine: meine,
+        status: MessageStatus.delivered);
+    expect(schonInGebrauch(r), isFalse);
+    r.speichereEigene(m('m-1', meine: false));
+    expect(schonInGebrauch(r), isFalse);
+    r.speichereEigene(m('m-2', meine: true));
+    expect(schonInGebrauch(r), isTrue);
+  });
+
   test('eine alte Sicherung ohne diese Teile und eine kaputte: nichts passiert', () {
     final neu = ablage();
     for (final inhalt in <Map<String, Object?>>[

@@ -4800,6 +4800,7 @@ class RealMessengerCore implements MessengerCore {
     if (chats == null || entropie == null) {
       throw const NotInitializedException();
     }
+    final inGebrauch = schonInGebrauch(chats);
     final inhalt =
         await Sicherung.entpacke(daten, await Sicherung.schluessel(entropie));
     final neu = chats.spieleSicherungEin(inhalt);
@@ -4843,7 +4844,8 @@ class RealMessengerCore implements MessengerCore {
         // Einer weniger, der Rest gilt trotzdem.
       }
     }
-    await setPreferences(einstellungenAusSicherung(_prefs, inhalt));
+    await setPreferences(
+        einstellungenAusSicherung(_prefs, inhalt, inGebrauch: inGebrauch));
     // Neue Kontakte heissen neue Leuchtfeuer — derselbe Grund wie beim
     // Empfang (`_richteNaheEin` in _nimmUmschlag).
     unawaited(_richteNaheEin());

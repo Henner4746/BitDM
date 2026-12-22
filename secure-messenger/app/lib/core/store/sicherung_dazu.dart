@@ -103,12 +103,25 @@ List<BlockierteAdresse> nochZuBlockieren(
   return aus;
 }
 
+/// Ob auf diesem Geraet schon jemand geschrieben hat. VOR dem Einspielen
+/// fragen: danach liegen die eigenen Nachrichten aus der Sicherung da.
+bool schonInGebrauch(ChatRepository chats) =>
+    chats.db.raw.select('SELECT 1 FROM messages WHERE is_mine = 1 LIMIT 1').isNotEmpty;
+
 /// Die Einstellungen aus der Sicherung, wo hier noch die Vorgabe steht.
 ///
 /// WAS HIER SCHON UMGESTELLT WURDE, BLEIBT — dieselbe Regel wie ueberall beim
 /// Einspielen: was da ist, ist neuer.
+///
+/// [inGebrauch] ([schonInGebrauch]): kein Umzug, sondern eine alte Sicherung
+/// auf demselben Geraet, etwa um einen geloeschten Chat zurueckzuholen. Dass
+/// hier die Vorgabe steht, heisst dann nicht "noch nie angefasst", sondern
+/// womoeglich "wieder zurueckgestellt". Dann kommt nur, was still etwas
+/// verraten wuerde, wenn es fehlte. Sonst schaltete die Datei von damals den
+/// Screenshot-Schutz wieder ab, oder neue Nachrichten loeschten sich wieder
+/// von selbst, auf beiden Seiten.
 AppPreferences einstellungenAusSicherung(
-    AppPreferences hier, Map<String, Object?> inhalt) {
+    AppPreferences hier, Map<String, Object?> inhalt, {bool inGebrauch = false}) {
   final roh = inhalt['einstellungen'];
   if (roh is! Map) return hier;
   const vorgabe = AppPreferences();
@@ -117,14 +130,19 @@ AppPreferences einstellungenAusSicherung(
     return w is T && jetzt == sonst && (taugt == null || taugt(w)) ? w : null;
   }
 
+  final verschwiegen = hier.copyWith(
+    readReceipts: nimm('readReceipts', hier.readReceipts, vorgabe.readReceipts),
+    tarnverkehr: nimm('tarnverkehr', hier.tarnverkehr, vorgabe.tarnverkehr),
+  );
+  if (inGebrauch) return verschwiegen;
+
   bool uhr(int m) => m >= 0 && m < 24 * 60;
   final frist = roh['messageLifetime'];
   // Die Ruhezeit ist EINE Einstellung aus drei Werten.
   final ruhe = !hier.ruheAn &&
       hier.ruheVon == vorgabe.ruheVon &&
       hier.ruheBis == vorgabe.ruheBis;
-  return hier.copyWith(
-    readReceipts: nimm('readReceipts', hier.readReceipts, vorgabe.readReceipts),
+  return verschwiegen.copyWith(
     messageLifetime:
         hier.messageLifetime == null && frist is int && frist > 0 && frist <= 31536000
             ? Duration(seconds: frist)
@@ -137,7 +155,6 @@ AppPreferences einstellungenAusSicherung(
     tippAnzeige: nimm('tippAnzeige', hier.tippAnzeige, vorgabe.tippAnzeige),
     entschluesseln:
         nimm('entschluesseln', hier.entschluesseln, vorgabe.entschluesseln),
-    tarnverkehr: nimm('tarnverkehr', hier.tarnverkehr, vorgabe.tarnverkehr),
     ruheAn: ruhe && roh['ruheAn'] is bool ? roh['ruheAn'] as bool : null,
     ruheVon: ruhe ? nimm('ruheVon', hier.ruheVon, vorgabe.ruheVon, uhr) : null,
     ruheBis: ruhe ? nimm('ruheBis', hier.ruheBis, vorgabe.ruheBis, uhr) : null,
