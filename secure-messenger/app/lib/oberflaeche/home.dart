@@ -133,6 +133,7 @@ part 'home/teilen.dart';
 part 'home/sperre_frage.dart';
 part 'home/hinweis_erlaubnis.dart';
 part 'home/meldung_ziel.dart';
+part 'home/gruppen_mitglied.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key, required this.state, this.einladungen});

@@ -9,7 +9,12 @@ extension _Gruppen on _HomeState {
     final letzte = st.vorschauen[g.id]?.nachricht;
     final marken = [if (g.angeheftet) t('pinnedTag'), if (g.stumm) t('mutedTag')];
     final zeit = _zeilenZeit(g.id);
-    final unterzeile = letzte == null ? (g.aktiv ? t('groupNew') : t('groupLeft')) : auszug(letzte);
+    // Mit dem Absender davor: "Lena: Bis gleich" (gruppen_mitglied.dart).
+    final unterzeile = letzte != null
+        ? auszugMitAbsender(g.id, letzte)
+        : g.aktiv
+            ? t('groupNew')
+            : t(g.verlassen ? 'groupLeft' : 'n_gruppen.duEntfernt');
     // Wie eine Kontaktzeile (contactRow): ein Satz fuer die Vorlesefunktion,
     // mit der Zahl des Ungelesenen. Das InkWell darunter bringt das Antippen
     // und den Langdruck in diesen Knoten.
@@ -32,18 +37,14 @@ extension _Gruppen on _HomeState {
         foregroundDecoration: _offenStreifen(g.id),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
         child: Row(children: [
-          Container(
-            width: 40, height: 40, alignment: Alignment.center,
-            decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
-            child: Text('${g.mitglieder.length}', style: doto(size: 15, weight: FontWeight.w600, color: p.tintInk)),
-          ),
+          gruppenZeichen(g, 40),
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: doto(size: 15, weight: FontWeight.w600, color: g.aktiv ? p.ink : p.dim, spacing: 0.8, height: 1.1)),
               const SizedBox(height: 3),
-              Text(letzte == null ? (g.aktiv ? t('groupNew') : t('groupLeft')) : auszug(letzte),
+              Text(unterzeile,
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(size: 12, color: p.dim)),
             ]),
           ),
@@ -231,7 +232,9 @@ extension _Gruppen on _HomeState {
     final kandidaten = st.aktiveKontakte.where((k) => !st.istNotizen(k.id)).toList();
     await showDialog<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
+      builder: (ctx) => _fragtVorVerwerfen(
+        leer: () => name.text.trim().isEmpty && gewaehlt.isEmpty,
+        child: StatefulBuilder(
         builder: (ctx, neu) => AlertDialog(
           backgroundColor: p.surf,
           title: Text(t('groupCreate'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
@@ -281,7 +284,7 @@ extension _Gruppen on _HomeState {
             ),
           ],
         ),
-      ),
+      )),
     );
     _entsorgeNachDemSchliessen([name]);
   }
@@ -311,6 +314,7 @@ extension _Gruppen on _HomeState {
         // Stand des Admins vor dem Austritt ankommen.
         final ausgetreten = admin ? st.ausgetreteneIn(gid) : const <String>[];
         final voll = g.mitglieder.length >= Gruppe.maxMitglieder;
+        final wartende = st.wartendeIn(gid);
         return SafeArea(
           child: SingleChildScrollView(
             child: Padding(
@@ -325,6 +329,7 @@ extension _Gruppen on _HomeState {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(children: [
+                      Expanded(child: _mitgliedAntippbar(m, Row(children: [
                       Identicon(m, 24, avp, 6),
                       const SizedBox(width: 8),
                       // Mit Spitznamen: der Name, die Kurz-ID darunter.
@@ -335,9 +340,14 @@ extension _Gruppen on _HomeState {
                               maxLines: 1, overflow: TextOverflow.ellipsis,
                               style: mono(size: 12, color: p.ink)),
                           if (!st.istNotizen(m)) ...kurzIdUnterName(m, size: 10),
+                          if (wartende.containsKey(m))
+                            Text(t('n_gruppen.wartet'),
+                                key: ValueKey('gruppe-wartet-$m'),
+                                style: mono(size: 10.5, color: p.muted, height: 1.4)),
                         ]),
                       ),
                       if (m == g.admin) Text(t('groupAdmin'), style: mono(size: 10, color: p.accLight)),
+                      ]))),
                       // EIN KNOPF MIT TEXT UND RUECKFRAGE. Hier stand ein "×",
                       // das ohne Frage sofort entfernte — direkt neben dem
                       // Namen, mit dem man die Zeile eigentlich nur lesen
@@ -351,6 +361,12 @@ extension _Gruppen on _HomeState {
                         ),
                     ]),
                   ),
+                if (wartende.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(t('n_gruppen.wartetErklaerung'),
+                      key: const ValueKey('gruppe-wartet-erklaerung'),
+                      style: mono(size: 11, color: p.dim, height: 1.5)),
+                ],
                 if (ausgetreten.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   label6(t('gruppen_verwaltung.ausgetreten')),
@@ -359,6 +375,7 @@ extension _Gruppen on _HomeState {
                       key: ValueKey('ausgetreten-$a'),
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(children: [
+                        Expanded(child: _mitgliedAntippbar(a, Row(children: [
                         Identicon(a, 24, avp, 6),
                         const SizedBox(width: 8),
                         // Wie bei den Mitgliedern: der Spitzname, die
@@ -371,6 +388,7 @@ extension _Gruppen on _HomeState {
                             ...kurzIdUnterName(a, size: 10),
                           ]),
                         ),
+                        ]))),
                         // Aufnehmen laesst der Kern nur aktive Kontakte — wer
                         // keiner mehr ist, bekommt keinen Knopf, der dann
                         // nichts taete, sondern einen Satz, warum nicht.
@@ -421,6 +439,11 @@ extension _Gruppen on _HomeState {
                   outlineBtn(t('groupLeave'), () async {
                     Navigator.pop(ctx);
                     await _verlasseGruppeNachRueckfrage(gid);
+                  }, accent: false, padding: const EdgeInsets.all(10))
+                else
+                  outlineBtn(t('n_gruppen.loeschen'), () async {
+                    Navigator.pop(ctx);
+                    await _loescheGruppeNachRueckfrage(gid);
                   }, accent: false, padding: const EdgeInsets.all(10)),
               ]),
             ),
@@ -548,13 +571,17 @@ extension _Gruppen on _HomeState {
   /// Bis 22.11.2026 trat ein einziger Fehlgriff im Gruppenblatt sofort aus
   /// (QA-Bericht vom 18.11.2026).
   Future<void> _verlasseGruppeNachRueckfrage(String gid) async {
+    final g = st.gruppeZu(gid);
+    if (g == null) return;
     final ja = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: p.surf,
+        scrollable: true,
         title: Text(t('groupLeaveAsk'),
             style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-        content: Text(t('groupLeaveBody'),
+        content: Text(verlassenText(g),
+            key: const ValueKey('gruppe-verlassen-text'),
             style: mono(size: 12.5, color: p.muted, height: 1.5)),
         actions: [
           TextButton(
@@ -608,7 +635,7 @@ extension _Gruppen on _HomeState {
                 Navigator.pop(ctx);
                 if (gewaehlt.isNotEmpty) await st.fuegeZuGruppeHinzu(gid, gewaehlt.toList());
               },
-              child: Text(t('add')),
+              child: Text(t('n_gruppen.hinzufuegen')),
             ),
           ],
         ),
@@ -618,24 +645,39 @@ extension _Gruppen on _HomeState {
 
   Future<void> _benenneGruppeDialog(String gid) async {
     final name = TextEditingController(text: st.gruppeZu(gid)?.name ?? '');
+    // EIN LEERER NAME WIRD GESAGT. Bis 22.12.2026 schloss sich das Fenster,
+    // und die Gruppe hiess weiter wie vorher — ohne ein Wort.
+    var fehlt = false;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(builder: (ctx, neu) => AlertDialog(
         backgroundColor: p.surf,
+        scrollable: true,
         title: Text(t('groupRename'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-        content: TextField(controller: name, maxLength: Gruppe.maxName, enableIMEPersonalizedLearning: false,
-            style: mono(size: 13, color: p.ink)),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          TextField(controller: name, maxLength: Gruppe.maxName, enableIMEPersonalizedLearning: false,
+              style: mono(size: 13, color: p.ink)),
+          if (fehlt)
+            Semantics(
+              liveRegion: true,
+              child: Text(t('n_gruppen.nameFehlt'), style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
+            ),
+        ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
           TextButton(
             onPressed: () async {
+              if (name.text.trim().isEmpty) {
+                neu(() => fehlt = true);
+                return;
+              }
               Navigator.pop(ctx);
-              if (name.text.trim().isNotEmpty) await st.benenneGruppe(gid, name.text);
+              await st.benenneGruppe(gid, name.text);
             },
             child: Text(t('actSave')),
           ),
         ],
-      ),
+      )),
     );
     _entsorgeNachDemSchliessen([name]);
   }
@@ -674,23 +716,31 @@ extension _Gruppen on _HomeState {
     final g = st.gruppeZu(gid);
     if (g == null) return;
     final haben = await st.zugestelltAn(gid, m.id);
+    // WER DAMALS DABEI WAR, nicht wer es heute ist (AppState.empfaengerVon).
+    final gingAn = await st.empfaengerVon(gid, m);
     if (!mounted) return;
+    final wartende = st.wartendeIn(gid);
     // Nach zwei Wochen hat der Server sie weggeworfen: wer sie bis dahin nicht
     // hat, bekommt sie nicht mehr von selbst ([Message.nichtAngekommen]).
     final zuSpaet = m.nichtAngekommen(DateTime.now());
-    final fehlt = g.mitglieder
-        .any((x) => x != st.meineAdresse && !haben.contains(x));
+    final fehlt = gingAn
+        .any((x) => g.mitglieder.contains(x) && !haben.contains(x));
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Padding(
+        // Bei 19 Empfaengern oder grosser Schrift ist es hoeher als der
+        // Bildschirm.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t('msgInfo'), style: mono(size: 14, weight: FontWeight.w600, color: p.ink)),
             const SizedBox(height: 4),
             Text(t('msgInfoSub'), style: mono(size: 10.5, color: p.dim, height: 1.5)),
             const SizedBox(height: 10),
-            for (final mitglied in g.mitglieder.where((x) => x != st.meineAdresse))
+            if (gingAn.isEmpty)
+              Text(t('n_gruppen.niemand'), style: mono(size: 12, color: p.muted, height: 1.5)),
+            for (final mitglied in gingAn)
               Padding(
                 key: ValueKey('zustellung-$mitglied'),
                 padding: const EdgeInsets.symmetric(vertical: 5),
@@ -703,12 +753,21 @@ extension _Gruppen on _HomeState {
                     ...kurzIdUnterName(mitglied, size: 10),
                     if (zuSpaet && !haben.contains(mitglied))
                       Text(t('relay.nichtDa'),
+                          style: mono(size: 10.5, color: p.muted, height: 1.4))
+                    else if (wartende.containsKey(mitglied) && !haben.contains(mitglied))
+                      Text(t('n_gruppen.wartet'),
                           style: mono(size: 10.5, color: p.muted, height: 1.4)),
                   ])),
                   Text(haben.contains(mitglied) ? '✓✓' : zuSpaet ? '!' : '✓',
                       style: TextStyle(fontSize: 12, color: haben.contains(mitglied) ? p.accLight : p.dim)),
                 ]),
               ),
+            if (!zuSpaet && gingAn.any((x) => wartende.containsKey(x) && !haben.contains(x))) ...[
+              const SizedBox(height: 8),
+              Text(t('n_gruppen.wartetErklaerung'),
+                  key: const ValueKey('zustellung-wartet-erklaerung'),
+                  style: mono(size: 11, color: p.dim, height: 1.5)),
+            ],
             // Nur an die, die sie nicht haben. Kein Anhang: der ginge neu an
             // alle, auch an die, die ihn laengst haben.
             if (zuSpaet && fehlt && m.kind != MessageKind.anhang && _kannSchreiben(gid)) ...[

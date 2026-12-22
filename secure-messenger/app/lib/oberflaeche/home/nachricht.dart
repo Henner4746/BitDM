@@ -27,6 +27,9 @@ extension _Nachricht on _HomeState {
     // Ist die eigene Reaktion eine der weiteren, steht die Auswahl gleich
     // offen — sonst saehe man nicht, was gewaehlt ist.
     var mehr = meine != null && weitereReaktionen.contains(meine);
+    // WER RAUS IST, LIEST NUR NOCH. Reagieren, Antworten, Anheften, Aendern
+    // kaeme bei niemandem mehr an (T08, Fund 8); der Kern weist es auch ab.
+    final mitmachen = _kannSchreiben(cid);
     _zeigeMenue(
       stelle: stelle,
       // Breit genug fuer die sieben Reaktionskreise in einer Reihe.
@@ -68,7 +71,7 @@ extension _Nachricht on _HomeState {
         return StatefulBuilder(builder: (_, neu) => SafeArea(
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const SizedBox(height: 10),
-            if (!m.widerrufen)
+            if (!m.widerrufen && mitmachen)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 // EIN UMBRUCH STATT EINER ZEILE: mit dem "+" sind es sieben
@@ -97,7 +100,7 @@ extension _Nachricht on _HomeState {
                   ),
                 ]),
               ),
-            if (!m.widerrufen && mehr)
+            if (!m.widerrufen && mitmachen && mehr)
               Padding(
                 key: const ValueKey('reaktionen-weitere'),
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
@@ -108,9 +111,9 @@ extension _Nachricht on _HomeState {
             Container(height: 1, color: p.lineSoft),
             if (_istGescheitert(m) && _kannSchreiben(cid))
               eintrag(t('n_verlauf.nochmal'), () => unawaited(st.erneutSenden(cid, m.id))),
-            if (!m.widerrufen)
+            if (!m.widerrufen && mitmachen)
               eintrag(t('reply'), () => _antworteAuf(m)),
-            if (!m.widerrufen)
+            if (!m.widerrufen && mitmachen)
               eintrag(m.angeheftetAm == null ? t('pinMsg') : t('unpinMsg'),
                   () => st.hefteAn(cid, m.id, m.angeheftetAm == null)),
             if (!m.widerrufen)
@@ -118,6 +121,9 @@ extension _Nachricht on _HomeState {
                   () => st.setzeStern(cid, m.id, m.sternAm == null)),
             if (m.isMine && st.gruppeZu(cid) != null)
               eintrag(t('msgInfo'), () => _zeigeZustellung(cid, m)),
+            // Wer das ist, auch ohne Kontakt (gruppen_mitglied.dart).
+            if (!m.isMine && Gruppe.istGruppenId(cid))
+              eintrag(mitgliedOeffnenText(m.senderId), () => mitgliedBlatt(m.senderId)),
             if (!m.widerrufen && m.kind == MessageKind.text)
               eintrag(t('copyMsg'), () {
                 Clipboard.setData(ClipboardData(text: m.text));
@@ -132,7 +138,7 @@ extension _Nachricht on _HomeState {
             if (_weiterleitenAnbieten(cid, m))
               eintrag(t('weiterleiten.aktion'),
                   () => unawaited(_weiterleiten(cid, m))),
-            if (AppState.bearbeitbar(m))
+            if (AppState.bearbeitbar(m) && mitmachen)
               eintrag(t('edit'), () {
                 setState(() {
                   _antwortZiel = null;
@@ -141,7 +147,7 @@ extension _Nachricht on _HomeState {
                 });
                 _fokusInsFeld();
               }),
-            if (AppState.widerrufbar(m))
+            if (AppState.widerrufbar(m) && mitmachen)
               eintrag(t('deleteAll'), () => _bestaetigeWiderruf(cid, m), warnend: true),
             eintrag(AppState.nochGeplant(m) ? t('n_verlauf.geplantWeg') : t('deleteMe'),
                 () => unawaited(_bestaetigeFuerMich(cid, m)), warnend: true),
@@ -441,7 +447,13 @@ extension _Nachricht on _HomeState {
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 3),
                     // Mit Spitznamen: der Name, die Kurz-ID dahinter.
-                    child: absenderZeile(m.senderId),
+                    // Antippen zeigt, wer das ist.
+                    child: GestureDetector(
+                      key: ValueKey('absender-${m.id}'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => mitgliedBlatt(m.senderId),
+                      child: absenderZeile(m.senderId),
+                    ),
                   ),
                 ),
               // WEITERGELEITET: nur der Vermerk. Wer sie urspruenglich schrieb,
@@ -478,9 +490,17 @@ extension _Nachricht on _HomeState {
                           color: p.surf2,
                           borderRadius: BorderRadius.circular(4),
                           border: Border(left: BorderSide(color: p.accent, width: 2))),
-                      child: Text(bezug == null ? t('replyGone') : auszug(bezug),
-                          maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: mono(size: 11, color: p.muted, height: 1.4)),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        // In einer Gruppe auch, WER das gesagt hat.
+                        if (zitatVon(cid, bezug) case final wer?)
+                          Text(wer,
+                              key: ValueKey('zitat-von-${m.id}'),
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: mono(size: 9.5, weight: FontWeight.w600, color: p.accLight, height: 1.4)),
+                        Text(bezug == null ? t('replyGone') : auszug(bezug),
+                            maxLines: 2, overflow: TextOverflow.ellipsis,
+                            style: mono(size: 11, color: p.muted, height: 1.4)),
+                      ]),
                     ),
                   ),
                 ),
@@ -661,21 +681,34 @@ extension _Nachricht on _HomeState {
       zaehler[z] = (zaehler[z] ?? 0) + 1;
     }
     final meine = r[st.meineAdresse];
+    // IN EINER GRUPPE ZEIGT ANTIPPEN, WER ES WAR — die eigene nimmt man dort
+    // im Blatt zurueck. Im Einzelchat gibt es nur zwei, da bleibt es beim
+    // direkten Zuruecknehmen.
+    final gruppe = Gruppe.istGruppenId(cid);
+    VoidCallback? tun(String z) => gruppe
+        ? () => reaktionenBlatt(cid, m)
+        : z == meine
+            ? () => st.reagiere(cid, m.id, null)
+            : null;
     return Padding(
       padding: const EdgeInsets.only(top: 3),
       child: Wrap(spacing: 4, children: [
         for (final e in zaehler.entries)
           Semantics(
-            button: e.key == meine,
-            label: '${e.key} ${e.value}',
+            button: tun(e.key) != null,
+            label: gruppe
+                ? t('n_gruppen.reaktionAnsage')
+                    .replaceFirst('{zeichen}', e.key)
+                    .replaceFirst('{n}', '${e.value}')
+                : '${e.key} ${e.value}',
             // Sonst liest die Vorleseschrift die Reaktion zweimal: einmal
             // aus diesem Etikett, einmal aus dem Text darunter.
             excludeSemantics: true,
             // Das schliesst auch das Antippen darunter aus — die eigene
             // Reaktion zuruecknehmen geht deshalb hier noch einmal.
-            onTap: e.key == meine ? () => st.reagiere(cid, m.id, null) : null,
+            onTap: tun(e.key),
             child: GestureDetector(
-              onTap: e.key == meine ? () => st.reagiere(cid, m.id, null) : null,
+              onTap: tun(e.key),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
