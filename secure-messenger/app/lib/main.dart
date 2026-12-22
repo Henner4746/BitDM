@@ -231,6 +231,7 @@ Future<void> main(List<String> args) async {
           hatPasswort: zustand.faktoren.isNotEmpty,
         );
     zustand.addListener(pruefe);
+    browserNetzHorchen(zustand.netzGemeldet);
     // Nach dem Abgeben laedt sich der Tab selbst neu. Der Browser fragt dabei
     // nicht noch einmal: das hat der andere Tab schon getan (tab_hinweis.dart).
     void ohneRueckfrage() {

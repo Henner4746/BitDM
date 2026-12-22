@@ -184,6 +184,13 @@ Future<void> browserSpeicherBehalten({required bool eingerichtet}) async {
 /// Nur diese eine Tatsache, kein Name und keine Kennung.
 const String _homeHinweisSchluessel = 'bitdm-home-hinweis';
 
+/// Meldet, wenn der Rechner sein Netz verliert (false) oder wieder hat (true).
+void browserNetzHorchen(void Function(bool da) beiWechsel) {
+  web.window
+    ..addEventListener('offline', ((web.Event _) => beiWechsel(false)).toJS)
+    ..addEventListener('online', ((web.Event _) => beiWechsel(true)).toJS);
+}
+
 /// Ob das hier Safari am Mac ist (dort heisst es "Zum Dock hinzufuegen").
 bool browserSafariAmMac() {
   final nav = web.window.navigator;

@@ -1462,6 +1462,27 @@ class AppState extends ChangeNotifier {
     await core.connect();
   }
 
+  /// NUR IM BROWSER: er meldet, dass das Netz weg ([da] false) oder wieder da
+  /// ist (Ereignisse offline/online, main.dart).
+  ///
+  /// Die Leitung selbst merkt es erst, wenn der naechste Rahmen nicht
+  /// durchkommt — bis dahin stand oben minutenlang "Verbunden" (Nachttest vom
+  /// 22.12.2026, 110 Sekunden). Auf dem Weg zurueck wartete der Zeitgeber bis
+  /// zu 45 Sekunden.
+  void netzGemeldet(bool da) {
+    if (!hatIdentitaet || gesperrt) return;
+    if (!da) {
+      // Trennen, nicht nur anzeigen. Das plant auch den naechsten Versuch:
+      // meldet der Browser es faelschlich, geht es damit von selbst weiter.
+      unawaited(core.disconnect());
+      return;
+    }
+    _fehlversuche = 0;
+    if (verbindung != ConnectionState.online && !einstellungen.nurNahbereich) {
+      unawaited(_versucheVerbindung());
+    }
+  }
+
   void _planeWiederverbindung() {
     if (!_leitungGewollt || _wiederverbindung != null) return;
     // Kein Wiederverbinden gegen den Willen des Nutzers. Ohne diese Zeile
