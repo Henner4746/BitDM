@@ -34,15 +34,26 @@ const Map<String, Map<String, String>> texteNSperre = {
         'This cannot be undone. The messages on this device are then gone for good.',
     'n_sperre.reset2Ja': 'Delete for good',
 
-    // Neuer Finger oder neues Gesicht am Geraet.
+    // Neuer Finger oder neues Gesicht am Geraet. Welcher Satz zu welcher
+    // Anmeldeart gehoert, steht in home/zugriff.dart (neuEinrichten).
     'n_sperre.bioUngueltig':
         'Fingerprint or face unlock was changed on this device. So that nobody can add their own finger and get in, BitDM no longer accepts the old access.',
-    'n_sperre.bioAnderer': 'Unlock another way, then set up the fingerprint again.',
+    'n_sperre.bioAnderer':
+        'Use another method or your 12 words, then set up the fingerprint again.',
     'n_sperre.bioWoerter':
         'Open BitDM with your 12 words, then set up the fingerprint again. Your messages are still here.',
     'n_sperre.bioZeile': 'No longer valid. Tap to set it up again.',
     'n_sperre.neu': 'Redo',
     'n_sperre.bioFertig': 'Fingerprint or face unlock works again.',
+
+    // Bildschirmsperre des Geraets zwischendurch ausgeschaltet.
+    'n_sperre.geraetUngueltig':
+        'The screen lock of this device was turned off or reset. Android deletes the access for BitDM when that happens.',
+    'n_sperre.geraetAnderer':
+        'Use another method or your 12 words, then set up the device lock again.',
+    'n_sperre.geraetWoerter':
+        'Open BitDM with your 12 words, then set up the device lock again. Your messages are still here.',
+    'n_sperre.geraetFertig': 'The device lock opens BitDM again.',
 
     // Nach dem Oeffnen: neue Sperre.
     'n_sperre.neuTitel': 'Set up a new lock',
@@ -52,8 +63,11 @@ const Map<String, Map<String, String>> texteNSperre = {
         'BitDM is open. The old lock was damaged and is gone. Until you set up a new one, BitDM opens without asking.',
     'n_sperre.neuNachFinger':
         'BitDM is open. The fingerprint only works again once you set it up anew.',
+    'n_sperre.neuNachGeraet':
+        'BitDM is open. The device lock only works again once you set it up anew.',
     'n_sperre.neuPasswort': 'New app password',
     'n_sperre.neuBio': 'Set up the fingerprint again',
+    'n_sperre.neuGeraet': 'Set up the device lock again',
     'n_sperre.spaeter': 'Later',
     'n_sperre.nachweisWoerter': 'Enter the 12 words',
 
@@ -62,6 +76,8 @@ const Map<String, Map<String, String>> texteNSperre = {
         'Each method opens BitDM on its own. Several do not make the lock stronger, but you still get in if one fails.',
     'n_sperre.nurBio':
         'If a new finger or face is added to this device, this access stops working. Set up a second method as well, best an app password. Otherwise only your 12 words help.',
+    'n_sperre.nurGeraet':
+        'If the screen lock of this device is turned off, this access stops working. Set up a second method as well, best an app password. Otherwise only your 12 words help.',
     'n_sperre.nurStick':
         'If the security key is lost or breaks, only a second method or your 12 words help. Best set up an app password as well.',
 
@@ -163,12 +179,21 @@ const Map<String, Map<String, String>> texteNSperre = {
 
     'n_sperre.bioUngueltig':
         'Fingerabdruck oder Gesicht wurden auf diesem Gerät geändert. Damit niemand seinen eigenen Finger hinterlegen und hineinkommen kann, nimmt BitDM den alten Zugang nicht mehr an.',
-    'n_sperre.bioAnderer': 'Entsperre anders und richte den Fingerabdruck dann neu ein.',
+    'n_sperre.bioAnderer':
+        'Nimm eine andere Methode oder deine 12 Wörter und richte den Fingerabdruck dann neu ein.',
     'n_sperre.bioWoerter':
         'Öffne BitDM mit deinen 12 Wörtern und richte den Fingerabdruck dann neu ein. Deine Nachrichten sind noch da.',
     'n_sperre.bioZeile': 'Gilt nicht mehr. Antippen richtet es neu ein.',
     'n_sperre.neu': 'Neu',
     'n_sperre.bioFertig': 'Fingerabdruck oder Gesicht öffnen BitDM wieder.',
+
+    'n_sperre.geraetUngueltig':
+        'Die Bildschirmsperre dieses Geräts wurde ausgeschaltet oder zurückgesetzt. Dabei löscht Android den Zugang für BitDM.',
+    'n_sperre.geraetAnderer':
+        'Nimm eine andere Methode oder deine 12 Wörter und richte die Gerätesperre dann neu ein.',
+    'n_sperre.geraetWoerter':
+        'Öffne BitDM mit deinen 12 Wörtern und richte die Gerätesperre dann neu ein. Deine Nachrichten sind noch da.',
+    'n_sperre.geraetFertig': 'Die Gerätesperre öffnet BitDM wieder.',
 
     'n_sperre.neuTitel': 'Neue Sperre einrichten',
     'n_sperre.neuNachWoertern':
@@ -177,8 +202,11 @@ const Map<String, Map<String, String>> texteNSperre = {
         'BitDM ist offen. Die alte Sperre war beschädigt und ist weg. Bis du eine neue einrichtest, öffnet BitDM ohne Rückfrage.',
     'n_sperre.neuNachFinger':
         'BitDM ist offen. Der Fingerabdruck geht erst wieder, wenn du ihn neu einrichtest.',
+    'n_sperre.neuNachGeraet':
+        'BitDM ist offen. Die Gerätesperre geht erst wieder, wenn du sie neu einrichtest.',
     'n_sperre.neuPasswort': 'Neues App-Passwort',
     'n_sperre.neuBio': 'Fingerabdruck neu einrichten',
+    'n_sperre.neuGeraet': 'Gerätesperre neu einrichten',
     'n_sperre.spaeter': 'Später',
     'n_sperre.nachweisWoerter': 'Die 12 Wörter eingeben',
 
@@ -186,6 +214,8 @@ const Map<String, Map<String, String>> texteNSperre = {
         'Jede Methode öffnet BitDM allein. Mehrere machen die Sperre nicht stärker, aber du kommst noch hinein, wenn eine ausfällt.',
     'n_sperre.nurBio':
         'Kommt auf diesem Gerät ein neuer Finger oder ein neues Gesicht dazu, gilt dieser Zugang nicht mehr. Richte noch eine zweite Methode ein, am besten ein App-Passwort. Sonst helfen nur deine 12 Wörter.',
+    'n_sperre.nurGeraet':
+        'Wird die Bildschirmsperre dieses Geräts ausgeschaltet, gilt dieser Zugang nicht mehr. Richte noch eine zweite Methode ein, am besten ein App-Passwort. Sonst helfen nur deine 12 Wörter.',
     'n_sperre.nurStick':
         'Geht der Sicherheitsschlüssel verloren oder kaputt, helfen nur eine zweite Methode oder deine 12 Wörter. Richte am besten noch ein App-Passwort ein.',
 

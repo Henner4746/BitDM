@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/crypto/bip39.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/lock/geraete_fach.dart' show AnmeldungFehlgeschlagen;
 import 'package:bitdm/core/lock/key_vault.dart' show UnlockFailedException;
 import 'package:bitdm/core/lock/keystore_factor.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
@@ -26,6 +27,9 @@ import '../support/woerter_probe_hilfe.dart';
 class _Ablage implements SchluesselAblage {
   final Map<String, String> daten = {};
   bool ungueltig = false;
+
+  /// Der Nutzer tippt im Anmeldedialog auf "Abbrechen".
+  bool abbruch = false;
   @override
   Future<String?> lies(String k) async {
     if (ungueltig && daten.containsKey(k)) throw const FachschluesselUngueltig();
@@ -34,6 +38,9 @@ class _Ablage implements SchluesselAblage {
 
   @override
   Future<void> schreibe(String k, String v) async {
+    if (abbruch) {
+      throw const AnmeldungFehlgeschlagen('abgebrochen', abgebrochen: true);
+    }
     ungueltig = false;
     daten[k] = v;
   }
@@ -319,6 +326,79 @@ void main() {
       expect(find.textContaining(textFuer('en', 'n_sperre.bioWoerter')), findsOneWidget);
       expect(st.gesperrt, isTrue);
       expect(anders, findsOneWidget);
+    });
+
+    testWidgets('BILDSCHIRMSPERRE WAR AUS: eigener Grund, und danach laesst '
+        'sie sich neu einrichten', (tester) async {
+      await starte(tester);
+      await tester.runAsync(() => st.fuegeGeraetePinHinzu());
+      await tester.runAsync(() => st.sperreWieder());
+      await warte(tester);
+      ablage.ungueltig = true;
+      await tippe(tester, find.text(textFuer('en', 'unlockDevPin').toUpperCase()));
+      await warte(tester);
+      expect(find.textContaining(textFuer('en', 'n_sperre.geraetUngueltig')), findsOneWidget);
+      expect(find.textContaining(textFuer('en', 'n_sperre.geraetWoerter')), findsOneWidget);
+      expect(find.textContaining(textFuer('en', 'n_sperre.bioUngueltig')), findsNothing);
+
+      await mitWoertern(tester, woerter);
+      await bis(tester, () => neueSperre.evaluate().isNotEmpty);
+      await tester.tap(find.byKey(const ValueKey('neue-sperre-devpin')));
+      final fertig = find.text(textFuer('en', 'n_sperre.geraetFertig'));
+      await bis(tester, () => fertig.evaluate().isNotEmpty);
+      expect(fertig, findsOneWidget);
+      expect(st.ungueltigeFaktoren, isEmpty);
+      await tester.runAsync(() => st.sperreWieder());
+      expect(await tester.runAsync(() => st.entsperreMitGeraetePin()), isTrue);
+    });
+
+    testWidgets('NEBEN DEM PANIK-WORT stehen die Woerter dabei — "entsperre '
+        'anders" allein fuehrte zum Loeschen', (tester) async {
+      await starte(tester);
+      await tester.runAsync(() => st.fuegeBiometrieHinzu());
+      await tester.runAsync(() => st.bestaetigeMitBiometrie());
+      await tester.runAsync(() => st.setzePanikPasswort('rote katze'));
+      await tester.runAsync(() => st.sperreWieder());
+      await warte(tester);
+      ablage.ungueltig = true;
+      await tippe(tester, find.text(textFuer('en', 'unlockBio').toUpperCase()));
+      await warte(tester);
+      expect(find.textContaining(textFuer('en', 'n_sperre.bioAnderer')), findsOneWidget);
+      for (final s in ['en', 'de']) {
+        expect(textFuer(s, 'n_sperre.bioAnderer'), contains('12 '));
+        expect(textFuer(s, 'n_sperre.geraetAnderer'), contains('12 '));
+      }
+    });
+  });
+
+  group('Fingerabdruck neu einrichten, gleich nach den Woertern', () {
+    // OHNE den Finger vorher probiert zu haben: die App weiss dann gar nicht,
+    // ob er ungueltig ist.
+    final fertig = find.text(textFuer('en', 'n_sperre.bioFertig'));
+
+    Future<void> bisZumFinger(WidgetTester tester) async {
+      await starte(tester);
+      await tester.runAsync(() => st.fuegeBiometrieHinzu());
+      await tester.runAsync(() => st.sperreWieder());
+      await warte(tester);
+      await mitWoertern(tester, woerter);
+      await bis(tester, () => neueSperre.evaluate().isNotEmpty);
+    }
+
+    testWidgets('ABGEBROCHEN HEISST NICHT GEKLAPPT', (tester) async {
+      await bisZumFinger(tester);
+      ablage.abbruch = true;
+      await tester.tap(find.byKey(const ValueKey('neue-sperre-bio')));
+      await bis(tester, () => fertig.evaluate().isNotEmpty, runden: 10);
+      expect(neueSperre, findsNothing);
+      expect(fertig, findsNothing);
+    });
+
+    testWidgets('geklappt sagt die App es', (tester) async {
+      await bisZumFinger(tester);
+      await tester.tap(find.byKey(const ValueKey('neue-sperre-bio')));
+      await bis(tester, () => fertig.evaluate().isNotEmpty);
+      expect(fertig, findsOneWidget);
     });
   });
 

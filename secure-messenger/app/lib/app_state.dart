@@ -818,6 +818,12 @@ class AppState extends ChangeNotifier {
       _keystoreFaktor(UnlockFactorKind.biometric),
       ersetzeAlte: true);
 
+  /// Dasselbe fuer die Geraetesperre — nachdem sie am Geraet einmal
+  /// ausgeschaltet war.
+  Future<void> ersetzeGeraetePin() => _fuegeHinzu(
+      _keystoreFaktor(UnlockFactorKind.deviceCredential),
+      ersetzeAlte: true);
+
   /// Nimmt einen Sicherheitsschluessel als Faktor auf.
   ///
   /// Verlangt ZWEI Beruehrungen: einmal, um den Zugang anzulegen, einmal, um

@@ -30,14 +30,21 @@ import 'unlock_factor.dart';
 /// Das passiert mit Absicht, wenn am Telefon ein Finger oder Gesicht
 /// dazukommt (setInvalidatedByBiometricEnrollment in SchluesselfachKanal.kt):
 /// sonst koennte jemand mit dem entsperrten Telefon seinen eigenen Finger
-/// hinterlegen und damit BitDM oeffnen.
+/// hinterlegen und damit BitDM oeffnen. Und es passiert bei BEIDEN
+/// Anmeldearten, wenn jemand die Bildschirmsperre ausschaltet: dann loescht
+/// Android jeden Schluessel, der an ihr haengt.
 ///
 /// EIGENE AUSNAHME statt [UnlockFailedException]. Bis 22.12.2026 ging der
 /// Grund hier verloren, und der Besitzer las "Damit ging es nicht auf" — bei
 /// einem Fach, das nie wieder aufgeht. Der Grund verraet niemandem etwas: er
 /// haengt am Telefon, nicht an einem Geheimnis, das sich durchprobieren liesse.
 class FachschluesselUngueltig implements Exception {
-  const FachschluesselUngueltig();
+  const FachschluesselUngueltig([this.art = UnlockFactorKind.biometric]);
+
+  /// Welche Anmeldeart es trifft. Die Oberflaeche nennt je nachdem einen
+  /// anderen Grund.
+  final UnlockFactorKind art;
+
   @override
   String toString() => 'FachschluesselUngueltig';
 }
@@ -138,7 +145,7 @@ class KeystoreFactor implements UnlockFactor, ErneuerndesOeffnen {
     } on UnlockFailedException {
       rethrow;
     } on FachschluesselUngueltig {
-      rethrow;
+      throw FachschluesselUngueltig(kind);
     } on GeraetKannNicht {
       rethrow;
     } catch (_) {

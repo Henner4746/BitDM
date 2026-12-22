@@ -272,6 +272,26 @@ void main() {
         reason: 'die App sperrte beim ersten Weglegen, und der Empfang endete');
   });
 
+  group('Die Bildschirmsperre des Geraets war zwischendurch aus', () {
+    test('DER GRUND KOMMT DURCH, und nach den Woertern gilt sie wieder',
+        () async {
+      final woerter = await vorbereitet(st.fuegeGeraetePinHinzu);
+      bereich.neuerFinger();
+      await expectLater(
+          st.entsperreMitGeraetePin(),
+          throwsA(isA<FachschluesselUngueltig>().having(
+              (e) => e.art, 'art', UnlockFactorKind.deviceCredential)));
+      expect(st.ungueltigeFaktoren, {UnlockFactorKind.deviceCredential});
+
+      await st.entsperreMitWoertern(woerter);
+      await st.ersetzeGeraetePin();
+      expect(st.ungueltigeFaktoren, isEmpty);
+      expect(st.sichtbareFaktoren, hasLength(1));
+      await st.sperreWieder();
+      expect(await st.entsperreMitGeraetePin(), isTrue);
+    });
+  });
+
   group('Die Fachdatei ist beschaedigt', () {
     test('ES GAB GAR KEINE SPERRE: dann oeffnet die App wie immer', () async {
       // Die Datei gibt es auch ohne Faktor — sie haelt den Empfangstakt. Die
