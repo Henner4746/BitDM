@@ -540,7 +540,13 @@ Ein Rechner mit offenem Fenster hat dieses Problem nicht.
 `bitdm/empfang` (`lib/core/empfang.dart:92`) ist ein
 Android-Vordergrunddienst mit dauerhafter Benachrichtigung
 (`EmpfangsDienst.kt`). Auf Linux gibt es das nicht. Die App empfaengt, solange
-sie offen ist, und sonst nicht.
+sie offen ist, und sonst nicht. Die Wahl "Im Hintergrund empfangen" steht am
+Rechner deshalb seit 22.12.2026 nicht mehr in den Einstellungen.
+
+Mit App-Passwort empfaengt sie verkleinert nur, bis die Sperrfrist um ist: der
+Relay verlangt eine Unterschrift mit dem Identitaetsschluessel, und der ist nach
+dem Sperren nicht mehr im Speicher. Die Frist beginnt am Rechner bei fuenf
+Minuten statt bei "sofort" (`AppState.sperrfristVorgabeAmRechner`).
 
 ### Benachrichtigungen — ja, seit dem Erstnutzer-Paket (Dezember 2026)
 
