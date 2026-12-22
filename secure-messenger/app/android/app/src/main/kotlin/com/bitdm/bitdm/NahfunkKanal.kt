@@ -125,7 +125,7 @@ class NahfunkKanal(private val context: Context) :
 
     /** Ob das hier die Testfassung ist (`flutter run`, debug). */
     private val testfassung: Boolean =
-        (activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
     /**
      * Schreibt ins Systemprotokoll, aber NUR IN DER TESTFASSUNG.
