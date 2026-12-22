@@ -7,8 +7,10 @@
 
 import 'dart:async';
 import 'dart:io' show File, Platform, Process;
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart'
     show kDebugMode, kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/gestures.dart' show GestureBinding, PointerScrollEvent;
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import '../app_state.dart';
@@ -170,6 +172,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Ob in diesem Lauf schon an die Kontrolle erinnert wurde — oder gerade
   /// erst "Spaeter" gesagt (identitaet.dart, [_erinnereAnWoerter]).
   bool _woerterErinnert = false;
+
+  // ── Felder von home/rahmen.dart
+
+  /// Haelt die offene Unterhaltung zusammen, wenn das Fenster ueber die Grenze
+  /// zwischen einer und zwei Spalten gezogen wird ([_unterhaltungsFlaeche]).
+  final _chatSchluessel = GlobalKey(debugLabel: 'Unterhaltung');
+
+  /// Ob beim letzten Bauen zwei Spalten galten; null vor dem ersten Mal.
+  bool? _warenZweiSpalten;
+
+  /// Die Reiterleiste und ihre gemessene Hoehe, fuer [_meldungsRand].
+  final _navSchluessel = GlobalKey(debugLabel: 'Reiterleiste');
+
+  double _navHoehe = 0;
 
   // ── Felder von home/navigation.dart
 
@@ -776,8 +792,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // aufgehen darf. Am Bauen und nicht an jedem Weg: Entsperren, Einrichten
     // und Wiederherstellen enden an vielen Stellen, gebaut wird nach jeder.
     _planeEinladung();
+    _haltBeimSpaltenwechsel();
+    _missNavigation();
 
-    final Widget geruest = Scaffold(
+    final thema = Theme.of(context);
+    final Widget geruest = Theme(
+      // NUR FUER DIE MELDUNGEN AM UNTEREN RAND: sie werden im Scaffold gebaut
+      // und finden ihren Platz ueber das Thema darueber ([_meldungsRand]).
+      data: thema.copyWith(
+          snackBarTheme: thema.snackBarTheme.copyWith(insetPadding: _meldungsRand)),
+      child: Scaffold(
       backgroundColor: p.bg,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
@@ -796,7 +820,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
                       child: buildScreen(),
                     ),
                   ),
-                  if (showNav) buildNav(),
+                  if (showNav) KeyedSubtree(key: _navSchluessel, child: buildNav()),
                 ],
               )),
             if (enroll != null) enrollModal(),
@@ -824,6 +848,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
                   onPressed: showDevJump,
                   child: const Text('≡', style: TextStyle(fontSize: 20, height: 1)),
                 ),
+      ),
     );
 
     // KEIN EINBRENNSCHUTZ IM FENSTER. Er ist fuer ein OLED-Telefon gebaut

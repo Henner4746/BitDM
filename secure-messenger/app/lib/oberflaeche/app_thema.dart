@@ -133,9 +133,16 @@ ThemeData bitThema(Pal p,
       cancelButtonStyle: TextButton.styleFrom(foregroundColor: p.muted),
       confirmButtonStyle: TextButton.styleFrom(foregroundColor: p.accLight),
     ),
+    // SCHWEBEND, damit eine Meldung ueber den Reitern und der Schreibzeile
+    // stehen kann statt darauf. Wie weit darueber, weiss Home
+    // (_meldungsRand in home/rahmen.dart).
     snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
       backgroundColor: p.surf2,
       contentTextStyle: m(12.5, farbe: p.ink),
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10), side: BorderSide(color: p.line)),
     ),
   );
 }

@@ -155,7 +155,7 @@ extension _Navigation on _HomeState {
       'nahHilfe' => nahHilfeScreen(),
       'hilfe' => hilfeScreen(),
       'chats' => chatsScreen(),
-      'chat' => chatScreen(),
+      'chat' => _unterhaltungsFlaeche(),
       'set' => settingsScreen(),
       _ => onboardScreen(),
     };

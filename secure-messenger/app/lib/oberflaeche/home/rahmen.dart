@@ -92,6 +92,9 @@ const _knopfBreiteMax = 320.0;
 /// gequetschtes Nebeneinander liest schlechter als ein klares Nacheinander.
 const _zweiSpaltenAb = 900.0;
 
+/// Breite der linken Spalte: Chatliste und Reiter.
+const _listenbreite = 300.0;
+
 /// Nur diese Bildschirme haben zwei Spalten. Die Einrichtung nicht.
 ///
 /// Anmeldung, Wiederherstellen und die Phrase sind Abfolgen — Schritt fuer
@@ -112,7 +115,7 @@ extension _Rahmen on _HomeState {
       : LayoutBuilder(
           builder: (_, con) => con.maxWidth <= _telefonbreite
               ? kind
-              : Center(
+              : _radInDieSpalte(_fensterspalte, Center(
                   child: Container(
                     width: _fensterspalte,
                     // SEITENLINIEN, KEIN KASTEN. Ohne sie schwebt der Text im
@@ -127,8 +130,26 @@ extension _Rahmen on _HomeState {
                     ),
                     child: kind,
                   ),
-                ),
+                )),
         );
+
+  /// Das Mausrad bewegt die Spalte auch dann, wenn der Zeiger daneben steht.
+  ///
+  /// Die Spalte ist schmaler als das Fenster, und auf den leeren Raendern tat
+  /// das Rad nichts. Dort gibt es nichts anderes zu bewegen; die Drehung geht
+  /// deshalb an die Stelle in der Mitte, auf gleicher Hoehe.
+  Widget _radInDieSpalte(double breite, Widget kind) => LayoutBuilder(
+        builder: (_, con) => Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerSignal: (e) {
+            final zurMitte = con.maxWidth / 2 - e.localPosition.dx;
+            if (e is! PointerScrollEvent || zurMitte.abs() <= breite / 2) return;
+            GestureBinding.instance.handlePointerEvent(
+                e.copyWith(position: e.position + Offset(zurMitte, 0)));
+          },
+          child: kind,
+        ),
+      );
 
   // ── Abfolgen im Fenster ─────────────────────────────────────────────────
   //
@@ -215,10 +236,10 @@ extension _Rahmen on _HomeState {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            width: 300,
+            width: _listenbreite,
             child: Column(children: [
               Expanded(child: chatsScreen()),
-              buildNav(),
+              KeyedSubtree(key: _navSchluessel, child: buildNav()),
             ]),
           ),
           Container(width: 1, color: p.lineSoft),
@@ -232,19 +253,101 @@ extension _Rahmen on _HomeState {
   /// ausgewaehlt" — links steht sie ja schon.
   Widget _rechteSpalte() {
     final inhalt = switch (screen) {
-      'chat' => chatScreen(),
+      'chat' => _unterhaltungsFlaeche(),
       'id' => idScreen(),
       'set' => settingsScreen(),
       _ => _nichtsGewaehlt(),
     };
     // Auch rechts nicht unbegrenzt: eine Textzeile ueber 1200 Pixel liest
     // niemand, und die Einstellungen sind fuer eine Spalte entworfen.
-    return Center(
+    return _radInDieSpalte(720, Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: inhalt,
       ),
-    );
+    ));
+  }
+
+  /// Die offene Unterhaltung, in beiden Anordnungen DASSELBE Stueck Baum.
+  ///
+  /// OHNE DEN SCHLUESSEL FING SIE VON VORN AN: beim Ziehen ueber 900 Pixel
+  /// wechselt das ganze Geruest, Flutter warf die Unterhaltung weg und baute
+  /// sie neu. Danach stand man bei der aeltesten Nachricht, und der Fokus war
+  /// aus dem Eingabefeld. Mit ihm zieht sie samt Bildlauf und Fokus um.
+  ///
+  /// NUR HIER und nicht an der Chatliste: die liegt am Telefon in einem
+  /// AnimatedSwitcher, der sie beim schnellen Hin und Her zweimal zugleich
+  /// zeigt, und zwei Teile mit demselben Schluessel gibt es nicht.
+  Widget _unterhaltungsFlaeche() =>
+      KeyedSubtree(key: _chatSchluessel, child: chatScreen());
+
+  /// Wer unten stand, steht nach dem Spaltenwechsel wieder unten.
+  ///
+  /// Der Bildlauf behaelt seine Pixel, die Zeilen brechen in der anderen Breite
+  /// aber anders um. Wer weiter oben liest, bleibt, wo er ist.
+  void _haltBeimSpaltenwechsel() {
+    final jetzt = _zweiSpalten;
+    final vorher = _warenZweiSpalten;
+    _warenZweiSpalten = jetzt;
+    if (vorher == null || vorher == jetzt || !_chatScroll.hasClients) return;
+    final lage = _chatScroll.position;
+    // Derselbe Spielraum wie in [_haltUnten].
+    if (!lage.hasContentDimensions || lage.maxScrollExtent - lage.pixels > 140) return;
+    _springAnsEnde();
+  }
+
+  /// Ans Ende der Unterhaltung, notfalls in mehreren Schritten: die Liste baut
+  /// nur, was man sieht, und SCHAETZT ihre Laenge. Erst am vermeintlichen Ende
+  /// zeigt sich, wie weit es noch ist.
+  void _springAnsEnde([int versuche = 5]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_chatScroll.hasClients) return;
+      final lage = _chatScroll.position;
+      if (lage.maxScrollExtent - lage.pixels < 1) return;
+      lage.jumpTo(lage.maxScrollExtent);
+      if (versuche > 1) _springAnsEnde(versuche - 1);
+    });
+  }
+
+  // ── Meldungen am unteren Rand ───────────────────────────────────────────
+
+  /// Breiter wird eine Meldung nicht, auch wenn das Fenster es ist.
+  static const _meldungMax = 560.0;
+
+  /// Wo eine Meldung ("Kopiert", "Sicherung gespeichert") steht: UEBER der
+  /// Reiterleiste und ueber der Schreibzeile, am Rechner in der rechten Spalte.
+  ///
+  /// Bis 2.2.0 lag sie ueber der ganzen Breite am unteren Rand. Die Reiter
+  /// stehen im Inhalt und nicht als `bottomNavigationBar`, Flutter wusste also
+  /// nichts von ihnen: zwei bis vier Sekunden lang ging jeder Tipp auf "Chats"
+  /// oder "Senden" in die Meldung.
+  EdgeInsets get _meldungsRand {
+    final mq = MediaQuery.of(context);
+    // Vom Systemrand rueckt das Scaffold die Meldung schon selbst ab — bei
+    // offener Tastatur gibt es ihn nicht (genau wie dort).
+    final system = mq.viewInsets.bottom > 0 ? 0.0 : mq.viewPadding.bottom;
+    final links = _amSchreibtisch ? _listenbreite + 1 : 0.0;
+    final seite = math.max(15.0, (mq.size.width - links - _meldungMax) / 2);
+    final double boden;
+    if (screen == 'chat') {
+      boden = Masse.eingabeHoehe + 23;
+    } else if (!_amSchreibtisch && reiter.contains(screen)) {
+      boden = math.max(0.0, _navHoehe - system);
+    } else {
+      boden = 0;
+    }
+    return EdgeInsets.fromLTRB(links + seite, 5, seite, boden + 10);
+  }
+
+  /// Misst die Reiterleiste nach dem Bild. Gemessen und nicht gerechnet: ihre
+  /// Hoehe haengt an der Schriftgroesse und an der Systemleiste darunter.
+  void _missNavigation() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final hoehe = _navSchluessel.currentContext?.size?.height;
+      if (hoehe == null || hoehe == _navHoehe) return;
+      setState(() => _navHoehe = hoehe);
+    });
   }
 
   /// "Noch keine Chats" nur, wenn es keine gibt. Bis 21.12.2026 stand der

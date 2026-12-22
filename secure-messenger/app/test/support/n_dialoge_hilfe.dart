@@ -6,7 +6,6 @@ import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/main.dart';
-import 'package:bitdm/oberflaeche/app_thema.dart';
 import 'package:bitdm/themen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -82,6 +81,9 @@ Future<AppState> starteApp(WidgetTester tester,
   });
   await tester.pumpWidget(BitApp(state: st));
   await warte(tester);
+  // Der Entwurfskern verbindet sich erst nach 0,9 s — sonst steht sein Wecker
+  // am Ende eines kurzen Tests noch aus.
+  await tester.pump(const Duration(seconds: 1));
   return st;
 }
 
@@ -91,6 +93,11 @@ Finder textMit(String teil) => find.byWidgetPredicate((w) =>
 
 /// Die zwei Demo-Kontakte: der erste hat zwei Nachrichten, der zweite keine.
 const demoEins = '2L-X', demoZwei = '-VQD';
+
+/// Die ganze Adresse eines Demo-Kontakts zu seinem Ende ([demoEins], [demoZwei]).
+String demoId(AppState st, String ende) => st.aktiveKontakte
+    .firstWhere((k) => AppState.erwaehnungVon(k.id).endsWith(ende))
+    .id;
 
 Future<void> oeffneDemoChat(WidgetTester tester, [String teil = demoEins]) async {
   await tester.tap(textMit(teil).first, warnIfMissed: false);
