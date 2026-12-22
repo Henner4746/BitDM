@@ -109,7 +109,7 @@ void main() {
     expect(find.byKey(const ValueKey('so-funktioniert-es')), findsNothing);
   });
 
-  testWidgets('KONTAKT HINZUFUEGEN UND FREUND EINLADEN VERLASSEN DIE LISTE',
+  testWidgets('KONTAKT HINZUFUEGEN FUEHRT DORTHIN, FREUND EINLADEN LAEDT EIN',
       (tester) async {
     await zurListe(tester);
     await tester.ensureVisible(textEgalWie('Add a contact'));
@@ -123,9 +123,19 @@ void main() {
     await warte(tester);
     await tester.ensureVisible(textEgalWie('Invite a friend'));
     await tester.pump(const Duration(milliseconds: 300));
+    // Der Teilen-Dialog geht gleich auf. Vorher landete man auf "Meine ID"
+    // und musste denselben Knopf dort noch einmal suchen.
+    final geteilt = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), (c) async {
+      if (c.method == 'teile') geteilt.add((c.arguments as Map)['text'] as String);
+      return true;
+    });
     await tester.tap(textEgalWie('Invite a friend'));
     await warte(tester);
-    expect(find.byKey(const ValueKey('erste-schritte')), findsNothing);
+    expect(geteilt, hasLength(1));
+    expect(geteilt.single, contains('https://bitdm.net/add#'));
+    expect(find.byKey(const ValueKey('erste-schritte')), findsOneWidget);
   });
 
   // Zweiertest der Web-Fassung am 21.12.2026: links ein Chat mit einer

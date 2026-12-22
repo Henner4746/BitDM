@@ -354,7 +354,9 @@ extension _Chatliste on _HomeState {
       setState(() { screen = 'add'; addCtl.clear(); reqErgebnis = null; });
 
   /// Die Karte in der leeren Chatliste: drei Schritte und drei Knoepfe.
-  /// "Freund einladen" fuehrt auf "Meine ID", dort sitzt das Einladen.
+  /// "Freund einladen" laedt gleich ein ([freundEinladen]). Bis 22.12.2026
+  /// fuehrte es nur auf "Meine ID", und dort musste man denselben Knopf noch
+  /// einmal suchen.
   Widget _ersteSchritte() => Padding(
         key: const ValueKey('erste-schritte'),
         padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
@@ -371,7 +373,7 @@ extension _Chatliste on _HomeState {
             _schritt(1, t('leere_chatliste.schritt1_titel'), t('leere_chatliste.schritt1_text')),
             _schritt(2, t('leere_chatliste.schritt2_titel'), t('leere_chatliste.schritt2_text')),
             _schritt(3, t('leere_chatliste.schritt3_titel'), t('leere_chatliste.schritt3_text')),
-            outlineBtn(t('leere_chatliste.einladen'), () => go('id')),
+            outlineBtn(t('leere_chatliste.einladen'), freundEinladen),
             const SizedBox(height: 8),
             outlineBtn(t('leere_chatliste.hinzufuegen'), _zumHinzufuegen, accent: false),
             const SizedBox(height: 8),
