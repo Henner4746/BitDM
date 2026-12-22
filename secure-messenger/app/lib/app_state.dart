@@ -198,6 +198,9 @@ class AppState extends ChangeNotifier {
     return c is RealMessengerCore ? c.relayAbsage : null;
   }
 
+  /// Woran "Nicht angekommen" gemessen wird ([RealMessengerCore.relayStand]).
+  DateTime get relayStand => _echt?.relayStand ?? DateTime.now();
+
   /// Wann die App es von selbst wieder versucht; null, wenn gleich oder gar
   /// nicht. Nur fuer die Anzeige.
   DateTime? get naechsterVersuch => _naechsterVersuch;

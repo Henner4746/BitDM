@@ -932,7 +932,11 @@ class RealMessengerCore implements MessengerCore {
     _signalRepo = signalRepo;
     _store = store;
     _chats = ChatRepository(db, signalRepo);
-    _pruefeEigeneFunkstille(db);
+    final zuletzt = int.tryParse(db.meta('relay_zuletzt_online') ?? '');
+    abgeholtBis = zuletzt == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(zuletzt, isUtc: true);
+    _pruefeEigeneFunkstille();
 
     // DIE GERAETEKENNUNG, SOWEIT SIE SCHON FESTSTEHT.
     //
@@ -1188,19 +1192,69 @@ class RealMessengerCore implements MessengerCore {
 
   void _setzeVerbindung(ConnectionState s) {
     if (_conn == s) return;
-    if (_conn == ConnectionState.online || s == ConnectionState.online) {
-      _merkeZuletztOnline();
-    }
+    if (_conn == ConnectionState.online) _holtNichtMehrAb();
+    if (s == ConnectionState.online) _holtAb();
     _conn = s;
     if (!_connCtl.isClosed) _connCtl.add(s);
   }
 
-  /// Wann dieses Geraet zuletzt mit dem Relay sprach — gebraucht von
-  /// [_pruefeEigeneFunkstille], sonst von niemandem.
-  void _merkeZuletztOnline() {
+  /// WORAN "NICHT ANGEKOMMEN" GEMESSEN WIRD ([Message.nichtAngekommen]): bis
+  /// zu diesem Zeitpunkt hat dieses Geraet alles, was beim Relay fuer es lag,
+  /// also auch jede Quittung.
+  ///
+  /// NICHT EINFACH DIE UHR. Wer drei Tage ohne Netz war, saehe sonst an einer
+  /// laengst zugestellten Nachricht "Nicht angekommen", bis ihre Quittung
+  /// geholt ist — ohne Netz also dauerhaft.
+  DateTime get relayStand {
+    final bis = abgeholtBis;
+    if (bis == null) return DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    final jetzt = DateTime.now().toUtc();
+    // LAG DER VERMERK LAENGER ZURUECK ALS ZWEI TAKTE, hat der Rechner
+    // geschlafen: die Verbindung gilt hier noch als offen, ist es aber nicht.
+    return _abgeholt && jetzt.difference(bis) < abholTakt * 2 ? jetzt : bis;
+  }
+
+  /// Sichtbar NUR FUER TESTS, die sonst zwei Wochen warten muessten.
+  @visibleForTesting
+  DateTime? abgeholtBis;
+  bool _abgeholt = false;
+  Timer? _abholWecker;
+
+  /// So lange nach dem Verbinden gilt der Rueckstand als abgeholt. Kurz, weil
+  /// ein Telefon oft nur fuer ein paar Sekunden nachsieht.
+  @visibleForTesting
+  Duration abholFrist = const Duration(seconds: 5);
+  static const Duration abholTakt = Duration(hours: 1);
+
+  void _holtAb() {
+    _pruefeEigeneFunkstille();
+    // Beim allerersten Mal gibt es nichts, was verpasst sein koennte.
+    if (abgeholtBis == null) _merkeAbgeholt(DateTime.now().toUtc());
+    _abholWecker?.cancel();
+    _abholWecker = Timer(abholFrist, () {
+      _abgeholt = true;
+      _merkeAbgeholt(DateTime.now().toUtc());
+      _abholWecker =
+          Timer.periodic(abholTakt, (_) => _merkeAbgeholt(relayStand));
+      // Wer die Unterhaltung schon offen hat, soll es jetzt sehen.
+      for (final chat in _chats?.chatsMitRelayZeit(
+              vor: abgeholtBis!.subtract(Message.relayHebtAuf)) ??
+          const <String>[]) {
+        _verlaufWechsel.add(chat);
+      }
+    });
+  }
+
+  void _holtNichtMehrAb() {
+    _abholWecker?.cancel();
+    _merkeAbgeholt(relayStand);
+    _abgeholt = false;
+  }
+
+  void _merkeAbgeholt(DateTime bis) {
+    abgeholtBis = bis;
     try {
-      _setzeMeta('relay_zuletzt_online',
-          '${DateTime.now().toUtc().millisecondsSinceEpoch}');
+      _setzeMeta('relay_zuletzt_online', '${bis.millisecondsSinceEpoch}');
     } catch (_) {
       // Ein Vermerk weniger; daran darf keine Verbindung scheitern.
     }
@@ -1212,14 +1266,16 @@ class RealMessengerCore implements MessengerCore {
   /// "gesendet", statt "nicht angekommen" zu behaupten
   /// ([Message.nichtAngekommen]).
   ///
-  /// BEIM OEFFNEN UND NICHT BEIM VERBINDEN: da ist noch kein Verlauf geladen.
-  void _pruefeEigeneFunkstille(EncryptedDatabase db) {
-    final ms = int.tryParse(db.meta('relay_zuletzt_online') ?? '');
-    if (ms == null) return;
-    final zuletzt = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
-    if (DateTime.now().toUtc().difference(zuletzt) > Message.relayHebtAuf) {
-      _chats?.vergissRelayZeiten();
-    }
+  /// BEIM OEFFNEN UND BEI JEDEM VERBINDEN: ein Rechner, der drei Wochen
+  /// schlaeft, macht die App nie zu.
+  void _pruefeEigeneFunkstille() {
+    final bis = abgeholtBis;
+    final chats = _chats;
+    if (bis == null || chats == null) return;
+    if (DateTime.now().toUtc().difference(bis) < const Duration(days: 14)) return;
+    final betroffen = chats.chatsMitRelayZeit();
+    chats.vergissRelayZeiten();
+    betroffen.forEach(_verlaufWechsel.add);
   }
 
   @override
@@ -7048,6 +7104,7 @@ class RealMessengerCore implements MessengerCore {
 
     _hatIdentitaet = false;
     _setzeVerbindung(ConnectionState.disconnected);
+    abgeholtBis = null;
   }
 
   /// Hinterlegt beim Relay, wohin angestossen werden soll.
@@ -7116,6 +7173,7 @@ class RealMessengerCore implements MessengerCore {
   @override
   Future<void> dispose() async {
     _geraeuschTakt?.cancel();
+    _abholWecker?.cancel();
     _beitrittsTimer?.cancel();
     _hinzufuegeTakt?.cancel();
     await _geraeteCtl.close();

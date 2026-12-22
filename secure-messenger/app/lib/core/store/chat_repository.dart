@@ -755,6 +755,18 @@ class ChatRepository {
         ]));
   }
 
+  /// In welchen Unterhaltungen eine eigene Nachricht auf "gesendet" steht, die
+  /// (vor [vor]) beim Relay ankam. Fuer die Anzeige, die sich danach aendert.
+  List<String> chatsMitRelayZeit({DateTime? vor}) => [
+        for (final r in db.raw.select(
+            'SELECT DISTINCT chat_id FROM messages WHERE schon_beim_relay > 1 '
+            'AND schon_beim_relay < ? AND status = ?', [
+          (vor ?? DateTime.utc(9999)).millisecondsSinceEpoch,
+          MessageStatus.sent.index
+        ]))
+          r['chat_id'] as String
+      ];
+
   /// Macht aus jedem Zeitpunkt wieder den blossen Vermerk (1): sie WAREN beim
   /// Relay, aber ob sie ankamen, laesst sich nicht mehr sagen
   /// (RealMessengerCore `_pruefeEigeneFunkstille`).

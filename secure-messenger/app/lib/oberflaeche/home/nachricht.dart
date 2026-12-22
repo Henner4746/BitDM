@@ -357,7 +357,7 @@ extension _Nachricht on _HomeState {
     final time = zeitVon(m.timestamp);
     // In einer Gruppe steht es je Mitglied hinter den Haken (_zeigeZustellung).
     final nichtDa =
-        !Gruppe.istGruppenId(cid) && m.nichtAngekommen(DateTime.now());
+        !Gruppe.istGruppenId(cid) && m.nichtAngekommen(st.relayStand);
     // Sprachnachrichten gibt es in Fassung 1 noch nicht — der Entwurf zeigte
     // sie, der Kern kennt nur Text. Lieber nichts anzeigen, als etwas
     // vorzutaeuschen — die Darstellung dafuer steht in der Versionsgeschichte
