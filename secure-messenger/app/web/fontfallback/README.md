@@ -38,8 +38,9 @@ kann, zusammen 22 MB.
 wählt die Datei, die die meisten fehlenden Zeichen abdeckt, nicht die, die man
 erwartet: Griechisch mit Vietnamesisch holte beim Test ein Stück Noto Sans SC,
 Japanisch zwei Stücke Noto Sans HK. Fehlt eine Datei, bleibt ein Kästchen
-stehen, und die Engine fragt bei jedem neuen Layout erneut (im offenen Chat
-alle zwei Sekunden, so am 16.10.2026 passiert).
+stehen. Antwortet der Server dabei mit 404, fragt die Engine sofort wieder,
+etwa dreimal je Sekunde. Darum liefert nginx dann die `index.html`: daran gibt
+sie nach einem Versuch auf (`deploy/webapp/README.md`).
 
 ## Die eigenen Zeichen der App kommen nicht von hier
 
