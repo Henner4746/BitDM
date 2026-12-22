@@ -68,6 +68,11 @@ starte das Skript noch einmal.
 **Neue Fassung:** BitDM beenden, `~/bitdm` loeschen und neu entpacken. Deine
 Nachrichten liegen woanders, in `~/.local/share/com.bitdm.bitdm/`.
 
+**Ausnahme:** Hast du BitDM 2.2.0 oder aelter nach `~/.local/share/bitdm`
+entpackt, liegen deine Nachrichten in genau diesem Ordner (du erkennst es an der
+Datei `bitdm.db`). Dann nichts loeschen, sondern die neue Fassung darueber
+entpacken.
+
 **Ganz entfernen:** erst in BitDM unter Einstellungen „Panik-Modus“ (das raeumt
 auch den Schluesselbund auf), dann den Menueeintrag austragen und
 `~/bitdm` und `~/.local/share/com.bitdm.bitdm` loeschen.
@@ -437,7 +442,11 @@ Wohin die Daten kommen: `~/.local/share/com.bitdm.bitdm/`. Das ist
 `$XDG_DATA_HOME` plus der GTK-Anwendungskennung, die `path_provider_linux`
 2.2.2 zur Laufzeit ueber `g_application_get_application_id` aus
 `libgio-2.0.so.0` liest (`lib/src/get_application_id_real.dart`). Dort liegt
-die verschluesselte Datenbank.
+die verschluesselte Datenbank. Gibt es den Ordner noch nicht, nimmt
+`path_provider_linux` allerdings `~/.local/share/bitdm`, falls der da ist — also
+den Programmordner von jemandem, der dorthin entpackt hat. Deshalb legt der
+Runner den richtigen Ordner an, bevor Dart fragt, ausser im anderen liegen schon
+Daten (`linux/runner/datenordner.cc`).
 
 **Menueeintrag und Symbol** liegen in `app/linux/paket/` und kommen beim Bauen ins
 Bundle: `com.bitdm.bitdm.desktop` (mit `Exec=bitdm %u`, also so, wie eine
