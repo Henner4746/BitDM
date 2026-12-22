@@ -1897,13 +1897,14 @@ class AppState extends ChangeNotifier {
       final fehlerVorher = letzterFehler;
       try {
         letzterFehler = null;
-        await senden(m, text);
-        // [senden] faengt "zu lang" selbst und merkt es sich nur.
-        if (letzterFehler == 'zuLang') {
-          fehlgeschlagen++;
-        } else {
+        // [senden] faengt selbst und merkt sich den Grund. "Zu lang" bleibt
+        // stehen: das gilt fuer alle auf der Liste.
+        if (await senden(m, text)) {
           gesendet++;
           letzterFehler = fehlerVorher;
+        } else {
+          fehlgeschlagen++;
+          if (letzterFehler != 'zuLang') letzterFehler = fehlerVorher;
         }
       } catch (e) {
         fehlgeschlagen++;
@@ -3522,10 +3523,18 @@ class AppState extends ChangeNotifier {
     return 'anhangFehler';
   }
 
-  Future<void> senden(String id, String text,
+  /// Schreibt [text] in die Unterhaltung [id]. false heisst: sie steht NICHT
+  /// im Verlauf, und der Grund steht in [letzterFehler].
+  ///
+  /// JEDER FEHLER, NICHT NUR "ZU LANG" (22.12.2026). Alles andere flog
+  /// unbeobachtet weg — die Oberflaeche hatte das Eingabefeld da schon
+  /// geleert, und der Text war ohne ein Wort verloren. Gesehen mit zwei
+  /// Fenstern auf derselben Datenbank (StaleStateException); ein voller
+  /// Datentraeger saehe genauso aus.
+  Future<bool> senden(String id, String text,
       {String? antwortAuf, DateTime? um, bool geheim = false}) async {
     final sauber = text.trim();
-    if (sauber.isEmpty) return;
+    if (sauber.isEmpty) return true;
     try {
       final m =
           await core.sendMessage(id, sauber, antwortAuf: antwortAuf, um: um, geheim: geheim);
@@ -3542,9 +3551,16 @@ class AppState extends ChangeNotifier {
       // Annahme ueberfluessig.
       _haengeEigeneAn(id, m);
       notifyListeners();
+      return true;
     } on MessageTooLargeException {
       letzterFehler = 'zuLang';
       notifyListeners();
+      return false;
+    } catch (e) {
+      _merkeTechnisch(e);
+      letzterFehler = 'nichtGespeichert';
+      notifyListeners();
+      return false;
     }
   }
 

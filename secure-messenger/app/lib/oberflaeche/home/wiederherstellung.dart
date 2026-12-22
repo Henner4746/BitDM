@@ -120,8 +120,8 @@ extension _Wiederherstellung on _HomeState {
     // nicht an die eigenen Zweitgeraete gespiegelt — sonst laegen alle Teile
     // hier im Klartext, und die frische Anmeldung vor "Teile erzeugen" waere
     // mit einem Blick in den Verlauf umgangen.
-    await st.senden(ziel, '${t('trustMsg')}\n\n${teil.alsText()}', geheim: true);
-    _hinweis(t('trustSent'));
+    final ging = await st.senden(ziel, '${t('trustMsg')}\n\n${teil.alsText()}', geheim: true);
+    _hinweis(t(ging ? 'trustSent' : 'n_pcstart.teilNicht'));
   }
 
   /// Die eingegebenen Woerter, klein und ohne Leerraum.

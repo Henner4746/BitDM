@@ -11,6 +11,11 @@ const Map<String, Map<String, String>> texteNPcstart = {
         'BitDM is already open in another window on this computer. Two at once would lose messages, so this one stops here.\n\nUse the other window. If you cannot find it, end BitDM in the task manager and try again.',
     'n_pcstart.offenSicher':
         'Nothing was deleted or changed. Your chats are safe.',
+
+    // Die Nachricht liess sich nicht speichern (AppState.senden).
+    'n_pcstart.nichtGesendet':
+        'This message could not be saved, so it was not sent. Your text is still in the field. If this keeps happening, close BitDM and open it again.',
+    'n_pcstart.teilNicht': 'This part could not be sent. Try again.',
   },
   'de': <String, String>{
     'n_pcstart.offenTitel': 'BitDM läuft schon',
@@ -18,5 +23,10 @@ const Map<String, Map<String, String>> texteNPcstart = {
         'BitDM ist an diesem Computer schon in einem anderen Fenster offen. Mit zweien gleichzeitig gingen Nachrichten verloren, deshalb hält dieses hier an.\n\nNimm das andere Fenster. Findest du keines, beende BitDM im Task-Manager und versuch es noch einmal.',
     'n_pcstart.offenSicher':
         'Es wurde nichts gelöscht und nichts geändert. Deine Chats sind sicher.',
+
+    'n_pcstart.nichtGesendet':
+        'Diese Nachricht ließ sich nicht speichern und wurde nicht gesendet. Dein Text steht noch im Feld. Passiert das öfter, schließ BitDM und öffne es neu.',
+    'n_pcstart.teilNicht':
+        'Dieser Teil ließ sich nicht senden. Versuch es noch einmal.',
   },
 };
