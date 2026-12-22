@@ -999,7 +999,7 @@ class RelayClient {
       'ciphertext': base64.encode(ciphertext),
       'fluechtig': true,
     }));
-    await _warteAufAck(id, warte);
+    await _warteAufAck(id, warte, ciphertext.length);
   }
 
   /// TARNVERKEHR: ein Rahmen, der von aussen aussieht wie eine Nachricht —
@@ -1104,10 +1104,15 @@ class RelayClient {
   /// Versand — und die Leitung wird aufgegeben, wenn seitdem GAR NICHTS mehr
   /// kam. Kam etwas anderes, entscheidet eine Nachfrage: eine lahme Leitung zu
   /// kappen, waehrend sie noch uebertraegt, kostete sie nur einen Anlauf.
-  Future<void> _warteAufAck(String id, Completer<void> warte) async {
+  ///
+  /// [gross] wie bei [_mitFrist]: ein Stueck Abgleich hat bis zu 30 KB, und auf
+  /// gedrosselter Leitung ist es nach [ackTimeout] noch gar nicht ganz draussen.
+  /// Mitten darin gekappt, finge es nach jedem Verbinden wieder von vorn an.
+  Future<void> _warteAufAck(String id, Completer<void> warte, int gross) async {
     final vorher = _gehoert;
     try {
-      await warte.future.timeout(_geduld(ackTimeout));
+      await warte.future
+          .timeout(_geduld(ackTimeout) + Duration(seconds: gross ~/ 1024));
     } on TimeoutException {
       _wartendeAcks.remove(id);
       _antwortBliebAus(vorher);
@@ -1197,7 +1202,7 @@ class RelayClient {
       'ciphertext': base64.encode(ciphertext),
     }));
 
-    await _warteAufAck(id, warte);
+    await _warteAufAck(id, warte, ciphertext.length);
   }
 
   // ══════════════════════════════════ Erlaubnis fuer das Zwischenlager

@@ -1933,6 +1933,9 @@ class RealMessengerCore implements MessengerCore {
   Future<void> disconnect() async {
     _geraeuschTakt?.cancel();
     await _raeumeVerbindungAb();
+    // EINE TOTE LEITUNG ZU SCHLIESSEN DAUERT SEKUNDEN. Steht inzwischen die
+    // naechste, gehoert der Zustand ihr.
+    if (_relay != null) return;
     _setzeVerbindung(ConnectionState.disconnected);
   }
 

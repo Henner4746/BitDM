@@ -173,6 +173,29 @@ void main() {
     await warte(tester);
   });
 
+  // Android trennt im Hintergrund, danach sperrt die App. Wer fuer seine PIN
+  // laenger als sechs Sekunden brauchte, sah die Zeile nach dem Entsperren
+  // aufblitzen. Der Start geht durch dieselbe Stelle ([AppState._hoereZu]).
+  testWidgets('NACH DEM ENTSPERREN FAENGT DIE UHR NEU AN', (tester) async {
+    final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(
+        const MethodChannel('bitdm/fenster'), (_) async => true);
+    addTearDown(() => m.setMockMethodCallHandler(
+        const MethodChannel('bitdm/fenster'), null));
+    final st = AppState(FakeMessengerCore()..simulateExistingIdentity = true)
+      ..ohneNetzSeit = DateTime.now().subtract(const Duration(minutes: 1));
+    addTearDown(st.dispose);
+    await tester.runAsync(() async {
+      await st.boot();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    final seit = st.ohneNetzSeit;
+    expect(
+        seit == null ||
+            DateTime.now().difference(seit) < const Duration(seconds: 5),
+        isTrue);
+  });
+
   // ── Nur in der Naehe ──────────────────────────────────────────────────────
 
   testWidgets('NUR IN DER NAEHE STEHT IN DER LISTE, mit Ausschalter',
