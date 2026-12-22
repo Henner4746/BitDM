@@ -521,6 +521,10 @@ html[data-karte="web"] .held-dl[data-fuer="web"]{display:flex}
   transition:color .18s cubic-bezier(.33,1,.68,1)}
 .held-andere:hover{color:var(--lit)}
 .held-meta{flex-basis:100%; margin:0; font:400 12px/1.5 var(--mono); color:var(--dim)}
+.held-hilfe{flex-basis:100%; margin:4px 0 0; padding:10px 12px; max-width:36em;
+  border-left:2px solid var(--lit-mid); background:var(--panel-2);
+  font-size:14px; line-height:1.55; color:var(--body)}
+.held-hilfe b{color:var(--lit-hi)}
 .held-nur{display:none}
 html[data-geraet="ios"] .held-nur[data-fuer="ios"],
 html[data-geraet="mac"] .held-nur[data-fuer="mac"],
@@ -662,6 +666,12 @@ html.chat-wartet .blase.zuletzt.da{opacity:1; transform:none;
 .dl-hilfe{margin:0; padding:10px 12px; border-left:2px solid var(--lit-mid); background:var(--panel-2,transparent);
   font-size:14px; line-height:1.55; color:var(--body)}
 .dl-hilfe b{color:var(--lit-hi)}
+.dl-hilfe p,.dl-hilfe ol{margin:0; max-width:66ch}
+.dl-hilfe ol{padding-left:1.5em}
+.dl-hilfe li{margin-top:5px}
+.dl-hilfe p + ol,.dl-hilfe ol + p{margin-top:7px}
+/* Erst nach dem Tippen zu sehen: "Lädt" und "F-Droid fehlt". */
+.dl-danach{border-left-color:var(--lit)}
 html[data-geraet="ios"] .dl-nur[data-fuer="ios"],
 html[data-geraet="mac"] .dl-nur[data-fuer="mac"]{display:block}
 
@@ -962,13 +972,34 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
            wie in den Karten unter "Herunterladen": BEIM NEUEN RELEASE BEIDE
            STELLEN nachziehen. -->
       <div class="held-dl" data-fuer="android">
-        <a class="btn btn-primary" href="bitdm-2.2.0.apk" download>
+        <a class="btn btn-primary" href="bitdm-2.2.0.apk" download data-laedt="held-laedt">
           <span class="de">Für Android herunterladen</span><span class="en">Download for Android</span>
         </a>
         <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
+        <p class="held-hilfe dl-danach" id="held-laedt" role="status" hidden>
+          <span class="de"><b>Lädt.</b> Danach auf „Öffnen“ tippen. Meldung schon
+            weg? Öffne im Menü deines Browsers „Downloads“ und tippe auf die Datei.</span>
+          <span class="en"><b>Downloading.</b> Then tap “Open”. Is the message already
+            gone? Open “Downloads” in your browser's menu and tap the file.</span>
+        </p>
+        <!-- DIE WARNUNG VORHER ANSAGEN (seit 22.12.2026). Chrome fragt sofort
+             nach dem ersten Tippen, mit "Abbrechen" an erster Stelle; wer
+             davon nichts weiss, hoert hier auf. Wir sagen, was kommt und wie
+             man die Datei prueft, nicht, dass Warnungen egal waeren. -->
+        <p class="held-hilfe">
+          <span class="de"><b>Gleich fragt dein Browser nach:</b> „Die Datei könnte
+            schädlich sein“. Das steht vor jeder App, die nicht aus dem Play Store
+            kommt. Willst du BitDM, tippe auf „Trotzdem herunterladen“. Ob deine
+            Datei echt ist, zeigen die <a href="#pruefwerte" data-auf>Prüfwerte</a>.</span>
+          <span class="en"><b>Your browser will ask first:</b> “File might be
+            harmful”. You see this for every app from outside the Play Store. If you
+            want BitDM, tap “Download anyway”. The
+            <a href="#pruefwerte" data-auf>check values</a> tell you whether your
+            file is genuine.</span>
+        </p>
         <p class="held-meta">
-          <span class="de">APK, Version 2.2.0, 53 MB, ab Android 9. Auch über F-Droid und Obtainium.</span>
-          <span class="en">APK, version 2.2.0, 53 MB, Android 9 or newer. Also via F-Droid and Obtainium.</span>
+          <span class="de">APK, Version 2.2.0, 53 MB, ab Android 9. Auch über F-Droid.</span>
+          <span class="en">APK, version 2.2.0, 53 MB, Android 9 or newer. Also via F-Droid.</span>
         </p>
       </div>
       <div class="held-dl" data-fuer="windows">
@@ -982,13 +1013,13 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         </p>
       </div>
       <div class="held-dl" data-fuer="linux">
-        <a class="btn btn-primary" href="https://github.com/Henner4746/BitDM/releases/tag/v2.2.0">
-          <span class="de">Linux-Paket auf GitHub</span><span class="en">Linux package on GitHub</span>
+        <a class="btn btn-primary" href="https://github.com/Henner4746/BitDM/releases/download/v2.2.0/bitdm-linux-x64-2.2.0.tar.gz">
+          <span class="de">Für Linux herunterladen</span><span class="en">Download for Linux</span>
         </a>
         <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
         <p class="held-meta">
-          <span class="de">Version 2.2.0, x64. <a href="#download">Was du brauchst</a>, steht beim Download.</span>
-          <span class="en">Version 2.2.0, x64. <a href="#download">What you need</a> is listed under Download.</span>
+          <span class="de">tar.gz, Version 2.2.0, 15 MB, x64. <a href="#download">Was du brauchst</a>, steht beim Download.</span>
+          <span class="en">tar.gz, version 2.2.0, 15 MB, x64. <a href="#download">What you need</a> is listed under Download.</span>
         </p>
       </div>
       <div class="held-dl" data-fuer="web">
@@ -1141,9 +1172,57 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           <span class="en">Version 2.2.0 · 53 MB · Android 9 or newer</span>
         </p>
         <div class="act">
-          <a class="btn btn-primary" href="bitdm-2.2.0.apk" download>
+          <a class="btn btn-primary" href="bitdm-2.2.0.apk" download data-laedt="dl-laedt">
             <span class="de">APK herunterladen</span><span class="en">Download APK</span>
           </a>
+        </div>
+        <p class="dl-hilfe dl-danach" id="dl-laedt" role="status" hidden>
+          <span class="de"><b>Lädt.</b> Danach auf „Öffnen“ tippen. Meldung schon weg?
+            Öffne im Menü deines Browsers „Downloads“ und tippe auf die Datei.</span>
+          <span class="en"><b>Downloading.</b> Then tap “Open”. Is the message already
+            gone? Open “Downloads” in your browser's menu and tap the file.</span>
+        </p>
+        <!-- DIE FENSTER IN DER REIHENFOLGE, IN DER SIE KOMMEN, am 22.12.2026 mit
+             Chrome auf einem deutschen und einem englischen Android 17
+             nachgesehen. Der Schalter heisst dort "Dieser Quelle vertrauen";
+             andere Hersteller nennen ihn anders. "Einen Schritt zurück" NUR,
+             wenn "Installieren" nicht von selbst kommt: bei Chrome und F-Droid
+             kommt es, und wer dann zurueckgeht, bricht ab. -->
+        <div class="dl-hilfe">
+          <p><b><span class="de">Android fragt unterwegs nach</span><span class="en">Android asks a few things on the way</span></b></p>
+          <ol>
+            <li><span class="de"><b>„Die Datei könnte schädlich sein“:</b> Tippe auf „Trotzdem herunterladen“.</span>
+                <span class="en"><b>“File might be harmful”:</b> tap “Download anyway”.</span></li>
+            <li><span class="de"><b>Die Datei ist da:</b> Tippe auf „Öffnen“.</span>
+                <span class="en"><b>The file is there:</b> tap “Open”.</span></li>
+            <li><span class="de"><b>Dein Browser darf noch keine Apps installieren:</b> Tippe auf „Einstellungen“ und schalte „Dieser Quelle vertrauen“ ein. Auf manchen Handys heißt der Schalter etwas anders.</span>
+                <span class="en"><b>Your browser may not install apps yet:</b> tap “Settings” and turn on “Allow from this source”. On some phones the switch has a slightly different name.</span></li>
+            <li><span class="de"><b>„Installieren“:</b> Antippen, fertig. Kommt die Frage nicht von selbst, geh einen Schritt zurück.</span>
+                <span class="en"><b>“Install”:</b> tap it and you're done. If the question doesn't appear by itself, go back one step.</span></li>
+          </ol>
+          <p>
+            <span class="de">Android fragt das bei jeder App, die nicht aus dem Play
+              Store kommt, und das ist gut so. Ob du die echte Datei hast, zeigen die
+              <a href="#pruefwerte" data-auf>Prüfwerte</a>.</span>
+            <span class="en">Android asks this for every app from outside the Play
+              Store, and that's a good thing. The
+              <a href="#pruefwerte" data-auf>check values</a> tell you whether you have
+              the genuine file.</span>
+          </p>
+        </div>
+        <!-- F-DROID ZUERST, OBTAINIUM KLEIN (seit 22.12.2026). Beide halfen nur,
+             wenn man sie schon hat, und waren trotzdem zwei von drei grossen
+             Knoepfen. Obtainium zeigt beim Hinzufuegen Rohdaten und kuendigt an,
+             auf vielen Handys bald nicht mehr zu laufen. -->
+        <p class="dl-text">
+          <span class="de"><b>Updates von selbst</b> bekommst du über die kostenlose App
+            <a href="https://f-droid.org" rel="noopener">F-Droid</a> mit unserem eigenen
+            Verzeichnis. Hast du F-Droid schon, reicht der Knopf.</span>
+          <span class="en"><b>For automatic updates</b>, use the free app
+            <a href="https://f-droid.org" rel="noopener">F-Droid</a> with our own
+            repository. If you already have F-Droid, just tap the button.</span>
+        </p>
+        <div class="act">
           <!-- F-DROID: unser EIGENES Verzeichnis (bitdm.net/fdroid/repo), nicht
                der offizielle Katalog, der BitDM am 15.10.2026 abgelehnt hat. Es
                liefert bitgenau dieselbe APK wie oben, siehe
@@ -1153,40 +1232,36 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
                diese beiden Formen ab, die nackte https-Adresse oeffnete bloss den
                Browser (geprueft am 15.10.2026 mit F-Droid 2.0.1: Link -> Repo
                hinzufuegen -> 1.9.1 installiert -> bitgleich mit dieser APK).
-               Ohne F-Droid tut der Knopf nichts; QR-Code und Adresse stehen
-               deshalb unten unter "F-Droid-Verzeichnis". -->
-          <a class="btn" href="fdroidrepos://bitdm.net/fdroid/repo?fingerprint=7C35B6517F5E4E2D35729C15EE9AC0839930E44C773D57ED60A959CD8F1D6B85">
+               Ohne F-Droid tut der Knopf nichts, und der Browser sagt es nicht.
+               Bleibt die Seite vorn, erscheint darum der Satz darunter
+               (data-fehlt, Skript unter dieser Sektion). -->
+          <a class="btn" data-fehlt="fehlt-fdroid" href="fdroidrepos://bitdm.net/fdroid/repo?fingerprint=7C35B6517F5E4E2D35729C15EE9AC0839930E44C773D57ED60A959CD8F1D6B85">
             <span class="de">In F-Droid hinzufügen</span><span class="en">Add to F-Droid</span>
           </a>
-          <!-- OBTAINIUM: direkt obtainium:// und NICHT ueber die
-               Weiterleitungsseite apps.obtainium.imranr.dev, weil diese Seite
-               niemanden ueber Dritte schickt. Ohne Obtainium tut der Knopf
-               nichts; der Satz darunter sagt, was es ist. -->
-          <a class="btn" href="obtainium://app/%7B%22id%22%3A%22com.bitdm.bitdm%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FHenner4746%2FBitDM%22%2C%22author%22%3A%22Henner4746%22%2C%22name%22%3A%22BitDM%22%7D">
-            <span class="de">In Obtainium hinzufügen</span><span class="en">Add to Obtainium</span>
-          </a>
         </div>
-        <p class="dl-hilfe">
-          <span class="de"><b>Android fragt nach einer Erlaubnis.</b> Tippe auf die
-            heruntergeladene Datei und wähle „Aus dieser Quelle erlauben“, dann
-            „Installieren“. Das ist bei einer kleinen App ohne Google Play normal:
-            Android fragt bei jeder Datei, die nicht aus dem Play Store kommt.</span>
-          <span class="en"><b>Android asks for permission.</b> Tap the downloaded file
-            and choose "Allow from this source", then "Install". This is normal for a
-            small app outside Google Play: Android asks for every file that doesn't
-            come from the Play Store.</span>
+        <p class="dl-hilfe dl-danach" id="fehlt-fdroid" role="status" hidden>
+          <span class="de"><b>Nichts passiert?</b> Dann fehlt dir F-Droid noch. Nimm oben
+            „APK herunterladen“, oder hol dir zuerst
+            <a href="https://f-droid.org" rel="noopener">F-Droid</a> und tippe dann noch
+            einmal hier.</span>
+          <span class="en"><b>Nothing happened?</b> Then you don't have F-Droid yet. Use
+            “Download APK” above, or get
+            <a href="https://f-droid.org" rel="noopener">F-Droid</a> first and tap here
+            again.</span>
         </p>
-        <p class="dl-text">
-          <span class="de">Beim Installieren warnt Android, weil Google das Zertifikat
-            nicht kennt. Ob du die echte Datei hast, zeigen die Prüfwerte. Willst du
-            Updates von selbst bekommen, nimm unser eigenes Verzeichnis in
-            <a href="https://f-droid.org" rel="noopener">F-Droid</a> oder
-            <a href="https://github.com/ImranR98/Obtainium" rel="noopener">Obtainium</a>.</span>
-          <span class="en">Android warns you during install because Google doesn't
-            know the certificate. The check values tell you whether the file is
-            genuine. For automatic updates, add our own repository to
-            <a href="https://f-droid.org" rel="noopener">F-Droid</a> or use
-            <a href="https://github.com/ImranR98/Obtainium" rel="noopener">Obtainium</a>.</span>
+        <!-- OBTAINIUM: direkt obtainium:// und NICHT ueber die
+             Weiterleitungsseite apps.obtainium.imranr.dev, weil diese Seite
+             niemanden ueber Dritte schickt. -->
+        <p class="hint">
+          <span class="de">Du nutzt <a href="https://github.com/ImranR98/Obtainium" rel="noopener">Obtainium</a>?</span>
+          <span class="en">Do you use <a href="https://github.com/ImranR98/Obtainium" rel="noopener">Obtainium</a>?</span>
+          <a data-fehlt="fehlt-obtainium" href="obtainium://app/%7B%22id%22%3A%22com.bitdm.bitdm%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FHenner4746%2FBitDM%22%2C%22author%22%3A%22Henner4746%22%2C%22name%22%3A%22BitDM%22%7D"><span class="de">In Obtainium hinzufügen</span><span class="en">Add to Obtainium</span></a>
+        </p>
+        <p class="dl-hilfe dl-danach" id="fehlt-obtainium" role="status" hidden>
+          <span class="de"><b>Nichts passiert?</b> Dann ist Obtainium nicht installiert.
+            Du brauchst es nicht: Nimm oben „APK herunterladen“.</span>
+          <span class="en"><b>Nothing happened?</b> Then Obtainium isn't installed. You
+            don't need it: use “Download APK” above.</span>
         </p>
         <!-- QR-CODE: bilder/fdroid-repo.svg, aus genau der Adresse darunter
              erzeugt und am 15.10.2026 mit zbarimg gegengelesen. Dunkel auf
@@ -1222,7 +1297,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
             </div>
           </div>
         </details>
-        <details class="pruef-auf">
+        <details class="pruef-auf" id="pruefwerte">
           <summary><span class="de">Prüfwerte</span><span class="en">Check values</span></summary>
           <dl class="pruef">
             <dt><span class="de">Diese Datei</span><span class="en">This file</span></dt>
@@ -1342,8 +1417,13 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
 
       <!-- LINUX. Gebaut auf einem Ubuntu-22.04-Runner von GitHub
            (.github/workflows/linux.yml, ausgeloest vom Versions-Tag), der das
-           Paket an den Release haengt. Hier liegt es nicht, darum fuehrt der
-           Knopf zum Release. Am 17.10.2026 lief 1.9.1 in einem Debian-13-Container
+           Paket an den Release haengt. Hier liegt es nicht, darum laedt der Knopf
+           direkt vom Release (seit 22.12.2026; vorher fuehrte er auf die
+           Release-Seite, und die Datei stand dort unter vier Bildschirmen Text).
+           2.2.0: 16 051 802 Byte = 15,3 MiB ("15 MB"). Der Pruefwert ist am
+           22.12.2026 aus der Datei gerechnet und stimmt mit dem .sha256 am
+           Release ueberein. BEI JEDEM RELEASE NEU: Adresse, Groesse, Pruefwert.
+           Am 17.10.2026 lief 1.9.1 in einem Debian-13-Container
            (d1664f5, README "Linux"); auf echter Hardware noch nicht. Der Text
            sagt das. -->
       <article class="dl" data-plattform="linux">
@@ -1353,30 +1433,44 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           <span class="dl-etikett"><span class="de">zum Ausprobieren</span><span class="en">to try out</span></span>
         </div>
         <p class="dl-meta">
-          <span class="de">Version 2.2.0 · x64 · braucht GTK 3 und libsecret</span>
-          <span class="en">Version 2.2.0 · x64 · needs GTK 3 and libsecret</span>
+          <span class="de">Version 2.2.0 · x64 · tar.gz 15 MB · braucht GTK 3 und libsecret</span>
+          <span class="en">Version 2.2.0 · x64 · tar.gz 15 MB · needs GTK 3 and libsecret</span>
         </p>
         <div class="act">
-          <a class="btn btn-primary" href="https://github.com/Henner4746/BitDM/releases/tag/v2.2.0">
-            <span class="de">Paket auf GitHub</span><span class="en">Package on GitHub</span>
+          <a class="btn btn-primary" href="https://github.com/Henner4746/BitDM/releases/download/v2.2.0/bitdm-linux-x64-2.2.0.tar.gz">
+            <span class="de">Paket herunterladen</span><span class="en">Download package</span>
           </a>
         </div>
         <p class="dl-text">
-          <span class="de">Auf der GitHub-Seite lädst du die Datei
-            <code>bitdm-linux-x64-2.2.0.tar.gz</code> herunter. Auspacken,
-            <code>./bitdm</code> starten; ohne entsperrten Schlüsselbund zeigt es
+          <span class="de">Die Datei kommt direkt von GitHub. Entpacke sie in einen
+            eigenen Ordner und starte dort
+            <code>./bitdm</code>; ohne entsperrten Schlüsselbund zeigt es
             eine Meldung mit „Erneut versuchen“. Benachrichtigungen
             sind dabei, auf einem echten Rechner aber noch nicht geprüft. Getestet haben
             wir es bisher nur in einem Debian-Container. Zum Selbstbauen siehe
             <code>docs/LINUX.md</code>.</span>
-          <span class="en">On the GitHub page, download the file
-            <code>bitdm-linux-x64-2.2.0.tar.gz</code>. Unpack it and run
-            <code>./bitdm</code>; if your keyring isn't unlocked, it shows a message
+          <span class="en">The file comes straight from GitHub. Unpack it into a
+            folder of its own and run
+            <code>./bitdm</code> there; if your keyring isn't unlocked, it shows a message
             with "Try again". Notifications are included, but not yet
             tested on a real computer.
             We've only tested it in a Debian container so far. To
             build it yourself, see <code>docs/LINUX.md</code>.</span>
         </p>
+        <details class="pruef-auf">
+          <summary><span class="de">Prüfwerte</span><span class="en">Check values</span></summary>
+          <dl class="pruef">
+            <dt>tar.gz</dt>
+            <dd><code>6107ef51224b8db3022b829a458eb98512bdc66e7b7ba0cb12d7177c05ed566a</code>
+              <code class="befehl">sha256sum bitdm-linux-x64-2.2.0.tar.gz</code></dd>
+          </dl>
+          <p class="hint">
+            <span class="de">Derselbe Wert steht neben der Datei auf der
+              <a href="https://github.com/Henner4746/BitDM/releases/tag/v2.2.0" rel="noopener">GitHub-Seite zu 2.2.0</a>.</span>
+            <span class="en">The same value is next to the file on the
+              <a href="https://github.com/Henner4746/BitDM/releases/tag/v2.2.0" rel="noopener">GitHub page for 2.2.0</a>.</span>
+          </p>
+        </details>
       </article>
 
       <!-- WEB-APP unter /app/: derselbe Quellcode als Browser-Bau, nichts von
@@ -1507,6 +1601,43 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     if (!el) return;
     el.parentNode.insertBefore(el, el.parentNode.firstElementChild);
     el.classList.add('dl-dein');
+  })();
+
+  // NACH DEM TIPPEN SAGEN, WIE ES WEITERGEHT (seit 22.12.2026). Chromes Meldung
+  // "Datei heruntergeladen" verschwindet nach Sekunden, danach sah die Seite
+  // aus wie vorher. Nicht am PC: dort oeffnet die APK niemand.
+  (function () {
+    var geraet = document.documentElement.getAttribute('data-geraet');
+    document.querySelectorAll('[data-laedt]').forEach(function (a) {
+      a.addEventListener('click', function () {
+        if (geraet && geraet !== 'android') return;
+        document.getElementById(a.getAttribute('data-laedt')).hidden = false;
+      });
+    });
+
+    // Knoepfe, die eine andere App oeffnen: fehlt sie, tut der Browser nichts
+    // und sagt es nicht. Ist die Seite nach 1,5 s noch vorn, sagen wir es
+    // (derselbe Weg wie in add.html).
+    var uhr = 0;
+    function gewechselt() { clearTimeout(uhr); }
+    document.addEventListener('visibilitychange', function () { if (document.hidden) gewechselt(); });
+    window.addEventListener('pagehide', gewechselt);
+    window.addEventListener('blur', gewechselt);
+    document.querySelectorAll('[data-fehlt]').forEach(function (a) {
+      var satz = document.getElementById(a.getAttribute('data-fehlt'));
+      a.addEventListener('click', function () {
+        satz.hidden = true;
+        clearTimeout(uhr);
+        uhr = setTimeout(function () { if (!document.hidden) satz.hidden = false; }, 1500);
+      });
+    });
+
+    // Verweise auf die Pruefwerte klappen sie gleich auf.
+    document.querySelectorAll('a[data-auf]').forEach(function (a) {
+      a.addEventListener('click', function () {
+        document.getElementById(a.getAttribute('href').slice(1)).open = true;
+      });
+    });
   })();
 
   // "Adresse kopieren" erst zeigen, wenn es die Zwischenablage gibt. Ohne

@@ -191,7 +191,8 @@ void main() {
       expect(h, contains('id="schritte"'));
       expect(h, contains('So geht es'));
       expect(h, contains('12 Wörter aufschreiben.'));
-      expect(h, contains('Aus dieser Quelle erlauben'));
+      // So heisst der Schalter auf deutschem Android 17 (22.12.2026).
+      expect(h, contains('„Dieser Quelle vertrauen“'));
       expect(h, contains('Weitere'));
       expect(h, contains('Trotzdem ausführen'));
       // Ob die Datei echt ist, zeigen nur die Pruefwerte; unsigniert ist nur
@@ -221,8 +222,56 @@ void main() {
       for (final e in ['vollständig', 'gut als Zweitgerät', 'zum Ausprobieren']) {
         expect(h, contains(e));
       }
-      // Pruefwerte bleiben aufklappbar.
-      expect('class="pruef-auf"'.allMatches(h).length, greaterThanOrEqualTo(3));
+      // Pruefwerte bleiben aufklappbar: Android, Windows, Linux.
+      expect('Prüfwerte</span><span class="en">Check values</span></summary>'
+          .allMatches(h).length, 3);
+    }, skip: _wurzel() == null ? 'website/ liegt hier nicht' : false);
+
+    test('Webseite: Herunterladen ohne Sackgasse (k3-installation, 22.12.2026)', () {
+      final h = File('${_wurzel()}/website/index.html')
+          .readAsStringSync()
+          .replaceAll(RegExp(r'<!--.*?-->', dotAll: true), '')
+          .replaceAll(RegExp(r'\s+'), ' ');
+      String teil(String von, String bis) {
+        final a = h.indexOf(von);
+        expect(a, isNonNegative, reason: von);
+        return h.substring(a, h.indexOf(bis, a));
+      }
+
+      // Die Warnung steht schon am Knopf im ersten Bildschirm, mit dem Weg zu
+      // den Pruefwerten, in beiden Sprachen.
+      final oben = teil('<div class="held-dl" data-fuer="android">', '</div>');
+      for (final s in [
+        '„Die Datei könnte schädlich sein“',
+        '„Trotzdem herunterladen“',
+        '“File might be harmful”',
+        '“Download anyway”',
+        'href="#pruefwerte"',
+      ]) {
+        expect(oben, contains(s));
+      }
+      expect(h, contains('<details class="pruef-auf" id="pruefwerte">'));
+
+      // Jeder Knopf, der nach dem Tippen etwas zeigt, hat seinen Satz, und der
+      // ist bis dahin versteckt.
+      final saetze = RegExp('data-(?:laedt|fehlt)="([^"]+)"')
+          .allMatches(h).map((m) => m[1]!).toList();
+      expect(saetze, ['held-laedt', 'dl-laedt', 'fehlt-fdroid', 'fehlt-obtainium']);
+      for (final id in saetze) {
+        expect(h, contains('id="$id" role="status" hidden'), reason: id);
+      }
+      // F-Droid ist ein Knopf, Obtainium nur noch ein Verweis.
+      expect(h, contains('class="btn" data-fehlt="fehlt-fdroid"'));
+      expect(h, isNot(matches(RegExp('class="btn[^>]*obtainium:'))));
+
+      // Linux: der Knopf laedt die Datei, der Pruefwert steht dabei.
+      final version = RegExp(r'"softwareVersion": "([\d.]+)"').firstMatch(h)![1]!;
+      final datei = 'https://github.com/Henner4746/BitDM/releases/download/'
+          'v$version/bitdm-linux-x64-$version.tar.gz';
+      expect('href="$datei"'.allMatches(h).length, 2);
+      final linux = teil('<article class="dl" data-plattform="linux">', '</article>');
+      expect(linux, matches(RegExp('<code>[0-9a-f]{64}</code> <code class="befehl">'
+          'sha256sum bitdm-linux-x64-${RegExp.escape(version)}\\.tar\\.gz</code>')));
     }, skip: _wurzel() == null ? 'website/ liegt hier nicht' : false);
   });
 }
