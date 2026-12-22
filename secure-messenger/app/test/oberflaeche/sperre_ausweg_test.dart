@@ -248,6 +248,17 @@ void main() {
       expect(st.gesperrt, isFalse);
       expect(find.text('CREATE IDENTITY'), findsOneWidget);
     });
+
+    testWidgets('DER SATZ DANACH KOMMT IN DER GEWAEHLTEN SPRACHE', (tester) async {
+      // Das Testgeraet steht auf Englisch, in der App ist Deutsch gewaehlt.
+      await gesperrtMitPasswort(tester, sprache: 'de');
+      await tippe(tester, anders);
+      await tippe(tester, knopf);
+      await tippe(tester, ja);
+      await tippe(tester, ja);
+      await bis(tester, () => !st.hatIdentitaet);
+      expect(find.textContaining(textFuer('de', 'wiped')), findsOneWidget);
+    });
   });
 
   group('Nur ein Passwort: das Feld steht gleich da', () {

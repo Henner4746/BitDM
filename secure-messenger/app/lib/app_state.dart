@@ -5653,8 +5653,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     empfangsHindernis = null;
     _einstellungenBekannt = false;
     einstellungen = const AppPreferences();
-    await _wendeSchutzAn();
+    // SOFORT MELDEN, ohne vorher auf das System zu warten: ein Bild dazwischen
+    // zeichnete sonst den alten Bildschirm ohne Daten und stuerzte ab. Und der
+    // Zettel ist da schon vergessen, sonst holte sich die Oberflaeche die alte
+    // Sprache noch einmal von dort und bliebe dabei.
+    _anzeigeMerker = null;
+    notifyListeners();
     await _vergissAnzeige();
+    await _wendeSchutzAn();
     notifyListeners();
   }
 

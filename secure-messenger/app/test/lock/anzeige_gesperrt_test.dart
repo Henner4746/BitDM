@@ -185,6 +185,25 @@ void main() {
       expect(zettel.existiert(), isFalse, reason: 'danach wieder hingelegt');
     });
 
+    test('BEIM LOESCHEN ERFAEHRT ES DIE OBERFLAECHE SOFORT, ohne die alte Sprache', () async {
+      // Vorher wartete die App erst auf das System. Ein Bild dazwischen
+      // zeichnete die Einstellungen ohne Adresse und stuerzte ab.
+      final st = await eingerichtet();
+      final gemeldet = <String?>[];
+      st.addListener(() {
+        if (!st.hatIdentitaet) gemeldet.add(st.anzeigeSprache);
+      });
+      var zuSpaet = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), (_) async {
+        if (!st.hatIdentitaet && gemeldet.isEmpty) zuSpaet = true;
+        return true;
+      });
+      await st.allesLoeschen();
+      expect(zuSpaet, isFalse, reason: 'erst das System gefragt, dann gemeldet');
+      expect(gemeldet.toSet(), {null}, reason: 'die alte Sprache noch einmal gemeldet');
+    });
+
     test('EIN KAPUTTER ZETTEL IST KEINER', () async {
       await zettel.schreibe('{"sprache": 7, kaputt');
       final st = await starte();

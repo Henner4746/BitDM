@@ -459,6 +459,7 @@ extension _Sperre on _HomeState {
       _oeffnetGerade = true;
       lockFehler = null;
     });
+    final sprache = lang;
     try {
       await st.allesLoeschen();
     } on Object {
@@ -473,6 +474,10 @@ extension _Sperre on _HomeState {
     _oeffnetGerade = false;
     _sperrHilfe = false;
     phraseCtl.clear();
+    // Hier loescht der Nutzer selbst: der Satz danach kommt in seiner Sprache,
+    // nicht in der des Geraets ([_wieFrischInstalliert]).
+    lang = sprache;
+    _setzeMeldetexte();
     _zeigeGeloescht();
   }
 

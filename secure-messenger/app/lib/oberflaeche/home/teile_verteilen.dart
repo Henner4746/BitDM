@@ -77,7 +77,12 @@ extension _TeileVerteilen on _HomeState {
         context: context,
         isScrollControlled: true,
         builder: (ctx) => StatefulBuilder(
-          builder: (ctx, neu) => _teileBlatt(teile, k, gesendet, kopiert, verteilt(), neu),
+          // Kopieren und Senden dauern. Ist das Blatt bis dahin zu, wird nur
+          // noch gemerkt und nichts mehr gezeichnet.
+          builder: (ctx, neu) => _teileBlatt(teile, k, gesendet, kopiert, verteilt(), (tun) {
+            tun();
+            if (ctx.mounted) neu(() {});
+          }),
         ),
       );
       // Gesperrt oder geloescht: dann hat es niemand geschlossen.
