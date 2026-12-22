@@ -53,6 +53,7 @@ import 'net/relay_client.dart';
 import 'secret_store.dart';
 import 'store/chat_repository.dart';
 import 'store/encrypted_database.dart';
+import 'store/gruppen_ablage.dart';
 import 'store/instanz_sperre.dart';
 import 'store/signal_store.dart';
 import 'store/sicherung.dart';
@@ -65,6 +66,7 @@ import 'pruefziffern.dart';
 export 'net/geraeteliste.dart' show ListenStand, GeraetAnzeige;
 
 part 'geraeteverwaltung.dart';
+part 'gruppen_kern.dart';
 
 class RealMessengerCore implements MessengerCore {
   RealMessengerCore({
@@ -2755,6 +2757,9 @@ class RealMessengerCore implements MessengerCore {
           contactId: von,
           at: DateTime.now().toUtc()));
     }
+    // OHNE SITZUNG, ABER IN EINER GEMEINSAMEN GRUPPE: das war vielleicht eine
+    // Gruppennachricht. Nicht still verlieren, sondern nachfordern.
+    if (art == SignalFailure.noSession) _fordereGruppenpostNach(von);
     // Alles Uebrige wird verworfen. Eine Nachricht, die sich nicht
     // entschluesseln laesst, ist entweder doppelt, veraltet oder nicht von der
     // Gegenstelle — in keinem Fall etwas, das der Nutzer sehen sollte.
@@ -3189,6 +3194,11 @@ class RealMessengerCore implements MessengerCore {
       String von, Payload huelle, bool ueberNaehe, BitdmSignalStore store) {
     final gid = huelle.gruppe!;
     final g = _chats!.gruppe(gid);
+    // SIE UEBERHOLTE DEN STAND DES VERWALTERS (zwei Absender, beliebige
+    // Reihenfolge). Merken, von wem: kommt die Gruppe, wird nachgefordert.
+    if (g == null && von != myId && !_chats!.istBlockiert(von)) {
+      _chats!.merkeVerpasst(gid, von);
+    }
     if (g == null || !g.aktiv || !g.mitglieder.contains(von)) return;
     // EIN BLOCKIERTES MITGLIED SCHREIBT HIER NICHTS MEHR HINEIN: keine
     // Nachricht, keine Reaktion, keine Stimme, kein Anheften — und weil
@@ -3285,6 +3295,12 @@ class RealMessengerCore implements MessengerCore {
     if (neu) {
       _incoming.add(nachricht);
       if (eintrag != null) _anhangWechsel.add(eintrag);
+      // Von meinem anderen Geraet geschrieben: die Quittungen kommen auch
+      // hierher, also gehoeren die Empfaenger auch hier dazu.
+      if (von == myId) {
+        chats.merkeEmpfaenger(gid, p.messageId,
+            chats.gruppe(gid)?.mitglieder ?? const [], myId);
+      }
     }
     // DER AUTOR ERFAEHRT, DASS SIE DA IST — direkt, nicht an die ganze
     // Gruppe. Vorher gab es in Gruppen gar keine Quittung, und jede
@@ -3326,14 +3342,22 @@ class RealMessengerCore implements MessengerCore {
 
   /// Eine Zustellquittung aus einer Gruppe: je Mitglied merken, und wenn alle
   /// da sind, zwei Haken — so wie bei Signal.
+  ///
+  /// OHNE KENNUNGEN IST ES EINE NACHFORDERUNG (gruppen_kern.dart).
   void _quittiereGruppe(String von, String gid, List<String> refs) {
     final chats = _chats!;
     final g = chats.gruppe(gid);
     if (g == null || !g.mitglieder.contains(von)) return;
+    if (refs.isEmpty) return _reicheNach(von, g);
     for (final ref in refs) {
       final haben = chats.merkeGruppenQuittung(gid, ref, von, myId);
       if (haben == null) continue;
-      final alle = g.mitglieder.where((m) => m != myId).toSet();
+      // ALLE, AN DIE SIE GING — nicht alle, die heute dabei sind. Wer
+      // inzwischen draussen ist, haelt die zwei Haken nicht mehr auf.
+      final gingAn = chats.empfaengerVon(gid, ref, myId);
+      final alle = g.mitglieder
+          .where((m) => m != myId && (gingAn?.contains(m) ?? true))
+          .toSet();
       if (alle.difference(haben).isEmpty) {
         chats.setzeStatus(gid, myId, ref, MessageStatus.delivered);
         _meldeStatus(MessageStatusUpdate(
@@ -3431,6 +3455,12 @@ class RealMessengerCore implements MessengerCore {
   }
 
   @override
+  Future<Set<String>?> empfaengerVon(String gruppe, String messageId) async {
+    if (_chats == null) throw const NotInitializedException();
+    return _chats!.empfaengerVon(gruppe, messageId, myId);
+  }
+
+  @override
   Future<Map<String, List<String>>> getAusgetretene() async {
     final chats = _chats;
     if (chats == null) throw const NotInitializedException();
@@ -3495,6 +3525,10 @@ class RealMessengerCore implements MessengerCore {
         return;
       }
       chats.speichereGruppe(stand, store: store);
+      // Wer schneller war als dieser Stand, schickt noch einmal.
+      for (final wer in chats.nimmVerpasst(stand.id)) {
+        if (stand.mitglieder.contains(wer)) _fordereNach(wer, stand.id);
+      }
     } else {
       // WER SELBST GEGANGEN IST, BLEIBT DRAUSSEN (Gruppe.verlassen). Der
       // Admin kann den Austritt noch nicht verarbeitet haben; sein naechster
@@ -3988,7 +4022,8 @@ class RealMessengerCore implements MessengerCore {
     // den Ausgang dieser Adresse, andersherum naehme es die Absage gleich
     // mit. Die Sitzung bleibt stehen (anders als in removeContact) — ohne sie
     // liesse sich die Absage nicht verschluesseln.
-    final weg = _chats!.entferneKontakt(contactId);
+    final weg = _chats!.entferneKontakt(contactId,
+        behalte: Gruppenkern._bleibtImAusgang);
     unawaited(_antworte(contactId, PayloadKind.contactDecline));
     // Was er vor der Entscheidung geschickt hat, kann ein Anhang sein.
     await _loescheDateien(weg.dateien);
@@ -4009,7 +4044,8 @@ class RealMessengerCore implements MessengerCore {
   @override
   Future<void> removeContact(String contactId) async {
     final war = _fordereKontakt(contactId);
-    final weg = _chats!.entferneKontakt(contactId);
+    final weg = _chats!.entferneKontakt(contactId,
+        behalte: Gruppenkern._bleibtImAusgang);
     // Die Anhaenge dieser Unterhaltung mit. Sonst laege der Verlauf zwar nicht
     // mehr da, die Dateien aber schon — bei einem entfernten Kontakt das
     // Gegenteil dessen, was jemand damit bezweckt.
@@ -4065,7 +4101,7 @@ class RealMessengerCore implements MessengerCore {
     // KEINE ABSAGE, anders als declineRequest: die Gegenstelle soll es nicht
     // erfahren. `entferneKontakt` leert ausserdem den Ausgang dieser Adresse;
     // eine Quittung, die noch auf ihren Weg wartete, geht also auch nicht
-    // mehr hinaus.
+    // mehr hinaus. Nur was einer gemeinsamen Gruppe gehoert, bleibt.
     //
     // DIE SITZUNG BLEIBT. Sie zu loeschen schuetzte hier nichts mehr — was
     // von dieser Adresse kommt, wird vor dem Entschluesseln verworfen
@@ -4073,7 +4109,8 @@ class RealMessengerCore implements MessengerCore {
     // aber in einer gemeinsamen Gruppe: dort kommen Aenderungen am
     // Gruppenstand von ihr weiter an, und was man selbst in die Gruppe
     // schreibt, geht weiter auch an sie.
-    final weg = chats.entferneKontakt(a);
+    final weg = chats.entferneKontakt(a,
+        behalte: (b) => Gruppenkern._bleibtImAusgang(b, ohneQuittungen: true));
     await _loescheDateien(weg.dateien);
     // Kein Leuchtfeuer mehr fuer jemanden, den man gerade blockiert hat.
     _nahGeheimnisse.remove(a);
@@ -4244,6 +4281,12 @@ class RealMessengerCore implements MessengerCore {
   /// 22.11.2026, und die Empfaenger verwerfen Wiederholungen am eindeutigen
   /// Index. Die Liste spart Rahmen, sie entscheidet nichts.
   final _gruppeDraussen = <String, Set<String>>{};
+
+  /// Wann welche Nachforderung zuletzt lief ([Gruppenkern._gruppeDran]).
+  final _gruppeZuletzt = <String, DateTime>{};
+
+  /// Wie oft dieselbe Nachforderung hoechstens laeuft. Fuer Tests austauschbar.
+  Duration gruppenTakt = const Duration(minutes: 1);
 
   /// Der Relay hat gebremst: in [_bremsPause] von selbst nachschicken.
   ///
@@ -4875,9 +4918,16 @@ class RealMessengerCore implements MessengerCore {
     final schluessel = '$gid:${p.messageId}';
     final schon = _gruppeDraussen[schluessel] ??= <String>{};
     final quittiert = _chats?.zugestelltAn(gid, p.messageId) ?? const <String>{};
+    // EINE NACHRICHT GEHT AN DIE, DIE BEIM SCHREIBEN DABEI WAREN. Wer
+    // dazukommt, waehrend sie noch auf Netz wartet, bekommt sie nicht mehr —
+    // er steht dann auch nicht unter "Zugestellt an".
+    final gehtAn = nachricht == null
+        ? null
+        : _chats?.merkeEmpfaenger(gid, nachricht, g.mitglieder, myId);
     var liegt = false;
     for (final m in g.mitglieder) {
       if (m == myId || schon.contains(m) || quittiert.contains(m)) continue;
+      if (gehtAn != null && !gehtAn.contains(m)) continue;
       try {
         final b = await _sendePayload(m, huelle,
             spiegeln: false, nachricht: nachricht, chat: gid);

@@ -383,6 +383,11 @@ abstract class MessengerCore {
   /// Welche Mitglieder eine eigene Gruppennachricht schon haben.
   Future<Set<String>> zugestelltAn(String gruppe, String messageId);
 
+  /// An wen eine eigene Gruppennachricht ging: die Mitglieder beim Senden,
+  /// ohne einen selbst. null, wenn es dazu nichts gibt (vor dem 22.12.2026
+  /// geschrieben, oder nicht von hier).
+  Future<Set<String>?> empfaengerVon(String gruppe, String messageId);
+
   /// Wer aus einer Gruppe SELBST ausgetreten und seitdem nicht wieder
   /// aufgenommen ist: Gruppenkennung → Adressen. Wer entfernt wurde, steht
   /// nicht darin. Nur, was DIESES Geraet mitbekommen hat; nur oertlich.
