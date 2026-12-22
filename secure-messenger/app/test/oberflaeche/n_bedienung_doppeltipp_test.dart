@@ -129,6 +129,12 @@ void main() {
       // Woanders: sofort.
       await tester.tap(find.text('Ja'));
       expect(gedrueckt, 1, reason: 'ein gewollter Tipp ging verloren');
+      // Auch der Knopf gleich darunter ist schon "woanders" (87 dp waren es
+      // von "Entfernen" zu "Entsperren").
+      expect(tester.hitTestOnBinding(knopf + const Offset(0, 60)).path.length,
+          greaterThan(3));
+      expect(tester.hitTestOnBinding(knopf + const Offset(0, 40)).path.length,
+          lessThanOrEqualTo(3));
       // Ein wackliger Finger trifft ein paar Punkte daneben.
       await tester.tapAt(knopf + const Offset(15, 10));
       await tester.pump();

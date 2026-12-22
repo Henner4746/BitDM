@@ -22,6 +22,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart' show kMinInteractiveDimension;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -33,6 +34,13 @@ class DoppeltippSchutz extends StatefulWidget {
   /// So lange nach dem Oeffnen. Dieselbe Zeit, in der auch Android und Flutter
   /// zwei Tipps als einen Doppeltipp ansehen.
   static const dauer = kDoubleTapTimeout;
+
+  /// So nah am letzten Druck: eine Fingerbreite, so gross wie ein Knopf.
+  ///
+  /// NICHT [kDoubleTapSlop]. Die 100 dp daraus reichen bis zum uebernaechsten
+  /// Knopf: von "Entfernen" zu "Entsperren" im Fenster danach sind es 87, und
+  /// das ist ein gewollter Tipp.
+  static const naehe = kMinInteractiveDimension;
 
   /// Meldet: hier ging gerade etwas auf. Fuer Blaetter, die nicht im Navigator
   /// liegen, siehe [GeradeGeoeffnet].
@@ -126,7 +134,7 @@ class _TorZeichner extends RenderProxyBox {
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     final zu = tor.zu;
-    if (zu != null && (position - zu).distance <= kDoubleTapSlop) return false;
+    if (zu != null && (position - zu).distance <= DoppeltippSchutz.naehe) return false;
     return super.hitTest(result, position: position);
   }
 
