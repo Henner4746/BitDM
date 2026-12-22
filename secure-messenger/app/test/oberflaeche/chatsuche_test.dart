@@ -4,10 +4,12 @@
 // ANLASS: die Suche fand nur Text in Nachrichten. Wer den Namen eines
 // Kontakts tippte, las "Nichts gefunden".
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/messenger_core.dart' hide ConnectionState;
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
@@ -34,6 +36,15 @@ class SprungState extends AppState {
     spruenge.add((chatId, nachrichtId));
     return super.oeffneChatBeiNachricht(chatId, nachrichtId);
   }
+}
+
+/// Antwortet auf eine Suche erst, wenn der Test es sagt.
+class LangsamerKern extends FakeMessengerCore {
+  final offen = <String, Completer<List<Message>>>{};
+
+  @override
+  Future<List<Message>> suche(String text, {String? contactId, int limit = 100}) =>
+      (offen[text] = Completer<List<Message>>()).future;
 }
 
 void main() {
@@ -159,6 +170,21 @@ void main() {
     expect(st.spruenge, [(treffer.chatId, treffer.id)]);
     expect(st.offeneUnterhaltung, treffer.chatId);
     expect(st.suchText, isEmpty);
+  });
+
+  test('SCHNELL GETIPPT: DIE AELTERE SUCHE UEBERSCHREIBT DIE NEUERE NICHT', () async {
+    final kern = LangsamerKern();
+    final s = AppState(kern);
+    Message treffer(String id) => Message(
+        id: id, chatId: 'x', senderId: 'x', text: id, isMine: false,
+        timestamp: DateTime.utc(2026, 12, 22));
+    final aeltere = s.suche('ha'), neuere = s.suche('hallo');
+    kern.offen['hallo']!.complete([treffer('neu')]);
+    await neuere;
+    kern.offen['ha']!.complete([treffer('alt')]);
+    await aeltere;
+    expect(s.suchTreffer.single.id, 'neu');
+    s.dispose();
   });
 
   testWidgets('KREUZ UND ZURUECK LEEREN DIE SUCHE, STATT DIE APP ZU BEENDEN',
