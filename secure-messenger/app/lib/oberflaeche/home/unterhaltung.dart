@@ -4,8 +4,8 @@
 // und was beim Sperren vergessen wird, regelt _raeumeOberflaecheAuf dort.
 part of '../home.dart';
 
-/// Ein Befehl der Schreibzeile (/shrug) sollte etwas schicken, und es wurde
-/// nicht angenommen. Den Grund hat AppState.letzterFehler schon.
+/// Ein Befehl der Schreibzeile konnte nichts tun ("/timer 5"). Was falsch war,
+/// steht schon da; der Text bleibt im Feld, damit man ihn verbessern kann.
 class SendenAbgelehnt implements Exception {
   const SendenAbgelehnt();
 }
@@ -121,11 +121,12 @@ extension _Unterhaltung on _HomeState {
   /// scheiterte — bei "zu lang" 4097 Zeichen auf einmal, und bei einer
   /// Ablage, die ein zweites Fenster weitergeschrieben hatte, ohne jede
   /// Meldung (Testlauf vom 22.12.2026).
-  Future<void> _schicke(String d, {DateTime? um}) async {
+  Future<void> _schicke(String eingabe, {DateTime? um}) async {
     final cid = chat;
     if (cid == null || _sendetGerade) return;
     final roh = draftCtl.text;
     final bearbeitet = _bearbeitungsZiel;
+    final d = bearbeitet == null ? _mitSchulterzucken(eingabe) : eingabe;
     final antwort = _antwortZiel;
     _sendetGerade = true;
     var ging = false;
@@ -209,6 +210,12 @@ extension _Unterhaltung on _HomeState {
   Future<void> _planeSenden() async {
     final d = draftCtl.text.trim();
     if (d.isEmpty || chat == null || _bearbeitungsZiel != null) return;
+    // Ein Befehl wirkt sofort oder gar nicht. Geplant ging er als Text hinaus,
+    // und der andere las "/timer 1h".
+    if (!const {null, 'shrug'}.contains(_befehlswort(d))) {
+      _hinweis(t('n_verlauf.befehlPlanen'));
+      return;
+    }
     _vergissPlanFehler();
     final jetzt = DateTime.now();
     final tag = await showDatePicker(

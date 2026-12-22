@@ -133,7 +133,7 @@ extension _Befehle on _HomeState {
         };
         if (!fristen.containsKey(arg)) {
           _hinweis(t('cmdTimerBad'));
-          return true;
+          throw const SendenAbgelehnt();
         }
         await st.setzeChatFrist(cid, fristen[arg]);
         _hinweis('${t('selfDestruct')}: ${fristText(st.fristFuer(cid))}');
@@ -155,7 +155,7 @@ extension _Befehle on _HomeState {
             th.name.values.any((n) => n.toLowerCase().replaceAll(' ', '') == arg));
         if (ziel.isEmpty) {
           _hinweis(t('cmdThemeBad'));
-          return true;
+          throw const SendenAbgelehnt();
         }
         await _waehleThema(ziel.first.id);
         return true;
@@ -181,17 +181,28 @@ extension _Befehle on _HomeState {
           _hinweis(t('wipeSent'));
         }
         return true;
-      case 'shrug':
-        // Der Rest NACH dem Befehlswort, nicht nach einer festen Stelle: bei
-        // "/ shrug hi" schnitt `substring(1 + 5)` mitten ins Wort ("g hi").
-        final rest = eingabe.substring(1).trimLeft().substring(befehl.length).trim();
-        // Zu lang fuer eine Nachricht: der Text bleibt im Feld, wie sonst auch.
-        if (!await st.senden(cid, rest.isEmpty ? r'¯\_(ツ)_/¯' : '$rest ' r'¯\_(ツ)_/¯')) {
-          throw const SendenAbgelehnt();
-        }
-        return true;
     }
     return false;
+  }
+
+  /// Das Befehlswort am Anfang von [eingabe], klein geschrieben, oder null.
+  String? _befehlswort(String eingabe) {
+    if (!eingabe.startsWith('/')) return null;
+    final wort = eingabe.substring(1).trim().split(RegExp(r'\s+')).first.toLowerCase();
+    return _befehle.contains(wort) ? wort : null;
+  }
+
+  /// "/shrug na gut" wird zu dem Text, der hinausgeht; alles andere bleibt.
+  ///
+  /// KEIN BEFEHL WIE DIE ANDEREN: es ist nur eine Schreibhilfe. Deshalb geht
+  /// es den gewoehnlichen Weg einer Nachricht, mit Zitat und auch geplant.
+  /// Als eigener Befehl verlor es beides (Testlauf vom 22.12.2026).
+  String _mitSchulterzucken(String eingabe) {
+    if (_befehlswort(eingabe) != 'shrug') return eingabe;
+    // Der Rest NACH dem Befehlswort, nicht nach einer festen Stelle: bei
+    // "/ shrug hi" schnitt `substring(1 + 5)` mitten ins Wort ("g hi").
+    final rest = eingabe.substring(1).trimLeft().substring('shrug'.length).trim();
+    return rest.isEmpty ? r'¯\_(ツ)_/¯' : '$rest ' r'¯\_(ツ)_/¯';
   }
 
   void plusMenue(String cid) {
