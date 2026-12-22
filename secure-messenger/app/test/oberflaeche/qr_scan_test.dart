@@ -211,7 +211,7 @@ void main() {
       expect(scanner.istGueltig('WIFI:S:Gast;;'), isFalse);
       expect(scanner.istGueltig('https://example.com/add#$neu'), isFalse);
 
-      final link = '${einladungsLinkFuerQr(neu)}&n=Lisa';
+      final link = '${einladungsLink(neu)}&n=Lisa';
       (tester.state(find.byType(QrScanScreen)) as dynamic).nimmText(link);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));

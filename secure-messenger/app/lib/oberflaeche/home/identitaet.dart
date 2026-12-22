@@ -196,44 +196,25 @@ extension _Identitaet on _HomeState {
     Future.delayed(const Duration(milliseconds: 1400), () { if (mounted) setState(() => copied = false); });
   }
 
-  /// Der fertige Einladungstext in der eingestellten Sprache.
-  String get _einladungsText => einladungsText(st.meineAdresse, lang);
-
-  /// "Freund einladen": Android oeffnet den Teilen-Dialog, alle anderen
-  /// Plattformen legen den Text in die Zwischenablage und sagen es.
-  Future<void> freundEinladen() async {
-    if (st.meineAdresse.isEmpty) return;
-    final text = _einladungsText;
-    if (_nurAufAndroid) {
-      final ok = await FremdeApp.teile(text, titel: t('freund_einladen.knopf'));
-      if (!ok && mounted) _hinweis(t('shareFailed'));
-      return;
-    }
-    try {
-      await Clipboard.setData(ClipboardData(text: text));
-    } on Object {
-      _hinweis(t('freund_einladen.kopierFehler'));
-      return;
-    }
-    _hinweis(t('freund_einladen.kopiert'));
-  }
+  /// "Freund einladen": das Blatt mit QR-Code, Link und Bild
+  /// (einladen_blatt.dart). Auf Android steht Mail im Teilen-Dialog, sonst
+  /// bekommt das Blatt einen Knopf dafuer.
+  Future<void> freundEinladen() => zeigeEinladenBlatt(context, st,
+      perMail: _nurAufAndroid ? null : freundPerMail);
 
   /// "Per E-Mail": oeffnet einen Entwurf im Mailprogramm, nur mit Betreff und
-  /// Text, ohne Empfaenger. Gesendet wird er vom Menschen.
-  Future<void> freundPerMail() async {
-    if (st.meineAdresse.isEmpty) return;
+  /// Text, ohne Empfaenger. Gesendet wird er vom Menschen. Rueckgabe: ob ein
+  /// Mailprogramm da war.
+  Future<bool> freundPerMail() async {
     final link = einladungsMailto(st.meineAdresse, lang);
-    var ok = false;
     try {
       // Wie bei der Wallet (zahlung.dart): Linux und Windows melden bei
       // launchUrl auch Erfolg, wenn kein Programm zustaendig ist.
-      if (kIsWeb || await _Zahlung._hatZustaendigen(link.scheme)) {
-        ok = await launchUrl(link, mode: LaunchMode.externalApplication);
-      }
+      if (!kIsWeb && !await _Zahlung._hatZustaendigen(link.scheme)) return false;
+      return await launchUrl(link, mode: LaunchMode.externalApplication);
     } on Object {
-      ok = false;
+      return false;
     }
-    if (!ok && mounted) _hinweis(t('freund_einladen.mailFehler'));
   }
 
   // ---- ONBOARD ----
@@ -1033,6 +1014,14 @@ extension _Identitaet on _HomeState {
             ),
           ),
         ),
+        // DIE NACKTE ID, nicht der Einladungslink: 2.0.0 bis 2.2.0 nehmen
+        // beim Scannen nur sie an. Eine gewoehnliche Kamera zeigt damit nur
+        // Buchstaben — fuer Neue gibt es den Code unter "Freund einladen".
+        const SizedBox(height: 8),
+        Center(
+            child: Text(t('n_einladen.nurFuerNutzer'),
+                textAlign: TextAlign.center,
+                style: mono(size: 11, color: p.dim, height: 1.5))),
         const SizedBox(height: 16),
 
         // EINE BESCHRIFTUNG FUER DIE GANZE ADRESSE, nicht vierzehn.
@@ -1091,35 +1080,24 @@ extension _Identitaet on _HomeState {
           if (_nurAufAndroid) ...[
             const SizedBox(width: 8),
             Expanded(child: outlineBtn(t('share'), () async {
-              // Geteilt wird die Adresse MIT Strichen — genau das, was der
-              // Empfaenger dann in sein Eingabefeld einfuegt und dort auch als
-              // Beispiel stehen sieht.
-              final ok = await FremdeApp.teile(
-                  adresseFormatiert(st.meineAdresse),
+              // GETEILT WIRD DER LINK, "Kopieren" nebenan gibt die ID. Bis
+              // 22.12.2026 ging auch hier die nackte ID hinaus: 56 Zeichen,
+              // mit denen jemand ohne BitDM nichts anfangen kann. Der Link
+              // laesst sich genauso einfuegen und fuehrt alle anderen auf die
+              // Seite, die beim Einrichten hilft.
+              final ok = await FremdeApp.teile(einladungsLink(st.meineAdresse),
                   titel: t('share'));
               if (!ok && mounted) _hinweis(t('shareFailed'));
             }, accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400)),
           ],
         ]),
         const SizedBox(height: 8),
-        // FREUND EINLADEN: ein fertiger Text mit Link, Download und ID, auf
-        // jeder Plattform. Der Mensch gibt ihn selbst weiter; die App
-        // verschickt nichts.
-        Row(children: [
-          Expanded(child: KeyedSubtree(
-              key: const ValueKey('freund-einladen'),
-              child: outlineBtn(t('freund_einladen.knopf'), freundEinladen,
-                  padding: const EdgeInsets.all(11)))),
-          if (!_nurAufAndroid) ...[
-            const SizedBox(width: 8),
-            Expanded(child: KeyedSubtree(
-                key: const ValueKey('freund-einladen-mail'),
-                child: outlineBtn(t('freund_einladen.mail'), freundPerMail,
-                    accent: false,
-                    padding: const EdgeInsets.all(11),
-                    weight: FontWeight.w400))),
-          ],
-        ]),
+        // FREUND EINLADEN: fuer alle, die BitDM noch nicht haben. Der Mensch
+        // gibt den Link selbst weiter; die App verschickt nichts.
+        KeyedSubtree(
+            key: const ValueKey('freund-einladen'),
+            child: outlineBtn(t('freund_einladen.knopf'), freundEinladen,
+                padding: const EdgeInsets.all(11))),
         const SizedBox(height: 16),
 
         // WIE VIELE GERAETE AUF DIESER IDENTITAET SITZEN — und seit der

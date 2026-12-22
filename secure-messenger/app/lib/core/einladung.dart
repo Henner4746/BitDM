@@ -12,13 +12,14 @@ import 'crypto/address.dart';
 const einladungsWebBasis = 'https://bitdm.net/add#';
 const einladungsAppBasis = 'bitdm://add/';
 
-/// Der Weblink fuer [id], mit der lesbaren Schreibweise (Gruppen mit '-').
+/// Der Weblink fuer [id].
+///
+/// OHNE BINDESTRICHE (seit 22.12.2026): 78 statt 91 Zeichen. Damit bricht ihn
+/// kein Mailprogramm nach 78 Zeichen an einem Strich um, und im QR-Code
+/// ("Freund einladen") werden die Punkte groesser. Zum Vergleichen gibt es die
+/// Gruppen auf der Einladungsseite und unter "Meine ID". Gelesen werden beide
+/// Schreibweisen, von jeder Fassung, die Links kennt.
 String einladungsLink(String id) =>
-    '$einladungsWebBasis${BitdmAddress.format(id)}';
-
-/// Derselbe Weblink ohne Bindestriche, fuer den QR-Code: 78 statt 91 Zeichen,
-/// also groessere Punkte bei gleicher Flaeche. Gelesen wird er ueberall gleich.
-String einladungsLinkFuerQr(String id) =>
     '$einladungsWebBasis${BitdmAddress.normalize(id)}';
 
 /// Der App-Link fuer [id].

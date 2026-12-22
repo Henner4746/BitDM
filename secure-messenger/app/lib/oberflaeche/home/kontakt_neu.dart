@@ -291,9 +291,8 @@ extension _KontaktNeu on _HomeState {
           // KEIN QR-SCANNER AUSSERHALB VON ANDROID. pubspec.lock bringt nur
           // camera_android_camerax, camera_avfoundation und camera_web mit —
           // auf Windows und Linux wirft `availableCameras()` eine
-          // MissingPluginException, und `_starte()` in qr_scan_screen.dart
-          // faengt nur CameraException. Der Druck landete also auf einer Seite
-          // mit Fehlerbild statt auf einem Scanner. Im Web gibt es camera_web,
+          // MissingPluginException. Der Druck landete also auf einer Seite mit
+          // Fehlermeldung statt auf einem Scanner. Im Web gibt es camera_web,
           // dort ist aber `startImageStream` nicht umgesetzt — dasselbe Ende.
           //
           // Dieselbe Begruendung wie bei den Anmeldefaktoren (`_faktorGehtHier`):
@@ -319,6 +318,11 @@ extension _KontaktNeu on _HomeState {
           const SizedBox(height: 12),
           Text(t('badAddress'), style: mono(size: 11.5, color: p.accLight, height: 1.5)),
         ],
+        // WER KEINE ID HAT, WEIL DER ANDERE BITDM NOCH NICHT HAT, stand hier
+        // vor einem Feld, das er nicht fuellen kann.
+        const SizedBox(height: 4),
+        _textVerweis(t('n_einladen.nochNicht'), freundEinladen,
+            key: const ValueKey('add-einladen')),
         // Wie auf 'secure': im Fenster schob der Spacer die 11-pt-Fussnote an
         // den unteren Fensterrand, mit mehreren hundert Pixeln Leere darueber.
         // Und weil Spacer und Scrollview nicht zusammengehen, war der

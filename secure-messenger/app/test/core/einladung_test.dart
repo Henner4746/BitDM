@@ -1,3 +1,4 @@
+import 'package:bitdm/core/crypto/address.dart';
 import 'package:bitdm/core/einladung.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,7 +27,7 @@ void main() {
     for (final link in [
       '${einladungsLink(roh)}&n=Lisa',
       '${einladungsLink(roh)}?n=Lisa&e=abc123',
-      '${einladungsLinkFuerQr(roh)}&n=J%C3%BCrgen%20M.',
+      '${einladungsLink(roh)}&n=J%C3%BCrgen%20M.',
       '${einladungsAppLink(roh)}?n=Lisa',
       '${einladungsAppLink(roh)}/?n=Lisa',
       '${einladungsAppLink(roh)}&e=1&n=/x#y',
@@ -75,12 +76,17 @@ void main() {
     expect(idAusEinladung('${einladungsLink(roh)}&add=zzzz9999zzzz9999'), roh);
   });
 
-  test('der Link fuer den QR-Code: ohne Striche, dieselbe ID', () {
+  test('der Weblink ist kurz: ohne Striche, 78 Zeichen', () {
     const lang = 'abcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrstuvwx';
-    final qr = einladungsLinkFuerQr(einladungsLink(lang).split('#').last);
-    expect(qr, 'https://bitdm.net/add#$lang');
-    expect(qr.length, 78);
-    expect(idAusEinladung(qr), lang);
+    expect(einladungsLink(BitdmAddress.format(lang)),
+        'https://bitdm.net/add#$lang');
+    expect(einladungsLink(lang).length, 78);
+  });
+
+  test('ein Link mit Strichen aus einer aelteren Fassung geht weiter', () {
+    expect(
+        idAusEinladung('https://bitdm.net/add#${BitdmAddress.format(roh)}'),
+        roh);
   });
 
   test('der Weblink traegt die ID nur nach dem #', () {
