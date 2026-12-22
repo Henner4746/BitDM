@@ -161,9 +161,7 @@ extension _Einstellungen on _HomeState {
             st.einstellungen.hoherKontrast,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(
                 hoherKontrast: !st.einstellungen.hoherKontrast))),
-        // NICHT IM BROWSER: dort meldet BitDM nichts, es gaebe nichts, was
-        // ruhen koennte.
-        if (!kIsWeb) ...[
+        // Auch im Browser: seit 22.12.2026 meldet der bei offenem Tab.
         const SizedBox(height: 3),
         toggleRow(t('quietHours'), t('quietHoursSub'), st.einstellungen.ruheAn,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(ruheAn: !st.einstellungen.ruheAn))),
@@ -178,7 +176,6 @@ extension _Einstellungen on _HomeState {
                   () => _waehleRuhe(false), padding: const EdgeInsets.all(10))),
             ]),
           ),
-        ],
         const SizedBox(height: 3),
         toggleRow(t('decryptFx'), t('decryptFxSub'), st.einstellungen.entschluesseln,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(

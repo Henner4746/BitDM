@@ -2,6 +2,8 @@
 // als in der App (Nachttest vom 22.12.2026: "Ohne Schutz weiter?" versprach im
 // Browser den Schluesselbund, dabei ist nach dem Neuladen alles weg).
 
+import 'dart:io';
+
 import 'package:bitdm/data.dart';
 import 'package:bitdm/texte/alle.dart';
 import 'package:bitdm/texte/n_webtabs.dart';
@@ -36,6 +38,16 @@ void main() {
     final en = textFuer('en', 'hilfe.hintergrund.antwort', browser: true);
     expect(en, isNot(contains('no notifications')));
     expect(en, contains('red dot'));
+  });
+
+  // kIsWeb ist hier immer false, darum am Quelltext: vor dem Schalter darf
+  // keine Browser-Weiche mehr stehen, denn auch der Browser meldet jetzt.
+  test('die Ruhezeit steht auch im Browser in den Einstellungen', () {
+    final q =
+        File('lib/oberflaeche/home/einstellungen.dart').readAsStringSync();
+    final stelle = q.indexOf("toggleRow(t('quietHours')");
+    expect(stelle, greaterThan(200));
+    expect(q.substring(stelle - 200, stelle), isNot(contains('kIsWeb')));
   });
 
   test('ohne App-Passwort: im Browser kein Schluesselbund, kein "ohne Rueckfrage"', () {
