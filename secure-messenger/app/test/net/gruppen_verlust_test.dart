@@ -371,4 +371,41 @@ void main() {
     expect(await anna.core.empfaengerVon(g.id, neu.id),
         {bob.core.myId, carl.core.myId});
   }, timeout: const Timeout(Duration(minutes: 3)));
+
+  // Browserpruefung vom 22.12.2026, Fund 2: Antworten standen vor der Frage.
+  test('WER OFFLINE WAR, sieht die Gruppe in der Reihenfolge, in der geschrieben wurde',
+      () async {
+    final anna = await nutzer('anna');
+    final bob = await nutzer('bob');
+    final carl = await nutzer('carl');
+    await befreunde(anna, bob);
+    await befreunde(anna, carl);
+    await befreunde(bob, carl);
+    final g = await anna.core
+        .legeGruppeAn('Runde', [bob.core.myId, carl.core.myId]);
+    await kennt(bob, g.id);
+    await kennt(carl, g.id);
+
+    await carl.core.disconnect();
+    // Immer mehrere von einer Seite: genau dann ueberholte die andere.
+    const folge = 'aaababbaaab';
+    final geschrieben = <String>[];
+    for (var i = 0; i < folge.length; i++) {
+      final wer = folge[i] == 'a' ? anna : bob;
+      final m = await wer.core.sendMessage(g.id, '${wer.name} $i');
+      geschrieben.add(m.id);
+      // Beim Relay ankommen lassen, sonst entscheidet schon das Senden.
+      expect(await bekommt(wer == anna ? bob : anna, m), isTrue);
+    }
+    await carl.core.connect();
+    expect(
+        await Nutzer.warteBis(() =>
+            geschrieben.every((id) => carl.eingang.any((m) => m.id == id))),
+        isTrue);
+    final verlauf = (await carl.core.getMessages(g.id))
+        .map((m) => m.id)
+        .where(geschrieben.contains)
+        .toList();
+    expect(verlauf, geschrieben);
+  });
 }

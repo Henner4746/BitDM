@@ -17,6 +17,8 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Scheitert das Senden oder Speichern, bleibt dein Text im Feld, und BitDM sagt, warum.
 - Nachrichten mit Selbstlöschen verschwinden nicht mehr, bevor sie gesendet sind: Die Frist beginnt erst, wenn sie hinausgehen.
 - Neues Handy ohne Sicherung: Was Freunde in den letzten 14 Tagen geschrieben haben, kommt an, sobald ihr euch wieder hinzugefügt habt.
+- Im Browser bleibt eine Nachricht erhalten, auch wenn du die Seite genau beim Eintreffen neu lädst oder schließt.
+- In Gruppen stehen Nachrichten in der Reihenfolge, in der sie geschrieben wurden, auch wenn du offline warst.
 - „Ablehnen“ fragt nach, wenn du mit der Person schon geschrieben hast. Bisher war der Chat sofort weg.
 
 **Empfang und Meldungen (Android).**

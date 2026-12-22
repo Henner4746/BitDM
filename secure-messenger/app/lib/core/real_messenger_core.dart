@@ -2286,8 +2286,35 @@ class RealMessengerCore implements MessengerCore {
   /// liefert nach dem Verbinden einen ganzen Stapel), rasten denselben
   /// Ratchet von zwei Staenden aus weiter — der zweite ueberschreibt den
   /// Fortschritt des ersten, und die naechste Nachricht passt zu keinem der
-  /// beiden. Verschiedene Gegenstellen laufen weiter nebeneinander.
+  /// beiden.
   final _eingangsKetten = <String, Future<void>>{};
+
+  /// UEBER ALLE ABSENDER HINWEG GILT DIE REIHENFOLGE DES RELAYS. Der Verlauf
+  /// ordnet nach dem Ablegen, und mit Ketten nur je Absender wurde aus
+  /// "Anna 1, Anna 2, Bob 1" in einer Gruppe "Anna 1, Bob 1, Anna 2": Antworten
+  /// standen vor der Frage (Browserpruefung vom 22.12.2026, wer offline war).
+  /// Jeder Umschlag wartet deshalb auf das Tor des vorigen, gleich von wem.
+  ///
+  /// NUR NICHT AUFS NETZ. Muss einer erst eine Geraeteliste holen
+  /// ([_darfNachNachfrage]), gehen sein Tor und die seiner Nachfolger
+  /// auf — sonst hielte eine langsame Antwort alle anderen Chats auf.
+  Completer<void>? _letztesTor;
+  final _tore = <String, List<Completer<void>>>{};
+  final _amNetz = <String>{};
+
+  /// [_darfEmpfangen], ohne dass die anderen Absender darauf warten.
+  Future<bool> _darfNachNachfrage(String von, int vonGeraet) async {
+    final schluessel = '$von:$vonGeraet';
+    _amNetz.add(schluessel);
+    for (final tor in _tore[schluessel] ?? const <Completer<void>>[]) {
+      if (!tor.isCompleted) tor.complete();
+    }
+    try {
+      return await _darfEmpfangen(von, vonGeraet);
+    } finally {
+      _amNetz.remove(schluessel);
+    }
+  }
 
   /// Ein Umschlag ueber die Naehe.
   ///
@@ -2476,7 +2503,15 @@ class RealMessengerCore implements MessengerCore {
     required int? nachweisFuer,
   }) {
     final schluessel = '$von:$vonGeraet';
-    final vorher = _eingangsKetten[schluessel] ?? Future<void>.value();
+    final kette = _eingangsKetten[schluessel] ?? Future<void>.value();
+    final davor = _letztesTor;
+    final vorher = davor == null || davor.isCompleted
+        ? kette
+        : kette.then((_) => davor.future);
+    final tor = _letztesTor = Completer<void>();
+    if (_amNetz.contains(schluessel)) tor.complete();
+    final tore = _tore[schluessel] ??= [];
+    tore.add(tor);
     // Die Kette selbst kennt keine Fehler — sonst liefe nach einem einzigen
     // Wurf nichts mehr von dieser Gegenstelle. Der Aufrufer bekommt [lauf]
     // und damit den Fehler wie bisher. NICHT `lauf.catchError(...)` als
@@ -2494,8 +2529,12 @@ class RealMessengerCore implements MessengerCore {
             ))
         .whenComplete(() {
       fertig.complete();
+      if (!tor.isCompleted) tor.complete();
+      tore.remove(tor);
+      if (identical(_letztesTor, tor)) _letztesTor = null;
       if (identical(_eingangsKetten[schluessel], fertig.future)) {
         _eingangsKetten.remove(schluessel);
+        _tore.remove(schluessel);
       }
     });
     _eingangsKetten[schluessel] = fertig.future;
@@ -2548,7 +2587,7 @@ class RealMessengerCore implements MessengerCore {
     // es die eigene Adresse ist (ein abgemeldetes Zweitgeraet, ein vom Relay
     // erfundenes). Quittiert, damit sie nicht bei jedem Verbinden wiederkommt.
     final darf = _darfEmpfangenSofort(von, vonGeraet) ??
-        await _darfEmpfangen(von, vonGeraet);
+        await _darfNachNachfrage(von, vonGeraet);
     if (!darf) {
       _bestaetigeEmpfang(nachweisFuer);
       return;
