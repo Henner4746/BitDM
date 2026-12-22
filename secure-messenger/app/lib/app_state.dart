@@ -374,9 +374,11 @@ class AppState extends ChangeNotifier {
         bereit = true;
         return;
       } on VaultFormatException {
-        // DIE FACHDATEI IST UNLESBAR, und das heisst: es gab eine Sperre,
-        // also eine Identitaet. Bis 22.12.2026 zeigte die App hier den ersten
-        // Start, und "Identitaet anlegen" haette die Datenbank geloescht.
+        // DIE FACHDATEI IST UNLESBAR, und im Schluesselspeicher liegt nichts:
+        // es gab eine Sperre, also eine Identitaet (sonst oeffnet
+        // VaultSecretStore.read ohne sie). Bis 22.12.2026 zeigte die App hier
+        // den ersten Start, und "Identitaet anlegen" haette die Datenbank
+        // geloescht.
         // Der Sperrbildschirm hat ohne Faktor noch zwei Wege: die zwoelf
         // Woerter und das Zuruecksetzen.
         schluesselspeicherZu = false;

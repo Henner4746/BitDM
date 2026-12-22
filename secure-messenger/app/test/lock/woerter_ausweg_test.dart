@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/crypto/bip39.dart';
+import 'package:bitdm/core/empfang.dart';
 import 'package:bitdm/core/lock/keystore_factor.dart';
 import 'package:bitdm/core/lock/key_vault.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
@@ -247,6 +248,32 @@ void main() {
   });
 
   group('Die Fachdatei ist beschaedigt', () {
+    test('ES GAB GAR KEINE SPERRE: dann oeffnet die App wie immer', () async {
+      // Die Datei gibt es auch ohne Faktor — sie haelt den Empfangstakt. Die
+      // Entropie liegt dann offen im Schluesselspeicher, und nach den Woertern
+      // zu fragen sperrte jemanden aus, der nie eine Sperre hatte.
+      await st.boot();
+      await st.identitaetAnlegen();
+      final adresse = st.meineAdresse;
+      await st.setzeEmpfangsTakt(EmpfangsTakt.stunde);
+      expect(fachdatei().existsSync(), isTrue);
+      st.dispose();
+      await st.core.dispose();
+      fachdatei().writeAsStringSync('{"kaputt": ');
+
+      st = neu();
+      await st.boot();
+      expect(st.gesperrt, isFalse);
+      expect(st.hatIdentitaet, isTrue);
+      expect(st.meineAdresse, adresse);
+
+      // Und eine Sperre laesst sich danach einrichten.
+      await st.fuegePasswortHinzu(neuesPw);
+      await st.sperreWieder();
+      expect(await st.entsperreMitPasswort(neuesPw), isTrue);
+      expect(st.meineAdresse, adresse);
+    });
+
     test('KEIN ERSTER START: die App ist gesperrt, und die Woerter oeffnen sie',
         () async {
       final woerter = await vorbereitet(() => st.fuegePasswortHinzu(altesPw));
