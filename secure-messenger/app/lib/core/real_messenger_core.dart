@@ -2296,6 +2296,7 @@ class RealMessengerCore implements MessengerCore {
     // wird. Ohne diese Zeile waere es ein Absturz aus einem `!` heraus, in
     // einem unawaited-Ablauf, den niemand faengt.
     if (store == null || chats == null) return;
+    _platzWohlFrei(von, vonGeraet);
 
     // BLOCKIERT (Paket "blockieren", Dezember 2026): STILL VERWERFEN, und zwar
     // VOR allem anderen — vor der Geraeteliste (die fragte sonst beim Relay
@@ -2307,7 +2308,6 @@ class RealMessengerCore implements MessengerCore {
     //
     // AUSSER IN EINER GEMEINSAMEN GRUPPE: dann wird entschluesselt, und unten
     // bleibt nur, was die Gruppe zusammenhaelt ([_haeltGruppeZusammen]).
-    _platzWohlFrei(von, vonGeraet);
     final blockiert = von != myId && chats.istBlockiert(von);
     if (blockiert && !_teiltGruppeMit(von)) {
       _bestaetigeEmpfang(nachweisFuer);
@@ -4142,6 +4142,10 @@ class RealMessengerCore implements MessengerCore {
     if (chats == null || store == null) return;
     for (final n in chats.nachzuegler()) {
       if (!_relayOffen || !identical(_store, store)) return;
+      // DER RELAY BREMST: der Rest wartet auf den Wecker. Es koennen Hunderte
+      // sein, jeder weitere wuerde abgewiesen und kostete trotzdem einen
+      // Kettenschluessel (siehe [platzPauseAnfang]).
+      if (_bremsWecker?.isActive ?? false) return;
       if (DateTime.now().toUtc().difference(n.seit) > nachzueglerFrist) {
         chats.vergissNachzuegler(n);
         continue;

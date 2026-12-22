@@ -216,6 +216,37 @@ void main() {
     expect(zahl(kern.myId, 2), 3);
   });
 
+  test('BREMST DER RELAY, laeuft der Nachversand nicht weiter dagegen',
+      () async {
+    final bob = await Fremder.mitGeraeten([1, 3]);
+    await verbinde([bob]);
+    kern.platzPause = const Duration(milliseconds: 100);
+    lage.platzVoll.add('${bob.adresse}:3');
+    for (var i = 0; i < 6; i++) {
+      await kern.sendMessage(bob.adresse, 'Nummer $i');
+    }
+    expect(
+        await warteBis(() => kern.ablageFuerTest.nachzuegler().length == 6),
+        isTrue);
+    await kern.disconnect();
+    lage.platzVoll.clear();
+    lage.bremseFuer[bob.adresse] = 100;
+    final vorher = versuche(bob.adresse, 3);
+    await kern.connect();
+    await warteBis(() => versuche(bob.adresse, 3) > vorher);
+    await ruhe(400);
+    expect(versuche(bob.adresse, 3) - vorher, 1,
+        reason: 'jeder abgewiesene kostet einen Schluessel der Sitzung');
+
+    // Und danach kommen alle, ohne neu zu verbinden.
+    lage.bremseFuer.clear();
+    expect(
+        await warteBis(() => kern.ablageFuerTest.nachzuegler().isEmpty,
+            frist: const Duration(seconds: 15)),
+        isTrue);
+    expect(zahl(bob.adresse, 3), 6);
+  });
+
   test('GELOESCHT, bevor sie nachging: dann geht nichts mehr nach', () async {
     final bob = await Fremder.mitGeraeten([1, 3]);
     await verbinde([bob]);
