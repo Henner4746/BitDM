@@ -140,6 +140,34 @@ void main() {
       expect(await wird(b, a, ContactState.incomingPending), isTrue);
     }, timeout: const Timeout(Duration(minutes: 3)));
 
+    test('ABGELEHNT, DRUEBEN ENTFERNT, dann fragt der Ablehnende selbst an',
+        () async {
+      // Der zweite Weg aus T07: auch wer ablehnt, behaelt die Sitzung.
+      final (a, b) = await kontakte();
+      await a.core.removeContact(b.core.myId);
+      await b.core.removeContact(a.core.myId);
+      await b.core.addContact(a.core.myId);
+      expect(await wird(a, b, ContactState.incomingPending), isTrue);
+      await a.core.declineRequest(b.core.myId);
+      expect(
+          await Nutzer.warteBis(() => b.kontaktEreignisse
+              .any((e) => e.type == ContactEventType.requestDeclined)),
+          isTrue);
+      await b.core.removeContact(a.core.myId);
+      // Wie bis 2.2.0: dort loeschte Entfernen die Sitzung immer.
+      b.core.ablageFuerTest.db.transaction((raw) => raw.execute(
+          'DELETE FROM sessions WHERE address LIKE ?', ['${a.core.myId}%']));
+      await b.neustart();
+      b.core.quittungsVerzug = () => Duration.zero;
+      await b.core.connect();
+
+      await a.core.addContact(b.core.myId);
+      expect(await wird(b, a, ContactState.incomingPending), isTrue);
+      await b.core.acceptRequest(a.core.myId);
+      expect(await wird(a, b, ContactState.active), isTrue);
+      await redenMiteinander(a, b);
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
     test('EINE ANFRAGE, DIE SCHON AUF DER TOTEN SITZUNG HAENGT, HEILT SICH',
         () async {
       // Was 2.0.0 bis 2.2.0 hinterlassen haben: der Kontakt wartet seit Tagen,
