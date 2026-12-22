@@ -109,6 +109,7 @@ part 'home/chatliste.dart';
 part 'home/chatsuche.dart';
 part 'home/kontakt_neu.dart';
 part 'home/kontaktweg.dart';
+part 'home/leitung.dart';
 part 'home/spitznamen.dart';
 part 'home/gruppen.dart';
 part 'home/verteiler.dart';

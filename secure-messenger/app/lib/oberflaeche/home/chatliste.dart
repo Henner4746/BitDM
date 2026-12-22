@@ -349,6 +349,8 @@ extension _Chatliste on _HomeState {
   /// ruehrt, sagt nichts.
   Widget verbindungsPunkt() {
     final (farbe, text, aktiv) = switch (st.verbindung) {
+      // Selbst eingeschaltet ist nicht "offline" ([nurNaheZeile]).
+      _ when st.einstellungen.nurNahbereich => (p.muted, t('nearOnly'), false),
       ConnectionState.online => (p.accLight, t('connOnline'), false),
       ConnectionState.connecting => (p.muted, t('connConnecting'), true),
       // ABGEWIESEN IST NICHT "KEIN NETZ". Der Relay hat etwa gesagt, dass
@@ -490,7 +492,7 @@ extension _Chatliste on _HomeState {
               MediaQuery.withClampedTextScaling(
                   maxScaleFactor: 1.6, child: h2(t('chats'))),
               const SizedBox(width: 10),
-              Flexible(child: verbindungsPunkt()),
+              Flexible(child: _verbindungsKnopf()),
             ]),
           ),
           // EIGENE BESCHRIFTUNG FUER DIE VORLESEFUNKTION.
@@ -564,6 +566,7 @@ extension _Chatliste on _HomeState {
           // IN DER LISTE und nicht darueber: der Text ist lang, und bei grosser
           // Schrift auf einem kleinen Bildschirm liesse er der Liste keinen
           // Platz. So rollt er mit.
+          if (st.einstellungen.nurNahbereich && !_zeigeArchiv) nurNaheZeile(),
           if (st.relayAbsage case final a?
               when st.verbindung == ConnectionState.error ||
                   st.verbindung == ConnectionState.connecting)

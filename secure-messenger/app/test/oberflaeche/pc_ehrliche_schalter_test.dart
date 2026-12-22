@@ -120,7 +120,7 @@ void main() {
         ..clear()
         ..add(const Schritt('pruefIdentitaet', Befund.gut))
         ..add(const Schritt('pruefFunk', Befund.uebersprungen,
-            detail: 'der Schalter steht auf aus'));
+            hinweis: 'n_dialoge.funkAus'));
       await tester.runAsync(() => st.setzeEinstellungen(st.einstellungen));
       await warte(tester);
       expect(find.text('Identity on this device'), findsOneWidget);

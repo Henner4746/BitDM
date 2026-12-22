@@ -204,7 +204,7 @@ void main() {
     // Der Entwurfskern prueft nichts; das Ergebnis kommt von hier.
     st.testSchritte.addAll(const [
       Schritt('pruefIdentitaet', Befund.gut),
-      Schritt('pruefFunk', Befund.uebersprungen, detail: 'der Schalter steht auf aus'),
+      Schritt('pruefFunk', Befund.uebersprungen, hinweis: 'n_dialoge.funkAus'),
     ]);
     await tester.runAsync(() => st.setzeEinstellungen(st.einstellungen));
     await warte(tester);

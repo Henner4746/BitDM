@@ -246,6 +246,8 @@ extension _KontaktNeu on _HomeState {
                 Hinzugefuegt.wartetAufNetz
                     when st.verbindung != ConnectionState.online =>
                   'n_kontaktweg.wartetAufNetz',
+                _ when st.serverKenntNicht(kontakt.id) =>
+                  'n_leitung.idUnbekannt',
                 _ => 'reqSentNote',
               }),
               style: mono(size: 12, color: p.muted, height: 1.4)),
