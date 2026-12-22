@@ -106,6 +106,7 @@ part 'home/navigation.dart';
 part 'home/blockieren.dart';
 part 'home/einladungslink.dart';
 part 'home/teilen.dart';
+part 'home/sperre_frage.dart';
 part 'home/hinweis_erlaubnis.dart';
 part 'home/meldung_ziel.dart';
 

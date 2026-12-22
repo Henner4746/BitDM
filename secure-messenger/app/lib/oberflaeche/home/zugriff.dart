@@ -149,14 +149,16 @@ extension _Zugriff on _HomeState {
   /// manchmal laenger. Dann lieber noch einmal fragen als mit einer
   /// Fehlermeldung abbrechen. Rueckgabe: false, wenn der Nutzer abbricht.
   Future<bool> _mitNachweis(Future<void> Function() tun) async {
+    final ohneSperre = st.faktoren.isEmpty;
     try {
       await tun();
-      return true;
     } on NachweisNoetigException {
       if (!await frischBestaetigt()) return false;
       await tun();
-      return true;
     }
+    // Die erste Sperre: fragen, wann sie zugeht (sperre_frage.dart).
+    if (ohneSperre && st.faktoren.isNotEmpty) unawaited(_frageNachFrist());
+    return true;
   }
 
   /// Stellt um, wann die App sich von selbst wieder abschliesst.
