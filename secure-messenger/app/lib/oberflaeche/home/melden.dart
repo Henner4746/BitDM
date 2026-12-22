@@ -88,7 +88,7 @@ extension _Melden on _HomeState {
                     h2(t('melden.titel'), size: 20),
                     const SizedBox(height: 14),
                     label6(t('melden.id')),
-                    SelectableText(adresseFormatiert(id),
+                    markierbar(adresseFormatiert(id),
                         key: const ValueKey('melden-id'),
                         style: mono(size: 11, color: p.ink, height: 1.45)),
                     const SizedBox(height: 16),

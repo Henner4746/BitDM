@@ -67,6 +67,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 **Mehrere Geräte.**
 - Ein neues Gerät bekommt Kontakte, Gruppen, Blockierungen und Namen von selbst und verpasst die ersten Nachrichten nicht mehr. Der alte Verlauf bleibt auf dem alten Gerät.
 - Anfragen, Gelesenes, Blockieren, Anheften und Archiv gelten auf allen deinen Geräten.
+- Was jemand schrieb, während du ihn blockiert hattest, taucht auch auf einem später hinzugefügten Gerät nicht auf.
 - Gibt jemand anderswo deine 12 Wörter ein, fragen deine Geräte: „Warst du das?“
 - Beim Verbinden steht die Restzeit des Codes da, und ein falscher Code wird gemeldet. Geräte lassen sich benennen.
 - **Wird ein Gerät abgemeldet, bleibt seine Bitcoin-Wallet dort verschlüsselt liegen** und geht mit den 12 Wörtern wieder auf. Bisher wurde sie dabei ohne ein Wort gelöscht.
@@ -123,7 +124,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Linux: Menüeintrag mit Symbol und Einladungslinks (`./menu-entry.sh`). Das Archiv entpackt sich in einen Ordner `bitdm`.
 - Browser: Emoji sind bunt statt Kästchen, und Hebräisch, Arabisch, Chinesisch, Japanisch und Koreanisch sind lesbar. Die Schriften kommen von BitDM selbst, erst wenn sie gebraucht werden.
 - Browser: Ohne App-Passwort fragt er nach, bevor du die Seite verlässt. Die Zahl ungelesener Nachrichten steht im Tab.
-- Browser: Mit Vorlesehilfe geht nicht mehr nur die erste Nachricht hinaus.
+- Browser: Mit Vorlesehilfe geht nicht mehr nur die erste Nachricht hinaus, und der Code für ein neues Gerät und ganze IDs werden vorgelesen.
 - Eine offene Suche zeigt auch Nachrichten, die erst währenddessen ankommen.
 - Browser: Nach den 12 Wörtern legst du gleich ein App-Passwort fest. So bleibt deine Identität auch nach dem Schließen da. Gab es dort schon eine, holt BitDM sie mit deinen Wörtern zurück.
 - Browser: Der Ladebildschirm zeigt, wie weit er ist, und lädt nach einem Abriss weiter.

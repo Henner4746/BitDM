@@ -277,6 +277,42 @@ void main() {
           reason: 'sonst meldet sich Anna am Handy als Fremde');
     });
 
+    test('WAS IN EINER BLOCKADE KAM, erscheint auch auf einem spaeter '
+        'gekoppelten Geraet nicht', () async {
+      await aufbau();
+      final a = anna.core.myId;
+      await handy.core.blockiere(a);
+      await anna.core.sendMessage(bob, 'waehrend der Sperre');
+      await Future<void>.delayed(const Duration(seconds: 1));
+      await handy.core.hebeBlockierungAuf(a);
+      await handy.core.addContact(a, displayName: 'Anna');
+      expect(
+          await wartet(() async =>
+              (await kontakt(handy, a))?.state == ContactState.active),
+          isTrue);
+
+      laptop = await bobsGeraet('bob-laptop');
+      await koppele(handy, laptop);
+      expect(await wartet(() async => await kontakt(laptop, a) != null), isTrue);
+      // GEGENPROBE: danach Geschriebenes kommt auf beiden an. Es geht nach dem
+      // Nachgereichten hinaus; ist es da, waere das andere auch da.
+      await anna.core.sendMessage(bob, 'danach');
+      expect(await hat(laptop, a, 'danach'), isTrue);
+      expect(await hat(handy, a, 'danach'), isTrue);
+      await Future<void>.delayed(const Duration(seconds: 3));
+      for (final x in [laptop, handy]) {
+        expect((await x.core.getMessages(a)).map((m) => m.text),
+            isNot(contains('waehrend der Sperre')),
+            reason: x.name);
+      }
+      expect(
+          (await anna.core.getMessages(bob))
+              .firstWhere((m) => m.text == 'waehrend der Sperre')
+              .status,
+          MessageStatus.sent,
+          reason: 'sie erfuehre sonst, dass es gelesen wurde');
+    });
+
     test('gelesen, Name, Frist und Anheften', () async {
       await zuZweit();
       final a = anna.core.myId;

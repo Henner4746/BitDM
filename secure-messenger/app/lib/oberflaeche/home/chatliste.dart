@@ -650,7 +650,7 @@ extension _Chatliste on _HomeState {
                 Text(kontaktTitel(k.id), maxLines: 2, overflow: TextOverflow.ellipsis, style: doto(size: 13, weight: FontWeight.w600, color: p.tintInk, spacing: 0.8)),
                 const SizedBox(height: 3),
                 // Ein eigener Halt, sonst ist die ganze Karte ein Textfeld.
-                Semantics(container: true, child: SelectableText(adresseFormatiert(k.id),
+                Semantics(container: true, child: markierbar(adresseFormatiert(k.id),
                     key: ValueKey('anfrage-adresse-${k.id}'),
                     style: mono(size: 10.5, color: p.tintInk, height: 1.45))),
               ]),

@@ -2738,8 +2738,10 @@ class RealMessengerCore implements MessengerCore {
     // dem, was die Gruppe zusammenhaelt, still verwerfen. Den
     // Sitzungsfortschritt festschreiben wie bei jeder Steuernachricht — sonst
     // liesse sich die naechste Gruppennachricht dieses Mitglieds nicht mehr
-    // entschluesseln.
-    if (blockiert && !_haeltGruppeZusammen(payload)) {
+    // entschluesseln. Dasselbe gilt fuer das, was jemand waehrend einer
+    // inzwischen aufgehobenen Sperre schrieb und diesem Geraet nachreicht.
+    if ((blockiert || (von != myId && _fielInSperre(von, payload))) &&
+        !_haeltGruppeZusammen(payload)) {
       chats.speichereNurSitzung(store);
       _bestaetigeEmpfang(nachweisFuer);
       return;
@@ -4243,7 +4245,7 @@ class RealMessengerCore implements MessengerCore {
     // eines Blockierten vorfuellen, und still aufgehoben haette ein Druck auf
     // "Anfrage senden" die Sperre fuer ihn beendet.
     if (_chats!.istBlockiert(adresse)) {
-      _chats!.hebeBlockierungAuf(adresse);
+      _gibFrei(adresse, DateTime.now());
       _sagEigenen({'a': 'sperre', 'i': adresse, 'an': 0},
           felder: ['s:$adresse']);
     }
@@ -4437,7 +4439,7 @@ class RealMessengerCore implements MessengerCore {
     if (chats == null) throw const NotInitializedException();
     final a = BitdmAddress.normalize(adresse);
     if (!chats.istBlockiert(a)) return;
-    chats.hebeBlockierungAuf(a);
+    _gibFrei(a, DateTime.now());
     // MIT DEM KONTAKT, wenn er hier noch steht: das Geraet, auf dem blockiert
     // wurde, hat ihn geloescht.
     final k = chats.kontakt(a);
@@ -6176,7 +6178,10 @@ class RealMessengerCore implements MessengerCore {
     try {
       await ordner.create(recursive: true);
       final ziel = _freieAnhangDatei(ordner, eintrag.name);
-      final fertig = await AnhangEmpfang(lager: _lager()).hole(
+      final fertig = await AnhangEmpfang(
+        lager: _lager(),
+        ersteGeduld: holGeduldFuerTest ?? const Duration(seconds: 1),
+      ).hole(
         rezept,
         ziel,
         // VERSCHLUESSELT AUF DEN DATENTRAEGER, schon beim Empfang — es gibt
@@ -6247,6 +6252,11 @@ class RealMessengerCore implements MessengerCore {
     _anhangWechsel.add(neu);
     return neu;
   }
+
+  /// Die erste Pause nach einem Abriss beim Holen, kuerzer nur im Test: alle
+  /// Versuche zusammen warten sonst eine Minute.
+  @visibleForTesting
+  Duration? holGeduldFuerTest;
 
   LagerClient _lager() => _lagerClient ??= LagerClient(basis: lagerUri);
 

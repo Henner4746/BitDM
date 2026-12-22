@@ -61,7 +61,7 @@ extension _GruppenMitglied on _HomeState {
                   label6(t('n_gruppen.ganzeId')),
                   // GANZ, nicht gekuerzt: sie ist der Schluessel. Nur wer sie
                   // vergleichen kann, weiss, wen er da hinzufuegt.
-                  SelectableText(adresseFormatiert(adresse),
+                  markierbar(adresseFormatiert(adresse),
                       key: const ValueKey('mitglied-id'),
                       style: mono(size: 12, color: p.ink, height: 1.6)),
                   const SizedBox(height: 8),

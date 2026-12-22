@@ -15,6 +15,9 @@ const Map<String, Map<String, String>> texteNGeraete = {
     'n_geraete.zeileEins': 'Only this one. Add another here.',
     'n_geraete.zeileMehr': '{n} devices. Add, rename or sign out.',
 
+    // Kontakt entfernen, wenn es weitere Geraete gibt.
+    'n_geraete.entfernenNurHier': 'On your other devices the contact stays.',
+
     // Die Liste.
     'n_geraete.nichtInListe':
         'This device is not confirmed yet. Once it is, you can sign out other devices here.',
@@ -67,6 +70,8 @@ const Map<String, Map<String, String>> texteNGeraete = {
     'n_geraete.zeileEins': 'Nur dieses. Hier fügst du ein weiteres hinzu.',
     'n_geraete.zeileMehr': '{n} Geräte. Hinzufügen, umbenennen, abmelden.',
 
+    'n_geraete.entfernenNurHier':
+        'Auf deinen anderen Geräten bleibt der Kontakt.',
     'n_geraete.nichtInListe':
         'Dieses Gerät ist noch nicht bestätigt. Danach kannst du hier andere Geräte abmelden.',
     'n_geraete.umbenennen': 'Umbenennen',

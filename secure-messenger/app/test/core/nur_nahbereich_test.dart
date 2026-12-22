@@ -341,6 +341,7 @@ void main() {
       final anderer = await fremdeAdresse();
       await kern.addContact(anderer);
       legeAngekuendigtenAnhangAn(kern, anderer);
+      kern.holGeduldFuerTest = const Duration(milliseconds: 5);
 
       await expectLater(kern.holeAnhang(anderer, 'anhang-1'),
           throwsA(isNot(isA<NurNahbereichException>())));

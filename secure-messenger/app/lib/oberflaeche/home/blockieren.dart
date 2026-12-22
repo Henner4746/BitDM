@@ -181,8 +181,12 @@ extension _Blockieren on _HomeState {
   /// in Grossbuchstaben passen auf einem schmalen Telefon nicht in eine Reihe.
   Widget anfrageBlockierenKnopf(Contact k) => KeyedSubtree(
         key: ValueKey('anfrage-blockieren-${k.id}'),
-        child: smallBtn(t('blockieren.ablehnenUndBlockieren'),
-            () => _blockiereMitRueckfrage(k.id, anfrage: true)),
+        // Linksbuendig wie die Knoepfe darueber.
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: smallBtn(t('blockieren.ablehnenUndBlockieren'),
+              () => _blockiereMitRueckfrage(k.id, anfrage: true)),
+        ),
       );
 
   /// Einstellungen → Blockiert: wer blockiert ist, und "Aufheben".

@@ -527,6 +527,9 @@ extension Geraeteverwaltung on RealMessengerCore {
         _zuletztHinzugefuegt = a.deviceId;
         beendeHinzufuegen();
         unawaited(_frischeEigeneGeraeteAuf());
+        // Hat inzwischen ein WEITERES Geraet angeklopft, fiel sein Hinweis in
+        // diesen Lauf und waere verloren.
+        unawaited(_pruefeFremdeAnfrage());
         return;
       }
       // ABER DER BESITZER ERFAEHRT, dass ein falscher Code ankam — sonst

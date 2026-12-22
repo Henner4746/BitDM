@@ -21,6 +21,7 @@ import 'app_state.dart';
 import 'core/real_messenger_core.dart' show ListenStand, GeraetAnzeige;
 import 'core/spitzname.dart';
 import 'data.dart' show Pal;
+import 'oberflaeche/markierbar.dart';
 
 /// Was diese Oberflaeche vom Hauptbildschirm braucht: Farben, Texte,
 /// Schriften und den Hinweiskasten. Als Buendel, weil die Bausteine dort
@@ -510,7 +511,7 @@ class _CodeFensterState extends State<_CodeFenster> {
             Text(t('geraeteCodeText'), style: stil.text(12, p.muted)),
             const SizedBox(height: 14),
             Center(
-              child: SelectableText(code,
+              child: markierbar(code,
                   key: const ValueKey('beitrittscode'),
                   textAlign: TextAlign.center,
                   style: stil.titel(22, p.ink)),

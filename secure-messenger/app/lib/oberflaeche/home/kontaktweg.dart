@@ -202,7 +202,7 @@ extension _Kontaktweg on _HomeState {
                         const SizedBox(height: 3),
                         // DIE GANZE ADRESSE: hier faellt auf, dass man die
                         // falsche genommen hat.
-                        SelectableText(adresseFormatiert(id),
+                        markierbar(adresseFormatiert(id),
                             style: mono(size: 10.5, color: p.muted, height: 1.45)),
                       ]),
                     ),

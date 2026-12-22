@@ -357,6 +357,8 @@ extension EigeneGeraete on RealMessengerCore {
     final eintraege = <(String, Map<String, Object?>)>[
       if (!nurGruppen) ...[
         for (final b in chats.blockierte()) ('b', b.alsJson()),
+        for (final e in _sperrzeiten())
+          ('z', {'a': e.adresse, 'v': e.von, 'b': e.bis}),
         for (final k in chats.alleKontakte())
           if (k.id != myId) ('k', _kontaktAlsJson(k)),
         for (final e in _geraetenamen().entries) ('d', {'k': e.key, 'n': e.value}),
@@ -497,6 +499,12 @@ extension EigeneGeraete on RealMessengerCore {
       if (a is String && t is int) {
         _nimmSperreVonNebenan(
             a, _zeitAus(t), n is String ? n : null);
+      }
+    }
+    for (final z in liste('z')) {
+      if (z case {'a': final String a, 'v': final int v, 'b': final int b}
+          when _taugtAlsFremde(a)) {
+        _merkeSperrzeit(a, _zeitAus(v), _zeitAus(b), gebracht: true);
       }
     }
     for (final k in liste('k')) {
@@ -681,6 +689,68 @@ extension EigeneGeraete on RealMessengerCore {
     return false;
   }
 
+  // ═══════════════════════════════════════════ Von wann bis wann jemand gesperrt war
+  //
+  // WAS IN EINER BLOCKADE KAM, BLEIBT VERWORFEN — auch auf einem Geraet, das
+  // erst danach dazukommt. Der Absender hat es noch als "gesendet" und reicht
+  // es einem neuen Geraet nach (nachreichen.dart); dort war die Sperre laengst
+  // aufgehoben, es erschien, und er sah "Gelesen" (Nachpruefung r13 vom
+  // 22.12.2026). Deshalb reist die Zeit der Sperre beim Koppeln mit.
+  //
+  // NUR DAS NEUE GERAET ([gebracht]) misst daran. Auf den alten wurde schon
+  // verworfen, was kam; dort koennte eine falsch gehende Uhr des Absenders
+  // nur noch etwas treffen, das gelten soll.
+
+  List<({String adresse, int von, int bis, bool gebracht})> _sperrzeiten() {
+    try {
+      final j = jsonDecode(_db?.meta('sperrzeiten') ?? '[]');
+      return [
+        if (j is List)
+          for (final e in j)
+            if (e case {'a': final String a, 'v': final int v, 'b': final int b})
+              (adresse: a, von: v, bis: b, gebracht: e['g'] == 1),
+      ];
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  /// Aelteres als vierzehn Tage reicht niemand mehr nach.
+  void _merkeSperrzeit(String adresse, DateTime von, DateTime bis,
+      {bool gebracht = false}) {
+    final ab = DateTime.now()
+        .toUtc()
+        .subtract(RealMessengerCore.nachzueglerFrist)
+        .millisecondsSinceEpoch;
+    final neu = (
+      adresse: adresse,
+      von: von.toUtc().millisecondsSinceEpoch,
+      bis: bis.toUtc().millisecondsSinceEpoch,
+      gebracht: gebracht,
+    );
+    final alle = {..._sperrzeiten(), neu}.where((e) => e.bis >= ab);
+    _setzeMeta(
+        'sperrzeiten',
+        jsonEncode([
+          for (final e in alle)
+            {'a': e.adresse, 'v': e.von, 'b': e.bis, if (e.gebracht) 'g': 1},
+        ]));
+  }
+
+  /// Hebt eine Sperre auf und merkt sich, wie lange sie galt.
+  void _gibFrei(String adresse, DateTime bis) {
+    final b = _chats!.blockierte().where((x) => x.adresse == adresse).firstOrNull;
+    if (b != null) _merkeSperrzeit(adresse, b.seit, bis);
+    _chats!.hebeBlockierungAuf(adresse);
+  }
+
+  /// Ob [p] geschrieben wurde, als [von] auf den anderen Geraeten gesperrt war.
+  bool _fielInSperre(String von, Payload p) {
+    final ms = p.sentAt.toUtc().millisecondsSinceEpoch;
+    return _sperrzeiten().any((e) =>
+        e.gebracht && e.adresse == von && ms >= e.von && ms <= e.bis);
+  }
+
   void _nimmSperreVonNebenan(String adresse, DateTime seit, String? name) {
     final chats = _chats!;
     if (!_taugtAlsFremde(adresse) || !_giltNoch('s:$adresse', seit)) return;
@@ -708,7 +778,7 @@ extension EigeneGeraete on RealMessengerCore {
     if (!_giltNoch('s:$adresse', wann) || (b?.seit.isAfter(wann) ?? false)) {
       return;
     }
-    chats.hebeBlockierungAuf(adresse);
+    _gibFrei(adresse, wann);
     if (kontakt != null && kontakt['i'] == adresse) {
       _nimmKontaktVonNebenan(kontakt, wann);
     }

@@ -191,7 +191,11 @@ extension _Nahbereich on _HomeState {
         backgroundColor: p.surf,
         title: Text(t('removeContact'),
             style: mono(size: 15, weight: FontWeight.w500, color: p.ink)),
-        content: Text(t('removeAsk'),
+        content: Text(
+            [
+              t('removeAsk'),
+              if (st.eigeneGeraete.length > 1) t('n_geraete.entfernenNurHier'),
+            ].join(' '),
             style: mono(size: 12.5, color: p.muted, height: 1.5)),
         actions: [
           TextButton(
