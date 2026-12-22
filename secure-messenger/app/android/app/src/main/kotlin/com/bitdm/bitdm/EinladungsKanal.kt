@@ -32,8 +32,12 @@ class EinladungsKanal : MethodChannel.MethodCallHandler {
          */
         const val EXTRA_LINK = "com.bitdm.bitdm.EINLADUNG"
 
-        /** Laenger ist kein Einladungslink. Was laenger ist, geht nicht weiter. */
-        private const val HOECHSTLAENGE = 512
+        /**
+         * Laenger ist kein Einladungslink. Was laenger ist, geht nicht weiter.
+         * Mit Platz fuer Zusaetze spaeterer Fassungen hinter der ID; dieselbe
+         * Zahl steht in lib/core/einladung_eingang.dart.
+         */
+        private const val HOECHSTLAENGE = 2048
 
         /**
          * Der Link aus einer Absicht, oder null, wenn sie keinen Einladungslink

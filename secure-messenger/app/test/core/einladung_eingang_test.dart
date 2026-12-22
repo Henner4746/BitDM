@@ -37,7 +37,17 @@ void main() {
       expect(idAusLink('bitdm://add/%zz'), isNull,
           reason: 'ein kaputtes %-Zeichen darf die App nicht anhalten');
       expect(idAusLink('bitdm://add/${'a' * 600}'), isNull,
+          reason: 'so lang ist keine ID');
+      expect(idAusLink('bitdm://add/$roh?n=${'a' * 3000}'), isNull,
           reason: 'so lang ist kein Einladungslink');
+    });
+
+    test('Zusaetze spaeterer Fassungen: die ID kommt trotzdem an', () {
+      expect(idAusLink('${einladungsAppLink(roh)}?n=Lisa'), roh);
+      expect(idAusLink('${einladungsLink(roh)}&n=Lisa&e=x/'), roh);
+      // Ein Name aus Emojis ist im Link zwoelfmal so lang.
+      final name = Uri.encodeComponent('😀' * 80);
+      expect(idAusLink('${einladungsLink(roh)}&n=$name'), roh);
     });
 
     test('Startargumente: das erste, das ein Link ist; alles andere zaehlt nicht',
@@ -64,6 +74,21 @@ void main() {
     test('auch hinter Flutters eigenem Weg: #/?add=<ID>', () {
       expect(idAusWebAdresse(Uri.parse('https://bitdm.net/app/#/?add=$roh')),
           roh);
+    });
+
+    test('Weiteres daneben stoert nicht, auch Kaputtes nicht', () {
+      for (final hinten in [
+        '#add=$roh&n=Lisa',
+        '#add=$roh?n=Lisa',
+        '#add=$roh&n=%zz',
+        '#n=%zz&add=$roh',
+        '#/?x=1&add=$roh',
+        '?x=1&add=$roh',
+        '#add=$roh&add=zzzz9999zzzz9999',
+      ]) {
+        expect(idAusWebAdresse(Uri.parse('https://bitdm.net/app/$hinten')), roh,
+            reason: hinten);
+      }
     });
 
     test('ohne add, leer oder kaputt: keine Einladung', () {

@@ -29,9 +29,16 @@ import 'package:flutter/services.dart';
 
 import 'einladung.dart';
 
-/// Laenger ist kein Einladungslink (eine ID hat 56 Zeichen, mit Strichen und
-/// Vorsatz gut 90). Was laenger ist, wird gar nicht erst gelesen.
-const einladungHoechstLaenge = 512;
+/// Laenger ist kein Einladungslink. Was laenger ist, wird gar nicht erst
+/// gelesen.
+///
+/// Eine ID hat 56 Zeichen, mit Strichen und Vorsatz gut 90. Der Rest ist Platz
+/// fuer Zusaetze spaeterer Fassungen ([ohneZusatz]): ein Name aus Emojis wird
+/// im Link zwoelfmal so lang. Dieselbe Zahl steht in EinladungsKanal.kt.
+const einladungHoechstLaenge = 2048;
+
+/// So lang darf die ID darin hoechstens sein.
+const _idHoechstLaenge = 128;
 
 /// [idAusEinladung], aber ohne Wurf: ein kaputtes %-Zeichen im Link
 /// (`bitdm://add/%zz`) laesst Uri.decodeComponent werfen, und ein Link von
@@ -39,7 +46,8 @@ const einladungHoechstLaenge = 512;
 String? _ohneWurf(String text) {
   if (text.length > einladungHoechstLaenge) return null;
   try {
-    return idAusEinladung(text);
+    final id = idAusEinladung(text);
+    return id == null || id.length > _idHoechstLaenge ? null : id;
   } catch (_) {
     return null;
   }
@@ -77,23 +85,28 @@ String? idAusStartargumenten(List<String> args) {
 /// nicht an den Server, die Form mit ? schon (dort landet sie im Protokoll).
 /// Flutter schreibt seine eigenen Wege ebenfalls hinter das # ("#/"); auch
 /// `#/?add=<ID>` wird deshalb erkannt.
+///
+/// Weitere Angaben daneben oder dahinter (`#add=<ID>&n=...`) werden
+/// uebergangen, auch kaputte. Steht `add` zweimal da, gilt das erste.
 String? idAusWebAdresse(Uri adresse) {
-  String? roh;
+  final roh = _addAus(adresse.query) ??
+      _addAus(adresse.fragment.replaceFirst(RegExp(r'^[/?]+'), ''));
+  if (roh == null) return null;
   try {
-    roh = adresse.queryParameters['add'];
-    if (roh == null) {
-      var f = adresse.fragment;
-      while (f.startsWith('/') || f.startsWith('?')) {
-        f = f.substring(1);
-      }
-      if (f.isNotEmpty) roh = Uri.splitQueryString(f)['add'];
-    }
+    final wert = Uri.decodeQueryComponent(ohneZusatz(roh));
+    return wert.trim().isEmpty ? null : _ohneWurf(wert);
   } catch (_) {
-    // Kaputte %-Zeichen in der Adresse: dann ist da keine Einladung.
+    // Kaputte %-Zeichen in der ID: dann ist da keine Einladung.
     return null;
   }
-  if (roh == null || roh.trim().isEmpty) return null;
-  return _ohneWurf(roh);
+}
+
+/// Der rohe Wert von `add` in [teil] (`a=1&add=<ID>&b=2`), oder null.
+String? _addAus(String teil) {
+  for (final paar in teil.split('&')) {
+    if (paar.startsWith('add=')) return paar.substring(4);
+  }
+  return null;
 }
 
 /// Die Bildschirme, auf denen "Kontakt hinzufuegen" aufgehen darf.
