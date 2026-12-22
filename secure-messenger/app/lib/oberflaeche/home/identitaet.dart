@@ -411,8 +411,13 @@ extension _Identitaet on _HomeState {
                     _RolltInsBild(child: _hinweisKasten(t('createFailed'))),
                   ],
                   const SizedBox(height: 20),
-                  if (!fest) ...[erstellen, const SizedBox(height: 8)],
-                  Text(t('createNote'), style: mono(size: 11, color: p.dim)),
+                  // Der Satz gehoert zum Knopf: steht der fest unten, sagte
+                  // er allein im Text nichts mehr (Nachtest r9).
+                  if (!fest) ...[
+                    erstellen,
+                    const SizedBox(height: 8),
+                    Text(t('createNote'), style: mono(size: 11, color: p.dim)),
+                  ],
 
                   // DER WEG ZURUECK. Er fehlte bis zum 25.07.2026 ganz —
                   // waehrend der Bildschirm mit den zwoelf Woertern sagte,

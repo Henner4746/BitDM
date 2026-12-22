@@ -482,6 +482,7 @@ extension _Unterhaltung on _HomeState {
       '24h': t('h24'),
       '7d': t('d7'),
     };
+    _tastaturBleibtZu();
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: p.surf,

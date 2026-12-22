@@ -284,6 +284,16 @@ void main() {
     expect(find.text('Speichern'), findsOneWidget);
   });
 
+  testWidgets('EIGENE GROSSE DATEI OHNE KOPIE: EIN SATZ STATT EINES TOTEN KNOPFS',
+      (tester) async {
+    final cid = await inDenChat(tester);
+    final m = await kommt(tester, cid, 'film.mp4',
+        zustand: AnhangZustand.da, meine: true, groesse: 200000000);
+    expect(find.byKey(ValueKey('ohne-kopie-${m.id}')), findsOneWidget);
+    expect(find.text('ÖFFNEN'), findsNothing);
+    expect(find.textContaining('Auf diesem Gerät'), findsNothing);
+  });
+
   testWidgets('ABGELAUFEN: WARUM, UND EINE BITTE AN DEN ABSENDER', (tester) async {
     final cid = await inDenChat(tester);
     final m = await kommt(tester, cid, 'bild-a.jpg', zustand: AnhangZustand.weg);

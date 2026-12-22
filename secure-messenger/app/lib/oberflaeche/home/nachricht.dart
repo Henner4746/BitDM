@@ -294,6 +294,7 @@ extension _Nachricht on _HomeState {
     }
     if (sperre != null) return;
     final ziele = st.weiterleitZiele(cid);
+    _tastaturBleibtZu();
     final ziel = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: p.surf,

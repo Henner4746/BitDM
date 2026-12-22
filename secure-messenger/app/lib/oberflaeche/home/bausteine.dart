@@ -524,6 +524,15 @@ extension _Bausteine on _HomeState {
 
   // ---- OVERLAYS ----
 
+  /// AM HANDY MIT GESCHLOSSENER TASTATUR den Fokus vor einem Blatt abgeben.
+  /// Sonst gibt Flutter ihn beim Schliessen dem Feld zurueck, und die Tastatur
+  /// springt auf, obwohl man sie gerade zugemacht hatte.
+  void _tastaturBleibtZu() {
+    if (!_imFenster && View.of(context).viewInsets.bottom == 0) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
+  }
+
   /// Oeffnet ein Menue: als Blatt von unten — oder, wenn mit der Maus geklickt
   /// wurde ([stelle]), als kleines Menue genau dort.
   ///
@@ -531,12 +540,7 @@ extension _Bausteine on _HomeState {
   /// quer ueber den unteren Fensterrand und weit weg vom Zeiger. Die Eintraege
   /// sind dieselben; nur wo sie stehen, haengt am Zeiger.
   void _zeigeMenue(WidgetBuilder inhalt, {Offset? stelle, double breite = 280}) {
-    // AM HANDY MIT GESCHLOSSENER TASTATUR den Fokus vorher abgeben. Sonst gibt
-    // Flutter ihn beim Schliessen des Menues dem Feld zurueck, und die
-    // Tastatur springt auf, obwohl man sie gerade zugemacht hatte.
-    if (!_imFenster && View.of(context).viewInsets.bottom == 0) {
-      FocusManager.instance.primaryFocus?.unfocus();
-    }
+    _tastaturBleibtZu();
     if (stelle != null && _imFenster) {
       unawaited(showGeneralDialog<void>(
         context: context,

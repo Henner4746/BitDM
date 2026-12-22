@@ -18,6 +18,11 @@ extension _Sperre on _HomeState {
             : t('stickPinWrongLeft').replaceFirst('{n}', '$verbleibend'),
         StickPinNoetigException() => t('stickPinNeeded'),
         FachschluesselUngueltig(:final art) => _ungueltigText(art),
+        // AM SPERRBILD HILFT EINE NEUE PIN NICHT MEHR: mit der alten hat
+        // Android auch den Zugang geloescht. "Richte zuerst eine PIN ein"
+        // schickte also umsonst in die Einstellungen (Nachtest r4).
+        GeraetKannNicht(grund: 'n_sperre.geraet.keineSperre') when st.gesperrt =>
+          _ungueltigText(UnlockFactorKind.deviceCredential),
         GeraetKannNicht(:final grund) => t(grund),
         _ => stickMeldung(e, t),
       };

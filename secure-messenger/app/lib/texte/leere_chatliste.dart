@@ -6,9 +6,9 @@ const Map<String, Map<String, String>> texteLeereChatliste = {
   'en': <String, String>{
     'leere_chatliste.titel': 'Getting started',
     'leere_chatliste.schritt1_titel': 'Share your ID',
-    'leere_chatliste.schritt1_text': 'Your ID is your address. There is no phone number. Show it to a friend.',
+    'leere_chatliste.schritt1_text': 'Your ID is your address. There is no phone number. The easiest way is to send a friend your invitation link.',
     'leere_chatliste.schritt2_titel': 'Send a request',
-    'leere_chatliste.schritt2_text': 'Enter your friend\'s ID, or scan their code, and send a request.',
+    'leere_chatliste.schritt2_text': 'One of you is enough: enter your friend\'s ID, or scan their code, and send a request.',
     'leere_chatliste.schritt3_titel': 'Wait for a yes',
     'leere_chatliste.schritt3_text': 'You can write to each other once the other person accepts. Until then no messages are sent. That way nobody can write to you without your say.',
     'leere_chatliste.einladen': 'Invite a friend',
@@ -25,9 +25,9 @@ const Map<String, Map<String, String>> texteLeereChatliste = {
   'de': <String, String>{
     'leere_chatliste.titel': 'Erste Schritte',
     'leere_chatliste.schritt1_titel': 'ID teilen',
-    'leere_chatliste.schritt1_text': 'Deine ID ist deine Adresse. Eine Telefonnummer gibt es nicht. Zeig sie einem Freund.',
+    'leere_chatliste.schritt1_text': 'Deine ID ist deine Adresse. Eine Telefonnummer gibt es nicht. Am einfachsten schickst du einem Freund deinen Einladungslink.',
     'leere_chatliste.schritt2_titel': 'Anfrage senden',
-    'leere_chatliste.schritt2_text': 'Gib die ID deines Freundes ein oder scanne seinen Code und sende eine Anfrage.',
+    'leere_chatliste.schritt2_text': 'Einer von euch reicht: Gib die ID deines Freundes ein oder scanne seinen Code und sende eine Anfrage.',
     'leere_chatliste.schritt3_titel': 'Auf das Ja warten',
     'leere_chatliste.schritt3_text': 'Schreiben könnt ihr, sobald der andere die Anfrage annimmt. Bis dahin wird keine Nachricht gesendet. So kann dir niemand ungefragt schreiben.',
     'leere_chatliste.einladen': 'Freund einladen',

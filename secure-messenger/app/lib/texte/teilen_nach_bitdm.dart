@@ -11,6 +11,8 @@ const Map<String, Map<String, String>> texteTeilenNachBitdm = {
     'teilen_nach_bitdm.bilder': '{n} pictures',
     'teilen_nach_bitdm.uebersprungen':
         '{n} could not be taken over: not readable, or more than 10 at once.',
+    'teilen_nach_bitdm.uebersprungenEins':
+        '1 item could not be taken over: not readable, or more than 10 at once.',
     'teilen_nach_bitdm.gekuerzt':
         'The text was very long and has been shortened.',
     'teilen_nach_bitdm.leer': 'Nothing arrived that BitDM can take over.',
@@ -35,6 +37,8 @@ const Map<String, Map<String, String>> texteTeilenNachBitdm = {
     'teilen_nach_bitdm.bilder': '{n} Bilder',
     'teilen_nach_bitdm.uebersprungen':
         '{n} ließen sich nicht übernehmen: nicht lesbar oder mehr als 10 auf einmal.',
+    'teilen_nach_bitdm.uebersprungenEins':
+        '1 Datei ließ sich nicht übernehmen: nicht lesbar oder mehr als 10 auf einmal.',
     'teilen_nach_bitdm.gekuerzt':
         'Der Text war sehr lang und wurde gekürzt.',
     'teilen_nach_bitdm.leer': 'Es kam nichts an, das BitDM übernehmen kann.',

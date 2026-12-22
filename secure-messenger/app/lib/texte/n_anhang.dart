@@ -11,6 +11,8 @@ const Map<String, Map<String, String>> texteNAnhang = {
     'n_anhang.leer': 'This file is empty (0 bytes). There is nothing to send.',
     'n_anhang.dateiFehler':
         'BitDM cannot read this file. It may have been moved or deleted.',
+    'n_anhang.ohneKopie':
+        'BitDM keeps no copy of large files. Yours is still where you picked it.',
     'n_anhang.keinPlatz': 'There is not enough free space on this device.',
     'n_anhang.teils': 'Not sent: {liste}. The rest went out.',
     'n_anhang.keins': 'Not sent: {liste}.',
@@ -79,6 +81,8 @@ const Map<String, Map<String, String>> texteNAnhang = {
     'n_anhang.leer': 'Diese Datei ist leer (0 Byte). Da gibt es nichts zu senden.',
     'n_anhang.dateiFehler':
         'BitDM kann diese Datei nicht lesen. Vielleicht wurde sie verschoben oder gelöscht.',
+    'n_anhang.ohneKopie':
+        'Von großen Dateien behält BitDM keine Kopie. Deine liegt noch dort, wo du sie ausgewählt hast.',
     'n_anhang.keinPlatz': 'Auf diesem Gerät ist nicht genug Platz frei.',
     'n_anhang.teils': 'Nicht gesendet: {liste}. Der Rest ist raus.',
     'n_anhang.keins': 'Nicht gesendet: {liste}.',

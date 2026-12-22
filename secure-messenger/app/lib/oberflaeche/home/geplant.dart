@@ -77,6 +77,7 @@ extension _Geplant on _HomeState {
   }
 
   void _geplantBlatt(String cid) {
+    _tastaturBleibtZu();
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: p.surf,

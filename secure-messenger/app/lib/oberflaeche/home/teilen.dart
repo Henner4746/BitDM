@@ -141,7 +141,12 @@ extension _Teilen on _HomeState {
           (g.zuGross, t('n_rest.zuGross')
               .replaceFirst('{grenze}', '${Geteiltes.hoechstGroesse ~/ (1024 * 1024 * 1024)} GB')),
           (g.keinPlatz, t('n_rest.keinPlatz')),
-          (g.uebersprungen, t('teilen_nach_bitdm.uebersprungen')),
+          (
+            g.uebersprungen,
+            t(g.uebersprungen == 1
+                ? 'teilen_nach_bitdm.uebersprungenEins'
+                : 'teilen_nach_bitdm.uebersprungen')
+          ),
         ])
           if (n > 0)
             Padding(

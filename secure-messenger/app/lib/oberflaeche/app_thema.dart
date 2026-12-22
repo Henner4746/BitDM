@@ -130,6 +130,11 @@ ThemeData bitThema(Pal p,
       hourMinuteTextStyle: m(40, dicke: FontWeight.w500),
       dayPeriodTextStyle: m(12, dicke: FontWeight.w600),
       dayPeriodBorderSide: BorderSide(color: p.line),
+      // Ohne diese zwei nahm Flutter seine dritte Farbe: AM stand rosa da.
+      dayPeriodColor: WidgetStateColor.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.accent : Colors.transparent),
+      dayPeriodTextColor: WidgetStateColor.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.onAcc : p.muted),
       dialBackgroundColor: p.surf2,
       dialTextStyle: m(13),
       entryModeIconColor: p.muted,

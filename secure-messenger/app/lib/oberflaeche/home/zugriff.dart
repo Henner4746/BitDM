@@ -944,7 +944,10 @@ extension _Zugriff on _HomeState {
         // Bei offenem Blatt steht die Meldung schon dort.
         if (lockFehler != null && enroll == null) ...[
           const SizedBox(height: 6),
-          _hinweisKasten(lockFehler!),
+          // INS BILD GEROLLT: der Kasten steht unter allen Methoden, bei
+          // kleiner Anzeige also unter dem Rand. Ohne das sah ein Tippen aus,
+          // als haette es nichts getan (Nachtest r4 vom 22.12.2026).
+          _RolltInsBild(child: _hinweisKasten(lockFehler!)),
         ],
         // WAS DER BROWSER ZUM SPEICHER GESAGT HAT (navigator.storage.persist).
         // Erst mit Passwort von Belang: ohne liegt hier nichts von Dauer.

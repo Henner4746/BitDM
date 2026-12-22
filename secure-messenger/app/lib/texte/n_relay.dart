@@ -21,7 +21,7 @@ const Map<String, Map<String, String>> texteRelay = {
     'relay.gesperrt':
         'The server has blocked your ID. You cannot send or receive messages through it. Your chats on this device stay. If you think this is a mistake, write to kontakt@bitdm.net.',
     'relay.geraeteVoll':
-        'Your ID already has 5 devices. Sign one out on one of them: Settings › My ID › Devices.',
+        'Your ID already has 5 devices. Sign one out on one of them: Settings › Devices.',
     'relay.relayVoll':
         'The server is not taking any new IDs at the moment. Your device is fine. BitDM keeps trying by itself.',
     'relay.ueberlastet':
@@ -54,7 +54,7 @@ const Map<String, Map<String, String>> texteRelay = {
     'relay.gesperrt':
         'Der Server hat deine ID gesperrt. Du kannst darüber nichts senden und nichts empfangen. Deine Chats auf diesem Gerät bleiben. Wenn du das für einen Irrtum hältst, schreib an kontakt@bitdm.net.',
     'relay.geraeteVoll':
-        'Deine ID hat schon 5 Geräte. Melde auf einem davon eines ab: Einstellungen › Meine ID › Geräte.',
+        'Deine ID hat schon 5 Geräte. Melde auf einem davon eines ab: Einstellungen › Geräte.',
     'relay.relayVoll':
         'Der Server nimmt gerade keine neuen IDs mehr auf. An deinem Gerät liegt es nicht. BitDM versucht es von selbst weiter.',
     'relay.ueberlastet':

@@ -32,7 +32,7 @@ const Map<String, Map<String, String>> texteNEinstieg = {
 
     // Schritt 2 in der leeren Chatliste, wo es keinen Scanner gibt.
     'n_einstieg.schritt2OhneKamera':
-        "Enter your friend's ID, or paste their invitation link, and send a request.",
+        "One of you is enough: enter your friend's ID, or paste their invitation link, and send a request.",
 
   },
   'de': <String, String>{
@@ -54,7 +54,7 @@ const Map<String, Map<String, String>> texteNEinstieg = {
     'n_einstieg.eigeneId': 'Das ist deine eigene ID. Hier kommt die ID deines Freundes hinein.',
 
     'n_einstieg.schritt2OhneKamera':
-        'Gib die ID deines Freundes ein oder füge seinen Einladungslink ein und sende eine Anfrage.',
+        'Einer von euch reicht: Gib die ID deines Freundes ein oder füge seinen Einladungslink ein und sende eine Anfrage.',
 
   },
 };

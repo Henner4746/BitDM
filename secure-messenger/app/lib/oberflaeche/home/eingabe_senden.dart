@@ -47,7 +47,10 @@ extension _EingabeSenden on _HomeState {
         valueListenable: draftCtl,
         builder: (context, wert, _) {
           final leer = wert.text.trim().isEmpty;
-          if (leer && st.spracheMoeglich && _bearbeitungsZiel == null) {
+          // GETEILTES LIEGT BEREIT (teilen.dart): dann ist Senden gemeint,
+          // auch ohne Text — nicht die Aufnahme und nicht der Hinweis.
+          final bilder = _bearbeitungsZiel == null && _teilen.vorbereitetFuer(cid).isNotEmpty;
+          if (leer && !bilder && st.spracheMoeglich && _bearbeitungsZiel == null) {
             return Semantics(
               container: true,
               button: true,
@@ -55,7 +58,7 @@ extension _EingabeSenden on _HomeState {
               child: _AufnahmeKnopf(p: p, onTap: () => _starteAufnahme(cid)),
             );
           }
-          return _sendeKnopf(bereit: !leer, mitWort: mitWort);
+          return _sendeKnopf(bereit: !leer || bilder, mitWort: mitWort);
         },
       );
 
@@ -98,6 +101,11 @@ extension _EingabeSenden on _HomeState {
               onTap: () {
                 if (draftCtl.text.trim().isNotEmpty) {
                   unawaited(send());
+                } else if (chat != null &&
+                    _bearbeitungsZiel == null &&
+                    _teilen.vorbereitetFuer(chat!).isNotEmpty) {
+                  // Laeuft schon ein Versand, zeigt die Leiste es.
+                  if (!_teilen.sendet && st.versandFrei) unawaited(_sendeGeteilte(chat!));
                 } else {
                   innen.findAncestorStateOfType<TooltipState>()?.ensureTooltipVisible();
                 }

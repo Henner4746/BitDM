@@ -558,7 +558,7 @@ extension _Anhaenge on _HomeState {
             sprachKopf(a)
           else
             anhangKopf(a.name, a.groesse,
-                statt: a.zustand == AnhangZustand.da && !laeuft
+                statt: a.zustand == AnhangZustand.da && a.pfad != null && !laeuft
                     ? '${groesseText(a.groesse)} · ${t('attachHere')}'
                     : null),
           if (_dateiNurInDerApp(a)) ...[
@@ -583,6 +583,14 @@ extension _Anhaenge on _HomeState {
               // UMBRECHEND: bei doppelter Schrift passen die zwei Knoepfe
               // nicht nebeneinander in die Blase. IntrinsicWidth, weil die
               // Trefferflaeche sonst jede Zeile ganz fuer sich nimmt.
+              // OHNE EIGENE KOPIE (ueber 50 MB, oder es war kein Platz) gibt es
+              // hier nichts zu oeffnen. Der Knopf stand trotzdem da und tat
+              // nichts (Nachtest r6 vom 22.12.2026).
+              AnhangZustand.da when a.pfad == null => ConstrainedBox(
+                  key: ValueKey('ohne-kopie-${m.id}'),
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  child: Text(t('n_anhang.ohneKopie'),
+                      style: mono(size: 10.5, color: p.muted, height: 1.45))),
               AnhangZustand.da => Wrap(spacing: Masse.nah, children: [
                   IntrinsicWidth(
                       child: anhangKnopf(t('attachOpen'), () => oeffneAnhang(a))),

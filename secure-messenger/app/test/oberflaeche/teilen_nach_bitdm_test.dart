@@ -25,6 +25,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/sende_stelle.dart';
+
 class FakeBasis implements SecretStore {
   Uint8List? inhalt = Uint8List.fromList(List.generate(16, (i) => i + 7));
   @override
@@ -206,6 +208,31 @@ void main() {
     expect(find.byKey(const ValueKey('teilen-leiste')), findsNothing);
     // Der Text wartet weiter im Feld — er geht mit dem gewoehnlichen Senden.
     expect(st.verlaufVon(ziel).where((m) => m.text == link), isEmpty);
+  });
+
+  testWidgets('LEERES FELD UND EIN BILD BEREIT: AUCH DER KNOPF "SENDEN" SCHICKT ES',
+      (tester) async {
+    final foto = fotoKopie();
+    naechstes = {
+      'gekuerzt': false,
+      'bilder': [
+        {'pfad': foto.path, 'name': 'foto.jpg', 'groesse': foto.lengthSync()},
+      ],
+      'uebersprungen': 0,
+    };
+    await starte(tester);
+    final zeile = find.byKey(ValueKey('teilen-ziel-${st.aktiveKontakte.first.id}'));
+    await tester.ensureVisible(zeile);
+    await tester.tap(zeile);
+    await warte(tester);
+    expect(find.byKey(const ValueKey('teilen-leiste')), findsOneWidget);
+    expect(kern.gesendet, isEmpty);
+
+    await tippeMikro(tester, 'senden-knopf');
+    await bisDa(tester, () => kern.gesendet.isNotEmpty && !foto.existsSync());
+    await warte(tester);
+    expect(kern.gesendet, hasLength(1));
+    expect(find.byKey(const ValueKey('teilen-leiste')), findsNothing);
   });
 
   testWidgets('ZWEI BILDER, UND DAZWISCHEN STELLT SICH EINE DATEI AN: BEIDE GEHEN',
