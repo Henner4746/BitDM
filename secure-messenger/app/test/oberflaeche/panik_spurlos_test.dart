@@ -12,11 +12,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/app_lock.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
+import 'package:bitdm/themen.dart';
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,28 +35,43 @@ class FakeBasis implements SecretStore {
   Future<void> delete() async => inhalt = null;
 }
 
+/// Ein Kern, der nach dem Kaltstart zu ist wie der echte.
+class _ZuerKern extends FakeMessengerCore {
+  bool zu = true;
+  @override
+  Future<bool> initialize() =>
+      zu ? Future.error(const LockedException()) : super.initialize();
+}
+
 const _echtes = 'Kupfer-Regen-Turm-Zaun-9042';
 const _panik = 'rote Katze im Schnee';
 
 void main() {
   late Directory verzeichnis;
   late AppState st;
+  late FakeBasis basis;
+
+  /// Mit dem Zettel fuer Sprache und Thema, wie in main.dart. Ohne ihn sahen
+  /// diese Tests nicht, dass die alte Sprache nach dem Panik-Wort blieb.
+  AppState neu(FakeMessengerCore kern) => AppState(
+        kern..simulateExistingIdentity = true,
+        tresor: VaultSecretStore(
+            datei: vaultDateiIn(verzeichnis.path), basis: basis, jetzt: () => 1000),
+      )..anzeigeAblage = AnzeigeMerker.ablageIn(verzeichnis.path);
 
   setUp(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), (_) async => true);
     verzeichnis = Directory.systemTemp.createTempSync('bitdm-spurlos');
-    st = AppState(
-      FakeMessengerCore()..simulateExistingIdentity = true,
-      tresor: VaultSecretStore(
-          datei: vaultDateiIn(verzeichnis.path), basis: FakeBasis(), jetzt: () => 1000),
-    );
+    basis = FakeBasis();
+    st = neu(FakeMessengerCore());
   });
 
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), null);
     st.dispose();
+    anzeigeThema.value = bauThemen().first;
     try {
       verzeichnis.deleteSync(recursive: true);
     } catch (_) {}
@@ -185,6 +202,35 @@ void main() {
     await tester.runAsync(() => st.allesLoeschen());
     await warte(tester);
     wieNeu('Sprache');
+  });
+
+  testWidgets('NACH EINEM KALTSTART AUCH NICHT: SPRACHE, THEMA UND ZETTEL SIND WEG',
+      (tester) async {
+    await starte(tester);
+    final grundthema = anzeigeThema.value.id;
+    await tester.runAsync(() => st.setzeEinstellungen(
+        st.einstellungen.copyWith(sprache: 'de', thema: 'papier')));
+    await warte(tester);
+    await tester.pumpWidget(const SizedBox());
+    st.dispose();
+
+    st = neu(_ZuerKern());
+    await tester.runAsync(() async {
+      await st.ladeAnzeige();
+      await st.boot();
+    });
+    await tester.pumpWidget(BitApp(state: st));
+    await warte(tester);
+    expect(find.text('GESPERRT'), findsOneWidget, reason: 'Voraussetzung: gesperrt, auf Deutsch');
+    expect(anzeigeThema.value.id, 'papier');
+
+    await tester.enterText(find.byKey(const ValueKey('sperre-passwort')), _panik);
+    await tester.tap(find.text('ENTSPERREN'));
+    await bisWeg(tester);
+    wieNeu('Kaltstart');
+    expect(anzeigeThema.value.id, grundthema);
+    expect(st.anzeigeAblage!.existiert(), isFalse);
+    await warte(tester, 12);
   });
 
   testWidgets('WER SELBST IN RUHE LOESCHT, LIEST WEITER, DASS ALLES WEG IST', (tester) async {
