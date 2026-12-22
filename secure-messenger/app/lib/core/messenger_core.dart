@@ -208,7 +208,8 @@ abstract class MessengerCore {
   ///
   /// [geheim]: der Text verschwindet nach der Zustellung aus dem eigenen
   /// Verlauf und geht nicht an die eigenen Zweitgeraete (Teile der zwoelf
-  /// Woerter fuer Vertrauenskontakte).
+  /// Woerter fuer Vertrauenskontakte). Sie geht immer OHNE Selbstloesch-Frist
+  /// hinaus, auch wenn der Chat eine hat: der Freund soll sie aufheben.
   ///
   /// [weitergeleitet]: der Text stammt aus einer anderen Unterhaltung. Es
   /// reist nur der Vermerk (Payload.weitergeleitet), nie der alte Absender.
