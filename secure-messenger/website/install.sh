@@ -53,11 +53,11 @@ TARGET="/opt/bitdm"
 #
 # BEI JEDEM RELEASE beide Zeilen hochziehen: erst das Tag setzen, dann hier
 # eintragen (`git rev-list -n1 vX.Y.Z`), dann die Seite ausrollen.
-# v2.2.0 (21.12.2026): Tag-Commit. Die nginx-Vorlage fuer /geraeteliste
+# v2.3.0 (22.12.2026): Tag-Commit. Die nginx-Vorlage fuer /geraeteliste
 # steckt seit 02498a1 darin; seit 2.1.0 startet uvicorn ohne WebSocket-Kompression,
 # seit 2.2.0 laeuft der Relay auf einem eigenen Python 3.12.
-REF="v2.2.0"
-REF_COMMIT="c3c07b2aa89ae0039ae51ed26dfa07acc2c7b572"
+REF="v2.3.0"
+REF_COMMIT="f9c71940c184d0c0e1a19f2ce560b86d9bb9209f"
 
 red=$'\033[31m'; green=$'\033[32m'; yellow=$'\033[33m'; bold=$'\033[1m'; off=$'\033[0m'
 say()  { printf '%s\n' "$*"; }
