@@ -31,6 +31,7 @@ import '../nah/wegwahl.dart' show Ausgangsfehler;
 import 'eigenes_netz.dart';
 import 'geraeteliste.dart';
 import 'netz_zugang.dart';
+import 'netzweg.dart' show Netzweg;
 import 'relay_protocol.dart';
 
 /// Warum der Relay dieses Geraet gerade nicht hereinlaesst — dort, wo es KEIN
@@ -251,7 +252,17 @@ class BlobMarke {
 
 class RelayDisconnected extends RelayEvent {
   final int? closeCode;
-  const RelayDisconnected(this.closeCode);
+
+  /// Niemand hat geschlossen: es kam keine Antwort mehr, und die App hat die
+  /// Leitung selbst aufgegeben ([RelayClient.lebt]).
+  final bool stillTot;
+
+  /// Ob der Relay auf dieser Leitung ueberhaupt je etwas bestaetigt hat. Starb
+  /// sie stumm, liegt es nicht am Funkloch, und der naechste Versuch wartet
+  /// laenger (app_state `_planeWiederverbindung`).
+  final bool hatGeantwortet;
+  const RelayDisconnected(this.closeCode,
+      {this.stillTot = false, this.hatGeantwortet = true});
 }
 
 class RelayClient {
@@ -260,15 +271,38 @@ class RelayClient {
     required this.identity,
     Duration? ackTimeout,
     Duration? handshakeTimeout,
+    Duration? aufbauFrist,
+    this.anlaufFrist = const Duration(seconds: 45),
     this.geraeteKennung,
   })  : ackTimeout = ackTimeout ?? const Duration(seconds: 20),
-        handshakeTimeout = handshakeTimeout ?? const Duration(seconds: 15);
+        handshakeTimeout = handshakeTimeout ?? const Duration(seconds: 15),
+        _aufbauFrist = aufbauFrist;
 
   /// Etwa `https://relay.bitdm.net` oder `http://127.0.0.1:8099`.
   final Uri baseUri;
   final SignalIdentity identity;
   final Duration ackTimeout;
   final Duration handshakeTimeout;
+  final Duration? _aufbauFrist;
+
+  /// Wie lange eine FRISCHE Leitung stumm sein darf, bevor sie als tot gilt.
+  ///
+  /// DER RELAY RAEUMT ERST DIE ALTE WEG. Starb sie still, haelt er sie noch
+  /// fuer offen, und eine neue Anmeldung desselben Geraets wartet dort, bis die
+  /// alte zu ist — auf eine Antwort, die nie kommt, bis zu 20 Sekunden
+  /// (relay_server.py, `await old.close`, bis mindestens 2.2.0; gefunden am
+  /// 22.12.2026). So lange bestaetigt er nichts. Wer die neue Leitung da schon
+  /// aufgaebe, finge immer wieder von vorn an.
+  final Duration anlaufFrist;
+
+  /// Wie lange eine HTTP-Anfrage oder das Oeffnen der WebSocket dauern darf.
+  ///
+  /// OHNE DIESE FRIST hing die App in einem Netz, das alles verschluckt, bis
+  /// zu zwei Minuten bei "verbindet" fest, und niemand versuchte es neu.
+  /// Ueber Tor laenger: ein Weg dorthin braucht allein bis zu 45 Sekunden
+  /// (netzweg.dart).
+  Duration get aufbauFrist =>
+      _aufbauFrist ?? Duration(seconds: Netzweg.proxy == null ? 30 : 75);
 
   /// Wie lang ein Nonce des Relays zu sein hat, auf das Byte.
   ///
@@ -374,6 +408,18 @@ class RelayClient {
 
   WsLeitung? _ws;
   var _laufendeNummer = 0;
+
+  /// Die Leitung, die [_gibLeitungAuf] aufgegeben hat. Ihr Schluss kommt
+  /// Sekunden spaeter nach und darf dann nichts mehr melden: bis dahin steht
+  /// womoeglich schon die naechste.
+  WsLeitung? _aufgegeben;
+
+  /// Wie viele Rahmen gekommen sind, und wann der letzte. Jeder zaehlt: wer
+  /// irgendetwas hoert, hat keine tote Leitung.
+  var _gehoert = 0;
+  var _zuletztGehoert = DateTime.fromMillisecondsSinceEpoch(0);
+  var _hatGeantwortet = false;
+  var _verbundenUm = DateTime.fromMillisecondsSinceEpoch(0);
 
   Stream<RelayEvent> get events => _events.stream;
 
@@ -565,7 +611,7 @@ class RelayClient {
 
     final WsLeitung ws;
     try {
-      ws = await wsOeffnen(wsUri);
+      ws = await _mitFrist(wsOeffnen(wsUri), zuSpaet: (w) => w.schliesse());
     } on WsAbgelehnt catch (e) {
       throw RelayException('Verbindung fehlgeschlagen: $e',
           statusCode: e.status);
@@ -573,11 +619,25 @@ class RelayClient {
       throw RelayException('Verbindung fehlgeschlagen: $e');
     }
     _ws = ws;
+    _hatGeantwortet = false;
+    _verbundenUm = DateTime.now();
 
     final angemeldet = Completer<void>();
     ws.rahmen.listen(
-      (roh) => _verarbeite(roh, angemeldet),
+      (roh) {
+        _gehoert++;
+        _zuletztGehoert = DateTime.now();
+        // Ab dem ersten Rahmen NACH der Anmeldung arbeitet der Relay an dieser
+        // Leitung ([anlaufFrist]).
+        if (angemeldet.isCompleted) _hatGeantwortet = true;
+        _verarbeite(roh, angemeldet);
+      },
       onDone: () {
+        // Laengst aufgegeben und gemeldet ([_gibLeitungAuf]).
+        if (identical(_aufgegeben, ws)) {
+          _aufgegeben = null;
+          return;
+        }
         final code = ws.schlusscode;
         _ws = null;
         _brichAlleAcksAb('Verbindung beendet');
@@ -589,7 +649,9 @@ class RelayClient {
               : RelayException('Verbindung vor der Anmeldung beendet '
                   '(Code $code)', code: _codeZu(code)));
         }
-        if (!_events.isClosed) _events.add(RelayDisconnected(code));
+        if (!_events.isClosed) {
+          _events.add(RelayDisconnected(code, hatGeantwortet: _hatGeantwortet));
+        }
       },
       onError: (Object e) {
         if (!angemeldet.isCompleted) {
@@ -937,12 +999,7 @@ class RelayClient {
       'ciphertext': base64.encode(ciphertext),
       'fluechtig': true,
     }));
-    try {
-      await warte.future.timeout(ackTimeout);
-    } on TimeoutException {
-      _wartendeAcks.remove(id);
-      throw const RelayException('keine Bestaetigung vom Server');
-    }
+    await _warteAufAck(id, warte);
   }
 
   /// TARNVERKEHR: ein Rahmen, der von aussen aussieht wie eine Nachricht —
@@ -952,7 +1009,13 @@ class RelayClient {
   /// "message"); wer die Leitung beobachtet, kann ihn nicht von einer echten
   /// unterscheiden. Gegen den Relay selbst hilft das nicht — das waere ein
   /// Tarnverkehr, den er speichern muesste.
-  void sendeGeraeusch() {
+  void sendeGeraeusch() => _schickeGeraeusch(_neueNummer());
+
+  // 0x100000000 statt 1 << 32: im Browser ergibt die Verschiebung 0.
+  String _neueNummer() =>
+      '${_laufendeNummer++}-${_zufall.nextInt(0x100000000)}';
+
+  void _schickeGeraeusch(String id) {
     final ws = _ws;
     if (ws == null) return;
     const alphabet = 'abcdefghijklmnopqrstuvwxyz234567';
@@ -963,11 +1026,141 @@ class RelayClient {
     final laenge = 256 * (1 + _zufall.nextInt(3)) + 60 + _zufall.nextInt(40);
     ws.sende(jsonEncode({
       'type': 'geraeus',
-      // 0x100000000 statt 1 << 32: im Browser ergibt die Verschiebung 0.
-      'id': '${_laufendeNummer++}-${_zufall.nextInt(0x100000000)}',
+      'id': id,
       'to': to,
       'ciphertext': base64.encode(List.generate(laenge, (_) => _zufall.nextInt(256))),
     }));
+  }
+
+  // ═══════════════════════════════════════════════ Lebt die Leitung noch?
+  //
+  // EINE TOTE LEITUNG SCHLIESST NICHT. Startet der Router neu oder wechselt
+  // ein VPN, schluckt sie alles, und die App haelt sie fuer offen: oben stand
+  // "Verbunden", Eigenes blieb auf der Uhr, Fremdes kam nicht (Nachttest vom
+  // 22.12.2026, minutenlang). Gemerkt wird es nur an einer Antwort, die
+  // ausbleibt.
+
+  /// Wann zuletzt irgendetwas vom Relay kam.
+  DateTime get zuletztGehoert => _zuletztGehoert;
+
+  /// Die laufende Frage. Eine genuegt: ihre Antwort gilt fuer alle.
+  Future<bool>? _lebensfrage;
+
+  /// Schickt etwas ueber die Leitung und wartet auf Antwort. False: sie ist
+  /// tot — dann hat [_gibLeitungAuf] sie geschlossen und den Abbruch gemeldet.
+  ///
+  /// GEFRAGT WIRD MIT EINEM TARNRAHMEN: den beantwortet der Relay seit
+  /// September 2026 mit einem `ack` wie eine Nachricht, speichert nichts und
+  /// stoert niemanden damit. Ein neuer Rahmen "lebst du" braeuchte einen neuen
+  /// Relay und fiele auf der Leitung auf.
+  ///
+  /// EIN RELAY DAVOR ANTWORTET DARAUF NICHT. Er ist daran zu erkennen, dass er
+  /// auch fluechtige Rahmen nicht kennt (beides kam in derselben Fassung);
+  /// ihn zu fragen hiesse, eine gute Leitung jede Minute zu kappen.
+  ///
+  /// [hoechstensStill]: kam in dieser Zeit schon etwas, ist die Frage
+  /// beantwortet, und es geht nichts hinaus.
+  Future<bool> lebt(
+      {Duration? frist, Duration hoechstensStill = Duration.zero}) async {
+    if (!isConnected) return false;
+    if (!_kannFluechtig) return true;
+    if (DateTime.now().difference(_zuletztGehoert) < hoechstensStill) {
+      return true;
+    }
+    return _lebensfrage ??= _frageLeitung(frist ?? ackTimeout)
+        .whenComplete(() => _lebensfrage = null);
+  }
+
+  /// [frist], auf einer frischen Leitung laenger ([anlaufFrist]).
+  Duration _geduld(Duration frist) {
+    if (_hatGeantwortet) return frist;
+    final rest = anlaufFrist - DateTime.now().difference(_verbundenUm);
+    return rest > frist ? rest : frist;
+  }
+
+  Future<bool> _frageLeitung(Duration frist) async {
+    final id = _neueNummer();
+    final warte = Completer<void>();
+    _wartendeAcks[id] = warte;
+    final vorher = _gehoert;
+    try {
+      _schickeGeraeusch(id);
+      await warte.future.timeout(_geduld(frist));
+      return true;
+    } on TimeoutException {
+      _wartendeAcks.remove(id);
+      // Etwas anderes kam durch: lahm, aber nicht tot.
+      if (_gehoert != vorher) return true;
+      _gibLeitungAuf();
+      return false;
+    } on Object {
+      // Waehrenddessen geschlossen.
+      _wartendeAcks.remove(id);
+      return false;
+    }
+  }
+
+  /// Wartet auf die Bestaetigung zu [id]. Bleibt sie aus, scheitert dieser
+  /// Versand — und die Leitung wird aufgegeben, wenn seitdem GAR NICHTS mehr
+  /// kam. Kam etwas anderes, entscheidet eine Nachfrage: eine lahme Leitung zu
+  /// kappen, waehrend sie noch uebertraegt, kostete sie nur einen Anlauf.
+  Future<void> _warteAufAck(String id, Completer<void> warte) async {
+    final vorher = _gehoert;
+    try {
+      await warte.future.timeout(_geduld(ackTimeout));
+    } on TimeoutException {
+      _wartendeAcks.remove(id);
+      _antwortBliebAus(vorher);
+      throw const RelayException('keine Bestaetigung vom Server');
+    }
+  }
+
+  void _antwortBliebAus(int vorher) {
+    if (_gehoert == vorher) {
+      _gibLeitungAuf();
+    } else {
+      unawaited(lebt());
+    }
+  }
+
+  /// Schliesst eine Leitung, auf der nichts mehr zurueckkommt, und meldet den
+  /// Abbruch SOFORT.
+  ///
+  /// NICHT AUF DAS SCHLIESSEN WARTEN: die Gegenseite antwortet ja gerade
+  /// nicht. dart:io wartet darauf fuenf Sekunden, ein Browser bis zu einer
+  /// Minute.
+  ///
+  /// Was unterwegs war, bleibt beim Aufrufer liegen und geht nach dem
+  /// naechsten Verbinden noch einmal hinaus, mit derselben Kennung. Hatte der
+  /// Relay es doch schon, verwirft der Empfaenger die zweite Kopie.
+  void _gibLeitungAuf() {
+    final ws = _ws;
+    if (ws == null) return;
+    _ws = null;
+    _aufgegeben = ws;
+    _brichAlleAcksAb('keine Antwort mehr');
+    if (!_events.isClosed) {
+      _events.add(RelayDisconnected(null,
+          stillTot: true, hatGeantwortet: _hatGeantwortet));
+    }
+    unawaited(ws.schliesse().catchError((Object _) {}));
+  }
+
+  /// [was], hoechstens [aufbauFrist] lang. Wird es danach doch noch fertig,
+  /// raeumt [zuSpaet] es weg.
+  Future<T> _mitFrist<T>(Future<T> was,
+      {Future<void> Function(T)? zuSpaet}) {
+    var abgelaufen = false;
+    if (zuSpaet != null) {
+      unawaited(was.then<void>((w) async {
+        if (abgelaufen) await zuSpaet(w);
+      }, onError: (Object _) {}));
+    }
+    return was.timeout(aufbauFrist, onTimeout: () {
+      abgelaufen = true;
+      throw NetzNichtErreichbar(
+          'keine Antwort innerhalb von ${aufbauFrist.inSeconds} Sekunden');
+    });
   }
 
   /// Wie [send], nur an ein bestimmtes GERAET der Adresse.
@@ -998,12 +1191,7 @@ class RelayClient {
       'ciphertext': base64.encode(ciphertext),
     }));
 
-    try {
-      await warte.future.timeout(ackTimeout);
-    } on TimeoutException {
-      _wartendeAcks.remove(id);
-      throw const RelayException('keine Bestaetigung vom Server');
-    }
+    await _warteAufAck(id, warte);
   }
 
   // ══════════════════════════════════ Erlaubnis fuer das Zwischenlager
@@ -1035,6 +1223,7 @@ class RelayClient {
 
     final warte = Completer<BlobMarke>();
     _wartendeMarken[kennung] = warte;
+    final vorher = _gehoert;
     ws.sende(jsonEncode({
       'type': 'blob_marke',
       'kennung': kennung,
@@ -1042,9 +1231,10 @@ class RelayClient {
     }));
 
     try {
-      return await warte.future.timeout(ackTimeout);
+      return await warte.future.timeout(_geduld(ackTimeout));
     } on TimeoutException {
       _wartendeMarken.remove(kennung);
+      _antwortBliebAus(vorher);
       throw const RelayException('keine Erlaubnis vom Server');
     }
   }
@@ -1141,8 +1331,8 @@ class RelayClient {
         path: '$_pfadOhneSchraegstrich$pfad', queryParameters: abfrage);
     final NetzAntwort resp;
     try {
-      resp = await netzAnfrage(methode, uri,
-          json: body == null ? null : jsonEncode(body));
+      resp = await _mitFrist(netzAnfrage(methode, uri,
+          json: body == null ? null : jsonEncode(body)));
     } on NetzNichtErreichbar catch (e) {
       throw RelayException('Relay nicht erreichbar: ${e.grund}');
     }

@@ -218,6 +218,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     return c is RealMessengerCore && c.abgewiesen;
   }
 
+  /// Ob der Server zu dieser ID (noch) nichts hat. Nur bei einer eigenen
+  /// offenen Anfrage von Belang (home/kontaktweg.dart).
+  bool serverKenntNicht(String id) => _echt?.relayKenntNicht(id) ?? false;
+
   /// Was der Relay zuletzt als Grund genannt hat, wenn er dieses Geraet nicht
   /// hereinliess — null bei einem gewoehnlichen Netzfehler.
   RelayAbsage? get relayAbsage {
@@ -235,6 +239,20 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   /// "Noch einmal versuchen" auf dem Hinweis dazu.
   Future<void> verbindeJetzt() => _versucheVerbindung();
+
+  /// "Neu verbinden": auch dann, wenn die Leitung zu stehen scheint.
+  Future<void> neuVerbinden() async {
+    _fehlversuche = 0;
+    if (verbindung == ConnectionState.online) await core.disconnect();
+    await _versucheVerbindung();
+  }
+
+  /// Seit wann keine Verbindung steht, waehrend jemand hinsieht; null, solange
+  /// sie steht. Nur fuer die Anzeige (home/leitung.dart).
+  DateTime? ohneNetzSeit;
+
+  /// Wann zuletzt etwas vom Server kam.
+  DateTime? get zuletztGehoert => _echt?.zuletztGehoert;
 
   // ═══════════════════════════════ Geraeteliste (docs/GERAETEABMELDUNG.md)
   //
@@ -1260,7 +1278,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   void vordergrund(bool sichtbar) {
     if (_imVordergrund == sichtbar) return;
     _imVordergrund = sichtbar;
+    _echt?.leitungBeobachten = sichtbar || verbindungImHintergrund;
     if (sichtbar) {
+      // Was im Hintergrund war, zaehlt nicht: dort ist die Leitung mit Absicht
+      // zu, und gleich steht sie wieder.
+      if (ohneNetzSeit != null) ohneNetzSeit = DateTime.now();
       // Ab hier entscheidet [_sollWiederSperren] — mit derselben Rechnung.
       _hintergrundSperre?.cancel();
       _hintergrundSperre = null;
@@ -1297,6 +1319,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       _fehlversuche = 0;
       if (verbindung != ConnectionState.online && !_fernNachfrist) {
         unawaited(_versucheVerbindung());
+      } else {
+        // "VERBUNDEN" GLAUBT MAN ERST NACH EINER ANTWORT: die Leitung kann im
+        // Hintergrund still gestorben sein. Bis 22.12.2026 half dann nur ein
+        // Neustart der App.
+        unawaited(_echt?.leitungPruefen());
       }
     } else {
       _weggelegtUm = DateTime.now();
@@ -1970,9 +1997,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   void _hoereZu() {
     if (_abos.isNotEmpty) return;
+    _echt?.leitungBeobachten = _imVordergrund || verbindungImHintergrund;
     _abos
       ..add(core.connectionStateChanges.listen((s) {
         verbindung = s;
+        // "Nur in der Naehe" ist kein Funkloch: danach faengt die Uhr neu an.
+        ohneNetzSeit = s == ConnectionState.online || einstellungen.nurNahbereich
+            ? null
+            : ohneNetzSeit ?? DateTime.now();
         if (s == ConnectionState.online) {
           _fehlversuche = 0;
           _wiederverbindung?.cancel();
@@ -1981,6 +2013,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
           unawaited(holeVonSelbst());
         } else if (s == ConnectionState.disconnected ||
             s == ConnectionState.error) {
+          // LEITUNGEN, DIE GLEICH WIEDER STILL STERBEN, zaehlen als
+          // Fehlversuche. Sonst faenge die Pause nach jeder Anmeldung wieder
+          // bei einer Sekunde an (core/leitung.dart).
+          _fehlversuche = max(_fehlversuche, _echt?.stillGestorben ?? 0);
           _planeWiederverbindung();
         }
         notifyListeners();
@@ -2078,6 +2114,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
           notifyListeners();
         }
       }))
+      // Der Relay kennt eine angefragte ID nicht, oder jetzt doch.
+      ..add((_echt?.leitungGeaendert ?? const Stream<void>.empty())
+          .listen((_) => notifyListeners()))
       // Ein anderes eigenes Geraet: Kontakte, Sperren, Lesestand, Namen.
       ..add((_echt?.eigeneGeaendert ?? const Stream<void>.empty())
           .listen((_) => unawaited(_nachEigenemGeraet())))
@@ -4917,13 +4956,39 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       return;
     }
     try {
-      await Verbindungstest(k.testUmgebung).lauf(beiSchritt: (s) {
+      await _verbindeVorDemTest();
+      await Verbindungstest(k.testUmgebung,
+              absage: verbindung == ConnectionState.online ? null : relayAbsage)
+          .lauf(beiSchritt: (s) {
         testSchritte.add(s);
         notifyListeners();
       });
     } finally {
       testLaeuft = false;
       notifyListeners();
+    }
+  }
+
+  /// WER PRUEFT, WILL WISSEN, OB ES JETZT GEHT. Wartet die App gerade eine
+  /// halbe Minute bis zum naechsten Versuch, stuende sonst "nicht erreichbar"
+  /// da, obwohl das Netz laengst wieder da ist.
+  Future<void> _verbindeVorDemTest() async {
+    // Der Server hat um Geduld gebeten: dann nicht extra anklopfen.
+    if (verbindung == ConnectionState.online ||
+        einstellungen.nurNahbereich ||
+        _naechsterVersuch != null) {
+      return;
+    }
+    try {
+      await verbindeJetzt().timeout(const Duration(seconds: 15));
+      // Verbindet schon jemand anders, kehrte das eben sofort zurueck.
+      if (core.connectionState == ConnectionState.connecting) {
+        await core.connectionStateChanges
+            .firstWhere((s) => s != ConnectionState.connecting)
+            .timeout(const Duration(seconds: 15));
+      }
+    } catch (_) {
+      // Dann sagt es der Test.
     }
   }
 
