@@ -983,11 +983,12 @@ class AppPreferences {
   /// es bei jedem Start nicht erneut piept.
   final String? fassungGemeldet;
 
-  /// DIE ZWOELF WOERTER SIND NOCH NICHT GEPRUEFT: beim Anlegen stand bei der
-  /// Kontrolle "Spaeter" (lib/core/woerter_probe.dart). Beim naechsten Start
-  /// erinnert die App EINMAL daran und setzt es danach zurueck — ob der Nutzer
-  /// dann prueft oder nicht. Ab Werk aus: wer wiederherstellt, hat die Woerter
-  /// ja schon in der Hand.
+  /// DIE ZWOELF WOERTER SIND NOCH NICHT GEPRUEFT. Gesetzt gleich beim Anlegen,
+  /// geloescht mit der bestandenen Kontrolle (lib/core/woerter_probe.dart).
+  /// Steht es beim naechsten Start noch da — "Spaeter", oder die App wurde auf
+  /// den Woertern geschlossen —, erinnert die App EINMAL daran und setzt es
+  /// zurueck, ob der Nutzer dann prueft oder nicht. Ab Werk aus: wer
+  /// wiederherstellt, hat die Woerter ja schon in der Hand.
   final bool woerterPruefen;
 
   /// Das gewaehlte Thema (siehe lib/themen.dart), als Kennung.

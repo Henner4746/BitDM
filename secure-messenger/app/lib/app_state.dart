@@ -2025,9 +2025,25 @@ class AppState extends ChangeNotifier {
   // ═══════════════════════════════════════════════════════════════ Identitaet
 
   /// Legt eine Identitaet an und haelt die zwoelf Woerter zum Anzeigen bereit.
-  Future<void> identitaetAnlegen() async {
+  ///
+  /// [kontrolleOffen]: gleich mitspeichern, dass die Kontrolle der Woerter noch
+  /// aussteht ([AppPreferences.woerterPruefen]). SO FRUEH WIE MOEGLICH und
+  /// nicht erst bei "Spaeter": wer die App auf den Woertern oder in der
+  /// Kontrolle schloss, landete beim naechsten Start in der Chatliste und
+  /// hoerte nie wieder etwas von seinen Woertern (Testlauf vom 22.12.2026).
+  /// Weg geht der Merker mit der bestandenen Kontrolle oder der Erinnerung.
+  Future<void> identitaetAnlegen({bool kontrolleOffen = false}) async {
     frischePhrase = await core.createIdentity();
     hatIdentitaet = true;
+    if (kontrolleOffen) {
+      try {
+        await core.setPreferences(
+            (await core.getPreferences()).copyWith(woerterPruefen: true));
+      } on Object {
+        // Ein Merker darf das Anlegen nicht aufhalten: die Woerter muessen
+        // jetzt auf den Bildschirm.
+      }
+    }
     abgemeldetHinweis = false;
     sicherungAnbieten = false;
     await _nachIdentitaet();

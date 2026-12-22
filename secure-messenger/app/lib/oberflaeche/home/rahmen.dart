@@ -179,12 +179,22 @@ extension _Rahmen on _HomeState {
   ///
   /// `con.maxWidth` ist der Platz INNERHALB des Randes, die 44 sind darin also
   /// schon abgezogen — auf Android kommt dasselbe heraus wie vorher.
-  Widget _zweiSpaltenGitter(int anzahl, Widget Function(int i) bau) =>
+  ///
+  /// [mindestBreite]: so breit muss ein Kasten mindestens sein. Reicht der
+  /// Platz dafuer nicht (grosse Schrift, schmales Telefon), steht EINER je
+  /// Zeile da — besser untereinander als ein Wort, das mitten drin umbricht.
+  Widget _zweiSpaltenGitter(int anzahl, Widget Function(int i) bau,
+          {double mindestBreite = 0}) =>
       LayoutBuilder(
-        builder: (_, con) => Wrap(spacing: 6, runSpacing: 6, children: [
-          for (var i = 0; i < anzahl; i++)
-            SizedBox(width: (con.maxWidth - 6) / 2, child: bau(i)),
-        ]),
+        builder: (_, con) {
+          final halb = (con.maxWidth - 6) / 2;
+          return Wrap(spacing: 6, runSpacing: 6, children: [
+            for (var i = 0; i < anzahl; i++)
+              SizedBox(
+                  width: halb < mindestBreite ? con.maxWidth : halb,
+                  child: bau(i)),
+          ]);
+        },
       );
 
   // ── Schreibtisch ────────────────────────────────────────────────────────

@@ -25,6 +25,20 @@ const _abandon = [
 ];
 
 void main() {
+  test('DIE FALSCHEN NUMMERN, wie sie auf dem Bildschirm stehen', () {
+    final p = WoerterProbe.neu(_phrase, zufall: Random(7));
+    expect(p.falscheNummern, [for (final s in p.stellen) s + 1],
+        reason: 'eine fehlende Antwort zaehlt als falsch');
+    for (var k = 0; k < p.stellen.length; k++) {
+      p.waehle(k, _phrase[p.stellen[k]]);
+    }
+    expect(p.falscheNummern, isEmpty);
+    p.waehle(1, p.auswahl[1].firstWhere((w) => w != _phrase[p.stellen[1]]));
+    expect(p.falscheNummern, [p.stellen[1] + 1]);
+    p.vergiss();
+    expect(p.falscheNummern, isEmpty);
+  });
+
   test('DREI VERSCHIEDENE STELLEN, AUFSTEIGEND, IM BEREICH', () {
     for (var saat = 0; saat < 200; saat++) {
       final p = WoerterProbe.neu(_phrase, zufall: Random(saat));

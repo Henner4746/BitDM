@@ -156,9 +156,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// deshalb vergisst [_raeumeOberflaecheAuf] sie mit.
   WoerterProbe? _probe;
 
-  /// Ob die letzte Kontrolle danebenging: dann steht der Hinweis bei der
-  /// Liste, ueber "Habe ich notiert".
-  bool _probeFalsch = false;
+  /// Welche Nummern (1 bis 12) bei der letzten Kontrolle nicht stimmten: dann
+  /// steht der Hinweis ueber der Liste. Leer: nichts zu sagen.
+  List<int> _probeFalsch = const [];
 
   /// Ob die Kontrolle stimmt: dann steht auf 'phrase' der naechste Schritt.
   bool _probeGeschafft = false;

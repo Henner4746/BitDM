@@ -1,0 +1,24 @@
+// Texte fuer das Paket "n_einstieg" (Nachtlauf vom 22.12.2026): Einstieg,
+// zwoelf Woerter, Wiederherstellen, eigene ID.
+//
+// Jeder neue Schluessel beginnt mit "n_einstieg." und steht in 'en' UND 'de'.
+// Abgerufen wird er wie jeder andere Text mit t('n_einstieg.…') bzw. textFuer().
+//
+// KEIN "Telefon"/"phone" in diesen Texten: die Ersetzungen fuer den Rechner
+// (geraetErsetzungen in data.dart) kennen nur die alten Schluessel.
+const Map<String, Map<String, String>> texteNEinstieg = {
+  'en': <String, String>{
+    // Ueber den zwoelf Woertern; die Erklaerung (phraseSub) steht darunter.
+    'n_einstieg.woerterSub': 'Write them down now, in this order.',
+    // Mehrere Nummern falsch; eine einzelne: 'einstieg.probeFalsch'.
+    'n_einstieg.probeFalschMehr':
+        "Words {n} don't match. Compare your note with the words here, then try again.",
+    'n_einstieg.und': 'and',
+  },
+  'de': <String, String>{
+    'n_einstieg.woerterSub': 'Schreib sie jetzt auf, in dieser Reihenfolge.',
+    'n_einstieg.probeFalschMehr':
+        'Die Wörter {n} stimmen nicht. Vergleiche deine Notiz mit den Wörtern hier und versuch es noch einmal.',
+    'n_einstieg.und': 'und',
+  },
+};
