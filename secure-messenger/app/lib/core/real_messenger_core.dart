@@ -4804,6 +4804,12 @@ class RealMessengerCore implements MessengerCore {
           an: myId,
           geraete: fehlt,
           seit: DateTime.now().toUtc()));
+      // Eines, das waehrend des Sendens dazukam, wurde noch gar nicht versucht.
+      final versucht = {...stand.voll, ...stand.liegt};
+      if (_bekannteGeraete(store, myId)
+          .any((g) => fehlt.contains(g) && !versucht.contains(g))) {
+        _stosseNachversandAn();
+      }
       return;
     }
     // Eine Steuernachricht (Reaktion, Bearbeitung …) steht in keinem Verlauf,
@@ -7107,9 +7113,16 @@ class RealMessengerCore implements MessengerCore {
         (_chats?.geheimeNachrichten().contains(nachricht) ?? false);
     // Und ein eben gekoppeltes Geraet, das noch keine Schluessel hinterlegt
     // hat: es bekommt die Nachricht, sobald es so weit ist.
-    final ohne = stand.nur == null && stand.draussen.isNotEmpty
-        ? _nochOhneSitzung(store, an)
+    //
+    // ODER SIE HINTERLEGT HAT, WAEHREND DIESE NACHRICHT HINAUSGING ([eben]).
+    // Dann hat es inzwischen eine Sitzung, stand aber nicht unter den Zielen.
+    // Bis 22.12.2026 fiel es durch beide Raster, und die Nachricht fehlte ihm
+    // fuer immer (3 von 320 Laeufen, test/net/neues_geraet_test.dart).
+    final alle = stand.nur == null && stand.draussen.isNotEmpty;
+    final eben = alle && an != myId && identical(_store, store)
+        ? ({..._bekannteGeraete(store, an)}..removeAll(ziele))
         : const <int>{};
+    final ohne = alle ? {..._nochOhneSitzung(store, an), ...eben} : const <int>{};
     if (nachricht != null &&
         !geheim &&
         (stand.nurVolleFehlen || (ohne.isNotEmpty && stand.liegt.isEmpty))) {
@@ -7120,6 +7133,8 @@ class RealMessengerCore implements MessengerCore {
           geraete: {...stand.voll, ...ohne},
           seit: DateTime.now().toUtc()));
       einesLiegt = false;
+      // Fuer dieses Geraet kommt kein Wecker mehr: es ist ja schon da.
+      if (eben.isNotEmpty) _stosseNachversandAn();
     }
     final weg = einesLiegt
         ? Weg.liegt

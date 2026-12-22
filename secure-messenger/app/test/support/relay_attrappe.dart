@@ -80,6 +80,10 @@ class Relaylage {
   /// angenommenen.
   final versucht = <({String an, int geraet})>[];
 
+  /// Laeuft, waehrend ein Umschlag unterwegs ist: er ist verschluesselt, aber
+  /// noch nicht angenommen. Fuer Tests, in denen genau dann etwas passiert.
+  Future<void> Function(String an, int geraet)? beimSenden;
+
   /// Wie lange ein HTTP-Umlauf dauert.
   ///
   /// NICHT NULL BEI DEN REIHENFOLGE-FAELLEN. Eine Attrappe, die sofort
@@ -242,6 +246,7 @@ class RelayAttrappe implements RelayClient {
       // Derselbe Text wie vom echten Relay (relay_server.py, Rahmen `error`).
       throw const RelayException('Warteschlange voll');
     }
+    await lage.beimSenden?.call(to, g);
     lage.gesendet.add((an: to, geraet: g, umschlag: c));
   }
 

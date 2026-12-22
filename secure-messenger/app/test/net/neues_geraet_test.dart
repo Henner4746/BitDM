@@ -221,6 +221,47 @@ void main() {
         {'eins', 'zwei'});
   });
 
+  // Gefunden am 22.12.2026: 3 von 320 Laeufen von n_geraete_test.dart. Erst
+  // nach dem Senden wurde gefragt, welches Geraet noch keine Schluessel hat —
+  // hatte es sie inzwischen, fehlte ihm die Nachricht fuer immer.
+  group('MELDET SICH DAS NEUE HANDY, WAEHREND DIE NACHRICHT HINAUSGEHT', () {
+    void mittendrin() => lage.beimSenden = (an, geraet) async {
+          lage.beimSenden = null;
+          await wirfEin(neuesHandy, 57,
+              Payload.control(PayloadKind.contactRequest, 'anfrage-1', jetzt()));
+          expect(await warteBis(() => zahl(57) >= 1), isTrue, reason: 'die Zusage');
+        };
+
+    /// [post]: wie viele Umschlaege das neue Handy insgesamt bekommt.
+    Future<void> genauEinmal(String text, {required int post}) async {
+      expect(await warteBis(() => zahl(57) >= post), isTrue,
+          reason: 'auf dem neuen Handy fehlt "$text" fuer immer');
+      await ruhe();
+      final da = await gelesenVon(neuesHandy, 57);
+      final texte = [
+        for (final p in da) p.kind == PayloadKind.gruppe ? p.innere.text : p.text
+      ];
+      expect(texte.where((t) => t == text), hasLength(1));
+      expect(da, hasLength(post));
+      expect(kern.ablageFuerTest.nachzuegler(), isEmpty);
+    }
+
+    test('bekommt es sie auch', () async {
+      mittendrin();
+      final m = await kern.sendMessage(bob, 'mitten hinein');
+      await genauEinmal('mitten hinein', post: 2);
+      expect(status(m.id), MessageStatus.sent);
+    });
+
+    test('auch in einer Gruppe', () async {
+      final g = await kern.legeGruppeAn('Wanderung', [bob]);
+      expect(await warteBis(() => zahl(1) == 1), isTrue);
+      mittendrin();
+      await kern.sendMessage(g.id, 'mitten in die Gruppe');
+      await genauEinmal('mitten in die Gruppe', post: 3);
+    });
+  });
+
   group('Gruppen', () {
     test('DER ADMIN BRINGT DAS NEUE HANDY ZURUECK, sobald es ihn wieder kennt',
         () async {
