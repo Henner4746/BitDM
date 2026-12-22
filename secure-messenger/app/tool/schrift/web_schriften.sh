@@ -25,4 +25,7 @@ if [[ -n "$abrufe" ]]; then
 fi
 
 sha256sum -c --quiet SHA256SUMS
+# curl legt Ordner nur fuer den eigenen Benutzer an (0750), und tar nimmt das
+# mit: auf dem Server saehe nginx sie nicht, obwohl jede Pruefsumme stimmt.
+chmod -R a+rX .
 echo "Schriften vollständig: $(wc -l < SHA256SUMS) Dateien, $(du -sh . | cut -f1)"

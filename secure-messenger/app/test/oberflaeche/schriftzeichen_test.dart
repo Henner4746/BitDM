@@ -27,6 +27,7 @@ import 'dart:typed_data';
 
 import 'package:bitdm/oberflaeche/home.dart' show schnellReaktionen, weitereReaktionen;
 import 'package:bitdm/themen.dart';
+import 'package:flutter/services.dart' show JSONMessageCodec;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pointycastle/export.dart' show SHA256Digest;
 
@@ -132,6 +133,42 @@ void main() {
     expect('emojiImBrowserLaden();'.allMatches(quelle), hasLength(2), reason: 'ein weiterer Aufruf');
   });
 
+  testWidgets('scheitert das Laden der Emoji, kommt ein neuer Versuch, aber keine Schleife', (tester) async {
+    var versuche = 0;
+    emojiImBrowserLaden(imBrowser: true, wecken: () => versuche++);
+    emojiImBrowserLaden(imBrowser: true, wecken: () => versuche++);
+    expect(versuche, 1, reason: 'nur beim ersten Mal');
+
+    // So meldet die Engine jeden Abruf, gelungen oder nicht.
+    Future<void> meldung() => tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/system', const JSONMessageCodec().encodeMessage({'type': 'fontsChange'}), (_) {});
+    for (var i = 0; i < 20; i++) {
+      await meldung();
+    }
+    await tester.pump(const Duration(seconds: 9));
+    expect(tester.binding.hasScheduledFrame, isTrue, reason: 'WebKit braucht ein Bild mehr');
+    expect(versuche, 1, reason: 'ohne Netz kommen viele Meldungen je Sekunde');
+    await tester.pump(const Duration(seconds: 2));
+    expect(versuche, 2);
+    await tester.pump(const Duration(minutes: 5));
+    expect(versuche, 2, reason: 'keine Meldung mehr, also ist alles da');
+  });
+
+  test('web_schriften.sh: danach darf auch der Webserver alles lesen', () async {
+    final ordner = Directory.systemTemp.createTempSync('schriften');
+    addTearDown(() => ordner.deleteSync(recursive: true));
+    File('${ordner.path}/a/b.woff2')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('x');
+    // So legt curl --create-dirs Ordner an.
+    Process.runSync('chmod', ['750', '${ordner.path}/a']);
+    File('${ordner.path}/SHA256SUMS').writeAsStringSync(
+        '2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881  a/b.woff2\n');
+    final lauf = await Process.run('bash', ['tool/schrift/web_schriften.sh', ordner.path]);
+    expect(lauf.exitCode, 0, reason: '${lauf.stderr}');
+    expect(Directory('${ordner.path}/a').statSync().modeString(), 'rwxr-xr-x');
+  }, skip: Platform.isLinux ? false : 'braucht chmod und sha256sum');
+
   final engine = _engineOrdner();
   group('im Browser', skip: engine == null ? 'Flutter-Web-Engine nicht gefunden (vorher einmal flutter build web)' : false, () {
     late final _Engine e;
@@ -153,8 +190,7 @@ void main() {
     test('SHA256SUMS nennt genau die Dateien, die die Engine anfragen kann', () {
       final soll = {e.roboto, ...e.urls};
       expect(soll.difference(summen.keys.toSet()), isEmpty,
-          reason: 'Fehlt eine, sind Zeichen von Kontakten Kaestchen, und die Engine '
-              'fragt in einer Schleife. Liste neu schreiben: web/fontfallback/README.md.');
+          reason: 'Fehlt eine, sind Zeichen von Kontakten Kaestchen. Liste neu schreiben: web/fontfallback/README.md.');
       expect(summen.keys.toSet().difference(soll), isEmpty, reason: 'gibt es nicht mehr');
     });
 
