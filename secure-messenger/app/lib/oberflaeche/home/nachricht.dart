@@ -135,6 +135,7 @@ extension _Nachricht on _HomeState {
                   _bearbeitungsZiel = m;
                   draftCtl.text = m.text;
                 });
+                _fokusInsFeld();
               }),
             if (AppState.widerrufbar(m))
               eintrag(t('deleteAll'), () => _bestaetigeWiderruf(cid, m), warnend: true),
@@ -152,6 +153,8 @@ extension _Nachricht on _HomeState {
       _bearbeitungsZiel = null;
       _antwortZiel = m;
     });
+    // Wer antwortet, will schreiben: am Handy geht die Tastatur auf.
+    _fokusInsFeld();
   }
 
   /// Ob man in [cid] gerade schreiben kann. Aus einer Gruppe, in der man

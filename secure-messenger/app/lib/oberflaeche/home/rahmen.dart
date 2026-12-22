@@ -41,6 +41,15 @@ bool get _imFenster =>
     defaultTargetPlatform == TargetPlatform.linux ||
     defaultTargetPlatform == TargetPlatform.macOS;
 
+/// Ob hier eine richtige Tastatur zu erwarten ist: am Rechner, auch in dessen
+/// Browser — nicht im Browser eines Handys. Dort schickt die Eingabetaste ab,
+/// und das Schreibfeld darf den Fokus von selbst nehmen, ohne dass eine
+/// Bildschirmtastatur aufspringt.
+bool get _amRechner =>
+    _imFenster &&
+    defaultTargetPlatform != TargetPlatform.android &&
+    defaultTargetPlatform != TargetPlatform.iOS;
+
 /// Breite der Spalte in einem Fenster.
 ///
 /// 460 war die Telefonbreite und im Fenster zu schmal: die Abfolgen —

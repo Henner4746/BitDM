@@ -4,6 +4,12 @@
 // und was beim Sperren vergessen wird, regelt _raeumeOberflaecheAuf dort.
 part of '../home.dart';
 
+/// Ein Befehl der Schreibzeile (/shrug) sollte etwas schicken, und es wurde
+/// nicht angenommen. Den Grund hat AppState.letzterFehler schon.
+class SendenAbgelehnt implements Exception {
+  const SendenAbgelehnt();
+}
+
 extension _Unterhaltung on _HomeState {
   /// Haelt die Unterhaltung am unteren Ende.
   ///
@@ -102,31 +108,133 @@ extension _Unterhaltung on _HomeState {
     );
   }
 
+  /// Holt die Schreibmarke ins Feld (zurueck) — nach dem Senden, nach einem
+  /// Befehl, beim Antworten und Bearbeiten.
+  ///
+  /// NACH DEM BAU: das Blatt, aus dem der Aufruf oft kommt, gibt seinen Fokus
+  /// erst beim Schliessen ab, und eine neue Leiste ueber dem Feld steht noch
+  /// nicht.
+  void _fokusInsFeld() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || screen != 'chat' || _entwurfFokus.context == null) return;
+      if (_entwurfFokus.hasFocus) {
+        // Schon da, aber die Tastatur ist womoeglich zu (Zurueck-Taste).
+        if (!_amRechner) {
+          unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.show'));
+        }
+        return;
+      }
+      _entwurfFokus.requestFocus();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// Nimmt den Text aus dem Feld, wenn er WIRKLICH angenommen ist.
+  ///
+  /// [roh] ist, was beim Abschicken dastand. Hat jemand inzwischen
+  /// weitergetippt, bleibt das Neue stehen; hat er den Chat gewechselt, liegt
+  /// der Text als Entwurf bei [cid] und geht dort weg.
+  void _entwurfAngenommen(String cid, String roh) {
+    if (chat != cid) {
+      if (_entwuerfe[cid]?.text == roh) _entwuerfe.remove(cid);
+      return;
+    }
+    final jetzt = draftCtl.text;
+    final rest = jetzt.startsWith(roh) ? jetzt.substring(roh.length) : jetzt;
+    draftCtl.value = TextEditingValue(
+        text: rest, selection: TextSelection.collapsed(offset: rest.length));
+    setState(() {
+      _antwortZiel = null;
+      _bearbeitungsZiel = null;
+    });
+  }
+
   Future<void> send() async {
     final d = draftCtl.text.trim();
     if (d.isEmpty || chat == null) return;
-    if (d.startsWith('/') && _bearbeitungsZiel == null && await _fuehreBefehlAus(d)) {
-      draftCtl.clear();
-      if (mounted) setState(() {});
-      return;
-    }
-    _vergissPlanFehler();
-    draftCtl.clear();
+    await _schicke(d);
+  }
+
+  /// Schickt, was im Feld steht: eine Nachricht (mit [um] geplant), eine
+  /// Bearbeitung oder einen Befehl.
+  ///
+  /// ERST SENDEN, DANN LEEREN. Umgekehrt war der Text weg, wenn das Senden
+  /// scheiterte — bei "zu lang" 4097 Zeichen auf einmal, und bei einer
+  /// Ablage, die ein zweites Fenster weitergeschrieben hatte, ohne jede
+  /// Meldung (Testlauf vom 22.12.2026).
+  Future<void> _schicke(String d, {DateTime? um}) async {
+    final cid = chat;
+    if (cid == null || _sendetGerade) return;
+    final roh = draftCtl.text;
     final bearbeitet = _bearbeitungsZiel;
     final antwort = _antwortZiel;
-    setState(() {
-      _bearbeitungsZiel = null;
-      _antwortZiel = null;
-    });
-    if (bearbeitet != null) {
-      await st.bearbeite(chat!, bearbeitet.id, d);
-      return;
+    _sendetGerade = true;
+    var ging = false;
+    try {
+      if (um == null && d.startsWith('/') && bearbeitet == null && await _fuehreBefehlAus(d)) {
+        ging = true;
+      } else {
+        _vergissPlanFehler();
+        if (bearbeitet != null) {
+          ging = await st.bearbeite(cid, bearbeitet.id, d);
+        } else {
+          // VOR dem Senden setzen, nicht danach: `senden` meldet die Aenderung
+          // selbst, der Neubau laeuft also noch waehrend dieses `await`.
+          // Danach waere die Marke zu spaet.
+          _selbstGeschrieben = true;
+          ging = await st.senden(cid, d, antwortAuf: antwort?.id, um: um);
+        }
+      }
+    } on SendenAbgelehnt {
+      ging = false;
+    } catch (_) {
+      // WAS AUCH IMMER ES WAR: der Text bleibt stehen, und es steht da. Der
+      // technische Grund liegt in AppState.letzteTechnischeMeldung.
+      ging = false;
+      st.setzeFehler('nichtGesendet');
+    } finally {
+      _sendetGerade = false;
+      if (!ging) _selbstGeschrieben = false;
     }
-    // VOR dem Senden setzen, nicht danach: `senden` meldet die Aenderung
-    // selbst, der Neubau laeuft also noch waehrend dieses `await`. Danach
-    // waere die Marke zu spaet.
-    _selbstGeschrieben = true;
-    await st.senden(chat!, d, antwortAuf: antwort?.id);
+    if (!mounted) return;
+    if (ging) {
+      _entwurfAngenommen(cid, roh);
+      // Eine Meldung von vorhin gilt nicht mehr, wenn es jetzt ging.
+      if (const {'zuLang', 'nichtGesendet'}.contains(st.letzterFehler)) {
+        st.vergissFehler();
+      }
+    }
+    // Am Handy bleibt der Fokus von selbst, dort tippt niemand daneben.
+    if (_amRechner) _fokusInsFeld();
+  }
+
+  /// Was die Schreibzeile selbst zu melden hat. Null: dann gilt
+  /// [chatFehlerText].
+  String? _schreibFehlerText() {
+    final f = st.letzterFehler;
+    if (f == 'nichtGesendet') return t('n_verlauf.nichtGesendet');
+    if (f != 'zuLang') return null;
+    final n = zuVieleZeichen(draftCtl.text);
+    // Ohne Text im Feld kam es von anderswo (Weiterleiten, Umfrage).
+    return n == 0 ? null : t('n_verlauf.zuLang').replaceFirst('{n}', '$n');
+  }
+
+  /// Um wie viele Zeichen [text] zu lang ist; 0 heisst, er passt.
+  ///
+  /// DIE GRENZE ZAEHLT BYTES, nicht Zeichen: ein Umlaut braucht zwei, ein
+  /// Emoji vier und mehr. "Bis zu 4096 Zeichen" stimmte deshalb nur fuer
+  /// englischen Text. Gerechnet wird von hinten, denn dort wird gekuerzt.
+  int zuVieleZeichen(String text) {
+    final sauber = text.trim();
+    var zuViel = utf8.encode(sauber).length - kMaxTextBytes;
+    if (zuViel <= 0) return 0;
+    var n = 0;
+    for (final z in sauber.characters.toList().reversed) {
+      if (zuViel <= 0) break;
+      zuViel -= utf8.encode(z).length;
+      n++;
+    }
+    return n;
   }
 
   /// Fragt nach Tag und Uhrzeit und plant die Nachricht im Eingabefeld.
@@ -158,10 +266,8 @@ extension _Unterhaltung on _HomeState {
       st.setzeFehler('geplantVorbei');
       return;
     }
-    final antwort = _antwortZiel;
-    draftCtl.clear();
-    setState(() => _antwortZiel = null);
-    await st.senden(chat!, d, antwortAuf: antwort?.id, um: um);
+    if (!mounted) return;
+    await _schicke(d, um: um);
   }
 
   /// Ein kurzer Auszug einer Nachricht — fuer Zitat, Antwortleiste und Liste.
@@ -218,11 +324,7 @@ extension _Unterhaltung on _HomeState {
           button: true,
           label: t('cancel'),
           child: Masse.trefferflaeche(
-            onTap: () => setState(() {
-              if (bearbeitung) draftCtl.clear();
-              _antwortZiel = null;
-              _bearbeitungsZiel = null;
-            }),
+            onTap: _verwirfBezug,
             child: Padding(
               padding: const EdgeInsets.all(8),
               // Der Name steht oben; das Zeichen wuerde als "mal" mitgelesen.
@@ -234,6 +336,15 @@ extension _Unterhaltung on _HomeState {
       ]),
     );
   }
+
+  /// Bricht Antwort oder Bearbeiten ab: das Kreuz und die Zurueck-Geste. Der
+  /// Text einer Bearbeitung geht mit — als Entwurf waere er eine neue
+  /// Nachricht. Eine angefangene Antwort behaelt ihren Text.
+  void _verwirfBezug() => setState(() {
+        if (_bearbeitungsZiel != null) draftCtl.clear();
+        _antwortZiel = null;
+        _bearbeitungsZiel = null;
+      });
 
   /// Die Leiste unter der Kopfzeile: die angeheftete Nachricht, bei mehreren
   /// schaltet Antippen zur naechsten weiter.
@@ -549,7 +660,8 @@ extension _Unterhaltung on _HomeState {
       // Aus einer anderen App geteilte Bilder, die auf "Senden" warten
       // (home/teilen.dart).
       geteilteLeiste(cid),
-      eingabeBezug(),
+      // Gehoert zum Feld: ein Klick auf das Kreuz nimmt ihm nicht den Fokus.
+      TextFieldTapRegion(child: eingabeBezug()),
       // DIE GEGENSTELLE HAT NUR EINE APP VOR 2.0.0. Ruhig, nicht als Fehler:
       // hier ist nichts schiefgegangen, und nichts geht verloren — die
       // Nachrichten warten im Nachversand. Ohne diesen Kasten standen sie
@@ -577,7 +689,7 @@ extension _Unterhaltung on _HomeState {
               color: p.tint,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: p.tintLine)),
-          child: Text(chatFehlerText()!,
+          child: Text(_schreibFehlerText() ?? chatFehlerText()!,
               style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
         ),
       if (Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false))
@@ -593,6 +705,11 @@ extension _Unterhaltung on _HomeState {
         )
       else
       Container(
+        // MIT SCHLUESSEL. Verschwand der Fehlerkasten darueber, hielt Flutter
+        // sonst diesen Kasten fuer jenen (beides Container) und baute das
+        // Feld neu: nach "zu lang" kam nur der erste Buchstabe an, dann war
+        // der Fokus weg (t04, 22.12.2026).
+        key: const ValueKey('eingabezeile'),
         padding: const EdgeInsets.fromLTRB(Masse.block, 10, Masse.block, 12),
         decoration: BoxDecoration(border: Border(top: BorderSide(color: p.lineSoft))),
         // DER ABSTAND GEHOERT NACH INNEN, nicht um das Container herum: so
@@ -604,7 +721,9 @@ extension _Unterhaltung on _HomeState {
         // zieht die Tastaturhoehe ab. Es entsteht also kein doppelter Abstand.
         child: SafeArea(
           top: false,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          // Knoepfe dieser Zeile gehoeren zum Feld: am Rechner nahm ihm ein
+          // Klick auf "Senden" sonst den Fokus.
+          child: TextFieldTapRegion(child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           // DIESER KNOPF WAR EIN BILD. Bis zum 26.07.2026 stand hier ein
           // Container ohne GestureDetector: er sah aus wie ein Knopf, liess
           // sich druecken und tat nichts. Jetzt haengt die Dateiauswahl daran.
@@ -647,13 +766,11 @@ extension _Unterhaltung on _HomeState {
               decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(Masse.eingabeRund), border: Border.all(color: p.line)),
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: CallbackShortcuts(
-                // UMSCHALT+EINGABE MACHT EINE NEUE ZEILE, die blanke Eingabe
-                // schickt. Bis 22.11.2026 war das Feld einzeilig: ein
-                // Zeilenumbruch liess sich nicht tippen, eingefuegte Umbrueche
-                // verschwanden, und Umschalt+Eingabe schickte ab (QA-Bericht
-                // vom 18.11.2026). Die blanke Eingabe bleibt beim Feld
-                // (`textInputAction: send`), damit Android seine Senden-Taste
-                // behaelt.
+                // AM RECHNER schickt die blanke Eingabe, UMSCHALT+EINGABE
+                // MACHT EINE NEUE ZEILE. Bis 22.11.2026 war das Feld einzeilig:
+                // ein Zeilenumbruch liess sich nicht tippen, eingefuegte
+                // Umbrueche verschwanden, und Umschalt+Eingabe schickte ab
+                // (QA-Bericht vom 18.11.2026).
                 bindings: {
                   const SingleActivator(LogicalKeyboardKey.enter, shift: true):
                       _neueZeile,
@@ -661,12 +778,16 @@ extension _Unterhaltung on _HomeState {
                       _neueZeile,
                 },
                 child: TextField(
+                key: const ValueKey('schreibfeld'),
                 controller: draftCtl,
-                // MEHRZEILIG, ABER ALS TEXT: mit `multiline` machte Android die
-                // Eingabetaste zum Umbruch und nahm die Senden-Taste weg.
+                focusNode: _entwurfFokus,
                 minLines: 1,
-                maxLines: 6,
-                keyboardType: TextInputType.text,
+                maxLines: 5,
+                // AM HANDY MACHT DIE EINGABETASTE EINE NEUE ZEILE, wie bei
+                // WhatsApp und Signal; gesendet wird mit dem Knopf. Bis
+                // 22.12.2026 schickte sie ab, und eine neue Zeile liess sich
+                // dort gar nicht tippen (t04, Fund 12).
+                keyboardType: _amRechner ? TextInputType.text : TextInputType.multiline,
                 // INKOGNITO-TASTATUR, wie bei Signal und Threema — hier immer:
                 // die Tastatur soll aus verschluesselten Unterhaltungen keine
                 // Woerter lernen und sie spaeter anderswo vorschlagen. Das
@@ -674,7 +795,15 @@ extension _Unterhaltung on _HomeState {
                 // verschluesselt.
                 enableIMEPersonalizedLearning: false,
                 onChanged: (text) {
-                  if (st.letzterFehler == 'zuLang') st.vergissFehler();
+                  // Der Hinweis zaehlt mit, bis es passt.
+                  if (st.letzterFehler == 'zuLang') {
+                    if (zuVieleZeichen(text) == 0) {
+                      st.vergissFehler();
+                    } else {
+                      setState(() {});
+                    }
+                  }
+                  if (st.letzterFehler == 'nichtGesendet') st.vergissFehler();
                   // Ein Befehl ist kein Tippen fuer die Gegenseite: wer
                   // "/timer" schreibt, schreibt niemandem.
                   st.eingabeGeaendert(cid, text.startsWith('/') ? '' : text);
@@ -689,7 +818,11 @@ extension _Unterhaltung on _HomeState {
                 },
                 style: mono(size: 14, color: p.ink),
                 cursorColor: p.accent,
-                textInputAction: TextInputAction.send,
+                textInputAction:
+                    _amRechner ? TextInputAction.send : TextInputAction.newline,
+                // Leer mit Absicht: ohne sie gibt das Feld beim Abschicken den
+                // Fokus ab, und der naechste Satz ging ins Leere.
+                onEditingComplete: () {},
                 onSubmitted: (_) => send(),
                 decoration: InputDecoration.collapsed(hintText: t('message'), hintStyle: mono(size: 14, color: p.dim)),
               ),
@@ -831,7 +964,7 @@ extension _Unterhaltung on _HomeState {
               );
             },
           ),
-          ]),
+          ])),
         ),
       ),
     ]);

@@ -2308,10 +2308,12 @@ class AppState extends ChangeNotifier {
   Future<void> reagiere(String chatId, String messageId, String? zeichen) =>
       _versuche(() => core.reagiere(chatId, messageId, zeichen));
 
-  Future<void> bearbeite(String chatId, String messageId, String text) async {
+  /// Rueckgabe: ob der neue Text angenommen ist. Bei false steht der Grund in
+  /// [letzterFehler], und die Schreibzeile behaelt den Text.
+  Future<bool> bearbeite(String chatId, String messageId, String text) async {
     final sauber = text.trim();
-    if (sauber.isEmpty) return;
-    await _versuche(() => core.bearbeite(chatId, messageId, sauber));
+    if (sauber.isEmpty) return false;
+    return _versuche(() => core.bearbeite(chatId, messageId, sauber));
   }
 
   Future<void> widerrufe(String chatId, String messageId) =>
@@ -2545,9 +2547,10 @@ class AppState extends ChangeNotifier {
   /// Fuehrt eine Aenderung aus und zeigt ein Scheitern an, statt es zu
   /// verschlucken. Die Anzeige selbst zieht [_ladeNeu] nach, ausgeloest vom
   /// Kern — nicht diese Stelle.
-  Future<void> _versuche(Future<Object?> Function() tun) async {
+  Future<bool> _versuche(Future<Object?> Function() tun) async {
     try {
       await tun();
+      return true;
     } on BearbeitungNichtMoeglichException {
       letzterFehler = 'nichtMehrMoeglich';
       notifyListeners();
@@ -2555,6 +2558,7 @@ class AppState extends ChangeNotifier {
       letzterFehler = 'zuLang';
       notifyListeners();
     }
+    return false;
   }
 
   // ═══════════════════════════════════════════════════ Ordnung und Suche
@@ -3509,10 +3513,18 @@ class AppState extends ChangeNotifier {
     return 'anhangFehler';
   }
 
-  Future<void> senden(String id, String text,
+  /// Schickt eine Textnachricht. Rueckgabe: ob sie angenommen ist, also in der
+  /// Ablage liegt — hinaus geht sie von dort, auch spaeter.
+  ///
+  /// WER EIN EINGABEFELD LEERT, WARTET AUF DIE ANTWORT. Bis 22.12.2026 leerte
+  /// die Schreibzeile sich vorher; war der Text zu lang oder die Ablage nicht
+  /// beschreibbar (App zweimal offen), war er weg, zum Teil ohne ein Wort.
+  /// "Zu lang" kommt als false und steht in [letzterFehler]; alles andere wird
+  /// weitergeworfen, damit niemand ein Scheitern fuer Erfolg haelt.
+  Future<bool> senden(String id, String text,
       {String? antwortAuf, DateTime? um, bool geheim = false}) async {
     final sauber = text.trim();
-    if (sauber.isEmpty) return;
+    if (sauber.isEmpty) return false;
     try {
       final m =
           await core.sendMessage(id, sauber, antwortAuf: antwortAuf, um: um, geheim: geheim);
@@ -3529,9 +3541,14 @@ class AppState extends ChangeNotifier {
       // Annahme ueberfluessig.
       _haengeEigeneAn(id, m);
       notifyListeners();
+      return true;
     } on MessageTooLargeException {
       letzterFehler = 'zuLang';
       notifyListeners();
+      return false;
+    } catch (e) {
+      _merkeTechnisch(e);
+      rethrow;
     }
   }
 

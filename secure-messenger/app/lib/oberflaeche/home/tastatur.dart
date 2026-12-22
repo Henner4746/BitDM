@@ -187,8 +187,12 @@ extension _Tastatur on _HomeState {
     // Die Marke haengt am Bildschirm und nicht an [go]: 'creating', 'phrase'
     // und der ‹-Knopf auf 'restore' setzen `screen` direkt per setState, die
     // gingen bei einem Aufruf in go() leer aus.
-    if (_zuletztFokussiert == screen) return;
-    _zuletztFokussiert = screen;
+    //
+    // Beim Chat gehoert der Chat dazu: in zwei Spalten wechselt man von einem
+    // zum naechsten, ohne den Bildschirm zu verlassen.
+    final ort = screen == 'chat' ? 'chat $chat' : screen;
+    if (_zuletztFokussiert == ort) return;
+    _zuletztFokussiert = ort;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // "Frei" heisst: es hat niemand ECHTES den Fokus. Der Tastenfang selbst
@@ -206,6 +210,9 @@ extension _Tastatur on _HomeState {
           _phraseFokus.requestFocus();
         case 'add':
           _addFokus.requestFocus();
+        // Ohne Feld (Gruppe, in der man nicht mehr ist) bleibt es beim Fang.
+        case 'chat' when _amRechner && _entwurfFokus.context != null:
+          _entwurfFokus.requestFocus();
         default:
           _tastenFokus.requestFocus();
       }

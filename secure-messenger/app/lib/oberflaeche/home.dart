@@ -6,6 +6,7 @@
 // (part) in home/*.dart.
 
 import 'dart:async';
+import 'dart:convert' show utf8;
 import 'dart:io' show File, Platform, Process;
 import 'package:flutter/foundation.dart'
     show kDebugMode, kIsWeb, defaultTargetPlatform, TargetPlatform;
@@ -399,6 +400,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   final _addFokus = FocusNode();
 
+  /// Der Fokus der Schreibzeile (home/unterhaltung.dart).
+  ///
+  /// EIN EIGENER KNOTEN, damit wir ihn zurueckholen koennen: bis 22.12.2026
+  /// gehoerte er dem Feld selbst, und nach jedem Senden, nach einem Befehl und
+  /// nach einer Fehlermeldung war er weg. Der naechste Satz ging ins Leere,
+  /// ein "?" oeffnete die Tastenhilfe.
+  final _entwurfFokus = FocusNode();
+
+  /// Ob gerade eine Nachricht angenommen wird. Der Text bleibt solange im
+  /// Feld stehen, und ein zweites Eingabe wuerde ihn noch einmal schicken.
+  bool _sendetGerade = false;
+
   /// Seit wann aufgenommen wird, oder null.
   DateTime? _aufnahmeSeit;
 
@@ -714,6 +727,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     phraseCtl.dispose();
     _phraseFokus.dispose();
     _addFokus.dispose();
+    _entwurfFokus.dispose();
     _tastenFokus.dispose();
     super.dispose();
   }

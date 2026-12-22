@@ -52,6 +52,14 @@ extension _Navigation on _HomeState {
     if (_teilenSichtbar) return '#teilen';
     if (panic && screen == 'set') return '#panic';
     if (sheet && screen == 'chat') return '#sheet';
+    // ANTWORT ODER BEARBEITEN ist die naechste Ebene im Chat: zurueck nimmt
+    // erst die Leiste ueber dem Feld weg, dann den Chat. Bis 2.2.0 schloss
+    // Escape den ganzen Chat, obwohl man nur die Antwort loswerden wollte.
+    if (screen == 'chat' &&
+        !st.gesperrt &&
+        (_antwortZiel != null || _bearbeitungsZiel != null)) {
+      return '#bezug';
+    }
     // MITTEN IN DER KONTROLLE DER ZWOELF WOERTER: zurueck zur Liste, nicht
     // aus der App. Die Liste selbst bleibt ohne Zurueck (siehe unten).
     if (screen == 'phrase' && _probe != null) return '#probe';
@@ -93,6 +101,8 @@ extension _Navigation on _HomeState {
         setState(() => panic = false);
       case '#sheet':
         setState(() => sheet = false);
+      case '#bezug':
+        _verwirfBezug();
       case '#probe':
         _probeZurListe();
       case 'onboard':
