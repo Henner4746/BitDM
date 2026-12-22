@@ -69,32 +69,34 @@ class Suchwort {
         }
         continue;
       }
-      aus.write((ausgeschrieben ? _umlaute[z] : null) ?? _einfach[z] ?? z);
+      aus.write((ausgeschrieben ? _umlaute[z] : null) ?? _doppelt[z] ?? _grund(c) ?? z);
     }
     return aus.toString();
   }
 
   static const _umlaute = {'ä': 'ae', 'ö': 'oe', 'ü': 'ue'};
 
-  static final Map<String, String> _einfach = {
-    'ß': 'ss', 'æ': 'ae', 'œ': 'oe',
-    for (final (von, nach) in const [
-      ('äàáâãåāăą', 'a'),
-      ('çćč', 'c'),
-      ('ďđ', 'd'),
-      ('èéêëēėęě', 'e'),
-      ('ğ', 'g'),
-      ('ìíîïīįı', 'i'),
-      ('ł', 'l'),
-      ('ñńň', 'n'),
-      ('öòóôõøōő', 'o'),
-      ('ř', 'r'),
-      ('śšşș', 's'),
-      ('ťțţ', 't'),
-      ('üùúûūůű', 'u'),
-      ('ýÿ', 'y'),
-      ('źżž', 'z'),
-    ])
-      for (final z in von.split('')) z: nach,
-  };
+  static const _doppelt = {'ß': 'ss', 'æ': 'ae', 'œ': 'oe'};
+
+  /// Der Grundbuchstabe zu einem mit Akzent, Haken oder Strich; null, wenn
+  /// [c] keiner ist.
+  ///
+  /// NACH NUMMER UND NICHT ALS LISTE VON ZEICHEN: fuer jedes Zeichen, das im
+  /// Quelltext steht, braucht die Web-Fassung eine Schrift
+  /// (schriftzeichen_test). Diese hier zeigt die App nie an.
+  static String? _grund(int c) {
+    final g = switch (c) {
+      >= 0xE0 && <= 0xFF => 'aaaaaa?ceeeeiiiidnooooo?ouuuuy?y'[c - 0xE0],
+      >= 0x100 && <= 0x17F => _erweitert[c - 0x100],
+      0x219 => 's', // rumaenisch, mit Komma darunter
+      0x21B => 't',
+      _ => '?',
+    };
+    return g == '?' ? null : g;
+  }
+
+  /// U+0100 bis U+017F der Reihe nach, "?" ohne Grundbuchstaben.
+  static const _erweitert = 'aaaaaaccccccccddddeeeeeeeeeegggggggghhhh'
+      'iiiiiiiiii??jjkkkllllllllllnnnnnnnnnoooooo??rrrrrrsssssssstttttt'
+      'uuuuuuuuuuuuwwyyyzzzzzzs';
 }
