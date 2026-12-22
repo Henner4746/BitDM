@@ -4209,7 +4209,9 @@ class RealMessengerCore implements MessengerCore {
     final aktiv = k.copyWith(
         state: ContactState.active, displayName: k.displayName ?? displayName);
     _chats!.speichereKontakt(aktiv);
-    unawaited(_antworte(k.id, PayloadKind.contactAccept));
+    // Erst die Zusage, dann die Gruppen — wie in [_nimmAnfrage].
+    unawaited(_antworte(k.id, PayloadKind.contactAccept)
+        .whenComplete(() => _schickeGruppenAn(k.id)));
     // Was er vor der Annahme schrieb, bekommt jetzt seine zwei Haken.
     unawaited(_holeQuittungenNach(k.id));
     return aktiv;
@@ -4299,7 +4301,11 @@ class RealMessengerCore implements MessengerCore {
     // eine Anfrage anlegte — und nach einem Absturz dort waere er weg, aber
     // nicht blockiert.
     chats.blockiere(BlockierteAdresse(
-        adresse: a, seit: DateTime.now().toUtc(), name: k?.displayName));
+        adresse: a,
+        seit: DateTime.now().toUtc(),
+        // Auch der Name eines Mitglieds, das kein Kontakt ist: unter
+        // "Blockiert" staende sonst nur seine Kurz-ID.
+        name: k?.displayName ?? chats.mitgliedsNamen()[a]));
     // GILT AUF ALLEN EIGENEN GERAETEN (seit 22.12.2026). Vorher schrieb die
     // gesperrte Person auf dem Tablet einfach weiter.
     _sagEigenen({'a': 'sperre', 'i': a, 'an': 1, 'n': ?k?.displayName});

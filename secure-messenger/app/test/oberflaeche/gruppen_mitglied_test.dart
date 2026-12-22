@@ -145,6 +145,20 @@ void main() {
     await warte(tester, 2400);
   });
 
+  testWidgets('NUR IN DER NAEHE: die Anfrage wartet auf den Schalter, nicht auf '
+      'eine Verbindung', (tester) async {
+    await zurListe(tester);
+    await gruppe(tester);
+    await tester.runAsync(() async => st.setzeEinstellungen(
+        st.einstellungen.copyWith(naheAn: true, nurNahbereich: true)));
+    await zumBlatt(tester);
+    await tippe(tester, find.byKey(const ValueKey('mitglied-$_fremd')));
+    await tippe(tester, find.text('ADD AS CONTACT'));
+    expect(find.textContaining('once you switch that off'), findsOneWidget);
+    expect(find.textContaining('as soon as there is a connection'), findsNothing);
+    await warte(tester, 2400);
+  });
+
   testWidgets('FUND 2 UND 14: Menue, Absender in Liste und Zitat', (tester) async {
     await zurListe(tester);
     await gruppe(tester, admin: kontakte().first);

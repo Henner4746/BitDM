@@ -119,6 +119,8 @@ extension _GruppenMitglied on _HomeState {
       Hinzugefuegt.schonKontakt =>
         'n_gruppen.jetztKontakt',
       Hinzugefuegt.angefragt => 'n_gruppen.anfrageGesendet',
+      // Hier hilft keine Verbindung, nur der Schalter.
+      Hinzugefuegt.wartet => 'n_gruppen.anfrageNurNah',
       _ => 'n_gruppen.anfrageWartet',
     }));
   }

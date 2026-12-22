@@ -247,6 +247,30 @@ void main() {
         reason: 'was Carl inzwischen schrieb, ist weg');
   }, timeout: const Timeout(Duration(minutes: 3)));
 
+  test('ER FRAGT MICH, UND ICH NEHME AN: auch dann kommt die Gruppe nach',
+      () async {
+    // Dieselbe Lage, nur haben sich beide entfernt, und diesmal fragt er. Die
+    // Zusage kommt dann von mir, nicht von ihm.
+    final anna = await nutzer('anna');
+    final bob = await nutzer('bob');
+    await befreunde(anna, bob);
+    await bob.core.removeContact(anna.core.myId);
+    final g = await anna.core.legeGruppeAn('Runde', [bob.core.myId]);
+    final m = await anna.core.sendMessage(g.id, 'von Anna');
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(await gruppeBei(bob, g.id), isNull);
+    await anna.core.removeContact(bob.core.myId);
+
+    await bob.core.addContact(anna.core.myId);
+    expect(
+        await bis(() async =>
+            await stand(anna, bob) == ContactState.incomingPending),
+        isTrue);
+    await anna.core.acceptRequest(bob.core.myId);
+    await kennt(bob, g.id);
+    expect(await bekommt(bob, m), isTrue);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
   test('VERLASSENE GRUPPE GELOESCHT: sie bleibt weg — bis mich der Verwalter '
       'wieder aufnimmt', () async {
     final anna = await nutzer('anna');
@@ -309,6 +333,9 @@ void main() {
     expect((await bob.core.getContacts()).where((k) => k.id == fremd), isEmpty);
     await bob.neustart();
     expect(await bob.core.getMitgliedsNamen(), {fremd: 'Carl aus dem Verein'});
+    // Unter "Blockiert" steht der Name, nicht nur die Kurz-ID.
+    await bob.core.blockiere(fremd);
+    expect((await bob.core.getBlockierte()).single.name, 'Carl aus dem Verein');
     await bob.core.setzeMitgliedsName(fremd, null);
     expect(await bob.core.getMitgliedsNamen(), isEmpty);
   }, timeout: const Timeout(Duration(minutes: 3)));
