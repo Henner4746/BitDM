@@ -6,10 +6,12 @@
 // oder mempool.space). Nachrichten, Kontakte und die Identitaet gehen hier nie
 // mit — nur Adressen, Transaktionen und Gebuehrenfragen.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import '../net/eigenes_netz.dart';
+import 'esplora_takt.dart';
 
 /// Was die Wallet vom Netz braucht. Eine Schnittstelle, damit Tests einen
 /// Server ohne Netz unterschieben koennen.
@@ -44,11 +46,20 @@ class Utxo {
 }
 
 class EsploraFehler implements Exception {
-  const EsploraFehler(this.text, [this.status]);
+  const EsploraFehler(this.text, [this.status, this.warten]);
   final String text;
   final int? status;
+
+  /// Wie lange der Server bei 429 um Ruhe bittet (Retry-After), oder null.
+  final Duration? warten;
   @override
   String toString() => 'EsploraFehler(${status ?? '-'}): $text';
+}
+
+/// Es kam gar keine Verbindung zustande. DARAN HAENGT MEHR ALS EIN SATZ: nur
+/// hier ist sicher, dass nichts hinausging (Wallet.sendeRoh).
+class EsploraUnerreichbar extends EsploraFehler {
+  const EsploraUnerreichbar(super.text);
 }
 
 /// Geworfen, solange die Wallet GAR KEINEN Server fragen darf. Kein
@@ -83,12 +94,15 @@ bool esploraUrlTaugt(String url) {
 
 /// Esplora ueber HTTP(S). Nicht im Browser (dart:io).
 class EsploraHttp implements EsploraZugang {
-  EsploraHttp(String basis, {HttpClient? client, this.torAn, this.nahbereichAn})
+  EsploraHttp(String basis,
+      {HttpClient? client, this.torAn, this.nahbereichAn, EsploraTakt? takt})
       : basis = basis.endsWith('/') ? basis.substring(0, basis.length - 1) : basis,
+        _takt = takt ?? EsploraTakt(),
         _client = client ?? (HttpClient()..connectionTimeout = const Duration(seconds: 15));
 
   final String basis;
   final HttpClient _client;
+  final EsploraTakt _takt;
 
   /// Liefert true, solange BitDM ueber Tor laufen soll — dann [TorGesperrt].
   final bool Function()? torAn;
@@ -100,12 +114,23 @@ class EsploraHttp implements EsploraZugang {
   /// Antworten sind klein; mehr als 4 MiB ist kein Esplora.
   static const int _hoechstens = 4 << 20;
 
-  Future<String> _hole(String pfad, {String? post}) async {
+  /// Alles geht durch den Takt. Eine Zahlung vor den Fragen, die schon warten.
+  /// Sie nach einem 429 noch einmal zu schicken ist harmlos: dieselbe
+  /// Transaktion kann nur einmal gelten.
+  Future<String> _hole(String pfad, {String? post}) =>
+      _takt.nimm(() => _einmal(pfad, post: post), vorrang: post != null);
+
+  Future<String> _einmal(String pfad, {String? post}) async {
     if (nahbereichAn?.call() ?? false) throw const NahbereichGesperrt();
     if (torAn?.call() ?? false) throw const TorGesperrt();
     if (!esploraUrlTaugt(basis)) throw const EsploraFehler('https erforderlich');
     final uri = Uri.parse('$basis$pfad');
-    final anfrage = post == null ? await _client.getUrl(uri) : await _client.postUrl(uri);
+    final HttpClientRequest anfrage;
+    try {
+      anfrage = post == null ? await _client.getUrl(uri) : await _client.postUrl(uri);
+    } on Object catch (e) {
+      throw EsploraUnerreichbar('$e');
+    }
     anfrage.headers.set(HttpHeaders.userAgentHeader, 'BitDM');
     if (post != null) {
       // Mit Laenge statt "chunked": nicht jeder Server vor einem Knoten
@@ -117,13 +142,16 @@ class EsploraHttp implements EsploraZugang {
     }
     final antwort = await anfrage.close().timeout(const Duration(seconds: 30));
     final teile = <int>[];
-    await for (final s in antwort) {
+    // Auch mitten in der Antwort kann ein Server stehenbleiben.
+    await for (final s in antwort.timeout(const Duration(seconds: 30))) {
       teile.addAll(s);
       if (teile.length > _hoechstens) throw const EsploraFehler('Antwort zu gross');
     }
     final text = utf8.decode(teile, allowMalformed: true);
     if (antwort.statusCode != 200) {
-      throw EsploraFehler(text.length > 300 ? text.substring(0, 300) : text, antwort.statusCode);
+      final sek = int.tryParse(antwort.headers.value(HttpHeaders.retryAfterHeader) ?? '');
+      throw EsploraFehler(text.length > 300 ? text.substring(0, 300) : text,
+          antwort.statusCode, sek == null ? null : Duration(seconds: sek));
     }
     return text;
   }
