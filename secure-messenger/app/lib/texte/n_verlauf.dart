@@ -24,6 +24,22 @@ const Map<String, Map<String, String>> texteNVerlauf = {
     'n_verlauf.nachUntenEine': '1 new message. Go to the newest',
     'n_verlauf.nachUntenNeue': '{n} new messages. Go to the newest',
     'n_verlauf.nachrichtWeg': 'This message is no longer here.',
+    // Links. {seite} ist der Name der Seite, z. B. bitdm.net.
+    'n_verlauf.linkMenue': 'Open link: {seite}',
+    'n_verlauf.linkEinladung': 'Invitation',
+    'n_verlauf.linkFrage': 'Open this link?',
+    'n_verlauf.linkFuehrtZu': 'It leads to this site:',
+    'n_verlauf.linkGanz': 'Full address:',
+    'n_verlauf.linkName':
+        'Careful: this link pretends to be another site. Everything before the @ is only a name. The real site is the one shown above.',
+    'n_verlauf.linkZeichen':
+        'Careful: this address contains special letters. Above you see what the site is really called. It may imitate another one.',
+    'n_verlauf.linkOffen':
+        'This address is not encrypted. Others on the network can see what you do there.',
+    'n_verlauf.linkBrowser': 'Open in browser',
+    'n_verlauf.linkKopieren': 'Copy',
+    'n_verlauf.linkKopiert': 'Address copied.',
+    'n_verlauf.linkFehler': 'No browser opened. You can copy the address instead.',
   },
   'de': <String, String>{
     'n_verlauf.nichtGesendet':
@@ -43,5 +59,21 @@ const Map<String, Map<String, String>> texteNVerlauf = {
     'n_verlauf.nachUntenEine': '1 neue Nachricht. Zur neuesten',
     'n_verlauf.nachUntenNeue': '{n} neue Nachrichten. Zur neuesten',
     'n_verlauf.nachrichtWeg': 'Diese Nachricht gibt es hier nicht mehr.',
+    'n_verlauf.linkMenue': 'Link öffnen: {seite}',
+    'n_verlauf.linkEinladung': 'Einladung',
+    'n_verlauf.linkFrage': 'Diesen Link öffnen?',
+    'n_verlauf.linkFuehrtZu': 'Er führt zu dieser Seite:',
+    'n_verlauf.linkGanz': 'Die ganze Adresse:',
+    'n_verlauf.linkName':
+        'Vorsicht: Dieser Link gibt sich als andere Seite aus. Alles vor dem @ ist nur ein Name. Die echte Seite steht oben.',
+    'n_verlauf.linkZeichen':
+        'Vorsicht: In dieser Adresse stehen besondere Buchstaben. Oben siehst du, wie die Seite wirklich heißt. Sie kann eine andere nachahmen.',
+    'n_verlauf.linkOffen':
+        'Diese Adresse ist nicht verschlüsselt. Andere im selben Netz können sehen, was du dort tust.',
+    'n_verlauf.linkBrowser': 'Im Browser öffnen',
+    'n_verlauf.linkKopieren': 'Kopieren',
+    'n_verlauf.linkKopiert': 'Adresse kopiert.',
+    'n_verlauf.linkFehler':
+        'Es ging kein Browser auf. Du kannst die Adresse stattdessen kopieren.',
   },
 };

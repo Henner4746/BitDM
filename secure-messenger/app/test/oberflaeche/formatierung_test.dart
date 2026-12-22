@@ -43,6 +43,64 @@ void main() {
     test('leer dazwischen', () => expect(z('**'), ['**']));
     test('Leerzeichen am Rand', () => expect(z('* nicht *'), ['* nicht *']));
     test('ungeschlossen', () => expect(z('*offen'), ['*offen']));
+    test('das Schulterzucken behaelt seine Arme',
+        () => expect(z(r'egal ¯\_(ツ)_/¯'), [r'egal ¯\_(ツ)_/¯']));
+  });
+
+  group('Adressen', () {
+    test('ihre Zeichen sind keine Formatierung', () {
+      expect(z('siehe https://a.example/_neu_/*x* jetzt'),
+          ['siehe ', 'https://a.example/_neu_/*x|link', '* jetzt']);
+    });
+
+    test('formatiert drumherum', () {
+      expect(z('*https://a.example*'), ['https://a.example|fett|link']);
+      expect(z('_https://a.example/b_'), ['https://a.example/b|kursiv|link']);
+      expect(z('`https://a.example`'), ['https://a.example|fest|link']);
+      expect(z('||geheim https://a.example||'),
+          ['geheim |spoiler', 'https://a.example|spoiler|link']);
+    });
+
+    test('mehrere in der richtigen Reihenfolge', () {
+      expect(z('https://a.example *und* https://b.example.'), [
+        'https://a.example|link', ' ', 'und|fett', ' ', 'https://b.example|link', '.',
+      ]);
+    });
+
+    test('in der einzeiligen Fassung stehen sie da, unter dem Spoiler nicht', () {
+      expect(Formatierung.schlicht('*Neu:* https://a.example/_x_'),
+          'Neu: https://a.example/_x_');
+      expect(Formatierung.schlicht('||https://a.example||'), '▒▒▒');
+    });
+  });
+
+  testWidgets('EINE ADRESSE IST ANTIPPBAR, UNTER DEM SPOILER ERST NACH DEM AUFDECKEN',
+      (tester) async {
+    final getippt = <String>[];
+    Future<void> zeige(String s) => tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: FormatierterText(s,
+                key: ValueKey(s),
+                stil: const TextStyle(color: Colors.white),
+                festStil: const TextStyle(),
+                verdeckt: const Color(0xFF123456),
+                linkFarbe: const Color(0xFF00FF00),
+                onLink: getippt.add),
+          ),
+        ));
+    await zeige('siehe https://a.example/x bitte');
+    await tester.tapOnText(find.textRange.ofSubstring('siehe'));
+    expect(getippt, isEmpty);
+    await tester.tapOnText(find.textRange.ofSubstring('https://a.example/x'));
+    expect(getippt, ['https://a.example/x']);
+
+    getippt.clear();
+    await zeige('||https://b.example||');
+    await tester.tapOnText(find.textRange.ofSubstring('https://b.example'));
+    await tester.pump();
+    expect(getippt, isEmpty, reason: 'der erste Tipp deckt nur auf');
+    await tester.tapOnText(find.textRange.ofSubstring('https://b.example'));
+    expect(getippt, ['https://b.example']);
   });
 
   test('tausend Schichten laufen nicht ueber', () {

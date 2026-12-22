@@ -125,6 +125,11 @@ extension _Nachricht on _HomeState {
               eintrag(t('copyMsg'), () {
                 Clipboard.setData(ClipboardData(text: m.text));
               }),
+            // Fuer die Tastatur und das Vorlesen: mitten im Text laesst sich
+            // eine Adresse nur mit Finger oder Maus treffen.
+            for (final link in _linksIn(m))
+              eintrag(t('n_verlauf.linkMenue').replaceFirst('{seite}', link.anzeige),
+                  () => _linkAngetippt(link.text)),
             if (_weiterleitenAnbieten(cid, m))
               eintrag(t('weiterleiten.aktion'),
                   () => unawaited(_weiterleiten(cid, m))),
@@ -472,7 +477,9 @@ extension _Nachricht on _HomeState {
                       FormatierterText(m.text,
                           stil: TextStyle(fontSize: 13.5, color: p.ink, height: 1.4),
                           festStil: mono(size: 12.5, color: p.ink, height: 1.4),
-                          verdeckt: p.muted)),
+                          verdeckt: p.muted,
+                          linkFarbe: p.accLight,
+                          onLink: _linkAngetippt)),
                 ),
               const SizedBox(height: 3),
               Row(mainAxisSize: MainAxisSize.min, children: [

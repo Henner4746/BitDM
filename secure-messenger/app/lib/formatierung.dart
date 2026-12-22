@@ -14,7 +14,10 @@
 // dazwischen muss etwas stehen. So bleibt "2*3*4" eine Rechnung und
 // "datei_name_neu" ein Dateiname.
 
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/material.dart';
+
+import 'core/links.dart';
 
 /// Ein Stueck Text mit seinen Auszeichnungen.
 class Abschnitt {
@@ -23,7 +26,8 @@ class Abschnitt {
       this.kursiv = false,
       this.durch = false,
       this.fest = false,
-      this.spoiler = false});
+      this.spoiler = false,
+      this.link = false});
 
   final String text;
   final bool fett;
@@ -32,7 +36,10 @@ class Abschnitt {
   final bool fest;
   final bool spoiler;
 
-  bool get schlicht => !fett && !kursiv && !durch && !fest && !spoiler;
+  /// [text] ist eine Adresse (core/links.dart).
+  final bool link;
+
+  bool get schlicht => !fett && !kursiv && !durch && !fest && !spoiler && !link;
 
   @override
   String toString() => [
@@ -42,6 +49,7 @@ class Abschnitt {
         if (durch) 'durch',
         if (fest) 'fest',
         if (spoiler) 'spoiler',
+        if (link) 'link',
       ].join('|');
 }
 
@@ -52,10 +60,41 @@ class Formatierung {
   static bool _wortzeichen(String c) =>
       RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(c);
 
+  /// Steht waehrend des Zerlegens fuer eine Adresse. Ein Steuerzeichen, das
+  /// niemand tippt; steht es doch in einem Text, bleibt der ohne Links. Zu
+  /// sehen ist es nie.
+  static const _platz = '\u0001';
+
   /// Zerlegt [text] in Abschnitte. Ohne Auszeichnung: genau ein Abschnitt.
   static List<Abschnitt> zerlege(String text) {
     final aus = <Abschnitt>[];
-    _zerlege(text, const Abschnitt(''), aus, 0);
+    // ERST DIE ADRESSEN HERAUSNEHMEN, dann die Marken lesen. In
+    // "https://bitdm.net/_neu_/" ist "_neu_" Teil der Adresse und nicht
+    // kursiv; mit den Strichen daraus genommen fuehrte sie woandershin.
+    final links = text.contains(_platz) ? const <Linkstelle>[] : findeLinks(text);
+    if (links.isEmpty) {
+      _zerlege(text, const Abschnitt(''), aus, 0);
+    } else {
+      final ohne = StringBuffer();
+      var i = 0;
+      for (final l in links) {
+        ohne..write(text.substring(i, l.von))..write(_platz);
+        i = l.bis;
+      }
+      ohne.write(text.substring(i));
+      final teile = <Abschnitt>[];
+      _zerlege(ohne.toString(), const Abschnitt(''), teile, 0);
+      final rest = links.iterator;
+      for (final t in teile) {
+        final stuecke = t.text.split(_platz);
+        aus.add(_mit(t, stuecke.first));
+        for (final s in stuecke.skip(1)) {
+          rest.moveNext();
+          final l = rest.current;
+          aus..add(_mit(t, text.substring(l.von, l.bis), link: true))..add(_mit(t, s));
+        }
+      }
+    }
     // Benachbarte schlichte Stuecke zusammenlegen: "a" "b" → "ab".
     final zusammen = <Abschnitt>[];
     for (final a in aus) {
@@ -84,8 +123,9 @@ class Formatierung {
         }
       }
       // Oeffnen nur am Wortanfang: davor kein Wortzeichen, danach kein
-      // Leerzeichen.
-      final davorOk = i == 0 || !_wortzeichen(s[i - 1]);
+      // Leerzeichen. Hinter einem "\" auch nicht: sonst verliert ¯\_(ツ)_/¯
+      // (der Befehl /shrug) seine Arme.
+      final davorOk = i == 0 || (!_wortzeichen(s[i - 1]) && s[i - 1] != r'\');
       if (marke != null && davorOk && tiefe < 5 && !art.fest) {
         final innenStart = i + marke.length;
         final ende = _schliessend(s, marke, innenStart);
@@ -156,7 +196,8 @@ class Formatierung {
       fest: a.fest || marke == '`',
       spoiler: a.spoiler || marke == '||');
 
-  static Abschnitt _mit(Abschnitt art, String text) => Abschnitt(text,
+  static Abschnitt _mit(Abschnitt art, String text, {bool link = false}) => Abschnitt(text,
+      link: link,
       fett: art.fett,
       kursiv: art.kursiv,
       durch: art.durch,
@@ -169,7 +210,12 @@ class Formatierung {
 /// mehr.
 class FormatierterText extends StatefulWidget {
   const FormatierterText(this.text,
-      {super.key, required this.stil, required this.festStil, required this.verdeckt});
+      {super.key,
+      required this.stil,
+      required this.festStil,
+      required this.verdeckt,
+      this.linkFarbe,
+      this.onLink});
 
   final String text;
   final TextStyle stil;
@@ -180,12 +226,32 @@ class FormatierterText extends StatefulWidget {
   /// Die Farbe, mit der ein Spoiler zugedeckt wird.
   final Color verdeckt;
 
+  final Color? linkFarbe;
+
+  /// Eine Adresse wurde angetippt. Null: Adressen bleiben gewoehnlicher Text.
+  final void Function(String link)? onLink;
+
   @override
   State<FormatierterText> createState() => _FormatierterTextState();
 }
 
 class _FormatierterTextState extends State<FormatierterText> {
   bool _aufgedeckt = false;
+
+  /// Je Adresse einer, und erst am Ende weggeraeumt: beim Neubauen kann gerade
+  /// ein Finger darauf liegen.
+  final Map<String, TapGestureRecognizer> _tipper = {};
+
+  TapGestureRecognizer _tipperFuer(String link) => _tipper.putIfAbsent(
+      link, () => TapGestureRecognizer()..onTap = () => widget.onLink?.call(link));
+
+  @override
+  void dispose() {
+    for (final t in _tipper.values) {
+      t.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -200,22 +266,35 @@ class _FormatierterTextState extends State<FormatierterText> {
             ? Formatierung.schlicht(widget.text, spoiler: ' ▒▒▒ ')
             : null,
         TextSpan(children: [
-      for (final a in teile)
-        TextSpan(
-          text: a.text,
-          style: (a.fest ? widget.festStil : widget.stil).copyWith(
-            fontWeight: a.fett ? FontWeight.w700 : null,
-            fontStyle: a.kursiv ? FontStyle.italic : null,
-            decoration: a.durch ? TextDecoration.lineThrough : null,
-            color: a.spoiler && !_aufgedeckt ? widget.verdeckt : null,
-            backgroundColor: a.spoiler && !_aufgedeckt ? widget.verdeckt : null,
-          ),
-        ),
+      for (final a in teile) _stueck(a),
     ]));
     if (!hatSpoiler || _aufgedeckt) return text;
     return GestureDetector(
       onTap: () => setState(() => _aufgedeckt = true),
       child: text,
+    );
+  }
+
+  TextSpan _stueck(Abschnitt a) {
+    final zu = a.spoiler && !_aufgedeckt;
+    // UNTER EINEM SPOILER IST NICHTS ANTIPPBAR: der erste Tipp deckt auf und
+    // darf nicht schon irgendwohin fuehren. Auch die Farbe verriete es sonst.
+    final link = a.link && !zu && widget.onLink != null;
+    return TextSpan(
+      text: a.text,
+      recognizer: link ? _tipperFuer(a.text) : null,
+      style: (a.fest ? widget.festStil : widget.stil).copyWith(
+        fontWeight: a.fett ? FontWeight.w700 : null,
+        fontStyle: a.kursiv ? FontStyle.italic : null,
+        decoration: a.durch
+            ? TextDecoration.lineThrough
+            : link
+                ? TextDecoration.underline
+                : null,
+        decorationColor: link ? widget.linkFarbe : null,
+        color: zu ? widget.verdeckt : (link ? widget.linkFarbe : null),
+        backgroundColor: zu ? widget.verdeckt : null,
+      ),
     );
   }
 }
