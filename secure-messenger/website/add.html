@@ -233,6 +233,8 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
 .auf p{margin:0 0 12px; max-width:68ch}
 .auf ul{margin:0 0 12px; padding-left:20px; max-width:68ch}
 .auf li{margin-bottom:8px}
+/* Die Downloads unter "Anderes Gerät": hoch genug fuer den Daumen. */
+.auf li > a{display:inline-block; padding:11px 0}
 .auf .btn{margin:0 0 14px}
 .auf .einl-id{margin:4px 0 14px}
 .schritte .auf{margin-top:6px}
@@ -346,8 +348,8 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
             <span class="de">Einladung öffnen</span><span class="en">Open invitation</span>
           </a>
           <p class="hinweis warn" id="nichts" role="status" hidden>
-            <span class="de">Hat sich nichts geöffnet? Dann fehlt BitDM noch. Fang mit Schritt 1 an.</span>
-            <span class="en">Nothing opened? Then BitDM isn't installed yet. Start with step 1.</span>
+            <span class="de">Hat sich nichts geöffnet? Dann fehlt BitDM noch, oder deine Version ist zu alt. Fang mit Schritt 1 an.</span>
+            <span class="en">Nothing opened? Then BitDM isn't installed yet, or your version is too old. Start with step 1.</span>
           </p>
           <p class="hinweis">
             <span class="de">BitDM hilft dir beim Einrichten und füllt die ID für dich aus. Erst wenn du auf „Anfrage senden“ tippst, geht etwas hinaus.</span>
@@ -435,7 +437,8 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
             <a class="btn btn-primary" data-system="windows" href="/bitdm-windows-setup-2.2.0.exe" download>
               <span class="de">BitDM für Windows</span><span class="en">BitDM for Windows</span>
             </a>
-            <a class="btn btn-primary" data-system="linux" href="https://github.com/Henner4746/BitDM/releases/tag/v2.2.0" rel="noopener">
+            <!-- Eigener Tab: sonst ist diese Seite weg, bevor Schritt 2 die Einladung kopiert. -->
+            <a class="btn btn-primary" data-system="linux" href="https://github.com/Henner4746/BitDM/releases/tag/v2.2.0" target="_blank" rel="noopener">
               <span class="de">BitDM für Linux (GitHub)</span><span class="en">BitDM for Linux (GitHub)</span>
             </a>
           </div>
@@ -683,7 +686,8 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
   });
 
   /* "Einladung öffnen" OHNE BITDM TUT NICHTS, und der Browser sagt es nicht.
-     Ist die Seite nach 1,5 s noch vorn, fehlt BitDM. Geht BitDM auf oder fragt
+     Ist die Seite nach 1,5 s noch vorn, fehlt BitDM, oder es ist 2.1.0 und
+     aelter: das kennt bitdm:// noch nicht. Geht BitDM auf oder fragt
      der Browser nach, verliert die Seite vorher den Fokus. */
   var warteUhr = 0;
   function gewechselt(){ clearTimeout(warteUhr); }
