@@ -282,7 +282,12 @@ extension _Unterhaltung on _HomeState {
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text((bearbeitung ? t('editing') : t('replyTo')).toUpperCase(),
+            Text([
+              (bearbeitung ? t('editing') : t('replyTo')).toUpperCase(),
+              // In einer Gruppe auch, wem (gruppen_mitglied.dart).
+              if (!bearbeitung) ?zitatVon(chat ?? '', ziel),
+            ].join(' · '),
+                maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: mono(size: 9.5, weight: FontWeight.w600, color: p.accLight, spacing: 1)),
             const SizedBox(height: 2),
             Text(auszug(ziel), maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -540,7 +545,11 @@ extension _Unterhaltung on _HomeState {
                   ? () => gruppenBlatt(cid)
                   : st.istNotizen(cid) ? null : () { setState(() => sheet = true); _ladePruefnummer(cid); },
               child: Row(children: [
-                Identicon(cid, 32, avp, 8),
+                // Eine Gruppe hat hier dasselbe Zeichen wie in der Liste.
+                if (st.gruppeZu(cid) case final g?)
+                  gruppenZeichen(g, 32)
+                else
+                  Identicon(cid, 32, avp, 8),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -563,7 +572,14 @@ extension _Unterhaltung on _HomeState {
                     // Zeile, jedes Mal, wenn die Gegenseite zu tippen anfaengt.
                     // Eine Zeile wie die beiden darueber: an einem schmalen
                     // Telefon stand hier sonst "VERSCHLUE / SSELT".
-                    Text(st.tipptGerade(cid) ? t('typing').toUpperCase() : t('encDetails').toUpperCase(),
+                    // In einer Gruppe steht zuerst, wie viele mitlesen.
+                    Text(st.tipptGerade(cid)
+                            ? t('typing').toUpperCase()
+                            : [
+                                if (st.gruppeZu(cid) case final g?)
+                                  _mitgliederZahl(g.mitglieder.length),
+                                t('encDetails'),
+                              ].join(' · ').toUpperCase(),
                         maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: mono(size: 10, color: st.tipptGerade(cid) ? p.accLight : p.dim, spacing: 1)),
                   ]),
@@ -629,6 +645,7 @@ extension _Unterhaltung on _HomeState {
       // hier ist nichts schiefgegangen, und nichts geht verloren — die
       // Nachrichten warten im Nachversand. Ohne diesen Kasten standen sie
       // stumm auf "wird gesendet", und niemand erfuhr, warum.
+      if (Gruppe.istGruppenId(cid)) wartendeHinweis(cid),
       if (st.brauchtNeuereApp(cid))
         Padding(
           key: const ValueKey('hinweis-neuere-app'),
@@ -661,16 +678,7 @@ extension _Unterhaltung on _HomeState {
               style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
         ),
       if (Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false))
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(17, 14, 17, 18),
-          decoration: BoxDecoration(border: Border(top: BorderSide(color: p.lineSoft))),
-          child: SafeArea(
-            top: false,
-            child: Text(t('groupNotMember'), textAlign: TextAlign.center,
-                style: mono(size: 12, color: p.dim)),
-          ),
-        )
+        nichtMehrDabei(cid)
       else if (st.istBlockiert(cid))
         blockiertZeile(cid)
       else

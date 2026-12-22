@@ -366,6 +366,8 @@ extension _Befehle on _HomeState {
       }
     }
     final gesamt = stimmen.length;
+    // WER RAUS IST, STIMMT NICHT MEHR AB (T08, Fund 8).
+    final mitmachen = _kannSchreiben(cid);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(u.frage, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.ink, height: 1.4)),
       const SizedBox(height: 2),
@@ -373,7 +375,7 @@ extension _Befehle on _HomeState {
       const SizedBox(height: 6),
       for (var i = 0; i < u.optionen.length; i++)
         Semantics(
-          button: true,
+          button: mitmachen,
           selected: meine.contains(i),
           label: '${u.optionen[i]}, ${zaehler[i]}',
           child: GestureDetector(
@@ -382,7 +384,7 @@ extension _Befehle on _HomeState {
             // Zwischenraum ging ins Leere (Emulatorlauf 25.09.2026: die
             // Mitte der Zeile zaehlte nicht).
             behavior: HitTestBehavior.opaque,
-            onTap: () {
+            onTap: !mitmachen ? null : () {
               final neu = meine.contains(i)
                   ? (List.of(meine)..remove(i))
                   : (u.mehrfach ? [...meine, i] : [i]);
@@ -402,6 +404,21 @@ extension _Befehle on _HomeState {
                 // Ohne Prozentzeile: die Zahl steht rechts schon da.
                 fortschrittsBalken(gesamt == 0 ? 0 : zaehler[i] / gesamt, mitZahl: false),
               ]),
+            ),
+          ),
+        ),
+      // Die Namen zu den Zahlen, nur in Gruppen (gruppen_mitglied.dart).
+      if (gesamt > 0 && Gruppe.istGruppenId(cid))
+        Semantics(
+          button: true,
+          child: GestureDetector(
+            key: ValueKey('wer-stimmte-${m.id}'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => stimmenBlatt(cid, m),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(0, 8, 8, 6),
+              child: Text(t('n_gruppen.werStimmte'),
+                  style: mono(size: 11, weight: FontWeight.w600, color: p.accLight)),
             ),
           ),
         ),

@@ -13,7 +13,9 @@ extension _Blockieren on _HomeState {
   /// wissen soll, was Blockieren NICHT kann: die Gegenseite kann am fehlenden
   /// "zugestellt" merken, dass etwas ist. [anfrage]: der Knopf an einer offenen Anfrage ("Ablehnen und
   /// blockieren") — dort gibt es keinen Chat, der verloren ginge.
-  Future<void> _blockiereMitRueckfrage(String id, {bool anfrage = false}) async {
+  /// [nurMitglied]: jemand aus einer Gruppe, der kein Kontakt ist.
+  Future<void> _blockiereMitRueckfrage(String id,
+      {bool anfrage = false, bool nurMitglied = false}) async {
     Widget absatz(String k) => Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Text(t(k), style: mono(size: 12.5, color: p.muted, height: 1.5)),
@@ -22,7 +24,11 @@ extension _Blockieren on _HomeState {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: p.surf,
-        title: Text(t(anfrage ? 'blockieren.anfrageTitel' : 'blockieren.titel'),
+        title: Text(t(anfrage
+                ? 'blockieren.anfrageTitel'
+                : nurMitglied
+                    ? 'n_gruppen.blockTitel'
+                    : 'blockieren.titel'),
             style: mono(size: 15, weight: FontWeight.w500, color: p.ink)),
         // Scrollbar: vier Absaetze passen im Querformat nicht immer.
         content: SingleChildScrollView(
@@ -31,7 +37,8 @@ extension _Blockieren on _HomeState {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 absatz('blockieren.wirkung'),
-                absatz(anfrage ? 'blockieren.anfrageWeg' : 'blockieren.chatWeg'),
+                if (!nurMitglied)
+                  absatz(anfrage ? 'blockieren.anfrageWeg' : 'blockieren.chatWeg'),
                 // Bei einer offenen Anfrage gibt es noch keine gemeinsame
                 // Gruppe — neue Gruppen nimmt der Kern nur von aktiven
                 // Kontakten an.

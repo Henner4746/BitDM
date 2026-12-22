@@ -34,6 +34,8 @@ void setzeMeldetexte(AppState st, String lang) {
       anstossWeg: t('n_meldungen.anstossWeg'),
       anfrage: t('n_meldungen.anfrage'),
       zusage: t('n_meldungen.zusage'),
+      neueGruppe: t('n_gruppen.meldungNeu'),
+      gruppeUebernommen: t('n_gruppen.meldungAdmin'),
     );
 }
 

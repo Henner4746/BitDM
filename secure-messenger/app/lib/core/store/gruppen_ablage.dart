@@ -14,6 +14,7 @@
 import 'dart:convert';
 
 import '../models.dart';
+import '../spitzname.dart';
 import 'chat_repository.dart';
 
 extension GruppenAblage on ChatRepository {
@@ -110,6 +111,158 @@ extension GruppenAblage on ChatRepository {
     final liste = _texte(alle.remove(gid));
     if (liste.isNotEmpty) _schreibe(_verpasst, alle);
     return liste;
+  }
+
+  // ═══════════════════════════════════════════════ Wer noch nicht bestaetigt hat
+
+  static const _wartet = 'gruppen_wartet';
+
+  /// Wen dieses Geraet in eine Gruppe aufgenommen hat, ohne dass von ihm
+  /// bisher irgendetwas aus dieser Gruppe kam: Gruppe → Adresse → seit wann,
+  /// und wann der Stand zuletzt an ihn ging.
+  Map<String, Map<String, ({DateTime seit, DateTime zuletzt})>> wartende() {
+    DateTime zeit(Object? ms) =>
+        DateTime.fromMillisecondsSinceEpoch(ms is int ? ms : 0, isUtc: true);
+    return {
+      for (final g in _karte(_wartet).entries)
+        if (g.value is Map)
+          g.key: {
+            for (final e in (g.value as Map).entries)
+              if (e.value case [final seit, final zuletzt])
+                '${e.key}': (seit: zeit(seit), zuletzt: zeit(zuletzt)),
+          },
+    };
+  }
+
+  void _schreibeWartende(
+      Map<String, Map<String, ({DateTime seit, DateTime zuletzt})>> alle) {
+    _schreibe(_wartet, {
+      for (final g in alle.entries)
+        if (g.value.isNotEmpty)
+          g.key: {
+            for (final e in g.value.entries)
+              e.key: [
+                e.value.seit.millisecondsSinceEpoch,
+                e.value.zuletzt.millisecondsSinceEpoch,
+              ],
+          },
+    });
+  }
+
+  /// [wer] bekam gerade den Stand von [gid]. Wer schon wartet, behaelt sein
+  /// "seit". [neue] false: nur nachfuehren, niemanden neu eintragen.
+  void merkeWartende(String gid, Iterable<String> wer, DateTime jetzt,
+      {bool neue = true}) {
+    final alle = wartende();
+    final hier = alle[gid] ??= {};
+    var anders = false;
+    for (final a in wer) {
+      final alt = hier[a];
+      if (alt == null && !neue) continue;
+      hier[a] = (seit: alt?.seit ?? jetzt, zuletzt: jetzt);
+      anders = true;
+    }
+    if (anders) _schreibeWartende(alle);
+  }
+
+  /// [wer] hat die Gruppe — oder ist nicht mehr dabei; ohne [wer] alle.
+  /// Rueckgabe: ob sich etwas geaendert hat.
+  bool vergissWartende(String gid, [String? wer]) {
+    final alle = wartende();
+    final hier = alle[gid];
+    if (hier == null) return false;
+    if (wer == null) {
+      alle.remove(gid);
+    } else if (hier.remove(wer) == null) {
+      return false;
+    }
+    _schreibeWartende(alle);
+    return true;
+  }
+
+  // ════════════════════════════════════════════════════════ Geloeschte Gruppen
+
+  static const _geloescht = 'gruppen_geloescht';
+
+  /// Loescht eine Gruppe mit allem, was hier von ihr liegt — nur auf diesem
+  /// Geraet. Rueckgabe: die Dateien, die der Aufrufer loeschen muss.
+  ///
+  /// EIN VERMERK BLEIBT: Kennung, Fassung und ob ich selbst gegangen bin. Der
+  /// Verwalter kann meinen Austritt noch nicht kennen und schickt weiter
+  /// Staende mit mir darin; ohne den Vermerk stuende die Gruppe nach der
+  /// naechsten Umbenennung wieder da.
+  List<String> loescheGruppe(String gid) {
+    final g = gruppe(gid);
+    if (g == null) return const [];
+    final alle = _karte(_geloescht)
+      ..remove(gid)
+      ..[gid] = [g.version, g.verlassen ? 1 : 0];
+    while (alle.length > 200) {
+      alle.remove(alle.keys.first);
+    }
+    _schreibe(_geloescht, alle);
+    var dateien = const <String>[];
+    db.transaction((raw) {
+      dateien = [
+        for (final r in raw.select(
+            'SELECT pfad FROM anhaenge WHERE chat_id = ? AND pfad IS NOT NULL',
+            [gid]))
+          r['pfad'] as String,
+      ];
+      for (final tabelle in const [
+        'anhaenge', 'messages', 'reaktionen', 'stimmen',
+        'gruppen_quittung', 'gelesen', 'ausgang',
+      ]) {
+        raw.execute('DELETE FROM $tabelle WHERE chat_id = ?', [gid]);
+      }
+      raw.execute('DELETE FROM meta WHERE key = ?', ['gruppen_hinweise:$gid']);
+      raw.execute('DELETE FROM gruppen WHERE id = ?', [gid]);
+    });
+    vergissWartende(gid);
+    final gegangen = ausgetretene();
+    if (gegangen.remove(gid) != null) speichereAusgetretene(gegangen);
+    return dateien;
+  }
+
+  bool istGeloescht(String gid) => _karte(_geloescht).containsKey(gid);
+
+  /// Ob [stand] mich in eine geloeschte Gruppe WIRKLICH zurueckholt — und
+  /// nicht bloss veraltet ist. Dieselbe Grenze wie bei einer verlassenen, die
+  /// noch in der Liste steht (Gruppe.aufgenommen).
+  bool holtZurueck(Gruppe stand, String ich) {
+    final eintrag = _karte(_geloescht)[stand.id];
+    if (eintrag is! List || eintrag.length != 2) return true;
+    final [fassung, selbst] = eintrag;
+    if (fassung is! int) return true;
+    return selbst == 1
+        ? stand.aufgenommenIn(ich) > fassung
+        : stand.version > fassung;
+  }
+
+  void vergissGeloescht(String gid) {
+    final alle = _karte(_geloescht);
+    if (alle.remove(gid) != null) _schreibe(_geloescht, alle);
+  }
+
+  // ═══════════════════════════════════════════ Namen fuer Nicht-Kontakte
+
+  static const _namen = 'gruppen_namen';
+
+  /// Wie der Nutzer Mitglieder nennt, die nicht in seinen Kontakten stehen.
+  Map<String, String> mitgliedsNamen() => {
+        for (final e in _karte(_namen).entries)
+          if (e.value is String) e.key: e.value as String,
+      };
+
+  void setzeMitgliedsName(String adresse, String? name) {
+    final alle = _karte(_namen);
+    final sauber = Spitzname.bereinigt(name);
+    if (sauber == null) {
+      if (alle.remove(adresse) == null) return;
+    } else {
+      alle[adresse] = sauber;
+    }
+    _schreibe(_namen, alle);
   }
 
   // ══════════════════════════════════════════════════ JSON-Karten in `meta`

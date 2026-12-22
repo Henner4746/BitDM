@@ -31,6 +31,14 @@ extension _GruppenHinweise on _HomeState {
         ? t(duSchluessel)
         : t(schluessel).replaceAll('{wer}', _hinweisName(wer ?? ''));
     return switch (h.art) {
+      // MICH hat jemand aufgenommen: wer, steht dabei (seit 22.12.2026).
+      GruppenHinweisArt.hinzugefuegt when ich && h.von != null && h.von != wer =>
+        t('n_gruppen.duHinzugefuegtVon')
+            .replaceAll('{wer}', _hinweisName(h.von!)),
+      GruppenHinweisArt.angelegt =>
+        ueber('n_gruppen.angelegt', 'n_gruppen.duAngelegt'),
+      GruppenHinweisArt.uebernommen =>
+        ueber('n_gruppen.uebernommen', 'n_gruppen.duUebernommen'),
       GruppenHinweisArt.hinzugefuegt => ueber(
           'gruppen_hinweise.hinzugefuegt', 'gruppen_hinweise.duHinzugefuegt'),
       GruppenHinweisArt.verlassen =>

@@ -31,6 +31,8 @@ class Meldetexte {
         'Der Anstoß über die Push-App geht nicht mehr. BitDM sieht jetzt alle 15 Minuten nach.',
     this.anfrage = 'Neue Kontaktanfrage',
     this.zusage = 'Deine Kontaktanfrage wurde angenommen',
+    this.neueGruppe = 'Du bist in einer neuen Gruppe',
+    this.gruppeUebernommen = 'Du bist jetzt Admin einer Gruppe',
   });
 
   static String _imTaktErsatz(int minuten) => 'Sieht alle $minuten Minuten nach';
@@ -47,6 +49,8 @@ class Meldetexte {
   final String anstossWeg;
   final String anfrage;
   final String zusage;
+  final String neueGruppe;
+  final String gruppeUebernommen;
 }
 
 extension HintergrundEmpfang on AppState {

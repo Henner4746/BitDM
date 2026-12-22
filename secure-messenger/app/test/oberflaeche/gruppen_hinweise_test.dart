@@ -47,8 +47,9 @@ void main() {
 
     await st.verlasseGruppe(gid);
     await pumpEventQueue();
-    expect(st.hinweiseZu(gid).last.art, GruppenHinweisArt.verlassen);
-    expect(st.hinweiseZu(gid).last.wer, st.meineAdresse);
+    // Ich war Admin: hinter "Du hast verlassen" steht, wer uebernimmt.
+    expect([for (final h in st.hinweiseZu(gid).skip(1)) '${h.art.name}:${h.wer}'],
+        ['verlassen:${st.meineAdresse}', 'uebernommen:$k1']);
 
     // Nicht geladene Gruppen werden nicht nebenbei mitgelesen.
     final andere = await st.legeGruppeAn('Andere', [k1]);

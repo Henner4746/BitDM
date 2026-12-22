@@ -102,9 +102,10 @@ void main() {
     final gid = g.id;
     await wartetAufGruppe(bob, gid);
     await wartetAufGruppe(carl, gid);
-    // Das Anlegen selbst ist keine Aenderung — keine Zeile.
+    // Wer sie anlegt, weiss es. Bei den anderen steht, woher sie kommt.
+    final a = anna.core.myId;
     expect(await zeilen(anna, gid), isEmpty);
-    expect(await zeilen(bob, gid), isEmpty);
+    expect(await zeilen(bob, gid), ['angelegt:$a']);
 
     // Bob schreibt zuerst; die Zeile gehoert HINTER seine Nachricht.
     final m = await bob.core.sendMessage(gid, 'Samstag um neun?');
@@ -116,34 +117,35 @@ void main() {
     expect(await zeilen(anna, gid), ['hinzugefuegt:$d'],
         reason: 'die eigene Aenderung steht sofort da');
     expect((await anna.core.getGruppenHinweise(gid)).single.nach, m.id);
-    await erwarte(bob, gid, ['hinzugefuegt:$d']);
-    await erwarte(carl, gid, ['hinzugefuegt:$d']);
-    expect((await bob.core.getGruppenHinweise(gid)).single.nach, m.id,
+    await erwarte(bob, gid, ['angelegt:$a', 'hinzugefuegt:$d']);
+    await erwarte(carl, gid, ['angelegt:$a', 'hinzugefuegt:$d']);
+    expect((await bob.core.getGruppenHinweise(gid)).last.nach, m.id,
         reason: 'bei Bob war seine eigene Nachricht die letzte');
-    // Dora kennt die Gruppe erst ab jetzt: fuer sie ist nichts geaendert.
+    // Dora kennt die Gruppe erst ab jetzt: bei ihr steht, wer sie holte.
     await wartetAufGruppe(dora, gid);
-    expect(await zeilen(dora, gid), isEmpty);
+    expect(await zeilen(dora, gid), ['hinzugefuegt:$d']);
+    expect((await dora.core.getGruppenHinweise(gid)).single.von, a);
 
     await anna.core.benenneGruppe(gid, 'Grillen');
     // Bei allen abwarten: kaeme ein spaeterer Stand zuerst, fasste er beide
     // Aenderungen in eine zusammen — richtig, aber in anderer Reihenfolge.
-    await erwarte(bob, gid, ['hinzugefuegt:$d', 'umbenannt:Grillen']);
-    await erwarte(carl, gid, ['hinzugefuegt:$d', 'umbenannt:Grillen']);
-    await erwarte(dora, gid, ['umbenannt:Grillen']);
+    await erwarte(bob, gid, ['angelegt:$a', 'hinzugefuegt:$d', 'umbenannt:Grillen']);
+    await erwarte(carl, gid, ['angelegt:$a', 'hinzugefuegt:$d', 'umbenannt:Grillen']);
+    await erwarte(dora, gid, ['hinzugefuegt:$d', 'umbenannt:Grillen']);
 
     final c = carl.core.myId;
     await anna.core.entferneAusGruppe(gid, c);
     final danach = ['hinzugefuegt:$d', 'umbenannt:Grillen', 'entfernt:$c'];
     expect(await zeilen(anna, gid), danach);
-    await erwarte(bob, gid, danach);
+    await erwarte(bob, gid, ['angelegt:$a', ...danach]);
     // Carl selbst erfaehrt es auch — bei ihm heisst die Zeile "Du wurdest
     // entfernt" (die Oberflaeche erkennt die eigene Adresse).
-    await erwarte(carl, gid, danach);
-    await erwarte(dora, gid, ['umbenannt:Grillen', 'entfernt:$c']);
+    await erwarte(carl, gid, ['angelegt:$a', ...danach]);
+    await erwarte(dora, gid, danach);
 
     // NUR AUF DEM GERAET, ABER DAUERHAFT: nach einem Neustart steht alles noch da.
     await bob.neustart();
-    expect(await zeilen(bob, gid), danach);
+    expect(await zeilen(bob, gid), ['angelegt:$a', ...danach]);
   });
 
   test('AUSTRETEN HEISST "VERLASSEN" — AUCH WENN DER ADMIN GEHT', () async {
@@ -161,18 +163,22 @@ void main() {
     // Carl geht. Anna verkuendet danach einen Stand ohne ihn; kommt der bei
     // Bob vor Carls Austritt an, sieht er erst aus wie ein Entfernen — der
     // Austritt stellt es richtig.
+    final a = anna.core.myId;
     final c = carl.core.myId;
     await carl.core.verlasseGruppe(gid);
-    expect(await zeilen(carl, gid), ['verlassen:$c']);
+    expect(await zeilen(carl, gid), ['angelegt:$a', 'verlassen:$c']);
     await erwarte(anna, gid, ['verlassen:$c']);
-    await erwarte(bob, gid, ['verlassen:$c']);
+    await erwarte(bob, gid, ['angelegt:$a', 'verlassen:$c']);
 
     // Die Admin geht: Bob rueckt nach. Bei ihm steht "verlassen", nicht
-    // "entfernt" — entfernen kann den Admin niemand.
-    final a = anna.core.myId;
+    // "entfernt" — entfernen kann den Admin niemand. Und dass er jetzt
+    // verwaltet, sagt ihm die Zeile dahinter.
+    final b = bob.core.myId;
     await anna.core.verlasseGruppe(gid);
-    await erwarte(bob, gid, ['verlassen:$c', 'verlassen:$a']);
-    expect(await zeilen(anna, gid), ['verlassen:$c', 'verlassen:$a']);
+    await erwarte(bob, gid,
+        ['angelegt:$a', 'verlassen:$c', 'verlassen:$a', 'uebernommen:$b']);
+    expect(await zeilen(anna, gid),
+        ['verlassen:$c', 'verlassen:$a', 'uebernommen:$b']);
   });
 
   test('WIEDER AUFGENOMMEN: WAS DRAUSSEN GESCHAH, WIRD NICHT GERATEN', () async {
@@ -203,7 +209,7 @@ void main() {
     // Bob nichts, Carls Austritt geht nur an die, die noch drin sind.
     await bob.core.verlasseGruppe(gid);
     await mitgliederBeiAnna([a, c]);
-    await erwarte(carl, gid, ['verlassen:$b']);
+    await erwarte(carl, gid, ['angelegt:$a', 'verlassen:$b']);
     await carl.core.verlasseGruppe(gid);
     await mitgliederBeiAnna([a]);
 
@@ -211,7 +217,8 @@ void main() {
     await wartetAufGruppe(bob, gid);
     // Bob sieht: Carl ist nicht mehr dabei — ob er ging oder entfernt
     // wurde, weiss Bobs Geraet nicht, also steht es auch nicht da.
-    await erwarte(bob, gid, ['verlassen:$b', 'nichtMehrDabei:$c', 'hinzugefuegt:$b']);
+    await erwarte(bob, gid,
+        ['angelegt:$a', 'verlassen:$b', 'nichtMehrDabei:$c', 'hinzugefuegt:$b']);
     expect(await zeilen(anna, gid), ['verlassen:$b', 'verlassen:$c', 'hinzugefuegt:$b']);
   });
 }

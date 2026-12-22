@@ -117,10 +117,11 @@ class Benachrichtigungen {
   static const _anfrage = 5;
   static const _zusage = 6;
   static const _empfang = 7;
+  static const _gruppe = 11;
 
   /// Welche der [_hinweise] gerade stehen, soweit dieser Lauf das weiss.
   final _stehen = <int>{};
-  static const _hinweise = [_vielleicht, _anfrage, _zusage, _empfang];
+  static const _hinweise = [_vielleicht, _anfrage, _zusage, _empfang, _gruppe];
 
   /// Eine Meldung wurde angetippt. Uebergeben wird die Kennung, die ihr
   /// mitgegeben wurde (melde_ziele.dart), oder null.
@@ -404,6 +405,11 @@ class Benachrichtigungen {
   /// Eine eigene Anfrage wurde angenommen.
   Future<void> zeigeZusage({required String text, String? marke}) =>
       _zeigeHinweis(_zusage, text, marke);
+
+  /// Jemand hat einen in eine Gruppe aufgenommen, oder man verwaltet jetzt
+  /// eine. Ohne den Namen der Gruppe und ohne zu sagen, wer.
+  Future<void> zeigeGruppe({required String text, String? marke}) =>
+      _zeigeHinweis(_gruppe, text, marke);
 
   /// Der Empfang im Hintergrund ist schwaecher als eingestellt.
   Future<void> zeigeEmpfang({required String text}) =>

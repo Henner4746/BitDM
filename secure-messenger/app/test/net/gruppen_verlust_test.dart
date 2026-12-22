@@ -174,6 +174,112 @@ void main() {
         reason: 'Bob schreibt weiter in eine Gruppe, die ihn nicht mehr kennt');
   }, timeout: const Timeout(Duration(minutes: 3)));
 
+  test('ER HAT MICH NICHT (MEHR) ALS KONTAKT: ich erfahre es, und die Gruppe '
+      'kommt nach, sobald er mich annimmt', () async {
+    final anna = await nutzer('anna');
+    final bob = await nutzer('bob');
+    final carl = await nutzer('carl');
+    await befreunde(anna, bob);
+    await befreunde(anna, carl);
+    await bob.core.removeContact(anna.core.myId);
+
+    final g = await anna.core
+        .legeGruppeAn('Runde', [bob.core.myId, carl.core.myId]);
+    await kennt(carl, g.id);
+    expect(
+        await bis(() async =>
+            (await anna.core.getGruppenWartende())[g.id]?.length == 1),
+        isTrue,
+        reason: 'Carl hat sie und muss das sagen');
+    expect((await anna.core.getGruppenWartende())[g.id]!.keys, [bob.core.myId]);
+
+    // Was in der Zwischenzeit geschrieben wird, kennt Bob noch nicht.
+    final vonAnna = await anna.core.sendMessage(g.id, 'von Anna');
+    final vonCarl = await carl.core.sendMessage(g.id, 'von Carl');
+    expect(await bekommt(carl, vonAnna), isTrue);
+    expect(await bekommt(anna, vonCarl), isTrue);
+    await Future<void>.delayed(const Duration(seconds: 2));
+    expect(await gruppeBei(bob, g.id), isNull,
+        reason: 'ein Fremder darf niemanden in eine Gruppe stecken');
+    expect((await anna.core.getGruppenWartende())[g.id]!.keys, [bob.core.myId]);
+
+    await bob.core.addContact(anna.core.myId);
+    await kennt(bob, g.id);
+    expect(await bis(() async => (await anna.core.getGruppenWartende()).values
+            .every((w) => w.isEmpty)), isTrue,
+        reason: 'der Hinweis bei Anna bleibt stehen');
+    expect(await bekommt(bob, vonAnna), isTrue,
+        reason: 'was Anna inzwischen schrieb, ist weg');
+    expect(await bekommt(bob, vonCarl), isTrue,
+        reason: 'was Carl inzwischen schrieb, ist weg');
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('VERLASSENE GRUPPE GELOESCHT: sie bleibt weg — bis mich der Verwalter '
+      'wieder aufnimmt', () async {
+    final anna = await nutzer('anna');
+    final bob = await nutzer('bob');
+    final carl = await nutzer('carl');
+    await befreunde(anna, bob);
+    await befreunde(anna, carl);
+    final g = await anna.core
+        .legeGruppeAn('Runde', [bob.core.myId, carl.core.myId]);
+    await kennt(bob, g.id);
+    await kennt(carl, g.id);
+    final m = await anna.core.sendMessage(g.id, 'hallo');
+    expect(await bekommt(bob, m), isTrue);
+
+    await expectLater(bob.core.loescheGruppe(g.id),
+        throwsA(isA<BearbeitungNichtMoeglichException>()),
+        reason: 'solange man dabei ist, wird ausgetreten, nicht geloescht');
+
+    // Bob geht ohne Netz: Anna weiss es noch nicht und benennt um. Ihr Stand
+    // fuehrt ihn weiter als Mitglied.
+    await bob.core.disconnect();
+    await bob.core.verlasseGruppe(g.id);
+    for (final tat in <Future<Object?> Function()>[
+      () => bob.core.reagiere(g.id, m.id, 'x'),
+      () => bob.core.hefteAn(g.id, m.id, true),
+      () => bob.core.sendeUmfrage(
+          g.id, const Umfrage('Wann?', ['Sa', 'So'])),
+    ]) {
+      await expectLater(tat(), throwsA(isA<BearbeitungNichtMoeglichException>()),
+          reason: 'wer raus ist, wirkt nicht mehr mit');
+    }
+    await bob.core.loescheGruppe(g.id);
+    expect(await gruppeBei(bob, g.id), isNull);
+    await anna.core.benenneGruppe(g.id, 'Neuer Name');
+    await kennt(carl, g.id);
+    await bob.core.connect();
+    expect(
+        await bis(() async => !(await gruppeBei(anna, g.id))!
+            .mitglieder
+            .contains(bob.core.myId)),
+        isTrue,
+        reason: 'der Austritt geht auch nach dem Loeschen noch hinaus');
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(await gruppeBei(bob, g.id), isNull,
+        reason: 'ein veralteter Stand holt sie zurueck');
+
+    await anna.core.fuegeZuGruppeHinzu(g.id, [bob.core.myId]);
+    await kennt(bob, g.id);
+    expect((await bob.core.getGruppenHinweise(g.id)).single.von, anna.core.myId);
+    expect(await bob.core.getMessages(g.id), isEmpty);
+    final neu = await anna.core.sendMessage(g.id, 'wieder da');
+    expect(await bekommt(bob, neu), isTrue);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('EIN NAME FUER EIN MITGLIED, DAS KEIN KONTAKT IST: bleibt nach dem '
+      'Neustart, und niemand wird dadurch Kontakt', () async {
+    final bob = await nutzer('bob');
+    final fremd = (await nutzer('carl')).core.myId;
+    await bob.core.setzeMitgliedsName(fremd, '  Carl aus dem Verein ');
+    expect((await bob.core.getContacts()).where((k) => k.id == fremd), isEmpty);
+    await bob.neustart();
+    expect(await bob.core.getMitgliedsNamen(), {fremd: 'Carl aus dem Verein'});
+    await bob.core.setzeMitgliedsName(fremd, null);
+    expect(await bob.core.getMitgliedsNamen(), isEmpty);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
   test('ZUGESTELLT AN: die Mitglieder beim Senden, nicht die von heute', () async {
     final anna = await nutzer('anna');
     final bob = await nutzer('bob');

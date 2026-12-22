@@ -1521,6 +1521,7 @@ class RealMessengerCore implements MessengerCore {
       // Relays bekommt nur, wer gerade verbunden ist.
       unawaited(_pruefeBeitritte());
       _wiederholeKontaktanfragen();
+      _erinnereWartende();
     } catch (fehler) {
       // Vertragsregel: Netzwerkprobleme werden nicht geworfen.
       //
@@ -2702,6 +2703,7 @@ class RealMessengerCore implements MessengerCore {
             _legeAnhangAb(von, payload, ueberNaehe);
           case PayloadKind.contactAccept:
             _bestaetigeKontakt(von);
+            _schickeGruppenAn(von);
           case PayloadKind.contactDecline:
             _lehnteAb(von);
           case PayloadKind.deliveryReceipt:
@@ -3283,6 +3285,8 @@ class RealMessengerCore implements MessengerCore {
     final gid = huelle.gruppe!;
     final g = _chats!.gruppe(gid);
     if (g == null) {
+      // Hier geloescht: sie bleibt weg, bis mich jemand wirklich zurueckholt.
+      if (_chats!.istGeloescht(gid)) return;
       // SIE UEBERHOLTE DEN STAND DES VERWALTERS (zwei Absender, beliebige
       // Reihenfolge). Merken, von wem: kommt die Gruppe, wird nachgefordert.
       // Ein Zweitgeraet, dessen Abgleich noch laeuft, hebt sie dazu auf —
@@ -3293,6 +3297,7 @@ class RealMessengerCore implements MessengerCore {
       return _hebeGruppenpostAuf(von, huelle, ueberNaehe);
     }
     if (!g.aktiv || !g.mitglieder.contains(von)) return;
+    _gruppeBestaetigt(gid, von);
     // EIN BLOCKIERTES MITGLIED SCHREIBT HIER NICHTS MEHR HINEIN: keine
     // Nachricht, keine Reaktion, keine Stimme, kein Anheften — und weil
     // [_legeGruppenNachrichtAb] gar nicht erst laeuft, auch keine Quittung an
@@ -3441,6 +3446,7 @@ class RealMessengerCore implements MessengerCore {
     final chats = _chats!;
     final g = chats.gruppe(gid);
     if (g == null || !g.mitglieder.contains(von)) return;
+    _gruppeBestaetigt(gid, von);
     if (refs.isEmpty) return _reicheNach(von, g);
     for (final ref in refs) {
       final haben = chats.merkeGruppenQuittung(gid, ref, von, myId);
@@ -3554,6 +3560,22 @@ class RealMessengerCore implements MessengerCore {
   }
 
   @override
+  Future<Map<String, Map<String, DateTime>>> getGruppenWartende() async {
+    final chats = _chats;
+    if (chats == null) throw const NotInitializedException();
+    final alle = chats.wartende();
+    if (alle.isEmpty) return const {};
+    return {
+      for (final g in chats.alleGruppen())
+        if (g.aktiv && g.admin == myId && alle[g.id] != null)
+          g.id: {
+            for (final e in alle[g.id]!.entries)
+              if (g.mitglieder.contains(e.key)) e.key: e.value.seit,
+          },
+    };
+  }
+
+  @override
   Future<Map<String, List<String>>> getAusgetretene() async {
     final chats = _chats;
     if (chats == null) throw const NotInitializedException();
@@ -3617,7 +3639,12 @@ class RealMessengerCore implements MessengerCore {
       if (von != myId && chats.kontakt(von)?.state != ContactState.active) {
         return;
       }
+      // Hier geloescht: nur ein Wiederaufnehmen bringt sie zurueck.
+      if (!chats.holtZurueck(stand, myId)) return;
+      chats.vergissGeloescht(stand.id);
       chats.speichereGruppe(stand, store: store);
+      _merkeNeuBeiMir(stand);
+      _bestaetigeStand(von, stand.id, p.messageId);
       // Wer schneller war als dieser Stand, schickt noch einmal.
       for (final wer in chats.nimmVerpasst(stand.id)) {
         if (stand.mitglieder.contains(wer)) _fordereNach(wer, stand.id);
@@ -3662,6 +3689,11 @@ class RealMessengerCore implements MessengerCore {
           Iterable<int>.generate(ohneAlten.length)
               .every((i) => stand.mitglieder[i] == ohneAlten[i]);
       if (!vomAdmin && !vomNachfolger) return;
+      // EINE WIEDERHOLUNG VOM VERWALTER: ihm fehlt meine Bestaetigung
+      // ([_schickeGruppenAn], [_erinnereWartende]).
+      if (vomAdmin && alt.aktiv && stand.version == alt.version) {
+        _bestaetigeStand(von, stand.id, p.messageId);
+      }
       if (stand.version <= alt.version) return;
       if (stand.version - alt.version > _groessterSprung) return;
       final neu = alt.copyWith(
@@ -3674,6 +3706,7 @@ class RealMessengerCore implements MessengerCore {
         aufgenommen: stand.aufgenommen,
       );
       chats.speichereGruppe(neu, store: store);
+      if (neu.aktiv && !alt.aktiv) _bestaetigeStand(von, neu.id, p.messageId);
       // WER FEHLT, IST ENTFERNT WORDEN — mit zwei Ausnahmen. Der Nachfolger
       // nimmt nur den alten Admin heraus (siehe oben), und das nur, weil der
       // gegangen ist; entfernen kann den Admin keiner. Und nach einem
@@ -3720,6 +3753,7 @@ class RealMessengerCore implements MessengerCore {
       verlassen: von == myId ? true : null,
     );
     chats.speichereGruppe(neu, store: store);
+    chats.vergissWartende(g.id, von);
     _merkeAenderung(g, neu, fehlt: GruppenHinweisArt.verlassen);
     // FUER DIE LISTE "AUSGETRETEN" im Gruppenblatt. Das eigene Zweitgeraet
     // gehoert nicht hinein: sich selbst nimmt man nicht wieder auf.
@@ -3824,9 +3858,13 @@ class RealMessengerCore implements MessengerCore {
         _legeEingangAb(von, p, ueberNaehe);
       case ContactState.outgoingPending:
         _bestaetigeKontakt(von);
-        unawaited(_antworte(von, PayloadKind.contactAccept));
+        unawaited(_antworte(von, PayloadKind.contactAccept)
+            .whenComplete(() => _schickeGruppenAn(von)));
       case ContactState.active:
-        unawaited(_antworte(von, PayloadKind.contactAccept));
+        // Erst die Zusage, dann die Gruppen: vorher bin ich fuer ihn noch
+        // kein Kontakt, und er verwuerfe sie.
+        unawaited(_antworte(von, PayloadKind.contactAccept)
+            .whenComplete(() => _schickeGruppenAn(von)));
     }
   }
 
@@ -4627,6 +4665,7 @@ class RealMessengerCore implements MessengerCore {
   Future<void> reagiere(
       String contactId, String messageId, String? zeichen) async {
     _fordereChat(contactId);
+    _fordereMitglied(contactId);
     final z = zeichen ?? '';
     if (utf8.encode(z).length > Payload.reaktionMaxBytes ||
         z.contains(RegExp(r'[\s\x00-\x1F]'))) {
@@ -4651,6 +4690,7 @@ class RealMessengerCore implements MessengerCore {
   Future<Message> bearbeite(
       String contactId, String messageId, String neuerText) async {
     _fordereChat(contactId);
+    _fordereMitglied(contactId);
     final bytes = utf8.encode(neuerText).length;
     if (bytes > kMaxTextBytes) {
       throw MessageTooLargeException(bytes, kMaxTextBytes);
@@ -4682,6 +4722,7 @@ class RealMessengerCore implements MessengerCore {
   @override
   Future<void> widerrufe(String contactId, String messageId) async {
     _fordereChat(contactId);
+    _fordereMitglied(contactId);
     final jetzt = DateTime.now().toUtc();
     final weg = _chats!.widerrufe(contactId, myId, messageId, jetzt,
         frist: kWiderrufsFrist);
@@ -4698,6 +4739,7 @@ class RealMessengerCore implements MessengerCore {
   Future<Message> sendeUmfrage(String contactId, Umfrage umfrage,
       {String? antwortAuf}) async {
     _fordereChat(contactId);
+    _fordereMitglied(contactId);
     final text = umfrage.alsText();
     if (Umfrage.lies(text) == null) {
       throw ArgumentError.value(umfrage.frage, 'umfrage', 'taugt nicht');
@@ -4806,6 +4848,7 @@ class RealMessengerCore implements MessengerCore {
   Future<void> stimme(
       String contactId, String umfrageId, List<int> auswahl) async {
     _fordereChat(contactId);
+    _fordereMitglied(contactId);
     final jetzt = DateTime.now().toUtc();
     if (!_chats!.setzeStimme(contactId, umfrageId, myId, auswahl, jetzt)) {
       throw const BearbeitungNichtMoeglichException('keine taugliche Stimme');
@@ -4824,6 +4867,7 @@ class RealMessengerCore implements MessengerCore {
   @override
   Future<void> hefteAn(String contactId, String messageId, bool an) async {
     _fordereChat(contactId);
+    _fordereMitglied(contactId);
     final jetzt = DateTime.now().toUtc();
     if (!_chats!.hefteAn(contactId, messageId, an, jetzt)) {
       throw const BearbeitungNichtMoeglichException('keine solche Nachricht');
@@ -5216,6 +5260,7 @@ class RealMessengerCore implements MessengerCore {
     final id = 'g-${base64Url.encode(roh).replaceAll('=', '')}';
     final g = Gruppe(id: id, name: n, admin: myId, mitglieder: [myId, ...neue]);
     _chats!.speichereGruppe(g);
+    _chats!.merkeWartende(id, neue, DateTime.now().toUtc());
     _verkuendeStand(g);
     _gruppenWechsel.add(id);
     return g;
@@ -5239,6 +5284,7 @@ class RealMessengerCore implements MessengerCore {
         aufgenommen: {...g.aufgenommen, for (final d in dazu) d: fassung});
     _chats!.speichereGruppe(neu);
     _merkeAenderung(g, neu);
+    _chats!.merkeWartende(gruppeId, dazu, DateTime.now().toUtc());
     _fuehreAusgetreteneNach(gruppeId, wiederDa: dazu);
     _verkuendeStand(neu);
     _gruppenWechsel.add(gruppeId);
@@ -5254,6 +5300,7 @@ class RealMessengerCore implements MessengerCore {
         version: g.version + 1,
         aufgenommen: Gruppe.nurFuer(g.aufgenommen, rest));
     _chats!.speichereGruppe(neu);
+    _chats!.vergissWartende(gruppeId, mitglied);
     _merkeAenderung(g, neu);
     // Der Entfernte bekommt den neuen Stand auch — sonst schriebe er weiter in
     // eine Gruppe, die ihn laengst verworfen hat, und wunderte sich.
@@ -5294,8 +5341,37 @@ class RealMessengerCore implements MessengerCore {
         mitglieder: rest,
         aufgenommen: Gruppe.nurFuer(g.aufgenommen, rest));
     _chats!.speichereGruppe(neu);
+    _chats!.vergissWartende(gruppeId);
     _merkeAenderung(g, neu, fehlt: GruppenHinweisArt.verlassen);
     _gruppenWechsel.add(gruppeId);
+  }
+
+  @override
+  Future<void> loescheGruppe(String gruppeId) async {
+    final chats = _chats;
+    if (chats == null) throw const NotInitializedException();
+    final g = chats.gruppe(gruppeId);
+    if (g == null) throw UnknownContactException(gruppeId);
+    if (g.aktiv) {
+      throw const BearbeitungNichtMoeglichException('erst austreten');
+    }
+    // DER AUSTRITT SELBST GEHT TROTZDEM NOCH HINAUS, falls er auf Netz
+    // wartet: er liegt im Ausgang bei den Mitgliedern, nicht bei der Gruppe.
+    final dateien = chats.loescheGruppe(gruppeId);
+    _gruppenWechsel.add(gruppeId);
+    await _loescheDateien(dateien);
+  }
+
+  @override
+  Future<Map<String, String>> getMitgliedsNamen() async {
+    if (_chats == null) throw const NotInitializedException();
+    return _chats!.mitgliedsNamen();
+  }
+
+  @override
+  Future<void> setzeMitgliedsName(String adresse, String? name) async {
+    if (_chats == null) throw const NotInitializedException();
+    _chats!.setzeMitgliedsName(adresse, name);
   }
 
   /// Die Frist, die fuer eine neue eigene Nachricht in [chat] gilt.
