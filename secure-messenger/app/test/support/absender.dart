@@ -40,9 +40,11 @@ class Absender {
 
   String get adresse => store.identity.address;
 
-  static Future<Absender> neu() async {
+  /// Mit [woerter]: ein weiteres Geraet derselben Person, mit eigenem,
+  /// leerem Speicher — das neue Handy nach dem Wiederherstellen.
+  static Future<Absender> neu({List<String>? woerter}) async {
     await signalBereit();
-    final keys = await KeyDerivation.fromMnemonic(Bip39.generate());
+    final keys = await KeyDerivation.fromMnemonic(woerter ?? Bip39.generate());
     final id = SignalIdentityBridge.fromDerived(keys,
         registrationId: SignalIdentityBridge.newRegistrationId());
     final store = BitdmSignalStore(identity: id);

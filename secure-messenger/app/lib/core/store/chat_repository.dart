@@ -29,6 +29,7 @@ import '../zahlung/zahlungsanfrage.dart';
 import '../zahlung/zahlungsbeleg.dart';
 import 'encrypted_database.dart';
 import 'sicherung.dart';
+import 'sicherung_reihenfolge.dart';
 import 'signal_store.dart';
 import 'signal_store_repository.dart';
 
@@ -602,6 +603,19 @@ class ChatRepository {
     return v == null ? null : DateTime.fromMillisecondsSinceEpoch(v, isUtc: true);
   }
 
+  /// Wann die naechste geplante Nachricht hinaus soll — AUCH, wenn ihre Zeit
+  /// schon vorbei ist und sie noch hier liegt. Danach stellt Android seinen
+  /// Wecker; [naechsteGeplante] ist nur fuer den Zeitgeber in Dart.
+  DateTime? offeneGeplante() {
+    final r = db.raw.select(
+        'SELECT MIN(faellig) v FROM messages '
+        'WHERE faellig IS NOT NULL AND status = ? AND is_mine = 1 '
+        'AND widerrufen = 0',
+        [MessageStatus.sending.index]);
+    final v = r.isEmpty ? null : r.first['v'] as int?;
+    return v == null ? null : DateTime.fromMillisecondsSinceEpoch(v, isUtc: true);
+  }
+
   /// Wann die naechste Nachricht ablaeuft — damit der Aufrufer einen Wecker
   /// stellen kann, statt im Sekundentakt nachzusehen.
   DateTime? naechsterVerfall() {
@@ -835,6 +849,28 @@ class ChatRepository {
         ]);
         return raw.updatedRows > 0;
       });
+
+  /// Eigene Nachrichten an [chatId], die der Relay seit [seit] angenommen hat
+  /// und die noch niemand quittiert hat — die juengsten [hoechstens], aelteste
+  /// zuerst. Fuer ein neues Geraet der Gegenstelle (core/nachreichen.dart).
+  ///
+  /// Ohne die, bei denen die Zeit unbekannt ist (0 oder 1): Kopien vom
+  /// eigenen Zweitgeraet. Nachreichen soll nur das Geraet, das sie schrieb.
+  List<String> unzugestellt(String chatId,
+          {required DateTime seit, int hoechstens = 200}) =>
+      [
+        for (final r in db.raw.select(
+            'SELECT id FROM messages WHERE chat_id = ? AND is_mine = 1 '
+            'AND status = ? AND widerrufen = 0 AND schon_beim_relay > ? '
+            'ORDER BY seq DESC LIMIT ?',
+            [
+              chatId,
+              MessageStatus.sent.index,
+              seit.toUtc().millisecondsSinceEpoch,
+              hoechstens,
+            ]).toList().reversed)
+          r['id'] as String
+      ];
 
   /// Dasselbe fuer den anderen Weg — siehe [merkeBeimRelay].
   void merkeInDerNaehe(String chatId, String senderId, String messageId) {
@@ -1858,6 +1894,10 @@ class ChatRepository {
     return {
       'v': Sicherung.fassung,
       'stand': Sicherung.stand,
+      // Wann sie entstand: danach richtet sich beim Einspielen, was davor und
+      // was danach kam (sicherung_reihenfolge.dart). Eine aeltere App
+      // uebergeht das Feld, und ohne es gilt "jetzt".
+      'erstellt': DateTime.now().toUtc().millisecondsSinceEpoch,
       // Samt Spitznamen (Paket spitznamen): sie leben nur auf diesem Geraet,
       // und ohne sie stuende nach einem Umzug ueberall wieder die Kurz-ID.
       'kontakte': zeilen('SELECT ${_kontaktSpalten.join(',')}, '
@@ -1964,8 +2004,17 @@ class ChatRepository {
   /// Man konnte ihm schreiben, und alles von ihm verwarf das Geraet still.
   /// Die Blockierung gilt weiter, wie sie eingestellt ist; aufheben geht in
   /// den Einstellungen. Gruppen bleiben, wie beim Blockieren selbst.
-  int spieleSicherungEin(Map<String, Object?> inhalt) {
+  ///
+  /// [warSchonFreund] nennt jede Adresse, die in der Sicherung ein Freund ist
+  /// und hier nur eine offene Anfrage: er schrieb dem neuen Geraet, bevor die
+  /// Sicherung drin war. Zugestimmt hat der Mensch laengst.
+  int spieleSicherungEin(Map<String, Object?> inhalt,
+      {void Function(String adresse)? warSchonFreund}) {
     var neu = 0;
+    final offeneAnfragen = {
+      for (final k in alleKontakte())
+        if (k.state == ContactState.incomingPending) k.id
+    };
     final blockiert = {for (final b in blockierte()) b.adresse};
     bool draussen(Object? adresse) => blockiert.contains(adresse);
     List<Map<String, Object?>> liste(String k) =>
@@ -1980,12 +2029,26 @@ class ChatRepository {
           [for (final s in spalten) z[s]]);
     }
 
-    final schonUngelesen = ungelesenJeChat();
-    final mitNeuen = <String>{};
+    final freunde = <String>[];
     db.transaction((raw) {
       final dazu = <Object?>{};
+      final letzteVorher =
+          raw.select('SELECT COALESCE(MAX(seq), 0) s FROM messages').first['s'] as int;
       for (final z in liste('kontakte')) {
         if (draussen(z['address'])) continue;
+        if (z['state'] == ContactState.active.index &&
+            offeneAnfragen.contains(z['address'])) {
+          freunde.add(z['address'] as String);
+          // SAMT DEM, WAS ZU IHM EINGESTELLT WAR — Frist, stumm, geprueft. An
+          // einer offenen Anfrage kann hier noch niemand etwas eingestellt
+          // haben, und eine verlorene Frist faellt keinem auf.
+          final werte = _kontaktSpalten.where((s) => s != 'address' && s != 'state');
+          raw.execute(
+              'UPDATE contacts SET '
+              '${werte.map((s) => '$s = COALESCE(?, $s)').join(', ')} '
+              'WHERE address = ?',
+              [for (final s in werte) z[s], z['address']]);
+        }
         einfuegen(raw, 'contacts', _kontaktSpalten, z);
         if (raw.updatedRows > 0) dazu.add(z['address']);
         // DER SPITZNAME FUELLT NUR EINE LUECKE. Steht hier schon einer, ist
@@ -2041,20 +2104,12 @@ class ChatRepository {
         zeile['weitergeleitet'] = zeile['weitergeleitet'] == 1 ? 1 : 0;
         einfuegen(raw, 'messages', _nachrichtSpalten, zeile);
         neu += raw.updatedRows;
-        if (raw.updatedRows > 0) mitNeuen.add('${z['chat_id']}');
       }
-      // WAS AUS EINER SICHERUNG KOMMT, IST NICHT NEU. Ohne Vermerk zaehlte
-      // nach einem Umzug der ganze Verlauf jedes Chats als ungelesen. Lag hier
-      // schon etwas Ungelesenes, bleibt der Chat ungelesen: lieber eine zu
-      // grosse Zahl als eine neue Nachricht, die niemand bemerkt.
-      for (final chat in mitNeuen) {
-        if (schonUngelesen.containsKey(chat)) continue;
-        raw.execute(
-            'INSERT INTO gelesen (chat_id, bis_seq) '
-            'SELECT ?, MAX(seq) FROM messages WHERE chat_id = ? '
-            'ON CONFLICT(chat_id) DO UPDATE SET bis_seq = excluded.bis_seq',
-            [chat, chat]);
-      }
+      // WAS AUS EINER SICHERUNG KOMMT, IST NICHT NEU: sonst zaehlte nach einem
+      // Umzug der ganze Verlauf jedes Chats als ungelesen.
+      final erstellt = inhalt['erstellt'];
+      _ordneEingespielte(raw, letzteVorher,
+          erstellt is int ? erstellt : DateTime.now().toUtc().millisecondsSinceEpoch);
       for (final z in liste('reaktionen')) {
         if (draussen(z['chat_id'])) continue;
         einfuegen(raw, 'reaktionen',
@@ -2087,7 +2142,57 @@ class ChatRepository {
         }
       }
     });
+    if (warSchonFreund != null) freunde.forEach(warSchonFreund);
     return neu;
+  }
+
+  /// Bringt eingespielte Nachrichten (alle mit `seq` ueber [letzteVorher]) an
+  /// ihren Platz und merkt sie als gelesen. Siehe sicherung_reihenfolge.dart.
+  static void _ordneEingespielte(
+      CommonDatabase raw, int letzteVorher, int gesichertUm) {
+    final chats = [
+      for (final r in raw.select(
+          'SELECT DISTINCT chat_id c FROM messages WHERE seq > ?', [letzteVorher]))
+        r['c'] as String
+    ];
+    for (final chat in chats) {
+      final vorhanden = <VerlaufStelle>[];
+      final eingespielt = <VerlaufStelle>[];
+      for (final r in raw.select(
+          'SELECT seq, COALESCE(received_at, sent_at) z FROM messages '
+          'WHERE chat_id = ? ORDER BY seq',
+          [chat])) {
+        final s = (seq: r['seq'] as int, zeit: r['z'] as int);
+        (s.seq > letzteVorher ? eingespielt : vorhanden).add(s);
+      }
+      // WAS HIER SCHON UNGELESEN WAR, BLEIBT ES. Eingespieltes gilt als
+      // gelesen: es sind die Nachrichten vom alten Geraet.
+      final ungelesen = raw.select(
+          'SELECT MIN(m.seq) s FROM messages m '
+          'LEFT JOIN gelesen g ON g.chat_id = m.chat_id '
+          'WHERE m.chat_id = ? AND m.seq <= ? AND m.is_mine = 0 '
+          'AND m.seq > COALESCE(g.bis_seq, 0)',
+          [chat, letzteVorher]).first['s'] as int?;
+      var bis = eingespielt.last.seq;
+      if (vorhanden.isNotEmpty) {
+        // Lauter neue Nummern ueber allen vergebenen: so kommt keine einer
+        // anderen in die Quere, und `seq` bleibt eindeutig.
+        var naechste =
+            (raw.select('SELECT MAX(seq) s FROM messages').first['s'] as int) + 1;
+        bis = 0;
+        for (final alt in mischeVerlauf(vorhanden, eingespielt,
+            gesichertUm: gesichertUm)) {
+          if (alt == ungelesen) bis = naechste - 1;
+          raw.execute(
+              'UPDATE messages SET seq = ? WHERE seq = ?', [naechste++, alt]);
+        }
+        if (ungelesen == null) bis = naechste - 1;
+      }
+      raw.execute(
+          'INSERT INTO gelesen (chat_id, bis_seq) VALUES (?,?) '
+          'ON CONFLICT(chat_id) DO UPDATE SET bis_seq = excluded.bis_seq',
+          [chat, bis]);
+    }
   }
 
   /// Eine Gruppenzeile aus einer Sicherung, oder null, wenn sie nicht taugt.

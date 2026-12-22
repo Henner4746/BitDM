@@ -215,6 +215,27 @@ void main() {
     expect(drueben.timestamp.difference(um.toUtc()).inSeconds.abs(), lessThan(2));
   });
 
+  test('DER KERN SAGT, WANN DIE NAECHSTE HINAUS SOLL — auch ueberfaellig', () async {
+    // Danach stellt Android seinen Wecker. Ohne die ueberfaellige verlore er
+    // sie, sobald beim ersten Klingeln kein Netz da war.
+    final (:alice, :bob, erste: _) = await paar();
+    final wechsel = <DateTime?>[];
+    final abo = alice.core.geplantGeaendert
+        .listen((_) => wechsel.add(alice.core.geplantOffen));
+    addTearDown(abo.cancel);
+    expect(alice.core.geplantOffen, isNull);
+    await alice.core.disconnect();
+    final um = DateTime.now().add(const Duration(seconds: 2));
+    final m = await alice.core.sendMessage(bob.core.myId, 'ohne Netz', um: um);
+    expect(alice.core.geplantOffen!.difference(um).inSeconds.abs(), lessThan(1));
+    await Future<void>.delayed(const Duration(seconds: 3));
+    expect(alice.core.geplantOffen, isNotNull, reason: 'sie liegt noch hier');
+    await alice.core.connect();
+    expect(await Nutzer.warteBis(() => bob.eingang.any((x) => x.id == m.id)), isTrue);
+    expect(await Nutzer.warteBis(() => alice.core.geplantOffen == null), isTrue);
+    expect(wechsel, [isNotNull, isNull]);
+  });
+
   test('UND SIE UEBERSTEHT EINEN NEUSTART DAZWISCHEN', () async {
     final (:alice, :bob, erste: _) = await paar();
     final m = await alice.core.sendMessage(bob.core.myId, 'trotzdem',

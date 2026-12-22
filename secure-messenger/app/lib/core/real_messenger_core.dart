@@ -68,6 +68,7 @@ export 'net/geraeteliste.dart' show ListenStand, GeraetAnzeige;
 part 'eigene_geraete.dart';
 part 'geraeteverwaltung.dart';
 part 'gruppen_kern.dart';
+part 'nachreichen.dart';
 
 class RealMessengerCore implements MessengerCore {
   RealMessengerCore({
@@ -2521,6 +2522,7 @@ class RealMessengerCore implements MessengerCore {
 
     final Payload payload;
     var neueSitzung = false;
+    final neuesGeraet = !store.geraeteVon(von).contains(vonGeraet);
     try {
       final huelle = Envelope.fromBytes(umschlag);
       // Der Basisschluessel einer Erstnachricht — gegen ihn prueft
@@ -2778,6 +2780,7 @@ class RealMessengerCore implements MessengerCore {
       _planeNachfassen();
       _stosseNachversandAn();
     }
+    if (neueSitzung && neuesGeraet) _reicheGeraetenNach(von, {vonGeraet});
 
     // HIER KANN EIN KONTAKT ENTSTANDEN ODER VERSCHWUNDEN SEIN, und das geht
     // den Nahbereich an: die erste Nachricht von jemand Unbekanntem legt ihn
@@ -3861,8 +3864,9 @@ class RealMessengerCore implements MessengerCore {
         unawaited(_antworte(von, PayloadKind.contactAccept)
             .whenComplete(() => _schickeGruppenAn(von)));
       case ContactState.active:
-        // Erst die Zusage, dann die Gruppen: vorher bin ich fuer ihn noch
-        // kein Kontakt, und er verwuerfe sie.
+        // Er hat mich verloren und fragt neu an. Erst die Zusage, dann die
+        // Gruppen: vorher bin ich fuer ihn noch kein Kontakt, und er
+        // verwuerfe sie.
         unawaited(_antworte(von, PayloadKind.contactAccept)
             .whenComplete(() => _schickeGruppenAn(von)));
     }
@@ -4434,6 +4438,16 @@ class RealMessengerCore implements MessengerCore {
 
   Timer? _geplantWecker;
 
+  /// Wann die naechste geplante Nachricht hinaus soll, auch wenn die Zeit
+  /// schon vorbei ist. Gemerkt und nicht gefragt: AppState liest es bei jeder
+  /// Aenderung, und die Abfrage geht ueber alle Nachrichten.
+  DateTime? get geplantOffen => _geplantOffen;
+  DateTime? _geplantOffen;
+
+  /// [geplantOffen] hat sich geaendert.
+  Stream<void> get geplantGeaendert => _geplantWechsel.stream;
+  final _geplantWechsel = StreamController<void>.broadcast();
+
   /// Der Wecker nach einer Bremse des Relays. Siehe [_relayHatGebremst].
   Timer? _bremsWecker;
   Duration _bremsPause = bremsPauseAnfang;
@@ -4646,9 +4660,11 @@ class RealMessengerCore implements MessengerCore {
   /// der gewoehnliche Nachversand, was faellig ist, und der Wecker wird auf
   /// die naechste gestellt. Ist die App zu dieser Zeit zu, holt das naechste
   /// Verbinden sie nach — derselbe Weg wie fuer jede liegengebliebene
-  /// Nachricht.
+  /// Nachricht. Am Handy sorgt [geplantOffen] dafuer, dass Android zur
+  /// geplanten Zeit weckt (Empfangswecker.kt).
   void _planeGeplante() {
     _geplantWecker?.cancel();
+    _merkeGeplantOffen();
     final naechste = _chats?.naechsteGeplante();
     if (naechste == null) return;
     var warte = naechste.difference(DateTime.now().toUtc());
@@ -4657,6 +4673,13 @@ class RealMessengerCore implements MessengerCore {
       _stosseNachversandAn();
       _nachversandLauf.whenComplete(_planeGeplante);
     });
+  }
+
+  void _merkeGeplantOffen() {
+    final offen = _chats?.offeneGeplante();
+    if (offen == _geplantOffen) return;
+    _geplantOffen = offen;
+    if (!_geplantWechsel.isClosed) _geplantWechsel.add(null);
   }
 
   // ══════════════════════════════ Reaktionen, Bearbeiten, Loeschen, Suche
@@ -5026,7 +5049,12 @@ class RealMessengerCore implements MessengerCore {
     }
     final inhalt =
         await Sicherung.entpacke(daten, await Sicherung.schluessel(entropie));
-    final neu = chats.spieleSicherungEin(inhalt);
+    // Ein Freund, der dem neuen Geraet schon schrieb, steht hier nur als
+    // Anfrage. Wie bei "Annehmen": aktiv, und er erfaehrt es.
+    final neu = chats.spieleSicherungEin(inhalt, warSchonFreund: (a) {
+      final k = chats.kontakt(a);
+      if (k?.state == ContactState.incomingPending) _nimmAn(k!);
+    });
     // Mitgesicherte Dateien zurueck in den Anhangordner — nur dort, wo der
     // Anhang hier noch nicht liegt.
     final dateien = inhalt['dateien'];
@@ -7033,6 +7061,7 @@ class RealMessengerCore implements MessengerCore {
     // Sitzung im Speicher bleiben und beim naechsten Festschreiben in die
     // Datei wandern.
     final List<int> ziele;
+    final kannte = store.geraeteVon(an);
     try {
       ziele = await _signalExklusiv(() async {
         final vorher = store.schnappschuss();
@@ -7054,6 +7083,9 @@ class RealMessengerCore implements MessengerCore {
     // geloescht (encrypted_database.dart), und neue ohne PQXDH baut libsignal
     // nicht. Ein Ziel genuegt also als Beleg, dass die Gegenstelle mitkommt.
     if (ziele.isNotEmpty) _merkeAppFassung(an, veraltet: false);
+    if (identical(_store, store)) {
+      _reicheGeraetenNach(an, {...ziele}..removeAll(kannte));
+    }
     return ziele;
   }
 
@@ -7380,6 +7412,12 @@ class RealMessengerCore implements MessengerCore {
   void _stosseNachversandAn() {
     _nachversandLauf = _nachversandLauf
         .then((_) => _sendeUnversandtes())
+        .then((_) {
+          // Ist die geplante hinaus? Nur fragen, wenn eine aussteht — und
+          // den Zeitgeber nicht anfassen: wer ihn genau zur geplanten Zeit
+          // neu stellt, verliert sie zwischen "noch nicht" und "schon vorbei".
+          if (_geplantOffen != null) _merkeGeplantOffen();
+        })
         // Sonst bliebe die Kette vergiftet: jeder spaetere Nachversand haengte
         // sich an eine Zukunft, die schon mit einem Fehler abgeschlossen ist,
         // und liefe nie.
@@ -7799,6 +7837,7 @@ class RealMessengerCore implements MessengerCore {
     _vergissPlatz();
     _gruppeDraussen.clear();
     await _verlaufWechsel.close();
+    await _geplantWechsel.close();
     await _tippen.close();
     await _gruppenWechsel.close();
   }

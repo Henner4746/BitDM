@@ -452,6 +452,8 @@ extension _Einstellungen on _HomeState {
         // Chatliste rufen dieselben auf.
         settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           settingHead(t('backup'), t('sicherung.untertitel')),
+          // Auch hier und nicht nur im Dialog: den gibt es im Browser nicht.
+          Text(t('n_zustellung.sicherungOhne'), style: mono(size: 11, color: p.dim)),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(child: outlineBtn(t('backupCreate'), () => unawaited(_sicherungErstellen()),

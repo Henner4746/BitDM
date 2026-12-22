@@ -42,6 +42,7 @@ import 'n_anhang.dart';
 import 'n_kontaktweg.dart';
 import 'n_geraete.dart';
 import 'n_gruppen.dart';
+import 'n_zustellung.dart';
 
 const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteLeereChatliste,
@@ -84,4 +85,5 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteKontaktweg,
   texteNGeraete,
   texteNGruppen,
+  texteZustellung,
 ];

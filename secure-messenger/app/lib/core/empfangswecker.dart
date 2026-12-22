@@ -32,6 +32,11 @@ class EmpfangsPlan {
     this.sprache,
     this.ruheVon,
     this.ruheBis,
+    this.hinweis = '',
+    this.geplantUm = 0,
+    this.offenJetzt = false,
+    this.offenNeu = false,
+    this.geplantHinweis = '',
   });
 
   /// Abstand des Weckers in Minuten, 0 fuer "nicht wecken".
@@ -61,6 +66,23 @@ class EmpfangsPlan {
   final int? ruheVon;
   final int? ruheBis;
 
+  /// Was Android nach einem Neustart sagt, wenn BitDM mit einem Passwort zu
+  /// ist und deshalb nichts ankommt. Leer: nichts sagen.
+  final String hinweis;
+
+  /// Wann die naechste geplante Nachricht hinaus soll (Epoche, ms), 0 fuer
+  /// keine. null heisst wie oben "gerade nicht lesbar" — dann bleibt stehen,
+  /// was Android weiss: gesperrt zu sein, loescht keinen Plan.
+  final int? geplantUm;
+
+  /// Ob Dart sie schicken kann, solange es laeuft, und ob es auch ein neuer
+  /// Prozess koennte.
+  final bool offenJetzt;
+  final bool offenNeu;
+
+  /// Was dasteht, wenn sie faellig ist und BitDM gesperrt.
+  final String geplantHinweis;
+
   Map<String, Object?> alsMap() => {
         'minuten': minuten,
         'behalten': behalten,
@@ -71,6 +93,11 @@ class EmpfangsPlan {
         'sprache': sprache,
         'ruheVon': ruheVon,
         'ruheBis': ruheBis,
+        'hinweis': hinweis,
+        'geplantUm': geplantUm,
+        'offenJetzt': offenJetzt,
+        'offenNeu': offenNeu,
+        'geplantHinweis': geplantHinweis,
       };
 
   @override

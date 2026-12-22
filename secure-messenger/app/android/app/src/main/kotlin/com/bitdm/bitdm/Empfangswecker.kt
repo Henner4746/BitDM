@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import android.os.SystemClock
+import java.io.File
 
 /**
  * Weckt BitDM, damit es nach Nachrichten sieht.
@@ -24,6 +25,11 @@ import android.os.SystemClock
  *
  * Der Wecker holt selbst nichts ab. Er sorgt dafuer, dass Dart laeuft, und
  * sagt "sieh nach" — derselbe Weg wie im Vordergrund.
+ *
+ * ES SIND ZWEI (seit 22.12.2026): einer im Takt des Empfangs, einer fuer
+ * "Spaeter senden". Den zweiten gab es nicht; eine geplante Nachricht ging nur
+ * hinaus, wenn BitDM zufaellig offen war. Er klingelt auch bei ausgeschaltetem
+ * Empfang — geplant hat sie der Mensch selbst.
  */
 class Empfangswecker : BroadcastReceiver() {
 
@@ -31,6 +37,7 @@ class Empfangswecker : BroadcastReceiver() {
         val plan = EmpfangsPlan.lies(context)
         when (absicht.action) {
             AKTION -> wecke(context, plan)
+            AKTION_GEPLANT -> schickeGeplante(context, plan)
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED -> nachNeustart(context, plan)
         }
@@ -39,9 +46,38 @@ class Empfangswecker : BroadcastReceiver() {
     private fun wecke(context: Context, plan: EmpfangsPlan) {
         // Nicht neu stellen, wenn er nichts bringt: Dart stellt ihn wieder,
         // sobald die App offen (und entsperrt) ist.
-        if (!plan.weckerLohnt(BitdmMaschine.da)) return
+        if (!plan.weckerLohnt(BitdmMaschine.da)) {
+            // Android hat den Prozess beendet, und ein neuer waere gesperrt.
+            // EINMAL sagen: gestellt wird der Wecker nicht mehr.
+            if (plan.mussOeffnen(BitdmMaschine.da)) Oeffnungshinweis.zeige(context, plan, plan.hinweis)
+            return
+        }
         stelle(context, plan)
+        seheNach(context)
+    }
 
+    /** Die Zeit einer geplanten Nachricht ist da. */
+    private fun schickeGeplante(context: Context, plan: EmpfangsPlan) {
+        if (!plan.geplantFaellig(System.currentTimeMillis())) {
+            // Inzwischen verschoben, geloescht oder die Uhr umgestellt.
+            stelleGeplant(context, plan)
+            return
+        }
+        if (!plan.geplantGeht(BitdmMaschine.da)) {
+            // Gesperrt. Sie geht nach dem Entsperren hinaus; dass sie wartet,
+            // steht jetzt da. Einmal — kein neuer Wecker.
+            if (plan.geplantHinweis.isNotEmpty()) {
+                Oeffnungshinweis.zeige(context, plan, plan.geplantHinweis)
+            }
+            return
+        }
+        // GLEICH DEN NAECHSTEN, falls es diesmal nicht klappt (kein Netz).
+        // Ist sie draussen, meldet Dart einen neuen Plan, und er faellt weg.
+        stelleGeplant(context, plan)
+        seheNach(context)
+    }
+
+    private fun seheNach(context: Context) {
         // WACH BLEIBEN, bis abgeholt ist. goAsync haelt den Prozess am Leben,
         // aber nicht den Prozessor — ohne das hier schliefe das Handy mitten
         // im Abholen wieder ein. Mit Frist, falls das Ende nie gemeldet wird.
@@ -60,27 +96,82 @@ class Empfangswecker : BroadcastReceiver() {
      * Nach einem Neustart des Handys oder einem Update der App: weiter
      * empfangen, ohne dass jemand BitDM oeffnen muss. Aus diesen beiden
      * Meldungen heraus darf ein Vordergrunddienst starten.
+     *
+     * LOCKED_BOOT_COMPLETED fehlt mit Absicht: es kommt VOR dem ersten
+     * Entsperren des Handys, und bis dahin haelt Android alles zu, was BitDM
+     * braucht — diesen Plan, die Datenbank, den Schluesselspeicher. Sie dafuer
+     * in den Bereich zu legen, der ohne Entsperren lesbar ist, waere der
+     * schlechtere Tausch. BOOT_COMPLETED kommt gleich nach dem Entsperren.
      */
     private fun nachNeustart(context: Context, plan: EmpfangsPlan) {
-        if (!plan.weckerLohnt(BitdmMaschine.da)) return
-        stelle(context, plan)
-        if (plan.dienstVonSelbst()) {
-            EmpfangsDienst.starte(context, plan.titel, plan.text)
+        // UPDATE VON 2.2.0 ODER AELTER: da gab es noch keinen Plan, und bis
+        // zum naechsten Oeffnen kaeme nichts mehr an. Einmal Dart fragen; es
+        // meldet dann einen (oder sagt, dass BitDM gesperrt ist).
+        if (!EmpfangsPlan.da(context)) {
+            if (File(context.filesDir, "bitdm.db").exists()) seheNach(context)
+            return
+        }
+        val da = BitdmMaschine.da
+        val wartet = plan.geplantFaellig(System.currentTimeMillis())
+        stelleGeplant(context, plan)
+        if (plan.weckerLohnt(da)) {
+            stelle(context, plan)
+            // Mit Dart geht auch eine Nachricht hinaus, deren Zeit kam,
+            // waehrend das Handy aus war.
+            if (plan.dienstVonSelbst()) {
+                EmpfangsDienst.starte(context, plan.titel, plan.text)
+            } else if (wartet) {
+                seheNach(context)
+            }
+            return
+        }
+        // Ab hier bringt der Takt nichts. Nach einem Update steht der alte
+        // Wecker noch da — er sagte es sonst in 15 Minuten ein zweites Mal.
+        stelle(context, plan.copy(minuten = 0))
+        if (wartet && plan.geplantGeht(da)) {
+            seheNach(context)
+        } else if (wartet && plan.geplantHinweis.isNotEmpty()) {
+            Oeffnungshinweis.zeige(context, plan, plan.geplantHinweis)
+        } else if (plan.mussOeffnen(da)) {
+            Oeffnungshinweis.zeige(context, plan, plan.hinweis)
         }
     }
 
     companion object {
         private const val AKTION = "com.bitdm.bitdm.NACHSEHEN"
+        private const val AKTION_GEPLANT = "com.bitdm.bitdm.GEPLANT"
+
+        private fun ziel(context: Context, aktion: String, nummer: Int) =
+            PendingIntent.getBroadcast(
+                context.applicationContext,
+                nummer,
+                Intent(context.applicationContext, Empfangswecker::class.java).setAction(aktion),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+
+        /**
+         * Stellt den Wecker fuer die naechste geplante Nachricht, oder ab.
+         *
+         * Nach der UHR und nicht nach der Laufzeit wie [stelle]: geplant ist
+         * "um 14 Uhr", und das gilt auch, wenn jemand die Uhr umstellt.
+         * Ungenau wie der andere — ein paar Minuten spaeter ist in Ordnung,
+         * eine Berechtigung fuer genaue Wecker waere es nicht.
+         */
+        fun stelleGeplant(context: Context, plan: EmpfangsPlan) {
+            val wecker = context.getSystemService(AlarmManager::class.java) ?: return
+            val ziel = ziel(context, AKTION_GEPLANT, 1)
+            val um = plan.geplantWeckerUm(System.currentTimeMillis())
+            if (um == 0L) {
+                wecker.cancel(ziel)
+                return
+            }
+            wecker.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, um, ziel)
+        }
 
         /** Stellt den naechsten Wecker, oder stellt ihn ab. */
         fun stelle(context: Context, plan: EmpfangsPlan) {
             val wecker = context.getSystemService(AlarmManager::class.java) ?: return
-            val ziel = PendingIntent.getBroadcast(
-                context.applicationContext,
-                0,
-                Intent(context.applicationContext, Empfangswecker::class.java).setAction(AKTION),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
+            val ziel = ziel(context, AKTION, 0)
             if (!plan.weckt) {
                 wecker.cancel(ziel)
                 return

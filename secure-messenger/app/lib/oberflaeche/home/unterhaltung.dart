@@ -220,7 +220,8 @@ extension _Unterhaltung on _HomeState {
     final jetzt = DateTime.now();
     final tag = await showDatePicker(
         context: context,
-        initialDate: jetzt,
+        // Der Tag der vorgeschlagenen Uhrzeit: um halb zwoelf ist das morgen.
+        initialDate: jetzt.add(const Duration(hours: 1)),
         firstDate: jetzt,
         lastDate: jetzt.add(const Duration(days: 365)),
         helpText: t('scheduleTitle'));
@@ -236,6 +237,17 @@ extension _Unterhaltung on _HomeState {
     }
     if (!mounted) return;
     await _schicke(d, um: um);
+    // WANN SIE WIRKLICH HINAUSGEHT, gleich dazu: das haengt am Geraet und an
+    // der Sperre, und niemand kaeme von selbst darauf. Der Text steht nur
+    // noch im Feld, wenn das Planen nicht ging — dann steht dort der Grund.
+    if (!mounted || draftCtl.text.trim().isNotEmpty) return;
+    _hinweis(
+        t(st.verbindungImHintergrund
+            ? 'n_zustellung.geplantRechner'
+            : st.faktoren.isEmpty
+                ? 'n_zustellung.geplantAndroid'
+                : 'n_zustellung.geplantGesperrt'),
+        dauer: const Duration(seconds: 7));
   }
 
   /// Ein kurzer Auszug einer Nachricht — fuer Zitat, Antwortleiste und Liste.
