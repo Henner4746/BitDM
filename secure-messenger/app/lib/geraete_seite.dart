@@ -12,6 +12,8 @@
 //                           Code eingeben oder alle anderen abmelden.
 //   * [abgemeldetText]    — der Satz fuer den Startbildschirm danach.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'app_state.dart';
@@ -356,8 +358,30 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
   String? _fehler;
   bool _laeuft = false;
 
+  /// EIN FALSCHER CODE BLEIBT OHNE ANTWORT, und das ist so gewollt: das andere
+  /// Geraet antwortet nur auf den richtigen. Hier drehte sich dann der Kreisel
+  /// ohne Ende. Nach dieser Zeit sagt die Karte, woran es liegen kann. Mit dem
+  /// richtigen Code dauert es ein, zwei Sekunden; der Rest ist Geduld fuer
+  /// Tor und schlechtes Netz.
+  static const _geduldZeit = Duration(seconds: 20);
+  Timer? _geduld;
+  bool _keineAntwort = false;
+
+  /// Startet und beendet die Frist mit dem Warten.
+  void _achteAufWarten(bool wartet) {
+    if (wartet == (_geduld != null)) return;
+    _geduld?.cancel();
+    _keineAntwort = false;
+    _geduld = !wartet
+        ? null
+        : Timer(_geduldZeit, () {
+            if (mounted) setState(() => _keineAntwort = true);
+          });
+  }
+
   @override
   void dispose() {
+    _geduld?.cancel();
     _code.dispose();
     super.dispose();
   }
@@ -412,6 +436,7 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
     final s = widget.stil;
     final p = s.p;
     final wartet = widget.st.geraeteStand == ListenStand.wartetAufBestaetigung;
+    _achteAufWarten(wartet);
     return Container(
       key: const ValueKey('beitritts-karte'),
       margin: const EdgeInsets.fromLTRB(22, 10, 22, 0),
@@ -425,7 +450,7 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
         const SizedBox(height: 6),
         Text(s.t('beitrittText'), style: s.text(12, p.tintInk)),
         const SizedBox(height: 10),
-        if (wartet)
+        if (wartet) ...[
           Row(children: [
             SizedBox(
                 width: 14,
@@ -438,8 +463,17 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
             TextButton(
                 onPressed: widget.st.brichBeitrittAb,
                 child: Text(s.t('beitrittAbbrechen'))),
-          ])
-        else ...[
+          ]),
+          if (_keineAntwort) ...[
+            const SizedBox(height: 6),
+            Semantics(
+              liveRegion: true,
+              child: Text(s.t('n_einstieg.beitrittStumm'),
+                  key: const ValueKey('beitritt-stumm'),
+                  style: s.text(12, p.tintInk, fett: true)),
+            ),
+          ],
+        ] else ...[
           TextField(
             key: const ValueKey('beitrittscode-eingabe'),
             controller: _code,

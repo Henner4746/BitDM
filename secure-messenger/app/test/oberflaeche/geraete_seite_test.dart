@@ -119,6 +119,37 @@ void main() {
         reason: 'nach dem Zuruecksetzen steht nur dieses Geraet in der Liste');
   });
 
+  testWidgets('AUF EINEN FALSCHEN CODE KOMMT NIE EINE ANTWORT: nach kurzer Zeit '
+      'sagt es die Karte, und abbrechen geht', (tester) async {
+    await neuesGeraet(tester);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: BeitrittsKarte(st: st, stil: _stil))));
+    // Ein echter Code, nur nicht der des anderen Geraets.
+    final code = Beitrittscode.zeige(Beitrittscode.neu());
+    await tester.enterText(find.byKey(const ValueKey('beitrittscode-eingabe')), code);
+    await tester.tap(find.byKey(const ValueKey('beitritt-senden')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump();
+    expect(kern.geraeteStand, ListenStand.wartetAufBestaetigung);
+    expect(find.text(_t('beitrittWartet')), findsOneWidget);
+    final stumm = find.byKey(const ValueKey('beitritt-stumm'));
+    expect(stumm, findsNothing, reason: 'erst einmal abwarten');
+
+    await tester.pump(const Duration(seconds: 21));
+    expect(stumm, findsOneWidget,
+        reason: 'der Kreisel drehte sich ohne ein Wort immer weiter');
+    // Weiter warten geht, abbrechen auch: dann steht der Code zum Vergleichen
+    // noch im Feld.
+    expect(find.text(_t('beitrittWartet')), findsOneWidget);
+    await tester.tap(find.text(_t('beitrittAbbrechen')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: BeitrittsKarte(st: st, stil: _stil))));
+    expect(stumm, findsNothing);
+    expect(tester.widget<TextField>(
+        find.byKey(const ValueKey('beitrittscode-eingabe'))).controller!.text, code);
+  });
+
   testWidgets('DIE GERAETELISTE: dieses Geraet, Hinzufuegen, ehrlicher Satz',
       (tester) async {
     await neuesGeraet(tester);

@@ -20,6 +20,10 @@ const Map<String, Map<String, String>> texteNEinstieg = {
     'n_einstieg.ersetzenText':
         'These words belong to a different identity. The one on this device, with its contacts and messages, will be deleted here.',
     'n_einstieg.ersetzenJa': 'Delete and replace',
+
+    // Auf den Code zum Hinzufuegen dieses Geraets kam keine Antwort.
+    'n_einstieg.beitrittStumm':
+        'No answer yet. Compare the code and keep it open on the other device. If it is wrong, cancel and enter it again.',
   },
   'de': <String, String>{
     'n_einstieg.woerterSub': 'Schreib sie jetzt auf, in dieser Reihenfolge.',
@@ -31,5 +35,8 @@ const Map<String, Map<String, String>> texteNEinstieg = {
     'n_einstieg.ersetzenText':
         'Diese Wörter gehören zu einer anderen Identität. Die jetzige wird hier gelöscht, mit ihren Kontakten und Nachrichten.',
     'n_einstieg.ersetzenJa': 'Löschen und ersetzen',
+
+    'n_einstieg.beitrittStumm':
+        'Noch keine Antwort. Vergleiche den Code und lass ihn auf dem anderen Gerät offen. Stimmt er nicht, brich ab und gib ihn neu ein.',
   },
 };
