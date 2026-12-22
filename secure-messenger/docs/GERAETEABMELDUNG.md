@@ -338,7 +338,10 @@ gibt es keinen passenden Nachweis, und 80 Bit lassen sich nicht durchprobieren.
   und Anmeldevermerke aus der Datenbank, danach die Entropie aus dem
   Schluesselspeicher. Die Datenbank bleibt verschluesselt liegen; mit den
   zwoelf Woertern geht sie samt Verlauf wieder auf, und das Geraet tritt
-  danach mit neuer Kennung und neuem Schluessel bei.
+  danach mit neuer Kennung und neuem Schluessel bei. Die eingebaute Wallet
+  bleibt ebenso liegen (seit 2.3.0; davor war sie geloescht): ihr Umschlag ist
+  mit einem Schluessel aus derselben Entropie verschlossen. Nur eine
+  unverschlossene Ablage aus 2.1.0 wird geloescht.
 - **Kontakte (Stufe 2):** die Liste kommt mit `/prekey` und wird geprueft und
   je Adresse gespeichert (nie zurueck hinter eine gesehene Epoche). Gibt es
   eine, wird nur an gelistete Geraete verschluesselt, Sitzungen zu anderen

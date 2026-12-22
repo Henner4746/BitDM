@@ -18,6 +18,8 @@ import 'package:bitdm/core/wallet/wallet_tresor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  // Das Loeschen stellt auch den Bildschirmfoto-Schutz zurueck.
+  TestWidgetsFlutterBinding.ensureInitialized();
   final k = List<int>.generate(32, (i) => i);
 
   group('WalletTresor', () {
@@ -119,6 +121,50 @@ void main() {
       final roh = (await ablage.lies())!;
       expect(WalletTresor.istVerschlossen(roh), isTrue);
       expect(roh, isNot(contains(woerter.first)));
+    });
+
+    // Nachttest r1 vom 22.12.2026: ein altes Handy von fern abgemeldet, und
+    // seine Wallet war weg. Niemand hatte das gesagt.
+    test('ABGEMELDET bleibt die Wallet verschlossen liegen', () async {
+      final woerter = await st.legeWalletAn(BitcoinNetz.signet);
+      final roh = await ablage.lies();
+      await st.nachAbmeldung();
+      expect(st.wallet, isNull);
+      expect(st.hatIdentitaet, isFalse);
+      expect(await ablage.lies(), roh);
+      expect(await st.alteWalletDa(), isTrue);
+
+      final neu = AppState(kern)..walletAblage = ablage;
+      addTearDown(neu.dispose);
+      await neu.ladeWallet();
+      expect(neu.walletWoerter, woerter, reason: 'mit derselben Identitaet geht sie wieder auf');
+    });
+
+    test('ABGEMELDET geht eine unverschlossene Ablage weg', () async {
+      await ablage.schreibe(WalletDaten(
+              woerter: Wallet.neueWoerter(),
+              netz: BitcoinNetz.signet,
+              esplora: BitcoinNetz.signet.esploraVorgabe)
+          .alsJson());
+      await st.nachAbmeldung();
+      expect(await ablage.lies(), isNull);
+    });
+
+    test('"Alles loeschen" nimmt die Wallet weiter mit', () async {
+      await st.legeWalletAn(BitcoinNetz.signet);
+      await st.allesLoeschen();
+      expect(await ablage.lies(), isNull);
+      expect(await st.alteWalletDa(), isFalse);
+    });
+
+    test('wer die alten Daten verwirft, verwirft auch die alte Wallet', () async {
+      await st.legeWalletAn(BitcoinNetz.signet);
+      await st.nachAbmeldung();
+      final neu = AppState(FakeMessengerCore())..walletAblage = ablage;
+      addTearDown(neu.dispose);
+      await neu.identitaetAnlegen(alteDatenVerwerfen: true);
+      expect(await ablage.lies(), isNull);
+      expect(neu.walletUnlesbar, isFalse);
     });
   });
 }

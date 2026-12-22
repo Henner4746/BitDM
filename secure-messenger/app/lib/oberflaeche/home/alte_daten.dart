@@ -15,8 +15,10 @@ enum _AlteDatenWahl { abbrechen, woerter, loeschen }
 
 extension _AlteDaten on _HomeState {
   /// Vor "Identitaet erstellen", wenn hier noch Nachrichten liegen.
-  Future<_AlteDatenWahl> _frageAlteDaten() async =>
-      await showDialog<_AlteDatenWahl>(
+  Future<_AlteDatenWahl> _frageAlteDaten() async {
+    final text = await _mitWalletWarnung(t('n_sicher.alteDatenFrage'));
+    if (!mounted) return _AlteDatenWahl.abbrechen;
+    return await showDialog<_AlteDatenWahl>(
         context: context,
         builder: (c) => AlertDialog(
           key: const ValueKey('alte-daten-frage'),
@@ -24,7 +26,7 @@ extension _AlteDaten on _HomeState {
           scrollable: true,
           title: Text(t('n_sicher.alteDatenTitel'),
               style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-          content: Text(t('n_sicher.alteDatenFrage'),
+          content: Text(text,
               style: mono(size: 12.5, color: p.ink, height: 1.5)),
           actions: [
             TextButton(
@@ -42,16 +44,26 @@ extension _AlteDaten on _HomeState {
         ),
       ) ??
       _AlteDatenWahl.abbrechen;
+  }
+
+  /// Liegt von frueher noch eine Wallet da, geht sie mit den Nachrichten weg.
+  /// Das muss vorher dastehen: sie hat eigene Woerter.
+  Future<String> _mitWalletWarnung(String text) async =>
+      await st.alteWalletDa() ? '$text\n\n${t('n_notfall.walletGehtMit')}' : text;
 
   /// Beim Wiederherstellen: die Woerter sind gueltig, oeffnen aber die
   /// Nachrichten auf diesem Geraet nicht. Rueckgabe: ob sie weg duerfen.
-  Future<bool> _frageFremdeDaten() => _frageLoeschen(
-        schluessel: 'fremde-daten-frage',
-        titel: t('n_sicher.fremdeDatenTitel'),
-        text: t('n_sicher.fremdeDatenFrage'),
-        nein: t('n_sicher.woerterPruefen'),
-        ja: t('n_sicher.fremdeDatenWeiter'),
-      );
+  Future<bool> _frageFremdeDaten() async {
+    final text = await _mitWalletWarnung(t('n_sicher.fremdeDatenFrage'));
+    if (!mounted) return false;
+    return _frageLoeschen(
+      schluessel: 'fremde-daten-frage',
+      titel: t('n_sicher.fremdeDatenTitel'),
+      text: text,
+      nein: t('n_sicher.woerterPruefen'),
+      ja: t('n_sicher.fremdeDatenWeiter'),
+    );
+  }
 
   Future<bool> _frageLoeschen({
     required String schluessel,

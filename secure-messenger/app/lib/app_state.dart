@@ -351,13 +351,55 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Der Kern meldet: dieses Geraet ist abgemeldet, die Woerter sind weg.
   /// Danach sieht die App aus wie vor dem Anlegen einer Identitaet — mit
   /// einem Hinweis, warum. Die Datenbank bleibt (der Kern loescht sie nicht).
+  ///
+  /// DIE WALLET BLEIBT AUCH. Bis 22.12.2026 war sie danach geloescht, und weder
+  /// das abmeldende noch das abgemeldete Geraet sagte etwas davon: ein altes
+  /// Handy abmelden konnte Geld kosten (Nachttest r1). Sie liegt verschlossen
+  /// da wie der Verlauf; ihr Schluessel haengt an den zwoelf Woertern.
   Future<void> _nachAbmeldung() async {
     _wiederverbindung?.cancel();
     _wiederverbindung = null;
     _fehlversuche = 0;
     abmeldung = _echt?.abmeldung;
     abgemeldetHinweis = true;
-    await _vergissIdentitaet();
+    await _vergissIdentitaet(walletBleibt: await _walletIstVerschlossen());
+  }
+
+  @visibleForTesting
+  Future<void> nachAbmeldung() => _nachAbmeldung();
+
+  /// Ob die Ablage der Wallet nur mit den zwoelf Woertern der Identitaet
+  /// aufgeht. Eine Klartext-Ablage von 2.1.0 darf auf einem abgemeldeten
+  /// Geraet nicht liegen bleiben. Laesst sie sich gerade nicht lesen, bleibt
+  /// sie: es geht um Geld.
+  Future<bool> _walletIstVerschlossen() async {
+    try {
+      final roh = await walletAblage.lies().timeout(const Duration(milliseconds: 300));
+      return roh == null || WalletTresor.istVerschlossen(roh);
+    } on Object {
+      return true;
+    }
+  }
+
+  /// Ob hier noch eine Wallet liegt, waehrend es keine Identitaet gibt — fuer
+  /// die Rueckfrage, bevor die alten Daten geloescht werden.
+  Future<bool> alteWalletDa() async {
+    if (!walletMoeglich) return false;
+    try {
+      return await walletAblage.lies().timeout(const Duration(milliseconds: 300)) != null;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Nach "loeschen und weitermachen": die Wallet der alten Identitaet geht
+  /// mit den neuen Woertern nie wieder auf.
+  Future<void> _verwirfAlteWallet() async {
+    try {
+      await walletAblage.loesche().timeout(const Duration(milliseconds: 300));
+    } on Object {
+      // Die Wallet-Seite bietet das Loeschen dann noch einmal an.
+    }
   }
 
   /// Ob [boot] durch ist. Vorher zeigt die App nichts an.
@@ -2726,6 +2768,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     frischePhrase = echt == null
         ? await core.createIdentity()
         : await echt.createIdentity(alteDatenVerwerfen: alteDatenVerwerfen);
+    if (alteDatenVerwerfen) await _verwirfAlteWallet();
     _identitaetDa();
     if (kontrolleOffen) await _merkeVorab((e) => e.copyWith(woerterPruefen: true));
     await _nachIdentitaet();
@@ -2777,6 +2820,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
             speicherVerwerfen: schluesselspeicherZu,
             alteDatenVerwerfen: alteDatenVerwerfen);
       }
+      if (alteDatenVerwerfen) await _verwirfAlteWallet();
       _identitaetDa();
       // DAS EINSPIELEN GLEICH ANBIETEN (Karte ueber der Chatliste): die
       // Woerter bringen die Identitaet zurueck, Kontakte und Verlauf nur eine
@@ -5511,7 +5555,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   /// Was nach dem Ende der Identitaet auf diesem Geraet geschieht — nach
   /// "alles loeschen" und nach einer Abmeldung (docs/GERAETEABMELDUNG.md).
-  Future<void> _vergissIdentitaet() async {
+  /// [walletBleibt]: nur nach einer Abmeldung, siehe [_nachAbmeldung].
+  Future<void> _vergissIdentitaet({bool walletBleibt = false}) async {
     // DIE FACHDATEI AUCH HIER, nicht nur im Kern. Der echte Kern loescht sie
     // ueber seinen Schluesselspeicher mit — aber "alles loeschen" ist genau
     // die Stelle, an der ein vergessener Rest am teuersten ist: eine Fachdatei
@@ -5529,7 +5574,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // Kurz warten (ein beendeter Prozess liesse den Eintrag sonst stehen),
     // aber nie lange (im Widget-Test antwortet der Kanal gar nicht).
     try {
-      await walletAblage.loesche().timeout(const Duration(milliseconds: 300));
+      if (!walletBleibt) {
+        await walletAblage.loesche().timeout(const Duration(milliseconds: 300));
+      }
     } on Object {
       // Weiter; das Loeschen laeuft im Hintergrund zu Ende.
     }
