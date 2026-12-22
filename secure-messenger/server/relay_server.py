@@ -75,7 +75,9 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import math
 import os
+import random
 import re
 import secrets
 import sqlite3
@@ -89,6 +91,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from xeddsa.bindings import curve25519_pub_to_ed25519_pub, ed25519_verify
 
@@ -296,6 +299,18 @@ if not re.fullmatch(r"\d{1,4}(\.\d{1,4}){1,3}", NEUESTE_FASSUNG):
 # wird sofort geschlossen (1013 "try again later"); ein ehrlicher Client
 # verbindet nach seiner Wartezeit neu.
 WS_VORRAUM_MAX = int(os.getenv("BITDM_WS_PREAUTH_MAX", 1000))
+
+# WIE VIELE ANGEMELDETE VERBINDUNGEN zugleich (seit 22.12.2026). Eine kostet
+# rund 50 KB. Gemessen mit MemoryMax=512M: 9000 gehen, bei 10 000 beendete das
+# System den Relay — und dann immer wieder: nach fuenf Sekunden startet er, alle
+# kommen zurueck, er stirbt erneut, und auch die schon Verbundenen fliegen jedes
+# Mal hinaus. 7500 lassen dem Vorraum (WS_VORRAUM_MAX) und der Arbeit Platz.
+# Gehoert zu MemoryMax: rund 15 je MiB, install-relay.sh setzt beides zusammen.
+#
+# Darueber wird NUR der Neue abgewiesen, mit Code und Wartezeit; wer schon
+# verbunden ist, merkt nichts. Ein Geraet, das seine eigene alte Verbindung
+# abloest, kommt immer durch.
+WS_MAX = int(os.getenv("BITDM_WS_MAX", 7500))
 
 # Rahmen-Budget JE VERBINDUNG, fuer JEDE Art von Rahmen — auch die, die an
 # keiner anderen Bremse haengen (empfangen, geraeus, unbekannte Arten,
@@ -547,6 +562,22 @@ GERAETE_MAX = int(os.getenv("BITDM_GERAETE_MAX", 5))
 # 30 Tage sind laenger als der Urlaub eines Tablets und kuerzer als
 # "vergessen". Entscheidet der Betreiber, wie alle Aufbewahrungsfristen.
 GERAET_TTL = int(os.getenv("BITDM_GERAET_TTL", 30 * 24 * 3600))
+
+# Wie lange eine GERAETELISTE bleibt, deren Adresse kein einziges Geraet mehr
+# hat. Bis 22.12.2026 blieb sie fuer immer, auch die einer Adresse, die sich nie
+# angemeldet hat — und eine Liste einreichen kann jeder fuer ein selbst
+# gewuerfeltes Schluesselpaar.
+#
+# EIN JAHR, und nicht kuerzer: die Liste ist nicht bloss Ballast. Kontakte
+# merken sich die hoechste Fassung und nehmen keine aeltere mehr an
+# (GERAETEABMELDUNG.md §8). Kommt jemand mit seinen zwoelf Woertern zurueck,
+# nachdem sie weg ist, faengt er bei Fassung 1 an, und seine alten Kontakte
+# glauben ihr nicht. Wer ein Jahr weg war, fuer den ist das zu verschmerzen;
+# nach einem Monat waere es ein Fehler.
+#
+# NIE ANGEMELDET (keine Registrierung seit der Anlage): dafuer gilt
+# NIE_VERBUNDEN_TTL, wie fuer die Adressen selbst.
+GERAETELISTE_TTL = int(os.getenv("BITDM_GERAETELISTE_TTL", 365 * 24 * 3600))
 
 # --------------------------------------------------------------------------- #
 #  Geraeteliste  (docs/GERAETEABMELDUNG.md §8, seit 17.10.2026)
@@ -1330,7 +1361,11 @@ CREATE TABLE IF NOT EXISTS geraetelisten (
     liste          TEXT NOT NULL,
     sig_identitaet BLOB NOT NULL,
     sig_geraet     BLOB NOT NULL,
-    geaendert      REAL NOT NULL
+    geaendert      REAL NOT NULL,
+    -- Fuer raeume_verwaiste_listen: ob sich je ein Geraet mit ihr angemeldet
+    -- hat, und seit wann die Adresse kein Geraet mehr hat (NULL = hat eines).
+    angemeldet     INTEGER NOT NULL DEFAULT 0,
+    verwaist_seit  REAL
 );
 
 -- Offene Beitrittsanfragen, hoechstens BEITRITTE_JE_ADRESSE fuer BEITRITT_TTL.
@@ -1485,10 +1520,30 @@ def init_db(path: Path) -> sqlite3.Connection:
     # "no such column".
     ergaenze_kyber_spalten(conn)
     ergaenze_spk_geraete_sig(conn)
+    ergaenze_listen_spalten(conn)
     # Ganz zum Schluss: die Ausloeser nennen recipient_device, und das gibt es
     # in einer alten Datenbank erst nach den ALTERs oben.
     fuehre_queue_stand(conn)
     return conn
+
+
+def ergaenze_listen_spalten(conn: sqlite3.Connection) -> bool:
+    """`angemeldet` und `verwaist_seit` in eine bestehende geraetelisten-
+    Tabelle holen. Rueckgabe: ob etwas zu tun war.
+
+    BESTEHENDE ZEILEN GELTEN ALS ANGEMELDET. Bei ihnen weiss niemand mehr, ob
+    sich je ein Geraet dazu gemeldet hat, und der Irrtum in diese Richtung
+    kostet ein paar hundert Byte fuer ein Jahr, der andere eine Adresse.
+    """
+    vorhanden = {row[1] for row in conn.execute("PRAGMA table_info(geraetelisten)")}
+    if "angemeldet" in vorhanden:
+        return False
+    conn.execute("ALTER TABLE geraetelisten"
+                 " ADD COLUMN angemeldet INTEGER NOT NULL DEFAULT 0")
+    conn.execute("ALTER TABLE geraetelisten ADD COLUMN verwaist_seit REAL")
+    conn.execute("UPDATE geraetelisten SET angemeldet=1")
+    conn.commit()
+    return True
 
 
 def fuehre_queue_stand(conn: sqlite3.Connection) -> None:
@@ -1960,6 +2015,52 @@ def _gib_zurueck(key: str, capacity: float, refill: float, cost: float) -> None:
         _buckets[key] = (tokens, now, voll_ab)
 
 
+def _wartezeit(key: str, capacity: float, refill: float, cost: float = 1.0) -> int:
+    """Nach wie vielen Sekunden _take fuer diesen Eimer wieder Ja sagte."""
+    with _speichersperre:
+        eintrag = _buckets.get(key)
+        if eintrag is None or refill <= 0:
+            # Kein Eimer, obwohl abgelehnt wurde: das Speicherdach (_take).
+            # Dann gibt der naechste Aufraeumlauf die Antwort.
+            return int(AUFRAEUM_TAKT)
+        tokens, last, _ = eintrag
+        tokens = min(capacity, tokens + (time.monotonic() - last) * refill)
+        return max(1, math.ceil((cost - tokens) / refill))
+
+
+class Absage(HTTPException):
+    """Eine Absage, die der Client auseinanderhalten kann (seit 22.12.2026).
+
+    `detail` allein ist ein Satz fuer Menschen und der Status zu grob: 507 hiess
+    "diese Adresse hat zu viele Geraete" UND "der Relay ist voll", 429 hiess
+    "gleich noch einmal" UND "heute nicht mehr". Die App zeigte deshalb das eine
+    fuer das andere, und bei allem Uebrigen "keine Verbindung".
+
+    Neben `detail` stehen jetzt `code` (die Namen hier unten) und, wo es eine
+    gibt, `retry_after` in Sekunden, dieselbe Zahl wie in der Kopfzeile. Im
+    Rumpf, weil die App nur ihn liest. Apps bis 2.2.0 lesen `detail` und den
+    Status wie bisher und uebergehen den Rest.
+    """
+
+    GEBREMST = "gebremst"              # 429, gleich noch einmal
+    NEUE_ADRESSEN = "neue_adressen"    # 429, zu viele neue Konten von hier
+    GESPERRT = "gesperrt"              # 423, siehe SPERRLISTE_VORGABE
+    GERAETE_VOLL = "geraete_voll"      # 507, GERAETE_MAX
+    RELAY_VOLL = "relay_voll"          # 503, IDENTITAETEN_MAX
+    UEBERLASTET = "ueberlastet"        # 503, SPEICHER_MAX; /ws: WS_MAX
+
+    def __init__(self, status: int, detail: str, code: str,
+                 warten: int | None = None):
+        super().__init__(status, detail, headers=None if warten is None
+                         else {"Retry-After": str(warten)})
+        self.code = code
+        self.warten = warten
+
+    def rumpf(self) -> dict:
+        return {"detail": self.detail, "code": self.code,
+                **({} if self.warten is None else {"retry_after": self.warten})}
+
+
 def rate_limit_ok(key: str, cost: float = 1.0) -> bool:
     """Grobes Missbrauchsnetz je IP."""
     return _take(key, float(RATE_CAPACITY), RATE_REFILL_PER_SEC, cost)
@@ -2140,6 +2241,16 @@ def herkunft_ok(request: Request, familie: str, cost: float = 1.0) -> bool:
     if schluessel is None:
         return True
     return rate_limit_ok(f"{familie}:{schluessel}", cost)
+
+
+def bremse_herkunft(request: Request, familie: str, cost: float = 1.0) -> None:
+    """herkunft_ok, aber mit fertiger Absage: wie lange zu warten ist, weiss
+    der Relay genau, der Client muss es nicht raten."""
+    if herkunft_ok(request, familie, cost):
+        return
+    warten = _wartezeit(f"{familie}:{limit_schluessel(request)}",
+                        float(RATE_CAPACITY), RATE_REFILL_PER_SEC, cost)
+    raise Absage(429, "zu viele Anfragen", Absage.GEBREMST, warten)
 
 
 # Wann das Adressdach zuletzt gemeldet wurde (SV-3, DACH_WARNUNG_AB).
@@ -2808,6 +2919,28 @@ def geraete_signatur_ok(schluessel: bytes, nachricht: bytes,
     return verify_signature(schluessel, ANMELDE_PRAEFIX + nachricht, sig)
 
 
+def raeume_verwaiste_listen() -> int:
+    """Geraetelisten von Adressen ohne Geraet nach ihrer Frist entfernen
+    (GERAETELISTE_TTL). Rueckgabe: Anzahl.
+
+    IN DREI SCHRITTEN, weil "seit wann verwaist" nirgends steht: die Geraete
+    verschwinden auf vier Wegen (Janitor, Verdraengung, Abmeldung, "Alles
+    loeschen"), und jeder muesste es sonst vermerken. Auf die Stunde genau
+    reicht.
+    """
+    jetzt = time.time()
+    ohne = "user_id NOT IN (SELECT user_id FROM identities)"
+    with schreibsperre, db:
+        db.execute(f"UPDATE geraetelisten SET verwaist_seit=NULL"
+                   f" WHERE verwaist_seit IS NOT NULL AND NOT ({ohne})")
+        db.execute(f"UPDATE geraetelisten SET verwaist_seit=?"
+                   f" WHERE verwaist_seit IS NULL AND {ohne}", (jetzt,))
+        return db.execute(
+            "DELETE FROM geraetelisten WHERE verwaist_seit IS NOT NULL AND"
+            " (verwaist_seit < ? OR (angemeldet = 0 AND geaendert < ?))",
+            (jetzt - GERAETELISTE_TTL, jetzt - NIE_VERBUNDEN_TTL)).rowcount
+
+
 def raeume_beitritte_auf() -> int:
     with schreibsperre, db:
         return db.execute("DELETE FROM beitritte WHERE ts < ?",
@@ -2837,6 +2970,7 @@ async def lifespan(app: FastAPI):
     vergessen = raeume_vergessene_geraete()
     if vergessen:
         print(f"[i] {vergessen} vergessene Geraete entfernt")
+    raeume_verwaiste_listen()
     # Ohne diese Zeile stuende der Zaehler nach einem Neustart auf 0 und
     # KYBER_OTK_MAX_GESAMT waere wirkungslos, bis die erste Stunde um ist.
     kyber_zeilen_neu_zaehlen()
@@ -2854,6 +2988,8 @@ async def lifespan(app: FastAPI):
                 vergessen = raeume_vergessene_geraete()
                 if vergessen:
                     print(f"[i] {vergessen} vergessene Geraete entfernt")
+                # NACH den Geraeten: erst dann steht fest, wer keines mehr hat.
+                raeume_verwaiste_listen()
                 kyber_zeilen_neu_zaehlen()
                 wal_leeren()
             except sqlite3.Error as exc:
@@ -2882,7 +3018,18 @@ async def lifespan(app: FastAPI):
             db.close()
 
 
-app = FastAPI(title="BitDM Relay", version="1.0", lifespan=lifespan)
+# Ohne die Selbstauskunft von FastAPI (/docs, /redoc, /openapi.json), wie beim
+# Zwischenlager. Hinter nginx kam sie nie hinaus; wer den Relay ohne nginx
+# betreibt, zeigte sie jedem.
+app = FastAPI(title="BitDM Relay", version="1.0", lifespan=lifespan,
+              docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.exception_handler(Absage)
+async def _absage_als_json(request: Request, exc: Absage) -> JSONResponse:
+    return JSONResponse(exc.rumpf(), status_code=exc.status_code,
+                        headers=exc.headers)
+
 
 # ZWEISTUFIG: Adresse -> Geraet -> Verbindung.
 #
@@ -3030,8 +3177,7 @@ def health():
 @app.post("/register/challenge")
 def register_challenge(req: ChallengeRequest, request: Request):
     """Schritt 1 des Besitznachweises: Server gibt ein Einmal-Nonce aus."""
-    if not herkunft_ok(request, "chal"):
-        raise HTTPException(429, "zu viele Anfragen")
+    bremse_herkunft(request, "chal")
     try:
         decode_id(req.user_id)
     except ValueError as exc:
@@ -3040,11 +3186,13 @@ def register_challenge(req: ChallengeRequest, request: Request):
     # ein Relay am Speicherdach (SPEICHER_MAX). Ein Client soll es spaeter
     # noch einmal versuchen, nicht an sich selbst zweifeln.
     if not speicher_hat_platz():
-        raise HTTPException(503, "Relay ueberlastet, bitte spaeter erneut")
+        raise Absage(503, "Relay ueberlastet, bitte spaeter erneut",
+                     Absage.UEBERLASTET, int(AUFRAEUM_TAKT))
     try:
         nonce = issue_nonce(req.user_id, req.device_id, nonce_herkunft(request))
     except Ueberlastet as exc:
-        raise HTTPException(503, "Relay ueberlastet, bitte spaeter erneut") from exc
+        raise Absage(503, "Relay ueberlastet, bitte spaeter erneut",
+                     Absage.UEBERLASTET, int(AUFRAEUM_TAKT)) from exc
     # Dieselbe Ankuendigung wie in der WS-Challenge, siehe
     # ANMELDUNG_WS_PRAEFIX. Apps bis 2.0.0 lesen nur `nonce`.
     namen = relay_namen()
@@ -3200,8 +3348,7 @@ def register(req: RegisterRequest, request: Request):
     kannte, das fremde Bundle ueberschreiben — Sessions brachen, der
     Prekey-Pool war weg.
     """
-    if not herkunft_ok(request, "reg", cost=5):
-        raise HTTPException(429, "zu viele Anfragen")
+    bremse_herkunft(request, "reg", cost=5)
 
     bundle = req.bundle
     try:
@@ -3291,7 +3438,7 @@ def register(req: RegisterRequest, request: Request):
     # Adresse gesperrt ist. Das Nonce ist verbraucht, wie nach jeder anderen
     # Absage hier auch; eine Marke fuer eine neue Adresse kostet es nicht.
     if gesperrt(bundle.user_id):
-        raise HTTPException(SPERRE_HTTP, SPERRE_GRUND)
+        raise Absage(SPERRE_HTTP, SPERRE_GRUND, Absage.GESPERRT)
 
     # Jetzt, mit nachgewiesenem Besitz, die Kyber-Signaturen. Scheitert eine,
     # ist das Nonce schon verbraucht; der Client holt fuer den naechsten
@@ -3381,12 +3528,14 @@ def register(req: RegisterRequest, request: Request):
             wie_viele = db.execute(
                 "SELECT COUNT(DISTINCT user_id) FROM identities").fetchone()[0]
             if wie_viele >= IDENTITAETEN_MAX:
-                # 507, nicht 429: das ist keine Bremse, die nach einer Weile
-                # nachgibt, sondern eine volle Ablage. Der Unterschied gehoert
-                # in die Antwort, sonst versucht es der Client fuer immer.
+                # Nicht 429: das ist keine Bremse, die nach einer Weile
+                # nachgibt, sondern eine volle Ablage. Der Unterschied steht im
+                # Code. Und seit 22.12.2026 auch nicht mehr 507: jede App bis
+                # 2.2.0 zeigt darauf "zu viele Geraete" und schickt den Nutzer
+                # nach Geraeten suchen, die es nicht gibt.
                 _melde_das_dach(wie_viele)
-                raise HTTPException(507, "Dieser Relay nimmt keine neuen "
-                                         "Adressen mehr auf")
+                raise Absage(503, "Dieser Relay nimmt keine neuen "
+                                  "Adressen mehr auf", Absage.RELAY_VOLL)
             # DIE MARKE FUER EINE NEUE ADRESSE (SV-3, NEUE_ADRESSEN_JE_TAG)
             # erst hier, als letzte Pruefung vor dem INSERT. Jede Absage
             # davor - Besitznachweis, Kyber, Geraeteliste, Adressdach -
@@ -3402,8 +3551,10 @@ def register(req: RegisterRequest, request: Request):
             # _take selbst haelt _speichersperre. Kein await dazwischen: der
             # Endpunkt ist synchron und laeuft im Threadpool.
             if not neue_adresse_ok(request):
-                raise HTTPException(429, "zu viele neue Adressen von hier, "
-                                         "bitte spaeter erneut")
+                raise Absage(429, "zu viele neue Adressen von hier, "
+                                  "bitte spaeter erneut", Absage.NEUE_ADRESSEN,
+                             max(_wartezeit(*eimer) for eimer
+                                 in _eimer_neuer_adressen(request)))
             marke_genommen = True
             if wie_viele + 1 >= DACH_WARNUNG_AB * IDENTITAETEN_MAX:
                 _melde_das_dach(wie_viele + 1)
@@ -3426,8 +3577,9 @@ def register(req: RegisterRequest, request: Request):
                 # gegenseitig hinaus (die App erneuert auf `prekeys_low`), und
                 # aus dem Dauerpendeln wuerde Nachrichtenverlust. Eine
                 # ehrliche Absage ist besser.
-                raise HTTPException(
-                    507, f"Diese Adresse hat schon {GERAETE_MAX} Geraete")
+                raise Absage(
+                    507, f"Diese Adresse hat schon {GERAETE_MAX} Geraete",
+                    Absage.GERAETE_VOLL)
             with db:
                 kyber_weg = loesche_geraet(bundle.user_id, totes[0])
             kyber_zeilen_aendern(-kyber_weg)
@@ -3500,6 +3652,9 @@ def register(req: RegisterRequest, request: Request):
                 # in der Antwort.
                 platz = max(0, KYBER_OTK_MAX_GESAMT - (_kyber_zeilen - kyber_alt))
                 kyber_neu = kyber_neu[:platz]
+                # Ab jetzt gilt die lange Frist (GERAETELISTE_TTL).
+                db.execute("UPDATE geraetelisten SET angemeldet=1"
+                           " WHERE user_id=? AND angemeldet=0", (bundle.user_id,))
                 db.executemany(
                     "INSERT INTO one_time_kyber_prekeys (user_id, device_id,"
                     " key_id, public_key, signature) VALUES (?,?,?,?,?)",
@@ -3563,6 +3718,17 @@ def register(req: RegisterRequest, request: Request):
 
 # ------------------------------------------------------------- Prekeys abholen
 
+def kanonische_adresse(adresse: str) -> str:
+    """Eine Adresse aus dem Pfad so, wie sie gespeichert ist. Beim Senden galt
+    jede Schreibweise (Grossbuchstaben, Leerzeichen), hier war nur eine
+    bekannt und jede andere 404. Was keine Adresse ist, bleibt, wie es ist —
+    dafuer gibt es ohnehin keine Zeile."""
+    try:
+        return encode_id(decode_id(adresse))
+    except ValueError:
+        return adresse
+
+
 @app.get("/prekey/{user_id}")
 def get_prekey(user_id: str, request: Request, nur_geraete: bool = False):
     """Buendel fuer den X3DH-Aufbau — EINES JE GERAET dieser Adresse.
@@ -3593,8 +3759,8 @@ def get_prekey(user_id: str, request: Request, nur_geraete: bool = False):
     sie keine Sitzung bauen kann, und eine alte liest ohnehin nur, was sie
     kennt.
     """
-    if not herkunft_ok(request, "pk"):
-        raise HTTPException(429, "zu viele Anfragen")
+    bremse_herkunft(request, "pk")
+    user_id = kanonische_adresse(user_id)
 
     # Der SELECT gehoert in dieselbe Sperre wie das DELETE darunter, damit das
     # ausgelieferte Bundle aus EINEM Zustand stammt: davor konnte er die noch
@@ -3764,9 +3930,8 @@ def hole_geraeteliste(user_id: str, request: Request):
     (wie viele Geraete, welche Kennungen); Namen stehen nur verschluesselt
     darin.
     """
-    if not herkunft_ok(request, "pk"):
-        raise HTTPException(429, "zu viele Anfragen")
-    antwort = geraeteliste_als_json(user_id)
+    bremse_herkunft(request, "pk")
+    antwort = geraeteliste_als_json(kanonische_adresse(user_id))
     if antwort is None:
         raise HTTPException(404, "keine Geraeteliste")
     return antwort
@@ -3806,8 +3971,7 @@ async def setze_geraeteliste(req: GeraetelisteRequest, request: Request):
     # Erstanmeldung - bei vielen neuen Nutzern hinter einer Adresse (NAT, Tor)
     # griff die Bremse dann doppelt so frueh. Zwei Signaturpruefungen in C
     # sind billig; die Bremse hier haelt nur Fluten ab.
-    if not herkunft_ok(request, "liste", cost=2):
-        raise HTTPException(429, "zu viele Anfragen")
+    bremse_herkunft(request, "liste", cost=2)
     neu = lies_liste(req.liste, req.sig_identitaet, req.sig_geraet)
     uid = neu.adresse
     nachricht = LISTE_PRAEFIX + neu.roh.encode("ascii")
@@ -3897,8 +4061,7 @@ async def beantrage_beitritt(req: BeitrittRequest, request: Request):
     Mitglied sie bestaetigt — indem es eine neue Fassung der Liste
     veroeffentlicht — oder bis BEITRITT_TTL um ist.
     """
-    if not herkunft_ok(request, "beitritt", cost=5):
-        raise HTTPException(429, "zu viele Anfragen")
+    bremse_herkunft(request, "beitritt", cost=5)
     a = lies_beitritt(req.anfrage, req.sig_identitaet, req.sig_geraet)
     with schreibsperre:
         liste = gespeicherte_liste(a.adresse)
@@ -3930,12 +4093,11 @@ async def beantrage_beitritt(req: BeitrittRequest, request: Request):
 def hole_beitritte(user_id: str, request: Request):
     """Offene Beitrittsanfragen. Oeffentlich: sie enthalten nichts Geheimes,
     und jedes Mitglied prueft die Signaturen ohnehin selbst."""
-    if not herkunft_ok(request, "pk"):
-        raise HTTPException(429, "zu viele Anfragen")
+    bremse_herkunft(request, "pk")
     zeilen = db.execute(
         "SELECT anfrage, sig_identitaet, sig_geraet FROM beitritte"
         " WHERE user_id=? AND ts >= ? ORDER BY ts",
-        (user_id, time.time() - BEITRITT_TTL)).fetchall()
+        (kanonische_adresse(user_id), time.time() - BEITRITT_TTL)).fetchall()
     return {"beitritte": [{"anfrage": a, "sig_identitaet": b64e(i),
                            "sig_geraet": b64e(g)} for a, i, g in zeilen]}
 
@@ -4438,6 +4600,18 @@ async def stelle_nach(ws: WebSocket, user_id: str, device_id: int,
                 [(i, user_id, device_id) for i in zugestellt])
 
 
+# Was eine Verbindung wirft, die der Client gerade beendet hat: je nachdem, ob
+# Starlette es beim Lesen, beim Schreiben oder danach bemerkt.
+ABGERISSEN = (WebSocketDisconnect, RuntimeError, OSError)
+
+
+def ws_voll(user_id: str, device_id: int) -> bool:
+    """Ob fuer eine NEUE angemeldete Verbindung kein Platz mehr ist (WS_MAX)."""
+    if device_id in connections.get(user_id, {}):
+        return False
+    return sum(len(g) for g in connections.values()) >= WS_MAX
+
+
 async def _vorraum(ws: WebSocket):
     """Annehmen, Challenge, Signatur pruefen.
 
@@ -4555,13 +4729,21 @@ async def _vorraum(ws: WebSocket):
     # in register(). Vor der Signatur waere /ws?user_id=<adresse> eine
     # Auskunft fuer jeden, ob diese Adresse gesperrt ist.
     #
-    # Ein auth_result, weil der Client genau darauf wartet; `reason` lesen
-    # die Apps bis heute nicht, sie sehen "Anmeldung abgelehnt". Den
-    # Unterschied zu 4403 traegt der Schlusscode (WS_GESPERRT).
+    # Ein auth_result, weil der Client genau darauf wartet. Apps bis 2.2.0
+    # lesen daraus nur `ok` und sehen "Anmeldung abgelehnt"; neuere lesen
+    # `code` und sagen, woran es liegt.
     if gesperrt(user_id):
         await ws.send_json({"type": "auth_result", "ok": False,
-                            "reason": SPERRE_GRUND})
+                            "reason": SPERRE_GRUND, "code": Absage.GESPERRT})
         await ws.close(code=WS_GESPERRT)
+        return None
+    if ws_voll(user_id, device_id):
+        # Gestreut, sonst kaemen alle Abgewiesenen im selben Augenblick wieder.
+        await ws.send_json({"type": "auth_result", "ok": False,
+                            "reason": "Relay ausgelastet",
+                            "code": Absage.UEBERLASTET,
+                            "retry_after": random.randint(30, 90)})
+        await ws.close(code=1013)
         return None
     return user_id, device_id, reply, geraeteschluessel
 
@@ -4582,6 +4764,11 @@ async def ws_endpoint(ws: WebSocket):
     _ws_im_vorraum += 1
     try:
         angemeldet = await _vorraum(ws)
+    except ABGERISSEN:
+        # Weg, bevor er angemeldet war. Alltag (Tunnel, Aufzug, App
+        # geschlossen) und kein Fehler: bis 22.12.2026 schrieb jeder solche
+        # Abbruch 6 KB Traceback ins Journal.
+        return
     finally:
         _ws_im_vorraum -= 1
     if angemeldet is None:
@@ -4622,7 +4809,10 @@ async def ws_endpoint(ws: WebSocket):
                "fluechtig": True}
     if NEUESTE_FASSUNG:
         antwort["neueste"] = NEUESTE_FASSUNG
-    await ws.send_json(antwort)
+    try:
+        await ws.send_json(antwort)
+    except ABGERISSEN:
+        return
 
     # Eine aktive Verbindung je (Adresse, GERAET): eine neue verdraengt nur die
     # alte DESSELBEN Geraets. Frueher verdraengte sie jede Verbindung der
@@ -4739,7 +4929,8 @@ async def ws_endpoint(ws: WebSocket):
             # wird vorher (Rahmenbudget), damit auch das nicht frei ist.
             if gesperrt(user_id):
                 try:
-                    await ws.send_json({"type": "error", "reason": SPERRE_GRUND})
+                    await ws.send_json({"type": "error", "reason": SPERRE_GRUND,
+                                        "code": Absage.GESPERRT})
                     await ws.close(code=WS_GESPERRT)
                 except Exception:
                     pass
@@ -4771,6 +4962,32 @@ async def ws_endpoint(ws: WebSocket):
                 if nimm_nachweis(data.get("ids"), user_id, device_id):
                     budget.erstatte()
                 continue
+
+            # ── Dieses Geraet geht fuer immer ("Alles loeschen") ──────────
+            #
+            # Ohne das bliebe es 30 Tage stehen (GERAET_TTL): Kontakte
+            # schickten weiter dorthin und saehen "gesendet", obwohl niemand
+            # mehr da ist, und der Relay hielte Post, Schluessel und den
+            # Anstoss-Endpunkt eines Geraets, das der Nutzer geloescht hat.
+            #
+            # UEBER DIESE VERBINDUNG, aus demselben Grund wie der Endpunkt
+            # darunter: wem Adresse und Geraet gehoeren, ist hier schon
+            # nachgewiesen. Ein Relay von vor dem 22.12.2026 uebergeht den
+            # Rahmen (unbekannte Art), dann bleibt es bei GERAET_TTL.
+            #
+            # Die GERAETELISTE bleibt: sie ist signiert, und aendern kann sie
+            # nur ein Geraet mit einer neuen Fassung. Siehe GERAETELISTE_TTL.
+            if data.get("type") == "abmelden":
+                with schreibsperre:
+                    with db:
+                        kyber_weg = loesche_geraet(user_id, device_id)
+                    kyber_zeilen_aendern(-kyber_weg)
+                try:
+                    await ws.send_json({"type": "abmelden_ok"})
+                    await ws.close(code=1000)
+                except Exception:
+                    pass
+                break
 
             # ── Anstoss-Endpunkt eintragen oder loeschen ──────────────────
             #
