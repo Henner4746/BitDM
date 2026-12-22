@@ -1026,6 +1026,10 @@ class AppPreferences {
   final int ruheVon;
   final int ruheBis;
 
+  /// Die Erlaubnis fuer Hinweise: 0 noch nicht gefragt, 1 gefragt, 2 der
+  /// Hinweis "Hinweise sind aus" ist in der Liste weggeklickt.
+  final int hinweisStand;
+
   /// Ob [lokal] in die Ruhezeit faellt. Ein Fenster ueber Mitternacht
   /// (22:00 bis 07:00) ist der Normalfall, nicht die Ausnahme.
   bool inRuhezeit(DateTime lokal) {
@@ -1076,6 +1080,7 @@ class AppPreferences {
     this.ruheAn = false,
     this.ruheVon = 22 * 60,
     this.ruheBis = 7 * 60,
+    this.hinweisStand = 0,
     this.readReceipts = true,
     this.messageLifetime,
     this.blockScreenshots = true,
@@ -1105,6 +1110,7 @@ class AppPreferences {
     bool? ruheAn,
     int? ruheVon,
     int? ruheBis,
+    int? hinweisStand,
     bool? readReceipts,
     Duration? messageLifetime,
     bool loescheLebensdauer = false,
@@ -1135,6 +1141,7 @@ class AppPreferences {
         ruheAn: ruheAn ?? this.ruheAn,
         ruheVon: ruheVon ?? this.ruheVon,
         ruheBis: ruheBis ?? this.ruheBis,
+        hinweisStand: hinweisStand ?? this.hinweisStand,
         readReceipts: readReceipts ?? this.readReceipts,
         messageLifetime:
             loescheLebensdauer ? null : (messageLifetime ?? this.messageLifetime),

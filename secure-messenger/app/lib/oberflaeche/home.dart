@@ -106,6 +106,7 @@ part 'home/navigation.dart';
 part 'home/blockieren.dart';
 part 'home/einladungslink.dart';
 part 'home/teilen.dart';
+part 'home/hinweis_erlaubnis.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key, required this.state, this.einladungen});
@@ -290,6 +291,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Die ID, die zuletzt aus einem Link ins Feld kam — fuer den Hinweis
   /// darunter. Faellt weg, sobald im Feld etwas anderes steht.
   String? _einladungsId;
+
+  // ── Felder von home/hinweis_erlaubnis.dart und home/meldung_ziel.dart
+
+  /// Ob BitDM melden darf. Null: unbekannt, dann sagt die Oberflaeche nichts.
+  bool? _hinweiseAn;
+  bool _hinweisFrageOffen = false;
+
+  /// "Einschalten" fuehrte nirgends hin; dann steht der Weg als Text da.
+  bool _hinweisWegFehlt = false;
 
   // ── Felder von home/teilen.dart
 
@@ -494,6 +504,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       // Wer schon eine Identitaet hat, sieht das Onboarding nicht wieder.
       setState(() => screen = st.hatIdentitaet ? 'chats' : 'onboard');
       _erinnereAnWoerter();
+      unawaited(_leseHinweise());
     });
   }
 
@@ -632,6 +643,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         // Falls die Meldung "neu" des Kanals verloren ging (Dart war noch
         // nicht so weit): beim Zurueckkommen noch einmal nachsehen.
         unawaited(_teilen.pruefe());
+        unawaited(_leseHinweise());
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:

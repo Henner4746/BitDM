@@ -207,6 +207,8 @@ extension _Identitaet on _HomeState {
     if (_nurAufAndroid) {
       final ok = await FremdeApp.teile(text, titel: t('freund_einladen.knopf'));
       if (!ok && mounted) _hinweis(t('shareFailed'));
+      // Liegt unter dem Teilen-Dialog und steht da, wenn man zurueckkommt.
+      if (ok) await _frageHinweise('Einladung');
       return;
     }
     try {
@@ -216,6 +218,7 @@ extension _Identitaet on _HomeState {
       return;
     }
     _hinweis(t('freund_einladen.kopiert'));
+    await _frageHinweise('Einladung');
   }
 
   /// "Per E-Mail": oeffnet einen Entwurf im Mailprogramm, nur mit Betreff und

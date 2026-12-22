@@ -160,6 +160,11 @@ extension _Einstellungen on _HomeState {
               ])),
         ],
 
+        if (_hinweiseAn == false) ...[
+          const SizedBox(height: 22),
+          _hinweiseAus(wegklickbar: false),
+        ],
+
         // NICHT IM BROWSER: ein geschlossener Tab empfaengt nichts, und der
         // Weckdienst (UnifiedPush) wie der Vordergrunddienst sind Android.
         // Solange der Tab offen ist, bleibt die Verbindung ohnehin stehen.
