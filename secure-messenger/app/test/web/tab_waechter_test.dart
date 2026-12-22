@@ -88,6 +88,7 @@ class _Tab {
       neuLaden: () => neuGeladen++,
       sichtbar: () => sichtbar,
       liesNurDort: () => nurDort,
+      ebenAbgegeben: () => abgegeben,
     );
   }
   late final _Platz platz;
@@ -96,6 +97,7 @@ class _Tab {
   var neuGeladen = 0;
   var sichtbar = true;
   var nurDort = false;
+  var abgegeben = false;
 }
 
 const _id = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -153,6 +155,32 @@ void main() {
       expect(eins.waechter.arbeitet, isFalse);
       expect(eins.neuGeladen, 1);
       expect(zwei.neuGeladen, 0);
+      schluss();
+    });
+
+    testWidgets('DIE NEU GELADENE SEITE nimmt dem anderen den Platz nicht wieder weg',
+        (tester) async {
+      zweiTabs();
+      await eins.waechter.starte();
+      await zwei.waechter.starte();
+      // Der erste hat abgegeben und ist schon wieder da, bevor der zweite
+      // nachgesehen hat.
+      eins.waechter.beiAbgabe = () async {};
+      unawaited(zwei.waechter.hierBenutzen());
+      await tester.idle();
+      expect(browser.besitzer, isNull, reason: 'abgegeben, und noch nicht genommen');
+      final neu = _Tab(browser)..abgegeben = true;
+      expect(await neu.waechter.starte(), isFalse);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(zwei.waechter.arbeitet, isTrue, reason: 'er stuende 15 Sekunden da');
+      expect(neu.waechter.arbeitet, isFalse);
+
+      // Ist der andere wieder weg, springt sie ein wie jeder andere Tab.
+      zwei.platz.gibFrei();
+      await tester.pump(const Duration(seconds: 2));
+      expect(neu.waechter.arbeitet, isTrue);
+      neu.waechter.dispose();
       schluss();
     });
 

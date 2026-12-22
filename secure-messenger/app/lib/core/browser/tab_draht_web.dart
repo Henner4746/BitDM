@@ -17,6 +17,28 @@ import 'tab_waechter.dart';
 
 const String _platzName = 'bitdm-tab';
 const String _postSchluessel = 'bitdm-tab-post';
+const String _abgabeSchluessel = 'bitdm-tab-abgegeben';
+
+/// Der Zettel fuer die neu geladene Seite. sessionStorage gilt nur in diesem
+/// Tab und uebersteht das Neuladen; darin steht nichts als eine Eins.
+void _merkeAbgabe() {
+  try {
+    web.window.sessionStorage.setItem(_abgabeSchluessel, '1');
+  } catch (_) {
+    // Gesperrter Speicher: dann wie vorher, nur eben manchmal langsamer.
+  }
+}
+
+/// Liest den Zettel und wirft ihn weg: er gilt fuer genau einen Start.
+bool _nimmAbgabe() {
+  try {
+    final da = web.window.sessionStorage.getItem(_abgabeSchluessel) != null;
+    if (da) web.window.sessionStorage.removeItem(_abgabeSchluessel);
+    return da;
+  } catch (_) {
+    return false;
+  }
+}
 
 TabWaechter browserTabWaechter() {
   // "ZURUECK" KANN DIE SEITE SO WIEDERBRINGEN, WIE SIE WAR (Safari; Chrome tat
@@ -32,7 +54,11 @@ TabWaechter browserTabWaechter() {
   return TabWaechter(
     platz: _platz(),
     funk: _funk(),
-    neuLaden: browserNeuLaden,
+    neuLaden: () {
+      _merkeAbgabe();
+      browserNeuLaden();
+    },
+    ebenAbgegeben: _nimmAbgabe,
     sichtbar: () => web.document.visibilityState == 'visible',
     liesNurDort: browserNurHierGemerkt,
   );

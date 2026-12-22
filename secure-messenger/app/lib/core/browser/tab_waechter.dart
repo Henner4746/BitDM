@@ -55,6 +55,7 @@ class TabWaechter extends ChangeNotifier {
     required this.neuLaden,
     this.sichtbar = _immer,
     this.liesNurDort = _nie,
+    this.ebenAbgegeben = _nie,
     this.uebergabeFrist = const Duration(seconds: 4),
     this.raeumFrist = const Duration(seconds: 15),
     this.takt = const Duration(milliseconds: 200),
@@ -76,6 +77,9 @@ class TabWaechter extends ChangeNotifier {
   /// Ob es die Identitaet NUR im Arbeitsspeicher des arbeitenden Tabs gibt
   /// (kein App-Passwort). Dann kostet das Uebernehmen die Identitaet.
   final bool Function() liesNurDort;
+
+  /// Ob diese Seite nur neu geladen wurde, weil sie gerade abgegeben hat.
+  final bool Function() ebenAbgegeben;
 
   /// So lange darf der andere Tab schweigen, bevor der Platz mit Gewalt
   /// genommen wird. Schweigen heisst: er ist eingefroren (iPhone, Akku sparen)
@@ -142,7 +146,12 @@ class TabWaechter extends ChangeNotifier {
   Future<bool> starte() async {
     funk.horche(_nimmNachricht);
     platz.beiVerlust = _verdraengt;
-    if (await _versuche()) return true;
+    // WER GERADE ABGEGEBEN HAT, GREIFT NICHT GLEICH WIEDER ZU. Sonst war die neu
+    // geladene Seite in jedem dritten Fall schneller als der Tab, der den Platz
+    // haben wollte: der stand dann [raeumFrist] lang vor "Einen Moment …" und
+    // nahm ihn mit Gewalt (gemessen am 22.12.2026: 1 oder 16 Sekunden). Kommt
+    // der andere doch nicht, faengt der Takt unten den Platz auf.
+    if (!ebenAbgegeben() && await _versuche()) return true;
     _nurDort = liesNurDort();
     // NACHSEHEN STATT ANSTELLEN. Eine Warteschlange (locks.request ohne
     // ifAvailable) gaebe den Platz auch einem VERDECKTEN Tab: wer den
