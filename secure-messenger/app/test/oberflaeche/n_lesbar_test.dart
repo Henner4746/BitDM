@@ -334,7 +334,12 @@ void main() {
         final letzte = textMit('Nachricht 11').last;
         final uhr = tester.getRect(letzte);
         expect(uhr.bottom, lessThan(tester.getTopLeft(s('eingabezeile')).dy));
-        expect(uhr.top, greaterThanOrEqualTo(0));
+        // Am Verlauf gemessen, nicht am Bild: sonst zaehlte auch, was unter
+        // dem Chatkopf steckt.
+        final verlauf = tester.getRect(find.byType(Verlaufsliste));
+        expect(uhr.top, greaterThanOrEqualTo(verlauf.top),
+            reason: 'Nachricht $uhr, Verlauf $verlauf');
+        expect(uhr.bottom, lessThanOrEqualTo(verlauf.bottom));
       });
     }
   });
