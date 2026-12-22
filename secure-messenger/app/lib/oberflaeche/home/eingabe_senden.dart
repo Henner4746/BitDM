@@ -142,22 +142,23 @@ extension _EingabeSenden on _HomeState {
       );
 }
 
-/// Der Aufnahmepunkt an der Stelle von "Senden".
+/// Ein Knopf, der kurz nach dem Erscheinen noch nichts annimmt.
 ///
-/// NICHT SOFORT ANTIPPBAR. Er erscheint genau dann, wenn eine Nachricht
-/// hinausging und das Feld leer wurde: der zweite Tipp eines Doppeltipps auf
-/// Senden laege dann auf der Aufnahme und schaltete das Mikrofon ein.
-class _AufnahmeKnopf extends StatefulWidget {
-  const _AufnahmeKnopf({required this.p, required this.onTap});
+/// Am Ende der Eingabezeile wechselt derselbe Platz seine Bedeutung, und der
+/// zweite Tipp eines Doppeltipps traefe schon den naechsten Knopf: nach Senden
+/// die Aufnahme, das Mikrofon ginge an; nach der Aufnahme das Senden, eine
+/// Sprachnachricht von einer Zehntelsekunde ginge hinaus.
+class _NichtSofort extends StatefulWidget {
+  const _NichtSofort({super.key, required this.onTap, required this.child});
 
-  final Pal p;
   final VoidCallback onTap;
+  final Widget child;
 
   @override
-  State<_AufnahmeKnopf> createState() => _AufnahmeKnopfState();
+  State<_NichtSofort> createState() => _NichtSofortState();
 }
 
-class _AufnahmeKnopfState extends State<_AufnahmeKnopf>
+class _NichtSofortState extends State<_NichtSofort>
     with SingleTickerProviderStateMixin {
   late final AnimationController _anlauf;
 
@@ -166,9 +167,13 @@ class _AufnahmeKnopfState extends State<_AufnahmeKnopf>
   @override
   void initState() {
     super.initState();
-    _anlauf =
-        AnimationController(vsync: this, duration: const Duration(milliseconds: 350))
-          ..forward();
+    _anlauf = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 350),
+        // Eine Frist, keine Bewegung: mit "Animationen entfernen" liefe sie
+        // sonst zwanzigmal so schnell ab und schuetzte vor nichts.
+        animationBehavior: AnimationBehavior.preserve)
+      ..forward();
   }
 
   @override
@@ -178,30 +183,41 @@ class _AufnahmeKnopfState extends State<_AufnahmeKnopf>
   }
 
   @override
-  Widget build(BuildContext context) {
-    final p = widget.p;
-    return GestureDetector(
-      onTap: () {
-        if (!_anlauf.isAnimating) widget.onTap();
-      },
-      child: Container(
-        key: const ValueKey('mikro-bereit'),
-        width: Masse.eingabeHoehe,
-        height: Masse.eingabeHoehe,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-            color: p.surf2,
-            borderRadius: BorderRadius.circular(Masse.eingabeRund),
-            border: Border.all(color: p.line)),
-        // GEZEICHNET, NICHT GESETZT. Als Textzeichen (●) hing die Groesse an
-        // der Schrift — in Chivo Mono ein Stecknadelkopf neben dem vollen "+"
-        // (Emulatorlauf 25.09.2026).
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () {
+          if (!_anlauf.isAnimating) widget.onTap();
+        },
+        child: widget.child,
+      );
+}
+
+/// Der Aufnahmepunkt an der Stelle von "Senden".
+class _AufnahmeKnopf extends StatelessWidget {
+  const _AufnahmeKnopf({required this.p, required this.onTap});
+
+  final Pal p;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => _NichtSofort(
+        onTap: onTap,
         child: Container(
-            width: 12, height: 12,
-            decoration: BoxDecoration(color: p.muted, shape: BoxShape.circle)),
-      ),
-    );
-  }
+          key: const ValueKey('mikro-bereit'),
+          width: Masse.eingabeHoehe,
+          height: Masse.eingabeHoehe,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+              color: p.surf2,
+              borderRadius: BorderRadius.circular(Masse.eingabeRund),
+              border: Border.all(color: p.line)),
+          // GEZEICHNET, NICHT GESETZT. Als Textzeichen (●) hing die Groesse an
+          // der Schrift — in Chivo Mono ein Stecknadelkopf neben dem vollen "+"
+          // (Emulatorlauf 25.09.2026).
+          child: Container(
+              width: 12, height: 12,
+              decoration: BoxDecoration(color: p.muted, shape: BoxShape.circle)),
+        ),
+      );
 }
 
 /// Ein Pfeil nach rechts, wie ein Papierflieger. Gezeichnet wie der

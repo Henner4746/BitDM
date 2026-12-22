@@ -9,7 +9,12 @@
 //   * was man antippt, ist mindestens 48 Punkte hoch;
 //   * die Einstellungen merken sich die Stelle;
 //   * der Hauptknopf der Startseite ist zu sehen;
-//   * im Browser steht an fremden Dateien gleich, dass es dort nicht geht.
+//   * im Browser steht an Dateien gleich, dass es dort nicht geht.
+//
+// Aus der Gegenpruefung am selben Tag: ein Doppeltipp auf die Aufnahme schickt
+// nichts ab, der Schutz gilt auch mit "Animationen entfernen", ein
+// gescheitertes Anlegen ist zu sehen, auch eigene Dateien vom Handy bieten im
+// Browser kein Holen an, und in den Chat-Infos und Themen bleibt jedes Wort ganz.
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/browser/im_browser.dart';
@@ -19,6 +24,7 @@ import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:bitdm/oberflaeche/verlaufsliste.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -74,6 +80,20 @@ Future<void> tippeReiter(WidgetTester tester, String k) async {
 }
 
 final _seite = find.byType(Scrollable).first;
+
+/// Ob [f] in einer Zeile steht, nichts gekuerzt und kein Wort umbrochen.
+bool einzeilig(WidgetTester tester, Finder f) {
+  final absatz = tester.renderObject<RenderParagraph>(
+      find.descendant(of: f, matching: find.byType(RichText)).first);
+  return !absatz.didExceedMaxLines &&
+      absatz.size.width >= absatz.getMaxIntrinsicWidth(double.infinity) - 0.5;
+}
+
+/// Ein Kern, bei dem das Anlegen scheitert.
+class _StolperKern extends FakeMessengerCore {
+  @override
+  Future<List<String>> createIdentity() async => throw StateError('geht nicht');
+}
 
 Future<void> schreibe(WidgetTester tester, String text) async {
   await tester.enterText(schreibzeile, text);
@@ -223,37 +243,91 @@ void main() {
       await warte(tester, 2400);
     });
 
-    testWidgets('EIN DOPPELTIPP AUF SENDEN SCHALTET NICHT DAS MIKROFON EIN', (tester) async {
+    /// Schreibt mit, was der Sprachkanal gefragt wird.
+    List<String> hoereSprachkanal() {
       final rufe = <String>[];
       const kanal = MethodChannel('bitdm/sprache');
       final bote = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       bote.setMockMethodCallHandler(kanal, (c) async {
         rufe.add(c.method);
-        return c.method == 'rechte' ? 'ja' : true;
+        return switch (c.method) {
+          'rechte' => 'ja',
+          'stoppe' => {'pfad': '/gibt/es/nicht.m4a', 'ms': 180},
+          _ => true,
+        };
       });
       addTearDown(() => bote.setMockMethodCallHandler(kanal, null));
-      await imChat(tester, _klein);
-      await schreibe(tester, 'Hallo');
-      rufe.clear();
-      final stelle = tester.getTopLeft(s('senden-knopf')) + amSendeRand;
-      await tester.tapAt(stelle);
-      for (var i = 0; i < 20 && s('mikro-bereit').evaluate().isEmpty; i++) {
+      return rufe;
+    }
+
+    /// Wartet in kleinen Schritten, bis [f] dasteht.
+    Future<void> bis(WidgetTester tester, Finder f) async {
+      for (var i = 0; i < 20 && f.evaluate().isEmpty; i++) {
         await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
         await tester.pump(const Duration(milliseconds: 5));
       }
-      expect(s('mikro-bereit'), findsOneWidget);
-      await tester.tapAt(stelle);
-      await warte(tester);
-      expect(rufe, isNot(contains('starte')), reason: 'das Mikrofon lief');
-      expect(s('mikro-laeuft'), findsNothing);
+      expect(f, findsOneWidget);
+    }
 
-      // Danach geht es ganz normal.
-      await tester.tapAt(stelle);
-      await warte(tester);
-      expect(s('mikro-laeuft'), findsOneWidget);
-      await tester.tap(s('aufnahme-verwerfen'));
-      await warte(tester, 2400);
-    });
+    for (final ohneBewegung in [false, true]) {
+      final dazu = ohneBewegung ? ', auch ohne Animationen' : '';
+
+      Future<void> stelleEin(WidgetTester tester) async {
+        if (!ohneBewegung) return;
+        // Android: Bedienungshilfen, "Animationen entfernen".
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      }
+
+      testWidgets('EIN DOPPELTIPP AUF SENDEN SCHALTET NICHT DAS MIKROFON EIN$dazu',
+          (tester) async {
+        await stelleEin(tester);
+        final rufe = hoereSprachkanal();
+        await imChat(tester, _klein);
+        await schreibe(tester, 'Hallo');
+        rufe.clear();
+        final stelle = tester.getTopLeft(s('senden-knopf')) + amSendeRand;
+        await tester.tapAt(stelle);
+        await bis(tester, s('mikro-bereit'));
+        // So schnell tippt ein Mensch doppelt.
+        await tester.pump(const Duration(milliseconds: 180));
+        await tester.tapAt(stelle);
+        await warte(tester);
+        expect(rufe, isNot(contains('starte')), reason: 'das Mikrofon lief');
+        expect(s('mikro-laeuft'), findsNothing);
+
+        // Danach geht es ganz normal.
+        await tester.tapAt(stelle);
+        await warte(tester);
+        expect(s('mikro-laeuft'), findsOneWidget);
+        await tester.tap(s('aufnahme-verwerfen'));
+        await warte(tester, 2400);
+      });
+
+      testWidgets('EIN DOPPELTIPP AUF DIE AUFNAHME SCHICKT NICHTS AB$dazu', (tester) async {
+        await stelleEin(tester);
+        final rufe = hoereSprachkanal();
+        await imChat(tester, _klein);
+        await tester.pump(const Duration(milliseconds: 400));
+        rufe.clear();
+        final stelle = tester.getTopLeft(s('mikro-bereit')) + amSendeRand;
+        await tester.tapAt(stelle);
+        await bis(tester, s('mikro-laeuft'));
+        await tester.pump(const Duration(milliseconds: 180));
+        await tester.tapAt(stelle);
+        await warte(tester);
+        expect(rufe, contains('starte'));
+        expect(rufe, isNot(contains('stoppe')), reason: 'die Aufnahme ging sofort hinaus');
+        expect(s('mikro-laeuft'), findsOneWidget, reason: 'die Aufnahme laeuft weiter');
+
+        // Danach schickt derselbe Platz sie ab.
+        await tester.tapAt(stelle);
+        await warte(tester);
+        expect(rufe, contains('stoppe'));
+        await warte(tester, 2400);
+      });
+    }
 
     testWidgets('ohne Sprachkanal steht immer Senden da, vorgelesen mit Namen', (tester) async {
       final halt = tester.ensureSemantics();
@@ -438,6 +512,32 @@ void main() {
     }
   });
 
+  // ═════════════════════════════════════════ Chat-Infos und Themen
+
+  group('KEIN WORT BRICHT IN DER MITTE', () {
+    for (final (groesse, schrift) in const [(_klein, 1.0), (_klein, 2.0), (_mittel, 2.0)]) {
+      testWidgets('Chat-Infos ${groesse.width.toInt()} x$schrift', (tester) async {
+        await starteApp(tester, groesse: groesse, sprache: 'de', systemSchrift: schrift);
+        await oeffneDemoChat(tester);
+        await tester.tap(find.text('i'));
+        await warte(tester, 800);
+        expect(tester.takeException(), isNull, reason: 'das Blatt laeuft ueber');
+        expect(einzeilig(tester, find.text(txt('de', 'protocol'))), isTrue);
+        expect(einzeilig(tester, knopf('de', 'encryption')), isTrue);
+      });
+
+      testWidgets('die Namen der Themen ${groesse.width.toInt()} x$schrift', (tester) async {
+        await starteApp(tester, groesse: groesse, sprache: 'de', systemSchrift: schrift);
+        await tippeReiter(tester, 'navSet');
+        for (final id in ['material', 'materialHell']) {
+          await rolleBis(tester, s('thema-$id'), _seite);
+          expect(einzeilig(tester, s('thema-$id')), isTrue, reason: id);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
   // ═══════════════════════════════════════════ Knopfpaare, Tippflaechen
 
   group('KNOEPFE', () {
@@ -587,20 +687,59 @@ void main() {
     }
   });
 
+  group('STARTSEITE: SCHEITERT DAS ANLEGEN, SIEHT MAN ES', () {
+    for (final (groesse, schrift) in const [
+      (_klein, 1.0), (_klein, 1.5), (_klein, 2.0), (_mittel, 1.5), (_mittel, 2.0),
+    ]) {
+      testWidgets('${groesse.width.toInt()} x$schrift', (tester) async {
+        setzeGroesse(tester, groesse);
+        tester.platformDispatcher.textScaleFactorTestValue = schrift;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final st = AppState(_StolperKern())..funk = NahfunkAttrappe();
+        addTearDown(st.dispose);
+        await tester.runAsync(() async {
+          await st.boot();
+          await st.setzeEinstellungen(st.einstellungen.copyWith(sprache: 'de'));
+        });
+        await tester.pumpWidget(BitApp(state: st));
+        await warte(tester);
+        // Auch beim zweiten Versuch.
+        for (var versuch = 0; versuch < 2; versuch++) {
+          await tester.ensureVisible(knopf('de', 'create'));
+          await tester.tap(knopf('de', 'create'));
+          await warte(tester);
+          final meldung = tester.getRect(find.text(txt('de', 'createFailed')));
+          final fuss = s('start-fuss');
+          final unten = fuss.evaluate().isEmpty
+              ? groesse.height
+              : tester.getTopLeft(fuss).dy;
+          expect(meldung.top, greaterThanOrEqualTo(0));
+          expect(meldung.bottom, lessThanOrEqualTo(unten), reason: 'verdeckt');
+          expect(tester.takeException(), isNull);
+        }
+      });
+    }
+  });
+
   // ═══════════════════════════════════════════════ Dateien im Browser
 
-  group('FREMDE DATEIEN', () {
+  group('DATEIEN', () {
     Future<void> kommt(WidgetTester tester, AppState st, AnhangZustand zustand,
-        {bool einmal = false}) async {
+        {bool einmal = false,
+        bool meine = false,
+        String name = 'urlaub.jpg',
+        String? kennung}) async {
       final cid = st.offeneUnterhaltung!;
-      final id = 'd-${zustand.name}-$einmal';
+      final id = kennung ?? 'd-${zustand.name}-$einmal';
+      final von = meine ? st.meineAdresse : cid;
       (st.core as FakeMessengerCore).simuliereAnhang(
           Message(
-              id: id, chatId: cid, senderId: cid, text: 'urlaub.jpg',
-              kind: MessageKind.anhang, isMine: false, timestamp: DateTime.now(),
-              status: MessageStatus.delivered),
+              id: id, chatId: cid, senderId: von, text: name,
+              kind: MessageKind.anhang, isMine: meine, timestamp: DateTime.now(),
+              status: meine ? MessageStatus.sent : MessageStatus.delivered),
           AnhangEintrag(
-              messageId: id, chatId: cid, senderId: cid, name: 'urlaub.jpg',
+              messageId: id, chatId: cid, senderId: von, name: name,
               groesse: 1200000, zustand: zustand, einmal: einmal));
       await tester.runAsync(() => st.unterhaltungOeffnen(cid));
       await warte(tester);
@@ -621,6 +760,37 @@ void main() {
       expect(knopf('de', 'attachGet'), findsNothing);
       expect(knopf('de', 'attachAgain'), findsNothing);
       expect(textMit('0 %'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('IM BROWSER AUCH BEI DEM, WAS MAN AM HANDY VERSCHICKT HAT', (tester) async {
+      imBrowserFuerTests = true;
+      final st = await starteApp(tester, groesse: _mittel, sprache: 'de');
+      await oeffneDemoChat(tester);
+      await kommt(tester, st, AnhangZustand.angekuendigt, meine: true, kennung: 'm1');
+      expect(s('nur-in-der-app-m1'), findsOneWidget);
+      expect(knopf('de', 'attachGet'), findsNothing);
+      // Einmal: was man selbst verschickt hat, sagt weiter nur das.
+      await kommt(tester, st, AnhangZustand.angekuendigt,
+          meine: true, einmal: true, kennung: 'm2');
+      expect(s('nur-in-der-app-m2'), findsNothing);
+      expect(find.text(txt('de', 'onceSent')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('IM BROWSER REDET EINE SPRACHNACHRICHT VOM ANHOEREN', (tester) async {
+      imBrowserFuerTests = true;
+      final st = await starteApp(tester, groesse: _mittel, sprache: 'de');
+      await oeffneDemoChat(tester);
+      const name = 'Sprachnachricht-20261222-101500.m4a';
+      for (final (kennung, einmal, text) in [
+        ('t1', false, 'n_lesbar.anhoerenNurInDerApp'),
+        ('t2', true, 'n_anhang.einmalNurAndroid'),
+      ]) {
+        await kommt(tester, st, AnhangZustand.angekuendigt,
+            name: name, einmal: einmal, kennung: kennung);
+        expect(tester.widget<Text>(s('nur-in-der-app-$kennung')).data, txt('de', text));
+      }
       expect(tester.takeException(), isNull);
     });
 

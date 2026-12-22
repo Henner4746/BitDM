@@ -247,7 +247,8 @@ extension _SprachBlase on _HomeState {
         Semantics(
           button: true,
           label: t('voiceSend'),
-          child: GestureDetector(
+          // Steht genau da, wo eben noch die Aufnahme war.
+          child: _NichtSofort(
             key: const ValueKey('mikro-laeuft'),
             onTap: () => _schickeAufnahme(cid),
             child: _sendeFlaeche(bereit: true),

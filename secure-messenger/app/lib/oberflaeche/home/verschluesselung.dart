@@ -30,19 +30,19 @@ extension _Verschluesselung on _HomeState {
         const SizedBox(height: 11),
         Container(height: 1, color: p.lineSoft),
         const SizedBox(height: 11),
-        h2(t('encryption'), size: 20),
+        FittedBox(fit: BoxFit.scaleDown, child: h2(t('encryption'), size: 20)),
         const SizedBox(height: 11),
         // DER ECHTE STAND SEIT 2.0.0. Hier stand fest 'Double-Ratchet, X25519'
         // — der Stand der Nachbildung bis 1.9.x. Die Webseite nannte laengst
         // PQXDH mit Kyber-1024, und die App wirkte, als stimme sie nicht
         // (Erstnutzer-Bewertung vom 20.12.2026).
-        kvRow(t('protocol'), t('schluessel_pruefung.protokoll')),
+        _wertZeile(t('protocol'), t('schluessel_pruefung.protokoll')),
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(t('schluessel_pruefung.protokollDetail'),
               style: mono(size: 10.5, color: p.dim, height: 1.45)),
         ),
-        kvRow(t('selfDestruct'), fristText(st.fristFuer(chat ?? c1))),
+        _wertZeile(t('selfDestruct'), fristText(st.fristFuer(chat ?? c1))),
         // JE UNTERHALTUNG, wie bei Signal. "Standard" folgt den
         // Einstellungen; alles andere gilt nur hier — und nur fuer das, was
         // man selbst schreibt.
@@ -54,7 +54,7 @@ extension _Verschluesselung on _HomeState {
               v == 'std' ? null : (_fristen[v] ?? Duration.zero)),
         ),
         const SizedBox(height: 8),
-        kvRow(t('readReceipts'), st.einstellungen.readReceipts ? t('on') : t('off')),
+        _wertZeile(t('readReceipts'), st.einstellungen.readReceipts ? t('on') : t('off')),
         const SizedBox(height: 11),
 
         // Die echte Pruefnummer. Hier stand vorher ein erfundener Wert

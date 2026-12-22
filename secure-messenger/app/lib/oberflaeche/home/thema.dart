@@ -221,10 +221,15 @@ extension _Thema on _HomeState {
                   Container(height: 3, width: breite * 0.45,
                       decoration: BoxDecoration(color: th.pal.accLight, borderRadius: BorderRadius.circular(2))),
                   const SizedBox(height: 7),
-                  Text(th.nameIn(lang),
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontFamily: th.monoSchrift, fontSize: 10.5,
-                          fontWeight: FontWeight.w600, color: th.pal.ink)),
+                  // Kleiner statt gekuerzt: bei grosser Schrift hiess "Material
+                  // hell" sonst genauso wie "Material", naemlich "Mat…".
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(th.nameIn(lang),
+                        maxLines: 1,
+                        style: TextStyle(fontFamily: th.monoSchrift, fontSize: 10.5,
+                            fontWeight: FontWeight.w600, color: th.pal.ink)),
+                  ),
                 ]),
               ),
             ),
