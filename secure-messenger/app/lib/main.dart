@@ -17,11 +17,14 @@ import 'core/browser/browser_zugang.dart';
 import 'core/benachrichtigungen.dart';
 import 'core/einladung_eingang.dart';
 import 'core/empfang.dart';
+import 'core/empfangswecker.dart';
 import 'core/push.dart';
 import 'themen.dart';
 import 'oberflaeche/app_thema.dart';
+import 'oberflaeche/buehne.dart';
 import 'oberflaeche/home.dart';
 import 'oberflaeche/lesbar.dart';
+import 'oberflaeche/meldetexte.dart';
 
 export 'oberflaeche/app_thema.dart' show anzeigeThema, bitThema;
 export 'oberflaeche/einbrennschutz.dart';
@@ -173,6 +176,7 @@ Future<void> main(List<String> args) async {
     // Verdecken des Fensters die Verbindung und sah danach nur alle 15
     // Minuten nach. Dort bleibt die Leitung einfach stehen.
     ..empfangsDienst = _aufAndroid ? EmpfangsDienst() : null
+    ..empfangswecker = _aufAndroid ? Empfangswecker() : null
     ..verbindungImHintergrund = !_aufAndroid
     // Die Bluetooth-Strecke. Hier angehaengt und nicht im Konstruktor
     // verlangt, weil sie in Tests fehlt: `flutter test` hat keine
@@ -194,19 +198,34 @@ Future<void> main(List<String> args) async {
     // MissingPluginException ins Protokoll.
     ..funk = _aufAndroid ? (Nahfunk()..horcheAuf()) : null;
 
+  // OHNE BILDSCHIRM GESTARTET: Android hat BitDM geweckt, um nachzusehen (oder
+  // ein Anstoss kam, oder das Handy ist neu gestartet). Siehe
+  // app_state_empfang.dart und BitdmMaschine.kt.
+  final imHintergrund = _aufAndroid && args.contains(hintergrundArgument);
+  if (imHintergrund) await setzeMeldetexteVomMerkzettel(zustand);
+  Benachrichtigungen.instanz.beiAntippen = zustand.nimmAntippen;
+  zustand.empfangswecker
+      ?.horche(blick: zustand.blick, beiEnde: zustand.empfangBeendet);
+
   // Die Rueckrufe des Verteilers MUESSEN bei jedem Start stehen, nicht erst
   // wenn der Nutzer etwas einstellt: ein Anstoss kann kommen, bevor er die App
-  // ueberhaupt angefasst hat.
+  // ueberhaupt angefasst hat — er kann der Grund fuer diesen Start sein.
   zustand.push = PushAnbindung(
     beiEndpunkt: (e) => unawaited(zustand.nimmPushEndpunkt(e)),
     beiAnstoss: () => unawaited(zustand.beiAnstoss()),
-    beiAbmeldung: () => unawaited(zustand.setzeEmpfangsTakt(EmpfangsTakt.aus)),
+    beiAbmeldung: () => unawaited(zustand.pushAbgemeldet()),
+    beiFehlschlag: zustand.pushFehlgeschlagen,
   );
-  if (zustand.empfangsTakt.angestossen) {
-    unawaited(zustand.push!.starte());
-  }
 
-  runApp(BitApp(state: zustand, einladungen: einladungen));
+  // VOR DEN RUECKRUFEN DES VERTEILERS: ab hier weiss der Zustand, dass
+  // niemand hinsieht.
+  if (imHintergrund) unawaited(zustand.starteImHintergrund());
+  if (_aufAndroid) unawaited(zustand.push!.starte());
+
+  final app = BitApp(state: zustand, einladungen: einladungen);
+  runApp(_aufAndroid
+      ? Buehne(state: zustand, offen: !imHintergrund, oberflaeche: (_) => app)
+      : app);
 }
 
 class BitApp extends StatelessWidget {

@@ -25,7 +25,19 @@ Future<WsLeitung> wsOeffnen(Uri uri) async =>
     // Ueber Tor, wenn eingeschaltet (netzweg.dart) — sonst wie immer.
     _IoLeitung(await WebSocket.connect(uri.toString(),
         compression: CompressionOptions.compressionOff,
-        customClient: Netzweg.proxy == null ? null : Netzweg.httpClient()));
+        customClient: Netzweg.proxy == null ? null : Netzweg.httpClient())
+      ..pingInterval = lebenszeichenAlle);
+
+/// Wie oft die Leitung geprueft wird. Bleibt die Antwort einen weiteren
+/// Abstand lang aus, schliesst dart:io sie, und die App verbindet neu.
+///
+/// OHNE DAS MERKT DIE APP NICHT, DASS IHRE LEITUNG TOT IST: war der Rechner im
+/// Ruhezustand oder hat das Handy das Netz gewechselt, kommt kein Abbruch — es
+/// kommt nur nichts mehr. Oben steht dann weiter "Verbunden", und Nachrichten
+/// treffen erst nach dem naechsten Neustart ein. Der Relay prueft seinerseits
+/// alle 20 Sekunden, hat eine tote Leitung also laengst zugemacht; nur
+/// erfaehrt es die App nicht.
+const Duration lebenszeichenAlle = Duration(seconds: 90);
 
 class _IoLeitung implements WsLeitung {
   _IoLeitung(this._ws);

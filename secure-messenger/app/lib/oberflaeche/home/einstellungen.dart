@@ -212,7 +212,11 @@ extension _Einstellungen on _HomeState {
             // Identitaetsschluessel, und der liegt hinter der Sperre.
             if (st.empfangsTakt.an && !st.empfangMoeglich) ...[
               const SizedBox(height: 10),
-              _hinweisKasten(t('bgConflict'), warnend: false),
+              _hinweisKasten(
+                  st.empfangsTakt.angestossen
+                      ? '${t('bgConflict')} ${t('n_meldungen.anstossGesperrt')}'
+                      : t('bgConflict'),
+                  warnend: false),
             ]
             // Und die mildere Form davon: bei 1 oder 5 Minuten empfaengt die
             // App nur, bis die Frist um ist — sie verlaengert sich dafuer
@@ -220,6 +224,18 @@ extension _Einstellungen on _HomeState {
             else if (st.empfangEndetMitFrist) ...[
               const SizedBox(height: 10),
               _hinweisKasten(t('bgUntilLock'), warnend: false),
+            ],
+
+            // WAS GERADE NICHT GEHT, obwohl es eingestellt ist. Eine Wahl, die
+            // still nicht gilt, ist schlimmer als keine.
+            if (st.empfangsHindernis != null || (st.pushGestoert && st.empfangsTakt.angestossen)) ...[
+              const SizedBox(height: 10),
+              KeyedSubtree(
+                key: const ValueKey('empfang-hindernis'),
+                child: _hinweisKasten(t(st.empfangsHindernis != null
+                    ? 'n_meldungen.hindernis'
+                    : 'n_meldungen.pushGestoert')),
+              ),
             ],
 
             // AKKU-OPTIMIERUNG DER HERSTELLER (nur Android): Xiaomi, Samsung

@@ -72,6 +72,11 @@ class EinladungsKanal : MethodChannel.MethodCallHandler {
         kanal = MethodChannel(bote, KANAL).also { it.setMethodCallHandler(this) }
     }
 
+    /** Die Activity geht. Der Kanal selbst gehoert dann der naechsten. */
+    fun loese() {
+        kanal = null
+    }
+
     /** Nimmt einen Intent an, beim Start und bei jedem neuen. */
     fun nimm(absicht: Intent?) {
         val link = linkAus(absicht) ?: return

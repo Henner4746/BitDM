@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Das Symbol in der Statusleiste.
+
+     EINFARBIG UND MIT DURCHSICHTIGEM GRUND: Android nimmt davon nur die
+     Deckkraft. Das bunte App-Symbol (@mipmap/ic_launcher) ist ueberall
+     deckend und wurde dort zu einem weissen Quadrat.
+
+     Eine Sprechblase aus Kaestchen, wie die Pixel im Zeichen von BitDM. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M4,3H20V5H22V16H20V18H11V20H9V22H6V18H4V16H2V5H4Z M6,9V12H9V9Z M10.5,9V12H13.5V9Z M15,9V12H18V9Z"/>
+</vector>

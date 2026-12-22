@@ -121,6 +121,7 @@ void main() {
   group('dieselben Regeln wie auf dem Telefon', () {
     final alle = <String, NotificationDetails>{
       'Nachricht': Benachrichtigungen.nachrichtDetails,
+      'Hinweis': Benachrichtigungen.hinweisDetails,
       'Warnung': Benachrichtigungen.warnungDetails,
       'Update': Benachrichtigungen.updateDetails,
     };
@@ -131,8 +132,13 @@ void main() {
         expect(d.linux, isNotNull, reason: '$art ohne Linux-Angaben');
         expect(d.windows, isNotNull, reason: '$art ohne Windows-Angaben');
 
-        // Android: auf dem Sperrbildschirm unsichtbar, ohne Uhrzeit — wie bisher.
-        expect(d.android!.visibility, NotificationVisibility.secret);
+        // Android: Nachricht und Hinweis stehen auch auf dem Sperrbildschirm
+        // (der Text ist neutral), Warnung und Update nicht. Alle ohne Uhrzeit.
+        expect(
+            d.android!.visibility,
+            art == 'Nachricht' || art == 'Hinweis'
+                ? NotificationVisibility.public
+                : NotificationVisibility.secret);
         expect(d.android!.showWhen, isFalse);
 
         // Linux: kein Bild, kein Symbol, keine Knoepfe.

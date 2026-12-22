@@ -71,6 +71,7 @@ import 'chat_gesten.dart';
 import 'einbrennschutz.dart';
 import 'home/ios_hinweis.dart';
 import 'lesbar.dart';
+import 'meldetexte.dart';
 
 part 'home/bedienbar.dart';
 part 'home/rahmen.dart';
@@ -607,16 +608,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   /// Reicht die uebersetzten Texte fuer Benachrichtigungen durch. Der Kern
   /// kennt die Sprache nicht und soll sie auch nicht kennen.
-  void _setzeMeldetexte() {
-    st.fernWarnText = t('wipeNotify');
-    st.updateMeldeText = (v) => t('updateNotif').replaceFirst('{neu}', v);
-    st.einNeuText = t('notifOne');
-    st.empfangTitelText = t('bgNotifTitle');
-    st.empfangLaeuftText = t('bgNotifText');
-    // MIT der Zahl — hier stand '' als Ersatz, und die Meldung hiess
-    // " new messages".
-    st.mehrereNeuText = (n) => t('notifMany').replaceFirst('{n}', '$n');
-  }
+  void _setzeMeldetexte() => setzeMeldetexte(st, lang);
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState zustand) {
