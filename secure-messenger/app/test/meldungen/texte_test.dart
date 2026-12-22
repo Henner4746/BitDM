@@ -1,6 +1,8 @@
 // texte_test.dart — die Texte des Pakets "meldungen".
 
+import 'package:bitdm/core/lock/key_vault.dart';
 import 'package:bitdm/data.dart';
+import 'package:bitdm/texte/hilfe.dart';
 import 'package:bitdm/texte/n_meldungen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,6 +28,15 @@ void main() {
       expect(t.toLowerCase(), isNot(contains('telefon')));
       expect(t.toLowerCase(), isNot(contains('phone')));
     }
+  });
+
+  test('die Hilfe sagt, was ab Werk gilt', () {
+    expect(KeyVault.empfangsTaktAbWerk, 15);
+    final de = texteHilfe['de']!['hilfe.hintergrund.antwort']!;
+    expect(de, contains('alle 15 Minuten nach neuen Nachrichten'));
+    expect(de, isNot(contains('nur, wenn du die App öffnest')));
+    expect(texteHilfe['en']!['hilfe.hintergrund.antwort'],
+        isNot(contains('only receives when you open the app')));
   });
 
   test('ohne Oberflaeche gilt die Sprache vom Merkzettel', () async {

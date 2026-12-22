@@ -3054,6 +3054,16 @@ connections: dict[str, dict[int, WebSocket]] = {}
 # Ein Tupel waere sauberer, aendert aber jede Fundstelle von `connections`.
 nachweisfaehig: dict[str, dict[int, bool]] = {}
 
+# Verbindungen, die ihren Rueckstand gerade erst abholen (stelle_nach).
+#
+# WAS WAEHRENDDESSEN FUER SIE ANKOMMT, STELLT SICH HINTEN AN, statt live
+# vorbeizugehen. Sonst sprang eine neue Nachricht ueber Tausende wartende
+# hinweg, und das Zielgeraet hebt je Sitzung nur die letzten 2000
+# uebersprungenen Schluessel auf (libsignal): alles Aeltere waere dort nicht
+# mehr zu entschluesseln, die App verwirft es und meldet es als empfangen. Seit
+# ein eigenes Zweitgeraet 5000 Kopien aufheben darf, kann das vorkommen.
+holt_nach: set[WebSocket] = set()
+
 def queue_summe() -> tuple[int, int]:
     """(Zeilen, Bytes) der ganzen Warteschlange, mitgefuehrt."""
     return db.execute("SELECT zeilen, bytes FROM queue_summe").fetchone()
@@ -3109,7 +3119,9 @@ def platz_frei(to: str, geraet: int, absender: str, groesse: int) -> bool:
     DIE EIGENEN GERAETE (`absender` == `to`) haben ihren eigenen Topf und
     stehen nicht im Topf der Fremden. Sie zaehlen aber bei "je Absender" und
     "gesamt" mit, sonst waeren fuenf Geraete unter einer Adresse ein Weg am
-    Dach vorbei.
+    Dach vorbei. ZUSAMMEN HOECHSTENS DREI VIERTEL von "je Absender": sonst
+    fuellten zwei Geraete in der Schublade ihn allein, und ihr Besitzer kaeme
+    auch bei seinen Freunden nicht mehr durch.
     """
     with schreibsperre:
         paar = db.execute(
@@ -3120,10 +3132,17 @@ def platz_frei(to: str, geraet: int, absender: str, groesse: int) -> bool:
             "SELECT COALESCE(SUM(zeilen), 0), COALESCE(SUM(bytes), 0)"
             " FROM queue_stand WHERE sender=?", (absender,)).fetchone()
         alles = queue_summe()
-        fremd = None if absender == to else db.execute(
-            "SELECT COALESCE(SUM(zeilen), 0), COALESCE(SUM(bytes), 0)"
-            " FROM queue_stand WHERE recipient=? AND recipient_device=?"
-            " AND sender<>recipient", (to, geraet)).fetchone()
+        if absender == to:
+            fremd = None
+            kopien = db.execute(
+                "SELECT COALESCE(SUM(zeilen), 0), COALESCE(SUM(bytes), 0)"
+                " FROM queue_stand WHERE recipient=? AND sender=?",
+                (to, to)).fetchone()
+        else:
+            fremd = db.execute(
+                "SELECT COALESCE(SUM(zeilen), 0), COALESCE(SUM(bytes), 0)"
+                " FROM queue_stand WHERE recipient=? AND recipient_device=?"
+                " AND sender<>recipient", (to, geraet)).fetchone()
 
     neu = (1, groesse)
 
@@ -3144,7 +3163,9 @@ def platz_frei(to: str, geraet: int, absender: str, groesse: int) -> bool:
         return True
 
     if fremd is None:
-        if not passt(paar, (QUEUE_MAX_EIGENE, QUEUE_BYTES_EIGENE)):
+        if not (passt(paar, (QUEUE_MAX_EIGENE, QUEUE_BYTES_EIGENE))
+                and passt(kopien, (QUEUE_MAX_JE_ABSENDER * 3 // 4,
+                                   QUEUE_BYTES_JE_ABSENDER * 3 // 4))):
             return False
     elif not passt(paar, (QUEUE_MAX_JE_PAAR, QUEUE_BYTES_JE_PAAR),
                    fremd, (QUEUE_MAX_PER_USER, QUEUE_BYTES_PER_USER)):
@@ -4030,13 +4051,20 @@ async def setze_geraeteliste(req: GeraetelisteRequest, request: Request):
         kyber_weg = 0
         with db:
             db.execute(
+                # `angemeldet` gleich richtig: wer seine Liste erst anlegt,
+                # wenn das Geraet schon da ist, meldet sich danach womoeglich
+                # monatelang nicht neu an. Mit einer 0 waere die Liste weg,
+                # sobald das letzte Geraet geht (raeume_verwaiste_listen), und
+                # mit ihr, welche Geraete abgemeldet sind.
                 "INSERT INTO geraetelisten (user_id, epoche, liste,"
-                " sig_identitaet, sig_geraet, geaendert) VALUES (?,?,?,?,?,?)"
+                " sig_identitaet, sig_geraet, geaendert, angemeldet)"
+                " VALUES (?,?,?,?,?,?,"
+                " EXISTS(SELECT 1 FROM identities WHERE user_id=?))"
                 " ON CONFLICT(user_id) DO UPDATE SET epoche=excluded.epoche,"
                 " liste=excluded.liste, sig_identitaet=excluded.sig_identitaet,"
                 " sig_geraet=excluded.sig_geraet, geaendert=excluded.geaendert",
                 (uid, neu.epoche, neu.roh, neu.sig_identitaet, neu.sig_geraet,
-                 time.time()))
+                 time.time(), uid))
             for g in weg:
                 kyber_weg += loesche_geraet(uid, g)
             # Erledigt: Anfragen fuer Kennungen, die jetzt in der Liste stehen.
@@ -4523,9 +4551,11 @@ async def stelle_nach(ws: WebSocket, user_id: str, device_id: int,
     ZEILE FUER ZEILE GELESEN, nicht alles auf einmal: bei den Deckeln seit
     22.12.2026 waeren das je Verbindung bis zu 128 MiB auf einmal im Speicher,
     und die Unit hat MemoryMax=512M. Im Speicher stehen nur die Kennungen.
-    Zugleich ist damit festgelegt, was zum Rueckstand gehoert: was waehrend der
-    Zustellung neu dazukommt, geht live hinaus und steht nicht in der Liste,
-    kommt also nicht doppelt.
+
+    BIS NICHTS MEHR DA IST, Runde um Runde: was waehrend der Zustellung neu
+    dazukommt, legt der Absender nur ab (`holt_nach`), und die naechste Runde
+    holt es. Zwischen der letzten leeren Runde und dem Austragen steht kein
+    await, es faellt also nichts dazwischen und nichts kommt doppelt.
 
     NUR die dieses Geraets. `recipient` allein trennt nicht mehr: beide
     Geraete haben dieselbe Adresse, und ohne `recipient_device` bekaeme jedes
@@ -4533,16 +4563,23 @@ async def stelle_nach(ws: WebSocket, user_id: str, device_id: int,
     es nicht hat, und der erste Fehlversuch schreibt den Ratchet-Fortschritt
     fest.
     """
-    kennungen = [z[0] for z in db.execute(
-        "SELECT id FROM queue WHERE recipient=? AND recipient_device=?"
-        " ORDER BY id", (user_id, device_id))]
+    def rest():
+        """Die Kennungen, der Reihe nach, bis eine Runde leer bleibt."""
+        letzte = 0
+        while kennungen := [z[0] for z in db.execute(
+                "SELECT id FROM queue WHERE recipient=? AND recipient_device=?"
+                " AND id>? ORDER BY id", (user_id, device_id, letzte))]:
+            yield from kennungen
+            letzte = kennungen[-1]
+        holt_nach.discard(ws)
+
     zugestellt: list[int] = []
     # Post von gesperrten Absendern geht nicht hinaus und wird auch nicht
     # geloescht: sie bleibt bis QUEUE_TTL_SECONDS liegen und kommt doch noch
     # an, falls die Sperre ein Irrtum war (siehe SPERRLISTE_VORGABE). Einmal je
     # Verbindung gelesen, nicht je Zeile.
     gesperrte = gesperrte_adressen()
-    for nr, row_id in enumerate(kennungen, 1):
+    for nr, row_id in enumerate(rest(), 1):
         if nr % NACHSTELL_HAEPPCHEN == 0:
             # send_json gibt den Event-Loop nur ab, wenn der Schreibpuffer
             # voll ist; ohne diese Pause haelt ein grosser Rueckstand alle
@@ -4847,6 +4884,7 @@ async def ws_endpoint(ws: WebSocket):
     # der es reisst, weil dort der ganze Rueckstand durch den Socket geht.
     connections.setdefault(user_id, {})[device_id] = ws
     nachweisfaehig.setdefault(user_id, {})[device_id] = nachweis
+    holt_nach.add(ws)
     eingang = Eingang(ws)
     budget = Rahmenbudget()
     try:
@@ -5358,6 +5396,12 @@ async def ws_endpoint(ws: WebSocket):
                     )
                 zeile = cur.lastrowid
 
+                # Holt das Geraet seinen Rueckstand gerade erst ab, kommt sie
+                # dort als letzte dran statt an allem vorbei (`holt_nach`).
+                if target in holt_nach:
+                    await ws.send_json({"type": "ack", "to": to, **ref})
+                    continue
+
                 # Das `q` ist der ganze Unterschied: damit weiss der
                 # Empfaenger, WAS er bestaetigen soll. Ohne es koennte er die
                 # Zeile nie loeschen lassen.
@@ -5468,6 +5512,7 @@ async def ws_endpoint(ws: WebSocket):
         pass
     finally:
         eingang.zu()
+        holt_nach.discard(ws)
         if connections.get(user_id, {}).get(device_id) is ws:
             del connections[user_id][device_id]
             # Nur zusammen mit dem Eintrag, und nur wenn er UNS gehoert: hat

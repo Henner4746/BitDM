@@ -8,6 +8,7 @@ import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/echte_schriften.dart';
 import '../support/verlauf_hilfe.dart';
 import '../support/zeit_kern.dart';
 
@@ -15,6 +16,8 @@ void main() {
   late ZeitKern kern;
   late AppState st;
 
+  // Ob etwas ueberlaeuft, zeigt nur die Schrift, die auch in der App steht.
+  setUpAll(ladeEchteSchriften);
   setUp(() {
     meldeFensterkanal();
     kern = ZeitKern();
@@ -327,9 +330,7 @@ void main() {
     });
 
     for (final (groesse, schrift, sprache) in [
-      // Nicht 2.0: dahinter laeuft dann der Verbindungspunkt der Chatliste
-      // einen Punkt ueber (chatliste.dart, nicht dieses Blatt).
-      (const Size(360, 640), 1.5, 'de'),
+      (const Size(360, 640), 2.0, 'de'),
       (const Size(640, 360), 1.0, 'de'),
       (const Size(1280, 800), 1.5, 'en'),
     ]) {

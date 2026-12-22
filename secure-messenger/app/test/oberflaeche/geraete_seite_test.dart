@@ -138,6 +138,9 @@ void main() {
     await tester.pump(const Duration(seconds: 21));
     expect(stumm, findsOneWidget,
         reason: 'der Kreisel drehte sich ohne ein Wort immer weiter');
+    // "Vergleiche den Code": dann muss er auch dastehen.
+    expect(find.text(code), findsOneWidget,
+        reason: 'das Eingabefeld ist weg, zu vergleichen gab es nichts');
     // Weiter warten geht, abbrechen auch: dann steht der Code zum Vergleichen
     // noch im Feld.
     expect(find.text(_t('beitrittWartet')), findsOneWidget);

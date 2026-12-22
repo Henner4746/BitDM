@@ -715,6 +715,7 @@ def relay(tmp_path, monkeypatch):
     monkeypatch.setattr(rs, "_ws_im_vorraum", 0)
     monkeypatch.setattr(rs, "connections", {})
     monkeypatch.setattr(rs, "nachweisfaehig", {})
+    monkeypatch.setattr(rs, "holt_nach", set())
     # Der Kyber-Stand gehoert zur frischen Datenbank wie der der Warteschlange
     # — sonst erbte ein Test das Dach (KYBER_OTK_MAX_GESAMT) des vorigen.
     monkeypatch.setattr(rs, "_kyber_zeilen", 0)
@@ -3020,6 +3021,29 @@ def test_die_eigenen_geraete_haben_einen_eigenen_topf(relay, monkeypatch):
     assert [m["id"] for m in raus if m.get("type") == "ack"] == ["f0", "f1"]
 
 
+def test_zwei_geraete_in_der_schublade_sperren_ihren_besitzer_nicht_aus(
+        relay, monkeypatch):
+    """Ihre Kopien zaehlen bei "je Absender" mit. Fuellten sie ihn ganz, hiesse
+    es auch bei jedem Freund "Warteschlange voll", bis zu vierzehn Tage lang."""
+    rs = relay
+    monkeypatch.setattr(rs, "QUEUE_MAX_EIGENE", 4)
+    monkeypatch.setattr(rs, "QUEUE_MAX_JE_ABSENDER", 8)
+    anna, freund = make_user(), make_user()
+    for g in (1, 2, 3):
+        _lege_an(rs, anna, geraet=g)
+    _lege_an(rs, freund)
+    raus = _sitzung(rs, anna, [
+        {"type": "message", "to": anna["user_id"], "to_device": g,
+         "ciphertext": b64(b"kopie"), "id": f"g{g}-{i}"}
+        for g in (2, 3) for i in range(4)
+    ] + [
+        {"type": "message", "to": freund["user_id"], "ciphertext": b64(b"hallo"),
+         "id": f"f{i}"} for i in range(3)
+    ])
+    assert [m["id"] for m in raus if m.get("type") == "ack"] == [
+        "g2-0", "g2-1", "g2-2", "g2-3", "g3-0", "g3-1", "f0", "f1"]
+
+
 def test_das_dach_ueber_der_tabelle_gibt_auch_je_geraet_nicht_nach(relay,
                                                                   monkeypatch):
     """Die Gegenprobe zum Wegwerfen: QUEUE_MAX_TOTAL weist WEITER ab.
@@ -3318,6 +3342,7 @@ def test_die_warteschlange_hat_die_indizes_fuer_die_deckel(relay):
     for frage, werte in (
             ("recipient=? AND recipient_device=? AND sender=?", ("a", 1, "b")),
             ("recipient=? AND recipient_device=? AND sender<>recipient", ("a", 1)),
+            ("recipient=? AND sender=?", ("a", "a")),
             ("sender=?", ("b",))):
         plan = " ".join(str(r) for r in rs.db.execute(
             f"EXPLAIN QUERY PLAN SELECT SUM(zeilen) FROM queue_stand WHERE {frage}",
@@ -3414,6 +3439,74 @@ def test_waehrend_der_nachzustellung_geht_kein_anderer_rahmen_verloren(relay):
     # Und nichts doppelt.
     kennungen = [m["q"] for m in sock.gesendet if m.get("type") == "message"]
     assert len(set(kennungen)) == n
+
+
+def test_was_beim_abholen_ankommt_stellt_sich_hinten_an(relay):
+    """Eine neue Nachricht darf nicht am wartenden Rueckstand vorbei.
+
+    libsignal hebt je Sitzung nur die letzten 2000 uebersprungenen Schluessel
+    auf. Sprang eine neue ueber mehr als so viele hinweg, war der Rest auf dem
+    Zweitgeraet nicht mehr zu lesen, und die App bestaetigte ihn trotzdem.
+    """
+    rs = relay
+    anna = make_user()
+    _lege_an(rs, anna, geraet=1, n_otk=30)
+    _lege_an(rs, anna, geraet=2, n_otk=30)
+    n = 2 * rs.NACHSTELL_HAEPPCHEN + 10
+    _puffere(rs, anna["user_id"], anna["user_id"], n=n, geraet=2)
+
+    handy = _StummerSocket(
+        anna["user_id"], anna["priv"], nachweis=True, geraet=1, antworten=[
+            {"type": "message", "to": anna["user_id"], "to_device": 2,
+             "ciphertext": b64(b"neu%d" % i), "id": f"n{i}"} for i in range(3)])
+
+    class Tablet(_LangsamerSocket):
+        async def send_json(self, obj):
+            await super().send_json(obj)
+            # Mitten im Abholen schreibt das Handy drei neue.
+            if obj.get("type") == "message" and self._nachrichten == 5:
+                await rs.ws_endpoint(handy)
+            self.weg = self._nachrichten == n + 3
+
+    tablet = Tablet(anna["user_id"], anna["priv"], nachweis=True, geraet=2,
+                    bestaetigt=True)
+    asyncio.run(asyncio.wait_for(rs.ws_endpoint(tablet), 20))
+
+    assert [m["id"] for m in handy.gesendet if m.get("type") == "ack"] == [
+        "n0", "n1", "n2"]
+    bekommen = [m for m in tablet.gesendet if m.get("type") == "message"]
+    kennungen = [m["q"] for m in bekommen]
+    assert kennungen == sorted(set(kennungen)), "eine kam vor einer aelteren"
+    assert [m["ciphertext"] for m in bekommen[n:]] == [
+        b64(b"neu%d" % i) for i in range(3)]
+    assert _wartet(rs) == 0
+    assert rs.holt_nach == set()
+
+
+def test_nach_dem_abholen_geht_es_wieder_live(relay):
+    """Die Gegenprobe: ist der Rueckstand durch, wartet nichts bis zum
+    naechsten Verbinden."""
+    rs = relay
+    anna, bob = make_user(), make_user()
+    _lege_an(rs, anna, n_otk=30)
+    _lege_an(rs, bob, n_otk=30)
+    _puffere(rs, bob["user_id"], anna["user_id"], n=3)
+    sock = _LangsamerSocket(bob["user_id"], bob["priv"], nachweis=True,
+                            bestaetigt=True)
+
+    async def lauf():
+        aufgabe = asyncio.ensure_future(rs.ws_endpoint(sock))
+        while rs.holt_nach or not sock._nachrichten:
+            await asyncio.sleep(0.001)
+        await rs.ws_endpoint(_StummerSocket(
+            anna["user_id"], anna["priv"], nachweis=True, antworten=[
+                {"type": "message", "to": bob["user_id"],
+                 "ciphertext": b64(b"live"), "id": "l"}]))
+        assert sock._nachrichten == 4
+        sock.weg = True
+        await aufgabe
+
+    asyncio.run(asyncio.wait_for(lauf(), 20))
 
 
 # ------------------------------------------------ 4  Laengen im Buendel
@@ -6761,6 +6854,24 @@ def test_eine_anmeldung_zaehlt_fuer_die_lange_frist(relay):
     assert rs.db.execute("SELECT angemeldet FROM geraetelisten").fetchone()[0] == 1
 
 
+def test_eine_spaeter_angelegte_liste_zaehlt_auch(relay, monkeypatch):
+    """Der uebliche Weg: erst das Geraet, spaeter die Liste. Bis zur naechsten
+    Anmeldung koennen Monate vergehen; geht das Geraet vorher ("Alles
+    loeschen", dreissig Tage weg), war die Liste mit dem naechsten Aufraeumen
+    weg statt nach einem Jahr."""
+    rs = relay
+    anna = make_user()
+    a = _geraet()
+    _lege_an(rs, anna)
+    _setze(rs, _liste(anna, 1, {1: a}, 1))
+    start = time.time()
+    with rs.db:
+        rs.db.execute("DELETE FROM identities WHERE user_id=?", (anna["user_id"],))
+    monkeypatch.setattr(rs.time, "time", lambda: start + 40 * 24 * 3600)
+    assert rs.raeume_verwaiste_listen() == 0
+    assert rs.gespeicherte_liste(anna["user_id"]) is not None
+
+
 def test_bestehende_listen_gelten_als_angemeldet(tmp_path):
     """Die Umstellung einer Datenbank von 2.2.0."""
     import relay_server as rs
@@ -6858,3 +6969,30 @@ def test_nginx_conf_wird_nur_angehoben(tmp_path, vorher, nachher):
         subprocess.run(["bash", "-euo", "pipefail", "-c", ablauf, "x", str(conf)],
                        check=True)
         assert conf.read_text() == nachher
+
+
+@pytest.mark.skipif(shutil.which("sed") is None or os.name == "nt",
+                    reason="das Skript laeuft auf Linux")
+@pytest.mark.parametrize("nginx_sagt", ["true", "false"])
+def test_die_alte_nginx_conf_bleibt_daneben_liegen(tmp_path, nginx_sagt):
+    """Der Rueckweg. Beim zweiten Lauf (jedes Update des Relays) wurde er mit
+    der schon angehobenen Fassung ueberschrieben."""
+    text = _install_skript()
+    funktion = re.search(r"^hebe_an\(\) \{.*?^\}\n", text, re.S | re.M).group(0)
+    stueck = re.search(r"^NGINX_CONF=/etc/nginx/nginx\.conf\n(.*?)^cat > ", text,
+                       re.S | re.M).group(1)
+    conf = tmp_path / "nginx.conf"
+    alt = "events {\n\tworker_connections 768;\n}\n"
+    conf.write_text(alt)
+    ablauf = (f"nginx() {{ {nginx_sagt}; }}\n{funktion}"
+              f'DATEIEN=16384\nNGINX_CONF="$1"\n{stueck}')
+    for _ in range(2):
+        subprocess.run(["bash", "-euo", "pipefail", "-c", ablauf, "x", str(conf)],
+                       check=True)
+    daneben = tmp_path / "nginx.conf.vor-bitdm"
+    if nginx_sagt == "true":
+        assert "worker_connections 16384;" in conf.read_text()
+        assert daneben.read_text() == alt
+    else:
+        assert conf.read_text() == alt
+        assert not daneben.exists()

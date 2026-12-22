@@ -1,6 +1,7 @@
 // chatliste_abfragen_test.dart — was die Chatliste aus der Datenbank holt: die
 // Vorschauen, die Suche und "als ungelesen markieren", an der echten Datei.
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:bitdm/core/chat_vorschau.dart';
@@ -172,6 +173,41 @@ void main() {
       expect(chats.suche('treffer', limit: 2).map((m) => m.text),
           ['Treffer 4', 'Treffer 3']);
       expect(chats.suche('treffer', chatId: ben), isEmpty);
+    });
+  });
+
+  group('Nach dem Einspielen einer Sicherung', () {
+    /// Der Stand jetzt, als Sicherung, und danach eine leere Datenbank.
+    Map<String, Object?> sichereUndLeere() {
+      final inhalt = jsonDecode(jsonEncode(chats.sicherungsInhalt()))
+          as Map<String, Object?>;
+      db.transaction((raw) {
+        raw.execute('DELETE FROM messages');
+        raw.execute('DELETE FROM gelesen');
+      });
+      return inhalt;
+    }
+
+    test('IST DER ALTE VERLAUF NICHT UNGELESEN, NEUES DANACH SCHON', () {
+      for (final s in ['a', 'b', 'c']) {
+        lege(anna, s, von: anna);
+        lege(ben, s, von: ben);
+      }
+      final inhalt = sichereUndLeere();
+      expect(chats.spieleSicherungEin(inhalt), 6);
+      expect(chats.ungelesenJeChat(), isEmpty);
+      expect(chats.vorschauen()[anna]!.nachricht!.text, 'c');
+
+      lege(anna, 'neu', von: anna);
+      expect(chats.ungelesenJeChat(), {anna: 1});
+    });
+
+    test('BLEIBT EINE NACHRICHT UNGELESEN, DIE VORHER SCHON DA WAR', () {
+      lege(anna, 'alt', von: anna);
+      final inhalt = sichereUndLeere();
+      lege(anna, 'eben gekommen', von: anna);
+      expect(chats.spieleSicherungEin(inhalt), 1);
+      expect(chats.ungelesenJeChat()[anna], greaterThan(0));
     });
   });
 

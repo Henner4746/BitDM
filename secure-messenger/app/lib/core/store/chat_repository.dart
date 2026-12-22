@@ -66,17 +66,12 @@ class ChatRepository {
 
   /// WAS ZWISCHEN ZWEI EIGENEN GERAETEN NICHT ABGEGLICHEN WIRD.
   ///
-  /// Es gibt keinen Listenabgleich. Kontakte entstehen auf dem zweiten Geraet
-  /// beilaeufig: eingehend ohnehin (die Gegenstelle faechert an beide Geraete),
-  /// ausgehend ueber den Spiegel. Nicht mitkommen deshalb Kontakte, die nur
-  /// angelegt und nie beschrieben wurden, sowie [Contact.displayName] und
-  /// [Contact.verified].
-  ///
-  /// Das ist die faule Fassung von "dieselben Kontakte" und trifft den
-  /// vereinbarten Umfang: wer alte Verlaeufe nicht uebertraegt, darf auch mit
-  /// einer leeren Kontaktliste anfangen, die sich ab dann mitfuehrt.
-  /// ponytail: kein Kontaktabgleich, nur Mitfuehren ab dem Koppeln. Ausbau
-  /// erst, wenn jemandem die fehlenden Anzeigenamen wirklich auffallen.
+  /// Beim Koppeln kommen seit 22.12.2026 Kontakte, Gruppen, Blockierte und
+  /// Namen mit (eigene_geraete.dart); bis dahin fing das zweite Geraet leer
+  /// an. NICHT mit kommen der alte Verlauf (dafuer gibt es die Sicherung),
+  /// [Contact.verified] und stumm — und ein hier ENTFERNTER Kontakt bleibt
+  /// auf den anderen Geraeten stehen: kein Geraet loescht einem anderen einen
+  /// Verlauf.
   List<Contact> alleKontakte() {
     return db.raw
         .select('SELECT * FROM contacts ORDER BY added_at DESC')
@@ -179,7 +174,11 @@ class ChatRepository {
   ///
   /// Rueckgabe: die lokalen Dateien der Anhaenge. Der Aufrufer muss sie
   /// loeschen — siehe [loescheAbgelaufene].
-  Aufgeraeumt entferneKontakt(String adresse) {
+  ///
+  /// [behalte]: was im Ausgang bleibt, obwohl der Kontakt geht — Staende und
+  /// Austritte gemeinsamer Gruppen (gruppen_kern.dart).
+  Aufgeraeumt entferneKontakt(String adresse,
+      {bool Function(Uint8List nutzlast)? behalte}) {
     var dateien = <String>[];
     db.transaction((raw) {
       dateien = _anhangDateien(
@@ -191,7 +190,15 @@ class ChatRepository {
       // Was noch an diesen Kontakt hinaus wollte, will jetzt nirgendwohin
       // mehr: eine Reaktion an jemanden, der nicht mehr in der Liste steht,
       // waere ein Lebenszeichen, das der Nutzer gerade abgestellt hat.
-      raw.execute('DELETE FROM ausgang WHERE chat_id = ?', [adresse]);
+      if (behalte == null) {
+        raw.execute('DELETE FROM ausgang WHERE chat_id = ?', [adresse]);
+      } else {
+        for (final r in raw.select(
+            'SELECT seq, nutzlast FROM ausgang WHERE chat_id = ?', [adresse])) {
+          if (behalte(r['nutzlast'] as Uint8List)) continue;
+          raw.execute('DELETE FROM ausgang WHERE seq = ?', [r['seq']]);
+        }
+      }
       raw.execute('DELETE FROM contacts WHERE address = ?', [adresse]);
       // Und was man ihm gerade schreiben wollte.
       final angefangen = entwuerfe();
@@ -873,6 +880,18 @@ class ChatRepository {
         ]));
   }
 
+  /// In welchen Unterhaltungen eine eigene Nachricht auf "gesendet" steht, die
+  /// (vor [vor]) beim Relay ankam. Fuer die Anzeige, die sich danach aendert.
+  List<String> chatsMitRelayZeit({DateTime? vor}) => [
+        for (final r in db.raw.select(
+            'SELECT DISTINCT chat_id FROM messages WHERE schon_beim_relay > 1 '
+            'AND schon_beim_relay < ? AND status = ?', [
+          (vor ?? DateTime.utc(9999)).millisecondsSinceEpoch,
+          MessageStatus.sent.index
+        ]))
+          r['chat_id'] as String
+      ];
+
   /// Macht aus jedem Zeitpunkt wieder den blossen Vermerk (1): sie WAREN beim
   /// Relay, aber ob sie ankamen, laesst sich nicht mehr sagen
   /// (RealMessengerCore `_pruefeEigeneFunkstille`).
@@ -1176,16 +1195,21 @@ class ChatRepository {
         'SELECT 1 FROM messages WHERE chat_id = ? AND id = ? AND sender_id = ?',
         [gid, messageId, ich]);
     if (eigen.isEmpty) return null;
+    // `am = 0` heisst "ging an ihn, noch nicht bestaetigt"
+    // (gruppen_ablage.dart, merkeEmpfaenger).
     db.transaction((raw) => raw.execute(
-        'INSERT OR IGNORE INTO gruppen_quittung (chat_id, message_id, mitglied, am) '
-        'VALUES (?,?,?,?)',
+        'INSERT INTO gruppen_quittung (chat_id, message_id, mitglied, am) '
+        'VALUES (?,?,?,?) '
+        'ON CONFLICT(chat_id, message_id, mitglied) DO UPDATE SET am = excluded.am '
+        'WHERE am = 0',
         [gid, messageId, mitglied, DateTime.now().toUtc().millisecondsSinceEpoch]));
     return zugestelltAn(gid, messageId);
   }
 
   Set<String> zugestelltAn(String gid, String messageId) => {
         for (final r in db.raw.select(
-            'SELECT mitglied FROM gruppen_quittung WHERE chat_id = ? AND message_id = ?',
+            'SELECT mitglied FROM gruppen_quittung '
+            'WHERE chat_id = ? AND message_id = ? AND am > 0',
             [gid, messageId]))
           r['mitglied'] as String,
       };
@@ -1800,6 +1824,13 @@ class ChatRepository {
         'DELETE FROM stimmen WHERE NOT EXISTS ('
         '  SELECT 1 FROM messages m '
         '  WHERE m.chat_id = stimmen.chat_id AND m.id = stimmen.umfrage_id)');
+    // SEIT 22.12.2026 STEHT HIER JE NACHRICHT EINE ZEILE FUER JEDES MITGLIED
+    // (gruppen_ablage.dart). NOT IN statt der Einzelabfrage oben: die liefe je
+    // Zeile ueber die ganze Gruppe, das hier baut die Liste einmal.
+    raw.execute(
+        'DELETE FROM gruppen_quittung WHERE (chat_id, message_id) NOT IN ('
+        '  SELECT chat_id, id FROM messages '
+        '  WHERE chat_id IN (SELECT DISTINCT chat_id FROM gruppen_quittung))');
   }
 
   // ═══════════════════════════════════════════════════════════════ Umfragen
@@ -2206,6 +2237,8 @@ class ChatRepository {
           [for (final s in spalten) z[s]]);
     }
 
+    final schonUngelesen = ungelesenJeChat();
+    final mitNeuen = <String>{};
     db.transaction((raw) {
       for (final z in liste('kontakte')) {
         if (draussen(z['address'])) continue;
@@ -2256,6 +2289,19 @@ class ChatRepository {
         zeile['weitergeleitet'] = zeile['weitergeleitet'] == 1 ? 1 : 0;
         einfuegen(raw, 'messages', _nachrichtSpalten, zeile);
         neu += raw.updatedRows;
+        if (raw.updatedRows > 0) mitNeuen.add('${z['chat_id']}');
+      }
+      // WAS AUS EINER SICHERUNG KOMMT, IST NICHT NEU. Ohne Vermerk zaehlte
+      // nach einem Umzug der ganze Verlauf jedes Chats als ungelesen. Lag hier
+      // schon etwas Ungelesenes, bleibt der Chat ungelesen: lieber eine zu
+      // grosse Zahl als eine neue Nachricht, die niemand bemerkt.
+      for (final chat in mitNeuen) {
+        if (schonUngelesen.containsKey(chat)) continue;
+        raw.execute(
+            'INSERT INTO gelesen (chat_id, bis_seq) '
+            'SELECT ?, MAX(seq) FROM messages WHERE chat_id = ? '
+            'ON CONFLICT(chat_id) DO UPDATE SET bis_seq = excluded.bis_seq',
+            [chat, chat]);
       }
       for (final z in liste('reaktionen')) {
         if (draussen(z['chat_id'])) continue;

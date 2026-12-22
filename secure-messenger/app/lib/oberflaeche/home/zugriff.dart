@@ -271,6 +271,21 @@ extension _Zugriff on _HomeState {
     });
   }
 
+  /// Schliesst das Einrichtungsblatt ohne Ergebnis.
+  ///
+  /// DIE MELDUNG GEHT MIT, sonst stand "zu schwach" danach auf der Seite
+  /// darunter, ohne dass noch ein Passwort zu sehen war. Und ein abgebrochenes
+  /// Passwort bleibt nicht im Feld liegen.
+  void _schliesseBlatt() {
+    pwCtl.clear();
+    pwCtl2.clear();
+    setState(() {
+      enroll = null;
+      stickSchritt = null;
+      lockFehler = null;
+    });
+  }
+
   /// Sobald jemand weitertippt, ist die alte Meldung ueberholt.
   void _vergissPasswortFehler() {
     if (lockFehler != null) setState(() => lockFehler = null);
@@ -478,6 +493,16 @@ extension _Zugriff on _HomeState {
             ? (on ? t('on2') : t('offMethod'))
             : (on ? t('remove') : t('add'));
 
+    final stand = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: on ? p.tint : Colors.transparent, borderRadius: BorderRadius.circular(4), border: Border.all(color: on ? p.tintLine : p.line)),
+      child: Text(right.toUpperCase(), style: mono(size: 10, weight: FontWeight.w500, color: on ? p.tintInk : p.dim, spacing: 1.2)),
+    );
+    // BEI GROSSER SCHRIFT DARUNTER STATT DANEBEN: "NICHT EINGERICHTET" nahm
+    // auf 360 Punkten ab Schrift 1,5 die ganze Zeile ein. Fuer den Text blieb
+    // nichts, er lief in Einzelbuchstaben nach unten.
+    final untereinander = MediaQuery.textScalerOf(context).scale(10) > 11;
+
     // ALS KNOPF ANSAGEN, UND OB ER GERADE GEHT.
     //
     // Die ganze Zeile ist das Bedienelement; ein eigenes "SET UP" gibt es
@@ -532,14 +557,10 @@ extension _Zugriff on _HomeState {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t(key), style: TextStyle(fontSize: 13.5, color: p.ink)),
                 Text(t(ungueltig ? 'n_sperre.bioZeile' : '${key}Sub'), style: mono(size: 11, color: p.dim, height: 1.35)),
+                if (untereinander) ...[const SizedBox(height: 6), stand],
               ]),
             ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: on ? p.tint : Colors.transparent, borderRadius: BorderRadius.circular(4), border: Border.all(color: on ? p.tintLine : p.line)),
-              child: Text(right.toUpperCase(), style: mono(size: 10, weight: FontWeight.w500, color: on ? p.tintInk : p.dim, spacing: 1.2)),
-            ),
+            if (!untereinander) ...[const SizedBox(width: 8), stand],
           ]),
         ),
       ),
@@ -598,7 +619,7 @@ extension _Zugriff on _HomeState {
   /// da und wird nicht erst beim Absenden nachgereicht.
   Widget passwortModal() {
     return scrim(
-      onTapOutside: () => setState(() => enroll = null),
+      onTapOutside: _schliesseBlatt,
       sheetCard(children: [
         Center(
             child: Container(
@@ -632,7 +653,7 @@ extension _Zugriff on _HomeState {
         ],
         Row(children: [
           Expanded(
-              child: outlineBtn(t('cancel'), () => setState(() => enroll = null),
+              child: outlineBtn(t('cancel'), _schliesseBlatt,
                   accent: false,
                   padding: const EdgeInsets.all(11),
                   weight: FontWeight.w400)),
@@ -695,7 +716,7 @@ extension _Zugriff on _HomeState {
   Widget stickModal() {
     final laeuft = stickSchritt != null;
     return scrim(
-      onTapOutside: laeuft ? () {} : () => setState(() => enroll = null),
+      onTapOutside: laeuft ? () {} : _schliesseBlatt,
       sheetCard(children: [
         Center(
             child: Container(
@@ -748,7 +769,7 @@ extension _Zugriff on _HomeState {
         Row(children: [
           Expanded(
               child: outlineBtn(t('cancel'),
-                  laeuft ? () {} : () => setState(() => enroll = null),
+                  laeuft ? () {} : _schliesseBlatt,
                   accent: false,
                   padding: const EdgeInsets.all(11),
                   weight: FontWeight.w400)),
@@ -817,7 +838,8 @@ extension _Zugriff on _HomeState {
           const SizedBox(height: 3),
         ],
         ..._methodenHinweis(),
-        if (lockFehler != null) ...[
+        // Bei offenem Blatt steht die Meldung schon dort.
+        if (lockFehler != null && enroll == null) ...[
           const SizedBox(height: 6),
           _hinweisKasten(lockFehler!),
         ],

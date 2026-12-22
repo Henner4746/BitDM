@@ -77,7 +77,8 @@ extension _VerlaufTeile on _HomeState {
       final danach = [
         if (letzte) ...grau(hinweise[list.length]),
         // Ganz unten, weil es die neueste "Nachricht" ist.
-        if (letzte && st.schwebenderChat == cid) schwebenderAnhang(),
+        if (letzte && st.schwebenderChat == cid)
+          KeyedSubtree(key: const ValueKey('versand-karte'), child: schwebenderAnhang()),
       ];
       eintraege.add(Verlaufseintrag(
         // Eine Kennung ist nur zusammen mit dem Absender eindeutig.
@@ -99,7 +100,8 @@ extension _VerlaufTeile on _HomeState {
     if (list.isEmpty) {
       final rest = [
         ...grau(hinweise.last),
-        if (st.schwebenderChat == cid) schwebenderAnhang(),
+        if (st.schwebenderChat == cid)
+          KeyedSubtree(key: const ValueKey('versand-karte'), child: schwebenderAnhang()),
       ];
       if (rest.isNotEmpty) {
         eintraege.add(Verlaufseintrag(

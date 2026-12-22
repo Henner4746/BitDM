@@ -121,6 +121,19 @@ class TabWaechter extends ChangeNotifier {
   /// Siehe [liesNurDort]; nachgefuehrt, solange dieser Tab wartet.
   bool get nurDort => _nurDort;
 
+  /// Sieht JETZT nach statt beim naechsten Takt. Vor "Hier benutzen" noetig:
+  /// ein verdeckter Tab fuehrt [nurDort] nicht nach, und wer nebenan gerade
+  /// eine Identitaet ohne App-Passwort angelegt hat und hierher wechselt, ist
+  /// schneller als der Takt. Ohne Warnung kostete ihn der Druck die Identitaet.
+  bool frageNurDort() {
+    final jetzt = liesNurDort();
+    if (jetzt != _nurDort) {
+      _nurDort = jetzt;
+      notifyListeners();
+    }
+    return jetzt;
+  }
+
   /// Wird fertig, sobald dieser Tab arbeiten darf.
   Future<void> get dran => _dran.future;
 
@@ -138,11 +151,7 @@ class TabWaechter extends ChangeNotifier {
     // gerade jemand ansieht.
     _takt = Timer.periodic(nachsehen, (_) {
       if (!sichtbar()) return;
-      final jetzt = liesNurDort();
-      if (jetzt != _nurDort) {
-        _nurDort = jetzt;
-        notifyListeners();
-      }
+      frageNurDort();
       if (!_uebernimmt) unawaited(_versuche());
     });
     return false;
@@ -226,16 +235,22 @@ class TabWaechter extends ChangeNotifier {
       // Auch wer nicht sauber zumachen konnte, gibt ab: sonst stuende der
       // andere Tab vor einem Platz, den niemand mehr benutzt.
     }
+    // Zu langsam: der andere hat ihn inzwischen mit Gewalt ([_verdraengt]).
+    if (!_arbeitet) return;
     platz.gibFrei();
     _arbeitet = false;
     neuLaden();
   }
 
   void _verdraengt() {
-    if (!_arbeitet || _gibtAb) return;
-    _gibtAb = true;
+    if (!_arbeitet) return;
     _arbeitet = false;
-    beiVerdraengt?.call();
+    // Auch MITTEN IM AUFRAEUMEN sofort neu laden: was jetzt noch geschrieben
+    // wuerde, landete in der Datenbank, die der andere schon offen hat.
+    if (!_gibtAb) {
+      _gibtAb = true;
+      beiVerdraengt?.call();
+    }
     neuLaden();
   }
 
@@ -296,21 +311,20 @@ class HerzschlagPlatz implements TabPlatz {
 
   @override
   Future<bool> nimm({bool mitGewalt = false}) async {
-    final (String, int)? da;
     try {
-      da = _eintrag();
+      final da = _eintrag();
+      if (!mitGewalt &&
+          da != null &&
+          da.$1 != ich &&
+          jetzt() - da.$2 < veraltet.inMilliseconds) {
+        return false;
+      }
+      _trageEin();
     } catch (_) {
-      // Der Browser sperrt den Speicher: dann arbeiten wie vor der Tab-Sperre,
-      // statt BitDM gar nicht erst zu starten.
+      // Der Browser sperrt den Speicher (oder er ist voll): dann arbeiten wie
+      // vor der Tab-Sperre, statt BitDM gar nicht erst zu starten.
       return true;
     }
-    if (!mitGewalt &&
-        da != null &&
-        da.$1 != ich &&
-        jetzt() - da.$2 < veraltet.inMilliseconds) {
-      return false;
-    }
-    _trageEin();
     await Future<void>.delayed(setzen);
     if (_eintrag()?.$1 != ich) return false;
     _herz?.cancel();

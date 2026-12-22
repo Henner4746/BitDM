@@ -16,6 +16,11 @@ import '../support/woerter_probe_hilfe.dart';
 class _Merkt extends AppState {
   _Merkt(super.core);
   final nochmal = <String>[];
+
+  /// Bis wann dieses Geraet seine Post geholt hat; null heisst: gerade eben.
+  DateTime? stand;
+  @override
+  DateTime get relayStand => stand ?? super.relayStand;
   @override
   Future<void> nochmalSenden(String chatId, Message m) async =>
       nochmal.add(m.id);
@@ -95,6 +100,12 @@ void main() {
         warnIfMissed: false);
     await warte(tester, 800);
     final chat = st.offeneUnterhaltung!;
+
+    // SEIT DREI TAGEN OHNE NETZ: die Quittung kann noch beim Relay liegen.
+    st.stand = DateTime.now().subtract(const Duration(days: 3));
+    await zeige(tester, chat, [eigene(chat, 'alt', vorTagen: 15)]);
+    expect(find.byKey(const ValueKey('nicht-da-alt')), findsNothing);
+    st.stand = null;
 
     await zeige(tester, chat, [
       eigene(chat, 'alt', vorTagen: 15),

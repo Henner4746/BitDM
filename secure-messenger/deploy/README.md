@@ -134,7 +134,7 @@ Alle mit Vorgabe; ueberschreiben per `Environment=` in der Unit
 | `BITDM_QUEUE_MAX` / `BITDM_QUEUE_BYTES` | 10 000 / 64 MiB | wartende Nachrichten je Zielgeraet, alle fremden Absender zusammen |
 | `BITDM_QUEUE_MAX_OWN` / `BITDM_QUEUE_BYTES_OWN` | 5000 / 64 MiB | Kopien der eigenen Nachrichten je eigenem Zweitgeraet, eigener Topf |
 | `BITDM_QUEUE_MAX_PAIR` / `BITDM_QUEUE_BYTES_PAIR` | 1000 / 16 MiB | je Absender **je Zielgeraet** |
-| `BITDM_QUEUE_MAX_SENDER` / `BITDM_QUEUE_BYTES_SENDER` | 10 000 / 128 MiB | je Absender insgesamt |
+| `BITDM_QUEUE_MAX_SENDER` / `BITDM_QUEUE_BYTES_SENDER` | 10 000 / 128 MiB | je Absender insgesamt, davon hoechstens drei Viertel Kopien an eigene Geraete |
 | `BITDM_QUEUE_MAX_TOTAL` / `BITDM_QUEUE_BYTES_TOTAL` | 500 000 / 2 GiB | ganze Tabelle. **An die Platte des Relays anpassen** |
 | `BITDM_NONCE_SLOTS` | 8 | offene Challenge-Nonces je (Adresse, Geraet) |
 | `BITDM_MEM_ENTRIES_MAX` | 200 000 | Dach fuer Nonces und Eimer im Arbeitsspeicher; darueber 503 |

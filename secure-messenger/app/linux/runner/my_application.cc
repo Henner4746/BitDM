@@ -6,6 +6,7 @@
 #endif
 
 #include "datei_kanal.h"
+#include "datenordner.h"
 #include "einladung_kanal.h"
 #include "fenster.h"
 #include "geheime_ablage.h"
@@ -43,6 +44,8 @@ static void my_application_activate(GApplication* application) {
     fenster_nach_vorn(self->fenster);
     return;
   }
+  // Vor dem Fenster und vor Dart: beide schreiben hinein.
+  datenordner();
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   self->fenster = window;

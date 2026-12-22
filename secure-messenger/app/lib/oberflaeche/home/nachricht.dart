@@ -160,7 +160,10 @@ extension _Nachricht on _HomeState {
   /// Ob man in [cid] gerade schreiben kann. Aus einer Gruppe, in der man
   /// nicht mehr ist, gibt es keine Schreibzeile — und damit nichts, woran
   /// eine Antwort haengen koennte.
+  /// Ebenso wenig bei jemandem, den man auf einem anderen Geraet blockiert hat
+  /// (blockieren.dart, blockiertZeile).
   bool _kannSchreiben(String cid) =>
+      !st.istBlockiert(cid) &&
       !(Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false));
 
   /// Der kleine Knopf neben der Blase, solange die Maus ueber der Zeile steht
@@ -405,7 +408,7 @@ extension _Nachricht on _HomeState {
     final time = zeit ?? zeitVon(m.timestamp);
     // In einer Gruppe steht es je Mitglied hinter den Haken (_zeigeZustellung).
     final nichtDa =
-        !Gruppe.istGruppenId(cid) && m.nichtAngekommen(DateTime.now());
+        !Gruppe.istGruppenId(cid) && m.nichtAngekommen(st.relayStand);
     // Sprachnachrichten gibt es in Fassung 1 noch nicht — der Entwurf zeigte
     // sie, der Kern kennt nur Text. Lieber nichts anzeigen, als etwas
     // vorzutaeuschen — die Darstellung dafuer steht in der Versionsgeschichte

@@ -63,7 +63,8 @@ void main() {
     // TEXT + "keinFinger" und TEXT + if (…) "keinFinger" else "keineSperre"
     final namen = <String>{};
     for (final zeile in quelle.split('\n').where((z) => z.contains('TEXT + '))) {
-      namen.addAll(RegExp(r'"([A-Za-z0-9]+)"').allMatches(zeile).map((m) => m[1]!));
+      final ab = zeile.substring(zeile.indexOf('TEXT + '));
+      namen.addAll(RegExp(r'"([A-Za-z0-9]+)"').allMatches(ab).map((m) => m[1]!));
     }
     expect(namen, hasLength(7), reason: '$namen');
     final alle = {

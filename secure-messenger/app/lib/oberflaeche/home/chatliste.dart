@@ -327,7 +327,7 @@ extension _Chatliste on _HomeState {
 
   Future<void> oeffneChat(String id) async {
     // Wer aus der Suche heraus oeffnet, will danach wieder seine Liste sehen.
-    _sucheLeeren();
+    _sucheVerlassen();
     setState(() { screen = 'chat'; chat = id; sheet = false; });
     await st.unterhaltungOeffnen(id);
   }

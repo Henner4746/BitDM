@@ -376,10 +376,11 @@ extension _Unterhaltung on _HomeState {
   // auch nicht, ob gerade eine galt. Jetzt steht eine Uhr im Kopf: leer, wenn
   // nichts verfaellt, gefaerbt mit der Frist, wenn doch. Antippen waehlt.
 
-  /// Nur wo man schreiben kann: nicht in einer Gruppe, aus der man ausgetreten
-  /// ist. IN DEN NOTIZEN SCHON: dort verfiel zwar alles nach der Vorgabe, aber
+  /// Nur wo man schreiben kann: nicht bei Blockierten, nicht in einer Gruppe,
+  /// aus der man ausgetreten ist. IN DEN NOTIZEN SCHON: dort verfiel zwar alles nach der Vorgabe, aber
   /// der Knopf fehlte, und "/timer" wirkte trotzdem (Testlauf t05, Fund 7).
   bool _fristWaehlbar(String cid) =>
+      !st.istBlockiert(cid) &&
       !(Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false));
 
   /// Was fuer diesen Chat eingestellt ist — 'std' folgt den Einstellungen.
@@ -690,6 +691,8 @@ extension _Unterhaltung on _HomeState {
                 style: mono(size: 12, color: p.dim)),
           ),
         )
+      else if (st.istBlockiert(cid))
+        blockiertZeile(cid)
       else
       Container(
         // MIT SCHLUESSEL. Verschwand der Fehlerkasten darueber, hielt Flutter

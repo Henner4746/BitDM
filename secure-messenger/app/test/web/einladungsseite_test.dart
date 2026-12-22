@@ -127,10 +127,22 @@ void main() {
   test('"Einladung öffnen" ohne BitDM: nach 1,5 s sagt die Seite es', () {
     expect(seite, contains('}, 1500);'));
     expect(mitte, contains('Hat sich nichts geöffnet?'));
+    // 2.0.0 und 2.1.0 kennen bitdm:// noch nicht: dann ist BitDM da, und
+    // trotzdem geht nichts auf.
+    expect(mitte, contains('oder deine Version ist zu alt'));
+    expect(mitte, contains('or your version is too old'));
     // Und nicht, wenn BitDM aufging: dann ist die Seite weg vom Fenster.
     for (final e in ['visibilitychange', 'pagehide', 'blur']) {
       expect(seite, contains("addEventListener('$e'"), reason: e);
     }
+  });
+
+  test('Linux: GitHub geht in einem eigenen Tab auf', () {
+    // Sonst ist die Seite weg, bevor Schritt 2 die Einladung kopiert hat.
+    final knopf = RegExp('<a class="btn btn-primary" data-system="linux"[^>]*>')
+        .firstMatch(mitte)![0]!;
+    expect(knopf, contains('target="_blank"'));
+    expect(knopf, contains('rel="noopener"'));
   });
 
   group('Die Seite liest einen Link wie die App', () {

@@ -283,8 +283,8 @@ extension _Gruppen on _HomeState {
   /// langen Druck, aber dort, wo man ohnehin nach der Gruppe sieht. Den
   /// langen Druck findet ein Erstnutzer nicht.
   ///
-  /// Anheften und Stumm gelten nur auf diesem Geraet (MessengerCore
-  /// .setzeOrdnung). Die Frist reist mit jeder eigenen Nachricht mit, darum
+  /// Stumm gilt nur auf diesem Geraet, Anheften auf allen eigenen
+  /// (MessengerCore.setzeOrdnung). Die Frist reist mit jeder eigenen Nachricht mit, darum
   /// nur in einer Gruppe, in der man noch schreiben kann.
   List<Widget> _gruppenEinstellungen(Gruppe g) => [
         const SizedBox(height: 8),
@@ -526,7 +526,7 @@ extension _Gruppen on _HomeState {
     if (!mounted) return;
     // Nach zwei Wochen hat der Server sie weggeworfen: wer sie bis dahin nicht
     // hat, bekommt sie nicht mehr von selbst ([Message.nichtAngekommen]).
-    final zuSpaet = m.nichtAngekommen(DateTime.now());
+    final zuSpaet = m.nichtAngekommen(st.relayStand);
     final fehlt = g.mitglieder
         .any((x) => x != st.meineAdresse && !haben.contains(x));
     showModalBottomSheet<void>(

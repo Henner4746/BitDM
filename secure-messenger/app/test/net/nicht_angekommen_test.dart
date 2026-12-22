@@ -234,6 +234,59 @@ void main() {
       expect(nachricht(bob.adresse, id).schonBeimRelay, isTrue);
     });
 
+    test('SCHLIEF DER RECHNER ZWEI WOCHEN mit offener App, gilt dasselbe',
+        () async {
+      final bob = await Fremder.mitGeraeten([1]);
+      await verbinde([bob]);
+      final id = (await kern.sendMessage(bob.adresse, 'hallo')).id;
+      await warteBis(
+          () => nachricht(bob.adresse, id).status == MessageStatus.sent);
+      altere(id, 20);
+      await kern.disconnect();
+      kern.abgeholtBis = DateTime.now().toUtc().subtract(const Duration(days: 15));
+      final neuGelesen = <String>[];
+      final abo = kern.verlaufGeaendert.listen(neuGelesen.add);
+      addTearDown(abo.cancel);
+      await kern.connect();
+      expect(nachricht(bob.adresse, id).nichtAngekommen(DateTime.now()), isFalse,
+          reason: 'die Quittung kann beim Relay verfallen sein');
+      await warteBis(() => neuGelesen.isNotEmpty);
+      expect(neuGelesen, contains(bob.adresse),
+          reason: 'die offene Unterhaltung zeigt noch den alten Stand');
+    });
+
+    test('ERST ABHOLEN, DANN BEHAUPTEN: ohne Netz und gleich nach dem '
+        'Verbinden kann die Quittung noch beim Relay liegen', () async {
+      final bob = await Fremder.mitGeraeten([1]);
+      await verbinde([bob]);
+      final id = (await kern.sendMessage(bob.adresse, 'hallo')).id;
+      await warteBis(
+          () => nachricht(bob.adresse, id).status == MessageStatus.sent);
+      altere(id, 15);
+      bool behauptet() =>
+          nachricht(bob.adresse, id).nichtAngekommen(kern.relayStand);
+
+      await kern.disconnect();
+      final zuletzt = DateTime.now().toUtc().subtract(const Duration(days: 3));
+      kern.abgeholtBis = zuletzt;
+      expect(behauptet(), isFalse, reason: 'ohne Netz');
+      final neuGelesen = <String>[];
+      final abo = kern.verlaufGeaendert.listen(neuGelesen.add);
+      addTearDown(abo.cancel);
+      kern.abholFrist = const Duration(milliseconds: 300);
+      await kern.connect();
+      expect(behauptet(), isFalse, reason: 'die Quittung ist noch unterwegs');
+      expect(await warteBis(behauptet), isTrue);
+      await warteBis(() => neuGelesen.isNotEmpty);
+      expect(neuGelesen, contains(bob.adresse));
+
+      // Der Deckel war drei Tage zu, und die Verbindung gilt noch als offen.
+      kern.abgeholtBis = zuletzt;
+      expect(behauptet(), isFalse, reason: 'die Leitung ist laengst tot');
+      await kern.disconnect();
+      expect(kern.abgeholtBis, zuletzt);
+    });
+
     test('GRUPPE: nur wer sie nicht hat, bekommt sie noch einmal', () async {
       const gid = 'g-NNNNNNNNNNNNNNNNNNNNNN';
       final bob = await Fremder.mitGeraeten([1]);
@@ -249,8 +302,8 @@ void main() {
           await warteBis(() => nachricht(gid, id).status == MessageStatus.sent),
           isTrue);
       kern.datenbankFuerTest.transaction((raw) => raw.execute(
-          'INSERT INTO gruppen_quittung (chat_id, message_id, mitglied, am) '
-          'VALUES (?,?,?,0)',
+          'INSERT OR REPLACE INTO gruppen_quittung (chat_id, message_id, mitglied, am) '
+          'VALUES (?,?,?,1)',
           [gid, id, bob.adresse]));
       altere(id, 15);
       expect(await kern.sendeNochmal(gid, id), isTrue);

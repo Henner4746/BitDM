@@ -143,7 +143,15 @@ enum PayloadKind {
   /// Fassung verschweigen kann: dann erfahren Kontakte und eigene Geraete sie
   /// hierueber vom Besitzer. Nie im Verlauf, nie gespiegelt. 2.0.0 kennt die
   /// Art nicht und verwirft sie still.
-  geraeteliste(20);
+  geraeteliste(20),
+
+  /// WAS DIE EIGENEN GERAETE EINANDER SAGEN (eigene_geraete.dart): Kontakte
+  /// und Gruppen beim Koppeln, eine abgelehnte Anfrage, eine Sperre, der
+  /// Lesestand. `x` ist JSON, die Art steht darin in `a`.
+  ///
+  /// Nur von der eigenen Adresse genommen, nie an jemand anderen geschickt.
+  /// Fassungen bis 2.2.0 kennen die Art nicht und verwerfen sie still.
+  abgleich(21);
 
   const PayloadKind(this.code);
   final int code;
@@ -561,6 +569,14 @@ class Payload {
         text: stand,
       );
 
+  factory Payload.abgleich(String messageId, String inhalt, DateTime sentAt) =>
+      Payload(
+        kind: PayloadKind.abgleich,
+        messageId: messageId,
+        sentAt: sentAt,
+        text: inhalt,
+      );
+
   factory Payload.gruppenAustritt(
           String messageId, String gruppe, DateTime sentAt) =>
       Payload(
@@ -842,6 +858,9 @@ class Payload {
     }
     if (kind == PayloadKind.geraeteliste && (text is! String || text.isEmpty)) {
       throw const PayloadFormatException('Geraeteliste ohne Inhalt');
+    }
+    if (kind == PayloadKind.abgleich && (text is! String || text.isEmpty)) {
+      throw const PayloadFormatException('Abgleich ohne Inhalt');
     }
 
     // DIE ZAHLUNGSANFRAGE fehlt still, wenn sie nicht taugt — dann ist es

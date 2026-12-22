@@ -106,8 +106,16 @@ class EmpfangsDienst : Service() {
         }
     }
 
+    /**
+     * [stoppe] traegt den Dienst VORHER aus. Steht er hier noch als laufend
+     * da, war es Android — etwa weil BitDM in den Akku-Einstellungen auf
+     * "Eingeschraenkt" steht. Dann gilt dasselbe wie bei [onTimeout]: sagen.
+     */
     override fun onDestroy() {
-        if (laufend === this) laufend = null
+        if (laufend === this) {
+            laufend = null
+            BitdmMaschine.sage("zeitAbgelaufen")
+        }
         super.onDestroy()
     }
 
