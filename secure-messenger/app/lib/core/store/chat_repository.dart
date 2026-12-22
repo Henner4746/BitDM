@@ -595,6 +595,19 @@ class ChatRepository {
     return v == null ? null : DateTime.fromMillisecondsSinceEpoch(v, isUtc: true);
   }
 
+  /// Wann die naechste geplante Nachricht hinaus soll — AUCH, wenn ihre Zeit
+  /// schon vorbei ist und sie noch hier liegt. Danach stellt Android seinen
+  /// Wecker; [naechsteGeplante] ist nur fuer den Zeitgeber in Dart.
+  DateTime? offeneGeplante() {
+    final r = db.raw.select(
+        'SELECT MIN(faellig) v FROM messages '
+        'WHERE faellig IS NOT NULL AND status = ? AND is_mine = 1 '
+        'AND widerrufen = 0',
+        [MessageStatus.sending.index]);
+    final v = r.isEmpty ? null : r.first['v'] as int?;
+    return v == null ? null : DateTime.fromMillisecondsSinceEpoch(v, isUtc: true);
+  }
+
   /// Wann die naechste Nachricht ablaeuft — damit der Aufrufer einen Wecker
   /// stellen kann, statt im Sekundentakt nachzusehen.
   DateTime? naechsterVerfall() {

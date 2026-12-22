@@ -319,7 +319,12 @@
         </service>
 
         <!-- Weckt BitDM zum Nachsehen, auch wenn der Prozess weg ist, und
-             setzt den Empfang nach einem Neustart oder einem Update fort. -->
+             setzt den Empfang nach einem Neustart oder einem Update fort.
+             Klingelt auch, wenn eine geplante Nachricht hinaus soll.
+
+             LOCKED_BOOT_COMPLETED fehlt mit Absicht: vor dem ersten Entsperren
+             des Handys sind Datenbank und Schluessel noch zu, es gaebe nichts
+             zu holen. BOOT_COMPLETED kommt gleich danach. -->
         <receiver
             android:name=".Empfangswecker"
             android:exported="false">

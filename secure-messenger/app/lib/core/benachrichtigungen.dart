@@ -459,7 +459,11 @@ class Benachrichtigungen {
     try {
       await _plugin.cancel(id: _nachricht);
       for (final id in _hinweise) {
-        if (auchFremde || _stehen.contains(id)) await _plugin.cancel(id: id);
+        // [_vielleicht] zeigt auch Android selbst (Oeffnungshinweis.kt), und
+        // davon weiss [_stehen] nichts.
+        if (auchFremde || id == _vielleicht || _stehen.contains(id)) {
+          await _plugin.cancel(id: id);
+        }
       }
       _stehen.clear();
       if (weg == MeldeWeg.windows && !_warnungSteht) await _plugin.cancelAll();

@@ -1293,6 +1293,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Duration blickPause = const Duration(seconds: 4);
   static const int blickVersuche = 3;
 
+  /// Woher die Zeit der naechsten geplanten Nachricht kommt. Nur der echte
+  /// Kern kennt sie; in Tests hereinreichbar, wie [verfallsQuelle].
+  @visibleForTesting
+  DateTime? Function()? geplantQuelle;
+
   Future<void>? _blickLauf;
   DateTime? _letzterBlick;
   EmpfangsPlan? _gemeldeterPlan;
@@ -1959,6 +1964,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         _planeFernloeschung();
       }))
       ..add(core.neuesteFassungGemeldet.listen(_nimmNeuesteFassung))
+      // Geplantes ist hinaus oder neu dazugekommen: Android stellt den Wecker
+      // um ([_meldePlan], in notifyListeners).
+      ..add((_echt?.geplantGeaendert ?? const Stream<void>.empty())
+          .listen((_) => notifyListeners()))
       // Die Geraeteliste: Stand, Liste, laufender Beitritt. Eine Abmeldung
       // raeumt die Oberflaeche ab wie "alles loeschen", nur ohne die
       // Datenbank anzufassen.

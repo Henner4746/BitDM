@@ -287,9 +287,17 @@ object BitdmMaschine {
                     sprache = aufruf.argument<String>("sprache") ?: alt.sprache,
                     ruheVon = aufruf.argument<Int>("ruheVon") ?: alt.ruheVon,
                     ruheBis = aufruf.argument<Int>("ruheBis") ?: alt.ruheBis,
+                    hinweis = aufruf.argument<String>("hinweis") ?: "",
+                    // Number: Dart schickt je nach Groesse Int oder Long.
+                    geplantUm = aufruf.argument<Number>("geplantUm")?.toLong()
+                        ?: alt.geplantUm,
+                    offenJetzt = aufruf.argument<Boolean>("offenJetzt") ?: false,
+                    offenNeu = aufruf.argument<Boolean>("offenNeu") ?: false,
+                    geplantHinweis = aufruf.argument<String>("geplantHinweis") ?: "",
                 )
                 plan.schreibe(app)
                 Empfangswecker.stelle(app, plan)
+                Empfangswecker.stelleGeplant(app, plan)
                 ergebnis.success(true)
             }
             // Der Rueckweg: Sprache und Ruhezeit stehen in der

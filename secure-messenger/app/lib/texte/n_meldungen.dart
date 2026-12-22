@@ -19,8 +19,6 @@ const Map<String, Map<String, String>> texteMeldungen = {
 
     // Meldungen.
     'n_meldungen.vielleicht': 'A message may be waiting. Unlock to fetch it.',
-    'n_meldungen.gesperrtSeitNeustart':
-        'BitDM is locked and is not receiving. Please unlock it once.',
     'n_meldungen.schwaecher':
         'Android stopped live receiving. BitDM now checks every 15 minutes.',
     'n_meldungen.anstossWeg':
@@ -88,8 +86,6 @@ const Map<String, Map<String, String>> texteMeldungen = {
 
     'n_meldungen.vielleicht':
         'Vielleicht wartet eine Nachricht. Zum Abholen entsperren.',
-    'n_meldungen.gesperrtSeitNeustart':
-        'BitDM ist gesperrt und empfängt nichts. Bitte einmal entsperren.',
     'n_meldungen.schwaecher':
         'Android hat den ständigen Empfang beendet. BitDM sieht jetzt alle 15 Minuten nach.',
     'n_meldungen.anstossWeg':

@@ -24,7 +24,8 @@ class Meldetexte {
     this.bisSperre = 'Empfängt, bis BitDM sperrt',
     this.vielleicht = 'Vielleicht wartet eine Nachricht. Zum Abholen entsperren.',
     this.gesperrtSeitNeustart =
-        'BitDM ist gesperrt und empfängt nichts. Bitte einmal entsperren.',
+        'BitDM einmal öffnen, damit Nachrichten ankommen',
+    this.geplantWartet = 'BitDM einmal öffnen, damit eine Nachricht hinausgeht',
     this.schwaecher =
         'Android hat den ständigen Empfang beendet. BitDM sieht jetzt alle 15 Minuten nach.',
     this.anstossWeg =
@@ -43,6 +44,9 @@ class Meldetexte {
   final String bisSperre;
   final String vielleicht;
   final String gesperrtSeitNeustart;
+
+  /// Eine geplante Nachricht ist faellig, und BitDM ist gesperrt.
+  final String geplantWartet;
   final String schwaecher;
   final String anstossWeg;
   final String anfrage;
@@ -90,7 +94,11 @@ extension HintergrundEmpfang on AppState {
     // steht still, solange das Handy schlaeft; dieser Aufruf kommt aus dem
     // Schlaf. Ohne das hier bliebe BitDM bis zum naechsten Aufwachen offen.
     _planeHintergrundSperre();
-    if (!empfangMoeglich || _fernNachfrist || einstellungen.nurNahbereich) return;
+    if (_fernNachfrist || einstellungen.nurNahbereich) return;
+    // AUCH OHNE EMPFANG, WENN ETWAS GEPLANTES HINAUS SOLL. "Aus" heisst, dass
+    // BitDM nicht von selbst nachsieht — nicht, dass es liegen laesst, was der
+    // Mensch fuer jetzt bestellt hat.
+    if (!empfangMoeglich && !_geplanteFaellig) return;
     _letzterBlick = DateTime.now();
 
     // EINE STEHENDE LEITUNG KANN TOT SEIN, ohne dass es hier jemand merkt:
@@ -112,7 +120,8 @@ extension HintergrundEmpfang on AppState {
       // Der Stand kommt ueber einen Strom an, also einen Schritt spaeter.
       await Future<void>.delayed(Duration.zero);
       if (verbindung == ConnectionState.online) break;
-      if (_imVordergrund || !empfangMoeglich || abgewiesen) return;
+      if (_imVordergrund || abgewiesen) return;
+      if (!empfangMoeglich && !_geplanteFaellig) return;
       // Gleich nach dem Aufwachen ist das Netz oft noch nicht da.
       if (versuch < AppState.blickVersuche) await Future<void>.delayed(blickPause);
     }
@@ -123,6 +132,20 @@ extension HintergrundEmpfang on AppState {
     }
     if (_imVordergrund || gesperrt || _entsorgt || _leitungBleibt) return;
     await core.disconnect();
+  }
+
+  /// Wann die naechste geplante Nachricht hinaus soll, oder null.
+  DateTime? get _geplantOffen {
+    final quelle = geplantQuelle;
+    if (quelle != null) return quelle();
+    return _echt?.geplantOffen;
+  }
+
+  /// Ob eine geplante Nachricht gerade hinaus kann und soll.
+  bool get _geplanteFaellig {
+    if (!hatIdentitaet || gesperrt) return false;
+    final um = _geplantOffen;
+    return um != null && !um.isAfter(DateTime.now());
   }
 
   /// Ein Anstoss ist angekommen: verbinden, abholen, wieder trennen.
@@ -176,20 +199,15 @@ extension HintergrundEmpfang on AppState {
     await boot();
     if (_imVordergrund || _entsorgt || !bereit || !hatIdentitaet) return;
     if (gesperrt) {
-      // "Nie sperren" gilt fuer eine App, die laeuft. Nach einem Neustart des
-      // Handys ist sie zu, bis jemand entsperrt — und wer "nie" gewaehlt hat,
-      // rechnet damit nicht. EINMAL sagen; der Plan von eben ([_meldePlan])
-      // stellt den Wecker ab, damit es nicht alle 15 Minuten wiederkommt.
+      // EINMAL sagen; der Plan von eben ([_meldePlan]) stellt den Wecker ab,
+      // damit es nicht alle 15 Minuten wiederkommt. Meist sagt Android es
+      // schon selbst, ohne Dart zu starten (Oeffnungshinweis.kt). Hier kommt
+      // vorbei, wer von 2.2.0 aktualisiert: davor gab es keinen Plan.
       //
       // DIREKT AN DEN DIENST und nicht ueber [_beendeHintergrundempfang]:
       // gestartet hat ihn Android selbst, Dart weiss davon nichts.
       await empfangsDienst?.stoppe();
-      //
-      // Ob die Frist "nie" war, ist hier nicht zu lesen: bei zugem Tresor
-      // gilt sie als "sofort" (vault_store.dart, faecher). Es folgt aus dem
-      // Start selbst — ohne Anstoss weckt Android nur, wenn der Plan es fuer
-      // lohnend hielt, und das tut er mit Sperre nur bei "nie" ([_plan]).
-      if (empfangsTakt.an && !empfangsTakt.angestossen) {
+      if (empfangsTakt.an && !empfangsTakt.angestossen && !await _jetztRuhezeit()) {
         await Benachrichtigungen.instanz
             .zeigeVielleicht(text: meldetexte.gesperrtSeitNeustart);
       }
@@ -278,8 +296,12 @@ extension HintergrundEmpfang on AppState {
 
   EmpfangsPlan _plan() {
     final geht = empfangMoeglich;
-    final ohneSperre = faktoren.isEmpty || _nieSperren;
+    // "NIE SPERREN" ZAEHLT HIER ALS SPERRE. Es gilt fuer eine App, die laeuft;
+    // ein neuer Prozess ist zu, bis jemand entsperrt. Bis 22.12.2026 fuhr
+    // Android dafuer eine Flutter-Maschine hoch, nur um das festzustellen.
+    final ohneSperre = faktoren.isEmpty;
     final e = einstellungen;
+    final geplant = _geplantOffen;
     // Nach dem Loeschen bleibt nichts stehen, sonst was vorher galt.
     final int? von;
     final int? bis;
@@ -301,8 +323,8 @@ extension HintergrundEmpfang on AppState {
               ? (pushGestoert ? EmpfangsTakt.viertelstunde : EmpfangsTakt.vierStunden).minuten
               : _blickAbstand.inMinutes,
       behalten: geht,
-      // Ohne Sperre kann ein neuer Prozess abholen. Mit "nie sperren" nicht —
-      // aber er soll es dann SAGEN koennen ([starteImHintergrund]).
+      // Ohne Sperre kann ein neuer Prozess abholen. Mit einer sagt Android
+      // stattdessen [EmpfangsPlan.hinweis].
       kaltstart: geht && ohneSperre,
       dienst: geht && !empfangsTakt.angestossen,
       titel: empfangTitelText,
@@ -314,6 +336,25 @@ extension HintergrundEmpfang on AppState {
               : null,
       ruheVon: von,
       ruheBis: bis,
+      // Beim Anstoss nicht: dort kommt "Vielleicht wartet eine Nachricht",
+      // sobald wirklich etwas da ist.
+      hinweis: hatIdentitaet &&
+              !ohneSperre &&
+              empfangsTakt.an &&
+              (!empfangsTakt.angestossen || pushGestoert)
+          ? meldetexte.gesperrtSeitNeustart
+          : '',
+      geplantUm: !hatIdentitaet
+          ? 0
+          : gesperrt
+              ? null
+              : e.nurNahbereich
+                  // Ohne Relay gibt es nichts, wofuer sich das Wecken lohnt.
+                  ? 0
+                  : geplant?.millisecondsSinceEpoch ?? 0,
+      offenJetzt: hatIdentitaet && !gesperrt,
+      offenNeu: hatIdentitaet && !gesperrt && ohneSperre,
+      geplantHinweis: hatIdentitaet ? meldetexte.geplantWartet : '',
     );
   }
 

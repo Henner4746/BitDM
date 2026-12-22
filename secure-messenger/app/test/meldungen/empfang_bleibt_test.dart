@@ -339,7 +339,10 @@ void main() {
       await a.st.boot();
       await a.st.fuegeBiometrieHinzu();
       await a.st.setzeSperrfrist(-1);
-      expect(a.wecker.plan.kaltstart, isTrue);
+      expect(a.wecker.plan.kaltstart, isFalse,
+          reason: 'ein neuer Prozess waere gesperrt; das sagt Android selbst');
+      expect(a.wecker.plan.hinweis, a.st.meldetexte.gesperrtSeitNeustart);
+      expect(a.wecker.plan.minuten, 15, reason: 'solange er laeuft, empfaengt er');
 
       a.neuerProzess();
       a.kern.verschlossen = true;

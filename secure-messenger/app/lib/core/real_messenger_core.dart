@@ -4231,6 +4231,16 @@ class RealMessengerCore implements MessengerCore {
 
   Timer? _geplantWecker;
 
+  /// Wann die naechste geplante Nachricht hinaus soll, auch wenn die Zeit
+  /// schon vorbei ist. Gemerkt und nicht gefragt: AppState liest es bei jeder
+  /// Aenderung, und die Abfrage geht ueber alle Nachrichten.
+  DateTime? get geplantOffen => _geplantOffen;
+  DateTime? _geplantOffen;
+
+  /// [geplantOffen] hat sich geaendert.
+  Stream<void> get geplantGeaendert => _geplantWechsel.stream;
+  final _geplantWechsel = StreamController<void>.broadcast();
+
   /// Der Wecker nach einer Bremse des Relays. Siehe [_relayHatGebremst].
   Timer? _bremsWecker;
   Duration _bremsPause = bremsPauseAnfang;
@@ -4427,9 +4437,11 @@ class RealMessengerCore implements MessengerCore {
   /// der gewoehnliche Nachversand, was faellig ist, und der Wecker wird auf
   /// die naechste gestellt. Ist die App zu dieser Zeit zu, holt das naechste
   /// Verbinden sie nach — derselbe Weg wie fuer jede liegengebliebene
-  /// Nachricht.
+  /// Nachricht. Am Handy sorgt [geplantOffen] dafuer, dass Android zur
+  /// geplanten Zeit weckt (Empfangswecker.kt).
   void _planeGeplante() {
     _geplantWecker?.cancel();
+    _merkeGeplantOffen();
     final naechste = _chats?.naechsteGeplante();
     if (naechste == null) return;
     var warte = naechste.difference(DateTime.now().toUtc());
@@ -4438,6 +4450,13 @@ class RealMessengerCore implements MessengerCore {
       _stosseNachversandAn();
       _nachversandLauf.whenComplete(_planeGeplante);
     });
+  }
+
+  void _merkeGeplantOffen() {
+    final offen = _chats?.offeneGeplante();
+    if (offen == _geplantOffen) return;
+    _geplantOffen = offen;
+    if (!_geplantWechsel.isClosed) _geplantWechsel.add(null);
   }
 
   // ══════════════════════════════ Reaktionen, Bearbeiten, Loeschen, Suche
@@ -7105,6 +7124,12 @@ class RealMessengerCore implements MessengerCore {
   void _stosseNachversandAn() {
     _nachversandLauf = _nachversandLauf
         .then((_) => _sendeUnversandtes())
+        .then((_) {
+          // Ist die geplante hinaus? Nur fragen, wenn eine aussteht — und
+          // den Zeitgeber nicht anfassen: wer ihn genau zur geplanten Zeit
+          // neu stellt, verliert sie zwischen "noch nicht" und "schon vorbei".
+          if (_geplantOffen != null) _merkeGeplantOffen();
+        })
         // Sonst bliebe die Kette vergiftet: jeder spaetere Nachversand haengte
         // sich an eine Zukunft, die schon mit einem Fehler abgeschlossen ist,
         // und liefe nie.
@@ -7521,6 +7546,7 @@ class RealMessengerCore implements MessengerCore {
     _vergissPlatz();
     _gruppeDraussen.clear();
     await _verlaufWechsel.close();
+    await _geplantWechsel.close();
     await _tippen.close();
     await _gruppenWechsel.close();
   }
