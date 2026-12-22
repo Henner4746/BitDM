@@ -238,6 +238,13 @@ void main() {
     await tester.tap(knopf('keyStoreRetry'));
     await warte(tester);
     expect(meldung(), findsOneWidget);
+
+    // DIE EINGABETASTE TUT DASSELBE wie der eine Knopf (r8-linux, Fund 16).
+    aufrufe.clear();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await warte(tester);
+    expect(aufrufe, isNotEmpty, reason: 'die Eingabetaste versuchte nichts');
+    expect(meldung(), findsOneWidget);
     expect(knopf('keyStoreRetry'), findsOneWidget, reason: 'der Knopf muss wieder bedienbar sein');
     expect(aufrufe, everyElement('read'));
 

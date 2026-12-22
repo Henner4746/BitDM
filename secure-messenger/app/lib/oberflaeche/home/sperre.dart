@@ -66,6 +66,14 @@ extension _Sperre on _HomeState {
         beruhigung: t('n_pcstart.offenSicher'),
       );
 
+  /// "Erneut versuchen" — der Knopf und die Eingabetaste (tastatur.dart).
+  void _nochmalStarten() {
+    _starte();
+    // boot() traegt sich sofort als laufend ein; neu zeichnen, damit der Knopf
+    // das zeigt.
+    setState(() {});
+  }
+
   /// Der Start kommt nicht weiter: was los ist, dass nichts verloren ist, und
   /// "Erneut versuchen". Mehr nicht.
   Widget _startHaeltAn({
@@ -91,14 +99,7 @@ extension _Sperre on _HomeState {
           const SizedBox(height: 14),
           outlineBtn(
               t(laeuft ? 'keyStoreTrying' : 'keyStoreRetry'),
-              laeuft
-                  ? null
-                  : () {
-                      _starte();
-                      // boot() traegt sich sofort als laufend ein; neu
-                      // zeichnen, damit der Knopf das zeigt.
-                      setState(() {});
-                    },
+              laeuft ? null : _nochmalStarten,
               padding: const EdgeInsets.all(13),
               weight: FontWeight.w500),
           if (st.schluesselspeicherAusweg) ..._speicherAusweg(laeuft: laeuft),

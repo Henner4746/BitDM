@@ -460,6 +460,14 @@ extension _Tastatur on _HomeState {
   /// nichts, und das ist besser als eine Taste, die auf einem Bildschirm etwas
   /// anderes tut als auf dem daneben.
   VoidCallback? _hauptKnopf() {
+    // DER START HAELT AN (Schluesselbund zu, zweites Fenster): "Erneut
+    // versuchen" ist dort der einzige Knopf (sperre.dart, _startHaeltAn).
+    // Nicht auf dem Ausweg ueber die zwoelf Woerter.
+    if (!st.bereit &&
+        (st.schonOffen || st.schluesselspeicherZu) &&
+        !const {'restore', 'creating'}.contains(screen)) {
+      return st.startetGerade ? null : _nochmalStarten;
+    }
     if (!st.bereit || st.gesperrt) return null;
     // Solange eine Ueberlagerung offen ist, gehoert die Taste ihr.
     if (enroll != null || panic || sheet) return null;
