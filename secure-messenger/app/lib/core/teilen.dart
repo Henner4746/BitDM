@@ -28,10 +28,14 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Ein geteiltes Bild — als Kopie im Zwischenspeicher der App.
+/// Eine geteilte Datei — als Kopie im Zwischenspeicher der App.
+///
+/// HEISST NOCH NACH DEM BILD, weil es bis 22.12.2026 nur Bilder gab. Ob es
+/// eines ist, sagt [istBild]: nur dann gibt es ein Vorschaubild.
 @immutable
 class GeteiltesBild {
-  const GeteiltesBild({required this.pfad, required this.name, required this.groesse});
+  const GeteiltesBild(
+      {required this.pfad, required this.name, required this.groesse, this.istBild = true});
 
   /// Wo die Kopie liegt. Der Dateiname beginnt immer mit [vorsilbe].
   final String pfad;
@@ -42,6 +46,14 @@ class GeteiltesBild {
   final String name;
 
   final int groesse;
+
+  /// Ob die teilende App es als Bild ausgibt.
+  final bool istBild;
+
+  /// Ob ein Vorschaubild gezeigt werden darf. NICHT BEI ALLEM: zum Zeigen
+  /// liegt die Datei einmal ganz im Speicher, und ein Video von einem
+  /// Gigabyte waere dabei kein Bild geworden, sondern ein Absturz.
+  bool get vorschauMoeglich => istBild && groesse <= 64 * 1024 * 1024;
 
   File get datei => File(pfad);
 
@@ -63,6 +75,7 @@ class GeteiltesBild {
       pfad: pfad,
       name: saubererName(roh['name']),
       groesse: groesse is int && groesse > 0 ? groesse : 0,
+      istBild: roh['bild'] != false,
     );
   }
 
@@ -86,7 +99,10 @@ class Geteiltes {
     this.text,
     this.bilder = const [],
     this.uebersprungen = 0,
+    this.zuGross = 0,
+    this.keinPlatz = 0,
     this.gekuerzt = false,
+    this.kommtNoch = false,
   });
 
   /// Der geteilte Text (oft ein Link), oder null.
@@ -94,17 +110,31 @@ class Geteiltes {
 
   final List<GeteiltesBild> bilder;
 
-  /// Wie viele Teile nicht uebernommen wurden: zu gross, kein Bild, nicht
-  /// lesbar oder mehr als [hoechstBilder]. Die Oberflaeche sagt es, statt sie
-  /// still fallen zu lassen.
+  /// Wie viele Teile nicht uebernommen wurden: nicht lesbar, nicht erlaubt
+  /// oder mehr als [hoechstBilder]. Die Oberflaeche sagt es, statt sie still
+  /// fallen zu lassen.
   final int uebersprungen;
+
+  /// Wie viele groesser als [hoechstGroesse] waren.
+  final int zuGross;
+
+  /// Wie viele nicht mehr auf das Geraet passten.
+  final int keinPlatz;
+
+  /// Es wird noch kopiert (ein Video, eine Datei aus der Cloud). Der Rest ist
+  /// dann leer; ist es so weit, meldet die Plattform sich wieder.
+  final bool kommtNoch;
 
   /// Ob der Text laenger als [hoechstZeichen] war und abgeschnitten wurde.
   final bool gekuerzt;
 
-  /// Hoechstens so viele Bilder auf einmal. Dieselbe Zahl steht in
+  /// Hoechstens so viele Dateien auf einmal. Dieselbe Zahl steht in
   /// TeilenKanal.kt (HOECHSTENS_BILDER).
   static const int hoechstBilder = 10;
+
+  /// Hoechstens so gross je Datei. Dieselbe Zahl steht in TeilenKopie.kt
+  /// (HOECHSTENS); dort steht auch, warum.
+  static const int hoechstGroesse = 1024 * 1024 * 1024;
 
   /// Hoechstens so viele Zeichen Text. Dieselbe Zahl steht in TeilenKanal.kt
   /// (HOECHSTENS_ZEICHEN). Eine Nachricht darf ohnehin nur 4096 Bytes haben;
@@ -128,8 +158,12 @@ class Geteiltes {
     }
     if (text != null && text.trim().isEmpty) text = null;
 
-    final ueber = roh['uebersprungen'];
-    var uebersprungen = ueber is int && ueber > 0 ? (ueber > 999 ? 999 : ueber) : 0;
+    if (roh['kommtNoch'] == true) return const Geteiltes(kommtNoch: true);
+
+    int zahl(Object? v) => v is int && v > 0 ? (v > 999 ? 999 : v) : 0;
+    var uebersprungen = zahl(roh['uebersprungen']);
+    final zuGross = zahl(roh['zuGross']);
+    final keinPlatz = zahl(roh['keinPlatz']);
     final bilder = <GeteiltesBild>[];
     final liste = roh['bilder'];
     if (liste is List) {
@@ -143,8 +177,13 @@ class Geteiltes {
       }
     }
     final g = Geteiltes(
-        text: text, bilder: bilder, uebersprungen: uebersprungen, gekuerzt: gekuerzt);
-    if (g.leer && uebersprungen == 0) return null;
+        text: text,
+        bilder: bilder,
+        uebersprungen: uebersprungen,
+        zuGross: zuGross,
+        keinPlatz: keinPlatz,
+        gekuerzt: gekuerzt);
+    if (g.leer && uebersprungen + zuGross + keinPlatz == 0) return null;
     return g;
   }
 }
@@ -159,6 +198,9 @@ abstract class TeilenQuelle {
 
   /// Meldet [beiNeuem], sobald die Plattform etwas Neues hat. Null meldet ab.
   void horche(void Function()? beiNeuem);
+
+  /// Haelt ein laufendes Kopieren an ([Geteiltes.kommtNoch]).
+  Future<void> brichAb() async {}
 }
 
 /// Die echte, ueber den Kanal in TeilenKanal.kt. Nur unter Android; sonst
@@ -180,6 +222,18 @@ class SystemTeilenQuelle extends TeilenQuelle {
       return null;
     } on PlatformException {
       return null;
+    }
+  }
+
+  @override
+  Future<void> brichAb() async {
+    if (!_aufAndroid) return;
+    try {
+      await _kanal.invokeMethod<void>('brichAb');
+    } on MissingPluginException {
+      // Dann laeuft auch nichts.
+    } on PlatformException {
+      // ebenso
     }
   }
 
@@ -239,6 +293,14 @@ class TeilenAblauf extends ChangeNotifier {
     if (alt != null) await _loesche(alt.bilder);
   }
 
+  /// "Abbrechen", waehrend noch kopiert wird.
+  Future<void> brichKopierenAb() async {
+    if (_wartend?.kommtNoch != true) return;
+    _wartend = null;
+    notifyListeners();
+    await quelle.brichAb();
+  }
+
   /// Ordnet das Wartende dem Chat [chatId] zu und gibt den Text fuer das
   /// Eingabefeld zurueck (oder null). HIER WIRD NICHTS GESENDET.
   ///
@@ -247,7 +309,7 @@ class TeilenAblauf extends ChangeNotifier {
   /// der Zeit gar nicht erst.
   String? ordneZu(String chatId) {
     final g = _wartend;
-    if (g == null || _sendet) return null;
+    if (g == null || g.kommtNoch || _sendet) return null;
     _wartend = null;
     if (g.bilder.isNotEmpty) {
       if (_zielChat == chatId) {
@@ -268,6 +330,7 @@ class TeilenAblauf extends ChangeNotifier {
   Future<void> verwirfWartendes() async {
     final g = _wartend;
     if (g == null) return;
+    if (g.kommtNoch) return brichKopierenAb();
     _wartend = null;
     notifyListeners();
     await _loesche(g.bilder);

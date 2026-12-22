@@ -24,6 +24,7 @@ void main() {
               builder: (_) => const KameraFotoScreen(
                 hinweis: 'Bleibt hier',
                 keineKamera: 'Keine Kamera',
+                streikt: 'Antwortet nicht',
                 abbrechen: 'Abbrechen',
                 ausloesen: 'Foto aufnehmen',
                 wechseln: 'Wechseln',
