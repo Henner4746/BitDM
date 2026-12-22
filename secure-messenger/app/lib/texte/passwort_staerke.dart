@@ -16,6 +16,8 @@ const Map<String, Map<String, String>> textePasswortStaerke = {
         'Strong. This only holds if it is not a known saying or a line from a song, and if you use it nowhere else.',
     'passwort_staerke.zuSchwach':
         'This password is too weak. Take four random words, for example "tree lamp river cloud", or make it longer.',
+    'passwort_staerke.beispiel':
+        'That is the example from the app, and everyone knows it. Take four words of your own.',
   },
   'de': <String, String>{
     'passwort_staerke.titel': 'Stärke',
@@ -30,5 +32,7 @@ const Map<String, Map<String, String>> textePasswortStaerke = {
         'Stark. Das gilt nur, wenn es kein bekannter Spruch und keine Liedzeile ist und du es nirgends sonst benutzt.',
     'passwort_staerke.zuSchwach':
         'Dieses Passwort ist zu schwach. Nimm vier zufällige Wörter, zum Beispiel „Baum Lampe Fluss Wolke“, oder mach es länger.',
+    'passwort_staerke.beispiel':
+        'Das ist das Beispiel aus der App, das kennt jeder. Nimm vier eigene Wörter.',
   },
 };
