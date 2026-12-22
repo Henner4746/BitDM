@@ -15,6 +15,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Kommt eine Nachricht nach 14 Tagen nicht an, steht „Nicht angekommen“ daran, mit „Noch einmal senden“.
 - BitDM merkt, wenn die Verbindung still abgerissen ist, und baut sie von selbst neu auf. Bisher konnten Nachrichten minutenlang hängen, obwohl „Verbunden“ dastand. Im Chat steht jetzt, wenn gerade keine Verbindung da ist.
 - Ein Tipp auf den Verbindungsstand über der Chatliste zeigt, was los ist, und verbindet neu. „Verbindung prüfen“ gibt zu jedem Fehler einen Rat.
+- Wer genau beim Wiederverbinden etwas schrieb, konnte damit die Verbindung kappen, und die Nachricht ging erst beim nächsten Versuch hinaus. Das ist behoben.
 - Zwei Haken stehen nur noch an Nachrichten, die wirklich angekommen sind. Fehlt die Bestätigung nach einem Tag, steht das darunter.
 - Scheitert das Senden oder Speichern, bleibt dein Text im Feld, und BitDM sagt, warum.
 - Nachrichten mit Selbstlöschen verschwinden nicht mehr, bevor sie gesendet sind: Die Frist beginnt erst, wenn sie hinausgehen.
@@ -94,7 +95,8 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Gelesene Nachrichten erkennst du an einem gefüllten Feld um die Haken, nicht nur an der Farbe.
 
 **Fotos, Dateien, Sprachnachrichten.**
-- Scheitert das Senden, warten sie im Chat, bis du sie sendest oder verwirfst. Abbrechen stoppt sofort. Holen geht nach einem Funkloch dort weiter, wo es aufhörte.
+- Scheitert das Senden, warten sie im Chat, bis du sie sendest oder verwirfst. Abbrechen stoppt sofort. Holen geht nach einem Funkloch bis zu einer Minute dort weiter, wo es aufhörte.
+- Eine große Datei geht weiter hinaus, wenn du BitDM weglegst. Bisher brach das Senden dabei ab.
 - „Einmal ansehen“ geht wirklich nur noch einmal.
 - Empfangene Fotos erscheinen als Bild im Chat. Von deinen Kontakten holt BitDM sie im WLAN von selbst (einstellbar).
 - Fotos und Dateien lassen sich speichern, unter Android auch teilen.

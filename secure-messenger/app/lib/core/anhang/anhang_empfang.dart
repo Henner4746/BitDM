@@ -22,6 +22,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
@@ -60,9 +61,15 @@ class AnhangEmpfang {
   AnhangEmpfang({
     required this.lager,
     StueckKrypto? krypto,
+    this.ersteGeduld = const Duration(seconds: 1),
   }) : krypto = krypto ?? NativeStueckKrypto();
 
   final LagerClient lager;
+
+  /// Die Pause nach dem ersten Abriss; danach verdoppelt bis zum
+  /// Fuenfzehnfachen. Kuerzer nur im Test.
+  final Duration ersteGeduld;
+
   /// NATIV, mit Rueckfall auf Dart.
   ///
   /// Der Unterschied ist gemessen und gross: 16,6 MB/s in Dart gegen rund 90
@@ -214,11 +221,15 @@ class AnhangEmpfang {
   /// gar nicht an, der Empfang gab beim ersten Funkloch auf.
   Future<Uint8List> _holeMitFortsetzen(Stueck s, int nr,
       void Function(int) fortschritt, Abbruch? abbruch) async {
-    const versuche = 4;
+    // EIN FUNKLOCH DARF EINE MINUTE DAUERN. Mit vier Versuchen war nach sieben
+    // Sekunden Schluss, und der naechste Tipp holte alles von vorn
+    // (Geraetetest vom 22.12.2026). Eine Absage des Servers wird dagegen nicht
+    // besser, je oefter man fragt.
+    const versuche = 4, versucheImFunkloch = 8;
     final ganz = Uint8List(s.lagerGroesse);
     var habe = 0;
 
-    for (var versuch = 0; versuch < versuche; versuch++) {
+    for (var versuch = 0; versuch < versucheImFunkloch; versuch++) {
       var imVersuch = 0;
       try {
         await lager.hole(
@@ -248,7 +259,7 @@ class AnhangEmpfang {
         } else {
           habe += imVersuch;
         }
-        if (versuch == versuche - 1) {
+        if (versuch >= versuche - 1) {
           // MIT DER STUECKNUMMER. Ohne sie heisst es bei einer Datei aus 192
           // Stuecken nur "mehr Daten als angekuendigt", und niemand weiss,
           // welches gemeint ist.
@@ -266,10 +277,11 @@ class AnhangEmpfang {
         // der Fehler, wie er ist: an einer SocketException haengt die
         // Auskunft "laeuft Orbot?" (AppState._merkeTechnisch).
         habe += imVersuch;
-        if (versuch == versuche - 1) rethrow;
+        if (versuch == versucheImFunkloch - 1) rethrow;
       }
       if (habe >= ganz.length) return ganz;
-      final pause = Future<void>.delayed(Duration(seconds: 1 << versuch));
+      final pause =
+          Future<void>.delayed(ersteGeduld * min(1 << versuch, 15));
       await (abbruch == null ? pause : abbruch.oder(pause));
     }
     throw const AnhangKaputt('unerreichbar');

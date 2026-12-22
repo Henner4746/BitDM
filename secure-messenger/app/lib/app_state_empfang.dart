@@ -109,7 +109,8 @@ extension HintergrundEmpfang on AppState {
     // nach einem Wechsel des Netzes im Schlaf kommt kein Abbruch, es kommt
     // nur nichts mehr. Deshalb wird sie bei jedem Blick erneuert. Im Takt ist
     // sie ohnehin zu.
-    if (_leitungBleibt && verbindung == ConnectionState.online) {
+    // Geht gerade ein Anhang hinaus, lebt sie, und er braucht sie.
+    if (_leitungBleibt && versandFrei && verbindung == ConnectionState.online) {
       await core.disconnect();
       await Future<void>.delayed(Duration.zero);
     }
@@ -146,8 +147,8 @@ extension HintergrundEmpfang on AppState {
       // offen lassen, damit das durchlaeuft.
       await Future<void>.delayed(blickOffen);
     }
-    if (_imVordergrund || gesperrt || _entsorgt || _leitungBleibt) return;
-    await core.disconnect();
+    if (gesperrt || _entsorgt || _leitungBleibt) return;
+    await _trenneImTakt();
   }
 
   /// Wann die naechste geplante Nachricht hinaus soll, oder null.
@@ -247,7 +248,7 @@ extension HintergrundEmpfang on AppState {
       if (ruhe || _imVordergrund) return;
       await Benachrichtigungen.instanz.zeigeEmpfang(text: meldetexte.schwaecher);
     }));
-    if (!_leitungBleibt && _blickLauf == null) unawaited(core.disconnect());
+    if (!_leitungBleibt && _blickLauf == null) unawaited(_trenneImTakt());
   }
 
   // ═══════════════════════════════════════════════════════════════ Anstoss

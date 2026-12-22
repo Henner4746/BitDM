@@ -291,10 +291,16 @@ class SprachKanal(
      * Karte endet mit dieser Activity, und der Ton laege bis zum naechsten
      * Start unverschluesselt da. Nur die EIGENEN — eine neue Activity kann
      * schon aufnehmen, bevor die alte hier ankommt.
+     *
+     * [dartBleibt]: dann bleibt auch die Karte, und mit ihr die Aufnahme. Bis
+     * 22.12.2026 stand die Karte nach dem Wegwischen noch da, und "Jetzt
+     * senden" fand die Datei nicht mehr. Die Dart-Seite loescht sie beim
+     * Senden, Verwerfen und Sperren; was sie nicht mehr schafft, raeumt
+     * BitdmMaschine.beende weg.
      */
-    fun raeumeAuf() {
+    fun raeumeAuf(dartBleibt: Boolean) {
         verwirf()
-        eigene.forEach { it.delete() }
+        if (!dartBleibt) eigene.forEach { it.delete() }
         halt()
         // Die Frage nach dem Mikrofon beantwortet niemand mehr. Dart lebt
         // weiter (BitdmMaschine.kt) und wartete sonst fuer immer darauf.

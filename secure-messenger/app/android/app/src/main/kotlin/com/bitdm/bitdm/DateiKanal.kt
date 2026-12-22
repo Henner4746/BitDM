@@ -320,6 +320,14 @@ class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
     private fun schreibeGeprueft(quelle: File, uri: Uri): Boolean {
         val pfd = zumSchreiben(uri)
         try {
+            // VORHER FRAGEN: auf einem vollen Laufwerk kam einmal von neun Malen
+            // alles heil zurueck, weil das Nachlesen unten noch aus dem
+            // Zwischenspeicher bedient wurde. Ein Rohr hat keine Bloecke.
+            val platz = try { Os.fstatvfs(pfd.fileDescriptor) } catch (_: ErrnoException) { null }
+            if (platz != null && platz.f_blocks > 0 &&
+                platz.f_bavail * platz.f_frsize < quelle.length()) {
+                throw java.io.IOException("kein Platz")
+            }
             val aus = java.io.FileOutputStream(pfd.fileDescriptor)
             val n = quelle.inputStream().use { it.copyTo(aus, 1 shl 18) }
             try {

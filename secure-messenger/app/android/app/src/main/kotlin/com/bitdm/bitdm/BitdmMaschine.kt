@@ -139,6 +139,14 @@ object BitdmMaschine {
         empfang = null
         dateien?.raeumeAuf()
         dateien = null
+        // Aufnahmen, die als Karte auf "Jetzt senden" warteten: mit Dart geht
+        // auch die Karte, und der Ton laege sonst unverschluesselt da
+        // (SprachKanal.raeumeAuf).
+        anwendung?.let { app ->
+            java.io.File(app.filesDir, "sprache").listFiles()?.forEach {
+                if (it.name.startsWith("aufnahme-")) it.delete()
+            }
+        }
         // Der Rechenfaden der Verschluesselung. Er haelt den Prozess nicht
         // auf, waere aber bei jeder neuen Maschine ein Leck.
         krypto?.raeumeAuf()

@@ -195,4 +195,25 @@ void main() {
     client.schliesse();
     await lager.stoppe();
   }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('EIN LANGES FUNKLOCH: AUCH NACH SECHS ABRISSEN GEHT ES WEITER', () async {
+    // Mit vier Versuchen war nach sieben Sekunden Schluss, und der naechste
+    // Tipp holte alles von vorn (Geraetetest vom 22.12.2026).
+    final lager = await WackelLager.starte();
+    final client = LagerClient(basis: lager.basis);
+    final quelle = await dateiMit(ordner, 300000);
+    final rezept =
+        await AnhangVersand(relay: MarkenRelay(), lager: client).schicke(quelle);
+    lager
+      ..abrissNach = 20000
+      ..abrisse = 6;
+
+    await AnhangEmpfang(lager: client, ersteGeduld: const Duration(milliseconds: 5))
+        .hole(rezept, ziel('lang.bin'));
+
+    expect(await ziel('lang.bin').readAsBytes(), await quelle.readAsBytes());
+    expect(lager.ab, hasLength(7));
+    client.schliesse();
+    await lager.stoppe();
+  }, timeout: const Timeout(Duration(seconds: 60)));
 }

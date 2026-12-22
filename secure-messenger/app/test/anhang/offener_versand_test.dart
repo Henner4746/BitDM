@@ -6,11 +6,13 @@
 // der Nutzer waehlte Datei, Fotos und Bildunterschrift von vorne. Lief schon
 // ein anderer Versand, ging gar nichts.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/anhang/anhang_versand.dart';
 import 'package:bitdm/core/anhang/offener_versand.dart';
+import 'package:bitdm/core/empfang.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/sprache.dart';
@@ -22,6 +24,9 @@ class WackelKern extends FakeMessengerCore {
   Object? wirft;
   int ab = 0;
 
+  /// Solange gesetzt, laedt der Anhang noch hoch.
+  Completer<void>? haelt;
+
   @override
   Future<Message> sendeAnhang(String contactId, File datei,
       {String? name,
@@ -29,11 +34,22 @@ class WackelKern extends FakeMessengerCore {
       bool einmal = false,
       bool weitergeleitet = false}) async {
     await datei.readAsBytes();
+    if (haelt != null) await haelt!.future;
     if (wirft != null && gesendet.length >= ab) throw wirft!;
     gesendet.add(name ?? '');
     return super.sendeAnhang(contactId, datei,
         name: name, groesse: groesse, einmal: einmal, weitergeleitet: weitergeleitet);
   }
+}
+
+class StillerDienst implements EmpfangsDienst {
+  @override
+  bool laeuft = false;
+  @override
+  Future<void> starte({required String titel, required String text}) async =>
+      laeuft = true;
+  @override
+  Future<void> stoppe() async => laeuft = false;
 }
 
 void main() {
@@ -105,6 +121,26 @@ void main() {
     expect(r2.gesendet, 1);
     expect(st.offeneVersande, isEmpty);
     expect(frei, 1);
+  });
+
+  test('WEGGELEGT, WAEHREND EIN VIDEO HINAUSGEHT: DIE LEITUNG BLEIBT BIS ZUM ENDE',
+      () async {
+    st
+      ..empfangsDienst = StillerDienst()
+      ..empfangsTakt = EmpfangsTakt.viertelstunde;
+    await bis(() => kern.connectionState == ConnectionState.online);
+    kern.haelt = Completer<void>();
+    final geht = st.versende(versand([datei('video.mp4')]));
+    await bis(() => !st.versandFrei);
+
+    st.vordergrund(false);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(kern.connectionState, ConnectionState.online,
+        reason: 'jedes Stueck braucht eine Erlaubnis ueber diese Leitung');
+
+    kern.haelt!.complete();
+    expect((await geht).gesendet, 1);
+    await bis(() => kern.connectionState == ConnectionState.disconnected);
   });
 
   test('LEITUNG GERADE ZU (StateError AUS dart:io): AUCH KEIN DATEIFEHLER', () async {

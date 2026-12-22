@@ -1641,7 +1641,18 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // Im Takt: verbinden, abholen, wieder trennen. Eine offene Verbindung
     // kostet dauerhaft Funk; ein kurzer Griff alle 15 Minuten deutlich
     // weniger. Laeuft gerade ein Blick, trennt der selbst.
-    if (_blickLauf == null) await core.disconnect();
+    if (_blickLauf == null) await _trenneImTakt();
+  }
+
+  /// Trennt, weil BitDM verdeckt ist und nur im Takt nachsieht.
+  ///
+  /// NICHT UNTER EINEM ANHANG WEG: fuer jedes Stueck einer grossen Datei holt
+  /// der Versand eine Erlaubnis ueber genau diese Leitung. Bis 22.12.2026 brach
+  /// ein Video deshalb ab, sobald man BitDM weglegte. Ist der letzte draussen,
+  /// trennt [_naechsterVersand].
+  Future<void> _trenneImTakt() async {
+    if (_imVordergrund || verbindungImHintergrund || !versandFrei) return;
+    await core.disconnect();
   }
 
   Future<void> _beendeHintergrundempfang() async {
@@ -4650,6 +4661,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         return;
       }
     }
+    // Der letzte ist draussen, und BitDM liegt noch weg ([_trenneImTakt]).
+    if (!_leitungBleibt && _blickLauf == null) unawaited(_trenneImTakt());
   }
 
   /// EIN ERFOLG DAHINTER LOESCHT DEN FEHLER DAVOR NICHT. Ein neuer Versuch

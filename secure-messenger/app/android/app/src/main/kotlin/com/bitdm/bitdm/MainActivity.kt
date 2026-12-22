@@ -142,11 +142,16 @@ class MainActivity : FlutterFragmentActivity() {
     /** Nie von einem Extra abhaengig: diese Activity ist exportiert. */
     override fun shouldDestroyEngineWithHost(): Boolean = false
 
+    /**
+     * Ob Dart weiterlebt, wenn diese Activity geht. Baut Android sie nur neu,
+     * kommt gleich die naechste. Und gehoert die Maschine schon einer anderen,
+     * geht sie uns nichts an.
+     */
+    private fun maschineBleibt() = isChangingConfigurations ||
+        !BitdmMaschine.frei(this) || EmpfangsPlan.lies(this).behalten
+
     override fun onDestroy() {
-        // Baut Android nur die Activity neu, kommt gleich die naechste. Und
-        // gehoert die Maschine schon einer anderen, geht sie uns nichts an.
-        val bleibt = isChangingConfigurations || !BitdmMaschine.frei(this) ||
-            EmpfangsPlan.lies(this).behalten
+        val bleibt = maschineBleibt()
         // Geteilte Bilder, die nicht verschickt wurden, bleiben nicht liegen.
         if (bleibt) teilen.loese() else teilen.raeumeAuf()
         super.onDestroy()
@@ -341,11 +346,12 @@ class MainActivity : FlutterFragmentActivity() {
      */
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         super.cleanUpFlutterEngine(flutterEngine)
+        val bleibt = maschineBleibt()
         BitdmMaschine.loese(this)
         schluesselfach?.loese()
         schluesselfach = null
         // Eine laufende Aufnahme darf das Schliessen nicht ueberleben.
-        sprache?.raeumeAuf()
+        sprache?.raeumeAuf(dartBleibt = bleibt)
         sprache = null
         einladung.loese()
         val bote = flutterEngine.dartExecutor.binaryMessenger
