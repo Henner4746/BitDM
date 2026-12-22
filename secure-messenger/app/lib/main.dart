@@ -13,6 +13,7 @@ import 'core/lock/geraete_fach.dart';
 import 'core/lock/key_vault.dart';
 import 'core/lock/vault_store.dart';
 import 'core/secret_store.dart';
+import 'core/browser/adress_wechsel.dart';
 import 'core/browser/browser_zugang.dart';
 import 'core/browser/tab_draht.dart';
 import 'core/benachrichtigungen.dart';
@@ -84,6 +85,11 @@ Future<void> main(List<String> args) async {
   // App offen ist, und fuellt dann "Kontakt hinzufuegen" vor — mehr nicht.
   final einladungen = Einladungseingang()
     ..nimmId(kIsWeb ? idAusWebAdresse(Uri.base) : idAusStartargumenten(args));
+
+  // Und der Link, der in einem schon offenen Tab aufgeht.
+  if (kIsWeb) {
+    WidgetsBinding.instance.addObserver(AdressWechsel(einladungen.nimmId));
+  }
 
   // IM BROWSER ARBEITET NUR EIN TAB (core/browser/tab_waechter.dart). Ist
   // schon einer da, haelt main() HIER an und zeigt nur den Hinweis: weder die

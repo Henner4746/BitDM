@@ -16,6 +16,7 @@
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/browser/adress_wechsel.dart';
 import 'package:bitdm/core/einladung.dart';
 import 'package:bitdm/core/einladung_eingang.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
@@ -152,6 +153,33 @@ void main() {
     expect(find.text(en('einladungslink_app.vorausgefuellt')), findsNothing,
         reason: 'nach dem Senden spricht der Ergebnis-Kasten');
     // Der Uebungskern nimmt nach 1,2 s von selbst an.
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  // Im Browser aendert sich dabei nur, was hinter dem # steht. Flutter reicht
+  // es als Weg weiter; bis 22.12.2026 warf der Navigator daran ("Null check
+  // operator used on a null value"), und der Link war weg.
+  testWidgets('BROWSER, OFFENER TAB: ein neuer Link hinter dem # kommt an',
+      (tester) async {
+    st = mitIdentitaet();
+    final horcher = AdressWechsel(eingang.nimmId);
+    tester.binding.addObserver(horcher);
+    addTearDown(() => tester.binding.removeObserver(horcher));
+    await starte(tester);
+
+    await tester.binding.handlePushRoute('add=$neu');
+    await warte(tester);
+    expect(tester.takeException(), isNull);
+    expect(feldMit(formatiert), findsOneWidget);
+    expect(istKontakt(neu), isFalse);
+
+    // Alles andere hinter dem # bewirkt nichts, auch keinen Fehler.
+    for (final weg in ['', '/', 'quatsch', 'add=', '/?mehr=1']) {
+      await tester.binding.handlePushRoute(weg);
+      await warte(tester);
+      expect(tester.takeException(), isNull, reason: weg);
+    }
+    expect(eingang.wartend, isNull);
     await tester.pump(const Duration(seconds: 2));
   });
 
