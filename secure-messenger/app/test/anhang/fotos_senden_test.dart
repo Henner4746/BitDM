@@ -81,6 +81,9 @@ void main() {
     an = (await kern.getContacts())
         .firstWhere((k) => k.state == ContactState.active)
         .id;
+    // Fotos gehen aus einer offenen Unterhaltung hinaus. Ohne das Oeffnen
+    // kennt der Verlauf nur die Vorschau aus der Chatliste.
+    await st.unterhaltungOeffnen(an);
   });
 
   tearDown(() {
