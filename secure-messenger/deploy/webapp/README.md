@@ -16,7 +16,7 @@ gstatic.com, und die CSP unten verbietet das (zu Recht).
 `web_schriften.sh` legt die Schriften dazu, die nicht im Repo liegen
 (Chinesisch, Japanisch, Koreanisch, seltene; 18 MB, geprüft gegen
 `fontfallback/SHA256SUMS`). Ohne diesen Schritt bleiben solche Nachrichten
-Kästchen. Das Archiv wird dadurch rund 38 statt 16 MB groß; der Browser lädt
+Kästchen. Das Archiv wird dadurch rund 38 statt 20 MB groß; der Browser lädt
 davon nur, was gerade gebraucht wird (`app/web/fontfallback/README.md`).
 
 ### Seit 2.0.0: libsignal als WASM
