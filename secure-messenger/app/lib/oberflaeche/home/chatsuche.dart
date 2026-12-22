@@ -17,6 +17,17 @@ extension _Chatsuche on _HomeState {
     if (st.suchText.isNotEmpty) unawaited(st.suche(''));
   }
 
+  /// Nach dem Oeffnen eines Treffers: am Handy steht danach wieder die Liste
+  /// da.
+  ///
+  /// AM SCHREIBTISCH BLEIBEN DIE TREFFER STEHEN. Die Liste ist dort neben dem
+  /// Chat zu sehen und waere unter dem Mauszeiger umgesprungen: der zweite
+  /// Klick eines Doppelklicks oeffnete dann einen fremden Chat und bestaetigte
+  /// ihn als gelesen. Esc oder das Kreuz leert die Suche.
+  void _sucheVerlassen() {
+    if (!_amSchreibtisch) _sucheLeeren();
+  }
+
   Widget suchFeld() => Container(
         margin: const EdgeInsets.fromLTRB(17, 8, 17, 4),
         decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
@@ -109,7 +120,7 @@ extension _Chatsuche on _HomeState {
 
   /// Oeffnet die Unterhaltung einer gefundenen Nachricht, bei der Nachricht.
   Future<void> _oeffneTreffer(Message m) async {
-    _sucheLeeren();
+    _sucheVerlassen();
     setState(() { screen = 'chat'; chat = m.chatId; sheet = false; });
     await st.oeffneChatBeiNachricht(m.chatId, m.id);
   }
