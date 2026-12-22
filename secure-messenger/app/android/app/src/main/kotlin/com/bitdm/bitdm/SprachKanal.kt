@@ -42,6 +42,9 @@ class SprachKanal(private val activity: Activity) : MethodChannel.MethodCallHand
     private var rekorder: MediaRecorder? = null
     private var datei: File? = null
     private var beginn = 0L
+
+    /** Was dieser Kanal aufgenommen hat, siehe [raeumeAuf]. */
+    private val eigene = mutableListOf<File>()
     private var spieler: MediaPlayer? = null
 
     /** Wie schnell abgespielt wird. Gemerkt, weil es sich nur setzen laesst,
@@ -148,6 +151,7 @@ class SprachKanal(private val activity: Activity) : MethodChannel.MethodCallHand
         }
         rekorder = r
         datei = ziel
+        eigene += ziel
         beginn = SystemClock.elapsedRealtime()
         ergebnis.success(true)
     }
@@ -271,9 +275,16 @@ class SprachKanal(private val activity: Activity) : MethodChannel.MethodCallHand
         haltAn()
     }
 
-    /** Beim Beenden: eine laufende Aufnahme verwerfen, nichts halb liegen lassen. */
+    /**
+     * Beim Beenden: eine laufende Aufnahme verwerfen, nichts halb liegen
+     * lassen. AUCH DIE FERTIGEN, die als Karte auf "Jetzt senden" warten: die
+     * Karte endet mit dieser Activity, und der Ton laege bis zum naechsten
+     * Start unverschluesselt da. Nur die EIGENEN — eine neue Activity kann
+     * schon aufnehmen, bevor die alte hier ankommt.
+     */
     fun raeumeAuf() {
         verwirf()
+        eigene.forEach { it.delete() }
         halt()
     }
 }
