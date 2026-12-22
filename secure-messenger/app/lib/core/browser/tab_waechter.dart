@@ -296,7 +296,14 @@ class HerzschlagPlatz implements TabPlatz {
 
   @override
   Future<bool> nimm({bool mitGewalt = false}) async {
-    final da = _eintrag();
+    final (String, int)? da;
+    try {
+      da = _eintrag();
+    } catch (_) {
+      // Der Browser sperrt den Speicher: dann arbeiten wie vor der Tab-Sperre,
+      // statt BitDM gar nicht erst zu starten.
+      return true;
+    }
     if (!mitGewalt &&
         da != null &&
         da.$1 != ich &&

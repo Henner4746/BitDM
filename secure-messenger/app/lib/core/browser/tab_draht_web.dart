@@ -29,7 +29,7 @@ TabWaechter browserTabWaechter() => TabWaechter(
 TabPlatz _platz() {
   // Nur in einem sicheren Kontext da (https oder localhost) und erst ab
   // Chrome 69, Firefox 96, Safari 15.4.
-  if ((web.window.navigator as JSObject).has('locks')) return _WebLocks();
+  if ((web.window.navigator as JSObject)['locks'] != null) return _WebLocks();
   final platz = HerzschlagPlatz(
     ich: '${Random.secure().nextInt(1 << 32)}',
     lies: () => web.window.localStorage.getItem(_platzName),

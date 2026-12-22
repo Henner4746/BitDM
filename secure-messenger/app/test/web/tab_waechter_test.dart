@@ -315,6 +315,18 @@ void main() {
       b.gibFrei();
     });
 
+    testWidgets('gesperrter Speicher haelt BitDM nicht vom Starten ab',
+        (tester) async {
+      final p = HerzschlagPlatz(
+        ich: 'a',
+        lies: () => throw StateError('SecurityError'),
+        schreibe: (_) => throw StateError('SecurityError'),
+        loesche: () => throw StateError('SecurityError'),
+        jetzt: () => 0,
+      );
+      expect(await nimm(tester, p), isTrue);
+    });
+
     testWidgets('ein unleserlicher Eintrag sperrt niemanden aus', (tester) async {
       speicher['p'] = 'kaputt';
       final a = platz('a');
