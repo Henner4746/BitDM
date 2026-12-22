@@ -34,8 +34,8 @@ const Map<String, Map<String, String>> texteNVerlauf = {
     'n_verlauf.geplantWeg': 'Delete and do not send',
     'n_verlauf.wegFrage': 'Delete this message?',
     'n_verlauf.wegNurHier':
-        'It disappears only on this device. You cannot undo this.',
-    'n_verlauf.wegGeplant': 'It will not be sent. You cannot undo this.',
+        'It disappears only on this device.',
+    'n_verlauf.wegGeplant': 'It will not be sent.',
     // Links. {seite} ist der Name der Seite, z. B. bitdm.net.
     'n_verlauf.linkMenue': 'Open link: {seite}',
     'n_verlauf.linkEinladung': 'Invitation',
@@ -79,9 +79,9 @@ const Map<String, Map<String, String>> texteNVerlauf = {
     'n_verlauf.geplantWeg': 'Löschen und nicht senden',
     'n_verlauf.wegFrage': 'Diese Nachricht löschen?',
     'n_verlauf.wegNurHier':
-        'Sie verschwindet nur auf diesem Gerät. Das lässt sich nicht rückgängig machen.',
+        'Sie verschwindet nur auf diesem Gerät.',
     'n_verlauf.wegGeplant':
-        'Sie wird dann nicht gesendet. Das lässt sich nicht rückgängig machen.',
+        'Sie wird dann nicht gesendet.',
     'n_verlauf.linkMenue': 'Link öffnen: {seite}',
     'n_verlauf.linkEinladung': 'Einladung',
     'n_verlauf.linkFrage': 'Diesen Link öffnen?',

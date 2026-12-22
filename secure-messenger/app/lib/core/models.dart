@@ -12,7 +12,11 @@ enum MessageStatus {
   sent, // accepted by the relay server
   delivered, // delivered to the recipient device
   read, // recipient opened the chat (only if read receipts are on)
-  failed, // permanently failed (encryption / network / no session)
+  failed; // permanently failed (encryption / network / no session)
+
+  /// Ob die Nachricht dieses Geraet verlassen hat. Erst damit beginnt die Zeit
+  /// einer verschwindenden Nachricht ([Message.mitStatus]).
+  bool get istDraussen => this == sent || this == delivered || this == read;
 }
 
 /// Was eine Nachricht ist.
@@ -53,11 +57,22 @@ enum MessageKind {
 /// Stellen der Antworten; eine nachtraeglich umsortierte oder umbenannte
 /// Antwort liesse jede abgegebene Stimme etwas anderes bedeuten.
 class Umfrage {
-  const Umfrage(this.frage, this.optionen, {this.mehrfach = false});
+  const Umfrage(this.frage, this.optionen,
+      {this.mehrfach = false, this.beendetAm});
 
   final String frage;
   final List<String> optionen;
   final bool mehrfach;
+
+  /// Seit wann keine Stimme mehr zaehlt — null, solange sie laeuft. Setzt nur,
+  /// wer sie gestellt hat (MessengerCore.beendeUmfrage). Aeltere Fassungen
+  /// ueberlesen das Feld: dort laesst sich weiter tippen, gezaehlt wird es
+  /// hier nicht.
+  final DateTime? beendetAm;
+
+  /// Dieselbe Umfrage, beendet zum Zeitpunkt [am].
+  Umfrage beendet(DateTime am) =>
+      Umfrage(frage, optionen, mehrfach: mehrfach, beendetAm: am.toUtc());
 
   static const int minOptionen = 2;
   static const int maxOptionen = 10;
@@ -68,6 +83,7 @@ class Umfrage {
         'f': frage,
         'o': optionen,
         if (mehrfach) 'm': true,
+        if (beendetAm != null) 'z': beendetAm!.toUtc().millisecondsSinceEpoch,
       });
 
   /// Liest eine Umfrage — oder null, wenn der Text keine taugliche ist. Er
@@ -94,7 +110,13 @@ class Umfrage {
       optionen.add(x);
     }
     if (m != null && m is! bool) return null;
-    return Umfrage(f, optionen, mehrfach: m == true);
+    final z = j['z'];
+    return Umfrage(f, optionen,
+        mehrfach: m == true,
+        // Ausserhalb dessen, was DateTime annimmt, gilt es als nicht da.
+        beendetAm: z is int && z > 0 && z < 8640000000000000
+            ? DateTime.fromMillisecondsSinceEpoch(z, isUtc: true)
+            : null);
   }
 
   /// Ob [auswahl] eine erlaubte Stimme ist. Leer heisst "zurueckgezogen".
@@ -749,6 +771,7 @@ class Message {
           bool? widerrufen,
           DateTime? sternAm,
           bool ohneStern = false,
+          int? fristSekunden,
           DateTime? verfaelltAm}) =>
       Message(
         id: id,
@@ -770,11 +793,40 @@ class Message {
         angeheftetAm: angeheftetAm,
         geplantFuer: geplantFuer,
         sternAm: ohneStern ? null : (sternAm ?? this.sternAm),
-        fristSekunden: fristSekunden,
+        fristSekunden: fristSekunden ?? this.fristSekunden,
         weitergeleitet: weitergeleitet,
         verfaelltAm: verfaelltAm ?? this.verfaelltAm,
       );
+
+  /// Eine eigene, die dieses Geraet noch nicht verlassen hat: geplant, im
+  /// Funkloch oder gescheitert. IHRE FRIST LAEUFT NOCH NICHT, sie verfaellt
+  /// also nie — [verfaelltAm] ist bis dahin nur vorlaeufig.
+  bool get wartetAufVersand => isMine && !widerrufen && !status.istDraussen;
+
+  /// Ob ihre Zeit am [jetzt] um ist. Dieselbe Regel wie in der Abfrage
+  /// (ChatRepository._abgelaufen).
+  bool abgelaufen(DateTime jetzt) {
+    final v = verfaelltAm;
+    return v != null && !v.isAfter(jetzt) && !wartetAufVersand;
+  }
+
+  /// Dieselbe Nachricht mit neuem Status. Geht sie damit hinaus, beginnt ihre
+  /// Frist — wie in der Ablage (ChatRepository.setzeStatus).
+  Message mitStatus(MessageStatus neu) {
+    final v = verfaelltAm;
+    if (!wartetAufVersand || !neu.istDraussen || v == null) {
+      return copyWith(status: neu);
+    }
+    final f = fristSekunden;
+    return copyWith(
+        status: neu,
+        verfaelltAm: DateTime.now().toUtc().add(
+            f != null && f > 0 ? Duration(seconds: f) : v.difference(timestamp)));
+  }
 }
+
+/// Eine angefangene Nachricht: der Text und worauf sie antwortet.
+typedef Entwurf = ({String text, String? antwortAuf});
 
 /// "Tippt gerade" in einer Unterhaltung, oder "hat aufgehoert".
 class TippMeldung {

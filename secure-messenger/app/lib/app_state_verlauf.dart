@@ -141,6 +141,19 @@ mixin VerlaufLaden on ChangeNotifier {
     neuAb.remove(id);
   }
 
+  /// Nimmt aus dem Geladenen heraus, was [um] trifft. true: es war etwas da.
+  bool vergissAbgelaufeneVerlaeufe(bool Function(Message) um) {
+    var weg = false;
+    for (final ablage in [verlaeufe, _nachgeholt]) {
+      for (final id in ablage.keys.toList()) {
+        if (!ablage[id]!.any(um)) continue;
+        ablage[id] = [for (final m in ablage[id]!) if (!um(m)) m];
+        weg = true;
+      }
+    }
+    return weg;
+  }
+
   /// Beim Sperren und Loeschen. [_nachgeholt] ist Klartext wie [verlaeufe].
   void vergissVerlaufStand() {
     _aelteresDa.clear();

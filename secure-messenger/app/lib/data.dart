@@ -249,7 +249,7 @@ const Map<String, Map<String, String>> strings = {
     'addFoot': 'No messages are transmitted before confirmation. A contact can be removed unilaterally at any time.',
     'chats': 'Chats', 'connOnline': 'connected', 'connConnecting': 'connecting', 'connOffline': 'offline', 'connError': 'no connection', 'connGeraeteVoll': 'too many devices', 'wantsChat': 'Wants to start an encrypted chat with you.', 'accept': 'Accept', 'decline': 'Decline',
     'encDetails': 'Encrypted · Details', 'message': 'Message', 'send': 'Send',
-    'encryption': 'Encryption', 'protocol': 'Protocol', 'sessionKey': 'Session key', 'selfDestruct': 'Self-destructing messages',
+    'encryption': 'Encryption', 'protocol': 'Protocol', 'sessionKey': 'Session key', 'selfDestruct': 'Disappearing messages',
     'selfDestructSub': 'Optional, per device', 'readReceipts': 'Read receipts', 'readReceiptsSub': 'Default: on',
     'close': 'Close',
     'secureTitle': 'Secure this device', 'secureSub': 'Your identity is stored on this device. Without a way to prove it is you, BitDM opens without asking, and anyone who gets into this device can read your messages and take over your identity.',

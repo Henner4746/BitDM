@@ -47,6 +47,8 @@ extension _Chatliste on _HomeState {
             else if (st.offeneUnterhaltung != id && st.vorschauen[id]?.nachricht != null && !st.istNotizen(id))
               eintrag(t('n_liste.alsUngelesen'), () => unawaited(_alsUngelesen(id))),
             eintrag(t('export.menu'), () => unawaited(chatExportieren(id))),
+            if (st.vorschauen[id]?.nachricht != null)
+              eintrag(t('n_zeit.leeren'), () => unawaited(_leereChat(id))),
             // Nur an einem Gegenueber: die Notizen hat man mit sich selbst,
             // und eine Gruppe hat keine einzelne ID.
             if (kontakt != null && gruppe == null && !st.istNotizen(id))
@@ -765,12 +767,21 @@ extension _Chatliste on _HomeState {
         ]),
       );
 
+  /// "Entwurf: …" statt der letzten Nachricht, wie bei WhatsApp und Signal —
+  /// sonst weiss niemand, in welchem Chat der halbe Satz liegt. Nicht fuer den
+  /// offenen Chat: dessen Feld sieht man.
+  String? _entwurfZeile(String id) {
+    final e = screen == 'chat' && chat == id ? null : st.entwuerfe[id];
+    if (e == null || e.text.trim().isEmpty) return null;
+    return t('n_zeit.entwurf').replaceFirst('{text}', Formatierung.schlicht(e.text.trim()));
+  }
+
   Widget contactRow(String id) {
     final letzte = st.vorschauen[id]?.nachricht;
     // Leere Notizen sind kein "neuer Kontakt" — das stand dort bis 25.09.2026.
-    final last = letzte == null
+    final last = _entwurfZeile(id) ?? (letzte == null
         ? (st.istNotizen(id) ? t('notesEmpty') : t('newContact'))
-        : auszug(letzte);
+        : auszug(letzte));
     final k = st.kontakte.where((c) => c.id == id).firstOrNull;
     final marken = [
       if (k?.angeheftet ?? false) t('pinnedTag'),

@@ -167,6 +167,8 @@ void main() {
     await tester.tap(find.text('Nachbarn'));
     await warte(tester);
     await tester.enterText(find.byKey(const ValueKey('verteiler-text')), 'Grillen am Samstag');
+    // "Senden" ist grau, bis etwas dasteht.
+    await tester.pump();
     await tester.tap(textEgalWie('Send').last);
     await warte(tester);
     expect(st.verlaufVon(kontakt).where((m) => m.isMine).last.text, 'Grillen am Samstag',

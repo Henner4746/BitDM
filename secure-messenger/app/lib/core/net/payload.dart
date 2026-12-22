@@ -298,6 +298,12 @@ class Payload {
   /// Vermerk nicht: ein veraenderter Client kann ihn weglassen.
   final bool weitergeleitet;
 
+  /// `ue`: mit dieser Stimme beendet der Verfasser seine Umfrage — nur bei
+  /// [PayloadKind.stimme]. Als Zusatz an einer Stimme und nicht als eigene
+  /// Art: eine aeltere App verwuerfe eine unbekannte Art mit Fehler, so nimmt
+  /// sie nur die Stimme, die sie schon hat, noch einmal.
+  final bool umfrageEnde;
+
   Payload({
     required this.kind,
     required this.messageId,
@@ -315,6 +321,7 @@ class Payload {
     this.zahlung,
     this.beleg,
     this.weitergeleitet = false,
+    this.umfrageEnde = false,
   });
 
   /// Dieselbe Nutzlast mit den Stempeln des Augenblicks. Alles andere bleibt
@@ -342,6 +349,7 @@ class Payload {
         zahlung: zahlung,
         beleg: beleg,
         weitergeleitet: weitergeleitet,
+        umfrageEnde: umfrageEnde,
       );
 
   /// Die eigene signierte Geraeteliste, fuer Kontakte und eigene Geraete.
@@ -458,13 +466,15 @@ class Payload {
       );
 
   factory Payload.stimme(
-          String messageId, String umfrage, List<int> auswahl, DateTime sentAt) =>
+          String messageId, String umfrage, List<int> auswahl, DateTime sentAt,
+          {bool ende = false}) =>
       Payload(
         kind: PayloadKind.stimme,
         messageId: messageId,
         sentAt: sentAt,
         text: jsonEncode(auswahl),
         refs: [umfrage],
+        umfrageEnde: ende,
       );
 
   /// Die Auswahl einer Stimme — oder null, wenn sie keine Liste kleiner
@@ -642,6 +652,7 @@ class Payload {
       if (zahlung != null) 'z': zahlung,
       if (beleg != null) 'zb': beleg,
       if (weitergeleitet) 'w': 1,
+      if (umfrageEnde) 'ue': 1,
     });
     final inhalt = <int>[kind.code, ...utf8.encode(json)];
 
@@ -893,6 +904,7 @@ class Payload {
       zahlung: zahlung,
       beleg: beleg,
       weitergeleitet: weitergeleitet,
+      umfrageEnde: j['ue'] == 1 && kind == PayloadKind.stimme,
     );
   }
 }

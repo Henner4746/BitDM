@@ -139,14 +139,9 @@ extension _Nachricht on _HomeState {
               eintrag(t('weiterleiten.aktion'),
                   () => unawaited(_weiterleiten(cid, m))),
             if (AppState.bearbeitbar(m) && mitmachen)
-              eintrag(t('edit'), () {
-                setState(() {
-                  _antwortZiel = null;
-                  _bearbeitungsZiel = m;
-                  draftCtl.text = m.text;
-                });
-                _fokusInsFeld();
-              }),
+              eintrag(t('edit'), () => _bearbeite(m)),
+            if (_umfrageLaeuft(m) && mitmachen)
+              eintrag(t('n_zeit.umfrageEnde'), () => unawaited(_beendeUmfrage(cid, m))),
             if (AppState.widerrufbar(m) && mitmachen)
               eintrag(t('deleteAll'), () => _bestaetigeWiderruf(cid, m), warnend: true),
             eintrag(AppState.nochGeplant(m) ? t('n_verlauf.geplantWeg') : t('deleteMe'),
@@ -212,7 +207,7 @@ extension _Nachricht on _HomeState {
       );
 
   /// "Fuer mich loeschen" fragt nach: der Punkt steht im Menue ganz unten, da
-  /// tippt man leicht daneben, und zurueck gibt es keinen Weg.
+  /// tippt man leicht daneben, und zurueck geht es nur ein paar Sekunden.
   Future<void> _bestaetigeFuerMich(String cid, Message m) async {
     final geplant = AppState.nochGeplant(m);
     final ja = await showDialog<bool>(
@@ -235,7 +230,23 @@ extension _Nachricht on _HomeState {
         ],
       ),
     );
-    if (ja == true) await st.loescheFuerMich(cid, m.id);
+    if (ja != true) return;
+    await st.loescheFuerMich(cid, m.id);
+    // NOCH EIN PAAR SEKUNDEN ZURUECK. Aus der Ablage ist sie da schon heraus
+    // (MessengerCore.holeGeloeschteZurueck).
+    _hinweis(t('n_zeit.geloescht'),
+        dauer: rueckholFrist - const Duration(seconds: 1),
+        aktion: SnackBarAction(
+            label: t('n_zeit.rueckgaengig'),
+            onPressed: () async {
+              var da = false;
+              try {
+                da = await st.holeGeloeschteZurueck(cid, m.id);
+              } on MessengerException {
+                // Inzwischen gesperrt oder der Chat ist weg.
+              }
+              if (!da) _hinweis(t('n_verlauf.nachrichtWeg'));
+            }));
   }
 
   Future<void> _bestaetigeWiderruf(String cid, Message m) async {
@@ -535,7 +546,9 @@ extension _Nachricht on _HomeState {
                           onLink: _linkAngetippt)),
                 ),
               const SizedBox(height: 3),
-              Row(mainAxisSize: MainAxisSize.min, children: [
+              // BRICHT UM statt ueberzulaufen: mit Naehe-Marke, "bearbeitet"
+              // und Restzeit wird die Zeile bei grosser Schrift zu lang.
+              Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 // DAS EINZIGE, WAS DIE NAEHE SICHTBAR MACHT.
                 //
                 // Hier steht, wie diese Nachricht gegangen IST — nicht, wo
@@ -580,10 +593,18 @@ extension _Nachricht on _HomeState {
                   Text(t('edited'), style: mono(size: 9.5, color: p.dim)),
                   const SizedBox(width: 5),
                 ],
+                if (m.verfaelltAm != null && !m.widerrufen) ...[
+                  Restzeituhr(m,
+                      key: ValueKey('restzeit-${m.id}'),
+                      text: t,
+                      stil: mono(size: 9.5, color: p.dim)),
+                  const SizedBox(width: 5),
+                ],
                 // GEPLANT: statt der Uhrzeit und der Uhr der Zeitpunkt, zu
                 // dem sie hinausgeht — sonst sahe sie aus wie eine, die
-                // haengt.
-                if (m.geplantFuer != null && m.status == MessageStatus.sending)
+                // haengt. IST DIE ZEIT DA, HAENGT SIE WIRKLICH (kein Netz) und
+                // bekommt die Uhr wie jede andere.
+                if (AppState.nochGeplant(m))
                   Text('${t('scheduledFor')} ${zeitVon(m.geplantFuer!)}',
                       style: mono(size: 9.5, color: p.accLight))
                 else
@@ -592,7 +613,7 @@ extension _Nachricht on _HomeState {
                 // nicht mehr geschickt, die Uhr bliebe fuer immer stehen.
                 if (me &&
                     !(m.widerrufen && m.status == MessageStatus.sending) &&
-                    !(m.geplantFuer != null && m.status == MessageStatus.sending)) ...[
+                    !AppState.nochGeplant(m)) ...[
                   const SizedBox(width: 5),
                   // Ein Haken je erreichter Stufe: abgeschickt, zugestellt,
                   // gelesen. Solange sie noch beim Absender liegt, eine Uhr.

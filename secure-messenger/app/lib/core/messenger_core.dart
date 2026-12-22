@@ -46,6 +46,9 @@ const int kMaxBearbeitungen = 10;
 /// Wie lange "fuer alle loeschen" angeboten wird — ebenfalls Signals Frist.
 const Duration kWiderrufsFrist = Duration(hours: 24);
 
+/// So lange laesst sich "Fuer mich loeschen" zuruecknehmen.
+const Duration rueckholFrist = Duration(seconds: 7);
+
 abstract class MessengerCore {
   // ------------------------------------------------------------- identity
   //
@@ -265,6 +268,10 @@ abstract class MessengerCore {
   /// Gibt die eigene Stimme ab; leer zieht sie zurueck.
   Future<void> stimme(String contactId, String umfrageId, List<int> auswahl);
 
+  /// Beendet die eigene Umfrage: danach zaehlt keine Stimme mehr. Wirft
+  /// [BearbeitungNichtMoeglichException] bei einer fremden oder beendeten.
+  Future<void> beendeUmfrage(String contactId, String umfrageId);
+
   /// Umfrage → wer → Auswahl, fuer eine ganze Unterhaltung.
   Future<Map<String, Stimmen>> getStimmen(String contactId);
 
@@ -401,6 +408,30 @@ abstract class MessengerCore {
   /// Verteilerlisten — nur oertlich, der Relay erfaehrt nichts.
   Future<List<Verteiler>> getVerteiler();
   Future<void> speichereVerteiler(List<Verteiler> liste);
+
+  /// Angefangene Nachrichten je Unterhaltung. Nur hier, in der
+  /// verschluesselten Ablage; sie gehen in keine Sicherung und auf kein
+  /// anderes Geraet.
+  Future<Map<String, Entwurf>> getEntwuerfe();
+
+  /// null: nichts mehr angefangen.
+  Future<void> speichereEntwurf(String contactId, Entwurf? entwurf);
+
+  /// Geplante Nachrichten einer Unterhaltung, deren Zeit noch nicht da ist,
+  /// die naechste zuerst.
+  Future<List<Message>> getGeplante(String contactId);
+
+  /// Verschiebt eine geplante Nachricht auf [um], ohne [um] geht sie gleich
+  /// hinaus. false: sie ist inzwischen schon draussen oder geloescht.
+  Future<bool> verschiebeGeplante(String contactId, String messageId, DateTime? um);
+
+  /// Holt zurueck, was das letzte [loescheFuerMich] wegnahm — solange dessen
+  /// Dateien noch da sind ([rueckholFrist]). false: zu spaet.
+  Future<bool> holeGeloeschteZurueck(String contactId, String messageId);
+
+  /// Loescht alle Nachrichten einer Unterhaltung auf diesem Geraet, auch
+  /// geplante und nicht gesendete. Kontakt, Gruppe und Sitzung bleiben.
+  Future<void> leereChat(String contactId);
 
   /// Nur der Admin. Neue muessen aktive Kontakte sein.
   Future<void> fuegeZuGruppeHinzu(String gruppeId, List<String> neue);
