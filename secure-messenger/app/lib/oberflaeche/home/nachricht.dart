@@ -441,6 +441,9 @@ extension _Nachricht on _HomeState {
           onAntworten: !m.widerrufen && _kannSchreiben(cid) ? () => _antworteAuf(m) : null,
           pfeilFarbe: p.accLight,
           child: OhneBrowserMenue(child: GestureDetector(
+          // Den langen Druck meldet [_alsNachricht]. Von hier kaeme fuer den
+          // Rechtsklick auch ein Antippen dazu, das nichts tut.
+          excludeFromSemantics: true,
           // Langdruck am Telefon, Rechtsklick am Rechner — dasselbe Menue.
           onLongPress: () => nachrichtMenue(cid, m),
           onSecondaryTapUp: (d) => nachrichtMenue(cid, m, stelle: d.globalPosition),
@@ -630,10 +633,11 @@ extension _Nachricht on _HomeState {
               // weggeworfen: das steht hier, statt fuer immer "gesendet".
               if (nichtDa) ...[
                 const SizedBox(height: 4),
-                Text(t('relay.nichtDa'),
+                // Vorgelesen steht es schon am Zeichen daneben.
+                ExcludeSemantics(child: Text(t('relay.nichtDa'),
                     key: ValueKey('nicht-da-${m.id}'),
                     textAlign: TextAlign.end,
-                    style: mono(size: 10.5, color: p.ink, height: 1.4)),
+                    style: mono(size: 10.5, color: p.ink, height: 1.4))),
                 if (_kannSchreiben(cid) && !st.istBlockiert(cid)) ...[
                   const SizedBox(height: 5),
                   outlineBtn(
@@ -713,6 +717,9 @@ extension _Nachricht on _HomeState {
       child: Wrap(spacing: 4, children: [
         for (final e in zaehler.entries)
           Semantics(
+            // Ein eigener Halt NACH der Nachricht: sonst nimmt ihn die ganze
+            // Zeile samt "Heute" auf, und man hoert ihn vorher.
+            container: true,
             button: tun(e.key) != null,
             label: gruppe
                 ? t('n_gruppen.reaktionAnsage')

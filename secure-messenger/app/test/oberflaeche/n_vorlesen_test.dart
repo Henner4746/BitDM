@@ -5,6 +5,8 @@
 // Vorlesebaum steht, ist fuer TalkBack nicht da, und was drinsteht, wird
 // vorgelesen, auch wenn ein Blatt darueberliegt.
 
+import 'dart:io';
+
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/models.dart';
@@ -74,6 +76,8 @@ Message post(String cid, String text,
     Message(
         id: id, chatId: cid, senderId: von ?? cid, text: text, isMine: meine,
         kind: art, timestamp: DateTime.now(), status: status, antwortAuf: antwortAuf);
+
+List<int> _u32(int n) => (ByteData(4)..setUint32(0, n)).buffer.asUint8List();
 
 Future<void> reiter(WidgetTester tester, String name) async {
   await tester.tap(find.text(name).last);
@@ -186,6 +190,25 @@ void main() {
     }
   });
 
+  aufPlattform('AM RECHNER VERDECKT EIN BLATT AUCH DIE LISTE DANEBEN', (tester) async {
+    await starteApp(tester);
+    await oeffneDemoChat(tester);
+    await doppeltippen(tester, halt(tester, 'Chat info'));
+    final da = ansagen(tester);
+    for (final weg in ['Chats', 'My ID', 'New group', 'Send']) {
+      expect(da, isNot(contains(weg)));
+    }
+    expect(da, contains('Close'));
+  });
+
+  aufDemTelefon('EINE ANFRAGE IST KEIN TEXTFELD', (tester) async {
+    await starteApp(tester, groesse: _telefon);
+    await warte(tester, 3000);
+    final karte = halt(tester, RegExp('Wants to start an encrypted chat'));
+    expect(karte, isSemantics(isTextField: false));
+    expect(halt(tester, 'Accept'), isSemantics(isButton: true, hasTapAction: true));
+  });
+
   aufDemTelefon('EINSTELLUNGEN UND MEINE ID HABEN UEBERSCHRIFTEN', (tester) async {
     await starteApp(tester, groesse: _telefon, sprache: 'de');
     await reiter(tester, 'EINSTELLUNGEN');
@@ -256,6 +279,109 @@ void main() {
     expect(ansagen(tester).where((s) => s.contains('Gaertner') || s.contains('a.de')), isEmpty,
         reason: '${ansagen(tester)}');
   });
+
+  aufDemTelefon('DOPPELT TIPPEN TUT ETWAS ODER WIRD NICHT ANGEBOTEN', (tester) async {
+    final st = await starteApp(tester, groesse: _telefon);
+    final cid = demoId(st, demoEins);
+    await ohneEffekt(tester, st);
+    await oeffneDemoChat(tester);
+    expect(halt(tester, RegExp('Yes, everything arrived')), isSemantics(hasTapAction: false));
+
+    // Ein Spoiler gehoert zum Satz, und doppelt tippen deckt ihn auf.
+    kernVon(st).simuliereNachricht(post(cid, 'Es war ||der Gaertner|| glaub ich'));
+    await warte(tester, 3000);
+    final zu = halt(tester, RegExp('^The other person, Es war .* glaub ich, '));
+    expect(zu, isSemantics(hasTapAction: true, hasLongPressAction: true));
+    await doppeltippen(tester, zu);
+    expect(halt(tester, RegExp('^The other person, Es war der Gaertner glaub ich, ')),
+        isSemantics(hasTapAction: false));
+
+    // Der lange Druck oeffnet das Menue.
+    final eigene = halt(tester, RegExp('Yes, everything arrived'));
+    eigene.owner!.performAction(eigene.id, SemanticsAction.longPress);
+    await warte(tester);
+    expect(find.byType(BottomSheet), findsOneWidget);
+  });
+
+  aufDemTelefon('NIE ABGEHOLT STEHT NUR EINMAL DA', (tester) async {
+    final st = await starteApp(tester, groesse: _telefon, sprache: 'de');
+    final cid = demoId(st, demoEins);
+    kernVon(st).simuliereNachricht(Message(
+        id: 'alt', chatId: cid, senderId: st.meineAdresse, isMine: true,
+        text: 'Huhu', timestamp: DateTime.now(),
+        beimRelaySeit: DateTime.now().subtract(const Duration(days: 20))));
+    await oeffneDemoChat(tester);
+    expect(_satz(halt(tester, RegExp('Huhu'))),
+        matches(r'^Du, Huhu, \d\d:\d\d, Nicht angekommen$'));
+    expect(find.text('Nicht angekommen'), findsOneWidget, reason: 'zu sehen bleibt es');
+  });
+
+  aufDemTelefon('EINE REAKTION IST EIN KLEINER HALT NACH DER NACHRICHT', (tester) async {
+    final st = await starteApp(tester, groesse: _telefon);
+    final cid = demoId(st, demoEins);
+    await tester.runAsync(() => st.legeGruppeAn('Wanderung', [cid]));
+    final gid = st.gruppen.single.id;
+    for (final (chat, wo, ansage) in [
+      (cid, demoEins, '👍 1'),
+      (gid, 'Wanderung', RegExp('^👍, 1')),
+    ]) {
+      // Die erste des Tages: darueber steht "Today".
+      final nr = 'r-$wo';
+      kernVon(st).simuliereNachricht(post(chat, 'Prima', id: nr, von: cid));
+      kernVon(st).simuliereReaktion(chat, nr, st.meineAdresse, '👍');
+      await warte(tester);
+      await oeffneDemoChat(tester, wo);
+      final reaktion = halt(tester, ansage);
+      expect(reaktion, isSemantics(isButton: true, isHeader: false, hasTapAction: true));
+      expect(reaktion.rect.height, lessThan(40), reason: wo);
+      for (SemanticsNode? n = halt(tester, RegExp(', Prima, ')).parent; n != null; n = n.parent) {
+        expect(_satz(n), isEmpty, reason: 'die Nachricht steckt in "${_satz(n)}"');
+      }
+      expect(halt(tester, 'Today').rect.height, lessThan(40));
+      // In der Reihenfolge, in der man hindurchwischt.
+      final folge = [
+        for (final n in tester.semantics.simulatedAccessibilityTraversal()) _satz(n)
+      ];
+      final satz = folge.indexWhere((s) => s.contains(', Prima, '));
+      expect(folge.indexOf('Today'), inExclusiveRange(-1, satz), reason: '$folge');
+      expect(folge[satz + 1], _satz(reaktion), reason: '$folge');
+      await doppeltippen(tester, halt(tester, 'Back'));
+    }
+  });
+
+  for (final (plattform, eigenerSpieler) in [
+    (TargetPlatform.android, true),
+    (TargetPlatform.windows, false),
+  ]) {
+    aufPlattform('SPRACHNACHRICHT: DIE LAENGE KLINGT NICHT WIE EINE UHRZEIT', (tester) async {
+      final st = await starteApp(tester, sprache: 'de');
+      st.spracheMoeglich = eigenerSpieler;
+      final cid = demoId(st, demoEins);
+      await oeffneDemoChat(tester);
+      final tmp = Directory.systemTemp.createTempSync('bitdm_vorlesen');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      List<int> atom(String art, List<int> inhalt) =>
+          [..._u32(inhalt.length + 8), ...art.codeUnits, ...inhalt];
+      final datei = File('${tmp.path}/ton.m4a')
+        ..writeAsBytesSync(atom('moov', atom('mvhd', [
+          ..._u32(0), ..._u32(0), ..._u32(0), ..._u32(1000), ..._u32(67250),
+          ...List.filled(80, 0),
+        ])));
+      const name = 'Sprachnachricht-20261222-011500.m4a';
+      kernVon(st).simuliereAnhang(
+          post(cid, name, art: MessageKind.anhang),
+          AnhangEintrag(
+              messageId: 'neu1', chatId: cid, senderId: cid, name: name,
+              groesse: datei.lengthSync(), zustand: AnhangZustand.da, pfad: datei.path));
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+        await warte(tester);
+      }
+      expect(find.textContaining('1:07'), findsOneWidget, reason: 'zu sehen');
+      expect(_satz(halt(tester, RegExp('^Gegenüber, Sprachnachricht'))),
+          allOf(contains(', 1 Min. 7 Sek.'), isNot(contains('1:07'))));
+    }, plattform: plattform);
+  }
 
   aufDemTelefon('ANTWORT: DAS ZITAT IST EIN EIGENER KNOPF', (tester) async {
     final st = await starteApp(tester, groesse: _telefon);
@@ -381,6 +507,26 @@ void main() {
     await tester.runAsync(() => st.setzeSpitzname(cid, 'Oma Erika'));
     await warte(tester);
     expect(laut(), isEmpty);
+  });
+
+  aufDemTelefon('WER WEITER OBEN LIEST, HOERT ES AM KNOPF NACH UNTEN', (tester) async {
+    final st = await starteApp(tester, groesse: _telefon);
+    final cid = demoId(st, demoEins);
+    await ohneEffekt(tester, st);
+    for (var i = 0; i < 30; i++) {
+      kernVon(st).simuliereNachricht(post(cid, 'Zeile $i', id: 'z$i'));
+    }
+    await oeffneDemoChat(tester);
+    await tester.drag(find.byKey(const ValueKey('verlaufsliste')), const Offset(0, 900));
+    await warte(tester, 3000);
+    List<String> laut() => [
+          for (final n in knoten(tester))
+            if (n.getSemanticsData().flagsCollection.isLiveRegion) _satz(n)
+        ];
+    expect(laut(), isEmpty, reason: 'Hochrollen allein sagt nichts');
+    kernVon(st).simuliereNachricht(post(cid, 'Bist du da?', id: 'f1'));
+    await warte(tester);
+    expect(laut(), ['1 new message. Go to the newest']);
   });
 
   // ── k1 Fund 6: Zahl am Reiter CHATS ───────────────────────────────────────

@@ -394,8 +394,9 @@ extension _Anhaenge on _HomeState {
         )),
       ));
 
-  /// Der Kopf jeder Anhang-Blase: Kaestchen, Name, Groesse.
-  Widget anhangKopf(String name, int groesse, {String? statt}) => Row(
+  /// Der Kopf jeder Anhang-Blase: Kaestchen, Name, Groesse. [ansage]: was
+  /// statt [statt] vorgelesen wird.
+  Widget anhangKopf(String name, int groesse, {String? statt, String? ansage}) => Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -419,7 +420,7 @@ extension _Anhaenge on _HomeState {
                     style: mono(size: 12, color: p.ink, height: 1.35)),
                 const SizedBox(height: 2),
                 Text(statt ?? groesseText(groesse),
-                    semanticsLabel: statt?.replaceAll(' · ', ', '),
+                    semanticsLabel: ansage ?? statt?.replaceAll(' · ', ', '),
                     style: mono(size: 9.5, color: p.dim)),
               ],
             ),
