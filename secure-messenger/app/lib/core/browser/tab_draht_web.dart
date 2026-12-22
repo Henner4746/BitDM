@@ -18,13 +18,25 @@ import 'tab_waechter.dart';
 const String _platzName = 'bitdm-tab';
 const String _postSchluessel = 'bitdm-tab-post';
 
-TabWaechter browserTabWaechter() => TabWaechter(
-      platz: _platz(),
-      funk: _funk(),
-      neuLaden: browserNeuLaden,
-      sichtbar: () => web.document.visibilityState == 'visible',
-      liesNurDort: browserNurHierGemerkt,
-    );
+TabWaechter browserTabWaechter() {
+  // "ZURUECK" KANN DIE SEITE SO WIEDERBRINGEN, WIE SIE WAR (Safari; Chrome tat
+  // es im Versuch nicht, es laesst sie bei offener Leitung fallen). Den Platz
+  // hat dann vielleicht laengst ein anderer Tab, und dieser hier arbeitete auf
+  // seiner alten Kopie der Datenbank weiter. Also von vorn. NICHT, wenn es die
+  // Identitaet nur in diesem Arbeitsspeicher gibt: das Neuladen kostete sie.
+  web.window.addEventListener(
+      'pageshow',
+      ((web.PageTransitionEvent e) {
+        if (e.persisted && !browserNurHierGemerkt()) browserNeuLaden();
+      }).toJS);
+  return TabWaechter(
+    platz: _platz(),
+    funk: _funk(),
+    neuLaden: browserNeuLaden,
+    sichtbar: () => web.document.visibilityState == 'visible',
+    liesNurDort: browserNurHierGemerkt,
+  );
+}
 
 TabPlatz _platz() {
   // Nur in einem sicheren Kontext da (https oder localhost) und erst ab

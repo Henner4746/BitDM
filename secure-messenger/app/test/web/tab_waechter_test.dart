@@ -192,6 +192,33 @@ void main() {
       schluss();
     });
 
+    // Was er danach noch schriebe, landete in der Datenbank, die der andere
+    // schon offen hat.
+    testWidgets('wer beim Aufraeumen haengt, wird verdraengt und hoert sofort auf',
+        (tester) async {
+      zweiTabs();
+      await eins.waechter.starte();
+      await zwei.waechter.starte();
+      final haengt = Completer<void>();
+      eins.waechter.beiAbgabe = () => haengt.future;
+      unawaited(zwei.waechter.hierBenutzen());
+      for (var i = 0; i < 70; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(zwei.waechter.arbeitet, isFalse, reason: 'er hat geantwortet');
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(zwei.waechter.arbeitet, isTrue);
+      expect(eins.waechter.arbeitet, isFalse);
+      expect(eins.neuGeladen, 1);
+      haengt.complete();
+      await tester.pump();
+      expect(eins.neuGeladen, 1, reason: 'nicht noch einmal');
+      expect(browser.besitzer, same(zwei.platz));
+      schluss();
+    });
+
     testWidgets('schliesst der arbeitende, springt nur ein sichtbarer ein',
         (tester) async {
       zweiTabs();
@@ -323,6 +350,17 @@ void main() {
         lies: () => throw StateError('SecurityError'),
         schreibe: (_) => throw StateError('SecurityError'),
         loesche: () => throw StateError('SecurityError'),
+        jetzt: () => 0,
+      );
+      expect(await nimm(tester, p), isTrue);
+    });
+
+    testWidgets('voller Speicher haelt BitDM nicht vom Starten ab', (tester) async {
+      final p = HerzschlagPlatz(
+        ich: 'a',
+        lies: () => null,
+        schreibe: (_) => throw StateError('QuotaExceededError'),
+        loesche: () {},
         jetzt: () => 0,
       );
       expect(await nimm(tester, p), isTrue);

@@ -99,6 +99,19 @@ void main() {
     tabs.dispose();
   });
 
+  // Nebenan gerade eine Identitaet ohne App-Passwort angelegt, hierher
+  // gewechselt und gleich gedrueckt: der Hinweis weiss davon noch nichts.
+  testWidgets('die Rueckfrage kommt auch, wenn der Hinweis noch veraltet ist',
+      (tester) async {
+    await zeige(tester);
+    nurDort = true;
+    await tester.tap(find.text('Hier benutzen'));
+    await tester.pumpAndSettle();
+    expect(find.text(de('tabFrageText')), findsOneWidget);
+    expect(bat(), isFalse);
+    tabs.dispose();
+  });
+
   testWidgets('sagt, wo der Einladungslink geblieben ist', (tester) async {
     einladungen.nimmId('abcdefghijklmnopqrstuvwxyz0123456789');
     await zeige(tester);
