@@ -312,14 +312,16 @@ footer a{color:var(--muted)}
          dort. Bis 22.12.2026 stand hier "Beim Deinstallieren wird alles
          geloescht"; das stimmt nur auf Android. -->
     <p class="de"><strong>Beim Deinstallieren:</strong> Auf Android wird alles
-      gelöscht. Unter Windows und Linux bleiben deine ID und deine Nachrichten
+      gelöscht. Unter Windows fragt BitDM ab 2.3.0, ob auch deine ID und deine
+      Nachrichten weg sollen. Sagst du Nein, und unter Linux immer, bleiben sie
       auf dem Rechner, damit sie nach einer neuen Installation wieder da sind.
       Willst du sie loswerden, tippe in der App vorher auf „Einstellungen“ und
       dann auf „Panik-Modus“; der löscht alles. Im Browser geht das genauso,
       oder du löschst dort die Websitedaten von bitdm.net. Ohne die zwölf Wörter ist deine ID danach endgültig weg.</p>
     <p class="en"><strong>When you uninstall:</strong> on Android everything is
-      deleted. On Windows and Linux your ID and your messages stay on the
-      computer, so they're back after you install BitDM again. To get rid of
+      deleted. On Windows, BitDM asks from 2.3.0 on whether your ID and your
+      messages should go too. If you say no, and always on Linux, they stay on
+      the computer, so they're back after you install BitDM again. To get rid of
       them, open “Settings” in the app first and tap “Panic mode”; it deletes
       everything. In the browser it works the same way, or you delete the site
       data of bitdm.net there. Without the
@@ -337,8 +339,8 @@ footer a{color:var(--muted)}
       <!-- FRISTEN AM CODE, nicht aus dem Kopf (server/relay_server.py):
            QUEUE_TTL 14 Tage, GERAET_TTL 30 Tage, NIE_VERBUNDEN_TTL 48 Stunden,
            BEITRITT_TTL 10 Minuten (geloescht wird stuendlich, janitor),
-           BLOB_FENSTER 25 Stunden. Fuer die Tabelle
-           geraetelisten gibt es dort keinen Loeschbefehl. Anhaenge:
+           BLOB_FENSTER 25 Stunden, GERAETELISTE_TTL 365 Tage ab dem letzten
+           Geraet. Anhaenge:
            blob_kehrmaschine.py, 14 Tage; die App wirft geholte Stuecke seit
            1.8.1 NICHT mehr sofort weg (real_messenger_core.dart,
            danachWegwerfen: false), weil Zweitgeraete und Gruppen sie noch
@@ -360,13 +362,13 @@ footer a{color:var(--muted)}
       </div>
       <div class="plate-row">
         <dt><span class="de">Eintrag je Gerät</span><span class="en">Entry per device</span></dt>
-        <dd><span class="de">Zu deiner ID je Gerät: öffentliche Schlüssel, damit dich andere auch erreichen, wenn du offline bist, der Zeitpunkt der letzten Verbindung und, nur wenn du Push einrichtest, die Push-Adresse. Der Eintrag wird 30 Tage nach der letzten Verbindung gelöscht.</span>
-            <span class="en">For your ID, per device: public keys, so others can reach you while you're offline, the time of the last connection and, only if you set up push, the push address. The entry is deleted 30 days after the last connection.</span></dd>
+        <dd><span class="de">Zu deiner ID je Gerät: öffentliche Schlüssel, damit dich andere auch erreichen, wenn du offline bist, der Zeitpunkt der letzten Verbindung und, nur wenn du Push einrichtest, die Push-Adresse. Der Eintrag wird 30 Tage nach der letzten Verbindung gelöscht. Tippst du ab BitDM 2.3.0 auf „Panik-Modus“ und bist verbunden, verschwindet er sofort.</span>
+            <span class="en">For your ID, per device: public keys, so others can reach you while you're offline, the time of the last connection and, only if you set up push, the push address. The entry is deleted 30 days after the last connection. From BitDM 2.3.0 on, panic mode removes it at once if you're connected.</span></dd>
       </div>
       <div class="plate-row">
         <dt><span class="de">Geräteliste</span><span class="en">Device list</span></dt>
-        <dd><span class="de">Welche Geräte zu deiner ID gehören: je Gerät eine Nummer, ein öffentlicher Schlüssel und der verschlüsselte Gerätename. Wer deine ID kennt, kann die Liste abrufen und sieht so, wie viele Geräte du hast. Deine Kontakte brauchen sie, um nur an echte Geräte zu verschlüsseln. Diese Liste hat <strong>keine Löschfrist</strong>, sie bleibt auf dem Server.</span>
-            <span class="en">Which devices belong to your ID: a number, a public key and the encrypted device name for each. Anyone who knows your ID can fetch the list and so see how many devices you have. Your contacts need it so they only encrypt to real devices. This list has <strong>no deletion date</strong>; it stays on the server.</span></dd>
+        <dd><span class="de">Welche Geräte zu deiner ID gehören: je Gerät eine Nummer, ein öffentlicher Schlüssel und der verschlüsselte Gerätename. Wer deine ID kennt, kann die Liste abrufen und sieht so, wie viele Geräte du hast. Deine Kontakte brauchen sie, um nur an echte Geräte zu verschlüsseln. Sie bleibt, solange eines deiner Geräte angemeldet ist, und wird <strong>ein Jahr</strong> nach dem letzten gelöscht.</span>
+            <span class="en">Which devices belong to your ID: a number, a public key and the encrypted device name for each. Anyone who knows your ID can fetch the list and so see how many devices you have. Your contacts need it so they only encrypt to real devices. It stays as long as one of your devices is registered and is deleted <strong>one year</strong> after the last one is gone.</span></dd>
       </div>
       <div class="plate-row">
         <dt><span class="de">Weiteres Gerät</span><span class="en">Adding a device</span></dt>
@@ -600,18 +602,19 @@ footer a{color:var(--muted)}
       nachweist, über den privaten Schlüssel zu einer ID zu verfügen.</p>
     <p class="de"><strong>Auf dem Server</strong> verschwinden wartende
       Nachrichten und Anhänge nach 14 Tagen von selbst, der Eintrag deines
-      Geräts 30 Tage nach der letzten Verbindung. Die Geräteliste bleibt.
-      Panik-Modus und Deinstallieren löschen nur auf deinem Gerät, dem
-      Server sagen sie nichts. Schreib uns, wenn auch deine Geräteliste weg
-      soll.</p>
+      Geräts 30 Tage nach der letzten Verbindung, die Geräteliste ein Jahr
+      nach dem letzten Gerät. Der Panik-Modus meldet dein Gerät ab BitDM 2.3.0
+      auch beim Server ab, wenn du verbunden bist. Deinstallieren sagt dem
+      Server nichts. Schreib uns, wenn deine Geräteliste früher weg soll.</p>
     <p class="en"><strong>Practical note:</strong> we cannot identify you. There
       is no account and no name, only public keys. Any request about “your” data
       therefore requires you to prove control of the private key for an ID.</p>
     <p class="en"><strong>On the server</strong>, waiting messages and
       attachments disappear by themselves after 14 days, your device's entry 30
-      days after its last connection. The device list stays. Panic mode
-      and uninstalling only delete on your device; they don't tell the server.
-      Write to us if you want your device list gone too.</p>
+      days after its last connection, the device list one year after your last
+      device. From BitDM 2.3.0 on, panic mode also removes your device
+      from the server if you're connected. Uninstalling doesn't tell the server.
+      Write to us if you want your device list gone sooner.</p>
   </section>
 
   <section>
