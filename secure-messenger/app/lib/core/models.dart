@@ -634,6 +634,29 @@ class Message {
   /// hat, hier, welcher ihr verschlossen ist.
   final bool schonBeimRelay;
 
+  /// Wann der Relay diese eigene Nachricht von DIESEM Geraet angenommen hat —
+  /// oder null: noch nicht, ueber die Naehe, auf einem anderen Geraet
+  /// geschrieben, aus einer Sicherung, oder vor dem 22.12.2026 gesendet.
+  /// Davon haengt ab, ob [nichtAngekommen] etwas behaupten darf.
+  final DateTime? beimRelaySeit;
+
+  /// So lange hebt der Relay eine Nachricht auf (relay_server.py MESSAGE_TTL),
+  /// plus die Stunde, die bis zum naechsten Aufraeumen vergeht.
+  static const Duration relayHebtAuf = Duration(days: 14, hours: 1);
+
+  /// Der Relay hat sie weggeworfen, und eine Quittung kam nie: sie ist nicht
+  /// angekommen. Bis 22.12.2026 blieb sie fuer immer auf "gesendet" stehen.
+  ///
+  /// NUR WO ES SICHER IST ([beimRelaySeit]). Eine Kopie vom anderen eigenen
+  /// Geraet oder aus einer Sicherung steht auch auf "gesendet", ihre Quittung
+  /// ging aber woandershin — da "nicht angekommen" zu sagen, waere gelogen.
+  bool nichtAngekommen(DateTime jetzt) =>
+      isMine &&
+      status == MessageStatus.sent &&
+      !widerrufen &&
+      beimRelaySeit != null &&
+      jetzt.difference(beimRelaySeit!) > relayHebtAuf;
+
   /// Und dasselbe fuer den anderen Weg.
   ///
   /// Zwei Felder statt eines, obwohl sie dieselbe Sache in zwei Richtungen
@@ -705,6 +728,7 @@ class Message {
     this.status = MessageStatus.sent,
     this.ueberNaehe = false,
     this.schonBeimRelay = false,
+    this.beimRelaySeit,
     this.schonInDerNaehe = false,
     this.antwortAuf,
     this.bearbeitet = false,
@@ -737,6 +761,8 @@ class Message {
         status: status ?? this.status,
         ueberNaehe: ueberNaehe ?? this.ueberNaehe,
         schonBeimRelay: schonBeimRelay,
+        // "Wird gesendet" faengt von vorn an (sendeNochmal).
+        beimRelaySeit: status == MessageStatus.sending ? null : beimRelaySeit,
         schonInDerNaehe: schonInDerNaehe,
         antwortAuf: antwortAuf,
         bearbeitet: bearbeitet ?? this.bearbeitet,

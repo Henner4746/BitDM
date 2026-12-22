@@ -39,7 +39,7 @@ import 'core/lock/key_vault.dart';
 import 'core/lock/keystore_factor.dart';
 import 'core/lock/unlock_factor.dart';
 import 'core/lock/vault_store.dart';
-import 'core/net/relay_client.dart' show RelayException;
+import 'core/net/relay_client.dart' show RelayAbsage, RelayException;
 import 'core/push.dart';
 import 'core/messenger_core.dart';
 import 'core/nah/funk.dart';
@@ -190,6 +190,21 @@ class AppState extends ChangeNotifier {
     final c = core;
     return c is RealMessengerCore && c.abgewiesen;
   }
+
+  /// Was der Relay zuletzt als Grund genannt hat, wenn er dieses Geraet nicht
+  /// hereinliess — null bei einem gewoehnlichen Netzfehler.
+  RelayAbsage? get relayAbsage {
+    final c = core;
+    return c is RealMessengerCore ? c.relayAbsage : null;
+  }
+
+  /// Wann die App es von selbst wieder versucht; null, wenn gleich oder gar
+  /// nicht. Nur fuer die Anzeige.
+  DateTime? get naechsterVersuch => _naechsterVersuch;
+  DateTime? _naechsterVersuch;
+
+  /// "Noch einmal versuchen" auf dem Hinweis dazu.
+  Future<void> verbindeJetzt() => _versucheVerbindung();
 
   // ═══════════════════════════════ Geraeteliste (docs/GERAETEABMELDUNG.md)
   //
@@ -1458,6 +1473,7 @@ class AppState extends ChangeNotifier {
   Future<void> _versucheVerbindung() async {
     _wiederverbindung?.cancel();
     _wiederverbindung = null;
+    _naechsterVersuch = null;
     if (!hatIdentitaet || !_leitungGewollt) return;
     await core.connect();
   }
@@ -1488,7 +1504,14 @@ class AppState extends ChangeNotifier {
         milliseconds: _zufall.nextInt(gedeckelt.inMilliseconds ~/ 2 + 1));
     _fehlversuche++;
 
-    _wiederverbindung = Timer(gedeckelt + streuung, () {
+    // NICHT FRUEHER, ALS DER RELAY BITTET (Retry-After). Wer nach "zu viele
+    // Anfragen" jede Sekunde wiederkommt, haelt die Bremse selbst zu.
+    final bitte = _echt?.relayWarten;
+    final abstand =
+        (bitte != null && bitte > gedeckelt ? bitte : gedeckelt) + streuung;
+    if (bitte != null) _naechsterVersuch = DateTime.now().add(abstand);
+
+    _wiederverbindung = Timer(abstand, () {
       _wiederverbindung = null;
       unawaited(_versucheVerbindung());
     });
@@ -2526,6 +2549,38 @@ class AppState extends ChangeNotifier {
       verlaufVon(chatId).where((m) => m.angeheftetAm != null).toList()
         ..sort((a, b) => b.angeheftetAm!.compareTo(a.angeheftetAm!));
 
+  /// "Noch einmal senden" an einer Nachricht, die nie ankam
+  /// ([Message.nichtAngekommen]).
+  ///
+  /// EIN ANHANG GEHT NEU HINAUS, mit neuer Kennung: seine Stuecke hat das
+  /// Lager nach denselben vierzehn Tagen geloescht. Die alte Blase
+  /// verschwindet erst, wenn die neue da ist — sonst staende das Bild zweimal
+  /// da, oder bei einem Fehler gar nicht mehr.
+  Future<void> nochmalSenden(String chatId, Message m) async {
+    if (m.kind != MessageKind.anhang) {
+      await _versuche(() async => _echt?.sendeNochmal(chatId, m.id));
+      return;
+    }
+    final a = anhangZu(chatId, m.id);
+    // Einmal-Ansichten und grosse Dateien behaelt die App nicht.
+    if (a == null || a.pfad == null) {
+      setzeFehler('relay.anhangFehlt');
+      return;
+    }
+    final klar = await anhangAlsDatei(chatId, m.id);
+    if (klar == null) return;
+    final vorher = {for (final x in verlaufVon(chatId)) x.id};
+    try {
+      await anhangSenden(chatId, klar,
+          name: a.name, groesse: a.groesse, weitergeleitet: m.weitergeleitet);
+    } finally {
+      await gibAnhangFrei(klar);
+    }
+    if (verlaufVon(chatId).any((x) => x.isMine && !vorher.contains(x.id))) {
+      await loescheFuerMich(chatId, m.id);
+    }
+  }
+
   Future<void> loescheFuerMich(String chatId, String messageId) =>
       _versuche(() => core.loescheFuerMich(chatId, messageId));
 
@@ -3504,6 +3559,11 @@ class AppState extends ChangeNotifier {
     if (e is UnsupportedError) return 'anhangWeb';
     final t = e.toString();
     if (t.contains('Tagesmenge')) return 'tagesmenge';
+    // Ein eigener Relay ohne Zwischenlager: "pruef die Verbindung" schickte
+    // auf eine Suche, die nichts findet.
+    if (t.contains('Zwischenlager nicht eingerichtet')) {
+      return 'relay.lagerFehlt';
+    }
     if (e is AnhangKaputt) return 'anhangKaputt';
     if (e is LagerException || e is RelayException) return 'anhangNetz';
     return 'anhangFehler';
@@ -3877,9 +3937,15 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> allesLoeschen() async {
+  /// "Alles loeschen" (siehe oben).
+  ///
+  /// [abmelden]: dem Relay vorher Bescheid geben, dass dieses Geraet geht
+  /// ([RealMessengerCore.verabschiedeVomRelay], ohne darauf zu warten). Nur wo
+  /// der Nutzer in Ruhe loescht — Panik-Passwort und Fernloeschung nicht.
+  Future<void> allesLoeschen({bool abmelden = false}) async {
     _wiederverbindung?.cancel();
     _wiederverbindung = null;
+    if (abmelden) _echt?.verabschiedeVomRelay();
     _fehlversuche = 0;
     unawaited(Benachrichtigungen.instanz.nimmWarnungWeg());
 

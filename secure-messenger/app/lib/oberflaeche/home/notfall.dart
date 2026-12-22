@@ -241,7 +241,7 @@ extension _Notfall on _HomeState {
     if (!panic) return;
     setState(() { panic = false; _loeschenGescheitert = false; screen = 'creating'; });
     try {
-      await st.allesLoeschen();
+      await st.allesLoeschen(abmelden: true);
     } on Object {
       if (!mounted) return;
       setState(() { panic = true; _loeschenGescheitert = true; screen = 'set'; });

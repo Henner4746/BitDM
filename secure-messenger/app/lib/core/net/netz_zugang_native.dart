@@ -21,11 +21,18 @@ import 'netzweg.dart';
 /// (relay_client.dart `_sendeGeraeusch`, relay_server.py Rahmen `ack`). Der
 /// Chiffretext ist ohnehin nicht verdichtbar; gespart wurde nur an genau den
 /// Stellen, die gleich aussehen sollen.
-Future<WsLeitung> wsOeffnen(Uri uri) async =>
+Future<WsLeitung> wsOeffnen(Uri uri) async {
+  try {
     // Ueber Tor, wenn eingeschaltet (netzweg.dart) — sonst wie immer.
-    _IoLeitung(await WebSocket.connect(uri.toString(),
+    return _IoLeitung(await WebSocket.connect(uri.toString(),
         compression: CompressionOptions.compressionOff,
         customClient: Netzweg.proxy == null ? null : Netzweg.httpClient()));
+  } on WebSocketException catch (e) {
+    final status = e.httpStatusCode;
+    if (status == null) rethrow;
+    throw WsAbgelehnt(status, '$e');
+  }
+}
 
 class _IoLeitung implements WsLeitung {
   _IoLeitung(this._ws);

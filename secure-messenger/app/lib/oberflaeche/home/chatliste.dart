@@ -163,6 +163,49 @@ extension _Chatliste on _HomeState {
     );
   }
 
+  /// Der Server laesst dieses Geraet gerade nicht herein und hat gesagt,
+  /// warum: was los ist, ob sich die App selbst kuemmert, und was der Nutzer
+  /// tun kann. Bis 22.12.2026 stand in all diesen Lagen nur "keine
+  /// Verbindung" da.
+  Widget absageKarte(RelayAbsage a) {
+    final naechster = st.naechsterVersuch;
+    final spaeter = naechster != null &&
+        naechster.difference(DateTime.now()) > const Duration(minutes: 1);
+    return Container(
+      key: const ValueKey('relay-absage'),
+      margin: const EdgeInsets.fromLTRB(17, 2, 17, 10),
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+          color: p.surf2,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: p.line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(
+            [
+              t(switch (a) {
+                RelayAbsage.gebremst => 'relay.gebremst',
+                RelayAbsage.neueKonten => 'relay.neueKonten',
+                RelayAbsage.gesperrt => 'relay.gesperrt',
+                RelayAbsage.geraeteVoll => 'relay.geraeteVoll',
+                RelayAbsage.relayVoll => 'relay.relayVoll',
+                RelayAbsage.ueberlastet => 'relay.ueberlastet',
+              }),
+              if (spaeter)
+                t('relay.naechster')
+                    .replaceFirst('{zeit}', ChatExport.uhrzeit(naechster)),
+            ].join(' '),
+            style: mono(size: 12, color: p.ink, height: 1.4)),
+        // Bei der Bremse ohne Knopf: sie gibt in Sekunden nach, und jeder
+        // Druck darauf hielte sie laenger zu.
+        if (a != RelayAbsage.gebremst) ...[
+          const SizedBox(height: 8),
+          outlineBtn(t('relay.jetzt'), () => unawaited(st.verbindeJetzt()),
+              accent: false, padding: const EdgeInsets.all(8)),
+        ],
+      ]),
+    );
+  }
+
   Widget filterLeiste() {
     const filter = ['alle', 'ungelesen', 'gruppen', 'stern'];
     final namen = {
@@ -315,18 +358,27 @@ extension _Chatliste on _HomeState {
     final (farbe, text, aktiv) = switch (st.verbindung) {
       ConnectionState.online => (p.accLight, t('connOnline'), false),
       ConnectionState.connecting => (p.muted, t('connConnecting'), true),
-      // ABGEWIESEN IST NICHT "KEIN NETZ". Der Relay hat mit 507 gesagt, dass
+      // ABGEWIESEN IST NICHT "KEIN NETZ". Der Relay hat etwa gesagt, dass
       // diese Adresse schon genug Geraete hat (§6) — daran aendert Warten
       // nichts, und die App versucht es auch nicht mehr. Wer hier "keine
-      // Verbindung" liest, sucht den Fehler bei seinem WLAN.
+      // Verbindung" liest, sucht den Fehler bei seinem WLAN. Was zu tun ist,
+      // steht auf der Karte darunter ([absageKarte]).
       ConnectionState.error => (
           p.dim,
           st.geraeteStand == ListenStand.beitrittNoetig ||
                   st.geraeteStand == ListenStand.wartetAufBestaetigung
               ? t('connBeitritt')
-              : st.abgewiesen
-              ? t('connGeraeteVoll')
-              : t('connError'),
+              // Der Server war da und hat etwas gesagt: dann steht das hier
+              // und nicht "keine Verbindung" (seit 22.12.2026).
+              : switch (st.relayAbsage) {
+                  RelayAbsage.gebremst => t('relay.kurzGebremst'),
+                  RelayAbsage.neueKonten => t('relay.kurzNeueKonten'),
+                  RelayAbsage.gesperrt => t('relay.kurzGesperrt'),
+                  RelayAbsage.geraeteVoll => t('connGeraeteVoll'),
+                  RelayAbsage.relayVoll => t('relay.kurzRelayVoll'),
+                  RelayAbsage.ueberlastet => t('relay.kurzUeberlastet'),
+                  null => t('connError'),
+                },
           false
         ),
       ConnectionState.disconnected => (p.dim, t('connOffline'), false),
@@ -498,6 +550,13 @@ extension _Chatliste on _HomeState {
                 suchTreffer(liste: st.sterne, leer: t('starEmpty')),
               ])
             : ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: [
+          // IN DER LISTE und nicht darueber: der Text ist lang, und bei grosser
+          // Schrift auf einem kleinen Bildschirm liesse er der Liste keinen
+          // Platz. So rollt er mit.
+          if (st.relayAbsage case final a?
+              when st.verbindung == ConnectionState.error ||
+                  st.verbindung == ConnectionState.connecting)
+            absageKarte(a),
           if (_zeigeArchiv)
             InkWell(
               onTap: () => setState(() => _zeigeArchiv = false),
@@ -613,7 +672,7 @@ extension _Chatliste on _HomeState {
             outlineBtn(t('restoreUnknownAgain'), () async {
               // Die eben angelegte Identitaet hat nichts: keine Kontakte,
               // keinen Verlauf. Weg damit, und noch einmal eingeben.
-              await st.allesLoeschen();
+              await st.allesLoeschen(abmelden: true);
               if (mounted) setState(() => screen = 'restore');
             }, padding: const EdgeInsets.all(9)),
             outlineBtn(t('restoreUnknownOk'), st.wiederhergestelltStimmt,

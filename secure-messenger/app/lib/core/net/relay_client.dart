@@ -32,10 +32,86 @@ import 'geraeteliste.dart';
 import 'netz_zugang.dart';
 import 'relay_protocol.dart';
 
+/// Warum der Relay dieses Geraet gerade nicht hereinlaesst — dort, wo es KEIN
+/// Netzproblem ist (seit 22.12.2026).
+///
+/// Bis dahin stand fuer alles "keine Verbindung" da, und fuer jedes 507 "zu
+/// viele Geraete", auch wenn der Relay selbst voll war. Der Nutzer suchte den
+/// Fehler dann bei seinem WLAN oder meldete ein Geraet ab, das nichts dafuer
+/// konnte.
+enum RelayAbsage {
+  /// Zu viele Anfragen von diesem Anschluss (429). Gibt in Sekunden nach.
+  gebremst,
+
+  /// Von diesem Anschluss kamen heute schon zu viele neue Konten (429).
+  neueKonten,
+
+  /// Der Betreiber hat diese Adresse gesperrt (423, WebSocket 4423).
+  gesperrt,
+
+  /// Diese Adresse hat schon alle Geraete, die sie haben darf (507).
+  geraeteVoll,
+
+  /// Der Relay nimmt niemanden Neues mehr auf (503, vor 22.12.2026: 507).
+  relayVoll,
+
+  /// Der Relay ist gerade ausgelastet oder startet neu (502 bis 504, 1013).
+  ueberlastet,
+}
+
 class RelayException implements Exception, Ausgangsfehler {
   final String grund;
   final int? statusCode;
-  const RelayException(this.grund, {this.statusCode});
+
+  /// Das Kennwort der Absage, wie relay_server.py es schickt (`Absage.code`).
+  /// Ein Relay vor dem 22.12.2026 schickt keins.
+  final String? code;
+
+  /// Wie lange der Relay zu warten bittet.
+  final Duration? warten;
+  const RelayException(this.grund, {this.statusCode, this.code, this.warten});
+
+  /// Was der Relay damit gemeint hat, oder null, wenn es ein gewoehnlicher
+  /// Fehler ist. Erst das Kennwort, dann — fuer aeltere Relays — Status und
+  /// Wortlaut.
+  RelayAbsage? get absage {
+    switch (code) {
+      case 'gebremst':
+        return RelayAbsage.gebremst;
+      case 'neue_adressen':
+        return RelayAbsage.neueKonten;
+      case 'gesperrt':
+        return RelayAbsage.gesperrt;
+      case 'geraete_voll':
+        return RelayAbsage.geraeteVoll;
+      case 'relay_voll':
+        return RelayAbsage.relayVoll;
+      case 'ueberlastet':
+        return RelayAbsage.ueberlastet;
+    }
+    return switch (statusCode) {
+      423 => RelayAbsage.gesperrt,
+      429 when grund.contains('neue Adressen') => RelayAbsage.neueKonten,
+      429 => RelayAbsage.gebremst,
+      507 when grund.contains('keine neuen') => RelayAbsage.relayVoll,
+      507 => RelayAbsage.geraeteVoll,
+      502 || 503 || 504 => RelayAbsage.ueberlastet,
+      _ => null,
+    };
+  }
+
+  /// Aus einem Rahmen oder Rumpf des Relays (`code`, `retry_after`).
+  factory RelayException._ausRumpf(String grund, Map<Object?, Object?> m,
+      {int? statusCode}) {
+    final code = m['code'];
+    final s = m['retry_after'];
+    return RelayException(grund,
+        statusCode: statusCode,
+        code: code is String ? code : null,
+        warten: s is num && s.isFinite && s > 0
+            ? Duration(seconds: s.clamp(1, 86400).ceil())
+            : null);
+  }
 
   /// "nicht verbunden" scheitert, bevor ein Byte die Leitung verlaesst
   /// ([send] prueft die WebSocket zuerst). Dann hat der Relay sicher nichts
@@ -488,6 +564,9 @@ class RelayClient {
     final WsLeitung ws;
     try {
       ws = await wsOeffnen(wsUri);
+    } on WsAbgelehnt catch (e) {
+      throw RelayException('Verbindung fehlgeschlagen: $e',
+          statusCode: e.status);
     } on Object catch (e) {
       throw RelayException('Verbindung fehlgeschlagen: $e');
     }
@@ -506,7 +585,7 @@ class RelayClient {
               : code == 4410
               ? const RelayAbgemeldetFehler()
               : RelayException('Verbindung vor der Anmeldung beendet '
-                  '(Code $code)'));
+                  '(Code $code)', code: _codeZu(code)));
         }
         if (!_events.isClosed) _events.add(RelayDisconnected(code));
       },
@@ -525,6 +604,13 @@ class RelayClient {
       throw const RelayException('Anmeldung hat zu lange gedauert');
     }
   }
+
+  /// Das Kennwort zu einem Schlusscode, falls er eine Absage ist.
+  static String? _codeZu(int? schluss) => switch (schluss) {
+        4423 => 'gesperrt',
+        1013 => 'ueberlastet',
+        _ => null,
+      };
 
   String get _pfadOhneSchraegstrich =>
       baseUri.path.endsWith('/')
@@ -644,8 +730,10 @@ class RelayClient {
           }
           if (!angemeldet.isCompleted) angemeldet.complete();
         } else if (!angemeldet.isCompleted) {
-          angemeldet.completeError(
-              const RelayException('der Server hat die Anmeldung abgelehnt'));
+          // MIT DEM GRUND, wenn der Relay einen nennt (gesperrt, ausgelastet).
+          // Sein Wortlaut geht nicht mit: gezeigt wird ein eigener Text.
+          angemeldet.completeError(RelayException._ausRumpf(
+              'der Server hat die Anmeldung abgelehnt', m));
         }
 
       case 'message':
@@ -710,6 +798,9 @@ class RelayClient {
       case 'beitritt':
         _events.add(const RelayBeitritt());
 
+      case 'abmelden_ok':
+        _abmeldungFertig();
+
       case 'push_ok':
         // Die Bestaetigung fuer den Anstoss-Endpunkt. Niemand wartet darauf —
         // sie hier trotzdem zu nennen, ist wichtig: sonst faellt sie unten in
@@ -750,6 +841,30 @@ class RelayClient {
       if (!c.isCompleted) c.completeError(RelayException(grund));
     }
     _wartendeMarken.clear();
+    _abmeldungFertig();
+  }
+
+  Completer<void>? _abmeldung;
+
+  void _abmeldungFertig() {
+    final c = _abmeldung;
+    _abmeldung = null;
+    if (c != null && !c.isCompleted) c.complete();
+  }
+
+  /// Dieses Geraet geht fuer immer ("Alles loeschen"): der Relay soll
+  /// Schluessel, wartende Post und Anstoss-Adresse gleich wegwerfen, statt sie
+  /// dreissig Tage aufzuheben.
+  ///
+  /// Kehrt zurueck, sobald er es bestaetigt oder die Verbindung endet. Ein
+  /// Relay vor dem 22.12.2026 uebergeht den Rahmen und antwortet nie — WER DAS
+  /// AUFRUFT, SETZT EINE FRIST.
+  Future<void> meldeAb() async {
+    final ws = _ws;
+    if (ws == null) throw const RelayException('nicht verbunden');
+    final c = _abmeldung ??= Completer<void>();
+    ws.sende(jsonEncode({'type': 'abmelden'}));
+    await c.future;
   }
 
   // ════════════════════════════════════════════════════════════════ Senden
@@ -1027,13 +1142,17 @@ class RelayClient {
     if (resp.status >= 400) {
       // Der Server schickt bei Fehlern {"detail": "..."}.
       String grund = text;
+      Map<Object?, Object?> rumpf = const {};
       try {
         final j = jsonDecode(text);
-        if (j is Map && j['detail'] != null) grund = '${j['detail']}';
+        if (j is Map) {
+          rumpf = j;
+          if (j['detail'] != null) grund = '${j['detail']}';
+        }
       } catch (_) {
         // Kein JSON — dann eben der Rohtext.
       }
-      throw RelayException(grund, statusCode: resp.status);
+      throw RelayException._ausRumpf(grund, rumpf, statusCode: resp.status);
     }
 
     final j = jsonDecode(text);
