@@ -3581,6 +3581,10 @@ class RealMessengerCore implements MessengerCore {
         an, Payload.control(art, _neueId(), DateTime.now().toUtc()));
   }
 
+  /// Bis wohin (seq) eine Gegenstelle zuletzt gelesen hat, und wann das hier
+  /// ankam — fuer [_quittiere]. Nur im Speicher: es zaehlen Sekunden.
+  final _ebenGelesen = <String, ({int bis, DateTime am})>{};
+
   /// [tilgen]: die Gegenstelle bittet, die quittierte Nachricht im eigenen
   /// Verlauf zu schwaerzen — sie war ihr Fernloesch-Codewort
   /// ([Payload.quittungTilgen]). Nur eigene Nachrichten an genau diese
@@ -3588,6 +3592,7 @@ class RealMessengerCore implements MessengerCore {
   void _quittiere(String von, List<String> refs, MessageStatus status,
       {bool tilgen = false}) {
     final chats = _chats!;
+    final jetzt = DateTime.now();
     for (final ref in refs) {
       final seq = chats.seqVon(von, ref, myId);
       if (seq == null) continue;
@@ -3595,8 +3600,21 @@ class RealMessengerCore implements MessengerCore {
       // Lesebestaetigung bis 2.2.0 nennt allein die neueste und meint "alles
       // bis hierher"; was davon hier noch auf einem Haken steht, hat drueben
       // niemand gelesen ([ChatRepository.markiereGelesenBis]).
-      chats.setzeStatus(von, myId, ref, status);
-      final mit = status == MessageStatus.read
+      //
+      // AUSSER, IHRE ZUSTELLQUITTUNG IST NUR UEBERHOLT WORDEN: beide warten
+      // ihre eigene Zufallszeit ab ([quittungsVerzug], hoechstens 2,5 s). Kommt
+      // sie gleich nach dem "gelesen bis hierher", lag die Nachricht drueben
+      // schon da. Sonst bliebe sie bei einer Gegenstelle mit 2.2.0 auf
+      // "zugestellt" stehen, waehrend die spaetere daneben gelesen ist.
+      final gelesen = status == MessageStatus.read;
+      final eben = _ebenGelesen[von];
+      final ueberholt = eben != null &&
+          seq < eben.bis &&
+          jetzt.difference(eben.am) < const Duration(seconds: 10);
+      if (gelesen && !ueberholt) _ebenGelesen[von] = (bis: seq, am: jetzt);
+      chats.setzeStatus(
+          von, myId, ref, ueberholt ? MessageStatus.read : status);
+      final mit = gelesen
           ? chats.markiereGelesenBis(von, myId, seq)
           : const <String>[];
       // ZUGESTELLT: eine geheime Nachricht wird jetzt aus dem eigenen Verlauf
