@@ -23,6 +23,14 @@ class SprachSpieler extends ChangeNotifier {
   Object? _laeuft;
   Timer? _takt;
 
+  /// Was gerade vorbereitet wird. Bis der Spieler die Datei offen hat, vergeht
+  /// ein Augenblick, und so lange ist [_laeuft] noch leer.
+  Object? _startet;
+
+  /// Zaehlt jeden Start und jedes Anhalten: ein Start, der inzwischen
+  /// ueberholt ist, traegt nichts mehr ein.
+  int _lauf = 0;
+
   /// Zwischen zwei Nachfragen, wie weit es ist.
   static const _abstand = Duration(milliseconds: 200);
 
@@ -47,15 +55,29 @@ class SprachSpieler extends ChangeNotifier {
   /// Spielt [datei] unter [schluessel]. False: hier gibt es keinen Spieler
   /// (PC, Browser), oder die Datei laesst sich nicht abspielen.
   Future<bool> spiele(Object schluessel, File datei) async {
-    await halt();
-    if (!await Sprache.spiele(datei.path)) return false;
+    // DOPPELT GETIPPT: der erste Tipp ist schon dabei. Ohne das liefen zwei
+    // Zeitgeber, und einen davon hielt nichts mehr an.
+    if (_startet == schluessel) return true;
+    final ende = halt();
+    final lauf = ++_lauf;
+    _startet = schluessel;
+    await ende;
+    final ging = lauf == _lauf && await Sprache.spiele(datei.path);
+    // Inzwischen eine andere angetippt: kein Fehler. Angehalten (gesperrt):
+    // gehoert hat sie niemand.
+    if (lauf != _lauf) return _startet != null || _laeuft != null;
+    _startet = null;
+    if (!ging) return false;
     _laeuft = schluessel;
     _pausiert = false;
     _stand = Duration.zero;
     _dauer = Duration.zero;
     if (tempo != 1) await Sprache.setzeTempo(tempo);
     await _frage();
-    if (_laeuft == schluessel) _takt = Timer.periodic(_abstand, (_) => unawaited(_frage()));
+    // Noch dieser Start, und nicht schon zu Ende.
+    if (lauf == _lauf && _laeuft == schluessel) {
+      _takt = Timer.periodic(_abstand, (_) => unawaited(_frage()));
+    }
     notifyListeners();
     return true;
   }
@@ -70,13 +92,17 @@ class SprachSpieler extends ChangeNotifier {
   Future<void> naechstesTempo() async {
     tempo = tempi[(tempi.indexOf(tempo) + 1) % tempi.length];
     notifyListeners();
-    if (_laeuft != null) await Sprache.setzeTempo(tempo);
+    // AUCH WENN NICHTS LAEUFT: der Spieler merkt sich das Tempo. Sonst liefe
+    // die naechste Nachricht noch mit dem alten, und daneben stuende das neue.
+    await Sprache.setzeTempo(tempo);
   }
 
   /// Hoert auf. Auch beim Sperren: wer sein Geraet weglegt und sperrt, will
   /// nicht, dass die Nachricht weiter vorgelesen wird.
   Future<void> halt() async {
-    if (_laeuft == null) return;
+    if (_laeuft == null && _startet == null) return;
+    _lauf++;
+    _startet = null;
     _vergiss();
     await Sprache.halt();
   }
@@ -111,6 +137,8 @@ class SprachSpieler extends ChangeNotifier {
     _takt?.cancel();
     _takt = null;
     _laeuft = null;
+    _startet = null;
+    _lauf++;
     super.dispose();
   }
 }
