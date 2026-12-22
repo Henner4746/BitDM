@@ -107,6 +107,7 @@ part 'home/blockieren.dart';
 part 'home/einladungslink.dart';
 part 'home/teilen.dart';
 part 'home/hinweis_erlaubnis.dart';
+part 'home/meldung_ziel.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key, required this.state, this.einladungen});
@@ -300,6 +301,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   /// "Einschalten" fuehrte nirgends hin; dann steht der Weg als Text da.
   bool _hinweisWegFehlt = false;
+  bool _sprungGeplant = false;
 
   // ── Felder von home/teilen.dart
 
@@ -778,6 +780,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // aufgehen darf. Am Bauen und nicht an jedem Weg: Entsperren, Einrichten
     // und Wiederherstellen enden an vielen Stellen, gebaut wird nach jeder.
     _planeEinladung();
+    _planeSprung();
 
     final Widget geruest = Scaffold(
       backgroundColor: p.bg,
