@@ -15,7 +15,7 @@
 //                  (linux/runner/einladung_kanal.cc,
 //                  windows/runner/einladung_kanal.cpp).
 //                  ANGEMELDET ist das Schema unter Linux mit dem Menueeintrag
-//                  (menueeintrag.sh im Archiv), unter Windows noch nicht —
+//                  (linux/paket/menu-entry.sh), unter Windows noch nicht —
 //                  warum, steht in windows/bitdm.iss.
 //
 // Was er bewirkt, ist ueberall dasselbe: "Kontakt hinzufuegen" geht mit der ID

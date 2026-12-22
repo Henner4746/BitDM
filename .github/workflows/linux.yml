@@ -58,7 +58,10 @@ jobs:
           VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //; s/+.*//')
           PAKET="bitdm-linux-x64-$VERSION.tar.gz"
           mkdir -p "$GITHUB_WORKSPACE/aus"
-          tar -C build/linux/x64/release/bundle -czf "$GITHUB_WORKSPACE/aus/$PAKET" .
+          # In einem Ordner "bitdm": ohne ihn verteilte "Hier entpacken" zwanzig
+          # Dateien im Downloads-Ordner.
+          tar -C build/linux/x64/release/bundle --transform 's,^\.,bitdm,S' \
+            -czf "$GITHUB_WORKSPACE/aus/$PAKET" .
           (cd "$GITHUB_WORKSPACE/aus" && sha256sum "$PAKET" | tee "$PAKET.sha256")
           echo "paket=$PAKET" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

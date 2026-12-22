@@ -291,7 +291,8 @@ The release also carries a build attestation:
 `gh attestation verify bitdm-linux-x64-2.2.0.tar.gz -R Henner4746/BitDM`
 checks that the file came out of that workflow for the tag `v2.2.0`.
 
-Unpack and run `./bitdm`. It needs GTK 3, libsecret and an unlocked keyring
+Unpack and run `./bitdm`; step by step, with the menu entry:
+[`docs/LINUX.md`](secure-messenger/docs/LINUX.md). It needs GTK 3, libsecret and an unlocked keyring
 behind it (GNOME Keyring or another Secret Service). Without one, 2.0.0 shows a
 message with "Try again" instead of an empty window; nothing is deleted or
 created.

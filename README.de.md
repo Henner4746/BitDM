@@ -303,7 +303,8 @@ Am Release hängt außerdem ein Herkunftsnachweis:
 `gh attestation verify bitdm-linux-x64-2.2.0.tar.gz -R Henner4746/BitDM`
 prüft, dass die Datei aus genau diesem Workflow für das Tag `v2.2.0` stammt.
 
-Auspacken und `./bitdm` starten. Gebraucht werden GTK 3, libsecret und
+Auspacken und `./bitdm` starten; Schritt für Schritt, auch mit Menüeintrag:
+[`docs/LINUX.md`](secure-messenger/docs/LINUX.md). Gebraucht werden GTK 3, libsecret und
 dahinter ein entsperrter Schlüsselbund (GNOME Keyring oder ein anderer Secret
 Service). Fehlt er, zeigt 2.0.0 eine Meldung mit „Erneut versuchen“ statt eines
 leeren Fensters; gelöscht oder neu angelegt wird dabei nichts.
