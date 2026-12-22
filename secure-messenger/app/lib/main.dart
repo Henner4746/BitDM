@@ -22,6 +22,7 @@ import 'themen.dart';
 import 'oberflaeche/app_thema.dart';
 import 'oberflaeche/home.dart';
 import 'oberflaeche/lesbar.dart';
+import 'oberflaeche/sprach_ort.dart';
 
 export 'oberflaeche/app_thema.dart' show anzeigeThema, bitThema;
 export 'oberflaeche/einbrennschutz.dart';
@@ -231,6 +232,11 @@ class BitApp extends StatelessWidget {
           builder: (_, thema, _) => MaterialApp(
             title: 'BitDM',
             debugShowCheckedModeBanner: false,
+            // Kalender, Uhr und ihre Knoepfe in der Sprache der App.
+            locale: sprachOrt(
+                e.sprache, WidgetsBinding.instance.platformDispatcher.locale),
+            supportedLocales: appSprachen,
+            localizationsDelegates: appSprachpakete,
             theme: bitThema(lesbarePalette(thema.pal, hoch: e.hoherKontrast),
                 dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),
             builder: (context, kind) => MediaQuery(

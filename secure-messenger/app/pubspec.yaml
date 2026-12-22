@@ -73,6 +73,13 @@ dependencies:
   flutter:
     sdk: flutter
 
+  # Kalender, Uhr und ihre Knoepfe auf Deutsch (lib/oberflaeche/sprach_ort.dart).
+  # Teil des Flutter-SDK und damit an dessen Fassung gebunden; mit kommt nur
+  # `intl` (Dart-Team, BSD-3-Clause) in genau der Fassung, die das SDK vorgibt.
+  # Reine Texte und Tabellen im Programm, keine Verbindung ins Netz.
+  flutter_localizations:
+    sdk: flutter
+
   # Alle Versionen sind EXAKT gepinnt (kein ^), nicht aus Vorsicht, sondern
   # weil F-Droid reproduzierbare Builds verlangt: derselbe Quellstand muss
   # bitgleiche Artefakte erzeugen. Caret-Bereiche loesen sich je nach
