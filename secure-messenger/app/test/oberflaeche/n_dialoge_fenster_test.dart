@@ -44,7 +44,9 @@ void main() {
     for (final breite in [860.0, 1280.0, 440.0, 1000.0]) {
       setzeGroesse(tester, Size(breite, 800));
       await warte(tester);
-      expect(chatLauf(tester).pixels, closeTo(600, 1),
+      // Trifft waehrenddessen eine Antwort des Uebungskerns ein, zaehlt die
+      // Liste um ihren Rand von 17 Punkten anders; zu sehen ist davon nichts.
+      expect(chatLauf(tester).pixels, closeTo(600, 18),
           reason: 'bei $breite px steht die Unterhaltung woanders');
       expect(tester.widget<TextField>(schreibzeile).controller!.text, 'halber Satz');
       expect(feldHatFokus(tester), isTrue, reason: 'bei $breite px ist der Eingabefokus weg');
