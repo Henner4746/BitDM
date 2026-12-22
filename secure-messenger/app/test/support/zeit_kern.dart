@@ -11,11 +11,11 @@ class ZeitKern extends VerlaufKern {
   /// Wer beim Senden scheitert (Verteilerliste).
   final Set<String> scheitertBei = {};
 
-  /// Solange gesetzt, bleibt jedes Senden haengen, bis es fertig ist.
-  Completer<void>? halt;
-
   /// Was hinausging: an wen, welcher Text.
   final List<(String, String)> gesendet = [];
+
+  /// Haelt das Senden an, bis der Test es weiterlaufen laesst.
+  Completer<void>? halt;
 
   /// Die Fragen der verschickten Umfragen.
   final List<String> umfragen = [];
