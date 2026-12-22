@@ -181,6 +181,12 @@ void main() {
           contains('which ID writes to which other ID'));
     });
 
+    test('EIN VERSCHICKTER TEIL BLEIBT BEIM FREUND, BEI DIR WERDEN ES PUNKTE', () {
+      // geheim_test prueft das Verhalten, hier nur, dass die Hilfe es sagt.
+      expect(textFuer('de', 'hilfe.vertraute.antwort'), contains('zu Punkten'));
+      expect(textFuer('en', 'hilfe.vertraute.antwort'), contains('into dots'));
+    });
+
     test('echte Umlaute, kein Zeichensalat', () {
       for (final t in texteHilfe['de']!.values) {
         expect(t, isNot(contains('Ã')), reason: t);

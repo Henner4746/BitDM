@@ -12,6 +12,7 @@ import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart' hide ConnectionState;
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/main.dart';
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -170,6 +171,44 @@ void main() {
     expect(st.spruenge, [(treffer.chatId, treffer.id)]);
     expect(st.offeneUnterhaltung, treffer.chatId);
     expect(st.suchText, isEmpty);
+  });
+
+  testWidgets('AM SCHREIBTISCH OEFFNET EIN DOPPELKLICK KEINEN FREMDEN CHAT',
+      (tester) async {
+    await zurListe(tester);
+    // Der letzte in der Liste: unter seiner Trefferzeile laege in der ganzen
+    // Liste ein anderer Chat.
+    final b = st.aktiveKontakte.last.id;
+    await tester.runAsync(() async {
+      for (final k in st.offeneAnfragen) {
+        await st.anfrageAblehnen(k.id);
+      }
+      await st.setzeSpitzname(b, 'Zacharias');
+    });
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(1280, 800);
+      addTearDown(tester.view.reset);
+      await warte(tester);
+      await suche(tester, 'zacharias');
+      final stelle = tester.getCenter(zeile(b));
+      await tester.tapAt(stelle);
+      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.tapAt(stelle);
+      await warte(tester);
+      expect(st.offeneUnterhaltung, b);
+      expect(st.suchText, 'zacharias');
+
+      // Zurueck (und Esc) raeumt die Suche weg, der Chat bleibt offen.
+      await tester.binding.handlePopRoute();
+      await warte(tester);
+      expect(st.suchText, isEmpty);
+      expect(st.offeneUnterhaltung, b);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   test('SCHNELL GETIPPT: DIE AELTERE SUCHE UEBERSCHREIBT DIE NEUERE NICHT', () async {
