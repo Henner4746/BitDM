@@ -77,6 +77,54 @@ void main() {
     expect(st.hatIdentitaet, isTrue);
   });
 
+  /// Oeffnet den Dialog zum Einrichten und tut dort [tun], dann "Save".
+  Future<void> stelleUm(WidgetTester tester, Future<void> Function() tun) async {
+    await tester.tap(find.text('SETTINGS'));
+    await warte(tester);
+    final knopf = find.textContaining(RegExp('on \\(2 of 2', caseSensitive: false));
+    await tester.scrollUntilVisible(knopf, 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(knopf);
+    await warte(tester);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tun();
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await warte(tester);
+  }
+
+  testWidgets('ABSCHALTEN BRICHT DEN COUNTDOWN AB, nach derselben Nachfrage wie Abbrechen',
+      (tester) async {
+    // Bis 2.2.0 lief er weiter, und nach zehn Minuten war alles weg.
+    await bisZurListeMitSchutz(tester);
+    await stelleUm(tester, () => tester.tap(find.byType(SwitchListTile)));
+    expect(find.byKey(const ValueKey('nachfrage')), findsOneWidget);
+    expect(st.fernFrist, isNotNull, reason: 'ohne Bestaetigung laeuft er weiter');
+    await tester.tap(find.text('Yes'));
+    await warte(tester);
+    expect(st.fernloeschung.an, isFalse);
+    expect(st.fernloeschung.faellig, isNull);
+    expect(st.fernFrist, isNull);
+    expect(find.text('Remote wipe cancelled'), findsOneWidget);
+    await tester.pump(const Duration(minutes: 11));
+    await warte(tester);
+    expect(st.hatIdentitaet, isTrue, reason: 'abgeschaltet und trotzdem geloescht');
+  });
+
+  testWidgets('"SICHERN" OHNE AENDERUNG haelt nichts auf und fragt nichts', (tester) async {
+    // Sonst haette, wer das entsperrte Geraet hat, einen Weg am Abbrechen
+    // mit frischer Anmeldung vorbei.
+    await bisZurListeMitSchutz(tester);
+    final vorher = st.fernloeschung.faellig;
+    await stelleUm(tester, () async {});
+    expect(find.byKey(const ValueKey('nachfrage')), findsNothing);
+    expect(st.fernloeschung.faellig, vorher);
+    expect(st.fernloeschung.anfragen, hasLength(2));
+    await tester.pump(const Duration(minutes: 11));
+    await warte(tester, 800);
+    expect(st.hatIdentitaet, isFalse);
+  });
+
   testWidgets('SCHON UEBERFAELLIG BEIM START: NACHFRIST MIT BALKEN, KEIN NETZ, DANN LOESCHEN',
       (tester) async {
     // Die App war zu, als der Countdown ablief. Vorher loeschte sie beim

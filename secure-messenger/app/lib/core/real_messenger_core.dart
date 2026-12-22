@@ -770,10 +770,73 @@ class RealMessengerCore implements MessengerCore {
     return true;
   }
 
+  /// Ob hier eine verschluesselte Datenbank liegt, ohne dass es dazu gerade
+  /// eine Identitaet gibt: nach einer Abmeldung, oder wenn der
+  /// Schluesselspeicher den Schluessel verloren hat oder nicht herausgibt.
+  ///
+  /// NICHT IM BROWSER: dort ist das der Normalfall nach jedem Neuladen ohne
+  /// App-Passwort, und die Oberflaeche sagt es an anderer Stelle
+  /// (`verwaisteDatenbankMoeglich`, `webOnboard`).
+  bool get alteDatenDa {
+    if (_imBrowser || _store != null || _hatIdentitaet) return false;
+    try {
+      final f = File(databasePath);
+      return f.existsSync() && f.lengthSync() > 0;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  /// Ob die alte Datenbank mit [entropie] aufgeht. Veraendert nichts, wenn
+  /// nicht.
+  Future<bool> _passtZuAltenDaten(Uint8List entropie) async {
+    final keys = await KeyDerivation.fromMnemonic(Bip39.entropyToMnemonic(entropie));
+    await sqliteVorbereiten();
+    try {
+      EncryptedDatabase.open(databasePath, keys.databaseKey).close();
+      return true;
+    } on DatabaseUnlockException {
+      return false;
+    }
+  }
+
+  /// Loescht die alte Datenbank und die Anhaenge dazu — beides ist ohne die
+  /// alten Woerter nur noch Rauschen. NUR NACH BESTAETIGUNG
+  /// ([AlteDatenException]).
+  ///
+  /// GELOESCHT UND NICHT BEISEITEGELEGT: eine umbenannte Datei faende nie
+  /// jemand wieder, und "Alles loeschen" muesste sie kennen, damit nach dem
+  /// Panik-Passwort nichts mehr hier liegt.
+  Future<void> _verwirfAlteDaten() async {
+    await loescheDatenbank(databasePath);
+    if (_imBrowser) return;
+    final basis = File(databasePath).parent;
+    for (final name in const ['anhaenge', 'sprache']) {
+      try {
+        final ordner = Directory('${basis.path}/$name');
+        if (ordner.existsSync()) ordner.deleteSync(recursive: true);
+      } on FileSystemException {
+        // Unlesbare Reste halten das Anlegen nicht auf.
+      }
+    }
+  }
+
+  /// Wirft [AlteDatenException], wenn hier noch verschluesselte Daten liegen
+  /// ([alteDatenDa]). Mit [alteDatenVerwerfen] — der Nutzer hat zugestimmt —
+  /// werden sie geloescht.
   @override
-  Future<List<String>> createIdentity() async {
+  Future<List<String>> createIdentity({bool alteDatenVerwerfen = false}) async {
     if (_store != null || await secretStore.read() != null) {
       throw StateError('es gibt bereits eine Identitaet');
+    }
+    // NIE STILL. Bis 2.2.0 loeschte dieser Weg eine vorhandene Datenbank ohne
+    // ein Wort. Hatte der Schluesselspeicher nur einen schlechten Moment (oder
+    // das Paket den Eintrag geloescht, siehe secret_store.dart), waren damit
+    // auch die Nachrichten weg, die mit den zwoelf Woertern noch aufgegangen
+    // waeren.
+    if (alteDatenDa) {
+      if (!alteDatenVerwerfen) throw const AlteDatenException();
+      await _verwirfAlteDaten();
     }
     _abmeldung = null;
     _merkeAbsage(null);
@@ -789,11 +852,10 @@ class RealMessengerCore implements MessengerCore {
     if (verwaisteDatenbankMoeglich) await loescheDatenbank(databasePath);
     await secretStore.write(entropie);
     _hatIdentitaet = true;
-    // EIN ABGEMELDETES GERAET (geraeteverwaltung.dart): seine Datenbank
-    // liegt noch da, verschluesselt mit den ALTEN Woertern. Frische
-    // Entropie oeffnet sie nie; wer hier eine neue Identitaet anlegt, hat
-    // sich gegen die alte entschieden.
-    await _oeffneNeue(entropie, fremdeDatenbankWeg: true);
+    // [datenbankFrisch]: hier lag eben noch keine (oder sie wurde gerade mit
+    // Zustimmung geloescht). Was jetzt entsteht, gehoert zu Woertern, die
+    // noch niemand gesehen hat.
+    await _oeffneNeue(entropie, datenbankFrisch: true);
     return woerter;
   }
 
@@ -801,9 +863,14 @@ class RealMessengerCore implements MessengerCore {
   /// oder nimmt sie wieder zurueck.
   ///
   /// [fremdeDatenbankWeg]: eine liegengebliebene Datenbank, die sich damit
-  /// nicht oeffnen laesst, wird geloescht und frisch angelegt.
+  /// nicht oeffnen laesst, wird geloescht und frisch angelegt (nur im
+  /// Browser).
+  ///
+  /// [datenbankFrisch]: vorher lag hier keine. Scheitert das Oeffnen, geht
+  /// die angefangene Datei wieder mit — sonst faende der naechste Versuch
+  /// "alte Nachrichten", die es nie gab.
   Future<void> _oeffneNeue(Uint8List entropie,
-      {required bool fremdeDatenbankWeg}) async {
+      {bool fremdeDatenbankWeg = false, bool datenbankFrisch = false}) async {
     try {
       try {
         await _oeffne(entropie);
@@ -814,6 +881,7 @@ class RealMessengerCore implements MessengerCore {
       }
     } catch (_) {
       await _nimmZurueck();
+      if (datenbankFrisch) await loescheDatenbank(databasePath);
       rethrow;
     }
   }
@@ -839,13 +907,36 @@ class RealMessengerCore implements MessengerCore {
     }
   }
 
+  /// Wirft [AlteDatenException], wenn hier noch verschluesselte Daten liegen,
+  /// die mit [words] NICHT aufgehen. Mit [alteDatenVerwerfen] — der Nutzer hat
+  /// zugestimmt — werden sie geloescht. Gehen sie auf, bleiben sie immer.
+  ///
+  /// [speicherVerwerfen]: der Schluesselspeicher liess sich nicht lesen, und
+  /// der Nutzer will mit seinen Woertern trotzdem hinein. Der unlesbare
+  /// Eintrag wird ersetzt — aber erst, wenn feststeht, dass die Woerter zu
+  /// den Daten hier passen. Sonst kostete ein Tippfehler die Identitaet, die
+  /// nach einem Neustart des Geraets vielleicht wieder aufginge.
   @override
-  Future<String> restoreIdentity(List<String> words) async {
-    if (_store != null || await secretStore.read() != null) {
-      throw StateError('es gibt bereits eine Identitaet');
+  Future<String> restoreIdentity(List<String> words,
+      {bool speicherVerwerfen = false, bool alteDatenVerwerfen = false}) async {
+    if (_store != null) throw StateError('es gibt bereits eine Identitaet');
+    var unlesbar = false;
+    try {
+      if (await secretStore.read() != null) {
+        throw StateError('es gibt bereits eine Identitaet');
+      }
+    } on SchluesselspeicherException {
+      if (!speicherVerwerfen) rethrow;
+      unlesbar = true;
     }
     if (!Bip39.validate(words)) throw const InvalidRecoveryPhraseException();
     final entropie = Bip39.mnemonicToEntropy(words);
+    final passtNicht = alteDatenDa && !await _passtZuAltenDaten(entropie);
+    if (passtNicht && !alteDatenVerwerfen) throw const AlteDatenException();
+    // ERST DER SPEICHER, DANN DIE DATEN: laesst er sich nicht einmal
+    // zuruecksetzen, ist noch alles da.
+    if (unlesbar) await secretStore.delete();
+    if (passtNicht) await _verwirfAlteDaten();
     _abmeldung = null;
     _merkeAbsage(null);
     await secretStore.write(entropie);
@@ -853,7 +944,7 @@ class RealMessengerCore implements MessengerCore {
     // IM BROWSER: die liegengebliebene Datenbank gehoert zu einer ANDEREN
     // Identitaet (bei denselben Woertern ginge sie auf, samt Verlauf).
     // Oeffnen laesst sie sich nie mehr, also weg damit und frisch anfangen.
-    // Auf dem Geraet bleibt es beim Fehler wie bisher.
+    // Auf dem Geraet ist das oben schon gefragt.
     await _oeffneNeue(entropie,
         fremdeDatenbankWeg: verwaisteDatenbankMoeglich);
     // FUERS ERSTE VERBINDEN VORGEMERKT: kennt der Relay zu diesen Woertern
@@ -5540,8 +5631,12 @@ class RealMessengerCore implements MessengerCore {
     // den Schalter umgelegt.
   }
 
+  /// Mit [verbinden] false wird ein geaenderter Tor-Schalter nur gespeichert
+  /// und der Weg gestellt — fuer den Augenblick VOR der ersten Verbindung
+  /// (AppState.torBeimStart): die baut der Aufrufer gleich selbst auf, und
+  /// hier auf sie zu warten hielte "Identitaet erstellen" an.
   @override
-  Future<void> setPreferences(AppPreferences prefs) async {
+  Future<void> setPreferences(AppPreferences prefs, {bool verbinden = true}) async {
     if (_chats == null) throw const NotInitializedException();
     final vorher = _prefs.nurNahbereich;
     final vorherFunk = _prefs.naheAn;
@@ -5554,7 +5649,7 @@ class RealMessengerCore implements MessengerCore {
     // verbinden, damit ab jetzt nichts mehr an Tor vorbei geht.
     if ((prefs.tor, prefs.torPort) != vorherTor) {
       _setzeNetzweg();
-      if (!prefs.nurNahbereich) {
+      if (verbinden && !prefs.nurNahbereich) {
         await disconnect();
         await connect();
       }

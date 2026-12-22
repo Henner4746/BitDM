@@ -525,8 +525,8 @@ extension _Zahlung on _HomeState {
                         .replaceFirst('{c}', '${r.bestaetigungen}')
                         .replaceFirst('{b}', an);
                   }
-                } on TorGesperrt {
-                  text = t('walletTor');
+                } on WalletOhneNetz catch (e) {
+                  text = t(e.text);
                 } on Object catch (e) {
                   text = t('wpErrNetz').replaceFirst('{e}', '$e');
                 }

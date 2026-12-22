@@ -118,11 +118,14 @@ class Wallet {
   /// Baut die Wallet aus [daten]. Der Seed (PBKDF2, 2048 Runden) wird hier
   /// einmal gerechnet; danach liegt nur der Kontoschluessel im Speicher.
   static Future<Wallet> aus(WalletDaten daten,
-      {EsploraZugang? zugang, bool Function()? torAn}) async {
+      {EsploraZugang? zugang,
+      bool Function()? torAn,
+      bool Function()? nahbereichAn}) async {
     final seed = await Bip39.mnemonicToSeed(daten.woerter);
     final konto = HdSchluessel.ausSeed(seed).pfad(daten.netz.kontoPfad);
     seed.fillRange(0, seed.length, 0);
-    return Wallet._(daten, konto, zugang ?? EsploraHttp(daten.esplora, torAn: torAn));
+    return Wallet._(daten, konto,
+        zugang ?? EsploraHttp(daten.esplora, torAn: torAn, nahbereichAn: nahbereichAn));
   }
 
   /// Neue Woerter — aus EIGENEM Zufall, unabhaengig von allem anderen.

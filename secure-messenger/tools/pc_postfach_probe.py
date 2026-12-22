@@ -14,6 +14,9 @@ WAS ES TUT
                     ins Postfach des Telefons schreiben — auf Wunsch erst nach
                     N Sekunden Stille. Auf dem Telefon mitlesen:
                     adb logcat -s BitDM-Funk:*   ("postfach: 16 Byte ... empfangen")
+                    NUR MIT DER TESTFASSUNG (flutter run): die fertige App
+                    schreibt seit 22.12.2026 nichts ueber Gegenstellen mehr
+                    ins Systemprotokoll.
 
 VORAUSSETZUNGEN
   py -m pip install bleak

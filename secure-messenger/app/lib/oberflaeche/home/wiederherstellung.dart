@@ -194,9 +194,25 @@ extension _Wiederherstellung on _HomeState {
       // nicht: es sind die richtigen Woerter in der falschen Reihenfolge,
       // oder eines ist ein anderes aus derselben Liste. Das muss anders
       // klingen als "ein Wort kenne ich nicht".
-      if (!await st.identitaetWiederherstellen(woerter)) {
-        fehler = 'restoreChecksum';
+      bool ok;
+      try {
+        ok = await st.identitaetWiederherstellen(woerter);
+      } on AlteDatenException {
+        // Hier liegen Nachrichten, zu denen diese Woerter nicht gehoeren:
+        // vertippt, oder eine andere Identitaet. Nie ungefragt loeschen.
+        if (!mounted) return;
+        final weiter = await _frageFremdeDaten();
+        if (!mounted) return;
+        if (!weiter) {
+          setState(() {
+            screen = 'restore';
+            restoreFehler = t('n_sicher.fremdeDatenPruefen');
+          });
+          return;
+        }
+        ok = await st.identitaetWiederherstellen(woerter, alteDatenVerwerfen: true);
       }
+      if (!ok) fehler = 'restoreChecksum';
     } on Object {
       // An den Woertern lag es nicht. Ist die Identitaet trotzdem da,
       // scheiterte nur etwas danach, und es geht weiter.
@@ -236,6 +252,12 @@ extension _Wiederherstellung on _HomeState {
         const SizedBox(height: 6),
         Text(t('restoreParts'),
             style: mono(size: 11, color: p.dim, height: 1.5)),
+        // Der Satz oben sagt "alte Nachrichten kommen nicht mit". Liegen sie
+        // noch auf diesem Geraet, stimmt das Gegenteil.
+        if (st.alteDaten || st.schluesselspeicherZu) ...[
+          const SizedBox(height: 12),
+          _hinweisKasten(t('n_sicher.alteDatenWoerter'), warnend: false),
+        ],
         const SizedBox(height: 16),
 
         // DER RAHMEN ZEIGT DEN FOKUS — IM FENSTER. Der Kasten zeichnet den

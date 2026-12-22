@@ -126,9 +126,14 @@ extension _Navigation on _HomeState {
 
   Widget buildScreen() {
     if (!st.bereit) {
-      return st.schluesselspeicherZu
-          ? schluesselspeicherScreen()
-          : const SizedBox.shrink();
+      if (!st.schluesselspeicherZu) return const SizedBox.shrink();
+      // DER AUSWEG UEBER DIE ZWOELF WOERTER (alte_daten.dart) fuehrt durch
+      // dieselben zwei Bildschirme wie sonst auch; alles andere bleibt zu.
+      return switch (screen) {
+        'restore' => wiederherstellenScreen(),
+        'creating' => arbeitetScreen(),
+        _ => schluesselspeicherScreen(),
+      };
     }
     // Die Sperre kommt VOR allem anderen. Es gibt eine Identitaet, der
     // gesicherte Bereich des Geraets ruecke sie nur noch nicht heraus.

@@ -484,7 +484,7 @@ const Map<String, Map<String, String>> strings = {
     // erst dann, was er noch nicht kann. Umgekehrt haette niemand den Grund
     // verstanden, aus dem man ihn umlegt.
     'nearOnly': 'Nearby only',
-    'nearOnlySub': 'BitDM contacts no server at all, not even to connect.',
+    'nearOnlySub': 'BitDM contacts no server at all, neither to connect nor for the wallet.',
     'nearOnlyNow': 'What that means right now',
     'nearOnlyWarn': 'Nothing leaves this phone. With Bluetooth off there is no '
         'way out at all: messages stay put and go the moment you switch one of '
@@ -1067,7 +1067,7 @@ const Map<String, Map<String, String>> strings = {
 
     // ---- Nur in der Naehe ----
     'nearOnly': 'Nur in der Nähe',
-    'nearOnlySub': 'BitDM spricht überhaupt keinen Server an, auch nicht zum Verbinden.',
+    'nearOnlySub': 'BitDM spricht überhaupt keinen Server an, weder zum Verbinden noch für die Wallet.',
     'nearOnlyNow': 'Was das gerade heißt',
     'nearOnlyWarn': 'Nichts verlässt dieses Telefon. Mit ausgeschaltetem Bluetooth '
         'gibt es überhaupt keinen Weg hinaus: was du schreibst, bleibt liegen und '

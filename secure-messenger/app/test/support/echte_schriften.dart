@@ -24,3 +24,6 @@ Future<void> ladeEchteSchriften() async {
         .load();
   }
 }
+
+/// Zweiter Name derselben Sache (aus einem anderen Zweig uebernommen).
+Future<void> ladeAppSchriften() => ladeEchteSchriften();

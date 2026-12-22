@@ -16,6 +16,8 @@
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../geraetespeicher.dart';
+
 abstract class WalletAblage {
   Future<String?> lies();
   Future<void> schreibe(String json);
@@ -25,9 +27,10 @@ abstract class WalletAblage {
 class GeraeteWalletAblage implements WalletAblage {
   GeraeteWalletAblage({FlutterSecureStorage? speicher})
       : _speicher = speicher ??
-            const FlutterSecureStorage(
-                aOptions: AndroidOptions(
-                    migrateOnAlgorithmChange: true, migrateWithBackup: true));
+            // Dieselben Angaben wie fuer die Identitaet: ein Lesefehler kommt
+            // als Fehler an, statt den Eintrag zu loeschen. Hier geht es um
+            // Geld (geraetespeicher.dart).
+            const FlutterSecureStorage(aOptions: schluesselspeicherAndroid);
 
   final FlutterSecureStorage _speicher;
   static const _schluessel = 'bitdm_wallet_v1';

@@ -11,9 +11,9 @@
 import 'dart:io';
 
 import 'package:bitdm/core/crypto/bip39.dart';
+import 'package:bitdm/core/errors.dart';
 import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:bitdm/core/secret_store.dart';
-import 'package:bitdm/core/store/encrypted_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -53,6 +53,15 @@ void main() {
     expect(kern.hasIdentity, isFalse);
 
     imWeg.deleteSync();
+
+    // Diesmal entsteht die Datei, und erst danach geht es schief: ein Ordner
+    // dort, wo SQLite sein Schreibprotokoll anlegt. Die angefangene Datei
+    // darf der naechste Versuch nicht fuer "alte Nachrichten" halten.
+    final protokollImWeg = Directory('$pfad-wal')..createSync();
+    await expectLater(kern.createIdentity(), throwsA(anything));
+    expect(kern.alteDatenDa, isFalse);
+    protokollImWeg.deleteSync();
+
     final woerter = await kern.createIdentity();
     expect(await kern.getRecoveryPhrase(), woerter);
     expect(kern.isInitialized, isTrue);
@@ -69,8 +78,9 @@ void main() {
     kern = neuerKern(tresor);
     expect(await kern.initialize(), isFalse);
 
+    // Seit dem 22.12.2026 eine Frage statt eines Fehlers ohne Ausweg.
     await expectLater(kern.restoreIdentity(Bip39.generate()),
-        throwsA(isA<DatabaseUnlockException>()));
+        throwsA(isA<AlteDatenException>()));
     expect(await tresor.read(), isNull);
     expect(kern.hasIdentity, isFalse);
 

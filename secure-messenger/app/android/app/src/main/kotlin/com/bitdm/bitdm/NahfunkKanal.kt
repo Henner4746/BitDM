@@ -25,6 +25,7 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -109,6 +110,25 @@ class NahfunkKanal(private val activity: Activity) :
      * erscheint kein Dialog.
      */
     private val context: Context get() = activity.applicationContext
+
+    /** Ob das hier die Testfassung ist (`flutter run`, debug). */
+    private val testfassung: Boolean =
+        (activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+    /**
+     * Schreibt ins Systemprotokoll, aber NUR IN DER TESTFASSUNG.
+     *
+     * Alles, was eine Gegenstelle betrifft, geht hier durch: ihre
+     * Bluetooth-Adresse, und wann wie viel hin- oder herging. In der fertigen
+     * App las das bis 2.2.0 jeder mit, der das Protokoll hat — per Kabel oder
+     * in einem Fehlerbericht (Nachttest vom 22.12.2026). `Log.i` direkt nur
+     * fuer Zeilen, die allein dieses Geraet betreffen.
+     *
+     * Als Funktion, damit der Text in der fertigen App nicht einmal entsteht.
+     */
+    private inline fun protokolliere(text: () -> String) {
+        if (testfassung) Log.i("BitDM-Funk", text())
+    }
 
     companion object {
         const val KANAL = "bitdm/nahfunk"
@@ -652,7 +672,7 @@ class NahfunkKanal(private val activity: Activity) :
                 } else {
                     angekommen.remove(adr)
                 }
-                Log.i("BitDM-Funk", "postfach: Gegenstelle $adr neu=$neu status=$status")
+                protokolliere { "postfach: Gegenstelle $adr neu=$neu status=$status" }
                 melde("gegenstelle", mapOf("geraet" to adr,
                     "verbunden" to (neu == BluetoothProfile.STATE_CONNECTED)))
             }
@@ -698,7 +718,7 @@ class NahfunkKanal(private val activity: Activity) :
                 }
                 angekommen[adr] = bisher
 
-                Log.i("BitDM-Funk", "postfach: ${wert.size} Byte von $adr empfangen")
+                protokolliere { "postfach: ${wert.size} Byte von $adr empfangen" }
                 melde("stueck", mapOf("geraet" to adr, "daten" to wert))
             }
 
@@ -788,13 +808,13 @@ class NahfunkKanal(private val activity: Activity) :
             null
         } ?: run { ergebnis.error("FORM", "unbekannte Geraeteadresse", null); return }
 
-        Log.i("BitDM-Funk", "sende an $geraetAdresse: ${stuecke.size} Haeppchen")
+        protokolliere { "sende an $geraetAdresse: ${stuecke.size} Haeppchen" }
         val z = Zustellung(geraetAdresse, stuecke, ergebnis)
         laufend[geraetAdresse] = z
 
         val rueckruf = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, neu: Int) {
-                Log.i("BitDM-Funk", "GATT ${z.geraet}: status=$status neu=$neu")
+                protokolliere { "GATT ${z.geraet}: status=$status neu=$neu" }
                 if (neu == BluetoothProfile.STATE_CONNECTED) {
                     try { g.requestMtu(517) } catch (_: SecurityException) { fertig(z, false, "Recht") }
                 } else {
@@ -892,7 +912,7 @@ class NahfunkKanal(private val activity: Activity) :
     /** Schliesst eine Zustellung ab — genau einmal. */
     private fun fertig(z: Zustellung, gelungen: Boolean, grund: String) {
         if (z.erledigt) return
-        Log.i("BitDM-Funk", "zustellung ${z.geraet} fertig: gelungen=$gelungen $grund")
+        protokolliere { "zustellung ${z.geraet} fertig: gelungen=$gelungen $grund" }
         z.erledigt = true
         laufend.remove(z.geraet)
         try { z.gatt?.disconnect() } catch (_: SecurityException) {}

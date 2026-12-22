@@ -354,6 +354,32 @@ class AppState extends ChangeNotifier {
   /// ohne entsperrten Schluesselbund blieb das Fenster leer, ohne ein Wort.
   bool schluesselspeicherZu = false;
 
+  /// Wie oft [boot] in diesem Lauf schon daran scheiterte. Ab dem zweiten Mal
+  /// bietet die Oberflaeche einen Ausweg an ([schluesselspeicherAusweg]).
+  int _speicherFehlversuche = 0;
+
+  /// Ob es Zeit fuer einen Ausweg ist: zweimal nicht lesbar, und auf einem
+  /// Geraet, wo Zuruecksetzen etwas aendert.
+  ///
+  /// SEIT DER SPEICHER NICHTS MEHR VON SELBST LOESCHT (secret_store.dart), kann
+  /// der Fehler dauerhaft sein — der Schluessel im gesicherten Bereich ist
+  /// dann weg, und "Erneut versuchen" hilft nie. Ohne Ausweg waere das eine
+  /// Sackgasse, mit einem voreiligen waere die Identitaet weg, die ein
+  /// Neustart zurueckgebracht haette. Unter Linux NICHT: dort heisst der Fehler
+  /// "Schluesselbund gesperrt", und den oeffnet der Nutzer selbst.
+  bool get schluesselspeicherAusweg =>
+      schluesselspeicherZu &&
+      _speicherFehlversuche >= 2 &&
+      !kIsWeb &&
+      defaultTargetPlatform != TargetPlatform.linux;
+
+  /// Ob hier noch verschluesselte Daten einer frueheren Identitaet liegen —
+  /// fuer den Hinweis auf dem Startbildschirm. Gemerkt und nicht bei jedem
+  /// Zeichnen von der Platte gefragt.
+  bool alteDaten = false;
+
+  void _pruefeAlteDaten() => alteDaten = _echt?.alteDatenDa ?? false;
+
   /// Ob [boot] gerade laeuft — der Knopf "Erneut versuchen" ruht solange.
   bool get startetGerade => _bootLauf != null;
   Future<void>? _bootLauf;
@@ -391,9 +417,12 @@ class AppState extends ChangeNotifier {
       } on SchluesselspeicherException {
         // Der Speicher ist zu, nicht leer — siehe [schluesselspeicherZu].
         schluesselspeicherZu = true;
+        _speicherFehlversuche++;
         return;
       }
       schluesselspeicherZu = false;
+      _speicherFehlversuche = 0;
+      _pruefeAlteDaten();
       if (hatIdentitaet) await _nachIdentitaet();
       bereit = true;
     } finally {
@@ -838,10 +867,41 @@ class AppState extends ChangeNotifier {
     unawaited(core.setPushEndpoint(e));
   }
 
+  /// Auf dem Startbildschirm gewaehlt: schon die ERSTE Verbindung geht ueber
+  /// Tor.
+  ///
+  /// Den Schalter gab es bis 2.2.0 nur in den Einstellungen, also erst, wenn
+  /// die Identitaet angelegt und die App verbunden war — da hatte der Relay
+  /// die IP-Adresse schon gesehen (Nachttest vom 22.12.2026).
+  bool torBeimStart = false;
+
+  void waehleTorBeimStart(bool an) {
+    torBeimStart = an;
+    notifyListeners();
+  }
+
+  /// VOR [MessengerCore.connect], und ABGEWARTET: laesst sich die Wahl nicht
+  /// speichern, wirft das hier, und es wird gar nicht erst verbunden.
+  Future<void> _stelleTorVorDemVerbinden() async {
+    if (!torBeimStart) return;
+    if (!einstellungen.tor) {
+      final neu = einstellungen.copyWith(tor: true);
+      final echt = _echt;
+      if (echt == null) {
+        await core.setPreferences(neu);
+      } else {
+        await echt.setPreferences(neu, verbinden: false);
+      }
+      einstellungen = neu;
+    }
+    torBeimStart = false;
+  }
+
   Future<void> _nachIdentitaet() async {
     unawaited(ladeWallet());
     meineAdresse = core.myId;
     await _ladeEinstellungen();
+    await _stelleTorVorDemVerbinden();
     await _sicherungZaehltAb();
     await raeumeAbgelaufeneWeg();
     kontakte = await core.getContacts();
@@ -1718,6 +1778,16 @@ class AppState extends ChangeNotifier {
     try {
       fernloeschung = await core.getFernloeschung();
       fernCodewortGesetzt = await core.hatFernCodewort();
+      if (!fernloeschung.an && fernloeschung.faellig != null) {
+        // ABGESCHALTET, ABER NOCH FAELLIG. Bis 2.2.0 liess das Abschalten den
+        // Countdown stehen (Nachttest vom 22.12.2026). Wer mittendrin
+        // aktualisiert, haette sonst doch noch alles verloren. Abschalten geht
+        // nur mit frischer Anmeldung — dieser Stand ist also gewollt.
+        await core.setzeFernloeschung(
+            fernloeschung.copyWith(anfragen: const {}, ohneFaellig: true));
+        fernloeschung = await core.getFernloeschung();
+        unawaited(Benachrichtigungen.instanz.nimmWarnungWeg());
+      }
     } on MessengerException {
       return;
     }
@@ -1754,10 +1824,42 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Speichert die Einstellung.
+  ///
+  /// ABSCHALTEN, ANDERE VERTRAUTE ODER EINE ANDERE SCHWELLE BRECHEN EINEN
+  /// LAUFENDEN COUNTDOWN AB, wie "Abbrechen". Bis 2.2.0 lief er weiter: wer
+  /// die Fernloeschung ausschaltete, dem wurde nach zehn Minuten trotzdem
+  /// alles geloescht (Nachttest vom 22.12.2026). Die Entscheidung faellt HIER
+  /// und nicht im Dialog, damit sie kein Aufrufer vergessen kann.
+  ///
+  /// Die Oberflaeche verlangt dafuer dieselbe frische Anmeldung wie fuers
+  /// Abbrechen (notfall.dart).
   Future<void> setzeFernloeschung(Fernloeschung f) async {
-    await core.setzeFernloeschung(f);
+    final vorher = fernloeschung;
+    final umgestellt = !f.an ||
+        f.schwelle != vorher.schwelle ||
+        !setEquals(f.vertraute.toSet(), vorher.vertraute.toSet());
+    final neu = umgestellt
+        ? f.copyWith(anfragen: const {}, ohneFaellig: true)
+        : f;
+    // Der Wecker zuerst: laeuft er waehrend des Speicherns ab, waere alles weg.
+    if (neu.faellig == null) _fernTakt?.cancel();
+    await core.setzeFernloeschung(neu);
     fernloeschung = await core.getFernloeschung();
+    if (fernloeschung.faellig == null) _beendeCountdown();
     notifyListeners();
+  }
+
+  void _beendeCountdown() {
+    if (fernFrist != null) {
+      unawaited(Benachrichtigungen.instanz.nimmWarnungWeg());
+    }
+    fernFrist = null;
+    _fernNachfrist = false;
+    if (_verbindeNachAbbruch) {
+      _verbindeNachAbbruch = false;
+      unawaited(core.connect());
+    }
   }
 
   /// Bricht einen laufenden Countdown ab und vergisst die Anfragen.
@@ -1765,17 +1867,8 @@ class AppState extends ChangeNotifier {
   /// Die Oberflaeche verlangt vorher eine frische Anmeldung (main.dart,
   /// `frischBestaetigt`) — sonst koennte jeder mit dem entsperrten Telefon
   /// die Loeschung aufhalten, die gerade wegen ihm laeuft.
-  Future<void> brichFernloeschungAb() async {
-    _fernTakt?.cancel();
-    unawaited(Benachrichtigungen.instanz.nimmWarnungWeg());
-    fernFrist = null;
-    _fernNachfrist = false;
-    await setzeFernloeschung(fernloeschung.copyWith(anfragen: const {}, ohneFaellig: true));
-    if (_verbindeNachAbbruch) {
-      _verbindeNachAbbruch = false;
-      unawaited(core.connect());
-    }
-  }
+  Future<void> brichFernloeschungAb() => setzeFernloeschung(
+      fernloeschung.copyWith(anfragen: const {}, ohneFaellig: true));
 
   Future<void> sendeLoeschanfrage(String contactId) => core.sendeLoeschanfrage(contactId);
 
@@ -2079,25 +2172,52 @@ class AppState extends ChangeNotifier {
   // ═══════════════════════════════════════════════════════════════ Identitaet
 
   /// Legt eine Identitaet an und haelt die zwoelf Woerter zum Anzeigen bereit.
-  Future<void> identitaetAnlegen() async {
-    frischePhrase = await core.createIdentity();
-    hatIdentitaet = true;
-    abgemeldetHinweis = false;
+  ///
+  /// Wirft [AlteDatenException], wenn hier noch verschluesselte Nachrichten
+  /// liegen; erst mit [alteDatenVerwerfen] werden sie geloescht.
+  Future<void> identitaetAnlegen({bool alteDatenVerwerfen = false}) async {
+    final echt = _echt;
+    frischePhrase = echt == null
+        ? await core.createIdentity()
+        : await echt.createIdentity(alteDatenVerwerfen: alteDatenVerwerfen);
+    _identitaetDa();
     sicherungAnbieten = false;
     await _nachIdentitaet();
     notifyListeners();
   }
 
-  Future<bool> identitaetWiederherstellen(List<String> woerter) async {
+  /// Ab hier gibt es eine Identitaet — auch dann, wenn der Start am
+  /// Schluesselspeicher haengenblieb und erst die zwoelf Woerter ihn
+  /// aufgemacht haben. Ohne [bereit] bliebe die Meldung davor stehen.
+  void _identitaetDa() {
+    hatIdentitaet = true;
+    abgemeldetHinweis = false;
+    alteDaten = false;
+    schluesselspeicherZu = false;
+    _speicherFehlversuche = 0;
+    bereit = true;
+  }
+
+  /// Wirft [AlteDatenException], wenn hier Nachrichten liegen, die mit
+  /// [woerter] nicht aufgehen; erst mit [alteDatenVerwerfen] werden sie
+  /// geloescht.
+  Future<bool> identitaetWiederherstellen(List<String> woerter,
+      {bool alteDatenVerwerfen = false}) async {
     if (!core.isValidRecoveryPhrase(woerter)) {
       letzterFehler = 'phraseUngueltig';
       notifyListeners();
       return false;
     }
     try {
-      await core.restoreIdentity(woerter);
-      hatIdentitaet = true;
-      abgemeldetHinweis = false;
+      final echt = _echt;
+      if (echt == null) {
+        await core.restoreIdentity(woerter);
+      } else {
+        await echt.restoreIdentity(woerter,
+            speicherVerwerfen: schluesselspeicherZu,
+            alteDatenVerwerfen: alteDatenVerwerfen);
+      }
+      _identitaetDa();
       // DAS EINSPIELEN GLEICH ANBIETEN (Karte ueber der Chatliste): die
       // Woerter bringen die Identitaet zurueck, Kontakte und Verlauf nur eine
       // Sicherung.
@@ -2421,6 +2541,13 @@ class AppState extends ChangeNotifier {
   String? walletFehler;
   bool walletLaedt = false;
 
+  /// Ob hier eine Wallet liegen KOENNTE, die sich gerade nicht lesen laesst.
+  ///
+  /// Dann bietet die Wallet-Seite kein "Neue Wallet anlegen" an: die neue
+  /// ueberschriebe die alte, und ohne deren aufgeschriebene Woerter waere das
+  /// Geld weg. Bis 2.2.0 sah ein Lesefehler genauso aus wie "keine Wallet".
+  bool walletUnlesbar = false;
+
   bool get walletMoeglich => !kIsWeb;
 
   /// Laedt die Wallet aus dem Speicher (nach dem Start und dem Entsperren).
@@ -2434,24 +2561,48 @@ class AppState extends ChangeNotifier {
     Uint8List? schluessel;
     try {
       final roh = await walletAblage.lies();
-      if (roh == null) return;
+      if (roh == null) {
+        walletUnlesbar = false;
+        return;
+      }
       schluessel = await core.walletAblageSchluessel();
       if (schluessel == null) return; // gesperrt: die Wallet bleibt zu
       final verschlossen = WalletTresor.istVerschlossen(roh);
       final klar = verschlossen ? await WalletTresor.oeffne(roh, schluessel) : roh;
       final d = WalletDaten.lies(klar);
-      if (d == null) return;
+      if (d == null) {
+        // Da liegt etwas, das diese Fassung nicht versteht.
+        walletUnlesbar = true;
+        notifyListeners();
+        return;
+      }
       if (!verschlossen) {
         await walletAblage.schreibe(await WalletTresor.verschliesse(klar, schluessel));
       }
-      wallet = await Wallet.aus(d, zugang: walletZugang?.call(d), torAn: () => einstellungen.tor);
+      wallet = await _baueWallet(d);
+      walletUnlesbar = false;
+      walletFehler = null;
       notifyListeners();
     } on Object catch (e) {
       walletFehler = '$e';
+      walletUnlesbar = true;
+      notifyListeners();
     } finally {
       schluessel?.fillRange(0, schluessel.length, 0);
     }
   }
+
+  Future<Wallet> _baueWallet(WalletDaten d) => Wallet.aus(d,
+      zugang: walletZugang?.call(d),
+      torAn: () => einstellungen.tor,
+      nahbereichAn: () => einstellungen.nurNahbereich);
+
+  /// Warum die Wallet gerade keinen Server fragt, oder null. Fuer die
+  /// Wallet-Seite: sie sagt es, solange es so ist, und nicht erst nach einem
+  /// Versuch.
+  WalletOhneNetz? get walletOhneNetz => einstellungen.nurNahbereich
+      ? const NahbereichGesperrt()
+      : (einstellungen.tor ? const TorGesperrt() : null);
 
   /// Legt eine neue Wallet an und liefert ihre Woerter — EINMAL zum
   /// Aufschreiben. Sie entstehen aus eigenem Zufall, nicht aus der Identitaet.
@@ -2482,6 +2633,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> _setzeWallet(WalletDaten d) async {
     if (!esploraUrlTaugt(d.esplora)) throw ArgumentError.value(d.esplora, 'esplora');
+    // Nie ueber eine Wallet schreiben, die nur gerade nicht zu lesen ist.
+    if (walletUnlesbar) throw StateError('die vorhandene Wallet ist nicht lesbar');
     // NIE IM KLARTEXT. Ohne Schluessel (gesperrt) gibt es nichts zu
     // schreiben — die Wallet-Seite gibt es dann auch nicht.
     final schluessel = await core.walletAblageSchluessel();
@@ -2491,7 +2644,7 @@ class AppState extends ChangeNotifier {
     } finally {
       schluessel.fillRange(0, schluessel.length, 0);
     }
-    wallet = await Wallet.aus(d, zugang: walletZugang?.call(d), torAn: () => einstellungen.tor);
+    wallet = await _baueWallet(d);
     walletStand = null;
     walletFehler = null;
     notifyListeners();
@@ -2511,6 +2664,8 @@ class AppState extends ChangeNotifier {
     await walletAblage.loesche();
     wallet = null;
     walletStand = null;
+    walletUnlesbar = false;
+    walletFehler = null;
     notifyListeners();
   }
 
@@ -2522,8 +2677,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       walletStand = await w.aktualisiere();
-    } on TorGesperrt {
-      walletFehler = 'tor';
+    } on WalletOhneNetz {
+      // Kein Fehler: die Seite sagt es selbst, siehe [walletOhneNetz].
     } on Object catch (e) {
       walletFehler = '$e';
     } finally {
@@ -3984,6 +4139,17 @@ class AppState extends ChangeNotifier {
     await _vergissIdentitaet();
   }
 
+  /// Der Ausweg, wenn der Schluesselspeicher dauerhaft nicht aufgeht UND die
+  /// zwoelf Woerter fehlen ([schluesselspeicherAusweg]): alles loeschen und
+  /// von vorn anfangen. Die Oberflaeche fragt vorher.
+  Future<void> verwirfUnlesbares() async {
+    await allesLoeschen();
+    schluesselspeicherZu = false;
+    _speicherFehlversuche = 0;
+    bereit = true;
+    notifyListeners();
+  }
+
   /// Was nach dem Ende der Identitaet auf diesem Geraet geschieht — nach
   /// "alles loeschen" und nach einer Abmeldung (docs/GERAETEABMELDUNG.md).
   Future<void> _vergissIdentitaet() async {
@@ -4009,8 +4175,10 @@ class AppState extends ChangeNotifier {
     }
     wallet = null;
     walletStand = null;
+    walletUnlesbar = false;
 
     hatIdentitaet = false;
+    _pruefeAlteDaten();
     // Nach dem Loeschen gibt es nichts mehr, das gesperrt sein koennte — auch
     // wenn die Fernloeschung waehrend der Sperre ablief.
     gesperrt = false;

@@ -86,6 +86,18 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
         }
     private val hauptfaden = android.os.Handler(android.os.Looper.getMainLooper())
 
+    init {
+        // WAS EIN ABSTURZ ODER HARTES BEENDEN HINTERLASSEN HAT: lesbare
+        // Kopien gewaehlter Dateien. [raeumeAuf] lief dann nicht, und bis
+        // 2.2.0 blieben sie liegen, bis die App einmal ordentlich zuging
+        // (Nachttest vom 22.12.2026).
+        //
+        // AUF DEM KOPIERFADEN: der hat genau einen Platz, also ist das Raeumen
+        // fertig, bevor die erste neue Kopie entsteht.
+        val ordner = activity.cacheDir
+        kopierfaden.execute { Anhangkopien.raeume(ordner) }
+    }
+
     private var wartend: MethodChannel.Result? = null
     private var laufendeNummer = 0
 
@@ -340,7 +352,7 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
         // `warte` DARF NUR VOM HAUPT-THREAD gerufen werden — das ist eine
         // Auflage von Flutter, keine Empfehlung. Deshalb Executor fuer die
         // Arbeit, Handler fuer die Antwort, genau wie in KryptoKanal.kt.
-        val ziel = File(activity.cacheDir, "anhang-$zettel.bin")
+        val ziel = Anhangkopien.datei(activity.cacheDir, zettel)
         val fd = pfd.fileDescriptor
         kopierfaden.execute {
             var fehler: String? = null
@@ -508,7 +520,7 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
             )
         }
 
-        val ziel = File(activity.cacheDir, "anhang-$zettel.bin")
+        val ziel = Anhangkopien.datei(activity.cacheDir, zettel)
         try {
             java.io.FileInputStream(pfd.fileDescriptor).use { ein ->
                 java.io.FileOutputStream(ziel).use { aus -> ein.copyTo(aus, 1 shl 20) }
@@ -623,11 +635,7 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
 
         // AUCH WAS EIN ABSTURZ HINTERLASSEN HAT. Wer nur die eigene Liste
         // aufraeumt, laesst nach jedem harten Beenden eine Leiche liegen.
-        try {
-            activity.cacheDir.listFiles { f -> f.name.startsWith("anhang-") }
-                ?.forEach { it.delete() }
-        } catch (_: Exception) {
-        }
+        Anhangkopien.raeume(activity.cacheDir)
     }
 }
 

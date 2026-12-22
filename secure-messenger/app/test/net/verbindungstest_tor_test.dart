@@ -24,12 +24,14 @@ class _Relay extends Fake implements RelayClient {
 }
 
 class _Umgebung implements TestUmgebung {
-  _Umgebung(this.torProxy, {this.relayClient});
+  _Umgebung(this.torProxy,
+      {this.relayClient, String relay = 'https://relay.example'})
+      : relay = Uri.parse(relay);
 
   @override
   final SocksZiel? torProxy;
   @override
-  Uri get relay => Uri.parse('https://relay.example');
+  final Uri relay;
   @override
   Uri get lager => Uri.parse('https://dateien.example');
   @override
@@ -60,6 +62,14 @@ Future<int> _freierPort() async {
 }
 
 void main() {
+  test('SELBST GEBAUT MIT http NACH DRAUSSEN: der Grund steht da, nicht nur "keine Verbindung"', () async {
+    final falsch = await Verbindungstest(_Umgebung(null, relay: 'http://relay.example')).lauf();
+    expect(falsch.schritte.firstWhere((s) => s.schluessel == 'pruefRelay').detail, contains('https'));
+    final richtig = await Verbindungstest(_Umgebung(null)).lauf();
+    expect(richtig.schritte.firstWhere((s) => s.schluessel == 'pruefRelay').detail,
+        isNot(contains('https')));
+  });
+
   test('TOR AN, NIEMAND AUF DEM PORT: eigener Schritt, klarer Grund, Rest uebersprungen', () async {
     final port = await _freierPort();
     final b = await Verbindungstest(_Umgebung(SocksZiel('127.0.0.1', port))).lauf();

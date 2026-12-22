@@ -30,6 +30,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../net/eigenes_netz.dart';
 import '../net/netzweg.dart';
 
 class LagerException implements Exception {
@@ -99,8 +100,11 @@ class LagerClient {
   final HttpClient _http;
   final bool _eigenerClient;
 
-  Uri _pfad(String teil, String kennung) =>
-      basis.replace(path: '/$teil/$kennung');
+  Uri _pfad(String teil, String kennung) {
+    // Klartext nur im eigenen Netz, wie beim Relay (eigenes_netz.dart).
+    if (!serverWegTaugt(basis)) throw const LagerException(serverWegGrund);
+    return basis.replace(path: '/$teil/$kennung');
+  }
 
   // ═══════════════════════════════════════════════════════════ Hochladen
 

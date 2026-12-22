@@ -28,6 +28,7 @@ import 'package:libsignal/libsignal.dart' show PrivateKey;
 
 import '../crypto/signal_identity.dart';
 import '../nah/wegwahl.dart' show Ausgangsfehler;
+import 'eigenes_netz.dart';
 import 'geraeteliste.dart';
 import 'netz_zugang.dart';
 import 'relay_protocol.dart';
@@ -551,6 +552,7 @@ class RelayClient {
   /// signiert zurueckkommen muss. Erst danach werden Nachrichten zugestellt.
   Future<void> connect() async {
     if (_ws != null) throw const RelayException('bereits verbunden');
+    _pruefeWeg();
 
     final wsUri = baseUri.replace(
       scheme: baseUri.scheme == 'https' ? 'wss' : 'ws',
@@ -1123,8 +1125,15 @@ class RelayClient {
     return _anfrage('GET', pfad, null, abfrage);
   }
 
+  /// Klartext nur im eigenen Netz (eigenes_netz.dart). HIER und nicht beim
+  /// Anlegen: vor dem ersten Byte, aber so, dass die App trotzdem aufgeht.
+  void _pruefeWeg() {
+    if (!serverWegTaugt(baseUri)) throw const RelayException(serverWegGrund);
+  }
+
   Future<Map<String, Object?>> _anfrage(String methode, String pfad,
       Map<String, Object?>? body, [Map<String, String>? abfrage]) async {
+    _pruefeWeg();
     // DIE ABFRAGE GEHOERT NICHT IN DEN PFAD. `Uri.replace(path: ...)`
     // kodiert das Fragezeichen zu %3F — daraus wuerde ein Pfad namens
     // "/prekey/aaa?nur_geraete=1" und der Server antwortete mit 404.
