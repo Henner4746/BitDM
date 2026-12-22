@@ -155,6 +155,24 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('EIN NAME FUER DIE ID DAVOR geht nicht auf die aus dem Link ueber',
+      (tester) async {
+    st = mitIdentitaet();
+    await starte(tester);
+    final name = find.byKey(const ValueKey('neuer-name'));
+    eingang.nimmLink(einladungsAppLink('zyxwvutsrqponmlkjihgfedcba9876543210'));
+    await warte(tester);
+    await tester.enterText(name, 'Oma Erna');
+    await tester.pump();
+
+    eingang.nimmLink(einladungsAppLink(neu));
+    await warte(tester);
+    expect(feldMit(formatiert), findsOneWidget);
+    expect(tester.widget<TextField>(name).controller!.text, isEmpty,
+        reason: 'wer den Link geschickt hat, hiesse sonst "Oma Erna"');
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('ANDROID: der Link vom Start kommt ueber den Kanal',
       (tester) async {
     String? link = einladungsLink(neu);
