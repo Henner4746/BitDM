@@ -420,6 +420,17 @@ class RelayClient {
   WsLeitung? _ws;
   var _laufendeNummer = 0;
 
+  /// Hat der Relay die Anmeldung auf [_ws] angenommen?
+  var _istAngemeldet = false;
+
+  /// Die Leitung zum Senden: [_ws], aber erst NACH der Anmeldung.
+  ///
+  /// DER ERSTE RAHMEN MUSS DIE UNTERSCHRIFT SEIN. Bis 22.12.2026 galt eine
+  /// Leitung schon als offen, sobald sie stand. Wer genau beim Wiederverbinden
+  /// schrieb, dessen Nachricht kam vor der Unterschrift beim Relay an; der las
+  /// sie als Antwort auf seine Frage und warf die Verbindung mit 4403 hinaus.
+  WsLeitung? get _angemeldete => _istAngemeldet ? _ws : null;
+
   /// Die Leitung, die [_gibLeitungAuf] aufgegeben hat. Ihr Schluss kommt
   /// Sekunden spaeter nach und darf dann nichts mehr melden: bis dahin steht
   /// womoeglich schon die naechste.
@@ -434,7 +445,7 @@ class RelayClient {
 
   Stream<RelayEvent> get events => _events.stream;
 
-  bool get isConnected => _ws?.offen ?? false;
+  bool get isConnected => _angemeldete?.offen ?? false;
 
   String get address => identity.address;
 
@@ -631,6 +642,7 @@ class RelayClient {
       throw RelayException('Verbindung fehlgeschlagen: $e');
     }
     _ws = ws;
+    _istAngemeldet = false;
     _hatGeantwortet = false;
     _verbundenUm = DateTime.now();
 
@@ -796,6 +808,7 @@ class RelayClient {
 
       case 'auth_result':
         if (m['ok'] == true) {
+          _istAngemeldet = true;
           _kannFluechtig = m['fluechtig'] == true;
           // VOR dem Abschluss der Anmeldung: wer nach `connect()` fragt,
           // findet die Fassung dann schon vor.
@@ -936,7 +949,7 @@ class RelayClient {
   /// Relay vor dem 22.12.2026 uebergeht den Rahmen und antwortet nie — WER DAS
   /// AUFRUFT, SETZT EINE FRIST.
   Future<void> meldeAb() async {
-    final ws = _ws;
+    final ws = _angemeldete;
     if (ws == null) throw const RelayException('nicht verbunden');
     final c = _abmeldung ??= Completer<void>();
     ws.sende(jsonEncode({'type': 'abmelden'}));
@@ -989,9 +1002,9 @@ class RelayClient {
   /// Warteschlange, ohne Anstoss.
   Future<void> sendeFluechtig(
       String to, int? geraet, Uint8List ciphertext) async {
-    if (_ws == null) throw const RelayException('nicht verbunden');
+    if (_angemeldete == null) throw const RelayException('nicht verbunden');
     if (erstFest case final warteAuf?) await warteAuf();
-    final ws = _ws;
+    final ws = _angemeldete;
     if (ws == null) throw const RelayException('nicht verbunden');
     if (!_kannFluechtig) {
       throw const RelayException('dieser Relay kennt keine fluechtigen Rahmen');
@@ -1030,7 +1043,7 @@ class RelayClient {
       '${_laufendeNummer++}-${_zufall.nextInt(0x100000000)}';
 
   void _schickeGeraeusch(String id) {
-    final ws = _ws;
+    final ws = _angemeldete;
     if (ws == null) return;
     const alphabet = 'abcdefghijklmnopqrstuvwxyz234567';
     final to = String.fromCharCodes(
@@ -1194,9 +1207,9 @@ class RelayClient {
   /// Rahmen — siehe [geraeteKennung].
   Future<void> sendeAnGeraet(
       String to, int? geraet, Uint8List ciphertext) async {
-    if (_ws == null) throw const RelayException('nicht verbunden');
+    if (_angemeldete == null) throw const RelayException('nicht verbunden');
     if (erstFest case final warteAuf?) await warteAuf();
-    final ws = _ws;
+    final ws = _angemeldete;
     if (ws == null) throw const RelayException('nicht verbunden');
 
     final id = '${_laufendeNummer++}-${_zufall.nextInt(0x100000000)}';
@@ -1233,7 +1246,7 @@ class RelayClient {
   /// UEBER DIE BESTEHENDE VERBINDUNG, aus demselben Grund wie beim
   /// Anstoss-Endpunkt: hier ist schon nachgewiesen, wem diese Adresse gehoert.
   Future<BlobMarke> holeMarke(String kennung, int groesse) async {
-    final ws = _ws;
+    final ws = _angemeldete;
     if (ws == null) throw const RelayException('nicht verbunden');
     if (!_kennungMuster.hasMatch(kennung)) {
       // Selbst pruefen, statt es dem Server zu ueberlassen: seine Absage auf
@@ -1276,7 +1289,7 @@ class RelayClient {
   /// er beschleunigt nur. Darauf zu warten hiesse, den Verbindungsaufbau von
   /// etwas abhaengig zu machen, das auch fehlschlagen darf.
   void setzePushEndpunkt(String? endpunkt) {
-    final ws = _ws;
+    final ws = _angemeldete;
     if (ws == null) throw const RelayException('nicht verbunden');
     ws.sende(jsonEncode({
       'type': 'push_endpoint',
@@ -1314,7 +1327,7 @@ class RelayClient {
   }
 
   void _sendeNachweis(int q) {
-    final ws = _ws;
+    final ws = _angemeldete;
     if (ws == null || !ws.offen) return;
     try {
       ws.sende(jsonEncode({
