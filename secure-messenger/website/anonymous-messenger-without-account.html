@@ -60,7 +60,7 @@
       "description": "No account, phone number or e-mail: your address is your public key and 12 words bring it back. What the server still sees and how to reduce it.",
       "inLanguage": ["en", "de"],
       "datePublished": "2026-10-14",
-      "dateModified": "2026-10-14",
+      "dateModified": "2026-12-22",
       "mainEntityOfPage": "https://bitdm.net/anonymous-messenger-without-account.html",
       "author": {"@id": "https://bitdm.net/#projekt", "@type": "Organization", "name": "BitDM", "url": "https://bitdm.net/"},
       "publisher": {"@id": "https://bitdm.net/#projekt", "@type": "Organization", "name": "BitDM", "url": "https://bitdm.net/"},
@@ -214,8 +214,8 @@ footer a{color:var(--muted)}
     <span class="screen screen-lit en">Guide</span>
     <h1><span class="de">Anonymer Messenger ohne Konto</span><span class="en">Anonymous messenger without an account</span></h1>
     <p class="stamp">
-      <span class="de">Was „kein Konto“ bei BitDM bedeutet und wie du das, was trotzdem sichtbar bleibt, kleiner machst. Stand: 14.&nbsp;Oktober 2026.</span>
-      <span class="en">What “no account” means in BitDM, and how to cut down what stays visible anyway. As of 14&nbsp;October 2026.</span>
+      <span class="de">Was „kein Konto“ bei BitDM bedeutet und wie du das, was trotzdem sichtbar bleibt, kleiner machst. Stand: 22.&nbsp;Dezember 2026.</span>
+      <span class="en">What “no account” means in BitDM, and how to cut down what stays visible anyway. As of 22&nbsp;December 2026.</span>
     </p>
   </header>
 
@@ -228,13 +228,13 @@ footer a{color:var(--muted)}
     <ul class="de">
       <li><strong>Deine Adresse ist der öffentliche Schlüssel.</strong> Die App erzeugt das Schlüsselpaar beim ersten Start, und die 56 Zeichen lange Adresse ist seine öffentliche Hälfte. Die privaten Schlüssel bleiben auf dem Gerät.</li>
       <li><strong>Der Relay bekommt nur öffentliche Schlüssel.</strong> Dein Telefon legt dort ein Bündel öffentlicher Schlüssel ab, damit andere ein verschlüsseltes Gespräch mit dir beginnen können. Eine Unterschrift belegt, dass das Telefon die Adresse besitzt; über dich steht darin nichts.</li>
-      <li><strong>Kein hochgeladenes Adressbuch, keine Namen.</strong> BitDM zeigt Kontakte als Adresse und Muster. Benennen kannst du sie nicht, auch nicht lokal.</li>
+      <li><strong>Kein hochgeladenes Adressbuch, keine Namen auf dem Server.</strong> BitDM zeigt Kontakte als ID und Muster. Du kannst jedem einen Namen geben; er bleibt auf deinem Gerät und wird nie gesendet.</li>
       <li><strong>Zwölf Wörter statt Passwort-Zurücksetzen.</strong> Mit ihnen holst du deine Identität auf ein neues Gerät. Du kannst sie auch in Teile für Vertrauenspersonen zerlegen; mehrere zusammen stellen die Identität wieder her, ein einzelner verrät nichts.</li>
     </ul>
     <ul class="en">
       <li><strong>Your address is the public key.</strong> The app makes the key pair on first launch, and the 56-character address is its public half. The private keys stay on the device.</li>
       <li><strong>The relay only gets public keys.</strong> Your phone puts a bundle of public keys on the relay so other people can start an encrypted conversation with you. It's signed to prove the phone holds the address, and it contains nothing about you.</li>
-      <li><strong>No uploaded address book, and no names.</strong> BitDM shows contacts as an address and a pattern. You can't name them, not even locally.</li>
+      <li><strong>No uploaded address book, no names on the server.</strong> BitDM shows contacts as an ID and a pattern. You can give each one a name; it stays on your device and is never sent.</li>
       <li><strong>Twelve words instead of a password reset.</strong> With them you restore your identity on a new device. You can also split them into parts for people you trust; a few together restore your identity, but one alone reveals nothing.</li>
     </ul>
     <p class="de"><strong>Der Haken</strong> ist, dass jeder mit den zwölf Wörtern als du gilt. Seit Fassung 2.0.0 braucht ein weiteres Gerät zusätzlich einen Code von einem vorhandenen, und abmelden lässt sich jedes. Wer die Wörter hat, kann aber auf einem neuen Gerät alle anderen abmelden. Die Wörter gehören auf Papier und in keine Cloud.</p>
@@ -255,8 +255,8 @@ footer a{color:var(--muted)}
       <li><strong>Your IP address</strong>, unless you connect through Tor.</li>
       <li><strong>Not:</strong> content, names, phone numbers or address books. The attachment store sees encrypted data with its size and time, but never a key.</li>
     </ul>
-    <p class="de">Nicht zugestellte Umschläge löscht der Relay spätestens nach 14 Tagen. Der öffentliche Relay führt kein Zugriffsprotokoll, und seine Datenbank ist von der Sicherung des Servers ausgenommen, damit keine Sicherungskopie aufbewahrt, was der Relay löschen soll.</p>
-    <p class="en">The relay deletes undelivered envelopes after 14 days at the latest. The public relay keeps no access log, and its database is left out of the server's backup so that no backup copy keeps what the relay is meant to delete.</p>
+    <p class="de">Nicht zugestellte Umschläge löscht der Relay spätestens nach 14 Tagen, den Eintrag deines Geräts 30 Tage nach der letzten Verbindung. Die Liste, welche Geräte zu deiner ID gehören, bleibt; was darin steht, sagt die <a href="privacy.html">Datenschutzerklärung</a>. Der öffentliche Relay führt kein Zugriffsprotokoll, und seine Datenbank ist von der Sicherung des Servers ausgenommen, damit keine Sicherungskopie aufbewahrt, was der Relay löschen soll.</p>
+    <p class="en">The relay deletes undelivered envelopes after 14 days at the latest, and your device's entry 30 days after its last connection. The list of devices that belong to your ID stays; the <a href="privacy.html">privacy policy</a> says what's in it. The public relay keeps no access log, and its database is left out of the server's backup so that no backup copy keeps what the relay is meant to delete.</p>
   </section>
 
   <section>
@@ -265,20 +265,20 @@ footer a{color:var(--muted)}
       <li>
         <span class="way-name de">Über Tor verbinden</span>
         <span class="way-name en">Connect via Tor</span>
-        <span class="de">Alles zum Relay und ins Zwischenlager läuft über Orbot. Die App erreicht den Relay als Onion-Dienst, also sieht weder er noch ein Tor-Ausgang deine IP-Adresse.</span>
-        <span class="en">Traffic to the relay and the attachment store goes through Orbot. The app reaches the relay as an onion service, so neither it nor a Tor exit sees your IP address.</span>
+        <span class="de">Alles zum Relay und ins Zwischenlager läuft über Orbot. Die App erreicht den Relay als Onion-Dienst, also sieht weder er noch ein Tor-Ausgang deine IP-Adresse. Der Schalter steht in den Einstellungen: Beim allerersten Start verbindet sich BitDM noch ohne Tor. Wer das nicht will, legt seine ID im Flugmodus an und schaltet Tor ein, bevor er wieder online geht.</span>
+        <span class="en">Traffic to the relay and the attachment store goes through Orbot. The app reaches the relay as an onion service, so neither it nor a Tor exit sees your IP address. The switch is in the settings, so on the very first start BitDM still connects without Tor. If you don't want that, create your ID in flight mode and switch Tor on before you go back online.</span>
       </li>
       <li>
         <span class="way-name de">Eigener Relay</span>
         <span class="way-name en">Your own relay</span>
-        <span class="de">Der Relay ist eine Python-Datei plus ein Dienst und mit einem Befehl eingerichtet. Danach liegen die Metadaten bei dir statt bei uns. Weg sind sie damit nicht, und dein Hoster sieht die Verbindungen weiterhin. Alle Beteiligten brauchen aber denselben Relay, weil Relays sich nicht untereinander verbinden.</span>
-        <span class="en">The relay is one Python file plus a service, set up with one command. After that the metadata sits with you instead of us. That doesn't make it disappear, and your hosting provider still sees the connections. Everyone involved needs the same relay, though, since relays don't connect to each other.</span>
+        <span class="de">Den Relay richtest du mit einem Befehl ein. Damit die App ihn benutzt, musst du sie aber <a href="docs.html">selbst bauen</a>; eine Einstellung dafür gibt es nicht. Danach liegen die Metadaten bei dir statt bei uns. Weg sind sie damit nicht, und dein Hoster sieht die Verbindungen weiterhin. Alle Beteiligten brauchen aber denselben Relay, weil Relays sich nicht untereinander verbinden.</span>
+        <span class="en">You set up the relay with one command. For the app to use it, though, you have to <a href="docs.html">build the app yourself</a>; there's no setting for it. After that the metadata sits with you instead of us. That doesn't make it disappear, and your hosting provider still sees the connections. Everyone involved needs the same relay, though, since relays don't connect to each other.</span>
       </li>
       <li>
         <span class="way-name de">Nur in der Nähe</span>
         <span class="way-name en">Nearby only</span>
-        <span class="de">Hier spricht BitDM überhaupt keinen Server an, Nachrichten gehen per Bluetooth an Kontakte in Reichweite. Mehr steht im <a href="messaging-without-internet-bluetooth.html">Ratgeber zum Nahbereich</a>.</span>
-        <span class="en">Here BitDM doesn't contact any server; messages go over Bluetooth to contacts in range. More in the <a href="messaging-without-internet-bluetooth.html">guide to nearby mode</a>.</span>
+        <span class="de">Hier laufen Nachrichten über gar keinen Server, sie gehen per Bluetooth an Kontakte in Reichweite. Bluetooth schaltet ihr vorher auf beiden Telefonen ein. Mehr steht im <a href="messaging-without-internet-bluetooth.html">Ratgeber zum Nahbereich</a>.</span>
+        <span class="en">Here messages don't go through any server; they travel over Bluetooth to contacts in range. Switch Bluetooth on in both apps beforehand. More in the <a href="messaging-without-internet-bluetooth.html">guide to nearby mode</a>.</span>
       </li>
     </ul>
     <p class="de">Zwei weitere Dinge helfen. Lese- und Zustellbestätigungen gehen von selbst mit einer zufälligen Verzögerung von 0,3 bis 2,5 Sekunden raus, damit sich Nachrichten nicht über ihre Zeit einander zuordnen lassen. Und wenn du es einschaltest, erzeugt die App Tarnverkehr gegen jemanden, der die Leitung beobachtet.</p>

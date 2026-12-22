@@ -21,8 +21,9 @@ BitDM ("Verschlüsselt schreiben, ohne Konto") is built for people who want priv
 
 ## Features
 
-- One-to-one chats, groups, polls, reactions, edits, voice messages, attachments
-- Nearby mode: messages over Bluetooth when there is no internet ("Nur in der Nähe" = never contact a server)
+- One-to-one chats, groups of up to 20, polls, reactions, edits, attachments, voice messages (Android); no calls
+- Names for contacts, stored only on your own device (since 2.2.0); forwarding, several photos at once, invite links
+- Nearby mode: messages over Bluetooth between Android phones when there is no internet; off by default ("Use Bluetooth" in the settings). "Nearby only" ("Nur in der Nähe") = messages never go through a server
 - Optional Tor routing (Orbot)
 - App lock with password, device PIN, fingerprint or hardware key; panic word that silently wipes the app
 - Remote wipe by trusted contacts (k of n), triggered with /wipe or a personal code word
@@ -34,13 +35,13 @@ BitDM ("Verschlüsselt schreiben, ohne Konto") is built for people who want priv
 
 - [Home page (English/German)](https://bitdm.net/): what BitDM is, downloads, what the server can and cannot see
 - [FAQ](https://bitdm.net/#faq): messenger without phone number, alternatives to WhatsApp/Signal/Threema, security, offline use
-- [Documentation](https://bitdm.net/docs.html)
+- [Run your own server](https://bitdm.net/docs.html): relay and attachment store; the ready-made apps only talk to relay.bitdm.net, so you have to build the app yourself
 - [Privacy and imprint](https://bitdm.net/privacy.html)
 - [Rules of use](https://bitdm.net/terms.html)
-- [Comparison: BitDM next to other messengers](https://bitdm.net/vs.html): WhatsApp, Signal, Threema, Session, SimpleX compared by phone number, identifier, open source, price, offline mode, own server
+- [Comparison: BitDM next to other messengers](https://bitdm.net/vs.html): WhatsApp, Signal, Threema, Session, SimpleX compared by phone number, identifier, open source, price, offline mode, own server, calls, groups, iPhone app
 
 ## Guides
 
-- [Messenger without a phone number](https://bitdm.net/messenger-without-phone-number.html): the three ways to do without a number (an ID, an invite link per contact, the public key as address), what each hands out, and what you give up (recovery only via 12 words, a fixed address, no names)
-- [Messaging without internet over Bluetooth](https://bitdm.net/messaging-without-internet-bluetooth.html): BitDM's nearby mode: Android 12+, Bluetooth LE 5.0 on both sides, about ten metres indoors, text only, no mesh; measured 325 bytes in 1.35 s, 700 bytes in 202 ms over GATT
-- [Anonymous messenger without an account](https://bitdm.net/anonymous-messenger-without-account.html): no sign-up, address = public key; what the relay still sees (who writes to whom and when, padded sizes, IP address unless Tor) and how Tor, your own relay or nearby mode reduce it; pseudonymous, not anonymous; no independent audit yet
+- [Messenger without a phone number](https://bitdm.net/messenger-without-phone-number.html): the three ways to do without a number (an ID, an invite link per contact, the public key as address), what each hands out, and what you give up (recovery only via 12 words, a fixed address; you name contacts yourself, visible only to you)
+- [Messaging without internet over Bluetooth](https://bitdm.net/messaging-without-internet-bluetooth.html): BitDM's nearby mode: off by default, Android 12+ and Bluetooth LE 5.0 on both sides, measured at two metres in the same room, text only, no mesh; measured 325 bytes in 1.35 s, 700 bytes in 202 ms over GATT
+- [Anonymous messenger without an account](https://bitdm.net/anonymous-messenger-without-account.html): no sign-up, address = public key; what the relay still sees (who writes to whom and when, padded sizes, IP address unless Tor) and how Tor, your own relay (with an app you build yourself) or nearby mode reduce it; pseudonymous, not anonymous; no independent audit yet

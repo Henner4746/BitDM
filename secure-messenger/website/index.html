@@ -218,7 +218,7 @@
    "name": "Does BitDM work without internet?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Yes, between nearby phones over Bluetooth (Android 12 or newer). With “Nearby only” turned on, the app doesn't contact any server."
+    "text": "Yes, between nearby Android phones over Bluetooth. Switch it on first on both: Settings, “Use Bluetooth”. Both need Android 12 or newer. With “Nearby only” turned on, messages no longer go through any server."
    }
   },
   {
@@ -973,8 +973,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         </a>
         <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
         <p class="held-meta">
-          <span class="de">Installer, Version 2.2.0, 14 MB, x64. Braucht keine Adminrechte.</span>
-          <span class="en">Installer, version 2.2.0, 14 MB, x64. No admin rights needed.</span>
+          <span class="de">Installer, Version 2.2.0, 14 MB, x64. Windows warnt beim Öffnen; <a href="#download">so gehst du damit um</a>.</span>
+          <span class="en">Installer, version 2.2.0, 14 MB, x64. Windows shows a warning when you open it; <a href="#download">here's what to do</a>.</span>
         </p>
       </div>
       <div class="held-dl" data-fuer="linux">
@@ -1142,9 +1142,9 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         </p>
         <p class="dl-text">
           <span class="de">Beim Installieren warnt Android, weil Google das Zertifikat
-            nicht kennt. Ob du die echte Datei hast, zeigen die Prüfwerte. Updates
-            kommen von selbst, über unser eigenes Verzeichnis in
-            <a href="https://f-droid.org" rel="noopener">F-Droid</a> oder über
+            nicht kennt. Ob du die echte Datei hast, zeigen die Prüfwerte. Willst du
+            Updates von selbst bekommen, nimm unser eigenes Verzeichnis in
+            <a href="https://f-droid.org" rel="noopener">F-Droid</a> oder
             <a href="https://github.com/ImranR98/Obtainium" rel="noopener">Obtainium</a>.</span>
           <span class="en">Android warns you during install because Google doesn't
             know the certificate. The check values tell you whether the file is
@@ -1262,6 +1262,19 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
             info", then "Run anyway". The warning appears because the app is unsigned.
             The check values below tell you whether you have the genuine file.</span>
         </p>
+        <!-- Smart App Control blockt unsignierte Programme ganz; Microsoft kennt
+             keine Ausnahme fuer einzelne Apps (k5-Pruefung vom 22.12.2026). Zum
+             Abschalten raten wir nicht, der Browser ist der Ausweg. -->
+        <p class="dl-hilfe">
+          <span class="de"><b>„Smart App Control“ hat die App blockiert?</b> Dann gibt
+            es den Knopf „Trotzdem ausführen“ nicht. Diese Schutzfunktion von
+            Windows 11 lässt keine Ausnahme für einzelne Apps zu. Nimm in dem Fall
+            <a href="/app/">BitDM im Browser</a>.</span>
+          <span class="en"><b>“Smart App Control” blocked the app?</b> Then there is no
+            “Run anyway” button. This Windows 11 protection has no exception for
+            individual apps. In that case use
+            <a href="/app/">BitDM in the browser</a>.</span>
+        </p>
         <p class="dl-text">
           <span class="de">Der Installer kommt ohne Adminrechte aus und richtet BitDM
             nur für deinen Benutzer ein. Beim ersten Start warnt Windows, weil die
@@ -1344,12 +1357,31 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           <span class="de">Ohne Installation</span><span class="en">Nothing to install</span>
         </p>
         <p class="dl-text dl-nur" data-fuer="ios">
-          <span class="de">Für das iPhone gibt es keine App. Die Web-App läuft in Safari.</span>
-          <span class="en">There is no iPhone app. The web app runs in Safari.</span>
+          <!-- webkit.org/tracking-prevention: Safari loescht gespeicherte Daten
+               einer Seite nach sieben Tagen Nutzung ohne Besuch; Seiten auf dem
+               Home-Bildschirm nimmt es davon aus. Ihr Speicher ist von dem in
+               Safari getrennt, deshalb erst ablegen, dann einrichten. -->
+          <span class="de">Für das iPhone gibt es keine App, aber BitDM läuft in Safari.
+            <b>Lege es zuerst auf den Home-Bildschirm</b> (Teilen, „Zum
+            Home-Bildschirm“) und richte es erst dort ein. Sonst kann Safari
+            deine ID und deine Nachrichten löschen, wenn du BitDM eine Woche lang
+            nicht öffnest. Die ID holst du mit den zwölf Wörtern zurück, die
+            Nachrichten nicht.</span>
+          <span class="en">There is no iPhone app, but BitDM runs in Safari.
+            <b>Add it to the Home Screen first</b> (Share, “Add to Home Screen”)
+            and only set it up there. Otherwise Safari may delete your ID and
+            your messages if you don't open BitDM for a week. The twelve words
+            bring the ID back, but not the messages.</span>
         </p>
         <p class="dl-text dl-nur" data-fuer="mac">
-          <span class="de">Für den Mac gibt es keine App. Die Web-App läuft in jedem Browser.</span>
-          <span class="en">There is no Mac app. The web app runs in any browser.</span>
+          <span class="de">Für den Mac gibt es keine App, aber BitDM läuft im
+            Browser. In Safari kann deine ID samt Nachrichten verschwinden, wenn
+            du BitDM eine Woche lang nicht öffnest. Notiere die zwölf Wörter;
+            sie bringen die ID zurück, die Nachrichten nicht.</span>
+          <span class="en">There is no Mac app, but BitDM runs in the browser. In
+            Safari your ID and messages can disappear if you don't open BitDM for
+            a week. Write down the twelve words; they bring the ID back, but not
+            the messages.</span>
         </p>
         <div class="act">
           <a class="btn btn-primary" href="/app/">
@@ -1585,19 +1617,24 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
 
     <ul class="sees">
       <li class="no"><span class="what de">Inhalt der Nachricht</span><span class="what en">Message content</span><span class="verdict de">unsichtbar</span><span class="verdict en">invisible</span></li>
-      <!-- BIS 17.10.2026 STAND HIER "Anzeigename deiner Kontakte". Die App
-           zeigt aber gar keine Namen ('noNames' in data.dart: "Namen gibt es
-           nicht, auch nicht lokal"); die Zeile versprach Schutz fuer etwas,
-           das es nicht gibt. Den Namen einer Gruppe gibt es: er reist im
-           Gruppenstand (Payload.gruppenStand, _verkuendeStand in
-           real_messenger_core.dart) ueber _sendeSteuerung durch den normalen,
-           verschluesselten Ausgang. -->
+      <!-- Seit 2.2.0 gibt man Kontakten eigene Namen (core/spitzname.dart). Sie
+           bleiben auf dem Geraet, es gibt keine Nutzlast, die sie traegt. Der
+           Name einer Gruppe reist dagegen, aber verschluesselt (Payload.
+           gruppenStand, _sendeSteuerung in real_messenger_core.dart). -->
+      <li class="no"><span class="what de">Namen, die du Kontakten gibst</span><span class="what en">Names you give your contacts</span><span class="verdict de">bleiben bei dir</span><span class="verdict en">stay with you</span></li>
       <li class="no"><span class="what de">Name einer Gruppe</span><span class="what en">A group's name</span><span class="verdict de">unsichtbar</span><span class="verdict en">invisible</span></li>
       <li class="yes"><span class="what de">Absender- und Empfängeradresse</span><span class="what en">Sender and recipient address</span><span class="verdict de">sichtbar</span><span class="verdict en">visible</span></li>
       <li class="yes"><span class="what de">Zeitpunkt und ungefähre Größe</span><span class="what en">Time and rough size</span><span class="verdict de">sichtbar</span><span class="verdict en">visible</span></li>
       <li class="no"><span class="what de">Die genaue Länge einer Nachricht</span><span class="what en">The exact length of a message</span><span class="verdict de">unsichtbar</span><span class="verdict en">invisible</span></li>
-      <li class="yes"><span class="what de">Wer gerade verbunden ist</span><span class="what en">Who is currently connected</span><span class="verdict de">sichtbar</span><span class="verdict en">visible</span></li>
+      <li class="yes"><span class="what de">Wer gerade verbunden ist, mit welcher IP-Adresse</span><span class="what en">Who is currently connected, from which IP address</span><span class="verdict de">sichtbar</span><span class="verdict en">visible</span></li>
+      <li class="yes"><span class="what de">Wie viele Geräte zu einer ID gehören</span><span class="what en">How many devices belong to an ID</span><span class="verdict de">sichtbar</span><span class="verdict en">visible</span></li>
     </ul>
+    <p class="hint">
+      <span class="de">Alles, was der Server speichert, und wie lange, steht in der
+        <a href="privacy.html">Datenschutzerklärung</a>.</span>
+      <span class="en">Everything the server stores, and for how long, is in the
+        <a href="privacy.html">privacy policy</a>.</span>
+    </p>
   </section>
 
   <!-- ═══════════ Signalweg ═══════════ -->
@@ -1613,10 +1650,17 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         Bluetooth und schickt die Nachricht direkt, ohne WLAN, Mobilfunkdaten oder
         Rechenzentrum. Solche Nachrichten sind mit <strong>Direkt</strong>
         markiert, wie im Chat oben.</p>
+      <!-- AB WERK AUS: naheAn = false in app/lib/core/models.dart. -->
+      <p class="de"><strong>Schaltet es vorher ein</strong>, auf beiden Telefonen:
+        Einstellungen, „Bluetooth benutzen“. Beide brauchen Android 12 und
+        Bluetooth 5, und ihr müsst schon Kontakte sein.</p>
       <p class="en">If two phones are close together, BitDM finds the other over
         Bluetooth and sends the message directly, without Wi-Fi, mobile data or a
         data centre. Those messages are labelled <strong>Direct</strong>, as in
         the chat at the top.</p>
+      <p class="en"><strong>Switch it on first</strong>, on both phones:
+        Settings, “Use Bluetooth”. Both need Android 12 and Bluetooth 5, and you
+        have to be contacts already.</p>
     </div>
 
     <div class="fact">
@@ -1684,14 +1728,14 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     </div>
 
     <p class="hint">
-      <span class="de">Beide Geräte brauchen Android 12 oder neuer und Bluetooth 5.
-        Bei einem ganz neuen Kontakt laufen mit der ersten Nachricht auch die
-        Schlüssel über Funk, die Gegenseite muss also kurz in Reichweite sein.
-        Anhänge lassen sich so nicht schicken.</span>
-      <span class="en">Both devices need Android 12 or newer and Bluetooth 5.
-        For a brand-new contact, keys are exchanged over the air with the first
-        message, so the other phone has to be in range for a moment.
-        Attachments can't be sent this way.</span>
+      <span class="de">Bei einem ganz neuen Kontakt laufen mit der ersten
+        Nachricht auch die Schlüssel über Funk, die Gegenseite muss also kurz in
+        Reichweite sein. Anhänge lassen sich so nicht schicken. Die Reichweite
+        haben wir auf zwei Metern im selben Raum gemessen.</span>
+      <span class="en">For a brand-new contact, keys are exchanged over the air
+        with the first message, so the other phone has to be in range for a
+        moment. Attachments can't be sent this way. We measured the range at two
+        metres in the same room.</span>
     </p>
   </section>
 
@@ -1875,8 +1919,12 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </div>
       <div class="plate-row">
         <dt><span class="de">Vier Wege hinein</span><span class="en">Four ways in</span></dt>
-        <dd><span class="de">Fingerabdruck, Gerätesperre, App-Passwort oder ein Sicherheitsschlüssel per NFC oder Kabel (CTAP2 <code>hmac-secret</code>, etwa YubiKey). Ohne den Stick geht die App dann nicht auf, auch nicht mit dem richtigen Passwort.</span>
-            <span class="en">Fingerprint, device lock, app password, or a security key over NFC or cable (CTAP2 <code>hmac-secret</code>, e.g. YubiKey). Then the app won't open without the key, even with the right password.</span></dd>
+        <!-- BIS 22.12.2026 STAND HIER "Ohne den Stick geht die App dann nicht auf,
+             auch nicht mit dem richtigen Passwort". Falsch: jedes Fach der Sperre
+             oeffnet fuer sich allein (Kopf von core/lock/key_vault.dart,
+             _oeffneMit in vault_store.dart). -->
+        <dd><span class="de">Fingerabdruck, Gerätesperre, App-Passwort oder ein Sicherheitsschlüssel per NFC oder Kabel (CTAP2 <code>hmac-secret</code>, etwa YubiKey). Jede eingerichtete Methode öffnet allein. Soll es nur mit dem Stick gehen, richte keine andere ein, am besten aber einen zweiten Stick als Ersatz.</span>
+            <span class="en">Fingerprint, device lock, app password, or a security key over NFC or cable (CTAP2 <code>hmac-secret</code>, e.g. YubiKey). Each method you set up opens the app on its own. If only the key should work, don't set up any other method, but do add a second key as a spare.</span></dd>
       </div>
       <div class="plate-row">
         <dt><span class="de">Alles löschen</span><span class="en">Wipe</span></dt>
@@ -1978,17 +2026,19 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       <span class="screen screen-lit de">Modul · Desktop</span>
       <span class="screen screen-lit en">Module · desktop</span>
       <h2>
-        <span class="de">Am PC fehlen drei Dinge</span>
-        <span class="en">Three things the PC version lacks</span>
+        <span class="de">Was am PC fehlt</span>
+        <span class="en">What the PC version lacks</span>
       </h2>
       <p class="de">Einige Teile von BitDM stecken ganz im Android-Code und haben
-        unter Windows kein Gegenstück: der Nahbereich über Bluetooth, der
-        Weckdienst für Push und jede Sperre außer dem App-Passwort. Am PC fehlen
-        sie deshalb ganz, statt angeboten zu werden und zu scheitern.</p>
+        unter Windows und Linux kein Gegenstück: der Nahbereich über Bluetooth,
+        Sprachnachrichten, Push, das Scannen von QR-Codes und jede Sperre außer
+        dem App-Passwort. Am PC fehlen sie deshalb ganz, statt angeboten zu
+        werden und zu scheitern.</p>
       <p class="en">Some parts of BitDM are written entirely in Android code and
-        have no Windows counterpart: the nearby exchange over Bluetooth, the push
-        wake-up and every lock option except the app password. The PC version
-        leaves them out rather than offering something that would fail.</p>
+        have no counterpart on Windows and Linux: the nearby exchange over
+        Bluetooth, voice messages, push, scanning QR codes and every lock option
+        except the app password. The PC version leaves them out rather than
+        offering something that would fail.</p>
     </div>
 
     <!-- HIER STAND BIS 17.10.2026 ein Absatz ueber den ersten Windows-Bau vom
@@ -2017,6 +2067,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       <li class="yes"><span class="what de">Verschlüsselte Datenbank auf der Platte</span><span class="what en">Encrypted database on disk</span><span class="verdict de">auch am PC</span><span class="verdict en">on the PC too</span></li>
       <li class="yes"><span class="what de">App-Passwort als Sperre</span><span class="what en">App password as a lock</span><span class="verdict de">auch am PC</span><span class="verdict en">on the PC too</span></li>
       <li class="yes"><span class="what de">Anhänge aussuchen, schicken und öffnen</span><span class="what en">Choosing, sending and opening attachments</span><span class="verdict de">auch am PC</span><span class="verdict en">on the PC too</span></li>
+      <!-- Kanal bitdm/sprache gibt es nur in Kotlin (docs/FUNKTIONSVERGLEICH.md). -->
+      <li class="no"><span class="what de">Sprachnachrichten</span><span class="what en">Voice messages</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
       <li class="no"><span class="what de">Fingerabdruck, Gerätesperre, Sicherheitsschlüssel</span><span class="what en">Fingerprint, device lock, security key</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
       <li class="no"><span class="what de">Push als Weckdienst</span><span class="what en">Push as a wake-up service</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
       <li class="no"><span class="what de">Nahbereich über Bluetooth</span><span class="what en">Nearby exchange over Bluetooth</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
@@ -2024,16 +2076,12 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     </ul>
 
     <p class="hint">
-      <span class="de">Am PC bleibt die Verbindung offen, solange die App läuft,
-        also braucht es dort weder Push noch einen Weckdienst von außen. Den
-        Anhangknopf gab es am PC schon vorher, aber bis Fassung 1.9.1 öffnete er
-        kein Auswahlfenster. Seit 2.0.0 öffnet er unter Windows und Linux den
-        Dateidialog des Systems; im Browser ist er ausgegraut und sagt, warum.</span>
-      <span class="en">On the PC the connection stays open while the app is
-        running, so it doesn't need push or any outside wake-up. The attach button
-        was on the PC before, but up to version 1.9.1 it didn't open a file
-        dialog. Since 2.0.0 it opens the system's file dialog on Windows and
-        Linux; in the browser it's greyed out and says why.</span>
+      <span class="de">Am PC bleibt die Verbindung offen, solange die App läuft und nicht gesperrt ist,
+        also braucht es dort weder Push noch einen Weckdienst von außen. Im
+        Browser ist der Anhangknopf ausgegraut und sagt, warum.</span>
+      <span class="en">On the PC the connection stays open while the app is unlocked and
+        running, so it doesn't need push or any outside wake-up. In the browser
+        the attach button is greyed out and says why.</span>
     </p>
   </section>
 
@@ -2084,8 +2132,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         <!-- "KEINE GRUPPEN" STIMMTE BIS 1.6.0. Seit dem 25.09.2026 gibt es
              Gruppen bis 20 Mitglieder (docs/FUNKTIONSVERGLEICH.md) und
              Sprachnachrichten auf Android; Anrufe weiterhin nicht. -->
-        <dd><span class="de">Einzelchats und Gruppen bis 20, mit Text, Sprachnachrichten und Anhängen bis 5 GB. Keine Anrufe.</span>
-            <span class="en">One-to-one chats and groups of up to 20, with text, voice messages and attachments up to 5 GB. No calls.</span></dd>
+        <dd><span class="de">Einzelchats und Gruppen bis 20, mit Text, Anhängen bis 5 GB und auf Android Sprachnachrichten. Keine Anrufe.</span>
+            <span class="en">One-to-one chats and groups of up to 20, with text, attachments up to 5 GB and, on Android, voice messages. No calls.</span></dd>
       </div>
       <!-- SEIT 1.7.0, HEIC/AVIF/Video seit 1.8.0 (25.09.2026). Belegt durch app/test/anhang/metadaten_test.dart:
            echte Bilder mit GPS, Hersteller, Modell, Zeit und Kommentar; danach
@@ -2227,8 +2275,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </details>
       <details class="faq-item">
         <summary><span class="de">Funktioniert BitDM ohne Internet?</span><span class="en">Does BitDM work without internet?</span></summary>
-        <p class="de">Ja, zwischen Telefonen in der Nähe über Bluetooth (Android 12 oder neuer). Mit „Nur in der Nähe“ spricht die App gar keinen Server an.</p>
-        <p class="en">Yes, between nearby phones over Bluetooth (Android 12 or newer). With “Nearby only” turned on, the app doesn't contact any server.</p>
+        <p class="de">Ja, zwischen Android-Telefonen in der Nähe über Bluetooth. Schaltet es vorher auf beiden ein: Einstellungen, „Bluetooth benutzen“. Beide brauchen Android 12 oder neuer. Mit „Nur in der Nähe“ laufen Nachrichten über keinen Server mehr.</p>
+        <p class="en">Yes, between nearby Android phones over Bluetooth. Switch it on first on both: Settings, “Use Bluetooth”. Both need Android 12 or newer. With “Nearby only” turned on, messages no longer go through any server.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Auf welchen Geräten läuft BitDM?</span><span class="en">Which devices does BitDM run on?</span></summary>

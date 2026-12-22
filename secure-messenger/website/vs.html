@@ -184,16 +184,16 @@ footer a{color:var(--muted)}
     <span class="screen screen-lit en">Comparison</span>
     <h1><span class="de">BitDM im Vergleich mit anderen Messengern</span><span class="en">BitDM compared with other messengers</span></h1>
     <p class="stamp">
-      <span class="de">Sechs Messenger, eine Zeile pro Unterschied, Stand 7.&nbsp;Oktober 2026, die Zeile „Fenster fehlt in Aufnahmen“ nachgeprüft am 18.&nbsp;Dezember 2026. Die Angaben zu den anderen stammen von deren eigenen Seiten und können sich dort inzwischen geändert haben.</span>
-      <span class="en">Six messengers, one row per difference, as of 7&nbsp;October 2026, with the “Window hidden from captures” row rechecked on 18&nbsp;December 2026. The details on the others come from their own websites and may have changed since.</span>
+      <span class="de">Sechs Messenger, eine Zeile pro Unterschied, Stand 7.&nbsp;Oktober 2026. Nachgeprüft am 18.&nbsp;Dezember 2026: „Fenster fehlt in Aufnahmen“; am 22.&nbsp;Dezember 2026: Telefonnummer, Anrufe, Gruppen und iPhone. Die Angaben zu den anderen stammen von deren eigenen Seiten und können sich dort inzwischen geändert haben.</span>
+      <span class="en">Six messengers, one row per difference, as of 7&nbsp;October 2026. Rechecked on 18&nbsp;December 2026: “Window hidden from captures”; on 22&nbsp;December 2026: phone number, calls, groups and iPhone. The details on the others come from their own websites and may have changed since.</span>
     </p>
   </header>
 
   <section>
     <h2><span class="de">Worin sie sich unterscheiden</span><span class="en">Where they differ</span></h2>
     <div class="headline-claim">
-      <p class="de">Verschlüsselt sind alle sechs; sie unterscheiden sich darin, <strong>was du hergibst</strong>. BitDM will keine Telefonnummer und auch keine andere Kennung. Ohne Internet läuft es über Bluetooth weiter, und den Server kannst du selbst betreiben.</p>
-      <p class="en">All six encrypt; they differ in <strong>what you have to hand over</strong>. BitDM doesn't want a phone number or any other identifier. With no internet it carries on over Bluetooth, and you can run the server yourself.</p>
+      <p class="de">Verschlüsselt sind alle sechs; sie unterscheiden sich darin, <strong>was du hergibst</strong>. BitDM will keine Telefonnummer und auch keine andere Kennung. Ohne Internet läuft es zwischen Android-Handys über Bluetooth weiter, wenn ihr es vorher einschaltet. Den Server kannst du selbst betreiben, wenn du die App dafür selbst baust.</p>
+      <p class="en">All six encrypt; they differ in <strong>what you have to hand over</strong>. BitDM doesn't want a phone number or any other identifier. With no internet it carries on between Android phones over Bluetooth, if you switch that on beforehand. You can run the server yourself, if you build the app for it.</p>
     </div>
     <div class="tbl-scroll">
       <table class="tbl">
@@ -222,7 +222,7 @@ footer a{color:var(--muted)}
             <th scope="row"><span class="de">Telefonnummer nötig</span><span class="en">Phone number required</span></th>
             <td class="col-bdm"><span class="de">Nein</span><span class="en">No</span></td>
             <td><span class="de">Ja</span><span class="en">Yes</span></td>
-            <td><span class="de">Ja</span><span class="en">Yes</span></td>
+            <td><span class="de">Ja, zum Anmelden. Andere sehen sie nur, wenn sie sie schon haben</span><span class="en">Yes, to sign up. Others only see it if they already have it</span></td>
             <td><span class="de">Nein</span><span class="en">No</span></td>
             <td><span class="de">Nein</span><span class="en">No</span></td>
             <td><span class="de">Nein</span><span class="en">No</span></td>
@@ -256,7 +256,7 @@ footer a{color:var(--muted)}
           </tr>
           <tr>
             <th scope="row"><span class="de">Ohne Internet weiter (Bluetooth)</span><span class="en">Keeps working offline (Bluetooth)</span></th>
-            <td class="col-bdm"><span class="de">Ja (Android 12+)</span><span class="en">Yes (Android 12+)</span></td>
+            <td class="col-bdm"><span class="de">Ja (Android 12+, erst einschalten)</span><span class="en">Yes (Android 12+, switch it on first)</span></td>
             <td><span class="de">Nein</span><span class="en">No</span></td>
             <td><span class="de">Nein</span><span class="en">No</span></td>
             <td><span class="de">Nein</span><span class="en">No</span></td>
@@ -265,11 +265,40 @@ footer a{color:var(--muted)}
           </tr>
           <tr>
             <th scope="row"><span class="de">Server selbst betreibbar</span><span class="en">Self-hostable server</span></th>
-            <td class="col-bdm"><span class="de">Ja (ein Befehl)</span><span class="en">Yes (one command)</span></td>
+            <td class="col-bdm"><span class="de">Ja, aber die App muss man dafür <a href="docs.html">selbst bauen</a></span><span class="en">Yes, but you have to <a href="docs.html">build the app yourself</a></span></td>
             <td><span class="de">Nein</span><span class="en">No</span></td>
             <td><span class="de">Nein</span><span class="en">No</span></td>
             <td><span class="de">Nein</span><span class="en">No</span></td>
             <td><span class="de">Nein (Community-Netzwerk)</span><span class="en">No (community network)</span></td>
+            <td><span class="de">Ja</span><span class="en">Yes</span></td>
+          </tr>
+          <!-- Anrufe, Gruppen, iPhone: seit 22.12.2026. Belege: die Seiten unter
+               "Belege und Quellen", fuer die iPhone-Apps der App Store. -->
+          <tr>
+            <th scope="row"><span class="de">Anrufe</span><span class="en">Calls</span></th>
+            <td class="col-bdm"><span class="de">Nein</span><span class="en">No</span></td>
+            <td><span class="de">Ja</span><span class="en">Yes</span></td>
+            <td><span class="de">Ja</span><span class="en">Yes</span></td>
+            <td><span class="de">Ja</span><span class="en">Yes</span></td>
+            <td><span class="de">Als Beta, nur zu zweit</span><span class="en">In beta, one-to-one only</span></td>
+            <td><span class="de">Ja</span><span class="en">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><span class="de">Gruppen</span><span class="en">Groups</span></th>
+            <td class="col-bdm"><span class="de">Bis 20 Personen</span><span class="en">Up to 20 people</span></td>
+            <td><span class="de">Ja</span><span class="en">Yes</span></td>
+            <td><span class="de">Ja</span><span class="en">Yes</span></td>
+            <td><span class="de">Ja</span><span class="en">Yes</span></td>
+            <td><span class="de">Bis 100 Personen</span><span class="en">Up to 100 people</span></td>
+            <td><span class="de">Ja</span><span class="en">Yes</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><span class="de">App fürs iPhone</span><span class="en">iPhone app</span></th>
+            <td class="col-bdm"><span class="de">Nein, nur <a href="/app/">im Browser</a></span><span class="en">No, only <a href="/app/">in the browser</a></span></td>
+            <td><span class="de">Ja</span><span class="en">Yes</span></td>
+            <td><span class="de">Ja</span><span class="en">Yes</span></td>
+            <td><span class="de">Ja</span><span class="en">Yes</span></td>
+            <td><span class="de">Ja</span><span class="en">Yes</span></td>
             <td><span class="de">Ja</span><span class="en">Yes</span></td>
           </tr>
           <tr>
@@ -284,8 +313,8 @@ footer a{color:var(--muted)}
         </tbody>
       </table>
     </div>
-    <p class="de">Briar läuft ebenfalls offline und fehlt nur, damit die Tabelle kurz bleibt. BitDM hat bisher keine Anrufe und keine Version für iPhone und Mac, Gruppen sind auf zwanzig Personen begrenzt, und ein unabhängiges Sicherheitsaudit steht noch aus.</p>
-    <p class="en">Briar works offline too and is left out only to keep the table short. BitDM doesn't have calls or an iPhone or Mac version yet, groups are capped at twenty people, and there's been no independent security audit so far.</p>
+    <p class="de">Briar läuft ebenfalls offline und fehlt nur, damit die Tabelle kurz bleibt. Für iPhone und Mac gibt es BitDM nur im Browser, und ein unabhängiges Sicherheitsaudit steht noch aus.</p>
+    <p class="en">Briar works offline too and is left out only to keep the table short. On iPhone and Mac, BitDM only runs in the browser, and there's been no independent security audit so far.</p>
   </section>
 
   <section>
@@ -307,7 +336,10 @@ footer a{color:var(--muted)}
         <a href="https://threema.com/en/faq/features" rel="noopener">threema.com</a>,
         <a href="https://simplex.chat/" rel="noopener">simplex.chat</a>,
         <a href="https://getsession.org/" rel="noopener">getsession.org</a>,
-        <a href="https://www.whatsapp.com/" rel="noopener">whatsapp.com</a>.</li>
+        <a href="https://www.whatsapp.com/" rel="noopener">whatsapp.com</a>.
+        Zur Nummer bei Signal: <a href="https://signal.org/blog/phone-number-privacy-usernames/" rel="noopener">Signals eigene Ankündigung</a>,
+        zu Anrufen und Gruppen bei Session: <a href="https://getsession.org/faq" rel="noopener">Sessions Fragen und Antworten</a>,
+        zu den iPhone-Apps: Apples App Store.</li>
     </ul>
     <ul class="en">
       <li>BitDM's features are tested. Each check mark in the
@@ -318,7 +350,10 @@ footer a{color:var(--muted)}
         <a href="https://threema.com/en/faq/features" rel="noopener">threema.com</a>,
         <a href="https://simplex.chat/" rel="noopener">simplex.chat</a>,
         <a href="https://getsession.org/" rel="noopener">getsession.org</a>,
-        <a href="https://www.whatsapp.com/" rel="noopener">whatsapp.com</a>.</li>
+        <a href="https://www.whatsapp.com/" rel="noopener">whatsapp.com</a>.
+        On the number in Signal: <a href="https://signal.org/blog/phone-number-privacy-usernames/" rel="noopener">Signal's own announcement</a>;
+        on calls and groups in Session: <a href="https://getsession.org/faq" rel="noopener">Session's FAQ</a>;
+        on the iPhone apps: Apple's App Store.</li>
     </ul>
   </section>
 

@@ -101,6 +101,12 @@ strong{color:var(--lit-hi); font-weight:600}
 }
 .headline-claim p{margin:0; font-size:clamp(15px,2vw,17px); line-height:1.65; color:var(--lit-hi)}
 
+/* Der lange curl-Befehl schob am Handy die ganze Seite breiter. */
+pre{margin:0 0 15px; padding:14px 16px; overflow-x:auto; border:1px solid var(--line-soft);
+  border-radius:var(--r); background:var(--panel-2)}
+pre code{line-height:1.6}
+.headline-claim p + p{margin-top:14px}
+
 .plate{border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; margin:0 0 15px}
 .plate-row{display:grid; grid-template-columns:minmax(130px,.8fr) 1.4fr;
   border-bottom:1px solid var(--line-soft)}
@@ -163,8 +169,8 @@ footer a{color:var(--muted)}
     <span class="screen screen-lit en">Operations</span>
     <h1><span class="de">Den Server selbst betreiben</span><span class="en">Run the server yourself</span></h1>
     <p class="stamp">
-      <span class="de">BitDM braucht zwei Dienste, einen <strong>Relay</strong> und ein <strong>Zwischenlager</strong>. Beide gehören zum Quelltext und lassen sich auf einer eigenen Maschine betreiben. Stand: 29.&nbsp;Juli 2026.</span>
-      <span class="en">BitDM needs two services, a <strong>relay</strong> and a <strong>blob store</strong>. Both are part of the source code, and you can run them on your own machine. Last updated: 29&nbsp;July 2026.</span>
+      <span class="de">BitDM braucht zwei Dienste, einen <strong>Relay</strong> und ein <strong>Zwischenlager</strong>. Beide gehören zum Quelltext und lassen sich auf einer eigenen Maschine betreiben. Die App dafür musst du selbst bauen. Stand: 22.&nbsp;Dezember 2026.</span>
+      <span class="en">BitDM needs two services, a <strong>relay</strong> and a <strong>blob store</strong>. Both are part of the source code, and you can run them on your own machine. You have to build the app for it yourself. Last updated: 22&nbsp;December 2026.</span>
     </p>
   </header>
 
@@ -172,19 +178,21 @@ footer a{color:var(--muted)}
     <h2><span class="de">Vorab</span><span class="en">Read this first</span></h2>
     <div class="headline-claim">
       <p class="de"><strong>Alle Beteiligten brauchen denselben Relay.</strong> Zwischen Instanzen gibt es keine Weiterleitung, zwei Leute auf verschiedenen Servern können sich deshalb nicht schreiben. Steigst du um, muss die Gegenseite mit.</p>
+      <p class="de"><strong>Die fertige App lässt sich nicht umstellen.</strong> Die Apps von bitdm.net, GitHub und F-Droid sprechen nur mit unserem Relay. Für deinen eigenen baust du die App selbst, und alle Beteiligten brauchen genau diese App. Wie das geht, steht unter <a href="#app">„Die App dafür bauen“</a>.</p>
       <p class="en"><strong>Everyone involved needs the same relay.</strong> There's no federation between instances, so two people on different servers can't message each other. If you switch, the people you write to have to switch with you.</p>
+      <p class="en"><strong>The ready-made app can't be switched over.</strong> The apps from bitdm.net, GitHub and F-Droid only talk to our relay. For your own you build the app yourself, and everyone involved needs that same app. See <a href="#app">“Build the app for it”</a>.</p>
     </div>
     <p>
-      <span class="de">Wir haben das nach oben gestellt, weil es bei dieser Einstellung am häufigsten enttäuscht.</span>
-      <span class="en">We put this at the top because it's the most common letdown with this setting.</span>
+      <span class="de">Beides steht oben, damit niemand erst einen Server aufsetzt und es dann merkt.</span>
+      <span class="en">Both are at the top so nobody sets up a server first and finds out afterwards.</span>
     </p>
   </section>
 
   <section>
     <h2><span class="de">Ein Befehl</span><span class="en">One command</span></h2>
     <p>
-      <span class="de">Auf einem frischen Debian oder Ubuntu reicht dieser Befehl. Das Skript fragt nach dem Namen und einer E-Mail-Adresse, prüft, ob der Name auf die Maschine zeigt, installiert, was fehlt, und richtet Zertifikat, nginx und den Dienst ein. Eine Konfigurationsdatei musst du nicht anfassen.</span>
-      <span class="en">On a fresh Debian or Ubuntu install, that's all you need. The script asks for the domain and an email address, checks that the domain points at this machine, installs whatever is missing, and sets up the certificate, nginx and the service. You don't have to touch a config file.</span>
+      <span class="de">Auf einem frischen Debian oder Ubuntu reicht dieser Befehl. Das Skript fragt nach dem Namen und einer E-Mail-Adresse, prüft, ob der Name auf die Maschine zeigt, installiert, was fehlt, und richtet Zertifikat, nginx und den Dienst ein. Eine Konfigurationsdatei musst du nicht anfassen. Damit läuft der Relay; das <a href="#lager">Zwischenlager für Anhänge</a> kommt extra.</span>
+      <span class="en">On a fresh Debian or Ubuntu install, that's all you need. The script asks for the domain and an email address, checks that the domain points at this machine, installs whatever is missing, and sets up the certificate, nginx and the service. You don't have to touch a config file. That gives you the relay; the <a href="#lager">store for attachments</a> comes separately.</span>
     </p>
     <pre><code>curl -fsSL https://bitdm.net/install.sh | sudo bash</code></pre>
     <p>
@@ -224,22 +232,22 @@ less install.sh &amp;&amp; sudo bash install.sh</code></pre>
   </section>
 
   <section>
-    <h2><span class="de">Das Zwischenlager nicht vergessen</span><span class="en">Don't forget the blob store</span></h2>
+    <h2 id="lager"><span class="de">Das Zwischenlager nicht vergessen</span><span class="en">Don't forget the blob store</span></h2>
     <p>
-      <span class="de">Anhänge laufen <strong>nicht</strong> über den Relay. Sie landen verschlüsselt in einem zweiten, getrennten Zwischenlager, und der Relay transportiert nur die Angaben zum Abholen. Setzt du den Relay auf und vergisst das Lager, schlagen Anhänge fehl, und zwar mit einer Meldung, die nach einem Netzproblem aussieht.</span>
-      <span class="en">Attachments do <strong>not</strong> go through the relay. They're stored encrypted in a second, separate blob store, and the relay only carries what's needed to fetch them. If you set up the relay but forget the store, attachments fail with an error that looks like a network problem.</span>
+      <span class="de">Anhänge laufen <strong>nicht</strong> über den Relay. Sie landen verschlüsselt in einem zweiten, getrennten Zwischenlager, und der Relay transportiert nur die Angaben zum Abholen. Setzt du den Relay auf und vergisst das Lager, schlagen Anhänge fehl, und zwar mit einer Meldung, die nach einem Netzproblem aussieht. Der Befehl oben richtet das Lager nicht ein. Die Schritte stehen im Quelltext in <a href="https://github.com/Henner4746/BitDM/blob/main/secure-messenger/deploy/README.md" rel="noopener"><code>deploy/README.md</code></a>, Abschnitt „Das Zwischenlager für Anhänge“.</span>
+      <span class="en">Attachments do <strong>not</strong> go through the relay. They're stored encrypted in a second, separate blob store, and the relay only carries what's needed to fetch them. If you set up the relay but forget the store, attachments fail with an error that looks like a network problem. The command above doesn't set up the store. The steps are in the source in <a href="https://github.com/Henner4746/BitDM/blob/main/secure-messenger/deploy/README.md" rel="noopener"><code>deploy/README.md</code></a> (in German), section “Das Zwischenlager für Anhänge”.</span>
     </p>
   </section>
 
   <section>
-    <h2><span class="de">In der App eintragen</span><span class="en">Point the app at it</span></h2>
+    <h2 id="app"><span class="de">Die App dafür bauen</span><span class="en">Build the app for it</span></h2>
     <p>
       <span class="de">Eine Einstellung dafür gibt es in der App nicht. Die Apps von bitdm.net, GitHub und F-Droid sprechen nur mit relay.bitdm.net. Für deinen eigenen Relay baust du die App selbst: <code>flutter build apk --dart-define=BITDM_RELAY=https://deine-domain</code>. Das Lager leitet die App daraus ab (relay.X wird dateien.X), sonst gibst du es mit <code>--dart-define=BITDM_LAGER=…</code> an.</span>
       <span class="en">The app has no setting for this. The apps from bitdm.net, GitHub and F-Droid only talk to relay.bitdm.net. For your own relay, build the app yourself: <code>flutter build apk --dart-define=BITDM_RELAY=https://your-domain</code>. The app derives the store from it (relay.X becomes dateien.X); otherwise pass it with <code>--dart-define=BITDM_LAGER=…</code>.</span>
     </p>
     <p>
-      <span class="de"><code>http://</code> und <code>ws://</code> lässt die App nur im eigenen Netz zu. Ohne TLS kann jeder auf dem Weg mitlesen, wer wann mit wem spricht, und genau das willst du ja vermeiden.</span>
-      <span class="en">The app accepts <code>http://</code> and <code>ws://</code> only on your own network. Without TLS, anyone along the way can see who talks to whom and when, which is what you set out to avoid.</span>
+      <span class="de">Nimm immer <code>https://</code>. Die App prüft das nicht und warnt auch nicht: Baust du <code>http://</code> ein, spricht sie unverschlüsselt mit dem Relay. Dann kann jeder auf dem Weg mitlesen, wer wann mit wem spricht, und genau das willst du ja vermeiden.</span>
+      <span class="en">Always use <code>https://</code>. The app doesn't check this and won't warn you: build in <code>http://</code> and it talks to the relay unencrypted. Then anyone along the way can see who talks to whom and when, which is what you set out to avoid.</span>
     </p>
   </section>
 
