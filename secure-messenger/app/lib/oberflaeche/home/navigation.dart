@@ -66,7 +66,8 @@ extension _Navigation on _HomeState {
       'chat' || 'add' => 'chats',
       'test' || 'nahHilfe' || 'hilfe' => 'set',
       'secure' => 'id',
-      'restore' => 'onboard',
+      // Mit Identitaet: "Woerter neu eingeben" aus der Chatliste.
+      'restore' => st.hatIdentitaet ? 'chats' : 'onboard',
 
       // Die Reiter: zurueck heisst zum ersten Reiter, wie ueberall unter
       // Android.
@@ -95,8 +96,8 @@ extension _Navigation on _HomeState {
         setState(() => sheet = false);
       case '#probe':
         _probeZurListe();
-      case 'onboard':
-        setState(() { screen = 'onboard'; restoreFehler = null; });
+      case 'onboard' || 'chats' when screen == 'restore':
+        _verlasseWiederherstellung();
       case 'id' when screen == 'secure':
         // Zurueck vom Absicherungs-Bildschirm ist "ohne Schutz weiter" —
         // mit derselben Rueckfrage wie die Knoepfe (SEC-H1).

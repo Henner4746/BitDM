@@ -181,6 +181,101 @@ extension _Wiederherstellung on _HomeState {
     return _fuehreWiederherstellungAus(woerter);
   }
 
+  /// "Woerter neu eingeben" auf der Karte ueber der Chatliste.
+  ///
+  /// HIER WIRD NOCH NICHTS GELOESCHT. Bis 22.12.2026 warf dieser Knopf die
+  /// Identitaet sofort weg. Wer dann DIESELBEN Woerter eingab (sie stimmten ja,
+  /// der Relay kannte sie nur nicht), kam mit neuem Geraeteschluessel zurueck,
+  /// und die Geraeteliste enthielt schon ein Geraet: das eigene von eben. Es
+  /// stand als fremdes Geraet da, dessen Einladung man braeuchte. Abmelden
+  /// laesst es sich vorher auch nicht: der Relay nimmt keine leere
+  /// Geraeteliste an. Also erst vergleichen, dann loeschen
+  /// ([_machPlatzFuerWoerter]).
+  ///
+  /// DIE WOERTER STEHEN SCHON IM FELD: gesucht wird meist EIN falsches Wort.
+  /// Darum vorher die frische Anmeldung, wie bei "Woerter zeigen".
+  Future<void> _woerterNochmalEingeben() async {
+    if (!await frischBestaetigt()) return;
+    var woerter = const <String>[];
+    try {
+      woerter = await st.phraseAusEinstellungen();
+    } on Object {
+      // Dann eben ein leeres Feld.
+    }
+    if (!mounted || st.gesperrt || !st.hatIdentitaet) return;
+    setState(() {
+      phraseCtl.text = woerter.join(' ');
+      restoreFehler = null;
+      screen = 'restore';
+    });
+  }
+
+  /// Zurueck vom Eingeben der Woerter: zum Anfang, oder in die Chatliste, wenn
+  /// es schon eine Identitaet gibt. Dann stehen im Feld die ECHTEN Woerter;
+  /// sie bleiben nicht liegen.
+  void _verlasseWiederherstellung() {
+    if (st.hatIdentitaet) phraseCtl.clear();
+    setState(() {
+      screen = st.hatIdentitaet ? 'chats' : 'onboard';
+      restoreFehler = null;
+    });
+  }
+
+  /// Macht Platz fuer [woerter], wenn hier schon eine Identitaet ist
+  /// ([_woerterNochmalEingeben]). `false`: es gibt nichts wiederherzustellen,
+  /// und der naechste Bildschirm steht schon fest.
+  Future<bool> _machPlatzFuerWoerter(List<String> woerter) async {
+    // ERST PRUEFEN: ein Tippfehler darf nichts loeschen.
+    if (!st.core.isValidRecoveryPhrase(woerter)) {
+      if (!mounted) return false;
+      setState(() {
+        screen = 'restore';
+        restoreFehler = t('restoreChecksum');
+      });
+      return false;
+    }
+    // DIESELBEN WOERTER: es ist alles schon da. Die Karte ist beantwortet,
+    // und dieses Geraet bleibt, was es ist.
+    if (listEquals(woerter, await st.phraseAusEinstellungen())) {
+      if (!mounted) return false;
+      st.wiederhergestelltStimmt();
+      _verlasseWiederherstellung();
+      return false;
+    }
+    if (!mounted) return false;
+    // ANDERE WOERTER, UND HIER IST SCHON ETWAS: dann fragen. Meist ist die
+    // Identitaet eine Minute alt und leer, dann waere die Frage nur im Weg.
+    final etwasDa = st.gruppen.isNotEmpty ||
+        st.wallet != null ||
+        st.kontakte.any((k) => !st.istNotizen(k.id));
+    if (etwasDa && !await _frageErsetzen()) {
+      if (mounted) setState(() => screen = 'restore');
+      return false;
+    }
+    await st.allesLoeschen();
+    return mounted;
+  }
+
+  Future<bool> _frageErsetzen() async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          key: const ValueKey('identitaet-ersetzen'),
+          title: Text(t('n_einstieg.ersetzenTitel')),
+          content: Text(t('n_einstieg.ersetzenText')),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(t('cancel'))),
+            TextButton(
+                key: const ValueKey('identitaet-ersetzen-ja'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(t('n_einstieg.ersetzenJa'))),
+          ],
+        ),
+      ) ??
+      false;
+
   /// Der letzte Schritt beider Wege, aus den Woertern und aus den Teilen.
   ///
   /// AUS 'creating' FUEHRT IMMER EIN WEG HERAUS. Bis 21.12.2026 blieb die
@@ -189,7 +284,11 @@ extension _Wiederherstellung on _HomeState {
   Future<void> _fuehreWiederherstellungAus(List<String> woerter) async {
     setState(() => screen = 'creating');
     String? fehler;
+    // Ob hier (noch) die vorige Identitaet liegt.
+    var alteDa = st.hatIdentitaet;
     try {
+      if (alteDa && !await _machPlatzFuerWoerter(woerter)) return;
+      alteDa = false;
       // Die Woerter stehen alle in der Liste, aber die Pruefsumme stimmt
       // nicht: es sind die richtigen Woerter in der falschen Reihenfolge,
       // oder eines ist ein anderes aus derselben Liste. Das muss anders
@@ -200,10 +299,16 @@ extension _Wiederherstellung on _HomeState {
     } on Object {
       // An den Woertern lag es nicht. Ist die Identitaet trotzdem da,
       // scheiterte nur etwas danach, und es geht weiter.
-      if (!st.hatIdentitaet) fehler = 'restoreFailed';
+      if (alteDa || !st.hatIdentitaet) fehler = 'restoreFailed';
     }
     if (!mounted) return;
-    if (fehler == null) phraseCtl.clear();
+    if (fehler == null) {
+      phraseCtl.clear();
+    } else if (phraseCtl.text.isEmpty) {
+      // Das Loeschen in [_machPlatzFuerWoerter] hat das Feld geleert. Noch
+      // einmal tippen soll niemand muessen, nur weil es danach klemmte.
+      phraseCtl.text = woerter.join(' ');
+    }
     setState(() {
       screen = fehler == null ? 'chats' : 'restore';
       restoreFehler = fehler == null ? null : t(fehler);
@@ -226,7 +331,7 @@ extension _Wiederherstellung on _HomeState {
           // Zeichen auch auf dem Telefon, und das ist gewollt (30.07.2026).
           // Nicht auf `go` umgestellt — hier muss zusaetzlich `restoreFehler`
           // weg.
-          iconBtn('‹', () => setState(() { screen = 'onboard'; restoreFehler = null; })),
+          iconBtn('‹', _verlasseWiederherstellung),
           const SizedBox(width: 11),
           Expanded(child: h2(t('restoreTitle'), size: 24)),
         ]),

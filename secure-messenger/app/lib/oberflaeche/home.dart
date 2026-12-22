@@ -8,7 +8,7 @@
 import 'dart:async';
 import 'dart:io' show File, Platform, Process;
 import 'package:flutter/foundation.dart'
-    show kDebugMode, kIsWeb, defaultTargetPlatform, TargetPlatform;
+    show kDebugMode, kIsWeb, defaultTargetPlatform, listEquals, TargetPlatform;
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import '../app_state.dart';
@@ -760,11 +760,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // sofort als gelesen (AppState.offeneUnterhaltung).
     st.offeneUnterhaltung = screen == 'chat' ? chat : null;
 
-    // DIE ZWOELF WOERTER NACH DEM ANLEGEN: Screenshot-Schutz, solange sie
-    // dastehen — gleich, was in den Einstellungen steht (die gelten fuer die
-    // Unterhaltungen). Am Bildschirmwechsel gemessen und nicht an jedem Weg
-    // dorthin: 'phrase' wird an mehreren Stellen direkt gesetzt.
-    final phraseSichtbar = st.bereit && !st.gesperrt && screen == 'phrase';
+    // DIE ZWOELF WOERTER NACH DEM ANLEGEN UND BEIM EINGEBEN: Screenshot-
+    // Schutz, solange sie dastehen — gleich, was in den Einstellungen steht
+    // (die gelten fuer die Unterhaltungen). Am Bildschirmwechsel gemessen und
+    // nicht an jedem Weg dorthin: 'phrase' wird an mehreren Stellen direkt
+    // gesetzt.
+    final phraseSichtbar = st.bereit && !st.gesperrt &&
+        (screen == 'phrase' || screen == 'restore');
     if (phraseSichtbar != _phraseGeschuetzt) {
       _phraseGeschuetzt = phraseSichtbar;
       unawaited(st.geheimnisSichtbar(phraseSichtbar));

@@ -14,11 +14,22 @@ const Map<String, Map<String, String>> texteNEinstieg = {
     'n_einstieg.probeFalschMehr':
         "Words {n} don't match. Compare your note with the words here, then try again.",
     'n_einstieg.und': 'and',
+
+    // "Woerter neu eingeben", und es sind andere als die dieser Identitaet.
+    'n_einstieg.ersetzenTitel': 'Replace this identity?',
+    'n_einstieg.ersetzenText':
+        'These words belong to a different identity. The one on this device, with its contacts and messages, will be deleted here.',
+    'n_einstieg.ersetzenJa': 'Delete and replace',
   },
   'de': <String, String>{
     'n_einstieg.woerterSub': 'Schreib sie jetzt auf, in dieser Reihenfolge.',
     'n_einstieg.probeFalschMehr':
         'Die Wörter {n} stimmen nicht. Vergleiche deine Notiz mit den Wörtern hier und versuch es noch einmal.',
     'n_einstieg.und': 'und',
+
+    'n_einstieg.ersetzenTitel': 'Identität ersetzen?',
+    'n_einstieg.ersetzenText':
+        'Diese Wörter gehören zu einer anderen Identität. Die jetzige wird hier gelöscht, mit ihren Kontakten und Nachrichten.',
+    'n_einstieg.ersetzenJa': 'Löschen und ersetzen',
   },
 };

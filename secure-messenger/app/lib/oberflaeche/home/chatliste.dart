@@ -610,12 +610,8 @@ extension _Chatliste on _HomeState {
           _hinweisKasten(t('restoreUnknownId')),
           const SizedBox(height: 6),
           Wrap(spacing: 8, runSpacing: 6, children: [
-            outlineBtn(t('restoreUnknownAgain'), () async {
-              // Die eben angelegte Identitaet hat nichts: keine Kontakte,
-              // keinen Verlauf. Weg damit, und noch einmal eingeben.
-              await st.allesLoeschen();
-              if (mounted) setState(() => screen = 'restore');
-            }, padding: const EdgeInsets.all(9)),
+            outlineBtn(t('restoreUnknownAgain'), _woerterNochmalEingeben,
+                padding: const EdgeInsets.all(9)),
             outlineBtn(t('restoreUnknownOk'), st.wiederhergestelltStimmt,
                 accent: false, padding: const EdgeInsets.all(9)),
           ]),
