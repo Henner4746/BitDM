@@ -90,14 +90,38 @@ class MainActivity : FlutterFragmentActivity() {
         super.onRequestPermissionsResult(nummer, rechte, ergebnisse)
     }
 
+    /** Der Empfangsdienst wurde in [onPause] gestartet, nicht von Dart. */
+    private var dienstVorweg = false
+
+    /**
+     * DER EMPFANGSDIENST STARTET HIER UND NICHT ERST AUF ZURUF VON DART.
+     *
+     * Wer BitDM offen hat, in die App-Uebersicht geht und es gleich
+     * wegwischt, dem beendet Android rund 100 ms nach onStop den Prozess —
+     * ausser es laeuft schon ein Vordergrunddienst. Bis Dart "paused" bekam
+     * und zurueckrief, war es oft zu spaet: in der Haelfte der Versuche war
+     * BitDM danach ganz tot, auch bei "Staendig" (Nachttest r3, 22.12.2026).
+     *
+     * Dart ruft beim Weglegen trotzdem an und erneuert dann nur den Text.
+     * War es nur ein Dialog, kommt gleich [onResume] und beendet ihn wieder.
+     */
     override fun onPause() {
         schutz.beimWeglegen()
         super.onPause()
+        if (isChangingConfigurations) return
+        val plan = EmpfangsPlan.lies(this)
+        if (plan.dienstBeimWeglegen()) {
+            dienstVorweg = EmpfangsDienst.starte(this, plan.titel, plan.text)
+        }
     }
 
     override fun onResume() {
         super.onResume()
         schutz.beimZurueckkommen()
+        if (dienstVorweg) {
+            dienstVorweg = false
+            EmpfangsDienst.stoppe()
+        }
     }
 
     override fun onStop() {

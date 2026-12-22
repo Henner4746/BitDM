@@ -38,6 +38,16 @@ class EmpfangsPlanTest {
     }
 
     @Test
+    fun `beim Weglegen faengt der Dienst an, bevor Dart es sagt`() {
+        assertTrue(EmpfangsPlan(dienst = true, behalten = true).dienstBeimWeglegen())
+        // Sperrt sofort, oder ist zu: hinter der Meldung staende niemand.
+        assertFalse(EmpfangsPlan(dienst = true, behalten = false).dienstBeimWeglegen())
+        // Anstoss: da laeuft nichts.
+        assertFalse(EmpfangsPlan(dienst = false, behalten = true).dienstBeimWeglegen())
+        assertFalse(EmpfangsPlan().dienstBeimWeglegen())
+    }
+
+    @Test
     fun `beim Anstoss gibt es keinen Dienst, der Wecker sichert nur ab`() {
         val p = EmpfangsPlan(minuten = 240, kaltstart = true, dienst = false)
         assertTrue(p.weckerLohnt(maschineDa = false))

@@ -73,6 +73,12 @@ data class EmpfangsPlan(
     fun dienstVonSelbst(): Boolean = dienst && kaltstart
 
     /**
+     * Ob er beim Weglegen schon anfangen darf, bevor Dart es sagt. Anders als
+     * [dienstVonSelbst] auch mit einer Sperrfrist: der Prozess lebt ja noch.
+     */
+    fun dienstBeimWeglegen(): Boolean = dienst && behalten
+
+    /**
      * Ob jetzt gesagt werden muss, dass nichts ankommt: der Empfang ist an,
      * aber ein neuer Prozess waere gesperrt.
      */

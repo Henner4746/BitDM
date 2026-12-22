@@ -1538,7 +1538,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   }
 
   Future<void> _starteHintergrundempfang() async {
-    if (!empfangMoeglich) return;
+    // Auch hier beenden: MainActivity.onPause startet den Dienst schon VOR
+    // Dart, nach dem letzten Plan. Gilt der nicht mehr, muss er wieder weg.
+    if (!empfangMoeglich) return _beendeHintergrundempfang();
 
     // BEIM ANSTOSSEN LAEUFT NICHTS. Das ist der ganze Vorteil: kein Dienst,
     // keine dauerhafte Benachrichtigung, kein Akkuverbrauch. Der Verteiler auf
