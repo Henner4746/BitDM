@@ -116,4 +116,16 @@ void main() {
     expect((await danach.getMessages('anna')).map((m) => m.id), ['m']);
     expect(foto.existsSync(), isTrue);
   });
+
+  test('UMFRAGE BEENDEN nimmt keine Stimme weg, die schon dasteht', () async {
+    final kern = await ersterStart();
+    addTearDown(kern.dispose);
+    final u = await kern.sendeUmfrage('anna', const Umfrage('Wann?', ['Heute', 'Morgen']));
+    // Annas Uhr geht drei Minuten vor.
+    kern.ablageFuerTest.setzeStimme('anna', u.id, 'anna', [1],
+        DateTime.now().toUtc().add(const Duration(minutes: 3)));
+    await kern.beendeUmfrage('anna', u.id);
+    expect((await kern.getStimmen('anna'))[u.id], {'anna': [1]});
+    expect(Umfrage.lies((await kern.getMessages('anna')).single.text)!.beendetAm, isNotNull);
+  });
 }

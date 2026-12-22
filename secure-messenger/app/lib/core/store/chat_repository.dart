@@ -1962,6 +1962,25 @@ class ChatRepository {
     return ging;
   }
 
+  /// Zu welchem Zeitpunkt eine Umfrage endet, die [jetzt] beendet wird: nie vor
+  /// einer Stimme, die hier schon steht. Geht die Uhr eines anderen etwas vor,
+  /// fiele seine Stimme sonst beim Beenden weg, obwohl sie laengst zu sehen war.
+  ///
+  /// HOECHSTENS EINE VIERTELSTUNDE: wer seine Uhr weit vorstellt, soll das Ende
+  /// nicht hinausschieben koennen — bis dahin zaehlten ja neue Stimmen.
+  DateTime umfrageEnde(String chatId, String umfrageId, DateTime jetzt) {
+    final spaeteste = db.raw.select(
+        'SELECT MAX(at) v FROM stimmen WHERE chat_id = ? AND umfrage_id = ? AND at <= ?',
+        [
+          chatId,
+          umfrageId,
+          jetzt.add(const Duration(minutes: 15)).toUtc().millisecondsSinceEpoch,
+        ]).first['v'] as int?;
+    if (spaeteste == null) return jetzt;
+    final um = DateTime.fromMillisecondsSinceEpoch(spaeteste, isUtc: true);
+    return um.isAfter(jetzt) ? um : jetzt;
+  }
+
   /// Umfrage → wer → Auswahl, fuer eine ganze Unterhaltung.
   Map<String, Stimmen> stimmen(String chatId) {
     final aus = <String, Stimmen>{};

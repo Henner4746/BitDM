@@ -192,6 +192,12 @@ void main() {
       expect(chats.stimmen('anna')['u'] ?? const {}, isEmpty);
     });
 
+    test('WER SEINE UHR WEIT VORSTELLT, schiebt das Ende nicht hinaus', () {
+      expect(chats.umfrageEnde('anna', 'u', jetzt), jetzt);
+      chats.setzeStimme('anna', 'u', 'anna', [1], in_(600));
+      expect(chats.umfrageEnde('anna', 'u', jetzt), jetzt);
+    });
+
     test('DAS FORMAT: alte Fassungen lesen die Umfrage und die Stimme weiter', () {
       // Eine laufende Umfrage sieht aus wie immer.
       expect(jsonDecode(frage), {'f': 'Wann?', 'o': ['Heute', 'Morgen']});

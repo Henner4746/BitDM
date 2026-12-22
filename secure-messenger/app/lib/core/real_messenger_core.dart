@@ -4807,15 +4807,16 @@ class RealMessengerCore implements MessengerCore {
   @override
   Future<void> beendeUmfrage(String contactId, String umfrageId) async {
     _fordereChat(contactId);
-    final jetzt = DateTime.now().toUtc();
+    final um =
+        _chats!.umfrageEnde(contactId, umfrageId, DateTime.now().toUtc());
     final meine =
         _chats!.stimmen(contactId)[umfrageId]?[myId] ?? const <int>[];
-    if (!_chats!.beendeUmfrage(contactId, umfrageId, myId, jetzt)) {
+    if (!_chats!.beendeUmfrage(contactId, umfrageId, myId, um)) {
       throw const BearbeitungNichtMoeglichException('keine offene eigene Umfrage');
     }
     _verlaufWechsel.add(contactId);
     unawaited(_sendeSteuerung(contactId,
-        Payload.stimme(_neueId(), umfrageId, meine, jetzt, ende: true)));
+        Payload.stimme(_neueId(), umfrageId, meine, um, ende: true)));
   }
 
   @override
