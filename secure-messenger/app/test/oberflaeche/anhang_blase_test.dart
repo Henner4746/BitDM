@@ -4,6 +4,7 @@
 // abgelaufene Anhaenge, die Einstellung zum Holen — und dass davon auf einem
 // kleinen Bildschirm mit doppelter Schrift nichts ueberlaeuft.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
@@ -30,6 +31,21 @@ class FunkAttrappe implements Nahfunk {
   @override
   dynamic noSuchMethod(Invocation i) =>
       throw UnsupportedError('${i.memberName} wird hier nicht gebraucht');
+}
+
+/// Haelt den Versand an, solange [halt] nicht erfuellt ist.
+class HaltKern extends FakeMessengerCore {
+  Completer<void>? halt;
+  @override
+  Future<Message> sendeAnhang(String contactId, File datei,
+      {String? name,
+      int? groesse,
+      bool einmal = false,
+      bool weitergeleitet = false}) async {
+    await halt?.future;
+    return super.sendeAnhang(contactId, datei,
+        name: name, groesse: groesse, einmal: einmal, weitergeleitet: weitergeleitet);
+  }
 }
 
 class WahlAttrappe extends DateiWahl {
@@ -60,7 +76,7 @@ class WahlAttrappe extends DateiWahl {
 
 void main() {
   late AppState st;
-  late FakeMessengerCore kern;
+  late HaltKern kern;
   late WahlAttrappe wahl;
   late Directory tmp;
   late bool mitSprache;
@@ -93,7 +109,7 @@ void main() {
         _ => null,
       };
     });
-    kern = FakeMessengerCore();
+    kern = HaltKern();
     wahl = WahlAttrappe();
     st = AppState(kern, dateien: wahl)..funk = FunkAttrappe();
   });
@@ -309,6 +325,33 @@ void main() {
         : find.text('VERWERFEN'));
     expect(find.text('„plan.txt“ noch nicht gesendet'), findsNothing);
     expect(frei, 1);
+  });
+
+  testWidgets('BEIM SENDEN IST DIE KARTE ZU SEHEN, AUCH VON WEITER OBEN', (tester) async {
+    final cid = await inDenChat(tester);
+    for (var i = 0; i < 6; i++) {
+      await kommt(tester, cid, 'plan$i.pdf', zustand: AnhangZustand.da, inhalt: [1]);
+    }
+    final liste = tester.widget<ListView>(find.byType(ListView).first).controller!;
+    expect(liste.position.maxScrollExtent, greaterThan(300), reason: 'nichts zu rollen');
+    liste.jumpTo(0);
+    await warte(tester);
+
+    kern.halt = Completer<void>();
+    await tester.tap(find.byKey(const ValueKey('mikro-bereit')));
+    await warte(tester);
+    await tester.tapAt(
+        tester.getTopLeft(find.byKey(const ValueKey('mikro-laeuft'))) + const Offset(8, 20));
+    await warte(tester);
+    final karte = find.byKey(const ValueKey('versand-karte'));
+    expect(karte, findsOneWidget, reason: 'es lud hoch, und niemand sah es');
+    expect(tester.getRect(karte).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(ListView).first).bottom + 0.5));
+
+    kern.halt!.complete();
+    await warte(tester, 2400);
+    expect(st.verlaufVon(cid).where((m) => m.isMine && m.kind == MessageKind.anhang),
+        hasLength(1));
   });
 
   testWidgets('EINE LAUFENDE AUFNAHME UEBERLEBT DAS VERLASSEN DER APP', (tester) async {
