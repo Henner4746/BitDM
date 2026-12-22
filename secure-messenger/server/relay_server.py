@@ -1432,7 +1432,16 @@ schreibsperre = threading.Lock()
 
 
 def init_db(path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(path, check_same_thread=False)
+    # KEIN STATEMENT-SPEICHER. Python hebt zu jedem SQL-Text das vorbereitete
+    # Statement auf und gibt es dem naechsten Aufruf wieder. Fragen zwei Threads
+    # des Threadpools zugleich dasselbe (zwei /geraeteliste, zwei /prekey),
+    # teilen sie sich ab Python 3.12 EIN Statement: der eine bindet seine
+    # Adresse, waehrend der andere noch liest. Heraus kamen 500er, "nicht
+    # gefunden" und sogar die Zeile einer fremden Adresse (22.12.2026,
+    # test_gleichzeitig_dieselbe_abfrage). Die Sperre unten hilft dagegen
+    # nicht, denn Lesen nimmt sie nicht. Mit 0 bekommt jeder Aufruf sein
+    # eigenes; das kostet Mikrosekunden.
+    conn = sqlite3.connect(path, check_same_thread=False, cached_statements=0)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     # GELOESCHT HEISST UEBERSCHRIEBEN. Ohne das laesst SQLite eine geloeschte

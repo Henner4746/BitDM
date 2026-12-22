@@ -998,6 +998,46 @@ def test_purge_committet_keine_halbfertige_registrierung(relay):
     assert rs.db.execute("SELECT COUNT(*) FROM queue").fetchone()[0] == 0
 
 
+def test_gleichzeitig_dieselbe_abfrage(tmp_path):
+    """Zwei Threads, derselbe SQL-Text, eine Verbindung.
+
+    Mit Pythons Statement-Speicher bekam ein Aufrufer die Zeile des anderen,
+    gar keine oder einen Fehler (als 500 in den App-Tests aufgefallen, wenn ein
+    neues Geraet sich gerade eintrug und andere die Liste holten).
+    """
+    from relay_server import init_db
+    conn = init_db(tmp_path / "rennen.db")
+    adressen = [f"adresse{i:02d}" for i in range(20)]
+    with conn:
+        conn.executemany(
+            "INSERT INTO geraetelisten (user_id, epoche, liste, sig_identitaet,"
+            " sig_geraet, geaendert) VALUES (?,1,?,?,?,0)",
+            [(a, "liste von " + a, b"i", b"g") for a in adressen])
+
+    falsch = []
+
+    def lies(anfang):
+        for runde in range(3000):
+            a = adressen[(anfang + runde) % len(adressen)]
+            try:
+                zeile = conn.execute(
+                    "SELECT liste FROM geraetelisten WHERE user_id=?",
+                    (a,)).fetchone()
+            except Exception as exc:          # noqa: BLE001 — wird unten geprueft
+                falsch.append(repr(exc))
+                continue
+            if zeile != ("liste von " + a,):
+                falsch.append((a, zeile))
+
+    faeden = [threading.Thread(target=lies, args=(3 * i,)) for i in range(8)]
+    for f in faeden:
+        f.start()
+    for f in faeden:
+        f.join()
+    conn.close()
+    assert not falsch, f"{len(falsch)} falsche Antworten, etwa {falsch[:3]}"
+
+
 def test_keine_sperre_ueber_ein_await():
     """Haelt die Regel fest, an der ein Deadlock haengt.
 

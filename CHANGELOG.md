@@ -137,6 +137,8 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Mit großer Schrift stehen Knöpfe untereinander, statt Wörter abzuschneiden. Karten über der Chatliste rollen mit.
 - Das Schreibfeld ist am Handy breiter: Aufnahme und Senden teilen sich einen Knopf.
 
+**Relay: zwei gleiche Anfragen im selben Augenblick** konnten sich eine Datenbankabfrage teilen. Heraus kam selten ein Fehler, „nicht gefunden“ oder die Antwort für eine andere Adresse (die App prüft die Unterschrift und verwarf sie). Betroffen ist der Relay auf Python 3.12, also seit 2.2.0. Wer einen eigenen betreibt, sollte ihn aktualisieren.
+
 **Eigener Relay.** Höhere Grenzen, eine Obergrenze für Verbindungen, und jede Absage nennt ihren Grund. `install-relay.sh` stellt nginx passend ein. Erst den Relay erneuern, dann die App; beide Reihenfolgen laufen aber.
 
 **Die ersten Schritte haken nicht mehr.** Drei Fehler aus dem Zweiertest der Web-Fassung vom 21.12.2026; alle drei gab es schon in 2.1.0.
