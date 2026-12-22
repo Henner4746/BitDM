@@ -79,24 +79,26 @@ extension _Unterhaltung on _HomeState {
         Duration(milliseconds: kIsWeb ? 4000 : 1500), _sichereEntwurf);
   }
 
-  /// Setzt an der Schreibmarke einen Zeilenumbruch ein (Umschalt+Eingabe).
-  void _neueZeile() {
-    final v = draftCtl.value;
+  /// Setzt an der Schreibmarke einen Zeilenumbruch ein (Umschalt+Eingabe) —
+  /// in der Schreibzeile oder in [feld].
+  void _neueZeile([TextEditingController? feld]) {
+    final ctl = feld ?? draftCtl;
+    final v = ctl.value;
     final sel = v.selection.isValid
         ? v.selection
         : TextSelection.collapsed(offset: v.text.length);
-    draftCtl.value = TextEditingValue(
+    ctl.value = TextEditingValue(
       text: v.text.replaceRange(sel.start, sel.end, '\n'),
       selection: TextSelection.collapsed(offset: sel.start + 1),
     );
   }
 
-  /// Holt die Schreibmarke ins Feld (zurueck) — nach dem Senden, nach einem
-  /// Befehl, beim Antworten und Bearbeiten.
   /// Ob gerade eine Schreibzeile dasteht. `context` allein sagt das nicht: der
   /// Knoten behaelt den alten, auch wenn das Feld laengst weg ist.
   bool get _schreibzeileDa => _entwurfFokus.context?.mounted ?? false;
 
+  /// Holt die Schreibmarke ins Feld (zurueck) — nach dem Senden, nach einem
+  /// Befehl, beim Antworten und Bearbeiten.
   ///
   /// NACH DEM BAU: das Blatt, aus dem der Aufruf oft kommt, gibt seinen Fokus
   /// erst beim Schliessen ab, und eine neue Leiste ueber dem Feld steht noch

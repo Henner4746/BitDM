@@ -293,6 +293,13 @@ extension _KontaktNeu on _HomeState {
             controller: addCtl,
             focusNode: _addFokus,
             maxLines: 3,
+            // AM RECHNER SCHICKT DIE EINGABETASTE DIE ANFRAGE, wie es unter F1
+            // steht. Bis 22.12.2026 machte sie eine leere Zeile, und eine ID
+            // hat keine Zeilen. "text", damit der Browser keine einfuegt.
+            keyboardType: _amRechner ? TextInputType.text : null,
+            textInputAction: _amRechner ? eingabeAktion(TextInputAction.done) : null,
+            onEditingComplete: _amRechner ? () {} : null,
+            onSubmitted: _amRechner ? (_) => unawaited(sendReq()) : null,
             style: doto(size: 15, weight: FontWeight.w600, color: p.ink, spacing: 1.4, height: 1.7),
             cursorColor: p.accent,
             decoration: InputDecoration.collapsed(hintText: beispielAdresse, hintStyle: doto(size: 15, weight: FontWeight.w600, color: p.dim, spacing: 1.4, height: 1.7)),

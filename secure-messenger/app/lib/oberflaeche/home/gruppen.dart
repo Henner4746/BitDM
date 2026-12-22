@@ -79,6 +79,17 @@ extension _Gruppen on _HomeState {
     final gewaehlt = <String>{};
     String? fehler;
     final kandidaten = st.aktiveKontakte.where((k) => !st.istNotizen(k.id)).toList();
+    Future<void> anlegen(BuildContext ctx, StateSetter neu) async {
+      if (name.text.trim().isEmpty || gewaehlt.isEmpty ||
+          gewaehlt.length + 1 > Gruppe.maxMitglieder) {
+        neu(() => fehler = t('groupInvalid'));
+        return;
+      }
+      Navigator.pop(ctx);
+      final id = await st.legeGruppeAn(name.text, gewaehlt.toList());
+      if (mounted) oeffneChat(id);
+    }
+
     await showDialog<void>(
       context: context,
       builder: (ctx) => _fragtVorVerwerfen(
@@ -92,6 +103,12 @@ extension _Gruppen on _HomeState {
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 TextField(controller: name, maxLength: Gruppe.maxName, enableIMEPersonalizedLearning: false,
+                    // Am Rechner gleich tippen, und die Eingabetaste ist
+                    // "Anlegen". Fehlt etwas, bleibt die Schreibmarke stehen.
+                    autofocus: _amRechner,
+                    textInputAction: eingabeAktion(TextInputAction.done),
+                    onEditingComplete: _amRechner ? () {} : null,
+                    onSubmitted: _amRechner ? (_) => unawaited(anlegen(ctx, neu)) : null,
                     style: mono(size: 13, color: p.ink),
                     decoration: InputDecoration(hintText: t('groupName'), counterText: '', hintStyle: mono(size: 13, color: p.dim))),
                 const SizedBox(height: 6),
@@ -119,16 +136,7 @@ extension _Gruppen on _HomeState {
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
             TextButton(
-              onPressed: () async {
-                if (name.text.trim().isEmpty || gewaehlt.isEmpty ||
-                    gewaehlt.length + 1 > Gruppe.maxMitglieder) {
-                  neu(() => fehler = t('groupInvalid'));
-                  return;
-                }
-                Navigator.pop(ctx);
-                final id = await st.legeGruppeAn(name.text, gewaehlt.toList());
-                if (mounted) oeffneChat(id);
-              },
+              onPressed: () => anlegen(ctx, neu),
               child: Text(t('actCreate')),
             ),
           ],
