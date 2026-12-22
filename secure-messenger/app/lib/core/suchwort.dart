@@ -58,8 +58,14 @@ class Suchwort {
     if (!_hatBesonderes(s)) return s;
     final aus = StringBuffer();
     for (var i = 0; i < s.length; i++) {
-      final z = s[i];
       final c = s.codeUnitAt(i);
+      // Fast alles ist ein gewoehnlicher Buchstabe, und die Suche geht bei
+      // jedem Tastendruck durch alle Nachrichten.
+      if (c < 0x80) {
+        aus.writeCharCode(c);
+        continue;
+      }
+      final z = s[i];
       // DIE ZWEITE SCHREIBWEISE EINES UMLAUTS: Buchstabe plus schwebende
       // Punkte (U+0308). So kommt Text von Apple-Geraeten. Andere schwebende
       // Zeichen (Akzente) fallen einfach weg.
