@@ -68,10 +68,9 @@ extension _KontaktNeu on _HomeState {
   /// darin stand. Jetzt kommt nur eine gueltige ID ins Feld, und wenn keine da
   /// ist, steht da, warum.
   Future<void> _fuegeEin() async {
-    final d = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = await _ablageText();
     if (!mounted) return;
-    final txt = d?.text?.trim() ?? '';
-    final id = txt.isEmpty ? null : findeId(txt, gueltig: st.adresseGueltig);
+    final id = findeId(text, gueltig: st.adresseGueltig);
     if (id == null) {
       _qrHinweis('qr_am_pc.keineIdInAblage');
       return;

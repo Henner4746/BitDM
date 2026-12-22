@@ -323,6 +323,7 @@ extension _Identitaet on _HomeState {
                       fontSize: 13)),
                   const SizedBox(height: 8),
                   Text(t('restoreLinkSub'), style: mono(size: 11, color: p.dim, height: 1.5)),
+                  ..._einladungAusAblage(),
                 ],
               ),
       );
@@ -352,10 +353,12 @@ extension _Identitaet on _HomeState {
   /// unterstrichen wird nicht — auf dem Telefon sah der Verweis nie so aus.
   ///
   /// IN EINER Row, damit die Trefferflaeche (48 dp, [Masse.trefferflaeche])
-  /// links anschlaegt, statt sich ueber die ganze Breite zu legen.
+  /// links anschlaegt, statt sich ueber die ganze Breite zu legen. So breit wie
+  /// der Text (IntrinsicWidth), hoechstens aber wie der Platz (Flexible): bei
+  /// grosser Schrift bricht ein laengerer Verweis um, statt ueberzulaufen.
   Widget _textVerweis(String text, VoidCallback hin, {Key? key}) {
     return Row(key: key, children: [
-      _Bedienbar(
+      Flexible(child: IntrinsicWidth(child: _Bedienbar(
         imFenster: _imFenster,
         onTap: hin,
         bau: (ueber, fokus) => Semantics(
@@ -378,7 +381,7 @@ extension _Identitaet on _HomeState {
             ),
           ),
         ),
-      ),
+      ))),
     ]);
   }
 

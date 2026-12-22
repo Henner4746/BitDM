@@ -38,6 +38,11 @@ const Map<String, Map<String, String>> texteNEinladen = {
         'This code is for people who already have BitDM.',
     // Auf "Kontakt hinzufügen".
     'n_einladen.nochNicht': 'Not on BitDM yet? Invite',
+    // Startbildschirm (home/einladungslink.dart): liest die Zwischenablage.
+    'n_einladen.habeEinladung': 'I have an invitation',
+    'n_einladen.einladungGenommen': 'Got your invitation. Now set up BitDM.',
+    'n_einladen.keineEinladungInAblage':
+        'There is no invitation on the clipboard. Copy the link you received and try again.',
   },
   'de': <String, String>{
     'n_einladen.scanKeinZugriff':
@@ -65,5 +70,9 @@ const Map<String, Map<String, String>> texteNEinladen = {
     'n_einladen.nurFuerNutzer':
         'Dieser Code ist für Leute, die BitDM schon haben.',
     'n_einladen.nochNicht': 'Noch nicht bei BitDM? Einladen',
+    'n_einladen.habeEinladung': 'Ich habe eine Einladung',
+    'n_einladen.einladungGenommen': 'Einladung übernommen. Richte jetzt BitDM ein.',
+    'n_einladen.keineEinladungInAblage':
+        'In der Zwischenablage ist keine Einladung. Kopier den Link, den du bekommen hast, und versuch es noch einmal.',
   },
 };
