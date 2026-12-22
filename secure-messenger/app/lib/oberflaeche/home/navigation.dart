@@ -225,7 +225,7 @@ extension _Navigation on _HomeState {
               child: GestureDetector(
                 onTap: () => go(it[0]),
                 child: Container(
-                  padding: const EdgeInsets.only(top: 11, bottom: 15),
+                  padding: const EdgeInsets.fromLTRB(4, 11, 4, 15),
                   // Der Balken und die Schriftfarbe wandern mit. Ein Sprung
                   // sagt "es ist etwas anderes", eine Bewegung sagt "du bist
                   // dorthin gegangen" — und genau das ist beim Wischen die
@@ -236,7 +236,13 @@ extension _Navigation on _HomeState {
                     duration: Bewegung.klein,
                     curve: Curves.easeOut,
                     style: mono(size: 10.5, weight: FontWeight.w500, color: active == it[0] ? p.ink : p.dim, spacing: 1.2),
-                    child: Text(it[1].toUpperCase()),
+                    // EINE ZEILE, NOTFALLS KLEINER. "EINSTELLUNGEN" brach auf
+                    // 360 dp schon bei Schrift 1,3 zu "EINSTELLUNGE / N" um.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(it[1].toUpperCase(),
+                          maxLines: 1, softWrap: false),
+                    ),
                   ),
                 ),
               ),
