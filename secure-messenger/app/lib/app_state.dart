@@ -220,6 +220,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     return c is RealMessengerCore ? c.relayAbsage : null;
   }
 
+  /// Woran "Nicht angekommen" gemessen wird ([RealMessengerCore.relayStand]).
+  DateTime get relayStand => _echt?.relayStand ?? DateTime.now();
+
   /// Wann die App es von selbst wieder versucht; null, wenn gleich oder gar
   /// nicht. Nur fuer die Anzeige.
   DateTime? get naechsterVersuch => _naechsterVersuch;
@@ -3158,6 +3161,19 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       await _versuche(() async => _echt?.sendeNochmal(chatId, m.id));
       return;
     }
+    // DOPPELT GETIPPT: der zweite Lauf raeumte die entschluesselte Datei weg,
+    // aus der der erste gerade liest — oder schickte sie noch einmal.
+    if (!_nochmalUnterwegs.add(m.id)) return;
+    try {
+      await _anhangNochmal(chatId, m);
+    } finally {
+      _nochmalUnterwegs.remove(m.id);
+    }
+  }
+
+  final _nochmalUnterwegs = <String>{};
+
+  Future<void> _anhangNochmal(String chatId, Message m) async {
     final a = anhangZu(chatId, m.id);
     // Einmal-Ansichten und grosse Dateien behaelt die App nicht.
     if (a == null || a.pfad == null) {
@@ -3166,14 +3182,17 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     }
     final klar = await anhangAlsDatei(chatId, m.id);
     if (klar == null) return;
-    final vorher = {for (final x in verlaufVon(chatId)) x.id};
+    final AnhangAusgang ausgang;
     try {
-      await anhangSenden(chatId, klar,
+      ausgang = await anhangSenden(chatId, klar,
           name: a.name, groesse: a.groesse, weitergeleitet: m.weitergeleitet);
     } finally {
       await gibAnhangFrei(klar);
     }
-    if (verlaufVon(chatId).any((x) => x.isMine && !vorher.contains(x.id))) {
+    // AM ERGEBNIS UND NICHT AM VERLAUF: waehrend ein Upload laeuft, kann man
+    // weiterschreiben. "Es gibt eine neue eigene Nachricht" stimmte dann auch,
+    // wenn der Upload scheiterte — und die alte Datei waere fuer immer weg.
+    if (ausgang == AnhangAusgang.gesendet) {
       await loescheFuerMich(chatId, m.id);
     }
   }

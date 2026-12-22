@@ -677,7 +677,7 @@ extension _Gruppen on _HomeState {
     if (!mounted) return;
     // Nach zwei Wochen hat der Server sie weggeworfen: wer sie bis dahin nicht
     // hat, bekommt sie nicht mehr von selbst ([Message.nichtAngekommen]).
-    final zuSpaet = m.nichtAngekommen(DateTime.now());
+    final zuSpaet = m.nichtAngekommen(st.relayStand);
     final fehlt = g.mitglieder
         .any((x) => x != st.meineAdresse && !haben.contains(x));
     showModalBottomSheet<void>(
