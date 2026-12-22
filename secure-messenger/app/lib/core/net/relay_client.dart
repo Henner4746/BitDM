@@ -1148,18 +1148,24 @@ class RelayClient {
 
   /// [was], hoechstens [aufbauFrist] lang. Wird es danach doch noch fertig,
   /// raeumt [zuSpaet] es weg.
+  ///
+  /// [gross]: wie viele Zeichen dafuer hinausgehen. JE KILOBYTE EINE SEKUNDE
+  /// MEHR: die Anmeldung traegt mit den Kyber-Schluesseln rund 100 KB, und mit
+  /// gedrosseltem Datenvolumen (32 kbit/s) waere sie sonst nie fertig geworden
+  /// — ein Neuer kaeme gar nicht erst herein.
   Future<T> _mitFrist<T>(Future<T> was,
-      {Future<void> Function(T)? zuSpaet}) {
+      {Future<void> Function(T)? zuSpaet, int gross = 0}) {
+    final frist = aufbauFrist + Duration(seconds: gross ~/ 1024);
     var abgelaufen = false;
     if (zuSpaet != null) {
       unawaited(was.then<void>((w) async {
         if (abgelaufen) await zuSpaet(w);
       }, onError: (Object _) {}));
     }
-    return was.timeout(aufbauFrist, onTimeout: () {
+    return was.timeout(frist, onTimeout: () {
       abgelaufen = true;
       throw NetzNichtErreichbar(
-          'keine Antwort innerhalb von ${aufbauFrist.inSeconds} Sekunden');
+          'keine Antwort innerhalb von ${frist.inSeconds} Sekunden');
     });
   }
 
@@ -1329,10 +1335,11 @@ class RelayClient {
     // "/prekey/aaa?nur_geraete=1" und der Server antwortete mit 404.
     final uri = baseUri.replace(
         path: '$_pfadOhneSchraegstrich$pfad', queryParameters: abfrage);
+    final json = body == null ? null : jsonEncode(body);
     final NetzAntwort resp;
     try {
-      resp = await _mitFrist(netzAnfrage(methode, uri,
-          json: body == null ? null : jsonEncode(body)));
+      resp = await _mitFrist(netzAnfrage(methode, uri, json: json),
+          gross: json?.length ?? 0);
     } on NetzNichtErreichbar catch (e) {
       throw RelayException('Relay nicht erreichbar: ${e.grund}');
     }

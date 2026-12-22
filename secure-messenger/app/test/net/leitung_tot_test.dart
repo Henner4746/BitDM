@@ -15,6 +15,7 @@ import 'package:bitdm/core/crypto/key_derivation.dart';
 import 'package:bitdm/core/crypto/signal_identity.dart';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/net/relay_client.dart';
+import 'package:bitdm/core/net/relay_protocol.dart';
 import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/core/verbindungstest.dart';
@@ -215,6 +216,43 @@ void main() {
         throwsA(isA<RelayException>()));
     await expectLater(c.fetchBundle('x').timeout(const Duration(seconds: 5)),
         throwsA(isA<RelayException>()));
+  });
+
+  // Die Anmeldung ist das Groesste, was die App hier hochlaedt. Eine feste
+  // Frist haette sie auf einer gedrosselten Leitung nie fertig werden lassen.
+  test('WER VIEL HOCHLAEDT, BEKOMMT MEHR ZEIT: die Anmeldung', () async {
+    final langsam = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => langsam.close(force: true));
+    langsam.listen((r) async {
+      await r.drain<void>();
+      if (r.uri.path == '/register') {
+        await Future<void>.delayed(const Duration(seconds: 3));
+      }
+      r.response.write(jsonEncode({
+        'nonce': base64.encode(List.filled(32, 7)),
+        'one_time_prekeys': 100,
+      }));
+      await r.response.close();
+    });
+    final c = RelayClient(
+        baseUri: Uri.parse('http://127.0.0.1:${langsam.port}'),
+        identity: SignalIdentityBridge.fromDerived(
+            await KeyDerivation.fromMnemonic(Bip39.generate()),
+            registrationId: SignalIdentityBridge.newRegistrationId()),
+        aufbauFrist: const Duration(seconds: 2));
+    addTearDown(c.dispose);
+    final buendel = RelayPreKeyBundle(
+        userId: c.address,
+        identityKey: 'aWQ=',
+        registrationId: 7,
+        signedPreKeyId: 1,
+        signedPreKey: 'c3Br',
+        signedPreKeySignature: 'c2ln',
+        oneTimePreKeys: [
+          for (var i = 0; i < 100; i++)
+            RelayOneTimePreKey(keyId: i, publicKey: 'a' * 44),
+        ]);
+    expect(await c.register(buendel), 100);
   });
 
   group('Mit echtem Relay und einem Loch dazwischen', () {
