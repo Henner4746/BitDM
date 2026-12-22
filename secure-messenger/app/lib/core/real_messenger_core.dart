@@ -4082,7 +4082,13 @@ class RealMessengerCore implements MessengerCore {
       throw MessageTooLargeException(bytes, kMaxTextBytes);
     }
     final geplant = um != null && um.isAfter(DateTime.now());
-    final frist = _fristFuer(contactId);
+    // EIN GEHEIMER TEXT LOESCHT SICH NIE VON SELBST. Das ist ein Teil der
+    // zwoelf Woerter, und der Freund soll ihn genau dafuer aufheben. Bis
+    // Dezember 2026 ging er mit der Frist des Chats hinaus: bei "24 Stunden"
+    // war er am naechsten Tag beim Freund weg, ohne dass es jemand merkte.
+    // HIER und nicht beim Empfaenger: die Frist setzt der Absender, und ohne
+    // sie behaelt auch eine aeltere Fassung dort den Text.
+    final frist = geheim ? null : _fristFuer(contactId);
 
     final nachricht = Message(
       id: _neueId(),
@@ -4576,6 +4582,18 @@ class RealMessengerCore implements MessengerCore {
   Future<Map<String, int>> ungelesenJeChat() async {
     if (_chats == null) throw const NotInitializedException();
     return _chats!.ungelesenJeChat();
+  }
+
+  @override
+  Future<bool> markiereUngelesen(String contactId) async {
+    _fordereChat(contactId);
+    return _chats!.merkeUngelesen(contactId);
+  }
+
+  @override
+  Future<Map<String, ChatVorschau>> vorschauen() async {
+    if (_chats == null) throw const NotInitializedException();
+    return _chats!.vorschauen();
   }
 
   @override

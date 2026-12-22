@@ -47,6 +47,11 @@ extension _Chatliste on _HomeState {
                 () => st.setzeOrdnung(id, archiviert: !k.archiviert)),
             eintrag(k.stumm ? t('unmute') : t('mute'),
                 () => st.setzeOrdnung(id, stumm: !k.stumm)),
+            // NICHT AM OFFENEN CHAT: den sieht man gerade an.
+            if (st.ungelesenIn(id) > 0)
+              eintrag(t('n_liste.alsGelesen'), () => unawaited(st.markiereGelesen(id)))
+            else if (st.offeneUnterhaltung != id && st.vorschauen[id]?.nachricht != null && !st.istNotizen(id))
+              eintrag(t('n_liste.alsUngelesen'), () => unawaited(_alsUngelesen(id))),
             eintrag(t('export.menu'), () => unawaited(chatExportieren(id))),
             // Nur an einem Gegenueber: die Notizen hat man mit sich selbst,
             // und eine Gruppe hat keine einzelne ID.
@@ -61,6 +66,10 @@ extension _Chatliste on _HomeState {
         );
       },
     );
+  }
+
+  Future<void> _alsUngelesen(String id) async {
+    if (!await st.markiereUngelesen(id)) _hinweis(t('n_liste.nichtsZuLesen'));
   }
 
   /// "Chat exportieren": erst der deutliche Hinweis, dann Text oder Webseite.
@@ -258,76 +267,42 @@ extension _Chatliste on _HomeState {
     );
   }
 
-  List<Contact> get sichtbareKontakte {
-    final hier = st.aktiveKontakte.where((c) => c.archiviert == _zeigeArchiv);
-    return [...hier.where((c) => c.angeheftet), ...hier.where((c) => !c.angeheftet)];
+  /// Alle Unterhaltungen, die [zeigen] will, in der Reihenfolge der Liste:
+  /// Kontakte, Gruppen und Notizen gemischt, die mit der neuesten Nachricht
+  /// oben ([ordneChats]).
+  ///
+  /// Bis Dezember 2026 standen erst alle Gruppen, dann alle Kontakte, jeweils
+  /// nach dem Tag des Hinzufuegens. Bei zwanzig Chats musste man suchen, wo
+  /// etwas Neues war.
+  List<String> _chatFolge(bool Function(String id, bool gruppe, bool archiviert) zeigen) =>
+      ordneChats([
+        for (final k in st.aktiveKontakte)
+          if (zeigen(k.id, false, k.archiviert))
+            (id: k.id, angeheftet: k.angeheftet, seit: k.addedAt),
+        for (final g in st.gruppen)
+          if (zeigen(g.id, true, g.archiviert))
+            // Wann sie angelegt wurde, steht nur in der Vorschau.
+            (id: g.id, angeheftet: g.angeheftet, seit: DateTime.utc(1970)),
+      ], st.vorschauen);
+
+  /// Die Zeile einer Unterhaltung.
+  ///
+  /// ERST GEBAUT, WENN SIE ZU SEHEN IST (der [Builder]): bei dreihundert Chats
+  /// entstuenden sonst bei jedem Tastendruck in der Suche und bei jeder neuen
+  /// Nachricht dreihundert Zeilen samt gezeichneter Bilder. Der Schluessel
+  /// haelt eine Zeile bei ihrer Unterhaltung, wenn sie nach oben rueckt.
+  Widget _chatZeile(String id) => Builder(
+      key: ValueKey('chat-$id'),
+      builder: (_) {
+        final g = st.gruppeZu(id);
+        return g == null ? contactRow(id) : gruppenZeile(g);
+      });
+
+  /// Die Zeit rechts in der Zeile, leer ohne Nachricht.
+  String _zeilenZeit(String id) {
+    final zeit = st.vorschauen[id]?.zeit;
+    return zeit == null ? '' : listenZeit(zeit, jetzt: DateTime.now(), t: t);
   }
-
-  /// Suchfeld und Treffer. Ohne Suchtext steht hier nur das Feld.
-  Widget suchFeld() => Container(
-        margin: const EdgeInsets.fromLTRB(17, 8, 17, 4),
-        decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-        child: TextField(
-          controller: suchCtl,
-          enableIMEPersonalizedLearning: false,
-          onChanged: st.suche,
-          style: mono(size: 13, color: p.ink),
-          cursorColor: p.accent,
-          decoration: InputDecoration.collapsed(
-              hintText: t('search'), hintStyle: mono(size: 13, color: p.dim)),
-        ),
-      );
-
-  /// Nachrichten als Trefferzeilen — fuer die Suche und fuer die Sterne.
-  Widget suchTreffer({List<Message>? liste, String? leer}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if ((liste ?? st.suchTreffer).isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
-            child: Text(leer ?? t('noResults'), style: mono(size: 12, color: p.dim, height: 1.5)),
-          ),
-        for (final m in liste ?? st.suchTreffer)
-          InkWell(
-            onTap: () {
-              suchCtl.clear();
-              st.suche('');
-              oeffneChat(m.chatId);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-              child: Row(children: [
-                // WIE IN DER CHATLISTE: eine Gruppe mit Namen und Mitgliederzahl,
-                // die Notizen als Notizen. Vorher stand hier fuer jede
-                // Unterhaltung die rohe Kennung, bei Gruppen also "G-XL…" statt
-                // des Namens — und der Text roh, mit Sternchen und dem Spoiler
-                // im Klartext (Emulatorlauf 25.09.2026).
-                if (st.gruppeZu(m.chatId) case final g?)
-                  Container(
-                    width: 32, height: 32, alignment: Alignment.center,
-                    decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
-                    child: Text('${g.mitglieder.length}', style: doto(size: 13, weight: FontWeight.w600, color: p.tintInk)),
-                  )
-                else
-                  Identicon(m.chatId, 32, avp, 8),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(
-                        st.gruppeZu(m.chatId)?.name ??
-                            (st.istNotizen(m.chatId) ? t('notes') : kontaktEinzeilig(m.chatId)),
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: doto(size: 13, weight: FontWeight.w600, color: p.ink, spacing: 0.8)),
-                    const SizedBox(height: 2),
-                    Text(auszug(m), maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: mono(size: 12, color: p.muted)),
-                  ]),
-                ),
-                const SizedBox(width: 8),
-                Text(zeitVon(m.timestamp), style: mono(size: 10.5, color: p.dim)),
-              ]),
-            ),
-          ),
-      ]);
 
   Future<void> acceptReq(String id) async {
     await Benachrichtigungen.instanz.frageErlaubnis();
@@ -339,6 +314,8 @@ extension _Chatliste on _HomeState {
   }
 
   Future<void> oeffneChat(String id) async {
+    // Wer aus der Suche heraus oeffnet, will danach wieder seine Liste sehen.
+    _sucheLeeren();
     setState(() { screen = 'chat'; chat = id; sheet = false; });
     await st.unterhaltungOeffnen(id);
   }
@@ -472,6 +449,12 @@ extension _Chatliste on _HomeState {
   }
 
   Widget chatsScreen() {
+    final chats = _chatFolge(
+        (id, gruppe, archiviert) => archiviert == _zeigeArchiv && _passt(id, gruppe));
+    bool oben(String id) =>
+        st.gruppeZu(id)?.angeheftet ??
+        st.kontakte.any((k) => k.id == id && k.angeheftet);
+    final angeheftet = chats.takeWhile(oben).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(22, 11, 22, 8),
@@ -546,14 +529,12 @@ extension _Chatliste on _HomeState {
           child: webHinweis(t('webVolatile')),
         ),
       suchFeld(),
-      if (st.suchText.trim().isEmpty && !_zeigeArchiv) filterLeiste(),
+      if (!_sucht && !_zeigeArchiv) filterLeiste(),
       Expanded(
-        child: st.suchText.trim().isNotEmpty
-            ? ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: [suchTreffer()])
+        child: _sucht
+            ? suchErgebnis()
             : _wirksamerFilter == 'stern'
-            ? ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: [
-                suchTreffer(liste: st.sterne, leer: t('starEmpty')),
-              ])
+            ? sternListe()
             : ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: [
           // IN DER LISTE und nicht darueber: der Text ist lang, und bei grosser
           // Schrift auf einem kleinen Bildschirm liesse er der Liste keinen
@@ -580,15 +561,13 @@ extension _Chatliste on _HomeState {
           // Liste und musste annehmen, es habe nicht funktioniert.
           for (final k in st.eigeneAnfragen) wartendeAnfrage(k),
           ],
-          // ANGEHEFTET HEISST GANZ OBEN — ueber beide Arten hinweg. Vorher
-          // standen erst alle Gruppen, dann alle Kontakte, und ein angehefteter
-          // Kontakt blieb unter jeder Gruppe (Emulatorlauf 25.09.2026).
+          // ANGEHEFTET HEISST GANZ OBEN — ueber beide Arten hinweg, und auch
+          // ueber den Verteilerlisten. Die haben keine letzte Nachricht (sie
+          // geht in die einzelnen Chats) und stehen deshalb fest dazwischen.
+          for (final id in angeheftet) _chatZeile(id),
           if (!_zeigeArchiv && _wirksamerFilter == 'alle')
             for (final v in st.verteiler) verteilerZeile(v),
-          for (final g in sichtbareGruppen.where((g) => g.angeheftet && _passt(g.id, true))) gruppenZeile(g),
-          for (final k in sichtbareKontakte.where((k) => k.angeheftet && _passt(k.id, false))) contactRow(k.id),
-          for (final g in sichtbareGruppen.where((g) => !g.angeheftet && _passt(g.id, true))) gruppenZeile(g),
-          for (final k in sichtbareKontakte.where((k) => !k.angeheftet && _passt(k.id, false))) contactRow(k.id),
+          for (final id in chats.skip(angeheftet.length)) _chatZeile(id),
           if (!_zeigeArchiv && !st.kontakte.any((k) => st.istNotizen(k.id)) && st.meineAdresse.isNotEmpty)
             InkWell(
               onTap: () async {
@@ -625,9 +604,22 @@ extension _Chatliste on _HomeState {
               onTap: () => setState(() => _zeigeArchiv = true),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(22, 12, 22, 8),
-                child: Text(
-                    '${t('archived').toUpperCase()} (${st.aktiveKontakte.where((c) => c.archiviert).length + st.gruppen.where((g) => g.archiviert).length})',
-                    style: mono(size: 11, color: p.muted, spacing: 1.2)),
+                child: Row(children: [
+                  Flexible(
+                    child: Text(
+                        '${t('archived').toUpperCase()} (${st.aktiveKontakte.where((c) => c.archiviert).length + st.gruppen.where((g) => g.archiviert).length})',
+                        style: mono(size: 11, color: p.muted, spacing: 1.2)),
+                  ),
+                  // SONST MERKT ES NIEMAND: Eine Nachricht in einem
+                  // archivierten Chat war von der Liste aus nicht zu sehen.
+                  if (_ungelesenImArchiv > 0) ...[
+                    const SizedBox(width: 10),
+                    Semantics(
+                      label: _ungelesenAnsage(_ungelesenImArchiv),
+                      child: ExcludeSemantics(child: ungelesenMarke(_ungelesenImArchiv)),
+                    ),
+                  ],
+                ]),
               ),
             ),
           if (contacts.isEmpty && st.offeneAnfragen.isEmpty && st.eigeneAnfragen.isEmpty)
@@ -766,8 +758,7 @@ extension _Chatliste on _HomeState {
       );
 
   Widget contactRow(String id) {
-    final list = st.verlaufVon(id);
-    final letzte = list.isEmpty ? null : list.last;
+    final letzte = st.vorschauen[id]?.nachricht;
     // Leere Notizen sind kein "neuer Kontakt" — das stand dort bis 25.09.2026.
     final last = letzte == null
         ? (st.istNotizen(id) ? t('notesEmpty') : t('newContact'))
@@ -777,7 +768,7 @@ extension _Chatliste on _HomeState {
       if (k?.angeheftet ?? false) t('pinnedTag'),
       if (k?.stumm ?? false) t('mutedTag'),
     ];
-    final time = letzte == null ? '' : zeitVon(letzte.timestamp);
+    final time = _zeilenZeit(id);
     // Ungelesen: die letzte Nachricht kam von der Gegenstelle und diese
     // Unterhaltung ist gerade nicht offen.
     // DIE ECHTE ZAHL statt "die letzte Nachricht ist fremd": die alte Regel
@@ -852,6 +843,14 @@ extension _Chatliste on _HomeState {
   /// koennte die sichtbare Zeile und die Ansage auseinanderlaufen lassen.
   String _ansageName(String id) =>
       st.istNotizen(id) ? t('notes') : kontaktTitel(id);
+
+  /// Alles Ungelesene in archivierten Chats zusammen.
+  int get _ungelesenImArchiv => [
+        for (final k in st.aktiveKontakte)
+          if (k.archiviert) st.ungelesenIn(k.id),
+        for (final g in st.gruppen)
+          if (g.archiviert) st.ungelesenIn(g.id),
+      ].fold(0, (summe, n) => summe + n);
 
   /// "3 ungelesene Nachrichten" — die echte Zahl, auch wo die Pille "99+"
   /// zeigt. Leer, wenn nichts ungelesen ist.

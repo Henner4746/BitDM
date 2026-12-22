@@ -13,6 +13,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'chat_vorschau.dart';
 import 'gruppen_hinweise.dart';
 import 'models.dart';
 import 'zahlung/zahlungsanfrage.dart';
@@ -21,6 +22,7 @@ import 'zahlung/zahlungsbeleg.dart';
 export 'models.dart';
 export 'errors.dart';
 export 'gruppen_hinweise.dart';
+export 'chat_vorschau.dart' show ChatVorschau;
 export 'zahlung/zahlungsanfrage.dart'
     show Zahlungsanfrage, Waehrung, ZahlungsFehler, ZahlungsPruefung, LightningRechnung;
 export 'zahlung/zahlungsbeleg.dart' show Zahlungsbeleg;
@@ -208,7 +210,8 @@ abstract class MessengerCore {
   ///
   /// [geheim]: der Text verschwindet nach der Zustellung aus dem eigenen
   /// Verlauf und geht nicht an die eigenen Zweitgeraete (Teile der zwoelf
-  /// Woerter fuer Vertrauenskontakte).
+  /// Woerter fuer Vertrauenskontakte). Sie geht immer OHNE Selbstloesch-Frist
+  /// hinaus, auch wenn der Chat eine hat: der Freund soll sie aufheben.
   ///
   /// [weitergeleitet]: der Text stammt aus einer anderen Unterhaltung. Es
   /// reist nur der Vermerk (Payload.weitergeleitet), nie der alte Absender.
@@ -517,6 +520,15 @@ abstract class MessengerCore {
   /// Wie viele fremde Nachrichten je Unterhaltung ungelesen sind — nur
   /// Unterhaltungen mit mindestens einer. Zaehlt ab dem letzten [markRead].
   Future<Map<String, int>> ungelesenJeChat();
+
+  /// Stellt die neueste fremde Nachricht in [contactId] wieder auf ungelesen.
+  /// Nur auf diesem Geraet, die Gegenstelle erfaehrt nichts. false, wenn dort
+  /// noch niemand sonst geschrieben hat.
+  Future<bool> markiereUngelesen(String contactId);
+
+  /// Je Kontakt und Gruppe die neueste Nachricht und wann dort zuletzt etwas
+  /// war — fuer die Zeilen und die Reihenfolge der Chatliste.
+  Future<Map<String, ChatVorschau>> vorschauen();
 
   // ------------------------------------------------------------ settings
   /// The settings the core enforces. Persisted in the encrypted database.

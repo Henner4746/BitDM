@@ -19,10 +19,12 @@ import 'dart:typed_data';
 
 import 'package:sqlite3/common.dart';
 
+import '../chat_vorschau.dart';
 import '../fern_codewort.dart';
 import '../gruppen_hinweise.dart';
 import '../models.dart';
 import '../spitzname.dart';
+import '../suchwort.dart';
 import '../zahlung/zahlungsanfrage.dart';
 import '../zahlung/zahlungsbeleg.dart';
 import 'encrypted_database.dart';
@@ -1202,6 +1204,61 @@ class ChatRepository {
           r['c'] as String: r['n'] as int,
       };
 
+  /// "Als ungelesen markieren": die neueste fremde Nachricht zaehlt wieder.
+  ///
+  /// DERSELBE ZAEHLER WIE SONST, nur zurueckgestellt — kein eigenes Zeichen,
+  /// das eine zweite Wahrheit neben [ungelesenJeChat] waere. Das naechste
+  /// Oeffnen ([merkeGelesen]) raeumt ihn weg. Rueckgabe: false, wenn es keine
+  /// fremde Nachricht gibt; dann bleibt alles, wie es ist.
+  bool merkeUngelesen(String chatId) {
+    var ging = false;
+    db.transaction((raw) {
+      final r = raw.select(
+          'SELECT MAX(seq) s FROM messages '
+          'WHERE chat_id = ? AND is_mine = 0 AND widerrufen = 0',
+          [chatId]);
+      final seq = r.first['s'] as int?;
+      if (seq == null) return;
+      // MIN, UND KEINE NEUE ZEILE: sind schon mehr ungelesen, bleibt die
+      // groessere Zahl stehen — und wo noch nie gelesen wurde (keine Zeile),
+      // zaehlt ohnehin alles.
+      raw.execute(
+          'UPDATE gelesen SET bis_seq = MIN(bis_seq, ?) WHERE chat_id = ?',
+          [seq - 1, chatId]);
+      ging = true;
+    });
+    return ging;
+  }
+
+  /// Je Unterhaltung die neueste Nachricht und wann dort zuletzt etwas war —
+  /// fuer die Zeilen und die Reihenfolge der Chatliste ([ordneChats]).
+  ///
+  /// EINE ABFRAGE FUER ALLE. Bis Dezember 2026 fragte der Start je Chat
+  /// einzeln; bei 300 Chats waren das 300 Abfragen, und so etwas laesst sich
+  /// nicht nach jeder neuen Nachricht wiederholen. Die Unterabfrage springt
+  /// ueber den Index (chat_id, seq) direkt ans Ende jedes Chats, die Laenge
+  /// des Verlaufs spielt keine Rolle.
+  ///
+  /// GEPLANTE NACHRICHTEN ZAEHLEN ERST, WENN SIE DRAN SIND: ihre Zeit liegt in
+  /// der Zukunft, und der Chat stuende bis dahin ganz oben.
+  Map<String, ChatVorschau> vorschauen() => {
+        for (final r in db.raw.select(
+            'SELECT c.chat AS v_chat, c.seit AS v_seit, '
+            '  COALESCE(m.received_at, m.sent_at) AS v_aktiv, m.* '
+            'FROM (SELECT address AS chat, added_at AS seit FROM contacts '
+            '      UNION ALL SELECT id, angelegt FROM gruppen) c '
+            'LEFT JOIN messages m ON m.seq = ('
+            '  SELECT n.seq FROM messages n WHERE n.chat_id = c.chat '
+            '    AND (n.faellig IS NULL OR n.faellig <= ?) '
+            '  ORDER BY n.seq DESC LIMIT 1)',
+            [DateTime.now().toUtc().millisecondsSinceEpoch]))
+          r['v_chat'] as String: ChatVorschau(
+              nachricht: r['id'] == null ? null : _zuNachricht(r),
+              aktiv: DateTime.fromMillisecondsSinceEpoch(
+                  (r['v_aktiv'] ?? r['v_seit']) as int,
+                  isUtc: true)),
+      };
+
   /// Setzt oder nimmt den Stern einer Nachricht. false = keine solche.
   bool setzeStern(String chatId, String messageId, bool an) {
     var ging = false;
@@ -1256,24 +1313,38 @@ class ChatRepository {
   /// ebenso verschluesselt darin — aber fuer ein Telefon voller Chats reicht
   /// das Durchgehen, und es gibt keine zweite Kopie der Texte.
   ///
-  /// `lower()` von SQLite kennt nur ASCII. Deshalb wird in Dart verglichen,
-  /// nachdem SQLite grob vorsortiert hat: "Übung" soll auch "übung" finden.
+  /// `lower()` von SQLite kennt nur ASCII. Deshalb wird in Dart verglichen:
+  /// "Übung" soll auch "übung" und "uebung" finden ([Suchwort]).
+  ///
+  /// ERST NUR DIE TEXTE, DANN DIE TREFFER GANZ. Die Suche laeuft bei jedem
+  /// getippten Buchstaben ueber alle Nachrichten; mit allen Spalten jeder
+  /// Zeile stockte das Tippen auf einem Telefon mit langem Verlauf.
   List<Message> suche(String nadel, {String? chatId, int limit = 100}) {
-    final n = nadel.trim().toLowerCase();
-    if (n.isEmpty) return const [];
-    final zeilen = db.raw.select(
-        'SELECT * FROM messages WHERE kind = ? AND widerrufen = 0 '
+    final wort = Suchwort(nadel);
+    if (wort.leer) return const [];
+    final gefunden = <int>[];
+    final abfrage = db.raw.prepare(
+        'SELECT seq, body FROM messages WHERE kind = ? AND widerrufen = 0 '
         '${chatId == null ? '' : 'AND chat_id = ? '}'
-        'ORDER BY sent_at DESC',
-        [MessageKind.text.index, ?chatId]);
-    final treffer = <Message>[];
-    for (final r in zeilen) {
-      if ((r['body'] as String).toLowerCase().contains(n)) {
-        treffer.add(_zuNachricht(r));
-        if (treffer.length >= limit) break;
+        'ORDER BY sent_at DESC, seq DESC');
+    try {
+      final zeilen = abfrage.selectCursor([MessageKind.text.index, ?chatId]);
+      while (gefunden.length < limit && zeilen.moveNext()) {
+        final r = zeilen.current;
+        if (wort.stecktIn(r['body'] as String)) gefunden.add(r['seq'] as int);
       }
+    } finally {
+      abfrage.close();
     }
-    return treffer;
+    if (gefunden.isEmpty) return const [];
+    return db.raw
+        .select(
+            'SELECT * FROM messages '
+            'WHERE seq IN (${List.filled(gefunden.length, '?').join(',')}) '
+            'ORDER BY sent_at DESC, seq DESC',
+            gefunden)
+        .map(_zuNachricht)
+        .toList();
   }
 
   /// Wie [loescheNachricht], aber fuer JEDEN Absender dieser Kennung in

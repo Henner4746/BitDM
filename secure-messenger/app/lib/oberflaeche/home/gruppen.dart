@@ -5,18 +5,10 @@
 part of '../home.dart';
 
 extension _Gruppen on _HomeState {
-  /// Die Unterhaltungen, die die Liste gerade zeigt: angeheftete zuerst, und
-  /// entweder das Archiv oder alles andere.
-  List<Gruppe> get sichtbareGruppen {
-    final hier = st.gruppen.where((g) => g.archiviert == _zeigeArchiv);
-    return [...hier.where((g) => g.angeheftet), ...hier.where((g) => !g.angeheftet)];
-  }
-
   Widget gruppenZeile(Gruppe g) {
-    final list = st.verlaufVon(g.id);
-    final letzte = list.isEmpty ? null : list.last;
+    final letzte = st.vorschauen[g.id]?.nachricht;
     final marken = [if (g.angeheftet) t('pinnedTag'), if (g.stumm) t('mutedTag')];
-    final zeit = letzte == null ? '' : zeitVon(letzte.timestamp);
+    final zeit = _zeilenZeit(g.id);
     final unterzeile = letzte == null ? (g.aktiv ? t('groupNew') : t('groupLeft')) : auszug(letzte);
     // Wie eine Kontaktzeile (contactRow): ein Satz fuer die Vorlesefunktion,
     // mit der Zahl des Ungelesenen. Das InkWell darunter bringt das Antippen
@@ -112,7 +104,7 @@ extension _Gruppen on _HomeState {
           Text(t('listExplain'), style: mono(size: 11, color: p.dim, height: 1.5)),
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final m in v.mitglieder) marke(shortId(adresseFormatiert(m))),
+            for (final m in v.mitglieder) marke(kontaktTitel(m)),
           ]),
           const SizedBox(height: 12),
           Container(

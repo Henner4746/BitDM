@@ -1641,6 +1641,8 @@ class AppState extends ChangeNotifier {
   /// Sperren und beim Loeschen.
   void _vergissAngezeigtes() {
     sterne = const [];
+    // Je Chat die neueste Nachricht im Klartext.
+    vorschauen = {};
     anhaenge.clear();
     // Wer wann dazukam und ging — aus der Datenbank wie die Verlaeufe.
     gruppenHinweise.clear();
@@ -1757,6 +1759,7 @@ class AppState extends ChangeNotifier {
         // Neue Liste statt `.add` — siehe [senden]: die Liste kann vom Kern
         // stammen und unveraenderlich sein.
         verlaeufe[m.chatId] = [...?verlaeufe[m.chatId], m];
+        _merkeVorschau(m);
         // Fuer den Entschluesselungs-Effekt: diese Nachricht hat noch niemand
         // gesehen. Gedeckelt, damit ein langer Offline-Nachschub die Menge
         // nicht endlos wachsen laesst.
@@ -1809,6 +1812,10 @@ class AppState extends ChangeNotifier {
       // paar Dutzend Zeilen; drei Sonderwege fuer drei Arten Aenderung waeren
       // drei Stellen, an denen die Anzeige vom Speicher abweichen kann.
       ..add(core.verlaufGeaendert.listen((chat) => unawaited(_ladeNeu(chat))))
+      // Und die Zeile der Chatliste: auch in einer nie geoeffneten
+      // Unterhaltung kann die neueste Nachricht bearbeitet oder geloescht
+      // worden sein.
+      ..add(core.verlaufGeaendert.listen((_) => unawaited(_ladeVorschauen())))
       ..add(core.tippen.listen(_nimmTippen))
       ..add(core.gruppenGeaendert.listen((_) => unawaited(_ladeGruppenNeu())))
       // Jede Aenderung einer Gruppe kann eine graue Zeile bringen: wer
@@ -1870,6 +1877,12 @@ class AppState extends ChangeNotifier {
   DateTime? _letzterBalken;
 
   void _uebernehmeStatus(MessageStatusUpdate u) {
+    // EINE GEPLANTE NACHRICHT GEHT JETZT HINAUS: erst damit zaehlt sie fuer
+    // die Chatliste (MessengerCore.vorschauen).
+    if (u.status == MessageStatus.sent &&
+        vorschauen[u.chatId]?.nachricht?.id != u.messageId) {
+      unawaited(_ladeVorschauen());
+    }
     final liste = verlaeufe[u.chatId];
     final i = liste?.indexWhere((m) => m.id == u.messageId) ?? -1;
     if (i < 0) {
@@ -2211,6 +2224,7 @@ class AppState extends ChangeNotifier {
         ? m
         : m.copyWith(status: frueh);
     verlaeufe[chatId] = [...?verlaeufe[chatId], mit];
+    _merkeVorschau(mit);
     _planeVerfall();
     // WER SCHREIBT, HAT ANGEFANGEN, und fragt nicht mehr nach der Sicherung.
     // Eine Karte, die nur Wegtippen kennt, stuende sonst ewig da.
@@ -2230,9 +2244,11 @@ class AppState extends ChangeNotifier {
     final lauf = ++_kontakteLauf;
     final k = await core.getContacts();
     final g = await core.getGruppen();
+    final v = await _holeVorschauen();
     if (lauf != _kontakteLauf) return;
     kontakte = k;
     gruppen = g;
+    if (v != null) vorschauen = v;
     notifyListeners();
   }
 
@@ -2272,6 +2288,8 @@ class AppState extends ChangeNotifier {
   Future<void> _ladeGruppenNeu() async {
     gruppen = await core.getGruppen();
     ausgetretene = await core.getAusgetretene();
+    // Auch die Zeile dazu: eine eben angelegte Gruppe steht oben.
+    vorschauen = await _holeVorschauen() ?? vorschauen;
     notifyListeners();
   }
 
@@ -2545,26 +2563,71 @@ class AppState extends ChangeNotifier {
 
   // ══════════════════════════════════════════════════════════════ Nachrichten
 
-  List<Message> verlaufVon(String id) => verlaeufe[id] ?? const [];
+  /// Der geladene Verlauf — oder, solange die Unterhaltung nie offen war, ihre
+  /// neueste Nachricht aus der Chatliste.
+  List<Message> verlaufVon(String id) =>
+      verlaeufe[id] ?? [?vorschauen[id]?.nachricht];
 
-  /// Die letzte Nachricht jeder Unterhaltung, fuer die Zeilen der Chatliste.
+  /// Die Zeilen der Chatliste: je Unterhaltung die neueste Nachricht und wann
+  /// dort zuletzt etwas war (core/chat_vorschau.dart). Danach ist sortiert.
   ///
   /// NUR EINE je Unterhaltung, nicht der Verlauf: den holt erst das Oeffnen
   /// ([unterhaltungOeffnen]). Und KEIN `markRead` — eine Vorschau ist kein
   /// Lesen, und eine Lesebestaetigung beim App-Start waere gelogen.
+  ///
+  /// Kommt immer frisch aus dem Speicher; [_merkeVorschau] setzt nur vorweg,
+  /// was gerade ankam, damit die Zeile nicht einen Augenblick nachhinkt.
+  Map<String, ChatVorschau> vorschauen = {};
+
+  /// Laeufe von [_ladeVorschauen] — wie [_kontakteLauf].
+  int _vorschauLauf = 0;
+
   Future<void> _ladeVorschauen() async {
-    for (final id in [
-      ...aktiveKontakte.map((k) => k.id),
-      ...gruppen.map((g) => g.id),
-    ]) {
-      if (verlaeufe.containsKey(id)) continue;
-      try {
-        final letzte = await core.getMessages(id, limit: 1);
-        if (letzte.isNotEmpty) verlaeufe[id] = letzte;
-      } on MessengerException {
-        // Eine Zeile ohne Vorschau ist kein Grund, den Start abzubrechen.
-      }
+    final lauf = ++_vorschauLauf;
+    final v = await _holeVorschauen();
+    if (v == null || lauf != _vorschauLauf) return;
+    vorschauen = v;
+    notifyListeners();
+  }
+
+  /// Null, wenn gerade nichts zu lesen ist: gesperrt oder schon geloescht.
+  /// Eine Liste ohne Vorschau ist kein Grund, den Start abzubrechen.
+  Future<Map<String, ChatVorschau>?> _holeVorschauen() async {
+    try {
+      final v = await core.vorschauen();
+      return gesperrt ? null : v;
+    } on MessengerException {
+      return null;
     }
+  }
+
+  void _merkeVorschau(Message m) {
+    if (m.geplantFuer?.isAfter(DateTime.now()) ?? false) return;
+    vorschauen[m.chatId] = ChatVorschau(nachricht: m, aktiv: DateTime.now().toUtc());
+  }
+
+  /// Ein Tipp auf eine gefundene Nachricht: oeffnet die Unterhaltung, in der
+  /// sie steht.
+  ///
+  /// Der Sprung zur Stelle selbst gehoert in den Verlauf (Paket "verlauf");
+  /// hier steht nur der gemeinsame Einstieg.
+  Future<void> oeffneChatBeiNachricht(String chatId, String nachrichtId) =>
+      unterhaltungOeffnen(chatId);
+
+  /// "Als gelesen markieren", ohne den Chat zu oeffnen. Dieselbe
+  /// Lesebestaetigung wie beim Oeffnen — sie haengt an derselben Einstellung.
+  Future<void> markiereGelesen(String id) async {
+    ungelesen.remove(id);
+    notifyListeners();
+    await core.markRead(id);
+  }
+
+  /// "Als ungelesen markieren": die neueste fremde Nachricht zaehlt wieder.
+  /// false, wenn dort noch niemand sonst geschrieben hat.
+  Future<bool> markiereUngelesen(String id) async {
+    final ging = await core.markiereUngelesen(id);
+    await _ladeUngelesen();
+    return ging;
   }
 
   Future<void> unterhaltungOeffnen(String id) async {
@@ -3348,10 +3411,13 @@ class AppState extends ChangeNotifier {
 
   Future<void> suche(String text) async {
     suchText = text;
-    suchTreffer = text.trim().isEmpty ? const [] : await core.suche(text);
+    final treffer =
+        text.trim().isEmpty ? const <Message>[] : await core.suche(text);
     // Eine langsamere, aeltere Suche darf die Treffer einer neueren nicht
-    // ueberschreiben, wenn jemand schnell weitertippt.
+    // ueberschreiben, wenn jemand schnell weitertippt. Bis Dezember 2026
+    // stand die Zuweisung VOR dieser Zeile, und genau das geschah.
     if (suchText != text) return;
+    suchTreffer = treffer;
     notifyListeners();
   }
 
@@ -4234,6 +4300,8 @@ class AppState extends ChangeNotifier {
     for (final id in verlaeufe.keys.toList()) {
       verlaeufe[id] = await core.getMessages(id);
     }
+    // Auch die Zeilen der Chatliste: dort stand die Nachricht sonst weiter.
+    await _ladeVorschauen();
     // UND ALLES, WAS DIE VERSCHWUNDENEN NOCH ZEIGEN KOENNTE: der Zaehler, die
     // Sterne (Klartext!) und die Suchtreffer. Vorher standen verschwundene
     // Nachrichten in der Suche und unter ★ weiter da.

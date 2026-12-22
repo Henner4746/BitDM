@@ -7,7 +7,8 @@ part of '../home.dart';
 const _befehle = ['timer', 'verify', 'poll', 'theme', 'shrug', 'wipe'];
 
 extension _Befehle on _HomeState {
-  /// Vorschlaege fuer "@" in einer Gruppe: die Mitglieder ausser mir.
+  /// Vorschlaege fuer "@" in einer Gruppe: die Mitglieder ausser mir, nach
+  /// Kurz-ID oder nach dem Namen, den man ihnen gegeben hat.
   List<String> _passendeErwaehnungen() {
     final g = st.gruppeZu(chat ?? '');
     final text = draftCtl.text;
@@ -17,8 +18,9 @@ extension _Befehle on _HomeState {
     if (teil.contains(' ') || teil.contains('\n')) return const [];
     return g.mitglieder
         .where((m) => m != st.meineAdresse)
-        .map(AppState.erwaehnungVon)
-        .where((e) => e.substring(1).startsWith(teil))
+        .where((m) =>
+            AppState.erwaehnungVon(m).substring(1).startsWith(teil) ||
+            Suchwort(teil).stecktIn(st.spitznameVon(m) ?? ''))
         .toList();
   }
 
@@ -32,7 +34,7 @@ extension _Befehle on _HomeState {
       decoration: BoxDecoration(
           color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
       child: Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final e in passend)
+        for (final (e, name) in passend.map((m) => (AppState.erwaehnungVon(m), st.spitznameVon(m))))
           GestureDetector(
             key: ValueKey('erwaehne-$e'),
             onTap: () {
@@ -45,7 +47,10 @@ extension _Befehle on _HomeState {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(99), border: Border.all(color: p.tintLine)),
-              child: Text(e, style: mono(size: 11, weight: FontWeight.w600, color: p.accLight)),
+              // DER NAME NUR HIER, NICHT IM TEXT: er ist privat, und in die
+              // Nachricht kommt weiter die Kurz-ID (spitzname.dart).
+              child: Text(name == null ? e : '$name · ${e.substring(1)}',
+                  style: mono(size: 11, weight: FontWeight.w600, color: p.accLight)),
             ),
           ),
       ]),
@@ -165,7 +170,7 @@ extension _Befehle on _HomeState {
           context: context,
           builder: (ctx) => AlertDialog(
             title: Text(t('wipeAskTitle')),
-            content: Text(t('wipeAskText').replaceFirst('{id}', shortId(adresseFormatiert(cid))),
+            content: Text(t('wipeAskText').replaceFirst('{id}', kontaktEinzeilig(cid)),
                 style: mono(size: 12, color: p.muted, height: 1.5)),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),

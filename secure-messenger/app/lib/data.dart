@@ -368,7 +368,7 @@ const Map<String, Map<String, String>> strings = {
     'panicPwBody': 'If you are ever forced to unlock, type this word or sentence at the lock screen instead of your real password. BitDM then silently deletes this identity, all contacts and all messages, and looks freshly installed.\n\nAt least 4 characters; spaces inside are fine. Every character counts exactly as you type it here, including upper and lower case. It cannot be your real password.',
     'panicPwSame': 'That is your real password. Choose a different word.',
     'typingSetting': 'Typing indicator', 'typingSettingSub': 'Default: off. Only shown if both sides have it on.',
-    'archived': 'Archived', 'backToChats': 'Back to chats', 'search': 'Search messages', 'noResults': 'Nothing found',
+    'archived': 'Archived', 'backToChats': 'Back to chats', 'search': 'Search chats and messages', 'noResults': 'Nothing found',
 
     // ---- Anhaenge ----
     // "Holen" statt "Herunterladen": eine Datei kann drei Gigabyte gross sein,
@@ -969,7 +969,7 @@ const Map<String, Map<String, String>> strings = {
     'panicPwBody': 'Wirst du je gezwungen zu entsperren, tippst du am Sperrbildschirm dieses Wort oder diesen Satz statt deines echten Passworts ein. BitDM löscht dann still diese Identität, alle Kontakte und alle Nachrichten und sieht danach aus wie frisch installiert.\n\nMindestens 4 Zeichen, Leerzeichen innen sind erlaubt. Jedes Zeichen zählt genau so, wie du es hier eingibst, auch Groß- und Kleinschreibung. Es darf nicht dein echtes Passwort sein.',
     'panicPwSame': 'Das ist dein echtes Passwort. Wähle ein anderes Wort.',
     'typingSetting': 'Tipp-Anzeige', 'typingSettingSub': 'Standard: aus. Nur sichtbar, wenn beide Seiten sie anhaben.',
-    'archived': 'Archiv', 'backToChats': 'Zurück zu den Chats', 'search': 'Nachrichten durchsuchen', 'noResults': 'Nichts gefunden',
+    'archived': 'Archiv', 'backToChats': 'Zurück zu den Chats', 'search': 'Chats und Nachrichten suchen', 'noResults': 'Nichts gefunden',
 
     // ---- Anhaenge ----
     'attach': 'Datei anhängen', 'attachSend': 'Wird geschickt', 'attachCancel': 'Senden abbrechen', 'attachGet': 'Datei holen',

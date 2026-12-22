@@ -138,7 +138,7 @@ void main() {
     await warte(tester);
 
     final suche = find.byWidgetPredicate(
-        (w) => w is TextField && w.decoration?.hintText == 'Search messages');
+        (w) => w is TextField && w.decoration?.hintText == 'Search chats and messages');
     expect(suche, findsOneWidget);
     await tester.enterText(suche, 'geheimer Suchbegriff');
     await warte(tester);

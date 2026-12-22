@@ -14,6 +14,7 @@ import 'dart:typed_data';
 import 'anhang/anhang_versand.dart' show AnhangAbgebrochen;
 import 'fern_codewort.dart';
 import 'messenger_core.dart'; // re-exports models.dart + errors.dart
+import 'suchwort.dart';
 
 class FakeMessengerCore implements MessengerCore {
   // Demo addresses (placeholders). Real address ENCODING is Person B's call —
@@ -544,6 +545,30 @@ class FakeMessengerCore implements MessengerCore {
       };
 
   @override
+  Future<bool> markiereUngelesen(String contactId) async {
+    if (!_kennt(contactId)) throw UnknownContactException(contactId);
+    final i = _msgs[contactId]?.lastIndexWhere((m) => !m.isMine && !m.widerrufen) ?? -1;
+    if (i >= 0 && i < (_gelesenBis[contactId] ?? 0)) _gelesenBis[contactId] = i;
+    return i >= 0;
+  }
+
+  @override
+  Future<Map<String, ChatVorschau>> vorschauen() async {
+    ChatVorschau vorschau(String id, DateTime seit) {
+      final m = _msgs[id]
+          ?.where((m) => !(m.geplantFuer?.isAfter(_now) ?? false))
+          .lastOrNull;
+      return ChatVorschau(nachricht: m, aktiv: m?.timestamp ?? seit);
+    }
+
+    return {
+      for (final c in _contacts.values) c.id: vorschau(c.id, c.addedAt),
+      for (final g in _gruppen.values)
+        g.id: vorschau(g.id, _gruppeSeit[g.id] ?? _now),
+    };
+  }
+
+  @override
   Future<SafetyNumber> getSafetyNumber(String contactId) async {
     if (!_contacts.containsKey(contactId)) throw UnknownContactException(contactId);
     // Deterministic 60-digit number from both ids. NOT cryptographic — demo only.
@@ -829,13 +854,13 @@ class FakeMessengerCore implements MessengerCore {
 
   @override
   Future<List<Message>> suche(String text, {String? contactId, int limit = 100}) async {
-    final nadel = text.trim().toLowerCase();
-    if (nadel.isEmpty) return const [];
+    final wort = Suchwort(text);
+    if (wort.leer) return const [];
     final treffer = [
       for (final e in _msgs.entries)
         if (contactId == null || e.key == contactId)
           for (final m in e.value)
-            if (m.kind == MessageKind.text && !m.widerrufen && m.text.toLowerCase().contains(nadel)) m,
+            if (m.kind == MessageKind.text && !m.widerrufen && wort.stecktIn(m.text)) m,
     ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
     return treffer.take(limit).toList();
   }
@@ -869,6 +894,7 @@ class FakeMessengerCore implements MessengerCore {
   }
 
   final _gruppen = <String, Gruppe>{};
+  final _gruppeSeit = <String, DateTime>{};
   final _gruppenCtl = StreamController<String>.broadcast();
 
   @override
@@ -886,6 +912,7 @@ class FakeMessengerCore implements MessengerCore {
     final id = 'g-${'x' * 20}${_gruppen.length.toString().padLeft(2, '0')}';
     final g = Gruppe(id: id, name: name.trim(), admin: _me, mitglieder: [_me, ...mitglieder]);
     _gruppen[id] = g;
+    _gruppeSeit[id] = _now;
     _msgs[id] = [];
     _gruppenCtl.add(id);
     return g;

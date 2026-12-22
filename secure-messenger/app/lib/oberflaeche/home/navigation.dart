@@ -73,6 +73,14 @@ extension _Navigation on _HomeState {
     // dem Ausweg (home/sperre.dart) fuehrt sie zum Sperrbildschirm zurueck.
     if (st.gesperrt) return _sperrHilfe ? '#sperrhilfe' : null;
 
+    // IN DER CHATLISTE ERST DIE SUCHE, DANN DAS ARCHIV SCHLIESSEN. Bis
+    // Dezember 2026 beendete Zurueck dort die App. Am Schreibtisch steht die
+    // Liste neben dem offenen Chat; Escape im Suchfeld meint die Suche.
+    if (_sucht && (screen == 'chats' || (screen == 'chat' && _amSchreibtisch))) {
+      return '#suche';
+    }
+    if (screen == 'chats' && _zeigeArchiv) return '#archiv';
+
     return switch (screen) {
       // Unterbildschirme, zurueck zu ihrem Ausgangspunkt. Dieselben Ziele wie
       // die ‹-Knoepfe in den jeweiligen Kopfzeilen.
@@ -111,6 +119,10 @@ extension _Navigation on _HomeState {
         _probeZurListe();
       case '#sperrhilfe':
         _schliesseSperrHilfe();
+      case '#suche':
+        _sucheLeeren();
+      case '#archiv':
+        setState(() => _zeigeArchiv = false);
       case 'onboard' || 'chats' when screen == 'restore':
         _verlasseWiederherstellung();
       case 'id' when screen == 'secure':

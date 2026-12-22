@@ -411,7 +411,7 @@ extension _Wallet on _HomeState {
               _netzMarke(w.netz),
               const SizedBox(height: 10),
               if (von != null) ...[
-                Text('${t('payAskFrom')}: ${adresseFormatiert(von)}', style: mono(size: 10.5, color: p.muted, height: 1.4)),
+                Text('${t('payAskFrom')}: ${[?st.spitznameVon(von), adresseFormatiert(von)].join(' · ')}', style: mono(size: 10.5, color: p.muted, height: 1.4)),
                 const SizedBox(height: 8),
               ],
               Container(

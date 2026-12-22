@@ -223,8 +223,11 @@ extension _KontaktNeu on _HomeState {
             ),
             const SizedBox(width: 8),
           ],
-          Text(shortId(adresseFormatiert(kontakt.id)),
-              style: doto(size: 13, weight: FontWeight.w600, color: p.muted, spacing: 0.8)),
+          Flexible(
+            child: Text(kontaktEinzeilig(kontakt.id),
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: doto(size: 13, weight: FontWeight.w600, color: p.muted, spacing: 0.8)),
+          ),
         ]),
         const SizedBox(height: 6),
         // Vorgelesen, wenn er wechselt: die Zusage kommt, ohne dass jemand

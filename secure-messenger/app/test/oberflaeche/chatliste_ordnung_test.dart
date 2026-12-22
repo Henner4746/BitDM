@@ -99,6 +99,10 @@ void main() {
     await menuePunkt(tester, 'Archive');
     expect(zeile(), findsNothing, reason: 'die archivierte Zeile steht noch da');
     expect(textEgalWie('ARCHIVED (1)'), findsOneWidget);
+    // Der Demo-Kontakt hat etwas Ungelesenes geschickt. Das muss auch dann
+    // auffallen, wenn sein Chat im Archiv liegt.
+    expect(find.byKey(const ValueKey('ungelesen-zahl')), findsOneWidget,
+        reason: 'von aussen sieht man nicht, dass im Archiv etwas wartet');
 
     await tester.tap(textEgalWie('ARCHIVED (1)'));
     await warte(tester);
@@ -125,6 +129,32 @@ void main() {
     await warte(tester);
     expect(zahl, findsNothing,
         reason: 'gelesen ist gelesen — auch die Antwort, die in die offene Unterhaltung kam');
+  });
+
+  testWidgets('ALS UNGELESEN MARKIEREN, UND WIEDER ALS GELESEN', (tester) async {
+    await zurListe(tester);
+    final zahl = find.byKey(const ValueKey('ungelesen-zahl'));
+    expect(zahl, findsOneWidget);
+    await menuePunkt(tester, 'Mark as read');
+    expect(zahl, findsNothing);
+    await menuePunkt(tester, 'Mark as unread');
+    expect(find.descendant(of: zahl, matching: find.text('1')), findsOneWidget);
+
+    // Wo noch niemand geschrieben hat, sagt die App das, statt still nichts
+    // zu tun.
+    final leer = st.aktiveKontakte.firstWhere((k) => st.vorschauen[k.id]?.nachricht == null).id;
+    await tester.runAsync(() => st.senden(leer, 'Hallo?'));
+    await tester.pump();
+    await tester.longPress(find.byKey(ValueKey('chat-$leer')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(textEgalWie('Mark as unread').last);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Nobody has written to you here yet.'), findsOneWidget);
+    await warte(tester, 2400);
   });
 
   testWidgets('VERTEILERLISTE: EINE NACHRICHT GEHT EINZELN AN JEDES MITGLIED', (tester) async {
