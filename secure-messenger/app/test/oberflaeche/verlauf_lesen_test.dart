@@ -103,6 +103,44 @@ void main() {
     expect(da.toSet(), hasLength(da.length), reason: 'doppelt');
   });
 
+  testWidgets('ZWEI LESEN NEBENEINANDER: WAS SCHON DA WAR, BLEIBT DA', (tester) async {
+    await bisZumPartner(tester, st, kern);
+    kern.fuelle(200);
+    await oeffnePartner(tester);
+    final id = kern.partner!;
+    // Beim Hochscrollen kommt gerade eine Reaktion an.
+    await tester.runAsync(() => Future.wait([st.ladeAeltere(id), st.holeVerlauf(id)]));
+    expect(st.verlaufVon(id), hasLength(100),
+        reason: 'das zweite Lesen warf die aelteren wieder hinaus');
+  });
+
+  testWidgets('EIN HAKEN, DER WAEHREND DES LESENS KOMMT, GEHT NICHT VERLOREN',
+      (tester) async {
+    await bisZumPartner(tester, st, kern);
+    kern.fuelle(5);
+    kern.setzeStatus('z3', MessageStatus.sending);
+    await oeffnePartner(tester);
+    final id = kern.partner!;
+    kern.nachDemLesen = () => kern.setzeStatus('z3', MessageStatus.delivered);
+    await tester.runAsync(() => st.holeVerlauf(id));
+    expect(st.verlaufVon(id)[3].status, MessageStatus.delivered,
+        reason: 'die Uhr blieb bis zum naechsten Oeffnen stehen');
+  });
+
+  testWidgets('NACH DEM ENTSPERREN: DIE LINIE STEHT AUCH VOR MEHR ALS FUENFZIG NEUEN',
+      (tester) async {
+    await bisZumPartner(tester, st, kern);
+    kern.verlauf.addAll([for (var i = 0; i < 120; i++) kern.baue('Zeile $i', id: 'z$i')]);
+    await oeffnePartner(tester);
+    final id = kern.partner!;
+    // Der Chat war offen, als zugesperrt wurde; ungelesen sind achtzig.
+    expect(st.offeneUnterhaltung, id);
+    st.vergissVerlauf(id);
+    st.ungelesen[id] = 80;
+    await tester.runAsync(() => st.unterhaltungOeffnen(id));
+    expect(st.neuAb[id], 'z40');
+  });
+
   testWidgets('TAGESZEILEN: HEUTE, GESTERN, DATUM, DAS JAHR NUR WENN NOETIG',
       (tester) async {
     await bisZumPartner(tester, st, kern);

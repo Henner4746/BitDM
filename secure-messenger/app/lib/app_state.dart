@@ -1644,7 +1644,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       if (_fruehStatus.length > 64) _fruehStatus.remove(_fruehStatus.keys.first);
       return;
     }
-    liste![i] = liste[i].copyWith(status: u.status);
+    // Eine neue Liste: daran merkt [holeVerlauf], dass sich etwas aenderte,
+    // waehrend es las. Sonst legte es den alten Haken wieder darueber.
+    verlaeufe[u.chatId] = [...liste!]..[i] = liste[i].copyWith(status: u.status);
     notifyListeners();
   }
 
