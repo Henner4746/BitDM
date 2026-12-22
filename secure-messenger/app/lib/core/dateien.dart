@@ -143,6 +143,15 @@ abstract class DateiWahl {
   /// bleiben so unveraendert gueltig.
   Future<String?> speichere(String quelle, String name) async => null;
 
+  /// Wie [speichere], fuer eine SICHERUNG: sagt dazu, ob sie nachweislich ganz
+  /// angekommen ist. In einem Cloud-Ordner laesst sich das nicht immer
+  /// nachlesen, und gerade hier darf "Gespeichert" nicht zu viel versprechen.
+  Future<({String wo, bool geprueft})?> speichereSicherung(
+      String quelle, String name) async {
+    final wo = await speichere(quelle, name);
+    return wo == null ? null : (wo: wo, geprueft: true);
+  }
+
   /// Wie [speichere], fuer eine Datei, die von der GEGENSTELLE kam: am PC mit
   /// der Markierung "aus dem Internet" (Windows), damit ein Programm darin
   /// nicht ohne Rueckfrage startet.
@@ -185,6 +194,10 @@ class SystemDateiWahl extends DateiWahl {
   @override
   Future<String?> speichere(String quelle, String name) =>
       Dateien.speichere(quelle, name);
+  @override
+  Future<({String wo, bool geprueft})?> speichereSicherung(
+          String quelle, String name) =>
+      Dateien.speichereMitStand(quelle, name);
   @override
   Future<String?> speichereAnhang(String quelle, String name) =>
       Dateien.speichere(quelle, name, vonAussen: true);
@@ -313,17 +326,30 @@ class Dateien {
   /// die Datei danach noch einmal und vergleichen sie mit der Quelle
   /// (DateiKanal.kt, schreibeGeprueft; hier [_kopiereGeprueft]). Eine
   /// abgeschnittene Sicherung faellt sonst erst auf, wenn man sie braucht.
+  /// Die eine Ausnahme ist ein Cloud-Ordner unter Android, der sich noch nicht
+  /// nachlesen laesst: [speichereMitStand] sagt es.
   ///
   /// Rueckgabe: unter Android der Name, den die Datei wirklich bekam, am
   /// Rechner der Pfad.
   static Future<String?> speichere(String quelle, String name,
-      {bool vonAussen = false}) async {
+          {bool vonAussen = false}) async =>
+      (await speichereMitStand(quelle, name, vonAussen: vonAussen))?.wo;
+
+  /// Wie [speichere], und ob sich die Datei danach nachlesen liess.
+  static Future<({String wo, bool geprueft})?> speichereMitStand(
+      String quelle, String name, {bool vonAussen = false}) async {
     try {
       final a = await _kanal
-          .invokeMethod<String>('speichern', {'pfad': quelle, 'name': name});
-      return a == null || a.isNotEmpty ? a : name;
+          .invokeMethod<Object?>('speichern', {'pfad': quelle, 'name': name});
+      if (a == null) return null;
+      final wo = a is Map ? a['name'] : a;
+      return (
+        wo: wo is String && wo.isNotEmpty ? wo : name,
+        geprueft: !(a is Map && a['ungeprueft'] == true),
+      );
     } on MissingPluginException {
-      return _speichereAmPc(quelle, name, vonAussen: vonAussen);
+      final wo = await _speichereAmPc(quelle, name, vonAussen: vonAussen);
+      return wo == null ? null : (wo: wo, geprueft: true);
     } on PlatformException catch (e) {
       // "laeuft": es ist schon ein Dialog offen, der antwortet selbst. Alles
       // andere (voll, kein Dateiwaehler) ist ein Fehler und wird gesagt.

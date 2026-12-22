@@ -57,14 +57,17 @@ extension _SicherungAblauf on _HomeState {
     // EIN FEHLER WIRD GESAGT. Bis 22.11.2026 flog er hier still hinaus: der
     // Dialog war zu, eine Datei gab es nicht, und niemand erfuhr warum
     // (QA-Bericht vom 18.11.2026, T1-BAK-001).
-    final String? wo;
+    final ({String wo, bool geprueft})? wo;
     try {
       wo = await st.sichere(mitDateien: mit);
     } catch (_) {
       _sicherungMelden(t('backupFailed'));
       return;
     }
-    if (wo != null) _sicherungMelden('${t('backupSaved')} $wo');
+    if (wo == null) return;
+    _sicherungMelden(wo.geprueft
+        ? '${t('backupSaved')} ${wo.wo}'
+        : t('n_rest.sicherungOffen').replaceAll('{name}', wo.wo));
   }
 
   /// Laesst eine Sicherung waehlen und spielt sie ein. Passt sie nicht zu

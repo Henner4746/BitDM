@@ -184,6 +184,14 @@ class TeilenKanal(
     private var kopiert = false
     private var nummer = 0
 
+    /**
+     * Steht im Namen jeder Kopie. [nummer] faengt mit jeder Activity wieder
+     * bei 0 an, waehrend Dart weiterlaeuft und vielleicht noch eine Kopie von
+     * vorher verschickt (ein Video braucht Minuten): derselbe Name schriebe
+     * die neue Datei mitten in die alte.
+     */
+    private val start = System.currentTimeMillis()
+
     /** Ein Faden: ein Teilen nach dem anderen, wie in DateiKanal.kt. */
     private val kopierfaden = Executors.newSingleThreadExecutor { r ->
         Thread(r, "bitdm-teilen").apply { isDaemon = true }
@@ -291,7 +299,7 @@ class TeilenKanal(
         }
         TeilenKopie.pruefe(groesse, activity.cacheDir.usableSpace)
 
-        val ziel = File(activity.cacheDir, "$VORSILBE$nr.bin")
+        val ziel = File(activity.cacheDir, "$VORSILBE$start-$nr.bin")
         try {
             val strom = aufloeser.openInputStream(uri) ?: return null
             strom.use { ein ->

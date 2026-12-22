@@ -12,6 +12,32 @@ import java.io.InputStream
 internal object Dateivergleich {
     private const val STUECK = 1 shl 18
 
+    /** So oft wird bei einem fremden Anbieter nachgesehen, mit [PAUSE] dazwischen. */
+    const val VERSUCHE_FERN = 10
+    private const val PAUSE = 500L
+
+    /**
+     * Sieht nach, ob die gespeicherte Datei die gewuenschte ist ([gleich]).
+     *
+     * AUF DEM GERAET ([oertlich]) gilt der erste Blick: was jetzt nicht
+     * stimmt, stimmt auch spaeter nicht, und das ist eine Ausnahme. EIN
+     * FREMDER ANBIETER ist mit dem Schliessen womoeglich noch nicht fertig:
+     * mehrmals nachsehen, und stimmt es dann noch nicht, ist es offen (false).
+     */
+    fun probe(
+        oertlich: Boolean,
+        warte: () -> Unit = { Thread.sleep(PAUSE) },
+        gleich: () -> Boolean,
+    ): Boolean {
+        for (n in 1..(if (oertlich) 1 else VERSUCHE_FERN)) {
+            if (n > 1) warte()
+            // Nicht lesbar ist wie nicht gleich: gesehen hat es niemand.
+            if (try { gleich() } catch (_: Exception) { false }) return true
+        }
+        if (oertlich) throw java.io.IOException("unvollstaendig angekommen")
+        return false
+    }
+
     fun gleich(a: InputStream, b: InputStream): Boolean {
         val vonA = ByteArray(STUECK)
         val vonB = ByteArray(STUECK)

@@ -1,7 +1,10 @@
 package com.bitdm.bitdm
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.InputStream
@@ -52,5 +55,36 @@ class DateivergleichTest {
             override fun read(p: ByteArray, ab: Int, n: Int) = innen.read(p, ab, minOf(n, 1000))
         }
         assertTrue(Dateivergleich.gleich(ByteArrayInputStream(quelle), traege))
+    }
+
+    @Test
+    fun aufDemGeraetGiltDerErsteBlick() {
+        var blicke = 0
+        assertThrows(java.io.IOException::class.java) {
+            Dateivergleich.probe(oertlich = true, warte = { fail("gewartet") }) { blicke++; false }
+        }
+        assertEquals(1, blicke)
+        assertTrue(Dateivergleich.probe(oertlich = true) { true })
+    }
+
+    @Test
+    fun einCloudAnbieterDarfNochBeschaeftigtSein() {
+        // Erst nach dem Schliessen uebernommen: die ersten Blicke sehen noch
+        // die leere Datei, oder gar keine.
+        var blicke = 0
+        var pausen = 0
+        assertTrue(Dateivergleich.probe(oertlich = false, warte = { pausen++ }) {
+            when (++blicke) { 1 -> false; 2 -> throw java.io.IOException("noch nicht"); else -> true }
+        })
+        assertEquals(3, blicke)
+        assertEquals(2, pausen)
+    }
+
+    @Test
+    fun einCloudAnbieterDerNieFertigWirdIstOffenUndKeinFehler() {
+        // Kein Fehler: auf einen Fehler hin loescht DateiKanal die Datei.
+        var blicke = 0
+        assertFalse(Dateivergleich.probe(oertlich = false, warte = {}) { blicke++; false })
+        assertEquals(Dateivergleich.VERSUCHE_FERN, blicke)
     }
 }

@@ -49,6 +49,22 @@ void main() {
     expect(await Dateien.speichere(quelle.path, 'a.jpg'), isNull);
   });
 
+  test('ANDROID, CLOUD-ORDNER: gespeichert, aber nicht nachzulesen, wird gesagt',
+      () async {
+    bote().setMockMethodCallHandler(
+        kanal, (c) async => {'name': 'a (1).bitdm', 'ungeprueft': true});
+    const wahl = SystemDateiWahl(imBrowser: false);
+    expect(await wahl.speichereSicherung(quelle.path, 'a.bitdm'),
+        (wo: 'a (1).bitdm', geprueft: false));
+    // Wo es nicht darauf ankommt, zaehlt nur der Name.
+    expect(await wahl.speichere(quelle.path, 'a.bitdm'), 'a (1).bitdm');
+    bote().setMockMethodCallHandler(kanal, (c) async => 'a.bitdm');
+    expect(await wahl.speichereSicherung(quelle.path, 'a.bitdm'),
+        (wo: 'a.bitdm', geprueft: true));
+    bote().setMockMethodCallHandler(kanal, (c) async => null);
+    expect(await wahl.speichereSicherung(quelle.path, 'a.bitdm'), isNull);
+  });
+
   test('ANDROID OHNE DATEIWAEHLER: ein Fehler, nicht still nichts', () async {
     bote().setMockMethodCallHandler(
         kanal, (c) async => throw PlatformException(code: 'keineAuswahl'));

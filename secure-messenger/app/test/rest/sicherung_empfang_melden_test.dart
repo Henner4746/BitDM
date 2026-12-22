@@ -21,6 +21,9 @@ import '../meldungen/hilfen.dart';
 class _Wahl extends DateiWahl {
   /// Was das Speichern antwortet: ein Name, null (abgebrochen) oder ein Fehler.
   Object? antwort;
+
+  /// false: ein Cloud-Ordner, der sich nicht nachlesen laesst.
+  bool geprueft = true;
   GewaehlteDatei? waehlt;
 
   @override
@@ -34,6 +37,12 @@ class _Wahl extends DateiWahl {
     final a = antwort;
     if (a is Exception) throw a;
     return a as String?;
+  }
+  @override
+  Future<({String wo, bool geprueft})?> speichereSicherung(
+      String quelle, String name) async {
+    final s = await super.speichereSicherung(quelle, name);
+    return s == null ? null : (wo: s.wo, geprueft: geprueft);
   }
 }
 
@@ -131,6 +140,19 @@ void main() {
     await bis(t, find.text('${en('backupSaved')} mein name (1).bitdm'));
     expect(find.text(en('backupFailed')), findsNothing);
     expect(a.st.einstellungen.sicherungSeit, isNot(vorher));
+  });
+
+  testWidgets('SICHERUNG IN DIE CLOUD, die sich nicht nachlesen laesst: '
+      'kein "Gespeichert", sondern die Bitte nachzusehen', (t) async {
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    wahl
+      ..antwort = 'x.bitdm'
+      ..geprueft = false;
+    await sichere(t);
+    await bis(t, find.text(en('n_rest.sicherungOffen').replaceAll('{name}', 'x.bitdm')));
+    expect(find.textContaining(en('backupSaved')), findsNothing);
   });
 
   testWidgets('DER ROTE SATZ "gehoert zu einer anderen Identitaet" verschwindet '

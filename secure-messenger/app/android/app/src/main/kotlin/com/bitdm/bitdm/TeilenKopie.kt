@@ -16,15 +16,26 @@ import java.io.OutputStream
 internal object TeilenKopie {
     /**
      * So gross darf eine geteilte Datei sein. Sie liegt bis zum Senden als
-     * Kopie auf dem Geraet, und beim Senden kommt die verschluesselte dazu.
-     * Groessere gehen ueber das Plus im Chat: dort wird gar nicht kopiert.
+     * Kopie auf dem Geraet. Groessere gehen ueber das Plus im Chat: dort wird gar nicht kopiert.
      *
      * Dieselbe Zahl steht in lib/core/teilen.dart (Geteiltes.hoechstGroesse).
      */
     const val HOECHSTENS = 1024L * 1024 * 1024
 
-    /** So viel bleibt frei. Ein volles Geraet nimmt keine Nachrichten mehr an. */
+    /** So viel bleibt neben einer grossen Datei frei. Ein volles Geraet nimmt
+     *  keine Nachrichten mehr an. */
     const val RESERVE = 200L * 1024 * 1024
+    private const val LUFT = 20L * 1024 * 1024
+
+    /**
+     * Was neben einer Kopie von [groesse] Byte frei bleiben muss: noch einmal
+     * so viel (beim Senden liegt kurz eine zweite Fassung daneben) und etwas
+     * Luft, hoechstens [RESERVE].
+     *
+     * NICHT IMMER DIE GANZE RESERVE: auf einem fast vollen Handy liesse sich
+     * sonst kein einziges Foto mehr teilen.
+     */
+    fun reserve(groesse: Long) = minOf(groesse + LUFT, RESERVE)
 
     /** Zu gross fuer [HOECHSTENS]. */
     class ZuGross : java.io.IOException("zu gross")
@@ -38,7 +49,7 @@ internal object TeilenKopie {
     /** Vorab, sofern der Anbieter die Groesse nennt ([groesse] < 0: nicht). */
     fun pruefe(groesse: Long, frei: Long) {
         if (groesse > HOECHSTENS) throw ZuGross()
-        if (groesse >= 0 && groesse > frei - RESERVE) throw KeinPlatz()
+        if (groesse >= 0 && groesse > frei - reserve(groesse)) throw KeinPlatz()
     }
 
     /**
@@ -62,7 +73,7 @@ internal object TeilenKopie {
             if (n < 0) return gesamt
             gesamt += n
             if (gesamt > hoechstens) throw ZuGross()
-            if (gesamt > frei - RESERVE) throw KeinPlatz()
+            if (gesamt > frei - reserve(gesamt)) throw KeinPlatz()
             aus.write(puffer, 0, n)
         }
     }
