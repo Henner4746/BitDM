@@ -16,6 +16,7 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late Directory tmp;
   late File quelle;
+  final echt = Dateien.kopierer;
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('bitdm_speichern');
@@ -26,6 +27,7 @@ void main() {
     bote().setMockMethodCallHandler(kanal, null);
     bote().setMockMethodCallHandler(pfade, null);
     debugDefaultTargetPlatformOverride = null;
+    Dateien.kopierer = echt;
     tmp.deleteSync(recursive: true);
   });
 
@@ -36,11 +38,68 @@ void main() {
         throw MissingPluginException();
       });
 
-  test('ANDROID: Name bei Erfolg, null bei Abbruch', () async {
-    bote().setMockMethodCallHandler(kanal, (c) async => true);
+  test('ANDROID: DER NAME, DEN DIE DATEI WIRKLICH BEKAM, null bei Abbruch', () async {
+    // Im Dialog umbenannt, oder "(1)" angehaengt, weil es den Namen schon gab.
+    bote().setMockMethodCallHandler(kanal, (c) async => 'a (1).jpg');
+    expect(await Dateien.speichere(quelle.path, 'a.jpg'), 'a (1).jpg');
+    // Der Anbieter nennt keinen: dann der vorgeschlagene.
+    bote().setMockMethodCallHandler(kanal, (c) async => '');
     expect(await Dateien.speichere(quelle.path, 'a.jpg'), 'a.jpg');
-    bote().setMockMethodCallHandler(kanal, (c) async => false);
+    bote().setMockMethodCallHandler(kanal, (c) async => null);
     expect(await Dateien.speichere(quelle.path, 'a.jpg'), isNull);
+  });
+
+  test('ANDROID OHNE DATEIWAEHLER: ein Fehler, nicht still nichts', () async {
+    bote().setMockMethodCallHandler(
+        kanal, (c) async => throw PlatformException(code: 'keineAuswahl'));
+    await expectLater(
+        Dateien.speichere(quelle.path, 'a.jpg'), throwsA(isA<FileSystemException>()));
+  });
+
+  test('PC: ABGESCHNITTEN IST NICHT GESPEICHERT, und es bleibt nichts liegen', () async {
+    // Eine Platte, die "geschrieben" sagt und nur die Haelfte behaelt.
+    Dateien.kopierer = (q, z) async =>
+        z.writeAsBytesSync(q.readAsBytesSync().sublist(0, 3));
+    final ziel = '${tmp.path}/ziel.bitdm';
+    wiePc(() async => ziel);
+    await expectLater(Dateien.speichere(quelle.path, 'a.bitdm'),
+        throwsA(isA<FileSystemException>()));
+    expect(File(ziel).existsSync(), isFalse,
+        reason: 'die halbe Datei saehe aus wie eine Sicherung');
+  });
+
+  test('PC: EIN FALSCHES BYTE FAELLT AUF', () async {
+    Dateien.kopierer = (q, z) async =>
+        z.writeAsBytesSync([...q.readAsBytesSync()]..last ^= 1);
+    wiePc(() async => '${tmp.path}/ziel.bitdm');
+    await expectLater(Dateien.speichere(quelle.path, 'a.bitdm'),
+        throwsA(isA<FileSystemException>()));
+  });
+
+  test('PC: SCHEITERT DAS ERSETZEN, BLEIBT DIE ALTE DATEI GANZ', () async {
+    final ziel = File('${tmp.path}/ziel.bitdm')..writeAsStringSync('die alte Sicherung');
+    wiePc(() async => ziel.path);
+    Dateien.kopierer = (q, z) async {
+      z.writeAsBytesSync([1]);
+      throw const FileSystemException('voll');
+    };
+    await expectLater(Dateien.speichere(quelle.path, 'a.bitdm'),
+        throwsA(isA<FileSystemException>()));
+    expect(ziel.readAsStringSync(), 'die alte Sicherung');
+    expect(tmp.listSync().where((d) => d.path.contains('bitdm-neu')), isEmpty);
+
+    Dateien.kopierer = echt;
+    expect(await Dateien.speichere(quelle.path, 'a.bitdm'), ziel.path);
+    expect(ziel.readAsStringSync(), 'Inhalt');
+    expect(tmp.listSync().where((d) => d.path.contains('bitdm-neu')), isEmpty);
+  });
+
+  test('PC: groesser als ein Lesestueck (1 MB)', () async {
+    quelle.writeAsBytesSync(List.generate((1 << 20) + 5, (i) => i & 0xff));
+    final ziel = '${tmp.path}/gross.bitdm';
+    wiePc(() async => ziel);
+    expect(await Dateien.speichere(quelle.path, 'a.bitdm'), ziel);
+    expect(File(ziel).lengthSync(), (1 << 20) + 5);
   });
 
   test('ANDROID, GERAET VOLL: EIN FEHLER, KEIN "ABGEBROCHEN"', () async {

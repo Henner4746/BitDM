@@ -10,7 +10,7 @@ const Map<String, Map<String, String>> texteTeilenNachBitdm = {
     'teilen_nach_bitdm.einBild': '1 picture',
     'teilen_nach_bitdm.bilder': '{n} pictures',
     'teilen_nach_bitdm.uebersprungen':
-        '{n} could not be taken over: too big, not a picture, or not readable.',
+        '{n} could not be taken over: not readable, or more than 10 at once.',
     'teilen_nach_bitdm.gekuerzt':
         'The text was very long and has been shortened.',
     'teilen_nach_bitdm.leer': 'Nothing arrived that BitDM can take over.',
@@ -25,7 +25,7 @@ const Map<String, Map<String, String>> texteTeilenNachBitdm = {
         'Before sending, BitDM removes location and camera data. If that does not work, the app asks you first.',
     'teilen_nach_bitdm.sendenEins': 'Send picture',
     'teilen_nach_bitdm.sendenMehr': 'Send {n} pictures',
-    'teilen_nach_bitdm.verwerfen': 'Remove pictures',
+    'teilen_nach_bitdm.verwerfen': 'Remove',
   },
   'de': <String, String>{
     'teilen_nach_bitdm.titel': 'Teilen mit',
@@ -34,7 +34,7 @@ const Map<String, Map<String, String>> texteTeilenNachBitdm = {
     'teilen_nach_bitdm.einBild': '1 Bild',
     'teilen_nach_bitdm.bilder': '{n} Bilder',
     'teilen_nach_bitdm.uebersprungen':
-        '{n} ließen sich nicht übernehmen: zu groß, kein Bild oder nicht lesbar.',
+        '{n} ließen sich nicht übernehmen: nicht lesbar oder mehr als 10 auf einmal.',
     'teilen_nach_bitdm.gekuerzt':
         'Der Text war sehr lang und wurde gekürzt.',
     'teilen_nach_bitdm.leer': 'Es kam nichts an, das BitDM übernehmen kann.',
@@ -49,6 +49,6 @@ const Map<String, Map<String, String>> texteTeilenNachBitdm = {
         'Vor dem Senden entfernt BitDM Ort und Kameradaten. Klappt das nicht, fragt die App dich vorher.',
     'teilen_nach_bitdm.sendenEins': 'Bild senden',
     'teilen_nach_bitdm.sendenMehr': '{n} Bilder senden',
-    'teilen_nach_bitdm.verwerfen': 'Bilder entfernen',
+    'teilen_nach_bitdm.verwerfen': 'Entfernen',
   },
 };

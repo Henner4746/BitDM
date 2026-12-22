@@ -597,20 +597,7 @@ extension _Nachricht on _HomeState {
                   // Ein Haken je erreichter Stufe: abgeschickt, zugestellt,
                   // gelesen. Solange sie noch beim Absender liegt, eine Uhr.
                   // In einer Gruppe antippbar (gruppen.dart, tippbareHaken).
-                  tippbareHaken(cid, m, Text(
-                    nichtDa ? '!' : switch (m.status) {
-                      MessageStatus.sending => '◷',
-                      MessageStatus.sent => '✓',
-                      MessageStatus.delivered => '✓✓',
-                      MessageStatus.read => '✓✓',
-                      MessageStatus.failed => '!',
-                    },
-                    style: mono(
-                        size: 9.5,
-                        color: m.status == MessageStatus.read
-                            ? p.accLight
-                            : p.dim),
-                  )),
+                  tippbareHaken(cid, m, _hakenZeichen(m, nichtDa: nichtDa)),
                 ],
               ]),
               // NIE ABGEHOLT, und der Server hat sie nach zwei Wochen

@@ -1,6 +1,7 @@
 // sicherung.dart — der Verlauf als verschluesselte Datei.
 //
-// WAS DRIN IST: Kontakte (samt Spitznamen), Gruppen (seit Stand 2),
+// WAS DRIN IST: Markierungen, Blockierungen, Verteilerlisten und Einstellungen
+// (sicherung_dazu.dart), Kontakte (samt Spitznamen), Gruppen (seit Stand 2),
 // Nachrichten, Reaktionen, Stimmen und die Anleitungen der Anhaenge (damit
 // sich ein Anhang holen laesst, solange er noch im Zwischenlager liegt — 14
 // Tage). Die Dateien selbst nur auf Wunsch und bis [Sicherung.dateienGrenze]:

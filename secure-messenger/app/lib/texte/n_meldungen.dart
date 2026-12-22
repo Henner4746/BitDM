@@ -54,6 +54,8 @@ const Map<String, Map<String, String>> texteMeldungen = {
         'Then you notice when your request is accepted and when a message arrives.',
     'n_meldungen.erlaubnisEinladung':
         'Then you notice when the person you invite gets in touch.',
+    'n_meldungen.erlaubnisUmzug':
+        'Your contacts are back. BitDM can tell you when one of them writes.',
     'n_meldungen.erlaubnisAnnahme':
         'Then you notice when a message arrives.',
     'n_meldungen.erlaubnisNeutral':
@@ -118,6 +120,8 @@ const Map<String, Map<String, String>> texteMeldungen = {
         'Dann merkst du, wenn deine Anfrage angenommen wird und wenn eine Nachricht kommt.',
     'n_meldungen.erlaubnisEinladung':
         'Dann merkst du, wenn sich die eingeladene Person meldet.',
+    'n_meldungen.erlaubnisUmzug':
+        'Deine Kontakte sind wieder da. BitDM kann dir sagen, wenn jemand von ihnen schreibt.',
     'n_meldungen.erlaubnisAnnahme': 'Dann merkst du, wenn eine Nachricht kommt.',
     'n_meldungen.erlaubnisNeutral':
         'In der Meldung steht nie, von wem etwas ist oder was drinsteht.',

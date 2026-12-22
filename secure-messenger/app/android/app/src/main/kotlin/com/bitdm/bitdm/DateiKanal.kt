@@ -11,6 +11,9 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import io.flutter.plugin.common.MethodCall
@@ -193,7 +196,12 @@ class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
         }
     }
 
-    private var speichernWartend: Pair<MethodChannel.Result, String>? = null
+    /** Das offene "Speichern unter": wem geantwortet wird, was gespeichert
+     *  wird, und der vorgeschlagene Name. */
+    private class Speicherwunsch(
+        val ergebnis: MethodChannel.Result, val quelle: String, val name: String)
+
+    private var speichernWartend: Speicherwunsch? = null
 
     /**
      * "Speichern unter" des Systems. Die Quelle ist eine Datei im privaten
@@ -201,13 +209,16 @@ class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
      * exportierter Chat, die Einladung als Bild); kopiert wird
      * erst, wenn der Nutzer einen Ort gewaehlt hat — auf dem Kopierfaden, nicht
      * auf dem Hauptfaden.
+     *
+     * Antwort: der Name, unter dem die Datei jetzt wirklich da ist. Null, wenn
+     * abgebrochen wurde.
      */
     private fun speichern(pfad: String?, name: String?, ergebnis: MethodChannel.Result) {
         if (pfad == null || speichernWartend != null) {
             ergebnis.error("laeuft", "Es ist schon ein Speichern offen", null)
             return
         }
-        speichernWartend = Pair(ergebnis, pfad)
+        speichernWartend = Speicherwunsch(ergebnis, pfad, name ?: "")
         val absicht = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             // DIE ART, DIE ZUR ENDUNG GEHOERT, und nicht [mimeTyp]: passt sie
@@ -233,27 +244,30 @@ class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
             wartendMehrere = false
             it.success(null)
         }
-        speichernWartend?.let { (warte, _) ->
+        speichernWartend?.let {
             speichernWartend = null
-            warte.success(false)
+            it.ergebnis.success(null)
         }
     }
 
     /** Wird aus MainActivity.onActivityResult gerufen, fuer ANFRAGE_SPEICHERN. */
     fun gespeichert(ergebnisCode: Int, daten: Intent?) {
-        val (warte, quelle) = speichernWartend ?: return
+        val wunsch = speichernWartend ?: return
+        val warte = wunsch.ergebnis
         speichernWartend = null
         val uri = if (ergebnisCode == Activity.RESULT_OK) daten?.data else null
         if (uri == null) {
-            warte.success(false)
+            warte.success(null)
             return
         }
         kopierfaden.execute {
             try {
-                activity.contentResolver.openOutputStream(uri)?.use { aus ->
-                    File(quelle).inputStream().use { it.copyTo(aus) }
-                } ?: throw java.io.IOException("Ziel laesst sich nicht oeffnen")
-                hauptfaden.post { warte.success(true) }
+                schreibeGeprueft(File(wunsch.quelle), uri)
+                // DER GEWAEHLTE NAME, nicht der vorgeschlagene: im Dialog laesst
+                // er sich aendern, und bei einem vergebenen haengt Android "(1)"
+                // an. Wer die Datei spaeter sucht, braucht den richtigen.
+                val name = anzeigename(uri) ?: wunsch.name
+                hauptfaden.post { warte.success(name) }
             } catch (e: Exception) {
                 // Das Ziel hat der Dialog schon angelegt. Leer oder halb
                 // geschrieben sieht es aus wie eine gespeicherte Datei.
@@ -264,6 +278,88 @@ class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
                 hauptfaden.post { warte.error("speichern", e.message, null) }
             }
         }
+    }
+
+    /**
+     * Schreibt [quelle] nach [uri] und kommt nur zurueck, wenn die Datei dort
+     * GANZ angekommen ist. Sonst eine Ausnahme.
+     *
+     * WARUM NICHT EINFACH openOutputStream: bei vollem Speicher nimmt Android
+     * die Bytes erst einmal an und merkt beim Wegschreiben, dass der Platz
+     * fehlt. Den Fehler dabei verschluckt das Schliessen des Stroms. Bis
+     * 22.12.2026 meldete BitDM deshalb "Gespeichert", und die Sicherung war
+     * abgeschnitten — also wertlos, was erst beim Einspielen auffiel.
+     *
+     * Darum zweierlei: fsync, das den Fehler wirklich nennt, und danach alles
+     * noch einmal lesen und mit der Quelle vergleichen. Das Lesen faengt auch
+     * Anbieter, die fsync nicht kennen.
+     */
+    private fun schreibeGeprueft(quelle: File, uri: Uri) {
+        val pfd = zumSchreiben(uri)
+        // Ein Anbieter in der Cloud gibt statt einer Datei ein Rohr.
+        val rohr = pfd.statSize < 0
+        try {
+            val aus = java.io.FileOutputStream(pfd.fileDescriptor)
+            val n = quelle.inputStream().use { it.copyTo(aus, 1 shl 18) }
+            try {
+                // Lag dort schon eine laengere Datei, bliebe ihr Ende stehen
+                // (nicht jeder Anbieter leert beim Oeffnen).
+                Os.ftruncate(pfd.fileDescriptor, n)
+            } catch (_: ErrnoException) {
+                // Ein Rohr hat keine Laenge.
+            }
+            try {
+                Os.fsync(pfd.fileDescriptor)
+            } catch (e: ErrnoException) {
+                // EINVAL, ENOSYS: hier gibt es kein fsync. Alles andere (voll,
+                // Fehler beim Schreiben) heisst: nicht gespeichert.
+                if (e.errno != OsConstants.EINVAL && e.errno != OsConstants.ENOSYS) {
+                    throw java.io.IOException(e)
+                }
+            }
+            pfd.close()
+        } catch (e: Exception) {
+            try { pfd.closeWithError(e.message ?: "") } catch (_: Exception) {}
+            throw e
+        }
+
+        // EIN ROHR IST MIT DEM SCHLIESSEN NICHT DURCH: der Anbieter liest
+        // vielleicht noch. Dann ein paar Mal nachsehen, statt eine gute Datei
+        // fuer kaputt zu halten.
+        var versuche = if (rohr) 10 else 1
+        while (true) {
+            val da = try {
+                app.contentResolver.openInputStream(uri)?.use { ziel ->
+                    quelle.inputStream().use { Dateivergleich.gleich(it, ziel) }
+                } ?: false
+            } catch (_: Exception) {
+                false
+            }
+            if (da) return
+            if (--versuche <= 0) throw java.io.IOException("unvollstaendig angekommen")
+            Thread.sleep(500)
+        }
+    }
+
+    /** "wt" leert eine vorhandene Datei vorher. Nicht jeder Anbieter kennt es. */
+    private fun zumSchreiben(uri: Uri): ParcelFileDescriptor {
+        for (art in listOf("wt", "w")) {
+            try {
+                app.contentResolver.openFileDescriptor(uri, art)?.let { return it }
+            } catch (e: Exception) {
+                if (art == "w") throw e
+            }
+        }
+        throw java.io.IOException("Ziel laesst sich nicht oeffnen")
+    }
+
+    private fun anzeigename(uri: Uri): String? = try {
+        app.contentResolver.query(
+            uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getString(0).takeIf { it.isNotBlank() } else null
+        }
+    } catch (_: Exception) {
+        null
     }
 
     /** Wird aus MainActivity.onActivityResult gerufen. */

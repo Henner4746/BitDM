@@ -96,6 +96,13 @@ extension _BrowserStart on _HomeState {
             textColor: p.ink,
             padding: const EdgeInsets.all(15),
             fontSize: 13)),
+        const SizedBox(height: 6),
+        // Der Browser ist oft das ZWEITE Geraet: wer hier neu anfaengt, hat
+        // zwei Identitaeten.
+        Text(
+            t('n_geraete.startMitbenutzen').replaceFirst('{knopf}', t('restoreLink')),
+            key: const ValueKey('start-mitbenutzen'),
+            style: mono(size: 11, color: p.dim, height: 1.5)),
         // In der Home-App steht derselbe Weg gross oben ([_linkEinfuegen]).
         if (!alsHomeApp) ..._einladungAusAblage(),
       ];

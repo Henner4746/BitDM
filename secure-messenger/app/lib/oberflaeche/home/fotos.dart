@@ -81,6 +81,7 @@ extension _Fotos on _HomeState {
       builder: (_) => KameraFotoScreen(
         hinweis: t('fotos.kameraHinweis'),
         keineKamera: t('fotos.keineKamera'),
+        streikt: t('n_rest.kameraStreikt'),
         abbrechen: t('cancel'),
         ausloesen: t('fotos.kamera'),
         wechseln: t('fotos.kameraWechseln'),

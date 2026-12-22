@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -15,7 +16,8 @@ import java.io.FileOutputStream
 import java.util.concurrent.Executors
 
 /**
- * Was andere Apps an BitDM teilen: ein Text, ein Bild oder mehrere Bilder.
+ * Was andere Apps an BitDM teilen: ein Text, Bilder oder andere Dateien
+ * (seit 22.12.2026 auch Videos, PDF und alles Uebrige).
  *
  * Angenommen wird es von [TeilenEmpfang] (dort stehen die intent-filter) und
  * hier in der laufenden Activity ausgewertet. Dart holt das Ergebnis mit
@@ -31,19 +33,22 @@ import java.util.concurrent.Executors
  *     tut, meint nichts Gutes.
  *   - content://-Adressen von BitDM selbst (der FileProvider fuer Anhaenge).
  *     Derselbe Gedanke, eine Ebene hoeher.
- *   - mehr als [HOECHSTENS_BILDER] Bilder, mehr als [HOECHSTENS_BYTES] je Bild
+ *   - mehr als [HOECHSTENS_BILDER] Dateien, mehr als [TeilenKopie.HOECHSTENS] je Datei
  *     und mehr als [HOECHSTENS_ZEICHEN] Zeichen Text. Was abgelehnt wird,
  *     wird gezaehlt, und die Oberflaeche sagt es.
  *
  * ═══════════════════════════════════════════ WARUM HIER DOCH KOPIERT WIRD
  *
  * DateiKanal.kt vermeidet Kopien, wo es geht — dort geht es um Gigabytes.
- * Hier geht es um Fotos bis [HOECHSTENS_BYTES], und die Freigabe, die die
+ * Hier geht es bis [TeilenKopie.HOECHSTENS], und die Freigabe, die die
  * teilende App erteilt, ist FLUECHTIG: sie endet mit dieser Activity. Bis
  * jemand den Chat gewaehlt und auf "Senden" getippt hat, kann sie laengst weg
  * sein. Die Kopie liegt im Zwischenspeicher der App (cacheDir, fuer andere
  * Apps unsichtbar) und geht weg, sobald das Bild verschickt oder verworfen
  * ist — oder spaetestens beim naechsten Start ([raeumeAuf]).
+ *
+ * KOPIERT WIRD STUECKWEISE ([TeilenKopie]), nie die ganze Datei im Speicher.
+ * Dauert es laenger, sagt "hole" das ("kommtNoch"), und "brichAb" haelt es an.
  *
  * Die Metadaten (Ort, Kamera) bleiben in der Kopie. Entfernt werden sie beim
  * Senden, im selben Schritt wie bei jedem anderen Anhang
@@ -61,7 +66,6 @@ class TeilenKanal(
         /** Dieselben Zahlen stehen in lib/core/teilen.dart (Geteiltes). */
         const val HOECHSTENS_BILDER = 10
         const val HOECHSTENS_ZEICHEN = 20_000
-        const val HOECHSTENS_BYTES = 64L * 1024 * 1024
 
         /** So beginnt jede Kopie. Dart loescht nur, was so heisst. */
         private const val VORSILBE = "geteilt-"
@@ -106,17 +110,13 @@ class TeilenKanal(
 
             var abgelehnt = absicht.getIntExtra(EXTRA_ABGELEHNT, 0).coerceIn(0, 999)
             val bilder = mutableListOf<Uri>()
-            // Bilder NUR, wenn die Absicht sagt, dass es welche sind. Ein
-            // text/plain mit angehaengter Datei ist kein Bild. Die
-            // weitergereichte hat keinen Typ; dort hat [TeilenEmpfang] das
-            // schon entschieden, und geprueft wird trotzdem noch einmal.
-            if (weitergereicht || absicht.type?.startsWith("image/") == true) {
-                for (uri in adressen(absicht)) {
-                    if (!erlaubt(uri, kontext) || bilder.size >= HOECHSTENS_BILDER) {
-                        abgelehnt++
-                    } else {
-                        bilder.add(uri)
-                    }
+            // Jede Art von Datei. Geprueft wird, WOHER sie kommt ([erlaubt]),
+            // und beim Kopieren, wie gross sie ist.
+            for (uri in adressen(absicht)) {
+                if (!erlaubt(uri, kontext) || bilder.size >= HOECHSTENS_BILDER) {
+                    abgelehnt++
+                } else {
+                    bilder.add(uri)
                 }
             }
             if (text == null && bilder.isEmpty() && abgelehnt == 0) return null
@@ -173,8 +173,15 @@ class TeilenKanal(
     /** Fertig kopiert, von Dart noch nicht abgeholt. */
     private var wartend: Map<String, Any?>? = null
 
-    /** Zaehlt jedes Teilen. Ein spaeteres macht ein frueheres ungueltig. */
+    /**
+     * Zaehlt jedes Teilen. Ein spaeteres macht ein frueheres ungueltig, und
+     * "brichAb" macht das laufende ungueltig. Gelesen auch vom Kopierfaden.
+     */
+    @Volatile
     private var lauf = 0
+
+    /** Ob [kopierfaden] gerade fuer [lauf] kopiert. Nur auf dem Hauptfaden. */
+    private var kopiert = false
     private var nummer = 0
 
     /** Ein Faden: ein Teilen nach dem anderen, wie in DateiKanal.kt. */
@@ -195,8 +202,13 @@ class TeilenKanal(
         when (aufruf.method) {
             // Nur EINMAL heraus: wer es abgeholt hat, ist dafuer zustaendig.
             "hole" -> {
-                ergebnis.success(wartend)
+                ergebnis.success(wartend ?: if (kopiert) mapOf("kommtNoch" to true) else null)
                 wartend = null
+            }
+            "brichAb" -> {
+                lauf++
+                kopiert = false
+                ergebnis.success(null)
             }
             else -> ergebnis.notImplemented()
         }
@@ -207,25 +219,45 @@ class TeilenKanal(
         val auszug = lies(absicht, activity) ?: return
         val meinLauf = ++lauf
         val nummern = auszug.bilder.map { nummer++ }
+        kopiert = auszug.bilder.isNotEmpty()
+        if (kopiert) {
+            // Ein Foto ist gleich da, ein Video aus der Cloud nicht. Ohne ein
+            // Wort dazu saehe es aus, als sei nichts angekommen.
+            hauptfaden.postDelayed({
+                if (kopiert && meinLauf == lauf) kanal?.invokeMethod("neu", null)
+            }, 400)
+        }
         kopierfaden.execute {
             val bilder = mutableListOf<Map<String, Any?>>()
             var abgelehnt = auszug.abgelehnt
+            var zuGross = 0
+            var keinPlatz = 0
             auszug.bilder.forEachIndexed { i, uri ->
-                val kopie = kopiere(uri, nummern[i])
-                if (kopie == null) abgelehnt++ else bilder.add(kopie)
+                try {
+                    val kopie = kopiere(uri, nummern[i]) { meinLauf == lauf }
+                    if (kopie == null) abgelehnt++ else bilder.add(kopie)
+                } catch (_: TeilenKopie.ZuGross) {
+                    zuGross++
+                } catch (_: TeilenKopie.KeinPlatz) {
+                    keinPlatz++
+                }
             }
             val ergebnis = mapOf(
                 "text" to auszug.text,
                 "gekuerzt" to auszug.gekuerzt,
                 "bilder" to bilder,
                 "uebersprungen" to abgelehnt,
+                "zuGross" to zuGross,
+                "keinPlatz" to keinPlatz,
             )
             hauptfaden.post {
                 if (meinLauf != lauf) {
-                    // Inzwischen wurde wieder geteilt. Das neuere gilt.
+                    // Inzwischen wurde wieder geteilt (das neuere gilt) oder
+                    // abgebrochen.
                     loesche(bilder)
                     return@post
                 }
+                kopiert = false
                 wartend?.let { loesche(it["bilder"]) }
                 wartend = ergebnis
                 kanal?.invokeMethod("neu", null)
@@ -233,45 +265,44 @@ class TeilenKanal(
         }
     }
 
-    /** Eine Kopie im Zwischenspeicher, oder null, wenn es nicht geht. */
-    private fun kopiere(uri: Uri, nr: Int): Map<String, Any?>? {
+    /**
+     * Eine Kopie im Zwischenspeicher, oder null, wenn es nicht geht. Wirft
+     * [TeilenKopie.ZuGross] und [TeilenKopie.KeinPlatz], weil die Oberflaeche
+     * das unterscheidet.
+     */
+    private fun kopiere(uri: Uri, nr: Int, weiter: () -> Boolean): Map<String, Any?>? {
         val aufloeser = activity.contentResolver
         val typ = try { aufloeser.getType(uri) } catch (_: Exception) { null }
-        // Der Typ der Absicht kann fuer die ganze Liste gelten und fuer ein
-        // einzelnes Teil falsch sein. Sagt der Anbieter ausdruecklich etwas
-        // anderes als ein Bild, wird es nicht uebernommen.
-        if (typ != null && !typ.startsWith("image/")) return null
 
         var name: String? = null
+        var groesse = -1L
         try {
-            aufloeser.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst() && !c.isNull(0)) name = c.getString(0)
+            aufloeser.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val n = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val g = c.getColumnIndex(OpenableColumns.SIZE)
+                    if (n >= 0 && !c.isNull(n)) name = c.getString(n)
+                    if (g >= 0 && !c.isNull(g)) groesse = c.getLong(g)
+                }
             }
         } catch (_: Exception) {
-            // Ohne Namen geht es auch; beim Senden gibt es ohnehin einen neutralen.
+            // Ohne Namen geht es auch; die Groesse zeigt sich beim Kopieren.
         }
+        TeilenKopie.pruefe(groesse, activity.cacheDir.usableSpace)
 
         val ziel = File(activity.cacheDir, "$VORSILBE$nr.bin")
         try {
             val strom = aufloeser.openInputStream(uri) ?: return null
             strom.use { ein ->
                 FileOutputStream(ziel).use { aus ->
-                    val puffer = ByteArray(1 shl 16)
-                    var gesamt = 0L
-                    while (true) {
-                        val n = ein.read(puffer)
-                        if (n < 0) break
-                        gesamt += n
-                        // ZU GROSS: abbrechen, statt den Speicher zu fuellen.
-                        // Ein Anbieter kann endlos liefern.
-                        if (gesamt > HOECHSTENS_BYTES) throw java.io.IOException("zu gross")
-                        aus.write(puffer, 0, n)
-                    }
+                    TeilenKopie.kopiere(ein, aus, activity.cacheDir.usableSpace, weiter = weiter)
                 }
             }
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
             // Auch eine fehlende Freigabe (SecurityException) landet hier.
             try { ziel.delete() } catch (_: Exception) {}
+            if (e is TeilenKopie.ZuGross || e is TeilenKopie.KeinPlatz) throw e
             return null
         }
         if (ziel.length() == 0L) {
@@ -280,9 +311,22 @@ class TeilenKanal(
         }
         return mapOf(
             "pfad" to ziel.absolutePath,
-            "name" to (name ?: "bild"),
+            "name" to mitEndung(name, typ),
             "groesse" to ziel.length(),
+            "bild" to (typ?.startsWith("image/") == true),
         )
+    }
+
+    /**
+     * Manche Anbieter nennen nur einen Titel ("Rechnung Mai"). Ohne Endung
+     * wuesste die Gegenseite nicht, womit sie die Datei oeffnen soll.
+     */
+    private fun mitEndung(name: String?, typ: String?): String {
+        val n = name?.takeIf { it.isNotBlank() }
+            ?: if (typ?.startsWith("image/") == true) "bild" else "datei"
+        if (Regex("\\.[A-Za-z0-9]{1,8}$").containsMatchIn(n)) return n
+        val endung = MimeTypeMap.getSingleton().getExtensionFromMimeType(typ) ?: return n
+        return "$n.$endung"
     }
 
     private fun loesche(bilder: Any?) {
@@ -309,6 +353,8 @@ class TeilenKanal(
      * loescht es danach selbst.
      */
     fun loese() {
+        lauf++
+        kopiert = false
         kopierfaden.shutdown()
         kanal = null
         wartend?.let { loesche(it["bilder"]) }
@@ -317,6 +363,8 @@ class TeilenKanal(
 
     /** Beim Beenden: nichts Geteiltes bleibt liegen. */
     fun raeumeAuf() {
+        lauf++
+        kopiert = false
         kopierfaden.shutdownNow()
         wartend = null
         kanal = null

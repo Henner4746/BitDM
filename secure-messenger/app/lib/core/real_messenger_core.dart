@@ -57,6 +57,7 @@ import 'store/gruppen_ablage.dart';
 import 'store/instanz_sperre.dart';
 import 'store/signal_store.dart';
 import 'store/sicherung.dart';
+import 'store/sicherung_dazu.dart';
 import 'store/signal_store_repository.dart';
 import 'store/sqlite_zugang.dart';
 import 'verbindungstest.dart';
@@ -5041,7 +5042,7 @@ class RealMessengerCore implements MessengerCore {
     if (chats == null || entropie == null) {
       throw const NotInitializedException();
     }
-    final inhalt = chats.sicherungsInhalt();
+    final inhalt = chats.sicherungsInhalt()..addAll(sicherungDazu(chats, _prefs));
     if (mitDateien) {
       // DIE DATEIEN SELBST — bis zur Grenze. Vorher standen nur die
       // Anleitungen darin, und die gehen nach 14 Tagen ins Leere.
@@ -5107,6 +5108,20 @@ class RealMessengerCore implements MessengerCore {
         }
       }
     }
+    // Sterne, Verteilerlisten, Blockierungen, Einstellungen.
+    spieleMarkenEin(chats, inhalt);
+    for (final b in nochZuBlockieren(chats, inhalt)) {
+      // ERST DER EINTRAG VON DAMALS, samt Tag und Namen: [blockiere] findet
+      // ihn dann vor und raeumt nur noch eine offene Anfrage weg.
+      try {
+        if (b.adresse == myId || !BitdmAddress.isValid(b.adresse)) continue;
+        chats.blockiere(b);
+        await blockiere(b.adresse);
+      } on MessengerException {
+        // Einer weniger, der Rest gilt trotzdem.
+      }
+    }
+    await setPreferences(einstellungenAusSicherung(_prefs, inhalt));
     // Neue Kontakte heissen neue Leuchtfeuer — derselbe Grund wie beim
     // Empfang (`_richteNaheEin` in _nimmUmschlag).
     unawaited(_richteNaheEin());

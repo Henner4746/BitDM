@@ -483,7 +483,10 @@ extension _Chatliste on _HomeState {
           // passt, und laesst den Text kuerzen statt ueberzulaufen.
           Flexible(
             child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              h2(t('chats')),
+              // Schon gross genug: ganz mitgewachsen, blieb bei doppelter
+              // Schrift fuer den Verbindungsstand daneben nichts uebrig.
+              MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.6, child: h2(t('chats'))),
               const SizedBox(width: 10),
               Flexible(child: verbindungsPunkt()),
             ]),
@@ -564,6 +567,7 @@ extension _Chatliste on _HomeState {
               when st.verbindung == ConnectionState.error ||
                   st.verbindung == ConnectionState.connecting)
             absageKarte(a),
+          if (_torPruefen) _torKarte(),
           if (_zeigeArchiv)
             InkWell(
               onTap: () => setState(() => _zeigeArchiv = false),

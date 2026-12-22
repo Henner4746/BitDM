@@ -25,6 +25,7 @@ import 'core/anhang/auto_holen.dart';
 import 'core/anhang/lager_client.dart';
 import 'core/anhang/metadaten.dart';
 import 'core/anhang/offener_versand.dart';
+import 'core/anhang/sende_reste.dart';
 import 'core/app_lock.dart';
 import 'core/benachrichtigungen.dart';
 import 'core/browser/browser_zugang.dart';
@@ -452,7 +453,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// denselben Lauf — ein Doppelklick oeffnet die Datenbank nicht zweimal.
   Future<void> boot() => _bootLauf ??= _boot();
 
+  /// Ob [raeumeSendeResteAuf] in diesem Lauf schon dran war.
+  bool _resteGeraeumt = false;
+
   Future<void> _boot() async {
+    if (!_resteGeraeumt) {
+      _resteGeraeumt = true;
+      unawaited(raeumeSendeResteAuf());
+    }
     try {
       await _ladeFaktoren();
       // NOCH EINMAL, UND SIE IST GESPERRT: die Oberflaeche wurde neu
@@ -3456,8 +3464,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     }
     final tmp = await getTemporaryDirectory();
     final datei = File('${tmp.path}${Platform.pathSeparator}$name');
-    await datei.writeAsBytes(daten, flush: true);
     try {
+      // IM try: ist das Geraet voll, bliebe sonst eine halbe Kopie liegen und
+      // machte es noch voller.
+      await datei.writeAsBytes(daten, flush: true);
       final wo = await imSystemDialog(() => dateien.speichere(datei.path, name));
       if (wo != null) await sicherungGemacht();
       return wo;
@@ -3526,8 +3536,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     }
     final tmp = await getTemporaryDirectory();
     final datei = File('${tmp.path}${Platform.pathSeparator}$name');
-    await datei.writeAsBytes(daten, flush: true);
     try {
+      await datei.writeAsBytes(daten, flush: true);
       return await imSystemDialog(() => dateien.speichere(datei.path, name));
     } finally {
       // Die Kopie im Zwischenspeicher ist KLARTEXT und hat dort nichts verloren.
@@ -3560,6 +3570,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<int?> _spieleEin(Uint8List daten) async {
     try {
       final n = await core.spieleSicherungEin(daten);
+      // Die Sicherung bringt auch Einstellungen, Listen und Blockierungen mit.
+      // VOR allem, was selbst eine Einstellung schreibt: das ueberschriebe sie
+      // mit dem Stand von vorher.
+      einstellungen = await core.getPreferences();
+      await _wendeSchutzAn();
+      await _ladeVerteiler();
+      await _ladeBlockierte();
+      sterne = await core.sterne();
       sicherungAngebotWeg();
       await _ladeKontakteNeu();
       // Eingespieltes zaehlt nicht als ungelesen (chat_repository.dart).
@@ -4487,8 +4505,16 @@ class AppState extends ChangeNotifier with VerlaufLaden {
           final name = neutralerBildname(sauber, zufall);
           final ordner = await getTemporaryDirectory();
           final ziel = File('${ordner.path}${Platform.pathSeparator}'
-              'bitdm-rein-${DateTime.now().microsecondsSinceEpoch}-$name');
-          await ziel.writeAsBytes(sauber, flush: true);
+              '$bereinigteKopie${DateTime.now().microsecondsSinceEpoch}-$name');
+          try {
+            await ziel.writeAsBytes(sauber, flush: true);
+          } catch (_) {
+            // Geraet voll: das Stueck, das noch hineinpasste, bliebe liegen.
+            try {
+              await ziel.delete();
+            } catch (_) {}
+            rethrow;
+          }
           return (datei: ziel, name: name, warnung: null);
         case NichtsZuTun():
           // Schon sauber: das Original geht, aber unter neutralem Namen.

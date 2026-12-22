@@ -950,7 +950,9 @@ extension _Unterhaltung on _HomeState {
     if (f == 'adresseUngueltig') return t('badAddress');
     if (f == 'eigeneId') return t('n_einstieg.eigeneId');
     if (f == 'pushFremd') return t('pushForeign');
-    if (f == 'sicherungPasstNicht') return t('backupWrong');
+    // Steht dort, wo die Sicherung gewaehlt wurde (Einstellungen, Karte in der
+    // Chatliste). Hier stand der Satz sonst in JEDEM Chat ueber der Eingabe.
+    if (f == 'sicherungPasstNicht') return null;
     // WAS HIER NICHT AUFGEZAEHLT IST, WIRD TROTZDEM GEZEIGT.
     //
     // Vorher stand hier `return null` — jeder Fehler ohne eigenen Satz

@@ -48,10 +48,11 @@ extension _Einstellungen on _HomeState {
       // wissen welche.
       if (!mounted) return;
       if (e.grund == PushHindernis.keinVerteiler) {
-        // Zurueckstellen: eine Stufe, die nicht laeuft, darf nicht als
-        // ausgewaehlt dastehen.
-        await st.setzeEmpfangsTakt(EmpfangsTakt.aus);
-        if (mounted) setState(() => enroll = 'pushHilfe');
+        // DIE VORIGE STUFE GILT WEITER: AppState.setzeEmpfangsTakt meldet erst
+        // an und speichert dann, hier ist also noch nichts umgestellt. Bis
+        // 22.12.2026 stand an dieser Stelle "aus" — wer die Anleitung nur
+        // ansehen wollte, bekam danach keine Nachrichten mehr.
+        setState(() => enroll = 'pushHilfe');
       } else {
         setState(() => lockFehler = t('pushFailed'));
       }
@@ -224,7 +225,9 @@ extension _Einstellungen on _HomeState {
         const SizedBox(height: 22),
         label6(t('access')),
         ...zugriffsBlock(statusMode: false),
-        Padding(padding: const EdgeInsets.fromLTRB(11, 3, 11, 0), child: Text(t('minOne'), style: mono(size: 10.5, color: p.dim))),
+        // Nur, solange es stimmt: mit einer Sperre fragt BitDM ja.
+        if (st.faktoren.isEmpty)
+          Padding(padding: const EdgeInsets.fromLTRB(11, 3, 11, 0), child: Text(t('minOne'), style: mono(size: 10.5, color: p.dim))),
 
         // Die Frist erscheint erst, wenn es etwas zu sperren gibt. Ohne
         // Faktor waere sie eine Einstellung ohne Wirkung.
