@@ -1,6 +1,8 @@
 // zeit_kern.dart — der Verlaufskern, der auch planen, verschieben, leeren und
 // zurueckholen kann (Paket "zeit", Dezember 2026).
 
+import 'dart:async';
+
 import 'package:bitdm/core/messenger_core.dart';
 
 import 'verlauf_hilfe.dart';
@@ -8,6 +10,9 @@ import 'verlauf_hilfe.dart';
 class ZeitKern extends VerlaufKern {
   /// Wer beim Senden scheitert (Verteilerliste).
   final Set<String> scheitertBei = {};
+
+  /// Solange gesetzt, bleibt jedes Senden haengen, bis es fertig ist.
+  Completer<void>? halt;
 
   /// Was hinausging: an wen, welcher Text.
   final List<(String, String)> gesendet = [];
@@ -20,6 +25,7 @@ class ZeitKern extends VerlaufKern {
       DateTime? um,
       bool geheim = false,
       bool weitergeleitet = false}) async {
+    if (halt != null) await halt!.future;
     if (scheitertBei.contains(contactId)) throw const NotInitializedException();
     final Message m;
     if (um != null && contactId == partner) {

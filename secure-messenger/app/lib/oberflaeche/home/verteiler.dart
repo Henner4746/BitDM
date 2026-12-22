@@ -58,12 +58,17 @@ extension _Verteilerlisten on _HomeState {
         final bereit = roh.isNotEmpty && zuViel == 0 && !laeuft && offen.isNotEmpty;
 
         Future<void> schicke() async {
+          final was = text.text;
           neu(() {
             laeuft = true;
             meldung = null;
           });
           final r = await st.sendeAnVerteiler(v.id, roh, nur: offen);
-          bekommen.addAll(offen.difference({...r.gescheitert, ...r.keinKontakt}));
+          // Wer waehrenddessen weitertippte, hat eine neue Nachricht vor sich,
+          // und die hat noch niemand.
+          if (text.text == was) {
+            bekommen.addAll(offen.difference({...r.gescheitert, ...r.keinKontakt}));
+          }
           // Den Grund sagt dieses Blatt; stehen geblieben hinge er sonst ueber
           // dem naechsten Chat.
           if (r.fehlgeschlagen > 0 && st.letzterFehler == 'zuLang') st.vergissFehler();
@@ -79,7 +84,7 @@ extension _Verteilerlisten on _HomeState {
           if (!ctx.mounted) return;
           neu(() {
             laeuft = false;
-            gesendet = text.text;
+            gesendet = was;
             meldung = [
               if (r.gesendet > 0) '${t('listSent').replaceFirst('{n}', '${r.gesendet}')}.',
               if (r.gescheitert.isNotEmpty)
