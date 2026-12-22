@@ -27,6 +27,7 @@ import 'oberflaeche/app_thema.dart';
 import 'oberflaeche/home.dart';
 import 'oberflaeche/lesbar.dart';
 import 'oberflaeche/tab_hinweis.dart';
+import 'oberflaeche/tab_titel.dart';
 
 export 'oberflaeche/app_thema.dart' show anzeigeThema, bitThema;
 export 'oberflaeche/einbrennschutz.dart';
@@ -232,6 +233,9 @@ Future<void> main(List<String> args) async {
         );
     zustand.addListener(pruefe);
     browserNetzHorchen(zustand.netzGemeldet);
+    // DIREKT AM BROWSER und nicht nur ueber MaterialApp: ein verdeckter Tab
+    // zeichnet nicht, und gerade dort braucht es die Zahl.
+    zustand.addListener(() => browserTitel(tabTitel(zustand.ungelesenGesamt)));
     // Nach dem Abgeben laedt sich der Tab selbst neu. Der Browser fragt dabei
     // nicht noch einmal: das hat der andere Tab schon getan (tab_hinweis.dart).
     void ohneRueckfrage() {
@@ -271,7 +275,7 @@ class BitApp extends StatelessWidget {
         return ValueListenableBuilder<Thema>(
           valueListenable: anzeigeThema,
           builder: (_, thema, _) => MaterialApp(
-            title: 'BitDM',
+            title: kIsWeb ? tabTitel(state.ungelesenGesamt) : 'BitDM',
             debugShowCheckedModeBanner: false,
             theme: bitThema(lesbarePalette(thema.pal, hoch: e.hoherKontrast),
                 dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),

@@ -184,6 +184,11 @@ Future<void> browserSpeicherBehalten({required bool eingerichtet}) async {
 /// Nur diese eine Tatsache, kein Name und keine Kennung.
 const String _homeHinweisSchluessel = 'bitdm-home-hinweis';
 
+/// Setzt den Namen des Tabs.
+void browserTitel(String titel) {
+  if (web.document.title != titel) web.document.title = titel;
+}
+
 /// Meldet, wenn der Rechner sein Netz verliert (false) oder wieder hat (true).
 void browserNetzHorchen(void Function(bool da) beiWechsel) {
   web.window

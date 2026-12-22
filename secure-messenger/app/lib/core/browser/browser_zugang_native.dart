@@ -24,6 +24,9 @@ void browserNurHier(bool nurHier) =>
 Future<void> browserSpeicherBehalten({required bool eingerichtet}) =>
     throw UnsupportedError('browserSpeicherBehalten gibt es nur im Browser');
 
+void browserTitel(String titel) =>
+    throw UnsupportedError('browserTitel gibt es nur im Browser');
+
 void browserNetzHorchen(void Function(bool da) beiWechsel) =>
     throw UnsupportedError('browserNetzHorchen gibt es nur im Browser');
 

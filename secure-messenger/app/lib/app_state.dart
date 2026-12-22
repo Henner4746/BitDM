@@ -1669,6 +1669,13 @@ class AppState extends ChangeNotifier {
 
   int ungelesenIn(String chatId) => ungelesen[chatId] ?? 0;
 
+  /// Alle ungelesenen Nachrichten zusammen, ohne die stummgeschalteten
+  /// Unterhaltungen — fuer den Namen des Browser-Tabs. Wer etwas
+  /// stummschaltet, will auch davon nichts sehen.
+  int get ungelesenGesamt => ungelesen.entries
+      .where((e) => !_istStumm(e.key))
+      .fold(0, (summe, e) => summe + e.value);
+
   /// Welche Unterhaltung die Oberflaeche gerade zeigt, oder null. Die
   /// Oberflaeche setzt das beim Zeichnen.
   String? offeneUnterhaltung;
