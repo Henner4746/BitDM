@@ -47,6 +47,7 @@ import 'n_zustellung.dart';
 import 'n_browser.dart';
 import 'n_rest.dart';
 import 'n_notfall.dart';
+import 'n_wallet.dart';
 
 const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteLeereChatliste,
@@ -94,4 +95,5 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteNBrowser,
   texteNRest,
   texteNNotfall,
+  texteNWallet,
 ];
