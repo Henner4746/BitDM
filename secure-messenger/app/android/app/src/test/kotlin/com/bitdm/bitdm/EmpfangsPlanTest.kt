@@ -78,6 +78,59 @@ class EmpfangsPlanTest {
     }
 
     @Test
+    fun `lange im Voraus geplant kommt der Wecker trotzdem kurz nach der Zeit`() {
+        val min = 60_000L
+        val tag = 24 * 60 * min
+        // Wie Android einen ungenauen Wecker verschieben darf: um drei Viertel
+        // der Wartezeit, seit Android 12 hoechstens um eine Stunde.
+        fun kommtAn(voraus: Long, verzug: Long, verschoben: Boolean): Pair<Long, Int> {
+            val p = EmpfangsPlan(geplantUm = 1_000 + voraus)
+            var jetzt = 1_000L
+            var wecker = 0
+            while (!p.geplantFaellig(jetzt)) {
+                val um = p.geplantWeckerUm(jetzt, verzug)
+                jetzt = um + if (verschoben) minOf((um - jetzt) * 3 / 4, verzug) else 0
+                wecker++
+                assertTrue("er kommt nicht an", wecker < 20)
+            }
+            return (jetzt - p.geplantUm) / min to wecker
+        }
+        for (verschoben in listOf(true, false)) {
+            for (voraus in listOf(10 * min, 16 * min, 180 * min, tag, 7 * tag)) {
+                for (verzug in listOf(EmpfangsPlan.STUNDE, Long.MAX_VALUE)) {
+                    val (spaet, _) = kommtAn(voraus, verzug, verschoben)
+                    assertTrue("$voraus/$verzug: $spaet min zu spaet", spaet <= 11)
+                }
+                // Und es bleiben wenige: ab Android 12 egal wie lange vorher.
+                assertTrue(kommtAn(voraus, EmpfangsPlan.STUNDE, verschoben).second <= 5)
+            }
+            // Ohne Obergrenze auch ein Jahr im Voraus in Schritten ...
+            assertTrue(kommtAn(365 * tag, Long.MAX_VALUE, verschoben).first <= 11)
+            // ... sonst ein einziger, hoechstens eine Stunde zu spaet.
+            val (spaet, wecker) = kommtAn(365 * tag, EmpfangsPlan.STUNDE, verschoben)
+            assertEquals(1, wecker)
+            assertTrue(spaet <= 60)
+        }
+    }
+
+    @Test
+    fun `dass sie wartet, sagt er einmal, und nach dem Oeffnen wieder`() {
+        val p = EmpfangsPlan(geplantUm = 5_000, geplantHinweis = "x")
+        assertTrue(p.mussGeplantesSagen())
+        val gesagt = p.copy(geplantGesagt = 5_000)
+        assertFalse(gesagt.mussGeplantesSagen())
+        // Ein neuer Plan, waehrend BitDM zu bleibt, aendert daran nichts ...
+        assertFalse(p.nach(gesagt).mussGeplantesSagen())
+        // ... aber wer es offen hatte und wieder zumacht, erfaehrt es noch einmal.
+        val offen = p.copy(offenJetzt = true).nach(gesagt)
+        assertTrue(p.nach(offen).mussGeplantesSagen())
+        // Eine andere geplante Zeit ist eine andere Sache.
+        assertTrue(p.copy(geplantUm = 6_000).nach(gesagt).mussGeplantesSagen())
+        // Ohne Text (keine Identitaet) sagt er nie etwas.
+        assertFalse(EmpfangsPlan(geplantUm = 5_000).mussGeplantesSagen())
+    }
+
+    @Test
     fun `ging sie nicht hinaus, noch einmal in wachsendem Abstand`() {
         val min = 60_000L
         val p = EmpfangsPlan(geplantUm = 1)
