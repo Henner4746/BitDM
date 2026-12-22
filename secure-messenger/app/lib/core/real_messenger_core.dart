@@ -250,6 +250,29 @@ class RealMessengerCore implements MessengerCore {
   /// Laenger wird nicht gewartet, auch wenn der Relay weiter bremst.
   static const Duration bremsPauseHoechstens = Duration(minutes: 1);
 
+  /// Der Fehlergrund des Relays, wenn fuer ein Zielgeraet (oder fuer diesen
+  /// Absender dort) kein Platz mehr ist (relay_server.py `platz_frei`).
+  ///
+  /// Seit 22.12.2026 weist der Relay dann die NEUE Nachricht ab; vorher
+  /// loeschte er still die aelteste wartende. Der Text ist alt und bleibt:
+  /// Apps bis 2.2.0 lassen die Nachricht darauf liegen.
+  static const String relayPlatzVoll = 'Warteschlange voll';
+
+  /// Wie lange ein volles Zielgeraet nach der ersten Absage in Ruhe gelassen
+  /// wird. Danach verdoppelt es sich bis [platzPauseHoechstens].
+  ///
+  /// VIEL LAENGER ALS BEI DER BREMSE, aus zwei Gruenden. Der Platz wird erst
+  /// frei, wenn das Geraet seine Post abholt, und das sind Stunden, nicht
+  /// Sekunden. Und jede abgewiesene Nachricht hat schon einen Kettenschluessel
+  /// der Sitzung verbraucht: die Gegenstelle ueberspringt hoechstens rund 2000,
+  /// danach waere die Sitzung kaputt.
+  static const Duration platzPauseAnfang = Duration(minutes: 1);
+  static const Duration platzPauseHoechstens = Duration(minutes: 30);
+
+  /// Wie lange einzelnen Geraeten etwas nachgeschickt wird ([Nachzuegler]) —
+  /// so lange, wie der Relay eine wartende Nachricht aufhebt.
+  static const Duration nachzueglerFrist = Duration(days: 14);
+
   EncryptedDatabase? _db;
 
   /// NUR FUER TESTS: die offene Datenbank.
@@ -2203,6 +2226,7 @@ class RealMessengerCore implements MessengerCore {
     //
     // AUSSER IN EINER GEMEINSAMEN GRUPPE: dann wird entschluesselt, und unten
     // bleibt nur, was die Gruppe zusammenhaelt ([_haeltGruppeZusammen]).
+    _platzWohlFrei(von, vonGeraet);
     final blockiert = von != myId && chats.istBlockiert(von);
     if (blockiert && !_teiltGruppeMit(von)) {
       _bestaetigeEmpfang(nachweisFuer);
@@ -3954,6 +3978,163 @@ class RealMessengerCore implements MessengerCore {
     _bremsWecker = Timer(pause, _stosseNachversandAn);
   }
 
+  /// "adresse:geraet" -> bis wann dort nichts mehr versucht wird, weil der
+  /// Relay fuer das Geraet keinen Platz hat ([relayPlatzVoll]), und wie lang
+  /// diese Pause war. Ein Eintrag bleibt nach Ablauf stehen, damit die
+  /// naechste Pause laenger wird; er faellt, sobald etwas durchgeht.
+  final _platzVoll = <String, ({DateTime bis, Duration pause})>{};
+
+  /// NUR FUER TESTS verkuerzbar; im Betrieb [platzPauseAnfang].
+  @visibleForTesting
+  Duration platzPause = platzPauseAnfang;
+  Timer? _platzWecker;
+
+  /// Was bei einem Eintrag im Ausgang schon welches Geraet hat (Nummer des
+  /// Eintrags -> Geraete). NUR IM SPEICHER, aus demselben Grund wie
+  /// [_gruppeDraussen]: die Empfaenger verwerfen Wiederholungen.
+  final _ausgangDraussen = <int, Set<int>>{};
+
+  bool get _relayOffen =>
+      _conn == ConnectionState.online && !_prefs.nurNahbereich;
+
+  bool _istPlatzVoll(String an, int geraet) {
+    // Ohne Relay entscheidet die Naehe, und die kennt keinen Platz.
+    if (!_relayOffen) return false;
+    final v = _platzVoll['$an:$geraet'];
+    return v != null && DateTime.now().isBefore(v.bis);
+  }
+
+  /// Der Relay hat fuer dieses Geraet keinen Platz: es bekommt eine Pause, und
+  /// danach laeuft der Nachversand VON SELBST wieder an. Bis 22.12.2026 stand
+  /// die Nachricht auf der Uhr, bis die App das naechste Mal neu verband.
+  void _merkePlatzVoll(String an, int geraet) {
+    final alt = _platzVoll['$an:$geraet']?.pause;
+    var pause = alt == null ? platzPause : alt * 2;
+    if (pause > platzPauseHoechstens) pause = platzPauseHoechstens;
+    _platzVoll['$an:$geraet'] = (bis: DateTime.now().add(pause), pause: pause);
+    _stellePlatzWecker();
+  }
+
+  /// EIN WECKER FUER ALLE, gestellt auf die frueheste Pause, die noch laeuft.
+  void _stellePlatzWecker() {
+    _platzWecker?.cancel();
+    final jetzt = DateTime.now();
+    DateTime? naechste;
+    for (final v in _platzVoll.values) {
+      if (v.bis.isAfter(jetzt) && (naechste == null || v.bis.isBefore(naechste))) {
+        naechste = v.bis;
+      }
+    }
+    if (naechste == null) return;
+    _platzWecker = Timer(
+        naechste.difference(jetzt) + const Duration(milliseconds: 50), () {
+      _stosseNachversandAn();
+      _stellePlatzWecker();
+    });
+  }
+
+  /// Von diesem Geraet kam gerade etwas: es ist also da und holt seine Post
+  /// ab. Dann nicht die halbe Stunde abwarten. Fuenf Sekunden Vorsprung, damit
+  /// es seinen Rueckstand erst einmal abraeumen kann.
+  void _platzWohlFrei(String von, int geraet) {
+    if (_platzVoll.remove('$von:$geraet') == null) return;
+    _platzWecker?.cancel();
+    _platzWecker = Timer(const Duration(seconds: 5), () {
+      _stosseNachversandAn();
+      _stellePlatzWecker();
+    });
+  }
+
+  void _vergissPlatz() {
+    _platzWecker?.cancel();
+    _platzVoll.clear();
+    _ausgangDraussen.clear();
+  }
+
+  /// Schickt einzelnen Geraeten nach, was ihnen noch fehlt ([Nachzuegler]).
+  ///
+  /// NUR UEBER DEN RELAY. Ein einzelnes weiteres Geraet ist ueber die Naehe nie
+  /// erreichbar, und jeder vergebliche Versuch kostete einen Kettenschluessel.
+  Future<void> _sendeNachzueglern() async {
+    final chats = _chats;
+    final store = _store;
+    if (chats == null || store == null) return;
+    for (final n in chats.nachzuegler()) {
+      if (!_relayOffen || !identical(_store, store)) return;
+      if (DateTime.now().toUtc().difference(n.seit) > nachzueglerFrist) {
+        chats.vergissNachzuegler(n);
+        continue;
+      }
+      // NUR AN BEKANNTE GERAETE, und das zuerst: ohne diese Zeile holte
+      // [_sendePayload] fuer eine Adresse ohne Sitzung ein Buendel, und das
+      // kostet jedes Mal einen Einmalschluessel.
+      final da = _bekannteGeraete(store, n.an).where(n.geraete.contains);
+      if (da.isEmpty || da.every((g) => _istPlatzVoll(n.an, g))) continue;
+      final p = _nutzlastFuer(chats, n);
+      if (p == null) {
+        chats.vergissNachzuegler(n);
+        continue;
+      }
+      final stand = _Geraetestand(nur: n.geraete);
+      try {
+        await _sendePayload(n.an, p, spiegeln: false, stand: stand);
+      } catch (_) {
+        continue;
+      }
+      final fehlt = n.geraete.difference(stand.draussen);
+      if (fehlt.isEmpty) {
+        chats.vergissNachzuegler(n);
+      } else if (fehlt.length != n.geraete.length) {
+        chats.merkeNachzuegler(n.mitGeraeten(fehlt));
+      }
+    }
+  }
+
+  /// Die Nachricht hinter einem [Nachzuegler], neu verpackt — oder null, wenn
+  /// es sie nicht mehr gibt (verfallen, geloescht, zurueckgenommen).
+  Payload? _nutzlastFuer(ChatRepository chats, Nachzuegler n) {
+    final m = chats.nachricht(n.chat, myId, n.id);
+    if (m == null || m.widerrufen) return null;
+    final Payload p;
+    try {
+      p = nachversand(m, _fristFuer(n.chat),
+          rezept: m.kind == MessageKind.anhang
+              ? chats.rezeptText(n.chat, myId, n.id)
+              : null);
+    } on StateError {
+      return null;
+    }
+    if (_istGruppe(n.chat)) return Payload.inGruppe(n.chat, p);
+    return n.an == myId ? Payload.spiegel(n.chat, p) : p;
+  }
+
+  /// Eine Kopie fuer die eigenen Geraete ist nicht (ganz) hinausgegangen.
+  ///
+  /// BIS 22.12.2026 WAR SIE DANN WEG: der Fehler wurde geschluckt, die
+  /// Nachricht stand auf "gesendet", und niemand holte die Kopie je nach. Ein
+  /// kurzer Abriss genau zwischen Nachricht und Kopie genuegte.
+  void _spiegelFehlt(BitdmSignalStore store, _Geraetestand stand, Payload spiegel,
+      {required String chat, String? nachricht}) {
+    final chats = _chats;
+    if (chats == null || !identical(_store, store)) return;
+    final fehlt =
+        _bekannteGeraete(store, myId).toSet().difference(stand.draussen);
+    if (fehlt.isEmpty) return;
+    if (nachricht != null) {
+      chats.merkeNachzuegler(Nachzuegler(
+          chat: chat,
+          id: nachricht,
+          an: myId,
+          geraete: fehlt,
+          seit: DateTime.now().toUtc()));
+      return;
+    }
+    // Eine Steuernachricht (Reaktion, Bearbeitung …) steht in keinem Verlauf,
+    // aus dem sie sich neu bauen liesse — die geht ganz in den Ausgang.
+    final seq = chats.legeInAusgang(myId, spiegel.toBytes());
+    if (stand.draussen.isNotEmpty) _ausgangDraussen[seq] = stand.draussen;
+  }
+
   /// Stellt den Wecker auf die naechste geplante Nachricht.
   ///
   /// EIN WECKER FUER ALLE, gestellt auf die fruehste. Klingelt er, schickt
@@ -4337,7 +4518,8 @@ class RealMessengerCore implements MessengerCore {
   /// WIRFT [_KeinMitgliedMehr], wenn ich nicht mehr in der Gruppe bin. Bis
   /// 25.09.2026 kam hier `relay` zurueck, und eine liegengebliebene Nachricht
   /// wurde als "gesendet" gezeigt, obwohl sie niemand bekam.
-  Future<Wegbescheid> _sendeAnGruppe(String gid, Payload p) async {
+  Future<Wegbescheid> _sendeAnGruppe(String gid, Payload p,
+      {String? nachricht}) async {
     final g = _chats?.gruppe(gid);
     final store = _store;
     if (g == null || store == null) {
@@ -4359,7 +4541,8 @@ class RealMessengerCore implements MessengerCore {
     for (final m in g.mitglieder) {
       if (m == myId || schon.contains(m) || quittiert.contains(m)) continue;
       try {
-        final b = await _sendePayload(m, huelle, spiegeln: false);
+        final b = await _sendePayload(m, huelle,
+            spiegeln: false, nachricht: nachricht, chat: gid);
         if (b.weg == Weg.liegt) {
           liegt = true;
         } else {
@@ -4377,10 +4560,14 @@ class RealMessengerCore implements MessengerCore {
       }
     }
     if (!schon.contains(myId) && _bekannteGeraete(store, myId).isNotEmpty) {
+      final stand = _Geraetestand();
       try {
-        final b = await _sendePayload(myId, huelle, spiegeln: false);
-        if (b.weg != Weg.liegt) schon.add(myId);
+        await _sendePayload(myId, huelle, spiegeln: false, stand: stand);
       } catch (_) {}
+      // Was jetzt fehlt, holt der Nachversand einzeln nach. In dieser Schleife
+      // nicht noch einmal: sie liefe nur, solange auch ein MITGLIED fehlt.
+      _spiegelFehlt(store, stand, huelle, chat: gid, nachricht: nachricht);
+      schon.add(myId);
     }
     if (liegt) return const Wegbescheid(Weg.liegt, 'ein Mitglied liegt');
     _gruppeDraussen.remove(schluessel);
@@ -4686,14 +4873,18 @@ class RealMessengerCore implements MessengerCore {
   /// Spiegelt eine Notiz an die eigenen anderen Geraete — NUR Text und
   /// Anhang. Kein Buendelabruf, aus demselben Grund wie in
   /// [_spiegleAnEigeneGeraete].
-  Future<void> _spiegleNotiz(BitdmSignalStore store, Payload p) async {
+  Future<void> _spiegleNotiz(BitdmSignalStore store, Payload p,
+      {String? nachricht}) async {
     if (!_notizArten.contains(p.kind)) return;
     if (_bekannteGeraete(store, myId).isEmpty) return;
+    final spiegel = Payload.spiegel(myId, p);
+    final stand = _Geraetestand();
     try {
-      await _sendePayload(myId, Payload.spiegel(myId, p), spiegeln: false);
+      await _sendePayload(myId, spiegel, spiegeln: false, stand: stand);
     } catch (_) {
-      // Eine Notiz, die das Tablet nicht erreicht, bleibt hier trotzdem.
+      // Was fehlt, steht in `stand`.
     }
+    _spiegelFehlt(store, stand, spiegel, chat: myId, nachricht: nachricht);
   }
 
   @override
@@ -4765,20 +4956,57 @@ class RealMessengerCore implements MessengerCore {
     await _versucheAusgang(seq, an, p);
   }
 
-  Future<void> _versucheAusgang(int seq, String an, Payload p) =>
-      _einAnlaufZurZeit('a:$seq', () => _versucheAusgangJetzt(seq, an, p));
+  Future<void> _versucheAusgang(int seq, String an, Payload p,
+          {DateTime? angelegt}) =>
+      _einAnlaufZurZeit(
+          'a:$seq', () => _versucheAusgangJetzt(seq, an, p, angelegt));
 
-  Future<void> _versucheAusgangJetzt(int seq, String an, Payload p) async {
+  Future<void> _versucheAusgangJetzt(
+      int seq, String an, Payload p, DateTime? angelegt) async {
+    void fertig() {
+      _chats?.trageAusDemAusgang(seq);
+      _ausgangDraussen.remove(seq);
+    }
+
+    // DIE KOPIE EINER STEUERNACHRICHT FUER DIE EIGENEN GERAETE
+    // ([_spiegelFehlt]). Gibt es keines mehr, ist sie erledigt — und nicht
+    // etwa ein Anlass, das eigene Buendel zu holen.
+    final alt = angelegt != null &&
+        DateTime.now().toUtc().difference(angelegt) > nachzueglerFrist;
+    final store = _store;
+    if (an == myId &&
+        (alt || (store != null && _bekannteGeraete(store, myId).isEmpty))) {
+      return fertig();
+    }
+    if (an == myId && !_relayOffen) return;
+    final stand = _Geraetestand(draussen: _ausgangDraussen[seq]);
     try {
       final bescheid = _istGruppe(an)
           ? await _sendeAnGruppe(an, p)
-          : await _sendePayload(an, p);
-      if (bescheid.weg == Weg.liegt) return;
-      _chats?.trageAusDemAusgang(seq);
+          : await _sendePayload(an, p, stand: stand);
+      if (bescheid.weg == Weg.liegt) {
+        // FEHLT NUR NOCH EIN VOLLES GERAET, und die Person hat es auf einem
+        // anderen: eine Quittung ist damit erledigt, alles andere wartet
+        // hoechstens so lange, wie der Relay es aufgehoben haette. Sonst
+        // sammelte ein Tablet in der Schublade hier jede Quittung.
+        if (stand.nurVolleFehlen &&
+            (alt || p.kind == PayloadKind.deliveryReceipt)) {
+          return fertig();
+        }
+        // Die eigenen Geraete warten darauf nicht mit.
+        if (stand.nurVolleFehlen &&
+            store != null &&
+            !_ausgangDraussen.containsKey(seq)) {
+          await _spiegleAnEigeneGeraete(store, an, p);
+        }
+        if (stand.draussen.isNotEmpty) _ausgangDraussen[seq] = stand.draussen;
+        return;
+      }
+      fertig();
     } on _KeinMitgliedMehr {
       // Dorthin geht nie wieder etwas; liegenlassen hiesse, es bei jedem
       // Nachversand erneut anzufassen.
-      _chats?.trageAusDemAusgang(seq);
+      fertig();
     } catch (_) {
       // Bleibt im Ausgang; der naechste Nachversand versucht es wieder.
     }
@@ -5451,15 +5679,18 @@ class RealMessengerCore implements MessengerCore {
             status: MessageStatus.sent,
             at: DateTime.now().toUtc()));
       }
-      if (store != null) await _spiegleNotiz(store, p);
+      if (store != null) {
+        await _spiegleNotiz(store, p, nachricht: eigeneNachricht);
+      }
       return;
     }
     try {
       final bescheid = _istGruppe(an)
-          ? await _sendeAnGruppe(an, p)
+          ? await _sendeAnGruppe(an, p, nachricht: eigeneNachricht)
           : await _sendePayload(an, p,
               schonBeimRelay: schonBeimRelay,
-              schonInDerNaehe: schonInDerNaehe);
+              schonInDerNaehe: schonInDerNaehe,
+              nachricht: eigeneNachricht);
       if (bescheid.weg == Weg.liegt) {
         // DER VERMERK GEHOERT AUF DIE PLATTE, BEVOR IRGENDETWAS ANDERES
         // PASSIERT. Er ist das Einzige, was Regel 2 ueber diesen Versuch
@@ -5590,7 +5821,16 @@ class RealMessengerCore implements MessengerCore {
     bool schonBeimRelay = false,
     bool schonInDerNaehe = false,
     bool spiegeln = true,
+    // Was welches Geraet schon hat und was nicht. Wer es wissen muss, gibt
+    // einen eigenen Zettel mit; sonst gilt er nur fuer diesen Versand.
+    _Geraetestand? stand,
+    // Die Kennung einer Nachricht aus dem eigenen Verlauf und ihre
+    // Unterhaltung. Nur damit laesst sich einem einzelnen Geraet spaeter
+    // etwas nachreichen ([Nachzuegler]).
+    String? nachricht,
+    String? chat,
   }) async {
+    stand ??= _Geraetestand();
     final store = _store;
     if (store == null) throw const NotInitializedException();
 
@@ -5697,6 +5937,20 @@ class RealMessengerCore implements MessengerCore {
 
     try {
       for (final g in ziele) {
+        if (stand.nur != null && !stand.nur!.contains(g)) continue;
+        if (stand.draussen.contains(g)) {
+          ueberRelay = true;
+          continue;
+        }
+        // VOLL, UND DIE PAUSE LAEUFT NOCH: gar nicht erst verschluesseln.
+        // Jeder abgewiesene Umschlag hat einen Kettenschluessel gekostet
+        // ([platzPauseAnfang]).
+        if (_istPlatzVoll(an, g)) {
+          stand.voll.add(g);
+          einesLiegt = true;
+          gruende.add('$g $relayPlatzVoll');
+          continue;
+        }
         final ziel = ProtocolAddress(name: an, deviceId: g);
         final ct = await _signalExklusiv(() async {
           final ct = await _chiffre(store).encrypt(
@@ -5743,6 +5997,15 @@ class RealMessengerCore implements MessengerCore {
         ueberNaehe = ueberNaehe || bescheid.weg == Weg.naehe;
         einesLiegt = einesLiegt || bescheid.weg == Weg.liegt;
         gruende.add('$g ${bescheid.grund}');
+        if (bescheid.weg != Weg.liegt) {
+          stand.draussen.add(g);
+          _platzVoll.remove('$an:$g');
+        } else if (bescheid.grund.contains(relayPlatzVoll)) {
+          stand.voll.add(g);
+          _merkePlatzVoll(an, g);
+        } else {
+          stand.liegt.add(g);
+        }
 
         // DER RELAY KENNT DIESES GERAET NICHT MEHR.
         //
@@ -5815,6 +6078,25 @@ class RealMessengerCore implements MessengerCore {
     //
     // Der Relay hat Vorrang vor der Naehe: das Zeichen "kein Server war
     // beteiligt" darf nur dran, wenn wirklich keiner beteiligt war.
+    //
+    // MIT EINER AUSNAHME (seit 22.12.2026): die Person hat die Nachricht, und
+    // nur bei einem weiteren Geraet von ihr ist der Platz voll — das Tablet,
+    // das seit Tagen in der Schublade liegt. Dann ist sie gesendet, und das
+    // volle Geraet bekommt sie einzeln nachgereicht. Bliebe sie ganz liegen,
+    // staende neben jeder Nachricht dieser Unterhaltung die Uhr, und die Kopie
+    // ans eigene Zweitgeraet ginge nie hinaus. Geheime ausgenommen: ihr Text
+    // ist nach der Zustellung geschwaerzt und liesse sich nicht neu verpacken.
+    final geheim = nachricht != null &&
+        (_chats?.geheimeNachrichten().contains(nachricht) ?? false);
+    if (nachricht != null && !geheim && stand.nurVolleFehlen) {
+      _chats?.merkeNachzuegler(Nachzuegler(
+          chat: chat ?? an,
+          id: nachricht,
+          an: an,
+          geraete: {...stand.voll},
+          seit: DateTime.now().toUtc()));
+      einesLiegt = false;
+    }
     final weg = einesLiegt
         ? Weg.liegt
         : ueberRelay
@@ -5833,7 +6115,7 @@ class RealMessengerCore implements MessengerCore {
     // Geraet — ein Spiegel legte sie auf jedem weiteren ab, ungeschwaerzt.
     if (spiegeln && weg != Weg.liegt &&
         !(_chats?.geheimeNachrichten().contains(p.messageId) ?? false)) {
-      await _spiegleAnEigeneGeraete(store, an, p);
+      await _spiegleAnEigeneGeraete(store, an, p, nachricht: nachricht);
     }
     return ergebnis;
   }
@@ -5849,24 +6131,29 @@ class RealMessengerCore implements MessengerCore {
   /// Adresse steht nicht in der Kontaktliste — es gaebe eine
   /// UnknownContactException fuer jede eigene Nachricht.
   ///
-  /// FEHLER WERDEN GESCHLUCKT. Ein misslungener Spiegel darf die Nachricht,
-  /// die schon bei der Gegenstelle liegt, nicht als liegengeblieben markieren.
+  /// EIN FEHLER BLEIBT HIER. Ein misslungener Spiegel darf die Nachricht, die
+  /// schon bei der Gegenstelle liegt, nicht als liegengeblieben markieren — er
+  /// wird fuer sich nachgeholt ([_spiegelFehlt]).
   Future<void> _spiegleAnEigeneGeraete(
     BitdmSignalStore store,
     String an,
-    Payload p,
-  ) async {
+    Payload p, {
+    String? nachricht,
+  }) async {
     if (!_spiegelfaehig(p.kind) || an == myId) return;
     // NUR AN SCHON BEKANNTE EIGENE GERAETE. Gaebe es hier einen Buendelabruf,
     // kostete jede einzelne Nachricht einen EIGENEN Einmalschluessel — auch
     // bei jemandem, der nur ein Telefon hat und nie eines dazustellen wird.
     // Die eigenen Geraete lernt `connect()` kennen, und das kostet keinen.
     if (_bekannteGeraete(store, myId).isEmpty) return;
+    final spiegel = Payload.spiegel(an, p);
+    final stand = _Geraetestand();
     try {
-      await _sendePayload(myId, Payload.spiegel(an, p), spiegeln: false);
+      await _sendePayload(myId, spiegel, spiegeln: false, stand: stand);
     } catch (_) {
-      // Beim naechsten Nachversand noch einmal.
+      // Was fehlt, steht in `stand`.
     }
+    _spiegelFehlt(store, stand, spiegel, chat: an, nachricht: nachricht);
   }
 
   /// Welche Arten gespiegelt werden.
@@ -6344,9 +6631,7 @@ class RealMessengerCore implements MessengerCore {
   /// Grob mit Absicht: welchen Weg eine EINZELNE Nachricht nimmt, entscheidet
   /// die Wegwahl. Hier geht es nur darum, eine Liste nicht gegen zwei
   /// geschlossene Tueren durchzuarbeiten.
-  bool get _einWegOffen =>
-      (_conn == ConnectionState.online && !_prefs.nurNahbereich) ||
-      (_nah?.bereit ?? false);
+  bool get _einWegOffen => _relayOffen || (_nah?.bereit ?? false);
 
   /// Holt nach, was beim letzten Mal nicht rausging.
   Future<void> _sendeUnversandtes() async {
@@ -6402,6 +6687,8 @@ class RealMessengerCore implements MessengerCore {
           vorlaeufig: vorlaeufig);
     }
 
+    await _sendeNachzueglern();
+
     // DER AUSGANG NACH DEN NACHRICHTEN, nicht davor: eine Reaktion oder
     // Bearbeitung kann sich auf eine Nachricht beziehen, die selbst noch
     // gerade nachgeschickt wird. Vor ihr angekommen, faende der Empfaenger
@@ -6418,7 +6705,7 @@ class RealMessengerCore implements MessengerCore {
         chats.trageAusDemAusgang(a.seq);
         continue;
       }
-      await _versucheAusgang(a.seq, a.chatId, p);
+      await _versucheAusgang(a.seq, a.chatId, p, angelegt: a.angelegt);
     }
   }
 
@@ -6532,6 +6819,7 @@ class RealMessengerCore implements MessengerCore {
     _beitrittsTimer?.cancel();
     _beitrittsTimer = null;
     _bremsWecker?.cancel();
+    _vergissPlatz();
     _gruppeDraussen.clear();
     beendeHinzufuegen();
     _infoSchluessel = null;
@@ -6653,6 +6941,7 @@ class RealMessengerCore implements MessengerCore {
     _beitrittsTimer = null;
     _bremsWecker?.cancel();
     _bremsPause = bremsPauseAnfang;
+    _vergissPlatz();
     _gruppeDraussen.clear();
     beendeHinzufuegen();
     final info = _infoSchluessel;
@@ -6711,6 +7000,7 @@ class RealMessengerCore implements MessengerCore {
     await _contacts.close();
     _geplantWecker?.cancel();
     _bremsWecker?.cancel();
+    _vergissPlatz();
     _gruppeDraussen.clear();
     await _verlaufWechsel.close();
     await _tippen.close();
@@ -6723,6 +7013,27 @@ class RealMessengerCore implements MessengerCore {
 /// Ende dieses Versands. Siehe [RealMessengerCore._sendeAnGruppe].
 class _KeinMitgliedMehr implements Exception {
   const _KeinMitgliedMehr();
+}
+
+/// Welches Geraet eines Empfaengers einen Umschlag hat und welches nicht.
+class _Geraetestand {
+  _Geraetestand({this.nur, Set<int>? draussen}) : draussen = {...?draussen};
+
+  /// Nur an diese Geraete; null heisst an alle.
+  final Set<int>? nur;
+
+  /// Beim Relay angenommen oder ueber die Naehe hinausgegangen.
+  final Set<int> draussen;
+
+  /// Vom Relay abgewiesen, weil dort kein Platz ist — oder noch in der Pause
+  /// danach.
+  final Set<int> voll = {};
+
+  /// Aus einem anderen Grund liegengeblieben.
+  final Set<int> liegt = {};
+
+  bool get nurVolleFehlen =>
+      draussen.isNotEmpty && voll.isNotEmpty && liegt.isEmpty;
 }
 
 /// Der Relay als Ausgang fuer die Wegwahl — eine duenne Huelle, sonst nichts.

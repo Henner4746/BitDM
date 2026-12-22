@@ -116,6 +116,15 @@ class Relaylage {
   /// Nachrichten", wie relay_server.py `msg_limit_ok`). Der Zaehler laeuft
   /// je abgewiesenem Rahmen herunter.
   final bremseFuer = <String, int>{};
+
+  /// Fuer diese Geraete ("adresse:geraet") hat der Relay keinen Platz mehr
+  /// ("Warteschlange voll", wie relay_server.py `platz_frei`).
+  final platzVoll = <String>{};
+
+  /// Wie oft sich ein Geraet abgemeldet hat ("Alles loeschen"), und ob der
+  /// Relay das ueberhaupt versteht.
+  int abgemeldet = 0;
+  bool kenntAbmelden = true;
 }
 
 class RelayAttrappe implements RelayClient {
@@ -228,6 +237,10 @@ class RelayAttrappe implements RelayClient {
     if (lage.unbekannteGeraete.contains(g)) {
       // Derselbe Text wie vom echten Relay (relay_server.py, Rahmen `error`).
       throw const RelayException('Zielgeraet unbekannt');
+    }
+    if (lage.platzVoll.contains('$to:$g')) {
+      // Derselbe Text wie vom echten Relay (relay_server.py, Rahmen `error`).
+      throw const RelayException('Warteschlange voll');
     }
     lage.gesendet.add((an: to, geraet: g, umschlag: c));
   }

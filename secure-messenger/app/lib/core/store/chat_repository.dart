@@ -1397,18 +1397,49 @@ class ChatRepository {
   }
 
   /// Was im Ausgang liegt, aelteste zuerst.
-  List<({int seq, String chatId, Uint8List nutzlast})> ausgang() => [
-        for (final r in db.raw
-            .select('SELECT seq, chat_id, nutzlast FROM ausgang ORDER BY seq'))
+  List<({int seq, String chatId, Uint8List nutzlast, DateTime angelegt})>
+      ausgang() => [
+        for (final r in db.raw.select(
+            'SELECT seq, chat_id, nutzlast, angelegt FROM ausgang ORDER BY seq'))
           (
             seq: r['seq'] as int,
             chatId: r['chat_id'] as String,
             nutzlast: Uint8List.fromList(r['nutzlast'] as List<int>),
+            angelegt: DateTime.fromMillisecondsSinceEpoch(r['angelegt'] as int,
+                isUtc: true),
           ),
       ];
 
   void trageAusDemAusgang(int seq) =>
       db.raw.execute('DELETE FROM ausgang WHERE seq = ?', [seq]);
+
+  // ═══════════════════════════════════════════════════════════ Nachzuegler
+
+  /// Merkt sich, welche einzelnen GERAETE eine eigene Nachricht noch nicht
+  /// haben, obwohl sie als gesendet gilt (siehe [Nachzuegler]).
+  ///
+  /// OHNE DEN INHALT, nur mit der Kennung: verfaellt die Nachricht oder
+  /// loescht der Nutzer sie, bleibt nirgends eine Kopie liegen. In `meta`
+  /// statt in einer eigenen Tabelle, weil es dafuer keine neue Schemastufe
+  /// braucht und eine aeltere Fassung die Zeilen einfach nicht ansieht.
+  void merkeNachzuegler(Nachzuegler n) => db.transaction((raw) => raw.execute(
+      'INSERT INTO meta (key, value) VALUES (?,?) '
+      'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+      [n._schluessel, jsonEncode(n._alsJson())]));
+
+  void vergissNachzuegler(Nachzuegler n) => db.transaction((raw) =>
+      raw.execute('DELETE FROM meta WHERE key = ?', [n._schluessel]));
+
+  /// Alle, aelteste zuerst.
+  List<Nachzuegler> nachzuegler() {
+    final aus = <Nachzuegler>[
+      for (final r in db.raw.select(
+          'SELECT value FROM meta WHERE key >= ? AND key < ?',
+          [Nachzuegler._vorsatz, '${Nachzuegler._vorsatz}~']))
+        ?Nachzuegler._lies(r['value'] as String),
+    ];
+    return aus..sort((a, b) => a.seit.compareTo(b.seit));
+  }
 
   // ═══════════════════════════════════════════════════════════════ Gruppen
 
@@ -1878,4 +1909,61 @@ class ChatRepository {
             : DateTime.fromMillisecondsSinceEpoch(r['expires_at'] as int,
                 isUtc: true),
       );
+}
+
+/// Eine eigene Nachricht, die bei einzelnen Geraeten noch fehlt.
+///
+/// ZWEI FAELLE, und beide verschluckte die App bis 22.12.2026 ohne ein Wort:
+///   * ein altes Zweitgeraet der Gegenstelle, dessen Platz beim Relay voll ist,
+///     waehrend ihr anderes Geraet die Nachricht laengst hat ([an] ist sie),
+///   * das eigene Zweitgeraet, dessen Kopie nicht hinausging ([an] ist die
+///     eigene Adresse).
+/// Der Nachversand schickt sie genau diesen Geraeten nach, hoechstens
+/// [RealMessengerCore.nachzueglerFrist] lang.
+class Nachzuegler {
+  const Nachzuegler({
+    required this.chat,
+    required this.id,
+    required this.an,
+    required this.geraete,
+    required this.seit,
+  });
+
+  /// In welcher Unterhaltung die Nachricht steht.
+  final String chat;
+  final String id;
+
+  /// An welche Adresse: die Gegenstelle, ein Gruppenmitglied oder ich.
+  final String an;
+  final Set<int> geraete;
+  final DateTime seit;
+
+  Nachzuegler mitGeraeten(Set<int> g) =>
+      Nachzuegler(chat: chat, id: id, an: an, geraete: g, seit: seit);
+
+  static const _vorsatz = 'nachzuegler:';
+  String get _schluessel => '$_vorsatz$an:$chat:$id';
+
+  Map<String, Object?> _alsJson() => {
+        'chat': chat,
+        'id': id,
+        'an': an,
+        'g': geraete.toList()..sort(),
+        'seit': seit.toUtc().millisecondsSinceEpoch,
+      };
+
+  static Nachzuegler? _lies(String roh) {
+    try {
+      final j = (jsonDecode(roh) as Map).cast<String, Object?>();
+      return Nachzuegler(
+        chat: j['chat']! as String,
+        id: j['id']! as String,
+        an: j['an']! as String,
+        geraete: {...(j['g']! as List).cast<int>()},
+        seit: DateTime.fromMillisecondsSinceEpoch(j['seit']! as int, isUtc: true),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 }
