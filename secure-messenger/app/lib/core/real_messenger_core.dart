@@ -1593,6 +1593,7 @@ class RealMessengerCore implements MessengerCore {
         baseUri: _relayWeg,
         identity: identitaet,
         geraeteKennung: geraetId == 1 ? null : geraetId,
+        erstFest: bisAllesFest,
       );
 
   /// Ein ueberholter Verbindungsversuch raeumt SICH auf und sonst nichts.

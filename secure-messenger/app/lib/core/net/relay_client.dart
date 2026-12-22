@@ -261,6 +261,7 @@ class RelayClient {
     Duration? ackTimeout,
     Duration? handshakeTimeout,
     this.geraeteKennung,
+    this.erstFest,
   })  : ackTimeout = ackTimeout ?? const Duration(seconds: 20),
         handshakeTimeout = handshakeTimeout ?? const Duration(seconds: 15);
 
@@ -269,6 +270,16 @@ class RelayClient {
   final SignalIdentity identity;
   final Duration ackTimeout;
   final Duration handshakeTimeout;
+
+  /// Kehrt zurueck, wenn alles bisher Gespeicherte einen Neustart uebersteht,
+  /// und sagt, ob es das tut. Nur im Browser gesetzt (store/festigkeit_web.dart);
+  /// auf dem Geraet steht es nach dem COMMIT schon fest.
+  ///
+  /// Gewartet wird an drei Stellen: bevor eine Nachricht bestaetigt wird (der
+  /// Relay loescht sie daraufhin), bevor etwas Verschluesseltes hinausgeht (der
+  /// Ratchet darf danach nicht zurueckspringen) und bevor Schluessel
+  /// hochgeladen werden (zu jedem muss der private Teil noch da sein).
+  final Future<bool> Function()? erstFest;
 
   /// Wie lang ein Nonce des Relays zu sein hat, auf das Byte.
   ///
@@ -427,6 +438,7 @@ class RelayClient {
     final signatur = identity.keyPair.sign(message: nachricht);
     final gs = geraeteSchluessel;
 
+    await erstFest?.call();
     final antwort = await _postJson('/register', {
       'bundle': bundle.toJson(),
       'signature': base64.encode(signatur),
@@ -915,6 +927,8 @@ class RelayClient {
   /// Warteschlange, ohne Anstoss.
   Future<void> sendeFluechtig(
       String to, int? geraet, Uint8List ciphertext) async {
+    if (_ws == null) throw const RelayException('nicht verbunden');
+    if (erstFest case final warteAuf?) await warteAuf();
     final ws = _ws;
     if (ws == null) throw const RelayException('nicht verbunden');
     if (!_kannFluechtig) {
@@ -981,6 +995,8 @@ class RelayClient {
   /// Rahmen — siehe [geraeteKennung].
   Future<void> sendeAnGeraet(
       String to, int? geraet, Uint8List ciphertext) async {
+    if (_ws == null) throw const RelayException('nicht verbunden');
+    if (erstFest case final warteAuf?) await warteAuf();
     final ws = _ws;
     if (ws == null) throw const RelayException('nicht verbunden');
 
@@ -1087,7 +1103,21 @@ class RelayClient {
   /// Wirft nicht, wenn die Verbindung weg ist: ein Nachweis, der nicht
   /// hinausgeht, ist kein Fehler. Die Zeile bleibt beim Relay liegen und
   /// kommt noch einmal — genau die Richtung, in die der Irrtum fallen soll.
+  ///
+  /// Mit [erstFest] geht der Nachweis erst hinaus, wenn die Zeile einen
+  /// Neustart uebersteht, und sonst gar nicht: dann schickt der Relay sie beim
+  /// naechsten Verbinden noch einmal, und doppelt gelesen wird nichts.
   void bestaetigeEmpfang(int q) {
+    if (erstFest case final warteAuf?) {
+      unawaited(warteAuf().then((ok) {
+        if (ok) _sendeNachweis(q);
+      }));
+    } else {
+      _sendeNachweis(q);
+    }
+  }
+
+  void _sendeNachweis(int q) {
     final ws = _ws;
     if (ws == null || !ws.offen) return;
     try {

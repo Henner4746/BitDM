@@ -13,6 +13,8 @@
 // `export 'common.dart';` weiter, CommonSqlite3 kommt also schon mit.
 import 'package:sqlite3/wasm.dart';
 
+import 'festigkeit_web.dart';
+
 /// Wird nur von [sqliteVorbereiten] gesetzt. `null` heisst: noch nicht geladen.
 WasmSqlite3? _laufzeit;
 
@@ -22,6 +24,19 @@ IndexedDbFileSystem? _dateisystem;
 
 /// Unter diesem Namen haengt das IndexedDB-Dateisystem an SQLite.
 const String _vfsName = 'bitdm-idb';
+
+/// So heisst die Datenbank in IndexedDB.
+const String _idbName = 'bitdm';
+
+Festigkeit? _festigkeit;
+
+/// Wartet, bis alles bisher Geschriebene in IndexedDB steht, und sagt, ob es
+/// das tut. Davon haengt ab, wann eine Nachricht dem Relay bestaetigt wird
+/// und wann eine eigene hinausgeht (net/relay_client.dart, `erstFest`).
+///
+/// Ohne Dateisystem ist auch nichts offen, was fehlen koennte.
+Future<bool> Function()? get bisAllesFest =>
+    () => _festigkeit?.bisJetzt() ?? Future<bool>.value(true);
 
 /// UND UNTER DIESEM WIRD GEOEFFNET — nicht unter [_vfsName].
 ///
@@ -88,8 +103,11 @@ Future<void> sqliteVorladen() async {
 /// Das Dateisystem in IndexedDB, einmal geoeffnet. GETRENNT VOM MODUL: um
 /// nachzusehen, ob eine alte Datenbank daliegt, braucht es SQLite nicht.
 Future<IndexedDbFileSystem> _oeffneDateisystem() =>
-    _oeffnung ??= IndexedDbFileSystem.open(dbName: 'bitdm', vfsName: _vfsName)
-        .then((fs) => _dateisystem = fs)
+    _oeffnung ??= IndexedDbFileSystem.open(dbName: _idbName, vfsName: _vfsName)
+        .then((fs) {
+      _festigkeit = Festigkeit(fs, datenbank: _idbName);
+      return _dateisystem = fs;
+    })
         .onError<Object>((fehler, spur) {
       _oeffnung = null;
       Error.throwWithStackTrace(fehler, spur);
@@ -147,7 +165,11 @@ Future<void> _bereiteVor() async {
   // haelt. Was das kostet, steht bei synchronous = FULL in
   // encrypted_database.dart: im schlimmsten Fall ein verbrauchter Prekey ohne
   // die zugehoerige neue Sitzung, also ein toter Gespraechsfaden mit diesem
-  // einen Gegenueber. Auf dem Telefon ist das ausgeschlossen, im Browser nicht.
+  // einen Gegenueber.
+  //
+  // SEIT 22.12.2026 WIRD DARAUF GEWARTET, WO ES ZAEHLT: bevor der Relay seine
+  // Kopie loeschen darf und bevor etwas Eigenes hinausgeht ([bisAllesFest]).
+  // Wer dazwischen neu laedt, bekommt die Nachricht noch einmal.
   final dateisystem = await _oeffneDateisystem();
   modul.registerVirtualFileSystem(dateisystem, makeDefault: true);
 
@@ -180,6 +202,7 @@ Future<void> loescheDatenbank(String pfad) async {
       // Weiter loeschen — dieselbe Haltung wie auf der Platte.
     }
   }
+  _festigkeit?.vergiss();
   await fs.flush();
 }
 

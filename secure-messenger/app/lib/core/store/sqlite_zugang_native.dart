@@ -69,6 +69,11 @@ Future<void> sqliteVorladen() async {}
 /// Das Gegenstueck im Browser wartet auf IndexedDB.
 Future<void> datenbankFestschreiben() async {}
 
+/// Nichts zu warten: nach dem COMMIT steht es in der Datei. `null` und keine
+/// leere Funktion, damit Senden und Bestaetigen hier keinen Umlauf der
+/// Ereignisschleife mehr brauchen als bisher.
+Future<bool> Function()? get bisAllesFest => null;
+
 /// Auf dem Geraet liegt die Entropie im Schluesselspeicher und ueberlebt den
 /// Neustart; eine Datenbank ohne Schluessel entsteht hier nicht im Normalfall.
 /// Das Verhalten bleibt deshalb, wie es war. Begruendung fuer den Browser in
