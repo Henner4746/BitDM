@@ -9,6 +9,7 @@ const Map<String, Map<String, String>> texteNVerlauf = {
         'Not sent. Your text is still in the field. Please try again.',
     'n_verlauf.zuLang':
         'That message is too long. Shorten it by about {n} characters.',
+    'n_verlauf.befehlPlanen': 'Commands cannot be scheduled.',
     // Tageszeilen im Verlauf.
     'n_verlauf.heute': 'Today',
     'n_verlauf.gestern': 'Yesterday',
@@ -57,6 +58,7 @@ const Map<String, Map<String, String>> texteNVerlauf = {
         'Nicht gesendet. Dein Text steht noch im Feld. Versuch es bitte noch einmal.',
     'n_verlauf.zuLang':
         'Diese Nachricht ist zu lang. Kürze sie um etwa {n} Zeichen.',
+    'n_verlauf.befehlPlanen': 'Befehle lassen sich nicht planen.',
     'n_verlauf.heute': 'Heute',
     'n_verlauf.gestern': 'Gestern',
     'n_verlauf.tag': '{w}, {t}. {m}',

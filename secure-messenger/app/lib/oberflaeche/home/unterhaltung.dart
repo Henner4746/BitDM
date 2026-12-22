@@ -245,7 +245,7 @@ extension _Unterhaltung on _HomeState {
     if (d.isEmpty || chat == null || _bearbeitungsZiel != null) return;
     // Sonst ging "/timer 1h" zur geplanten Zeit als Text hinaus.
     if (_istBefehl(d)) {
-      _hinweis(t('n_zeit.befehlNichtPlanbar'));
+      _hinweis(t('n_verlauf.befehlPlanen'));
       return;
     }
     final um = await _frageZeitpunkt();

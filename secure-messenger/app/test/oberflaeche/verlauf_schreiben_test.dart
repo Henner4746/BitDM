@@ -114,6 +114,53 @@ void main() {
     expect(fokus(tester), isTrue, reason: 'nach dem Senden ging die Tastatur zu');
   });
 
+  testWidgets('/shrug ALS ANTWORT TRAEGT DAS ZITAT, UND DIE LEISTE IST DANACH WEG', (tester) async {
+    await hinein(tester);
+    await tester.longPress(find.text('Zeile 4'));
+    await warte(tester);
+    await tester.tap(find.text('Reply'));
+    await warte(tester);
+    await tester.enterText(schreibfeld, '/shrug na gut');
+    await tester.pump();
+    await tippeSenden(tester);
+    await warte(tester);
+    expect(kern.verlauf.last.text, r'na gut ¯\_(ツ)_/¯');
+    expect(kern.verlauf.last.antwortAuf, 'z4', reason: 'das Zitat ging verloren');
+    expect(find.text('REPLY TO'), findsNothing);
+  });
+
+  testWidgets('EIN BEFEHL MIT TIPPFEHLER BLEIBT IM FELD STEHEN', (tester) async {
+    await hinein(tester);
+    await tester.enterText(schreibfeld, '/timer 5x');
+    await tester.pump();
+    await tippeSenden(tester);
+    await warte(tester);
+    expect(text(tester), '/timer 5x');
+    expect(kern.verlauf, hasLength(6), reason: 'der Befehl ging als Nachricht hinaus');
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('EIN BEFEHL LAESST SICH NICHT PLANEN, DAS SCHULTERZUCKEN SCHON', (tester) async {
+    await hinein(tester);
+    final knopf = tester.getTopLeft(sendeknopf) + const Offset(6, 24);
+    await tester.enterText(schreibfeld, '/timer 1h');
+    await tester.pump();
+    await tester.longPressAt(knopf);
+    await warte(tester);
+    expect(find.text('Commands cannot be scheduled.'), findsOneWidget);
+    expect(find.byType(DatePickerDialog), findsNothing);
+    expect(text(tester), '/timer 1h');
+    // Der Hinweis liegt ueber dem Feld, bis er ganz verschwunden ist.
+    await tester.pump(const Duration(seconds: 3));
+    await warte(tester, 1000);
+
+    await tester.enterText(schreibfeld, '/shrug');
+    await tester.pump();
+    await tester.longPressAt(knopf);
+    await warte(tester);
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+  });
+
   testWidgets('ANTWORTEN MACHT DAS FELD BEREIT, ZURUECK BRICHT ERST DIE ANTWORT AB',
       (tester) async {
     await hinein(tester);

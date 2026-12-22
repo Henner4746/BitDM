@@ -17,7 +17,6 @@ const Map<String, Map<String, String>> texteNZeit = {
     // Unterzeile der Notizen.
     'n_zeit.notizKopf': 'Only for you',
     // Befehle.
-    'n_zeit.befehlNichtPlanbar': 'You can only schedule messages, not commands.',
     'n_zeit.wipeNurKontakt': 'This only works in a chat with one person.',
     // Fenster zum Ausfuellen.
     'n_zeit.verwerfenFrage': 'Discard what you entered?',
@@ -69,7 +68,6 @@ const Map<String, Map<String, String>> texteNZeit = {
     'n_zeit.restAnsage': 'Verschwindet in {t}',
     'n_zeit.wartetAnsage': 'Verschwindet {t} nach dem Senden',
     'n_zeit.notizKopf': 'Nur für dich',
-    'n_zeit.befehlNichtPlanbar': 'Planen kannst du nur Nachrichten, keine Befehle.',
     'n_zeit.wipeNurKontakt': 'Das geht nur im Chat mit einer Person.',
     'n_zeit.verwerfenFrage': 'Eingaben verwerfen?',
     'n_zeit.verwerfenNein': 'Weiter schreiben',
