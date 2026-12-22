@@ -33,9 +33,12 @@ extension _Zahlung on _HomeState {
         notizEingabe: notiz.text,
         testnetz: waehrung == Waehrung.bitcoin ? testnetz : null);
 
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, neu) {
+    // Die Huelle ist eingabe_dialog.dart: quer mit Tastatur blieb hier von
+    // Adresse und Betrag nichts zu sehen, und ein Tipp daneben warf alles weg.
+    await _zeigeEingabe(
+      titel: t('payReqNew'),
+      gefuellt: () => [ziel, betrag, notiz].any((f) => f.text.trim().isNotEmpty),
+      inhalt: (neu) {
         // Beim Einfuegen schaltet die Waehrung von selbst um, wenn die
         // Eingabe eindeutig eine andere ist und dort taugt. Wer eine
         // Lightning-Rechnung in das Bitcoin-Feld legt, will Lightning.
@@ -55,11 +58,7 @@ extension _Zahlung on _HomeState {
                 .replaceFirst('{w}', pruefung?.erkannt?.anzeigename ?? '');
         InputDecoration feld(String hinweis) => InputDecoration(
             hintText: hinweis, counterText: '', hintStyle: mono(size: 13, color: p.dim));
-        return AlertDialog(
-          backgroundColor: p.surf,
-          title: Text(t('payReqNew'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        return [
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final w in Waehrung.values)
                   ChoiceChip(
@@ -99,7 +98,7 @@ extension _Zahlung on _HomeState {
                 ),
               ]),
               if (waehrung == Waehrung.bitcoin && st.wallet != null)
-                TextButton(
+                Align(alignment: Alignment.centerLeft, child: TextButton(
                   key: const ValueKey('zahlung-aus-wallet'),
                   onPressed: () async {
                     if (st.walletStand == null) await st.aktualisiereWallet();
@@ -110,7 +109,7 @@ extension _Zahlung on _HomeState {
                     geaendert(a);
                   },
                   child: Text('+ ${t('payFromWallet')}'),
-                ),
+                )),
               if (testnetz != null)
                 Text(t('payTestnet').replaceFirst('{n}', testnetz!),
                     style: mono(size: 11, weight: FontWeight.w600, color: p.tintInk)),
@@ -148,28 +147,21 @@ extension _Zahlung on _HomeState {
                       style: mono(size: 11.5, color: p.tintInk, height: 1.45)),
                 ),
               Text(t('payReqInfo'), style: mono(size: 10.5, color: p.muted, height: 1.5)),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-            TextButton(
-              key: const ValueKey('zahlung-senden'),
-              onPressed: () async {
-                final p = pruefe();
-                if (!p.ok) {
-                  gezeigt = true;
-                  neu(() => pruefung = p);
-                  return;
-                }
-                Navigator.pop(ctx);
-                _selbstGeschrieben = true;
-                await st.sendeZahlungsanfrage(cid, p.anfrage!);
-              },
-              child: Text(t('send')),
-            ),
-          ],
-        );
-      }),
+        ];
+      },
+      tun: t('send'),
+      tunKey: const ValueKey('zahlung-senden'),
+      beiTun: (ctx, neu) async {
+        final p = pruefe();
+        if (!p.ok) {
+          gezeigt = true;
+          neu(() => pruefung = p);
+          return;
+        }
+        Navigator.pop(ctx);
+        _selbstGeschrieben = true;
+        await st.sendeZahlungsanfrage(cid, p.anfrage!);
+      },
     );
     _entsorgeNachDemSchliessen([ziel, betrag, notiz]);
   }

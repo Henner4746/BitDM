@@ -27,9 +27,6 @@ const _nurAndroid = {
   'lockNoScreenLockBody',
   'fidoHold',
   'devpinSub',
-  // Anstoss ueber UnifiedPush: ein Android-Plugin, die Stufe '-2' gibt es
-  // am Rechner nicht.
-  'pushGuideIntro',
   // Eine Nachricht, die ueber Funk kam — Funk gibt es nur auf Android.
   'viaNearbyWhat',
 };

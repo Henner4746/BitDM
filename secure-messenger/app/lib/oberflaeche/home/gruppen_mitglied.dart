@@ -386,43 +386,6 @@ extension _GruppenMitglied on _HomeState {
         ),
       );
 
-  // ---- EINGABE NICHT VERLIEREN ----
-
-  /// Umschliesst ein Fenster mit Eingaben: daneben tippen oder "zurueck" fragt
-  /// erst, wenn schon etwas dasteht. "Abbrechen" geht weiter ohne Frage, das
-  /// ist eine Entscheidung. Bisher war der Name nach einem Tipp daneben weg.
-  Widget _fragtVorVerwerfen({required bool Function() leer, required Widget child}) =>
-      Builder(builder: (ctx) => PopScope(
-            canPop: false,
-            onPopInvokedWithResult: (weg, _) async {
-              if (weg) return;
-              final ja = leer() ||
-                  await showDialog<bool>(
-                        context: ctx,
-                        builder: (frage) => AlertDialog(
-                          key: const ValueKey('gruppe-verwerfen-frage'),
-                          backgroundColor: p.surf,
-                          scrollable: true,
-                          title: Text(t('n_gruppen.verwerfenFrage'),
-                              style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-                          content: Text(t('n_gruppen.verwerfenText'),
-                              style: mono(size: 12.5, color: p.muted, height: 1.5)),
-                          actions: [
-                            TextButton(
-                                onPressed: () => Navigator.pop(frage, false),
-                                child: Text(t('n_gruppen.weiter'))),
-                            TextButton(
-                                onPressed: () => Navigator.pop(frage, true),
-                                child: Text(t('n_gruppen.verwerfen'))),
-                          ],
-                        ),
-                      ) ==
-                      true;
-              if (ja && ctx.mounted) Navigator.pop(ctx);
-            },
-            child: child,
-          ));
-
   /// Das Zeichen einer Gruppe: die Zahl der Mitglieder im Kasten — in der
   /// Liste und im Kopf des Chats dasselbe (bis 22.12.2026 stand dort ein
   /// Muster, das man fuer eine andere Unterhaltung halten konnte).

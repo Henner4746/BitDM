@@ -100,62 +100,57 @@ extension _Spitznamen on _HomeState {
     final alt = st.spitznameVon(adresse);
     final feld = TextEditingController(text: alt ?? '');
     // null heisst abgebrochen, '' heisst loeschen.
-    final neu = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: p.surf,
-        title: Text(t('spitznamen.titel'),
-            style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-        content: SizedBox(
-          width: 320,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            TextField(
-              key: const ValueKey('spitzname-feld'),
-              controller: feld,
-              autofocus: true,
-              maxLength: Spitzname.maxLaenge,
-              // DIE TASTATUR LERNT IHN NICHT. Sonst schluege sie den Namen
-              // spaeter in anderen Apps vor — und er haette das Geraet doch
-              // verlassen, nur eben ins Woerterbuch der Tastatur.
-              enableIMEPersonalizedLearning: false,
-              textCapitalization: TextCapitalization.words,
-              onSubmitted: (v) => Navigator.of(ctx).pop(v),
-              style: mono(size: 13, color: p.ink),
-              decoration: InputDecoration(
-                  hintText: t('spitznamen.feld'),
-                  counterText: '',
-                  hintStyle: mono(size: 13, color: p.dim)),
-            ),
-            const SizedBox(height: 8),
-            Text(spitznamenHinweis(adresse),
-                style: mono(size: 11, color: p.dim, height: 1.45)),
-          ]),
+    String? neu;
+    void fertig(BuildContext ctx, String wert) {
+      neu = wert;
+      Navigator.pop(ctx);
+    }
+
+    // eingabe_dialog.dart: quer mit Tastatur blieb vom Feld sonst nichts zu
+    // sehen, und ein Tipp daneben nahm den getippten Namen mit.
+    await _zeigeEingabe(
+      titel: t('spitznamen.titel'),
+      gefuellt: () => feld.text.trim() != (alt ?? ''),
+      inhalt: (_) => [
+        Builder(
+          builder: (ctx) => TextField(
+            key: const ValueKey('spitzname-feld'),
+            controller: feld,
+            autofocus: true,
+            maxLength: Spitzname.maxLaenge,
+            // DIE TASTATUR LERNT IHN NICHT. Sonst schluege sie den Namen
+            // spaeter in anderen Apps vor — und er haette das Geraet doch
+            // verlassen, nur eben ins Woerterbuch der Tastatur.
+            enableIMEPersonalizedLearning: false,
+            textCapitalization: TextCapitalization.words,
+            onSubmitted: (v) => fertig(ctx, v),
+            style: mono(size: 13, color: p.ink),
+            decoration: InputDecoration(
+                hintText: t('spitznamen.feld'),
+                counterText: '',
+                hintStyle: mono(size: 13, color: p.dim)),
+          ),
         ),
-        actions: [
-          if (alt != null)
-            TextButton(
+        const SizedBox(height: 8),
+        Text(spitznamenHinweis(adresse),
+            style: mono(size: 11, color: p.dim, height: 1.45)),
+      ],
+      ausserdem: alt == null
+          ? null
+          : (
               key: const ValueKey('spitzname-loeschen'),
-              onPressed: () => Navigator.of(ctx).pop(''),
-              child: Text(t('spitznamen.loeschen'),
-                  style: mono(size: 12.5, color: p.muted)),
+              text: t('spitznamen.loeschen'),
+              tu: (ctx) => fertig(ctx, ''),
             ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(t('cancel'), style: mono(size: 12.5, color: p.muted)),
-          ),
-          TextButton(
-            key: const ValueKey('spitzname-speichern'),
-            onPressed: () => Navigator.of(ctx).pop(feld.text),
-            child: Text(t('actSave'),
-                style: mono(size: 12.5, weight: FontWeight.w500, color: p.accLight)),
-          ),
-        ],
-      ),
+      tun: t('actSave'),
+      tunKey: const ValueKey('spitzname-speichern'),
+      beiTun: (ctx, _) => fertig(ctx, feld.text),
     );
     _entsorgeNachDemSchliessen([feld]);
-    if (neu == null || !mounted) return;
+    final wert = neu;
+    if (wert == null || !mounted) return;
     try {
-      await st.setzeSpitzname(adresse, neu.trim().isEmpty ? null : neu);
+      await st.setzeSpitzname(adresse, wert.trim().isEmpty ? null : wert);
     } on MessengerException {
       // Den Kontakt gibt es inzwischen nicht mehr — dann gibt es auch nichts
       // mehr zu benennen, und das Blatt schliesst sich ohnehin.
