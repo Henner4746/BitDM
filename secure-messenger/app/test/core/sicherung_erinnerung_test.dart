@@ -143,6 +143,29 @@ void main() {
       expect(st.sicherungAnbieten, isFalse);
     });
 
+    test('DAS ANGEBOT UEBERLEBT DEN NEUSTART und geht mit der ersten Nachricht',
+        () async {
+      final kern = FakeMessengerCore();
+      final st = AppState(kern);
+      addTearDown(st.dispose);
+      await st.boot();
+      await st.identitaetWiederherstellen(Bip39.generate());
+
+      // "Neustart": ein neuer Zustand mit denselben gespeicherten Einstellungen.
+      final kern2 = FakeMessengerCore()..simulateExistingIdentity = true;
+      await kern2.setPreferences(await kern.getPreferences());
+      final neu = AppState(kern2);
+      addTearDown(neu.dispose);
+      await neu.boot();
+      expect(neu.sicherungAnbieten, isTrue,
+          reason: 'nach dem Neustart war die Karte weg, vor dem Einspielen');
+
+      await neu.senden(neu.aktiveKontakte.first.id, 'Hallo');
+      expect(neu.sicherungAnbieten, isFalse);
+      await pumpEventQueue();
+      expect((await kern2.getPreferences()).sicherungAngebot, isFalse);
+    });
+
     test('eine NEU angelegte Identitaet bekommt kein Angebot', () async {
       final st = AppState(FakeMessengerCore());
       addTearDown(st.dispose);

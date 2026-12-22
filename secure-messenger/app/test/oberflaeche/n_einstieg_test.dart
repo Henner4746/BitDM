@@ -4,11 +4,14 @@
 //     unten, auf kleinen Bildschirmen, quer und mit grosser Schrift;
 //   * wer die App auf den Woertern oder in der Kontrolle schliesst, wird beim
 //     naechsten Start erinnert;
-//   * die Kontrolle nennt die falschen Nummern.
+//   * die Kontrolle nennt die falschen Nummern;
+//   * "Woerter neu eingeben" loescht nichts, was noch gebraucht wird;
+//   * nach dem Wiederherstellen kommt der Schutz-Schritt.
 //
 // Die Woerter sind die des Entwurfskerns ("abandon … about"); kein Geheimnis.
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/crypto/bip39.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart' show AppPreferences;
 import 'package:bitdm/data.dart' show textFuer;
@@ -22,7 +25,7 @@ import '../support/echte_schriften.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 void main() {
-  late FakeMessengerCore kern;
+  late _ZaehlenderKern kern;
   late AppState st;
 
   TestDefaultBinaryMessenger bote() =>
@@ -33,7 +36,7 @@ void main() {
   setUp(() {
     bote().setMockMethodCallHandler(
         const MethodChannel('bitdm/fenster'), (_) async => true);
-    kern = FakeMessengerCore();
+    kern = _ZaehlenderKern();
     st = AppState(kern)..updateBenachrichtigen = false;
   });
 
@@ -196,7 +199,7 @@ void main() {
     Future<AppState> neustart(WidgetTester tester) async {
       final prefs = await kern.getPreferences();
       await tester.pumpWidget(const SizedBox());
-      kern = FakeMessengerCore()..simulateExistingIdentity = true;
+      kern = _ZaehlenderKern()..simulateExistingIdentity = true;
       await kern.setPreferences(prefs);
       final neu = AppState(kern)..updateBenachrichtigen = false;
       addTearDown(neu.dispose);
@@ -261,4 +264,142 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
   });
+
+  group('WOERTER NEU EINGEBEN (die Karte nach dem Wiederherstellen)', () {
+    final karte = find.byKey(const ValueKey('woerter-unbekannt'));
+    final feld = find.byType(TextField);
+    late _UnbekannterStand us;
+
+    /// Eine Identitaet aus gueltigen Woertern, die der Relay nicht kennt.
+    Future<List<String>> mitKarte(WidgetTester tester) async {
+      groesse(tester, const Size(420, 1600));
+      us = _UnbekannterStand(kern)..updateBenachrichtigen = false;
+      addTearDown(us.dispose);
+      final woerter = Bip39.generate();
+      await starte(tester, mit: us);
+      await tester.runAsync(() => us.identitaetWiederherstellen(woerter));
+      us.unbekannt = true;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(BitApp(state: us));
+      await warte(tester, 800);
+      expect(karte, findsOneWidget);
+      await tippe(tester, find.text(txt('en', 'restoreUnknownAgain').toUpperCase()));
+      return woerter;
+    }
+
+    Future<void> los(WidgetTester tester) async {
+      await tippe(tester, find.text(txt('en', 'restoreDo').toUpperCase()).last);
+      await warte(tester, 1600);
+    }
+
+    testWidgets('DIE WOERTER STEHEN IM FELD, geloescht ist nichts; dieselben '
+        'noch einmal aendern nichts', (tester) async {
+      final woerter = await mitKarte(tester);
+      expect(us.hatIdentitaet, isTrue,
+          reason: 'die Identitaet war schon weg, bevor etwas eingegeben wurde');
+      expect(tester.widget<TextField>(feld).controller!.text, woerter.join(' '));
+
+      await los(tester);
+      expect(kern.geloescht, 0,
+          reason: 'dieselben Woerter: das eigene Geraet waere danach ein fremdes');
+      expect(us.unbekannt, isFalse, reason: 'die Frage ist beantwortet');
+      expect(karte, findsNothing);
+      expect(find.text(txt('en', 'restoreTitle').toUpperCase()), findsNothing);
+      expect(us.hatIdentitaet, isTrue);
+    });
+
+    testWidgets('EIN TIPPFEHLER LOESCHT NICHTS, und zurueck geht es in die '
+        'Chatliste', (tester) async {
+      final woerter = await mitKarte(tester);
+      // Zwoelfmal dasselbe Wort: jedes steht in der Liste, die Pruefsumme
+      // stimmt nicht.
+      await tester.enterText(feld, List.filled(12, 'abandon').join(' '));
+      await los(tester);
+      expect(kern.geloescht, 0);
+      expect(find.text(txt('en', 'restoreChecksum')), findsOneWidget);
+      expect(us.hatIdentitaet, isTrue);
+
+      await tester.enterText(feld, woerter.join(' '));
+      await tippe(tester, find.text('‹'));
+      expect(karte, findsOneWidget, reason: 'zurueck fuehrte nicht zur Liste');
+      // Und die Woerter liegen nicht mehr im Feld.
+      expect(us.hatIdentitaet, isTrue);
+    });
+
+    testWidgets('ANDERE WOERTER: erst die Frage (hier sind Kontakte), dann '
+        'ersetzt', (tester) async {
+      await mitKarte(tester);
+      final andere = Bip39.generate();
+      await tester.enterText(feld, andere.join(' '));
+      await los(tester);
+      final frage = find.byKey(const ValueKey('identitaet-ersetzen'));
+      expect(frage, findsOneWidget);
+      expect(kern.geloescht, 0);
+
+      // Abbrechen: alles bleibt, die Eingabe auch.
+      await tippe(tester, find.descendant(
+          of: frage, matching: find.text(txt('en', 'cancel'))));
+      expect(kern.geloescht, 0);
+      expect(tester.widget<TextField>(feld).controller!.text, andere.join(' '));
+
+      us.unbekannt = false;
+      await los(tester);
+      await tippe(tester, find.byKey(const ValueKey('identitaet-ersetzen-ja')));
+      await warte(tester, 1600);
+      expect(kern.geloescht, 1);
+      expect(us.hatIdentitaet, isTrue);
+      expect(kern.zuletztWiederhergestellt, andere);
+    });
+  });
+
+  testWidgets('NACH DEM WIEDERHERSTELLEN KOMMT DER SCHUTZ-SCHRITT, danach die '
+      'Chatliste', (tester) async {
+    groesse(tester, const Size(420, 1400));
+    await starte(tester);
+    await tippe(tester, find.text(txt('en', 'restoreLink').toUpperCase()));
+    await tester.enterText(find.byType(TextField).first, Bip39.generate().join(' '));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tippe(tester, find.text(txt('en', 'restoreDo').toUpperCase()).last);
+    await warte(tester, 1600);
+    expect(find.text('SKIP FOR NOW'), findsOneWidget,
+        reason: 'wer umzog, wurde nie nach einem Schutz gefragt');
+    await tippe(tester, find.text('SKIP FOR NOW'));
+    await tippe(tester, find.byKey(const ValueKey('ohne-schutz-weiter')));
+    expect(find.byKey(const ValueKey('sicherung-angebot')), findsOneWidget,
+        reason: 'danach gehoert die Chatliste hin, nicht "Meine ID"');
+  });
+}
+
+/// Zaehlt das Loeschen und merkt sich, womit zuletzt wiederhergestellt wurde.
+class _ZaehlenderKern extends FakeMessengerCore {
+  int geloescht = 0;
+  List<String>? zuletztWiederhergestellt;
+
+  @override
+  Future<void> wipeEverything() {
+    geloescht++;
+    return super.wipeEverything();
+  }
+
+  @override
+  Future<String> restoreIdentity(List<String> words) {
+    zuletztWiederhergestellt = List.of(words);
+    return super.restoreIdentity(words);
+  }
+}
+
+/// Der Entwurfskern hat keinen Relay, der etwas nicht kennen koennte.
+class _UnbekannterStand extends AppState {
+  _UnbekannterStand(super.core);
+
+  bool unbekannt = false;
+
+  @override
+  bool get wiederhergestelltUnbekannt => unbekannt;
+
+  @override
+  void wiederhergestelltStimmt() {
+    unbekannt = false;
+    notifyListeners();
+  }
 }

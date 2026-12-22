@@ -1929,6 +1929,9 @@ class AppState extends ChangeNotifier {
         : m.copyWith(status: frueh);
     verlaeufe[chatId] = [...?verlaeufe[chatId], mit];
     _planeVerfall();
+    // WER SCHREIBT, HAT ANGEFANGEN, und fragt nicht mehr nach der Sicherung.
+    // Eine Karte, die nur Wegtippen kennt, stuende sonst ewig da.
+    sicherungAngebotWeg();
   }
 
   /// Zaehlt die Laeufe von [_ladeKontakteNeu].
@@ -2035,19 +2038,22 @@ class AppState extends ChangeNotifier {
   Future<void> identitaetAnlegen({bool kontrolleOffen = false}) async {
     frischePhrase = await core.createIdentity();
     hatIdentitaet = true;
-    if (kontrolleOffen) {
-      try {
-        await core.setPreferences(
-            (await core.getPreferences()).copyWith(woerterPruefen: true));
-      } on Object {
-        // Ein Merker darf das Anlegen nicht aufhalten: die Woerter muessen
-        // jetzt auf den Bildschirm.
-      }
-    }
+    if (kontrolleOffen) await _merkeVorab((e) => e.copyWith(woerterPruefen: true));
     abgemeldetHinweis = false;
-    sicherungAnbieten = false;
     await _nachIdentitaet();
     notifyListeners();
+  }
+
+  /// Schreibt etwas in die Einstellungen einer eben entstandenen Identitaet,
+  /// BEVOR [_nachIdentitaet] sie laedt. Scheitert nie laut: ein Merker darf
+  /// Anlegen und Wiederherstellen nicht aufhalten.
+  Future<void> _merkeVorab(
+      AppPreferences Function(AppPreferences) aendere) async {
+    try {
+      await core.setPreferences(aendere(await core.getPreferences()));
+    } on Object {
+      // Dann eben ohne.
+    }
   }
 
   Future<bool> identitaetWiederherstellen(List<String> woerter) async {
@@ -2063,7 +2069,7 @@ class AppState extends ChangeNotifier {
       // DAS EINSPIELEN GLEICH ANBIETEN (Karte ueber der Chatliste): die
       // Woerter bringen die Identitaet zurueck, Kontakte und Verlauf nur eine
       // Sicherung.
-      sicherungAnbieten = true;
+      await _merkeVorab((e) => e.copyWith(sicherungAngebot: true));
       // Eine alte Meldung vom Fehlversuch davor gehoert nicht mehr hierher.
       if (letzterFehler == 'phraseUngueltig') letzterFehler = null;
       await _nachIdentitaet();
@@ -2667,12 +2673,18 @@ class AppState extends ChangeNotifier {
   // (Erstnutzer-Bewertung vom 20.12.2026).
 
   /// Nach dem Wiederherstellen mit den zwoelf Woertern: "Sicherung
-  /// einspielen" anbieten. Nur bis zum Einspielen oder "Nicht jetzt" — und
-  /// nur in dieser Sitzung; die Einstellungen haben das Einspielen weiter.
-  bool sicherungAnbieten = false;
+  /// einspielen" anbieten — bis zum Einspielen, "Nicht jetzt" oder zur ersten
+  /// eigenen Nachricht ([_haengeEigeneAn]), auch ueber einen Neustart hinweg
+  /// ([AppPreferences.sicherungAngebot]). Die Einstellungen haben das
+  /// Einspielen weiter.
+  bool get sicherungAnbieten => einstellungen.sicherungAngebot;
 
   void sicherungAngebotWeg() {
-    sicherungAnbieten = false;
+    if (!sicherungAnbieten) return;
+    // SOFORT WEG, gespeichert wird gleich danach: die Karte soll nicht stehen
+    // bleiben, bis die Datenbank fertig ist.
+    einstellungen = einstellungen.copyWith(sicherungAngebot: false);
+    unawaited(_merkeEinstellung((e) => e));
     notifyListeners();
   }
 
@@ -2836,7 +2848,7 @@ class AppState extends ChangeNotifier {
   Future<int?> _spieleEin(Uint8List daten) async {
     try {
       final n = await core.spieleSicherungEin(daten);
-      sicherungAnbieten = false;
+      sicherungAngebotWeg();
       await _ladeKontakteNeu();
       for (final id in verlaeufe.keys.toList()) {
         await _ladeNeu(id);
@@ -3940,7 +3952,6 @@ class AppState extends ChangeNotifier {
     reaktionen.clear();
     stimmen.clear();
     frischePhrase = null;
-    sicherungAnbieten = false;
     letzterFehler = null;
     letzteTechnischeMeldung = null;
     verbindung = ConnectionState.disconnected;

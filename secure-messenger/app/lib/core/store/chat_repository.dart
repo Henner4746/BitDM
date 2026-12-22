@@ -621,6 +621,7 @@ class ChatRepository {
       fassungSpaeter: (lies('fassung_spaeter') ?? '').isEmpty ? null : lies('fassung_spaeter'),
       fassungGemeldet: (lies('fassung_gemeldet') ?? '').isEmpty ? null : lies('fassung_gemeldet'),
       woerterPruefen: lies('woerter_pruefen') == '1',
+      sicherungAngebot: lies('sicherung_angebot') == '1',
       // Ab Werk AN, also `!= '0'` wie bei autoScroll.
       sicherungErinnern: lies('sicherung_erinnern') != '0',
       sicherungSeit: _zeitpunkt(lies('sicherung_seit')),
@@ -657,6 +658,7 @@ class ChatRepository {
       setze('fassung_spaeter', p.fassungSpaeter ?? '');
       setze('fassung_gemeldet', p.fassungGemeldet ?? '');
       setze('woerter_pruefen', p.woerterPruefen ? '1' : '0');
+      setze('sicherung_angebot', p.sicherungAngebot ? '1' : '0');
       setze('sicherung_erinnern', p.sicherungErinnern ? '1' : '0');
       setze('sicherung_seit',
           '${p.sicherungSeit?.toUtc().millisecondsSinceEpoch ?? ''}');
