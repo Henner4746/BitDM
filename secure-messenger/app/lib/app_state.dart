@@ -3932,9 +3932,15 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> allesLoeschen() async {
+  /// "Alles loeschen" (siehe oben).
+  ///
+  /// [abmelden]: dem Relay vorher Bescheid geben, dass dieses Geraet geht
+  /// ([RealMessengerCore.verabschiedeVomRelay], ohne darauf zu warten). Nur wo
+  /// der Nutzer in Ruhe loescht — Panik-Passwort und Fernloeschung nicht.
+  Future<void> allesLoeschen({bool abmelden = false}) async {
     _wiederverbindung?.cancel();
     _wiederverbindung = null;
+    if (abmelden) _echt?.verabschiedeVomRelay();
     _fehlversuche = 0;
     unawaited(Benachrichtigungen.instanz.nimmWarnungWeg());
 

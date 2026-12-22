@@ -672,7 +672,7 @@ extension _Chatliste on _HomeState {
             outlineBtn(t('restoreUnknownAgain'), () async {
               // Die eben angelegte Identitaet hat nichts: keine Kontakte,
               // keinen Verlauf. Weg damit, und noch einmal eingeben.
-              await st.allesLoeschen();
+              await st.allesLoeschen(abmelden: true);
               if (mounted) setState(() => screen = 'restore');
             }, padding: const EdgeInsets.all(9)),
             outlineBtn(t('restoreUnknownOk'), st.wiederhergestelltStimmt,

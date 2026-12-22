@@ -6906,6 +6906,41 @@ class RealMessengerCore implements MessengerCore {
     return base64Url.encode(b).replaceAll('=', '');
   }
 
+  /// Sagt dem Relay, dass dieses Geraet geht, bevor [wipeEverything] laeuft.
+  ///
+  /// KEHRT SOFORT ZURUECK. Der Rahmen ist beim Verlassen schon auf der
+  /// Leitung; auf die Antwort wartet die Verbindung fuer sich, hoechstens
+  /// [_abschiedsFrist], waehrend das Loeschen laeuft. Es haengt also nie
+  /// daran, ob ein Relay antwortet. Ohne Verbindung geschieht nichts: dann
+  /// vergisst der Relay das Geraet nach dreissig Tagen von selbst, wie bisher.
+  ///
+  /// NICHT AUF DEM PANIK-WEG und nicht bei der Fernloeschung: dort zaehlt
+  /// allein, dass alles sofort weg ist.
+  ///
+  /// Die Geraeteliste bleibt, wie sie ist — sie ist signiert und gehoert allen
+  /// Geraeten. Ein anderes Geraet nimmt dieses dort heraus.
+  void verabschiedeVomRelay() {
+    final r = _relay;
+    if (r == null || !r.isConnected) return;
+    // AUSGEHAENGT: was jetzt noch hereinkommt, gehoert zu einer Identitaet, die
+    // gerade verschwindet.
+    _relay = null;
+    unawaited(_relayAbo?.cancel());
+    _relayAbo = null;
+    unawaited(() async {
+      try {
+        await r.meldeAb().timeout(_abschiedsFrist);
+      } catch (_) {
+        // Alter Relay, Abriss — das Loeschen laeuft ohnehin weiter.
+      }
+      try {
+        await r.dispose();
+      } catch (_) {}
+    }());
+  }
+
+  static const Duration _abschiedsFrist = Duration(seconds: 2);
+
   /// Loescht Identitaet, Schluessel und Nachrichten — unwiderruflich.
   ///
   /// DIE REIHENFOLGE IST WICHTIG. Zuerst die Entropie aus dem

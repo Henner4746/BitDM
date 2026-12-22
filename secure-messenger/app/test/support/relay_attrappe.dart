@@ -252,6 +252,13 @@ class RelayAttrappe implements RelayClient {
   void setzePushEndpunkt(String? e) {}
 
   @override
+  Future<void> meldeAb() async {
+    lage.abgemeldet++;
+    // Ein alter Relay antwortet darauf nie.
+    if (!lage.kenntAbmelden) await Completer<void>().future;
+  }
+
+  @override
   Future<void> close() async => verbunden = false;
 
   @override

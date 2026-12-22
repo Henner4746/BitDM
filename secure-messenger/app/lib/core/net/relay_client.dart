@@ -798,6 +798,9 @@ class RelayClient {
       case 'beitritt':
         _events.add(const RelayBeitritt());
 
+      case 'abmelden_ok':
+        _abmeldungFertig();
+
       case 'push_ok':
         // Die Bestaetigung fuer den Anstoss-Endpunkt. Niemand wartet darauf —
         // sie hier trotzdem zu nennen, ist wichtig: sonst faellt sie unten in
@@ -838,6 +841,30 @@ class RelayClient {
       if (!c.isCompleted) c.completeError(RelayException(grund));
     }
     _wartendeMarken.clear();
+    _abmeldungFertig();
+  }
+
+  Completer<void>? _abmeldung;
+
+  void _abmeldungFertig() {
+    final c = _abmeldung;
+    _abmeldung = null;
+    if (c != null && !c.isCompleted) c.complete();
+  }
+
+  /// Dieses Geraet geht fuer immer ("Alles loeschen"): der Relay soll
+  /// Schluessel, wartende Post und Anstoss-Adresse gleich wegwerfen, statt sie
+  /// dreissig Tage aufzuheben.
+  ///
+  /// Kehrt zurueck, sobald er es bestaetigt oder die Verbindung endet. Ein
+  /// Relay vor dem 22.12.2026 uebergeht den Rahmen und antwortet nie — WER DAS
+  /// AUFRUFT, SETZT EINE FRIST.
+  Future<void> meldeAb() async {
+    final ws = _ws;
+    if (ws == null) throw const RelayException('nicht verbunden');
+    final c = _abmeldung ??= Completer<void>();
+    ws.sende(jsonEncode({'type': 'abmelden'}));
+    await c.future;
   }
 
   // ════════════════════════════════════════════════════════════════ Senden
