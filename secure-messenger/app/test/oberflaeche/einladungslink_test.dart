@@ -157,6 +157,22 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  // Browserpruefung vom 22.12.2026: im ersten Tab erledigt, im zweiten "Hier
+  // benutzen" gedrueckt, und "Kontakt hinzufuegen" ging mit jemandem auf, der
+  // laengst Kontakt war.
+  testWidgets('SCHON KONTAKT: der Link oeffnet den Chat statt "Kontakt hinzufuegen"',
+      (tester) async {
+    st = mitIdentitaet();
+    await starte(tester);
+    final da = st.aktiveKontakte.first.id;
+    eingang.nimmLink(einladungsAppLink(da));
+    await warte(tester);
+    expect(find.text(en('addTitle').toUpperCase()), findsNothing);
+    expect(st.offeneUnterhaltung, da);
+    expect(eingang.wartend, isNull);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   // Im Browser aendert sich dabei nur, was hinter dem # steht. Flutter reicht
   // es als Weg weiter; bis 22.12.2026 warf der Navigator daran ("Null check
   // operator used on a null value"), und der Link war weg.

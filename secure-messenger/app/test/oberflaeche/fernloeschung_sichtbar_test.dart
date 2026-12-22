@@ -162,11 +162,15 @@ void main() {
                       matching: find.byType(Column))
                   .at(1),
               matching: find.text(textFuer(sprache, 'wipeSetup').toUpperCase()));
-          await tester.ensureVisible(knopf);
-          await warte(tester, 1);
-          await tester.tap(knopf);
-          await warte(tester);
           final dialog = find.byKey(const ValueKey('fern-einrichten'));
+          // Die neue Schriftgroesse kommt in der Seite manchmal erst nach dem
+          // Rollen an; dann ist der Knopf wieder weg, und es geht von vorn los.
+          for (var i = 0; i < 10 && dialog.evaluate().isEmpty; i++) {
+            await tester.ensureVisible(knopf);
+            await warte(tester, 1);
+            await tester.tap(knopf, warnIfMissed: false);
+            await warte(tester);
+          }
           expect(dialog, findsOneWidget);
           // Die Grenze steht als Erstes da, ohne zu scrollen.
           expect(find.textContaining(textFuer(sprache, 'n_notfall.fernGrenze')).hitTestable(

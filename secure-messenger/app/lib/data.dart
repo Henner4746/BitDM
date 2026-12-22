@@ -545,7 +545,7 @@ const Map<String, Map<String, String>> strings = {
     // schaltet es ab und traut der naechsten Zusage weniger.
     'nearbyCost': 'Costs battery. Anyone in range can tell that some device is '
         'broadcasting, but only people you have as contacts can tell it is you.',
-    'nearbyNeedsBoth': 'Switch this on too, or messages just wait.',
+    'nearbyNeedsBoth': 'Also switch on “Use Bluetooth” above, or messages just wait.',
 
     // ---- Das Zeichen an einer Nachricht ----
     // Die EINZIGE Stelle, an der die Naehe sichtbar wird. Es gibt bewusst
@@ -1100,7 +1100,7 @@ const Map<String, Map<String, String>> strings = {
     'nearbyOpenSettings': 'Einstellungen öffnen',
     'nearbyCost': 'Kostet Akku. Wer in Reichweite ist, sieht, dass da ein Gerät '
         'funkt, aber nur wer dich als Kontakt hat, erkennt, dass du es bist.',
-    'nearbyNeedsBoth': 'Schalte das hier mit ein, sonst warten Nachrichten nur.',
+    'nearbyNeedsBoth': 'Schalte darüber auch „Bluetooth benutzen“ ein, sonst warten Nachrichten nur.',
 
     // ---- Das Zeichen an einer Nachricht ----
     'viaNearby': 'Direkt',

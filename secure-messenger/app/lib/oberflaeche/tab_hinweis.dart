@@ -12,6 +12,7 @@ import '../core/browser/tab_waechter.dart';
 import '../core/einladung_eingang.dart';
 import '../data.dart';
 import 'app_thema.dart';
+import 'sprach_ort.dart';
 
 /// Haelt an, bis dieser Tab der arbeitende ist. Solange ein anderer arbeitet,
 /// steht hier der Hinweis.
@@ -48,6 +49,10 @@ class TabHinweisApp extends StatelessWidget {
     return MaterialApp(
       title: 'BitDM',
       debugShowCheckedModeBanner: false,
+      // Damit auch das Vorlesen Deutsch spricht ("Benachrichtigung").
+      locale: sprachOrt(null, View.of(context).platformDispatcher.locale),
+      supportedLocales: appSprachen,
+      localizationsDelegates: appSprachpakete,
       theme: bitThema(thema.pal,
           dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),
       home: TabHinweis(tabs: tabs, einladungen: einladungen, pal: thema.pal),

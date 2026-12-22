@@ -197,6 +197,6 @@ void main() {
     await tester.tap(find.text('DELETE').last);
     await bisWeg(tester);
     expect(find.text('CREATE IDENTITY'), findsOneWidget);
-    expect(find.textContaining('All data was deleted'), findsOneWidget);
+    expect(find.textContaining('All BitDM data on this device was deleted'), findsOneWidget);
   });
 }

@@ -42,6 +42,15 @@ extension _Einladungslink on _HomeState {
       ),
     );
     if (id == null) return;
+    // SCHON VERBUNDEN: dann gibt es nichts hinzuzufuegen, der Link meint den
+    // Chat. So kommt er auch an, wenn ihn ein anderer Tab laengst erledigt hat.
+    final da = st.aktiveKontakte
+        .where((k) => BitdmAddress.normalize(k.id) == id)
+        .firstOrNull;
+    if (da != null && !st.istBlockiert(da.id)) {
+      unawaited(oeffneChat(da.id));
+      return;
+    }
     addCtl.text = adresseFormatiert(id);
     // Ein Name, der hier noch steht, gehoert zu der ID davor. Bliebe er, hiesse
     // der Mensch hinter dem Link so wie jemand anderes.

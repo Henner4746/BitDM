@@ -78,6 +78,15 @@ void main() {
     tabs.dispose();
   });
 
+  testWidgets('auch Flutters eigene Worte sind Deutsch', (tester) async {
+    await zeige(tester);
+    expect(
+        MaterialLocalizations.of(tester.element(find.byType(Scaffold)))
+            .alertDialogLabel,
+        'Benachrichtigung');
+    tabs.dispose();
+  });
+
   testWidgets('ohne App-Passwort: Warnung und eine Rueckfrage davor', (tester) async {
     nurDort = true;
     await zeige(tester);
