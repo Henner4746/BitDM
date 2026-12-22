@@ -1227,26 +1227,51 @@ class RealMessengerCore implements MessengerCore {
   static const Duration abholTakt = Duration(hours: 1);
 
   void _holtAb() {
-    _pruefeEigeneFunkstille();
-    // Beim allerersten Mal gibt es nichts, was verpasst sein koennte.
-    if (abgeholtBis == null) _merkeAbgeholt(DateTime.now().toUtc());
-    _abholWecker?.cancel();
+    try {
+      _pruefeEigeneFunkstille();
+      // WARTET NICHTS AUF EINE QUITTUNG, gibt es auch nichts abzuwarten — und
+      // keinen Wecker, der stuendlich umsonst laeuft.
+      if (abgeholtBis == null ||
+          (_chats?.chatsMitRelayZeit().isEmpty ?? true)) {
+        _merkeAbgeholt(DateTime.now().toUtc());
+      } else {
+        _stelleAbholWecker();
+      }
+    } catch (_) {
+      // Streikt die Ablage, bleibt es bei "gesendet". An diesem Hinweis darf
+      // keine Verbindung scheitern.
+    }
+  }
+
+  /// Eine eigene Nachricht liegt jetzt beim Relay. Ist es die erste, laeuft
+  /// ab hier der Wecker; bis hierher konnte keine Quittung fehlen.
+  void _wartetAufQuittung() {
+    if (_abholWecker != null || _conn != ConnectionState.online) return;
+    _merkeAbgeholt(DateTime.now().toUtc());
+    _stelleAbholWecker();
+  }
+
+  void _stelleAbholWecker() {
     _abholWecker = Timer(abholFrist, () {
       _abgeholt = true;
       _merkeAbgeholt(DateTime.now().toUtc());
       _abholWecker =
           Timer.periodic(abholTakt, (_) => _merkeAbgeholt(relayStand));
       // Wer die Unterhaltung schon offen hat, soll es jetzt sehen.
-      for (final chat in _chats?.chatsMitRelayZeit(
-              vor: abgeholtBis!.subtract(Message.relayHebtAuf)) ??
-          const <String>[]) {
-        _verlaufWechsel.add(chat);
+      try {
+        _chats
+            ?.chatsMitRelayZeit(
+                vor: abgeholtBis!.subtract(Message.relayHebtAuf))
+            .forEach(_verlaufWechsel.add);
+      } catch (_) {
+        // Dann eben beim naechsten Oeffnen.
       }
     });
   }
 
   void _holtNichtMehrAb() {
     _abholWecker?.cancel();
+    _abholWecker = null;
     _merkeAbgeholt(relayStand);
     _abgeholt = false;
   }
@@ -5842,6 +5867,7 @@ class RealMessengerCore implements MessengerCore {
         // nicht der Weg, sondern der Zeitpunkt.
         if (eigeneNachricht != null && bescheid.beimRelay && !schonBeimRelay) {
           _chats?.merkeBeimRelay(an, myId, eigeneNachricht);
+          _wartetAufQuittung();
         }
         // Und dasselbe fuer den anderen Weg. Symmetrisch, weil beide Wege
         // mehrdeutig scheitern koennen — die Naehe genauso wie der Relay: das
@@ -5869,6 +5895,7 @@ class RealMessengerCore implements MessengerCore {
         // AB JETZT LAEUFT DIE FRIST BEIM RELAY ([Message.nichtAngekommen]).
         if (bescheid.weg == Weg.relay) {
           _chats!.merkeBeimRelay(an, myId, eigeneNachricht);
+          _wartetAufQuittung();
         }
         // DEN STAND AUS DER ABLAGE MELDEN, nicht blind "gesendet": die
         // Ablage geht nur vorwaerts, und bei einem Nachtrag kann die
