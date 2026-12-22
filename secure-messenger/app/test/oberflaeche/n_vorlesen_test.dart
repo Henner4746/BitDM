@@ -338,6 +338,13 @@ void main() {
         expect(_satz(n), isEmpty, reason: 'die Nachricht steckt in "${_satz(n)}"');
       }
       expect(halt(tester, 'Today').rect.height, lessThan(40));
+      // In der Reihenfolge, in der man hindurchwischt.
+      final folge = [
+        for (final n in tester.semantics.simulatedAccessibilityTraversal()) _satz(n)
+      ];
+      final satz = folge.indexWhere((s) => s.contains(', Prima, '));
+      expect(folge.indexOf('Today'), inExclusiveRange(-1, satz), reason: '$folge');
+      expect(folge[satz + 1], _satz(reaktion), reason: '$folge');
       await doppeltippen(tester, halt(tester, 'Back'));
     }
   });
