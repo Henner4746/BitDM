@@ -126,7 +126,26 @@ extension _Unterhaltung on _HomeState {
     // selbst, der Neubau laeuft also noch waehrend dieses `await`. Danach
     // waere die Marke zu spaet.
     _selbstGeschrieben = true;
-    await st.senden(chat!, d, antwortAuf: antwort?.id);
+    final ziel = chat!;
+    if (!await st.senden(ziel, d, antwortAuf: antwort?.id)) {
+      _legeTextZurueck(ziel, d, antwort);
+    }
+  }
+
+  /// Was nicht gesendet wurde, kommt ins Eingabefeld zurueck. Das Feld wird
+  /// schon VOR dem Senden geleert; ohne das hier war ein zu langer oder nicht
+  /// gespeicherter Text einfach weg. Wer inzwischen weiterschreibt, behaelt,
+  /// was er gerade tippt.
+  void _legeTextZurueck(String ziel, String text, Message? antwort) {
+    if (!mounted) return;
+    if (chat != ziel) {
+      _entwuerfe.putIfAbsent(ziel, () => (text: text, antwortAuf: antwort?.id));
+      return;
+    }
+    if (draftCtl.text.isNotEmpty) return;
+    draftCtl.value = TextEditingValue(
+        text: text, selection: TextSelection.collapsed(offset: text.length));
+    setState(() => _antwortZiel = antwort);
   }
 
   /// Fragt nach Tag und Uhrzeit und plant die Nachricht im Eingabefeld.
@@ -161,7 +180,10 @@ extension _Unterhaltung on _HomeState {
     final antwort = _antwortZiel;
     draftCtl.clear();
     setState(() => _antwortZiel = null);
-    await st.senden(chat!, d, antwortAuf: antwort?.id, um: um);
+    final ziel = chat!;
+    if (!await st.senden(ziel, d, antwortAuf: antwort?.id, um: um)) {
+      _legeTextZurueck(ziel, d, antwort);
+    }
   }
 
   /// Ein kurzer Auszug einer Nachricht — fuer Zitat, Antwortleiste und Liste.
@@ -583,6 +605,11 @@ extension _Unterhaltung on _HomeState {
         ),
       if (chatFehlerText() != null)
         Container(
+          // MIT SCHLUESSEL. Ohne ihn hielt Flutter die Eingabezeile darunter
+          // fuer diesen Kasten, sobald er verschwand, und baute das Feld neu:
+          // der erste Buchstabe nach einer Meldung nahm den Fokus weg, und der
+          // Rest des Satzes ging ins Leere.
+          key: const ValueKey('chat-fehler'),
           width: double.infinity,
           margin: const EdgeInsets.fromLTRB(17, 0, 17, 8),
           padding: const EdgeInsets.all(10),
@@ -687,7 +714,9 @@ extension _Unterhaltung on _HomeState {
                 // verschluesselt.
                 enableIMEPersonalizedLearning: false,
                 onChanged: (text) {
-                  if (st.letzterFehler == 'zuLang') st.vergissFehler();
+                  if (const {'zuLang', 'nichtGespeichert'}.contains(st.letzterFehler)) {
+                    st.vergissFehler();
+                  }
                   // Ein Befehl ist kein Tippen fuer die Gegenseite: wer
                   // "/timer" schreibt, schreibt niemandem.
                   st.eingabeGeaendert(cid, text.startsWith('/') ? '' : text);
@@ -854,6 +883,7 @@ extension _Unterhaltung on _HomeState {
     final f = st.letzterFehler;
     if (f == null) return null;
     if (f == 'zuLang') return t('tooLong');
+    if (f == 'nichtGespeichert') return t('n_pcstart.nichtGesendet');
     if (f == 'nichtMehrMoeglich') return t('notPossible');
     if (f == 'geplantVorbei') return t('schedulePast');
     if (f == 'mikrofonNein') return t('micDenied');

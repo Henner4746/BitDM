@@ -304,8 +304,8 @@ extension _Nahbereich on _HomeState {
         const SizedBox(height: 16),
 
         for (final sch in st.testSchritte)
-          // Funk gibt es nur unter Android. Am Rechner stand hier "der Schalter
-          // steht auf aus", und einen Schalter dafuer gibt es dort nicht.
+          // DEN FUNK GIBT ES NUR UNTER ANDROID. Am Rechner stand hier sonst
+          // eine Zeile ueber einen Schalter, den niemand finden kann.
           if (_nurAufAndroid || kIsWeb || sch.schluessel != 'pruefFunk')
           Container(
             width: double.infinity,

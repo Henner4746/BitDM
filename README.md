@@ -268,12 +268,12 @@ signed in until you sign it out.
 The installer comes from
 [`app/windows/bitdm.iss`](secure-messenger/app/windows/bitdm.iss). It installs
 into `%LOCALAPPDATA%` without asking for admin rights and adds no autostart
-entry. It does not register `bitdm://` for invite links yet: a link would
-start a second BitDM next to the open one, on the same database, and there is
-no guard against that on the PC yet. Since 2.2.0, BitDM creates
+entry. It does not register `bitdm://` for invite links yet; paste the ID
+instead. Since 2.2.0, BitDM creates
 `HKCU\Software\Classes\AppUserModelId\BitDM.Messenger` and an entry under
 `…\PushNotifications\Backup\BitDM.Messenger` for notifications on first
-start. Uninstalling removes both. The id `BitDM.Messenger` and its GUID
+start. Uninstalling removes both and asks whether your messages and your
+identity should go too; if you don't choose, they stay. The id `BitDM.Messenger` and its GUID
 must never change, or Windows loses track of the notifications.
 
 ### Linux
@@ -291,7 +291,8 @@ The release also carries a build attestation:
 `gh attestation verify bitdm-linux-x64-2.2.0.tar.gz -R Henner4746/BitDM`
 checks that the file came out of that workflow for the tag `v2.2.0`.
 
-Unpack and run `./bitdm`. It needs GTK 3, libsecret and an unlocked keyring
+Unpack and run `./bitdm`; step by step, with the menu entry:
+[`docs/LINUX.md`](secure-messenger/docs/LINUX.md). It needs GTK 3, libsecret and an unlocked keyring
 behind it (GNOME Keyring or another Secret Service). Without one, 2.0.0 shows a
 message with "Try again" instead of an empty window; nothing is deleted or
 created.

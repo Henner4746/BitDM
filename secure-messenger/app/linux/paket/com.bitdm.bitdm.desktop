@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=BitDM
+GenericName=Messenger
+GenericName[de]=Messenger
+Comment=Encrypted messages without a phone number or an account
+Comment[de]=Verschlüsselte Nachrichten ohne Telefonnummer und ohne Konto
+Exec=bitdm %u
+Icon=com.bitdm.bitdm
+Terminal=false
+Categories=Network;InstantMessaging;
+MimeType=x-scheme-handler/bitdm;
+StartupNotify=true
+StartupWMClass=com.bitdm.bitdm
+SingleMainWindow=true

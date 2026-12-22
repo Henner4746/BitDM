@@ -62,8 +62,12 @@
 // Meldung. Der Installer raeumt die Schluessel beim Deinstallieren weg
 // (windows/bitdm.iss, [Registry]).
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
+import 'fenster.dart';
 
 /// Wohin die Meldungen gehen.
 ///
@@ -171,8 +175,7 @@ class Benachrichtigungen {
   ///
   /// Linux: `defaultActionName` verlangt das Plugin; es ist die Beschriftung
   /// fuer "auf die Meldung klicken", die die meisten Desktops gar nicht
-  /// zeigen. Bewusst kein "Oeffnen": ein Klick holt das Fenster heute nicht
-  /// nach vorn, und eine Beschriftung soll nichts versprechen.
+  /// zeigen. Der Name statt "Oeffnen": er braucht keine Uebersetzung.
   @visibleForTesting
   static const einrichtung = InitializationSettings(
     // EINFARBIG (res/drawable/ic_meldung.xml). Mit dem bunten App-Symbol stand
@@ -278,7 +281,7 @@ class Benachrichtigungen {
     try {
       final ok = await _plugin.initialize(
         settings: einrichtung,
-        onDidReceiveNotificationResponse: (a) => beiAntippen?.call(a.payload),
+        onDidReceiveNotificationResponse: _angeklickt,
       );
       // Nur Android kennt Kanaele; anderswo liefert das hier null.
       await _plugin
@@ -294,6 +297,16 @@ class Benachrichtigungen {
       // deswegen nicht zu starten.
       _bereit = false;
     }
+  }
+
+  /// Jemand hat auf eine Meldung geklickt.
+  ///
+  /// AM PC MUSS BITDM SEIN FENSTER SELBST HOLEN (22.12.2026). Android oeffnet
+  /// die App beim Antippen von allein; unter Linux und Windows verschwand nur
+  /// die Meldung, und das Fenster blieb hinten.
+  void _angeklickt(NotificationResponse antwort) {
+    if (weg.amPc) unawaited(Fenster.nachVorn());
+    beiAntippen?.call(antwort.payload);
   }
 
   /// Fragt die Erlaubnis an. Ab Android 13 noetig.

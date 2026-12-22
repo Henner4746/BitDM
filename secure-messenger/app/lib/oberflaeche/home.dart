@@ -538,9 +538,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     }
     addCtl.addListener(_addGeaendert);
     _setzeMeldetexte();
-    // Einladungslinks: vom Start (main.dart) und, auf Android, jeder spaetere.
+    // Einladungslinks: vom Start (main.dart) und jeder spaetere — von Android,
+    // oder am Rechner von einem zweiten Start, der sich hier meldet.
     _einladungen.addListener(_einladungAngekommen);
-    if (_nurAufAndroid) {
+    if (!kIsWeb) {
       _einladungsKanal = EinladungsKanal()..horche(_einladungen.nimmLink);
     }
     _starte();
@@ -571,7 +572,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   /// Startet den Zustand und waehlt danach den ersten Bildschirm — beim
   /// Oeffnen und ueber "Erneut versuchen", wenn der Schluesselspeicher zu war
-  /// (AppState.schluesselspeicherZu).
+  /// (AppState.schluesselspeicherZu) oder ein zweites Fenster die Datenbank
+  /// hatte (AppState.schonOffen).
   void _starte() {
     st.boot().then((_) {
       if (!mounted) return;

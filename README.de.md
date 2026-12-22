@@ -279,12 +279,12 @@ Der Installer entsteht aus
 [`app/windows/bitdm.iss`](secure-messenger/app/windows/bitdm.iss). Er
 installiert nach `%LOCALAPPDATA%`, ohne Administratorrechte zu verlangen, und
 legt keinen Autostart-Eintrag an. `bitdm://` für Einladungslinks meldet er
-noch nicht an: Ein Link startete sonst neben der offenen App eine zweite BitDM
-auf derselben Datenbank, und dagegen gibt es am PC noch keinen Schutz. Seit
+noch nicht an; füg stattdessen die ID ein. Seit
 2.2.0 legt BitDM beim ersten Start für die Benachrichtigungen
 `HKCU\Software\Classes\AppUserModelId\BitDM.Messenger` und einen Eintrag
 unter `…\PushNotifications\Backup\BitDM.Messenger` an. Beim Deinstallieren
-entfernt der Installer beide wieder. Die Kennung
+entfernt der Installer beide wieder und fragt, ob auch deine Nachrichten und
+deine Identität weg sollen; ohne Antwort bleiben sie. Die Kennung
 `BitDM.Messenger` und ihre GUID dürfen sich nie ändern, sonst verliert Windows
 die Zuordnung der Meldungen.
 
@@ -303,7 +303,8 @@ Am Release hängt außerdem ein Herkunftsnachweis:
 `gh attestation verify bitdm-linux-x64-2.2.0.tar.gz -R Henner4746/BitDM`
 prüft, dass die Datei aus genau diesem Workflow für das Tag `v2.2.0` stammt.
 
-Auspacken und `./bitdm` starten. Gebraucht werden GTK 3, libsecret und
+Auspacken und `./bitdm` starten; Schritt für Schritt, auch mit Menüeintrag:
+[`docs/LINUX.md`](secure-messenger/docs/LINUX.md). Gebraucht werden GTK 3, libsecret und
 dahinter ein entsperrter Schlüsselbund (GNOME Keyring oder ein anderer Secret
 Service). Fehlt er, zeigt 2.0.0 eine Meldung mit „Erneut versuchen“ statt eines
 leeren Fensters; gelöscht oder neu angelegt wird dabei nichts.

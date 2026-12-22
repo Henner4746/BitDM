@@ -5,6 +5,11 @@
 part of '../home.dart';
 
 extension _Einstellungen on _HomeState {
+  /// Wo es eine Gegenseite zur Screenshot-Sperre gibt (core/fenster.dart).
+  bool get _screenshotSperreMoeglich =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.windows;
+
   Future<void> _waehleRuhe(bool anfang) async {
     final jetzt = anfang ? st.einstellungen.ruheVon : st.einstellungen.ruheBis;
     final zeit = await showTimePicker(
@@ -330,7 +335,17 @@ extension _Einstellungen on _HomeState {
         const SizedBox(height: 22),
         label6(t('security')),
         // Im Browser ohne Wirkung — derselbe Grund wie beim Hinweis im Chat.
-        if (!kIsWeb) ...[
+        //
+        // UNTER LINUX GIBT ES DEN SCHUTZ NICHT. Dort stand bis 22.12.2026 ein
+        // Schalter auf "an", der nichts schaltete. Statt ihn wegzulassen, steht
+        // jetzt da, woran man ist — wer ihn vom Handy kennt, sucht ihn hier.
+        if (!kIsWeb && !_screenshotSperreMoeglich) ...[
+          settingCard(
+              child: settingHead(
+                  t("screenshot"), t('n_pcstart.keinScreenshotSchutz'))),
+          const SizedBox(height: 3),
+        ],
+        if (!kIsWeb && _screenshotSperreMoeglich) ...[
           toggleRow(t("screenshot"), t("screenshotSub"), st.einstellungen.blockScreenshots,
               () => st.setzeEinstellungen(st.einstellungen.copyWith(
                   blockScreenshots: !st.einstellungen.blockScreenshots))),

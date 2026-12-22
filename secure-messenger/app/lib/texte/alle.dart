@@ -35,6 +35,7 @@ import 'n_sperre.dart';
 import 'n_liste.dart';
 import 'n_meldungen.dart';
 import 'n_dialoge.dart';
+import 'n_pcstart.dart';
 
 const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteLeereChatliste,
@@ -70,4 +71,5 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteNListe,
   texteMeldungen,
   texteNDialoge,
+  texteNPcstart,
 ];

@@ -22,7 +22,7 @@
 ; pruefbar wird statt geglaubt.
 
 #define Name      "BitDM"
-; Die Fassung kommt beim Bauen mit: ISCC /DVersion=1.8.0 windowsitdm.iss
+; Die Fassung kommt beim Bauen mit: ISCC /DVersion=1.8.0 windows\bitdm.iss
 #ifndef Version
   #define Version "0.0.0-lokal"
 #endif
@@ -37,6 +37,7 @@ AppVerName={#Name} {#Version}
 AppPublisher={#Publisher}
 AppPublisherURL=https://bitdm.net
 AppSupportURL=https://bitdm.net/docs
+AppCopyright=Copyright (C) 2026 Henrik. GNU AGPL v3.0
 DefaultDirName={autopf}\{#Name}
 DefaultGroupName={#Name}
 DisableProgramGroupPage=yes
@@ -54,10 +55,20 @@ ArchitecturesInstallIn64BitMode=x64compatible
 ; Beim Aktualisieren nicht nach dem Zielordner fragen — die alte Fassung wird
 ; ersetzt, und eine zweite Installation daneben waere eine zweite Identitaet.
 DisableDirPage=auto
+; KEIN `AppMutex=`, obwohl es den Mutex gibt: damit braeche ein stilles
+; Aktualisieren (winget) ab, sobald BitDM offen ist. Still schliesst Windows
+; BitDM selbst (CloseApplications, von Haus aus an). Gefragt wird unten in
+; [Code], und nur, wenn jemand davorsitzt.
 
 [Languages]
 Name: "deutsch"; MessagesFile: "compiler:Languages\German.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+deutsch.DatenWeg=Sollen auch deine Nachrichten, deine Kontakte und deine Identität von diesem PC gelöscht werden?%n%nNein: Sie bleiben hier. Installierst du BitDM wieder, ist alles noch da.%n%nJa: Alles ist weg. Deine Identität bekommst du nur mit deinen 12 Wörtern zurück, deine Nachrichten nur aus einer Sicherung.
+english.DatenWeg=Do you also want to delete your messages, your contacts and your identity from this PC?%n%nNo: They stay here. If you install BitDM again, everything is still there.%n%nYes: Everything is gone. You can only restore your identity with your 12 words, and your messages from a backup.
+deutsch.DatenRest=Nicht alles ließ sich löschen. Lösche diesen Ordner bitte selbst:%n%n%1
+english.DatenRest=Not everything could be deleted. Please delete this folder yourself:%n%n%1
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; \
@@ -88,21 +99,22 @@ Name: "{autodesktop}\{#Name}";     Filename: "{app}\{#ExeName}"; Tasks: desktopi
 ;
 ; Eingetragen war bis zum 21.12.2026 "{app}\{#ExeName}" "%1" unter
 ; Software\Classes\bitdm. Jeder Klick auf einen Link startete damit einen
-; NEUEN Prozess, und runner\main.cpp hat keinen Schutz gegen eine zweite
-; Instanz. Bei offener App (der Normalfall, BitDM laeuft im Hintergrund)
-; liefen danach zwei Kerne auf derselben verschluesselten Datenbank, mit je
-; eigenem Signal-Zustand im Speicher und zwei Relay-Verbindungen fuer dasselbe
-; Geraet. Der eine schreibt dann veraltete Ratchet-Staende ueber die des
-; anderen, und Sitzungen zerbrechen. Android verhindert genau das mit einem
-; Umweg (EinladungEmpfang.kt, TeilenEmpfang.kt); Linux traegt den Handler aus
-; demselben Grund nicht ein (docs/LINUX.md).
+; NEUEN Prozess, und bei offener App liefen zwei Kerne auf derselben
+; verschluesselten Datenbank: Der eine schreibt dann veraltete Ratchet-Staende
+; ueber die des anderen, und Sitzungen zerbrechen.
 ;
-; VORAUSSETZUNG FUER DIE WIEDERAUFNAHME: in wWinMain ein benannter Mutex; gibt
-; es schon eine Instanz, den Link per WM_COPYDATA an deren Fenster geben und
-; beenden. Die laufende App reicht ihn ueber den Kanal bitdm/einladung
-; ("neu", "holeLink", wie EinladungsKanal.kt) an Einladungseingang.nimmLink
-; weiter. Erst dann die vier Zeilen wieder eintragen (HKA, uninsdeletekey,
-; "%1" in Anfuehrungszeichen, siehe git log dieser Datei).
+; SEIT DEM 22.12.2026 IST DER GRUND BEHOBEN, ABER NOCH NICHT AUF EINEM ECHTEN
+; WINDOWS GEPRUEFT. runner\einzelstart.cpp gibt den Link per WM_COPYDATA an das
+; offene Fenster und endet, und eine Sperrdatei neben der Datenbank haelt
+; jeden zweiten Kern auf (lib\core\store\instanz_sperre.dart).
+;
+; VOR DER WIEDERAUFNAHME an einem echten Rechner pruefen: BitDM offen lassen
+; und in einer Eingabeaufforderung  bitdm.exe "bitdm://add/<ID>"  starten. Das
+; offene Fenster muss nach vorn kommen und "Kontakt hinzufuegen" mit der ID
+; zeigen, im Task-Manager darf nur ein bitdm.exe stehen; dasselbe mit
+; verkleinertem und mit gesperrtem BitDM. Stimmt das, die vier Zeilen wieder
+; eintragen (HKA, uninsdeletekey, "%1" in Anfuehrungszeichen, siehe git log
+; dieser Datei).
 ;
 ; Bis dahin oeffnet bitdm.net/add den Link im Browser und bietet "ID
 ; kopieren"; in BitDM fuegt man sie unter "Kontakt hinzufuegen" ein. Die App
@@ -119,15 +131,69 @@ Root: HKCU; Subkey: "Software\Classes\AppUserModelId\BitDM.Messenger"; \
   Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\PushNotifications\Backup\BitDM.Messenger"; \
   Flags: dontcreatekey uninsdeletekey
+; Groesse und Ort des Fensters (runner\fenster_platz.cpp).
+Root: HKCU; Subkey: "Software\BitDM"; Flags: dontcreatekey uninsdeletekey
 
 [Run]
 Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#Name}}"; \
   Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-; Der Bau-Ausgang, nicht die Nutzerdaten. Identitaet und Nachrichten liegen in
-; %APPDATA%\com.bitdm und BLEIBEN beim Deinstallieren liegen — wer die App neu
-; installiert, findet seine Unterhaltungen wieder. Wer sie wirklich loswerden
-; will, benutzt in der App "alles loeschen"; das ist der Weg, der auch die
-; Anhaenge und den Schluesselspeicher mitnimmt.
+; Der Bau-Ausgang, nicht die Nutzerdaten. Die liegen in %APPDATA%\com.bitdm
+; und bleiben, ausser jemand waehlt unten in [Code] ausdruecklich "Ja".
 Type: filesandordirs; Name: "{app}"
+
+[Code]
+const
+  // Derselbe Name wie kMutex in runner\einzelstart.cpp.
+  Mutex = 'BitDM.Messenger.Instanz';
+
+var
+  DatenLoeschen: Boolean;
+
+// Wartet, bis BitDM beendet ist. False: abgebrochen. [Text] ist die fertige
+// Meldung von Inno Setup ("... wird zurzeit ausgefuehrt ...").
+function BitDMIstZu(const Text: String): Boolean;
+begin
+  Result := True;
+  while Result and CheckForMutexes(Mutex) do
+    Result := SuppressibleMsgBox(Text, mbError, MB_OKCANCEL, IDCANCEL) = IDOK;
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  Result := WizardSilent() or
+    BitDMIstZu(FmtMessage(SetupMessage(msgSetupAppRunningError), ['{#Name}']));
+end;
+
+// Beim Deinstallieren auch still: laufende Programme bleiben sonst halb
+// geloescht liegen, und ein offenes BitDM schriebe weiter in seine Daten.
+function InitializeUninstall(): Boolean;
+begin
+  Result := BitDMIstZu(
+    FmtMessage(SetupMessage(msgUninstallAppRunningError), ['{#Name}']));
+end;
+
+function DatenOrdner(): String;
+begin
+  // CompanyName aus runner\Runner.rc; darunter liegt ProductName ("bitdm").
+  Result := ExpandConstant('{userappdata}\com.bitdm');
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  // GEFRAGT WIRD VORHER, GELOESCHT NACHHER, und die Vorgabe ist Behalten:
+  // still (winget, /SILENT) bleibt immer alles liegen. Fuer alle Benutzer
+  // installiert, laeuft das hier unter Umstaenden als ein anderer Benutzer,
+  // dessen Ordner nicht der gemeinte ist. Dann wird nicht gefragt.
+  if CurUninstallStep = usUninstall then
+    DatenLoeschen := not UninstallSilent() and not IsAdminInstallMode() and
+      DirExists(DatenOrdner()) and
+      (MsgBox(CustomMessage('DatenWeg'), mbConfirmation,
+              MB_YESNO or MB_DEFBUTTON2) = IDYES);
+
+  if (CurUninstallStep = usPostUninstall) and DatenLoeschen then
+    if not DelTree(DatenOrdner(), True, True, True) then
+      MsgBox(FmtMessage(CustomMessage('DatenRest'), [DatenOrdner()]),
+             mbError, MB_OK);
+end;

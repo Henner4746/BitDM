@@ -6,12 +6,20 @@
 #endif
 
 #include "datei_kanal.h"
+#include "einladung_kanal.h"
+#include "fenster.h"
 #include "geheime_ablage.h"
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  // Das eine Fenster, oder nullptr. Wird beim Zerstoeren von selbst leer.
+  GtkWindow* fenster;
+  // Kanal "bitdm/fenster" — nach vorn holen, siehe fenster.cc.
+  FlMethodChannel* fenster_kanal;
+  // Kanal "bitdm/einladung" — Links, die ein zweiter Start mitbringt.
+  FlMethodChannel* einladung_kanal;
   // Kanal "bitdm/dateien" — Dateiauswahl und Oeffnen, siehe datei_kanal.cc.
   FlMethodChannel* datei_kanal;
   // Kanal "bitdm/ablage" — die zwoelf Woerter mit Verlaufs-Sperre in die
@@ -29,8 +37,17 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+  // EIN FENSTER, NICHT ZWEI. Ein zweiter Start landet hier, im ersten Prozess
+  // (siehe my_application_command_line).
+  if (self->fenster != nullptr) {
+    fenster_nach_vorn(self->fenster);
+    return;
+  }
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+  self->fenster = window;
+  g_object_add_weak_pointer(G_OBJECT(window),
+                            reinterpret_cast<gpointer*>(&self->fenster));
 
   // Use a header bar when running in GNOME as this is the common style used
   // by applications and is the setup most users will be using (e.g. Ubuntu
@@ -52,14 +69,12 @@ static void my_application_activate(GApplication* application) {
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "bitdm");
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
-  } else {
-    gtk_window_set_title(window, "bitdm");
   }
 
-  gtk_window_set_default_size(window, 1280, 720);
+  // Titel, Symbol, Groesse und Ort.
+  fenster_richte_ein(window);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -81,33 +96,48 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
-  self->datei_kanal = datei_kanal_neu(
-      fl_engine_get_binary_messenger(fl_view_get_engine(view)), window);
-  self->geheime_ablage = geheime_ablage_neu(
-      fl_engine_get_binary_messenger(fl_view_get_engine(view)));
+  FlBinaryMessenger* bote =
+      fl_engine_get_binary_messenger(fl_view_get_engine(view));
+  g_clear_object(&self->datei_kanal);
+  self->datei_kanal = datei_kanal_neu(bote, window);
+  g_clear_object(&self->geheime_ablage);
+  self->geheime_ablage = geheime_ablage_neu(bote);
+  g_clear_object(&self->fenster_kanal);
+  self->fenster_kanal = fenster_kanal_neu(bote, window);
+  g_clear_object(&self->einladung_kanal);
+  self->einladung_kanal = einladung_kanal_neu(bote);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
-// Implements GApplication::local_command_line.
-static gboolean my_application_local_command_line(GApplication* application,
-                                                  gchar*** arguments,
-                                                  int* exit_status) {
+// Implements GApplication::command_line.
+//
+// EIN BITDM JE BENUTZER. Bis zum 22.12.2026 stand hier die Vorlage von Flutter
+// mit G_APPLICATION_NON_UNIQUE: ein zweiter Klick im Menue startete ein zweites
+// BitDM auf derselben Datenbank, das erste war danach tot, und was man dort
+// schrieb, ging verloren.
+//
+// Jetzt meldet sich BitDM mit seiner Kennung am Sitzungsbus an. Ein zweiter
+// Start findet den ersten, schickt ihm seine Startargumente und endet; HIER
+// kommen sie an, immer im ersten Prozess. Ohne Sitzungsbus laeuft jeder Start
+// fuer sich — dann haelt die Sperrdatei im Dart-Kern den zweiten an
+// (lib/core/store/instanz_sperre.dart).
+static int my_application_command_line(GApplication* application,
+                                       GApplicationCommandLine* zeile) {
   MyApplication* self = MY_APPLICATION(application);
-  // Strip out the first argument as it is the binary name.
-  self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
-
-  g_autoptr(GError) error = nullptr;
-  if (!g_application_register(application, nullptr, &error)) {
-    g_warning("Failed to register: %s", error->message);
-    *exit_status = 1;
-    return TRUE;
+  int anzahl = 0;
+  g_auto(GStrv) argumente =
+      g_application_command_line_get_arguments(zeile, &anzahl);
+  // Das erste Argument ist der Programmname.
+  gchar** rest = anzahl > 0 ? argumente + 1 : argumente;
+  if (self->fenster == nullptr) {
+    g_strfreev(self->dart_entrypoint_arguments);
+    self->dart_entrypoint_arguments = g_strdupv(rest);
+  } else {
+    einladung_kanal_nimm(self->einladung_kanal, rest);
   }
-
   g_application_activate(application);
-  *exit_status = 0;
-
-  return TRUE;
+  return 0;
 }
 
 // Implements GApplication::startup.
@@ -134,13 +164,19 @@ static void my_application_dispose(GObject* object) {
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->datei_kanal);
   g_clear_object(&self->geheime_ablage);
+  g_clear_object(&self->fenster_kanal);
+  g_clear_object(&self->einladung_kanal);
+  if (self->fenster != nullptr) {
+    g_object_remove_weak_pointer(G_OBJECT(self->fenster),
+                                 reinterpret_cast<gpointer*>(&self->fenster));
+    self->fenster = nullptr;
+  }
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
 static void my_application_class_init(MyApplicationClass* klass) {
   G_APPLICATION_CLASS(klass)->activate = my_application_activate;
-  G_APPLICATION_CLASS(klass)->local_command_line =
-      my_application_local_command_line;
+  G_APPLICATION_CLASS(klass)->command_line = my_application_command_line;
   G_APPLICATION_CLASS(klass)->startup = my_application_startup;
   G_APPLICATION_CLASS(klass)->shutdown = my_application_shutdown;
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
@@ -155,7 +191,12 @@ MyApplication* my_application_new() {
   // the application to be recognized beyond its binary name.
   g_set_prgname(APPLICATION_ID);
 
+  // Der Name fuer Menschen, zum Beispiel ueber dem Dateidialog. Dort stand
+  // sonst "com.bitdm.bitdm".
+  g_set_application_name("BitDM");
+
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+                                     G_APPLICATION_HANDLES_COMMAND_LINE,
+                                     nullptr));
 }

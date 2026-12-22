@@ -25,6 +25,7 @@ import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/data.dart';
 import 'package:bitdm/main.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -200,6 +201,40 @@ void main() {
     // Der Uebungskern verbindet mit Verzoegerung (connect, 0,9 s).
     await tester.pump(const Duration(seconds: 2));
   });
+
+  for (final plattform in const [TargetPlatform.linux, TargetPlatform.windows]) {
+    testWidgets('${plattform.name}: EIN ZWEITER START mit Link landet im offenen '
+        'Fenster', (tester) async {
+      // Der zweite Prozess reicht den Link nur weiter und endet; das
+      // Startprogramm stoesst mit 'neu' an (linux/runner/einladung_kanal.cc,
+      // windows/runner/einladung_kanal.cpp).
+      debugDefaultTargetPlatformOverride = plattform;
+      try {
+        String? link;
+        bote().setMockMethodCallHandler(einladungsKanal, (aufruf) async {
+          if (aufruf.method != 'holeLink') return null;
+          final l = link;
+          link = null;
+          return l;
+        });
+        st = mitIdentitaet();
+        await starte(tester);
+        expect(feldMit(formatiert), findsNothing);
+
+        link = einladungsAppLink(neu);
+        await bote().handlePlatformMessage(
+            einladungsKanal.name,
+            einladungsKanal.codec.encodeMethodCall(const MethodCall('neu')),
+            (_) {});
+        await warte(tester);
+        expect(feldMit(formatiert), findsOneWidget);
+        expect(istKontakt(neu), isFalse);
+        await tester.pump(const Duration(seconds: 2));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
 
   testWidgets('GESPERRT: der Link wartet bis nach dem Entsperren, ohne die ID',
       (tester) async {

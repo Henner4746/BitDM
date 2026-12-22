@@ -3,6 +3,7 @@
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
+#include "einzelstart.h"
 #include "resource.h"
 
 namespace {
@@ -16,7 +17,8 @@ namespace {
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
-constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
+// Ein eigener Name, damit ein zweiter Start genau dieses Fenster findet.
+constexpr const wchar_t* kWindowClassName = kHauptfensterKlasse;
 
 /// Registry key for app theme preference.
 ///
@@ -149,8 +151,8 @@ bool Win32Window::Create(const std::wstring& title,
   return OnCreate();
 }
 
-bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+bool Win32Window::Show(int show_command) {
+  return ShowWindow(window_handle_, show_command);
 }
 
 // static

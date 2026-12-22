@@ -164,6 +164,7 @@ extension _Navigation on _HomeState {
 
   Widget buildScreen() {
     if (!st.bereit) {
+      if (st.schonOffen) return schonOffenScreen();
       if (!st.schluesselspeicherZu) return const SizedBox.shrink();
       // DER AUSWEG UEBER DIE ZWOELF WOERTER (alte_daten.dart) fuehrt durch
       // dieselben zwei Bildschirme wie sonst auch; alles andere bleibt zu.
