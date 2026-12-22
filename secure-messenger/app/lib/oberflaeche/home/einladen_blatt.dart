@@ -248,7 +248,7 @@ class _EinladenBlattState extends State<EinladenBlatt> {
                 knopf(
                     t(_android
                         ? 'n_einladen.linkTeilen'
-                        : 'n_einladen.linkKopieren'),
+                        : 'n_einladen.einladungKopieren'),
                     _teile,
                     schluessel: 'einladen-teilen',
                     betont: true),

@@ -24,7 +24,10 @@ const Map<String, Map<String, String>> texteNEinladen = {
         'Let your friend scan this code with the phone camera, or send the link. It opens a page that helps with setting up.',
     'n_einladen.qrAnsage': 'QR code with your invite link',
     'n_einladen.linkTeilen': 'Share link',
-    'n_einladen.linkKopieren': 'Copy link',
+    // Ohne Teilen-Dialog kommt der ganze Satz mit dem Link in die Ablage.
+    // "Link kopieren" hiess, ihn in die Adresszeile zu setzen — dort wuerde
+    // aus Satz und ID eine Suchanfrage.
+    'n_einladen.einladungKopieren': 'Copy invitation',
     'n_einladen.alsBild': 'Save as image',
     'n_einladen.bildZeile':
         'Scan with your phone camera and message me on BitDM.',
@@ -58,7 +61,7 @@ const Map<String, Map<String, String>> texteNEinladen = {
         'Lass deinen Freund den Code mit der Handykamera scannen, oder schick ihm den Link. Dahinter ist eine Seite, die beim Einrichten hilft.',
     'n_einladen.qrAnsage': 'QR-Code mit deinem Einladungslink',
     'n_einladen.linkTeilen': 'Link teilen',
-    'n_einladen.linkKopieren': 'Link kopieren',
+    'n_einladen.einladungKopieren': 'Einladung kopieren',
     'n_einladen.alsBild': 'Als Bild speichern',
     'n_einladen.bildZeile':
         'Mit der Handykamera scannen und mir auf BitDM schreiben.',

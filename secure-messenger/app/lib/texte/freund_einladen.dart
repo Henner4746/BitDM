@@ -15,7 +15,7 @@ const Map<String, Map<String, String>> texteFreundEinladen = {
         'Message me on BitDM, the messenger that needs no phone number: {link}',
     'freund_einladen.kopiert': 'Invitation copied. Paste it into any chat or email.',
     'freund_einladen.kopierFehler': 'Could not copy the invitation.',
-    'freund_einladen.mailFehler': 'No email app found. Copy the link instead.',
+    'freund_einladen.mailFehler': 'No email app found. Copy the invitation instead.',
   },
   'de': <String, String>{
     'freund_einladen.knopf': 'Freund einladen',
@@ -25,6 +25,6 @@ const Map<String, Map<String, String>> texteFreundEinladen = {
         'Schreib mir auf BitDM, dem Messenger ohne Telefonnummer: {link}',
     'freund_einladen.kopiert': 'Einladung kopiert. Füge sie in einen Chat oder eine E-Mail ein.',
     'freund_einladen.kopierFehler': 'Die Einladung ließ sich nicht kopieren.',
-    'freund_einladen.mailFehler': 'Keine E-Mail-App gefunden. Kopiere stattdessen den Link.',
+    'freund_einladen.mailFehler': 'Keine E-Mail-App gefunden. Kopiere stattdessen die Einladung.',
   },
 };
