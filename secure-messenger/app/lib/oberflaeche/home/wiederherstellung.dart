@@ -254,10 +254,13 @@ extension _Wiederherstellung on _HomeState {
     if (!mounted) return false;
     // ANDERE WOERTER, UND HIER IST SCHON ETWAS: dann fragen. Meist ist die
     // Identitaet eine Minute alt und leer, dann waere die Frage nur im Weg.
-    final etwasDa = st.gruppen.isNotEmpty ||
-        st.wallet != null ||
-        st.kontakte.any((k) => !st.istNotizen(k.id));
-    if (etwasDa && !await _frageErsetzen()) {
+    // AUCH DIE NOTIZEN ZAEHLEN: es gibt sie erst, wenn jemand sie geoeffnet
+    // hat.
+    final mitWallet = await _hatWallet();
+    if (!mounted) return false;
+    final etwasDa =
+        mitWallet || st.gruppen.isNotEmpty || st.kontakte.isNotEmpty;
+    if (etwasDa && !await _frageErsetzen(mitWallet: mitWallet)) {
       if (mounted) setState(() => screen = 'restore');
       return false;
     }
@@ -265,13 +268,36 @@ extension _Wiederherstellung on _HomeState {
     return mounted;
   }
 
-  Future<bool> _frageErsetzen() async =>
+  /// Ob hier eine Wallet liegt, die [AppState.allesLoeschen] mitnimmt.
+  ///
+  /// Auch eine, die sich nicht oeffnen liess ([AppState.wallet] ist dann
+  /// null). Gibt die Ablage keine Antwort, gilt sie als da: einmal zu oft
+  /// gefragt kostet nichts, ihr Geld schon.
+  Future<bool> _hatWallet() async {
+    if (st.wallet != null) return true;
+    if (!st.walletMoeglich) return false;
+    try {
+      return await st.walletAblage.lies().timeout(const Duration(seconds: 2)) !=
+          null;
+    } on Object {
+      return true;
+    }
+  }
+
+  /// [mitWallet]: dann steht auch da, dass ihr Geld ohne ihre eigenen Woerter
+  /// weg ist. Die zwoelf Woerter von BitDM bringen sie nicht zurueck.
+  Future<bool> _frageErsetzen({required bool mitWallet}) async =>
       await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           key: const ValueKey('identitaet-ersetzen'),
           title: Text(t('n_einstieg.ersetzenTitel')),
-          content: Text(t('n_einstieg.ersetzenText')),
+          content: SingleChildScrollView(
+            child: Text([
+              t('n_einstieg.ersetzenText'),
+              if (mitWallet) t('n_einstieg.ersetzenWallet'),
+            ].join('\n\n')),
+          ),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),

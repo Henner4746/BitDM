@@ -472,6 +472,14 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
                   key: const ValueKey('beitritt-stumm'),
                   style: s.text(12, p.tintInk, fett: true)),
             ),
+            // DER CODE ZUM VERGLEICHEN: das Eingabefeld ist waehrend des
+            // Wartens weg. Nach einem Neustart kennt ihn hier niemand mehr.
+            if (_code.text.trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(_code.text.trim(),
+                  key: const ValueKey('beitritt-stumm-code'),
+                  style: s.titel(15, p.ink)),
+            ],
           ],
         ] else ...[
           TextField(
