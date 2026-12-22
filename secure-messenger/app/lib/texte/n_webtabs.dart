@@ -114,7 +114,7 @@ const Map<String, Map<String, String>> browserFassung = {
         'Without an app password your identity is gone as soon as you reload '
             'the page or close the tab.',
     'n_notfall.letzteText':
-        'If you remove it, your identity exists only in this tab. As soon as '
+        'Without this lock, your identity exists only in this tab. As soon as '
             'you reload the page or close the tab, it is gone, and you need '
             'your 12 words to get it back.',
     'sicherung.untertitel':
@@ -170,7 +170,7 @@ const Map<String, Map<String, String>> browserFassung = {
         'Ohne App-Passwort ist deine Identität weg, sobald du die Seite neu '
             'lädst oder den Tab schließt.',
     'n_notfall.letzteText':
-        'Wenn du sie entfernst, gibt es deine Identität nur noch in diesem '
+        'Ohne diese Sperre gibt es deine Identität nur noch in diesem '
             'Tab. Sobald du die Seite neu lädst oder den Tab schließt, ist sie '
             'weg, und du brauchst deine 12 Wörter, um sie zurückzuholen.',
     'sicherung.untertitel':

@@ -4,6 +4,7 @@
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/oberflaeche/doppeltipp.dart';
+import 'package:bitdm/oberflaeche/home.dart' show Home;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
@@ -44,6 +45,11 @@ void main() {
       await oeffnePartner(tester);
       await warte(tester, 600);
     }
+
+    testWidgets('DIE APP SELBST steht auf der Grundseite', (tester) async {
+      await inDenChat(tester);
+      expect(ModalRoute.of(tester.element(find.byType(Home))), isA<Grundseite>());
+    });
 
     testWidgets('AUF DAS PLUS: das Menue bleibt offen und waehlt nichts', (tester) async {
       await inDenChat(tester);
@@ -169,6 +175,39 @@ void main() {
       expect(find.text('Zu'), findsNothing);
       expect(find.text('Auf'), findsOneWidget, reason: 'die App dahinter ging mit zu');
       await tester.pump(DoppeltippSchutz.dauer);
+    });
+
+    testWidgets('ZWEIMAL SCHLIESSEN laesst die App stehen, auch mit Vorlesehilfe',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        onGenerateRoute: (s) => Grundseite(
+          settings: s,
+          builder: (context) => Center(
+            child: TextButton(
+              onPressed: () => showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx, true), child: const Text('Zu')),
+                ]),
+              ),
+              child: const Text('Auf'),
+            ),
+          ),
+        ),
+      ));
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.text('Auf'));
+        await tester.pumpAndSettle();
+        final druck = tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Zu'))
+            .onPressed!;
+        druck();
+        druck();
+        await tester.pumpAndSettle();
+        expect(find.text('Zu'), findsNothing);
+        expect(find.text('Auf'), findsOneWidget, reason: 'der Bildschirm ist schwarz');
+      }
     });
 
     testWidgets('TASTATUR UND VORLESEN wirken sofort', (tester) async {

@@ -22,6 +22,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart' show MaterialPageRoute;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -81,6 +82,27 @@ class DoppeltippBeobachter extends NavigatorObserver {
     final hier = navigator?.context;
     if (route is PopupRoute && hier != null) DoppeltippSchutz.geoeffnet(hier);
   }
+}
+
+/// Die unterste Seite. SIE LAESST SICH NICHT SCHLIESSEN.
+///
+/// Mit Vorlesehilfe gehen Klicks am [DoppeltippSchutz] vorbei. Ein Doppelklick
+/// auf "Abbrechen" schloss deshalb im Browser erst das Fenster und dann die
+/// ganze App: der Bildschirm war schwarz, und ohne App-Passwort war die
+/// Identitaet weg (22.12.2026). `Navigator.pop` steht an ueber 160 Stellen;
+/// das hier faengt alle.
+///
+/// ZURUECK AM TELEFON geht weiter: das fragt vorher und verlaesst die App
+/// ueber Android, nicht ueber diese Seite.
+class Grundseite extends MaterialPageRoute<void> {
+  Grundseite({required super.builder, super.settings});
+
+  @override
+  // Der Aufruf von super schloesse die Seite, genau das soll nicht sein.
+  // ignore: must_call_super
+  bool didPop(void result) =>
+      // Was in der Seite selbst aufging, darf zugehen.
+      willHandlePopInternally && super.didPop(result);
 }
 
 /// Um ein Blatt, das nur per `setState` ueber den Bildschirm gelegt wird: es

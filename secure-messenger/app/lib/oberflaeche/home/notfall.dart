@@ -6,6 +6,14 @@
 // und zugriff.dart und sucht in den uebrigen Teilen nach frischBestaetigt.
 part of '../home.dart';
 
+/// Wann der Balken der Fernloeschung neu gezeichnet wird: kurz NACH der vollen
+/// Minute, in der letzten Minute jede Sekunde. Er rundet auf — einen Augenblick
+/// davor geweckt, stand fast eine Minute lang eine zu viel da.
+@visibleForTesting
+Duration naechsteFernAnzeige(Duration rest) => rest.inMilliseconds <= 61000
+    ? const Duration(seconds: 1)
+    : Duration(milliseconds: rest.inMilliseconds % 60000 + 20);
+
 extension _Notfall on _HomeState {
   /// Stellt den Balken einer laufenden Fernloeschung ueber [kind] — auf JEDEM
   /// Bildschirm, an dieser einen Stelle.
@@ -83,10 +91,7 @@ extension _Notfall on _HomeState {
     }
     if (_fernAnzeigeTakt != null) return;
     final rest = f.difference(DateTime.now().toUtc());
-    final abstand = rest.inSeconds <= 61
-        ? const Duration(seconds: 1)
-        : Duration(seconds: rest.inSeconds % 60 == 0 ? 60 : rest.inSeconds % 60);
-    _fernAnzeigeTakt = Timer(abstand, () {
+    _fernAnzeigeTakt = Timer(naechsteFernAnzeige(rest), () {
       _fernAnzeigeTakt = null;
       if (!mounted) return;
       setState(() {});

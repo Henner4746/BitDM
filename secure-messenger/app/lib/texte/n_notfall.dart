@@ -18,7 +18,7 @@ const Map<String, Map<String, String>> texteNNotfall = {
         'This is your panic word. It deletes everything. Choose a different password.',
     'n_notfall.letzteTitel': 'Remove the last lock?',
     'n_notfall.letzteText':
-        'If you remove it, BitDM opens without asking. Anyone holding this device can then read everything.',
+        'Without this lock, BitDM opens without asking. Anyone holding this device can then read everything.',
     'n_notfall.panikGehtMit': 'Your panic word is removed too. It only works together with a lock.',
 
     // Fernloeschung.
@@ -71,7 +71,7 @@ const Map<String, Map<String, String>> texteNNotfall = {
         'Das ist dein Panik-Wort. Es löscht alles. Nimm ein anderes Passwort.',
     'n_notfall.letzteTitel': 'Letzte Sperre entfernen?',
     'n_notfall.letzteText':
-        'Wenn du sie entfernst, öffnet sich BitDM ohne Frage. Wer dieses Gerät in der Hand hat, kann dann alles lesen.',
+        'Ohne diese Sperre öffnet sich BitDM, ohne zu fragen. Wer dieses Gerät in der Hand hat, kann dann alles lesen.',
     'n_notfall.panikGehtMit': 'Auch dein Panik-Wort geht weg. Es wirkt nur zusammen mit einer Sperre.',
 
     'n_notfall.fernGrenze':

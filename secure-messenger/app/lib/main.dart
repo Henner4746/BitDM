@@ -328,7 +328,12 @@ class BitApp extends StatelessWidget {
               child: DoppeltippSchutz(child: kind ?? const SizedBox.shrink()),
             ),
             navigatorObservers: [DoppeltippBeobachter()],
-            home: Home(state: state, einladungen: einladungen),
+            // Statt `home`: diese Seite laesst sich nicht schliessen.
+            onGenerateRoute: (s) => s.name == Navigator.defaultRouteName
+                ? Grundseite(
+                    settings: s,
+                    builder: (_) => Home(state: state, einladungen: einladungen))
+                : null,
           ),
         );
       },

@@ -25,7 +25,7 @@ class Meldetexte {
     this.vielleicht = 'Vielleicht wartet eine Nachricht. Zum Abholen entsperren.',
     this.gesperrtSeitNeustart =
         'BitDM einmal öffnen, damit Nachrichten ankommen',
-    this.geplantWartet = 'BitDM einmal öffnen, damit eine Nachricht hinausgeht',
+    this.geplantWartet = 'BitDM öffnen: Nachricht wartet aufs Senden',
     this.schwaecher =
         'Android hat den ständigen Empfang beendet. BitDM sieht jetzt alle 15 Minuten nach.',
     this.anstossWeg =

@@ -9,7 +9,7 @@ const Map<String, Map<String, String>> texteZustellung = {
     // Meldungen, wenn BitDM mit einem Passwort zu ist (Oeffnungshinweis.kt).
     // Neutral: sie stehen auf dem Sperrbildschirm.
     'n_zustellung.oeffnen': 'Open BitDM once so that messages arrive',
-    'n_zustellung.geplantWartet': 'Open BitDM once so that a message goes out',
+    'n_zustellung.geplantWartet': 'Open BitDM: a message is waiting to be sent',
 
     // Steht beim Planen dabei ("Spaeter senden").
     'n_zustellung.geplantAndroid':
@@ -26,7 +26,7 @@ const Map<String, Map<String, String>> texteZustellung = {
   'de': <String, String>{
     'n_zustellung.oeffnen': 'BitDM einmal öffnen, damit Nachrichten ankommen',
     'n_zustellung.geplantWartet':
-        'BitDM einmal öffnen, damit eine Nachricht hinausgeht',
+        'BitDM öffnen: Nachricht wartet aufs Senden',
 
     'n_zustellung.geplantAndroid':
         'Geht kurz nach dieser Zeit hinaus, auch wenn BitDM zu ist.',

@@ -90,7 +90,14 @@ extension _EingabeDialog on _HomeState {
                                   try {
                                     await beiTun(ctx, neu);
                                   } finally {
-                                    if (ctx.mounted) neu(() => laeuft = false);
+                                    // NUR, WENN ES NOCH OFFEN IST. War das
+                                    // Senden sofort fertig ("Notiz an mich"),
+                                    // blendete das Fenster gerade erst aus, und
+                                    // der zweite Klick schickte noch einmal.
+                                    if (ctx.mounted &&
+                                        (ModalRoute.of(ctx)?.isActive ?? false)) {
+                                      neu(() => laeuft = false);
+                                    }
                                   }
                                 },
                           child: Text(tun)),

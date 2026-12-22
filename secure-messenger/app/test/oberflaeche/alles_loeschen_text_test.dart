@@ -59,11 +59,13 @@ void main() {
           await warte(tester);
 
           // Auch eine Wallet, die sich nicht lesen laesst, ist eine.
-          st.walletUnlesbar = true;
           setzeGroesse(tester, groesse);
           await stelleSchrift(tester, schrift);
           await tester.ensureVisible(zeile);
           await warte(tester, 1);
+          // Erst jetzt: die Suche beim Start setzt den Wert sonst unter Last
+          // noch einmal zurueck.
+          st.walletUnlesbar = true;
           await tester.tap(zeile);
           await warte(tester);
           expect(wallet, findsOneWidget);

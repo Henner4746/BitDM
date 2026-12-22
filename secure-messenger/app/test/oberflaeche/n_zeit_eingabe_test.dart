@@ -263,6 +263,30 @@ void main() {
       await warte(tester, 2400);
     });
 
+    // Mit Vorlesehilfe geht der Klick am Doppeltipp-Schutz vorbei. War die
+    // Umfrage sofort draussen, blendete das Fenster erst aus, und der zweite
+    // Klick schickte noch eine (am Browser gesehen, 22.12.2026).
+    testWidgets('DER ZWEITE KLICK, WAEHREND DAS FENSTER SCHON ZUGEHT: eine Umfrage',
+        (tester) async {
+      await auf(tester);
+      await oeffnePartner(tester);
+      await sende(tester, '/poll');
+      await tester.enterText(felder().at(0), 'Wann?');
+      await tester.enterText(felder().at(1), 'Heute');
+      await tester.enterText(felder().at(2), 'Morgen');
+      await tester.pump();
+      final druck = tester.widget<TextButton>(tun).onPressed!;
+      druck();
+      await tester.idle();
+      expect(kern.umfragen, ['Wann?']);
+      druck();
+      await warte(tester, 600);
+      expect(kern.umfragen, ['Wann?']);
+      expect(dialog, findsNothing);
+      expect(find.byType(Home), findsOneWidget, reason: 'der Bildschirm ist schwarz');
+      await warte(tester, 2400);
+    });
+
     testWidgets('ABBRECHEN, WAEHREND ES HINAUSGEHT, schliesst nur das Fenster', (tester) async {
       await auf(tester);
       await oeffnePartner(tester);

@@ -642,8 +642,10 @@ extension _Sperre on _HomeState {
           final eingegeben = await _frageGeheimnis(
               titel: t('freshAuthTitle'),
               ctl: pwCtl,
+              frage: frage,
               hinweis: t('freshAuthPw'),
-              tun: t('n_notfall.bestaetigen'));
+              tun: ja ?? t('n_notfall.bestaetigen'),
+              lassen: nein);
           final pw = pwCtl.text;
           pwCtl.clear();
           if (eingegeben != true || !mounted) return false;
@@ -789,6 +791,9 @@ extension _Sperre on _HomeState {
     bool nurZahlen = false,
     // Beim Nachweis mitten in der App ist nichts zu entsperren.
     String? tun,
+    // Worum es geht, und ein eigenes Wort statt "Abbrechen".
+    String? frage,
+    String? lassen,
   }) {
     return showDialog<bool>(
       context: context,
@@ -800,6 +805,10 @@ extension _Sperre on _HomeState {
         title: Text(titel, style: doto(size: 17, color: p.ink)),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (frage != null) ...[
+              Text(frage, style: mono(size: 12, color: p.muted, height: 1.5)),
+              const SizedBox(height: 10),
+            ],
             // KEINE PUNKTE ALS PLATZHALTER: "••••••" im leeren Feld sah aus wie
             // ein schon eingetragenes Passwort (Erstnutzer, 22.12.2026).
             _nacktesGeheimFeld(ctl, nurZahlen ? '' : t('pwHint'),
@@ -813,7 +822,7 @@ extension _Sperre on _HomeState {
         actions: [
           TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(t('cancel'), style: mono(size: 12, color: p.dim))),
+              child: Text(lassen ?? t('cancel'), style: mono(size: 12, color: p.dim))),
           TextButton(
               onPressed: () => Navigator.of(ctx).pop(true),
               child:
