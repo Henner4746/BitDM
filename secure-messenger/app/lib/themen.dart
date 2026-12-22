@@ -15,9 +15,10 @@
 // und keinen Verlauf, sondern den neuen Stand sofort. Das prueft die
 // Oberflaeche ueber MediaQuery.disableAnimations, nicht dieses Modul.
 
+import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 
@@ -82,6 +83,7 @@ const symbolSchriften = <String>['BitDM Symbole', 'BitDM Mathe'];
 const emojiWecker = '🏁⏫⏰🎀🎠🍅🌀👦👋🪉' '🍄🍋💥🚶';
 
 var _emojiGeweckt = false;
+Timer? _naechsterWeckruf;
 
 /// Laedt im Browser die bunten Emoji (1,3 MB, einmal je Browser).
 ///
@@ -94,22 +96,36 @@ var _emojiGeweckt = false;
 /// ERST MIT DEM ERSTEN CHAT ODER DER ERSTEN VORSCHAU, nicht beim Start: der
 /// soll nicht langsamer werden. Flaggen (0,7 MB) gibt es nur in ihrem Stueck,
 /// die findet die Engine allein.
-void emojiImBrowserLaden() {
-  if (!kIsWeb || _emojiGeweckt) return;
+void emojiImBrowserLaden({
+  @visibleForTesting bool imBrowser = kIsWeb,
+  @visibleForTesting void Function() wecken = _emojiWecken,
+}) {
+  if (!imBrowser || _emojiGeweckt) return;
   _emojiGeweckt = true;
   // EIN BILD MEHR NACH JEDER NEUEN SCHRIFT. WebKit zeigte das letzte sonst
   // erst, wenn sich wieder etwas bewegte: bis dahin blieb ✅ ein Kaestchen.
   final bindung = WidgetsBinding.instance;
-  PaintingBinding.instance.systemFonts.addListener(
-    () => bindung.addPostFrameCallback((_) => bindung.scheduleForcedFrame()),
-  );
-  TextPainter(
-    text: const TextSpan(text: emojiWecker),
-    textDirection: TextDirection.ltr,
-  )
-    ..layout()
-    ..dispose();
+  PaintingBinding.instance.systemFonts.addListener(() {
+    bindung.addPostFrameCallback((_) => bindung.scheduleForcedFrame());
+    // UND SPAETER NOCH EIN WECKRUF: die Engine meldet sich hier auch, wenn
+    // der Abruf scheitert, etwa weil kurz das Netz fehlt. ☕ und 👍 blieben
+    // sonst bis zum Neuladen schwarz-weiss (22.12.2026). Ist alles da, laedt
+    // der Weckruf nichts, und es kommt keine Meldung mehr. Mit Abstand, weil
+    // die Meldungen ohne Netz viele Male je Sekunde kommen koennen.
+    _naechsterWeckruf ??= Timer(const Duration(seconds: 10), () {
+      _naechsterWeckruf = null;
+      wecken();
+    });
+  });
+  wecken();
 }
+
+void _emojiWecken() => TextPainter(
+      text: const TextSpan(text: emojiWecker),
+      textDirection: TextDirection.ltr,
+    )
+      ..layout()
+      ..dispose();
 
 /// Dasselbe Alphabet wie die Adressen: A-Z und 2-7.
 const _base32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
