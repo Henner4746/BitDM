@@ -287,6 +287,22 @@ void main() {
       expect(kern.abgeholtBis, zuletzt);
     });
 
+    test('LAEUFT DIE APP SEIT WOCHEN, zaehlt ab der ersten Nachricht wieder '
+        'die Uhr', () async {
+      final bob = await Fremder.mitGeraeten([1]);
+      await verbinde([bob]);
+      kern.abholFrist = const Duration(milliseconds: 300);
+      kern.abgeholtBis = DateTime.now().toUtc().subtract(const Duration(days: 20));
+      final id = (await kern.sendMessage(bob.adresse, 'hallo')).id;
+      await warteBis(
+          () => nachricht(bob.adresse, id).status == MessageStatus.sent);
+      altere(id, 15);
+      expect(
+          await warteBis(() =>
+              nachricht(bob.adresse, id).nichtAngekommen(kern.relayStand)),
+          isTrue);
+    });
+
     test('GRUPPE: nur wer sie nicht hat, bekommt sie noch einmal', () async {
       const gid = 'g-NNNNNNNNNNNNNNNNNNNNNN';
       final bob = await Fremder.mitGeraeten([1]);
