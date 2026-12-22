@@ -269,6 +269,9 @@ class TeilenAblauf extends ChangeNotifier {
   String? _zielChat;
   List<GeteiltesBild> _vorbereitet = const [];
   bool _sendet = false;
+
+  /// Was in diesem Augenblick hinausgeht.
+  GeteiltesBild? _unterwegs;
   bool _entsorgt = false;
 
   /// Ob gerade Bilder hinausgehen.
@@ -346,9 +349,16 @@ class TeilenAblauf extends ChangeNotifier {
     await _loesche(alt);
   }
 
-  /// Alles weg — wenn die Identitaet geloescht wird.
+  /// Alles weg — wenn die Identitaet geloescht wird, und mit der Oberflaeche.
   Future<void> verwirfAlles() async {
-    final weg = [...?_wartend?.bilder, ..._vorbereitet];
+    final weg = [
+      ...?_wartend?.bilder,
+      for (final b in _vorbereitet)
+        // GEHT NUR DAS FENSTER, laeuft das Senden weiter (buehne.dart). Die
+        // Datei darunter wegzuziehen hiesse, dass sie womoeglich nie ankommt;
+        // sie geht danach weg, siehe [sendeVorbereitete].
+        if (!_entsorgt || !identical(b, _unterwegs)) b,
+    ];
     _wartend = null;
     _vorbereitet = const [];
     _zielChat = null;
@@ -370,8 +380,12 @@ class TeilenAblauf extends ChangeNotifier {
     var erledigt = 0;
     try {
       while (!_entsorgt && _zielChat == chatId && _vorbereitet.isNotEmpty) {
-        final b = _vorbereitet.first;
-        if (!await sende(b)) break;
+        final b = _unterwegs = _vorbereitet.first;
+        if (!await sende(b)) {
+          // Ohne Oberflaeche versucht es niemand noch einmal.
+          if (_entsorgt) await _loesche([b]);
+          break;
+        }
         _vorbereitet = [
           for (final x in _vorbereitet)
             if (!identical(x, b)) x,
@@ -383,6 +397,7 @@ class TeilenAblauf extends ChangeNotifier {
       if (_vorbereitet.isEmpty) _zielChat = null;
     } finally {
       _sendet = false;
+      _unterwegs = null;
       if (!_entsorgt) notifyListeners();
     }
     return erledigt;

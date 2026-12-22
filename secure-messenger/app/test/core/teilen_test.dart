@@ -234,6 +234,32 @@ void main() {
       expect(ablauf.wartend?.text, 'spaeter');
     });
 
+    test('GEHT DAS FENSTER MITTEN IM SENDEN, bleibt diese Datei bis zum Ende',
+        () async {
+      // Dart lebt weiter und schickt noch (buehne.dart); bei einem Video
+      // dauert das Minuten.
+      for (final klappt in [true, false]) {
+        final q = QuelleAttrappe();
+        final weg = TeilenAblauf(q);
+        final a = kopie('a.mp4'), b = kopie('b.mp4');
+        q.naechstes = Geteiltes(bilder: [a, b]);
+        await weg.pruefe();
+        weg.ordneZu('chat-a');
+        final gesendet = <String>[];
+        await weg.sendeVorbereitete('chat-a', (bild) async {
+          gesendet.add(bild.name);
+          weg.dispose();
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          expect(a.datei.existsSync(), isTrue,
+              reason: 'unter dem laufenden Versand geloescht');
+          expect(b.datei.existsSync(), isFalse, reason: 'die geht nicht mehr hinaus');
+          return klappt;
+        });
+        expect(gesendet, ['a.mp4']);
+        expect(a.datei.existsSync(), isFalse, reason: 'danach bleibt nichts liegen');
+      }
+    });
+
     test('das Kreuz verwirft die bereitliegenden Bilder', () async {
       final b = kopie();
       quelle.naechstes = Geteiltes(bilder: [b]);
