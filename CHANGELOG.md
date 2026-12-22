@@ -13,6 +13,8 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Dein zweites Gerät bekommt auch Kopien, die bei einem Verbindungsabbruch gefehlt hätten.
 - Am PC läuft BitDM nur noch einmal, im Browser nur in einem Tab. Zwei offene Fenster konnten sich Nachrichten wegnehmen. Im Browser holst du BitDM mit „Hier benutzen“ in den Tab, den du gerade siehst.
 - Kommt eine Nachricht nach 14 Tagen nicht an, steht „Nicht angekommen“ daran, mit „Noch einmal senden“.
+- BitDM merkt, wenn die Verbindung still abgerissen ist, und baut sie von selbst neu auf. Bisher konnten Nachrichten minutenlang hängen, obwohl „Verbunden“ dastand. Im Chat steht jetzt, wenn gerade keine Verbindung da ist.
+- Ein Tipp auf den Verbindungsstand über der Chatliste zeigt, was los ist, und verbindet neu. „Verbindung prüfen“ gibt zu jedem Fehler einen Rat.
 - Zwei Haken stehen nur noch an Nachrichten, die wirklich angekommen sind. Fehlt die Bestätigung nach einem Tag, steht das darunter.
 - Scheitert das Senden oder Speichern, bleibt dein Text im Feld, und BitDM sagt, warum.
 - Nachrichten mit Selbstlöschen verschwinden nicht mehr, bevor sie gesendet sind: Die Frist beginnt erst, wenn sie hinausgehen.
@@ -23,6 +25,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 
 **Empfang und Meldungen (Android).**
 - BitDM empfängt weiter, wenn du die App mit „Zurück“ schließt oder wegwischst, auch nach einem Neustart des Handys. Der ständige Empfang endet nicht mehr nach sechs Stunden. Nach dem Update BitDM einmal öffnen, damit er startet.
+- Das gilt auch, wenn du BitDM direkt aus der App-Übersicht wegwischst.
 - Meldung bei neuer Kontaktanfrage und wenn deine angenommen wurde, auch am PC und im Browser. Antippen öffnet den richtigen Chat.
 - Meldungen stehen auf dem Sperrbildschirm, ohne Namen und Inhalt.
 - BitDM fragt rechtzeitig, ob es Bescheid sagen darf, und zeigt, wenn Hinweise ausgeschaltet sind.
@@ -56,6 +59,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Der Einladungslink von jemandem, der schon dein Kontakt ist, öffnet gleich den Chat.
 - Eine Anfrage kommt wieder an, wenn ihr euch vorher blockiert, abgelehnt oder entfernt hattet.
 - Deine offene Anfrage kannst du antippen: Name geben, Einladung noch einmal schicken oder zurückziehen.
+- Offene Anfragen stehen unter den Chats. Kennt der Server eine ID nicht, steht das dabei.
 - Du kannst einem Kontakt schon beim Hinzufügen einen Namen geben. Den siehst nur du.
 - Wer dir schreibt, bevor du ihn angenommen hast, bekommt noch keine Zustellbestätigung.
 
@@ -64,6 +68,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Anfragen, Gelesenes, Blockieren, Anheften und Archiv gelten auf allen deinen Geräten.
 - Gibt jemand anderswo deine 12 Wörter ein, fragen deine Geräte: „Warst du das?“
 - Beim Verbinden steht die Restzeit des Codes da, und ein falscher Code wird gemeldet. Geräte lassen sich benennen.
+- **Wird ein Gerät abgemeldet, bleibt seine Bitcoin-Wallet dort verschlüsselt liegen** und geht mit den 12 Wörtern wieder auf. Bisher wurde sie dabei ohne ein Wort gelöscht.
 
 **Gruppen.**
 - Eine neue Gruppe kommt nach, sobald ihr euch als Kontakte habt. Du siehst, wer sie noch nicht bestätigt hat.
@@ -84,6 +89,8 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Angefangener Text bleibt auch nach einem Neustart stehen. In der Liste steht „Entwurf“.
 - „Für mich löschen“ lässt sich sechs Sekunden lang zurücknehmen. Neu: „Chat leeren“.
 - Umfragen lassen sich beenden, Verteilerlisten ändern. Ein Tipp daneben wirft Eingaben nicht mehr weg.
+- Fenster zum Ausfüllen bleiben auch quer mit offener Tastatur sichtbar. Der zweite Tipp eines Doppeltipps trifft nichts mehr, was gerade erst aufging.
+- „Bearbeiten“ ohne Änderung setzt kein „bearbeitet“ mehr. „Zurück“ hebt einen Filter der Chatliste auf, statt BitDM zu schließen.
 - Gelesene Nachrichten erkennst du an einem gefüllten Feld um die Haken, nicht nur an der Farbe.
 
 **Fotos, Dateien, Sprachnachrichten.**
@@ -99,6 +106,12 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Auch Blockierungen, Verteilerlisten, markierte Nachrichten und Einstellungen ziehen mit um. Alte Nachrichten stehen danach vor den neuen und zählen nicht als ungelesen.
 - Vor dem Erstellen steht, dass selbstlöschende Nachrichten nicht hineinkommen.
 
+**Wallet.**
+- Eine bezahlte Zahlungsanfrage zeigt „Bezahlt am …“. Noch einmal bezahlen geht nur nach einer Rückfrage.
+- Beim Senden bleibt das Fenster offen und sagt, was daraus wurde: gesendet, abgelehnt oder unklar. Bleibt die Antwort des Servers aus, lässt sich dieselbe Zahlung gefahrlos noch einmal senden.
+- Adressen, Beträge und Wallet-Wörter, die du gerade tippst, gehen nicht mehr verloren, wenn eine Nachricht kommt. Beim Einspielen nennt BitDM das falsche Wort.
+- Sie aktualisiert sich beim Öffnen und fragt den Server sparsamer. Der Server lässt sich nachträglich ändern.
+
 **PC und Browser.**
 - Escape schließt immer, was obenauf liegt. Neue Tasten: Strg+F, Strg+N (im Browser Alt+N), Alt+Pfeil. F1 zeigt alle.
 - Windows und Linux: Das Fenster merkt sich Größe und Ort, ein Klick auf eine Meldung holt BitDM nach vorn.
@@ -109,6 +122,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Browser: Emoji sind bunt statt Kästchen, und Hebräisch, Arabisch, Chinesisch, Japanisch und Koreanisch sind lesbar. Die Schriften kommen von BitDM selbst, erst wenn sie gebraucht werden.
 - Browser: Ohne App-Passwort fragt er nach, bevor du die Seite verlässt. Die Zahl ungelesener Nachrichten steht im Tab.
 - Browser: Mit Vorlesehilfe geht nicht mehr nur die erste Nachricht hinaus.
+- Eine offene Suche zeigt auch Nachrichten, die erst währenddessen ankommen.
 - Browser: Nach den 12 Wörtern legst du gleich ein App-Passwort fest. So bleibt deine Identität auch nach dem Schließen da. Gab es dort schon eine, holt BitDM sie mit deinen Wörtern zurück.
 - Browser: Der Ladebildschirm zeigt, wie weit er ist, und lädt nach einem Abriss weiter.
 - iPhone: Der Einladungslink lässt sich in BitDM vom Home-Bildschirm einfügen.
