@@ -1636,6 +1636,9 @@ class ChatRepository {
       // und ohne sie stuende nach einem Umzug ueberall wieder die Kurz-ID.
       'kontakte': zeilen('SELECT ${_kontaktSpalten.join(',')}, '
           '$_spitznameSpalte FROM contacts'),
+      // Sonst fragte ein neues Geraet jeden noch einmal an, der schon
+      // abgelehnt hat ([ruhendeAnfragen]). Aeltere Apps uebergehen es.
+      'anfragen_ruhen': ruhendeAnfragen().toList(),
       // DIE GRUPPEN, seit Stand 2 (Dezember 2026). Vorher kamen ihre
       // Nachrichten mit, die Gruppe selbst nicht: nach einem Umzug lagen die
       // Nachrichten in einer Unterhaltung, die es nirgends zu oeffnen gab.
@@ -1752,9 +1755,11 @@ class ChatRepository {
     }
 
     db.transaction((raw) {
+      final dazu = <Object?>{};
       for (final z in liste('kontakte')) {
         if (draussen(z['address'])) continue;
         einfuegen(raw, 'contacts', _kontaktSpalten, z);
+        if (raw.updatedRows > 0) dazu.add(z['address']);
         // DER SPITZNAME FUELLT NUR EINE LUECKE. Steht hier schon einer, ist
         // er neuer als die Sicherung — dieselbe Regel wie `INSERT OR IGNORE`.
         // Fehlt er hier (der Kontakt kam vor dem Einspielen von selbst
@@ -1767,6 +1772,13 @@ class ChatRepository {
               'WHERE address = ? AND $_spitznameSpalte IS NULL',
               [name, z['address']]);
         }
+      }
+      final ruhen = ((inhalt['anfragen_ruhen'] as List?) ?? const [])
+          .whereType<String>()
+          .where(dazu.contains)
+          .toList();
+      if (ruhen.isNotEmpty) {
+        _schreibeRuhende(raw, {...ruhendeAnfragen(), ...ruhen});
       }
       for (final z in liste('nachrichten')) {
         if (draussen(z['chat_id'])) continue;
