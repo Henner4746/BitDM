@@ -852,10 +852,41 @@ class AppState extends ChangeNotifier {
     unawaited(core.setPushEndpoint(e));
   }
 
+  /// Auf dem Startbildschirm gewaehlt: schon die ERSTE Verbindung geht ueber
+  /// Tor.
+  ///
+  /// Den Schalter gab es bis 2.2.0 nur in den Einstellungen, also erst, wenn
+  /// die Identitaet angelegt und die App verbunden war — da hatte der Relay
+  /// die IP-Adresse schon gesehen (Nachttest vom 22.12.2026).
+  bool torBeimStart = false;
+
+  void waehleTorBeimStart(bool an) {
+    torBeimStart = an;
+    notifyListeners();
+  }
+
+  /// VOR [MessengerCore.connect], und ABGEWARTET: laesst sich die Wahl nicht
+  /// speichern, wirft das hier, und es wird gar nicht erst verbunden.
+  Future<void> _stelleTorVorDemVerbinden() async {
+    if (!torBeimStart) return;
+    if (!einstellungen.tor) {
+      final neu = einstellungen.copyWith(tor: true);
+      final echt = _echt;
+      if (echt == null) {
+        await core.setPreferences(neu);
+      } else {
+        await echt.setPreferences(neu, verbinden: false);
+      }
+      einstellungen = neu;
+    }
+    torBeimStart = false;
+  }
+
   Future<void> _nachIdentitaet() async {
     unawaited(ladeWallet());
     meineAdresse = core.myId;
     await _ladeEinstellungen();
+    await _stelleTorVorDemVerbinden();
     await _sicherungZaehltAb();
     await raeumeAbgelaufeneWeg();
     kontakte = await core.getContacts();

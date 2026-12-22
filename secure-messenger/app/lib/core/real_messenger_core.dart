@@ -5321,8 +5321,12 @@ class RealMessengerCore implements MessengerCore {
     // den Schalter umgelegt.
   }
 
+  /// Mit [verbinden] false wird ein geaenderter Tor-Schalter nur gespeichert
+  /// und der Weg gestellt — fuer den Augenblick VOR der ersten Verbindung
+  /// (AppState.torBeimStart): die baut der Aufrufer gleich selbst auf, und
+  /// hier auf sie zu warten hielte "Identitaet erstellen" an.
   @override
-  Future<void> setPreferences(AppPreferences prefs) async {
+  Future<void> setPreferences(AppPreferences prefs, {bool verbinden = true}) async {
     if (_chats == null) throw const NotInitializedException();
     final vorher = _prefs.nurNahbereich;
     final vorherFunk = _prefs.naheAn;
@@ -5335,7 +5339,7 @@ class RealMessengerCore implements MessengerCore {
     // verbinden, damit ab jetzt nichts mehr an Tor vorbei geht.
     if ((prefs.tor, prefs.torPort) != vorherTor) {
       _setzeNetzweg();
-      if (!prefs.nurNahbereich) {
+      if (verbinden && !prefs.nurNahbereich) {
         await disconnect();
         await connect();
       }

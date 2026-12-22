@@ -362,6 +362,8 @@ extension _Identitaet on _HomeState {
                       fontSize: 13)),
                   const SizedBox(height: 8),
                   Text(t('restoreLinkSub'), style: mono(size: 11, color: p.dim, height: 1.5)),
+                  // NICHT IM BROWSER: der kann weder SOCKS noch .onion.
+                  if (!kIsWeb) ..._torBeimStart(),
                 ],
               ),
       );
@@ -375,6 +377,46 @@ extension _Identitaet on _HomeState {
               ),
       );
     });
+  }
+
+  /// Tor VOR der ersten Verbindung (AppState.torBeimStart).
+  ///
+  /// EINE LEISE ZEILE GANZ UNTEN und kein eigener Schritt: die wenigsten
+  /// brauchen sie, und wer sie braucht, sucht sie. Die Erklaerung kommt erst
+  /// mit dem Haken dazu.
+  List<Widget> _torBeimStart() {
+    void um() => st.waehleTorBeimStart(!st.torBeimStart);
+    return [
+      const SizedBox(height: 8),
+      MergeSemantics(
+        child: InkWell(
+          key: const ValueKey('tor-beim-start'),
+          // Den Fokus nimmt der Haken selbst, sonst hielte Tab hier zweimal.
+          canRequestFocus: false,
+          onTap: um,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(children: [
+              SizedBox(
+                width: 18,
+                height: 18,
+                child: Checkbox(
+                  value: st.torBeimStart,
+                  onChanged: (_) => um(),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(t('torTitle'), style: mono(size: 11.5, color: p.muted))),
+            ]),
+          ),
+        ),
+      ),
+      if (st.torBeimStart)
+        Text(t('n_sicher.torBeimStart'),
+            key: const ValueKey('tor-beim-start-text'),
+            style: mono(size: 11, color: p.dim, height: 1.5)),
+    ];
   }
 
   /// Der Weg zur Wiederherstellung auf 'onboard'.
