@@ -69,6 +69,21 @@ void main() {
     await warte(tester);
   });
 
+  testWidgets('NUR IN DER NAEHE weckt niemand: BitDM muss offen sein', (tester) async {
+    // AppState meldet Android dann gar keine geplante Zeit (_plan). Hier stand
+    // trotzdem "auch wenn BitDM zu ist".
+    await bisZumPartner(tester, st, kern);
+    await tester.runAsync(
+        () => st.setzeEinstellungen(st.einstellungen.copyWith(nurNahbereich: true)));
+    await oeffnePartner(tester);
+    await plane(tester);
+    expect(kern.verlauf, hasLength(1), reason: 'sie wurde nicht geplant');
+    expect(find.text(textFuer('en', 'n_zustellung.geplantRechner')), findsOneWidget);
+    expect(find.text(textFuer('en', 'n_zustellung.geplantAndroid')), findsNothing);
+    await tester.pump(const Duration(seconds: 8));
+    await warte(tester);
+  });
+
   test('gesperrt geht nichts hinaus, und das steht da', () {
     expect(textFuer('de', 'n_zustellung.geplantGesperrt'),
         contains('erst nach dem Entsperren'));

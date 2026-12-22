@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import java.io.File
@@ -59,22 +60,26 @@ class Empfangswecker : BroadcastReceiver() {
     /** Die Zeit einer geplanten Nachricht ist da. */
     private fun schickeGeplante(context: Context, plan: EmpfangsPlan) {
         if (!plan.geplantFaellig(System.currentTimeMillis())) {
-            // Inzwischen verschoben, geloescht oder die Uhr umgestellt.
+            // Ein Schritt auf dem Weg dahin ([EmpfangsPlan.geplantWeckerUm]) —
+            // oder sie wurde verschoben, geloescht, die Uhr umgestellt.
             stelleGeplant(context, plan)
             return
         }
         if (!plan.geplantGeht(BitdmMaschine.da)) {
             // Gesperrt. Sie geht nach dem Entsperren hinaus; dass sie wartet,
             // steht jetzt da. Einmal — kein neuer Wecker.
-            if (plan.geplantHinweis.isNotEmpty()) {
-                Oeffnungshinweis.zeige(context, plan, plan.geplantHinweis)
-            }
+            if (plan.mussGeplantesSagen()) sageGeplantes(context, plan)
             return
         }
         // GLEICH DEN NAECHSTEN, falls es diesmal nicht klappt (kein Netz).
         // Ist sie draussen, meldet Dart einen neuen Plan, und er faellt weg.
         stelleGeplant(context, plan)
         seheNach(context)
+    }
+
+    private fun sageGeplantes(context: Context, plan: EmpfangsPlan) {
+        Oeffnungshinweis.zeige(context, plan, plan.geplantHinweis)
+        EmpfangsPlan.merkeGesagt(context, plan.geplantUm)
     }
 
     private fun seheNach(context: Context) {
@@ -133,7 +138,8 @@ class Empfangswecker : BroadcastReceiver() {
         if (wartet && plan.geplantGeht(da)) {
             seheNach(context)
         } else if (wartet && plan.geplantHinweis.isNotEmpty()) {
-            Oeffnungshinweis.zeige(context, plan, plan.geplantHinweis)
+            // AUCH WENN ES SCHON DASTAND: ein Neustart raeumt alle Meldungen weg.
+            sageGeplantes(context, plan)
         } else if (plan.mussOeffnen(da)) {
             Oeffnungshinweis.zeige(context, plan, plan.hinweis)
         }
@@ -156,13 +162,17 @@ class Empfangswecker : BroadcastReceiver() {
          *
          * Nach der UHR und nicht nach der Laufzeit wie [stelle]: geplant ist
          * "um 14 Uhr", und das gilt auch, wenn jemand die Uhr umstellt.
-         * Ungenau wie der andere — ein paar Minuten spaeter ist in Ordnung,
+         * Ungenau wie der andere — zehn Minuten spaeter sind in Ordnung,
          * eine Berechtigung fuer genaue Wecker waere es nicht.
          */
         fun stelleGeplant(context: Context, plan: EmpfangsPlan) {
             val wecker = context.getSystemService(AlarmManager::class.java) ?: return
             val ziel = ziel(context, AKTION_GEPLANT, 1)
-            val um = plan.geplantWeckerUm(System.currentTimeMillis())
+            val um = plan.geplantWeckerUm(
+                System.currentTimeMillis(),
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) EmpfangsPlan.STUNDE
+                else Long.MAX_VALUE,
+            )
             if (um == 0L) {
                 wecker.cancel(ziel)
                 return

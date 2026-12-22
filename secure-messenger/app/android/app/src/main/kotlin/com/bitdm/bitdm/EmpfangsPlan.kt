@@ -55,6 +55,8 @@ data class EmpfangsPlan(
     val offenNeu: Boolean = false,
     /** Was dasteht, wenn sie faellig ist und BitDM gesperrt. */
     val geplantHinweis: String = "",
+    /** Fuer welches [geplantUm] das schon dastand. Schreibt nur [merkeGesagt]. */
+    val geplantGesagt: Long = 0,
 ) {
     val weckt: Boolean get() = minuten > 0
 
@@ -85,17 +87,51 @@ data class EmpfangsPlan(
     fun geplantFaellig(jetzt: Long): Boolean = geplantUm in 1..jetzt
 
     /**
+     * Ob [geplantHinweis] jetzt dastehen soll: EINMAL, nicht bei jedem
+     * weiteren Wecker. Der bleibt gestellt, solange sie wartet, und meldete
+     * sich nach dem Wegwischen sonst alle paar Stunden mit demselben Satz.
+     */
+    fun mussGeplantesSagen(): Boolean =
+        geplantHinweis.isNotEmpty() && geplantGesagt != geplantUm
+
+    /**
+     * Was vom alten Plan weiter gilt. War BitDM inzwischen offen, faengt das
+     * "einmal" von vorn an: sie konnte trotzdem nicht hinaus, und danach ist
+     * es wieder zu.
+     */
+    fun nach(alt: EmpfangsPlan): EmpfangsPlan =
+        copy(geplantGesagt = if (offenJetzt) 0 else alt.geplantGesagt)
+
+    /**
      * Wann fuer sie geweckt wird (Epoche, ms), 0 fuer gar nicht.
+     *
+     * IN SCHRITTEN HERAN, NICHT GLEICH AUF DIE ZEIT. Einen ungenauen Wecker
+     * darf Android um drei Viertel der Wartezeit verschieben, ab Android 12
+     * hoechstens um eine Stunde ([verzug]) — und meistens nutzt es das aus.
+     * Aus "morgen um 14 Uhr" wurde so 15 Uhr, auf aelteren Handys noch viel
+     * spaeter. Nach 4/7 der Wartezeit gestellt (oder eine Stunde vorher),
+     * kommt er auch ganz verschoben nicht zu spaet; das letzte Stueck ist dann
+     * so kurz, dass hoechstens gut elf Minuten daraus werden. Das sind einen
+     * Tag im Voraus hoechstens sechs Wecker, und nur der letzte startet Dart.
+     *
+     * UEBER EINE WOCHE im Voraus gleich auf die Zeit, wo der Verzug begrenzt
+     * ist: wer BitDM so lange nicht oeffnet, dem gibt Android vielleicht nur
+     * noch einen Wecker am Tag. Der soll nicht fuer den Schritt davor draufgehen.
      *
      * Ist ihre Zeit schon vorbei, ging sie nicht hinaus — kein Netz, der Relay
      * weg. Dann noch einmal, aber in wachsendem Abstand: nach einer Nacht im
      * Flugmodus soll nicht jede Viertelstunde etwas aufgewacht sein.
      */
-    fun geplantWeckerUm(jetzt: Long): Long = when {
-        geplantUm <= 0 -> 0
-        geplantUm > jetzt -> geplantUm
-        else -> jetzt + ((jetzt - geplantUm) / 2)
-            .coerceIn(KLEINSTER_ABSTAND * 60_000L, 240 * 60_000L)
+    fun geplantWeckerUm(jetzt: Long, verzug: Long = Long.MAX_VALUE): Long {
+        val rest = geplantUm - jetzt
+        val viertelstunde = KLEINSTER_ABSTAND * 60_000L
+        return when {
+            geplantUm <= 0 -> 0
+            rest <= 0 -> jetzt + (-rest / 2).coerceIn(viertelstunde, 240 * 60_000L)
+            rest <= viertelstunde -> geplantUm
+            verzug < rest && rest > WOCHE -> geplantUm
+            else -> jetzt + maxOf(rest * 4 / 7, rest - verzug)
+        }
     }
 
     /** Wie AppPreferences.inRuhezeit in Dart. [minute] seit Mitternacht. */
@@ -121,11 +157,16 @@ data class EmpfangsPlan(
             .putBoolean("offenJetzt", offenJetzt)
             .putBoolean("offenNeu", offenNeu)
             .putString("geplantHinweis", geplantHinweis)
+            .putLong("geplantGesagt", geplantGesagt)
             .apply()
     }
 
     companion object {
         const val KLEINSTER_ABSTAND = 15
+
+        /** Um so viel verschiebt Android 12 und neuer hoechstens. */
+        const val STUNDE = 60 * 60_000L
+        private const val WOCHE = 7 * 24 * STUNDE
 
         private const val DATEI = "bitdm_empfang"
 
@@ -155,7 +196,12 @@ data class EmpfangsPlan(
                 offenJetzt = a.getBoolean("offenJetzt", false),
                 offenNeu = a.getBoolean("offenNeu", false),
                 geplantHinweis = a.getString("geplantHinweis", null) ?: "",
+                geplantGesagt = a.getLong("geplantGesagt", 0),
             )
         }
+
+        /** Der Hinweis fuer die geplante Nachricht um [um] steht da. */
+        fun merkeGesagt(context: Context, um: Long) =
+            ablage(context).edit().putLong("geplantGesagt", um).apply()
     }
 }

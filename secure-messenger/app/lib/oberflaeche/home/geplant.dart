@@ -37,7 +37,9 @@ extension _Geplant on _HomeState {
 
   /// WANN GEPLANTES WIRKLICH HINAUSGEHT: das haengt am Geraet und an der
   /// Sperre, und niemand kaeme von selbst darauf.
-  String get _wannGeplantes => t(st.verbindungImHintergrund
+  ///
+  /// Mit "Nur in der Naehe" weckt auch Android nicht (AppState._plan).
+  String get _wannGeplantes => t(st.verbindungImHintergrund || st.einstellungen.nurNahbereich
       ? 'n_zustellung.geplantRechner'
       : st.faktoren.isEmpty
           ? 'n_zustellung.geplantAndroid'

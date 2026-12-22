@@ -4287,6 +4287,7 @@ class RealMessengerCore implements MessengerCore {
     // beauftragten Befunde schon behoben waren.
     _nahGeheimnisse.remove(contactId);
     await _richteNaheEin();
+    _vielleichtGeplantesWeg();
   }
 
   @override
@@ -4318,6 +4319,7 @@ class RealMessengerCore implements MessengerCore {
     // den es nicht mehr gibt — und ein entfernter Kontakt saehe, wo man ist.
     _nahGeheimnisse.remove(contactId);
     await _richteNaheEin();
+    _vielleichtGeplantesWeg();
   }
 
   // ═════════════════════════════════════════════════════════════ Blockieren
@@ -4370,6 +4372,7 @@ class RealMessengerCore implements MessengerCore {
     // Kein Leuchtfeuer mehr fuer jemanden, den man gerade blockiert hat.
     _nahGeheimnisse.remove(a);
     await _richteNaheEin();
+    _vielleichtGeplantesWeg();
   }
 
   @override
@@ -4771,6 +4774,14 @@ class RealMessengerCore implements MessengerCore {
     if (!_geplantWechsel.isClosed) _geplantWechsel.add(null);
   }
 
+  /// Nach allem, womit eigene Nachrichten verschwinden. Eine geplante kann
+  /// darunter gewesen sein; ohne das hier weckte Android trotzdem zu ihrer
+  /// Zeit, und mit Passwort stuende da "BitDM einmal oeffnen, damit eine
+  /// Nachricht hinausgeht" — fuer eine, die es nicht mehr gibt.
+  void _vielleichtGeplantesWeg() {
+    if (_geplantOffen != null) _planeGeplante();
+  }
+
   // ══════════════════════════════ Reaktionen, Bearbeiten, Loeschen, Suche
 
   @override
@@ -4845,6 +4856,7 @@ class RealMessengerCore implements MessengerCore {
     _verlaufWechsel.add(contactId);
     unawaited(_sendeSteuerung(
         contactId, Payload.widerruf(_neueId(), messageId, jetzt)));
+    _vielleichtGeplantesWeg();
   }
 
   @override
@@ -5105,6 +5117,7 @@ class RealMessengerCore implements MessengerCore {
     _geloeschte = chats.nimmHeraus(contactId, messageId);
     _geloeschteTakt = Timer(rueckholFrist, _vergissGeloeschte);
     _verlaufWechsel.add(contactId);
+    _vielleichtGeplantesWeg();
   }
 
   /// Das zuletzt Geloeschte, solange "Rueckgaengig" noch geht. AUS DER ABLAGE

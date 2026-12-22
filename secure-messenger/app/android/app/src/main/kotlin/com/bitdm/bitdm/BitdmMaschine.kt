@@ -297,7 +297,7 @@ object BitdmMaschine {
                     offenJetzt = aufruf.argument<Boolean>("offenJetzt") ?: false,
                     offenNeu = aufruf.argument<Boolean>("offenNeu") ?: false,
                     geplantHinweis = aufruf.argument<String>("geplantHinweis") ?: "",
-                )
+                ).nach(alt)
                 plan.schreibe(app)
                 Empfangswecker.stelle(app, plan)
                 Empfangswecker.stelleGeplant(app, plan)
