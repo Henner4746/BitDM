@@ -250,6 +250,8 @@ void main() {
     await warte(tester);
     await tester.scrollUntilVisible(find.text('ARCHIVED (1)'), 100,
         scrollable: find.byType(Scrollable).last);
+    await tester.ensureVisible(find.text('ARCHIVED (1)'));
+    await tester.pump();
     await tester.tap(find.text('ARCHIVED (1)'));
     await warte(tester);
     expect(find.text('‹ Back to chats'), findsOneWidget);

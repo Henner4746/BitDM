@@ -172,15 +172,13 @@ extension _Chatliste on _HomeState {
         Text(t('updateAvail').replaceFirst('{neu}', neu),
             style: mono(size: 12, color: p.ink, height: 1.4)),
         const SizedBox(height: 8),
-        Row(children: [
-          Expanded(child: outlineBtn(
-              kIsWeb ? t('updateReload') : t('updateSite'),
-              kIsWeb ? browserNeuLaden : () => _oeffneLink('https://bitdm.net'),
-              padding: const EdgeInsets.all(8))),
-          const SizedBox(width: 8),
-          Expanded(child: outlineBtn(t('updateLater'), () => unawaited(st.updateSpaeter()),
-              accent: false, padding: const EdgeInsets.all(8))),
-        ]),
+        _knopfPaar(
+            outlineBtn(
+                kIsWeb ? t('updateReload') : t('updateSite'),
+                kIsWeb ? browserNeuLaden : () => _oeffneLink('https://bitdm.net'),
+                padding: const EdgeInsets.all(8)),
+            outlineBtn(t('updateLater'), () => unawaited(st.updateSpaeter()),
+                accent: false, padding: const EdgeInsets.all(8))),
       ]),
     );
   }
@@ -242,10 +240,11 @@ extension _Chatliste on _HomeState {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(17, 4, 17, 2),
+      // Den Abstand nach oben und unten bringt die Tippflaeche mit.
+      padding: const EdgeInsets.symmetric(horizontal: 17),
       // Umbrechen statt schieben: bei grosser Schrift stand der Stern hinter dem
       // Rand, und mit der Maus kam man nicht an ihn heran.
-      child: Wrap(runSpacing: 6, children: [
+      child: Wrap(children: [
           for (final f in filter)
             Padding(
               padding: const EdgeInsets.only(right: 6),
@@ -258,7 +257,7 @@ extension _Chatliste on _HomeState {
                 // GestureDetector darunter mit — ohne `onTap` hier hatte der
                 // Knoten fuer die Vorlesefunktion keine Aktion zum Antippen.
                 onTap: () => waehle(f),
-                child: GestureDetector(
+                child: _tippflaeche(
                   key: ValueKey('filter-$f'),
                   onTap: () => waehle(f),
                   child: Container(
@@ -473,7 +472,9 @@ extension _Chatliste on _HomeState {
     final angeheftet = chats.takeWhile(oben).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(22, 11, 22, 8),
+        // Rechts und oben weniger als links: die Tippflaeche um das "+" bringt
+        // ihren Rand selbst mit, der Kasten steht, wo er stand.
+        padding: const EdgeInsets.fromLTRB(22, 3, 14, 0),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           // FLEXIBEL, WEIL DIE LINKE SPALTE ENG IST. Im Schreibtisch-Geruest
           // steht diese Kopfzeile in 300 px minus 44 px Rand = 256 px, und
@@ -504,7 +505,7 @@ extension _Chatliste on _HomeState {
           _knopfAnsage(t('addContact'), true, _Bedienbar(
             imFenster: _imFenster,
             onTap: _zumHinzufuegen,
-            bau: (ueber, fokus) => GestureDetector(
+            bau: (ueber, fokus) => Masse.trefferflaeche(
               onTap: _zumHinzufuegen,
               child: Container(
                 width: 32, height: 32, alignment: Alignment.center,
@@ -514,7 +515,9 @@ extension _Chatliste on _HomeState {
                     border: Border.all(
                         color: ueber || fokus ? p.accHover : p.accent)),
                 child: ExcludeSemantics(
-                  child: Text('+', style: TextStyle(color: p.accLight, fontSize: 18, height: 1)),
+                  child: Text('+',
+                      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
+                      style: TextStyle(color: p.accLight, fontSize: 18, height: 1)),
                 ),
               ),
             ),
@@ -523,37 +526,6 @@ extension _Chatliste on _HomeState {
       ),
       Container(height: 1, color: p.lineSoft),
       if (st.fernloeschung.faellig != null) fernBanner(),
-      if (st.updateHinweis != null) updateKarte(st.updateHinweis!),
-      // NICHT IN DER GERAETELISTE: Code eingeben oder alle anderen abmelden
-      // (geraete_seite.dart). Ohne das stuende hier nur "keine Verbindung".
-      if (st.geraeteStand == ListenStand.beitrittNoetig ||
-          st.geraeteStand == ListenStand.wartetAufBestaetigung)
-        BeitrittsKarte(st: st, stil: _geraeteStil),
-      // VERTIPPT? Zu den eben eingegebenen Woertern kennt der Relay kein
-      // Geraet (SEC-H2, RealMessengerCore.wiederhergestelltUnbekannt).
-      if (st.wiederhergestelltUnbekannt) unbekannteWoerterKarte(),
-      // NACH DEN ZWOELF WOERTERN gleich die Sicherung anbieten — aber nicht,
-      // solange sie vertippt sein koennen: dann ginge sie ohnehin nicht auf.
-      // Und erst, wenn dieses Geraet dazugehoert: beide Karten zusammen passen
-      // auf ein kleines Telefon nicht, und das Angebot uebersteht Neustarts.
-      if (st.sicherungAnbieten &&
-          !st.wiederhergestelltUnbekannt &&
-          st.geraeteStand != ListenStand.beitrittNoetig &&
-          st.geraeteStand != ListenStand.wartetAufBestaetigung)
-        sicherungAngebotKarte(),
-      // EINMAL NACH EINER WOCHE OHNE SICHERUNG (abschaltbar).
-      if (st.sicherungErinnerungFaellig) sicherungErinnerungKarte(),
-      // SOLANGE ES KEIN APP-PASSWORT GIBT, steht das hier, und zwar ohne
-      // Knopf zum Wegklicken: die Identitaet ist in dem Zustand beim
-      // naechsten Neuladen weg, und das ist keine Meldung, die man einmal
-      // liest und dann vergessen darf.
-      if (imBrowser && st.faktoren.isEmpty)
-        Padding(
-          key: const ValueKey('ohne-passwort'),
-          padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
-          child: webHinweis(t('webVolatile'),
-              knopf: t('n_browser.passwortJetzt'), beiKnopf: () => methodAct('pw')),
-        ),
       suchFeld(),
       if (!_sucht && !_zeigeArchiv) filterLeiste(),
       Expanded(
@@ -571,22 +543,18 @@ extension _Chatliste on _HomeState {
             absageKarte(a),
           if (_torPruefen) _torKarte(),
           if (_zeigeArchiv)
-            InkWell(
-              onTap: () => setState(() => _zeigeArchiv = false),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 8, 22, 8),
+            _listenZeile(
                 // Vorgelesen ohne das '‹' davor.
-                child: Text('‹ ${t('backToChats')}',
+                Text('‹ ${t('backToChats')}',
                     semanticsLabel: t('backToChats'),
                     style: mono(size: 12, color: p.accLight)),
-              ),
-            ),
+                () => setState(() => _zeigeArchiv = false)),
           if (!_zeigeArchiv) ...[
           // EIN FREMDES GERAET MIT MEINEN WOERTERN geht vor allem anderen
           // (geraete_seite.dart).
           if (st.neuesGeraetDa) NeuesGeraetKarte(st: st, stil: _geraeteStil),
-          // IN DER LISTE und nicht darueber wie die anderen Karten: bei
-          // grosser Schrift bliebe sonst von der Liste nichts uebrig.
+          // Sicherung, Passwort, neue Fassung (listenkarten.dart).
+          ..._listenKarten(),
           if (_hinweisKarteZeigen)
             Padding(
               padding: const EdgeInsets.fromLTRB(22, 8, 22, 10),
@@ -606,41 +574,23 @@ extension _Chatliste on _HomeState {
             for (final v in st.verteiler) verteilerZeile(v),
           for (final id in chats.skip(angeheftet.length)) _chatZeile(id),
           if (!_zeigeArchiv && !st.kontakte.any((k) => st.istNotizen(k.id)) && st.meineAdresse.isNotEmpty)
-            InkWell(
-              onTap: () async {
-                final id = await st.notizenOeffnen();
-                if (mounted) oeffneChat(id);
-              },
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 12, 22, 8),
-                child: Text('+ ${t('notes')}', style: mono(size: 12, color: p.accLight)),
-              ),
-            ),
+            _listenZeile(Text('+ ${t('notes')}', style: mono(size: 12, color: p.accLight)),
+                () async {
+              final id = await st.notizenOeffnen();
+              if (mounted) oeffneChat(id);
+            }),
           // Das Archiv ist ein Eintrag am Ende der Liste, wie bei Signal —
           // und nur, wenn es etwas enthaelt.
           if (!_zeigeArchiv && st.meineAdresse.isNotEmpty)
-            InkWell(
-              onTap: _legeGruppeAnDialog,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 12, 22, 8),
-                child: Text('+ ${t('groupCreate')}', style: mono(size: 12, color: p.accLight)),
-              ),
-            ),
+            _listenZeile(Text('+ ${t('groupCreate')}', style: mono(size: 12, color: p.accLight)),
+                _legeGruppeAnDialog),
           if (!_zeigeArchiv && st.meineAdresse.isNotEmpty)
-            InkWell(
-              key: const ValueKey('verteiler-neu'),
-              onTap: _legeVerteilerAnDialog,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 4, 22, 8),
-                child: Text('+ ${t('listCreate')}', style: mono(size: 12, color: p.accLight)),
-              ),
-            ),
+            _listenZeile(Text('+ ${t('listCreate')}', style: mono(size: 12, color: p.accLight)),
+                _legeVerteilerAnDialog,
+                key: const ValueKey('verteiler-neu')),
           if (!_zeigeArchiv && _imArchiv > 0)
-            InkWell(
-              onTap: () => setState(() => _zeigeArchiv = true),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 12, 22, 8),
-                child: Row(children: [
+            _listenZeile(
+                Row(children: [
                   Flexible(
                     child: Text(
                         '${t('archived').toUpperCase()} ($_imArchiv)',
@@ -656,8 +606,7 @@ extension _Chatliste on _HomeState {
                     ),
                   ],
                 ]),
-              ),
-            ),
+                () => setState(() => _zeigeArchiv = true)),
           if (contacts.isEmpty && st.offeneAnfragen.isEmpty && st.eigeneAnfragen.isEmpty)
             _ersteSchritte(),
           // Hier stand bis Dezember 2026 "Namen gibt es nicht, auch nicht
@@ -709,7 +658,6 @@ extension _Chatliste on _HomeState {
           ]),
           const SizedBox(height: 6),
           Text(t('wantsChat'), style: mono(size: 11.5, color: p.muted)),
-          const SizedBox(height: 8),
           // Annehmen und Ablehnen stehen IN der Chatliste und sind echte
           // Knoepfe — also auch durch [_Bedienbar]. Nicht auf `smallBtn`
           // umgestellt: dessen Masse sind andere, und das waere eine
@@ -720,11 +668,13 @@ extension _Chatliste on _HomeState {
           // EIN UMBRUCH STATT EINER REIHE, seit "Melden" dazukam: drei Knoepfe
           // passen am schmalen Telefon mit grosser Schrift nicht mehr in eine
           // Zeile. Bei normaler Schrift sieht es aus wie vorher.
-          Wrap(spacing: 8, runSpacing: 8, children: [
+          //
+          // 48 PUNKTE ZUM TREFFEN ([_tippflaeche]), sichtbar bleiben es 29.
+          Wrap(spacing: 8, children: [
             _knopfAnsage(t('accept'), true, _Bedienbar(
               imFenster: _imFenster,
               onTap: () => acceptReq(k.id),
-              bau: (ueber, fokus) => GestureDetector(
+              bau: (ueber, fokus) => _tippflaeche(
                 onTap: () => acceptReq(k.id),
                 child: ExcludeSemantics(child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
@@ -736,7 +686,7 @@ extension _Chatliste on _HomeState {
             _knopfAnsage(t('decline'), true, _Bedienbar(
               imFenster: _imFenster,
               onTap: () => unawaited(_lehneAb(k.id)),
-              bau: (ueber, fokus) => GestureDetector(
+              bau: (ueber, fokus) => _tippflaeche(
                 onTap: () => unawaited(_lehneAb(k.id)),
                 child: ExcludeSemantics(child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
@@ -751,7 +701,7 @@ extension _Chatliste on _HomeState {
             _knopfAnsage(t('melden.knopf'), true, _Bedienbar(
               imFenster: _imFenster,
               onTap: () => meldeBlatt(k.id),
-              bau: (ueber, fokus) => GestureDetector(
+              bau: (ueber, fokus) => _tippflaeche(
                 key: ValueKey('anfrage-melden-${k.id}'),
                 onTap: () => meldeBlatt(k.id),
                 child: ExcludeSemantics(child: Container(
