@@ -639,6 +639,8 @@ html.chat-wartet .blase.zuletzt.da{opacity:1; transform:none;
 .dl h3{font-size:18px}
 .dl-meta{margin:0; font:400 12px/1.5 var(--mono); color:var(--dim)}
 .dl-text{margin:0; font-size:14.5px; line-height:1.6; color:var(--muted)}
+/* Firefox bricht "./bitdm" sonst nach dem Schraegstrich um. */
+.ganz{white-space:nowrap}
 .dl .act{display:flex; flex-direction:column; gap:8px}
 .dl:first-child{grid-column:1/-1; border-color:var(--line); padding:clamp(20px,3vw,30px)}
 .dl:first-child h3{font-size:clamp(22px,3.2vw,28px)}
@@ -669,7 +671,7 @@ html.chat-wartet .blase.zuletzt.da{opacity:1; transform:none;
 .dl-hilfe p,.dl-hilfe ol{margin:0; max-width:66ch}
 .dl-hilfe ol{padding-left:1.5em}
 .dl-hilfe li{margin-top:5px}
-.dl-hilfe p + ol,.dl-hilfe ol + p{margin-top:7px}
+.dl-hilfe p + ol,.dl-hilfe ol + p,.dl-hilfe p + p{margin-top:7px}
 /* Erst nach dem Tippen zu sehen: "Lädt" und "F-Droid fehlt". */
 .dl-danach{border-left-color:var(--lit)}
 html[data-geraet="ios"] .dl-nur[data-fuer="ios"],
@@ -1018,8 +1020,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         </a>
         <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
         <p class="held-meta">
-          <span class="de">tar.gz, Version 2.2.0, 15 MB, x64. <a href="#download">Was du brauchst</a>, steht beim Download.</span>
-          <span class="en">tar.gz, version 2.2.0, 15 MB, x64. <a href="#download">What you need</a> is listed under Download.</span>
+          <span class="de">tar.gz direkt von GitHub, Version 2.2.0, 15 MB, x64. <a href="#download">Was du brauchst</a>, steht beim Download.</span>
+          <span class="en">tar.gz straight from GitHub, version 2.2.0, 15 MB, x64. <a href="#download">What you need</a> is listed under Download.</span>
         </p>
       </div>
       <div class="held-dl" data-fuer="web">
@@ -1209,6 +1211,14 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
               <a href="#pruefwerte" data-auf>check values</a> tell you whether you have
               the genuine file.</span>
           </p>
+          <!-- Play Protect meldet sich nicht bei jedem (im Test ohne Google-Konto
+               nie), darum steht es nicht als Schritt da. Wortlaut wie in add.html. -->
+          <p>
+            <span class="de">Meldet sich auch noch Play Protect, tippe auf
+              „Weitere Details“ und dann auf „Trotzdem installieren“.</span>
+            <span class="en">If Play Protect speaks up as well, tap “More details”,
+              then “Install anyway”.</span>
+          </p>
         </div>
         <!-- F-DROID ZUERST, OBTAINIUM KLEIN (seit 22.12.2026). Beide halfen nur,
              wenn man sie schon hat, und waren trotzdem zwei von drei grossen
@@ -1243,11 +1253,13 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           <span class="de"><b>Nichts passiert?</b> Dann fehlt dir F-Droid noch. Nimm oben
             „APK herunterladen“, oder hol dir zuerst
             <a href="https://f-droid.org" rel="noopener">F-Droid</a> und tippe dann noch
-            einmal hier.</span>
+            einmal hier. Bist du am PC, scanne mit dem Handy den QR-Code unter
+            „F-Droid-Verzeichnis“.</span>
           <span class="en"><b>Nothing happened?</b> Then you don't have F-Droid yet. Use
             “Download APK” above, or get
             <a href="https://f-droid.org" rel="noopener">F-Droid</a> first and tap here
-            again.</span>
+            again. On a computer, scan the QR code under “F-Droid repository” with
+            your phone.</span>
         </p>
         <!-- OBTAINIUM: direkt obtainium:// und NICHT ueber die
              Weiterleitungsseite apps.obtainium.imranr.dev, weil diese Seite
@@ -1444,14 +1456,14 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         <p class="dl-text">
           <span class="de">Die Datei kommt direkt von GitHub. Entpacke sie in einen
             eigenen Ordner und starte dort
-            <code>./bitdm</code>; ohne entsperrten Schlüsselbund zeigt es
+            <code class="ganz">./bitdm</code>; ohne entsperrten Schlüsselbund zeigt es
             eine Meldung mit „Erneut versuchen“. Benachrichtigungen
             sind dabei, auf einem echten Rechner aber noch nicht geprüft. Getestet haben
             wir es bisher nur in einem Debian-Container. Zum Selbstbauen siehe
             <code>docs/LINUX.md</code>.</span>
           <span class="en">The file comes straight from GitHub. Unpack it into a
             folder of its own and run
-            <code>./bitdm</code> there; if your keyring isn't unlocked, it shows a message
+            <code class="ganz">./bitdm</code> there; if your keyring isn't unlocked, it shows a message
             with "Try again". Notifications are included, but not yet
             tested on a real computer.
             We've only tested it in a Debian container so far. To

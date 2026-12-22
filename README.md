@@ -207,6 +207,8 @@ right 1 time in 64.
 3. If your browser may not install apps yet, tap “Settings” and turn on “Allow
    from this source”. On some phones the switch has a slightly different name.
 4. Tap “Install”. If the question doesn't appear by itself, go back one step.
+   If Play Protect speaks up after that, tap “More details”, then “Install
+   anyway”.
 
 Android asks this for **every** app from outside the Play Store. The question
 says nothing about this file. These two values do, and they are not the same
