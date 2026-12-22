@@ -169,7 +169,9 @@ void main() {
     expect(st.ungelesenIn(kern.partner!), 3);
     await oeffnePartner(tester);
     expect(linie, findsOneWidget);
-    expect(find.text('New messages'), findsOneWidget);
+    expect(tester.getCenter(find.text('New messages')).dx,
+        closeTo(tester.getCenter(find.byKey(const ValueKey('verlaufsliste'))).dx, 1),
+        reason: 'der rechte Strich hoert mitten im Bild auf');
     final y = tester.getTopLeft(linie).dy;
     expect(y, greaterThan(tester.getTopLeft(find.text('Zeile 7')).dy));
     expect(y, lessThan(tester.getTopLeft(find.text('neu eins')).dy));

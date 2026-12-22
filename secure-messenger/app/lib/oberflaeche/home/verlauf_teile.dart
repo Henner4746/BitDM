@@ -156,11 +156,14 @@ extension _VerlaufTeile on _HomeState {
   Widget _neueLinie() => Padding(
         key: const ValueKey('neue-linie'),
         padding: const EdgeInsets.only(top: 4, bottom: 12),
-        child: Row(children: [
-          Expanded(child: Container(height: 1, color: p.tintLine)),
-          Flexible(
-            flex: 4,
-            child: Padding(
+        // Die Worte nehmen, was sie brauchen, die Striche den Rest. Als
+        // Flexible bekam der Text einen festen Anteil, und was er davon nicht
+        // brauchte, blieb rechts als Luecke stehen.
+        child: LayoutBuilder(
+          builder: (_, platz) => Row(children: [
+            Expanded(child: Container(height: 1, color: p.tintLine)),
+            Container(
+              constraints: BoxConstraints(maxWidth: platz.maxWidth * 0.8),
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Semantics(
                 header: true,
@@ -169,9 +172,9 @@ extension _VerlaufTeile on _HomeState {
                     style: mono(size: 11, weight: FontWeight.w600, color: p.accLight, height: 1.4)),
               ),
             ),
-          ),
-          Expanded(child: Container(height: 1, color: p.tintLine)),
-        ]),
+            Expanded(child: Container(height: 1, color: p.tintLine)),
+          ]),
+        ),
       );
 
   /// Der Knopf "nach unten", mit der Zahl der neuen Nachrichten.
