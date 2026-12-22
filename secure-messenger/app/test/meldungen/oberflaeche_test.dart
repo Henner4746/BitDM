@@ -119,7 +119,12 @@ void main() {
       expect(a.st.faktoren, isNotEmpty);
       expect(find.byKey(const ValueKey('sperre-frage')), findsOneWidget);
       await t.tap(find.text(k('sperre5').toUpperCase()));
-      await t.runAsync(() => ruhig(100));
+      // Die Frist gilt, sobald sie auf der Platte steht. Wie lange das dauert,
+      // haengt am Rechner; 100 ms reichten unter Last nicht immer.
+      for (var i = 0; i < 50 && a.st.sperrfristAlsZahl != 300; i++) {
+        await t.runAsync(() => ruhig(50));
+        await t.pump(const Duration(milliseconds: 20));
+      }
       await warte(t);
       expect(find.byKey(const ValueKey('sperre-frage')), findsNothing);
       expect(a.st.sperrfristAlsZahl, 300);

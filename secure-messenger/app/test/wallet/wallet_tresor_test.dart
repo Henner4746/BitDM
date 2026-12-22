@@ -6,6 +6,7 @@
 // App nie mehr Klartext schreibt, dass eine alte Ablage beim Laden umgestellt
 // wird und dass eine gesperrte App die Wallet nicht oeffnet.
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:bitdm/app_state.dart';
@@ -22,6 +23,25 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final k = List<int>.generate(32, (i) => i);
 
+  /// Keines der Woerter steht im Umschlag, weder lesbar noch als Base64.
+  ///
+  /// Ohne den festen Kopf: "bitdm-wallet-tresor" enthaelt selbst "all" und
+  /// "wall", und beide stehen in der Wortliste. Rund jeder dreissigste Lauf war
+  /// deshalb rot. Im Base64 zaehlen Woerter ab fuenf Buchstaben, kuerzere
+  /// kommen dort auch zufaellig vor.
+  void ohneWoerter(String roh, List<String> woerter) {
+    final werte = (jsonDecode(roh) as Map<String, dynamic>)
+      ..removeWhere((name, _) => name == 'art' || name == 'v');
+    expect(werte.keys.toSet(), {'n', 'c', 'm'});
+    for (final wert in werte.values.cast<String>()) {
+      final inhalt = latin1.decode(base64.decode(wert));
+      for (final w in woerter) {
+        expect(inhalt, isNot(contains(w)));
+        if (w.length >= 5) expect(wert, isNot(contains(w)));
+      }
+    }
+  }
+
   group('WalletTresor', () {
     test('Rundlauf; der Umschlag verraet die Woerter nicht', () async {
       final woerter = Wallet.neueWoerter();
@@ -30,9 +50,7 @@ void main() {
           .alsJson();
       final roh = await WalletTresor.verschliesse(klar, k);
       expect(WalletTresor.istVerschlossen(roh), isTrue);
-      for (final w in woerter) {
-        expect(roh, isNot(contains(w)));
-      }
+      ohneWoerter(roh, woerter);
       expect(await WalletTresor.oeffne(roh, k), klar);
     });
 
@@ -88,9 +106,7 @@ void main() {
       final woerter = await st.legeWalletAn(BitcoinNetz.signet);
       final roh = (await ablage.lies())!;
       expect(WalletTresor.istVerschlossen(roh), isTrue);
-      for (final w in woerter) {
-        expect(roh, isNot(contains(w)));
-      }
+      ohneWoerter(roh, woerter);
     });
 
     test('nach einem Neustart oeffnet die entsperrte App die Wallet wieder', () async {

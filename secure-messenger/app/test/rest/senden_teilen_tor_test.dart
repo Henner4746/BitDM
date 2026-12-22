@@ -173,6 +173,8 @@ void main() {
         await warte(t);
       }
       expect(k.gesendet.single.einmal, isTrue);
+      // Bis der Versand durch ist: sonst laeuft sein Fortschritt am Testende noch.
+      await warte(t, 8);
     });
 
     testWidgets('zu gross: das steht da, und Senden geht nicht', (t) async {
