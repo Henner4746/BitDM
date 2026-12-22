@@ -1988,6 +1988,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       ..add(core.incomingMessages.listen((m) {
         haengeAn(m);
         _merkeVorschau(m);
+        _sucheAuffrischen();
         unawaited(holeFehlendenBezug(m));
         if (m.kind == MessageKind.anhang && m.chatId == offeneUnterhaltung) {
           unawaited(holeVonSelbst());
@@ -3909,6 +3910,20 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     notifyListeners();
   }
 
+  Timer? _sucheNach;
+
+  /// Es kam etwas, waehrend gesucht wird: noch einmal nachsehen. Bis 22.12.2026
+  /// blieb "Nichts gefunden" stehen, obwohl der Treffer laengst da war.
+  ///
+  /// GEBUENDELT: beim Nachholen kommen hundert Nachrichten auf einmal, und jede
+  /// Suche geht durch die Datenbank.
+  void _sucheAuffrischen() {
+    if (suchText.trim().isEmpty || (_sucheNach?.isActive ?? false)) return;
+    _sucheNach = Timer(const Duration(milliseconds: 300), () {
+      if (suchText.trim().isNotEmpty && !gesperrt) unawaited(suche(suchText));
+    });
+  }
+
   // ══════════════════════════════════════════════════════════════════ Anhaenge
 
   /// chatId → messageId → Eintrag.
@@ -5592,6 +5607,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _verfallTakt?.cancel();
     _empfangsTimer?.cancel();
     _fernTakt?.cancel();
+    _sucheNach?.cancel();
     for (final a in _abos) {
       unawaited(a.cancel());
     }
