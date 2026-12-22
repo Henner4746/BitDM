@@ -2620,6 +2620,9 @@ class RealMessengerCore implements MessengerCore {
         if (von == myId) _nimmAbgleich(payload, vonGeraet, store);
       } else if (von == myId) {
         _nimmSpiegel(payload);
+      } else if (_istSchonAbgelehnt(von, payload, store)) {
+        // Auf einem anderen eigenen Geraet abgelehnt: hier entsteht die Karte
+        // gar nicht erst.
       } else {
         switch (payload.kind) {
           case PayloadKind.text:
@@ -3954,7 +3957,8 @@ class RealMessengerCore implements MessengerCore {
     // "Anfrage senden" die Sperre fuer ihn beendet.
     if (_chats!.istBlockiert(adresse)) {
       _chats!.hebeBlockierungAuf(adresse);
-      _sagEigenen({'a': 'sperre', 'i': adresse, 'an': 0});
+      _sagEigenen({'a': 'sperre', 'i': adresse, 'an': 0},
+          felder: ['s:$adresse']);
     }
 
     final vorhanden = _chats!.kontakt(adresse);
@@ -3994,7 +3998,7 @@ class RealMessengerCore implements MessengerCore {
 
     _frageAn(adresse);
     // Die Anfrage selbst reist als Spiegel; der Name steht nicht darin.
-    if (kontakt.displayName != null) _meldeAenderung(adresse);
+    if (kontakt.displayName != null) _meldeAenderung(adresse, const ['n']);
     return kontakt;
   }
 
@@ -4033,7 +4037,7 @@ class RealMessengerCore implements MessengerCore {
     // dort stehen, und dieselbe Anfrage liess sich noch annehmen, nachdem die
     // Absage schon draussen war. Kein Spiegel der Absage ([_spiegelfaehig]):
     // aeltere Fassungen machten daraus einen aktiven Kontakt.
-    _sagEigenen({'a': 'abgelehnt', 'i': contactId});
+    _sagEigenen({'a': 'abgelehnt', 'i': contactId}, felder: ['a:$contactId']);
     // Was er vor der Entscheidung geschickt hat, kann ein Anhang sein.
     await _loescheDateien(weg.dateien);
     // DASSELBE AUFRAEUMEN WIE IN removeContact, und aus demselben Grund.
@@ -4105,7 +4109,8 @@ class RealMessengerCore implements MessengerCore {
         adresse: a, seit: DateTime.now().toUtc(), name: k?.displayName));
     // GILT AUF ALLEN EIGENEN GERAETEN (seit 22.12.2026). Vorher schrieb die
     // gesperrte Person auf dem Tablet einfach weiter.
-    _sagEigenen({'a': 'sperre', 'i': a, 'an': 1, 'n': ?k?.displayName});
+    _sagEigenen({'a': 'sperre', 'i': a, 'an': 1, 'n': ?k?.displayName},
+        felder: ['s:$a']);
     if (k == null) return;
     // WIE removeContact, MIT ZWEI UNTERSCHIEDEN.
     //
@@ -4134,7 +4139,15 @@ class RealMessengerCore implements MessengerCore {
     final a = BitdmAddress.normalize(adresse);
     if (!chats.istBlockiert(a)) return;
     chats.hebeBlockierungAuf(a);
-    _sagEigenen({'a': 'sperre', 'i': a, 'an': 0});
+    // MIT DEM KONTAKT, wenn er hier noch steht: das Geraet, auf dem blockiert
+    // wurde, hat ihn geloescht.
+    final k = chats.kontakt(a);
+    _sagEigenen({
+      'a': 'sperre',
+      'i': a,
+      'an': 0,
+      if (k != null) 'k': _kontaktAlsJson(k),
+    }, felder: ['s:$a']);
   }
 
   @override
@@ -5268,31 +5281,35 @@ class RealMessengerCore implements MessengerCore {
       if (g == null) throw UnknownContactException(contactId);
       _chats!.speichereGruppe(g.copyWith(fristSekunden: frist?.inSeconds));
       _gruppenWechsel.add(contactId);
-      _meldeAenderung(contactId);
+      _meldeAenderung(contactId, const ['f']);
       return;
     }
     final k = _fordereKontakt(contactId);
     _chats!.speichereKontakt(k.copyWith(fristSekunden: frist?.inSeconds));
-    _meldeAenderung(contactId);
+    _meldeAenderung(contactId, const ['f']);
   }
 
   @override
   Future<void> setzeOrdnung(String contactId,
       {bool? angeheftet, bool? archiviert, bool? stumm}) async {
+    // Stumm fehlt: das bleibt je Geraet.
+    final ordnung = [
+      if (angeheftet != null) 'p',
+      if (archiviert != null) 'r',
+    ];
     if (_istGruppe(contactId)) {
       final g = _chats?.gruppe(contactId);
       if (g == null) throw UnknownContactException(contactId);
       _chats!.speichereGruppe(g.copyWith(
           angeheftet: angeheftet, archiviert: archiviert, stumm: stumm));
       _gruppenWechsel.add(contactId);
-      if (angeheftet != null || archiviert != null) _meldeAenderung(contactId);
+      _meldeAenderung(contactId, ordnung);
       return;
     }
     final k = _fordereKontakt(contactId);
     _chats!.speichereKontakt(k.copyWith(
         angeheftet: angeheftet, archiviert: archiviert, stumm: stumm));
-    // Stumm bleibt je Geraet.
-    if (angeheftet != null || archiviert != null) _meldeAenderung(contactId);
+    _meldeAenderung(contactId, ordnung);
   }
 
   @override
@@ -5309,7 +5326,7 @@ class RealMessengerCore implements MessengerCore {
     // nichts").
     _chats!.speichereKontakt(
         k.copyWith(displayName: Spitzname.bereinigt(name)));
-    _meldeAenderung(contactId);
+    _meldeAenderung(contactId, const ['n']);
   }
 
   /// Schickt eine Steuernachricht, die nicht verloren gehen darf.
@@ -6015,8 +6032,12 @@ class RealMessengerCore implements MessengerCore {
     }
 
     // Auch "gelesen" ist ein Lebenszeichen, siehe [_quittiereEingang].
+    //
+    // UND AN JEMANDEN, DEN MAN NEBENAN BLOCKIERT HAT, geht keines mehr: sein
+    // Chat steht hier noch, und Oeffnen ist erlaubt.
     if (genannt.isEmpty ||
-        _chats?.kontakt(contactId)?.state == ContactState.incomingPending) {
+        _chats?.kontakt(contactId)?.state == ContactState.incomingPending ||
+        (_chats?.istBlockiert(contactId) ?? false)) {
       return;
     }
     // Verzoegert wie die Zustellquittung — siehe [quittungsVerzug]. Beim
@@ -7205,6 +7226,10 @@ class RealMessengerCore implements MessengerCore {
       // Empfaenger wieder danebenstand; von Hand nachhelfen konnte niemand,
       // MessageStatus.failed wird nirgends gesetzt.
       if (!_einWegOffen) return;
+
+      // AUF EINEM ANDEREN GERAET BLOCKIERT: der Chat steht hier noch, und eine
+      // geplante Nachricht darin ginge sonst zur Stunde trotzdem hinaus.
+      if (chats.istBlockiert(m.chatId)) continue;
 
       // Vorlaeufige nur ueber den Relay — siehe oben. Ist er gerade nicht
       // da, beim naechsten Verbinden.
