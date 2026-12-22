@@ -47,7 +47,10 @@ void main() {
     }
   });
 
-  final jetzt = DateTime.now().toUtc();
+  // Auf die Millisekunde, wie die Datenbank: sonst fehlt nachher ein Rest.
+  final jetzt = DateTime.fromMillisecondsSinceEpoch(
+      DateTime.now().millisecondsSinceEpoch,
+      isUtc: true);
   DateTime in_(int minuten) => jetzt.add(Duration(minutes: minuten));
 
   void eigene(String id,
