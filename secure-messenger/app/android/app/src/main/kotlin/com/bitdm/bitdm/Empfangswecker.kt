@@ -64,7 +64,9 @@ class Empfangswecker : BroadcastReceiver() {
     private fun nachNeustart(context: Context, plan: EmpfangsPlan) {
         if (!plan.weckerLohnt(BitdmMaschine.da)) return
         stelle(context, plan)
-        if (plan.dienstVonSelbst()) {
+        // Hat jemand BitDM gleich nach dem Update schon offen, braucht es den
+        // Dienst nicht: Dart startet ihn beim Weglegen selbst.
+        if (plan.dienstVonSelbst() && !BitdmMaschine.gezeigt) {
             EmpfangsDienst.starte(context, plan.titel, plan.text)
         }
     }
