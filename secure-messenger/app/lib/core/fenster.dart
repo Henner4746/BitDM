@@ -9,6 +9,7 @@
 // gehoert in den Kern (sie ist Teil dessen, was BitDM verspricht), das
 // Ausfuehren gehoert hierher.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class Fenster {
@@ -28,6 +29,21 @@ class Fenster {
       final ok = await _kanal
           .invokeMethod<bool>('setzeScreenshotSperre', {'an': an});
       return ok ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Ob die Uebersicht der zuletzt genutzten Apps BitDM ohne Bild zeigen soll
+  /// (Android, Fensterschutz.kt). Verbietet keine Screenshots. Wirft nie.
+  static Future<bool> vorschauSperre(bool an) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return await _kanal
+              .invokeMethod<bool>('setzeVorschauSperre', {'an': an}) ??
+          false;
     } on MissingPluginException {
       return false;
     } on PlatformException {

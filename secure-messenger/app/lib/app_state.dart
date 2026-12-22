@@ -11,7 +11,7 @@
 // Kern und wird dort geprueft.
 
 import 'dart:async';
-import 'dart:convert' show utf8;
+import 'dart:convert' show jsonDecode, jsonEncode, utf8;
 import 'dart:io';
 import 'dart:math';
 
@@ -38,6 +38,7 @@ import 'core/fido/client_pin.dart';
 import 'core/fido/ctap.dart';
 import 'core/fido/stick_zugang.dart';
 import 'core/kontakt_meldung.dart';
+import 'core/lock/fach_ablage.dart';
 import 'core/lock/geraete_fach.dart';
 import 'core/lock/hardware_key_factor.dart';
 import 'core/lock/key_vault.dart';
@@ -68,6 +69,7 @@ import 'core/wallet/wallet_tresor.dart';
 import 'data.dart' show shortId;
 import 'fassung.dart';
 
+part 'app_state_anzeige.dart';
 part 'app_state_empfang.dart';
 
 /// Was "Kontakt hinzufuegen" wirklich bewirkt hat.
@@ -431,6 +433,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> boot() => _bootLauf ??= _boot();
 
   Future<void> _boot() async {
+    // Ein neues Fenster (oberflaeche/buehne.dart) weiss noch von nichts.
+    _gemeldeteVorschau = null;
     try {
       await _ladeFaktoren();
       // NOCH EINMAL, UND SIE IST GESPERRT: die Oberflaeche wurde neu
@@ -5152,6 +5156,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _einstellungenBekannt = false;
     einstellungen = const AppPreferences();
     await _wendeSchutzAn();
+    await _vergissAnzeige();
     notifyListeners();
   }
 
@@ -5181,7 +5186,17 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     super.notifyListeners();
     // NACH den Horchern: die Oberflaeche stellt dort die Sprache um.
     _meldePlan();
+    _meldeVorschau();
+    _merkeAnzeige();
   }
+
+  /// Was man sieht, solange BitDM zu ist — siehe app_state_anzeige.dart.
+  ///
+  /// Wo Sprache und Thema fuer den Sperrbildschirm liegen. Null in Tests.
+  FachAblage? anzeigeAblage;
+  AnzeigeMerker? _anzeigeMerker;
+  Future<void> _anzeigeLauf = Future<void>.value();
+  bool? _gemeldeteVorschau;
 
   @override
   void dispose() {
