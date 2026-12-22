@@ -141,6 +141,52 @@ void main() {
   Payload zusage() =>
       Payload.control(PayloadKind.contactAccept, 'zu-1', jetzt());
 
+  test('EINE GEGENSTELLE MIT 2.2.0 NENNT NUR DIE NEUESTE, und ihre '
+      'Zustellquittungen kommen erst danach', () async {
+    // Beide warten dort ihre eigene Zufallszeit ab. Wer den Chat gleich nach
+    // dem Empfang oeffnet, dessen "gelesen" ueberholt die Quittungen leicht.
+    final a = await Absender.neu();
+    kontakt(a, ContactState.active);
+    await wirfEin(a, Payload.text('von-ihm-1', 'hallo', jetzt()), q: 51);
+    expect(await warteBis(() => relay.bestaetigt.contains(51)), isTrue);
+
+    final gemeldet = <String, MessageStatus>{};
+    final abo = kern.messageStatusUpdates
+        .listen((s) => gemeldet[s.messageId] = s.status);
+    addTearDown(abo.cancel);
+    final ids = [
+      for (final t in ['eins', 'zwei', 'drei'])
+        (await kern.sendMessage(a.adresse, t)).id
+    ];
+    expect(
+        await warteBis(
+            () => ids.every((id) => gemeldet[id] == MessageStatus.sent)),
+        isTrue);
+
+    await wirfEin(
+        a,
+        Payload.control(PayloadKind.readReceipt, 'g-1', jetzt(),
+            refs: [ids[2]]),
+        q: 52);
+    expect(await warteBis(() => relay.bestaetigt.contains(52)), isTrue);
+    await wirfEin(
+        a,
+        Payload.control(PayloadKind.deliveryReceipt, 'z-1', jetzt(),
+            refs: [ids[0]]),
+        q: 53);
+    expect(await warteBis(() => relay.bestaetigt.contains(53)), isTrue);
+
+    final stand = {
+      for (final m in await kern.getMessages(a.adresse)) m.id: m.status
+    };
+    expect(stand[ids[0]], MessageStatus.read,
+        reason: 'gelesen, aber fuer immer nur als zugestellt gezeigt');
+    expect(gemeldet[ids[0]], MessageStatus.read);
+    expect(stand[ids[1]], MessageStatus.sent,
+        reason: 'fuer sie kam keine Quittung: sie ist verloren');
+    expect(stand[ids[2]], MessageStatus.read);
+  });
+
   // ══════════════════════════════════════════════════════════════════ PR-1
   group('PR-1: eine Absage loescht nur die eigene offene Anfrage', () {
     test('EIN AKTIVER KONTAKT LOESCHT MIT EINER ABSAGE NICHTS', () async {

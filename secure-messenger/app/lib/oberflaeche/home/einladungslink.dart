@@ -43,6 +43,9 @@ extension _Einladungslink on _HomeState {
     );
     if (id == null) return;
     addCtl.text = adresseFormatiert(id);
+    // Ein Name, der hier noch steht, gehoert zu der ID davor. Bliebe er, hiesse
+    // der Mensch hinter dem Link so wie jemand anderes.
+    nameCtl.clear();
     _einladungsId = id;
     reqErgebnis = null;
     go('add');

@@ -206,8 +206,7 @@ extension _KontaktNeu on _HomeState {
   /// dem Feld, der gerade die naechste ID eintippt.
   Widget _anfrageKarte(({Hinzugefuegt art, String? id}) erg) {
     final kontakt = st.kontakte.where((k) => k.id == erg.id).firstOrNull;
-    // Abgelehnt, entfernt oder blockiert: dann steht nichts mehr aus. Die
-    // Chatliste laesst ihn genauso still fallen.
+    // Zurueckgezogen, entfernt oder blockiert: dann steht nichts mehr aus.
     if (kontakt == null) return const SizedBox.shrink();
     final offen = kontakt.state != ContactState.active;
     return Container(
