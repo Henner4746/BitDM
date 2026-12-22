@@ -27,6 +27,21 @@ extension _KnopfPaar on _HomeState {
           Expanded(child: rechts),
         ]);
 
+  /// Name und Wert in einer Zeile ([kvRow]), bei grosser Schrift der Wert
+  /// darunter: daneben brach "Protokoll" mitten im Wort um.
+  Widget _wertZeile(String name, String wert) => _grosseSchrift
+      ? Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Semantics(
+            container: true,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: mono(size: 12, color: p.muted)),
+              Text(wert, style: TextStyle(fontSize: 12, color: p.ink)),
+            ]),
+          ),
+        )
+      : kvRow(name, wert);
+
   /// Ein kleiner Knopf in einer Reihe, die umbricht (Wrap): sichtbar wie
   /// immer, treffbar auf [Masse.antippMass].
   ///
