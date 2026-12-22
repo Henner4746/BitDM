@@ -146,6 +146,8 @@ extension _Bausteine on _HomeState {
                     : (rahmen ?? (accent ? p.accent : p.line))),
           ),
           child: Text(labelTxt.toUpperCase(),
+              // Bricht eine lange Beschriftung um, bleibt sie mittig.
+              textAlign: TextAlign.center,
               style: mono(size: fontSize, weight: weight, color: textColor ?? (accent ? p.ink : p.muted), spacing: fontSize * 0.12)),
         )),
       ),
@@ -458,7 +460,7 @@ extension _Bausteine on _HomeState {
   /// TextEditingController was used after being disposed" (Widget-Test
   /// 25.09.2026). Die Ausblendung eines Dialogs dauert 150 ms; eine halbe
   /// Sekunde laesst reichlich Luft.
-  void _entsorgeNachDemSchliessen(List<TextEditingController> felder) {
+  void _entsorgeNachDemSchliessen(List<ChangeNotifier> felder) {
     Future<void>.delayed(const Duration(milliseconds: 500), () {
       for (final f in felder) {
         f.dispose();
@@ -475,30 +477,63 @@ extension _Bausteine on _HomeState {
         ]),
       );
 
-  /// Ein Textfeld im Stil der App, fuer Geheimnisse.
+  /// Ein Textfeld im Stil der App, fuer Geheimnisse — mit Auge zum Anzeigen
+  /// (oberflaeche/geheim_feld.dart).
   Widget _geheimFeld(TextEditingController ctl, String hinweis,
-      {bool aktiv = true, bool nurZahlen = false, bool autofokus = false}) {
+      {Key? feldKey,
+      bool aktiv = true,
+      bool nurZahlen = false,
+      FocusNode? fokus,
+      TextInputAction? weiter,
+      VoidCallback? beiFertig,
+      VoidCallback? beiAenderung}) {
     return Container(
       decoration: BoxDecoration(
           color: p.surf2,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: p.line)),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: TextField(
-        controller: ctl,
-        enabled: aktiv,
-        obscureText: true,
-        autofocus: autofokus,
-        keyboardType: nurZahlen ? TextInputType.number : null,
-        style: mono(size: 14, color: p.ink, spacing: 2),
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          hintText: hinweis,
-          hintStyle: mono(size: 13, color: p.dim),
-        ),
-      ),
+      padding: const EdgeInsets.only(left: 12),
+      child: _nacktesGeheimFeld(ctl, hinweis,
+          feldKey: feldKey,
+          aktiv: aktiv,
+          nurZahlen: nurZahlen,
+          rahmenlos: true,
+          fokus: fokus,
+          weiter: weiter,
+          beiFertig: beiFertig,
+          beiAenderung: beiAenderung),
     );
   }
+
+  /// Dasselbe ohne den Kasten darum — fuer Dialoge.
+  Widget _nacktesGeheimFeld(TextEditingController ctl, String hinweis,
+          {Key? feldKey,
+          bool aktiv = true,
+          bool nurZahlen = false,
+          bool autofokus = false,
+          bool rahmenlos = false,
+          FocusNode? fokus,
+          TextInputAction? weiter,
+          VoidCallback? beiFertig,
+          VoidCallback? beiAenderung}) =>
+      GeheimFeld(
+        feldKey: feldKey,
+        controller: ctl,
+        hinweis: hinweis,
+        schrift: mono(size: 14, color: p.ink, spacing: 1),
+        hinweisSchrift: mono(size: 13, color: p.dim),
+        augeFarbe: p.muted,
+        zeigenText: t('n_sperre.zeigen'),
+        verbergenText: t('n_sperre.verbergen'),
+        aktiv: aktiv,
+        nurZahlen: nurZahlen,
+        autofokus: autofokus,
+        rahmenlos: rahmenlos,
+        fokus: fokus,
+        weiter: weiter,
+        beiFertig: beiFertig,
+        beiAenderung: beiAenderung,
+      );
 
   /// Die Bausteine fuer die Oberflaeche der Geraeteabmeldung
   /// (geraete_seite.dart).

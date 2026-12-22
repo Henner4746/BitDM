@@ -373,6 +373,17 @@ class AppState extends ChangeNotifier {
         gesperrt = true;
         bereit = true;
         return;
+      } on VaultFormatException {
+        // DIE FACHDATEI IST UNLESBAR, und das heisst: es gab eine Sperre,
+        // also eine Identitaet. Bis 22.12.2026 zeigte die App hier den ersten
+        // Start, und "Identitaet anlegen" haette die Datenbank geloescht.
+        // Der Sperrbildschirm hat ohne Faktor noch zwei Wege: die zwoelf
+        // Woerter und das Zuruecksetzen.
+        schluesselspeicherZu = false;
+        hatIdentitaet = true;
+        gesperrt = true;
+        bereit = true;
+        return;
       } on SchluesselspeicherException {
         // Der Speicher ist zu, nicht leer — siehe [schluesselspeicherZu].
         schluesselspeicherZu = true;
@@ -477,12 +488,90 @@ class AppState extends ChangeNotifier {
     return () => zugang(weg);
   }
 
+  /// Oeffnet mit den ZWOELF WOERTERN — der Weg, wenn das Passwort vergessen,
+  /// der Stick verloren oder der Fingerabdruck-Schluessel ungueltig ist.
+  ///
+  /// WARUM DAS GEHT: hinter jedem Faktor liegt dieselbe Entropie, aus der die
+  /// zwoelf Woerter bestehen, und aus ihr folgt der Datenbankschluessel
+  /// (KeyDerivation.databaseKey). Aus den richtigen Woertern entsteht also
+  /// genau der Schluessel der vorhandenen Datenbank — die Nachrichten sind
+  /// wieder da, und beim Relay aendert sich nichts.
+  ///
+  /// Wirft [InvalidRecoveryPhraseException], wenn die zwoelf zusammen keine
+  /// gueltige Phrase sind, und [UnlockFailedException], wenn sie zu einer
+  /// ANDEREN Identitaet gehoeren. In beiden Faellen ist nichts veraendert.
+  ///
+  /// Die alten Faktoren bleiben, bis eine neue Sperre eingerichtet ist
+  /// ([ersetzePasswort], [ersetzeBiometrie]); der Beleg dafuer liegt danach
+  /// bereit wie nach einer frischen Anmeldung.
+  Future<bool> entsperreMitWoertern(List<String> woerter) async {
+    final t = tresor;
+    if (t == null) throw const LockUnavailableException('nicht verfuegbar');
+    final entropie = _entropieAus(woerter);
+    final beleg = await t.oeffneMitEntropie(entropie,
+        oeffnetDatenbank: (e) async =>
+            await _echt?.oeffnetDatenbank(e) ?? false);
+    // War die Fachdatei unlesbar, gibt es ab jetzt eine leere.
+    await _ladeFaktoren();
+    try {
+      final ok = await _nachDemOeffnen();
+      _nachweis = ok ? beleg : null;
+      return ok;
+    } catch (_) {
+      // Die Woerter gehoeren hierher, aber die Datenbank geht trotzdem nicht
+      // auf (beschaedigt). Dann bleibt die App zu, wie sie war.
+      if (gesperrt) t.sperre();
+      rethrow;
+    }
+  }
+
+  /// Weist sich mit den zwoelf Woertern aus — wie [bestaetigeMitPasswort],
+  /// nur ohne einen Faktor. false: andere Woerter.
+  Future<bool> bestaetigeMitWoertern(List<String> woerter) async {
+    final t = tresor;
+    if (t == null) throw const LockUnavailableException('nicht verfuegbar');
+    try {
+      _nachweis = await t.weiseMitEntropieNach(_entropieAus(woerter));
+      return true;
+    } on UnlockFailedException {
+      return false;
+    }
+  }
+
+  static Uint8List _entropieAus(List<String> woerter) {
+    if (woerter.length != kRecoveryPhraseWords) {
+      throw const InvalidRecoveryPhraseException();
+    }
+    try {
+      return Bip39.mnemonicToEntropy(woerter);
+    } on MnemonicException {
+      throw const InvalidRecoveryPhraseException();
+    }
+  }
+
+  /// Ob gerade mit den zwoelf Woertern geoeffnet ist. Dann kann der Nutzer
+  /// seine Faktoren vielleicht gar nicht mehr vorlegen, und die Oberflaeche
+  /// nimmt auch die Woerter als frische Anmeldung.
+  bool get mitWoerternOffen => tresor?.mitWoerternGeoeffnet ?? false;
+
+  /// Vergisst den Beleg der letzten Anmeldung — wenn der Nutzer das, wofuer
+  /// er da war, auf spaeter verschiebt.
+  void verwirfNachweis() => _nachweis = null;
+
+  /// Anmeldearten, deren Schluessel im gesicherten Bereich ungueltig wurde
+  /// ([FachschluesselUngueltig]) — in dieser Sitzung bemerkt. Die Oberflaeche
+  /// bietet dann an, sie neu einzurichten.
+  final Set<UnlockFactorKind> ungueltigeFaktoren = {};
+
   Future<bool> _entsperreMit(UnlockFactor faktor) async {
     final t = tresor;
     if (t == null) throw const LockUnavailableException('nicht verfuegbar');
     _amFaktor = true;
     try {
       await t.entsperreMit(faktor);
+    } on FachschluesselUngueltig {
+      ungueltigeFaktoren.add(faktor.kind);
+      rethrow;
     } on PanikAusgeloestException {
       // KEIN DIALOG, KEINE MELDUNG. Wer unter Zwang das Panik-Passwort
       // eingibt, soll danach eine App sehen, die aussieht wie frisch
@@ -550,6 +639,9 @@ class AppState extends ChangeNotifier {
     try {
       _nachweis = await t.weiseNach(faktor);
       return true;
+    } on FachschluesselUngueltig {
+      ungueltigeFaktoren.add(faktor.kind);
+      rethrow;
     } on PanikAusgeloestException {
       _amFaktor = false;
       await allesLoeschen();
@@ -705,6 +797,17 @@ class AppState extends ChangeNotifier {
   Future<void> fuegePasswortHinzu(String passwort) => _fuegeHinzu(
       PassphraseFactor(passwort, geraeteGebunden: false, label: 'Passwort'));
 
+  /// Richtet ein NEUES App-Passwort ein und nimmt das alte heraus.
+  Future<void> ersetzePasswort(String passwort) => _fuegeHinzu(
+      PassphraseFactor(passwort, geraeteGebunden: false, label: 'Passwort'),
+      ersetzeAlte: true);
+
+  /// Richtet den Fingerabdruck neu ein — etwa, nachdem ein neuer Finger am
+  /// Telefon den alten Schluessel ungueltig gemacht hat.
+  Future<void> ersetzeBiometrie() => _fuegeHinzu(
+      _keystoreFaktor(UnlockFactorKind.biometric),
+      ersetzeAlte: true);
+
   /// Nimmt einen Sicherheitsschluessel als Faktor auf.
   ///
   /// Verlangt ZWEI Beruehrungen: einmal, um den Zugang anzulegen, einmal, um
@@ -727,13 +830,30 @@ class AppState extends ChangeNotifier {
   /// Der Beleg bleibt bei einem Fehlschlag stehen — ein zu schwaches
   /// Passwort soll nicht schon wieder den Fingerabdruck kosten. Ob er noch
   /// gilt (einmal, zwei Minuten, bis zum Sperren), entscheidet der Tresor.
-  Future<void> _fuegeHinzu(UnlockFactor faktor) async {
+  ///
+  /// [ersetzeAlte]: die bisherigen Faktoren derselben Art gehen danach weg —
+  /// das vergessene Passwort, der ungueltige Fingerabdruck. ERST das neue Fach,
+  /// DANN die alten: dazwischen ist die App nie ohne Sperre. Das Panik-Wort
+  /// bleibt, es ist kein Faktor dieser Liste ([sichtbareFaktoren]).
+  Future<void> _fuegeHinzu(UnlockFactor faktor,
+      {bool ersetzeAlte = false}) async {
     final t = tresor;
     if (t == null) throw const LockUnavailableException('nicht verfuegbar');
+    final ersterFaktor = faktoren.isEmpty && sperrfristAlsZahl == 0;
+    final alte = ersetzeAlte
+        ? sichtbareFaktoren.where((s) => s.kind == faktor.kind).toList()
+        : const <KeySlot>[];
     _amFaktor = true;
     try {
       await t.fuegeHinzu(faktor, nachweis: _nachweis);
       _nachweis = null;
+      ungueltigeFaktoren.remove(faktor.kind);
+      if (ersterFaktor && verbindungImHintergrund) {
+        await t.setzeSperrfrist(sperrfristVorgabeAmRechner);
+      }
+      for (final s in alte) {
+        await t.entferne(s.id, faktor: faktor, ersetzt: true);
+      }
     } finally {
       _amFaktor = false;
       // Auch nach einem Fehlschlag neu einlesen: beim Stick kann der Zugang
@@ -1178,11 +1298,27 @@ class AppState extends ChangeNotifier {
   /// und nicht manchmal. Laenger geht auch, aber das muss man wollen und
   /// einstellen; siehe [setzeSperrfrist].
   ///
+  /// AM RECHNER UND IM BROWSER STEHT SIE ANFANGS AUF FUENF MINUTEN
+  /// ([sperrfristVorgabeAmRechner]). Ein Telefon legt man weg; ein Fenster
+  /// verkleinert man alle paar Minuten, und genau dabei soll BitDM weiter
+  /// empfangen. Mit "sofort" als Vorgabe endete der Empfang beim ersten
+  /// Verkleinern, ohne dass es jemand sagte (Befund vom 22.12.2026).
+  ///
+  /// WARUM NICHT GESPERRT WEITEREMPFANGEN: der Relay verlangt fuer jede
+  /// Verbindung eine Unterschrift mit dem Identitaetsschluessel, und der ist
+  /// nach dem Sperren absichtlich nicht mehr im Speicher. Ein Empfang trotz
+  /// Sperre hiesse, den Schluessel offen liegen zu lassen — dann waere die
+  /// Sperre nur noch ein Vorhang.
+  ///
   /// Die Zahl steht in der Fachdatei, nicht in den Einstellungen: die liegen
   /// in der verschluesselten Datenbank, und die ist beim Sperren zu — die
   /// Frist waere dann genau in dem Moment nicht lesbar, in dem sie gebraucht
   /// wird.
   Duration sperrfrist = Duration.zero;
+
+  /// Womit die Frist am Rechner und im Browser anfaengt. Gesetzt wird sie nur
+  /// beim ERSTEN Faktor; wer schon eine Sperre hat, behaelt, was er hat.
+  static const int sperrfristVorgabeAmRechner = 300;
 
   /// Die Auswahl, die die Oberflaeche anbietet. -1 heisst: gar nicht sperren.
   static const List<int> sperrfristAuswahl = [0, 60, 300, -1];
@@ -3897,6 +4033,7 @@ class AppState extends ChangeNotifier {
     // war. Doppelt geloescht schadet nicht.
     await tresor?.delete();
     faktoren = const [];
+    ungueltigeFaktoren.clear();
     // DIE WALLET GEHT MIT. Ohne aufgeschriebene Wallet-Woerter ist ihr Geld
     // danach weg; das sagt die Wallet-Seite beim Anlegen.
     // OHNE DARAUF ZU WARTEN: ein Schluesselspeicher, der nicht antwortet,

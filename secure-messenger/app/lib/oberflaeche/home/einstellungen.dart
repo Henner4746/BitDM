@@ -55,6 +55,33 @@ extension _Einstellungen on _HomeState {
         EmpfangsTakt.push => t('bgPushNote'),
       };
 
+  /// Wann am Rechner und im Browser etwas ankommt — ohne Wahl, weil es keine
+  /// gibt. Und was die Sperre damit macht, denn das erraet niemand.
+  List<Widget> _empfangAmRechner() {
+    final frist = st.sperrfristAlsZahl;
+    final sperrt = st.faktoren.isNotEmpty && frist >= 0;
+    return [
+      const SizedBox(height: 22),
+      label6(t('receiving')),
+      settingCard(
+          child: Column(
+              key: const ValueKey('empfang-rechner'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+            settingHead(t('n_sperre.empfangTitel'),
+                t(kIsWeb ? 'n_sperre.empfangTab' : 'n_sperre.empfangFenster')),
+            if (sperrt) ...[
+              const SizedBox(height: 10),
+              _hinweisKasten(
+                  t(frist == 0
+                      ? 'n_sperre.empfangSofort'
+                      : 'n_sperre.empfangFrist'),
+                  warnend: false),
+            ],
+          ])),
+    ];
+  }
+
   // ---- SETTINGS ----
   Widget settingsScreen() {
     return SingleChildScrollView(
@@ -160,10 +187,13 @@ extension _Einstellungen on _HomeState {
               ])),
         ],
 
-        // NICHT IM BROWSER: ein geschlossener Tab empfaengt nichts, und der
-        // Weckdienst (UnifiedPush) wie der Vordergrunddienst sind Android.
-        // Solange der Tab offen ist, bleibt die Verbindung ohnehin stehen.
-        if (!kIsWeb) ...[
+        // DIE WAHL GIBT ES NUR AUF ANDROID. Weckdienst (UnifiedPush) und
+        // Vordergrunddienst sind Android; am Rechner und im Browser bleibt die
+        // Verbindung stehen, solange BitDM offen ist. Bis 22.12.2026 stand die
+        // Wahl auch am Rechner da, versprach Empfang "waehrend die App zu ist"
+        // und tat nichts.
+        if (!_nurAufAndroid) ..._empfangAmRechner(),
+        if (_nurAufAndroid) ...[
           const SizedBox(height: 22),
           label6(t('receiving')),
           settingCard(
@@ -171,18 +201,9 @@ extension _Einstellungen on _HomeState {
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             settingHead(t('bgReceive'), t('bgReceiveSub')),
             const SizedBox(height: 8),
-            // OHNE PUSH AUF DEM DESKTOP. '-2' ist der Push-Takt, und der laeuft
-            // ueber UnifiedPush — ein Android-Plugin. Auf Windows waehlbar zu
-            // sein, aber beim Umschalten zu scheitern, ist schlechter als nicht
-            // angeboten zu werden. Die Verbindung bleibt dort ohnehin offen, ein
-            // Weckdienst von aussen wird also nicht gebraucht.
             segmented(
-              _nurAufAndroid
-                  ? const ['0', '-2', '-1', '15', '60']
-                  : const ['0', '-1', '15', '60'],
-              _nurAufAndroid
-                  ? [t('bgOff'), t('bgPush'), t('bgLive'), t('bg15'), t('bg60')]
-                  : [t('bgOff'), t('bgLive'), t('bg15'), t('bg60')],
+              const ['0', '-2', '-1', '15', '60'],
+              [t('bgOff'), t('bgPush'), t('bgLive'), t('bg15'), t('bg60')],
               '${st.empfangsTakt.minuten}',
               (v) => _setzeEmpfangsTakt(int.parse(v)),
             ),

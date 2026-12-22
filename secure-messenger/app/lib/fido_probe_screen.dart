@@ -18,7 +18,9 @@ import 'package:nfc_manager/nfc_manager_android.dart';
 import 'core/fido/ctap.dart';
 import 'core/fido/ctap_hid.dart';
 import 'core/fido/ctap_nfc.dart';
+import 'core/fido/stick_zugang.dart' show KeinStickException;
 import 'core/fido/usb_hid_geraet.dart';
+import 'oberflaeche/stick_meldung.dart';
 
 class FidoProbeScreen extends StatefulWidget {
   const FidoProbeScreen({
@@ -27,12 +29,16 @@ class FidoProbeScreen extends StatefulWidget {
     required this.anhalten,
     required this.keinNfc,
     required this.schliessen,
+    required this.text,
   });
 
   final String titel;
   final String anhalten;
   final String keinNfc;
   final String schliessen;
+
+  /// Holt einen Text in der Sprache der App.
+  final String Function(String) text;
 
   @override
   State<FidoProbeScreen> createState() => _FidoProbeScreenState();
@@ -50,7 +56,13 @@ class _FidoProbeScreenState extends State<FidoProbeScreen> {
   }
 
   Future<void> _starteNfc() async {
-    if (await NfcManager.instance.checkAvailability() != NfcAvailability.enabled) {
+    var an = false;
+    try {
+      an = await NfcManager.instance.checkAvailability() == NfcAvailability.enabled;
+    } on Object {
+      // Kein NFC-Teil in diesem Geraet: dasselbe wie "aus".
+    }
+    if (!an) {
       if (mounted) setState(() => _fehler = widget.keinNfc);
       return;
     }
@@ -65,8 +77,7 @@ class _FidoProbeScreenState extends State<FidoProbeScreen> {
     try {
       final iso = IsoDepAndroid.from(tag);
       if (iso == null) {
-        throw const FormatException(
-            'Das ist kein Sicherheitsschluessel; die Karte spricht kein ISO-DEP.');
+        throw const KeinStickException('n_sperre.stick.andereKarte');
       }
 
       final transport = CtapNfcTransport((Uint8List apdu) => iso.transceive(apdu));
@@ -75,7 +86,7 @@ class _FidoProbeScreenState extends State<FidoProbeScreen> {
 
       if (mounted) setState(() { _info = info; _fehler = null; });
     } catch (e) {
-      if (mounted) setState(() { _fehler = '$e'; _info = null; });
+      if (mounted) setState(() { _fehler = stickMeldung(e, widget.text); _info = null; });
     } finally {
       await NfcManager.instance.stopSession();
       if (mounted) setState(() => _laeuft = false);
@@ -92,8 +103,7 @@ class _FidoProbeScreenState extends State<FidoProbeScreen> {
     try {
       final sticks = await UsbHidGeraet.liste();
       if (sticks.isEmpty) {
-        throw const FormatException(
-            'Kein Sicherheitsschluessel eingesteckt. Bei USB-C direkt anstecken; ueber einen Adapter erkennt Android ihn oft nicht.');
+        throw const KeinStickException('n_sperre.stick.nichtEingesteckt');
       }
       final geraet = await UsbHidGeraet.oeffne(name: sticks.first.name);
       final transport = CtapHidTransport(geraet);
@@ -104,7 +114,7 @@ class _FidoProbeScreenState extends State<FidoProbeScreen> {
     } catch (e) {
       // Die Meldung stand hier bis zum 25.07.2026 auf dem leeren String — bei
       // einem Fehlschlag ueber Kabel blieb der Bildschirm also stumm.
-      if (mounted) setState(() { _fehler = '$e'; _info = null; });
+      if (mounted) setState(() { _fehler = stickMeldung(e, widget.text); _info = null; });
     } finally {
       if (mounted) setState(() => _laeuft = false);
     }
@@ -142,8 +152,9 @@ class _FidoProbeScreenState extends State<FidoProbeScreen> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: Colors.white24),
                 ),
-                child: const Text('STATTDESSEN PER KABEL',
-                    style: TextStyle(color: Colors.white70, fontSize: 12, letterSpacing: 1.2)),
+                child: Text(widget.text('n_sperre.probe.kabel').toUpperCase(),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12, letterSpacing: 1.2)),
               ),
             ),
             const SizedBox(height: 8),
@@ -173,6 +184,7 @@ class _FidoProbeScreenState extends State<FidoProbeScreen> {
     }
 
     final info = _info;
+    final t = widget.text;
     if (info == null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (_laeuft)
@@ -206,20 +218,19 @@ class _FidoProbeScreenState extends State<FidoProbeScreen> {
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
-          info.kannHmacSecret
-              ? 'hmac-secret: JA\n\nAuf diesen Stick laesst sich die App-Sperre bauen.'
-              : 'hmac-secret: NEIN\n\nDieser Stick kann anmelden, aber nichts berechnen. '
-                  'Fuer eine App-Sperre reicht das nicht.',
+          t(info.kannHmacSecret ? 'n_sperre.probe.ja' : 'n_sperre.probe.nein'),
           style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.6),
         ),
       ),
       const SizedBox(height: 20),
-      zeile('Protokoll', info.versionen.join(', ')),
-      zeile('Erweiterungen',
-          info.erweiterungen.isEmpty ? '(keine)' : info.erweiterungen.join('\n')),
-      zeile('Eigenschaften',
+      zeile(t('n_sperre.probe.protokoll'), info.versionen.join(', ')),
+      zeile(t('n_sperre.probe.erweiterungen'),
+          info.erweiterungen.isEmpty
+              ? t('n_sperre.probe.keine')
+              : info.erweiterungen.join('\n')),
+      zeile(t('n_sperre.probe.eigenschaften'),
           info.eigenschaften.entries.map((e) => '${e.key}: ${e.value}').join('\n')),
-      zeile('Kennung (AAGUID)',
+      zeile(t('n_sperre.probe.kennung'),
           info.aaguid.map((b) => b.toRadixString(16).padLeft(2, '0')).join()),
     ]);
   }

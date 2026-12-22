@@ -187,8 +187,12 @@ extension _Tastatur on _HomeState {
     // Die Marke haengt am Bildschirm und nicht an [go]: 'creating', 'phrase'
     // und der ‹-Knopf auf 'restore' setzen `screen` direkt per setState, die
     // gingen bei einem Aufruf in go() leer aus.
-    if (_zuletztFokussiert == screen) return;
-    _zuletztFokussiert = screen;
+    //
+    // DER SPERRBILDSCHIRM IST KEIN `screen` — er liegt ueber jedem. Deshalb
+    // zaehlt er hier als eigenes Bild, sonst bekaeme sein Feld nie den Fokus.
+    final bild = !st.gesperrt ? screen : (_sperrHilfe ? '#woerter' : '#sperre');
+    if (_zuletztFokussiert == bild) return;
+    _zuletztFokussiert = bild;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // "Frei" heisst: es hat niemand ECHTES den Fokus. Der Tastenfang selbst
@@ -201,9 +205,11 @@ extension _Tastatur on _HomeState {
       if (!frei) return;
       // Wo genau ein Bildschirm nur ein Feld hat, gehoert der Fokus dorthin —
       // sonst muesste man erst mit der Maus hineinklicken, um zu tippen.
-      switch (screen) {
-        case 'restore':
+      switch (bild) {
+        case 'restore' || '#woerter':
           _phraseFokus.requestFocus();
+        case '#sperre' when _sperreNurPasswort:
+          _pwFokus.requestFocus();
         case 'add':
           _addFokus.requestFocus();
         default:

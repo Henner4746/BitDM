@@ -87,8 +87,8 @@ const Map<String, Map<String, String>> texteHilfe = {
         'signature made with your key, and that key sits behind the app lock. '
         'With "Lock again after: Instantly" nothing arrives in the '
         'background; with 1 or 5 minutes only until that time is up. Around '
-        'the clock it only works with "Never". On the PC the connection stays '
-        'open as long as the app is running.',
+        'the clock it only works with "Never". On the PC and in the browser the '
+        'connection stays open as long as BitDM is running and not locked.',
 
     'hilfe.grenzen.frage': 'What BitDM cannot do',
     'hilfe.grenzen.antwort':
@@ -100,9 +100,9 @@ const Map<String, Map<String, String>> texteHilfe = {
         '• Nearby mode (Bluetooth, no server) exists only on Android 12 or '
         'newer, only for contacts you already have, and only over a few '
         'metres.\n'
-        '• A forgotten app password cannot be reset. The messages on that '
-        'device are gone; your 12 words bring the identity back on another '
-        'device.\n'
+        '• Nobody can reset a forgotten app password. On the lock screen, '
+        '"Other ways to unlock" opens BitDM with your 12 words. Without them '
+        'the messages on that device are gone.\n'
         '• The relay cannot read what you write, but it does see which '
         'addresses connect when, and how much they send.\n'
         '• No messenger protects a phone that is already compromised, or one '
@@ -251,8 +251,8 @@ const Map<String, Map<String, String>> texteHilfe = {
         'eine Unterschrift mit deinem Schlüssel, und der liegt hinter der '
         'App-Sperre. Bei „Wieder sperren nach: Sofort“ kommt im Hintergrund '
         'nichts an, bei 1 oder 5 Minuten nur, bis die Frist um ist. Rund um die '
-        'Uhr geht es nur mit „Nie“. Am PC bleibt die Verbindung offen, solange '
-        'die App läuft.',
+        'Uhr geht es nur mit „Nie“. Am PC und im Browser bleibt die Verbindung '
+        'offen, solange BitDM läuft und nicht gesperrt ist.',
 
     'hilfe.grenzen.frage': 'Was BitDM nicht kann',
     'hilfe.grenzen.antwort':
@@ -264,9 +264,9 @@ const Map<String, Map<String, String>> texteHilfe = {
         'Sicherung zurück.\n'
         '• Den Nahbereich (Bluetooth, ohne Server) gibt es nur ab Android 12, '
         'nur mit Kontakten, die du schon hast, und nur über wenige Meter.\n'
-        '• Ein vergessenes App-Passwort lässt sich nicht zurücksetzen. Die '
-        'Nachrichten auf dem Gerät sind dann weg; mit den 12 Wörtern holst du '
-        'die Identität auf einem anderen Gerät zurück.\n'
+        '• Ein vergessenes App-Passwort kann niemand zurücksetzen. Am '
+        'Sperrbildschirm öffnet „Anders entsperren“ BitDM mit deinen 12 '
+        'Wörtern. Ohne sie sind die Nachrichten auf dem Gerät weg.\n'
         '• Der Relay kann nicht lesen, was du schreibst, sieht aber, welche '
         'Adressen sich wann verbinden und wie viel sie senden.\n'
         '• Kein Messenger schützt ein Telefon, das schon befallen ist, oder '
