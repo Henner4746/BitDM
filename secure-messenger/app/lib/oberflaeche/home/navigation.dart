@@ -34,6 +34,9 @@ extension _Navigation on _HomeState {
     }
     // Das Mikrofon laeuft nicht weiter, wenn man es nicht mehr sieht.
     if (_aufnahmeSeit != null && s != 'chat') unawaited(_haltAufnahmeAn());
+    // Eine Unterseite fuehrt an dieselbe Stelle zurueck; wer ueber die Reiter
+    // geht, faengt beim naechsten Mal oben an.
+    if (s == 'chats' || s == 'id') _einstellungenStelle = 0;
     final von = reiter.indexOf(screen);
     final nach = reiter.indexOf(s);
     if (von >= 0 && nach >= 0 && von != nach) _richtung = nach > von ? 1 : -1;

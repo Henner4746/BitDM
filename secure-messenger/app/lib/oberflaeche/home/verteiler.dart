@@ -136,18 +136,17 @@ extension _Verteilerlisten on _HomeState {
                 ),
               ),
               const SizedBox(height: 8),
-              Row(children: [
-                Expanded(child: outlineBtn(t('listDelete'), () async {
+              _knopfPaar(
+                outlineBtn(t('listDelete'), () async {
                   if (!await _listeWirklichLoeschen(ctx, v)) return;
                   if (ctx.mounted) Navigator.pop(ctx);
                   await st.loescheVerteiler(v.id);
-                }, accent: false, padding: const EdgeInsets.all(10))),
-                const SizedBox(width: 8),
-                Expanded(child: outlineBtn(t('n_zeit.listeAendern'), () async {
+                }, accent: false, padding: const EdgeInsets.all(10)),
+                outlineBtn(t('n_zeit.listeAendern'), () async {
                   await _legeVerteilerAnDialog(aendere: v);
                   if (ctx.mounted) neu(() {});
-                }, accent: false, padding: const EdgeInsets.all(10))),
-              ]),
+                }, accent: false, padding: const EdgeInsets.all(10)),
+              ),
             ]),
           ),
         );

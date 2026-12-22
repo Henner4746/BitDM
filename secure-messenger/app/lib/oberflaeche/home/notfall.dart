@@ -388,19 +388,23 @@ extension _Notfall on _HomeState {
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(color: p.surf, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.line)),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          h2(t('panicTitle'), size: 20),
-          const SizedBox(height: 11),
-          Text(t('panicBody'), style: mono(size: 12.5, color: p.muted, height: 1.5)),
-          if (_loeschenGescheitert) ...[
-            const SizedBox(height: 11),
-            _hinweisKasten(t('wipeFailed')),
-          ],
+          // Der Text rollt, die Knoepfe bleiben stehen: bei doppelter Schrift
+          // auf einem kleinen Handy lag "Loeschen" sonst unter dem Rand.
+          Flexible(child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              h2(t('panicTitle'), size: 20),
+              const SizedBox(height: 11),
+              Text(t('panicBody'), style: mono(size: 12.5, color: p.muted, height: 1.5)),
+              if (_loeschenGescheitert) ...[
+                const SizedBox(height: 11),
+                _hinweisKasten(t('wipeFailed')),
+              ],
+            ]),
+          )),
           const SizedBox(height: 16),
-          Row(children: [
-            Expanded(child: outlineBtn(t('cancel'), () => setState(() => panic = false), accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400)),
-            const SizedBox(width: 8),
-            Expanded(child: outlineBtn(t('delete'), doWipe, padding: const EdgeInsets.all(11), textColor: p.tintInk)),
-          ]),
+          _knopfPaar(
+              outlineBtn(t('cancel'), () => setState(() => panic = false), accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400),
+              outlineBtn(t('delete'), doWipe, padding: const EdgeInsets.all(11), textColor: p.tintInk)),
         ]),
       ),
     );

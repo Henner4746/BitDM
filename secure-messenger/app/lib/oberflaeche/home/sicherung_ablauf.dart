@@ -105,12 +105,10 @@ extension _SicherungAblauf on _HomeState {
         Text(text, style: mono(size: 12, color: p.ink, height: 1.4)),
         if (darunter != null) ...[const SizedBox(height: 6), darunter],
         const SizedBox(height: 8),
-        Row(children: [
-          Expanded(child: outlineBtn(ja, aufJa, padding: const EdgeInsets.all(8))),
-          const SizedBox(width: 8),
-          Expanded(child: outlineBtn(t('sicherung.nichtJetzt'), aufNichtJetzt,
-              accent: false, padding: const EdgeInsets.all(8))),
-        ]),
+        _knopfPaar(
+            outlineBtn(ja, aufJa, padding: const EdgeInsets.all(8)),
+            outlineBtn(t('sicherung.nichtJetzt'), aufNichtJetzt,
+                accent: false, padding: const EdgeInsets.all(8))),
       ]),
     );
   }
