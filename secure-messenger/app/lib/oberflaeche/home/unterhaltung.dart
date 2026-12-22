@@ -235,7 +235,8 @@ extension _Unterhaltung on _HomeState {
     // noch im Feld, wenn das Planen nicht ging — dann steht dort der Grund.
     if (!mounted || draftCtl.text.trim().isNotEmpty) return;
     _hinweis(
-        t(st.verbindungImHintergrund
+        // MIT "NUR IN DER NAEHE" WECKT AUCH ANDROID NICHT (AppState._plan).
+        t(st.verbindungImHintergrund || st.einstellungen.nurNahbereich
             ? 'n_zustellung.geplantRechner'
             : st.faktoren.isEmpty
                 ? 'n_zustellung.geplantAndroid'
