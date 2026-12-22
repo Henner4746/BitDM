@@ -118,6 +118,10 @@ void main() {
     expect(RegExp('href="(https://github.com/[^"]*/releases/[^"]*)"')
         .allMatches(html).map((m) => m[1]).toSet(), {linux});
     expect(start, contains('href="$linux"'));
+    // Und es steht da, dass die Datei von einem Dritten kommt.
+    expect(mitte, contains('Die Datei kommt direkt von GitHub.'));
+    expect(mitte, contains('The file comes straight from GitHub.'));
+    expect(mitte, contains('>Linux (tar.gz, GitHub)</a>'));
   });
 
   test('Jeder Text steht in beiden Sprachen da', () {

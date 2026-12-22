@@ -222,6 +222,8 @@ html:not([data-geraet="mac"]) .nur-mac{display:none!important}
 section p.hinweis,.hinweis{font-size:14px; line-height:1.6; color:var(--muted); margin:14px 0 0}
 section p.warn{color:var(--lit-hi); border-left:2px solid var(--lit-mid); padding:2px 0 2px 12px}
 code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); overflow-wrap:anywhere}
+/* Firefox bricht "./bitdm" sonst nach dem Schraegstrich um. */
+.ganz{white-space:nowrap}
 
 /* Zum Aufklappen, wie "Prüfwerte" auf der Startseite. */
 .auf summary{cursor:pointer; list-style:none; display:flex; align-items:center; gap:9px;
@@ -479,8 +481,8 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
             </p>
           </details>
           <p class="hinweis" data-system="linux">
-            <span class="de">Entpacke die Datei in einen eigenen Ordner und starte dort <code>./bitdm</code>. Ob sie echt ist, zeigen die Prüfwerte auf der <a href="/#download">Startseite</a>.</span>
-            <span class="en">Unpack the file into a folder of its own and run <code>./bitdm</code> there. The check values on the <a href="/#download">home page</a> tell you whether it is genuine.</span>
+            <span class="de"><strong>Linux:</strong> Die Datei kommt direkt von GitHub. Entpacke sie in einen eigenen Ordner und starte dort <code class="ganz">./bitdm</code>. Ob sie echt ist, zeigen die Prüfwerte auf der <a href="/#download">Startseite</a>.</span>
+            <span class="en"><strong>Linux:</strong> The file comes straight from GitHub. Unpack it into a folder of its own and run <code class="ganz">./bitdm</code> there. The check values on the <a href="/#download">home page</a> tell you whether it is genuine.</span>
           </p>
         </li>
         <li>
@@ -510,7 +512,7 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
         <ul>
           <li><a href="/bitdm-2.2.0.apk" download><span class="de">Android (APK)</span><span class="en">Android (APK)</span></a></li>
           <li><a href="/bitdm-windows-setup-2.2.0.exe" download><span class="de">Windows (Installer)</span><span class="en">Windows (installer)</span></a></li>
-          <li><a href="https://github.com/Henner4746/BitDM/releases/download/v2.2.0/bitdm-linux-x64-2.2.0.tar.gz" rel="noopener">Linux (tar.gz)</a></li>
+          <li><a href="https://github.com/Henner4746/BitDM/releases/download/v2.2.0/bitdm-linux-x64-2.2.0.tar.gz" rel="noopener">Linux (tar.gz, GitHub)</a></li>
           <li><a class="browser-link" href="/app/"><span class="de">iPhone, Mac und alle anderen: im Browser</span><span class="en">iPhone, Mac and everything else: in the browser</span></a></li>
         </ul>
         <p>

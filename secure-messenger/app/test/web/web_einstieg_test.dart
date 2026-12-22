@@ -272,6 +272,22 @@ void main() {
       final linux = teil('<article class="dl" data-plattform="linux">', '</article>');
       expect(linux, matches(RegExp('<code>[0-9a-f]{64}</code> <code class="befehl">'
           'sha256sum bitdm-linux-x64-${RegExp.escape(version)}\\.tar\\.gz</code>')));
+      // Dass die Datei von GitHub kommt, steht schon am Knopf im ersten
+      // Bildschirm: wer ihn drueckt, spricht mit einem Dritten.
+      final obenLinux = teil('<div class="held-dl" data-fuer="linux">', '</div>');
+      expect(obenLinux, contains('direkt von GitHub'));
+      expect(obenLinux, contains('straight from GitHub'));
+
+      // Play Protect meldet sich nur auf manchen Handys; dann steht hier, was
+      // zu tun ist, mit denselben Worten wie in der Einladung.
+      final android = teil('<article class="dl" data-plattform="android">', '</article>');
+      for (final s in ['Play Protect', '„Weitere Details“', '“More details”']) {
+        expect(android, contains(s));
+      }
+      // Am PC hilft kein F-Droid-Knopf, sondern der QR-Code.
+      final fehlt = teil('id="fehlt-fdroid"', '</p>');
+      expect(fehlt, contains('scanne mit dem Handy den QR-Code'));
+      expect(fehlt, contains('scan the QR code'));
     }, skip: _wurzel() == null ? 'website/ liegt hier nicht' : false);
   });
 }
