@@ -60,7 +60,14 @@ extension _EingabeDialog on _HomeState {
                     child: SingleChildScrollView(
                       padding: EdgeInsets.fromLTRB(20, eng ? 10 : 20, 20, 4),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Text(titel, style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+                        // DAS FENSTER NENNT SEINEN TITEL, wenn es aufgeht. Beim
+                        // AlertDialog geht das von selbst, bei [Dialog] nicht.
+                        Semantics(
+                          namesRoute: true,
+                          container: true,
+                          child: Text(titel,
+                              style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+                        ),
                         const SizedBox(height: 6),
                         ...inhalt(neu),
                       ]),

@@ -184,6 +184,17 @@ void main() {
     }
   }
 
+  testWidgets('VORLESEN: beim Aufgehen nennt das Fenster seinen Titel', (tester) async {
+    final griff = tester.ensureSemantics();
+    await auf(tester, 'de');
+    await oeffne(tester, 'Gruppe', 'de');
+    final titel = find.descendant(of: dialog, matching: find.text('Neue Gruppe'));
+    expect(tester.getSemantics(titel), isSemantics(label: 'Neue Gruppe', namesRoute: true),
+        reason: 'es ging auf, und niemand sagte, was');
+    griff.dispose();
+    await warte(tester, 2400);
+  });
+
   testWidgets('MITGLIEDER DAZU: Auswahl bleibt beim Tipp daneben, der Knopf nimmt sie auf', (tester) async {
     await auf(tester, 'de');
     await meineGruppe(tester);

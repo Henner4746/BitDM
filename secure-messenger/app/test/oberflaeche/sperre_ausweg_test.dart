@@ -263,6 +263,61 @@ void main() {
     });
   });
 
+  group('Sich ausweisen, quer mit offener Tastatur', () {
+    /// Bis zur Frage nach Passwort oder Woertern; liefert das Feld darin.
+    Future<Finder> frage(WidgetTester tester, {required bool woerterFrage}) async {
+      await gesperrtMitPasswort(tester);
+      if (woerterFrage) {
+        await mitWoertern(tester, woerter);
+        await bis(tester, () => neueSperre.evaluate().isNotEmpty);
+        await tester.binding.handlePopRoute();
+      } else {
+        await tester.runAsync(() => st.entsperreMitPasswort(echtes));
+      }
+      await warte(tester);
+      await tester.tap(find.text('SETTINGS').first);
+      await warte(tester);
+      await tippe(tester, find.text('App password').first);
+      await tester.tap(find.byKey(const ValueKey('passwort-aendern')));
+      await warte(tester);
+      final wahl = find.byKey(ValueKey(woerterFrage ? 'frisch-n_sperre.nachweisWoerter' : 'frisch-pw'));
+      if (wahl.evaluate().isNotEmpty) {
+        await tester.tap(wahl);
+        await warte(tester);
+      }
+      return find.descendant(
+          of: find.byType(AlertDialog).last, matching: find.byType(EditableText));
+    }
+
+    for (final (woerterFrage, schrift) in [(false, 1.0), (false, 1.5), (true, 1.0), (true, 1.5)]) {
+      testWidgets('${woerterFrage ? 'ZWOELF WOERTER' : 'PASSWORT'}, Schrift $schrift: man sieht, wohin man tippt',
+          (tester) async {
+        final eingabe = await frage(tester, woerterFrage: woerterFrage);
+        expect(eingabe, findsOneWidget);
+        tester.view.physicalSize = const Size(800, 360);
+        tester.platformDispatcher.textScaleFactorTestValue = schrift;
+        await warte(tester);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+        await warte(tester);
+        await tester.enterText(eingabe, 'abandon');
+        await warte(tester);
+        // DIE SCHREIBMARKE, nicht die Mitte des Feldes: das der zwoelf Woerter
+        // ist mit grosser Schrift hoeher als der ganze Platz.
+        final feld = tester.state<EditableTextState>(eingabe).renderEditable;
+        final marke = feld.localToGlobal(
+            feld.getLocalRectForCaret(const TextPosition(offset: 7)).center);
+        expect(marke.dy, inInclusiveRange(0, 160), reason: 'sie liegt unter der Tastatur');
+        expect(tester.hitTestOnBinding(marke).path.map((e) => e.target), contains(feld),
+            reason: 'sie liegt hinter Titel oder Knoepfen');
+        final knopf = find.descendant(
+            of: find.byType(AlertDialog).last, matching: find.byType(TextButton));
+        expect(tester.getRect(knopf.last).bottom, lessThanOrEqualTo(160));
+        await tester.pumpWidget(const SizedBox());
+        await warte(tester);
+      });
+    }
+  });
+
   group('Dieses Geraet zuruecksetzen', () {
     final knopf = find.byKey(const ValueKey('sperre-zuruecksetzen'));
     final eins = find.byKey(const ValueKey('zuruecksetzen-1'));

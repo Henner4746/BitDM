@@ -3257,6 +3257,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // Datei, die gerade hochlud, ging nach dem Leeren noch hinaus.
     _versandGeleert[chatId] = (_versandGeleert[chatId] ?? 0) + 1;
     _gibVersandeHer(chatId);
+    // Samt der Meldung dazu: am Rechner steht der Chat daneben offen, und sie
+    // riet dort weiter, die Datei noch einmal zu senden.
+    if (_fehlerChat == chatId) vergissAnhangFehler();
     await core.leereChat(chatId);
     vergissVerlauf(chatId);
     for (final ablage in [reaktionen, stimmen, anhaenge, gruppenHinweise, geplante]) {
@@ -5756,6 +5759,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _verbindeNachAbbruch = false;
     _einmalNachholen.clear();
     _entfernteChats.clear();
+    _versandGeleert.clear();
     offeneUnterhaltung = null;
     schwebendeKennung = null;
     schwebenderName = null;

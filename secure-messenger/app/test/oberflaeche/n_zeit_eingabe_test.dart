@@ -482,6 +482,30 @@ void main() {
       await warte(tester, 2400);
     });
 
+    testWidgets('WEITERGETIPPT, WAEHREND ES NOCH LAEUFT: der neue Text geht an alle', (tester) async {
+      await mitListe(tester);
+      kern.scheitertBei.add(ids.last);
+      kern.halt = Completer();
+      await oeffneListe(tester);
+      await tester.enterText(text, 'Grillen am Samstag');
+      await tester.pump();
+      await tippe(tester, 'Senden');
+      await tester.enterText(text, 'Grillen am Sonntag');
+      await tester.pump();
+      kern.halt!.complete();
+      kern.halt = null;
+      await warte(tester, 600);
+      expect(zeileMit('Nicht gesendet an:'), findsOneWidget);
+      expect(kern.gesendet.map((g) => g.$2).toSet(), {'Grillen am Samstag'});
+
+      kern.gesendet.clear();
+      kern.scheitertBei.clear();
+      await tippe(tester, 'Senden');
+      expect(kern.gesendet, [for (final id in ids) (id, 'Grillen am Sonntag')],
+          reason: 'der neue Text galt bei den anderen als schon gesendet');
+      await warte(tester, 2400);
+    });
+
     testWidgets('LOESCHEN FRAGT NACH', (tester) async {
       await mitListe(tester);
       await oeffneListe(tester);
