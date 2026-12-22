@@ -4,7 +4,7 @@ Alle Fassungen der App BitDM. Details und Belege je Funktion:
 [`secure-messenger/docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md).
 Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <https://bitdm.net>.
 
-## 2.3.0 (unveröffentlicht)
+## 2.3.0 (22.12.2026)
 
 **Große Prüfung vom 22.12.2026.** Die App wurde Menü für Menü auf virtuellen Android-Geräten (Android 11 bis 17), im Browser und unter Linux durchprobiert. Diese Fassung behebt, was dabei auffiel.
 
