@@ -1795,6 +1795,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   bool get _leitungGewollt =>
       (_imVordergrund || verbindungImHintergrund || _leitungBleibt) &&
       !gesperrt &&
+      !_loescht &&
       !_fernNachfrist;
 
   Future<void> _versucheVerbindung() async {
@@ -5018,9 +5019,20 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _fehlversuche = 0;
     unawaited(Benachrichtigungen.instanz.nimmWarnungWeg());
 
-    await core.wipeEverything();
-    await _vergissIdentitaet();
+    // Der Kern meldet dabei "getrennt", und das plante sonst einen neuen
+    // Versuch: dauerte das Aufraeumen laenger als dessen Wartezeit, ging er
+    // an einen Kern ohne Identitaet.
+    _loescht = true;
+    try {
+      await core.wipeEverything();
+      await _vergissIdentitaet();
+    } finally {
+      _loescht = false;
+    }
   }
+
+  /// Ob [allesLoeschen] gerade laeuft.
+  bool _loescht = false;
 
   /// Der Ausweg, wenn der Schluesselspeicher dauerhaft nicht aufgeht UND die
   /// zwoelf Woerter fehlen ([schluesselspeicherAusweg]): alles loeschen und

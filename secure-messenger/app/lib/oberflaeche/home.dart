@@ -396,7 +396,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Die Sprache: gewaehlt (in den Einstellungen gespeichert) oder die des
   /// Systems. Bis 25.09.2026 stand hier fest 'en', und nichts davon ueberlebte
   /// einen Neustart — wer Deutsch wollte, stellte es jedes Mal neu ein.
-  String lang =
+  String lang = _systemSprache;
+
+  static String get _systemSprache =>
       WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'de' ? 'de' : 'en';
 
   // ═════════════════════════════════════════════════════════════ Themen
@@ -638,6 +640,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       // Und die Entwuerfe: ungesendeter Text der alten Identitaet hat in der
       // neuen nichts verloren — auch nicht im Speicher.
       _entwuerfe.clear();
+      // 'creating' ausgenommen: dort loescht der Nutzer selbst, und was
+      // danach kommt, steht schon fest ([doWipe], [_machPlatzFuerWoerter]).
+      if (screen != 'creating') _wieFrischInstalliert();
     }
     // DIE IDENTITAET IST WEG — etwa durch eine Fernloeschung, die ablief,
     // waehrend die Chatliste offen war. Dann gehoert der Bildschirm zum

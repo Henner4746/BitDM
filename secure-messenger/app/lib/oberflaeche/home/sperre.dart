@@ -608,7 +608,9 @@ extension _Sperre on _HomeState {
               (pin) => st.bestaetigeMitStick(weg: stickWeg, pin: pin));
           if (ok == null) return false;
       }
-      if (ok != true) _hinweis(t('unlockFailed'));
+      // NACH DEM PANIK-WORT KEIN WORT: "Entsperren fehlgeschlagen" ueber einer
+      // frisch aussehenden App verriete, dass gerade etwas geschah.
+      if (ok != true && st.hatIdentitaet) _hinweis(t('unlockFailed'));
       return ok == true;
     } on AnmeldungFehlgeschlagen catch (e) {
       if (!e.abgebrochen) _hinweis(t(e.grund));

@@ -269,6 +269,38 @@ extension _Notfall on _HomeState {
     _zeigeGeloescht();
   }
 
+  /// Panik-Wort oder Fernloeschung: ab jetzt sieht die App aus wie frisch
+  /// installiert — GLEICH, WELCHER BILDSCHIRM OFFEN WAR.
+  ///
+  /// Bis 22.12.2026 ging es nur von der Chatliste, dem Chat, "Meine ID" und
+  /// den Einstellungen an den Anfang. Wer auf "Kontakt hinzufuegen", der Hilfe
+  /// oder den zwoelf Woertern stand, blieb dort, mit einer App ohne Identitaet
+  /// dahinter — und genau das faellt auf.
+  ///
+  /// Kein Satz, dass etwas geloescht wurde ([_zeigeGeloescht]): der gehoert zu
+  /// dem, der in Ruhe selbst loescht.
+  void _wieFrischInstalliert() {
+    screen = 'onboard';
+    chat = null;
+    wiped = false;
+    copied = false;
+    woerterKopiert = 0;
+    restoreFehler = null;
+    _anlegenGescheitert = false;
+    _loeschenGescheitert = false;
+    _probeFalsch = const [];
+    _probeGeschafft = false;
+    _schutzNachUmzug = false;
+    draftCtl.clear();
+    // Auch die Sprache ist wieder die des Geraets, wie nach dem Einrichten.
+    // Das Thema folgt den Einstellungen und ist damit schon zurueck. NICHT
+    // nach einer Abmeldung: dort steht ein Satz, den man lesen koennen muss.
+    if (!st.abgemeldetHinweis) {
+      lang = _HomeState._systemSprache;
+      _setzeMeldetexte();
+    }
+  }
+
   /// Der erste Start nach dem Loeschen, mit dem Satz, dass alles weg ist.
   void _zeigeGeloescht() {
     setState(() {
