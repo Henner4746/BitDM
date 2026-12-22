@@ -560,24 +560,30 @@ extension _Identitaet on _HomeState {
               ]),
             ),
           ),
-          // NUTZUNGSREGELN: liegen auf der Webseite. Tippen öffnet sie im
-          // Browser, sonst geht nichts ins Netz.
-          KeyedSubtree(
-            key: const ValueKey('nutzungsregeln-zeile'),
-            child: settingCard(
-              onTap: () => _oeffneLink(nutzungsregelnUrl),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(t('nutzungsregeln.zeile'), style: TextStyle(fontSize: 13.5, color: p.ink)),
-                    Text(t('nutzungsregeln.zeileSub'), style: mono(size: 11, color: p.dim, height: 1.4)),
-                  ]),
-                ),
-                ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
+          // NUTZUNGSREGELN UND DATENSCHUTZ: liegen auf der Webseite. Tippen
+          // öffnet sie im Browser, sonst geht nichts ins Netz.
+          _webseitenZeile('nutzungsregeln-zeile', t('nutzungsregeln.zeile'),
+              t('nutzungsregeln.zeileSub'), nutzungsregelnUrl),
+          _webseitenZeile('datenschutz-zeile', t('n_rest.datenschutz'),
+              t('n_rest.datenschutzSub'), datenschutzUrl),
+        ],
+      );
+
+  Widget _webseitenZeile(String schluessel, String titel, String sub, String url) =>
+      KeyedSubtree(
+        key: ValueKey(schluessel),
+        child: settingCard(
+          onTap: () => _oeffneLink(url),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(titel, style: TextStyle(fontSize: 13.5, color: p.ink)),
+                Text(sub, style: mono(size: 11, color: p.dim, height: 1.4)),
               ]),
             ),
-          ),
-        ],
+            ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
+          ]),
+        ),
       );
 
   // ---- WIRD ANGELEGT ----

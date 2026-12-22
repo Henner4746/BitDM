@@ -513,7 +513,17 @@ extension _Zugriff on _HomeState {
           decoration: BoxDecoration(
               color: ueber || fokus ? p.surf : p.surf2,
               borderRadius: BorderRadius.circular(8)),
-          child: Row(children: [
+          child: Builder(builder: (ctx) {
+            // BEI GROSSER SCHRIFT DARUNTER: neben "EINRICHTEN" blieben auf
+            // einem kleinen Telefon keine 80 Pixel, und "Geraetesperre" brach
+            // Buchstabe fuer Buchstabe um (Nachttest vom 22.12.2026).
+            final darunter = MediaQuery.textScalerOf(ctx).scale(10) > 13.5;
+            final schild = Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: on ? p.tint : Colors.transparent, borderRadius: BorderRadius.circular(4), border: Border.all(color: on ? p.tintLine : p.line)),
+              child: Text(right.toUpperCase(), style: mono(size: 10, weight: FontWeight.w500, color: on ? p.tintInk : p.dim, spacing: 1.2)),
+            );
+            return Row(children: [
             Container(
               width: 26, height: 26, alignment: Alignment.center,
               decoration: BoxDecoration(color: on ? p.tint : p.surf, borderRadius: BorderRadius.circular(8), border: Border.all(color: on || laeuft ? p.accent : p.line)),
@@ -532,15 +542,12 @@ extension _Zugriff on _HomeState {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t(key), style: TextStyle(fontSize: 13.5, color: p.ink)),
                 Text(t(ungueltig ? 'n_sperre.bioZeile' : '${key}Sub'), style: mono(size: 11, color: p.dim, height: 1.35)),
+                if (darunter) ...[const SizedBox(height: 6), schild],
               ]),
             ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: on ? p.tint : Colors.transparent, borderRadius: BorderRadius.circular(4), border: Border.all(color: on ? p.tintLine : p.line)),
-              child: Text(right.toUpperCase(), style: mono(size: 10, weight: FontWeight.w500, color: on ? p.tintInk : p.dim, spacing: 1.2)),
-            ),
-          ]),
+            if (!darunter) ...[const SizedBox(width: 8), schild],
+          ]);
+          }),
         ),
       ),
       ),

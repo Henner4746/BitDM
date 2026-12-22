@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/app_lock.dart';
 import 'package:bitdm/core/benachrichtigungen.dart';
+import 'package:bitdm/core/dateien.dart';
 import 'package:bitdm/core/empfang.dart';
 import 'package:bitdm/core/empfangswecker.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
@@ -183,6 +184,9 @@ class Aufbau {
   final FakeBasis basis;
   final FakeAblage ablage;
   final MeldePlugin meldungen;
+
+  /// Woher Dateien kommen und wohin sie gehen. Wirkt ab [neuerProzess].
+  DateiWahl dateien = const SystemDateiWahl();
   late ZaehlKern kern;
   late FakeDienst dienst;
   late FakeWecker wecker;
@@ -214,6 +218,7 @@ class Aufbau {
       tresor: VaultSecretStore(
           datei: vaultDateiIn(verzeichnis.path), basis: basis, jetzt: () => 1000),
       ablagen: (_) => ablage,
+      dateien: dateien,
     )
       ..empfangsDienst = dienst
       ..empfangswecker = wecker

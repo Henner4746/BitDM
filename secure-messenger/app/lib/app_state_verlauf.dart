@@ -222,6 +222,17 @@ mixin VerlaufLaden on ChangeNotifier {
     if ((ungelesen[m.chatId] ?? 0) == 0) neuAb[m.chatId] = m.id;
   }
 
+  /// Die letzten [wieViele] Nachrichten, ohne sie abzulegen — fuer das
+  /// Meldeblatt, das auch ohne geoeffneten Chat aufgeht. Bei einer Anfrage
+  /// gibt es noch keinen Verlauf; dann ist die Liste leer.
+  Future<List<Message>> letzteNachrichten(String id, int wieViele) async {
+    try {
+      return await core.getMessages(id, limit: wieViele);
+    } on MessengerException {
+      return const [];
+    }
+  }
+
   // ═══════════════════════════════════════════════ Sprung zu einer Nachricht
 
   /// Wohin die offene Unterhaltung springen soll. Die Liste nimmt es an sich

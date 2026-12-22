@@ -37,7 +37,7 @@ extension _Hilfe on _HomeState {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t('hilfe.zeile'), style: TextStyle(fontSize: 13.5, color: p.ink)),
-                Text(t('hilfe.zeileSub'), style: mono(size: 11, color: p.dim)),
+                Text(t(textAufTelefon ? 'n_rest.hilfeAmHandy' : 'hilfe.zeileSub'), style: mono(size: 11, color: p.dim)),
               ]),
             ),
             ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
