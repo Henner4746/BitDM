@@ -1,0 +1,166 @@
+<!doctype html>
+<!--
+  Seite "nicht gefunden". nginx liefert sie mit error_page 404 aus, siehe
+  deploy/README.md, "Die Webseite". Bis 22.12.2026 stand dort die nackte
+  englische Meldung von nginx, ohne einen Weg zurueck.
+
+  ALLE PFADE FANGEN MIT / AN: die Seite erscheint unter jeder Adresse, auch
+  unter /ordner/unterordner/x, und relative Pfade liefen dort ins Leere.
+-->
+<html lang="de" data-lang="de">
+<head>
+<meta charset="utf-8">
+<!-- Sprache wie auf der Startseite: eine selbst gewaehlte gilt, sonst zaehlt der
+     Browser (Deutsch oder Englisch). Vor dem Zeichnen, damit nichts aufblitzt. -->
+<script>
+(function () {
+  try {
+    var l = localStorage.getItem('bitdm-lang');
+  } catch (e) {}
+  if (l !== 'de' && l !== 'en') l = /^de/i.test(navigator.language || '') ? 'de' : 'en';
+  var r = document.documentElement;
+  r.setAttribute('data-lang', l);
+  r.setAttribute('lang', l);
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-de="Seite nicht gefunden | BitDM" data-en="Page not found | BitDM">Seite nicht gefunden | BitDM</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0c12">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+
+<style>
+@font-face{font-family:'Doto';src:url('/fonts/Doto.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Chivo Mono';src:url('/fonts/ChivoMono.woff2') format('woff2');font-weight:100 900;font-display:swap}
+
+:root{
+  --ground:#0b0c12; --panel:#161826; --panel-2:#12141f;
+  --line:#3f424d; --line-soft:#272a38;
+  --lit-hi:#d2cefd; --lit:#b5abfc; --lit-mid:#9184d9;
+  --unlit:#5d5294; --unlit-deep:#423a6a; --dim:#8a80c2;
+  --ink:#f3f5fe; --body:#cfd3e5; --muted:#9397ab;
+  --r-lg:14px; --r:8px; --r-sm:4px; --r-pill:99px;
+  --rail:clamp(18px,4vw,56px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0; background:var(--ground); color:var(--body);
+  font:400 16px/1.7 'Chivo Mono',ui-monospace,monospace; -webkit-font-smoothing:antialiased}
+
+html[data-lang="de"] .en{display:none!important}
+html[data-lang="en"] .de{display:none!important}
+
+h1{font-family:'Doto',monospace; font-weight:700; letter-spacing:.02em; text-transform:uppercase;
+  color:var(--ink); margin:0; line-height:1.1; font-size:clamp(26px,5vw,42px)}
+a{color:var(--lit)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--lit); outline-offset:3px; border-radius:var(--r-sm)}
+.wrap{max-width:760px; margin:0 auto; padding:0 var(--rail)}
+
+.bezel{position:sticky; top:0; z-index:40;
+  background:linear-gradient(180deg,#0d0e16 0%,rgba(11,12,18,.92) 100%);
+  border-bottom:1px solid var(--line-soft); backdrop-filter:saturate(140%) blur(8px)}
+.bezel-in{display:flex; align-items:center; gap:20px; height:58px;
+  max-width:1180px; margin:0 auto; padding:0 var(--rail)}
+.mark{display:flex; align-items:baseline; gap:10px; margin-right:auto; text-decoration:none}
+.mark-name{font-family:'Doto',monospace; font-weight:700; font-size:21px;
+  letter-spacing:.04em; color:var(--ink); text-transform:uppercase}
+.back{color:var(--muted); text-decoration:none; padding:12px 0;
+  font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
+  transition:color .18s}
+.back:hover{color:var(--lit)}
+.laden{padding:10px 13px; border:1px solid var(--unlit); border-radius:var(--r);
+  background:var(--unlit-deep); color:var(--lit-hi); text-decoration:none;
+  font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase}
+.laden:hover{background:#4d4482}
+/* Am Handy ist nur Platz fuer einen der beiden; zur Startseite fuehrt auch der Name. */
+@media (max-width:560px){.back{display:none} .bezel-in{gap:12px}}
+.toggle{display:flex; border:1px solid var(--line); border-radius:var(--r-pill);
+  padding:2px; background:var(--panel-2)}
+.toggle button{appearance:none; border:0; background:transparent; cursor:pointer;
+  padding:9px 12px; border-radius:var(--r-pill); color:var(--muted);
+  font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
+  transition:color .18s, background .18s}
+.toggle button:hover{color:var(--body)}
+.toggle button[aria-pressed="true"]{background:var(--unlit-deep); color:var(--lit-hi)}
+
+main{padding-top:clamp(48px,9vw,110px)!important; padding-bottom:clamp(30px,6vw,70px)!important}
+main p{max-width:60ch; margin:20px 0 26px}
+.knoepfe{display:flex; flex-wrap:wrap; gap:12px}
+.btn{display:inline-block; appearance:none; cursor:pointer; text-decoration:none;
+  border:1px solid var(--line); border-radius:var(--r); background:var(--panel-2); color:var(--body);
+  padding:13px 18px; font:600 12px/1.2 'Chivo Mono',monospace; letter-spacing:.1em;
+  text-transform:uppercase; transition:color .18s, border-color .18s}
+.btn:hover{color:var(--lit); border-color:var(--lit-mid)}
+.btn-primary{background:var(--unlit-deep); color:var(--lit-hi); border-color:var(--unlit)}
+
+footer.wrap{padding:0 var(--rail) 44px; margin:34px auto 0}
+.fuss-links{display:flex; flex-wrap:wrap; gap:4px 22px; margin:0 0 14px;
+  border-top:1px solid var(--line-soft); padding-top:26px}
+.fuss-links a{padding:7px 0; color:var(--body); font-size:14px}
+footer p{margin:0; font-size:11.5px; line-height:1.7; color:var(--muted)}
+footer a{color:var(--muted)}
+</style>
+</head>
+
+<body>
+
+<header class="bezel">
+  <div class="bezel-in">
+    <a class="mark" href="/"><span class="mark-name">BitDM</span></a>
+    <a class="back" href="/">
+      <span class="de">← Startseite</span><span class="en">← Home</span>
+    </a>
+    <a class="laden" href="/#download">
+      <span class="de">Herunterladen</span><span class="en">Download</span>
+    </a>
+    <div class="toggle" role="group" aria-label="Sprache / Language">
+      <button type="button" data-set-lang="de" aria-pressed="true">DE</button>
+      <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1><span class="de">Diese Seite gibt es nicht</span><span class="en">This page doesn't exist</span></h1>
+  <p class="de">Vielleicht ist der Link alt oder nicht vollständig kopiert. Hier geht es weiter:</p>
+  <p class="en">Maybe the link is old or wasn't copied completely. Here's where to go next:</p>
+  <div class="knoepfe">
+    <a class="btn btn-primary" href="/"><span class="de">Zur Startseite</span><span class="en">Home page</span></a>
+    <a class="btn" href="/#download"><span class="de">Herunterladen</span><span class="en">Download</span></a>
+    <a class="btn" href="/#faq"><span class="de">Häufige Fragen</span><span class="en">FAQ</span></a>
+  </div>
+</main>
+
+<footer class="wrap">
+  <div class="fuss-links">
+    <a href="/privacy.html"><span class="de">Datenschutz</span><span class="en">Privacy</span></a>
+    <a href="/privacy.html#impressum"><span class="de">Impressum</span><span class="en">Imprint</span></a>
+    <a href="/terms.html"><span class="de">Nutzungsregeln</span><span class="en">Rules of use</span></a>
+  </div>
+</footer>
+
+<script>
+(function(){
+  'use strict';
+  var root = document.documentElement;
+  var titel = document.querySelector('title');
+  function setLang(l, merken){
+    root.setAttribute('data-lang', l);
+    root.setAttribute('lang', l);
+    document.title = titel.getAttribute('data-' + l);
+    document.querySelectorAll('[data-set-lang]').forEach(function(b){
+      b.setAttribute('aria-pressed', String(b.dataset.setLang === l));
+    });
+    // Gemerkt wird nur, was jemand selbst umschaltet (privacy.html sagt das zu).
+    if(merken){ try{ localStorage.setItem('bitdm-lang', l); }catch(e){} }
+  }
+  document.querySelectorAll('[data-set-lang]').forEach(function(b){
+    b.addEventListener('click', function(){ setLang(b.dataset.setLang, true); });
+  });
+  setLang(root.getAttribute('data-lang') === 'de' ? 'de' : 'en', false);
+})();
+</script>
+</body>
+</html>

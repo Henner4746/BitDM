@@ -33,6 +33,20 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+<!-- Vorschau, wenn jemand den Einladungslink in einem anderen Messenger teilt.
+     OHNE og:url: manche Dienste oeffnen beim Antippen diese Adresse statt des
+     geteilten Links, und dann fehlt der Teil nach dem #, also die ID. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BitDM">
+<meta property="og:title" content="Einladung zu BitDM">
+<meta property="og:description" content="Ein Messenger ohne Telefonnummer und ohne Konto. Öffne den Link, um die Einladung anzunehmen.">
+<meta property="og:image" content="https://bitdm.net/bilder/vorschau-de.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BitDM: Messenger ohne Telefonnummer. Rechts ein Chat in der App.">
+<meta property="og:locale" content="de_DE">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
 
 <style>
 @font-face{font-family:'Doto';src:url('/fonts/Doto.woff2') format('woff2');font-weight:100 900;font-display:swap}
@@ -198,6 +212,13 @@ footer a{color:var(--muted)}
     <h1><span class="de">Jemand lädt dich zu BitDM ein</span><span class="en">Someone invites you to BitDM</span></h1>
   </header>
 
+  <noscript>
+    <div class="fehler">
+      <p>Ohne JavaScript kann diese Seite die ID nicht anzeigen. Sie steht im Link hinter dem Zeichen #. Kopiere sie von dort und füge sie in BitDM unter „Kontakt hinzufügen“ ein.</p>
+      <p lang="en">Without JavaScript this page can't show the ID. It's in the link, after the # sign. Copy it from there and paste it into BitDM under “Add contact”.</p>
+    </div>
+  </noscript>
+
   <section id="mit-id" hidden>
     <div class="einl">
       <span class="screen"><span class="de">BitDM-ID der Einladung</span><span class="en">BitDM ID in this invitation</span></span>
@@ -256,8 +277,8 @@ footer a{color:var(--muted)}
       </a>
     </div>
     <p class="hinweis">
-      <span class="de">Im Browser fehlen Anhänge und der Nahbereich. Für das iPhone und den Mac gibt es keine App. Mehr dazu auf der <a href="/#download">Startseite</a>.</span>
-      <span class="en">The browser version has no attachments or nearby mode. There is no iPhone or Mac app. More on the <a href="/#download">home page</a>.</span>
+      <span class="de">Im Browser fehlen Anhänge, Sprachnachrichten und der Nahbereich. <strong>Am iPhone</strong> lege BitDM zuerst auf den Home-Bildschirm und richte es erst dort ein, sonst kann Safari deine ID und deine Nachrichten löschen, wenn du es eine Woche lang nicht öffnest. Mehr dazu auf der <a href="/#download">Startseite</a>.</span>
+      <span class="en">The browser version has no attachments, voice messages or nearby mode. <strong>On an iPhone</strong>, add BitDM to the Home Screen first and only set it up there, otherwise Safari may delete your ID and messages if you don't open it for a week. More on the <a href="/#download">home page</a>.</span>
     </p>
   </section>
 
