@@ -549,6 +549,8 @@ extension _Unterhaltung on _HomeState {
       // Aus einer anderen App geteilte Bilder, die auf "Senden" warten
       // (home/teilen.dart).
       geteilteLeiste(cid),
+      // Aufnahmen, die noch nicht hinaus sind (home/anhang_mehr.dart).
+      offeneAufnahmenKarten(cid),
       eingabeBezug(),
       // DIE GEGENSTELLE HAT NUR EINE APP VOR 2.0.0. Ruhig, nicht als Fehler:
       // hier ist nichts schiefgegangen, und nichts geht verloren — die
@@ -840,16 +842,20 @@ extension _Unterhaltung on _HomeState {
   String? chatFehlerText() {
     final f = st.letzterFehler;
     if (f == null) return null;
+    // Ein Fehler beim Senden in einer ANDEREN Unterhaltung steht dort.
+    if (!st.fehlerGehoertZu(chat ?? c1)) return null;
+    final anhang = anhangFehlerText(f);
+    if (anhang != null) return anhang;
     if (f == 'zuLang') return t('tooLong');
     if (f == 'nichtMehrMoeglich') return t('notPossible');
     if (f == 'geplantVorbei') return t('schedulePast');
     if (f == 'mikrofonNein') return t('micDenied');
     if (f == 'mikrofonDauerhaft') return t('micDeniedForever');
     if (f == 'aufnahmeFehler') return t('micFailed');
-    if (f == 'lagerVoll') return t('attachFull');
-    if (f == 'tagesmenge') return t('attachQuota');
+    if (f == 'lagerVoll') return t('attachFull') + stapelRestText(f);
+    if (f == 'tagesmenge') return t('attachQuota') + stapelRestText(f);
     if (f == 'anhangKaputt') return t('attachBroken');
-    if (f == 'anhangNetz' || f == 'anhangFehler') return t('attachNet');
+    if (f == 'anhangNetz' || f == 'anhangFehler') return t('attachNet') + stapelRestText(f);
     if (f == 'anhangWeb') return t('attachWeb');
     if (f == 'anhangLaeuft') return t('attachBusy');
     if (f == 'anhangKeineApp') return t('attachNoApp');

@@ -103,6 +103,22 @@ enum AnhangAusgang {
   fehler,
 }
 
+/// Eine Aufnahme, die noch nicht hinaus ist. Siehe [AppState.offeneAufnahmen].
+class OffeneAufnahme {
+  const OffeneAufnahme(this.chatId, this.aufnahme, {this.einmal = false});
+  final String chatId;
+  final Aufnahme aufnahme;
+  final bool einmal;
+}
+
+/// Eine Datei aus einem Stapel, die nicht hinausging. [grund] ist der
+/// Schluessel aus [AppState.letzterFehler].
+class NichtGesendet {
+  const NichtGesendet(this.name, this.grund);
+  final String name;
+  final String grund;
+}
+
 class AppState extends ChangeNotifier {
   AppState(this.core,
       {this.tresor,
@@ -1435,6 +1451,12 @@ class AppState extends ChangeNotifier {
     _vergissVorschau();
     _extern.clear();
     fortschritt.clear();
+    _fehlerChat = null;
+    nichtGesendet = const [];
+    // Aufnahmen, die noch nicht hinaus sind, liegen unverschluesselt da.
+    // Gesperrt heisst: es liegt kein Klartext mehr da (siehe
+    // [offeneAufnahmen]).
+    _verwirfAlleAufnahmen();
     suchText = '';
     suchTreffer = const [];
     verteiler = const [];
@@ -2226,6 +2248,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> unterhaltungOeffnen(String id) async {
+    _fehlerBeimWechsel(id);
     verlaeufe[id] = await core.getMessages(id);
     // In EINEM Zug fuer die ganze Unterhaltung. Je Nachricht zu fragen hiesse
     // bei fuenfzig Anhaengen fuenfzig Abfragen beim Zeichnen einer Liste.
@@ -2853,22 +2876,86 @@ class AppState extends ChangeNotifier {
 
   /// Schickt eine fertige Aufnahme als Anhang.
   ///
-  /// DIE AUFNAHME GEHT DANACH WEG, auch wenn der Versand scheitert. Sie liegt
-  /// unverschluesselt im Speicher der App; der Kern legt sich fuer den
-  /// eigenen Verlauf eine eigene Kopie an (bei einer Einmal-Ansicht gerade
-  /// nicht) und liest die Quelle nur, solange `sendeAnhang` laeuft —
-  /// spaetere Wiederholungen schicken nur die Anleitung, nicht die Datei
-  /// (real_messenger_core.dart, `sendeAnhang`).
+  /// IST SIE DRAUSSEN, GEHT DIE AUFNAHME WEG. Sie liegt unverschluesselt im
+  /// Speicher der App; der Kern legt sich fuer den eigenen Verlauf eine eigene
+  /// Kopie an (bei einer Einmal-Ansicht gerade nicht) und liest die Quelle
+  /// nur, solange `sendeAnhang` laeuft — spaetere Wiederholungen schicken nur
+  /// die Anleitung, nicht die Datei (real_messenger_core.dart, `sendeAnhang`).
+  ///
+  /// GING SIE NICHT HINAUS, BLEIBT SIE (seit 22.12.2026). Bis dahin loeschte
+  /// diese Stelle sie auch dann: drei Minuten gesprochen, kurz kein Netz, und
+  /// alles war weg — die Meldung dazu hiess "versuch es noch einmal". Jetzt
+  /// wartet sie als Karte ueber der Schreibzeile ([offeneAufnahmen]), bis der
+  /// Nutzer sie sendet oder verwirft. Laenger als bis zum Sperren bleibt sie
+  /// nicht: dann darf kein Klartext mehr daliegen.
   Future<void> sendeSprachnachricht(String chatId, Aufnahme a, {bool einmal = false}) async {
+    final offen = OffeneAufnahme(chatId, a, einmal: einmal);
+    offeneAufnahmen = [
+      for (final o in offeneAufnahmen)
+        if (o.aufnahme.pfad != a.pfad) o
+    ];
     final datei = File(a.pfad);
+    final int groesse;
     try {
-      await anhangSenden(chatId, datei,
-          name: sprachDateiname(DateTime.now()), groesse: await datei.length(), einmal: einmal);
-    } finally {
-      try {
-        await datei.delete();
-      } catch (_) {}
+      groesse = await datei.length();
+    } catch (e) {
+      // Die Datei selbst ist weg — dann gibt es auch nichts aufzuheben.
+      _setzeAnhangFehler('aufnahmeFehler', chatId);
+      _merkeTechnisch(e);
+      notifyListeners();
+      return;
     }
+    final aus = await anhangSenden(chatId, datei,
+        name: sprachDateiname(DateTime.now()), groesse: groesse, einmal: einmal);
+    if (aus == AnhangAusgang.gesendet || groesse == 0) {
+      await _loescheAufnahme(a);
+    } else {
+      await hebeAufnahmeAuf(offen);
+    }
+  }
+
+  /// Aufnahmen, die noch nicht hinaus sind: der Versand scheiterte, wurde
+  /// abgebrochen, oder BitDM verschwand mitten in der Aufnahme.
+  ///
+  /// NUR SOLANGE ENTSPERRT, und nur im Speicher dieser Sitzung: die Datei ist
+  /// unverschluesselter Ton. Beim Sperren, beim Loeschen und beim naechsten
+  /// Start (SprachKanal.kt raeumt seinen Ordner beim Anlegen) ist sie weg.
+  List<OffeneAufnahme> offeneAufnahmen = const [];
+
+  /// Legt eine Aufnahme zu [offeneAufnahmen] — oder loescht sie, wenn
+  /// inzwischen gesperrt ist.
+  Future<void> hebeAufnahmeAuf(OffeneAufnahme o) async {
+    if (gesperrt || !hatIdentitaet || _entsorgt) {
+      await _loescheAufnahme(o.aufnahme);
+      return;
+    }
+    offeneAufnahmen = [...offeneAufnahmen, o];
+    notifyListeners();
+  }
+
+  /// "Verwerfen" auf der Karte einer [OffeneAufnahme].
+  Future<void> verwirfAufnahme(OffeneAufnahme o) async {
+    offeneAufnahmen = [
+      for (final x in offeneAufnahmen)
+        if (!identical(x, o)) x
+    ];
+    vergissAnhangFehler();
+    notifyListeners();
+    await _loescheAufnahme(o.aufnahme);
+  }
+
+  void _verwirfAlleAufnahmen() {
+    final alle = offeneAufnahmen;
+    offeneAufnahmen = const [];
+    for (final o in alle) {
+      unawaited(_loescheAufnahme(o.aufnahme));
+    }
+  }
+
+  static Future<void> _loescheAufnahme(Aufnahme a) async {
+    try {
+      await File(a.pfad).delete();
+    } catch (_) {}
   }
 
   /// Eine Einmal-Ansicht wurde angesehen — die Datei geht, die Blase bleibt.
@@ -2964,6 +3051,11 @@ class AppState extends ChangeNotifier {
   /// Bis zu dieser Groesse werden Bilder im Speicher entschluesselt.
   static const int vorschauGrenze = 20 * 1024 * 1024;
 
+  /// Dasselbe fuer eine Einmal-Ansicht. HOEHER, weil sie nur so verbraucht
+  /// werden kann, bevor sie zu sehen ist — und weil sie genau einmal und
+  /// allein im Speicher liegt.
+  static const int einmalGrenze = 64 * 1024 * 1024;
+
   /// Wie viel entschluesselte Vorschau hoechstens im Speicher bleibt.
   static const int _vorschauSpeicher = 64 * 1024 * 1024;
 
@@ -2975,8 +3067,13 @@ class AppState extends ChangeNotifier {
   final Map<String, int> _vorschauBytes = {};
   static final Future<Uint8List?> _keineVorschau = Future.value(null);
 
-  /// Klartextdateien, die an eine andere App gingen ("Oeffnen").
-  final List<File> _extern = [];
+  /// Klartextdateien, die an eine andere App gingen ("Oeffnen"), nach
+  /// Unterhaltung und Nachricht.
+  ///
+  /// JE ANHANG EINE. Bis 22.12.2026 legte jeder Druck auf "Oeffnen" eine
+  /// weitere entschluesselte Kopie daneben; am Rechner, wo BitDM dabei im
+  /// Vordergrund bleibt, sammelten sie sich bis zum Sperren an.
+  final Map<(String, String), File> _extern = {};
 
   /// Das Bild eines geholten Anhangs, entschluesselt im Speicher — oder null
   /// (zu gross, unlesbar, gesperrt). Fuer die Vorschau in der Blase.
@@ -3050,12 +3147,12 @@ class AppState extends ChangeNotifier {
     } on AnhangFehltException {
       // Der Kern hat den Zustand schon berichtigt — neu laden, damit die
       // Blase "holen" bzw. "nicht mehr da" zeigt statt eines toten "Oeffnen".
-      letzterFehler = 'anhangFehlt';
+      _setzeAnhangFehler('anhangFehlt', chatId);
       anhaenge[chatId] = await core.getAnhaenge(chatId);
       notifyListeners();
       return null;
     } catch (e) {
-      letzterFehler = 'anhangUnlesbar';
+      _setzeAnhangFehler('anhangUnlesbar', chatId);
       _merkeTechnisch(e);
       notifyListeners();
       return null;
@@ -3082,19 +3179,25 @@ class AppState extends ChangeNotifier {
   /// Vordergrund kommt ([vordergrund]: wer zurueck ist, hat fertig
   /// angesehen), spaetestens beim Sperren oder beim naechsten Start.
   Future<bool?> anhangOeffnen(AnhangEintrag a) async {
-    final klar = await anhangAlsDatei(a.chatId, a.messageId);
+    vergissAnhangFehler();
+    final schluessel = (a.chatId, a.messageId);
+    final schonDa = _extern[schluessel];
+    final klar = schonDa != null && await schonDa.exists()
+        ? schonDa
+        : await anhangAlsDatei(a.chatId, a.messageId);
     if (klar == null) return null;
     final ging = await dateien.oeffne(klar.path, name: a.name);
     if (ging) {
-      _extern.add(klar);
+      _extern[schluessel] = klar;
     } else {
+      _extern.remove(schluessel);
       await gibAnhangFrei(klar);
     }
     return ging;
   }
 
   Future<void> _gibExterneFrei() async {
-    final alle = _extern.toList();
+    final alle = _extern.values.toList();
     _extern.clear();
     for (final f in alle) {
       await gibAnhangFrei(f);
@@ -3119,10 +3222,13 @@ class AppState extends ChangeNotifier {
       // EINER NACH DEM ANDEREN. Zwei gleichzeitige Uploads teilen sich die
       // Leitung, verdoppeln den Speicherbedarf und machen den Fortschritt
       // unlesbar. Der Nutzer merkt davon nur, dass der Knopf wartet.
-      letzterFehler = 'anhangLaeuft';
+      _setzeAnhangFehler('anhangLaeuft', chatId);
       notifyListeners();
       return AnhangAusgang.fehler;
     }
+    // EIN NEUER VERSUCH, EIN NEUER STAND: die Meldung vom letzten Mal blieb
+    // sonst stehen, auch wenn es jetzt klappt (Testlauf vom 22.12.2026).
+    vergissAnhangFehler();
     // DIE GROESSE ZUERST, vor jeder Rueckfrage und vor der Karte. Sonst
     // fragte die App bei einem zu grossen Video erst, ob es ohne Bereinigung
     // hinaus soll, und sagte danach "zu gross".
@@ -3133,7 +3239,16 @@ class AppState extends ChangeNotifier {
       vorab = null;
     }
     if (vorab != null && vorab > AnhangVersand.hoechstGroesse) {
-      letzterFehler = 'anhangZuGross:$vorab:${AnhangVersand.hoechstGroesse}';
+      _setzeAnhangFehler(
+          'anhangZuGross:$vorab:${AnhangVersand.hoechstGroesse}', chatId);
+      notifyListeners();
+      return AnhangAusgang.fehler;
+    }
+    // LEER IST NICHT ZU GROSS. Eine Datei mit 0 Byte lehnte erst der Versand
+    // ab, mit derselben Ausnahme wie eine riesige — und dazusteht, sie sei zu
+    // gross, wenn sie gar nichts enthaelt, versteht niemand.
+    if (vorab == 0) {
+      _setzeAnhangFehler('anhangLeer', chatId);
       notifyListeners();
       return AnhangAusgang.fehler;
     }
@@ -3175,7 +3290,7 @@ class AppState extends ChangeNotifier {
         final trotzdem = frage != null && await frage(warnung);
         if (!trotzdem) {
           if (frage == null) {
-            letzterFehler = 'metaNichtEntfernt';
+            _setzeAnhangFehler('metaNichtEntfernt', chatId);
             return AnhangAusgang.fehler;
           }
           return AnhangAusgang.abgelehnt;
@@ -3199,13 +3314,20 @@ class AppState extends ChangeNotifier {
       // Gewollt. Nichts zu melden.
       return AnhangAusgang.abgebrochen;
     } on AnhangZuGross catch (e) {
-      letzterFehler = 'anhangZuGross:${e.groesse}:${e.grenze}';
+      _setzeAnhangFehler('anhangZuGross:${e.groesse}:${e.grenze}', chatId);
+      return AnhangAusgang.fehler;
+    } on AnhangLeer {
+      _setzeAnhangFehler('anhangLeer', chatId);
       return AnhangAusgang.fehler;
     } on LagerVoll {
-      letzterFehler = 'lagerVoll';
+      _setzeAnhangFehler('lagerVoll', chatId);
       return AnhangAusgang.fehler;
     } catch (e) {
-      letzterFehler = _anhangFehler(e);
+      // DIE DATEI SELBST, nicht das Netz: verschoben, geloescht, ohne
+      // Leserecht, oder sie aendert sich gerade. "Pruef die Verbindung"
+      // schickte den Nutzer an die falsche Stelle.
+      final datei = e is FileSystemException || e is StateError;
+      _setzeAnhangFehler(datei ? 'anhangDatei' : _anhangFehler(e), chatId);
       _merkeTechnisch(e);
       return AnhangAusgang.fehler;
     } finally {
@@ -3237,12 +3359,85 @@ class AppState extends ChangeNotifier {
   /// Bricht den laufenden Anhangversand ab (Knopf auf der Karte).
   ///
   /// Waehrend der Vorbereitung (Metadaten, Rueckfrage) geht er gar nicht erst
-  /// los; waehrend des Hochladens geht kein weiteres Stueck hinaus. Nichts
+  /// los; waehrend des Hochladens geht kein weiteres Byte hinaus. Nichts
   /// kommt in den Verlauf, und es gibt keine Fehlermeldung.
   Future<void> brichAnhangAb() async {
-    if (schwebendeKennung == null) return;
+    if (schwebendeKennung == null || _anhangAbgebrochen) return;
     _anhangAbgebrochen = true;
+    // GLEICH ZEIGEN, dass der Druck angekommen ist — bis die Leitung zu ist,
+    // vergeht ein Augenblick.
+    notifyListeners();
     await core.brichAnhangVersandAb();
+  }
+
+  /// Der Knopf ist gedrueckt, der Versand noch nicht ganz zu Ende.
+  bool get wirdAbgebrochen => schwebendeKennung != null && _anhangAbgebrochen;
+
+  /// Bricht das Holen eines Anhangs ab (Knopf neben dem Balken). Danach steht
+  /// wieder "Datei holen" da.
+  Future<void> brichHolenAb(String chatId, String messageId) =>
+      core.brichAnhangHolenAb(chatId, messageId);
+
+  // ─────────────────────────────────── Fehlermeldungen zu Anhaengen
+  //
+  // [letzterFehler] ist EIN Feld fuer die ganze App. Bei Anhaengen reicht das
+  // nicht: ein Versand laeuft minutenlang weiter, waehrend man woanders liest,
+  // und seine Meldung stand dann ueber dem falschen Chat — bis in die eigenen
+  // Notizen — und ging nicht wieder weg (Testlauf vom 22.12.2026).
+
+  static const _anhangFehlerSchluessel = {
+    'anhangNetz', 'anhangFehler', 'anhangKaputt', 'anhangWeb', 'anhangLaeuft',
+    'anhangKeineApp', 'anhangUnlesbar', 'anhangFehlt', 'anhangLeer',
+    'anhangDatei', 'anhangKeinPlatz', 'anhangTeils', 'lagerVoll', 'tagesmenge',
+    'nurNahbereich', 'metaNichtEntfernt', 'mikrofonNein', 'mikrofonDauerhaft',
+    'aufnahmeFehler', 'aufnahmeWeg', 'speichernFehler', 'teilenFehler', //
+  };
+
+  static bool istAnhangFehler(String? f) =>
+      f != null &&
+      (_anhangFehlerSchluessel.contains(f) || f.startsWith('anhangZuGross:'));
+
+  /// Zu welcher Unterhaltung [letzterFehler] gehoert, wenn er von einem Anhang
+  /// kommt. Null: zu der, die gerade offen ist.
+  String? _fehlerChat;
+
+  /// Ob die Meldung schon zu lesen war. Entstand sie, waehrend der Nutzer
+  /// woanders war, soll sie beim Oeffnen der Unterhaltung noch dastehen.
+  bool _fehlerGesehen = false;
+
+  void _setzeAnhangFehler(String schluessel, String chatId) {
+    letzterFehler = schluessel;
+    _fehlerChat = chatId;
+    _fehlerGesehen = offeneUnterhaltung == chatId;
+  }
+
+  /// Ob die Meldung in [chatId] stehen soll. Nur Anhangfehler haengen an einer
+  /// Unterhaltung; alles andere steht, wo man gerade ist.
+  bool fehlerGehoertZu(String chatId) =>
+      !istAnhangFehler(letzterFehler) ||
+      _fehlerChat == null ||
+      _fehlerChat == chatId;
+
+  /// Nimmt eine Meldung zu einem Anhang weg — bei einem neuen Versuch, einem
+  /// Erfolg oder beim Verlassen der Unterhaltung. Andere Meldungen bleiben.
+  void vergissAnhangFehler() {
+    if (!istAnhangFehler(letzterFehler)) return;
+    letzterFehler = null;
+    _fehlerChat = null;
+    nichtGesendet = const [];
+    notifyListeners();
+  }
+
+  /// Beim Oeffnen von [chatId]: eine Meldung, die schon zu lesen war, geht.
+  /// Eine, die zu einer anderen Unterhaltung gehoert und dort noch niemand
+  /// sah, wartet weiter.
+  void _fehlerBeimWechsel(String chatId) {
+    if (!istAnhangFehler(letzterFehler)) return;
+    if (_fehlerGesehen || _fehlerChat == null) {
+      vergissAnhangFehler();
+    } else if (_fehlerChat == chatId) {
+      _fehlerGesehen = true;
+    }
   }
 
   /// Hoechstens so viele Fotos auf einmal ("Fotos auswaehlen").
@@ -3272,9 +3467,16 @@ class AppState extends ChangeNotifier {
   /// Einen zweiten Weg hinaus gibt es nicht; daran haengt das Versprechen
   /// "Dein Foto verraet nicht, wo du warst".
   ///
-  /// NACH EINEM FEHLER ODER ABBRUCH geht keins mehr hinaus — sonst stuende
-  /// bei abgerissener Leitung dieselbe Meldung dreissigmal da. Ein Nein bei
-  /// der Metadaten-Rueckfrage laesst nur dieses eine Foto weg.
+  /// EIN KAPUTTES FOTO HAELT DIE ANDEREN NICHT AUF (seit 22.12.2026). Liegt es
+  /// an der Datei — leer, zu gross, nicht lesbar —, gehen die uebrigen weiter,
+  /// und das eine steht danach mit Namen da ([nichtGesendet]). Vorher blieb
+  /// beim ersten solchen Foto alles Folgende liegen, und nichts sagte das.
+  ///
+  /// NACH EINEM ABBRUCH ODER EINEM FEHLER, DER ALLE TRIFFT (Leitung, Lager
+  /// voll, Tagesmenge), geht keins mehr hinaus — sonst stuende bei
+  /// abgerissener Leitung dieselbe Meldung dreissigmal da. Was dann noch
+  /// aussteht, zaehlt die Meldung mit. Ein Nein bei der Metadaten-Rueckfrage
+  /// laesst nur dieses eine Foto weg.
   ///
   /// DIE UNTERSCHRIFT ist eine gewoehnliche Nachricht direkt nach den Fotos:
   /// so kommt sie auch bei einer aelteren App-Fassung an, und die Anleitung
@@ -3287,6 +3489,8 @@ class AppState extends ChangeNotifier {
       {String unterschrift = ''}) async {
     var gesendet = 0;
     var weiter = true;
+    final weg = <NichtGesendet>[];
+    stapelGroesse = bilder.length;
     try {
       for (var i = 0; i < bilder.length && weiter; i++) {
         stapel = bilder.length > 1 ? (nr: i + 1, zahl: bilder.length) : null;
@@ -3297,12 +3501,30 @@ class AppState extends ChangeNotifier {
           case AnhangAusgang.abgelehnt:
             break;
           case AnhangAusgang.abgebrochen:
-          case AnhangAusgang.fehler:
             weiter = false;
+          case AnhangAusgang.fehler:
+            final grund = letzterFehler ?? 'anhangFehler';
+            if (bilder.length > 1 && _nurDieseDatei(grund)) {
+              weg.add(NichtGesendet(b.name, grund));
+            } else {
+              weiter = false;
+              // Dieses und alle dahinter stehen noch aus, aus demselben Grund.
+              for (final r in bilder.skip(i)) {
+                weg.add(NichtGesendet(r.name, grund));
+              }
+            }
         }
       }
     } finally {
       stapel = null;
+      if (weg.isNotEmpty && bilder.length > 1) {
+        // Traf der Fehler alle, bleibt SEINE Meldung stehen; sonst wird es
+        // eine eigene, die die Fotos beim Namen nennt.
+        if (!istAnhangFehler(letzterFehler) || _nurDieseDatei(letzterFehler!)) {
+          _setzeAnhangFehler('anhangTeils', chatId);
+        }
+        nichtGesendet = weg;
+      }
       notifyListeners();
     }
     final text = unterschrift.trim();
@@ -3321,6 +3543,19 @@ class AppState extends ChangeNotifier {
       unterschriftGesendet: verlaufVon(chatId).length > vorher,
     );
   }
+
+  /// Welche Dateien des letzten Stapels nicht hinausgingen, und warum.
+  /// Gehoert zur Meldung 'anhangTeils'.
+  List<NichtGesendet> nichtGesendet = const [];
+
+  /// Aus wie vielen Dateien der letzte Stapel bestand.
+  int stapelGroesse = 0;
+
+  /// Ob ein Fehler nur an dieser einen Datei liegt — die naechste kann gehen.
+  static bool _nurDieseDatei(String grund) =>
+      grund == 'anhangLeer' ||
+      grund == 'anhangDatei' ||
+      grund.startsWith('anhangZuGross:');
 
   /// Fragt, ob eine Datei trotz verbliebener Metadaten hinausgehen soll.
   /// [grund] ist 'metaZuGross' oder 'metaFehler'. Von der Oberflaeche gesetzt;
@@ -3407,19 +3642,35 @@ class AppState extends ChangeNotifier {
 
   /// Holt einen angekuendigten Anhang.
   Future<void> anhangHolen(String chatId, String messageId) async {
+    vergissAnhangFehler();
     try {
       await core.holeAnhang(chatId, messageId);
     } on LagerLeer {
       // Kein Fehler zum Anzeigen: der Zustand steht jetzt auf "weg", und die
       // Blase sagt es selbst. Eine zweite Meldung darueber waere Laerm.
+    } on AnhangAbgebrochen {
+      // Gewollt. Der Knopf "Datei holen" steht wieder da.
     } catch (e) {
-      letzterFehler = _anhangFehler(e);
+      _setzeAnhangFehler(
+          _keinPlatz(e) ? 'anhangKeinPlatz' : _anhangFehler(e), chatId);
       _merkeTechnisch(e);
     } finally {
-      anhaenge[chatId] = await core.getAnhaenge(chatId);
+      try {
+        anhaenge[chatId] = await core.getAnhaenge(chatId);
+      } catch (_) {
+        // Inzwischen gesperrt oder der Chat geloescht — dann gibt es hier
+        // nichts mehr nachzuladen.
+      }
       notifyListeners();
     }
   }
+
+  /// Ob das Geraet voll ist (ENOSPC unter Android und Linux, unter Windows
+  /// ERROR_HANDLE_DISK_FULL und ERROR_DISK_FULL).
+  static bool _keinPlatz(Object e) =>
+      e is FileSystemException &&
+      (Platform.isWindows ? const {39, 112} : const {28, 122})
+          .contains(e.osError?.errorCode);
 
   /// Waehrend eines Versands: die Ersatzkennung, unter der der Fortschritt
   /// laeuft, bevor es die Nachricht gibt.
@@ -3506,6 +3757,10 @@ class AppState extends ChangeNotifier {
     if (t.contains('Tagesmenge')) return 'tagesmenge';
     if (e is AnhangKaputt) return 'anhangKaputt';
     if (e is LagerException || e is RelayException) return 'anhangNetz';
+    // Die Leitung selbst: Funkloch, WLAN gewechselt, keine Verbindung.
+    if (e is SocketException || e is HttpException || e is TlsException) {
+      return 'anhangNetz';
+    }
     return 'anhangFehler';
   }
 
@@ -3627,6 +3882,7 @@ class AppState extends ChangeNotifier {
   /// in der englischen Fassung.
   void setzeFehler(String schluessel) {
     letzterFehler = schluessel;
+    _fehlerChat = null;
     notifyListeners();
   }
 
@@ -3645,6 +3901,7 @@ class AppState extends ChangeNotifier {
   /// "Dateien gehen im Browser nicht", bevor ueberhaupt etwas versucht wird.
   void meldeFehler(String schluessel) {
     letzterFehler = schluessel;
+    _fehlerChat = null;
     notifyListeners();
   }
 

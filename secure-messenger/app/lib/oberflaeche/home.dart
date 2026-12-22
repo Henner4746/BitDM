@@ -95,6 +95,7 @@ part 'home/zahlung.dart';
 part 'home/melden.dart';
 part 'home/wallet.dart';
 part 'home/anhaenge.dart';
+part 'home/anhang_mehr.dart';
 part 'home/fotos.dart';
 part 'home/einstellungen.dart';
 part 'home/sicherung_ablauf.dart';

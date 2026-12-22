@@ -21,10 +21,8 @@ String groesseText(int bytes) {
 }
 
 extension _Anhaenge on _HomeState {
-  String _aufnahmeDauer() {
-    final d = DateTime.now().difference(_aufnahmeSeit ?? DateTime.now());
-    return '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
-  }
+  String _aufnahmeDauer() =>
+      dauerText(DateTime.now().difference(_aufnahmeSeit ?? DateTime.now()));
 
   Future<void> _starteAufnahme(String cid) async {
     final recht = await Sprache.rechte();
@@ -74,23 +72,32 @@ extension _Anhaenge on _HomeState {
   /// darueber ueber eine kurzlebige Kopie, die beim Schliessen wieder geht.
   /// ERST ENTSCHLUESSELN, DANN ZEIGEN: geht das schief, bleibt eine
   /// Einmal-Ansicht unverbraucht, statt ungesehen zu verschwinden.
+  ///
+  /// UND EINE EINMAL-ANSICHT WIRD VERBRAUCHT, BEVOR SIE ZU SEHEN IST (seit
+  /// 22.12.2026). Vorher geschah das beim Schliessen: wer die App stattdessen
+  /// aus der Uebersicht wischte, sah dasselbe Bild beim naechsten Start
+  /// wieder, beliebig oft. Dafuer muss sie ganz in den Speicher — die Datei
+  /// ist dann schon weg.
   Future<void> zeigeBild(String cid, AnhangEintrag a) async {
     final pfad = a.pfad;
     if (pfad == null) return;
     Uint8List? bytes;
     File? klar;
-    if (a.groesse <= AppState.vorschauGrenze) {
+    if (a.einmal) {
       // Die Einmal-Ansicht NICHT ueber den Vorschauspeicher — ihre Bytes
       // sollen nach dem Ansehen nirgends bleiben.
-      bytes = a.einmal
-          ? await st.anhangBytes(cid, a.messageId)
-          : await st.anhangVorschau(cid, a);
+      bytes = await st.anhangBytes(cid, a.messageId, grenze: AppState.einmalGrenze);
+    } else if (a.groesse <= AppState.vorschauGrenze) {
+      bytes = await st.anhangVorschau(cid, a);
     }
     if (bytes == null) {
       klar = await st.anhangAlsDatei(cid, a.messageId);
       if (klar == null) return;
     }
-    if (a.einmal) await st.geheimnisSichtbar(true);
+    if (a.einmal) {
+      await st.geheimnisSichtbar(true);
+      if (klar == null) await st.verbraucheEinmal(cid, a.messageId, pfad: pfad);
+    }
     try {
       if (!mounted) return;
       await _zeigeBildRoute(
@@ -99,7 +106,8 @@ extension _Anhaenge on _HomeState {
       if (klar != null) await st.gibAnhangFrei(klar);
       if (a.einmal) {
         await st.geheimnisSichtbar(false);
-        await st.verbraucheEinmal(cid, a.messageId, pfad: pfad);
+        // Nur bei einem riesigen Bild noch offen, siehe oben.
+        if (klar != null) await st.verbraucheEinmal(cid, a.messageId, pfad: pfad);
       }
     }
   }
@@ -330,7 +338,9 @@ extension _Anhaenge on _HomeState {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           marke(t('onceTag')),
           const SizedBox(width: Masse.nah),
-          if (laeuft)
+          if (a.zustand == AnhangZustand.laedt)
+            SizedBox(width: 140, child: _holBalken(cid, m.id, f?.anteil ?? 0, mitZahl: false))
+          else if (laeuft)
             SizedBox(width: 120, child: fortschrittsBalken(f?.anteil ?? 0, mitZahl: false))
           else if (m.isMine)
             Text(a.zustand == AnhangZustand.verbraucht ? t('onceViewed') : t('onceSent'),
@@ -384,7 +394,14 @@ extension _Anhaenge on _HomeState {
           anhangKopf(a.name, a.groesse),
           if (laeuft) ...[
             const SizedBox(height: Masse.innen),
-            SizedBox(width: 200, child: fortschrittsBalken(f?.anteil ?? 0)),
+            // MIT ABBRECHEN beim Holen (seit 22.12.2026): wer unterwegs aus
+            // Versehen ein Video von einem Gigabyte antippte, konnte es nur
+            // durch Beenden der App aufhalten. Beim eigenen Versand steht der
+            // Knopf auf der Karte darunter ([schwebenderAnhang]).
+            if (a.zustand == AnhangZustand.laedt)
+              SizedBox(width: 220, child: _holBalken(cid, m.id, f?.anteil ?? 0))
+            else
+              SizedBox(width: 200, child: fortschrittsBalken(f?.anteil ?? 0)),
           ] else ...[
             const SizedBox(height: Masse.nah),
             switch (a.zustand) {
@@ -448,6 +465,21 @@ extension _Anhaenge on _HomeState {
     );
   }
 
+  /// Der Balken beim Holen, mit einem Knopf zum Abbrechen daneben.
+  Widget _holBalken(String cid, String messageId, double anteil, {bool mitZahl = true}) =>
+      Row(children: [
+        Expanded(child: fortschrittsBalken(anteil, mitZahl: mitZahl)),
+        IconButton(
+          key: ValueKey('holen-abbrechen-$messageId'),
+          tooltip: t('n_anhang.holenAbbrechen'),
+          visualDensity: VisualDensity.compact,
+          onPressed: () => unawaited(st.brichHolenAb(cid, messageId)),
+          // Der Name kommt aus dem Tooltip.
+          icon: ExcludeSemantics(
+              child: Text('×', style: TextStyle(color: p.muted, fontSize: 16))),
+        ),
+      ]);
+
   /// Die Blase, die es noch nicht gibt.
   ///
   /// Ein Versand entsteht erst als Nachricht, wenn ALLES oben ist — bei drei
@@ -477,7 +509,9 @@ extension _Anhaenge on _HomeState {
               children: [
                 anhangKopf(st.schwebenderName ?? '…',
                     f?.gesamtBytes ?? 0,
-                    statt: f == null ? t('attachSend') : null),
+                    statt: st.wirdAbgebrochen
+                        ? t('n_anhang.wirdAbgebrochen')
+                        : f == null ? t('attachSend') : null),
                 // MEHRERE FOTOS: welches gerade dran ist. Der Knopf daneben
                 // haelt auch alle folgenden auf (AppState.bilderSenden).
                 if (st.stapel case final s?) ...[
@@ -501,7 +535,7 @@ extension _Anhaenge on _HomeState {
                     key: const ValueKey('anhang-abbrechen'),
                     tooltip: t('attachCancel'),
                     visualDensity: VisualDensity.compact,
-                    onPressed: st.brichAnhangAb,
+                    onPressed: st.wirdAbgebrochen ? null : st.brichAnhangAb,
                     // Der Name kommt aus dem Tooltip.
                     icon: ExcludeSemantics(
                         child: Text('×', style: TextStyle(color: p.muted, fontSize: 16))),
