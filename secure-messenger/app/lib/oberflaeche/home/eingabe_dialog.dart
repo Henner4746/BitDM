@@ -126,7 +126,8 @@ extension _EingabeDialog on _HomeState {
   /// dann ein Feld ohne Namen vor. "Weiter" springt ins naechste Feld.
   ///
   /// [beiFertig]: am Rechner die Eingabetaste in diesem Feld. Die Schreibmarke
-  /// bleibt dabei stehen, falls noch etwas fehlt.
+  /// bleibt dabei stehen, falls noch etwas fehlt. Am Handy, auch in dessen
+  /// Browser, schliesst "Fertig" weiter nur die Tastatur.
   Widget _eingabeFeld(TextEditingController feld, String name,
           {Key? key, required int max, FocusNode? fokus, bool zuerst = false, bool zuletzt = false,
           VoidCallback? beiFertig}) =>
@@ -138,7 +139,9 @@ extension _EingabeDialog on _HomeState {
         maxLength: max,
         enableIMEPersonalizedLearning: false,
         textInputAction: zuletzt
-            ? (beiFertig == null ? TextInputAction.done : eingabeAktion(TextInputAction.done))
+            ? (beiFertig == null || !_amRechner
+                ? TextInputAction.done
+                : eingabeAktion(TextInputAction.done))
             : TextInputAction.next,
         onEditingComplete: beiFertig == null || !_amRechner ? null : () {},
         onSubmitted: beiFertig == null || !_amRechner ? null : (_) => beiFertig(),
