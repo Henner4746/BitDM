@@ -194,6 +194,10 @@ extension Geraeteverwaltung on RealMessengerCore {
     );
     code.fillRange(0, code.length, 0);
     await relay.beantrageBeitritt(anfrage);
+    _warteAufAufnahme();
+  }
+
+  void _warteAufAufnahme() {
     _beitrittBis = DateTime.now().add(_beitrittsFrist);
     _setzeListenStand(ListenStand.wartetAufBestaetigung);
     _beitrittsTimer?.cancel();
@@ -354,6 +358,13 @@ extension Geraeteverwaltung on RealMessengerCore {
   }
 
   void _wirdMitglied(Geraeteliste liste) {
+    // NEU DABEI, NEBEN ANDEREN: Kontakte und Gruppen holt es sich gleich von
+    // ihnen (eigene_geraete.dart, _bitteUmAbgleich). Hier und nicht dort, wo
+    // auf die Aufnahme gewartet wird: war die App in dem Augenblick zu,
+    // erfaehrt sie es erst beim naechsten Verbinden.
+    if (liste.geraete.length > 1 && _db!.meta('geraeteliste_mitglied') == null) {
+      _setzeMeta('abgleich', 'voll:0');
+    }
     _db!.transaction((raw) => raw.execute(
         'INSERT INTO meta (key, value) VALUES (?,?) '
         'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
@@ -476,9 +487,6 @@ extension Geraeteverwaltung on RealMessengerCore {
       final liste = _nimmListe(myId, await _httpRelay().holeGeraeteliste(myId));
       final gs = _eigenerSchluesselOderNull();
       if (liste != null && gs != null && liste.enthaelt(geraetId, gs)) {
-        // KONTAKTE UND GRUPPEN holt es sich gleich von den anderen Geraeten
-        // (eigene_geraete.dart, _bitteUmAbgleich).
-        _setzeMeta('abgleich', 'voll:0');
         _wirdMitglied(liste);
         _abgewiesen = false;
         unawaited(connect());
@@ -766,6 +774,7 @@ extension Geraeteverwaltung on RealMessengerCore {
   // es nachweislich haben.
 
   void _vergissListenZustand() {
+    _abgleich.vergiss();
     _listen.clear();
     _ankuendigungen.clear();
     _listenAbrufe.clear();

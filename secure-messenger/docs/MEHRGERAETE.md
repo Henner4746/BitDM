@@ -497,6 +497,9 @@ signierten Liste. Beim Koppeln kommen Kontakte samt Spitznamen, Gruppen und
 Blockierte mit; danach gelten Absagen, Sperren, Gelesen, Name, Frist, Anheften
 und Archiv auf allen. Fassungen bis 2.2.0 uebergehen ihn still. Der Verlauf
 kommt weiter NICHT mit (§9).
+Aendern zwei Geraete dasselbe, gilt das Spaetere (Zeitpunkt der Nutzlast, je
+Feld in `meta.abgleich_zeiten`); eine Wiederholung aus dem Ausgang aendert
+nichts mehr.
 
 **Nachtrag Dezember 2026 (Erstnutzer-Paket), was bewusst je Geraet bleibt:**
 

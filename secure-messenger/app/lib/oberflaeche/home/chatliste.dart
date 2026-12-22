@@ -56,7 +56,9 @@ extension _Chatliste on _HomeState {
             // Nur an einem Kontakt: eine Gruppe blockiert man nicht, man
             // verlaesst sie, und die Notizen sind man selbst.
             if (kontakt != null && !st.istNotizen(id))
-              eintrag(t('blockieren.knopf'), () => _blockiereMitRueckfrage(id)),
+              st.istBlockiert(id)
+                  ? eintrag(t('blockieren.aufheben'), () => unawaited(_hebeBlockierungAuf(id)))
+                  : eintrag(t('blockieren.knopf'), () => _blockiereMitRueckfrage(id)),
             // Erst wenn man nicht mehr dabei ist: vorher verlaesst man sie.
             if (gruppe != null && !gruppe.aktiv)
               eintrag(t('n_gruppen.loeschen'),

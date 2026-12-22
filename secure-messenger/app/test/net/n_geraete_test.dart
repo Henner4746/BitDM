@@ -273,6 +273,8 @@ void main() {
           await wartet(
               () async => (await handy.core.getBlockierte()).isEmpty),
           isTrue);
+      expect((await kontakt(handy, anna.core.myId))?.state, ContactState.active,
+          reason: 'sonst meldet sich Anna am Handy als Fremde');
     });
 
     test('gelesen, Name, Frist und Anheften', () async {
@@ -302,6 +304,211 @@ void main() {
           isTrue);
       expect((await kontakt(handy, a))!.stumm, isFalse,
           reason: 'stumm bleibt je Geraet');
+    });
+  });
+
+  // ═══════════════════════ Eines der Geraete war aus (Gegenpruefung, 22.12.2026)
+  group('ein Geraet war aus', () {
+    Future<void> zuZweit() async {
+      await aufbau();
+      laptop = await bobsGeraet('bob-laptop');
+      await koppele(handy, laptop);
+      expect(
+          await wartet(
+              () async => await kontakt(laptop, anna.core.myId) != null),
+          isTrue);
+    }
+
+    test('eine Anfrage, die inzwischen abgelehnt ist, steht dort nicht wieder '
+        'auf', () async {
+      await zuZweit();
+      await laptop.core.disconnect();
+      final carl = await neuerKontakt('carl');
+      final c = carl.core.myId;
+      await carl.core.addContact(bob);
+      expect(await wartet(() async => await kontakt(handy, c) != null), isTrue);
+      await handy.core.declineRequest(c);
+      await Future<void>.delayed(const Duration(seconds: 1));
+
+      // Erst jetzt geht der Laptop an und bekommt beides auf einmal.
+      laptop.kontaktEreignisse.clear();
+      await laptop.core.connect();
+      await anna.core.sendMessage(bob, 'danach');
+      expect(await hat(laptop, anna.core.myId, 'danach'), isTrue);
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect(await kontakt(laptop, c), isNull,
+          reason: 'am Handy abgelehnt, am Laptop steht die Karte noch da');
+
+      // GEGENPROBE: fragt Carl danach noch einmal, ist das eine neue Anfrage.
+      await carl.core.removeContact(bob);
+      await carl.core.addContact(bob);
+      expect(await wartet(() async => await kontakt(laptop, c) != null), isTrue);
+      expect(await wartet(() async => await kontakt(handy, c) != null), isTrue);
+    });
+
+    test('ein Name dort und ein Anheften hier heben einander nicht auf',
+        () async {
+      await zuZweit();
+      final a = anna.core.myId;
+      await handy.core.disconnect();
+      await laptop.core.disconnect();
+      await handy.core.setzeSpitzname(a, 'Oma Anna');
+      await laptop.core.setzeOrdnung(a, angeheftet: true);
+      await handy.core.connect();
+      await laptop.core.connect();
+      Future<bool> beides(Nutzer x) => wartet(() async {
+            final k = await kontakt(x, a);
+            return k?.displayName == 'Oma Anna' && (k?.angeheftet ?? false);
+          });
+      expect(await beides(laptop), isTrue, reason: 'am Laptop fehlt etwas');
+      expect(await beides(handy), isTrue, reason: 'am Handy fehlt etwas');
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect((await kontakt(handy, a))?.displayName, 'Oma Anna');
+      expect((await kontakt(laptop, a))?.angeheftet, isTrue);
+    });
+
+    test('eine alte Aenderung, die liegen blieb, ueberschreibt keine neuere',
+        () async {
+      await zuZweit();
+      final a = anna.core.myId;
+      await handy.core.disconnect();
+      await handy.core.setzeSpitzname(a, 'alt');
+      await handy.core.blockiere(a);
+      await handy.core.hebeBlockierungAuf(a);
+      await handy.core.blockiere(a);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      // Am Laptop geschieht dasselbe SPAETER und anders.
+      await laptop.core.setzeSpitzname(a, 'neu');
+      await laptop.core.blockiere(a);
+      await laptop.core.hebeBlockierungAuf(a);
+      await handy.core.connect();
+      expect(
+          await wartet(
+              () async => (await handy.core.getBlockierte()).isEmpty),
+          isTrue,
+          reason: 'der Laptop hat zuletzt aufgehoben');
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect(await laptop.core.getBlockierte(), isEmpty,
+          reason: 'eine laengst aufgehobene Sperre griffe still wieder');
+      expect(await handy.core.getBlockierte(), isEmpty);
+    });
+
+    test('wer nebenan blockiert ist, bekommt auch von hier nichts mehr: keine '
+        'geplante Nachricht, kein "gelesen"', () async {
+      await zuZweit();
+      final a = anna.core.myId;
+      final m = await anna.core.sendMessage(bob, 'liest du das?');
+      expect(await hat(handy, a, 'liest du das?'), isTrue);
+      await handy.core.sendMessage(a, 'geplant',
+          um: DateTime.now().add(const Duration(seconds: 5)));
+      await laptop.core.blockiere(a);
+      expect(
+          await wartet(
+              () async => (await handy.core.getBlockierte()).isNotEmpty),
+          isTrue);
+      await handy.core.markRead(a);
+      await Future<void>.delayed(const Duration(seconds: 8));
+      final beiAnna = await anna.core.getMessages(bob);
+      expect(beiAnna.map((x) => x.text), isNot(contains('geplant')));
+      expect(beiAnna.firstWhere((x) => x.id == m.id).status,
+          isNot(MessageStatus.read));
+    });
+
+    test('gelesen und gleich weggelegt: der andere erfaehrt es trotzdem',
+        () async {
+      await zuZweit();
+      final a = anna.core.myId;
+      await anna.core.sendMessage(bob, 'kurz geguckt');
+      Future<bool> offen(Nutzer x, int n) => wartet(
+          () async => ((await x.core.ungelesenJeChat())[a] ?? 0) == n);
+      expect(await offen(handy, 1), isTrue);
+      expect(await offen(laptop, 1), isTrue);
+      await handy.core.markRead(a);
+      await handy.neustart();
+      await handy.core.connect();
+      expect(await offen(laptop, 0), isTrue);
+    });
+
+    test('das neue Geraet wird beim Warten geschlossen: der Code gilt weiter, '
+        'und die Kontakte kommen mit', () async {
+      await aufbau();
+      await handy.core.setzeSpitzname(anna.core.myId, 'Oma Anna');
+      laptop = await bobsGeraet('bob-laptop');
+      final code = await handy.core.starteHinzufuegen();
+      // Das Handy ist kurz ohne Netz und sieht die Anfrage noch nicht.
+      await handy.core.disconnect();
+      await laptop.core.trittBei(code);
+      await laptop.neustart();
+      await laptop.core.connect();
+      expect(
+          await Nutzer.warteBis(() =>
+              laptop.core.geraeteStand == ListenStand.wartetAufBestaetigung),
+          isTrue,
+          reason: 'die Anfrage liegt noch beim Relay, also wartet es weiter');
+      await handy.core.connect();
+      expect(
+          await Nutzer.warteBis(
+              () => laptop.core.geraeteStand == ListenStand.mitglied),
+          isTrue);
+      expect(
+          await wartet(() async =>
+              (await kontakt(laptop, anna.core.myId))?.displayName ==
+              'Oma Anna'),
+          isTrue);
+    });
+
+    test('aufgenommen, waehrend das neue Geraet zu war: die Kontakte kommen '
+        'mit', () async {
+      await aufbau();
+      laptop = await bobsGeraet('bob-laptop');
+      final code = await handy.core.starteHinzufuegen();
+      await handy.core.disconnect();
+      await laptop.core.trittBei(code);
+      await laptop.neustart();
+      await handy.core.connect();
+      expect(await Nutzer.warteBis(() => handy.core.zuletztHinzugefuegt != null),
+          isTrue);
+      await laptop.core.connect();
+      expect(laptop.core.geraeteStand, ListenStand.mitglied);
+      expect(
+          await wartet(
+              () async => await kontakt(laptop, anna.core.myId) != null),
+          isTrue);
+    });
+
+    test('ein Geraet, das wiederkommt, weiss vom Austritt aus einer Gruppe',
+        () async {
+      await zuZweit();
+      final g = await anna.core.legeGruppeAn('Chor', [bob]);
+      final carl = await neuerKontakt('carl');
+      await carl.core.addContact(anna.core.myId);
+      expect(
+          await wartet(
+              () async => await kontakt(anna, carl.core.myId) != null),
+          isTrue);
+      await anna.core.acceptRequest(carl.core.myId);
+      await anna.core.fuegeZuGruppeHinzu(g.id, [carl.core.myId]);
+      for (final x in [handy, laptop]) {
+        expect(
+            await wartet(() async =>
+                (await gruppe(x, g.id))?.mitglieder.length == 3),
+            isTrue);
+      }
+      await handy.core.meldeGeraetAb(laptop.core.geraetId);
+      expect(
+          await Nutzer.warteBis(
+              () => laptop.core.geraeteStand == ListenStand.abgemeldet),
+          isTrue);
+      await handy.core.verlasseGruppe(g.id);
+      expect(await laptop.core.restoreIdentity(woerter), bob);
+      await laptop.core.connect();
+      await koppele(handy, laptop);
+      expect(
+          await wartet(
+              () async => (await gruppe(laptop, g.id))?.verlassen ?? false),
+          isTrue,
+          reason: 'der Laptop schriebe sonst in eine Gruppe, in der er nicht '
+              'mehr ist');
     });
   });
 
@@ -358,6 +565,32 @@ void main() {
           .eigenerName;
       expect(name(handy), 'Wohnzimmer');
       expect(await Nutzer.warteBis(() => name(laptop) == 'Wohnzimmer'), isTrue);
+    });
+
+    test('hat ein ANDERES Geraet das neue aufgenommen, fragt dieses nicht '
+        'weiter', () async {
+      await aufbau();
+      laptop = await bobsGeraet('bob-laptop');
+      await koppele(handy, laptop);
+      final tablet = await bobsGeraet('bob-tablet');
+      expect(await Nutzer.warteBis(() => handy.core.neuesGeraetDa), isTrue);
+      expect(await Nutzer.warteBis(() => laptop.core.neuesGeraetDa), isTrue);
+      await koppele(laptop, tablet);
+      expect(
+          await Nutzer.warteBis(() => handy.core.eigeneGeraete.length == 3),
+          isTrue);
+      expect(handy.core.neuesGeraetDa, isFalse,
+          reason: 'das Handy fragt weiter nach einem Geraet, das laengst '
+              'bestaetigt ist');
+    });
+
+    test('nach "Alles loeschen" fragt eine neue Identitaet nicht nach dem '
+        'fremden Geraet der alten', () async {
+      await aufbau();
+      laptop = await bobsGeraet('bob-laptop');
+      expect(await Nutzer.warteBis(() => handy.core.neuesGeraetDa), isTrue);
+      await handy.core.wipeEverything();
+      expect(handy.core.neuesGeraetDa, isFalse);
     });
   });
 }

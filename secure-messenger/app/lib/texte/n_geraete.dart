@@ -58,6 +58,7 @@ const Map<String, Map<String, String>> texteNGeraete = {
     // Unter einem Chat mit jemandem, den man anderswo blockiert hat.
     'n_geraete.chatBlockiert':
         'You blocked this person. Nothing from them arrives any more.',
+    'n_geraete.wiederFrei': 'Unblocked. You can write to each other again.',
   },
   'de': <String, String>{
     'n_geraete.startMitbenutzen':
@@ -105,5 +106,6 @@ const Map<String, Map<String, String>> texteNGeraete = {
 
     'n_geraete.chatBlockiert':
         'Du hast diese Person blockiert. Von ihr kommt nichts mehr an.',
+    'n_geraete.wiederFrei': 'Aufgehoben. Ihr könnt euch wieder schreiben.',
   },
 };

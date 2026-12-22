@@ -78,7 +78,7 @@ extension _Gruppen on _HomeState {
     final name = TextEditingController();
     final gewaehlt = <String>{};
     String? fehler;
-    final kandidaten = st.aktiveKontakte.where((k) => !st.istNotizen(k.id)).toList();
+    final kandidaten = st.schreibbareKontakte.where((k) => !st.istNotizen(k.id)).toList();
     Future<void> anlegen(BuildContext ctx, StateSetter neu) async {
       if (name.text.trim().isEmpty || gewaehlt.isEmpty ||
           gewaehlt.length + 1 > Gruppe.maxMitglieder) {
@@ -438,7 +438,7 @@ extension _Gruppen on _HomeState {
     final g = st.gruppeZu(gid);
     if (g == null) return;
     final gewaehlt = <String>{};
-    final kandidaten = st.aktiveKontakte
+    final kandidaten = st.schreibbareKontakte
         .where((k) => !st.istNotizen(k.id) && !g.mitglieder.contains(k.id))
         .toList();
     await _zeigeEingabe(

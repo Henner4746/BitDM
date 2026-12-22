@@ -117,7 +117,7 @@ extension _TeileVerteilen on _HomeState {
   Widget _teileBlatt(List<Teil> teile, int k, Map<int, String> gesendet, Set<int> kopiert,
       int verteilt, void Function(void Function()) neu) {
     final n = teile.length;
-    final kontakte = st.aktiveKontakte.where((x) => !st.istNotizen(x.id)).length;
+    final kontakte = st.schreibbareKontakte.where((x) => !st.istNotizen(x.id)).length;
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
@@ -189,7 +189,7 @@ extension _TeileVerteilen on _HomeState {
   /// Schickt einen Teil verschluesselt an einen Kontakt, nach einer Nachfrage
   /// mit Namen. Gibt den Kontakt zurueck, oder null, wenn nichts hinausging.
   Future<String?> _sendeTeil(Teil teil, int i, int k, Map<int, String> gesendet) async {
-    final kandidaten = st.aktiveKontakte.where((x) => !st.istNotizen(x.id)).toList();
+    final kandidaten = st.schreibbareKontakte.where((x) => !st.istNotizen(x.id)).toList();
     if (kandidaten.isEmpty) {
       _hinweis(t('trustNoContacts'));
       return null;

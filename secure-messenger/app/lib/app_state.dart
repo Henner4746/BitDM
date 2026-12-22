@@ -2606,7 +2606,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     var fehlgeschlagen = 0;
     for (final m in v == null || text.trim().isEmpty ? const <String>[] : v.mitglieder) {
       if (nur != null && !nur.contains(m)) continue;
-      if (!aktiveKontakte.any((k) => k.id == m)) {
+      if (!schreibbareKontakte.any((k) => k.id == m)) {
         keinKontakt.add(m);
         continue;
       }
@@ -2922,6 +2922,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   List<Contact> get aktiveKontakte =>
       kontakte.where((c) => c.state == ContactState.active).toList();
+
+  /// Wem man schreiben kann. Wer auf einem ANDEREN eigenen Geraet blockiert
+  /// wurde, steht hier noch in der Chatliste (der Verlauf bleibt), soll aber
+  /// nichts mehr bekommen: kein Ziel fuer Weiterleiten, Teilen, Verteiler und
+  /// neue Gruppen.
+  List<Contact> get schreibbareKontakte =>
+      aktiveKontakte.where((k) => !istBlockiert(k.id)).toList();
 
   List<Contact> get offeneAnfragen => kontakte
       .where((c) => c.state == ContactState.incomingPending)
@@ -5246,9 +5253,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Kontakt und jede Gruppe, in der man noch ist — ohne [ohne], die
   /// Unterhaltung, aus der die Nachricht kommt.
   List<String> weiterleitZiele(String ohne) => [
-        for (final k in aktiveKontakte)
+        for (final k in schreibbareKontakte)
           if (k.id != ohne && istNotizen(k.id)) k.id,
-        for (final k in aktiveKontakte)
+        for (final k in schreibbareKontakte)
           if (k.id != ohne && !istNotizen(k.id)) k.id,
         for (final g in gruppen)
           if (g.id != ohne && g.aktiv) g.id,

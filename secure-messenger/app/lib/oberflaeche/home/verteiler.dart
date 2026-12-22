@@ -202,7 +202,7 @@ extension _Verteilerlisten on _HomeState {
       {Iterable<String> vorauswahl = const [], Verteiler? aendere}) async {
     final name = TextEditingController(text: aendere?.name);
     String? fehler;
-    final kandidaten = st.aktiveKontakte.where((k) => !st.istNotizen(k.id)).toList();
+    final kandidaten = st.schreibbareKontakte.where((k) => !st.istNotizen(k.id)).toList();
     final vorher = {...vorauswahl, ...?aendere?.mitglieder};
     final gewaehlt = <String>{
       for (final k in kandidaten)

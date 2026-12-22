@@ -863,7 +863,7 @@ class Contact {
 
   /// Oben in der Liste festgehalten, unabhaengig von der letzten Nachricht.
   ///
-  /// Wie Anwesenheit und Name nur auf DIESEM Geraet: der Relay erfaehrt
+  /// Wie der Name nur fuer mich, auf allen eigenen Geraeten: der Relay erfaehrt
   /// nichts, und die Gegenstelle auch nicht.
   final bool angeheftet;
 
