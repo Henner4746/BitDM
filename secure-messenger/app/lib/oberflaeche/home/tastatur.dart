@@ -299,7 +299,11 @@ extension _Tastatur on _HomeState {
     //
     // DER SPERRBILDSCHIRM IST KEIN `screen` — er liegt ueber jedem. Deshalb
     // zaehlt er hier als eigenes Bild, sonst bekaeme sein Feld nie den Fokus.
-    final bild = !st.gesperrt ? screen : (_sperrHilfe ? '#woerter' : '#sperre');
+    // Beim Chat gehoert der Chat dazu: in zwei Spalten wechselt man von einem
+    // zum naechsten, ohne den Bildschirm zu verlassen.
+    final bild = st.gesperrt
+        ? (_sperrHilfe ? '#woerter' : '#sperre')
+        : (screen == 'chat' ? 'chat $chat' : screen);
     if (_zuletztFokussiert == bild) return;
     _zuletztFokussiert = bild;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -330,6 +334,9 @@ extension _Tastatur on _HomeState {
           _pwFokus.requestFocus();
         case 'add':
           _addFokus.requestFocus();
+        // Ohne Feld (Gruppe, in der man nicht mehr ist) bleibt es beim Fang.
+        case 'chat' when _amRechner && _entwurfFokus.context != null:
+          _entwurfFokus.requestFocus();
         default:
           _tastenFokus.requestFocus();
       }

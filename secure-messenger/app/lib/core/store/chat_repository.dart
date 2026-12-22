@@ -244,6 +244,24 @@ class ChatRepository {
     return zeilen.map(_zuNachricht).toList().reversed.toList();
   }
 
+  /// Einzelne Nachrichten, egal wie weit zurueck: die mit einer Kennung aus
+  /// [ids] und dazu alle angehefteten, aelteste zuerst.
+  List<Message> einzelne(String chatId, Set<String> ids) {
+    // In Portionen: SQLite nimmt nicht beliebig viele Platzhalter.
+    final alle = ids.toList();
+    final zeilen = <int, Message>{};
+    for (var i = 0; i == 0 || i < alle.length; i += 500) {
+      final teil = alle.sublist(i, i + 500 > alle.length ? alle.length : i + 500);
+      for (final r in db.raw.select(
+          'SELECT * FROM messages WHERE chat_id = ? AND (angeheftet > 0 '
+          'OR id IN (${List.filled(teil.length, '?').join(',')}))',
+          [chatId, ...teil])) {
+        zeilen[r['seq'] as int] = _zuNachricht(r);
+      }
+    }
+    return [for (final seq in zeilen.keys.toList()..sort()) zeilen[seq]!];
+  }
+
   /// Ist [messageId] in [chatId] schon an einen ANDEREN Absender vergeben?
   ///
   /// Die Kennung vergibt der Absender selbst; eindeutig ist sie nur zusammen
@@ -885,6 +903,33 @@ class ChatRepository {
       if (store != null) SignalStoreRepository.schreibeDelta(raw, store);
     });
     store?.markClean();
+    return ging;
+  }
+
+  /// Aendert den Text einer GEPLANTEN eigenen Nachricht, deren Zeit noch nicht
+  /// da ist. Sie liegt nur hier: es gibt niemanden, dem eine Bearbeitung zu
+  /// melden waere, und keinen Vermerk "bearbeitet".
+  ///
+  /// [bearbeite] lehnt sie ab, weil ihr Zeitpunkt in der Zukunft liegt.
+  bool aendereGeplante(
+      String chatId, String senderId, String id, String text, DateTime jetzt) {
+    var ging = false;
+    db.transaction((raw) {
+      raw.execute(
+          'UPDATE messages SET body = ? '
+          'WHERE chat_id = ? AND sender_id = ? AND id = ? AND kind = ? '
+          '  AND widerrufen = 0 AND status = ? AND faellig > ?',
+          [
+            text,
+            chatId,
+            senderId,
+            id,
+            MessageKind.text.index,
+            MessageStatus.sending.index,
+            jetzt.toUtc().millisecondsSinceEpoch,
+          ]);
+      ging = raw.updatedRows > 0;
+    });
     return ging;
   }
 

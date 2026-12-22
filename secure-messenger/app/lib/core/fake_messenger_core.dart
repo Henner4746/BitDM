@@ -855,6 +855,22 @@ class FakeMessengerCore implements MessengerCore {
       ]..sort((a, b) => b.sternAm!.compareTo(a.sternAm!));
 
   @override
+  Future<List<Message>> getEinzelne(String contactId, Set<String> ids) async => [
+        for (final m in _msgs[contactId] ?? const <Message>[])
+          if (ids.contains(m.id) || m.angeheftetAm != null) m,
+      ];
+
+  @override
+  Future<bool> sendeErneut(String contactId, String messageId) async {
+    final liste = _msgs[contactId] ?? const <Message>[];
+    final i = liste.indexWhere((m) => m.id == messageId && m.isMine);
+    if (i < 0 || liste[i].status != MessageStatus.failed) return false;
+    liste[i] = liste[i].copyWith(status: MessageStatus.sent);
+    _verlaufCtl.add(contactId);
+    return true;
+  }
+
+  @override
   Future<void> loescheFuerMich(String contactId, String messageId) async {
     _stelle(contactId, messageId);
     _msgs[contactId]!.removeWhere((m) => m.id == messageId);

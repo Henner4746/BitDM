@@ -1,18 +1,19 @@
 // n_dialoge_fenster_test.dart — Fenster breiter und schmaler ziehen, und
 // Meldungen am unteren Rand (Funde t13-12, t13-13 der Nacht 2026-12-22).
 
+import 'package:bitdm/oberflaeche/verlaufsliste.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/n_dialoge_hilfe.dart';
 
 void main() {
-  /// Der Bildlauf der offenen Unterhaltung: die Liste ueber der Schreibzeile.
-  ScrollController chatLauf(WidgetTester tester) => tester
-      .widgetList<ListView>(find.byType(ListView))
-      .map((l) => l.controller)
-      .whereType<ScrollController>()
-      .first;
+  /// Der Bildlauf der offenen Unterhaltung. 0 ist das Ende (verlaufsliste.dart).
+  ScrollPosition chatLauf(WidgetTester tester) => tester
+      .state<ScrollableState>(find
+          .descendant(of: find.byType(Verlaufsliste), matching: find.byType(Scrollable))
+          .first)
+      .position;
 
   bool feldHatFokus(WidgetTester tester) => tester
       .state<EditableTextState>(
@@ -43,7 +44,7 @@ void main() {
     for (final breite in [860.0, 1280.0, 440.0, 1000.0]) {
       setzeGroesse(tester, Size(breite, 800));
       await warte(tester);
-      expect(chatLauf(tester).offset, closeTo(600, 1),
+      expect(chatLauf(tester).pixels, closeTo(600, 1),
           reason: 'bei $breite px steht die Unterhaltung woanders');
       expect(tester.widget<TextField>(schreibzeile).controller!.text, 'halber Satz');
       expect(feldHatFokus(tester), isTrue, reason: 'bei $breite px ist der Eingabefokus weg');
@@ -53,16 +54,10 @@ void main() {
   aufPlattform('WER UNTEN STAND, STEHT DANACH WIEDER UNTEN', (tester) async {
     await volleUnterhaltung(tester);
     double rest() {
-      final lage = chatLauf(tester).position;
-      return lage.maxScrollExtent - lage.pixels;
+      final lage = chatLauf(tester);
+      return lage.pixels - lage.minScrollExtent;
     }
 
-    // Mehrmals: die Laenge der Liste ist erst am Ende bekannt.
-    for (var i = 0; i < 6 && rest() > 1; i++) {
-      final lauf = chatLauf(tester);
-      lauf.jumpTo(lauf.position.maxScrollExtent);
-      await tester.pump();
-    }
     expect(rest(), lessThan(1));
     for (final breite in [600.0, 1280.0]) {
       setzeGroesse(tester, Size(breite, 800));

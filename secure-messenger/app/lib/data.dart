@@ -157,7 +157,7 @@ const Map<String, Map<String, String>> strings = {
     'chooseChat': 'Choose a chat on the left.',
     'noChats': 'No chats yet. To start one, share your ID with a friend or add theirs.\n\nIf you entered your 12 words here: old messages stay on the other device. Everything new shows up on both.',
     'badAddress': 'That is not a valid BitDM ID. Check for typos: the ID carries a checksum.',
-    'tooLong': 'That message is too long. BitDM carries up to 4096 characters at a time. Split it into two.',
+    'tooLong': 'That message is too long. Split it into two.',
     'safetyNumber': 'Safety number',
     'verifyNoSession': 'Available once you have exchanged a message. The number is derived from both keys.',
 
@@ -763,7 +763,7 @@ const Map<String, Map<String, String>> strings = {
     'chooseChat': 'Wähle links einen Chat.',
     'noChats': 'Noch keine Chats. Teile deine ID, damit dich jemand hinzufügen kann.\n\nHast du hier deine 12 Wörter eingegeben? Dann bleiben alte Nachrichten auf dem anderen Gerät. Alles Neue erscheint auf beiden.',
     'badAddress': 'Das ist keine gültige BitDM-ID. Prüfe sie auf Tippfehler.',
-    'tooLong': 'Diese Nachricht ist zu lang. BitDM trägt bis zu 4096 Zeichen auf einmal. Teile sie in zwei.',
+    'tooLong': 'Diese Nachricht ist zu lang. Teile sie in zwei.',
     'safetyNumber': 'Prüfnummer',
     'verifyNoSession': 'Verfügbar, sobald ihr eine Nachricht ausgetauscht habt. Die Nummer entsteht aus den Schlüsseln von euch beiden.',
 

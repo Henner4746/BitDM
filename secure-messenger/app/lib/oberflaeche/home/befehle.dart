@@ -54,6 +54,7 @@ extension _Befehle on _HomeState {
               draftCtl.text = '${text.substring(0, at)}$e ';
               draftCtl.selection = TextSelection.collapsed(offset: draftCtl.text.length);
               setState(() {});
+              _fokusInsFeld();
             },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
@@ -95,6 +96,7 @@ extension _Befehle on _HomeState {
               draftCtl.text = '/$b ';
               draftCtl.selection = TextSelection.collapsed(offset: draftCtl.text.length);
               setState(() {});
+              _fokusInsFeld();
             },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
@@ -120,6 +122,7 @@ extension _Befehle on _HomeState {
         text: '/', selection: TextSelection.collapsed(offset: 1));
     _warBefehl = true;
     setState(() {});
+    _fokusInsFeld();
   }
 
   /// Fuehrt einen Befehl aus. false = kein bekannter Befehl, der Text geht
@@ -198,7 +201,10 @@ extension _Befehle on _HomeState {
         // Der Rest NACH dem Befehlswort, nicht nach einer festen Stelle: bei
         // "/ shrug hi" schnitt `substring(1 + 5)` mitten ins Wort ("g hi").
         final rest = eingabe.substring(1).trimLeft().substring(befehl.length).trim();
-        await st.senden(cid, rest.isEmpty ? r'¯\_(ツ)_/¯' : '$rest ' r'¯\_(ツ)_/¯');
+        // Zu lang fuer eine Nachricht: der Text bleibt im Feld, wie sonst auch.
+        if (!await st.senden(cid, rest.isEmpty ? r'¯\_(ツ)_/¯' : '$rest ' r'¯\_(ツ)_/¯')) {
+          throw const SendenAbgelehnt();
+        }
         return true;
     }
     return false;

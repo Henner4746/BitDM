@@ -24,13 +24,7 @@ extension _Navigation on _HomeState {
     // Die Richtung mitfuehren, damit ein Tippen auf die Leiste genauso
     // aussieht wie ein Wischen dorthin. Sonst kaeme der Bildschirm beim Tippen
     // immer von rechts, auch wenn man nach links gegangen ist.
-    // BEIM VERLASSEN DER UNTERHALTUNG DAS GEDAECHTNIS LOESCHEN.
-    //
-    // Sonst gilt das erneute Oeffnen DERSELBEN Unterhaltung nicht als Wechsel,
-    // und sie geht dort auf, wo man sie verlassen hat — beim Testen war das
-    // ganz oben, bei der aeltesten Nachricht.
-    if (screen == 'chat' && s != 'chat') _scrollChat = null;
-    // Und "Kontakt hinzufuegen" nimmt seine Auskunft mit.
+    // "Kontakt hinzufuegen" nimmt seine Auskunft mit.
     if (screen == 'add' && s != 'add') {
       reqErgebnis = null;
       st.vergissAdressFehler();

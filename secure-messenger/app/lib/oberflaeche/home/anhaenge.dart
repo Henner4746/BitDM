@@ -49,7 +49,7 @@ extension _Anhaenge on _HomeState {
     final a = await Sprache.stoppe();
     if (a == null) return; // zu kurz — nichts aufgenommen
     // AUCH EINE SPRACHNACHRICHT IST "SELBST GESCHRIEBEN" — siehe
-    // [_haltUnten]. Ohne das galt sie als fremde, und weil ihre Blase hoeher
+    // [Verlaufsliste.eigene]. Ohne das galt sie als fremde, und weil ihre Blase hoeher
     // ist als der Spielraum von 140 Punkten, blieb die Liste stehen: die
     // eigene Sprachnachricht war abgeschickt und unsichtbar (Emulatorlauf
     // 25.09.2026). Dasselbe fuer Umfrage und Anhang.

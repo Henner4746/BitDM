@@ -6,6 +6,7 @@
 // (part) in home/*.dart.
 
 import 'dart:async';
+import 'dart:convert' show utf8;
 import 'dart:io' show File, Platform, Process;
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart'
@@ -31,6 +32,7 @@ import '../core/lock/vault_store.dart';
 import '../core/browser/browser_zugang.dart';
 import '../core/sprache.dart';
 import '../core/suchwort.dart';
+import '../core/links.dart';
 import '../core/teilen.dart';
 import '../core/benachrichtigungen.dart';
 import '../bewegung.dart';
@@ -83,6 +85,7 @@ import 'lesbar.dart';
 import 'listenzeit.dart';
 import 'meldetexte.dart';
 import 'stick_meldung.dart';
+import 'verlaufsliste.dart';
 
 part 'home/bedienbar.dart';
 part 'home/rahmen.dart';
@@ -103,6 +106,8 @@ part 'home/gruppen.dart';
 part 'home/gruppen_hinweise.dart';
 part 'home/unterhaltung.dart';
 part 'home/nachricht.dart';
+part 'home/verlauf_teile.dart';
+part 'home/links_oeffnen.dart';
 part 'home/befehle.dart';
 part 'home/zahlung.dart';
 part 'home/melden.dart';
@@ -199,8 +204,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// zwischen einer und zwei Spalten gezogen wird ([_unterhaltungsFlaeche]).
   final _chatSchluessel = GlobalKey(debugLabel: 'Unterhaltung');
 
-  /// Ob beim letzten Bauen zwei Spalten galten; null vor dem ersten Mal.
-  bool? _warenZweiSpalten;
 
   /// Die Reiterleiste und ihre gemessene Hoehe, fuer [_meldungsRand].
   final _navSchluessel = GlobalKey(debugLabel: 'Reiterleiste');
@@ -280,11 +283,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   bool? _qrAbgleich;
 
   // ── Felder von home/unterhaltung.dart
-
-  /// Die Bildlaufsteuerung der offenen Unterhaltung.
-  final _chatScroll = ScrollController();
-
-  int _scrollAnzahl = 0;
 
   /// Ob die Schreibzeile beim letzten Tastendruck mit "/" begann.
   bool _warBefehl = false;
@@ -375,13 +373,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// der Kontakt und nicht dieses Ergebnis (kontakt_neu.dart, _anfrageKarte).
   ({Hinzugefuegt art, String? id})? reqErgebnis;
 
-  /// Woran [_haltUnten] erkennt, dass sich etwas geaendert hat. Ohne dieses
-  /// Gedaechtnis wuerde bei JEDEM Neubauen gescrollt — und neu gebaut wird
-  /// auch beim Tippen, beim Eintreffen eines Lesehakens, beim Wechsel der
-  /// Verbindungsanzeige.
-  String? _scrollChat;
-
-  /// Ob der Nutzer gerade selbst etwas abgeschickt hat.
+  /// Ob der Nutzer gerade selbst etwas abgeschickt hat. Dann folgt die Liste
+  /// auch von weit oben ([Verlaufsliste.eigene]).
   ///
   /// GEMESSEN, NICHT ERSCHLOSSEN. Erst stand hier "ist die letzte Nachricht
   /// von mir" — das faellt um, sobald das Gegenueber schnell antwortet: dann
@@ -470,6 +463,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   final _phraseFokus = FocusNode();
 
   final _addFokus = FocusNode();
+
+  /// Der Fokus der Schreibzeile (home/unterhaltung.dart).
+  ///
+  /// EIN EIGENER KNOTEN, damit wir ihn zurueckholen koennen: bis 22.12.2026
+  /// gehoerte er dem Feld selbst, und nach jedem Senden, nach einem Befehl und
+  /// nach einer Fehlermeldung war er weg. Der naechste Satz ging ins Leere,
+  /// ein "?" oeffnete die Tastenhilfe.
+  final _entwurfFokus = FocusNode();
+
+  /// Ob gerade eine Nachricht angenommen wird. Der Text bleibt solange im
+  /// Feld stehen, und ein zweites Eingabe wuerde ihn noch einmal schicken.
+  bool _sendetGerade = false;
 
   /// Seit wann aufgenommen wird, oder null.
   DateTime? _aufnahmeSeit;
@@ -793,7 +798,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     if (st.frageOhneBereinigung == _frageMetadaten) st.frageOhneBereinigung = null;
     _teilen.removeListener(_teilenGeaendert);
     _teilen.dispose();
-    _chatScroll.dispose();
     _fernAnzeigeTakt?.cancel();
     draftCtl.dispose();
     suchCtl.dispose();
@@ -808,6 +812,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _pwFokus.dispose();
     _pwFokus2.dispose();
     _suchFokus.dispose();
+    _entwurfFokus.dispose();
     _tastenFokus.dispose();
     super.dispose();
   }
@@ -874,7 +879,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // und Wiederherstellen enden an vielen Stellen, gebaut wird nach jeder.
     _planeEinladung();
     _planeSprung();
-    _haltBeimSpaltenwechsel();
     _missNavigation();
 
     final thema = Theme.of(context);

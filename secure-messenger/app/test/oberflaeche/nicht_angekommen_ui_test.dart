@@ -1,5 +1,5 @@
 // nicht_angekommen_ui_test.dart — "Nicht angekommen" an der eigenen Nachricht
-// und "Noch einmal senden" darunter.
+// und "Erneut senden" darunter.
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';

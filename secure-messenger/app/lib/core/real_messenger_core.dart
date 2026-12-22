@@ -4401,6 +4401,12 @@ class RealMessengerCore implements MessengerCore {
       throw const BearbeitungNichtMoeglichException('leerer Text');
     }
     final jetzt = DateTime.now().toUtc();
+    // GEPLANT UND NOCH NICHT DRAUSSEN: nur hier aendern. Hinaus geht sie dann
+    // gleich mit dem neuen Text.
+    if (_chats!.aendereGeplante(contactId, myId, messageId, neuerText, jetzt)) {
+      _verlaufWechsel.add(contactId);
+      return _chats!.nachricht(contactId, myId, messageId)!;
+    }
     // DIESELBE ABFRAGE WIE BEIM EMPFAENGER. Was hier durchgeht, geht dort
     // durch — solange beide Uhren dieselbe sind, und das ist hier die eigene
     // auf beiden Seiten der Rechnung.
@@ -4621,6 +4627,40 @@ class RealMessengerCore implements MessengerCore {
   Future<List<Message>> sterne() async {
     if (_chats == null) throw const NotInitializedException();
     return _chats!.sterne();
+  }
+
+  @override
+  Future<List<Message>> getEinzelne(String contactId, Set<String> ids) async {
+    _fordereChat(contactId);
+    return _chats!.einzelne(contactId, ids);
+  }
+
+  @override
+  Future<bool> sendeErneut(String contactId, String messageId) async {
+    _fordereChat(contactId);
+    final chats = _chats!;
+    final m = chats.nachricht(contactId, myId, messageId);
+    if (m == null || m.status != MessageStatus.failed || m.widerrufen) return false;
+    try {
+      // Nur nachsehen, ob es geht. Gebaut wird sie im Nachversand noch einmal.
+      nachversand(m, _fristFuer(contactId),
+          rezept: m.kind == MessageKind.anhang
+              ? chats.rezeptText(contactId, myId, messageId)
+              : null);
+    } on StateError {
+      return false;
+    }
+    // ZURUECK AUF "UNTERWEGS", MEHR NICHT. Damit steht sie wieder in der Liste
+    // des Nachversands — und bleibt dort auch ueber einen Neustart, wenn
+    // gerade keine Verbindung da ist.
+    chats.setzeStatus(contactId, myId, messageId, MessageStatus.sending);
+    _meldeStatus(MessageStatusUpdate(
+        messageId: messageId,
+        chatId: contactId,
+        status: MessageStatus.sending,
+        at: DateTime.now().toUtc()));
+    _stosseNachversandAn();
+    return true;
   }
 
   @override

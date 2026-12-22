@@ -63,7 +63,7 @@ const Map<String, Map<String, String>> texteRelay = {
     'relay.jetzt': 'Jetzt versuchen',
 
     'relay.nichtDa': 'Nicht angekommen',
-    'relay.nochmal': 'Noch einmal senden',
+    'relay.nochmal': 'Erneut senden',
     'relay.anhangFehlt':
         'Die Datei liegt nicht mehr in BitDM. Wähl sie noch einmal aus und schick sie neu.',
 

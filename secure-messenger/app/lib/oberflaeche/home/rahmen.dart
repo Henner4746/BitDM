@@ -41,6 +41,15 @@ bool get _imFenster =>
     defaultTargetPlatform == TargetPlatform.linux ||
     defaultTargetPlatform == TargetPlatform.macOS;
 
+/// Ob hier eine richtige Tastatur zu erwarten ist: am Rechner, auch in dessen
+/// Browser — nicht im Browser eines Handys. Dort schickt die Eingabetaste ab,
+/// und das Schreibfeld darf den Fokus von selbst nehmen, ohne dass eine
+/// Bildschirmtastatur aufspringt.
+bool get _amRechner =>
+    _imFenster &&
+    defaultTargetPlatform != TargetPlatform.android &&
+    defaultTargetPlatform != TargetPlatform.iOS;
+
 /// Breite der Spalte in einem Fenster.
 ///
 /// 460 war die Telefonbreite und im Fenster zu schmal: die Abfolgen —
@@ -298,42 +307,15 @@ extension _Rahmen on _HomeState {
   ///
   /// OHNE DEN SCHLUESSEL FING SIE VON VORN AN: beim Ziehen ueber 900 Pixel
   /// wechselt das ganze Geruest, Flutter warf die Unterhaltung weg und baute
-  /// sie neu. Danach stand man bei der aeltesten Nachricht, und der Fokus war
-  /// aus dem Eingabefeld. Mit ihm zieht sie samt Bildlauf und Fokus um.
+  /// sie neu. Danach stand man woanders im Verlauf, und der Fokus war aus dem
+  /// Eingabefeld. Mit ihm zieht sie samt Bildlauf und Fokus um; wer unten
+  /// stand, bleibt unten (verlaufsliste.dart misst von unten).
   ///
   /// NUR HIER und nicht an der Chatliste: die liegt am Telefon in einem
   /// AnimatedSwitcher, der sie beim schnellen Hin und Her zweimal zugleich
   /// zeigt, und zwei Teile mit demselben Schluessel gibt es nicht.
   Widget _unterhaltungsFlaeche() =>
       KeyedSubtree(key: _chatSchluessel, child: chatScreen());
-
-  /// Wer unten stand, steht nach dem Spaltenwechsel wieder unten.
-  ///
-  /// Der Bildlauf behaelt seine Pixel, die Zeilen brechen in der anderen Breite
-  /// aber anders um. Wer weiter oben liest, bleibt, wo er ist.
-  void _haltBeimSpaltenwechsel() {
-    final jetzt = _zweiSpalten;
-    final vorher = _warenZweiSpalten;
-    _warenZweiSpalten = jetzt;
-    if (vorher == null || vorher == jetzt || !_chatScroll.hasClients) return;
-    final lage = _chatScroll.position;
-    // Derselbe Spielraum wie in [_haltUnten].
-    if (!lage.hasContentDimensions || lage.maxScrollExtent - lage.pixels > 140) return;
-    _springAnsEnde();
-  }
-
-  /// Ans Ende der Unterhaltung, notfalls in mehreren Schritten: die Liste baut
-  /// nur, was man sieht, und SCHAETZT ihre Laenge. Erst am vermeintlichen Ende
-  /// zeigt sich, wie weit es noch ist.
-  void _springAnsEnde([int versuche = 5]) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_chatScroll.hasClients) return;
-      final lage = _chatScroll.position;
-      if (lage.maxScrollExtent - lage.pixels < 1) return;
-      lage.jumpTo(lage.maxScrollExtent);
-      if (versuche > 1) _springAnsEnde(versuche - 1);
-    });
-  }
 
   // ── Meldungen am unteren Rand ───────────────────────────────────────────
 

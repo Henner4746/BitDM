@@ -282,6 +282,19 @@ abstract class MessengerCore {
   /// Alle markierten Nachrichten, zuletzt markierte zuerst.
   Future<List<Message>> sterne();
 
+  /// Einzelne Nachrichten von [contactId], egal wie alt: die mit einer Kennung
+  /// aus [ids] und dazu alle angehefteten. Fuer Zitate und die Leiste
+  /// "Angeheftet", deren Nachricht vor dem geladenen Teil steht.
+  Future<List<Message>> getEinzelne(String contactId, Set<String> ids);
+
+  /// Schickt eine eigene, gescheiterte Nachricht noch einmal los — dieselbe,
+  /// mit derselben Kennung und derselben Stelle im Verlauf. Kam sie doch schon
+  /// an, erkennt die Gegenseite sie daran wieder.
+  ///
+  /// false: daran ist nichts mehr zu wiederholen (nicht gescheitert, oder ein
+  /// Anhang, zu dem hier nichts mehr liegt).
+  Future<bool> sendeErneut(String contactId, String messageId);
+
   /// Meldet die Unterhaltung (Kontaktadresse), deren Verlauf sich geaendert
   /// hat, OHNE dass eine neue Nachricht dazukam: bearbeitet, widerrufen,
   /// Reaktion gesetzt. Die Oberflaeche laedt diese Unterhaltung dann neu.
