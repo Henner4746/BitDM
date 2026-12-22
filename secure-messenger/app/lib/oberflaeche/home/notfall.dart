@@ -304,14 +304,16 @@ extension _Notfall on _HomeState {
   /// findet [panic] schon geschlossen und tut nichts.
   Future<void> doWipe() async {
     if (!panic) return;
-    setState(() { panic = false; _loeschenGescheitert = false; screen = 'creating'; });
+    // Bis 22.12.2026 stand waehrenddessen "Identität wird angelegt" da.
+    setState(() { panic = false; _loeschenGescheitert = false; _loescht = true; screen = 'creating'; });
     try {
       await st.allesLoeschen(abmelden: true);
     } on Object {
       if (!mounted) return;
-      setState(() { panic = true; _loeschenGescheitert = true; screen = 'set'; });
+      setState(() { panic = true; _loeschenGescheitert = true; _loescht = false; screen = 'set'; });
       return;
     }
+    _loescht = false;
     if (!mounted) return;
     _zeigeGeloescht();
   }

@@ -113,6 +113,8 @@ void main() {
 
   Future<void> weiseAus(WidgetTester tester) async {
     await bis(tester, () => find.text('Confirm it is you').evaluate().isNotEmpty);
+    // Das Blatt faehrt noch herein; sonst trifft der Tipp daneben.
+    await warte(tester);
     await tester.enterText(find.byType(TextField).last, _altes);
     await tester.tap(find.text('Unlock'));
   }

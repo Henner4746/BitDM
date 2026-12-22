@@ -646,7 +646,7 @@ extension _Identitaet on _HomeState {
             ),
             const SizedBox(height: 16),
           ],
-          Text(t('creating').toUpperCase(),
+          Text(t(_loescht ? 'n_notfall.loescht' : 'creating').toUpperCase(),
               style: mono(size: 12, color: p.dim, spacing: 1.8)),
         ]),
       );

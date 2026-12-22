@@ -228,7 +228,7 @@ const Map<String, Map<String, String>> strings = {
     'beitrittZuruecksetzenFrage': 'All other devices of this identity are signed out and receive nothing from now on. Do this if your phone is gone. Anyone who knows your 12 words can do the same. If the phone was unlocked or the words are not safe, create a new identity afterwards.',
     'abgemeldetHinweis': 'This device was signed out{von}. Your chats stay here, encrypted; your 12 words bring them back. Another device then has to confirm it.',
     'abgemeldetVon': ' by {name}',
-    'connBeitritt': 'Device not confirmed',
+    'connBeitritt': 'Not confirmed',
     'shareFailed': 'No app to share with was found.',
     'addTitle': 'Add contact', 'idLabel': 'BitDM ID', 'paste': 'Paste', 'scan': 'Scan QR', 'sendReq': 'Send request',
     // reqSentNote und reqWaitsNote versprechen den Knopf 'openChat', der auf
@@ -825,7 +825,7 @@ const Map<String, Map<String, String>> strings = {
     'beitrittZuruecksetzenFrage': 'Alle anderen Geräte dieser Identität werden abgemeldet und bekommen ab sofort nichts mehr. Nimm das, wenn dein Telefon weg ist. Wer deine 12 Wörter kennt, kann dasselbe tun. War das Telefon entsperrt oder sind die Wörter nicht sicher, leg danach eine neue Identität an.',
     'abgemeldetHinweis': 'Dieses Gerät wurde abgemeldet{von}. Deine Unterhaltungen liegen verschlüsselt hier; mit deinen 12 Wörtern holst du sie zurück. Ein anderes Gerät muss das dann bestätigen.',
     'abgemeldetVon': ' von {name}',
-    'connBeitritt': 'Gerät nicht bestätigt',
+    'connBeitritt': 'Nicht bestätigt',
     'shareFailed': 'Es wurde keine App zum Teilen gefunden.',
     'addTitle': 'Kontakt hinzufügen', 'idLabel': 'BitDM-ID', 'paste': 'Einfügen', 'scan': 'QR scannen', 'sendReq': 'Anfrage senden',
     'pending': 'Ausstehend', 'reqSentNote': 'Anfrage gesendet. Sobald die Gegenseite annimmt, kannst du den Chat hier öffnen.',

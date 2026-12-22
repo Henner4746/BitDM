@@ -293,6 +293,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// dafuer wieder aufgeht ([doWipe]).
   bool _loeschenGescheitert = false;
 
+  /// Gerade wird alles geloescht ([doWipe]).
+  bool _loescht = false;
+
   /// Zeichnet den Balken nach, solange eine Fernloeschung laeuft — einmal je
   /// Minute, in der letzten Minute jede Sekunde. Ohne Wecker stand "10 Min."
   /// bis zur Loeschung da.
