@@ -24,20 +24,21 @@
 <html lang="en" data-lang="en">
 <head>
 <meta charset="utf-8">
-<!-- Sprachblitz verhindern: Begruendung im gleichen Block der Startseite. -->
+<!-- Sprache wie auf der Startseite: eine selbst gewaehlte gilt, sonst zaehlt der
+     Browser (Deutsch oder Englisch). Vor dem Zeichnen, damit nichts aufblitzt. -->
 <script>
 (function () {
   try {
     var l = localStorage.getItem('bitdm-lang');
   } catch (e) {}
-  if (l !== 'de' && l !== 'en') l = 'en';
+  if (l !== 'de' && l !== 'en') l = /^de/i.test(navigator.language || '') ? 'de' : 'en';
   var r = document.documentElement;
   r.setAttribute('data-lang', l);
   r.setAttribute('lang', l);
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>BitDM vs. WhatsApp, Signal, Threema, Session, SimpleX: messenger comparison</title>
+<title data-de="BitDM im Vergleich mit WhatsApp, Signal, Threema, Session und SimpleX" data-en="BitDM vs. WhatsApp, Signal, Threema, Session, SimpleX: messenger comparison">BitDM vs. WhatsApp, Signal, Threema, Session, SimpleX: messenger comparison</title>
 <meta name="description" content="See how BitDM differs from WhatsApp, Signal, Threema, Session and SimpleX: phone number, source code, price, offline use over Bluetooth, own server.">
 <link rel="canonical" href="https://bitdm.net/vs.html">
 <meta name="theme-color" content="#0b0c12">
@@ -377,21 +378,21 @@ footer a{color:var(--muted)}
 (function(){
   'use strict';
   var root = document.documentElement;
-  function setLang(l){
+  var titel = document.querySelector('title');
+  function setLang(l, merken){
     root.setAttribute('data-lang', l);
     root.setAttribute('lang', l);
+    document.title = titel.getAttribute('data-' + l);
     document.querySelectorAll('[data-set-lang]').forEach(function(b){
       b.setAttribute('aria-pressed', String(b.dataset.setLang === l));
     });
-    try{ localStorage.setItem('bitdm-lang', l); }catch(e){}
+    // Gemerkt wird nur, was jemand selbst umschaltet (privacy.html sagt das zu).
+    if(merken){ try{ localStorage.setItem('bitdm-lang', l); }catch(e){} }
   }
   document.querySelectorAll('[data-set-lang]').forEach(function(b){
-    b.addEventListener('click', function(){ setLang(b.dataset.setLang); });
+    b.addEventListener('click', function(){ setLang(b.dataset.setLang, true); });
   });
-  var saved = null;
-  try{ saved = localStorage.getItem('bitdm-lang'); }catch(e){}
-  // Englisch ist der Standard, auch fuer deutsche Browser — wie auf der Startseite.
-  setLang(saved === 'de' || saved === 'en' ? saved : 'en');
+  setLang(root.getAttribute('data-lang') === 'de' ? 'de' : 'en', false);
 })();
 </script>
 </body>

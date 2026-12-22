@@ -27,13 +27,12 @@
 -->
 <!-- DER SPRACHBLITZ, und warum dieses Stueck Skript ganz oben steht.
      setLang() liegt am Dateiende. Bei kaltem Zwischenspeicher oder auf einem
-     langsamen Gerät zeichnet der Browser die deutsche Fassung fertig, BEVOR
-     der Umschalter laeuft — wer Englisch eingestellt hat, sieht die Seite
-     einmal auf Deutsch aufblitzen. Das war die lauteste Bewegung der ganzen
-     Seite, und entworfen hat sie niemand.
+     langsamen Gerät zeichnet der Browser die englische Fassung fertig, BEVOR
+     der Umschalter laeuft — wer Deutsch liest, saehe die Seite einmal auf
+     Englisch aufblitzen.
      Hier wird nur das Attribut gesetzt, bevor irgendetwas gezeichnet ist. Der
-     Rest bleibt unten. Ohne JavaScript ändert sich nichts: Deutsch steht im
-     html-Tag und bleibt stehen. -->
+     Rest bleibt unten. Ohne JavaScript bleibt Englisch stehen, wie es im
+     html-Tag steht. Dieselbe Regel steht im Kopf jeder anderen Seite. -->
 <script>
 (function () {
   try {
@@ -2400,7 +2399,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
   'use strict';
 
   /* ── Sprache ───────────────────────────────────────────────────────────
-     Ohne JavaScript bleibt Deutsch stehen; hier wird nur umgeschaltet. */
+     Ohne JavaScript bleibt Englisch stehen; hier wird nur umgeschaltet. */
   var root = document.documentElement;
   function setLang(l, merken){
     root.setAttribute('data-lang', l);
