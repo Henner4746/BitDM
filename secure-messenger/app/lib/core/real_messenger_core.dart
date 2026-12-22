@@ -838,6 +838,15 @@ class RealMessengerCore implements MessengerCore {
   @override
   bool isValidAddress(String address) => BitdmAddress.isValid(address);
 
+  /// Ob die Datenbank auf DIESEM Geraet zu [entropie] gehoert — die Probe vor
+  /// dem Oeffnen mit den zwoelf Woertern (VaultSecretStore.oeffneMitEntropie).
+  /// Oeffnet und schliesst nur, aendert nichts.
+  Future<bool> oeffnetDatenbank(Uint8List entropie) async {
+    final keys = await KeyDerivation.fromMnemonic(Bip39.entropyToMnemonic(entropie));
+    await sqliteVorbereiten();
+    return EncryptedDatabase.schluesselPasst(databasePath, keys.databaseKey);
+  }
+
   /// Datenbank oeffnen, Speicher aufbauen, Prekeys sicherstellen.
   Future<void> _oeffne(Uint8List entropie) async {
     final keys = await KeyDerivation.fromMnemonic(Bip39.entropyToMnemonic(entropie));
