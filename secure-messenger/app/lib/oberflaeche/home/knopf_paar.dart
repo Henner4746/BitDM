@@ -62,6 +62,32 @@ extension _KnopfPaar on _HomeState {
       );
 }
 
+/// Rollt [child] ins Bild, sobald es erscheint. Fuer eine Meldung, die in einem
+/// rollenden Text aufgeht und bei grosser Schrift sonst niemand saehe.
+class _RolltInsBild extends StatefulWidget {
+  const _RolltInsBild({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_RolltInsBild> createState() => _RolltInsBildState();
+}
+
+class _RolltInsBildState extends State<_RolltInsBild> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(context,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// Merkt sich, wie weit etwas gerollt war, und faengt dort wieder an.
 ///
 /// Fuer die Einstellungen: "Verbindung pruefen" steht weit unten, und nach dem

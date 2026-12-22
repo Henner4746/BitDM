@@ -405,7 +405,9 @@ extension _Identitaet on _HomeState {
                   ],
                   if (_anlegenGescheitert) ...[
                     const SizedBox(height: 12),
-                    _hinweisKasten(t('createFailed')),
+                    // Der Knopf steht fest unten, die Meldung im Text darueber:
+                    // ungerollt saehe es aus, als haette er nichts getan.
+                    _RolltInsBild(child: _hinweisKasten(t('createFailed'))),
                   ],
                   const SizedBox(height: 20),
                   if (!fest) ...[erstellen, const SizedBox(height: 8)],
