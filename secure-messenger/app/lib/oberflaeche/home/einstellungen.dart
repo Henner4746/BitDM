@@ -10,7 +10,21 @@ extension _Einstellungen on _HomeState {
     final zeit = await showTimePicker(
         context: context,
         initialTime: TimeOfDay(hour: jetzt ~/ 60, minute: jetzt % 60),
-        helpText: anfang ? t('quietFrom') : t('quietTo'));
+        helpText: anfang ? t('quietFrom') : t('quietTo'),
+        // DIE WOERTER SELBST MITGEBEN: Flutters eigene gibt es hier nur auf
+        // Englisch, und die deutsche App fragte nach "AM" oder "PM".
+        cancelText: t('cancel'),
+        confirmText: t('n_meldungen.uhrFertig'),
+        hourLabelText: t('n_meldungen.uhrStunde'),
+        minuteLabelText: t('n_meldungen.uhrMinute'),
+        errorInvalidText: t('n_meldungen.uhrFehler'),
+        builder: (ctx, uhr) {
+          final mq = MediaQuery.of(ctx);
+          return MediaQuery(
+              data: mq.copyWith(
+                  alwaysUse24HourFormat: lang == 'de' || mq.alwaysUse24HourFormat),
+              child: uhr!);
+        });
     if (zeit == null) return;
     final m = zeit.hour * 60 + zeit.minute;
     await st.setzeEinstellungen(anfang
