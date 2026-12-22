@@ -14,7 +14,6 @@
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/crypto/bip39.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
-import 'package:bitdm/core/id_finden.dart';
 import 'package:bitdm/core/messenger_core.dart' show AppPreferences, Contact;
 import 'package:bitdm/core/qr_bild.dart';
 import 'package:bitdm/core/wallet/wallet_ablage.dart';

@@ -33,7 +33,7 @@ void main() {
   test('die Hilfe sagt, was ab Werk gilt', () {
     expect(KeyVault.empfangsTaktAbWerk, 15);
     final de = texteHilfe['de']!['hilfe.hintergrund.antwort']!;
-    expect(de, contains('von selbst alle 15 Minuten'));
+    expect(de, contains('alle 15 Minuten nach neuen Nachrichten'));
     expect(de, isNot(contains('nur, wenn du die App öffnest')));
     expect(texteHilfe['en']!['hilfe.hintergrund.antwort'],
         isNot(contains('only receives when you open the app')));

@@ -15,6 +15,7 @@ import 'package:bitdm/core/messenger_core.dart' hide ConnectionState;
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/core/sprache.dart';
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/verlaufsliste.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -332,9 +333,14 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await kommt(tester, cid, 'plan$i.pdf', zustand: AnhangZustand.da, inhalt: [1]);
     }
-    final liste = tester.widget<ListView>(find.byType(ListView).first).controller!;
-    expect(liste.position.maxScrollExtent, greaterThan(300), reason: 'nichts zu rollen');
-    liste.jumpTo(0);
+    final verlauf = find.byType(Verlaufsliste);
+    final liste = tester
+        .state<ScrollableState>(
+            find.descendant(of: verlauf, matching: find.byType(Scrollable)).first)
+        .position;
+    expect(liste.maxScrollExtent - liste.minScrollExtent, greaterThan(300),
+        reason: 'nichts zu rollen');
+    liste.jumpTo(liste.maxScrollExtent); // ganz oben, die Liste steht auf dem Kopf
     await warte(tester);
 
     kern.halt = Completer<void>();
@@ -346,7 +352,7 @@ void main() {
     final karte = find.byKey(const ValueKey('versand-karte'));
     expect(karte, findsOneWidget, reason: 'es lud hoch, und niemand sah es');
     expect(tester.getRect(karte).bottom,
-        lessThanOrEqualTo(tester.getRect(find.byType(ListView).first).bottom + 0.5));
+        lessThanOrEqualTo(tester.getRect(verlauf).bottom + 0.5));
 
     kern.halt!.complete();
     await warte(tester, 2400);

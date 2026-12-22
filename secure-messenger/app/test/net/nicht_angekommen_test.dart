@@ -302,8 +302,8 @@ void main() {
           await warteBis(() => nachricht(gid, id).status == MessageStatus.sent),
           isTrue);
       kern.datenbankFuerTest.transaction((raw) => raw.execute(
-          'INSERT INTO gruppen_quittung (chat_id, message_id, mitglied, am) '
-          'VALUES (?,?,?,0)',
+          'INSERT OR REPLACE INTO gruppen_quittung (chat_id, message_id, mitglied, am) '
+          'VALUES (?,?,?,1)',
           [gid, id, bob.adresse]));
       altere(id, 15);
       expect(await kern.sendeNochmal(gid, id), isTrue);
