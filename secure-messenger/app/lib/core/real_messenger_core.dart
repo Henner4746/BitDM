@@ -4222,6 +4222,12 @@ class RealMessengerCore implements MessengerCore {
   }
 
   @override
+  Future<List<Message>> getEinzelne(String contactId, Set<String> ids) async {
+    _fordereChat(contactId);
+    return _chats!.einzelne(contactId, ids);
+  }
+
+  @override
   Future<void> loescheFuerMich(String contactId, String messageId) async {
     _fordereChat(contactId);
     final chats = _chats!;

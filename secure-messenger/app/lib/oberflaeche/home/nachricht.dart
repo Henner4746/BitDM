@@ -355,9 +355,11 @@ extension _Nachricht on _HomeState {
     }
   }
 
-  Widget msgBubble(String cid, Message m, int i) {
+  /// [zeit] steht unter dem Text: nur die Uhrzeit, wenn der Tag schon in der
+  /// Zeile darueber steht (verlauf_teile.dart).
+  Widget msgBubble(String cid, Message m, int i, {String? zeit}) {
     final me = m.isMine;
-    final time = zeitVon(m.timestamp);
+    final time = zeit ?? zeitVon(m.timestamp);
     // Sprachnachrichten gibt es in Fassung 1 noch nicht — der Entwurf zeigte
     // sie, der Kern kennt nur Text. Lieber nichts anzeigen, als etwas
     // vorzutaeuschen — die Darstellung dafuer steht in der Versionsgeschichte
@@ -422,18 +424,30 @@ extension _Nachricht on _HomeState {
                             .copyWith(fontStyle: FontStyle.italic)),
                   ),
                 ),
+              // ANTIPPEN SPRINGT DORTHIN, auch wenn sie laengst nicht mehr
+              // geladen ist.
               if (m.antwortAuf != null && !m.widerrufen)
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-                  decoration: BoxDecoration(
-                      color: p.surf2,
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border(left: BorderSide(color: p.accent, width: 2))),
-                  child: Text(bezug == null ? t('replyGone') : auszug(bezug),
-                      maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: mono(size: 11, color: p.muted, height: 1.4)),
+                Semantics(
+                  button: bezug != null,
+                  child: GestureDetector(
+                    key: ValueKey('zitat-${m.id}'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: bezug == null
+                        ? null
+                        : () => unawaited(st.oeffneChatBeiNachricht(cid, bezug.id)),
+                    child: Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                      decoration: BoxDecoration(
+                          color: p.surf2,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border(left: BorderSide(color: p.accent, width: 2))),
+                      child: Text(bezug == null ? t('replyGone') : auszug(bezug),
+                          maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: mono(size: 11, color: p.muted, height: 1.4)),
+                    ),
+                  ),
                 ),
               if (m.widerrufen)
                 Align(

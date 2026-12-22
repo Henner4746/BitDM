@@ -5,16 +5,12 @@
 // steht in lib/core/gruppen_hinweise.dart.
 part of '../home.dart';
 
-/// So viele Nachrichten holt `getMessages` beim Oeffnen (seine Vorgabe).
-/// Stehen so viele oder mehr da, ist der Verlauf vorn womoeglich gekappt.
-const int _verlaufSeite = 50;
-
 extension _GruppenHinweise on _HomeState {
   /// Die Zeilen von [cid], eingeordnet zwischen die Nachrichten [liste]:
   /// Eintrag i steht vor Nachricht i, der letzte hinter allen.
   List<List<GruppenHinweis>> gruppenHinweiseFuer(String cid, List<Message> liste) =>
       GruppenHinweis.einordnen(liste, st.hinweiseZu(cid),
-          gekappt: liste.length >= _verlaufSeite);
+          gekappt: st.hatAeltere(cid));
 
   /// Wie eine Person in der Zeile heisst: ihr Spitzname, wenn der Nutzer
   /// einen vergeben hat, sonst die Kurzform der Adresse — dieselbe wie an
@@ -52,11 +48,11 @@ extension _GruppenHinweise on _HomeState {
 
   /// Eine graue Zeile mitten im Verlauf, mit der Uhrzeit, zu der dieses
   /// Geraet es erfahren hat.
-  Widget gruppenHinweisZeile(GruppenHinweis h) => Padding(
+  Widget gruppenHinweisZeile(GruppenHinweis h, {String? zeit}) => Padding(
         key: ObjectKey(h),
         padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
         child: Center(
-          child: Text('${gruppenHinweisText(h)} · ${zeitVon(h.zeit)}',
+          child: Text('${gruppenHinweisText(h)} · ${zeit ?? zeitVon(h.zeit)}',
               textAlign: TextAlign.center,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,

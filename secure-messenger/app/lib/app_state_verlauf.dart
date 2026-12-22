@@ -1,0 +1,261 @@
+// app_state_verlauf.dart — was AppState vom Verlauf einer Unterhaltung haelt:
+// wie viel geladen ist, das Nachladen der aelteren, wo die neuen anfangen und
+// wohin gesprungen werden soll.
+//
+// BIS 2.2.0 ZEIGTE JEDER CHAT NUR DIE LETZTEN 50 NACHRICHTEN. Alles davor lag
+// zwar in der Datenbank, war aber nicht zu erreichen, und die App sagte auch
+// nicht, dass da noch mehr ist.
+//
+// GELADEN WIRD IMMER VOM ENDE HER, und beim Nachladen einfach mehr davon
+// (100 statt 50). Stueckweise anzuhaengen spart zwar Lesen, dafuer koennten
+// Stuecke und Speicher auseinanderlaufen, wenn dazwischen etwas verfaellt,
+// bearbeitet oder geloescht wird. So steht hier immer genau das, was gerade
+// in der Datenbank steht.
+//
+// Ein Mixin in eigener Datei und nicht noch mehr in app_state.dart, damit die
+// Regeln an einer Stelle beisammen sind.
+
+import 'package:flutter/foundation.dart';
+
+import 'core/messenger_core.dart';
+
+mixin VerlaufLaden on ChangeNotifier {
+  MessengerCore get core;
+  Map<String, List<Message>> get verlaeufe;
+  bool get gesperrt;
+  Map<String, int> get ungelesen;
+  String? get offeneUnterhaltung;
+
+  /// So viele Nachrichten kommen beim Oeffnen und bei jedem Nachladen dazu.
+  static const int schub = 50;
+
+  /// Mehr holt das Oeffnen nie auf einmal, auch wenn mehr ungelesen ist.
+  static const int _hoechstensBeimOeffnen = 500;
+
+  /// Unterhaltungen, vor deren geladenem Teil noch etwas steht.
+  final Set<String> _aelteresDa = {};
+
+  /// Wo gerade nachgeladen wird — einmal genuegt.
+  final Set<String> _laedtAeltere = {};
+
+  /// Einzelne aeltere Nachrichten, die vor dem geladenen Teil stehen und
+  /// trotzdem gezeigt werden: angeheftete und die, auf die jemand antwortet.
+  final Map<String, List<Message>> _nachgeholt = {};
+
+  /// Ob es in [id] noch aeltere Nachrichten gibt, als gerade geladen sind.
+  bool hatAeltere(String id) => verlaeufe.containsKey(id) && _aelteresDa.contains(id);
+
+  /// So viele holt ein erneutes Lesen: nie weniger, als schon da sind. Sonst
+  /// schrumpfte der Verlauf unter dem Lesenden wieder auf 50, sobald jemand
+  /// eine Reaktion setzt.
+  int geladeneMenge(String id) {
+    final n = verlaeufe[id]?.length ?? 0;
+    return n > schub ? n : schub;
+  }
+
+  /// Wie viele das Oeffnen holt: alles Ungelesene und etwas davor, damit die
+  /// Linie "Neue Nachrichten" im geladenen Teil liegt.
+  int mengeBeimOeffnen(String id) => id == offeneUnterhaltung
+      ? geladeneMenge(id)
+      : ((ungelesen[id] ?? 0) + 20).clamp(schub, _hoechstensBeimOeffnen);
+
+  /// Liest [id] neu in [verlaeufe]: genau die neuesten [menge], oder ohne
+  /// [menge] alles, was schon da war, und [mehr] aeltere davor. Meldet nichts;
+  /// das tut, wer es ruft.
+  Future<void> holeVerlauf(String id, {int? menge, int mehr = 0}) async {
+    final gewuenscht = menge ?? geladeneMenge(id) + mehr;
+    final bekannt = {
+      if (menge == null)
+        for (final m in verlaeufe[id] ?? const <Message>[]) m.id,
+    };
+    var neue = 0;
+    for (var versuch = 0; versuch < 8; versuch++) {
+      final vorher = verlaeufe[id];
+      final wieViele = gewuenscht + neue;
+      final liste = List.of(await core.getMessages(id, limit: wieViele));
+      // WAS INZWISCHEN DAZUKAM, KOMMT OBENDRAUF. Nach einem Funkloch stroemen
+      // schnell hundert Nachrichten herein; mit der Zahl vom Anfang fielen
+      // dafuer hundert aeltere hinten heraus, die gerade jemand liest.
+      final dazu = bekannt.isEmpty
+          ? 0
+          : liste.reversed.takeWhile((m) => !bekannt.contains(m.id)).length;
+      if (dazu > neue && liste.length >= wieViele && versuch < 7) {
+        neue = dazu;
+        continue;
+      }
+      final da = {for (final m in liste) m.id};
+      final fehlen = {
+        for (final m in liste)
+          if (m.antwortAuf != null && !da.contains(m.antwortAuf)) m.antwortAuf!,
+      };
+      // Reicht die Liste bis zum Anfang, gibt es davor auch nichts zu holen.
+      final aelteresDa = liste.length >= wieViele;
+      final einzelne = aelteresDa ? await core.getEinzelne(id, fehlen) : const <Message>[];
+      // Inzwischen zugesperrt: nichts Entschluesseltes mehr ablegen.
+      if (gesperrt) return;
+      if (!identical(verlaeufe[id], vorher)) {
+        // Inzwischen geloescht — nicht wiederbeleben.
+        if (!verlaeufe.containsKey(id)) return;
+        // Inzwischen kam etwas dazu, das in [liste] fehlen kann. Nochmal.
+        if (versuch < 7) continue;
+        // Es stroemt immer weiter: dann das Neue von Hand anhaengen.
+        final alt = {for (final m in vorher ?? const <Message>[]) m.id};
+        liste.addAll(verlaeufe[id]!
+            .where((m) => !alt.contains(m.id) && !da.contains(m.id)));
+      }
+      verlaeufe[id] = liste;
+      _nachgeholt[id] = [for (final m in einzelne) if (!da.contains(m.id)) m];
+      aelteresDa ? _aelteresDa.add(id) : _aelteresDa.remove(id);
+      return;
+    }
+  }
+
+  /// Haengt eine eingetroffene Nachricht an. NICHT DOPPELT: sie steht schon in
+  /// der Datenbank, bevor sie hier ankommt, und kann dazwischen mitgelesen
+  /// worden sein. Eine neue Liste statt `.add`: die alte kann vom Kern stammen
+  /// und unveraenderlich sein.
+  void haengeAn(Message m) {
+    final liste = verlaeufe[m.chatId] ?? const <Message>[];
+    if (liste.any((x) => x.id == m.id && x.senderId == m.senderId)) return;
+    verlaeufe[m.chatId] = [...liste, m];
+  }
+
+  /// Holt die naechsten aelteren Nachrichten dazu — beim Hochscrollen.
+  Future<void> ladeAeltere(String id) async {
+    if (!hatAeltere(id) || !_laedtAeltere.add(id)) return;
+    try {
+      await holeVerlauf(id, mehr: schub);
+      notifyListeners();
+    } on MessengerException {
+      // Gerade gesperrt oder die Unterhaltung geloescht: nichts zu holen.
+    } finally {
+      _laedtAeltere.remove(id);
+    }
+  }
+
+  /// Vergisst alles, was von [id] geladen ist.
+  void vergissVerlauf(String id) {
+    verlaeufe.remove(id);
+    _aelteresDa.remove(id);
+    _nachgeholt.remove(id);
+    neuAb.remove(id);
+  }
+
+  /// Beim Sperren und Loeschen. [_nachgeholt] ist Klartext wie [verlaeufe].
+  void vergissVerlaufStand() {
+    _aelteresDa.clear();
+    _nachgeholt.clear();
+    neuAb.clear();
+    sprung = null;
+  }
+
+  // ═══════════════════════════════════════════════ Zitate und Angeheftetes
+
+  /// Die Nachricht, auf die [m] antwortet — oder null, wenn es sie hier nicht
+  /// (mehr) gibt. Auch eine, die vor dem geladenen Teil steht: bis 2.2.0
+  /// behauptete die Blase dann, die Nachricht sei nicht mehr da.
+  Message? bezugVon(Message m) {
+    final ziel = m.antwortAuf;
+    if (ziel == null) return null;
+    return _finde(verlaeufe[m.chatId], ziel) ?? _finde(_nachgeholt[m.chatId], ziel);
+  }
+
+  static Message? _finde(List<Message>? liste, String id) {
+    for (final m in liste ?? const <Message>[]) {
+      if (m.id == id) return m;
+    }
+    return null;
+  }
+
+  /// Eine neue Antwort auf etwas, das vor dem geladenen Teil steht: die
+  /// Nachricht dazu nachholen. Tut sonst nichts.
+  Future<void> holeFehlendenBezug(Message m) async {
+    if (m.antwortAuf == null || bezugVon(m) != null || !hatAeltere(m.chatId)) return;
+    try {
+      final gefunden = await core.getEinzelne(m.chatId, {m.antwortAuf!});
+      if (gesperrt || !verlaeufe.containsKey(m.chatId)) return;
+      _nachgeholt[m.chatId] = [
+        ...?_nachgeholt[m.chatId],
+        ...gefunden.where((x) => x.id == m.antwortAuf),
+      ];
+      notifyListeners();
+    } on MessengerException {
+      // Dann sagt die Blase, dass die Nachricht nicht da ist.
+    }
+  }
+
+  /// Die angehefteten Nachrichten einer Unterhaltung, zuletzt angeheftete
+  /// zuerst — auch wenn sie laengst vor dem geladenen Teil stehen.
+  List<Message> angeheftete(String chatId) => [
+        for (final m in [...?_nachgeholt[chatId], ...?verlaeufe[chatId]])
+          if (m.angeheftetAm != null) m,
+      ]..sort((a, b) => b.angeheftetAm!.compareTo(a.angeheftetAm!));
+
+  // ═════════════════════════════════════════════ Die Linie "Neue Nachrichten"
+
+  /// Unterhaltung → Kennung der ersten Nachricht, die beim Oeffnen neu war.
+  /// Sie bleibt stehen, solange der Chat offen ist, und geht mit der ersten
+  /// eigenen Antwort: wer antwortet, hat gelesen.
+  final Map<String, String> neuAb = {};
+
+  /// Zu rufen, sobald der Verlauf geladen ist und BEVOR der Zaehler auf null
+  /// geht.
+  void merkeNeuAb(String id) {
+    var rest = ungelesen[id] ?? 0;
+    if (rest == 0) {
+      // Dieselbe Unterhaltung noch einmal geoeffnet: die Linie bleibt.
+      if (id != offeneUnterhaltung) neuAb.remove(id);
+      return;
+    }
+    neuAb.remove(id);
+    for (final m in (verlaeufe[id] ?? const <Message>[]).reversed) {
+      if (m.isMine || --rest > 0) continue;
+      neuAb[id] = m.id;
+      return;
+    }
+    // Mehr Ungelesenes, als geladen ist: lieber keine Linie als eine falsche.
+  }
+
+  /// Zu rufen, BEVOR [m] als ungelesen gezaehlt wird: die erste, die kommt,
+  /// waehrend niemand hinsieht, bekommt die Linie.
+  void merkeErsteNeue(Message m) {
+    if ((ungelesen[m.chatId] ?? 0) == 0) neuAb[m.chatId] = m.id;
+  }
+
+  // ═══════════════════════════════════════════════ Sprung zu einer Nachricht
+
+  /// Wohin die offene Unterhaltung springen soll. Die Liste nimmt es an sich
+  /// und meldet es mit [sprungGenommen].
+  ({String chatId, String nachrichtId, int nr})? sprung;
+  int _sprungNr = 0;
+
+  void sprungGenommen(int nr) {
+    if (sprung?.nr == nr) sprung = null;
+  }
+
+  /// Laedt so weit zurueck, bis [nachrichtId] dabei ist, und noch etwas davor,
+  /// damit sie nicht ganz oben klebt. false: die gibt es nicht mehr.
+  Future<bool> ladeBisNachricht(String chatId, String nachrichtId) async {
+    int stelle() => (verlaeufe[chatId] ?? const <Message>[])
+        .indexWhere((m) => m.id == nachrichtId);
+    if (stelle() < 0) {
+      await holeVerlauf(chatId, menge: mengeBeimOeffnen(chatId));
+    }
+    // Verdoppeln statt Schritt fuer Schritt: bei zehntausend Nachrichten sind
+    // das acht Laeufe und nicht zweihundert.
+    while (stelle() < 0 && hatAeltere(chatId)) {
+      await holeVerlauf(chatId, mehr: geladeneMenge(chatId));
+    }
+    if (stelle() < 0) return false;
+    if (stelle() < schub && hatAeltere(chatId)) {
+      await holeVerlauf(chatId, mehr: schub);
+    }
+    return true;
+  }
+
+  /// Meldet den Sprung an, sobald die Nachricht geladen ist.
+  void springeZu(String chatId, String nachrichtId) {
+    sprung = (chatId: chatId, nachrichtId: nachrichtId, nr: ++_sprungNr);
+    notifyListeners();
+  }
+}

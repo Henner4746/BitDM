@@ -820,6 +820,12 @@ class FakeMessengerCore implements MessengerCore {
       ]..sort((a, b) => b.sternAm!.compareTo(a.sternAm!));
 
   @override
+  Future<List<Message>> getEinzelne(String contactId, Set<String> ids) async => [
+        for (final m in _msgs[contactId] ?? const <Message>[])
+          if (ids.contains(m.id) || m.angeheftetAm != null) m,
+      ];
+
+  @override
   Future<void> loescheFuerMich(String contactId, String messageId) async {
     _stelle(contactId, messageId);
     _msgs[contactId]!.removeWhere((m) => m.id == messageId);

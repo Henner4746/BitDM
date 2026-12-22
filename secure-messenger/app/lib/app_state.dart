@@ -17,6 +17,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'app_state_verlauf.dart';
 
 import 'core/anhang/anhang_empfang.dart';
 import 'core/anhang/anhang_versand.dart';
@@ -103,7 +104,7 @@ enum AnhangAusgang {
   fehler,
 }
 
-class AppState extends ChangeNotifier {
+class AppState extends ChangeNotifier with VerlaufLaden {
   AppState(this.core,
       {this.tresor,
       this.stickZugang,
@@ -170,6 +171,7 @@ class AppState extends ChangeNotifier {
   /// `flutter test` nicht.
   final Future<CtapTransport> Function(StickWeg)? stickZugang;
 
+  @override
   final MessengerCore core;
 
   /// Wie viele Geraete auf dieser Identitaet sitzen — null, solange es
@@ -309,6 +311,7 @@ class AppState extends ChangeNotifier {
 
   /// Verlaeufe, nur fuer die Unterhaltungen, die schon geoeffnet wurden.
   /// Alles auf einmal zu laden waere bei vielen Kontakten Arbeit fuer nichts.
+  @override
   final Map<String, List<Message>> verlaeufe = {};
 
   /// Die zwoelf Woerter — NUR direkt nach dem Anlegen einer Identitaet und
@@ -324,6 +327,7 @@ class AppState extends ChangeNotifier {
   ///
   /// Nicht dasselbe wie "noch nicht geladen": hier gibt es eine Identitaet,
   /// der gesicherte Bereich des Geraets ruecke sie nur noch nicht heraus.
+  @override
   bool gesperrt = false;
 
   /// Ob der Schluesselspeicher des Systems beim letzten [boot] nicht zu lesen
@@ -760,7 +764,7 @@ class AppState extends ChangeNotifier {
   Future<void> entferneKontakt(String id) async {
     await core.removeContact(id);
     kontakte.removeWhere((k) => k.id == id);
-    verlaeufe.remove(id);
+    vergissVerlauf(id);
     notifyListeners();
   }
 
@@ -1426,6 +1430,7 @@ class AppState extends ChangeNotifier {
   /// Vergisst alles, was die Oberflaeche aus der Datenbank geholt hat — beim
   /// Sperren und beim Loeschen.
   void _vergissAngezeigtes() {
+    vergissVerlaufStand();
     sterne = const [];
     anhaenge.clear();
     // Wer wann dazukam und ging — aus der Datenbank wie die Verlaeufe.
@@ -1511,9 +1516,8 @@ class AppState extends ChangeNotifier {
         notifyListeners();
       }))
       ..add(core.incomingMessages.listen((m) {
-        // Neue Liste statt `.add` — siehe [senden]: die Liste kann vom Kern
-        // stammen und unveraenderlich sein.
-        verlaeufe[m.chatId] = [...?verlaeufe[m.chatId], m];
+        haengeAn(m);
+        unawaited(holeFehlendenBezug(m));
         // Fuer den Entschluesselungs-Effekt: diese Nachricht hat noch niemand
         // gesehen. Gedeckelt, damit ein langer Offline-Nachschub die Menge
         // nicht endlos wachsen laesst.
@@ -1529,6 +1533,7 @@ class AppState extends ChangeNotifier {
           if (m.chatId == offeneUnterhaltung && _siehtHin) {
             unawaited(core.markRead(m.chatId));
           } else {
+            merkeErsteNeue(m);
             ungelesen[m.chatId] = (ungelesen[m.chatId] ?? 0) + 1;
           }
         }
@@ -1644,12 +1649,14 @@ class AppState extends ChangeNotifier {
   }
 
   /// Ungelesene fremde Nachrichten je Unterhaltung (nur die mit welchen).
+  @override
   Map<String, int> ungelesen = {};
 
   int ungelesenIn(String chatId) => ungelesen[chatId] ?? 0;
 
   /// Welche Unterhaltung die Oberflaeche gerade zeigt, oder null. Die
   /// Oberflaeche setzt das beim Zeichnen.
+  @override
   String? offeneUnterhaltung;
 
   Future<Set<String>> zugestelltAn(String gruppe, String messageId) =>
@@ -1928,6 +1935,7 @@ class AppState extends ChangeNotifier {
         ? m
         : m.copyWith(status: frueh);
     verlaeufe[chatId] = [...?verlaeufe[chatId], mit];
+    neuAb.remove(chatId);
     _planeVerfall();
   }
 
@@ -2135,7 +2143,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> anfrageAblehnen(String id) async {
     await core.declineRequest(id);
-    verlaeufe.remove(id);
+    vergissVerlauf(id);
     await _ladeKontakteNeu();
   }
 
@@ -2171,7 +2179,7 @@ class AppState extends ChangeNotifier {
   /// hinaus.
   Future<void> blockiere(String id) async {
     await core.blockiere(id);
-    verlaeufe.remove(id);
+    vergissVerlauf(id);
     ungelesen.remove(id);
     await _ladeBlockierte();
     await _ladeKontakteNeu();
@@ -2225,8 +2233,29 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> unterhaltungOeffnen(String id) async {
-    verlaeufe[id] = await core.getMessages(id);
+  /// Oeffnet [chatId] und springt dort zur Nachricht [nachrichtId], egal wie
+  /// alt sie ist — aus Suche, Stern, Zitat und Angeheftetem. Gibt es sie nicht
+  /// mehr, geht der Chat unten auf, und [letzterFehler] sagt es.
+  Future<void> oeffneChatBeiNachricht(String chatId, String nachrichtId) async {
+    sprung = null;
+    final gefunden = await ladeBisNachricht(chatId, nachrichtId);
+    await _oeffne(chatId,
+        menge: max(geladeneMenge(chatId), mengeBeimOeffnen(chatId)));
+    if (gefunden) {
+      springeZu(chatId, nachrichtId);
+    } else {
+      setzeFehler('nachrichtWeg');
+    }
+  }
+
+  Future<void> unterhaltungOeffnen(String id) {
+    sprung = null;
+    return _oeffne(id);
+  }
+
+  Future<void> _oeffne(String id, {int? menge}) async {
+    await holeVerlauf(id, menge: menge ?? mengeBeimOeffnen(id));
+    merkeNeuAb(id);
     // In EINEM Zug fuer die ganze Unterhaltung. Je Nachricht zu fragen hiesse
     // bei fuenfzig Anhaengen fuenfzig Abfragen beim Zeichnen einer Liste.
     anhaenge[id] = await core.getAnhaenge(id);
@@ -2274,22 +2303,11 @@ class AppState extends ChangeNotifier {
   /// ganzen Verlauf in den Speicher.
   Future<void> _ladeNeu(String chat) async {
     if (!verlaeufe.containsKey(chat)) return;
-    verlaeufe[chat] = await core.getMessages(chat);
+    await holeVerlauf(chat);
     reaktionen[chat] = await core.getReaktionen(chat);
     stimmen[chat] = await core.getStimmen(chat);
     anhaenge[chat] = await core.getAnhaenge(chat);
     notifyListeners();
-  }
-
-  /// Die Nachricht, auf die [m] antwortet, aus dem geladenen Verlauf — oder
-  /// null, wenn sie hier nicht (mehr) steht.
-  Message? bezugVon(Message m) {
-    final ziel = m.antwortAuf;
-    if (ziel == null) return null;
-    for (final x in verlaeufe[m.chatId] ?? const <Message>[]) {
-      if (x.id == ziel) return x;
-    }
-    return null;
   }
 
   /// Ob die Oberflaeche "Bearbeiten" anbieten darf — dieselben Regeln wie der
@@ -2521,12 +2539,6 @@ class AppState extends ChangeNotifier {
 
   Future<void> hefteAn(String chatId, String messageId, bool an) =>
       _versuche(() => core.hefteAn(chatId, messageId, an));
-
-  /// Die angehefteten Nachrichten einer Unterhaltung, zuletzt angeheftete
-  /// zuerst.
-  List<Message> angeheftete(String chatId) =>
-      verlaufVon(chatId).where((m) => m.angeheftetAm != null).toList()
-        ..sort((a, b) => b.angeheftetAm!.compareTo(a.angeheftetAm!));
 
   Future<void> loescheFuerMich(String chatId, String messageId) =>
       _versuche(() => core.loescheFuerMich(chatId, messageId));
@@ -3820,7 +3832,7 @@ class AppState extends ChangeNotifier {
     if (weg == 0) return;
     // Betroffene Verlaeufe neu laden statt zu raten, welche es traf.
     for (final id in verlaeufe.keys.toList()) {
-      verlaeufe[id] = await core.getMessages(id);
+      await holeVerlauf(id);
     }
     // UND ALLES, WAS DIE VERSCHWUNDENEN NOCH ZEIGEN KOENNTE: der Zaehler, die
     // Sterne (Klartext!) und die Suchtreffer. Vorher standen verschwundene

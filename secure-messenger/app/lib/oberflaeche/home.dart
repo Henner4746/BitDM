@@ -72,6 +72,7 @@ import 'chat_gesten.dart';
 import 'einbrennschutz.dart';
 import 'home/ios_hinweis.dart';
 import 'lesbar.dart';
+import 'verlaufsliste.dart';
 
 part 'home/bedienbar.dart';
 part 'home/rahmen.dart';
@@ -91,6 +92,7 @@ part 'home/gruppen.dart';
 part 'home/gruppen_hinweise.dart';
 part 'home/unterhaltung.dart';
 part 'home/nachricht.dart';
+part 'home/verlauf_teile.dart';
 part 'home/befehle.dart';
 part 'home/zahlung.dart';
 part 'home/melden.dart';
@@ -246,11 +248,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   // ── Felder von home/unterhaltung.dart
 
-  /// Die Bildlaufsteuerung der offenen Unterhaltung.
-  final _chatScroll = ScrollController();
-
-  int _scrollAnzahl = 0;
-
   /// Ob die Schreibzeile beim letzten Tastendruck mit "/" begann.
   bool _warBefehl = false;
 
@@ -329,13 +326,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// der Kontakt und nicht dieses Ergebnis (kontakt_neu.dart, _anfrageKarte).
   ({Hinzugefuegt art, String? id})? reqErgebnis;
 
-  /// Woran [_haltUnten] erkennt, dass sich etwas geaendert hat. Ohne dieses
-  /// Gedaechtnis wuerde bei JEDEM Neubauen gescrollt — und neu gebaut wird
-  /// auch beim Tippen, beim Eintreffen eines Lesehakens, beim Wechsel der
-  /// Verbindungsanzeige.
-  String? _scrollChat;
-
-  /// Ob der Nutzer gerade selbst etwas abgeschickt hat.
+  /// Ob der Nutzer gerade selbst etwas abgeschickt hat. Dann folgt die Liste
+  /// auch von weit oben ([Verlaufsliste.eigene]).
   ///
   /// GEMESSEN, NICHT ERSCHLOSSEN. Erst stand hier "ist die letzte Nachricht
   /// von mir" — das faellt um, sobald das Gegenueber schnell antwortet: dann
@@ -715,7 +707,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     if (st.frageOhneBereinigung == _frageMetadaten) st.frageOhneBereinigung = null;
     _teilen.removeListener(_teilenGeaendert);
     _teilen.dispose();
-    _chatScroll.dispose();
     _fernAnzeigeTakt?.cancel();
     draftCtl.dispose();
     suchCtl.dispose();

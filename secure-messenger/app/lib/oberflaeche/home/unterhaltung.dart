@@ -11,47 +11,6 @@ class SendenAbgelehnt implements Exception {
 }
 
 extension _Unterhaltung on _HomeState {
-  /// Haelt die Unterhaltung am unteren Ende.
-  ///
-  /// Wird beim Bauen des Chatbildschirms gerufen und tut in zwei Faellen
-  /// etwas — die sich absichtlich unterschiedlich verhalten:
-  ///
-  ///   BEIM OEFFNEN springt sie immer ans Ende, ohne Ruecksicht auf den
-  ///   Schalter. Eine Unterhaltung, die bei der aeltesten Nachricht aufgeht,
-  ///   ist kein Merkmal, das man abschalten koennen muss. (Genau das tat sie
-  ///   bisher: die Liste hatte keine Steuerung und begann oben.)
-  ///
-  ///   BEI EINER NEUEN NACHRICHT nur, wenn [AppPreferences.autoScroll] an ist
-  ///   — und selbst dann nicht, wenn der Leser gerade weiter oben steht. Wer
-  ///   Alteres liest, soll nicht mitten im Satz weggerissen werden. Eigene
-  ///   Nachrichten nehmen ihn trotzdem mit: wer schreibt, will sehen, was er
-  ///   geschrieben hat.
-  void _haltUnten(String cid, int anzahl) {
-    final gewechselt = cid != _scrollChat;
-    final eigene = _selbstGeschrieben;
-    if (!gewechselt && anzahl == _scrollAnzahl) return;
-    _scrollChat = cid;
-    _scrollAnzahl = anzahl;
-    _selbstGeschrieben = false;
-    if (!gewechselt && !st.einstellungen.autoScroll) return;
-
-    // NACH dem Bau, nicht waehrend: vorher steht die Hoehe der Liste noch
-    // nicht fest, und maxScrollExtent waere der Wert von gestern.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_chatScroll.hasClients) return;
-      final unten = _chatScroll.position.maxScrollExtent;
-      if (gewechselt) {
-        _chatScroll.jumpTo(unten);
-        return;
-      }
-      // Etwa eine Nachrichtenhoehe Spielraum: wer so nah am Ende steht, hat
-      // die Liste nicht verlassen, sondern nur einen Rest Schwung uebrig.
-      if (!eigene && unten - _chatScroll.offset > 140) return;
-      _chatScroll.animateTo(unten,
-          duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
-    });
-  }
-
   /// Tauscht beim Wechsel der Unterhaltung den Entwurf aus.
   ///
   /// EIN FELD FUER ALLE CHATS. Bis 20.12.2026 blieb der halbe Satz beim
@@ -213,6 +172,7 @@ extension _Unterhaltung on _HomeState {
   String? _schreibFehlerText() {
     final f = st.letzterFehler;
     if (f == 'nichtGesendet') return t('n_verlauf.nichtGesendet');
+    if (f == 'nachrichtWeg') return t('n_verlauf.nachrichtWeg');
     if (f != 'zuLang') return null;
     final n = zuVieleZeichen(draftCtl.text);
     // Ohne Text im Feld kam es von anderswo (Weiterleiten, Umfrage).
@@ -346,17 +306,22 @@ extension _Unterhaltung on _HomeState {
         _bearbeitungsZiel = null;
       });
 
-  /// Die Leiste unter der Kopfzeile: die angeheftete Nachricht, bei mehreren
-  /// schaltet Antippen zur naechsten weiter.
+  /// Die Leiste unter der Kopfzeile: die angeheftete Nachricht. Antippen
+  /// springt zu ihr; bei mehreren zeigt die Leiste danach die naechste, so
+  /// kommt man mit jedem Tipp eine weiter.
   Widget angeheftetLeiste(String cid) {
     final liste = st.angeheftete(cid);
     if (liste.isEmpty) return const SizedBox.shrink();
     final i = _angeheftetStelle % liste.length;
     return Semantics(
-      button: liste.length > 1,
+      button: true,
       label: t('pinnedTitle'),
       child: GestureDetector(
-        onTap: liste.length > 1 ? () => setState(() => _angeheftetStelle++) : null,
+        key: const ValueKey('angeheftet-leiste'),
+        onTap: () {
+          setState(() => _angeheftetStelle++);
+          unawaited(st.oeffneChatBeiNachricht(cid, liste[i].id));
+        },
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(17, 7, 17, 7),
@@ -541,11 +506,6 @@ extension _Unterhaltung on _HomeState {
       hints.add(t("hintEph") + fristText(st.fristFuer(cid)));
     }
     final list = st.verlaufVon(cid);
-    // GRAUE ZEILEN IN GRUPPEN: wer dazukam, ging, entfernt wurde. Sie zaehlen
-    // fuer den Bildlauf mit — eine neue Zeile soll man sehen, denn wer
-    // dazukommt, liest jede weitere Nachricht mit.
-    final hinweise = gruppenHinweiseFuer(cid, list);
-    _haltUnten(cid, list.length + hinweise.fold<int>(0, (n, l) => n + l.length));
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(17, 8, 17, 8),
@@ -625,32 +585,10 @@ extension _Unterhaltung on _HomeState {
       Container(height: 1, color: p.lineSoft),
       angeheftetLeiste(cid),
       Expanded(
-        child: ListView(
-          controller: _chatScroll,
-          padding: const EdgeInsets.all(17),
-          children: [
-            Center(child: Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(hints.join(' · '), textAlign: TextAlign.center, style: mono(size: 10.5, color: p.dim, height: 1.5)))),
-            for (int i = 0; i < list.length; i++) ...[
-              for (final h in hinweise[i]) gruppenHinweisZeile(h),
-              // Nur die LETZTE Nachricht bewegt sich. Wuerde die ganze Liste
-              // beim Oeffnen hereingleiten, waere das eine Vorfuehrung, keine
-              // Auskunft — und beim Scrollen zurueck wuerde alles noch einmal
-              // tanzen.
-              if (i == list.length - 1)
-                Hereingleiten(
-                  key: ValueKey(list[i].id),
-                  vonRechts: list[i].isMine,
-                  child: msgBubble(cid, list[i], i),
-                )
-              else
-                msgBubble(cid, list[i], i),
-            ],
-            for (final h in hinweise[list.length]) gruppenHinweisZeile(h),
-            // Ganz unten, weil es die neueste "Nachricht" ist — auch wenn es
-            // noch keine gibt.
-            if (st.schwebenderChat == cid) schwebenderAnhang(),
-          ],
-        ),
+        child: verlaufsFlaeche(
+            cid,
+            list,
+            Center(child: Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(hints.join(' · '), textAlign: TextAlign.center, style: mono(size: 10.5, color: p.dim, height: 1.5))))),
       ),
       // WAS NICHT RAUSGING, MUSS DASTEHEN. "zuLang" wurde bisher gesetzt und
       // nirgends gezeigt: die Nachricht verschwand aus dem Eingabefeld und kam
