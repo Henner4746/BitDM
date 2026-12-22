@@ -160,13 +160,20 @@ extension _Unterhaltung on _HomeState {
     if (ging) {
       _entwurfAngenommen(cid, roh);
       // Eine Meldung von vorhin gilt nicht mehr, wenn es jetzt ging.
-      if (const {'zuLang', 'nichtGesendet'}.contains(st.letzterFehler)) {
+      if (st.letzterFehler == 'zuLang' || _schreibMeldungen.contains(st.letzterFehler)) {
         st.vergissFehler();
       }
     }
     // Am Handy bleibt der Fokus von selbst, dort tippt niemand daneben.
     if (_amRechner) _fokusInsFeld();
   }
+
+  /// Meldungen zu einem einzelnen Versuch. Wer weiterschreibt, hat sie
+  /// gelesen; blieben sie stehen, hielte man die naechste Nachricht fuer
+  /// gescheitert.
+  static const _schreibMeldungen = {
+    'nichtGesendet', 'nichtMehrMoeglich', 'nachrichtWeg', 'nichtNochmal', //
+  };
 
   /// Was die Schreibzeile selbst zu melden hat. Null: dann gilt
   /// [chatFehlerText].
@@ -749,7 +756,7 @@ extension _Unterhaltung on _HomeState {
                       setState(() {});
                     }
                   }
-                  if (st.letzterFehler == 'nichtGesendet') st.vergissFehler();
+                  if (_schreibMeldungen.contains(st.letzterFehler)) st.vergissFehler();
                   // Ein Befehl ist kein Tippen fuer die Gegenseite: wer
                   // "/timer" schreibt, schreibt niemandem.
                   st.eingabeGeaendert(cid, text.startsWith('/') ? '' : text);

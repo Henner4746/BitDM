@@ -297,7 +297,24 @@ void main() {
           .runAsync(() => st.oeffneChatBeiNachricht(kern.partner!, 'gibt es nicht'));
       await warte(tester);
       expect(imBild(tester, zeile(119)), isTrue);
-      expect(find.text('This message is no longer here.'), findsOneWidget);
+      final satz = find.text('This message is no longer here.');
+      expect(satz, findsOneWidget);
+
+      // Der naechste Sprung gelingt: dann stimmt der Satz nicht mehr.
+      await tester.runAsync(() => st.oeffneChatBeiNachricht(kern.partner!, 'z20'));
+      await warte(tester);
+      expect(imBild(tester, zeile(20)), isTrue);
+      expect(satz, findsNothing);
+      await warte(tester, 2000);
+
+      // Und wer weiterschreibt, hat ihn gelesen.
+      await tester
+          .runAsync(() => st.oeffneChatBeiNachricht(kern.partner!, 'gibt es nicht'));
+      await warte(tester);
+      expect(satz, findsOneWidget);
+      await tester.enterText(schreibfeld, 'x');
+      await warte(tester);
+      expect(satz, findsNothing);
     });
 
     testWidgets('ein gewoehnliches Oeffnen danach geht wieder unten auf', (tester) async {
@@ -395,6 +412,23 @@ void main() {
     expect(kern.nochmal, ['g', 'g']);
     expect(zeileG, findsNothing);
     expect(find.text('blieb liegen'), findsOneWidget);
+    expect(find.textContaining('cannot be sent again'), findsNothing,
+        reason: 'es ging, aber da steht noch, dass es nicht geht');
+  });
+
+  testWidgets('ZWEIMAL SCHNELL AUF "ERNEUT SENDEN" IST KEIN FEHLER', (tester) async {
+    await bisZumPartner(tester, st, kern);
+    kern.verlauf.add(kern.baue('blieb liegen',
+        id: 'g', eigene: true, status: MessageStatus.failed));
+    await oeffnePartner(tester);
+    final ort = tester.getCenter(find.byKey(const ValueKey('gescheitert-g')));
+    // Ohne ein Bild dazwischen: die Zeile steht beim zweiten Tipp noch da.
+    await tester.tapAt(ort);
+    await tester.tapAt(ort);
+    await warte(tester);
+    expect(kern.nochmal, ['g', 'g'], reason: 'Vorbedingung: beide Tipps trafen');
+    expect(st.letzterFehler, isNull,
+        reason: '"Schick es bitte neu" braechte sie doppelt zum Empfaenger');
   });
 
   testWidgets('"FUER MICH LOESCHEN" FRAGT NACH, UND EINE GEPLANTE SAGT, WAS PASSIERT',
