@@ -96,6 +96,7 @@ extension _Tastatur on _HomeState {
   ///
   /// NUR DER ERSTE DRUCK ZAEHLT (`includeRepeats: false`): wer die Taste eine
   /// halbe Sekunde haelt, schloesse sonst mit dem Blatt gleich den Chat mit.
+  /// Die Wiederholungen verschluckt [_kuerzelTaste].
   Widget _mitTasten(Widget kind) {
     if (!_imFenster) return kind;
     _sorgeFuerFokus();
@@ -136,12 +137,46 @@ extension _Tastatur on _HomeState {
       child: CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.escape, includeRepeats: false):
-              _escape,
+              _escapeTaste,
         },
         child: baum,
       ),
     );
   }
+
+  /// STEHT DIE SCHREIBMARKE IN EINEM FELD, bekommt das Feld Escape zuerst: hat
+  /// es sein eigenes Menue offen (Rechtsklick: Ausschneiden, Einfuegen),
+  /// schliesst es nur das. Sonst reicht es die Taste weiter, siehe
+  /// [_escapeAusFeld]. Bis Dezember 2026 blieb das Menue stehen, und der Chat
+  /// dahinter ging zu.
+  void _escapeTaste() {
+    final ctx = FocusManager.instance.primaryFocus?.context;
+    if (ctx == null ||
+        ctx.findAncestorStateOfType<EditableTextState>() == null) {
+      return _escape();
+    }
+    Actions.invoke(ctx, const DismissIntent());
+  }
+
+  /// Um den Rumpf jeder ganzen Seite mit Textfeldern: nimmt an, was ein Feld bei
+  /// Escape weiterreicht.
+  ///
+  /// UNTER DEM SCAFFOLD, nicht darum herum. Das Feld fragt nur die NAECHSTE
+  /// Handlung ueber sich, und die ist sonst die des Scaffold: sie schliesst
+  /// seine Schublade und tut ohne Schublade nichts. Die Taste gilt danach als
+  /// verbraucht, auch [_spaeteTaste] sieht sie nicht mehr — in der Wallet blieb
+  /// Escape deshalb wirkungslos, sobald die Schreibmarke in einem Feld stand.
+  Widget _escapeAusFeld(Widget rumpf) => !_imFenster
+      ? rumpf
+      : Actions(
+          actions: {
+            DismissIntent: CallbackAction<DismissIntent>(onInvoke: (_) {
+              _escape();
+              return null;
+            }),
+          },
+          child: rumpf,
+        );
 
   /// Was Escape schliesst: IMMER DAS OBERSTE, und davon nur eins.
   ///
@@ -153,7 +188,7 @@ extension _Tastatur on _HomeState {
   void _escape() {
     final nav = Navigator.maybeOf(context);
     if (nav == null || _homeObenauf) {
-      _gehZurueck();
+      if (!_verlasseSuche()) _gehZurueck();
       return;
     }
     // popUntil mit "ja" beim ersten Blick schliesst nichts; es ist nur der
@@ -173,6 +208,18 @@ extension _Tastatur on _HomeState {
     unawaited(nav.maybePop());
   }
 
+  /// Escape im Suchfeld meint die Suche und nicht den Chat, der daneben offen
+  /// ist: Suchtext weg, Schreibmarke weg. Falsch heisst: dort steht sie nicht,
+  /// oder ein Blatt liegt darueber und geht vor.
+  bool _verlasseSuche() {
+    if (!_suchFokus.hasFocus) return false;
+    if (enroll != null || _teilenSichtbar || sheet || panic) return false;
+    suchCtl.clear();
+    if (st.suchText.isNotEmpty) unawaited(st.suche(''));
+    _tastenFokus.requestFocus();
+    return true;
+  }
+
   /// Liegt nichts ueber dieser Seite?
   bool get _homeObenauf => ModalRoute.of(context)?.isCurrent ?? true;
 
@@ -185,6 +232,11 @@ extension _Tastatur on _HomeState {
   ///   * Nicht, wenn schon ein Fenster offen ist: dann ist die Home-Route nicht
   ///     die oberste, und ein zweites Fenster ueber dem ersten waere Unsinn.
   KeyEventResult _kuerzelTaste(FocusNode knoten, KeyEvent e) {
+    // Gehaltenes Escape hoert hier auf. Weiter oben machte WidgetsApp daraus
+    // noch einmal dasselbe, und das Feld reichte es an [_escapeAusFeld] weiter.
+    if (e is KeyRepeatEvent && e.logicalKey == LogicalKeyboardKey.escape) {
+      return KeyEventResult.handled;
+    }
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
     if (!st.bereit || st.gesperrt) return KeyEventResult.ignored;
     if (!_homeObenauf) return KeyEventResult.ignored;

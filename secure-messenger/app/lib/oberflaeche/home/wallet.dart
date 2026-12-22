@@ -24,7 +24,7 @@ extension _Wallet on _HomeState {
             foregroundColor: p.ink,
             title: Text(t('wallet'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
           ),
-          body: SafeArea(
+          body: _escapeAusFeld(SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
               child: !st.walletMoeglich
@@ -33,7 +33,7 @@ extension _Wallet on _HomeState {
                       ? _walletAnsicht(ctx)
                       : (st.walletUnlesbar ? _walletUnlesbar(ctx) : _walletAnlegen(ctx))),
             ),
-          ),
+          )),
         ),
       ),
     ));
