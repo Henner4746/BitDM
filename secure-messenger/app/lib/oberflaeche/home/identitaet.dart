@@ -31,12 +31,13 @@ extension _Identitaet on _HomeState {
   /// dabei blieb es.
   Future<void> doCreate() async {
     if (screen != 'onboard') return;
+    phraseCtl.clear();
     _probe?.vergiss();
     setState(() {
       screen = 'creating';
       _anlegenGescheitert = false;
       wiped = false;
-      woerterKopiert = false;
+      woerterKopiert = 0;
       _probe = null;
       _probeFalsch = const [];
       _probeGeschafft = false;
@@ -80,7 +81,7 @@ extension _Identitaet on _HomeState {
     await st.geheimnisSichtbar(true);
     // Ob in DIESEM Dialog schon kopiert wurde — fuer den Hinweis darunter.
     // Lokal und nicht im _HomeState: jedes Oeffnen faengt ohne an.
-    var kopiert = false;
+    var kopiert = 0;
     try {
       if (!mounted) return;
       await showDialog<void>(
@@ -99,7 +100,7 @@ extension _Identitaet on _HomeState {
                   _woerterListe(woerter, imDialog: true),
                   const SizedBox(height: 12),
                   ..._woerterKopierknopf(woerter, kopiert, () {
-                    if (ctx.mounted) neu(() => kopiert = true);
+                    if (ctx.mounted) neu(() => kopiert++);
                   }),
                 ]),
               ),
@@ -114,6 +115,28 @@ extension _Identitaet on _HomeState {
       await st.geheimnisSichtbar(false);
     }
   }
+
+  /// Die Zeile "Deine 12 Woerter zeigen" in den Einstellungen.
+  ///
+  /// DIE ZWOELF WOERTER NOCH EINMAL. Zuerst standen sie genau einmal da,
+  /// direkt nach dem Anlegen; wer sie damals nicht sauber notiert hatte, kam
+  /// nie wieder heran — obwohl die App sie die ganze Zeit hatte. Hinter einer
+  /// frischen Anmeldung und mit Screenshot-Schutz ([_zeigeWoerter]).
+  Widget _woerterZeile() => KeyedSubtree(
+        key: const ValueKey('woerter-zeigen'),
+        child: settingCard(
+          onTap: _zeigeWoerter,
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t('phraseShow'), style: TextStyle(fontSize: 13.5, color: p.ink)),
+                Text(t('phraseShowSub'), style: mono(size: 11, color: p.dim)),
+              ]),
+            ),
+            ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
+          ]),
+        ),
+      );
 
   /// Die zwoelf Woerter mit ihren Nummern — auf 'phrase' und in den Dialogen.
   ///
@@ -166,13 +189,17 @@ extension _Identitaet on _HomeState {
   ///
   /// DER HINWEIS STEHT AM KNOPF und nicht als Leiste am unteren Rand: im
   /// Dialog laege die Leiste hinter dessen Abdunklung, und auf 'phrase' weit
-  /// weg von dem, worauf er sich bezieht. Er bleibt stehen, solange die
-  /// Woerter dastehen — er ist zugleich die Warnung, wohin sie NICHT gehoeren.
+  /// weg von dem, worauf er sich bezieht. ER GEHT MIT DER FRIST: "Wird in 60 s
+  /// geloescht" stand sonst noch minutenlang da, und niemand wusste, ob es
+  /// geschehen ist. Nur wo die Ablage nicht sicher geleert wird (im Browser),
+  /// bleibt er stehen, denn dort gilt er weiter.
+  ///
+  /// [kopiert] zaehlt mit: jedes Kopieren beginnt die Frist von vorn.
   ///
   /// NICHT HERVORGEHOBEN (accent: false): der Hauptweg bleibt Papier, und auf
   /// 'phrase' ist der Hauptknopf "Habe ich notiert".
   List<Widget> _woerterKopierknopf(
-      List<String> woerter, bool kopiert, VoidCallback danach) {
+      List<String> woerter, int kopiert, VoidCallback danach) {
     return [
       KeyedSubtree(
         key: const ValueKey('woerter-kopieren'),
@@ -196,18 +223,23 @@ extension _Identitaet on _HomeState {
           weight: FontWeight.w400,
         )),
       ),
-      if (kopiert) ...[
-        const SizedBox(height: 8),
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            t(GeheimeAblage.leertSicher ? 'copiedWords' : 'copiedWordsWeb')
-                .replaceFirst('{s}', '${GeheimeAblage.frist.inSeconds}'),
-            key: const ValueKey('woerter-kopiert'),
-            style: mono(size: 11, color: p.tintInk, height: 1.5),
+      if (kopiert > 0)
+        _Fluechtig(
+          key: ValueKey('kopiert-$kopiert'),
+          dauer: GeheimeAblage.leertSicher ? GeheimeAblage.frist : null,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                t(GeheimeAblage.leertSicher ? 'copiedWords' : 'copiedWordsWeb')
+                    .replaceFirst('{s}', '${GeheimeAblage.frist.inSeconds}'),
+                key: const ValueKey('woerter-kopiert'),
+                style: mono(size: 11, color: p.tintInk, height: 1.5),
+              ),
+            ),
           ),
         ),
-      ],
     ];
   }
 
@@ -397,8 +429,11 @@ extension _Identitaet on _HomeState {
   }
 
   /// Der Weg zur Wiederherstellung auf 'onboard'.
+  ///
+  /// WAS SCHON IM FELD STAND, BLEIBT: wer aus Versehen zurueckging, soll seine
+  /// zwoelf Woerter nicht noch einmal tippen. Geleert wird beim Anlegen
+  /// ([doCreate]), nach dem Wiederherstellen und beim Sperren.
   void _zurWiederherstellung() {
-    phraseCtl.clear();
     setState(() { screen = 'restore'; restoreFehler = null; });
   }
 
@@ -574,7 +609,7 @@ extension _Identitaet on _HomeState {
         _woerterListe(woerter),
         const SizedBox(height: 12),
         ..._woerterKopierknopf(woerter, woerterKopiert, () {
-          setState(() => woerterKopiert = true);
+          setState(() => woerterKopiert++);
         }),
         const SizedBox(height: 12),
         Text(t('phraseSub'),
@@ -1286,4 +1321,40 @@ class _UmschalterState extends State<_Umschalter> {
   @override
   Widget build(BuildContext context) =>
       widget.bau(_an, (an) => setState(() => _an = an));
+}
+
+/// Zeigt [child] und nimmt es nach [dauer] weg; `null` laesst es stehen.
+class _Fluechtig extends StatefulWidget {
+  const _Fluechtig({super.key, required this.dauer, required this.child});
+
+  final Duration? dauer;
+  final Widget child;
+
+  @override
+  State<_Fluechtig> createState() => _FluechtigState();
+}
+
+class _FluechtigState extends State<_Fluechtig> {
+  Timer? _ende;
+  bool _da = true;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.dauer case final dauer?) {
+      _ende = Timer(dauer, () {
+        if (mounted) setState(() => _da = false);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _ende?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _da ? widget.child : const SizedBox.shrink();
 }

@@ -371,7 +371,10 @@ extension _Chatliste on _HomeState {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             label6(t('leere_chatliste.titel')),
             _schritt(1, t('leere_chatliste.schritt1_titel'), t('leere_chatliste.schritt1_text')),
-            _schritt(2, t('leere_chatliste.schritt2_titel'), t('leere_chatliste.schritt2_text')),
+            _schritt(2, t('leere_chatliste.schritt2_titel'), 
+                // Gescannt wird nur auf Android; am PC und im Browser gibt es
+                // dafuer keinen Knopf ([addScreen]).
+                t(_nurAufAndroid ? 'leere_chatliste.schritt2_text' : 'n_einstieg.schritt2OhneKamera')),
             _schritt(3, t('leere_chatliste.schritt3_titel'), t('leere_chatliste.schritt3_text')),
             outlineBtn(t('leere_chatliste.einladen'), freundEinladen),
             const SizedBox(height: 8),

@@ -41,7 +41,7 @@ const Map<String, Map<String, String>> texteEinstieg = {
     'einstieg.erinnerungText':
         "You haven't checked your 12 words yet. Without them you can't get your identity back if this device is lost.",
     'einstieg.erinnerungNurEinmal':
-        "BitDM won't ask again. You can see your words any time in Settings.",
+        "BitDM won't ask again. You can see your words any time at the top of Settings, under \"Show your 12 words\".",
     'einstieg.erinnerungJetzt': 'Check now',
     'einstieg.erinnerungNein': 'Not now',
   },
@@ -75,7 +75,7 @@ const Map<String, Map<String, String>> texteEinstieg = {
     'einstieg.erinnerungText':
         'Du hast deine 12 Wörter noch nicht geprüft. Ohne die Wörter bekommst du deine Identität nicht zurück, wenn das Gerät verloren geht.',
     'einstieg.erinnerungNurEinmal':
-        'BitDM fragt nicht noch einmal. Deine Wörter siehst du jederzeit in den Einstellungen.',
+        'BitDM fragt nicht noch einmal. Deine Wörter siehst du jederzeit oben in den Einstellungen unter „Deine 12 Wörter zeigen“.',
     'einstieg.erinnerungJetzt': 'Jetzt prüfen',
     'einstieg.erinnerungNein': 'Nicht jetzt',
   },

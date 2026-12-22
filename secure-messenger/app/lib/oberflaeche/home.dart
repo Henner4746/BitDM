@@ -33,6 +33,7 @@ import '../bewegung.dart';
 import '../masse.dart';
 import '../core/crypto/wordlist_english.dart';
 import '../core/crypto/address.dart';
+import '../core/einladung.dart';
 import '../core/einladung_eingang.dart';
 import '../core/empfang.dart';
 import '../core/freund_einladen.dart';
@@ -321,9 +322,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   bool sheet = false, panic = false, wiped = false, copied = false;
 
-  /// Ob die zwoelf Woerter auf 'phrase' kopiert wurden — dann steht der
-  /// Hinweis unter dem Knopf (identitaet.dart, _woerterKopierknopf).
-  bool woerterKopiert = false;
+  /// Wie oft die zwoelf Woerter auf 'phrase' kopiert wurden — ab dem ersten
+  /// Mal steht der Hinweis unter dem Knopf, und jedes weitere startet seine
+  /// Frist neu (identitaet.dart, _woerterKopierknopf).
+  int woerterKopiert = 0;
 
   /// Was das letzte "Anfrage senden" bewirkt hat; null, solange es nichts zu
   /// sagen gibt. Bis 15.10.2026 ein bool, und "wahr" hiess immer "Anfrage

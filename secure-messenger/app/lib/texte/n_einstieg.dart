@@ -28,6 +28,10 @@ const Map<String, Map<String, String>> texteNEinstieg = {
     // "Kontakt hinzufuegen" mit der eigenen ID.
     'n_einstieg.eigeneId': "That is your own ID. Enter your friend's ID here.",
 
+    // Schritt 2 in der leeren Chatliste, wo es keinen Scanner gibt.
+    'n_einstieg.schritt2OhneKamera':
+        "Enter your friend's ID, or paste their invitation link, and send a request.",
+
     // Der QR-Code auf "Meine ID": nackte ID oder Einladungslink.
     'n_einstieg.qrBitdm': 'For BitDM',
     'n_einstieg.qrBitdmText': 'Your friend scans it in BitDM under "Add contact".',
@@ -50,6 +54,9 @@ const Map<String, Map<String, String>> texteNEinstieg = {
         'Noch keine Antwort. Vergleiche den Code und lass ihn auf dem anderen Gerät offen. Stimmt er nicht, brich ab und gib ihn neu ein.',
 
     'n_einstieg.eigeneId': 'Das ist deine eigene ID. Hier kommt die ID deines Freundes hinein.',
+
+    'n_einstieg.schritt2OhneKamera':
+        'Gib die ID deines Freundes ein oder füge seinen Einladungslink ein und sende eine Anfrage.',
 
     'n_einstieg.qrBitdm': 'Für BitDM',
     'n_einstieg.qrBitdmText': 'Dein Freund scannt ihn in BitDM unter „Kontakt hinzufügen“.',

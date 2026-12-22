@@ -65,6 +65,11 @@ extension _Einstellungen on _HomeState {
         // Die Hilfe steht ganz oben: wer hier landet, weil etwas nicht geht,
         // soll nicht erst bis zum Ende scrollen muessen.
         hilfeZeile(),
+        const SizedBox(height: 3),
+        // GLEICH DARUNTER DIE ZWOELF WOERTER. Bis 22.12.2026 standen sie elf
+        // Wischer weiter unten bei der Identitaet, und die Erinnerung sagte
+        // nur "in den Einstellungen".
+        _woerterZeile(),
         const SizedBox(height: 17),
         label6(t('general')),
         settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -427,26 +432,6 @@ extension _Einstellungen on _HomeState {
             const SizedBox(width: 8),
             Text(shortId(meineAdresseAnzeige), style: doto(size: 12.5, weight: FontWeight.w600, color: p.dim, spacing: 0.8)),
           ]),
-        ),
-        const SizedBox(height: 3),
-        // DIE ZWOELF WOERTER NOCH EINMAL. Bis hierher standen sie genau einmal
-        // da, direkt nach dem Anlegen; wer sie damals nicht sauber notiert
-        // hatte, kam nie wieder heran — obwohl die App sie die ganze Zeit
-        // hatte. Hinter einer frischen Anmeldung und mit Screenshot-Schutz.
-        KeyedSubtree(
-          key: const ValueKey('woerter-zeigen'),
-          child: settingCard(
-            onTap: _zeigeWoerter,
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t('phraseShow'), style: TextStyle(fontSize: 13.5, color: p.ink)),
-                  Text(t('phraseShowSub'), style: mono(size: 11, color: p.dim)),
-                ]),
-              ),
-              ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
-            ]),
-          ),
         ),
         const SizedBox(height: 3),
         // DAS SCHLUESSELBILD. Hier stand bis 25.09.2026 ein erfundener
