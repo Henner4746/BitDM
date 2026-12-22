@@ -19,6 +19,8 @@ import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/n_notfall_hilfe.dart';
+
 class FakeBasis implements SecretStore {
   Uint8List? inhalt = Uint8List.fromList(List.generate(16, (i) => i + 9));
   @override
@@ -218,9 +220,8 @@ void main() {
         await warte(tester);
         await tester.tap(find.text(textFuer(sprache, 'settings').toUpperCase()).last);
         await warte(tester);
-        tester.platformDispatcher.textScaleFactorTestValue = schrift;
         await tester.binding.setSurfaceSize(const Size(360, 640));
-        await warte(tester);
+        await stelleSchrift(tester, schrift);
         final zeile = find.text(textFuer(sprache, 'pw'));
         await tester.ensureVisible(zeile);
         await warte(tester, 1);

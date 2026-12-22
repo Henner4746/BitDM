@@ -151,8 +151,7 @@ void main() {
               groesse: groesse.width < 700 ? const Size(411, 891) : groesse);
           await _zuDenEinstellungen(tester, sprache);
           setzeGroesse(tester, groesse);
-          tester.platformDispatcher.textScaleFactorTestValue = schrift;
-          await warte(tester);
+          await stelleSchrift(tester, schrift);
           expect(tester.takeException(), isNull, reason: 'die Einstellungen selbst');
           // "Einrichten" gibt es mehrmals: der Knopf in der Karte zu diesem
           // Titel (erst die Spalte des Kopfes, dann die der Karte).
@@ -196,10 +195,9 @@ void main() {
           await tester.tap(find.byKey(ValueKey('chat-${st.aktiveKontakte.first.id}')).first);
           await warte(tester);
           setzeGroesse(tester, groesse);
-          tester.platformDispatcher.textScaleFactorTestValue = schrift;
           tester.view.viewInsets = const FakeViewPadding(bottom: 260);
           addTearDown(tester.view.resetViewInsets);
-          await warte(tester);
+          await stelleSchrift(tester, schrift);
           expect(tester.takeException(), isNull, reason: 'der Chat schon ohne Balken');
           await _loeseAus(tester, st);
           expect(_balken, findsOneWidget);

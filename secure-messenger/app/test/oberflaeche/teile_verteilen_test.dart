@@ -16,6 +16,7 @@ import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/n_dialoge_hilfe.dart';
+import '../support/n_notfall_hilfe.dart';
 
 /// Oeffnet das Blatt mit 2 von 3 Teilen.
 Future<AppState> _oeffneBlatt(WidgetTester tester, {String sprache = 'en'}) async {
@@ -105,8 +106,7 @@ void main() {
           (tester) async {
         final st = await _oeffneBlatt(tester, sprache: sprache);
         setzeGroesse(tester, const Size(360, 640));
-        tester.platformDispatcher.textScaleFactorTestValue = schrift;
-        await warte(tester);
+        await stelleSchrift(tester, schrift);
         await _waehle(tester, 0, demoZwei, sprache: sprache);
         expect(find.byKey(const ValueKey('teil-frage')), findsOneWidget);
         await tester.tap(find.text(textFuer(sprache, 'n_notfall.teilSenden')));

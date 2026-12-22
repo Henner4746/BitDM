@@ -61,8 +61,7 @@ void main() {
           // Auch eine Wallet, die sich nicht lesen laesst, ist eine.
           st.walletUnlesbar = true;
           setzeGroesse(tester, groesse);
-          tester.platformDispatcher.textScaleFactorTestValue = schrift;
-          await warte(tester);
+          await stelleSchrift(tester, schrift);
           await tester.ensureVisible(zeile);
           await warte(tester, 1);
           await tester.tap(zeile);
