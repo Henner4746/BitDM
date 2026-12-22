@@ -321,7 +321,7 @@ extension _Wiederherstellung on _HomeState {
           // weg.
           iconBtn('‹', _verlasseWiederherstellung),
           const SizedBox(width: 11),
-          Expanded(child: h2(t('restoreTitle'), size: 24)),
+          Expanded(child: h2(t('restoreTitle'), size: 24, neben: 55)),
         ]),
         const SizedBox(height: 12),
         Text(absaetze.first,

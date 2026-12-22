@@ -610,7 +610,10 @@ extension _Zugriff on _HomeState {
             // BEI GROSSER SCHRIFT DARUNTER: neben "EINRICHTEN" blieben auf
             // einem kleinen Telefon keine 80 Pixel, und "Geraetesperre" brach
             // Buchstabe fuer Buchstabe um (Nachttest vom 22.12.2026).
-            final darunter = MediaQuery.textScalerOf(ctx).scale(10) > 11;
+            // Und auf einem schmalen auch bei gewoehnlicher: da stand
+            // "Hardware-Sich / erheitsschlüss / el".
+            final darunter = MediaQuery.textScalerOf(ctx).scale(10) > 11 ||
+                MediaQuery.sizeOf(ctx).width < 400;
             final schild = Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(color: on ? p.tint : Colors.transparent, borderRadius: BorderRadius.circular(4), border: Border.all(color: on ? p.tintLine : p.line)),

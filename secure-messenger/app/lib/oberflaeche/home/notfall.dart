@@ -216,11 +216,8 @@ extension _Notfall on _HomeState {
     final zwei = TextEditingController();
     final fokusZwei = FocusNode();
     String? fehler;
-    final wort = await showDialog<String>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) {
-        void speichere() {
+    String? wort;
+        void speichere(BuildContext ctx, StateSetter neu) {
           // Verglichen wird in derselben Form, in der spaeter geprueft
           // wird — "Rote Katze" und "rote  katze" sind dasselbe Wort.
           if (FernCodewort.normalisiere(eins.text) != FernCodewort.normalisiere(zwei.text)) {
@@ -231,19 +228,24 @@ extension _Notfall on _HomeState {
             neu(() => fehler = t('wipeCodeShort'));
             return;
           }
-          Navigator.pop(ctx, eins.text);
+          wort = eins.text;
+          Navigator.pop(ctx);
         }
 
+    // DIESELBE HUELLE WIE UEBERALL (eingabe_dialog.dart): mit grosser Schrift
+    // und Tastatur waren die Felder sonst nicht zu sehen (Nachttest r10).
+    await _zeigeEingabe(
+      titel: t('wipeCodeTitle'),
+      gefuellt: () => eins.text.isNotEmpty || zwei.text.isNotEmpty,
+      tun: t('actSave'),
+      tunKey: const ValueKey('codewort-speichern'),
+      beiTun: speichere,
+      inhalt: (neu) {
         void vergissFehler() {
           if (fehler != null) neu(() => fehler = null);
         }
 
-        return AlertDialog(
-          key: const ValueKey('codewort-dialog'),
-          backgroundColor: p.surf,
-          title: Text(t('wipeCodeTitle'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        return [
               Text(t('wipeCodeBody'), style: mono(size: 12, color: p.muted, height: 1.5)),
               const SizedBox(height: 10),
               _nacktesGeheimFeld(eins, t('wipeCodeHint'),
@@ -252,33 +254,26 @@ extension _Notfall on _HomeState {
                   weiter: TextInputAction.next,
                   beiFertig: fokusZwei.requestFocus,
                   beiAenderung: vergissFehler),
-              _nacktesGeheimFeld(zwei, t('wipeCodeAgain'),
-                  feldKey: const ValueKey('codewort-zwei'),
-                  fokus: fokusZwei,
-                  weiter: TextInputAction.done,
-                  beiFertig: speichere,
-                  beiAenderung: vergissFehler),
-              if (fehler != null) ...[
-                const SizedBox(height: 8),
-                Text(fehler!, style: mono(size: 11.5, color: p.tintInk, height: 1.4)),
-              ],
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-            TextButton(onPressed: speichere, child: Text(t('actSave'))),
-          ],
-        );
-        },
-      ),
+              Builder(
+                builder: (ctx) => _nacktesGeheimFeld(zwei, t('wipeCodeAgain'),
+                    feldKey: const ValueKey('codewort-zwei'),
+                    fokus: fokusZwei,
+                    weiter: TextInputAction.done,
+                    beiFertig: () => speichere(ctx, neu),
+                    beiAenderung: vergissFehler),
+              ),
+              if (fehler != null) _eingabeFehler(fehler!),
+        ];
+      },
     );
     eins.clear();
     zwei.clear();
     _entsorgeNachDemSchliessen([eins, zwei, fokusZwei]);
-    if (wort == null || !mounted) return;
+    final neues = wort;
+    if (neues == null || !mounted) return;
     if (!await frischBestaetigt(frage: t('wipeCodeAsk'))) return;
     try {
-      await st.setzeFernCodewort(wort);
+      await st.setzeFernCodewort(neues);
       _hinweis(t('wipeCodeSaved'));
     } on NachweisNoetigException {
       _hinweis(t('unlockFailed'));
@@ -421,11 +416,7 @@ extension _Notfall on _HomeState {
     // Die Eingabetaste speichert auch; ein zweiter Druck, waehrend die
     // Anmeldung laeuft, soll nicht noch einmal fragen.
     var speichert = false;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) {
-        Future<void> speichere() async {
+        Future<void> speichere(BuildContext ctx, StateSetter neu) async {
           if (speichert) return;
           if (eins.text != zwei.text) {
             neu(() => fehler = t('pwMismatch'));
@@ -453,15 +444,18 @@ extension _Notfall on _HomeState {
           }
         }
 
+    await _zeigeEingabe(
+      titel: t('panicPw'),
+      gefuellt: () => eins.text.isNotEmpty || zwei.text.isNotEmpty,
+      tun: t('actSave'),
+      tunKey: const ValueKey('panik-speichern'),
+      beiTun: speichere,
+      inhalt: (neu) {
         void vergissFehler() {
           if (fehler != null) neu(() => fehler = null);
         }
 
-        return AlertDialog(
-          backgroundColor: p.surf,
-          title: Text(t('panicPw'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        return [
               Text(t('panicPwBody'), style: mono(size: 12, color: p.muted, height: 1.5)),
               // OHNE APP-PASSWORT: wo tippt man es dann ein? Im Passwortfeld,
               // das der Sperrbildschirm trotzdem anbietet (AppState
@@ -481,25 +475,17 @@ extension _Notfall on _HomeState {
                   weiter: TextInputAction.next,
                   beiFertig: fokusZwei.requestFocus,
                   beiAenderung: vergissFehler),
-              _nacktesGeheimFeld(zwei, t('panicPwAgain'),
-                  feldKey: const ValueKey('panik-zwei'),
-                  fokus: fokusZwei,
-                  weiter: TextInputAction.done,
-                  beiFertig: speichere,
-                  beiAenderung: vergissFehler),
-              if (fehler != null) ...[
-                const SizedBox(height: 8),
-                Text(fehler!, style: mono(size: 11.5, color: p.tintInk, height: 1.4)),
-              ],
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-            TextButton(onPressed: speichere, child: Text(t('actSave'))),
-          ],
-        );
-        },
-      ),
+              Builder(
+                builder: (ctx) => _nacktesGeheimFeld(zwei, t('panicPwAgain'),
+                    feldKey: const ValueKey('panik-zwei'),
+                    fokus: fokusZwei,
+                    weiter: TextInputAction.done,
+                    beiFertig: () => unawaited(speichere(ctx, neu)),
+                    beiAenderung: vergissFehler),
+              ),
+              if (fehler != null) _eingabeFehler(fehler!),
+        ];
+      },
     );
     // Das Passwort nicht laenger als noetig im Speicher stehen lassen.
     eins.clear();

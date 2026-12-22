@@ -402,8 +402,7 @@ void main() {
       await warte(tester);
       await tester.enterText(find.byKey(const ValueKey('codewort-eins')), wort);
       await tester.enterText(find.byKey(const ValueKey('codewort-zwei')), 'leuchtturm  am hafen');
-      await tester.tap(find.descendant(
-          of: find.byKey(const ValueKey('codewort-dialog')), matching: find.text('Save')));
+      await tester.tap(find.byKey(const ValueKey('codewort-speichern')));
       await bisDa(tester, find.text('Confirm it is you'));
       expect(find.text('Confirm it is you'), findsOneWidget,
           reason: 'das Codewort liess sich ohne Anmeldung setzen');

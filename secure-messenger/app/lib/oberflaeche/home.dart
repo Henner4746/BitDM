@@ -1123,7 +1123,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         // eine andere Baumform liesse Eingabefelder und Bildlauf ihren Stand
         // verlieren, sobald wieder etwas darueber liegt.
         child: Stack(fit: StackFit.expand, children: [
-          _imFenster ? geruest : Einbrennschutz(child: geruest),
+          // DIE FARBE DAHINTER: verschoben blieb am Rand sonst ein schwarzer
+          // Strich stehen, im hellen Thema gut zu sehen (Nachttest r10).
+          _imFenster ? geruest : ColoredBox(color: p.bg, child: Einbrennschutz(child: geruest)),
         ]),
       )),
     );

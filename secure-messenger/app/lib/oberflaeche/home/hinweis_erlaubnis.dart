@@ -94,7 +94,18 @@ extension _HinweisErlaubnis on _HomeState {
 
   /// "Einschalten" auf der Karte und in den Einstellungen.
   Future<void> _schalteHinweiseEin() async {
+    final uhr = Stopwatch()..start();
     var ok = await Benachrichtigungen.instanz.frageErlaubnis();
+    // HAT ANDROID GERADE GEFRAGT, ist das die Antwort. Danach ungefragt noch
+    // die Einstellungen zu oeffnen, uebergeht sie (Nachttest r10). Fragt
+    // Android nicht mehr, kommt das Nein sofort.
+    if (!ok && uhr.elapsedMilliseconds > 1000) {
+      if (mounted) {
+        _merkeHinweisStand(1);
+        await _leseHinweise();
+      }
+      return;
+    }
     // NACH EINEM NEIN FRAGT ANDROID NICHT MEHR, der Knopf taete dann nichts.
     // Also dorthin, wo es sich noch einschalten laesst. Der Browser hat keine
     // solche Seite, die sich oeffnen liesse — dann sagt es der Text.

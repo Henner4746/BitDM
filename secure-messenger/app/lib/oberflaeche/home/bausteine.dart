@@ -144,11 +144,35 @@ extension _Bausteine on _HomeState {
   // springt man von Abschnitt zu Abschnitt, statt durch acht Bildschirme
   // Einstellungen zu wischen. Vorgelesen in gewoehnlicher Schreibweise, ein
   // Wort in Grossbuchstaben buchstabiert manche Stimme.
-  Widget h2(String s, {double size = 26}) => Semantics(
-        container: true,
-        header: true,
-        child: Text(s.toUpperCase(), semanticsLabel: s, style: doto(size: size, weight: FontWeight.w700, color: p.ink, spacing: 0.4, height: 1.1)),
-      );
+  /// Eine Ueberschrift. [neben]: wie viel Breite in derselben Zeile schon weg
+  /// ist, etwa fuer den Zurueck-Knopf.
+  ///
+  /// SO GROSS, DASS DAS LAENGSTE WORT IN EINE ZEILE PASST. Mit Schrift 2,0
+  /// stand auf einem kleinen Telefon "WIEDERHERST" und darunter "ELLEN"
+  /// (Nachttest r10, 22.12.2026).
+  Widget h2(String s, {double size = 26, double neben = 0}) {
+    TextStyle stil(double g) =>
+        doto(size: g, weight: FontWeight.w700, color: p.ink, spacing: 0.4, height: 1.1);
+    final platz = math.max(80.0, MediaQuery.sizeOf(context).width - 44 - neben);
+    var breit = 0.0;
+    for (final wort in s.toUpperCase().split(RegExp(r'[\s-]+'))) {
+      final m = TextPainter(
+          text: TextSpan(text: wort, style: stil(size)),
+          textDirection: TextDirection.ltr,
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1)
+        ..layout();
+      breit = math.max(breit, m.width);
+      m.dispose();
+    }
+    return Semantics(
+      container: true,
+      header: true,
+      child: Text(s.toUpperCase(),
+          semanticsLabel: s,
+          style: stil(breit > platz ? (size * platz / breit).floorToDouble() : size)),
+    );
+  }
 
   Widget label6(String s) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
