@@ -123,6 +123,7 @@ extension _Chatsuche on _HomeState {
   Future<void> _oeffneTreffer(Message m) async {
     _sucheVerlassen();
     setState(() { screen = 'chat'; chat = m.chatId; sheet = false; });
+    _schreibmarkeInDenChat();
     await st.oeffneChatBeiNachricht(m.chatId, m.id);
   }
 

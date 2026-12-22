@@ -324,6 +324,7 @@ extension _Chatliste on _HomeState {
     // Wer aus der Suche heraus oeffnet, will danach wieder seine Liste sehen.
     _sucheVerlassen();
     setState(() { screen = 'chat'; chat = id; sheet = false; });
+    _schreibmarkeInDenChat();
     await st.unterhaltungOeffnen(id);
   }
 

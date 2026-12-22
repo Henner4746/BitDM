@@ -93,13 +93,17 @@ extension _Unterhaltung on _HomeState {
 
   /// Holt die Schreibmarke ins Feld (zurueck) — nach dem Senden, nach einem
   /// Befehl, beim Antworten und Bearbeiten.
+  /// Ob gerade eine Schreibzeile dasteht. `context` allein sagt das nicht: der
+  /// Knoten behaelt den alten, auch wenn das Feld laengst weg ist.
+  bool get _schreibzeileDa => _entwurfFokus.context?.mounted ?? false;
+
   ///
   /// NACH DEM BAU: das Blatt, aus dem der Aufruf oft kommt, gibt seinen Fokus
   /// erst beim Schliessen ab, und eine neue Leiste ueber dem Feld steht noch
   /// nicht.
   void _fokusInsFeld() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || screen != 'chat' || _entwurfFokus.context == null) return;
+      if (!mounted || screen != 'chat' || !_schreibzeileDa) return;
       if (_entwurfFokus.hasFocus) {
         // Schon da, aber die Tastatur ist womoeglich zu (Zurueck-Taste).
         if (!_amRechner) {
