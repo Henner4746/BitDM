@@ -360,9 +360,7 @@ Alpine benutzt musl als C-Bibliothek. Das Flutter-SDK bringt fertige
 Binaerdateien mit, die gegen glibc gebaut sind — der Dart-Uebersetzer, das
 `gen_snapshot`-Werkzeug und `libflutter_linux_gtk.so`. Flutter nennt musl
 nirgends als unterstuetzte Umgebung, und `gcompat` reicht fuer das Dart-SDK
-erfahrungsgemaess nicht. **Ich habe es nicht ausprobiert** — auf diesem
-Rechner laeuft Windows, und wie oben steht, ist ueberhaupt noch kein
-Linux-Bau gelaufen.
+erfahrungsgemaess nicht. **Ausprobiert hat es noch niemand.**
 
 Die Paketnamen waeren — **und keiner davon ist hier belegt**:
 `clang`, `cmake`, `samurai` (liefert `ninja`; auf neueren Ausgaben gibt es auch
@@ -457,6 +455,10 @@ gesendet wird erst auf Knopfdruck.
 ---
 
 ## Die verschluesselte Datenbank: woher sqlite3mc auf Linux kommt
+
+> Stand 30.07.2026, in einem Punkt ueberholt: Seit dem 25.09.2026 laedt der Hook
+> nichts mehr herunter, er uebersetzt `app/third_party/sqlite3mc/`. Die Datei im
+> Bundle heisst `lib/libsqlite3.so`.
 
 BitDM benutzt nicht das SQLite des Systems, sondern
 **SQLite3MultipleCiphers** — dasselbe SQLite, ergaenzt um Verschluesselung der
