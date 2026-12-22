@@ -1741,6 +1741,8 @@ class ChatRepository {
           [for (final s in spalten) z[s]]);
     }
 
+    final schonUngelesen = ungelesenJeChat();
+    final mitNeuen = <String>{};
     db.transaction((raw) {
       for (final z in liste('kontakte')) {
         if (draussen(z['address'])) continue;
@@ -1791,6 +1793,19 @@ class ChatRepository {
         zeile['weitergeleitet'] = zeile['weitergeleitet'] == 1 ? 1 : 0;
         einfuegen(raw, 'messages', _nachrichtSpalten, zeile);
         neu += raw.updatedRows;
+        if (raw.updatedRows > 0) mitNeuen.add('${z['chat_id']}');
+      }
+      // WAS AUS EINER SICHERUNG KOMMT, IST NICHT NEU. Ohne Vermerk zaehlte
+      // nach einem Umzug der ganze Verlauf jedes Chats als ungelesen. Lag hier
+      // schon etwas Ungelesenes, bleibt der Chat ungelesen: lieber eine zu
+      // grosse Zahl als eine neue Nachricht, die niemand bemerkt.
+      for (final chat in mitNeuen) {
+        if (schonUngelesen.containsKey(chat)) continue;
+        raw.execute(
+            'INSERT INTO gelesen (chat_id, bis_seq) '
+            'SELECT ?, MAX(seq) FROM messages WHERE chat_id = ? '
+            'ON CONFLICT(chat_id) DO UPDATE SET bis_seq = excluded.bis_seq',
+            [chat, chat]);
       }
       for (final z in liste('reaktionen')) {
         if (draussen(z['chat_id'])) continue;
