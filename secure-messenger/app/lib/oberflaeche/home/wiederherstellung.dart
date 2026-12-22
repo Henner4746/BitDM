@@ -309,8 +309,14 @@ extension _Wiederherstellung on _HomeState {
       // einmal tippen soll niemand muessen, nur weil es danach klemmte.
       phraseCtl.text = woerter.join(' ');
     }
+    // DANN DER SCHUTZ, WIE NACH DEM ANLEGEN. Bis 22.12.2026 ging es gleich in
+    // die Chatliste, und wer umzog, wurde nie gefragt. Im Browser schuetzt
+    // ohne Passwort gar nichts vor dem, der ihn als Naechster oeffnet.
+    // Ueberspringen geht wie dort; danach zur Chatliste ([go]).
+    final zumSchutz = fehler == null && st.faktoren.isEmpty;
     setState(() {
-      screen = fehler == null ? 'chats' : 'restore';
+      _schutzNachUmzug = zumSchutz;
+      screen = fehler != null ? 'restore' : zumSchutz ? 'secure' : 'chats';
       restoreFehler = fehler == null ? null : t(fehler);
     });
   }

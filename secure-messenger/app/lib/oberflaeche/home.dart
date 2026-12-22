@@ -156,6 +156,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// deshalb vergisst [_raeumeOberflaecheAuf] sie mit.
   WoerterProbe? _probe;
 
+  /// Ob der Schutz-Schritt ('secure') nach einem Wiederherstellen dasteht und
+  /// nicht nach dem Anlegen. Dann geht es danach zur Chatliste statt zu "Meine
+  /// ID" ([_Navigation.go]).
+  bool _schutzNachUmzug = false;
+
   /// Welche Nummern (1 bis 12) bei der letzten Kontrolle nicht stimmten: dann
   /// steht der Hinweis ueber der Liste. Leer: nichts zu sagen.
   List<int> _probeFalsch = const [];

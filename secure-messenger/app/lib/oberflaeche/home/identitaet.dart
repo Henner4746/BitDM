@@ -40,6 +40,7 @@ extension _Identitaet on _HomeState {
       _probe = null;
       _probeFalsch = const [];
       _probeGeschafft = false;
+      _schutzNachUmzug = false;
     });
     // In DIESEM Lauf steht die Kontrolle auf dem Weg; erinnert wird erst beim
     // naechsten Start ([_erinnereAnWoerter]).

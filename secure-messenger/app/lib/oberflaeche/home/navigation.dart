@@ -14,6 +14,13 @@ const List<String> reiter = ['chats', 'id', 'set'];
 extension _Navigation on _HomeState {
   // ---- actions ----
   void go(String s) {
+    // NACH DEM WIEDERHERSTELLEN FUEHRT DER SCHUTZ-SCHRITT ZUR CHATLISTE. Dort
+    // liegen die Karten, die jetzt zaehlen: "Sicherung einspielen", und dass
+    // ein anderes Geraet dieses hier noch aufnehmen muss.
+    if (screen == 'secure') {
+      if (s == 'id' && _schutzNachUmzug) s = 'chats';
+      _schutzNachUmzug = false;
+    }
     // Die Richtung mitfuehren, damit ein Tippen auf die Leiste genauso
     // aussieht wie ein Wischen dorthin. Sonst kaeme der Bildschirm beim Tippen
     // immer von rechts, auch wenn man nach links gegangen ist.
