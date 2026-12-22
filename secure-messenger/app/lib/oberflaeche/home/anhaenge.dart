@@ -427,8 +427,9 @@ extension _Anhaenge on _HomeState {
         child: Wrap(spacing: Masse.nah, runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center, children: [
           marke(t('onceTag')),
-          if (_dateiNurInDerApp(a, m))
-            _nurInDerApp(m)
+          // Die eigene vom anderen Geraet sagt weiter "gesendet".
+          if (!m.isMine && _dateiNurInDerApp(a))
+            _nurInDerApp(m, sprache ? 'n_anhang.einmalNurAndroid' : 'n_lesbar.nurInDerApp')
           else if (a.zustand == AnhangZustand.laedt)
             SizedBox(width: 140, child: _holBalken(cid, m.id, f?.anteil ?? 0, mitZahl: false))
           else if (laeuft)
@@ -533,9 +534,9 @@ extension _Anhaenge on _HomeState {
                 statt: a.zustand == AnhangZustand.da && !laeuft
                     ? '${groesseText(a.groesse)} · ${t('attachHere')}'
                     : null),
-          if (_dateiNurInDerApp(a, m)) ...[
+          if (_dateiNurInDerApp(a)) ...[
             const SizedBox(height: Masse.nah),
-            _nurInDerApp(m),
+            _nurInDerApp(m, sprache ? 'n_lesbar.anhoerenNurInDerApp' : 'n_lesbar.nurInDerApp'),
           ] else if (laeuft) ...[
             const SizedBox(height: Masse.innen),
             // MIT ABBRECHEN beim Holen (seit 22.12.2026): wer unterwegs aus
@@ -585,15 +586,18 @@ extension _Anhaenge on _HomeState {
   /// IM BROWSER GEHEN DATEIEN NICHT (kein dart:io), und das steht gleich da.
   /// Vorher bot die Blase "Datei holen" an, zeigte dann 0 % und scheiterte
   /// (Nachttest k1-8).
-  bool _dateiNurInDerApp(AnhangEintrag a, Message m) =>
+  ///
+  /// AUCH EIGENE: was man am Handy verschickt, steht im Browser als zweitem
+  /// Geraet genauso angekuendigt da. Aus dem Browser selbst geht keine Datei
+  /// hinaus.
+  bool _dateiNurInDerApp(AnhangEintrag a) =>
       imBrowser &&
-      !m.isMine &&
       const {AnhangZustand.angekuendigt, AnhangZustand.laedt, AnhangZustand.gescheitert}
           .contains(a.zustand);
 
-  Widget _nurInDerApp(Message m) => ConstrainedBox(
+  Widget _nurInDerApp(Message m, String text) => ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 220),
-        child: Text(t('n_lesbar.nurInDerApp'),
+        child: Text(t(text),
             key: ValueKey('nur-in-der-app-${m.id}'),
             style: mono(size: 11, color: p.muted, height: 1.45)),
       );

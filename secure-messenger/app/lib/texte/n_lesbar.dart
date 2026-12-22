@@ -11,6 +11,8 @@ const Map<String, Map<String, String>> texteNLesbar = {
     // Im Browser an einer fremden Datei, statt "Datei holen".
     'n_lesbar.nurInDerApp':
         'You can only see this file in the BitDM app. It does not work in the browser.',
+    'n_lesbar.anhoerenNurInDerApp':
+        'You can only listen to this in the BitDM app. It does not work in the browser.',
   },
   'de': <String, String>{
     'n_lesbar.spaeter': 'Später senden',
@@ -18,5 +20,7 @@ const Map<String, Map<String, String>> texteNLesbar = {
         'Schreib erst deine Nachricht. Dann kannst du hier wählen, wann sie rausgeht.',
     'n_lesbar.nurInDerApp':
         'Diese Datei siehst du nur in der BitDM-App. Im Browser geht das nicht.',
+    'n_lesbar.anhoerenNurInDerApp':
+        'Anhören geht nur in der BitDM-App. Im Browser geht das nicht.',
   },
 };
