@@ -801,7 +801,7 @@ extension _Unterhaltung on _HomeState {
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(color: p.line)),
                 textStyle: mono(size: 11, color: p.ink),
-                child: Builder(builder: (innen) => GestureDetector(
+                child: OhneBrowserMenue(child: Builder(builder: (innen) => GestureDetector(
                 key: const ValueKey('senden-knopf'),
                 // Das Feld JETZT fragen, nicht [bereit]: das stammt vom
                 // letzten Bauen und kann einen Tastendruck alt sein.
@@ -827,7 +827,7 @@ extension _Unterhaltung on _HomeState {
                       style: mono(size: 11.5, weight: FontWeight.w600,
                           color: bereit ? p.onAcc : p.muted, spacing: 1.2)),
                 ),
-              )),
+              ))),
               );
             },
           ),

@@ -30,7 +30,7 @@ extension _Gruppen on _HomeState {
           unterzeile,
           zeit,
           marken),
-      child: InkWell(
+      child: OhneBrowserMenue(child: InkWell(
       onTap: () => oeffneChat(g.id),
       onLongPress: () => unterhaltungMenue(g.id),
       onSecondaryTap: () => unterhaltungMenue(g.id),
@@ -68,7 +68,7 @@ extension _Gruppen on _HomeState {
           ]),
         ]),
       )),
-      ),
+      )),
     );
   }
 
