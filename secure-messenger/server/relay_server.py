@@ -35,7 +35,7 @@ S6  MEHRGERAETE (30.07.2026, docs/MEHRGERAETE.md). Alles, was frueher an einer
     Aufspielen mit einer bestehenden Datenbank passiert, steht bei
     wandere_auf_geraete().
 S7  AUDIT vom 25.09.2026. Speicherdach und Aufraeumen fuer Nonces und Eimer,
-    Deckel je Absender statt "die aelteste Zeile faellt" (schaffe_platz),
+    Deckel je Absender statt "die aelteste Zeile faellt" (platz_frei),
     mehrere offene Nonces je Geraet, Laengenpruefung im Buendel, IPv6 je /64
     und keine IP-Bremse ueber Tor, gedeckelter Vorraum fuer WebSockets,
     Rahmenbudget je Verbindung, strenges base64, kaputte Rahmen ohne
@@ -56,6 +56,11 @@ S9  SPERRLISTE (20.12.2026, winget-Richtlinie 2.12). Der Betreiber kann
     ohne Neustart neu gelesen. Gesperrte melden sich nicht mehr an, und an
     sie und von ihnen wird nichts mehr zugestellt. Einzelheiten bei
     SPERRLISTE_VORGABE.
+S10 WARTESCHLANGE OHNE STILLEN VERLUST (22.12.2026). Greift ein Deckel, wird
+    die neue Nachricht abgewiesen; geloescht wird keine wartende mehr. Die
+    Deckel zaehlen jetzt auch Bytes und sind deshalb deutlich hoeher, die
+    eigenen Zweitgeraete haben einen eigenen Topf. Siehe QUEUE_BYTES_PER_USER
+    und platz_frei.
 
 Ausserdem: Adressformat auf 56 Zeichen umgestellt (3-Byte-Pruefsumme statt 2),
 damit Base32 glatt aufgeht und kein Padding abgeschnitten werden muss.
@@ -65,6 +70,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import collections
 import hashlib
 import hmac
 import ipaddress
@@ -95,7 +101,7 @@ DB_PATH = Path(os.getenv("BITDM_DB", "bitdm_relay.db"))
 # Aufbewahrung. Umschalten auf "Wegwerf-Server" = diese Werte kleiner setzen;
 # der Umbau ist damit eine Konfigurationsaenderung, kein Code-Eingriff.
 QUEUE_TTL_SECONDS = int(os.getenv("BITDM_QUEUE_TTL", 14 * 24 * 3600))   # 14 Tage
-QUEUE_MAX_PER_USER = int(os.getenv("BITDM_QUEUE_MAX", 500))             # Nachrichten
+QUEUE_MAX_PER_USER = int(os.getenv("BITDM_QUEUE_MAX", 10_000))          # Nachrichten
 MAX_CIPHERTEXT_BYTES = int(os.getenv("BITDM_MAX_CT", 64 * 1024))        # 64 KiB
 
 # Ein Challenge-Nonce ist kurzlebig und nur einmal verwendbar.
@@ -191,45 +197,80 @@ OTK_LOW_WATERMARK = int(os.getenv("BITDM_OTK_LOW", 20))
 # (`py -c "print(180*65536/1024**2)"` -> 11.25). Bei drei Geraeten je Adresse
 # bleiben das die frueheren 60 Nutzernachrichten, im schlechtesten Fall aus
 # MEHRGERAETE.md §6 (9 Rahmen) noch 20. Die Platte bleibt trotzdem durch
-# QUEUE_MAX_TOTAL und QUEUE_MAX_PER_USER gedeckelt — diese Bremse ist nicht die
+# die Deckel der Warteschlange darunter begrenzt — diese Bremse ist nicht die
 # einzige Verteidigung, sondern nur die schnellste.
 MSG_CAPACITY = int(os.getenv("BITDM_MSG_BURST", 180))
 MSG_REFILL_PER_SEC = float(os.getenv("BITDM_MSG_REFILL", 6.0))
 
-# Ein Dach ueber der GANZEN Tabelle. Der Deckel darunter (QUEUE_MAX_PER_USER)
-# haengt an der Adresse, die der ABSENDER aussucht — ohne ein zweites, festes
-# Dach ist er beliebig oft zu haben.
+# ── Deckel der Warteschlange ──────────────────────────────────────────────
 #
-# 200 000 Zeilen sind im schlechtesten Fall (jede Zeile am
-# MAX_CIPHERTEXT_BYTES-Limit) rund 12,2 GiB
-# (`py -c "print(200000*65536/1024**3)"` -> 12.20703125; hier stand bis zum
-# 30.07.2026 "12,5 GiB", das sind 2,4 % daneben). Dem stehen heute 31 Konten
-# gegenueber, die zusammen hoechstens 15 500 Zeilen halten koennen — die Zahl
-# trifft also keinen ehrlichen Betrieb, sondern nur die Flut. Sie gehoert an
-# die Platte des jeweiligen Relays angepasst.
-QUEUE_MAX_TOTAL = int(os.getenv("BITDM_QUEUE_MAX_TOTAL", 200_000))
+# SEIT 22.12.2026 FAELLT KEINE WARTENDE NACHRICHT MEHR, UM PLATZ ZU MACHEN.
+#
+# Bis dahin lagen hoechstens 100 Nachrichten je Absender und Geraet, danach
+# loeschte der Relay seine eigene aelteste. Gemessen: 150 geschickt, 150
+# bestaetigt, 100 angekommen, und keine Seite erfuhr etwas. Es traf vor allem
+# das eigene Zweitgeraet: wer den PC eine Woche auslaesst und am Handy mehr als
+# 100 Nachrichten schreibt, dem fehlten am PC die aeltesten.
+#
+# Jetzt gilt: was ein `ack` bekommen hat, bleibt bis zur Zustellung oder bis
+# QUEUE_TTL_SECONDS liegen. Greift ein Deckel, wird die NEUE Nachricht mit
+# "Warteschlange voll" abgewiesen. Den Wortlaut kennen alle Apps im Umlauf: die
+# Nachricht bleibt dort als "wird gesendet" stehen und geht spaeter noch einmal
+# hinaus.
+#
+# ZWEI MASSE, STUECK UND BYTES. Die Stueckzahl allein deckelt die Platte nicht:
+# zwischen einem "ok" und dem groessten Umschlag (MAX_CIPHERTEXT_BYTES) liegt
+# der Faktor 100. Erst mit den Bytes duerfen die Stueckzahlen gross sein, ohne
+# dass ein kleiner Server volllaeuft: alles zusammen bleibt unter
+# QUEUE_BYTES_TOTAL (2 GiB; bis dahin waren 200 000 x 64 KiB = 12,2 GiB
+# moeglich). Der Wert gehoert an die Platte des jeweiligen Relays angepasst.
+#
+# WER WIE VIEL DARF:
+#   je Paar      ein Absender bei einem fremden Geraet
+#   eigene       die Kopien der eigenen Nachrichten fuer ein eigenes
+#                Zweitgeraet. Eigener Topf: kein Fremder kann ihn fuellen, und
+#                er nimmt den Kontakten nichts weg
+#   je Geraet    alle fremden Absender zusammen bei einem Geraet
+#   je Absender  ueber alle Empfaenger zusammen
+#   gesamt       die ganze Tabelle
+#
+# WARUM EIN FREMDER DIE TOEPFE NICHT ZUSTELLEN KANN, obwohl nichts mehr
+# geworfen wird: siehe TOPF_STUFEN.
+QUEUE_BYTES_PER_USER = int(os.getenv("BITDM_QUEUE_BYTES", 64 * 1024**2))
+QUEUE_MAX_EIGENE = int(os.getenv("BITDM_QUEUE_MAX_OWN", 5000))
+QUEUE_BYTES_EIGENE = int(os.getenv("BITDM_QUEUE_BYTES_OWN", 64 * 1024**2))
+QUEUE_MAX_JE_PAAR = int(os.getenv("BITDM_QUEUE_MAX_PAIR", 1000))
+QUEUE_BYTES_JE_PAAR = int(os.getenv("BITDM_QUEUE_BYTES_PAIR", 16 * 1024**2))
+QUEUE_MAX_JE_ABSENDER = int(os.getenv("BITDM_QUEUE_MAX_SENDER", 10_000))
+QUEUE_BYTES_JE_ABSENDER = int(os.getenv("BITDM_QUEUE_BYTES_SENDER", 128 * 1024**2))
+QUEUE_MAX_TOTAL = int(os.getenv("BITDM_QUEUE_MAX_TOTAL", 500_000))
+QUEUE_BYTES_TOTAL = int(os.getenv("BITDM_QUEUE_BYTES_TOTAL", 2 * 1024**3))
 
-# ── Deckel JE ABSENDER (Audit vom 25.09.2026) ─────────────────────────────
+# WER NUR ABWEIST STATT ZU WERFEN, macht aus einem vollen Topf eine Waffe: ein
+# Fremder fuellt ihn, und die Freunde werden abgewiesen. Deshalb gilt in jedem
+# Topf, den sich mehrere teilen (ein Geraet, die ganze Tabelle): JE VOLLER ER
+# IST, DESTO WENIGER DARF EIN EINZELNER DARIN HABEN. Bis zur Haelfte gilt sein
+# voller Deckel, bis drei Viertel ein Zehntel davon, darueber ein Hundertstel.
+# Das letzte Viertel gehoert damit denen, die wenig liegen haben.
 #
-# QUEUE_MAX_PER_USER allein war eine Waffe: stand ein Geraet an seinem Deckel,
-# fiel die aelteste Zeile weg — gleichgueltig, von wem sie war. Ein Fremder,
-# der die Adresse kennt, konnte so mit 500 Rahmen alles wegspuelen, was
-# echte Kontakte dem abwesenden Opfer hinterlassen hatten. Und QUEUE_MAX_TOTAL
-# liess sich von EINEM Absender allein fuellen, der damit die Offline-
-# Zustellung fuer alle anderen abstellte.
+# WAS EIN ANGREIFER BRAEUCHTE, um ein Geraet (10 000 Plaetze, 1000 je Paar) fuer
+# jemanden mit weniger als zehn wartenden Nachrichten zuzustellen: 5 Adressen
+# fuer die erste Haelfte, 25 fuer das dritte Viertel, 250 fuer das letzte. Neue
+# Adressen gibt es je Anschluss hoechstens 100 am Tag (NEUE_ADRESSEN_JE_TAG).
+# Und auch dann ist nichts verloren: die Nachricht wartet beim Absender.
 #
-# QUEUE_MAX_JE_PAAR: so viele Zeilen darf EIN Absender bei EINEM Zielgeraet
-# liegen haben. Darueber faellt SEINE eigene aelteste Zeile weg, nie die
-# eines anderen. 100 ungelesene Nachrichten von einer Person an ein Geraet
-# sind viel; wer mehr schreibt, verdraengt nur sich selbst.
-#
-# QUEUE_MAX_JE_ABSENDER: so viele Zeilen darf ein Absender insgesamt liegen
-# haben, ueber alle Empfaenger. Darueber wird er abgewiesen ("Warteschlange
-# voll", derselbe Wortlaut, den aeltere Clients schon kennen). 2000 sind 20
-# volle Paare — weit ueber jedem ehrlichen Gebrauch, und 100 solcher
-# Absender braucht es, um QUEUE_MAX_TOTAL zu fuellen statt einen.
-QUEUE_MAX_JE_PAAR = int(os.getenv("BITDM_QUEUE_MAX_PAIR", 100))
-QUEUE_MAX_JE_ABSENDER = int(os.getenv("BITDM_QUEUE_MAX_SENDER", 2000))
+# Ein fester Anteil "so viel, wie noch frei ist" reicht NICHT: jeder naechste
+# Flutende bekaeme die Haelfte des Restes, und nach 14 Adressen waere der Topf
+# zu.
+TOPF_STUFEN = ((0.5, 1.0), (0.75, 0.1), (1.0, 0.01))
+
+# Wie viele Kennungen EIN Nachweis-Rahmen ("empfangen") hoechstens nennt. Die
+# App nennt eine je Rahmen. Ein eigener Wert und nicht QUEUE_MAX_PER_USER: der
+# ist seit 22.12.2026 so gross, dass ein Rahmen voller Kennungen den Event-Loop
+# spuerbar aufhielte.
+NACHWEIS_MAX = 500
+# In so grossen Haeppchen geht ein Rueckstand hinaus (stelle_nach).
+NACHSTELL_HAEPPCHEN = 100
 
 # ── Die WebSocket vor und nach der Anmeldung ──────────────────────────────
 #
@@ -258,10 +299,15 @@ WS_VORRAUM_MAX = int(os.getenv("BITDM_WS_PREAUTH_MAX", 1000))
 
 # Rahmen-Budget JE VERBINDUNG, fuer JEDE Art von Rahmen — auch die, die an
 # keiner anderen Bremse haengen (empfangen, geraeus, unbekannte Arten,
-# kaputtes JSON). Grosszuegig: nach dem Verbinden bestaetigt ein Client
-# seinen ganzen Rueckstand (bis QUEUE_MAX_PER_USER = 500 Rahmen am Stueck),
-# und Fanout vervielfacht jede Nutzernachricht. Wer es trotzdem leert, wird
-# mit 4429 getrennt und darf neu verbinden.
+# kaputtes JSON). Grosszuegig: Fanout vervielfacht jede Nutzernachricht. Wer es
+# trotzdem leert, wird mit 4429 getrennt und darf neu verbinden.
+#
+# EIN NACHWEIS, DER WIRKLICH EINE ZEILE LOESCHT, KOSTET NICHTS (Rahmenbudget.
+# erstatte). Nach dem Verbinden bestaetigt ein Client seinen ganzen Rueckstand,
+# einen Rahmen je Nachricht, und der darf seit 22.12.2026 Tausende gross sein.
+# Ohne die Erstattung flog er dabei mit 4429 hinaus. Eine Zeile laesst sich nur
+# einmal loeschen, und jede hat ihren Absender schon eine Marke gekostet: daraus
+# wird also keine Flut.
 RAHMEN_BURST = float(os.getenv("BITDM_FRAME_BURST", 1000))
 RAHMEN_REFILL_PER_SEC = float(os.getenv("BITDM_FRAME_REFILL", 50.0))
 
@@ -416,12 +462,12 @@ KYBER_OTK_MAX_JE_BUENDEL = int(os.getenv("BITDM_KYBER_OTK_MAX", 50))
 # Ein voller Relay sind IDENTITAETEN_MAX x GERAETE_MAX = 50 000 x 5 =
 # 250 000 Geraete. Das kostet im schlechtesten Fall
 #
-#   Warteschlange (QUEUE_MAX_TOTAL x 64 KiB)            12,2 GiB
+#   Warteschlange (QUEUE_BYTES_TOTAL)                     2,0 GiB
 #   EC-Einmalschluessel  250 000 x 200 x 192 Byte        8,9 GiB
 #   identities mit Kyber 250 000 x 2126 Byte              0,5 GiB
 #   Kyber-Einmal OHNE Dach 250 000 x 50 x 2141 Byte      24,9 GiB
 #
-# (`py -c "print(250000*50*2141/1024**3)"` -> 24.92...). Zusammen 46,6 GiB —
+# (`py -c "print(250000*50*2141/1024**3)"` -> 24.92...). Zusammen 36,3 GiB —
 # mehr, als auf dem Haupt-VPS ueberhaupt frei ist (rund 36 GB). Die Kyber-
 # Einmalschluessel allein waeren der groesste Posten, groesser als die ganze
 # Warteschlange, und anders als die heilen sie nicht von selbst: purge_expired
@@ -431,7 +477,7 @@ KYBER_OTK_MAX_JE_BUENDEL = int(os.getenv("BITDM_KYBER_OTK_MAX", 50))
 #
 # MIT DACH: 500 000 Zeilen x 2141 Byte = 1,0 GiB
 # (`py -c "print(500000*2141/1024**3)"` -> 0.997). Ein voller Relay braucht
-# damit 12,2 + 8,9 + 0,5 + 1,0 = 22,6 GiB. Ehrlich passen darunter 10 000
+# damit 2,0 + 8,9 + 0,5 + 1,0 = 12,4 GiB. Ehrlich passen darunter 10 000
 # Geraete mit vollem Vorrat — bei heute 31 Konten trifft die Zahl nur die
 # Flut. Wie QUEUE_MAX_TOTAL gehoert sie an die Platte des Relays angepasst.
 #
@@ -481,10 +527,10 @@ def kyber_pflicht() -> bool:
 # Jedes Geraet kostet dem ABSENDER eine eigene Verschluesselung und diesem
 # Server eine eigene Warteschlangenzeile. Schlechtester Fall fuer EINE
 # Nutzernachricht: 5 Geraete der Gegenstelle + 4 eigene = 9 Umschlaege. Platte
-# je Adresse: 5 x QUEUE_MAX_PER_USER 500 x MAX_CIPHERTEXT_BYTES 64 KiB =
-# 156,25 MiB (`py -c "print(5*500*65536/1024**2)"` -> 156.25; je Geraet
-# 31,25 MiB). Einmalschluessel: 5 x 100 = 500 je Adresse, OTK_MAX_JE_BUENDEL
-# gilt weiter JE BUENDEL, also je Geraet.
+# je Adresse: 5 x (QUEUE_BYTES_PER_USER + QUEUE_BYTES_EIGENE) = 640 MiB, und
+# alle Adressen zusammen nie mehr als QUEUE_BYTES_TOTAL. Einmalschluessel:
+# 5 x 100 = 500 je Adresse, OTK_MAX_JE_BUENDEL gilt weiter JE BUENDEL, also je
+# Geraet.
 #
 # Fuenf deckt Telefon + Tablet + Laptop + Schreibtisch + Reserve.
 GERAETE_MAX = int(os.getenv("BITDM_GERAETE_MAX", 5))
@@ -493,10 +539,10 @@ GERAETE_MAX = int(os.getenv("BITDM_GERAETE_MAX", 5))
 # weggeraeumt wird.
 #
 # WARUM ES DIESE FRIST BRAUCHT: die Warteschlange haengt jetzt am Geraet. Ein
-# totes Telefon steht dauerhaft an seinem Deckel (QUEUE_MAX_PER_USER), und ab
-# da faellt fuer JEDEN Absender an dieses Geraet die aelteste Zeile weg —
-# solange die Zeile lebt, ist die Adresse teilweise unbeschickbar. Bei einer
-# Warteschlange je Adresse fiel das niemandem auf.
+# totes Telefon steht irgendwann dauerhaft an seinem Deckel
+# (QUEUE_MAX_PER_USER), und ab da wird jeder Absender an dieses Geraet
+# abgewiesen — solange die Zeile lebt, ist die Adresse teilweise unbeschickbar.
+# Bei einer Warteschlange je Adresse fiel das niemandem auf.
 #
 # 30 Tage sind laenger als der Urlaub eines Tablets und kuerzer als
 # "vergessen". Entscheidet der Betreiber, wie alle Aufbewahrungsfristen.
@@ -1408,10 +1454,9 @@ def init_db(path: Path) -> sqlite3.Connection:
     # Index auf die Praefixspalte kostet nur Schreibarbeit.
     conn.execute("DROP INDEX IF EXISTS idx_queue_recipient")
 
-    # Die Deckel je Absender (schaffe_platz) zaehlen je (Empfaenger, Geraet,
-    # Absender) und je Absender. Ohne diese beiden Indizes liefe jede
-    # gepufferte Nachricht ueber die ganze Tabelle — genau unter der Flut,
-    # gegen die die Deckel gebaut sind.
+    # Fuer die Zustellung und das Loeschen je Geraet bzw. je Absender. Die
+    # Deckel selbst zaehlen seit 22.12.2026 nicht mehr hier, sondern lesen
+    # den mitgefuehrten Stand (fuehre_queue_stand).
     #
     # idx_queue_paar ersetzt idx_queue_empfaenger: dessen Spalten sind sein
     # Praefix, jede Abfrage nach (recipient, recipient_device) nimmt ihn
@@ -1440,7 +1485,86 @@ def init_db(path: Path) -> sqlite3.Connection:
     # "no such column".
     ergaenze_kyber_spalten(conn)
     ergaenze_spk_geraete_sig(conn)
+    # Ganz zum Schluss: die Ausloeser nennen recipient_device, und das gibt es
+    # in einer alten Datenbank erst nach den ALTERs oben.
+    fuehre_queue_stand(conn)
     return conn
+
+
+def fuehre_queue_stand(conn: sqlite3.Connection) -> None:
+    """Fuehrt mit, wie viel je (Empfaenger, Geraet, Absender) und insgesamt
+    in `queue` liegt, in Stueck UND in Bytes.
+
+    WARUM MITGEFUEHRT UND NICHT GEZAEHLT: platz_frei fragt vor JEDER
+    gepufferten Nachricht, synchron auf dem Event-Loop. Gemessen auf diesem
+    Schema kostet `SELECT COUNT(*) FROM queue` 0,047 ms bei 100 000 Zeilen,
+    aber 10,9 ms bei 800 000, und die Bytes gibt kein Index her. Ein Riegel,
+    der genau unter der Flut teuer wird, gegen die er gebaut ist, waere selbst
+    der Angriff.
+
+    WARUM AUSLOESER (Trigger) UND KEIN ZAEHLER IM SPEICHER, wie er hier bis
+    22.12.2026 stand: der Zaehler musste an sechs Stellen von Hand mitlaufen,
+    kannte nur Stueck und wurde stuendlich gegen die Tabelle geradegerueckt.
+    Ein Ausloeser sieht jedes INSERT und DELETE, gleich von wem, in derselben
+    Transaktion: faellt sie zurueck, faellt der Stand mit.
+
+    BEI JEDEM START NEU AUFGEBAUT. Das ist zugleich die Umstellung einer
+    Datenbank von vor dem 22.12.2026, und es heilt eine Hand an der Datenbank.
+    `LENGTH` auf einem BLOB liest nur den Zeilenkopf, nicht den Inhalt.
+
+    KEINE NEUE ANGABE UEBER NIEMANDEN: wer wem wie viel wartende Post
+    hinterlassen hat, steht in `queue` ohnehin. Die Zeile verschwindet mit der
+    letzten Nachricht des Paares.
+    """
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS queue_stand (
+            recipient        TEXT NOT NULL,
+            recipient_device INTEGER NOT NULL,
+            sender           TEXT NOT NULL,
+            zeilen           INTEGER NOT NULL,
+            bytes            INTEGER NOT NULL,
+            PRIMARY KEY (recipient, recipient_device, sender)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS idx_queue_stand_absender
+            ON queue_stand(sender);
+        -- Genau eine Zeile: die Summe ueber alles.
+        CREATE TABLE IF NOT EXISTS queue_summe (
+            id     INTEGER PRIMARY KEY CHECK (id = 1),
+            zeilen INTEGER NOT NULL,
+            bytes  INTEGER NOT NULL
+        );
+        CREATE TRIGGER IF NOT EXISTS queue_dazu AFTER INSERT ON queue BEGIN
+            INSERT INTO queue_stand VALUES (NEW.recipient, NEW.recipient_device,
+                NEW.sender, 1, LENGTH(NEW.ciphertext))
+            ON CONFLICT(recipient, recipient_device, sender) DO UPDATE SET
+                zeilen = zeilen + 1, bytes = bytes + excluded.bytes;
+            UPDATE queue_summe SET zeilen = zeilen + 1,
+                bytes = bytes + LENGTH(NEW.ciphertext);
+        END;
+        CREATE TRIGGER IF NOT EXISTS queue_weg AFTER DELETE ON queue BEGIN
+            UPDATE queue_stand SET zeilen = zeilen - 1,
+                bytes = bytes - LENGTH(OLD.ciphertext)
+            WHERE recipient = OLD.recipient
+              AND recipient_device = OLD.recipient_device
+              AND sender = OLD.sender;
+            DELETE FROM queue_stand
+            WHERE recipient = OLD.recipient
+              AND recipient_device = OLD.recipient_device
+              AND sender = OLD.sender AND zeilen <= 0;
+            UPDATE queue_summe SET zeilen = zeilen - 1,
+                bytes = bytes - LENGTH(OLD.ciphertext);
+        END;
+    """)
+    with conn:
+        conn.execute("DELETE FROM queue_stand")
+        conn.execute(
+            "INSERT INTO queue_stand SELECT recipient, recipient_device, sender,"
+            " COUNT(*), SUM(LENGTH(ciphertext)) FROM queue"
+            " GROUP BY recipient, recipient_device, sender")
+        conn.execute("DELETE FROM queue_summe")
+        conn.execute(
+            "INSERT INTO queue_summe SELECT 1, COUNT(*),"
+            " COALESCE(SUM(LENGTH(ciphertext)), 0) FROM queue")
 
 
 def ergaenze_spk_geraete_sig(conn: sqlite3.Connection) -> bool:
@@ -1628,13 +1752,13 @@ def wandere_auf_geraete(conn: sqlite3.Connection) -> bool:
     return True
 
 
-def loesche_geraet(uid: str, geraet: int) -> tuple[int, int]:
+def loesche_geraet(uid: str, geraet: int) -> int:
     """Eine Geraetezeile samt ihrer Post entfernen.
 
-    Rueckgabe: (geloeschte Warteschlangenzeilen, geloeschte Kyber-
-    Einmalschluessel) — beide Zahlen fuehren einen mitgezaehlten Stand
-    (_queue_zeilen, _kyber_zeilen), und der Aufrufer schreibt sie erst NACH
-    dem Commit fort.
+    Rueckgabe: geloeschte Kyber-Einmalschluessel. Die Zahl fuehrt einen
+    mitgezaehlten Stand (_kyber_zeilen), und der Aufrufer schreibt sie erst
+    NACH dem Commit fort. Den Stand der Warteschlange fuehren die Ausloeser
+    mit (fuehre_queue_stand).
 
     Die EC-Einmalschluessel nimmt die Kaskade. Die Warteschlange NICHT — sie
     zeigt auf keine Geraetezeile und wuerde sonst als Post an ein Geraet
@@ -1651,15 +1775,14 @@ def loesche_geraet(uid: str, geraet: int) -> tuple[int, int]:
 
     Ruft NUR auf, wer die schreibsperre schon haelt.
     """
-    cur = db.execute("DELETE FROM queue WHERE recipient=? AND recipient_device=?",
-                     (uid, geraet))
-    weg = cur.rowcount
+    db.execute("DELETE FROM queue WHERE recipient=? AND recipient_device=?",
+               (uid, geraet))
     kyber_weg = db.execute(
         "DELETE FROM one_time_kyber_prekeys WHERE user_id=? AND device_id=?",
         (uid, geraet)).rowcount
     db.execute("DELETE FROM identities WHERE user_id=? AND device_id=?",
                (uid, geraet))
-    return weg, kyber_weg
+    return kyber_weg
 
 
 def raeume_vergessene_geraete() -> int:
@@ -1667,9 +1790,9 @@ def raeume_vergessene_geraete() -> int:
 
     Ein Geraet, das nie wieder kommt, heilte frueher allein durch
     QUEUE_TTL_SECONDS. Das reicht nicht mehr: solange seine Zeile lebt, hat es
-    eine eigene Warteschlange, die dauerhaft am Deckel steht — und ab da faellt
-    fuer jeden Absender an dieses Geraet die aelteste Zeile weg. Ein totes
-    Telefon macht die Adresse damit teilweise unbeschickbar.
+    eine eigene Warteschlange, und steht die am Deckel, wird jeder Absender an
+    dieses Geraet abgewiesen. Ein totes Telefon macht die Adresse damit
+    teilweise unbeschickbar.
     """
     cutoff = time.time() - GERAET_TTL
     # Nie per /ws angemeldet (last_seen = 0) und seit NIE_VERBUNDEN_TTL nicht
@@ -1677,7 +1800,6 @@ def raeume_vergessene_geraete() -> int:
     # Bestandszeilen von vor dem Mehrgeraete-Umbau trifft es nicht, sie
     # tragen den Zeitpunkt der Wanderung (wandere_auf_geraete).
     nie_cutoff = time.time() - NIE_VERBUNDEN_TTL
-    entfernte_zeilen = 0
     entfernte_kyber = 0
     with schreibsperre:
         with db:
@@ -1687,14 +1809,11 @@ def raeume_vergessene_geraete() -> int:
                 (cutoff, nie_cutoff),
             ).fetchall()
             for uid, geraet in tot:
-                q, k = loesche_geraet(uid, geraet)
-                entfernte_zeilen += q
-                entfernte_kyber += k
+                entfernte_kyber += loesche_geraet(uid, geraet)
         # Nach dem Commit, aber noch unter der Sperre: register() liest den
         # Kyber-Stand unter derselben Sperre und soll keinen sehen, der der
         # Tabelle vorauslaeuft.
         kyber_zeilen_aendern(-entfernte_kyber)
-    queue_zeilen_aendern(-entfernte_zeilen)
     return len(tot)
 
 
@@ -2719,9 +2838,7 @@ async def lifespan(app: FastAPI):
     if vergessen:
         print(f"[i] {vergessen} vergessene Geraete entfernt")
     # Ohne diese Zeile stuende der Zaehler nach einem Neustart auf 0 und
-    # QUEUE_MAX_TOTAL waere wirkungslos, bis die erste Stunde um ist.
-    queue_zeilen_neu_zaehlen()
-    # Dasselbe fuer KYBER_OTK_MAX_GESAMT.
+    # KYBER_OTK_MAX_GESAMT waere wirkungslos, bis die erste Stunde um ist.
     kyber_zeilen_neu_zaehlen()
     wal_leeren()
 
@@ -2737,7 +2854,6 @@ async def lifespan(app: FastAPI):
                 vergessen = raeume_vergessene_geraete()
                 if vergessen:
                     print(f"[i] {vergessen} vergessene Geraete entfernt")
-                queue_zeilen_neu_zaehlen()
                 kyber_zeilen_neu_zaehlen()
                 wal_leeren()
             except sqlite3.Error as exc:
@@ -2791,40 +2907,13 @@ connections: dict[str, dict[int, WebSocket]] = {}
 # Ein Tupel waere sauberer, aendert aber jede Fundstelle von `connections`.
 nachweisfaehig: dict[str, dict[int, bool]] = {}
 
-# Wie viele Zeilen in `queue` stehen — mitgefuehrt statt gezaehlt.
-#
-# WARUM NICHT EINFACH "SELECT COUNT(*) FROM queue" JE NACHRICHT: gemessen mit
-# dem hier installierten SQLite 3.50.4 auf diesem Schema — 0,047 ms bei 100 000
-# Zeilen, aber 2,3 ms bei 200 000, 5,0 ms bei 400 000 und 10,9 ms bei 800 000
-# (der Zaehlvorgang laeuft ueber die Seiten von idx_queue_ts und wird teuer,
-# sobald der Index nicht mehr in den Seitenpuffer passt). Jeder db-Aufruf in
-# ws_endpoint laeuft synchron auf dem Event-Loop; diese Millisekunden treffen
-# ALLE Verbindungen. Ein Riegel, der genau unter der Flut teuer wird, gegen die
-# er gebaut ist, waere selbst der Angriff.
-_queue_zeilen = 0
-
-
-def queue_zeilen_neu_zaehlen() -> int:
-    """Setzt den Zaehler gegen die Tabelle zurueck.
-
-    Der Zaehler wird an zwei Stellen fortgeschrieben; jede davon kann
-    danebenliegen, wenn eine Transaktion nicht durchgeht. Einmal je Stunde
-    gegen die Wahrheit zu pruefen kostet einen Zaehlvorgang und begrenzt jeden
-    Irrtum auf eine Stunde.
-    """
-    global _queue_zeilen
-    with schreibsperre:
-        _queue_zeilen = db.execute("SELECT COUNT(*) FROM queue").fetchone()[0]
-    return _queue_zeilen
-
-
-def queue_zeilen_aendern(delta: int) -> None:
-    global _queue_zeilen
-    _queue_zeilen = max(0, _queue_zeilen + delta)
+def queue_summe() -> tuple[int, int]:
+    """(Zeilen, Bytes) der ganzen Warteschlange, mitgefuehrt."""
+    return db.execute("SELECT zeilen, bytes FROM queue_summe").fetchone()
 
 
 # Wie viele Zeilen in `one_time_kyber_prekeys` stehen — mitgezaehlt fuer
-# KYBER_OTK_MAX_GESAMT, aus demselben Grund wie _queue_zeilen.
+# KYBER_OTK_MAX_GESAMT, aus demselben Grund wie fuehre_queue_stand.
 #
 # GEMESSEN am 16.10.2026: `SELECT COUNT(*)` ueber 100 000 Kyber-Zeilen
 # braucht 8,5 ms, am Dach (500 000) also rund 40 ms. /register haelt dabei
@@ -2834,8 +2923,8 @@ def queue_zeilen_aendern(delta: int) -> None:
 # drei Stellen, die die Tabelle veraendern, den Stand fort: register(),
 # get_prekey() und loesche_geraet() ueber seine Aufrufer.
 #
-# ANDERS ALS _queue_zeilen wird dieser Stand nur UNTER der schreibsperre und
-# erst NACH dem Commit geaendert. register() entscheidet daran, wie viele
+# Dieser Stand wird nur UNTER der schreibsperre und erst NACH dem Commit
+# geaendert. register() entscheidet daran, wie viele
 # Schluessel es noch annimmt; ein Stand, der der Tabelle vorauslaeuft oder
 # nachhinkt, liesse das Dach durchlaessig werden oder zu frueh zugehen.
 # Laeuft er trotzdem einmal daneben (eine Hand an der Datenbank, siehe
@@ -2858,134 +2947,63 @@ def kyber_zeilen_aendern(delta: int) -> None:
     _kyber_zeilen = max(0, _kyber_zeilen + delta)
 
 
-# Der Absender mit den meisten Zeilen in der ganzen Tabelle, zwischengemerkt:
-# (absender, zeilen, monotonic-Zeitpunkt). Nur am Dach gebraucht.
-#
-# WARUM ZWISCHENGEMERKT: die Frage laeuft ueber den ganzen Index
-# idx_queue_absender, bei 200 000 Zeilen einige Millisekunden — synchron auf
-# dem Event-Loop. Am Dach steht der Relay genau dann, wenn jemand flutet, und
-# ein Riegel, der je Rahmen teuer wird, waere selbst der Angriff (dieselbe
-# Ueberlegung wie bei _queue_zeilen). Fuenf Sekunden alt darf die Antwort
-# sein: der Schwerste von vor fuenf Sekunden ist auch jetzt noch schwer.
-_schwerster: tuple[str, int, float] | None = None
-SCHWERSTER_FRIST = 5.0
+def platz_frei(to: str, geraet: int, absender: str, groesse: int) -> bool:
+    """Ob EINE neue Zeile von `groesse` Bytes von `absender` an (`to`,
+    `geraet`) noch Platz hat. False: "Warteschlange voll".
 
+    GEWORFEN WIRD NICHTS (seit 22.12.2026, siehe "Deckel der Warteschlange"
+    oben). Bis dahin fiel am Deckel eine aeltere Zeile, zuletzt die des
+    schwersten Absenders: die Nachricht war weg, der Absender hatte sein `ack`,
+    und niemand erfuhr etwas.
 
-def _schwerster_absender() -> tuple[str, int] | None:
-    """Ruft NUR auf, wer die schreibsperre schon haelt."""
-    global _schwerster
-    jetzt = time.monotonic()
-    if _schwerster is not None and jetzt - _schwerster[2] < SCHWERSTER_FRIST:
-        return _schwerster[0], _schwerster[1]
-    zeile = db.execute(
-        "SELECT sender, COUNT(*) AS n FROM queue GROUP BY sender"
-        " ORDER BY n DESC LIMIT 1").fetchone()
-    _schwerster = (zeile[0], zeile[1], jetzt) if zeile else None
-    return (zeile[0], zeile[1]) if zeile else None
+    In einem geteilten Topf (ein Geraet, die ganze Tabelle) darf ein Einzelner
+    umso weniger haben, je voller er ist: siehe TOPF_STUFEN.
 
-
-def _wirf_aelteste(bedingung: str, werte: tuple) -> int:
-    """Die aelteste Zeile, auf die `bedingung` passt. Rueckgabe: 0 oder 1.
-
-    Ruft NUR auf, wer die schreibsperre und die Transaktion schon haelt.
+    DIE EIGENEN GERAETE (`absender` == `to`) haben ihren eigenen Topf und
+    stehen nicht im Topf der Fremden. Sie zaehlen aber bei "je Absender" und
+    "gesamt" mit, sonst waeren fuenf Geraete unter einer Adresse ein Weg am
+    Dach vorbei.
     """
-    return db.execute(
-        f"DELETE FROM queue WHERE id = (SELECT id FROM queue WHERE {bedingung}"
-        f" ORDER BY id LIMIT 1)", werte).rowcount
+    with schreibsperre:
+        paar = db.execute(
+            "SELECT zeilen, bytes FROM queue_stand WHERE recipient=?"
+            " AND recipient_device=? AND sender=?",
+            (to, geraet, absender)).fetchone() or (0, 0)
+        gesamt = db.execute(
+            "SELECT COALESCE(SUM(zeilen), 0), COALESCE(SUM(bytes), 0)"
+            " FROM queue_stand WHERE sender=?", (absender,)).fetchone()
+        alles = queue_summe()
+        fremd = None if absender == to else db.execute(
+            "SELECT COALESCE(SUM(zeilen), 0), COALESCE(SUM(bytes), 0)"
+            " FROM queue_stand WHERE recipient=? AND recipient_device=?"
+            " AND sender<>recipient", (to, geraet)).fetchone()
 
+    neu = (1, groesse)
 
-def schaffe_platz(to: str, geraet: int, absender: str) -> bool:
-    """Macht Platz fuer EINE neue Zeile von `absender` an (`to`, `geraet`).
-
-    Rueckgabe True: das INSERT darf folgen. False: "Warteschlange voll".
-
-    DER GRUNDSATZ (Audit vom 25.09.2026): fuer einen Absender faellt nie die
-    Zeile eines ANDEREN, der weniger liegen hat als er. Frueher fiel bei
-    vollem Geraet schlicht die aelteste Zeile — und ein Fremder, der die
-    Adresse kennt, spuelte mit 500 Rahmen alles weg, was echte Kontakte dem
-    abwesenden Opfer hinterlassen hatten.
-
-    Die Reihenfolge der Pruefungen ist Absicht:
-
-    1. PAAR VOLL (QUEUE_MAX_JE_PAAR): seine eigene aelteste Zeile an dieses
-       Geraet faellt. Er verdraengt nur sich selbst. Nicht abgewiesen, aus
-       demselben Grund, aus dem frueher geworfen statt abgewiesen wurde: ein
-       totes Telefon am Deckel darf eine lebende Unterhaltung mit den anderen
-       Geraeten derselben Adresse nicht mit "Warteschlange voll" stoeren.
-    2. ABSENDER VOLL (QUEUE_MAX_JE_ABSENDER): abgewiesen. Wer 2000 Zeilen
-       ueber alle Empfaenger liegen hat, flutet, und hier gibt es keine
-       eigene Zeile, deren Wegfall die Sache besser machte.
-    3. GERAET VOLL (QUEUE_MAX_PER_USER): es faellt die aelteste Zeile des
-       Absenders, der bei DIESEM Geraet am meisten liegen hat — ist das der
-       Absender selbst (oder hat er gleich viele), seine eigene. Ein
-       Kontakt mit drei wartenden Nachrichten verliert damit erst etwas,
-       wenn jeder andere Absender hoechstens drei liegen hat; dafuer
-       braeuchte ein Angreifer bei 500 Plaetzen ueber 160 Adressen.
-    4. TABELLE VOLL (QUEUE_MAX_TOTAL): ist ein ANDERER Absender schwerer als
-       dieser, faellt dessen aelteste Zeile; sonst wird abgewiesen. Frueher
-       wies das Dach JEDEN ab — ein einziger Flutender schaltete damit die
-       Offline-Zustellung fuer alle ab. Jetzt trifft das Dach den, der es
-       fuellt. Wer selbst der Schwerste ist, wird WEITER abgewiesen, sonst
-       waere das Dach fuer ihn keines
-       (test_das_dach_ueber_der_ganzen_tabelle_haelt).
-
-    Fall 1 und 3 werfen genau eine Zeile fuer genau eine neue — die Tabelle
-    waechst dabei nicht, deshalb stehen sie VOR dem Dach.
-    """
-    global _schwerster
-    weg = 0
-    try:
-        with schreibsperre, db:
-            paar = db.execute(
-                "SELECT COUNT(*) FROM queue WHERE recipient=?"
-                " AND recipient_device=? AND sender=?",
-                (to, geraet, absender)).fetchone()[0]
-            if paar >= QUEUE_MAX_JE_PAAR:
-                weg = _wirf_aelteste(
-                    "recipient=? AND recipient_device=? AND sender=?",
-                    (to, geraet, absender))
-                return True
-
-            eigene = db.execute("SELECT COUNT(*) FROM queue WHERE sender=?",
-                                (absender,)).fetchone()[0]
-            if eigene >= QUEUE_MAX_JE_ABSENDER:
+    def passt(hat, deckel, topf=None, topf_deckel=None) -> bool:
+        """Je (Stueck, Bytes): ob `neu` zu `hat` noch unter `deckel` bleibt."""
+        for i in (0, 1):
+            erlaubt = deckel[i]
+            if topf is not None:
+                if topf[i] + neu[i] > topf_deckel[i]:
+                    return False
+                erlaubt *= next(anteil for bis, anteil in TOPF_STUFEN
+                                if topf[i] < bis * topf_deckel[i] or bis == 1.0)
+            # Eine EINZIGE Nachricht geht immer, solange der Topf sie fasst:
+            # sonst sperrte ein klein eingestellter Deckel an der letzten
+            # Stufe jeden aus.
+            if hat[i] + neu[i] > erlaubt and (topf is None or hat[i] > 0):
                 return False
+        return True
 
-            offen = db.execute(
-                "SELECT COUNT(*) FROM queue WHERE recipient=?"
-                " AND recipient_device=?", (to, geraet)).fetchone()[0]
-            if offen >= QUEUE_MAX_PER_USER:
-                schwer = db.execute(
-                    "SELECT sender, COUNT(*) AS n FROM queue"
-                    " WHERE recipient=? AND recipient_device=?"
-                    " GROUP BY sender ORDER BY n DESC, MIN(id) LIMIT 1",
-                    (to, geraet)).fetchone()
-                opfer = absender if schwer is None or paar >= schwer[1] else schwer[0]
-                weg = _wirf_aelteste(
-                    "recipient=? AND recipient_device=? AND sender=?",
-                    (to, geraet, opfer))
-                return True
-
-            if _queue_zeilen >= QUEUE_MAX_TOTAL:
-                schwer = _schwerster_absender()
-                if schwer is None or schwer[0] == absender or schwer[1] <= eigene:
-                    return False
-                weg = _wirf_aelteste("sender=?", (schwer[0],))
-                if weg == 0:
-                    # Der Zwischenstand war veraltet: der vermeintlich
-                    # Schwerste hat nichts mehr liegen. Beim naechsten Mal
-                    # neu fragen, diesmal abweisen — das Dach gibt im Zweifel
-                    # nicht nach.
-                    _schwerster = None
-                    return False
-                if _schwerster is not None:
-                    _schwerster = (_schwerster[0], _schwerster[1] - 1, _schwerster[2])
-                return True
-            return True
-    finally:
-        # AUSSERHALB der Sperre und nach dem Commit — dieselbe Regel wie bei
-        # den anderen Stellen, die den Zaehler fortschreiben.
-        queue_zeilen_aendern(-weg)
+    if fremd is None:
+        if not passt(paar, (QUEUE_MAX_EIGENE, QUEUE_BYTES_EIGENE)):
+            return False
+    elif not passt(paar, (QUEUE_MAX_JE_PAAR, QUEUE_BYTES_JE_PAAR),
+                   fremd, (QUEUE_MAX_PER_USER, QUEUE_BYTES_PER_USER)):
+        return False
+    return passt(gesamt, (QUEUE_MAX_JE_ABSENDER, QUEUE_BYTES_JE_ABSENDER),
+                 alles, (QUEUE_MAX_TOTAL, QUEUE_BYTES_TOTAL))
 
 
 @app.get("/health")
@@ -3411,9 +3429,8 @@ def register(req: RegisterRequest, request: Request):
                 raise HTTPException(
                     507, f"Diese Adresse hat schon {GERAETE_MAX} Geraete")
             with db:
-                weg, kyber_weg = loesche_geraet(bundle.user_id, totes[0])
+                kyber_weg = loesche_geraet(bundle.user_id, totes[0])
             kyber_zeilen_aendern(-kyber_weg)
-            queue_zeilen_aendern(-weg)
 
         # Der Last-Resort-Teil fuer die Zeile in `identities`. Ohne Kyber
         # werden die drei Spalten auf NULL GESETZT und nicht stehen gelassen:
@@ -3846,7 +3863,7 @@ async def setze_geraeteliste(req: GeraetelisteRequest, request: Request):
             g for g in zeilen | set(bisherige)
             if g not in neu.geraete
             or (g in bisherige and bisherige[g] != neu.geraete[g]))
-        queue_weg = kyber_weg = 0
+        kyber_weg = 0
         with db:
             db.execute(
                 "INSERT INTO geraetelisten (user_id, epoche, liste,"
@@ -3857,14 +3874,11 @@ async def setze_geraeteliste(req: GeraetelisteRequest, request: Request):
                 (uid, neu.epoche, neu.roh, neu.sig_identitaet, neu.sig_geraet,
                  time.time()))
             for g in weg:
-                q, k = loesche_geraet(uid, g)
-                queue_weg += q
-                kyber_weg += k
+                kyber_weg += loesche_geraet(uid, g)
             # Erledigt: Anfragen fuer Kennungen, die jetzt in der Liste stehen.
             db.executemany("DELETE FROM beitritte WHERE user_id=? AND device_id=?",
                            [(uid, g) for g in neu.geraete])
         kyber_zeilen_aendern(-kyber_weg)
-    queue_zeilen_aendern(-queue_weg)
 
     # Erst NACH dem Speichern trennen: wer getrennt wird und sofort neu
     # verbindet, soll schon die neue Fassung sehen.
@@ -4214,6 +4228,215 @@ class Rahmenbudget:
         self.vorrat -= 1.0
         return True
 
+    def erstatte(self) -> None:
+        """Fuer einen Nachweis, der wirklich eine Zeile geloescht hat."""
+        self.vorrat = min(RAHMEN_BURST, self.vorrat + 1.0)
+
+
+def nimm_nachweis(ids, user_id: str, device_id: int) -> int:
+    """Loescht die Zeilen, die ein Geraet als angekommen meldet ("empfangen").
+    Rueckgabe: wie viele es wirklich waren.
+    """
+    if not isinstance(ids, list):
+        return 0
+    # ABSCHNEIDEN VOR DEM AUFBAUEN, nicht danach.
+    #
+    # Hier stand `eigene[:QUEUE_MAX_PER_USER]` erst hinter der
+    # Listenkomposition. Die lief damit ueber die VOLLE Liste, und das war eine
+    # offene Tuer: ein einziger Rahmen von 16 MiB (uvicorns Vorgabe) enthaelt
+    # 8,4 Millionen Kennungen, der Aufbau belegte gemessen 579 MiB und
+    # blockierte den Event-Loop 2,1 s am Stueck. Die Unit hat MemoryMax=512M --
+    # der Dienst wurde vom cgroup-OOM erschlagen und riss alle Verbindungen
+    # mit. Gemessen am 27.07.2026 von einem Widerlegungsagenten, gegen den
+    # echten ws_endpoint mit angemeldetem Client.
+    #
+    # Die App nennt eine Kennung je Rahmen; alles ueber NACHWEIS_MAX ist Muell
+    # und wird gar nicht erst angesehen.
+    ids = ids[:NACHWEIS_MAX]
+
+    # `AND recipient=?` ist nicht Sorgfalt, sondern noetig: die Kennungen sind
+    # fortlaufend und damit zu erraten. Ohne die Bedingung koennte jeder
+    # Angemeldete fremde Warteschlangen leeren. bool ist in Python ein int --
+    # deshalb die zweite Pruefung, wie schon bei der Groesse der Blob-Marke.
+    #
+    # Die Obergrenze ist dieselbe Sache wie in geraetekennung_moeglich: eine
+    # Kennung jenseits 2**63 wirft beim Binden OverflowError, den die Fangliste
+    # der Hauptschleife nicht kennt -- und der reisst die Verbindung ungefangen
+    # ab. `id` ist der rowid der Warteschlange und liegt immer darunter; alles
+    # darueber traefe ohnehin keine Zeile.
+    #
+    # `AND recipient_device=?` IST DIE GEFAEHRLICHSTE EINZELNE STELLE DES
+    # GANZEN UMBAUS. Seit die Warteschlange am Geraet haengt, trennt die
+    # Adresse allein nichts mehr: beide Geraete FUEHREN dieselbe, beide sind
+    # angemeldet, und die Kennungen sind zu erraten. Ohne die Bedingung koennte
+    # Geraet A die noch nicht zugestellte Post von Geraet B loeschen -- stiller
+    # Verlust, kein Fehler, keine Spur. Das Geraet kommt aus der VERBINDUNG,
+    # nie aus dem Rahmen.
+    eigene = [(i, user_id, device_id) for i in ids
+              if isinstance(i, int) and not isinstance(i, bool)
+              and 0 < i < 2**63]
+    if not eigene:
+        return 0
+    with schreibsperre, db:
+        cur = db.executemany(
+            "DELETE FROM queue WHERE id=? AND recipient=?"
+            " AND recipient_device=?", eigene)
+    # rowcount summiert bei executemany ueber alle Durchlaeufe; erratene
+    # Kennungen treffen nichts und zaehlen deshalb auch nicht mit.
+    return max(0, cur.rowcount)
+
+
+class Eingang:
+    """Die Rahmen EINER Verbindung, lesbar auch waehrend der Nachzustellung.
+
+    Bis 22.12.2026 las der Relay den ersten Nachweis erst, wenn der ganze
+    Rueckstand hinaus war. Riss die Leitung kurz davor, war auch das verloren,
+    was laengst angekommen und bestaetigt war, und beim naechsten Verbinden
+    begann alles von vorn. Bei hoechstens 500 Zeilen fiel das kaum auf; bei
+    Tausenden kaeme ein Telefon mit wackligem Netz nie durch. Jetzt sieht der
+    Relay nach jedem Haeppchen nach, was schon bestaetigt ist.
+    """
+
+    def __init__(self, ws: WebSocket) -> None:
+        self._ws = ws
+        self._laeuft: asyncio.Task | None = None
+        self._spaeter: collections.deque = collections.deque()
+
+    async def lies(self):
+        """Der naechste Rahmen, wie lies_rahmen."""
+        if self._spaeter:
+            return self._spaeter.popleft()
+        if self._laeuft is not None:
+            aufgabe, self._laeuft = self._laeuft, None
+            return await aufgabe
+        return await lies_rahmen(self._ws)
+
+    async def nimm_nachweise(self, budget: Rahmenbudget, user_id: str,
+                             device_id: int) -> None:
+        """Verarbeitet, was an Nachweisen schon da ist, und wartet auf nichts.
+
+        Alles andere (Nachrichten, Marken) bleibt der Reihe nach fuer die
+        Hauptschleife liegen. Hoechstens so viele Rahmen wie ein Haeppchen
+        Zeilen hat, sonst koennte ein Client die Nachzustellung mit Rahmen
+        aufhalten.
+        """
+        for _ in range(NACHSTELL_HAEPPCHEN):
+            if len(self._spaeter) >= NACHSTELL_HAEPPCHEN:
+                return
+            if self._laeuft is None:
+                self._laeuft = asyncio.ensure_future(lies_rahmen(self._ws))
+            # Kurz, aber nicht null: ein Rahmen, der schon im Puffer liegt,
+            # braucht zwei, drei Runden des Event-Loops bis hierher.
+            await asyncio.wait({self._laeuft}, timeout=0.005)
+            if not self._laeuft.done():
+                return
+            aufgabe, self._laeuft = self._laeuft, None
+            data = aufgabe.result()   # WebSocketDisconnect laeuft durch
+            if (isinstance(data, dict) and data.get("type") == "empfangen"
+                    and budget.nimm()):
+                if nimm_nachweis(data.get("ids"), user_id, device_id):
+                    budget.erstatte()
+            else:
+                self._spaeter.append(data)
+
+    def zu(self) -> None:
+        """Beim Ende der Verbindung: keine wartende Aufgabe zuruecklassen."""
+        if self._laeuft is None:
+            return
+        if self._laeuft.done():
+            # Ansehen, sonst schreibt asyncio beim Wegwerfen "exception was
+            # never retrieved" samt Traceback ins Journal.
+            if not self._laeuft.cancelled():
+                self._laeuft.exception()
+        else:
+            self._laeuft.cancel()
+        self._laeuft = None
+
+
+async def stelle_nach(ws: WebSocket, user_id: str, device_id: int,
+                      nachweis: bool, eingang: Eingang,
+                      budget: Rahmenbudget) -> None:
+    """Stellt einem Geraet nach dem Verbinden seinen Rueckstand zu.
+
+    ZEILE FUER ZEILE GELESEN, nicht alles auf einmal: bei den Deckeln seit
+    22.12.2026 waeren das je Verbindung bis zu 128 MiB auf einmal im Speicher,
+    und die Unit hat MemoryMax=512M. Im Speicher stehen nur die Kennungen.
+    Zugleich ist damit festgelegt, was zum Rueckstand gehoert: was waehrend der
+    Zustellung neu dazukommt, geht live hinaus und steht nicht in der Liste,
+    kommt also nicht doppelt.
+
+    NUR die dieses Geraets. `recipient` allein trennt nicht mehr: beide
+    Geraete haben dieselbe Adresse, und ohne `recipient_device` bekaeme jedes
+    Geraet die Umschlaege des anderen — verschluesselt gegen eine Sitzung, die
+    es nicht hat, und der erste Fehlversuch schreibt den Ratchet-Fortschritt
+    fest.
+    """
+    kennungen = [z[0] for z in db.execute(
+        "SELECT id FROM queue WHERE recipient=? AND recipient_device=?"
+        " ORDER BY id", (user_id, device_id))]
+    zugestellt: list[int] = []
+    # Post von gesperrten Absendern geht nicht hinaus und wird auch nicht
+    # geloescht: sie bleibt bis QUEUE_TTL_SECONDS liegen und kommt doch noch
+    # an, falls die Sperre ein Irrtum war (siehe SPERRLISTE_VORGABE). Einmal je
+    # Verbindung gelesen, nicht je Zeile.
+    gesperrte = gesperrte_adressen()
+    for nr, row_id in enumerate(kennungen, 1):
+        if nr % NACHSTELL_HAEPPCHEN == 0:
+            # send_json gibt den Event-Loop nur ab, wenn der Schreibpuffer
+            # voll ist; ohne diese Pause haelt ein grosser Rueckstand alle
+            # anderen Verbindungen auf.
+            await eingang.nimm_nachweise(budget, user_id, device_id)
+        zeile = db.execute(
+            "SELECT sender, sender_device, ciphertext, ts FROM queue WHERE id=?",
+            (row_id,)).fetchone()
+        # Weg heisst: inzwischen abgelaufen (purge_expired). Von einer anderen
+        # Verbindung desselben Geraets bestaetigt geht auch, dann hat es sie.
+        if zeile is None or zeile[0] in gesperrte:
+            continue
+        sender, sender_device, ciphertext, ts = zeile
+        await ws.send_json({
+            "type": "message",
+            "from": sender,
+            # OHNE DIES IST DAS GANZE VORHABEN WIRKUNGSLOS: der Empfaenger
+            # waehlt daran die Sitzung (name:geraet). Faechert ein Absender mit
+            # zwei Geraeten an mich, kommen zwei Umschlaege an; beide gegen
+            # name:1 zu probieren, laesst einen davon immer scheitern — und der
+            # Fehlversuch rueckt den Ratchet.
+            "from_device": sender_device,
+            "ciphertext": b64e(ciphertext),
+            "ts": ts,
+            # Die Kennung der Warteschlangenzeile. Nur gepufferte Nachrichten
+            # tragen sie -- live weitergereichte haben keine Zeile, die man
+            # bestaetigen koennte. Sie geht auch an Clients hinaus, die damit
+            # nichts anfangen: ein unbekanntes Feld kostet sie nichts, und zwei
+            # Zustellwege waeren zwei Gelegenheiten, einen davon falsch zu
+            # machen.
+            "q": row_id,
+        })
+        zugestellt.append(row_id)
+
+    # HIER LAG DER VERLUST: geloescht wurde, sobald der Rahmen im Schreibpuffer
+    # stand. `send_json` wartet nur, bis der Puffer ihn angenommen hat
+    # (websockets: write_frame -> transport.write -> drain, und drain kehrt
+    # unterhalb der 64-KiB-Wassermarke sofort zurueck). Reisst die Strecke
+    # danach ab, ist die Nachricht weg und der Absender hat sein ack seit
+    # Tagen.
+    #
+    # Wer den Nachweis beherrscht, bekommt die Zeilen aufgehoben, bis er
+    # meldet, dass sie bei ihm liegen. Meldet er nie, bleiben sie bis
+    # QUEUE_TTL_SECONDS liegen und werden noch einmal zugestellt -- doppelt ist
+    # harmlos (die Ratchet-Schicht verwirft sie still), verloren nicht.
+    if zugestellt and not nachweis:
+        with schreibsperre, db:
+            # Der Geraetefilter steht auch hier, obwohl die Kennungen aus der
+            # eigenen Abfrage oben stammen: es ist dasselbe DELETE wie im
+            # Empfangsnachweis, und zwei Fassungen derselben Bedingung sind
+            # zwei Gelegenheiten, eine davon zu vergessen.
+            db.executemany(
+                "DELETE FROM queue WHERE id=? AND recipient=?"
+                " AND recipient_device=?",
+                [(i, user_id, device_id) for i in zugestellt])
+
 
 async def _vorraum(ws: WebSocket):
     """Annehmen, Challenge, Signatur pruefen.
@@ -4434,6 +4657,8 @@ async def ws_endpoint(ws: WebSocket):
     # der es reisst, weil dort der ganze Rueckstand durch den Socket geht.
     connections.setdefault(user_id, {})[device_id] = ws
     nachweisfaehig.setdefault(user_id, {})[device_id] = nachweis
+    eingang = Eingang(ws)
+    budget = Rahmenbudget()
     try:
         # NOCH EINMAL DIE LISTE, jetzt wo die Leitung in `connections` steht.
         # Zwischen der Pruefung im Vorraum und hier lagen Wartepunkte (die
@@ -4452,70 +4677,7 @@ async def ws_endpoint(ws: WebSocket):
             return
 
         # ---- wartende Nachrichten zustellen ----
-        #
-        # NUR die dieses Geraets. `recipient` allein trennt nicht mehr: beide
-        # Geraete haben dieselbe Adresse, und ohne `recipient_device` bekaeme
-        # jedes Geraet die Umschlaege des anderen — verschluesselt gegen eine
-        # Sitzung, die es nicht hat, und der erste Fehlversuch schreibt den
-        # Ratchet-Fortschritt fest.
-        rows = db.execute(
-            "SELECT id, sender, sender_device, ciphertext, ts FROM queue"
-            " WHERE recipient=? AND recipient_device=? ORDER BY id",
-            (user_id, device_id)
-        ).fetchall()
-        zugestellt: list[int] = []
-        # Post von gesperrten Absendern geht nicht hinaus und wird auch nicht
-        # geloescht: sie bleibt bis QUEUE_TTL_SECONDS liegen und kommt doch
-        # noch an, falls die Sperre ein Irrtum war (siehe SPERRLISTE_VORGABE).
-        # Einmal je Verbindung gelesen, nicht je Zeile.
-        gesperrte = gesperrte_adressen()
-        for row_id, sender, sender_device, ciphertext, ts in rows:
-            if sender in gesperrte:
-                continue
-            await ws.send_json({
-                "type": "message",
-                "from": sender,
-                # OHNE DIES IST DAS GANZE VORHABEN WIRKUNGSLOS: der Empfaenger
-                # waehlt daran die Sitzung (name:geraet). Faechert ein Absender
-                # mit zwei Geraeten an mich, kommen zwei Umschlaege an; beide
-                # gegen name:1 zu probieren, laesst einen davon immer
-                # scheitern — und der Fehlversuch rueckt den Ratchet.
-                "from_device": sender_device,
-                "ciphertext": b64e(ciphertext),
-                "ts": ts,
-                # Die Kennung der Warteschlangenzeile. Nur gepufferte
-                # Nachrichten tragen sie -- live weitergereichte haben keine
-                # Zeile, die man bestaetigen koennte. Sie geht auch an
-                # Clients hinaus, die damit nichts anfangen: ein unbekanntes
-                # Feld kostet sie nichts, und zwei Zustellwege waeren zwei
-                # Gelegenheiten, einen davon falsch zu machen.
-                "q": row_id,
-            })
-            zugestellt.append(row_id)
-
-        # HIER LAG DER VERLUST: geloescht wurde, sobald der Rahmen im
-        # Schreibpuffer stand. `send_json` wartet nur, bis der Puffer ihn
-        # angenommen hat (websockets: write_frame -> transport.write ->
-        # drain, und drain kehrt unterhalb der 64-KiB-Wassermarke sofort
-        # zurueck). Reisst die Strecke danach ab, ist die Nachricht weg und
-        # der Absender hat sein ack seit Tagen.
-        #
-        # Wer den Nachweis beherrscht, bekommt die Zeilen aufgehoben, bis er
-        # meldet, dass sie bei ihm liegen. Meldet er nie, bleiben sie bis
-        # QUEUE_TTL_SECONDS liegen und werden noch einmal zugestellt --
-        # doppelt ist harmlos (die Ratchet-Schicht verwirft sie still),
-        # verloren nicht.
-        if zugestellt and not nachweis:
-            with schreibsperre, db:
-                # Der Geraetefilter steht auch hier, obwohl die Kennungen aus
-                # der eigenen Abfrage oben stammen: es ist dasselbe DELETE wie
-                # im Empfangsnachweis, und zwei Fassungen derselben Bedingung
-                # sind zwei Gelegenheiten, eine davon zu vergessen.
-                db.executemany(
-                    "DELETE FROM queue WHERE id=? AND recipient=?"
-                    " AND recipient_device=?",
-                    [(i, user_id, device_id) for i in zugestellt])
-            queue_zeilen_aendern(-len(zugestellt))
+        await stelle_nach(ws, user_id, device_id, nachweis, eingang, budget)
 
         # Zaehlt JE GERAET — sonst saehe ein frisch gekoppeltes Zweitgeraet den
         # vollen Vorrat des Erstgeraets und lieferte nie nach.
@@ -4557,9 +4719,8 @@ async def ws_endpoint(ws: WebSocket):
             await ws.send_json(meldung)
 
         # ---- Hauptschleife: Umschlaege weiterleiten ----
-        budget = Rahmenbudget()
         while True:
-            data = await lies_rahmen(ws)
+            data = await eingang.lies()
 
             # JEDER Rahmen kostet, auch einer, der gleich verworfen wird —
             # sonst waeren genau die Arten frei, an denen keine andere Bremse
@@ -4607,65 +4768,8 @@ async def ws_endpoint(ws: WebSocket):
             # viel bekommen -- ihn dafuer zu drosseln hiesse, ausgerechnet
             # den Nachweis zu verhindern, an dem das Loeschen haengt.
             if data.get("type") == "empfangen":
-                ids = data.get("ids")
-                if isinstance(ids, list):
-                    # ABSCHNEIDEN VOR DEM AUFBAUEN, nicht danach.
-                    #
-                    # Hier stand `eigene[:QUEUE_MAX_PER_USER]` erst hinter der
-                    # Listenkomposition. Die lief damit ueber die VOLLE Liste,
-                    # und weil dieser Zweig ausdruecklich von jeder Bremse
-                    # ausgenommen ist, war das eine offene Tuer: ein einziger
-                    # Rahmen von 16 MiB (uvicorns Vorgabe) enthaelt 8,4
-                    # Millionen Kennungen, der Aufbau belegte gemessen 579 MiB
-                    # und blockierte den Event-Loop 2,1 s am Stueck. Die Unit
-                    # hat MemoryMax=512M -- der Dienst wurde vom cgroup-OOM
-                    # erschlagen und riss alle Verbindungen mit.
-                    #
-                    # Gemessen am 27.07.2026 von einem Widerlegungsagenten,
-                    # gegen den echten ws_endpoint mit angemeldetem Client.
-                    #
-                    # Mehr Zeilen als QUEUE_MAX_PER_USER kann eine Adresse nie
-                    # offen haben; alles darueber ist Muell und wird gar nicht
-                    # erst angesehen.
-                    ids = ids[:QUEUE_MAX_PER_USER]
-
-                    # `AND recipient=?` ist nicht Sorgfalt, sondern noetig:
-                    # die Kennungen sind fortlaufend und damit zu erraten.
-                    # Ohne die Bedingung koennte jeder Angemeldete fremde
-                    # Warteschlangen leeren. bool ist in Python ein int --
-                    # deshalb die zweite Pruefung, wie schon bei der Groesse
-                    # der Blob-Marke.
-                    #
-                    # Die Obergrenze ist dieselbe Sache wie in
-                    # geraetekennung_moeglich: eine Kennung jenseits 2**63
-                    # wirft beim Binden OverflowError, den die Fangliste
-                    # dieser Schleife nicht kennt -- und der reisst die
-                    # Verbindung ungefangen ab. `id` ist der rowid der
-                    # Warteschlange und liegt immer darunter; alles darueber
-                    # traefe ohnehin keine Zeile.
-                    #
-                    # `AND recipient_device=?` IST DIE GEFAEHRLICHSTE EINZELNE
-                    # STELLE DES GANZEN UMBAUS. Seit die Warteschlange am
-                    # Geraet haengt, trennt die Adresse allein nichts mehr:
-                    # beide Geraete FUEHREN dieselbe, beide sind angemeldet,
-                    # und die Kennungen sind zu erraten. Ohne die Bedingung
-                    # koennte Geraet A die noch nicht zugestellte Post von
-                    # Geraet B loeschen -- stiller Verlust, kein Fehler, keine
-                    # Spur. Das Geraet kommt aus der VERBINDUNG, nie aus dem
-                    # Rahmen.
-                    eigene = [(i, user_id, device_id) for i in ids
-                              if isinstance(i, int) and not isinstance(i, bool)
-                              and 0 < i < 2**63]
-                    if eigene:
-                        with schreibsperre, db:
-                            cur = db.executemany(
-                                "DELETE FROM queue WHERE id=? AND recipient=?"
-                                " AND recipient_device=?",
-                                eigene)
-                        # rowcount summiert bei executemany ueber alle
-                        # Durchlaeufe; erraten Kennungen treffen nichts und
-                        # zaehlen deshalb auch nicht mit.
-                        queue_zeilen_aendern(-max(0, cur.rowcount))
+                if nimm_nachweis(data.get("ids"), user_id, device_id):
+                    budget.erstatte()
                 continue
 
             # ── Anstoss-Endpunkt eintragen oder loeschen ──────────────────
@@ -5007,8 +5111,8 @@ async def ws_endpoint(ws: WebSocket):
                 # Nachricht auf dem heissen Weg, und QUEUE_MAX_PER_USER gilt
                 # jetzt auch fuer verbundene Empfaenger. Beides ist zu
                 # verkraften: ein verbundener Client bestaetigt in
-                # Millisekunden, 500 unbestaetigte Nachrichten erreicht er
-                # dabei nie. Eine verlorene Nachricht ist nicht zu verkraften.
+                # Millisekunden, einen Deckel erreicht er dabei nie. Eine
+                # verlorene Nachricht ist nicht zu verkraften.
                 #
                 # NUR fuer Gegenstellen, die den Nachweis beherrschen. Bei
                 # einem alten Client bliebe die Zeile ewig liegen und seine
@@ -5021,8 +5125,8 @@ async def ws_endpoint(ws: WebSocket):
                          "to": to, **ref})
                     continue
                 # Alle Deckel (je Paar, je Absender, je Geraet, die ganze
-                # Tabelle) an EINER Stelle — siehe schaffe_platz.
-                if not schaffe_platz(to, ziel_geraet, user_id):
+                # Tabelle) an EINER Stelle — siehe platz_frei.
+                if not platz_frei(to, ziel_geraet, user_id, len(ciphertext)):
                     await ws.send_json(
                         {"type": "error", "reason": "Warteschlange voll",
                          "to": to, **ref})
@@ -5035,7 +5139,6 @@ async def ws_endpoint(ws: WebSocket):
                         (to, ziel_geraet, user_id, device_id, ciphertext,
                          time.time()),
                     )
-                queue_zeilen_aendern(+1)
                 zeile = cur.lastrowid
 
                 # Das `q` ist der ganze Unterschied: damit weiss der
@@ -5117,7 +5220,7 @@ async def ws_endpoint(ws: WebSocket):
                     {"type": "error", "reason": "zu viele Nachrichten", "to": to, **ref})
                 continue
 
-            if not schaffe_platz(to, ziel_geraet, user_id):
+            if not platz_frei(to, ziel_geraet, user_id, len(ciphertext)):
                 # Bewusst derselbe Wortlaut fuer jeden Deckel: der Absender
                 # soll nichts Neues lernen muessen, und aeltere Clients kennen
                 # diesen `reason` schon.
@@ -5125,7 +5228,7 @@ async def ws_endpoint(ws: WebSocket):
                     {"type": "error", "reason": "Warteschlange voll", "to": to, **ref})
                 continue
 
-            # Zwischen den Zaehlungen in schaffe_platz und diesem INSERT steht kein
+            # Zwischen den Zaehlungen in platz_frei und diesem INSERT steht kein
             # await, und in `queue` schreibt sonst nur purge_expired — das
             # laeuft ebenfalls auf dem Event-Loop. Es kann sich also nichts
             # dazwischenschieben; die Sperre schuetzt hier gegen die Threads
@@ -5136,10 +5239,6 @@ async def ws_endpoint(ws: WebSocket):
                     " sender_device, ciphertext, ts) VALUES (?,?,?,?,?,?)",
                     (to, ziel_geraet, user_id, device_id, ciphertext, time.time()),
                 )
-            # NACH dem with-Block: ein sqlite3.Error darin verlaesst die
-            # Schleife ungefangen, dann darf der Zaehler nicht hochgelaufen
-            # sein.
-            queue_zeilen_aendern(+1)
             await ws.send_json({"type": "ack", "to": to, **ref})
 
             # Den Empfaenger anstossen, falls er das eingeschaltet hat.
@@ -5151,6 +5250,7 @@ async def ws_endpoint(ws: WebSocket):
     except (WebSocketDisconnect, json.JSONDecodeError, RuntimeError):
         pass
     finally:
+        eingang.zu()
         if connections.get(user_id, {}).get(device_id) is ws:
             del connections[user_id][device_id]
             # Nur zusammen mit dem Eintrag, und nur wenn er UNS gehoert: hat

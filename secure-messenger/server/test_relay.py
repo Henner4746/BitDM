@@ -710,11 +710,9 @@ def relay(tmp_path, monkeypatch):
     monkeypatch.setattr(rs, "_buckets", {})
     monkeypatch.setattr(rs, "_nonces", {})
     monkeypatch.setattr(rs, "_nonce_zahl", 0)
-    monkeypatch.setattr(rs, "_schwerster", None)
     monkeypatch.setattr(rs, "_ws_im_vorraum", 0)
     monkeypatch.setattr(rs, "connections", {})
     monkeypatch.setattr(rs, "nachweisfaehig", {})
-    monkeypatch.setattr(rs, "_queue_zeilen", 0)
     # Der Kyber-Stand gehoert zur frischen Datenbank wie der der Warteschlange
     # — sonst erbte ein Test das Dach (KYBER_OTK_MAX_GESAMT) des vorigen.
     monkeypatch.setattr(rs, "_kyber_zeilen", 0)
@@ -787,7 +785,25 @@ def _puffere(rs, empfaenger, absender, n=1, geraet=1, von_geraet=1):
             [(empfaenger, geraet, absender, von_geraet, b"<blob>", time.time())
              for _ in range(n)],
         )
-    rs.queue_zeilen_neu_zaehlen()
+
+
+def _wartet(rs):
+    """Wie viele Zeilen der mitgefuehrte Stand kennt (fuehre_queue_stand).
+
+    Prueft nebenbei, dass er zur Tabelle passt: daran haengen alle Deckel, und
+    ein Stand, der danebenliegt, faellt sonst erst auf, wenn einer zu frueh
+    oder nie greift."""
+    summe = rs.queue_summe()
+    assert summe == rs.db.execute(
+        "SELECT COUNT(*), COALESCE(SUM(LENGTH(ciphertext)), 0) FROM queue"
+    ).fetchone(), "die Summe passt nicht zur Tabelle"
+    assert rs.db.execute(
+        "SELECT recipient, recipient_device, sender, zeilen, bytes"
+        " FROM queue_stand ORDER BY 1, 2, 3").fetchall() == rs.db.execute(
+        "SELECT recipient, recipient_device, sender, COUNT(*),"
+        " SUM(LENGTH(ciphertext)) FROM queue GROUP BY 1, 2, 3 ORDER BY 1, 2, 3"
+    ).fetchall(), "der Stand je Paar passt nicht zur Tabelle"
+    return summe[0]
 
 
 def _verbinde(rs, user, leitung, *, geraet=1, nachweis=True):
@@ -1295,7 +1311,7 @@ def test_das_dach_ueber_der_ganzen_tabelle_haelt(relay, monkeypatch):
     assert len([m for m in raus if m.get("type") == "ack"]) == 2
     voll = [m for m in raus if m.get("reason") == "Warteschlange voll"]
     assert len(voll) == 1, raus
-    # Nicht der Deckel je Empfaenger — der steht bei 500.
+    # Nicht der Deckel je Empfaenger — der steht bei 10 000.
     assert rs.QUEUE_MAX_PER_USER > 2
     assert rs.db.execute("SELECT COUNT(*) FROM queue").fetchone()[0] == 2
 
@@ -1312,11 +1328,11 @@ def test_der_zaehler_laeuft_nach_dem_zustellen_wieder_runter(relay, monkeypatch)
         {"type": "message", "to": bob["user_id"], "ciphertext": b64(b"x")}
         for _ in range(2)
     ])
-    assert rs._queue_zeilen == 2
+    assert _wartet(rs) == 2
 
     abgeholt = _sitzung(rs, bob)
     assert len([m for m in abgeholt if m.get("type") == "message"]) == 2
-    assert rs._queue_zeilen == 0
+    assert _wartet(rs) == 0
 
     raus = _sitzung(rs, alice, [
         {"type": "message", "to": bob["user_id"], "ciphertext": b64(b"z")},
@@ -1324,8 +1340,9 @@ def test_der_zaehler_laeuft_nach_dem_zustellen_wieder_runter(relay, monkeypatch)
     assert [m for m in raus if m.get("type") == "ack"], raus
 
 
-def test_neustart_setzt_den_zaehler_auf_den_stand_der_tabelle(tmp_path, monkeypatch):
-    """Ohne den Abgleich beim Hochfahren waere das Dach nach jedem Neustart weg.
+def test_neustart_baut_den_stand_der_warteschlange_neu_auf(tmp_path, monkeypatch):
+    """Eine Datenbank von vor dem 22.12.2026 kennt den Stand nicht. Ohne das
+    Aufbauen beim Start griffen die Deckel fuer alles nicht, was schon liegt.
 
     Hier laeuft absichtlich der echte lifespan ueber den TestClient: geprueft
     werden soll die VERDRAHTUNG, nicht die Funktion — die Funktion allein
@@ -1340,13 +1357,16 @@ def test_neustart_setzt_den_zaehler_auf_den_stand_der_tabelle(tmp_path, monkeypa
             "INSERT INTO queue (recipient, sender, ciphertext, ts) VALUES (?,?,?,?)",
             [("a" * 56, "b" * 56, b"<blob>", time.time()) for _ in range(5)],
         )
+    # Wie der alte Relay sie hinterliess: ohne Tabellen und Ausloeser dafuer.
+    vorher.executescript("DROP TRIGGER queue_dazu; DROP TRIGGER queue_weg;"
+                         " DROP TABLE queue_stand; DROP TABLE queue_summe;")
     vorher.close()
 
     monkeypatch.setattr(rs, "DB_PATH", tmp_path / "relay.db")
-    monkeypatch.setattr(rs, "_queue_zeilen", 0)
     monkeypatch.setattr(rs, "db", None, raising=False)
     with TestClient(rs.app):
-        assert rs._queue_zeilen == 5
+        assert _wartet(rs) == 5
+        assert rs.queue_summe() == (5, 5 * len(b"<blob>"))
 
 
 # --------------------------------------------------------------------------- #
@@ -1586,7 +1606,7 @@ def test_ohne_flag_wird_weiterhin_sofort_geloescht(relay):
     raus = _sitzung(rs, bob)                       # ohne nachweis=True
     assert len([m for m in raus if m.get("type") == "message"]) == 3
     assert _warteschlange(rs, bob["user_id"]) == []
-    assert rs._queue_zeilen == 0
+    assert _wartet(rs) == 0
 
     # Und beim naechsten Verbinden kommt nichts mehr.
     assert not [m for m in _sitzung(rs, bob) if m.get("type") == "message"]
@@ -1626,7 +1646,7 @@ def test_mit_nachweis_ist_die_zeile_weg(relay):
     assert _warteschlange(rs, bob["user_id"]) == []
     # Der Zaehler fuer QUEUE_MAX_TOTAL muss dem Nachweis folgen. Laeuft er
     # nicht mit, verstopft der Deckel irgendwann fuer alle.
-    assert rs._queue_zeilen == 0
+    assert _wartet(rs) == 0
 
     assert not [m for m in _sitzung(rs, bob, nachweis=True)
                 if m.get("type") == "message"]
@@ -1848,8 +1868,8 @@ def test_der_empfangen_rahmen_wird_vor_dem_aufbauen_abgeschnitten(relay):
     bei MemoryMax=512M erschlug das den Dienst.
 
     Beobachtbar ist die Abschneidung daran, dass Kennungen HINTER der Grenze
-    gar nicht mehr angesehen werden. Das ist zugleich die ehrliche Folge:
-    mehr offene Zeilen als QUEUE_MAX_PER_USER kann eine Adresse nie haben.
+    gar nicht mehr angesehen werden. Die App nennt eine Kennung je Rahmen, der
+    Schnitt trifft also keinen ehrlichen Client.
     """
     rs = relay
     alice = make_user()
@@ -1859,13 +1879,13 @@ def test_der_empfangen_rahmen_wird_vor_dem_aufbauen_abgeschnitten(relay):
         "SELECT id FROM queue WHERE recipient=?", (alice["user_id"],))]
     assert len(echte) == 2
 
-    # Erst QUEUE_MAX_PER_USER Kennungen Muell, DANN die echten. Wird vorher
+    # Erst NACHWEIS_MAX Kennungen Muell, DANN die echten. Wird vorher
     # abgeschnitten, ueberleben die echten Zeilen.
     # nachweis=True ist hier keine Nebensache: ohne das Flag raeumt schon die
     # Nachzustellung beim Anmelden die Zeilen weg (der alte Weg), und der
     # Test haette gemessen, dass sie hinterher fehlen — aus dem falschen
     # Grund.
-    muell = list(range(10_000, 10_000 + rs.QUEUE_MAX_PER_USER))
+    muell = list(range(10_000, 10_000 + rs.NACHWEIS_MAX))
     _sitzung(rs, alice, [{"type": "empfangen", "ids": muell + echte}],
              nachweis=True)
 
@@ -2205,7 +2225,6 @@ def test_die_wanderung_ueberlebt_den_ersten_janitorlauf(tmp_path, monkeypatch):
 
     conn = rs.init_db(pfad)
     monkeypatch.setattr(rs, "db", conn, raising=False)
-    monkeypatch.setattr(rs, "_queue_zeilen", 0)
     try:
         assert conn.execute(
             "SELECT updated_at FROM identities").fetchone()[0] == 1_700_000_000.0, \
@@ -2826,7 +2845,7 @@ def test_ein_totes_geraet_macht_platz(relay, monkeypatch):
     _melde_an(rs, henrik, geraet=1)
     _melde_an(rs, henrik, geraet=2)
     _puffere(rs, henrik["user_id"], "b" * 56, n=3, geraet=1)
-    assert rs._queue_zeilen == 3
+    assert _wartet(rs) == 3
 
     # Geraet 1 ist seit 40 Tagen nicht mehr da gewesen.
     lange_her = time.time() - 40 * 24 * 3600
@@ -2842,7 +2861,7 @@ def test_ein_totes_geraet_macht_platz(relay, monkeypatch):
     # Seine Warteschlange geht mit — sie zeigt auf ein Geraet, das es nicht
     # mehr gibt, und laege sonst bis QUEUE_TTL_SECONDS herum.
     assert rs.db.execute("SELECT COUNT(*) FROM queue").fetchone()[0] == 0
-    assert rs._queue_zeilen == 0
+    assert _wartet(rs) == 0
     # Die Einmalschluessel nimmt die Kaskade.
     assert rs.db.execute(
         "SELECT COUNT(*) FROM one_time_prekeys WHERE device_id=1").fetchone()[0] == 0
@@ -2851,9 +2870,9 @@ def test_ein_totes_geraet_macht_platz(relay, monkeypatch):
 def test_vergessene_geraete_raeumt_der_janitor_weg(relay, monkeypatch):
     """Ein totes Telefon macht die Adresse sonst teilweise unbeschickbar.
 
-    Solange seine Zeile lebt, hat es eine eigene Warteschlange, die dauerhaft
-    an ihrem Deckel steht — und ab da faellt fuer jeden Absender an dieses
-    Geraet die aelteste Zeile weg.
+    Solange seine Zeile lebt, hat es eine eigene Warteschlange, die
+    irgendwann dauerhaft an ihrem Deckel steht — und ab da wird jeder Absender
+    an dieses Geraet abgewiesen.
     """
     rs = relay
     monkeypatch.setattr(rs, "GERAET_TTL", 30 * 24 * 3600)
@@ -2866,15 +2885,16 @@ def test_vergessene_geraete_raeumt_der_janitor_weg(relay, monkeypatch):
     assert rs.raeume_vergessene_geraete() == 1
     assert _geraete(rs, henrik["user_id"]) == [1]
     assert rs.db.execute("SELECT COUNT(*) FROM queue").fetchone()[0] == 0
-    assert rs._queue_zeilen == 0
+    assert _wartet(rs) == 0
 
 
-def test_bei_voller_geraeteschlange_faellt_die_aelteste_zeile(relay, monkeypatch):
-    """Nicht der Absender wird abgewiesen, sondern die aelteste Zeile faellt.
+def test_bei_voller_geraeteschlange_faellt_keine_wartende_nachricht(
+        relay, monkeypatch):
+    """Der Befund vom 22.12.2026 (t15): 150 geschickt, 150 bestaetigt, 100
+    angekommen. Der Relay loeschte die aelteste, und keine Seite erfuhr etwas.
 
-    Sonst haengt eine lebende Unterhaltung an einem toten Telefon: der
-    Absender bekaeme 'Warteschlange voll' fuer eine Adresse, deren anderes
-    Geraet direkt neben ihm liegt. Der Verlust trifft nur das volle Geraet.
+    Jetzt wird die NEUE abgewiesen, und nur fuer das volle Geraet: das andere
+    Geraet derselben Adresse bekommt sie weiter.
     """
     rs = relay
     monkeypatch.setattr(rs, "QUEUE_MAX_PER_USER", 2)
@@ -2883,20 +2903,17 @@ def test_bei_voller_geraeteschlange_faellt_die_aelteste_zeile(relay, monkeypatch
     _lege_an(rs, bob, geraet=1)
     _lege_an(rs, bob, geraet=2)
     _puffere(rs, bob["user_id"], anna["user_id"], n=2, geraet=1)
-    alt = [r[0] for r in rs.db.execute(
-        "SELECT id FROM queue WHERE recipient_device=1 ORDER BY id")]
+    alt = _warteschlange(rs, bob["user_id"])
 
     raus = _sitzung(rs, anna, [
         {"type": "message", "to": bob["user_id"], "to_device": 1,
          "ciphertext": b64(b"neu"), "id": "m1"},
     ])
-    assert [m for m in raus if m.get("type") == "ack"], \
-        "der Absender wurde abgewiesen, statt die aelteste Zeile fallen zu lassen"
-
-    jetzt = [r[0] for r in rs.db.execute(
-        "SELECT id FROM queue WHERE recipient_device=1 ORDER BY id")]
-    assert len(jetzt) == 2 and alt[0] not in jetzt and alt[1] in jetzt
-    assert rs._queue_zeilen == 2, "der Zaehler ist dem Wegwerfen nicht gefolgt"
+    assert not [m for m in raus if m.get("type") == "ack"]
+    assert [m["id"] for m in raus
+            if m.get("reason") == "Warteschlange voll"] == ["m1"]
+    assert _warteschlange(rs, bob["user_id"]) == alt, "eine wartende ist weg"
+    assert _wartet(rs) == 2
 
     # Das ANDERE Geraet derselben Adresse ist davon unberuehrt — der Deckel
     # haengt am Geraet, nicht an der Adresse.
@@ -2907,6 +2924,96 @@ def test_bei_voller_geraeteschlange_faellt_die_aelteste_zeile(relay, monkeypatch
     assert [m for m in raus if m.get("type") == "ack"]
     assert rs.db.execute(
         "SELECT COUNT(*) FROM queue WHERE recipient_device=2").fetchone()[0] == 1
+
+
+def test_mehr_als_hundert_wartende_nachrichten_kommen_alle_an(relay, monkeypatch):
+    """Der gemessene Fall selbst, mit den echten Vorgaben: 150 an einen
+    Freund und 150 Kopien ans eigene Zweitgeraet."""
+    rs = relay
+    anna, bob = make_user(), make_user()
+    _lege_an(rs, anna, geraet=1)
+    _lege_an(rs, anna, geraet=2, n_otk=30)
+    _lege_an(rs, bob, n_otk=30)
+    # Nur die Schreibbremse weg, sie ist hier nicht die Frage.
+    monkeypatch.setattr(rs, "MSG_CAPACITY", 1000)
+
+    for ziel, geraet in ((bob, 1), (anna, 2)):
+        raus = _sitzung(rs, anna, [
+            {"type": "message", "to": ziel["user_id"], "to_device": geraet,
+             "ciphertext": b64(b"n%d" % i), "id": f"m{i}"} for i in range(150)
+        ])
+        assert len([m for m in raus if m.get("type") == "ack"]) == 150
+        zeilen = [z[0] for z in rs.db.execute(
+            "SELECT ciphertext FROM queue WHERE recipient=? AND recipient_device=?"
+            " ORDER BY id", (ziel["user_id"], geraet))]
+        assert zeilen == [b"n%d" % i for i in range(150)]
+
+
+def test_die_deckel_zaehlen_auch_bytes(relay, monkeypatch):
+    """Ohne sie waeren hohe Stueckzahlen eine volle Platte: 10 000 Umschlaege
+    zu 64 KiB sind 625 MiB fuer EIN Geraet."""
+    rs = relay
+    monkeypatch.setattr(rs, "QUEUE_BYTES_JE_PAAR", 1000)
+    anna, bob = make_user(), make_user()
+    _lege_an(rs, anna)
+    _lege_an(rs, bob)
+    raus = _sitzung(rs, anna, [
+        {"type": "message", "to": bob["user_id"], "ciphertext": b64(b"x" * n),
+         "id": f"m{n}"} for n in (600, 401, 400)
+    ])
+    # 600 passt, 401 waere eins zu viel, 400 macht genau voll.
+    assert [m["id"] for m in raus if m.get("type") == "ack"] == ["m600", "m400"]
+    assert [m["id"] for m in raus
+            if m.get("reason") == "Warteschlange voll"] == ["m401"]
+    assert rs.queue_summe() == (2, 1000)
+
+
+@pytest.mark.parametrize("deckel", ["QUEUE_BYTES_PER_USER", "QUEUE_BYTES_TOTAL"])
+def test_auch_die_geteilten_byte_toepfe_haben_ein_ende(relay, monkeypatch, deckel):
+    """Je Geraet und fuer die ganze Tabelle."""
+    rs = relay
+    monkeypatch.setattr(rs, deckel, 500)
+    anna, bob = make_user(), make_user()
+    _lege_an(rs, anna)
+    _lege_an(rs, bob)
+    raus = _sitzung(rs, anna, [
+        {"type": "message", "to": bob["user_id"], "ciphertext": b64(b"x" * 250),
+         "id": f"m{i}"} for i in range(3)
+    ])
+    assert [m["id"] for m in raus if m.get("type") == "ack"] == ["m0", "m1"]
+    assert rs.queue_summe() == (2, 500)
+
+
+def test_die_eigenen_geraete_haben_einen_eigenen_topf(relay, monkeypatch):
+    """Ein Fremder darf die Kopien ans eigene Zweitgeraet nicht verdraengen,
+    und die Kopien nehmen den Kontakten keinen Platz weg."""
+    rs = relay
+    monkeypatch.setattr(rs, "QUEUE_MAX_PER_USER", 4)
+    monkeypatch.setattr(rs, "QUEUE_MAX_EIGENE", 3)
+    anna, freund, fremder = make_user(), make_user(), make_user()
+    _lege_an(rs, anna, geraet=1)
+    _lege_an(rs, anna, geraet=2)
+    _lege_an(rs, freund)
+    # Das Zweitgeraet ist fuer Fremde voll.
+    _puffere(rs, anna["user_id"], fremder["user_id"], n=4, geraet=2)
+
+    raus = _sitzung(rs, anna, [
+        {"type": "message", "to": anna["user_id"], "to_device": 2,
+         "ciphertext": b64(b"kopie"), "id": f"e{i}"} for i in range(4)
+    ])
+    assert [m["id"] for m in raus if m.get("type") == "ack"] == ["e0", "e1", "e2"]
+    assert [m["id"] for m in raus
+            if m.get("reason") == "Warteschlange voll"] == ["e3"]
+
+    # Und umgekehrt: drei Kopien liegen, trotzdem ist fuer Freunde alles frei,
+    # sobald der Fremde weg ist.
+    with rs.db:
+        rs.db.execute("DELETE FROM queue WHERE sender=?", (fremder["user_id"],))
+    raus = _sitzung(rs, freund, [
+        {"type": "message", "to": anna["user_id"], "to_device": 2,
+         "ciphertext": b64(b"hallo"), "id": f"f{i}"} for i in range(2)
+    ])
+    assert [m["id"] for m in raus if m.get("type") == "ack"] == ["f0", "f1"]
 
 
 def test_das_dach_ueber_der_tabelle_gibt_auch_je_geraet_nicht_nach(relay,
@@ -3084,29 +3191,51 @@ def test_am_speicherdach_antwortet_die_challenge_mit_503(relay, monkeypatch):
 
 # ---------------------------------------- 2/3  Deckel je Absender, kein Wegspuelen
 
-def test_ein_fremder_spuelt_die_wartende_post_anderer_nicht_weg(relay, monkeypatch):
-    """Der Befund: bei vollem Geraet fiel die aelteste Zeile, gleich von wem.
-    Ein Fremder spuelte so mit ein paar Rahmen alles weg, was echte Kontakte
-    dem abwesenden Opfer hinterlassen hatten (proof_ws.py P7)."""
-    rs = relay
-    monkeypatch.setattr(rs, "QUEUE_MAX_PER_USER", 5)
-    opfer, freund, fremder = make_user(), make_user(), make_user()
-    for u in (opfer, freund, fremder):
-        _lege_an(rs, u)
-    _puffere(rs, opfer["user_id"], freund["user_id"], n=2)
+def test_ein_fremder_kann_ein_geraet_nicht_zustellen(relay, monkeypatch):
+    """Zwei Befunde in einem.
 
-    raus = _sitzung(rs, fremder, [
-        {"type": "message", "to": opfer["user_id"], "ciphertext": b64(b"spam")}
-        for _ in range(10)
-    ])
-    assert len([m for m in raus if m.get("type") == "ack"]) == 10
+    Audit vom 25.09.2026: bei vollem Geraet fiel die aelteste Zeile, gleich
+    von wem — ein Fremder spuelte weg, was echte Kontakte dem abwesenden
+    Opfer hinterlassen hatten (proof_ws.py P7).
+
+    Seit 22.12.2026 faellt gar nichts mehr, es wird abgewiesen. Damit daraus
+    nicht der naechste Angriff wird (Fremder fuellt, Freund wird abgewiesen),
+    darf ein Einzelner umso weniger haben, je voller das Geraet ist.
+    """
+    rs = relay
+    monkeypatch.setattr(rs, "QUEUE_MAX_PER_USER", 400)
+    monkeypatch.setattr(rs, "QUEUE_MAX_JE_PAAR", 200)
+    monkeypatch.setattr(rs, "MSG_CAPACITY", 1000)
+    opfer, freund = make_user(), make_user()
+    fremde = [make_user() for _ in range(8)]
+    for u in [opfer, freund] + fremde:
+        _lege_an(rs, u)
+    _puffere(rs, opfer["user_id"], freund["user_id"], n=1)
+
+    bekommen = []
+    for f in fremde:
+        raus = _sitzung(rs, f, [
+            {"type": "message", "to": opfer["user_id"], "ciphertext": b64(b"spam")}
+            for _ in range(250)
+        ])
+        bekommen.append(len([m for m in raus if m.get("type") == "ack"]))
+        assert {m["reason"] for m in raus if m.get("type") == "error"} == {
+            "Warteschlange voll"}
+    # Der erste fuellt bis zur Haelfte (199 und die eine des Freundes), danach
+    # gibt es ein Zehntel des Deckels, ab drei Vierteln ein Hundertstel.
+    assert bekommen == [199, 20, 20, 20, 20, 20, 2, 2]
+
+    # Der Freund hat noch Platz, und seine erste Nachricht liegt noch da.
+    raus = _sitzung(rs, freund, [
+        {"type": "message", "to": opfer["user_id"], "ciphertext": b64(b"da?"),
+         "id": "f1"}])
+    assert [m["id"] for m in raus if m.get("type") == "ack"] == ["f1"]
     absender = [r[0] for r in rs.db.execute(
         "SELECT sender FROM queue WHERE recipient=?", (opfer["user_id"],))]
-    assert absender.count(freund["user_id"]) == 2, "die Post des Freundes ist weg"
-    assert len(absender) == 5
+    assert absender.count(freund["user_id"]) == 2
 
 
-def test_voll_je_paar_faellt_nur_die_eigene_aelteste(relay, monkeypatch):
+def test_voll_je_paar_weist_die_neue_ab(relay, monkeypatch):
     rs = relay
     monkeypatch.setattr(rs, "QUEUE_MAX_JE_PAAR", 3)
     opfer, freund, fremder = make_user(), make_user(), make_user()
@@ -3114,17 +3243,19 @@ def test_voll_je_paar_faellt_nur_die_eigene_aelteste(relay, monkeypatch):
         _lege_an(rs, u)
     _puffere(rs, opfer["user_id"], freund["user_id"], n=1)
 
-    _sitzung(rs, fremder, [
+    raus = _sitzung(rs, fremder, [
         {"type": "message", "to": opfer["user_id"],
-         "ciphertext": b64(b"spam%d" % i)} for i in range(5)
+         "ciphertext": b64(b"spam%d" % i), "id": f"s{i}"} for i in range(5)
     ])
+    assert [m["id"] for m in raus
+            if m.get("reason") == "Warteschlange voll"] == ["s3", "s4"]
     zeilen = rs.db.execute(
         "SELECT sender, ciphertext FROM queue WHERE recipient=? ORDER BY id",
         (opfer["user_id"],)).fetchall()
     vom_fremden = [ct for s, ct in zeilen if s == fremder["user_id"]]
-    assert vom_fremden == [b"spam2", b"spam3", b"spam4"], "nicht die eigene aelteste"
+    assert vom_fremden == [b"spam0", b"spam1", b"spam2"], "eine wartende ist weg"
     assert [s for s, _ in zeilen].count(freund["user_id"]) == 1
-    assert rs._queue_zeilen == 4
+    assert _wartet(rs) == 4
 
 
 def test_ein_absender_hat_einen_eigenen_deckel(relay, monkeypatch):
@@ -3142,29 +3273,32 @@ def test_ein_absender_hat_einen_eigenen_deckel(relay, monkeypatch):
     assert [m["id"] for m in raus if m.get("reason") == "Warteschlange voll"] == ["m3"]
 
 
-def test_am_dach_weicht_der_schwerste_absender_und_nicht_alle(relay, monkeypatch):
+def test_am_dach_bleibt_platz_fuer_die_die_wenig_liegen_haben(relay, monkeypatch):
     """Frueher wies das Dach JEDEN ab — ein einziger Flutender schaltete die
-    Offline-Zustellung fuer alle ab. Jetzt faellt dessen aelteste Zeile; er
-    selbst wird weiter abgewiesen."""
+    Offline-Zustellung fuer alle ab. Danach (bis 22.12.2026) fiel dessen
+    aelteste Zeile. Jetzt kommt er gar nicht so weit, und niemand verliert
+    etwas."""
     rs = relay
-    monkeypatch.setattr(rs, "QUEUE_MAX_TOTAL", 3)
+    monkeypatch.setattr(rs, "QUEUE_MAX_TOTAL", 20)
+    monkeypatch.setattr(rs, "QUEUE_MAX_JE_ABSENDER", 20)
     fremder, opfer, anna, bob = (make_user() for _ in range(4))
     for u in (fremder, opfer, anna, bob):
         _lege_an(rs, u)
-    _puffere(rs, opfer["user_id"], fremder["user_id"], n=3)
+
+    raus = _sitzung(rs, fremder, [
+        {"type": "message", "to": opfer["user_id"], "ciphertext": b64(b"x"),
+         "id": f"f{i}"} for i in range(30)
+    ])
+    assert len([m for m in raus if m.get("type") == "ack"]) == 10, \
+        "ein Einzelner kommt ueber die Haelfte hinaus"
 
     raus = _sitzung(rs, anna, [
         {"type": "message", "to": bob["user_id"], "ciphertext": b64(b"echt"), "id": "a1"},
     ])
     assert [m["id"] for m in raus if m.get("type") == "ack"] == ["a1"]
     assert rs.db.execute("SELECT COUNT(*) FROM queue WHERE sender=?",
-                         (fremder["user_id"],)).fetchone()[0] == 2
-    assert rs._queue_zeilen == 3
-
-    raus = _sitzung(rs, fremder, [
-        {"type": "message", "to": opfer["user_id"], "ciphertext": b64(b"x"), "id": "f1"},
-    ])
-    assert [m["id"] for m in raus if m.get("reason") == "Warteschlange voll"] == ["f1"]
+                         (fremder["user_id"],)).fetchone()[0] == 10
+    assert _wartet(rs) == 11
 
 
 def test_die_warteschlange_hat_die_indizes_fuer_die_deckel(relay):
@@ -3172,9 +3306,110 @@ def test_die_warteschlange_hat_die_indizes_fuer_die_deckel(relay):
     namen = {r[1] for r in rs.db.execute("PRAGMA index_list(queue)")}
     assert {"idx_queue_paar", "idx_queue_absender", "idx_queue_ts"} <= namen
     plan = " ".join(str(r) for r in rs.db.execute(
-        "EXPLAIN QUERY PLAN SELECT COUNT(*) FROM queue WHERE recipient=?"
-        " AND recipient_device=? AND sender=?", ("a", 1, "b")))
+        "EXPLAIN QUERY PLAN SELECT id FROM queue WHERE recipient=?"
+        " AND recipient_device=?", ("a", 1)))
     assert "idx_queue_paar" in plan
+    # Die Fragen aus platz_frei: vor JEDER gepufferten Nachricht gestellt, auf
+    # dem Event-Loop. Keine davon darf ueber eine ganze Tabelle laufen.
+    for frage, werte in (
+            ("recipient=? AND recipient_device=? AND sender=?", ("a", 1, "b")),
+            ("recipient=? AND recipient_device=? AND sender<>recipient", ("a", 1)),
+            ("sender=?", ("b",))):
+        plan = " ".join(str(r) for r in rs.db.execute(
+            f"EXPLAIN QUERY PLAN SELECT SUM(zeilen) FROM queue_stand WHERE {frage}",
+            werte))
+        assert "SEARCH queue_stand" in plan, plan
+
+
+class _LangsamerSocket(_StummerSocket):
+    """Wie eine echte Leitung: ohne Rahmen im Puffer wartet das Lesen, und das
+    Ende kommt erst, wenn der Client geht."""
+
+    weg = False
+
+    async def receive_json(self):
+        while not self._antworten:
+            if self.weg:
+                raise relay_modul().WebSocketDisconnect(1000)
+            await asyncio.sleep(0)
+        return self._antworten.pop(0)
+
+
+def test_ein_grosser_rueckstand_fliegt_nicht_am_rahmenbudget_hinaus(
+        relay, monkeypatch):
+    """Nach dem Verbinden bestaetigt die App jede Nachricht mit einem eigenen
+    Rahmen. Bei 500 passte das in RAHMEN_BURST, bei Tausenden nicht mehr: der
+    Relay haette mitten im Abholen mit 4429 getrennt."""
+    rs = relay
+    monkeypatch.setattr(rs, "RAHMEN_BURST", 20.0)
+    monkeypatch.setattr(rs, "RAHMEN_REFILL_PER_SEC", 0.0)
+    bob = make_user()
+    _lege_an(rs, bob, n_otk=30)
+    _puffere(rs, bob["user_id"], "b" * 56, n=90)
+
+    sock = _StummerSocket(bob["user_id"], bob["priv"], nachweis=True,
+                          bestaetigt=True)
+    asyncio.run(rs.ws_endpoint(sock))
+    assert sock.geschlossen != 4429
+    assert _warteschlange(rs, bob["user_id"]) == []
+
+    # Die Gegenprobe: erfundene Kennungen loeschen nichts und kosten weiter.
+    sock = _StummerSocket(bob["user_id"], bob["priv"], nachweis=True, antworten=[
+        {"type": "empfangen", "ids": [10_000 + i]} for i in range(30)])
+    asyncio.run(rs.ws_endpoint(sock))
+    assert sock.geschlossen == 4429
+
+
+def test_schon_bestaetigtes_ist_bei_einem_abriss_nicht_verloren(relay):
+    """Ein grosser Rueckstand ueber eine wacklige Leitung: reisst sie, bevor
+    alles draussen ist, muss das schon Bestaetigte geloescht sein. Sonst
+    begaenne jeder Versuch von vorn und kaeme nie durch."""
+    rs = relay
+    bob = make_user()
+    _lege_an(rs, bob, n_otk=30)
+    gesamt = 10 * rs.NACHSTELL_HAEPPCHEN
+    _puffere(rs, bob["user_id"], "b" * 56, n=gesamt)
+
+    sock = _LangsamerSocket(bob["user_id"], bob["priv"], nachweis=True,
+                            bestaetigt=True, reisst_bei=gesamt - 5)
+    asyncio.run(rs.ws_endpoint(sock))
+    uebrig = len(_warteschlange(rs, bob["user_id"]))
+    assert uebrig <= 2 * rs.NACHSTELL_HAEPPCHEN, (
+        f"{uebrig} von {gesamt} liegen noch da, obwohl der Client fast alles "
+        "bestaetigt hat")
+    assert rs.connections == {}
+
+
+def test_waehrend_der_nachzustellung_geht_kein_anderer_rahmen_verloren(relay):
+    """Was der Client schickt, waehrend er noch abholt, kommt danach dran, in
+    der Reihenfolge, in der er es geschickt hat."""
+    rs = relay
+    anna, bob = make_user(), make_user()
+    _lege_an(rs, anna)
+    _lege_an(rs, bob, n_otk=30)
+    n = 3 * rs.NACHSTELL_HAEPPCHEN
+    _puffere(rs, bob["user_id"], anna["user_id"], n=n)
+
+    sock = _LangsamerSocket(bob["user_id"], bob["priv"], nachweis=True, antworten=[
+        {"type": "message", "to": anna["user_id"], "ciphertext": b64(b"%d" % i),
+         "id": f"m{i}"} for i in range(5)])
+
+    async def lauf():
+        aufgabe = asyncio.ensure_future(rs.ws_endpoint(sock))
+        while len([m for m in sock.gesendet if m.get("type") == "ack"]) < 5:
+            await asyncio.sleep(0.001)
+            assert not aufgabe.done()
+        sock.weg = True
+        await aufgabe
+
+    asyncio.run(asyncio.wait_for(lauf(), 20))
+    arten = [m["type"] for m in sock.gesendet]
+    assert arten.count("message") == n
+    assert [m["id"] for m in sock.gesendet if m.get("type") == "ack"] == [
+        "m0", "m1", "m2", "m3", "m4"]
+    # Und nichts doppelt.
+    kennungen = [m["q"] for m in sock.gesendet if m.get("type") == "message"]
+    assert len(set(kennungen)) == n
 
 
 # ------------------------------------------------ 4  Laengen im Buendel
@@ -6024,7 +6259,6 @@ def test_relay_namen_werden_beim_start_gemeldet(tmp_path, monkeypatch, capsys):
 
     monkeypatch.setattr(rs, "DB_PATH", tmp_path / "relay.db")
     monkeypatch.setattr(rs, "db", None, raising=False)
-    monkeypatch.setattr(rs, "_queue_zeilen", 0)
     monkeypatch.setattr(rs, "_kyber_zeilen", 0)
     monkeypatch.setenv("BITDM_RELAY_NAMEN",
                        "relay.bitdm.net:443,relay.test,abcdefghijklmnop.onion")
@@ -6324,7 +6558,6 @@ def test_die_sperrliste_steht_beim_start_im_journal(tmp_path, monkeypatch, capsy
 
     monkeypatch.setattr(rs, "DB_PATH", tmp_path / "relay.db")
     monkeypatch.setattr(rs, "db", None, raising=False)
-    monkeypatch.setattr(rs, "_queue_zeilen", 0)
     monkeypatch.setattr(rs, "_kyber_zeilen", 0)
     monkeypatch.setattr(rs, "_sperrstand", rs._Sperrstand("", None, frozenset()))
     liste = tmp_path / "sperrliste.txt"

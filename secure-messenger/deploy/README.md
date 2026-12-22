@@ -131,10 +131,11 @@ Alle mit Vorgabe; ueberschreiben per `Environment=` in der Unit
 
 | Variable | Vorgabe | Was |
 |---|---|---|
-| `BITDM_QUEUE_MAX` | 500 | Zeilen je Zielgeraet |
-| `BITDM_QUEUE_MAX_PAIR` | 100 | Zeilen je Absender **je Zielgeraet**; darueber faellt seine eigene aelteste |
-| `BITDM_QUEUE_MAX_SENDER` | 2000 | Zeilen je Absender insgesamt; darueber "Warteschlange voll" |
-| `BITDM_QUEUE_MAX_TOTAL` | 200 000 | ganze Tabelle; am Dach weicht der schwerste Absender |
+| `BITDM_QUEUE_MAX` / `BITDM_QUEUE_BYTES` | 10 000 / 64 MiB | wartende Nachrichten je Zielgeraet, alle fremden Absender zusammen |
+| `BITDM_QUEUE_MAX_OWN` / `BITDM_QUEUE_BYTES_OWN` | 5000 / 64 MiB | Kopien der eigenen Nachrichten je eigenem Zweitgeraet, eigener Topf |
+| `BITDM_QUEUE_MAX_PAIR` / `BITDM_QUEUE_BYTES_PAIR` | 1000 / 16 MiB | je Absender **je Zielgeraet** |
+| `BITDM_QUEUE_MAX_SENDER` / `BITDM_QUEUE_BYTES_SENDER` | 10 000 / 128 MiB | je Absender insgesamt |
+| `BITDM_QUEUE_MAX_TOTAL` / `BITDM_QUEUE_BYTES_TOTAL` | 500 000 / 2 GiB | ganze Tabelle. **An die Platte des Relays anpassen** |
 | `BITDM_NONCE_SLOTS` | 8 | offene Challenge-Nonces je (Adresse, Geraet) |
 | `BITDM_MEM_ENTRIES_MAX` | 200 000 | Dach fuer Nonces und Eimer im Arbeitsspeicher; darueber 503 |
 | `BITDM_MEM_PRUNE_AT` | 50 000 | ab dieser Groesse wird zusaetzlich (max. 1x/s) aufgeraeumt; sonst alle 60 s |
@@ -152,6 +153,15 @@ Alle mit Vorgabe; ueberschreiben per `Environment=` in der Unit
 | `BITDM_RELAY_NAMEN` | leer | Namen, unter denen die App diesen Relay erreicht, durch Kommas getrennt (z. B. `relay.bitdm.net,<onion>.onion`). Nur dafuer nimmt der Relay die Anmeldung mit Kontext an (Audit KR-2); leer = nur die alte Form. `install-relay.sh` traegt die Domain ein, die Onion-Adresse von Hand anhaengen. **Ohne Port** (`relay.bitdm.net`, nicht `relay.bitdm.net:443`): ungueltige Eintraege werden beim Start abgelehnt und mit `[!]` im Journal gemeldet, die angenommenen Namen stehen dort mit `[i] Relay-Namen` |
 | `BITDM_ANMELDUNG_PFLICHT` | aus | genau `1`: die alte Anmeldeform ohne Kontext (Apps bis 2.0.0) wird abgewiesen. **Erst einschalten, wenn keine solche App mehr unterwegs ist** |
 | `BITDM_SPERRLISTE` | `/var/lib/bitdm-relay/sperrliste.txt` | Datei mit gesperrten Adressen (eine je Zeile, `#` fuer Kommentare), wird ohne Neustart neu gelesen; fehlt sie, ist niemand gesperrt. Siehe „Adressen sperren“ |
+
+**Die Deckel der Warteschlange weisen ab, sie loeschen nichts** (seit
+22.12.2026). Vorher fiel am Deckel die aelteste wartende Nachricht: der Absender
+hatte sein `ack`, und niemand erfuhr davon. Jetzt bekommt die NEUE Nachricht
+"Warteschlange voll", bleibt in der App als "wird gesendet" stehen und geht
+spaeter von selbst noch einmal hinaus. Damit ein Fremder ein Geraet nicht
+zustellen kann, darf ein Einzelner umso weniger liegen haben, je voller das
+Geraet oder die Tabelle ist (`TOPF_STUFEN`): bis zur Haelfte seinen vollen
+Deckel, bis drei Viertel ein Zehntel, darueber ein Hundertstel.
 
 **`LimitNOFILE` hochsetzen.** Jede WebSocket ist ein Dateideskriptor. Mit dem
 Vorraum-Deckel (1000) plus den angemeldeten Verbindungen reichen die frueheren
