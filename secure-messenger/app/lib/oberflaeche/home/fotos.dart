@@ -192,7 +192,25 @@ extension _Fotos on _HomeState {
           final zuGross = auswahl.length - passend.length;
           final zusammen = passend.fold<int>(0, (s, f) => s + f.groesse);
           final eins = passend.length <= 1;
-          return AlertDialog(
+          void senden() {
+            if (passend.isEmpty) return;
+            Navigator.pop(
+                ctx, (unterschrift: unterschrift.text, fotos: List.of(auswahl)));
+          }
+
+          // STEHT SCHON EIN TEXT DA, FRAGT EIN KLICK DANEBEN ERST NACH, wie bei
+          // Umfrage und Liste (eingabe_dialog.dart). Vorher waren Foto und
+          // Text ohne ein Wort weg.
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (weg, _) async {
+              if (weg) return;
+              if (unterschrift.text.trim().isNotEmpty && !await _sollVerwerfen(ctx)) {
+                return;
+              }
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: AlertDialog(
             key: const ValueKey('foto-vorschau'),
             backgroundColor: p.surf,
             title: Text(
@@ -237,9 +255,25 @@ extension _Fotos on _HomeState {
                     Text(t('fotos.ohneOrt'),
                         style: mono(size: 10.5, color: p.dim, height: 1.45)),
                     const SizedBox(height: 10),
-                    TextField(
+                    // Am Rechner wie die Schreibzeile: Eingabe sendet,
+                    // Umschalt+Eingabe macht eine neue Zeile.
+                    CallbackShortcuts(
+                      bindings: {
+                        const SingleActivator(LogicalKeyboardKey.enter, shift: true):
+                            () => _neueZeile(unterschrift),
+                        const SingleActivator(LogicalKeyboardKey.numpadEnter, shift: true):
+                            () => _neueZeile(unterschrift),
+                      },
+                      child: TextField(
                       key: const ValueKey('foto-unterschrift'),
                       controller: unterschrift,
+                      autofocus: _amRechner,
+                      keyboardType: _amRechner ? TextInputType.text : TextInputType.multiline,
+                      textInputAction: _amRechner
+                          ? eingabeAktion(TextInputAction.send)
+                          : TextInputAction.newline,
+                      onEditingComplete: _amRechner ? () {} : null,
+                      onSubmitted: _amRechner ? (_) => senden() : null,
                       minLines: 1,
                       maxLines: 4,
                       // Passt sicher in eine Nachricht (kMaxTextBytes, 4 KB),
@@ -260,7 +294,7 @@ extension _Fotos on _HomeState {
                         helperMaxLines: 2,
                         helperStyle: mono(size: 10, color: p.dim),
                       ),
-                    ),
+                    )),
                   ],
                 ),
               ),
@@ -272,14 +306,11 @@ extension _Fotos on _HomeState {
                   child: Text(t('cancel'))),
               TextButton(
                 key: const ValueKey('foto-senden'),
-                onPressed: passend.isEmpty
-                    ? null
-                    : () => Navigator.pop(
-                        ctx, (unterschrift: unterschrift.text, fotos: List.of(auswahl))),
+                onPressed: passend.isEmpty ? null : senden,
                 child: Text(t('send')),
               ),
             ],
-          );
+          ));
         },
       ),
     );

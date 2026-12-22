@@ -8,6 +8,10 @@ Aus dem Menü:      ./menu-entry.sh --remove
 Du brauchst GTK 3, libsecret und einen Schlüsselbund, der beim Anmelden
 aufgeht (GNOME Keyring oder KWallet). Unter GNOME und KDE ist alles da.
 
+Lege den Ordner an einen Ort ohne Leerzeichen im Pfad, bevor du BitDM ins Menü
+einträgst. Auf manchen einfachen Desktops öffnen sich Einladungslinks sonst
+nicht.
+
 Dieser Ordner ist nur das Programm. Deine Nachrichten liegen verschlüsselt in
 ~/.local/share/com.bitdm.bitdm. Für eine neue Fassung ersetzt du also einfach
 diesen Ordner. Ausnahme: Liegt hier eine Datei bitdm.db, sind deine Nachrichten
@@ -26,6 +30,9 @@ Remove from menu:  ./menu-entry.sh --remove
 
 You need GTK 3, libsecret and a keyring that unlocks when you log in (GNOME
 Keyring or KWallet). GNOME and KDE come with all of it.
+
+Put the folder somewhere without spaces in the path before you add BitDM to the
+menu. On some simple desktops, invite links do not open otherwise.
 
 This folder is only the program. Your messages are stored encrypted in
 ~/.local/share/com.bitdm.bitdm. To update, simply replace this folder.

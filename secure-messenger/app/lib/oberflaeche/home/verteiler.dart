@@ -192,6 +192,23 @@ extension _Verteilerlisten on _HomeState {
         if (vorher.contains(k.id)) k.id,
     };
     final anfang = {...gewaehlt};
+    Future<void> fertig(BuildContext ctx, StateSetter neu) async {
+      if (name.text.trim().isEmpty || gewaehlt.isEmpty) {
+        neu(() => fehler = t('listInvalid'));
+        return;
+      }
+      // SAGEN STATT ABSCHNEIDEN. AppState.legeVerteilerAn nimmt nur die
+      // ersten 50; wer mehr ankreuzte, verlor den Rest, ohne es zu erfahren.
+      if (gewaehlt.length > Verteiler.maxMitglieder) {
+        neu(() => fehler = t('gruppen_verwaltung.verteilerZuViele'));
+        return;
+      }
+      Navigator.pop(ctx);
+      aendere == null
+          ? await st.legeVerteilerAn(name.text, gewaehlt.toList())
+          : await st.aendereVerteiler(aendere.id, name.text, gewaehlt.toList());
+    }
+
     await _zeigeEingabe(
       titel: t(aendere == null ? 'listCreate' : 'n_zeit.listeAendern'),
       gefuellt: () =>
@@ -202,8 +219,10 @@ extension _Verteilerlisten on _HomeState {
         const SizedBox(height: 4),
         Text(t('gruppen_verwaltung.verteilerGrenze'),
             style: mono(size: 11, color: p.dim, height: 1.5)),
-        _eingabeFeld(name, t('listName'),
-            key: const ValueKey('verteiler-name'), max: Gruppe.maxName, zuletzt: true),
+        // Am Rechner gleich tippen, und die Eingabetaste ist der Knopf unten.
+        Builder(builder: (ctx) => _eingabeFeld(name, t('listName'),
+            key: const ValueKey('verteiler-name'), max: Gruppe.maxName, zuletzt: true,
+            zuerst: _amRechner, beiFertig: () => unawaited(fertig(ctx, neu)))),
         const SizedBox(height: 6),
         if (kandidaten.isEmpty)
           Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
@@ -219,22 +238,7 @@ extension _Verteilerlisten on _HomeState {
         if (fehler != null) _eingabeFehler(fehler!),
       ],
       tun: t(aendere == null ? 'actCreate' : 'actSave'),
-      beiTun: (ctx, neu) async {
-        if (name.text.trim().isEmpty || gewaehlt.isEmpty) {
-          neu(() => fehler = t('listInvalid'));
-          return;
-        }
-        // SAGEN STATT ABSCHNEIDEN. AppState.legeVerteilerAn nimmt nur die
-        // ersten 50; wer mehr ankreuzte, verlor den Rest, ohne es zu erfahren.
-        if (gewaehlt.length > Verteiler.maxMitglieder) {
-          neu(() => fehler = t('gruppen_verwaltung.verteilerZuViele'));
-          return;
-        }
-        Navigator.pop(ctx);
-        aendere == null
-            ? await st.legeVerteilerAn(name.text, gewaehlt.toList())
-            : await st.aendereVerteiler(aendere.id, name.text, gewaehlt.toList());
-      },
+      beiTun: fertig,
     );
     _entsorgeNachDemSchliessen([name]);
   }

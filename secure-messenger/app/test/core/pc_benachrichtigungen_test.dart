@@ -12,6 +12,8 @@
 // Linux-Desktop die D-Bus-Meldung annimmt. Das geht nur auf einem echten
 // Rechner.
 
+import 'dart:io';
+
 import 'package:bitdm/core/benachrichtigungen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -93,12 +95,27 @@ void main() {
     test('die Einrichtung traegt Android, Linux UND Windows', () {
       // MUTATION: `linux:` oder `windows:` aus [einrichtung] streichen —
       // genau so sah es vor Dezember 2026 aus.
-      const e = Benachrichtigungen.einrichtung;
+      final e = Benachrichtigungen.einrichtung;
       expect(e.android, isNotNull);
       expect(e.linux, isNotNull,
           reason: 'ohne linux: wirft initialize() unter Linux einen ArgumentError');
       expect(e.windows, isNotNull,
           reason: 'ohne windows: wirft initialize() unter Windows einen ArgumentError');
+    });
+
+    test('Linux zeigt das BitDM-Symbol aus dem Programmordner', () {
+      final ordner = Directory.systemTemp.createTempSync('bitdm symbol');
+      addTearDown(() => ordner.deleteSync(recursive: true));
+      final programm = '${ordner.path}/bitdm';
+      expect(Benachrichtigungen.linuxSymbol(programm), isNull,
+          reason: 'ohne Bild kein Pfad ins Leere');
+      Directory('${ordner.path}/data').createSync();
+      File('${ordner.path}/data/bitdm.png').writeAsBytesSync([1]);
+      final symbol = Benachrichtigungen.linuxSymbol(programm)!;
+      expect(symbol.type, LinuxIconType.filePath);
+      expect(symbol.content, startsWith('file:///'));
+      expect(symbol.content, endsWith('/data/bitdm.png'));
+      expect(symbol.content, isNot(contains(' ')));
     });
 
     test('Windows bekommt eine gueltige, feste Kennung', () {

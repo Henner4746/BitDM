@@ -87,17 +87,23 @@ extension _Unterhaltung on _HomeState {
         Duration(milliseconds: kIsWeb ? 4000 : 1500), _sichereEntwurf);
   }
 
-  /// Setzt an der Schreibmarke einen Zeilenumbruch ein (Umschalt+Eingabe).
-  void _neueZeile() {
-    final v = draftCtl.value;
+  /// Setzt an der Schreibmarke einen Zeilenumbruch ein (Umschalt+Eingabe) —
+  /// in der Schreibzeile oder in [feld].
+  void _neueZeile([TextEditingController? feld]) {
+    final ctl = feld ?? draftCtl;
+    final v = ctl.value;
     final sel = v.selection.isValid
         ? v.selection
         : TextSelection.collapsed(offset: v.text.length);
-    draftCtl.value = TextEditingValue(
+    ctl.value = TextEditingValue(
       text: v.text.replaceRange(sel.start, sel.end, '\n'),
       selection: TextSelection.collapsed(offset: sel.start + 1),
     );
   }
+
+  /// Ob gerade eine Schreibzeile dasteht. `context` allein sagt das nicht: der
+  /// Knoten behaelt den alten, auch wenn das Feld laengst weg ist.
+  bool get _schreibzeileDa => _entwurfFokus.context?.mounted ?? false;
 
   /// Holt die Schreibmarke ins Feld (zurueck) — nach dem Senden, nach einem
   /// Befehl, beim Antworten und Bearbeiten.
@@ -107,7 +113,7 @@ extension _Unterhaltung on _HomeState {
   /// nicht.
   void _fokusInsFeld() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || screen != 'chat' || _entwurfFokus.context == null) return;
+      if (!mounted || screen != 'chat' || !_schreibzeileDa) return;
       if (_entwurfFokus.hasFocus) {
         // Schon da, aber die Tastatur ist womoeglich zu (Zurueck-Taste).
         if (!_amRechner) {
@@ -844,8 +850,9 @@ extension _Unterhaltung on _HomeState {
                 },
                 style: mono(size: 14, color: p.ink),
                 cursorColor: p.accent,
-                textInputAction:
-                    _amRechner ? TextInputAction.send : TextInputAction.newline,
+                textInputAction: _amRechner
+                    ? eingabeAktion(TextInputAction.send)
+                    : TextInputAction.newline,
                 // Leer mit Absicht: ohne sie gibt das Feld beim Abschicken den
                 // Fokus ab, und der naechste Satz ging ins Leere.
                 onEditingComplete: () {},

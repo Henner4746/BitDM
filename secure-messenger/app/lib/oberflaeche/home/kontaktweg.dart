@@ -245,6 +245,7 @@ extension _Kontaktweg on _HomeState {
                       controller: nameCtl,
                       maxLines: 1,
                       maxLength: Spitzname.maxLaenge,
+                      onSubmitted: _amRechner ? (_) => unawaited(sendReq()) : null,
                       // Wie im Namensdialog: die Tastatur lernt ihn nicht.
                       enableIMEPersonalizedLearning: false,
                       textCapitalization: TextCapitalization.words,

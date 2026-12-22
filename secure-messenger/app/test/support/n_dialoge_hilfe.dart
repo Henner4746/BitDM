@@ -3,6 +3,7 @@
 // Entwurfskerns) in der gewuenschten Fenstergroesse und Plattform.
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/dateien.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/main.dart';
@@ -59,7 +60,8 @@ Future<AppState> starteApp(WidgetTester tester,
     {Size groesse = const Size(1280, 800),
     String sprache = 'en',
     String schrift = 'normal',
-    double systemSchrift = 1.0}) async {
+    double systemSchrift = 1.0,
+    DateiWahl dateien = const SystemDateiWahl()}) async {
   final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   m.setMockMethodCallHandler(
       const MethodChannel('bitdm/fenster'), (_) async => true);
@@ -71,7 +73,8 @@ Future<AppState> starteApp(WidgetTester tester,
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   addTearDown(() => anzeigeThema.value = bauThemen().first);
 
-  final st = AppState(FakeMessengerCore()..simulateExistingIdentity = true)
+  final st = AppState(FakeMessengerCore()..simulateExistingIdentity = true,
+      dateien: dateien)
     ..funk = NahfunkAttrappe();
   addTearDown(st.dispose);
   await tester.runAsync(() async {

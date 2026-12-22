@@ -215,14 +215,18 @@ extension _Tastatur on _HomeState {
   }
 
   /// Escape im Suchfeld meint die Suche und nicht den Chat, der daneben offen
-  /// ist: Suchtext weg, Schreibmarke weg. Falsch heisst: dort steht sie nicht,
-  /// oder ein Blatt liegt darueber und geht vor.
+  /// ist: Suchtext weg, und die Schreibmarke geht dorthin zurueck, wo man
+  /// weiterschreibt. Falsch heisst: in der Suche steht sie nicht, oder ein
+  /// Blatt liegt darueber und geht vor.
   bool _verlasseSuche() {
     if (!_suchFokus.hasFocus) return false;
     if (enroll != null || _teilenSichtbar || sheet || panic) return false;
     suchCtl.clear();
     if (st.suchText.isNotEmpty) unawaited(st.suche(''));
-    _tastenFokus.requestFocus();
+    // MIT OFFENEM CHAT IN DIE SCHREIBZEILE. Bis 22.12.2026 stand sie danach
+    // nirgends, und was man fuer den Chat tippte, war verloren.
+    final insFeld = screen == 'chat' && _amRechner && _schreibzeileDa;
+    (insFeld ? _entwurfFokus : _tastenFokus).requestFocus();
     return true;
   }
 
@@ -308,12 +312,21 @@ extension _Tastatur on _HomeState {
       // ([_sorgeFuerFokus]).
       _zuletztFokussiert = 'chats';
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+    void hinein() {
       _suchFokus.requestFocus();
       suchCtl.selection =
           TextSelection(baseOffset: 0, extentOffset: suchCtl.text.length);
+    }
+
+    // STEHT DAS FELD SCHON DA, SOFORT. Ein Bild kommt nur, wenn sich etwas
+    // regt: ohne blinkende Schreibmarke (Einstellungen, "Chat auswaehlen")
+    // kam bis 22.12.2026 keins, Strg + F tat nichts, und was man tippte, war
+    // weg. Im Chat fehlten die ersten Buchstaben.
+    if (_suchFokus.context?.mounted ?? false) return hinein();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) hinein();
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   /// Oeffnet den Nachbarn des offenen Chats, wie er in der Liste steht. Ist
@@ -326,6 +339,14 @@ extension _Tastatur on _HomeState {
         ? (schritt > 0 ? 0 : reihe.length - 1)
         : (jetzt + schritt).clamp(0, reihe.length - 1);
     if (ziel != jetzt) unawaited(oeffneChat(reihe[ziel]));
+  }
+
+  /// Nach dem Oeffnen eines Chats am Rechner: die Schreibmarke gehoert in seine
+  /// Schreibzeile, auch wenn die Suche oder die Zeile in der Liste den Fokus
+  /// hat. [_sorgeFuerFokus] nimmt ihn denen nicht weg, und der Text landete im
+  /// Suchfeld, waehrend man auf den Chat sah.
+  void _schreibmarkeInDenChat() {
+    if (_amRechner && _homeObenauf) _fokusInsFeld();
   }
 
   /// Steckt der Tastaturfokus in einem Textfeld?
@@ -397,7 +418,7 @@ extension _Tastatur on _HomeState {
         case 'secure' when imBrowser && _amRechner && st.faktoren.isEmpty:
           _pwFokus.requestFocus();
         // Ohne Feld (Gruppe, in der man nicht mehr ist) bleibt es beim Fang.
-        case 'chat' when _amRechner && _entwurfFokus.context != null:
+        case 'chat' when _amRechner && _schreibzeileDa:
           _entwurfFokus.requestFocus();
         default:
           _tastenFokus.requestFocus();
@@ -445,6 +466,14 @@ extension _Tastatur on _HomeState {
   /// nichts, und das ist besser als eine Taste, die auf einem Bildschirm etwas
   /// anderes tut als auf dem daneben.
   VoidCallback? _hauptKnopf() {
+    // DER START HAELT AN (Schluesselbund zu, zweites Fenster): "Erneut
+    // versuchen" ist dort der einzige Knopf (sperre.dart, _startHaeltAn).
+    // Nicht auf dem Ausweg ueber die zwoelf Woerter.
+    if (!st.bereit &&
+        (st.schonOffen || st.schluesselspeicherZu) &&
+        !const {'restore', 'creating'}.contains(screen)) {
+      return st.startetGerade ? null : _nochmalStarten;
+    }
     if (!st.bereit || st.gesperrt) return null;
     // Solange eine Ueberlagerung offen ist, gehoert die Taste ihr.
     if (enroll != null || panic || sheet) return null;

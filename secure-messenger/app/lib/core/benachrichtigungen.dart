@@ -63,6 +63,7 @@
 // (windows/bitdm.iss, [Registry]).
 
 import 'dart:async';
+import 'dart:io' show File, Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -178,17 +179,34 @@ class Benachrichtigungen {
   /// fuer "auf die Meldung klicken", die die meisten Desktops gar nicht
   /// zeigen. Der Name statt "Oeffnen": er braucht keine Uebersetzung.
   @visibleForTesting
-  static const einrichtung = InitializationSettings(
+  static InitializationSettings get einrichtung => InitializationSettings(
     // EINFARBIG (res/drawable/ic_meldung.xml). Mit dem bunten App-Symbol stand
     // in der Statusleiste ein weisses Quadrat.
-    android: AndroidInitializationSettings('ic_meldung'),
-    linux: LinuxInitializationSettings(defaultActionName: 'BitDM'),
-    windows: WindowsInitializationSettings(
+    android: const AndroidInitializationSettings('ic_meldung'),
+    linux: LinuxInitializationSettings(
+        defaultActionName: 'BitDM',
+        defaultIcon: !kIsWeb && defaultTargetPlatform == TargetPlatform.linux
+            ? linuxSymbol(Platform.resolvedExecutable)
+            : null),
+    windows: const WindowsInitializationSettings(
       appName: 'BitDM',
       appUserModelId: windowsKennung,
       guid: windowsGuid,
     ),
   );
+
+  /// Das Symbol der Meldung unter Linux: data/bitdm.png im Ordner von
+  /// [programm], dasselbe wie am Fenster (linux/runner/fenster.cc). Ohne das
+  /// zeigte der Desktop ein allgemeines Info-Zeichen. Fehlt die Datei, bleibt
+  /// es dabei.
+  ///
+  /// ALS file://-ADRESSE: so steht es in der Vorgabe von freedesktop.org, und
+  /// so geht es auch mit einem Leerzeichen im Pfad.
+  @visibleForTesting
+  static LinuxNotificationIcon? linuxSymbol(String programm) {
+    final bild = File('${File(programm).parent.path}/data/bitdm.png');
+    return bild.existsSync() ? FilePathLinuxIcon(bild.absolute.uri.toString()) : null;
+  }
 
   /// Eine neue Nachricht.
   @visibleForTesting

@@ -49,6 +49,7 @@ import '../core/einladung_eingang.dart';
 import '../core/empfang.dart';
 import '../core/freund_einladen.dart';
 import '../core/fenster.dart';
+import '../core/fenster_fokus.dart';
 import '../core/geheime_ablage.dart';
 import '../core/fern_codewort.dart';
 import '../core/meldung.dart';
@@ -83,6 +84,7 @@ import 'app_thema.dart';
 import 'browser_menue.dart';
 import 'chat_gesten.dart';
 import 'einbrennschutz.dart';
+import 'eingabetaste.dart';
 import 'geheim_feld.dart';
 import 'home/einladen_blatt.dart';
 import 'home/ios_hinweis.dart';
@@ -514,6 +516,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   final _addFokus = FocusNode();
 
+  /// Linux: ob das Fenster den Fokus hat (core/fenster_fokus.dart).
+  late final _fensterFokus = FensterFokus(_beiFensterFokus);
+
   /// Der Fokus der Schreibzeile (home/unterhaltung.dart).
   ///
   /// EIN EIGENER KNOTEN, damit wir ihn zurueckholen koennen: bis 22.12.2026
@@ -557,6 +562,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // Hintergrund weiterzuprobieren waere der schnellste Weg, den Akku zu
     // leeren; das gehoert an den Vordergrunddienst, den es noch nicht gibt.
     WidgetsBinding.instance.addObserver(this);
+    _fensterFokus.hoere();
     _wechsel = AnimationController(vsync: this)
       ..addListener(_wechselTakt)
       ..addStatusListener((z) {
@@ -840,10 +846,31 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         // AM PC (Windows, Linux) heisst `inactive`: das Fenster ist offen,
         // hat aber den Fokus verloren. Sperren wie oben: nein. Melden: ja —
         // wer im Browser schreibt, sieht die neue Nachricht nicht.
-        if (Benachrichtigungen.wegFuer(web: kIsWeb, plattform: defaultTargetPlatform)
+        if (FensterFokus.hier) {
+          unawaited(_fensterFokus.frage());
+        } else if (Benachrichtigungen.wegFuer(web: kIsWeb, plattform: defaultTargetPlatform)
             .amPc) {
           st.fensterFokus(false);
         }
+    }
+  }
+
+  /// Linux: das Fenster hat den Fokus bekommen oder verloren
+  /// (core/fenster_fokus.dart).
+  ///
+  /// VERLOREN HEISST NUR MELDEN, nie weggelegt: sonst sperrte die App bei
+  /// jedem Wechsel in den Browser. BEKOMMEN heisst auch wieder da, denn unter
+  /// Openbox kommt nach dem Verkleinern kein `resumed`. Nicht aber, solange das
+  /// Fenster verkleinert ist: eine verspaetete Antwort hielte sonst die
+  /// Sperrfrist an.
+  void _beiFensterFokus(bool fokus) {
+    if (!mounted) return;
+    st.fensterFokus(fokus);
+    final zustand = WidgetsBinding.instance.lifecycleState;
+    if (fokus &&
+        (zustand == AppLifecycleState.inactive ||
+            zustand == AppLifecycleState.resumed)) {
+      st.vordergrund(true);
     }
   }
 
@@ -867,6 +894,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _fensterFokus.schluss();
     _aufnahmeTakt?.cancel();
     _wanderTakt?.cancel();
     _wechsel.dispose();

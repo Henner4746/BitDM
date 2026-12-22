@@ -107,8 +107,12 @@ extension _EingabeDialog on _HomeState {
   /// Ein Feld darin. DER NAME STEHT ALS BESCHRIFTUNG, nicht nur als Hinweis:
   /// der verschwindet mit dem ersten Buchstaben, und die Vorleseschrift las
   /// dann ein Feld ohne Namen vor. "Weiter" springt ins naechste Feld.
+  ///
+  /// [beiFertig]: am Rechner die Eingabetaste in diesem Feld. Die Schreibmarke
+  /// bleibt dabei stehen, falls noch etwas fehlt.
   Widget _eingabeFeld(TextEditingController feld, String name,
-          {Key? key, required int max, FocusNode? fokus, bool zuerst = false, bool zuletzt = false}) =>
+          {Key? key, required int max, FocusNode? fokus, bool zuerst = false, bool zuletzt = false,
+          VoidCallback? beiFertig}) =>
       TextField(
         key: key,
         controller: feld,
@@ -116,7 +120,11 @@ extension _EingabeDialog on _HomeState {
         autofocus: zuerst,
         maxLength: max,
         enableIMEPersonalizedLearning: false,
-        textInputAction: zuletzt ? TextInputAction.done : TextInputAction.next,
+        textInputAction: zuletzt
+            ? (beiFertig == null ? TextInputAction.done : eingabeAktion(TextInputAction.done))
+            : TextInputAction.next,
+        onEditingComplete: beiFertig == null || !_amRechner ? null : () {},
+        onSubmitted: beiFertig == null || !_amRechner ? null : (_) => beiFertig(),
         style: mono(size: 13, color: p.ink),
         decoration: InputDecoration(
             labelText: name, counterText: '', labelStyle: mono(size: 13, color: p.dim)),

@@ -505,6 +505,17 @@ void main() {
     await tippe(tester, find.byKey(ValueKey('bild-${m.id}')));
     expect(find.byType(InteractiveViewer), findsOneWidget);
     expect(find.byKey(const ValueKey('bild-speichern')), findsOneWidget);
+    // Auf einem hellen Foto braucht jeder Knopf einen dunklen Grund.
+    for (final knopf in [find.byKey(const ValueKey('bild-speichern')), find.text('‹').last]) {
+      expect(
+          find.ancestor(
+              of: knopf,
+              matching: find.byWidgetPredicate((w) =>
+                  w is DecoratedBox &&
+                  w.decoration is BoxDecoration &&
+                  (w.decoration as BoxDecoration).color == Colors.black54)),
+          findsOneWidget);
+    }
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await warte(tester);
     expect(find.byType(InteractiveViewer), findsNothing);

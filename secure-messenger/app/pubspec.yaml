@@ -172,6 +172,12 @@ dependencies:
   # Paket es zufaellig mitbringt.
   pointycastle: 4.0.0
   unifiedpush: 6.2.0
+
+  # Ob das Fenster unter Linux den Fokus hat (lib/core/fenster_fokus.dart).
+  # Kommt ueber unifiedpush_linux ohnehin mit; hier steht es, weil der Code es
+  # jetzt selbst benutzt. Gleiche Fassung wie im Lock, damit sich nichts
+  # verschiebt.
+  window_manager: 0.5.2
   url_launcher: 6.3.2
 
   # google_fonts wurde bewusst ENTFERNT: es laedt Schriften zur Laufzeit von
