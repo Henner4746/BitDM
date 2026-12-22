@@ -3716,7 +3716,7 @@ class RealMessengerCore implements MessengerCore {
 
   @override
   Future<void> removeContact(String contactId) async {
-    _fordereKontakt(contactId);
+    final war = _fordereKontakt(contactId);
     final weg = _chats!.entferneKontakt(contactId);
     // Die Anhaenge dieser Unterhaltung mit. Sonst laege der Verlauf zwar nicht
     // mehr da, die Dateien aber schon — bei einem entfernten Kontakt das
@@ -3724,8 +3724,20 @@ class RealMessengerCore implements MessengerCore {
     await _loescheDateien(weg.dateien);
     // Die Sitzung mit abraeumen: bliebe sie stehen, liessen sich Nachrichten
     // dieser Gegenstelle weiterhin entschluesseln.
-    await _store!.deleteAllSessions(contactId);
-    _signalRepo!.commit(_store!);
+    //
+    // ZWEI AUSNAHMEN (22.12.2026), beide gegen stillen Verlust:
+    //   * EINE GEMEINSAME GRUPPE. Ohne Sitzung verwarf dieses Geraet alles,
+    //     was der Entfernte dort schreibt, still — bis man selbst einmal in
+    //     die Gruppe schrieb. Dieselbe Abwaegung wie in [blockiere]. Schreibt
+    //     er direkt, ist das wie bei jedem Fremden eine neue Anfrage.
+    //   * EINE ZURUECKGEZOGENE EIGENE ANFRAGE. Nimmt die Gegenseite sie
+    //     trotzdem noch an und schreibt, soll das als Anfrage ankommen und
+    //     nicht im Nichts landen.
+    if (war.state != ContactState.outgoingPending &&
+        !_teiltGruppeMit(contactId)) {
+      await _store!.deleteAllSessions(contactId);
+      _signalRepo!.commit(_store!);
+    }
     // Sein Geheimnis mit, sonst leuchtete der Kern fuer einen Kontakt weiter,
     // den es nicht mehr gibt — und ein entfernter Kontakt saehe, wo man ist.
     _nahGeheimnisse.remove(contactId);
@@ -5663,6 +5675,10 @@ class RealMessengerCore implements MessengerCore {
           'diese Adresse hat kein anderes Geraet',
         );
       }
+    } else if (frischtAuf &&
+        p.kind == PayloadKind.contactRequest &&
+        await _anfrageBrauchtNeueSitzung(store, an, ziele)) {
+      ziele = await _erneuereSitzungen(store, an, ziele);
     } else if (frischtAuf) {
       // AUFFRISCHEN, ABER NIE AUF KOSTEN DES VERSANDS: schlaegt es fehl, geht
       // die Nachricht an die bekannten Geraete hinaus. Die eigene Adresse ist
@@ -5974,9 +5990,67 @@ class RealMessengerCore implements MessengerCore {
         geraeteFenster.inMilliseconds;
   }
 
+  /// Muss eine KONTAKTANFRAGE an [an] mit einer neuen Sitzung beginnen?
+  ///
+  /// GEFUNDEN AM 22.12.2026 (T07): A blockiert B, B entfernt A, A hebt auf und
+  /// fragt neu an — die Anfrage kam nie an, auch nicht bei der Wiederholung.
+  /// Wer blockiert, BEHAELT seine Sitzung; wer entfernt, loescht sie
+  /// ([removeContact]). A verschluesselte also mit einer Sitzung, die es bei
+  /// B nicht mehr gibt, und B verwarf den Umschlag still ("noSession",
+  /// [_behandleEingangsfehler]). Eine Rueckmeldung gibt es mit Absicht nicht:
+  /// sie waere ein Lebenszeichen an jemanden, den B entfernt hat.
+  ///
+  /// Eine Anfrage ist der Anfang einer Bekanntschaft und darf deshalb nichts
+  /// voraussetzen. Neu aufgebaut wird
+  ///   * die ERSTE Anfrage an einen eben angelegten Kontakt (sein Vermerk
+  ///     `geraete_geprueft` steht auf 0), und
+  ///   * jede Wiederholung ueber eine Sitzung, die die Gegenseite schon
+  ///     einmal bestaetigt hat. Solange sie das NICHT hat, schickt libsignal
+  ///     ohnehin PreKey-Nachrichten, die sich ihre Sitzung selbst mitbringen.
+  ///
+  /// Damit kostet eine unbeantwortete Anfrage genau EINEN Einmalschluessel der
+  /// Gegenseite und nicht einen je Verbindung.
+  Future<bool> _anfrageBrauchtNeueSitzung(
+      BitdmSignalStore store, String an, List<int> bekannt) async {
+    if ((_chats?.geraeteGeprueft(an) ?? 0) == 0) return true;
+    for (final g in bekannt) {
+      final satz =
+          await store.loadSession(ProtocolAddress(name: an, deviceId: g));
+      if (satz != null && offenerBasisschluessel(satz.serialize()) == null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Baut die Sitzungen mit [an] neu auf, OBWOHL welche da sind.
+  ///
+  /// libsignal legt den alten Stand dabei im selben Datensatz ab: was auf ihm
+  /// noch unterwegs ist, laesst sich weiter lesen. Darum hier kein
+  /// `deleteAllSessions`.
+  ///
+  /// Kommt kein Buendel, geht die Anfrage ueber die alte Sitzung hinaus —
+  /// ohne Vermerk, damit das naechste Verbinden es noch einmal versucht.
+  Future<List<int>> _erneuereSitzungen(
+      BitdmSignalStore store, String an, List<int> bekannt) async {
+    final relay = _relay;
+    if (relay == null) return bekannt;
+    try {
+      final neu = await _bauSitzungen(store, an, await relay.fetchBundle(an),
+          erneuern: true);
+      if (neu.isEmpty) return bekannt;
+      _chats?.setzeGeraeteGeprueft(
+          an, DateTime.now().toUtc().millisecondsSinceEpoch);
+      return neu;
+    } catch (_) {
+      return bekannt;
+    }
+  }
+
   /// Baut fuer jedes Geraet der Antwort eine Sitzung und gibt ihre Kennungen.
   ///
-  /// Eine schon bestehende Sitzung wird NICHT ersetzt: ein neuer Aufbau
+  /// Eine schon bestehende Sitzung wird NICHT ersetzt, ausser mit [erneuern]
+  /// (nur Kontaktanfragen, [_erneuereSitzungen]): ein neuer Aufbau
   /// archiviert den alten Zustand, aber die Sendekette begaenne von vorn, und
   /// die Gegenstelle muesste den Wechsel erst mitbekommen. Fuer ein Geraet,
   /// mit dem wir schon reden, waere das Arbeit gegen den laufenden Betrieb.
@@ -5996,8 +6070,9 @@ class RealMessengerCore implements MessengerCore {
   Future<List<int>> _bauSitzungen(
     BitdmSignalStore store,
     String an,
-    RelayBundleResponse antwort,
-  ) async {
+    RelayBundleResponse antwort, {
+    bool erneuern = false,
+  }) async {
     // DAS BUENDEL MUSS FUER DIE ANGEFRAGTE ADRESSE SEIN. Zusammen mit der
     // Pruefung in `PreKeyBundleBridge.fromRelay` (Schluessel ergibt userId)
     // schliesst das die Kette: angefragt == userId == Schluessel.
@@ -6012,7 +6087,8 @@ class RealMessengerCore implements MessengerCore {
       ziele = await _signalExklusiv(() async {
         final vorher = store.schnappschuss();
         try {
-          return await _bauSitzungenOhneRiegel(store, an, antwort);
+          return await _bauSitzungenOhneRiegel(store, an, antwort,
+              erneuern: erneuern);
         } catch (_) {
           store.stelleWiederHer(vorher);
           rethrow;
@@ -6053,8 +6129,9 @@ class RealMessengerCore implements MessengerCore {
   Future<List<int>> _bauSitzungenOhneRiegel(
     BitdmSignalStore store,
     String an,
-    RelayBundleResponse antwort,
-  ) async {
+    RelayBundleResponse antwort, {
+    bool erneuern = false,
+  }) async {
     final ziele = <int>[];
     GegenstelleOhneKyberException? veraltet;
     // Die Geraeteliste, die der Relay mitschickt — geprueft und gemerkt
@@ -6077,17 +6154,28 @@ class RealMessengerCore implements MessengerCore {
       if (b.deviceId < 1 || b.deviceId > geraeteKennungMax) continue;
       if (an == myId && await _istEigenesBuendel(store, b)) continue;
       final ziel = ProtocolAddress(name: an, deviceId: b.deviceId);
-      if (!await store.containsSession(ziel)) {
+      final steht = await store.containsSession(ziel);
+      if (!steht || erneuern) {
         // DAS BUENDEL GEHOERT ZUM GERAET DER LISTE (§12.5 a). Sonst baut der
         // Kontakt eine Sitzung "zum Laptop", die nur das abgemeldete Tablet
         // ausrechnen kann — sein Buendel ist vom Identitaetsschluessel ja
         // genauso unterschrieben.
-        if (!_buendelPasstZurListe(an, b, liste)) continue;
+        //
+        // Beim ERNEUERN bleibt in beiden Faellen die Sitzung, die es schon
+        // gibt: das Geraet ist dann so erreichbar wie vorher.
+        if (!_buendelPasstZurListe(an, b, liste)) {
+          if (steht) ziele.add(b.deviceId);
+          continue;
+        }
         final PreKeyBundle buendel;
         try {
           buendel = PreKeyBundleBridge.fromRelay(b, deviceId: b.deviceId);
         } on GegenstelleOhneKyberException catch (e) {
-          veraltet ??= e;
+          if (steht) {
+            ziele.add(b.deviceId);
+          } else {
+            veraltet ??= e;
+          }
           continue;
         }
         await _sitzungsBauer(store).processPreKeyBundle(ziel, buendel);
