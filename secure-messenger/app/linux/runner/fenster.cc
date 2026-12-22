@@ -6,6 +6,8 @@
 
 #include <cstring>
 
+#include "datenordner.h"
+
 namespace {
 
 constexpr char kTitel[] = "BitDM";
@@ -37,8 +39,7 @@ constexpr char kWecker[] = "bitdm-merk-wecker";
 // ~/.local/share/com.bitdm.bitdm/fenster.ini — neben der Datenbank, damit
 // "diesen Ordner loeschen" weiterhin alles ist. Es stehen fuenf Zahlen darin.
 gchar* merkdatei() {
-  return g_build_filename(g_get_user_data_dir(), APPLICATION_ID, "fenster.ini",
-                          nullptr);
+  return g_build_filename(datenordner(), "fenster.ini", nullptr);
 }
 
 // Unter Wayland erfaehrt ein Programm seinen Ort nicht und kann ihn auch nicht
@@ -81,9 +82,8 @@ void merke(GtkWindow* fenster) {
     }
   }
 
-  g_autofree gchar* ordner = g_path_get_dirname(pfad);
-  g_mkdir_with_parents(ordner, 0700);
-  // Geht das Schreiben schief, kommt das Fenster eben wie beim ersten Mal.
+  // KEINEN ORDNER ANLEGEN (warum: datenordner.cc). Geht das Schreiben schief,
+  // kommt das Fenster eben wie beim ersten Mal.
   g_key_file_save_to_file(datei, pfad, nullptr);
 }
 

@@ -7,6 +7,7 @@
 
 import 'dart:io';
 
+import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String _lies(String pfad) => File(pfad).readAsStringSync();
@@ -41,6 +42,21 @@ void main() {
         .firstMatch(_lies('windows/runner/einzelstart.cpp'))!
         .group(1)!;
     expect(_lies('windows/bitdm.iss'), contains("Mutex = '$mutex';"));
+  });
+
+  test('Linux: das Startprogramm erkennt vorhandene Daten an denselben Namen',
+      () {
+    // Kennt es einen davon nicht mehr, legt es neben den Daten von jemandem mit
+    // Programmordner ~/.local/share/bitdm einen leeren Datenordner an, und beim
+    // naechsten Start sind alle Chats scheinbar weg (Gegenpruefung 22.12.2026).
+    final runner = _lies('linux/runner/datenordner.cc');
+    expect(runner, contains('"bitdm.db", "$vaultDateiname"'));
+    expect(_lies('lib/main.dart'), contains(r"'$ablageWeg/bitdm.db'"));
+    // Und niemand sonst im Startprogramm legt ihn an.
+    for (final f in Directory('linux/runner').listSync().whereType<File>()) {
+      if (f.uri.pathSegments.last == 'datenordner.cc') continue;
+      expect(f.readAsStringSync(), isNot(contains('g_mkdir')), reason: f.path);
+    }
   });
 
   group('Linux-Archiv', () {
