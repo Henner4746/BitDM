@@ -84,7 +84,7 @@ extension _Unterhaltung on _HomeState {
   void _planeEntwurf() {
     _entwurfTakt?.cancel();
     _entwurfTakt = Timer(
-        Duration(milliseconds: kIsWeb ? 4000 : 1500), _sichereEntwurf);
+        const Duration(milliseconds: kIsWeb ? 4000 : 1500), _sichereEntwurf);
   }
 
   /// Setzt an der Schreibmarke einen Zeilenumbruch ein (Umschalt+Eingabe) —

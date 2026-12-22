@@ -622,7 +622,8 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
   function idAusHash(hash){
     var roh = hash.replace(/^#/, '').split(/[&?]/)[0];
     try{ roh = decodeURIComponent(roh); }catch(e){ return ''; }
-    var id = roh.replace(/\/+$/, '').toLowerCase().replace(/[\s-]/g, '');
+    while(roh.charAt(roh.length - 1) === '/') roh = roh.slice(0, -1);
+    var id = roh.toLowerCase().replace(/[\s-]/g, '');
     return /^[a-z2-7]{56}$/.test(id) ? id : '';
   }
   /*/id-aus-hash*/

@@ -77,7 +77,6 @@ import ipaddress
 import json
 import math
 import os
-import random
 import re
 import secrets
 import sqlite3
@@ -3154,7 +3153,7 @@ def platz_frei(to: str, geraet: int, absender: str, groesse: int) -> bool:
                 if topf[i] + neu[i] > topf_deckel[i]:
                     return False
                 erlaubt *= next(anteil for bis, anteil in TOPF_STUFEN
-                                if topf[i] < bis * topf_deckel[i] or bis == 1.0)
+                                if topf[i] < bis * topf_deckel[i] or bis >= 1.0)
             # Eine EINZIGE Nachricht geht immer, solange der Topf sie fasst:
             # sonst sperrte ein klein eingestellter Deckel an der letzten
             # Stufe jeden aus.
@@ -4779,7 +4778,7 @@ async def _vorraum(ws: WebSocket):
         await ws.send_json({"type": "auth_result", "ok": False,
                             "reason": "Relay ausgelastet",
                             "code": Absage.UEBERLASTET,
-                            "retry_after": random.randint(30, 90)})
+                            "retry_after": 30 + secrets.randbelow(61)})
         await ws.close(code=1013)
         return None
     return user_id, device_id, reply, geraeteschluessel

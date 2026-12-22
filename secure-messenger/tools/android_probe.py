@@ -181,7 +181,7 @@ def main() -> int:
 
     # 1. Link vor dem Einrichten.
     intent("-a", "android.intent.action.VIEW", "-d", f"bitdm://add/{GAST_LANG}", "-p", PAKET)
-    n = warte(r"you opened an invite link", 60)
+    n = warte(r"your invitation is here", 60)
     bild("link-vor-dem-einrichten")
     pruefe("bitdm://-Link vor dem Einrichten wird angekuendigt", n is not None, texte())
 
