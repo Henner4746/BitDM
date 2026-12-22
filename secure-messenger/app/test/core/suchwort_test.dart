@@ -15,6 +15,13 @@ void main() {
     expect(drin('strasse', 'Hauptstraße'), isTrue);
     expect(drin('rene', 'René'), isTrue);
     expect(drin('łukasz', 'Lukasz'), isTrue);
+    for (final (ohne, mit) in const [
+      ('capek', 'Čapek'), ('sahin', 'Şahin'), ('istanbul', 'İstanbul'),
+      ('ionut', 'Ionuț'), ('zofia', 'Żofia'), ('soren', 'Søren'),
+      ('gokce', 'Gökçe'), ('coeur', 'Cœur'),
+    ]) {
+      expect(drin(ohne, mit), isTrue, reason: mit);
+    }
     expect(drin('meier', 'Frau Müller'), isFalse);
   });
 
