@@ -304,6 +304,9 @@ extension _Nahbereich on _HomeState {
         const SizedBox(height: 16),
 
         for (final sch in st.testSchritte)
+          // DEN FUNK GIBT ES NUR UNTER ANDROID. Am Rechner stand hier sonst
+          // eine Zeile ueber einen Schalter, den niemand finden kann.
+          if (_nurAufAndroid || sch.schluessel != 'pruefFunk')
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
@@ -335,7 +338,13 @@ extension _Nahbereich on _HomeState {
               if (sch.detail != null)
                 Padding(
                   padding: const EdgeInsets.only(left: 28, top: 6),
-                  child: SelectableText(sch.detail!,
+                  // "Ausgeschaltet" ist kein Fehlertext, sondern eine Auskunft
+                  // — die steht in der Sprache der App.
+                  child: SelectableText(
+                      sch.schluessel == 'pruefFunk' &&
+                              sch.befund == Befund.uebersprungen
+                          ? t('n_pcstart.funkAus')
+                          : sch.detail!,
                       style: mono(size: 11, color: p.muted, height: 1.5)),
                 ),
               if (sch.befund == Befund.hinweis &&

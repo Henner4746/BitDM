@@ -16,6 +16,13 @@ const Map<String, Map<String, String>> texteNPcstart = {
     'n_pcstart.nichtGesendet':
         'This message could not be saved, so it was not sent. Your text is still in the field. If this keeps happening, close BitDM and open it again.',
     'n_pcstart.teilNicht': 'This part could not be sent. Try again.',
+
+    // Einstellungen am Rechner, wo es die Sperre nicht gibt (Linux).
+    'n_pcstart.keinScreenshotSchutz':
+        'Not available on this system. Other programs on this computer can capture the screen.',
+
+    // Verbindungstest, Zeile "In der Nähe, über Bluetooth".
+    'n_pcstart.funkAus': 'Switched off.',
   },
   'de': <String, String>{
     'n_pcstart.offenTitel': 'BitDM läuft schon',
@@ -28,5 +35,10 @@ const Map<String, Map<String, String>> texteNPcstart = {
         'Diese Nachricht ließ sich nicht speichern und wurde nicht gesendet. Dein Text steht noch im Feld. Passiert das öfter, schließ BitDM und öffne es neu.',
     'n_pcstart.teilNicht':
         'Dieser Teil ließ sich nicht senden. Versuch es noch einmal.',
+
+    'n_pcstart.keinScreenshotSchutz':
+        'Gibt es auf diesem System nicht. Andere Programme auf diesem Computer können den Bildschirm aufnehmen.',
+
+    'n_pcstart.funkAus': 'Ausgeschaltet.',
   },
 };

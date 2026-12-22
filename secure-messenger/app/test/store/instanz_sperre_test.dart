@@ -8,7 +8,6 @@
 // (fcntl unter Linux und macOS, msvcrt unter Windows). Ein zweiter Kern im
 // selben Prozess bewiese nichts — die Sperre gehoert dem Prozess.
 
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
