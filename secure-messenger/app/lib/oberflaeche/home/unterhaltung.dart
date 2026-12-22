@@ -411,6 +411,7 @@ extension _Unterhaltung on _HomeState {
 
   // ---- CHAT ----
   Widget chatScreen() {
+    emojiImBrowserLaden();
     final cid = chat ?? c1;
     final hints = <String>[];
     // NICHT IM BROWSER: dort gibt es keinen Screenshot-Schutz (der Kanal

@@ -14,21 +14,27 @@
 // und rechnet fuer alle uebrigen Zeichen nach, welche Datei die Engine holen
 // wuerde — die muss in web/fontfallback/ liegen.
 //
-// Was er NICHT abdeckt: Text, den Kontakte schicken. Der kann jedes Zeichen
-// enthalten; siehe web/fontfallback/README.md.
+// TEXT VON KONTAKTEN kann jedes Zeichen enthalten. Dafuer muss es JEDE Datei
+// geben, die die Engine anfragen kann: web/fontfallback/SHA256SUMS nennt sie
+// alle. Emoji und die Schriften lebender Sprachen liegen im Repo, den Rest
+// (vor allem Chinesisch, Japanisch, Koreanisch) legt
+// tool/schrift/web_schriften.sh beim Ausliefern dazu. Bis Dezember 2026 waren
+// Emoji im Browser nur Kaestchen, auch alle Reaktionen.
 
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:bitdm/oberflaeche/home.dart' show schnellReaktionen, weitereReaktionen;
 import 'package:bitdm/themen.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pointycastle/export.dart' show SHA256Digest;
 
 /// Zeichen, die bewusst ohne eingebettete Glyphe bleiben — mit Grund.
-const _ohneGlyphe = <int, String>{
+final _ohneGlyphe = <int, String>{
   // Die Schnellreaktionen sollen bunt sein, aus der Emoji-Schrift des
   // Systems. Eine Ersatzschrift kaeme VOR ihr und machte sie schwarz-weiss.
-  // Im Browser fehlen sie noch (Noto Color Emoji ist nicht gehostet).
+  // Im Browser kommen sie aus web/fontfallback/notocoloremoji/ (Test unten).
   0x1F44D: 'Reaktion 👍', 0x2764: 'Reaktion ❤', 0xFE0F: 'Emoji-Darstellung',
   0x1F602: 'Reaktion 😂', 0x1F62E: 'Reaktion 😮', 0x1F622: 'Reaktion 😢',
   0x1F64F: 'Reaktion 🙏',
@@ -40,9 +46,12 @@ const _ohneGlyphe = <int, String>{
   0x1F60E: 'Reaktion 😎', 0x1F648: 'Reaktion 🙈', 0x1F4AF: 'Reaktion 💯',
   0x2705: 'Reaktion ✅', 0x1F440: 'Reaktion 👀', 0x1F91D: 'Reaktion 🤝',
   0x1F4AA: 'Reaktion 💪', 0x1F634: 'Reaktion 😴', 0x1F92F: 'Reaktion 🤯',
-  // Steht nur in den CJK-Schriften der Engine. Im Browser noch offen.
+  // Stehen nur in den CJK-Schriften der Engine. Die legt im Browser
+  // tool/schrift/web_schriften.sh dazu.
   0x2592: 'Spoiler-Platzhalter ▒',
   0x30C4: '/shrug ¯\\_(ツ)_/¯',
+  // Sollen gerade fehlen: daran erkennt die Engine, was sie holen muss.
+  for (final z in emojiWecker.runes) z: 'emojiWecker',
 };
 
 /// Die latin-Untermenge der Roboto (unicode-range bei Google Fonts). Diese
@@ -90,6 +99,36 @@ void main() {
     expect(ueberfluessig, isEmpty);
   });
 
+  final summen = _summen();
+
+  test('Emoji fuer den Browser liegen im Repo, nicht erst nach dem Nachladen', () {
+    final emoji = summen.keys.where((p) => p.startsWith('notocoloremoji/')).toList();
+    expect(emoji, isNotEmpty);
+    expect([for (final p in emoji) if (!File('web/fontfallback/$p').existsSync()) p], isEmpty);
+  });
+
+  test('jede Schrift in web/fontfallback steht unveraendert in SHA256SUMS', () {
+    // Eine falsche Datei faellt sonst erst auf, wenn tool/schrift/
+    // web_schriften.sh beim Ausliefern abbricht.
+    for (final pfad in _schriftenImRepo()) {
+      final ist = SHA256Digest()
+          .process(File('web/fontfallback/$pfad').readAsBytesSync())
+          .map((b) => b.toRadixString(16).padLeft(2, '0'))
+          .join();
+      expect(ist, summen[pfad], reason: pfad);
+    }
+  });
+
+  test('der Chat weckt die Emoji-Schrift, der Start nicht', () {
+    // kIsWeb ist im Test falsch, darum am Quelltext geprueft.
+    final rufer = [
+      for (final f in Directory('lib').listSync(recursive: true).whereType<File>())
+        if (f.path.endsWith('.dart') && f.readAsStringSync().contains('emojiImBrowserLaden();'))
+          f.uri.pathSegments.last,
+    ];
+    expect(rufer, ['unterhaltung.dart']);
+  });
+
   final engine = _engineOrdner();
   group('im Browser', skip: engine == null ? 'Flutter-Web-Engine nicht gefunden (vorher einmal flutter build web)' : false, () {
     late final _Engine e;
@@ -101,13 +140,59 @@ void main() {
     });
 
     test('jede Datei in web/fontfallback kennt die Engine noch', () {
-      final ordner = Directory('web/fontfallback');
-      for (final f in ordner.listSync(recursive: true).whereType<File>()) {
-        if (!f.path.endsWith('.woff2')) continue;
-        final pfad = f.path.substring(ordner.path.length + 1).replaceAll(r'\', '/');
+      for (final pfad in _schriftenImRepo()) {
         expect(pfad == e.roboto || e.urls.contains(pfad), isTrue,
             reason: '$pfad kennt diese Engine nicht mehr — Flutter-Update? '
                 'Neuen Pfad holen, siehe web/fontfallback/README.md.');
+      }
+    });
+
+    test('SHA256SUMS nennt genau die Dateien, die die Engine anfragen kann', () {
+      final soll = {e.roboto, ...e.urls};
+      expect(soll.difference(summen.keys.toSet()), isEmpty,
+          reason: 'Fehlt eine, sind Zeichen von Kontakten Kaestchen, und die Engine '
+              'fragt in einer Schleife. Liste neu schreiben: web/fontfallback/README.md.');
+      expect(summen.keys.toSet().difference(soll), isEmpty, reason: 'gibt es nicht mehr');
+    });
+
+    test('alle Reaktionen kommen bunt aus Noto Color Emoji', () {
+      for (final reaktion in [...schnellReaktionen, ...weitereReaktionen]) {
+        // Das erste Zeichen; ❤️ traegt danach nur noch U+FE0F.
+        final url = e.wahl(reaktion.runes.first);
+        expect(url, startsWith('notocoloremoji/'), reason: reaktion);
+        expect(File('web/fontfallback/$url').existsSync(), isTrue, reason: '$reaktion -> $url');
+      }
+    });
+
+    test('emojiWecker holt alle Emoji-Stuecke bis auf die Flaggen', () {
+      final emoji = [
+        for (var i = 0; i < e.namen.length; i++)
+          if (e.namen[i].startsWith('Noto Color Emoji')) i,
+      ];
+      // Regionalzeichen (Flaggen) gibt es nur in einem Stueck, das die Engine
+      // darum immer richtig waehlt.
+      final flaggen = e.kandidaten(0x1F1E9);
+      expect(flaggen, hasLength(1));
+      // Ein Zeichen, das nur EINE Schrift hat, zwingt die Engine zu ihr.
+      final sicher = {
+        for (final z in emojiWecker.runes)
+          if (e.kandidaten(z) case [final einzige]) einzige,
+      };
+      expect(emoji.toSet().containsAll(sicher), isTrue, reason: 'eine andere Schrift als Emoji');
+      // Was kein solches Zeichen hat, muss von allen Schriften die meisten
+      // Zeichen des Weckers abdecken — die nimmt die Engine zuerst.
+      final deckt = <int, int>{};
+      for (final z in emojiWecker.runes) {
+        for (final i in e.kandidaten(z)) {
+          deckt[i] = (deckt[i] ?? 0) + 1;
+        }
+      }
+      final rest = emoji.toSet().difference({...sicher, ...flaggen});
+      expect(rest.length, lessThanOrEqualTo(1), reason: '$rest');
+      for (final r in rest) {
+        for (final MapEntry(key: i, value: n) in deckt.entries) {
+          if (i != r) expect(deckt[r] ?? 0, greaterThan(n), reason: '${e.namen[r]} gegen ${e.namen[i]}');
+        }
       }
     });
 
@@ -122,6 +207,22 @@ void main() {
           reason: 'Diese Dateien fragte die Web-Fassung ins Leere an — in einer Schleife.');
     });
   });
+}
+
+/// Pfad -> Pruefsumme aus web/fontfallback/SHA256SUMS.
+Map<String, String> _summen() => {
+      for (final zeile in File('web/fontfallback/SHA256SUMS').readAsLinesSync())
+        zeile.substring(66): zeile.substring(0, 64),
+    };
+
+/// Die Schriften, die unter web/fontfallback/ liegen, mit Pfad ab dort.
+Iterable<String> _schriftenImRepo() {
+  final ordner = Directory('web/fontfallback');
+  return [
+    for (final f in ordner.listSync(recursive: true).whereType<File>())
+      if (f.path.endsWith('.woff2'))
+        f.path.substring(ordner.path.length + 1).replaceAll(r'\', '/'),
+  ];
 }
 
 /// Familie -> Dateien, aus dem fonts-Abschnitt der pubspec.yaml.
@@ -196,7 +297,8 @@ class _Engine {
     return wert;
   }
 
-  String? wahl(int z) {
+  /// Die Schriften (Index), die [z] haben.
+  List<int> kandidaten(int z) {
     var lo = 0, hi = von.length - 1, k = -1;
     while (lo <= hi) {
       final mitte = (lo + hi) ~/ 2;
@@ -207,8 +309,12 @@ class _Engine {
         hi = mitte - 1;
       }
     }
-    if (k < 0 || z > bis[k]) return null;
-    final kandidaten = mengen[menge[k]] ?? const <int>[];
+    if (k < 0 || z > bis[k]) return const [];
+    return mengen[menge[k]] ?? const [];
+  }
+
+  String? wahl(int z) {
+    final kandidaten = this.kandidaten(z);
     if (kandidaten.isEmpty) return null;
     // Bei Gleichstand: Noto Sans Symbols, sonst Noto Sans SC, sonst die
     // Schrift mit dem kleinsten Index.
