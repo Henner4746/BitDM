@@ -16,9 +16,8 @@ gstatic.com, und die CSP unten verbietet das (zu Recht).
 `web_schriften.sh` legt die Schriften dazu, die nicht im Repo liegen
 (Chinesisch, Japanisch, Koreanisch, seltene; 18 MB, geprüft gegen
 `fontfallback/SHA256SUMS`). Ohne diesen Schritt bleiben solche Nachrichten
-Kästchen, und der Browser fragt die Dateien in einer Schleife an. Das Archiv
-wird dadurch rund 38 statt 16 MB groß; der Browser lädt davon nur, was gerade
-gebraucht wird (`app/web/fontfallback/README.md`).
+Kästchen. Das Archiv wird dadurch rund 38 statt 20 MB groß; der Browser lädt
+davon nur, was gerade gebraucht wird (`app/web/fontfallback/README.md`).
 
 ### Seit 2.0.0: libsignal als WASM
 
@@ -87,24 +86,30 @@ location ^~ /app/ {
 
 # Schriften zum Nachladen (Emoji, andere Alphabete). Fassung und Kennung
 # stehen im Pfad, der Inhalt aendert sich nie: ein Jahr behalten, sonst fragt
-# jede Sitzung jede Datei neu nach. Cache-Control hier OHNE `always`, damit
-# sich niemand eine 404 ein Jahr lang merkt. Und bei einer fehlenden Datei
-# eine ehrliche 404 statt der index.html.
+# jede Sitzung jede Datei neu nach.
+# FEHLT EINE DATEI, KEINE 404: danach fragt Flutter sofort wieder, etwa
+# dreimal je Sekunde und Tab, solange das Zeichen zu sehen ist (gemessen
+# 22.12.2026). Mit der index.html fragt es einmal und gibt auf. Deren
+# Kopfzeilen kommen aus dem Block /app/, also ohne das Jahr.
 location ^~ /app/fontfallback/ {
     add_header X-Content-Type-Options "nosniff" always;
     add_header Cache-Control "public, max-age=31536000, immutable";
     types { font/woff2 woff2; }
     default_type text/plain;
-    try_files $uri =404;
+    try_files $uri /app/index.html;
 }
 ```
 
 Der zweite Block ist im Dezember 2026 dazugekommen (vorher gab es im Browser keine
 Emoji). Ohne ihn geht es auch, dann aber mit einer Nachfrage je
-Datei und Sitzung. Nachprüfen:
+Datei und Sitzung. Nachprüfen, mit einer Datei, die erst `web_schriften.sh`
+dazugelegt hat (im Ordner `website`):
 
-    curl -sI https://bitdm.net/app/fontfallback/notosanshebrew/<…>.woff2   # 200, font/woff2, immutable
-    curl -sI https://bitdm.net/app/fontfallback/gibtesnicht.woff2          # 404, kein Cache-Control
+    p=$(grep -m1 -o 'notosanskr/.*' app/fontfallback/SHA256SUMS)
+    curl -sI https://bitdm.net/app/fontfallback/$p                  # font/woff2, immutable
+    curl -sI https://bitdm.net/app/fontfallback/gibtesnicht.woff2   # text/html, no-cache
+
+Kommt schon beim ersten `text/html`, darf nginx die Datei nicht lesen.
 
 Das `no-cache` kam erst nach dem ersten Ausliefern dazu (25.09.2026). Was
 Cloudflare vorher schon zwischengespeichert hatte, bleibt bis zum Ablauf dort
