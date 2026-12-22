@@ -164,6 +164,14 @@ extension _Anhaenge on _HomeState {
     return geht;
   }
 
+  /// Dunkler Grund unter einem Knopf, der auf dem Foto liegt: auf hellen
+  /// Bildern waren "‹" und "Speichern" sonst kaum zu sehen.
+  Widget _aufFoto(Widget knopf) => DecoratedBox(
+        decoration: BoxDecoration(
+            color: Colors.black54, borderRadius: BorderRadius.circular(8)),
+        child: knopf,
+      );
+
   Future<void> _zeigeBildRoute(ImageProvider bild, AnhangEintrag a) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       fullscreenDialog: true,
@@ -181,7 +189,7 @@ extension _Anhaenge on _HomeState {
             ),
             Positioned(
               top: 12, left: 12,
-              child: iconBtn('‹', () => Navigator.of(ctx).pop()),
+              child: _aufFoto(iconBtn('‹', () => Navigator.of(ctx).pop(), color: Colors.white)),
             ),
             if (a.einmal)
               Positioned(
@@ -191,12 +199,12 @@ extension _Anhaenge on _HomeState {
             else
               Positioned(
                 top: 8, right: 8,
-                child: TextButton(
+                child: _aufFoto(TextButton(
                   key: const ValueKey('bild-speichern'),
                   onPressed: () => unawaited(anhangWeitergeben(a, imVollbild: true)),
                   child: Text(t('n_anhang.speichern'),
                       style: mono(size: 12, color: Colors.white)),
-                ),
+                )),
               ),
           ]),
         ),
