@@ -3021,6 +3021,29 @@ def test_die_eigenen_geraete_haben_einen_eigenen_topf(relay, monkeypatch):
     assert [m["id"] for m in raus if m.get("type") == "ack"] == ["f0", "f1"]
 
 
+def test_zwei_geraete_in_der_schublade_sperren_ihren_besitzer_nicht_aus(
+        relay, monkeypatch):
+    """Ihre Kopien zaehlen bei "je Absender" mit. Fuellten sie ihn ganz, hiesse
+    es auch bei jedem Freund "Warteschlange voll", bis zu vierzehn Tage lang."""
+    rs = relay
+    monkeypatch.setattr(rs, "QUEUE_MAX_EIGENE", 4)
+    monkeypatch.setattr(rs, "QUEUE_MAX_JE_ABSENDER", 8)
+    anna, freund = make_user(), make_user()
+    for g in (1, 2, 3):
+        _lege_an(rs, anna, geraet=g)
+    _lege_an(rs, freund)
+    raus = _sitzung(rs, anna, [
+        {"type": "message", "to": anna["user_id"], "to_device": g,
+         "ciphertext": b64(b"kopie"), "id": f"g{g}-{i}"}
+        for g in (2, 3) for i in range(4)
+    ] + [
+        {"type": "message", "to": freund["user_id"], "ciphertext": b64(b"hallo"),
+         "id": f"f{i}"} for i in range(3)
+    ])
+    assert [m["id"] for m in raus if m.get("type") == "ack"] == [
+        "g2-0", "g2-1", "g2-2", "g2-3", "g3-0", "g3-1", "f0", "f1"]
+
+
 def test_das_dach_ueber_der_tabelle_gibt_auch_je_geraet_nicht_nach(relay,
                                                                   monkeypatch):
     """Die Gegenprobe zum Wegwerfen: QUEUE_MAX_TOTAL weist WEITER ab.
@@ -3319,6 +3342,7 @@ def test_die_warteschlange_hat_die_indizes_fuer_die_deckel(relay):
     for frage, werte in (
             ("recipient=? AND recipient_device=? AND sender=?", ("a", 1, "b")),
             ("recipient=? AND recipient_device=? AND sender<>recipient", ("a", 1)),
+            ("recipient=? AND sender=?", ("a", "a")),
             ("sender=?", ("b",))):
         plan = " ".join(str(r) for r in rs.db.execute(
             f"EXPLAIN QUERY PLAN SELECT SUM(zeilen) FROM queue_stand WHERE {frage}",

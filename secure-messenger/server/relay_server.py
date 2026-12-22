@@ -3119,7 +3119,9 @@ def platz_frei(to: str, geraet: int, absender: str, groesse: int) -> bool:
     DIE EIGENEN GERAETE (`absender` == `to`) haben ihren eigenen Topf und
     stehen nicht im Topf der Fremden. Sie zaehlen aber bei "je Absender" und
     "gesamt" mit, sonst waeren fuenf Geraete unter einer Adresse ein Weg am
-    Dach vorbei.
+    Dach vorbei. ZUSAMMEN HOECHSTENS DREI VIERTEL von "je Absender": sonst
+    fuellten zwei Geraete in der Schublade ihn allein, und ihr Besitzer kaeme
+    auch bei seinen Freunden nicht mehr durch.
     """
     with schreibsperre:
         paar = db.execute(
@@ -3130,10 +3132,17 @@ def platz_frei(to: str, geraet: int, absender: str, groesse: int) -> bool:
             "SELECT COALESCE(SUM(zeilen), 0), COALESCE(SUM(bytes), 0)"
             " FROM queue_stand WHERE sender=?", (absender,)).fetchone()
         alles = queue_summe()
-        fremd = None if absender == to else db.execute(
-            "SELECT COALESCE(SUM(zeilen), 0), COALESCE(SUM(bytes), 0)"
-            " FROM queue_stand WHERE recipient=? AND recipient_device=?"
-            " AND sender<>recipient", (to, geraet)).fetchone()
+        if absender == to:
+            fremd = None
+            kopien = db.execute(
+                "SELECT COALESCE(SUM(zeilen), 0), COALESCE(SUM(bytes), 0)"
+                " FROM queue_stand WHERE recipient=? AND sender=?",
+                (to, to)).fetchone()
+        else:
+            fremd = db.execute(
+                "SELECT COALESCE(SUM(zeilen), 0), COALESCE(SUM(bytes), 0)"
+                " FROM queue_stand WHERE recipient=? AND recipient_device=?"
+                " AND sender<>recipient", (to, geraet)).fetchone()
 
     neu = (1, groesse)
 
@@ -3154,7 +3163,9 @@ def platz_frei(to: str, geraet: int, absender: str, groesse: int) -> bool:
         return True
 
     if fremd is None:
-        if not passt(paar, (QUEUE_MAX_EIGENE, QUEUE_BYTES_EIGENE)):
+        if not (passt(paar, (QUEUE_MAX_EIGENE, QUEUE_BYTES_EIGENE))
+                and passt(kopien, (QUEUE_MAX_JE_ABSENDER * 3 // 4,
+                                   QUEUE_BYTES_JE_ABSENDER * 3 // 4))):
             return False
     elif not passt(paar, (QUEUE_MAX_JE_PAAR, QUEUE_BYTES_JE_PAAR),
                    fremd, (QUEUE_MAX_PER_USER, QUEUE_BYTES_PER_USER)):
