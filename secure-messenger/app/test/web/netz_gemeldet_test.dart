@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Verbindet nur, solange das Netz da ist, und zaehlt die Versuche.
@@ -22,6 +23,12 @@ class _Kern extends FakeMessengerCore {
 }
 
 void main() {
+  // Ohne Antwort dieses Kanals (Screenshot-Schutz) bliebe der Start stehen.
+  setUp(() => TestWidgetsFlutterBinding.ensureInitialized()
+      .defaultBinaryMessenger
+      .setMockMethodCallHandler(
+          const MethodChannel('bitdm/fenster'), (_) async => null));
+
   testWidgets('offline steht sofort da, online verbindet sofort', (tester) async {
     final kern = _Kern()..simulateExistingIdentity = true;
     final st = AppState(kern)..verbindungImHintergrund = true;

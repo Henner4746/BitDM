@@ -21,6 +21,7 @@ import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/oberflaeche/tab_hinweis.dart';
 import 'package:flutter/material.dart' hide ConnectionState;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Was sich alle Tabs eines Browsers teilen.
@@ -101,11 +102,14 @@ const _id = 'abcdefghijklmnopqrstuvwxyz0123456789';
 void main() {
   late _Browser browser;
   late _Tab eins, zwei;
-  setUp(() {
+  // IM TEST, nicht in setUp: dort laeuft noch keine Testuhr, und worauf
+  // jemand wartet (dran), kaeme nie an.
+  void zweiTabs() {
     browser = _Browser();
     eins = _Tab(browser);
     zwei = _Tab(browser);
-  });
+  }
+
   void schluss() {
     eins.waechter.dispose();
     zwei.waechter.dispose();
@@ -113,6 +117,7 @@ void main() {
 
   group('Nur ein Tab arbeitet', () {
     testWidgets('der zweite bekommt den Platz nicht und wartet', (tester) async {
+      zweiTabs();
       expect(await eins.waechter.starte(), isTrue);
       expect(await zwei.waechter.starte(), isFalse);
       await tester.pump(const Duration(seconds: 30));
@@ -123,6 +128,7 @@ void main() {
 
     testWidgets('"Hier benutzen": erst ganz aufgeraeumt, dann abgegeben, einmal neu geladen',
         (tester) async {
+      zweiTabs();
       await eins.waechter.starte();
       await zwei.waechter.starte();
       var offen = true;
@@ -150,6 +156,7 @@ void main() {
     });
 
     testWidgets('scheitert das Aufraeumen, wird trotzdem abgegeben', (tester) async {
+      zweiTabs();
       await eins.waechter.starte();
       await zwei.waechter.starte();
       eins.waechter.beiAbgabe = () async => throw StateError('kaputt');
@@ -162,6 +169,7 @@ void main() {
     });
 
     testWidgets('ein eingefrorener Tab haelt den Platz nicht fest', (tester) async {
+      zweiTabs();
       await eins.waechter.starte();
       await zwei.waechter.starte();
       eins.funk.eingefroren = true;
@@ -185,6 +193,7 @@ void main() {
 
     testWidgets('schliesst der arbeitende, springt nur ein sichtbarer ein',
         (tester) async {
+      zweiTabs();
       await eins.waechter.starte();
       await zwei.waechter.starte();
       var dran = false;
@@ -205,6 +214,7 @@ void main() {
   group('Einladungslink im zweiten Tab', () {
     testWidgets('kommt im arbeitenden Tab an und bleibt im wartenden liegen',
         (tester) async {
+      zweiTabs();
       final dort = Einladungseingang();
       final hier = Einladungseingang()..nimmId(_id);
       await warteAufTab(eins.waechter, dort, zeige: (_) => fail('arbeitet ja'));
@@ -314,6 +324,10 @@ void main() {
   });
 
   group('AppState vor der Abgabe', () {
+    // Ohne Antwort dieses Kanals (Screenshot-Schutz) bliebe der Start stehen.
+    setUp(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('bitdm/fenster'), (_) async => null));
     testWidgets('macht den Kern auch OHNE App-Passwort zu und verbindet nicht neu',
         (tester) async {
       final kern = FakeMessengerCore()..simulateExistingIdentity = true;

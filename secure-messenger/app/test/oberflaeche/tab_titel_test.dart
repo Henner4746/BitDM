@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/oberflaeche/tab_titel.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -16,6 +17,9 @@ void main() {
   });
 
   testWidgets('zaehlt ueber alle Unterhaltungen, ohne die stummen', (tester) async {
+    // Ohne Antwort dieses Kanals (Screenshot-Schutz) bliebe der Start stehen.
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('bitdm/fenster'), (_) async => null);
     final kern = FakeMessengerCore()..simulateExistingIdentity = true;
     final st = AppState(kern);
     unawaited(st.boot());
