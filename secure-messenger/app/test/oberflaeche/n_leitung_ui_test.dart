@@ -3,11 +3,13 @@
 // Funde 3, 7, 8)
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/crypto/address.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/verbindungstest.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/home.dart' show ohneAdressen;
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -328,7 +330,8 @@ void main() {
     expect(find.text('Connection refused'), findsOneWidget);
 
     // Selbst wenn eine Meldung einmal eine Adresse nennt.
-    st.letzteTechnischeMeldung = 'x ${st.meineAdresse} y ${_Kern.an}';
+    final eigene = _Kern.an.split('').reversed.join();
+    st.letzteTechnischeMeldung = 'x $eigene y ${_Kern.an}';
     final knopf = find.text(en('n_leitung.kopieren').toUpperCase());
     await tester.ensureVisible(knopf);
     await tester.pump(const Duration(milliseconds: 300));
@@ -337,11 +340,28 @@ void main() {
     expect(kopiert, isNotNull);
     expect(kopiert, contains('OK Internet'));
     expect(kopiert, contains('! ${en('pruefRelay')} · No answer within 12 seconds. (Connection refused)'));
-    expect(kopiert, isNot(contains(_Kern.an)));
-    expect(kopiert, isNot(contains(st.meineAdresse)));
-    expect(kopiert!.toLowerCase(), isNot(contains(_Kern.an.substring(0, 20))));
+    expect(kopiert, endsWith(': x [ID] y [ID]'));
     expect(find.text(en('copied').toUpperCase()), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  test('NUR ADRESSEN FALLEN HERAUS, keine gewoehnlichen Saetze', () {
+    for (final a in [
+      _Kern.an,
+      _Kern.an.toUpperCase(),
+      BitdmAddress.format(_Kern.an),
+    ]) {
+      expect(ohneAdressen('an $a: weg'), 'an [ID]: weg');
+      // Das Wort davor hat genau vier Zeichen, wie eine Gruppe.
+      expect(ohneAdressen('from $a to $a'), 'from [ID] to [ID]');
+      // Klebt etwas daran, bleibt trotzdem nichts von ihr uebrig.
+      expect(ohneAdressen('%2F$a'), endsWith('[ID]'));
+    }
+    expect(ohneAdressen('from ${BitdmAddress.format(_Kern.an, separator: ' ')}'),
+        '[ID]');
+    const satz = 'Turn on Bluetooth on this device and allow BitDM to use '
+        'nearby devices';
+    expect(ohneAdressen(satz), satz);
   });
 
   // ── Passt es ueberall hin? ────────────────────────────────────────────────
