@@ -75,7 +75,8 @@ extension _Unterhaltung on _HomeState {
   /// Datenbank, und im Browser legt das die ganze Datei neu ab.
   void _planeEntwurf() {
     _entwurfTakt?.cancel();
-    _entwurfTakt = Timer(const Duration(milliseconds: 1500), _sichereEntwurf);
+    _entwurfTakt = Timer(
+        Duration(milliseconds: kIsWeb ? 4000 : 1500), _sichereEntwurf);
   }
 
   /// Setzt an der Schreibmarke einen Zeilenumbruch ein (Umschalt+Eingabe).

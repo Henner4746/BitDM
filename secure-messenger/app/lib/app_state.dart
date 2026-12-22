@@ -5089,6 +5089,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   Timer? _verfallTakt;
 
+  /// Wann er klingelt, solange er laeuft.
+  DateTime _verfallUm = DateTime.utc(0);
+
   /// Woher die naechste Faelligkeit kommt. Nur der echte Kern kennt sie
   /// (`naechsterVerfall` steht nicht im eingefrorenen Vertrag); in Tests
   /// hereinreichbar.
@@ -5107,21 +5110,34 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// BIS HIERHER RAEUMTE NUR DER START UND DAS ZURUECKKOMMEN AUF. Wer die App
   /// offen liess, sah eine Nachricht mit "1 Stunde" auch nach drei Stunden
   /// noch — bis er die App einmal weglegte.
+  ///
+  /// EIN WECKER, DER FRUEHER KLINGELT, BLEIBT STEHEN: zu frueh schadet nicht,
+  /// er stellt sich danach neu. Jedes Mal von vorn gestellt, schoebe ihn eine
+  /// lebhafte Unterhaltung immer wieder um eine Sekunde hinaus.
   void _planeVerfall() {
-    _verfallTakt?.cancel();
-    _verfallTakt = null;
-    if (!hatIdentitaet || gesperrt || !_imVordergrund) return;
-    final DateTime? naechster;
-    try {
-      naechster = _naechsterVerfall;
-    } catch (_) {
+    DateTime? naechster;
+    if (hatIdentitaet && !gesperrt && _imVordergrund) {
+      try {
+        naechster = _naechsterVerfall;
+      } catch (_) {
+        // Wie keiner.
+      }
+    }
+    if (naechster == null) {
+      _verfallTakt?.cancel();
+      _verfallTakt = null;
       return;
     }
-    if (naechster == null) return;
-    var rest = naechster.toUtc().difference(DateTime.now().toUtc());
+    final jetzt = DateTime.now().toUtc();
+    var rest = naechster.toUtc().difference(jetzt);
     // Eine Sekunde Luft: der Kern loescht erst, was WIRKLICH vorbei ist.
     if (rest < Duration.zero) rest = Duration.zero;
-    _verfallTakt = Timer(rest + const Duration(seconds: 1), () {
+    rest += const Duration(seconds: 1);
+    final um = jetzt.add(rest);
+    if (_verfallTakt != null && !um.isBefore(_verfallUm)) return;
+    _verfallTakt?.cancel();
+    _verfallUm = um;
+    _verfallTakt = Timer(rest, () {
       _verfallTakt = null;
       unawaited(raeumeAbgelaufeneWeg());
     });
