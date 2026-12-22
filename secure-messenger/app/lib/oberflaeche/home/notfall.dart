@@ -515,13 +515,25 @@ extension _Notfall on _HomeState {
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(color: p.surf, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.line)),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          h2(t('panicTitle'), size: 20),
-          const SizedBox(height: 11),
-          Text(t('panicBody'), style: mono(size: 12.5, color: p.muted, height: 1.5)),
-          if (_loeschenGescheitert) ...[
+          // Der Text rollt, die Knoepfe bleiben stehen: mit grosser Schrift
+          // ist er laenger als ein kleines Telefon.
+          Flexible(child: SingleChildScrollView(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: [
+            h2(t('panicTitle'), size: 20),
             const SizedBox(height: 11),
-            _hinweisKasten(t('wipeFailed')),
-          ],
+            Text(t('panicBody'), style: mono(size: 12.5, color: p.muted, height: 1.5)),
+            // DIE WALLET HAT EIGENE WOERTER. Die zwoelf der Identitaet holen
+            // das Geld nicht zurueck, und bis 22.12.2026 stand hier nichts
+            // davon, dass sie mitgeht. Auch eine, die sich nicht lesen laesst.
+            if (st.wallet != null || st.walletUnlesbar) ...[
+              const SizedBox(height: 11),
+              _hinweisKasten(t('n_notfall.walletGehtMit')),
+            ],
+            if (_loeschenGescheitert) ...[
+              const SizedBox(height: 11),
+              _hinweisKasten(t('wipeFailed')),
+            ],
+          ]))),
           const SizedBox(height: 16),
           Row(children: [
             Expanded(child: outlineBtn(t('cancel'), () => setState(() => panic = false), accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400)),
