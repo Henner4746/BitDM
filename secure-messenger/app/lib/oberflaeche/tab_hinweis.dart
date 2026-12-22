@@ -160,7 +160,7 @@ class TabHinweis extends StatelessWidget {
       BuildContext context, String Function(String) t) async {
     // OHNE APP-PASSWORT KOSTET DAS DIE IDENTITAET, bis jemand die zwoelf
     // Woerter eingibt. Das darf nicht an einem Klick haengen.
-    if (tabs.nurDort) {
+    if (tabs.frageNurDort()) {
       final ja = await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
