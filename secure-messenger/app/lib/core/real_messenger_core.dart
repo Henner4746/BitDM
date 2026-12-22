@@ -65,6 +65,7 @@ import 'pruefziffern.dart';
 export 'net/geraeteliste.dart' show ListenStand, GeraetAnzeige;
 
 part 'geraeteverwaltung.dart';
+part 'nachreichen.dart';
 
 class RealMessengerCore implements MessengerCore {
   RealMessengerCore({
@@ -2450,6 +2451,7 @@ class RealMessengerCore implements MessengerCore {
 
     final Payload payload;
     var neueSitzung = false;
+    final neuesGeraet = !store.geraeteVon(von).contains(vonGeraet);
     try {
       final huelle = Envelope.fromBytes(umschlag);
       // Der Basisschluessel einer Erstnachricht — gegen ihn prueft
@@ -2628,6 +2630,7 @@ class RealMessengerCore implements MessengerCore {
             _legeAnhangAb(von, payload, ueberNaehe);
           case PayloadKind.contactAccept:
             _bestaetigeKontakt(von);
+            unawaited(_bringeInGruppenZurueck(von));
           case PayloadKind.contactDecline:
             _lehnteAb(von);
           case PayloadKind.deliveryReceipt:
@@ -2695,6 +2698,7 @@ class RealMessengerCore implements MessengerCore {
     if (neueSitzung && _merkeAppFassung(von, veraltet: false)) {
       _stosseNachversandAn();
     }
+    if (neueSitzung && neuesGeraet) _reicheNach(von, {vonGeraet});
 
     // HIER KANN EIN KONTAKT ENTSTANDEN ODER VERSCHWUNDEN SEIN, und das geht
     // den Nahbereich an: die erste Nachricht von jemand Unbekanntem legt ihn
@@ -3698,7 +3702,10 @@ class RealMessengerCore implements MessengerCore {
         _bestaetigeKontakt(von);
         unawaited(_antworte(von, PayloadKind.contactAccept));
       case ContactState.active:
-        unawaited(_antworte(von, PayloadKind.contactAccept));
+        // Er hat mich verloren und fragt neu an. Die Gruppen ERST NACH der
+        // Zusage: vorher bin ich drueben noch kein Kontakt.
+        unawaited(_antworte(von, PayloadKind.contactAccept)
+            .then((_) => _bringeInGruppenZurueck(von)));
     }
   }
 
@@ -6791,6 +6798,7 @@ class RealMessengerCore implements MessengerCore {
     // Sitzung im Speicher bleiben und beim naechsten Festschreiben in die
     // Datei wandern.
     final List<int> ziele;
+    final kannte = store.geraeteVon(an);
     try {
       ziele = await _signalExklusiv(() async {
         final vorher = store.schnappschuss();
@@ -6812,6 +6820,9 @@ class RealMessengerCore implements MessengerCore {
     // geloescht (encrypted_database.dart), und neue ohne PQXDH baut libsignal
     // nicht. Ein Ziel genuegt also als Beleg, dass die Gegenstelle mitkommt.
     if (ziele.isNotEmpty) _merkeAppFassung(an, veraltet: false);
+    if (identical(_store, store)) {
+      _reicheNach(an, {...ziele}..removeAll(kannte));
+    }
     return ziele;
   }
 

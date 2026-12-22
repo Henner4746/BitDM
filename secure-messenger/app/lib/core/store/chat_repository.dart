@@ -831,6 +831,28 @@ class ChatRepository {
         return raw.updatedRows > 0;
       });
 
+  /// Eigene Nachrichten an [chatId], die der Relay seit [seit] angenommen hat
+  /// und die noch niemand quittiert hat — die juengsten [hoechstens], aelteste
+  /// zuerst. Fuer ein neues Geraet der Gegenstelle (core/nachreichen.dart).
+  ///
+  /// Ohne die, bei denen die Zeit unbekannt ist (0 oder 1): Kopien vom
+  /// eigenen Zweitgeraet. Nachreichen soll nur das Geraet, das sie schrieb.
+  List<String> unzugestellt(String chatId,
+          {required DateTime seit, int hoechstens = 200}) =>
+      [
+        for (final r in db.raw.select(
+            'SELECT id FROM messages WHERE chat_id = ? AND is_mine = 1 '
+            'AND status = ? AND widerrufen = 0 AND schon_beim_relay > ? '
+            'ORDER BY seq DESC LIMIT ?',
+            [
+              chatId,
+              MessageStatus.sent.index,
+              seit.toUtc().millisecondsSinceEpoch,
+              hoechstens,
+            ]).toList().reversed)
+          r['id'] as String
+      ];
+
   /// Dasselbe fuer den anderen Weg — siehe [merkeBeimRelay].
   void merkeInDerNaehe(String chatId, String senderId, String messageId) {
     db.transaction((raw) => raw.execute(
