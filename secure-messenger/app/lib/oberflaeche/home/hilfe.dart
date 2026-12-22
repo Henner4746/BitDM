@@ -45,6 +45,18 @@ extension _Hilfe on _HomeState {
         ),
       );
 
+  /// Die Antwort auf die Frage [name].
+  ///
+  /// AM PC STEHT BEIM EMPFANG DER SATZ FUER DEN PC VORN. In texte/hilfe.dart
+  /// ist er der letzte Absatz, nach zweien ueber Android und die Akku-
+  /// Einstellungen, die es dort nicht gibt.
+  String _hilfeAntwort(String name) {
+    final text = t('hilfe.$name.antwort');
+    if (name != 'hintergrund' || imBrowser || !_amRechner) return text;
+    final teile = text.split('\n\n');
+    return [teile.last, ...teile.take(teile.length - 1)].join('\n\n');
+  }
+
   /// Eine Frage mit ihrer Antwort. [name] ist der Teil des Schluessels
   /// zwischen "hilfe." und ".frage" bzw. ".antwort".
   Widget _hilfeFrage(String name) => _Aufklapp(
@@ -72,7 +84,7 @@ extension _Hilfe on _HomeState {
               ]),
               if (offen) ...[
                 const SizedBox(height: 8),
-                Text(t('hilfe.$name.antwort'),
+                Text(_hilfeAntwort(name),
                     key: ValueKey('hilfe-$name-antwort'),
                     style: mono(size: 11.5, color: p.muted, height: 1.6)),
               ],

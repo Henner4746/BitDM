@@ -277,6 +277,32 @@ void main() {
         reason: 'die Antwort ist beim Neuzeichnen wieder zugeklappt');
   });
 
+  testWidgets('AM PC BEGINNT DER EMPFANG MIT DEM SATZ FUER DEN PC', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      await starte(tester, fenster: true);
+      await inDieEinstellungen(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('hilfe-zeile')));
+      await indieHilfe(tester);
+      final frage = find.text(textFuer('en', 'hilfe.hintergrund.frage'));
+      await tester.ensureVisible(frage);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(frage);
+      await tester.pump(const Duration(milliseconds: 200));
+      final text = tester
+          .widget<Text>(find.byKey(const ValueKey('hilfe-hintergrund-antwort')))
+          .data!;
+      expect(text, startsWith('On the PC,'));
+      // Es fehlt nichts, nur die Reihenfolge ist anders.
+      expect(text.split('\n\n').toSet(),
+          textFuer('en', 'hilfe.hintergrund.antwort').split('\n\n').toSet());
+      expect(textFuer('de', 'hilfe.hintergrund.antwort').split('\n\n').last,
+          startsWith('Am PC'));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('ZURUECK AUS DER HILFE führt in die Einstellungen', (tester) async {
     await starte(tester);
     await inDieEinstellungen(tester);
