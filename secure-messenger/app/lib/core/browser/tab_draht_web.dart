@@ -31,7 +31,8 @@ TabPlatz _platz() {
   // Chrome 69, Firefox 96, Safari 15.4.
   if ((web.window.navigator as JSObject)['locks'] != null) return _WebLocks();
   final platz = HerzschlagPlatz(
-    ich: '${Random.secure().nextInt(1 << 32)}',
+    // NICHT 1 << 32: das ist in JavaScript 0, und nextInt(0) wirft.
+    ich: '${Random.secure().nextInt(0x7fffffff)}',
     lies: () => web.window.localStorage.getItem(_platzName),
     schreibe: (w) => web.window.localStorage.setItem(_platzName, w),
     loesche: () => web.window.localStorage.removeItem(_platzName),

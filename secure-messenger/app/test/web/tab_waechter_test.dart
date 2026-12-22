@@ -13,6 +13,7 @@
 //   * Der Rueckfall ohne Web Locks haelt dieselben Regeln.
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/browser/tab_waechter.dart';
@@ -333,6 +334,14 @@ void main() {
       expect(await nimm(tester, a), isTrue);
       a.gibFrei();
     });
+  });
+
+  // Der Draht selbst laeuft nur im Browser, dieser Fehler faellt hier sonst
+  // nie auf: am 22.12.2026 startete BitDM ohne Web Locks deshalb gar nicht.
+  test('im Browser-Zweig steht keine Verschiebung um 32 Bit', () {
+    final s = File('lib/core/browser/tab_draht_web.dart').readAsStringSync();
+    final code = s.split('\n').where((z) => !z.trimLeft().startsWith('//'));
+    expect(code.where((z) => z.contains(RegExp(r'<<\s*(3[2-9]|[4-9]\d)'))), isEmpty);
   });
 
   group('AppState vor der Abgabe', () {
