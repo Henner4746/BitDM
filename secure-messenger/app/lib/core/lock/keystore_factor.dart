@@ -25,6 +25,39 @@ import 'dart:typed_data';
 import 'key_vault.dart';
 import 'unlock_factor.dart';
 
+/// Der Schluessel im gesicherten Bereich ist fuer immer ungueltig.
+///
+/// Das passiert mit Absicht, wenn am Telefon ein Finger oder Gesicht
+/// dazukommt (setInvalidatedByBiometricEnrollment in SchluesselfachKanal.kt):
+/// sonst koennte jemand mit dem entsperrten Telefon seinen eigenen Finger
+/// hinterlegen und damit BitDM oeffnen.
+///
+/// EIGENE AUSNAHME statt [UnlockFailedException]. Bis 22.12.2026 ging der
+/// Grund hier verloren, und der Besitzer las "Damit ging es nicht auf" — bei
+/// einem Fach, das nie wieder aufgeht. Der Grund verraet niemandem etwas: er
+/// haengt am Telefon, nicht an einem Geheimnis, das sich durchprobieren liesse.
+class FachschluesselUngueltig implements Exception {
+  const FachschluesselUngueltig();
+  @override
+  String toString() => 'FachschluesselUngueltig';
+}
+
+/// Diese Anmeldeart geht auf diesem Geraet gerade nicht — etwa, weil kein
+/// Fingerabdruck mehr hinterlegt ist. [grund] ist ein Textschluessel oder ein
+/// Satz des Systems (siehe geraete_fach.dart).
+class GeraetKannNicht implements Exception {
+  final String grund;
+  const GeraetKannNicht(this.grund);
+  @override
+  String toString() => 'GeraetKannNicht: $grund';
+}
+
+/// Eine Ablage, die einen Eintrag wegwerfen kann, ohne den Schluessel im
+/// gesicherten Bereich mitzunehmen. Siehe [KeystoreFactor.entferne].
+abstract class EintragLoeschbar {
+  Future<void> loescheNurEintrag(String schluessel);
+}
+
 /// Die kleine Menge dessen, was vom Schluesselspeicher gebraucht wird.
 ///
 /// Als eigene Schnittstelle, weil dahinter ein Plattform-Kanal steckt, der in
@@ -104,6 +137,10 @@ class KeystoreFactor implements UnlockFactor, ErneuerndesOeffnen {
       kek = base64.decode(b64);
     } on UnlockFailedException {
       rethrow;
+    } on FachschluesselUngueltig {
+      rethrow;
+    } on GeraetKannNicht {
+      rethrow;
     } catch (_) {
       // Fast immer: die Anmeldung wurde abgebrochen oder schlug fehl. Von
       // aussen soll das nicht von einem falschen Schluessel zu unterscheiden
@@ -118,7 +155,23 @@ class KeystoreFactor implements UnlockFactor, ErneuerndesOeffnen {
   /// Ohne diesen Schritt bliebe im gesicherten Bereich ein Eintrag liegen, der
   /// zu nichts mehr gehoert — und beim Panik-Loeschen ist "fast alles weg"
   /// nichts wert.
-  Future<void> entferne(String slotId) => _leiseLoeschen(slotId);
+  ///
+  /// [nurEintrag] laesst den Schluessel im gesicherten Bereich stehen. Je
+  /// Anmeldeart gibt es dort genau EINEN, und wird ein Fach durch ein neues
+  /// derselben Art ersetzt, haengt das neue schon an ihm — mit dem alten Fach
+  /// geloescht, ginge das neue nie auf.
+  Future<void> entferne(String slotId, {bool nurEintrag = false}) async {
+    final a = ablage;
+    if (nurEintrag && a is EintragLoeschbar) {
+      try {
+        await (a as EintragLoeschbar).loescheNurEintrag(schluesselFuer(slotId));
+      } catch (_) {
+        // Ohne sein Fach oeffnet der Rest nichts.
+      }
+      return;
+    }
+    await _leiseLoeschen(slotId);
+  }
 
   Future<void> _leiseLoeschen(String slotId) async {
     try {

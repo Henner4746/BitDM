@@ -161,11 +161,31 @@ extension _Notfall on _HomeState {
   Future<void> _richteCodewortEin() async {
     final eins = TextEditingController();
     final zwei = TextEditingController();
+    final fokusZwei = FocusNode();
     String? fehler;
     final wort = await showDialog<String>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) => AlertDialog(
+        builder: (ctx, neu) {
+        void speichere() {
+          // Verglichen wird in derselben Form, in der spaeter geprueft
+          // wird — "Rote Katze" und "rote  katze" sind dasselbe Wort.
+          if (FernCodewort.normalisiere(eins.text) != FernCodewort.normalisiere(zwei.text)) {
+            neu(() => fehler = t('pwMismatch'));
+            return;
+          }
+          if (!FernCodewort.taugt(eins.text)) {
+            neu(() => fehler = t('wipeCodeShort'));
+            return;
+          }
+          Navigator.pop(ctx, eins.text);
+        }
+
+        void vergissFehler() {
+          if (fehler != null) neu(() => fehler = null);
+        }
+
+        return AlertDialog(
           key: const ValueKey('codewort-dialog'),
           backgroundColor: p.surf,
           title: Text(t('wipeCodeTitle'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
@@ -173,14 +193,18 @@ extension _Notfall on _HomeState {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(t('wipeCodeBody'), style: mono(size: 12, color: p.muted, height: 1.5)),
               const SizedBox(height: 10),
-              TextField(key: const ValueKey('codewort-eins'), controller: eins, obscureText: true,
-                  autocorrect: false, enableSuggestions: false,
-                  style: mono(size: 13, color: p.ink),
-                  decoration: InputDecoration(hintText: t('wipeCodeHint'), hintStyle: mono(size: 13, color: p.dim))),
-              TextField(key: const ValueKey('codewort-zwei'), controller: zwei, obscureText: true,
-                  autocorrect: false, enableSuggestions: false,
-                  style: mono(size: 13, color: p.ink),
-                  decoration: InputDecoration(hintText: t('wipeCodeAgain'), hintStyle: mono(size: 13, color: p.dim))),
+              _nacktesGeheimFeld(eins, t('wipeCodeHint'),
+                  feldKey: const ValueKey('codewort-eins'),
+                  autofokus: true,
+                  weiter: TextInputAction.next,
+                  beiFertig: fokusZwei.requestFocus,
+                  beiAenderung: vergissFehler),
+              _nacktesGeheimFeld(zwei, t('wipeCodeAgain'),
+                  feldKey: const ValueKey('codewort-zwei'),
+                  fokus: fokusZwei,
+                  weiter: TextInputAction.done,
+                  beiFertig: speichere,
+                  beiAenderung: vergissFehler),
               if (fehler != null) ...[
                 const SizedBox(height: 8),
                 Text(fehler!, style: mono(size: 11.5, color: p.tintInk, height: 1.4)),
@@ -189,29 +213,15 @@ extension _Notfall on _HomeState {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-            TextButton(
-              onPressed: () {
-                // Verglichen wird in derselben Form, in der spaeter geprueft
-                // wird — "Rote Katze" und "rote  katze" sind dasselbe Wort.
-                if (FernCodewort.normalisiere(eins.text) != FernCodewort.normalisiere(zwei.text)) {
-                  neu(() => fehler = t('pwMismatch'));
-                  return;
-                }
-                if (!FernCodewort.taugt(eins.text)) {
-                  neu(() => fehler = t('wipeCodeShort'));
-                  return;
-                }
-                Navigator.pop(ctx, eins.text);
-              },
-              child: Text(t('actSave')),
-            ),
+            TextButton(onPressed: speichere, child: Text(t('actSave'))),
           ],
-        ),
+        );
+        },
       ),
     );
     eins.clear();
     zwei.clear();
-    _entsorgeNachDemSchliessen([eins, zwei]);
+    _entsorgeNachDemSchliessen([eins, zwei, fokusZwei]);
     if (wort == null || !mounted) return;
     if (!await frischBestaetigt(frage: t('wipeCodeAsk'))) return;
     try {
@@ -255,6 +265,11 @@ extension _Notfall on _HomeState {
       return;
     }
     if (!mounted) return;
+    _zeigeGeloescht();
+  }
+
+  /// Der erste Start nach dem Loeschen, mit dem Satz, dass alles weg ist.
+  void _zeigeGeloescht() {
     setState(() {
       final l = lang;
       screen = 'onboard'; chat = null; reqErgebnis = null; sheet = false;
@@ -273,11 +288,48 @@ extension _Notfall on _HomeState {
   Future<void> _richtePanikPasswortEin() async {
     final eins = TextEditingController();
     final zwei = TextEditingController();
+    final fokusZwei = FocusNode();
     String? fehler;
+    // Die Eingabetaste speichert auch; ein zweiter Druck, waehrend die
+    // Anmeldung laeuft, soll nicht noch einmal fragen.
+    var speichert = false;
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) => AlertDialog(
+        builder: (ctx, neu) {
+        Future<void> speichere() async {
+          if (speichert) return;
+          if (eins.text != zwei.text) {
+            neu(() => fehler = t('pwMismatch'));
+            return;
+          }
+          speichert = true;
+          try {
+            // Den Nachweis holte der Schalter vor diesem Dialog; ist er
+            // beim Tippen verfallen, wird noch einmal gefragt.
+            if (!await _mitNachweis(
+                () => st.setzePanikPasswort(eins.text))) {
+              return;
+            }
+            if (ctx.mounted) Navigator.pop(ctx);
+          } on PanikWortUngueltigException catch (e) {
+            if (ctx.mounted) {
+              neu(() => fehler = t(e.grund == PanikWortFehler.zuKurz
+                  ? 'panicPwShort'
+                  : 'panicPwEdge'));
+            }
+          } on PanikGleichException {
+            if (ctx.mounted) neu(() => fehler = t('panicPwSame'));
+          } finally {
+            speichert = false;
+          }
+        }
+
+        void vergissFehler() {
+          if (fehler != null) neu(() => fehler = null);
+        }
+
+        return AlertDialog(
           backgroundColor: p.surf,
           title: Text(t('panicPw'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
           content: SingleChildScrollView(
@@ -295,14 +347,18 @@ extension _Notfall on _HomeState {
               // KEIN trim, nirgends: was hier steht, muss am Sperrbildschirm
               // Zeichen fuer Zeichen wieder so eingetippt werden (siehe
               // AppState.setzePanikPasswort).
-              TextField(key: const ValueKey('panik-eins'), controller: eins, obscureText: true,
-                  autocorrect: false, enableSuggestions: false,
-                  style: mono(size: 13, color: p.ink),
-                  decoration: InputDecoration(hintText: t('panicPwHint'), hintStyle: mono(size: 13, color: p.dim))),
-              TextField(key: const ValueKey('panik-zwei'), controller: zwei, obscureText: true,
-                  autocorrect: false, enableSuggestions: false,
-                  style: mono(size: 13, color: p.ink),
-                  decoration: InputDecoration(hintText: t('panicPwAgain'), hintStyle: mono(size: 13, color: p.dim))),
+              _nacktesGeheimFeld(eins, t('panicPwHint'),
+                  feldKey: const ValueKey('panik-eins'),
+                  autofokus: true,
+                  weiter: TextInputAction.next,
+                  beiFertig: fokusZwei.requestFocus,
+                  beiAenderung: vergissFehler),
+              _nacktesGeheimFeld(zwei, t('panicPwAgain'),
+                  feldKey: const ValueKey('panik-zwei'),
+                  fokus: fokusZwei,
+                  weiter: TextInputAction.done,
+                  beiFertig: speichere,
+                  beiAenderung: vergissFehler),
               if (fehler != null) ...[
                 const SizedBox(height: 8),
                 Text(fehler!, style: mono(size: 11.5, color: p.tintInk, height: 1.4)),
@@ -311,38 +367,16 @@ extension _Notfall on _HomeState {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-            TextButton(
-              onPressed: () async {
-                if (eins.text != zwei.text) {
-                  neu(() => fehler = t('pwMismatch'));
-                  return;
-                }
-                try {
-                  // Den Nachweis holte der Schalter vor diesem Dialog; ist er
-                  // beim Tippen verfallen, wird noch einmal gefragt.
-                  if (!await _mitNachweis(
-                      () => st.setzePanikPasswort(eins.text))) {
-                    return;
-                  }
-                  if (ctx.mounted) Navigator.pop(ctx);
-                } on PanikWortUngueltigException catch (e) {
-                  neu(() => fehler = t(e.grund == PanikWortFehler.zuKurz
-                      ? 'panicPwShort'
-                      : 'panicPwEdge'));
-                } on PanikGleichException {
-                  neu(() => fehler = t('panicPwSame'));
-                }
-              },
-              child: Text(t('actSave')),
-            ),
+            TextButton(onPressed: speichere, child: Text(t('actSave'))),
           ],
-        ),
+        );
+        },
       ),
     );
     // Das Passwort nicht laenger als noetig im Speicher stehen lassen.
     eins.clear();
     zwei.clear();
-    _entsorgeNachDemSchliessen([eins, zwei]);
+    _entsorgeNachDemSchliessen([eins, zwei, fokusZwei]);
   }
 
   Widget panicModal() {

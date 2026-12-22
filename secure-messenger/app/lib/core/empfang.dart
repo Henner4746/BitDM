@@ -91,12 +91,17 @@ enum EmpfangsTakt {
 /// (0) sperrt beim Weglegen, und gesperrt kann die App im Hintergrund nichts
 /// empfangen (siehe oben, "Die harte Einschraenkung"). Gewarnt wird nur, wenn
 /// es etwas zu verlieren gibt — mit Sperre und eingeschaltetem Empfang.
+///
+/// [leitungBleibt]: am Rechner und im Browser empfaengt die App verkleinert
+/// immer, auch ohne Takt (AppState.verbindungImHintergrund). Dort gibt es also
+/// immer etwas zu verlieren.
 bool sofortSperreWarnen({
   required EmpfangsTakt takt,
   required int sekunden,
   required bool hatFaktor,
+  bool leitungBleibt = false,
 }) =>
-    hatFaktor && sekunden == 0 && takt.an;
+    hatFaktor && sekunden == 0 && (takt.an || leitungBleibt);
 
 /// Ob der Hinweis auf die Akku-Optimierung des Herstellers erscheint: nur
 /// auf Android, und nur wenn Empfang im Hintergrund gewuenscht ist.

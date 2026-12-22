@@ -56,6 +56,8 @@ import java.util.concurrent.RejectedExecutionException
 class UsbHidKanal(private val context: Context) : MethodChannel.MethodCallHandler {
 
     companion object {
+        // DIE TEXTE ZU DEN FEHLERN HAT DART (oberflaeche/stick_meldung.dart),
+        // nach dem Code. Was hier als Satz dasteht, ist nur fuer das Protokoll.
         const val KANAL = "bitdm/usb_hid"
         private const val AKTION_ERLAUBNIS = "com.bitdm.bitdm.USB_ERLAUBNIS"
         private const val PAKETGROESSE = 64

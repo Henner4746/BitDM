@@ -40,6 +40,12 @@ import javax.crypto.spec.GCMParameterSpec
  * NUR Fingerabdruck oder Gesicht zu, der andere die Geraetesperre. Waeren es
  * dieselben, waeren es keine zwei Faktoren, sondern einer mit zwei Namen —
  * und das Entfernen des einen naehme dem anderen den Schluessel mit.
+ *
+ * KEINE SAETZE IN DIESER DATEI. Die App kennt ihre Sprache, dieser Kanal
+ * nicht: bis 22.12.2026 standen hier deutsche Saetze, und die englische
+ * Oberflaeche zeigte sie so an. "grund" ist jetzt ein Textschluessel
+ * (lib/texte/n_sperre.dart), und den Anmeldedialog beschriftet Dart. Nur was
+ * Android selbst sagt, kommt woertlich durch — das ist schon uebersetzt.
  */
 class SchluesselfachKanal(private val activity: FragmentActivity) :
     MethodChannel.MethodCallHandler {
@@ -58,10 +64,25 @@ class SchluesselfachKanal(private val activity: FragmentActivity) :
         const val ART_GERAETESPERRE = "geraetesperre"
 
         private fun alias(art: String) = "bitdm.fach.$art.v1"
+
+        /** Vorsatz der Textschluessel in lib/texte/n_sperre.dart. */
+        private const val TEXT = "n_sperre.geraet."
     }
+
+    /** Was auf dem Anmeldedialog steht — in der Sprache der App. */
+    private class Aufschrift(
+        val titel: String, val untertitel: String?, val abbrechen: String)
+
+    private var aufschrift = Aufschrift("BitDM", null, "OK")
 
     override fun onMethodCall(aufruf: MethodCall, ergebnis: MethodChannel.Result) {
         val art = aufruf.argument<String>("art") ?: ART_BIOMETRIE
+        aufschrift = Aufschrift(
+            titel = aufruf.argument<String>("titel") ?: "BitDM",
+            untertitel = aufruf.argument<String>("untertitel"),
+            abbrechen = aufruf.argument<String>("abbrechen")
+                ?: activity.getString(android.R.string.cancel),
+        )
         when (aufruf.method) {
             "verfuegbar" -> ergebnis.success(pruefeVerfuegbar(art))
 
@@ -136,9 +157,7 @@ class SchluesselfachKanal(private val activity: FragmentActivity) :
             return mapOf(
                 "ok" to false,
                 "code" to BiometricManager.BIOMETRIC_ERROR_UNSUPPORTED,
-                "grund" to "Erst ab Android 11. Davor laesst sich ein Fach, " +
-                    "das bei jeder Benutzung nachfragt, nur mit dem " +
-                    "Fingerabdruck oeffnen — nicht mit der PIN.",
+                "grund" to TEXT + "abAndroid11",
             )
         }
 
@@ -148,19 +167,14 @@ class SchluesselfachKanal(private val activity: FragmentActivity) :
             "grund" to when (stand) {
                 BiometricManager.BIOMETRIC_SUCCESS -> null
                 BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE ->
-                    "Dieses Telefon hat dafuer keine Hardware."
+                    TEXT + "keineHardware"
                 BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE ->
-                    "Die Hardware ist gerade nicht verfuegbar. Spaeter noch einmal versuchen."
+                    TEXT + "geradeNicht"
                 BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ->
-                    if (art == ART_BIOMETRIE)
-                        "Es ist kein Fingerabdruck und kein Gesicht hinterlegt. In den Android-Einstellungen zuerst einrichten."
-                    else
-                        "Dieses Telefon hat keine Bildschirmsperre. In den Android-Einstellungen zuerst eine PIN, ein Muster oder ein Passwort einrichten."
+                    TEXT + if (art == ART_BIOMETRIE) "keinFinger" else "keineSperre"
                 BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED ->
-                    "Android verlangt zuerst ein Sicherheitsupdate."
-                BiometricManager.BIOMETRIC_ERROR_UNSUPPORTED ->
-                    "Diese Android-Fassung unterstuetzt das nicht."
-                else -> "Nicht verfuegbar (Code $stand)."
+                    TEXT + "update"
+                else -> TEXT + "gehtNicht"
             },
         )
     }
@@ -251,12 +265,34 @@ class SchluesselfachKanal(private val activity: FragmentActivity) :
     private fun entschluessele(
         art: String, geheim: ByteArray, ergebnis: MethodChannel.Result) {
         if (geheim.size <= 12) {
-            ergebnis.error("FORMAT", "Der gespeicherte Wert ist zu kurz", null)
+            ergebnis.error("FORMAT", "zu kurz", null)
             return
         }
         val iv = geheim.copyOfRange(0, 12)
         val rest = geheim.copyOfRange(12, geheim.size)
         arbeite(art, iv, ergebnis) { cipher -> cipher.doFinal(rest) }
+    }
+
+    /**
+     * Der Rechenkontext zum Verschliessen — notfalls mit einem NEUEN Schluessel.
+     *
+     * Ist der alte durch einen neuen Finger ungueltig geworden, oeffnet er
+     * nichts mehr; ihn zu behalten nuetzt niemandem. Bis 22.12.2026 blieb er
+     * trotzdem stehen, und "Fingerabdruck neu einrichten" scheiterte daran mit
+     * derselben Meldung wie das Entsperren. Beim OEFFNEN wird nie ersetzt: dort
+     * soll der Fehler ankommen.
+     */
+    private fun zumVerschliessen(art: String): Cipher {
+        fun mit(schluessel: SecretKey) = Cipher.getInstance(UMFORMUNG).apply {
+            init(Cipher.ENCRYPT_MODE, schluessel)
+        }
+        return try {
+            mit(holeOderLege(art))
+        } catch (e: android.security.keystore.KeyPermanentlyInvalidatedException) {
+            KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+                .deleteEntry(alias(art))
+            mit(holeOderLege(art))
+        }
     }
 
     /**
@@ -280,22 +316,20 @@ class SchluesselfachKanal(private val activity: FragmentActivity) :
 
         val cipher: Cipher
         try {
-            val schluessel = holeOderLege(art)
-            cipher = Cipher.getInstance(UMFORMUNG)
-            if (iv == null) {
-                cipher.init(Cipher.ENCRYPT_MODE, schluessel)
+            cipher = if (iv == null) {
+                zumVerschliessen(art)
             } else {
-                cipher.init(
-                    Cipher.DECRYPT_MODE, schluessel, GCMParameterSpec(TAG_BITS, iv))
+                Cipher.getInstance(UMFORMUNG).apply {
+                    init(Cipher.DECRYPT_MODE, holeOderLege(art),
+                        GCMParameterSpec(TAG_BITS, iv))
+                }
             }
         } catch (e: android.security.keystore.KeyPermanentlyInvalidatedException) {
             // Der Fingerabdruck wurde geaendert. Der Schluessel ist damit
             // unwiederbringlich weg — ein klarer Fehler ist besser als ein
-            // stiller Fehlschlag bei jeder Anmeldung.
-            ergebnis.error(
-                "SCHLUESSEL_UNGUELTIG",
-                "Die hinterlegten Fingerabdruecke haben sich geaendert. Dieses Fach laesst sich nicht mehr oeffnen.",
-                null)
+            // stiller Fehlschlag bei jeder Anmeldung. Den Text dazu hat Dart
+            // (FachschluesselUngueltig).
+            ergebnis.error("SCHLUESSEL_UNGUELTIG", null, null)
             return
         } catch (e: Exception) {
             ergebnis.error("SCHLUESSEL", e.message ?: "${e.javaClass.simpleName}", null)
@@ -315,8 +349,7 @@ class SchluesselfachKanal(private val activity: FragmentActivity) :
                 val c = result.cryptoObject?.cipher
                 einmal {
                     if (c == null) {
-                        ergebnis.error("KEIN_CIPHER",
-                            "Die Anmeldung lieferte keinen Rechenkontext", null)
+                        ergebnis.error("KEIN_CIPHER", null, null)
                     } else {
                         try {
                             ergebnis.success(rechne(c))
@@ -345,21 +378,20 @@ class SchluesselfachKanal(private val activity: FragmentActivity) :
             // probieren — hier darf nichts beantwortet werden.
         }
 
+        val schrift = aufschrift
         val prompt = BiometricPrompt(
             activity, ContextCompat.getMainExecutor(activity), rueckruf)
 
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("BitDM entsperren")
-            .setSubtitle(
-                if (art == ART_GERAETESPERRE) "Geraetesperre dieses Telefons"
-                else "Fingerabdruck oder Gesicht")
+            .setTitle(schrift.titel)
+            .setSubtitle(schrift.untertitel)
             .setAllowedAuthenticators(authenticatoren(art))
             .apply {
                 // Ein Abbrechen-Knopf ist nur erlaubt, wenn die Geraetesperre
                 // NICHT als Rueckfall zugelassen ist — sonst lehnt Android die
                 // Anfrage ab. Bei der Geraetesperre bringt der Systemdialog
                 // seinen eigenen mit.
-                if (art == ART_BIOMETRIE) setNegativeButtonText("Abbrechen")
+                if (art == ART_BIOMETRIE) setNegativeButtonText(schrift.abbrechen)
             }
             .build()
 

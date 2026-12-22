@@ -195,9 +195,7 @@ class HardwareKeyFactor extends KekUnlockFactor {
       // Ein Fach MIT Pruefung, aber der Stick hat keine PIN mehr. Eine PIN
       // verschwindet nur mit einem Zuruecksetzen des Sticks — und das nimmt
       // alle Zugaenge mit. Das Fach ist damit nicht mehr zu oeffnen.
-      throw const StickUngeeignetException(
-          'Dieses Fach wurde mit der PIN des Sticks angelegt, der Stick hat '
-          'aber keine PIN mehr. Wurde er zurueckgesetzt?');
+      throw const StickUngeeignetException('n_sperre.stick.ohnePin');
     }
     final eingabe = pin;
     if (eingabe == null) throw const StickPinNoetigException();
@@ -215,9 +213,7 @@ class HardwareKeyFactor extends KekUnlockFactor {
       final info = await ctap.holeInfo();
 
       if (!info.kannHmacSecret) {
-        throw const StickUngeeignetException(
-            'Dieser Stick kann hmac-secret nicht. Damit laesst sich kein '
-            'gleichbleibendes Geheimnis aus ihm holen.');
+        throw const StickUngeeignetException('n_sperre.stick.kannNicht');
       }
       return await arbeit(ctap, info, ClientPin(ctap));
     } finally {

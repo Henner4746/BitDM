@@ -79,6 +79,12 @@ extension _Zugriff on _HomeState {
     // die zwoelf Woerter zeigen. Ohne Faktor fragt [frischBestaetigt] nicht —
     // dann gibt es nichts, womit man sich ausweisen koennte.
     if (!await frischBestaetigt()) return;
+    // UNGUELTIG GEWORDEN (neuer Finger am Telefon): ersetzen, nicht entfernen.
+    // Das Fach oeffnet nichts mehr, und wer die Zeile antippt, will es zurueck.
+    if (vorhanden.isNotEmpty && _biometrieUngueltig(art)) {
+      await _richteBioNeuEin();
+      return;
+    }
     if (vorhanden.isNotEmpty) {
       await _entferneFaktor(key, vorhanden.first.id);
       return;
@@ -93,6 +99,24 @@ extension _Zugriff on _HomeState {
         await _richteKeystoreEin(key, art, st.fuegeBiometrieHinzu);
       case UnlockFactorKind.deviceCredential:
         await _richteKeystoreEin(key, art, st.fuegeGeraetePinHinzu);
+    }
+  }
+
+  bool _biometrieUngueltig(UnlockFactorKind? art) =>
+      art == UnlockFactorKind.biometric &&
+      st.ungueltigeFaktoren.contains(UnlockFactorKind.biometric);
+
+  /// Setzt den Fingerabdruck neu auf, nachdem sein Schluessel ungueltig wurde
+  /// (AppState.ersetzeBiometrie).
+  Future<void> _richteBioNeuEin() async {
+    await _richteKeystoreEin(
+        'bio', UnlockFactorKind.biometric, st.ersetzeBiometrie);
+    if (!mounted) return;
+    if (lockFehler == null && !st.ungueltigeFaktoren.contains(UnlockFactorKind.biometric)) {
+      _hinweis(t('n_sperre.bioFertig'));
+    } else if (lockFehler != null && screen != 'set' && screen != 'secure') {
+      // Der Fehlerkasten steht nur auf den beiden Seiten mit den Zeilen.
+      _hinweis(lockFehler!);
     }
   }
 
@@ -118,7 +142,7 @@ extension _Zugriff on _HomeState {
       final stand = await st.geraetestand(art);
       if (!stand.ok) {
         if (mounted) {
-          setState(() => lockFehler = stand.grund ?? t('lockNoScreenLockBody'));
+          setState(() => lockFehler = t(stand.grund ?? 'lockNoScreenLockBody'));
         }
         return;
       }
@@ -126,9 +150,9 @@ extension _Zugriff on _HomeState {
     } on AnmeldungFehlgeschlagen catch (e) {
       // Ein Abbruch ist keine Panne, sondern eine Entscheidung — dafuer keine
       // rote Meldung.
-      if (mounted && !e.abgebrochen) setState(() => lockFehler = e.grund);
+      if (mounted && !e.abgebrochen) setState(() => lockFehler = t(e.grund));
     } on GeraetKannNicht catch (e) {
-      if (mounted) setState(() => lockFehler = e.grund);
+      if (mounted) setState(() => lockFehler = t(e.grund));
     } on LockUnavailableException catch (e) {
       if (mounted) setState(() => lockFehler = e.grund);
     } on UnlockFailedException {
@@ -165,14 +189,21 @@ extension _Zugriff on _HomeState {
     // "Sofort" nimmt dem Hintergrundempfang den Boden — einmal deutlich
     // sagen, bevor es gilt. Vor der Anmeldung, damit Abbrechen nichts kostet.
     if (sofortSperreWarnen(
-        takt: st.empfangsTakt, sekunden: sekunden, hatFaktor: st.faktoren.isNotEmpty)) {
+        takt: st.empfangsTakt,
+        sekunden: sekunden,
+        hatFaktor: st.faktoren.isNotEmpty,
+        leitungBleibt: !_nurAufAndroid)) {
       final trotzdem = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           key: const ValueKey('sofort-warnung'),
           title: Text(t('empfang_hinweise.sofortTitel')),
-          content: Text(t('empfang_hinweise.sofortText'),
-              style: mono(size: 12, color: p.muted, height: 1.5)),
+          content: SingleChildScrollView(
+              child: Text(
+                  t(_nurAufAndroid
+                      ? 'empfang_hinweise.sofortText'
+                      : 'n_sperre.sofortText'),
+                  style: mono(size: 12, color: p.muted, height: 1.5))),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -211,7 +242,7 @@ extension _Zugriff on _HomeState {
       // immer ein Weg hinein bleiben muss.
       if (mounted) setState(() => lockFehler = e.message);
     } on AnmeldungFehlgeschlagen catch (e) {
-      if (mounted && !e.abgebrochen) setState(() => lockFehler = e.grund);
+      if (mounted && !e.abgebrochen) setState(() => lockFehler = t(e.grund));
     } catch (e) {
       if (mounted) setState(() => lockFehler = '$e');
     } finally {
@@ -220,13 +251,27 @@ extension _Zugriff on _HomeState {
   }
 
   /// Oeffnet das Blatt, auf dem ein App-Passwort eingerichtet wird.
-  Future<void> _richtePasswortEin() async {
+  ///
+  /// [ersetzt]: das neue tritt an die Stelle des alten (vergessenen).
+  Future<void> _richtePasswortEin({bool ersetzt = false}) async {
     pwCtl.clear();
     pwCtl2.clear();
     setState(() {
       enroll = 'pw';
+      _pwErsetzt = ersetzt;
       lockFehler = null;
     });
+    // NICHT UEBER `autofocus`: im Fenster haelt schon der Tastenfang den
+    // Fokus, und dann verwirft Flutter ein `autofocus` still — man tippte am
+    // Rechner ins Leere (Webpruefung vom 22.12.2026).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && enroll == 'pw') _pwFokus.requestFocus();
+    });
+  }
+
+  /// Sobald jemand weitertippt, ist die alte Meldung ueberholt.
+  void _vergissPasswortFehler() {
+    if (lockFehler != null) setState(() => lockFehler = null);
   }
 
   /// Legt das Passwort-Fach an.
@@ -238,7 +283,11 @@ extension _Zugriff on _HomeState {
     }
     setState(() => lockFehler = null);
     try {
-      if (!await _mitNachweis(() => st.fuegePasswortHinzu(pw))) return;
+      if (!await _mitNachweis(() => _pwErsetzt
+          ? st.ersetzePasswort(pw)
+          : st.fuegePasswortHinzu(pw))) {
+        return;
+      }
       pwCtl.clear();
       pwCtl2.clear();
       if (mounted) setState(() => enroll = null);
@@ -294,6 +343,7 @@ extension _Zugriff on _HomeState {
         anhalten: t('fidoHold'),
         keinNfc: t('fidoNoNfc'),
         schliessen: t('close'),
+        text: t,
       ),
     ));
   }
@@ -320,8 +370,10 @@ extension _Zugriff on _HomeState {
         backgroundColor: p.surf,
         title: Text(t('secureSkipAsk'),
             style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-        content: Text(t('secureSkipBody'),
-            style: mono(size: 12.5, color: p.muted, height: 1.5)),
+        // Bei grosser Schrift ist der Text hoeher als ein kleines Telefon.
+        content: SingleChildScrollView(
+            child: Text(t('secureSkipBody'),
+                style: mono(size: 12.5, color: p.muted, height: 1.5))),
         actions: [
           TextButton(
               key: const ValueKey('schutz-zurueck'),
@@ -351,13 +403,14 @@ extension _Zugriff on _HomeState {
     // ZWEI KNOEPFE NEBENEINANDER, ABER NICHT MEHR GEDEHNT: die beiden Expanded
     // machten aus ihnen zwei 254 px breite Halbbanner. Im Fenster nehmen sie
     // ihre Textbreite und stehen links, wie alles andere auf diesem Bildschirm.
+    // WRAP STATT ROW: bei grosser Schrift passen die beiden nicht mehr
+    // nebeneinander in die Spalte, dann stehen sie untereinander.
     final Widget knoepfe = _imFenster
-        ? Row(mainAxisSize: MainAxisSize.min, children: [
+        ? Wrap(spacing: 8, runSpacing: 8, children: [
             outlineBtn(t('secureSkip'), _weiterNachSchutz,
                 accent: false,
                 padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
                 weight: FontWeight.w400),
-            const SizedBox(width: 8),
             outlineBtn(t('secureDone'), _weiterNachSchutz,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 22, vertical: 13)),
@@ -369,7 +422,7 @@ extension _Zugriff on _HomeState {
           ]);
 
     final Widget inhalt = Padding(
-      padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+      padding: EdgeInsets.fromLTRB(22, 17, 22, _imFenster ? 22 : 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         h2(t('secureTitle')),
         const SizedBox(height: 6),
@@ -378,18 +431,29 @@ extension _Zugriff on _HomeState {
         ...zugriffsBlock(statusMode: true),
         const SizedBox(height: 4),
         Text(t('secureFoot'), style: mono(size: 11, color: p.dim, height: 1.5)),
-        if (_imFenster) const SizedBox(height: 24) else const Spacer(),
-        _imFenster
-            ? Align(alignment: Alignment.centerLeft, child: knoepfe)
-            : knoepfe,
+        if (_imFenster) ...[
+          const SizedBox(height: 24),
+          Align(alignment: Alignment.centerLeft, child: knoepfe),
+        ],
       ]),
     );
 
-    // Scrollbar im Fenster, sobald der Spacer weg ist — sonst ueberlaeuft der
-    // Bildschirm, wenn jemand das Fenster niedriger zieht als seinen Inhalt.
-    // Spacer und Scrollview gehen nicht zusammen, deshalb geht beides nur
-    // gemeinsam.
-    return _imFenster ? SingleChildScrollView(child: inhalt) : inhalt;
+    // Im Fenster laeuft alles zusammen — sonst ueberlaeuft der Bildschirm,
+    // wenn jemand es niedriger zieht als seinen Inhalt.
+    if (_imFenster) return SingleChildScrollView(child: inhalt);
+
+    // AM TELEFON SCROLLT NUR DER INHALT, die Knoepfe stehen fest darunter. Bis
+    // 22.12.2026 lief hier gar nichts: auf einem kleinen Telefon mit grosser
+    // Schrift lagen "Spaeter" und "Weiter" unterhalb des Randes, und die
+    // Einrichtung ging nicht weiter — eine Sackgasse, bevor die App ueberhaupt
+    // offen war.
+    return Column(children: [
+      Expanded(
+          child: SingleChildScrollView(
+              key: const ValueKey('schutz-inhalt'),
+              child: SizedBox(width: double.infinity, child: inhalt))),
+      Padding(padding: const EdgeInsets.fromLTRB(22, 8, 22, 22), child: knoepfe),
+    ]);
   }
 
   Widget methodRow(String key, {bool statusMode = true}) {
@@ -400,9 +464,14 @@ extension _Zugriff on _HomeState {
     // gehen nicht, und der zweite bliebe stumm haengen.
     final blockiert = laeuftZeile != null && !laeuft;
 
-    final mark = laeuft ? '·' : (on ? '✓' : '·');
+    // Der Haken bleibt nicht stehen, wenn der Schluessel dahinter tot ist.
+    final ungueltig = on && _biometrieUngueltig(art);
+
+    final mark = laeuft ? '·' : (ungueltig ? '!' : (on ? '✓' : '·'));
     final right = laeuft
         ? t('waiting')
+        : ungueltig
+            ? t('n_sperre.neu')
         : statusMode
             ? (on ? t('on2') : t('offMethod'))
             : (on ? t('remove') : t('add'));
@@ -460,7 +529,7 @@ extension _Zugriff on _HomeState {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t(key), style: TextStyle(fontSize: 13.5, color: p.ink)),
-                Text(t('${key}Sub'), style: mono(size: 11, color: p.dim, height: 1.35)),
+                Text(t(ungueltig ? 'n_sperre.bioZeile' : '${key}Sub'), style: mono(size: 11, color: p.dim, height: 1.35)),
               ]),
             ),
             const SizedBox(width: 8),
@@ -540,10 +609,20 @@ extension _Zugriff on _HomeState {
         const SizedBox(height: 10),
         Text(t('pwIntro'), style: mono(size: 12.5, color: p.muted, height: 1.6)),
         const SizedBox(height: 14),
-        _geheimFeld(pwCtl, t('pwHint'), autofokus: true),
+        _geheimFeld(pwCtl, t('pwHint'),
+            feldKey: const ValueKey('passwort-eins'),
+            fokus: _pwFokus,
+            weiter: TextInputAction.next,
+            beiFertig: () => _pwFokus2.requestFocus(),
+            beiAenderung: _vergissPasswortFehler),
         _staerkeAnzeige(),
         const SizedBox(height: 8),
-        _geheimFeld(pwCtl2, t('pwAgain')),
+        _geheimFeld(pwCtl2, t('pwAgain'),
+            feldKey: const ValueKey('passwort-zwei'),
+            fokus: _pwFokus2,
+            weiter: TextInputAction.done,
+            beiFertig: _passwortAnlegen,
+            beiAenderung: _vergissPasswortFehler),
         const SizedBox(height: 12),
         if (lockFehler != null) ...[
           _hinweisKasten(lockFehler!),
@@ -639,25 +718,7 @@ extension _Zugriff on _HomeState {
         Text(t('stickPinLabel').toUpperCase(),
             style: mono(size: 10, weight: FontWeight.w600, color: p.dim, spacing: 1.4)),
         const SizedBox(height: 6),
-        Container(
-          decoration: BoxDecoration(
-              color: p.surf2,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: p.line)),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: TextField(
-            controller: stickPinCtl,
-            enabled: !laeuft,
-            obscureText: true,
-            keyboardType: TextInputType.number,
-            style: mono(size: 14, color: p.ink, spacing: 2),
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              hintText: '••••••',
-              hintStyle: mono(size: 14, color: p.dim, spacing: 2),
-            ),
-          ),
-        ),
+        _geheimFeld(stickPinCtl, '', aktiv: !laeuft, nurZahlen: true),
         const SizedBox(height: 6),
         Text(t('stickPinHint'), style: mono(size: 11, color: p.dim, height: 1.5)),
         const SizedBox(height: 14),
@@ -714,6 +775,35 @@ extension _Zugriff on _HomeState {
     );
   }
 
+  /// Was mehrere Methoden heissen, und wann eine einzelne zu wenig ist.
+  ///
+  /// NUR WO ES EINE AUSWAHL GIBT (Android). Am Rechner und im Browser steht
+  /// allein das App-Passwort da, und "jede Methode" waere dort ein Raetsel.
+  List<Widget> _methodenHinweis() {
+    if (zugriffsZeilen.where(_faktorGehtHier).length < 2) return const [];
+    final arten = {for (final s in st.sichtbareFaktoren) s.kind};
+    // FINGERABDRUCK UND STICK KOENNEN WEGFALLEN, ohne dass man etwas falsch
+    // macht: der eine durch einen neuen Finger, der andere durch Verlust.
+    final allein = arten.length != 1
+        ? null
+        : switch (arten.single) {
+            UnlockFactorKind.biometric => 'n_sperre.nurBio',
+            UnlockFactorKind.hardwareKey => 'n_sperre.nurStick',
+            _ => null,
+          };
+    return [
+      const SizedBox(height: 6),
+      Text(t('n_sperre.jedeAllein'),
+          style: mono(size: 11, color: p.dim, height: 1.5)),
+      if (allein != null) ...[
+        const SizedBox(height: 8),
+        KeyedSubtree(
+            key: const ValueKey('zweite-methode'),
+            child: _hinweisKasten(t(allein), warnend: false)),
+      ],
+    ];
+  }
+
   /// Die Zeilen samt Fehlerkasten.
   ///
   /// DER KASTEN IST DER PUNKT: bis zum 25.07.2026 wurden Fehler beim
@@ -724,6 +814,7 @@ extension _Zugriff on _HomeState {
           methodRow(k, statusMode: statusMode),
           const SizedBox(height: 3),
         ],
+        ..._methodenHinweis(),
         if (lockFehler != null) ...[
           const SizedBox(height: 6),
           _hinweisKasten(lockFehler!),

@@ -69,8 +69,9 @@ extension _Navigation on _HomeState {
     if (screen == 'phrase' && _probe != null) return '#probe';
 
     // Gesperrt: die Geste darf die Sperre nicht umgehen. Sie beendet die App,
-    // und das ist richtig so — die Identitaet bleibt verschlossen.
-    if (st.gesperrt) return null;
+    // und das ist richtig so — die Identitaet bleibt verschlossen. Nur aus
+    // dem Ausweg (home/sperre.dart) fuehrt sie zum Sperrbildschirm zurueck.
+    if (st.gesperrt) return _sperrHilfe ? '#sperrhilfe' : null;
 
     return switch (screen) {
       // Unterbildschirme, zurueck zu ihrem Ausgangspunkt. Dieselben Ziele wie
@@ -108,6 +109,8 @@ extension _Navigation on _HomeState {
         setState(() => sheet = false);
       case '#probe':
         _probeZurListe();
+      case '#sperrhilfe':
+        _schliesseSperrHilfe();
       case 'onboard' || 'chats' when screen == 'restore':
         _verlasseWiederherstellung();
       case 'id' when screen == 'secure':

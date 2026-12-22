@@ -53,8 +53,12 @@ CommonSqlite3 get sqliteLaufzeit {
 /// Oeffnet die Datei ueber die verschluesselnde Schicht. Siehe
 /// [_vfsMitVerschluesselung] — ohne diesen Namen gaebe es keine
 /// Verschluesselung.
-CommonDatabase oeffneDatei(String pfad) =>
-    sqliteLaufzeit.open(pfad, vfs: _vfsMitVerschluesselung);
+///
+/// [nurLesen] wie in sqlite_zugang_native.dart.
+CommonDatabase oeffneDatei(String pfad, {bool nurLesen = false}) =>
+    sqliteLaufzeit.open(pfad,
+        vfs: _vfsMitVerschluesselung,
+        mode: nurLesen ? OpenMode.readOnly : OpenMode.readWriteCreate);
 
 /// Laedt das WASM-Modul und haengt das virtuelle Dateisystem daran.
 ///

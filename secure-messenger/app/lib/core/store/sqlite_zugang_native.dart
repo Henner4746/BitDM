@@ -16,7 +16,14 @@ CommonSqlite3 get sqliteLaufzeit => ffi.sqlite3;
 /// Oeffnet die Datei. Auf der VM ist die geladene Bibliothek selbst schon
 /// sqlite3mc, es braucht also keinen VFS-Namen — anders als im Browser, siehe
 /// `_vfsMitVerschluesselung` in sqlite_zugang_web.dart.
-CommonDatabase oeffneDatei(String pfad) => sqliteLaufzeit.open(pfad);
+///
+/// [nurLesen]: fuer die Probe, ob ein Schluessel passt
+/// ([EncryptedDatabase.schluesselPasst]). Eine fehlende Datei entsteht dabei
+/// nicht, und ein liegengebliebenes Journal wird nicht eingespielt — mit dem
+/// falschen Schluessel waere das ein Schreibzugriff.
+CommonDatabase oeffneDatei(String pfad, {bool nurLesen = false}) =>
+    sqliteLaufzeit.open(pfad,
+        mode: nurLesen ? OpenMode.readOnly : OpenMode.readWriteCreate);
 
 /// Absichtlich leer.
 ///

@@ -144,6 +144,17 @@ extension _Wiederherstellung on _HomeState {
   Future<void> _stelleWieder() async {
     // EIN DOPPELKLICK STELLT EINMAL WIEDER HER — wie bei [doCreate].
     if (screen != 'restore') return;
+    final woerter = _woerterAusEingabe();
+    if (woerter == null) return;
+    return _fuehreWiederherstellungAus(woerter);
+  }
+
+  /// Die zwoelf Woerter aus dem Eingabefeld — oder null, wenn sie so nicht
+  /// taugen. Warum nicht, steht dann in [restoreFehler].
+  ///
+  /// Fuer beide Stellen, an denen man sie eintippt: hier beim
+  /// Wiederherstellen und am Sperrbildschirm (home/sperre.dart).
+  List<String>? _woerterAusEingabe() {
     final woerter = _phraseWoerter;
     setState(() => restoreFehler = null);
 
@@ -151,7 +162,6 @@ extension _Wiederherstellung on _HomeState {
     // werden daraus die zwoelf Woerter, und danach geht es genau so weiter,
     // als haette jemand sie getippt — mit derselben Pruefsumme am Ende.
     if (phraseCtl.text.toUpperCase().contains('BITDM-TEIL')) {
-      final List<String> ausTeilen;
       try {
         final teile = phraseCtl.text
             .split(RegExp(r'(?=BITDM-TEIL)', caseSensitive: false))
@@ -159,26 +169,25 @@ extension _Wiederherstellung on _HomeState {
             .where((s) => s.isNotEmpty)
             .map(Teil.ausText)
             .toList();
-        ausTeilen = woerterAusTeilen(teile);
+        return woerterAusTeilen(teile);
       } catch (e) {
         setState(() => restoreFehler = '${t('restorePartsBad')} $e');
-        return;
+        return null;
       }
-      return _fuehreWiederherstellungAus(ausTeilen);
     }
 
     if (woerter.length != kRecoveryPhraseWords) {
       setState(() => restoreFehler = t('restoreCount')
           .replaceFirst('{n}', '${woerter.length}')
           .replaceFirst('{soll}', '$kRecoveryPhraseWords'));
-      return;
+      return null;
     }
     if (_unbekannteWoerter.isNotEmpty) {
       setState(() => restoreFehler = t('restoreUnknownWord'));
-      return;
+      return null;
     }
 
-    return _fuehreWiederherstellungAus(woerter);
+    return woerter;
   }
 
   /// "Woerter neu eingeben" auf der Karte ueber der Chatliste.
@@ -338,15 +347,11 @@ extension _Wiederherstellung on _HomeState {
   }
 
   Widget wiederherstellenScreen() {
-    final woerter = _phraseWoerter;
-    final unbekannt = _unbekannteWoerter;
-    final vollstaendig = woerter.length == kRecoveryPhraseWords;
     // OBEN NUR DER ERSTE ABSATZ. Alle drei vor dem Feld schoben es auf einem
     // kleinen Telefon aus dem Bild: man las eine Seite Text und sah nirgends,
     // wo die Woerter hinsollen. Der zweite ("Alte Nachrichten kommen nicht
     // mit") steht vor dem Knopf, der dritte (andere Geraete) darunter.
     final absaetze = t('restoreIntro').split('\n\n');
-
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -372,7 +377,39 @@ extension _Wiederherstellung on _HomeState {
           _hinweisKasten(t('n_sicher.alteDatenWoerter'), warnend: false),
         ],
         const SizedBox(height: 14),
+        ..._phrasenEingabe(_stelleWieder),
 
+        const SizedBox(height: 14),
+        Text(absaetze[1],
+            style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
+        const SizedBox(height: 14),
+        _knopfBreite(outlineBtn(t('restoreDo'), _stelleWieder,
+            padding: const EdgeInsets.all(14), fontSize: 13)),
+        const SizedBox(height: 14),
+
+        Text(t('restoreParts'),
+            style: mono(size: 11, color: p.dim, height: 1.5)),
+        const SizedBox(height: 12),
+        Text(absaetze.skip(2).join('\n\n'),
+            style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
+        const SizedBox(height: 12),
+
+        // WAS DIE WIEDERHERSTELLUNG NICHT ZURUECKBRINGT. Das gehoert VOR die
+        // Handlung, nicht danach: wer hier erwartet, seine Unterhaltungen
+        // wiederzusehen, wird sonst zweimal enttaeuscht.
+        Text(t('restoreNote'), style: mono(size: 11, color: p.dim, height: 1.55)),
+      ]),
+    );
+  }
+
+  /// Das Feld fuer die zwoelf Woerter mit Einfuegen, Zaehler, den Woertern
+  /// einzeln und der Meldung darunter. Fuer das Wiederherstellen und fuer den
+  /// Sperrbildschirm (home/sperre.dart). [fertig] liegt auf Strg+Eingabe.
+  List<Widget> _phrasenEingabe(VoidCallback fertig) {
+    final woerter = _phraseWoerter;
+    final unbekannt = _unbekannteWoerter;
+    final vollstaendig = woerter.length == kRecoveryPhraseWords;
+    return [
         // DER RAHMEN ZEIGT DEN FOKUS — IM FENSTER. Der Kasten zeichnet den
         // Rahmen, das Feld darin weiss nichts davon; beim Hineinklicken oder
         // Hineintabben aenderte sich bisher nichts Sichtbares, und auf einem
@@ -391,7 +428,7 @@ extension _Wiederherstellung on _HomeState {
         // einem mehrzeiligen Feld — ohne sie war der wichtigste Bildschirm der
         // App ohne Maus nicht zu bedienen.
         _mitStrgEingabe(
-          _stelleWieder,
+          fertig,
           Container(
           decoration: BoxDecoration(
               color: p.surf2,
@@ -456,27 +493,6 @@ extension _Wiederherstellung on _HomeState {
           const SizedBox(height: 14),
           _hinweisKasten(restoreFehler!),
         ],
-
-        const SizedBox(height: 14),
-        Text(absaetze[1],
-            style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
-        const SizedBox(height: 14),
-        _knopfBreite(outlineBtn(t('restoreDo'), _stelleWieder,
-            padding: const EdgeInsets.all(14), fontSize: 13)),
-        const SizedBox(height: 14),
-
-        Text(t('restoreParts'),
-            style: mono(size: 11, color: p.dim, height: 1.5)),
-        const SizedBox(height: 12),
-        Text(absaetze.skip(2).join('\n\n'),
-            style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
-        const SizedBox(height: 12),
-
-        // WAS DIE WIEDERHERSTELLUNG NICHT ZURUECKBRINGT. Das gehoert VOR die
-        // Handlung, nicht danach: wer hier erwartet, seine Unterhaltungen
-        // wiederzusehen, wird sonst zweimal enttaeuscht.
-        Text(t('restoreNote'), style: mono(size: 11, color: p.dim, height: 1.55)),
-      ]),
-    );
+    ];
   }
 }

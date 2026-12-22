@@ -33,6 +33,8 @@ enum StickWeg {
 }
 
 class KeinStickException implements Exception {
+  /// Ein Textschluessel (lib/texte/n_sperre.dart) — dieser Teil kennt die
+  /// Sprache der App nicht.
   final String grund;
   const KeinStickException(this.grund);
   @override
@@ -57,9 +59,7 @@ Future<CtapTransport> Function() stickOeffner(
 Future<CtapTransport> _ueberUsb() async {
   final sticks = await UsbHidGeraet.liste();
   if (sticks.isEmpty) {
-    throw const KeinStickException(
-        'Kein Sicherheitsschluessel eingesteckt. Bei USB-C direkt anstecken; '
-        'ueber einen Adapter erkennt Android ihn oft nicht.');
+    throw const KeinStickException('n_sperre.stick.nichtEingesteckt');
   }
   return CtapHidTransport(await UsbHidGeraet.oeffne(name: sticks.first.name));
 }
@@ -67,9 +67,7 @@ Future<CtapTransport> _ueberUsb() async {
 Future<CtapTransport> _ueberNfc(Duration frist) async {
   if (await NfcManager.instance.checkAvailability() !=
       NfcAvailability.enabled) {
-    throw const KeinStickException(
-        'NFC ist aus oder nicht verfuegbar. In den Android-Einstellungen '
-        'einschalten.');
+    throw const KeinStickException('n_sperre.stick.nfcAus');
   }
 
   final gefunden = Completer<IsoDepAndroid>();
@@ -79,9 +77,8 @@ Future<CtapTransport> _ueberNfc(Duration frist) async {
       if (gefunden.isCompleted) return;
       final iso = IsoDepAndroid.from(tag);
       if (iso == null) {
-        gefunden.completeError(const KeinStickException(
-            'Das ist kein Sicherheitsschluessel; die Karte spricht kein '
-            'ISO-DEP.'));
+        gefunden.completeError(
+            const KeinStickException('n_sperre.stick.andereKarte'));
         return;
       }
       gefunden.complete(iso);
@@ -96,8 +93,7 @@ Future<CtapTransport> _ueberNfc(Duration frist) async {
     // weg, sonst blockiert sie den naechsten Versuch.
     await NfcManager.instance.stopSession();
     if (e is TimeoutException) {
-      throw const KeinStickException(
-          'Kein Sicherheitsschluessel aufgelegt.');
+      throw const KeinStickException('n_sperre.stick.nichtAufgelegt');
     }
     rethrow;
   }

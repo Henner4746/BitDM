@@ -60,6 +60,7 @@ import '../geraete_seite.dart';
 import '../fassung.dart';
 import '../formatierung.dart';
 import '../core/crypto/teilgeheimnis.dart';
+import '../core/store/encrypted_database.dart' show DatabaseUnlockException;
 import '../schluesselbild.dart';
 import '../themen.dart';
 import '../painters.dart';
@@ -72,8 +73,10 @@ import 'app_thema.dart';
 import 'browser_menue.dart';
 import 'chat_gesten.dart';
 import 'einbrennschutz.dart';
+import 'geheim_feld.dart';
 import 'home/ios_hinweis.dart';
 import 'lesbar.dart';
+import 'stick_meldung.dart';
 
 part 'home/bedienbar.dart';
 part 'home/rahmen.dart';
@@ -373,6 +376,25 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Was beim Sperren zuletzt schiefging, im Klartext fuer den Nutzer.
   String? lockFehler;
 
+  /// Ob der Sperrbildschirm den Ausweg zeigt: die zwoelf Woerter und das
+  /// Zuruecksetzen (home/sperre.dart). Gilt nur, solange gesperrt ist.
+  bool _sperrHilfe = false;
+
+  /// Ob am Sperrbildschirm gerade etwas geoeffnet wird. Argon2id rechnet im
+  /// Browser spuerbar lang, und ein zweites Druecken stiesse alles noch
+  /// einmal an.
+  bool _oeffnetGerade = false;
+
+  /// Fuer die Passwortfelder: das auf dem Sperrbildschirm oder das erste beim
+  /// Einrichten, und das zweite beim Einrichten. Knoten statt `autofocus`,
+  /// weil im Fenster schon der Tastenfang den Fokus hat (siehe
+  /// [_sorgeFuerFokus]).
+  final _pwFokus = FocusNode();
+  final _pwFokus2 = FocusNode();
+
+  /// Ob das Passwort, das gerade eingerichtet wird, das alte ersetzt.
+  bool _pwErsetzt = false;
+
   /// Was bei der Wiederherstellung schiefging, im Klartext.
   String? restoreFehler;
 
@@ -595,6 +617,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     sheet = false;
     panic = false;
     lockFehler = null;
+    _sperrHilfe = false;
     enroll = null;
     stickSchritt = null;
     laeuftZeile = null;
@@ -639,6 +662,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     st.einNeuText = t('notifOne');
     st.empfangTitelText = t('bgNotifTitle');
     st.empfangLaeuftText = t('bgNotifText');
+    GeraeteFach.aufschrift = (
+      titel: t('n_sperre.dialogTitel'),
+      biometrie: t('n_sperre.dialogBio'),
+      geraetesperre: t('n_sperre.dialogGeraet'),
+      abbrechen: t('cancel'),
+    );
     // MIT der Zahl — hier stand '' als Ersatz, und die Meldung hiess
     // " new messages".
     st.mehrereNeuText = (n) => t('notifMany').replaceFirst('{n}', '$n');
@@ -740,6 +769,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     phraseCtl.dispose();
     _phraseFokus.dispose();
     _addFokus.dispose();
+    _pwFokus.dispose();
+    _pwFokus2.dispose();
     _tastenFokus.dispose();
     super.dispose();
   }
@@ -786,13 +817,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // sofort als gelesen (AppState.offeneUnterhaltung).
     st.offeneUnterhaltung = screen == 'chat' ? chat : null;
 
-    // DIE ZWOELF WOERTER NACH DEM ANLEGEN UND BEIM EINGEBEN: Screenshot-
+    // DIE ZWOELF WOERTER NACH DEM ANLEGEN UND BEIM EINGEBEN, auch am
+    // Sperrbildschirm und wenn der Schluesselspeicher zu ist: Screenshot-
     // Schutz, solange sie dastehen — gleich, was in den Einstellungen steht
     // (die gelten fuer die Unterhaltungen). Am Bildschirmwechsel gemessen und
     // nicht an jedem Weg dorthin: 'phrase' wird an mehreren Stellen direkt
     // gesetzt.
-    final phraseSichtbar = st.bereit && !st.gesperrt &&
-        (screen == 'phrase' || screen == 'restore');
+    final phraseSichtbar = (st.bereit || st.schluesselspeicherZu) &&
+        (st.gesperrt
+            ? _sperrHilfe
+            : screen == 'phrase' || screen == 'restore');
     if (phraseSichtbar != _phraseGeschuetzt) {
       _phraseGeschuetzt = phraseSichtbar;
       unawaited(st.geheimnisSichtbar(phraseSichtbar));
