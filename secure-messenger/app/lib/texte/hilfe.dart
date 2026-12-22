@@ -74,11 +74,15 @@ const Map<String, Map<String, String>> texteHilfe = {
 
     'hilfe.hintergrund.frage': 'Why are no messages arriving in the background?',
     'hilfe.hintergrund.antwort':
-        'By default BitDM only receives when you open the app. Background '
-        'receiving is under Settings › Receiving › "Receive in the '
-        'background" (Android only): Live, every 15 minutes, every hour, or '
-        'Push (needs the small ntfy app). Nothing is lost meanwhile: the '
-        'relay keeps messages for up to 14 days.\n\n'
+        'On Android BitDM checks every 15 minutes out of the box. You can '
+        'change that under Settings › Receiving › "Receive in the '
+        'background": Live, once an hour, or Push (needs the small ntfy '
+        'app). On a computer it receives as long as BitDM is running.\n\n'
+        'With an app lock that locks instantly, nothing arrives until you '
+        'unlock. "Lock again after" 5 minutes or Never changes that. If no '
+        'notification shows up, notifications may be off for BitDM; the '
+        'settings say so. Nothing is lost meanwhile: the relay keeps messages '
+        'for up to 14 days.\n\n'
         'Some phones (Xiaomi, Samsung, Huawei, Oppo and others) still stop '
         'apps in the background to save battery. "Open battery settings" '
         'under Settings › Receiving takes you there: allow BitDM without '
@@ -237,12 +241,15 @@ const Map<String, Map<String, String>> texteHilfe = {
 
     'hilfe.hintergrund.frage': 'Warum kommen keine Nachrichten im Hintergrund?',
     'hilfe.hintergrund.antwort':
-        'Standardmäßig empfängt BitDM nur, wenn du die App öffnest. '
-        'Empfang im Hintergrund schaltest du unter Einstellungen › Empfang › '
-        '„Im Hintergrund empfangen“ ein (nur Android): ständig, alle 15 '
-        'Minuten, stündlich oder per Anstoß (braucht die kleine ntfy-App). '
-        'Verloren geht in der Zwischenzeit nichts: Der Relay hält Nachrichten '
-        'bis zu 14 Tage.\n\n'
+        'Auf Android sieht BitDM von selbst alle 15 Minuten nach. Ändern '
+        'kannst du das unter Einstellungen › Empfang › „Im Hintergrund '
+        'empfangen“: ständig, stündlich oder per Anstoß (braucht die kleine '
+        'ntfy-App). Am Rechner empfängt BitDM, solange es läuft.\n\n'
+        'Mit einer App-Sperre, die sofort zugeht, kommt nichts an, bis du '
+        'entsperrst. „Wieder sperren nach“ 5 Minuten oder „Nie“ ändert das. '
+        'Kommt keine Meldung, sind vielleicht die Hinweise für BitDM aus; in '
+        'den Einstellungen steht es dann. Verloren geht in der Zwischenzeit '
+        'nichts: Der Relay hält Nachrichten bis zu 14 Tage.\n\n'
         'Manche Handys (Xiaomi, Samsung, Huawei, Oppo und andere) beenden '
         'Apps im Hintergrund trotzdem, um Akku zu sparen. „Akku-Einstellungen '
         'öffnen“ unter Einstellungen › Empfang führt dorthin: BitDM ohne '
