@@ -290,6 +290,22 @@ class NahfunkKanal(private val activity: Activity) :
      * "dieses Telefon kann es nicht".
      */
     private fun zustand(): Map<String, Any?> {
+        // Bis Android 11 verlangt schon `isEnabled` das alte Recht BLUETOOTH,
+        // das die App dort nicht hat. Ohne diesen Ausstieg kam statt "zu alt"
+        // eine SecurityException in Dart an, und die App sagte, das Telefon
+        // habe kein Bluetooth.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return mapOf(
+                "zuAlt" to true,
+                "vorhanden" to context.packageManager.hasSystemFeature(
+                    PackageManager.FEATURE_BLUETOOTH_LE),
+                "an" to false,
+                "rechte" to false,
+                "werberVorhanden" to false,
+                "erweitert" to false,
+                "jeWerbung" to JE_WERBUNG,
+            )
+        }
         val a = adapter
         // INS PROTOKOLL, NICHT NUR ZURUECK.
         //
@@ -474,7 +490,13 @@ class NahfunkKanal(private val activity: Activity) :
     }
 
     private fun werbeAus() {
-        val w = adapter?.bluetoothLeAdvertiser
+        // Ohne laufende Werbung gar nicht erst nach dem Sender fragen: Bis
+        // Android 11 verlangt schon `bluetoothLeAdvertiser` das alte Recht
+        // BLUETOOTH, das die App dort nicht hat (den Nahbereich gibt es erst
+        // ab Android 12). Der Aufruf warf eine SecurityException, und weil
+        // werbeAus() beim Schliessen laeuft, starb die App dort jedes Mal.
+        if (leuchtwerbung == null && postwerbung == null) return
+        val w = try { adapter?.bluetoothLeAdvertiser } catch (_: SecurityException) { null }
         leuchtwerbung?.let { try { w?.stopAdvertisingSet(it) } catch (_: Exception) {} }
         postwerbung?.let { try { w?.stopAdvertisingSet(it) } catch (_: Exception) {} }
         leuchtwerbung = null
