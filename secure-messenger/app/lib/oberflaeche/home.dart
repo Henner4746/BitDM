@@ -480,6 +480,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Zeigt die Chatliste das Archiv statt der gewoehnlichen Unterhaltungen?
   bool _zeigeArchiv = false;
 
+  /// Ob die Sammelzeile "3 offene Anfragen" aufgeklappt ist (kontaktweg.dart).
+  bool _eigeneAnfragenOffen = false;
+
   final suchCtl = TextEditingController();
 
   /// Fuer Strg + F (home/tastatur.dart, [_zurSuche]).
@@ -664,6 +667,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       // Filter und Suche der alten Identitaet gehoeren nicht zur neuen.
       _filter = 'alle';
       _zeigeArchiv = false;
+      _eigeneAnfragenOffen = false;
       // Ein wartender Einladungslink auch nicht: nach einer Panik- oder
       // Fernloeschung soll die App aussehen wie frisch installiert.
       _einladungen.vergiss();

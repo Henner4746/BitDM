@@ -89,9 +89,10 @@ extension _Chatsuche on _HomeState {
     final listen = st.verteiler.where((v) => wort.stecktIn(v.name));
     final oben = [
       for (final k in anfragen) pendingCard(k),
-      for (final k in gestellt) wartendeAnfrage(k),
       for (final v in listen) verteilerZeile(v),
       for (final id in chats) _chatZeile(id),
+      // Wie in der Liste unter den Chats, aber einzeln: wer sucht, sucht einen.
+      for (final k in gestellt) wartendeAnfrage(k),
     ];
     final nachrichten = st.suchTreffer;
     return ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: [

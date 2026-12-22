@@ -592,10 +592,6 @@ extension _Chatliste on _HomeState {
               child: _hinweiseAus(wegklickbar: true),
             ),
           for (final k in st.offeneAnfragen) pendingCard(k),
-          // Ausgehende Anfragen erscheinen ebenfalls. Vorher waren sie
-          // unsichtbar: wer jemanden hinzugefuegt hatte, sah danach eine leere
-          // Liste und musste annehmen, es habe nicht funktioniert.
-          for (final k in st.eigeneAnfragen) wartendeAnfrage(k),
           ],
           // ANGEHEFTET HEISST GANZ OBEN — ueber beide Arten hinweg, und auch
           // ueber den Verteilerlisten. Die haben keine letzte Nachricht (sie
@@ -604,6 +600,7 @@ extension _Chatliste on _HomeState {
           if (!_zeigeArchiv && _wirksamerFilter == 'alle')
             for (final v in st.verteiler) verteilerZeile(v),
           for (final id in chats.skip(angeheftet.length)) _chatZeile(id),
+          if (!_zeigeArchiv && _wirksamerFilter == 'alle') ..._eigeneAnfragenZeilen(),
           if (!_zeigeArchiv && !st.kontakte.any((k) => st.istNotizen(k.id)) && st.meineAdresse.isNotEmpty)
             InkWell(
               onTap: () async {

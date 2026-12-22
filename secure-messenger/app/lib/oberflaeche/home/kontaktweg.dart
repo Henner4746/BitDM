@@ -27,6 +27,69 @@ extension _Kontaktweg on _HomeState {
   String _wartetSeit(Contact k) => t('n_kontaktweg.wartetSeit')
       .replaceFirst('{wann}', _seitWann(k.addedAt));
 
+  /// Ab so vielen eigenen offenen Anfragen steht statt ihrer nur eine Zeile.
+  static const _anfragenZusammen = 3;
+
+  /// Die eigenen offenen Anfragen in der Chatliste.
+  ///
+  /// UNTER DEN CHATS (seit 22.12.2026). Vorher standen sie darueber: wer viele
+  /// Leute einlud, die noch nicht geantwortet hatten, rollte bei jedem Oeffnen
+  /// an ihnen vorbei zu denen, mit denen er wirklich schreibt. Zu tun gibt es
+  /// hier nichts — anders als bei Anfragen von anderen, die oben bleiben.
+  /// GANZ WEG DUERFEN SIE NICHT: wer jemanden hinzufuegte und dann eine leere
+  /// Liste sah, nahm an, es habe nicht geklappt.
+  List<Widget> _eigeneAnfragenZeilen() {
+    final alle = st.eigeneAnfragen;
+    final zusammen = alle.length >= _anfragenZusammen;
+    return [
+      if (zusammen) _anfragenSammelzeile(alle.length),
+      if (!zusammen || _eigeneAnfragenOffen)
+        for (final k in alle) wartendeAnfrage(k),
+    ];
+  }
+
+  /// "3 offene Anfragen", antippen klappt sie auf und wieder zu.
+  Widget _anfragenSammelzeile(int n) {
+    final text = t('n_bedienung.offeneAnfragen').replaceFirst('{n}', '$n');
+    void um() => setState(() => _eigeneAnfragenOffen = !_eigeneAnfragenOffen);
+    return Semantics(
+      container: true,
+      button: true,
+      expanded: _eigeneAnfragenOffen,
+      label: '$text, ${t('n_bedienung.offeneAnfragenWas')}',
+      onTap: um,
+      child: InkWell(
+        key: const ValueKey('eigene-anfragen'),
+        onTap: um,
+        excludeFromSemantics: true,
+        child: ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
+            child: Row(children: [
+              SizedBox(
+                width: 40,
+                child: RotatedBox(
+                  quarterTurns: _eigeneAnfragenOffen ? 1 : 0,
+                  child: Text('›', textAlign: TextAlign.center,
+                      style: mono(size: 18, color: p.accLight, height: 1)),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(text, style: mono(size: 13, weight: FontWeight.w600, color: p.ink)),
+                  const SizedBox(height: 3),
+                  Text(t('n_bedienung.offeneAnfragenWas'),
+                      style: mono(size: 11.5, color: p.dim, height: 1.4)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Eine Anfrage, die WIR gestellt haben und die noch offen ist.
   ///
   /// KEIN CHAT DAHINTER: es gibt noch keinen Kontakt, und ein Chat, in dem man
