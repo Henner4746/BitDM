@@ -339,6 +339,32 @@ class AppState extends ChangeNotifier {
   /// ohne entsperrten Schluesselbund blieb das Fenster leer, ohne ein Wort.
   bool schluesselspeicherZu = false;
 
+  /// Wie oft [boot] in diesem Lauf schon daran scheiterte. Ab dem zweiten Mal
+  /// bietet die Oberflaeche einen Ausweg an ([schluesselspeicherAusweg]).
+  int _speicherFehlversuche = 0;
+
+  /// Ob es Zeit fuer einen Ausweg ist: zweimal nicht lesbar, und auf einem
+  /// Geraet, wo Zuruecksetzen etwas aendert.
+  ///
+  /// SEIT DER SPEICHER NICHTS MEHR VON SELBST LOESCHT (secret_store.dart), kann
+  /// der Fehler dauerhaft sein — der Schluessel im gesicherten Bereich ist
+  /// dann weg, und "Erneut versuchen" hilft nie. Ohne Ausweg waere das eine
+  /// Sackgasse, mit einem voreiligen waere die Identitaet weg, die ein
+  /// Neustart zurueckgebracht haette. Unter Linux NICHT: dort heisst der Fehler
+  /// "Schluesselbund gesperrt", und den oeffnet der Nutzer selbst.
+  bool get schluesselspeicherAusweg =>
+      schluesselspeicherZu &&
+      _speicherFehlversuche >= 2 &&
+      !kIsWeb &&
+      defaultTargetPlatform != TargetPlatform.linux;
+
+  /// Ob hier noch verschluesselte Daten einer frueheren Identitaet liegen —
+  /// fuer den Hinweis auf dem Startbildschirm. Gemerkt und nicht bei jedem
+  /// Zeichnen von der Platte gefragt.
+  bool alteDaten = false;
+
+  void _pruefeAlteDaten() => alteDaten = _echt?.alteDatenDa ?? false;
+
   /// Ob [boot] gerade laeuft — der Knopf "Erneut versuchen" ruht solange.
   bool get startetGerade => _bootLauf != null;
   Future<void>? _bootLauf;
@@ -376,9 +402,12 @@ class AppState extends ChangeNotifier {
       } on SchluesselspeicherException {
         // Der Speicher ist zu, nicht leer — siehe [schluesselspeicherZu].
         schluesselspeicherZu = true;
+        _speicherFehlversuche++;
         return;
       }
       schluesselspeicherZu = false;
+      _speicherFehlversuche = 0;
+      _pruefeAlteDaten();
       if (hatIdentitaet) await _nachIdentitaet();
       bereit = true;
     } finally {
@@ -2058,25 +2087,52 @@ class AppState extends ChangeNotifier {
   // ═══════════════════════════════════════════════════════════════ Identitaet
 
   /// Legt eine Identitaet an und haelt die zwoelf Woerter zum Anzeigen bereit.
-  Future<void> identitaetAnlegen() async {
-    frischePhrase = await core.createIdentity();
-    hatIdentitaet = true;
-    abgemeldetHinweis = false;
+  ///
+  /// Wirft [AlteDatenException], wenn hier noch verschluesselte Nachrichten
+  /// liegen; erst mit [alteDatenVerwerfen] werden sie geloescht.
+  Future<void> identitaetAnlegen({bool alteDatenVerwerfen = false}) async {
+    final echt = _echt;
+    frischePhrase = echt == null
+        ? await core.createIdentity()
+        : await echt.createIdentity(alteDatenVerwerfen: alteDatenVerwerfen);
+    _identitaetDa();
     sicherungAnbieten = false;
     await _nachIdentitaet();
     notifyListeners();
   }
 
-  Future<bool> identitaetWiederherstellen(List<String> woerter) async {
+  /// Ab hier gibt es eine Identitaet — auch dann, wenn der Start am
+  /// Schluesselspeicher haengenblieb und erst die zwoelf Woerter ihn
+  /// aufgemacht haben. Ohne [bereit] bliebe die Meldung davor stehen.
+  void _identitaetDa() {
+    hatIdentitaet = true;
+    abgemeldetHinweis = false;
+    alteDaten = false;
+    schluesselspeicherZu = false;
+    _speicherFehlversuche = 0;
+    bereit = true;
+  }
+
+  /// Wirft [AlteDatenException], wenn hier Nachrichten liegen, die mit
+  /// [woerter] nicht aufgehen; erst mit [alteDatenVerwerfen] werden sie
+  /// geloescht.
+  Future<bool> identitaetWiederherstellen(List<String> woerter,
+      {bool alteDatenVerwerfen = false}) async {
     if (!core.isValidRecoveryPhrase(woerter)) {
       letzterFehler = 'phraseUngueltig';
       notifyListeners();
       return false;
     }
     try {
-      await core.restoreIdentity(woerter);
-      hatIdentitaet = true;
-      abgemeldetHinweis = false;
+      final echt = _echt;
+      if (echt == null) {
+        await core.restoreIdentity(woerter);
+      } else {
+        await echt.restoreIdentity(woerter,
+            speicherVerwerfen: schluesselspeicherZu,
+            alteDatenVerwerfen: alteDatenVerwerfen);
+      }
+      _identitaetDa();
       // DAS EINSPIELEN GLEICH ANBIETEN (Karte ueber der Chatliste): die
       // Woerter bringen die Identitaet zurueck, Kontakte und Verlauf nur eine
       // Sicherung.
@@ -2400,6 +2456,13 @@ class AppState extends ChangeNotifier {
   String? walletFehler;
   bool walletLaedt = false;
 
+  /// Ob hier eine Wallet liegen KOENNTE, die sich gerade nicht lesen laesst.
+  ///
+  /// Dann bietet die Wallet-Seite kein "Neue Wallet anlegen" an: die neue
+  /// ueberschriebe die alte, und ohne deren aufgeschriebene Woerter waere das
+  /// Geld weg. Bis 2.2.0 sah ein Lesefehler genauso aus wie "keine Wallet".
+  bool walletUnlesbar = false;
+
   bool get walletMoeglich => !kIsWeb;
 
   /// Laedt die Wallet aus dem Speicher (nach dem Start und dem Entsperren).
@@ -2413,20 +2476,32 @@ class AppState extends ChangeNotifier {
     Uint8List? schluessel;
     try {
       final roh = await walletAblage.lies();
-      if (roh == null) return;
+      if (roh == null) {
+        walletUnlesbar = false;
+        return;
+      }
       schluessel = await core.walletAblageSchluessel();
       if (schluessel == null) return; // gesperrt: die Wallet bleibt zu
       final verschlossen = WalletTresor.istVerschlossen(roh);
       final klar = verschlossen ? await WalletTresor.oeffne(roh, schluessel) : roh;
       final d = WalletDaten.lies(klar);
-      if (d == null) return;
+      if (d == null) {
+        // Da liegt etwas, das diese Fassung nicht versteht.
+        walletUnlesbar = true;
+        notifyListeners();
+        return;
+      }
       if (!verschlossen) {
         await walletAblage.schreibe(await WalletTresor.verschliesse(klar, schluessel));
       }
       wallet = await _baueWallet(d);
+      walletUnlesbar = false;
+      walletFehler = null;
       notifyListeners();
     } on Object catch (e) {
       walletFehler = '$e';
+      walletUnlesbar = true;
+      notifyListeners();
     } finally {
       schluessel?.fillRange(0, schluessel.length, 0);
     }
@@ -2473,6 +2548,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> _setzeWallet(WalletDaten d) async {
     if (!esploraUrlTaugt(d.esplora)) throw ArgumentError.value(d.esplora, 'esplora');
+    // Nie ueber eine Wallet schreiben, die nur gerade nicht zu lesen ist.
+    if (walletUnlesbar) throw StateError('die vorhandene Wallet ist nicht lesbar');
     // NIE IM KLARTEXT. Ohne Schluessel (gesperrt) gibt es nichts zu
     // schreiben — die Wallet-Seite gibt es dann auch nicht.
     final schluessel = await core.walletAblageSchluessel();
@@ -2502,6 +2579,8 @@ class AppState extends ChangeNotifier {
     await walletAblage.loesche();
     wallet = null;
     walletStand = null;
+    walletUnlesbar = false;
+    walletFehler = null;
     notifyListeners();
   }
 
@@ -3932,6 +4011,17 @@ class AppState extends ChangeNotifier {
     await _vergissIdentitaet();
   }
 
+  /// Der Ausweg, wenn der Schluesselspeicher dauerhaft nicht aufgeht UND die
+  /// zwoelf Woerter fehlen ([schluesselspeicherAusweg]): alles loeschen und
+  /// von vorn anfangen. Die Oberflaeche fragt vorher.
+  Future<void> verwirfUnlesbares() async {
+    await allesLoeschen();
+    schluesselspeicherZu = false;
+    _speicherFehlversuche = 0;
+    bereit = true;
+    notifyListeners();
+  }
+
   /// Was nach dem Ende der Identitaet auf diesem Geraet geschieht — nach
   /// "alles loeschen" und nach einer Abmeldung (docs/GERAETEABMELDUNG.md).
   Future<void> _vergissIdentitaet() async {
@@ -3957,8 +4047,10 @@ class AppState extends ChangeNotifier {
     }
     wallet = null;
     walletStand = null;
+    walletUnlesbar = false;
 
     hatIdentitaet = false;
+    _pruefeAlteDaten();
     // Nach dem Loeschen gibt es nichts mehr, das gesperrt sein koennte — auch
     // wenn die Fernloeschung waehrend der Sperre ablief.
     gesperrt = false;

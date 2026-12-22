@@ -29,7 +29,9 @@ extension _Wallet on _HomeState {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
               child: !st.walletMoeglich
                   ? Text(t('walletWeb'), style: mono(size: 12.5, color: p.muted))
-                  : (st.wallet == null ? _walletAnlegen(ctx) : _walletAnsicht(ctx)),
+                  : (st.wallet != null
+                      ? _walletAnsicht(ctx)
+                      : (st.walletUnlesbar ? _walletUnlesbar(ctx) : _walletAnlegen(ctx))),
             ),
           ),
         ),
@@ -46,6 +48,23 @@ extension _Wallet on _HomeState {
             border: Border.all(color: n.echtesGeld ? p.tintLine : p.line)),
         child: Text(n.echtesGeld ? 'MAINNET' : t('payTestnet').replaceFirst('{n}', n.code).toUpperCase(),
             style: mono(size: 9, weight: FontWeight.w600, color: n.echtesGeld ? p.tintInk : p.accLight, spacing: 1)),
+      );
+
+  /// Die Ablage der Wallet liess sich nicht lesen (AppState.walletUnlesbar).
+  /// KEIN "Neue Wallet anlegen": die neue ueberschriebe die alte.
+  Widget _walletUnlesbar(BuildContext ctx) => Column(
+        key: const ValueKey('wallet-unlesbar'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _hinweisKasten(t('n_sicher.walletUnlesbar')),
+          const SizedBox(height: 16),
+          outlineBtn(t('keyStoreRetry'), () async {
+            await st.ladeWallet();
+            if (st.wallet != null) unawaited(st.aktualisiereWallet());
+          }),
+          const SizedBox(height: 8),
+          _walletLoeschenKnopf(ctx),
+        ],
       );
 
   Widget _walletAnlegen(BuildContext ctx) {
@@ -269,7 +288,11 @@ extension _Wallet on _HomeState {
         await _zeigeWalletWoerter(ctx, w.daten.woerter);
       }),
       const SizedBox(height: 8),
-      outlineBtn(t('walletDelete'), () async {
+      _walletLoeschenKnopf(ctx),
+    ]);
+  }
+
+  Widget _walletLoeschenKnopf(BuildContext ctx) => outlineBtn(t('walletDelete'), () async {
         final ja = await showDialog<bool>(
           context: ctx,
           builder: (c) => AlertDialog(
@@ -281,10 +304,14 @@ extension _Wallet on _HomeState {
             ],
           ),
         );
-        if (ja == true) await st.loescheWallet();
-      }),
-    ]);
-  }
+        if (ja != true) return;
+        try {
+          await st.loescheWallet();
+        } on Object {
+          // Der Schluesselspeicher antwortet nicht: dann ist sie noch da.
+          _hinweis(t('n_sicher.walletNichtGeloescht'));
+        }
+      });
 
   Widget _walletSenden(BuildContext ctx, Wallet w, WalletStand s) {
     final ziel = TextEditingController();

@@ -59,6 +59,7 @@ extension _Sperre on _HomeState {
                     },
               padding: const EdgeInsets.all(13),
               weight: FontWeight.w500),
+          if (st.schluesselspeicherAusweg) ..._speicherAusweg(laeuft: laeuft),
         ],
       ),
     );

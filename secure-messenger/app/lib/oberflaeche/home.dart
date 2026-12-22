@@ -102,6 +102,7 @@ part 'home/nahbereich.dart';
 part 'home/hilfe.dart';
 part 'home/tastatur.dart';
 part 'home/navigation.dart';
+part 'home/alte_daten.dart';
 part 'home/blockieren.dart';
 part 'home/einladungslink.dart';
 part 'home/teilen.dart';

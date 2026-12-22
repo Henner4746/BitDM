@@ -42,7 +42,21 @@ extension _Identitaet on _HomeState {
       _probeGeschafft = false;
     });
     try {
-      await st.identitaetAnlegen();
+      try {
+        await st.identitaetAnlegen();
+      } on AlteDatenException {
+        // Hier liegen noch verschluesselte Nachrichten. Bis 2.2.0 loeschte
+        // dieser Knopf sie ohne ein Wort.
+        if (!mounted) return;
+        final wahl = await _frageAlteDaten();
+        if (!mounted) return;
+        if (wahl != _AlteDatenWahl.loeschen) {
+          setState(() => screen = 'onboard');
+          if (wahl == _AlteDatenWahl.woerter) _zurWiederherstellung();
+          return;
+        }
+        await st.identitaetAnlegen(alteDatenVerwerfen: true);
+      }
     } on Object {
       // STEHEN DIE WOERTER SCHON DA, gibt es die Identitaet, und es scheiterte
       // nur etwas danach: dann muss man sie sehen. Sonst zurueck an den
@@ -301,6 +315,12 @@ extension _Identitaet on _HomeState {
                   if (st.abgemeldetHinweis) ...[
                     const SizedBox(height: 12),
                     _hinweisKasten(abgemeldetText(st, t)),
+                  ] else if (st.alteDaten) ...[
+                    const SizedBox(height: 12),
+                    KeyedSubtree(
+                      key: const ValueKey('alte-daten-hinweis'),
+                      child: _hinweisKasten(t('n_sicher.alteDaten')),
+                    ),
                   ],
                   if (wiped) ...[
                     const SizedBox(height: 12),
@@ -374,7 +394,9 @@ extension _Identitaet on _HomeState {
   /// links anschlaegt, statt sich ueber die ganze Breite zu legen.
   Widget _textVerweis(String text, VoidCallback hin, {Key? key}) {
     return Row(key: key, children: [
-      _Bedienbar(
+      // Flexible: bei grosser Schrift bricht ein langer Verweis um, statt
+      // rechts hinauszulaufen.
+      Flexible(child: _Bedienbar(
         imFenster: _imFenster,
         onTap: hin,
         bau: (ueber, fokus) => Semantics(
@@ -397,7 +419,7 @@ extension _Identitaet on _HomeState {
             ),
           ),
         ),
-      ),
+      )),
     ]);
   }
 
