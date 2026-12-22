@@ -144,12 +144,23 @@ Future<void> loescheDatenbank(String pfad) async {
   await fs.flush();
 }
 
-/// Wartet, bis alles bisher Geschriebene wirklich in IndexedDB steht.
+/// Wartet, bis alles bisher Geschriebene wirklich in IndexedDB steht, und macht
+/// das Dateisystem zu. Danach geht hier nichts mehr, die Seite muss neu laden.
 ///
 /// Das Dateisystem schreibt sonst nebenher weg (siehe HALTBARKEIT oben). Bevor
 /// ein Tab an den naechsten abgibt, muss es durch sein: der liest die Datei
 /// sofort (core/browser/tab_waechter.dart).
-Future<void> datenbankFestschreiben() async => _dateisystem?.flush();
+///
+/// close() UND NICHT flush(). Laeuft gerade schon ein Schreibvorgang, kehrt
+/// flush() SOFORT zurueck und wartet auf gar nichts (package:sqlite3 3.5.0,
+/// vfs/indexed_db.dart, _startWorkingIfNeeded) — und beim Empfangen laeuft
+/// fast immer einer. Gemessen am 22.12.2026 mit fuenf Uebergaben waehrend
+/// eintreffender Nachrichten und kuenstlich gebremster IndexedDB: 26 von 45
+/// fehlten danach auch nach dem Neuladen, einige davon mit zwei Haken beim
+/// Absender, und spaetere Nachrichten kamen gar nicht mehr an. close() stellt
+/// sich hinten an und kommt erst zurueck, wenn die ganze Schlange durch ist;
+/// damit fehlte im selben Versuch keine.
+Future<void> datenbankFestschreiben() async => _dateisystem?.close();
 
 /// IM BROWSER UEBERLEBT DIE IDENTITAET OHNE APP-PASSWORT KEINEN NEUSTART —
 /// die Datenbank schon.
