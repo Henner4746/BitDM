@@ -98,13 +98,14 @@ void main() {
       expect(File(a.pfad).existsSync(), isTrue,
           reason: 'die Aufnahme war nach dem Fehler weg');
       expect(st.letzterFehler, 'anhangNetz');
-      final o = st.offeneAufnahmen.single;
+      final o = st.offeneVersande.single;
       expect(o.chatId, an);
+      expect(o.dauer, a.dauer);
       expect(o.einmal, isTrue, reason: 'aus "nur einmal" wurde ein normaler Ton');
 
       kern.wirft = null;
-      await st.sendeSprachnachricht(o.chatId, o.aufnahme, einmal: o.einmal);
-      expect(st.offeneAufnahmen, isEmpty);
+      await st.versende(o);
+      expect(st.offeneVersande, isEmpty);
       expect(st.letzterFehler, isNull, reason: 'die alte Meldung blieb stehen');
       expect(File(a.pfad).existsSync(), isFalse,
           reason: 'die Aufnahme lag unverschluesselt weiter');
@@ -119,7 +120,7 @@ void main() {
       final a = aufnahme();
       await st.sendeSprachnachricht(an, a);
       expect(st.letzterFehler, isNull);
-      expect(st.offeneAufnahmen, hasLength(1));
+      expect(st.offeneVersande, hasLength(1));
       expect(File(a.pfad).existsSync(), isTrue);
     });
 
@@ -127,16 +128,16 @@ void main() {
       kern.wirft = const LagerException('weg');
       final a = aufnahme();
       await st.sendeSprachnachricht(an, a);
-      await st.sendeSprachnachricht(an, a);
-      expect(st.offeneAufnahmen, hasLength(1));
+      await st.versende(st.offeneVersande.single);
+      expect(st.offeneVersande, hasLength(1));
     });
 
     test('VERWERFEN loescht die Datei', () async {
       kern.wirft = const LagerException('weg');
       final a = aufnahme();
       await st.sendeSprachnachricht(an, a);
-      await st.verwirfAufnahme(st.offeneAufnahmen.single);
-      expect(st.offeneAufnahmen, isEmpty);
+      await st.verwirfVersand(st.offeneVersande.single);
+      expect(st.offeneVersande, isEmpty);
       expect(File(a.pfad).existsSync(), isFalse);
       expect(st.letzterFehler, isNull);
     });

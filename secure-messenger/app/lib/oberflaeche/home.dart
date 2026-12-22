@@ -10,6 +10,7 @@ import 'dart:io' show File, Platform, Process;
 import 'package:flutter/foundation.dart'
     show kDebugMode, kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart' hide ConnectionState;
+import 'package:flutter/widgets.dart' as flutter show ConnectionState;
 import 'package:flutter/services.dart';
 import '../app_state.dart';
 import '../core/messenger_core.dart';
@@ -26,6 +27,7 @@ import '../core/lock/geraete_fach.dart';
 import '../core/lock/key_vault.dart';
 import '../core/lock/vault_store.dart';
 import '../core/browser/browser_zugang.dart';
+import '../core/anhang/offener_versand.dart';
 import '../core/sprache.dart';
 import '../core/teilen.dart';
 import '../core/benachrichtigungen.dart';
@@ -96,6 +98,7 @@ part 'home/melden.dart';
 part 'home/wallet.dart';
 part 'home/anhaenge.dart';
 part 'home/anhang_mehr.dart';
+part 'home/sprach_blase.dart';
 part 'home/fotos.dart';
 part 'home/einstellungen.dart';
 part 'home/sicherung_ablauf.dart';
@@ -312,6 +315,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   set chat(String? neu) {
     if (neu == _chat) return;
     _wechsleEntwurf(_chat, neu);
+    if (_aufnahmeSeit != null) unawaited(_haltAufnahmeAn());
     _chat = neu;
   }
 
@@ -402,6 +406,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   /// Seit wann aufgenommen wird, oder null.
   DateTime? _aufnahmeSeit;
+
+  /// In welcher Unterhaltung. DORT gehoert die Aufnahme hin, auch wenn
+  /// inzwischen eine andere offen ist.
+  String? _aufnahmeChat;
 
   /// Ob die laufende Aufnahme als Einmal-Ansicht hinausgeht (Schalter "1×").
   bool _spracheEinmal = false;
@@ -644,9 +652,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:
-        // EINE LAUFENDE AUFNAHME GEHT WEG. Sonst nahm das Mikrofon weiter auf,
-        // waehrend die App laengst verdeckt war.
-        if (_aufnahmeSeit != null) unawaited(_verwirfAufnahme());
+        // EINE LAUFENDE AUFNAHME HAELT AN. Sonst nahm das Mikrofon weiter auf,
+        // waehrend die App laengst verdeckt war. Bis 22.12.2026 wurde sie
+        // dabei still verworfen; jetzt wartet sie als Karte.
+        if (_aufnahmeSeit != null) unawaited(_haltAufnahmeAn());
         st.vordergrund(false);
       case AppLifecycleState.inactive:
         // AM PC (Windows, Linux) heisst `inactive`: das Fenster ist offen,

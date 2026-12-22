@@ -109,7 +109,10 @@ void main() {
         reason: 'erst fragen, dann aufnehmen');
     expect(find.byKey(const ValueKey('mikro-laeuft')), findsOneWidget, reason: 'keine laufende Aufnahme zu sehen');
 
-    await tester.tap(find.byKey(const ValueKey('mikro-laeuft')));
+    // Am linken Rand: "Senden" steht jetzt ganz rechts, und ueber seiner Mitte
+    // liegt der Sprungknopf der Entwicklerfassung (kDebugMode, home.dart).
+    await tester.tapAt(
+        tester.getTopLeft(find.byKey(const ValueKey('mikro-laeuft'))) + const Offset(8, 20));
     // Der Versand wechselt zwischen echter Datei-Ein/Ausgabe (Laenge lesen)
     // und kuenstlicher Testzeit (die Fortschrittsschritte des Entwurfskerns).
     // Beides braucht seine eigenen Runden.
@@ -124,8 +127,9 @@ void main() {
             'Fehler=${st.letzterFehler}, schwebend=${st.schwebendeKennung}, '
             'verlauf=${verlauf.map((m) => m.text).toList()}');
     expect(
-        find.byWidgetPredicate(
-            (w) => w is Text && (w.data ?? '').toUpperCase().contains('PLAY')),
+        find.byWidgetPredicate((w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('sprache-spielen-')),
         findsOneWidget,
         reason: 'kein Abspielknopf');
   });

@@ -125,6 +125,8 @@ extension _Nachricht on _HomeState {
               eintrag(t('copyMsg'), () {
                 Clipboard.setData(ClipboardData(text: m.text));
               }),
+            if (speicherbarerAnhang(cid, m) case final a?)
+              eintrag(t('n_anhang.speichern'), () => unawaited(anhangWeitergeben(a))),
             if (_weiterleitenAnbieten(cid, m))
               eintrag(t('weiterleiten.aktion'),
                   () => unawaited(_weiterleiten(cid, m))),

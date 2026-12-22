@@ -760,6 +760,8 @@ class FakeMessengerCore implements MessengerCore {
   void simuliereAnhang(Message m, AnhangEintrag e) {
     _anhaenge.putIfAbsent(e.chatId, () => {})[e.messageId] = e;
     simuliereNachricht(m);
+    // Wie der echte Kern: erst die Nachricht, dann ihr Anhang.
+    _anhangWechselCtl.add(e);
   }
 
   /// Fuer Tests: [m] kommt an, wie sie ist.

@@ -71,9 +71,11 @@ extension _Fotos on _HomeState {
   /// "Foto aufnehmen": nur in der Android-App ([kameraFotoMoeglich]).
   Future<void> fotoAufnehmen(String cid) async {
     // RESTE EINES FRUEHEREN LAUFS WEG, bevor ein neues Foto entsteht — aber
-    // nur, solange nichts hinausgeht: eine Aufnahme, die gerade gesendet
-    // wird, saehe genauso aus.
-    if (st.schwebendeKennung == null) await raeumeKameraResteAuf();
+    // nur, solange nichts hinausgeht und nichts auf ein "Nochmal senden"
+    // wartet: so eine Aufnahme saehe genauso aus.
+    if (st.schwebendeKennung == null && st.offeneVersande.isEmpty) {
+      await raeumeKameraResteAuf();
+    }
     if (!mounted) return;
     final pfad = await Navigator.of(context).push<String>(MaterialPageRoute(
       builder: (_) => KameraFotoScreen(
@@ -112,11 +114,14 @@ extension _Fotos on _HomeState {
 
   /// Vorschau, dann senden — fuer beide Wege gleich.
   ///
-  /// Am Ende wird JEDES Foto wieder losgelassen: die gesendeten, die in der
-  /// Vorschau weggelassenen und die, zu denen es nach einem Abbruch gar nicht
-  /// mehr kam. Sonst blieben Dateikennungen offen oder Aufnahmen liegen.
+  /// JEDES Foto wird wieder losgelassen: was in der Vorschau weggelassen
+  /// wurde, gleich hier; was hinausgehen soll, mit dem Versand
+  /// ([OffenerVersand.gibFrei]) — nach einem Abbruch also erst, wenn der
+  /// Nutzer den Rest gesendet oder verworfen hat. Sonst blieben Dateikennungen
+  /// offen oder Aufnahmen liegen.
   Future<void> _fotosSenden(String cid, List<_FotoWahl> fotos,
       {List<String> hinweise = const []}) async {
+    var unterwegs = const <_FotoWahl>[];
     try {
       // Die Seite ist weg (etwa gesperrt, waehrend der Waehler offen war):
       // dann gibt es keine Vorschau, und losgelassen wird trotzdem.
@@ -129,20 +134,30 @@ extension _Fotos on _HomeState {
       if (wahl == null || !mounted) return;
       final gehen = [
         for (final f in wahl.fotos)
-          if (AppState.passtInsLager(f.groesse))
-            (datei: f.datei, name: f.name, groesse: f.groesse),
+          if (AppState.passtInsLager(f.groesse)) f,
       ];
       if (gehen.isEmpty) return;
-      _selbstGeschrieben = true;
       // Doch gesperrt (zu lange im Waehler): nach dem Entsperren senden,
       // statt an der geschlossenen Datenbank zu scheitern.
       if (!await st.wartBisOffen()) return;
-      final r = await st.bilderSenden(cid, gehen, unterschrift: wahl.unterschrift);
-      // NICHT VERLIEREN: ging die Unterschrift nicht hinaus (Abbruch, Fehler),
-      // kommt sie in die Schreibzeile derselben Unterhaltung — sofern dort
-      // nicht schon etwas steht.
+      unterwegs = gehen;
+      _zeigeVersand();
+      final r = await st.versende(OffenerVersand(
+        cid,
+        [for (final f in gehen) (datei: f.datei, name: f.name, groesse: f.groesse)],
+        unterschrift: wahl.unterschrift,
+        freigabe: () async {
+          for (final f in gehen) {
+            await f.loslassen();
+          }
+        },
+      ));
+      // NICHT VERLIEREN: ging die Unterschrift nicht hinaus und wartet auch
+      // kein Foto mehr, an dem sie haengt, kommt sie in die Schreibzeile
+      // derselben Unterhaltung — sofern dort nicht schon etwas steht.
       final text = wahl.unterschrift.trim();
-      if (!r.unterschriftGesendet &&
+      if (!r.offen &&
+          !r.unterschriftGesendet &&
           text.isNotEmpty &&
           mounted &&
           chat == cid &&
@@ -151,7 +166,7 @@ extension _Fotos on _HomeState {
       }
     } finally {
       for (final f in fotos) {
-        await f.loslassen();
+        if (!unterwegs.contains(f)) await f.loslassen();
       }
     }
   }

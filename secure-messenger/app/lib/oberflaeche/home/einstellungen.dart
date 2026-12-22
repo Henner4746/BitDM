@@ -136,6 +136,8 @@ extension _Einstellungen on _HomeState {
         toggleRow(t('autoScroll'), t('autoScrollSub'), st.einstellungen.autoScroll,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(
                 autoScroll: !st.einstellungen.autoScroll))),
+        // Im Browser gibt es keine Anhaenge (home/anhaenge.dart).
+        if (!kIsWeb) ...[const SizedBox(height: 3), bilderHolenKarte()],
         const SizedBox(height: 22),
         label6(t('access')),
         ...zugriffsBlock(statusMode: false),

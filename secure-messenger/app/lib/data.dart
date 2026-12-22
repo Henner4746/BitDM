@@ -375,7 +375,7 @@ const Map<String, Map<String, String>> strings = {
     // Entscheidung, nicht wie ein Automatismus.
     'attach': 'Attach file', 'attachSend': 'Sending', 'attachCancel': 'Stop sending', 'attachGet': 'Get file',
     'attachAgain': 'Try again', 'attachOpen': 'Open', 'attachGone': 'No longer stored',
-    'attachGoneWhy': 'Attachments are kept for 14 days, and vanish once fetched.',
+    'attachGoneWhy': 'The server keeps attachments for up to 14 days. This one is gone.',
     'attachHere': 'On this device',
     'attachTooBig': 'That file is too large. BitDM carries up to 5 GB.',
     'attachFull': 'The storage is full right now. Try again later.',
@@ -973,7 +973,7 @@ const Map<String, Map<String, String>> strings = {
     // ---- Anhaenge ----
     'attach': 'Datei anhängen', 'attachSend': 'Wird geschickt', 'attachCancel': 'Senden abbrechen', 'attachGet': 'Datei holen',
     'attachAgain': 'Nochmal versuchen', 'attachOpen': 'Öffnen', 'attachGone': 'Nicht mehr da',
-    'attachGoneWhy': 'Anhänge liegen 14 Tage und verschwinden, sobald sie geholt wurden.',
+    'attachGoneWhy': 'Der Server hebt Anhänge höchstens 14 Tage auf. Dieser ist weg.',
     'attachHere': 'Auf diesem Gerät',
     'attachTooBig': 'Diese Datei ist zu groß. BitDM trägt bis zu 5 GB.',
     'attachFull': 'Der Speicher ist gerade voll. Versuch es später noch einmal.',

@@ -252,11 +252,11 @@ void main() {
           'unbekannt-unbekannt-unbekannt', Aufnahme(aufnahme.path, const Duration(seconds: 3)));
       expect(st.letzterFehler, isNotNull);
       expect(aufnahme.existsSync(), isTrue, reason: 'die Aufnahme ist verloren');
-      expect(st.offeneAufnahmen, hasLength(1));
+      expect(st.offeneVersande, hasLength(1));
 
       await st.sperreWieder();
       await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(st.offeneAufnahmen, isEmpty);
+      expect(st.offeneVersande, isEmpty);
       expect(aufnahme.existsSync(), isFalse,
           reason: 'gesperrt lag die Aufnahme noch im Klartext da');
     });
