@@ -260,6 +260,19 @@ void main() {
       await warte(tester, 2400);
     });
 
+    testWidgets('GETIPPT UND SOFORT ZURUECK: er steht schon in der Liste', (tester) async {
+      await auf(tester);
+      await oeffnePartner(tester);
+      await tester.enterText(schreibfeld, 'Gleich weg');
+      await tester.pump();
+      await tester.tap(find.text('‹').first, warnIfMissed: false);
+      await tester.pump();
+      expect((await kern.getEntwuerfe())[kern.partner]?.text, 'Gleich weg');
+      await warte(tester, 600);
+      expect(find.text('Entwurf: Gleich weg'), findsOneWidget);
+      await warte(tester, 2400);
+    });
+
     testWidgets('BEIM WEGLEGEN DER APP sofort, auch worauf er antwortet', (tester) async {
       await auf(tester);
       kern.verlauf.add(kern.baue('Kommst du?', id: 'frage'));

@@ -11,6 +11,7 @@ import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/net/payload.dart';
 import 'package:bitdm/core/store/chat_repository.dart';
 import 'package:bitdm/core/store/encrypted_database.dart';
+import 'package:bitdm/core/store/gruppen_ablage.dart';
 import 'package:bitdm/core/store/signal_store_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -143,6 +144,17 @@ void main() {
       expect(da(), ['a', 'b', 'c']);
     });
 
+    test('RUECKGAENGIG IN EINER GRUPPE: wer sie bekommt und wer sie hat, bleibt', () {
+      const gid = 'g-NNNNNNNNNNNNNNNNNNNNNN';
+      eigene('b', chat: gid, status: MessageStatus.sent);
+      expect(chats.merkeEmpfaenger(gid, 'b', ['anna', 'bert'], 'ich'), {'anna', 'bert'});
+      final h = chats.nimmHeraus(gid, 'b');
+      expect(chats.empfaengerVon(gid, 'b', 'ich'), isNull);
+      chats.legeZurueck(h);
+      expect(chats.empfaengerVon(gid, 'b', 'ich'), {'anna', 'bert'},
+          reason: 'ohne die Liste kommen die zwei Haken nie mehr');
+    });
+
     test('CHAT LEEREN trifft nur diesen Chat, auch Geplantes, und laesst den Kontakt', () {
       eigene('a', status: MessageStatus.sent);
       eigene('geplant', geplant: in_(30));
@@ -178,6 +190,12 @@ void main() {
       chats.setzeStimme('anna', 'u', 'anna', [1], in_(3));
       expect(chats.beendeUmfrage('anna', 'u', 'ich', in_(1)), isTrue);
       expect(chats.stimmen('anna')['u'] ?? const {}, isEmpty);
+    });
+
+    test('WER SEINE UHR WEIT VORSTELLT, schiebt das Ende nicht hinaus', () {
+      expect(chats.umfrageEnde('anna', 'u', jetzt), jetzt);
+      chats.setzeStimme('anna', 'u', 'anna', [1], in_(600));
+      expect(chats.umfrageEnde('anna', 'u', jetzt), jetzt);
     });
 
     test('DAS FORMAT: alte Fassungen lesen die Umfrage und die Stimme weiter', () {

@@ -1131,7 +1131,9 @@ class RealMessengerCore implements MessengerCore {
     _planeGeplante();
     // Was waehrend der App-Pause abgelaufen ist, verschwindet beim Start —
     // nicht erst, wenn jemand die Unterhaltung oeffnet und es noch sieht.
-    _chats!.loescheAbgelaufene();
+    // SAMT DEN DATEIEN. Bis 22.12.2026 fielen hier nur die Zeilen weg: ein Foto,
+    // dessen Zeit ablief, waehrend die App zu war, blieb fuer immer im Speicher.
+    final abgelaufen = _chats!.loescheAbgelaufene().dateien;
     // EIN DOWNLOAD, DER BEIM LETZTEN MAL MITTENDRIN ABBRACH (App weggewischt,
     // gesperrt, abgestuerzt), steht sonst fuer immer auf "laedt": die
     // Oberflaeche zeichnet dann einen Fortschritt statt des Holen-Knopfs, und
@@ -1140,6 +1142,8 @@ class RealMessengerCore implements MessengerCore {
     // Methode gab es seit Juli, nur rief sie niemand auf (Pruefung vom
     // 14.10.2026, B2).
     _chats!.raeumeHaengendeAnhaengeAuf();
+    // Und was "Rueckgaengig" beim letzten Mal noch aufhielt, als die App zuging.
+    unawaited(_loescheVorgemerkte([...abgelaufen, ..._chats!.nochZuLoeschen()]));
 
     await _fuelleVorratAuf();
 
@@ -4969,15 +4973,16 @@ class RealMessengerCore implements MessengerCore {
   @override
   Future<void> beendeUmfrage(String contactId, String umfrageId) async {
     _fordereChat(contactId);
-    final jetzt = DateTime.now().toUtc();
+    final um =
+        _chats!.umfrageEnde(contactId, umfrageId, DateTime.now().toUtc());
     final meine =
         _chats!.stimmen(contactId)[umfrageId]?[myId] ?? const <int>[];
-    if (!_chats!.beendeUmfrage(contactId, umfrageId, myId, jetzt)) {
+    if (!_chats!.beendeUmfrage(contactId, umfrageId, myId, um)) {
       throw const BearbeitungNichtMoeglichException('keine offene eigene Umfrage');
     }
     _verlaufWechsel.add(contactId);
     unawaited(_sendeSteuerung(contactId,
-        Payload.stimme(_neueId(), umfrageId, meine, jetzt, ende: true)));
+        Payload.stimme(_neueId(), umfrageId, meine, um, ende: true)));
   }
 
   @override
@@ -5104,7 +5109,8 @@ class RealMessengerCore implements MessengerCore {
 
   /// Das zuletzt Geloeschte, solange "Rueckgaengig" noch geht. AUS DER ABLAGE
   /// IST ES DA SCHON HERAUS: stirbt die App jetzt, ist es geloescht, nicht
-  /// wieder da. Nur die Dateien warten so lange.
+  /// wieder da. Nur die Dateien warten so lange; bleiben sie dabei liegen,
+  /// raeumt der naechste Start sie weg ([ChatRepository.nochZuLoeschen]).
   Herausgenommen? _geloeschte;
   Timer? _geloeschteTakt;
 
@@ -5113,7 +5119,16 @@ class RealMessengerCore implements MessengerCore {
     _geloeschteTakt = null;
     final weg = _geloeschte;
     _geloeschte = null;
-    if (weg != null) unawaited(_loescheDateien(weg.dateien));
+    if (weg != null) unawaited(_loescheVorgemerkte(weg.dateien));
+  }
+
+  Future<void> _loescheVorgemerkte(List<String> dateien) async {
+    if (dateien.isEmpty) return;
+    final chats = _chats;
+    await _loescheDateien(dateien);
+    // Inzwischen gesperrt? Dann bleibt der Vermerk; der naechste Start findet
+    // nichts mehr und streicht ihn.
+    if (chats != null && identical(chats, _chats)) chats.sindGeloescht(dateien);
   }
 
   @override

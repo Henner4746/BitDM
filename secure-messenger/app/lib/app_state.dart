@@ -2432,10 +2432,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Merkt sich, was in [chatId] angefangen ist; null oder leer heisst nichts.
   /// Geschrieben wird nur eine Aenderung.
   void merkeEntwurf(String chatId, Entwurf? e) {
+    // Hinter der Sperre bleibt kein Klartext liegen ([entwuerfe]).
+    if (gesperrt) return;
     final neu = e == null || (e.text.trim().isEmpty && e.antwortAuf == null) ? null : e;
     if (entwuerfe[chatId] == neu) return;
     neu == null ? entwuerfe.remove(chatId) : entwuerfe[chatId] = neu;
-    if (gesperrt || !hatIdentitaet) return;
+    if (!hatIdentitaet) return;
     // Ein Entwurf ist kein Grund fuer eine Fehlermeldung: der Text steht ja
     // noch im Feld.
     unawaited(core.speichereEntwurf(chatId, neu).catchError((Object e) => _merkeTechnisch(e)));
@@ -5423,7 +5425,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (rest < Duration.zero) rest = Duration.zero;
     rest += const Duration(seconds: 1);
     final um = jetzt.add(rest);
-    if (_verfallTakt != null && !um.isBefore(_verfallUm)) return;
+    // UEBERFAELLIG heisst: der Rechner hat geschlafen, und der Zeitgeber
+    // schlief mit. Er klingelte sonst erst nach der ganzen alten Wartezeit.
+    final verschlafen = _verfallUm.isBefore(jetzt.subtract(const Duration(seconds: 2)));
+    if (_verfallTakt != null && !um.isBefore(_verfallUm) && !verschlafen) return;
     _verfallTakt?.cancel();
     _verfallUm = um;
     _verfallTakt = Timer(rest, () {

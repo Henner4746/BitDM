@@ -40,6 +40,9 @@ extension _Navigation on _HomeState {
     final von = reiter.indexOf(screen);
     final nach = reiter.indexOf(s);
     if (von >= 0 && nach >= 0 && von != nach) _richtung = nach > von ? 1 : -1;
+    // JETZT, nicht erst nach der Tipp-Pause: die Liste, die gleich erscheint,
+    // zeigt den Entwurf an.
+    if (screen == 'chat' && s != 'chat') _sichereEntwurf();
     setState(() { screen = s; sheet = false; panic = false; });
     // JEDES MAL neu fragen, nicht einmal beim Start. Bluetooth laesst sich
     // ausserhalb der App umschalten; eine gemerkte Antwort waere spaetestens

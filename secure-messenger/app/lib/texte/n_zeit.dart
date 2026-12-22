@@ -12,6 +12,7 @@ const Map<String, Map<String, String>> texteNZeit = {
     'n_zeit.minuten': '{n} min',
     'n_zeit.gleich': '<1 min',
     'n_zeit.gleichAnsage': 'less than a minute',
+    'n_zeit.tageAnsage': '{n} days',
     'n_zeit.restAnsage': 'Disappears in {t}',
     'n_zeit.wartetAnsage': 'Disappears {t} after sending',
     // Unterzeile der Notizen.
@@ -64,6 +65,7 @@ const Map<String, Map<String, String>> texteNZeit = {
     'n_zeit.minuten': '{n} Min.',
     'n_zeit.gleich': '<1 Min.',
     'n_zeit.gleichAnsage': 'weniger als einer Minute',
+    'n_zeit.tageAnsage': '{n} Tagen',
     'n_zeit.restAnsage': 'Verschwindet in {t}',
     'n_zeit.wartetAnsage': 'Verschwindet {t} nach dem Senden',
     'n_zeit.notizKopf': 'Nur für dich',

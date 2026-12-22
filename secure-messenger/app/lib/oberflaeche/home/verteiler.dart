@@ -107,6 +107,9 @@ extension _Verteilerlisten on _HomeState {
                 child: TextField(
                   key: const ValueKey('verteiler-text'),
                   controller: text,
+                  // Was waehrend des Sendens dazukaeme, ginge an niemanden —
+                  // oder danach nur an die, bei denen es scheiterte.
+                  readOnly: laeuft,
                   minLines: 1, maxLines: 5,
                   enableIMEPersonalizedLearning: false,
                   style: mono(size: 13.5, color: p.ink),

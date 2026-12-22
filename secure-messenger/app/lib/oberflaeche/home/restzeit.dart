@@ -69,9 +69,15 @@ class _RestzeituhrState extends State<Restzeituhr> {
     }
     final t = widget.text;
     final kurz = t('n_zeit.$art').replaceFirst('{n}', '$n');
+    final gesprochen = switch (art) {
+      'gleich' => t('n_zeit.gleichAnsage'),
+      // "in 3 Tagen", aber "3 Tage nach dem Senden".
+      'tage' when !wartet => t('n_zeit.tageAnsage').replaceFirst('{n}', '$n'),
+      _ => kurz,
+    };
     return Semantics(
       label: t(wartet ? 'n_zeit.wartetAnsage' : 'n_zeit.restAnsage')
-          .replaceFirst('{t}', art == 'gleich' ? t('n_zeit.gleichAnsage') : kurz),
+          .replaceFirst('{t}', gesprochen),
       excludeSemantics: true,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         CustomPaint(

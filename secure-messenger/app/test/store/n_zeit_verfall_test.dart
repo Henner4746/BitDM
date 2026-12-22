@@ -176,4 +176,30 @@ void main() {
     chats.setzeStatus('anna', 'ich', 'funkloch', MessageStatus.sent);
     expect(da(), ['danach', 'geplant', 'funkloch', 'spaeter']);
   });
+
+  test('IST EINE GEPLANTE WIEDER WEG, zaehlt die naechste empfangene trotzdem als ungelesen', () {
+    chats.speichereEigene(
+        eigene('geplant', geplant: DateTime.now().toUtc().add(stunde)),
+        lebensdauer: stunde);
+    empfangen('davor');
+    chats.setzeStatus('anna', 'ich', 'geplant', MessageStatus.sent);
+    chats.merkeGelesen('anna');
+    lasseVerfallen('geplant');
+    expect(chats.loescheAbgelaufene().nachrichten, 1);
+
+    empfangen('neu');
+    expect(chats.ungelesenJeChat(), {'anna': 1},
+        reason: 'sie bekam die Nummer der verschwundenen, und die gilt als gelesen');
+  });
+
+  test('RUECKGAENGIG verliert eine Geplante nicht, wenn inzwischen etwas ankam', () {
+    chats.speichereEigene(
+        eigene('geplant', geplant: DateTime.now().toUtc().add(stunde)));
+    empfangen('davor');
+    chats.setzeStatus('anna', 'ich', 'geplant', MessageStatus.sent);
+    final h = chats.nimmHeraus('anna', 'geplant');
+    empfangen('neu');
+    chats.legeZurueck(h);
+    expect(da(), ['davor', 'geplant', 'neu']);
+  });
 }

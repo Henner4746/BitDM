@@ -24,8 +24,11 @@ extension _EingabeDialog on _HomeState {
     required List<Widget> Function(StateSetter neu) inhalt,
     required String tun,
     required FutureOr<void> Function(BuildContext ctx, StateSetter neu) beiTun,
-  }) =>
-      showDialog<void>(
+  }) {
+    // Das Fenster bleibt offen, bis es ging. Ein zweiter Tipp in dieser Zeit
+    // schickte sonst eine zweite Umfrage.
+    var laeuft = false;
+    return showDialog<void>(
         context: context,
         builder: (ctx) => StatefulBuilder(builder: (ctx, neu) {
           final mq = MediaQuery.of(ctx);
@@ -61,7 +64,16 @@ extension _EingabeDialog on _HomeState {
                       TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
                       TextButton(
                           key: const ValueKey('eingabe-tun'),
-                          onPressed: () => beiTun(ctx, neu),
+                          onPressed: laeuft
+                              ? null
+                              : () async {
+                                  neu(() => laeuft = true);
+                                  try {
+                                    await beiTun(ctx, neu);
+                                  } finally {
+                                    if (ctx.mounted) neu(() => laeuft = false);
+                                  }
+                                },
                           child: Text(tun)),
                     ]),
                   ),
@@ -71,6 +83,7 @@ extension _EingabeDialog on _HomeState {
           );
         }),
       );
+  }
 
   Future<bool> _sollVerwerfen(BuildContext ctx) async =>
       await showDialog<bool>(
