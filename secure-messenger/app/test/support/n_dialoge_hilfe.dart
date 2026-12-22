@@ -105,5 +105,4 @@ Future<void> oeffneDemoChat(WidgetTester tester, [String teil = demoEins]) async
 }
 
 /// Die Schreibzeile der offenen Unterhaltung.
-final Finder schreibzeile = find.byWidgetPredicate((w) =>
-    w is TextField && w.textInputAction == TextInputAction.send);
+final Finder schreibzeile = find.byKey(const ValueKey('schreibfeld'));

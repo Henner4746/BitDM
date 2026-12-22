@@ -12,11 +12,8 @@
 // Die Woerter sind die des Entwurfskerns ("abandon … about"); kein Geheimnis.
 
 import 'package:bitdm/app_state.dart';
-import 'package:bitdm/core/crypto/address.dart';
 import 'package:bitdm/core/crypto/bip39.dart';
-import 'package:bitdm/core/einladung.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
-import 'package:bitdm/core/id_finden.dart';
 import 'package:bitdm/core/messenger_core.dart' show AppPreferences;
 import 'package:bitdm/core/qr_bild.dart';
 import 'package:bitdm/data.dart' show textFuer;
@@ -464,25 +461,13 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
 
-    testWidgets('MEINE ID: der Code zeigt die ID, auf Wunsch den Link, und '
-        'nach dem Verlassen wieder die ID', (tester) async {
+    testWidgets('MEINE ID: der Code zeigt die nackte ID', (tester) async {
       groesse(tester, const Size(411, 1200));
       await inDieApp(tester);
       await tippe(tester, reiterText('en', 'navId'));
-      String inhalt() => tester.widget<QrBild>(find.byType(QrBild)).inhalt;
-      expect(inhalt(), st.meineAdresse,
+      expect(tester.widget<QrBild>(find.byType(QrBild)).inhalt, st.meineAdresse,
           reason: 'die Scanner bis 2.2.0 nehmen nur die nackte ID an');
-      await tippe(tester, find.text(txt('en', 'n_einstieg.qrKamera')));
-      expect(inhalt(), einladungsLink(st.meineAdresse));
-      expect(find.text(txt('en', 'n_einstieg.qrKameraText')), findsOneWidget);
-      // Beide liest der Scanner ab jetzt.
-      for (final gelesen in [st.meineAdresse, inhalt()]) {
-        final ich = BitdmAddress.normalize(st.meineAdresse);
-        expect(findeId(gelesen, gueltig: (id) => id == ich), ich);
-      }
-      await tippe(tester, reiterText('en', 'navSet'));
-      await tippe(tester, reiterText('en', 'navId'));
-      expect(inhalt(), st.meineAdresse);
+      expect(find.text(txt('en', 'n_einladen.nurFuerNutzer')), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
     });
 
@@ -494,7 +479,6 @@ void main() {
           groesse(tester, const Size(360, 640), schrift: schrift);
           await inDieApp(tester, s);
           await tippe(tester, reiterText(s, 'navId'));
-          await tippe(tester, find.text(txt(s, 'n_einstieg.qrKamera')));
           expect(tester.takeException(), isNull);
           await tester.pump(const Duration(seconds: 2));
         });

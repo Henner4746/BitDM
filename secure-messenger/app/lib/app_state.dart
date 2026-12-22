@@ -4163,7 +4163,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       return false;
     } catch (e) {
       _merkeTechnisch(e);
-      letzterFehler = 'nichtGespeichert';
+      letzterFehler = 'nichtGesendet';
       notifyListeners();
       return false;
     }

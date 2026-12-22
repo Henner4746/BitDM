@@ -159,8 +159,7 @@ extension _Unterhaltung on _HomeState {
     if (ging) {
       _entwurfAngenommen(cid, roh);
       // Eine Meldung von vorhin gilt nicht mehr, wenn es jetzt ging.
-      if (const {'zuLang', 'nichtGesendet', 'nichtGespeichert'}
-          .contains(st.letzterFehler)) {
+      if (const {'zuLang', 'nichtGesendet'}.contains(st.letzterFehler)) {
         st.vergissFehler();
       }
     }
@@ -756,10 +755,7 @@ extension _Unterhaltung on _HomeState {
                       setState(() {});
                     }
                   }
-                  if (const {'nichtGesendet', 'nichtGespeichert'}
-                      .contains(st.letzterFehler)) {
-                    st.vergissFehler();
-                  }
+                  if (st.letzterFehler == 'nichtGesendet') st.vergissFehler();
                   // Ein Befehl ist kein Tippen fuer die Gegenseite: wer
                   // "/timer" schreibt, schreibt niemandem.
                   st.eingabeGeaendert(cid, text.startsWith('/') ? '' : text);
@@ -930,7 +926,6 @@ extension _Unterhaltung on _HomeState {
     final f = st.letzterFehler;
     if (f == null) return null;
     if (f == 'zuLang') return t('tooLong');
-    if (f == 'nichtGespeichert') return t('n_pcstart.nichtGesendet');
     if (f == 'nichtMehrMoeglich') return t('notPossible');
     if (f == 'geplantVorbei') return t('schedulePast');
     if (f == 'mikrofonNein') return t('micDenied');

@@ -9,7 +9,7 @@ import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/main.dart';
-import 'package:bitdm/texte/n_pcstart.dart';
+import 'package:bitdm/texte/n_verlauf.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -127,7 +127,7 @@ void main() {
 
   int anzahl() => st.verlaeufe.values.first.length;
 
-  final hinweis = texteNPcstart['en']!['n_pcstart.nichtGesendet']!;
+  final hinweis = texteNVerlauf['en']!['n_verlauf.nichtGesendet']!;
 
   testWidgets('DER TEXT KOMMT ZURUECK UND ES STEHT DA, WARUM', (tester) async {
     await inDieUnterhaltung(tester);
@@ -165,9 +165,9 @@ void main() {
     await st.boot();
     if (!st.hatIdentitaet) await st.identitaetAnlegen();
     kern.fehler = StateError('voll');
-    final id = st.verlaeufe.keys.first;
+    final id = st.aktiveKontakte.first.id;
     expect(await st.senden(id, 'hallo'), isFalse);
-    expect(st.letzterFehler, 'nichtGespeichert');
+    expect(st.letzterFehler, 'nichtGesendet');
     kern.fehler = null;
     expect(await st.senden(id, 'hallo'), isTrue);
   });

@@ -51,7 +51,10 @@ void main() {
       senderId: von ?? ich,
       text: text,
       isMine: (von ?? ich) == ich,
-      timestamp: geplant ?? am ?? DateTime.now().toUtc(),
+      // Jede einen Augenblick spaeter: die Datenbank zaehlt in Millisekunden.
+      timestamp: geplant ??
+          am ??
+          DateTime.now().toUtc().add(Duration(milliseconds: 5 * zaehler - 1000)),
       geplantFuer: geplant,
     ));
   }

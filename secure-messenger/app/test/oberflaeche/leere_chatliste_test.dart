@@ -5,6 +5,7 @@ import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/home/einladen_blatt.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -123,8 +124,8 @@ void main() {
     await warte(tester);
     await tester.ensureVisible(textEgalWie('Invite a friend'));
     await tester.pump(const Duration(milliseconds: 300));
-    // Der Teilen-Dialog geht gleich auf. Vorher landete man auf "Meine ID"
-    // und musste denselben Knopf dort noch einmal suchen.
+    // Das Blatt mit QR-Code und Link geht gleich auf. Vorher landete man auf
+    // "Meine ID" und musste denselben Knopf dort noch einmal suchen.
     final geteilt = <String>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), (c) async {
@@ -133,8 +134,15 @@ void main() {
     });
     await tester.tap(textEgalWie('Invite a friend'));
     await warte(tester);
+    expect(find.byType(EinladenBlatt), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('einladen-teilen')));
+    await warte(tester);
+    await tester.tap(find.byKey(const ValueKey('einladen-teilen')));
+    await warte(tester);
     expect(geteilt, hasLength(1));
     expect(geteilt.single, contains('https://bitdm.net/add#'));
+    Navigator.of(tester.element(find.byType(EinladenBlatt))).pop();
+    await warte(tester);
     expect(find.byKey(const ValueKey('erste-schritte')), findsOneWidget);
   });
 

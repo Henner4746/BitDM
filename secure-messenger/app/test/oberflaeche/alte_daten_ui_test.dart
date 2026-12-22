@@ -215,7 +215,7 @@ void main() {
       expect(st.bereit, isTrue);
       // Wie nach jedem Wiederherstellen: erst die Frage nach dem Schutz.
       expect(st.hatIdentitaet, isTrue);
-      expect(find.text(textFuer('en', 'secureTitle')), findsOneWidget);
+      expect(find.text(textFuer('en', 'secureTitle').toUpperCase()), findsOneWidget);
     });
 
     testWidgets('ohne Woerter: erst nach der Rueckfrage wird geloescht', (tester) async {

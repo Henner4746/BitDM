@@ -327,7 +327,7 @@ extension _Tastatur on _HomeState {
       if (!frei) return;
       // Wo genau ein Bildschirm nur ein Feld hat, gehoert der Fokus dorthin —
       // sonst muesste man erst mit der Maus hineinklicken, um zu tippen.
-      switch (bild) {
+      switch (st.gesperrt ? bild : screen) {
         case 'restore' || '#woerter':
           _phraseFokus.requestFocus();
         case '#sperre' when _sperreNurPasswort:

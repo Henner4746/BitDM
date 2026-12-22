@@ -10,6 +10,7 @@ import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/verbindungstest.dart';
 import 'package:bitdm/main.dart';
+import 'package:bitdm/texte/n_dialoge.dart';
 import 'package:bitdm/texte/n_pcstart.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -124,7 +125,7 @@ void main() {
       await warte(tester);
       expect(find.text('Identity on this device'), findsOneWidget);
       expect(find.text('Nearby over Bluetooth'), zeile);
-      expect(find.text(texteNPcstart['en']!['n_pcstart.funkAus']!), zeile);
+      expect(find.text(texteNDialoge['en']!['n_dialoge.funkAus']!), zeile);
       expect(find.text('der Schalter steht auf aus'), findsNothing);
     });
   }

@@ -81,7 +81,11 @@ void main() {
     await rechtsklick(tester, nachricht);
     expect(mausMenue, findsOneWidget);
     final r = tester.getRect(mausMenue);
-    expect(r.topLeft, offsetMoreOrLessEquals(klick, epsilon: 1));
+    // Die neueste Nachricht steht ganz unten: dort geht das Menue nach oben auf,
+    // aber an der Maus und ganz im Fenster.
+    expect(r.left, closeTo(klick.dx, 1));
+    expect(r.top, lessThanOrEqualTo(klick.dy + 1));
+    expect(r.bottom, inInclusiveRange(klick.dy - 1, 800));
     expect(r.width, lessThan(400));
     // Dieselben Eintraege wie im Blatt, und sie tun dasselbe.
     expect(find.text('Copy'), findsOneWidget);
