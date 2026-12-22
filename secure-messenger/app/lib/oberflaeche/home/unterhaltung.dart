@@ -364,6 +364,7 @@ extension _Unterhaltung on _HomeState {
   /// Gruppe, aus der man ausgetreten ist.
   bool _fristWaehlbar(String cid) =>
       !st.istNotizen(cid) &&
+      !st.istBlockiert(cid) &&
       !(Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false));
 
   /// Was fuer diesen Chat eingestellt ist — 'std' folgt den Einstellungen.
@@ -670,6 +671,8 @@ extension _Unterhaltung on _HomeState {
                 style: mono(size: 12, color: p.dim)),
           ),
         )
+      else if (st.istBlockiert(cid))
+        blockiertZeile(cid)
       else
       Container(
         // MIT SCHLUESSEL. Verschwand der Fehlerkasten darueber, hielt Flutter

@@ -434,8 +434,8 @@ extension _Gruppen on _HomeState {
   /// langen Druck, aber dort, wo man ohnehin nach der Gruppe sieht. Den
   /// langen Druck findet ein Erstnutzer nicht.
   ///
-  /// Anheften und Stumm gelten nur auf diesem Geraet (MessengerCore
-  /// .setzeOrdnung). Die Frist reist mit jeder eigenen Nachricht mit, darum
+  /// Stumm gilt nur auf diesem Geraet, Anheften auf allen eigenen
+  /// (MessengerCore.setzeOrdnung). Die Frist reist mit jeder eigenen Nachricht mit, darum
   /// nur in einer Gruppe, in der man noch schreiben kann.
   List<Widget> _gruppenEinstellungen(Gruppe g) => [
         const SizedBox(height: 8),

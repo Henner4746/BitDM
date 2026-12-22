@@ -418,16 +418,17 @@ abstract class MessengerCore {
   /// Gruppe hat keine. Geaendert wird mit [gruppenGeaendert] gemeldet.
   Future<List<GruppenHinweis>> getGruppenHinweise(String gruppeId);
 
-  /// Anheften, archivieren, stummschalten — nur auf diesem Geraet.
+  /// Anheften und archivieren (auch auf den eigenen anderen Geraeten),
+  /// stummschalten (nur auf diesem).
   Future<void> setzeOrdnung(String contactId,
       {bool? angeheftet, bool? archiviert, bool? stumm});
 
-  /// Gibt einem Kontakt einen Namen, den nur dieses Geraet kennt — oder
+  /// Gibt einem Kontakt einen Namen, den nur man selbst sieht — oder
   /// nimmt ihn weg ([name] null oder leer). Geglaettet wird mit
   /// `Spitzname.bereinigt`.
   ///
-  /// NUR AUF DIESEM GERAET: nichts davon geht hinaus, weder an die
-  /// Gegenstelle noch an den Relay noch an die eigenen anderen Geraete.
+  /// NICHT AN DIE GEGENSTELLE und nicht im Klartext an den Relay. Die eigenen
+  /// anderen Geraete bekommen ihn verschluesselt (eigene_geraete.dart).
   /// Wirft [UnknownContactException] fuer eine Adresse, die kein Kontakt ist
   /// (auch fuer eine Gruppe).
   Future<void> setzeSpitzname(String contactId, String? name);

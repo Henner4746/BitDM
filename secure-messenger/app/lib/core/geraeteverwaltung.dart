@@ -56,6 +56,7 @@ extension Geraeteverwaltung on RealMessengerCore {
     final schluessel = _infoSchluessel;
     if (liste == null) return const [];
     final gs = _eigenerSchluesselOderNull();
+    final namen = _geraetenamen();
     final alle = [
       for (final e in liste.geraete)
         () {
@@ -67,6 +68,7 @@ extension Geraeteverwaltung on RealMessengerCore {
             istDieses: e.id == geraetId && gs != null && _gleicheBytes(e.schluessel, gs),
             name: info?.name,
             seit: info?.seit,
+            eigenerName: namen[base64.encode(e.schluessel)],
           );
         }(),
     ];
@@ -86,6 +88,9 @@ extension Geraeteverwaltung on RealMessengerCore {
 
   /// Die Kennung des Geraets, das zuletzt ueber einen Code hinzukam.
   int? get zuletztHinzugefuegt => _zuletztHinzugefuegt;
+
+  /// Bis wann der gezeigte Code gilt — null, wenn keiner gezeigt wird.
+  DateTime? get beitrittscodeBis => beitrittscode == null ? null : _hinzufuegeBis;
 
   /// Wann und von welchem Geraet dieses abgemeldet wurde — nur im laufenden
   /// Prozess (die Woerter, und mit ihnen die Datenbank, sind danach weg).
@@ -147,6 +152,7 @@ extension Geraeteverwaltung on RealMessengerCore {
     _hinzufuegeCode = Beitrittscode.neu();
     _hinzufuegeBis = DateTime.now().add(_beitrittsFrist);
     _zuletztHinzugefuegt = null;
+    _beginneCodeWache();
     _hinzufuegeTakt =
         Timer.periodic(_beitrittsTakt, (_) => unawaited(_pruefeBeitritte()));
     unawaited(_pruefeBeitritte());
@@ -174,6 +180,7 @@ extension Geraeteverwaltung on RealMessengerCore {
     if (code == null) throw const FormatException('kein Beitrittscode');
     final store = _store;
     if (store == null) throw const NotInitializedException();
+    await _abgleich.vorstellung;
     final relay = _httpRelay();
     final liste = _nimmListe(myId, await relay.holeGeraeteliste(myId));
     if (liste == null) throw const RelayException('keine Geraeteliste');
@@ -212,6 +219,7 @@ extension Geraeteverwaltung on RealMessengerCore {
   Future<void> setzeZurueck() async {
     final store = _store;
     if (store == null) throw const NotInitializedException();
+    await _abgleich.vorstellung;
     final relay = _httpRelay();
     brichBeitrittAb();
     for (var versuch = 0; versuch < 2; versuch++) {
@@ -302,6 +310,7 @@ extension Geraeteverwaltung on RealMessengerCore {
     }
     if (_geraeteStand != ListenStand.wartetAufBestaetigung) {
       _setzeListenStand(ListenStand.beitrittNoetig);
+      _abgleich.vorstellung = _stelleDichVor(liste);
     }
     // KEIN WIEDERVERBINDEN IN SCHLEIFE: wer nicht in der Liste steht, kommt
     // auch beim naechsten Versuch nicht durch. Dieselbe Sperre wie beim
@@ -421,7 +430,8 @@ extension Geraeteverwaltung on RealMessengerCore {
       raw.execute('DELETE FROM sessions');
       raw.execute("DELETE FROM meta WHERE key IN ('geraeteschluessel', "
           "'device_id', 'geraeteliste_mitglied', 'relay_prekey_count', "
-          "'relay_angemeldet_bei', 'prekey_gemeldet_bis', 'kyber_gemeldet_bis')");
+          "'relay_angemeldet_bei', 'prekey_gemeldet_bis', 'kyber_gemeldet_bis', "
+          "'abgleich')");
       raw.execute(
           'INSERT INTO meta (key, value) VALUES (?,?) '
           'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
@@ -464,6 +474,9 @@ extension Geraeteverwaltung on RealMessengerCore {
       final liste = _nimmListe(myId, await _httpRelay().holeGeraeteliste(myId));
       final gs = _eigenerSchluesselOderNull();
       if (liste != null && gs != null && liste.enthaelt(geraetId, gs)) {
+        // KONTAKTE UND GRUPPEN holt es sich gleich von den anderen Geraeten
+        // (eigene_geraete.dart, _bitteUmAbgleich).
+        _setzeMeta('abgleich', 'voll:0');
         _wirdMitglied(liste);
         _abgewiesen = false;
         unawaited(connect());
@@ -476,7 +489,8 @@ extension Geraeteverwaltung on RealMessengerCore {
   /// Auf dem bestaetigenden Geraet: passt eine Anfrage zum gezeigten Code?
   Future<void> _pruefeBeitritte() async {
     final code = _hinzufuegeCode;
-    if (code == null || _pruefeLaeuft) return;
+    if (code == null) return _pruefeFremdeAnfrage();
+    if (_pruefeLaeuft) return;
     if (DateTime.now().isAfter(_hinzufuegeBis!)) return beendeHinzufuegen();
     final relay = _relay;
     if (relay == null || _store == null) return;
@@ -484,6 +498,7 @@ extension Geraeteverwaltung on RealMessengerCore {
     try {
       final liste = _eigeneListeOderNull();
       if (liste == null) return;
+      final fremde = <Beitrittsanfrage>[];
       for (final roh in await relay.holeBeitritte(myId)) {
         final Beitrittsanfrage a;
         try {
@@ -493,7 +508,10 @@ extension Geraeteverwaltung on RealMessengerCore {
         }
         // NUR DIE ANFRAGE MIT DEM RICHTIGEN NACHWEIS. Jede andere kann jeder
         // mit den Woertern gestellt haben.
-        if (!a.passtZu(code)) continue;
+        if (!a.passtZu(code)) {
+          fremde.add(a);
+          continue;
+        }
         if (liste.kennungen.contains(a.deviceId)) continue;
         await _veroeffentliche((alt) => [...alt.geraete, a.eintrag]);
         _zuletztHinzugefuegt = a.deviceId;
@@ -501,6 +519,9 @@ extension Geraeteverwaltung on RealMessengerCore {
         unawaited(_frischeEigeneGeraeteAuf());
         return;
       }
+      // ABER DER BESITZER ERFAEHRT, dass ein falscher Code ankam — sonst
+      // starrt er auf "Warte …", und am neuen Geraet dreht sich der Kreisel.
+      _merkeFalscheCodes(fremde);
     } catch (_) {
       // Naechster Takt.
     } finally {

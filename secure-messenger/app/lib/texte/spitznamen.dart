@@ -3,10 +3,10 @@
 // Jeder neue Schluessel beginnt mit "spitznamen." und steht in 'en' UND 'de'.
 // Abgerufen wird er wie jeder andere Text mit t('spitznamen.…') bzw. textFuer().
 //
-// EHRLICH BLEIBEN: der Name steht auf diesem Geraet, in einer Sicherung, die
-// der Mensch selbst anlegt, und in einem Chat-Export, den er selbst macht
-// (dort im Klartext, auch im Dateinamen) — sonst nirgends. "Nie gesendet"
-// stimmt, weil es keine Nutzlast gibt, die ihn traegt (core/spitzname.dart).
+// EHRLICH BLEIBEN: der Name steht auf den eigenen Geraeten (zwischen ihnen
+// Ende-zu-Ende verschluesselt, core/eigene_geraete.dart), in einer Sicherung,
+// die der Mensch selbst anlegt, und in einem Chat-Export, den er selbst macht
+// (dort im Klartext, auch im Dateinamen) — sonst nirgends.
 const Map<String, Map<String, String>> texteSpitznamen = {
   'en': <String, String>{
     // Ersetzt 'noNames' unter der Chatliste.
@@ -15,9 +15,9 @@ const Map<String, Map<String, String>> texteSpitznamen = {
             'that only you see: open the chat and tap the contact at the top.',
     'spitznamen.titel': 'Name for you',
     'spitznamen.hinweis':
-        'Only on this device. It is never sent, not even to your other '
-            'devices. Only a backup or a chat export you make yourself '
-            'includes it.',
+        'Only you see it, on this device and on your other devices. The '
+            'other person never learns it. A backup or a chat export you make '
+            'yourself includes it.',
     'spitznamen.keiner': 'No name yet',
     'spitznamen.geben': 'Add name',
     'spitznamen.aendern': 'Change name',
@@ -31,9 +31,9 @@ const Map<String, Map<String, String>> texteSpitznamen = {
             'Kontakt.',
     'spitznamen.titel': 'Name für dich',
     'spitznamen.hinweis':
-        'Nur auf diesem Gerät. Er wird nie gesendet, auch nicht an deine '
-            'anderen Geräte. Nur eine Sicherung oder ein Chat-Export, den du '
-            'selbst machst, nimmt ihn mit.',
+        'Nur du siehst ihn, auf diesem und auf deinen anderen Geräten. Die '
+            'andere Person erfährt ihn nie. Eine Sicherung oder ein '
+            'Chat-Export, den du selbst machst, nimmt ihn mit.',
     'spitznamen.keiner': 'Noch kein Name',
     'spitznamen.geben': 'Name geben',
     'spitznamen.aendern': 'Name ändern',

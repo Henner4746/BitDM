@@ -1,17 +1,17 @@
 // spitzname.dart — ein Name fuer einen Kontakt, den nur man selbst sieht.
 //
-// WAS ER IST: ein Wort fuer DIESES Geraet. Er steht in der Spalte
+// WAS ER IST: ein Wort fuer die EIGENEN Geraete. Er steht in der Spalte
 // `contacts.display_name` der verschluesselten Datenbank (seit Stufe 1 da,
 // bis Dezember 2026 nie beschrieben) und damit unter demselben Schluessel wie
 // Nachrichten und Sitzungen.
 //
-// WAS ER NICHT IST: etwas, das irgendwer sonst erfaehrt. Es gibt keine
-// Nutzlast, die ihn traegt — nicht an die Gegenstelle, nicht an den Relay,
-// nicht als Spiegel an die eigenen anderen Geraete (chat_repository.dart,
-// "WAS ZWISCHEN ZWEI EIGENEN GERAETEN NICHT ABGEGLICHEN WIRD"). Mit kommt er
-// nur in die verschluesselte Sicherung, die der Mensch selbst anlegt, und in
-// einen Chat-Export, den er selbst macht (Klartext, auch im Dateinamen;
-// AppState.exportTitel). Der Hinweis spitznamen.hinweis sagt beides.
+// WAS ER NICHT IST: etwas, das irgendwer sonst erfaehrt. Er geht nicht an die
+// Gegenstelle, und der Relay sieht nur Verschluesseltes. Seit 22.12.2026
+// bekommen ihn die EIGENEN anderen Geraete (eigene_geraete.dart): bis dahin
+// standen dort nach dem Koppeln nur 56 Zeichen. Mit kommt er ausserdem in die
+// verschluesselte Sicherung, die der Mensch selbst anlegt, und in einen
+// Chat-Export, den er selbst macht (Klartext, auch im Dateinamen;
+// AppState.exportTitel). Der Hinweis spitznamen.hinweis sagt alles drei.
 //
 // DESHALB GEHT ER AUCH NIE IN EINE ERWAEHNUNG. `@...` steht im Text einer
 // Nachricht und wandert damit zu allen in der Gruppe; dort bleibt es bei der
