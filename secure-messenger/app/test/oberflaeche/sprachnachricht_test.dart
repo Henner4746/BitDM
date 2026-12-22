@@ -16,6 +16,7 @@ import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/sende_stelle.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
@@ -103,16 +104,13 @@ void main() {
     expect(st.spracheMoeglich, isTrue);
     expect(find.byKey(const ValueKey('mikro-bereit')), findsOneWidget, reason: 'kein Mikrofonknopf');
 
-    await tester.tap(find.byKey(const ValueKey('mikro-bereit')));
+    await tippeMikro(tester);
     await warte(tester);
     expect(aufrufe, containsAllInOrder(['rechte', 'starte']),
         reason: 'erst fragen, dann aufnehmen');
     expect(find.byKey(const ValueKey('mikro-laeuft')), findsOneWidget, reason: 'keine laufende Aufnahme zu sehen');
 
-    // Am linken Rand: "Senden" steht jetzt ganz rechts, und ueber seiner Mitte
-    // liegt der Sprungknopf der Entwicklerfassung (kDebugMode, home.dart).
-    await tester.tapAt(
-        tester.getTopLeft(find.byKey(const ValueKey('mikro-laeuft'))) + const Offset(8, 20));
+    await tippeMikro(tester, 'mikro-laeuft');
     // Der Versand wechselt zwischen echter Datei-Ein/Ausgabe (Laenge lesen)
     // und kuenstlicher Testzeit (die Fortschrittsschritte des Entwurfskerns).
     // Beides braucht seine eigenen Runden.

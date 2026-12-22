@@ -512,11 +512,9 @@ extension _Zugriff on _HomeState {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 22, vertical: 13)),
           ])
-        : Row(children: [
-            Expanded(child: outlineBtn(t('secureSkip'), _weiterNachSchutz, accent: false, padding: const EdgeInsets.all(13), weight: FontWeight.w400)),
-            const SizedBox(width: 8),
-            Expanded(child: outlineBtn(t('secureDone'), _weiterNachSchutz, padding: const EdgeInsets.all(13))),
-          ]);
+        : _knopfPaar(
+            outlineBtn(t('secureSkip'), _weiterNachSchutz, accent: false, padding: const EdgeInsets.all(13), weight: FontWeight.w400),
+            outlineBtn(t('secureDone'), _weiterNachSchutz, padding: const EdgeInsets.all(13)));
 
     final Widget inhalt = Padding(
       padding: EdgeInsets.fromLTRB(22, 17, 22, _imFenster ? 22 : 8),

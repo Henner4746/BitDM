@@ -48,6 +48,7 @@ import 'n_browser.dart';
 import 'n_rest.dart';
 import 'n_notfall.dart';
 import 'n_vorlesen.dart';
+import 'n_lesbar.dart';
 
 const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteLeereChatliste,
@@ -96,4 +97,5 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteNRest,
   texteNNotfall,
   texteNVorlesen,
+  texteNLesbar,
 ];

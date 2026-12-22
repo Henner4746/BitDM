@@ -536,11 +536,9 @@ extension _Notfall on _HomeState {
             ],
           ]))),
           const SizedBox(height: 16),
-          Row(children: [
-            Expanded(child: outlineBtn(t('cancel'), () => setState(() => panic = false), accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400)),
-            const SizedBox(width: 8),
-            Expanded(child: outlineBtn(t('delete'), doWipe, padding: const EdgeInsets.all(11), textColor: p.tintInk)),
-          ]),
+          _knopfPaar(
+              outlineBtn(t('cancel'), () => setState(() => panic = false), accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400),
+              outlineBtn(t('delete'), doWipe, padding: const EdgeInsets.all(11), textColor: p.tintInk)),
         ]),
       ),
     );

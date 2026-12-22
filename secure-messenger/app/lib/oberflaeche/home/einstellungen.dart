@@ -124,7 +124,9 @@ extension _Einstellungen on _HomeState {
 
   // ---- SETTINGS ----
   Widget settingsScreen() {
-    return SingleChildScrollView(
+    return _MerktStelle(
+      stelle: _einstellungenStelle,
+      merke: (s) => _einstellungenStelle = s,
       padding: const EdgeInsets.fromLTRB(22, 11, 22, 22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         // Ein einziges langes Wort: bei grosser Schrift lieber kleiner als
@@ -197,13 +199,11 @@ extension _Einstellungen on _HomeState {
         if (st.einstellungen.ruheAn)
           Padding(
             padding: const EdgeInsets.fromLTRB(11, 6, 11, 4),
-            child: Row(children: [
-              Expanded(child: outlineBtn('${t('quietFrom')} ${_uhr(st.einstellungen.ruheVon)}',
-                  () => _waehleRuhe(true), padding: const EdgeInsets.all(10))),
-              const SizedBox(width: 8),
-              Expanded(child: outlineBtn('${t('quietTo')} ${_uhr(st.einstellungen.ruheBis)}',
-                  () => _waehleRuhe(false), padding: const EdgeInsets.all(10))),
-            ]),
+            child: _knopfPaar(
+                outlineBtn('${t('quietFrom')} ${_uhr(st.einstellungen.ruheVon)}',
+                    () => _waehleRuhe(true), padding: const EdgeInsets.all(10)),
+                outlineBtn('${t('quietTo')} ${_uhr(st.einstellungen.ruheBis)}',
+                    () => _waehleRuhe(false), padding: const EdgeInsets.all(10))),
           ),
         const SizedBox(height: 3),
         toggleRow(t('decryptFx'), t('decryptFxSub'), st.einstellungen.entschluesseln,
@@ -415,17 +415,15 @@ extension _Einstellungen on _HomeState {
               key: const ValueKey('codewort-stand'),
               style: mono(size: 11, color: p.dim, height: 1.45)),
           const SizedBox(height: 6),
-          Row(children: [
-            Expanded(child: outlineBtn(
-                st.fernCodewortGesetzt ? t('wipeCodeChange') : t('wipeCodeSet'),
-                _richteCodewortEin,
-                accent: false, padding: const EdgeInsets.all(9))),
-            if (st.fernCodewortGesetzt) ...[
-              const SizedBox(width: 8),
-              Expanded(child: outlineBtn(t('wipeCodeRemove'), _entferneCodewort,
-                  accent: false, padding: const EdgeInsets.all(9))),
-            ],
-          ]),
+          if (st.fernCodewortGesetzt)
+            _knopfPaar(
+                outlineBtn(t('wipeCodeChange'), _richteCodewortEin,
+                    accent: false, padding: const EdgeInsets.all(9)),
+                outlineBtn(t('wipeCodeRemove'), _entferneCodewort,
+                    accent: false, padding: const EdgeInsets.all(9)))
+          else
+            outlineBtn(t('wipeCodeSet'), _richteCodewortEin,
+                accent: false, padding: const EdgeInsets.all(9)),
           const SizedBox(height: 6),
           outlineBtn(t('wipeHow'), _zeigeFernErklaerung,
               accent: false, padding: const EdgeInsets.all(9)),
@@ -461,13 +459,11 @@ extension _Einstellungen on _HomeState {
           // Auch hier und nicht nur im Dialog: den gibt es im Browser nicht.
           Text(t('n_zustellung.sicherungOhne'), style: mono(size: 11, color: p.dim)),
           const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: outlineBtn(t('backupCreate'), () => unawaited(_sicherungErstellen()),
-                padding: const EdgeInsets.all(9))),
-            const SizedBox(width: 8),
-            Expanded(child: outlineBtn(t('backupRestore'), () => unawaited(_sicherungEinspielen()),
-                accent: false, padding: const EdgeInsets.all(9))),
-          ]),
+          _knopfPaar(
+              outlineBtn(t('backupCreate'), () => unawaited(_sicherungErstellen()),
+                  padding: const EdgeInsets.all(9)),
+              outlineBtn(t('backupRestore'), () => unawaited(_sicherungEinspielen()),
+                  accent: false, padding: const EdgeInsets.all(9))),
           if (st.letzterFehler == 'sicherungPasstNicht') ...[
             const SizedBox(height: 6),
             Text(t('backupWrong'), style: mono(size: 11.5, color: p.tintInk, height: 1.4)),

@@ -55,6 +55,9 @@ Future<void> woerterNotiert(WidgetTester tester) async {
   final woerter = List<String>.of(st.frischePhrase ?? const <String>[]);
   expect(woerter, isNotEmpty, reason: 'wir stehen nicht auf den zwoelf Woertern');
 
+  // Im Fenster steht der Knopf unter den Woertern und rollt mit.
+  await tester.ensureVisible(find.text('I WROTE THEM DOWN'));
+  await tester.pump(const Duration(milliseconds: 50));
   await tester.tap(find.text('I WROTE THEM DOWN'));
   await tester.pump(const Duration(milliseconds: 400));
   await beantworteProbe(tester, woerter);

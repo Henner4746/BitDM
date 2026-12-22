@@ -152,6 +152,16 @@ extension _Identitaet on _HomeState {
         ),
       );
 
+  /// Alles, was jemand Zeichen fuer Zeichen abschreibt oder vergleicht:
+  /// Woerter, eigene ID, Pruefnummer.
+  ///
+  /// NICHT IN DER PUNKTSCHRIFT ([doto]). Deren Punkte sind in dieser Groesse so
+  /// fein, dass vom Kontrast 14 rund 3 uebrig blieb, und 0 und O, 5 und S
+  /// sehen sich darin aehnlich (Nachttest t12-5). Doto bleibt den
+  /// Ueberschriften.
+  TextStyle _abschreibStil({double size = 17, Color? color, double spacing = 0.4}) =>
+      mono(size: size, weight: FontWeight.w500, color: color ?? p.ink, spacing: spacing);
+
   /// Die zwoelf Woerter mit ihren Nummern — auf 'phrase' und in den Dialogen.
   ///
   /// JEDES WORT IN EINER ZEILE, bei jeder Schriftgroesse: gemessen wird das
@@ -159,9 +169,7 @@ extension _Identitaet on _HomeState {
   /// je Zeile da ([_zweiSpaltenGitter]). Auch die Nummer waechst mit; in
   /// festen 20 Punkten brach die "12" bei grosser Schrift um.
   Widget _woerterListe(List<String> woerter, {bool imDialog = false}) {
-    final wortStil = imDialog
-        ? doto(size: 14, weight: FontWeight.w600, color: p.ink, spacing: 0.6)
-        : doto(size: 15, weight: FontWeight.w600, color: p.ink, spacing: 0.8);
+    final wortStil = _abschreibStil(size: imDialog ? 15 : 17);
     final nummerStil = mono(size: 10, color: p.dim);
     final rand = imDialog ? 9.0 : 11.0;
     var nummer = _textBreite('12', nummerStil) + 6;
@@ -321,6 +329,28 @@ extension _Identitaet on _HomeState {
       // sind nur fuer die Zentrierung auf niedrigen Telefonen da, und
       // IntrinsicHeight kostet bei jedem Aufbau einen zweiten Layout-Durchgang
       // ueber den ganzen Teilbaum.
+      //
+      // PASST ES AM TELEFON NICHT AUF EIN BILD, stehen die Knoepfe fest unten,
+      // wie im Browser (browser_start.dart). Bei grosser Schrift lag
+      // "Identitaet erstellen" sonst unter dem Rand, und nichts sagte, dass da
+      // noch etwas kommt (Nachttest t12-13). Reicht der Platz nur fuer einen,
+      // bleibt der zweite Weg im Text; im Querformat rollt alles.
+      final skala = MediaQuery.textScalerOf(ctx).scale(13) / 13;
+      final fest = !_imFenster &&
+          con.maxHeight < 700 * skala &&
+          con.maxHeight - 20 - 70 * skala >= 200;
+      final beideFest = fest && con.maxHeight - 40 - 130 * skala >= 280;
+      final erstellen = _knopfBreite(
+          outlineBtn(t('create'), doCreate, padding: const EdgeInsets.all(15), fontSize: 13));
+      final zurueckholen = [
+        _knopfBreite(outlineBtn(t('restoreLink'), _zurWiederherstellung,
+            accent: false,
+            textColor: p.ink,
+            padding: const EdgeInsets.all(15),
+            fontSize: 13)),
+        const SizedBox(height: 8),
+        Text(t('restoreLinkSub'), style: mono(size: 11, color: p.dim, height: 1.5)),
+      ];
       final Widget inhalt = Padding(
               // 40 px Kopfabstand im Fenster, gemessen an 1040 px Fensterhoehe:
               // weniger klebte das Zeichen an der Fensterkante, mehr fing an,
@@ -378,8 +408,7 @@ extension _Identitaet on _HomeState {
                     _hinweisKasten(t('createFailed')),
                   ],
                   const SizedBox(height: 20),
-                  _knopfBreite(outlineBtn(t('create'), doCreate, padding: const EdgeInsets.all(15), fontSize: 13)),
-                  const SizedBox(height: 8),
+                  if (!fest) ...[erstellen, const SizedBox(height: 8)],
                   Text(t('createNote'), style: mono(size: 11, color: p.dim)),
 
                   // DER WEG ZURUECK. Er fehlte bis zum 25.07.2026 ganz —
@@ -397,14 +426,7 @@ extension _Identitaet on _HomeState {
                   // neues Geraet). Gleich gross, gleich lesbar; nur der Rahmen
                   // bleibt ruhiger, damit "Identitaet erstellen" der erste Weg
                   // bleibt.
-                  const SizedBox(height: 16),
-                  _knopfBreite(outlineBtn(t('restoreLink'), _zurWiederherstellung,
-                      accent: false,
-                      textColor: p.ink,
-                      padding: const EdgeInsets.all(15),
-                      fontSize: 13)),
-                  const SizedBox(height: 8),
-                  Text(t('restoreLinkSub'), style: mono(size: 11, color: p.dim, height: 1.5)),
+                  if (!beideFest) ...[const SizedBox(height: 16), ...zurueckholen],
                   // AM RECHNER ist BitDM oft das ZWEITE Geraet. "Verloren oder
                   // gewechselt?" trifft das nicht, und wer stattdessen neu
                   // anfaengt, hat zwei Identitaeten.
@@ -423,6 +445,20 @@ extension _Identitaet on _HomeState {
               ),
       );
 
+      if (fest) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(child: _ScrollMitLeiste(farbe: p.dim, child: inhalt)),
+          Container(
+            key: const ValueKey('start-fuss'),
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: p.lineSoft))),
+            padding: const EdgeInsets.fromLTRB(22, 12, 22, 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              erstellen,
+              if (beideFest) ...[const SizedBox(height: 10), ...zurueckholen],
+            ]),
+          ),
+        ]);
+      }
       return SingleChildScrollView(
         child: _imFenster
             ? inhalt
@@ -834,9 +870,7 @@ extension _Identitaet on _HomeState {
             // gerade beim Antippen um.
             mindestBreite: 24 +
                 _textBreite('✓', mono(size: 13, weight: FontWeight.w700)) +
-                _breitestes(
-                    probe.auswahl[k],
-                    doto(size: 15, weight: FontWeight.w600, spacing: 0.8))),
+                _breitestes(probe.auswahl[k], _abschreibStil())),
       ],
     ]);
   }
@@ -877,16 +911,14 @@ extension _Identitaet on _HomeState {
                 child: Row(children: [
                   Expanded(
                     child: Text(wort,
-                        style: doto(
-                            size: 15,
-                            weight: FontWeight.w600,
-                            color: gewaehlt ? p.accLight : p.ink,
-                            spacing: 0.8)),
+                        // Auf der getoenten Flaeche die Farbe, die fuer sie
+                        // gemacht ist: Akzent auf Akzent war kaum zu lesen.
+                        style: _abschreibStil(color: gewaehlt ? p.tintInk : p.ink)),
                   ),
                   if (gewaehlt)
                     ExcludeSemantics(
                       child: Text('✓',
-                          style: mono(size: 13, weight: FontWeight.w700, color: p.accLight)),
+                          style: mono(size: 13, weight: FontWeight.w700, color: p.tintInk)),
                     ),
                 ]),
               ),
@@ -1248,13 +1280,9 @@ extension _Identitaet on _HomeState {
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
               decoration: BoxDecoration(
                   color: p.surf2, borderRadius: BorderRadius.circular(4)),
-              child: Text(bloecke[i],
-                  style: doto(
-                      size: 16,
-                      weight: FontWeight.w600,
-                      color: p.ink,
-                      spacing: 1.4)),
+              child: Text(bloecke[i], style: _abschreibStil(spacing: 1.2)),
             ),
+            mindestBreite: 22 + _breitestes(bloecke, _abschreibStil(spacing: 1.2)),
           ),
         ),
         const SizedBox(height: 16),
@@ -1266,14 +1294,15 @@ extension _Identitaet on _HomeState {
           Expanded(child: Text(t('keyArtSelf'), style: mono(size: 11, color: p.dim, height: 1.5))),
         ]),
         const SizedBox(height: 16),
-        Row(children: [
-          Expanded(child: outlineBtn(copied ? t('copied') : t('copy'), copyId, padding: const EdgeInsets.all(11))),
-          // TEILEN NUR AUF ANDROID: der Teilen-Dialog haengt am Kotlin-Kanal.
-          // Am Rechner und im Browser war der Knopf da und tat nichts — die
-          // Meldung ging in `lockFehler`, und den zeigt dieser Bildschirm nicht.
-          if (_nurAufAndroid) ...[
-            const SizedBox(width: 8),
-            Expanded(child: outlineBtn(t('share'), () async {
+        // TEILEN NUR AUF ANDROID: der Teilen-Dialog haengt am Kotlin-Kanal.
+        // Am Rechner und im Browser war der Knopf da und tat nichts — die
+        // Meldung ging in `lockFehler`, und den zeigt dieser Bildschirm nicht.
+        if (!_nurAufAndroid)
+          outlineBtn(copied ? t('copied') : t('copy'), copyId, padding: const EdgeInsets.all(11))
+        else
+          _knopfPaar(
+            outlineBtn(copied ? t('copied') : t('copy'), copyId, padding: const EdgeInsets.all(11)),
+            outlineBtn(t('share'), () async {
               // GETEILT WIRD DER LINK, "Kopieren" nebenan gibt die ID. Bis
               // 22.12.2026 ging auch hier die nackte ID hinaus: 56 Zeichen,
               // mit denen jemand ohne BitDM nichts anfangen kann. Der Link
@@ -1282,9 +1311,8 @@ extension _Identitaet on _HomeState {
               final ok = await FremdeApp.teile(einladungsLink(st.meineAdresse),
                   titel: t('share'));
               if (!ok && mounted) _hinweis(t('shareFailed'));
-            }, accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400)),
-          ],
-        ]),
+            }, accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400),
+          ),
         const SizedBox(height: 8),
         // FREUND EINLADEN: fuer alle, die BitDM noch nicht haben. Der Mensch
         // gibt den Link selbst weiter; die App verschickt nichts.

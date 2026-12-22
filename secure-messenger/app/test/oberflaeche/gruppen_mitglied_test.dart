@@ -249,7 +249,10 @@ void main() {
     await tester.tap(find.text('‹'));
     await warte(tester);
 
-    // Neue Gruppe: ein Tipp daneben fragt, wenn schon etwas dasteht.
+    // Neue Gruppe: ein Tipp daneben fragt, wenn schon etwas dasteht. Die Zeile
+    // steht am Ende der Liste, unter dem Bild ist sie noch nicht gebaut.
+    await tester.dragUntilVisible(find.text('+ New group'), find.byType(ListView),
+        const Offset(0, -100));
     await tippe(tester, find.text('+ New group'));
     await tester.enterText(find.byType(TextField).last, 'Kegeln');
     await tester.tapAt(const Offset(4, 4));

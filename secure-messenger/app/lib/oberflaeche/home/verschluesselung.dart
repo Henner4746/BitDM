@@ -75,7 +75,7 @@ extension _Verschluesselung on _HomeState {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                 decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(4)),
-                child: Text(g, style: doto(size: 14, weight: FontWeight.w600, color: p.ink, spacing: 1.2)),
+                child: Text(g, style: _abschreibStil(size: 16, spacing: 1)),
               ),
           ])),
         // Bestaetigen, zuruecknehmen, per QR abgleichen: schluessel_pruefung.dart.

@@ -318,6 +318,17 @@ extension _Befehle on _HomeState {
                 child: Text(fehlt == 'anhangWeb' ? t('attachWeb') : t('attachNoPicker'),
                     style: mono(size: 11, color: p.muted, height: 1.45)),
               ),
+            // DER ZWEITE WEG ZUM PLANEN: bei leerem Feld steht am Handy die
+            // Aufnahme an der Stelle von Senden (eingabe_senden.dart), und der
+            // Hinweis "Halten zum Planen" kam dort nicht mehr.
+            if (_bearbeitungsZiel == null)
+              eintrag(t('n_lesbar.spaeter'), () {
+                if (draftCtl.text.trim().isEmpty) {
+                  _hinweis(t('n_lesbar.spaeterLeer'), dauer: const Duration(seconds: 4));
+                } else {
+                  unawaited(_planeSenden());
+                }
+              }),
             eintrag(t('pollNew'), () => _legeUmfrageAn(cid)),
             eintrag(t('payReqNew'), () => _legeZahlungsanfrageAn(cid)),
             // DIE BEFEHLE WAREN NUR ZU FINDEN, WENN MAN SIE SCHON KANNTE: die

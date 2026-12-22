@@ -276,7 +276,7 @@ extension _Kontaktweg on _HomeState {
         _Bedienbar(
           imFenster: _imFenster,
           onTap: auf,
-          bau: (ueber, fokus) => GestureDetector(
+          bau: (ueber, fokus) => _tippflaeche(
             key: ValueKey('anfrage-name-$id'),
             onTap: auf,
             child: ExcludeSemantics(

@@ -160,21 +160,20 @@ extension _TeileVerteilen on _HomeState {
                 const SizedBox(height: 4),
                 SelectableText(teile[i].alsText(), style: mono(size: 11, color: p.ink, height: 1.5)),
                 const SizedBox(height: 8),
-                Row(children: [
-                  Expanded(child: outlineBtn(t('copy'), () async {
+                _knopfPaar(
+                  outlineBtn(t('copy'), () async {
                     // Derselbe Weg wie fuer die ganzen Woerter (als sensibel
                     // markiert, aus dem Verlauf heraus), nur mit der
                     // kuerzeren Frist, die hier schon immer galt.
                     final ok = await GeheimeAblage.kopiere(teile[i].alsText(), frist: ablageFrist);
                     _hinweis(t(ok ? 'copiedSecret' : 'copySecretFailed'));
                     if (ok && mounted) neu(() => kopiert.add(i));
-                  }, padding: const EdgeInsets.all(8))),
-                  const SizedBox(width: 8),
-                  Expanded(child: outlineBtn(t('trustSend'), () async {
+                  }, padding: const EdgeInsets.all(8)),
+                  outlineBtn(t('trustSend'), () async {
                     final ziel = await _sendeTeil(teile[i], i, k, gesendet);
                     if (ziel != null && mounted) neu(() => gesendet[i] = ziel);
-                  }, accent: false, padding: const EdgeInsets.all(8))),
-                ]),
+                  }, accent: false, padding: const EdgeInsets.all(8)),
+                ),
               ]),
             ),
         ]),

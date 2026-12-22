@@ -422,9 +422,8 @@ extension _Unterhaltung on _HomeState {
       // GestureDetector darunter aus dem Baum der Vorleseschrift.
       onTap: () => _waehleFrist(cid),
       excludeSemantics: true,
-      child: GestureDetector(
+      child: _tippflaeche(
         key: const ValueKey('frist-knopf'),
-        behavior: HitTestBehavior.opaque,
         onTap: () => _waehleFrist(cid),
         child: Container(
           height: 30,
@@ -437,14 +436,17 @@ extension _Unterhaltung on _HomeState {
               border: Border.all(color: an ? p.tintLine : p.line)),
           // Dasselbe Zeichen wie "wird gesendet" an einer Blase: es ist in
           // der Schrift der App gezeichnet und braucht keinen Emoji-Satz.
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
+          // Der Kasten ist 30 hoch und steht neben dem Namen: doppelte Schrift
+          // passt weder hinein noch daneben.
+          child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.4, child:
+              Row(mainAxisSize: MainAxisSize.min, children: [
             Text('◷', style: TextStyle(color: an ? p.tintInk : p.muted, fontSize: 14, height: 1)),
             if (an) ...[
               const SizedBox(width: 5),
               Text(fristText(frist),
                   style: mono(size: 10.5, weight: FontWeight.w600, color: p.tintInk)),
             ],
-          ]),
+          ])),
         ),
       ),
     );
@@ -548,16 +550,22 @@ extension _Unterhaltung on _HomeState {
       hints.add(t("hintEph") + fristText(st.fristFuer(cid)));
     }
     final list = st.verlaufVon(cid);
+    // Im Querformat mit offener Tastatur EINE Zeile statt drei, sonst fuellen
+    // Kopf und Eingabezeile alles (Nachttest t12-9).
+    final niedrig = _wenigHoehe;
     return Column(children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(17, 8, 17, 8),
+        // Die Tippflaechen der Knoepfe bringen links und rechts ihren Rand
+        // selbst mit.
+        padding: EdgeInsets.fromLTRB(_zweiSpalten ? 17 : 8, niedrig ? 0 : 8,
+            st.istNotizen(cid) ? 17 : 8, niedrig ? 0 : 8),
         child: Row(children: [
           // KEIN ZURUECK BEI ZWEI SPALTEN. Die Liste steht dann links und ist
           // nie verlassen worden — ein Pfeil, der "zurueck zur Liste" heisst,
           // zeigt dort auf etwas, das schon sichtbar ist.
           if (!_zweiSpalten) ...[
             iconBtn('‹', () => go('chats')),
-            const SizedBox(width: 11),
+            const SizedBox(width: 2),
           ],
           Expanded(
             child: Semantics(container: true, button: !st.istNotizen(cid), child: GestureDetector(
@@ -572,9 +580,9 @@ extension _Unterhaltung on _HomeState {
               child: Row(children: [
                 // Eine Gruppe hat hier dasselbe Zeichen wie in der Liste.
                 if (st.gruppeZu(cid) case final g?)
-                  gruppenZeichen(g, 32)
+                  gruppenZeichen(g, niedrig ? 24 : 32)
                 else
-                  Identicon(cid, 32, avp, 8),
+                  Identicon(cid, niedrig ? 24 : 32, avp, 8),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -590,7 +598,7 @@ extension _Unterhaltung on _HomeState {
                     Text(st.gruppeZu(cid)?.name ?? (st.istNotizen(cid) ? t('notes') : kontaktTitel(cid)), maxLines: 1, overflow: TextOverflow.ellipsis, style: doto(size: 14, weight: FontWeight.w600, color: p.ink, spacing: 0.8)),
                     // Mit Spitznamen steht die Kurz-ID als eigene Zeile
                     // darunter, damit die Adresse sichtbar bleibt.
-                    if (!Gruppe.istGruppenId(cid) && !st.istNotizen(cid))
+                    if (!niedrig && !Gruppe.istGruppenId(cid) && !st.istNotizen(cid))
                       ...kurzIdUnterName(cid, size: 10),
                     // "TIPPT ..." an der Stelle der Unterzeile, nicht als
                     // eigene Zeile: sonst sprang die ganze Unterhaltung um eine
@@ -599,7 +607,7 @@ extension _Unterhaltung on _HomeState {
                     // Telefon stand hier sonst "VERSCHLUE / SSELT".
                     // In einer Gruppe steht zuerst, wie viele mitlesen. Bei
                     // den Notizen gibt es keine Details zum Antippen.
-                    Text(st.tipptGerade(cid)
+                    if (!niedrig) Text(st.tipptGerade(cid)
                             ? t('typing').toUpperCase()
                             : [
                                 if (st.gruppeZu(cid) case final g?)
@@ -624,25 +632,23 @@ extension _Unterhaltung on _HomeState {
                     MediaQuery.sizeOf(context).width),
             const SizedBox(width: 8),
           ],
-          if (_fristWaehlbar(cid)) ...[
-            const SizedBox(width: Masse.nah),
-            _fristKnopf(cid),
-            const SizedBox(width: Masse.nah),
-          ],
+          if (_fristWaehlbar(cid)) _fristKnopf(cid),
           // Vorgelesen wurde hier nur der Buchstabe "i".
           if (!st.istNotizen(cid)) _knopfAnsage(
               t(Gruppe.istGruppenId(cid)
                   ? 'barrierefreiheit_semantik.gruppenInfo'
                   : 'barrierefreiheit_semantik.chatInfo'),
               true,
-              GestureDetector(
+              Masse.trefferflaeche(
             onTap: Gruppe.istGruppenId(cid)
                 ? () => gruppenBlatt(cid)
                 : () { setState(() => sheet = true); _ladePruefnummer(cid); },
             child: ExcludeSemantics(child: Container(
               width: 30, height: 30, alignment: Alignment.center,
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
-              child: Text('i', style: TextStyle(color: p.accLight, fontSize: 12)),
+              child: Text('i',
+                  textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
+                  style: TextStyle(color: p.accLight, fontSize: 12)),
             )),
           )),
         ]),
@@ -715,7 +721,7 @@ extension _Unterhaltung on _HomeState {
         // Feld neu: nach "zu lang" kam nur der erste Buchstabe an, dann war
         // der Fokus weg (t04, 22.12.2026).
         key: const ValueKey('eingabezeile'),
-        padding: const EdgeInsets.fromLTRB(Masse.block, 10, Masse.block, 12),
+        padding: EdgeInsets.fromLTRB(Masse.block, niedrig ? 4 : 10, Masse.block, niedrig ? 4 : 12),
         decoration: BoxDecoration(border: Border(top: BorderSide(color: p.lineSoft))),
         // DER ABSTAND GEHOERT NACH INNEN, nicht um das Container herum: so
         // laeuft die Trennlinie und der Hintergrund bis an den Rand durch, und
@@ -728,7 +734,7 @@ extension _Unterhaltung on _HomeState {
           top: false,
           // Knoepfe dieser Zeile gehoeren zum Feld: am Rechner nahm ihm ein
           // Klick auf "Senden" sonst den Fokus.
-          child: TextFieldTapRegion(child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          child: TextFieldTapRegion(child: LayoutBuilder(builder: (_, platz) => Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           // Waehrend einer Aufnahme eine eigene Zeile (home/sprach_blase.dart).
           if (nimmtAuf(cid)) ...aufnahmeZeile(cid) else ...[
           // DIESER KNOPF WAR EIN BILD. Bis zum 26.07.2026 stand hier ein
@@ -789,7 +795,7 @@ extension _Unterhaltung on _HomeState {
                 controller: draftCtl,
                 focusNode: _entwurfFokus,
                 minLines: 1,
-                maxLines: 5,
+                maxLines: _feldZeilen,
                 // AM HANDY MACHT DIE EINGABETASTE EINE NEUE ZEILE, wie bei
                 // WhatsApp und Signal; gesendet wird mit dem Knopf. Bis
                 // 22.12.2026 schickte sie ab, und eine neue Zeile liess sich
@@ -834,104 +840,20 @@ extension _Unterhaltung on _HomeState {
                 // Fokus ab, und der naechste Satz ging ins Leere.
                 onEditingComplete: () {},
                 onSubmitted: (_) => send(),
-                decoration: InputDecoration.collapsed(hintText: t('message'), hintStyle: mono(size: 14, color: p.dim)),
+                decoration: InputDecoration.collapsed(
+                    hintText: t('message'),
+                    // Umgebrochen stand bei grosser Schrift "Nachrich / t" da.
+                    hintMaxLines: 1,
+                    hintStyle: mono(size: 14, color: p.dim)),
               ),
               ),
             ),
           ),
           const SizedBox(width: Masse.nah),
-          // SPRACHNACHRICHT: nur, wo es den Kanal gibt (Android). Einmal
-          // tippen nimmt auf; dann steht statt dieser Zeile [aufnahmeZeile]
-          // da, mit "Senden" und Verwerfen. Kein "gedrueckt halten": das
-          // verlangt eine ruhige Hand, und ein verrutschter Daumen schickte
-          // eine halbe Nachricht.
-          if (st.spracheMoeglich && _bearbeitungsZiel == null) ...[
-            Semantics(
-              container: true,
-              button: true,
-              label: t('voice'),
-              child: GestureDetector(
-                onTap: () => _starteAufnahme(cid),
-                child: Container(
-                  key: const ValueKey('mikro-bereit'),
-                  height: Masse.eingabeHoehe, alignment: Alignment.center,
-                  constraints: const BoxConstraints(minWidth: Masse.eingabeHoehe),
-                  decoration: BoxDecoration(
-                      color: p.surf2,
-                      borderRadius: BorderRadius.circular(Masse.eingabeRund),
-                      border: Border.all(color: p.line)),
-                  // GEZEICHNET, NICHT GESETZT. Als Textzeichen (●) hing die
-                  // Groesse an der Schrift — in Chivo Mono ein Stecknadelkopf
-                  // neben dem vollen "+" (Emulatorlauf 25.09.2026).
-                  child: Container(
-                      width: 12, height: 12,
-                      decoration: BoxDecoration(color: p.muted, shape: BoxShape.circle)),
-                ),
-              ),
-            ),
-            const SizedBox(width: Masse.nah),
+          // Aufnahme oder Senden, ein Platz fuer beides (eingabe_senden.dart).
+          sendePlatz(cid, mitWort: _sendeWortPasst(platz.maxWidth)),
           ],
-          // AUSGEFUELLT, SOBALD ES ETWAS ZU SENDEN GIBT. Vorher immer nur
-          // umrandet, ob das Feld leer war oder nicht; jetzt sieht man der
-          // Zeile an, ob ein Tippen auf Senden etwas tut. Antippbar bleibt
-          // der Knopf trotzdem: bei leerem Feld sagt er, was er sonst noch
-          // kann (siehe unten), und _planeSenden() tut dann ohnehin nichts.
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: draftCtl,
-            builder: (context, wert, _) {
-              final bereit = wert.text.trim().isNotEmpty;
-              // DAS PLANEN WAR UNSICHTBAR. Langer Druck und Rechtsklick planen
-              // laengst, aber nichts am Knopf sagte das (Erstnutzer-Bewertung
-              // vom 20.12.2026). Jetzt steht es im Hinweis daran:
-              // am Rechner beim Ueberfahren, am Telefon beim Tippen auf den
-              // noch leeren Knopf — dort tut ein Tippen sonst nichts. Die
-              // Vorleseschrift liest ihn ohnehin mit.
-              //
-              // "manual", nicht der Standard: der Hinweis erscheint am Telefon
-              // sonst auf langen Druck — und genau der plant.
-              return _knopfAnsage(t('send'), true, Tooltip(
-                message: _imFenster
-                    ? t('chat_bedienung.planen_pc')
-                    : t('chat_bedienung.planen_halten'),
-                triggerMode: TooltipTriggerMode.manual,
-                waitDuration: const Duration(milliseconds: 600),
-                decoration: BoxDecoration(
-                    color: p.surf2,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: p.line)),
-                textStyle: mono(size: 11, color: p.ink),
-                child: OhneBrowserMenue(child: Builder(builder: (innen) => GestureDetector(
-                key: const ValueKey('senden-knopf'),
-                // Das Feld JETZT fragen, nicht [bereit]: das stammt vom
-                // letzten Bauen und kann einen Tastendruck alt sein.
-                onTap: () {
-                  if (draftCtl.text.trim().isNotEmpty) {
-                    unawaited(send());
-                  } else {
-                    innen.findAncestorStateOfType<TooltipState>()?.ensureTooltipVisible();
-                  }
-                },
-                // LANGER DRUCK PLANT, wie bei Signal. Rechtsklick am Rechner.
-                onLongPress: _planeSenden,
-                onSecondaryTap: _planeSenden,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  height: Masse.eingabeHoehe, alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  decoration: BoxDecoration(
-                      color: bereit ? p.accent : p.surf2,
-                      borderRadius: BorderRadius.circular(Masse.eingabeRund),
-                      border: Border.all(color: bereit ? p.accent : p.line)),
-                  child: ExcludeSemantics(child: Text(t('send').toUpperCase(),
-                      style: mono(size: 11.5, weight: FontWeight.w600,
-                          color: bereit ? p.onAcc : p.muted, spacing: 1.2))),
-                ),
-              ))),
-              ));
-            },
-          ),
-          ],
-          ])),
+          ]))),
         ),
       ),
     ]);

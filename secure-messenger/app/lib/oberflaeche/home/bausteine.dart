@@ -133,6 +133,8 @@ extension _Bausteine on _HomeState {
           alignment: Alignment.center,
           decoration: BoxDecoration(color: p.accent, borderRadius: BorderRadius.circular(99)),
           child: Text(zahl > 99 ? '99+' : '$zahl',
+              // In 18 Punkten Hoehe passt keine doppelte Schrift.
+              textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
               style: mono(size: 9.5, weight: FontWeight.w700, color: p.onAcc, height: 1)),
         );
 
@@ -246,7 +248,11 @@ extension _Bausteine on _HomeState {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                     color: ueber || fokus ? p.accHover : p.line)),
-            child: Text(glyph, style: TextStyle(color: ueber ? p.accHover : (color ?? p.muted), fontSize: fontSize, height: 1)),
+            // Der Kasten waechst nicht mit, also das Zeichen nur, soweit es
+            // hineinpasst: bei doppelter Schrift fehlte sonst das halbe '‹'.
+            child: Text(glyph,
+                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
+                style: TextStyle(color: ueber ? p.accHover : (color ?? p.muted), fontSize: fontSize, height: 1)),
           )),
         ),
       ));

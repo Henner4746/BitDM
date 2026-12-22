@@ -104,6 +104,8 @@ void main() {
     expect(find.byKey(const ValueKey('ungelesen-zahl')), findsOneWidget,
         reason: 'von aussen sieht man nicht, dass im Archiv etwas wartet');
 
+    await tester.ensureVisible(textEgalWie('ARCHIVED (1)'));
+    await tester.pump();
     await tester.tap(textEgalWie('ARCHIVED (1)'));
     await warte(tester);
     expect(zeile(), findsWidgets, reason: 'im Archiv fehlt sie');

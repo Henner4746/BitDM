@@ -19,6 +19,7 @@ import 'package:bitdm/oberflaeche/verlaufsliste.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/sende_stelle.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
@@ -292,10 +293,7 @@ void main() {
     expect(feld.controller!.text, startsWith('Schickst du mir das noch einmal?'));
     expect(st.verlaufVon(cid).last.id, m.id, reason: 'es ging ungefragt hinaus');
 
-    // Am linken Rand: ueber der Mitte liegt der Sprungknopf der
-    // Entwicklerfassung (kDebugMode, home.dart).
-    await tester.tapAt(
-        tester.getTopLeft(find.byKey(const ValueKey('senden-knopf'))) + const Offset(8, 20));
+    await tippeMikro(tester, 'senden-knopf');
     await warte(tester);
     // Nicht die letzte: der Entwurfskern antwortet von selbst.
     final neu = st.verlaufVon(cid).lastWhere((x) => x.isMine && x.id != m.id);
@@ -344,10 +342,9 @@ void main() {
     await warte(tester);
 
     kern.halt = Completer<void>();
-    await tester.tap(find.byKey(const ValueKey('mikro-bereit')));
+    await tippeMikro(tester);
     await warte(tester);
-    await tester.tapAt(
-        tester.getTopLeft(find.byKey(const ValueKey('mikro-laeuft'))) + const Offset(8, 20));
+    await tippeMikro(tester, 'mikro-laeuft');
     await warte(tester);
     final karte = find.byKey(const ValueKey('versand-karte'));
     expect(karte, findsOneWidget, reason: 'es lud hoch, und niemand sah es');
@@ -362,11 +359,16 @@ void main() {
 
   testWidgets('EINE LAUFENDE AUFNAHME UEBERLEBT DAS VERLASSEN DER APP', (tester) async {
     final cid = await inDenChat(tester);
-    await tester.tap(find.byKey(const ValueKey('mikro-bereit')));
+    await tippeMikro(tester);
     await warte(tester);
     expect(find.byType(TextField), findsNothing,
         reason: 'neben den Aufnahmeknoepfen bleibt vom Feld nur ein Streifen');
-    expect(find.text('SENDEN'), findsOneWidget);
+    // Senden ist auch hier der Pfeil (eingabe_senden.dart).
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('mikro-laeuft')),
+            matching: find.byKey(const ValueKey('sende-pfeil'))),
+        findsOneWidget);
 
     for (final z in [
       AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused,
@@ -391,7 +393,7 @@ void main() {
 
   testWidgets('ANDERE SEITE WAEHREND DER AUFNAHME: ANGEHALTEN, NICHT WEG', (tester) async {
     final cid = await inDenChat(tester);
-    await tester.tap(find.byKey(const ValueKey('mikro-bereit')));
+    await tippeMikro(tester);
     await warte(tester);
     await tester.tap(find.text('‹').first);
     await warte(tester);
@@ -560,7 +562,7 @@ void main() {
         await tester.runAsync(() => st.hebeAuf(OffenerVersand.aufnahme(cid,
             Aufnahme('${tmp.path}/gibtsnicht.m4a', const Duration(minutes: 12)))));
         await warte(tester);
-        await tester.tap(find.byKey(const ValueKey('mikro-bereit')));
+        await tippeMikro(tester);
         await warte(tester);
         expect(find.byKey(const ValueKey('mikro-laeuft')), findsOneWidget);
         // Alles einmal durchs Bild ziehen: gezeichnet wird nur, was zu sehen ist.

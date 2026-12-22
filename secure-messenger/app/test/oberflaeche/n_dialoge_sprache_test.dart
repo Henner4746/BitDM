@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/n_dialoge_hilfe.dart';
+import '../support/sende_stelle.dart';
 
 void main() {
   group('Sprache und Region', () {
@@ -37,7 +38,8 @@ void main() {
     await oeffneDemoChat(tester);
     await tester.enterText(schreibzeile, 'bis morgen');
     await tester.pump();
-    await tester.longPress(find.byKey(const ValueKey('senden-knopf')));
+    await tester.longPressAt(
+        tester.getTopLeft(find.byKey(const ValueKey('senden-knopf'))) + amSendeRand);
     await warte(tester);
     expect(find.byType(DatePickerDialog), findsOneWidget);
   }

@@ -108,6 +108,7 @@ part 'home/verschluesselung.dart';
 part 'home/schluessel_pruefung.dart';
 part 'home/chatliste.dart';
 part 'home/chatsuche.dart';
+part 'home/listenkarten.dart';
 part 'home/kontakt_neu.dart';
 part 'home/kontaktweg.dart';
 part 'home/spitznamen.dart';
@@ -130,6 +131,8 @@ part 'home/wallet.dart';
 part 'home/anhaenge.dart';
 part 'home/anhang_mehr.dart';
 part 'home/sprach_blase.dart';
+part 'home/eingabe_senden.dart';
+part 'home/knopf_paar.dart';
 part 'home/fotos.dart';
 part 'home/datei_vorschau.dart';
 part 'home/tor_karte.dart';
@@ -482,6 +485,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Zeigt die Chatliste das Archiv statt der gewoehnlichen Unterhaltungen?
   bool _zeigeArchiv = false;
 
+  /// Wie weit die Einstellungen gerollt waren (knopf_paar.dart, [_MerktStelle]).
+  double _einstellungenStelle = 0;
+
   final suchCtl = TextEditingController();
 
   /// Fuer Strg + F (home/tastatur.dart, [_zurSuche]).
@@ -732,6 +738,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _bearbeitungsZiel = null;
     suchCtl.clear();
     _belegPruefung.clear();
+    _einstellungenStelle = 0;
     stickPinCtl.clear();
     pwCtl.clear();
     pwCtl2.clear();

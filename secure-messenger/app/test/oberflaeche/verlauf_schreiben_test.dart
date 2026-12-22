@@ -142,7 +142,7 @@ void main() {
 
   testWidgets('EIN BEFEHL LAESST SICH NICHT PLANEN, DAS SCHULTERZUCKEN SCHON', (tester) async {
     await hinein(tester);
-    final knopf = tester.getTopLeft(sendeknopf) + const Offset(6, 24);
+    final knopf = tester.getTopLeft(sendeknopf) + amSendeRand;
     await tester.enterText(schreibfeld, '/timer 1h');
     await tester.pump();
     await tester.longPressAt(knopf);

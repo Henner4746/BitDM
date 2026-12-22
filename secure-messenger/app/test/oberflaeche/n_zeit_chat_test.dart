@@ -63,7 +63,7 @@ void main() {
       await oeffnePartner(tester);
       await tester.enterText(schreibfeld, 'spaeter');
       await tester.pump();
-      await tester.longPressAt(tester.getTopLeft(sendeknopf) + const Offset(6, 24));
+      await tester.longPressAt(tester.getTopLeft(sendeknopf) + amSendeRand);
       await warte(tester, 600);
       await tester.tap(find.text('OK'));
       await warte(tester, 600);
@@ -82,7 +82,7 @@ void main() {
       await oeffnePartner(tester);
       await tester.enterText(schreibfeld, '/timer 1h');
       await tester.pump();
-      await tester.longPressAt(tester.getTopLeft(sendeknopf) + const Offset(6, 24));
+      await tester.longPressAt(tester.getTopLeft(sendeknopf) + amSendeRand);
       await warte(tester, 600);
       expect(find.text('OK'), findsNothing);
       expect(kern.verlauf, isEmpty);
