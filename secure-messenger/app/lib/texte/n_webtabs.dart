@@ -30,7 +30,8 @@ const Map<String, Map<String, String>> texteNWebtabs = {
     'n_webtabs.macHinweis':
         'In Safari on the Mac, add BitDM to the Dock first and set it up '
             'there: File › Add to Dock. Otherwise Safari may delete your '
-            'chats if you do not open BitDM for 7 days.',
+            'chats if you do not open BitDM for 7 days. Got an invite link? '
+            'Copy it first and paste it there.',
     'n_webtabs.pruefKeinFunk': 'Not available in the browser, only in the app.',
     'n_webtabs.pruefKeinLager':
         'Not available in the browser. Attachments need the app.',
@@ -63,7 +64,8 @@ const Map<String, Map<String, String>> texteNWebtabs = {
     'n_webtabs.macHinweis':
         'Leg BitDM in Safari am Mac zuerst ins Dock und richte es erst dort '
             'ein: Ablage › Zum Dock hinzufügen. Sonst kann Safari deine Chats '
-            'löschen, wenn du BitDM 7 Tage lang nicht öffnest.',
+            'löschen, wenn du BitDM 7 Tage lang nicht öffnest. Hast du einen '
+            'Einladungslink? Kopier ihn vorher und füg ihn dort ein.',
     'n_webtabs.pruefKeinFunk': 'Gibt es im Browser nicht, nur in der App.',
     'n_webtabs.pruefKeinLager':
         'Gibt es im Browser nicht. Für Anhänge brauchst du die App.',
