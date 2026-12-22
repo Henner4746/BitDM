@@ -24,9 +24,18 @@ void main() {
   Future<void> volleUnterhaltung(WidgetTester tester, {Size groesse = const Size(1280, 800)}) async {
     final st = await starteApp(tester, groesse: groesse);
     await oeffneDemoChat(tester);
+    int fremde() => st.verlaufVon(st.offeneUnterhaltung!).where((m) => !m.isMine).length;
+    final vorher = fremde();
     for (var i = 0; i < 40; i++) {
       await tester.runAsync(() => st.senden(st.offeneUnterhaltung!, 'Zeile $i mit etwas mehr Text darin'));
     }
+    // Der Entwurfskern antwortet auf jede Zeile nach 1,1 s ECHTER Zeit. Kamen
+    // die vierzig Antworten erst mitten im Test, war die Liste ploetzlich
+    // doppelt so lang.
+    for (var i = 0; i < 200 && fremde() < vorher + 40; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    }
+    expect(fremde(), vorher + 40);
     await warte(tester, 800);
   }
 
