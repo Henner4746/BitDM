@@ -38,7 +38,7 @@ extension _Chatliste on _HomeState {
             eintrag(k.angeheftet ? t('unpin') : t('pin'),
                 () => st.setzeOrdnung(id, angeheftet: !k.angeheftet)),
             eintrag(k.archiviert ? t('unarchive') : t('archive'),
-                () => st.setzeOrdnung(id, archiviert: !k.archiviert)),
+                () => unawaited(_archiviere(id, !k.archiviert))),
             eintrag(k.stumm ? t('unmute') : t('mute'),
                 () => st.setzeOrdnung(id, stumm: !k.stumm)),
             eintrag(t('export.menu'), () => unawaited(chatExportieren(id))),
@@ -56,6 +56,19 @@ extension _Chatliste on _HomeState {
       },
     );
   }
+
+  /// Ins Archiv oder zurueck. Mit dem letzten Chat schliesst sich das Archiv:
+  /// die leere Liste danach sah aus, als waeren alle Chats weg.
+  Future<void> _archiviere(String id, bool archiviert) async {
+    await st.setzeOrdnung(id, archiviert: archiviert);
+    if (!mounted || !_zeigeArchiv || _imArchiv > 0) return;
+    setState(() => _zeigeArchiv = false);
+  }
+
+  /// Wie viele Unterhaltungen im Archiv liegen.
+  int get _imArchiv =>
+      st.aktiveKontakte.where((c) => c.archiviert).length +
+      st.gruppen.where((g) => g.archiviert).length;
 
   /// "Chat exportieren": erst der deutliche Hinweis, dann Text oder Webseite.
   ///
@@ -172,9 +185,9 @@ extension _Chatliste on _HomeState {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(17, 4, 17, 2),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
+      // Umbrechen statt schieben: bei grosser Schrift stand der Stern hinter dem
+      // Rand, und mit der Maus kam man nicht an ihn heran.
+      child: Wrap(runSpacing: 6, children: [
           for (final f in filter)
             Padding(
               padding: const EdgeInsets.only(right: 6),
@@ -204,8 +217,7 @@ extension _Chatliste on _HomeState {
                 ),
               ),
             ),
-        ]),
-      ),
+      ]),
     );
   }
 
@@ -561,14 +573,13 @@ extension _Chatliste on _HomeState {
                 child: Text('+ ${t('listCreate')}', style: mono(size: 12, color: p.accLight)),
               ),
             ),
-          if (!_zeigeArchiv &&
-              (st.aktiveKontakte.any((c) => c.archiviert) || st.gruppen.any((g) => g.archiviert)))
+          if (!_zeigeArchiv && _imArchiv > 0)
             InkWell(
               onTap: () => setState(() => _zeigeArchiv = true),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(22, 12, 22, 8),
                 child: Text(
-                    '${t('archived').toUpperCase()} (${st.aktiveKontakte.where((c) => c.archiviert).length + st.gruppen.where((g) => g.archiviert).length})',
+                    '${t('archived').toUpperCase()} ($_imArchiv)',
                     style: mono(size: 11, color: p.muted, spacing: 1.2)),
               ),
             ),

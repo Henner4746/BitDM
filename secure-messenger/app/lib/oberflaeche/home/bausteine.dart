@@ -380,7 +380,12 @@ extension _Bausteine on _HomeState {
                           ? p.tint
                           : (ueber || fokus ? p.wash : Colors.transparent),
                       borderRadius: BorderRadius.circular(4)),
-                  child: Text(labels[i], style: mono(size: 11, weight: FontWeight.w500, color: cur == keys[i] ? p.tintInk : p.muted)),
+                  // NIE MITTEN IM WORT UMBRECHEN: bei grosser Schrift stand
+                  // hier "Staendi / g". Was nicht passt, wird so weit kleiner,
+                  // bis es in eine Zeile passt.
+                  child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(labels[i], maxLines: 1, style: mono(size: 11, weight: FontWeight.w500, color: cur == keys[i] ? p.tintInk : p.muted))),
                 ),
               ),
             )),

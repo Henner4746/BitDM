@@ -65,6 +65,12 @@ extension _Thema on _HomeState {
     });
   }
 
+  /// Das Thema aus den Einstellungen — nicht das, zu dem das Wandern die
+  /// Anzeige gerade gebracht hat ([_thema]).
+  Thema get _gewaehltesThema => _themen.firstWhere(
+      (t) => t.id == st.einstellungen.thema,
+      orElse: () => _themen.first);
+
   /// Uebernimmt, was in den Einstellungen steht — beim Start, nach dem
   /// Entsperren und nach jeder Aenderung.
   ///
@@ -77,12 +83,17 @@ extension _Thema on _HomeState {
       _gemeldetesThema = e.thema;
       final gewaehlt = _themaGewaehlt;
       _themaGewaehlt = false;
-      final ziel = _themen.firstWhere((t) => t.id == e.thema, orElse: () => _themen.first);
+      final ziel = _gewaehltesThema;
       if (ziel.id != _thema.id) wechsleThema(ziel, sofort: !gewaehlt);
     }
     if (e.themaWandern != _gemeldetesWandern) {
+      // AUSGESCHALTET HEISST: zurueck zum gewaehlten Thema. Vorher blieb das
+      // stehen, bei dem das Wandern gerade war, und in der Auswahl war ein
+      // anderes markiert als das, das man sah.
+      final aus = (_gemeldetesWandern ?? 0) > 0 && e.themaWandern <= 0;
       _gemeldetesWandern = e.themaWandern;
       _planeWandern(e.themaWandern);
+      if (aus) wechsleThema(_gewaehltesThema);
     }
     final sprache = e.sprache;
     if (sprache != null && sprache != lang) {
@@ -150,7 +161,7 @@ extension _Thema on _HomeState {
   /// Anzeige zurueck.
   Future<void> _waehleThema(String id) async {
     if (id == st.einstellungen.thema) {
-      final ziel = _themen.firstWhere((th) => th.id == id, orElse: () => _themen.first);
+      final ziel = _gewaehltesThema;
       if (ziel.id != _thema.id || _vonThema != null) wechsleThema(ziel);
       return;
     }

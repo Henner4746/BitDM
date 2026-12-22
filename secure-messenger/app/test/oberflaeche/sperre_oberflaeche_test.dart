@@ -322,8 +322,9 @@ void main() {
     }
     expect(anzeigeThema.value.id, isNot(gespeichert));
     expect(st.einstellungen.thema, gespeichert);
-    await tester.runAsync(() => st.setzeEinstellungen(st.einstellungen.copyWith(themaWandern: 0)));
 
+    // Das Wandern bleibt an: es auszuschalten holt das Thema inzwischen schon
+    // von allein zurueck (n_dialoge_klein_test.dart).
     await zuDenEinstellungen(tester);
     await tester.ensureVisible(find.byKey(const ValueKey('thema-$gespeichert')));
     await tester.tap(find.byKey(const ValueKey('thema-$gespeichert')));
