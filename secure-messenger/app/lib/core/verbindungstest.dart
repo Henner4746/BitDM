@@ -27,6 +27,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'anhang/lager_client.dart';
+import 'net/eigenes_netz.dart';
 import 'net/netzweg.dart';
 import 'net/relay_client.dart';
 
@@ -276,7 +277,11 @@ class Verbindungstest {
     final r = await _messen(() async {
       final c = umgebung.relayClient;
       if (c == null || !c.isConnected) {
-        throw const RelayException('keine offene Verbindung zum Relay');
+        // Der haeufigste Fehler beim Selbstbauen soll nicht wie ein
+        // Netzfehler aussehen.
+        throw RelayException(serverWegTaugt(umgebung.relay)
+            ? 'keine offene Verbindung zum Relay'
+            : serverWegGrund);
       }
     });
     merke(Schritt('pruefRelay', r.$1 == null ? Befund.gut : Befund.schlecht,

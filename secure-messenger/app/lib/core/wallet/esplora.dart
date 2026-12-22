@@ -9,6 +9,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../net/eigenes_netz.dart';
+
 /// Was die Wallet vom Netz braucht. Eine Schnittstelle, damit Tests einen
 /// Server ohne Netz unterschieben koennen.
 abstract class EsploraZugang {
@@ -60,14 +62,8 @@ class TorGesperrt implements Exception {
 /// Geraet, im eigenen Netz oder zu einer .onion-Adresse.
 bool esploraUrlTaugt(String url) {
   final u = Uri.tryParse(url.trim());
-  if (u == null || u.host.isEmpty) return false;
-  if (u.scheme == 'https') return true;
-  if (u.scheme != 'http') return false;
-  final h = u.host;
-  return h == 'localhost' ||
-      h == '::1' ||
-      h.endsWith('.onion') ||
-      RegExp(r'^(127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)').hasMatch(h);
+  if (u == null) return false;
+  return serverWegTaugt(u);
 }
 
 /// Esplora ueber HTTP(S). Nicht im Browser (dart:io).
