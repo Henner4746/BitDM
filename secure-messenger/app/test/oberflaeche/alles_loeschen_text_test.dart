@@ -61,8 +61,12 @@ void main() {
           // Auch eine Wallet, die sich nicht lesen laesst, ist eine.
           setzeGroesse(tester, groesse);
           await stelleSchrift(tester, schrift);
-          await tester.ensureVisible(zeile);
-          await warte(tester, 1);
+          // Kommt weiter oben noch etwas dazu, rutscht die Zeile wieder weg.
+          for (var i = 0; i < 20; i++) {
+            await tester.ensureVisible(zeile);
+            await warte(tester, 1);
+            if (zeile.hitTestable().evaluate().isNotEmpty) break;
+          }
           // Erst jetzt: die Suche beim Start setzt den Wert sonst unter Last
           // noch einmal zurueck.
           st.walletUnlesbar = true;

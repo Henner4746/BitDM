@@ -54,7 +54,8 @@ void main() {
   /// weil der Einbrennschutz einen Dauerwecker hat.
   Future<void> warte(WidgetTester tester, [int ms = 400]) async {
     for (var i = 0; i < 4; i++) {
-      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(Duration(milliseconds: ms ~/ 2));
     }
   }

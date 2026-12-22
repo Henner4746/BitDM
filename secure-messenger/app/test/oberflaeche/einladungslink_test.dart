@@ -313,7 +313,8 @@ void main() {
 
     await tester.tap(find.text('CREATE IDENTITY'));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+    await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('I WROTE THEM DOWN'), findsOneWidget,
         reason: 'die zwoelf Woerter bleiben stehen');

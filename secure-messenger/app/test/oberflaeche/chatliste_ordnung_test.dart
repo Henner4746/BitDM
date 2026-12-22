@@ -48,7 +48,8 @@ void main() {
 
   Future<void> warte(WidgetTester tester, [int ms = 400]) async {
     for (var i = 0; i < 4; i++) {
-      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(Duration(milliseconds: ms ~/ 2));
     }
   }
@@ -153,7 +154,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(textEgalWie('Mark as unread').last);
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+    await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Nobody has written to you here yet.'), findsOneWidget);
     await warte(tester, 2400);

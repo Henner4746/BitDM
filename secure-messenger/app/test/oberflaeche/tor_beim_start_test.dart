@@ -52,7 +52,8 @@ void main() {
   // Lange genug, dass auch die Wecker des Uebungskerns ablaufen.
   Future<void> warte(WidgetTester tester) async {
     for (var i = 0; i < 4; i++) {
-      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(const Duration(milliseconds: 600));
     }
   }

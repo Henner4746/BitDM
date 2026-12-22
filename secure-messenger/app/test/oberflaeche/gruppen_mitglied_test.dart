@@ -49,7 +49,8 @@ void main() {
 
   Future<void> warte(WidgetTester tester, [int ms = 400]) async {
     for (var i = 0; i < 4; i++) {
-      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(Duration(milliseconds: ms ~/ 2));
     }
   }
@@ -180,7 +181,10 @@ void main() {
     await warte(tester);
     expect(find.text('You: Passt'), findsOneWidget);
     kern.simuliereGruppenpost(_gid, _fremd, 'Gut');
-    await warte(tester);
+    // Unter Last braucht die Liste mehr als eine Runde (1 von 3 Laeufen).
+    for (var i = 0; i < 20 && find.text('Zoe: Gut').evaluate().isEmpty; i++) {
+      await warte(tester);
+    }
     expect(find.text('Zoe: Gut'), findsOneWidget);
     await warte(tester, 2400);
   });

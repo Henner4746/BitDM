@@ -263,7 +263,8 @@ void main() {
     /// Wartet in kleinen Schritten, bis [f] dasteht.
     Future<void> bis(WidgetTester tester, Finder f) async {
       for (var i = 0; i < 20 && f.evaluate().isEmpty; i++) {
-        await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+        await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
         await tester.pump(const Duration(milliseconds: 5));
       }
       expect(f, findsOneWidget);

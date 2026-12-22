@@ -120,7 +120,8 @@ void main() {
 
   Future<void> warte(WidgetTester tester, [int ms = 400]) async {
     for (var i = 0; i < 4; i++) {
-      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(Duration(milliseconds: ms ~/ 2));
     }
   }
@@ -268,6 +269,12 @@ void main() {
   testWidgets('OHNE NETZ steht nicht "Anfrage gesendet" da', (tester) async {
     await starte(tester);
     await tippe(tester, find.text('+'));
+    // Erst das "online" vom Start abwarten: kam es unter Last danach, war die
+    // Verbindung wieder da, und der Satz, um den es geht, erschien nie.
+    for (var i = 0; i < 100 && st.verbindung != ConnectionState.online; i++) {
+      await warte(tester, 20);
+    }
+    expect(st.verbindung, ConnectionState.online);
     st.verbindung = ConnectionState.disconnected;
     await tester.enterText(
         find.byType(TextField).last, 'zyxwvutsrqponmlkjihgfedcba9876543210');

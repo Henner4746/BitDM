@@ -66,57 +66,66 @@ class EchtesLager {
 
   void _lausche() {
     _server.listen((a) async {
-      final teile = a.uri.pathSegments;
-      final k = teile.length > 1 ? teile[1] : '';
-      switch (teile.isEmpty ? '' : teile.first) {
-        case 'ablegen':
-          final groesse = int.parse(a.headers.value('X-Bitdm-Size')!);
-          final ablauf = int.parse(a.headers.value('X-Bitdm-Expires')!);
-          final gegeben = a.headers.value('X-Bitdm-Token')!;
-          if (gegeben != await marke(k, groesse, ablauf)) {
-            // Genau das, was der echte Dienst tut: 403, und nichts liegt da.
-            abgelehnt.add(k);
-            a.response.statusCode = 403;
-            break;
-          }
-          final bytes = <int>[];
-          await for (final s in a) {
-            bytes.addAll(s);
-          }
-          if (bytes.length != groesse) {
-            a.response.statusCode = 400;
-            break;
-          }
-          if (bremseBeimAblegen != null) {
-            await Future<void>.delayed(bremseBeimAblegen!);
-          }
-          bloecke[k] = Uint8List.fromList(bytes);
-          a.response.write('{"ok":true}');
-
-        case 'blob':
-          final da = bloecke[k];
-          if (da == null) {
-            a.response.statusCode = 404;
-            break;
-          }
-          final bereich = a.headers.value(HttpHeaders.rangeHeader);
-          var ab = 0;
-          if (bereich != null) {
-            ab = int.parse(
-                RegExp(r'bytes=(\d+)-').firstMatch(bereich)!.group(1)!);
-            a.response.statusCode = 206;
-          }
-          a.response.add(Uint8List.sublistView(da, ab));
-
-        case 'wegwerfen':
-          bloecke.remove(k);
-          a.response.write('{"ok":true}');
-
-        default:
-          a.response.statusCode = 404;
+      try {
+        await _antworte(a);
+      } on IOException {
+        // Mitten im Holen abgebrochen oder angehalten ([stoppe]). Der echte
+        // Dienst uebersteht das auch; hier waere es ein Fehler des Tests.
       }
-      await a.response.close();
     });
+  }
+
+  Future<void> _antworte(HttpRequest a) async {
+    final teile = a.uri.pathSegments;
+    final k = teile.length > 1 ? teile[1] : '';
+    switch (teile.isEmpty ? '' : teile.first) {
+      case 'ablegen':
+        final groesse = int.parse(a.headers.value('X-Bitdm-Size')!);
+        final ablauf = int.parse(a.headers.value('X-Bitdm-Expires')!);
+        final gegeben = a.headers.value('X-Bitdm-Token')!;
+        if (gegeben != await marke(k, groesse, ablauf)) {
+          // Genau das, was der echte Dienst tut: 403, und nichts liegt da.
+          abgelehnt.add(k);
+          a.response.statusCode = 403;
+          break;
+        }
+        final bytes = <int>[];
+        await for (final s in a) {
+          bytes.addAll(s);
+        }
+        if (bytes.length != groesse) {
+          a.response.statusCode = 400;
+          break;
+        }
+        if (bremseBeimAblegen != null) {
+          await Future<void>.delayed(bremseBeimAblegen!);
+        }
+        bloecke[k] = Uint8List.fromList(bytes);
+        a.response.write('{"ok":true}');
+
+      case 'blob':
+        final da = bloecke[k];
+        if (da == null) {
+          a.response.statusCode = 404;
+          break;
+        }
+        final bereich = a.headers.value(HttpHeaders.rangeHeader);
+        var ab = 0;
+        if (bereich != null) {
+          ab = int.parse(
+              RegExp(r'bytes=(\d+)-').firstMatch(bereich)!.group(1)!);
+          a.response.statusCode = 206;
+        }
+        a.response.add(Uint8List.sublistView(da, ab));
+
+      case 'wegwerfen':
+        bloecke.remove(k);
+        a.response.write('{"ok":true}');
+
+      default:
+        a.response.statusCode = 404;
+    }
+    await a.response.close();
   }
 
   Future<void> stoppe() => _server.close(force: true);

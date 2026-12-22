@@ -2,7 +2,7 @@
 #
 # Bis 25.09.2026 gab es keine: die Tests liefen nur, wenn jemand sie von Hand
 # startete. Zwei Auftraege:
-#   app     — flutter analyze + flutter test, auf WINDOWS, weil die Testhilfen
+#   app     — flutter analyze + flutter test in vier Teilen, auf WINDOWS, weil die Testhilfen
 #             Relay und Zwischenlager mit `py` starten (dem Python-Starter von
 #             Windows) und die Tests genau dort gepflegt werden.
 #   server  — pytest fuer Relay und Zwischenlager, auf Linux wie im Betrieb.
@@ -22,7 +22,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # AUF VIER RECHNER VERTEILT (seit 22.12.2026). Es sind fast 4000 Tests, viele
+  # davon warten auf echte Uhren oder starten einen echten Relay. Alle auf einem
+  # Runner brauchten 30 Minuten, und unter der Last kippten je Lauf ein bis drei
+  # andere. Jeder Teil nimmt jede vierte Datei und laesst nur zwei gleichzeitig
+  # laufen. Kein `retry`: ein Test, der manchmal rot ist, hat am 22.12.2026
+  # einen echten Fehler im Relay gezeigt.
   app:
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [0, 1, 2, 3]
     runs-on: windows-latest
     timeout-minutes: 45
     # `py` nimmt sonst das neueste Python auf dem Runner, nicht das von
@@ -52,9 +62,17 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - name: flutter analyze
+        if: matrix.teil == 0
         run: flutter analyze --no-fatal-infos
       - name: flutter test
-        run: flutter test
+        shell: bash
+        env:
+          TEIL: ${{ matrix.teil }}
+        run: |
+          mapfile -t dateien < <(find test -name '*_test.dart' | LC_ALL=C sort | awk -v t="$TEIL" 'NR % 4 == t')
+          echo "${#dateien[@]} Dateien in Teil $TEIL"
+          [ "${#dateien[@]}" -gt 50 ]
+          flutter test -j 2 "${dateien[@]}"
 
   server:
     runs-on: ubuntu-latest

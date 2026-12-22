@@ -195,7 +195,8 @@ void main() {
   Future<void> bisSecure(WidgetTester tester) async {
     await tester.tap(find.text('CREATE IDENTITY'));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+    await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
     await woerterNotiert(tester);
     await tester.pump(const Duration(milliseconds: 400));
@@ -278,7 +279,8 @@ void main() {
     // `_sorgeFuerFokus` beim Bildschirmwechsel dorthin gelegt hat.
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+    await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
 
     // Bis der Verbindungsversuch der Attrappe ausgelaufen ist (900 ms in

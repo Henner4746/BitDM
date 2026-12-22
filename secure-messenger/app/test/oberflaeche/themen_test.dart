@@ -76,7 +76,8 @@ void main() {
 
     Future<void> warte(WidgetTester tester, [int ms = 400]) async {
       for (var i = 0; i < 4; i++) {
-        await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+        await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
         await tester.pump(Duration(milliseconds: ms ~/ 2));
       }
     }
@@ -116,7 +117,8 @@ void main() {
       await tester.ensureVisible(find.byKey(const ValueKey('thema-phosphor')));
       await tester.tap(find.byKey(const ValueKey('thema-phosphor')));
       // Ein Bild nach der Wahl: der Wechsel laeuft, ohne Schleier.
-      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump();
       expect(find.byType(ChiffreSchleier), findsNothing, reason: 'der Schleier ist wieder da');
 
