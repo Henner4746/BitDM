@@ -369,7 +369,11 @@ class Verbindungstest {
           sonst: 'n_leitung.serverWeg',
           // Zu einer Absage steht im Satz selbst, was zu tun ist.
           rat: switch (g.hinweis) {
-            'n_leitung.leitungTot' => 'n_leitung.ratGleich',
+            // Die Leitung war eben noch offen: dann liegt es nicht daran,
+            // dass dieses Netz BitDM sperrt.
+            'n_leitung.leitungTot' ||
+            'n_leitung.keineAntwort' =>
+              'n_leitung.ratGleich',
             'n_leitung.nurHttps' => null,
             final h? when h.startsWith('relay.') => null,
             _ => 'n_leitung.ratServer',
