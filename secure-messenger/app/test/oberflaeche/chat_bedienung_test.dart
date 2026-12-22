@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/sende_stelle.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
@@ -304,12 +305,7 @@ void main() {
     await inDieUnterhaltung(tester);
     final vorher = st.verlaufVon(alice()).length;
     expect(find.text('Hold to schedule'), findsNothing);
-    // Nahe der linken oberen Ecke: in der Mitte liegt im Testlauf (debug) der
-    // Entwickler-Sprungknopf unten rechts ueber dem Knopf.
-    Future<void> tippeSenden() async {
-      final knopf = find.byKey(const ValueKey('senden-knopf'));
-      await tester.tapAt(tester.getTopLeft(knopf) + const Offset(8, 8));
-    }
+    Future<void> tippeSenden() => tippeMikro(tester, 'senden-knopf');
     await tippeSenden();
     await warte(tester);
     expect(find.text('Hold to schedule'), findsOneWidget);

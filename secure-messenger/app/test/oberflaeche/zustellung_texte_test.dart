@@ -26,7 +26,7 @@ void main() {
   Future<void> plane(WidgetTester tester) async {
     await tester.enterText(schreibfeld, 'bis morgen');
     await warte(tester);
-    await tester.longPressAt(tester.getTopLeft(sendeknopf) + const Offset(6, 12));
+    await tester.longPressAt(tester.getTopLeft(sendeknopf) + amSendeRand);
     await warte(tester);
     // Tag und Uhrzeit so lassen, wie sie vorgeschlagen sind.
     for (var i = 0; i < 2; i++) {

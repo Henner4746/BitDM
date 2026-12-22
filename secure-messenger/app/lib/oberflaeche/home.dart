@@ -128,6 +128,7 @@ part 'home/wallet.dart';
 part 'home/anhaenge.dart';
 part 'home/anhang_mehr.dart';
 part 'home/sprach_blase.dart';
+part 'home/eingabe_senden.dart';
 part 'home/knopf_paar.dart';
 part 'home/fotos.dart';
 part 'home/datei_vorschau.dart';

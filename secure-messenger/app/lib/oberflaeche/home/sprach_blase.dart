@@ -243,19 +243,7 @@ extension _SprachBlase on _HomeState {
           child: GestureDetector(
             key: const ValueKey('mikro-laeuft'),
             onTap: () => _schickeAufnahme(cid),
-            child: Container(
-              height: Masse.eingabeHoehe,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              decoration: BoxDecoration(
-                  color: p.accent,
-                  borderRadius: BorderRadius.circular(Masse.eingabeRund),
-                  border: Border.all(color: p.accent)),
-              child: ExcludeSemantics(
-                child: Text(t('send').toUpperCase(),
-                    style: mono(size: 11.5, weight: FontWeight.w600, color: p.onAcc, spacing: 1.2)),
-              ),
-            ),
+            child: _sendeFlaeche(bereit: true),
           ),
         ),
       ];

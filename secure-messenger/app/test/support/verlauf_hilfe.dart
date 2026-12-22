@@ -15,7 +15,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide ConnectionState;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'sende_stelle.dart';
 import 'woerter_probe_hilfe.dart';
+
+export 'sende_stelle.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -190,11 +193,10 @@ Finder zeileMit(String teil) =>
 final schreibfeld = find.byKey(const ValueKey('schreibfeld'));
 final sendeknopf = find.byKey(const ValueKey('senden-knopf'));
 
-/// Tippt auf "Senden", am linken Rand: im Testbau liegt der Entwicklerknopf
-/// unten rechts halb darueber.
+/// Tippt auf "Senden" (siehe sende_stelle.dart).
 Future<void> tippeSenden(WidgetTester tester,
         {PointerDeviceKind art = PointerDeviceKind.touch}) =>
-    tester.tapAt(tester.getTopLeft(sendeknopf) + const Offset(6, 24), kind: art);
+    tester.tapAt(tester.getTopLeft(sendeknopf) + amSendeRand, kind: art);
 
 /// Vom ersten Start bis zur Chatliste.
 Future<void> bisZurListe(WidgetTester tester, AppState st) async {
