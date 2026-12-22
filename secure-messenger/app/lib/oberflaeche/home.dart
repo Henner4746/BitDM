@@ -465,9 +465,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       FocusManager.instance.addListener(_fokusNachfassen);
     }
     _setzeMeldetexte();
-    // Einladungslinks: vom Start (main.dart) und, auf Android, jeder spaetere.
+    // Einladungslinks: vom Start (main.dart) und jeder spaetere — von Android,
+    // oder am Rechner von einem zweiten Start, der sich hier meldet.
     _einladungen.addListener(_einladungAngekommen);
-    if (_nurAufAndroid) {
+    if (!kIsWeb) {
       _einladungsKanal = EinladungsKanal()..horche(_einladungen.nimmLink);
     }
     _starte();

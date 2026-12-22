@@ -9,10 +9,14 @@
 //   Web-Fassung    /app/?add=<ID> oder /app/#add=<ID>, einmal beim Start
 //                  aus Uri.base (main.dart).
 //   Linux/Windows  bitdm://add/<ID> als Startargument (main.dart, main(args)).
-//                  ANGEMELDET IST DAS SCHEMA DORT NOCH NICHT: ein Link bei
-//                  offener App startete eine zweite BitDM auf derselben
-//                  Datenbank (windows/bitdm.iss, docs/LINUX.md). Ein Link
-//                  oeffnet am PC also bitdm.net/add, und man kopiert die ID.
+//                  Laeuft BitDM schon, reicht der zweite Start den Link an das
+//                  offene Fenster weiter und endet; er kommt dann ueber
+//                  denselben Kanal wie unter Android
+//                  (linux/runner/einladung_kanal.cc,
+//                  windows/runner/einladung_kanal.cpp).
+//                  ANGEMELDET ist das Schema unter Linux mit dem Menueeintrag
+//                  (menueeintrag.sh im Archiv), unter Windows noch nicht —
+//                  warum, steht in windows/bitdm.iss.
 //
 // Was er bewirkt, ist ueberall dasselbe: "Kontakt hinzufuegen" geht mit der ID
 // im Feld auf (home/einladungslink.dart). HINZUGEFUEGT WIRD NIE VON SELBST, erst
@@ -161,10 +165,11 @@ class Einladungseingang extends ChangeNotifier {
   void vergiss() => _wartend = null;
 }
 
-/// Der Draht zu Android (EinladungsKanal.kt, Kanal bitdm/einladung).
+/// Der Draht zur Plattform (Kanal bitdm/einladung): EinladungsKanal.kt unter
+/// Android, einladung_kanal.cc unter Linux, einladung_kanal.cpp unter Windows.
 ///
 /// ABHOLEN STATT SCHIEBEN. Dart fragt beim Start mit 'holeLink'; bringt
-/// Android spaeter einen neuen Link, stoesst die Gegenseite mit 'neu' an, und
+/// die Plattform spaeter einen neuen Link, stoesst die Gegenseite mit 'neu' an, und
 /// Dart holt ihn ab. So geht ein Link, der vor dem ersten Bild kommt, nicht
 /// verloren, und keiner kommt zweimal an: wer ihn abholt, nimmt ihn mit.
 class EinladungsKanal {
@@ -173,7 +178,7 @@ class EinladungsKanal {
 
   final MethodChannel _kanal;
 
-  /// Holt den Link vom Start und jeden, den Android spaeter bringt.
+  /// Holt den Link vom Start und jeden, den die Plattform spaeter bringt.
   void horche(void Function(String link) beiLink) {
     _kanal.setMethodCallHandler((aufruf) async {
       if (aufruf.method == 'neu') await hole(beiLink);
@@ -182,14 +187,14 @@ class EinladungsKanal {
     unawaited(hole(beiLink));
   }
 
-  /// Fragt einmal nach. Wirft nie: ohne den Kanal (Test, Rechner, Browser)
+  /// Fragt einmal nach. Wirft nie: ohne den Kanal (Test, macOS, Browser)
   /// gibt es auch keinen Link.
   Future<void> hole(void Function(String link) beiLink) async {
     try {
       final link = await _kanal.invokeMethod<String>('holeLink');
       if (link != null && link.isNotEmpty) beiLink(link);
     } on MissingPluginException {
-      // Kein Android: nichts abzuholen.
+      // Den Kanal gibt es hier nicht: nichts abzuholen.
     } on PlatformException {
       // Die Gegenseite hatte nichts Brauchbares: dann eben kein Link.
     }
