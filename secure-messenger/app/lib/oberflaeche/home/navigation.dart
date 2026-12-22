@@ -14,6 +14,13 @@ const List<String> reiter = ['chats', 'id', 'set'];
 extension _Navigation on _HomeState {
   // ---- actions ----
   void go(String s) {
+    // NACH DEM WIEDERHERSTELLEN FUEHRT DER SCHUTZ-SCHRITT ZUR CHATLISTE. Dort
+    // liegen die Karten, die jetzt zaehlen: "Sicherung einspielen", und dass
+    // ein anderes Geraet dieses hier noch aufnehmen muss.
+    if (screen == 'secure') {
+      if (s == 'id' && _schutzNachUmzug) s = 'chats';
+      _schutzNachUmzug = false;
+    }
     // Die Richtung mitfuehren, damit ein Tippen auf die Leiste genauso
     // aussieht wie ein Wischen dorthin. Sonst kaeme der Bildschirm beim Tippen
     // immer von rechts, auch wenn man nach links gegangen ist.
@@ -23,6 +30,11 @@ extension _Navigation on _HomeState {
     // und sie geht dort auf, wo man sie verlassen hat — beim Testen war das
     // ganz oben, bei der aeltesten Nachricht.
     if (screen == 'chat' && s != 'chat') _scrollChat = null;
+    // Und "Kontakt hinzufuegen" nimmt seine Auskunft mit.
+    if (screen == 'add' && s != 'add') {
+      reqErgebnis = null;
+      st.vergissAdressFehler();
+    }
     final von = reiter.indexOf(screen);
     final nach = reiter.indexOf(s);
     if (von >= 0 && nach >= 0 && von != nach) _richtung = nach > von ? 1 : -1;
@@ -66,7 +78,8 @@ extension _Navigation on _HomeState {
       'chat' || 'add' => 'chats',
       'test' || 'nahHilfe' || 'hilfe' => 'set',
       'secure' => 'id',
-      'restore' => 'onboard',
+      // Mit Identitaet: "Woerter neu eingeben" aus der Chatliste.
+      'restore' => st.hatIdentitaet ? 'chats' : 'onboard',
 
       // Die Reiter: zurueck heisst zum ersten Reiter, wie ueberall unter
       // Android.
@@ -95,8 +108,8 @@ extension _Navigation on _HomeState {
         setState(() => sheet = false);
       case '#probe':
         _probeZurListe();
-      case 'onboard':
-        setState(() { screen = 'onboard'; restoreFehler = null; });
+      case 'onboard' || 'chats' when screen == 'restore':
+        _verlasseWiederherstellung();
       case 'id' when screen == 'secure':
         // Zurueck vom Absicherungs-Bildschirm ist "ohne Schutz weiter" —
         // mit derselben Rueckfrage wie die Knoepfe (SEC-H1).
@@ -217,7 +230,7 @@ extension _Navigation on _HomeState {
               child: GestureDetector(
                 onTap: () => go(it[0]),
                 child: Container(
-                  padding: const EdgeInsets.only(top: 11, bottom: 15),
+                  padding: const EdgeInsets.fromLTRB(4, 11, 4, 15),
                   // Der Balken und die Schriftfarbe wandern mit. Ein Sprung
                   // sagt "es ist etwas anderes", eine Bewegung sagt "du bist
                   // dorthin gegangen" — und genau das ist beim Wischen die
@@ -228,7 +241,13 @@ extension _Navigation on _HomeState {
                     duration: Bewegung.klein,
                     curve: Curves.easeOut,
                     style: mono(size: 10.5, weight: FontWeight.w500, color: active == it[0] ? p.ink : p.dim, spacing: 1.2),
-                    child: Text(it[1].toUpperCase()),
+                    // EINE ZEILE, NOTFALLS KLEINER. "EINSTELLUNGEN" brach auf
+                    // 360 dp schon bei Schrift 1,3 zu "EINSTELLUNGE / N" um.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(it[1].toUpperCase(),
+                          maxLines: 1, softWrap: false),
+                    ),
                   ),
                 ),
               ),

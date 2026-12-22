@@ -8,7 +8,7 @@
 import 'dart:async';
 import 'dart:io' show File, Platform, Process;
 import 'package:flutter/foundation.dart'
-    show kDebugMode, kIsWeb, defaultTargetPlatform, TargetPlatform;
+    show kDebugMode, kIsWeb, defaultTargetPlatform, listEquals, TargetPlatform;
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import '../app_state.dart';
@@ -34,6 +34,7 @@ import '../bewegung.dart';
 import '../masse.dart';
 import '../core/crypto/wordlist_english.dart';
 import '../core/crypto/address.dart';
+import '../core/einladung.dart';
 import '../core/einladung_eingang.dart';
 import '../core/empfang.dart';
 import '../core/freund_einladen.dart';
@@ -159,9 +160,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// deshalb vergisst [_raeumeOberflaecheAuf] sie mit.
   WoerterProbe? _probe;
 
-  /// Ob die letzte Kontrolle danebenging: dann steht der Hinweis bei der
-  /// Liste, ueber "Habe ich notiert".
-  bool _probeFalsch = false;
+  /// Ob der Schutz-Schritt ('secure') nach einem Wiederherstellen dasteht und
+  /// nicht nach dem Anlegen. Dann geht es danach zur Chatliste statt zu "Meine
+  /// ID" ([_Navigation.go]).
+  bool _schutzNachUmzug = false;
+
+  /// Welche Nummern (1 bis 12) bei der letzten Kontrolle nicht stimmten: dann
+  /// steht der Hinweis ueber der Liste. Leer: nichts zu sagen.
+  List<int> _probeFalsch = const [];
 
   /// Ob die Kontrolle stimmt: dann steht auf 'phrase' der naechste Schritt.
   bool _probeGeschafft = false;
@@ -319,9 +325,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   bool sheet = false, panic = false, wiped = false, copied = false;
 
-  /// Ob die zwoelf Woerter auf 'phrase' kopiert wurden — dann steht der
-  /// Hinweis unter dem Knopf (identitaet.dart, _woerterKopierknopf).
-  bool woerterKopiert = false;
+  /// Wie oft die zwoelf Woerter auf 'phrase' kopiert wurden — ab dem ersten
+  /// Mal steht der Hinweis unter dem Knopf, und jedes weitere startet seine
+  /// Frist neu (identitaet.dart, _woerterKopierknopf).
+  int woerterKopiert = 0;
 
   /// Was das letzte "Anfrage senden" bewirkt hat; null, solange es nichts zu
   /// sagen gibt. Bis 15.10.2026 ein bool, und "wahr" hiess immer "Anfrage
@@ -391,6 +398,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   final suchCtl = TextEditingController();
 
   final addCtl = TextEditingController();
+
+  /// Was zuletzt in [addCtl] stand, siehe [_addGeaendert].
+  String _addZuletzt = '';
 
   /// Nur fuer den sichtbaren Fokusrahmen der beiden mehrzeiligen Felder.
   ///
@@ -467,6 +477,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       _addFokus.addListener(_aktualisiere);
       FocusManager.instance.addListener(_fokusNachfassen);
     }
+    addCtl.addListener(_addGeaendert);
     _setzeMeldetexte();
     // Einladungslinks: vom Start (main.dart) und, auf Android, jeder spaetere.
     _einladungen.addListener(_einladungAngekommen);
@@ -485,6 +496,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Eine Methode aus einer Extension ergibt bei jedem Abgreifen eine neue.
   void _einladungAngekommen() {
     if (mounted) setState(() {});
+  }
+
+  /// DIE AUSKUNFT UNTER "ANFRAGE SENDEN" GEHOERT ZU DER ID, DIE IM FELD
+  /// STAND. Aendert sich das Feld, geht sie weg: "Steht schon in deinen
+  /// Kontakten" stand sonst auch unter der naechsten, ganz anderen ID.
+  void _addGeaendert() {
+    // Auch ein Cursorsprung meldet sich hier.
+    if (addCtl.text == _addZuletzt) return;
+    _addZuletzt = addCtl.text;
+    if (!mounted) return;
+    if (reqErgebnis != null) setState(() => reqErgebnis = null);
+    st.vergissAdressFehler();
   }
 
   /// Startet den Zustand und waehlt danach den ersten Bildschirm — beim
@@ -763,11 +786,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // sofort als gelesen (AppState.offeneUnterhaltung).
     st.offeneUnterhaltung = screen == 'chat' ? chat : null;
 
-    // DIE ZWOELF WOERTER NACH DEM ANLEGEN: Screenshot-Schutz, solange sie
-    // dastehen — gleich, was in den Einstellungen steht (die gelten fuer die
-    // Unterhaltungen). Am Bildschirmwechsel gemessen und nicht an jedem Weg
-    // dorthin: 'phrase' wird an mehreren Stellen direkt gesetzt.
-    final phraseSichtbar = st.bereit && !st.gesperrt && screen == 'phrase';
+    // DIE ZWOELF WOERTER NACH DEM ANLEGEN UND BEIM EINGEBEN: Screenshot-
+    // Schutz, solange sie dastehen — gleich, was in den Einstellungen steht
+    // (die gelten fuer die Unterhaltungen). Am Bildschirmwechsel gemessen und
+    // nicht an jedem Weg dorthin: 'phrase' wird an mehreren Stellen direkt
+    // gesetzt.
+    final phraseSichtbar = st.bereit && !st.gesperrt &&
+        (screen == 'phrase' || screen == 'restore');
     if (phraseSichtbar != _phraseGeschuetzt) {
       _phraseGeschuetzt = phraseSichtbar;
       unawaited(st.geheimnisSichtbar(phraseSichtbar));

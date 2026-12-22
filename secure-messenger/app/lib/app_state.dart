@@ -2076,6 +2076,9 @@ class AppState extends ChangeNotifier {
         : m.copyWith(status: frueh);
     verlaeufe[chatId] = [...?verlaeufe[chatId], mit];
     _planeVerfall();
+    // WER SCHREIBT, HAT ANGEFANGEN, und fragt nicht mehr nach der Sicherung.
+    // Eine Karte, die nur Wegtippen kennt, stuende sonst ewig da.
+    sicherungAngebotWeg();
   }
 
   /// Zaehlt die Laeufe von [_ladeKontakteNeu].
@@ -2175,13 +2178,21 @@ class AppState extends ChangeNotifier {
   ///
   /// Wirft [AlteDatenException], wenn hier noch verschluesselte Nachrichten
   /// liegen; erst mit [alteDatenVerwerfen] werden sie geloescht.
-  Future<void> identitaetAnlegen({bool alteDatenVerwerfen = false}) async {
+  ///
+  /// [kontrolleOffen]: gleich mitspeichern, dass die Kontrolle der Woerter noch
+  /// aussteht ([AppPreferences.woerterPruefen]). SO FRUEH WIE MOEGLICH und
+  /// nicht erst bei "Spaeter": wer die App auf den Woertern oder in der
+  /// Kontrolle schloss, landete beim naechsten Start in der Chatliste und
+  /// hoerte nie wieder etwas von seinen Woertern (Testlauf vom 22.12.2026).
+  /// Weg geht der Merker mit der bestandenen Kontrolle oder der Erinnerung.
+  Future<void> identitaetAnlegen(
+      {bool alteDatenVerwerfen = false, bool kontrolleOffen = false}) async {
     final echt = _echt;
     frischePhrase = echt == null
         ? await core.createIdentity()
         : await echt.createIdentity(alteDatenVerwerfen: alteDatenVerwerfen);
     _identitaetDa();
-    sicherungAnbieten = false;
+    if (kontrolleOffen) await _merkeVorab((e) => e.copyWith(woerterPruefen: true));
     await _nachIdentitaet();
     notifyListeners();
   }
@@ -2196,6 +2207,18 @@ class AppState extends ChangeNotifier {
     schluesselspeicherZu = false;
     _speicherFehlversuche = 0;
     bereit = true;
+  }
+
+  /// Schreibt etwas in die Einstellungen einer eben entstandenen Identitaet,
+  /// BEVOR [_nachIdentitaet] sie laedt. Scheitert nie laut: ein Merker darf
+  /// Anlegen und Wiederherstellen nicht aufhalten.
+  Future<void> _merkeVorab(
+      AppPreferences Function(AppPreferences) aendere) async {
+    try {
+      await core.setPreferences(aendere(await core.getPreferences()));
+    } on Object {
+      // Dann eben ohne.
+    }
   }
 
   /// Wirft [AlteDatenException], wenn hier Nachrichten liegen, die mit
@@ -2221,7 +2244,7 @@ class AppState extends ChangeNotifier {
       // DAS EINSPIELEN GLEICH ANBIETEN (Karte ueber der Chatliste): die
       // Woerter bringen die Identitaet zurueck, Kontakte und Verlauf nur eine
       // Sicherung.
-      sicherungAnbieten = true;
+      await _merkeVorab((e) => e.copyWith(sicherungAngebot: true));
       // Eine alte Meldung vom Fehlversuch davor gehoert nicht mehr hierher.
       if (letzterFehler == 'phraseUngueltig') letzterFehler = null;
       await _nachIdentitaet();
@@ -2276,9 +2299,18 @@ class AppState extends ChangeNotifier {
   /// damit die Oberflaeche einen angenommenen Kontakt gleich oeffnen kann.
   Future<({Hinzugefuegt art, String? id})> kontaktHinzufuegen(
       String adresse) async {
+    // DIE EIGENE ID lehnt der Kern ab wie einen Tippfehler, und dann stand da
+    // "keine gueltige BitDM-ID". Sie ist gueltig, es ist nur die falsche: wer
+    // sie aus der Zwischenablage einfuegt, soll das erfahren.
+    if (meineAdresse.isNotEmpty &&
+        BitdmAddress.normalize(adresse) == BitdmAddress.normalize(meineAdresse)) {
+      letzterFehler = 'eigeneId';
+      notifyListeners();
+      return (art: Hinzugefuegt.ungueltig, id: null);
+    }
     try {
       final k = await core.addContact(adresse);
-      if (letzterFehler == 'adresseUngueltig') letzterFehler = null;
+      vergissAdressFehler();
       // VOR dem Neuladen: danach steht der Kontakt schon im neuen Zustand da.
       final warAktiv =
           kontakte.any((c) => c.id == k.id && c.state == ContactState.active);
@@ -2892,12 +2924,18 @@ class AppState extends ChangeNotifier {
   // (Erstnutzer-Bewertung vom 20.12.2026).
 
   /// Nach dem Wiederherstellen mit den zwoelf Woertern: "Sicherung
-  /// einspielen" anbieten. Nur bis zum Einspielen oder "Nicht jetzt" — und
-  /// nur in dieser Sitzung; die Einstellungen haben das Einspielen weiter.
-  bool sicherungAnbieten = false;
+  /// einspielen" anbieten — bis zum Einspielen, "Nicht jetzt" oder zur ersten
+  /// eigenen Nachricht ([_haengeEigeneAn]), auch ueber einen Neustart hinweg
+  /// ([AppPreferences.sicherungAngebot]). Die Einstellungen haben das
+  /// Einspielen weiter.
+  bool get sicherungAnbieten => einstellungen.sicherungAngebot;
 
   void sicherungAngebotWeg() {
-    sicherungAnbieten = false;
+    if (!sicherungAnbieten) return;
+    // SOFORT WEG, gespeichert wird gleich danach: die Karte soll nicht stehen
+    // bleiben, bis die Datenbank fertig ist.
+    einstellungen = einstellungen.copyWith(sicherungAngebot: false);
+    unawaited(_merkeEinstellung((e) => e));
     notifyListeners();
   }
 
@@ -3061,7 +3099,7 @@ class AppState extends ChangeNotifier {
   Future<int?> _spieleEin(Uint8List daten) async {
     try {
       final n = await core.spieleSicherungEin(daten);
-      sicherungAnbieten = false;
+      sicherungAngebotWeg();
       await _ladeKontakteNeu();
       for (final id in verlaeufe.keys.toList()) {
         await _ladeNeu(id);
@@ -3887,6 +3925,15 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Ob die letzte Meldung zum Feld "Kontakt hinzufuegen" gehoert.
+  bool get adressFehler =>
+      letzterFehler == 'adresseUngueltig' || letzterFehler == 'eigeneId';
+
+  /// Nimmt nur eine Meldung zu diesem Feld weg, keine andere.
+  void vergissAdressFehler() {
+    if (adressFehler) vergissFehler();
+  }
+
   /// Setzt eine Fehlermeldung, die nicht aus einem Kernaufruf kommt — etwa
   /// "Dateien gehen im Browser nicht", bevor ueberhaupt etwas versucht wird.
   void meldeFehler(String schluessel) {
@@ -4189,7 +4236,6 @@ class AppState extends ChangeNotifier {
     reaktionen.clear();
     stimmen.clear();
     frischePhrase = null;
-    sicherungAnbieten = false;
     letzterFehler = null;
     letzteTechnischeMeldung = null;
     verbindung = ConnectionState.disconnected;

@@ -223,6 +223,11 @@ void main() {
     expect(meldung(), findsOneWidget);
     expect(find.text(en['keyStoreTitle']!.toUpperCase()), findsOneWidget);
     expect(find.text(en['keyStoreLinux']!), findsOneWidget);
+    // Wer gar keinen hat, muss erfahren, was er installieren soll.
+    for (final s in ['en', 'de']) {
+      expect(strings[s]!['keyStoreLinux'], contains('gnome-keyring'));
+      expect(strings[s]!['keyStoreLinux'], contains('KWallet'));
+    }
     expect(find.text(en['keyStoreSafe']!), findsOneWidget);
     // Kein Onboarding: weder Anlegen noch Wiederherstellen.
     expect(knopf('create'), findsNothing);

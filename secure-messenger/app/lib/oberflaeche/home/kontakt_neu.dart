@@ -18,7 +18,10 @@ extension _KontaktNeu on _HomeState {
           hinweis: t('scanHint'),
           keineKamera: t('scanNoCamera'),
           abbrechen: t('cancel'),
-          // BEIDE STELLEN MUESSEN NORMALISIEREN, und beide auf dieselbe Art.
+          // BEIDE STELLEN MUESSEN DASSELBE LESEN, und beide auf dieselbe Art
+          // ([findeId]: normalisiert und nimmt auch den Einladungslink, den
+          // "Meine ID" fuer Kamera-Apps zeigt; Fassungen bis 2.2.0 lasen nur
+          // die nackte ID).
           //
           // Hier stand `RegExp(r'[s-]')` — eine Zeichenklasse aus 's' und '-',
           // nicht "Leerraum oder Strich". Aus jeder gescannten Adresse fiel
@@ -31,12 +34,14 @@ extension _KontaktNeu on _HomeState {
           // oben nicht, und HIER faellt die Entscheidung. Deshalb steht jetzt
           // an beiden Stellen dieselbe Funktion statt einer zweiten
           // handgeschriebenen Fassung davon.
-          istGueltig: (s) => st.adresseGueltig(BitdmAddress.normalize(s)),
+          istGueltig: (s) => findeId(s, gueltig: st.adresseGueltig) != null,
         ),
       ),
     );
     if (adresse == null || !mounted) return;
-    setState(() => addCtl.text = adresseFormatiert(BitdmAddress.normalize(adresse)));
+    final id = findeId(adresse, gueltig: st.adresseGueltig);
+    if (id == null) return;
+    setState(() => addCtl.text = adresseFormatiert(id));
   }
 
   /// Ob "QR-Bild öffnen" hier geht: am PC (Windows, Linux) ueber die
@@ -313,9 +318,17 @@ extension _KontaktNeu on _HomeState {
         const SizedBox(height: 16),
         _knopfBreite(outlineBtn(t('sendReq'), sendReq, padding: const EdgeInsets.all(13))),
         if (reqErgebnis case final erg?) _anfrageKarte(erg),
-        if (st.letzterFehler == 'adresseUngueltig') ...[
+        if (st.adressFehler) ...[
           const SizedBox(height: 12),
-          Text(t('badAddress'), style: mono(size: 11.5, color: p.accLight, height: 1.5)),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+                t(st.letzterFehler == 'eigeneId'
+                    ? 'n_einstieg.eigeneId'
+                    : 'badAddress'),
+                key: const ValueKey('adress-fehler'),
+                style: mono(size: 11.5, color: p.accLight, height: 1.5)),
+          ),
         ],
         // Wie auf 'secure': im Fenster schob der Spacer die 11-pt-Fussnote an
         // den unteren Fensterrand, mit mehreren hundert Pixeln Leere darueber.

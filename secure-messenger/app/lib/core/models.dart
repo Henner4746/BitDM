@@ -1009,12 +1009,20 @@ class AppPreferences {
   /// es bei jedem Start nicht erneut piept.
   final String? fassungGemeldet;
 
-  /// DIE ZWOELF WOERTER SIND NOCH NICHT GEPRUEFT: beim Anlegen stand bei der
-  /// Kontrolle "Spaeter" (lib/core/woerter_probe.dart). Beim naechsten Start
-  /// erinnert die App EINMAL daran und setzt es danach zurueck — ob der Nutzer
-  /// dann prueft oder nicht. Ab Werk aus: wer wiederherstellt, hat die Woerter
-  /// ja schon in der Hand.
+  /// DIE ZWOELF WOERTER SIND NOCH NICHT GEPRUEFT. Gesetzt gleich beim Anlegen,
+  /// geloescht mit der bestandenen Kontrolle (lib/core/woerter_probe.dart).
+  /// Steht es beim naechsten Start noch da — "Spaeter", oder die App wurde auf
+  /// den Woertern geschlossen —, erinnert die App EINMAL daran und setzt es
+  /// zurueck, ob der Nutzer dann prueft oder nicht. Ab Werk aus: wer
+  /// wiederherstellt, hat die Woerter ja schon in der Hand.
   final bool woerterPruefen;
+
+  /// NACH DEM WIEDERHERSTELLEN IST DAS EINSPIELEN EINER SICHERUNG NOCH OFFEN:
+  /// die Karte ueber der Chatliste (AppState.sicherungAnbieten) steht da, bis
+  /// jemand einspielt, sie wegtippt oder eine Nachricht schreibt. GESPEICHERT,
+  /// weil die Datei oft erst geholt werden muss — nach einem Neustart war die
+  /// Karte sonst weg.
+  final bool sicherungAngebot;
 
   /// Das gewaehlte Thema (siehe lib/themen.dart), als Kennung.
   final String thema;
@@ -1113,6 +1121,7 @@ class AppPreferences {
     this.fassungSpaeter,
     this.fassungGemeldet,
     this.woerterPruefen = false,
+    this.sicherungAngebot = false,
     this.sicherungErinnern = true,
     this.sicherungSeit,
     this.sicherungErinnert,
@@ -1144,6 +1153,7 @@ class AppPreferences {
     String? fassungSpaeter,
     String? fassungGemeldet,
     bool? woerterPruefen,
+    bool? sicherungAngebot,
     bool? sicherungErinnern,
     DateTime? sicherungSeit,
     DateTime? sicherungErinnert,
@@ -1173,6 +1183,7 @@ class AppPreferences {
         fassungSpaeter: fassungSpaeter ?? this.fassungSpaeter,
         fassungGemeldet: fassungGemeldet ?? this.fassungGemeldet,
         woerterPruefen: woerterPruefen ?? this.woerterPruefen,
+        sicherungAngebot: sicherungAngebot ?? this.sicherungAngebot,
         sicherungErinnern: sicherungErinnern ?? this.sicherungErinnern,
         sicherungSeit: sicherungSeit ?? this.sicherungSeit,
         sicherungErinnert: sicherungErinnert ?? this.sicherungErinnert,

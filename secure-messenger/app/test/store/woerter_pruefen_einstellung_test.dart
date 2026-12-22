@@ -36,8 +36,9 @@ void main() {
     var chats = ChatRepository(db, SignalStoreRepository(db));
     expect(chats.ladeEinstellungen().woerterPruefen, isFalse,
         reason: 'ohne "Spaeter" darf keine Erinnerung kommen');
-    chats.speichereEinstellungen(
-        chats.ladeEinstellungen().copyWith(woerterPruefen: true));
+    expect(chats.ladeEinstellungen().sicherungAngebot, isFalse);
+    chats.speichereEinstellungen(chats.ladeEinstellungen()
+        .copyWith(woerterPruefen: true, sicherungAngebot: true));
     db.close();
 
     // "Neustart": dieselbe Datei, neu geoeffnet.
@@ -46,16 +47,20 @@ void main() {
     final p = chats.ladeEinstellungen();
     expect(p.woerterPruefen, isTrue,
         reason: '"Spaeter" ging beim Neustart verloren — die Erinnerung kaeme nie');
+    expect(p.sicherungAngebot, isTrue,
+        reason: 'das Angebot "Sicherung einspielen" ueberlebt den Neustart nicht');
     // Die anderen Einstellungen bleiben, wie sie waren.
     expect(p.blockScreenshots, isTrue);
     expect(p.readReceipts, isTrue);
 
-    chats.speichereEinstellungen(p.copyWith(woerterPruefen: false));
+    chats.speichereEinstellungen(
+        p.copyWith(woerterPruefen: false, sicherungAngebot: false));
     db.close();
     db = EncryptedDatabase.open(pfad, derived.databaseKey);
     chats = ChatRepository(db, SignalStoreRepository(db));
     expect(chats.ladeEinstellungen().woerterPruefen, isFalse,
         reason: 'die Erinnerung kaeme bei jedem Start wieder statt einmal');
+    expect(chats.ladeEinstellungen().sicherungAngebot, isFalse);
     db.close();
   });
 

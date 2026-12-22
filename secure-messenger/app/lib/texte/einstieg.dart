@@ -22,7 +22,7 @@ const Map<String, Map<String, String>> texteEinstieg = {
     'einstieg.probeWort': 'Word {n}',
     'einstieg.probePruefen': 'Check',
     'einstieg.probeFalsch':
-        "That doesn't match. Compare your note with the words here, then try again.",
+        "Word {n} doesn't match. Compare your note with the words here, then try again.",
     'einstieg.probeListe': 'Show the words again',
     'einstieg.probeSpaeter': 'Later',
     'einstieg.probeSpaeterSub':
@@ -39,9 +39,9 @@ const Map<String, Map<String, String>> texteEinstieg = {
     // Die Erinnerung beim naechsten Start, wenn "Later" gewaehlt war.
     'einstieg.erinnerungTitel': 'Check your 12 words?',
     'einstieg.erinnerungText':
-        "When you set up BitDM, you skipped the check of your 12 words. Without them you can't get your identity back if this device is lost.",
+        "You haven't checked your 12 words yet. Without them you can't get your identity back if this device is lost.",
     'einstieg.erinnerungNurEinmal':
-        "BitDM won't ask again. You can see your words any time in Settings.",
+        "BitDM won't ask again. You can see your words any time at the top of Settings, under \"Show your 12 words\".",
     'einstieg.erinnerungJetzt': 'Check now',
     'einstieg.erinnerungNein': 'Not now',
   },
@@ -58,7 +58,7 @@ const Map<String, Map<String, String>> texteEinstieg = {
     'einstieg.probeWort': 'Wort {n}',
     'einstieg.probePruefen': 'Prüfen',
     'einstieg.probeFalsch':
-        'Das passt nicht. Vergleiche deine Notiz mit den Wörtern hier und versuch es noch einmal.',
+        'Wort {n} stimmt nicht. Vergleiche deine Notiz mit den Wörtern hier und versuch es noch einmal.',
     'einstieg.probeListe': 'Wörter noch einmal zeigen',
     'einstieg.probeSpaeter': 'Später',
     'einstieg.probeSpaeterSub':
@@ -73,9 +73,9 @@ const Map<String, Map<String, String>> texteEinstieg = {
 
     'einstieg.erinnerungTitel': 'Deine 12 Wörter prüfen?',
     'einstieg.erinnerungText':
-        'Beim Einrichten hast du die Kontrolle deiner 12 Wörter übersprungen. Ohne die Wörter bekommst du deine Identität nicht zurück, wenn das Gerät verloren geht.',
+        'Du hast deine 12 Wörter noch nicht geprüft. Ohne die Wörter bekommst du deine Identität nicht zurück, wenn das Gerät verloren geht.',
     'einstieg.erinnerungNurEinmal':
-        'BitDM fragt nicht noch einmal. Deine Wörter siehst du jederzeit in den Einstellungen.',
+        'BitDM fragt nicht noch einmal. Deine Wörter siehst du jederzeit oben in den Einstellungen unter „Deine 12 Wörter zeigen“.',
     'einstieg.erinnerungJetzt': 'Jetzt prüfen',
     'einstieg.erinnerungNein': 'Nicht jetzt',
   },

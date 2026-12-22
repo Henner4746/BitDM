@@ -168,6 +168,13 @@ void main() {
       expect(GeheimeAblage.wartet, isFalse);
       expect(aufrufe.map((c) => c.method), ['kopiere', 'leere']);
       expect(ablage, isNull);
+      // Und der Hinweis "wird in 60 s geloescht" ist mit der Frist gegangen.
+      await tester.pump();
+      expect(hinweis, findsNothing);
+      await tester.tap(knopf);
+      await warte(tester);
+      expect(hinweis, findsOneWidget, reason: 'noch einmal kopiert, kein Hinweis');
+      await tester.pump(const Duration(seconds: 61));
 
       await woerterNotiert(tester);
       await warte(tester);

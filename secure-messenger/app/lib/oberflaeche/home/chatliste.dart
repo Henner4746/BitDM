@@ -406,7 +406,9 @@ extension _Chatliste on _HomeState {
       setState(() { screen = 'add'; addCtl.clear(); reqErgebnis = null; });
 
   /// Die Karte in der leeren Chatliste: drei Schritte und drei Knoepfe.
-  /// "Freund einladen" fuehrt auf "Meine ID", dort sitzt das Einladen.
+  /// "Freund einladen" laedt gleich ein ([freundEinladen]). Bis 22.12.2026
+  /// fuehrte es nur auf "Meine ID", und dort musste man denselben Knopf noch
+  /// einmal suchen.
   Widget _ersteSchritte() => Padding(
         key: const ValueKey('erste-schritte'),
         padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
@@ -421,9 +423,12 @@ extension _Chatliste on _HomeState {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             label6(t('leere_chatliste.titel')),
             _schritt(1, t('leere_chatliste.schritt1_titel'), t('leere_chatliste.schritt1_text')),
-            _schritt(2, t('leere_chatliste.schritt2_titel'), t('leere_chatliste.schritt2_text')),
+            // Gescannt wird nur auf Android; am PC und im Browser gibt es dafuer
+            // keinen Knopf ([addScreen]).
+            _schritt(2, t('leere_chatliste.schritt2_titel'),
+                t(_nurAufAndroid ? 'leere_chatliste.schritt2_text' : 'n_einstieg.schritt2OhneKamera')),
             _schritt(3, t('leere_chatliste.schritt3_titel'), t('leere_chatliste.schritt3_text')),
-            outlineBtn(t('leere_chatliste.einladen'), () => go('id')),
+            outlineBtn(t('leere_chatliste.einladen'), freundEinladen),
             const SizedBox(height: 8),
             outlineBtn(t('leere_chatliste.hinzufuegen'), _zumHinzufuegen, accent: false),
             const SizedBox(height: 8),
@@ -669,12 +674,8 @@ extension _Chatliste on _HomeState {
           _hinweisKasten(t('restoreUnknownId')),
           const SizedBox(height: 6),
           Wrap(spacing: 8, runSpacing: 6, children: [
-            outlineBtn(t('restoreUnknownAgain'), () async {
-              // Die eben angelegte Identitaet hat nichts: keine Kontakte,
-              // keinen Verlauf. Weg damit, und noch einmal eingeben.
-              await st.allesLoeschen(abmelden: true);
-              if (mounted) setState(() => screen = 'restore');
-            }, padding: const EdgeInsets.all(9)),
+            outlineBtn(t('restoreUnknownAgain'), _woerterNochmalEingeben,
+                padding: const EdgeInsets.all(9)),
             outlineBtn(t('restoreUnknownOk'), st.wiederhergestelltStimmt,
                 accent: false, padding: const EdgeInsets.all(9)),
           ]),
