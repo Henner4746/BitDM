@@ -248,10 +248,12 @@ void main() {
       expect(
           await warteBis(() => nachricht(gid, id).status == MessageStatus.sent),
           isTrue);
+      // Bobs Quittung. Eine Zeile mit `am = 0` gibt es schon: "ging an ihn"
+      // (gruppen_ablage.dart).
       kern.datenbankFuerTest.transaction((raw) => raw.execute(
-          'INSERT INTO gruppen_quittung (chat_id, message_id, mitglied, am) '
-          'VALUES (?,?,?,0)',
-          [gid, id, bob.adresse]));
+          'INSERT OR REPLACE INTO gruppen_quittung '
+          '(chat_id, message_id, mitglied, am) VALUES (?,?,?,?)',
+          [gid, id, bob.adresse, DateTime.now().millisecondsSinceEpoch]));
       altere(id, 15);
       expect(await kern.sendeNochmal(gid, id), isTrue);
       expect(await warteBis(() => zahl(carla.adresse) == 2), isTrue);

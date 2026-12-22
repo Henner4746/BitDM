@@ -33,10 +33,12 @@ extension Gruppenkern on RealMessengerCore {
   /// [gruppenTakt]. Zehn unlesbare Umschlaege auf einmal sollen EINE
   /// Nachforderung ergeben, und niemand soll das Nachreichen als Pumpe
   /// benutzen koennen.
-  bool _gruppeDran(String was) {
+  bool _gruppeDran(String was, {int takte = 1}) {
     final jetzt = DateTime.now();
     final zuletzt = _gruppeZuletzt[was];
-    if (zuletzt != null && jetzt.difference(zuletzt) < gruppenTakt) return false;
+    if (zuletzt != null && jetzt.difference(zuletzt) < gruppenTakt * takte) {
+      return false;
+    }
     _gruppeZuletzt[was] = jetzt;
     return true;
   }
@@ -44,15 +46,27 @@ extension Gruppenkern on RealMessengerCore {
   /// Ein Umschlag von [von] war nicht zu oeffnen, weil es hier keine Sitzung
   /// gibt. Teilen wir eine Gruppe, geht dort seine Post verloren — siehe oben.
   ///
-  /// NICHT BEI BLOCKIERTEN: fuer sie waere es ein Lebenszeichen. Und nicht bei
-  /// einer kaputten Nachricht, nur bei fehlender Sitzung (dieselbe Grenze wie
-  /// `shouldRebuildSession` in signal_errors.dart).
+  /// NICHT BEI BLOCKIERTEN: fuer sie waere es ein Lebenszeichen.
   void _fordereGruppenpostNach(String von) {
     final chats = _chats;
     if (chats == null || von == myId || chats.istBlockiert(von)) return;
     for (final g in chats.alleGruppen()) {
       if (g.aktiv && g.mitglieder.contains(von)) _fordereNach(von, g.id);
     }
+  }
+
+  /// Eine Sitzung ist da, aber der Umschlag passt nicht zu ihr: ZWEI
+  /// NACHRICHTEN HABEN SICH GEKREUZT. Ich habe nach dem Verlust der alten eine
+  /// neue gebaut (weil ich zuerst schrieb), seine war noch mit der alten
+  /// verschluesselt.
+  ///
+  /// DAS BAUT KEINE SITZUNG NEU (die Grenze in signal_errors.dart gilt
+  /// weiter): die Nachforderung geht mit der hinaus, die es gibt, und er
+  /// antwortet darauf mit derselben. Hoechstens einmal in der Stunde: sind die
+  /// Sitzungen auf beiden Seiten kaputt, ist auch die Nachforderung drueben
+  /// unlesbar, und beide forderten sonst reihum nach.
+  void _fordereNachKreuzung(String von) {
+    if (_gruppeDran('kreuz:$von', takte: 60)) _fordereGruppenpostNach(von);
   }
 
   void _fordereNach(String von, String gid) {

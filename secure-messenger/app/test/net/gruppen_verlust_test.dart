@@ -145,6 +145,14 @@ void main() {
     final g = await anna.core
         .legeGruppeAn('Runde', [bob.core.myId, carl.core.myId]);
     await kennt(carl, g.id);
+    // Erst wenn Carls Bestaetigung bei Anna ist. Sonst baut sie nach dem
+    // Loeschen eine neue Sitzung, und Anna schickt noch mit der alten: dann
+    // fehlt Carl die Sitzung nicht, sie ist nur die falsche.
+    expect(
+        await bis(() async =>
+            !((await anna.core.getGruppenWartende())[g.id] ?? const {})
+                .containsKey(carl.core.myId)),
+        isTrue);
     await carl.core.removeContact(anna.core.myId);
     await carl.core.signalStoreFuerTest.deleteAllSessions(anna.core.myId);
 
@@ -153,6 +161,31 @@ void main() {
         await bis(() async => (await gruppeBei(carl, g.id))?.name == 'Neuer Name'),
         isTrue,
         reason: 'der neue Name ist still verlorengegangen');
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('DIE SITZUNG FEHLT, UND ZWEI NACHRICHTEN KREUZEN SICH: beide kommen an',
+      () async {
+    // Carl schreibt zuerst und baut damit eine neue Sitzung. Was Anna im
+    // selben Augenblick schickt, ist noch mit der alten verschluesselt.
+    final anna = await nutzer('anna');
+    final carl = await nutzer('carl');
+    await befreunde(anna, carl);
+    final g = await anna.core.legeGruppeAn('Runde', [carl.core.myId]);
+    await kennt(carl, g.id);
+    expect(
+        await bis(() async =>
+            ((await anna.core.getGruppenWartende())[g.id] ?? const {}).isEmpty),
+        isTrue);
+    await carl.core.removeContact(anna.core.myId);
+    await carl.core.signalStoreFuerTest.deleteAllSessions(anna.core.myId);
+
+    final beide = await Future.wait([
+      carl.core.sendMessage(g.id, 'von Carl'),
+      anna.core.sendMessage(g.id, 'von Anna'),
+    ]);
+    expect(await bekommt(anna, beide.first), isTrue);
+    expect(await bekommt(carl, beide.last), isTrue,
+        reason: 'mit der alten Sitzung verschluesselt und still verworfen');
   }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('AUS DER GRUPPE UND AUS DEN KONTAKTEN, OHNE NETZ: er erfaehrt es doch',

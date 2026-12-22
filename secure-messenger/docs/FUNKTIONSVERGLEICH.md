@@ -119,8 +119,9 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
   Gruppen bewusst nicht. Noch keine Sender Keys: jede Nachricht geht einzeln
   über die Zweiersitzung an jedes Mitglied.
 - **Gruppenpost nachfordern (seit 22.12.2026, `core/gruppen_kern.dart`):**
-  Fehlt die Sitzung zu einem Mitglied, schickt die App eine Zustellquittung
-  mit `gruppe`, aber ohne `refs`. Der andere reicht darauf nach, was er an
+  Fehlt die Sitzung zu einem Mitglied oder passt ein Umschlag nicht zu ihr,
+  schickt die App eine Zustellquittung mit `gruppe`, aber ohne `refs` (eine
+  Sitzung baut sie nur, wenn es keine gibt). Der andere reicht nach, was er an
   dieses Mitglied schickte und nie bestätigt bekam (höchstens 50 Nachrichten,
   14 Tage). Fassungen bis 2.2.0 übergehen die leere Quittung, haben damit aber
   wieder eine Sitzung. Reaktionen und Änderungen werden nicht nachgereicht.
