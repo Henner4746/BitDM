@@ -36,7 +36,7 @@ extension _Teilen on _HomeState {
   /// Notizen). Angeheftete jeweils zuerst, wie in der Chatliste.
   List<({String id, bool gruppe})> _teilenZiele() {
     final gruppen = st.gruppen.where((g) => g.aktiv).toList();
-    final kontakte = st.aktiveKontakte;
+    final kontakte = st.schreibbareKontakte;
     return [
       for (final g in gruppen.where((g) => g.angeheftet)) (id: g.id, gruppe: true),
       for (final k in kontakte.where((k) => k.angeheftet)) (id: k.id, gruppe: false),
@@ -48,9 +48,24 @@ extension _Teilen on _HomeState {
   String _bilderText(int n, String eins, String mehr) =>
       n == 1 ? t(eins) : t(mehr).replaceFirst('{n}', '$n');
 
+  /// Dasselbe fuer Bilder oder fuer Dateien, je nachdem, was es ist.
+  String _teileText(List<GeteiltesBild> teile, String wofuer) {
+    final nurBilder = teile.every((b) => b.istBild);
+    return switch ((wofuer, nurBilder)) {
+      ('da', true) => _bilderText(teile.length, 'teilen_nach_bitdm.einBild', 'teilen_nach_bitdm.bilder'),
+      ('da', false) => _bilderText(teile.length, 'n_rest.eineDatei', 'n_rest.dateien'),
+      ('bereit', true) => _bilderText(teile.length, 'teilen_nach_bitdm.bereitEins', 'teilen_nach_bitdm.bereitMehr'),
+      ('bereit', false) => _bilderText(teile.length, 'n_rest.dateiBereit', 'n_rest.dateienBereit'),
+      (_, true) => _bilderText(teile.length, 'teilen_nach_bitdm.sendenEins', 'teilen_nach_bitdm.sendenMehr'),
+      (_, false) => _bilderText(teile.length, 'n_rest.dateiSenden', 'n_rest.dateienSenden'),
+    };
+  }
+
   /// Ein kleines Vorschaubild der Kopie. Gezeigt wird nur hier, auf diesem
   /// Geraet; was hinausgeht, ist die bereinigte Fassung.
-  Widget _geteiltVorschau(GeteiltesBild b, double kante) => ClipRRect(
+  Widget _geteiltVorschau(GeteiltesBild b, double kante) => !b.vorschauMoeglich
+      ? SizedBox(width: kante, height: kante, child: Center(child: endungsKaestchen(b.name)))
+      : ClipRRect(
         borderRadius: BorderRadius.circular(4),
         child: Image.file(
           b.datei,
@@ -73,11 +88,24 @@ extension _Teilen on _HomeState {
     final ziele = _teilenZiele();
     final text = g.text;
     return scrim(
+      titel: t('teilen_nach_bitdm.titel'),
       sheetCard(children: [
         Center(child: Container(width: 36, height: 3, decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(99)))),
         const SizedBox(height: 11),
         h2(t('teilen_nach_bitdm.titel'), size: 20),
         const SizedBox(height: 11),
+        if (g.kommtNoch)
+          Semantics(
+            liveRegion: true,
+            child: Row(key: const ValueKey('teilen-kommt-noch'), children: [
+              SizedBox(
+                  width: 16, height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 1.5, color: p.accent)),
+              const SizedBox(width: 11),
+              Expanded(child: Text(t('n_rest.kommtNoch'),
+                  style: mono(size: 12, color: p.ink, height: 1.5))),
+            ]),
+          ),
         if (text != null)
           Container(
             width: double.infinity,
@@ -95,8 +123,13 @@ extension _Teilen on _HomeState {
             for (final b in g.bilder) _geteiltVorschau(b, 48),
           ]),
           const SizedBox(height: 6),
-          Text(_bilderText(g.bilder.length, 'teilen_nach_bitdm.einBild', 'teilen_nach_bitdm.bilder'),
-              style: mono(size: 11, color: p.muted)),
+          Text(_teileText(g.bilder, 'da'), style: mono(size: 11, color: p.muted)),
+          // Bei Dateien der Name: ein Kaestchen "PDF" sagt nicht, welche.
+          for (final b in g.bilder.where((b) => !b.istBild))
+            Text('${b.name} · ${groesseText(b.groesse)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: mono(size: 11.5, color: p.ink, height: 1.5)),
           const SizedBox(height: 8),
         ],
         if (g.gekuerzt)
@@ -104,14 +137,25 @@ extension _Teilen on _HomeState {
             padding: const EdgeInsets.only(bottom: 8),
             child: _hinweisKasten(t('teilen_nach_bitdm.gekuerzt'), warnend: false),
           ),
-        if (g.uebersprungen > 0)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _hinweisKasten(
-                t('teilen_nach_bitdm.uebersprungen').replaceFirst('{n}', '${g.uebersprungen}'),
-                warnend: false),
+        for (final (n, text) in [
+          (g.zuGross, t('n_rest.zuGross')
+              .replaceFirst('{grenze}', '${Geteiltes.hoechstGroesse ~/ (1024 * 1024 * 1024)} GB')),
+          (g.keinPlatz, t('n_rest.keinPlatz')),
+          (
+            g.uebersprungen,
+            t(g.uebersprungen == 1
+                ? 'teilen_nach_bitdm.uebersprungenEins'
+                : 'teilen_nach_bitdm.uebersprungen')
           ),
-        if (g.leer)
+        ])
+          if (n > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _hinweisKasten(text.replaceFirst('{n}', '$n'), warnend: false),
+            ),
+        if (g.kommtNoch)
+          const SizedBox.shrink()
+        else if (g.leer)
           Text(t('teilen_nach_bitdm.leer'), style: mono(size: 12, color: p.muted, height: 1.5))
         else if (ziele.isEmpty)
           Text(t('teilen_nach_bitdm.keinChat'), style: mono(size: 12, color: p.muted, height: 1.5))
@@ -188,7 +232,7 @@ extension _Teilen on _HomeState {
     final bilder = _teilen.vorbereitetFuer(cid);
     if (bilder.isEmpty) return const SizedBox.shrink();
     // Einer nach dem anderen: laeuft schon ein Anhang, wartet der Knopf.
-    final frei = !_teilen.sendet && st.schwebendeKennung == null;
+    final frei = !_teilen.sendet && st.versandFrei;
     return Container(
       key: const ValueKey('teilen-leiste'),
       width: double.infinity,
@@ -207,7 +251,7 @@ extension _Teilen on _HomeState {
           const SizedBox(width: 4),
           Expanded(
             child: Text(
-                _bilderText(bilder.length, 'teilen_nach_bitdm.bereitEins', 'teilen_nach_bitdm.bereitMehr'),
+                _teileText(bilder, 'bereit'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: mono(size: 11.5, color: p.ink)),
@@ -228,7 +272,9 @@ extension _Teilen on _HomeState {
         const SizedBox(height: 6),
         Padding(
           padding: const EdgeInsets.only(right: 6),
-          child: Text(t('teilen_nach_bitdm.metaHinweis'),
+          child: Text(t(bilder.every((b) => b.istBild)
+                  ? 'teilen_nach_bitdm.metaHinweis'
+                  : 'n_rest.metaDateien'),
               style: mono(size: 10.5, color: p.dim, height: 1.45)),
         ),
         const SizedBox(height: 8),
@@ -237,7 +283,7 @@ extension _Teilen on _HomeState {
           child: KeyedSubtree(
             key: const ValueKey('teilen-senden'),
             child: outlineBtn(
-                _bilderText(bilder.length, 'teilen_nach_bitdm.sendenEins', 'teilen_nach_bitdm.sendenMehr'),
+                _teileText(bilder, 'senden'),
                 frei ? () => unawaited(_sendeGeteilte(cid)) : null,
                 padding: const EdgeInsets.symmetric(vertical: 10)),
           ),
@@ -252,7 +298,7 @@ extension _Teilen on _HomeState {
   /// Scheitert eines (Netz, Speicher voll), bleiben es und der Rest liegen;
   /// der Grund steht wie bei jedem Anhang ueber der Schreibzeile.
   Future<void> _sendeGeteilte(String cid) async {
-    await _teilen.sendeVorbereitete(cid, (b) async {
+    await st.amStueck(() => _teilen.sendeVorbereitete(cid, (b) async {
       // Doch gesperrt (etwa waehrend der Rueckfrage weggelegt): erst nach dem
       // Entsperren weiter, statt an der geschlossenen Datenbank zu scheitern.
       if (!await st.wartBisOffen()) return false;
@@ -264,6 +310,6 @@ extension _Teilen on _HomeState {
       // keinen Fehler), und das naechste Bild ging gleich hinterher.
       final aus = await st.anhangSenden(cid, b.datei, name: b.name, groesse: b.groesse);
       return aus == AnhangAusgang.gesendet || aus == AnhangAusgang.abgelehnt;
-    });
+    }));
   }
 }

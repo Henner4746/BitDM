@@ -18,6 +18,8 @@ extension _Verschluesselung on _HomeState {
 
   Widget encSheet() {
     return scrim(
+      // Wie der Knopf heisst, der es oeffnet.
+      titel: t('barrierefreiheit_semantik.chatInfo'),
       onTapOutside: () => setState(() => sheet = false),
       sheetCard(children: [
         Center(child: Container(width: 36, height: 3, decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(99)))),
@@ -28,19 +30,19 @@ extension _Verschluesselung on _HomeState {
         const SizedBox(height: 11),
         Container(height: 1, color: p.lineSoft),
         const SizedBox(height: 11),
-        h2(t('encryption'), size: 20),
+        FittedBox(fit: BoxFit.scaleDown, child: h2(t('encryption'), size: 20)),
         const SizedBox(height: 11),
         // DER ECHTE STAND SEIT 2.0.0. Hier stand fest 'Double-Ratchet, X25519'
         // — der Stand der Nachbildung bis 1.9.x. Die Webseite nannte laengst
         // PQXDH mit Kyber-1024, und die App wirkte, als stimme sie nicht
         // (Erstnutzer-Bewertung vom 20.12.2026).
-        kvRow(t('protocol'), t('schluessel_pruefung.protokoll')),
+        _wertZeile(t('protocol'), t('schluessel_pruefung.protokoll')),
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(t('schluessel_pruefung.protokollDetail'),
               style: mono(size: 10.5, color: p.dim, height: 1.45)),
         ),
-        kvRow(t('selfDestruct'), fristText(st.fristFuer(chat ?? c1))),
+        _wertZeile(t('selfDestruct'), fristText(st.fristFuer(chat ?? c1))),
         // JE UNTERHALTUNG, wie bei Signal. "Standard" folgt den
         // Einstellungen; alles andere gilt nur hier — und nur fuer das, was
         // man selbst schreibt.
@@ -52,7 +54,7 @@ extension _Verschluesselung on _HomeState {
               v == 'std' ? null : (_fristen[v] ?? Duration.zero)),
         ),
         const SizedBox(height: 8),
-        kvRow(t('readReceipts'), st.einstellungen.readReceipts ? t('on') : t('off')),
+        _wertZeile(t('readReceipts'), st.einstellungen.readReceipts ? t('on') : t('off')),
         const SizedBox(height: 11),
 
         // Die echte Pruefnummer. Hier stand vorher ein erfundener Wert
@@ -67,14 +69,15 @@ extension _Verschluesselung on _HomeState {
         else if (pruefnummer == null)
           Text('…', style: mono(size: 13, color: p.dim))
         else
-          Wrap(spacing: 6, runSpacing: 6, children: [
+          // Am Stueck, nicht zwoelf Halte.
+          Semantics(container: true, child: Wrap(spacing: 6, runSpacing: 6, children: [
             for (final g in pruefnummer!.groups)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                 decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(4)),
-                child: Text(g, style: doto(size: 14, weight: FontWeight.w600, color: p.ink, spacing: 1.2)),
+                child: Text(g, style: _abschreibStil(size: 16, spacing: 1)),
               ),
-          ]),
+          ])),
         // Bestaetigen, zuruecknehmen, per QR abgleichen: schluessel_pruefung.dart.
         ..._pruefBereich(chat ?? c1),
 
@@ -143,10 +146,14 @@ extension _Verschluesselung on _HomeState {
         const SizedBox(height: 6),
         // Gleich darunter, weil es dasselbe mitnimmt — und dazu verwirft, was
         // danach noch von dieser Adresse kommt.
-        outlineBtn(t('blockieren.knopf'), () {
-          final id = chat;
-          if (id != null) _blockiereMitRueckfrage(id);
-        }, accent: false, padding: const EdgeInsets.all(11)),
+        if (chat != null && st.istBlockiert(chat!))
+          outlineBtn(t('blockieren.aufheben'), () => unawaited(_hebeBlockierungAuf(chat!)),
+              accent: false, padding: const EdgeInsets.all(11))
+        else
+          outlineBtn(t('blockieren.knopf'), () {
+            final id = chat;
+            if (id != null) _blockiereMitRueckfrage(id);
+          }, accent: false, padding: const EdgeInsets.all(11)),
         const SizedBox(height: 6),
         outlineBtn(t('close'), () => setState(() => sheet = false), padding: const EdgeInsets.all(11)),
       ]),

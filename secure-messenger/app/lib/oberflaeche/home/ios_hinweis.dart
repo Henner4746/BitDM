@@ -19,6 +19,9 @@ class IosHinweis extends StatefulWidget {
     required this.schrift,
     this.noetig = browserHomeHinweisNoetig,
     this.merken = browserHomeHinweisMerken,
+    this.knopf,
+    this.knopfDanach,
+    this.beiKnopf,
   });
 
   final String text;
@@ -27,12 +30,18 @@ class IosHinweis extends StatefulWidget {
   final bool Function() noetig;
   final VoidCallback merken;
 
+  /// Ein Knopf unter dem Text ("Einladung kopieren"), und was nach dem Tippen
+  /// darauf steht. Ohne [beiKnopf] gibt es ihn nicht.
+  final String? knopf, knopfDanach;
+  final VoidCallback? beiKnopf;
+
   @override
   State<IosHinweis> createState() => _IosHinweisState();
 }
 
 class _IosHinweisState extends State<IosHinweis> {
   late bool _offen = widget.noetig();
+  bool _getippt = false;
 
   void _schliessen() {
     widget.merken();
@@ -54,9 +63,32 @@ class _IosHinweisState extends State<IosHinweis> {
             border: Border.all(color: widget.rand)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
-            child: Text(widget.text,
-                style: TextStyle(
-                    fontSize: 11.5, height: 1.45, color: widget.schrift)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(widget.text,
+                  style: TextStyle(
+                      fontSize: 11.5, height: 1.45, color: widget.schrift)),
+              if (widget.beiKnopf != null && widget.knopf != null)
+                TextButton(
+                  key: const ValueKey('ios-home-hinweis-knopf'),
+                  style: TextButton.styleFrom(
+                      foregroundColor: widget.schrift,
+                      minimumSize: const Size(44, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      alignment: Alignment.centerLeft),
+                  onPressed: () {
+                    widget.beiKnopf!();
+                    setState(() => _getippt = true);
+                  },
+                  child: Text(
+                      _getippt
+                          ? widget.knopfDanach ?? widget.knopf!
+                          : widget.knopf!,
+                      style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          decoration: TextDecoration.underline)),
+                ),
+            ]),
           ),
           Semantics(
             button: true,

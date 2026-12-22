@@ -88,6 +88,11 @@ class _BrowserLeitung implements WsLeitung {
   }
 }
 
+/// Der Browser sagt nur, ob er selbst sich fuer offline haelt. Mehr ist ohne
+/// Anfrage an jemand Fremden nicht zu erfahren (netz_zugang_native.dart).
+Future<Netzlage> pruefeNetzlage(Uri server, {bool ohneNamen = false}) async =>
+    web.window.navigator.onLine ? Netzlage.da : Netzlage.keinNetz;
+
 /// Eine HTTP-Anfrage ueber `fetch`.
 ///
 /// OHNE Cookies und ohne Referrer: der Relay braucht beides nicht, und beides

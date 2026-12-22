@@ -14,6 +14,7 @@
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/anhang/offener_versand.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/lock/keystore_factor.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
@@ -23,6 +24,8 @@ import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/sende_stelle.dart';
 
 class FakeBasis implements SecretStore {
   Uint8List? inhalt = Uint8List.fromList(List.generate(16, (i) => i + 7));
@@ -205,6 +208,65 @@ void main() {
     expect(find.byKey(const ValueKey('teilen-leiste')), findsNothing);
     // Der Text wartet weiter im Feld — er geht mit dem gewoehnlichen Senden.
     expect(st.verlaufVon(ziel).where((m) => m.text == link), isEmpty);
+  });
+
+  testWidgets('LEERES FELD UND EIN BILD BEREIT: AUCH DER KNOPF "SENDEN" SCHICKT ES',
+      (tester) async {
+    final foto = fotoKopie();
+    naechstes = {
+      'gekuerzt': false,
+      'bilder': [
+        {'pfad': foto.path, 'name': 'foto.jpg', 'groesse': foto.lengthSync()},
+      ],
+      'uebersprungen': 0,
+    };
+    await starte(tester);
+    final zeile = find.byKey(ValueKey('teilen-ziel-${st.aktiveKontakte.first.id}'));
+    await tester.ensureVisible(zeile);
+    await tester.tap(zeile);
+    await warte(tester);
+    expect(find.byKey(const ValueKey('teilen-leiste')), findsOneWidget);
+    expect(kern.gesendet, isEmpty);
+
+    await tippeMikro(tester, 'senden-knopf');
+    await bisDa(tester, () => kern.gesendet.isNotEmpty && !foto.existsSync());
+    await warte(tester);
+    expect(kern.gesendet, hasLength(1));
+    expect(find.byKey(const ValueKey('teilen-leiste')), findsNothing);
+  });
+
+  testWidgets('ZWEI BILDER, UND DAZWISCHEN STELLT SICH EINE DATEI AN: BEIDE GEHEN',
+      (tester) async {
+    final fotos = [
+      for (final i in [0, 1])
+        File('${verzeichnis.path}/geteilt-$i.bin')
+          ..writeAsBytesSync(File('test/anhang/proben/mit_gps.jpg').readAsBytesSync()),
+    ];
+    naechstes = {
+      'gekuerzt': false,
+      'bilder': [
+        for (final f in fotos)
+          {'pfad': f.path, 'name': 'foto.jpg', 'groesse': f.lengthSync()},
+      ],
+      'uebersprungen': 0,
+    };
+    await starte(tester);
+    final ziel = st.aktiveKontakte.first.id;
+    final zeile = find.byKey(ValueKey('teilen-ziel-$ziel'));
+    await tester.ensureVisible(zeile);
+    await tester.tap(zeile);
+    await warte(tester);
+
+    await tester.tap(find.byKey(const ValueKey('teilen-senden')));
+    final plan = File('${verzeichnis.path}/plan.txt')..writeAsBytesSync([1, 2, 3]);
+    await tester.runAsync(() => st.versende(
+        OffenerVersand(ziel, [(datei: plan, name: 'plan.txt', groesse: 3)])));
+    expect(st.offeneVersande.single.wartet, isTrue);
+    await bisDa(tester, () => kern.gesendet.length == 3);
+    await warte(tester);
+    expect([for (final g in kern.gesendet) g.name.split('.').last], ['jpg', 'jpg', 'txt'],
+        reason: 'die Datei draengelte sich vor, und das zweite Bild blieb liegen');
+    expect(find.byKey(const ValueKey('teilen-leiste')), findsNothing);
   });
 
   testWidgets('GESPERRT: ERST ENTSPERREN, DANN DIE FRAGE — UND ABBRECHEN VERWIRFT',

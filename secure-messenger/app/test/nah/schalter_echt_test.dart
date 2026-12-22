@@ -174,7 +174,8 @@ void main() {
     // Mensch geht, und er prueft ihn gleich mit.
     await tester.tap(find.text('CREATE IDENTITY'));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+    await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
     await woerterNotiert(tester);
     await tester.pump(const Duration(milliseconds: 400));

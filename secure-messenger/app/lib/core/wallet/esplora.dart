@@ -6,8 +6,12 @@
 // oder mempool.space). Nachrichten, Kontakte und die Identitaet gehen hier nie
 // mit — nur Adressen, Transaktionen und Gebuehrenfragen.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
+import '../net/eigenes_netz.dart';
+import 'esplora_takt.dart';
 
 /// Was die Wallet vom Netz braucht. Eine Schnittstelle, damit Tests einen
 /// Server ohne Netz unterschieben koennen.
@@ -42,54 +46,91 @@ class Utxo {
 }
 
 class EsploraFehler implements Exception {
-  const EsploraFehler(this.text, [this.status]);
+  const EsploraFehler(this.text, [this.status, this.warten]);
   final String text;
   final int? status;
+
+  /// Wie lange der Server bei 429 um Ruhe bittet (Retry-After), oder null.
+  final Duration? warten;
   @override
   String toString() => 'EsploraFehler(${status ?? '-'}): $text';
 }
 
-/// Geworfen, solange BitDM ueber Tor laufen soll: dann fragt die Wallet
-/// GAR KEINEN Server. dart:io spricht kein SOCKS5, und ein stiller Weg
-/// vorbei an Tor verriete IP und Adressen zugleich (Review von PR #51).
-class TorGesperrt implements Exception {
-  const TorGesperrt();
+/// Es kam gar keine Verbindung zustande. DARAN HAENGT MEHR ALS EIN SATZ: nur
+/// hier ist sicher, dass nichts hinausging (Wallet.sendeRoh).
+class EsploraUnerreichbar extends EsploraFehler {
+  const EsploraUnerreichbar(super.text);
+}
+
+/// Geworfen, solange die Wallet GAR KEINEN Server fragen darf. Kein
+/// Netzfehler, sondern eine Einstellung — [text] ist der Schluessel des
+/// Satzes, der das sagt.
+sealed class WalletOhneNetz implements Exception {
+  const WalletOhneNetz(this.text);
+  final String text;
+}
+
+/// Solange BitDM ueber Tor laufen soll: dart:io spricht kein SOCKS5, und ein
+/// stiller Weg vorbei an Tor verriete IP und Adressen zugleich (Review von
+/// PR #51).
+class TorGesperrt extends WalletOhneNetz {
+  const TorGesperrt() : super('walletTor');
+}
+
+/// Solange "Nur in der Naehe" an ist. Der Schalter verspricht "ueberhaupt
+/// keinen Server"; bis 2.2.0 fragte die Wallet trotzdem (Nachttest vom
+/// 22.12.2026) und zeigte dem Wallet-Server IP und Adressen.
+class NahbereichGesperrt extends WalletOhneNetz {
+  const NahbereichGesperrt() : super('n_sicher.walletNahbereich');
 }
 
 /// Ob [url] als Esplora-Server taugt: https, oder http nur auf diesem
 /// Geraet, im eigenen Netz oder zu einer .onion-Adresse.
 bool esploraUrlTaugt(String url) {
   final u = Uri.tryParse(url.trim());
-  if (u == null || u.host.isEmpty) return false;
-  if (u.scheme == 'https') return true;
-  if (u.scheme != 'http') return false;
-  final h = u.host;
-  return h == 'localhost' ||
-      h == '::1' ||
-      h.endsWith('.onion') ||
-      RegExp(r'^(127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)').hasMatch(h);
+  if (u == null) return false;
+  return serverWegTaugt(u);
 }
 
 /// Esplora ueber HTTP(S). Nicht im Browser (dart:io).
 class EsploraHttp implements EsploraZugang {
-  EsploraHttp(String basis, {HttpClient? client, this.torAn})
+  EsploraHttp(String basis,
+      {HttpClient? client, this.torAn, this.nahbereichAn, EsploraTakt? takt})
       : basis = basis.endsWith('/') ? basis.substring(0, basis.length - 1) : basis,
+        _takt = takt ?? EsploraTakt(),
         _client = client ?? (HttpClient()..connectionTimeout = const Duration(seconds: 15));
 
   final String basis;
   final HttpClient _client;
+  final EsploraTakt _takt;
 
   /// Liefert true, solange BitDM ueber Tor laufen soll — dann [TorGesperrt].
   final bool Function()? torAn;
 
+  /// Liefert true, solange "Nur in der Naehe" an ist — dann
+  /// [NahbereichGesperrt].
+  final bool Function()? nahbereichAn;
+
   /// Antworten sind klein; mehr als 4 MiB ist kein Esplora.
   static const int _hoechstens = 4 << 20;
 
-  Future<String> _hole(String pfad, {String? post}) async {
+  /// Alles geht durch den Takt. Eine Zahlung vor den Fragen, die schon warten.
+  /// Sie nach einem 429 noch einmal zu schicken ist harmlos: dieselbe
+  /// Transaktion kann nur einmal gelten.
+  Future<String> _hole(String pfad, {String? post}) =>
+      _takt.nimm(() => _einmal(pfad, post: post), vorrang: post != null);
+
+  Future<String> _einmal(String pfad, {String? post}) async {
+    if (nahbereichAn?.call() ?? false) throw const NahbereichGesperrt();
     if (torAn?.call() ?? false) throw const TorGesperrt();
     if (!esploraUrlTaugt(basis)) throw const EsploraFehler('https erforderlich');
     final uri = Uri.parse('$basis$pfad');
-    final anfrage = post == null ? await _client.getUrl(uri) : await _client.postUrl(uri);
+    final HttpClientRequest anfrage;
+    try {
+      anfrage = post == null ? await _client.getUrl(uri) : await _client.postUrl(uri);
+    } on Object catch (e) {
+      throw EsploraUnerreichbar('$e');
+    }
     anfrage.headers.set(HttpHeaders.userAgentHeader, 'BitDM');
     if (post != null) {
       // Mit Laenge statt "chunked": nicht jeder Server vor einem Knoten
@@ -101,13 +142,16 @@ class EsploraHttp implements EsploraZugang {
     }
     final antwort = await anfrage.close().timeout(const Duration(seconds: 30));
     final teile = <int>[];
-    await for (final s in antwort) {
+    // Auch mitten in der Antwort kann ein Server stehenbleiben.
+    await for (final s in antwort.timeout(const Duration(seconds: 30))) {
       teile.addAll(s);
       if (teile.length > _hoechstens) throw const EsploraFehler('Antwort zu gross');
     }
     final text = utf8.decode(teile, allowMalformed: true);
     if (antwort.statusCode != 200) {
-      throw EsploraFehler(text.length > 300 ? text.substring(0, 300) : text, antwort.statusCode);
+      final sek = int.tryParse(antwort.headers.value(HttpHeaders.retryAfterHeader) ?? '');
+      throw EsploraFehler(text.length > 300 ? text.substring(0, 300) : text,
+          antwort.statusCode, sek == null ? null : Duration(seconds: sek));
     }
     return text;
   }

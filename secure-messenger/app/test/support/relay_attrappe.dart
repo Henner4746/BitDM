@@ -80,6 +80,10 @@ class Relaylage {
   /// angenommenen.
   final versucht = <({String an, int geraet})>[];
 
+  /// Laeuft, waehrend ein Umschlag unterwegs ist: er ist verschluesselt, aber
+  /// noch nicht angenommen. Fuer Tests, in denen genau dann etwas passiert.
+  Future<void> Function(String an, int geraet)? beimSenden;
+
   /// Wie lange ein HTTP-Umlauf dauert.
   ///
   /// NICHT NULL BEI DEN REIHENFOLGE-FAELLEN. Eine Attrappe, die sofort
@@ -116,6 +120,15 @@ class Relaylage {
   /// Nachrichten", wie relay_server.py `msg_limit_ok`). Der Zaehler laeuft
   /// je abgewiesenem Rahmen herunter.
   final bremseFuer = <String, int>{};
+
+  /// Fuer diese Geraete ("adresse:geraet") hat der Relay keinen Platz mehr
+  /// ("Warteschlange voll", wie relay_server.py `platz_frei`).
+  final platzVoll = <String>{};
+
+  /// Wie oft sich ein Geraet abgemeldet hat ("Alles loeschen"), und ob der
+  /// Relay das ueberhaupt versteht.
+  int abgemeldet = 0;
+  bool kenntAbmelden = true;
 }
 
 class RelayAttrappe implements RelayClient {
@@ -229,6 +242,11 @@ class RelayAttrappe implements RelayClient {
       // Derselbe Text wie vom echten Relay (relay_server.py, Rahmen `error`).
       throw const RelayException('Zielgeraet unbekannt');
     }
+    if (lage.platzVoll.contains('$to:$g')) {
+      // Derselbe Text wie vom echten Relay (relay_server.py, Rahmen `error`).
+      throw const RelayException('Warteschlange voll');
+    }
+    await lage.beimSenden?.call(to, g);
     lage.gesendet.add((an: to, geraet: g, umschlag: c));
   }
 
@@ -237,6 +255,13 @@ class RelayAttrappe implements RelayClient {
 
   @override
   void setzePushEndpunkt(String? e) {}
+
+  @override
+  Future<void> meldeAb() async {
+    lage.abgemeldet++;
+    // Ein alter Relay antwortet darauf nie.
+    if (!lage.kenntAbmelden) await Completer<void>().future;
+  }
 
   @override
   Future<void> close() async => verbunden = false;

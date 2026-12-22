@@ -491,18 +491,22 @@ nicht uebertraegt, darf auch mit einer leeren Kontaktliste anfangen, die sich
 ab dann mitfuehrt. `ponytail:`-Kommentar an `chat_repository.dart:44` mit
 dieser Decke.
 
+**Seit 22.12.2026 gibt es einen Abgleich** (`PayloadKind.abgleich` 21,
+`lib/core/eigene_geraete.dart`), nur zwischen den Geraeten der eigenen,
+signierten Liste. Beim Koppeln kommen Kontakte samt Spitznamen, Gruppen und
+Blockierte mit; danach gelten Absagen, Sperren, Gelesen, Name, Frist, Anheften
+und Archiv auf allen. Fassungen bis 2.2.0 uebergehen ihn still. Der Verlauf
+kommt weiter NICHT mit (§9).
+Aendern zwei Geraete dasselbe, gilt das Spaetere (Zeitpunkt der Nutzlast, je
+Feld in `meta.abgleich_zeiten`); eine Wiederholung aus dem Ausgang aendert
+nichts mehr.
+
 **Nachtrag Dezember 2026 (Erstnutzer-Paket), was bewusst je Geraet bleibt:**
 
-- **Spitznamen** (`contacts.display_name`, „Name fuer dich“) werden zwischen
-  den eigenen Geraeten absichtlich nicht abgeglichen; `setzeSpitzname`
-  schreibt nur in die Ablage, nichts geht in den Ausgang oder den Spiegel. Wer
-  ein zweites Geraet koppelt, sieht dort zunaechst nur Kurz-IDs. Mit kommen sie
-  nur ueber die eigene verschluesselte Sicherung.
-- **„Geprueft“** (`contacts.verified`) gilt ebenfalls nur auf dem Geraet, auf
-  dem man die Pruefung gemacht hat.
-- **Blockieren** wirkt nur auf diesem Geraet. Schreibt man auf einem eigenen
-  Zweitgeraet an eine Adresse, die hier blockiert ist, legt der Spiegel den
-  Kontakt hier wieder an; ihre Antworten verwirft dieses Geraet trotzdem.
+- **„Geprueft“** (`contacts.verified`) gilt nur auf dem Geraet, auf dem man die
+  Pruefung gemacht hat. **Stumm** ebenso.
+- **Entfernte Kontakte** und der Verlauf einer blockierten Person: geloescht
+  wird nur dort, wo man es tut. Kein Geraet loescht einem anderen einen Verlauf.
 - **Entwuerfe je Chat** liegen nur im Arbeitsspeicher des einen Geraets.
 - **Der Vermerk „Weitergeleitet“** (`w` = 1) reist mit dem Spiegel mit.
 
@@ -755,7 +759,8 @@ keine Anhang-Dateien auf dem zweiten Geraet (nur der Eintrag; `zustand` und
 `pfad` sind ortsgebunden, `encrypted_database.dart:387-390`).
 
 > **Seit 17.10.2026** gibt es Geraeteverwaltung und Widerruf
-> (`GERAETEABMELDUNG.md`); der Rest dieser Aufzaehlung gilt weiter.
+> (`GERAETEABMELDUNG.md`). **Seit 22.12.2026** kommen Kontakte, Namen, Gruppen
+> und der Lesezustand mit (§5.2, Nachtrag); der Rest gilt weiter.
 
 **Wie es der Nutzer erfaehrt** — zwei Stellen, beide reiner Text, keine neue
 Maske:

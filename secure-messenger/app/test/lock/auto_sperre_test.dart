@@ -69,6 +69,34 @@ void main() {
     await st.boot();
   });
 
+  group('Womit die Frist anfaengt', () {
+    test('AM RECHNER FUENF MINUTEN — dort soll Verkleinern den Empfang nicht beenden',
+        () async {
+      st.verbindungImHintergrund = true;
+      await st.fuegeBiometrieHinzu();
+      expect(st.sperrfristAlsZahl, AppState.sperrfristVorgabeAmRechner);
+      expect(st.sperrfristAlsZahl, 300);
+
+      st.vordergrund(false);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(st.gesperrt, isFalse, reason: 'beim Verkleinern sofort gesperrt');
+    });
+
+    test('auf Android bleibt es bei sofort', () async {
+      await st.fuegeBiometrieHinzu();
+      expect(st.sperrfristAlsZahl, 0);
+    });
+
+    test('WER SCHON EINE SPERRE HAT, BEHAELT SEINE FRIST — auch "sofort"', () async {
+      await st.fuegeBiometrieHinzu();
+      await st.setzeSperrfrist(0);
+      st.verbindungImHintergrund = true;
+      expect(await st.bestaetigeMitBiometrie(), isTrue);
+      await st.fuegePasswortHinzu('Kupfer-Regen-Turm-Zaun-9042');
+      expect(st.sperrfristAlsZahl, 0);
+    });
+  });
+
   tearDown(() {
     st.dispose();
     core.dispose();

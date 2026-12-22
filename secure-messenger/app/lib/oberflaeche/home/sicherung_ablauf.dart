@@ -12,16 +12,40 @@
 part of '../home.dart';
 
 extension _SicherungAblauf on _HomeState {
+  /// Sagt, was herauskam. EINE MELDUNG ERSETZT DIE VORIGE: sonst stand nach
+  /// einem geglueckten zweiten Versuch noch "nicht gespeichert" da, und das
+  /// "Gespeichert" kam erst, wenn der alte Satz abgelaufen war.
+  void _sicherungMelden(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Der rote Satz unter den Knoepfen gilt dem VORIGEN Versuch.
+  void _vergissSicherungsfehler() {
+    if (st.letzterFehler == 'sicherungPasstNicht') st.vergissFehler();
+  }
+
   /// Fragt "mit oder ohne Dateien", erstellt die Sicherung und sagt, wo sie
   /// liegt — oder dass es nicht ging.
   Future<void> _sicherungErstellen() async {
     // Mit oder ohne die Dateien selbst — ohne ist klein und verschickbar,
-    // mit ist vollstaendig (bis 100 MB).
-    final mit = await showDialog<bool>(
+    // mit ist vollstaendig (bis 100 MB). Im Browser gibt es keine Dateien
+    // ('attachWeb'), dort waere es eine Frage ohne Bedeutung.
+    final mit = kIsWeb ? false : await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t('backup')),
-        content: Text(t('backupFilesAsk'), style: mono(size: 12, color: p.muted, height: 1.5)),
+        content: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t('backupFilesAsk'), style: mono(size: 12, color: p.muted, height: 1.5)),
+              const SizedBox(height: 10),
+              Text(t('n_zustellung.sicherungOhne'),
+                  style: mono(size: 12, color: p.muted, height: 1.5)),
+            ])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('backupNoFiles'))),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('backupWithFiles'))),
@@ -29,42 +53,42 @@ extension _SicherungAblauf on _HomeState {
       ),
     );
     if (mit == null) return;
+    _vergissSicherungsfehler();
     // EIN FEHLER WIRD GESAGT. Bis 22.11.2026 flog er hier still hinaus: der
     // Dialog war zu, eine Datei gab es nicht, und niemand erfuhr warum
     // (QA-Bericht vom 18.11.2026, T1-BAK-001).
-    final String? wo;
+    final ({String wo, bool geprueft})? wo;
     try {
       wo = await st.sichere(mitDateien: mit);
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            SnackBar(content: Text(t('backupFailed'))));
-      }
+      _sicherungMelden(t('backupFailed'));
       return;
     }
-    if (wo != null && mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text('${t('backupSaved')} $wo')));
-    }
+    if (wo == null) return;
+    _sicherungMelden(wo.geprueft
+        ? '${t('backupSaved')} ${wo.wo}'
+        : t('n_rest.sicherungOffen').replaceAll('{name}', wo.wo));
   }
 
   /// Laesst eine Sicherung waehlen und spielt sie ein. Passt sie nicht zu
   /// diesen Woertern, steht das unter dem Knopf (`sicherungPasstNicht`);
   /// jeder andere Fehler kommt als Meldung, statt still zu verschwinden.
   Future<void> _sicherungEinspielen() async {
+    _vergissSicherungsfehler();
     final int? n;
     try {
       n = await st.spieleSicherungEin();
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            SnackBar(content: Text(t('sicherung.einspielenFehler'))));
-      }
+      _sicherungMelden(t('sicherung.einspielenFehler'));
       return;
     }
-    if (n != null && mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text('${t('backupRestored')} $n')));
+    if (n == null) return;
+    _sicherungMelden('${t('backupRestored')} $n');
+    // JETZT SIND WIEDER LEUTE DA, DIE SCHREIBEN KOENNEN. Auf dem neuen Geraet
+    // darf BitDM noch nicht melden, und gefragt wurde sonst erst bei der
+    // naechsten eigenen Anfrage — also nach einem Umzug womoeglich nie.
+    if (st.aktiveKontakte.any((k) => !st.istNotizen(k.id)) || st.gruppen.isNotEmpty) {
+      await _frageHinweise('Umzug');
     }
   }
 
@@ -84,12 +108,10 @@ extension _SicherungAblauf on _HomeState {
         Text(text, style: mono(size: 12, color: p.ink, height: 1.4)),
         if (darunter != null) ...[const SizedBox(height: 6), darunter],
         const SizedBox(height: 8),
-        Row(children: [
-          Expanded(child: outlineBtn(ja, aufJa, padding: const EdgeInsets.all(8))),
-          const SizedBox(width: 8),
-          Expanded(child: outlineBtn(t('sicherung.nichtJetzt'), aufNichtJetzt,
-              accent: false, padding: const EdgeInsets.all(8))),
-        ]),
+        _knopfPaar(
+            outlineBtn(ja, aufJa, padding: const EdgeInsets.all(8)),
+            outlineBtn(t('sicherung.nichtJetzt'), aufNichtJetzt,
+                accent: false, padding: const EdgeInsets.all(8))),
       ]),
     );
   }

@@ -30,7 +30,8 @@ void main() {
 
   Future<void> warte(WidgetTester tester, [int ms = 400]) async {
     for (var i = 0; i < 4; i++) {
-      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(Duration(milliseconds: ms ~/ 2));
     }
   }
@@ -68,6 +69,7 @@ void main() {
         w is Text && (w.data ?? '').toUpperCase() == 'RESTORE').last);
     await warte(tester);
     expect(st.hatIdentitaet, isFalse);
-    expect(find.textContaining('do not fit together'), findsOneWidget);
+    // Bis 22.12.2026: "do not fit together" — auch wenn nur einer fehlte.
+    expect(find.text('Recognized: part 2, 4. Still needed: 1.'), findsOneWidget);
   });
 }

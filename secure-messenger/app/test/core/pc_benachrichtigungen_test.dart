@@ -12,6 +12,8 @@
 // Linux-Desktop die D-Bus-Meldung annimmt. Das geht nur auf einem echten
 // Rechner.
 
+import 'dart:io';
+
 import 'package:bitdm/core/benachrichtigungen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -93,12 +95,27 @@ void main() {
     test('die Einrichtung traegt Android, Linux UND Windows', () {
       // MUTATION: `linux:` oder `windows:` aus [einrichtung] streichen —
       // genau so sah es vor Dezember 2026 aus.
-      const e = Benachrichtigungen.einrichtung;
+      final e = Benachrichtigungen.einrichtung;
       expect(e.android, isNotNull);
       expect(e.linux, isNotNull,
           reason: 'ohne linux: wirft initialize() unter Linux einen ArgumentError');
       expect(e.windows, isNotNull,
           reason: 'ohne windows: wirft initialize() unter Windows einen ArgumentError');
+    });
+
+    test('Linux zeigt das BitDM-Symbol aus dem Programmordner', () {
+      final ordner = Directory.systemTemp.createTempSync('bitdm symbol');
+      addTearDown(() => ordner.deleteSync(recursive: true));
+      final programm = '${ordner.path}/bitdm';
+      expect(Benachrichtigungen.linuxSymbol(programm), isNull,
+          reason: 'ohne Bild kein Pfad ins Leere');
+      Directory('${ordner.path}/data').createSync();
+      File('${ordner.path}/data/bitdm.png').writeAsBytesSync([1]);
+      final symbol = Benachrichtigungen.linuxSymbol(programm)!;
+      expect(symbol.type, LinuxIconType.filePath);
+      expect(symbol.content, startsWith('file:///'));
+      expect(symbol.content, endsWith('/data/bitdm.png'));
+      expect(symbol.content, isNot(contains(' ')));
     });
 
     test('Windows bekommt eine gueltige, feste Kennung', () {
@@ -121,6 +138,7 @@ void main() {
   group('dieselben Regeln wie auf dem Telefon', () {
     final alle = <String, NotificationDetails>{
       'Nachricht': Benachrichtigungen.nachrichtDetails,
+      'Hinweis': Benachrichtigungen.hinweisDetails,
       'Warnung': Benachrichtigungen.warnungDetails,
       'Update': Benachrichtigungen.updateDetails,
     };
@@ -131,8 +149,13 @@ void main() {
         expect(d.linux, isNotNull, reason: '$art ohne Linux-Angaben');
         expect(d.windows, isNotNull, reason: '$art ohne Windows-Angaben');
 
-        // Android: auf dem Sperrbildschirm unsichtbar, ohne Uhrzeit — wie bisher.
-        expect(d.android!.visibility, NotificationVisibility.secret);
+        // Android: Nachricht und Hinweis stehen auch auf dem Sperrbildschirm
+        // (der Text ist neutral), Warnung und Update nicht. Alle ohne Uhrzeit.
+        expect(
+            d.android!.visibility,
+            art == 'Nachricht' || art == 'Hinweis'
+                ? NotificationVisibility.public
+                : NotificationVisibility.secret);
         expect(d.android!.showWhen, isFalse);
 
         // Linux: kein Bild, kein Symbol, keine Knoepfe.
@@ -235,7 +258,8 @@ void main() {
       await b.starte();
       await b.raeumeAuf();
       await b.nimmWarnungWeg();
-      expect(plugin.rufe, ['weg 1', 'weg 2']);
+      // 4: "vielleicht neue Nachrichten", das zeigt dort auch Android selbst.
+      expect(plugin.rufe, ['weg 1', 'weg 4', 'weg 2']);
     });
 
     test('ohne Benachrichtigungsdienst startet die App trotzdem, still', () async {

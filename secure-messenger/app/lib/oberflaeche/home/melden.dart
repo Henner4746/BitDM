@@ -25,8 +25,14 @@ extension _Melden on _HomeState {
     // Was sich mitschicken laesst: die letzten Nachrichten der Unterhaltung,
     // ohne widerrufene (deren Inhalt ist weg). Bei einer Anfrage gibt es
     // keine, dann fehlt der ganze Abschnitt.
-    final alle = st
-        .verlaufVon(id)
+    //
+    // FRISCH AUS DER DATENBANK, nicht aus [AppState.verlaufVon]: nach einem
+    // Kaltstart liegt dort nur, was die Chatliste brauchte, also die letzte
+    // Nachricht. Bis 22.12.2026 liess sich dann auch nur sie mitschicken.
+    // Doppelt so viele wie angeboten, weil widerrufene wegfallen.
+    final geladen = await st.letzteNachrichten(id, _meldeAngebotHoechstens * 2);
+    if (!mounted || st.gesperrt) return;
+    final alle = geladen
         .where((m) => !m.widerrufen && _meldeInhalt(m).trim().isNotEmpty)
         .toList();
     final angebot = alle.length > _meldeAngebotHoechstens
@@ -38,6 +44,7 @@ extension _Melden on _HomeState {
     final gewaehlt = <String>{};
     var auchBlockieren = false;
     var grundFehlt = false;
+    final gruende = GlobalKey();
 
     // 'mail' oder 'kopieren'; null heisst abgebrochen (oder beim Sperren
     // geschlossen).
@@ -51,6 +58,16 @@ extension _Melden on _HomeState {
         void weiter(String w) {
           if (grund == null) {
             neu(() => grundFehlt = true);
+            // DORTHIN, WO ETWAS ZU TUN IST. Der Hinweis steht bei den Gruenden,
+            // der Knopf ganz unten: mit vielen Nachrichten dazwischen war von
+            // beidem nie beides zu sehen, und der Knopf wirkte tot.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              final wo = gruende.currentContext;
+              if (wo != null && wo.mounted) {
+                unawaited(Scrollable.ensureVisible(wo,
+                    duration: const Duration(milliseconds: 250)));
+              }
+            });
             return;
           }
           Navigator.pop(ctx, w);
@@ -71,11 +88,11 @@ extension _Melden on _HomeState {
                     h2(t('melden.titel'), size: 20),
                     const SizedBox(height: 14),
                     label6(t('melden.id')),
-                    SelectableText(adresseFormatiert(id),
+                    markierbar(adresseFormatiert(id),
                         key: const ValueKey('melden-id'),
                         style: mono(size: 11, color: p.ink, height: 1.45)),
                     const SizedBox(height: 16),
-                    label6(t('melden.grundFrage')),
+                    KeyedSubtree(key: gruende, child: label6(t('melden.grundFrage'))),
                     for (final g in MeldeGrund.values)
                       _meldeGrundZeile(g, grund == g, () => neu(() {
                             grund = g;
@@ -84,9 +101,12 @@ extension _Melden on _HomeState {
                     if (grundFehlt)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: Text(t('melden.grundFehlt'),
-                            key: const ValueKey('melden-grund-fehlt'),
-                            style: mono(size: 11.5, color: p.tintInk)),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(t('melden.grundFehlt'),
+                              key: const ValueKey('melden-grund-fehlt'),
+                              style: mono(size: 11.5, color: p.tintInk)),
+                        ),
                       ),
                     if (angebot.isNotEmpty) ...[
                       const SizedBox(height: 16),

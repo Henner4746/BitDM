@@ -131,15 +131,17 @@ Alle mit Vorgabe; ueberschreiben per `Environment=` in der Unit
 
 | Variable | Vorgabe | Was |
 |---|---|---|
-| `BITDM_QUEUE_MAX` | 500 | Zeilen je Zielgeraet |
-| `BITDM_QUEUE_MAX_PAIR` | 100 | Zeilen je Absender **je Zielgeraet**; darueber faellt seine eigene aelteste |
-| `BITDM_QUEUE_MAX_SENDER` | 2000 | Zeilen je Absender insgesamt; darueber "Warteschlange voll" |
-| `BITDM_QUEUE_MAX_TOTAL` | 200 000 | ganze Tabelle; am Dach weicht der schwerste Absender |
+| `BITDM_QUEUE_MAX` / `BITDM_QUEUE_BYTES` | 10 000 / 64 MiB | wartende Nachrichten je Zielgeraet, alle fremden Absender zusammen |
+| `BITDM_QUEUE_MAX_OWN` / `BITDM_QUEUE_BYTES_OWN` | 5000 / 64 MiB | Kopien der eigenen Nachrichten je eigenem Zweitgeraet, eigener Topf |
+| `BITDM_QUEUE_MAX_PAIR` / `BITDM_QUEUE_BYTES_PAIR` | 1000 / 16 MiB | je Absender **je Zielgeraet** |
+| `BITDM_QUEUE_MAX_SENDER` / `BITDM_QUEUE_BYTES_SENDER` | 10 000 / 128 MiB | je Absender insgesamt, davon hoechstens drei Viertel Kopien an eigene Geraete |
+| `BITDM_QUEUE_MAX_TOTAL` / `BITDM_QUEUE_BYTES_TOTAL` | 500 000 / 2 GiB | ganze Tabelle. **An die Platte des Relays anpassen** |
 | `BITDM_NONCE_SLOTS` | 8 | offene Challenge-Nonces je (Adresse, Geraet) |
 | `BITDM_MEM_ENTRIES_MAX` | 200 000 | Dach fuer Nonces und Eimer im Arbeitsspeicher; darueber 503 |
 | `BITDM_MEM_PRUNE_AT` | 50 000 | ab dieser Groesse wird zusaetzlich (max. 1x/s) aufgeraeumt; sonst alle 60 s |
 | `BITDM_WS_AUTH_TIMEOUT` | 10 | Sekunden fuer die Antwort auf die Challenge (frueher 30) |
 | `BITDM_WS_PREAUTH_MAX` | 1000 | gleichzeitig nicht angemeldete WebSockets; darueber Close 1013 |
+| `BITDM_WS_MAX` | 7500 | gleichzeitig angemeldete WebSockets; darueber bekommt nur der Neue eine Absage (`code: ueberlastet`, Close 1013). **Gehoert zu `MemoryMax`**, rund 15 je MiB |
 | `BITDM_FRAME_BURST` / `BITDM_FRAME_REFILL` | 1000 / 50 pro s | Rahmen je Verbindung, jede Art; darueber Close 4429 |
 | `BITDM_LIVE_BURST` / `BITDM_LIVE_REFILL` | 600 / 20 pro s | Live-Durchreichen an alte Clients (ohne Empfangsnachweis), je Absender |
 | `BITDM_BLOB_MAX` | 33 MiB | groesstes Stueck je Marke — **muss zu `bitdm-blob` passen** |
@@ -148,15 +150,42 @@ Alle mit Vorgabe; ueberschreiben per `Environment=` in der Unit
 | `BITDM_NEUE_ADRESSEN` | 100 | **neue** Adressen je Herkunft und Tag (IPv6 je /48); Erneuern und weitere Geraete zaehlen nicht (Audit SV-3) |
 | `BITDM_NEUE_ADRESSEN_ONION` | 500 | neue Adressen je Tag ueber den Onion-Dienst, fuer alle Tor-Nutzer zusammen |
 | `BITDM_NIE_VERBUNDEN_TTL` | 48 h | eine Adresse, die sich nach dem Registrieren nie per `/ws` angemeldet hat, wird danach geraeumt (sonst `BITDM_GERAET_TTL`, 30 Tage) |
+| `BITDM_GERAETELISTE_TTL` | 1 Jahr | so lange bleibt die Geraeteliste einer Adresse, die kein Geraet mehr hat; hat sich nie eines angemeldet, gilt `BITDM_NIE_VERBUNDEN_TTL` |
 | `BITDM_PUSH_PARALLEL` | 200 | Geraete, die gleichzeitig angestossen werden; je Geraet hoechstens ein Anstoss unterwegs plus einer fuer alles, was waehrenddessen kam (Audit SV-7). Darueber entfaellt der Anstoss, die Nachricht bleibt in der Warteschlange |
 | `BITDM_RELAY_NAMEN` | leer | Namen, unter denen die App diesen Relay erreicht, durch Kommas getrennt (z. B. `relay.bitdm.net,<onion>.onion`). Nur dafuer nimmt der Relay die Anmeldung mit Kontext an (Audit KR-2); leer = nur die alte Form. `install-relay.sh` traegt die Domain ein, die Onion-Adresse von Hand anhaengen. **Ohne Port** (`relay.bitdm.net`, nicht `relay.bitdm.net:443`): ungueltige Eintraege werden beim Start abgelehnt und mit `[!]` im Journal gemeldet, die angenommenen Namen stehen dort mit `[i] Relay-Namen` |
 | `BITDM_ANMELDUNG_PFLICHT` | aus | genau `1`: die alte Anmeldeform ohne Kontext (Apps bis 2.0.0) wird abgewiesen. **Erst einschalten, wenn keine solche App mehr unterwegs ist** |
 | `BITDM_SPERRLISTE` | `/var/lib/bitdm-relay/sperrliste.txt` | Datei mit gesperrten Adressen (eine je Zeile, `#` fuer Kommentare), wird ohne Neustart neu gelesen; fehlt sie, ist niemand gesperrt. Siehe „Adressen sperren“ |
 
-**`LimitNOFILE` hochsetzen.** Jede WebSocket ist ein Dateideskriptor. Mit dem
-Vorraum-Deckel (1000) plus den angemeldeten Verbindungen reichen die frueheren
-4096 nicht mehr sicher; am Deckel scheitert sonst `accept()` fuer alle, statt
-dass der Relay selbst ordentlich abweist. `install-relay.sh` setzt jetzt 16384.
+**Die Deckel der Warteschlange weisen ab, sie loeschen nichts** (seit
+22.12.2026). Vorher fiel am Deckel die aelteste wartende Nachricht: der Absender
+hatte sein `ack`, und niemand erfuhr davon. Jetzt bekommt die NEUE Nachricht
+"Warteschlange voll", bleibt in der App als "wird gesendet" stehen und geht
+spaeter von selbst noch einmal hinaus. Damit ein Fremder ein Geraet nicht
+zustellen kann, darf ein Einzelner umso weniger liegen haben, je voller das
+Geraet oder die Tabelle ist (`TOPF_STUFEN`): bis zur Haelfte seinen vollen
+Deckel, bis drei Viertel ein Zehntel, darueber ein Hundertstel.
+
+**Wie viele Verbindungen gehen** (gemessen am 22.12.2026). Vier Zahlen muessen
+zusammenpassen, die kleinste gewinnt:
+
+| Wo | Zahl | Am Deckel |
+|---|---|---|
+| Relay | `BITDM_WS_MAX` 7500 | der Neue bekommt eine Absage mit Wartezeit, sonst merkt es niemand |
+| Unit | `MemoryMax` 512M | rund 50 KB je Verbindung; bei etwa 10 000 beendet das System den Relay, nach fuenf Sekunden startet er, alle kommen zurueck, von vorn |
+| Unit | `LimitNOFILE` 16384 | `accept()` scheitert fuer alle |
+| nginx | `worker_connections` 16384 je Prozess, `worker_rlimit_nofile` 32768 | jede WebSocket zaehlt doppelt; die 768 aus dem Paket waren nach rund 380 Apps je Prozess voll, auch fuer die anderen Seiten |
+
+`install-relay.sh` setzt alle vier. Mehr Speicher heisst mehr Verbindungen:
+`BITDM_SPEICHER_MIB=1024 ./install-relay.sh …` rechnet alles um. `nginx.conf`
+wird nur angehoben, nie gesenkt; die alte liegt daneben als
+`nginx.conf.vor-bitdm`.
+
+**Absagen tragen einen Code** (seit 22.12.2026), im JSON neben `detail`, dazu
+`retry_after` in Sekunden, wo es eine Wartezeit gibt: `gebremst` (429),
+`neue_adressen` (429), `gesperrt` (423), `geraete_voll` (507), `relay_voll`
+(503), `ueberlastet` (503, bei `/ws` im `auth_result`). Der volle Relay
+antwortete bis dahin 507, und jede App bis 2.2.0 zeigte darauf „zu viele
+Geraete“.
 
 ## Adressen sperren (Meldungen, winget 2.12)
 
@@ -200,8 +229,9 @@ kommt sie innerhalb der 14 Tage doch an.
 diese Adresse. Eine neue Adresse kostet nichts, und Inhalte kann der Relay
 nicht lesen. Nicht gesperrt sind `GET /prekey/<Adresse>`, die Geraeteliste und
 Zwischenlager-Marken, die vor der Sperre ausgestellt wurden (bis 12 h gueltig).
-Die App wertet 423/4423 noch nicht aus: sie zeigt „Anmeldung abgelehnt“ und
-versucht es mit wachsendem Abstand weiter.
+Die App bis 2.2.0 wertet 423/4423 nicht aus: sie zeigt „keine Verbindung“ und
+versucht es mit wachsendem Abstand weiter. Neuere sagen, dass die Adresse auf
+diesem Relay gesperrt ist, und versuchen es nicht mehr von selbst.
 
 **Protokoll:** Ins Journal kommen nur die Anzahl der Adressen und die Nummern
 ungueltiger Zeilen, nie Adressen. Wer abgewiesen wurde und wann, wird nicht
@@ -214,6 +244,221 @@ will, legt sie z. B. nach `/etc/bitdm/sperrliste.txt` und setzt per
 `systemctl edit bitdm-relay` die Zeile
 `Environment=BITDM_SPERRLISTE=/etc/bitdm/sperrliste.txt` (unter
 `ProtectSystem=strict` ist `/etc` lesbar).
+
+## Das Zwischenlager für Anhänge
+
+Anhaenge laufen nicht ueber den Relay. Bilder, Dateien und Sprachnachrichten
+liegen verschluesselt in einem zweiten Dienst, dem Zwischenlager. `install.sh`
+und `install-relay.sh` richten ihn **nicht** ein. Fehlt er, kommen Textnachrichten
+an, aber jeder Anhang scheitert mit einer Meldung, die nach Netzfehler aussieht.
+
+Diese Anleitung gilt fuer einen eigenen Server. Sie legt das Lager auf dieselbe
+Maschine wie den Relay und nimmt dessen Python und dessen Quelltext, dann reicht
+spaeter ein `git pull` fuer beide. Bei `bitdm.net` steht das Lager auf einem
+eigenen Rechner; Grenzen und Begruendungen: `../docs/ZWISCHENLAGER.md`.
+
+**Der Name.** Die App leitet ihn vom Relay ab: aus `relay.example.org` wird
+`dateien.example.org`. Wer anders heissen will, baut die App zusaetzlich mit
+`--dart-define=BITDM_LAGER=https://<name>`. Auch hier gilt die graue Wolke:
+der Name zeigt direkt auf die Maschine.
+
+**1. Nutzer, Ordner, gemeinsames Geheimnis.** Der Relay unterschreibt damit die
+Erlaubnis zum Hochladen, das Lager prueft sie. Beide brauchen denselben Wert:
+
+```bash
+useradd --system --no-create-home --home-dir /nonexistent \
+  --shell /usr/sbin/nologin --comment "BitDM Zwischenlager" bitdmblob
+install -d -o bitdmblob -g bitdmblob -m 0750 /srv/storage/bitdm-blobs
+usermod -aG bitdmblob www-data        # nginx liefert die Dateien selbst aus
+
+install -d -m 0711 /etc/bitdm         # nicht 0700: Sperrliste und Waechter liegen auch hier
+umask 077
+openssl rand -base64 48 | tr -d '\n' > /etc/bitdm/blob.secret
+printf 'BITDM_BLOB_SECRET=%s\n' "$(cat /etc/bitdm/blob.secret)" > /etc/bitdm/blob.env
+umask 022
+```
+
+`blob.env` lesen die Dienste (systemd oeffnet sie als root), `blob.secret`
+braucht nur das Pruefskript unten.
+
+**2. Der Dienst**, `/etc/systemd/system/bitdm-blob.service`:
+
+```ini
+[Unit]
+Description=BitDM Zwischenlager (verschluesselte Anhaenge)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=bitdmblob
+Group=bitdmblob
+WorkingDirectory=/opt/bitdm/secure-messenger/server
+EnvironmentFile=/etc/bitdm/blob.env
+Environment=BITDM_BLOB_DIR=/srv/storage/bitdm-blobs
+Environment=PYTHONDONTWRITEBYTECODE=1
+# Unter so viel freiem Platz wird nichts mehr angenommen. Die Vorgabe sind
+# 50 GiB; auf einer kleinen Platte wiese das Lager sonst JEDEN Anhang ab (507).
+Environment=BITDM_BLOB_MIN_FREE=5368709120
+# EIN Prozess: verbrauchte Marken und Reservierungen stehen im Arbeitsspeicher.
+ExecStart=/opt/bitdm-relay/venv/bin/uvicorn blob_server:app \
+    --host 127.0.0.1 --port 8081 --no-access-log --log-level warning
+Restart=on-failure
+RestartSec=5s
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/storage/bitdm-blobs
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target
+```
+
+**3. Das Aufraeumen.** Der Dienst loescht nichts nach Zeit. Ohne diesen Timer
+bleiben Anhaenge fuer immer liegen, statt nach 14 Tagen zu verschwinden.
+`/etc/systemd/system/bitdm-blob-kehr.service`:
+
+```ini
+[Unit]
+Description=BitDM Zwischenlager aufraeumen (aelter als 14 Tage)
+
+[Service]
+Type=oneshot
+User=bitdmblob
+Group=bitdmblob
+Environment=BITDM_BLOB_DIR=/srv/storage/bitdm-blobs
+ExecStart=/opt/bitdm-relay/venv/bin/python /opt/bitdm/secure-messenger/server/blob_kehrmaschine.py
+```
+
+und `/etc/systemd/system/bitdm-blob-kehr.timer`:
+
+```ini
+[Unit]
+Description=BitDM Zwischenlager taeglich aufraeumen
+
+[Timer]
+OnCalendar=*-*-* 04:17:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+**4. Dem Relay Bescheid sagen**, mit `systemctl edit bitdm-relay`:
+
+```ini
+[Service]
+EnvironmentFile=/etc/bitdm/blob.env
+Environment=BITDM_BLOB_BASE=https://dateien.example.org
+```
+
+```bash
+systemctl daemon-reload
+systemctl enable --now bitdm-blob bitdm-blob-kehr.timer
+systemctl restart bitdm-relay
+curl -s http://127.0.0.1:8081/health        # {"ok":true,...}
+```
+
+Wird das Geheimnis spaeter getauscht, muessen **beide** Dienste neu starten.
+Sonst scheitert jeder Upload mit 403, und sonst faellt nichts auf.
+
+**5. nginx.** Das Zertifikat holt man wie beim Relay
+(`certbot certonly --webroot -w /var/www/acme -d dateien.example.org`), dafuer
+muss der erste `server`-Block unten schon stehen:
+
+```nginx
+server {
+    listen 80;
+    listen [::]:80;
+    server_name dateien.example.org;
+    location /.well-known/acme-challenge/ { root /var/www/acme; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name dateien.example.org;
+    ssl_certificate     /etc/letsencrypt/live/dateien.example.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/dateien.example.org/privkey.pem;
+
+    # Kein Protokoll: darin staende, wer wann welchen Anhang holt.
+    access_log off;
+    error_log  /var/log/nginx/dateien.error.log crit;
+
+    # Hochladen: nur mit Marke vom Relay. Ein Stueck hat hoechstens 33 MiB.
+    location ~ "^/ablegen/[a-z2-7]{52}$" {
+        client_max_body_size    34m;
+        # Sonst schreibt nginx erst alles auf seine eigene Platte.
+        proxy_request_buffering off;
+        proxy_http_version      1.1;
+        proxy_read_timeout      300s;
+        proxy_pass http://127.0.0.1:8081;
+    }
+    location ~ "^/wegwerfen/[a-z2-7]{52}$" {
+        proxy_pass http://127.0.0.1:8081;
+    }
+
+    # Herunterladen: nginx direkt von der Platte, kann Fortsetzen von sich aus.
+    location ~ "^/blob/([a-z2-7]{52})$" {
+        default_type application/octet-stream;
+        alias /srv/storage/bitdm-blobs/$1;
+    }
+
+    # Alles andere, auch /health: gibt es hier nicht.
+    location / { return 404; }
+}
+```
+
+**6. Pruefen.** `../server/abnahme_zwischenlager.sh` legt ab, holt, loescht und
+probiert, was nicht gehen darf. In der Zeile `BASIS=` vorher den eigenen Namen
+eintragen. Fuer die ganze Kette mit dem Relay gibt es
+`../server/durchstich_zwischenlager.py`, dort steht der Name in `RELAY`.
+
+## Die Webseite
+
+Statische Dateien aus `../website`, dazu ein vHost mit eigenen
+Sicherheitskopfzeilen. Er steht in `../website/README.md`. Drei Dinge haengen an
+nginx und nicht an den Dateien:
+
+```nginx
+# Eigene Seite statt der nackten Meldung von nginx. "internal": wer
+# /404.html selbst aufruft, bekommt dieselbe Seite, aber mit Status 404.
+error_page 404 /404.html;
+location = /404.html { internal; }
+
+# Die Seite laedt die Schriften seit 22.12.2026 als WOFF2.
+location ~* \.(ttf|woff2)$ { expires 1y; }
+
+# Notizen fuer Entwickler und Testseiten liegen im selben Ordner, gehoeren
+# aber nicht ins Netz.
+location ~* \.md$          { return 404; }
+location ^~ /_test-        { return 404; }
+```
+
+- Der Block mit `ttf` ersetzt den alten, der nur `\.ttf$` kannte.
+- **Kein `add_header` in diese Bloecke.** Es loescht alle Kopfzeilen, die vom
+  `server`-Block kommen, auch die CSP.
+- `404.html` benutzt nur Pfade mit `/` am Anfang, weil sie unter jeder Adresse
+  erscheint, auch unter `/ordner/x`.
+- Aendert sich eine Schrift, braucht sie einen neuen Dateinamen: der Browser
+  behaelt die alte sonst bis zu einem Jahr.
+
+```bash
+nginx -t && systemctl reload nginx
+curl -s -o /dev/null -w '%{http_code}\n' https://bitdm.net/gibt-es-nicht    # 404
+curl -s https://bitdm.net/gibt-es-nicht | grep -c 'data-lang'               # nicht 0
+curl -sI https://bitdm.net/gibt-es-nicht | grep -i content-security-policy  # muss da sein
+curl -s -o /dev/null -w '%{http_code}\n' https://bitdm.net/README.md        # 404
+```
 
 ## Das Backup laesst den Relay bewusst aus
 

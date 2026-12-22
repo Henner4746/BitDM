@@ -42,7 +42,19 @@ extension _Einladungslink on _HomeState {
       ),
     );
     if (id == null) return;
+    // SCHON VERBUNDEN: dann gibt es nichts hinzuzufuegen, der Link meint den
+    // Chat. So kommt er auch an, wenn ihn ein anderer Tab laengst erledigt hat.
+    final da = st.aktiveKontakte
+        .where((k) => BitdmAddress.normalize(k.id) == id)
+        .firstOrNull;
+    if (da != null && !st.istBlockiert(da.id)) {
+      unawaited(oeffneChat(da.id));
+      return;
+    }
     addCtl.text = adresseFormatiert(id);
+    // Ein Name, der hier noch steht, gehoert zu der ID davor. Bliebe er, hiesse
+    // der Mensch hinter dem Link so wie jemand anderes.
+    nameCtl.clear();
     _einladungsId = id;
     reqErgebnis = null;
     go('add');
@@ -95,4 +107,46 @@ extension _Einladungslink on _HomeState {
               const SizedBox(height: 12),
               _hinweisKasten(t(schluessel), warnend: false),
             ];
+
+  /// "Ich habe eine Einladung" auf dem Startbildschirm, solange keine wartet.
+  ///
+  /// FUER ALLE, BEI DENEN KEIN LINK ANKOMMT. Auf dem iPhone kennt das BitDM vom
+  /// Home-Bildschirm die Einladung aus Safari nicht (eigener Speicher), am PC
+  /// oeffnet ein Link nur die Webseite, und unter Android findet nicht jeder
+  /// nach dem Installieren zur Einladungsseite zurueck. Kopiert haben sie den
+  /// Link alle schon; bis dahin mussten sie sich nach dem Einrichten selbst
+  /// zu "Kontakt hinzufuegen" durchfragen.
+  ///
+  /// Leise und ganz unten: der erste Weg bleibt "Identitaet erstellen".
+  List<Widget> _einladungAusAblage() => _einladungen.wartend != null
+      ? const []
+      : [
+          const SizedBox(height: 8),
+          _textVerweis(t('n_einladen.habeEinladung'), _nimmEinladungAusAblage,
+              key: const ValueKey('onboard-einladung')),
+        ];
+
+  /// Liest die Zwischenablage — NUR AUF DIESEN TIPP, nie von selbst — und
+  /// merkt sich die ID wie bei einem angetippten Link.
+  Future<void> _nimmEinladungAusAblage() async {
+    final text = await _ablageText();
+    if (!mounted) return;
+    final id = findeId(text, gueltig: st.adresseGueltig);
+    _einladungen.nimmId(id);
+    _qrHinweis(id == null
+        ? 'n_einladen.keineEinladungInAblage'
+        : 'n_einladen.einladungGenommen');
+  }
+
+  /// Der Text der Zwischenablage, oder ''. Im Browser darf der Mensch das
+  /// Lesen ablehnen, und mancher kann es gar nicht: beides wirft. Bis
+  /// 22.12.2026 tat "Einfügen" dann einfach nichts.
+  Future<String> _ablageText() async {
+    try {
+      final d = await Clipboard.getData(Clipboard.kTextPlain);
+      return d?.text?.trim() ?? '';
+    } on Object {
+      return '';
+    }
+  }
 }

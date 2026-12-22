@@ -91,6 +91,9 @@ class _WischZumAntwortenState extends State<WischZumAntworten>
     final an = widget.onAntworten != null;
     final anteil = (_weg / WischZumAntworten.schwelle).clamp(0.0, 1.0);
     return GestureDetector(
+      // Die Vorlesefunktion boete sonst an jeder Nachricht "blaettern" an und
+      // antwortete damit. Antworten steht im Menue am langen Druck.
+      excludeFromSemantics: true,
       supportedDevices: const {
         PointerDeviceKind.touch,
         PointerDeviceKind.stylus,

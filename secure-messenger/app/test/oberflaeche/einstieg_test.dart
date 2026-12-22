@@ -29,6 +29,9 @@ import '../support/woerter_probe_hilfe.dart';
 
 String en(String k) => textFuer('en', k, telefon: true);
 
+/// Der Hinweis nach einer Kontrolle, bei der ALLE Antworten falsch waren.
+final Finder probeFalsch = find.textContaining("don't match. Compare your note");
+
 void main() {
   late FakeMessengerCore kern;
   late AppState st;
@@ -70,7 +73,8 @@ void main() {
 
   Future<void> warte(WidgetTester tester, [int ms = 400]) async {
     for (var i = 0; i < 4; i++) {
-      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(Duration(milliseconds: ms ~/ 2));
     }
   }
@@ -184,13 +188,13 @@ void main() {
       expect(probeFragen, findsNothing);
       expect(find.text('YOUR 12 WORDS'), findsOneWidget,
           reason: 'nach einem Fehler gehoert die Liste wieder her');
-      expect(find.text(en('einstieg.probeFalsch')), findsOneWidget);
+      expect(probeFalsch, findsOneWidget);
       expect(secure, findsNothing);
       expect(st.frischePhrase, isNotNull);
 
       // Noch einmal, diesmal richtig.
       await tippe(tester, find.text('I WROTE THEM DOWN'));
-      expect(find.text(en('einstieg.probeFalsch')), findsNothing);
+      expect(probeFalsch, findsNothing);
       await beantworteProbe(tester, woerter);
       await tippe(tester, pruefen);
       expect(find.byKey(const ValueKey('probe-gut')), findsOneWidget);
@@ -221,7 +225,7 @@ void main() {
 
       await tippe(tester, find.byKey(const ValueKey('probe-liste')));
       expect(find.text('YOUR 12 WORDS'), findsOneWidget);
-      expect(find.text(en('einstieg.probeFalsch')), findsNothing);
+      expect(probeFalsch, findsNothing);
 
       await tippe(tester, find.text('I WROTE THEM DOWN'));
       expect(probeFragen, findsNWidgets(3));
@@ -323,7 +327,7 @@ void main() {
 
       await beantworteProbe(tester, woerter, falsch: true);
       await tippe(tester, pruefen);
-      expect(find.text(en('einstieg.probeFalsch')), findsOneWidget);
+      expect(probeFalsch, findsOneWidget);
       expect(find.descendant(of: dialog, matching: find.text('about')),
           findsOneWidget, reason: 'nach dem Fehler stehen die Woerter nicht da');
 

@@ -2,7 +2,7 @@
 //
 // ZWEI DINGE, DIE NICHT DASSELBE SIND
 //
-// BEIM OEFFNEN ans Ende zu springen ist kein Merkmal, sondern eine
+// BEIM OEFFNEN am Ende zu stehen ist kein Merkmal, sondern eine
 // Selbstverstaendlichkeit. Die Liste hatte bisher gar keine Steuerung und
 // begann oben — wer eine laengere Unterhaltung oeffnete, landete bei der
 // aeltesten Nachricht und musste sich nach unten arbeiten. Das gilt
@@ -59,7 +59,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('CREATE IDENTITY'));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+    await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
     await woerterNotiert(tester);
     await tester.pump(const Duration(milliseconds: 400));
@@ -78,7 +79,9 @@ void main() {
 
   /// Die Bildlaufsteuerung der Nachrichtenliste.
   ScrollController liste(WidgetTester tester) {
-    final c = tester.widget<ListView>(find.byType(ListView).first).controller;
+    final c = tester
+        .widget<CustomScrollView>(find.byKey(const ValueKey('verlaufsliste')))
+        .controller;
     expect(c, isNotNull, reason: 'die Nachrichtenliste hat keine Steuerung');
     return c!;
   }
@@ -113,6 +116,8 @@ void main() {
   testWidgets('BEIM OEFFNEN STEHT DIE NEUESTE NACHRICHT DA', (tester) async {
     await inDieUnterhaltung(tester);
     await fuelle(tester);
+    // DIE LISTE STEHT AUF DEM KOPF (verlaufsliste.dart): das Ende ist ihr
+    // kleinster Wert, die aelteste Nachricht ihr groesster.
     expect(liste(tester).position.maxScrollExtent, greaterThan(0),
         reason: 'die Unterhaltung laeuft gar nicht ueber — der Test misst '
             'nichts');
@@ -128,7 +133,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
 
     final c = liste(tester);
-    expect(c.offset, closeTo(c.position.maxScrollExtent, 1),
+    expect(c.offset, closeTo(c.position.minScrollExtent, 1),
         reason: 'die Unterhaltung geht bei der aeltesten Nachricht auf');
   });
 
@@ -139,21 +144,16 @@ void main() {
     expect(st.einstellungen.autoScroll, isTrue, reason: 'ab Werk an');
 
     // Nach oben wegscrollen, damit ein Nachfuehren ueberhaupt sichtbar waere.
-    liste(tester).jumpTo(0);
+    liste(tester).jumpTo(liste(tester).position.maxScrollExtent);
     await tester.pump(const Duration(milliseconds: 200));
 
     await schreibe(tester, 'die neueste');
 
-    // NICHT AUF DEN PIXEL GENAU. Das Gegenueber der Attrappe antwortet sofort;
-    // waehrend der Bildlauf laeuft, waechst die Liste also weiter, und das
-    // Ziel von eben ist nicht mehr das Ende. Gemessen wurde 1442 bei einem
-    // Ende von 1557 — nachgefuehrt hat sie, nur eine Nachrichtenhoehe hinter
-    // dem inzwischen neuen Ende.
-    //
-    // Die Aussage ist "sie ist mitgegangen", und der Vergleichswert dafuer
-    // ist die 0, auf der sie ohne Nachfuehren stuende.
+    // AUF DEN PIXEL GENAU, seit die Liste ihr Ende selbst haelt: auch die
+    // Antwort, die das Gegenueber der Attrappe gleich hinterherschickt,
+    // aendert daran nichts.
     final c = liste(tester);
-    expect(c.offset, greaterThan(c.position.maxScrollExtent - 200),
+    expect(c.offset, closeTo(c.position.minScrollExtent, 1),
         reason: 'wer selbst schreibt, will sehen, was er geschrieben hat');
   });
 
@@ -165,14 +165,18 @@ void main() {
         st.einstellungen.copyWith(autoScroll: false));
     await tester.pump(const Duration(milliseconds: 200));
 
-    liste(tester).jumpTo(0);
+    liste(tester).jumpTo(liste(tester).position.maxScrollExtent);
     await tester.pump(const Duration(milliseconds: 200));
+    // DIE NACHRICHT IM BLICK, nicht die Zahl: beim Verankern darf sich der
+    // Zaehlwert aendern, das Bild nicht.
+    final oben = find.text('Nachricht 1');
+    final vorher = tester.getRect(oben);
 
     await schreibe(tester, 'noch eine');
 
     // Die Gegenprobe zum Fall darueber. Ohne sie waere der Test auch dann
     // gruen, wenn der Schalter gar nichts bewirkt.
-    expect(liste(tester).offset, closeTo(0, 1),
+    expect(tester.getRect(oben), vorher,
         reason: 'der Schalter steht auf aus, die Ansicht ist trotzdem '
             'gesprungen');
   });

@@ -4,7 +4,144 @@ Alle Fassungen der App BitDM. Details und Belege je Funktion:
 [`secure-messenger/docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md).
 Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <https://bitdm.net>.
 
-## 2.2.1 (unveröffentlicht)
+## 2.3.0 (22.12.2026)
+
+**Große Prüfung vom 22.12.2026.** Die App wurde Menü für Menü auf virtuellen Android-Geräten (Android 11 bis 17), im Browser und unter Linux durchprobiert. Diese Fassung behebt, was dabei auffiel.
+
+**Nachrichten gehen nicht mehr verloren.**
+- Ist jemand lange offline, hebt der Relay viel mehr auf. Bisher verschwanden ab 101 wartenden Nachrichten die ältesten still. Was nicht mehr passt, lehnt der Relay ab, und die App schickt es später von selbst.
+- Dein zweites Gerät bekommt auch Kopien, die bei einem Verbindungsabbruch gefehlt hätten.
+- Am PC läuft BitDM nur noch einmal, im Browser nur in einem Tab. Zwei offene Fenster konnten sich Nachrichten wegnehmen. Im Browser holst du BitDM mit „Hier benutzen“ in den Tab, den du gerade siehst.
+- Kommt eine Nachricht nach 14 Tagen nicht an, steht „Nicht angekommen“ daran, mit „Noch einmal senden“.
+- BitDM merkt, wenn die Verbindung still abgerissen ist, und baut sie von selbst neu auf. Bisher konnten Nachrichten minutenlang hängen, obwohl „Verbunden“ dastand. Im Chat steht jetzt, wenn gerade keine Verbindung da ist.
+- Ein Tipp auf den Verbindungsstand über der Chatliste zeigt, was los ist, und verbindet neu. „Verbindung prüfen“ gibt zu jedem Fehler einen Rat.
+- Wer genau beim Wiederverbinden etwas schrieb, konnte damit die Verbindung kappen, und die Nachricht ging erst beim nächsten Versuch hinaus. Das ist behoben.
+- Zwei Haken stehen nur noch an Nachrichten, die wirklich angekommen sind. Fehlt die Bestätigung nach einem Tag, steht das darunter.
+- Scheitert das Senden oder Speichern, bleibt dein Text im Feld, und BitDM sagt, warum.
+- Nachrichten mit Selbstlöschen verschwinden nicht mehr, bevor sie gesendet sind: Die Frist beginnt erst, wenn sie hinausgehen.
+- Neues Handy ohne Sicherung: Was Freunde in den letzten 14 Tagen geschrieben haben, kommt an, sobald ihr euch wieder hinzugefügt habt.
+- Im Browser bleibt eine Nachricht erhalten, auch wenn du die Seite genau beim Eintreffen neu lädst oder schließt.
+- In Gruppen stehen Nachrichten in der Reihenfolge, in der sie geschrieben wurden, auch wenn du offline warst.
+- „Ablehnen“ fragt nach, wenn du mit der Person schon geschrieben hast. Bisher war der Chat sofort weg.
+
+**Empfang und Meldungen (Android).**
+- BitDM empfängt weiter, wenn du die App mit „Zurück“ schließt oder wegwischst, auch nach einem Neustart des Handys. Der ständige Empfang endet nicht mehr nach sechs Stunden. Nach dem Update BitDM einmal öffnen, damit er startet.
+- Das gilt auch, wenn du BitDM direkt aus der App-Übersicht wegwischst.
+- Meldung bei neuer Kontaktanfrage und wenn deine angenommen wurde, auch am PC und im Browser. Antippen öffnet den richtigen Chat.
+- Meldungen stehen auf dem Sperrbildschirm, ohne Namen und Inhalt.
+- BitDM fragt rechtzeitig, ob es Bescheid sagen darf, und zeigt, wenn Hinweise ausgeschaltet sind.
+- Nach einem Neustart sagt BitDM mit App-Passwort einmal, dass du es öffnen musst, damit Nachrichten ankommen.
+- „Anstoß“ ohne ntfy schaltet den Empfang nicht mehr ab.
+
+**Sperre und Schlüssel.**
+- Passwort vergessen oder Fingerabdruck geändert: Am Sperrbildschirm öffnen die 12 Wörter BitDM wieder, die Nachrichten bleiben. Als letzter Ausweg lässt sich BitDM dort zurücksetzen, nach zwei Rückfragen.
+- Ein Fehler im Schlüsselspeicher von Android löscht nicht mehr still Identität, Nachrichten und Wallet.
+- Leicht zu erratende Passwörter wie „Passwort1234“ werden nicht mehr angenommen. Bestehende gelten weiter.
+- Das Beispiel-Passwort aus der App wird nicht mehr angenommen.
+- Am PC und im Browser sperrt BitDM neu eingerichtet erst nach 5 Minuten im Hintergrund. Bestehende Einstellungen bleiben.
+- Wer die Fernlöschung ausschaltet, hält auch einen laufenden Countdown an.
+- „Alles löschen“ entfernt dein Gerät auch vom Server, wenn du verbunden bist.
+- „Nur in der Nähe“ gilt auch für die Wallet. Tor lässt sich vor der ersten Verbindung einschalten. Unverschlüsselte Verbindungen gehen nur noch im eigenen Netz.
+- „Nie sperren“ und jede andere Wahl gelten auch nach einem Neustart weiter.
+- Das Passwort lässt sich direkt ändern. Das Panik-Wort bleibt dabei erhalten.
+- Nach dem Panik-Wort sieht BitDM immer aus wie frisch installiert, egal was offen war.
+- Eine laufende Fernlöschung ist in den Chats und auf allen Reitern zu sehen. Beim Einrichten steht, was sie nicht kann. Läuft sie ab, während BitDM weggelegt ist, geht auch die Meldung „Empfangsbereit“ weg.
+- Beim Aufteilen der 12 Wörter fragt BitDM vor dem Senden nach und zeigt, wer welchen Teil hat.
+- „Alles löschen“ sagt genau, was zurückkommt und was nicht, und nennt deine Wallet.
+- Ist BitDM gesperrt, zeigt die App-Übersicht keinen Chat mehr. Der Sperrbildschirm erscheint gleich in deiner Sprache und deinem Thema.
+
+**Einstieg.**
+- Die 12 Wörter sind bei jeder Schriftgröße vollständig zu sehen. Wer beim Aufschreiben schließt, wird beim nächsten Start an die Kontrolle erinnert, und die Kontrolle sagt, welches Wort nicht stimmt.
+- „Wörter neu eingeben“ löscht nichts, solange die Wörter dieselben oder ungültig sind. Liegen noch alte Nachrichten auf dem Gerät, fragt BitDM vorher.
+- Neu auf dem ersten Bildschirm: „Ich habe eine Einladung“.
+
+**Einladen und Kontakte.**
+- „Freund einladen“ zeigt einen QR-Code, den jede Handykamera lesen kann. Der Scanner in BitDM liest auch Einladungslinks.
+- Der Einladungslink von jemandem, der schon dein Kontakt ist, öffnet gleich den Chat.
+- Eine Anfrage kommt wieder an, wenn ihr euch vorher blockiert, abgelehnt oder entfernt hattet.
+- Deine offene Anfrage kannst du antippen: Name geben, Einladung noch einmal schicken oder zurückziehen.
+- Offene Anfragen stehen unter den Chats. Kennt der Server eine ID nicht, steht das dabei.
+- Du kannst einem Kontakt schon beim Hinzufügen einen Namen geben. Den siehst nur du.
+- Wer dir schreibt, bevor du ihn angenommen hast, bekommt noch keine Zustellbestätigung.
+
+**Mehrere Geräte.**
+- Ein neues Gerät bekommt Kontakte, Gruppen, Blockierungen und Namen von selbst und verpasst die ersten Nachrichten nicht mehr. Der alte Verlauf bleibt auf dem alten Gerät.
+- Anfragen, Gelesenes, Blockieren, Anheften und Archiv gelten auf allen deinen Geräten.
+- Was jemand schrieb, während du ihn blockiert hattest, taucht auch auf einem später hinzugefügten Gerät nicht auf.
+- Gibt jemand anderswo deine 12 Wörter ein, fragen deine Geräte: „Warst du das?“
+- Beim Verbinden steht die Restzeit des Codes da, und ein falscher Code wird gemeldet. Geräte lassen sich benennen.
+- **Wird ein Gerät abgemeldet, bleibt seine Bitcoin-Wallet dort verschlüsselt liegen** und geht mit den 12 Wörtern wieder auf. Bisher wurde sie dabei ohne ein Wort gelöscht.
+
+**Gruppen.**
+- Eine neue Gruppe kommt nach, sobald ihr euch als Kontakte habt. Du siehst, wer sie noch nicht bestätigt hat.
+- Nachrichten gehen nicht mehr verloren, wenn du ein Mitglied aus deinen Kontakten entfernt hast.
+- Mitglieder lassen sich antippen: ganze ID, Name nur für dich, hinzufügen, blockieren.
+- BitDM sagt, wer dich hinzugefügt hat und wann du Admin wirst. Eine verlassene Gruppe lässt sich löschen.
+- „Zugestellt an“ nennt die, die beim Senden dabei waren. Der Absender steht auch in der Chatliste und im Zitat.
+
+**Chatliste und Chat.**
+- Die Liste ordnet nach der neuesten Nachricht und zeigt Uhrzeit, „Gestern“, Wochentag oder Datum. Die Suche findet auch Kontakte, Gruppen und Listen.
+- Beim Hochscrollen kommst du bis zur ersten Nachricht; bisher war nach 50 Schluss. Ein Chat öffnet bei der neuesten, und wer weiter oben liest, bleibt dort.
+- Tageszeilen, eine Linie „Neue Nachrichten“ und ein Knopf nach unten.
+- Links sind antippbar. BitDM zeigt vorher die ganze Adresse und warnt bei verdächtigen.
+- Am Handy macht die Eingabetaste eine neue Zeile, am PC sendet sie wie bisher.
+- Geplante Nachrichten lassen sich vor dem Senden ändern.
+- Geplantes geht unter Android auch hinaus, wenn BitDM zu ist. Eine Liste über dem Schreibfeld zeigt, was wartet.
+- Selbstlöschende Nachrichten zeigen ihre Restzeit. „Notiz an mich“ löscht nichts mehr von selbst.
+- Angefangener Text bleibt auch nach einem Neustart stehen. In der Liste steht „Entwurf“.
+- „Für mich löschen“ lässt sich sechs Sekunden lang zurücknehmen. Neu: „Chat leeren“.
+- Umfragen lassen sich beenden, Verteilerlisten ändern. Ein Tipp daneben wirft Eingaben nicht mehr weg.
+- Fenster zum Ausfüllen bleiben auch quer mit offener Tastatur sichtbar. Der zweite Tipp eines Doppeltipps trifft nichts mehr, was gerade erst auf- oder zuging. Im Browser konnte er die ganze App schwarz machen.
+- „Bearbeiten“ ohne Änderung setzt kein „bearbeitet“ mehr. „Zurück“ hebt einen Filter der Chatliste auf, statt BitDM zu schließen.
+- Gelesene Nachrichten erkennst du an einem gefüllten Feld um die Haken, nicht nur an der Farbe.
+
+**Fotos, Dateien, Sprachnachrichten.**
+- Scheitert das Senden, warten sie im Chat, bis du sie sendest oder verwirfst. Abbrechen stoppt sofort. Holen geht nach einem Funkloch bis zu einer Minute dort weiter, wo es aufhörte.
+- Eine große Datei geht weiter hinaus, wenn du BitDM weglegst. Bisher brach das Senden dabei ab.
+- „Einmal ansehen“ geht wirklich nur noch einmal.
+- Empfangene Fotos erscheinen als Bild im Chat. Von deinen Kontakten holt BitDM sie im WLAN von selbst (einstellbar).
+- Fotos und Dateien lassen sich speichern, unter Android auch teilen.
+- Sprachnachrichten zeigen ihre Dauer und lassen sich anhalten und schneller hören (Android).
+- PDFs, Videos und andere Dateien lassen sich aus anderen Apps an BitDM teilen, bis 1 GB je Datei. Vor dem Senden steht da, was an wen geht.
+
+**Sicherung.**
+- Sie gilt erst als gespeichert, wenn die Datei wirklich ganz ist. Bei vollem Speicher kommt eine Fehlermeldung.
+- Auch Blockierungen, Verteilerlisten, markierte Nachrichten und Einstellungen ziehen mit um. Alte Nachrichten stehen danach vor den neuen und zählen nicht als ungelesen.
+- Vor dem Erstellen steht, dass selbstlöschende Nachrichten nicht hineinkommen.
+
+**Wallet.**
+- Eine bezahlte Zahlungsanfrage zeigt „Bezahlt am …“. Noch einmal bezahlen geht nur nach einer Rückfrage.
+- Beim Senden bleibt das Fenster offen und sagt, was daraus wurde: gesendet, abgelehnt oder unklar. Bleibt die Antwort des Servers aus, lässt sich dieselbe Zahlung gefahrlos noch einmal senden.
+- Adressen, Beträge und Wallet-Wörter, die du gerade tippst, gehen nicht mehr verloren, wenn eine Nachricht kommt. Beim Einspielen nennt BitDM das falsche Wort.
+- Sie aktualisiert sich beim Öffnen und fragt den Server sparsamer. Der Server lässt sich nachträglich ändern.
+
+**PC und Browser.**
+- Escape schließt immer, was obenauf liegt. Neue Tasten: Strg+F, Strg+N (im Browser Alt+N), Alt+Pfeil. F1 zeigt alle.
+- Windows und Linux: Das Fenster merkt sich Größe und Ort, ein Klick auf eine Meldung holt BitDM nach vorn.
+- Die Eingabetaste bestätigt auch in Gruppe, Verteilerliste, Fotofenster und bei der BitDM-ID.
+- Linux: Ein Fenster ohne Fokus zählt nicht mehr als gelesen. Fehlt der Schlüsselbund, reicht nach dem Entsperren die Eingabetaste.
+- Windows: Beim Deinstallieren fragt BitDM, ob auch deine Nachrichten weg sollen. Ohne Antwort bleiben sie.
+- Linux: Menüeintrag mit Symbol und Einladungslinks (`./menu-entry.sh`). Das Archiv entpackt sich in einen Ordner `bitdm`.
+- Browser: Emoji sind bunt statt Kästchen, und Hebräisch, Arabisch, Chinesisch, Japanisch und Koreanisch sind lesbar. Die Schriften kommen von BitDM selbst, erst wenn sie gebraucht werden.
+- Browser: Ohne App-Passwort fragt er nach, bevor du die Seite verlässt. Die Zahl ungelesener Nachrichten steht im Tab.
+- Browser: Mit Vorlesehilfe geht nicht mehr nur die erste Nachricht hinaus, und der Code für ein neues Gerät und ganze IDs werden vorgelesen.
+- Eine offene Suche zeigt auch Nachrichten, die erst währenddessen ankommen.
+- Browser: Nach den 12 Wörtern legst du gleich ein App-Passwort fest. So bleibt deine Identität auch nach dem Schließen da. Gab es dort schon eine, holt BitDM sie mit deinen Wörtern zurück.
+- Browser: Der Ladebildschirm zeigt, wie weit er ist, und lädt nach einem Abriss weiter.
+- iPhone: Der Einladungslink lässt sich in BitDM vom Home-Bildschirm einfügen.
+- Ist Tor an und Orbot läuft nicht, steht das in der Chatliste.
+
+**Lesbar und vorlesbar.**
+- Mit TalkBack und anderen Vorlesehilfen ist jede Chatzeile und jede Nachricht ein eigener Halt, mit Absender und Uhrzeit. Was ein offenes Blatt verdeckt, wird nicht mehr mitgelesen.
+- 12 Wörter, BitDM-ID und Prüfnummer stehen in klarer Schrift.
+- Mit großer Schrift stehen Knöpfe untereinander, statt Wörter abzuschneiden. Karten über der Chatliste rollen mit.
+- Das Schreibfeld ist am Handy breiter: Aufnahme und Senden teilen sich einen Knopf.
+
+**Relay: zwei gleiche Anfragen im selben Augenblick** konnten sich eine Datenbankabfrage teilen. Heraus kam selten ein Fehler, „nicht gefunden“ oder die Antwort für eine andere Adresse (die App prüft die Unterschrift und verwarf sie). Betroffen ist der Relay auf Python 3.12, also seit 2.2.0. Wer einen eigenen betreibt, sollte ihn aktualisieren.
+
+**Relay ohne httpx.** Snyk meldet dort eine schwere Lücke ohne reparierte Fassung (SNYK-PYTHON-HTTPX-23352778, gepackte Antworten füllen den Speicher). Der Relay fragt nur den eigenen Push-Server und nutzt dafür jetzt httpcore, das nichts auspackt. Was nur die Tests brauchen, steht in `requirements-test.txt`.
+
+**Eigener Relay.** Höhere Grenzen, eine Obergrenze für Verbindungen, und jede Absage nennt ihren Grund. `install-relay.sh` stellt nginx passend ein. Erst den Relay erneuern, dann die App; beide Reihenfolgen laufen aber.
 
 **Die ersten Schritte haken nicht mehr.** Drei Fehler aus dem Zweiertest der Web-Fassung vom 21.12.2026; alle drei gab es schon in 2.1.0.
 - **„Kontakt hinzufügen“ merkt, wenn die Anfrage angenommen ist.** Bisher stand dort weiter „Ausstehend“, auch wenn schon Nachrichten ankamen. Jetzt wechselt die Karte auf „Angenommen“ und bietet „Chat öffnen“ an; auch bei einem Kontakt, den es schon gab. Von selbst öffnet sich der Chat nicht, damit niemand mitten im Tippen herausgerissen wird. Die Texte, auch in der Hilfe und den ersten Schritten, versprechen das nicht mehr. Lehnt die Gegenseite ab, verschwindet die Karte, so wie die Zeile in der Chatliste. Auf kleinen Telefonen lässt sich der Bildschirm bei offener Tastatur jetzt scrollen.

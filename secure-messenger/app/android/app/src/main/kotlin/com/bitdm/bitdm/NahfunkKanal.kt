@@ -25,6 +25,7 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -96,19 +97,50 @@ import java.util.concurrent.ConcurrentHashMap
  * (Hoechstzahl gleichzeitiger Gegenstellen, Hoechstmenge je Gegenstelle) sind
  * das, was auf dieser Ebene noetig ist.
  */
-class NahfunkKanal(private val activity: Activity) :
+class NahfunkKanal(private val context: Context) :
     MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
 
     /**
-     * Fuer alles ausser der Rechteabfrage der Anwendungs-Context.
+     * Nur fuer die Rechteabfrage; fuer alles andere der Anwendungs-Context.
      *
-     * Ein GATT-Dienst und eine BLE-Werbung ueberleben eine gedrehte Activity;
-     * haengte man sie an die Activity, haetten sie deren Lebensdauer und der
+     * Ein GATT-Dienst und eine BLE-Werbung ueberleben eine gedrehte und seit
+     * 22.12.2026 auch eine geschlossene Activity (BitdmMaschine.kt); haengte
+     * man sie an die Activity, haetten sie deren Lebensdauer und der
      * Bluetooth-Stapel hielte eine Referenz auf eine, die es nicht mehr gibt.
      * `requestPermissions` dagegen GEHT nur mit einer Activity — ohne sie
      * erscheint kein Dialog.
+     *
+     * Geht sie, waehrend die Frage offen ist, gilt das als "nein": die Antwort
+     * kommt nie mehr an, und Dart wartete sonst fuer immer.
      */
-    private val context: Context get() = activity.applicationContext
+    @Volatile
+    var activity: Activity? = null
+        set(neu) {
+            if (neu !== field) {
+                rechteWartet?.success("nein")
+                rechteWartet = null
+            }
+            field = neu
+        }
+
+    /** Ob das hier die Testfassung ist (`flutter run`, debug). */
+    private val testfassung: Boolean =
+        (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+    /**
+     * Schreibt ins Systemprotokoll, aber NUR IN DER TESTFASSUNG.
+     *
+     * Alles, was eine Gegenstelle betrifft, geht hier durch: ihre
+     * Bluetooth-Adresse, und wann wie viel hin- oder herging. In der fertigen
+     * App las das bis 2.2.0 jeder mit, der das Protokoll hat — per Kabel oder
+     * in einem Fehlerbericht (Nachttest vom 22.12.2026). `Log.i` direkt nur
+     * fuer Zeilen, die allein dieses Geraet betreffen.
+     *
+     * Als Funktion, damit der Text in der fertigen App nicht einmal entsteht.
+     */
+    private inline fun protokolliere(text: () -> String) {
+        if (testfassung) Log.i("BitDM-Funk", text())
+    }
 
     companion object {
         const val KANAL = "bitdm/nahfunk"
@@ -241,11 +273,17 @@ class NahfunkKanal(private val activity: Activity) :
         if (rechteWartet != null) {
             ergebnis.error("BESETZT", "es laeuft schon eine Abfrage", null); return
         }
-        rechteWartet = ergebnis
         // requestPermissions gehoert auf den Haupt-Thread; dieser Kanal laeuft
-        // auf einer eigenen Warteschlange.
+        // auf einer eigenen Warteschlange. Auch das Merken steht dort, damit
+        // es sich nicht mit dem Weggehen der Activity ueberholt.
         hauptfaden.post {
-            ActivityCompat.requestPermissions(activity, NOETIG, RECHTE_NUMMER)
+            val a = activity
+            if (a == null || rechteWartet != null) {
+                ergebnis.success("nein")
+                return@post
+            }
+            rechteWartet = ergebnis
+            ActivityCompat.requestPermissions(a, NOETIG, RECHTE_NUMMER)
         }
     }
 
@@ -260,9 +298,9 @@ class NahfunkKanal(private val activity: Activity) :
         if (alleDa) {
             warte.success("ja"); return true
         }
-        val darfNochFragen = NOETIG.any {
-            ActivityCompat.shouldShowRequestPermissionRationale(activity, it)
-        }
+        val darfNochFragen = activity?.let { a ->
+            NOETIG.any { ActivityCompat.shouldShowRequestPermissionRationale(a, it) }
+        } ?: true
         warte.success(if (darfNochFragen) "nein" else "dauerhaft")
         return true
     }
@@ -271,9 +309,9 @@ class NahfunkKanal(private val activity: Activity) :
      *  wenn Android nicht mehr fragt. */
     private fun oeffneEinstellungen(ergebnis: MethodChannel.Result) {
         try {
-            activity.startActivity(
+            context.startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = Uri.fromParts("package", activity.packageName, null)
+                    data = Uri.fromParts("package", context.packageName, null)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 })
             ergebnis.success(true)
@@ -290,6 +328,22 @@ class NahfunkKanal(private val activity: Activity) :
      * "dieses Telefon kann es nicht".
      */
     private fun zustand(): Map<String, Any?> {
+        // Bis Android 11 verlangt schon `isEnabled` das alte Recht BLUETOOTH,
+        // das die App dort nicht hat. Ohne diesen Ausstieg kam statt "zu alt"
+        // eine SecurityException in Dart an, und die App sagte, das Telefon
+        // habe kein Bluetooth.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return mapOf(
+                "zuAlt" to true,
+                "vorhanden" to context.packageManager.hasSystemFeature(
+                    PackageManager.FEATURE_BLUETOOTH_LE),
+                "an" to false,
+                "rechte" to false,
+                "werberVorhanden" to false,
+                "erweitert" to false,
+                "jeWerbung" to JE_WERBUNG,
+            )
+        }
         val a = adapter
         // INS PROTOKOLL, NICHT NUR ZURUECK.
         //
@@ -474,7 +528,13 @@ class NahfunkKanal(private val activity: Activity) :
     }
 
     private fun werbeAus() {
-        val w = adapter?.bluetoothLeAdvertiser
+        // Ohne laufende Werbung gar nicht erst nach dem Sender fragen: Bis
+        // Android 11 verlangt schon `bluetoothLeAdvertiser` das alte Recht
+        // BLUETOOTH, das die App dort nicht hat (den Nahbereich gibt es erst
+        // ab Android 12). Der Aufruf warf eine SecurityException, und weil
+        // werbeAus() beim Schliessen laeuft, starb die App dort jedes Mal.
+        if (leuchtwerbung == null && postwerbung == null) return
+        val w = try { adapter?.bluetoothLeAdvertiser } catch (_: SecurityException) { null }
         leuchtwerbung?.let { try { w?.stopAdvertisingSet(it) } catch (_: Exception) {} }
         postwerbung?.let { try { w?.stopAdvertisingSet(it) } catch (_: Exception) {} }
         leuchtwerbung = null
@@ -630,7 +690,7 @@ class NahfunkKanal(private val activity: Activity) :
                 } else {
                     angekommen.remove(adr)
                 }
-                Log.i("BitDM-Funk", "postfach: Gegenstelle $adr neu=$neu status=$status")
+                protokolliere { "postfach: Gegenstelle $adr neu=$neu status=$status" }
                 melde("gegenstelle", mapOf("geraet" to adr,
                     "verbunden" to (neu == BluetoothProfile.STATE_CONNECTED)))
             }
@@ -676,7 +736,7 @@ class NahfunkKanal(private val activity: Activity) :
                 }
                 angekommen[adr] = bisher
 
-                Log.i("BitDM-Funk", "postfach: ${wert.size} Byte von $adr empfangen")
+                protokolliere { "postfach: ${wert.size} Byte von $adr empfangen" }
                 melde("stueck", mapOf("geraet" to adr, "daten" to wert))
             }
 
@@ -766,13 +826,13 @@ class NahfunkKanal(private val activity: Activity) :
             null
         } ?: run { ergebnis.error("FORM", "unbekannte Geraeteadresse", null); return }
 
-        Log.i("BitDM-Funk", "sende an $geraetAdresse: ${stuecke.size} Haeppchen")
+        protokolliere { "sende an $geraetAdresse: ${stuecke.size} Haeppchen" }
         val z = Zustellung(geraetAdresse, stuecke, ergebnis)
         laufend[geraetAdresse] = z
 
         val rueckruf = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, neu: Int) {
-                Log.i("BitDM-Funk", "GATT ${z.geraet}: status=$status neu=$neu")
+                protokolliere { "GATT ${z.geraet}: status=$status neu=$neu" }
                 if (neu == BluetoothProfile.STATE_CONNECTED) {
                     try { g.requestMtu(517) } catch (_: SecurityException) { fertig(z, false, "Recht") }
                 } else {
@@ -870,7 +930,7 @@ class NahfunkKanal(private val activity: Activity) :
     /** Schliesst eine Zustellung ab — genau einmal. */
     private fun fertig(z: Zustellung, gelungen: Boolean, grund: String) {
         if (z.erledigt) return
-        Log.i("BitDM-Funk", "zustellung ${z.geraet} fertig: gelungen=$gelungen $grund")
+        protokolliere { "zustellung ${z.geraet} fertig: gelungen=$gelungen $grund" }
         z.erledigt = true
         laufend.remove(z.geraet)
         try { z.gatt?.disconnect() } catch (_: SecurityException) {}

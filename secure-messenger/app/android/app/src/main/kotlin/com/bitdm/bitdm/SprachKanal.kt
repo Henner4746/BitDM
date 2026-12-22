@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
+import android.media.PlaybackParams
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.app.ActivityCompat
@@ -31,7 +32,11 @@ import java.io.File
  * "starte" und "stoppe", nur auf Knopfdruck, und die Datei liegt im privaten
  * Bereich der App (filesDir/sprache), den keine andere App sieht.
  */
-class SprachKanal(private val activity: Activity) : MethodChannel.MethodCallHandler {
+class SprachKanal(
+    private val activity: Activity,
+    /** Ob Dart gerade erst anfaengt. Siehe init. */
+    ersterStart: Boolean,
+) : MethodChannel.MethodCallHandler {
 
     companion object {
         const val KANAL = "bitdm/sprache"
@@ -41,7 +46,20 @@ class SprachKanal(private val activity: Activity) : MethodChannel.MethodCallHand
     private var rekorder: MediaRecorder? = null
     private var datei: File? = null
     private var beginn = 0L
+
+    /** Was dieser Kanal aufgenommen hat, siehe [raeumeAuf]. */
+    private val eigene = mutableListOf<File>()
     private var spieler: MediaPlayer? = null
+
+    /** Wie schnell abgespielt wird. Gemerkt, weil es sich nur setzen laesst,
+     *  waehrend der Spieler laeuft (siehe [wendeTempoAn]). */
+    private var tempo = 1f
+
+    /**
+     * Eine Aufnahme, die angehalten wurde, weil die App verschwand
+     * ([beimVerlassen]), und die noch niemand abgeholt hat.
+     */
+    private var angehalten: Pair<File, Long>? = null
     private var rechteWartet: MethodChannel.Result? = null
 
     init {
@@ -51,8 +69,14 @@ class SprachKanal(private val activity: Activity) : MethodChannel.MethodCallHand
         // ist unverschluesselter Ton, den niemand mehr braucht. Waehrend der
         // Kanal entsteht, laeuft keine Aufnahme — die gehoerte der alten
         // Activity, und die hat sie in raeumeAuf() verworfen.
-        File(activity.filesDir, "sprache").listFiles()?.forEach { alt ->
-            if (alt.name.startsWith("aufnahme-")) alt.delete()
+        //
+        // NUR, WENN DART GERADE ERST ANFAENGT. Seit die Maschine das Schliessen
+        // der Activity ueberlebt (BitdmMaschine.kt), kann hier noch eine
+        // Aufnahme liegen, die Dart in diesem Moment hochlaedt.
+        if (ersterStart) {
+            File(activity.filesDir, "sprache").listFiles()?.forEach { alt ->
+                if (alt.name.startsWith("aufnahme-")) alt.delete()
+            }
         }
     }
 
@@ -67,6 +91,14 @@ class SprachKanal(private val activity: Activity) : MethodChannel.MethodCallHand
             "verwirf" -> { verwirf(); ergebnis.success(null) }
             "spiele" -> spiele(aufruf.argument<String>("pfad"), ergebnis)
             "halt" -> { halt(); ergebnis.success(null) }
+            "pause" -> { pause(); ergebnis.success(null) }
+            "weiter" -> { weiter(); ergebnis.success(null) }
+            "tempo" -> {
+                tempo = (aufruf.argument<Double>("wert") ?: 1.0).toFloat()
+                wendeTempoAn()
+                ergebnis.success(null)
+            }
+            "stand" -> ergebnis.success(stand())
             else -> ergebnis.notImplemented()
         }
     }
@@ -101,6 +133,9 @@ class SprachKanal(private val activity: Activity) : MethodChannel.MethodCallHand
     private fun starte(ergebnis: MethodChannel.Result) {
         if (!darf()) { ergebnis.error("RECHTE", "keine Erlaubnis fuer das Mikrofon", null); return }
         if (rekorder != null) { ergebnis.error("BESETZT", "es laeuft schon eine Aufnahme", null); return }
+        // Was von einer frueheren uebrig ist, hat die Dart-Seite nicht mehr
+        // abgeholt. Zwei Aufnahmen auf einmal gibt es nicht.
+        verwirfAngehaltene()
         val ordner = File(activity.filesDir, "sprache").apply { mkdirs() }
         val ziel = File(ordner, "aufnahme-${System.currentTimeMillis()}.m4a")
         val r = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -126,14 +161,23 @@ class SprachKanal(private val activity: Activity) : MethodChannel.MethodCallHand
         }
         rekorder = r
         datei = ziel
+        eigene += ziel
         beginn = SystemClock.elapsedRealtime()
         ergebnis.success(true)
     }
 
     private fun stoppe(ergebnis: MethodChannel.Result) {
-        val r = rekorder
+        haltAn()
+        val fertig = angehalten
+        angehalten = null
+        ergebnis.success(
+            fertig?.let { mapOf("pfad" to it.first.absolutePath, "ms" to it.second) })
+    }
+
+    /** Beendet eine laufende Aufnahme und legt sie nach [angehalten]. */
+    private fun haltAn() {
+        val r = rekorder ?: return
         val d = datei
-        if (r == null || d == null) { ergebnis.success(null); return }
         val dauer = SystemClock.elapsedRealtime() - beginn
         rekorder = null
         datei = null
@@ -143,15 +187,20 @@ class SprachKanal(private val activity: Activity) : MethodChannel.MethodCallHand
             // MediaRecorder wirft, wenn gar nichts aufgenommen wurde (zu kurz
             // gedrueckt). Dann gibt es auch nichts zu schicken.
             r.release()
-            d.delete()
-            ergebnis.success(null)
+            d?.delete()
             return
         }
         r.release()
-        ergebnis.success(mapOf("pfad" to d.absolutePath, "ms" to dauer))
+        if (d != null) angehalten = Pair(d, dauer)
+    }
+
+    private fun verwirfAngehaltene() {
+        angehalten?.first?.delete()
+        angehalten = null
     }
 
     private fun verwirf() {
+        verwirfAngehaltene()
         val r = rekorder
         rekorder = null
         try { r?.stop() } catch (_: RuntimeException) {}
@@ -170,11 +219,46 @@ class SprachKanal(private val activity: Activity) : MethodChannel.MethodCallHand
                 prepare()
                 start()
             }
+            wendeTempoAn()
             ergebnis.success(true)
         } catch (e: Exception) {
             halt()
             ergebnis.success(false)
         }
+    }
+
+    private fun pause() {
+        try { spieler?.pause() } catch (_: IllegalStateException) {}
+    }
+
+    private fun weiter() {
+        try { spieler?.start() } catch (_: IllegalStateException) {}
+        // Beim Anhalten kann sich das Tempo geaendert haben.
+        wendeTempoAn()
+    }
+
+    /**
+     * NUR, WAEHREND ER SPIELT: ein Tempo groesser null zu setzen startet einen
+     * angehaltenen MediaPlayer. Die Tonhoehe bleibt (setPitch), sonst klingt
+     * jeder wie eine Maus.
+     */
+    private fun wendeTempoAn() {
+        val s = spieler ?: return
+        try {
+            if (s.isPlaying) {
+                s.playbackParams = PlaybackParams().setSpeed(tempo).setPitch(1f)
+            }
+        } catch (_: IllegalStateException) {
+        } catch (_: IllegalArgumentException) {
+            // Dieses Geraet kann das Tempo nicht — dann eben einfach.
+        }
+    }
+
+    /** Wie weit er ist, oder null, wenn nichts (mehr) spielt. */
+    private fun stand(): Map<String, Any>? = try {
+        spieler?.let { mapOf("ms" to it.currentPosition, "dauer" to it.duration) }
+    } catch (_: IllegalStateException) {
+        null
     }
 
     private fun halt() {
@@ -187,18 +271,40 @@ class SprachKanal(private val activity: Activity) : MethodChannel.MethodCallHand
 
     /**
      * Die App ist nicht mehr sichtbar (Activity.onStop). Eine laufende
-     * Aufnahme wird verworfen: sonst nahm das Mikrofon im Hintergrund weiter
+     * Aufnahme wird ANGEHALTEN: sonst nahm das Mikrofon im Hintergrund weiter
      * den Raum auf — auf Android 9/10 stundenlang, solange der Empfangsdienst
-     * den Prozess wach hielt —, und ein Tippen nach der Rueckkehr haette
-     * alles verschickt. Die Wiedergabe laeuft weiter; die nimmt nichts auf.
+     * den Prozess wach hielt.
+     *
+     * ANGEHALTEN UND NICHT VERWORFEN (seit 22.12.2026). Vorher war eine halbe
+     * Minute Gesprochenes still weg, weil jemand anrief. Verschickt wird sie
+     * trotzdem nicht von selbst: die Dart-Seite holt sie mit "stoppe" ab und
+     * zeigt sie als Karte mit "Senden" und "Verwerfen". Sperrt BitDM, wird sie
+     * geloescht. Die Wiedergabe laeuft weiter; die nimmt nichts auf.
      */
     fun beimVerlassen() {
-        verwirf()
+        haltAn()
     }
 
-    /** Beim Beenden: eine laufende Aufnahme verwerfen, nichts halb liegen lassen. */
-    fun raeumeAuf() {
+    /**
+     * Beim Beenden: eine laufende Aufnahme verwerfen, nichts halb liegen
+     * lassen. AUCH DIE FERTIGEN, die als Karte auf "Jetzt senden" warten: die
+     * Karte endet mit dieser Activity, und der Ton laege bis zum naechsten
+     * Start unverschluesselt da. Nur die EIGENEN — eine neue Activity kann
+     * schon aufnehmen, bevor die alte hier ankommt.
+     *
+     * [dartBleibt]: dann bleibt auch die Karte, und mit ihr die Aufnahme. Bis
+     * 22.12.2026 stand die Karte nach dem Wegwischen noch da, und "Jetzt
+     * senden" fand die Datei nicht mehr. Die Dart-Seite loescht sie beim
+     * Senden, Verwerfen und Sperren; was sie nicht mehr schafft, raeumt
+     * BitdmMaschine.beende weg.
+     */
+    fun raeumeAuf(dartBleibt: Boolean) {
         verwirf()
+        if (!dartBleibt) eigene.forEach { it.delete() }
         halt()
+        // Die Frage nach dem Mikrofon beantwortet niemand mehr. Dart lebt
+        // weiter (BitdmMaschine.kt) und wartete sonst fuer immer darauf.
+        rechteWartet?.success("nein")
+        rechteWartet = null
     }
 }

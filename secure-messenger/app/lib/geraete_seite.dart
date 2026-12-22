@@ -10,13 +10,18 @@
 //   * [zeigeGeraete]      — die Liste: abmelden, hinzufuegen (Code zeigen).
 //   * [BeitrittsKarte]    — auf einem Geraet, das nicht in der Liste steht:
 //                           Code eingeben oder alle anderen abmelden.
+//   * [NeuesGeraetKarte]  — auf den alten: jemand hat die Woerter eingegeben.
 //   * [abgemeldetText]    — der Satz fuer den Startbildschirm danach.
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import 'app_state.dart';
 import 'core/real_messenger_core.dart' show ListenStand, GeraetAnzeige;
+import 'core/spitzname.dart';
 import 'data.dart' show Pal;
+import 'oberflaeche/markierbar.dart';
 
 /// Was diese Oberflaeche vom Hauptbildschirm braucht: Farben, Texte,
 /// Schriften und den Hinweiskasten. Als Buendel, weil die Bausteine dort
@@ -59,11 +64,17 @@ String abgemeldetText(AppState st, String Function(String) t) {
 }
 
 String geraeteName(GeraetAnzeige g, String Function(String) t) =>
+    g.eigenerName ?? _geraeteArt(g, t);
+
+String _geraeteArt(GeraetAnzeige g, String Function(String) t) =>
     g.name ?? t('geraeteOhneName').replaceFirst('{n}', '${g.id}');
 
+/// MIT UHRZEIT: zwei "Android" vom selben Tag liessen sich sonst nicht
+/// auseinanderhalten — und das falsche abzumelden ist schnell getan.
 String _datum(DateTime d) {
   final l = d.toLocal();
-  return '${l.day}.${l.month}.${l.year}';
+  String zwei(int n) => '$n'.padLeft(2, '0');
+  return '${l.day}.${l.month}.${l.year}, ${zwei(l.hour)}:${zwei(l.minute)}';
 }
 
 /// In "Meine ID": die Zahl der Geraete und der Knopf zur Verwaltung.
@@ -95,7 +106,8 @@ class GeraeteKachel extends StatelessWidget {
         OutlinedButton(
           key: const ValueKey('geraete-verwalten'),
           onPressed: () => zeigeGeraete(context, st, stil),
-          child: Text(t('geraeteVerwalten')),
+          child: Text(t('geraeteVerwalten'),
+              style: stil.text(12.5, stil.p.accLight)),
         ),
       ],
     ]);
@@ -109,6 +121,9 @@ Future<void> zeigeGeraete(BuildContext context, AppState st, GeraeteStil stil) =
       builder: (ctx) => AlertDialog(
         key: const ValueKey('geraete-dialog'),
         backgroundColor: stil.p.surf,
+        // Er liegt noch darunter, wenn das Namensfenster die Tastatur holt:
+        // quer passten Titel und Knopf allein schon nicht mehr.
+        scrollable: true,
         title: Text(stil.t('geraeteTitel'),
             style: stil.titel(17, stil.p.ink)),
         content: SizedBox(
@@ -121,7 +136,8 @@ Future<void> zeigeGeraete(BuildContext context, AppState st, GeraeteStil stil) =
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text(stil.t('close'))),
+              child: Text(stil.t('close'),
+                  style: stil.text(12.5, stil.p.muted))),
         ],
       ),
     );
@@ -141,9 +157,11 @@ class _GeraeteInhalt extends StatelessWidget {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: Text(stil.t('cancel'))),
+                child: Text(stil.t('cancel'),
+                    style: stil.text(12.5, stil.p.muted))),
             TextButton(
-                onPressed: () => Navigator.pop(ctx, true), child: Text(ja)),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(ja, style: stil.text(12.5, stil.p.accLight))),
           ],
         ),
       ) ??
@@ -170,6 +188,10 @@ class _GeraeteInhalt extends StatelessWidget {
     final p = stil.p;
     final geraete = st.eigeneGeraete;
     final mehrere = geraete.length > 1;
+    // NUR WER SELBST IN DER LISTE STEHT, kann sie aendern. Bis 22.12.2026
+    // standen die Knoepfe auch auf einem unbestaetigten Geraet da und endeten
+    // in "Das hat nicht geklappt".
+    final mitglied = st.geraeteStand == ListenStand.mitglied;
     return SingleChildScrollView(
       child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -185,6 +207,11 @@ class _GeraeteInhalt extends StatelessWidget {
                 key: const ValueKey('hinweis-relay-verschweigt'),
                 child: stil.hinweis(t('geraeteRelayVerschweigt')),
               ),
+            if (st.geraeteStand == ListenStand.beitrittNoetig ||
+                st.geraeteStand == ListenStand.wartetAufBestaetigung) ...[
+              stil.hinweis(t('n_geraete.nichtInListe'), warnend: false),
+              const SizedBox(height: 8),
+            ],
             for (final g in geraete)
               Container(
                 key: ValueKey('geraet-${g.id}'),
@@ -194,22 +221,27 @@ class _GeraeteInhalt extends StatelessWidget {
                     color: p.surf2,
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(color: g.istDieses ? p.accent : p.line)),
-                child: Row(children: [
-                  Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(geraeteName(g, t),
-                              style: stil.text(14, p.ink, fett: true)),
-                          Text(
-                              [
-                                if (g.istDieses) t('geraeteDieses'),
-                                if (g.seit != null)
-                                  t('geraeteSeit')
-                                      .replaceFirst('{d}', _datum(g.seit!)),
-                              ].join(' · '),
-                              style: stil.text(11, p.muted)),
-                        ]),
+                // DIE KNOEPFE DARUNTER, nicht daneben: bei grosser Schrift
+                // blieb dem Namen sonst eine Spalte von drei Buchstaben.
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                  Text(geraeteName(g, t),
+                      style: stil.text(14, p.ink, fett: true)),
+                  Text(
+                      [
+                        if (g.istDieses) t('geraeteDieses'),
+                        if (g.eigenerName != null) _geraeteArt(g, t),
+                        if (g.seit != null)
+                          t('geraeteSeit').replaceFirst('{d}', _datum(g.seit!)),
+                      ].join(' · '),
+                      style: stil.text(11, p.muted)),
+                  if (mitglied) Wrap(spacing: 4, children: [
+                  TextButton(
+                    key: ValueKey('umbenennen-${g.id}'),
+                    onPressed: () => _benenne(context, g),
+                    child: Text(t('n_geraete.umbenennen'),
+                        style: stil.text(12, p.accLight)),
                   ),
                   if (!g.istDieses)
                     TextButton(
@@ -226,18 +258,21 @@ class _GeraeteInhalt extends StatelessWidget {
                           await _versuche(context, () => st.meldeGeraetAb(g.id));
                         }
                       },
-                      child: Text(t('geraeteAbmelden')),
+                      child: Text(t('geraeteAbmelden'),
+                          style: stil.text(12, p.accLight)),
                     ),
+                  ]),
                 ]),
               ),
             const SizedBox(height: 8),
-            if (st.geraeteStand == ListenStand.mitglied)
+            if (mitglied)
               Wrap(spacing: 8, runSpacing: 8, children: [
                 if (geraete.length < _geraeteHoechstens)
                   OutlinedButton(
                     key: const ValueKey('geraet-hinzufuegen'),
-                    onPressed: () => _zeigeCode(context),
-                    child: Text(t('geraeteHinzufuegen')),
+                    onPressed: () => zeigeBeitrittscode(context, st, stil),
+                    child: Text(t('geraeteHinzufuegen'),
+                        style: stil.text(12.5, p.accLight)),
                   ),
                 if (mehrere)
                   OutlinedButton(
@@ -251,7 +286,8 @@ class _GeraeteInhalt extends StatelessWidget {
                         await _versuche(context, st.meldeAlleAnderenAb);
                       }
                     },
-                    child: Text(t('geraeteAlleAnderen')),
+                    child: Text(t('geraeteAlleAnderen'),
+                        style: stil.text(12.5, p.accLight)),
                   ),
                 if (mehrere)
                   TextButton(
@@ -265,7 +301,8 @@ class _GeraeteInhalt extends StatelessWidget {
                         await st.meldeDiesesGeraetAb();
                       }
                     },
-                    child: Text(t('geraeteDiesesAbmelden')),
+                    child: Text(t('geraeteDiesesAbmelden'),
+                        style: stil.text(12.5, p.muted)),
                   ),
               ]),
             if (geraete.length >= _geraeteHoechstens) ...[
@@ -281,61 +318,346 @@ class _GeraeteInhalt extends StatelessWidget {
     );
   }
 
-  Future<void> _zeigeCode(BuildContext context) async {
-    final code = await st.starteHinzufuegen();
-    if (code == null || !context.mounted) return;
-    await showDialog<void>(
+  Future<void> _benenne(BuildContext context, GeraetAnzeige g) async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => _NameFenster(stil: stil, g: g),
+    );
+    if (name == null || !context.mounted) return;
+    await _versuche(context, () => st.benenneGeraet(g.id, name));
+  }
+}
+
+/// Einen eigenen Namen fuer ein Geraet. Leer heisst: wieder nur die Art.
+class _NameFenster extends StatefulWidget {
+  const _NameFenster({required this.stil, required this.g});
+
+  final GeraeteStil stil;
+  final GeraetAnzeige g;
+
+  @override
+  State<_NameFenster> createState() => _NameFensterState();
+}
+
+class _NameFensterState extends State<_NameFenster> {
+  late final _name = TextEditingController(text: widget.g.eigenerName ?? '');
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.stil;
+    return AlertDialog(
+      key: const ValueKey('geraetename-dialog'),
+      backgroundColor: s.p.surf,
+      // DIE UEBERSCHRIFT ROLLT MIT, und das Fenster darf bis fast an den Rand:
+      // quer mit Tastatur bleiben 160 dp, und Titel und Knoepfe nahmen sie
+      // ganz — vom Feld war nichts mehr zu sehen (22.12.2026).
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+      title: Text(s.t('n_geraete.nameTitel'), style: s.titel(16, s.p.ink)),
+      content: _nameFeld(s, _name,
+          autofokus: true, fertig: () => Navigator.pop(context, _name.text)),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(s.t('cancel'), style: s.text(12.5, s.p.muted))),
+        TextButton(
+            key: const ValueKey('geraetename-speichern'),
+            onPressed: () => Navigator.pop(context, _name.text),
+            child: Text(s.t('n_geraete.nameSpeichern'),
+                style: s.text(12.5, s.p.accLight, fett: true))),
+      ],
+    );
+  }
+}
+
+Widget _nameFeld(GeraeteStil s, TextEditingController ctl,
+        {bool autofokus = false, VoidCallback? fertig}) =>
+    TextField(
+      key: const ValueKey('geraetename-eingabe'),
+      controller: ctl,
+      autofocus: autofokus,
+      maxLength: Spitzname.maxLaenge,
+      style: s.text(14, s.p.ink),
+      decoration: InputDecoration(
+        counterText: '',
+        hintText: s.t('n_geraete.nameFeld'),
+        hintStyle: s.text(13, s.p.dim),
+        helperText: s.t('n_geraete.nameHinweis'),
+        helperStyle: s.text(11, s.p.muted),
+        helperMaxLines: 3,
+      ),
+      onSubmitted: (_) => fertig?.call(),
+    );
+
+/// Zeigt den Code fuer ein neues Geraet (§8.5).
+///
+/// ES GEHT NICHT DURCH EINEN TIPP DANEBEN ZU. Der Code gilt nur, solange das
+/// Fenster offen ist; wer es zum Umschauen wegtippte, wartete am neuen Geraet
+/// auf eine Antwort, die nie kam. Deshalb steht das auch darin.
+Future<void> zeigeBeitrittscode(
+    BuildContext context, AppState st, GeraeteStil stil) async {
+  final code = await st.starteHinzufuegen();
+  if (code == null || !context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => ListenableBuilder(
+      listenable: st,
+      builder: (ctx, _) => _CodeFenster(st: st, stil: stil),
+    ),
+  );
+  st.beendeHinzufuegen();
+}
+
+class _CodeFenster extends StatefulWidget {
+  const _CodeFenster({required this.st, required this.stil});
+
+  final AppState st;
+  final GeraeteStil stil;
+
+  @override
+  State<_CodeFenster> createState() => _CodeFensterState();
+}
+
+class _CodeFensterState extends State<_CodeFenster> {
+  /// Fuer die Restzeit.
+  late final Timer _uhr;
+  final _name = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _uhr = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _uhr.cancel();
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _neuerCode() async {
+    try {
+      await widget.st.starteHinzufuegen();
+    } catch (_) {
+      // Inzwischen selbst abgemeldet — dann raeumt die App das Fenster ab.
+    }
+  }
+
+  Future<void> _fertig() async {
+    final st = widget.st;
+    final id = st.zuletztHinzugefuegt;
+    final name = _name.text.trim();
+    Navigator.pop(context);
+    if (id != null && name.isNotEmpty) await st.benenneGeraet(id, name);
+  }
+
+  String _rest(DateTime bis) {
+    final s = bis.difference(DateTime.now()).inSeconds.clamp(0, 3600);
+    return '${s ~/ 60}:${'${s % 60}'.padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final st = widget.st;
+    final stil = widget.stil;
+    final t = stil.t;
+    final p = stil.p;
+    final code = st.beitrittscode;
+    final bis = st.beitrittscodeBis;
+    final fertig = code == null && st.zuletztHinzugefuegt != null;
+    final Widget inhalt;
+    if (fertig) {
+      inhalt = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Text(t('geraeteHinzugefuegt'),
+                  style: stil.text(14, p.accLight, fett: true)),
+            ),
+            const SizedBox(height: 10),
+            Text(
+                t('n_geraete.kommtMit').replaceFirst('{sicherung}', t('backup')),
+                style: stil.text(12, p.muted)),
+            const SizedBox(height: 16),
+            Text(t('n_geraete.nameFrage'), style: stil.text(12.5, p.ink)),
+            _nameFeld(stil, _name, fertig: _fertig),
+          ]);
+    } else if (code == null) {
+      // ABGELAUFEN. Der alte Code verschwindet: bis 22.12.2026 blieb er stehen
+      // und sah aus, als gaelte er noch.
+      inhalt = Semantics(
+        liveRegion: true,
+        child: Text(t('n_geraete.codeAbgelaufen'),
+            key: const ValueKey('code-abgelaufen'),
+            style: stil.text(13, p.ink)),
+      );
+    } else {
+      inhalt = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(t('geraeteCodeText'), style: stil.text(12, p.muted)),
+            const SizedBox(height: 14),
+            Center(
+              child: markierbar(code,
+                  key: const ValueKey('beitrittscode'),
+                  textAlign: TextAlign.center,
+                  style: stil.titel(22, p.ink)),
+            ),
+            const SizedBox(height: 14),
+            if (st.falscheCodes > 0) ...[
+              Semantics(
+                liveRegion: true,
+                child: KeyedSubtree(
+                    key: const ValueKey('code-falsch'),
+                    child: stil.hinweis(t('n_geraete.codeFalsch'))),
+              ),
+              const SizedBox(height: 10),
+            ],
+            Row(children: [
+              SizedBox(
+                  width: 14,
+                  height: 14,
+                  child:
+                      CircularProgressIndicator(strokeWidth: 2, color: p.muted)),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: Text(t('geraeteCodeWartet'),
+                      style: stil.text(11.5, p.muted))),
+            ]),
+            const SizedBox(height: 8),
+            Text(t('n_geraete.codeOffen'), style: stil.text(11.5, p.ink)),
+            if (bis != null)
+              Text(t('n_geraete.codeRest').replaceFirst('{zeit}', _rest(bis)),
+                  key: const ValueKey('code-rest'),
+                  style: stil.text(11.5, p.muted)),
+          ]);
+    }
+    return AlertDialog(
+      key: const ValueKey('beitrittscode-dialog'),
+      backgroundColor: p.surf,
+      title: Text(t('geraeteCodeTitel'), style: stil.titel(16, p.ink)),
+      content: SizedBox(width: 340, child: SingleChildScrollView(child: inhalt)),
+      actions: [
+        if (!fertig && (code == null || st.falscheCodes > 0))
+          TextButton(
+              key: const ValueKey('code-neu'),
+              onPressed: _neuerCode,
+              child: Text(t('n_geraete.codeNeu'),
+                  style: stil.text(12.5, p.accLight))),
+        TextButton(
+            key: const ValueKey('code-schliessen'),
+            onPressed: fertig ? _fertig : () => Navigator.pop(context),
+            child: Text(
+                t(fertig ? 'n_geraete.fertig' : 'n_geraete.codeAbbrechen'),
+                style: stil.text(12.5, fertig ? p.accLight : p.muted))),
+      ],
+    );
+  }
+}
+
+/// "Ein neues Geraet moechte deine Identitaet benutzen. Warst du das?"
+///
+/// Jemand hat anderswo die zwoelf Woerter eingegeben, und hier ist kein Code
+/// offen (core/eigene_geraete.dart, _pruefeFremdeAnfrage). Bis 22.12.2026
+/// blieb das still — ausgerechnet das Zeichen, dass die Woerter weg sind.
+class NeuesGeraetKarte extends StatelessWidget {
+  const NeuesGeraetKarte({super.key, required this.st, required this.stil});
+
+  final AppState st;
+  final GeraeteStil stil;
+
+  // DER KONTEXT DES NAVIGATORS, vor dem Wegraeumen geholt: mit der Antwort
+  // verschwindet diese Karte, und ihr eigener Kontext gilt nicht mehr.
+  void _ja(BuildContext context) {
+    final oben = Navigator.of(context).context;
+    st.vergissNeuesGeraet();
+    // Voll: dann zuerst eines abmelden, und das steht in der Liste.
+    unawaited(st.eigeneGeraete.length >= _geraeteHoechstens
+        ? zeigeGeraete(oben, st, stil)
+        : zeigeBeitrittscode(oben, st, stil));
+  }
+
+  Future<void> _nein(BuildContext context) async {
+    final t = stil.t;
+    final oben = Navigator.of(context).context;
+    final verwalten = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        key: const ValueKey('beitrittscode-dialog'),
+        key: const ValueKey('neues-geraet-nein'),
         backgroundColor: stil.p.surf,
-        title: Text(stil.t('geraeteCodeTitel'),
+        title: Text(t('n_geraete.neuNeinTitel'),
             style: stil.titel(16, stil.p.ink)),
-        content: SizedBox(
-          width: 340,
-          child: ListenableBuilder(
-            listenable: st,
-            builder: (ctx, _) {
-              final fertig = st.beitrittscode == null && st.zuletztHinzugefuegt != null;
-              return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (fertig)
-                      Text(stil.t('geraeteHinzugefuegt'),
-                          style: stil.text(14, stil.p.accLight, fett: true))
-                    else ...[
-                      Text(stil.t('geraeteCodeText'),
-                          style: stil.text(12, stil.p.muted)),
-                      const SizedBox(height: 14),
-                      Center(
-                        child: SelectableText(st.beitrittscode ?? code,
-                            key: const ValueKey('beitrittscode'),
-                            style: stil.titel(22, stil.p.ink)),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(children: [
-                        SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: stil.p.muted)),
-                        const SizedBox(width: 10),
-                        Text(stil.t('geraeteCodeWartet'),
-                            style: stil.text(11.5, stil.p.muted)),
-                      ]),
-                    ],
-                  ]);
-            },
-          ),
-        ),
+        content: SingleChildScrollView(
+            child: Text(t('n_geraete.neuNeinText'),
+                style: stil.text(12.5, stil.p.ink))),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: Text(stil.t('close'))),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('close'), style: stil.text(12.5, stil.p.muted))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('geraeteVerwalten'),
+                  style: stil.text(12.5, stil.p.accLight))),
         ],
       ),
     );
-    st.beendeHinzufuegen();
+    st.vergissNeuesGeraet();
+    if (verwalten == true && oben.mounted) await zeigeGeraete(oben, st, stil);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = stil.t;
+    final p = stil.p;
+    final art = st.neuesGeraetName;
+    Widget knopf(String key, String text, VoidCallback tu) => TextButton(
+        key: ValueKey(key),
+        onPressed: tu,
+        child: Text(text, style: stil.text(12.5, p.tintInk, fett: true)));
+    return Container(
+      key: const ValueKey('neues-geraet-karte'),
+      margin: const EdgeInsets.fromLTRB(22, 8, 22, 10),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+      decoration: BoxDecoration(
+          color: p.tint,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: p.tintLine)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Semantics(
+          liveRegion: true,
+          child: Text(t('n_geraete.neuTitel'),
+              style: stil.text(14, p.tintInk, fett: true)),
+        ),
+        const SizedBox(height: 6),
+        Text(
+            t('n_geraete.neuText').replaceFirst(
+                '{art}',
+                art == null
+                    ? ''
+                    : t('n_geraete.neuArt').replaceFirst('{art}', art)),
+            style: stil.text(12, p.tintInk)),
+        Wrap(spacing: 4, children: [
+          knopf('neues-geraet-ja', t('n_geraete.neuJa'), () => _ja(context)),
+          knopf('neues-geraet-nein-knopf', t('n_geraete.neuNein'),
+              () => unawaited(_nein(context))),
+          knopf('neues-geraet-verwalten', t('geraeteVerwalten'),
+              () => unawaited(zeigeGeraete(context, st, stil))),
+        ]),
+      ]),
+    );
   }
 }
 
@@ -356,8 +678,39 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
   String? _fehler;
   bool _laeuft = false;
 
+  /// EIN FALSCHER CODE BLEIBT OHNE ANTWORT, und das ist so gewollt: das andere
+  /// Geraet antwortet nur auf den richtigen. Hier drehte sich dann der Kreisel
+  /// ohne Ende. Nach dieser Zeit sagt die Karte, woran es liegen kann. Mit dem
+  /// richtigen Code dauert es ein, zwei Sekunden; der Rest ist Geduld fuer
+  /// Tor und schlechtes Netz.
+  static const _geduldZeit = Duration(seconds: 20);
+  Timer? _geduld;
+  bool _keineAntwort = false;
+
+  /// NACH ZEHN MINUTEN gibt der Kern auf. Bis 22.12.2026 stand dann wortlos
+  /// wieder das leere Feld da.
+  bool _abgelaufen = false;
+  bool _selbstAbgebrochen = false;
+
+  /// Startet und beendet die Frist mit dem Warten.
+  void _achteAufWarten(bool wartet) {
+    if (wartet == (_geduld != null)) return;
+    _abgelaufen = !wartet &&
+        !_selbstAbgebrochen &&
+        widget.st.geraeteStand == ListenStand.beitrittNoetig;
+    _selbstAbgebrochen = false;
+    _geduld?.cancel();
+    _keineAntwort = false;
+    _geduld = !wartet
+        ? null
+        : Timer(_geduldZeit, () {
+            if (mounted) setState(() => _keineAntwort = true);
+          });
+  }
+
   @override
   void dispose() {
+    _geduld?.cancel();
     _code.dispose();
     super.dispose();
   }
@@ -365,6 +718,7 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
   Future<void> _bestaetigen() async {
     setState(() {
       _fehler = null;
+      _abgelaufen = false;
       _laeuft = true;
     });
     try {
@@ -389,10 +743,11 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: Text(s.t('cancel'))),
+                  child: Text(s.t('cancel'), style: s.text(12.5, s.p.muted))),
               TextButton(
                   onPressed: () => Navigator.pop(ctx, true),
-                  child: Text(s.t('beitrittZuruecksetzen'))),
+                  child: Text(s.t('beitrittZuruecksetzen'),
+                      style: s.text(12.5, s.p.accLight))),
             ],
           ),
         ) ??
@@ -412,6 +767,7 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
     final s = widget.stil;
     final p = s.p;
     final wartet = widget.st.geraeteStand == ListenStand.wartetAufBestaetigung;
+    _achteAufWarten(wartet);
     return Container(
       key: const ValueKey('beitritts-karte'),
       margin: const EdgeInsets.fromLTRB(22, 10, 22, 0),
@@ -425,7 +781,7 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
         const SizedBox(height: 6),
         Text(s.t('beitrittText'), style: s.text(12, p.tintInk)),
         const SizedBox(height: 10),
-        if (wartet)
+        if (wartet) ...[
           Row(children: [
             SizedBox(
                 width: 14,
@@ -436,10 +792,48 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
                 child: Text(s.t('beitrittWartet'),
                     style: s.text(12, p.tintInk))),
             TextButton(
-                onPressed: widget.st.brichBeitrittAb,
-                child: Text(s.t('beitrittAbbrechen'))),
-          ])
-        else ...[
+                onPressed: () {
+                  _selbstAbgebrochen = true;
+                  widget.st.brichBeitrittAb();
+                },
+                child: Text(s.t('beitrittAbbrechen'),
+                    style: s.text(12, p.tintInk))),
+          ]),
+          if (_keineAntwort) ...[
+            const SizedBox(height: 6),
+            Semantics(
+              liveRegion: true,
+              child: Text(s.t('n_einstieg.beitrittStumm'),
+                  key: const ValueKey('beitritt-stumm'),
+                  style: s.text(12, p.tintInk, fett: true)),
+            ),
+            // DER CODE ZUM VERGLEICHEN: das Eingabefeld ist waehrend des
+            // Wartens weg. Nach einem Neustart kennt ihn hier niemand mehr.
+            if (_code.text.trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(_code.text.trim(),
+                  key: const ValueKey('beitritt-stumm-code'),
+                  style: s.titel(15, p.ink)),
+            ],
+          ],
+        ] else ...[
+          // SCHON FUENF: dann hilft auch der richtige Code nicht. Das sagte
+          // bisher nur das alte Geraet, und dort sucht man zuletzt.
+          if (widget.st.eigeneGeraete.length >= _geraeteHoechstens) ...[
+            Text(s.t('n_geraete.beitrittVoll'),
+                key: const ValueKey('beitritt-voll'),
+                style: s.text(12, p.tintInk, fett: true)),
+            const SizedBox(height: 10),
+          ],
+          if (_abgelaufen) ...[
+            Semantics(
+              liveRegion: true,
+              child: Text(s.t('n_geraete.beitrittAbgelaufen'),
+                  key: const ValueKey('beitritt-abgelaufen'),
+                  style: s.text(12, p.tintInk, fett: true)),
+            ),
+            const SizedBox(height: 10),
+          ],
           TextField(
             key: const ValueKey('beitrittscode-eingabe'),
             controller: _code,
@@ -459,14 +853,17 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
           FilledButton(
             key: const ValueKey('beitritt-senden'),
             onPressed: _laeuft ? null : _bestaetigen,
-            child: Text(s.t('beitrittSenden')),
+            child: Text(s.t('beitrittSenden'),
+                style: s.text(12.5, Theme.of(context).colorScheme.onPrimary,
+                    fett: true)),
           ),
           const SizedBox(height: 14),
           Text(s.t('beitrittKeinGeraet'), style: s.text(11.5, p.tintInk)),
           TextButton(
             key: const ValueKey('beitritt-zuruecksetzen'),
             onPressed: _laeuft ? null : _zuruecksetzen,
-            child: Text(s.t('beitrittZuruecksetzen')),
+            child: Text(s.t('beitrittZuruecksetzen'),
+                style: s.text(12.5, p.tintInk, fett: true)),
           ),
         ],
       ]),

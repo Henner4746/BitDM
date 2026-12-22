@@ -26,7 +26,11 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'anhang/lager_client.dart';
+import 'net/eigenes_netz.dart';
+import 'net/netz_zugang.dart';
 import 'net/netzweg.dart';
 import 'net/relay_client.dart';
 
@@ -47,23 +51,42 @@ enum Befund {
 }
 
 class Schritt {
-  const Schritt(this.schluessel, this.befund, {this.detail, this.dauer});
+  const Schritt(this.schluessel, this.befund,
+      {this.detail, this.hinweis, this.werte = const {}, this.rat, this.dauer});
 
   /// Uebersetzungsschluessel des Namens. KEIN fertiger Satz: die Sprache
   /// waehlt die Oberflaeche.
   final String schluessel;
   final Befund befund;
 
-  /// Was genau passiert ist — technisch, unuebersetzt, zum Weitergeben.
+  /// Was das System oder der Server woertlich gemeldet hat ("HTTP 502",
+  /// "Connection refused") — zum Weitergeben. KEIN EIGENER SATZ: bis
+  /// 22.12.2026 standen hier deutsche Saetze, auch auf Englisch.
   ///
   /// Darf eine Fehlermeldung enthalten, aber NIEMALS eine Blob-Kennung oder
   /// eine Adresse: der Bericht wird abfotografiert und weitergereicht.
   final String? detail;
 
-  final Duration? dauer;
+  /// Uebersetzungsschluessel des Satzes FUER DEN NUTZER: was los ist.
+  final String? hinweis;
 
-  Schritt gescheitert(String d) =>
-      Schritt(schluessel, Befund.schlecht, detail: d, dauer: dauer);
+  /// Was in [hinweis] fuer die Platzhalter steht (`{sek}` ...).
+  final Map<String, String> werte;
+
+  /// Uebersetzungsschluessel: was man dagegen tun kann.
+  final String? rat;
+
+  final Duration? dauer;
+}
+
+/// Warum ein Schritt nicht hielt, in Schluesseln. [hinweis] null: nichts
+/// Genaueres bekannt, dann gilt der Satz des Schritts.
+typedef _Grund = ({String? hinweis, Map<String, String> werte, String? detail});
+
+/// Ein Fehler, zu dem der Test den Satz schon kennt.
+class _Befundet implements Exception {
+  const _Befundet(this.hinweis);
+  final String hinweis;
 }
 
 /// Das Ergebnis eines ganzen Durchlaufs.
@@ -128,9 +151,23 @@ abstract class TestUmgebung {
 }
 
 class Verbindungstest {
-  Verbindungstest(this.umgebung, {this.zeitgrenze = const Duration(seconds: 12)});
+  Verbindungstest(this.umgebung,
+      {this.zeitgrenze = const Duration(seconds: 12),
+      this.imBrowser = kIsWeb,
+      this.absage,
+      this.netzlage = pruefeNetzlage});
 
   final TestUmgebung umgebung;
+
+  /// Warum der Server dieses Geraet zuletzt nicht hereinliess, oder null.
+  final RelayAbsage? absage;
+
+  /// Woher die Zeile "Internet" es weiss. Fuer Tests ersetzbar.
+  final Future<Netzlage> Function(Uri server, {bool ohneNamen}) netzlage;
+
+  /// Im Browser fehlen Funk und Anhaenge. Das sagt der Test dann, statt es als
+  /// Fehler oder als Schalter auf "aus" auszugeben.
+  final bool imBrowser;
   final Duration zeitgrenze;
 
   static final _zufall = Random.secure();
@@ -141,7 +178,7 @@ class Verbindungstest {
     try {
       s = await Socket.connect(p.host, p.port, timeout: const Duration(seconds: 4));
     } on SocketException {
-      throw const SocksException('Verbindung abgelehnt');
+      throw const _Befundet('n_leitung.torWeg');
     }
     try {
       s.add(const [5, 1, 0]);
@@ -152,12 +189,23 @@ class Verbindungstest {
         if (antwort.length >= 2) break;
       }
       if (antwort.length < 2 || antwort[0] != 5 || antwort[1] != 0) {
-        throw const SocksException('dort laeuft kein SOCKS5-Proxy');
+        throw const _Befundet('n_leitung.torFremd');
       }
     } on TimeoutException {
-      throw const SocksException('keine Antwort');
+      throw const _Befundet('n_leitung.torWeg');
     } finally {
       s.destroy();
+    }
+  }
+
+  /// Ob auf [p] ein SOCKS5-Proxy antwortet. Wirft nie. Fuer die Karte in der
+  /// Chatliste (oberflaeche/tor_hinweis.dart).
+  static Future<bool> torAntwortet(SocksZiel p) async {
+    try {
+      await _pruefeSocks(p);
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -176,7 +224,7 @@ class Verbindungstest {
     final ich = umgebung.eigeneAdresse;
     if (ich == null) {
       merke(const Schritt('pruefIdentitaet', Befund.schlecht,
-          detail: 'keine Identitaet auf diesem Geraet'));
+          hinweis: 'n_leitung.keineIdentitaet'));
       return Testbericht(schritte);
     }
     merke(const Schritt('pruefIdentitaet', Befund.gut));
@@ -215,20 +263,28 @@ class Verbindungstest {
     // fehlt" liess sich zwar rueckschliessen, dass naheAn falsch ist, aber
     // das ist ein Schluss fuer jemanden, der den Quelltext kennt — nicht die
     // Auskunft, fuer die dieser Bildschirm gebaut ist.
-    if (umgebung.naheAn) {
+    //
+    // Im Browser gibt es weder den Funk noch den Schalter. "Der Schalter steht
+    // auf aus" schickte dort jeden auf die Suche danach.
+    if (imBrowser) {
+      merke(const Schritt('pruefFunk', Befund.uebersprungen,
+          hinweis: 'n_webtabs.pruefKeinFunk'));
+    } else if (umgebung.naheAn) {
       merke(Schritt(
         'pruefFunk',
         umgebung.naheLaeuft ? Befund.gut : Befund.schlecht,
-        detail: umgebung.naheLaeuft
-            ? '${umgebung.naheKontakte} Kontakte, '
-                '${umgebung.naheInReichweite} in Reichweite'
-            : 'der Schalter steht auf an, der Funk laeuft aber nicht',
+        hinweis: umgebung.naheLaeuft ? 'n_leitung.funk' : 'n_leitung.funkTot',
+        werte: {
+          'n': '${umgebung.naheKontakte}',
+          'm': '${umgebung.naheInReichweite}',
+        },
+        rat: umgebung.naheLaeuft ? null : 'n_leitung.ratFunk',
       ));
     } else {
       merke(const Schritt(
         'pruefFunk',
         Befund.uebersprungen,
-        detail: 'der Schalter steht auf aus',
+        hinweis: 'n_dialoge.funkAus',
       ));
     }
 
@@ -245,7 +301,42 @@ class Verbindungstest {
       return Testbericht(schritte);
     }
 
-    // ── 3a. Tor ────────────────────────────────────────────────────────
+    // ── 3a. Internet ───────────────────────────────────────────────────
+    //
+    // DIE ERSTE FRAGE, DIE JEDER HAT: liegt es an mir oder am Server? Bis
+    // 22.12.2026 stand ohne Netz nur "keine offene Verbindung zum Relay" da.
+    //
+    // ANTWORTET DER SERVER, IST DIE FRAGE BEANTWORTET. Deshalb wird er zuerst
+    // gefragt und erst danach nach dem Netz gesehen; gezeigt wird es in der
+    // Reihenfolge, in der man sucht.
+    final tor = umgebung.torProxy;
+    final r = await _messen(_frageServer);
+    final lage = r.$1 == null
+        ? Netzlage.da
+        : await netzlage(umgebung.relay, ohneNamen: tor != null);
+    merke(switch (lage) {
+      Netzlage.da => const Schritt('n_leitung.pruefInternet', Befund.gut),
+      Netzlage.keinNetz => const Schritt(
+          'n_leitung.pruefInternet', Befund.schlecht,
+          hinweis: 'n_leitung.keinNetz', rat: 'n_leitung.ratNetz'),
+      Netzlage.keinInternet => const Schritt(
+          'n_leitung.pruefInternet', Befund.schlecht,
+          hinweis: 'n_leitung.keinInternet', rat: 'n_leitung.ratInternet'),
+    });
+    if (lage != Netzlage.da) {
+      // NUR EINE ROTE ZEILE, und zwar die, an der man etwas tun kann.
+      for (final s in [
+        if (tor != null) 'pruefTor',
+        'pruefRelay',
+        'pruefAngemeldet',
+        'pruefLager'
+      ]) {
+        merke(Schritt(s, Befund.uebersprungen));
+      }
+      return Testbericht(schritte);
+    }
+
+    // ── 3b. Tor ────────────────────────────────────────────────────────
     //
     // SEIT 27.09.2026. Auf einem S25 stand "Ueber Tor verbinden" an, Orbot
     // war nicht installiert (nur der Tor Browser, der anderen Apps keinen
@@ -254,15 +345,14 @@ class Verbindungstest {
     // — Dart nennt dort den EIGENEN Absender-Port, nicht 9050. Nichts davon
     // fuehrte zum Schalter. Jetzt wird der Proxy selbst gefragt, und zwar mit
     // dem SOCKS5-Gruss: ein offener Port allein koennte auch etwas anderes sein.
-    final tor = umgebung.torProxy;
     if (tor != null) {
       final t = await _messen(() => _pruefeSocks(tor));
       merke(Schritt('pruefTor', t.$1 == null ? Befund.gut : Befund.schlecht,
-          detail: t.$1 == null
-              ? 'Orbot antwortet auf ${tor.host}:${tor.port}'
-              : 'Tor ist an, aber auf ${tor.host}:${tor.port} antwortet kein '
-                  'Orbot (${t.$1}). Orbot starten oder Tor in den '
-                  'Einstellungen ausschalten.',
+          hinweis: t.$1 == null
+              ? 'n_leitung.torDa'
+              : t.$1!.hinweis ?? 'n_leitung.torWeg',
+          werte: {'wo': '${tor.host}:${tor.port}'},
+          rat: t.$1 == null ? null : 'n_leitung.ratTor',
           dauer: t.$2));
       if (t.$1 != null) {
         for (final s in const ['pruefRelay', 'pruefAngemeldet', 'pruefLager']) {
@@ -273,20 +363,23 @@ class Verbindungstest {
     }
 
     // ── 3. Relay: Verbindung ───────────────────────────────────────────
-    final r = await _messen(() async {
-      final c = umgebung.relayClient;
-      if (c == null || !c.isConnected) {
-        throw const RelayException('keine offene Verbindung zum Relay');
-      }
-    });
-    merke(Schritt('pruefRelay', r.$1 == null ? Befund.gut : Befund.schlecht,
-        detail: r.$1, dauer: r.$2));
-    if (r.$1 != null) {
+    // Gefragt wurde schon oben ([_frageServer]).
+    if (r.$1 case final g?) {
+      merke(_schlecht('pruefRelay', g, r.$2,
+          sonst: 'n_leitung.serverWeg',
+          // Zu einer Absage steht im Satz selbst, was zu tun ist.
+          rat: switch (g.hinweis) {
+            'n_leitung.leitungTot' => 'n_leitung.ratGleich',
+            'n_leitung.nurHttps' => null,
+            final h? when h.startsWith('relay.') => null,
+            _ => 'n_leitung.ratServer',
+          }));
       for (final s in const ['pruefAngemeldet', 'pruefLager']) {
         merke(Schritt(s, Befund.uebersprungen));
       }
       return Testbericht(schritte);
     }
+    merke(Schritt('pruefRelay', Befund.gut, dauer: r.$2));
 
     // ── 4. Angemeldet? ─────────────────────────────────────────────────
     //
@@ -297,15 +390,61 @@ class Verbindungstest {
     final a = await _messen(() async {
       await umgebung.relayClient!.fetchBundle(ich);
     });
-    merke(Schritt('pruefAngemeldet', a.$1 == null ? Befund.gut : Befund.schlecht,
-        detail: a.$1, dauer: a.$2));
+    merke(a.$1 == null
+        ? Schritt('pruefAngemeldet', Befund.gut, dauer: a.$2)
+        : a.$1!.hinweis == 'n_leitung.idWeg'
+            ? _schlecht('pruefAngemeldet', a.$1!, a.$2,
+                sonst: 'n_leitung.idWeg', rat: 'n_leitung.ratIdWeg')
+            : _schlecht('pruefAngemeldet', a.$1!, a.$2,
+                sonst: 'n_leitung.serverWeg', rat: 'n_leitung.ratServer'));
 
     // ── 5. Zwischenlager, den ganzen Weg ───────────────────────────────
+    //
+    // Nicht im Browser: dort gibt es keine Anhaenge (das Lager spricht
+    // dart:io). Bis 22.12.2026 stand hier ein rotes Ausrufezeichen, als waere
+    // etwas kaputt.
+    if (imBrowser) {
+      merke(const Schritt('pruefLager', Befund.uebersprungen,
+          hinweis: 'n_webtabs.pruefKeinLager'));
+      return Testbericht(schritte);
+    }
     final l = await _messen(_lagerDurchstich);
-    merke(Schritt('pruefLager', l.$1 == null ? Befund.gut : Befund.schlecht,
-        detail: l.$1, dauer: l.$2));
+    merke(l.$1 == null
+        ? Schritt('pruefLager', Befund.gut, dauer: l.$2)
+        : _schlecht('pruefLager', l.$1!, l.$2,
+            sonst: 'n_leitung.lagerWeg', rat: 'n_leitung.ratLager'));
 
     return Testbericht(schritte);
+  }
+
+  Schritt _schlecht(String schluessel, _Grund g, Duration dauer,
+          {required String sonst, String? rat}) =>
+      Schritt(schluessel, Befund.schlecht,
+          hinweis: g.hinweis ?? sonst,
+          werte: g.werte,
+          detail: g.detail,
+          rat: rat,
+          dauer: dauer);
+
+  /// Steht die Leitung, und antwortet jemand am anderen Ende?
+  Future<void> _frageServer() async {
+    final c = umgebung.relayClient;
+    if (c == null || !c.isConnected) {
+      // Der haeufigste Fehler beim Selbstbauen soll nicht wie ein Netzfehler
+      // aussehen.
+      if (!serverWegTaugt(umgebung.relay)) {
+        throw const _Befundet('n_leitung.nurHttps');
+      }
+      // Der Server hat gesagt, warum er nicht will.
+      final a = absage;
+      throw _Befundet(a == null ? 'n_leitung.serverWeg' : 'relay.${a.name}');
+    }
+    // OFFEN HEISST NICHT LEBENDIG. Bis 22.12.2026 war hier Schluss: der
+    // Schritt stand auf gut, waehrend die Leitung seit Minuten alles
+    // schluckte. Ist sie tot, verbindet die App danach von selbst neu.
+    if (!await c.lebt(frist: const Duration(seconds: 10))) {
+      throw const _Befundet('n_leitung.leitungTot');
+    }
   }
 
   /// Marke holen, hochladen, herunterladen, vergleichen, wegwerfen.
@@ -360,19 +499,23 @@ class Verbindungstest {
     return List.generate(52, (_) => zeichen[_zufall.nextInt(32)]).join();
   }
 
-  /// Fuehrt [was] aus und gibt (Fehlertext oder null, Dauer) zurueck.
-  Future<(String?, Duration)> _messen(Future<void> Function() was) async {
+  /// Fuehrt [was] aus und gibt (Grund oder null, Dauer) zurueck.
+  Future<(_Grund?, Duration)> _messen(Future<void> Function() was) async {
     final start = DateTime.now();
     try {
       await was().timeout(zeitgrenze);
       return (null, DateTime.now().difference(start));
     } on TimeoutException {
       return (
-        'keine Antwort innerhalb von ${zeitgrenze.inSeconds} Sekunden',
+        (
+          hinweis: 'n_leitung.keineAntwort',
+          werte: {'sek': '${zeitgrenze.inSeconds}'},
+          detail: null
+        ),
         DateTime.now().difference(start)
       );
     } catch (e) {
-      return (_lesbar(e), DateTime.now().difference(start));
+      return (_grund(e), DateTime.now().difference(start));
     }
   }
 
@@ -380,25 +523,24 @@ class Verbindungstest {
   ///
   /// OHNE KENNUNGEN UND ADRESSEN: der Bericht wird abfotografiert und
   /// weitergeschickt. Was hier steht, soll den Fehler benennen und sonst
-  /// nichts verraten.
-  static String _lesbar(Object e) {
-    if (e is LagerVoll) return 'das Zwischenlager ist voll';
+  /// nichts verraten. Die eigenen Texte der Ausnahmen gehen nicht mit: sie
+  /// sind deutsch und fuer den, der im Quelltext sucht.
+  static _Grund _grund(Object e) {
+    _Grund g(String? hinweis, [String? detail]) =>
+        (hinweis: hinweis, werte: const {}, detail: detail);
+    if (e is _Befundet) return g(e.hinweis);
+    if (e is LagerVoll) return g('n_leitung.lagerVoll');
     if (e is LagerException) {
-      final s = e.status;
-      return s == null ? e.grund : '${e.grund} (HTTP $s)';
+      return g(null, e.status == null ? null : 'HTTP ${e.status}');
     }
-    if (e is RelayException) return e.grund;
-    if (e is SocksException) return e.grund;
-    if (e is SocketException) {
-      final o = e.osError;
-      return o == null ? e.message : '${e.message}: ${o.message}';
+    if (e is RelayException) {
+      if (e.absage case final a?) return g('relay.${a.name}');
+      if (e.statusCode == 404) return g('n_leitung.idWeg');
+      return g(null, e.statusCode == null ? null : 'HTTP ${e.statusCode}');
     }
-    if (e is HandshakeException) return 'TLS-Handschlag gescheitert';
-    if (e is HttpException) return e.message;
-    // Im Browser: das Zwischenlager spricht dart:io (lager_client.dart), und
-    // das wirft dort UnsupportedError. Ohne diese Zeile stuende im Bericht
-    // nur "UnsupportedError".
-    if (e is UnsupportedError) return 'im Browser nicht moeglich';
-    return e.runtimeType.toString();
+    if (e is SocketException) return g(null, e.osError?.message ?? e.message);
+    if (e is HandshakeException) return g(null, 'TLS');
+    if (e is HttpException) return g(null, e.message);
+    return g(null, e.runtimeType.toString());
   }
 }

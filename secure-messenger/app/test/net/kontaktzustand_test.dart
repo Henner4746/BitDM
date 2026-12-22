@@ -141,6 +141,52 @@ void main() {
   Payload zusage() =>
       Payload.control(PayloadKind.contactAccept, 'zu-1', jetzt());
 
+  test('EINE GEGENSTELLE MIT 2.2.0 NENNT NUR DIE NEUESTE, und ihre '
+      'Zustellquittungen kommen erst danach', () async {
+    // Beide warten dort ihre eigene Zufallszeit ab. Wer den Chat gleich nach
+    // dem Empfang oeffnet, dessen "gelesen" ueberholt die Quittungen leicht.
+    final a = await Absender.neu();
+    kontakt(a, ContactState.active);
+    await wirfEin(a, Payload.text('von-ihm-1', 'hallo', jetzt()), q: 51);
+    expect(await warteBis(() => relay.bestaetigt.contains(51)), isTrue);
+
+    final gemeldet = <String, MessageStatus>{};
+    final abo = kern.messageStatusUpdates
+        .listen((s) => gemeldet[s.messageId] = s.status);
+    addTearDown(abo.cancel);
+    final ids = [
+      for (final t in ['eins', 'zwei', 'drei'])
+        (await kern.sendMessage(a.adresse, t)).id
+    ];
+    expect(
+        await warteBis(
+            () => ids.every((id) => gemeldet[id] == MessageStatus.sent)),
+        isTrue);
+
+    await wirfEin(
+        a,
+        Payload.control(PayloadKind.readReceipt, 'g-1', jetzt(),
+            refs: [ids[2]]),
+        q: 52);
+    expect(await warteBis(() => relay.bestaetigt.contains(52)), isTrue);
+    await wirfEin(
+        a,
+        Payload.control(PayloadKind.deliveryReceipt, 'z-1', jetzt(),
+            refs: [ids[0]]),
+        q: 53);
+    expect(await warteBis(() => relay.bestaetigt.contains(53)), isTrue);
+
+    final stand = {
+      for (final m in await kern.getMessages(a.adresse)) m.id: m.status
+    };
+    expect(stand[ids[0]], MessageStatus.read,
+        reason: 'gelesen, aber fuer immer nur als zugestellt gezeigt');
+    expect(gemeldet[ids[0]], MessageStatus.read);
+    expect(stand[ids[1]], MessageStatus.sent,
+        reason: 'fuer sie kam keine Quittung: sie ist verloren');
+    expect(stand[ids[2]], MessageStatus.read);
+  });
+
   // ══════════════════════════════════════════════════════════════════ PR-1
   group('PR-1: eine Absage loescht nur die eigene offene Anfrage', () {
     test('EIN AKTIVER KONTAKT LOESCHT MIT EINER ABSAGE NICHTS', () async {
@@ -193,9 +239,11 @@ void main() {
           ContactState.incomingPending);
     });
 
-    test('AUF MEINE EIGENE ANFRAGE WIRKT DIE ABSAGE', () async {
+    test('AUF MEINE EIGENE ANFRAGE WIRKT DIE ABSAGE: sie fragt nicht wieder, '
+        'verschwindet aber nicht', () async {
       // Die Gegenprobe: dafuer ist die Nachricht gedacht, und das muss
-      // weiter gehen.
+      // weiter gehen. Bis 2.2.0 fiel der Eintrag dabei wortlos aus der Liste
+      // (T07); jetzt bleibt er stehen, nur gefragt wird nicht mehr.
       final a = await Absender.neu();
       kontakt(a, ContactState.outgoingPending);
 
@@ -205,9 +253,46 @@ void main() {
       expect(await warteBis(() => relay.bestaetigt.contains(65)), isTrue);
       await abgelehnt.timeout(const Duration(seconds: 5));
 
-      expect((await kern.getContacts()).map((k) => k.id),
-          isNot(contains(a.adresse)),
-          reason: 'die eigene offene Anfrage ist damit erledigt');
+      final k = (await kern.getContacts()).singleWhere((k) => k.id == a.adresse);
+      expect(k.state, ContactState.outgoingPending,
+          reason: 'spurlos verschwunden');
+
+      int anIhn() => lage.versucht.where((v) => v.an == a.adresse).length;
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      final vorher = anIhn();
+      await kern.disconnect();
+      await kern.connect();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(anIhn(), vorher,
+          reason: 'wer abgelehnt hat, bekaeme bei jedem Verbinden eine neue '
+              'Karte');
+
+      // Der Mensch darf noch einmal fragen, und dann geht auch etwas hinaus.
+      await kern.addContact(a.adresse);
+      expect(await warteBis(() => anIhn() > vorher), isTrue,
+          reason: '"Anfrage gesendet", und gesendet wurde nichts');
+      expect(kern.ablageFuerTest.ruhendeAnfragen(), isEmpty);
+
+      // Fragt DIE GEGENSEITE spaeter selbst, sind beide einverstanden.
+      await wirfEin(a,
+          Payload.control(PayloadKind.contactRequest, 'doch', jetzt()), q: 73);
+      expect(await warteBis(() => relay.bestaetigt.contains(73)), isTrue);
+      expect(
+          (await kern.getContacts()).singleWhere((k) => k.id == a.adresse).state,
+          ContactState.active);
+    });
+
+    test('ZURUECKGEZOGEN UND NEU GESTELLT: die Anfrage faengt von vorn an',
+        () async {
+      final a = await Absender.neu();
+      kontakt(a, ContactState.outgoingPending);
+      await wirfEin(a, absage(), q: 74);
+      expect(await warteBis(() => relay.bestaetigt.contains(74)), isTrue);
+      expect(kern.ablageFuerTest.ruhendeAnfragen(), {a.adresse});
+
+      await kern.removeContact(a.adresse);
+      expect(kern.ablageFuerTest.ruhendeAnfragen(), isEmpty,
+          reason: 'die Adresse eines entfernten Kontakts bliebe liegen');
     });
   });
 

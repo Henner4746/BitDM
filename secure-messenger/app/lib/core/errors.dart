@@ -76,6 +76,29 @@ class SchluesselspeicherException extends StorageException {
   const SchluesselspeicherException(super.message, [super.cause]);
 }
 
+/// Auf diesem Geraet liegt noch eine verschluesselte Datenbank, die zu einer
+/// ANDEREN Identitaet gehoert — oder zu einer, deren Schluessel gerade fehlt.
+///
+/// EIGENE AUSNAHME, weil darauf eine Frage gehoert und kein Fehler: mit den
+/// zwoelf Woertern der alten Identitaet geht sie wieder auf, und wer
+/// weitermacht, loescht sie. Bis 2.2.0 loeschte "Identitaet erstellen" sie
+/// ohne ein Wort.
+class AlteDatenException extends MessengerException {
+  const AlteDatenException()
+      : super('hier liegen noch verschluesselte Daten einer anderen Identitaet');
+}
+
+/// Ein ANDERES BitDM auf diesem Rechner hat die Datenbank gerade offen
+/// (store/instanz_sperre.dart).
+///
+/// EIGENE AUSNAHME wie [SchluesselspeicherException]: es ist nichts kaputt und
+/// nichts verloren, dieses Fenster ist nur eines zu viel. Die Oberflaeche sagt
+/// das und bietet weder Anlegen noch Wiederherstellen an.
+class SchonOffenException extends StorageException {
+  const SchonOffenException(
+      [super.message = 'ein anderes BitDM hat die Datenbank offen']);
+}
+
 /// Cryptographic failure (key setup, session). A single message that fails to
 /// decrypt should surface as `MessageStatus.failed`, NOT throw.
 class CryptoException extends MessengerException {

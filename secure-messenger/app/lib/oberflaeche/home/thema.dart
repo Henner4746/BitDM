@@ -65,6 +65,12 @@ extension _Thema on _HomeState {
     });
   }
 
+  /// Das Thema aus den Einstellungen — nicht das, zu dem das Wandern die
+  /// Anzeige gerade gebracht hat ([_thema]).
+  Thema get _gewaehltesThema => _themen.firstWhere(
+      (t) => t.id == st.anzeigeThemaId,
+      orElse: () => _themen.first);
+
   /// Uebernimmt, was in den Einstellungen steht — beim Start, nach dem
   /// Entsperren und nach jeder Aenderung.
   ///
@@ -73,18 +79,25 @@ extension _Thema on _HomeState {
   /// Thema sofort da: das ist kein Wechsel, den jemand sehen wollte.
   void _uebernimmEinstellungen() {
     final e = st.einstellungen;
-    if (e.thema != _gemeldetesThema) {
-      _gemeldetesThema = e.thema;
+    // Gesperrt nach einem Kaltstart sind die Einstellungen noch zu; dann gilt
+    // der Zettel mit Sprache und Thema (app_state_anzeige.dart).
+    if (st.anzeigeThemaId != _gemeldetesThema) {
+      _gemeldetesThema = st.anzeigeThemaId;
       final gewaehlt = _themaGewaehlt;
       _themaGewaehlt = false;
-      final ziel = _themen.firstWhere((t) => t.id == e.thema, orElse: () => _themen.first);
+      final ziel = _gewaehltesThema;
       if (ziel.id != _thema.id) wechsleThema(ziel, sofort: !gewaehlt);
     }
     if (e.themaWandern != _gemeldetesWandern) {
+      // AUSGESCHALTET HEISST: zurueck zum gewaehlten Thema. Vorher blieb das
+      // stehen, bei dem das Wandern gerade war, und in der Auswahl war ein
+      // anderes markiert als das, das man sah.
+      final aus = (_gemeldetesWandern ?? 0) > 0 && e.themaWandern <= 0;
       _gemeldetesWandern = e.themaWandern;
       _planeWandern(e.themaWandern);
+      if (aus) wechsleThema(_gewaehltesThema);
     }
-    final sprache = e.sprache;
+    final sprache = st.anzeigeSprache;
     if (sprache != null && sprache != lang) {
       lang = sprache;
       _setzeMeldetexte();
@@ -150,7 +163,7 @@ extension _Thema on _HomeState {
   /// Anzeige zurueck.
   Future<void> _waehleThema(String id) async {
     if (id == st.einstellungen.thema) {
-      final ziel = _themen.firstWhere((th) => th.id == id, orElse: () => _themen.first);
+      final ziel = _gewaehltesThema;
       if (ziel.id != _thema.id || _vonThema != null) wechsleThema(ziel);
       return;
     }
@@ -208,10 +221,15 @@ extension _Thema on _HomeState {
                   Container(height: 3, width: breite * 0.45,
                       decoration: BoxDecoration(color: th.pal.accLight, borderRadius: BorderRadius.circular(2))),
                   const SizedBox(height: 7),
-                  Text(th.nameIn(lang),
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontFamily: th.monoSchrift, fontSize: 10.5,
-                          fontWeight: FontWeight.w600, color: th.pal.ink)),
+                  // Kleiner statt gekuerzt: bei grosser Schrift hiess "Material
+                  // hell" sonst genauso wie "Material", naemlich "Mat…".
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(th.nameIn(lang),
+                        maxLines: 1,
+                        style: TextStyle(fontFamily: th.monoSchrift, fontSize: 10.5,
+                            fontWeight: FontWeight.w600, color: th.pal.ink)),
+                  ),
                 ]),
               ),
             ),

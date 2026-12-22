@@ -200,7 +200,7 @@ void main() {
       await bisDa(tester, find.text('Confirm it is you'));
       expect(find.text('Confirm it is you'), findsOneWidget, reason: 'keine Rueckfrage');
       await tester.enterText(find.byType(TextField).last, passwort);
-      await tester.tap(find.text('Unlock'));
+      await tester.tap(find.text('Confirm'));
       await bisDa(tester, find.byKey(const ValueKey('woerter-dialog')), runden: 40);
     }
 
@@ -322,8 +322,9 @@ void main() {
     }
     expect(anzeigeThema.value.id, isNot(gespeichert));
     expect(st.einstellungen.thema, gespeichert);
-    await tester.runAsync(() => st.setzeEinstellungen(st.einstellungen.copyWith(themaWandern: 0)));
 
+    // Das Wandern bleibt an: es auszuschalten holt das Thema inzwischen schon
+    // von allein zurueck (n_dialoge_klein_test.dart).
     await zuDenEinstellungen(tester);
     await tester.ensureVisible(find.byKey(const ValueKey('thema-$gespeichert')));
     await tester.tap(find.byKey(const ValueKey('thema-$gespeichert')));
@@ -401,8 +402,7 @@ void main() {
       await warte(tester);
       await tester.enterText(find.byKey(const ValueKey('codewort-eins')), wort);
       await tester.enterText(find.byKey(const ValueKey('codewort-zwei')), 'leuchtturm  am hafen');
-      await tester.tap(find.descendant(
-          of: find.byKey(const ValueKey('codewort-dialog')), matching: find.text('Save')));
+      await tester.tap(find.byKey(const ValueKey('codewort-speichern')));
       await bisDa(tester, find.text('Confirm it is you'));
       expect(find.text('Confirm it is you'), findsOneWidget,
           reason: 'das Codewort liess sich ohne Anmeldung setzen');
@@ -417,7 +417,7 @@ void main() {
     // Mit dem richtigen Passwort: gesetzt.
     await gibEin();
     await tester.enterText(find.byType(TextField).last, echtes);
-    await tester.tap(find.text('Unlock'));
+    await tester.tap(find.text('Confirm'));
     for (var i = 0; i < 60 && !st.fernCodewortGesetzt; i++) {
       await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump(const Duration(milliseconds: 50));

@@ -12,7 +12,11 @@ enum MessageStatus {
   sent, // accepted by the relay server
   delivered, // delivered to the recipient device
   read, // recipient opened the chat (only if read receipts are on)
-  failed, // permanently failed (encryption / network / no session)
+  failed; // permanently failed (encryption / network / no session)
+
+  /// Ob die Nachricht dieses Geraet verlassen hat. Erst damit beginnt die Zeit
+  /// einer verschwindenden Nachricht ([Message.mitStatus]).
+  bool get istDraussen => this == sent || this == delivered || this == read;
 }
 
 /// Was eine Nachricht ist.
@@ -53,11 +57,22 @@ enum MessageKind {
 /// Stellen der Antworten; eine nachtraeglich umsortierte oder umbenannte
 /// Antwort liesse jede abgegebene Stimme etwas anderes bedeuten.
 class Umfrage {
-  const Umfrage(this.frage, this.optionen, {this.mehrfach = false});
+  const Umfrage(this.frage, this.optionen,
+      {this.mehrfach = false, this.beendetAm});
 
   final String frage;
   final List<String> optionen;
   final bool mehrfach;
+
+  /// Seit wann keine Stimme mehr zaehlt — null, solange sie laeuft. Setzt nur,
+  /// wer sie gestellt hat (MessengerCore.beendeUmfrage). Aeltere Fassungen
+  /// ueberlesen das Feld: dort laesst sich weiter tippen, gezaehlt wird es
+  /// hier nicht.
+  final DateTime? beendetAm;
+
+  /// Dieselbe Umfrage, beendet zum Zeitpunkt [am].
+  Umfrage beendet(DateTime am) =>
+      Umfrage(frage, optionen, mehrfach: mehrfach, beendetAm: am.toUtc());
 
   static const int minOptionen = 2;
   static const int maxOptionen = 10;
@@ -68,6 +83,7 @@ class Umfrage {
         'f': frage,
         'o': optionen,
         if (mehrfach) 'm': true,
+        if (beendetAm != null) 'z': beendetAm!.toUtc().millisecondsSinceEpoch,
       });
 
   /// Liest eine Umfrage — oder null, wenn der Text keine taugliche ist. Er
@@ -94,7 +110,13 @@ class Umfrage {
       optionen.add(x);
     }
     if (m != null && m is! bool) return null;
-    return Umfrage(f, optionen, mehrfach: m == true);
+    final z = j['z'];
+    return Umfrage(f, optionen,
+        mehrfach: m == true,
+        // Ausserhalb dessen, was DateTime annimmt, gilt es als nicht da.
+        beendetAm: z is int && z > 0 && z < 8640000000000000
+            ? DateTime.fromMillisecondsSinceEpoch(z, isUtc: true)
+            : null);
   }
 
   /// Ob [auswahl] eine erlaubte Stimme ist. Leer heisst "zurueckgezogen".
@@ -634,6 +656,29 @@ class Message {
   /// hat, hier, welcher ihr verschlossen ist.
   final bool schonBeimRelay;
 
+  /// Wann der Relay diese eigene Nachricht von DIESEM Geraet angenommen hat —
+  /// oder null: noch nicht, ueber die Naehe, auf einem anderen Geraet
+  /// geschrieben, aus einer Sicherung, oder vor dem 22.12.2026 gesendet.
+  /// Davon haengt ab, ob [nichtAngekommen] etwas behaupten darf.
+  final DateTime? beimRelaySeit;
+
+  /// So lange hebt der Relay eine Nachricht auf (relay_server.py MESSAGE_TTL),
+  /// plus die Stunde, die bis zum naechsten Aufraeumen vergeht.
+  static const Duration relayHebtAuf = Duration(days: 14, hours: 1);
+
+  /// Der Relay hat sie weggeworfen, und eine Quittung kam nie: sie ist nicht
+  /// angekommen. Bis 22.12.2026 blieb sie fuer immer auf "gesendet" stehen.
+  ///
+  /// NUR WO ES SICHER IST ([beimRelaySeit]). Eine Kopie vom anderen eigenen
+  /// Geraet oder aus einer Sicherung steht auch auf "gesendet", ihre Quittung
+  /// ging aber woandershin — da "nicht angekommen" zu sagen, waere gelogen.
+  bool nichtAngekommen(DateTime jetzt) =>
+      isMine &&
+      status == MessageStatus.sent &&
+      !widerrufen &&
+      beimRelaySeit != null &&
+      jetzt.difference(beimRelaySeit!) > relayHebtAuf;
+
   /// Und dasselbe fuer den anderen Weg.
   ///
   /// Zwei Felder statt eines, obwohl sie dieselbe Sache in zwei Richtungen
@@ -705,6 +750,7 @@ class Message {
     this.status = MessageStatus.sent,
     this.ueberNaehe = false,
     this.schonBeimRelay = false,
+    this.beimRelaySeit,
     this.schonInDerNaehe = false,
     this.antwortAuf,
     this.bearbeitet = false,
@@ -725,6 +771,7 @@ class Message {
           bool? widerrufen,
           DateTime? sternAm,
           bool ohneStern = false,
+          int? fristSekunden,
           DateTime? verfaelltAm}) =>
       Message(
         id: id,
@@ -737,6 +784,8 @@ class Message {
         status: status ?? this.status,
         ueberNaehe: ueberNaehe ?? this.ueberNaehe,
         schonBeimRelay: schonBeimRelay,
+        // "Wird gesendet" faengt von vorn an (sendeNochmal).
+        beimRelaySeit: status == MessageStatus.sending ? null : beimRelaySeit,
         schonInDerNaehe: schonInDerNaehe,
         antwortAuf: antwortAuf,
         bearbeitet: bearbeitet ?? this.bearbeitet,
@@ -744,11 +793,40 @@ class Message {
         angeheftetAm: angeheftetAm,
         geplantFuer: geplantFuer,
         sternAm: ohneStern ? null : (sternAm ?? this.sternAm),
-        fristSekunden: fristSekunden,
+        fristSekunden: fristSekunden ?? this.fristSekunden,
         weitergeleitet: weitergeleitet,
         verfaelltAm: verfaelltAm ?? this.verfaelltAm,
       );
+
+  /// Eine eigene, die dieses Geraet noch nicht verlassen hat: geplant, im
+  /// Funkloch oder gescheitert. IHRE FRIST LAEUFT NOCH NICHT, sie verfaellt
+  /// also nie — [verfaelltAm] ist bis dahin nur vorlaeufig.
+  bool get wartetAufVersand => isMine && !widerrufen && !status.istDraussen;
+
+  /// Ob ihre Zeit am [jetzt] um ist. Dieselbe Regel wie in der Abfrage
+  /// (ChatRepository._abgelaufen).
+  bool abgelaufen(DateTime jetzt) {
+    final v = verfaelltAm;
+    return v != null && !v.isAfter(jetzt) && !wartetAufVersand;
+  }
+
+  /// Dieselbe Nachricht mit neuem Status. Geht sie damit hinaus, beginnt ihre
+  /// Frist — wie in der Ablage (ChatRepository.setzeStatus).
+  Message mitStatus(MessageStatus neu) {
+    final v = verfaelltAm;
+    if (!wartetAufVersand || !neu.istDraussen || v == null) {
+      return copyWith(status: neu);
+    }
+    final f = fristSekunden;
+    return copyWith(
+        status: neu,
+        verfaelltAm: DateTime.now().toUtc().add(
+            f != null && f > 0 ? Duration(seconds: f) : v.difference(timestamp)));
+  }
 }
+
+/// Eine angefangene Nachricht: der Text und worauf sie antwortet.
+typedef Entwurf = ({String text, String? antwortAuf});
 
 /// "Tippt gerade" in einer Unterhaltung, oder "hat aufgehoert".
 class TippMeldung {
@@ -762,8 +840,8 @@ typedef Reaktionen = Map<String, String>;
 
 class Contact {
   final String id; // address (derived from the peer identity public key)
-  /// Spitzname, nur auf diesem Geraet (siehe spitzname.dart). Kein Netz,
-  /// kein anderes Geraet und keine Gegenstelle bekommt ihn je zu sehen.
+  /// Spitzname, nur auf den eigenen Geraeten (siehe spitzname.dart). Kein
+  /// Relay und keine Gegenstelle bekommt ihn je zu sehen.
   final String? displayName;
   final DateTime addedAt;
   final ContactState state;
@@ -785,7 +863,7 @@ class Contact {
 
   /// Oben in der Liste festgehalten, unabhaengig von der letzten Nachricht.
   ///
-  /// Wie Anwesenheit und Name nur auf DIESEM Geraet: der Relay erfaehrt
+  /// Wie der Name nur fuer mich, auf allen eigenen Geraeten: der Relay erfaehrt
   /// nichts, und die Gegenstelle auch nicht.
   final bool angeheftet;
 
@@ -960,6 +1038,11 @@ class AppPreferences {
   /// sehen, was er geschrieben hat.
   final bool autoScroll;
 
+  /// Ob Fotos und Sprachnachrichten in der offenen Unterhaltung von selbst
+  /// geholt werden: 'nie', 'wlan' (ab Werk) oder 'immer'. Was dabei nie von
+  /// selbst geschieht, steht in core/anhang/auto_holen.dart.
+  final String bilderHolen;
+
   /// "Tippt gerade" zeigen und senden. Ab Werk AUS: es verraet, wann jemand
   /// die App offen hat. (Die Lesebestaetigungen sind dagegen ab Werk AN, wie
   /// bei Signal — test/core/preferences_test.dart haelt das fest. Die
@@ -983,12 +1066,20 @@ class AppPreferences {
   /// es bei jedem Start nicht erneut piept.
   final String? fassungGemeldet;
 
-  /// DIE ZWOELF WOERTER SIND NOCH NICHT GEPRUEFT: beim Anlegen stand bei der
-  /// Kontrolle "Spaeter" (lib/core/woerter_probe.dart). Beim naechsten Start
-  /// erinnert die App EINMAL daran und setzt es danach zurueck — ob der Nutzer
-  /// dann prueft oder nicht. Ab Werk aus: wer wiederherstellt, hat die Woerter
-  /// ja schon in der Hand.
+  /// DIE ZWOELF WOERTER SIND NOCH NICHT GEPRUEFT. Gesetzt gleich beim Anlegen,
+  /// geloescht mit der bestandenen Kontrolle (lib/core/woerter_probe.dart).
+  /// Steht es beim naechsten Start noch da — "Spaeter", oder die App wurde auf
+  /// den Woertern geschlossen —, erinnert die App EINMAL daran und setzt es
+  /// zurueck, ob der Nutzer dann prueft oder nicht. Ab Werk aus: wer
+  /// wiederherstellt, hat die Woerter ja schon in der Hand.
   final bool woerterPruefen;
+
+  /// NACH DEM WIEDERHERSTELLEN IST DAS EINSPIELEN EINER SICHERUNG NOCH OFFEN:
+  /// die Karte ueber der Chatliste (AppState.sicherungAnbieten) steht da, bis
+  /// jemand einspielt, sie wegtippt oder eine Nachricht schreibt. GESPEICHERT,
+  /// weil die Datei oft erst geholt werden muss — nach einem Neustart war die
+  /// Karte sonst weg.
+  final bool sicherungAngebot;
 
   /// Das gewaehlte Thema (siehe lib/themen.dart), als Kennung.
   final String thema;
@@ -1025,6 +1116,10 @@ class AppPreferences {
   final bool ruheAn;
   final int ruheVon;
   final int ruheBis;
+
+  /// Die Erlaubnis fuer Hinweise: 0 noch nicht gefragt, 1 gefragt, 2 der
+  /// Hinweis "Hinweise sind aus" ist in der Liste weggeklickt.
+  final int hinweisStand;
 
   /// Ob [lokal] in die Ruhezeit faellt. Ein Fenster ueber Mitternacht
   /// (22:00 bis 07:00) ist der Normalfall, nicht die Ausnahme.
@@ -1076,17 +1171,20 @@ class AppPreferences {
     this.ruheAn = false,
     this.ruheVon = 22 * 60,
     this.ruheBis = 7 * 60,
+    this.hinweisStand = 0,
     this.readReceipts = true,
     this.messageLifetime,
     this.blockScreenshots = true,
     this.nurNahbereich = false,
     this.naheAn = false,
     this.autoScroll = true,
+    this.bilderHolen = 'wlan',
     this.tippAnzeige = false,
     this.panikFach,
     this.fassungSpaeter,
     this.fassungGemeldet,
     this.woerterPruefen = false,
+    this.sicherungAngebot = false,
     this.sicherungErinnern = true,
     this.sicherungSeit,
     this.sicherungErinnert,
@@ -1105,6 +1203,7 @@ class AppPreferences {
     bool? ruheAn,
     int? ruheVon,
     int? ruheBis,
+    int? hinweisStand,
     bool? readReceipts,
     Duration? messageLifetime,
     bool loescheLebensdauer = false,
@@ -1112,12 +1211,14 @@ class AppPreferences {
     bool? nurNahbereich,
     bool? naheAn,
     bool? autoScroll,
+    String? bilderHolen,
     bool? tippAnzeige,
     String? panikFach,
     bool loeschePanikFach = false,
     String? fassungSpaeter,
     String? fassungGemeldet,
     bool? woerterPruefen,
+    bool? sicherungAngebot,
     bool? sicherungErinnern,
     DateTime? sicherungSeit,
     DateTime? sicherungErinnert,
@@ -1135,6 +1236,7 @@ class AppPreferences {
         ruheAn: ruheAn ?? this.ruheAn,
         ruheVon: ruheVon ?? this.ruheVon,
         ruheBis: ruheBis ?? this.ruheBis,
+        hinweisStand: hinweisStand ?? this.hinweisStand,
         readReceipts: readReceipts ?? this.readReceipts,
         messageLifetime:
             loescheLebensdauer ? null : (messageLifetime ?? this.messageLifetime),
@@ -1142,11 +1244,13 @@ class AppPreferences {
         nurNahbereich: nurNahbereich ?? this.nurNahbereich,
         naheAn: naheAn ?? this.naheAn,
         autoScroll: autoScroll ?? this.autoScroll,
+        bilderHolen: bilderHolen ?? this.bilderHolen,
         tippAnzeige: tippAnzeige ?? this.tippAnzeige,
         panikFach: loeschePanikFach ? null : (panikFach ?? this.panikFach),
         fassungSpaeter: fassungSpaeter ?? this.fassungSpaeter,
         fassungGemeldet: fassungGemeldet ?? this.fassungGemeldet,
         woerterPruefen: woerterPruefen ?? this.woerterPruefen,
+        sicherungAngebot: sicherungAngebot ?? this.sicherungAngebot,
         sicherungErinnern: sicherungErinnern ?? this.sicherungErinnern,
         sicherungSeit: sicherungSeit ?? this.sicherungSeit,
         sicherungErinnert: sicherungErinnert ?? this.sicherungErinnert,

@@ -54,7 +54,8 @@ void main() {
   /// weil der Einbrennschutz einen Dauerwecker hat.
   Future<void> warte(WidgetTester tester, [int ms = 400]) async {
     for (var i = 0; i < 4; i++) {
-      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(Duration(milliseconds: ms ~/ 2));
     }
   }
@@ -153,14 +154,12 @@ void main() {
     await warte(tester);
     await tester.tap(textEgalWie('New poll'));
     await warte(tester);
-    final felder = find.descendant(
-        of: find.byType(AlertDialog), matching: find.byType(TextField));
+    final dialog = find.byKey(const ValueKey('eingabe-dialog'));
+    final felder = find.descendant(of: dialog, matching: find.byType(TextField));
     await tester.enterText(felder.at(0), 'Pizza oder Pasta?');
     await tester.enterText(felder.at(1), 'Pizza');
     await tester.enterText(felder.at(2), 'Pasta');
-    // Der letzte Knopf im Dialog ist 'Send'.
-    await tester.tap(find.descendant(
-        of: find.byType(AlertDialog), matching: find.byType(TextButton)).last);
+    await tester.tap(find.byKey(const ValueKey('eingabe-tun')));
     await warte(tester);
 
     expect(find.text('Pizza oder Pasta?'), findsOneWidget,

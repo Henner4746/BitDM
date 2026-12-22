@@ -1,54 +1,51 @@
-// gruppen.dart — Gruppen und Verteiler, Zustellung.
+// gruppen.dart — Gruppen, Zustellung.
 //
 // Teil von home.dart (part). Der Zustand (Felder) steht in _HomeState,
 // und was beim Sperren vergessen wird, regelt _raeumeOberflaecheAuf dort.
 part of '../home.dart';
 
 extension _Gruppen on _HomeState {
-  /// Die Unterhaltungen, die die Liste gerade zeigt: angeheftete zuerst, und
-  /// entweder das Archiv oder alles andere.
-  List<Gruppe> get sichtbareGruppen {
-    final hier = st.gruppen.where((g) => g.archiviert == _zeigeArchiv);
-    return [...hier.where((g) => g.angeheftet), ...hier.where((g) => !g.angeheftet)];
-  }
-
   Widget gruppenZeile(Gruppe g) {
-    final list = st.verlaufVon(g.id);
-    final letzte = list.isEmpty ? null : list.last;
+    final letzte = st.vorschauen[g.id]?.nachricht;
     final marken = [if (g.angeheftet) t('pinnedTag'), if (g.stumm) t('mutedTag')];
-    final zeit = letzte == null ? '' : zeitVon(letzte.timestamp);
-    final unterzeile = letzte == null ? (g.aktiv ? t('groupNew') : t('groupLeft')) : auszug(letzte);
+    final zeit = _zeilenZeit(g.id);
+    // Mit dem Absender davor: "Lena: Bis gleich" (gruppen_mitglied.dart).
+    final unterzeile = _entwurfZeile(g.id) ??
+        (letzte != null
+            ? auszugMitAbsender(g.id, letzte)
+            : g.aktiv
+                ? t('groupNew')
+                : t(g.verlassen ? 'groupLeft' : 'n_gruppen.duEntfernt'));
     // Wie eine Kontaktzeile (contactRow): ein Satz fuer die Vorlesefunktion,
     // mit der Zahl des Ungelesenen. Das InkWell darunter bringt das Antippen
     // und den Langdruck in diesen Knoten.
     return Semantics(
       container: true,
       button: true,
+      selected: _offenDaneben(g.id) ? true : null,
       label: _zeilenAnsage(
           g.name,
           screen == 'chat' && chat == g.id ? 0 : st.ungelesenIn(g.id),
           unterzeile,
           zeit,
           marken),
-      child: InkWell(
+      child: OhneBrowserMenue(child: InkWell(
       onTap: () => oeffneChat(g.id),
       onLongPress: () => unterhaltungMenue(g.id),
-      onSecondaryTap: () => unterhaltungMenue(g.id),
-      child: ExcludeSemantics(child: Padding(
+      onSecondaryTapUp: (d) => unterhaltungMenue(g.id, stelle: d.globalPosition),
+      child: ExcludeSemantics(child: Container(
+        color: _offenDaneben(g.id) ? p.surf2 : null,
+        foregroundDecoration: _offenStreifen(g.id),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
         child: Row(children: [
-          Container(
-            width: 40, height: 40, alignment: Alignment.center,
-            decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
-            child: Text('${g.mitglieder.length}', style: doto(size: 15, weight: FontWeight.w600, color: p.tintInk)),
-          ),
+          gruppenZeichen(g, 40),
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: doto(size: 15, weight: FontWeight.w600, color: g.aktiv ? p.ink : p.dim, spacing: 0.8, height: 1.1)),
               const SizedBox(height: 3),
-              Text(letzte == null ? (g.aktiv ? t('groupNew') : t('groupLeft')) : auszug(letzte),
+              Text(unterzeile,
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(size: 12, color: p.dim)),
             ]),
           ),
@@ -68,220 +65,63 @@ extension _Gruppen on _HomeState {
           ]),
         ]),
       )),
-      ),
+      )),
     );
   }
 
-  /// Eine Zeile fuer eine Verteilerliste — Antippen oeffnet das Schreibblatt.
-  Widget verteilerZeile(Verteiler v) => InkWell(
-        key: ValueKey('verteiler-${v.id}'),
-        onTap: () => verteilerBlatt(v),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
-          child: Row(children: [
-            Container(
-              width: 40, height: 40, alignment: Alignment.center,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
-              // Nur Bild: vorgelesen werden die Texte daneben.
-              child: ExcludeSemantics(
-                  child: Text('⇉', style: TextStyle(fontSize: 18, color: p.accLight, height: 1))),
-            ),
-            const SizedBox(width: 11),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(v.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: doto(size: 14, weight: FontWeight.w600, color: p.ink, spacing: 0.8)),
-              const SizedBox(height: 3),
-              Text('${t('listTag')} · ${v.mitglieder.length} ${t('groupMembers')}',
-                  style: mono(size: 11.5, color: p.muted)),
-            ])),
-          ]),
-        ),
-      );
-
-  /// Schreiben an eine Verteilerliste — und die Liste loeschen.
-  void verteilerBlatt(Verteiler v) {
-    final text = TextEditingController();
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(v.name, style: doto(size: 18, weight: FontWeight.w600, color: p.ink)),
-          const SizedBox(height: 4),
-          Text(t('listExplain'), style: mono(size: 11, color: p.dim, height: 1.5)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final m in v.mitglieder) marke(shortId(adresseFormatiert(m))),
-          ]),
-          const SizedBox(height: 12),
-          Container(
-            constraints: const BoxConstraints(minHeight: Masse.eingabeHoehe),
-            alignment: Alignment.centerLeft,
-            decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(Masse.eingabeRund), border: Border.all(color: p.line)),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-            child: TextField(
-              key: const ValueKey('verteiler-text'),
-              controller: text,
-              minLines: 1, maxLines: 5,
-              enableIMEPersonalizedLearning: false,
-              style: mono(size: 13.5, color: p.ink),
-              decoration: InputDecoration(border: InputBorder.none, hintText: t('message'),
-                  hintStyle: mono(size: 13.5, color: p.dim)),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(children: [
-            Expanded(child: outlineBtn(t('listDelete'), () async {
-              Navigator.pop(ctx);
-              await st.loescheVerteiler(v.id);
-            }, accent: false, padding: const EdgeInsets.all(10))),
-            const SizedBox(width: 8),
-            Expanded(child: outlineBtn(t('send'), () async {
-              final r = await st.sendeAnVerteiler(v.id, text.text);
-              if (ctx.mounted) Navigator.pop(ctx);
-              // Auch die, bei denen es scheiterte — sonst hielt man die Liste
-              // fuer erledigt, waehrend die Haelfte nichts bekam.
-              _hinweis(r.fehlgeschlagen == 0
-                  ? t('listSent').replaceFirst('{n}', '${r.gesendet}')
-                  : t('listSentFailed')
-                      .replaceFirst('{n}', '${r.gesendet}')
-                      .replaceFirst('{f}', '${r.fehlgeschlagen}'));
-            }, padding: const EdgeInsets.all(10))),
-          ]),
-        ]),
-      ),
-    ).whenComplete(() => _entsorgeNachDemSchliessen([text]));
-  }
-
-  /// Eine Verteilerliste anlegen. [vorauswahl] kreuzt vorab an — etwa die
-  /// Mitglieder einer vollen Gruppe, aus deren Blatt man hierher kommt; wer
-  /// davon kein aktiver Kontakt ist, steht ohnehin nicht zur Wahl.
-  Future<void> _legeVerteilerAnDialog({Iterable<String> vorauswahl = const []}) async {
-    final name = TextEditingController();
-    String? fehler;
-    final kandidaten = st.aktiveKontakte.where((k) => !st.istNotizen(k.id)).toList();
-    final gewaehlt = <String>{
-      for (final k in kandidaten)
-        if (vorauswahl.contains(k.id)) k.id,
-    };
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) => AlertDialog(
-          title: Text(t('listCreate')),
-          content: SizedBox(
-            width: 320,
-            child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t('listExplain'), style: mono(size: 11, color: p.dim, height: 1.5)),
-                const SizedBox(height: 4),
-                Text(t('gruppen_verwaltung.verteilerGrenze'),
-                    style: mono(size: 11, color: p.dim, height: 1.5)),
-                TextField(controller: name, maxLength: Gruppe.maxName, enableIMEPersonalizedLearning: false,
-                    style: mono(size: 13, color: p.ink),
-                    decoration: InputDecoration(hintText: t('listName'), counterText: '', hintStyle: mono(size: 13, color: p.dim))),
-                const SizedBox(height: 6),
-                if (kandidaten.isEmpty)
-                  Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
-                for (final k in kandidaten)
-                  CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    value: gewaehlt.contains(k.id),
-                    onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
-                    title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
-                    subtitle: kurzIdUntertitel(k.id),
-                  ),
-                if (fehler != null) Text(fehler!, style: mono(size: 11.5, color: p.tintInk)),
-              ]),
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-            TextButton(
-              onPressed: () async {
-                if (name.text.trim().isEmpty || gewaehlt.isEmpty) {
-                  neu(() => fehler = t('listInvalid'));
-                  return;
-                }
-                // SAGEN STATT ABSCHNEIDEN. AppState.legeVerteilerAn nimmt
-                // nur die ersten 50; wer mehr ankreuzte, verlor den Rest,
-                // ohne es zu erfahren.
-                if (gewaehlt.length > Verteiler.maxMitglieder) {
-                  neu(() => fehler = t('gruppen_verwaltung.verteilerZuViele'));
-                  return;
-                }
-                Navigator.pop(ctx);
-                await st.legeVerteilerAn(name.text, gewaehlt.toList());
-              },
-              child: Text(t('actCreate')),
-            ),
-          ],
-        ),
-      ),
-    );
-    _entsorgeNachDemSchliessen([name]);
-  }
+  /// "1 Mitglied", "3 Mitglieder". Bis 2.2.0 stand auch bei einem "1 Mitglieder".
+  String _mitgliederZahl(int n) => n == 1
+      ? t('n_dialoge.mitgliedEins')
+      : t('n_dialoge.mitgliederViele').replaceFirst('{n}', '$n');
 
   Future<void> _legeGruppeAnDialog() async {
     final name = TextEditingController();
     final gewaehlt = <String>{};
     String? fehler;
-    final kandidaten = st.aktiveKontakte.where((k) => !st.istNotizen(k.id)).toList();
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) => AlertDialog(
-          backgroundColor: p.surf,
-          title: Text(t('groupCreate'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-          content: SizedBox(
-            width: 320,
-            child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                TextField(controller: name, maxLength: Gruppe.maxName, enableIMEPersonalizedLearning: false,
-                    style: mono(size: 13, color: p.ink),
-                    decoration: InputDecoration(hintText: t('groupName'), counterText: '', hintStyle: mono(size: 13, color: p.dim))),
-                const SizedBox(height: 6),
-                if (kandidaten.isEmpty)
-                  Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
-                for (final k in kandidaten)
-                  CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    value: gewaehlt.contains(k.id),
-                    onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
-                    title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
-                    subtitle: kurzIdUntertitel(k.id),
-                  ),
-                if (fehler != null) Text(fehler!, style: mono(size: 11.5, color: p.tintInk)),
-                // Die Grenze von 20 und der Weg darueber hinaus — HIER, wo
-                // man an sie stoesst, und nicht erst in der Fehlermeldung.
-                const SizedBox(height: 8),
-                Text(t('gruppen_verwaltung.verteilerKurz'),
-                    key: const ValueKey('gruppe-neu-verteiler-hinweis'),
-                    style: mono(size: 10.5, color: p.dim, height: 1.5)),
-              ]),
-            ),
+    final kandidaten = st.schreibbareKontakte.where((k) => !st.istNotizen(k.id)).toList();
+    Future<void> anlegen(BuildContext ctx, StateSetter neu) async {
+      if (name.text.trim().isEmpty || gewaehlt.isEmpty ||
+          gewaehlt.length + 1 > Gruppe.maxMitglieder) {
+        neu(() => fehler = t('groupInvalid'));
+        return;
+      }
+      Navigator.pop(ctx);
+      final id = await st.legeGruppeAn(name.text, gewaehlt.toList());
+      if (mounted) oeffneChat(id);
+    }
+
+    await _zeigeEingabe(
+      titel: t('groupCreate'),
+      gefuellt: () => name.text.trim().isNotEmpty || gewaehlt.isNotEmpty,
+      frage: (titel: t('n_gruppen.verwerfenFrage'), text: t('n_gruppen.verwerfenText')),
+      inhalt: (neu) => [
+        // Am Rechner gleich tippen, und die Eingabetaste ist "Anlegen". Fehlt
+        // etwas, bleibt die Schreibmarke stehen.
+        Builder(builder: (ctx) => _eingabeFeld(name, t('groupName'),
+            max: Gruppe.maxName, zuletzt: true,
+            zuerst: _amRechner, beiFertig: () => unawaited(anlegen(ctx, neu)))),
+        const SizedBox(height: 6),
+        if (kandidaten.isEmpty)
+          Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
+        for (final k in kandidaten)
+          CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            value: gewaehlt.contains(k.id),
+            onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
+            title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
+            subtitle: kurzIdUntertitel(k.id),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-            TextButton(
-              onPressed: () async {
-                if (name.text.trim().isEmpty || gewaehlt.isEmpty ||
-                    gewaehlt.length + 1 > Gruppe.maxMitglieder) {
-                  neu(() => fehler = t('groupInvalid'));
-                  return;
-                }
-                Navigator.pop(ctx);
-                final id = await st.legeGruppeAn(name.text, gewaehlt.toList());
-                if (mounted) oeffneChat(id);
-              },
-              child: Text(t('actCreate')),
-            ),
-          ],
-        ),
-      ),
+        if (fehler != null) _eingabeFehler(fehler!),
+        // Die Grenze von 20 und der Weg darueber hinaus — HIER, wo
+        // man an sie stoesst, und nicht erst in der Fehlermeldung.
+        const SizedBox(height: 8),
+        Text(t('gruppen_verwaltung.verteilerKurz'),
+            key: const ValueKey('gruppe-neu-verteiler-hinweis'),
+            style: mono(size: 10.5, color: p.dim, height: 1.5)),
+      ],
+      tun: t('actCreate'),
+      beiTun: anlegen,
     );
     _entsorgeNachDemSchliessen([name]);
   }
@@ -311,6 +151,7 @@ extension _Gruppen on _HomeState {
         // Stand des Admins vor dem Austritt ankommen.
         final ausgetreten = admin ? st.ausgetreteneIn(gid) : const <String>[];
         final voll = g.mitglieder.length >= Gruppe.maxMitglieder;
+        final wartende = st.wartendeIn(gid);
         return SafeArea(
           child: SingleChildScrollView(
             child: Padding(
@@ -325,6 +166,7 @@ extension _Gruppen on _HomeState {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(children: [
+                      Expanded(child: _mitgliedAntippbar(m, Row(children: [
                       Identicon(m, 24, avp, 6),
                       const SizedBox(width: 8),
                       // Mit Spitznamen: der Name, die Kurz-ID darunter.
@@ -335,9 +177,14 @@ extension _Gruppen on _HomeState {
                               maxLines: 1, overflow: TextOverflow.ellipsis,
                               style: mono(size: 12, color: p.ink)),
                           if (!st.istNotizen(m)) ...kurzIdUnterName(m, size: 10),
+                          if (wartende.containsKey(m))
+                            Text(t('n_gruppen.wartet'),
+                                key: ValueKey('gruppe-wartet-$m'),
+                                style: mono(size: 10.5, color: p.muted, height: 1.4)),
                         ]),
                       ),
                       if (m == g.admin) Text(t('groupAdmin'), style: mono(size: 10, color: p.accLight)),
+                      ]))),
                       // EIN KNOPF MIT TEXT UND RUECKFRAGE. Hier stand ein "×",
                       // das ohne Frage sofort entfernte — direkt neben dem
                       // Namen, mit dem man die Zeile eigentlich nur lesen
@@ -351,6 +198,12 @@ extension _Gruppen on _HomeState {
                         ),
                     ]),
                   ),
+                if (wartende.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(t('n_gruppen.wartetErklaerung'),
+                      key: const ValueKey('gruppe-wartet-erklaerung'),
+                      style: mono(size: 11, color: p.dim, height: 1.5)),
+                ],
                 if (ausgetreten.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   label6(t('gruppen_verwaltung.ausgetreten')),
@@ -359,6 +212,7 @@ extension _Gruppen on _HomeState {
                       key: ValueKey('ausgetreten-$a'),
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(children: [
+                        Expanded(child: _mitgliedAntippbar(a, Row(children: [
                         Identicon(a, 24, avp, 6),
                         const SizedBox(width: 8),
                         // Wie bei den Mitgliedern: der Spitzname, die
@@ -371,6 +225,7 @@ extension _Gruppen on _HomeState {
                             ...kurzIdUnterName(a, size: 10),
                           ]),
                         ),
+                        ]))),
                         // Aufnehmen laesst der Kern nur aktive Kontakte — wer
                         // keiner mehr ist, bekommt keinen Knopf, der dann
                         // nichts taete, sondern einen Satz, warum nicht.
@@ -421,6 +276,11 @@ extension _Gruppen on _HomeState {
                   outlineBtn(t('groupLeave'), () async {
                     Navigator.pop(ctx);
                     await _verlasseGruppeNachRueckfrage(gid);
+                  }, accent: false, padding: const EdgeInsets.all(10))
+                else
+                  outlineBtn(t('n_gruppen.loeschen'), () async {
+                    Navigator.pop(ctx);
+                    await _loescheGruppeNachRueckfrage(gid);
                   }, accent: false, padding: const EdgeInsets.all(10)),
               ]),
             ),
@@ -434,8 +294,8 @@ extension _Gruppen on _HomeState {
   /// langen Druck, aber dort, wo man ohnehin nach der Gruppe sieht. Den
   /// langen Druck findet ein Erstnutzer nicht.
   ///
-  /// Anheften und Stumm gelten nur auf diesem Geraet (MessengerCore
-  /// .setzeOrdnung). Die Frist reist mit jeder eigenen Nachricht mit, darum
+  /// Stumm gilt nur auf diesem Geraet, Anheften auf allen eigenen
+  /// (MessengerCore.setzeOrdnung). Die Frist reist mit jeder eigenen Nachricht mit, darum
   /// nur in einer Gruppe, in der man noch schreiben kann.
   List<Widget> _gruppenEinstellungen(Gruppe g) => [
         const SizedBox(height: 8),
@@ -548,13 +408,17 @@ extension _Gruppen on _HomeState {
   /// Bis 22.11.2026 trat ein einziger Fehlgriff im Gruppenblatt sofort aus
   /// (QA-Bericht vom 18.11.2026).
   Future<void> _verlasseGruppeNachRueckfrage(String gid) async {
+    final g = st.gruppeZu(gid);
+    if (g == null) return;
     final ja = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: p.surf,
+        scrollable: true,
         title: Text(t('groupLeaveAsk'),
             style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-        content: Text(t('groupLeaveBody'),
+        content: Text(verlassenText(g),
+            key: const ValueKey('gruppe-verlassen-text'),
             style: mono(size: 12.5, color: p.muted, height: 1.5)),
         actions: [
           TextButton(
@@ -574,68 +438,59 @@ extension _Gruppen on _HomeState {
     final g = st.gruppeZu(gid);
     if (g == null) return;
     final gewaehlt = <String>{};
-    final kandidaten = st.aktiveKontakte
+    final kandidaten = st.schreibbareKontakte
         .where((k) => !st.istNotizen(k.id) && !g.mitglieder.contains(k.id))
         .toList();
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) => AlertDialog(
-          backgroundColor: p.surf,
-          title: Text(t('groupAdd'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-          content: SizedBox(
-            width: 320,
-            child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (kandidaten.isEmpty)
-                  Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
-                for (final k in kandidaten)
-                  CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    value: gewaehlt.contains(k.id),
-                    onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
-                    title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
-                    subtitle: kurzIdUntertitel(k.id),
-                  ),
-              ]),
-            ),
+    await _zeigeEingabe(
+      titel: t('groupAdd'),
+      gefuellt: () => gewaehlt.isNotEmpty,
+      inhalt: (neu) => [
+        if (kandidaten.isEmpty)
+          Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
+        for (final k in kandidaten)
+          CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            value: gewaehlt.contains(k.id),
+            onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
+            title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
+            subtitle: kurzIdUntertitel(k.id),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-            TextButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                if (gewaehlt.isNotEmpty) await st.fuegeZuGruppeHinzu(gid, gewaehlt.toList());
-              },
-              child: Text(t('add')),
-            ),
-          ],
-        ),
-      ),
+      ],
+      tun: t('n_gruppen.hinzufuegen'),
+      beiTun: (ctx, _) async {
+        Navigator.pop(ctx);
+        if (gewaehlt.isNotEmpty) await st.fuegeZuGruppeHinzu(gid, gewaehlt.toList());
+      },
     );
   }
 
   Future<void> _benenneGruppeDialog(String gid) async {
-    final name = TextEditingController(text: st.gruppeZu(gid)?.name ?? '');
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: p.surf,
-        title: Text(t('groupRename'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-        content: TextField(controller: name, maxLength: Gruppe.maxName, enableIMEPersonalizedLearning: false,
-            style: mono(size: 13, color: p.ink)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              if (name.text.trim().isNotEmpty) await st.benenneGruppe(gid, name.text);
-            },
-            child: Text(t('actSave')),
-          ),
-        ],
-      ),
+    final alt = st.gruppeZu(gid)?.name ?? '';
+    final name = TextEditingController(text: alt);
+    // EIN LEERER NAME WIRD GESAGT. Bis 22.12.2026 schloss sich das Fenster,
+    // und die Gruppe hiess weiter wie vorher — ohne ein Wort.
+    var fehlt = false;
+    Future<void> fertig(BuildContext ctx, StateSetter neu) async {
+      if (name.text.trim().isEmpty) {
+        neu(() => fehlt = true);
+        return;
+      }
+      Navigator.pop(ctx);
+      await st.benenneGruppe(gid, name.text);
+    }
+
+    await _zeigeEingabe(
+      titel: t('groupRename'),
+      gefuellt: () => name.text.trim() != alt.trim(),
+      inhalt: (neu) => [
+        Builder(builder: (ctx) => _eingabeFeld(name, t('groupName'),
+            max: Gruppe.maxName, zuerst: true, zuletzt: true,
+            beiFertig: () => unawaited(fertig(ctx, neu)))),
+        if (fehlt) _eingabeFehler(t('n_gruppen.nameFehlt')),
+      ],
+      tun: t('actSave'),
+      beiTun: fertig,
     );
     _entsorgeNachDemSchliessen([name]);
   }
@@ -650,9 +505,13 @@ extension _Gruppen on _HomeState {
   /// antippen und zeigen, wer sie schon hat ([_zeigeZustellung]) — bisher
   /// ging das nur ueber das Menue am langen Druck, und das fand niemand.
   /// Im Einzelchat bleiben sie, wie sie sind: dort gibt es nur einen.
-  Widget tippbareHaken(String cid, Message m, Widget haken) {
+  ///
+  /// [ansage] ist der Stand in Worten: er gehoert zur Nachricht, der Knopf
+  /// dahinter ist ein eigener Halt.
+  Widget tippbareHaken(String cid, Message m, Widget haken, {required String ansage}) {
     if (st.gruppeZu(cid) == null) return haken;
-    return Semantics(
+    return Semantics(label: ansage, child: Semantics(
+      container: true,
       button: true,
       label: t('gruppen_verwaltung.hakenAnsage'),
       child: GestureDetector(
@@ -663,10 +522,10 @@ extension _Gruppen on _HomeState {
         // der Blase dafuer nicht werden.
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: haken,
+          child: ExcludeSemantics(child: haken),
         ),
       ),
-    );
+    ));
   }
 
   /// Wer in der Gruppe eine eigene Nachricht schon hat.
@@ -674,18 +533,31 @@ extension _Gruppen on _HomeState {
     final g = st.gruppeZu(gid);
     if (g == null) return;
     final haben = await st.zugestelltAn(gid, m.id);
+    // WER DAMALS DABEI WAR, nicht wer es heute ist (AppState.empfaengerVon).
+    final gingAn = await st.empfaengerVon(gid, m);
     if (!mounted) return;
+    final wartende = st.wartendeIn(gid);
+    // Nach zwei Wochen hat der Server sie weggeworfen: wer sie bis dahin nicht
+    // hat, bekommt sie nicht mehr von selbst ([Message.nichtAngekommen]).
+    final zuSpaet = m.nichtAngekommen(st.relayStand);
+    final fehlt = gingAn
+        .any((x) => g.mitglieder.contains(x) && !haben.contains(x));
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Padding(
+        // Bei 19 Empfaengern oder grosser Schrift ist es hoeher als der
+        // Bildschirm.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t('msgInfo'), style: mono(size: 14, weight: FontWeight.w600, color: p.ink)),
             const SizedBox(height: 4),
             Text(t('msgInfoSub'), style: mono(size: 10.5, color: p.dim, height: 1.5)),
             const SizedBox(height: 10),
-            for (final mitglied in g.mitglieder.where((x) => x != st.meineAdresse))
+            if (gingAn.isEmpty)
+              Text(t('n_gruppen.niemand'), style: mono(size: 12, color: p.muted, height: 1.5)),
+            for (final mitglied in gingAn)
               Padding(
                 key: ValueKey('zustellung-$mitglied'),
                 padding: const EdgeInsets.symmetric(vertical: 5),
@@ -696,11 +568,32 @@ extension _Gruppen on _HomeState {
                     Text(kontaktTitel(mitglied), maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: mono(size: 12.5, color: p.ink)),
                     ...kurzIdUnterName(mitglied, size: 10),
+                    if (zuSpaet && !haben.contains(mitglied))
+                      Text(t('relay.nichtDa'),
+                          style: mono(size: 10.5, color: p.muted, height: 1.4))
+                    else if (wartende.containsKey(mitglied) && !haben.contains(mitglied))
+                      Text(t('n_gruppen.wartet'),
+                          style: mono(size: 10.5, color: p.muted, height: 1.4)),
                   ])),
-                  Text(haben.contains(mitglied) ? '✓✓' : '✓',
+                  Text(haben.contains(mitglied) ? '✓✓' : zuSpaet ? '!' : '✓',
                       style: TextStyle(fontSize: 12, color: haben.contains(mitglied) ? p.accLight : p.dim)),
                 ]),
               ),
+            if (!zuSpaet && gingAn.any((x) => wartende.containsKey(x) && !haben.contains(x))) ...[
+              const SizedBox(height: 8),
+              Text(t('n_gruppen.wartetErklaerung'),
+                  key: const ValueKey('zustellung-wartet-erklaerung'),
+                  style: mono(size: 11, color: p.dim, height: 1.5)),
+            ],
+            // Nur an die, die sie nicht haben. Kein Anhang: der ginge neu an
+            // alle, auch an die, die ihn laengst haben.
+            if (zuSpaet && fehlt && m.kind != MessageKind.anhang && _kannSchreiben(gid)) ...[
+              const SizedBox(height: 10),
+              outlineBtn(t('relay.nochmal'), () {
+                Navigator.of(ctx).pop();
+                unawaited(st.nochmalSenden(gid, m));
+              }, padding: const EdgeInsets.all(10)),
+            ],
           ]),
         ),
       ),

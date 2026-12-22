@@ -50,6 +50,15 @@
 //     Fernloeschung.
 //   - Ein Fach, das seit dem letzten Entsperren dazukam, ist kein Nachweis
 //     ([weiseNach], [taugtAlsNachweis]).
+//
+// SEIT 22.12.2026: DIE ZWOELF WOERTER OEFFNEN AUCH HIER
+//   Ein vergessenes Passwort, ein verlorener Stick oder ein neuer Finger am
+//   Telefon war bis dahin das Ende der Nachrichten auf diesem Geraet — obwohl
+//   der Besitzer die Woerter hatte. In den Faechern liegt genau die Entropie,
+//   aus der die zwoelf Woerter bestehen (bip39.dart), und aus ihr folgt der
+//   Datenbankschluessel (key_derivation.dart). Wer die Woerter hat, hat also
+//   schon alles, was hinter den Faechern liegt; [oeffneMitEntropie] ist kein
+//   neuer Schluessel, nur der Weg, ihn hier vorzulegen.
 
 import 'dart:convert';
 import 'dart:io';
@@ -189,21 +198,36 @@ class VaultSecretStore implements SecretStore {
   /// eingerichtet wurde ([fuegeHinzu]).
   bool _mitFaktorGeoeffnet = false;
 
+  /// Ob der Tresor in dieser Epoche mit den zwoelf Woertern geoeffnet wurde
+  /// ([oeffneMitEntropie]). Beim Sperren vergessen.
+  bool get mitWoerternGeoeffnet => _mitWoerternGeoeffnet;
+  bool _mitWoerternGeoeffnet = false;
+
   /// Ob die Faecher schon eingelesen wurden.
   bool _geladen = false;
 
   /// Liest die Fachdatei, einmal je Sitzung.
+  ///
+  /// EINE UNLESBARE DATEI WIRFT JEDES MAL, nicht nur beim ersten. Bis
+  /// 22.12.2026 galt sie ab dem zweiten Lesen als "keine Datei": [read] ging
+  /// dann an die leere Basis, die App zeigte den ersten Start, und "Identitaet
+  /// anlegen" haette die Datenbank daneben geloescht.
   Future<KeyVault?> _roh() async {
     if (_geladen) return _faecher;
-    _geladen = true;
-    if (!ablage.existiert()) return _faecher = null;
+    if (!ablage.existiert()) {
+      _geladen = true;
+      return _faecher = null;
+    }
+    final KeyVault gelesen;
     try {
-      return _faecher = KeyVault.fromJsonString(await ablage.lies());
+      gelesen = KeyVault.fromJsonString(await ablage.lies());
     } on VaultFormatException {
       rethrow;
     } catch (e) {
       throw VaultFormatException('Fachdatei nicht lesbar (${e.runtimeType})');
     }
+    _geladen = true;
+    return _faecher = gelesen;
   }
 
   /// Die Faecher, so wie die Oberflaeche sie sehen soll.
@@ -256,7 +280,21 @@ class VaultSecretStore implements SecretStore {
   /// Puffers (real_messenger_core.dart liest, leitet ab, vergisst).
   @override
   Future<Uint8List?> read() async {
-    final v = await _roh();
+    final KeyVault? v;
+    try {
+      v = await _roh();
+    } on VaultFormatException {
+      // WAR UEBERHAUPT EINE SPERRE DA? Die Datei gibt es auch ohne Faktor, sie
+      // haelt dann nur den Empfangstakt. Beim ersten Faktor verlaesst die
+      // Entropie die Basis; liegt sie noch dort, gab es keinen, und die App
+      // oeffnet wie immer. Sonst waere jemand ausgesperrt, der nie eine Sperre
+      // eingerichtet hat. Die naechste Einstellung ersetzt die kaputte Datei.
+      final offen = await basis.read();
+      if (offen == null) rethrow;
+      _faecher = null;
+      _geladen = true;
+      return offen;
+    }
     if (v == null || v.isEmpty) return basis.read();
     final o = _offen;
     if (o == null) throw const LockedException();
@@ -321,12 +359,91 @@ class VaultSecretStore implements SecretStore {
   /// danach anzeigt, sollte [faecher] NEU lesen — erst jetzt sind sie
   /// geprueft.
   Future<Uint8List> entsperreMit(UnlockFactor faktor, {String? slotId}) async {
-    final (slot, oeffnung) = await _oeffneMit(faktor, slotId: slotId);
+    final (_, oeffnung) = await _oeffneMit(faktor, slotId: slotId);
     _vergiss();
     _offen = oeffnung.geheimnis;
     _mitFaktorGeoeffnet = true;
-    await _pflegeNachDemOeffnen(slot, oeffnung);
+    await _pflegeNachDemOeffnen(
+        erneuert: oeffnung.erneuert, warAktuell: oeffnung.warAktuell);
     return Uint8List.fromList(oeffnung.geheimnis);
+  }
+
+  /// Oeffnet den Tresor mit der Entropie SELBST, also mit den zwoelf
+  /// Woertern — der Ausweg, wenn kein Faktor mehr geht.
+  ///
+  /// ERST PRUEFEN, DANN OEFFNEN. Die Entropie muss zu dem gehoeren, was hier
+  /// liegt: entweder erkennt die Fachdatei sie wieder ([_erkennt]), oder die
+  /// vorhandene Datenbank geht damit auf ([oeffnetDatenbank]). Sonst
+  /// [UnlockFailedException], und es ist nichts veraendert — keine Datei,
+  /// kein Zustand.
+  ///
+  /// DIE FAECHER BLEIBEN STEHEN. Bis der Nutzer eine neue Sperre eingerichtet
+  /// hat, gilt die alte weiter; ein Abbruch hinterlaesst also nie ein
+  /// ungesperrtes Geraet. Der [FrischerNachweis] der Rueckgabe laesst ihn die
+  /// neue gleich anlegen, ohne noch einmal zu tippen: mehr als die Woerter
+  /// kann niemand vorweisen.
+  ///
+  /// EINE UNLESBARE FACHDATEI wird dabei durch eine leere ersetzt. Ihre
+  /// Faecher sind ohnehin verloren. Die Entropie liegt dann wie vor der
+  /// ersten Sperre im Schluesselspeicher, und die Oberflaeche laesst sofort
+  /// eine neue Sperre einrichten.
+  Future<FrischerNachweis> oeffneMitEntropie(Uint8List entropie,
+      {required Future<bool> Function(Uint8List) oeffnetDatenbank}) async {
+    if (entropie.length != 16) {
+      throw ArgumentError('Entropie muss 16 Bytes haben, hat ${entropie.length}');
+    }
+    KeyVault? v;
+    var unlesbar = false;
+    try {
+      v = await _roh();
+    } on VaultFormatException {
+      unlesbar = true;
+    }
+    if (!unlesbar && (v == null || v.isEmpty)) {
+      throw StateError('Es gibt keine Faecher zu oeffnen');
+    }
+    final passt = (v != null && await _erkennt(v, entropie)) ||
+        await oeffnetDatenbank(Uint8List.fromList(entropie));
+    if (!passt) throw const UnlockFailedException();
+
+    _vergiss();
+    if (unlesbar) {
+      // Erst die Entropie sichern, dann die kaputte Datei ersetzen.
+      await basis.write(Uint8List.fromList(entropie));
+      await _schreibeFertig(const KeyVault(slots: []));
+      _geladen = true;
+    } else {
+      _offen = Uint8List.fromList(entropie);
+      await _pflegeNachDemOeffnen(warAktuell: false);
+    }
+    _mitWoerternGeoeffnet = true;
+    return FrischerNachweis._(this, _epoche, jetzt());
+  }
+
+  /// Stellt einen [FrischerNachweis] fuer die Entropie selbst aus — wie
+  /// [weiseNach], nur mit den zwoelf Woertern statt mit einem Faktor.
+  Future<FrischerNachweis> weiseMitEntropieNach(Uint8List entropie) async {
+    final offen = _offen;
+    if (offen == null) throw const LockedException();
+    if (!gleichInKonstanterZeit(entropie, offen)) {
+      throw const UnlockFailedException();
+    }
+    return FrischerNachweis._(this, _epoche, jetzt());
+  }
+
+  /// Ob die Fachdatei zu [entropie] gehoert — an den zwei Stellen, die ohne
+  /// die Entropie nicht nachzurechnen sind: der Pruefsumme der Einstellungen
+  /// und der Kennung des Platzhalters.
+  ///
+  /// False heisst nur "von hier aus nicht zu erkennen": eine Datei von vor
+  /// dem 25.09.2026 hat beides nicht, und eine veraenderte Pruefsumme passt
+  /// auch nicht mehr. Dann entscheidet die Datenbank.
+  Future<bool> _erkennt(KeyVault v, Uint8List entropie) async {
+    if (await v.einstellungenEcht(entropie)) return true;
+    for (final s in v.slotsOf(UnlockFactorKind.passphrase)) {
+      if (await _istAttrappe(s, entropie)) return true;
+    }
+    return false;
   }
 
   /// Legt einen Faktor noch einmal vor, OHNE etwas zu veraendern, und stellt
@@ -361,6 +478,10 @@ class VaultSecretStore implements SecretStore {
   /// an ihr vorbeikommt), haette danach einen Ausweis, den er selbst
   /// ausgestellt hat. Nach dem naechsten Sperren und Entsperren zaehlt das
   /// Fach wie jedes andere.
+  ///
+  /// NACH DEN ZWOELF WOERTERN zaehlt auch ein neues Fach sofort: wer sie
+  /// vorgelegt hat, hat mehr vorgelegt als jeden Faktor, und das neue Fach
+  /// ist oft das einzige, das er ueberhaupt noch oeffnen kann.
   ///
   /// AUSNAHME: die Sperre entstand erst in dieser Sitzung (der Tresor wurde
   /// nicht mit einem Faktor geoeffnet, sondern durch den ersten Faktor).
@@ -451,20 +572,20 @@ class VaultSecretStore implements SecretStore {
   /// Scheitert das Schreiben, bleibt das Entsperren trotzdem gelungen; die
   /// Pflege laeuft beim naechsten Mal erneut. Im Speicher gilt der gepflegte
   /// Stand sofort — auch die zurueckgesetzten Einstellungen.
-  Future<void> _pflegeNachDemOeffnen(KeySlot slot, FachOeffnung o) async {
+  Future<void> _pflegeNachDemOeffnen(
+      {KeySlot? erneuert, required bool warAktuell}) async {
     final roh = await _roh();
     final e = _offen;
     if (roh == null || e == null) return;
 
     var v = roh;
-    final erneuert = o.erneuert;
-    if (erneuert != null && v.slotById(slot.id) != null) {
+    if (erneuert != null && v.slotById(erneuert.id) != null) {
       v = v.mitErsetztemSlot(erneuert);
     }
 
     final bool zuruecksetzen;
     if (v.einstellungsMac == null) {
-      zuruecksetzen = o.warAktuell || roh.version >= 2;
+      zuruecksetzen = warAktuell || roh.version >= 2;
     } else {
       zuruecksetzen = !await v.einstellungenEcht(e);
     }
@@ -549,6 +670,7 @@ class VaultSecretStore implements SecretStore {
     _epoche++;
     _neueFaecher.clear();
     _mitFaktorGeoeffnet = false;
+    _mitWoerternGeoeffnet = false;
   }
 
   static void _ueberschreibe(Uint8List b) => b.fillRange(0, b.length, 0);
@@ -595,7 +717,10 @@ class VaultSecretStore implements SecretStore {
         _ueberschreibe(entropie);
         if (faktor is KeystoreFactor) {
           try {
-            await faktor.entferne(slot.id);
+            // Gibt es schon ein Fach dieser Art, haengt es am selben Schluessel
+            // im gesicherten Bereich — der bleibt dann stehen.
+            await faktor.entferne(slot.id,
+                nurEintrag: vorher.slotsOf(faktor.kind).isNotEmpty);
           } catch (_) {
             // Ein uebrig gebliebener Fachschluessel oeffnet ohne Fach nichts.
           }
@@ -637,8 +762,14 @@ class VaultSecretStore implements SecretStore {
   ///     anderes das entsperrte Telefon in der Hand haelt.
   ///
   /// Der Platzhalter zaehlt dabei nicht als Faktor.
+  ///
+  /// [ersetzt]: es gibt schon ein neues Fach DERSELBEN Art. Der Schluessel im
+  /// gesicherten Bereich bleibt dann stehen, denn das neue Fach haengt an
+  /// demselben (siehe [KeystoreFactor.entferne]).
   Future<void> entferne(String slotId,
-      {UnlockFactor? faktor, FrischerNachweis? nachweis}) async {
+      {UnlockFactor? faktor,
+      FrischerNachweis? nachweis,
+      bool ersetzt = false}) async {
     final v = await _roh();
     if (v == null || v.isEmpty) throw StateError('Es gibt keine Faecher');
     final slot = v.slotById(slotId);
@@ -676,7 +807,9 @@ class VaultSecretStore implements SecretStore {
           entropie);
     }
 
-    if (faktor is KeystoreFactor) await faktor.entferne(slotId);
+    if (faktor is KeystoreFactor) {
+      await faktor.entferne(slotId, nurEintrag: ersetzt);
+    }
   }
 
   /// Loest einen [FrischerNachweis] ein — fuer Aenderungen ausserhalb des

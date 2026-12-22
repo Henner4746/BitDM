@@ -2,10 +2,18 @@ package com.bitdm.bitdm
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import io.flutter.plugin.common.MethodCall
@@ -60,7 +68,24 @@ import java.io.File
  * Zwischenspeicher zu schaufeln. Bei den fertigen Paketen scheitert derselbe
  * Fall genauso, nur unsichtbar.
  */
-class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandler {
+class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
+
+    /**
+     * Wer gerade Dialoge zeigen kann, oder null, wenn kein Bildschirm da ist.
+     *
+     * DER KANAL LEBT LAENGER ALS DIE ACTIVITY (siehe BitdmMaschine.kt): ein
+     * laufender Versand soll das Wegwischen ueberstehen. Geht die Activity,
+     * waehrend ein Auswahldialog offen ist, kommt dessen Antwort nie mehr —
+     * dann gilt er als abgebrochen, sonst wartete Dart fuer immer.
+     */
+    var traeger: Activity? = null
+        set(neu) {
+            if (neu !== field) brichDialogeAb()
+            field = neu
+        }
+
+    /** Fuer alles ausser den Dialogen reicht der Anwendungs-Context. */
+    private val activity: Context get() = traeger ?: app
 
     companion object {
         const val KANAL = "bitdm/dateien"
@@ -69,6 +94,19 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
 
         /** Der Name im Manifest, mit ${applicationId} davor. */
         private const val PROVIDER = ".dateien"
+
+        /** Wo eine gespeicherte Datei sofort dort liegt, wo sie hingehoert:
+         *  Speicher des Geraets, SD-Karte, USB-Stick, Downloads. Alles andere
+         *  (Drive, Nextcloud ...) laedt erst nach dem Schliessen hoch. */
+        private val OERTLICH = setOf(
+            "com.android.externalstorage.documents",
+            "com.android.providers.downloads.documents",
+            "com.android.providers.media.documents",
+        )
+
+        /** Groesseres wird bei einem fremden Anbieter nicht nachgelesen: das
+         *  hiesse womoeglich, es gleich wieder herunterzuladen. */
+        private const val NACHLESEN_FERN = 32L * 1024 * 1024
     }
 
     /** Offene Deskriptoren, nach Griff. Siehe oben: NICHT detachFd(). */
@@ -85,6 +123,18 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
             Thread(r, "bitdm-datei").apply { isDaemon = true }
         }
     private val hauptfaden = android.os.Handler(android.os.Looper.getMainLooper())
+
+    init {
+        // WAS EIN ABSTURZ ODER HARTES BEENDEN HINTERLASSEN HAT: lesbare
+        // Kopien gewaehlter Dateien. [raeumeAuf] lief dann nicht, und bis
+        // 2.2.0 blieben sie liegen, bis die App einmal ordentlich zuging
+        // (Nachttest vom 22.12.2026).
+        //
+        // AUF DEM KOPIERFADEN: der hat genau einen Platz, also ist das Raeumen
+        // fertig, bevor die erste neue Kopie entsteht.
+        val ordner = activity.cacheDir
+        kopierfaden.execute { Anhangkopien.raeume(ordner) }
+    }
 
     private var wartend: MethodChannel.Result? = null
     private var laufendeNummer = 0
@@ -111,6 +161,9 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
             }
             "oeffne" -> ergebnis.success(
                 oeffne(aufruf.argument<String>("pfad"), aufruf.argument<String>("name")))
+            "teile" -> ergebnis.success(
+                teile(aufruf.argument<String>("pfad"), aufruf.argument<String>("name")))
+            "ohneDatenlimit" -> ergebnis.success(ohneDatenlimit())
             "speichern" -> speichern(
                 aufruf.argument<String>("pfad"), aufruf.argument<String>("name"), ergebnis)
             else -> ergebnis.notImplemented()
@@ -147,7 +200,8 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
             addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         try {
-            activity.startActivityForResult(absicht, ANFRAGE_WAEHLEN)
+            val a = traeger ?: throw ActivityNotFoundException("kein Bildschirm")
+            a.startActivityForResult(absicht, ANFRAGE_WAEHLEN)
         } catch (e: ActivityNotFoundException) {
             wartend = null
             wartendMehrere = false
@@ -155,52 +209,177 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
         }
     }
 
-    private var speichernWartend: Pair<MethodChannel.Result, String>? = null
+    /** Das offene "Speichern unter": wem geantwortet wird, was gespeichert
+     *  wird, und der vorgeschlagene Name. */
+    private class Speicherwunsch(
+        val ergebnis: MethodChannel.Result, val quelle: String, val name: String)
+
+    private var speichernWartend: Speicherwunsch? = null
 
     /**
      * "Speichern unter" des Systems. Die Quelle ist eine Datei im privaten
-     * Bereich von BitDM (die fertige, verschluesselte Sicherung); kopiert wird
+     * Bereich von BitDM (die fertige, verschluesselte Sicherung, ein
+     * exportierter Chat, die Einladung als Bild); kopiert wird
      * erst, wenn der Nutzer einen Ort gewaehlt hat — auf dem Kopierfaden, nicht
      * auf dem Hauptfaden.
+     *
+     * Antwort: der Name, unter dem die Datei jetzt wirklich da ist. Null, wenn
+     * abgebrochen wurde. Liess sie sich nicht nachlesen ([schreibeGeprueft]),
+     * eine Map mit "name" und "ungeprueft".
      */
     private fun speichern(pfad: String?, name: String?, ergebnis: MethodChannel.Result) {
         if (pfad == null || speichernWartend != null) {
             ergebnis.error("laeuft", "Es ist schon ein Speichern offen", null)
             return
         }
-        speichernWartend = Pair(ergebnis, pfad)
+        speichernWartend = Speicherwunsch(ergebnis, pfad, name ?: "")
         val absicht = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/octet-stream"
+            // DIE ART, DIE ZUR ENDUNG GEHOERT, und nicht [mimeTyp]: passt sie
+            // nicht zusammen, haengt Android eine zweite Endung an
+            // ("chat.html.txt"). Eine Sicherung (.bitdm) hat keine.
+            type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(
+                (name ?: "").substringAfterLast('.', "").lowercase())
+                ?: "application/octet-stream"
             putExtra(Intent.EXTRA_TITLE, name ?: "bitdm-sicherung.bin")
         }
         try {
-            activity.startActivityForResult(absicht, ANFRAGE_SPEICHERN)
+            val a = traeger ?: throw ActivityNotFoundException("kein Bildschirm")
+            a.startActivityForResult(absicht, ANFRAGE_SPEICHERN)
         } catch (e: ActivityNotFoundException) {
             speichernWartend = null
             ergebnis.error("keineAuswahl", "Kein Dateiwaehler auf diesem Geraet", null)
         }
     }
 
+    private fun brichDialogeAb() {
+        wartend?.let {
+            wartend = null
+            wartendMehrere = false
+            it.success(null)
+        }
+        speichernWartend?.let {
+            speichernWartend = null
+            it.ergebnis.success(null)
+        }
+    }
+
     /** Wird aus MainActivity.onActivityResult gerufen, fuer ANFRAGE_SPEICHERN. */
     fun gespeichert(ergebnisCode: Int, daten: Intent?) {
-        val (warte, quelle) = speichernWartend ?: return
+        val wunsch = speichernWartend ?: return
+        val warte = wunsch.ergebnis
         speichernWartend = null
         val uri = if (ergebnisCode == Activity.RESULT_OK) daten?.data else null
         if (uri == null) {
-            warte.success(false)
+            warte.success(null)
             return
         }
         kopierfaden.execute {
             try {
-                activity.contentResolver.openOutputStream(uri)?.use { aus ->
-                    File(quelle).inputStream().use { it.copyTo(aus) }
-                } ?: throw java.io.IOException("Ziel laesst sich nicht oeffnen")
-                hauptfaden.post { warte.success(true) }
+                val geprueft = schreibeGeprueft(File(wunsch.quelle), uri)
+                // DER GEWAEHLTE NAME, nicht der vorgeschlagene: im Dialog laesst
+                // er sich aendern, und bei einem vergebenen haengt Android "(1)"
+                // an. Wer die Datei spaeter sucht, braucht den richtigen.
+                val name = anzeigename(uri) ?: wunsch.name
+                hauptfaden.post {
+                    warte.success(
+                        if (geprueft) name else mapOf("name" to name, "ungeprueft" to true))
+                }
             } catch (e: Exception) {
+                // Das Ziel hat der Dialog schon angelegt. Leer oder halb
+                // geschrieben sieht es aus wie eine gespeicherte Datei.
+                try {
+                    DocumentsContract.deleteDocument(activity.contentResolver, uri)
+                } catch (_: Exception) {
+                }
                 hauptfaden.post { warte.error("speichern", e.message, null) }
             }
         }
+    }
+
+    /**
+     * Schreibt [quelle] nach [uri]. Rueckgabe: true, wenn die Datei dort
+     * nachweislich GANZ angekommen ist. Eine Ausnahme, wenn nicht.
+     *
+     * WARUM NICHT EINFACH openOutputStream: bei vollem Speicher nimmt Android
+     * die Bytes erst einmal an und merkt beim Wegschreiben, dass der Platz
+     * fehlt. Den Fehler dabei verschluckt das Schliessen des Stroms. Bis
+     * 22.12.2026 meldete BitDM deshalb "Gespeichert", und die Sicherung war
+     * abgeschnitten — also wertlos, was erst beim Einspielen auffiel.
+     *
+     * Darum zweierlei: fsync, das den Fehler wirklich nennt, und danach alles
+     * noch einmal lesen und mit der Quelle vergleichen. Das Lesen faengt auch
+     * Anbieter, die fsync nicht kennen.
+     *
+     * FALSE HEISST: angenommen, aber nicht nachzulesen. Ein Anbieter in der
+     * Cloud uebernimmt die Datei erst nach dem Schliessen, manche erst nach
+     * dem Hochladen; bis dahin liest man dort noch die leere. Das ist kein
+     * Beweis, dass etwas fehlt — die Datei deshalb zu loeschen, naehme eine
+     * gute Sicherung weg. Die Oberflaeche sagt, dass nachzusehen ist.
+     */
+    private fun schreibeGeprueft(quelle: File, uri: Uri): Boolean {
+        val pfd = zumSchreiben(uri)
+        try {
+            // VORHER FRAGEN: auf einem vollen Laufwerk kam einmal von neun Malen
+            // alles heil zurueck, weil das Nachlesen unten noch aus dem
+            // Zwischenspeicher bedient wurde. Ein Rohr hat keine Bloecke.
+            val platz = try { Os.fstatvfs(pfd.fileDescriptor) } catch (_: ErrnoException) { null }
+            if (platz != null && platz.f_blocks > 0 &&
+                platz.f_bavail * platz.f_frsize < quelle.length()) {
+                throw java.io.IOException("kein Platz")
+            }
+            val aus = java.io.FileOutputStream(pfd.fileDescriptor)
+            val n = quelle.inputStream().use { it.copyTo(aus, 1 shl 18) }
+            try {
+                // Lag dort schon eine laengere Datei, bliebe ihr Ende stehen
+                // (nicht jeder Anbieter leert beim Oeffnen).
+                Os.ftruncate(pfd.fileDescriptor, n)
+            } catch (_: ErrnoException) {
+                // Ein Rohr hat keine Laenge.
+            }
+            try {
+                Os.fsync(pfd.fileDescriptor)
+            } catch (e: ErrnoException) {
+                // EINVAL, ENOSYS: hier gibt es kein fsync. Alles andere (voll,
+                // Fehler beim Schreiben) heisst: nicht gespeichert.
+                if (e.errno != OsConstants.EINVAL && e.errno != OsConstants.ENOSYS) {
+                    throw java.io.IOException(e)
+                }
+            }
+            pfd.close()
+        } catch (e: Exception) {
+            try { pfd.closeWithError(e.message ?: "") } catch (_: Exception) {}
+            throw e
+        }
+
+        val oertlich = uri.authority in OERTLICH
+        if (!oertlich && quelle.length() > NACHLESEN_FERN) return false
+        return Dateivergleich.probe(oertlich) {
+            app.contentResolver.openInputStream(uri)?.use { ziel ->
+                quelle.inputStream().use { Dateivergleich.gleich(it, ziel) }
+            } ?: false
+        }
+    }
+
+    /** "wt" leert eine vorhandene Datei vorher. Nicht jeder Anbieter kennt es. */
+    private fun zumSchreiben(uri: Uri): ParcelFileDescriptor {
+        for (art in listOf("wt", "w")) {
+            try {
+                app.contentResolver.openFileDescriptor(uri, art)?.let { return it }
+            } catch (e: Exception) {
+                if (art == "w") throw e
+            }
+        }
+        throw java.io.IOException("Ziel laesst sich nicht oeffnen")
+    }
+
+    private fun anzeigename(uri: Uri): String? = try {
+        app.contentResolver.query(
+            uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getString(0).takeIf { it.isNotBlank() } else null
+        }
+    } catch (_: Exception) {
+        null
     }
 
     /** Wird aus MainActivity.onActivityResult gerufen. */
@@ -340,7 +519,7 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
         // `warte` DARF NUR VOM HAUPT-THREAD gerufen werden — das ist eine
         // Auflage von Flutter, keine Empfehlung. Deshalb Executor fuer die
         // Arbeit, Handler fuer die Antwort, genau wie in KryptoKanal.kt.
-        val ziel = File(activity.cacheDir, "anhang-$zettel.bin")
+        val ziel = Anhangkopien.datei(activity.cacheDir, zettel)
         val fd = pfd.fileDescriptor
         kopierfaden.execute {
             var fehler: String? = null
@@ -508,7 +687,7 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
             )
         }
 
-        val ziel = File(activity.cacheDir, "anhang-$zettel.bin")
+        val ziel = Anhangkopien.datei(activity.cacheDir, zettel)
         try {
             java.io.FileInputStream(pfd.fileDescriptor).use { ein ->
                 java.io.FileOutputStream(ziel).use { aus -> ein.copyTo(aus, 1 shl 20) }
@@ -573,7 +752,8 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
             // App es wird, und braucht deshalb auch keinen <queries>-Eintrag
             // im Manifest. Das passt zu der Entscheidung, QUERY_ALL_PACKAGES
             // zu vermeiden.
-            activity.startActivity(Intent.createChooser(absicht, name))
+            val a = traeger ?: return false
+            a.startActivity(Intent.createChooser(absicht, name))
             true
         } catch (e: ActivityNotFoundException) {
             false
@@ -583,6 +763,51 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
             // Fehler im Programm, kein Grund abzustuerzen.
             false
         }
+    }
+
+    /**
+     * Reicht eine entschluesselte Kopie ueber das Teilen-Menue weiter. Derselbe
+     * FileProvider wie beim Oeffnen: Leserecht auf genau diese eine Datei.
+     */
+    private fun teile(pfad: String?, name: String?): Boolean {
+        val datei = pfad?.let { File(it) } ?: return false
+        if (!datei.exists()) return false
+        return try {
+            val uri = FileProvider.getUriForFile(
+                activity, activity.packageName + PROVIDER, datei)
+            val absicht = Intent(Intent.ACTION_SEND).apply {
+                type = mimeTyp(name ?: datei.name)
+                putExtra(Intent.EXTRA_STREAM, uri)
+                // clipData, damit das Leserecht auch durch den Auswahldialog
+                // hindurch bei der gewaehlten App ankommt.
+                clipData = android.content.ClipData.newRawUri(null, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            // BitDM selbst nicht anbieten, wie beim Teilen von Text
+            // (MainActivity): in BitDM geht das mit "Weiterleiten".
+            activity.startActivity(Intent.createChooser(absicht, null).apply {
+                putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(
+                    ComponentName(activity, TeilenEmpfang::class.java)))
+            })
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        } catch (e: IllegalArgumentException) {
+            false // wie in oeffne()
+        }
+    }
+
+    /**
+     * Ob das aktive Netz nichts kostet (WLAN oder Kabel ohne Datenlimit). Fuer
+     * "Fotos von selbst holen: nur im WLAN". Ein VPN erbt die Eigenschaft von
+     * dem Netz darunter. Im Zweifel nein.
+     */
+    private fun ohneDatenlimit(): Boolean = try {
+        val netze = activity.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        netze.getNetworkCapabilities(netze.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ?: false
+    } catch (_: SecurityException) {
+        false
     }
 
     private fun mimeTyp(name: String): String {
@@ -623,11 +848,7 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
 
         // AUCH WAS EIN ABSTURZ HINTERLASSEN HAT. Wer nur die eigene Liste
         // aufraeumt, laesst nach jedem harten Beenden eine Leiche liegen.
-        try {
-            activity.cacheDir.listFiles { f -> f.name.startsWith("anhang-") }
-                ?.forEach { it.delete() }
-        } catch (_: Exception) {
-        }
+        Anhangkopien.raeume(activity.cacheDir)
     }
 }
 

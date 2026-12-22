@@ -30,6 +30,9 @@ class FakeGeraet {
   final List<String> aufrufe = [];
   final List<String?> arten = [];
 
+  /// Was beim letzten Aufruf mitkam.
+  Map<String, Object?> letzte = const {};
+
   bool verfuegbar = true;
   String? grund;
   String? fehlerCode;
@@ -39,6 +42,7 @@ class FakeGeraet {
     aufrufe.add(aufruf.method);
     final args = (aufruf.arguments as Map).cast<String, Object?>();
     arten.add(args['art'] as String?);
+    letzte = args;
 
     if (aufruf.method == 'verfuegbar') {
       return <String, Object?>{'ok': verfuegbar, 'grund': grund, 'code': 0};
@@ -134,6 +138,42 @@ void main() {
       expect(stand.grund, 'Es ist kein Fingerabdruck hinterlegt.',
           reason: 'ohne diesen Text steht der Nutzer vor einer Zeile, die '
               'nichts tut, und erfaehrt nie warum');
+    });
+
+    test('was der Kanal technisch meint, kommt als Textschluessel an', () async {
+      geraet
+        ..fehlerCode = 'RECHNEN'
+        ..fehlerText = 'IllegalBlockSizeException';
+      await expectLater(
+          fach.schreibe('x', 'y'),
+          throwsA(isA<AnmeldungFehlgeschlagen>()
+              .having((e) => e.grund, 'grund', 'n_sperre.geraet.fehler')));
+      // Was Android zur Anmeldung sagt, ist schon in der Sprache des Geraets.
+      geraet
+        ..fehlerCode = 'ANMELDUNG'
+        ..fehlerText = 'Too many attempts.';
+      await expectLater(
+          fach.schreibe('x', 'y'),
+          throwsA(isA<AnmeldungFehlgeschlagen>()
+              .having((e) => e.grund, 'grund', 'Too many attempts.')));
+    });
+
+    test('der Anmeldedialog bekommt seine Aufschrift aus der App', () async {
+      GeraeteFach.aufschrift = (
+        titel: 'Unlock BitDM',
+        biometrie: 'Fingerprint or face',
+        geraetesperre: 'Screen lock of this device',
+        abbrechen: 'Cancel',
+      );
+      addTearDown(() => GeraeteFach.aufschrift = null);
+      await fach.schreibe('x', 'y');
+      expect(geraet.letzte['titel'], 'Unlock BitDM');
+      expect(geraet.letzte['untertitel'], 'Fingerprint or face');
+      expect(geraet.letzte['abbrechen'], 'Cancel');
+      await GeraeteFach(GeraeteArt.geraetesperre,
+              verzeichnis: verzeichnis.path, kanal: kanal)
+          .schreibe('x', 'y');
+      expect(geraet.letzte['untertitel'], 'Screen lock of this device');
     });
 
     test('ein Abbruch ist ein Abbruch, keine Panne', () async {

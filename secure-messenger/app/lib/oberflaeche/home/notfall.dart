@@ -6,8 +6,35 @@
 // und zugriff.dart und sucht in den uebrigen Teilen nach frischBestaetigt.
 part of '../home.dart';
 
+/// Wann der Balken der Fernloeschung neu gezeichnet wird: kurz NACH der vollen
+/// Minute, in der letzten Minute jede Sekunde. Er rundet auf — einen Augenblick
+/// davor geweckt, stand fast eine Minute lang eine zu viel da.
+@visibleForTesting
+Duration naechsteFernAnzeige(Duration rest) => rest.inMilliseconds <= 61000
+    ? const Duration(seconds: 1)
+    : Duration(milliseconds: rest.inMilliseconds % 60000 + 20);
+
 extension _Notfall on _HomeState {
-  /// Der rote Balken ueber der Chatliste, solange eine Fernloeschung laeuft.
+  /// Stellt den Balken einer laufenden Fernloeschung ueber [kind] — auf JEDEM
+  /// Bildschirm, an dieser einen Stelle.
+  ///
+  /// Bis 22.12.2026 stand er nur ueber der Chatliste. Wer gerade schrieb oder
+  /// auf "Meine ID" war, sah zehn Minuten lang nichts, und dann war alles weg.
+  /// Nicht auf dem Sperrbildschirm: dort liest ihn, wer das Geraet gefunden
+  /// hat, und abbrechen kann ohnehin nur, wer entsperrt.
+  ///
+  /// IMMER DIESELBE SPALTE, auch ohne Balken: sonst baute sein Erscheinen den
+  /// Inhalt darunter neu, und Bildlauf und Eingabefeld fingen von vorn an.
+  Widget mitFernBanner(Widget kind) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (st.fernloeschung.faellig != null && st.hatIdentitaet && !st.gesperrt)
+            fernBanner(),
+          Expanded(child: kind),
+        ],
+      );
+
+  /// Der rote Balken selbst.
   ///
   /// Die Zeit ist die ECHTE: bis zur Faelligkeit oder, wenn sie schon vorbei
   /// war, bis zum Ende der Nachfrist ([AppState.fernFrist]). In der letzten
@@ -17,13 +44,21 @@ extension _Notfall on _HomeState {
     // Aufgerundet: "noch 0 s", solange es noch nicht passiert ist, waere
     // falsch. Die Nachfrist (genau 60 s) steht damit sofort in Sekunden da.
     final sek = (f.difference(DateTime.now().toUtc()).inMilliseconds / 1000).ceil();
-    final text = sek <= 60
-        ? t('wipeBannerSec').replaceFirst('{s}', '${sek < 0 ? 0 : sek}')
-        : t('wipeBanner').replaceFirst('{m}', '${(sek / 60).ceil()}');
-    return Container(
+    // KLEIN, WENN DIE TASTATUR OFFEN IST: mit grosser Schrift bliebe vom Chat
+    // sonst nur der Balken uebrig, und schreiben ginge nicht mehr.
+    final bild = MediaQuery.of(context);
+    final knapp = bild.viewInsets.bottom > 0 || bild.size.height < 460;
+    final text = (sek <= 60
+            ? t(knapp ? 'n_notfall.fernKurzSek' : 'wipeBannerSec')
+            : t(knapp ? 'n_notfall.fernKurz' : 'wipeBanner'))
+        .replaceFirst('{s}', '${sek < 0 ? 0 : sek}')
+        .replaceFirst('{m}', '${(sek / 60).ceil()}');
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: knapp ? 1.2 : 2,
+      child: Container(
       key: const ValueKey('fern-banner'),
-      margin: const EdgeInsets.fromLTRB(17, 8, 17, 0),
-      padding: const EdgeInsets.all(11),
+      margin: EdgeInsets.fromLTRB(17, knapp ? 2 : 8, 17, 0),
+      padding: EdgeInsets.all(knapp ? 4 : 11),
       decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
       child: Row(children: [
         Expanded(child: Text(text,
@@ -32,11 +67,18 @@ extension _Notfall on _HomeState {
         outlineBtn(t('cancel'), () async {
           // NUR MIT FRISCHER ANMELDUNG. Sonst haelt jeder, der das entsperrte
           // Telefon gerade hat, die Loeschung auf, die wegen ihm laeuft.
-          if (!await frischBestaetigt(frage: t('wipeCancelAsk'))) return;
+          if (!await frischBestaetigt(
+              frage: t('wipeCancelAsk'),
+              // "Abbrechen" hiesse hier zweierlei: die Loeschung oder die Frage.
+              ja: t('n_notfall.fernStoppen'),
+              nein: t('n_notfall.fernWeiter'))) {
+            return;
+          }
           await st.brichFernloeschungAb();
           _hinweis(t('wipeCancelled'));
-        }, padding: const EdgeInsets.all(8)),
+        }, padding: EdgeInsets.all(knapp ? 5 : 8)),
       ]),
+      ),
     );
   }
 
@@ -49,10 +91,7 @@ extension _Notfall on _HomeState {
     }
     if (_fernAnzeigeTakt != null) return;
     final rest = f.difference(DateTime.now().toUtc());
-    final abstand = rest.inSeconds <= 61
-        ? const Duration(seconds: 1)
-        : Duration(seconds: rest.inSeconds % 60 == 0 ? 60 : rest.inSeconds % 60);
-    _fernAnzeigeTakt = Timer(abstand, () {
+    _fernAnzeigeTakt = Timer(naechsteFernAnzeige(rest), () {
       _fernAnzeigeTakt = null;
       if (!mounted) return;
       setState(() {});
@@ -70,32 +109,47 @@ extension _Notfall on _HomeState {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, neu) => AlertDialog(
+          key: const ValueKey('fern-einrichten'),
           title: Text(t('wipeTitle')),
           content: SizedBox(
             width: 320,
-            child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t('wipeExplain'), style: mono(size: 11, color: p.dim, height: 1.5)),
-                const SizedBox(height: 8),
+                _hinweisKasten(t('n_notfall.fernGrenze')),
+                const SizedBox(height: 10),
                 SwitchListTile(
                   dense: true, contentPadding: EdgeInsets.zero,
-                  value: an, onChanged: (v) => neu(() => an = v),
+                  value: an, onChanged: (v) => neu(() { an = v; fehler = null; }),
                   title: Text(t('wipeEnable'), style: mono(size: 12.5, color: p.ink)),
                 ),
                 Text(t('wipeThreshold'), style: mono(size: 11, color: p.muted)),
                 const SizedBox(height: 4),
-                segmented(['2', '3', '4'], ['2', '3', '4'], '$k', (v) => neu(() => k = int.parse(v))),
+                segmented(['2', '3', '4'], ['2', '3', '4'], '$k', (v) => neu(() { k = int.parse(v); fehler = null; })),
                 const SizedBox(height: 6),
+                if (kandidaten.isEmpty)
+                  Text(t('trustNoContacts'), style: mono(size: 12, color: p.muted)),
                 for (final kontakt in kandidaten)
                   CheckboxListTile(
                     dense: true, contentPadding: EdgeInsets.zero,
                     value: gewaehlt.contains(kontakt.id),
-                    onChanged: (v) => neu(() => v == true ? gewaehlt.add(kontakt.id) : gewaehlt.remove(kontakt.id)),
-                    title: Text(shortId(adresseFormatiert(kontakt.id)), style: mono(size: 12, color: p.ink)),
+                    onChanged: (v) => neu(() {
+                      v == true ? gewaehlt.add(kontakt.id) : gewaehlt.remove(kontakt.id);
+                      fehler = null;
+                    }),
+                    title: Text(kontaktTitel(kontakt.id), style: mono(size: 12, color: p.ink)),
+                    subtitle: kurzIdUntertitel(kontakt.id),
                   ),
-                if (fehler != null) Text(fehler!, style: mono(size: 11.5, color: p.tintInk)),
-              ]),
-            ),
+                const SizedBox(height: 10),
+                Text(t('wipeExplain'), style: mono(size: 11, color: p.dim, height: 1.5)),
+              ]))),
+              // UNTER DER LISTE UND NICHT IN IHR: dort stand die Meldung am
+              // Ende des Rollbereichs, und "Speichern" tat scheinbar nichts.
+              if (fehler != null) ...[
+                const SizedBox(height: 10),
+                _hinweisKasten(fehler!),
+              ],
+            ]),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
@@ -123,11 +177,18 @@ extension _Notfall on _HomeState {
         k != vorher.schwelle ||
         gewaehlt.length != vorher.vertraute.length ||
         !gewaehlt.containsAll(vorher.vertraute);
-    if (vorher.an && geaendert && !await frischBestaetigt(frage: t('wipeChangeAsk'))) {
+    // NICHTS GEAENDERT HEISST NICHTS SPEICHERN: sonst vergaesse "Sichern" ohne
+    // jede Anmeldung die Anfragen, die schon da sind.
+    if (vorher.an && !geaendert) return;
+    if (vorher.an && !await frischBestaetigt(frage: t('wipeChangeAsk'))) {
       return;
     }
+    // Ein laufender Countdown gehoert zur alten Einstellung und endet hier —
+    // siehe AppState.setzeFernloeschung. Das sagen, wie beim Abbrechen.
+    final lief = st.fernloeschung.faellig != null;
     await st.setzeFernloeschung(st.fernloeschung.copyWith(
         an: an, schwelle: k, vertraute: gewaehlt.toList(), anfragen: const {}));
+    if (lief && st.fernloeschung.faellig == null) _hinweis(t('wipeCancelled'));
   }
 
   /// Wie die Fernloeschung funktioniert — derselbe Text wie im Dialog zum
@@ -138,7 +199,11 @@ extension _Notfall on _HomeState {
           key: const ValueKey('fern-erklaerung'),
           title: Text(t('wipeTitle')),
           content: SingleChildScrollView(
-              child: Text(t('wipeExplain'), style: mono(size: 12, color: p.muted, height: 1.5))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _hinweisKasten(t('n_notfall.fernGrenze')),
+            const SizedBox(height: 10),
+            Text(t('wipeExplain'), style: mono(size: 12, color: p.muted, height: 1.5)),
+          ])),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('close'))),
           ],
@@ -154,61 +219,66 @@ extension _Notfall on _HomeState {
   Future<void> _richteCodewortEin() async {
     final eins = TextEditingController();
     final zwei = TextEditingController();
+    final fokusZwei = FocusNode();
     String? fehler;
-    final wort = await showDialog<String>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) => AlertDialog(
-          key: const ValueKey('codewort-dialog'),
-          backgroundColor: p.surf,
-          title: Text(t('wipeCodeTitle'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+    String? wort;
+        void speichere(BuildContext ctx, StateSetter neu) {
+          // Verglichen wird in derselben Form, in der spaeter geprueft
+          // wird — "Rote Katze" und "rote  katze" sind dasselbe Wort.
+          if (FernCodewort.normalisiere(eins.text) != FernCodewort.normalisiere(zwei.text)) {
+            neu(() => fehler = t('pwMismatch'));
+            return;
+          }
+          if (!FernCodewort.taugt(eins.text)) {
+            neu(() => fehler = t('wipeCodeShort'));
+            return;
+          }
+          wort = eins.text;
+          Navigator.pop(ctx);
+        }
+
+    // DIESELBE HUELLE WIE UEBERALL (eingabe_dialog.dart): mit grosser Schrift
+    // und Tastatur waren die Felder sonst nicht zu sehen (Nachttest r10).
+    await _zeigeEingabe(
+      titel: t('wipeCodeTitle'),
+      gefuellt: () => eins.text.isNotEmpty || zwei.text.isNotEmpty,
+      tun: t('actSave'),
+      tunKey: const ValueKey('codewort-speichern'),
+      beiTun: speichere,
+      inhalt: (neu) {
+        void vergissFehler() {
+          if (fehler != null) neu(() => fehler = null);
+        }
+
+        return [
               Text(t('wipeCodeBody'), style: mono(size: 12, color: p.muted, height: 1.5)),
               const SizedBox(height: 10),
-              TextField(key: const ValueKey('codewort-eins'), controller: eins, obscureText: true,
-                  autocorrect: false, enableSuggestions: false,
-                  style: mono(size: 13, color: p.ink),
-                  decoration: InputDecoration(hintText: t('wipeCodeHint'), hintStyle: mono(size: 13, color: p.dim))),
-              TextField(key: const ValueKey('codewort-zwei'), controller: zwei, obscureText: true,
-                  autocorrect: false, enableSuggestions: false,
-                  style: mono(size: 13, color: p.ink),
-                  decoration: InputDecoration(hintText: t('wipeCodeAgain'), hintStyle: mono(size: 13, color: p.dim))),
-              if (fehler != null) ...[
-                const SizedBox(height: 8),
-                Text(fehler!, style: mono(size: 11.5, color: p.tintInk, height: 1.4)),
-              ],
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-            TextButton(
-              onPressed: () {
-                // Verglichen wird in derselben Form, in der spaeter geprueft
-                // wird — "Rote Katze" und "rote  katze" sind dasselbe Wort.
-                if (FernCodewort.normalisiere(eins.text) != FernCodewort.normalisiere(zwei.text)) {
-                  neu(() => fehler = t('pwMismatch'));
-                  return;
-                }
-                if (!FernCodewort.taugt(eins.text)) {
-                  neu(() => fehler = t('wipeCodeShort'));
-                  return;
-                }
-                Navigator.pop(ctx, eins.text);
-              },
-              child: Text(t('actSave')),
-            ),
-          ],
-        ),
-      ),
+              _nacktesGeheimFeld(eins, t('wipeCodeHint'),
+                  feldKey: const ValueKey('codewort-eins'),
+                  autofokus: true,
+                  weiter: TextInputAction.next,
+                  beiFertig: fokusZwei.requestFocus,
+                  beiAenderung: vergissFehler),
+              Builder(
+                builder: (ctx) => _nacktesGeheimFeld(zwei, t('wipeCodeAgain'),
+                    feldKey: const ValueKey('codewort-zwei'),
+                    fokus: fokusZwei,
+                    weiter: TextInputAction.done,
+                    beiFertig: () => speichere(ctx, neu),
+                    beiAenderung: vergissFehler),
+              ),
+              if (fehler != null) _eingabeFehler(fehler!),
+        ];
+      },
     );
     eins.clear();
     zwei.clear();
-    _entsorgeNachDemSchliessen([eins, zwei]);
-    if (wort == null || !mounted) return;
+    _entsorgeNachDemSchliessen([eins, zwei, fokusZwei]);
+    final neues = wort;
+    if (neues == null || !mounted) return;
     if (!await frischBestaetigt(frage: t('wipeCodeAsk'))) return;
     try {
-      await st.setzeFernCodewort(wort);
+      await st.setzeFernCodewort(neues);
       _hinweis(t('wipeCodeSaved'));
     } on NachweisNoetigException {
       _hinweis(t('unlockFailed'));
@@ -239,15 +309,54 @@ extension _Notfall on _HomeState {
   /// findet [panic] schon geschlossen und tut nichts.
   Future<void> doWipe() async {
     if (!panic) return;
-    setState(() { panic = false; _loeschenGescheitert = false; screen = 'creating'; });
+    // Bis 22.12.2026 stand waehrenddessen "Identität wird angelegt" da.
+    setState(() { panic = false; _loeschenGescheitert = false; _loescht = true; screen = 'creating'; });
     try {
-      await st.allesLoeschen();
+      await st.allesLoeschen(abmelden: true);
     } on Object {
       if (!mounted) return;
-      setState(() { panic = true; _loeschenGescheitert = true; screen = 'set'; });
+      setState(() { panic = true; _loeschenGescheitert = true; _loescht = false; screen = 'set'; });
       return;
     }
+    _loescht = false;
     if (!mounted) return;
+    _zeigeGeloescht();
+  }
+
+  /// Panik-Wort oder Fernloeschung: ab jetzt sieht die App aus wie frisch
+  /// installiert — GLEICH, WELCHER BILDSCHIRM OFFEN WAR.
+  ///
+  /// Bis 22.12.2026 ging es nur von der Chatliste, dem Chat, "Meine ID" und
+  /// den Einstellungen an den Anfang. Wer auf "Kontakt hinzufuegen", der Hilfe
+  /// oder den zwoelf Woertern stand, blieb dort, mit einer App ohne Identitaet
+  /// dahinter — und genau das faellt auf.
+  ///
+  /// Kein Satz, dass etwas geloescht wurde ([_zeigeGeloescht]): der gehoert zu
+  /// dem, der in Ruhe selbst loescht.
+  void _wieFrischInstalliert() {
+    screen = 'onboard';
+    chat = null;
+    wiped = false;
+    copied = false;
+    woerterKopiert = 0;
+    restoreFehler = null;
+    _anlegenGescheitert = false;
+    _loeschenGescheitert = false;
+    _probeFalsch = const [];
+    _probeGeschafft = false;
+    _schutzNachUmzug = false;
+    draftCtl.clear();
+    // Auch die Sprache ist wieder die des Geraets, wie nach dem Einrichten.
+    // Das Thema folgt den Einstellungen und ist damit schon zurueck. NICHT
+    // nach einer Abmeldung: dort steht ein Satz, den man lesen koennen muss.
+    if (!st.abgemeldetHinweis) {
+      lang = _HomeState._systemSprache;
+      _setzeMeldetexte();
+    }
+  }
+
+  /// Der erste Start nach dem Loeschen, mit dem Satz, dass alles weg ist.
+  void _zeigeGeloescht() {
     setState(() {
       final l = lang;
       screen = 'onboard'; chat = null; reqErgebnis = null; sheet = false;
@@ -259,22 +368,101 @@ extension _Notfall on _HomeState {
       _filter = 'alle';
       _zeigeArchiv = false;
       suchCtl.clear();
-      draftCtl.clear(); addCtl.clear(); codeCtl.clear();
+      draftCtl.clear(); addCtl.clear(); nameCtl.clear(); codeCtl.clear();
     });
+  }
+
+  /// Eine eingerichtete Methode wurde angetippt: aendern (true), entfernen
+  /// (false) oder doch nichts (null)?
+  ///
+  /// BIS 22.12.2026 WAR EIN NEUES PASSWORT NUR UEBER DEN UMWEG zu haben: das
+  /// alte entfernen, dann ein neues anlegen. War es die letzte Methode, stand
+  /// die App dazwischen offen, und das Panik-Wort war danach weg, ohne dass
+  /// es irgendwo stand.
+  Future<bool?> _aendernOderEntfernen(UnlockFactorKind art) async {
+    final istPasswort = art == UnlockFactorKind.passphrase;
+    final letzte = st.sichtbareFaktoren.length == 1;
+    if (!istPasswort && !letzte) return false;
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('methode-frage'),
+        backgroundColor: p.surf,
+        title: Text(t(istPasswort ? 'pw' : 'n_notfall.letzteTitel'),
+            style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+        content: SingleChildScrollView(
+          child: Text(
+              [
+                if (istPasswort) t('n_notfall.pwFrage'),
+                if (letzte) t('n_notfall.letzteText'),
+                if (letzte && st.hatPanikPasswort) t('n_notfall.panikGehtMit'),
+              ].join('\n\n'),
+              style: mono(size: 12.5, color: p.muted, height: 1.5)),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
+          TextButton(
+              key: const ValueKey('methode-entfernen'),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('remove'), style: TextStyle(color: p.tintInk))),
+          if (istPasswort)
+            TextButton(
+                key: const ValueKey('passwort-aendern'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(t('n_notfall.pwAendern'))),
+        ],
+      ),
+    );
   }
 
   Future<void> _richtePanikPasswortEin() async {
     final eins = TextEditingController();
     final zwei = TextEditingController();
+    final fokusZwei = FocusNode();
     String? fehler;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) => AlertDialog(
-          backgroundColor: p.surf,
-          title: Text(t('panicPw'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+    // Die Eingabetaste speichert auch; ein zweiter Druck, waehrend die
+    // Anmeldung laeuft, soll nicht noch einmal fragen.
+    var speichert = false;
+        Future<void> speichere(BuildContext ctx, StateSetter neu) async {
+          if (speichert) return;
+          if (eins.text != zwei.text) {
+            neu(() => fehler = t('pwMismatch'));
+            return;
+          }
+          speichert = true;
+          try {
+            // Den Nachweis holte der Schalter vor diesem Dialog; ist er
+            // beim Tippen verfallen, wird noch einmal gefragt.
+            if (!await _mitNachweis(
+                () => st.setzePanikPasswort(eins.text))) {
+              return;
+            }
+            if (ctx.mounted) _schliesse(ctx);
+          } on PanikWortUngueltigException catch (e) {
+            if (ctx.mounted) {
+              neu(() => fehler = t(e.grund == PanikWortFehler.zuKurz
+                  ? 'panicPwShort'
+                  : 'panicPwEdge'));
+            }
+          } on PanikGleichException {
+            if (ctx.mounted) neu(() => fehler = t('panicPwSame'));
+          } finally {
+            speichert = false;
+          }
+        }
+
+    await _zeigeEingabe(
+      titel: t('panicPw'),
+      gefuellt: () => eins.text.isNotEmpty || zwei.text.isNotEmpty,
+      tun: t('actSave'),
+      tunKey: const ValueKey('panik-speichern'),
+      beiTun: speichere,
+      inhalt: (neu) {
+        void vergissFehler() {
+          if (fehler != null) neu(() => fehler = null);
+        }
+
+        return [
               Text(t('panicPwBody'), style: mono(size: 12, color: p.muted, height: 1.5)),
               // OHNE APP-PASSWORT: wo tippt man es dann ein? Im Passwortfeld,
               // das der Sperrbildschirm trotzdem anbietet (AppState
@@ -288,77 +476,62 @@ extension _Notfall on _HomeState {
               // KEIN trim, nirgends: was hier steht, muss am Sperrbildschirm
               // Zeichen fuer Zeichen wieder so eingetippt werden (siehe
               // AppState.setzePanikPasswort).
-              TextField(key: const ValueKey('panik-eins'), controller: eins, obscureText: true,
-                  autocorrect: false, enableSuggestions: false,
-                  style: mono(size: 13, color: p.ink),
-                  decoration: InputDecoration(hintText: t('panicPwHint'), hintStyle: mono(size: 13, color: p.dim))),
-              TextField(key: const ValueKey('panik-zwei'), controller: zwei, obscureText: true,
-                  autocorrect: false, enableSuggestions: false,
-                  style: mono(size: 13, color: p.ink),
-                  decoration: InputDecoration(hintText: t('panicPwAgain'), hintStyle: mono(size: 13, color: p.dim))),
-              if (fehler != null) ...[
-                const SizedBox(height: 8),
-                Text(fehler!, style: mono(size: 11.5, color: p.tintInk, height: 1.4)),
-              ],
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-            TextButton(
-              onPressed: () async {
-                if (eins.text != zwei.text) {
-                  neu(() => fehler = t('pwMismatch'));
-                  return;
-                }
-                try {
-                  // Den Nachweis holte der Schalter vor diesem Dialog; ist er
-                  // beim Tippen verfallen, wird noch einmal gefragt.
-                  if (!await _mitNachweis(
-                      () => st.setzePanikPasswort(eins.text))) {
-                    return;
-                  }
-                  if (ctx.mounted) Navigator.pop(ctx);
-                } on PanikWortUngueltigException catch (e) {
-                  neu(() => fehler = t(e.grund == PanikWortFehler.zuKurz
-                      ? 'panicPwShort'
-                      : 'panicPwEdge'));
-                } on PanikGleichException {
-                  neu(() => fehler = t('panicPwSame'));
-                }
-              },
-              child: Text(t('actSave')),
-            ),
-          ],
-        ),
-      ),
+              _nacktesGeheimFeld(eins, t('panicPwHint'),
+                  feldKey: const ValueKey('panik-eins'),
+                  autofokus: true,
+                  weiter: TextInputAction.next,
+                  beiFertig: fokusZwei.requestFocus,
+                  beiAenderung: vergissFehler),
+              Builder(
+                builder: (ctx) => _nacktesGeheimFeld(zwei, t('panicPwAgain'),
+                    feldKey: const ValueKey('panik-zwei'),
+                    fokus: fokusZwei,
+                    weiter: TextInputAction.done,
+                    beiFertig: () => unawaited(speichere(ctx, neu)),
+                    beiAenderung: vergissFehler),
+              ),
+              if (fehler != null) _eingabeFehler(fehler!),
+        ];
+      },
     );
     // Das Passwort nicht laenger als noetig im Speicher stehen lassen.
     eins.clear();
     zwei.clear();
-    _entsorgeNachDemSchliessen([eins, zwei]);
+    _entsorgeNachDemSchliessen([eins, zwei, fokusZwei]);
   }
 
   Widget panicModal() {
     return scrim(
+      titel: t('panicTitle'),
       align: Alignment.center,
       Container(
         margin: const EdgeInsets.all(22),
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(color: p.surf, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.line)),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          h2(t('panicTitle'), size: 20),
-          const SizedBox(height: 11),
-          Text(t('panicBody'), style: mono(size: 12.5, color: p.muted, height: 1.5)),
-          if (_loeschenGescheitert) ...[
+          // Der Text rollt, die Knoepfe bleiben stehen: mit grosser Schrift
+          // ist er laenger als ein kleines Telefon.
+          Flexible(child: SingleChildScrollView(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: [
+            h2(t('panicTitle'), size: 20),
             const SizedBox(height: 11),
-            _hinweisKasten(t('wipeFailed')),
-          ],
+            Text(t('panicBody'), style: mono(size: 12.5, color: p.muted, height: 1.5)),
+            // DIE WALLET HAT EIGENE WOERTER. Die zwoelf der Identitaet holen
+            // das Geld nicht zurueck, und bis 22.12.2026 stand hier nichts
+            // davon, dass sie mitgeht. Auch eine, die sich nicht lesen laesst.
+            if (st.wallet != null || st.walletUnlesbar) ...[
+              const SizedBox(height: 11),
+              _hinweisKasten(t('n_notfall.walletGehtMit')),
+            ],
+            if (_loeschenGescheitert) ...[
+              const SizedBox(height: 11),
+              _hinweisKasten(t('wipeFailed')),
+            ],
+          ]))),
           const SizedBox(height: 16),
-          Row(children: [
-            Expanded(child: outlineBtn(t('cancel'), () => setState(() => panic = false), accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400)),
-            const SizedBox(width: 8),
-            Expanded(child: outlineBtn(t('delete'), doWipe, padding: const EdgeInsets.all(11), textColor: p.tintInk)),
-          ]),
+          _knopfPaar(
+              outlineBtn(t('cancel'), () => setState(() => panic = false), accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400),
+              outlineBtn(t('delete'), doWipe, padding: const EdgeInsets.all(11), textColor: p.tintInk)),
         ]),
       ),
     );

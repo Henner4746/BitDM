@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart'
-    show kIsWeb, defaultTargetPlatform, TargetPlatform;
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 
+import 'core/browser/im_browser.dart';
 import 'texte/alle.dart';
+import 'texte/n_webtabs.dart' show browserFassung;
 
 // ---- identity / mock constants ----
 const myId = 'B3XK-7QMD-2FTV-9SLN-4HRW-6JYC-8PZB-5NKQ';
@@ -134,14 +136,14 @@ const Map<String, Map<String, String>> strings = {
     'restoreLink': 'I already have 12 words',
     'restoreLinkSub': 'Lost or replaced your phone? Bring your identity back here.',
     'restoreTitle': 'Restore identity',
-    'restoreIntro': 'Enter the 12 words in the order you wrote them down. Order matters: the same words in a different order are a different identity.\n\nOld messages do not come along. This device starts with an empty conversation list and sees everything new from now on.\n\nIf another device already uses these words, it stays signed in until it is signed out. Confirm this device from it, or, if your old phone is gone, sign out all other devices here. If your old phone was stolen without the app lock on, a new identity is safer.',
+    'restoreIntro': 'Enter the 12 words in the order you wrote them down. Order matters: the same words in a different order are a different identity.\n\nOld messages do not come along. This device sees everything new from now on.\n\nIf another device already uses these words, it stays signed in until it is signed out. Confirm this device from it; your contacts and groups then come along. Or, if your old phone is gone, sign out all other devices here. If your old phone was stolen without the app lock on, a new identity is safer.',
     'restoreHint': 'word1 word2 word3 …',
     'restoreDo': 'Restore',
     'restoreCount': 'That is {n} words, it needs {soll}.',
     'restoreUnknownWord': 'One word is not in the list; it is marked above. Most likely a typo.',
     'restoreChecksum': 'Every word is valid on its own, but together they do not add up. Usually two words swapped, or one is a different word from the same list. Check the order.',
-    'restoreNote': 'What comes back: your identity and your address. People can reach you again. What does NOT come back on its own: your messages and contacts. They were stored only on the old phone, encrypted, and no server ever had a copy. Only a backup you made yourself brings them back. That is not a shortcoming; it is why nobody else could read them either.',
-    'wiped': 'All data was deleted. The old identity cannot be recovered.',
+    'restoreNote': 'What comes back: your identity and your address. People can reach you again. Contacts and groups follow if another of your devices confirms this one. What does NOT come back on its own: your messages. They were stored only on the old phone, encrypted, and no server ever had a copy. Only a backup you made yourself brings them back. That is not a shortcoming; it is why nobody else could read them either.',
+    'wiped': 'All BitDM data on this device was deleted. With your 12 words you can restore the old identity.',
     'restoreUnknownId': 'The server knows no device for these 12 words. A single mistyped word can still pass the check and lead to a different, empty identity. Check every word and the order. If they are right (an identity unused for a long time, or another server), keep it.',
     'restoreUnknownAgain': 'Enter the words again', 'restoreUnknownOk': 'The words are right',
     'creating': 'Creating identity',
@@ -150,24 +152,23 @@ const Map<String, Map<String, String>> strings = {
     'wipeFailed': 'Deleting did not finish. Some data may still be on this device. Please try again.',
     'phraseTitle': 'Your 12 words',
     'phraseSub': 'This is the only way back if this phone is lost, broken or wiped. There is no server that could restore it for you. Your chats and contacts do not come back with them; only a backup brings them back.',
-    'phraseWarn': 'Write them down on paper, in this order. Anyone who has them IS you. Never photograph them, never type them into a website.',
+    'phraseWarn': 'Write them down on paper, in this order. Anyone who has them IS you. Never photograph them and never type them into a website. The only exception is BitDM in the browser at bitdm.net/app.',
     'phraseDone': 'I wrote them down',
     // Rechts in der breiten Ansicht, wenn links schon Chats stehen.
     'chooseChat': 'Choose a chat on the left.',
     'noChats': 'No chats yet. To start one, share your ID with a friend or add theirs.\n\nIf you entered your 12 words here: old messages stay on the other device. Everything new shows up on both.',
     'badAddress': 'That is not a valid BitDM ID. Check for typos: the ID carries a checksum.',
-    'tooLong': 'That message is too long. BitDM carries up to 4096 characters at a time. Split it into two.',
+    'tooLong': 'That message is too long. Split it into two.',
     'safetyNumber': 'Safety number',
     'verifyNoSession': 'Available once you have exchanged a message. The number is derived from both keys.',
 
     'scanHint': 'Point the camera at the QR code of the other person. Nothing is stored, nothing is sent; the picture is only read on this device.',
-    'scanNoCamera': 'No camera available. Without camera access the code cannot be read. You can paste the address instead.',
-    'waitingForAccept': 'Request sent, waiting for confirmation',
+    'scanNoCamera': 'No camera found, or it does not start.',
     'locked': 'Locked',
-    'lockedSub': 'The identity on this phone is sealed. It opens only with an unlock method you set up. The key itself is nowhere on this device in readable form, not even for someone with full control of the device or a copy of its files.',
+    'lockedSub': 'The identity on this phone is sealed. It opens only with an unlock method you set up or with your 12 words. The key itself is nowhere on this device in readable form, not even for someone with full control of the device or a copy of its files.',
     'unlock': 'Unlock',
     'unlockStick': 'Use security key',
-    'lockedNoFactor': 'No usable unlock method found for this identity. The file that stores it may be damaged. Your 12 words still restore the identity on another device; the messages on this phone are lost.',
+    'lockedNoFactor': 'The file with your app lock is damaged, so no unlock method works any more. Your messages are still here. Open BitDM with your 12 words, then set up a new lock.',
     'stickIntro': 'The key holds a secret that cannot be copied off it. Setting up needs TWO touches: one to register the key, one to read its secret. That is not a glitch; there is no other way.',
     'stickUsb': 'Plug in',
     'stickNfc': 'Tap',
@@ -177,7 +178,7 @@ const Map<String, Map<String, String>> strings = {
     'stickPinWrong': 'Wrong PIN.',
     'stickPinWrongLeft': 'Wrong PIN. {n} attempts left before the key locks itself for good.',
     'stickPinNeeded': 'This key has a PIN. Enter it above.',
-    'stickLostNote': 'If the key is lost, this identity cannot be unlocked with it. Keep a second unlock method. Your 12 words still restore the identity on another device.',
+    'stickLostNote': 'If the key is lost, only a second unlock method or your 12 words open BitDM. Best set up a second method.',
     'lockNoScreenLock': 'No screen lock set',
     'lockNoScreenLockBody': 'This phone has no lock screen, so there is nothing to bind the key to. Set up a fingerprint or a PIN in the Android settings first. A lock that anyone can open would not be one.',
     'notifOne': 'New message',
@@ -187,7 +188,7 @@ const Map<String, Map<String, String>> strings = {
     'fidoNoNfc': 'NFC is off or not available. Turn it on in the Android settings.',
     'myId': 'My ID', 'myIdSub': 'Share it so someone can add you.', 'share': 'Share', 'copy': 'Copy', 'copied': 'Copied',
     'myIdEmpty': 'No identity yet. Create one on the start screen, or restore an existing one from your 12 words. Then your ID appears here.',
-    'idNote': 'The ID holds no private key. Details under Settings › Security.',
+    'idNote': 'The ID holds no private key. You can share it.',
     'geraeteEins': 'One device uses this identity.',
     'geraeteViele': '{n} devices use this identity. Anyone with your 12 words gets their own copy of every message. There is no way to log a device out.',
     // Geraeteliste (docs/GERAETEABMELDUNG.md). Der Satz oben gilt nur noch
@@ -199,9 +200,9 @@ const Map<String, Map<String, String>> strings = {
     'geraeteSeit': 'since {d}',
     'geraeteOhneName': 'Device {n}',
     'geraeteAbmelden': 'Sign out',
-    'geraeteAbmeldenFrage': 'Sign out {name}? It stops receiving messages right away and forgets your 12 words. Its chats stay encrypted on it; only your 12 words open them again.',
+    'geraeteAbmeldenFrage': 'Sign out {name}? It stops receiving messages right away and forgets your 12 words. Its chats and its Bitcoin wallet stay encrypted on it; only your 12 words open them again.',
     'geraeteDiesesAbmelden': 'Sign out this device',
-    'geraeteDiesesAbmeldenFrage': 'Sign out this device? It forgets your 12 words and stops receiving messages. Your other devices keep working.',
+    'geraeteDiesesAbmeldenFrage': 'Sign out this device? It forgets your 12 words and stops receiving messages. Your chats and your Bitcoin wallet stay encrypted on it; only your 12 words open them again. Your other devices keep working.',
     'geraeteAlleAnderen': 'Sign out all other devices',
     'geraeteAlleAnderenFrage': 'Sign out every device except this one?',
     'geraeteHinzufuegen': 'Add device',
@@ -216,7 +217,7 @@ const Map<String, Map<String, String>> strings = {
     'geraeteFehler': 'That did not work. Check the connection and try again.',
     'geraeteWoerterHinweis': 'Anyone who knows your 12 words can sign out all your devices and take over. If that has happened (say the phone was stolen unlocked, or the words were lying around), only a new identity helps.',
     'beitrittTitel': 'This device is not confirmed yet',
-    'beitrittText': 'Your identity is already in use on another device. There, open Settings › My ID › Manage devices › Add device, and enter the code here.',
+    'beitrittText': 'Your identity is already in use on another device. There, open Settings › Devices › Add device, and enter the code here.',
     'beitrittCode': 'Code from the other device',
     'beitrittSenden': 'Confirm',
     'beitrittWartet': 'Waiting for the other device …',
@@ -226,8 +227,8 @@ const Map<String, Map<String, String>> strings = {
     'beitrittZuruecksetzen': 'Sign out all other devices',
     'beitrittZuruecksetzenFrage': 'All other devices of this identity are signed out and receive nothing from now on. Do this if your phone is gone. Anyone who knows your 12 words can do the same. If the phone was unlocked or the words are not safe, create a new identity afterwards.',
     'abgemeldetHinweis': 'This device was signed out{von}. Your chats stay here, encrypted; your 12 words bring them back. Another device then has to confirm it.',
-    'abgemeldetVon': ' by {name}',
-    'connBeitritt': 'Device not confirmed',
+    'abgemeldetVon': ' by your device “{name}”',
+    'connBeitritt': 'Not confirmed',
     'shareFailed': 'No app to share with was found.',
     'addTitle': 'Add contact', 'idLabel': 'BitDM ID', 'paste': 'Paste', 'scan': 'Scan QR', 'sendReq': 'Send request',
     // reqSentNote und reqWaitsNote versprechen den Knopf 'openChat', der auf
@@ -248,10 +249,10 @@ const Map<String, Map<String, String>> strings = {
     'addFoot': 'No messages are transmitted before confirmation. A contact can be removed unilaterally at any time.',
     'chats': 'Chats', 'connOnline': 'connected', 'connConnecting': 'connecting', 'connOffline': 'offline', 'connError': 'no connection', 'connGeraeteVoll': 'too many devices', 'wantsChat': 'Wants to start an encrypted chat with you.', 'accept': 'Accept', 'decline': 'Decline',
     'encDetails': 'Encrypted · Details', 'message': 'Message', 'send': 'Send',
-    'encryption': 'Encryption', 'protocol': 'Protocol', 'sessionKey': 'Session key', 'selfDestruct': 'Self-destructing messages',
+    'encryption': 'Encryption', 'protocol': 'Protocol', 'sessionKey': 'Session key', 'selfDestruct': 'Disappearing messages',
     'selfDestructSub': 'Optional, per device', 'readReceipts': 'Read receipts', 'readReceiptsSub': 'Default: on',
     'close': 'Close',
-    'secureTitle': 'Secure this device', 'secureSub': 'Your identity exists only here. Without a way to prove it is you, BitDM opens without asking, and anyone who gets into this device can read your messages and take over your identity.',
+    'secureTitle': 'Secure this device', 'secureSub': 'Your identity is stored on this device. Without a way to prove it is you, BitDM opens without asking, and anyone who gets into this device can read your messages and take over your identity.',
     'secureSkipAsk': 'Continue without protection?',
     'secureSkipBody': 'Without an app password or another unlock method, your keys lie in the keychain of this device and BitDM opens without asking. Anyone who can use this device, or who copies its files together with the keychain, can read every message and use your identity. You can add an unlock method later under Settings › Access.',
     'secureSkipBack': 'Back', 'secureSkipYes': 'Continue without',
@@ -266,7 +267,7 @@ const Map<String, Map<String, String>> strings = {
     'pwHint': 'Password',
     'pwAgain': 'Again',
     'pwMismatch': 'The two entries differ.',
-    'pwLostNote': 'Forgotten means gone. There is no reset. Your 12 words still restore the identity on another device.',
+    'pwLostNote': 'We cannot reset it for you. If you forget it, only another unlock method or your 12 words open BitDM.',
     'pwUnlockHint': 'Your BitDM app password. Not the phone PIN, not the security key PIN.',
     'unlockBio': 'Fingerprint',
     'unlockDevPin': 'Device lock',
@@ -282,12 +283,11 @@ const Map<String, Map<String, String>> strings = {
     'bg15Note': 'Connects briefly every 15 minutes. Feels almost live, uses noticeably less battery than a constant connection, and needs no second app. The sensible default. Pick this unless you have a reason not to.',
     'bg60Note': 'Once an hour. Enough if nobody is waiting for an instant reply. Barely measurable on the battery.',
     'bg240Note': 'Four times a day. For anyone who treats BitDM like a mailbox rather than a chat.',
-    'bgConflict': 'This does not work right now: the relay only answers with a signature from your identity key, and that key sits behind the app lock. With "Lock again after: Instantly" the app has no key the moment you put it down. To receive in the background all the time, set the lock delay to Never. With 1 or 5 minutes the app only receives until that time is up. Otherwise messages arrive when you open the app.',
-    'bgUntilLock': 'In the background the app only receives until the lock delay is up. After that it is locked and fetches messages once you unlock it. If the next check in this rhythm comes later than that, nothing arrives in the background at all. Receiving all the time only works with "Lock again after: Never".',
+    'bgConflict': 'This does not work right now. With "Lock again after: Instantly" BitDM locks the moment you put it down, and while it is locked it cannot fetch anything: the relay only answers to your key, and that sits behind the app lock. With 5 minutes it receives until that time is up, with "Never" all the time. Otherwise messages arrive once you unlock.',
+    'bgUntilLock': 'In the background BitDM receives until the lock delay is up. Messages arrive right away until then. After that it is locked and fetches them once you unlock it. Receiving all the time only works with "Lock again after: Never".',
     'bgNotifTitle': 'BitDM',
     'bgNotifText': 'Ready to receive',
     'pushGuideTitle': 'Set up push',
-    'pushGuideIntro': 'Push needs a small helper app on your phone that holds one connection for all apps that use it. BitDM uses ntfy. Four steps, two minutes.',
     'pushGuideLink': 'Show setup guide again',
     'pushStep1': 'Install ntfy',
     'pushStep1Sub': 'Free and open source. Either store works (F-Droid if you avoid Google).',
@@ -312,14 +312,14 @@ const Map<String, Map<String, String>> strings = {
     'minOne': 'Without any unlock method, BitDM opens without asking.',
     'settings': 'Settings', 'general': 'General', 'security': 'Security', 'identity': 'Identity', 'emergency': 'Emergency',
     'language': 'Language', 'languageSub': 'App-wide', 'appearance': 'Appearance', 'appearanceSub': 'Dark by default',
-    'screenshot': 'Screenshot protection', 'screenshotSub': 'Warning in chat, preview blocked',
+    'screenshot': 'Screenshot protection', 'screenshotSub': 'No screenshots of BitDM, blank preview in the app overview',
     'myIdQr': 'My ID & QR',
-    'panic': 'Panic mode', 'panicSub': 'Delete identity, contacts and messages instantly and irreversibly.',
-    'panicTitle': 'Delete everything?', 'panicBody': 'This identity, all contacts and all messages will be removed from this device. There is no recovery.',
+    'panic': 'Panic mode', 'panicSub': 'Delete identity, contacts and messages from this device right away.',
+    'panicTitle': 'Delete everything?', 'panicBody': 'This identity, all contacts and all messages will be removed from this device.\n\nWith your 12 words you can restore the identity. Without them it is gone for good. Contacts and messages only come back from a backup.',
     'cancel': 'Cancel', 'delete': 'Delete',
     'dark': 'Dark', 'light': 'Light', 'off': 'Off', 'h1': '1 hour', 'h24': '24 hours', 'd7': '7 days', 'on': 'On',
     'navChats': 'Chats', 'navId': 'My ID', 'navSet': 'Settings',
-    'voice': 'Voice message', 'newContact': 'New contact',
+    'voice': 'Voice message', 'newContact': 'No messages yet',
     'reply': 'Reply', 'copyMsg': 'Copy', 'edit': 'Edit', 'deleteAll': 'Delete for everyone', 'deleteMe': 'Delete for me',
     'edited': 'edited', 'deletedMsg': 'This message was deleted', 'deletedMine': 'You deleted this message',
     'replyTo': 'Reply to', 'editing': 'Editing', 'replyGone': 'Original message not available', 'attachment': 'Attachment',
@@ -331,7 +331,6 @@ const Map<String, Map<String, String>> strings = {
     'groupYou': 'You', 'groupAdd': 'Add members', 'groupRename': 'Rename',
     'groupLeave': 'Leave group', 'groupNew': 'New group', 'groupLeft': 'You left this group',
     'groupLeaveAsk': 'Leave this group?',
-    'groupLeaveBody': 'You will no longer receive its messages. The history stays on this device. You only get back in if the admin adds you again.',
     'groupNotMember': 'You are no longer a member of this group.',
     'groupNoContacts': 'No contacts to add yet.',
     'groupInvalid': 'A group needs a name and 1 to 19 other members.',
@@ -341,7 +340,7 @@ const Map<String, Map<String, String>> strings = {
     'micDeniedForever': 'The microphone is blocked. Allow it in the system settings for voice messages.',
     'micFailed': 'Recording could not start.',
     'backup': 'Backup',
-    'backupCreate': 'Create', 'backupRestore': 'Restore', 'backupSaved': 'Saved:', 'backupFailed': 'The backup could not be saved. No file was created.', 'backupRestored': 'Messages added:',
+    'backupCreate': 'Create', 'backupRestore': 'Restore', 'backupSaved': 'Saved:', 'backupFailed': 'Not saved: the backup did not arrive there complete. The storage may be full. Try another place.', 'backupRestored': 'Messages added:',
     'backupWrong': 'This backup belongs to a different identity or is damaged.',
     'poll': 'Poll', 'pollNew': 'New poll', 'pollQuestion': 'Question', 'pollOption': 'Option',
     'pollMulti': 'Multiple answers allowed', 'pollSingle': 'One answer', 'pollInvalid': 'A poll needs a question and 2 to 10 answers.',
@@ -352,13 +351,13 @@ const Map<String, Map<String, String>> strings = {
     'cmd_timer': 'Disappearing messages here: 1h · 24h · 7d · off · std', 'cmd_verify': 'Show the safety number', 'cmd_poll': 'Create a poll', 'cmd_shrug': 'Append a shrug', 'cmdTimerBad': 'Try /timer 1h, 24h, 7d, off or std', 'cmdThemeBad': 'No theme by that name', 'cmdVerifyNone': 'Only a one-to-one chat has a safety number',
     'star': 'Star', 'unstar': 'Remove star', 'starEmpty': 'No starred messages yet. Long-press a message and choose Star. It stays on this device only.', 'filterAll': 'All', 'filterUnread': 'Unread', 'filterGroups': 'Groups', 'filterStarred': 'Starred',
     'quietHours': 'Quiet hours', 'quietHoursSub': 'No notifications in this window; pinned chats still come through. Messages arrive either way.', 'quietFrom': 'From', 'quietTo': 'Until',
-    'trustTitle': 'Trusted contacts', 'trustSub': 'Split your 12 words into parts for friends. A few of them together restore your identity; one alone reveals nothing.', 'trustCreate': 'Create parts', 'trustHow': 'How many parts, and how many are needed to restore?', 'trustSheetTitle': 'Any {k} of these {n} parts restore your identity', 'trustWarn': 'Give each part to a different person. Nobody may hold {k} parts. Together they are your identity.', 'trustPart': 'PART', 'trustSend': 'Send to…', 'trustMsg': 'This is a recovery part for my BitDM identity. Please keep this message and do not forward it. Only send it back if I ask you in person.', 'trustSent': 'Part sent', 'trustNoContacts': 'No contacts yet', 'restoreParts': 'Instead of the words you can paste the parts from your trusted contacts, all into this field.', 'restorePartsBad': 'The parts do not fit together:',
+    'trustTitle': 'Trusted contacts', 'trustSub': 'Split your 12 words into parts for friends. A few of them together restore your identity; one alone reveals nothing.', 'trustCreate': 'Create parts', 'trustHow': 'How many parts are needed to restore, and how many are there? 3 / 5 means: you hand out five, any three are enough.', 'trustSheetTitle': 'Any {k} of these {n} parts restore your identity', 'trustWarn': 'Give each part to a different person. Nobody may hold {k} parts. Together they are your identity.', 'trustPart': 'PART', 'trustSend': 'Send to…', 'trustMsg': 'This is a recovery part for my BitDM identity. Please keep this message and do not forward it. Only send it back if I ask you in person.', 'trustSent': 'Part sent', 'trustNoContacts': 'No contacts yet', 'restoreParts': 'Instead of the words you can paste the parts from your trusted contacts, all into this field.', 'restorePartsBad': 'The parts do not fit together:',
     'attachOnce': 'Photo, view once', 'onceTag': 'View once', 'onceSent': 'sent', 'onceView': 'View', 'oncePlay': 'Play', 'onceViewed': 'Viewed, gone', 'onceOnlyImages': 'View once works with photos (and voice messages via 1× while recording).', 'onceToggle': 'Send as view once', 'imageUnreadable': 'This image cannot be shown here.',
     'listCreate': 'New distribution list', 'listName': 'List name', 'listTag': 'LIST', 'listExplain': 'One message, sent separately to each person. Nobody sees who else got it; it arrives as a normal one-to-one message.', 'listDelete': 'Delete list', 'listSent': 'Sent to {n}', 'listInvalid': 'A name and at least one contact.',
     'backupFilesAsk': 'Include the downloaded attachments themselves? Up to 100 MB fit, smallest first; view-once media never. Without them the backup stays small, and attachments can be fetched again only while they are still in the relay store (14 days).', 'backupNoFiles': 'Without files', 'backupWithFiles': 'With files',
     'msgInfo': 'Delivered to', 'msgInfoSub': 'Two ticks: arrived on that member\'s device. The message shows two ticks once every member has it.',
     'torTitle': 'Connect via Tor', 'torSub': 'Everything to the relay and the attachment store goes through Orbot (SOCKS5 on 127.0.0.1:{port}). The relay is reached as an onion service, so neither it nor a Tor exit sees your IP address. Orbot must be running; nearby mode is not affected.',
-    'wipeTitle': 'Remote wipe by trusted contacts', 'wipeSub': 'If your phone is lost or seized, several trusted contacts together can have it wiped.', 'wipeSetup': 'Set up', 'wipeOn': 'On ({k} of {n} contacts)', 'wipeExplain': 'How it works:\n• Only the contacts you tick below can trigger it, nobody else.\n• At least as many different ones as you choose (k of n) must ask within 24 hours.\n• Then a 10-minute countdown runs with a notification. You can cancel it in the app, only with your unlock.\n• After that, everything on this device is deleted: identity, contacts, messages, attachments. Your 12 words still restore the identity on another device.\n• Your trusted contacts ask either with the /wipe command or by writing your code word to you. Tell them the code word yourself, in person.\n• Limit: it only works while BitDM on this phone is unlocked and online. A locked phone cannot read the request.', 'wipeEnable': 'Allow remote wipe', 'wipeThreshold': 'How many must ask', 'wipeTooFew': 'Pick at least {k} contacts.', 'wipeAskTitle': 'Ask for a remote wipe?', 'wipeAskText': 'This asks {id} to wipe their phone. It only happens if they made you a trusted contact and enough others ask too. Only do this if they asked you to.', 'wipeSend': 'Send request', 'wipeSent': 'Wipe request sent', 'wipeBanner': 'Remote wipe in {m} min, requested by your trusted contacts.', 'wipeCancelled': 'Remote wipe cancelled', 'wipeNotify': 'BitDM needs your attention.', 'cmd_wipe': 'Ask this contact\'s phone to wipe itself (trusted contacts only)',
+    'wipeTitle': 'Remote wipe by trusted contacts', 'wipeSub': 'If your phone is lost or seized, several trusted contacts together can have it wiped, as long as BitDM on it is unlocked.', 'wipeSetup': 'Set up', 'wipeOn': 'On ({k} of {n} contacts)', 'wipeExplain': 'How it works:\n• Only the contacts you tick can trigger it, nobody else.\n• At least as many different ones as you choose (k of n) must ask within 24 hours.\n• Then a 10-minute countdown runs with a notification. You can cancel it in the app, only with your unlock.\n• After that, everything on this device is deleted: identity, contacts, messages, attachments. Your 12 words still restore the identity on another device.\n• Your trusted contacts ask either with the /wipe command or by writing your code word to you. Tell them the code word yourself, in person.', 'wipeEnable': 'Allow remote wipe', 'wipeThreshold': 'How many must ask', 'wipeTooFew': 'Pick at least {k} contacts.', 'wipeAskTitle': 'Ask for a remote wipe?', 'wipeAskText': 'This asks {id} to wipe their phone. It only happens if they made you a trusted contact and enough others ask too. Only do this if they asked you to.', 'wipeSend': 'Send request', 'wipeSent': 'Wipe request sent', 'wipeBanner': 'Remote wipe in {m} min, requested by your trusted contacts.', 'wipeCancelled': 'Remote wipe cancelled', 'wipeNotify': 'BitDM needs your attention.', 'cmd_wipe': 'Ask this contact\'s phone to wipe itself (trusted contacts only)',
     'coverTitle': 'Cover traffic', 'coverSub': 'While connected, send frames at random times that look like messages from the outside. Hides when you really write from anyone watching the network (not from the relay). Costs a little data.',
     'notesEmpty': 'Nothing noted yet',
     'themeDrift': 'Drifting themes', 'themeDriftSub': 'The dark themes slowly re-key into one another.',
@@ -367,7 +366,7 @@ const Map<String, Map<String, String>> strings = {
     'panicPwBody': 'If you are ever forced to unlock, type this word or sentence at the lock screen instead of your real password. BitDM then silently deletes this identity, all contacts and all messages, and looks freshly installed.\n\nAt least 4 characters; spaces inside are fine. Every character counts exactly as you type it here, including upper and lower case. It cannot be your real password.',
     'panicPwSame': 'That is your real password. Choose a different word.',
     'typingSetting': 'Typing indicator', 'typingSettingSub': 'Default: off. Only shown if both sides have it on.',
-    'archived': 'Archived', 'backToChats': 'Back to chats', 'search': 'Search messages', 'noResults': 'Nothing found',
+    'archived': 'Archived', 'backToChats': 'Back to chats', 'search': 'Search chats and messages', 'noResults': 'Nothing found',
 
     // ---- Anhaenge ----
     // "Holen" statt "Herunterladen": eine Datei kann drei Gigabyte gross sein,
@@ -375,22 +374,19 @@ const Map<String, Map<String, String>> strings = {
     // Entscheidung, nicht wie ein Automatismus.
     'attach': 'Attach file', 'attachSend': 'Sending', 'attachCancel': 'Stop sending', 'attachGet': 'Get file',
     'attachAgain': 'Try again', 'attachOpen': 'Open', 'attachGone': 'No longer stored',
-    'attachGoneWhy': 'Attachments are kept for 14 days, and vanish once fetched.',
+    'attachGoneWhy': 'The server keeps attachments for up to 14 days. This one is gone.',
     'attachHere': 'On this device',
     'attachTooBig': 'That file is too large. BitDM carries up to 5 GB.',
     'attachFull': 'The storage is full right now. Try again later.',
-    'attachQuota': "Today's limit is used up. Attachments are capped at 10 GB per day.",
+    'attachQuota': "Today's limit is used up. Attachments are capped at 25 GB per day.",
     'attachBroken': "That file did not come through intact. Ask the sender to send it again.",
     'attachNet': 'That did not go through. Check the connection and try again.',
     'attachWeb': 'Files do not work in the browser; that needs the app.',
     'attachNoPicker': 'There is no file picker on this system; that needs the app for Android, Windows or Linux.',
-    'webOnboard': 'Browser version, limited. Without an app password your identity '
-        'only lasts until the page is reloaded. After that you get it back with '
-        'your 12 words. With an app password it stays in this browser, encrypted. '
-        'Nearby radio, files and voice messages are app-only.',
-    'webVolatile': 'Browser: without an app password your identity is gone when '
-        'the page reloads. Set one under Settings › Access, then it stays here, '
-        'encrypted.',
+    'webOnboard': 'In the browser, messages only arrive while the tab is open. '
+        'Files, voice messages and nearby radio are app-only.',
+    'webVolatile': 'Without an app password your identity is gone as soon as you '
+        'reload the page or close the tab.',
     'attachBusy': 'One file at a time. Wait for the current one.',
     'attachNoApp': 'No app on this device can open that kind of file.',
     'attachUnreadable': 'This attachment could not be decrypted on this device.',
@@ -483,7 +479,7 @@ const Map<String, Map<String, String>> strings = {
     // erst dann, was er noch nicht kann. Umgekehrt haette niemand den Grund
     // verstanden, aus dem man ihn umlegt.
     'nearOnly': 'Nearby only',
-    'nearOnlySub': 'BitDM contacts no server at all, not even to connect.',
+    'nearOnlySub': 'BitDM contacts no server at all, neither to connect nor for the wallet.',
     'nearOnlyNow': 'What that means right now',
     'nearOnlyWarn': 'Nothing leaves this phone. With Bluetooth off there is no '
         'way out at all: messages stay put and go the moment you switch one of '
@@ -548,7 +544,7 @@ const Map<String, Map<String, String>> strings = {
     // schaltet es ab und traut der naechsten Zusage weniger.
     'nearbyCost': 'Costs battery. Anyone in range can tell that some device is '
         'broadcasting, but only people you have as contacts can tell it is you.',
-    'nearbyNeedsBoth': 'Switch this on too, or messages just wait.',
+    'nearbyNeedsBoth': 'Also switch on “Use Bluetooth” above, or messages just wait.',
 
     // ---- Das Zeichen an einer Nachricht ----
     // Die EINZIGE Stelle, an der die Naehe sichtbar wird. Es gibt bewusst
@@ -575,8 +571,8 @@ const Map<String, Map<String, String>> strings = {
     'freshAuthPw': 'Enter your app password to continue.',
     'freshAuthNone': 'None of your unlock methods works on this device.',
     'freshAuthNew': 'Unlock methods added since the last unlock only count as confirmation after the next unlock, for example after restarting the app.',
-    'phraseShow': 'Show recovery words',
-    'phraseShowSub': 'The 12 words that restore your identity. Asks for your unlock first.',
+    'phraseShow': 'Show your 12 words',
+    'phraseShowSub': 'They bring your identity back. Asks for your unlock first.',
     'phraseShowWarn': 'Anyone who sees these words can be you. Do not photograph them, do not type them anywhere.',
     'phraseShowFailed': 'The words could not be loaded.',
     'copiedSecret': 'Copied. The clipboard is cleared in 30 seconds',
@@ -592,7 +588,6 @@ const Map<String, Map<String, String>> strings = {
     'metaFailed': 'The metadata (location, camera, time) could not be removed from this file. Send it anyway?',
     'metaNotRemoved': 'Not sent: the metadata could not be removed.',
     'sendAnyway': 'Send anyway',
-    'listSentFailed': 'Sent to {n}, failed for {f}',
     'phraseInvalid': 'These words are not a valid recovery phrase.',
     'pushForeign': 'The push distributor named a server that is not ours. It was ignored.',
     'wipeHow': 'How it works',
@@ -624,7 +619,7 @@ const Map<String, Map<String, String>> strings = {
     'keyArtLabel': 'Key image',
     // Schluesselspeicher beim Start nicht lesbar (AppState.schluesselspeicherZu).
     'keyStoreTitle': 'Key not reachable',
-    'keyStoreLinux': 'No keyring is reachable, or it is locked. BitDM keeps the key to your identity there and cannot open without it.\n\nStart or unlock GNOME Keyring or KWallet, then try again.',
+    'keyStoreLinux': 'No keyring is reachable, or it is locked. BitDM keeps the key to your identity there and cannot open without it.\n\nIf you have one (GNOME Keyring or KWallet), start or unlock it. If not, install the package gnome-keyring and sign in to your computer again. On KDE, turn on KWallet in the system settings. Then try again.',
     'keyStoreOther': 'The key store of this device did not answer. BitDM keeps the key to your identity there and cannot open without it.\n\nTry again in a moment. If it keeps failing, restart the device.',
     'keyStoreSafe': 'Nothing was deleted and no new identity was created. If there is an identity on this device, it is still there.',
     'keyStoreRetry': 'Try again',
@@ -694,11 +689,9 @@ const Map<String, Map<String, String>> strings = {
     'wpReceipt': 'A receipt with the transaction ID goes to this chat.',
     'wpInfo': 'Experimental wallet. A sent payment cannot be undone.',
     'wpSend': 'Send now',
-    'wpSentOk': 'Sent. Transaction {t}',
     'wpErr_zuWenig': 'Not enough money in the wallet for amount and fee.',
     'wpErr_unterStaubgrenze': 'The amount is too small to send (dust).',
     'wpErr_keineMuenzen': 'The wallet is empty.',
-    'wpErrNetz': 'The server did not answer: {e}',
     'wallet': 'Bitcoin wallet',
     'walletSub': 'Experimental. Send and receive without another app.',
     'walletIntro': 'A small Bitcoin wallet inside BitDM. It has its own 12 words, independent of your BitDM identity, and asks an Esplora server of your choice for balance and fees. That server sees your wallet addresses and your IP address.\n\nEXPERIMENTAL. Its words are stored encrypted, behind the same lock as your messages. Start on a test network. Real money only once you accept the risk.',
@@ -741,14 +734,14 @@ const Map<String, Map<String, String>> strings = {
     'restoreLink': 'Ich habe schon 12 Wörter',
     'restoreLinkSub': 'Telefon verloren oder gewechselt? Hier holst du deine Identität zurück.',
     'restoreTitle': 'Identität wiederherstellen',
-    'restoreIntro': 'Gib die 12 Wörter in der Reihenfolge ein, in der du sie notiert hast. Die Reihenfolge zählt. Dieselben Wörter in anderer Folge sind eine andere Identität.\n\nAlte Nachrichten kommen nicht mit. Dieses Gerät beginnt mit einer leeren Unterhaltungsliste und sieht ab jetzt alles Neue.\n\nBenutzt schon ein anderes Gerät diese Wörter, bleibt es angemeldet, bis es abgemeldet wird. Lass dieses Gerät von dort bestätigen, oder melde hier alle anderen Geräte ab, wenn dein altes Telefon weg ist. Wurde dein altes Telefon ohne App-Sperre gestohlen, ist eine neue Identität sicherer.',
+    'restoreIntro': 'Gib die 12 Wörter in der Reihenfolge ein, in der du sie notiert hast. Die Reihenfolge zählt. Dieselben Wörter in anderer Folge sind eine andere Identität.\n\nAlte Nachrichten kommen nicht mit. Dieses Gerät sieht ab jetzt alles Neue.\n\nBenutzt schon ein anderes Gerät diese Wörter, bleibt es angemeldet, bis es abgemeldet wird. Lass dieses Gerät von dort bestätigen, dann kommen auch Kontakte und Gruppen mit. Oder melde hier alle anderen Geräte ab, wenn dein altes Telefon weg ist. Wurde dein altes Telefon ohne App-Sperre gestohlen, ist eine neue Identität sicherer.',
     'restoreHint': 'wort1 wort2 wort3 …',
     'restoreDo': 'Wiederherstellen',
     'restoreCount': 'Das sind {n} Wörter, es braucht {soll}.',
     'restoreUnknownWord': 'Ein Wort steht nicht in der Liste; es ist oben markiert. Meistens ein Tippfehler.',
     'restoreChecksum': 'Jedes Wort für sich ist gültig, zusammen ergeben sie aber nichts. Meist sind zwei vertauscht, oder eines ist ein anderes Wort aus derselben Liste. Prüfe die Reihenfolge.',
-    'restoreNote': 'Was zurückkommt: deine Identität und deine Adresse. Man kann dich wieder erreichen. Was NICHT von selbst zurückkommt: deine Nachrichten und Kontakte. Die lagen nur auf dem alten Telefon, verschlüsselt, und kein Server hatte je eine Kopie. Zurück holt sie nur eine Sicherung, die du selbst gemacht hast. Das ist kein Mangel, sondern der Grund, warum sie auch sonst niemand lesen konnte.',
-    'wiped': 'Alle Daten wurden gelöscht. Die alte Identität ist nicht wiederherstellbar.',
+    'restoreNote': 'Was zurückkommt: deine Identität und deine Adresse. Man kann dich wieder erreichen. Kontakte und Gruppen kommen mit, wenn ein anderes deiner Geräte dieses hier bestätigt. Was NICHT von selbst zurückkommt: deine Nachrichten. Die lagen nur auf dem alten Telefon, verschlüsselt, und kein Server hatte je eine Kopie. Zurück holt sie nur eine Sicherung, die du selbst gemacht hast. Das ist kein Mangel, sondern der Grund, warum sie auch sonst niemand lesen konnte.',
+    'wiped': 'Alle BitDM-Daten auf diesem Gerät wurden gelöscht. Mit deinen 12 Wörtern kannst du die alte Identität wiederherstellen.',
     'restoreUnknownId': 'Zu diesen 12 Wörtern kennt der Server kein Gerät. Ein einzelnes vertauschtes Wort kann die Prüfung trotzdem bestehen und zu einer anderen, leeren Identität führen. Prüfe jedes Wort und die Reihenfolge. Stimmen sie (lange unbenutzt oder ein anderer Server), behalte sie.',
     'restoreUnknownAgain': 'Wörter neu eingeben', 'restoreUnknownOk': 'Die Wörter stimmen',
     'creating': 'Identität wird angelegt',
@@ -757,23 +750,22 @@ const Map<String, Map<String, String>> strings = {
     'wipeFailed': 'Das Löschen wurde nicht fertig. Vielleicht liegen noch Daten auf diesem Gerät. Versuch es noch einmal.',
     'phraseTitle': 'Deine 12 Wörter',
     'phraseSub': 'Das ist der einzige Weg zurück, wenn dieses Telefon verloren, kaputt oder gelöscht ist. Es gibt keinen Server, der sie wiederherstellen könnte. Chats und Kontakte kommen damit nicht zurück, nur mit einer Sicherung.',
-    'phraseWarn': 'Schreib sie auf Papier, in dieser Reihenfolge. Wer sie hat, IST du. Niemals abfotografieren, niemals auf einer Webseite eingeben.',
+    'phraseWarn': 'Schreib sie auf Papier, in dieser Reihenfolge. Wer sie hat, IST du. Niemals abfotografieren und niemals auf einer Webseite eingeben. Einzige Ausnahme: BitDM im Browser unter bitdm.net/app.',
     'phraseDone': 'Habe ich notiert',
     'chooseChat': 'Wähle links einen Chat.',
     'noChats': 'Noch keine Chats. Teile deine ID, damit dich jemand hinzufügen kann.\n\nHast du hier deine 12 Wörter eingegeben? Dann bleiben alte Nachrichten auf dem anderen Gerät. Alles Neue erscheint auf beiden.',
     'badAddress': 'Das ist keine gültige BitDM-ID. Prüfe sie auf Tippfehler.',
-    'tooLong': 'Diese Nachricht ist zu lang. BitDM trägt bis zu 4096 Zeichen auf einmal. Teile sie in zwei.',
+    'tooLong': 'Diese Nachricht ist zu lang. Teile sie in zwei.',
     'safetyNumber': 'Prüfnummer',
     'verifyNoSession': 'Verfügbar, sobald ihr eine Nachricht ausgetauscht habt. Die Nummer entsteht aus den Schlüsseln von euch beiden.',
 
     'scanHint': 'Halte die Kamera auf den QR-Code des anderen. Es wird nichts gespeichert und nichts gesendet; das Bild wird nur auf diesem Gerät gelesen.',
-    'scanNoCamera': 'Keine Kamera verfügbar. Ohne Kamerazugriff lässt sich der Code nicht lesen. Du kannst die Adresse stattdessen einfügen.',
-    'waitingForAccept': 'Anfrage gesendet, wartet auf Bestätigung',
+    'scanNoCamera': 'Keine Kamera gefunden, oder sie startet nicht.',
     'locked': 'Gesperrt',
-    'lockedSub': 'Die Identität auf diesem Telefon ist verschlossen. Sie geht nur mit einer eingerichteten Entsperr-Methode auf. Der Schlüssel selbst liegt nirgends lesbar auf diesem Gerät, auch nicht mit Root, auch nicht mit der Datei in der Hand.',
+    'lockedSub': 'Die Identität auf diesem Telefon ist verschlossen. Sie geht nur mit einer eingerichteten Entsperr-Methode oder deinen 12 Wörtern auf. Der Schlüssel selbst liegt nirgends lesbar auf diesem Gerät, auch nicht für jemanden, der es ganz in der Hand hat oder seine Dateien kopiert.',
     'unlock': 'Entsperren',
     'unlockStick': 'Mit Sicherheitsschlüssel',
-    'lockedNoFactor': 'Zu dieser Identität ist keine brauchbare Entsperr-Methode eingerichtet. Vermutlich ist die Datei mit den gesperrten Daten beschädigt. Deine 12 Wörter holen die Identität auf einem anderen Gerät zurück; die Nachrichten auf diesem Telefon sind verloren.',
+    'lockedNoFactor': 'Die Datei mit deiner App-Sperre ist beschädigt, deshalb geht keine Entsperr-Methode mehr. Deine Nachrichten sind noch da. Öffne BitDM mit deinen 12 Wörtern und richte danach eine neue Sperre ein.',
     'stickIntro': 'Der Schlüssel trägt ein Geheimnis, das sich nicht von ihm herunterkopieren lässt. Das Einrichten braucht ZWEI Berührungen: eine, um den Zugang anzulegen, eine, um das Geheimnis zu holen. Das ist kein Fehler; anders geht es nicht.',
     'stickUsb': 'Einstecken',
     'stickNfc': 'Auflegen',
@@ -783,7 +775,7 @@ const Map<String, Map<String, String>> strings = {
     'stickPinWrong': 'PIN falsch.',
     'stickPinWrongLeft': 'PIN falsch. Noch {n} Versuche, dann sperrt sich der Schlüssel endgültig.',
     'stickPinNeeded': 'Dieser Schlüssel hat eine PIN. Gib sie oben ein.',
-    'stickLostNote': 'Geht der Schlüssel verloren, lässt sich dieser Zugang nicht mehr öffnen. Richte eine zweite Entsperr-Methode ein. Deine 12 Wörter holen die Identität auf einem anderen Gerät zurück.',
+    'stickLostNote': 'Geht der Schlüssel verloren, öffnen nur noch eine zweite Entsperr-Methode oder deine 12 Wörter BitDM. Richte am besten eine zweite ein.',
     'lockNoScreenLock': 'Keine Bildschirmsperre eingerichtet',
     'lockNoScreenLockBody': 'Dieses Telefon hat keine Bildschirmsperre, also gibt es nichts, woran sich der Schlüssel binden ließe. Richte in den Android-Einstellungen zuerst einen Fingerabdruck oder eine PIN ein. Eine Sperre, die jeder öffnet, wäre keine.',
     'notifOne': 'Neue Nachricht',
@@ -793,7 +785,7 @@ const Map<String, Map<String, String>> strings = {
     'fidoNoNfc': 'NFC ist aus oder nicht verfügbar. In den Android-Einstellungen einschalten.',
     'myId': 'Meine ID', 'myIdSub': 'Teile sie, damit dich jemand hinzufügen kann.', 'share': 'Teilen', 'copy': 'Kopieren', 'copied': 'Kopiert',
     'myIdEmpty': 'Noch keine Identität. Leg auf dem Startbildschirm eine an oder hol eine bestehende aus deinen 12 Wörtern zurück. Dann steht deine ID hier.',
-    'idNote': 'Die ID enthält keinen privaten Schlüssel. Details unter Einstellungen › Sicherheit.',
+    'idNote': 'Die ID enthält keinen privaten Schlüssel. Du kannst sie weitergeben.',
     'geraeteEins': 'Ein Gerät benutzt diese Identität.',
     'geraeteViele': '{n} Geräte benutzen diese Identität. Wer deine 12 Wörter hat, bekommt von jeder Nachricht eine eigene Kopie. Ein Gerät abmelden geht nicht.',
     // Geraeteliste (docs/GERAETEABMELDUNG.md). Der Satz oben gilt nur noch
@@ -805,9 +797,9 @@ const Map<String, Map<String, String>> strings = {
     'geraeteSeit': 'seit {d}',
     'geraeteOhneName': 'Gerät {n}',
     'geraeteAbmelden': 'Abmelden',
-    'geraeteAbmeldenFrage': '{name} abmelden? Es bekommt ab sofort keine Nachrichten mehr und vergisst deine 12 Wörter. Seine Unterhaltungen bleiben dort verschlüsselt liegen; nur deine 12 Wörter öffnen sie wieder.',
+    'geraeteAbmeldenFrage': '{name} abmelden? Es bekommt ab sofort keine Nachrichten mehr und vergisst deine 12 Wörter. Seine Unterhaltungen und seine Bitcoin-Wallet bleiben dort verschlüsselt liegen; nur deine 12 Wörter öffnen sie wieder.',
     'geraeteDiesesAbmelden': 'Dieses Gerät abmelden',
-    'geraeteDiesesAbmeldenFrage': 'Dieses Gerät abmelden? Es vergisst deine 12 Wörter und bekommt keine Nachrichten mehr. Deine anderen Geräte laufen weiter.',
+    'geraeteDiesesAbmeldenFrage': 'Dieses Gerät abmelden? Es vergisst deine 12 Wörter und bekommt keine Nachrichten mehr. Deine Unterhaltungen und deine Bitcoin-Wallet bleiben hier verschlüsselt liegen; nur deine 12 Wörter öffnen sie wieder. Deine anderen Geräte laufen weiter.',
     'geraeteAlleAnderen': 'Alle anderen abmelden',
     'geraeteAlleAnderenFrage': 'Alle Geräte außer diesem abmelden?',
     'geraeteHinzufuegen': 'Gerät hinzufügen',
@@ -822,7 +814,7 @@ const Map<String, Map<String, String>> strings = {
     'geraeteFehler': 'Das hat nicht geklappt. Verbindung prüfen und noch einmal versuchen.',
     'geraeteWoerterHinweis': 'Wer deine 12 Wörter kennt, kann alle deine Geräte abmelden und selbst übernehmen. Ist das passiert (etwa weil das Telefon entsperrt gestohlen wurde oder die Wörter herumlagen), hilft nur eine neue Identität.',
     'beitrittTitel': 'Dieses Gerät ist noch nicht bestätigt',
-    'beitrittText': 'Deine Identität ist schon auf einem anderen Gerät angemeldet. Öffne dort Einstellungen › Meine ID › Geräte verwalten › Gerät hinzufügen und gib den Code hier ein.',
+    'beitrittText': 'Deine Identität ist schon auf einem anderen Gerät angemeldet. Öffne dort Einstellungen › Geräte › Gerät hinzufügen und gib den Code hier ein.',
     'beitrittCode': 'Code vom anderen Gerät',
     'beitrittSenden': 'Bestätigen lassen',
     'beitrittWartet': 'Warte auf das andere Gerät …',
@@ -832,8 +824,8 @@ const Map<String, Map<String, String>> strings = {
     'beitrittZuruecksetzen': 'Alle anderen Geräte abmelden',
     'beitrittZuruecksetzenFrage': 'Alle anderen Geräte dieser Identität werden abgemeldet und bekommen ab sofort nichts mehr. Nimm das, wenn dein Telefon weg ist. Wer deine 12 Wörter kennt, kann dasselbe tun. War das Telefon entsperrt oder sind die Wörter nicht sicher, leg danach eine neue Identität an.',
     'abgemeldetHinweis': 'Dieses Gerät wurde abgemeldet{von}. Deine Unterhaltungen liegen verschlüsselt hier; mit deinen 12 Wörtern holst du sie zurück. Ein anderes Gerät muss das dann bestätigen.',
-    'abgemeldetVon': ' von {name}',
-    'connBeitritt': 'Gerät nicht bestätigt',
+    'abgemeldetVon': ' von deinem Gerät „{name}“',
+    'connBeitritt': 'Nicht bestätigt',
     'shareFailed': 'Es wurde keine App zum Teilen gefunden.',
     'addTitle': 'Kontakt hinzufügen', 'idLabel': 'BitDM-ID', 'paste': 'Einfügen', 'scan': 'QR scannen', 'sendReq': 'Anfrage senden',
     'pending': 'Ausstehend', 'reqSentNote': 'Anfrage gesendet. Sobald die Gegenseite annimmt, kannst du den Chat hier öffnen.',
@@ -847,12 +839,12 @@ const Map<String, Map<String, String>> strings = {
     'reqKnownNote': 'Steht schon in deinen Kontakten; gesendet wurde nichts.',
 
     'addFoot': 'Vor der Bestätigung werden keine Nachrichten übertragen. Ein Kontakt kann jederzeit einseitig entfernt werden.',
-    'chats': 'Chats', 'connOnline': 'verbunden', 'connConnecting': 'verbindet', 'connOffline': 'offline', 'connError': 'keine Verbindung', 'connGeraeteVoll': 'zu viele Geräte', 'wantsChat': 'Möchte einen verschlüsselten Chat mit dir beginnen.', 'accept': 'Annehmen', 'decline': 'Ablehnen',
+    'chats': 'Chats', 'connOnline': 'verbunden', 'connConnecting': 'verbindet', 'connOffline': 'offline', 'connError': 'getrennt', 'connGeraeteVoll': 'zu viele Geräte', 'wantsChat': 'Möchte einen verschlüsselten Chat mit dir beginnen.', 'accept': 'Annehmen', 'decline': 'Ablehnen',
     'encDetails': 'Verschlüsselt · Details', 'message': 'Nachricht', 'send': 'Senden',
     'encryption': 'Verschlüsselung', 'protocol': 'Protokoll', 'sessionKey': 'Sitzungsschlüssel', 'selfDestruct': 'Selbstlöschende Nachrichten',
     'selfDestructSub': 'Optional, pro Gerät', 'readReceipts': 'Lesebestätigungen', 'readReceiptsSub': 'Standard: an',
     'close': 'Schließen',
-    'secureTitle': 'Gerät absichern', 'secureSub': 'Deine Identität liegt nur hier. Ohne Nachweis öffnet BitDM ohne Rückfrage, und wer an dieses Gerät kommt, kann deine Nachrichten lesen und deine Identität übernehmen.',
+    'secureTitle': 'Gerät absichern', 'secureSub': 'Deine Identität liegt auf diesem Gerät. Ohne Nachweis öffnet BitDM ohne Rückfrage, und wer an dieses Gerät kommt, kann deine Nachrichten lesen und deine Identität übernehmen.',
     'secureSkipAsk': 'Ohne Schutz weiter?',
     'secureSkipBody': 'Ohne App-Passwort oder andere Entsperr-Methode liegen deine Schlüssel im Schlüsselbund dieses Geräts, und BitDM öffnet ohne Rückfrage. Wer dieses Gerät benutzen kann oder seine Dateien samt Schlüsselbund kopiert, liest jede Nachricht und kann deine Identität benutzen. Eine Entsperr-Methode kannst du später unter Einstellungen › Zugriff hinzufügen.',
     'secureSkipBack': 'Zurück', 'secureSkipYes': 'Ohne Schutz weiter',
@@ -867,7 +859,7 @@ const Map<String, Map<String, String>> strings = {
     'pwHint': 'Passwort',
     'pwAgain': 'Wiederholen',
     'pwMismatch': 'Die beiden Eingaben sind verschieden.',
-    'pwLostNote': 'Vergessen heißt weg. Es gibt kein Zurücksetzen. Deine 12 Wörter holen die Identität auf einem anderen Gerät zurück.',
+    'pwLostNote': 'Wir können es nicht zurücksetzen. Vergisst du es, öffnen nur noch eine andere Entsperr-Methode oder deine 12 Wörter BitDM.',
     'pwUnlockHint': 'Dein BitDM-Passwort. Nicht die Telefon-PIN und nicht die PIN des Sicherheitsschlüssels.',
     'unlockBio': 'Fingerabdruck',
     'unlockDevPin': 'Gerätesperre',
@@ -883,21 +875,20 @@ const Map<String, Map<String, String>> strings = {
     'bg15Note': 'Verbindet sich alle 15 Minuten kurz. Fühlt sich fast wie ständig an, braucht spürbar weniger Akku als eine dauerhafte Verbindung und kommt ohne zweite App aus. Der sinnvolle Standard. Nimm das, wenn nichts dagegen spricht.',
     'bg60Note': 'Einmal pro Stunde. Reicht, wenn niemand auf eine sofortige Antwort wartet. Am Akku kaum messbar.',
     'bg240Note': 'Viermal am Tag. Für alle, die BitDM eher wie ein Postfach behandeln als wie einen Chat.',
-    'bgConflict': 'Das geht gerade nicht: der Relay antwortet nur auf eine Unterschrift mit deinem Identitätsschlüssel, und der liegt hinter der App-Sperre. Bei „Wieder sperren nach: Sofort" hat die App keinen Schlüssel, sobald du sie weglegst. Dauerhaft im Hintergrund empfängt sie nur mit „Nie". Bei 1 oder 5 Minuten empfängt sie nur, bis die Frist um ist. Sonst kommen Nachrichten beim Öffnen an.',
-    'bgUntilLock': 'Im Hintergrund empfängt die App nur, bis die Sperrfrist um ist. Danach ist sie zu und holt Nachrichten erst nach dem Entsperren. Kommt die nächste Abfrage in diesem Takt später, kommt im Hintergrund gar nichts an. Dauerhaft geht es nur mit „Wieder sperren nach: Nie".',
+    'bgConflict': 'Das geht gerade nicht. Bei „Wieder sperren nach: Sofort“ sperrt BitDM, sobald du es weglegst, und gesperrt kann es nichts abholen: Der Relay antwortet nur auf deinen Schlüssel, und der liegt hinter der App-Sperre. Mit 5 Minuten empfängt BitDM, bis die Zeit um ist, mit „Nie“ die ganze Zeit. Sonst kommen Nachrichten an, wenn du entsperrst.',
+    'bgUntilLock': 'Im Hintergrund empfängt BitDM, bis die Sperrfrist um ist. Bis dahin kommen Nachrichten sofort an. Danach ist es gesperrt und holt sie nach dem Entsperren. Die ganze Zeit geht es nur mit „Wieder sperren nach: Nie“.',
     'bgNotifTitle': 'BitDM',
     'bgNotifText': 'Empfangsbereit',
     'pushGuideTitle': 'Anstoß einrichten',
-    'pushGuideIntro': 'Anstoß braucht eine kleine Helfer-App auf dem Telefon, die eine Verbindung für alle Apps hält, die sie nutzen. BitDM nimmt ntfy. Vier Schritte, zwei Minuten.',
     'pushGuideLink': 'Anleitung nochmal zeigen',
     'pushStep1': 'ntfy installieren',
     'pushStep1Sub': 'Kostenlos und quelloffen. Beide Läden gehen (F-Droid, wenn du Google meiden willst).',
     'pushStep2': 'In ntfy den Server eintragen',
-    'pushStep2Sub': 'ntfy öffnen → Einstellungen → Allgemein → „Standardserver". Was dort steht löschen und diese Adresse eintragen:',
+    'pushStep2Sub': 'ntfy öffnen → Einstellungen → Allgemein → „Standardserver“. Was dort steht löschen und diese Adresse eintragen:',
     'pushStep3': 'Prüfen, dass UnifiedPush an ist',
-    'pushStep3Sub': 'In ntfy: Einstellungen → Erweitert → „UnifiedPush aktivieren". Ist normalerweise schon an, nur zur Sicherheit.',
+    'pushStep3Sub': 'In ntfy: Einstellungen → Erweitert → „UnifiedPush aktivieren“. Ist normalerweise schon an, nur zur Sicherheit.',
     'pushStep4': 'Zurückkommen und Anstoß wählen',
-    'pushStep4Sub': 'Hier unter Empfang. NICHT das + in ntfy drücken; das ist für Themen, die du von Hand abonnierst. BitDM meldet sich selbst an; danach erscheint in ntfy von allein ein Abo, das mit „up" anfängt. Nicht anfassen.',
+    'pushStep4Sub': 'Hier unter Empfang. NICHT das + in ntfy drücken; das ist für Themen, die du von Hand abonnierst. BitDM meldet sich selbst an; danach erscheint in ntfy von allein ein Abo, das mit „up“ anfängt. Nicht anfassen.',
     'pushOrderWarning': 'Die Reihenfolge zählt. ntfy baut die Anstoß-Adresse aus dem Server, der IM MOMENT DES ANMELDENS eingestellt ist. Wer erst hier Anstoß wählt, bekommt eine Adresse auf ntfy.sh. BitDM lehnt sie ab, weil der Relay nur den eigenen Push-Server annimmt.',
     'pushOpenNtfy': 'ntfy öffnen',
     'pushNoNtfy': 'ntfy ist noch nicht installiert (Schritt 1).',
@@ -913,14 +904,14 @@ const Map<String, Map<String, String>> strings = {
     'minOne': 'Ohne Entsperr-Methode öffnet BitDM ohne Rückfrage.',
     'settings': 'Einstellungen', 'general': 'Allgemein', 'security': 'Sicherheit', 'identity': 'Identität', 'emergency': 'Notfall',
     'language': 'Sprache', 'languageSub': 'Gilt für die ganze App', 'appearance': 'Erscheinungsbild', 'appearanceSub': 'Standard: dunkel',
-    'screenshot': 'Screenshot-Schutz', 'screenshotSub': 'Warnhinweis im Chat, Vorschau geblockt',
+    'screenshot': 'Screenshot-Schutz', 'screenshotSub': 'Keine Bildschirmfotos von BitDM, leeres Bild in der App-Übersicht',
     'myIdQr': 'Meine ID & QR',
-    'panic': 'Panik-Modus', 'panicSub': 'Identität, Kontakte und Nachrichten sofort und unwiderruflich löschen.',
-    'panicTitle': 'Alles löschen?', 'panicBody': 'Diese Identität, alle Kontakte und alle Nachrichten werden von diesem Gerät entfernt. Es gibt keine Wiederherstellung.',
+    'panic': 'Panik-Modus', 'panicSub': 'Identität, Kontakte und Nachrichten sofort von diesem Gerät löschen.',
+    'panicTitle': 'Alles löschen?', 'panicBody': 'Diese Identität, alle Kontakte und alle Nachrichten werden von diesem Gerät entfernt.\n\nMit deinen 12 Wörtern kannst du die Identität wiederherstellen. Ohne sie ist sie für immer weg. Kontakte und Nachrichten kommen nur aus einer Sicherung zurück.',
     'cancel': 'Abbrechen', 'delete': 'Löschen',
     'dark': 'Dunkel', 'light': 'Hell', 'off': 'Aus', 'h1': '1 Std.', 'h24': '24 Std.', 'd7': '7 Tage', 'on': 'An',
     'navChats': 'Chats', 'navId': 'Meine ID', 'navSet': 'Einstellungen',
-    'voice': 'Sprachnachricht', 'newContact': 'Neuer Kontakt',
+    'voice': 'Sprachnachricht', 'newContact': 'Noch keine Nachrichten',
     'reply': 'Antworten', 'copyMsg': 'Kopieren', 'edit': 'Bearbeiten', 'deleteAll': 'Für alle löschen', 'deleteMe': 'Für mich löschen',
     'edited': 'bearbeitet', 'deletedMsg': 'Diese Nachricht wurde gelöscht', 'deletedMine': 'Du hast diese Nachricht gelöscht',
     'replyTo': 'Antwort auf', 'editing': 'Bearbeiten', 'replyGone': 'Ursprüngliche Nachricht nicht verfügbar', 'attachment': 'Anhang',
@@ -932,7 +923,6 @@ const Map<String, Map<String, String>> strings = {
     'groupYou': 'Du', 'groupAdd': 'Mitglieder hinzufügen', 'groupRename': 'Umbenennen',
     'groupLeave': 'Gruppe verlassen', 'groupNew': 'Neue Gruppe', 'groupLeft': 'Du hast diese Gruppe verlassen',
     'groupLeaveAsk': 'Gruppe verlassen?',
-    'groupLeaveBody': 'Du bekommst dann keine Nachrichten dieser Gruppe mehr. Der Verlauf bleibt auf diesem Gerät. Zurück kommst du nur, wenn der Admin dich wieder hinzufügt.',
     'groupNotMember': 'Du bist nicht mehr Mitglied dieser Gruppe.',
     'groupNoContacts': 'Noch keine Kontakte zum Hinzufügen.',
     'groupInvalid': 'Eine Gruppe braucht einen Namen und 1 bis 19 weitere Mitglieder.',
@@ -942,7 +932,7 @@ const Map<String, Map<String, String>> strings = {
     'micDeniedForever': 'Das Mikrofon ist gesperrt. Für Sprachnachrichten in den Systemeinstellungen erlauben.',
     'micFailed': 'Die Aufnahme ließ sich nicht starten.',
     'backup': 'Sicherung',
-    'backupCreate': 'Erstellen', 'backupRestore': 'Einspielen', 'backupSaved': 'Gespeichert:', 'backupFailed': 'Die Sicherung ließ sich nicht speichern. Es wurde keine Datei angelegt.', 'backupRestored': 'Nachrichten dazugekommen:',
+    'backupCreate': 'Erstellen', 'backupRestore': 'Einspielen', 'backupSaved': 'Gespeichert:', 'backupFailed': 'Nicht gespeichert: Die Sicherung ist dort nicht vollständig angekommen. Vielleicht ist der Speicher voll. Versuch es an einem anderen Ort.', 'backupRestored': 'Nachrichten dazugekommen:',
     'backupWrong': 'Diese Sicherung gehört zu einer anderen Identität oder ist beschädigt.',
     'poll': 'Umfrage', 'pollNew': 'Neue Umfrage', 'pollQuestion': 'Frage', 'pollOption': 'Antwort',
     'pollMulti': 'Mehrere Antworten erlaubt', 'pollSingle': 'Eine Antwort', 'pollInvalid': 'Eine Umfrage braucht eine Frage und 2 bis 10 Antworten.',
@@ -953,13 +943,13 @@ const Map<String, Map<String, String>> strings = {
     'cmd_timer': 'Selbstlöschen hier: 1h · 24h · 7d · aus · std', 'cmd_verify': 'Prüfnummer zeigen', 'cmd_poll': 'Umfrage anlegen', 'cmd_shrug': 'Schulterzucken anhängen', 'cmdTimerBad': 'Zum Beispiel /timer 1h, 24h, 7d, aus oder std', 'cmdThemeBad': 'Kein Thema mit diesem Namen', 'cmdVerifyNone': 'Nur ein Einzelchat hat eine Prüfnummer',
     'star': 'Markieren', 'unstar': 'Markierung entfernen', 'starEmpty': 'Noch nichts markiert. Nachricht lange drücken und Markieren wählen. Das bleibt nur auf diesem Gerät.', 'filterAll': 'Alle', 'filterUnread': 'Ungelesen', 'filterGroups': 'Gruppen', 'filterStarred': 'Markiert',
     'quietHours': 'Ruhezeiten', 'quietHoursSub': 'In diesem Fenster keine Benachrichtigungen; angeheftete Chats kommen trotzdem durch. Ankommen tut alles.', 'quietFrom': 'Von', 'quietTo': 'Bis',
-    'trustTitle': 'Vertrauenskontakte', 'trustSub': 'Teile deine 12 Wörter in Stücke für Freunde. Einige zusammen stellen deine Identität wieder her; eines allein verrät nichts.', 'trustCreate': 'Teile erzeugen', 'trustHow': 'Wie viele Teile, und wie viele braucht es zum Wiederherstellen?', 'trustSheetTitle': 'Je {k} dieser {n} Teile stellen deine Identität wieder her', 'trustWarn': 'Gib jeden Teil einer anderen Person. Niemand darf {k} Teile haben. Zusammen sind sie deine Identität.', 'trustPart': 'TEIL', 'trustSend': 'Senden an…', 'trustMsg': 'Das ist ein Wiederherstellungsteil für meine BitDM-Identität. Bitte diese Nachricht aufheben und nicht weiterleiten. Nur zurückschicken, wenn ich dich persönlich darum bitte.', 'trustSent': 'Teil gesendet', 'trustNoContacts': 'Noch keine Kontakte', 'restoreParts': 'Statt der Wörter gehen auch die Teile deiner Vertrauenskontakte, alle in dieses Feld.', 'restorePartsBad': 'Die Teile passen nicht zusammen:',
+    'trustTitle': 'Vertrauenskontakte', 'trustSub': 'Teile deine 12 Wörter in Stücke für Freunde. Einige zusammen stellen deine Identität wieder her; eines allein verrät nichts.', 'trustCreate': 'Teile erzeugen', 'trustHow': 'Wie viele Teile braucht es zum Wiederherstellen, und wie viele gibt es? 3 / 5 heißt: Du verteilst fünf, drei davon genügen.', 'trustSheetTitle': 'Je {k} dieser {n} Teile stellen deine Identität wieder her', 'trustWarn': 'Gib jeden Teil einer anderen Person. Niemand darf {k} Teile haben. Zusammen sind sie deine Identität.', 'trustPart': 'TEIL', 'trustSend': 'Senden an…', 'trustMsg': 'Das ist ein Wiederherstellungsteil für meine BitDM-Identität. Bitte diese Nachricht aufheben und nicht weiterleiten. Nur zurückschicken, wenn ich dich persönlich darum bitte.', 'trustSent': 'Teil gesendet', 'trustNoContacts': 'Noch keine Kontakte', 'restoreParts': 'Statt der Wörter gehen auch die Teile deiner Vertrauenskontakte, alle in dieses Feld.', 'restorePartsBad': 'Die Teile passen nicht zusammen:',
     'attachOnce': 'Foto, einmal ansehen', 'onceTag': 'Einmal', 'onceSent': 'gesendet', 'onceView': 'Ansehen', 'oncePlay': 'Abspielen', 'onceViewed': 'Angesehen, weg', 'onceOnlyImages': 'Einmal-Ansicht geht mit Fotos (und Sprachnachrichten über 1× beim Aufnehmen).', 'onceToggle': 'Als Einmal-Ansicht senden', 'imageUnreadable': 'Dieses Bild lässt sich hier nicht zeigen.',
     'listCreate': 'Neue Verteilerliste', 'listName': 'Name der Liste', 'listTag': 'LISTE', 'listExplain': 'Eine Nachricht, einzeln an jede Person verschickt. Niemand sieht, wer sie noch bekam; sie kommt als gewöhnliche Nachricht im Einzelchat an.', 'listDelete': 'Liste löschen', 'listSent': 'An {n} geschickt', 'listInvalid': 'Ein Name und mindestens ein Kontakt.',
     'backupFilesAsk': 'Die geholten Anhänge selbst mitsichern? Bis 100 MB passen hinein, kleinste zuerst; Einmal-Ansichten nie. Ohne bleibt die Sicherung klein, und Anhänge lassen sich nur holen, solange sie noch im Zwischenlager liegen (14 Tage).', 'backupNoFiles': 'Ohne Dateien', 'backupWithFiles': 'Mit Dateien',
     'msgInfo': 'Zugestellt an', 'msgInfoSub': 'Zwei Haken: auf dem Gerät des Mitglieds angekommen. Die Nachricht zeigt zwei Haken, sobald alle sie haben.',
     'torTitle': 'Über Tor verbinden', 'torSub': 'Alles zum Relay und ins Zwischenlager geht über Orbot (SOCKS5 auf 127.0.0.1:{port}). Der Relay wird als Onion-Dienst erreicht; weder er noch ein Tor-Ausgang sieht deine IP-Adresse. Orbot muss laufen; der Nahbereich ist davon nicht betroffen.',
-    'wipeTitle': 'Fernlöschung durch Vertrauenskontakte', 'wipeSub': 'Ist dein Telefon weg oder beschlagnahmt, können mehrere Vertrauenskontakte es gemeinsam löschen lassen.', 'wipeSetup': 'Einrichten', 'wipeOn': 'An ({k} von {n} Kontakten)', 'wipeExplain': 'So funktioniert es:\n• Auslösen können nur die Kontakte, die du unten ankreuzt, niemand sonst.\n• Mindestens so viele verschiedene wie gewählt (k von n) müssen binnen 24 Stunden darum bitten.\n• Dann läuft ein Countdown von 10 Minuten mit Benachrichtigung. Abbrechen kannst du ihn in der App, nur mit deiner Entsperrung.\n• Danach wird alles auf diesem Gerät gelöscht: Identität, Kontakte, Nachrichten, Anhänge. Mit deinen 12 Wörtern holst du die Identität auf einem anderen Gerät zurück.\n• Deine Vertrauenskontakte bitten entweder mit dem Befehl /wipe oder, indem sie dir dein Codewort schreiben. Das Codewort sagst du ihnen selbst, persönlich.\n• Grenze: Es wirkt nur, solange BitDM auf diesem Telefon entsperrt und online ist. Ein gesperrtes Telefon kann die Bitte nicht lesen.', 'wipeEnable': 'Fernlöschung erlauben', 'wipeThreshold': 'Wie viele müssen bitten', 'wipeTooFew': 'Wähle mindestens {k} Kontakte.', 'wipeAskTitle': 'Um Fernlöschung bitten?', 'wipeAskText': 'Damit bittest du {id}, das Telefon zu löschen. Es passiert nur, wenn du als Vertrauenskontakt eingetragen bist und genug andere ebenfalls bitten. Nur tun, wenn die Person dich darum gebeten hat.', 'wipeSend': 'Anfrage senden', 'wipeSent': 'Löschanfrage gesendet', 'wipeBanner': 'Fernlöschung in {m} Min., angefordert von deinen Vertrauenskontakten.', 'wipeCancelled': 'Fernlöschung abgebrochen', 'wipeNotify': 'BitDM braucht deine Aufmerksamkeit.', 'cmd_wipe': 'Telefon dieses Kontakts um Löschung bitten (nur als Vertrauenskontakt)',
+    'wipeTitle': 'Fernlöschung durch Vertrauenskontakte', 'wipeSub': 'Ist dein Telefon weg oder beschlagnahmt, können mehrere Vertrauenskontakte es gemeinsam löschen lassen, solange BitDM darauf entsperrt ist.', 'wipeSetup': 'Einrichten', 'wipeOn': 'An ({k} von {n} Kontakten)', 'wipeExplain': 'So funktioniert es:\n• Auslösen können nur die Kontakte, die du ankreuzt, niemand sonst.\n• Mindestens so viele verschiedene wie gewählt (k von n) müssen binnen 24 Stunden darum bitten.\n• Dann läuft ein Countdown von 10 Minuten mit Benachrichtigung. Abbrechen kannst du ihn in der App, nur mit deiner Entsperrung.\n• Danach wird alles auf diesem Gerät gelöscht: Identität, Kontakte, Nachrichten, Anhänge. Mit deinen 12 Wörtern holst du die Identität auf einem anderen Gerät zurück.\n• Deine Vertrauenskontakte bitten entweder mit dem Befehl /wipe oder, indem sie dir dein Codewort schreiben. Das Codewort sagst du ihnen selbst, persönlich.', 'wipeEnable': 'Fernlöschung erlauben', 'wipeThreshold': 'Wie viele müssen bitten', 'wipeTooFew': 'Wähle mindestens {k} Kontakte.', 'wipeAskTitle': 'Um Fernlöschung bitten?', 'wipeAskText': 'Damit bittest du {id}, das Telefon zu löschen. Es passiert nur, wenn du als Vertrauenskontakt eingetragen bist und genug andere ebenfalls bitten. Nur tun, wenn die Person dich darum gebeten hat.', 'wipeSend': 'Anfrage senden', 'wipeSent': 'Löschanfrage gesendet', 'wipeBanner': 'Fernlöschung in {m} Min., angefordert von deinen Vertrauenskontakten.', 'wipeCancelled': 'Fernlöschung abgebrochen', 'wipeNotify': 'BitDM braucht deine Aufmerksamkeit.', 'cmd_wipe': 'Telefon dieses Kontakts um Löschung bitten (nur als Vertrauenskontakt)',
     'coverTitle': 'Tarnverkehr', 'coverSub': 'Solange verbunden, zu zufälligen Zeiten Rahmen senden, die von außen wie Nachrichten aussehen. Verbirgt vor jedem, der die Leitung beobachtet, wann du wirklich schreibst (nicht vor dem Relay). Kostet etwas Daten.',
     'notesEmpty': 'Noch nichts notiert',
     'themeDrift': 'Wandernde Themen', 'themeDriftSub': 'Die dunklen Themen schlüsseln sich langsam ineinander um.',
@@ -968,27 +958,24 @@ const Map<String, Map<String, String>> strings = {
     'panicPwBody': 'Wirst du je gezwungen zu entsperren, tippst du am Sperrbildschirm dieses Wort oder diesen Satz statt deines echten Passworts ein. BitDM löscht dann still diese Identität, alle Kontakte und alle Nachrichten und sieht danach aus wie frisch installiert.\n\nMindestens 4 Zeichen, Leerzeichen innen sind erlaubt. Jedes Zeichen zählt genau so, wie du es hier eingibst, auch Groß- und Kleinschreibung. Es darf nicht dein echtes Passwort sein.',
     'panicPwSame': 'Das ist dein echtes Passwort. Wähle ein anderes Wort.',
     'typingSetting': 'Tipp-Anzeige', 'typingSettingSub': 'Standard: aus. Nur sichtbar, wenn beide Seiten sie anhaben.',
-    'archived': 'Archiv', 'backToChats': 'Zurück zu den Chats', 'search': 'Nachrichten durchsuchen', 'noResults': 'Nichts gefunden',
+    'archived': 'Archiv', 'backToChats': 'Zurück zu den Chats', 'search': 'Chats und Nachrichten suchen', 'noResults': 'Nichts gefunden',
 
     // ---- Anhaenge ----
     'attach': 'Datei anhängen', 'attachSend': 'Wird geschickt', 'attachCancel': 'Senden abbrechen', 'attachGet': 'Datei holen',
     'attachAgain': 'Nochmal versuchen', 'attachOpen': 'Öffnen', 'attachGone': 'Nicht mehr da',
-    'attachGoneWhy': 'Anhänge liegen 14 Tage und verschwinden, sobald sie geholt wurden.',
+    'attachGoneWhy': 'Der Server hebt Anhänge höchstens 14 Tage auf. Dieser ist weg.',
     'attachHere': 'Auf diesem Gerät',
     'attachTooBig': 'Diese Datei ist zu groß. BitDM trägt bis zu 5 GB.',
     'attachFull': 'Der Speicher ist gerade voll. Versuch es später noch einmal.',
-    'attachQuota': 'Das Tagespensum ist aufgebraucht. Anhänge sind auf 10 GB pro Tag begrenzt.',
+    'attachQuota': 'Das Tagespensum ist aufgebraucht. Anhänge sind auf 25 GB pro Tag begrenzt.',
     'attachBroken': 'Diese Datei ist nicht heil angekommen. Bitte die Gegenstelle, sie noch einmal zu schicken.',
     'attachNet': 'Das ging nicht durch. Prüf die Verbindung und versuch es noch einmal.',
     'attachWeb': 'Dateien gehen im Browser nicht; dafür braucht es die App.',
     'attachNoPicker': 'Auf diesem System gibt es keine Dateiauswahl; dafür braucht es die App für Android, Windows oder Linux.',
-    'webOnboard': 'Browser-Fassung, eingeschränkt. Ohne App-Passwort bleibt deine '
-        'Identität nur bis zum Neuladen der Seite. Danach holst du sie mit den '
-        '12 Wörtern zurück. Mit App-Passwort bleibt sie verschlüsselt in diesem '
-        'Browser. Nahfunk, Dateien und Sprachnachrichten gibt es nur in der App.',
-    'webVolatile': 'Browser: Ohne App-Passwort ist deine Identität beim Neuladen '
-        'weg. Richte unter Einstellungen › Zugriff eines ein, dann bleibt sie '
-        'hier, verschlüsselt.',
+    'webOnboard': 'Im Browser kommen Nachrichten nur an, solange der Tab offen '
+        'ist. Dateien, Sprachnachrichten und Nahfunk gibt es nur in der App.',
+    'webVolatile': 'Ohne App-Passwort ist deine Identität weg, sobald du die '
+        'Seite neu lädst oder den Tab schließt.',
     'attachBusy': 'Eine Datei nach der anderen. Warte, bis die aktuelle durch ist.',
     'attachNoApp': 'Keine App auf diesem Gerät kann diese Art Datei öffnen.',
     'attachUnreadable': 'Dieser Anhang ließ sich auf diesem Gerät nicht entschlüsseln.',
@@ -1066,7 +1053,7 @@ const Map<String, Map<String, String>> strings = {
 
     // ---- Nur in der Naehe ----
     'nearOnly': 'Nur in der Nähe',
-    'nearOnlySub': 'BitDM spricht überhaupt keinen Server an, auch nicht zum Verbinden.',
+    'nearOnlySub': 'BitDM spricht überhaupt keinen Server an, weder zum Verbinden noch für die Wallet.',
     'nearOnlyNow': 'Was das gerade heißt',
     'nearOnlyWarn': 'Nichts verlässt dieses Telefon. Mit ausgeschaltetem Bluetooth '
         'gibt es überhaupt keinen Weg hinaus: was du schreibst, bleibt liegen und '
@@ -1108,7 +1095,7 @@ const Map<String, Map<String, String>> strings = {
     'nearbyOpenSettings': 'Einstellungen öffnen',
     'nearbyCost': 'Kostet Akku. Wer in Reichweite ist, sieht, dass da ein Gerät '
         'funkt, aber nur wer dich als Kontakt hat, erkennt, dass du es bist.',
-    'nearbyNeedsBoth': 'Schalte das hier mit ein, sonst warten Nachrichten nur.',
+    'nearbyNeedsBoth': 'Schalte darüber auch „Bluetooth benutzen“ ein, sonst warten Nachrichten nur.',
 
     // ---- Das Zeichen an einer Nachricht ----
     'viaNearby': 'Direkt',
@@ -1130,8 +1117,8 @@ const Map<String, Map<String, String>> strings = {
     'freshAuthPw': 'Gib dein App-Passwort ein, um fortzufahren.',
     'freshAuthNone': 'Keine deiner Anmeldearten funktioniert auf diesem Gerät.',
     'freshAuthNew': 'Anmeldearten, die seit dem letzten Entsperren dazukamen, gelten erst nach dem nächsten Entsperren als Bestätigung, etwa nach einem Neustart der App.',
-    'phraseShow': 'Wiederherstellungswörter zeigen',
-    'phraseShowSub': 'Die 12 Wörter, mit denen du deine Identität zurückholst. Fragt vorher nach deiner Anmeldung.',
+    'phraseShow': 'Deine 12 Wörter zeigen',
+    'phraseShowSub': 'Damit holst du deine Identität zurück. Fragt vorher nach deiner Anmeldung.',
     'phraseShowWarn': 'Wer diese Wörter sieht, kann du sein. Nicht fotografieren, nirgends eintippen.',
     'phraseShowFailed': 'Die Wörter ließen sich nicht laden.',
     'copiedSecret': 'Kopiert. Die Zwischenablage wird in 30 Sekunden geleert',
@@ -1147,7 +1134,6 @@ const Map<String, Map<String, String>> strings = {
     'metaFailed': 'Die Metadaten (Ort, Kamera, Zeit) ließen sich aus dieser Datei nicht entfernen. Trotzdem senden?',
     'metaNotRemoved': 'Nicht gesendet: die Metadaten ließen sich nicht entfernen.',
     'sendAnyway': 'Trotzdem senden',
-    'listSentFailed': 'An {n} geschickt, bei {f} gescheitert',
     'phraseInvalid': 'Diese Wörter sind keine gültige Wiederherstellungsphrase.',
     'pushForeign': 'Der Push-Verteiler nannte einen fremden Server. Er wurde ignoriert.',
     'wipeHow': 'So funktioniert es',
@@ -1178,7 +1164,7 @@ const Map<String, Map<String, String>> strings = {
     'updateNotif': 'BitDM {neu} ist verfügbar.',
     'keyArtLabel': 'Schlüsselbild',
     'keyStoreTitle': 'Schlüssel nicht erreichbar',
-    'keyStoreLinux': 'Kein Schlüsselbund erreichbar, oder er ist gesperrt. BitDM legt den Schlüssel deiner Identität dort ab und kann ohne ihn nicht öffnen.\n\nGNOME Keyring oder KWallet starten bzw. entsperren, dann erneut versuchen.',
+    'keyStoreLinux': 'Kein Schlüsselbund erreichbar, oder er ist gesperrt. BitDM legt den Schlüssel deiner Identität dort ab und kann ohne ihn nicht öffnen.\n\nGibt es schon einen (GNOME Keyring oder KWallet), starte oder entsperre ihn. Wenn nicht, installiere das Paket gnome-keyring und melde dich am Rechner neu an. Unter KDE schaltest du KWallet in den Systemeinstellungen ein. Dann versuch es erneut.',
     'keyStoreOther': 'Der Schlüsselspeicher dieses Geräts hat nicht geantwortet. BitDM legt den Schlüssel deiner Identität dort ab und kann ohne ihn nicht öffnen.\n\nGleich noch einmal versuchen. Klappt es dauerhaft nicht, das Gerät neu starten.',
     'keyStoreSafe': 'Es wurde nichts gelöscht und keine neue Identität angelegt. Gibt es auf diesem Gerät eine Identität, ist sie noch da.',
     'keyStoreRetry': 'Erneut versuchen',
@@ -1246,11 +1232,9 @@ const Map<String, Map<String, String>> strings = {
     'wpReceipt': 'Ein Beleg mit der Transaktionskennung geht in diesen Chat.',
     'wpInfo': 'Experimentelle Wallet. Eine gesendete Zahlung lässt sich nicht zurückholen.',
     'wpSend': 'Jetzt senden',
-    'wpSentOk': 'Gesendet. Transaktion {t}',
     'wpErr_zuWenig': 'Zu wenig Geld in der Wallet für Betrag und Gebühr.',
     'wpErr_unterStaubgrenze': 'Der Betrag ist zu klein zum Senden (Staub).',
     'wpErr_keineMuenzen': 'Die Wallet ist leer.',
-    'wpErrNetz': 'Der Server hat nicht geantwortet: {e}',
     'wallet': 'Bitcoin-Wallet',
     'walletSub': 'Experimentell. Senden und empfangen ohne andere App.',
     'walletIntro': 'Eine kleine Bitcoin-Wallet in BitDM. Sie hat eigene 12 Wörter, unabhängig von deiner BitDM-Identität, und fragt einen Esplora-Server deiner Wahl nach Guthaben und Gebühren. Dieser Server sieht deine Wallet-Adressen und deine IP-Adresse.\n\nEXPERIMENTELL. Ihre Wörter liegen verschlüsselt, hinter derselben Sperre wie deine Nachrichten. Fang in einem Testnetz an. Echtes Geld erst, wenn du das Risiko annimmst.',
@@ -1292,7 +1276,7 @@ const Map<String, Map<String, String>> strings = {
 /// Im Browser NICHT, auch auf einem Telefon nicht — dort weiss die App nicht,
 /// worauf sie laeuft, und "dieses Geraet" stimmt in beiden Faellen.
 bool get textAufTelefon =>
-    !kIsWeb &&
+    !imBrowser &&
     (defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS);
 
@@ -1324,7 +1308,6 @@ const Map<String, Map<String, List<(String, String)>>> geraetErsetzungen = {
       ('nowhere on this device', 'nowhere on it'),
       ('on this phone', 'on this device'),
     ],
-    'lockedNoFactor': [('on this phone', 'on this device')],
     // Am Rechner gibt es keinen Sicherheitsschluessel (nur 'pw', siehe
     // _faktorGehtHier in oberflaeche/home/zugriff.dart) — verwechselt wird dort das Passwort, mit
     // dem man sich am Geraet anmeldet.
@@ -1333,10 +1316,6 @@ const Map<String, Map<String, List<(String, String)>>> geraetErsetzungen = {
           'Not the password or PIN you use to sign in to this device.'),
     ],
     'wipeSub': [('your phone', 'your device')],
-    'wipeExplain': [
-      ('on this phone', 'on this device'),
-      ('A locked phone', 'A locked device'),
-    ],
     'wipeAskText': [('their phone', 'their device')],
     'cmd_wipe': [("contact's phone", "contact's device")],
     // Aus der Geraeteabmeldung (feat/geraeteabmeldung), am Rechner ohne Telefon.
@@ -1362,16 +1341,11 @@ const Map<String, Map<String, List<(String, String)>>> geraetErsetzungen = {
       ('liegt nirgends lesbar auf diesem Gerät', 'liegt hier nirgends lesbar'),
       ('auf diesem Telefon', 'auf diesem Gerät'),
     ],
-    'lockedNoFactor': [('auf diesem Telefon', 'auf diesem Gerät')],
     'pwUnlockHint': [
       ('Nicht die Telefon-PIN und nicht die PIN des Sicherheitsschlüssels.',
           'Nicht das Passwort oder die PIN, mit der du dich an diesem Gerät anmeldest.'),
     ],
     'wipeSub': [('Ist dein Telefon weg', 'Ist dein Gerät weg')],
-    'wipeExplain': [
-      ('auf diesem Telefon', 'auf diesem Gerät'),
-      ('Ein gesperrtes Telefon', 'Ein gesperrtes Gerät'),
-    ],
     'wipeAskText': [('das Telefon zu löschen', 'das Gerät zu löschen')],
     'cmd_wipe': [('Telefon dieses Kontakts', 'Gerät dieses Kontakts')],
     'geraeteWoerterHinweis': [
@@ -1386,8 +1360,11 @@ const Map<String, Map<String, List<(String, String)>>> geraetErsetzungen = {
 };
 
 /// Der Text [k] in [lang] — fuer die Plattform, auf der die App laeuft, oder
-/// fuer die in [telefon] genannte.
-String textFuer(String lang, String k, {bool? telefon}) {
+/// fuer die in [telefon] und [browser] genannte.
+String textFuer(String lang, String k, {bool? telefon, bool? browser}) {
+  // Was im Browser etwas ganz anderes ist als in der App (texte/n_webtabs.dart).
+  final eigener = (browser ?? imBrowser) ? browserFassung[lang]![k] : null;
+  if (eigener != null) return eigener;
   var text = strings[lang]![k] ?? _zusatzText(lang, k) ?? k;
   if (telefon ?? textAufTelefon) return text;
   for (final (alt, neu) in geraetErsetzungen[lang]?[k] ?? const <(String, String)>[]) {

@@ -97,8 +97,7 @@ void main() {
           warnIfMissed: false);
       await warte(tester, 600);
 
-      final feld = find.byWidgetPredicate(
-          (w) => w is TextField && w.textInputAction == TextInputAction.send);
+      final feld = find.byKey(const ValueKey('schreibfeld'));
       expect(feld, findsOneWidget, reason: 'keine Eingabezeile');
       expect(tester.widget<TextField>(feld).maxLines, greaterThan(1),
           reason: 'einzeilig: Umbrueche verschwinden');

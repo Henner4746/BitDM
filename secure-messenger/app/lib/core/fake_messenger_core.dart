@@ -11,9 +11,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'anhang/anhang_versand.dart' show AnhangAbgebrochen;
+import 'anhang/abbruch.dart';
 import 'fern_codewort.dart';
 import 'messenger_core.dart'; // re-exports models.dart + errors.dart
+import 'suchwort.dart';
 
 class FakeMessengerCore implements MessengerCore {
   // Demo addresses (placeholders). Real address ENCODING is Person B's call —
@@ -158,7 +159,9 @@ class FakeMessengerCore implements MessengerCore {
       // Eine blockierte Adresse fragt nicht noch einmal an — wie im echten
       // Kern, der ihre Anfrage still verwirft.
       if (_contactCtl.isClosed || _blockiert.containsKey(_c3)) return;
-      _contacts[_c3] = Contact(id: _c3, addedAt: _now, state: ContactState.incomingPending);
+      // Nur einmal: eine zweite Anfrage ersetzt auch im echten Kern keinen
+      // Kontakt — sonst waeren Annahme und Name wieder weg.
+      _contacts.putIfAbsent(_c3, () => Contact(id: _c3, addedAt: _now, state: ContactState.incomingPending));
       _contactCtl.add(ContactEvent(type: ContactEventType.incomingRequest, contactId: _c3, at: _now));
     });
   }
@@ -226,6 +229,7 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<void> removeContact(String contactId) async {
     _contacts.remove(contactId);
+    _vergissVertrauten(contactId);
     _msgs.remove(contactId);
     _contactCtl.add(ContactEvent(type: ContactEventType.removed, contactId: contactId, at: _now));
   }
@@ -245,9 +249,12 @@ class FakeMessengerCore implements MessengerCore {
     _blockiert.putIfAbsent(
         id,
         () => BlockierteAdresse(
-            adresse: id, seit: _now, name: _contacts[id]?.displayName));
+            adresse: id,
+            seit: _now,
+            name: _contacts[id]?.displayName ?? _mitgliedsNamen[id]));
     // Wie im echten Kern: der Kontakt samt Verlauf geht, eine Absage nicht.
     if (_contacts.remove(id) != null) {
+      _vergissVertrauten(id);
       _msgs.remove(id);
       _contactCtl.add(ContactEvent(
           type: ContactEventType.removed, contactId: id, at: _now));
@@ -285,6 +292,10 @@ class FakeMessengerCore implements MessengerCore {
     final geplant = um != null && um.isAfter(_now);
     final msg = Message(id: _nextId(), chatId: contactId, senderId: _myId, text: text, isMine: true, timestamp: geplant ? um.toUtc() : _now, status: MessageStatus.sending, antwortAuf: antwortAuf, geplantFuer: geplant ? um.toUtc() : null, weitergeleitet: weitergeleitet);
     _msgs.putIfAbsent(contactId, () => []).add(msg);
+    final gruppe = _gruppen[contactId];
+    if (gruppe != null) {
+      _empfaenger['$contactId:${msg.id}'] = {...gruppe.mitglieder}..remove(_me);
+    }
     // Eine geplante bleibt im Entwurfskern einfach liegen — es gibt keinen
     // Nachversand, der sie spaeter schicken koennte.
     if (geplant) return msg;
@@ -323,13 +334,24 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<Map<String, AnhangEintrag>> getAnhaenge(String contactId) async {
     if (!_init) throw const NotInitializedException();
-    return Map.unmodifiable(_anhaenge[contactId] ?? const {});
+    // Eine eigene Karte, wie beim echten Kern (dort kommt sie frisch aus der
+    // Datenbank): AppState schreibt Wechsel hinein.
+    return Map.of(_anhaenge[contactId] ?? const {});
   }
 
   bool _anhangAbbruch = false;
 
   @override
   Future<void> brichAnhangVersandAb() async => _anhangAbbruch = true;
+
+  final Set<String> _holenAbgebrochen = {};
+
+  @override
+  Future<void> brichAnhangHolenAb(String contactId, String messageId) async {
+    if (_anhaenge[contactId]?[messageId]?.zustand == AnhangZustand.laedt) {
+      _holenAbgebrochen.add(messageId);
+    }
+  }
 
   @override
   Future<Message> sendeAnhang(String contactId, File datei,
@@ -393,8 +415,13 @@ class FakeMessengerCore implements MessengerCore {
     if (e.zustand == AnhangZustand.da) return e;
 
     _setzeAnhang(e.copyWith(zustand: AnhangZustand.laedt));
+    _holenAbgebrochen.remove(messageId);
     for (var i = 1; i <= 5; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 60));
+      if (_holenAbgebrochen.remove(messageId)) {
+        _setzeAnhang(e.copyWith(zustand: AnhangZustand.angekuendigt));
+        throw const AnhangAbgebrochen();
+      }
       if (_anhangStandCtl.isClosed) break;
       _anhangStandCtl.add(AnhangFortschritt(
           messageId: messageId,
@@ -464,7 +491,27 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<Set<String>> zugestelltAn(String gruppe, String messageId) async => const {};
 
+  /// Wie im echten Kern: die Mitglieder im Augenblick des Sendens.
+  final _empfaenger = <String, Set<String>>{};
+
+  @override
+  Future<Set<String>?> empfaengerVon(String gruppe, String messageId) async =>
+      _empfaenger['$gruppe:$messageId'];
+
+  /// Fuer Tests: wer die Gruppe noch nicht bestaetigt hat.
+  final gruppenWartende = <String, Map<String, DateTime>>{};
+
+  @override
+  Future<Map<String, Map<String, DateTime>>> getGruppenWartende() async => {
+        for (final e in gruppenWartende.entries) e.key: {...e.value},
+      };
+
   Fernloeschung _fl = const Fernloeschung();
+
+  /// Wie im echten Kern (chat_repository.dart, entferneKontakt).
+  void _vergissVertrauten(String id) => _fl = _fl.copyWith(
+      vertraute: [..._fl.vertraute]..remove(id),
+      anfragen: {..._fl.anfragen}..remove(id));
   final _flCtl = StreamController<Fernloeschung>.broadcast();
 
   @override
@@ -522,6 +569,56 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<void> speichereVerteiler(List<Verteiler> liste) async => _verteiler = List.of(liste);
 
+  final Map<String, Entwurf> _entwuerfe = {};
+
+  @override
+  Future<Map<String, Entwurf>> getEntwuerfe() async => Map.of(_entwuerfe);
+
+  @override
+  Future<void> speichereEntwurf(String contactId, Entwurf? entwurf) async =>
+      entwurf == null ? _entwuerfe.remove(contactId) : _entwuerfe[contactId] = entwurf;
+
+  @override
+  Future<List<Message>> getGeplante(String contactId) async => [
+        for (final m in _msgs[contactId] ?? const <Message>[])
+          if (m.isMine && !m.widerrufen && m.status == MessageStatus.sending)
+            if (m.geplantFuer?.isAfter(DateTime.now()) ?? false) m,
+      ]..sort((a, b) => a.geplantFuer!.compareTo(b.geplantFuer!));
+
+  @override
+  Future<bool> verschiebeGeplante(
+      String contactId, String messageId, DateTime? um) async {
+    if ((await getGeplante(contactId)).every((m) => m.id != messageId)) return false;
+    final i = _stelle(contactId, messageId);
+    final m = _msgs[contactId]![i];
+    _msgs[contactId]![i] = Message(
+        id: m.id, chatId: m.chatId, senderId: m.senderId, text: m.text,
+        isMine: true, timestamp: (um ?? DateTime.now()).toUtc(),
+        geplantFuer: um?.toUtc(), antwortAuf: m.antwortAuf,
+        status: um == null ? MessageStatus.sent : MessageStatus.sending);
+    _verlaufCtl.add(contactId);
+    return true;
+  }
+
+  ({int stelle, Message m})? _geloeschte;
+
+  @override
+  Future<bool> holeGeloeschteZurueck(String contactId, String messageId) async {
+    final g = _geloeschte;
+    if (g == null || g.m.id != messageId) return false;
+    _geloeschte = null;
+    _msgs[contactId]!.insert(g.stelle.clamp(0, _msgs[contactId]!.length), g.m);
+    _verlaufCtl.add(contactId);
+    return true;
+  }
+
+  @override
+  Future<void> leereChat(String contactId) async {
+    _msgs[contactId]?.clear();
+    _reaktionen.remove(contactId);
+    _verlaufCtl.add(contactId);
+  }
+
   @override
   Future<void> verbraucheEinmal(String contactId, String messageId) async {
     final e = _anhaenge[contactId]?[messageId];
@@ -542,6 +639,30 @@ class FakeMessengerCore implements MessengerCore {
           if (e.value.skip(_gelesenBis[e.key] ?? 0).where((m) => !m.isMine && !m.widerrufen).isNotEmpty)
             e.key: e.value.skip(_gelesenBis[e.key] ?? 0).where((m) => !m.isMine && !m.widerrufen).length,
       };
+
+  @override
+  Future<bool> markiereUngelesen(String contactId) async {
+    if (!_kennt(contactId)) throw UnknownContactException(contactId);
+    final i = _msgs[contactId]?.lastIndexWhere((m) => !m.isMine && !m.widerrufen) ?? -1;
+    if (i >= 0 && i < (_gelesenBis[contactId] ?? 0)) _gelesenBis[contactId] = i;
+    return i >= 0;
+  }
+
+  @override
+  Future<Map<String, ChatVorschau>> vorschauen() async {
+    ChatVorschau vorschau(String id, DateTime seit) {
+      final m = _msgs[id]
+          ?.where((m) => !(m.geplantFuer?.isAfter(_now) ?? false))
+          .lastOrNull;
+      return ChatVorschau(nachricht: m, aktiv: m?.timestamp ?? seit);
+    }
+
+    return {
+      for (final c in _contacts.values) c.id: vorschau(c.id, c.addedAt),
+      for (final g in _gruppen.values)
+        g.id: vorschau(g.id, _gruppeSeit[g.id] ?? _now),
+    };
+  }
 
   @override
   Future<SafetyNumber> getSafetyNumber(String contactId) async {
@@ -592,6 +713,7 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<void> wipeEverything() async {
     _msgs.clear();
+    _entwuerfe.clear();
     _contacts.clear();
     _blockiert.clear();
     _myId = '';
@@ -627,6 +749,14 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<Uint8List?> walletAblageSchluessel() async =>
       _init ? Uint8List.fromList(List<int>.filled(32, 0x42)) : null;
+
+  String? _walletVermerke;
+  @override
+  Future<String?> walletVermerke() async =>
+      _init ? _walletVermerke : throw const NotInitializedException();
+  @override
+  Future<void> setzeWalletVermerke(String json) async =>
+      _init ? _walletVermerke = json : throw const NotInitializedException();
 
   // ─────────────────────────────── Reaktionen, Bearbeiten, Loeschen, Suche
   //
@@ -740,6 +870,24 @@ class FakeMessengerCore implements MessengerCore {
         type: ContactEventType.incomingRequest, contactId: id, at: _now));
   }
 
+  /// Fuer Tests: [von] moechte schreiben. Eine blockierte Adresse kommt wie im
+  /// echten Kern gar nicht erst an.
+  void simuliereAnfrage(String von) {
+    if (_blockiert.containsKey(von)) return;
+    _contacts.putIfAbsent(von,
+        () => Contact(id: von, addedAt: _now, state: ContactState.incomingPending));
+    _contactCtl.add(ContactEvent(
+        type: ContactEventType.incomingRequest, contactId: von, at: _now));
+  }
+
+  /// Fuer Tests: ein Anhang wurde angekuendigt — Nachricht und Eintrag.
+  void simuliereAnhang(Message m, AnhangEintrag e) {
+    _anhaenge.putIfAbsent(e.chatId, () => {})[e.messageId] = e;
+    simuliereNachricht(m);
+    // Wie der echte Kern: erst die Nachricht, dann ihr Anhang.
+    _anhangWechselCtl.add(e);
+  }
+
   /// Fuer Tests: [m] kommt an, wie sie ist.
   void simuliereNachricht(Message m) {
     // Von einer blockierten Adresse kommt nichts an, auch nicht in Gruppen.
@@ -762,7 +910,7 @@ class FakeMessengerCore implements MessengerCore {
   Future<void> stimme(String contactId, String umfrageId, List<int> auswahl) async {
     final i = _stelle(contactId, umfrageId);
     final u = Umfrage.lies(_msgs[contactId]![i].text);
-    if (u == null || !u.gueltig(auswahl)) {
+    if (u == null || !u.gueltig(auswahl) || u.beendetAm != null) {
       throw const BearbeitungNichtMoeglichException('keine taugliche Stimme');
     }
     final je = _stimmen.putIfAbsent(contactId, () => {}).putIfAbsent(umfrageId, () => {});
@@ -771,6 +919,19 @@ class FakeMessengerCore implements MessengerCore {
     } else {
       je[_myId] = List.of(auswahl);
     }
+    _verlaufCtl.add(contactId);
+  }
+
+  @override
+  Future<void> beendeUmfrage(String contactId, String umfrageId) async {
+    final i = _stelle(contactId, umfrageId);
+    final m = _msgs[contactId]![i];
+    final u = m.isMine ? Umfrage.lies(m.text) : null;
+    if (u == null || u.beendetAm != null) {
+      throw const BearbeitungNichtMoeglichException('keine offene eigene Umfrage');
+    }
+    _msgs[contactId]![i] =
+        m.copyWith(text: u.beendet(DateTime.now()).alsText());
     _verlaufCtl.add(contactId);
   }
 
@@ -820,8 +981,25 @@ class FakeMessengerCore implements MessengerCore {
       ]..sort((a, b) => b.sternAm!.compareTo(a.sternAm!));
 
   @override
+  Future<List<Message>> getEinzelne(String contactId, Set<String> ids) async => [
+        for (final m in _msgs[contactId] ?? const <Message>[])
+          if (ids.contains(m.id) || m.angeheftetAm != null) m,
+      ];
+
+  @override
+  Future<bool> sendeErneut(String contactId, String messageId) async {
+    final liste = _msgs[contactId] ?? const <Message>[];
+    final i = liste.indexWhere((m) => m.id == messageId && m.isMine);
+    if (i < 0 || liste[i].status != MessageStatus.failed) return false;
+    liste[i] = liste[i].copyWith(status: MessageStatus.sent);
+    _verlaufCtl.add(contactId);
+    return true;
+  }
+
+  @override
   Future<void> loescheFuerMich(String contactId, String messageId) async {
-    _stelle(contactId, messageId);
+    final i = _stelle(contactId, messageId);
+    _geloeschte = (stelle: i, m: _msgs[contactId]![i]);
     _msgs[contactId]!.removeWhere((m) => m.id == messageId);
     _reaktionen[contactId]?.remove(messageId);
     _verlaufCtl.add(contactId);
@@ -829,13 +1007,13 @@ class FakeMessengerCore implements MessengerCore {
 
   @override
   Future<List<Message>> suche(String text, {String? contactId, int limit = 100}) async {
-    final nadel = text.trim().toLowerCase();
-    if (nadel.isEmpty) return const [];
+    final wort = Suchwort(text);
+    if (wort.leer) return const [];
     final treffer = [
       for (final e in _msgs.entries)
         if (contactId == null || e.key == contactId)
           for (final m in e.value)
-            if (m.kind == MessageKind.text && !m.widerrufen && m.text.toLowerCase().contains(nadel)) m,
+            if (m.kind == MessageKind.text && !m.widerrufen && wort.stecktIn(m.text)) m,
     ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
     return treffer.take(limit).toList();
   }
@@ -869,6 +1047,7 @@ class FakeMessengerCore implements MessengerCore {
   }
 
   final _gruppen = <String, Gruppe>{};
+  final _gruppeSeit = <String, DateTime>{};
   final _gruppenCtl = StreamController<String>.broadcast();
 
   @override
@@ -886,6 +1065,7 @@ class FakeMessengerCore implements MessengerCore {
     final id = 'g-${'x' * 20}${_gruppen.length.toString().padLeft(2, '0')}';
     final g = Gruppe(id: id, name: name.trim(), admin: _me, mitglieder: [_me, ...mitglieder]);
     _gruppen[id] = g;
+    _gruppeSeit[id] = _now;
     _msgs[id] = [];
     _gruppenCtl.add(id);
     return g;
@@ -970,9 +1150,79 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<void> verlasseGruppe(String gruppeId) async {
     final g = _g(gruppeId);
-    _setzeGruppe(g.copyWith(aktiv: false, mitglieder: [...g.mitglieder]..remove(_me)),
+    _setzeGruppe(
+        g.copyWith(
+            aktiv: false,
+            verlassen: true,
+            admin: g.admin == _me ? Gruppe.nachfolger(g.mitglieder, _me) : null,
+            mitglieder: [...g.mitglieder]..remove(_me)),
         fehlt: GruppenHinweisArt.verlassen);
     _gruppenCtl.add(gruppeId);
+  }
+
+  @override
+  Future<void> loescheGruppe(String gruppeId) async {
+    if (_g(gruppeId).aktiv) {
+      throw const BearbeitungNichtMoeglichException('erst austreten');
+    }
+    _gruppen.remove(gruppeId);
+    _gruppeSeit.remove(gruppeId);
+    _hinweise.remove(gruppeId);
+    _msgs.remove(gruppeId);
+    _gruppenCtl.add(gruppeId);
+  }
+
+  final _mitgliedsNamen = <String, String>{};
+
+  @override
+  Future<Map<String, String>> getMitgliedsNamen() async => {..._mitgliedsNamen};
+
+  @override
+  Future<void> setzeMitgliedsName(String adresse, String? name) async {
+    final sauber = Spitzname.bereinigt(name);
+    if (sauber == null) {
+      _mitgliedsNamen.remove(adresse);
+    } else {
+      _mitgliedsNamen[adresse] = sauber;
+    }
+  }
+
+  /// Fuer Tests: ein anderer legt eine Gruppe an und nimmt mich auf — oder
+  /// ([g] gibt es schon) aendert sie.
+  void simuliereStand(Gruppe g) {
+    if (_gruppen.containsKey(g.id)) {
+      _setzeGruppe(g.copyWith(aktiv: g.mitglieder.contains(_me)));
+    } else {
+      _gruppen[g.id] = g;
+      _gruppeSeit[g.id] = _now;
+      _msgs[g.id] = [];
+      if (g.admin != _me) {
+        _hinweise[g.id] = [GruppenHinweis.neuBeiMir(g, _me, _now)];
+      }
+    }
+    _gruppenCtl.add(g.id);
+  }
+
+  /// Fuer Tests: Reaktion und Stimme eines anderen.
+  void simuliereReaktion(String chat, String id, String von, String zeichen) {
+    _reaktionen.putIfAbsent(chat, () => {}).putIfAbsent(id, () => {})[von] = zeichen;
+    _verlaufCtl.add(chat);
+  }
+
+  void simuliereStimme(String chat, String id, String von, List<int> auswahl) {
+    _stimmen.putIfAbsent(chat, () => {}).putIfAbsent(id, () => {})[von] = auswahl;
+    _verlaufCtl.add(chat);
+  }
+
+  /// Fuer Tests: eine Nachricht von [von] in einer Gruppe — der Entwurfskern
+  /// antwortet sonst nur in Einzelchats sinnvoll.
+  Message simuliereGruppenpost(String gid, String von, String text) {
+    final m = Message(
+        id: _nextId(), chatId: gid, senderId: von, text: text, isMine: false,
+        timestamp: _now, status: MessageStatus.delivered);
+    _msgs.putIfAbsent(gid, () => []).add(m);
+    _incoming.add(m);
+    return m;
   }
 
   @override

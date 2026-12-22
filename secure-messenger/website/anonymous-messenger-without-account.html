@@ -20,21 +20,22 @@
 <html lang="en" data-lang="en">
 <head>
 <meta charset="utf-8">
-<!-- Sprachblitz verhindern: Begruendung im gleichen Block der Startseite. -->
+<!-- Sprache wie auf der Startseite: eine selbst gewaehlte gilt, sonst zaehlt der
+     Browser (Deutsch oder Englisch). Vor dem Zeichnen, damit nichts aufblitzt. -->
 <script>
 (function () {
   try {
     var l = localStorage.getItem('bitdm-lang');
   } catch (e) {}
-  if (l !== 'de' && l !== 'en') l = 'en';
+  if (l !== 'de' && l !== 'en') l = /^de/i.test(navigator.language || '') ? 'de' : 'en';
   var r = document.documentElement;
   r.setAttribute('data-lang', l);
   r.setAttribute('lang', l);
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Anonymous messenger without an account | BitDM</title>
-<meta name="description" content="No account, phone number or e-mail: your address is your public key and 12 words bring it back. What the server still sees and how to reduce it.">
+<title data-de="Anonymer Messenger ohne Konto | BitDM" data-en="Anonymous messenger without an account | BitDM">Anonymous messenger without an account | BitDM</title>
+<meta name="description" content="No account, phone number or e-mail: your ID is your public key and 12 words bring it back. What the server still sees and how to reduce it.">
 <link rel="canonical" href="https://bitdm.net/anonymous-messenger-without-account.html">
 <meta name="theme-color" content="#0b0c12">
 <meta name="color-scheme" content="dark">
@@ -45,9 +46,14 @@
 <meta property="og:site_name" content="BitDM">
 <meta property="og:url" content="https://bitdm.net/anonymous-messenger-without-account.html">
 <meta property="og:title" content="Anonymous messenger without an account">
-<meta property="og:description" content="No account, phone number or e-mail, since your address is your public key. What the server still sees and how to reduce it.">
+<meta property="og:description" content="No account, phone number or e-mail, since your ID is your public key. What the server still sees and how to reduce it.">
+<meta property="og:image" content="https://bitdm.net/bilder/vorschau-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BitDM: messenger without a phone number. On the right a chat in the app.">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
 <!-- Datenblock, kein Skript. FAQ-Antworten = die englischen Antworten unten. -->
 <script type="application/ld+json">
 {
@@ -57,10 +63,10 @@
       "@type": "Article",
       "@id": "https://bitdm.net/anonymous-messenger-without-account.html#article",
       "headline": "Anonymous messenger without an account",
-      "description": "No account, phone number or e-mail: your address is your public key and 12 words bring it back. What the server still sees and how to reduce it.",
+      "description": "No account, phone number or e-mail: your ID is your public key and 12 words bring it back. What the server still sees and how to reduce it.",
       "inLanguage": ["en", "de"],
       "datePublished": "2026-10-14",
-      "dateModified": "2026-10-14",
+      "dateModified": "2026-12-22",
       "mainEntityOfPage": "https://bitdm.net/anonymous-messenger-without-account.html",
       "author": {"@id": "https://bitdm.net/#projekt", "@type": "Organization", "name": "BitDM", "url": "https://bitdm.net/"},
       "publisher": {"@id": "https://bitdm.net/#projekt", "@type": "Organization", "name": "BitDM", "url": "https://bitdm.net/"},
@@ -73,12 +79,12 @@
         {
           "@type": "Question",
           "name": "Can I use a messenger without an account?",
-          "acceptedAnswer": {"@type": "Answer", "text": "Yes. BitDM has no sign-up, so you need no phone number, e-mail, username or password at a server. The app creates your key pair on your phone, and the public key is your address."}
+          "acceptedAnswer": {"@type": "Answer", "text": "Yes. BitDM has no sign-up, so you need no phone number, e-mail, username or password at a server. The app creates your key pair on your phone, and the public key is your ID."}
         },
         {
           "@type": "Question",
           "name": "Is BitDM anonymous?",
-          "acceptedAnswer": {"@type": "Answer", "text": "Pseudonymous fits better than anonymous. Your address contains nothing about you, but it's a permanent identifier. The relay can't read messages, though it does see which address writes to which and when, and also your IP address unless you connect through Tor."}
+          "acceptedAnswer": {"@type": "Answer", "text": "Pseudonymous fits better than anonymous. Your ID contains nothing about you, but it's a permanent identifier. The relay can't read messages, though it does see which ID writes to which and when, and also your IP address unless you connect through Tor."}
         },
         {
           "@type": "Question",
@@ -92,8 +98,8 @@
 </script>
 
 <style>
-@font-face{font-family:'Doto';src:url('fonts/Doto.ttf') format('truetype');font-weight:100 900;font-display:swap}
-@font-face{font-family:'Chivo Mono';src:url('fonts/ChivoMono.ttf') format('truetype');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Doto';src:url('/fonts/Doto.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Chivo Mono';src:url('/fonts/ChivoMono.woff2') format('woff2');font-weight:100 900;font-display:swap}
 
 :root{
   --ground:#0b0c12; --panel:#161826; --panel-2:#12141f;
@@ -105,7 +111,8 @@
   --rail:clamp(18px,4vw,56px);
 }
 *,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+/* 74 px: sonst verschwindet die Ueberschrift eines Ankers unter der Kopfleiste. */
+html{-webkit-text-size-adjust:100%; scroll-padding-top:74px}
 body{margin:0; background:var(--ground); color:var(--body);
   font:400 16px/1.7 'Chivo Mono',ui-monospace,monospace; -webkit-font-smoothing:antialiased}
 
@@ -132,14 +139,20 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--lit); outline-offse
 .mark{display:flex; align-items:baseline; gap:10px; margin-right:auto; text-decoration:none}
 .mark-name{font-family:'Doto',monospace; font-weight:700; font-size:21px;
   letter-spacing:.04em; color:var(--ink); text-transform:uppercase}
-.back{color:var(--muted); text-decoration:none;
+.back{color:var(--muted); text-decoration:none; padding:12px 0;
   font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
   transition:color .18s}
 .back:hover{color:var(--lit)}
+.laden{padding:10px 13px; border:1px solid var(--unlit); border-radius:var(--r);
+  background:var(--unlit-deep); color:var(--lit-hi); text-decoration:none;
+  font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase}
+.laden:hover{background:#4d4482}
+/* Am Handy ist nur Platz fuer einen der beiden; zur Startseite fuehrt auch der Name. */
+@media (max-width:560px){.back{display:none} .bezel-in{gap:12px}}
 .toggle{display:flex; border:1px solid var(--line); border-radius:var(--r-pill);
   padding:2px; background:var(--panel-2)}
 .toggle button{appearance:none; border:0; background:transparent; cursor:pointer;
-  padding:5px 11px; border-radius:var(--r-pill); color:var(--muted);
+  padding:9px 12px; border-radius:var(--r-pill); color:var(--muted);
   font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
   transition:color .18s, background .18s}
 .toggle button:hover{color:var(--body)}
@@ -179,10 +192,23 @@ code{font:500 13px/1 'Chivo Mono',monospace; color:var(--lit-hi)}
 .qa dd{margin:0 0 20px}
 .qa dd:last-child{margin-bottom:0}
 
+/* Der Weg weiter, wenn man fertig gelesen hat. */
+.probier{border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel);
+  padding:clamp(20px,3vw,28px); margin-top:clamp(10px,2vw,20px)}
+.probier-knoepfe{display:flex; flex-wrap:wrap; gap:10px; margin-top:18px}
+.knopf{display:inline-block; padding:14px 18px; border:1px solid var(--line); border-radius:var(--r);
+  background:var(--panel-2); color:var(--body); text-decoration:none;
+  font:600 11px/1.2 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase}
+.knopf:hover{border-color:var(--unlit); color:var(--lit-hi)}
+.knopf-voll{background:var(--unlit-deep); border-color:var(--unlit); color:var(--lit-hi)}
+.knopf-voll:hover{background:#4d4482}
+
 /* footer.wrap UND NICHT NUR footer — sonst greift nichts davon
    (siehe den Kommentar in docs.html: .wrap ueberstimmt die Kurzschreibweisen). */
 footer.wrap{padding:0 var(--rail) 44px; margin:34px auto 0}
-footer.wrap > p{border-top:1px solid var(--line-soft); padding-top:34px}
+.fuss-links{display:flex; flex-wrap:wrap; gap:4px 22px; margin:0 0 14px;
+  border-top:1px solid var(--line-soft); padding-top:26px}
+.fuss-links a{padding:7px 0; color:var(--body); font-size:14px}
 footer p{margin:0; font-size:11.5px; line-height:1.7; color:var(--muted)}
 footer a{color:var(--muted)}
 
@@ -198,7 +224,10 @@ footer a{color:var(--muted)}
   <div class="bezel-in">
     <a class="mark" href="/"><span class="mark-name">BitDM</span></a>
     <a class="back" href="/">
-      <span class="de">← Zurück</span><span class="en">← Back</span>
+      <span class="de">← Startseite</span><span class="en">← Home</span>
+    </a>
+    <a class="laden" href="/#download">
+      <span class="de">Herunterladen</span><span class="en">Download</span>
     </a>
     <div class="toggle" role="group" aria-label="Sprache / Language">
       <button type="button" data-set-lang="de" aria-pressed="false">DE</button>
@@ -214,8 +243,8 @@ footer a{color:var(--muted)}
     <span class="screen screen-lit en">Guide</span>
     <h1><span class="de">Anonymer Messenger ohne Konto</span><span class="en">Anonymous messenger without an account</span></h1>
     <p class="stamp">
-      <span class="de">Was „kein Konto“ bei BitDM bedeutet und wie du das, was trotzdem sichtbar bleibt, kleiner machst. Stand: 14.&nbsp;Oktober 2026.</span>
-      <span class="en">What “no account” means in BitDM, and how to cut down what stays visible anyway. As of 14&nbsp;October 2026.</span>
+      <span class="de">Was „kein Konto“ bei BitDM bedeutet und wie du das, was trotzdem sichtbar bleibt, kleiner machst. Stand: 22.&nbsp;Dezember 2026.</span>
+      <span class="en">What “no account” means in BitDM, and how to cut down what stays visible anyway. As of 22&nbsp;December 2026.</span>
     </p>
   </header>
 
@@ -226,18 +255,18 @@ footer a{color:var(--muted)}
       <p class="en">BitDM has no sign-up, so you need no phone number, e-mail, username or password at a server. <strong>Your identity is a key pair created on your phone.</strong></p>
     </div>
     <ul class="de">
-      <li><strong>Deine Adresse ist der öffentliche Schlüssel.</strong> Die App erzeugt das Schlüsselpaar beim ersten Start, und die 56 Zeichen lange Adresse ist seine öffentliche Hälfte. Die privaten Schlüssel bleiben auf dem Gerät.</li>
-      <li><strong>Der Relay bekommt nur öffentliche Schlüssel.</strong> Dein Telefon legt dort ein Bündel öffentlicher Schlüssel ab, damit andere ein verschlüsseltes Gespräch mit dir beginnen können. Eine Unterschrift belegt, dass das Telefon die Adresse besitzt; über dich steht darin nichts.</li>
-      <li><strong>Kein hochgeladenes Adressbuch, keine Namen.</strong> BitDM zeigt Kontakte als Adresse und Muster. Benennen kannst du sie nicht, auch nicht lokal.</li>
+      <li><strong>Deine ID ist der öffentliche Schlüssel.</strong> Die App erzeugt das Schlüsselpaar beim ersten Start, und die 56 Zeichen lange ID ist seine öffentliche Hälfte. Die privaten Schlüssel bleiben auf dem Gerät.</li>
+      <li><strong>Der Relay bekommt nur öffentliche Schlüssel.</strong> Dein Telefon legt dort ein Bündel öffentlicher Schlüssel ab, damit andere ein verschlüsseltes Gespräch mit dir beginnen können. Eine Unterschrift belegt, dass das Telefon die ID besitzt; über dich steht darin nichts.</li>
+      <li><strong>Kein hochgeladenes Adressbuch, keine Namen auf dem Server.</strong> BitDM zeigt Kontakte als ID und Muster. Du kannst jedem einen Namen geben; er bleibt auf deinem Gerät und wird nie gesendet.</li>
       <li><strong>Zwölf Wörter statt Passwort-Zurücksetzen.</strong> Mit ihnen holst du deine Identität auf ein neues Gerät. Du kannst sie auch in Teile für Vertrauenspersonen zerlegen; mehrere zusammen stellen die Identität wieder her, ein einzelner verrät nichts.</li>
     </ul>
     <ul class="en">
-      <li><strong>Your address is the public key.</strong> The app makes the key pair on first launch, and the 56-character address is its public half. The private keys stay on the device.</li>
-      <li><strong>The relay only gets public keys.</strong> Your phone puts a bundle of public keys on the relay so other people can start an encrypted conversation with you. It's signed to prove the phone holds the address, and it contains nothing about you.</li>
-      <li><strong>No uploaded address book, and no names.</strong> BitDM shows contacts as an address and a pattern. You can't name them, not even locally.</li>
+      <li><strong>Your ID is the public key.</strong> The app makes the key pair on first launch, and the 56-character ID is its public half. The private keys stay on the device.</li>
+      <li><strong>The relay only gets public keys.</strong> Your phone puts a bundle of public keys on the relay so other people can start an encrypted conversation with you. It's signed to prove the phone holds the ID, and it contains nothing about you.</li>
+      <li><strong>No uploaded address book, no names on the server.</strong> BitDM shows contacts as an ID and a pattern. You can give each one a name; it stays on your device and is never sent.</li>
       <li><strong>Twelve words instead of a password reset.</strong> With them you restore your identity on a new device. You can also split them into parts for people you trust; a few together restore your identity, but one alone reveals nothing.</li>
     </ul>
-    <p class="de"><strong>Der Haken</strong> ist, dass jeder mit den zwölf Wörtern als du gilt. Seit Fassung 2.0.0 braucht ein weiteres Gerät zusätzlich einen Code von einem vorhandenen, und abmelden lässt sich jedes. Wer die Wörter hat, kann aber auf einem neuen Gerät alle anderen abmelden. Die Wörter gehören auf Papier und in keine Cloud.</p>
+    <p class="de"><strong>Der Haken</strong> ist, dass jeder mit den zwölf Wörtern als du gilt. Seit Version 2.0.0 braucht ein weiteres Gerät zusätzlich einen Code von einem vorhandenen, und abmelden lässt sich jedes. Wer die Wörter hat, kann aber auf einem neuen Gerät alle anderen abmelden. Die Wörter gehören auf Papier und in keine Cloud.</p>
     <p class="en"><strong>The catch</strong> is that anyone with the twelve words counts as you. Since version 2.0.0 another device also needs a code from one you already have, and any device can be signed out. But whoever has the words can sign out all the others from a new device. Keep the words on paper and out of any cloud.</p>
   </section>
 
@@ -255,8 +284,8 @@ footer a{color:var(--muted)}
       <li><strong>Your IP address</strong>, unless you connect through Tor.</li>
       <li><strong>Not:</strong> content, names, phone numbers or address books. The attachment store sees encrypted data with its size and time, but never a key.</li>
     </ul>
-    <p class="de">Nicht zugestellte Umschläge löscht der Relay spätestens nach 14 Tagen. Der öffentliche Relay führt kein Zugriffsprotokoll, und seine Datenbank ist von der Sicherung des Servers ausgenommen, damit keine Sicherungskopie aufbewahrt, was der Relay löschen soll.</p>
-    <p class="en">The relay deletes undelivered envelopes after 14 days at the latest. The public relay keeps no access log, and its database is left out of the server's backup so that no backup copy keeps what the relay is meant to delete.</p>
+    <p class="de">Nicht zugestellte Umschläge löscht der Relay spätestens nach 14 Tagen, den Eintrag deines Geräts 30 Tage nach der letzten Verbindung. Die Liste, welche Geräte zu deiner ID gehören, bleibt; was darin steht, sagt die <a href="privacy.html">Datenschutzerklärung</a>. Der öffentliche Relay führt kein Zugriffsprotokoll, und seine Datenbank ist von der Sicherung des Servers ausgenommen, damit keine Sicherungskopie aufbewahrt, was der Relay löschen soll.</p>
+    <p class="en">The relay deletes undelivered envelopes after 14 days at the latest, and your device's entry 30 days after its last connection. The list of devices that belong to your ID stays; the <a href="privacy.html">privacy policy</a> says what's in it. The public relay keeps no access log, and its database is left out of the server's backup so that no backup copy keeps what the relay is meant to delete.</p>
   </section>
 
   <section>
@@ -265,20 +294,20 @@ footer a{color:var(--muted)}
       <li>
         <span class="way-name de">Über Tor verbinden</span>
         <span class="way-name en">Connect via Tor</span>
-        <span class="de">Alles zum Relay und ins Zwischenlager läuft über Orbot. Die App erreicht den Relay als Onion-Dienst, also sieht weder er noch ein Tor-Ausgang deine IP-Adresse.</span>
-        <span class="en">Traffic to the relay and the attachment store goes through Orbot. The app reaches the relay as an onion service, so neither it nor a Tor exit sees your IP address.</span>
+        <span class="de">Alles zum Relay und ins Zwischenlager läuft über Orbot. Die App erreicht den Relay als Onion-Dienst, also sieht weder er noch ein Tor-Ausgang deine IP-Adresse. Der Schalter steht in den Einstellungen: Beim allerersten Start verbindet sich BitDM noch ohne Tor. Wer das nicht will, legt seine ID im Flugmodus an und schaltet Tor ein, bevor er wieder online geht.</span>
+        <span class="en">Traffic to the relay and the attachment store goes through Orbot. The app reaches the relay as an onion service, so neither it nor a Tor exit sees your IP address. The switch is in the settings, so on the very first start BitDM still connects without Tor. If you don't want that, create your ID in flight mode and switch Tor on before you go back online.</span>
       </li>
       <li>
         <span class="way-name de">Eigener Relay</span>
         <span class="way-name en">Your own relay</span>
-        <span class="de">Der Relay ist eine Python-Datei plus ein Dienst und mit einem Befehl eingerichtet. Danach liegen die Metadaten bei dir statt bei uns. Weg sind sie damit nicht, und dein Hoster sieht die Verbindungen weiterhin. Alle Beteiligten brauchen aber denselben Relay, weil Relays sich nicht untereinander verbinden.</span>
-        <span class="en">The relay is one Python file plus a service, set up with one command. After that the metadata sits with you instead of us. That doesn't make it disappear, and your hosting provider still sees the connections. Everyone involved needs the same relay, though, since relays don't connect to each other.</span>
+        <span class="de">Den Relay richtest du mit einem Befehl ein. Damit die App ihn benutzt, musst du sie aber <a href="docs.html">selbst bauen</a>; eine Einstellung dafür gibt es nicht. Danach liegen die Metadaten bei dir statt bei uns. Weg sind sie damit nicht, und dein Hoster sieht die Verbindungen weiterhin. Alle Beteiligten brauchen aber denselben Relay, weil Relays sich nicht untereinander verbinden.</span>
+        <span class="en">You set up the relay with one command. For the app to use it, though, you have to <a href="docs.html">build the app yourself</a>; there's no setting for it. After that the metadata sits with you instead of us. That doesn't make it disappear, and your hosting provider still sees the connections. Everyone involved needs the same relay, though, since relays don't connect to each other.</span>
       </li>
       <li>
         <span class="way-name de">Nur in der Nähe</span>
         <span class="way-name en">Nearby only</span>
-        <span class="de">Hier spricht BitDM überhaupt keinen Server an, Nachrichten gehen per Bluetooth an Kontakte in Reichweite. Mehr steht im <a href="messaging-without-internet-bluetooth.html">Ratgeber zum Nahbereich</a>.</span>
-        <span class="en">Here BitDM doesn't contact any server; messages go over Bluetooth to contacts in range. More in the <a href="messaging-without-internet-bluetooth.html">guide to nearby mode</a>.</span>
+        <span class="de">Hier laufen Nachrichten über gar keinen Server, sie gehen per Bluetooth an Kontakte in Reichweite. Bluetooth schaltet ihr vorher auf beiden Telefonen ein. Mehr steht im <a href="messaging-without-internet-bluetooth.html">Ratgeber zum Nahbereich</a>.</span>
+        <span class="en">Here messages don't go through any server; they travel over Bluetooth to contacts in range. Switch Bluetooth on in both apps beforehand. More in the <a href="messaging-without-internet-bluetooth.html">guide to nearby mode</a>.</span>
       </li>
     </ul>
     <p class="de">Zwei weitere Dinge helfen. Lese- und Zustellbestätigungen gehen von selbst mit einer zufälligen Verzögerung von 0,3 bis 2,5 Sekunden raus, damit sich Nachrichten nicht über ihre Zeit einander zuordnen lassen. Und wenn du es einschaltest, erzeugt die App Tarnverkehr gegen jemanden, der die Leitung beobachtet.</p>
@@ -288,13 +317,13 @@ footer a{color:var(--muted)}
   <section>
     <h2><span class="de">Wo Anonymität hier aufhört</span><span class="en">Where anonymity ends here</span></h2>
     <ul class="de">
-      <li><strong>Deine Adresse ist ein Pseudonym.</strong> Sie enthält nichts über dich, bleibt aber gleich, solange du sie benutzt. Taucht sie irgendwo neben deinem Namen auf, lässt sie sich mit dir verbinden.</li>
+      <li><strong>Deine ID ist ein Pseudonym.</strong> Sie enthält nichts über dich, bleibt aber gleich, solange du sie benutzt. Taucht sie irgendwo neben deinem Namen auf, lässt sie sich mit dir verbinden.</li>
       <li><strong>Dass du BitDM benutzt, sieht man</strong> an der Verbindung zu einem Relay, im Nahbereich auch an der Bluetooth-Werbung.</li>
       <li><strong>Ein kompromittiertes Gerät</strong>, etwa durch Root-Zugriff oder eine bösartige Tastatur, schlägt jeden Messenger, auch diesen.</li>
-      <li><strong>Kein unabhängiges Audit.</strong> Niemand außerhalb des Projekts hat geprüft, wie BitDM Protokoll und Bibliothek einsetzt. Die Bibliothek selbst ist seit Fassung 2.0.0 Signals eigene, libsignal.</li>
+      <li><strong>Kein unabhängiges Audit.</strong> Niemand außerhalb des Projekts hat geprüft, wie BitDM Protokoll und Bibliothek einsetzt. Die Bibliothek selbst ist seit Version 2.0.0 Signals eigene, libsignal.</li>
     </ul>
     <ul class="en">
-      <li><strong>Your address is a pseudonym.</strong> It contains nothing about you, but it stays the same for as long as you use it, so once it appears next to your name, people can link the two.</li>
+      <li><strong>Your ID is a pseudonym.</strong> It contains nothing about you, but it stays the same for as long as you use it, so once it appears next to your name, people can link the two.</li>
       <li><strong>Using BitDM is visible</strong> as a connection to a relay, and in nearby mode through the Bluetooth advertising.</li>
       <li><strong>A compromised device</strong> (say, root access or a malicious keyboard) beats any messenger, this one included.</li>
       <li><strong>No independent audit.</strong> Nobody outside the project has checked how BitDM uses the protocol and the library. Since version 2.0.0 the library itself is Signal's own, libsignal.</li>
@@ -305,17 +334,17 @@ footer a{color:var(--muted)}
     <h2><span class="de">Kurze Antworten</span><span class="en">Short answers</span></h2>
     <dl class="qa de">
       <dt>Kann ich einen Messenger ohne Konto benutzen?</dt>
-      <dd>Ja. BitDM kennt keine Anmeldung, du brauchst weder Telefonnummer noch E-Mail, Nutzernamen oder Passwort bei einem Server. Die App erzeugt dein Schlüsselpaar auf deinem Telefon, und der öffentliche Schlüssel ist deine Adresse.</dd>
+      <dd>Ja. BitDM kennt keine Anmeldung, du brauchst weder Telefonnummer noch E-Mail, Nutzernamen oder Passwort bei einem Server. Die App erzeugt dein Schlüsselpaar auf deinem Telefon, und der öffentliche Schlüssel ist deine ID.</dd>
       <dt>Ist BitDM anonym?</dt>
-      <dd>Pseudonym trifft es besser als anonym. Deine Adresse enthält nichts über dich, ist aber eine feste Kennung. Der Relay kann keine Nachrichten lesen, sieht aber, welche Adresse welcher wann schreibt, und auch deine IP-Adresse, außer du verbindest dich über Tor.</dd>
+      <dd>Pseudonym trifft es besser als anonym. Deine ID enthält nichts über dich, ist aber eine feste Kennung. Der Relay kann keine Nachrichten lesen, sieht aber, welche ID welcher wann schreibt, und auch deine IP-Adresse, außer du verbindest dich über Tor.</dd>
       <dt>Wie bekomme ich meine Identität ohne Konto zurück?</dt>
       <dd>Mit deinen zwölf Wörtern oder mit den Teilen, die du Vertrauenspersonen gegeben hast. Alte Nachrichten bekommst du nur aus einer verschlüsselten Sicherung zurück.</dd>
     </dl>
     <dl class="qa en">
       <dt>Can I use a messenger without an account?</dt>
-      <dd>Yes. BitDM has no sign-up, so you need no phone number, e-mail, username or password at a server. The app creates your key pair on your phone, and the public key is your address.</dd>
+      <dd>Yes. BitDM has no sign-up, so you need no phone number, e-mail, username or password at a server. The app creates your key pair on your phone, and the public key is your ID.</dd>
       <dt>Is BitDM anonymous?</dt>
-      <dd>Pseudonymous fits better than anonymous. Your address contains nothing about you, but it's a permanent identifier. The relay can't read messages, though it does see which address writes to which and when, and also your IP address unless you connect through Tor.</dd>
+      <dd>Pseudonymous fits better than anonymous. Your ID contains nothing about you, but it's a permanent identifier. The relay can't read messages, though it does see which ID writes to which and when, and also your IP address unless you connect through Tor.</dd>
       <dt>How do I get my identity back without an account?</dt>
       <dd>With your 12 words, or with the parts you gave to trusted contacts. Old messages only come back from an encrypted backup.</dd>
     </dl>
@@ -335,9 +364,28 @@ footer a{color:var(--muted)}
     </ul>
   </section>
 
+  <!-- Nur der Weg zum Download, kein Knopf direkt in die Web-App: auf dem iPhone
+       muss sie erst auf den Home-Bildschirm, und das steht dort. -->
+  <section class="probier">
+    <h2><span class="de">BitDM ausprobieren</span><span class="en">Try BitDM</span></h2>
+    <p class="de">Kostenlos, ohne Nummer und ohne Konto. Für Android, Windows und Linux, auf iPhone und Mac im Browser.</p>
+    <p class="en">Free, no number, no account. For Android, Windows and Linux; on iPhone and Mac it runs in the browser.</p>
+    <div class="probier-knoepfe">
+      <a class="knopf knopf-voll" href="/#download"><span class="de">Herunterladen</span><span class="en">Download</span></a>
+      <a class="knopf" href="/#schritte"><span class="de">So geht es</span><span class="en">How it works</span></a>
+    </div>
+  </section>
+
 </main>
 
 <footer class="wrap">
+  <div class="fuss-links">
+    <a href="/"><span class="de">Startseite</span><span class="en">Home</span></a>
+    <a href="/#download"><span class="de">Herunterladen</span><span class="en">Download</span></a>
+    <a href="/privacy.html"><span class="de">Datenschutz</span><span class="en">Privacy</span></a>
+    <a href="/privacy.html#impressum"><span class="de">Impressum</span><span class="en">Imprint</span></a>
+    <a href="/terms.html"><span class="de">Nutzungsregeln</span><span class="en">Rules of use</span></a>
+  </div>
   <p>
     <span class="de">BitDM ist quelloffen unter AGPL-3.0:
       <a href="https://github.com/Henner4746/BitDM" rel="noopener">Quellcode auf GitHub</a>.
@@ -349,7 +397,6 @@ footer a{color:var(--muted)}
       Explainer videos on <a href="https://www.youtube.com/@BitDM" rel="noopener">YouTube</a>.
       An independent security audit is still pending.
       All names and products mentioned are trademarks of their respective owners.</span>
-    <span class="de"><a href="terms.html">Nutzungsregeln</a></span><span class="en"><a href="terms.html">Rules of use</a></span>
   </p>
 </footer>
 
@@ -357,21 +404,21 @@ footer a{color:var(--muted)}
 (function(){
   'use strict';
   var root = document.documentElement;
-  function setLang(l){
+  var titel = document.querySelector('title');
+  function setLang(l, merken){
     root.setAttribute('data-lang', l);
     root.setAttribute('lang', l);
+    document.title = titel.getAttribute('data-' + l);
     document.querySelectorAll('[data-set-lang]').forEach(function(b){
       b.setAttribute('aria-pressed', String(b.dataset.setLang === l));
     });
-    try{ localStorage.setItem('bitdm-lang', l); }catch(e){}
+    // Gemerkt wird nur, was jemand selbst umschaltet (privacy.html sagt das zu).
+    if(merken){ try{ localStorage.setItem('bitdm-lang', l); }catch(e){} }
   }
   document.querySelectorAll('[data-set-lang]').forEach(function(b){
-    b.addEventListener('click', function(){ setLang(b.dataset.setLang); });
+    b.addEventListener('click', function(){ setLang(b.dataset.setLang, true); });
   });
-  var saved = null;
-  try{ saved = localStorage.getItem('bitdm-lang'); }catch(e){}
-  // Englisch ist der Standard, auch fuer deutsche Browser — wie auf der Startseite.
-  setLang(saved === 'de' || saved === 'en' ? saved : 'en');
+  setLang(root.getAttribute('data-lang') === 'de' ? 'de' : 'en', false);
 })();
 </script>
 </body>

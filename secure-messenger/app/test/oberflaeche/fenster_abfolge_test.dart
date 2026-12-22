@@ -195,7 +195,8 @@ void main() {
   Future<void> bisSecure(WidgetTester tester) async {
     await tester.tap(find.text('CREATE IDENTITY'));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+    await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
     await woerterNotiert(tester);
     await tester.pump(const Duration(milliseconds: 400));
@@ -278,7 +279,8 @@ void main() {
     // `_sorgeFuerFokus` beim Bildschirmwechsel dorthin gelegt hat.
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+    await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
 
     // Bis der Verbindungsversuch der Attrappe ausgelaufen ist (900 ms in
@@ -354,7 +356,10 @@ void main() {
       expect(find.text(titel), findsOneWidget,
           reason: 'wir stehen nicht auf dem Bildschirm mit dem $name');
 
-      final feld = find.byType(TextField);
+      // Ohne das Feld fuer den Namen: es erscheint unter dem Adressfeld,
+      // sobald dort etwas steht.
+      final feld = find.byWidgetPredicate((w) =>
+          w is TextField && w.key != const ValueKey('neuer-name'));
       expect(feld, findsOneWidget,
           reason: 'auf diesem Bildschirm gibt es genau ein Textfeld');
       await tester.enterText(feld, 'alpha beta gamma');

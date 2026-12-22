@@ -48,7 +48,8 @@ void main() {
 
   Future<void> warte(WidgetTester tester, [int ms = 400]) async {
     for (var i = 0; i < 4; i++) {
-      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(Duration(milliseconds: ms ~/ 2));
     }
   }
@@ -99,13 +100,19 @@ void main() {
     await menuePunkt(tester, 'Archive');
     expect(zeile(), findsNothing, reason: 'die archivierte Zeile steht noch da');
     expect(textEgalWie('ARCHIVED (1)'), findsOneWidget);
+    // Der Demo-Kontakt hat etwas Ungelesenes geschickt. Das muss auch dann
+    // auffallen, wenn sein Chat im Archiv liegt.
+    expect(find.byKey(const ValueKey('ungelesen-zahl')), findsOneWidget,
+        reason: 'von aussen sieht man nicht, dass im Archiv etwas wartet');
 
+    await tester.ensureVisible(textEgalWie('ARCHIVED (1)'));
+    await tester.pump();
     await tester.tap(textEgalWie('ARCHIVED (1)'));
     await warte(tester);
     expect(zeile(), findsWidgets, reason: 'im Archiv fehlt sie');
     await menuePunkt(tester, 'Unarchive');
-    await tester.tap(textEgalWie('Back to chats'));
-    await warte(tester);
+    // Es war der einzige: das Archiv schliesst sich von selbst.
+    expect(textEgalWie('Back to chats'), findsNothing);
     expect(zeile(), findsWidgets);
     expect(textEgalWie('ARCHIVED'), findsNothing);
   });
@@ -127,6 +134,33 @@ void main() {
         reason: 'gelesen ist gelesen — auch die Antwort, die in die offene Unterhaltung kam');
   });
 
+  testWidgets('ALS UNGELESEN MARKIEREN, UND WIEDER ALS GELESEN', (tester) async {
+    await zurListe(tester);
+    final zahl = find.byKey(const ValueKey('ungelesen-zahl'));
+    expect(zahl, findsOneWidget);
+    await menuePunkt(tester, 'Mark as read');
+    expect(zahl, findsNothing);
+    await menuePunkt(tester, 'Mark as unread');
+    expect(find.descendant(of: zahl, matching: find.text('1')), findsOneWidget);
+
+    // Wo noch niemand geschrieben hat, sagt die App das, statt still nichts
+    // zu tun.
+    final leer = st.aktiveKontakte.firstWhere((k) => st.vorschauen[k.id]?.nachricht == null).id;
+    await tester.runAsync(() => st.senden(leer, 'Hallo?'));
+    await tester.pump();
+    await tester.longPress(find.byKey(ValueKey('chat-$leer')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(textEgalWie('Mark as unread').last);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Nobody has written to you here yet.'), findsOneWidget);
+    await warte(tester, 2400);
+  });
+
   testWidgets('VERTEILERLISTE: EINE NACHRICHT GEHT EINZELN AN JEDES MITGLIED', (tester) async {
     await zurListe(tester);
     final kontakt = st.aktiveKontakte.first.id;
@@ -137,6 +171,8 @@ void main() {
     await tester.tap(find.text('Nachbarn'));
     await warte(tester);
     await tester.enterText(find.byKey(const ValueKey('verteiler-text')), 'Grillen am Samstag');
+    // "Senden" ist grau, bis etwas dasteht.
+    await tester.pump();
     await tester.tap(textEgalWie('Send').last);
     await warte(tester);
     expect(st.verlaufVon(kontakt).where((m) => m.isMine).last.text, 'Grillen am Samstag',
@@ -164,6 +200,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('filter-gruppen')));
     await warte(tester);
     expect(zeile(), findsNothing, reason: 'unter "Gruppen" steht ein Kontakt');
+    // Zurueck hebt den Filter auf, statt die App zu beenden.
+    await tester.binding.handlePopRoute();
+    await warte(tester);
+    expect(zeile(), findsWidgets);
     await tester.tap(find.byKey(const ValueKey('filter-alle')));
     await warte(tester);
     expect(zeile(), findsWidgets);
@@ -188,7 +228,7 @@ void main() {
     await zurListe(tester);
     await tester.tap(textEgalWie('+ New group'));
     await warte(tester);
-    final dialog = find.byType(AlertDialog);
+    final dialog = find.byKey(const ValueKey('eingabe-dialog'));
     await tester.enterText(
         find.descendant(of: dialog, matching: find.byType(TextField)), 'Wanderung');
     await tester.tap(find.descendant(of: dialog, matching: find.byType(Checkbox)).first);

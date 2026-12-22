@@ -10,11 +10,12 @@ extension _Blockieren on _HomeState {
   /// Blockiert [id] — nach einer Rueckfrage, die sagt, was das bewirkt.
   ///
   /// MIT RUECKFRAGE, weil es den Verlauf mitnimmt, und weil der Nutzer
-  /// wissen soll, was Blockieren NICHT kann: es gilt nur auf diesem Geraet,
-  /// und die Gegenseite kann am fehlenden "zugestellt" merken, dass etwas
-  /// ist. [anfrage]: der Knopf an einer offenen Anfrage ("Ablehnen und
+  /// wissen soll, was Blockieren NICHT kann: die Gegenseite kann am fehlenden
+  /// "zugestellt" merken, dass etwas ist. [anfrage]: der Knopf an einer offenen Anfrage ("Ablehnen und
   /// blockieren") — dort gibt es keinen Chat, der verloren ginge.
-  Future<void> _blockiereMitRueckfrage(String id, {bool anfrage = false}) async {
+  /// [nurMitglied]: jemand aus einer Gruppe, der kein Kontakt ist.
+  Future<void> _blockiereMitRueckfrage(String id,
+      {bool anfrage = false, bool nurMitglied = false}) async {
     Widget absatz(String k) => Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Text(t(k), style: mono(size: 12.5, color: p.muted, height: 1.5)),
@@ -23,7 +24,11 @@ extension _Blockieren on _HomeState {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: p.surf,
-        title: Text(t(anfrage ? 'blockieren.anfrageTitel' : 'blockieren.titel'),
+        title: Text(t(anfrage
+                ? 'blockieren.anfrageTitel'
+                : nurMitglied
+                    ? 'n_gruppen.blockTitel'
+                    : 'blockieren.titel'),
             style: mono(size: 15, weight: FontWeight.w500, color: p.ink)),
         // Scrollbar: vier Absaetze passen im Querformat nicht immer.
         content: SingleChildScrollView(
@@ -32,7 +37,8 @@ extension _Blockieren on _HomeState {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 absatz('blockieren.wirkung'),
-                absatz(anfrage ? 'blockieren.anfrageWeg' : 'blockieren.chatWeg'),
+                if (!nurMitglied)
+                  absatz(anfrage ? 'blockieren.anfrageWeg' : 'blockieren.chatWeg'),
                 // Bei einer offenen Anfrage gibt es noch keine gemeinsame
                 // Gruppe — neue Gruppen nimmt der Kern nur von aktiven
                 // Kontakten an.
@@ -134,6 +140,27 @@ extension _Blockieren on _HomeState {
     return ja == true && mounted;
   }
 
+  /// Statt der Schreibzeile: diese Person ist auf einem ANDEREN eigenen
+  /// Geraet blockiert worden. Der Chat steht hier noch (geloescht wird nur,
+  /// wo man es tut), aber was man schriebe, bliebe ohne Antwort: von ihr
+  /// kommt nichts mehr an.
+  Widget blockiertZeile(String cid) => Container(
+        key: const ValueKey('chat-blockiert'),
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(17, 12, 17, 14),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: p.lineSoft))),
+        child: SafeArea(
+          top: false,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(t('n_geraete.chatBlockiert'),
+                textAlign: TextAlign.center,
+                style: mono(size: 12, color: p.muted, height: 1.45)),
+            const SizedBox(height: 8),
+            smallBtn(t('blockieren.aufheben'), () => _hebeBlockierungAuf(cid)),
+          ]),
+        ),
+      );
+
   Future<void> _hebeBlockierungAuf(String adresse) async {
     try {
       await st.hebeBlockierungAuf(adresse);
@@ -141,18 +168,22 @@ extension _Blockieren on _HomeState {
       return;
     }
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(t('blockieren.aufgehoben'))));
+    // STEHT DER CHAT NOCH DA (blockiert wurde auf einem anderen Geraet), waere
+    // "Der alte Chat kommt nicht zurueck" falsch.
+    final nochDa = st.kontakte.any((k) => k.id == adresse);
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+        content: Text(t(nochDa ? 'n_geraete.wiederFrei' : 'blockieren.aufgehoben'))));
   }
 
   /// "Ablehnen und blockieren" unter Annehmen/Ablehnen einer Anfrage.
   ///
   /// EIGENE ZEILE und nicht als dritter Knopf daneben: drei Beschriftungen
   /// in Grossbuchstaben passen auf einem schmalen Telefon nicht in eine Reihe.
-  Widget anfrageBlockierenKnopf(Contact k) => Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: KeyedSubtree(
-          key: ValueKey('anfrage-blockieren-${k.id}'),
+  Widget anfrageBlockierenKnopf(Contact k) => KeyedSubtree(
+        key: ValueKey('anfrage-blockieren-${k.id}'),
+        // Linksbuendig wie die Knoepfe darueber.
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
           child: smallBtn(t('blockieren.ablehnenUndBlockieren'),
               () => _blockiereMitRueckfrage(k.id, anfrage: true)),
         ),

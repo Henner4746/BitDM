@@ -126,8 +126,8 @@ void main() {
           reason: 'keine Empfangsbestaetigung an den Absender');
     });
 
-    test('ZUM VERGLEICH: OHNE BLOCKIERUNG WIRD SIE ANFRAGE UND BEKOMMT EINE '
-        'QUITTUNG', () async {
+    test('ZUM VERGLEICH: OHNE BLOCKIERUNG WIRD SIE ANFRAGE, UND MIT DER '
+        'ANNAHME KOMMT DIE QUITTUNG', () async {
       // Ohne diese Gegenprobe saehe der Test oben auch dann gruen aus, wenn
       // der Aufbau gar nichts zustellen koennte.
       final a = await Absender.neu();
@@ -136,8 +136,29 @@ void main() {
       expect(await warteBis(() => eingang.isNotEmpty), isTrue);
       expect((await kern.getContacts()).single.state,
           ContactState.incomingPending);
+      // Erst mit der Annahme, siehe den naechsten Test.
+      await kern.acceptRequest(a.adresse);
       expect(await warteBis(() => anIhn(a) > 0), isTrue,
           reason: 'eine gewoehnliche Nachricht wird quittiert');
+    });
+
+    test('EINE OFFENE ANFRAGE BEKOMMT KEIN LEBENSZEICHEN (G2, Fund 11)',
+        () async {
+      // Eine Zustellquittung sagte jedem Fremden: diese Adresse wird benutzt,
+      // und ihr Geraet ist gerade am Netz. Auch wer danach ablehnt oder
+      // blockiert, hatte das schon verraten.
+      final a = await Absender.neu();
+      await wirfEin(a, Payload.text('o-1', 'hallo', jetzt()), 141);
+      await wirfEin(a, Payload.text('o-2', 'noch da?', jetzt()), 142);
+      await wirfEin(a, Payload.text('o-2', 'noch da?', jetzt()), 143);
+      expect(await warteBis(() => eingang.length == 2), isTrue);
+      await kern.markRead(a.adresse);
+      await ruhe();
+      expect(anIhn(a), 0,
+          reason: 'weder "zugestellt" noch "gelesen", solange die Anfrage '
+              'offen ist');
+      expect(kern.ablageFuerTest.ausgang(), isEmpty,
+          reason: 'sonst ginge es beim naechsten Verbinden hinaus');
     });
 
     test('ABLEHNEN UND BLOCKIEREN: DIE ANFRAGE GEHT OHNE ABSAGE UND KOMMT NICHT '

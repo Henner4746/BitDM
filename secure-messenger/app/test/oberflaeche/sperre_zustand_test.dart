@@ -240,13 +240,25 @@ void main() {
       expect(st.verlaufVon(c).any((x) => sprachName.hasMatch(x.text)), isTrue);
     });
 
-    test('auch wenn der Versand scheitert', () async {
+    // BIS 22.12.2026 HIESS DAS HIER "auch wenn der Versand scheitert" und
+    // verlangte, dass sie dann ebenfalls weg ist. Das war Datenverlust: drei
+    // Minuten gesprochen, kurz kein Netz, alles fort. Der Schutz bleibt an der
+    // Stelle, an der er zaehlt — gesperrt liegt nichts mehr da.
+    test('SCHEITERT DER VERSAND, BLEIBT SIE — ABER NUR BIS ZUM SPERREN', () async {
+      await st.fuegePasswortHinzu(echtes);
       final aufnahme = File('${verzeichnis.path}/aufnahme.m4a')
         ..writeAsBytesSync(List.filled(2048, 1));
       await st.sendeSprachnachricht(
           'unbekannt-unbekannt-unbekannt', Aufnahme(aufnahme.path, const Duration(seconds: 3)));
       expect(st.letzterFehler, isNotNull);
-      expect(aufnahme.existsSync(), isFalse);
+      expect(aufnahme.existsSync(), isTrue, reason: 'die Aufnahme ist verloren');
+      expect(st.offeneVersande, hasLength(1));
+
+      await st.sperreWieder();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(st.offeneVersande, isEmpty);
+      expect(aufnahme.existsSync(), isFalse,
+          reason: 'gesperrt lag die Aufnahme noch im Klartext da');
     });
   });
 
@@ -263,8 +275,9 @@ void main() {
   test('FALSCHE ADRESSE, DANN RICHTIGE: DIE ALTE MELDUNG VERSCHWINDET', () async {
     expect((await st.kontaktHinzufuegen('zu-kurz')).art, Hinzugefuegt.ungueltig);
     expect(st.letzterFehler, 'adresseUngueltig');
+    // Der Uebungskern verbindet sich hier noch.
     expect((await st.kontaktHinzufuegen('abcdefghijklmnopqrstuvwxyz0123456789')).art,
-        Hinzugefuegt.angefragt);
+        Hinzugefuegt.wartetAufNetz);
     expect(st.letzterFehler, isNull);
   });
 

@@ -93,7 +93,7 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
 | Benachrichtigungen am PC | Signal Desktop | ✅ Windows und Linux, ohne Inhalt, nur ohne Fensterfokus | `test/core/pc_benachrichtigungen_test.dart`, `test/core/pc_fenster_fokus_test.dart`, `test/oberflaeche/pc_fenster_fokus_ui_test.dart` |
 | Schriftgröße, hoher Kontrast | Signal, Android | ✅ drei Stufen zusätzlich zur Systemschrift; gedämpfte Schrift mindestens 4,5:1, kleinste Schrift 10 pt | `test/oberflaeche/lesbar_test.dart` |
 | Ansagen für Bildschirmleser | Signal | ✅ Knöpfe mit Rolle und Namen, Chatzeilen als ein Satz | `test/oberflaeche/barrierefreiheit_semantik_test.dart` |
-| Hilfe in der App, Tastenkürzel am PC | Signal, Threema | ✅ Einstellungen › Hilfe; F1 oder `?` zeigt Eingabe, Umschalt+Eingabe, Strg+Eingabe, Esc und Tab | `test/oberflaeche/hilfe_test.dart` |
+| Hilfe in der App, Tastenkürzel am PC | Signal, Threema | ✅ Einstellungen › Hilfe; F1 oder `?` zeigt Eingabe, Umschalt+Eingabe, Strg+Eingabe, Esc, Tab, Strg+F, Strg+N und Alt+Pfeil | `test/oberflaeche/hilfe_test.dart`, `test/oberflaeche/n_dialoge_kuerzel_test.dart` |
 | Echte Umlaute in allen deutschen Texten | — | ✅ Liste typischer Umschreibungen | `test/oberflaeche/umlaute_test.dart` |
 
 ## Was bewusst NICHT gebaut wurde — und warum
@@ -118,11 +118,19 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
   (wie bei Signal). Zustellhaken je Mitglied seit 25.09.2026, Lesehaken in
   Gruppen bewusst nicht. Noch keine Sender Keys: jede Nachricht geht einzeln
   über die Zweiersitzung an jedes Mitglied.
-- **Einladungen nur von Kontakten:** Die Regel in `_nimmGruppenStand` schützt
-  gegen einen *veränderten* Client ohne alte Sitzung. Der vorhandene Test
-  bleibt auch ohne sie grün, weil beim Entfernen eines Kontakts die Sitzung
-  mitgeht — die Regel selbst ist über die Schnittstelle des echten Kerns
-  nicht erreichbar (Kommentar in `gruppen_test.dart`).
+- **Gruppenpost nachfordern (seit 22.12.2026, `core/gruppen_kern.dart`):**
+  Fehlt die Sitzung zu einem Mitglied oder passt ein Umschlag nicht zu ihr,
+  schickt die App eine Zustellquittung mit `gruppe`, aber ohne `refs` (eine
+  Sitzung baut sie nur, wenn es keine gibt). Der andere reicht nach, was er an
+  dieses Mitglied schickte und nie bestätigt bekam (höchstens 50 Nachrichten,
+  14 Tage). Fassungen bis 2.2.0 übergehen die leere Quittung, haben damit aber
+  wieder eine Sitzung. Reaktionen und Änderungen werden nicht nachgereicht.
+- **Einladungen nur von Kontakten:** Einen neuen Stand nimmt nur an, wer den
+  Admin als aktiven Kontakt hat (`_nimmGruppenStand`). Seit 22.12.2026
+  bestätigt der Empfänger ihn mit einer Gruppenquittung, die die Kennung des
+  Stands nennt; der Admin sieht, wer fehlt, und schickt den Stand nach dem
+  Annehmen und einmal am Tag wieder. Fassungen bis 2.2.0 gelten als
+  bestätigt, sobald irgendetwas aus der Gruppe von ihnen kommt.
 - **Notizen:** Bearbeiten, Reaktionen und Löschen in den Notizen bleiben auf
   dem Gerät, auf dem sie passieren; nur neue Notizen werden gespiegelt.
 - **Tor:** ab Werk aus und nur mit laufendem Orbot (SOCKS5, Standard
@@ -152,7 +160,9 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
   Ohne die Dateien sind Anhänge nur holbar, solange sie im Zwischenlager
   liegen (14 Tage). Nie enthalten: Schlüssel und Sitzungen. Nicht enthalten:
   Blockierliste, Verteilerlisten, Gruppen-Hinweiszeilen, die Liste der
-  Ausgetretenen. Eine ältere Sicherung bringt ältere Gruppenstände zurück; die
+  Ausgetretenen, Namen für Gruppenmitglieder ohne Kontakt und an wen eine
+  Gruppennachricht ging. Eine ältere Sicherung bringt ältere Gruppenstände
+  zurück; die
   Mitglieder verwerfen Änderungen eines Admins, bis seine Fassung wieder höher
   ist.
 - **Blockieren** wirkt nur auf diesem Gerät und löscht dort den Chat. Einen
@@ -164,10 +174,10 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
   gesperrten Adresse noch keinen eigenen Text.
 - **Einladungslinks:** Unter Android ab 12 öffnen https-Links erst nach
   Freigabe in den App-Einstellungen (ohne autoVerify, damit Android bei der
-  Installation nicht bei bitdm.net nachfragt); `bitdm://` geht direkt. Am PC
-  meldet sich BitDM für `bitdm://` noch nicht an, weder unter Windows noch unter
-  Linux: Ein Link startete bei offener App eine zweite Instanz auf derselben
-  Datenbank. Dort öffnet der Link bitdm.net/add, und man kopiert die ID.
+  Installation nicht bei bitdm.net nachfragt); `bitdm://` geht direkt. Unter
+  Linux öffnet `bitdm://` BitDM, sobald man es mit `menu-entry.sh` ins Menü
+  eingetragen hat. Unter Windows meldet sich BitDM dafür noch nicht an: Dort
+  öffnet der Link bitdm.net/add, und man kopiert die ID.
 - **Weiterleiten** geht an ein Ziel auf einmal; der Vermerk „Weitergeleitet“
   ist nicht erzwingbar, ein veränderter Client kann ihn weglassen.
 - **Fotos und Teilen:** Mehrfachauswahl am PC noch eins pro Durchgang; Teilen

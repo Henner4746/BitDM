@@ -5,6 +5,15 @@ This page in [German](README.de.md).
 **An encrypted messenger with no phone number, no username, and no account.
 Your address *is* your public key.**
 
+**Download 2.2.0:**
+[Android](https://bitdm.net/bitdm-2.2.0.apk) ·
+[Windows](https://bitdm.net/bitdm-windows-setup-2.2.0.exe) ·
+[Linux](https://github.com/Henner4746/BitDM/releases/download/v2.2.0/bitdm-linux-x64-2.2.0.tar.gz) ·
+[in the browser](https://bitdm.net/app/) ·
+[help with installing](https://bitdm.net/#download)
+
+<img src="secure-messenger/website/bilder/vorschau-en.png" width="720" alt="BitDM: a chat with Mara, and the line: a messenger without a phone number">
+
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_3.0-6f62a8.svg)](LICENSE)
 ![Version](https://img.shields.io/badge/version-2.2.0-6f62a8)
 ![Platform](https://img.shields.io/badge/platform-Android_9%2B_%7C_Windows_%7C_Linux_%7C_Web-6f62a8)
@@ -189,24 +198,21 @@ right 1 time in 64.
 
 ## Get it
 
-> [!IMPORTANT]
-> **2.0.0 does not work together with 1.9.x.** Both sides have to update.
-> Until a contact has updated, your messages to them wait and the chat says
-> why; they go out by themselves afterwards. Your address, chats and contacts
-> stay, and every session is set up anew. If you use several devices, the
-> first one you update creates the device list, and each further device joins
-> it once with a code.
-
 ### Android
 
-```bash
-curl -fsSLO https://bitdm.net/bitdm-2.2.0.apk
-sha256sum bitdm-2.2.0.apk
-```
+[`bitdm-2.2.0.apk`](https://bitdm.net/bitdm-2.2.0.apk) (53 MB). On your phone:
 
-Android will warn you when installing. It warns about **every** app whose
-certificate Google has not seen, and that warning says nothing about this file.
-These two values do, and they are not the same kind of thing:
+1. Your browser says “File might be harmful”. Tap “Download anyway”.
+2. Tap “Open” once the file is there.
+3. If your browser may not install apps yet, tap “Settings” and turn on “Allow
+   from this source”. On some phones the switch has a slightly different name.
+4. Tap “Install”. If the question doesn't appear by itself, go back one step.
+   If Play Protect speaks up after that, tap “More details”, then “Install
+   anyway”.
+
+Android asks this for **every** app from outside the Play Store. The question
+says nothing about this file. These two values do, and they are not the same
+kind of thing:
 
 | What | Value |
 |---|---|
@@ -214,6 +220,7 @@ These two values do, and they are not the same kind of thing:
 | **Signing key** (certificate fingerprint) | `e325b01c08a1a679b6aac20ac9ae3ee255591b46b37dd92717f97085acc22063` |
 
 ```bash
+sha256sum bitdm-2.2.0.apk
 apksigner verify --print-certs bitdm-2.2.0.apk
 ```
 
@@ -225,16 +232,16 @@ Requires **Android 9 or newer.** Nearby mode needs **Android 12**; below that
 the app refuses it with a plain reason instead of asking for the location
 permission a BLE scan would otherwise require.
 
-**Automatic updates:** [Obtainium](https://github.com/ImranR98/Obtainium)
-fetches every new version straight from the GitHub releases, the same file as
+**Automatic updates:** the easiest way is the free app
+[F-Droid](https://f-droid.org) with our own repository (address, fingerprint
+and QR code on [bitdm.net](https://bitdm.net/#download)); it serves the same APK.
+[Obtainium](https://github.com/ImranR98/Obtainium) works too: it fetches every new version straight from the GitHub releases, the same file as
 above, checked by Android against the same signing key.
 [Add BitDM to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.bitdm.bitdm%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FHenner4746%2FBitDM%22%2C%22author%22%3A%22Henner4746%22%2C%22name%22%3A%22BitDM%22%7D) (the link goes through Obtainium's own
 redirect page, because GitHub strips `obtainium://` links; on
-[bitdm.net](https://bitdm.net) the button opens Obtainium directly).
+[bitdm.net](https://bitdm.net) the link opens Obtainium directly).
 
-**F-Droid and Google Play:** BitDM is in neither official catalogue. You can add
-our own F-Droid repository instead (address and fingerprint on
-[bitdm.net](https://bitdm.net/#download)); it serves the same APK. That APK is still built
+BitDM is in neither official catalogue, F-Droid's or Google Play's. The APK is still built
 reproducibly with F-Droid's own tooling (`fdroid build`, workflow
 `.github/workflows/android-fdroid.yml`); F-Droid's test build of 1.9.1 came out
 bit-identical to it.
@@ -268,17 +275,18 @@ signed in until you sign it out.
 The installer comes from
 [`app/windows/bitdm.iss`](secure-messenger/app/windows/bitdm.iss). It installs
 into `%LOCALAPPDATA%` without asking for admin rights and adds no autostart
-entry. It does not register `bitdm://` for invite links yet: a link would
-start a second BitDM next to the open one, on the same database, and there is
-no guard against that on the PC yet. Since 2.2.0, BitDM creates
+entry. It does not register `bitdm://` for invite links yet; paste the ID
+instead. Since 2.2.0, BitDM creates
 `HKCU\Software\Classes\AppUserModelId\BitDM.Messenger` and an entry under
 `…\PushNotifications\Backup\BitDM.Messenger` for notifications on first
-start. Uninstalling removes both. The id `BitDM.Messenger` and its GUID
+start. Uninstalling removes both and asks whether your messages and your
+identity should go too; if you don't choose, they stay. The id `BitDM.Messenger` and its GUID
 must never change, or Windows loses track of the notifications.
 
 ### Linux
 
-`bitdm-linux-x64-2.2.0.tar.gz` on the
+[`bitdm-linux-x64-2.2.0.tar.gz`](https://github.com/Henner4746/BitDM/releases/download/v2.2.0/bitdm-linux-x64-2.2.0.tar.gz)
+(16,051,802 bytes) from the
 [GitHub release](https://github.com/Henner4746/BitDM/releases/tag/v2.2.0), built
 by [`.github/workflows/linux.yml`](.github/workflows/linux.yml) on Ubuntu 22.04
 from the tagged source.
@@ -291,7 +299,8 @@ The release also carries a build attestation:
 `gh attestation verify bitdm-linux-x64-2.2.0.tar.gz -R Henner4746/BitDM`
 checks that the file came out of that workflow for the tag `v2.2.0`.
 
-Unpack and run `./bitdm`. It needs GTK 3, libsecret and an unlocked keyring
+Unpack it into a folder of its own and run `./bitdm` there; step by step, with the menu entry:
+[`docs/LINUX.md`](secure-messenger/docs/LINUX.md). It needs GTK 3, libsecret and an unlocked keyring
 behind it (GNOME Keyring or another Secret Service). Without one, 2.0.0 shows a
 message with "Try again" instead of an empty window; nothing is deleted or
 created.
@@ -310,6 +319,13 @@ restart.
 
 <https://bitdm.net/app/>: the same app compiled for the browser, served
 without any third-party CDN. See the limits under [Known gaps](#known-gaps).
+
+### Coming from 1.9.x?
+
+Versions from 2.0.0 on don't work together with 1.9.x, so both sides have to
+update. Until then your messages wait, the chat says why, and they go out by
+themselves afterwards. Your address, chats and contacts stay. If you use
+several devices, each further one joins once with a code.
 
 ---
 
@@ -404,7 +420,7 @@ How many tests each side has is listed once, under [Layout](#layout).
 Some app tests start a real relay and blob store in Python: `py -3` on
 Windows, `python3` elsewhere. Without fastapi and uvicorn there, they fail with
 "Relay startete nicht". Point them at a venv built from
-`server/requirements.txt` with `BITDM_PYTHON=/path/to/venv/bin/python flutter test`.
+`server/requirements.txt` and `server/requirements-test.txt` with `BITDM_PYTHON=/path/to/venv/bin/python flutter test`.
 Widget tests that go through onboarding call `woerterNotiert(tester)` from
 `test/support/woerter_probe_hilfe.dart` (it answers the word check) instead of
 tapping "I WROTE THEM DOWN"; do not use "Later" there, or the reminder shows up

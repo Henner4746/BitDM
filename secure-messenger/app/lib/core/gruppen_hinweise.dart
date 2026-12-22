@@ -33,10 +33,20 @@ enum GruppenHinweisArt {
   /// Wiederaufnehmen, wenn sich die Gruppe veraendert hat, waehrend man
   /// draussen war. "Entfernt" waere dann geraten.
   nichtMehrDabei,
+
+  /// [GruppenHinweis.wer] hat die Gruppe angelegt und mich dabei aufgenommen
+  /// (seit 22.12.2026). Bis dahin stand eine neue Gruppe einfach in der
+  /// Liste, ohne ein Wort, woher sie kam.
+  angelegt,
+
+  /// [GruppenHinweis.wer] verwaltet die Gruppe jetzt, weil der bisherige
+  /// Verwalter gegangen ist (Gruppe.nachfolger).
+  uebernommen,
 }
 
 class GruppenHinweis {
-  const GruppenHinweis(this.art, this.zeit, {this.wer, this.name, this.nach});
+  const GruppenHinweis(this.art, this.zeit,
+      {this.wer, this.name, this.nach, this.von});
 
   final GruppenHinweisArt art;
 
@@ -51,6 +61,10 @@ class GruppenHinweis {
 
   /// Der neue Name, nur bei [GruppenHinweisArt.umbenannt].
   final String? name;
+
+  /// Wer es getan hat (Adresse), nur bei [GruppenHinweisArt.hinzugefuegt] —
+  /// das kann nur der Verwalter. null bei Zeilen von vor dem 22.12.2026.
+  final String? von;
 
   /// Die Kennung der Nachricht, die in diesem Moment zuletzt im Verlauf
   /// stand — dahinter gehoert die Zeile. null: es gab noch keine.
@@ -75,6 +89,7 @@ class GruppenHinweis {
         if (wer != null) 'w': wer,
         if (name != null) 'n': name,
         if (nach != null) 'h': nach,
+        if (von != null) 'v': von,
       };
 
   /// Liest einen Eintrag — oder null, wenn er nicht taugt.
@@ -85,6 +100,7 @@ class GruppenHinweis {
     final w = j['w'];
     final n = j['n'];
     final h = j['h'];
+    final v = j['v'];
     if (art == null || z is! int) return null;
     if (w != null && w is! String) return null;
     if (n != null && n is! String) return null;
@@ -93,7 +109,10 @@ class GruppenHinweis {
     // ohne Namen kein "umbenannt in".
     if (art == GruppenHinweisArt.umbenannt ? n == null : w == null) return null;
     return GruppenHinweis(art, DateTime.fromMillisecondsSinceEpoch(z, isUtc: true),
-        wer: w as String?, name: n as String?, nach: h as String?);
+        wer: w as String?,
+        name: n as String?,
+        nach: h as String?,
+        von: v is String ? v : null);
   }
 
   /// Die gespeicherte Liste. Was nicht taugt, faellt weg — eine kaputte
@@ -114,7 +133,7 @@ class GruppenHinweis {
       jsonEncode([for (final h in liste) h.alsJson()]);
 
   /// Was sich von [alt] zu [neu] geaendert hat, in dieser Reihenfolge: wer
-  /// fehlt, wer dazukam, der Name.
+  /// fehlt, wer jetzt verwaltet, wer dazukam, der Name.
   ///
   /// [fehlt]: was ueber die steht, die nicht mehr dabei sind — entfernt,
   /// selbst gegangen oder unbekannt. Das weiss nur der Aufrufer; der Stand
@@ -125,12 +144,26 @@ class GruppenHinweis {
         for (final m in alt.mitglieder)
           if (!neu.mitglieder.contains(m))
             GruppenHinweis(fehlt, zeit, wer: m, nach: nach),
+        if (neu.admin != alt.admin)
+          GruppenHinweis(GruppenHinweisArt.uebernommen, zeit, wer: neu.admin, nach: nach),
         for (final m in neu.mitglieder)
           if (!alt.mitglieder.contains(m))
-            GruppenHinweis(GruppenHinweisArt.hinzugefuegt, zeit, wer: m, nach: nach),
+            GruppenHinweis(GruppenHinweisArt.hinzugefuegt, zeit,
+                wer: m, nach: nach, von: neu.admin),
         if (neu.name != alt.name)
           GruppenHinweis(GruppenHinweisArt.umbenannt, zeit, name: neu.name, nach: nach),
       ];
+
+  /// Die erste Zeile einer Gruppe, die [ich] gerade erst bekommen hat: wer
+  /// sie angelegt oder mich hinzugefuegt hat.
+  ///
+  /// "ANGELEGT" NUR BEI DER ERSTEN FASSUNG: danach koennte der Verwalter
+  /// gewechselt haben, und dann waere es der Falsche.
+  static GruppenHinweis neuBeiMir(Gruppe g, String ich, DateTime zeit) =>
+      g.version == 1
+          ? GruppenHinweis(GruppenHinweisArt.angelegt, zeit, wer: g.admin)
+          : GruppenHinweis(GruppenHinweisArt.hinzugefuegt, zeit,
+              wer: ich, von: g.admin);
 
   /// Nur, was juenger ist als [frist] — die Loeschfrist der Unterhaltung.
   /// Wer "loescht sich nach einer Stunde" einstellt, meint auch diese Zeilen.

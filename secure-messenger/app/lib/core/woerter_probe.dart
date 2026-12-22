@@ -105,6 +105,13 @@ class WoerterProbe {
     return true;
   }
 
+  /// Die Nummern (ab 1, wie auf dem Bildschirm), bei denen die Wahl nicht
+  /// stimmt. VOR [vergiss] zu lesen; danach ist nichts mehr zu vergleichen.
+  List<int> get falscheNummern => List<int>.unmodifiable([
+        for (var i = 0; i < _richtig.length; i++)
+          if (_gewaehlt[i] != _richtig[i]) stellen[i] + 1,
+      ]);
+
   /// Vergisst die richtigen Woerter und die Wahl. Danach stimmt nichts mehr.
   ///
   /// Ein Dart-String laesst sich nicht ueberschreiben; es geht darum, dass

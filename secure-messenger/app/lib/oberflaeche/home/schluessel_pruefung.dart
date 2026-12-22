@@ -26,14 +26,16 @@ extension _SchluesselPruefung on _HomeState {
 
   /// Das Abzeichen "geprueft". Ruhig gesetzt, nicht im Akzent: der Akzent ist
   /// dem vorbehalten, was Aufmerksamkeit braucht (siehe [_hinweisKasten]).
-  Widget _gepruefAbzeichen({Key? key}) => Container(
+  Widget _gepruefAbzeichen({Key? key, bool kurz = false}) => Container(
         key: key,
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         decoration: BoxDecoration(
             color: p.surf2,
             borderRadius: BorderRadius.circular(4),
             border: Border.all(color: p.line)),
-        child: Text(t('schluessel_pruefung.abzeichen').toUpperCase(),
+        child: Text(kurz ? '✓' : t('schluessel_pruefung.abzeichen').toUpperCase(),
+            // Vorgelesen wird immer das ganze Wort.
+            semanticsLabel: kurz ? t('schluessel_pruefung.abzeichen') : null,
             style: mono(size: 9.5, weight: FontWeight.w600, color: p.accLight, spacing: 1.2)),
       );
 
@@ -93,6 +95,7 @@ extension _SchluesselPruefung on _HomeState {
                   key: const ValueKey('pruef-qr'),
                   vordergrund: Colors.black,
                   hintergrund: Colors.white,
+                  ansage: t('n_vorlesen.qrPruefnummer'),
                   kante: 200),
             ),
           ),
@@ -141,6 +144,8 @@ extension _SchluesselPruefung on _HomeState {
           titel: t('schluessel_pruefung.scanTitel'),
           hinweis: t('schluessel_pruefung.scanHinweis'),
           keineKamera: t('scanNoCamera'),
+          keinZugriff: t('n_einladen.scanKeinZugriff'),
+          stattdessen: t('n_einladen.pruefStattdessen'),
           abbrechen: t('cancel'),
           // Jeder andere QR-Code wird uebergangen, der Leser sucht weiter.
           istGueltig: SafetyNumber.istPruefQr,

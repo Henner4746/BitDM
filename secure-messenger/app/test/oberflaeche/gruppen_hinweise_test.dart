@@ -4,7 +4,6 @@
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
-import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/data.dart';
 import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
@@ -47,8 +46,9 @@ void main() {
 
     await st.verlasseGruppe(gid);
     await pumpEventQueue();
-    expect(st.hinweiseZu(gid).last.art, GruppenHinweisArt.verlassen);
-    expect(st.hinweiseZu(gid).last.wer, st.meineAdresse);
+    // Ich war Admin: hinter "Du hast verlassen" steht, wer uebernimmt.
+    expect([for (final h in st.hinweiseZu(gid).skip(1)) '${h.art.name}:${h.wer}'],
+        ['verlassen:${st.meineAdresse}', 'uebernommen:$k1']);
 
     // Nicht geladene Gruppen werden nicht nebenbei mitgelesen.
     final andere = await st.legeGruppeAn('Andere', [k1]);
@@ -69,7 +69,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('CREATE IDENTITY'));
     for (var i = 0; i < 6; i++) {
-      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(const Duration(milliseconds: 200));
     }
     await woerterNotiert(tester);
@@ -91,7 +92,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Grillen'));
     for (var i = 0; i < 4; i++) {
-      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(const Duration(milliseconds: 200));
     }
     expect(st.offeneUnterhaltung, gid);

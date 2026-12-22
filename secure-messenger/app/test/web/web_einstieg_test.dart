@@ -25,6 +25,9 @@ const _androidChrome =
 const _macSafari =
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 '
     '(KHTML, like Gecko) Version/17.4 Safari/605.1.15';
+const _macChrome =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
+    '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
 bool _noetig(String ua,
         {int punkte = 5, bool app = false, bool zu = false}) =>
@@ -49,7 +52,15 @@ void main() {
     test('iPad im Desktop-Modus (meldet sich als Mac, hat Beruehrung): ja', () {
       expect(_noetig(_macSafari, punkte: 5), isTrue);
     });
-    test('Mac mit Maus: nein', () => expect(_noetig(_macSafari, punkte: 0), isFalse));
+    // Safari raeumt auch am Mac nach 7 Tagen auf; dort heisst es "Zum Dock".
+    test('Safari am Mac: ja, mit eigenem Text; Chrome am Mac: nein', () {
+      expect(_noetig(_macSafari, punkte: 0), isTrue);
+      expect(safariAmMac(userAgent: _macSafari, beruehrpunkte: 0), isTrue);
+      expect(safariAmMac(userAgent: _macSafari, beruehrpunkte: 5), isFalse,
+          reason: 'das ist ein iPad');
+      expect(safariAmMac(userAgent: _iphoneSafari, beruehrpunkte: 5), isFalse);
+      expect(_noetig(_macChrome, punkte: 0), isFalse);
+    });
     test('Chrome auf dem iPhone: nein', () => expect(_noetig(_iphoneChrome), isFalse));
     test('Android: nein', () => expect(_noetig(_androidChrome), isFalse));
     test('schon als App geoeffnet: nein',
@@ -99,6 +110,11 @@ void main() {
         }
       }
       expect(textFuer('de', 'web_einstieg.homeHinweis'), contains('Home-Bildschirm'));
+      // Der Grund gehoert dazu: Safari loescht nach 7 Tagen ohne Besuch.
+      for (final k in ['web_einstieg.homeHinweis', 'n_webtabs.macHinweis']) {
+        expect(textFuer('de', k), contains('7 Tage'));
+        expect(textFuer('en', k), contains('7 days'));
+      }
     });
   });
 
@@ -123,6 +139,47 @@ void main() {
           reason: 'kein CDN, keine fremde Adresse (ausser Kommentar-Links)');
     });
 
+    // Riss die Leitung beim Laden, lief der Balken endlos (22.12.2026).
+    test('Ladebildschirm: lade.js zuerst, kein Skript im Dokument, der Start meldet sich', () {
+      final h = File('web/index.html').readAsStringSync();
+      for (final id in ['lade', 'lade-text', 'lade-knopf']) {
+        expect(h, contains('id="$id"'));
+      }
+      final skripte = RegExp(r'<script([^>]*)>([^<]*)</script>').allMatches(h).toList();
+      expect(skripte.map((m) => RegExp(r'src="([^"]+)"').firstMatch(m.group(1)!)?.group(1)),
+          ['lade.js', 'libsignal_ohne_eval.js', 'flutter_bootstrap.js']);
+      expect(skripte.map((m) => m.group(2)!.trim()), everyElement(isEmpty),
+          reason: 'die CSP von bitdm.net/app/ laesst kein Skript im Dokument zu');
+
+      final lade = File('web/lade.js').readAsStringSync();
+      expect(lade, contains("addEventListener('error'"));
+      expect(lade, contains("addEventListener('online'"));
+      expect(lade, contains('20000'));
+      expect(lade, contains('Noch einmal'));
+      expect(lade, contains('rund 5 MB'));
+      expect(lade, isNot(contains('innerHTML')));
+
+      final start = File('web/flutter_bootstrap.js').readAsStringSync();
+      expect(start, contains('fontFallbackBaseUrl: "fontfallback/"'));
+      for (final s in ['schritt("app")', 'schritt("motor")', 'schritt("bereit")', 'lade.fehler()']) {
+        expect(start, contains(s));
+      }
+      // Fehlt lade.js, startet die App trotzdem.
+      expect(start, contains('window.bitdmLade ||'));
+    });
+
+    test('Symbol mit Punkt fuer neue Nachrichten liegt bei und ist gleich gross', () {
+      (int, int) masse(String datei) {
+        final b = File(datei).readAsBytesSync().buffer.asByteData();
+        return (b.getUint32(16), b.getUint32(20));
+      }
+
+      expect(masse('web/favicon-neu.png'), masse('web/favicon.png'));
+      expect(File('web/index.html').readAsStringSync(),
+          contains(RegExp(r'<link rel="icon"[^>]*href="favicon\.png"')),
+          reason: 'browserSymbol() sucht genau dieses Element');
+    });
+
     test('Webseite: Browsersprache, gemerkte Wahl zuerst, Kasten, Hilfe, Linux, Etiketten', () {
       final h = File('${_wurzel()}/website/index.html').readAsStringSync();
       expect(h, contains(r"/^de/i.test((navigator.language || ''))"));
@@ -132,8 +189,10 @@ void main() {
       // Die Erkennung wird nicht gespeichert.
       expect(h, contains("setLang(root.getAttribute('data-lang') === 'de' ? 'de' : 'en', false)"));
       expect(h, contains('id="schritte"'));
-      expect(h, contains('In 3 Schritten starten'));
-      expect(h, contains('Aus dieser Quelle erlauben'));
+      expect(h, contains('So geht es'));
+      expect(h, contains('12 Wörter aufschreiben.'));
+      // So heisst der Schalter auf deutschem Android 17 (22.12.2026).
+      expect(h, contains('„Dieser Quelle vertrauen“'));
       expect(h, contains('Weitere'));
       expect(h, contains('Trotzdem ausführen'));
       // Ob die Datei echt ist, zeigen nur die Pruefwerte; unsigniert ist nur
@@ -163,8 +222,72 @@ void main() {
       for (final e in ['vollständig', 'gut als Zweitgerät', 'zum Ausprobieren']) {
         expect(h, contains(e));
       }
-      // Pruefwerte bleiben aufklappbar.
-      expect('class="pruef-auf"'.allMatches(h).length, greaterThanOrEqualTo(3));
+      // Pruefwerte bleiben aufklappbar: Android, Windows, Linux.
+      expect('Prüfwerte</span><span class="en">Check values</span></summary>'
+          .allMatches(h).length, 3);
+    }, skip: _wurzel() == null ? 'website/ liegt hier nicht' : false);
+
+    test('Webseite: Herunterladen ohne Sackgasse (k3-installation, 22.12.2026)', () {
+      final h = File('${_wurzel()}/website/index.html')
+          .readAsStringSync()
+          .replaceAll(RegExp(r'<!--.*?-->', dotAll: true), '')
+          .replaceAll(RegExp(r'\s+'), ' ');
+      String teil(String von, String bis) {
+        final a = h.indexOf(von);
+        expect(a, isNonNegative, reason: von);
+        return h.substring(a, h.indexOf(bis, a));
+      }
+
+      // Die Warnung steht schon am Knopf im ersten Bildschirm, mit dem Weg zu
+      // den Pruefwerten, in beiden Sprachen.
+      final oben = teil('<div class="held-dl" data-fuer="android">', '</div>');
+      for (final s in [
+        '„Die Datei könnte schädlich sein“',
+        '„Trotzdem herunterladen“',
+        '“File might be harmful”',
+        '“Download anyway”',
+        'href="#pruefwerte"',
+      ]) {
+        expect(oben, contains(s));
+      }
+      expect(h, contains('<details class="pruef-auf" id="pruefwerte">'));
+
+      // Jeder Knopf, der nach dem Tippen etwas zeigt, hat seinen Satz, und der
+      // ist bis dahin versteckt.
+      final saetze = RegExp('data-(?:laedt|fehlt)="([^"]+)"')
+          .allMatches(h).map((m) => m[1]!).toList();
+      expect(saetze, ['held-laedt', 'dl-laedt', 'fehlt-fdroid', 'fehlt-obtainium']);
+      for (final id in saetze) {
+        expect(h, contains('id="$id" role="status" hidden'), reason: id);
+      }
+      // F-Droid ist ein Knopf, Obtainium nur noch ein Verweis.
+      expect(h, contains('class="btn" data-fehlt="fehlt-fdroid"'));
+      expect(h, isNot(matches(RegExp('class="btn[^>]*obtainium:'))));
+
+      // Linux: der Knopf laedt die Datei, der Pruefwert steht dabei.
+      final version = RegExp(r'"softwareVersion": "([\d.]+)"').firstMatch(h)![1]!;
+      final datei = 'https://github.com/Henner4746/BitDM/releases/download/'
+          'v$version/bitdm-linux-x64-$version.tar.gz';
+      expect('href="$datei"'.allMatches(h).length, 2);
+      final linux = teil('<article class="dl" data-plattform="linux">', '</article>');
+      expect(linux, matches(RegExp('<code>[0-9a-f]{64}</code> <code class="befehl">'
+          'sha256sum bitdm-linux-x64-${RegExp.escape(version)}\\.tar\\.gz</code>')));
+      // Dass die Datei von GitHub kommt, steht schon am Knopf im ersten
+      // Bildschirm: wer ihn drueckt, spricht mit einem Dritten.
+      final obenLinux = teil('<div class="held-dl" data-fuer="linux">', '</div>');
+      expect(obenLinux, contains('direkt von GitHub'));
+      expect(obenLinux, contains('straight from GitHub'));
+
+      // Play Protect meldet sich nur auf manchen Handys; dann steht hier, was
+      // zu tun ist, mit denselben Worten wie in der Einladung.
+      final android = teil('<article class="dl" data-plattform="android">', '</article>');
+      for (final s in ['Play Protect', '„Weitere Details“', '“More details”']) {
+        expect(android, contains(s));
+      }
+      // Am PC hilft kein F-Droid-Knopf, sondern der QR-Code.
+      final fehlt = teil('id="fehlt-fdroid"', '</p>');
+      expect(fehlt, contains('scanne mit dem Handy den QR-Code'));
+      expect(fehlt, contains('scan the QR code'));
     }, skip: _wurzel() == null ? 'website/ liegt hier nicht' : false);
   });
 }

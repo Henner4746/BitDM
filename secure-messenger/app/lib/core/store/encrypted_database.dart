@@ -125,6 +125,37 @@ class EncryptedDatabase {
     }
   }
 
+  /// Ob in [pfad] eine Datenbank liegt, die [databaseKey] aufschliesst.
+  ///
+  /// NUR NACHSEHEN, deshalb nur lesend geoeffnet: es wird nichts angelegt und
+  /// nichts geaendert, auch nicht mit dem falschen Schluessel. Eine leere oder
+  /// fehlende Datei ist ein NEIN — [open] haelt sie fuer den Erstlauf, und
+  /// dort passte jeder Schluessel.
+  static bool schluesselPasst(String pfad, Uint8List databaseKey) {
+    if (databaseKey.length != 32) {
+      throw ArgumentError('Datenbankschluessel muss 32 Bytes haben, '
+          'hat ${databaseKey.length}');
+    }
+    final absolut = absoluterPfad(pfad);
+    if (_offen.contains(absolut)) {
+      throw StateError('Datenbank ist in diesem Isolate bereits offen: $absolut');
+    }
+    CommonDatabase? db;
+    try {
+      db = oeffneDatei(pfad, nurLesen: true);
+      _entsperren(db, databaseKey);
+      _pruefeVerschluesselung(db);
+      final n = db.select('SELECT count(*) AS n FROM sqlite_master');
+      return (n.first['n'] as int) > 0;
+    } on SqliteException {
+      return false;
+    } on DatabaseUnlockException {
+      return false;
+    } finally {
+      db?.close();
+    }
+  }
+
   static void _entsperren(CommonDatabase db, Uint8List key) {
     // Das Verfahren wird ausdruecklich festgenagelt statt dem Standard
     // ueberlassen. sqlite3mc kennt mehrere (chacha20, aes256cbc, sqlcipher,

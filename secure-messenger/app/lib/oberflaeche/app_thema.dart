@@ -56,6 +56,9 @@ ThemeData bitThema(Pal p,
     fontFamilyFallback: symbolSchriften,
     scaffoldBackgroundColor: p.bg,
     dialogTheme: DialogThemeData(
+      // Am breiten Schirm nicht breiter als eine Spalte: ein langer Satz zog
+      // den Dialog sonst bis an beide Fensterraender.
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
       backgroundColor: p.surf,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
@@ -71,6 +74,8 @@ ThemeData bitThema(Pal p,
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
+      // Dieselbe Grenze wie am Dialog und am eigenen Blatt (scrim).
+      constraints: const BoxConstraints(maxWidth: 560),
       backgroundColor: p.surf,
       surfaceTintColor: Colors.transparent,
       // Derselbe Griff wie am eigenen Blatt ([sheetCard]): 36 x 3 in p.line.
@@ -105,7 +110,8 @@ ThemeData bitThema(Pal p,
       surfaceTintColor: Colors.transparent,
       headerBackgroundColor: p.surf,
       headerForegroundColor: p.ink,
-      headerHeadlineStyle: m(26, dicke: FontWeight.w500, farbe: p.ink),
+      // Nicht groesser: im breiten Fenster stand sonst nur "22. De…".
+      headerHeadlineStyle: m(20, dicke: FontWeight.w500, farbe: p.ink),
       headerHelpStyle: m(11, dicke: FontWeight.w600, farbe: p.dim, abstand: 1.2),
       weekdayStyle: m(12, farbe: p.dim),
       dayStyle: m(13),
@@ -125,6 +131,11 @@ ThemeData bitThema(Pal p,
       hourMinuteTextStyle: m(40, dicke: FontWeight.w500),
       dayPeriodTextStyle: m(12, dicke: FontWeight.w600),
       dayPeriodBorderSide: BorderSide(color: p.line),
+      // Ohne diese zwei nahm Flutter seine dritte Farbe: AM stand rosa da.
+      dayPeriodColor: WidgetStateColor.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.accent : Colors.transparent),
+      dayPeriodTextColor: WidgetStateColor.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.onAcc : p.muted),
       dialBackgroundColor: p.surf2,
       dialTextStyle: m(13),
       entryModeIconColor: p.muted,
@@ -133,9 +144,19 @@ ThemeData bitThema(Pal p,
       cancelButtonStyle: TextButton.styleFrom(foregroundColor: p.muted),
       confirmButtonStyle: TextButton.styleFrom(foregroundColor: p.accLight),
     ),
+    // SCHWEBEND, damit eine Meldung ueber den Reitern und der Schreibzeile
+    // stehen kann statt darauf. Wie weit darueber, weiss Home
+    // (_meldungsRand in home/rahmen.dart).
     snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
       backgroundColor: p.surf2,
       contentTextStyle: m(12.5, farbe: p.ink),
+      // Ohne dies nahm Material ein dunkles Violett: "Rückgängig" war im dunklen
+      // Thema kaum zu lesen (2,7 zu 1).
+      actionTextColor: p.accLight,
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10), side: BorderSide(color: p.line)),
     ),
   );
 }

@@ -68,6 +68,7 @@ class KameraFotoScreen extends StatefulWidget {
     super.key,
     required this.hinweis,
     required this.keineKamera,
+    required this.streikt,
     required this.abbrechen,
     required this.ausloesen,
     required this.wechseln,
@@ -75,6 +76,9 @@ class KameraFotoScreen extends StatefulWidget {
 
   final String hinweis;
   final String keineKamera;
+
+  /// Es gibt eine Kamera, und BitDM darf sie benutzen, aber es ging schief.
+  final String streikt;
   final String abbrechen;
 
   /// Fuer den Bildschirmleser: der Ausloeser ist ein Kreis ohne Text.
@@ -91,6 +95,9 @@ class _KameraFotoScreenState extends State<KameraFotoScreen> {
   int _welche = 0;
   bool _nimmtAuf = false;
   String? _fehler;
+
+  /// Die letzte Aufnahme kam nicht zustande; steht statt des Hinweises oben.
+  bool _misslungen = false;
 
   @override
   void initState() {
@@ -156,15 +163,23 @@ class _KameraFotoScreenState extends State<KameraFotoScreen> {
   void _zeigeFehler(CameraException e) {
     // Auch eine verweigerte Berechtigung landet hier. Kein Absturz, ein
     // Hinweis — wie beim QR-Scan.
+    //
+    // OHNE e.description: das ist englischer Techniktext aus dem Treiber
+    // ("Camera error: ... ERROR_CAMERA_DEVICE") und hilft niemandem weiter.
+    final verboten = e.code.toLowerCase().contains('access') ||
+        e.code.toLowerCase().contains('permission');
     if (mounted) {
-      setState(() => _fehler = '${widget.keineKamera}\n\n${e.description ?? e.code}');
+      setState(() => _fehler = verboten ? widget.keineKamera : widget.streikt);
     }
   }
 
   Future<void> _ausloesen() async {
     final ctl = _kamera;
     if (ctl == null || _nimmtAuf || !ctl.value.isInitialized) return;
-    setState(() => _nimmtAuf = true);
+    setState(() {
+      _nimmtAuf = true;
+      _misslungen = false;
+    });
     try {
       final bild = await ctl.takePicture();
       if (!mounted) {
@@ -176,10 +191,14 @@ class _KameraFotoScreenState extends State<KameraFotoScreen> {
         return;
       }
       Navigator.of(context).pop(bild.path);
-    } on CameraException catch (e) {
+    } on CameraException {
+      // Das Kamerabild steht ja noch: der Satz kommt nach oben, und der
+      // Ausloeser geht wieder. Bis 22.12.2026 sah man hier gar nichts.
       if (!mounted) return;
-      setState(() => _nimmtAuf = false);
-      _zeigeFehler(e);
+      setState(() {
+        _nimmtAuf = false;
+        _misslungen = true;
+      });
     }
   }
 
@@ -215,7 +234,7 @@ class _KameraFotoScreenState extends State<KameraFotoScreen> {
                     child: CircularProgressIndicator(strokeWidth: 1, color: Colors.white24))),
           Positioned(
             left: 24, right: 24, top: 16,
-            child: Text(widget.hinweis,
+            child: Text(_misslungen ? widget.streikt : widget.hinweis,
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.5)),
           ),

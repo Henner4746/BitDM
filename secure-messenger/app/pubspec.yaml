@@ -24,7 +24,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # Grund zu nennen.
 #
 # Deshalb: Testbauten IMMER mit --split-per-abi, und diese Zahl nur nach oben.
-version: 2.2.0+25
+version: 2.3.0+26
 
 environment:
   sdk: ^3.12.2
@@ -71,6 +71,13 @@ hooks:
 # versions available, run `flutter pub outdated`.
 dependencies:
   flutter:
+    sdk: flutter
+
+  # Kalender, Uhr und ihre Knoepfe auf Deutsch (lib/oberflaeche/sprach_ort.dart).
+  # Teil des Flutter-SDK und damit an dessen Fassung gebunden; mit kommt nur
+  # `intl` (Dart-Team, BSD-3-Clause) in genau der Fassung, die das SDK vorgibt.
+  # Reine Texte und Tabellen im Programm, keine Verbindung ins Netz.
+  flutter_localizations:
     sdk: flutter
 
   # Alle Versionen sind EXAKT gepinnt (kein ^), nicht aus Vorsicht, sondern
@@ -165,6 +172,12 @@ dependencies:
   # Paket es zufaellig mitbringt.
   pointycastle: 4.0.0
   unifiedpush: 6.2.0
+
+  # Ob das Fenster unter Linux den Fokus hat (lib/core/fenster_fokus.dart).
+  # Kommt ueber unifiedpush_linux ohnehin mit; hier steht es, weil der Code es
+  # jetzt selbst benutzt. Gleiche Fassung wie im Lock, damit sich nichts
+  # verschiebt.
+  window_manager: 0.5.2
   url_launcher: 6.3.2
 
   # google_fonts wurde bewusst ENTFERNT: es laedt Schriften zur Laufzeit von

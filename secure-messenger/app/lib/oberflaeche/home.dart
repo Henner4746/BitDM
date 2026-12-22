@@ -6,18 +6,24 @@
 // (part) in home/*.dart.
 
 import 'dart:async';
-import 'dart:io' show File, Platform, Process;
+import 'dart:convert' show utf8;
+import 'dart:io' show File, IOException, Platform, Process;
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart'
-    show kDebugMode, kIsWeb, defaultTargetPlatform, TargetPlatform;
+    show kDebugMode, kIsWeb, defaultTargetPlatform, listEquals, TargetPlatform, setEquals;
+import 'package:flutter/gestures.dart' show GestureBinding, PointerScrollEvent;
 import 'package:flutter/material.dart' hide ConnectionState;
+import 'package:flutter/widgets.dart' as flutter show ConnectionState;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import '../app_state.dart';
 import '../core/messenger_core.dart';
+import '../core/net/relay_client.dart' show RelayAbsage;
 import '../core/real_messenger_core.dart';
 import '../core/app_lock.dart';
 import '../core/chat_export.dart';
+import '../core/chat_vorschau.dart';
 import '../core/fido/client_pin.dart';
-import '../core/fido/ctap.dart';
 import '../core/fido/stick_zugang.dart';
 import '../core/lock/hardware_key_factor.dart';
 import '../core/lock/unlock_factor.dart';
@@ -26,17 +32,24 @@ import '../core/lock/geraete_fach.dart';
 import '../core/lock/key_vault.dart';
 import '../core/lock/vault_store.dart';
 import '../core/browser/browser_zugang.dart';
+import '../core/browser/im_browser.dart';
+import '../core/dateien.dart' show GewaehlteDatei;
+import '../core/anhang/offener_versand.dart';
 import '../core/sprache.dart';
+import '../core/suchwort.dart';
+import '../core/links.dart';
 import '../core/teilen.dart';
 import '../core/benachrichtigungen.dart';
 import '../bewegung.dart';
 import '../masse.dart';
 import '../core/crypto/wordlist_english.dart';
 import '../core/crypto/address.dart';
+import '../core/einladung.dart';
 import '../core/einladung_eingang.dart';
 import '../core/empfang.dart';
 import '../core/freund_einladen.dart';
 import '../core/fenster.dart';
+import '../core/fenster_fokus.dart';
 import '../core/geheime_ablage.dart';
 import '../core/fern_codewort.dart';
 import '../core/meldung.dart';
@@ -44,9 +57,13 @@ import '../core/push.dart';
 import '../core/nutzungsregeln.dart';
 import '../core/qr_bild.dart';
 import '../core/wallet/adresse.dart';
-import '../core/wallet/esplora.dart' show TorGesperrt, esploraUrlTaugt;
+import '../core/wallet/esplora.dart'
+    show EsploraFehler, EsploraUnerreichbar, WalletOhneNetz, esploraUrlTaugt;
+import '../core/wallet/sendefehler.dart';
 import '../core/wallet/transaktion.dart';
+import '../core/wallet/vermerk.dart';
 import '../core/wallet/wallet.dart';
+import '../core/wallet/woerter.dart';
 import '../core/verbindungstest.dart';
 import '../core/webseite.dart';
 import '../core/woerter_probe.dart';
@@ -58,6 +75,7 @@ import '../geraete_seite.dart';
 import '../fassung.dart';
 import '../formatierung.dart';
 import '../core/crypto/teilgeheimnis.dart';
+import '../core/store/encrypted_database.dart' show DatabaseUnlockException;
 import '../schluesselbild.dart';
 import '../themen.dart';
 import '../painters.dart';
@@ -67,10 +85,22 @@ import '../core/id_finden.dart';
 import '../core/qr_aus_bild.dart';
 import '../kamera_foto_screen.dart';
 import 'app_thema.dart';
+import 'browser_menue.dart';
 import 'chat_gesten.dart';
+import 'doppeltipp.dart';
 import 'einbrennschutz.dart';
+import 'eingabetaste.dart';
+import 'geheim_feld.dart';
+import 'home/einladen_blatt.dart';
 import 'home/ios_hinweis.dart';
 import 'lesbar.dart';
+import 'markierbar.dart';
+import 'listenzeit.dart';
+import 'meldetexte.dart';
+import 'stick_meldung.dart';
+import 'tor_hinweis.dart';
+import 'verlaufsliste.dart';
+import 'zustellhinweis.dart';
 
 part 'home/bedienbar.dart';
 part 'home/rahmen.dart';
@@ -80,31 +110,58 @@ part 'home/sperre.dart';
 part 'home/zugriff.dart';
 part 'home/notfall.dart';
 part 'home/identitaet.dart';
+part 'home/teile_verteilen.dart';
 part 'home/wiederherstellung.dart';
 part 'home/verschluesselung.dart';
 part 'home/schluessel_pruefung.dart';
 part 'home/chatliste.dart';
+part 'home/chatsuche.dart';
+part 'home/listenkarten.dart';
 part 'home/kontakt_neu.dart';
+part 'home/kontaktweg.dart';
+part 'home/leitung.dart';
 part 'home/spitznamen.dart';
 part 'home/gruppen.dart';
+part 'home/verteiler.dart';
 part 'home/gruppen_hinweise.dart';
 part 'home/unterhaltung.dart';
 part 'home/nachricht.dart';
+part 'home/haken.dart';
+part 'home/vorlesen.dart';
+part 'home/verlauf_teile.dart';
+part 'home/restzeit.dart';
+part 'home/geplant.dart';
+part 'home/links_oeffnen.dart';
 part 'home/befehle.dart';
+part 'home/eingabe_dialog.dart';
 part 'home/zahlung.dart';
 part 'home/melden.dart';
 part 'home/wallet.dart';
+part 'home/wallet_teile.dart';
+part 'home/wallet_zahlung.dart';
 part 'home/anhaenge.dart';
+part 'home/anhang_mehr.dart';
+part 'home/sprach_blase.dart';
+part 'home/eingabe_senden.dart';
+part 'home/knopf_paar.dart';
 part 'home/fotos.dart';
+part 'home/datei_vorschau.dart';
+part 'home/tor_karte.dart';
 part 'home/einstellungen.dart';
 part 'home/sicherung_ablauf.dart';
 part 'home/nahbereich.dart';
 part 'home/hilfe.dart';
 part 'home/tastatur.dart';
 part 'home/navigation.dart';
+part 'home/alte_daten.dart';
+part 'home/browser_start.dart';
 part 'home/blockieren.dart';
 part 'home/einladungslink.dart';
 part 'home/teilen.dart';
+part 'home/sperre_frage.dart';
+part 'home/hinweis_erlaubnis.dart';
+part 'home/meldung_ziel.dart';
+part 'home/gruppen_mitglied.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key, required this.state, this.einladungen});
@@ -156,9 +213,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// deshalb vergisst [_raeumeOberflaecheAuf] sie mit.
   WoerterProbe? _probe;
 
-  /// Ob die letzte Kontrolle danebenging: dann steht der Hinweis bei der
-  /// Liste, ueber "Habe ich notiert".
-  bool _probeFalsch = false;
+  /// Ob der Schutz-Schritt ('secure') nach einem Wiederherstellen dasteht und
+  /// nicht nach dem Anlegen. Dann geht es danach zur Chatliste statt zu "Meine
+  /// ID" ([_Navigation.go]).
+  bool _schutzNachUmzug = false;
+
+  /// Welche Nummern (1 bis 12) bei der letzten Kontrolle nicht stimmten: dann
+  /// steht der Hinweis ueber der Liste. Leer: nichts zu sagen.
+  List<int> _probeFalsch = const [];
 
   /// Ob die Kontrolle stimmt: dann steht auf 'phrase' der naechste Schritt.
   bool _probeGeschafft = false;
@@ -170,6 +232,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Ob in diesem Lauf schon an die Kontrolle erinnert wurde — oder gerade
   /// erst "Spaeter" gesagt (identitaet.dart, [_erinnereAnWoerter]).
   bool _woerterErinnert = false;
+
+  // ── Felder von home/rahmen.dart
+
+  /// Haelt die offene Unterhaltung zusammen, wenn das Fenster ueber die Grenze
+  /// zwischen einer und zwei Spalten gezogen wird ([_unterhaltungsFlaeche]).
+  final _chatSchluessel = GlobalKey(debugLabel: 'Unterhaltung');
+
+
+  /// Die Reiterleiste und ihre gemessene Hoehe, fuer [_meldungsRand].
+  final _navSchluessel = GlobalKey(debugLabel: 'Reiterleiste');
+
+  double _navHoehe = 0;
 
   // ── Felder von home/navigation.dart
 
@@ -220,6 +294,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// dafuer wieder aufgeht ([doWipe]).
   bool _loeschenGescheitert = false;
 
+  /// Gerade wird alles geloescht ([doWipe]).
+  bool _loescht = false;
+
   /// Zeichnet den Balken nach, solange eine Fernloeschung laeuft — einmal je
   /// Minute, in der letzten Minute jede Sekunde. Ohne Wecker stand "10 Min."
   /// bis zur Loeschung da.
@@ -245,21 +322,24 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   // ── Felder von home/unterhaltung.dart
 
-  /// Die Bildlaufsteuerung der offenen Unterhaltung.
-  final _chatScroll = ScrollController();
-
-  int _scrollAnzahl = 0;
-
   /// Ob die Schreibzeile beim letzten Tastendruck mit "/" begann.
   bool _warBefehl = false;
+
+  /// Welcher Befehl der Liste mit den Pfeiltasten gewaehlt ist, und ob Escape
+  /// sie zugemacht hat (befehle.dart).
+  int? _befehlStelle;
+  bool _befehleZu = false;
 
   /// Welche der angehefteten Nachrichten die Leiste gerade zeigt.
   int _angeheftetStelle = 0;
 
-  /// Die Entwuerfe der Unterhaltungen, die gerade NICHT offen sind — je Chat
-  /// der ungesendete Text und worauf er antwortet. Nur im Speicher, wie das
-  /// Eingabefeld selbst; siehe [_wechsleEntwurf].
-  final Map<String, ({String text, String? antwortAuf})> _entwuerfe = {};
+  /// Die Entwuerfe je Unterhaltung: der ungesendete Text und worauf er
+  /// antwortet. Der des offenen Chats hinkt dem Feld etwas hinterher
+  /// ([_sichereEntwurf]).
+  Map<String, Entwurf> get _entwuerfe => st.entwuerfe;
+
+  /// Sichert den Entwurf, sobald das Tippen kurz ruht ([_sichereEntwurf]).
+  Timer? _entwurfTakt;
 
   // ── Felder von home/nachricht.dart
 
@@ -290,6 +370,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// darunter. Faellt weg, sobald im Feld etwas anderes steht.
   String? _einladungsId;
 
+  // ── Felder von home/hinweis_erlaubnis.dart und home/meldung_ziel.dart
+
+  /// Ob BitDM melden darf. Null: unbekannt, dann sagt die Oberflaeche nichts.
+  bool? _hinweiseAn;
+  bool _hinweisFrageOffen = false;
+
+  /// "Einschalten" fuehrte nirgends hin; dann steht der Weg als Text da.
+  bool _hinweisWegFehlt = false;
+  bool _sprungGeplant = false;
+
   // ── Felder von home/teilen.dart
 
   /// Was aus einer anderen App geteilt wurde und noch auf Chat oder Senden
@@ -311,14 +401,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   set chat(String? neu) {
     if (neu == _chat) return;
     _wechsleEntwurf(_chat, neu);
+    if (_aufnahmeSeit != null) unawaited(_haltAufnahmeAn());
     _chat = neu;
   }
 
   bool sheet = false, panic = false, wiped = false, copied = false;
 
-  /// Ob die zwoelf Woerter auf 'phrase' kopiert wurden — dann steht der
-  /// Hinweis unter dem Knopf (identitaet.dart, _woerterKopierknopf).
-  bool woerterKopiert = false;
+  /// Wie oft die zwoelf Woerter auf 'phrase' kopiert wurden — ab dem ersten
+  /// Mal steht der Hinweis unter dem Knopf, und jedes weitere startet seine
+  /// Frist neu (identitaet.dart, _woerterKopierknopf).
+  int woerterKopiert = 0;
 
   /// Was das letzte "Anfrage senden" bewirkt hat; null, solange es nichts zu
   /// sagen gibt. Bis 15.10.2026 ein bool, und "wahr" hiess immer "Anfrage
@@ -328,13 +420,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// der Kontakt und nicht dieses Ergebnis (kontakt_neu.dart, _anfrageKarte).
   ({Hinzugefuegt art, String? id})? reqErgebnis;
 
-  /// Woran [_haltUnten] erkennt, dass sich etwas geaendert hat. Ohne dieses
-  /// Gedaechtnis wuerde bei JEDEM Neubauen gescrollt — und neu gebaut wird
-  /// auch beim Tippen, beim Eintreffen eines Lesehakens, beim Wechsel der
-  /// Verbindungsanzeige.
-  String? _scrollChat;
-
-  /// Ob der Nutzer gerade selbst etwas abgeschickt hat.
+  /// Ob der Nutzer gerade selbst etwas abgeschickt hat. Dann folgt die Liste
+  /// auch von weit oben ([Verlaufsliste.eigene]).
   ///
   /// GEMESSEN, NICHT ERSCHLOSSEN. Erst stand hier "ist die letzte Nachricht
   /// von mir" — das faellt um, sobald das Gegenueber schnell antwortet: dann
@@ -343,10 +430,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// zwei statt um eins, und daran war es zu sehen.
   bool _selbstGeschrieben = false;
 
+  /// Siehe [Verlaufsliste.ansEnde].
+  int _ansEndeNr = 0;
+
   /// Die Sprache: gewaehlt (in den Einstellungen gespeichert) oder die des
   /// Systems. Bis 25.09.2026 stand hier fest 'en', und nichts davon ueberlebte
   /// einen Neustart — wer Deutsch wollte, stellte es jedes Mal neu ein.
-  String lang =
+  String lang = _systemSprache;
+
+  static String get _systemSprache =>
       WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'de' ? 'de' : 'en';
 
   // ═════════════════════════════════════════════════════════════ Themen
@@ -362,6 +454,28 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   /// Was beim Sperren zuletzt schiefging, im Klartext fuer den Nutzer.
   String? lockFehler;
+
+  /// Ob der Sperrbildschirm den Ausweg zeigt: die zwoelf Woerter und das
+  /// Zuruecksetzen (home/sperre.dart). Gilt nur, solange gesperrt ist.
+  bool _sperrHilfe = false;
+
+  /// Ob am Sperrbildschirm gerade etwas geoeffnet wird. Argon2id rechnet im
+  /// Browser spuerbar lang, und ein zweites Druecken stiesse alles noch
+  /// einmal an.
+  bool _oeffnetGerade = false;
+
+  /// Fuer die Passwortfelder: das auf dem Sperrbildschirm oder das erste beim
+  /// Einrichten, und das zweite beim Einrichten. Knoten statt `autofocus`,
+  /// weil im Fenster schon der Tastenfang den Fokus hat (siehe
+  /// [_sorgeFuerFokus]).
+  final _pwFokus = FocusNode();
+  final _pwFokus2 = FocusNode();
+
+  /// Ob das Passwort, das gerade eingerichtet wird, das alte ersetzt.
+  bool _pwErsetzt = false;
+
+  /// Ob gerade ein Passwort-Fach angelegt wird (siehe [_passwortAnlegen]).
+  bool _pwLaeuft = false;
 
   /// Was bei der Wiederherstellung schiefging, im Klartext.
   String? restoreFehler;
@@ -382,12 +496,30 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   Message? _bearbeitungsZiel;
 
+  /// Eines davon, solange nur die Kennung da ist und die Nachricht noch aus der
+  /// Ablage kommt ([_holeBezug]).
+  ({String chat, String id, bool bearbeitung})? _bezugOffen;
+
   /// Zeigt die Chatliste das Archiv statt der gewoehnlichen Unterhaltungen?
   bool _zeigeArchiv = false;
 
+  /// Wie weit die Einstellungen gerollt waren (knopf_paar.dart, [_MerktStelle]).
+  double _einstellungenStelle = 0;
+
+  /// Ob die Sammelzeile "3 offene Anfragen" aufgeklappt ist (kontaktweg.dart).
+  bool _eigeneAnfragenOffen = false;
+
   final suchCtl = TextEditingController();
 
+  /// Fuer Strg + F (home/tastatur.dart, [_zurSuche]).
+  final _suchFokus = FocusNode(debugLabel: 'Suche');
+
   final addCtl = TextEditingController();
+
+  /// Was zuletzt in [addCtl] stand, siehe [_addGeaendert].
+  String _addZuletzt = '';
+  /// Der Name, den man beim Hinzufuegen gleich mitgibt (home/kontaktweg.dart).
+  final nameCtl = TextEditingController();
 
   /// Nur fuer den sichtbaren Fokusrahmen der beiden mehrzeiligen Felder.
   ///
@@ -399,11 +531,33 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   final _addFokus = FocusNode();
 
+  /// Linux: ob das Fenster den Fokus hat (core/fenster_fokus.dart).
+  late final _fensterFokus = FensterFokus(_beiFensterFokus);
+
+  /// Der Fokus der Schreibzeile (home/unterhaltung.dart).
+  ///
+  /// EIN EIGENER KNOTEN, damit wir ihn zurueckholen koennen: bis 22.12.2026
+  /// gehoerte er dem Feld selbst, und nach jedem Senden, nach einem Befehl und
+  /// nach einer Fehlermeldung war er weg. Der naechste Satz ging ins Leere,
+  /// ein "?" oeffnete die Tastenhilfe.
+  final _entwurfFokus = FocusNode();
+
+  /// Ob gerade eine Nachricht angenommen wird. Der Text bleibt solange im
+  /// Feld stehen, und ein zweites Eingabe wuerde ihn noch einmal schicken.
+  bool _sendetGerade = false;
+
   /// Seit wann aufgenommen wird, oder null.
   DateTime? _aufnahmeSeit;
 
+  /// In welcher Unterhaltung. DORT gehoert die Aufnahme hin, auch wenn
+  /// inzwischen eine andere offen ist.
+  String? _aufnahmeChat;
+
   /// Ob die laufende Aufnahme als Einmal-Ansicht hinausgeht (Schalter "1×").
   bool _spracheEinmal = false;
+
+  /// Einmal-Ansichten, die gerade aufgehen (siehe oeffneEinmal).
+  final _einmalGehtAuf = <(String, String)>{};
 
   String _filter = 'alle';
 
@@ -423,6 +577,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // Hintergrund weiterzuprobieren waere der schnellste Weg, den Akku zu
     // leeren; das gehoert an den Vordergrunddienst, den es noch nicht gibt.
     WidgetsBinding.instance.addObserver(this);
+    _fensterFokus.hoere();
     _wechsel = AnimationController(vsync: this)
       ..addListener(_wechselTakt)
       ..addStatusListener((z) {
@@ -438,6 +593,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     unawaited(_teilen.pruefe());
     st.addListener(_aktualisiere);
     st.frageOhneBereinigung = _frageMetadaten;
+    // Schon das erste Bild so, wie es zuletzt war (main.dart, ladeAnzeige).
+    if (anzeigeThema.value.id == st.anzeigeThemaId) _thema = _gewaehltesThema;
+    lang = st.anzeigeSprache ?? lang;
     // Material You: die Akzentfarbe des Systems faerbt die Material-Themen.
     unawaited(SystemFarbe.akzent().then((farbe) {
       if (farbe == null || !mounted) return;
@@ -463,11 +621,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       _phraseFokus.addListener(_aktualisiere);
       _addFokus.addListener(_aktualisiere);
       FocusManager.instance.addListener(_fokusNachfassen);
+      FocusManager.instance.addLateKeyEventHandler(_spaeteTaste);
     }
+    addCtl.addListener(_addGeaendert);
     _setzeMeldetexte();
-    // Einladungslinks: vom Start (main.dart) und, auf Android, jeder spaetere.
+    // Einladungslinks: vom Start (main.dart) und jeder spaetere — von Android,
+    // oder am Rechner von einem zweiten Start, der sich hier meldet.
     _einladungen.addListener(_einladungAngekommen);
-    if (_nurAufAndroid) {
+    if (!kIsWeb) {
       _einladungsKanal = EinladungsKanal()..horche(_einladungen.nimmLink);
     }
     _starte();
@@ -484,15 +645,29 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     if (mounted) setState(() {});
   }
 
+  /// DIE AUSKUNFT UNTER "ANFRAGE SENDEN" GEHOERT ZU DER ID, DIE IM FELD
+  /// STAND. Aendert sich das Feld, geht sie weg: "Steht schon in deinen
+  /// Kontakten" stand sonst auch unter der naechsten, ganz anderen ID.
+  void _addGeaendert() {
+    // Auch ein Cursorsprung meldet sich hier.
+    if (addCtl.text == _addZuletzt) return;
+    _addZuletzt = addCtl.text;
+    if (!mounted) return;
+    if (reqErgebnis != null) setState(() => reqErgebnis = null);
+    st.vergissAdressFehler();
+  }
+
   /// Startet den Zustand und waehlt danach den ersten Bildschirm — beim
   /// Oeffnen und ueber "Erneut versuchen", wenn der Schluesselspeicher zu war
-  /// (AppState.schluesselspeicherZu).
+  /// (AppState.schluesselspeicherZu) oder ein zweites Fenster die Datenbank
+  /// hatte (AppState.schonOffen).
   void _starte() {
     st.boot().then((_) {
       if (!mounted) return;
       // Wer schon eine Identitaet hat, sieht das Onboarding nicht wieder.
       setState(() => screen = st.hatIdentitaet ? 'chats' : 'onboard');
       _erinnereAnWoerter();
+      unawaited(_leseHinweise());
     });
   }
 
@@ -506,10 +681,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     final gesperrtJetzt = st.gesperrt;
     final identitaetJetzt = st.hatIdentitaet;
     final gesperrtWorden = gesperrtJetzt && !_warGesperrt;
+    final entsperrtWorden = !gesperrtJetzt && _warGesperrt;
     final geloeschtWorden = st.bereit && !identitaetJetzt && _hatteIdentitaet;
     _warGesperrt = gesperrtJetzt;
     _hatteIdentitaet = identitaetJetzt;
     if (gesperrtWorden || geloeschtWorden) _raeumeOberflaecheAuf();
+    if (entsperrtWorden) unawaited(_holeBezug());
     // DIE IDENTITAET IST WEG — dann auch die Woerter aus der Zwischenablage,
     // falls sie dort noch stehen. Nach einer Panik- oder Fernloeschung holten
     // sie sonst genau das zurueck, was gerade geloescht wurde. Beim SPERREN
@@ -518,16 +695,24 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     if (geloeschtWorden) unawaited(GeheimeAblage.raeumeJetzt());
     // Was geteilt wurde, gehoerte zur alten Identitaet.
     if (geloeschtWorden) unawaited(_teilen.verwirfAlles());
+    // MIT DEM LETZTEN CHAT SCHLIESST SICH DAS ARCHIV: zurueckgeholt, entfernt
+    // oder verlassen. Die leere Liste danach sah aus, als waeren alle Chats weg.
+    if (_zeigeArchiv && _imArchiv == 0) _zeigeArchiv = false;
     if (geloeschtWorden) {
       // Filter und Suche der alten Identitaet gehoeren nicht zur neuen.
       _filter = 'alle';
       _zeigeArchiv = false;
+      _eigeneAnfragenOffen = false;
       // Ein wartender Einladungslink auch nicht: nach einer Panik- oder
       // Fernloeschung soll die App aussehen wie frisch installiert.
       _einladungen.vergiss();
       // Und die Entwuerfe: ungesendeter Text der alten Identitaet hat in der
       // neuen nichts verloren — auch nicht im Speicher.
       _entwuerfe.clear();
+      _entwurfTakt?.cancel();
+      // 'creating' ausgenommen: dort loescht der Nutzer selbst, und was
+      // danach kommt, steht schon fest ([doWipe], [_machPlatzFuerWoerter]).
+      if (screen != 'creating') _wieFrischInstalliert();
     }
     // DIE IDENTITAET IST WEG — etwa durch eine Fernloeschung, die ablief,
     // waehrend die Chatliste offen war. Dann gehoert der Bildschirm zum
@@ -569,6 +754,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     sheet = false;
     panic = false;
     lockFehler = null;
+    _sperrHilfe = false;
     enroll = null;
     stickSchritt = null;
     laeuftZeile = null;
@@ -576,10 +762,22 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     pruefnummerFehler = null;
     _pruefQrZeigen = false;
     _qrAbgleich = null;
+    // Der angefangene Text bleibt im Feld (siehe unten), also auch, wozu er
+    // gehoert — aber nur die Kennung. Ohne sie ginge der Rest einer Antwort
+    // nach dem Entsperren ohne Zitat hinaus und eine halbe Bearbeitung als neue
+    // Nachricht.
+    final bezug = _bearbeitungsZiel ?? _antwortZiel;
+    if (!st.gesperrt) {
+      _bezugOffen = null;
+    } else if (bezug != null) {
+      _bezugOffen =
+          (chat: bezug.chatId, id: bezug.id, bearbeitung: _bearbeitungsZiel != null);
+    }
     _antwortZiel = null;
     _bearbeitungsZiel = null;
     suchCtl.clear();
     _belegPruefung.clear();
+    _einstellungenStelle = 0;
     stickPinCtl.clear();
     pwCtl.clear();
     pwCtl2.clear();
@@ -589,11 +787,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // Sperren weiter im Feld und im Speicher (Sicherheitsbewertung vom
     // 23.11.2026, SEC-M5). Der Nachrichtenentwurf (draftCtl) bleibt bewusst:
     // eine Sperre nach einer Minute Pause soll keinen halben Absatz kosten.
-    // Dasselbe gilt fuer die Entwuerfe der anderen Chats (_entwuerfe); sie
-    // gehen erst mit der Identitaet (_aktualisiere, geloeschtWorden).
+    // Die Entwuerfe der anderen Chats (_entwuerfe) stehen in der Datenbank und
+    // kommen nach dem Entsperren von dort wieder.
     // Was ein Dart-String einmal enthielt, laesst sich nicht ueberschreiben —
     // hier geht es darum, dass keine Referenz mehr darauf zeigt.
     addCtl.clear();
+    nameCtl.clear();
     reqErgebnis = null;
     _einladungsId = null;
     codeCtl.clear();
@@ -608,14 +807,27 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Reicht die uebersetzten Texte fuer Benachrichtigungen durch. Der Kern
   /// kennt die Sprache nicht und soll sie auch nicht kennen.
   void _setzeMeldetexte() {
-    st.fernWarnText = t('wipeNotify');
-    st.updateMeldeText = (v) => t('updateNotif').replaceFirst('{neu}', v);
-    st.einNeuText = t('notifOne');
-    st.empfangTitelText = t('bgNotifTitle');
-    st.empfangLaeuftText = t('bgNotifText');
-    // MIT der Zahl — hier stand '' als Ersatz, und die Meldung hiess
-    // " new messages".
-    st.mehrereNeuText = (n) => t('notifMany').replaceFirst('{n}', '$n');
+    setzeMeldetexte(st, lang);
+    GeraeteFach.aufschrift = (
+      titel: t('n_sperre.dialogTitel'),
+      biometrie: t('n_sperre.dialogBio'),
+      geraetesperre: t('n_sperre.dialogGeraet'),
+      abbrechen: t('cancel'),
+    );
+  }
+
+  /// Seit wann BitDM gesperrt im Hintergrund liegt.
+  DateTime? _sperreVerlassenUm;
+
+  /// WER DAS HANDY WEGLEGT, laesst am Sperrbildschirm nichts Halbes stehen
+  /// (Nachttest r4, 22.12.2026): ein fast fertiges Passwort, mit dem Auge sogar
+  /// lesbar, oder elf der zwoelf Woerter. Das Passwort geht sofort. Die Woerter
+  /// erst nach zwei Minuten: manche holen sie einzeln aus einer anderen App.
+  void _vergissHalbeWoerter() {
+    final um = _sperreVerlassenUm;
+    _sperreVerlassenUm = null;
+    if (um == null || !st.gesperrt) return;
+    if (DateTime.now().difference(um) >= const Duration(minutes: 2)) phraseCtl.clear();
   }
 
   @override
@@ -637,24 +849,63 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         // Rest dann [AppState.vordergrund] — samt einer faelligen Sperre.
         st.fensterFokus(true);
         st.vordergrund(true);
+        _vergissHalbeWoerter();
         // Falls die Meldung "neu" des Kanals verloren ging (Dart war noch
         // nicht so weit): beim Zurueckkommen noch einmal nachsehen.
         unawaited(_teilen.pruefe());
+        unawaited(_leseHinweise());
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:
-        // EINE LAUFENDE AUFNAHME GEHT WEG. Sonst nahm das Mikrofon weiter auf,
-        // waehrend die App laengst verdeckt war.
-        if (_aufnahmeSeit != null) unawaited(_verwirfAufnahme());
+        // EINE LAUFENDE AUFNAHME HAELT AN. Sonst nahm das Mikrofon weiter auf,
+        // waehrend die App laengst verdeckt war. Bis 22.12.2026 wurde sie
+        // dabei still verworfen; jetzt wartet sie als Karte.
+        if (_aufnahmeSeit != null) unawaited(_haltAufnahmeAn());
+        // VOR dem Weglegen: das kann sperren, und danach ist die Ablage zu.
+        // Und Android beendet die App oft gerade dann.
+        _sichereEntwurf();
+        if (st.gesperrt) {
+          pwCtl.clear();
+          _sperreVerlassenUm ??= DateTime.now();
+        }
         st.vordergrund(false);
+        // DAS FENSTER GEHT, BitDM BLEIBT (buehne.dart). Was noch offen ist,
+        // erst ordentlich schliessen: ein Einmal-Bild gilt dann als gesehen,
+        // die lesbare Kopie eines grossen Bildes ist weg, und der
+        // Bildschirmschutz der zwoelf Woerter bleibt nicht fuer immer an.
+        // Wird die Oberflaeche nur weggeworfen, laeuft nichts davon mehr.
+        if (zustand == AppLifecycleState.detached && _nurAufAndroid) {
+          _raeumeOberflaecheAuf();
+        }
       case AppLifecycleState.inactive:
         // AM PC (Windows, Linux) heisst `inactive`: das Fenster ist offen,
         // hat aber den Fokus verloren. Sperren wie oben: nein. Melden: ja —
         // wer im Browser schreibt, sieht die neue Nachricht nicht.
-        if (Benachrichtigungen.wegFuer(web: kIsWeb, plattform: defaultTargetPlatform)
+        if (FensterFokus.hier) {
+          unawaited(_fensterFokus.frage());
+        } else if (Benachrichtigungen.wegFuer(web: kIsWeb, plattform: defaultTargetPlatform)
             .amPc) {
           st.fensterFokus(false);
         }
+    }
+  }
+
+  /// Linux: das Fenster hat den Fokus bekommen oder verloren
+  /// (core/fenster_fokus.dart).
+  ///
+  /// VERLOREN HEISST NUR MELDEN, nie weggelegt: sonst sperrte die App bei
+  /// jedem Wechsel in den Browser. BEKOMMEN heisst auch wieder da, denn unter
+  /// Openbox kommt nach dem Verkleinern kein `resumed`. Nicht aber, solange das
+  /// Fenster verkleinert ist: eine verspaetete Antwort hielte sonst die
+  /// Sperrfrist an.
+  void _beiFensterFokus(bool fokus) {
+    if (!mounted) return;
+    st.fensterFokus(fokus);
+    final zustand = WidgetsBinding.instance.lifecycleState;
+    if (fokus &&
+        (zustand == AppLifecycleState.inactive ||
+            zustand == AppLifecycleState.resumed)) {
+      st.vordergrund(true);
     }
   }
 
@@ -678,6 +929,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _fensterFokus.schluss();
     _aufnahmeTakt?.cancel();
     _wanderTakt?.cancel();
     _wechsel.dispose();
@@ -696,17 +948,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // am 30.07.2026). Steht hier ohne Weiche, damit nicht bei jedem Gegenlesen
     // dieselbe Frage neu aufkommt.
     FocusManager.instance.removeListener(_fokusNachfassen);
+    FocusManager.instance.removeLateKeyEventHandler(_spaeteTaste);
     st.removeListener(_aktualisiere);
     _einladungen.removeListener(_einladungAngekommen);
     _einladungsKanal?.schliesse();
     if (st.frageOhneBereinigung == _frageMetadaten) st.frageOhneBereinigung = null;
     _teilen.removeListener(_teilenGeaendert);
     _teilen.dispose();
-    _chatScroll.dispose();
     _fernAnzeigeTakt?.cancel();
+    _entwurfTakt?.cancel();
     draftCtl.dispose();
     suchCtl.dispose();
     addCtl.dispose();
+    nameCtl.dispose();
     codeCtl.dispose();
     stickPinCtl.dispose();
     pwCtl.dispose();
@@ -714,6 +968,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     phraseCtl.dispose();
     _phraseFokus.dispose();
     _addFokus.dispose();
+    _pwFokus.dispose();
+    _pwFokus2.dispose();
+    _suchFokus.dispose();
+    _entwurfFokus.dispose();
     _tastenFokus.dispose();
     super.dispose();
   }
@@ -760,11 +1018,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // sofort als gelesen (AppState.offeneUnterhaltung).
     st.offeneUnterhaltung = screen == 'chat' ? chat : null;
 
-    // DIE ZWOELF WOERTER NACH DEM ANLEGEN: Screenshot-Schutz, solange sie
-    // dastehen — gleich, was in den Einstellungen steht (die gelten fuer die
-    // Unterhaltungen). Am Bildschirmwechsel gemessen und nicht an jedem Weg
-    // dorthin: 'phrase' wird an mehreren Stellen direkt gesetzt.
-    final phraseSichtbar = st.bereit && !st.gesperrt && screen == 'phrase';
+    // DIE ZWOELF WOERTER NACH DEM ANLEGEN UND BEIM EINGEBEN, auch am
+    // Sperrbildschirm und wenn der Schluesselspeicher zu ist: Screenshot-
+    // Schutz, solange sie dastehen — gleich, was in den Einstellungen steht
+    // (die gelten fuer die Unterhaltungen). Am Bildschirmwechsel gemessen und
+    // nicht an jedem Weg dorthin: 'phrase' wird an mehreren Stellen direkt
+    // gesetzt.
+    final phraseSichtbar = (st.bereit || st.schluesselspeicherZu) &&
+        (st.gesperrt
+            ? _sperrHilfe
+            : screen == 'phrase' || screen == 'restore');
     if (phraseSichtbar != _phraseGeschuetzt) {
       _phraseGeschuetzt = phraseSichtbar;
       unawaited(st.geheimnisSichtbar(phraseSichtbar));
@@ -774,16 +1037,24 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // aufgehen darf. Am Bauen und nicht an jedem Weg: Entsperren, Einrichten
     // und Wiederherstellen enden an vielen Stellen, gebaut wird nach jeder.
     _planeEinladung();
+    _planeSprung();
+    _missNavigation();
 
-    final Widget geruest = Scaffold(
+    final thema = Theme.of(context);
+    final Widget geruest = Theme(
+      // NUR FUER DIE MELDUNGEN AM UNTEREN RAND: sie werden im Scaffold gebaut
+      // und finden ihren Platz ueber das Thema darueber ([_meldungsRand]).
+      data: thema.copyWith(
+          snackBarTheme: thema.snackBarTheme.copyWith(insetPadding: _meldungsRand)),
+      child: Scaffold(
       backgroundColor: p.bg,
       resizeToAvoidBottomInset: true,
-      body: SafeArea(
+      body: _escapeAusFeld(SafeArea(
         bottom: false,
         child: Stack(
           children: [
             if (_amSchreibtisch)
-              SafeArea(top: false, child: schreibtischGeruest())
+              SafeArea(top: false, child: mitFernBanner(schreibtischGeruest()))
             else
               _aufTelefonbreite(Column(
                 children: [
@@ -791,19 +1062,25 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
                     child: SafeArea(
                       top: false,
                       bottom: !eigeneLeiste,
-                      child: buildScreen(),
+                      child: mitFernBanner(buildScreen()),
                     ),
                   ),
-                  if (showNav) buildNav(),
+                  if (showNav) KeyedSubtree(key: _navSchluessel, child: buildNav()),
                 ],
               )),
-            if (enroll != null) enrollModal(),
-            if (sheet && screen == 'chat') encSheet(),
-            if (panic && screen == 'set') panicModal(),
-            if (_teilenSichtbar) teilenAuswahl(),
+            // Sie liegen nicht im Navigator und melden sich deshalb selbst
+            // beim Doppeltippschutz (doppeltipp.dart).
+            if (enroll != null)
+              GeradeGeoeffnet(key: const ValueKey('auf-enroll'), child: enrollModal()),
+            if (sheet && screen == 'chat')
+              GeradeGeoeffnet(key: const ValueKey('auf-sheet'), child: encSheet()),
+            if (panic && screen == 'set')
+              GeradeGeoeffnet(key: const ValueKey('auf-panik'), child: panicModal()),
+            if (_teilenSichtbar)
+              GeradeGeoeffnet(key: const ValueKey('auf-teilen'), child: teilenAuswahl()),
           ],
         ),
-      ),
+      )),
       // Der Sprungknopf war ein Entwicklerwerkzeug aus der Entwurfsphase: er
       // liess zwischen allen Bildschirmen springen, unabhaengig davon, ob der
       // Weg dorthin sinnvoll war. In einer ausgelieferten App ist er zweierlei
@@ -822,6 +1099,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
                   onPressed: showDevJump,
                   child: const Text('≡', style: TextStyle(fontSize: 20, height: 1)),
                 ),
+      ),
     );
 
     // KEIN EINBRENNSCHUTZ IM FENSTER. Er ist fuer ein OLED-Telefon gebaut
@@ -843,13 +1121,26 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       child: _mitTasten(AnnotatedRegion<SystemUiOverlayStyle>(
         // Die Symbole der Statusleiste passend zum Thema — sonst stehen sie
         // auf einem dunklen Thema schwarz auf fast schwarz.
-        value: _schriftThema.dunkel ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        // Und die Leiste mit den drei Knoepfen unten in unserer Farbe: Android
+        // 15 legte dort sonst einen hellgrauen Schleier ueber das dunkle Thema.
+        value: (_schriftThema.dunkel ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+            .copyWith(
+                // Bis Android 14 legte Flutter hier von sich aus ein Viertel
+                // Schwarz hinter die Uhr: im hellen Thema ein grauer Balken.
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: p.navbg,
+                systemNavigationBarDividerColor: Colors.transparent,
+                systemNavigationBarIconBrightness:
+                    _schriftThema.dunkel ? Brightness.light : Brightness.dark,
+                systemNavigationBarContrastEnforced: false),
         // Der Stack bleibt, auch mit einem Kind: hier lag bis 24.10.2026 der
         // Chiffreschleier eines Themenwechsels (siehe [wechsleThema]), und
         // eine andere Baumform liesse Eingabefelder und Bildlauf ihren Stand
         // verlieren, sobald wieder etwas darueber liegt.
         child: Stack(fit: StackFit.expand, children: [
-          _imFenster ? geruest : Einbrennschutz(child: geruest),
+          // DIE FARBE DAHINTER: verschoben blieb am Rand sonst ein schwarzer
+          // Strich stehen, im hellen Thema gut zu sehen (Nachttest r10).
+          _imFenster ? geruest : ColoredBox(color: p.bg, child: Einbrennschutz(child: geruest)),
         ]),
       )),
     );
@@ -920,6 +1211,24 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // `primaryFocus` nicht mehr der Scope.
     _zuletztFokussiert = null;
     _sorgeFuerFokus();
+  }
+
+  /// Escape, das niemand sonst genommen hat.
+  ///
+  /// GANZE SEITEN (Wallet, Bild im Vollbild, Kontaktseite) liegen neben Home im
+  /// Navigator und nicht darunter: dort erreicht die Taste [_mitTasten] nie, und
+  /// Flutter schliesst mit Escape nur Dialoge und Blaetter. Man sass vor dem
+  /// Bild und kam nur mit der Maus wieder heraus. Hier landet jede Taste, die im
+  /// Fokusbaum keiner behandelt hat — eine Stelle fuer alle Seiten.
+  ///
+  /// IN HOME.DART UND NICHT IM TEIL: ein Horcher muss sich mit derselben
+  /// Methode wieder abmelden lassen (siehe [_einladungAngekommen]).
+  KeyEventResult _spaeteTaste(KeyEvent e) {
+    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    _escape();
+    return KeyEventResult.handled;
   }
 
   /// Fragt, ob ein Bild oder Video hinausgehen soll, obwohl seine Metadaten

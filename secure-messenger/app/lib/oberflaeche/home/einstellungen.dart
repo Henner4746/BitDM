@@ -5,12 +5,31 @@
 part of '../home.dart';
 
 extension _Einstellungen on _HomeState {
+  /// Wo es eine Gegenseite zur Screenshot-Sperre gibt (core/fenster.dart).
+  bool get _screenshotSperreMoeglich =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.windows;
+
   Future<void> _waehleRuhe(bool anfang) async {
     final jetzt = anfang ? st.einstellungen.ruheVon : st.einstellungen.ruheBis;
     final zeit = await showTimePicker(
         context: context,
         initialTime: TimeOfDay(hour: jetzt ~/ 60, minute: jetzt % 60),
-        helpText: anfang ? t('quietFrom') : t('quietTo'));
+        helpText: anfang ? t('quietFrom') : t('quietTo'),
+        // DIE WOERTER SELBST MITGEBEN: Flutters eigene gibt es hier nur auf
+        // Englisch, und die deutsche App fragte nach "AM" oder "PM".
+        cancelText: t('cancel'),
+        confirmText: t('n_meldungen.uhrFertig'),
+        hourLabelText: t('n_meldungen.uhrStunde'),
+        minuteLabelText: t('n_meldungen.uhrMinute'),
+        errorInvalidText: t('n_meldungen.uhrFehler'),
+        builder: (ctx, uhr) {
+          final mq = MediaQuery.of(ctx);
+          return MediaQuery(
+              data: mq.copyWith(
+                  alwaysUse24HourFormat: lang == 'de' || mq.alwaysUse24HourFormat),
+              child: uhr!);
+        });
     if (zeit == null) return;
     final m = zeit.hour * 60 + zeit.minute;
     await st.setzeEinstellungen(anfang
@@ -29,10 +48,11 @@ extension _Einstellungen on _HomeState {
       // wissen welche.
       if (!mounted) return;
       if (e.grund == PushHindernis.keinVerteiler) {
-        // Zurueckstellen: eine Stufe, die nicht laeuft, darf nicht als
-        // ausgewaehlt dastehen.
-        await st.setzeEmpfangsTakt(EmpfangsTakt.aus);
-        if (mounted) setState(() => enroll = 'pushHilfe');
+        // DIE VORIGE STUFE GILT WEITER: AppState.setzeEmpfangsTakt meldet erst
+        // an und speichert dann, hier ist also noch nichts umgestellt. Bis
+        // 22.12.2026 stand an dieser Stelle "aus" — wer die Anleitung nur
+        // ansehen wollte, bekam danach keine Nachrichten mehr.
+        setState(() => enroll = 'pushHilfe');
       } else {
         setState(() => lockFehler = t('pushFailed'));
       }
@@ -55,16 +75,78 @@ extension _Einstellungen on _HomeState {
         EmpfangsTakt.push => t('bgPushNote'),
       };
 
+  /// Wann am Rechner und im Browser etwas ankommt — ohne Wahl, weil es keine
+  /// gibt. Und was die Sperre damit macht, denn das erraet niemand.
+  List<Widget> _empfangAmRechner() {
+    final frist = st.sperrfristAlsZahl;
+    final sperrt = st.faktoren.isNotEmpty && frist >= 0;
+    return [
+      const SizedBox(height: 22),
+      label6(t('receiving')),
+      settingCard(
+          child: Column(
+              key: const ValueKey('empfang-rechner'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+            settingHead(t('n_sperre.empfangTitel'),
+                t(kIsWeb ? 'n_sperre.empfangTab' : 'n_sperre.empfangFenster')),
+            if (sperrt) ...[
+              const SizedBox(height: 10),
+              _hinweisKasten(
+                  t(frist == 0
+                      ? 'n_sperre.empfangSofort'
+                      : 'n_sperre.empfangFrist'),
+                  warnend: false),
+            ],
+          ])),
+    ];
+  }
+
+  Widget geraeteZeile() {
+    final n = st.eigeneGeraete.length;
+    return KeyedSubtree(
+      key: const ValueKey('einstellungen-geraete'),
+      child: settingCard(
+        onTap: () => zeigeGeraete(context, st, _geraeteStil),
+        child: Row(children: [
+          Expanded(
+              child: settingHead(
+                  t('geraeteTitel'),
+                  n > 1
+                      ? t('n_geraete.zeileMehr').replaceFirst('{n}', '$n')
+                      : t('n_geraete.zeileEins'))),
+          ExcludeSemantics(
+              child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
+        ]),
+      ),
+    );
+  }
+
   // ---- SETTINGS ----
   Widget settingsScreen() {
-    return SingleChildScrollView(
+    return _MerktStelle(
+      stelle: _einstellungenStelle,
+      merke: (s) => _einstellungenStelle = s,
       padding: const EdgeInsets.fromLTRB(22, 11, 22, 22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        h2(t('settings')),
+        // Ein einziges langes Wort: bei grosser Schrift lieber kleiner als
+        // "EINSTELLUNG / EN".
+        FittedBox(fit: BoxFit.scaleDown, child: h2(t('settings'))),
         const SizedBox(height: 17),
         // Die Hilfe steht ganz oben: wer hier landet, weil etwas nicht geht,
         // soll nicht erst bis zum Ende scrollen muessen.
         hilfeZeile(),
+        const SizedBox(height: 3),
+        // GLEICH DARUNTER DIE ZWOELF WOERTER. Bis 22.12.2026 standen sie elf
+        // Wischer weiter unten bei der Identitaet, und die Erinnerung sagte
+        // nur "in den Einstellungen".
+        _woerterZeile(),
+        // GERAETE: ein zweites hinzufuegen oder ein verlorenes abmelden. Bis
+        // 22.12.2026 ging das nur ueber "Meine ID", und dort sucht es niemand.
+        if (st.hatGeraeteliste) ...[
+          const SizedBox(height: 3),
+          geraeteZeile(),
+        ],
         const SizedBox(height: 17),
         label6(t('general')),
         settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -110,19 +192,18 @@ extension _Einstellungen on _HomeState {
             st.einstellungen.hoherKontrast,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(
                 hoherKontrast: !st.einstellungen.hoherKontrast))),
+        // Auch im Browser: seit 22.12.2026 meldet der bei offenem Tab.
         const SizedBox(height: 3),
         toggleRow(t('quietHours'), t('quietHoursSub'), st.einstellungen.ruheAn,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(ruheAn: !st.einstellungen.ruheAn))),
         if (st.einstellungen.ruheAn)
           Padding(
             padding: const EdgeInsets.fromLTRB(11, 6, 11, 4),
-            child: Row(children: [
-              Expanded(child: outlineBtn('${t('quietFrom')} ${_uhr(st.einstellungen.ruheVon)}',
-                  () => _waehleRuhe(true), padding: const EdgeInsets.all(10))),
-              const SizedBox(width: 8),
-              Expanded(child: outlineBtn('${t('quietTo')} ${_uhr(st.einstellungen.ruheBis)}',
-                  () => _waehleRuhe(false), padding: const EdgeInsets.all(10))),
-            ]),
+            child: _knopfPaar(
+                outlineBtn('${t('quietFrom')} ${_uhr(st.einstellungen.ruheVon)}',
+                    () => _waehleRuhe(true), padding: const EdgeInsets.all(10)),
+                outlineBtn('${t('quietTo')} ${_uhr(st.einstellungen.ruheBis)}',
+                    () => _waehleRuhe(false), padding: const EdgeInsets.all(10))),
           ),
         const SizedBox(height: 3),
         toggleRow(t('decryptFx'), t('decryptFxSub'), st.einstellungen.entschluesseln,
@@ -136,10 +217,14 @@ extension _Einstellungen on _HomeState {
         toggleRow(t('autoScroll'), t('autoScrollSub'), st.einstellungen.autoScroll,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(
                 autoScroll: !st.einstellungen.autoScroll))),
+        // Im Browser gibt es keine Anhaenge (home/anhaenge.dart).
+        if (!kIsWeb) ...[const SizedBox(height: 3), bilderHolenKarte()],
         const SizedBox(height: 22),
         label6(t('access')),
         ...zugriffsBlock(statusMode: false),
-        Padding(padding: const EdgeInsets.fromLTRB(11, 3, 11, 0), child: Text(t('minOne'), style: mono(size: 10.5, color: p.dim))),
+        // Nur, solange es stimmt: mit einer Sperre fragt BitDM ja.
+        if (st.faktoren.isEmpty)
+          Padding(padding: const EdgeInsets.fromLTRB(11, 3, 11, 0), child: Text(t('minOne'), style: mono(size: 10.5, color: p.dim))),
 
         // Die Frist erscheint erst, wenn es etwas zu sperren gibt. Ohne
         // Faktor waere sie eine Einstellung ohne Wirkung.
@@ -160,10 +245,18 @@ extension _Einstellungen on _HomeState {
               ])),
         ],
 
-        // NICHT IM BROWSER: ein geschlossener Tab empfaengt nichts, und der
-        // Weckdienst (UnifiedPush) wie der Vordergrunddienst sind Android.
-        // Solange der Tab offen ist, bleibt die Verbindung ohnehin stehen.
-        if (!kIsWeb) ...[
+        if (_hinweiseAn == false) ...[
+          const SizedBox(height: 22),
+          _hinweiseAus(wegklickbar: false),
+        ],
+
+        // DIE WAHL GIBT ES NUR AUF ANDROID. Weckdienst (UnifiedPush) und
+        // Vordergrunddienst sind Android; am Rechner und im Browser bleibt die
+        // Verbindung stehen, solange BitDM offen ist. Bis 22.12.2026 stand die
+        // Wahl auch am Rechner da, versprach Empfang "waehrend die App zu ist"
+        // und tat nichts.
+        if (!_nurAufAndroid) ..._empfangAmRechner(),
+        if (_nurAufAndroid) ...[
           const SizedBox(height: 22),
           label6(t('receiving')),
           settingCard(
@@ -171,18 +264,9 @@ extension _Einstellungen on _HomeState {
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             settingHead(t('bgReceive'), t('bgReceiveSub')),
             const SizedBox(height: 8),
-            // OHNE PUSH AUF DEM DESKTOP. '-2' ist der Push-Takt, und der laeuft
-            // ueber UnifiedPush — ein Android-Plugin. Auf Windows waehlbar zu
-            // sein, aber beim Umschalten zu scheitern, ist schlechter als nicht
-            // angeboten zu werden. Die Verbindung bleibt dort ohnehin offen, ein
-            // Weckdienst von aussen wird also nicht gebraucht.
             segmented(
-              _nurAufAndroid
-                  ? const ['0', '-2', '-1', '15', '60']
-                  : const ['0', '-1', '15', '60'],
-              _nurAufAndroid
-                  ? [t('bgOff'), t('bgPush'), t('bgLive'), t('bg15'), t('bg60')]
-                  : [t('bgOff'), t('bgLive'), t('bg15'), t('bg60')],
+              const ['0', '-2', '-1', '15', '60'],
+              [t('bgOff'), t('bgPush'), t('bgLive'), t('bg15'), t('bg60')],
               '${st.empfangsTakt.minuten}',
               (v) => _setzeEmpfangsTakt(int.parse(v)),
             ),
@@ -212,7 +296,11 @@ extension _Einstellungen on _HomeState {
             // Identitaetsschluessel, und der liegt hinter der Sperre.
             if (st.empfangsTakt.an && !st.empfangMoeglich) ...[
               const SizedBox(height: 10),
-              _hinweisKasten(t('bgConflict'), warnend: false),
+              _hinweisKasten(
+                  st.empfangsTakt.angestossen
+                      ? '${t('bgConflict')} ${t('n_meldungen.anstossGesperrt')}'
+                      : t('bgConflict'),
+                  warnend: false),
             ]
             // Und die mildere Form davon: bei 1 oder 5 Minuten empfaengt die
             // App nur, bis die Frist um ist — sie verlaengert sich dafuer
@@ -220,6 +308,18 @@ extension _Einstellungen on _HomeState {
             else if (st.empfangEndetMitFrist) ...[
               const SizedBox(height: 10),
               _hinweisKasten(t('bgUntilLock'), warnend: false),
+            ],
+
+            // WAS GERADE NICHT GEHT, obwohl es eingestellt ist. Eine Wahl, die
+            // still nicht gilt, ist schlimmer als keine.
+            if (st.empfangsHindernis != null || (st.pushGestoert && st.empfangsTakt.angestossen)) ...[
+              const SizedBox(height: 10),
+              KeyedSubtree(
+                key: const ValueKey('empfang-hindernis'),
+                child: _hinweisKasten(t(st.empfangsHindernis != null
+                    ? 'n_meldungen.hindernis'
+                    : 'n_meldungen.pushGestoert')),
+              ),
             ],
 
             // AKKU-OPTIMIERUNG DER HERSTELLER (nur Android): Xiaomi, Samsung
@@ -265,7 +365,17 @@ extension _Einstellungen on _HomeState {
         const SizedBox(height: 22),
         label6(t('security')),
         // Im Browser ohne Wirkung — derselbe Grund wie beim Hinweis im Chat.
-        if (!kIsWeb) ...[
+        //
+        // UNTER LINUX GIBT ES DEN SCHUTZ NICHT. Dort stand bis 22.12.2026 ein
+        // Schalter auf "an", der nichts schaltete. Statt ihn wegzulassen, steht
+        // jetzt da, woran man ist — wer ihn vom Handy kennt, sucht ihn hier.
+        if (!kIsWeb && !_screenshotSperreMoeglich) ...[
+          settingCard(
+              child: settingHead(
+                  t("screenshot"), t('n_pcstart.keinScreenshotSchutz'))),
+          const SizedBox(height: 3),
+        ],
+        if (!kIsWeb && _screenshotSperreMoeglich) ...[
           toggleRow(t("screenshot"), t("screenshotSub"), st.einstellungen.blockScreenshots,
               () => st.setzeEinstellungen(st.einstellungen.copyWith(
                   blockScreenshots: !st.einstellungen.blockScreenshots))),
@@ -289,6 +399,12 @@ extension _Einstellungen on _HomeState {
                       .replaceFirst('{n}', '${st.fernloeschung.vertraute.length}')
                   : t('wipeSetup'),
               _richteFernloeschungEin, padding: const EdgeInsets.all(9)),
+          // Etwa, weil ein Vertrauter aus den Kontakten entfernt wurde.
+          if (st.fernloeschung.an &&
+              st.fernloeschung.vertraute.length < st.fernloeschung.schwelle) ...[
+            const SizedBox(height: 8),
+            _hinweisKasten(t('n_notfall.fernZuWenige')),
+          ],
           const SizedBox(height: 10),
           // DAS CODEWORT: statt /wipe schreibt ein Vertrauenskontakt das
           // vereinbarte Wort. Angezeigt wird nur, OB es gesetzt ist — das
@@ -299,17 +415,15 @@ extension _Einstellungen on _HomeState {
               key: const ValueKey('codewort-stand'),
               style: mono(size: 11, color: p.dim, height: 1.45)),
           const SizedBox(height: 6),
-          Row(children: [
-            Expanded(child: outlineBtn(
-                st.fernCodewortGesetzt ? t('wipeCodeChange') : t('wipeCodeSet'),
-                _richteCodewortEin,
-                accent: false, padding: const EdgeInsets.all(9))),
-            if (st.fernCodewortGesetzt) ...[
-              const SizedBox(width: 8),
-              Expanded(child: outlineBtn(t('wipeCodeRemove'), _entferneCodewort,
-                  accent: false, padding: const EdgeInsets.all(9))),
-            ],
-          ]),
+          if (st.fernCodewortGesetzt)
+            _knopfPaar(
+                outlineBtn(t('wipeCodeChange'), _richteCodewortEin,
+                    accent: false, padding: const EdgeInsets.all(9)),
+                outlineBtn(t('wipeCodeRemove'), _entferneCodewort,
+                    accent: false, padding: const EdgeInsets.all(9)))
+          else
+            outlineBtn(t('wipeCodeSet'), _richteCodewortEin,
+                accent: false, padding: const EdgeInsets.all(9)),
           const SizedBox(height: 6),
           outlineBtn(t('wipeHow'), _zeigeFernErklaerung,
               accent: false, padding: const EdgeInsets.all(9)),
@@ -342,14 +456,14 @@ extension _Einstellungen on _HomeState {
         // Chatliste rufen dieselben auf.
         settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           settingHead(t('backup'), t('sicherung.untertitel')),
+          // Auch hier und nicht nur im Dialog: den gibt es im Browser nicht.
+          Text(t('n_zustellung.sicherungOhne'), style: mono(size: 11, color: p.dim)),
           const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: outlineBtn(t('backupCreate'), () => unawaited(_sicherungErstellen()),
-                padding: const EdgeInsets.all(9))),
-            const SizedBox(width: 8),
-            Expanded(child: outlineBtn(t('backupRestore'), () => unawaited(_sicherungEinspielen()),
-                accent: false, padding: const EdgeInsets.all(9))),
-          ]),
+          _knopfPaar(
+              outlineBtn(t('backupCreate'), () => unawaited(_sicherungErstellen()),
+                  padding: const EdgeInsets.all(9)),
+              outlineBtn(t('backupRestore'), () => unawaited(_sicherungEinspielen()),
+                  accent: false, padding: const EdgeInsets.all(9))),
           if (st.letzterFehler == 'sicherungPasstNicht') ...[
             const SizedBox(height: 6),
             Text(t('backupWrong'), style: mono(size: 11.5, color: p.tintInk, height: 1.4)),
@@ -429,26 +543,6 @@ extension _Einstellungen on _HomeState {
           ]),
         ),
         const SizedBox(height: 3),
-        // DIE ZWOELF WOERTER NOCH EINMAL. Bis hierher standen sie genau einmal
-        // da, direkt nach dem Anlegen; wer sie damals nicht sauber notiert
-        // hatte, kam nie wieder heran — obwohl die App sie die ganze Zeit
-        // hatte. Hinter einer frischen Anmeldung und mit Screenshot-Schutz.
-        KeyedSubtree(
-          key: const ValueKey('woerter-zeigen'),
-          child: settingCard(
-            onTap: _zeigeWoerter,
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t('phraseShow'), style: TextStyle(fontSize: 13.5, color: p.ink)),
-                  Text(t('phraseShowSub'), style: mono(size: 11, color: p.dim)),
-                ]),
-              ),
-              ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 3),
         // DAS SCHLUESSELBILD. Hier stand bis 25.09.2026 ein erfundener
         // "Fingerabdruck" ('b7d2 4e10 9af3') — derselbe Fehler, den die
         // Pruefnummer im Verschluesselungsblatt schon hinter sich hatte: er sah
@@ -475,7 +569,7 @@ extension _Einstellungen on _HomeState {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(t('wallet'), style: TextStyle(fontSize: 13.5, color: p.ink)),
-                  Text(t('walletSub'), style: mono(size: 11, color: p.dim)),
+                  Text(t(st.walletMoeglich ? 'walletSub' : 'walletWeb'), style: mono(size: 11, color: p.dim)),
                 ]),
               ),
               ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
@@ -523,6 +617,7 @@ extension _Einstellungen on _HomeState {
   /// nur den eigenen Push-Server annimmt.
   Widget pushHilfeModal() {
     return scrim(
+      titel: t('pushGuideTitle'),
       onTapOutside: () => setState(() => enroll = null),
       sheetCard(children: [
         Center(

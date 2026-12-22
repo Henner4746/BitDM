@@ -64,6 +64,17 @@ void main() {
     test('es gibt Themen zu pruefen', () => expect(themen, isNotEmpty));
 
     for (final th in themen) {
+      test('"RUECKGAENGIG" IN DER MELDUNG IST ZU LESEN: ${th.id}', () {
+        for (final hoch in [false, true]) {
+          final pal = lesbarePalette(th.pal, hoch: hoch);
+          final leiste = bitThema(pal, dunkel: th.dunkel).snackBarTheme;
+          expect(kontrastVerhaeltnis(leiste.actionTextColor!, leiste.backgroundColor!),
+              greaterThanOrEqualTo(4.5));
+        }
+      });
+    }
+
+    for (final th in themen) {
       test('${th.id}: muted und dim haben mindestens 4,5 : 1', () {
         final p = lesbarePalette(th.pal);
         for (final g in schriftGruende(p)) {
@@ -178,7 +189,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('CREATE IDENTITY'));
       await tester.pump(const Duration(milliseconds: 600));
-      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(const Duration(milliseconds: 600));
       await woerterNotiert(tester);
       await tester.pump(const Duration(milliseconds: 400));

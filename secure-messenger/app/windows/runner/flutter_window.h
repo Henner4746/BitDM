@@ -9,6 +9,7 @@
 #include <memory>
 
 #include "datei_kanal.h"
+#include "einladung_kanal.h"
 #include "geheime_ablage.h"
 #include "win32_window.h"
 
@@ -33,8 +34,8 @@ class FlutterWindow : public Win32Window {
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 
-  // Kanal "bitdm/fenster" — auf Windows nur die Screenshot-Sperre. Die
-  // Gegenstelle ist lib/core/fenster.dart.
+  // Kanal "bitdm/fenster" — auf Windows die Screenshot-Sperre und "nach vorn
+  // holen". Die Gegenstelle ist lib/core/fenster.dart.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> fenster_kanal_;
 
   // Kanal "bitdm/dateien" — Dateiauswahl und Oeffnen, siehe datei_kanal.cpp.
@@ -43,6 +44,13 @@ class FlutterWindow : public Win32Window {
   // Kanal "bitdm/ablage" — die zwoelf Woerter ohne Verlauf und Cloud in die
   // Zwischenablage, siehe geheime_ablage.cpp.
   std::unique_ptr<GeheimeAblage> geheime_ablage_;
+
+  // Kanal "bitdm/einladung" — Links, die ein zweiter Start mitbringt, siehe
+  // einladung_kanal.cpp.
+  std::unique_ptr<EinladungKanal> einladung_kanal_;
+
+  // Womit das Fenster zum ersten Mal gezeigt wird (fenster_platz.h).
+  int zeige_mit_ = SW_SHOWNORMAL;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

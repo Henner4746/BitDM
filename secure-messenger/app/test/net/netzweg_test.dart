@@ -189,10 +189,12 @@ void main() {
     final p = await kern.getPreferences();
     await kern.setPreferences(p.copyWith(tor: true, torPort: socks.port));
     await kern.connect();
-    final online = await kern.connectionStateChanges
-        .firstWhere((z) => z == ConnectionState.online)
-        .timeout(const Duration(seconds: 20), onTimeout: () => kern.connectionState);
-    expect(online, ConnectionState.online, reason: 'ueber den Proxy kam keine Verbindung zustande');
+    // Vielleicht ist er schon verbunden: dann kommt kein Ereignis mehr.
+    for (var i = 0; i < 200 && kern.connectionState != ConnectionState.online; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(kern.connectionState, ConnectionState.online,
+        reason: 'ueber den Proxy kam keine Verbindung zustande');
     expect(socks.verlangt.where((v) => v == 'localhost:${relay.uri.port}'), isNotEmpty,
         reason: 'mit Tor ging die Verbindung nicht an die Onion-Adresse');
   }, timeout: const Timeout(Duration(minutes: 2)));

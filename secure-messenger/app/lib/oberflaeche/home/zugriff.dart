@@ -32,6 +32,40 @@ const Map<String, UnlockFactorKind> zeilenArt = {
   'pw': UnlockFactorKind.passphrase,
 };
 
+/// Was die App sagt und anbietet, wenn der Schluessel einer Anmeldeart im
+/// Geraet ungueltig wurde ([FachschluesselUngueltig]). Alles Textschluessel,
+/// ausser [zeile] (siehe [zugriffsZeilen]).
+typedef NeuEinrichten = ({
+  String zeile,
+  String grund,
+  String anderer,
+  String woerter,
+  String offen,
+  String knopf,
+  String fertig,
+});
+
+const Map<UnlockFactorKind, NeuEinrichten> neuEinrichten = {
+  UnlockFactorKind.biometric: (
+    zeile: 'bio',
+    grund: 'n_sperre.bioUngueltig',
+    anderer: 'n_sperre.bioAnderer',
+    woerter: 'n_sperre.bioWoerter',
+    offen: 'n_sperre.neuNachFinger',
+    knopf: 'n_sperre.neuBio',
+    fertig: 'n_sperre.bioFertig',
+  ),
+  UnlockFactorKind.deviceCredential: (
+    zeile: 'devpin',
+    grund: 'n_sperre.geraetUngueltig',
+    anderer: 'n_sperre.geraetAnderer',
+    woerter: 'n_sperre.geraetWoerter',
+    offen: 'n_sperre.neuNachGeraet',
+    knopf: 'n_sperre.neuGeraet',
+    fertig: 'n_sperre.geraetFertig',
+  ),
+};
+
 // EHEMALS STATISCHE MITGLIEDER VON _HomeState (Aufteilung, Schritt 5).
 //
 // Eine `extension on _HomeState` erreicht statische Mitglieder der Klasse
@@ -52,13 +86,13 @@ const Map<String, UnlockFactorKind> zeilenArt = {
 /// einer MissingPluginException — sichtbar als Bedienelement, das auf Tippen
 /// mit einem Fehler antwortet statt mit einer Wirkung.
 ///
-/// `kIsWeb` MUSS mitgeprueft werden: im Browser auf einem Android-Telefon
+/// `imBrowser` MUSS mitgeprueft werden: im Browser auf einem Android-Telefon
 /// meldet `defaultTargetPlatform` android, Kanaele gibt es dort aber keine.
 ///
 /// Im Widget-Test meldet Flutter android, dort bleibt also alles sichtbar
 /// und keiner der vorhandenen Tests aendert sein Verhalten.
 bool get _nurAufAndroid =>
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    !imBrowser && defaultTargetPlatform == TargetPlatform.android;
 
 extension _Zugriff on _HomeState {
   /// Richtet einen Faktor ein oder entfernt ihn.
@@ -78,7 +112,22 @@ extension _Zugriff on _HomeState {
     // in der Hand hatte, legte ein eigenes Passwort an und liess sich damit
     // die zwoelf Woerter zeigen. Ohne Faktor fragt [frischBestaetigt] nicht —
     // dann gibt es nichts, womit man sich ausweisen koennte.
+    //
+    // NOCH DAVOR DIE FRAGE, WAS GEMEINT IST (notfall.dart): aendern oder
+    // entfernen, und was beim Entfernen sonst noch weggeht.
+    final aendern = vorhanden.isNotEmpty && !_istUngueltig(art)
+        ? await _aendernOderEntfernen(art)
+        : false;
+    if (aendern == null) return;
     if (!await frischBestaetigt()) return;
+    if (aendern) return _richtePasswortEin(ersetzt: true);
+    // UNGUELTIG GEWORDEN (neuer Finger am Telefon, Bildschirmsperre einmal
+    // aus): ersetzen, nicht entfernen. Das Fach oeffnet nichts mehr, und wer
+    // die Zeile antippt, will es zurueck.
+    if (vorhanden.isNotEmpty && _istUngueltig(art)) {
+      await _richteNeuEin(art);
+      return;
+    }
     if (vorhanden.isNotEmpty) {
       await _entferneFaktor(key, vorhanden.first.id);
       return;
@@ -96,6 +145,32 @@ extension _Zugriff on _HomeState {
     }
   }
 
+  bool _istUngueltig(UnlockFactorKind? art) =>
+      neuEinrichten.containsKey(art) && st.ungueltigeFaktoren.contains(art);
+
+  /// Setzt den Fingerabdruck oder die Geraetesperre neu auf, nachdem der
+  /// Schluessel dahinter ungueltig wurde (AppState.ersetzeBiometrie).
+  ///
+  /// GESAGT WIRD ES NUR, WENN ES GEKLAPPT HAT. Ein Abbruch im Anmeldedialog
+  /// setzt keinen Fehler (er ist eine Entscheidung) — daraus "geht wieder" zu
+  /// schliessen, war falsch: beim naechsten Mal stuende der Nutzer davor.
+  Future<void> _richteNeuEin(UnlockFactorKind art) async {
+    final s = neuEinrichten[art]!;
+    final geklappt = await _richteKeystoreEin(
+        s.zeile,
+        art,
+        art == UnlockFactorKind.biometric
+            ? st.ersetzeBiometrie
+            : st.ersetzeGeraetePin);
+    if (!mounted) return;
+    if (geklappt) {
+      _hinweis(t(s.fertig));
+    } else if (lockFehler != null && screen != 'set' && screen != 'secure') {
+      // Der Fehlerkasten steht nur auf den beiden Seiten mit den Zeilen.
+      _hinweis(lockFehler!);
+    }
+  }
+
   /// Richtet ein Fach im gesicherten Bereich des Geraets ein.
   ///
   /// BIS ZUM 25.07.2026 PASSIERTE HIER BEIM ANTIPPEN SICHTBAR NICHTS. Zwei
@@ -105,8 +180,8 @@ extension _Zugriff on _HomeState {
   ///
   /// Deshalb jetzt drei Dinge: vorher fragen, ob es ueberhaupt gehen KANN;
   /// waehrenddessen zeigen, dass etwas laeuft; und jeden Fehler sichtbar
-  /// machen.
-  Future<void> _richteKeystoreEin(
+  /// machen. Rueckgabe: ob das Fach jetzt da ist.
+  Future<bool> _richteKeystoreEin(
       String zeile, UnlockFactorKind art, Future<void> Function() anlegen) async {
     setState(() {
       lockFehler = null;
@@ -118,17 +193,17 @@ extension _Zugriff on _HomeState {
       final stand = await st.geraetestand(art);
       if (!stand.ok) {
         if (mounted) {
-          setState(() => lockFehler = stand.grund ?? t('lockNoScreenLockBody'));
+          setState(() => lockFehler = t(stand.grund ?? 'lockNoScreenLockBody'));
         }
-        return;
+        return false;
       }
-      await _mitNachweis(anlegen);
+      return await _mitNachweis(anlegen);
     } on AnmeldungFehlgeschlagen catch (e) {
       // Ein Abbruch ist keine Panne, sondern eine Entscheidung — dafuer keine
       // rote Meldung.
-      if (mounted && !e.abgebrochen) setState(() => lockFehler = e.grund);
+      if (mounted && !e.abgebrochen) setState(() => lockFehler = t(e.grund));
     } on GeraetKannNicht catch (e) {
-      if (mounted) setState(() => lockFehler = e.grund);
+      if (mounted) setState(() => lockFehler = t(e.grund));
     } on LockUnavailableException catch (e) {
       if (mounted) setState(() => lockFehler = e.grund);
     } on UnlockFailedException {
@@ -138,6 +213,7 @@ extension _Zugriff on _HomeState {
     } finally {
       if (mounted) setState(() => laeuftZeile = null);
     }
+    return false;
   }
 
   /// Fuehrt [tun] aus — und holt EINMAL eine neue Bestaetigung, wenn der
@@ -149,14 +225,16 @@ extension _Zugriff on _HomeState {
   /// manchmal laenger. Dann lieber noch einmal fragen als mit einer
   /// Fehlermeldung abbrechen. Rueckgabe: false, wenn der Nutzer abbricht.
   Future<bool> _mitNachweis(Future<void> Function() tun) async {
+    final ohneSperre = st.faktoren.isEmpty;
     try {
       await tun();
-      return true;
     } on NachweisNoetigException {
       if (!await frischBestaetigt()) return false;
       await tun();
-      return true;
     }
+    // Die erste Sperre: fragen, wann sie zugeht (sperre_frage.dart).
+    if (ohneSperre && st.faktoren.isNotEmpty) unawaited(_frageNachFrist());
+    return true;
   }
 
   /// Stellt um, wann die App sich von selbst wieder abschliesst.
@@ -165,14 +243,21 @@ extension _Zugriff on _HomeState {
     // "Sofort" nimmt dem Hintergrundempfang den Boden — einmal deutlich
     // sagen, bevor es gilt. Vor der Anmeldung, damit Abbrechen nichts kostet.
     if (sofortSperreWarnen(
-        takt: st.empfangsTakt, sekunden: sekunden, hatFaktor: st.faktoren.isNotEmpty)) {
+        takt: st.empfangsTakt,
+        sekunden: sekunden,
+        hatFaktor: st.faktoren.isNotEmpty,
+        leitungBleibt: !_nurAufAndroid)) {
       final trotzdem = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           key: const ValueKey('sofort-warnung'),
           title: Text(t('empfang_hinweise.sofortTitel')),
-          content: Text(t('empfang_hinweise.sofortText'),
-              style: mono(size: 12, color: p.muted, height: 1.5)),
+          content: SingleChildScrollView(
+              child: Text(
+                  t(_nurAufAndroid
+                      ? 'empfang_hinweise.sofortText'
+                      : 'n_sperre.sofortText'),
+                  style: mono(size: 12, color: p.muted, height: 1.5))),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -211,7 +296,7 @@ extension _Zugriff on _HomeState {
       // immer ein Weg hinein bleiben muss.
       if (mounted) setState(() => lockFehler = e.message);
     } on AnmeldungFehlgeschlagen catch (e) {
-      if (mounted && !e.abgebrochen) setState(() => lockFehler = e.grund);
+      if (mounted && !e.abgebrochen) setState(() => lockFehler = t(e.grund));
     } catch (e) {
       if (mounted) setState(() => lockFehler = '$e');
     } finally {
@@ -220,36 +305,95 @@ extension _Zugriff on _HomeState {
   }
 
   /// Oeffnet das Blatt, auf dem ein App-Passwort eingerichtet wird.
-  Future<void> _richtePasswortEin() async {
+  ///
+  /// [ersetzt]: das neue tritt an die Stelle des alten (vergessenen).
+  Future<void> _richtePasswortEin({bool ersetzt = false}) async {
     pwCtl.clear();
     pwCtl2.clear();
     setState(() {
       enroll = 'pw';
+      _pwErsetzt = ersetzt;
+      lockFehler = null;
+    });
+    // NICHT UEBER `autofocus`: im Fenster haelt schon der Tastenfang den
+    // Fokus, und dann verwirft Flutter ein `autofocus` still — man tippte am
+    // Rechner ins Leere (Webpruefung vom 22.12.2026).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && enroll == 'pw') _pwFokus.requestFocus();
+    });
+  }
+
+  /// Schliesst das Einrichtungsblatt ohne Ergebnis.
+  ///
+  /// DIE MELDUNG GEHT MIT, sonst stand "zu schwach" danach auf der Seite
+  /// darunter, ohne dass noch ein Passwort zu sehen war. Und ein abgebrochenes
+  /// Passwort bleibt nicht im Feld liegen.
+  ///
+  /// NICHT, SOLANGE ES GERADE ANGELEGT WIRD: das Blatt waere zu, das Passwort
+  /// gaelte trotzdem, und der Nutzer haelt es fuer abgebrochen.
+  void _schliesseBlatt() {
+    if (_pwLaeuft) return;
+    pwCtl.clear();
+    pwCtl2.clear();
+    setState(() {
+      enroll = null;
+      stickSchritt = null;
       lockFehler = null;
     });
   }
 
+  /// Sobald jemand weitertippt, ist die alte Meldung ueberholt.
+  void _vergissPasswortFehler() {
+    if (lockFehler != null) setState(() => lockFehler = null);
+  }
+
   /// Legt das Passwort-Fach an.
+  ///
+  /// NUR EINMAL GLEICHZEITIG. Argon2id rechnet spuerbar lang. Wer in der Zeit
+  /// noch einmal tippte oder die Eingabetaste drueckte, liess zwei Laeufe
+  /// dieselbe Fachdatei schreiben: je nach Tempo gab es zwei Faecher, oder
+  /// unter dem Passwort stand der rohe Fehler des Dateisystems.
   Future<void> _passwortAnlegen() async {
+    if (_pwLaeuft) return;
     final pw = pwCtl.text;
     if (pw != pwCtl2.text) {
       setState(() => lockFehler = t('pwMismatch'));
       return;
     }
-    setState(() => lockFehler = null);
+    setState(() {
+      lockFehler = null;
+      _pwLaeuft = true;
+    });
     try {
-      if (!await _mitNachweis(() => st.fuegePasswortHinzu(pw))) return;
+      // EIN BILD LANG WARTEN: im Browser rechnet Argon2id auf demselben Faden,
+      // der zeichnet. Ohne die Pause staende der alte Knopf ein paar Sekunden
+      // unveraendert da, und man drueckt ihn noch einmal.
+      if (imBrowser) {
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        if (!mounted) return;
+      }
+      if (!await _mitNachweis(() => _pwErsetzt
+          ? st.ersetzePasswort(pw)
+          : st.fuegePasswortHinzu(pw))) {
+        return;
+      }
       pwCtl.clear();
       pwCtl2.clear();
       if (mounted) setState(() => enroll = null);
+      if (_pwErsetzt) _hinweis(t('n_notfall.pwGeaendert'));
+    } on PanikGleichException {
+      if (mounted) setState(() => lockFehler = t('n_notfall.pwIstPanik'));
     } on WeakPassphraseException {
       // Die Bit-Zahl steht nicht mehr in der Meldung (Erstnutzer verstanden
       // sie nicht); die Ablehnung selbst bleibt exakt dieselbe.
       if (mounted) {
-        setState(() => lockFehler = t('passwort_staerke.zuSchwach'));
+        setState(() => lockFehler = t(ablehnungFuerPasswort(pw)));
       }
     } catch (e) {
       if (mounted) setState(() => lockFehler = '$e');
+    } finally {
+      _pwLaeuft = false;
+      if (mounted) setState(() {});
     }
   }
 
@@ -294,6 +438,7 @@ extension _Zugriff on _HomeState {
         anhalten: t('fidoHold'),
         keinNfc: t('fidoNoNfc'),
         schliessen: t('close'),
+        text: t,
       ),
     ));
   }
@@ -320,8 +465,10 @@ extension _Zugriff on _HomeState {
         backgroundColor: p.surf,
         title: Text(t('secureSkipAsk'),
             style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-        content: Text(t('secureSkipBody'),
-            style: mono(size: 12.5, color: p.muted, height: 1.5)),
+        // Bei grosser Schrift ist der Text hoeher als ein kleines Telefon.
+        content: SingleChildScrollView(
+            child: Text(t('secureSkipBody'),
+                style: mono(size: 12.5, color: p.muted, height: 1.5))),
         actions: [
           TextButton(
               key: const ValueKey('schutz-zurueck'),
@@ -338,6 +485,8 @@ extension _Zugriff on _HomeState {
   }
 
   Widget secureScreen() {
+    // Im Browser ist das App-Passwort kein Extra (home/browser_start.dart).
+    if (imBrowser) return _browserSchutz();
     // DER SPACER WAR DER AUFFAELLIGSTE EINZELNE GRUND, warum die Abfolgen im
     // Fenster nicht wie eine Desktop-App aussahen: auf dem Desktop bleibt von
     // den vier Zugriffszeilen nur eine uebrig (siehe `_faktorGehtHier` — nur
@@ -351,25 +500,24 @@ extension _Zugriff on _HomeState {
     // ZWEI KNOEPFE NEBENEINANDER, ABER NICHT MEHR GEDEHNT: die beiden Expanded
     // machten aus ihnen zwei 254 px breite Halbbanner. Im Fenster nehmen sie
     // ihre Textbreite und stehen links, wie alles andere auf diesem Bildschirm.
+    // WRAP STATT ROW: bei grosser Schrift passen die beiden nicht mehr
+    // nebeneinander in die Spalte, dann stehen sie untereinander.
     final Widget knoepfe = _imFenster
-        ? Row(mainAxisSize: MainAxisSize.min, children: [
+        ? Wrap(spacing: 8, runSpacing: 8, children: [
             outlineBtn(t('secureSkip'), _weiterNachSchutz,
                 accent: false,
                 padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
                 weight: FontWeight.w400),
-            const SizedBox(width: 8),
             outlineBtn(t('secureDone'), _weiterNachSchutz,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 22, vertical: 13)),
           ])
-        : Row(children: [
-            Expanded(child: outlineBtn(t('secureSkip'), _weiterNachSchutz, accent: false, padding: const EdgeInsets.all(13), weight: FontWeight.w400)),
-            const SizedBox(width: 8),
-            Expanded(child: outlineBtn(t('secureDone'), _weiterNachSchutz, padding: const EdgeInsets.all(13))),
-          ]);
+        : _knopfPaar(
+            outlineBtn(t('secureSkip'), _weiterNachSchutz, accent: false, padding: const EdgeInsets.all(13), weight: FontWeight.w400),
+            outlineBtn(t('secureDone'), _weiterNachSchutz, padding: const EdgeInsets.all(13)));
 
     final Widget inhalt = Padding(
-      padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+      padding: EdgeInsets.fromLTRB(22, 17, 22, _imFenster ? 22 : 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         h2(t('secureTitle')),
         const SizedBox(height: 6),
@@ -378,18 +526,29 @@ extension _Zugriff on _HomeState {
         ...zugriffsBlock(statusMode: true),
         const SizedBox(height: 4),
         Text(t('secureFoot'), style: mono(size: 11, color: p.dim, height: 1.5)),
-        if (_imFenster) const SizedBox(height: 24) else const Spacer(),
-        _imFenster
-            ? Align(alignment: Alignment.centerLeft, child: knoepfe)
-            : knoepfe,
+        if (_imFenster) ...[
+          const SizedBox(height: 24),
+          Align(alignment: Alignment.centerLeft, child: knoepfe),
+        ],
       ]),
     );
 
-    // Scrollbar im Fenster, sobald der Spacer weg ist — sonst ueberlaeuft der
-    // Bildschirm, wenn jemand das Fenster niedriger zieht als seinen Inhalt.
-    // Spacer und Scrollview gehen nicht zusammen, deshalb geht beides nur
-    // gemeinsam.
-    return _imFenster ? SingleChildScrollView(child: inhalt) : inhalt;
+    // Im Fenster laeuft alles zusammen — sonst ueberlaeuft der Bildschirm,
+    // wenn jemand es niedriger zieht als seinen Inhalt.
+    if (_imFenster) return SingleChildScrollView(child: inhalt);
+
+    // AM TELEFON SCROLLT NUR DER INHALT, die Knoepfe stehen fest darunter. Bis
+    // 22.12.2026 lief hier gar nichts: auf einem kleinen Telefon mit grosser
+    // Schrift lagen "Spaeter" und "Weiter" unterhalb des Randes, und die
+    // Einrichtung ging nicht weiter — eine Sackgasse, bevor die App ueberhaupt
+    // offen war.
+    return Column(children: [
+      Expanded(
+          child: SingleChildScrollView(
+              key: const ValueKey('schutz-inhalt'),
+              child: SizedBox(width: double.infinity, child: inhalt))),
+      Padding(padding: const EdgeInsets.fromLTRB(22, 8, 22, 22), child: knoepfe),
+    ]);
   }
 
   Widget methodRow(String key, {bool statusMode = true}) {
@@ -400,12 +559,17 @@ extension _Zugriff on _HomeState {
     // gehen nicht, und der zweite bliebe stumm haengen.
     final blockiert = laeuftZeile != null && !laeuft;
 
-    final mark = laeuft ? '·' : (on ? '✓' : '·');
+    // Der Haken bleibt nicht stehen, wenn der Schluessel dahinter tot ist.
+    final ungueltig = on && _istUngueltig(art);
+
+    final mark = laeuft ? '·' : (ungueltig ? '!' : (on ? '✓' : '·'));
     final right = laeuft
         ? t('waiting')
+        : ungueltig
+            ? t('n_sperre.neu')
         : statusMode
             ? (on ? t('on2') : t('offMethod'))
-            : (on ? t('remove') : t('add'));
+            : (on ? t(key == 'pw' ? 'n_notfall.aendern' : 'remove') : t('add'));
 
     // ALS KNOPF ANSAGEN, UND OB ER GERADE GEHT.
     //
@@ -442,7 +606,20 @@ extension _Zugriff on _HomeState {
           decoration: BoxDecoration(
               color: ueber || fokus ? p.surf : p.surf2,
               borderRadius: BorderRadius.circular(8)),
-          child: Row(children: [
+          child: Builder(builder: (ctx) {
+            // BEI GROSSER SCHRIFT DARUNTER: neben "EINRICHTEN" blieben auf
+            // einem kleinen Telefon keine 80 Pixel, und "Geraetesperre" brach
+            // Buchstabe fuer Buchstabe um (Nachttest vom 22.12.2026).
+            // Und auf einem schmalen auch bei gewoehnlicher: da stand
+            // "Hardware-Sich / erheitsschlüss / el".
+            final darunter = MediaQuery.textScalerOf(ctx).scale(10) > 11 ||
+                MediaQuery.sizeOf(ctx).width < 400;
+            final schild = Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: on ? p.tint : Colors.transparent, borderRadius: BorderRadius.circular(4), border: Border.all(color: on ? p.tintLine : p.line)),
+              child: Text(right.toUpperCase(), style: mono(size: 10, weight: FontWeight.w500, color: on ? p.tintInk : p.dim, spacing: 1.2)),
+            );
+            return Row(children: [
             Container(
               width: 26, height: 26, alignment: Alignment.center,
               decoration: BoxDecoration(color: on ? p.tint : p.surf, borderRadius: BorderRadius.circular(8), border: Border.all(color: on || laeuft ? p.accent : p.line)),
@@ -454,22 +631,21 @@ extension _Zugriff on _HomeState {
                       height: 12,
                       child: CircularProgressIndicator(
                           strokeWidth: 1.6, color: p.accLight))
-                  : Text(mark, style: doto(size: 12, weight: FontWeight.w600, color: on ? p.accLight : p.dim)),
+                  // Nur fuers Auge: vorgelesen kam "Mittelpunkt" vor jeder
+                  // Zeile. Den Stand sagt das Wort rechts.
+                  : ExcludeSemantics(child: Text(mark, style: doto(size: 12, weight: FontWeight.w600, color: on ? p.accLight : p.dim))),
             ),
             const SizedBox(width: 11),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t(key), style: TextStyle(fontSize: 13.5, color: p.ink)),
-                Text(t('${key}Sub'), style: mono(size: 11, color: p.dim, height: 1.35)),
+                Text(t(ungueltig ? 'n_sperre.bioZeile' : '${key}Sub'), style: mono(size: 11, color: p.dim, height: 1.35)),
+                if (darunter) ...[const SizedBox(height: 6), schild],
               ]),
             ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: on ? p.tint : Colors.transparent, borderRadius: BorderRadius.circular(4), border: Border.all(color: on ? p.tintLine : p.line)),
-              child: Text(right.toUpperCase(), style: mono(size: 10, weight: FontWeight.w500, color: on ? p.tintInk : p.dim, spacing: 1.2)),
-            ),
-          ]),
+            if (!darunter) ...[const SizedBox(width: 8), schild],
+          ]);
+          }),
         ),
       ),
       ),
@@ -499,6 +675,7 @@ extension _Zugriff on _HomeState {
     final en = enroll!;
     if (en == 'keineSperre') {
       return scrim(
+        titel: t('lockNoScreenLock'),
         onTapOutside: () => setState(() => enroll = null),
         sheetCard(children: [
           const SizedBox(height: 8),
@@ -527,7 +704,8 @@ extension _Zugriff on _HomeState {
   /// da und wird nicht erst beim Absenden nachgereicht.
   Widget passwortModal() {
     return scrim(
-      onTapOutside: () => setState(() => enroll = null),
+      titel: t('enrollPw'),
+      onTapOutside: _schliesseBlatt,
       sheetCard(children: [
         Center(
             child: Container(
@@ -536,35 +714,60 @@ extension _Zugriff on _HomeState {
                 decoration: BoxDecoration(
                     color: p.line, borderRadius: BorderRadius.circular(99)))),
         const SizedBox(height: 11),
-        h2(t('enrollPw'), size: 20),
+        h2(t(_pwErsetzt ? 'n_notfall.pwNeuTitel' : 'enrollPw'), size: 20),
         const SizedBox(height: 10),
-        Text(t('pwIntro'), style: mono(size: 12.5, color: p.muted, height: 1.6)),
-        const SizedBox(height: 14),
-        _geheimFeld(pwCtl, t('pwHint'), autofokus: true),
-        _staerkeAnzeige(),
-        const SizedBox(height: 8),
-        _geheimFeld(pwCtl2, t('pwAgain')),
+        ..._passwortFelder(_passwortAnlegen),
         const SizedBox(height: 12),
-        if (lockFehler != null) ...[
-          _hinweisKasten(lockFehler!),
-          const SizedBox(height: 12),
-        ],
         Row(children: [
           Expanded(
-              child: outlineBtn(t('cancel'), () => setState(() => enroll = null),
+              child: outlineBtn(t('cancel'), _pwLaeuft ? null : _schliesseBlatt,
                   accent: false,
                   padding: const EdgeInsets.all(11),
                   weight: FontWeight.w400)),
           const SizedBox(width: 8),
           Expanded(
-              child: outlineBtn(t('add'), _passwortAnlegen,
+              child: outlineBtn(t(_pwLaeuft
+                      ? 'n_sperre.pwLaeuft'
+                      : _pwErsetzt ? 'actSave' : 'add'),
+                  _pwLaeuft ? null : _passwortAnlegen,
                   padding: const EdgeInsets.all(11))),
         ]),
+        const SizedBox(height: 12),
+        // UNTER DEM FELD. Darueber schob die lange Erklaerung es bei offener
+        // Tastatur aus dem Bild (iPhone, 22.12.2026); was man VORHER wissen
+        // muss, steht in einem Satz davor ([_passwortFelder]).
+        Text(t('pwIntro'), style: mono(size: 11.5, color: p.muted, height: 1.6)),
         const SizedBox(height: 10),
         Text(t('pwLostNote'), style: mono(size: 11, color: p.dim, height: 1.5)),
       ]),
     );
   }
+
+  /// Beide Passwortfelder mit Staerke-Anzeige und Fehlermeldung — fuer das Blatt
+  /// ([passwortModal]) und den Schritt im Browser (home/browser_start.dart).
+  List<Widget> _passwortFelder(VoidCallback fertig) => [
+        Text(t('n_browser.passwortKurz'),
+            style: mono(size: 12.5, color: p.muted, height: 1.6)),
+        const SizedBox(height: 10),
+        _geheimFeld(pwCtl, t('pwHint'),
+            feldKey: const ValueKey('passwort-eins'),
+            fokus: _pwFokus,
+            weiter: TextInputAction.next,
+            beiFertig: () => _pwFokus2.requestFocus(),
+            beiAenderung: _vergissPasswortFehler),
+        _staerkeAnzeige(),
+        const SizedBox(height: 8),
+        _geheimFeld(pwCtl2, t('pwAgain'),
+            feldKey: const ValueKey('passwort-zwei'),
+            fokus: _pwFokus2,
+            weiter: TextInputAction.done,
+            beiFertig: fertig,
+            beiAenderung: _vergissPasswortFehler),
+        if (lockFehler != null) ...[
+          const SizedBox(height: 12),
+          _hinweisKasten(lockFehler!),
+        ],
+      ];
 
   /// Balken mit drei Stufen unter dem Passwortfeld, mit einem kurzen Tipp.
   ///
@@ -597,7 +800,7 @@ extension _Zugriff on _HomeState {
             Text('${t('passwort_staerke.titel')}: ${t(stufenSchluessel(stufe))}',
                 style: mono(size: 11.5, weight: FontWeight.w600, color: p.ink)),
             const SizedBox(height: 2),
-            Text(t(tippSchluessel(stufe)),
+            Text(t(tippFuerPasswort(pwCtl.text)),
                 style: mono(size: 11, color: p.muted, height: 1.5)),
           ]),
         );
@@ -614,7 +817,8 @@ extension _Zugriff on _HomeState {
   Widget stickModal() {
     final laeuft = stickSchritt != null;
     return scrim(
-      onTapOutside: laeuft ? () {} : () => setState(() => enroll = null),
+      titel: t('enrollHw'),
+      onTapOutside: laeuft ? () {} : _schliesseBlatt,
       sheetCard(children: [
         Center(
             child: Container(
@@ -639,25 +843,7 @@ extension _Zugriff on _HomeState {
         Text(t('stickPinLabel').toUpperCase(),
             style: mono(size: 10, weight: FontWeight.w600, color: p.dim, spacing: 1.4)),
         const SizedBox(height: 6),
-        Container(
-          decoration: BoxDecoration(
-              color: p.surf2,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: p.line)),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: TextField(
-            controller: stickPinCtl,
-            enabled: !laeuft,
-            obscureText: true,
-            keyboardType: TextInputType.number,
-            style: mono(size: 14, color: p.ink, spacing: 2),
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              hintText: '••••••',
-              hintStyle: mono(size: 14, color: p.dim, spacing: 2),
-            ),
-          ),
-        ),
+        _geheimFeld(stickPinCtl, '', aktiv: !laeuft, nurZahlen: true),
         const SizedBox(height: 6),
         Text(t('stickPinHint'), style: mono(size: 11, color: p.dim, height: 1.5)),
         const SizedBox(height: 14),
@@ -685,7 +871,7 @@ extension _Zugriff on _HomeState {
         Row(children: [
           Expanded(
               child: outlineBtn(t('cancel'),
-                  laeuft ? () {} : () => setState(() => enroll = null),
+                  laeuft ? () {} : _schliesseBlatt,
                   accent: false,
                   padding: const EdgeInsets.all(11),
                   weight: FontWeight.w400)),
@@ -714,6 +900,36 @@ extension _Zugriff on _HomeState {
     );
   }
 
+  /// Was mehrere Methoden heissen, und wann eine einzelne zu wenig ist.
+  ///
+  /// NUR WO ES EINE AUSWAHL GIBT (Android). Am Rechner und im Browser steht
+  /// allein das App-Passwort da, und "jede Methode" waere dort ein Raetsel.
+  List<Widget> _methodenHinweis() {
+    if (zugriffsZeilen.where(_faktorGehtHier).length < 2) return const [];
+    final arten = {for (final s in st.sichtbareFaktoren) s.kind};
+    // DIESE DREI KOENNEN WEGFALLEN, ohne dass man es kommen sieht: durch einen
+    // neuen Finger, durch eine ausgeschaltete Bildschirmsperre, durch Verlust.
+    final allein = arten.length != 1
+        ? null
+        : switch (arten.single) {
+            UnlockFactorKind.biometric => 'n_sperre.nurBio',
+            UnlockFactorKind.deviceCredential => 'n_sperre.nurGeraet',
+            UnlockFactorKind.hardwareKey => 'n_sperre.nurStick',
+            _ => null,
+          };
+    return [
+      const SizedBox(height: 6),
+      Text(t('n_sperre.jedeAllein'),
+          style: mono(size: 11, color: p.dim, height: 1.5)),
+      if (allein != null) ...[
+        const SizedBox(height: 8),
+        KeyedSubtree(
+            key: const ValueKey('zweite-methode'),
+            child: _hinweisKasten(t(allein), warnend: false)),
+      ],
+    ];
+  }
+
   /// Die Zeilen samt Fehlerkasten.
   ///
   /// DER KASTEN IST DER PUNKT: bis zum 25.07.2026 wurden Fehler beim
@@ -724,9 +940,29 @@ extension _Zugriff on _HomeState {
           methodRow(k, statusMode: statusMode),
           const SizedBox(height: 3),
         ],
-        if (lockFehler != null) ...[
+        ..._methodenHinweis(),
+        // Bei offenem Blatt steht die Meldung schon dort.
+        if (lockFehler != null && enroll == null) ...[
           const SizedBox(height: 6),
-          _hinweisKasten(lockFehler!),
+          // INS BILD GEROLLT: der Kasten steht unter allen Methoden, bei
+          // kleiner Anzeige also unter dem Rand. Ohne das sah ein Tippen aus,
+          // als haette es nichts getan (Nachtest r4 vom 22.12.2026).
+          _RolltInsBild(child: _hinweisKasten(lockFehler!)),
         ],
+        // WAS DER BROWSER ZUM SPEICHER GESAGT HAT (navigator.storage.persist).
+        // Erst mit Passwort von Belang: ohne liegt hier nichts von Dauer.
+        if (imBrowser && st.faktoren.isNotEmpty)
+          ValueListenableBuilder<bool?>(
+            valueListenable: speicherZusage,
+            builder: (_, ja, _) => ja == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    key: const ValueKey('speicher-zusage'),
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                        t(ja ? 'n_browser.speicherJa' : 'n_browser.speicherNein'),
+                        style: mono(size: 11, color: p.dim, height: 1.5)),
+                  ),
+          ),
       ];
 }

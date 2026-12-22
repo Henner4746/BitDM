@@ -13,15 +13,27 @@ import 'core/lock/geraete_fach.dart';
 import 'core/lock/key_vault.dart';
 import 'core/lock/vault_store.dart';
 import 'core/secret_store.dart';
+import 'core/browser/adress_wechsel.dart';
 import 'core/browser/browser_zugang.dart';
+import 'core/browser/identitaets_wache.dart';
+import 'core/browser/im_browser.dart' show speicherZusage;
+import 'core/browser/tab_draht.dart';
 import 'core/benachrichtigungen.dart';
 import 'core/einladung_eingang.dart';
 import 'core/empfang.dart';
+import 'core/empfangswecker.dart';
 import 'core/push.dart';
+import 'core/store/sqlite_zugang.dart' show datenbankFestschreiben;
 import 'themen.dart';
 import 'oberflaeche/app_thema.dart';
+import 'oberflaeche/buehne.dart';
+import 'oberflaeche/doppeltipp.dart';
 import 'oberflaeche/home.dart';
 import 'oberflaeche/lesbar.dart';
+import 'oberflaeche/meldetexte.dart';
+import 'oberflaeche/sprach_ort.dart';
+import 'oberflaeche/tab_hinweis.dart';
+import 'oberflaeche/tab_titel.dart';
 
 export 'oberflaeche/app_thema.dart' show anzeigeThema, bitThema;
 export 'oberflaeche/einbrennschutz.dart';
@@ -81,6 +93,17 @@ Future<void> main(List<String> args) async {
   // App offen ist, und fuellt dann "Kontakt hinzufuegen" vor — mehr nicht.
   final einladungen = Einladungseingang()
     ..nimmId(kIsWeb ? idAusWebAdresse(Uri.base) : idAusStartargumenten(args));
+
+  // Und der Link, der in einem schon offenen Tab aufgeht.
+  if (kIsWeb) {
+    WidgetsBinding.instance.addObserver(AdressWechsel(einladungen.nimmId));
+  }
+
+  // IM BROWSER ARBEITET NUR EIN TAB (core/browser/tab_waechter.dart). Ist
+  // schon einer da, haelt main() HIER an und zeigt nur den Hinweis: weder die
+  // Datenbank noch eine Verbindung sind bis dahin aufgemacht.
+  final tabs = kIsWeb ? browserTabWaechter() : null;
+  if (tabs != null) await warteAufTab(tabs, einladungen);
 
   // Ein Verzeichnis, das dem Betriebssystem gehoert und nicht in Sicherungen
   // oder in den Dateimanager wandert.
@@ -173,6 +196,7 @@ Future<void> main(List<String> args) async {
     // Verdecken des Fensters die Verbindung und sah danach nur alle 15
     // Minuten nach. Dort bleibt die Leitung einfach stehen.
     ..empfangsDienst = _aufAndroid ? EmpfangsDienst() : null
+    ..empfangswecker = _aufAndroid ? Empfangswecker() : null
     ..verbindungImHintergrund = !_aufAndroid
     // Die Bluetooth-Strecke. Hier angehaengt und nicht im Konstruktor
     // verlangt, weil sie in Tests fehlt: `flutter test` hat keine
@@ -194,19 +218,78 @@ Future<void> main(List<String> args) async {
     // MissingPluginException ins Protokoll.
     ..funk = _aufAndroid ? (Nahfunk()..horcheAuf()) : null;
 
+  // DER SPERRBILDSCHIRM in der gewaehlten Sprache und im gewaehlten Thema.
+  // Beides steht sonst nur in der Datenbank, und die ist dann noch zu.
+  zustand.anzeigeAblage = kIsWeb
+      ? browserFachAblage(AnzeigeMerker.dateiname)
+      : AnzeigeMerker.ablageIn(ablageWeg);
+  await zustand.ladeAnzeige();
+  for (final thema in bauThemen()) {
+    if (thema.id == zustand.anzeigeThemaId) anzeigeThema.value = thema;
+  }
+
+  // OHNE BILDSCHIRM GESTARTET: Android hat BitDM geweckt, um nachzusehen (oder
+  // ein Anstoss kam, oder das Handy ist neu gestartet). Siehe
+  // app_state_empfang.dart und BitdmMaschine.kt.
+  final imHintergrund = _aufAndroid && args.contains(hintergrundArgument);
+  if (imHintergrund) await setzeMeldetexteVomMerkzettel(zustand);
+  Benachrichtigungen.instanz.beiAntippen = zustand.nimmAntippen;
+  zustand.empfangswecker
+      ?.horche(blick: zustand.blick, beiEnde: zustand.empfangBeendet);
+
   // Die Rueckrufe des Verteilers MUESSEN bei jedem Start stehen, nicht erst
   // wenn der Nutzer etwas einstellt: ein Anstoss kann kommen, bevor er die App
-  // ueberhaupt angefasst hat.
+  // ueberhaupt angefasst hat — er kann der Grund fuer diesen Start sein.
   zustand.push = PushAnbindung(
     beiEndpunkt: (e) => unawaited(zustand.nimmPushEndpunkt(e)),
     beiAnstoss: () => unawaited(zustand.beiAnstoss()),
-    beiAbmeldung: () => unawaited(zustand.setzeEmpfangsTakt(EmpfangsTakt.aus)),
+    beiAbmeldung: () => unawaited(zustand.pushAbgemeldet()),
+    beiFehlschlag: zustand.pushFehlgeschlagen,
   );
-  if (zustand.empfangsTakt.angestossen) {
-    unawaited(zustand.push!.starte());
+
+  if (tabs != null) {
+    final wache = IdentitaetsWache(
+        nurImTab: browserNurHier,
+        behalten: ({required eingerichtet}) async => speicherZusage.value =
+            await browserSpeicherBehalten(eingerichtet: eingerichtet));
+    void pruefe() => wache.pruefe(
+          bereit: zustand.bereit,
+          hatIdentitaet: zustand.hatIdentitaet,
+          hatPasswort: zustand.faktoren.isNotEmpty,
+        );
+    zustand.addListener(pruefe);
+    browserNetzHorchen(zustand.netzGemeldet);
+    // DIREKT AM BROWSER und nicht nur ueber MaterialApp: ein verdeckter Tab
+    // zeichnet nicht, und gerade dort braucht es die Zahl.
+    zustand.addListener(() {
+      browserTitel(tabTitel(zustand.ungelesenGesamt));
+      browserSymbol(neu: zustand.ungelesenGesamt > 0);
+    });
+    // Nach dem Abgeben laedt sich der Tab selbst neu. Der Browser fragt dabei
+    // nicht noch einmal: das hat der andere Tab schon getan (tab_hinweis.dart).
+    void ohneRueckfrage() {
+      zustand.removeListener(pruefe);
+      browserNurHier(false);
+    }
+
+    tabs
+      ..beiVerdraengt = ohneRueckfrage
+      ..beiAbgabe = () async {
+        ohneRueckfrage();
+        await zustand.gibAb();
+        await datenbankFestschreiben();
+      };
   }
 
-  runApp(BitApp(state: zustand, einladungen: einladungen));
+  // VOR DEN RUECKRUFEN DES VERTEILERS: ab hier weiss der Zustand, dass
+  // niemand hinsieht.
+  if (imHintergrund) unawaited(zustand.starteImHintergrund());
+  if (_aufAndroid) unawaited(zustand.push!.starte());
+
+  final app = BitApp(state: zustand, einladungen: einladungen);
+  runApp(_aufAndroid
+      ? Buehne(state: zustand, offen: !imHintergrund, oberflaeche: (_) => app)
+      : app);
 }
 
 class BitApp extends StatelessWidget {
@@ -229,17 +312,28 @@ class BitApp extends StatelessWidget {
         return ValueListenableBuilder<Thema>(
           valueListenable: anzeigeThema,
           builder: (_, thema, _) => MaterialApp(
-            title: 'BitDM',
+            title: kIsWeb ? tabTitel(state.ungelesenGesamt) : 'BitDM',
             debugShowCheckedModeBanner: false,
+            // Kalender, Uhr und ihre Knoepfe in der Sprache der App.
+            locale: sprachOrt(
+                state.anzeigeSprache, WidgetsBinding.instance.platformDispatcher.locale),
+            supportedLocales: appSprachen,
+            localizationsDelegates: appSprachpakete,
             theme: bitThema(lesbarePalette(thema.pal, hoch: e.hoherKontrast),
                 dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),
             builder: (context, kind) => MediaQuery(
               data: MediaQuery.of(context).copyWith(
                   textScaler: LesbarSkalierer(
                       MediaQuery.textScalerOf(context), schriftFaktorVon(e.schriftGroesse))),
-              child: kind ?? const SizedBox.shrink(),
+              child: DoppeltippSchutz(child: kind ?? const SizedBox.shrink()),
             ),
-            home: Home(state: state, einladungen: einladungen),
+            navigatorObservers: [DoppeltippBeobachter()],
+            // Statt `home`: diese Seite laesst sich nicht schliessen.
+            onGenerateRoute: (s) => s.name == Navigator.defaultRouteName
+                ? Grundseite(
+                    settings: s,
+                    builder: (_) => Home(state: state, einladungen: einladungen))
+                : null,
           ),
         );
       },

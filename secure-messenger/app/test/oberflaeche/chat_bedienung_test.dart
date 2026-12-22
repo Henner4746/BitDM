@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/sende_stelle.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
@@ -56,7 +57,8 @@ void main() {
   /// `pumpAndSettle` geht nicht, weil der Einbrennschutz einen Dauerwecker hat.
   Future<void> warte(WidgetTester tester, [int ms = 400]) async {
     for (var i = 0; i < 4; i++) {
-      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(Duration(milliseconds: ms ~/ 2));
     }
   }
@@ -213,7 +215,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('frist-off')));
     await warte(tester);
     expect(st.fristFuer(cid), isNull);
-    expect(find.bySemanticsLabel('Self-destructing messages: Off'), findsOneWidget);
+    expect(find.bySemanticsLabel('Disappearing messages: Off'), findsOneWidget);
 
     await tester.tap(uhr);
     await warte(tester);
@@ -222,7 +224,7 @@ void main() {
     expect(st.fristFuer(cid), const Duration(hours: 1));
     expect(find.descendant(of: uhr, matching: find.text('1 hour')), findsOneWidget,
         reason: 'die Uhr zeigt nicht, dass eine Frist gilt');
-    expect(find.bySemanticsLabel('Self-destructing messages: 1 hour'), findsOneWidget);
+    expect(find.bySemanticsLabel('Disappearing messages: 1 hour'), findsOneWidget);
 
     // Die gewaehlte steht mit Haken da; "Standard" folgt wieder den
     // Einstellungen.
@@ -304,12 +306,7 @@ void main() {
     await inDieUnterhaltung(tester);
     final vorher = st.verlaufVon(alice()).length;
     expect(find.text('Hold to schedule'), findsNothing);
-    // Nahe der linken oberen Ecke: in der Mitte liegt im Testlauf (debug) der
-    // Entwickler-Sprungknopf unten rechts ueber dem Knopf.
-    Future<void> tippeSenden() async {
-      final knopf = find.byKey(const ValueKey('senden-knopf'));
-      await tester.tapAt(tester.getTopLeft(knopf) + const Offset(8, 8));
-    }
+    Future<void> tippeSenden() => tippeMikro(tester, 'senden-knopf');
     await tippeSenden();
     await warte(tester);
     expect(find.text('Hold to schedule'), findsOneWidget);

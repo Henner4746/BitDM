@@ -16,7 +16,14 @@ CommonSqlite3 get sqliteLaufzeit => ffi.sqlite3;
 /// Oeffnet die Datei. Auf der VM ist die geladene Bibliothek selbst schon
 /// sqlite3mc, es braucht also keinen VFS-Namen — anders als im Browser, siehe
 /// `_vfsMitVerschluesselung` in sqlite_zugang_web.dart.
-CommonDatabase oeffneDatei(String pfad) => sqliteLaufzeit.open(pfad);
+///
+/// [nurLesen]: fuer die Probe, ob ein Schluessel passt
+/// ([EncryptedDatabase.schluesselPasst]). Eine fehlende Datei entsteht dabei
+/// nicht, und ein liegengebliebenes Journal wird nicht eingespielt — mit dem
+/// falschen Schluessel waere das ein Schreibzugriff.
+CommonDatabase oeffneDatei(String pfad, {bool nurLesen = false}) =>
+    sqliteLaufzeit.open(pfad,
+        mode: nurLesen ? OpenMode.readOnly : OpenMode.readWriteCreate);
 
 /// Absichtlich leer.
 ///
@@ -50,6 +57,22 @@ Future<void> loescheDatenbank(String pfad) async {
     }
   }
 }
+
+/// Hier fragt der Kern die Datei selbst (`RealMessengerCore.alteDatenDa`). Das
+/// Gegenstueck im Browser sieht in IndexedDB nach.
+Future<bool> datenbankVorhanden(String pfad) async => File(pfad).existsSync();
+
+/// Hier gibt es nichts zu holen, SQLite steckt in der App.
+Future<void> sqliteVorladen() async {}
+
+/// Absichtlich leer: hier schreibt SQLite selbst in die Datei, beim COMMIT.
+/// Das Gegenstueck im Browser wartet auf IndexedDB.
+Future<void> datenbankFestschreiben() async {}
+
+/// Nichts zu warten: nach dem COMMIT steht es in der Datei. `null` und keine
+/// leere Funktion, damit Senden und Bestaetigen hier keinen Umlauf der
+/// Ereignisschleife mehr brauchen als bisher.
+Future<bool> Function()? get bisAllesFest => null;
 
 /// Auf dem Geraet liegt die Entropie im Schluesselspeicher und ueberlebt den
 /// Neustart; eine Datenbank ohne Schluessel entsteht hier nicht im Normalfall.

@@ -19,6 +19,7 @@ import '../crypto/bip39.dart';
 import 'adresse.dart';
 import 'esplora.dart';
 import 'schluessel.dart';
+import 'sendefehler.dart';
 import 'transaktion.dart';
 
 /// Baut den Esplora-Zugang zu [d] — Tests schieben hier eine Attrappe unter.
@@ -90,10 +91,16 @@ class WalletStand {
     required this.muenzen,
     required this.verlauf,
     required this.zeit,
+    this.wechselUnterwegs = 0,
   });
 
   final int bestaetigt;
   final int unbestaetigt;
+
+  /// Davon eigenes Wechselgeld (die Kette 1 gibt BitDM nie heraus, dort zahlt
+  /// nur diese Wallet ein). Es gehoert zum Guthaben: sonst stand nach jeder
+  /// Zahlung "0 BTC" da, bis der naechste Block kam.
+  final int wechselUnterwegs;
   final String empfangsAdresse;
   final String wechselAdresse;
   final List<Muenze> muenzen;
@@ -118,11 +125,14 @@ class Wallet {
   /// Baut die Wallet aus [daten]. Der Seed (PBKDF2, 2048 Runden) wird hier
   /// einmal gerechnet; danach liegt nur der Kontoschluessel im Speicher.
   static Future<Wallet> aus(WalletDaten daten,
-      {EsploraZugang? zugang, bool Function()? torAn}) async {
+      {EsploraZugang? zugang,
+      bool Function()? torAn,
+      bool Function()? nahbereichAn}) async {
     final seed = await Bip39.mnemonicToSeed(daten.woerter);
     final konto = HdSchluessel.ausSeed(seed).pfad(daten.netz.kontoPfad);
     seed.fillRange(0, seed.length, 0);
-    return Wallet._(daten, konto, zugang ?? EsploraHttp(daten.esplora, torAn: torAn));
+    return Wallet._(daten, konto,
+        zugang ?? EsploraHttp(daten.esplora, torAn: torAn, nahbereichAn: nahbereichAn));
   }
 
   /// Neue Woerter — aus EIGENEM Zufall, unabhaengig von allem anderen.
@@ -140,8 +150,31 @@ class Wallet {
   WalletStand? _stand;
   WalletStand? get stand => _stand;
 
+  /// Wie weit eine schnelle Abfrage hinter die letzte benutzte Adresse sieht.
+  static const int _kurzeLuecke = 5;
+
+  /// Adressen, die schon einmal benutzt waren: das bleiben sie, danach muss
+  /// niemand mehr fragen.
+  final _bekannt = <(int, int)>{};
+
+  /// Ob die ganze Luecke seit dem Start schon einmal abgesucht wurde.
+  bool _gruendlich = false;
+
+  /// Muenzen, die diese Wallet eben ausgegeben hat. Eine Abfrage, die vor der
+  /// Zahlung losging oder die der Server noch von vorher beantwortet, braechte
+  /// sie zurueck — und die naechste Zahlung verdraengte dann die erste.
+  final _ausgegeben = <String, DateTime>{};
+  static const _ausgegebenGilt = Duration(minutes: 10);
+
   /// Fragt den Server: welche Adressen benutzt sind, Guthaben, Verlauf.
-  Future<WalletStand> aktualisiere() async {
+  ///
+  /// [schnell]: fuer die Abfragen, die von selbst kommen (Oeffnen der Seite,
+  /// nach dem Senden). Sie brauchen rund ein Dutzend Fragen statt vierzig;
+  /// die erste seit dem Start ist immer gruendlich.
+  Future<WalletStand> aktualisiere({bool schnell = false}) async {
+    final kurz = schnell && _gruendlich;
+    final weite = kurz ? _kurzeLuecke : luecke;
+    final schritt = kurz ? _kurzeLuecke : 10;
     final eigene = <String, (int, int)>{};
     final benutzt = <String>[];
     final naechste = <int, int>{};
@@ -149,34 +182,45 @@ class Wallet {
       var i = 0;
       var frei = 0;
       var letzte = -1;
-      while (frei < luecke) {
+      // Mindestens bis zur hoechsten schon bekannten: hinter einem Loch faende
+      // die kurze Suche sie sonst nicht wieder.
+      final bis = [for (final (k, j) in _bekannt) if (k == kette) j]
+          .fold(-1, (a, b) => a > b ? a : b);
+      while (frei < weite || i <= bis) {
         // Zehn auf einmal: eine Wallet mit wenigen Adressen ist so in zwei
-        // Runden durch statt in zwanzig.
-        final stapel = [for (var j = i; j < i + 10; j++) j];
+        // Runden durch statt in zwanzig. Wie viele davon zugleich
+        // hinausgehen, sagt der Takt (esplora_takt.dart).
+        final stapel = [for (var j = i; j < i + schritt; j++) j];
         final zahlen = await Future.wait(stapel.map((j) {
           final a = adresse(kette, j);
           eigene[a] = (kette, j);
-          return zugang.anzahlTransaktionen(a);
+          return _bekannt.contains((kette, j))
+              ? Future.value(1)
+              : zugang.anzahlTransaktionen(a);
         }));
         for (var k = 0; k < stapel.length; k++) {
           if (zahlen[k] > 0) {
             benutzt.add(adresse(kette, stapel[k]));
+            _bekannt.add((kette, stapel[k]));
             letzte = stapel[k];
             frei = 0;
           } else {
             frei++;
           }
         }
-        i += 10;
+        i += schritt;
       }
       naechste[kette] = letzte + 1;
     }
+    if (!kurz) _gruendlich = true;
 
     final muenzen = <Muenze>[];
+    final wechsel = <String>{};
     final txs = <String, Map<String, Object?>>{};
     await Future.wait(benutzt.map((a) async {
       final (kette, index) = eigene[a]!;
       for (final u in await zugang.utxos(a)) {
+        if (kette == 1 && !u.bestaetigt) wechsel.add('${u.txid}:${u.vout}');
         muenzen.add(Muenze(
             txid: u.txid, vout: u.vout, wert: u.wert,
             schluessel: schluessel(kette, index), bestaetigt: u.bestaetigt));
@@ -186,6 +230,9 @@ class Wallet {
         if (id is String) txs[id] = t;
       }
     }));
+    // ERST GANZ ZUM SCHLUSS: die Zahlung kann hinausgegangen sein, waehrend
+    // diese Abfrage lief.
+    muenzen.removeWhere((m) => _ebenAusgegeben('${m.txid}:${m.vout}'));
 
     final verlauf = [for (final t in txs.values) _buchung(t, eigene.keys.toSet())]
       ..sort((a, b) {
@@ -200,9 +247,17 @@ class Wallet {
       muenzen: muenzen,
       verlauf: verlauf,
       zeit: DateTime.now().toUtc(),
+      wechselUnterwegs: muenzen
+          .where((m) => wechsel.contains('${m.txid}:${m.vout}'))
+          .fold(0, (s, m) => s + m.wert),
     );
     _stand = s;
     return s;
+  }
+
+  bool _ebenAusgegeben(String muenze) {
+    final seit = _ausgegeben[muenze];
+    return seit != null && DateTime.now().difference(seit) < _ausgegebenGilt;
   }
 
   static int _zahl(Object? o) => o is num ? o.toInt() : 0;
@@ -247,19 +302,20 @@ class Wallet {
         wechselSkript: wechsel, satProVbyte: satProVbyte);
   }
 
-  /// Schickt eine gebaute Zahlung ins Netz. Liefert die txid.
+  /// Schickt eine gebaute Zahlung ins Netz. Liefert die txid. Wirft wie
+  /// [sendeRoh].
   Future<String> sende(GebauteZahlung z) async {
-    final id = await zugang.senden(z.hex);
-    if (id != z.txid) {
-      // Esplora antwortet mit der txid; weicht sie ab, ist etwas sehr falsch.
-      throw EsploraFehler('Server meldet andere txid: $id');
-    }
+    await sendeRoh(z.hex, z.txid);
     // DIE AUSGEGEBENEN MUENZEN SOFORT WEG aus dem Stand: sonst waehlte eine
     // zweite Zahlung vor der naechsten Abfrage dieselben noch einmal, und der
     // Server lehnte sie als Doppelausgabe ab (Review von PR #51).
+    final weg = {for (final m in z.eingaenge) '${m.txid}:${m.vout}'};
+    final jetzt = DateTime.now();
+    for (final m in weg) {
+      _ausgegeben[m] = jetzt;
+    }
     final s = _stand;
     if (s != null) {
-      final weg = {for (final m in z.eingaenge) '${m.txid}:${m.vout}'};
       final rest = [for (final m in s.muenzen) if (!weg.contains('${m.txid}:${m.vout}')) m];
       _stand = WalletStand(
         bestaetigt: rest.where((m) => m.bestaetigt).fold(0, (a, m) => a + m.wert),
@@ -271,7 +327,46 @@ class Wallet {
         zeit: s.zeit,
       );
     }
-    return id;
+    return z.txid;
+  }
+
+  /// Schickt die fertige Transaktion [hex] und kehrt nur zurueck, wenn der
+  /// Server sie hat. Dieselbe noch einmal zu schicken ist gefahrlos: sie kann
+  /// nur einmal gelten.
+  ///
+  /// DREI AUSGAENGE, DIE NIEMAND VERWECHSELN DARF (Nachttest vom 22.12.2026):
+  ///   * [ZahlungNichtGesendet] / [WalletOhneNetz]: sicher nichts hinaus;
+  ///   * [ZahlungAbgelehnt]: der Server hat geantwortet, und zwar nein;
+  ///   * [ZahlungUnklar]: alles andere. Eine Antwort, die ausbleibt, sagt
+  ///     nichts darueber, ob die Zahlung ankam.
+  Future<void> sendeRoh(String hex, String txid) async {
+    Object fehler;
+    try {
+      final id = await zugang.senden(hex);
+      if (id == txid) return;
+      // Esplora antwortet mit der txid; weicht sie ab, ist etwas sehr falsch.
+      fehler = EsploraFehler('Server meldet andere txid: $id');
+    } on WalletOhneNetz {
+      rethrow;
+    } on EsploraFehler catch (e) {
+      // 429 kommt vom Tuersteher vor dem Server: er hat sie nicht angesehen.
+      if (e is EsploraUnerreichbar || e.status == 429) throw ZahlungNichtGesendet(e);
+      if (schonBekannt(e.text)) return;
+      fehler = e;
+    } on Object catch (e) {
+      fehler = e;
+    }
+    // NACHFRAGEN, BEVOR ES "UNKLAR" HEISST: oft kam nur die Antwort nicht an.
+    try {
+      if (await zugang.transaktion(txid).timeout(const Duration(seconds: 10)) != null) return;
+    } on Object {
+      // Auch darauf keine Antwort: dann bleibt es dabei.
+    }
+    final status = fehler is EsploraFehler ? fehler.status : null;
+    if (status != null && status >= 400 && status < 500 && status != 408) {
+      throw ZahlungAbgelehnt((fehler as EsploraFehler).text, status);
+    }
+    throw ZahlungUnklar('$fehler', txid);
   }
 
   /// Wie viele Bestaetigungen [txid] hat (0 = im Mempool), null = unbekannt.

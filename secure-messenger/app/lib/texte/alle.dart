@@ -27,6 +27,31 @@ import 'web_einstieg.dart';
 import 'barrierefreiheit_semantik.dart';
 import 'barrierefreiheit_darstellung.dart';
 import 'hilfe.dart';
+import 'n_relay.dart';
+import 'n_webtabs.dart';
+import 'n_sicher.dart';
+import 'n_einstieg.dart';
+import 'n_sperre.dart';
+import 'n_liste.dart';
+import 'n_meldungen.dart';
+import 'n_dialoge.dart';
+import 'n_pcstart.dart';
+import 'n_einladen.dart';
+import 'n_verlauf.dart';
+import 'n_anhang.dart';
+import 'n_kontaktweg.dart';
+import 'n_zeit.dart';
+import 'n_geraete.dart';
+import 'n_gruppen.dart';
+import 'n_zustellung.dart';
+import 'n_browser.dart';
+import 'n_rest.dart';
+import 'n_notfall.dart';
+import 'n_vorlesen.dart';
+import 'n_lesbar.dart';
+import 'n_bedienung.dart';
+import 'n_leitung.dart';
+import 'n_wallet.dart';
 
 const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteLeereChatliste,
@@ -54,4 +79,29 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteBarrierefreiheitSemantik,
   texteBarrierefreiheitDarstellung,
   texteHilfe,
+  texteRelay,
+  texteNWebtabs,
+  texteNSicher,
+  texteNEinstieg,
+  texteNSperre,
+  texteNListe,
+  texteMeldungen,
+  texteNDialoge,
+  texteNPcstart,
+  texteNEinladen,
+  texteNVerlauf,
+  texteNAnhang,
+  texteKontaktweg,
+  texteNZeit,
+  texteNGeraete,
+  texteNGruppen,
+  texteZustellung,
+  texteNBrowser,
+  texteNRest,
+  texteNNotfall,
+  texteNVorlesen,
+  texteNLesbar,
+  texteNBedienung,
+  texteNLeitung,
+  texteNWallet,
 ];

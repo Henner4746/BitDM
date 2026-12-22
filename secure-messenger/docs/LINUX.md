@@ -1,7 +1,81 @@
 # BitDM auf Linux
 
-Stand: 30.07.2026. Gemessen mit Flutter 3.44.8 (`bin/cache/flutter.version.json`)
-und dem Stand `app/pubspec.lock` vom selben Tag.
+Stand: 22.12.2026. Die Abschnitte zum Bauen sind vom 30.07.2026, gemessen mit
+Flutter 3.44.8 (`bin/cache/flutter.version.json`).
+
+---
+
+## BitDM benutzen: herunterladen, pruefen, starten
+
+Fuer Rechner mit x86-64 und glibc, also jede uebliche Distribution ab etwa 2022
+(gebaut auf Ubuntu 22.04). Bauen musst du nichts.
+
+**1. Herunterladen.** Vom
+[Release auf GitHub](https://github.com/Henner4746/BitDM/releases/latest) die
+Datei `bitdm-linux-x64-<fassung>.tar.gz` und daneben `….tar.gz.sha256`, beide in
+denselben Ordner.
+
+**2. Pruefen.** Dort im Terminal:
+
+```bash
+sha256sum -c bitdm-linux-x64-*.tar.gz.sha256
+```
+
+`OK` heisst: die Datei ist vollstaendig. Wer auch wissen will, woher sie kommt,
+nimmt GitHubs Programm `gh`:
+`gh attestation verify bitdm-linux-x64-<fassung>.tar.gz -R Henner4746/BitDM`.
+
+**3. Entpacken**, zum Beispiel nach `~/bitdm`:
+
+```bash
+mkdir -p ~/bitdm
+tar -xzf bitdm-linux-x64-*.tar.gz -C ~/bitdm --strip-components=1
+```
+
+Einfach „Hier entpacken“ geht ab der Fassung nach 2.2.0 auch, dann liegt alles in
+einem Ordner `bitdm`. Bei 2.2.0 und aelter landen die Dateien dabei lose im
+Ordner; der Befehl oben passt fuer beide.
+
+**4. Starten.**
+
+```bash
+~/bitdm/bitdm
+```
+
+Meldet es `error while loading shared libraries`, fehlt GTK 3 oder libsecret:
+`sudo apt install libgtk-3-0 libsecret-1-0` (Debian, Ubuntu; auf neuen
+Ausgaben heisst das erste Paket `libgtk-3-0t64`), `sudo dnf install gtk3
+libsecret` (Fedora), `sudo pacman -S gtk3 libsecret` (Arch).
+
+**5. Schluesselbund.** BitDM legt den Schluessel zu deinen Nachrichten in den
+Schluesselbund deines Desktops. Unter GNOME und KDE gibt es ihn schon, und er
+geht beim Anmelden auf. Ist er zu oder fehlt er, sagt BitDM das und bietet
+„Erneut versuchen“ an; geloescht wird dabei nichts. Auf einem schlanken
+Fenstermanager hilft `gnome-keyring`. Meldet sich dein Rechner ohne Passwort an,
+bleibt der Schluesselbund zu, bis du ihn einmal von Hand oeffnest.
+
+**6. Menueeintrag** (ab der Fassung nach 2.2.0):
+
+```bash
+~/bitdm/menu-entry.sh            # eintragen
+~/bitdm/menu-entry.sh --remove   # wieder austragen
+```
+
+Ohne `sudo`. Danach steht BitDM mit Symbol im Anwendungsmenue, und
+Einladungslinks (`bitdm://add/…`) oeffnen BitDM. Verschiebst du den Ordner,
+starte das Skript noch einmal.
+
+**Neue Fassung:** BitDM beenden, `~/bitdm` loeschen und neu entpacken. Deine
+Nachrichten liegen woanders, in `~/.local/share/com.bitdm.bitdm/`.
+
+**Ausnahme:** Hast du BitDM 2.2.0 oder aelter nach `~/.local/share/bitdm`
+entpackt, liegen deine Nachrichten in genau diesem Ordner (du erkennst es an der
+Datei `bitdm.db`). Dann nichts loeschen, sondern die neue Fassung darueber
+entpacken.
+
+**Ganz entfernen:** erst in BitDM unter Einstellungen „Panik-Modus“ (das raeumt
+auch den Schluesselbund auf), dann den Menueeintrag austragen und
+`~/bitdm` und `~/.local/share/com.bitdm.bitdm` loeschen.
 
 ---
 
@@ -40,9 +114,6 @@ Voreinstellung ist `relay.bitdm.net` — die Konstante `relayBasis` in
 
 ## Nachtrag 17.10.2026: der erste echte Lauf
 
-Der Abschnitt danach beschreibt den Stand vom 30.07.2026 und bleibt als solcher
-stehen. Seitdem ist Folgendes gemessen:
-
 * **Es gibt ein Paket.** Seit 25.09.2026 baut `.github/workflows/linux.yml` auf
   Ubuntu 22.04 bei jedem Versions-Tag und haengt das Bundle als
   `bitdm-linux-x64-<fassung>.tar.gz` mit `.sha256` und Herkunftsnachweis an den
@@ -70,14 +141,17 @@ stehen. Seitdem ist Folgendes gemessen:
   Schluesselbund, ohne Abfragedialog), bleibt das Fenster leer, ohne Meldung.
   Im Protokoll steht `libsecret_error: KeyringLocked` und eine unbehandelte
   `StorageException` aus `DeviceSecretStore.read`. Mit entsperrtem GNOME
-  Keyring laeuft alles oben Genannte.
+  Keyring laeuft alles oben Genannte. **Seit 2.0.0 behoben:** statt des leeren
+  Fensters kommt eine Meldung mit „Erneut versuchen“
+  (`AppState.schluesselspeicherZu`).
 * **sqlite3mc:** Der Abschnitt weiter unten beschreibt den Download einer
   fertigen `libsqlite3mc.so`. Seit 25.09.2026 uebersetzt der Hook stattdessen
   die Amalgamation aus `app/third_party/sqlite3mc/` (siehe `pubspec.yaml`). Im
   Bundle liegt sie als `lib/libsqlite3.so` (2.243.800 Byte in 1.9.1). Die
   Datenbank `~/.local/share/com.bitdm.bitdm/bitdm.db` beginnt nicht mit
   `SQLite format 3`, ist also verschluesselt.
-* **Bestaetigt wie beschrieben:** Fenster 1280x720, Kennung
+* **Bestaetigt wie beschrieben:** Fenster 1280x720 (inzwischen nur, wenn der
+  Bildschirm so viel hergibt), Kennung
   `com.bitdm.bitdm`, Datenordner `~/.local/share/com.bitdm.bitdm/`, als
   Sperrfaktor nur das App-Passwort, kein Scan-Knopf beim Hinzufuegen.
   Einfuegen einer Adresse aus der Zwischenablage funktioniert.
@@ -87,27 +161,13 @@ stehen. Seitdem ist Folgendes gemessen:
 * **Nicht geprueft:** ein echter Desktop (X11 mit Fenstermanager, Wayland,
   Grafiktreiber), Benachrichtigungen, Anhaenge, andere Distributionen.
 
-## Der Stand am 30.07.2026: es war nie ein Linux-Bau gelaufen
+## Zu den aelteren Abschnitten
 
-Gemessen am 30.07.2026:
-
-* `app/build/` enthaelt `windows/`, `web/`, `native_assets/windows/` und die
-  Android-Zwischenstaende — **kein** `build/linux/`. Es hat also nie jemand
-  `flutter build linux` ausgefuehrt.
-* `secure-messenger/releases/` enthaelt sechs `.apk` und
-  `bitdm-windows-1.5.1.zip`. **Kein Linux-Paket.** Kein `.deb`, kein `.rpm`,
-  kein AppImage, kein Flatpak, kein AUR-Eintrag.
-
-Damit gibt es genau **einen** Weg, und der zweite existiert nicht:
-
-| Weg | Zustand |
-|---|---|
-| Selbst bauen | Sollte gehen — die Werkzeugkette ist unten aufgelistet und nachgemessen. Nachgewiesen ist sie nicht. |
-| Fertiges Paket installieren | Gibt es nicht. |
-
-Was hier steht, ist also aus dem Bau**system** gelesen, nicht aus einem
-gelungenen Bau. Wenn du der Erste bist, der es durchlaufen laesst: die Stellen,
-an denen es klemmen kann, stehen unter „Was in diesem Dokument fehlt".
+Der Text ab hier stammt in weiten Teilen vom 30.07.2026. Damals war noch nie ein
+Linux-Bau gelaufen, und ein Paket gab es nicht; er ist aus dem Bau**system**
+gelesen. Seit dem 25.09.2026 baut GitHub das Paket bei jedem Release, die
+Werkzeugliste unten hat sich dabei bestaetigt. Wo etwas ueberholt ist, steht es
+dabei.
 
 ---
 
@@ -305,9 +365,7 @@ Alpine benutzt musl als C-Bibliothek. Das Flutter-SDK bringt fertige
 Binaerdateien mit, die gegen glibc gebaut sind — der Dart-Uebersetzer, das
 `gen_snapshot`-Werkzeug und `libflutter_linux_gtk.so`. Flutter nennt musl
 nirgends als unterstuetzte Umgebung, und `gcompat` reicht fuer das Dart-SDK
-erfahrungsgemaess nicht. **Ich habe es nicht ausprobiert** — auf diesem
-Rechner laeuft Windows, und wie oben steht, ist ueberhaupt noch kein
-Linux-Bau gelaufen.
+erfahrungsgemaess nicht. **Ausprobiert hat es noch niemand.**
 
 Die Paketnamen waeren — **und keiner davon ist hier belegt**:
 `clang`, `cmake`, `samurai` (liefert `ninja`; auf neueren Ausgaben gibt es auch
@@ -361,39 +419,55 @@ setzt. Das Verzeichnis ist verschiebbar: `CMAKE_INSTALL_RPATH` steht auf
 `$ORIGIN/lib` (Zeile 17), die Bibliotheken werden also relativ zur ausfuehrbaren
 Datei gefunden und nicht ueber einen festen Pfad.
 
-Die Fensterleiste zeigt `bitdm` (`linux/runner/my_application.cc:48`), die
-Anwendungskennung ist `com.bitdm.bitdm` (`linux/CMakeLists.txt:10`). Das
-Startfenster ist 1280x720 (`my_application.cc:55`). Unter GNOME setzt der Runner
-eine GTK-Header-Bar, unter anderen Fenstermanagern auf X11 eine gewoehnliche
-Titelleiste — die Unterscheidung steht in `my_application.cc:35-53` und ist die
-unveraenderte Flutter-Vorlage.
+Die Anwendungskennung ist `com.bitdm.bitdm` (`linux/CMakeLists.txt`). **Sie darf
+sich nie aendern:** aus ihr entsteht der Datenordner. Unter GNOME setzt der
+Runner eine GTK-Header-Bar, unter anderen Fenstermanagern auf X11 eine
+gewoehnliche Titelleiste (`my_application.cc`, aus der Flutter-Vorlage).
+
+**Das Fenster** (seit 22.12.2026, `linux/runner/fenster.cc`): Titel „BitDM“,
+Symbol aus `data/bitdm.png`, nie kleiner als 360x480. Beim ersten Start 1280x720
+oder 92 % des Arbeitsbereichs, wenn der kleiner ist. Groesse, Ort und „gross“
+merkt es sich in `~/.local/share/com.bitdm.bitdm/fenster.ini`; den Ort nur unter
+X11, unter Wayland erfaehrt ein Programm ihn nicht.
+
+**Ein BitDM je Benutzer** (seit 22.12.2026). Der Runner meldet sich mit der
+Kennung am Sitzungsbus an (`G_APPLICATION_HANDLES_COMMAND_LINE` statt
+`NON_UNIQUE`). Ein zweiter Start gibt seine Startargumente an den ersten weiter,
+der holt sein Fenster nach vorn, und der zweite endet. Greift das nicht (kein
+Sitzungsbus), haelt eine Sperrdatei den zweiten an:
+`bitdm.db.sperre` neben der Datenbank (`lib/core/store/instanz_sperre.dart`). Er
+sagt dann „BitDM laeuft schon“ und fasst nichts an.
 
 Wohin die Daten kommen: `~/.local/share/com.bitdm.bitdm/`. Das ist
 `$XDG_DATA_HOME` plus der GTK-Anwendungskennung, die `path_provider_linux`
 2.2.2 zur Laufzeit ueber `g_application_get_application_id` aus
 `libgio-2.0.so.0` liest (`lib/src/get_application_id_real.dart`). Dort liegt
-die verschluesselte Datenbank.
+die verschluesselte Datenbank. Gibt es den Ordner noch nicht, nimmt
+`path_provider_linux` allerdings `~/.local/share/bitdm`, falls der da ist — also
+den Programmordner von jemandem, der dorthin entpackt hat. Deshalb legt der
+Runner den richtigen Ordner an, bevor Dart fragt, ausser im anderen liegen schon
+Daten (`linux/runner/datenordner.cc`).
 
-Es gibt **keine** `.desktop`-Datei und **kein** Symbol in `app/linux/`. Fuer
-einen Bau und einen Start aus der Kommandozeile braucht es beides nicht; fuer
-einen Eintrag im Anwendungsmenue schon. Absichtlich nicht dazuerfunden, solange
-niemand ein Paket baut — eine `.desktop`-Datei, die auf einen Pfad zeigt, den
-kein Paket anlegt, ist eine Datei, die nur so aussieht, als waere sie fertig.
+**Menueeintrag und Symbol** liegen in `app/linux/paket/` und kommen beim Bauen ins
+Bundle: `com.bitdm.bitdm.desktop` (mit `Exec=bitdm %u`, also so, wie eine
+Distribution sie braeuchte), `data/bitdm.png`, `README.txt` und `menu-entry.sh`.
+Das Skript schreibt die Datei mit dem wirklichen Pfad nach
+`~/.local/share/applications/`.
 
-**Fuer Einladungslinks** (`bitdm://add/<ID>`, seit dem Erstnutzer-Paket) gehoert
-in eine kuenftige `.desktop`-Datei `Exec=<pfad>/bitdm %u` und
-`MimeType=x-scheme-handler/bitdm;`, dazu einmal
-`xdg-mime default <datei>.desktop x-scheme-handler/bitdm`. Die
-`APPLICATION_ID` ist `com.bitdm.bitdm`. Die App liest den Link schon heute aus
-den Startargumenten (`main(List<String> args)`, nur ein Argument, das ein Link
-ist). Achtung: Es gibt am PC keinen Schutz gegen eine zweite Instanz. Ein
-Link bei schon offener App startet eine zweite BitDM auf derselben Datenbank;
-Abhilfe waere `GApplication` ohne `NON_UNIQUE` mit Weitergabe ueber
-`command-line`.
+**Einladungslinks** (`bitdm://add/<ID>`): die `.desktop`-Datei meldet das Schema
+an (`MimeType=x-scheme-handler/bitdm;`). Beim ersten Start liest die App den
+Link aus den Startargumenten (`main(List<String> args)`), bei offener App kommt
+er vom zweiten Start ueber den Kanal `bitdm/einladung`
+(`linux/runner/einladung_kanal.cc`). Er fuellt nur „Kontakt hinzufuegen“ vor;
+gesendet wird erst auf Knopfdruck.
 
 ---
 
 ## Die verschluesselte Datenbank: woher sqlite3mc auf Linux kommt
+
+> Stand 30.07.2026, in einem Punkt ueberholt: Seit dem 25.09.2026 laedt der Hook
+> nichts mehr herunter, er uebersetzt `app/third_party/sqlite3mc/`. Die Datei im
+> Bundle heisst `lib/libsqlite3.so`.
 
 BitDM benutzt nicht das SQLite des Systems, sondern
 **SQLite3MultipleCiphers** — dasselbe SQLite, ergaenzt um Verschluesselung der
@@ -540,7 +614,13 @@ Ein Rechner mit offenem Fenster hat dieses Problem nicht.
 `bitdm/empfang` (`lib/core/empfang.dart:92`) ist ein
 Android-Vordergrunddienst mit dauerhafter Benachrichtigung
 (`EmpfangsDienst.kt`). Auf Linux gibt es das nicht. Die App empfaengt, solange
-sie offen ist, und sonst nicht.
+sie offen ist, und sonst nicht. Die Wahl "Im Hintergrund empfangen" steht am
+Rechner deshalb seit 22.12.2026 nicht mehr in den Einstellungen.
+
+Mit App-Passwort empfaengt sie verkleinert nur, bis die Sperrfrist um ist: der
+Relay verlangt eine Unterschrift mit dem Identitaetsschluessel, und der ist nach
+dem Sperren nicht mehr im Speicher. Die Frist beginnt am Rechner bei fuenf
+Minuten statt bei "sofort" (`AppState.sperrfristVorgabeAmRechner`).
 
 ### Benachrichtigungen — ja, seit dem Erstnutzer-Paket (Dezember 2026)
 
@@ -556,11 +636,16 @@ Benachrichtigungsdienst des Desktops.
   Knoepfe.
 - **Wann:** sobald das BitDM-Fenster den Fokus verliert (`inactive` gilt am PC
   als Fokusverlust, `AppState.fensterFokus`), nicht erst nach dem Verkleinern.
+  Ausnahme: Unter Openbox kam die Meldung erst beim Verkleinern (Nachttest
+  22.12.2026).
   Eine Nachricht in der offenen Unterhaltung gilt erst als gelesen
   (Lesebestaetigung), wenn das Fenster den Fokus wieder hat.
-- **Ein Klick holt das Fenster nicht nach vorn.** Ohne neue Abhaengigkeit
-  oder Aenderung am Startprogramm gibt es dafuer keinen Weg; die
-  Standardaktion heisst deshalb „BitDM“, nicht „Oeffnen“.
+- **Ein Klick holt das Fenster nach vorn** (seit 22.12.2026, Kanal
+  `bitdm/fenster`, `nachVorn` in `linux/runner/fenster.cc`) und oeffnet den
+  richtigen Chat (`home/meldung_ziel.dart`). Unter Wayland entscheidet das der
+  Desktop; GNOME zeigt dann „BitDM ist bereit“.
+- **Auch bei einer neuen Kontaktanfrage und einer Zusage** (seit 22.12.2026),
+  ebenso neutral.
 - **Sperrbildschirm:** Linux kennt kein „auf dem Sperrbildschirm verbergen“ je
   Meldung wie Android. Ob sie dort erscheint, entscheidet der Desktop; der
   Text verraet nur, dass etwas da ist.
@@ -634,13 +719,13 @@ bis 20 MB, etwa ein Bildschirmfoto vom Telefon des anderen;
 (`lib/core/id_finden.dart`). Ein Bild aus der Zwischenablage geht nicht:
 Flutters Clipboard kennt nur Text.
 
-### Screenshot-Sperre — ohne Wirkung, und sie sagt es
+### Screenshot-Sperre — gibt es nicht, und BitDM sagt es
 
-`bitdm/fenster` gibt es auf Linux nicht. `Fenster.screenshotSperre` faengt die
-`MissingPluginException` und gibt `false` zurueck
-(`lib/core/fenster.dart:24-34`) — die Oberflaeche zeigt dann keinen Haken. Das
-ist Absicht: ein Haken, hinter dem nichts steht, waere schlimmer als eine
-fehlende Einstellung.
+Weder X11 noch Wayland lassen ein Fenster sich selbst aus Aufnahmen
+herausnehmen. Der Kanal `bitdm/fenster` kennt auf Linux nur `nachVorn`;
+`Fenster.screenshotSperre` gibt `false` zurueck. In den Einstellungen steht
+deshalb kein Schalter, sondern der Satz, dass es das hier nicht gibt (bis
+22.12.2026 stand dort ein Schalter auf „an“).
 
 ---
 
@@ -654,8 +739,8 @@ er ohnehin. **Auf einem nackten Fenstermanager, in einem Container oder ueber
 SSH mit X-Weiterleitung laeuft er nicht**, und dann findet BitDM die Entropie
 nicht, aus der die Identitaet entsteht. libsecret selbst installiert zu haben,
 genuegt dafuer nicht — die Bibliothek ist der Anrufer, nicht die Gegenseite.
-Wie sich das aeussert, wenn der Schluesselbund gesperrt ist: leeres Fenster,
-keine Meldung (gemessen 17.10.2026, siehe Nachtrag oben).
+Ist der Schluesselbund zu oder fehlt er, zeigt BitDM seit 2.0.0 eine Meldung mit
+„Erneut versuchen“.
 
 **`ca-certificates`.** Die Verbindung zu `relay.bitdm.net` und zu
 `dateien.bitdm.net` laeuft ueber TLS, und `dart:io` prueft dabei gegen den
@@ -681,13 +766,11 @@ Damit der naechste nicht dasselbe zweimal herausfindet:
    Betrifft nur die Diagnose.
 4. **Alpine und musl** sind vermutlich aussichtslos, aber nicht widerlegt.
 5. **Void, Gentoo, NixOS, Guix, Slackware, Solus** haben keine Zeile.
-6. **Der Schluesselbund:** gesperrt heisst leeres Fenster ohne Meldung
-   (gemessen 17.10.2026, siehe Nachtrag oben). Ganz ohne Secret-Service-Dienst
-   ist es nicht gemessen.
-7. **Kein Paket, keine `.desktop`-Datei, kein Symbol.** Wer das bauen will,
-   fange bei `linux/CMakeLists.txt:78-128` an — die Installationsregeln legen
-   das Bundle schon relocatable ab, das ist die halbe Arbeit fuer ein
-   AppImage oder ein Flatpak.
+6. ~~Der Schluesselbund.~~ Erledigt: gesperrt oder gar nicht da ergibt eine
+   Meldung statt eines leeren Fensters.
+7. **Nur ein Archiv, kein `.deb`, kein AppImage, kein Flatpak.** Wer das bauen
+   will, faengt bei den Installationsregeln in `linux/CMakeLists.txt` an: das
+   Bundle ist verschiebbar, Menueeintrag und Symbol liegen in `linux/paket/`.
 
 Und zwei Punkte, die nicht in diesem Dokument fehlen, sondern in der App:
 

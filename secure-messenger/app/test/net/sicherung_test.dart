@@ -74,6 +74,18 @@ void main() {
     await bob.core.reagiere(alice.core.myId, vonAlice.id, '👍');
     await Future<void>.delayed(const Duration(milliseconds: 500));
 
+    // Was sonst noch an diesem Geraet hing (sicherung_dazu.dart).
+    final cara = nutzer('cara');
+    await cara.starten();
+    await cara.core.createIdentity();
+    await alice.core.setzeStern(bob.core.myId, vonBob.id, true);
+    await alice.core.blockiere(cara.core.myId);
+    await alice.core.speichereVerteiler(
+        [Verteiler(id: 'v-1', name: 'Freunde', mitglieder: [bob.core.myId])]);
+    await alice.core.setPreferences(
+        (await alice.core.getPreferences())
+            .copyWith(readReceipts: false, blockScreenshots: false));
+
     final woerter = await alice.core.getRecoveryPhrase();
     final sicherung = await alice.core.erstelleSicherung();
 
@@ -111,8 +123,23 @@ void main() {
     expect((await neu.core.getReaktionen(bob.core.myId))[vonAlice.id],
         {bob.core.myId: '👍'});
 
+    expect((await neu.core.sterne()).map((m) => m.id), [vonBob.id]);
+    expect((await neu.core.getBlockierte()).map((b) => b.adresse), [cara.core.myId],
+        reason: 'wer blockiert war, konnte nach dem Umzug wieder schreiben');
+    expect((await neu.core.getVerteiler()).single.name, 'Freunde');
+    expect((await neu.core.getPreferences()).readReceipts, isFalse,
+        reason: 'die Lesebestaetigung ging nach dem Umzug still wieder an');
+    expect((await neu.core.getPreferences()).blockScreenshots, isFalse);
+    // Hier wieder eingeschaltet: dieselbe Datei noch einmal ist kein Umzug mehr.
+    await neu.core.setPreferences(
+        (await neu.core.getPreferences()).copyWith(blockScreenshots: true));
+
     // Zweimal einspielen legt nichts doppelt an.
     expect(await neu.core.spieleSicherungEin(sicherung), 0);
+    expect(await neu.core.getVerteiler(), hasLength(1));
+    expect(await neu.core.getBlockierte(), hasLength(1));
+    expect((await neu.core.getPreferences()).blockScreenshots, isTrue,
+        reason: 'eine alte Sicherung schaltete den Schutz still wieder ab');
 
     // UND SIE KANN WEITERSCHREIBEN — mit einer frischen Sitzung.
     final danach = await neu.core.sendMessage(bob.core.myId, 'wieder da');

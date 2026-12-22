@@ -79,18 +79,31 @@
          Berechtigung. Ohne die zweite Zeile stuerzt die App beim Starten des
          Dienstes ab — und zwar erst auf Android 14, nicht darunter.
 
-         Der Nutzer entscheidet, ob es den Dienst ueberhaupt gibt: ab Werk ist
-         der Hintergrundempfang AUS. -->
+         specialUse und nicht mehr dataSync (seit 22.12.2026). dataSync
+         beendet Android 15 nach sechs Stunden am Tag, und nach einem Neustart
+         des Handys darf er gar nicht erst starten — "staendig empfangen" war
+         damit eine leere Zusage. Von den genannten Typen passt keiner:
+         remoteMessaging meint das Weiterreichen von Nachrichten zwischen zwei
+         Geraeten eines Menschen, connectedDevice gekoppelte Geraete. Fuer
+         genau diesen Fall gibt es specialUse; der Zweck steht beim Dienst
+         unten in Worten, und Google prueft ihn bei der Einreichung
+         (docs/PLAY.md).
+
+         Der Nutzer entscheidet, ob es den Dienst gibt: ab Werk sieht BitDM
+         alle 15 Minuten nach, abschalten geht in den Einstellungen. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
 
-    <!-- WAKE_LOCK kommt ueber das UnifiedPush-Paket herein, nicht von hier.
-         Hier steht sie trotzdem, weil in dieser Datei jede Berechtigung einen
-         Grund haben soll — auch die, die ein Paket mitbringt.
+    <!-- Nach einem Neustart des Handys weiter empfangen, ohne dass jemand
+         BitDM oeffnen muss. Siehe Empfangswecker.kt. Eine "normale"
+         Berechtigung; ohne eingeschalteten Empfang tut der Empfaenger
+         nichts. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 
-         WOFUER: kommt ein Anstoss an, waehrend das Telefon schlaeft, muss es
-         wach bleiben, bis die App die Nachricht beim Relay abgeholt hat. Ohne
-         sie schliefe es mitten im Abholen wieder ein.
+    <!-- WOFUER WAKE_LOCK: kommt ein Anstoss an oder klingelt der Wecker
+         (Empfangswecker.kt), waehrend das Telefon schlaeft, muss es wach
+         bleiben, bis die App die Nachricht beim Relay abgeholt hat. Ohne sie
+         schliefe es mitten im Abholen wieder ein.
 
          Sie erlaubt NICHT, das Telefon aufzuwecken oder wach zu halten,
          solange nichts passiert — nur, ein begonnenes Stueck Arbeit zu Ende
@@ -148,7 +161,10 @@
     <!-- ACCESS_NETWORK_STATE bleibt: sie ist eine "normale" Berechtigung, die
          der Nutzer nie zu Gesicht bekommt, und sie wird gebraucht, um beim
          Wiederverbinden nicht ins Leere zu funken, wenn ohnehin kein Netz da
-         ist. -->
+         ist. Seit 22.12.2026 fragt auch BitDM selbst danach (DateiKanal.kt,
+         "Fotos von selbst holen: nur im WLAN"), deshalb steht sie jetzt hier
+         und haengt nicht mehr an einer Bibliothek. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 
     <!-- usesCleartextTraffic="false": ab minSdk 28 ohnehin die Vorgabe der
          Plattform; hier ausdruecklich, damit es auch gilt, falls minSdk je
@@ -258,8 +274,8 @@
              nichts zu sehen ist, wohin man zurueckkehren koennte.
 
              KEINE NEUE BERECHTIGUNG: die teilende App gibt genau die
-             geteilten Bilder frei, sonst nichts. Videos und andere Dateien
-             nimmt BitDM hier bewusst nicht an. -->
+             geteilten Dateien frei, sonst nichts. Seit 22.12.2026 jede Art
+             (vorher nur Bilder); Grenzen siehe TeilenKopie.kt. -->
         <activity
             android:name=".TeilenEmpfang"
             android:exported="true"
@@ -270,17 +286,12 @@
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="text/plain"/>
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="image/*"/>
+                <data android:mimeType="*/*"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND_MULTIPLE"/>
                 <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="image/*"/>
+                <data android:mimeType="*/*"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
@@ -292,13 +303,45 @@
              werden soll. Der Dienst empfaengt NICHT selbst — das macht
              derselbe Dart-Code wie im Vordergrund. Siehe EmpfangsDienst.kt.
 
-             dataSync als Typ: BitDM gleicht Nachrichten ab. "shortService"
-             waere auf drei Minuten begrenzt, "connectedDevice" meint
-             gekoppelte Geraete. -->
+             Warum specialUse: siehe oben bei der Berechtigung. -->
         <service
             android:name=".EmpfangsDienst"
             android:exported="false"
-            android:foregroundServiceType="dataSync"/>
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Receives end-to-end encrypted messages directly from the message relay while the app is in the background, without Google push. The user chooses this in the settings and can turn it off there."/>
+        </service>
+
+        <!-- Weckt BitDM zum Nachsehen, auch wenn der Prozess weg ist, und
+             setzt den Empfang nach einem Neustart oder einem Update fort.
+             Klingelt auch, wenn eine geplante Nachricht hinaus soll.
+
+             LOCKED_BOOT_COMPLETED fehlt mit Absicht: vor dem ersten Entsperren
+             des Handys sind Datenbank und Schluessel noch zu, es gaebe nichts
+             zu holen. BOOT_COMPLETED kommt gleich danach. -->
+        <receiver
+            android:name=".Empfangswecker"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+
+        <!-- Der Anstoss des Verteilers (UnifiedPush). Der mitgelieferte Dienst
+             des Pakets geht heraus und unserer kommt an seine Stelle, damit es
+             nur EINE Flutter-Maschine gibt. Siehe AnstossDienst.kt. -->
+        <service
+            android:name="org.unifiedpush.flutter.connector.UnifiedPushService"
+            tools:node="remove"/>
+        <service
+            android:name=".AnstossDienst"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT"/>
+            </intent-filter>
+        </service>
 
         <!-- Damit eine empfangene Datei sich in einer anderen App oeffnen
              laesst.

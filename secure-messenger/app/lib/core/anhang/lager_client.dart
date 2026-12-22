@@ -30,7 +30,9 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../net/eigenes_netz.dart';
 import '../net/netzweg.dart';
+import 'abbruch.dart';
 
 class LagerException implements Exception {
   const LagerException(this.grund, {this.status});
@@ -52,6 +54,12 @@ class LagerVoll extends LagerException {
 /// der Empfaenger ihn schon geholt hat, hat er ihn selbst weggeworfen.
 class LagerLeer extends LagerException {
   const LagerLeer() : super('gibt es nicht (mehr)', status: 404);
+}
+
+/// Das Lager schickt mehr, als die Anleitung ankuendigt. Eigener Fehler, weil
+/// das bisher Geholte dann nichts taugt und ein Fortsetzen daran nichts heilt.
+class LagerZuViel extends LagerException {
+  const LagerZuViel() : super('mehr Daten als angekuendigt');
 }
 
 /// Die Erlaubnis des Relays, ein Stueck abzulegen.
@@ -99,8 +107,11 @@ class LagerClient {
   final HttpClient _http;
   final bool _eigenerClient;
 
-  Uri _pfad(String teil, String kennung) =>
-      basis.replace(path: '/$teil/$kennung');
+  Uri _pfad(String teil, String kennung) {
+    // Klartext nur im eigenen Netz, wie beim Relay (eigenes_netz.dart).
+    if (!serverWegTaugt(basis)) throw const LagerException(serverWegGrund);
+    return basis.replace(path: '/$teil/$kennung');
+  }
 
   // ═══════════════════════════════════════════════════════════ Hochladen
 
@@ -108,8 +119,12 @@ class LagerClient {
   ///
   /// [geheim] muss GENAU so gross sein wie in der Marke angekuendigt — der
   /// Dienst zaehlt beim Schreiben mit und bricht sonst ab.
+  ///
+  /// [abbruch]: wirkt mitten im Stueck. Die Verbindung wird dann zugemacht;
+  /// das Lager wirft ein halb angekommenes Stueck selbst weg (es zaehlt mit).
   Future<void> lege(Marke m, Uint8List geheim,
-      {void Function(int)? fortschritt}) async {
+      {void Function(int)? fortschritt, Abbruch? abbruch}) async {
+    Future<T> warte<T>(Future<T> f) => abbruch == null ? f : abbruch.oder(f);
     if (geheim.length != m.groesse) {
       // Nicht erst den Server sagen lassen, was hier schon feststeht. Ein
       // 413 nach drei Gigabyte ist eine teure Art, einen Rechenfehler zu
@@ -118,38 +133,64 @@ class LagerClient {
           'Stueck ist ${geheim.length} Byte, die Marke gilt fuer ${m.groesse}');
     }
 
-    final anfrage = await _http
-        .openUrl('PUT', _pfad('ablegen', m.kennung))
-        .timeout(stille, onTimeout: () => throw const LagerException(
-            'das Lager antwortet nicht'));
+    final anfrage =
+        await _oeffne('PUT', _pfad('ablegen', m.kennung), abbruch);
 
-    anfrage.headers
-      ..set('X-Bitdm-Size', '${m.groesse}')
-      ..set('X-Bitdm-Expires', '${m.ablauf}')
-      ..set('X-Bitdm-Token', m.marke)
-      ..contentLength = m.groesse;
+    try {
+      anfrage.headers
+        ..set('X-Bitdm-Size', '${m.groesse}')
+        ..set('X-Bitdm-Expires', '${m.ablauf}')
+        ..set('X-Bitdm-Token', m.marke)
+        ..contentLength = m.groesse;
 
-    // In Haeppchen schreiben, nicht in einem Stueck: so kommt der Fortschritt
-    // laufend an, und der Speicher bleibt beieinander. Auf der anderen Seite
-    // steht `proxy_request_buffering off` — die Bytes gehen also wirklich
-    // durch bis auf die Platte, waehrend hier noch geschrieben wird.
-    const haeppchen = 256 * 1024;
-    for (var pos = 0; pos < geheim.length; pos += haeppchen) {
-      final bis = (pos + haeppchen).clamp(0, geheim.length);
-      anfrage.add(Uint8List.sublistView(geheim, pos, bis));
-      await anfrage.flush().timeout(stille,
-          onTimeout: () => throw const LagerException('Uebertragung steht'));
-      fortschritt?.call(bis);
+      // In Haeppchen schreiben, nicht in einem Stueck: so kommt der Fortschritt
+      // laufend an, und der Speicher bleibt beieinander. Auf der anderen Seite
+      // steht `proxy_request_buffering off` — die Bytes gehen also wirklich
+      // durch bis auf die Platte, waehrend hier noch geschrieben wird.
+      const haeppchen = 256 * 1024;
+      for (var pos = 0; pos < geheim.length; pos += haeppchen) {
+        final bis = (pos + haeppchen).clamp(0, geheim.length);
+        anfrage.add(Uint8List.sublistView(geheim, pos, bis));
+        await warte(anfrage.flush().timeout(stille,
+            onTimeout: () => throw const LagerException('Uebertragung steht')));
+        fortschritt?.call(bis);
+      }
+
+      final antwort = await warte(anfrage.close().timeout(stille,
+          onTimeout: () => throw const LagerException('keine Antwort')));
+      await antwort.drain<void>();
+
+      if (antwort.statusCode == 507) throw const LagerVoll();
+      if (antwort.statusCode != 200) {
+        throw LagerException('Ablegen abgelehnt', status: antwort.statusCode);
+      }
+    } on AnhangAbgebrochen {
+      _brichAb(anfrage);
+      rethrow;
     }
+  }
 
-    final antwort = await anfrage.close().timeout(stille,
-        onTimeout: () => throw const LagerException('keine Antwort'));
-    await antwort.drain<void>();
-
-    if (antwort.statusCode == 507) throw const LagerVoll();
-    if (antwort.statusCode != 200) {
-      throw LagerException('Ablegen abgelehnt', status: antwort.statusCode);
+  Future<HttpClientRequest> _oeffne(
+      String methode, Uri ziel, Abbruch? abbruch) async {
+    final anfrage = _http.openUrl(methode, ziel).timeout(stille,
+        onTimeout: () =>
+            throw const LagerException('das Lager antwortet nicht'));
+    if (abbruch == null) return anfrage;
+    try {
+      return await abbruch.oder(anfrage);
+    } on AnhangAbgebrochen {
+      // Kommt die Verbindung doch noch zustande, gleich wieder zu — sonst
+      // bliebe sie offen, und niemand wuesste mehr von ihr.
+      unawaited(anfrage.then(_brichAb, onError: (Object _) {}));
+      rethrow;
     }
+  }
+
+  /// Macht die Verbindung einer Anfrage zu, die niemand mehr will. Ihr Fehler
+  /// (den das Zumachen erst ausloest) interessiert niemanden.
+  static void _brichAb(HttpClientRequest anfrage) {
+    anfrage.done.ignore();
+    anfrage.abort(const AnhangAbgebrochen());
   }
 
   // ═════════════════════════════════════════════════════════ Herunterladen
@@ -159,22 +200,33 @@ class LagerClient {
   /// Das Fortsetzen ist der Grund, warum nginx den Download direkt macht:
   /// Bereichs-Anfragen kann es von sich aus. Ohne sie faengt jedes Funkloch
   /// das Stueck von vorne an.
+  ///
+  /// [ziel]: wohin geschrieben wird, genau so gross wie das, was noch fehlt.
+  /// Reisst die Uebertragung ab, steht dort, was angekommen ist — wie viel,
+  /// sagt [fortschritt], und der Aufrufer setzt genau dahinter fort. Ohne
+  /// [ziel] wird der Platz hier angelegt, und ein Abriss nimmt ihn mit.
   Future<Uint8List> hole(
     String kennung, {
     required int erwarteteGroesse,
     int abByte = 0,
+    Uint8List? ziel,
     void Function(int)? fortschritt,
+    Abbruch? abbruch,
   }) async {
-    final anfrage = await _http
-        .openUrl('GET', _pfad('blob', kennung))
-        .timeout(stille, onTimeout: () => throw const LagerException(
-            'das Lager antwortet nicht'));
+    Future<T> warte<T>(Future<T> f) => abbruch == null ? f : abbruch.oder(f);
+    final anfrage = await _oeffne('GET', _pfad('blob', kennung), abbruch);
     if (abByte > 0) {
       anfrage.headers.set(HttpHeaders.rangeHeader, 'bytes=$abByte-');
     }
 
-    final antwort = await anfrage.close().timeout(stille,
-        onTimeout: () => throw const LagerException('keine Antwort'));
+    final HttpClientResponse antwort;
+    try {
+      antwort = await warte(anfrage.close().timeout(stille,
+          onTimeout: () => throw const LagerException('keine Antwort')));
+    } on AnhangAbgebrochen {
+      _brichAb(anfrage);
+      rethrow;
+    }
 
     if (antwort.statusCode == 404) {
       await antwort.drain<void>();
@@ -189,27 +241,51 @@ class LagerClient {
     // Der Platz wird VORHER reserviert, in genau der Groesse aus der
     // Anleitung. Ein Server, der mehr schickt, als angekuendigt war, laeuft
     // damit nicht in den Speicher, sondern in einen Fehler.
-    final ziel = Uint8List(erwarteteGroesse - abByte);
+    final platz = ziel ?? Uint8List(erwarteteGroesse - abByte);
+    if (platz.length != erwarteteGroesse - abByte) {
+      throw ArgumentError('ziel hat ${platz.length} Byte, es fehlen '
+          '${erwarteteGroesse - abByte}');
+    }
     var geschrieben = 0;
 
-    await for (final stueck in antwort.timeout(stille,
-        onTimeout: (s) => s.addError(
-            const LagerException('Uebertragung steht')))) {
-      if (geschrieben + stueck.length > ziel.length) {
-        throw const LagerException('mehr Daten als angekuendigt');
-      }
-      ziel.setAll(geschrieben, stueck);
-      geschrieben += stueck.length;
-      fortschritt?.call(geschrieben);
+    // MIT EIGENEM ABONNEMENT statt `await for`: ein Abbruch muss auch
+    // ankommen, waehrend gar nichts fliesst. Das Abbestellen macht die
+    // Verbindung zu.
+    final fertig = Completer<void>();
+    late final StreamSubscription<List<int>> abo;
+    void scheitere(Object e, [StackTrace? s]) {
+      if (!fertig.isCompleted) fertig.completeError(e, s);
     }
 
-    if (geschrieben != ziel.length) {
+    abo = antwort
+        .timeout(stille,
+            onTimeout: (s) => s.addError(
+                const LagerException('Uebertragung steht')))
+        .listen((stueck) {
+      if (fertig.isCompleted) return;
+      if (geschrieben + stueck.length > platz.length) {
+        scheitere(const LagerZuViel());
+        return;
+      }
+      platz.setAll(geschrieben, stueck);
+      geschrieben += stueck.length;
+      fortschritt?.call(geschrieben);
+    }, onError: scheitere, onDone: () {
+      if (!fertig.isCompleted) fertig.complete();
+    });
+    try {
+      await warte(fertig.future);
+    } finally {
+      unawaited(abo.cancel());
+    }
+
+    if (geschrieben != platz.length) {
       // Eine abgeschnittene Uebertragung. Der Aufrufer kann mit
       // abByte + geschrieben fortsetzen — deshalb steht die Zahl im Fehler.
       throw LagerException(
-          'nur $geschrieben von ${ziel.length} Byte angekommen');
+          'nur $geschrieben von ${platz.length} Byte angekommen');
     }
-    return ziel;
+    return platz;
   }
 
   // ══════════════════════════════════════════════════════════ Wegwerfen

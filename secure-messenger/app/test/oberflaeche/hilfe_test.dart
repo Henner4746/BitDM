@@ -15,6 +15,7 @@
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/lock/key_vault.dart' show KeyVault;
 import 'package:bitdm/data.dart';
 import 'package:bitdm/main.dart';
 import 'package:bitdm/texte/hilfe.dart';
@@ -159,6 +160,33 @@ void main() {
       expect(textFuer('en', 'hilfe.grenzen.antwort'), contains('history'));
     });
 
+    // Bis 22.12.2026 behauptete die Hilfe, ab Werk empfange BitDM nur beim
+    // Oeffnen. Voreingestellt sind 15 Minuten.
+    test('DIE HILFE NENNT DIE VOREINSTELLUNG DES EMPFANGS, WIE SIE IST', () {
+      expect(textFuer('de', 'hilfe.hintergrund.antwort'),
+          contains('alle ${KeyVault.empfangsTaktAbWerk} Minuten'));
+      expect(textFuer('en', 'hilfe.hintergrund.antwort'),
+          contains('every ${KeyVault.empfangsTaktAbWerk} minutes'));
+      expect(textFuer('de', 'hilfe.hintergrund.antwort'),
+          isNot(contains('nur, wenn du die App öffnest')));
+      // Mit "Sofort" und App-Sperre kommt trotzdem nichts — das steht dabei.
+      expect(textFuer('de', 'hilfe.hintergrund.antwort'),
+          contains('Sofort“ kommt im Hintergrund nichts an'));
+    });
+
+    test('DER RELAY SIEHT, WER AN WEN SCHREIBT, UND DIE HILFE SAGT ES', () {
+      expect(textFuer('de', 'hilfe.grenzen.antwort'),
+          contains('welche ID wann an welche andere schreibt'));
+      expect(textFuer('en', 'hilfe.grenzen.antwort'),
+          contains('which ID writes to which other ID'));
+    });
+
+    test('EIN VERSCHICKTER TEIL BLEIBT BEIM FREUND, BEI DIR WERDEN ES PUNKTE', () {
+      // geheim_test prueft das Verhalten, hier nur, dass die Hilfe es sagt.
+      expect(textFuer('de', 'hilfe.vertraute.antwort'), contains('zu Punkten'));
+      expect(textFuer('en', 'hilfe.vertraute.antwort'), contains('into dots'));
+    });
+
     test('echte Umlaute, kein Zeichensalat', () {
       for (final t in texteHilfe['de']!.values) {
         expect(t, isNot(contains('Ã')), reason: t);
@@ -185,7 +213,8 @@ void main() {
   Future<void> inDieEinstellungen(WidgetTester tester) async {
     await tester.tap(find.text('CREATE IDENTITY'));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+    await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
     await woerterNotiert(tester);
     await tester.pump(const Duration(milliseconds: 400));
@@ -247,6 +276,32 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byKey(const ValueKey('hilfe-verloren-antwort')), findsOneWidget,
         reason: 'die Antwort ist beim Neuzeichnen wieder zugeklappt');
+  });
+
+  testWidgets('AM PC BEGINNT DER EMPFANG MIT DEM SATZ FUER DEN PC', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      await starte(tester, fenster: true);
+      await inDieEinstellungen(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('hilfe-zeile')));
+      await indieHilfe(tester);
+      final frage = find.text(textFuer('en', 'hilfe.hintergrund.frage'));
+      await tester.ensureVisible(frage);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(frage);
+      await tester.pump(const Duration(milliseconds: 200));
+      final text = tester
+          .widget<Text>(find.byKey(const ValueKey('hilfe-hintergrund-antwort')))
+          .data!;
+      expect(text, startsWith('On the PC,'));
+      // Es fehlt nichts, nur die Reihenfolge ist anders.
+      expect(text.split('\n\n').toSet(),
+          textFuer('en', 'hilfe.hintergrund.antwort').split('\n\n').toSet());
+      expect(textFuer('de', 'hilfe.hintergrund.antwort').split('\n\n').last,
+          startsWith('Am PC'));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('ZURUECK AUS DER HILFE führt in die Einstellungen', (tester) async {

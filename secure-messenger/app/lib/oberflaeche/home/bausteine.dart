@@ -4,6 +4,30 @@
 // und was beim Sperren vergessen wird, regelt _raeumeOberflaecheAuf dort.
 part of '../home.dart';
 
+/// Legt das kleine Menue an die Stelle, an der geklickt wurde — und schiebt
+/// es so weit herein, dass es ganz im Fenster steht.
+class _AnDerMaus extends SingleChildLayoutDelegate {
+  const _AnDerMaus(this.stelle);
+
+  final Offset stelle;
+
+  /// So viel bleibt bis zum Fensterrand frei.
+  static const _luft = 8.0;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints c) =>
+      BoxConstraints.loose(c.biggest).deflate(const EdgeInsets.all(_luft));
+
+  @override
+  Offset getPositionForChild(Size platz, Size kind) => Offset(
+        math.max(_luft, math.min(stelle.dx, platz.width - kind.width - _luft)),
+        math.max(_luft, math.min(stelle.dy, platz.height - kind.height - _luft)),
+      );
+
+  @override
+  bool shouldRelayout(_AnDerMaus alt) => alt.stelle != stelle;
+}
+
 /// Fristen, die die Oberflaeche anbietet. null = aus.
 const Map<String, Duration?> _fristen = {
   "off": null,
@@ -42,12 +66,19 @@ extension _Bausteine on _HomeState {
     return "7d";
   }
 
-  /// Eine kurze Rueckmeldung am unteren Rand.
-  void _hinweis(String text) {
+  /// Eine kurze Rueckmeldung am unteren Rand. [dauer] laenger, wo es mehr zu
+  /// lesen oder mit [aktion] etwas zu tun gibt.
+  void _hinweis(String text,
+      {Duration dauer = const Duration(seconds: 2), SnackBarAction? aktion}) {
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 2)));
+      ..showSnackBar(SnackBar(
+          content: Text(text),
+          duration: dauer,
+          action: aktion,
+          // Sonst bliebe eine mit Knopf stehen, bis jemand sie wegwischt.
+          persist: false));
   }
 
   /// Eine kleine Rahmen-Marke in Monoschrift — derselbe Aufbau wie die
@@ -102,16 +133,54 @@ extension _Bausteine on _HomeState {
           alignment: Alignment.center,
           decoration: BoxDecoration(color: p.accent, borderRadius: BorderRadius.circular(99)),
           child: Text(zahl > 99 ? '99+' : '$zahl',
+              // In 18 Punkten Hoehe passt keine doppelte Schrift.
+              textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
               style: mono(size: 9.5, weight: FontWeight.w700, color: p.onAcc, height: 1)),
         );
 
   // ---- small UI atoms ----
-  Widget h2(String s, {double size = 26}) =>
-      Text(s.toUpperCase(), style: doto(size: size, weight: FontWeight.w700, color: p.ink, spacing: 0.4, height: 1.1));
+  //
+  // DIE UEBERSCHRIFTEN SIND FUER DIE VORLESEFUNKTION WELCHE (`header`): damit
+  // springt man von Abschnitt zu Abschnitt, statt durch acht Bildschirme
+  // Einstellungen zu wischen. Vorgelesen in gewoehnlicher Schreibweise, ein
+  // Wort in Grossbuchstaben buchstabiert manche Stimme.
+  /// Eine Ueberschrift. [neben]: wie viel Breite in derselben Zeile schon weg
+  /// ist, etwa fuer den Zurueck-Knopf.
+  ///
+  /// SO GROSS, DASS DAS LAENGSTE WORT IN EINE ZEILE PASST. Mit Schrift 2,0
+  /// stand auf einem kleinen Telefon "WIEDERHERST" und darunter "ELLEN"
+  /// (Nachttest r10, 22.12.2026).
+  Widget h2(String s, {double size = 26, double neben = 0}) {
+    TextStyle stil(double g) =>
+        doto(size: g, weight: FontWeight.w700, color: p.ink, spacing: 0.4, height: 1.1);
+    final platz = math.max(80.0, MediaQuery.sizeOf(context).width - 44 - neben);
+    var breit = 0.0;
+    for (final wort in s.toUpperCase().split(RegExp(r'[\s-]+'))) {
+      final m = TextPainter(
+          text: TextSpan(text: wort, style: stil(size)),
+          textDirection: TextDirection.ltr,
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1)
+        ..layout();
+      breit = math.max(breit, m.width);
+      m.dispose();
+    }
+    return Semantics(
+      container: true,
+      header: true,
+      child: Text(s.toUpperCase(),
+          semanticsLabel: s,
+          style: stil(breit > platz ? (size * platz / breit).floorToDouble() : size)),
+    );
+  }
 
   Widget label6(String s) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text(s.toUpperCase(), style: mono(size: 10, color: p.dim, spacing: 1.8)),
+        child: Semantics(
+          container: true,
+          header: true,
+          child: Text(s.toUpperCase(), semanticsLabel: s, style: mono(size: 10, color: p.dim, spacing: 1.8)),
+        ),
       );
 
   /// [onTap] darf null sein: dann ist der Knopf sichtbar, aber nicht bedienbar
@@ -146,6 +215,8 @@ extension _Bausteine on _HomeState {
                     : (rahmen ?? (accent ? p.accent : p.line))),
           ),
           child: Text(labelTxt.toUpperCase(),
+              // Bricht eine lange Beschriftung um, bleibt sie mittig.
+              textAlign: TextAlign.center,
               style: mono(size: fontSize, weight: weight, color: textColor ?? (accent ? p.ink : p.muted), spacing: fontSize * 0.12)),
         )),
       ),
@@ -201,7 +272,11 @@ extension _Bausteine on _HomeState {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                     color: ueber || fokus ? p.accHover : p.line)),
-            child: Text(glyph, style: TextStyle(color: ueber ? p.accHover : (color ?? p.muted), fontSize: fontSize, height: 1)),
+            // Der Kasten waechst nicht mit, also das Zeichen nur, soweit es
+            // hineinpasst: bei doppelter Schrift fehlte sonst das halbe '‹'.
+            child: Text(glyph,
+                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
+                style: TextStyle(color: ueber ? p.accHover : (color ?? p.muted), fontSize: fontSize, height: 1)),
           )),
         ),
       ));
@@ -253,14 +328,45 @@ extension _Bausteine on _HomeState {
   /// selbst einmal gesetzt und nirgends gezeigt.
   /// Der dauerhafte Hinweis der Browser-Fassung. Gleiche Farben wie die
   /// Meldung nach dem Loeschen (`wiped`) — ein Hinweis, kein Fehler.
-  Widget webHinweis(String text) => Container(
+  ///
+  /// Mit [knopf] steht der Weg gleich darunter, und der ganze Kasten nimmt den
+  /// Tipp: eine Warnung, die nur sagt, wo man suchen muss, hilft nicht.
+  Widget webHinweis(String text, {String? knopf, VoidCallback? beiKnopf}) {
+    if (knopf == null || beiKnopf == null) return _webKasten(text, null);
+    return Semantics(
+      button: true,
+      label: '$text $knopf',
+      excludeSemantics: true,
+      onTap: beiKnopf,
+      child: _Bedienbar(
+        imFenster: _imFenster,
+        onTap: beiKnopf,
+        bau: (ueber, fokus) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: beiKnopf,
+          child: _webKasten(text, knopf, hervor: ueber || fokus),
+        ),
+      ),
+    );
+  }
+
+  Widget _webKasten(String text, String? knopf, {bool hervor = false}) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
             color: p.tint,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: p.tintLine)),
-        child: Text(text, style: mono(size: 11.5, color: p.tintInk, height: 1.45)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(text, style: mono(size: 11.5, color: p.tintInk, height: 1.45)),
+          if (knopf != null) ...[
+            const SizedBox(height: 6),
+            Text('$knopf ›',
+                style: mono(size: 12, weight: FontWeight.w600, color: p.tintInk, height: 1.45)
+                    .copyWith(
+                        decoration: hervor ? TextDecoration.underline : TextDecoration.none)),
+          ],
+        ]),
       );
 
   /// Ein Balken. Duenn, ohne Rahmen, ohne Rundung an den Enden — er soll den
@@ -356,7 +462,12 @@ extension _Bausteine on _HomeState {
                           ? p.tint
                           : (ueber || fokus ? p.wash : Colors.transparent),
                       borderRadius: BorderRadius.circular(4)),
-                  child: Text(labels[i], style: mono(size: 11, weight: FontWeight.w500, color: cur == keys[i] ? p.tintInk : p.muted)),
+                  // NIE MITTEN IM WORT UMBRECHEN: bei grosser Schrift stand
+                  // hier "Staendi / g". Was nicht passt, wird so weit kleiner,
+                  // bis es in eine Zeile passt.
+                  child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(labels[i], maxLines: 1, style: mono(size: 11, weight: FontWeight.w500, color: cur == keys[i] ? p.tintInk : p.muted))),
                 ),
               ),
             )),
@@ -412,14 +523,100 @@ extension _Bausteine on _HomeState {
   // ══════════════════════════════════════════════════════════ In der Naehe
 
   // ---- OVERLAYS ----
-  Widget scrim(Widget child, {Alignment align = Alignment.bottomCenter, VoidCallback? onTapOutside}) {
+
+  /// AM HANDY MIT GESCHLOSSENER TASTATUR den Fokus vor einem Blatt abgeben.
+  /// Sonst gibt Flutter ihn beim Schliessen dem Feld zurueck, und die Tastatur
+  /// springt auf, obwohl man sie gerade zugemacht hatte.
+  void _tastaturBleibtZu() {
+    if (!_imFenster && View.of(context).viewInsets.bottom == 0) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
+  }
+
+  /// Oeffnet ein Menue: als Blatt von unten — oder, wenn mit der Maus geklickt
+  /// wurde ([stelle]), als kleines Menue genau dort.
+  ///
+  /// EIN INHALT FUER BEIDES. Bis 2.2.0 kam auch am Rechner das Telefonblatt,
+  /// quer ueber den unteren Fensterrand und weit weg vom Zeiger. Die Eintraege
+  /// sind dieselben; nur wo sie stehen, haengt am Zeiger.
+  void _zeigeMenue(WidgetBuilder inhalt, {Offset? stelle, double breite = 280}) {
+    _tastaturBleibtZu();
+    if (stelle != null && _imFenster) {
+      unawaited(showGeneralDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        // Kein Abdunkeln: ein Menue ist kein Dialog.
+        barrierColor: Colors.transparent,
+        transitionDuration: const Duration(milliseconds: 90),
+        pageBuilder: (ctx, _, _) => CustomSingleChildLayout(
+          delegate: _AnDerMaus(stelle),
+          child: Material(
+            key: const ValueKey('maus-menue'),
+            color: p.surf,
+            elevation: 6,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: BorderSide(color: p.line)),
+            child: SizedBox(width: breite, child: inhalt(ctx)),
+          ),
+        ),
+      ));
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: p.surf,
+      // HOEHER ALS DIE VORGABE, WENN NOETIG. Ohne das darf ein Blatt nur
+      // 9/16 des Bildschirms hoch sein, und das Nachrichtenmenue lief im
+      // Querformat unten ueber (Widget-Test, 600 px Hoehe: 18 px zu viel).
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+      builder: inhalt,
+    );
+  }
+
+  /// Verdunkelt alles dahinter und zeigt [child] darauf.
+  ///
+  /// HOECHSTENS SO BREIT WIE EINE FENSTERSPALTE. Am Rechner gingen die Blaetter
+  /// sonst ueber das ganze Fenster: 1900 Pixel lange Zeilen und ein Knopf von
+  /// Rand zu Rand. Am hochkant gehaltenen Telefon aendert sich nichts.
+  ///
+  /// WAS VERDECKT IST, WIRD NICHT MEHR VORGELESEN. Diese Blaetter sind keine
+  /// eigene Seite im Navigator, sondern liegen nur obenauf. Bis 22.12.2026
+  /// ging TalkBack deshalb erst durch den ganzen verdeckten Chat, und bei
+  /// "Alles löschen?" hoerte man die Warnung gar nicht (Nachttest t12, Fund 1).
+  /// `BlockSemantics` nimmt alles davor Gezeichnete heraus, und der Bereich
+  /// (`scopesRoute`) sagt [titel] an und holt die Vorlesefunktion hinein, wie
+  /// bei einem Dialog von Flutter.
+  ///
+  /// Das Danebentippen steht nicht im Vorlesebaum: es waere ein namenloser
+  /// Halt ueber den ganzen Bildschirm. Jedes Blatt hat unten seinen Knopf, und
+  /// die Zurueck-Geste schliesst es auch.
+  Widget scrim(Widget child, {required String titel, Alignment align = Alignment.bottomCenter, VoidCallback? onTapOutside}) {
     return Positioned.fill(
-      child: GestureDetector(
-        onTap: onTapOutside,
-        child: Container(
-          color: p.scrim,
-          alignment: align,
-          child: GestureDetector(onTap: () {}, child: child),
+      child: BlockSemantics(
+        child: Semantics(
+          scopesRoute: true,
+          namesRoute: true,
+          explicitChildNodes: true,
+          label: titel,
+          child: GestureDetector(
+            excludeFromSemantics: true,
+            onTap: onTapOutside,
+            child: Container(
+              color: p.scrim,
+              alignment: align,
+              child: GestureDetector(
+                  excludeFromSemantics: true,
+                  onTap: () {},
+                  child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: _fensterspalte),
+                      child: child)),
+            ),
+          ),
         ),
       ),
     );
@@ -458,7 +655,7 @@ extension _Bausteine on _HomeState {
   /// TextEditingController was used after being disposed" (Widget-Test
   /// 25.09.2026). Die Ausblendung eines Dialogs dauert 150 ms; eine halbe
   /// Sekunde laesst reichlich Luft.
-  void _entsorgeNachDemSchliessen(List<TextEditingController> felder) {
+  void _entsorgeNachDemSchliessen(List<ChangeNotifier> felder) {
     Future<void>.delayed(const Duration(milliseconds: 500), () {
       for (final f in felder) {
         f.dispose();
@@ -468,37 +665,72 @@ extension _Bausteine on _HomeState {
 
   Widget kvRow(String k, String v, {bool mono2 = false}) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        // Name und Wert sind EIN Halt.
+        child: Semantics(container: true, child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Flexible(child: Text(k, style: mono(size: 12, color: p.muted))),
           const SizedBox(width: 16),
-          Text(v, style: mono2 ? doto(size: 12, weight: FontWeight.w600, color: p.ink, spacing: 0.8) : TextStyle(fontSize: 12, color: p.ink)),
-        ]),
+          // Bricht um, statt bei grosser Schrift rechts hinauszulaufen.
+          Flexible(child: Text(v, textAlign: TextAlign.end, style: mono2 ? doto(size: 12, weight: FontWeight.w600, color: p.ink, spacing: 0.8) : TextStyle(fontSize: 12, color: p.ink))),
+        ])),
       );
 
-  /// Ein Textfeld im Stil der App, fuer Geheimnisse.
+  /// Ein Textfeld im Stil der App, fuer Geheimnisse — mit Auge zum Anzeigen
+  /// (oberflaeche/geheim_feld.dart).
   Widget _geheimFeld(TextEditingController ctl, String hinweis,
-      {bool aktiv = true, bool nurZahlen = false, bool autofokus = false}) {
+      {Key? feldKey,
+      bool aktiv = true,
+      bool nurZahlen = false,
+      FocusNode? fokus,
+      TextInputAction? weiter,
+      VoidCallback? beiFertig,
+      VoidCallback? beiAenderung}) {
     return Container(
       decoration: BoxDecoration(
           color: p.surf2,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: p.line)),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: TextField(
-        controller: ctl,
-        enabled: aktiv,
-        obscureText: true,
-        autofocus: autofokus,
-        keyboardType: nurZahlen ? TextInputType.number : null,
-        style: mono(size: 14, color: p.ink, spacing: 2),
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          hintText: hinweis,
-          hintStyle: mono(size: 13, color: p.dim),
-        ),
-      ),
+      padding: const EdgeInsets.only(left: 12),
+      child: _nacktesGeheimFeld(ctl, hinweis,
+          feldKey: feldKey,
+          aktiv: aktiv,
+          nurZahlen: nurZahlen,
+          rahmenlos: true,
+          fokus: fokus,
+          weiter: weiter,
+          beiFertig: beiFertig,
+          beiAenderung: beiAenderung),
     );
   }
+
+  /// Dasselbe ohne den Kasten darum — fuer Dialoge.
+  Widget _nacktesGeheimFeld(TextEditingController ctl, String hinweis,
+          {Key? feldKey,
+          bool aktiv = true,
+          bool nurZahlen = false,
+          bool autofokus = false,
+          bool rahmenlos = false,
+          FocusNode? fokus,
+          TextInputAction? weiter,
+          VoidCallback? beiFertig,
+          VoidCallback? beiAenderung}) =>
+      GeheimFeld(
+        feldKey: feldKey,
+        controller: ctl,
+        hinweis: hinweis,
+        schrift: mono(size: 14, color: p.ink, spacing: 1),
+        hinweisSchrift: mono(size: 13, color: p.dim),
+        augeFarbe: p.muted,
+        zeigenText: t('n_sperre.zeigen'),
+        verbergenText: t('n_sperre.verbergen'),
+        aktiv: aktiv,
+        nurZahlen: nurZahlen,
+        autofokus: autofokus,
+        rahmenlos: rahmenlos,
+        fokus: fokus,
+        weiter: weiter,
+        beiFertig: beiFertig,
+        beiAenderung: beiAenderung,
+      );
 
   /// Die Bausteine fuer die Oberflaeche der Geraeteabmeldung
   /// (geraete_seite.dart).

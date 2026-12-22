@@ -191,7 +191,11 @@ extension _Nahbereich on _HomeState {
         backgroundColor: p.surf,
         title: Text(t('removeContact'),
             style: mono(size: 15, weight: FontWeight.w500, color: p.ink)),
-        content: Text(t('removeAsk'),
+        content: Text(
+            [
+              t('removeAsk'),
+              if (st.eigeneGeraete.length > 1) t('n_geraete.entfernenNurHier'),
+            ].join(' '),
             style: mono(size: 12.5, color: p.muted, height: 1.5)),
         actions: [
           TextButton(
@@ -304,6 +308,9 @@ extension _Nahbereich on _HomeState {
         const SizedBox(height: 16),
 
         for (final sch in st.testSchritte)
+          // DEN FUNK GIBT ES NUR UNTER ANDROID. Am Rechner stand hier sonst
+          // eine Zeile ueber einen Schalter, den niemand finden kann.
+          if (_nurAufAndroid || kIsWeb || sch.schluessel != 'pruefFunk')
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
@@ -316,6 +323,11 @@ extension _Nahbereich on _HomeState {
                 SizedBox(
                   width: 28,
                   child: Text(zeichen(sch.befund),
+                      // "Mittelpunkt" und "Strich" sagen niemandem etwas.
+                      semanticsLabel: switch (sch.befund) {
+                        Befund.hinweis || Befund.uebersprungen => '',
+                        _ => null,
+                      },
                       style: mono(
                           size: 11,
                           weight: FontWeight.w600,
@@ -330,14 +342,8 @@ extension _Nahbereich on _HomeState {
                       style: mono(size: 10.5, color: p.dim)),
               ]),
               // DER GRUND STEHT DABEI, nicht in einem Protokoll, das niemand
-              // findet. Unuebersetzt: er soll weitergegeben werden koennen,
-              // und eine uebersetzte Fehlermeldung ist beim Suchen wertlos.
-              if (sch.detail != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 28, top: 6),
-                  child: SelectableText(sch.detail!,
-                      style: mono(size: 11, color: p.muted, height: 1.5)),
-                ),
+              // findet — und was man dagegen tun kann (home/leitung.dart).
+              ..._pruefWorte(sch),
               if (sch.befund == Befund.hinweis &&
                   sch.schluessel == 'pruefNahbereich')
                 Padding(
@@ -372,6 +378,11 @@ extension _Nahbereich on _HomeState {
           fontSize: 11,
           padding: const EdgeInsets.symmetric(vertical: 12),
         )),
+
+        if (st.testSchritte.isNotEmpty && !st.testLaeuft) ...[
+          const SizedBox(height: 10),
+          _pruefKopieren(),
+        ],
 
         // WAS ZULETZT SCHIEFGING, auch wenn der Test gerade gruen ist. Ein
         // Fehler, der nur manchmal auftritt, waere sonst nicht zu fassen: bis

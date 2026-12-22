@@ -71,14 +71,17 @@ extension _Fotos on _HomeState {
   /// "Foto aufnehmen": nur in der Android-App ([kameraFotoMoeglich]).
   Future<void> fotoAufnehmen(String cid) async {
     // RESTE EINES FRUEHEREN LAUFS WEG, bevor ein neues Foto entsteht — aber
-    // nur, solange nichts hinausgeht: eine Aufnahme, die gerade gesendet
-    // wird, saehe genauso aus.
-    if (st.schwebendeKennung == null) await raeumeKameraResteAuf();
+    // nur, solange nichts hinausgeht und nichts auf ein "Nochmal senden"
+    // wartet: so eine Aufnahme saehe genauso aus.
+    if (st.schwebendeKennung == null && st.offeneVersande.isEmpty) {
+      await raeumeKameraResteAuf();
+    }
     if (!mounted) return;
     final pfad = await Navigator.of(context).push<String>(MaterialPageRoute(
       builder: (_) => KameraFotoScreen(
         hinweis: t('fotos.kameraHinweis'),
         keineKamera: t('fotos.keineKamera'),
+        streikt: t('n_rest.kameraStreikt'),
         abbrechen: t('cancel'),
         ausloesen: t('fotos.kamera'),
         wechseln: t('fotos.kameraWechseln'),
@@ -112,11 +115,14 @@ extension _Fotos on _HomeState {
 
   /// Vorschau, dann senden — fuer beide Wege gleich.
   ///
-  /// Am Ende wird JEDES Foto wieder losgelassen: die gesendeten, die in der
-  /// Vorschau weggelassenen und die, zu denen es nach einem Abbruch gar nicht
-  /// mehr kam. Sonst blieben Dateikennungen offen oder Aufnahmen liegen.
+  /// JEDES Foto wird wieder losgelassen: was in der Vorschau weggelassen
+  /// wurde, gleich hier; was hinausgehen soll, mit dem Versand
+  /// ([OffenerVersand.gibFrei]) — nach einem Abbruch also erst, wenn der
+  /// Nutzer den Rest gesendet oder verworfen hat. Sonst blieben Dateikennungen
+  /// offen oder Aufnahmen liegen.
   Future<void> _fotosSenden(String cid, List<_FotoWahl> fotos,
       {List<String> hinweise = const []}) async {
+    var unterwegs = const <_FotoWahl>[];
     try {
       // Die Seite ist weg (etwa gesperrt, waehrend der Waehler offen war):
       // dann gibt es keine Vorschau, und losgelassen wird trotzdem.
@@ -129,20 +135,30 @@ extension _Fotos on _HomeState {
       if (wahl == null || !mounted) return;
       final gehen = [
         for (final f in wahl.fotos)
-          if (AppState.passtInsLager(f.groesse))
-            (datei: f.datei, name: f.name, groesse: f.groesse),
+          if (AppState.passtInsLager(f.groesse)) f,
       ];
       if (gehen.isEmpty) return;
-      _selbstGeschrieben = true;
       // Doch gesperrt (zu lange im Waehler): nach dem Entsperren senden,
       // statt an der geschlossenen Datenbank zu scheitern.
       if (!await st.wartBisOffen()) return;
-      final r = await st.bilderSenden(cid, gehen, unterschrift: wahl.unterschrift);
-      // NICHT VERLIEREN: ging die Unterschrift nicht hinaus (Abbruch, Fehler),
-      // kommt sie in die Schreibzeile derselben Unterhaltung — sofern dort
-      // nicht schon etwas steht.
+      unterwegs = gehen;
+      _zeigeVersand();
+      final r = await st.versende(OffenerVersand(
+        cid,
+        [for (final f in gehen) (datei: f.datei, name: f.name, groesse: f.groesse)],
+        unterschrift: wahl.unterschrift,
+        freigabe: () async {
+          for (final f in gehen) {
+            await f.loslassen();
+          }
+        },
+      ));
+      // NICHT VERLIEREN: ging die Unterschrift nicht hinaus und wartet auch
+      // kein Foto mehr, an dem sie haengt, kommt sie in die Schreibzeile
+      // derselben Unterhaltung — sofern dort nicht schon etwas steht.
       final text = wahl.unterschrift.trim();
-      if (!r.unterschriftGesendet &&
+      if (!r.offen &&
+          !r.unterschriftGesendet &&
           text.isNotEmpty &&
           mounted &&
           chat == cid &&
@@ -151,7 +167,7 @@ extension _Fotos on _HomeState {
       }
     } finally {
       for (final f in fotos) {
-        await f.loslassen();
+        if (!unterwegs.contains(f)) await f.loslassen();
       }
     }
   }
@@ -176,7 +192,25 @@ extension _Fotos on _HomeState {
           final zuGross = auswahl.length - passend.length;
           final zusammen = passend.fold<int>(0, (s, f) => s + f.groesse);
           final eins = passend.length <= 1;
-          return AlertDialog(
+          void senden() {
+            if (passend.isEmpty) return;
+            Navigator.pop(
+                ctx, (unterschrift: unterschrift.text, fotos: List.of(auswahl)));
+          }
+
+          // STEHT SCHON EIN TEXT DA, FRAGT EIN KLICK DANEBEN ERST NACH, wie bei
+          // Umfrage und Liste (eingabe_dialog.dart). Vorher waren Foto und
+          // Text ohne ein Wort weg.
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (weg, _) async {
+              if (weg) return;
+              if (unterschrift.text.trim().isNotEmpty && !await _sollVerwerfen(ctx, null)) {
+                return;
+              }
+              if (ctx.mounted) _schliesse(ctx);
+            },
+            child: AlertDialog(
             key: const ValueKey('foto-vorschau'),
             backgroundColor: p.surf,
             title: Text(
@@ -221,9 +255,25 @@ extension _Fotos on _HomeState {
                     Text(t('fotos.ohneOrt'),
                         style: mono(size: 10.5, color: p.dim, height: 1.45)),
                     const SizedBox(height: 10),
-                    TextField(
+                    // Am Rechner wie die Schreibzeile: Eingabe sendet,
+                    // Umschalt+Eingabe macht eine neue Zeile.
+                    CallbackShortcuts(
+                      bindings: {
+                        const SingleActivator(LogicalKeyboardKey.enter, shift: true):
+                            () => _neueZeile(unterschrift),
+                        const SingleActivator(LogicalKeyboardKey.numpadEnter, shift: true):
+                            () => _neueZeile(unterschrift),
+                      },
+                      child: TextField(
                       key: const ValueKey('foto-unterschrift'),
                       controller: unterschrift,
+                      autofocus: _amRechner,
+                      keyboardType: _amRechner ? TextInputType.text : TextInputType.multiline,
+                      textInputAction: _amRechner
+                          ? eingabeAktion(TextInputAction.send)
+                          : TextInputAction.newline,
+                      onEditingComplete: _amRechner ? () {} : null,
+                      onSubmitted: _amRechner ? (_) => senden() : null,
                       minLines: 1,
                       maxLines: 4,
                       // Passt sicher in eine Nachricht (kMaxTextBytes, 4 KB),
@@ -244,7 +294,7 @@ extension _Fotos on _HomeState {
                         helperMaxLines: 2,
                         helperStyle: mono(size: 10, color: p.dim),
                       ),
-                    ),
+                    )),
                   ],
                 ),
               ),
@@ -256,14 +306,11 @@ extension _Fotos on _HomeState {
                   child: Text(t('cancel'))),
               TextButton(
                 key: const ValueKey('foto-senden'),
-                onPressed: passend.isEmpty
-                    ? null
-                    : () => Navigator.pop(
-                        ctx, (unterschrift: unterschrift.text, fotos: List.of(auswahl))),
+                onPressed: passend.isEmpty ? null : senden,
                 child: Text(t('send')),
               ),
             ],
-          );
+          ));
         },
       ),
     );

@@ -215,6 +215,76 @@ void main() {
     expect(drueben.timestamp.difference(um.toUtc()).inSeconds.abs(), lessThan(2));
   });
 
+  test('DER KERN SAGT, WANN DIE NAECHSTE HINAUS SOLL — auch ueberfaellig', () async {
+    // Danach stellt Android seinen Wecker. Ohne die ueberfaellige verlore er
+    // sie, sobald beim ersten Klingeln kein Netz da war.
+    final (:alice, :bob, erste: _) = await paar();
+    final wechsel = <DateTime?>[];
+    final abo = alice.core.geplantGeaendert
+        .listen((_) => wechsel.add(alice.core.geplantOffen));
+    addTearDown(abo.cancel);
+    expect(alice.core.geplantOffen, isNull);
+    await alice.core.disconnect();
+    final um = DateTime.now().add(const Duration(seconds: 2));
+    final m = await alice.core.sendMessage(bob.core.myId, 'ohne Netz', um: um);
+    expect(alice.core.geplantOffen!.difference(um).inSeconds.abs(), lessThan(1));
+    await Future<void>.delayed(const Duration(seconds: 3));
+    expect(alice.core.geplantOffen, isNotNull, reason: 'sie liegt noch hier');
+    await alice.core.connect();
+    expect(await Nutzer.warteBis(() => bob.eingang.any((x) => x.id == m.id)), isTrue);
+    expect(await Nutzer.warteBis(() => alice.core.geplantOffen == null), isTrue);
+    expect(wechsel, [isNotNull, isNull]);
+  });
+
+  test('WAS WEG IST, WECKT NICHT MEHR — geloescht, zurueckgezogen, Kontakt weg',
+      () async {
+    // Sonst stuende zur geplanten Zeit "BitDM einmal oeffnen, damit eine
+    // Nachricht hinausgeht" da, fuer eine, die es nicht mehr gibt.
+    final (:alice, :bob, erste: _) = await paar();
+    final kern = alice.core;
+    final wechsel = <DateTime?>[];
+    final abo = kern.geplantGeaendert.listen((_) => wechsel.add(kern.geplantOffen));
+    addTearDown(abo.cancel);
+    Future<String> plane(Duration in_) async {
+      final m = await kern.sendMessage(bob.core.myId, 'spaeter',
+          um: DateTime.now().add(in_));
+      expect(kern.geplantOffen, isNotNull);
+      return m.id;
+    }
+
+    // Zwei geplant, die fruehere geloescht: ab jetzt zaehlt die andere.
+    final frueh = await plane(const Duration(hours: 1));
+    final spaet = await plane(const Duration(hours: 5));
+    await kern.loescheFuerMich(bob.core.myId, frueh);
+    expect(kern.geplantOffen!.difference(DateTime.now()).inHours, greaterThan(3));
+    await kern.loescheFuerMich(bob.core.myId, spaet);
+    expect(kern.geplantOffen, isNull, reason: 'geloescht');
+
+    // Ueberfaellig, weil kein Netz da war, und dann zurueckgezogen.
+    await kern.disconnect();
+    final m = await plane(const Duration(milliseconds: 300));
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    expect(kern.geplantOffen, isNotNull, reason: 'sie liegt noch hier');
+    await kern.widerrufe(bob.core.myId, m);
+    expect(kern.geplantOffen, isNull, reason: 'zurueckgezogen');
+
+    await plane(const Duration(hours: 1));
+    await kern.removeContact(bob.core.myId);
+    expect(kern.geplantOffen, isNull, reason: 'Kontakt entfernt');
+    // Und AppState erfaehrt es, ohne zu fragen: danach stellt Android ab.
+    await Future<void>.delayed(Duration.zero);
+    expect(wechsel.last, isNull);
+  });
+
+  test('BLOCKIERT: auch dann weckt nichts Geplantes mehr', () async {
+    final (:alice, :bob, erste: _) = await paar();
+    await alice.core.sendMessage(bob.core.myId, 'spaeter',
+        um: DateTime.now().add(const Duration(hours: 1)));
+    expect(alice.core.geplantOffen, isNotNull);
+    await alice.core.blockiere(bob.core.myId);
+    expect(alice.core.geplantOffen, isNull);
+  });
+
   test('UND SIE UEBERSTEHT EINEN NEUSTART DAZWISCHEN', () async {
     final (:alice, :bob, erste: _) = await paar();
     final m = await alice.core.sendMessage(bob.core.myId, 'trotzdem',

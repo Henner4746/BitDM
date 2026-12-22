@@ -107,6 +107,62 @@ void waehlen(DateiKanal* kanal, FlMethodCall* aufruf) {
   gtk_native_dialog_show(GTK_NATIVE_DIALOG(dialog));
 }
 
+void speicherort_fertig(GtkNativeDialog* dialog, gint antwort, gpointer daten) {
+  Wartend* wartend = static_cast<Wartend*>(daten);
+  wartend->kanal->waehlt = FALSE;
+
+  g_autofree gchar* pfad =
+      antwort == GTK_RESPONSE_ACCEPT
+          ? gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog))
+          : nullptr;
+  if (pfad != nullptr && !g_utf8_validate(pfad, -1, nullptr)) {
+    // dart:io koennte dorthin nicht schreiben (siehe [waehlen_fertig]).
+    fl_method_call_respond_error(wartend->aufruf, "keineAuswahl",
+                                 "Dieser Ordner hat keinen lesbaren Namen",
+                                 nullptr, nullptr);
+  } else {
+    // null heisst abgebrochen.
+    g_autoptr(FlValue) ergebnis =
+        pfad == nullptr ? fl_value_new_null() : fl_value_new_string(pfad);
+    fl_method_call_respond_success(wartend->aufruf, ergebnis, nullptr);
+  }
+  g_object_unref(wartend->aufruf);
+  g_free(wartend);
+  g_object_unref(dialog);
+}
+
+// Der Dialog "Speichern unter" (seit 22.12.2026). Antwortet mit dem Pfad;
+// geschrieben wird erst in dateien.dart. Ob eine vorhandene Datei weg darf,
+// fragt GTK.
+void frage_speicherort(DateiKanal* kanal, FlMethodCall* aufruf,
+                       const gchar* name) {
+  if (kanal->waehlt) {
+    fl_method_call_respond_error(aufruf, "laeuft",
+                                 "Es ist schon eine Auswahl offen", nullptr,
+                                 nullptr);
+    return;
+  }
+  GtkFileChooserNative* dialog = gtk_file_chooser_native_new(
+      nullptr, kanal->fenster, GTK_FILE_CHOOSER_ACTION_SAVE, nullptr, nullptr);
+  gtk_file_chooser_set_local_only(GTK_FILE_CHOOSER(dialog), TRUE);
+  gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dialog), TRUE);
+  const gchar* ordner = g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);
+  if (ordner != nullptr) {
+    gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(dialog), ordner);
+  }
+  if (name != nullptr) {
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dialog), name);
+  }
+  gtk_native_dialog_set_modal(GTK_NATIVE_DIALOG(dialog), TRUE);
+
+  Wartend* wartend = g_new0(Wartend, 1);
+  wartend->kanal = kanal;
+  wartend->aufruf = FL_METHOD_CALL(g_object_ref(aufruf));
+  kanal->waehlt = TRUE;
+  g_signal_connect(dialog, "response", G_CALLBACK(speicherort_fertig), wartend);
+  gtk_native_dialog_show(GTK_NATIVE_DIALOG(dialog));
+}
+
 // Reicht eine empfangene Datei an das Programm weiter, das der Desktop dafuer
 // vorsieht. false heisst wie unter Android: nichts konnte sie oeffnen.
 //
@@ -137,6 +193,8 @@ void bearbeite(FlMethodChannel* channel, FlMethodCall* aufruf, gpointer daten) {
   FlValue* argumente = fl_method_call_get_args(aufruf);
   if (strcmp(methode, "waehlen") == 0) {
     waehlen(kanal, aufruf);
+  } else if (strcmp(methode, "speicherort") == 0) {
+    frage_speicherort(kanal, aufruf, text_feld(argumente, "name"));
   } else if (strcmp(methode, "gibFrei") == 0) {
     // Nichts festgehalten, nichts freizugeben.
     fl_method_call_respond_success(aufruf, nullptr, nullptr);

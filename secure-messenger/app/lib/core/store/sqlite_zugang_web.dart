@@ -13,6 +13,8 @@
 // `export 'common.dart';` weiter, CommonSqlite3 kommt also schon mit.
 import 'package:sqlite3/wasm.dart';
 
+import 'festigkeit_web.dart';
+
 /// Wird nur von [sqliteVorbereiten] gesetzt. `null` heisst: noch nicht geladen.
 WasmSqlite3? _laufzeit;
 
@@ -22,6 +24,19 @@ IndexedDbFileSystem? _dateisystem;
 
 /// Unter diesem Namen haengt das IndexedDB-Dateisystem an SQLite.
 const String _vfsName = 'bitdm-idb';
+
+/// So heisst die Datenbank in IndexedDB.
+const String _idbName = 'bitdm';
+
+Festigkeit? _festigkeit;
+
+/// Wartet, bis alles bisher Geschriebene in IndexedDB steht, und sagt, ob es
+/// das tut. Davon haengt ab, wann eine Nachricht dem Relay bestaetigt wird
+/// und wann eine eigene hinausgeht (net/relay_client.dart, `erstFest`).
+///
+/// Ohne Dateisystem ist auch nichts offen, was fehlen koennte.
+Future<bool> Function()? get bisAllesFest =>
+    () => _festigkeit?.bisJetzt() ?? Future<bool>.value(true);
 
 /// UND UNTER DIESEM WIRD GEOEFFNET — nicht unter [_vfsName].
 ///
@@ -53,15 +68,60 @@ CommonSqlite3 get sqliteLaufzeit {
 /// Oeffnet die Datei ueber die verschluesselnde Schicht. Siehe
 /// [_vfsMitVerschluesselung] — ohne diesen Namen gaebe es keine
 /// Verschluesselung.
-CommonDatabase oeffneDatei(String pfad) =>
-    sqliteLaufzeit.open(pfad, vfs: _vfsMitVerschluesselung);
+///
+/// [nurLesen] wie in sqlite_zugang_native.dart.
+CommonDatabase oeffneDatei(String pfad, {bool nurLesen = false}) =>
+    sqliteLaufzeit.open(pfad,
+        vfs: _vfsMitVerschluesselung,
+        mode: nurLesen ? OpenMode.readOnly : OpenMode.readWriteCreate);
 
 /// Laedt das WASM-Modul und haengt das virtuelle Dateisystem daran.
 ///
-/// Mehrfachaufruf ist erlaubt und tut ab dem zweiten Mal nichts. Nicht gegen
-/// zwei GLEICHZEITIGE Aufrufe abgesichert: der einzige Aufrufer ist
-/// `RealMessengerCore._oeffne`, und der laeuft je Identitaet einmal.
-Future<void> sqliteVorbereiten() async {
+/// Mehrfachaufruf ist erlaubt, auch gleichzeitig: der Start holt das Modul im
+/// Hintergrund schon ab ([sqliteVorladen]), und wer waehrenddessen "Identitaet
+/// erstellen" drueckt, wartet auf denselben Lauf. Nach einem Fehlschlag faengt
+/// der naechste Aufruf von vorn an.
+Future<void> sqliteVorbereiten() =>
+    _vorbereitung ??= _bereiteVor().onError<Object>((fehler, spur) {
+      _vorbereitung = null;
+      Error.throwWithStackTrace(fehler, spur);
+    });
+
+Future<void>? _vorbereitung;
+
+/// Holt das WASM-Modul, bevor es jemand braucht (0,8 MB). Bis 22.12.2026 kam es
+/// erst beim Druck auf "Identitaet erstellen": bei 3G elf Sekunden Warten, ohne
+/// Netz eine Fehlermeldung. Scheitert still, dann holt es eben jener Druck.
+Future<void> sqliteVorladen() async {
+  try {
+    await sqliteVorbereiten();
+  } catch (_) {
+    // Siehe oben.
+  }
+}
+
+/// Das Dateisystem in IndexedDB, einmal geoeffnet. GETRENNT VOM MODUL: um
+/// nachzusehen, ob eine alte Datenbank daliegt, braucht es SQLite nicht.
+Future<IndexedDbFileSystem> _oeffneDateisystem() =>
+    _oeffnung ??= IndexedDbFileSystem.open(dbName: _idbName, vfsName: _vfsName)
+        .then((fs) {
+      _festigkeit = Festigkeit(fs, datenbank: _idbName);
+      return _dateisystem = fs;
+    })
+        .onError<Object>((fehler, spur) {
+      _oeffnung = null;
+      Error.throwWithStackTrace(fehler, spur);
+    });
+
+Future<IndexedDbFileSystem>? _oeffnung;
+
+/// Ob unter [pfad] eine Datenbank liegt — ohne sie zu oeffnen.
+Future<bool> datenbankVorhanden(String pfad) async {
+  final fs = await _oeffneDateisystem();
+  return fs.xAccess(fs.xFullPathName(pfad), 0) != 0;
+}
+
+Future<void> _bereiteVor() async {
   if (_laufzeit != null) return;
 
   // sqlite3mc.wasm, nicht sqlite3.wasm: nur die MultipleCiphers-Fassung kennt
@@ -105,12 +165,14 @@ Future<void> sqliteVorbereiten() async {
   // haelt. Was das kostet, steht bei synchronous = FULL in
   // encrypted_database.dart: im schlimmsten Fall ein verbrauchter Prekey ohne
   // die zugehoerige neue Sitzung, also ein toter Gespraechsfaden mit diesem
-  // einen Gegenueber. Auf dem Telefon ist das ausgeschlossen, im Browser nicht.
-  final dateisystem =
-      await IndexedDbFileSystem.open(dbName: 'bitdm', vfsName: _vfsName);
+  // einen Gegenueber.
+  //
+  // SEIT 22.12.2026 WIRD DARAUF GEWARTET, WO ES ZAEHLT: bevor der Relay seine
+  // Kopie loeschen darf und bevor etwas Eigenes hinausgeht ([bisAllesFest]).
+  // Wer dazwischen neu laedt, bekommt die Nachricht noch einmal.
+  final dateisystem = await _oeffneDateisystem();
   modul.registerVirtualFileSystem(dateisystem, makeDefault: true);
 
-  _dateisystem = dateisystem;
   _laufzeit = modul;
 }
 
@@ -125,8 +187,7 @@ Future<void> sqliteVorbereiten() async {
 /// Loeschen der Identitaet darf nicht davon abhaengen, ob in dieser Sitzung
 /// schon eine Datenbank offen war.
 Future<void> loescheDatenbank(String pfad) async {
-  await sqliteVorbereiten();
-  final fs = _dateisystem!;
+  final fs = await _oeffneDateisystem();
   for (final endung in const ['', '-journal']) {
     // UEBER xFullPathName. SQLite oeffnet 'bitdm.db' als '/bitdm.db' — es
     // fragt die VFS vorher nach dem vollen Namen —, und das Dateisystem
@@ -141,8 +202,27 @@ Future<void> loescheDatenbank(String pfad) async {
       // Weiter loeschen — dieselbe Haltung wie auf der Platte.
     }
   }
+  _festigkeit?.vergiss();
   await fs.flush();
 }
+
+/// Wartet, bis alles bisher Geschriebene wirklich in IndexedDB steht, und macht
+/// das Dateisystem zu. Danach geht hier nichts mehr, die Seite muss neu laden.
+///
+/// Das Dateisystem schreibt sonst nebenher weg (siehe HALTBARKEIT oben). Bevor
+/// ein Tab an den naechsten abgibt, muss es durch sein: der liest die Datei
+/// sofort (core/browser/tab_waechter.dart).
+///
+/// close() UND NICHT flush(). Laeuft gerade schon ein Schreibvorgang, kehrt
+/// flush() SOFORT zurueck und wartet auf gar nichts (package:sqlite3 3.5.0,
+/// vfs/indexed_db.dart, _startWorkingIfNeeded) — und beim Empfangen laeuft
+/// fast immer einer. Gemessen am 22.12.2026 mit fuenf Uebergaben waehrend
+/// eintreffender Nachrichten und kuenstlich gebremster IndexedDB: 26 von 45
+/// fehlten danach auch nach dem Neuladen, einige davon mit zwei Haken beim
+/// Absender, und spaetere Nachrichten kamen gar nicht mehr an. close() stellt
+/// sich hinten an und kommt erst zurueck, wenn die ganze Schlange durch ist;
+/// damit fehlte im selben Versuch keine.
+Future<void> datenbankFestschreiben() async => _dateisystem?.close();
 
 /// IM BROWSER UEBERLEBT DIE IDENTITAET OHNE APP-PASSWORT KEINEN NEUSTART —
 /// die Datenbank schon.

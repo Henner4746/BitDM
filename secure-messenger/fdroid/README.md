@@ -144,8 +144,10 @@ Sprachnachrichten · `CAMERA` nur für den QR-Scan · `BLUETOOTH_SCAN` mit
 `neverForLocation`, `BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT` für den
 Nahbereich (ab Android 12) · `NFC` für Sicherheitsschlüssel · `USE_BIOMETRIC`,
 `USE_FINGERPRINT` für die App-Sperre · `POST_NOTIFICATIONS`, `VIBRATE` für
-Benachrichtigungen · `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` für
-den Hintergrundempfang (ab Werk aus) · `WAKE_LOCK` von UnifiedPush. Kein
+Benachrichtigungen · `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`,
+`RECEIVE_BOOT_COMPLETED` für den Hintergrundempfang (ab Werk alle 15 Minuten,
+abschaltbar; warum `specialUse`, steht in `docs/PLAY.md`) · `WAKE_LOCK` für
+UnifiedPush und das kurze Nachsehen. Kein
 Standort, kein Speicherzugriff — die Speicherrechte, die das camera-Plugin
 mitbringt, entfernt das Manifest.
 

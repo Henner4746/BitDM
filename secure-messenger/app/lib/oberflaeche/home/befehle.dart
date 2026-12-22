@@ -7,19 +7,32 @@ part of '../home.dart';
 const _befehle = ['timer', 'verify', 'poll', 'theme', 'shrug', 'wipe'];
 
 extension _Befehle on _HomeState {
-  /// Vorschlaege fuer "@" in einer Gruppe: die Mitglieder ausser mir.
-  List<String> _passendeErwaehnungen() {
+  /// Vorschlaege fuer "@" in einer Gruppe: die Mitglieder ausser mir, gesucht
+  /// ueber die Kurz-ID ODER den Namen, den man ihnen hier gegeben hat.
+  ///
+  /// GESCHRIEBEN WIRD IMMER DIE KURZ-ID ([erwaehnung]). Der Name liegt nur auf
+  /// diesem Geraet und verlaesst es nie (core/spitzname.dart); die Gegenseite
+  /// erkennt sich ohnehin nur an ihrer ID (AppState.erwaehntMich).
+  List<({String erwaehnung, String? name})> _passendeErwaehnungen() {
     final g = st.gruppeZu(chat ?? '');
     final text = draftCtl.text;
     final at = text.lastIndexOf('@');
     if (g == null || at < 0) return const [];
     final teil = text.substring(at + 1).toUpperCase();
-    if (teil.contains(' ') || teil.contains('\n')) return const [];
-    return g.mitglieder
-        .where((m) => m != st.meineAdresse)
-        .map(AppState.erwaehnungVon)
-        .where((e) => e.substring(1).startsWith(teil))
-        .toList();
+    if (teil.contains('\n')) return const [];
+    // Ein Leerzeichen beendet die Suche nach der ID. Ein Name darf eins haben
+    // ("@Anna M"); gesucht wird wie in der Chatliste ("muller" findet Müller).
+    final idPasst = !teil.contains(' ');
+    final wort = Suchwort(teil);
+    return [
+      for (final m in g.mitglieder)
+        if (m != st.meineAdresse)
+          if ((erwaehnung: AppState.erwaehnungVon(m), name: st.spitznameVon(m))
+              case final e
+              when (idPasst && e.erwaehnung.substring(1).startsWith(teil)) ||
+                  (e.name != null && wort.beginntWortIn(e.name!)))
+            e,
+    ];
   }
 
   /// Die Leiste mit den Mitgliedern, sobald in einer Gruppe "@" getippt wird.
@@ -32,7 +45,7 @@ extension _Befehle on _HomeState {
       decoration: BoxDecoration(
           color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
       child: Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final e in passend)
+        for (final (erwaehnung: e, name: name) in passend)
           GestureDetector(
             key: ValueKey('erwaehne-$e'),
             onTap: () {
@@ -41,20 +54,64 @@ extension _Befehle on _HomeState {
               draftCtl.text = '${text.substring(0, at)}$e ';
               draftCtl.selection = TextSelection.collapsed(offset: draftCtl.text.length);
               setState(() {});
+              _fokusInsFeld();
             },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(99), border: Border.all(color: p.tintLine)),
-              child: Text(e, style: mono(size: 11, weight: FontWeight.w600, color: p.accLight)),
+              // Mit Namen steht die Kurz-ID dahinter: sie ist es, die gleich
+              // in der Nachricht steht.
+              child: Text(name == null ? e : '$name · $e',
+                  style: mono(size: 11, weight: FontWeight.w600, color: p.accLight)),
             ),
           ),
       ]),
     );
   }
 
+  /// Welche Zeile der Liste die Eingabetaste naehme, oder -1: dann schickt sie
+  /// ab wie immer.
+  ///
+  /// OHNE PFEILTASTE DIE ERSTE, aber nur am Rechner und nur, solange das Wort
+  /// noch keiner ist: Pfeil nach unten und Eingabe schickten bis 22.12.2026
+  /// den blossen "/" als Nachricht (Testlauf t05, Fund 16).
+  int _befehlMarke(List<String> passend) {
+    if (passend.isEmpty) return -1;
+    if (_befehlStelle case final s?) return s.clamp(0, passend.length - 1);
+    final text = draftCtl.text;
+    return _amRechner && !text.contains(' ') && !_befehle.contains(_befehlswort(text)) ? 0 : -1;
+  }
+
+  void _nimmBefehl(String b) {
+    draftCtl.text = '/$b ';
+    draftCtl.selection = TextSelection.collapsed(offset: draftCtl.text.length);
+    setState(() => _befehlStelle = null);
+    _fokusInsFeld();
+  }
+
+  /// Die Tasten der Liste, solange sie offen ist. Escape macht nur sie zu,
+  /// nicht den ganzen Chat.
+  Map<ShortcutActivator, VoidCallback> _befehlsTasten() {
+    final passend = _passendeBefehle();
+    if (passend.isEmpty) return const {};
+    final marke = _befehlMarke(passend);
+    void rueck(int um) => setState(() => _befehlStelle =
+        ((marke < 0 && um < 0 ? 0 : marke) + um) % passend.length);
+    return {
+      const SingleActivator(LogicalKeyboardKey.arrowDown): () => rueck(1),
+      const SingleActivator(LogicalKeyboardKey.arrowUp): () => rueck(-1),
+      const SingleActivator(LogicalKeyboardKey.escape): () =>
+          setState(() => _befehleZu = true),
+      if (marke >= 0) ...{
+        const SingleActivator(LogicalKeyboardKey.enter): () => _nimmBefehl(passend[marke]),
+        const SingleActivator(LogicalKeyboardKey.numpadEnter): () => _nimmBefehl(passend[marke]),
+      },
+    };
+  }
+
   List<String> _passendeBefehle() {
     final text = draftCtl.text;
-    if (!text.startsWith('/') || text.contains('\n')) return const [];
+    if (_befehleZu || !text.startsWith('/') || text.contains('\n')) return const [];
     final wort = text.substring(1).split(' ').first.toLowerCase();
     // Steht der Befehl schon vollstaendig da und ein Argument dahinter, ist die
     // Leiste nur noch im Weg — ausser beim Thema, dort zeigt sie die Namen.
@@ -66,21 +123,19 @@ extension _Befehle on _HomeState {
   Widget befehlsLeiste() {
     final passend = _passendeBefehle();
     if (passend.isEmpty) return const SizedBox.shrink();
+    final marke = _befehlMarke(passend);
     return Container(
       margin: const EdgeInsets.fromLTRB(17, 0, 17, 8),
       padding: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
           color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final b in passend)
-          InkWell(
+        for (final (i, b) in passend.indexed)
+          Semantics(selected: i == marke, child: InkWell(
             key: ValueKey('befehl-$b'),
-            onTap: () {
-              draftCtl.text = '/$b ';
-              draftCtl.selection = TextSelection.collapsed(offset: draftCtl.text.length);
-              setState(() {});
-            },
-            child: Padding(
+            onTap: () => _nimmBefehl(b),
+            child: Container(
+              color: i == marke ? p.wash : null,
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
               child: Row(children: [
                 Text('/$b', style: mono(size: 12.5, weight: FontWeight.w600, color: p.accLight)),
@@ -93,7 +148,7 @@ extension _Befehle on _HomeState {
                     style: mono(size: 10.5, color: p.dim, height: 1.4))),
               ]),
             ),
-          ),
+          )),
       ]),
     );
   }
@@ -103,11 +158,39 @@ extension _Befehle on _HomeState {
     draftCtl.value = const TextEditingValue(
         text: '/', selection: TextSelection.collapsed(offset: 1));
     _warBefehl = true;
+    _befehleZu = false;
+    _befehlStelle = null;
     setState(() {});
+    _fokusInsFeld();
   }
 
-  /// Fuehrt einen Befehl aus. false = kein bekannter Befehl, der Text geht
-  /// als Nachricht hinaus.
+  /// Das erste Wort nach "/", klein — oder leer.
+  static String _befehlswort(String eingabe) => !eingabe.startsWith('/')
+      ? ''
+      : eingabe.substring(1).trim().split(RegExp(r'\s+')).first.toLowerCase();
+
+  /// Ob [eingabe] ein Befehl ist, der etwas TUT. "/shrug" gehoert nicht dazu:
+  /// das ist ein Kuerzel fuer Text ([_ausgeschrieben]).
+  bool _istBefehl(String eingabe) {
+    final wort = _befehlswort(eingabe);
+    return wort != 'shrug' && _befehle.contains(wort);
+  }
+
+  /// "/shrug na gut" → "na gut ¯\_(ツ)_/¯". Alles andere bleibt, wie es ist.
+  ///
+  /// VOR DEM SENDEN AUFGELOEST statt als eigener Sendeweg: der kannte weder
+  /// die Antwort, auf die sich der Satz bezog, noch das Planen — geplant ging
+  /// woertlich "/shrug" hinaus (Testlauf t05, Fund 5).
+  String _ausgeschrieben(String eingabe) {
+    if (_befehlswort(eingabe) != 'shrug') return eingabe;
+    // Der Rest NACH dem Befehlswort, nicht nach einer festen Stelle: bei
+    // "/ shrug hi" schnitt `substring(1 + 5)` mitten ins Wort ("g hi").
+    final rest = eingabe.substring(1).trimLeft().substring('shrug'.length).trim();
+    return rest.isEmpty ? r'¯\_(ツ)_/¯' : '$rest ' r'¯\_(ツ)_/¯';
+  }
+
+  /// Fuehrt einen Befehl aus ([_istBefehl]). false: daran stimmte etwas nicht,
+  /// der Text bleibt zum Verbessern im Feld stehen.
   Future<bool> _fuehreBefehlAus(String eingabe) async {
     final cid = chat;
     if (cid == null) return false;
@@ -130,7 +213,7 @@ extension _Befehle on _HomeState {
         };
         if (!fristen.containsKey(arg)) {
           _hinweis(t('cmdTimerBad'));
-          return true;
+          return false;
         }
         await st.setzeChatFrist(cid, fristen[arg]);
         _hinweis('${t('selfDestruct')}: ${fristText(st.fristFuer(cid))}');
@@ -152,20 +235,20 @@ extension _Befehle on _HomeState {
             th.name.values.any((n) => n.toLowerCase().replaceAll(' ', '') == arg));
         if (ziel.isEmpty) {
           _hinweis(t('cmdThemeBad'));
-          return true;
+          return false;
         }
         await _waehleThema(ziel.first.id);
         return true;
       case 'wipe':
         if (st.gruppeZu(cid) != null || st.istNotizen(cid)) {
-          _hinweis(t('cmdVerifyNone'));
+          _hinweis(t('n_zeit.wipeNurKontakt'));
           return true;
         }
         final sicher = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
             title: Text(t('wipeAskTitle')),
-            content: Text(t('wipeAskText').replaceFirst('{id}', shortId(adresseFormatiert(cid))),
+            content: Text(t('wipeAskText').replaceFirst('{id}', kontaktEinzeilig(cid)),
                 style: mono(size: 12, color: p.muted, height: 1.5)),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
@@ -177,12 +260,6 @@ extension _Befehle on _HomeState {
           await st.sendeLoeschanfrage(cid);
           _hinweis(t('wipeSent'));
         }
-        return true;
-      case 'shrug':
-        // Der Rest NACH dem Befehlswort, nicht nach einer festen Stelle: bei
-        // "/ shrug hi" schnitt `substring(1 + 5)` mitten ins Wort ("g hi").
-        final rest = eingabe.substring(1).trimLeft().substring(befehl.length).trim();
-        await st.senden(cid, rest.isEmpty ? r'¯\_(ツ)_/¯' : '$rest ' r'¯\_(ツ)_/¯');
         return true;
     }
     return false;
@@ -241,6 +318,17 @@ extension _Befehle on _HomeState {
                 child: Text(fehlt == 'anhangWeb' ? t('attachWeb') : t('attachNoPicker'),
                     style: mono(size: 11, color: p.muted, height: 1.45)),
               ),
+            // DER ZWEITE WEG ZUM PLANEN: bei leerem Feld steht am Handy die
+            // Aufnahme an der Stelle von Senden (eingabe_senden.dart), und der
+            // Hinweis "Halten zum Planen" kam dort nicht mehr.
+            if (_bearbeitungsZiel == null)
+              eintrag(t('n_lesbar.spaeter'), () {
+                if (draftCtl.text.trim().isEmpty) {
+                  _hinweis(t('n_lesbar.spaeterLeer'), dauer: const Duration(seconds: 4));
+                } else {
+                  unawaited(_planeSenden());
+                }
+              }),
             eintrag(t('pollNew'), () => _legeUmfrageAn(cid)),
             eintrag(t('payReqNew'), () => _legeZahlungsanfrageAn(cid)),
             // DIE BEFEHLE WAREN NUR ZU FINDEN, WENN MAN SIE SCHON KANNTE: die
@@ -263,60 +351,101 @@ extension _Befehle on _HomeState {
   Future<void> _legeUmfrageAn(String cid) async {
     final frage = TextEditingController();
     final optionen = [TextEditingController(), TextEditingController()];
+    final neues = FocusNode();
     var mehrfach = false;
     String? fehler;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) => AlertDialog(
-          backgroundColor: p.surf,
-          title: Text(t('pollNew'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              TextField(controller: frage, maxLength: Umfrage.maxFrage, enableIMEPersonalizedLearning: false,
-                  style: mono(size: 13, color: p.ink),
-                  decoration: InputDecoration(hintText: t('pollQuestion'), counterText: '', hintStyle: mono(size: 13, color: p.dim))),
-              for (var i = 0; i < optionen.length; i++)
-                TextField(controller: optionen[i], maxLength: Umfrage.maxOption, enableIMEPersonalizedLearning: false,
-                    style: mono(size: 13, color: p.ink),
-                    decoration: InputDecoration(hintText: '${t('pollOption')} ${i + 1}', counterText: '', hintStyle: mono(size: 13, color: p.dim))),
-              if (optionen.length < Umfrage.maxOptionen)
-                TextButton(
-                  onPressed: () => neu(() => optionen.add(TextEditingController())),
-                  child: Text('+ ${t('pollOption')}'),
-                ),
-              Row(children: [
-                Checkbox(value: mehrfach, onChanged: (v) => neu(() => mehrfach = v ?? false)),
-                Expanded(child: Text(t('pollMulti'), style: mono(size: 12, color: p.muted))),
-              ]),
-              if (fehler != null)
-                Text(fehler!, style: mono(size: 11.5, color: p.tintInk)),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-            TextButton(
-              onPressed: () async {
-                final antworten = [
-                  for (final o in optionen)
-                    if (o.text.trim().isNotEmpty) o.text.trim(),
-                ];
-                final u = Umfrage(frage.text.trim(), antworten, mehrfach: mehrfach);
-                if (Umfrage.lies(u.alsText()) == null) {
-                  neu(() => fehler = t('pollInvalid'));
-                  return;
-                }
-                Navigator.pop(ctx);
-                _selbstGeschrieben = true;
-                await st.sendeUmfrage(cid, u);
+    await _zeigeEingabe(
+      titel: t('pollNew'),
+      gefuellt: () => [frage, ...optionen].any((f) => f.text.trim().isNotEmpty),
+      inhalt: (neu) => [
+        _eingabeFeld(frage, t('pollQuestion'), max: Umfrage.maxFrage, zuerst: true),
+        for (final (i, o) in optionen.indexed)
+          _eingabeFeld(o, '${t('pollOption')} ${i + 1}',
+              max: Umfrage.maxOption,
+              // Das zuletzt dazugekommene Feld; die ersten beiden sind schon da.
+              fokus: i > 1 && i == optionen.length - 1 ? neues : null,
+              zuletzt: i == optionen.length - 1),
+        if (optionen.length < Umfrage.maxOptionen)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () {
+                neu(() => optionen.add(TextEditingController()));
+                // Gleich hineinschreiben. Mit dem Fokus rollt das Feld auch
+                // ins Bild; vorher rutschte es unter den Rand.
+                WidgetsBinding.instance.addPostFrameCallback((_) => neues.requestFocus());
               },
-              child: Text(t('send')),
+              child: Text('+ ${t('pollOption')}'),
             ),
-          ],
+          ),
+        CheckboxListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: mehrfach,
+          onChanged: (v) => neu(() => mehrfach = v ?? false),
+          title: Text(t('pollMulti'), style: mono(size: 12, color: p.muted)),
         ),
+        if (fehler != null) _eingabeFehler(fehler!),
+      ],
+      tun: t('send'),
+      beiTun: (ctx, neu) async {
+        final antworten = [
+          for (final o in optionen)
+            if (o.text.trim().isNotEmpty) o.text.trim(),
+        ];
+        final u = Umfrage(frage.text.trim(), antworten, mehrfach: mehrfach);
+        if (Umfrage.lies(u.alsText()) == null) {
+          neu(() => fehler = t('pollInvalid'));
+          return;
+        }
+        // ERST SENDEN, DANN SCHLIESSEN, wie in der Schreibzeile: scheitert es,
+        // steht alles noch da.
+        final antwort = chat == cid ? _antwortZiel : null;
+        _selbstGeschrieben = true;
+        try {
+          await st.sendeUmfrage(cid, u, antwortAuf: antwort?.id);
+        } catch (_) {
+          _selbstGeschrieben = false;
+          if (ctx.mounted) neu(() => fehler = t('n_zeit.umfrageNichtGesendet'));
+          return;
+        }
+        if (ctx.mounted) _schliesse(ctx);
+        if (mounted && antwort != null && chat == cid) setState(() => _antwortZiel = null);
+      },
+    );
+    _entsorgeNachDemSchliessen([frage, ...optionen, neues]);
+  }
+
+  /// Ob ich die Umfrage in [m] beenden kann: meine, und sie laeuft noch.
+  bool _umfrageLaeuft(Message m) =>
+      m.isMine &&
+      m.kind == MessageKind.umfrage &&
+      !m.widerrufen &&
+      !AppState.nochGeplant(m) &&
+      (Umfrage.lies(m.text)?.beendetAm == null);
+
+  /// Mit Rueckfrage: wieder oeffnen laesst sie sich nicht.
+  Future<void> _beendeUmfrage(String cid, Message m) async {
+    final ja = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: p.surf,
+        scrollable: true,
+        title: Text(t('n_zeit.umfrageEndeFrage'),
+            style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+        content: Text(t('n_zeit.umfrageEndeText'),
+            style: mono(size: 12.5, color: p.muted, height: 1.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
+          TextButton(
+              key: const ValueKey('umfrage-ende-ja'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('n_zeit.umfrageEndeJa'))),
+        ],
       ),
     );
-    _entsorgeNachDemSchliessen([frage, ...optionen]);
+    if (ja == true) await st.beendeUmfrage(cid, m.id);
   }
 
   /// Eine Umfrage in der Blase: Frage, und je Antwort Anzahl und Balken.
@@ -333,14 +462,22 @@ extension _Befehle on _HomeState {
       }
     }
     final gesamt = stimmen.length;
+    final zu = u.beendetAm != null;
+    // WER RAUS IST, STIMMT NICHT MEHR AB (T08, Fund 8).
+    final mitmachen = !zu && _kannSchreiben(cid);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(u.frage, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.ink, height: 1.4)),
       const SizedBox(height: 2),
-      Text(u.mehrfach ? t('pollMulti') : t('pollSingle'), style: mono(size: 9.5, color: p.dim)),
+      Text(
+          zu
+              ? t('n_zeit.umfrageBeendet')
+              : (u.mehrfach ? t('pollMulti') : t('pollSingle')),
+          style: mono(size: 9.5, color: p.dim)),
       const SizedBox(height: 6),
       for (var i = 0; i < u.optionen.length; i++)
         Semantics(
-          button: true,
+          container: true,
+          button: mitmachen,
           selected: meine.contains(i),
           label: '${u.optionen[i]}, ${zaehler[i]}',
           child: GestureDetector(
@@ -349,13 +486,13 @@ extension _Befehle on _HomeState {
             // Zwischenraum ging ins Leere (Emulatorlauf 25.09.2026: die
             // Mitte der Zeile zaehlte nicht).
             behavior: HitTestBehavior.opaque,
-            onTap: () {
+            onTap: !mitmachen ? null : () {
               final neu = meine.contains(i)
                   ? (List.of(meine)..remove(i))
                   : (u.mehrfach ? [...meine, i] : [i]);
               st.stimme(cid, m.id, neu);
             },
-            child: Padding(
+            child: ExcludeSemantics(child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
@@ -369,6 +506,22 @@ extension _Befehle on _HomeState {
                 // Ohne Prozentzeile: die Zahl steht rechts schon da.
                 fortschrittsBalken(gesamt == 0 ? 0 : zaehler[i] / gesamt, mitZahl: false),
               ]),
+            )),
+          ),
+        ),
+      // Die Namen zu den Zahlen, nur in Gruppen (gruppen_mitglied.dart).
+      if (gesamt > 0 && Gruppe.istGruppenId(cid))
+        Semantics(
+          container: true,
+          button: true,
+          child: GestureDetector(
+            key: ValueKey('wer-stimmte-${m.id}'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => stimmenBlatt(cid, m),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(0, 8, 8, 6),
+              child: Text(t('n_gruppen.werStimmte'),
+                  style: mono(size: 11, weight: FontWeight.w600, color: p.accLight)),
             ),
           ),
         ),

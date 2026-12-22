@@ -27,13 +27,12 @@
 -->
 <!-- DER SPRACHBLITZ, und warum dieses Stueck Skript ganz oben steht.
      setLang() liegt am Dateiende. Bei kaltem Zwischenspeicher oder auf einem
-     langsamen Gerät zeichnet der Browser die deutsche Fassung fertig, BEVOR
-     der Umschalter laeuft — wer Englisch eingestellt hat, sieht die Seite
-     einmal auf Deutsch aufblitzen. Das war die lauteste Bewegung der ganzen
-     Seite, und entworfen hat sie niemand.
+     langsamen Gerät zeichnet der Browser die englische Fassung fertig, BEVOR
+     der Umschalter laeuft — wer Deutsch liest, saehe die Seite einmal auf
+     Englisch aufblitzen.
      Hier wird nur das Attribut gesetzt, bevor irgendetwas gezeichnet ist. Der
-     Rest bleibt unten. Ohne JavaScript ändert sich nichts: Deutsch steht im
-     html-Tag und bleibt stehen. -->
+     Rest bleibt unten. Ohne JavaScript bleibt Englisch stehen, wie es im
+     html-Tag steht. Dieselbe Regel steht im Kopf jeder anderen Seite. -->
 <script>
 (function () {
   try {
@@ -104,10 +103,13 @@
 <meta property="og:url" content="https://bitdm.net/">
 <meta property="og:title" content="BitDM: encrypted messenger, no phone number, no account">
 <meta property="og:description" content="BitDM: no account, no phone number. End-to-end encrypted, works over Bluetooth without internet. Free and open source (AGPL-3.0), for Android, Windows, Linux and the browser.">
-<meta property="og:image" content="https://bitdm.net/bilder/icon-180.png">
+<meta property="og:image" content="https://bitdm.net/bilder/vorschau-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BitDM: messenger without a phone number. On the right a chat in the app.">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="de_DE">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -134,7 +136,7 @@
       "name": "BitDM",
       "alternateName": "BitDM Messenger",
       "url": "https://bitdm.net/",
-      "description": "BitDM is an end-to-end encrypted messenger without phone number, e-mail or username: your address is your public key. It uses the Signal protocol (PQXDH with Curve25519 and Kyber-1024, Double Ratchet, AES-256) through Signal's official library, libsignal, encrypts attachments with AES-256-GCM, works over a relay, over Tor and directly between nearby phones via Bluetooth without internet. Open source under AGPL-3.0.",
+      "description": "BitDM is an end-to-end encrypted messenger without phone number, e-mail or username: your ID is your public key. It uses the Signal protocol (PQXDH with Curve25519 and Kyber-1024, Double Ratchet, AES-256) through Signal's official library, libsignal, encrypts attachments with AES-256-GCM, works over a relay, over Tor and directly between nearby phones via Bluetooth without internet. Open source under AGPL-3.0.",
       "applicationCategory": "CommunicationApplication",
       "applicationSubCategory": "Encrypted messenger",
       "operatingSystem": "Android, Windows, Linux, Web browser",
@@ -170,7 +172,7 @@
    "name": "What is BitDM?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "A free, open-source messenger with end-to-end encryption. You don't need a phone number, e-mail address or username; your address is your public key."
+    "text": "A free, open-source messenger with end-to-end encryption. You don't need a phone number, e-mail address or username; your ID is your public key."
    }
   },
   {
@@ -178,7 +180,7 @@
    "name": "Is there a messenger that works without a phone number?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Yes. BitDM never asks for your number, e-mail or name, and it doesn't upload your address book. You add contacts by their address or a QR code."
+    "text": "Yes. BitDM never asks for your number, e-mail or name, and it doesn't upload your address book. You add contacts by their ID or a QR code."
    }
   },
   {
@@ -210,7 +212,7 @@
    "name": "What can the server see?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "No content and no names. It does see which address writes to which and when, the rough size and your IP address. Tor hides your IP address but not who writes to whom. Only nearby mode over Bluetooth skips the server entirely."
+    "text": "No content and no names. It does see which ID writes to which and when, the rough size and your IP address. Tor hides your IP address but not who writes to whom. Only nearby mode over Bluetooth skips the server entirely."
    }
   },
   {
@@ -218,7 +220,7 @@
    "name": "Does BitDM work without internet?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Yes, between nearby phones over Bluetooth (Android 12 or newer). With “Nearby only” turned on, the app doesn't contact any server."
+    "text": "Yes, between nearby Android phones over Bluetooth. Switch it on first on both: Settings, “Use Bluetooth”. Both need Android 12 or newer. With “Nearby only” turned on, messages no longer go through any server."
    }
   },
   {
@@ -234,7 +236,7 @@
    "name": "What happens if I lose my phone?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Your twelve words restore your identity on a new device. If you have no other device left, sign out all the old ones there: the lost phone gets nothing after that and can't get back onto the relay. Anyone who knows your twelve words can do the same, though. If the phone was stolen unlocked or the words were lying around, only a new identity helps."
+    "text": "Your twelve words restore your identity on a new device. If you have no other device left, sign out all the old ones there: the lost phone gets nothing after that and can't get back onto the server. Anyone who knows your twelve words can do the same, though. If the phone was stolen unlocked or the words were lying around, only a new identity helps."
    }
   },
   {
@@ -295,8 +297,8 @@
 
 <style>
 /* ─── Schriften: lokal eingebettet. Die Seite laedt nichts von Dritten. ─── */
-@font-face{font-family:'Doto';src:url('fonts/Doto.ttf') format('truetype');font-weight:100 900;font-display:swap}
-@font-face{font-family:'Chivo Mono';src:url('fonts/ChivoMono.ttf') format('truetype');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Doto';src:url('/fonts/Doto.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Chivo Mono';src:url('/fonts/ChivoMono.woff2') format('woff2');font-weight:100 900;font-display:swap}
 
 :root{
   --ground:#0b0c12; --panel:#161826; --panel-2:#12141f;
@@ -319,7 +321,8 @@
   --mono:'Chivo Mono',ui-monospace,monospace;
 }
 *,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+/* 74 px: sonst verschwindet die Ueberschrift eines Ankers unter der Kopfleiste. */
+html{-webkit-text-size-adjust:100%; scroll-padding-top:74px}
 body{
   margin:0; background:var(--ground); color:var(--body);
   font:400 17px/1.6 var(--sans);
@@ -358,7 +361,7 @@ h1,h2,h3{font-family:'Doto',monospace; font-weight:700; letter-spacing:.02em;
   text-transform:uppercase; color:var(--ink); margin:0; line-height:1.05}
 
 a{color:var(--lit)}
-a:focus-visible,button:focus-visible,input:focus-visible{
+a:focus-visible,button:focus-visible{
   outline:2px solid var(--lit); outline-offset:3px; border-radius:var(--r-sm)}
 
 .wrap{max-width:1180px; margin:0 auto; padding:0 var(--rail)}
@@ -401,7 +404,7 @@ html[data-lang="en"] .toggle::before{transform:translateX(100%)}
 
 .toggle button{
   appearance:none; border:0; background:transparent; cursor:pointer;
-  padding:5px 11px; border-radius:var(--r-pill); color:var(--muted);
+  padding:9px 12px; border-radius:var(--r-pill); color:var(--muted);
   font:600 11px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
   transition:color .18s cubic-bezier(.33,1,.68,1), background .18s cubic-bezier(.33,1,.68,1);
 }
@@ -412,7 +415,7 @@ html[data-lang="en"] .toggle::before{transform:translateX(100%)}
 .toggle button[aria-pressed="true"]{color:var(--lit-hi)}
 
 .src-link{
-  display:inline-flex; align-items:center; gap:8px; text-decoration:none;
+  display:inline-flex; align-items:center; gap:8px; text-decoration:none; padding:12px 0;
   color:var(--muted); font:600 11px/1 'Chivo Mono',monospace;
   letter-spacing:.14em; text-transform:uppercase; transition:color .18s cubic-bezier(.33,1,.68,1);
 }
@@ -493,6 +496,7 @@ html[data-lang="en"] .toggle::before{transform:translateX(100%)}
 @media (min-width:960px){.held{grid-template-columns:minmax(0,1fr) minmax(0,480px)}}
 .held .screen{display:block}
 .held h1{font-size:clamp(34px,5.6vw,60px); line-height:1.02; margin:14px 0 22px; text-wrap:balance}
+.held h1 .dp{font-family:'Chivo Mono',monospace; font-weight:600}
 .held-lede{font-size:clamp(17px,1.7vw,19.5px); line-height:1.6; color:var(--body);
   max-width:34em; margin:0 0 18px}
 .held-fakten{list-style:none; margin:0 0 26px; padding:0; display:flex; flex-wrap:wrap;
@@ -517,6 +521,10 @@ html[data-karte="web"] .held-dl[data-fuer="web"]{display:flex}
   transition:color .18s cubic-bezier(.33,1,.68,1)}
 .held-andere:hover{color:var(--lit)}
 .held-meta{flex-basis:100%; margin:0; font:400 12px/1.5 var(--mono); color:var(--dim)}
+.held-hilfe{flex-basis:100%; margin:4px 0 0; padding:10px 12px; max-width:36em;
+  border-left:2px solid var(--lit-mid); background:var(--panel-2);
+  font-size:14px; line-height:1.55; color:var(--body)}
+.held-hilfe b{color:var(--lit-hi)}
 .held-nur{display:none}
 html[data-geraet="ios"] .held-nur[data-fuer="ios"],
 html[data-geraet="mac"] .held-nur[data-fuer="mac"],
@@ -534,7 +542,7 @@ html[data-geraet="chromeos"] .held-nur[data-fuer="chromeos"]{display:inline}
 /* ════════════ Die Chatansicht ════════════
    EIN NACHBAU, KEIN BILDSCHIRMFOTO. Die Android-App setzt FLAG_SECURE, ein
    Foto vom Telefon ist schwarz. Darum hier die Oberflaeche aus chatScreen()
-   und msgBubble() in main.dart, Mass fuer Mass: Farben aus palDark
+   und msgBubble() der App, Mass fuer Mass: Farben aus palDark
    (data.dart), Blasen 252 px breit mit 8/2-Ecken, Text 13,5 px in der
    Systemschrift, Zeit 9,5 px Chivo Mono, "Direkt" als Marke an der Nachricht.
    Zeigen darf er nur, was die App kann. Die Inhalte sind erfunden; die
@@ -542,9 +550,6 @@ html[data-geraet="chromeos"] .held-nur[data-fuer="chromeos"]{display:inline}
    nachziehen. */
 .held-chat{margin:0; padding:clamp(16px,2.4vw,24px)}
 .held-chat .display-head{margin-bottom:16px}
-/* Der Zusatz "Nachbau" faellt hier auch auf dem Telefon nicht weg: er sagt,
-   dass die Inhalte erfunden sind. */
-@media (max-width:520px){.held-chat .display-head .screen:not(.screen-lit){display:block}}
 .app{position:relative; z-index:1; max-width:392px; margin:0 auto; overflow:hidden;
   background:#161826; border:1px solid var(--line); border-radius:var(--r-lg);
   color:#e9e9ed; font-family:var(--sans)}
@@ -560,19 +565,19 @@ html[data-geraet="chromeos"] .held-nur[data-fuer="chromeos"]{display:inline}
 .app-ident i{display:block}
 .app-wer{flex:1; min-width:0; margin-left:8px}
 .app-id{display:block; font:600 14px/1.2 'Doto',monospace; letter-spacing:.8px; color:#e9e9ed}
-.app-unter{display:block; font:400 10px/1.4 var(--mono); letter-spacing:1px; color:#75798c;
+.app-unter{display:block; font:400 10px/1.4 var(--mono); letter-spacing:1px; color:#9397ab;
   text-transform:uppercase}
 .app-info{color:var(--lit); font-size:12px}
 .app-strich{height:1px; background:rgba(233,233,237,.14)}
 .app-verlauf{padding:17px 17px 9px; display:flex; flex-direction:column}
-.app-hinweis{margin:0 0 8px; text-align:center; font:400 10.5px/1.5 var(--mono); color:#75798c}
+.app-hinweis{margin:0 0 8px; text-align:center; font:400 10.5px/1.5 var(--mono); color:#9397ab}
 .blase{align-self:flex-start; max-width:252px; margin:0 0 8px; padding:8px 11px;
   background:#232532; border-radius:8px 8px 8px 2px}
 .blase.ich{align-self:flex-end; background:#2b2741; border:1px solid var(--unlit-deep);
   border-radius:8px 8px 2px 8px}
 .blase p{margin:0; font-size:13.5px; line-height:1.4; color:#e9e9ed}
 .blase-fuss{display:flex; justify-content:flex-end; align-items:center; margin-top:3px;
-  font:400 9.5px/1 var(--mono); color:#75798c}
+  font:400 9.5px/1 var(--mono); color:#9397ab}
 .direkt{margin-right:6px; padding:4px 5px; border:1px solid var(--unlit-deep); border-radius:4px;
   font:600 8px/1 var(--mono); letter-spacing:.9px; text-transform:uppercase; color:var(--lit)}
 .haken{margin-left:5px}
@@ -583,7 +588,7 @@ html[data-geraet="chromeos"] .held-nur[data-fuer="chromeos"]{display:inline}
   border:1px solid var(--line); border-radius:8px; color:#9397ab; font-size:16px; line-height:1}
 .app-feld{flex:1; min-width:0; padding:2px 11px; background:#1c1e2c;
   border:1px solid var(--line); border-radius:8px;
-  font:400 13.5px/1.4 var(--mono); color:#75798c; white-space:nowrap; overflow:hidden}
+  font:400 13.5px/1.4 var(--mono); color:#9397ab; white-space:nowrap; overflow:hidden}
 .app-mikro{flex:none; width:36px; height:36px; display:grid; place-items:center;
   border:1px solid var(--line); border-radius:8px}
 .app-mikro::before{content:''; width:11px; height:11px; border-radius:50%; background:#9397ab}
@@ -603,6 +608,14 @@ html.chat-wartet .blase.zuletzt.da{opacity:1; transform:none;
 .adresse-text{max-width:66ch; margin-top:clamp(22px,3vw,30px)}
 .adresse-text p{font-size:17px; line-height:1.65; color:var(--body); margin:0 0 14px}
 .adresse-text strong, .held strong{color:var(--lit-hi); font-weight:600}
+
+/* ════════════ Warum BitDM? ════════════ */
+.warum{padding-top:clamp(28px,4vw,44px)}
+.warum-liste{list-style:none; margin:0; padding:0; display:grid; gap:20px clamp(22px,3vw,40px)}
+@media (min-width:760px){.warum-liste{grid-template-columns:repeat(3,1fr)}}
+.warum-liste li{border-top:1px solid var(--line); padding-top:16px}
+.warum-liste h3{font:600 17px/1.35 'Chivo Mono',monospace; letter-spacing:0; text-transform:none; margin:0 0 7px}
+.warum-liste p{margin:0; font-size:15.5px; line-height:1.6; color:var(--body)}
 
 /* ════════════ Herunterladen ════════════
    Eine Karte je Plattform. Die ERSTE ist die grosse: ohne Skript Android,
@@ -626,6 +639,8 @@ html.chat-wartet .blase.zuletzt.da{opacity:1; transform:none;
 .dl h3{font-size:18px}
 .dl-meta{margin:0; font:400 12px/1.5 var(--mono); color:var(--dim)}
 .dl-text{margin:0; font-size:14.5px; line-height:1.6; color:var(--muted)}
+/* Firefox bricht "./bitdm" sonst nach dem Schraegstrich um. */
+.ganz{white-space:nowrap}
 .dl .act{display:flex; flex-direction:column; gap:8px}
 .dl:first-child{grid-column:1/-1; border-color:var(--line); padding:clamp(20px,3vw,30px)}
 .dl:first-child h3{font-size:clamp(22px,3.2vw,28px)}
@@ -639,23 +654,32 @@ html.chat-wartet .blase.zuletzt.da{opacity:1; transform:none;
   text-transform:uppercase; color:var(--lit-mid)}
 .dl-dein .dl-dein-marke{display:inline}
 .dl-nur{display:none}
-/* "In 3 Schritten starten" und die Installationshilfe unter den Knoepfen. */
+/* "So geht es" und die Installationshilfe unter den Knoepfen. */
 .schritte{margin:0 0 clamp(16px,2.4vw,24px); padding:16px 18px; border:1px solid var(--line);
   border-radius:var(--r-lg); background:var(--panel); max-width:46em}
 .schritte h3{font-size:16px; margin:0 0 8px}
 .schritte ol{margin:0; padding-left:1.4em; font-size:15px; line-height:1.6; color:var(--body)}
 .schritte li+li{margin-top:2px}
+.schritte b{color:var(--lit-hi)}
+.schritte .gut{margin:12px 0 0; padding-top:11px; border-top:1px solid var(--line-soft);
+  font-size:15px; line-height:1.6; color:var(--body)}
 .dl-etikett{font:600 11px/1 'Chivo Mono',monospace; letter-spacing:.08em; color:var(--lit-mid);
   border:1px solid var(--line-soft); border-radius:99px; padding:4px 9px}
 .dl-hilfe{margin:0; padding:10px 12px; border-left:2px solid var(--lit-mid); background:var(--panel-2,transparent);
   font-size:14px; line-height:1.55; color:var(--body)}
 .dl-hilfe b{color:var(--lit-hi)}
+.dl-hilfe p,.dl-hilfe ol{margin:0; max-width:66ch}
+.dl-hilfe ol{padding-left:1.5em}
+.dl-hilfe li{margin-top:5px}
+.dl-hilfe p + ol,.dl-hilfe ol + p,.dl-hilfe p + p{margin-top:7px}
+/* Erst nach dem Tippen zu sehen: "Lädt" und "F-Droid fehlt". */
+.dl-danach{border-left-color:var(--lit)}
 html[data-geraet="ios"] .dl-nur[data-fuer="ios"],
 html[data-geraet="mac"] .dl-nur[data-fuer="mac"]{display:block}
 
 /* Pruefwerte zum Aufklappen */
 .pruef-auf{border-top:1px solid var(--line-soft); padding-top:8px}
-.pruef-auf summary{cursor:pointer; list-style:none; display:flex; align-items:center; gap:9px;
+.pruef-auf summary{cursor:pointer; list-style:none; display:flex; align-items:center; gap:9px; min-height:30px;
   padding:6px 0; font:600 11px/1 'Chivo Mono',monospace; letter-spacing:.14em;
   text-transform:uppercase; color:var(--muted); transition:color .18s cubic-bezier(.33,1,.68,1)}
 .pruef-auf summary::-webkit-details-marker{display:none}
@@ -689,6 +713,8 @@ html[data-geraet="mac"] .dl-nur[data-fuer="mac"]{display:block}
 .dl-fehlt{margin:16px 0 0; font-size:14.5px; color:var(--muted)}
 .dl-bescheid{margin-top:clamp(24px,3.4vw,34px); padding-top:clamp(20px,3vw,26px);
   border-top:1px solid var(--line-soft); display:grid; gap:12px; max-width:640px}
+.dl-bescheid h3{font-size:16px}
+.dl-bescheid .btn{width:auto; justify-self:start}
 .dl-bescheid p{margin:0; font-size:15px; line-height:1.6; color:var(--muted)}
 
 .btn{
@@ -708,14 +734,6 @@ html[data-geraet="mac"] .dl-nur[data-fuer="mac"]{display:block}
 }
 .btn[aria-disabled="true"]:hover{color:var(--dim); background:transparent; border-color:var(--line-soft)}
 
-.field{display:flex; gap:8px}
-.field input{
-  flex:1; min-width:0; background:var(--panel-2); border:1px solid var(--line);
-  border-radius:var(--r); padding:11px 13px; color:var(--ink);
-  font:400 13px/1 'Chivo Mono',monospace;
-}
-.field input::placeholder{color:var(--muted)}
-.field input:hover{border-color:var(--unlit-deep)}
 .schirme{display:grid; gap:26px; grid-template-columns:1fr; margin:26px 0 0;
   justify-content:center}
 @media(min-width:720px){.schirme{grid-template-columns:repeat(2,290px);
@@ -829,7 +847,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
 .foot-col{min-width:170px}
 .foot-col .screen{display:block; margin-bottom:13px}
 .foot-col a{display:block; color:var(--muted); text-decoration:none; font-size:15px;
-  padding:4px 0; transition:color .18s cubic-bezier(.33,1,.68,1)}
+  padding:6px 0; transition:color .18s cubic-bezier(.33,1,.68,1)}
 .foot-col a:hover{color:var(--lit)}
 .foot-note{margin:34px 0 0; padding-top:22px; border-top:1px solid var(--line-soft);
   font-size:13.5px; line-height:1.65; color:var(--muted); max-width:74ch}
@@ -934,23 +952,21 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
            messenger" einen Ratgeber, dessen Ueberschrift "Messenger"
            enthaelt. Die Startseite soll bei der eigenen Marke die Seite sein. -->
       <h1 id="held-titel">
-        <span class="de">BitDM: Messenger ohne Telefonnummer</span>
-        <span class="en">BitDM: messenger without a phone number</span>
+        <!-- Der Doppelpunkt in Chivo Mono: in Doto sieht er aus wie ein Kreuz. -->
+        <span class="de">BitDM<span class="dp">:</span> Messenger ohne Telefonnummer</span>
+        <span class="en">BitDM<span class="dp">:</span> messenger without a phone number</span>
       </h1>
       <p class="held-lede">
-        <span class="de">BitDM will weder Nummer noch E-Mail oder Namen. Ihr
-          tauscht eine Adresse oder einen QR-Code, und jede Nachricht ist
-          Ende-zu-Ende verschlüsselt. Sind die Telefone nah beieinander, geht
-          sie auch ohne Internet durch, per Bluetooth.</span>
-        <span class="en">BitDM doesn't ask for your number, e-mail address or
-          name. You swap an address or a QR code, and every message is
-          end-to-end encrypted. If the phones are close together, it also gets
-          through over Bluetooth without internet.</span>
+        <span class="de">Schreib Freunden und Familie, ohne deine Nummer
+          herzugeben. Kein Konto, keine Werbung, und nur ihr könnt die
+          Nachrichten lesen.</span>
+        <span class="en">Write to friends and family without giving out your
+          number. No account, no ads, and only you and they can read it.</span>
       </p>
       <ul class="held-fakten">
         <li><span class="de">Kostenlos</span><span class="en">Free</span></li>
         <li><span class="de">Quelloffen</span><span class="en">Open source</span></li>
-        <li><span class="de">Ohne Werbung</span><span class="en">No ads</span></li>
+        <li><span class="de">Aus Deutschland</span><span class="en">Made in Germany</span></li>
       </ul>
 
       <!-- EIN KNOPF JE GERAET, sichtbar ist genau einer (CSS .held-dl,
@@ -958,13 +974,34 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
            wie in den Karten unter "Herunterladen": BEIM NEUEN RELEASE BEIDE
            STELLEN nachziehen. -->
       <div class="held-dl" data-fuer="android">
-        <a class="btn btn-primary" href="bitdm-2.2.0.apk" download>
+        <a class="btn btn-primary" href="bitdm-2.2.0.apk" download data-laedt="held-laedt">
           <span class="de">Für Android herunterladen</span><span class="en">Download for Android</span>
         </a>
         <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
+        <p class="held-hilfe dl-danach" id="held-laedt" role="status" hidden>
+          <span class="de"><b>Lädt.</b> Danach auf „Öffnen“ tippen. Meldung schon
+            weg? Öffne im Menü deines Browsers „Downloads“ und tippe auf die Datei.</span>
+          <span class="en"><b>Downloading.</b> Then tap “Open”. Is the message already
+            gone? Open “Downloads” in your browser's menu and tap the file.</span>
+        </p>
+        <!-- DIE WARNUNG VORHER ANSAGEN (seit 22.12.2026). Chrome fragt sofort
+             nach dem ersten Tippen, mit "Abbrechen" an erster Stelle; wer
+             davon nichts weiss, hoert hier auf. Wir sagen, was kommt und wie
+             man die Datei prueft, nicht, dass Warnungen egal waeren. -->
+        <p class="held-hilfe">
+          <span class="de"><b>Gleich fragt dein Browser nach:</b> „Die Datei könnte
+            schädlich sein“. Das steht vor jeder App, die nicht aus dem Play Store
+            kommt. Willst du BitDM, tippe auf „Trotzdem herunterladen“. Ob deine
+            Datei echt ist, zeigen die <a href="#pruefwerte" data-auf>Prüfwerte</a>.</span>
+          <span class="en"><b>Your browser will ask first:</b> “File might be
+            harmful”. You see this for every app from outside the Play Store. If you
+            want BitDM, tap “Download anyway”. The
+            <a href="#pruefwerte" data-auf>check values</a> tell you whether your
+            file is genuine.</span>
+        </p>
         <p class="held-meta">
-          <span class="de">APK, Version 2.2.0, 53 MB, ab Android 9. Auch über F-Droid und Obtainium.</span>
-          <span class="en">APK, version 2.2.0, 53 MB, Android 9 or newer. Also via F-Droid and Obtainium.</span>
+          <span class="de">APK, Version 2.2.0, 53 MB, ab Android 9. Auch über F-Droid.</span>
+          <span class="en">APK, version 2.2.0, 53 MB, Android 9 or newer. Also via F-Droid.</span>
         </p>
       </div>
       <div class="held-dl" data-fuer="windows">
@@ -973,18 +1010,18 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         </a>
         <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
         <p class="held-meta">
-          <span class="de">Installer, Version 2.2.0, 14 MB, x64. Braucht keine Adminrechte.</span>
-          <span class="en">Installer, version 2.2.0, 14 MB, x64. No admin rights needed.</span>
+          <span class="de">Installer, Version 2.2.0, 14 MB, x64. Windows warnt beim Öffnen; <a href="#download">so gehst du damit um</a>.</span>
+          <span class="en">Installer, version 2.2.0, 14 MB, x64. Windows shows a warning when you open it; <a href="#download">here's what to do</a>.</span>
         </p>
       </div>
       <div class="held-dl" data-fuer="linux">
-        <a class="btn btn-primary" href="https://github.com/Henner4746/BitDM/releases/tag/v2.2.0">
-          <span class="de">Linux-Paket auf GitHub</span><span class="en">Linux package on GitHub</span>
+        <a class="btn btn-primary" href="https://github.com/Henner4746/BitDM/releases/download/v2.2.0/bitdm-linux-x64-2.2.0.tar.gz">
+          <span class="de">Für Linux herunterladen</span><span class="en">Download for Linux</span>
         </a>
         <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
         <p class="held-meta">
-          <span class="de">Version 2.2.0, x64, braucht GTK 3, libsecret und einen entsperrten Schlüsselbund. Getestet bisher nur in einem Container.</span>
-          <span class="en">Version 2.2.0, x64, needs GTK 3, libsecret and an unlocked keyring. Only tested in a container so far.</span>
+          <span class="de">tar.gz direkt von GitHub, Version 2.2.0, 15 MB, x64. <a href="#download">Was du brauchst</a>, steht beim Download.</span>
+          <span class="en">tar.gz straight from GitHub, version 2.2.0, 15 MB, x64. <a href="#download">What you need</a> is listed under Download.</span>
         </p>
       </div>
       <div class="held-dl" data-fuer="web">
@@ -993,7 +1030,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         </a>
         <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
         <p class="held-meta">
-          <span class="held-nur" data-fuer="ios"><span class="de">Für das iPhone gibt es keine App. </span><span class="en">There is no iPhone app. </span></span>
+          <span class="held-nur" data-fuer="ios"><span class="de">Für das iPhone gibt es keine App. Lege BitDM auf den Home-Bildschirm, <a href="#download">bevor du es einrichtest</a>, sonst kann Safari deine ID löschen. </span><span class="en">There is no iPhone app. Add BitDM to the Home Screen <a href="#download">before you set it up</a>, otherwise Safari may delete your ID. </span></span>
           <span class="held-nur" data-fuer="mac"><span class="de">Für den Mac gibt es keine App. </span><span class="en">There is no Mac app. </span></span>
           <span class="de">Ohne Installation, aber im Browser fehlen Anhänge und Nahbereich.</span>
           <span class="en">Nothing to install, but no attachments or nearby mode in the browser.</span>
@@ -1001,26 +1038,27 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </div>
     </div>
 
-    <!-- DIE CHATANSICHT: Nachbau aus main.dart, siehe CSS ".app". Kontakte
-         heissen in BitDM nicht, sie erscheinen als Kurzadresse und Muster
-         ('noNames' in data.dart). UBLF…5DR5 und das Muster sind aus einer
-         erfundenen Adresse mit bitHash() aus painters.dart gerechnet, wie die
-         App es tut. "Direkt" steht an Nachrichten, die ueber Bluetooth kamen,
-         weil der Relay nicht erreichbar war: darum die Huette ohne Netz. -->
+    <!-- DIE CHATANSICHT: Nachbau, siehe CSS ".app". Seit 2.2.0 gibt man
+         Kontakten eigene Namen: oben der Name, darunter die Kurz-ID, dann
+         "Verschluesselt", wie im Kopf der Unterhaltung
+         (oberflaeche/home/unterhaltung.dart). UBLF…5DR5 und das Muster sind
+         aus einer erfundenen Adresse mit bitHash() aus painters.dart
+         gerechnet, wie die App es tut. "Direkt" steht an Nachrichten, die
+         ueber Bluetooth kamen, weil der Relay nicht erreichbar war: darum die
+         Huette ohne Netz. -->
     <figure class="display held-chat">
       <figcaption class="display-head">
         <span class="screen screen-lit de">Ein Chat in der App</span>
         <span class="screen screen-lit en">A chat in the app</span>
         <span class="rule"></span>
-        <span class="screen de">Nachbau, Inhalt erfunden</span>
-        <span class="screen en">Replica, made-up content</span>
       </figcaption>
       <div class="app">
         <div class="app-kopf">
           <span class="app-knopf" aria-hidden="true">‹</span>
           <span class="app-ident" aria-hidden="true"><i style="background:#9184d9"></i><i style="background:#b5abfc"></i><i style="background:#796cbf"></i><i style="background:#b5abfc"></i><i style="background:#5d5294"></i><i style="background:#796cbf"></i><i style="background:#b5abfc"></i><i style="background:#796cbf"></i><i style="background:#292b31"></i></span>
           <span class="app-wer">
-            <span class="app-id">UBLF…5DR5</span>
+            <span class="app-id">Mara</span>
+            <span class="app-unter">UBLF…5DR5</span>
             <span class="app-unter"><span class="de">Verschlüsselt · Details</span><span class="en">Encrypted · Details</span></span>
           </span>
           <span class="app-knopf app-info" aria-hidden="true">i</span>
@@ -1055,6 +1093,33 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     </figure>
   </section>
 
+  <!-- ═══════════ Warum BitDM? ═══════════
+       SEIT 22.12.2026: drei Gruende in je drei Saetzen, bevor es ans
+       Herunterladen geht. Die lange Fassung steht unten im Technikteil.
+       Dass Signal und WhatsApp eine Nummer verlangen: vs.html, "Belege". -->
+  <section class="wrap warum" aria-labelledby="warum-titel">
+    <h2 id="warum-titel" class="dl-titel">
+      <span class="de">Warum BitDM?</span><span class="en">Why BitDM?</span>
+    </h2>
+    <ul class="warum-liste">
+      <li>
+        <h3><span class="de">Deine Nummer bleibt bei dir</span><span class="en">Your number stays yours</span></h3>
+        <p><span class="de">Signal und WhatsApp brauchen sie zum Anmelden. BitDM fragt nie danach.</span>
+           <span class="en">Signal and WhatsApp need it to sign up. BitDM never asks for it.</span></p>
+      </li>
+      <li>
+        <h3><span class="de">Verschlüsselt mit Signals Technik</span><span class="en">Encrypted with Signal's technology</span></h3>
+        <p><span class="de">BitDM benutzt dieselbe offene Bibliothek wie Signal.</span>
+           <span class="en">BitDM uses the same open library as Signal.</span></p>
+      </li>
+      <li>
+        <h3><span class="de">Geht auch im Funkloch</span><span class="en">Works with no reception too</span></h3>
+        <p><span class="de">Zwei Android-Handys in der Nähe schreiben sich über Bluetooth. Einmal einschalten, beide brauchen Android 12.</span>
+           <span class="en">Two Android phones close together message each other over Bluetooth. Switch it on once; both need Android 12.</span></p>
+      </li>
+    </ul>
+  </section>
+
   <!-- ═══════════ Herunterladen ═══════════
        SEIT 15.10.2026 EINE KARTE JE PLATTFORM, DAS EIGENE GERAET ZUERST.
        Vorher standen acht gleich grosse Kaesten untereinander, auf dem Telefon
@@ -1081,15 +1146,19 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     </h2>
 
     <div class="schritte" id="schritte">
-      <h3><span class="de">In 3 Schritten starten</span><span class="en">Get started in 3 steps</span></h3>
+      <h3><span class="de">So geht es</span><span class="en">How it works</span></h3>
       <ol>
-        <li><span class="de"><b>Herunterladen:</b> nimm den Knopf für dein Gerät.</span>
-            <span class="en"><b>Download:</b> use the button for your device.</span></li>
-        <li><span class="de"><b>Installieren:</b> öffne die Datei. Eine Warnung ist bei einer kleinen App außerhalb der App-Stores normal; die Hilfe steht direkt unter den Knöpfen.</span>
-            <span class="en"><b>Install:</b> open the file. A warning is normal for a small app from outside the app stores; the help is right below the buttons.</span></li>
-        <li><span class="de"><b>Freund einladen:</b> zeig ihm deinen QR-Code oder schick ihm deine ID. Allein gibt es niemanden zum Schreiben.</span>
-            <span class="en"><b>Invite a friend:</b> show them your QR code or send them your ID. On your own there is nobody to write to.</span></li>
+        <li><span class="de"><b>Installieren.</b> Deine ID entsteht auf dem Gerät, ohne Anmeldung. Eine Warnung beim Installieren ist normal; die Hilfe steht direkt unter den Knöpfen.</span>
+            <span class="en"><b>Install.</b> Your ID is created on the device, no sign-up. A warning during install is normal; the help is right below the buttons.</span></li>
+        <li><span class="de"><b>12 Wörter aufschreiben.</b> Damit kommst du nach einem Handywechsel zurück.</span>
+            <span class="en"><b>Write down 12 words.</b> They bring you back when you change phones.</span></li>
+        <li><span class="de"><b>Freund einladen.</b> Schick ihm deinen Link oder zeig ihm deinen QR-Code.</span>
+            <span class="en"><b>Invite a friend.</b> Send them your link or show them your QR code.</span></li>
       </ol>
+      <p class="gut">
+        <span class="de"><b>Gut zu wissen:</b> Keine Anrufe, Gruppen bis 20 Leute. Für iPhone und Mac gibt es BitDM im Browser.</span>
+        <span class="en"><b>Good to know:</b> No calls, groups of up to 20 people. On iPhone and Mac, BitDM runs in the browser.</span>
+      </p>
     </div>
 
     <div class="dl-liste">
@@ -1105,9 +1174,65 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           <span class="en">Version 2.2.0 · 53 MB · Android 9 or newer</span>
         </p>
         <div class="act">
-          <a class="btn btn-primary" href="bitdm-2.2.0.apk" download>
+          <a class="btn btn-primary" href="bitdm-2.2.0.apk" download data-laedt="dl-laedt">
             <span class="de">APK herunterladen</span><span class="en">Download APK</span>
           </a>
+        </div>
+        <p class="dl-hilfe dl-danach" id="dl-laedt" role="status" hidden>
+          <span class="de"><b>Lädt.</b> Danach auf „Öffnen“ tippen. Meldung schon weg?
+            Öffne im Menü deines Browsers „Downloads“ und tippe auf die Datei.</span>
+          <span class="en"><b>Downloading.</b> Then tap “Open”. Is the message already
+            gone? Open “Downloads” in your browser's menu and tap the file.</span>
+        </p>
+        <!-- DIE FENSTER IN DER REIHENFOLGE, IN DER SIE KOMMEN, am 22.12.2026 mit
+             Chrome auf einem deutschen und einem englischen Android 17
+             nachgesehen. Der Schalter heisst dort "Dieser Quelle vertrauen";
+             andere Hersteller nennen ihn anders. "Einen Schritt zurück" NUR,
+             wenn "Installieren" nicht von selbst kommt: bei Chrome und F-Droid
+             kommt es, und wer dann zurueckgeht, bricht ab. -->
+        <div class="dl-hilfe">
+          <p><b><span class="de">Android fragt unterwegs nach</span><span class="en">Android asks a few things on the way</span></b></p>
+          <ol>
+            <li><span class="de"><b>„Die Datei könnte schädlich sein“:</b> Tippe auf „Trotzdem herunterladen“.</span>
+                <span class="en"><b>“File might be harmful”:</b> tap “Download anyway”.</span></li>
+            <li><span class="de"><b>Die Datei ist da:</b> Tippe auf „Öffnen“.</span>
+                <span class="en"><b>The file is there:</b> tap “Open”.</span></li>
+            <li><span class="de"><b>Dein Browser darf noch keine Apps installieren:</b> Tippe auf „Einstellungen“ und schalte „Dieser Quelle vertrauen“ ein. Auf manchen Handys heißt der Schalter etwas anders.</span>
+                <span class="en"><b>Your browser may not install apps yet:</b> tap “Settings” and turn on “Allow from this source”. On some phones the switch has a slightly different name.</span></li>
+            <li><span class="de"><b>„Installieren“:</b> Antippen, fertig. Kommt die Frage nicht von selbst, geh einen Schritt zurück.</span>
+                <span class="en"><b>“Install”:</b> tap it and you're done. If the question doesn't appear by itself, go back one step.</span></li>
+          </ol>
+          <p>
+            <span class="de">Android fragt das bei jeder App, die nicht aus dem Play
+              Store kommt, und das ist gut so. Ob du die echte Datei hast, zeigen die
+              <a href="#pruefwerte" data-auf>Prüfwerte</a>.</span>
+            <span class="en">Android asks this for every app from outside the Play
+              Store, and that's a good thing. The
+              <a href="#pruefwerte" data-auf>check values</a> tell you whether you have
+              the genuine file.</span>
+          </p>
+          <!-- Play Protect meldet sich nicht bei jedem (im Test ohne Google-Konto
+               nie), darum steht es nicht als Schritt da. Wortlaut wie in add.html. -->
+          <p>
+            <span class="de">Meldet sich auch noch Play Protect, tippe auf
+              „Weitere Details“ und dann auf „Trotzdem installieren“.</span>
+            <span class="en">If Play Protect speaks up as well, tap “More details”,
+              then “Install anyway”.</span>
+          </p>
+        </div>
+        <!-- F-DROID ZUERST, OBTAINIUM KLEIN (seit 22.12.2026). Beide halfen nur,
+             wenn man sie schon hat, und waren trotzdem zwei von drei grossen
+             Knoepfen. Obtainium zeigt beim Hinzufuegen Rohdaten und kuendigt an,
+             auf vielen Handys bald nicht mehr zu laufen. -->
+        <p class="dl-text">
+          <span class="de"><b>Updates von selbst</b> bekommst du über die kostenlose App
+            <a href="https://f-droid.org" rel="noopener">F-Droid</a> mit unserem eigenen
+            Verzeichnis. Hast du F-Droid schon, reicht der Knopf.</span>
+          <span class="en"><b>For automatic updates</b>, use the free app
+            <a href="https://f-droid.org" rel="noopener">F-Droid</a> with our own
+            repository. If you already have F-Droid, just tap the button.</span>
+        </p>
+        <div class="act">
           <!-- F-DROID: unser EIGENES Verzeichnis (bitdm.net/fdroid/repo), nicht
                der offizielle Katalog, der BitDM am 15.10.2026 abgelehnt hat. Es
                liefert bitgenau dieselbe APK wie oben, siehe
@@ -1117,40 +1242,38 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
                diese beiden Formen ab, die nackte https-Adresse oeffnete bloss den
                Browser (geprueft am 15.10.2026 mit F-Droid 2.0.1: Link -> Repo
                hinzufuegen -> 1.9.1 installiert -> bitgleich mit dieser APK).
-               Ohne F-Droid tut der Knopf nichts; QR-Code und Adresse stehen
-               deshalb unten unter "F-Droid-Verzeichnis". -->
-          <a class="btn" href="fdroidrepos://bitdm.net/fdroid/repo?fingerprint=7C35B6517F5E4E2D35729C15EE9AC0839930E44C773D57ED60A959CD8F1D6B85">
+               Ohne F-Droid tut der Knopf nichts, und der Browser sagt es nicht.
+               Bleibt die Seite vorn, erscheint darum der Satz darunter
+               (data-fehlt, Skript unter dieser Sektion). -->
+          <a class="btn" data-fehlt="fehlt-fdroid" href="fdroidrepos://bitdm.net/fdroid/repo?fingerprint=7C35B6517F5E4E2D35729C15EE9AC0839930E44C773D57ED60A959CD8F1D6B85">
             <span class="de">In F-Droid hinzufügen</span><span class="en">Add to F-Droid</span>
           </a>
-          <!-- OBTAINIUM: direkt obtainium:// und NICHT ueber die
-               Weiterleitungsseite apps.obtainium.imranr.dev, weil diese Seite
-               niemanden ueber Dritte schickt. Ohne Obtainium tut der Knopf
-               nichts; der Satz darunter sagt, was es ist. -->
-          <a class="btn" href="obtainium://app/%7B%22id%22%3A%22com.bitdm.bitdm%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FHenner4746%2FBitDM%22%2C%22author%22%3A%22Henner4746%22%2C%22name%22%3A%22BitDM%22%7D">
-            <span class="de">In Obtainium hinzufügen</span><span class="en">Add to Obtainium</span>
-          </a>
         </div>
-        <p class="dl-hilfe">
-          <span class="de"><b>Android fragt nach einer Erlaubnis.</b> Tippe auf die
-            heruntergeladene Datei und wähle „Aus dieser Quelle erlauben“, dann
-            „Installieren“. Das ist bei einer kleinen App ohne Google Play normal:
-            Android fragt bei jeder Datei, die nicht aus dem Play Store kommt.</span>
-          <span class="en"><b>Android asks for permission.</b> Tap the downloaded file
-            and choose "Allow from this source", then "Install". This is normal for a
-            small app outside Google Play: Android asks for every file that doesn't
-            come from the Play Store.</span>
+        <p class="dl-hilfe dl-danach" id="fehlt-fdroid" role="status" hidden>
+          <span class="de"><b>Nichts passiert?</b> Dann fehlt dir F-Droid noch. Nimm oben
+            „APK herunterladen“, oder hol dir zuerst
+            <a href="https://f-droid.org" rel="noopener">F-Droid</a> und tippe dann noch
+            einmal hier. Bist du am PC, scanne mit dem Handy den QR-Code unter
+            „F-Droid-Verzeichnis“.</span>
+          <span class="en"><b>Nothing happened?</b> Then you don't have F-Droid yet. Use
+            “Download APK” above, or get
+            <a href="https://f-droid.org" rel="noopener">F-Droid</a> first and tap here
+            again. On a computer, scan the QR code under “F-Droid repository” with
+            your phone.</span>
         </p>
-        <p class="dl-text">
-          <span class="de">Beim Installieren warnt Android, weil Google das Zertifikat
-            nicht kennt. Ob du die echte Datei hast, zeigen die Prüfwerte. Updates
-            kommen von selbst, über unser eigenes Verzeichnis in
-            <a href="https://f-droid.org" rel="noopener">F-Droid</a> oder über
-            <a href="https://github.com/ImranR98/Obtainium" rel="noopener">Obtainium</a>.</span>
-          <span class="en">Android warns you during install because Google doesn't
-            know the certificate. The check values tell you whether the file is
-            genuine. For automatic updates, add our own repository to
-            <a href="https://f-droid.org" rel="noopener">F-Droid</a> or use
-            <a href="https://github.com/ImranR98/Obtainium" rel="noopener">Obtainium</a>.</span>
+        <!-- OBTAINIUM: direkt obtainium:// und NICHT ueber die
+             Weiterleitungsseite apps.obtainium.imranr.dev, weil diese Seite
+             niemanden ueber Dritte schickt. -->
+        <p class="hint">
+          <span class="de">Du nutzt <a href="https://github.com/ImranR98/Obtainium" rel="noopener">Obtainium</a>?</span>
+          <span class="en">Do you use <a href="https://github.com/ImranR98/Obtainium" rel="noopener">Obtainium</a>?</span>
+          <a data-fehlt="fehlt-obtainium" href="obtainium://app/%7B%22id%22%3A%22com.bitdm.bitdm%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FHenner4746%2FBitDM%22%2C%22author%22%3A%22Henner4746%22%2C%22name%22%3A%22BitDM%22%7D"><span class="de">In Obtainium hinzufügen</span><span class="en">Add to Obtainium</span></a>
+        </p>
+        <p class="dl-hilfe dl-danach" id="fehlt-obtainium" role="status" hidden>
+          <span class="de"><b>Nichts passiert?</b> Dann ist Obtainium nicht installiert.
+            Du brauchst es nicht: Nimm oben „APK herunterladen“.</span>
+          <span class="en"><b>Nothing happened?</b> Then Obtainium isn't installed. You
+            don't need it: use “Download APK” above.</span>
         </p>
         <!-- QR-CODE: bilder/fdroid-repo.svg, aus genau der Adresse darunter
              erzeugt und am 15.10.2026 mit zbarimg gegengelesen. Dunkel auf
@@ -1186,7 +1309,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
             </div>
           </div>
         </details>
-        <details class="pruef-auf">
+        <details class="pruef-auf" id="pruefwerte">
           <summary><span class="de">Prüfwerte</span><span class="en">Check values</span></summary>
           <dl class="pruef">
             <dt><span class="de">Diese Datei</span><span class="en">This file</span></dt>
@@ -1262,6 +1385,19 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
             info", then "Run anyway". The warning appears because the app is unsigned.
             The check values below tell you whether you have the genuine file.</span>
         </p>
+        <!-- Smart App Control blockt unsignierte Programme ganz; Microsoft kennt
+             keine Ausnahme fuer einzelne Apps (k5-Pruefung vom 22.12.2026). Zum
+             Abschalten raten wir nicht, der Browser ist der Ausweg. -->
+        <p class="dl-hilfe">
+          <span class="de"><b>„Smart App Control“ hat die App blockiert?</b> Dann gibt
+            es den Knopf „Trotzdem ausführen“ nicht. Diese Schutzfunktion von
+            Windows 11 lässt keine Ausnahme für einzelne Apps zu. Nimm in dem Fall
+            <a href="/app/">BitDM im Browser</a>.</span>
+          <span class="en"><b>“Smart App Control” blocked the app?</b> Then there is no
+            “Run anyway” button. This Windows 11 protection has no exception for
+            individual apps. In that case use
+            <a href="/app/">BitDM in the browser</a>.</span>
+        </p>
         <p class="dl-text">
           <span class="de">Der Installer kommt ohne Adminrechte aus und richtet BitDM
             nur für deinen Benutzer ein. Beim ersten Start warnt Windows, weil die
@@ -1293,8 +1429,13 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
 
       <!-- LINUX. Gebaut auf einem Ubuntu-22.04-Runner von GitHub
            (.github/workflows/linux.yml, ausgeloest vom Versions-Tag), der das
-           Paket an den Release haengt. Hier liegt es nicht, darum fuehrt der
-           Knopf zum Release. Am 17.10.2026 lief 1.9.1 in einem Debian-13-Container
+           Paket an den Release haengt. Hier liegt es nicht, darum laedt der Knopf
+           direkt vom Release (seit 22.12.2026; vorher fuehrte er auf die
+           Release-Seite, und die Datei stand dort unter vier Bildschirmen Text).
+           2.2.0: 16 051 802 Byte = 15,3 MiB ("15 MB"). Der Pruefwert ist am
+           22.12.2026 aus der Datei gerechnet und stimmt mit dem .sha256 am
+           Release ueberein. BEI JEDEM RELEASE NEU: Adresse, Groesse, Pruefwert.
+           Am 17.10.2026 lief 1.9.1 in einem Debian-13-Container
            (d1664f5, README "Linux"); auf echter Hardware noch nicht. Der Text
            sagt das. -->
       <article class="dl" data-plattform="linux">
@@ -1304,30 +1445,44 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           <span class="dl-etikett"><span class="de">zum Ausprobieren</span><span class="en">to try out</span></span>
         </div>
         <p class="dl-meta">
-          <span class="de">Version 2.2.0 · x64 · braucht GTK 3 und libsecret</span>
-          <span class="en">Version 2.2.0 · x64 · needs GTK 3 and libsecret</span>
+          <span class="de">Version 2.2.0 · x64 · tar.gz 15 MB · braucht GTK 3 und libsecret</span>
+          <span class="en">Version 2.2.0 · x64 · tar.gz 15 MB · needs GTK 3 and libsecret</span>
         </p>
         <div class="act">
-          <a class="btn btn-primary" href="https://github.com/Henner4746/BitDM/releases/tag/v2.2.0">
-            <span class="de">Paket auf GitHub</span><span class="en">Package on GitHub</span>
+          <a class="btn btn-primary" href="https://github.com/Henner4746/BitDM/releases/download/v2.2.0/bitdm-linux-x64-2.2.0.tar.gz">
+            <span class="de">Paket herunterladen</span><span class="en">Download package</span>
           </a>
         </div>
         <p class="dl-text">
-          <span class="de">Auf der GitHub-Seite lädst du die Datei
-            <code>bitdm-linux-x64-2.2.0.tar.gz</code> herunter. Auspacken,
-            <code>./bitdm</code> starten; ohne entsperrten Schlüsselbund zeigt es
+          <span class="de">Die Datei kommt direkt von GitHub. Entpacke sie in einen
+            eigenen Ordner und starte dort
+            <code class="ganz">./bitdm</code>; ohne entsperrten Schlüsselbund zeigt es
             eine Meldung mit „Erneut versuchen“. Benachrichtigungen
             sind dabei, auf einem echten Rechner aber noch nicht geprüft. Getestet haben
             wir es bisher nur in einem Debian-Container. Zum Selbstbauen siehe
             <code>docs/LINUX.md</code>.</span>
-          <span class="en">On the GitHub page, download the file
-            <code>bitdm-linux-x64-2.2.0.tar.gz</code>. Unpack it and run
-            <code>./bitdm</code>; if your keyring isn't unlocked, it shows a message
+          <span class="en">The file comes straight from GitHub. Unpack it into a
+            folder of its own and run
+            <code class="ganz">./bitdm</code> there; if your keyring isn't unlocked, it shows a message
             with "Try again". Notifications are included, but not yet
             tested on a real computer.
             We've only tested it in a Debian container so far. To
             build it yourself, see <code>docs/LINUX.md</code>.</span>
         </p>
+        <details class="pruef-auf">
+          <summary><span class="de">Prüfwerte</span><span class="en">Check values</span></summary>
+          <dl class="pruef">
+            <dt>tar.gz</dt>
+            <dd><code>6107ef51224b8db3022b829a458eb98512bdc66e7b7ba0cb12d7177c05ed566a</code>
+              <code class="befehl">sha256sum bitdm-linux-x64-2.2.0.tar.gz</code></dd>
+          </dl>
+          <p class="hint">
+            <span class="de">Derselbe Wert steht neben der Datei auf der
+              <a href="https://github.com/Henner4746/BitDM/releases/tag/v2.2.0" rel="noopener">GitHub-Seite zu 2.2.0</a>.</span>
+            <span class="en">The same value is next to the file on the
+              <a href="https://github.com/Henner4746/BitDM/releases/tag/v2.2.0" rel="noopener">GitHub page for 2.2.0</a>.</span>
+          </p>
+        </details>
       </article>
 
       <!-- WEB-APP unter /app/: derselbe Quellcode als Browser-Bau, nichts von
@@ -1344,12 +1499,38 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           <span class="de">Ohne Installation</span><span class="en">Nothing to install</span>
         </p>
         <p class="dl-text dl-nur" data-fuer="ios">
-          <span class="de">Für das iPhone gibt es keine App. Die Web-App läuft in Safari.</span>
-          <span class="en">There is no iPhone app. The web app runs in Safari.</span>
+          <!-- webkit.org/tracking-prevention: Safari loescht gespeicherte Daten
+               einer Seite nach sieben Tagen Nutzung ohne Besuch; Seiten auf dem
+               Home-Bildschirm nimmt es davon aus. Ihr Speicher ist von dem in
+               Safari getrennt, deshalb erst ablegen, dann einrichten. ERST den
+               Knopf: von dieser Seite aus landete nicht BitDM, sondern die
+               Webseite auf dem Home-Bildschirm (nur /app/ hat ein Manifest).
+               Das App-Passwort, weil ohne eines auch dort nichts bleibt. -->
+          <span class="de">Für das iPhone gibt es keine App, aber BitDM läuft in Safari.
+            <b>Lege es auf den Home-Bildschirm, bevor du es einrichtest:</b> Tippe
+            hier auf „Im Browser öffnen“, dann in Safari auf „Teilen“ und „Zum
+            Home-Bildschirm“. Öffne BitDM ab dann über das neue Symbol und lege
+            dort ein App-Passwort fest. In Safari selbst können deine ID und deine
+            Nachrichten gelöscht werden, wenn du BitDM eine Woche lang nicht
+            öffnest. Die ID holst du mit den zwölf Wörtern zurück, die
+            Nachrichten nicht.</span>
+          <span class="en">There is no iPhone app, but BitDM runs in Safari.
+            <b>Add it to the Home Screen before you set it up:</b> tap “Open in
+            the browser” here, then “Share” and “Add to Home Screen” in Safari.
+            From then on, open BitDM with the new icon and set an app password
+            there. In Safari itself, your ID and your messages may be deleted if
+            you don't open BitDM for a week. The twelve words bring the ID back,
+            but not the messages.</span>
         </p>
         <p class="dl-text dl-nur" data-fuer="mac">
-          <span class="de">Für den Mac gibt es keine App. Die Web-App läuft in jedem Browser.</span>
-          <span class="en">There is no Mac app. The web app runs in any browser.</span>
+          <span class="de">Für den Mac gibt es keine App, aber BitDM läuft im
+            Browser. In Safari kann deine ID samt Nachrichten verschwinden, wenn
+            du BitDM eine Woche lang nicht öffnest. Notiere die zwölf Wörter;
+            sie bringen die ID zurück, die Nachrichten nicht.</span>
+          <span class="en">There is no Mac app, but BitDM runs in the browser. In
+            Safari your ID and messages can disappear if you don't open BitDM for
+            a week. Write down the twelve words; they bring the ID back, but not
+            the messages.</span>
         </p>
         <div class="act">
           <a class="btn btn-primary" href="/app/">
@@ -1359,11 +1540,11 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         <p class="dl-text">
           <span class="de">Nachrichten, Gruppen und Kontakte gehen, Anhänge,
             Sprachnachrichten und der Nahbereich nicht. Nachrichten kommen nur an,
-            solange der Tab offen ist. Ohne App-Passwort ist deine Identität nach dem Neuladen weg,
+            solange der Tab offen ist. Ohne App-Passwort ist deine ID nach dem Neuladen weg,
             und du holst sie mit den zwölf Wörtern zurück.</span>
           <span class="en">Messages, groups and contacts work; attachments, voice
             messages and nearby mode don't. Messages only arrive while the tab
-            is open. Without an app password your identity is gone after a reload,
+            is open. Without an app password your ID is gone after a reload,
             and you'll need the twelve words again.</span>
         </p>
       </article>
@@ -1373,22 +1554,18 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     <!-- BIS 18.10.2026 STAND DER KASTEN IM SEITENKOPF unter dem Downloadknopf.
          Er sollte aus dem ersten Bildschirm heraus; hier unter den Geraeten
          sieht ihn, wer eine Datei holt. -->
-    <!-- SEIT 2.2.0 (21.12.2026): die Neuheit dieser Fassung. BEI JEDEM RELEASE
+    <!-- SEIT 2.2.0 (21.12.2026): was diese Version Neues bringt. BEI JEDEM RELEASE
          nachziehen; nach 2.1.0 stand hier drei Wochen lang noch 2.0.0.
          Der Hinweis fuer 1.9.x bleibt als letzter Satz: 1.9.x und ab 2.0.0
          bauen keine Sitzung miteinander auf (libsignal, PQXDH Pflicht). -->
     <p class="vorab">
-      <b><span class="de">Neu: Fassung 2.2.0</span><span class="en">New: version 2.2.0</span></b>
-      <span class="de">Absender blockieren und Missbrauch melden,
-        Einladungslinks, Namen, die nur du siehst, Weiterleiten, mehrere Fotos
-        auf einmal und Hilfe in der App. Benachrichtigungen gibt es jetzt auch
-        unter Windows und Linux, dort aber noch nicht auf echten Rechnern
-        geprüft. Wer noch 1.9.x hat: Seit 2.0.0 müssen beide Seiten
-        aktualisieren.</span>
-      <span class="en">Block senders and report abuse, invite links,
-        names only you see, forwarding, several photos at once and help inside
-        the app. Notifications are now included on Windows and Linux too, but
-        not yet tested on real computers. Still on 1.9.x? Since 2.0.0 both sides need to update.</span>
+      <b><span class="de">Neu in 2.2.0</span><span class="en">New in 2.2.0</span></b>
+      <span class="de">Namen für Kontakte, Einladungslinks, Weiterleiten,
+        mehrere Fotos auf einmal und Hilfe in der App. Wer noch 1.9.x hat: Seit
+        2.0.0 müssen beide Seiten aktualisieren.</span>
+      <span class="en">Names for contacts, invite links, forwarding, several
+        photos at once and help inside the app. Still on 1.9.x? Since 2.0.0 both
+        sides need to update.</span>
     </p>
 
     <p class="dl-fehlt">
@@ -1396,21 +1573,29 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       <span class="en">No Google Play, no app for iPhone or Mac.</span>
     </p>
 
-    <div class="dl-bescheid">
+    <!-- KEIN FORMULAR MEHR (seit 22.12.2026). Bis dahin stand hier ein Feld fuer
+         die E-Mail-Adresse mit "Senden". Verschickt hat es nichts: es oeffnete
+         nur das Mailprogramm, und wer dort nicht noch einmal auf Senden
+         drueckte, wartete vergeblich. Der Absender steht ohnehin in der Mail.
+         email_off: gegen Cloudflares Adressersatz, siehe Fusszeile. -->
+    <div class="dl-bescheid" id="bescheid">
+      <h3><span class="de">Bescheid sagen</span><span class="en">Notify me</span></h3>
       <p>
-        <span class="de">Wir sagen Bescheid, wenn eine neue Version da ist. Eine Liste
-          führen wir nicht; die Adresse liegt in einem Postfach und sonst nirgends.</span>
-        <span class="en">Leave your e-mail to hear about new versions. We don't keep
-          a mailing list; your address goes to one mailbox and nowhere else.</span>
+        <span class="de">Du willst wissen, wann eine neue Version da ist? Schreib
+          uns kurz, dann sagen wir dir Bescheid. Eine Liste auf einem Server führen
+          wir nicht; deine Adresse liegt nur in unserem Postfach.</span>
+        <span class="en">Want to know when there's a new version? Drop us a line
+          and we'll let you know. We don't keep a list on a server; your address only
+          sits in our mailbox.</span>
       </p>
-      <form class="field" id="notify">
-        <label for="mail" class="screen" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">E-Mail</label>
-        <input id="mail" type="email" name="mail" required
-               placeholder="du@beispiel.de" data-en-placeholder="you@example.com" autocomplete="email" spellcheck="false">
-        <button class="btn btn-primary" type="submit" style="width:auto;white-space:nowrap">
-          <span class="de">Senden</span><span class="en">Send</span>
-        </button>
-      </form>
+      <!--email_off--><a class="btn btn-primary de" href="mailto:kontakt@bitdm.net?subject=BitDM%3A%20neue%20Versionen&amp;body=Bitte%20gebt%20mir%20Bescheid%2C%20wenn%20eine%20neue%20Version%20da%20ist.">Mail öffnen</a><a class="btn btn-primary en" href="mailto:kontakt@bitdm.net?subject=BitDM%3A%20new%20versions&amp;body=Please%20let%20me%20know%20when%20there%20is%20a%20new%20version.">Open mail</a><!--/email_off-->
+      <p class="hint">
+        <span class="de">Öffnet dein Mailprogramm. Abschicken musst du selbst.
+          Geht nichts auf, schreib an <!--email_off-->kontakt@bitdm.net<!--/email_off-->.</span>
+        <span class="en">This opens your mail app. You have to press send
+          yourself. If nothing opens, write to
+          <!--email_off-->kontakt@bitdm.net<!--/email_off-->.</span>
+      </p>
     </div>
   </section>
 
@@ -1428,6 +1613,43 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     if (!el) return;
     el.parentNode.insertBefore(el, el.parentNode.firstElementChild);
     el.classList.add('dl-dein');
+  })();
+
+  // NACH DEM TIPPEN SAGEN, WIE ES WEITERGEHT (seit 22.12.2026). Chromes Meldung
+  // "Datei heruntergeladen" verschwindet nach Sekunden, danach sah die Seite
+  // aus wie vorher. Nicht am PC: dort oeffnet die APK niemand.
+  (function () {
+    var geraet = document.documentElement.getAttribute('data-geraet');
+    document.querySelectorAll('[data-laedt]').forEach(function (a) {
+      a.addEventListener('click', function () {
+        if (geraet && geraet !== 'android') return;
+        document.getElementById(a.getAttribute('data-laedt')).hidden = false;
+      });
+    });
+
+    // Knoepfe, die eine andere App oeffnen: fehlt sie, tut der Browser nichts
+    // und sagt es nicht. Ist die Seite nach 1,5 s noch vorn, sagen wir es
+    // (derselbe Weg wie in add.html).
+    var uhr = 0;
+    function gewechselt() { clearTimeout(uhr); }
+    document.addEventListener('visibilitychange', function () { if (document.hidden) gewechselt(); });
+    window.addEventListener('pagehide', gewechselt);
+    window.addEventListener('blur', gewechselt);
+    document.querySelectorAll('[data-fehlt]').forEach(function (a) {
+      var satz = document.getElementById(a.getAttribute('data-fehlt'));
+      a.addEventListener('click', function () {
+        satz.hidden = true;
+        clearTimeout(uhr);
+        uhr = setTimeout(function () { if (!document.hidden) satz.hidden = false; }, 1500);
+      });
+    });
+
+    // Verweise auf die Pruefwerte klappen sie gleich auf.
+    document.querySelectorAll('a[data-auf]').forEach(function (a) {
+      a.addEventListener('click', function () {
+        document.getElementById(a.getAttribute('href').slice(1)).open = true;
+      });
+    });
   })();
 
   // "Adresse kopieren" erst zeigen, wenn es die Zwischenablage gibt. Ohne
@@ -1464,8 +1686,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
        beim Laden ungesehen weiter unten. -->
   <section class="wrap mod" id="adresse">
     <div class="mod-head">
-      <span class="screen screen-lit de">Modul · Adresse</span>
-      <span class="screen screen-lit en">Module · address</span>
+      <span class="screen screen-lit de">Modul · Deine ID</span>
+      <span class="screen screen-lit en">Module · Your ID</span>
       <h2>
         <span class="de">Deine Identität passt in 56 Zeichen</span>
         <span class="en">Your identity fits in 56 characters</span>
@@ -1473,8 +1695,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     </div>
     <div class="display">
       <div class="display-head">
-        <span class="screen screen-lit de">Adresse · öffentlicher Schlüssel</span>
-        <span class="screen screen-lit en">Address · public key</span>
+        <span class="screen screen-lit de">ID · öffentlicher Schlüssel</span>
+        <span class="screen screen-lit en">ID · public key</span>
         <span class="rule"></span>
         <span class="screen de">Beispiel</span>
         <span class="screen en">Example</span>
@@ -1491,7 +1713,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
            dieselbe wie jeder andere. Sie ist ein Beispiel und kein
            Schlüssel — das steht in der Fussnote der Seite. -->
       <div id="addr" role="img"
-           aria-label="Beispiel einer BitDM-Adresse: 56 Zeichen in 14 Gruppen" data-en-aria-label="Example of a BitDM address: 56 characters in 14 groups"
+           aria-label="Beispiel einer BitDM-ID: 56 Zeichen in 14 Gruppen" data-en-aria-label="Example of a BitDM ID: 56 characters in 14 groups"
         ><span class="grp"><span class="ch">m</span><span class="ch">b</span><span class="ch">m</span><span class="ch">7</span></span><span class="grp"><span class="ch">7</span><span class="ch">4</span><span class="ch">g</span><span class="ch">7</span></span><span class="grp"><span class="ch">o</span><span class="ch">w</span><span class="ch">k</span><span class="ch">l</span></span><span class="grp"><span class="ch">4</span><span class="ch">i</span><span class="ch">q</span><span class="ch">v</span></span><span class="grp"><span class="ch">p</span><span class="ch">i</span><span class="ch">7</span><span class="ch">a</span></span><span class="grp"><span class="ch">w</span><span class="ch">e</span><span class="ch">c</span><span class="ch">f</span></span><span class="grp"><span class="ch">4</span><span class="ch">h</span><span class="ch">y</span><span class="ch">c</span></span><span class="grp"><span class="ch">t</span><span class="ch">o</span><span class="ch">h</span><span class="ch">4</span></span><span class="grp"><span class="ch">z</span><span class="ch">k</span><span class="ch">7</span><span class="ch">y</span></span><span class="grp"><span class="ch">b</span><span class="ch">l</span><span class="ch">r</span><span class="ch">i</span></span><span class="grp"><span class="ch">z</span><span class="ch">l</span><span class="ch">x</span><span class="ch">w</span></span><span class="grp"><span class="ch">y</span><span class="ch">w</span><span class="ch">b</span><span class="ch">o</span></span><span class="grp"><span class="ch">c</span><span class="ch">p</span><span class="ch">g</span><span class="ch">y</span></span><span class="grp"><span class="ch">7</span><span class="ch">c</span><span class="ch">w</span><span class="ch">y</span></span></div>
 
       <div class="display-foot">
@@ -1511,13 +1733,13 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     <div class="adresse-text">
       <p class="de">
         Die meisten Messenger wollen als Erstes deine Telefonnummer, BitDM will
-        gar nichts. Beim ersten Start erzeugt die App ein Schlüsselpaar; die Adresse
+        gar nichts. Beim ersten Start erzeugt die App ein Schlüsselpaar; die ID
         oben ist dessen öffentlicher Teil, lesbar kodiert und mit einer Prüfsumme
         gegen Vertipper.
       </p>
       <p class="de">
         <strong>Ein Server kann dir also keinen falschen Schlüssel
-        unterschieben</strong>, denn dafür müsste er eine Adresse ändern, die du schon hast.
+        unterschieben</strong>, denn dafür müsste er eine ID ändern, die du schon hast.
       </p>
       <!-- BIS 17.10.2026 STAND HIER "libsignal, derselben Bibliothek, die
            Signal benutzt". Das hatte 25dd038 an dieser Stelle uebersehen:
@@ -1525,18 +1747,18 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
            (18.10.2026) stimmt es: die App rechnet mit Signals libsignal. -->
       <p class="de">
         Verschlüsselt wird mit dem <strong>Signal-Protokoll</strong>, seit
-        Fassung 2.0.0 über Signals eigene Bibliothek libsignal. Jede Nachricht bekommt ihren
+        Version 2.0.0 über Signals eigene Bibliothek libsignal. Jede Nachricht bekommt ihren
         eigenen Schlüssel für <strong>AES mit 256 Bit</strong>. Weiter unten
         stehen alle Verfahren Zeile für Zeile.
       </p>
       <p class="en">
         Most messengers want your phone number first; BitDM doesn't ask for
-        anything. On first launch the app generates a key pair. The address above
+        anything. On first launch the app generates a key pair. The ID above
         is the public half, in a readable encoding with a checksum against typos.
       </p>
       <p class="en">
         <strong>A server can't slip you a fake key</strong>, since it would have
-        to change an address you already have.
+        to change an ID you already have.
       </p>
       <p class="en">
         For encryption BitDM uses the <strong>Signal protocol</strong>, and
@@ -1585,19 +1807,24 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
 
     <ul class="sees">
       <li class="no"><span class="what de">Inhalt der Nachricht</span><span class="what en">Message content</span><span class="verdict de">unsichtbar</span><span class="verdict en">invisible</span></li>
-      <!-- BIS 17.10.2026 STAND HIER "Anzeigename deiner Kontakte". Die App
-           zeigt aber gar keine Namen ('noNames' in data.dart: "Namen gibt es
-           nicht, auch nicht lokal"); die Zeile versprach Schutz fuer etwas,
-           das es nicht gibt. Den Namen einer Gruppe gibt es: er reist im
-           Gruppenstand (Payload.gruppenStand, _verkuendeStand in
-           real_messenger_core.dart) ueber _sendeSteuerung durch den normalen,
-           verschluesselten Ausgang. -->
+      <!-- Seit 2.2.0 gibt man Kontakten eigene Namen (core/spitzname.dart). Sie
+           bleiben auf dem Geraet, es gibt keine Nutzlast, die sie traegt. Der
+           Name einer Gruppe reist dagegen, aber verschluesselt (Payload.
+           gruppenStand, _sendeSteuerung in real_messenger_core.dart). -->
+      <li class="no"><span class="what de">Namen, die du Kontakten gibst</span><span class="what en">Names you give your contacts</span><span class="verdict de">bleiben bei dir</span><span class="verdict en">stay with you</span></li>
       <li class="no"><span class="what de">Name einer Gruppe</span><span class="what en">A group's name</span><span class="verdict de">unsichtbar</span><span class="verdict en">invisible</span></li>
-      <li class="yes"><span class="what de">Absender- und Empfängeradresse</span><span class="what en">Sender and recipient address</span><span class="verdict de">sichtbar</span><span class="verdict en">visible</span></li>
+      <li class="yes"><span class="what de">Absender- und Empfänger-ID</span><span class="what en">Sender and recipient ID</span><span class="verdict de">sichtbar</span><span class="verdict en">visible</span></li>
       <li class="yes"><span class="what de">Zeitpunkt und ungefähre Größe</span><span class="what en">Time and rough size</span><span class="verdict de">sichtbar</span><span class="verdict en">visible</span></li>
       <li class="no"><span class="what de">Die genaue Länge einer Nachricht</span><span class="what en">The exact length of a message</span><span class="verdict de">unsichtbar</span><span class="verdict en">invisible</span></li>
-      <li class="yes"><span class="what de">Wer gerade verbunden ist</span><span class="what en">Who is currently connected</span><span class="verdict de">sichtbar</span><span class="verdict en">visible</span></li>
+      <li class="yes"><span class="what de">Wer gerade verbunden ist, mit welcher IP-Adresse</span><span class="what en">Who is currently connected, from which IP address</span><span class="verdict de">sichtbar</span><span class="verdict en">visible</span></li>
+      <li class="yes"><span class="what de">Wie viele Geräte zu einer ID gehören</span><span class="what en">How many devices belong to an ID</span><span class="verdict de">sichtbar</span><span class="verdict en">visible</span></li>
     </ul>
+    <p class="hint">
+      <span class="de">Alles, was der Server speichert, und wie lange, steht in der
+        <a href="privacy.html">Datenschutzerklärung</a>.</span>
+      <span class="en">Everything the server stores, and for how long, is in the
+        <a href="privacy.html">privacy policy</a>.</span>
+    </p>
   </section>
 
   <!-- ═══════════ Signalweg ═══════════ -->
@@ -1613,10 +1840,17 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         Bluetooth und schickt die Nachricht direkt, ohne WLAN, Mobilfunkdaten oder
         Rechenzentrum. Solche Nachrichten sind mit <strong>Direkt</strong>
         markiert, wie im Chat oben.</p>
+      <!-- AB WERK AUS: naheAn = false in app/lib/core/models.dart. -->
+      <p class="de"><strong>Schaltet es vorher ein</strong>, auf beiden Telefonen:
+        Einstellungen, „Bluetooth benutzen“. Beide brauchen Android 12 und
+        Bluetooth 5, und ihr müsst schon Kontakte sein.</p>
       <p class="en">If two phones are close together, BitDM finds the other over
         Bluetooth and sends the message directly, without Wi-Fi, mobile data or a
         data centre. Those messages are labelled <strong>Direct</strong>, as in
         the chat at the top.</p>
+      <p class="en"><strong>Switch it on first</strong>, on both phones:
+        Settings, “Use Bluetooth”. Both need Android 12 and Bluetooth 5, and you
+        have to be contacts already.</p>
     </div>
 
     <div class="fact">
@@ -1628,10 +1862,10 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
 
     <p>
       <span class="de">Knifflig ist das <em>Finden</em>. Sendet ein Telefon seine
-        Adresse aus, kennt sie jeder in Reichweite, und wer sie über Tage immer
+        ID aus, kennt sie jeder in Reichweite, und wer sie über Tage immer
         wieder auffängt, kann verfolgen, wo du unterwegs bist.</span>
       <span class="en">The tricky part is <em>finding</em> each other. If a phone
-        broadcast its address, everyone in range would learn it, and anyone who
+        broadcast its ID, everyone in range would learn it, and anyone who
         caught it again over several days could follow your movements.</span>
     </p>
 
@@ -1670,28 +1904,31 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </figure>
       <figure>
         <img src="bilder/meine-id.webp" width="620" height="1200" loading="lazy"
-             alt="Der eigene Ausweis: ein QR-Code und dieselbe Adresse in
+             alt="Der eigene Ausweis: ein QR-Code und dieselbe ID in
                   vierzehn Blöcken zum Vorlesen."
-             data-en-alt="Your own ID: a QR code and the same address in
+             data-en-alt="Your own ID: a QR code and the same ID in
                   fourteen blocks to read out loud.">
         <figcaption>
-          <span class="de">Deine Adresse, also dein Schlüssel, als QR-Code und in
+          <span class="de">Deine ID, also dein Schlüssel, als QR-Code und in
             Blöcken zum Vorlesen.</span>
-          <span class="en">Your address, which is your key, as a QR code and in
+          <span class="en">Your ID, which is your key, as a QR code and in
             blocks to read out.</span>
         </figcaption>
       </figure>
     </div>
 
     <p class="hint">
-      <span class="de">Beide Geräte brauchen Android 12 oder neuer und Bluetooth 5.
-        Bei einem ganz neuen Kontakt laufen mit der ersten Nachricht auch die
-        Schlüssel über Funk, die Gegenseite muss also kurz in Reichweite sein.
-        Anhänge lassen sich so nicht schicken.</span>
-      <span class="en">Both devices need Android 12 or newer and Bluetooth 5.
-        For a brand-new contact, keys are exchanged over the air with the first
-        message, so the other phone has to be in range for a moment.
-        Attachments can't be sent this way.</span>
+      <!-- BIS 22.12.2026 STAND HIER, ein ganz neuer Kontakt gehe auch ueber
+           Funk. Eine Kontaktanfrage geht nur ueber den Relay (data.dart,
+           reqWaitsNote; nahweg_test "EIN NEUER KONTAKT ENTSTEHT NICHT UEBER
+           FUNK"). -->
+      <span class="de">Kontakte werdet ihr vorher über das Internet, eine
+        Kontaktanfrage geht nicht über Bluetooth. Auch Anhänge lassen sich so
+        nicht schicken. Die Reichweite haben wir auf zwei Metern im selben Raum
+        gemessen.</span>
+      <span class="en">Become contacts over the internet beforehand; a contact
+        request doesn't go over Bluetooth. Attachments can't be sent this way
+        either. We measured the range at two metres in the same room.</span>
     </p>
   </section>
 
@@ -1716,7 +1953,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     <div class="path">
       <div class="step">
         <span class="screen de">Schritt 1</span><span class="screen en">Step 1</span>
-        <h3><span class="de">Adresse eintragen</span><span class="en">Add the address</span></h3>
+        <h3><span class="de">ID eintragen</span><span class="en">Add the ID</span></h3>
         <p class="de">Du fügst die 56 Zeichen deines Gegenübers ein. Bei einem
           Vertipper passt die Prüfsumme nicht, also wird nichts gesendet.</p>
         <p class="en">Paste your contact's 56 characters. With a typo the checksum
@@ -1798,7 +2035,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </h2>
       <!-- BIS 17.10.2026 STAND HIER "libsignal, der Bibliothek hinter Signal".
            25dd038 hatte die Stelle uebersehen. -->
-      <p class="de">Das Protokoll stammt von Signal, und seit Fassung 2.0.0 auch
+      <p class="de">Das Protokoll stammt von Signal, und seit Version 2.0.0 auch
         der Code dafür: <strong>libsignal</strong>, Signals eigene Bibliothek in
         Rust. Bis 1.9.x war es libsignal_protocol_dart, eine Dart-Portierung aus
         der Community.</p>
@@ -1826,8 +2063,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </div>
       <div class="plate-row">
         <dt><span class="de">Unterschriften</span><span class="en">Signatures</span></dt>
-        <dd><span class="de">XEdDSA: Ed25519-Signaturen mit demselben Curve25519-Schlüssel, der auch die Adresse ist.</span>
-            <span class="en">XEdDSA: Ed25519 signatures using the same Curve25519 key that is also the address.</span></dd>
+        <dd><span class="de">XEdDSA: Ed25519-Signaturen mit demselben Curve25519-Schlüssel, der auch die ID ist.</span>
+            <span class="en">XEdDSA: Ed25519 signatures using the same Curve25519 key that is also the ID.</span></dd>
       </div>
       <div class="plate-row">
         <dt><span class="de">Länge verschleiern</span><span class="en">Length hiding</span></dt>
@@ -1840,9 +2077,9 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
             <span class="en">BIP39 (PBKDF2-HMAC-SHA512, 2048 rounds) turns them into a seed, from which HKDF-SHA256 derives separate keys for identity and database. The words themselves are the original.</span></dd>
       </div>
       <div class="plate-row">
-        <dt><span class="de">Die Adresse</span><span class="en">The address</span></dt>
-        <dd><span class="de">32 Byte öffentlicher Schlüssel plus 3 Byte SHA-256-Prüfsumme in Base32, zusammen 56 Zeichen. Wer deine Adresse hat, hat damit deinen Schlüssel.</span>
-            <span class="en">32 bytes of public key plus a 3-byte SHA-256 checksum in Base32, 56 characters in total. If someone has your address, they have your key.</span></dd>
+        <dt><span class="de">Die ID</span><span class="en">The ID</span></dt>
+        <dd><span class="de">32 Byte öffentlicher Schlüssel plus 3 Byte SHA-256-Prüfsumme in Base32, zusammen 56 Zeichen. Wer deine ID hat, hat damit deinen Schlüssel.</span>
+            <span class="en">32 bytes of public key plus a 3-byte SHA-256 checksum in Base32, 56 characters in total. If someone has your ID, they have your key.</span></dd>
       </div>
     </dl>
   </section>
@@ -1875,8 +2112,12 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </div>
       <div class="plate-row">
         <dt><span class="de">Vier Wege hinein</span><span class="en">Four ways in</span></dt>
-        <dd><span class="de">Fingerabdruck, Gerätesperre, App-Passwort oder ein Sicherheitsschlüssel per NFC oder Kabel (CTAP2 <code>hmac-secret</code>, etwa YubiKey). Ohne den Stick geht die App dann nicht auf, auch nicht mit dem richtigen Passwort.</span>
-            <span class="en">Fingerprint, device lock, app password, or a security key over NFC or cable (CTAP2 <code>hmac-secret</code>, e.g. YubiKey). Then the app won't open without the key, even with the right password.</span></dd>
+        <!-- BIS 22.12.2026 STAND HIER "Ohne den Stick geht die App dann nicht auf,
+             auch nicht mit dem richtigen Passwort". Falsch: jedes Fach der Sperre
+             oeffnet fuer sich allein (Kopf von core/lock/key_vault.dart,
+             _oeffneMit in vault_store.dart). -->
+        <dd><span class="de">Fingerabdruck, Gerätesperre, App-Passwort oder ein Sicherheitsschlüssel per NFC oder Kabel (CTAP2 <code>hmac-secret</code>, etwa YubiKey). Jede eingerichtete Methode öffnet allein. Soll es nur mit dem Stick gehen, richte keine andere ein, am besten aber einen zweiten Stick als Ersatz.</span>
+            <span class="en">Fingerprint, device lock, app password, or a security key over NFC or cable (CTAP2 <code>hmac-secret</code>, e.g. YubiKey). Each method you set up opens the app on its own. If only the key should work, don't set up any other method, but do add a second key as a spare.</span></dd>
       </div>
       <div class="plate-row">
         <dt><span class="de">Alles löschen</span><span class="en">Wipe</span></dt>
@@ -1978,17 +2219,19 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       <span class="screen screen-lit de">Modul · Desktop</span>
       <span class="screen screen-lit en">Module · desktop</span>
       <h2>
-        <span class="de">Am PC fehlen drei Dinge</span>
-        <span class="en">Three things the PC version lacks</span>
+        <span class="de">Was am PC fehlt</span>
+        <span class="en">What the PC version lacks</span>
       </h2>
       <p class="de">Einige Teile von BitDM stecken ganz im Android-Code und haben
-        unter Windows kein Gegenstück: der Nahbereich über Bluetooth, der
-        Weckdienst für Push und jede Sperre außer dem App-Passwort. Am PC fehlen
-        sie deshalb ganz, statt angeboten zu werden und zu scheitern.</p>
+        unter Windows und Linux kein Gegenstück: der Nahbereich über Bluetooth,
+        Sprachnachrichten, Push, das Scannen von QR-Codes und jede Sperre außer
+        dem App-Passwort. Am PC fehlen sie deshalb ganz, statt angeboten zu
+        werden und zu scheitern.</p>
       <p class="en">Some parts of BitDM are written entirely in Android code and
-        have no Windows counterpart: the nearby exchange over Bluetooth, the push
-        wake-up and every lock option except the app password. The PC version
-        leaves them out rather than offering something that would fail.</p>
+        have no counterpart on Windows and Linux: the nearby exchange over
+        Bluetooth, voice messages, push, scanning QR codes and every lock option
+        except the app password. The PC version leaves them out rather than
+        offering something that would fail.</p>
     </div>
 
     <!-- HIER STAND BIS 17.10.2026 ein Absatz ueber den ersten Windows-Bau vom
@@ -2017,6 +2260,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       <li class="yes"><span class="what de">Verschlüsselte Datenbank auf der Platte</span><span class="what en">Encrypted database on disk</span><span class="verdict de">auch am PC</span><span class="verdict en">on the PC too</span></li>
       <li class="yes"><span class="what de">App-Passwort als Sperre</span><span class="what en">App password as a lock</span><span class="verdict de">auch am PC</span><span class="verdict en">on the PC too</span></li>
       <li class="yes"><span class="what de">Anhänge aussuchen, schicken und öffnen</span><span class="what en">Choosing, sending and opening attachments</span><span class="verdict de">auch am PC</span><span class="verdict en">on the PC too</span></li>
+      <!-- Kanal bitdm/sprache gibt es nur in Kotlin (docs/FUNKTIONSVERGLEICH.md). -->
+      <li class="no"><span class="what de">Sprachnachrichten</span><span class="what en">Voice messages</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
       <li class="no"><span class="what de">Fingerabdruck, Gerätesperre, Sicherheitsschlüssel</span><span class="what en">Fingerprint, device lock, security key</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
       <li class="no"><span class="what de">Push als Weckdienst</span><span class="what en">Push as a wake-up service</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
       <li class="no"><span class="what de">Nahbereich über Bluetooth</span><span class="what en">Nearby exchange over Bluetooth</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
@@ -2024,16 +2269,12 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     </ul>
 
     <p class="hint">
-      <span class="de">Am PC bleibt die Verbindung offen, solange die App läuft,
-        also braucht es dort weder Push noch einen Weckdienst von außen. Den
-        Anhangknopf gab es am PC schon vorher, aber bis Fassung 1.9.1 öffnete er
-        kein Auswahlfenster. Seit 2.0.0 öffnet er unter Windows und Linux den
-        Dateidialog des Systems; im Browser ist er ausgegraut und sagt, warum.</span>
-      <span class="en">On the PC the connection stays open while the app is
-        running, so it doesn't need push or any outside wake-up. The attach button
-        was on the PC before, but up to version 1.9.1 it didn't open a file
-        dialog. Since 2.0.0 it opens the system's file dialog on Windows and
-        Linux; in the browser it's greyed out and says why.</span>
+      <span class="de">Am PC bleibt die Verbindung offen, solange die App läuft und nicht gesperrt ist,
+        also braucht es dort weder Push noch einen Weckdienst von außen. Im
+        Browser ist der Anhangknopf ausgegraut und sagt, warum.</span>
+      <span class="en">On the PC the connection stays open while the app is unlocked and
+        running, so it doesn't need push or any outside wake-up. In the browser
+        the attach button is greyed out and says why.</span>
     </p>
   </section>
 
@@ -2066,8 +2307,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         <!-- SEIT 2.0.0 (18.10.2026) lassen sich Geraete abmelden: signierte
              Geraeteliste, ein weiteres Geraet braucht Woerter UND Code
              (docs/GERAETEABMELDUNG.md). -->
-        <dd><span class="de">Bis zu fünf Geräte je Identität. Ein weiteres Gerät braucht die zwölf Wörter und einen Code von einem vorhandenen; abmelden geht unter Einstellungen › Meine ID › Geräte verwalten. Wer die zwölf Wörter kennt, kann allerdings alle Geräte abmelden und übernehmen.</span>
-            <span class="en">Up to five devices per identity. Adding another one takes the twelve words plus a code from a device you already have; you sign devices out under Settings › My ID › Manage devices. Anyone who knows your twelve words can sign out all your devices and take over, though.</span></dd>
+        <dd><span class="de">Bis zu fünf Geräte je Identität. Ein weiteres Gerät braucht die zwölf Wörter und einen Code von einem vorhandenen; abmelden geht unter Einstellungen › Geräte. Wer die zwölf Wörter kennt, kann allerdings alle Geräte abmelden und übernehmen.</span>
+            <span class="en">Up to five devices per identity. Adding another one takes the twelve words plus a code from a device you already have; you sign devices out under Settings › Devices. Anyone who knows your twelve words can sign out all your devices and take over, though.</span></dd>
       </div>
       <div class="plate-row">
         <dt><span class="de">Umfang</span><span class="en">Scope</span></dt>
@@ -2084,8 +2325,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         <!-- "KEINE GRUPPEN" STIMMTE BIS 1.6.0. Seit dem 25.09.2026 gibt es
              Gruppen bis 20 Mitglieder (docs/FUNKTIONSVERGLEICH.md) und
              Sprachnachrichten auf Android; Anrufe weiterhin nicht. -->
-        <dd><span class="de">Einzelchats und Gruppen bis 20, mit Text, Sprachnachrichten und Anhängen bis 5 GB. Keine Anrufe.</span>
-            <span class="en">One-to-one chats and groups of up to 20, with text, voice messages and attachments up to 5 GB. No calls.</span></dd>
+        <dd><span class="de">Einzelchats und Gruppen bis 20, mit Text, Anhängen bis 5 GB und auf Android Sprachnachrichten. Keine Anrufe.</span>
+            <span class="en">One-to-one chats and groups of up to 20, with text, attachments up to 5 GB and, on Android, voice messages. No calls.</span></dd>
       </div>
       <!-- SEIT 1.7.0, HEIC/AVIF/Video seit 1.8.0 (25.09.2026). Belegt durch app/test/anhang/metadaten_test.dart:
            echte Bilder mit GPS, Hersteller, Modell, Zeit und Kommentar; danach
@@ -2108,7 +2349,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </div>
       <div class="plate-row">
         <dt><span class="de">Prüfung</span><span class="en">Audit</span></dt>
-        <dd><span class="de">Kein externes Sicherheitsaudit. Unsere eigene Prüfung am 25.09.2026 fand rund 80 Befunde, alle behoben (Fassung 1.8.1); sie ersetzt aber kein unabhängiges Audit. Schwachstellen bitte vertraulich an <!--email_off-->kontakt@bitdm.net<!--/email_off-->.</span>
+        <dd><span class="de">Kein externes Sicherheitsaudit. Unsere eigene Prüfung am 25.09.2026 fand rund 80 Befunde, alle behoben (Version 1.8.1); sie ersetzt aber kein unabhängiges Audit. Schwachstellen bitte vertraulich an <!--email_off-->kontakt@bitdm.net<!--/email_off-->.</span>
             <span class="en">No external security audit. Our own review on 25.09.2026 turned up about 80 issues, all fixed (version 1.8.1), but that's no substitute for an independent audit. Please report vulnerabilities privately to <!--email_off-->kontakt@bitdm.net<!--/email_off-->.</span></dd>
       </div>
       <div class="plate-row">
@@ -2159,8 +2400,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </div>
       <div class="fact">
         <span class="num">56</span>
-        <p class="de">Zeichen je Adresse, mit Prüfsumme. Jeder einzelne Vertipper fällt auf.</p>
-        <p class="en">Characters per address, with a checksum, so a single typo won't go unnoticed.</p>
+        <p class="de">Zeichen je ID, mit Prüfsumme. Jeder einzelne Vertipper fällt auf.</p>
+        <p class="en">Characters per ID, with a checksum, so a single typo won't go unnoticed.</p>
       </div>
       <div class="fact">
         <span class="num">0</span>
@@ -2197,17 +2438,17 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     <div class="faq">
       <details class="faq-item">
         <summary><span class="de">Was ist BitDM?</span><span class="en">What is BitDM?</span></summary>
-        <p class="de">Ein kostenloser, quelloffener Messenger mit Ende-zu-Ende-Verschlüsselung. Du brauchst weder Telefonnummer noch E-Mail oder Benutzernamen; deine Adresse ist dein öffentlicher Schlüssel.</p>
-        <p class="en">A free, open-source messenger with end-to-end encryption. You don't need a phone number, e-mail address or username; your address is your public key.</p>
+        <p class="de">Ein kostenloser, quelloffener Messenger mit Ende-zu-Ende-Verschlüsselung. Du brauchst weder Telefonnummer noch E-Mail oder Benutzernamen; deine ID ist dein öffentlicher Schlüssel.</p>
+        <p class="en">A free, open-source messenger with end-to-end encryption. You don't need a phone number, e-mail address or username; your ID is your public key.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Gibt es einen Messenger ohne Telefonnummer?</span><span class="en">Is there a messenger that works without a phone number?</span></summary>
-        <p class="de">Ja. BitDM fragt nie nach Nummer, E-Mail oder Namen und lädt kein Adressbuch hoch. Kontakte fügst du über ihre Adresse oder einen QR-Code hinzu.</p>
-        <p class="en">Yes. BitDM never asks for your number, e-mail or name, and it doesn't upload your address book. You add contacts by their address or a QR code.</p>
+        <p class="de">Ja. BitDM fragt nie nach Nummer, E-Mail oder Namen und lädt kein Adressbuch hoch. Kontakte fügst du über ihre ID oder einen QR-Code hinzu.</p>
+        <p class="en">Yes. BitDM never asks for your number, e-mail or name, and it doesn't upload your address book. You add contacts by their ID or a QR code.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Ist BitDM eine Alternative zu WhatsApp, Signal oder Threema?</span><span class="en">Is BitDM an alternative to WhatsApp, Signal or Threema?</span></summary>
-        <p class="de">Für den Alltag ja. Es nutzt das Signal-Protokoll wie Signal und WhatsApp und seit Fassung 2.0.0 auch Signals eigene Bibliothek libsignal. Signal und WhatsApp wollen deine Telefonnummer, BitDM nicht; anders als Threema ist BitDM kostenlos, und App und Server sind beide quelloffen.</p>
+        <p class="de">Für den Alltag ja. Es nutzt das Signal-Protokoll wie Signal und WhatsApp und seit Version 2.0.0 auch Signals eigene Bibliothek libsignal. Signal und WhatsApp wollen deine Telefonnummer, BitDM nicht; anders als Threema ist BitDM kostenlos, und App und Server sind beide quelloffen.</p>
         <p class="en">For everyday use, yes. It uses the Signal protocol, like Signal and WhatsApp, and since version 2.0.0 also Signal's own library, libsignal. Signal and WhatsApp need your phone number and BitDM doesn't; compared with Threema, BitDM is free, and both app and server are open source.</p>
       </details>
       <details class="faq-item">
@@ -2217,18 +2458,18 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </details>
       <details class="faq-item">
         <summary><span class="de">Wie sicher ist BitDM?</span><span class="en">How secure is BitDM?</span></summary>
-        <p class="de">Nachrichten laufen über das Signal-Protokoll (PQXDH mit Curve25519 und Kyber-1024, Double Ratchet, AES-256), seit Fassung 2.0.0 mit Signals eigener Bibliothek libsignal. Anhänge über AES-256-GCM, auch gespeichert auf dem Gerät. Ein unabhängiges Sicherheitsaudit von BitDM gibt es noch nicht, aber jeder kann im offenen Quellcode nachsehen.</p>
+        <p class="de">Nachrichten laufen über das Signal-Protokoll (PQXDH mit Curve25519 und Kyber-1024, Double Ratchet, AES-256), seit Version 2.0.0 mit Signals eigener Bibliothek libsignal. Anhänge über AES-256-GCM, auch gespeichert auf dem Gerät. Ein unabhängiges Sicherheitsaudit von BitDM gibt es noch nicht, aber jeder kann im offenen Quellcode nachsehen.</p>
         <p class="en">Messages use the Signal protocol (PQXDH with Curve25519 and Kyber-1024, Double Ratchet, AES-256), and since version 2.0.0 Signal's own library, libsignal. Attachments use AES-256-GCM, including when stored on the device. There's no independent security audit of BitDM yet, but the source is open for anyone to check.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Was sieht der Server?</span><span class="en">What can the server see?</span></summary>
-        <p class="de">Keinen Inhalt und keine Namen. Er sieht aber, welche Adresse wann an welche schreibt, die ungefähre Größe und deine IP-Adresse. Tor verbirgt die IP-Adresse, nicht aber, wer an wen schreibt. Ganz am Server vorbei geht nur der Nahbereich über Bluetooth.</p>
-        <p class="en">No content and no names. It does see which address writes to which and when, the rough size and your IP address. Tor hides your IP address but not who writes to whom. Only nearby mode over Bluetooth skips the server entirely.</p>
+        <p class="de">Keinen Inhalt und keine Namen. Er sieht aber, welche ID wann an welche schreibt, die ungefähre Größe und deine IP-Adresse. Tor verbirgt die IP-Adresse, nicht aber, wer an wen schreibt. Ganz am Server vorbei geht nur der Nahbereich über Bluetooth.</p>
+        <p class="en">No content and no names. It does see which ID writes to which and when, the rough size and your IP address. Tor hides your IP address but not who writes to whom. Only nearby mode over Bluetooth skips the server entirely.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Funktioniert BitDM ohne Internet?</span><span class="en">Does BitDM work without internet?</span></summary>
-        <p class="de">Ja, zwischen Telefonen in der Nähe über Bluetooth (Android 12 oder neuer). Mit „Nur in der Nähe“ spricht die App gar keinen Server an.</p>
-        <p class="en">Yes, between nearby phones over Bluetooth (Android 12 or newer). With “Nearby only” turned on, the app doesn't contact any server.</p>
+        <p class="de">Ja, zwischen Android-Telefonen in der Nähe über Bluetooth. Schaltet es vorher auf beiden ein: Einstellungen, „Bluetooth benutzen“. Beide brauchen Android 12 oder neuer. Mit „Nur in der Nähe“ laufen Nachrichten über keinen Server mehr.</p>
+        <p class="en">Yes, between nearby Android phones over Bluetooth. Switch it on first on both: Settings, “Use Bluetooth”. Both need Android 12 or newer. With “Nearby only” turned on, messages no longer go through any server.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Auf welchen Geräten läuft BitDM?</span><span class="en">Which devices does BitDM run on?</span></summary>
@@ -2237,8 +2478,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </details>
       <details class="faq-item">
         <summary><span class="de">Was passiert, wenn mein Telefon weg ist?</span><span class="en">What happens if I lose my phone?</span></summary>
-        <p class="de">Mit deinen zwölf Wörtern holst du deine Identität auf ein neues Gerät zurück. Hast du kein anderes Gerät mehr, meldest du dort alle alten ab: Das verlorene Telefon bekommt danach nichts mehr und kommt beim Relay nicht wieder hinein. Das kann allerdings auch, wer deine zwölf Wörter kennt. Wurde das Telefon entsperrt mitgenommen oder lagen die Wörter herum, hilft nur eine neue Identität.</p>
-        <p class="en">Your twelve words restore your identity on a new device. If you have no other device left, sign out all the old ones there: the lost phone gets nothing after that and can't get back onto the relay. Anyone who knows your twelve words can do the same, though. If the phone was stolen unlocked or the words were lying around, only a new identity helps.</p>
+        <p class="de">Mit deinen zwölf Wörtern holst du deine Identität auf ein neues Gerät zurück. Hast du kein anderes Gerät mehr, meldest du dort alle alten ab: Das verlorene Telefon bekommt danach nichts mehr und kommt nicht wieder auf den Server. Das kann allerdings auch, wer deine zwölf Wörter kennt. Wurde das Telefon entsperrt mitgenommen oder lagen die Wörter herum, hilft nur eine neue Identität.</p>
+        <p class="en">Your twelve words restore your identity on a new device. If you have no other device left, sign out all the old ones there: the lost phone gets nothing after that and can't get back onto the server. Anyone who knows your twelve words can do the same, though. If the phone was stolen unlocked or the words were lying around, only a new identity helps.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Sieht man meine Chats, wenn ich den Bildschirm teile?</span><span class="en">Can others see my chats when I share my screen?</span></summary>
@@ -2336,11 +2577,11 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     </div>
   </div>
   <p class="foot-note">
-    <span class="de">BitDM hatte noch kein unabhängiges Sicherheitsaudit. Adresse und zwölf Wörter oben sind
+    <span class="de">BitDM hatte noch kein unabhängiges Sicherheitsaudit. Die ID und die zwölf Wörter oben sind
       Beispiele, keine echten Schlüssel. Der Chat ganz oben ist ein Nachbau der
       Android-App mit erfundenen Inhalten; ein Bildschirmfoto bleibt dort wegen des
       Screenshot-Schutzes schwarz.</span>
-    <span class="en">BitDM hasn't had an independent security audit yet. The address and the twelve words above
+    <span class="en">BitDM hasn't had an independent security audit yet. The ID and the twelve words above
       are examples, not real keys. The chat at the very top is a replica of the Android app
       with made-up content; a screenshot there stays black because of the
       screenshot protection.</span>
@@ -2352,7 +2593,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
   'use strict';
 
   /* ── Sprache ───────────────────────────────────────────────────────────
-     Ohne JavaScript bleibt Deutsch stehen; hier wird nur umgeschaltet. */
+     Ohne JavaScript bleibt Englisch stehen; hier wird nur umgeschaltet. */
   var root = document.documentElement;
   function setLang(l, merken){
     root.setAttribute('data-lang', l);
@@ -2472,7 +2713,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       /* Bei reduzierter Bewegung sofort der Endwert. Kein Zwischenschritt,
          kein Rattern — und dieselbe Adresse wie für alle anderen. */
       for (var i = 0; i < cells.length; i++) cells[i].textContent = addr[i];
-      box.setAttribute('aria-label', (document.documentElement.getAttribute('data-lang') === 'en' ? 'Example address: ' : 'Beispieladresse: ') + addr);
+      box.setAttribute('aria-label', (document.documentElement.getAttribute('data-lang') === 'en' ? 'Example ID: ' : 'Beispiel-ID: ') + addr);
       return;
     }
 
@@ -2520,7 +2761,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         laufend = null;
         /* Die Beschriftung erst am Ende setzen. Während des Laufs saehe eine
            Vorlesehilfe sonst 56 Zwischenstaende. */
-        box.setAttribute('aria-label', (document.documentElement.getAttribute('data-lang') === 'en' ? 'Example address: ' : 'Beispieladresse: ') + addr);
+        box.setAttribute('aria-label', (document.documentElement.getAttribute('data-lang') === 'en' ? 'Example ID: ' : 'Beispiel-ID: ') + addr);
       }
     }
     requestAnimationFrame(frame);
@@ -2666,8 +2907,16 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
   }
 
   var seitenlauf = null;
+  var laufend = [];   // Texte des laufenden Durchgangs
 
   function rattereSeite(){
+    /* ZUERST DEN ALTEN LAUF ZU ENDE SCHREIBEN. Wer in der ersten Sekunde ein
+       zweites Mal umschaltete, bekam sonst die halb verwuerfelten Zeichen als
+       neuen "Originaltext" eingesammelt, und die Seite blieb Kauderwelsch,
+       bis man sie neu lud (22.12.2026). */
+    laufend.forEach(function(p){ p.knoten.nodeValue = p.ziel; });
+    laufend = [];
+    seitenlauf = null;
     if (reduziert()) return;
 
     var sichtbar = document.querySelectorAll(
@@ -2698,6 +2947,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       }
     }
     if (!posten.length) return;
+    laufend = posten;
 
     /* Ein neuer Lauf loest den alten ab, statt sich darueberzulegen. */
     var dieser = {};
@@ -2732,6 +2982,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       if (offen > 0) requestAnimationFrame(bild);
       else {
         seitenlauf = null;
+        laufend = [];
         /* Zum Schluss ausdruecklich den Originaltext zurueckschreiben.
            Die Schleife oben setzt ihn zwar auch — aber wer sie je anfasst,
            soll den Endzustand nicht aus Versehen verlieren. */
@@ -2745,28 +2996,6 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
 
   window.addEventListener('bitdm-sprache', rattereSeite);
 
-  /* ── Benachrichtigung ──────────────────────────────────────────────────
-     Es gibt bewusst keine Empfaengerliste auf einem Server. Das Formular
-     öffnet das Mailprogramm — die Adresse liegt dann in einem Postfach und
-     sonst nirgends. Soll später ein echter Endpunkt dazukommen, wird
-     NOTIFY_ENDPOINT gesetzt und dieser Zweig faellt weg. */
-  var NOTIFY_ENDPOINT = null;
-  var form = document.getElementById('notify');
-  form.addEventListener('submit', function(ev){
-    ev.preventDefault();
-    var mail = document.getElementById('mail').value.trim();
-    if (!mail) return;
-    if (NOTIFY_ENDPOINT){
-      form.action = NOTIFY_ENDPOINT; form.method = 'post'; form.submit(); return;
-    }
-    var de = root.getAttribute('data-lang') === 'de';
-    var subject = de ? 'BitDM: bei Veröffentlichung benachrichtigen'
-                     : 'BitDM: notify me at release';
-    var body = de ? 'Bitte gebt mir Bescheid, sobald BitDM verfügbar ist.\n\nMeine Adresse: ' + mail
-                  : 'Please let me know once BitDM is available.\n\nMy address: ' + mail;
-    window.location.href = 'mailto:kontakt@bitdm.net?subject=' +
-      encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-  });
 })();
 </script>
 </body>

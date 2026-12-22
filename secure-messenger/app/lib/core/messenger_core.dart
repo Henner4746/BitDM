@@ -13,6 +13,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'chat_vorschau.dart';
 import 'gruppen_hinweise.dart';
 import 'models.dart';
 import 'zahlung/zahlungsanfrage.dart';
@@ -21,6 +22,7 @@ import 'zahlung/zahlungsbeleg.dart';
 export 'models.dart';
 export 'errors.dart';
 export 'gruppen_hinweise.dart';
+export 'chat_vorschau.dart' show ChatVorschau;
 export 'zahlung/zahlungsanfrage.dart'
     show Zahlungsanfrage, Waehrung, ZahlungsFehler, ZahlungsPruefung, LightningRechnung;
 export 'zahlung/zahlungsbeleg.dart' show Zahlungsbeleg;
@@ -43,6 +45,9 @@ const int kMaxBearbeitungen = 10;
 
 /// Wie lange "fuer alle loeschen" angeboten wird — ebenfalls Signals Frist.
 const Duration kWiderrufsFrist = Duration(hours: 24);
+
+/// So lange laesst sich "Fuer mich loeschen" zuruecknehmen.
+const Duration rueckholFrist = Duration(seconds: 7);
 
 abstract class MessengerCore {
   // ------------------------------------------------------------- identity
@@ -208,7 +213,8 @@ abstract class MessengerCore {
   ///
   /// [geheim]: der Text verschwindet nach der Zustellung aus dem eigenen
   /// Verlauf und geht nicht an die eigenen Zweitgeraete (Teile der zwoelf
-  /// Woerter fuer Vertrauenskontakte).
+  /// Woerter fuer Vertrauenskontakte). Sie geht immer OHNE Selbstloesch-Frist
+  /// hinaus, auch wenn der Chat eine hat: der Freund soll sie aufheben.
   ///
   /// [weitergeleitet]: der Text stammt aus einer anderen Unterhaltung. Es
   /// reist nur der Vermerk (Payload.weitergeleitet), nie der alte Absender.
@@ -262,6 +268,10 @@ abstract class MessengerCore {
   /// Gibt die eigene Stimme ab; leer zieht sie zurueck.
   Future<void> stimme(String contactId, String umfrageId, List<int> auswahl);
 
+  /// Beendet die eigene Umfrage: danach zaehlt keine Stimme mehr. Wirft
+  /// [BearbeitungNichtMoeglichException] bei einer fremden oder beendeten.
+  Future<void> beendeUmfrage(String contactId, String umfrageId);
+
   /// Umfrage → wer → Auswahl, fuer eine ganze Unterhaltung.
   Future<Map<String, Stimmen>> getStimmen(String contactId);
 
@@ -278,6 +288,19 @@ abstract class MessengerCore {
 
   /// Alle markierten Nachrichten, zuletzt markierte zuerst.
   Future<List<Message>> sterne();
+
+  /// Einzelne Nachrichten von [contactId], egal wie alt: die mit einer Kennung
+  /// aus [ids] und dazu alle angehefteten. Fuer Zitate und die Leiste
+  /// "Angeheftet", deren Nachricht vor dem geladenen Teil steht.
+  Future<List<Message>> getEinzelne(String contactId, Set<String> ids);
+
+  /// Schickt eine eigene, gescheiterte Nachricht noch einmal los — dieselbe,
+  /// mit derselben Kennung und derselben Stelle im Verlauf. Kam sie doch schon
+  /// an, erkennt die Gegenseite sie daran wieder.
+  ///
+  /// false: daran ist nichts mehr zu wiederholen (nicht gescheitert, oder ein
+  /// Anhang, zu dem hier nichts mehr liegt).
+  Future<bool> sendeErneut(String contactId, String messageId);
 
   /// Meldet die Unterhaltung (Kontaktadresse), deren Verlauf sich geaendert
   /// hat, OHNE dass eine neue Nachricht dazukam: bearbeitet, widerrufen,
@@ -367,6 +390,16 @@ abstract class MessengerCore {
   /// Welche Mitglieder eine eigene Gruppennachricht schon haben.
   Future<Set<String>> zugestelltAn(String gruppe, String messageId);
 
+  /// An wen eine eigene Gruppennachricht ging: die Mitglieder beim Senden,
+  /// ohne einen selbst. null, wenn es dazu nichts gibt (vor dem 22.12.2026
+  /// geschrieben, oder nicht von hier).
+  Future<Set<String>?> empfaengerVon(String gruppe, String messageId);
+
+  /// Wer eine Gruppe, die man selbst verwaltet, noch nicht bestaetigt hat:
+  /// Gruppenkennung → Adresse → seit wann. Entweder ist sein Geraet aus, oder
+  /// er hat einen nicht in den Kontakten; dann nimmt es die Gruppe nicht an.
+  Future<Map<String, Map<String, DateTime>>> getGruppenWartende();
+
   /// Wer aus einer Gruppe SELBST ausgetreten und seitdem nicht wieder
   /// aufgenommen ist: Gruppenkennung → Adressen. Wer entfernt wurde, steht
   /// nicht darin. Nur, was DIESES Geraet mitbekommen hat; nur oertlich.
@@ -375,6 +408,30 @@ abstract class MessengerCore {
   /// Verteilerlisten — nur oertlich, der Relay erfaehrt nichts.
   Future<List<Verteiler>> getVerteiler();
   Future<void> speichereVerteiler(List<Verteiler> liste);
+
+  /// Angefangene Nachrichten je Unterhaltung. Nur hier, in der
+  /// verschluesselten Ablage; sie gehen in keine Sicherung und auf kein
+  /// anderes Geraet.
+  Future<Map<String, Entwurf>> getEntwuerfe();
+
+  /// null: nichts mehr angefangen.
+  Future<void> speichereEntwurf(String contactId, Entwurf? entwurf);
+
+  /// Geplante Nachrichten einer Unterhaltung, deren Zeit noch nicht da ist,
+  /// die naechste zuerst.
+  Future<List<Message>> getGeplante(String contactId);
+
+  /// Verschiebt eine geplante Nachricht auf [um], ohne [um] geht sie gleich
+  /// hinaus. false: sie ist inzwischen schon draussen oder geloescht.
+  Future<bool> verschiebeGeplante(String contactId, String messageId, DateTime? um);
+
+  /// Holt zurueck, was das letzte [loescheFuerMich] wegnahm — solange dessen
+  /// Dateien noch da sind ([rueckholFrist]). false: zu spaet.
+  Future<bool> holeGeloeschteZurueck(String contactId, String messageId);
+
+  /// Loescht alle Nachrichten einer Unterhaltung auf diesem Geraet, auch
+  /// geplante und nicht gesendete. Kontakt, Gruppe und Sitzung bleiben.
+  Future<void> leereChat(String contactId);
 
   /// Nur der Admin. Neue muessen aktive Kontakte sein.
   Future<void> fuegeZuGruppeHinzu(String gruppeId, List<String> neue);
@@ -388,6 +445,16 @@ abstract class MessengerCore {
   /// Austreten. Der Verlauf bleibt lesbar; schreiben geht danach nicht mehr.
   Future<void> verlasseGruppe(String gruppeId);
 
+  /// Loescht eine Gruppe, in der man nicht mehr ist, samt Verlauf und
+  /// Anhaengen — nur auf diesem Geraet. Wirft
+  /// [BearbeitungNichtMoeglichException], solange man noch dabei ist.
+  Future<void> loescheGruppe(String gruppeId);
+
+  /// Wie der Nutzer Gruppenmitglieder nennt, die nicht in seinen Kontakten
+  /// stehen (Adresse → Name). Nur auf diesem Geraet, wie [setzeSpitzname].
+  Future<Map<String, String>> getMitgliedsNamen();
+  Future<void> setzeMitgliedsName(String adresse, String? name);
+
   /// Eine Gruppe ist entstanden oder hat sich geaendert.
   Stream<String> get gruppenGeaendert;
 
@@ -397,16 +464,17 @@ abstract class MessengerCore {
   /// Gruppe hat keine. Geaendert wird mit [gruppenGeaendert] gemeldet.
   Future<List<GruppenHinweis>> getGruppenHinweise(String gruppeId);
 
-  /// Anheften, archivieren, stummschalten — nur auf diesem Geraet.
+  /// Anheften und archivieren (auch auf den eigenen anderen Geraeten),
+  /// stummschalten (nur auf diesem).
   Future<void> setzeOrdnung(String contactId,
       {bool? angeheftet, bool? archiviert, bool? stumm});
 
-  /// Gibt einem Kontakt einen Namen, den nur dieses Geraet kennt — oder
+  /// Gibt einem Kontakt einen Namen, den nur man selbst sieht — oder
   /// nimmt ihn weg ([name] null oder leer). Geglaettet wird mit
   /// `Spitzname.bereinigt`.
   ///
-  /// NUR AUF DIESEM GERAET: nichts davon geht hinaus, weder an die
-  /// Gegenstelle noch an den Relay noch an die eigenen anderen Geraete.
+  /// NICHT AN DIE GEGENSTELLE und nicht im Klartext an den Relay. Die eigenen
+  /// anderen Geraete bekommen ihn verschluesselt (eigene_geraete.dart).
   /// Wirft [UnknownContactException] fuer eine Adresse, die kein Kontakt ist
   /// (auch fuer eine Gruppe).
   Future<void> setzeSpitzname(String contactId, String? name);
@@ -450,10 +518,15 @@ abstract class MessengerCore {
       bool einmal = false,
       bool weitergeleitet = false});
 
-  /// Haelt den laufenden [sendeAnhang] auf: es geht kein weiteres Stueck
+  /// Haelt den laufenden [sendeAnhang] auf: es geht kein weiteres Byte
   /// hinaus, und [sendeAnhang] wirft `AnhangAbgebrochen`. Nichts kommt in den
   /// Verlauf. Ohne laufenden Versand tut es nichts.
   Future<void> brichAnhangVersandAb();
+
+  /// Haelt ein laufendes [holeAnhang] auf. Der Anhang steht danach wieder auf
+  /// [AnhangZustand.angekuendigt] und laesst sich von vorn holen; [holeAnhang]
+  /// wirft `AnhangAbgebrochen`. Ohne laufenden Empfang tut es nichts.
+  Future<void> brichAnhangHolenAb(String contactId, String messageId);
 
   /// Eine empfangene Einmal-Ansicht wurde angesehen: Datei loeschen, Zustand
   /// [AnhangZustand.verbraucht]. Tut nichts bei einem gewoehnlichen Anhang.
@@ -517,6 +590,15 @@ abstract class MessengerCore {
   /// Wie viele fremde Nachrichten je Unterhaltung ungelesen sind — nur
   /// Unterhaltungen mit mindestens einer. Zaehlt ab dem letzten [markRead].
   Future<Map<String, int>> ungelesenJeChat();
+
+  /// Stellt die neueste fremde Nachricht in [contactId] wieder auf ungelesen.
+  /// Nur auf diesem Geraet, die Gegenstelle erfaehrt nichts. false, wenn dort
+  /// noch niemand sonst geschrieben hat.
+  Future<bool> markiereUngelesen(String contactId);
+
+  /// Je Kontakt und Gruppe die neueste Nachricht und wann dort zuletzt etwas
+  /// war — fuer die Zeilen und die Reihenfolge der Chatliste.
+  Future<Map<String, ChatVorschau>> vorschauen();
 
   // ------------------------------------------------------------ settings
   /// The settings the core enforces. Persisted in the encrypted database.
@@ -603,6 +685,11 @@ abstract class MessengerCore {
   /// wie dieser: von [initialize] bis [lock]. Jeder Aufruf liefert eine
   /// frische Kopie; der Aufrufer ueberschreibt sie nach Gebrauch.
   Future<Uint8List?> walletAblageSchluessel();
+
+  /// Die Vermerke ueber eigene Zahlungen (wallet/vermerk.dart), oder null.
+  /// Beides wirft, solange gesperrt.
+  Future<String?> walletVermerke();
+  Future<void> setzeWalletVermerke(String json);
 
   /// Release all resources and CLOSE every stream above. The instance is
   /// unusable afterwards. Call on app shutdown.

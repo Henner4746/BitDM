@@ -7,10 +7,17 @@ Einstellungen nicht nur dort liegen.
 
     cd app
     flutter build web --release --base-href /app/ --no-web-resources-cdn
+    bash tool/schrift/web_schriften.sh build/web/fontfallback
     tar -C build/web -czf ../releases/bitdm-web-1.8.0.tar.gz .
 
 `--no-web-resources-cdn` ist Pflicht: ohne lädt Flutter CanvasKit von
 gstatic.com, und die CSP unten verbietet das (zu Recht).
+
+`web_schriften.sh` legt die Schriften dazu, die nicht im Repo liegen
+(Chinesisch, Japanisch, Koreanisch, seltene; 18 MB, geprüft gegen
+`fontfallback/SHA256SUMS`). Ohne diesen Schritt bleiben solche Nachrichten
+Kästchen. Das Archiv wird dadurch rund 38 statt 20 MB groß; der Browser lädt
+davon nur, was gerade gebraucht wird (`app/web/fontfallback/README.md`).
 
 ### Seit 2.0.0: libsignal als WASM
 
@@ -34,6 +41,12 @@ bräuchte flutter_rust_bridge `'unsafe-eval'` in der CSP und bleibt sonst beim
 Anlegen der Identität stehen (Begründung im Skript,
 `test/web/libsignal_ohne_eval_test.dart` wacht darüber).
 
+`web/lade.js` gehört ebenso dazu: Fortschritt, der Satz nach 20 Sekunden und
+„Noch einmal“ auf dem Ladebildschirm. Die CSP erlaubt kein Skript im Dokument,
+deshalb eine eigene Datei. Fehlt sie, startet die App trotzdem, aber bei
+abgerissener Leitung läuft der Balken endlos. `web/favicon-neu.png` ist das
+Symbol des Tabs mit Punkt, solange Nachrichten ungelesen sind.
+
 In der Konsole steht danach „Buffers cannot be shared due to missing
 cross-origin headers“. Das ist gewollt: COOP/COEP bräuchte nur der
 Worker-Pool von flutter_rust_bridge, und den baut libsignal nicht ein.
@@ -46,6 +59,7 @@ Relay mit Kyber-Pflicht, Anfrage, Annahme, Nachricht und Antwort.
     curl -fsSLO https://github.com/Henner4746/BitDM/releases/download/v1.8.0/bitdm-web-1.8.0.tar.gz
     echo "eefb8e6a61edb4a1294d7c4e9dcce027f9804b35a2c35461d55372523397c7d0  bitdm-web-1.8.0.tar.gz" | sha256sum -c
     rm -rf app.neu && mkdir app.neu && tar -C app.neu -xzf bitdm-web-1.8.0.tar.gz
+    (cd app.neu/fontfallback && sha256sum -c --quiet SHA256SUMS)   # muss still bleiben, sonst nicht weiter
     rm -rf app.alt && { [ -d app ] && mv app app.alt; true; } && mv app.neu app
 
 `website/app/` steht in `.gitignore` — der Bau gehört nicht ins Repo.
@@ -75,7 +89,33 @@ location ^~ /app/ {
     add_header Cache-Control "no-cache" always;
     try_files $uri $uri/ /app/index.html;
 }
+
+# Schriften zum Nachladen (Emoji, andere Alphabete). Fassung und Kennung
+# stehen im Pfad, der Inhalt aendert sich nie: ein Jahr behalten, sonst fragt
+# jede Sitzung jede Datei neu nach.
+# FEHLT EINE DATEI, KEINE 404: danach fragt Flutter sofort wieder, etwa
+# dreimal je Sekunde und Tab, solange das Zeichen zu sehen ist (gemessen
+# 22.12.2026). Mit der index.html fragt es einmal und gibt auf. Deren
+# Kopfzeilen kommen aus dem Block /app/, also ohne das Jahr.
+location ^~ /app/fontfallback/ {
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    types { font/woff2 woff2; }
+    default_type text/plain;
+    try_files $uri /app/index.html;
+}
 ```
+
+Der zweite Block ist im Dezember 2026 dazugekommen (vorher gab es im Browser keine
+Emoji). Ohne ihn geht es auch, dann aber mit einer Nachfrage je
+Datei und Sitzung. Nachprüfen, mit einer Datei, die erst `web_schriften.sh`
+dazugelegt hat (im Ordner `website`):
+
+    p=$(grep -m1 -o 'notosanskr/.*' app/fontfallback/SHA256SUMS)
+    curl -sI https://bitdm.net/app/fontfallback/$p                  # font/woff2, immutable
+    curl -sI https://bitdm.net/app/fontfallback/gibtesnicht.woff2   # text/html, no-cache
+
+Kommt schon beim ersten `text/html`, darf nginx die Datei nicht lesen.
 
 Das `no-cache` kam erst nach dem ersten Ausliefern dazu (25.09.2026). Was
 Cloudflare vorher schon zwischengespeichert hatte, bleibt bis zum Ablauf dort
@@ -94,6 +134,13 @@ für Safari auf dem iPhone merkt sich das Schließen nur in `localStorage`,
 nichts geht übers Netz. Einladungslinks erreichen die Web-App als
 `/app/#add=<ID>` (auch `?add=<ID>` und `#/?add=<ID>`); der Teil nach `#` geht
 nicht an den Server.
+
+**Es arbeitet immer nur ein Tab.** Ein zweiter zeigt „BitDM ist schon in einem
+anderen Tab offen“ mit „Hier benutzen“ und lädt bis dahin weder Datenbank noch
+Verbindung (`app/lib/core/browser/tab_waechter.dart`). Dafür stehen in
+`localStorage` höchstens `bitdm-tab` (nur ohne Web Locks: Zufallszahl und
+Uhrzeit) und `bitdm-tab-nur-hier` (ob es ein App-Passwort gibt). Beim Prüfen mit
+zwei Clients deshalb zwei Browserprofile nehmen, nicht zwei Tabs.
 
 ## nginx: relay.bitdm.net (CORS)
 

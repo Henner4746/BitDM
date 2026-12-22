@@ -93,6 +93,10 @@ extension _Tastatur on _HomeState {
   /// zurueckfuehren, wenn ein Textfeld oder ein Knopf den Fokus hat. Es haengt
   /// aber UNTER dem FocusScope der Route — liegt der Fokus dort, kommt Escape
   /// nicht an. Dagegen stehen [_sorgeFuerFokus] und [_fokusNachfassen].
+  ///
+  /// NUR DER ERSTE DRUCK ZAEHLT (`includeRepeats: false`): wer die Taste eine
+  /// halbe Sekunde haelt, schloesse sonst mit dem Blatt gleich den Chat mit.
+  /// Die Wiederholungen verschluckt [_kuerzelTaste].
   Widget _mitTasten(Widget kind) {
     if (!_imFenster) return kind;
     _sorgeFuerFokus();
@@ -113,7 +117,12 @@ extension _Tastatur on _HomeState {
     //
     // Sonst aendert hier nichts seine Form: der Zweig oben haengt an
     // [_imFenster], und das ist die Plattform, keine Regung des Zustands.
-    Widget baum = Focus(focusNode: _tastenFokus, child: kind);
+    //
+    // NICHT IM VORLESEBAUM: der Knoten liegt um die ganze Seite und nahm fuer
+    // Bildschirmleser alles auf, was keinen eigenen hat. Ueberschriften und
+    // Texte waren dann ein einziger Halt in Fenstergroesse. Fuer den aeusseren
+    // Fokus darunter gilt dasselbe.
+    Widget baum = Focus(focusNode: _tastenFokus, includeSemantics: false, child: kind);
     baum = Actions(
       actions: haupt == null
           ? const <Type, Action<Intent>>{}
@@ -129,15 +138,100 @@ extension _Tastatur on _HomeState {
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
+      includeSemantics: false,
       onKeyEvent: _kuerzelTaste,
       child: CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): _gehZurueck,
+          const SingleActivator(LogicalKeyboardKey.escape, includeRepeats: false):
+              _escapeTaste,
         },
         child: baum,
       ),
     );
   }
+
+  /// STEHT DIE SCHREIBMARKE IN EINEM FELD, bekommt das Feld Escape zuerst: hat
+  /// es sein eigenes Menue offen (Rechtsklick: Ausschneiden, Einfuegen),
+  /// schliesst es nur das. Sonst reicht es die Taste weiter, siehe
+  /// [_escapeAusFeld]. Bis Dezember 2026 blieb das Menue stehen, und der Chat
+  /// dahinter ging zu.
+  void _escapeTaste() {
+    final ctx = FocusManager.instance.primaryFocus?.context;
+    if (ctx == null ||
+        ctx.findAncestorStateOfType<EditableTextState>() == null) {
+      return _escape();
+    }
+    Actions.invoke(ctx, const DismissIntent());
+  }
+
+  /// Um den Rumpf jeder ganzen Seite mit Textfeldern: nimmt an, was ein Feld bei
+  /// Escape weiterreicht.
+  ///
+  /// UNTER DEM SCAFFOLD, nicht darum herum. Das Feld fragt nur die NAECHSTE
+  /// Handlung ueber sich, und die ist sonst die des Scaffold: sie schliesst
+  /// seine Schublade und tut ohne Schublade nichts. Die Taste gilt danach als
+  /// verbraucht, auch [_spaeteTaste] sieht sie nicht mehr — in der Wallet blieb
+  /// Escape deshalb wirkungslos, sobald die Schreibmarke in einem Feld stand.
+  Widget _escapeAusFeld(Widget rumpf) => !_imFenster
+      ? rumpf
+      : Actions(
+          actions: {
+            DismissIntent: CallbackAction<DismissIntent>(onInvoke: (_) {
+              _escape();
+              return null;
+            }),
+          },
+          child: rumpf,
+        );
+
+  /// Was Escape schliesst: IMMER DAS OBERSTE, und davon nur eins.
+  ///
+  /// Dialog, Blatt, Menue, Bild und Wallet sind eigene Routen UEBER dieser
+  /// Seite. Bis 2.2.0 ging Escape trotzdem an [_gehZurueck], sobald der Fokus
+  /// noch hier unten lag: hinter dem offenen Blatt schloss sich der Chat, das
+  /// Blatt blieb stehen. Erst wenn nichts mehr darueber liegt, gilt die
+  /// Ordnung der Zurueck-Ziele.
+  void _escape() {
+    final nav = Navigator.maybeOf(context);
+    if (nav == null || _homeObenauf) {
+      if (!_verlasseSuche()) _gehZurueck();
+      return;
+    }
+    // popUntil mit "ja" beim ersten Blick schliesst nichts; es ist nur der
+    // einzige oeffentliche Weg, die oberste Route zu erfahren.
+    Route<dynamic>? oben;
+    nav.popUntil((r) {
+      oben = r;
+      return true;
+    });
+    final r = oben;
+    // Ein Dialog, der sich nicht durch Danebentippen schliessen laesst (die
+    // zwoelf Woerter der Wallet), will eine Antwort. Die Taste nimmt sie ihm
+    // nicht ab. Ganze Seiten sind davon nicht betroffen: sie haben ein
+    // Zurueck, und Escape ist dasselbe.
+    if (r is ModalRoute && r is! PageRoute && !r.barrierDismissible) return;
+    // maybePop, damit eine Seite mit eigenem PopScope gefragt wird.
+    unawaited(nav.maybePop());
+  }
+
+  /// Escape im Suchfeld meint die Suche und nicht den Chat, der daneben offen
+  /// ist: Suchtext weg, und die Schreibmarke geht dorthin zurueck, wo man
+  /// weiterschreibt. Falsch heisst: in der Suche steht sie nicht, oder ein
+  /// Blatt liegt darueber und geht vor.
+  bool _verlasseSuche() {
+    if (!_suchFokus.hasFocus) return false;
+    if (enroll != null || _teilenSichtbar || sheet || panic) return false;
+    suchCtl.clear();
+    if (st.suchText.isNotEmpty) unawaited(st.suche(''));
+    // MIT OFFENEM CHAT IN DIE SCHREIBZEILE. Bis 22.12.2026 stand sie danach
+    // nirgends, und was man fuer den Chat tippte, war verloren.
+    final insFeld = screen == 'chat' && _amRechner && _schreibzeileDa;
+    (insFeld ? _entwurfFokus : _tastenFokus).requestFocus();
+    return true;
+  }
+
+  /// Liegt nichts ueber dieser Seite?
+  bool get _homeObenauf => ModalRoute.of(context)?.isCurrent ?? true;
 
   /// F1 oder ? oeffnet die Uebersicht der Tastenkuerzel (siehe [_zeigeKuerzel]).
   ///
@@ -148,17 +242,111 @@ extension _Tastatur on _HomeState {
   ///   * Nicht, wenn schon ein Fenster offen ist: dann ist die Home-Route nicht
   ///     die oberste, und ein zweites Fenster ueber dem ersten waere Unsinn.
   KeyEventResult _kuerzelTaste(FocusNode knoten, KeyEvent e) {
+    // Gehaltenes Escape hoert hier auf. Weiter oben machte WidgetsApp daraus
+    // noch einmal dasselbe, und das Feld reichte es an [_escapeAusFeld] weiter.
+    if (e is KeyRepeatEvent && e.logicalKey == LogicalKeyboardKey.escape) {
+      return KeyEventResult.handled;
+    }
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    if (!st.bereit || st.gesperrt) return KeyEventResult.ignored;
+    if (!_homeObenauf) return KeyEventResult.ignored;
+    final tun = _fensterKuerzel(e.logicalKey);
+    if (tun != null) {
+      tun();
+      return KeyEventResult.handled;
+    }
     final f1 = e.logicalKey == LogicalKeyboardKey.f1;
     final frage = e.character == '?' || e.logicalKey == LogicalKeyboardKey.question;
     if (!f1 && !frage) return KeyEventResult.ignored;
-    if (!st.bereit || st.gesperrt) return KeyEventResult.ignored;
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) {
-      return KeyEventResult.ignored;
-    }
     if (!f1 && _tipptInFeld()) return KeyEventResult.ignored;
     unawaited(_zeigeKuerzel());
     return KeyEventResult.handled;
+  }
+
+  /// Suche, neuer Kontakt und Chatwechsel — oder null, wenn die Taste hier
+  /// nichts bedeutet.
+  ///
+  ///   * Strg + F   in die Suche. Der Browser gibt die Taste her, und seine
+  ///                eigene Suche faende in der gezeichneten Seite ohnehin nichts.
+  ///   * Strg + N   neuer Kontakt. IM BROWSER GEHT DAS NICHT, er oeffnet damit
+  ///                ein Fenster; deshalb gilt ueberall auch Alt + N.
+  ///   * Alt + Pfeil hoch/runter  der vorige oder naechste Chat der Liste.
+  ///
+  /// HIER UND NICHT IN `CallbackShortcuts`: dieser Knoten liegt naeher am
+  /// Textfeld als Flutters Tasten fuer Textfelder. Im Browser verschlucken die
+  /// Alt + Pfeil, sobald man in ein Feld schreibt.
+  ///
+  /// STRG UND ALT ZUGLEICH IST AltGr und gehoert dem, der gerade tippt.
+  VoidCallback? _fensterKuerzel(LogicalKeyboardKey taste) {
+    final tasten = HardwareKeyboard.instance;
+    final strg = tasten.isControlPressed ||
+        (defaultTargetPlatform == TargetPlatform.macOS && tasten.isMetaPressed);
+    final alt = tasten.isAltPressed;
+    if (strg == alt || tasten.isShiftPressed) return null;
+    // Erst wenn es eine Identitaet und eine Chatliste gibt — und nicht, solange
+    // etwas darueber liegt, das eine Antwort will.
+    if (!_schreibtischSchirme.contains(screen) &&
+        !const {'add', 'test', 'hilfe', 'nahHilfe'}.contains(screen)) {
+      return null;
+    }
+    if (enroll != null || _teilenSichtbar || sheet || panic) return null;
+    if (strg && taste == LogicalKeyboardKey.keyF) return _zurSuche;
+    // Am Mac setzt Alt + N beim Schreiben die Tilde (ñ).
+    final tilde = alt && defaultTargetPlatform == TargetPlatform.macOS && _tipptInFeld();
+    if (taste == LogicalKeyboardKey.keyN && !tilde) {
+      // Schon dort: das halb ausgefuellte Feld bleibt stehen.
+      return screen == 'add' ? _addFokus.requestFocus : _zumHinzufuegen;
+    }
+    if (alt && taste == LogicalKeyboardKey.arrowUp) return () => _wechsleChat(-1);
+    if (alt && taste == LogicalKeyboardKey.arrowDown) return () => _wechsleChat(1);
+    return null;
+  }
+
+  /// Schreibmarke ins Suchfeld, mit dem alten Suchtext markiert: gleich
+  /// weitertippen ersetzt ihn.
+  void _zurSuche() {
+    // Bei zwei Spalten steht die Suche schon links; sonst erst zur Liste.
+    if (!_amSchreibtisch && screen != 'chats') {
+      go('chats');
+      // Sonst holte sich der Tastenfang den Fokus, der dem Feld gehoert
+      // ([_sorgeFuerFokus]).
+      _zuletztFokussiert = 'chats';
+    }
+    void hinein() {
+      _suchFokus.requestFocus();
+      suchCtl.selection =
+          TextSelection(baseOffset: 0, extentOffset: suchCtl.text.length);
+    }
+
+    // STEHT DAS FELD SCHON DA, SOFORT. Ein Bild kommt nur, wenn sich etwas
+    // regt: ohne blinkende Schreibmarke (Einstellungen, "Chat auswaehlen")
+    // kam bis 22.12.2026 keins, Strg + F tat nichts, und was man tippte, war
+    // weg. Im Chat fehlten die ersten Buchstaben.
+    if (_suchFokus.context?.mounted ?? false) return hinein();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) hinein();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// Oeffnet den Nachbarn des offenen Chats, wie er in der Liste steht. Ist
+  /// keiner offen, den ersten bzw. den letzten. Am Ende bleibt es stehen.
+  void _wechsleChat(int schritt) {
+    final reihe = _chatReihe;
+    if (reihe.isEmpty) return;
+    final jetzt = screen == 'chat' ? reihe.indexOf(chat ?? '') : -1;
+    final ziel = jetzt < 0
+        ? (schritt > 0 ? 0 : reihe.length - 1)
+        : (jetzt + schritt).clamp(0, reihe.length - 1);
+    if (ziel != jetzt) unawaited(oeffneChat(reihe[ziel]));
+  }
+
+  /// Nach dem Oeffnen eines Chats am Rechner: die Schreibmarke gehoert in seine
+  /// Schreibzeile, auch wenn die Suche oder die Zeile in der Liste den Fokus
+  /// hat. [_sorgeFuerFokus] nimmt ihn denen nicht weg, und der Text landete im
+  /// Suchfeld, waehrend man auf den Chat sah.
+  void _schreibmarkeInDenChat() {
+    if (_amRechner && _homeObenauf) _fokusInsFeld();
   }
 
   /// Steckt der Tastaturfokus in einem Textfeld?
@@ -187,10 +375,27 @@ extension _Tastatur on _HomeState {
     // Die Marke haengt am Bildschirm und nicht an [go]: 'creating', 'phrase'
     // und der ‹-Knopf auf 'restore' setzen `screen` direkt per setState, die
     // gingen bei einem Aufruf in go() leer aus.
-    if (_zuletztFokussiert == screen) return;
-    _zuletztFokussiert = screen;
+    //
+    // DER SPERRBILDSCHIRM IST KEIN `screen` — er liegt ueber jedem. Deshalb
+    // zaehlt er hier als eigenes Bild, sonst bekaeme sein Feld nie den Fokus.
+    // Beim Chat gehoert der Chat dazu: in zwei Spalten wechselt man von einem
+    // zum naechsten, ohne den Bildschirm zu verlassen.
+    final bild = st.gesperrt
+        ? (_sperrHilfe ? '#woerter' : '#sperre')
+        : (screen == 'chat' ? 'chat $chat' : screen);
+    if (_zuletztFokussiert == bild) return;
+    _zuletztFokussiert = bild;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // NICHT, WENN EIN BLATT ODER DIALOG DARUEBER LIEGT. Dessen FocusScope
+      // sah hier wie "niemand hat den Fokus" aus, und der Tastenfang nahm ihn
+      // dem Blatt gleich nach dem Aufgehen weg: ein Rechtsklick nimmt dem
+      // Eingabefeld den Fokus und oeffnet im selben Bild das Menue. Die Marke
+      // geloest lassen, dann kommt der Fokus nach dem Schliessen wieder.
+      if (!_homeObenauf) {
+        _zuletztFokussiert = null;
+        return;
+      }
       // "Frei" heisst: es hat niemand ECHTES den Fokus. Der Tastenfang selbst
       // zaehlt dazu — sonst haette er den Feldern beim Bildschirmwechsel den
       // Fokus weggenommen und behalten (am 30.07.2026 genau so gemessen: auf
@@ -201,11 +406,20 @@ extension _Tastatur on _HomeState {
       if (!frei) return;
       // Wo genau ein Bildschirm nur ein Feld hat, gehoert der Fokus dorthin —
       // sonst muesste man erst mit der Maus hineinklicken, um zu tippen.
-      switch (screen) {
-        case 'restore':
+      switch (st.gesperrt ? bild : screen) {
+        case 'restore' || '#woerter':
           _phraseFokus.requestFocus();
+        case '#sperre' when _sperreNurPasswort:
+          _pwFokus.requestFocus();
         case 'add':
           _addFokus.requestFocus();
+        // Nur am Rechner: im Browser eines Handys spraenge sonst die Tastatur
+        // auf und deckte zu, worum es geht.
+        case 'secure' when imBrowser && _amRechner && st.faktoren.isEmpty:
+          _pwFokus.requestFocus();
+        // Ohne Feld (Gruppe, in der man nicht mehr ist) bleibt es beim Fang.
+        case 'chat' when _amRechner && _schreibzeileDa:
+          _entwurfFokus.requestFocus();
         default:
           _tastenFokus.requestFocus();
       }
@@ -252,14 +466,28 @@ extension _Tastatur on _HomeState {
   /// nichts, und das ist besser als eine Taste, die auf einem Bildschirm etwas
   /// anderes tut als auf dem daneben.
   VoidCallback? _hauptKnopf() {
+    // DER START HAELT AN (Schluesselbund zu, zweites Fenster): "Erneut
+    // versuchen" ist dort der einzige Knopf (sperre.dart, _startHaeltAn).
+    // Nicht auf dem Ausweg ueber die zwoelf Woerter.
+    if (!st.bereit &&
+        (st.schonOffen || st.schluesselspeicherZu) &&
+        !const {'restore', 'creating'}.contains(screen)) {
+      return st.startetGerade ? null : _nochmalStarten;
+    }
     if (!st.bereit || st.gesperrt) return null;
     // Solange eine Ueberlagerung offen ist, gehoert die Taste ihr.
     if (enroll != null || panic || sheet) return null;
     return switch (screen) {
-      'onboard' => doCreate,
+      // Nach einem Verlust im Browser ist "Mit 12 Woertern" der Hauptknopf.
+      'onboard' => imBrowser && st.alteDaten && !st.abgemeldetHinweis
+          ? _zurWiederherstellung
+          : doCreate,
       // Seit 20.12.2026 mit der Kontrolle dazwischen (identitaet.dart).
       'phrase' => _phraseHauptknopf,
-      'secure' => _weiterNachSchutz,
+      // Im Browser steht dort das Passwortfeld (home/browser_start.dart).
+      'secure' => imBrowser && st.faktoren.isEmpty
+          ? _browserPasswortFestlegen
+          : _weiterNachSchutz,
       'restore' => _stelleWieder,
       'add' => sendReq,
       'test' => st.testLaeuft ? null : () => st.verbindungPruefen(),

@@ -42,7 +42,8 @@ void main() {
 
   Future<void> warte(WidgetTester tester, [int ms = 400]) async {
     for (var i = 0; i < 4; i++) {
-      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.runAsync(
+          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(Duration(milliseconds: ms ~/ 2));
     }
   }
@@ -84,16 +85,26 @@ void main() {
     await warte(tester, 1600);
 
     expect(st.hatIdentitaet, isTrue, reason: 'die Wiederherstellung lief nicht');
+    // Seit 22.12.2026 kommt vorher der Schutz-Schritt, wie nach dem Anlegen.
+    await tester.tap(find.text('SKIP FOR NOW'));
+    await warte(tester);
+    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
+    await warte(tester);
     expect(find.byKey(angebot), findsOneWidget);
     expect(find.text(textFuer('en', 'sicherung.angebotText')), findsOneWidget);
     expect(inKarte(angebot, 'RESTORE BACKUP'), findsOneWidget);
     expect(find.byKey(erinnerung), findsNothing,
         reason: 'nicht zwei Sicherungs-Karten auf einmal');
 
+    expect((await kern.getPreferences()).sicherungAngebot, isTrue,
+        reason: 'nicht gespeichert: nach dem Neustart waere die Karte weg');
+
     await tester.tap(inKarte(angebot, 'NOT NOW'));
     await warte(tester);
     expect(find.byKey(angebot), findsNothing);
     expect(st.sicherungAnbieten, isFalse);
+    expect((await kern.getPreferences()).sicherungAngebot, isFalse,
+        reason: 'nach dem Neustart kaeme die weggetippte Karte wieder');
   });
 
   testWidgets('EINE NEUE IDENTITAET BEKOMMT KEINE DER BEIDEN KARTEN', (tester) async {

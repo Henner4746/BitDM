@@ -1,0 +1,181 @@
+// eingabe_dialog.dart — ein Fenster zum Ausfuellen: Umfrage, Verteilerliste,
+// Name eines Kontakts, Gruppe und Zahlungsanfrage.
+//
+// ZWEI DINGE MACHTE DER GEWOEHNLICHE AlertDialog FALSCH (Testlauf t05,
+// Fund 8 und 9): im Querformat blieben neben der Tastatur nur Titel und
+// Knoepfe uebrig, man tippte blind. Und ein Tipp daneben warf alles weg, was
+// schon dastand, ohne zu fragen.
+//
+// Teil von home.dart (part).
+part of '../home.dart';
+
+extension _EingabeDialog on _HomeState {
+  /// Zeigt [inhalt] unter [titel], mit "Abbrechen" und [tun].
+  ///
+  /// EIN AUFBAU FUER ALLE GROESSEN. Der Titel rollt mit, nur die Knoepfe
+  /// stehen fest; wird es eng, faellt der Rand weg. Zwei verschiedene
+  /// Aufbauten waeren schoener, aber beim Aufgehen der Tastatur wechselte
+  /// einer in den anderen, und das Feld verloere den Fokus.
+  ///
+  /// [gefuellt]: steht etwas da, das verloren ginge? Dann fragen Danebentippen,
+  /// Zurueck und Escape erst nach. "Abbrechen" ist deutlich genug.
+  ///
+  /// [tunKey] nennt den Knopf, wo ihn schon jemand unter einem eigenen Namen
+  /// kennt. [ausserdem] ist ein dritter Knopf ganz links, etwa "Name löschen".
+  /// [frage] ersetzt die allgemeine Rueckfrage "Eingaben verwerfen?".
+  Future<void> _zeigeEingabe({
+    required String titel,
+    required bool Function() gefuellt,
+    required List<Widget> Function(StateSetter neu) inhalt,
+    required String tun,
+    required FutureOr<void> Function(BuildContext ctx, StateSetter neu) beiTun,
+    Key tunKey = const ValueKey('eingabe-tun'),
+    ({Key key, String text, void Function(BuildContext ctx) tu})? ausserdem,
+    ({String titel, String text})? frage,
+  }) {
+    // Das Fenster bleibt offen, bis es ging. Ein zweiter Tipp in dieser Zeit
+    // schickte sonst eine zweite Umfrage.
+    var laeuft = false;
+    return showDialog<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(builder: (ctx, neu) {
+          final mq = MediaQuery.of(ctx);
+          final eng = mq.size.height - mq.viewInsets.bottom < 480;
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (weg, _) async {
+              if (weg) return;
+              if (gefuellt() && !await _sollVerwerfen(ctx, frage)) return;
+              if (ctx.mounted) _schliesse(ctx);
+            },
+            child: Dialog(
+              key: const ValueKey('eingabe-dialog'),
+              backgroundColor: p.surf,
+              insetPadding: EdgeInsets.symmetric(
+                  horizontal: mq.size.width < 480 || eng ? 12 : 40, vertical: eng ? 4 : 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(20, eng ? 10 : 20, 20, 4),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text(titel, style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+                        const SizedBox(height: 6),
+                        ...inhalt(neu),
+                      ]),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(12, 0, 12, eng ? 2 : 10),
+                    child: OverflowBar(alignment: MainAxisAlignment.end, children: [
+                      if (ausserdem != null)
+                        TextButton(
+                            key: ausserdem.key,
+                            onPressed: () => ausserdem.tu(ctx),
+                            child: Text(ausserdem.text, style: mono(size: 12.5, color: p.muted))),
+                      TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
+                      TextButton(
+                          key: tunKey,
+                          onPressed: laeuft
+                              ? null
+                              : () async {
+                                  // Der Knopf wird erst mit dem naechsten Bild
+                                  // grau. Zwei Klicks davor schickten zweimal
+                                  // und schlossen zweimal: das Fenster und die
+                                  // App dahinter, der Bildschirm blieb schwarz
+                                  // (Nachpruefung vom 22.12.2026).
+                                  if (laeuft) return;
+                                  neu(() => laeuft = true);
+                                  try {
+                                    await beiTun(ctx, neu);
+                                  } finally {
+                                    // NUR, WENN ES NOCH OFFEN IST. War das
+                                    // Senden sofort fertig ("Notiz an mich"),
+                                    // blendete das Fenster gerade erst aus, und
+                                    // der zweite Klick schickte noch einmal.
+                                    if (ctx.mounted &&
+                                        (ModalRoute.of(ctx)?.isActive ?? false)) {
+                                      neu(() => laeuft = false);
+                                    }
+                                  }
+                                },
+                          child: Text(tun)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          );
+        }),
+      );
+  }
+
+  /// Schliesst das Fenster von [ctx], aber nur, wenn es noch das oberste ist.
+  ///
+  /// Nach einem `await` immer hiermit: hat inzwischen "Abbrechen" oder ein
+  /// zweiter Klick geschlossen, lebt [ctx] noch, bis das Fenster ausgeblendet
+  /// ist, und `Navigator.pop` naehme dann die App dahinter weg.
+  void _schliesse(BuildContext ctx) {
+    if (ctx.mounted && (ModalRoute.of(ctx)?.isCurrent ?? false)) Navigator.pop(ctx);
+  }
+
+  Future<bool> _sollVerwerfen(BuildContext ctx, ({String titel, String text})? frage) async =>
+      await showDialog<bool>(
+        context: ctx,
+        builder: (c) => AlertDialog(
+          backgroundColor: p.surf,
+          scrollable: true,
+          title: Text(frage?.titel ?? t('n_zeit.verwerfenFrage'),
+              style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+          content: frage == null
+              ? null
+              : Text(frage.text, style: mono(size: 12.5, color: p.muted, height: 1.5)),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(c, false), child: Text(t('n_zeit.verwerfenNein'))),
+            TextButton(
+                key: const ValueKey('eingabe-verwerfen'),
+                onPressed: () => Navigator.pop(c, true),
+                child: Text(t('n_zeit.verwerfenJa'))),
+          ],
+        ),
+      ) ??
+      false;
+
+  /// Ein Feld darin. DER NAME STEHT ALS BESCHRIFTUNG, nicht nur als Hinweis:
+  /// der verschwindet mit dem ersten Buchstaben, und die Vorleseschrift las
+  /// dann ein Feld ohne Namen vor. "Weiter" springt ins naechste Feld.
+  ///
+  /// [beiFertig]: am Rechner die Eingabetaste in diesem Feld. Die Schreibmarke
+  /// bleibt dabei stehen, falls noch etwas fehlt. Am Handy, auch in dessen
+  /// Browser, schliesst "Fertig" weiter nur die Tastatur.
+  Widget _eingabeFeld(TextEditingController feld, String name,
+          {Key? key, required int max, FocusNode? fokus, bool zuerst = false, bool zuletzt = false,
+          VoidCallback? beiFertig}) =>
+      TextField(
+        key: key,
+        controller: feld,
+        focusNode: fokus,
+        autofocus: zuerst,
+        maxLength: max,
+        enableIMEPersonalizedLearning: false,
+        textInputAction: zuletzt
+            ? (beiFertig == null || !_amRechner
+                ? TextInputAction.done
+                : eingabeAktion(TextInputAction.done))
+            : TextInputAction.next,
+        onEditingComplete: beiFertig == null || !_amRechner ? null : () {},
+        onSubmitted: beiFertig == null || !_amRechner ? null : (_) => beiFertig(),
+        style: mono(size: 13, color: p.ink),
+        decoration: InputDecoration(
+            labelText: name, counterText: '', labelStyle: mono(size: 13, color: p.dim)),
+      );
+
+  /// Was an den Eingaben nicht stimmt. Wird von selbst vorgelesen.
+  Widget _eingabeFehler(String text) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Semantics(
+            liveRegion: true, child: Text(text, style: mono(size: 11.5, color: p.tintInk, height: 1.45))),
+      );
+}

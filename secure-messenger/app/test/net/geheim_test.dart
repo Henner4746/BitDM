@@ -106,4 +106,65 @@ void main() {
     final dort = (await alice.core.getMessages(bob.core.myId)).firstWhere((e) => e.id == m.id);
     expect(dort.text, 'ganz normal');
   }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('EIN TEIL DER WOERTER VERSCHWINDET NICHT, AUCH WENN DER CHAT EINE FRIST HAT', () async {
+    if (relay == null) return;
+    final alice = Nutzer('alice', '${tmp.path}/alice3.db', relay!.uri);
+    final bob = Nutzer('bob', '${tmp.path}/bob3.db', relay!.uri);
+    addTearDown(alice.aufraeumen);
+    addTearDown(bob.aufraeumen);
+    await alice.starten();
+    await bob.starten();
+    await alice.core.createIdentity();
+    await bob.core.createIdentity();
+    await alice.core.connect();
+    await bob.core.connect();
+    await alice.core.addContact(bob.core.myId, displayName: 'Bob');
+    expect(
+        await Nutzer.warteBis(() => bob.kontaktEreignisse
+            .any((e) => e.type == ContactEventType.incomingRequest)),
+        isTrue);
+    await bob.core.acceptRequest(alice.core.myId);
+    expect(
+        await Nutzer.warteBis(() => alice.kontaktEreignisse
+            .any((e) => e.type == ContactEventType.requestAccepted)),
+        isTrue);
+
+    // BEIDE STELLEN, an denen eine Frist stehen kann: fuer alle Chats und
+    // fuer diesen. Eine Sekunde, damit der Test sie ablaufen sieht.
+    await alice.core.setPreferences((await alice.core.getPreferences())
+        .copyWith(messageLifetime: const Duration(seconds: 1)));
+    await alice.core.setzeChatFrist(bob.core.myId, const Duration(seconds: 1));
+
+    const teil = 'BITDM-TEIL-2-1-1-ABCDEFGH';
+    final geheim = await alice.core.sendMessage(bob.core.myId, teil, geheim: true);
+    final normal = await alice.core.sendMessage(bob.core.myId, 'fluechtig');
+    expect(geheim.verfaelltAm, isNull);
+    expect(normal.verfaelltAm, isNotNull, reason: 'Gegenprobe: die Frist gilt sonst');
+    expect(await Nutzer.warteBis(() => bob.eingang.length >= 2), isTrue);
+
+    // LIEGENGEBLIEBEN UND NACHGESCHICKT, nach einem Neustart: der zweite Weg
+    // hinaus ([RealMessengerCore.nachversand]) darf die Frist nicht wieder
+    // dazulegen.
+    await alice.core.disconnect();
+    const zweiter = 'BITDM-TEIL-2-1-2-HGFEDCBA';
+    final spaeter =
+        await alice.core.sendMessage(bob.core.myId, zweiter, geheim: true);
+    await alice.neustart();
+    await alice.core.connect();
+    expect(await Nutzer.warteBis(() => bob.eingang.any((e) => e.id == spaeter.id)), isTrue,
+        reason: 'der liegengebliebene Teil kam nicht nach');
+
+    await Future<void>.delayed(const Duration(seconds: 2));
+    await bob.core.purgeExpiredMessages();
+    final dort = {
+      for (final m in await bob.core.getMessages(alice.core.myId)) m.id: m.text
+    };
+    expect(dort[normal.id], isNull,
+        reason: 'Gegenprobe: eine gewoehnliche Nachricht verschwindet');
+    expect(dort[geheim.id], teil,
+        reason: 'der Teil der zwoelf Woerter ist beim Freund weg');
+    expect(dort[spaeter.id], zweiter,
+        reason: 'der nachgeschickte Teil ist beim Freund weg');
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }

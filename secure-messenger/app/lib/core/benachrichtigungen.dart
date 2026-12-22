@@ -19,6 +19,14 @@
 // Es steht also nur da, DASS etwas da ist. Wer es war und was drinsteht,
 // erfaehrt man nach dem Entsperren.
 //
+// AUF DEM SPERRBILDSCHIRM SICHTBAR (seit 22.12.2026). Bis dahin verbarg BitDM
+// dort jede Meldung ganz. Das schuetzte niemanden: im Text steht nichts, was
+// ein Fremder nicht wissen duerfte — aber wer sein Telefon auf den Tisch legt,
+// hielt BitDM fuer kaputt, weil es nie etwas sagte. Wer auch "BitDM, Neue
+// Nachricht" nicht zeigen will, stellt es in den Systemeinstellungen ab. Die
+// Warnung vor einer Fernloeschung und der Hinweis auf eine neue Fassung
+// bleiben verborgen.
+//
 // KEIN GOOGLE
 // flutter_local_notifications nutzt die Systemschnittstellen von Android,
 // nicht Firebase. Kein Push-Dienst, kein Konto, keine Kennung, die
@@ -54,8 +62,13 @@
 // Meldung. Der Installer raeumt die Schluessel beim Deinstallieren weg
 // (windows/bitdm.iss, [Registry]).
 
+import 'dart:async';
+import 'dart:io' show File, Platform;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
+import 'fenster.dart';
 
 /// Wohin die Meldungen gehen.
 ///
@@ -74,7 +87,9 @@ enum MeldeWeg {
 
 class Benachrichtigungen {
   Benachrichtigungen._(this._plugin) : _festerWeg = null;
-  static final Benachrichtigungen instanz =
+
+  /// Nicht `final`, damit ein Test ein eigenes einsetzen kann ([fuerTest]).
+  static Benachrichtigungen instanz =
       Benachrichtigungen._(FlutterLocalNotificationsPlugin());
 
   /// Fuer Tests: ein eigenes Plugin und eine feste Plattform. Das echte
@@ -94,6 +109,24 @@ class Benachrichtigungen {
   /// Ob die Warnung vor einer Fernloeschung gerade steht — siehe
   /// [raeumeAuf], warum Windows das wissen muss.
   var _warnungSteht = false;
+
+  // Die Kennungen. Jede Art hat ihre eigene, und jede ersetzt nur sich
+  // selbst: es steht nie mehr als EINE je Art da. 2 und 3 sind die
+  // Fernloeschung und die neue Fassung.
+  static const _nachricht = 1;
+  static const _vielleicht = 4;
+  static const _anfrage = 5;
+  static const _zusage = 6;
+  static const _empfang = 7;
+  static const _gruppe = 11;
+
+  /// Welche der [_hinweise] gerade stehen, soweit dieser Lauf das weiss.
+  final _stehen = <int>{};
+  static const _hinweise = [_vielleicht, _anfrage, _zusage, _empfang, _gruppe];
+
+  /// Eine Meldung wurde angetippt. Uebergeben wird die Kennung, die ihr
+  /// mitgegeben wurde (melde_ziele.dart), oder null.
+  void Function(String? marke)? beiAntippen;
 
   /// Die Plattform, auf der die App gerade laeuft.
   ///
@@ -144,18 +177,36 @@ class Benachrichtigungen {
   ///
   /// Linux: `defaultActionName` verlangt das Plugin; es ist die Beschriftung
   /// fuer "auf die Meldung klicken", die die meisten Desktops gar nicht
-  /// zeigen. Bewusst kein "Oeffnen": ein Klick holt das Fenster heute nicht
-  /// nach vorn, und eine Beschriftung soll nichts versprechen.
+  /// zeigen. Der Name statt "Oeffnen": er braucht keine Uebersetzung.
   @visibleForTesting
-  static const einrichtung = InitializationSettings(
-    android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-    linux: LinuxInitializationSettings(defaultActionName: 'BitDM'),
-    windows: WindowsInitializationSettings(
+  static InitializationSettings get einrichtung => InitializationSettings(
+    // EINFARBIG (res/drawable/ic_meldung.xml). Mit dem bunten App-Symbol stand
+    // in der Statusleiste ein weisses Quadrat.
+    android: const AndroidInitializationSettings('ic_meldung'),
+    linux: LinuxInitializationSettings(
+        defaultActionName: 'BitDM',
+        defaultIcon: !kIsWeb && defaultTargetPlatform == TargetPlatform.linux
+            ? linuxSymbol(Platform.resolvedExecutable)
+            : null),
+    windows: const WindowsInitializationSettings(
       appName: 'BitDM',
       appUserModelId: windowsKennung,
       guid: windowsGuid,
     ),
   );
+
+  /// Das Symbol der Meldung unter Linux: data/bitdm.png im Ordner von
+  /// [programm], dasselbe wie am Fenster (linux/runner/fenster.cc). Ohne das
+  /// zeigte der Desktop ein allgemeines Info-Zeichen. Fehlt die Datei, bleibt
+  /// es dabei.
+  ///
+  /// ALS file://-ADRESSE: so steht es in der Vorgabe von freedesktop.org, und
+  /// so geht es auch mit einem Leerzeichen im Pfad.
+  @visibleForTesting
+  static LinuxNotificationIcon? linuxSymbol(String programm) {
+    final bild = File('${File(programm).parent.path}/data/bitdm.png');
+    return bild.existsSync() ? FilePathLinuxIcon(bild.absolute.uri.toString()) : null;
+  }
 
   /// Eine neue Nachricht.
   @visibleForTesting
@@ -165,16 +216,45 @@ class Benachrichtigungen {
       'Nachrichten',
       importance: Importance.high,
       priority: Priority.high,
-      // Auf dem Sperrbildschirm gar nichts zeigen. Das ist die
-      // eigentliche Entscheidung dieser Datei.
-      visibility: NotificationVisibility.secret,
+      // Auch auf dem Sperrbildschirm lesbar: der Text ist neutral. Siehe
+      // oben, "Auf dem Sperrbildschirm sichtbar".
+      visibility: NotificationVisibility.public,
       // Keine Vorschau, kein Absender — also auch keine Gruppierung
-      // nach Gespraech, die wieder verriete, mit wem.
+      // nach Gespraech, die wieder verriete, mit wem. EINE GRUPPE TRAEGT SIE
+      // TROTZDEM: ohne buendelt Android sie von selbst mit "Empfangsbereit"
+      // (EmpfangsDienst.kt), und ein Tipp auf das Buendel oeffnet nur die
+      // Liste statt des Chats (Nachttest r3, 22.12.2026).
+      groupKey: 'nachricht',
       showWhen: false,
       category: AndroidNotificationCategory.message,
     ),
     // Wie `category: message` auf Android: der Desktop darf sie als
     // Nachricht einordnen. Kein Bild, keine Knoepfe, kein Inhalt.
+    linux: LinuxNotificationDetails(
+      category: LinuxNotificationCategory.imReceived,
+      urgency: LinuxNotificationUrgency.normal,
+    ),
+    windows: WindowsNotificationDetails(),
+  );
+
+  /// Alles, was BitDM ueber sich selbst sagt: es wartet vielleicht etwas,
+  /// jemand moechte schreiben, der Empfang ist schwaecher als eingestellt.
+  ///
+  /// `onlyAlertOnce`: kommt dieselbe Meldung noch einmal, waehrend sie schon
+  /// dasteht, klingelt nichts. Ein Verteiler, der zehnmal anstoesst, soll
+  /// nicht zehnmal Laerm machen.
+  @visibleForTesting
+  static const hinweisDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      _kanalId,
+      'Nachrichten',
+      importance: Importance.high,
+      priority: Priority.high,
+      visibility: NotificationVisibility.public,
+      groupKey: 'hinweis',
+      showWhen: false,
+      onlyAlertOnce: true,
+    ),
     linux: LinuxNotificationDetails(
       category: LinuxNotificationCategory.imReceived,
       urgency: LinuxNotificationUrgency.normal,
@@ -223,7 +303,10 @@ class Benachrichtigungen {
   Future<void> starte() async {
     if (_bereit) return;
     try {
-      final ok = await _plugin.initialize(settings: einrichtung);
+      final ok = await _plugin.initialize(
+        settings: einrichtung,
+        onDidReceiveNotificationResponse: _angeklickt,
+      );
       // Nur Android kennt Kanaele; anderswo liefert das hier null.
       await _plugin
           .resolvePlatformSpecificImplementation<
@@ -240,6 +323,16 @@ class Benachrichtigungen {
     }
   }
 
+  /// Jemand hat auf eine Meldung geklickt.
+  ///
+  /// AM PC MUSS BITDM SEIN FENSTER SELBST HOLEN (22.12.2026). Android oeffnet
+  /// die App beim Antippen von allein; unter Linux und Windows verschwand nur
+  /// die Meldung, und das Fenster blieb hinten.
+  void _angeklickt(NotificationResponse antwort) {
+    if (weg.amPc) unawaited(Fenster.nachVorn());
+    beiAntippen?.call(antwort.payload);
+  }
+
   /// Fragt die Erlaubnis an. Ab Android 13 noetig.
   ///
   /// BEWUSST NICHT BEIM START: eine App, die vor dem ersten Bildschirm nach
@@ -247,10 +340,19 @@ class Benachrichtigungen {
   /// die erste Unterhaltung zustande kommt — dann ist klar, wofuer.
   ///
   /// Windows und Linux fragen nicht: dort schaltet man Meldungen in den
-  /// Systemeinstellungen ab, nicht in der App.
+  /// Systemeinstellungen ab, nicht in der App. Der Browser fragt selbst —
+  /// aber nur, wenn man ihn darum bittet, und das tat BitDM bis 22.12.2026
+  /// nicht: im Browser kam deshalb nie eine Meldung.
   Future<bool> frageErlaubnis() async {
     if (!_bereit) return false;
     try {
+      if (kIsWeb) {
+        return await _plugin
+                .resolvePlatformSpecificImplementation<
+                    WebFlutterLocalNotificationsPlugin>()
+                ?.requestNotificationsPermission() ??
+            false;
+      }
       final ok = await _plugin
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>()
@@ -261,23 +363,102 @@ class Benachrichtigungen {
     }
   }
 
+  /// Ob BitDM gerade melden darf. Null heisst: laesst sich nicht sagen —
+  /// dann behauptet die Oberflaeche auch nichts.
+  Future<bool?> darfMelden() async {
+    if (!_bereit) return null;
+    try {
+      if (kIsWeb) {
+        final web = _plugin.resolvePlatformSpecificImplementation<
+            WebFlutterLocalNotificationsPlugin>();
+        return web == null
+            ? null
+            : web.permissionStatus == WebNotificationPermission.granted;
+      }
+      if (weg != MeldeWeg.android) return null;
+      return await _plugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.areNotificationsEnabled();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Ob die App gerade durch das Antippen einer Meldung aufging, und die
+  /// Kennung dieser Meldung. [beiAntippen] erfaehrt davon nichts: da gab es
+  /// noch niemanden, der horchte.
+  Future<String?> startMarke() async {
+    if (!_bereit || weg != MeldeWeg.android) return null;
+    try {
+      final d = await _plugin.getNotificationAppLaunchDetails();
+      if (d == null || !d.didNotificationLaunchApp) return null;
+      return d.notificationResponse?.payload;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _zeigeHinweis(int id, String text, String? marke) async {
+    if (!_bereit) return;
+    try {
+      await _plugin.show(
+        id: id,
+        title: 'BitDM',
+        body: text,
+        notificationDetails: hinweisDetails,
+        payload: marke,
+      );
+      _stehen.add(id);
+    } catch (_) {
+      // Keine Erlaubnis. Dass es daran liegt, sagt die Oberflaeche
+      // ([darfMelden]).
+    }
+  }
+
+  /// Bei GESPERRTER App kam ein Anstoss: es wartet vielleicht etwas. Mehr
+  /// weiss BitDM nicht — ohne Schluessel gibt der Relay nichts heraus.
+  Future<void> zeigeVielleicht({required String text}) =>
+      _zeigeHinweis(_vielleicht, text, null);
+
+  /// Jemand moechte schreiben. Ohne zu sagen, wer.
+  Future<void> zeigeAnfrage({required String text, String? marke}) =>
+      _zeigeHinweis(_anfrage, text, marke);
+
+  /// Eine eigene Anfrage wurde angenommen.
+  Future<void> zeigeZusage({required String text, String? marke}) =>
+      _zeigeHinweis(_zusage, text, marke);
+
+  /// Jemand hat einen in eine Gruppe aufgenommen, oder man verwaltet jetzt
+  /// eine. Ohne den Namen der Gruppe und ohne zu sagen, wer.
+  Future<void> zeigeGruppe({required String text, String? marke}) =>
+      _zeigeHinweis(_gruppe, text, marke);
+
+  /// Der Empfang im Hintergrund ist schwaecher als eingestellt.
+  Future<void> zeigeEmpfang({required String text}) =>
+      _zeigeHinweis(_empfang, text, null);
+
   /// Meldet, dass etwas angekommen ist — ohne zu sagen, was oder von wem.
   ///
   /// [anzahl] ist die Zahl noch nicht gelesener Nachrichten. Mehrere
   /// Meldungen zu stapeln waere schlechter: jede einzelne verriete einen
   /// Zeitpunkt, und aus Zeitpunkten laesst sich ein Gespraechsverlauf
   /// ablesen, auch ohne Inhalt.
-  Future<void> zeigeNeueNachricht({required int anzahl, required String text}) async {
+  ///
+  /// [marke] ist die Kennung fuers Antippen (melde_ziele.dart).
+  Future<void> zeigeNeueNachricht(
+      {required int anzahl, required String text, String? marke}) async {
     if (!_bereit) return;
     try {
       await _plugin.show(
         // Immer dieselbe Kennung: die neue Meldung ersetzt die alte, statt
         // sich zu stapeln. Jede einzelne verriete sonst einen Zeitpunkt, und
         // aus Zeitpunkten laesst sich ein Gespraechsverlauf ablesen.
-        id: 1,
+        id: _nachricht,
         title: 'BitDM',
         body: text,
         notificationDetails: nachrichtDetails,
+        payload: marke,
       );
       if (kDebugMode) {
         // ignore: avoid_print
@@ -299,10 +480,23 @@ class Benachrichtigungen {
   /// die soll stehen bleiben, solange der Countdown laeuft (siehe
   /// [zeigeWarnung]). Steht sie, bleibt unter Windows also auch der
   /// Nachrichtenhinweis — das kleinere Uebel.
-  Future<void> raeumeAuf() async {
+  ///
+  /// [auchFremde]: auch Hinweise, die ein frueherer Lauf hinterlassen hat und
+  /// von denen dieser nichts weiss — beim Oeffnen der App.
+  Future<void> raeumeAuf({bool auchFremde = false}) async {
     if (!_bereit) return;
     try {
-      await _plugin.cancel(id: 1);
+      await _plugin.cancel(id: _nachricht);
+      for (final id in _hinweise) {
+        // [_vielleicht] zeigt auch Android selbst (Oeffnungshinweis.kt), und
+        // davon weiss [_stehen] nichts.
+        if (auchFremde ||
+            (id == _vielleicht && weg == MeldeWeg.android) ||
+            _stehen.contains(id)) {
+          await _plugin.cancel(id: id);
+        }
+      }
+      _stehen.clear();
       if (weg == MeldeWeg.windows && !_warnungSteht) await _plugin.cancelAll();
     } catch (_) {}
   }

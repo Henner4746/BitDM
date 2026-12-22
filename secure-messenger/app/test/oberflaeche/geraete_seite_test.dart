@@ -117,6 +117,42 @@ void main() {
     expect(Geraeteliste.pruefe(lage.listen[kern.myId], adresse: kern.myId)
         .kennungen, {kern.geraetId},
         reason: 'nach dem Zuruecksetzen steht nur dieses Geraet in der Liste');
+    // Das Zuruecksetzen verbindet neu; der Wecker dazu endet mit der Leitung.
+    await tester.runAsync(() => kern.disconnect());
+  });
+
+  testWidgets('AUF EINEN FALSCHEN CODE KOMMT NIE EINE ANTWORT: nach kurzer Zeit '
+      'sagt es die Karte, und abbrechen geht', (tester) async {
+    await neuesGeraet(tester);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: BeitrittsKarte(st: st, stil: _stil))));
+    // Ein echter Code, nur nicht der des anderen Geraets.
+    final code = Beitrittscode.zeige(Beitrittscode.neu());
+    await tester.enterText(find.byKey(const ValueKey('beitrittscode-eingabe')), code);
+    await tester.tap(find.byKey(const ValueKey('beitritt-senden')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump();
+    expect(kern.geraeteStand, ListenStand.wartetAufBestaetigung);
+    expect(find.text(_t('beitrittWartet')), findsOneWidget);
+    final stumm = find.byKey(const ValueKey('beitritt-stumm'));
+    expect(stumm, findsNothing, reason: 'erst einmal abwarten');
+
+    await tester.pump(const Duration(seconds: 21));
+    expect(stumm, findsOneWidget,
+        reason: 'der Kreisel drehte sich ohne ein Wort immer weiter');
+    // "Vergleiche den Code": dann muss er auch dastehen.
+    expect(find.text(code), findsOneWidget,
+        reason: 'das Eingabefeld ist weg, zu vergleichen gab es nichts');
+    // Weiter warten geht, abbrechen auch: dann steht der Code zum Vergleichen
+    // noch im Feld.
+    expect(find.text(_t('beitrittWartet')), findsOneWidget);
+    await tester.tap(find.text(_t('beitrittAbbrechen')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: BeitrittsKarte(st: st, stil: _stil))));
+    expect(stumm, findsNothing);
+    expect(tester.widget<TextField>(
+        find.byKey(const ValueKey('beitrittscode-eingabe'))).controller!.text, code);
   });
 
   testWidgets('DIE GERAETELISTE: dieses Geraet, Hinzufuegen, ehrlicher Satz',
@@ -150,7 +186,7 @@ void main() {
     expect(Beitrittscode.lies(code), isNotNull, reason: code);
     expect(kern.beitrittscode, code);
     // Schliessen beendet das Hinzufuegen — der Code gilt danach nicht mehr.
-    await tester.tap(find.text(_t('close')).last);
+    await tester.tap(find.byKey(const ValueKey('code-schliessen')));
     await tester.pumpAndSettle();
     expect(kern.beitrittscode, isNull);
   });

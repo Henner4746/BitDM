@@ -10,8 +10,10 @@ import 'package:bitdm/core/fenster.dart';
 import 'package:bitdm/core/lock/keystore_factor.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/secret_store.dart';
+import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:bitdm/texte/empfang_hinweise.dart';
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +53,15 @@ void main() {
       expect(w(EmpfangsTakt.viertelstunde, 300, true), isFalse);
       expect(w(EmpfangsTakt.viertelstunde, -1, true), isFalse);
       expect(w(EmpfangsTakt.viertelstunde, 0, false), isFalse, reason: 'keine Sperre');
+      // Am Rechner empfaengt die App verkleinert auch ohne Takt.
+      expect(
+          sofortSperreWarnen(
+              takt: EmpfangsTakt.aus, sekunden: 0, hatFaktor: true, leitungBleibt: true),
+          isTrue);
+      expect(
+          sofortSperreWarnen(
+              takt: EmpfangsTakt.aus, sekunden: 300, hatFaktor: true, leitungBleibt: true),
+          isFalse);
     });
 
     test('Akku-Hinweis nur auf Android und nur mit Empfang', () {
@@ -163,6 +174,36 @@ void main() {
       await tester.tap(find.text('Instantly'));
       await warte(tester);
       expect(find.byKey(const ValueKey('sofort-warnung')), findsNothing);
+    });
+
+    testWidgets('AM RECHNER: "Sofort" warnt immer, und die Einstellung verspricht nichts',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await starte(tester);
+        await tester.runAsync(() => st.fuegePasswortHinzu('Kupfer-Regen-Turm-Zaun-9042'));
+        await tester.runAsync(() => st.setzeSperrfrist(300));
+        await warte(tester);
+        await tester.tap(find.text('SETTINGS'));
+        await warte(tester);
+
+        // Die Wahl gibt es hier nicht — sie tat am Rechner nichts.
+        expect(find.text('Receive in the background'), findsNothing);
+        expect(find.byKey(const ValueKey('empfang-rechner')), findsOneWidget);
+        expect(find.text(textFuer('en', 'n_sperre.empfangFenster')), findsOneWidget);
+        expect(find.text(textFuer('en', 'n_sperre.empfangFrist')), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Instantly'));
+        await tester.tap(find.text('Instantly'));
+        await warte(tester);
+        expect(find.byKey(const ValueKey('sofort-warnung')), findsOneWidget);
+        expect(find.text(textFuer('en', 'n_sperre.sofortText')), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await warte(tester);
+        expect(st.sperrfristAlsZahl, 300);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
 
     testWidgets('Akku-Hinweis mit Knopf zur Systemeinstellung (Android)', (tester) async {

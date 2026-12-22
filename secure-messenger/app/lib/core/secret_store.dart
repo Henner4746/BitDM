@@ -21,9 +21,11 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'errors.dart';
+import 'geraetespeicher.dart';
 
 abstract class SecretStore {
   /// Die gespeicherte Entropie, oder null, wenn es noch keine Identitaet gibt.
@@ -40,21 +42,7 @@ abstract class SecretStore {
 class DeviceSecretStore implements SecretStore {
   DeviceSecretStore({FlutterSecureStorage? storage})
       : _storage = storage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(
-                // BEIDE Schalter sind hier nicht optional.
-                //
-                // Das Paket wechselt zwischen Fassungen die Verfahren, mit
-                // denen es verschluesselt. Ohne Migration liesse ein Update die
-                // vorhandenen Daten unlesbar — bei einer App, deren einziger
-                // Inhalt die Identitaet ist, hiesse das: die gesamte
-                // Nutzerbasis ausgesperrt, mit einem Update, das sonst nichts
-                // tut. Die Sicherung dazu haelt den Fall ab, dass die App
-                // waehrend der Migration abgeschossen wird.
-                migrateOnAlgorithmChange: true,
-                migrateWithBackup: true,
-              ),
-            );
+            const FlutterSecureStorage(aOptions: schluesselspeicherAndroid);
 
   final FlutterSecureStorage _storage;
 
@@ -68,7 +56,7 @@ class DeviceSecretStore implements SecretStore {
     // fing ein gemeinsames catch beides als dasselbe.
     final String? b64;
     try {
-      b64 = await _storage.read(key: _schluessel);
+      b64 = await _liesNochmal();
     } catch (e) {
       // Die Meldung des Plugins koennte den Wert enthalten. Sie darf nicht
       // weitergereicht werden.
@@ -92,29 +80,53 @@ class DeviceSecretStore implements SecretStore {
     return bytes;
   }
 
+  /// Liest, und bei einem Fehler gleich noch einmal.
+  ///
+  /// Bis 2.2.0 uebernahm das Paket den zweiten Versuch — nachdem es den
+  /// Eintrag geloescht hatte. Der zweite Versuch ist richtig, das Loeschen
+  /// davor nicht: der gesicherte Bereich mancher Geraete stolpert einmal und
+  /// antwortet dann wieder.
+  ///
+  /// NICHT UNTER LINUX: dort ist der haeufigste Fehler ein gesperrter
+  /// Schluesselbund, und jeder Versuch fragt den Nutzer nach dem Passwort.
+  Future<String?> _liesNochmal() async {
+    Future<String?> versuch() => ohneVerlust(() => _storage.read(key: _schluessel));
+    try {
+      return await versuch();
+    } catch (_) {
+      if (defaultTargetPlatform == TargetPlatform.linux) rethrow;
+      return versuch();
+    }
+  }
+
   @override
   Future<void> write(Uint8List entropy) async {
     if (entropy.length != 16) {
       throw ArgumentError('Entropie muss 16 Bytes haben, hat ${entropy.length}');
     }
     try {
-      await _storage.write(key: _schluessel, value: base64.encode(entropy));
+      await ohneVerlust(
+          () => _storage.write(key: _schluessel, value: base64.encode(entropy)));
     } catch (e) {
       throw SchluesselspeicherException(
           'Schluesselspeicher nicht beschreibbar (${e.runtimeType})');
     }
   }
 
+  /// LOESCHEN MUSS AUCH GEHEN, WENN LESEN NICHT MEHR GEHT. "Alles loeschen"
+  /// und das Panik-Passwort brachen sonst ab, BEVOR die Datenbank an der Reihe
+  /// war. Erst hier, wo ohnehin alles weg soll, darf der ganze Speicher
+  /// zurueckgesetzt werden ([loescheNotfallsAlles]). Damit geht auch die
+  /// Wallet-Ablage; sie lag im selben Speicher und war genauso unlesbar.
   @override
   Future<void> delete() async {
     try {
-      await _storage.delete(key: _schluessel);
+      await loescheNotfallsAlles(_storage, _schluessel);
     } catch (e) {
       throw SchluesselspeicherException(
           'Schluesselspeicher nicht loeschbar (${e.runtimeType})');
     }
   }
-
 }
 
 /// Haelt die Entropie im Arbeitsspeicher — nach dem Neustart ist sie weg.

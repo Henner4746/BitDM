@@ -1,0 +1,11 @@
+# Nur fuer die Tests (test_relay.py, test_blob.py, durchstich_zwischenlager.py),
+# zusaetzlich zu requirements.txt. Auf den Server kommt davon nichts: httpx hat
+# eine offene Luecke ohne reparierte Fassung (SNYK-PYTHON-HTTPX-23352778).
+#
+# Installation:
+#   py -m pip install -r server/requirements.txt -r server/requirements-test.txt
+-c requirements.txt
+httpx==0.28.1
+pytest==9.1.1
+# Misst die Testabdeckung fuer SonarQube Cloud (.github/workflows/sonar.yml).
+coverage==7.18.0

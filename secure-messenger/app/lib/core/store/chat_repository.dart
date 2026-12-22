@@ -19,16 +19,31 @@ import 'dart:typed_data';
 
 import 'package:sqlite3/common.dart';
 
+import '../chat_vorschau.dart';
 import '../fern_codewort.dart';
 import '../gruppen_hinweise.dart';
 import '../models.dart';
 import '../spitzname.dart';
+import '../suchwort.dart';
 import '../zahlung/zahlungsanfrage.dart';
 import '../zahlung/zahlungsbeleg.dart';
 import 'encrypted_database.dart';
 import 'sicherung.dart';
+import 'sicherung_reihenfolge.dart';
 import 'signal_store.dart';
 import 'signal_store_repository.dart';
+
+/// Eine herausgenommene Nachricht mit allem, was daran hing — nur im Speicher
+/// und nur fuer die paar Sekunden "Rueckgaengig" ([ChatRepository.nimmHeraus]).
+class Herausgenommen {
+  const Herausgenommen(this.chatId, this.id, this.zeilen, this.dateien);
+  final String chatId;
+  final String id;
+
+  /// Tabelle → Zeilen, in der Reihenfolge des Zuruecklegens.
+  final Map<String, List<Map<String, Object?>>> zeilen;
+  final List<String> dateien;
+}
 
 /// Was beim Aufraeumen weggefallen ist.
 ///
@@ -52,17 +67,12 @@ class ChatRepository {
 
   /// WAS ZWISCHEN ZWEI EIGENEN GERAETEN NICHT ABGEGLICHEN WIRD.
   ///
-  /// Es gibt keinen Listenabgleich. Kontakte entstehen auf dem zweiten Geraet
-  /// beilaeufig: eingehend ohnehin (die Gegenstelle faechert an beide Geraete),
-  /// ausgehend ueber den Spiegel. Nicht mitkommen deshalb Kontakte, die nur
-  /// angelegt und nie beschrieben wurden, sowie [Contact.displayName] und
-  /// [Contact.verified].
-  ///
-  /// Das ist die faule Fassung von "dieselben Kontakte" und trifft den
-  /// vereinbarten Umfang: wer alte Verlaeufe nicht uebertraegt, darf auch mit
-  /// einer leeren Kontaktliste anfangen, die sich ab dann mitfuehrt.
-  /// ponytail: kein Kontaktabgleich, nur Mitfuehren ab dem Koppeln. Ausbau
-  /// erst, wenn jemandem die fehlenden Anzeigenamen wirklich auffallen.
+  /// Beim Koppeln kommen seit 22.12.2026 Kontakte, Gruppen, Blockierte und
+  /// Namen mit (eigene_geraete.dart); bis dahin fing das zweite Geraet leer
+  /// an. NICHT mit kommen der alte Verlauf (dafuer gibt es die Sicherung),
+  /// [Contact.verified] und stumm — und ein hier ENTFERNTER Kontakt bleibt
+  /// auf den anderen Geraeten stehen: kein Geraet loescht einem anderen einen
+  /// Verlauf.
   List<Contact> alleKontakte() {
     return db.raw
         .select('SELECT * FROM contacts ORDER BY added_at DESC')
@@ -165,7 +175,11 @@ class ChatRepository {
   ///
   /// Rueckgabe: die lokalen Dateien der Anhaenge. Der Aufrufer muss sie
   /// loeschen — siehe [loescheAbgelaufene].
-  Aufgeraeumt entferneKontakt(String adresse) {
+  ///
+  /// [behalte]: was im Ausgang bleibt, obwohl der Kontakt geht — Staende und
+  /// Austritte gemeinsamer Gruppen (gruppen_kern.dart).
+  Aufgeraeumt entferneKontakt(String adresse,
+      {bool Function(Uint8List nutzlast)? behalte}) {
     var dateien = <String>[];
     db.transaction((raw) {
       dateien = _anhangDateien(
@@ -177,8 +191,23 @@ class ChatRepository {
       // Was noch an diesen Kontakt hinaus wollte, will jetzt nirgendwohin
       // mehr: eine Reaktion an jemanden, der nicht mehr in der Liste steht,
       // waere ein Lebenszeichen, das der Nutzer gerade abgestellt hat.
-      raw.execute('DELETE FROM ausgang WHERE chat_id = ?', [adresse]);
+      if (behalte == null) {
+        raw.execute('DELETE FROM ausgang WHERE chat_id = ?', [adresse]);
+      } else {
+        for (final r in raw.select(
+            'SELECT seq, nutzlast FROM ausgang WHERE chat_id = ?', [adresse])) {
+          if (behalte(r['nutzlast'] as Uint8List)) continue;
+          raw.execute('DELETE FROM ausgang WHERE seq = ?', [r['seq']]);
+        }
+      }
       raw.execute('DELETE FROM contacts WHERE address = ?', [adresse]);
+      // Und was man ihm gerade schreiben wollte.
+      final angefangen = entwuerfe();
+      if (angefangen.remove(adresse) != null) _schreibeEntwuerfe(raw, angefangen);
+      // Auch der Vermerk "ruht" ([ruhendeAnfragen]): seine Adresse soll nicht
+      // liegenbleiben, und eine neue Anfrage faengt von vorn an.
+      final ruht = ruhendeAnfragen();
+      if (ruht.remove(adresse)) _schreibeRuhende(raw, ruht);
       // UND SEIN LOESCHRECHT. Bis 25.09.2026 blieb ein entfernter Kontakt in
       // der Liste der Vertrauten stehen: wer ihn rauswarf, weil er ihm nicht
       // mehr traute, liess ihm ausgerechnet die Stimme fuer "loesch dieses
@@ -230,16 +259,36 @@ class ChatRepository {
   List<Message> verlauf(String chatId, {int limit = 50, int? beforeSeq}) {
     final zeilen = beforeSeq == null
         ? db.raw.select(
-            'SELECT * FROM messages WHERE chat_id = ? '
+            'SELECT * FROM messages WHERE chat_id = ? AND ${_sichtbar()} '
             'ORDER BY seq DESC LIMIT ?',
             [chatId, limit])
         : db.raw.select(
             'SELECT * FROM messages WHERE chat_id = ? AND seq < ? '
+            'AND ${_sichtbar()} '
             'ORDER BY seq DESC LIMIT ?',
             [chatId, beforeSeq, limit]);
     // Rueckwaerts geholt, damit LIMIT die NEUESTEN nimmt; fuer die Anzeige
     // wieder umgedreht.
     return zeilen.map(_zuNachricht).toList().reversed.toList();
+  }
+
+  /// Einzelne Nachrichten, egal wie weit zurueck: die mit einer Kennung aus
+  /// [ids] und dazu alle angehefteten, aelteste zuerst.
+  List<Message> einzelne(String chatId, Set<String> ids) {
+    // In Portionen: SQLite nimmt nicht beliebig viele Platzhalter.
+    final alle = ids.toList();
+    final zeilen = <int, Message>{};
+    for (var i = 0; i == 0 || i < alle.length; i += 500) {
+      final teil = alle.sublist(i, i + 500 > alle.length ? alle.length : i + 500);
+      for (final r in db.raw.select(
+          'SELECT * FROM messages WHERE chat_id = ? AND ${_sichtbar()} '
+          'AND (angeheftet > 0 '
+          'OR id IN (${List.filled(teil.length, '?').join(',')}))',
+          [chatId, ...teil])) {
+        zeilen[r['seq'] as int] = _zuNachricht(r);
+      }
+    }
+    return [for (final seq in zeilen.keys.toList()..sort()) zeilen[seq]!];
   }
 
   /// Ist [messageId] in [chatId] schon an einen ANDEREN Absender vergeben?
@@ -473,10 +522,15 @@ class ChatRepository {
             [m.chatId, m.id, m.senderId]).isNotEmpty) {
       return false;
     }
-    // Der Verfallszeitpunkt wird EINMAL beim Speichern festgelegt, nicht bei
-    // jeder Abfrage aus Alter plus Frist gerechnet. Sonst wuerde eine spaeter
+    // Der Verfallszeitpunkt wird beim Speichern festgelegt, nicht bei jeder
+    // Abfrage aus Alter plus Frist gerechnet. Sonst wuerde eine spaeter
     // geaenderte Einstellung rueckwirkend Nachrichten loeschen — oder, noch
     // schlimmer, geglaubt-geloeschte wieder auftauchen lassen.
+    //
+    // BEI EINER EIGENEN GILT ER VORLAEUFIG: bis sie hinausgeht, verfaellt sie
+    // nicht, und dann beginnt die Frist neu ([_beginneFrist]). Hier steht er
+    // trotzdem schon, denn "hat einen Verfall" entscheidet, was nicht in die
+    // Sicherung und nicht in den Export kommt.
     final verfall = lebensdauer == null
         ? null
         : DateTime.now().toUtc().add(lebensdauer).millisecondsSinceEpoch;
@@ -511,7 +565,35 @@ class ChatRepository {
     return raw.updatedRows > 0;
   }
 
-  /// Loescht alles, dessen Zeit abgelaufen ist.
+  /// Die SQL-Bedingung fuer "die Zeit dieser Nachricht ist um". [t] ist der
+  /// Tabellenname vor den Spalten, etwa `m.`.
+  ///
+  /// EINE EIGENE, DIE NICHT HINAUSGING, IST NIE ABGELAUFEN. Bis 22.12.2026
+  /// zaehlte die Frist ab dem Schreiben: eine fuer in zwei Stunden geplante
+  /// oder im Funkloch geschriebene Nachricht mit "1 Stunde" war weg, bevor sie
+  /// jemals gesendet wurde, und niemand erfuhr es. Ihre Frist beginnt mit dem
+  /// Senden ([setzeStatus]). Eine zurueckgenommene geht nicht mehr hinaus und
+  /// darf gehen.
+  ///
+  /// EINE BEDINGUNG FUER LOESCHEN, LESEN UND DEN WECKER: liefen sie
+  /// auseinander, klingelte der Wecker im Sekundentakt fuer eine Nachricht,
+  /// die das Loeschen stehen laesst.
+  static String _abgelaufen(String t, int jetzt) =>
+      '(${t}expires_at IS NOT NULL AND ${t}expires_at <= $jetzt '
+      'AND NOT ${_ungesendet(t)})';
+
+  static String _ungesendet(String t) =>
+      '(${t}is_mine = 1 AND ${t}widerrufen = 0 AND ${t}status IN '
+      '(${MessageStatus.sending.index}, ${MessageStatus.failed.index}))';
+
+  /// Das Gegenstueck fuer jede Abfrage, deren Ergebnis jemand zu sehen
+  /// bekommt. GELOESCHT WIRD NUR, WENN JEMAND AUFRAEUMT, und nach einer Weile
+  /// im Hintergrund kam das Zeichnen zuerst: Abgelaufenes blitzte noch einmal
+  /// auf (Testlauf vom 22.12.2026).
+  static String _sichtbar([String t = '']) =>
+      'NOT ${_abgelaufen(t, DateTime.now().toUtc().millisecondsSinceEpoch)}';
+
+  /// Loescht alles, dessen Zeit abgelaufen ist ([_abgelaufen]).
   ///
   /// Billig, wenn nichts zu tun ist — der Index auf expires_at deckt nur die
   /// Zeilen ab, die ueberhaupt einen Verfall haben.
@@ -533,16 +615,13 @@ class ChatRepository {
           'SELECT a.pfad FROM anhaenge a JOIN messages m '
           '  ON a.chat_id=m.chat_id AND a.sender_id=m.sender_id '
           ' AND a.message_id=m.id '
-          'WHERE m.expires_at IS NOT NULL AND m.expires_at <= ?',
-          [jetzt]);
+          'WHERE ${_abgelaufen('m.', jetzt)}',
+          const []);
       raw.execute(
           'DELETE FROM anhaenge WHERE (chat_id, sender_id, message_id) IN ('
           '  SELECT chat_id, sender_id, id FROM messages '
-          '  WHERE expires_at IS NOT NULL AND expires_at <= ?)',
-          [jetzt]);
-      raw.execute(
-          'DELETE FROM messages WHERE expires_at IS NOT NULL AND expires_at <= ?',
-          [jetzt]);
+          '  WHERE ${_abgelaufen('', jetzt)})');
+      raw.execute('DELETE FROM messages WHERE ${_abgelaufen('', jetzt)}');
       weg = raw.updatedRows;
       // Reaktionen auf eine verschwundene Nachricht verschwinden mit ihr —
       // sonst verriete die Tabelle noch Wochen spaeter, dass es sie gab.
@@ -571,11 +650,25 @@ class ChatRepository {
     return v == null ? null : DateTime.fromMillisecondsSinceEpoch(v, isUtc: true);
   }
 
+  /// Wann die naechste geplante Nachricht hinaus soll — AUCH, wenn ihre Zeit
+  /// schon vorbei ist und sie noch hier liegt. Danach stellt Android seinen
+  /// Wecker; [naechsteGeplante] ist nur fuer den Zeitgeber in Dart.
+  DateTime? offeneGeplante() {
+    final r = db.raw.select(
+        'SELECT MIN(faellig) v FROM messages '
+        'WHERE faellig IS NOT NULL AND status = ? AND is_mine = 1 '
+        'AND widerrufen = 0',
+        [MessageStatus.sending.index]);
+    final v = r.isEmpty ? null : r.first['v'] as int?;
+    return v == null ? null : DateTime.fromMillisecondsSinceEpoch(v, isUtc: true);
+  }
+
   /// Wann die naechste Nachricht ablaeuft — damit der Aufrufer einen Wecker
   /// stellen kann, statt im Sekundentakt nachzusehen.
   DateTime? naechsterVerfall() {
     final r = db.raw.select(
-        'SELECT MIN(expires_at) v FROM messages WHERE expires_at IS NOT NULL');
+        'SELECT MIN(expires_at) v FROM messages '
+        "WHERE expires_at IS NOT NULL AND NOT ${_ungesendet('')}");
     final v = r.isEmpty ? null : r.first['v'] as int?;
     return v == null ? null : DateTime.fromMillisecondsSinceEpoch(v, isUtc: true);
   }
@@ -602,6 +695,7 @@ class ChatRepository {
       ruheAn: lies('ruhe_an') == '1',
       ruheVon: int.tryParse(lies('ruhe_von') ?? '') ?? 22 * 60,
       ruheBis: int.tryParse(lies('ruhe_bis') ?? '') ?? 7 * 60,
+      hinweisStand: int.tryParse(lies('hinweis_stand') ?? '') ?? 0,
       readReceipts: lies('read_receipts') != '0',
       messageLifetime:
           (dauer == null || dauer <= 0) ? null : Duration(seconds: dauer),
@@ -616,11 +710,15 @@ class ChatRepository {
       // Eintrag muss also true ergeben. Bei den beiden darueber ist es
       // umgekehrt, und die Schreibweise ist der einzige Unterschied.
       autoScroll: lies('auto_scroll') != '0',
+      bilderHolen: const ['nie', 'wlan', 'immer'].contains(lies('bilder_holen'))
+          ? lies('bilder_holen')!
+          : 'wlan',
       tippAnzeige: lies('tipp_anzeige') == '1',
       panikFach: (lies('panik_fach') ?? '').isEmpty ? null : lies('panik_fach'),
       fassungSpaeter: (lies('fassung_spaeter') ?? '').isEmpty ? null : lies('fassung_spaeter'),
       fassungGemeldet: (lies('fassung_gemeldet') ?? '').isEmpty ? null : lies('fassung_gemeldet'),
       woerterPruefen: lies('woerter_pruefen') == '1',
+      sicherungAngebot: lies('sicherung_angebot') == '1',
       // Ab Werk AN, also `!= '0'` wie bei autoScroll.
       sicherungErinnern: lies('sicherung_erinnern') != '0',
       sicherungSeit: _zeitpunkt(lies('sicherung_seit')),
@@ -646,17 +744,20 @@ class ChatRepository {
       setze('ruhe_an', p.ruheAn ? '1' : '0');
       setze('ruhe_von', '${p.ruheVon}');
       setze('ruhe_bis', '${p.ruheBis}');
+      setze('hinweis_stand', '${p.hinweisStand}');
       setze('read_receipts', p.readReceipts ? '1' : '0');
       setze('lifetime_seconds', '${p.messageLifetime?.inSeconds ?? 0}');
       setze('block_screenshots', p.blockScreenshots ? '1' : '0');
       setze('nur_nahbereich', p.nurNahbereich ? '1' : '0');
       setze('nahe_an', p.naheAn ? '1' : '0');
       setze('auto_scroll', p.autoScroll ? '1' : '0');
+      setze('bilder_holen', p.bilderHolen);
       setze('tipp_anzeige', p.tippAnzeige ? '1' : '0');
       setze('panik_fach', p.panikFach ?? '');
       setze('fassung_spaeter', p.fassungSpaeter ?? '');
       setze('fassung_gemeldet', p.fassungGemeldet ?? '');
       setze('woerter_pruefen', p.woerterPruefen ? '1' : '0');
+      setze('sicherung_angebot', p.sicherungAngebot ? '1' : '0');
       setze('sicherung_erinnern', p.sicherungErinnern ? '1' : '0');
       setze('sicherung_seit',
           '${p.sicherungSeit?.toUtc().millisecondsSinceEpoch ?? ''}');
@@ -705,7 +806,8 @@ class ChatRepository {
     // der Fehler, der hier behoben wird, nur seltener und schwerer zu finden.
     db.transaction((raw) {
       final vorher = raw.select(
-          'SELECT status FROM messages WHERE chat_id=? AND sender_id=? AND id=?',
+          'SELECT status, faellig FROM messages '
+          'WHERE chat_id=? AND sender_id=? AND id=?',
           [chatId, senderId, messageId]);
       if (vorher.isEmpty) return;
       final alt = MessageStatus.values[vorher.first['status'] as int];
@@ -725,7 +827,53 @@ class ChatRepository {
             senderId,
             messageId
           ]);
+
+      if (!alt.istDraussen && neu.istDraussen) {
+        _beginneFrist(raw, chatId, senderId, messageId,
+            geplant: vorher.first['faellig'] != null);
+      }
     });
+  }
+
+  /// Eine eigene Nachricht ist gerade hinausgegangen: ab JETZT laeuft ihre
+  /// Loeschfrist, wie beim Empfaenger, der ab dem Eintreffen rechnet.
+  ///
+  /// NUR BEIM ERSTEN MAL (der Aufrufer prueft den Wechsel): jede Quittung und
+  /// jeder Nachtrag ueber den zweiten Weg setzte die Frist sonst neu.
+  ///
+  /// Ohne gemerkte Frist (vor Schema 14 gespeichert) gilt der Abstand, der
+  /// beim Schreiben hineinkam.
+  static void _beginneFrist(
+      CommonDatabase raw, String chatId, String senderId, String messageId,
+      {required bool geplant}) {
+    final jetzt = DateTime.now().toUtc().millisecondsSinceEpoch;
+    raw.execute(
+        'UPDATE messages SET expires_at = CASE '
+        '  WHEN frist > 0 THEN ?1 + frist * 1000 '
+        '  ELSE ?1 + MAX(expires_at - sent_at, 60000) END '
+        'WHERE chat_id=?2 AND sender_id=?3 AND id=?4 '
+        'AND is_mine = 1 AND expires_at IS NOT NULL',
+        [jetzt, chatId, senderId, messageId]);
+    if (!geplant) return;
+    // EINE GEPLANTE RUECKT ANS ENDE. Sie stand an der Stelle, an der sie
+    // geschrieben wurde: 00:58 ueber 00:55, waehrend sie beim anderen richtig
+    // stand. `seq` ist die Reihenfolge des Verlaufs, und in dem erscheint sie
+    // erst jetzt. Eigene Nachrichten zaehlen nicht als ungelesen, die Marke in
+    // `gelesen` stoert das also nicht.
+    //
+    // DER ZAEHLER DER TABELLE GEHT MIT. Ein UPDATE zieht ihn nicht von selbst
+    // nach: war diese Nachricht wieder verschwunden, bekam die naechste
+    // empfangene dieselbe Nummer — und die galt in `gelesen` schon als
+    // gelesen. Sie kam an, ohne je als ungelesen zu zaehlen.
+    raw.execute(
+        'UPDATE messages SET seq = 1 + MAX((SELECT MAX(seq) FROM messages), '
+        "  (SELECT MAX(seq) FROM sqlite_sequence WHERE name = 'messages')) "
+        'WHERE chat_id=? AND sender_id=? AND id=? '
+        'AND seq < (SELECT MAX(seq) FROM messages)',
+        [chatId, senderId, messageId]);
+    raw.execute('UPDATE sqlite_sequence SET seq = '
+        'MAX(seq, (SELECT MAX(m.seq) FROM messages m)) '
+        "WHERE name = 'messages'");
   }
 
   /// Haelt fest, dass dieser Umschlag schon einmal beim Relay war.
@@ -737,13 +885,87 @@ class ChatRepository {
   /// schreiben.
   ///
   /// NUR VORWAERTS. Die Spalte faellt nie auf 0 zurueck; was einmal beim Relay
-  /// war, war es.
+  /// war, war es. Einzige Ausnahme: [setzeNochmal].
+  ///
+  /// SEIT 22.12.2026 STEHT DIE ZEIT DARIN statt einer 1 (Millisekunden). Der
+  /// Relay hebt eine Nachricht vierzehn Tage auf, und nur mit diesem Zeitpunkt
+  /// laesst sich danach sagen, dass sie nicht ankam
+  /// ([Message.nichtAngekommen]). Aeltere Fassungen lesen "ungleich 0", fuer
+  /// sie bleibt es ein Vermerk; dafuer braucht es keine neue Spalte.
   void merkeBeimRelay(String chatId, String senderId, String messageId) {
     db.transaction((raw) => raw.execute(
-        'UPDATE messages SET schon_beim_relay = 1 '
-        'WHERE chat_id=? AND sender_id=? AND id=?',
-        [chatId, senderId, messageId]));
+        'UPDATE messages SET schon_beim_relay = ? '
+        'WHERE chat_id=? AND sender_id=? AND id=?', [
+          DateTime.now().toUtc().millisecondsSinceEpoch,
+          chatId,
+          senderId,
+          messageId
+        ]));
   }
+
+  /// In welchen Unterhaltungen eine eigene Nachricht auf "gesendet" steht, die
+  /// (vor [vor]) beim Relay ankam. Fuer die Anzeige, die sich danach aendert.
+  List<String> chatsMitRelayZeit({DateTime? vor}) => [
+        for (final r in db.raw.select(
+            'SELECT DISTINCT chat_id FROM messages WHERE schon_beim_relay > 1 '
+            'AND schon_beim_relay < ? AND status = ?', [
+          (vor ?? DateTime.utc(9999)).millisecondsSinceEpoch,
+          MessageStatus.sent.index
+        ]))
+          r['chat_id'] as String
+      ];
+
+  /// Macht aus jedem Zeitpunkt wieder den blossen Vermerk (1): sie WAREN beim
+  /// Relay, aber ob sie ankamen, laesst sich nicht mehr sagen
+  /// (RealMessengerCore `_pruefeEigeneFunkstille`).
+  void vergissRelayZeiten() => db.transaction((raw) => raw.execute(
+      'UPDATE messages SET schon_beim_relay = 1 WHERE schon_beim_relay > 1'));
+
+  /// Stellt eine eigene Nachricht, die nie ankam, zurueck auf "wird gesendet":
+  /// der Nachversand nimmt sie wieder mit. Rueckgabe: ob sie noch auf
+  /// "gesendet" stand.
+  ///
+  /// MIT DERSELBEN KENNUNG: kam sie doch an und nur die Quittung ging
+  /// verloren, erkennt der Empfaenger die Wiederholung, zeigt sie nicht
+  /// zweimal und quittiert noch einmal. BEIDE WEGE SIND WIEDER OFFEN — was vor
+  /// zwei Wochen beim Relay lag, hat er laengst weggeworfen.
+  bool setzeNochmal(String chatId, String senderId, String messageId) =>
+      db.transaction((raw) {
+        raw.execute(
+            'UPDATE messages SET status = ?, schon_beim_relay = 0, '
+            'schon_in_der_naehe = 0, ueber_naehe = 0 '
+            'WHERE chat_id=? AND sender_id=? AND id=? AND is_mine = 1 '
+            'AND widerrufen = 0 AND status = ?', [
+          MessageStatus.sending.index,
+          chatId,
+          senderId,
+          messageId,
+          MessageStatus.sent.index,
+        ]);
+        return raw.updatedRows > 0;
+      });
+
+  /// Eigene Nachrichten an [chatId], die der Relay seit [seit] angenommen hat
+  /// und die noch niemand quittiert hat — die juengsten [hoechstens], aelteste
+  /// zuerst. Fuer ein neues Geraet der Gegenstelle (core/nachreichen.dart).
+  ///
+  /// Ohne die, bei denen die Zeit unbekannt ist (0 oder 1): Kopien vom
+  /// eigenen Zweitgeraet. Nachreichen soll nur das Geraet, das sie schrieb.
+  List<String> unzugestellt(String chatId,
+          {required DateTime seit, int hoechstens = 200}) =>
+      [
+        for (final r in db.raw.select(
+            'SELECT id FROM messages WHERE chat_id = ? AND is_mine = 1 '
+            'AND status = ? AND widerrufen = 0 AND schon_beim_relay > ? '
+            'ORDER BY seq DESC LIMIT ?',
+            [
+              chatId,
+              MessageStatus.sent.index,
+              seit.toUtc().millisecondsSinceEpoch,
+              hoechstens,
+            ]).toList().reversed)
+          r['id'] as String
+      ];
 
   /// Dasselbe fuer den anderen Weg — siehe [merkeBeimRelay].
   void merkeInDerNaehe(String chatId, String senderId, String messageId) {
@@ -753,31 +975,50 @@ class ChatRepository {
         [chatId, senderId, messageId]));
   }
 
-  /// Setzt alle eigenen Nachrichten eines Gespraechs auf gelesen, sofern sie
-  /// nicht schon weiter sind.
+  /// Setzt alle ZUGESTELLTEN eigenen Nachrichten eines Gespraechs bis
+  /// [bisSeq] auf gelesen und gibt ihre Kennungen zurueck.
   ///
   /// Nur vorwaerts: eine bereits gelesene Nachricht faellt nicht auf
   /// "zugestellt" zurueck, wenn eine spaete Bestaetigung eintrudelt.
   ///
-  /// NUR WAS DRAUSSEN IST. Bis 25.09.2026 hiess die Bedingung `status <
-  /// read` — und darunter liegt auch `sending`. Eine Lesebestaetigung fuer
+  /// NUR WAS WIRKLICH ANKAM. "Gelesen bis hierher" sagt etwas ueber die
+  /// Nachrichten, die drueben liegen, und nichts ueber die uebrigen. Bis
+  /// 22.12.2026 hob die Bestaetigung auch jede fruehere mit EINEM Haken auf
+  /// "gelesen" (G2, Fund 5) — also gerade die, die drueben nie ankam: im
+  /// Relay abgelaufen, waehrend einer Blockierung verworfen, an einen
+  /// entfernten Kontakt geschickt. Der Absender sah zwei Haken an einer
+  /// verlorenen Nachricht. Die in der Bestaetigung GENANNTEN hebt der
+  /// Aufrufer selbst ([RealMessengerCore._quittiere]): sie wurden gelesen,
+  /// auch wenn ihre Zustellquittung noch unterwegs ist.
+  ///
+  /// Dasselbe galt fuer eine, die erst nur ueber die Naehe ging: sie fiel mit
+  /// "gelesen" aus dem Nachversand ueber den Relay ([unversandt]).
+  ///
+  /// UND NIE, WAS NOCH NICHT DRAUSSEN IST. Bis 25.09.2026 hiess die Bedingung
+  /// `status < read` — und darunter liegt auch `sending`. Eine Lesebestaetigung fuer
   /// eine SPAETERE Nachricht setzte damit jede fruehere, die noch gar nicht
   /// verschickt war, auf "gelesen": eine geplante Nachricht (im Emulatorlauf
   /// fuer 12:57 geplant, um 12:11 schon mit zwei Haken) ebenso wie eine, die
   /// im Funkloch haengengeblieben war. Der Nachversand sucht nur nach
   /// `sending` — beide waeren nie mehr hinausgegangen.
-  void markiereGelesenBis(String chatId, String senderId, int bisSeq) {
-    db.transaction((raw) => raw.execute(
-        'UPDATE messages SET status = ? '
-        'WHERE chat_id=? AND sender_id=? AND seq <= ? AND status IN (?, ?)',
-        [
-          MessageStatus.read.index,
-          chatId,
-          senderId,
-          bisSeq,
-          MessageStatus.sent.index,
-          MessageStatus.delivered.index,
-        ]));
+  List<String> markiereGelesenBis(String chatId, String senderId, int bisSeq) {
+    var gehoben = const <String>[];
+    db.transaction((raw) {
+      final wo = [chatId, senderId, bisSeq, MessageStatus.delivered.index];
+      gehoben = [
+        for (final r in raw.select(
+            'SELECT id FROM messages '
+            'WHERE chat_id=? AND sender_id=? AND seq <= ? AND status = ?',
+            wo))
+          r['id'] as String
+      ];
+      if (gehoben.isEmpty) return;
+      raw.execute(
+          'UPDATE messages SET status = ? '
+          'WHERE chat_id=? AND sender_id=? AND seq <= ? AND status = ?',
+          [MessageStatus.read.index, ...wo]);
+    });
+    return gehoben;
   }
 
   // ═══════════════════════════════════ Antworten, Bearbeiten, Widerrufen
@@ -839,6 +1080,76 @@ class ChatRepository {
       if (store != null) SignalStoreRepository.schreibeDelta(raw, store);
     });
     store?.markClean();
+    return ging;
+  }
+
+  /// Aendert den Text einer GEPLANTEN eigenen Nachricht, deren Zeit noch nicht
+  /// da ist. Sie liegt nur hier: es gibt niemanden, dem eine Bearbeitung zu
+  /// melden waere, und keinen Vermerk "bearbeitet".
+  ///
+  /// [bearbeite] lehnt sie ab, weil ihr Zeitpunkt in der Zukunft liegt.
+  bool aendereGeplante(
+      String chatId, String senderId, String id, String text, DateTime jetzt) {
+    var ging = false;
+    db.transaction((raw) {
+      raw.execute(
+          'UPDATE messages SET body = ? '
+          'WHERE chat_id = ? AND sender_id = ? AND id = ? AND kind = ? '
+          '  AND widerrufen = 0 AND status = ? AND faellig > ?',
+          [
+            text,
+            chatId,
+            senderId,
+            id,
+            MessageKind.text.index,
+            MessageStatus.sending.index,
+            jetzt.toUtc().millisecondsSinceEpoch,
+          ]);
+      ging = raw.updatedRows > 0;
+    });
+    return ging;
+  }
+
+  /// Geplante eigene Nachrichten in [chatId], die naechste zuerst.
+  List<Message> geplanteIn(String chatId) => db.raw
+      .select(
+          'SELECT * FROM messages WHERE chat_id = ? AND is_mine = 1 '
+          'AND widerrufen = 0 AND status = ? AND faellig > ? '
+          'ORDER BY faellig, seq',
+          [
+            chatId,
+            MessageStatus.sending.index,
+            DateTime.now().toUtc().millisecondsSinceEpoch,
+          ])
+      .map(_zuNachricht)
+      .toList();
+
+  /// Verschiebt eine geplante eigene Nachricht auf [um]. Liegt [um] nicht in
+  /// der Zukunft, nimmt der naechste Nachversand sie mit.
+  ///
+  /// `faellig` BLEIBT AUCH DANN GESETZT: daran erkennt [setzeStatus], dass sie
+  /// im Verlauf ans Ende gehoert. Und `sent_at` geht mit, sonst stuende beim
+  /// Empfaenger die alte geplante Zeit.
+  bool verschiebeGeplante(String chatId, String senderId, String id,
+      DateTime um, DateTime jetzt) {
+    var ging = false;
+    final t = um.toUtc().millisecondsSinceEpoch;
+    db.transaction((raw) {
+      raw.execute(
+          'UPDATE messages SET faellig = ?, sent_at = ? '
+          'WHERE chat_id = ? AND sender_id = ? AND id = ? '
+          '  AND widerrufen = 0 AND status = ? AND faellig > ?',
+          [
+            t,
+            t,
+            chatId,
+            senderId,
+            id,
+            MessageStatus.sending.index,
+            jetzt.toUtc().millisecondsSinceEpoch,
+          ]);
+      ging = raw.updatedRows > 0;
+    });
     return ging;
   }
 
@@ -929,16 +1240,21 @@ class ChatRepository {
         'SELECT 1 FROM messages WHERE chat_id = ? AND id = ? AND sender_id = ?',
         [gid, messageId, ich]);
     if (eigen.isEmpty) return null;
+    // `am = 0` heisst "ging an ihn, noch nicht bestaetigt"
+    // (gruppen_ablage.dart, merkeEmpfaenger).
     db.transaction((raw) => raw.execute(
-        'INSERT OR IGNORE INTO gruppen_quittung (chat_id, message_id, mitglied, am) '
-        'VALUES (?,?,?,?)',
+        'INSERT INTO gruppen_quittung (chat_id, message_id, mitglied, am) '
+        'VALUES (?,?,?,?) '
+        'ON CONFLICT(chat_id, message_id, mitglied) DO UPDATE SET am = excluded.am '
+        'WHERE am = 0',
         [gid, messageId, mitglied, DateTime.now().toUtc().millisecondsSinceEpoch]));
     return zugestelltAn(gid, messageId);
   }
 
   Set<String> zugestelltAn(String gid, String messageId) => {
         for (final r in db.raw.select(
-            'SELECT mitglied FROM gruppen_quittung WHERE chat_id = ? AND message_id = ?',
+            'SELECT mitglied FROM gruppen_quittung '
+            'WHERE chat_id = ? AND message_id = ? AND am > 0',
             [gid, messageId]))
           r['mitglied'] as String,
       };
@@ -1003,6 +1319,38 @@ class ChatRepository {
         ['geheim', jsonEncode(alle.toList())]));
   }
 
+  /// EIGENE ANFRAGEN, AUF DIE EINE ABSAGE KAM (seit 22.12.2026): sie bleiben
+  /// in der Liste stehen, werden aber nicht mehr wiederholt — siehe
+  /// [RealMessengerCore._lehnteAb]. In der Datenbank, denn wiederholt wird
+  /// gerade nach einem Neustart.
+  Set<String> ruhendeAnfragen() {
+    final roh = db.meta('anfragen_ruhen');
+    if (roh == null || roh.isEmpty) return <String>{};
+    try {
+      return (jsonDecode(roh) as List).whereType<String>().toSet();
+    } catch (_) {
+      return <String>{};
+    }
+  }
+
+  void lasseAnfrageRuhen(String adresse) {
+    final alle = ruhendeAnfragen();
+    if (!alle.add(adresse)) return;
+    db.transaction((raw) => _schreibeRuhende(raw, alle));
+  }
+
+  void weckeAnfrage(String adresse) {
+    final alle = ruhendeAnfragen();
+    if (!alle.remove(adresse)) return;
+    db.transaction((raw) => _schreibeRuhende(raw, alle));
+  }
+
+  static void _schreibeRuhende(CommonDatabase raw, Set<String> alle) =>
+      raw.execute(
+          'INSERT INTO meta (key, value) VALUES (?,?) '
+          'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+          ['anfragen_ruhen', jsonEncode(alle.toList())]);
+
   /// Ersetzt den Text einer EIGENEN Nachricht — fuer [geheimeNachrichten]
   /// nach der Zustellung. Anders als [bearbeite] ohne Zaehler und Frist: das
   /// ist keine Bearbeitung, die die Gegenstelle sieht, sondern ein lokales
@@ -1037,6 +1385,45 @@ class ChatRepository {
         'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
         ['verteiler', jsonEncode(liste.map((v) => v.alsJson()).toList())]));
   }
+
+  // ════════════════════════════════════════════════════════════ Entwuerfe
+
+  /// Angefangene Nachrichten — als JSON in der verschluesselten Datenbank, wie
+  /// die Verteilerlisten. Bis 22.12.2026 lagen sie nur im Speicher: wen ein
+  /// Anruf unterbrach und wem Android die App beendete, dessen Absatz war weg
+  /// (Testlauf t04).
+  Map<String, Entwurf> entwuerfe() {
+    final roh = db.meta('entwuerfe');
+    if (roh == null || roh.isEmpty) return {};
+    try {
+      return {
+        for (final MapEntry(key: chat, value: e) in (jsonDecode(roh) as Map).entries)
+          if (e case {'t': final String text})
+            '$chat': (text: text, antwortAuf: e['a'] is String ? e['a'] as String : null),
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  void speichereEntwurf(String chatId, Entwurf? e) {
+    final alle = entwuerfe();
+    if (alle[chatId] == e) return;
+    e == null ? alle.remove(chatId) : alle[chatId] = e;
+    db.transaction((raw) => _schreibeEntwuerfe(raw, alle));
+  }
+
+  static void _schreibeEntwuerfe(CommonDatabase raw, Map<String, Entwurf> alle) =>
+      raw.execute(
+          'INSERT INTO meta (key, value) VALUES (?,?) '
+          'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+          [
+            'entwuerfe',
+            jsonEncode({
+              for (final MapEntry(key: chat, value: e) in alle.entries)
+                chat: {'t': e.text, 'a': ?e.antwortAuf},
+            })
+          ]);
 
   // ════════════════════════════════════════════════════════════ Blockiert
 
@@ -1149,6 +1536,32 @@ class ChatRepository {
         [chatId, chatId]));
   }
 
+  /// Die Kennungen, die eine Lesebestaetigung nennt: die neueste fremde
+  /// Nachricht und dazu alle, die seit dem letzten [merkeGelesen] kamen —
+  /// hoechstens [hoechstens], die neueste zuerst.
+  ///
+  /// Muss deshalb VOR [merkeGelesen] gefragt werden.
+  List<String> zuBestaetigen(String chatId, {int hoechstens = 50}) => [
+        for (final r in db.raw.select(
+            'SELECT id FROM messages WHERE chat_id = ?1 AND is_mine = 0 AND ('
+            '  seq > COALESCE((SELECT bis_seq FROM gelesen WHERE chat_id = ?1), 0)'
+            '  OR seq = (SELECT MAX(seq) FROM messages '
+            '            WHERE chat_id = ?1 AND is_mine = 0)) '
+            'ORDER BY seq DESC LIMIT ?2',
+            [chatId, hoechstens]))
+          r['id'] as String,
+      ];
+
+  /// Die Kennungen aller Nachrichten der Gegenseite in [chatId], aelteste
+  /// zuerst — fuer die Quittungen, die beim Annehmen nachgeholt werden.
+  List<String> fremdeKennungen(String chatId) => [
+        for (final r in db.raw.select(
+            'SELECT id FROM messages WHERE chat_id = ? AND is_mine = 0 '
+            'ORDER BY seq',
+            [chatId]))
+          r['id'] as String,
+      ];
+
   /// Wie viele fremde Nachrichten je Unterhaltung noch nicht gelesen sind.
   /// Unterhaltungen ohne ungelesene fehlen in der Karte.
   Map<String, int> ungelesenJeChat() => {
@@ -1156,8 +1569,65 @@ class ChatRepository {
             'SELECT m.chat_id AS c, COUNT(*) AS n FROM messages m '
             'LEFT JOIN gelesen g ON g.chat_id = m.chat_id '
             'WHERE m.is_mine = 0 AND m.widerrufen = 0 AND m.seq > COALESCE(g.bis_seq, 0) '
+            "AND ${_sichtbar('m.')} "
             'GROUP BY m.chat_id'))
           r['c'] as String: r['n'] as int,
+      };
+
+  /// "Als ungelesen markieren": die neueste fremde Nachricht zaehlt wieder.
+  ///
+  /// DERSELBE ZAEHLER WIE SONST, nur zurueckgestellt — kein eigenes Zeichen,
+  /// das eine zweite Wahrheit neben [ungelesenJeChat] waere. Das naechste
+  /// Oeffnen ([merkeGelesen]) raeumt ihn weg. Rueckgabe: false, wenn es keine
+  /// fremde Nachricht gibt; dann bleibt alles, wie es ist.
+  bool merkeUngelesen(String chatId) {
+    var ging = false;
+    db.transaction((raw) {
+      final r = raw.select(
+          'SELECT MAX(seq) s FROM messages '
+          'WHERE chat_id = ? AND is_mine = 0 AND widerrufen = 0',
+          [chatId]);
+      final seq = r.first['s'] as int?;
+      if (seq == null) return;
+      // MIN, UND KEINE NEUE ZEILE: sind schon mehr ungelesen, bleibt die
+      // groessere Zahl stehen — und wo noch nie gelesen wurde (keine Zeile),
+      // zaehlt ohnehin alles.
+      raw.execute(
+          'UPDATE gelesen SET bis_seq = MIN(bis_seq, ?) WHERE chat_id = ?',
+          [seq - 1, chatId]);
+      ging = true;
+    });
+    return ging;
+  }
+
+  /// Je Unterhaltung die neueste Nachricht und wann dort zuletzt etwas war —
+  /// fuer die Zeilen und die Reihenfolge der Chatliste ([ordneChats]).
+  ///
+  /// EINE ABFRAGE FUER ALLE. Bis Dezember 2026 fragte der Start je Chat
+  /// einzeln; bei 300 Chats waren das 300 Abfragen, und so etwas laesst sich
+  /// nicht nach jeder neuen Nachricht wiederholen. Die Unterabfrage springt
+  /// ueber den Index (chat_id, seq) direkt ans Ende jedes Chats, die Laenge
+  /// des Verlaufs spielt keine Rolle.
+  ///
+  /// GEPLANTE NACHRICHTEN ZAEHLEN ERST, WENN SIE DRAN SIND: ihre Zeit liegt in
+  /// der Zukunft, und der Chat stuende bis dahin ganz oben.
+  Map<String, ChatVorschau> vorschauen() => {
+        for (final r in db.raw.select(
+            'SELECT c.chat AS v_chat, c.seit AS v_seit, '
+            '  COALESCE(m.received_at, m.sent_at) AS v_aktiv, m.* '
+            'FROM (SELECT address AS chat, added_at AS seit FROM contacts '
+            '      UNION ALL SELECT id, angelegt FROM gruppen) c '
+            'LEFT JOIN messages m ON m.seq = ('
+            '  SELECT n.seq FROM messages n WHERE n.chat_id = c.chat '
+            '    AND (n.faellig IS NULL OR n.faellig <= ?) '
+            "    AND ${_sichtbar('n.')} "
+            '  ORDER BY n.seq DESC LIMIT 1)',
+            [DateTime.now().toUtc().millisecondsSinceEpoch]))
+          r['v_chat'] as String: ChatVorschau(
+              nachricht: r['id'] == null ? null : _zuNachricht(r),
+              aktiv: DateTime.fromMillisecondsSinceEpoch(
+                  (r['v_aktiv'] ?? r['v_seit']) as int,
+                  isUtc: true)),
       };
 
   /// Setzt oder nimmt den Stern einer Nachricht. false = keine solche.
@@ -1177,6 +1647,7 @@ class ChatRepository {
   List<Message> sterne({int limit = 200}) => db.raw
       .select(
           'SELECT * FROM messages WHERE stern IS NOT NULL AND widerrufen = 0 '
+          'AND ${_sichtbar()} '
           'ORDER BY stern DESC LIMIT ?',
           [limit])
       .map(_zuNachricht)
@@ -1214,43 +1685,163 @@ class ChatRepository {
   /// ebenso verschluesselt darin — aber fuer ein Telefon voller Chats reicht
   /// das Durchgehen, und es gibt keine zweite Kopie der Texte.
   ///
-  /// `lower()` von SQLite kennt nur ASCII. Deshalb wird in Dart verglichen,
-  /// nachdem SQLite grob vorsortiert hat: "Übung" soll auch "übung" finden.
+  /// `lower()` von SQLite kennt nur ASCII. Deshalb wird in Dart verglichen:
+  /// "Übung" soll auch "übung" und "uebung" finden ([Suchwort]).
+  ///
+  /// ERST NUR DIE TEXTE, DANN DIE TREFFER GANZ. Die Suche laeuft bei jedem
+  /// getippten Buchstaben ueber alle Nachrichten; mit allen Spalten jeder
+  /// Zeile stockte das Tippen auf einem Telefon mit langem Verlauf.
   List<Message> suche(String nadel, {String? chatId, int limit = 100}) {
-    final n = nadel.trim().toLowerCase();
-    if (n.isEmpty) return const [];
-    final zeilen = db.raw.select(
-        'SELECT * FROM messages WHERE kind = ? AND widerrufen = 0 '
+    final wort = Suchwort(nadel);
+    if (wort.leer) return const [];
+    final gefunden = <int>[];
+    final abfrage = db.raw.prepare(
+        'SELECT seq, body FROM messages WHERE kind = ? AND widerrufen = 0 '
+        'AND ${_sichtbar()} '
         '${chatId == null ? '' : 'AND chat_id = ? '}'
-        'ORDER BY sent_at DESC',
-        [MessageKind.text.index, ?chatId]);
-    final treffer = <Message>[];
-    for (final r in zeilen) {
-      if ((r['body'] as String).toLowerCase().contains(n)) {
-        treffer.add(_zuNachricht(r));
-        if (treffer.length >= limit) break;
+        'ORDER BY sent_at DESC, seq DESC');
+    try {
+      final zeilen = abfrage.selectCursor([MessageKind.text.index, ?chatId]);
+      while (gefunden.length < limit && zeilen.moveNext()) {
+        final r = zeilen.current;
+        if (wort.stecktIn(r['body'] as String)) gefunden.add(r['seq'] as int);
       }
+    } finally {
+      abfrage.close();
     }
-    return treffer;
+    if (gefunden.isEmpty) return const [];
+    return db.raw
+        .select(
+            'SELECT * FROM messages '
+            'WHERE seq IN (${List.filled(gefunden.length, '?').join(',')}) '
+            'ORDER BY sent_at DESC, seq DESC',
+            gefunden)
+        .map(_zuNachricht)
+        .toList();
   }
 
   /// Wie [loescheNachricht], aber fuer JEDEN Absender dieser Kennung in
   /// der Unterhaltung — im Einzelchat ich oder die Gegenstelle, in einer
   /// Gruppe irgendein Mitglied. Nur oertlich, also harmlos, wenn eine
   /// Gegenstelle ihre Kennung absichtlich gleich gewaehlt hat.
-  Aufgeraeumt loescheNachrichtJeder(String chatId, String id) {
+  Aufgeraeumt loescheNachrichtJeder(String chatId, String id) =>
+      db.transaction((raw) => _loescheJeder(raw, chatId, id));
+
+  static Aufgeraeumt _loescheJeder(CommonDatabase raw, String chatId, String id) {
+    final dateien = _anhangDateien(raw,
+        'SELECT pfad FROM anhaenge WHERE chat_id = ? AND message_id = ?',
+        [chatId, id]);
+    raw.execute('DELETE FROM anhaenge WHERE chat_id = ? AND message_id = ?',
+        [chatId, id]);
+    raw.execute('DELETE FROM messages WHERE chat_id = ? AND id = ?',
+        [chatId, id]);
+    final weg = raw.updatedRows;
+    if (weg > 0) _raeumeReaktionenAuf(raw);
+    return Aufgeraeumt(weg, dateien);
+  }
+
+  /// Wie [loescheNachrichtJeder], gibt aber alles heraus, was dazugehoerte —
+  /// fuer "Rueckgaengig" ([legeZurueck]). Die Dateien loescht der Aufrufer
+  /// erst, wenn die Frist dafuer um ist; bis dahin stehen sie in
+  /// [nochZuLoeschen].
+  Herausgenommen nimmHeraus(String chatId, String id) {
+    final wo = [chatId, id];
+    // Vor dem Loeschen gelesen, in der Reihenfolge des Zuruecklegens.
+    final zeilen = <String, List<Map<String, Object?>>>{
+      for (final (tabelle, spalte) in const [
+        ('messages', 'id'),
+        ('anhaenge', 'message_id'),
+        ('reaktionen', 'message_id'),
+        ('stimmen', 'umfrage_id'),
+        // Wer sie in einer Gruppe bekommen soll und wer sie schon hat.
+        ('gruppen_quittung', 'message_id'),
+      ])
+        tabelle: [
+          for (final r in db.raw
+              .select('SELECT * FROM $tabelle WHERE chat_id = ? AND $spalte = ?', wo))
+            Map.of(r),
+        ],
+    };
+    return db.transaction((raw) {
+      final dateien = _loescheJeder(raw, chatId, id).dateien;
+      if (dateien.isNotEmpty) {
+        _merkeZuLoeschen(raw, {..._vorgemerkt(), ...dateien});
+      }
+      return Herausgenommen(chatId, id, zeilen, dateien);
+    });
+  }
+
+  static const _zuLoeschen = 'dateien_zu_loeschen';
+
+  Set<String> _vorgemerkt() {
+    try {
+      return {...(jsonDecode(db.meta(_zuLoeschen) ?? '[]') as List).cast<String>()};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static void _merkeZuLoeschen(CommonDatabase raw, Set<String> pfade) => pfade.isEmpty
+      ? raw.execute('DELETE FROM meta WHERE key = ?', [_zuLoeschen])
+      : raw.execute(
+          'INSERT INTO meta (key, value) VALUES (?,?) '
+          'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+          [_zuLoeschen, jsonEncode(pfade.toList())]);
+
+  /// Dateien, deren Nachricht weg ist, die aber noch auf "Rueckgaengig"
+  /// warteten. IN DER DATENBANK GEMERKT: wischt jemand die App in diesen
+  /// Sekunden weg, wuesste sonst niemand mehr von ihnen, und das geloeschte
+  /// Foto laege fuer immer im Speicher.
+  ///
+  /// Ohne die, an denen doch wieder eine Nachricht haengt.
+  List<String> nochZuLoeschen() => [
+        for (final p in _vorgemerkt())
+          if (db.raw.select('SELECT 1 FROM anhaenge WHERE pfad = ? LIMIT 1', [p]).isEmpty) p,
+      ];
+
+  /// [pfade] sind geloescht.
+  void sindGeloescht(Iterable<String> pfade) {
+    final vorher = _vorgemerkt();
+    if (vorher.isEmpty) return;
+    db.transaction((raw) => _merkeZuLoeschen(raw, vorher.difference(pfade.toSet())));
+  }
+
+  /// Legt zurueck, was [nimmHeraus] nahm: dieselben Zeilen an dieselbe Stelle.
+  void legeZurueck(Herausgenommen h) => db.transaction((raw) {
+        if (h.dateien.isNotEmpty) {
+          _merkeZuLoeschen(raw, _vorgemerkt().difference(h.dateien.toSet()));
+        }
+        for (final MapEntry(key: tabelle, value: zeilen) in h.zeilen.entries) {
+          for (final z in zeilen) {
+            // OR IGNORE: kam sie inzwischen ueber einen zweiten Weg noch
+            // einmal an, gilt die.
+            raw.execute(
+                'INSERT OR IGNORE INTO $tabelle (${z.keys.join(', ')}) '
+                'VALUES (${List.filled(z.length, '?').join(', ')})',
+                z.values.toList());
+          }
+        }
+      });
+
+  /// "Chat leeren": alles, was in [chatId] steht, auch Geplantes und nicht
+  /// Gesendetes. Der Kontakt, die Gruppe, die Sitzung und der Ausgang (etwa
+  /// eine Reaktion, die noch hinaus soll) bleiben.
+  ///
+  /// Rueckgabe: die lokalen Dateien — siehe [loescheAbgelaufene].
+  Aufgeraeumt leereChat(String chatId) {
     var dateien = <String>[];
     var weg = 0;
     db.transaction((raw) {
-      dateien = _anhangDateien(raw,
-          'SELECT pfad FROM anhaenge WHERE chat_id = ? AND message_id = ?',
-          [chatId, id]);
-      raw.execute('DELETE FROM anhaenge WHERE chat_id = ? AND message_id = ?',
-          [chatId, id]);
-      raw.execute('DELETE FROM messages WHERE chat_id = ? AND id = ?',
-          [chatId, id]);
+      dateien = _anhangDateien(
+          raw, 'SELECT pfad FROM anhaenge WHERE chat_id = ?', [chatId]);
+      for (final tabelle in const [
+        'anhaenge', 'reaktionen', 'stimmen', 'gruppen_quittung'
+      ]) {
+        raw.execute('DELETE FROM $tabelle WHERE chat_id = ?', [chatId]);
+      }
+      raw.execute('DELETE FROM messages WHERE chat_id = ?', [chatId]);
       weg = raw.updatedRows;
-      if (weg > 0) _raeumeReaktionenAuf(raw);
+      raw.execute('DELETE FROM meta WHERE key = ?', ['$_hinweisPraefix$chatId']);
     });
     return Aufgeraeumt(weg, dateien);
   }
@@ -1324,6 +1915,13 @@ class ChatRepository {
         'DELETE FROM stimmen WHERE NOT EXISTS ('
         '  SELECT 1 FROM messages m '
         '  WHERE m.chat_id = stimmen.chat_id AND m.id = stimmen.umfrage_id)');
+    // SEIT 22.12.2026 STEHT HIER JE NACHRICHT EINE ZEILE FUER JEDES MITGLIED
+    // (gruppen_ablage.dart). NOT IN statt der Einzelabfrage oben: die liefe je
+    // Zeile ueber die ganze Gruppe, das hier baut die Liste einmal.
+    raw.execute(
+        'DELETE FROM gruppen_quittung WHERE (chat_id, message_id) NOT IN ('
+        '  SELECT chat_id, id FROM messages '
+        '  WHERE chat_id IN (SELECT DISTINCT chat_id FROM gruppen_quittung))');
   }
 
   // ═══════════════════════════════════════════════════════════════ Umfragen
@@ -1350,7 +1948,11 @@ class ChatRepository {
           'SELECT at FROM stimmen WHERE chat_id=? AND umfrage_id=? AND von=?',
           [chatId, umfrageId, von]);
       final neuer = alt.isEmpty || (alt.first['at'] as int) < t;
-      if (umfrage != null && umfrage.gueltig(auswahl) && neuer) {
+      // Nach dem Ende abgegeben zaehlt nicht; davor abgegeben und erst danach
+      // angekommen zaehlt.
+      final ende = umfrage?.beendetAm?.millisecondsSinceEpoch;
+      final offen = ende == null || t <= ende;
+      if (umfrage != null && umfrage.gueltig(auswahl) && neuer && offen) {
         if (auswahl.isEmpty) {
           raw.execute(
               'DELETE FROM stimmen WHERE chat_id=? AND umfrage_id=? AND von=?',
@@ -1369,6 +1971,50 @@ class ChatRepository {
     });
     store?.markClean();
     return ging;
+  }
+
+  /// Beendet eine Umfrage, wenn [von] sie gestellt hat: ab [am] zaehlt keine
+  /// Stimme mehr. Es steht im Text der Umfrage selbst — so braucht es keine
+  /// neue Spalte, und es reist mit, wenn ein neues Geraet den Verlauf bekommt.
+  bool beendeUmfrage(String chatId, String umfrageId, String von, DateTime am) {
+    var ging = false;
+    db.transaction((raw) {
+      final zeile = raw.select(
+          'SELECT body FROM messages WHERE chat_id = ? AND id = ? '
+          'AND sender_id = ? AND kind = ? AND widerrufen = 0',
+          [chatId, umfrageId, von, MessageKind.umfrage.index]);
+      final u =
+          zeile.isEmpty ? null : Umfrage.lies(zeile.first['body'] as String);
+      if (u == null || u.beendetAm != null) return;
+      raw.execute(
+          'UPDATE messages SET body = ? '
+          'WHERE chat_id = ? AND id = ? AND sender_id = ?',
+          [u.beendet(am).alsText(), chatId, umfrageId, von]);
+      raw.execute(
+          'DELETE FROM stimmen WHERE chat_id = ? AND umfrage_id = ? AND at > ?',
+          [chatId, umfrageId, am.toUtc().millisecondsSinceEpoch]);
+      ging = true;
+    });
+    return ging;
+  }
+
+  /// Zu welchem Zeitpunkt eine Umfrage endet, die [jetzt] beendet wird: nie vor
+  /// einer Stimme, die hier schon steht. Geht die Uhr eines anderen etwas vor,
+  /// fiele seine Stimme sonst beim Beenden weg, obwohl sie laengst zu sehen war.
+  ///
+  /// HOECHSTENS EINE VIERTELSTUNDE: wer seine Uhr weit vorstellt, soll das Ende
+  /// nicht hinausschieben koennen — bis dahin zaehlten ja neue Stimmen.
+  DateTime umfrageEnde(String chatId, String umfrageId, DateTime jetzt) {
+    final spaeteste = db.raw.select(
+        'SELECT MAX(at) v FROM stimmen WHERE chat_id = ? AND umfrage_id = ? AND at <= ?',
+        [
+          chatId,
+          umfrageId,
+          jetzt.add(const Duration(minutes: 15)).toUtc().millisecondsSinceEpoch,
+        ]).first['v'] as int?;
+    if (spaeteste == null) return jetzt;
+    final um = DateTime.fromMillisecondsSinceEpoch(spaeteste, isUtc: true);
+    return um.isAfter(jetzt) ? um : jetzt;
   }
 
   /// Umfrage → wer → Auswahl, fuer eine ganze Unterhaltung.
@@ -1397,18 +2043,49 @@ class ChatRepository {
   }
 
   /// Was im Ausgang liegt, aelteste zuerst.
-  List<({int seq, String chatId, Uint8List nutzlast})> ausgang() => [
-        for (final r in db.raw
-            .select('SELECT seq, chat_id, nutzlast FROM ausgang ORDER BY seq'))
+  List<({int seq, String chatId, Uint8List nutzlast, DateTime angelegt})>
+      ausgang() => [
+        for (final r in db.raw.select(
+            'SELECT seq, chat_id, nutzlast, angelegt FROM ausgang ORDER BY seq'))
           (
             seq: r['seq'] as int,
             chatId: r['chat_id'] as String,
             nutzlast: Uint8List.fromList(r['nutzlast'] as List<int>),
+            angelegt: DateTime.fromMillisecondsSinceEpoch(r['angelegt'] as int,
+                isUtc: true),
           ),
       ];
 
   void trageAusDemAusgang(int seq) =>
       db.raw.execute('DELETE FROM ausgang WHERE seq = ?', [seq]);
+
+  // ═══════════════════════════════════════════════════════════ Nachzuegler
+
+  /// Merkt sich, welche einzelnen GERAETE eine eigene Nachricht noch nicht
+  /// haben, obwohl sie als gesendet gilt (siehe [Nachzuegler]).
+  ///
+  /// OHNE DEN INHALT, nur mit der Kennung: verfaellt die Nachricht oder
+  /// loescht der Nutzer sie, bleibt nirgends eine Kopie liegen. In `meta`
+  /// statt in einer eigenen Tabelle, weil es dafuer keine neue Schemastufe
+  /// braucht und eine aeltere Fassung die Zeilen einfach nicht ansieht.
+  void merkeNachzuegler(Nachzuegler n) => db.transaction((raw) => raw.execute(
+      'INSERT INTO meta (key, value) VALUES (?,?) '
+      'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+      [n._schluessel, jsonEncode(n._alsJson())]));
+
+  void vergissNachzuegler(Nachzuegler n) => db.transaction((raw) =>
+      raw.execute('DELETE FROM meta WHERE key = ?', [n._schluessel]));
+
+  /// Alle, aelteste zuerst.
+  List<Nachzuegler> nachzuegler() {
+    final aus = <Nachzuegler>[
+      for (final r in db.raw.select(
+          'SELECT value FROM meta WHERE key >= ? AND key < ?',
+          [Nachzuegler._vorsatz, '${Nachzuegler._vorsatz}~']))
+        ?Nachzuegler._lies(r['value'] as String),
+    ];
+    return aus..sort((a, b) => a.seit.compareTo(b.seit));
+  }
 
   // ═══════════════════════════════════════════════════════════════ Gruppen
 
@@ -1551,10 +2228,17 @@ class ChatRepository {
     return {
       'v': Sicherung.fassung,
       'stand': Sicherung.stand,
+      // Wann sie entstand: danach richtet sich beim Einspielen, was davor und
+      // was danach kam (sicherung_reihenfolge.dart). Eine aeltere App
+      // uebergeht das Feld, und ohne es gilt "jetzt".
+      'erstellt': DateTime.now().toUtc().millisecondsSinceEpoch,
       // Samt Spitznamen (Paket spitznamen): sie leben nur auf diesem Geraet,
       // und ohne sie stuende nach einem Umzug ueberall wieder die Kurz-ID.
       'kontakte': zeilen('SELECT ${_kontaktSpalten.join(',')}, '
           '$_spitznameSpalte FROM contacts'),
+      // Sonst fragte ein neues Geraet jeden noch einmal an, der schon
+      // abgelehnt hat ([ruhendeAnfragen]). Aeltere Apps uebergehen es.
+      'anfragen_ruhen': ruhendeAnfragen().toList(),
       // DIE GRUPPEN, seit Stand 2 (Dezember 2026). Vorher kamen ihre
       // Nachrichten mit, die Gruppe selbst nicht: nach einem Umzug lagen die
       // Nachrichten in einer Unterhaltung, die es nirgends zu oeffnen gab.
@@ -1654,8 +2338,17 @@ class ChatRepository {
   /// Man konnte ihm schreiben, und alles von ihm verwarf das Geraet still.
   /// Die Blockierung gilt weiter, wie sie eingestellt ist; aufheben geht in
   /// den Einstellungen. Gruppen bleiben, wie beim Blockieren selbst.
-  int spieleSicherungEin(Map<String, Object?> inhalt) {
+  ///
+  /// [warSchonFreund] nennt jede Adresse, die in der Sicherung ein Freund ist
+  /// und hier nur eine offene Anfrage: er schrieb dem neuen Geraet, bevor die
+  /// Sicherung drin war. Zugestimmt hat der Mensch laengst.
+  int spieleSicherungEin(Map<String, Object?> inhalt,
+      {void Function(String adresse)? warSchonFreund}) {
     var neu = 0;
+    final offeneAnfragen = {
+      for (final k in alleKontakte())
+        if (k.state == ContactState.incomingPending) k.id
+    };
     final blockiert = {for (final b in blockierte()) b.adresse};
     bool draussen(Object? adresse) => blockiert.contains(adresse);
     List<Map<String, Object?>> liste(String k) =>
@@ -1670,10 +2363,28 @@ class ChatRepository {
           [for (final s in spalten) z[s]]);
     }
 
+    final freunde = <String>[];
     db.transaction((raw) {
+      final dazu = <Object?>{};
+      final letzteVorher =
+          raw.select('SELECT COALESCE(MAX(seq), 0) s FROM messages').first['s'] as int;
       for (final z in liste('kontakte')) {
         if (draussen(z['address'])) continue;
+        if (z['state'] == ContactState.active.index &&
+            offeneAnfragen.contains(z['address'])) {
+          freunde.add(z['address'] as String);
+          // SAMT DEM, WAS ZU IHM EINGESTELLT WAR — Frist, stumm, geprueft. An
+          // einer offenen Anfrage kann hier noch niemand etwas eingestellt
+          // haben, und eine verlorene Frist faellt keinem auf.
+          final werte = _kontaktSpalten.where((s) => s != 'address' && s != 'state');
+          raw.execute(
+              'UPDATE contacts SET '
+              '${werte.map((s) => '$s = COALESCE(?, $s)').join(', ')} '
+              'WHERE address = ?',
+              [for (final s in werte) z[s], z['address']]);
+        }
         einfuegen(raw, 'contacts', _kontaktSpalten, z);
+        if (raw.updatedRows > 0) dazu.add(z['address']);
         // DER SPITZNAME FUELLT NUR EINE LUECKE. Steht hier schon einer, ist
         // er neuer als die Sicherung — dieselbe Regel wie `INSERT OR IGNORE`.
         // Fehlt er hier (der Kontakt kam vor dem Einspielen von selbst
@@ -1686,6 +2397,13 @@ class ChatRepository {
               'WHERE address = ? AND $_spitznameSpalte IS NULL',
               [name, z['address']]);
         }
+      }
+      final ruhen = ((inhalt['anfragen_ruhen'] as List?) ?? const [])
+          .whereType<String>()
+          .where(dazu.contains)
+          .toList();
+      if (ruhen.isNotEmpty) {
+        _schreibeRuhende(raw, {...ruhendeAnfragen(), ...ruhen});
       }
       for (final z in liste('nachrichten')) {
         if (draussen(z['chat_id'])) continue;
@@ -1721,6 +2439,11 @@ class ChatRepository {
         einfuegen(raw, 'messages', _nachrichtSpalten, zeile);
         neu += raw.updatedRows;
       }
+      // WAS AUS EINER SICHERUNG KOMMT, IST NICHT NEU: sonst zaehlte nach einem
+      // Umzug der ganze Verlauf jedes Chats als ungelesen.
+      final erstellt = inhalt['erstellt'];
+      _ordneEingespielte(raw, letzteVorher,
+          erstellt is int ? erstellt : DateTime.now().toUtc().millisecondsSinceEpoch);
       for (final z in liste('reaktionen')) {
         if (draussen(z['chat_id'])) continue;
         einfuegen(raw, 'reaktionen',
@@ -1753,7 +2476,57 @@ class ChatRepository {
         }
       }
     });
+    if (warSchonFreund != null) freunde.forEach(warSchonFreund);
     return neu;
+  }
+
+  /// Bringt eingespielte Nachrichten (alle mit `seq` ueber [letzteVorher]) an
+  /// ihren Platz und merkt sie als gelesen. Siehe sicherung_reihenfolge.dart.
+  static void _ordneEingespielte(
+      CommonDatabase raw, int letzteVorher, int gesichertUm) {
+    final chats = [
+      for (final r in raw.select(
+          'SELECT DISTINCT chat_id c FROM messages WHERE seq > ?', [letzteVorher]))
+        r['c'] as String
+    ];
+    for (final chat in chats) {
+      final vorhanden = <VerlaufStelle>[];
+      final eingespielt = <VerlaufStelle>[];
+      for (final r in raw.select(
+          'SELECT seq, COALESCE(received_at, sent_at) z FROM messages '
+          'WHERE chat_id = ? ORDER BY seq',
+          [chat])) {
+        final s = (seq: r['seq'] as int, zeit: r['z'] as int);
+        (s.seq > letzteVorher ? eingespielt : vorhanden).add(s);
+      }
+      // WAS HIER SCHON UNGELESEN WAR, BLEIBT ES. Eingespieltes gilt als
+      // gelesen: es sind die Nachrichten vom alten Geraet.
+      final ungelesen = raw.select(
+          'SELECT MIN(m.seq) s FROM messages m '
+          'LEFT JOIN gelesen g ON g.chat_id = m.chat_id '
+          'WHERE m.chat_id = ? AND m.seq <= ? AND m.is_mine = 0 '
+          'AND m.seq > COALESCE(g.bis_seq, 0)',
+          [chat, letzteVorher]).first['s'] as int?;
+      var bis = eingespielt.last.seq;
+      if (vorhanden.isNotEmpty) {
+        // Lauter neue Nummern ueber allen vergebenen: so kommt keine einer
+        // anderen in die Quere, und `seq` bleibt eindeutig.
+        var naechste =
+            (raw.select('SELECT MAX(seq) s FROM messages').first['s'] as int) + 1;
+        bis = 0;
+        for (final alt in mischeVerlauf(vorhanden, eingespielt,
+            gesichertUm: gesichertUm)) {
+          if (alt == ungelesen) bis = naechste - 1;
+          raw.execute(
+              'UPDATE messages SET seq = ? WHERE seq = ?', [naechste++, alt]);
+        }
+        if (ungelesen == null) bis = naechste - 1;
+      }
+      raw.execute(
+          'INSERT INTO gelesen (chat_id, bis_seq) VALUES (?,?) '
+          'ON CONFLICT(chat_id) DO UPDATE SET bis_seq = excluded.bis_seq',
+          [chat, bis]);
+    }
   }
 
   /// Eine Gruppenzeile aus einer Sicherung, oder null, wenn sie nicht taugt.
@@ -1857,6 +2630,11 @@ class ChatRepository {
         ueberNaehe: (r['ueber_naehe'] as int) != 0,
         schonInDerNaehe: (r['schon_in_der_naehe'] as int) != 0,
         schonBeimRelay: (r['schon_beim_relay'] as int) != 0,
+        // 1 ist der alte Vermerk ohne Zeit (siehe [merkeBeimRelay]).
+        beimRelaySeit: (r['schon_beim_relay'] as int) > 1
+            ? DateTime.fromMillisecondsSinceEpoch(r['schon_beim_relay'] as int,
+                isUtc: true)
+            : null,
         antwortAuf: r['antwort_auf'] as String?,
         bearbeitet: (r['bearbeitet_zahl'] as int) > 0,
         widerrufen: (r['widerrufen'] as int) != 0,
@@ -1878,4 +2656,61 @@ class ChatRepository {
             : DateTime.fromMillisecondsSinceEpoch(r['expires_at'] as int,
                 isUtc: true),
       );
+}
+
+/// Eine eigene Nachricht, die bei einzelnen Geraeten noch fehlt.
+///
+/// ZWEI FAELLE, und beide verschluckte die App bis 22.12.2026 ohne ein Wort:
+///   * ein altes Zweitgeraet der Gegenstelle, dessen Platz beim Relay voll ist,
+///     waehrend ihr anderes Geraet die Nachricht laengst hat ([an] ist sie),
+///   * das eigene Zweitgeraet, dessen Kopie nicht hinausging ([an] ist die
+///     eigene Adresse).
+/// Der Nachversand schickt sie genau diesen Geraeten nach, hoechstens
+/// [RealMessengerCore.nachzueglerFrist] lang.
+class Nachzuegler {
+  const Nachzuegler({
+    required this.chat,
+    required this.id,
+    required this.an,
+    required this.geraete,
+    required this.seit,
+  });
+
+  /// In welcher Unterhaltung die Nachricht steht.
+  final String chat;
+  final String id;
+
+  /// An welche Adresse: die Gegenstelle, ein Gruppenmitglied oder ich.
+  final String an;
+  final Set<int> geraete;
+  final DateTime seit;
+
+  Nachzuegler mitGeraeten(Set<int> g) =>
+      Nachzuegler(chat: chat, id: id, an: an, geraete: g, seit: seit);
+
+  static const _vorsatz = 'nachzuegler:';
+  String get _schluessel => '$_vorsatz$an:$chat:$id';
+
+  Map<String, Object?> _alsJson() => {
+        'chat': chat,
+        'id': id,
+        'an': an,
+        'g': geraete.toList()..sort(),
+        'seit': seit.toUtc().millisecondsSinceEpoch,
+      };
+
+  static Nachzuegler? _lies(String roh) {
+    try {
+      final j = (jsonDecode(roh) as Map).cast<String, Object?>();
+      return Nachzuegler(
+        chat: j['chat']! as String,
+        id: j['id']! as String,
+        an: j['an']! as String,
+        geraete: {...(j['g']! as List).cast<int>()},
+        seit: DateTime.fromMillisecondsSinceEpoch(j['seit']! as int, isUtc: true),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 }

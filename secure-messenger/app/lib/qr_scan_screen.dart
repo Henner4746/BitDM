@@ -21,6 +21,10 @@ class QrScanScreen extends StatefulWidget {
     required this.keineKamera,
     required this.abbrechen,
     required this.istGueltig,
+    this.keinZugriff,
+    this.stattdessen,
+    this.fremderCode,
+    this.kameras = availableCameras,
   });
 
   final String titel;
@@ -34,6 +38,21 @@ class QrScanScreen extends StatefulWidget {
   /// Speisekarte — als Adresse zurueckgereicht und erst spaeter abgelehnt.
   final bool Function(String) istGueltig;
 
+  /// Statt [keineKamera], wenn die Berechtigung fehlt: dann hilft etwas
+  /// anderes als bei einem Geraet ohne Kamera.
+  final String? keinZugriff;
+
+  /// Was man ohne Kamera tun kann. Steht unter jeder der beiden Meldungen —
+  /// ein Bildschirm, der nur sagt, was NICHT geht, ist eine Sackgasse.
+  final String? stattdessen;
+
+  /// Steht unten, sobald ein QR-Code gelesen wurde, der nicht passt. Ohne das
+  /// suchte der Leser stumm weiter, und es sah aus, als ginge er nicht.
+  final String? fremderCode;
+
+  /// NUR FUER TESTS: woher die Liste der Kameras kommt.
+  final Future<List<CameraDescription>> Function() kameras;
+
   @override
   State<QrScanScreen> createState() => _QrScanScreenState();
 }
@@ -45,17 +64,52 @@ class _QrScanScreenState extends State<QrScanScreen> {
   bool _fertig = false;
   String? _fehler;
 
+  /// Ob zuletzt ein QR-Code gelesen wurde, der nicht passt.
+  bool _fremd = false;
+
+  /// Meldet sich, wenn die Kamera nach [_geduld] noch nicht da ist.
+  Timer? _wecker;
+
+  /// Ob es schon so lange dauert, dass der Ausweg dastehen soll.
+  bool _dauert = false;
+
+  /// Wie lange nur der Kreis steht.
+  ///
+  /// KEIN ABBRUCH, nur ein Hinweis: davor fragt Android nach der Erlaubnis,
+  /// und dafuer darf sich jemand Zeit lassen. Kommt die Kamera spaeter doch,
+  /// verschwindet der Hinweis mit dem Kreis.
+  static const _geduld = Duration(seconds: 8);
+
   @override
   void initState() {
     super.initState();
+    _wecker = Timer(_geduld, () {
+      if (mounted && _kamera == null && _fehler == null) {
+        setState(() => _dauert = true);
+      }
+    });
     unawaited(_starte());
+  }
+
+  /// [text] und darunter, was stattdessen geht.
+  String _mitAusweg(String text) => widget.stattdessen == null
+      ? text
+      : '$text\n\n${widget.stattdessen}';
+
+  /// Zeigt [text] statt der Kamera. AUCH, WENN IHR BILD SCHON DA STAND: der
+  /// Bildstrom startet erst danach, und scheitert er, liest den Sucher niemand.
+  void _zeigeFehler(String text) {
+    final tot = _kamera;
+    _kamera = null;
+    unawaited(tot?.dispose());
+    if (mounted) setState(() => _fehler = _mitAusweg(text));
   }
 
   Future<void> _starte() async {
     try {
-      final kameras = await availableCameras();
+      final kameras = await widget.kameras();
       if (kameras.isEmpty) {
-        if (mounted) setState(() => _fehler = widget.keineKamera);
+        _zeigeFehler(widget.keineKamera);
         return;
       }
       final hinten = kameras.firstWhere(
@@ -83,11 +137,17 @@ class _QrScanScreenState extends State<QrScanScreen> {
       setState(() => _kamera = ctl);
       await ctl.startImageStream(_pruefeBild);
     } on CameraException catch (e) {
-      // Auch eine verweigerte Berechtigung landet hier. Kein Absturz, ein
-      // Hinweis.
-      if (mounted) {
-        setState(() => _fehler = '${widget.keineKamera}\n\n${e.description ?? e.code}');
-      }
+      // Eine verweigerte Berechtigung. Die Codes heissen auf allen
+      // Plattformen CameraAccess… (denied, denied without prompt, restricted).
+      _zeigeFehler(e.code.startsWith('CameraAccess')
+          ? widget.keinZugriff ?? widget.keineKamera
+          : widget.keineKamera);
+    } catch (_) {
+      // NICHT NUR CameraException. Auf einem Geraet ohne Kamera scheitert
+      // schon die Frage nach den Kameras, und zwar als PlatformException
+      // (CameraX) oder MissingPluginException. Bis 22.12.2026 fing die
+      // niemand, und der Kreis drehte sich fuer immer.
+      _zeigeFehler(widget.keineKamera);
     }
   }
 
@@ -126,23 +186,55 @@ class _QrScanScreenState extends State<QrScanScreen> {
       final text = _leser.lies(
           y.bytes, y.bytesPerRow, bild.width, bild.height);
 
-      if (text != null && widget.istGueltig(text)) {
-        _fertig = true;
-        // Kamera sofort anhalten, sonst laufen noch Bilder ein, waehrend die
-        // Seite schon zugeht.
-        unawaited(_kamera?.stopImageStream());
-        if (mounted) Navigator.of(context).pop(text);
-      }
+      if (text != null) nimmText(text);
     } finally {
       _amLesen = false;
     }
   }
 
+  /// Ein gelesener QR-Code: passt er, geht die Seite damit zu. Sonst steht da,
+  /// dass es der falsche ist, und der Leser sucht weiter.
+  @visibleForTesting
+  void nimmText(String text) {
+    if (_fertig) return;
+    if (!widget.istGueltig(text)) {
+      if (!_fremd && mounted) setState(() => _fremd = true);
+      return;
+    }
+    _fertig = true;
+    // Kamera sofort anhalten, sonst laufen noch Bilder ein, waehrend die
+    // Seite schon zugeht.
+    unawaited(_kamera?.stopImageStream());
+    if (mounted) Navigator.of(context).pop(text);
+  }
+
   @override
   void dispose() {
+    _wecker?.cancel();
     unawaited(_kamera?.dispose());
     super.dispose();
   }
+
+  /// Mittig zwischen Titel und Abbrechen. Rollt, wenn grosse Schrift den Platz
+  /// sprengt, statt sich ueber den Knopf zu legen.
+  Widget _mitte(Widget kind) => Positioned.fill(
+        top: 56,
+        bottom: 84,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            child: kind,
+          ),
+        ),
+      );
+
+  /// Eine Meldung, die von selbst erscheint — deshalb auch vorgelesen.
+  Widget _meldung(String text) => Semantics(
+        liveRegion: true,
+        child: Text(text,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.6)),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -153,20 +245,18 @@ class _QrScanScreenState extends State<QrScanScreen> {
           if (_kamera != null)
             Center(child: CameraPreview(_kamera!))
           else if (_fehler != null)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Text(_fehler!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.6)),
-              ),
-            )
+            _mitte(_meldung(_fehler!))
           else
-            const Center(
-                child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 1, color: Colors.white24))),
+            _mitte(Column(mainAxisSize: MainAxisSize.min, children: [
+              const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 1, color: Colors.white24)),
+              if (_dauert) ...[
+                const SizedBox(height: 22),
+                _meldung(_mitAusweg(widget.keineKamera)),
+              ],
+            ])),
 
           // Sucherrahmen. Rein zur Orientierung — gelesen wird das ganze Bild,
           // weil ein Ausschnitt nur eine weitere Fehlerquelle waere.
@@ -191,9 +281,17 @@ class _QrScanScreenState extends State<QrScanScreen> {
           ),
           Positioned(
             left: 24, right: 24, bottom: 84,
-            child: Text(widget.hinweis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white54, fontSize: 12, height: 1.6)),
+            // Ohne Kamera gibt es nichts, worauf man sie halten koennte. Kommt
+            // sie nach [_geduld] doch noch (jemand las erst die Frage nach der
+            // Erlaubnis), gehoeren Hinweis und "falscher Code" wieder hierher.
+            child: _kamera == null && (_fehler != null || _dauert)
+                ? const SizedBox.shrink()
+                : _fremd && widget.fremderCode != null
+                    ? _meldung(widget.fremderCode!)
+                    : Text(widget.hinweis,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            color: Colors.white54, fontSize: 12, height: 1.6)),
           ),
           Positioned(
             left: 24, right: 24, bottom: 24,

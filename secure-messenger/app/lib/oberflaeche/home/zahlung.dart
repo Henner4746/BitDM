@@ -25,21 +25,28 @@ extension _Zahlung on _HomeState {
     var waehrung = Waehrung.bitcoin;
     ZahlungsPruefung? pruefung;
     var gezeigt = false;
-    // Gesetzt, wenn die Adresse aus der eigenen Wallet in einem Testnetz kommt.
+    // Gesetzt, wenn die Adresse aus der eigenen Wallet in einem Testnetz kommt
+    // — und nur, solange genau die im Feld steht. Sonst galt danach jede echte
+    // Adresse als falsch, bis man das Fenster neu oeffnete (t03 Fund 17).
     String? testnetz;
+    String? ausWallet;
 
     ZahlungsPruefung pruefe() => Zahlungsanfrage.pruefe(waehrung, ziel.text,
         betragEingabe: betrag.text,
         notizEingabe: notiz.text,
         testnetz: waehrung == Waehrung.bitcoin ? testnetz : null);
 
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, neu) {
+    // Die Huelle ist eingabe_dialog.dart: quer mit Tastatur blieb hier von
+    // Adresse und Betrag nichts zu sehen, und ein Tipp daneben warf alles weg.
+    await _zeigeEingabe(
+      titel: t('payReqNew'),
+      gefuellt: () => [ziel, betrag, notiz].any((f) => f.text.trim().isNotEmpty),
+      inhalt: (neu) {
         // Beim Einfuegen schaltet die Waehrung von selbst um, wenn die
         // Eingabe eindeutig eine andere ist und dort taugt. Wer eine
         // Lightning-Rechnung in das Bitcoin-Feld legt, will Lightning.
         void geaendert(String _) {
+          if (ziel.text.trim() != ausWallet) testnetz = null;
           var p = pruefe();
           if (p.fehler == ZahlungsFehler.falscheWaehrung && p.erkannt != null) {
             waehrung = p.erkannt!;
@@ -55,11 +62,7 @@ extension _Zahlung on _HomeState {
                 .replaceFirst('{w}', pruefung?.erkannt?.anzeigename ?? '');
         InputDecoration feld(String hinweis) => InputDecoration(
             hintText: hinweis, counterText: '', hintStyle: mono(size: 13, color: p.dim));
-        return AlertDialog(
-          backgroundColor: p.surf,
-          title: Text(t('payReqNew'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        return [
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final w in Waehrung.values)
                   ChoiceChip(
@@ -99,18 +102,19 @@ extension _Zahlung on _HomeState {
                 ),
               ]),
               if (waehrung == Waehrung.bitcoin && st.wallet != null)
-                TextButton(
+                Align(alignment: Alignment.centerLeft, child: TextButton(
                   key: const ValueKey('zahlung-aus-wallet'),
                   onPressed: () async {
                     if (st.walletStand == null) await st.aktualisiereWallet();
                     final a = st.walletStand?.empfangsAdresse;
                     if (a == null) return;
                     testnetz = st.walletTestnetz;
+                    ausWallet = a;
                     ziel.text = a;
                     geaendert(a);
                   },
                   child: Text('+ ${t('payFromWallet')}'),
-                ),
+                )),
               if (testnetz != null)
                 Text(t('payTestnet').replaceFirst('{n}', testnetz!),
                     style: mono(size: 11, weight: FontWeight.w600, color: p.tintInk)),
@@ -148,28 +152,21 @@ extension _Zahlung on _HomeState {
                       style: mono(size: 11.5, color: p.tintInk, height: 1.45)),
                 ),
               Text(t('payReqInfo'), style: mono(size: 10.5, color: p.muted, height: 1.5)),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-            TextButton(
-              key: const ValueKey('zahlung-senden'),
-              onPressed: () async {
-                final p = pruefe();
-                if (!p.ok) {
-                  gezeigt = true;
-                  neu(() => pruefung = p);
-                  return;
-                }
-                Navigator.pop(ctx);
-                _selbstGeschrieben = true;
-                await st.sendeZahlungsanfrage(cid, p.anfrage!);
-              },
-              child: Text(t('send')),
-            ),
-          ],
-        );
-      }),
+        ];
+      },
+      tun: t('send'),
+      tunKey: const ValueKey('zahlung-senden'),
+      beiTun: (ctx, neu) async {
+        final p = pruefe();
+        if (!p.ok) {
+          gezeigt = true;
+          neu(() => pruefung = p);
+          return;
+        }
+        Navigator.pop(ctx);
+        _selbstGeschrieben = true;
+        await st.sendeZahlungsanfrage(cid, p.anfrage!);
+      },
     );
     _entsorgeNachDemSchliessen([ziel, betrag, notiz]);
   }
@@ -199,6 +196,7 @@ extension _Zahlung on _HomeState {
     final darf = st.zahlungMoeglich(cid, m);
     final von = _zahlungVon(cid, m);
     final betrag = z.betragText;
+    final bezahlt = m.isMine ? null : st.bezahltStand(cid, m.id);
     return Column(
       key: ValueKey('zahlung-${m.id}'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,15 +206,16 @@ extension _Zahlung on _HomeState {
             style: mono(size: 9, weight: FontWeight.w600, color: p.accLight, spacing: 1.1)),
         if (z.testnetz != null) _testnetzMarke(z.testnetz!),
         const SizedBox(height: 4),
-        // VON WEM — als Adresse mit Schluesselbild, denn Namen gibt es in
-        // BitDM nur auf dem eigenen Geraet, und die kann jeder vergeben.
+        // VON WEM — mit Schluesselbild und Kurz-ID. Der Name, den man selbst
+        // vergeben hat, steht davor: er kommt nie von der Gegenseite, also
+        // kann ihn auch niemand vortaeuschen.
         Row(mainAxisSize: MainAxisSize.min, children: [
           SchluesselbildAnsicht(schluessel: von, farbe: p.accLight, leer: p.line, punkt: 2.5,
               beschriftung: t('keyArtLabel')),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-                m.isMine ? t('payMine') : '${t('payFrom')} ${shortId(adresseFormatiert(von))}',
+                m.isMine ? t('payMine') : '${t('payFrom')} ${kontaktEinzeilig(von)}',
                 style: mono(size: 10.5, color: p.muted)),
           ),
         ]),
@@ -249,7 +248,8 @@ extension _Zahlung on _HomeState {
             color: Colors.white,
             child: QrBild(z.qrInhalt,
                 key: ValueKey('zahlung-qr-${m.id}'),
-                vordergrund: Colors.black, hintergrund: Colors.white, kante: 168),
+                vordergrund: Colors.black, hintergrund: Colors.white, kante: 168,
+                ansage: t('n_vorlesen.qrZahlung')),
           ),
         ),
         const SizedBox(height: 6),
@@ -271,6 +271,7 @@ extension _Zahlung on _HomeState {
                           : '${zeitVon(rechnung.ablauf)} ${rechnung.ablauf.toLocal().year}'),
               style: mono(size: 10, color: abgelaufen ? p.tintInk : p.dim)),
         ],
+        if (bezahlt != null) _bezahltZeile(m, bezahlt),
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 6, children: [
           anhangKnopf(t('payCopy'), () => _kopiereZiel(z)),
@@ -278,15 +279,19 @@ extension _Zahlung on _HomeState {
             KeyedSubtree(
               key: ValueKey('zahlung-bezahlen-${m.id}'),
               child: anhangKnopf(t('payPay'),
-                  darf && !abgelaufen ? () => _bestaetigeZahlung(cid, m, z) : null,
-                  betont: true),
+                  darf && !abgelaufen
+                      ? () => _wennNichtBezahlt(cid, m, (_) => _bestaetigeZahlung(cid, m, z))
+                      : null,
+                  betont: bezahlt == null),
             ),
           if (!m.isMine && st.walletKannZahlen(z))
             KeyedSubtree(
               key: ValueKey('zahlung-wallet-${m.id}'),
               child: anhangKnopf(t('payWithWallet'),
-                  darf && !abgelaufen ? () => _zahleMitWallet(cid, m, z) : null,
-                  betont: true),
+                  darf && !abgelaufen
+                      ? () => _wennNichtBezahlt(cid, m, (n) => _zahleMitWallet(cid, m, z, n))
+                      : null,
+                  betont: bezahlt == null),
             ),
         ]),
         if (!m.isMine && !darf && !m.widerrufen)
@@ -338,9 +343,17 @@ extension _Zahlung on _HomeState {
                       beschriftung: t('keyArtLabel')),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(adresseFormatiert(von),
-                        key: const ValueKey('zahlung-frage-von'),
-                        style: mono(size: 11.5, color: p.ink, height: 1.45)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (st.spitznameVon(von) case final name?)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 3),
+                          child: Text(name,
+                              style: mono(size: 12.5, weight: FontWeight.w600, color: p.ink)),
+                        ),
+                      Text(adresseFormatiert(von),
+                          key: const ValueKey('zahlung-frage-von'),
+                          style: mono(size: 11.5, color: p.ink, height: 1.45)),
+                    ]),
                   ),
                 ])),
             zeile(
@@ -521,14 +534,14 @@ extension _Zahlung on _HomeState {
                   } else if (r.bestaetigungen == 0) {
                     text = t('payReceiptMempool').replaceFirst('{b}', an);
                   } else {
-                    text = t('payReceiptFound')
+                    text = t(r.bestaetigungen == 1 ? 'n_wallet.eineBestaetigung' : 'payReceiptFound')
                         .replaceFirst('{c}', '${r.bestaetigungen}')
                         .replaceFirst('{b}', an);
                   }
-                } on TorGesperrt {
-                  text = t('walletTor');
+                } on WalletOhneNetz catch (e) {
+                  text = t(e.text);
                 } on Object catch (e) {
-                  text = t('wpErrNetz').replaceFirst('{e}', '$e');
+                  text = _walletFehlerText(e);
                 }
                 if (mounted) setState(() => _belegPruefung[m.id] = text);
               }),

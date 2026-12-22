@@ -2,6 +2,7 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include "einzelstart.h"
 #include "flutter_window.h"
 #include "utils.h"
 
@@ -13,21 +14,29 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     CreateAndAttachConsole();
   }
 
+  std::vector<std::string> command_line_arguments =
+      GetCommandLineArguments();
+
+  // EIN BITDM, NICHT ZWEI. Vor allem anderen: ein zweiter Start reicht seinen
+  // Link an das offene Fenster weiter und endet, ohne die Datenbank auch nur
+  // anzusehen (einzelstart.h).
+  if (!EinzigerStart(LinkAusArgumenten(command_line_arguments))) {
+    return EXIT_SUCCESS;
+  }
+
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
   flutter::DartProject project(L"data");
 
-  std::vector<std::string> command_line_arguments =
-      GetCommandLineArguments();
-
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
+  // Nur zum Anlegen: Groesse und Ort setzt gleich darauf fenster_platz.cpp.
   Win32Window::Size size(1280, 720);
-  if (!window.Create(L"bitdm", origin, size)) {
+  if (!window.Create(L"BitDM", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

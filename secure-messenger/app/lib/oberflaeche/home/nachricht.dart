@@ -22,21 +22,19 @@ const weitereReaktionen = [
 
 extension _Nachricht on _HomeState {
   /// Das Menue an einer Nachricht: Reaktionen oben, Aktionen darunter.
-  void nachrichtMenue(String cid, Message m) {
+  void nachrichtMenue(String cid, Message m, {Offset? stelle}) {
     final meine = st.reaktionenZu(cid, m.id)[st.meineAdresse];
     // Ist die eigene Reaktion eine der weiteren, steht die Auswahl gleich
     // offen — sonst saehe man nicht, was gewaehlt ist.
     var mehr = meine != null && weitereReaktionen.contains(meine);
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: p.surf,
-      // HOEHER ALS DIE VORGABE, WENN NOETIG. Ohne das darf ein Blatt nur
-      // 9/16 des Bildschirms hoch sein, und das Nachrichtenmenue lief im
-      // Querformat unten ueber (Widget-Test, 600 px Hoehe: 18 px zu viel).
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
-      builder: (ctx) {
+    // WER RAUS IST, LIEST NUR NOCH. Reagieren, Antworten, Anheften, Aendern
+    // kaeme bei niemandem mehr an (T08, Fund 8); der Kern weist es auch ab.
+    final mitmachen = _kannSchreiben(cid);
+    _zeigeMenue(
+      stelle: stelle,
+      // Breit genug fuer die sieben Reaktionskreise in einer Reihe.
+      breite: 344,
+      (ctx) {
         Widget eintrag(String text, VoidCallback tun, {bool warnend = false}) =>
             InkWell(
               onTap: () {
@@ -73,7 +71,7 @@ extension _Nachricht on _HomeState {
         return StatefulBuilder(builder: (_, neu) => SafeArea(
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const SizedBox(height: 10),
-            if (!m.widerrufen)
+            if (!m.widerrufen && mitmachen)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 // EIN UMBRUCH STATT EINER ZEILE: mit dem "+" sind es sieben
@@ -102,7 +100,7 @@ extension _Nachricht on _HomeState {
                   ),
                 ]),
               ),
-            if (!m.widerrufen && mehr)
+            if (!m.widerrufen && mitmachen && mehr)
               Padding(
                 key: const ValueKey('reaktionen-weitere'),
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
@@ -111,9 +109,11 @@ extension _Nachricht on _HomeState {
                 ]),
               ),
             Container(height: 1, color: p.lineSoft),
-            if (!m.widerrufen)
+            if (_istGescheitert(m) && _kannSchreiben(cid))
+              eintrag(t('n_verlauf.nochmal'), () => unawaited(st.erneutSenden(cid, m.id))),
+            if (!m.widerrufen && mitmachen)
               eintrag(t('reply'), () => _antworteAuf(m)),
-            if (!m.widerrufen)
+            if (!m.widerrufen && mitmachen)
               eintrag(m.angeheftetAm == null ? t('pinMsg') : t('unpinMsg'),
                   () => st.hefteAn(cid, m.id, m.angeheftetAm == null)),
             if (!m.widerrufen)
@@ -121,24 +121,31 @@ extension _Nachricht on _HomeState {
                   () => st.setzeStern(cid, m.id, m.sternAm == null)),
             if (m.isMine && st.gruppeZu(cid) != null)
               eintrag(t('msgInfo'), () => _zeigeZustellung(cid, m)),
+            // Wer das ist, auch ohne Kontakt (gruppen_mitglied.dart).
+            if (!m.isMine && Gruppe.istGruppenId(cid))
+              eintrag(mitgliedOeffnenText(m.senderId), () => mitgliedBlatt(m.senderId)),
             if (!m.widerrufen && m.kind == MessageKind.text)
               eintrag(t('copyMsg'), () {
                 Clipboard.setData(ClipboardData(text: m.text));
               }),
+            // Fuer die Tastatur und das Vorlesen: mitten im Text laesst sich
+            // eine Adresse nur mit Finger oder Maus treffen.
+            for (final link in _linksIn(m))
+              eintrag(t('n_verlauf.linkMenue').replaceFirst('{seite}', link.anzeige),
+                  () => _linkAngetippt(link.text)),
+            if (speicherbarerAnhang(cid, m) case final a?)
+              eintrag(t('n_anhang.speichern'), () => unawaited(anhangWeitergeben(a))),
             if (_weiterleitenAnbieten(cid, m))
               eintrag(t('weiterleiten.aktion'),
                   () => unawaited(_weiterleiten(cid, m))),
-            if (AppState.bearbeitbar(m))
-              eintrag(t('edit'), () {
-                setState(() {
-                  _antwortZiel = null;
-                  _bearbeitungsZiel = m;
-                  draftCtl.text = m.text;
-                });
-              }),
-            if (AppState.widerrufbar(m))
+            if (AppState.bearbeitbar(m) && mitmachen)
+              eintrag(t('edit'), () => _bearbeite(m)),
+            if (_umfrageLaeuft(m) && mitmachen)
+              eintrag(t('n_zeit.umfrageEnde'), () => unawaited(_beendeUmfrage(cid, m))),
+            if (AppState.widerrufbar(m) && mitmachen)
               eintrag(t('deleteAll'), () => _bestaetigeWiderruf(cid, m), warnend: true),
-            eintrag(t('deleteMe'), () => st.loescheFuerMich(cid, m.id), warnend: true),
+            eintrag(AppState.nochGeplant(m) ? t('n_verlauf.geplantWeg') : t('deleteMe'),
+                () => unawaited(_bestaetigeFuerMich(cid, m)), warnend: true),
             const SizedBox(height: 6),
           ])),
         ));
@@ -152,12 +159,17 @@ extension _Nachricht on _HomeState {
       _bearbeitungsZiel = null;
       _antwortZiel = m;
     });
+    // Wer antwortet, will schreiben: am Handy geht die Tastatur auf.
+    _fokusInsFeld();
   }
 
   /// Ob man in [cid] gerade schreiben kann. Aus einer Gruppe, in der man
   /// nicht mehr ist, gibt es keine Schreibzeile — und damit nichts, woran
   /// eine Antwort haengen koennte.
+  /// Ebenso wenig bei jemandem, den man auf einem anderen Geraet blockiert hat
+  /// (blockieren.dart, blockiertZeile).
   bool _kannSchreiben(String cid) =>
+      !st.istBlockiert(cid) &&
       !(Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false));
 
   /// Der kleine Knopf neben der Blase, solange die Maus ueber der Zeile steht
@@ -173,7 +185,7 @@ extension _Nachricht on _HomeState {
           child: GestureDetector(
             key: ValueKey('menueknopf-${m.id}'),
             behavior: HitTestBehavior.opaque,
-            onTap: () => nachrichtMenue(cid, m),
+            onTapUp: (d) => nachrichtMenue(cid, m, stelle: d.globalPosition),
             child: Container(
               width: 28, height: 28,
               margin: const EdgeInsets.symmetric(horizontal: 6),
@@ -193,6 +205,49 @@ extension _Nachricht on _HomeState {
           ),
         ),
       );
+
+  /// "Fuer mich loeschen" fragt nach: der Punkt steht im Menue ganz unten, da
+  /// tippt man leicht daneben, und zurueck geht es nur ein paar Sekunden.
+  Future<void> _bestaetigeFuerMich(String cid, Message m) async {
+    final geplant = AppState.nochGeplant(m);
+    final ja = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('fuer-mich-frage'),
+        backgroundColor: p.surf,
+        scrollable: true,
+        title: Text(t('n_verlauf.wegFrage'),
+            style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+        content: Text(
+            geplant ? t('n_verlauf.wegGeplant') : t('n_verlauf.wegNurHier'),
+            style: mono(size: 12.5, color: p.muted, height: 1.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
+          TextButton(
+              key: const ValueKey('fuer-mich-ja'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('delete'))),
+        ],
+      ),
+    );
+    if (ja != true) return;
+    await st.loescheFuerMich(cid, m.id);
+    // NOCH EIN PAAR SEKUNDEN ZURUECK. Aus der Ablage ist sie da schon heraus
+    // (MessengerCore.holeGeloeschteZurueck).
+    _hinweis(t('n_zeit.geloescht'),
+        dauer: rueckholFrist - const Duration(seconds: 1),
+        aktion: SnackBarAction(
+            label: t('n_zeit.rueckgaengig'),
+            onPressed: () async {
+              var da = false;
+              try {
+                da = await st.holeGeloeschteZurueck(cid, m.id);
+              } on MessengerException {
+                // Inzwischen gesperrt oder der Chat ist weg.
+              }
+              if (!da) _hinweis(t('n_verlauf.nachrichtWeg'));
+            }));
+  }
 
   Future<void> _bestaetigeWiderruf(String cid, Message m) async {
     final ja = await showDialog<bool>(
@@ -239,6 +294,7 @@ extension _Nachricht on _HomeState {
     }
     if (sperre != null) return;
     final ziele = st.weiterleitZiele(cid);
+    _tastaturBleibtZu();
     final ziel = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: p.surf,
@@ -352,9 +408,14 @@ extension _Nachricht on _HomeState {
     }
   }
 
-  Widget msgBubble(String cid, Message m, int i) {
+  /// [zeit] steht unter dem Text: nur die Uhrzeit, wenn der Tag schon in der
+  /// Zeile darueber steht (verlauf_teile.dart).
+  Widget msgBubble(String cid, Message m, int i, {String? zeit}) {
     final me = m.isMine;
-    final time = zeitVon(m.timestamp);
+    final time = zeit ?? zeitVon(m.timestamp);
+    // In einer Gruppe steht es je Mitglied hinter den Haken (_zeigeZustellung).
+    final nichtDa =
+        !Gruppe.istGruppenId(cid) && m.nichtAngekommen(st.relayStand);
     // Sprachnachrichten gibt es in Fassung 1 noch nicht — der Entwurf zeigte
     // sie, der Kern kennt nur Text. Lieber nichts anzeigen, als etwas
     // vorzutaeuschen — die Darstellung dafuer steht in der Versionsgeschichte
@@ -377,13 +438,16 @@ extension _Nachricht on _HomeState {
       ZeileMitMenueknopf(
         rechts: me,
         knopf: _menueknopf(cid, m),
-        blase: WischZumAntworten(
+        blase: _alsNachricht(cid, m, WischZumAntworten(
           onAntworten: !m.widerrufen && _kannSchreiben(cid) ? () => _antworteAuf(m) : null,
           pfeilFarbe: p.accLight,
-          child: GestureDetector(
+          child: OhneBrowserMenue(child: GestureDetector(
+          // Den langen Druck meldet [_alsNachricht]. Von hier kaeme fuer den
+          // Rechtsklick auch ein Antippen dazu, das nichts tut.
+          excludeFromSemantics: true,
           // Langdruck am Telefon, Rechtsklick am Rechner — dasselbe Menue.
           onLongPress: () => nachrichtMenue(cid, m),
-          onSecondaryTap: () => nachrichtMenue(cid, m),
+          onSecondaryTapUp: (d) => nachrichtMenue(cid, m, stelle: d.globalPosition),
           child: Container(
             constraints: const BoxConstraints(maxWidth: 252),
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
@@ -401,7 +465,13 @@ extension _Nachricht on _HomeState {
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 3),
                     // Mit Spitznamen: der Name, die Kurz-ID dahinter.
-                    child: absenderZeile(m.senderId),
+                    // Antippen zeigt, wer das ist.
+                    child: ExcludeSemantics(child: GestureDetector(
+                      key: ValueKey('absender-${m.id}'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => mitgliedBlatt(m.senderId),
+                      child: absenderZeile(m.senderId),
+                    )),
                   ),
                 ),
               // WEITERGELEITET: nur der Vermerk. Wer sie urspruenglich schrieb,
@@ -419,18 +489,40 @@ extension _Nachricht on _HomeState {
                             .copyWith(fontStyle: FontStyle.italic)),
                   ),
                 ),
+              // ANTIPPEN SPRINGT DORTHIN, auch wenn sie laengst nicht mehr
+              // geladen ist.
               if (m.antwortAuf != null && !m.widerrufen)
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-                  decoration: BoxDecoration(
-                      color: p.surf2,
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border(left: BorderSide(color: p.accent, width: 2))),
-                  child: Text(bezug == null ? t('replyGone') : auszug(bezug),
-                      maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: mono(size: 11, color: p.muted, height: 1.4)),
+                Semantics(
+                  container: true,
+                  button: bezug != null,
+                  label: t('replyTo'),
+                  child: GestureDetector(
+                    key: ValueKey('zitat-${m.id}'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: bezug == null
+                        ? null
+                        : () => unawaited(st.oeffneChatBeiNachricht(cid, bezug.id)),
+                    child: Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                      decoration: BoxDecoration(
+                          color: p.surf2,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border(left: BorderSide(color: p.accent, width: 2))),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        // In einer Gruppe auch, WER das gesagt hat.
+                        if (zitatVon(cid, bezug) case final wer?)
+                          Text(wer,
+                              key: ValueKey('zitat-von-${m.id}'),
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: mono(size: 9.5, weight: FontWeight.w600, color: p.accLight, height: 1.4)),
+                        Text(bezug == null ? t('replyGone') : auszug(bezug),
+                            maxLines: 2, overflow: TextOverflow.ellipsis,
+                            style: mono(size: 11, color: p.muted, height: 1.4)),
+                      ]),
+                    ),
+                  ),
                 ),
               if (m.widerrufen)
                 Align(
@@ -452,13 +544,17 @@ extension _Nachricht on _HomeState {
                   child: entschluesselt(
                       m,
                       TextStyle(fontSize: 13.5, color: p.ink, height: 1.4),
-                      FormatierterText(m.text,
+                      _mitLinkHalten(m, FormatierterText(m.text,
                           stil: TextStyle(fontSize: 13.5, color: p.ink, height: 1.4),
                           festStil: mono(size: 12.5, color: p.ink, height: 1.4),
-                          verdeckt: p.muted)),
+                          verdeckt: p.muted,
+                          linkFarbe: p.accLight,
+                          onLink: _linkAngetippt))),
                 ),
               const SizedBox(height: 3),
-              Row(mainAxisSize: MainAxisSize.min, children: [
+              // BRICHT UM statt ueberzulaufen: mit Naehe-Marke, "bearbeitet"
+              // und Restzeit wird die Zeile bei grosser Schrift zu lang.
+              Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 // DAS EINZIGE, WAS DIE NAEHE SICHTBAR MACHT.
                 //
                 // Hier steht, wie diese Nachricht gegangen IST — nicht, wo
@@ -472,6 +568,7 @@ extension _Nachricht on _HomeState {
                 // Schrift ueberhaupt hat, weiss man erst auf dem Geraet.
                 if (m.ueberNaehe) ...[
                   Semantics(
+                    container: true,
                     button: true,
                     label: t('viaNearbyTitle'),
                     child: GestureDetector(
@@ -484,18 +581,19 @@ extension _Nachricht on _HomeState {
                         decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(4),
                             border: Border.all(color: p.tintLine)),
-                        child: Text(t('viaNearby').toUpperCase(),
+                        child: ExcludeSemantics(child: Text(t('viaNearby').toUpperCase(),
                             style: mono(
                                 size: 8,
                                 weight: FontWeight.w600,
                                 color: p.accLight,
-                                spacing: 0.9)),
+                                spacing: 0.9))),
                       ),
                     ),
                   ),
                 ],
                 if (m.sternAm != null && !m.widerrufen) ...[
                   Text('★', key: ValueKey('stern-${m.id}'),
+                      semanticsLabel: t('n_vorlesen.stern'),
                       style: TextStyle(fontSize: 10, color: p.accLight, height: 1)),
                   const SizedBox(width: 5),
                 ],
@@ -503,42 +601,98 @@ extension _Nachricht on _HomeState {
                   Text(t('edited'), style: mono(size: 9.5, color: p.dim)),
                   const SizedBox(width: 5),
                 ],
+                if (m.verfaelltAm != null && !m.widerrufen) ...[
+                  Restzeituhr(m,
+                      key: ValueKey('restzeit-${m.id}'),
+                      text: t,
+                      stil: mono(size: 9.5, color: p.dim)),
+                  const SizedBox(width: 5),
+                ],
                 // GEPLANT: statt der Uhrzeit und der Uhr der Zeitpunkt, zu
                 // dem sie hinausgeht — sonst sahe sie aus wie eine, die
-                // haengt.
-                if (m.geplantFuer != null && m.status == MessageStatus.sending)
+                // haengt. IST DIE ZEIT DA, HAENGT SIE WIRKLICH (kein Netz) und
+                // bekommt die Uhr wie jede andere.
+                if (AppState.nochGeplant(m))
                   Text('${t('scheduledFor')} ${zeitVon(m.geplantFuer!)}',
                       style: mono(size: 9.5, color: p.accLight))
                 else
                 Text(time, style: mono(size: 9.5, color: p.dim)),
-                if (me && !(m.geplantFuer != null && m.status == MessageStatus.sending)) ...[
+                // ZURUECKGENOMMEN, BEVOR SIE HINAUSGING: keine Uhr. Sie wird
+                // nicht mehr geschickt, die Uhr bliebe fuer immer stehen.
+                if (me &&
+                    !(m.widerrufen && m.status == MessageStatus.sending) &&
+                    !AppState.nochGeplant(m)) ...[
                   const SizedBox(width: 5),
                   // Ein Haken je erreichter Stufe: abgeschickt, zugestellt,
                   // gelesen. Solange sie noch beim Absender liegt, eine Uhr.
                   // In einer Gruppe antippbar (gruppen.dart, tippbareHaken).
-                  tippbareHaken(cid, m, Text(
-                    switch (m.status) {
-                      MessageStatus.sending => '◷',
-                      MessageStatus.sent => '✓',
-                      MessageStatus.delivered => '✓✓',
-                      MessageStatus.read => '✓✓',
-                      MessageStatus.failed => '!',
-                    },
-                    style: mono(
-                        size: 9.5,
-                        color: m.status == MessageStatus.read
-                            ? p.accLight
-                            : p.dim),
-                  )),
+                  tippbareHaken(cid, m, _hakenZeichen(m, nichtDa: nichtDa),
+                      ansage: _hakenAnsage(m, nichtDa: nichtDa)),
                 ],
               ]),
+              // NIE ABGEHOLT, und der Server hat sie nach zwei Wochen
+              // weggeworfen: das steht hier, statt fuer immer "gesendet".
+              if (nichtDa) ...[
+                const SizedBox(height: 4),
+                // Vorgelesen steht es schon am Zeichen daneben.
+                ExcludeSemantics(child: Text(t('relay.nichtDa'),
+                    key: ValueKey('nicht-da-${m.id}'),
+                    textAlign: TextAlign.end,
+                    style: mono(size: 10.5, color: p.ink, height: 1.4))),
+                if (_kannSchreiben(cid) && !st.istBlockiert(cid)) ...[
+                  const SizedBox(height: 5),
+                  outlineBtn(
+                      t('relay.nochmal'),
+                      st.schwebendeKennung != null
+                          ? null
+                          : () => unawaited(st.nochmalSenden(cid, m)),
+                      accent: false,
+                      fontSize: 10.5,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8)),
+                ],
+              ],
             ]),
           ),
-          ),
-        ),
+          )),
+        )),
       ),
+      if (_istGescheitert(m)) _gescheitertZeile(cid, m),
       if (reaktionen.isNotEmpty) reaktionsLeiste(cid, m, reaktionen),
       ]),
+    );
+  }
+
+  bool _istGescheitert(Message m) =>
+      m.isMine && !m.widerrufen && m.status == MessageStatus.failed;
+
+  /// Unter einer Nachricht, die nicht hinausging: was los ist, und der Weg
+  /// heraus. Bis 2.2.0 stand dort nur ein "!" — ob das "wichtig" heisst oder
+  /// "kaputt", und was man tun kann, sagte niemand.
+  ///
+  /// Wo man nicht (mehr) schreiben kann, etwa nach dem Austritt aus einer
+  /// Gruppe, steht nur, dass sie nicht ankam: noch einmal hilft dort nicht.
+  Widget _gescheitertZeile(String cid, Message m) {
+    final nochmal = _kannSchreiben(cid);
+    final text = nochmal
+        ? '${t('n_verlauf.gescheitert')} · ${t('n_verlauf.nochmal')}'
+        : t('n_verlauf.gescheitert');
+    return Semantics(
+      container: true,
+      button: nochmal,
+      label: text.replaceAll(' · ', '. '),
+      child: GestureDetector(
+        key: ValueKey('gescheitert-${m.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: nochmal ? () => unawaited(st.erneutSenden(cid, m.id)) : null,
+        child: Padding(
+          // Unten und links Platz zum Treffen, ohne dass es nach Leere aussieht.
+          padding: const EdgeInsets.fromLTRB(24, 6, 2, 10),
+          child: ExcludeSemantics(child: Text(text,
+              textAlign: TextAlign.end,
+              style: mono(size: 11.5, weight: FontWeight.w600, color: p.tintInk))),
+        ),
+      ),
     );
   }
 
@@ -550,21 +704,37 @@ extension _Nachricht on _HomeState {
       zaehler[z] = (zaehler[z] ?? 0) + 1;
     }
     final meine = r[st.meineAdresse];
+    // IN EINER GRUPPE ZEIGT ANTIPPEN, WER ES WAR — die eigene nimmt man dort
+    // im Blatt zurueck. Im Einzelchat gibt es nur zwei, da bleibt es beim
+    // direkten Zuruecknehmen.
+    final gruppe = Gruppe.istGruppenId(cid);
+    VoidCallback? tun(String z) => gruppe
+        ? () => reaktionenBlatt(cid, m)
+        : z == meine
+            ? () => st.reagiere(cid, m.id, null)
+            : null;
     return Padding(
       padding: const EdgeInsets.only(top: 3),
       child: Wrap(spacing: 4, children: [
         for (final e in zaehler.entries)
           Semantics(
-            button: e.key == meine,
-            label: '${e.key} ${e.value}',
+            // Ein eigener Halt NACH der Nachricht: sonst nimmt ihn die ganze
+            // Zeile samt "Heute" auf, und man hoert ihn vorher.
+            container: true,
+            button: tun(e.key) != null,
+            label: gruppe
+                ? t('n_gruppen.reaktionAnsage')
+                    .replaceFirst('{zeichen}', e.key)
+                    .replaceFirst('{n}', '${e.value}')
+                : '${e.key} ${e.value}',
             // Sonst liest die Vorleseschrift die Reaktion zweimal: einmal
             // aus diesem Etikett, einmal aus dem Text darunter.
             excludeSemantics: true,
             // Das schliesst auch das Antippen darunter aus — die eigene
             // Reaktion zuruecknehmen geht deshalb hier noch einmal.
-            onTap: e.key == meine ? () => st.reagiere(cid, m.id, null) : null,
+            onTap: tun(e.key),
             child: GestureDetector(
-              onTap: e.key == meine ? () => st.reagiere(cid, m.id, null) : null,
+              onTap: tun(e.key),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(

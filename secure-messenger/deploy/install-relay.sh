@@ -54,6 +54,37 @@ else
     PUSH_ENV="# BITDM_PUSH_TARGET nicht gesetzt — der Anstoss kommt nicht an."
 fi
 
+# SPEICHER UND VERBINDUNGEN GEHOEREN ZUSAMMEN (gemessen am 22.12.2026, siehe
+# WS_MAX in relay_server.py): mit 512 MiB traegt der Relay 9000 angemeldete
+# Verbindungen, bei 10 000 beendet ihn das System, immer wieder. Mehr Speicher
+# heisst mehr Verbindungen, deshalb nur EINE Zahl zum Drehen:
+#
+#   BITDM_SPEICHER_MIB=1024 ./install-relay.sh <domain> <mail>
+SPEICHER_MIB="${BITDM_SPEICHER_MIB:-512}"
+WS_MAX=$((SPEICHER_MIB * 7500 / 512))
+# Jede WebSocket ist ein Dateideskriptor: angemeldete plus Vorraum (1000) plus
+# SQLite und Loopback. Nie unter 16384, siehe die Unit.
+DATEIEN=$((WS_MAX * 2 > 16384 ? WS_MAX * 2 : 16384))
+
+# Hebt eine Zahl in nginx.conf an, wenn sie fehlt oder kleiner ist. Nie
+# herunter: auf derselben Maschine koennen andere Seiten mehr brauchen.
+#   hebe_an <datei> <direktive> <mindestwert> <vor|in>
+# vor: fehlt sie, kommt sie als eigene Zeile vor den events-Block (Hauptteil),
+# in: in den events-Block hinein.
+hebe_an() {
+    local datei="$1" name="$2" soll="$3" wo="$4" ist
+    ist=$(sed -nE "s/^([^#]*[[:space:]{;])?$name[[:space:]]+([0-9]+)[[:space:]]*;.*/\2/p" "$datei" | head -n1)
+    if [[ -n "$ist" ]]; then
+        if ((ist < soll)); then
+            sed -E -i "s/^(([^#]*[[:space:]{;])?$name[[:space:]]+)[0-9]+([[:space:]]*;)/\1$soll\3/" "$datei"
+        fi
+    elif [[ "$wo" == vor ]]; then
+        sed -E -i "0,/^[[:space:]]*events\b/s//$name $soll;\n&/" "$datei"
+    else
+        sed -E -i "0,/^[[:space:]]*events[[:space:]]*\{/s//&\n    $name $soll;/" "$datei"
+    fi
+}
+
 [[ $EUID -eq 0 ]] || { echo "Run as root."; exit 1; }
 [[ -d "$SRC" ]]   || { echo "Source missing: $SRC"; exit 1; }
 
@@ -156,6 +187,10 @@ $PUSH_ENV
 # Anmeldung mit Kontext (Audit KR-2, siehe ANMELDUNG_WS_PRAEFIX). Mit
 # Onion-Dienst dessen Adresse mit Komma anhaengen.
 Environment=BITDM_RELAY_NAMEN=$DOMAIN
+# Hoechstens so viele angemeldete Verbindungen; darueber weist der Relay den
+# Neuen hoeflich ab, statt am Speicherdeckel fuer alle zu sterben. Gehoert zu
+# MemoryMax weiter unten, nie einzeln aendern.
+Environment=BITDM_WS_MAX=$WS_MAX
 
 # NUR 127.0.0.1. Niemals 0.0.0.0 — das war am 12.07.2026 auf dieser Maschine
 # die Einbruchsursache. Erreichbar ist der Dienst ausschliesslich ueber nginx.
@@ -168,7 +203,7 @@ Environment=BITDM_RELAY_NAMEN=$DOMAIN
 # Ratenbegrenzung aushebeln.
 #
 # --ws-max-size: uvicorns Vorgabe sind 16 MiB je WebSocket-Rahmen, und
-# `client_max_body_size` von nginx gilt dafuer NICHT — nach dem Upgrade ist
+# client_max_body_size von nginx gilt dafuer NICHT — nach dem Upgrade ist
 # nginx ein reiner Tunnel. Ein einziger 16-MiB-Rahmen kostete den Dienst
 # gemessen 579 MiB Arbeitsspeicher und 2,1 s blockierten Event-Loop; bei
 # MemoryMax=512M wurde er vom cgroup-OOM erschlagen und riss alle
@@ -240,13 +275,13 @@ RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 IPAddressDeny=any
 IPAddressAllow=localhost
 
-MemoryMax=512M
+MemoryMax=${SPEICHER_MIB}M
 TasksMax=64
 # Jede WebSocket ist ein Dateideskriptor. 4096 reichten fuer die Nutzer, aber
 # nicht fuer eine Flut im Vorraum (bis BITDM_WS_PREAUTH_MAX = 1000) PLUS die
 # angemeldeten Verbindungen PLUS SQLite und Loopback — am Deckel scheiterte
 # dann accept() fuer alle, statt dass der Relay selbst ordentlich abweist.
-LimitNOFILE=16384
+LimitNOFILE=$DATEIEN
 LimitCORE=0
 UMask=0077
 
@@ -256,6 +291,29 @@ UNIT
 
 # ──────────────────────────────────────────────────────────── nginx
 echo "== nginx =="
+# WIE VIELE VERBINDUNGEN NGINX SELBST HAELT. Debian und Ubuntu liefern 768 je
+# Arbeitsprozess, und jede WebSocket zaehlt doppelt (zur App und zum Relay): bei
+# rund 380 verbundenen Apps je Prozess war Schluss, nginx wies alles Weitere ab,
+# auch die anderen Seiten auf derselben Maschine, und der Relay stand unbenutzt
+# daneben. 16384 je Prozess tragen WS_MAX auch dann, wenn nur einer laeuft; das
+# kostet je Prozess rund 7 MiB. nginx.conf gehoert allen Seiten hier, deshalb
+# mit Rueckweg: gefaellt sie nginx danach nicht, kommt die alte zurueck.
+NGINX_CONF=/etc/nginx/nginx.conf
+VORHER=$(mktemp)
+cp -p "$NGINX_CONF" "$VORHER"
+hebe_an "$NGINX_CONF" worker_connections   "$DATEIEN"         in
+hebe_an "$NGINX_CONF" worker_rlimit_nofile "$((DATEIEN * 2))" vor
+if nginx -t; then
+    # Nur wenn sich etwas geaendert hat: sonst laege nach dem zweiten Lauf die
+    # schon angehobene Fassung als "alte" daneben.
+    cmp -s "$VORHER" "$NGINX_CONF" || cp -p "$VORHER" "$NGINX_CONF.vor-bitdm"
+else
+    cp -p "$VORHER" "$NGINX_CONF"
+    echo "[!] nginx.conf nicht geaendert: worker_connections und" \
+         "worker_rlimit_nofile bitte von Hand auf $DATEIEN bzw. $((DATEIEN * 2)) setzen" >&2
+fi
+rm -f "$VORHER"
+
 cat > /etc/nginx/conf.d/bitdm-relay-limits.conf <<'LIM'
 # Absichtlich WEIT. Die eigentliche Verteidigung sitzt im Relay und greift je
 # ZIELADRESSE statt je Herkunft — das wirkt auch, wenn der Angreifer die IP
@@ -375,11 +433,16 @@ server {
     limit_conn bitdm_relay_conn64 128;
 
     # Fehler als JSON. Der Client erwartet ueberall JSON und stolperte sonst
-    # ueber eine HTML-Seite.
-    error_page 429 = \@zu_schnell;
-    location \@zu_schnell {
+    # ueber eine HTML-Seite. "code" und "retry_after" heissen wie beim Relay
+    # (Absage in relay_server.py), damit die App nginx' Bremse genauso erklaert.
+    # Im Rumpf und nicht als Kopfzeile: ein add_header in einer location
+    # loescht alle, die der server-Block setzt.
+    # "@" OHNE Backslash, siehe @relay_weg darunter: bis 22.12.2026 stand er
+    # hier, und die App bekam statt dieser Antwort nginx' eigene Seite.
+    error_page 429 = @zu_schnell;
+    location @zu_schnell {
         default_type application/json;
-        return 429 '{"detail":"zu viele Anfragen"}';
+        return 429 '{"detail":"zu viele Anfragen","code":"gebremst","retry_after":5}';
     }
     # nginx' EIGENE 502/504 (Relay steht oder antwortet nicht) ebenfalls als
     # JSON. Eine 503 des Relays selbst (Speicherdach) geht unveraendert durch —
@@ -496,6 +559,7 @@ p() { printf "%-38s " "$1"; }
 p "service running";           systemctl is-active bitdm-relay
 p "starts after reboot";     systemctl is-enabled bitdm-relay
 p "listens on loopback only";       ss -tlnH "( sport = :$PORT )" | grep -q "127.0.0.1:$PORT" && echo yes || echo NO
+p "connections: relay / nginx worker"; echo "$WS_MAX / $(sed -nE 's/^[^#]*worker_connections[[:space:]]+([0-9]+).*/\1/p' "$NGINX_CONF" | head -n1)"
 p "unprivileged user"; ps -o user= -p "$(systemctl show -p MainPID --value bitdm-relay)"
 p "no port opened";       ufw status 2>/dev/null | grep -q "$PORT" && echo "NO!" || echo yes
 p "hardening score";           systemd-analyze security bitdm-relay 2>/dev/null | tail -1 | grep -oE "[0-9.]+ [A-Z]+"

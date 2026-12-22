@@ -21,11 +21,30 @@ import 'netzweg.dart';
 /// (relay_client.dart `_sendeGeraeusch`, relay_server.py Rahmen `ack`). Der
 /// Chiffretext ist ohnehin nicht verdichtbar; gespart wurde nur an genau den
 /// Stellen, die gleich aussehen sollen.
-Future<WsLeitung> wsOeffnen(Uri uri) async =>
+Future<WsLeitung> wsOeffnen(Uri uri) async {
+  try {
     // Ueber Tor, wenn eingeschaltet (netzweg.dart) — sonst wie immer.
-    _IoLeitung(await WebSocket.connect(uri.toString(),
+    return _IoLeitung(await WebSocket.connect(uri.toString(),
         compression: CompressionOptions.compressionOff,
-        customClient: Netzweg.proxy == null ? null : Netzweg.httpClient()));
+        customClient: Netzweg.proxy == null ? null : Netzweg.httpClient())
+      ..pingInterval = lebenszeichenAlle);
+  } on WebSocketException catch (e) {
+    final status = e.httpStatusCode;
+    if (status == null) rethrow;
+    throw WsAbgelehnt(status, '$e');
+  }
+}
+
+/// Wie oft die Leitung geprueft wird. Bleibt die Antwort einen weiteren
+/// Abstand lang aus, schliesst dart:io sie, und die App verbindet neu.
+///
+/// OHNE DAS MERKT DIE APP NICHT, DASS IHRE LEITUNG TOT IST: war der Rechner im
+/// Ruhezustand oder hat das Handy das Netz gewechselt, kommt kein Abbruch — es
+/// kommt nur nichts mehr. Oben steht dann weiter "Verbunden", und Nachrichten
+/// treffen erst nach dem naechsten Neustart ein. Der Relay prueft seinerseits
+/// alle 20 Sekunden, hat eine tote Leitung also laengst zugemacht; nur
+/// erfaehrt es die App nicht.
+const Duration lebenszeichenAlle = Duration(seconds: 90);
 
 class _IoLeitung implements WsLeitung {
   _IoLeitung(this._ws);
@@ -47,6 +66,28 @@ class _IoLeitung implements WsLeitung {
   @override
   Future<void> schliesse() async {
     await _ws.close();
+  }
+}
+
+/// Ist ein Netz da, und laesst sich der Name des Servers aufloesen?
+///
+/// KEINE FREMDE ADRESSE WIRD ANGESPROCHEN. "Internet pruefen" heisst sonst
+/// ueberall, einen grossen Anbieter anzurufen; BitDM verriete ihm damit, dass
+/// es laeuft. Gefragt wird nur nach dem Namen, nach dem das Verbinden ohnehin
+/// fragt — und ueber Tor ([ohneNamen]) nicht einmal das.
+Future<Netzlage> pruefeNetzlage(Uri server, {bool ohneNamen = false}) async {
+  try {
+    if ((await NetworkInterface.list()).isEmpty) return Netzlage.keinNetz;
+  } on Object {
+    // Nicht zu erfahren: dann entscheidet der Name.
+  }
+  if (ohneNamen) return Netzlage.da;
+  try {
+    final a = await InternetAddress.lookup(server.host)
+        .timeout(const Duration(seconds: 6));
+    return a.isEmpty ? Netzlage.keinInternet : Netzlage.da;
+  } on Object {
+    return Netzlage.keinInternet;
   }
 }
 

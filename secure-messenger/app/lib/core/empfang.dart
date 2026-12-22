@@ -91,12 +91,17 @@ enum EmpfangsTakt {
 /// (0) sperrt beim Weglegen, und gesperrt kann die App im Hintergrund nichts
 /// empfangen (siehe oben, "Die harte Einschraenkung"). Gewarnt wird nur, wenn
 /// es etwas zu verlieren gibt — mit Sperre und eingeschaltetem Empfang.
+///
+/// [leitungBleibt]: am Rechner und im Browser empfaengt die App verkleinert
+/// immer, auch ohne Takt (AppState.verbindungImHintergrund). Dort gibt es also
+/// immer etwas zu verlieren.
 bool sofortSperreWarnen({
   required EmpfangsTakt takt,
   required int sekunden,
   required bool hatFaktor,
+  bool leitungBleibt = false,
 }) =>
-    hatFaktor && sekunden == 0 && takt.an;
+    hatFaktor && sekunden == 0 && (takt.an || leitungBleibt);
 
 /// Ob der Hinweis auf die Akku-Optimierung des Herstellers erscheint: nur
 /// auf Android, und nur wenn Empfang im Hintergrund gewuenscht ist.
@@ -117,10 +122,15 @@ class EmpfangsDienst {
   ///
   /// Bewusst OHNE Absender und ohne Anzahl: die stuenden auf einem gesperrten
   /// Bildschirm fuer jeden lesbar da.
+  ///
+  /// OB ES GEKLAPPT HAT, steht danach in [laeuft]. Android sagt manchmal nein
+  /// (EmpfangsDienst.starte in Kotlin); bis 22.12.2026 stand hier trotzdem
+  /// `true`, und die App hielt sich fuer empfangsbereit.
   Future<void> starte({required String titel, required String text}) async {
     try {
-      await _kanal.invokeMethod<bool>('starte', {'titel': titel, 'text': text});
-      _laeuft = true;
+      _laeuft = await _kanal.invokeMethod<bool>(
+              'starte', {'titel': titel, 'text': text}) ??
+          false;
     } on PlatformException {
       // Ein fehlgeschlagener Dienst darf die App nicht anhalten. Sie
       // funktioniert dann wie vorher: Nachrichten kommen beim Oeffnen.

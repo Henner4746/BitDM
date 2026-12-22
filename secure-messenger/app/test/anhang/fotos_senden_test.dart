@@ -81,6 +81,9 @@ void main() {
     an = (await kern.getContacts())
         .firstWhere((k) => k.state == ContactState.active)
         .id;
+    // Fotos gehen aus einer offenen Unterhaltung hinaus. Ohne das Oeffnen
+    // kennt der Verlauf nur die Vorschau aus der Chatliste.
+    await st.unterhaltungOeffnen(an);
   });
 
   tearDown(() {
@@ -172,6 +175,7 @@ void main() {
 
   group('Die Bildunterschrift', () {
     test('KOMMT ALS EIGENE NACHRICHT DIREKT NACH DEN FOTOS', () async {
+      await st.unterhaltungOeffnen(an);
       final vorher = st.verlaufVon(an).length;
       final r = await st.bilderSenden(an, [
         bild('a.jpg', probe('mit_gps.jpg')),
@@ -187,6 +191,7 @@ void main() {
     });
 
     test('OHNE UNTERSCHRIFT NUR DIE FOTOS', () async {
+      await st.unterhaltungOeffnen(an);
       final vorher = st.verlaufVon(an).length;
       final r = await st.bilderSenden(an, [bild('a.jpg', probe('mit_gps.jpg'))]);
       expect(r, (gesendet: 1, unterschriftGesendet: false));

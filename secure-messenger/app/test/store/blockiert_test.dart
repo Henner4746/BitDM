@@ -156,4 +156,30 @@ void main() {
     expect(chats.verlauf(bert).map((m) => m.id), ['b1']);
     expect(neu, 1, reason: 'nur die Nachricht an Bert zaehlt');
   });
+
+  // Ohne das fragte ein neues Geraet jeden noch einmal an, der schon
+  // abgelehnt hat: die Anfrage steht seit 22.12.2026 weiter in der Liste.
+  test('EINE ABGELEHNTE ANFRAGE RUHT AUCH NACH DEM EINSPIELEN', () {
+    void frage(String a) => chats.speichereKontakt(
+        Contact(id: a, addedAt: t0, state: ContactState.outgoingPending));
+    frage(anna);
+    frage(bert);
+    chats
+      ..lasseAnfrageRuhen(anna)
+      ..lasseAnfrageRuhen(bert);
+    final sicherung = chats.sicherungsInhalt();
+
+    chats.entferneKontakt(anna);
+    // Bert wurde inzwischen von Hand noch einmal gefragt: das gilt.
+    chats.weckeAnfrage(bert);
+    expect(chats.ruhendeAnfragen(), isEmpty);
+
+    chats.spieleSicherungEin(sicherung);
+    expect(chats.kontakt(anna)?.state, ContactState.outgoingPending);
+    expect(chats.ruhendeAnfragen(), {anna});
+
+    // Eine Sicherung von 2.2.0 kennt den Vermerk nicht.
+    chats.spieleSicherungEin({...sicherung}..remove('anfragen_ruhen'));
+    expect(chats.ruhendeAnfragen(), {anna});
+  });
 }

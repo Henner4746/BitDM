@@ -142,6 +142,31 @@ abstract class DateiWahl {
   /// Mit Rumpf statt abstrakt: Attrappen in Tests, die davon nichts wissen,
   /// bleiben so unveraendert gueltig.
   Future<String?> speichere(String quelle, String name) async => null;
+
+  /// Wie [speichere], fuer eine SICHERUNG: sagt dazu, ob sie nachweislich ganz
+  /// angekommen ist. In einem Cloud-Ordner laesst sich das nicht immer
+  /// nachlesen, und gerade hier darf "Gespeichert" nicht zu viel versprechen.
+  Future<({String wo, bool geprueft})?> speichereSicherung(
+      String quelle, String name) async {
+    final wo = await speichere(quelle, name);
+    return wo == null ? null : (wo: wo, geprueft: true);
+  }
+
+  /// Wie [speichere], fuer eine Datei, die von der GEGENSTELLE kam: am PC mit
+  /// der Markierung "aus dem Internet" (Windows), damit ein Programm darin
+  /// nicht ohne Rueckfrage startet.
+  Future<String?> speichereAnhang(String quelle, String name) => speichere(quelle, name);
+
+  /// Ob es hier ein Teilen-Menue gibt (nur Android).
+  bool get teilenGeht => false;
+
+  /// Reicht die Datei [pfad] ueber das Teilen-Menue weiter. False, wenn keine
+  /// App sie nimmt.
+  Future<bool> teile(String pfad, {String? name}) async => false;
+
+  /// Ob das Netz gerade nichts kostet: WLAN oder Kabel ohne Datenlimit. Im
+  /// Zweifel false — dann wird nichts von selbst geholt.
+  Future<bool> ohneDatenlimit() async => false;
 }
 
 /// Die echte, ueber den Kanal in DateiKanal.kt (bzw. datei_kanal.cpp/.cc).
@@ -169,6 +194,19 @@ class SystemDateiWahl extends DateiWahl {
   @override
   Future<String?> speichere(String quelle, String name) =>
       Dateien.speichere(quelle, name);
+  @override
+  Future<({String wo, bool geprueft})?> speichereSicherung(
+          String quelle, String name) =>
+      Dateien.speichereMitStand(quelle, name);
+  @override
+  Future<String?> speichereAnhang(String quelle, String name) =>
+      Dateien.speichere(quelle, name, vonAussen: true);
+  @override
+  bool get teilenGeht => !imBrowser && defaultTargetPlatform == TargetPlatform.android;
+  @override
+  Future<bool> teile(String pfad, {String? name}) => Dateien.teile(pfad, name: name);
+  @override
+  Future<bool> ohneDatenlimit() => Dateien.ohneDatenlimit(imBrowser: imBrowser);
 }
 
 class Dateien {
@@ -276,26 +314,184 @@ class Dateien {
   ///
   /// ANDROID: der "Speichern unter"-Dialog des Systems (ACTION_CREATE_DOCUMENT)
   /// — wieder ohne Berechtigung, der Nutzer waehlt genau diesen einen Ort.
-  /// AM RECHNER beantworten die Startprogramme 'speichern' nicht (das kommt
-  /// als MissingPluginException an); die Datei landet dann im
-  /// Download-Ordner, und die Rueckgabe sagt, wo.
-  static Future<String?> speichere(String quelle, String name) async {
+  /// AM RECHNER fragt das Startprogramm nur nach dem Ort ('speicherort'),
+  /// kopiert wird hier. Kennt es den Dialog nicht, landet die Datei im
+  /// Download-Ordner, unter einem freien Namen, und die Rueckgabe sagt, wo.
+  ///
+  /// WIRFT, WENN DAS SCHREIBEN SCHEITERT (seit 22.12.2026). Vorher kam null
+  /// zurueck, dasselbe wie bei "abgebrochen" — bei vollem Geraet sah es aus,
+  /// als waere nichts gewesen.
+  ///
+  /// UND NUR, WAS GANZ ANGEKOMMEN IST, GILT ALS GESPEICHERT: beide Wege lesen
+  /// die Datei danach noch einmal und vergleichen sie mit der Quelle
+  /// (DateiKanal.kt, schreibeGeprueft; hier [_kopiereGeprueft]). Eine
+  /// abgeschnittene Sicherung faellt sonst erst auf, wenn man sie braucht.
+  /// Die eine Ausnahme ist ein Cloud-Ordner unter Android, der sich noch nicht
+  /// nachlesen laesst: [speichereMitStand] sagt es.
+  ///
+  /// Rueckgabe: unter Android der Name, den die Datei wirklich bekam, am
+  /// Rechner der Pfad.
+  static Future<String?> speichere(String quelle, String name,
+          {bool vonAussen = false}) async =>
+      (await speichereMitStand(quelle, name, vonAussen: vonAussen))?.wo;
+
+  /// Wie [speichere], und ob sich die Datei danach nachlesen liess.
+  static Future<({String wo, bool geprueft})?> speichereMitStand(
+      String quelle, String name, {bool vonAussen = false}) async {
     try {
-      final ok = await _kanal
-          .invokeMethod<bool>('speichern', {'pfad': quelle, 'name': name});
-      return ok == true ? name : null;
+      final a = await _kanal
+          .invokeMethod<Object?>('speichern', {'pfad': quelle, 'name': name});
+      if (a == null) return null;
+      final wo = a is Map ? a['name'] : a;
+      return (
+        wo: wo is String && wo.isNotEmpty ? wo : name,
+        geprueft: !(a is Map && a['ungeprueft'] == true),
+      );
     } on MissingPluginException {
+      final wo = await _speichereAmPc(quelle, name, vonAussen: vonAussen);
+      return wo == null ? null : (wo: wo, geprueft: true);
+    } on PlatformException catch (e) {
+      // "laeuft": es ist schon ein Dialog offen, der antwortet selbst. Alles
+      // andere (voll, kein Dateiwaehler) ist ein Fehler und wird gesagt.
+      if (e.code == 'laeuft') return null;
+      throw FileSystemException('Speichern gescheitert: ${e.message}');
+    }
+  }
+
+  static Future<String?> _speichereAmPc(String quelle, String name,
+      {required bool vonAussen}) async {
+    String? ziel;
+    try {
+      ziel = await _kanal.invokeMethod<String>('speicherort', {'name': name});
+      if (ziel == null) return null; // abgebrochen
+    } on MissingPluginException {
+      ziel = null;
+    } on PlatformException {
+      ziel = null; // kein Dialog auf diesem Rechner
+    }
+    if (ziel == null) {
       final ordner = await ablageOrdner([
         getDownloadsDirectory,
         getApplicationDocumentsDirectory,
         () async => _heimordner(),
         getApplicationSupportDirectory,
       ]);
-      final ziel = '${ordner.path}${Platform.pathSeparator}$name';
-      await File(quelle).copy(ziel);
-      return ziel;
-    } on PlatformException {
-      return null;
+      ziel = await freierName(ordner, name);
+    }
+    // SOLL EINE VORHANDENE DATEI ERSETZT WERDEN, entsteht die neue daneben und
+    // nimmt erst ganz fertig ihren Platz ein. Sonst waere bei vollem
+    // Datentraeger beides weg: die alte Sicherung und die neue.
+    final gabEsSchon = await File(ziel).exists();
+    final neu = gabEsSchon ? '$ziel.bitdm-neu' : ziel;
+    try {
+      await _kopiereGeprueft(File(quelle), File(neu));
+      if (gabEsSchon) await File(neu).rename(ziel);
+    } catch (_) {
+      // Halb kopiert ist nicht gespeichert.
+      try {
+        await File(neu).delete();
+      } catch (_) {}
+      rethrow;
+    }
+    if (vonAussen && Platform.isWindows) await _markiereAlsFremd(ziel);
+    return ziel;
+  }
+
+  /// Das reine Kopieren. Austauschbar, damit ein Test eine Platte nachstellen
+  /// kann, die weniger behaelt, als sie sagt.
+  @visibleForTesting
+  static Future<void> Function(File quelle, File ziel) kopierer =
+      (quelle, ziel) async => quelle.copy(ziel.path);
+
+  /// Kopiert und kommt nur zurueck, wenn [ziel] danach dasselbe enthaelt.
+  static Future<void> _kopiereGeprueft(File quelle, File ziel) async {
+    await kopierer(quelle, ziel);
+    // AUF DIE PLATTE, nicht nur in den Puffer des Systems: erst dabei faellt
+    // auf, dass ein Stick voll oder schon abgezogen ist.
+    final auf = await ziel.open(mode: FileMode.append);
+    try {
+      await auf.flush();
+    } finally {
+      await auf.close();
+    }
+    if (!await _gleich(quelle, ziel)) {
+      throw FileSystemException('unvollstaendig gespeichert', ziel.path);
+    }
+  }
+
+  static Future<bool> _gleich(File a, File b) async {
+    if (await a.length() != await b.length()) return false;
+    final vonA = await a.open();
+    try {
+      final vonB = await b.open();
+      try {
+        while (true) {
+          final x = await vonA.read(1 << 20);
+          final y = await vonB.read(1 << 20);
+          if (x.length != y.length) return false;
+          if (x.isEmpty) return true;
+          for (var i = 0; i < x.length; i++) {
+            if (x[i] != y[i]) return false;
+          }
+        }
+      } finally {
+        await vonB.close();
+      }
+    } finally {
+      await vonA.close();
+    }
+  }
+
+  /// Ein Pfad in [ordner], an dem noch nichts liegt: "foto.jpg", sonst
+  /// "foto (2).jpg". NIE UEBERSCHREIBEN — ohne Dialog hat niemand gefragt, ob
+  /// die vorhandene Datei weg darf.
+  @visibleForTesting
+  static Future<String> freierName(Directory ordner, String name) async {
+    final punkt = name.lastIndexOf('.');
+    final rumpf = punkt > 0 ? name.substring(0, punkt) : name;
+    final endung = punkt > 0 ? name.substring(punkt) : '';
+    for (var n = 1;; n++) {
+      final p = '${ordner.path}${Platform.pathSeparator}'
+          '${n == 1 ? name : '$rumpf ($n)$endung'}';
+      if (await FileSystemEntity.type(p) == FileSystemEntityType.notFound) return p;
+    }
+  }
+
+  /// Die Markierung, die auch Browser setzen (Zone.Identifier): mit ihr fragt
+  /// Windows nach, bevor es ein Programm aus einem Anhang startet. Beim
+  /// Oeffnen macht das IAttachmentExecute (datei_kanal.cpp); eine
+  /// gespeicherte Kopie kaeme ohne diese Zeilen als eigene Datei daher.
+  static Future<void> _markiereAlsFremd(String pfad) async {
+    try {
+      await File('$pfad:Zone.Identifier')
+          .writeAsString('[ZoneTransfer]\r\nZoneId=3\r\n');
+    } catch (_) {
+      // Ein USB-Stick mit FAT kennt das nicht. Gespeichert ist sie trotzdem.
+    }
+  }
+
+  static Future<bool> teile(String pfad, {String? name}) async {
+    try {
+      return await _kanal
+              .invokeMethod<bool>('teile', {'pfad': pfad, 'name': name}) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Siehe [DateiWahl.ohneDatenlimit]. AM PC gilt jedes Netz als frei; dort
+  /// gibt es keinen Kanal fuer die Frage, und Mobilfunk ist die Ausnahme.
+  static Future<bool> ohneDatenlimit({bool imBrowser = kIsWeb}) async {
+    if (imBrowser) return false;
+    if (defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux) {
+      return true;
+    }
+    try {
+      return await _kanal.invokeMethod<bool>('ohneDatenlimit') ?? false;
+    } catch (_) {
+      return false;
     }
   }
 

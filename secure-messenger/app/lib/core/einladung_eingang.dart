@@ -6,13 +6,19 @@
 //                  MainActivity weiter, EinladungsKanal.kt bringt ihn ueber
 //                  den Kanal bitdm/einladung: der Link vom Start und jeder,
 //                  den Android spaeter bringt.
-//   Web-Fassung    /app/?add=<ID> oder /app/#add=<ID>, einmal beim Start
-//                  aus Uri.base (main.dart).
+//   Web-Fassung    /app/?add=<ID> oder /app/#add=<ID>, beim Start aus
+//                  Uri.base (main.dart), im schon offenen Tab ueber
+//                  browser/adress_wechsel.dart. Geht der Link in einem ZWEITEN
+//                  Tab auf, reicht der ihn weiter (browser/tab_waechter.dart).
 //   Linux/Windows  bitdm://add/<ID> als Startargument (main.dart, main(args)).
-//                  ANGEMELDET IST DAS SCHEMA DORT NOCH NICHT: ein Link bei
-//                  offener App startete eine zweite BitDM auf derselben
-//                  Datenbank (windows/bitdm.iss, docs/LINUX.md). Ein Link
-//                  oeffnet am PC also bitdm.net/add, und man kopiert die ID.
+//                  Laeuft BitDM schon, reicht der zweite Start den Link an das
+//                  offene Fenster weiter und endet; er kommt dann ueber
+//                  denselben Kanal wie unter Android
+//                  (linux/runner/einladung_kanal.cc,
+//                  windows/runner/einladung_kanal.cpp).
+//                  ANGEMELDET ist das Schema unter Linux mit dem Menueeintrag
+//                  (linux/paket/menu-entry.sh), unter Windows noch nicht —
+//                  warum, steht in windows/bitdm.iss.
 //
 // Was er bewirkt, ist ueberall dasselbe: "Kontakt hinzufuegen" geht mit der ID
 // im Feld auf (home/einladungslink.dart). HINZUGEFUEGT WIRD NIE VON SELBST, erst
@@ -29,9 +35,16 @@ import 'package:flutter/services.dart';
 
 import 'einladung.dart';
 
-/// Laenger ist kein Einladungslink (eine ID hat 56 Zeichen, mit Strichen und
-/// Vorsatz gut 90). Was laenger ist, wird gar nicht erst gelesen.
-const einladungHoechstLaenge = 512;
+/// Laenger ist kein Einladungslink. Was laenger ist, wird gar nicht erst
+/// gelesen.
+///
+/// Eine ID hat 56 Zeichen, mit Strichen und Vorsatz gut 90. Der Rest ist Platz
+/// fuer Zusaetze spaeterer Fassungen ([ohneZusatz]): ein Name aus Emojis wird
+/// im Link zwoelfmal so lang. Dieselbe Zahl steht in EinladungsKanal.kt.
+const einladungHoechstLaenge = 2048;
+
+/// So lang darf die ID darin hoechstens sein.
+const _idHoechstLaenge = 128;
 
 /// [idAusEinladung], aber ohne Wurf: ein kaputtes %-Zeichen im Link
 /// (`bitdm://add/%zz`) laesst Uri.decodeComponent werfen, und ein Link von
@@ -39,7 +52,8 @@ const einladungHoechstLaenge = 512;
 String? _ohneWurf(String text) {
   if (text.length > einladungHoechstLaenge) return null;
   try {
-    return idAusEinladung(text);
+    final id = idAusEinladung(text);
+    return id == null || id.length > _idHoechstLaenge ? null : id;
   } catch (_) {
     return null;
   }
@@ -77,23 +91,28 @@ String? idAusStartargumenten(List<String> args) {
 /// nicht an den Server, die Form mit ? schon (dort landet sie im Protokoll).
 /// Flutter schreibt seine eigenen Wege ebenfalls hinter das # ("#/"); auch
 /// `#/?add=<ID>` wird deshalb erkannt.
+///
+/// Weitere Angaben daneben oder dahinter (`#add=<ID>&n=...`) werden
+/// uebergangen, auch kaputte. Steht `add` zweimal da, gilt das erste.
 String? idAusWebAdresse(Uri adresse) {
-  String? roh;
+  final roh = _addAus(adresse.query) ??
+      _addAus(adresse.fragment.replaceFirst(RegExp(r'^[/?]+'), ''));
+  if (roh == null) return null;
   try {
-    roh = adresse.queryParameters['add'];
-    if (roh == null) {
-      var f = adresse.fragment;
-      while (f.startsWith('/') || f.startsWith('?')) {
-        f = f.substring(1);
-      }
-      if (f.isNotEmpty) roh = Uri.splitQueryString(f)['add'];
-    }
+    final wert = Uri.decodeQueryComponent(ohneZusatz(roh));
+    return wert.trim().isEmpty ? null : _ohneWurf(wert);
   } catch (_) {
-    // Kaputte %-Zeichen in der Adresse: dann ist da keine Einladung.
+    // Kaputte %-Zeichen in der ID: dann ist da keine Einladung.
     return null;
   }
-  if (roh == null || roh.trim().isEmpty) return null;
-  return _ohneWurf(roh);
+}
+
+/// Der rohe Wert von `add` in [teil] (`a=1&add=<ID>&b=2`), oder null.
+String? _addAus(String teil) {
+  for (final paar in teil.split('&')) {
+    if (paar.startsWith('add=')) return paar.substring(4);
+  }
+  return null;
 }
 
 /// Die Bildschirme, auf denen "Kontakt hinzufuegen" aufgehen darf.
@@ -161,10 +180,11 @@ class Einladungseingang extends ChangeNotifier {
   void vergiss() => _wartend = null;
 }
 
-/// Der Draht zu Android (EinladungsKanal.kt, Kanal bitdm/einladung).
+/// Der Draht zur Plattform (Kanal bitdm/einladung): EinladungsKanal.kt unter
+/// Android, einladung_kanal.cc unter Linux, einladung_kanal.cpp unter Windows.
 ///
 /// ABHOLEN STATT SCHIEBEN. Dart fragt beim Start mit 'holeLink'; bringt
-/// Android spaeter einen neuen Link, stoesst die Gegenseite mit 'neu' an, und
+/// die Plattform spaeter einen neuen Link, stoesst die Gegenseite mit 'neu' an, und
 /// Dart holt ihn ab. So geht ein Link, der vor dem ersten Bild kommt, nicht
 /// verloren, und keiner kommt zweimal an: wer ihn abholt, nimmt ihn mit.
 class EinladungsKanal {
@@ -173,7 +193,7 @@ class EinladungsKanal {
 
   final MethodChannel _kanal;
 
-  /// Holt den Link vom Start und jeden, den Android spaeter bringt.
+  /// Holt den Link vom Start und jeden, den die Plattform spaeter bringt.
   void horche(void Function(String link) beiLink) {
     _kanal.setMethodCallHandler((aufruf) async {
       if (aufruf.method == 'neu') await hole(beiLink);
@@ -182,14 +202,14 @@ class EinladungsKanal {
     unawaited(hole(beiLink));
   }
 
-  /// Fragt einmal nach. Wirft nie: ohne den Kanal (Test, Rechner, Browser)
+  /// Fragt einmal nach. Wirft nie: ohne den Kanal (Test, macOS, Browser)
   /// gibt es auch keinen Link.
   Future<void> hole(void Function(String link) beiLink) async {
     try {
       final link = await _kanal.invokeMethod<String>('holeLink');
       if (link != null && link.isNotEmpty) beiLink(link);
     } on MissingPluginException {
-      // Kein Android: nichts abzuholen.
+      // Den Kanal gibt es hier nicht: nichts abzuholen.
     } on PlatformException {
       // Die Gegenseite hatte nichts Brauchbares: dann eben kein Link.
     }

@@ -1,12 +1,15 @@
-// fenster.dart — die Screenshot-Sperre.
+// fenster.dart — die Screenshot-Sperre, und das Fenster nach vorn holen.
 //
-// Duenne Dart-Seite zum Kanal in MainActivity.kt. Die Begruendung steht dort.
+// Duenne Dart-Seite zum Kanal in MainActivity.kt, windows/runner/
+// flutter_window.cpp und linux/runner/fenster.cc. Die Begruendung steht dort.
+// Unter Linux kennt der Kanal nur [Fenster.nachVorn].
 //
 // WARUM DAS NICHT IM KERN LIEGT: der Kern ist reines Dart und laeuft in Tests
 // ohne Flutter-Bindung. Ein Plattform-Kanal tut das nicht. Die Einstellung
 // gehoert in den Kern (sie ist Teil dessen, was BitDM verspricht), das
 // Ausfuehren gehoert hierher.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class Fenster {
@@ -26,6 +29,36 @@ class Fenster {
       final ok = await _kanal
           .invokeMethod<bool>('setzeScreenshotSperre', {'an': an});
       return ok ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Ob die Uebersicht der zuletzt genutzten Apps BitDM ohne Bild zeigen soll
+  /// (Android, Fensterschutz.kt). Verbietet keine Screenshots. Wirft nie.
+  static Future<bool> vorschauSperre(bool an) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return await _kanal
+              .invokeMethod<bool>('setzeVorschauSperre', {'an': an}) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Holt das Fenster am Rechner nach vorn, auch aus der Taskleiste. Wirft
+  /// nie; false, wo es das nicht gibt.
+  ///
+  /// OB ES WIRKLICH NACH VORN KOMMT, entscheidet der Desktop. Unter Wayland
+  /// darf kein Programm das von sich aus — GNOME zeigt dann "BitDM ist bereit".
+  static Future<bool> nachVorn() async {
+    try {
+      return await _kanal.invokeMethod<bool>('nachVorn') ?? false;
     } on MissingPluginException {
       return false;
     } on PlatformException {

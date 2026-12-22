@@ -654,6 +654,57 @@ void main() {
       final m = await kern.sendMessage(gid, 'ins Leere');
       expect(await statusNach(m.id), MessageStatus.failed,
           reason: 'bis 25.09.2026 kam hier "gesendet" heraus');
+      // "Erneut senden" bringt hier nichts, aber sie bleibt auch nicht haengen.
+      expect(await kern.sendeErneut(gid, m.id), isTrue);
+      expect(await statusNach(m.id), MessageStatus.failed);
+    });
+
+    test('EINE GEPLANTE LAESST SICH AENDERN, UND NIEMAND ERFAEHRT DAVON', () async {
+      final a = await Absender.neu();
+      lage.buendel = (wen) => wen == a.adresse ? a.karte() : const {};
+      kontakt(a);
+      final m = await kern.sendMessage(a.adresse, 'alter Text',
+          um: jetzt().add(const Duration(milliseconds: 1500)));
+      final neu = await kern.bearbeite(a.adresse, m.id, 'neuer Text');
+      expect(neu.text, 'neuer Text');
+      expect(neu.bearbeitet, isFalse);
+      expect(neu.geplantFuer, isNotNull);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(lage.gesendet.where((x) => x.an == a.adresse), isEmpty,
+          reason: 'eine Bearbeitung zu etwas, das noch niemand hat');
+      MessageStatus stand() => kern.ablageFuerTest.nachricht(a.adresse, kern.myId, m.id)!.status;
+      expect(await warteBis(() => stand() == MessageStatus.sent), isTrue);
+      expect(lage.gesendet.where((x) => x.an == a.adresse), hasLength(1));
+      // Ab jetzt gelten die gewoehnlichen Regeln.
+      expect((await kern.bearbeite(a.adresse, m.id, 'noch neuer')).bearbeitet, isTrue);
+    });
+
+    test('ERNEUT SENDEN: EINE GESCHEITERTE GEHT HINAUS, GENAU EINMAL, ALS DIESELBE',
+        () async {
+      final a = await Absender.neu();
+      lage.buendel = (wen) => wen == a.adresse ? a.karte() : const {};
+      kontakt(a);
+      final ablage = kern.ablageFuerTest;
+      // So steht sie nach dem Einspielen einer Sicherung da.
+      ablage.speichereEigene(Message(
+          id: 'alt-1',
+          chatId: a.adresse,
+          senderId: kern.myId,
+          text: 'nie hinausgegangen',
+          isMine: true,
+          timestamp: DateTime.now().toUtc().subtract(const Duration(days: 3)),
+          status: MessageStatus.failed));
+      MessageStatus stand() => ablage.nachricht(a.adresse, kern.myId, 'alt-1')!.status;
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(stand(), MessageStatus.failed, reason: 'von selbst geht sie nicht');
+      expect(await kern.sendeErneut(a.adresse, 'gibt es nicht'), isFalse);
+
+      expect(await kern.sendeErneut(a.adresse, 'alt-1'), isTrue);
+      expect(await warteBis(() => stand() == MessageStatus.sent), isTrue);
+      expect(lage.gesendet.where((x) => x.an == a.adresse), hasLength(1));
+      expect(ablage.verlauf(a.adresse), hasLength(1));
+      // Ist sie draussen, gibt es nichts zu wiederholen.
+      expect(await kern.sendeErneut(a.adresse, 'alt-1'), isFalse);
     });
   });
 }

@@ -126,8 +126,8 @@ void main() {
     expect(find.byKey(const ValueKey('spitzname-bereich')), findsOneWidget,
         reason: 'im Blatt des Kontakts fehlt "Name fuer dich"');
     expect(textEgalWie('Name for you'), findsWidgets);
-    expect(textEgalWie('never sent'), findsWidgets,
-        reason: 'der Hinweis, dass der Name das Geraet nicht verlaesst, fehlt');
+    expect(textEgalWie('other person never learns it'), findsWidgets,
+        reason: 'der Hinweis, wer den Namen sieht, fehlt');
 
     await tester.tap(textEgalWie('Add name'));
     await warte(tester);

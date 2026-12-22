@@ -66,57 +66,66 @@ class EchtesLager {
 
   void _lausche() {
     _server.listen((a) async {
-      final teile = a.uri.pathSegments;
-      final k = teile.length > 1 ? teile[1] : '';
-      switch (teile.isEmpty ? '' : teile.first) {
-        case 'ablegen':
-          final groesse = int.parse(a.headers.value('X-Bitdm-Size')!);
-          final ablauf = int.parse(a.headers.value('X-Bitdm-Expires')!);
-          final gegeben = a.headers.value('X-Bitdm-Token')!;
-          if (gegeben != await marke(k, groesse, ablauf)) {
-            // Genau das, was der echte Dienst tut: 403, und nichts liegt da.
-            abgelehnt.add(k);
-            a.response.statusCode = 403;
-            break;
-          }
-          final bytes = <int>[];
-          await for (final s in a) {
-            bytes.addAll(s);
-          }
-          if (bytes.length != groesse) {
-            a.response.statusCode = 400;
-            break;
-          }
-          if (bremseBeimAblegen != null) {
-            await Future<void>.delayed(bremseBeimAblegen!);
-          }
-          bloecke[k] = Uint8List.fromList(bytes);
-          a.response.write('{"ok":true}');
-
-        case 'blob':
-          final da = bloecke[k];
-          if (da == null) {
-            a.response.statusCode = 404;
-            break;
-          }
-          final bereich = a.headers.value(HttpHeaders.rangeHeader);
-          var ab = 0;
-          if (bereich != null) {
-            ab = int.parse(
-                RegExp(r'bytes=(\d+)-').firstMatch(bereich)!.group(1)!);
-            a.response.statusCode = 206;
-          }
-          a.response.add(Uint8List.sublistView(da, ab));
-
-        case 'wegwerfen':
-          bloecke.remove(k);
-          a.response.write('{"ok":true}');
-
-        default:
-          a.response.statusCode = 404;
+      try {
+        await _antworte(a);
+      } on IOException {
+        // Mitten im Holen abgebrochen oder angehalten ([stoppe]). Der echte
+        // Dienst uebersteht das auch; hier waere es ein Fehler des Tests.
       }
-      await a.response.close();
     });
+  }
+
+  Future<void> _antworte(HttpRequest a) async {
+    final teile = a.uri.pathSegments;
+    final k = teile.length > 1 ? teile[1] : '';
+    switch (teile.isEmpty ? '' : teile.first) {
+      case 'ablegen':
+        final groesse = int.parse(a.headers.value('X-Bitdm-Size')!);
+        final ablauf = int.parse(a.headers.value('X-Bitdm-Expires')!);
+        final gegeben = a.headers.value('X-Bitdm-Token')!;
+        if (gegeben != await marke(k, groesse, ablauf)) {
+          // Genau das, was der echte Dienst tut: 403, und nichts liegt da.
+          abgelehnt.add(k);
+          a.response.statusCode = 403;
+          break;
+        }
+        final bytes = <int>[];
+        await for (final s in a) {
+          bytes.addAll(s);
+        }
+        if (bytes.length != groesse) {
+          a.response.statusCode = 400;
+          break;
+        }
+        if (bremseBeimAblegen != null) {
+          await Future<void>.delayed(bremseBeimAblegen!);
+        }
+        bloecke[k] = Uint8List.fromList(bytes);
+        a.response.write('{"ok":true}');
+
+      case 'blob':
+        final da = bloecke[k];
+        if (da == null) {
+          a.response.statusCode = 404;
+          break;
+        }
+        final bereich = a.headers.value(HttpHeaders.rangeHeader);
+        var ab = 0;
+        if (bereich != null) {
+          ab = int.parse(
+              RegExp(r'bytes=(\d+)-').firstMatch(bereich)!.group(1)!);
+          a.response.statusCode = 206;
+        }
+        a.response.add(Uint8List.sublistView(da, ab));
+
+      case 'wegwerfen':
+        bloecke.remove(k);
+        a.response.write('{"ok":true}');
+
+      default:
+        a.response.statusCode = 404;
+    }
+    await a.response.close();
   }
 
   Future<void> stoppe() => _server.close(force: true);
@@ -419,7 +428,7 @@ void main() {
       final leer = File('${ordner.path}${Platform.pathSeparator}leer.bin');
       await leer.writeAsBytes([]);
       await expectLater(
-          versand.schicke(leer), throwsA(isA<AnhangZuGross>()));
+          versand.schicke(leer), throwsA(isA<AnhangLeer>()));
     });
 
     test('T2-5GB: ABGEBROCHEN ZWISCHEN DEN STUECKEN — kein weiteres geht hinaus',
@@ -427,9 +436,13 @@ void main() {
       // QA-Bericht vom 18.11.2026: ein Versand von Gigabytes liess sich nicht
       // aufhalten. Hier bricht der Nutzer ab, nachdem das erste Stueck oben
       // ist.
+      final abbruch = Abbruch();
       await expectLater(
           versand.schicke(await dateiMit(ordner, 4 * stueckGroesse),
-              abgebrochen: () => relay.ausgestellt.isNotEmpty),
+              abbruch: abbruch,
+              fortschritt: (s) {
+                if (s.fertigeBytes >= stueckGroesse) abbruch.loeseAus();
+              }),
           throwsA(isA<AnhangAbgebrochen>()));
       expect(relay.ausgestellt, hasLength(1),
           reason: 'nach dem Abbruch ging noch ein Stueck hinaus');
@@ -446,6 +459,15 @@ void main() {
       await expectLater(
           versand.schicke(datei, groesse: AnhangVersand.hoechstGroesse),
           throwsA(isNot(isA<AnhangZuGross>())));
+    });
+
+    test('DIE DATEI WURDE KUERZER: EIN EIGENER FEHLER, KEIN StateError', () async {
+      // StateError wirft auch dart:io, wenn die Leitung zum Relay zu ist —
+      // AppState muss das eine vom anderen unterscheiden.
+      await expectLater(
+          versand.schicke(await dateiMit(ordner, 10), groesse: 20),
+          throwsA(isA<AnhangGeaendert>()));
+      expect(lager.bloecke, isEmpty);
     });
 
     test('zu viele Stuecke faellt VOR der Uebertragung auf', () async {
@@ -465,14 +487,18 @@ void main() {
     test('vier Stuecke brauchen weniger als vier volle Runden', () async {
       // BEIDE Seiten muessen kuenstlich langsam sein, sonst ist nichts zu
       // sehen: ueber die Schleife dauert ein Upload wenige Millisekunden, und
-      // dann kostet fehlende Verschraenkung fast nichts. Mit je 100 ms:
+      // dann kostet fehlende Verschraenkung fast nichts. Mit je 300 ms:
       //
-      //   nacheinander:  4 x (100 + 100)          = 800 ms
-      //   ineinander:    100 + 4 x max(100, 100)  = 500 ms
+      //   nacheinander:  4 x (300 + 300)          = 2400 ms
+      //   ineinander:    300 + 4 x max(300, 300)  = 1500 ms
       //
       // Der erste Durchgang laesst sich nicht verschraenken — es gibt noch
-      // nichts, womit. Deshalb 100 ms Vorlauf in der zweiten Zeile.
-      const bremse = Duration(milliseconds: 100);
+      // nichts, womit. Deshalb 300 ms Vorlauf in der zweiten Zeile.
+      //
+      // 300 und nicht mehr 100: auf einem ausgelasteten Rechner gingen allein
+      // 280 ms fuer das Drumherum drauf, und der Test war rot, ohne dass etwas
+      // kaputt war (Nacht 2026-12-22).
+      const bremse = Duration(milliseconds: 300);
       lager.bremseBeimAblegen = bremse;
       final langsam = AnhangVersand(
         relay: relay,
@@ -486,14 +512,14 @@ void main() {
       uhr.stop();
 
       expect(relay.ausgestellt, hasLength(4));
-      expect(uhr.elapsedMilliseconds, lessThan(700),
+      expect(uhr.elapsedMilliseconds, lessThan(2100),
           reason: 'gemessen: ${uhr.elapsedMilliseconds} ms — nacheinander '
-              'waeren es rund 800 ms, ineinander rund 500');
-      // Und die untere Schranke: schneller als 500 ms KANN es nicht sein.
+              'waeren es rund 2400 ms, ineinander rund 1500');
+      // Und die untere Schranke: schneller als 1500 ms KANN es nicht sein.
       // Waere es das, misst der Test etwas anderes als gedacht — zum
       // Beispiel eine Bremse, die gar nicht greift.
-      expect(uhr.elapsedMilliseconds, greaterThan(400),
-          reason: 'unter 500 ms kann es nicht gehen; dann bremst etwas nicht');
+      expect(uhr.elapsedMilliseconds, greaterThan(1400),
+          reason: 'unter 1500 ms kann es nicht gehen; dann bremst etwas nicht');
     }, timeout: const Timeout(Duration(seconds: 30)));
   });
 
@@ -520,6 +546,51 @@ void main() {
 
     test('ein absurd langer Name wird gekuerzt', () {
       expect(AnhangEmpfang.sichererName('x' * 500).length, lessThan(200));
+    });
+
+    test('UMLAUTE, LEERZEICHEN UND FREMDE SCHRIFTEN BLEIBEN', () {
+      for (final name in [
+        'Rechnung für Müller.pdf',
+        'Straßenplan (Ost) – Größe 2.png',
+        'Отчёт.docx',
+        '写真.jpg',
+        "L'été à Nîmes & co.txt",
+      ]) {
+        expect(AnhangEmpfang.sichererName(name), name);
+      }
+    });
+
+    test('LANG MIT UMLAUTEN: DIE ENDUNG BLEIBT, UND ES PASST AUF DIE PLATTE', () {
+      final n = AnhangEmpfang.sichererName('${'ü' * 300}.pdf');
+      expect(n, endsWith('.pdf'));
+      expect(n.length, greaterThan(50));
+      expect(utf8.encode(n).length, lessThanOrEqualTo(180));
+      expect(utf8.encode(AnhangEmpfang.sichererName('写' * 300)).length,
+          lessThanOrEqualTo(180));
+    });
+
+    test('UNSICHTBARES VERSCHWINDET, DIE WAHRE ENDUNG STEHT DA', () {
+      expect(AnhangEmpfang.sichererName('foto\u202Egpj.exe'), 'fotogpj.exe');
+      expect(AnhangEmpfang.sichererName('\u200Ba\u2066b\u2069\uFEFF\u061C.txt'), 'ab.txt');
+      expect(AnhangEmpfang.sichererName('rechnung.pdf${' ' * 80}.exe'),
+          'rechnung.pdf .exe');
+      expect(AnhangEmpfang.sichererName('a\u0000b\nc.txt'), 'a_b c.txt');
+      expect(AnhangEmpfang.sichererName('\u3164\u2800'), 'anhang');
+    });
+
+    test('WAS EIN DATEISYSTEM MISSVERSTEHT, GEHT NICHT DURCH', () {
+      expect(AnhangEmpfang.sichererName(r'a/b\c:d*e?f"g<h>i|j.txt'),
+          'a_b_c_d_e_f_g_h_i_j.txt');
+      expect(AnhangEmpfang.sichererName('programm.exe. . .'), 'programm.exe');
+      expect(AnhangEmpfang.sichererName('.versteckt'), 'versteckt');
+      for (final geraet in ['CON', 'con.txt', 'Aux.pdf', 'NUL', 'com1.log', 'LPT9.x.y', 'prn ', 'COM\u00B9.txt']) {
+        final n = AnhangEmpfang.sichererName(geraet);
+        expect(n, startsWith('_'), reason: '"$geraet" wurde "$n"');
+      }
+      expect(AnhangEmpfang.sichererName('Konto.txt'), 'Konto.txt');
+      expect(AnhangEmpfang.sichererName('com10.txt'), 'com10.txt');
+      // Ein halbes Ersatzpaar laesst sich nicht als UTF-8 schreiben.
+      expect(AnhangEmpfang.sichererName('a\uD800.txt'), 'a_.txt');
     });
   });
 }

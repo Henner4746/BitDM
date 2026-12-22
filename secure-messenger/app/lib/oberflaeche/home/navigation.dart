@@ -14,18 +14,35 @@ const List<String> reiter = ['chats', 'id', 'set'];
 extension _Navigation on _HomeState {
   // ---- actions ----
   void go(String s) {
+    // NACH DEM WIEDERHERSTELLEN FUEHRT DER SCHUTZ-SCHRITT ZUR CHATLISTE. Dort
+    // liegen die Karten, die jetzt zaehlen: "Sicherung einspielen", und dass
+    // ein anderes Geraet dieses hier noch aufnehmen muss.
+    if (screen == 'secure') {
+      if (s == 'id' && _schutzNachUmzug) s = 'chats';
+      _schutzNachUmzug = false;
+      // Ein halb getipptes Passwort bleibt nicht im Feld stehen.
+      pwCtl.clear();
+      pwCtl2.clear();
+    }
     // Die Richtung mitfuehren, damit ein Tippen auf die Leiste genauso
     // aussieht wie ein Wischen dorthin. Sonst kaeme der Bildschirm beim Tippen
     // immer von rechts, auch wenn man nach links gegangen ist.
-    // BEIM VERLASSEN DER UNTERHALTUNG DAS GEDAECHTNIS LOESCHEN.
-    //
-    // Sonst gilt das erneute Oeffnen DERSELBEN Unterhaltung nicht als Wechsel,
-    // und sie geht dort auf, wo man sie verlassen hat — beim Testen war das
-    // ganz oben, bei der aeltesten Nachricht.
-    if (screen == 'chat' && s != 'chat') _scrollChat = null;
+    // "Kontakt hinzufuegen" nimmt seine Auskunft mit.
+    if (screen == 'add' && s != 'add') {
+      reqErgebnis = null;
+      st.vergissAdressFehler();
+    }
+    // Das Mikrofon laeuft nicht weiter, wenn man es nicht mehr sieht.
+    if (_aufnahmeSeit != null && s != 'chat') unawaited(_haltAufnahmeAn());
+    // Eine Unterseite fuehrt an dieselbe Stelle zurueck; wer ueber die Reiter
+    // geht, faengt beim naechsten Mal oben an.
+    if (s == 'chats' || s == 'id') _einstellungenStelle = 0;
     final von = reiter.indexOf(screen);
     final nach = reiter.indexOf(s);
     if (von >= 0 && nach >= 0 && von != nach) _richtung = nach > von ? 1 : -1;
+    // JETZT, nicht erst nach der Tipp-Pause: die Liste, die gleich erscheint,
+    // zeigt den Entwurf an.
+    if (screen == 'chat' && s != 'chat') _sichereEntwurf();
     setState(() { screen = s; sheet = false; panic = false; });
     // JEDES MAL neu fragen, nicht einmal beim Start. Bluetooth laesst sich
     // ausserhalb der App umschalten; eine gemerkte Antwort waere spaetestens
@@ -52,13 +69,32 @@ extension _Navigation on _HomeState {
     if (_teilenSichtbar) return '#teilen';
     if (panic && screen == 'set') return '#panic';
     if (sheet && screen == 'chat') return '#sheet';
+    // ANTWORT ODER BEARBEITEN ist die naechste Ebene im Chat: zurueck nimmt
+    // erst die Leiste ueber dem Feld weg, dann den Chat. Bis 2.2.0 schloss
+    // Escape den ganzen Chat, obwohl man nur die Antwort loswerden wollte.
+    if (screen == 'chat' &&
+        !st.gesperrt &&
+        (_antwortZiel != null || _bearbeitungsZiel != null)) {
+      return '#bezug';
+    }
     // MITTEN IN DER KONTROLLE DER ZWOELF WOERTER: zurueck zur Liste, nicht
     // aus der App. Die Liste selbst bleibt ohne Zurueck (siehe unten).
     if (screen == 'phrase' && _probe != null) return '#probe';
 
     // Gesperrt: die Geste darf die Sperre nicht umgehen. Sie beendet die App,
-    // und das ist richtig so — die Identitaet bleibt verschlossen.
-    if (st.gesperrt) return null;
+    // und das ist richtig so — die Identitaet bleibt verschlossen. Nur aus
+    // dem Ausweg (home/sperre.dart) fuehrt sie zum Sperrbildschirm zurueck.
+    if (st.gesperrt) return _sperrHilfe ? '#sperrhilfe' : null;
+
+    // IN DER CHATLISTE ERST DIE SUCHE, DANN DAS ARCHIV SCHLIESSEN. Bis
+    // Dezember 2026 beendete Zurueck dort die App. Am Schreibtisch steht die
+    // Liste neben dem offenen Chat; Escape im Suchfeld meint die Suche.
+    if (_sucht && (screen == 'chats' || (screen == 'chat' && _amSchreibtisch))) {
+      return '#suche';
+    }
+    if (screen == 'chats' && _zeigeArchiv) return '#archiv';
+    // Und den Filter: aus "★" heraus beendete Zurueck sonst die App.
+    if (screen == 'chats' && _filter != 'alle') return '#filter';
 
     return switch (screen) {
       // Unterbildschirme, zurueck zu ihrem Ausgangspunkt. Dieselben Ziele wie
@@ -66,7 +102,8 @@ extension _Navigation on _HomeState {
       'chat' || 'add' => 'chats',
       'test' || 'nahHilfe' || 'hilfe' => 'set',
       'secure' => 'id',
-      'restore' => 'onboard',
+      // Mit Identitaet: "Woerter neu eingeben" aus der Chatliste.
+      'restore' => st.hatIdentitaet ? 'chats' : 'onboard',
 
       // Die Reiter: zurueck heisst zum ersten Reiter, wie ueberall unter
       // Android.
@@ -85,7 +122,7 @@ extension _Navigation on _HomeState {
     if (ziel == null) return;
     switch (ziel) {
       case '#enroll':
-        setState(() { enroll = null; stickSchritt = null; });
+        _schliesseBlatt();
       case '#teilen':
         // Zurueck heisst hier "Abbrechen", wie der Knopf im Blatt.
         unawaited(_teilen.verwirfWartendes());
@@ -93,10 +130,20 @@ extension _Navigation on _HomeState {
         setState(() => panic = false);
       case '#sheet':
         setState(() => sheet = false);
+      case '#bezug':
+        _verwirfBezug();
       case '#probe':
         _probeZurListe();
-      case 'onboard':
-        setState(() { screen = 'onboard'; restoreFehler = null; });
+      case '#sperrhilfe':
+        _schliesseSperrHilfe();
+      case '#suche':
+        _sucheLeeren();
+      case '#archiv':
+        setState(() => _zeigeArchiv = false);
+      case '#filter':
+        setState(() => _filter = 'alle');
+      case 'onboard' || 'chats' when screen == 'restore':
+        _verlasseWiederherstellung();
       case 'id' when screen == 'secure':
         // Zurueck vom Absicherungs-Bildschirm ist "ohne Schutz weiter" —
         // mit derselben Rueckfrage wie die Knoepfe (SEC-H1).
@@ -126,9 +173,15 @@ extension _Navigation on _HomeState {
 
   Widget buildScreen() {
     if (!st.bereit) {
-      return st.schluesselspeicherZu
-          ? schluesselspeicherScreen()
-          : const SizedBox.shrink();
+      if (st.schonOffen) return schonOffenScreen();
+      if (!st.schluesselspeicherZu) return const SizedBox.shrink();
+      // DER AUSWEG UEBER DIE ZWOELF WOERTER (alte_daten.dart) fuehrt durch
+      // dieselben zwei Bildschirme wie sonst auch; alles andere bleibt zu.
+      return switch (screen) {
+        'restore' => wiederherstellenScreen(),
+        'creating' => arbeitetScreen(),
+        _ => schluesselspeicherScreen(),
+      };
     }
     // Die Sperre kommt VOR allem anderen. Es gibt eine Identitaet, der
     // gesicherte Bereich des Geraets ruecke sie nur noch nicht heraus.
@@ -145,7 +198,7 @@ extension _Navigation on _HomeState {
       'nahHilfe' => nahHilfeScreen(),
       'hilfe' => hilfeScreen(),
       'chats' => chatsScreen(),
-      'chat' => chatScreen(),
+      'chat' => _unterhaltungsFlaeche(),
       'set' => settingsScreen(),
       _ => onboardScreen(),
     };
@@ -153,9 +206,29 @@ extension _Navigation on _HomeState {
     // Nur auf den drei Reitern gewischt und ueberblendet. Anderswo waere
     // beides falsch: der Chat scrollt, und ein Wechsel dorthin ist kein
     // Nachbarschaftswechsel, sondern ein Sprung.
-    if (!reiter.contains(screen)) return inhalt;
+    //
+    // JEDER FAENGT OBEN AN (Schluessel). Ohne ihn stand an derselben Stelle
+    // im Baum wieder ein SingleChildScrollView, und der erbte den Bildlauf des
+    // vorigen: nach "Habe ich notiert" war die Ueberschrift "Kurz pruefen"
+    // abgeschnitten. Auf 'phrase' zaehlt der Stand mit.
+    if (!reiter.contains(screen)) {
+      final stand = screen != 'phrase'
+          ? ''
+          : _probe != null
+              ? '-probe'
+              : _probeGeschafft
+                  ? '-geschafft'
+                  : '';
+      return KeyedSubtree(key: ValueKey('bild-$screen$stand'), child: inhalt);
+    }
 
     return GestureDetector(
+      // NICHT IM VORLESEBAUM. Mit der Wischgeste bekam die ganze Seite einen
+      // Knoten, und der nahm alles auf, was keinen eigenen hatte: in der
+      // Chatliste war der erste Halt "Chats, verbunden, Nachrichten
+      // durchsuchen", so gross wie der Bildschirm und ein Textfeld (Nachttest
+      // t12, Fund 2). Zum Wechseln gibt es dort die Reiter.
+      excludeFromSemantics: true,
       // Nur waagerecht. Ohne diese Beschraenkung faengt die Geste jedes
       // Scrollen ab.
       onHorizontalDragEnd: (details) {
@@ -197,6 +270,9 @@ extension _Navigation on _HomeState {
   // ---- NAV ----
   Widget buildNav() {
     final active = screen == 'chat' ? 'chats' : screen;
+    // SONST MERKT ES NIEMAND, der gerade auf "Meine ID" steht: genau dort kommt
+    // nach dem Einladen die Anfrage an (Nachttest k1, Fund 6).
+    final neu = _neuesInChats;
     final items = [
       ['chats', t('navChats')],
       ['id', t('navId')],
@@ -209,10 +285,11 @@ extension _Navigation on _HomeState {
         child: Row(children: [
           for (final it in items)
             Expanded(
-              child: GestureDetector(
+              child: _reiterAnsage(it[1], gewaehlt: active == it[0], neu: it[0] == 'chats' ? neu : 0,
+                  knopf: GestureDetector(
                 onTap: () => go(it[0]),
-                child: Container(
-                  padding: const EdgeInsets.only(top: 11, bottom: 15),
+                child: ExcludeSemantics(child: Container(
+                  padding: const EdgeInsets.fromLTRB(4, 11, 4, 15),
                   // Der Balken und die Schriftfarbe wandern mit. Ein Sprung
                   // sagt "es ist etwas anderes", eine Bewegung sagt "du bist
                   // dorthin gegangen" — und genau das ist beim Wischen die
@@ -223,10 +300,25 @@ extension _Navigation on _HomeState {
                     duration: Bewegung.klein,
                     curve: Curves.easeOut,
                     style: mono(size: 10.5, weight: FontWeight.w500, color: active == it[0] ? p.ink : p.dim, spacing: 1.2),
-                    child: Text(it[1].toUpperCase()),
+                    // EINE ZEILE, NOTFALLS KLEINER. "EINSTELLUNGEN" brach auf
+                    // 360 dp schon bei Schrift 1,3 zu "EINSTELLUNGE / N" um.
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      // LEER, HAELT ABER DIE ZEILENHOEHE: die Zahl macht die
+                      // Zeile breiter und damit bei grosser Schrift kleiner,
+                      // und die ganze Leiste ruckte bei jeder neuen Nachricht.
+                      const Text(''),
+                      Flexible(child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Text(it[1].toUpperCase(),
+                              maxLines: 1, softWrap: false),
+                          if (it[0] == 'chats' && neu > 0) _reiterZahl(neu),
+                        ]),
+                      )),
+                    ]),
                   ),
-                ),
-              ),
+                )),
+              )),
             ),
         ]),
       ),

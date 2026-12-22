@@ -31,6 +31,8 @@ import 'package:flutter/services.dart';
 
 import 'keystore_factor.dart';
 
+export 'keystore_factor.dart' show FachschluesselUngueltig, GeraetKannNicht;
+
 /// Welche Anmeldung das Fach verlangt.
 enum GeraeteArt {
   /// Nur Fingerabdruck oder Gesicht. Die Geraete-PIN ist ausgeschlossen —
@@ -48,7 +50,8 @@ enum GeraeteArt {
 class GeraeteStand {
   final bool ok;
 
-  /// Im Klartext, was fehlt. Null, wenn alles da ist.
+  /// Was fehlt: ein Textschluessel (n_sperre.geraet.…) oder ein Satz, den
+  /// Android selbst schon uebersetzt hat. Null, wenn alles da ist.
   final String? grund;
 
   const GeraeteStand(this.ok, this.grund);
@@ -56,6 +59,7 @@ class GeraeteStand {
 
 /// Wird geworfen, wenn die Anmeldung nicht klappte.
 class AnmeldungFehlgeschlagen implements Exception {
+  /// Wie [GeraeteStand.grund]: Textschluessel oder ein Satz von Android.
   final String grund;
 
   /// Ob der Nutzer selbst abgebrochen hat. Dann ist es kein Fehler, sondern
@@ -68,20 +72,38 @@ class AnmeldungFehlgeschlagen implements Exception {
   String toString() => 'AnmeldungFehlgeschlagen: $grund';
 }
 
-/// Wird geworfen, wenn diese Anmeldeart auf diesem Geraet nicht geht.
-class GeraetKannNicht implements Exception {
-  final String grund;
-  const GeraetKannNicht(this.grund);
-  @override
-  String toString() => 'GeraetKannNicht: $grund';
-}
+/// Was auf dem Anmeldedialog von Android steht, in der Sprache der App.
+typedef AnmeldeAufschrift = ({
+  String titel,
+  String biometrie,
+  String geraetesperre,
+  String abbrechen,
+});
 
 /// Der gesicherte Bereich, ueber den eigenen Kanal.
-class GeraeteFach implements SchluesselAblage {
+class GeraeteFach implements SchluesselAblage, EintragLoeschbar {
   GeraeteFach(this.art, {required this.verzeichnis, MethodChannel? kanal})
       : _kanal = kanal ?? const MethodChannel('bitdm/schluesselfach');
 
   final GeraeteArt art;
+
+  /// Setzt die Oberflaeche beim Start und bei jedem Sprachwechsel
+  /// (home.dart, _setzeMeldetexte). Der Kern kennt die Sprache nicht.
+  static AnmeldeAufschrift? aufschrift;
+
+  Map<String, Object?> _mitAufschrift(Uint8List daten) {
+    final a = aufschrift;
+    return {
+      'art': art.kennung,
+      'wert': daten,
+      if (a != null) ...{
+        'titel': a.titel,
+        'untertitel':
+            art == GeraeteArt.geraetesperre ? a.geraetesperre : a.biometrie,
+        'abbrechen': a.abbrechen,
+      },
+    };
+  }
 
   /// Wo die verschluesselten Fachschluessel liegen. Neben der Fachdatei.
   final String verzeichnis;
@@ -104,8 +126,7 @@ class GeraeteFach implements SchluesselAblage {
     } on PlatformException catch (e) {
       return GeraeteStand(false, e.message);
     } on MissingPluginException {
-      return const GeraeteStand(
-          false, 'Diese Fassung der App kennt den Schluesselspeicher nicht.');
+      return const GeraeteStand(false, 'n_sperre.geraet.gehtNicht');
     }
   }
 
@@ -124,14 +145,18 @@ class GeraeteFach implements SchluesselAblage {
   }
 
   @override
-  Future<void> loesche(String schluessel) async {
+  Future<void> loescheNurEintrag(String schluessel) async {
     try {
       final datei = _datei(schluessel);
       if (datei.existsSync()) datei.deleteSync();
     } catch (_) {
-      // Die Datei bleibt vielleicht liegen. Ohne den Schluessel im gesicherten
-      // Bereich ist sie wertlos, und der geht gleich mit.
+      // Die Datei bleibt vielleicht liegen. Ohne ihr Fach ist sie wertlos.
     }
+  }
+
+  @override
+  Future<void> loesche(String schluessel) async {
+    await loescheNurEintrag(schluessel);
     try {
       await _kanal.invokeMethod<bool>('loesche', {'art': art.kennung});
     } catch (_) {
@@ -192,21 +217,24 @@ class GeraeteFach implements SchluesselAblage {
   Future<Uint8List> _rufe(String methode, Uint8List daten) async {
     try {
       final antwort = await _kanal.invokeMethod<Uint8List>(
-          methode, {'art': art.kennung, 'wert': daten});
+          methode, _mitAufschrift(daten));
       if (antwort == null) {
-        throw const AnmeldungFehlgeschlagen('Das Geraet lieferte nichts');
+        throw const AnmeldungFehlgeschlagen('n_sperre.geraet.fehler');
       }
       return antwort;
     } on PlatformException catch (e) {
       final text = e.message ?? e.code;
       throw switch (e.code) {
         'NICHT_VERFUEGBAR' => GeraetKannNicht(text),
+        'SCHLUESSEL_UNGUELTIG' => const FachschluesselUngueltig(),
         'ABGEBROCHEN' => AnmeldungFehlgeschlagen(text, abgebrochen: true),
-        _ => AnmeldungFehlgeschlagen(text),
+        // Was Android zur Anmeldung sagt ("Zu viele Versuche …"), hilft dem
+        // Nutzer weiter und ist schon in seiner Sprache.
+        'ANMELDUNG' => AnmeldungFehlgeschlagen(text),
+        _ => const AnmeldungFehlgeschlagen('n_sperre.geraet.fehler'),
       };
     } on MissingPluginException {
-      throw const GeraetKannNicht(
-          'Diese Fassung der App kennt den Schluesselspeicher nicht.');
+      throw const GeraetKannNicht('n_sperre.geraet.gehtNicht');
     }
   }
 }

@@ -8,9 +8,9 @@
 // Android und datei_kanal.cpp unter Windows. Die Gegenstelle ist
 // lib/core/dateien.dart.
 //
-// "waehlen" und "oeffne" gibt es hier, "gibFrei" ist leer. "speichern" fehlt
-// mit Absicht: ohne Antwort legt dateien.dart die Datei in den
-// Download-Ordner und sagt, wohin.
+// "waehlen", "oeffne" und "speicherort" gibt es hier, "gibFrei" ist leer.
+// "speichern" fehlt mit Absicht: hier wird nur nach dem Ort gefragt, kopiert
+// wird in dateien.dart.
 //
 // [fenster] ist das Fenster, ueber dem der Dialog steht; es wird nicht
 // gehalten und muss den Kanal ueberleben.

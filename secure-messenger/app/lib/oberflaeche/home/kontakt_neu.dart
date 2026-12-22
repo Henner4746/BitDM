@@ -18,25 +18,27 @@ extension _KontaktNeu on _HomeState {
           hinweis: t('scanHint'),
           keineKamera: t('scanNoCamera'),
           abbrechen: t('cancel'),
-          // BEIDE STELLEN MUESSEN NORMALISIEREN, und beide auf dieselbe Art.
+          keinZugriff: t('n_einladen.scanKeinZugriff'),
+          stattdessen: t('n_einladen.scanStattdessen'),
+          fremderCode: t('n_einladen.scanFremderCode'),
+          // EINE ROHE ID ODER EIN EINLADUNGSLINK ([findeId]), und an beiden
+          // Stellen dieselbe Funktion.
           //
-          // Hier stand `RegExp(r'[s-]')` — eine Zeichenklasse aus 's' und '-',
-          // nicht "Leerraum oder Strich". Aus jeder gescannten Adresse fiel
+          // Bis 22.12.2026 ging hier nur die rohe ID; einen QR-Code mit
+          // Einladungslink uebersah der Leser stumm. Noch frueher stand hier
+          // `RegExp(r'[s-]')` — eine Zeichenklasse aus 's' und '-', nicht
+          // "Leerraum oder Strich". Aus jeder gescannten Adresse fiel
           // damit der Buchstabe s heraus, und Adressen sind Base32 in
           // Kleinbuchstaben: s kommt in fast jeder vor. Die Pruefsumme
           // scheiterte, der Leser nahm den Code NIE an und suchte weiter. Von
           // aussen sah es aus, als koenne die App keine QR-Codes lesen.
-          //
-          // Unten in dieser Methode war derselbe Fehler schon behoben — hier
-          // oben nicht, und HIER faellt die Entscheidung. Deshalb steht jetzt
-          // an beiden Stellen dieselbe Funktion statt einer zweiten
-          // handgeschriebenen Fassung davon.
-          istGueltig: (s) => st.adresseGueltig(BitdmAddress.normalize(s)),
+          istGueltig: (s) => findeId(s, gueltig: st.adresseGueltig) != null,
         ),
       ),
     );
     if (adresse == null || !mounted) return;
-    setState(() => addCtl.text = adresseFormatiert(BitdmAddress.normalize(adresse)));
+    final id = findeId(adresse, gueltig: st.adresseGueltig);
+    if (id != null) setState(() => addCtl.text = adresseFormatiert(id));
   }
 
   /// Ob "QR-Bild öffnen" hier geht: am PC (Windows, Linux) ueber die
@@ -66,10 +68,9 @@ extension _KontaktNeu on _HomeState {
   /// darin stand. Jetzt kommt nur eine gueltige ID ins Feld, und wenn keine da
   /// ist, steht da, warum.
   Future<void> _fuegeEin() async {
-    final d = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = await _ablageText();
     if (!mounted) return;
-    final txt = d?.text?.trim() ?? '';
-    final id = txt.isEmpty ? null : findeId(txt, gueltig: st.adresseGueltig);
+    final id = findeId(text, gueltig: st.adresseGueltig);
     if (id == null) {
       _qrHinweis('qr_am_pc.keineIdInAblage');
       return;
@@ -164,8 +165,11 @@ extension _KontaktNeu on _HomeState {
     // Eine blockierte ID: erst fragen. Das Hinzufuegen hebt die Blockierung
     // auf (blockieren.dart, _darfBlockierteAnfragen).
     if (!await _darfBlockierteAnfragen(eingabe)) return;
-    final r = await st.kontaktHinzufuegen(eingabe);
+    final r = await st.kontaktHinzufuegen(eingabe, name: nameCtl.text);
     if (!mounted) return;
+    // Er gehoert zu DIESER ID. Bliebe er stehen, bekaeme der naechste Kontakt
+    // denselben Namen.
+    if (r.art != Hinzugefuegt.ungueltig) nameCtl.clear();
     // HATTE DIE GEGENSEITE SCHON ANGEFRAGT, war das ein Annehmen — und dann
     // geht der Chat auf, genau wie beim Annehmen auf der Karte ([acceptReq]).
     final id = r.id;
@@ -174,15 +178,19 @@ extension _KontaktNeu on _HomeState {
       return;
     }
     setState(() => reqErgebnis = r.art == Hinzugefuegt.ungueltig ? null : r);
+    // JETZT und nicht erst bei der Zusage: die ist es ja, die man sonst
+    // verpasst.
+    if (r.art != Hinzugefuegt.ungueltig && r.art != Hinzugefuegt.schonKontakt) {
+      await _frageHinweise('Anfrage');
+    }
   }
 
   /// Oeffnet den Chat mit einem Kontakt, der gerade erst einer wurde.
   Future<void> _zumNeuenChat(String id) async {
-    await Benachrichtigungen.instanz.frageErlaubnis();
-    if (!mounted) return;
     await st.unterhaltungOeffnen(id);
     if (!mounted) return;
     setState(() { reqErgebnis = null; screen = 'chat'; chat = id; });
+    await _frageHinweise('Annahme');
   }
 
   /// Die Karte unter "Anfrage senden": was aus der Anfrage geworden ist.
@@ -198,8 +206,7 @@ extension _KontaktNeu on _HomeState {
   /// dem Feld, der gerade die naechste ID eintippt.
   Widget _anfrageKarte(({Hinzugefuegt art, String? id}) erg) {
     final kontakt = st.kontakte.where((k) => k.id == erg.id).firstOrNull;
-    // Abgelehnt, entfernt oder blockiert: dann steht nichts mehr aus. Die
-    // Chatliste laesst ihn genauso still fallen.
+    // Zurueckgezogen, entfernt oder blockiert: dann steht nichts mehr aus.
     if (kontakt == null) return const SizedBox.shrink();
     final offen = kontakt.state != ContactState.active;
     return Container(
@@ -218,8 +225,11 @@ extension _KontaktNeu on _HomeState {
             ),
             const SizedBox(width: 8),
           ],
-          Text(shortId(adresseFormatiert(kontakt.id)),
-              style: doto(size: 13, weight: FontWeight.w600, color: p.muted, spacing: 0.8)),
+          Flexible(
+            child: Text(kontaktEinzeilig(kontakt.id),
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: doto(size: 13, weight: FontWeight.w600, color: p.muted, spacing: 0.8)),
+          ),
         ]),
         const SizedBox(height: 6),
         // Vorgelesen, wenn er wechselt: die Zusage kommt, ohne dass jemand
@@ -231,6 +241,13 @@ extension _KontaktNeu on _HomeState {
                 Hinzugefuegt.schonKontakt => 'reqKnownNote',
                 _ when !offen => 'reqAcceptedNote',
                 Hinzugefuegt.wartet => 'reqWaitsNote',
+                // Kommt die Verbindung, geht sie hinaus — dann stimmt der
+                // gewoehnliche Satz.
+                Hinzugefuegt.wartetAufNetz
+                    when st.verbindung != ConnectionState.online =>
+                  'n_kontaktweg.wartetAufNetz',
+                _ when st.serverKenntNicht(kontakt.id) =>
+                  'n_leitung.idUnbekannt',
                 _ => 'reqSentNote',
               }),
               style: mono(size: 12, color: p.muted, height: 1.4)),
@@ -260,7 +277,8 @@ extension _KontaktNeu on _HomeState {
           Expanded(child: h2(t('addTitle'), size: 20)),
         ]),
         const SizedBox(height: 16),
-        Text(t('idLabel').toUpperCase(), style: mono(size: 10.5, color: p.dim, spacing: 1.6)),
+        // Der Name steht am Feld selbst.
+        ExcludeSemantics(child: Text(t('idLabel').toUpperCase(), style: mono(size: 10.5, color: p.dim, spacing: 1.6))),
         const SizedBox(height: 6),
         // Strg+Eingabe schickt die Anfrage; Begruendung siehe 'restore'. Der
         // Rahmen zeigt den Fokus, damit man das leere Feld am Zug erkennt.
@@ -273,14 +291,30 @@ extension _KontaktNeu on _HomeState {
               border: Border.all(
                   color: _imFenster && _addFokus.hasFocus ? p.accent : p.line)),
           padding: const EdgeInsets.all(11),
-          child: TextField(
+          child: Semantics(
+            // "BitDM-ID" STATT DER BEISPIEL-ID: die wurde Zeichen fuer Zeichen
+            // vorgelesen und klang, als stuende schon etwas im Feld.
+            container: true,
+            label: t('idLabel'),
+            child: TextField(
+            key: const ValueKey('neue-id'),
             controller: addCtl,
             focusNode: _addFokus,
             maxLines: 3,
+            // AM RECHNER SCHICKT DIE EINGABETASTE DIE ANFRAGE, wie es unter F1
+            // steht. Bis 22.12.2026 machte sie eine leere Zeile, und eine ID
+            // hat keine Zeilen. "text", damit der Browser keine einfuegt.
+            keyboardType: _amRechner ? TextInputType.text : null,
+            textInputAction: _amRechner ? eingabeAktion(TextInputAction.done) : null,
+            onEditingComplete: _amRechner ? () {} : null,
+            onSubmitted: _amRechner ? (_) => unawaited(sendReq()) : null,
             style: doto(size: 15, weight: FontWeight.w600, color: p.ink, spacing: 1.4, height: 1.7),
             cursorColor: p.accent,
-            decoration: InputDecoration.collapsed(hintText: beispielAdresse, hintStyle: doto(size: 15, weight: FontWeight.w600, color: p.dim, spacing: 1.4, height: 1.7)),
-          ),
+            decoration: InputDecoration.collapsed(
+                hintText: null,
+                // So viele Zeilen wie das Feld, sonst waechst es mit.
+                hint: ExcludeSemantics(child: Text(beispielAdresse, maxLines: 3, overflow: TextOverflow.ellipsis, style: doto(size: 15, weight: FontWeight.w600, color: p.dim, spacing: 1.4, height: 1.7)))),
+          )),
         ),
         ),
         const SizedBox(height: 8),
@@ -289,9 +323,8 @@ extension _KontaktNeu on _HomeState {
           // KEIN QR-SCANNER AUSSERHALB VON ANDROID. pubspec.lock bringt nur
           // camera_android_camerax, camera_avfoundation und camera_web mit —
           // auf Windows und Linux wirft `availableCameras()` eine
-          // MissingPluginException, und `_starte()` in qr_scan_screen.dart
-          // faengt nur CameraException. Der Druck landete also auf einer Seite
-          // mit Fehlerbild statt auf einem Scanner. Im Web gibt es camera_web,
+          // MissingPluginException. Der Druck landete also auf einer Seite mit
+          // Fehlermeldung statt auf einem Scanner. Im Web gibt es camera_web,
           // dort ist aber `startImageStream` nicht umgesetzt — dasselbe Ende.
           //
           // Dieselbe Begruendung wie bei den Anmeldefaktoren (`_faktorGehtHier`):
@@ -310,13 +343,27 @@ extension _KontaktNeu on _HomeState {
         // Kam die ID aus einem Einladungslink: sagen, dass noch nichts
         // passiert ist (home/einladungslink.dart).
         if (_einladungsId != null) _einladungsHinweis(),
+        namensFeld(),
         const SizedBox(height: 16),
         _knopfBreite(outlineBtn(t('sendReq'), sendReq, padding: const EdgeInsets.all(13))),
         if (reqErgebnis case final erg?) _anfrageKarte(erg),
-        if (st.letzterFehler == 'adresseUngueltig') ...[
+        if (st.adressFehler) ...[
           const SizedBox(height: 12),
-          Text(t('badAddress'), style: mono(size: 11.5, color: p.accLight, height: 1.5)),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+                t(st.letzterFehler == 'eigeneId'
+                    ? 'n_einstieg.eigeneId'
+                    : 'badAddress'),
+                key: const ValueKey('adress-fehler'),
+                style: mono(size: 11.5, color: p.accLight, height: 1.5)),
+          ),
         ],
+        // WER KEINE ID HAT, WEIL DER ANDERE BITDM NOCH NICHT HAT, stand hier
+        // vor einem Feld, das er nicht fuellen kann.
+        const SizedBox(height: 4),
+        _textVerweis(t('n_einladen.nochNicht'), freundEinladen,
+            key: const ValueKey('add-einladen')),
         // Wie auf 'secure': im Fenster schob der Spacer die 11-pt-Fussnote an
         // den unteren Fensterrand, mit mehreren hundert Pixeln Leere darueber.
         // Und weil Spacer und Scrollview nicht zusammengehen, war der

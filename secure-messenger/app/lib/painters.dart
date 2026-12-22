@@ -1,13 +1,6 @@
 import 'package:flutter/material.dart';
 
-int bitHash(String s) {
-  int h = 2166136261;
-  for (int i = 0; i < s.length; i++) {
-    h ^= s.codeUnitAt(i);
-    h = (h * 16777619) & 0xFFFFFFFF;
-  }
-  return h;
-}
+import 'core/bit_hash.dart';
 
 // 3x3 deterministic identicon
 class Identicon extends StatelessWidget {

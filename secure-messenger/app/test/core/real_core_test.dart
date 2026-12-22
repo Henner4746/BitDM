@@ -330,7 +330,8 @@ void main() {
       expect(await geprueft(), isFalse, reason: 'zuruecknehmen muss gehen');
     }, timeout: const Timeout(Duration(minutes: 3)));
 
-    test('eine abgelehnte Anfrage verschwindet auf beiden Seiten', () async {
+    test('eine abgelehnte Anfrage: beim Ablehnenden weg, beim Anfragenden '
+        'bleibt sie ausstehend', () async {
       await beideBereit();
       await alice.core.addContact(bob.core.myId);
       await Nutzer.warteBis(() => bob.kontaktEreignisse.isNotEmpty);
@@ -341,7 +342,14 @@ void main() {
           await Nutzer.warteBis(() => alice.kontaktEreignisse
               .any((e) => e.type == ContactEventType.requestDeclined)),
           isTrue);
-      expect(await alice.core.getContacts(), isEmpty);
+      expect((await alice.core.getContacts()).single.state,
+          ContactState.outgoingPending,
+          reason: 'bis 2.2.0 verschwand sie ohne ein Wort');
+      // Und Bob hat Ruhe, auch wenn Alice sich neu verbindet.
+      await alice.neustart();
+      await alice.core.connect();
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect(await bob.core.getContacts(), isEmpty);
     }, timeout: const Timeout(Duration(minutes: 3)));
 
     bool hat(Nutzer n, ContactEventType art) =>
@@ -491,7 +499,6 @@ void main() {
           isTrue,
           reason: 'die Absage wurde nie nachgeschickt — Alice fragte bei '
               'jedem Verbinden weiter, und Bob bekam jedes Mal eine neue Karte');
-      expect(await alice.core.getContacts(), isEmpty);
     }, timeout: const Timeout(Duration(minutes: 3)));
   });
 

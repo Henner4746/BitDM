@@ -18,8 +18,9 @@ const Map<String, Map<String, String>> texteEinladungslinkApp = {
     'einladungslink_app.wartetSperre':
         'An invite link is waiting. After you unlock, “Add contact” opens with the ID filled in.',
     // Startbildschirm, solange es noch keine Identitaet gibt (identitaet.dart).
+    // Aus einem Link ODER aus der Zwischenablage ("Ich habe eine Einladung").
     'einladungslink_app.wartetEinrichtung':
-        'You opened an invite link. Set up BitDM first, then “Add contact” opens with the ID filled in.',
+        'Your invitation is here. Once BitDM is set up, “Add contact” opens with the ID filled in.',
   },
   'de': <String, String>{
     'einladungslink_app.vorausgefuellt':
@@ -29,6 +30,6 @@ const Map<String, Map<String, String>> texteEinladungslinkApp = {
     'einladungslink_app.wartetSperre':
         'Ein Einladungslink wartet. Nach dem Entsperren öffnet sich „Kontakt hinzufügen“ mit der ID.',
     'einladungslink_app.wartetEinrichtung':
-        'Du hast einen Einladungslink geöffnet. Richte zuerst BitDM ein, danach öffnet sich „Kontakt hinzufügen“ mit der ID.',
+        'Deine Einladung ist da. Sobald BitDM eingerichtet ist, öffnet sich „Kontakt hinzufügen“ mit der ID.',
   },
 };

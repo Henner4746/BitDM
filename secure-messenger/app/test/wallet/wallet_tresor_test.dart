@@ -6,6 +6,7 @@
 // App nie mehr Klartext schreibt, dass eine alte Ablage beim Laden umgestellt
 // wird und dass eine gesperrte App die Wallet nicht oeffnet.
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:bitdm/app_state.dart';
@@ -18,7 +19,28 @@ import 'package:bitdm/core/wallet/wallet_tresor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  // Das Loeschen stellt auch den Bildschirmfoto-Schutz zurueck.
+  TestWidgetsFlutterBinding.ensureInitialized();
   final k = List<int>.generate(32, (i) => i);
+
+  /// Keines der Woerter steht im Umschlag, weder lesbar noch als Base64.
+  ///
+  /// Ohne den festen Kopf: "bitdm-wallet-tresor" enthaelt selbst "all" und
+  /// "wall", und beide stehen in der Wortliste. Rund jeder dreissigste Lauf war
+  /// deshalb rot. Im Base64 zaehlen Woerter ab fuenf Buchstaben, kuerzere
+  /// kommen dort auch zufaellig vor.
+  void ohneWoerter(String roh, List<String> woerter) {
+    final werte = (jsonDecode(roh) as Map<String, dynamic>)
+      ..removeWhere((name, _) => name == 'art' || name == 'v');
+    expect(werte.keys.toSet(), {'n', 'c', 'm'});
+    for (final wert in werte.values.cast<String>()) {
+      final inhalt = latin1.decode(base64.decode(wert));
+      for (final w in woerter) {
+        expect(inhalt, isNot(contains(w)));
+        if (w.length >= 5) expect(wert, isNot(contains(w)));
+      }
+    }
+  }
 
   group('WalletTresor', () {
     test('Rundlauf; der Umschlag verraet die Woerter nicht', () async {
@@ -28,9 +50,7 @@ void main() {
           .alsJson();
       final roh = await WalletTresor.verschliesse(klar, k);
       expect(WalletTresor.istVerschlossen(roh), isTrue);
-      for (final w in woerter) {
-        expect(roh, isNot(contains(w)));
-      }
+      ohneWoerter(roh, woerter);
       expect(await WalletTresor.oeffne(roh, k), klar);
     });
 
@@ -86,9 +106,7 @@ void main() {
       final woerter = await st.legeWalletAn(BitcoinNetz.signet);
       final roh = (await ablage.lies())!;
       expect(WalletTresor.istVerschlossen(roh), isTrue);
-      for (final w in woerter) {
-        expect(roh, isNot(contains(w)));
-      }
+      ohneWoerter(roh, woerter);
     });
 
     test('nach einem Neustart oeffnet die entsperrte App die Wallet wieder', () async {
@@ -119,6 +137,50 @@ void main() {
       final roh = (await ablage.lies())!;
       expect(WalletTresor.istVerschlossen(roh), isTrue);
       expect(roh, isNot(contains(woerter.first)));
+    });
+
+    // Nachttest r1 vom 22.12.2026: ein altes Handy von fern abgemeldet, und
+    // seine Wallet war weg. Niemand hatte das gesagt.
+    test('ABGEMELDET bleibt die Wallet verschlossen liegen', () async {
+      final woerter = await st.legeWalletAn(BitcoinNetz.signet);
+      final roh = await ablage.lies();
+      await st.nachAbmeldung();
+      expect(st.wallet, isNull);
+      expect(st.hatIdentitaet, isFalse);
+      expect(await ablage.lies(), roh);
+      expect(await st.alteWalletDa(), isTrue);
+
+      final neu = AppState(kern)..walletAblage = ablage;
+      addTearDown(neu.dispose);
+      await neu.ladeWallet();
+      expect(neu.walletWoerter, woerter, reason: 'mit derselben Identitaet geht sie wieder auf');
+    });
+
+    test('ABGEMELDET geht eine unverschlossene Ablage weg', () async {
+      await ablage.schreibe(WalletDaten(
+              woerter: Wallet.neueWoerter(),
+              netz: BitcoinNetz.signet,
+              esplora: BitcoinNetz.signet.esploraVorgabe)
+          .alsJson());
+      await st.nachAbmeldung();
+      expect(await ablage.lies(), isNull);
+    });
+
+    test('"Alles loeschen" nimmt die Wallet weiter mit', () async {
+      await st.legeWalletAn(BitcoinNetz.signet);
+      await st.allesLoeschen();
+      expect(await ablage.lies(), isNull);
+      expect(await st.alteWalletDa(), isFalse);
+    });
+
+    test('wer die alten Daten verwirft, verwirft auch die alte Wallet', () async {
+      await st.legeWalletAn(BitcoinNetz.signet);
+      await st.nachAbmeldung();
+      final neu = AppState(FakeMessengerCore())..walletAblage = ablage;
+      addTearDown(neu.dispose);
+      await neu.identitaetAnlegen(alteDatenVerwerfen: true);
+      expect(await ablage.lies(), isNull);
+      expect(neu.walletUnlesbar, isFalse);
     });
   });
 }

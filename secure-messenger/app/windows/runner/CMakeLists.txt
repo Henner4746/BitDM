@@ -8,6 +8,9 @@ project(runner LANGUAGES CXX)
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
   "datei_kanal.cpp"
+  "einladung_kanal.cpp"
+  "einzelstart.cpp"
+  "fenster_platz.cpp"
   "flutter_window.cpp"
   "geheime_ablage.cpp"
   "main.cpp"

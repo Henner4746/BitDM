@@ -21,6 +21,7 @@
 //     heraus, das neue empfaengt — und das ist laut, das alte merkt es.
 
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bitdm/core/messenger_core.dart';
@@ -126,6 +127,18 @@ void main() {
       await tablet.core.connect();
     }
 
+    /// Nach dem Zuruecksetzen Mitglied und verbunden. Der Relay wirft dabei
+    /// manchmal gerade die Verbindungen der alten Geraete hinaus und die neue
+    /// gleich mit; in der App verbindet AppState dann von selbst neu, hier tut
+    /// es der Test.
+    bool wiederDa(Nutzer n) {
+      if (n.core.connectionState == ConnectionState.error) {
+        unawaited(n.core.connect());
+      }
+      return n.core.geraeteStand == ListenStand.mitglied &&
+          n.core.connectionState == ConnectionState.online;
+    }
+
     Future<String> annaSchreibt(String text) async {
       final m = await anna.core.sendMessage(bob, text);
       return m.id;
@@ -187,6 +200,8 @@ void main() {
       expect(await Nutzer.warteBis(() => tablet.eingang.any((m) => m.id == vorher)),
           isTrue);
 
+      // Als liefe dort der Browser: der sieht nicht selbst nach der Datei.
+      tablet.core.indexedDbFuerTests = () async => File(tablet.pfad).existsSync();
       // Das Tablet geht verloren. Bob meldet es am Telefon ab.
       await handy.core.meldeGeraetAb(tabletKennung);
 
@@ -202,6 +217,8 @@ void main() {
       expect(File(tablet.pfad).existsSync(), isTrue,
           reason: 'die Datenbank bleibt — verschluesselt, nur mit den Woertern '
               'wieder zu oeffnen');
+      expect(tablet.core.alteDatenDa, isTrue,
+          reason: 'und die Startseite weiss davon, ohne neu zu laden');
       expect(await geraeteAmRelay(bob), [handy.core.geraetId]);
 
       // Annas naechste Nachricht: nur noch ans Telefon, und beim Relay liegt
@@ -290,9 +307,7 @@ void main() {
 
       await ersatz.core.setzeZurueck();
       expect(
-          await Nutzer.warteBis(() =>
-              ersatz.core.geraeteStand == ListenStand.mitglied &&
-              ersatz.core.connectionState == ConnectionState.online),
+          await Nutzer.warteBis(() => wiederDa(ersatz)),
           isTrue);
 
       // LAUT: beide alten Geraete merken es sofort.
@@ -366,9 +381,7 @@ void main() {
       await ersatz.core.connect();
       await ersatz.core.setzeZurueck();
       expect(
-          await Nutzer.warteBis(() =>
-              ersatz.core.geraeteStand == ListenStand.mitglied &&
-              ersatz.core.connectionState == ConnectionState.online),
+          await Nutzer.warteBis(() => wiederDa(ersatz)),
           isTrue);
       expect(
           await Nutzer.warteBis(
