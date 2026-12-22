@@ -116,6 +116,34 @@ Future<Uint8List?> browserDateiLesen({String annehmen = '.bitdm'}) async {
 /// Aktualisieren, der Server liefert die neue Fassung aus.
 void browserNeuLaden() => web.window.location.reload();
 
+/// Wo der arbeitende Tab vermerkt, dass es seine Identitaet nur in seinem
+/// Arbeitsspeicher gibt (kein App-Passwort). Ein zweiter Tab warnt daran,
+/// bevor er uebernimmt. Nur diese eine Tatsache, kein Name und keine Kennung.
+const String _nurHierSchluessel = 'bitdm-tab-nur-hier';
+
+/// Vermerkt, ob es die Identitaet nur in diesem Tab gibt.
+void browserNurHier(bool nurHier) {
+  try {
+    final speicher = web.window.localStorage;
+    if (nurHier) {
+      speicher.setItem(_nurHierSchluessel, '1');
+    } else {
+      speicher.removeItem(_nurHierSchluessel);
+    }
+  } catch (_) {
+    // Kein localStorage: dann warnt der andere Tab eben nicht.
+  }
+}
+
+/// Was [browserNurHier] zuletzt vermerkt hat, auch in einem anderen Tab.
+bool browserNurHierGemerkt() {
+  try {
+    return web.window.localStorage.getItem(_nurHierSchluessel) != null;
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Wo gemerkt wird, dass der "Zum Home-Bildschirm"-Hinweis geschlossen wurde.
 /// Nur diese eine Tatsache, kein Name und keine Kennung.
 const String _homeHinweisSchluessel = 'bitdm-home-hinweis';

@@ -3955,6 +3955,28 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Ob es die Identitaet NUR im Arbeitsspeicher dieses Tabs gibt: im Browser,
+  /// solange kein App-Passwort eingerichtet ist (main.dart, `basis:`). Neu
+  /// laden, Schliessen oder ein anderer Tab, der uebernimmt, kosten sie dann.
+  ///
+  /// Nur im Browser fragen — auf dem Geraet liegt sie im Schluesselspeicher.
+  bool get identitaetNurImSpeicher => hatIdentitaet && faktoren.isEmpty;
+
+  /// NUR IM BROWSER: macht alles zu, bevor dieser Tab an einen anderen abgibt
+  /// (core/browser/tab_waechter.dart). Danach ist dieser Zustand nicht mehr zu
+  /// gebrauchen, die Seite laedt sich neu.
+  ///
+  /// Nicht [sperreWieder]: das tut ohne App-Passwort gar nichts. Und nicht
+  /// [dispose]: das wartet nicht, bis Verbindung und Datenbank wirklich zu
+  /// sind — genau darauf kommt es hier an.
+  Future<void> gibAb() async {
+    _entsorgt = true;
+    _haltTakteAn();
+    tresor?.sperre();
+    wallet = null;
+    await core.lock();
+  }
+
   /// Ob [dispose] schon lief. Ein Kernereignis, das danach noch ankommt
   /// (ein Nachladen, das vor dem Abbau begann), soll ins Leere laufen und
   /// nicht mit "used after being disposed" werfen.
@@ -3969,6 +3991,13 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _entsorgt = true;
+    _haltTakteAn();
+    unawaited(core.dispose());
+    super.dispose();
+  }
+
+  /// Alle Wecker aus und keine Ereignisse vom Kern mehr.
+  void _haltTakteAn() {
     _wiederverbindung?.cancel();
     _wiederverbindung = null;
     _hintergrundSperre?.cancel();
@@ -3979,8 +4008,6 @@ class AppState extends ChangeNotifier {
       unawaited(a.cancel());
     }
     _abos.clear();
-    unawaited(core.dispose());
-    super.dispose();
   }
 }
 

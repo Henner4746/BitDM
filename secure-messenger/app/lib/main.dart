@@ -14,14 +14,17 @@ import 'core/lock/key_vault.dart';
 import 'core/lock/vault_store.dart';
 import 'core/secret_store.dart';
 import 'core/browser/browser_zugang.dart';
+import 'core/browser/tab_draht.dart';
 import 'core/benachrichtigungen.dart';
 import 'core/einladung_eingang.dart';
 import 'core/empfang.dart';
 import 'core/push.dart';
+import 'core/store/sqlite_zugang.dart' show datenbankFestschreiben;
 import 'themen.dart';
 import 'oberflaeche/app_thema.dart';
 import 'oberflaeche/home.dart';
 import 'oberflaeche/lesbar.dart';
+import 'oberflaeche/tab_hinweis.dart';
 
 export 'oberflaeche/app_thema.dart' show anzeigeThema, bitThema;
 export 'oberflaeche/einbrennschutz.dart';
@@ -81,6 +84,12 @@ Future<void> main(List<String> args) async {
   // App offen ist, und fuellt dann "Kontakt hinzufuegen" vor — mehr nicht.
   final einladungen = Einladungseingang()
     ..nimmId(kIsWeb ? idAusWebAdresse(Uri.base) : idAusStartargumenten(args));
+
+  // IM BROWSER ARBEITET NUR EIN TAB (core/browser/tab_waechter.dart). Ist
+  // schon einer da, haelt main() HIER an und zeigt nur den Hinweis: weder die
+  // Datenbank noch eine Verbindung sind bis dahin aufgemacht.
+  final tabs = kIsWeb ? browserTabWaechter() : null;
+  if (tabs != null) await warteAufTab(tabs, einladungen);
 
   // Ein Verzeichnis, das dem Betriebssystem gehoert und nicht in Sicherungen
   // oder in den Dateimanager wandert.
@@ -204,6 +213,17 @@ Future<void> main(List<String> args) async {
   );
   if (zustand.empfangsTakt.angestossen) {
     unawaited(zustand.push!.starte());
+  }
+
+  if (tabs != null) {
+    tabs.beiAbgabe = () async {
+      await zustand.gibAb();
+      await datenbankFestschreiben();
+    };
+    // Ein anderer Tab warnt daran, bevor er uebernimmt.
+    void vermerke() => browserNurHier(zustand.identitaetNurImSpeicher);
+    vermerke();
+    zustand.addListener(vermerke);
   }
 
   runApp(BitApp(state: zustand, einladungen: einladungen));

@@ -1,0 +1,330 @@
+// tab_waechter_test.dart — im Browser arbeitet BitDM nur in EINEM Tab
+// (Nachttest vom 22.12.2026: zwei Tabs verloren Nachrichten).
+//
+// WAS FESTGENAGELT WIRD
+//
+//   * Der zweite Tab bekommt den Platz nicht und wartet.
+//   * "Hier benutzen": der erste raeumt ZUERST ganz auf, gibt dann ab und laedt
+//     sich genau einmal neu. Nie arbeiten zwei gleichzeitig.
+//   * Ein eingefrorener Tab haelt den Platz nicht fest, ein langsamer bekommt
+//     die Zeit, die er braucht.
+//   * Schliesst der arbeitende Tab, springt nur ein sichtbarer ein.
+//   * Ein Einladungslink kommt im arbeitenden Tab an.
+//   * Der Rueckfall ohne Web Locks haelt dieselben Regeln.
+
+import 'dart:async';
+
+import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/browser/tab_waechter.dart';
+import 'package:bitdm/core/einladung_eingang.dart';
+import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/messenger_core.dart';
+import 'package:bitdm/oberflaeche/tab_hinweis.dart';
+import 'package:flutter/material.dart' hide ConnectionState;
+import 'package:flutter_test/flutter_test.dart';
+
+/// Was sich alle Tabs eines Browsers teilen.
+class _Browser {
+  _Platz? besitzer;
+  final tabs = <_Funk>[];
+}
+
+class _Platz implements TabPlatz {
+  _Platz(this.browser);
+  final _Browser browser;
+
+  @override
+  void Function()? beiVerlust;
+
+  @override
+  Future<bool> nimm({bool mitGewalt = false}) async {
+    final da = browser.besitzer;
+    if (da == this) return true;
+    if (da != null && !mitGewalt) return false;
+    browser.besitzer = this;
+    da?.beiVerlust?.call();
+    return true;
+  }
+
+  @override
+  void gibFrei() {
+    if (browser.besitzer == this) browser.besitzer = null;
+  }
+}
+
+class _Funk implements TabFunk {
+  _Funk(this.browser) {
+    browser.tabs.add(this);
+  }
+  final _Browser browser;
+  void Function(Map<String, String>)? _hoert;
+
+  /// Eingefroren: es kommt nichts mehr an.
+  bool eingefroren = false;
+
+  @override
+  void sende(Map<String, String> nachricht) {
+    for (final t in browser.tabs) {
+      if (!identical(t, this) && !t.eingefroren) {
+        scheduleMicrotask(() => t._hoert?.call(nachricht));
+      }
+    }
+  }
+
+  @override
+  void horche(void Function(Map<String, String>) beiNachricht) =>
+      _hoert = beiNachricht;
+}
+
+class _Tab {
+  _Tab(_Browser browser) {
+    platz = _Platz(browser);
+    funk = _Funk(browser);
+    waechter = TabWaechter(
+      platz: platz,
+      funk: funk,
+      neuLaden: () => neuGeladen++,
+      sichtbar: () => sichtbar,
+      liesNurDort: () => nurDort,
+    );
+  }
+  late final _Platz platz;
+  late final _Funk funk;
+  late final TabWaechter waechter;
+  var neuGeladen = 0;
+  var sichtbar = true;
+  var nurDort = false;
+}
+
+const _id = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+void main() {
+  late _Browser browser;
+  late _Tab eins, zwei;
+  setUp(() {
+    browser = _Browser();
+    eins = _Tab(browser);
+    zwei = _Tab(browser);
+  });
+  void schluss() {
+    eins.waechter.dispose();
+    zwei.waechter.dispose();
+  }
+
+  group('Nur ein Tab arbeitet', () {
+    testWidgets('der zweite bekommt den Platz nicht und wartet', (tester) async {
+      expect(await eins.waechter.starte(), isTrue);
+      expect(await zwei.waechter.starte(), isFalse);
+      await tester.pump(const Duration(seconds: 30));
+      expect(eins.waechter.arbeitet, isTrue);
+      expect(zwei.waechter.arbeitet, isFalse);
+      schluss();
+    });
+
+    testWidgets('"Hier benutzen": erst ganz aufgeraeumt, dann abgegeben, einmal neu geladen',
+        (tester) async {
+      await eins.waechter.starte();
+      await zwei.waechter.starte();
+      var offen = true;
+      eins.waechter.beiAbgabe = () async {
+        // Laenger als die Frist fuer einen stummen Tab: er hat geantwortet.
+        await Future<void>.delayed(const Duration(seconds: 6));
+        offen = false;
+      };
+      unawaited(zwei.waechter.hierBenutzen());
+      await tester.pump(const Duration(seconds: 5));
+      expect(offen, isTrue);
+      expect(zwei.waechter.arbeitet, isFalse,
+          reason: 'die Datenbank des ersten ist noch offen');
+      expect(zwei.waechter.uebernimmt, isTrue);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(offen, isFalse);
+      expect(zwei.waechter.arbeitet, isTrue);
+      expect(zwei.waechter.uebernimmt, isFalse);
+      expect(eins.waechter.arbeitet, isFalse);
+      expect(eins.neuGeladen, 1);
+      expect(zwei.neuGeladen, 0);
+      schluss();
+    });
+
+    testWidgets('scheitert das Aufraeumen, wird trotzdem abgegeben', (tester) async {
+      await eins.waechter.starte();
+      await zwei.waechter.starte();
+      eins.waechter.beiAbgabe = () async => throw StateError('kaputt');
+      unawaited(zwei.waechter.hierBenutzen());
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(zwei.waechter.arbeitet, isTrue);
+      expect(eins.neuGeladen, 1);
+      schluss();
+    });
+
+    testWidgets('ein eingefrorener Tab haelt den Platz nicht fest', (tester) async {
+      await eins.waechter.starte();
+      await zwei.waechter.starte();
+      eins.funk.eingefroren = true;
+      var aufgeraeumt = false, verdraengt = false;
+      eins.waechter.beiAbgabe = () async => aufgeraeumt = true;
+      eins.waechter.beiVerdraengt = () => verdraengt = true;
+      unawaited(zwei.waechter.hierBenutzen());
+      await tester.pump(const Duration(seconds: 1));
+      expect(zwei.waechter.arbeitet, isFalse);
+      for (var i = 0; i < 25; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(zwei.waechter.arbeitet, isTrue);
+      expect(eins.waechter.arbeitet, isFalse);
+      expect(eins.neuGeladen, 1);
+      expect(verdraengt, isTrue);
+      expect(aufgeraeumt, isFalse,
+          reason: 'die Datenbank gehoert schon dem anderen, nichts mehr schreiben');
+      schluss();
+    });
+
+    testWidgets('schliesst der arbeitende, springt nur ein sichtbarer ein',
+        (tester) async {
+      await eins.waechter.starte();
+      await zwei.waechter.starte();
+      zwei.sichtbar = false;
+      eins.platz.gibFrei();
+      await tester.pump(const Duration(seconds: 10));
+      expect(zwei.waechter.arbeitet, isFalse);
+      zwei.sichtbar = true;
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+      expect(zwei.waechter.arbeitet, isTrue);
+      await expectLater(zwei.waechter.dran, completes);
+      schluss();
+    });
+  });
+
+  group('Einladungslink im zweiten Tab', () {
+    testWidgets('kommt im arbeitenden Tab an und bleibt im wartenden liegen',
+        (tester) async {
+      final dort = Einladungseingang();
+      final hier = Einladungseingang()..nimmId(_id);
+      await warteAufTab(eins.waechter, dort, zeige: (_) => fail('arbeitet ja'));
+      Widget? gezeigt;
+      var dran = false;
+      unawaited(warteAufTab(zwei.waechter, hier, zeige: (w) => gezeigt = w)
+          .then((_) => dran = true));
+      await tester.pump();
+      await tester.pump();
+      expect(gezeigt, isA<TabHinweisApp>());
+      expect(dort.wartend, _id);
+      expect(zwei.waechter.einladungAngekommen, isTrue);
+      expect(hier.wartend, _id, reason: 'fuer "Hier benutzen"');
+      expect(dran, isFalse);
+
+      // Ein weiterer Link im wartenden Tab geht genauso hinueber.
+      hier.nimmId('zyxwvutsrqponmlkjihgfedcba9876543210');
+      await tester.pump();
+      expect(dort.wartend, 'zyxwvutsrqponmlkjihgfedcba9876543210');
+
+      unawaited(zwei.waechter.hierBenutzen());
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(dran, isTrue);
+      expect(hier.wartend, 'zyxwvutsrqponmlkjihgfedcba9876543210');
+      schluss();
+    });
+  });
+
+  group('Rueckfall ohne Web Locks', () {
+    late Map<String, String> speicher;
+    late int uhr;
+    HerzschlagPlatz platz(String ich) => HerzschlagPlatz(
+          ich: ich,
+          lies: () => speicher['p'],
+          schreibe: (w) => speicher['p'] = w,
+          loesche: () => speicher.remove('p'),
+          jetzt: () => uhr,
+        );
+    Future<bool> nimm(WidgetTester tester, HerzschlagPlatz p,
+        {bool mitGewalt = false}) async {
+      bool? da;
+      unawaited(p.nimm(mitGewalt: mitGewalt).then((w) => da = w));
+      await tester.pump(const Duration(milliseconds: 300));
+      return da!;
+    }
+
+    setUp(() {
+      speicher = {};
+      uhr = 1000000;
+    });
+
+    testWidgets('besetzt, solange das Herz schlaegt, auch verdeckt eine Minute lang',
+        (tester) async {
+      final a = platz('a'), b = platz('b');
+      expect(await nimm(tester, a), isTrue);
+      expect(await nimm(tester, b), isFalse);
+      uhr += 60000;
+      expect(await nimm(tester, b), isFalse);
+      a.gibFrei();
+      expect(speicher, isEmpty);
+      expect(await nimm(tester, b), isTrue);
+      b.gibFrei();
+    });
+
+    testWidgets('nach einem Absturz wird der Platz wieder frei', (tester) async {
+      speicher['p'] = 'tot $uhr';
+      final b = platz('b');
+      expect(await nimm(tester, b), isFalse);
+      uhr += 76000;
+      expect(await nimm(tester, b), isTrue);
+      b.gibFrei();
+    });
+
+    testWidgets('zwei Tabs im selben Augenblick: nur einer gewinnt', (tester) async {
+      final a = platz('a'), b = platz('b');
+      final beide = <bool>[];
+      unawaited(a.nimm().then(beide.add));
+      // b hat "frei" gesehen, bevor a sich eintrug.
+      speicher.clear();
+      unawaited(b.nimm().then(beide.add));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(beide.where((x) => x), hasLength(1));
+      a.gibFrei();
+      b.gibFrei();
+    });
+
+    testWidgets('mit Gewalt genommen: der andere erfaehrt es', (tester) async {
+      final a = platz('a'), b = platz('b');
+      var verloren = 0;
+      a.beiVerlust = () => verloren++;
+      await nimm(tester, a);
+      expect(await nimm(tester, b, mitGewalt: true), isTrue);
+      await tester.pump(const Duration(seconds: 2));
+      expect(verloren, 1);
+      a.gibFrei();
+      expect(speicher['p'], startsWith('b '), reason: 'a raeumt b nicht weg');
+      b.gibFrei();
+    });
+
+    testWidgets('ein unleserlicher Eintrag sperrt niemanden aus', (tester) async {
+      speicher['p'] = 'kaputt';
+      final a = platz('a');
+      expect(await nimm(tester, a), isTrue);
+      a.gibFrei();
+    });
+  });
+
+  group('AppState vor der Abgabe', () {
+    testWidgets('macht den Kern auch OHNE App-Passwort zu und verbindet nicht neu',
+        (tester) async {
+      final kern = FakeMessengerCore()..simulateExistingIdentity = true;
+      final st = AppState(kern)..verbindungImHintergrund = true;
+      unawaited(st.boot());
+      await tester.pump(const Duration(seconds: 3));
+      expect(kern.connectionState, ConnectionState.online);
+      expect(st.identitaetNurImSpeicher, isTrue);
+
+      await st.gibAb();
+      await tester.pump(const Duration(minutes: 2));
+      expect(kern.connectionState, ConnectionState.disconnected);
+      expect(kern.isInitialized, isFalse);
+    });
+  });
+}
