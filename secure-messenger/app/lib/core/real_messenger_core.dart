@@ -59,6 +59,7 @@ import 'store/signal_store_repository.dart';
 import 'store/sqlite_zugang.dart';
 import 'verbindungstest.dart';
 import 'net/geraeteliste.dart';
+import 'pruefziffern.dart';
 
 export 'net/geraeteliste.dart' show ListenStand, GeraetAnzeige;
 
@@ -6483,15 +6484,7 @@ class RealMessengerCore implements MessengerCore {
       h = Uint8List.fromList(sha.hashSync([...h, ...schluessel]).bytes);
     }
 
-    final sb = StringBuffer();
-    for (var i = 0; i < 30; i += 5) {
-      var n = 0;
-      for (var j = 0; j < 5; j++) {
-        n = (n << 8) | h[i + j];
-      }
-      sb.write((n % 100000).toString().padLeft(5, '0'));
-    }
-    return sb.toString();
+    return pruefziffern(h);
   }
 
   /// Merkt sich, dass der Nutzer die Pruefnummer verglichen hat (oder nimmt
