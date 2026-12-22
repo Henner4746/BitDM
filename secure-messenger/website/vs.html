@@ -155,6 +155,18 @@ strong{color:var(--lit-hi); font-weight:600}
 .tbl .col-bdm{color:var(--lit-hi); background:#191b2c}
 .tbl thead .col-bdm{color:var(--lit)}
 .tbl tbody tr:last-child th,.tbl tbody tr:last-child td{border-bottom:0}
+.tbl a{color:inherit}
+/* Die erste Spalte steht, der Rest schiebt sich darunter durch: sonst sah man
+   am Handy "Ja / Nein / Ja" und wusste nicht mehr, wozu. */
+.tbl tbody th,.tbl thead th:first-child{position:sticky; left:0; z-index:1;
+  box-shadow:1px 0 0 var(--line)}
+.tbl-scroll:focus-visible{outline:2px solid var(--lit); outline-offset:3px}
+.tbl-tipp{display:none; margin:0 0 9px; font-size:13px; color:var(--muted)}
+@media (max-width:760px){
+  .tbl-tipp{display:block}
+  .tbl tbody th{width:122px; min-width:122px; padding:11px 10px;
+    font-size:11.5px; letter-spacing:.02em; text-transform:none}
+}
 
 /* Der Weg weiter, wenn man fertig gelesen hat. */
 .probier{border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel);
@@ -218,7 +230,8 @@ footer a{color:var(--muted)}
       <p class="de">Verschlüsselt sind alle sechs; sie unterscheiden sich darin, <strong>was du hergibst</strong>. BitDM will keine Telefonnummer und auch keine andere Kennung. Ohne Internet läuft es zwischen Android-Handys über Bluetooth weiter, wenn ihr es vorher einschaltet. Den Server kannst du selbst betreiben, wenn du die App dafür selbst baust.</p>
       <p class="en">All six encrypt; they differ in <strong>what you have to hand over</strong>. BitDM doesn't want a phone number or any other identifier. With no internet it carries on between Android phones over Bluetooth, if you switch that on beforehand. You can run the server yourself, if you build the app for it.</p>
     </div>
-    <div class="tbl-scroll">
+    <p class="tbl-tipp"><span class="de">Zum Vergleichen die Tabelle seitlich schieben.</span><span class="en">Swipe the table sideways to compare.</span></p>
+    <div class="tbl-scroll" role="region" tabindex="0" aria-label="Vergleichstabelle / Comparison table">
       <table class="tbl">
         <thead>
           <tr>
