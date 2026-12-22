@@ -54,8 +54,25 @@ Datenschutzerklärung nennt es trotzdem vollständig. Beides muss
 | `CAMERA` | QR-Code einer Adresse scannen | keines |
 | Bluetooth scan/advertise/connect (`neverForLocation`) | Nahbereich ohne Internet | keines (kein Standort) |
 | `NFC` | Hardware-Sicherheitsschlüssel (FIDO2) | keines |
-| `FOREGROUND_SERVICE_DATA_SYNC` | Empfang im Hintergrund | **Erklärung zum Vordergrunddienst mit kurzem Video** der Funktion |
+| `FOREGROUND_SERVICE_SPECIAL_USE` | Empfang im Hintergrund | **Erklärung zum Vordergrunddienst mit kurzem Video** der Funktion, Begründung siehe unten |
+| `RECEIVE_BOOT_COMPLETED` | Empfang nach einem Neustart des Handys fortsetzen | keines |
 | `POST_NOTIFICATIONS` | Hinweis auf neue Nachrichten (ohne Inhalt) | keines |
+
+### Warum `specialUse` und nicht `dataSync`
+
+Bis 2.2.0 lief der Dienst als `dataSync`. Den beendet Android ab Version 15
+nach sechs Stunden je Tag, und aus `BOOT_COMPLETED` darf er gar nicht mehr
+starten. Für einen Messenger, der Nachrichten selbst abholt, heißt das: ab dem
+Nachmittag kommt nichts mehr an. Von den übrigen Typen passt keiner
+(`remoteMessaging` ist für das Weiterreichen zwischen Geräten EINES Nutzers).
+`specialUse` ist der vorgesehene Weg für alles, was in keinen Typ fällt; die
+Begründung steht im Manifest (`PROPERTY_SPECIAL_USE_FGS_SUBTYPE`) und muss in
+der Play Console noch einmal eingetragen werden. Vorschlag:
+
+> BitDM is a messenger without Google Play services and without Firebase. It
+> keeps its own encrypted connection to the relay (or checks it at the
+> interval the user picked) so that messages arrive while the app is closed.
+> The user chooses this in the settings and can switch it off there.
 
 ## Einstufung (Content rating, IARC)
 

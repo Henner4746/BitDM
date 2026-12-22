@@ -75,6 +75,19 @@ class SchluesselfachKanal(private val activity: FragmentActivity) :
 
     private var aufschrift = Aufschrift("BitDM", null, "OK")
 
+    /** Beantwortet die offene Anmeldung als abgebrochen. Siehe [loese]. */
+    private var brichAb: (() -> Unit)? = null
+
+    /**
+     * Die Activity geht. Ihr Anmeldedialog ist damit weg und meldet sich nie
+     * mehr — Dart lebt aber weiter (BitdmMaschine.kt) und wartete sonst fuer
+     * immer auf eine Antwort.
+     */
+    fun loese() {
+        brichAb?.invoke()
+        brichAb = null
+    }
+
     override fun onMethodCall(aufruf: MethodCall, ergebnis: MethodChannel.Result) {
         val art = aufruf.argument<String>("art") ?: ART_BIOMETRIE
         aufschrift = Aufschrift(
@@ -340,7 +353,11 @@ class SchluesselfachKanal(private val activity: FragmentActivity) :
         fun einmal(block: () -> Unit) {
             if (beantwortet) return
             beantwortet = true
+            brichAb = null
             block()
+        }
+        brichAb = {
+            einmal { ergebnis.error("ABGEBROCHEN", "Die App wurde geschlossen", null) }
         }
 
         val rueckruf = object : BiometricPrompt.AuthenticationCallback() {

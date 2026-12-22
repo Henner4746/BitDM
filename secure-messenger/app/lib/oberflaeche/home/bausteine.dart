@@ -358,7 +358,12 @@ extension _Bausteine on _HomeState {
                           ? p.tint
                           : (ueber || fokus ? p.wash : Colors.transparent),
                       borderRadius: BorderRadius.circular(4)),
-                  child: Text(labels[i], style: mono(size: 11, weight: FontWeight.w500, color: cur == keys[i] ? p.tintInk : p.muted)),
+                  // KLEINER STATT UMGEBROCHEN: bei grosser Schrift brach
+                  // "Ständig" mitten im Wort.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(labels[i], style: mono(size: 11, weight: FontWeight.w500, color: cur == keys[i] ? p.tintInk : p.muted)),
+                  ),
                 ),
               ),
             )),

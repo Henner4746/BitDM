@@ -79,6 +79,7 @@ import 'geheim_feld.dart';
 import 'home/ios_hinweis.dart';
 import 'lesbar.dart';
 import 'listenzeit.dart';
+import 'meldetexte.dart';
 import 'stick_meldung.dart';
 
 part 'home/bedienbar.dart';
@@ -116,6 +117,9 @@ part 'home/alte_daten.dart';
 part 'home/blockieren.dart';
 part 'home/einladungslink.dart';
 part 'home/teilen.dart';
+part 'home/sperre_frage.dart';
+part 'home/hinweis_erlaubnis.dart';
+part 'home/meldung_ziel.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key, required this.state, this.einladungen});
@@ -305,6 +309,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Die ID, die zuletzt aus einem Link ins Feld kam — fuer den Hinweis
   /// darunter. Faellt weg, sobald im Feld etwas anderes steht.
   String? _einladungsId;
+
+  // ── Felder von home/hinweis_erlaubnis.dart und home/meldung_ziel.dart
+
+  /// Ob BitDM melden darf. Null: unbekannt, dann sagt die Oberflaeche nichts.
+  bool? _hinweiseAn;
+  bool _hinweisFrageOffen = false;
+
+  /// "Einschalten" fuehrte nirgends hin; dann steht der Weg als Text da.
+  bool _hinweisWegFehlt = false;
+  bool _sprungGeplant = false;
 
   // ── Felder von home/teilen.dart
 
@@ -545,6 +559,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       // Wer schon eine Identitaet hat, sieht das Onboarding nicht wieder.
       setState(() => screen = st.hatIdentitaet ? 'chats' : 'onboard');
       _erinnereAnWoerter();
+      unawaited(_leseHinweise());
     });
   }
 
@@ -661,20 +676,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Reicht die uebersetzten Texte fuer Benachrichtigungen durch. Der Kern
   /// kennt die Sprache nicht und soll sie auch nicht kennen.
   void _setzeMeldetexte() {
-    st.fernWarnText = t('wipeNotify');
-    st.updateMeldeText = (v) => t('updateNotif').replaceFirst('{neu}', v);
-    st.einNeuText = t('notifOne');
-    st.empfangTitelText = t('bgNotifTitle');
-    st.empfangLaeuftText = t('bgNotifText');
+    setzeMeldetexte(st, lang);
     GeraeteFach.aufschrift = (
       titel: t('n_sperre.dialogTitel'),
       biometrie: t('n_sperre.dialogBio'),
       geraetesperre: t('n_sperre.dialogGeraet'),
       abbrechen: t('cancel'),
     );
-    // MIT der Zahl — hier stand '' als Ersatz, und die Meldung hiess
-    // " new messages".
-    st.mehrereNeuText = (n) => t('notifMany').replaceFirst('{n}', '$n');
   }
 
   @override
@@ -699,6 +707,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         // Falls die Meldung "neu" des Kanals verloren ging (Dart war noch
         // nicht so weit): beim Zurueckkommen noch einmal nachsehen.
         unawaited(_teilen.pruefe());
+        unawaited(_leseHinweise());
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:
@@ -840,6 +849,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // aufgehen darf. Am Bauen und nicht an jedem Weg: Entsperren, Einrichten
     // und Wiederherstellen enden an vielen Stellen, gebaut wird nach jeder.
     _planeEinladung();
+    _planeSprung();
 
     final Widget geruest = Scaffold(
       backgroundColor: p.bg,

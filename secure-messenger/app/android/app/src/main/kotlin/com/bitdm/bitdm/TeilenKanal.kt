@@ -49,7 +49,11 @@ import java.util.concurrent.Executors
  * Senden, im selben Schritt wie bei jedem anderen Anhang
  * (AppState.anhangSenden). Ein geteiltes Bild hat keinen eigenen Weg hinaus.
  */
-class TeilenKanal(private val activity: Activity) : MethodChannel.MethodCallHandler {
+class TeilenKanal(
+    private val activity: Activity,
+    /** Ob Dart gerade erst anfaengt. Siehe init. */
+    ersterStart: Boolean,
+) : MethodChannel.MethodCallHandler {
 
     companion object {
         const val KANAL = "bitdm/teilen"
@@ -181,8 +185,10 @@ class TeilenKanal(private val activity: Activity) : MethodChannel.MethodCallHand
 
     init {
         // WAS EIN ABSTURZ HINTERLASSEN HAT. Beim Start gibt es noch keine
-        // gueltige Kopie — die entsteht erst mit dem naechsten [nimm].
-        loescheAlleKopien()
+        // gueltige Kopie — die entsteht erst mit dem naechsten [nimm]. Laeuft
+        // Dart schon (die Activity kommt nur wieder, siehe BitdmMaschine.kt),
+        // kann es eine gerade verschicken; dann bleibt alles liegen.
+        if (ersterStart) loescheAlleKopien()
     }
 
     override fun onMethodCall(aufruf: MethodCall, ergebnis: MethodChannel.Result) {
@@ -295,6 +301,18 @@ class TeilenKanal(private val activity: Activity) : MethodChannel.MethodCallHand
                 ?.forEach { it.delete() }
         } catch (_: Exception) {
         }
+    }
+
+    /**
+     * Die Activity geht, Dart laeuft weiter. Weg kommt nur, was noch niemand
+     * abgeholt hat; was abgeholt ist, geht vielleicht gerade hinaus, und Dart
+     * loescht es danach selbst.
+     */
+    fun loese() {
+        kopierfaden.shutdown()
+        kanal = null
+        wartend?.let { loesche(it["bilder"]) }
+        wartend = null
     }
 
     /** Beim Beenden: nichts Geteiltes bleibt liegen. */

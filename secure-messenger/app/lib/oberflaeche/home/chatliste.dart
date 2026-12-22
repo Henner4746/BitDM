@@ -305,12 +305,12 @@ extension _Chatliste on _HomeState {
   }
 
   Future<void> acceptReq(String id) async {
-    await Benachrichtigungen.instanz.frageErlaubnis();
     await st.anfrageAnnehmen(id);
     if (!mounted) return;
     await st.unterhaltungOeffnen(id);
     if (!mounted) return;
     setState(() { screen = 'chat'; chat = id; });
+    await _frageHinweise('Annahme');
   }
 
   Future<void> oeffneChat(String id) async {
@@ -555,6 +555,13 @@ extension _Chatliste on _HomeState {
               ),
             ),
           if (!_zeigeArchiv) ...[
+          // IN DER LISTE und nicht darueber wie die anderen Karten: bei
+          // grosser Schrift bliebe sonst von der Liste nichts uebrig.
+          if (_hinweisKarteZeigen)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 8, 22, 10),
+              child: _hinweiseAus(wegklickbar: true),
+            ),
           for (final k in st.offeneAnfragen) pendingCard(k),
           // Ausgehende Anfragen erscheinen ebenfalls. Vorher waren sie
           // unsichtbar: wer jemanden hinzugefuegt hatte, sah danach eine leere

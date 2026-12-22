@@ -566,7 +566,10 @@ Benachrichtigungsdienst des Desktops.
   (Lesebestaetigung), wenn das Fenster den Fokus wieder hat.
 - **Ein Klick holt das Fenster nicht nach vorn.** Ohne neue Abhaengigkeit
   oder Aenderung am Startprogramm gibt es dafuer keinen Weg; die
-  Standardaktion heisst deshalb „BitDM“, nicht „Oeffnen“.
+  Standardaktion heisst deshalb „BitDM“, nicht „Oeffnen“. Im Fenster steht
+  danach aber der richtige Chat (seit 22.12.2026, `home/meldung_ziel.dart`).
+- **Auch bei einer neuen Kontaktanfrage und einer Zusage** (seit 22.12.2026),
+  ebenso neutral.
 - **Sperrbildschirm:** Linux kennt kein „auf dem Sperrbildschirm verbergen“ je
   Meldung wie Android. Ob sie dort erscheint, entscheidet der Desktop; der
   Text verraet nur, dass etwas da ist.

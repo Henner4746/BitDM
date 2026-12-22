@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 /**
@@ -39,10 +38,8 @@ class MainActivity : FlutterFragmentActivity() {
 
     private val kanal = "bitdm/fenster"
 
-    private var dateiKanal: DateiKanal? = null
-    private var kryptoKanal: KryptoKanal? = null
-    private var nahfunk: NahfunkKanal? = null
     private var sprache: SprachKanal? = null
+    private var schluesselfach: SchluesselfachKanal? = null
     /**
      * Was andere Apps an BitDM teilen. Siehe TeilenKanal.kt und TeilenEmpfang.kt.
      *
@@ -52,8 +49,7 @@ class MainActivity : FlutterFragmentActivity() {
      * schon angenommen werden — sonst ginge ein Teilen bei geschlossener App
      * verloren.
      */
-    private val teilen by lazy { TeilenKanal(this) }
-    private val usbKanal by lazy { UsbHidKanal(applicationContext) }
+    private val teilen by lazy { TeilenKanal(this, ersterStart = !BitdmMaschine.laeuft) }
     // Einladungslinks (bitdm://add/<ID>), siehe EinladungsKanal.kt und
     // EinladungEmpfang.kt.
     private val einladung = EinladungsKanal()
@@ -69,10 +65,10 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onActivityResult(anfrage: Int, ergebnis: Int, daten: Intent?) {
         super.onActivityResult(anfrage, ergebnis, daten)
         if (anfrage == DateiKanal.ANFRAGE_WAEHLEN) {
-            dateiKanal?.antwort(ergebnis, daten)
+            BitdmMaschine.dateien?.antwort(ergebnis, daten)
         }
         if (anfrage == DateiKanal.ANFRAGE_SPEICHERN) {
-            dateiKanal?.gespeichert(ergebnis, daten)
+            BitdmMaschine.dateien?.gespeichert(ergebnis, daten)
         }
     }
 
@@ -87,7 +83,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onRequestPermissionsResult(
         nummer: Int, rechte: Array<out String>, ergebnisse: IntArray
     ) {
-        if (nahfunk?.rechteAntwort(nummer, ergebnisse) == true) return
+        if (BitdmMaschine.nahfunk?.rechteAntwort(nummer, ergebnisse) == true) return
         if (sprache?.rechteAntwort(nummer, ergebnisse) == true) return
         super.onRequestPermissionsResult(nummer, rechte, ergebnisse)
     }
@@ -98,34 +94,27 @@ class MainActivity : FlutterFragmentActivity() {
         sprache?.beimVerlassen()
     }
 
+    /**
+     * DIE MASCHINE KOMMT AUS DEM ZWISCHENSPEICHER DES PROZESSES.
+     *
+     * Ueber die Kennung und nicht ueber provideFlutterEngine: nur bei einer
+     * hinterlegten Maschine laesst Flutter sie am Leben, wenn das Fragment
+     * geht. Bei provideFlutterEngine zerstoert es sie trotzdem.
+     */
+    override fun getCachedEngineId(): String = BitdmMaschine.KENNUNG
+
+    /** Nie von einem Extra abhaengig: diese Activity ist exportiert. */
+    override fun shouldDestroyEngineWithHost(): Boolean = false
+
     override fun onDestroy() {
-        // Offene Dateikennungen schliessen. Davon hat ein Prozess nur eine
-        // begrenzte Zahl, und ein abgebrochener Versand hinterlaesst sonst
-        // eine.
-        dateiKanal?.raeumeAuf()
-        // Eine laufende Aufnahme darf das Schliessen nicht ueberleben.
-        sprache?.raeumeAuf()
-        // Der Rechenfaden der Verschluesselung. Er ist als Daemon angelegt und
-        // haelt den Prozess nicht auf, aber ihn stehen zu lassen waere ein
-        // Leck bei jedem Neuaufbau der Activity — und die wird bei jedem
-        // Drehen des Geraets neu gebaut.
-        kryptoKanal?.raeumeAuf()
+        // Baut Android nur die Activity neu, kommt gleich die naechste. Und
+        // gehoert die Maschine schon einer anderen, geht sie uns nichts an.
+        val bleibt = isChangingConfigurations || !BitdmMaschine.frei(this) ||
+            EmpfangsPlan.lies(this).behalten
         // Geteilte Bilder, die nicht verschickt wurden, bleiben nicht liegen.
-        teilen.raeumeAuf()
-        // Der Stick. Ohne das bleibt die USB-Schnittstelle beansprucht, und
-        // beim naechsten Start meldet das Oeffnen, sie sei belegt — von der
-        // eigenen App, die es nicht mehr gibt.
-        usbKanal.schliesseAlles()
-        // Werbung, Suche und der GATT-Dienst laufen im Bluetooth-Stapel des
-        // Systems weiter, wenn man sie nicht abmeldet — die App ist dann weg
-        // und das Telefon funkt trotzdem. Das kostet Akku und verraet
-        // Anwesenheit, ohne dass irgendjemand etwas davon hat.
-        nahfunk?.raeumeAuf()
-        // Den statischen Draht kappen. Ein MethodChannel haelt die
-        // Flutter-Maschine, und die haelt diese Activity — ihn stehen zu
-        // lassen waere ein Leck, das genau so gross ist wie die ganze App.
-        EmpfangsDienst.melder = null
+        if (bleibt) teilen.loese() else teilen.raeumeAuf()
         super.onDestroy()
+        if (!bleibt) BitdmMaschine.beende()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -134,7 +123,13 @@ class MainActivity : FlutterFragmentActivity() {
         // App-Uebersicht — ungeschuetzt. Wer die Sperre nicht will, schaltet
         // sie danach ab; die andere Richtung liesse sich nicht nachholen.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        super.onCreate(savedInstanceState)
+        // Die Maschine muss hinterlegt sein, BEVOR das Fragment sie sucht.
+        BitdmMaschine.hole(this)
+        // NULL UND NICHT savedInstanceState: darin steckt das alte
+        // Flutter-Fragment samt der Angabe, woher seine Maschine kommt. Nach
+        // einem Update von 2.2.0 heisst die "eigene" — und dann gaebe es zwei.
+        // Verloren geht nichts: BitDM legt dort nichts ab.
+        super.onCreate(null)
         // Der Einladungslink, mit dem die App gestartet wurde. NUR beim
         // ersten Aufbau: baut Android die Activity neu auf, traegt sie noch
         // den alten Intent, und der Link ist laengst angekommen.
@@ -165,27 +160,9 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
-        // AUF EINER EIGENEN WARTESCHLANGE, nicht auf dem Haupt-Thread.
-        //
-        // `lies` wartet mit bulkTransfer bis zu fuenf Sekunden auf eine
-        // Antwort des Sticks. Beruehrt der Nutzer ihn nicht oder zieht ihn
-        // ab, laeuft diese Frist ganz ab — auf dem Haupt-Thread sind das
-        // fuenf Sekunden Stillstand am Stueck, und Android zeigt "BitDM
-        // reagiert nicht". Beim Einrichten eines Sticks passiert das zweimal
-        // hintereinander.
-        //
-        // makeBackgroundTaskQueue liefert eine SERIELLE Warteschlange. Das
-        // ist keine Nebensache: mit einem Stick spielt man Frage und Antwort,
-        // und zwei gleichzeitige bulkTransfer auf demselben Endpunkt wuerden
-        // sich die Pakete gegenseitig wegnehmen. Auf dieser Warteschlange
-        // darf `result` auch von dort gerufen werden — die Auflage gilt nur
-        // fuer den Haupt-Thread.
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            UsbHidKanal.KANAL,
-            io.flutter.plugin.common.StandardMethodCodec.INSTANCE,
-            flutterEngine.dartExecutor.binaryMessenger.makeBackgroundTaskQueue())
-            .setMethodCallHandler(usbKanal)
+        // HIER NUR, WAS DIE ACTIVITY BRAUCHT. Alles andere haengt an der
+        // Maschine und lebt so lange wie sie (BitdmMaschine.verbinde).
+        BitdmMaschine.haengeAn(this)
 
         // DIESER bekommt die Activity und NICHT den Application-Context. Ein
         // Anmeldedialog braucht sie; ohne sie erscheint auf manchen Geraeten
@@ -193,21 +170,7 @@ class MainActivity : FlutterFragmentActivity() {
         // SchluesselfachKanal.kt.
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger, SchluesselfachKanal.KANAL)
-            .setMethodCallHandler(SchluesselfachKanal(this))
-
-        // Auch dieser bekommt die Activity: startActivityForResult gibt es
-        // auf dem Application-Context nicht, und ein Auswahldialog ohne
-        // Activity waere keiner.
-        // AES in der Hardware statt in Dart. Siehe KryptoKanal.kt: 16,6 MB/s
-        // gegen rund 90. Faellt der Kanal aus, rechnet Dart weiter — die
-        // Dart-Seite merkt es und sagt es im Verbindungstest.
-        kryptoKanal = KryptoKanal()
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, KryptoKanal.KANAL)
-            .setMethodCallHandler(kryptoKanal)
-
-        dateiKanal = DateiKanal(this)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DateiKanal.KANAL)
-            .setMethodCallHandler(dateiKanal)
+            .setMethodCallHandler(SchluesselfachKanal(this).also { schluesselfach = it })
 
         // Einladungslinks. Dart holt den Link vom Start selbst ab ("holeLink"),
         // auch wenn er schon in onCreate kam, bevor es diesen Kanal gab.
@@ -218,68 +181,11 @@ class MainActivity : FlutterFragmentActivity() {
         teilen.kanal = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, TeilenKanal.KANAL)
             .also { it.setMethodCallHandler(teilen) }
 
-        // Die zwoelf Woerter in die Zwischenablage: als sensibel markiert und
-        // nach einer Frist wieder geleert, auch wenn die App dann im
-        // Hintergrund ist. Siehe GeheimeAblage.kt.
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, GeheimeAblage.KANAL)
-            .setMethodCallHandler(GeheimeAblage(this))
-
-        // "In der Naehe". Auf einer eigenen Warteschlange, nicht auf dem
-        // Haupt-Thread: startScan und openGattServer gehen ueber den
-        // Bluetooth-Dienst, und ein Binder-Aufruf zu einem beschaeftigten
-        // Systemdienst kann hundert Millisekunden dauern. Die Warteschlange
-        // ist seriell — an- und abschalten duerfen sich nicht ueberholen.
-        //
-        // Die Ereignisse gehen den umgekehrten Weg und muessen es NICHT: der
-        // Kanal legt sie selbst auf den Haupt-Thread, weil die BLE-Rueckrufe
-        // von einem Binder-Thread kommen und ein EventSink das nicht mag.
-        // Die Activity, NICHT der Anwendungs-Context: ohne sie erscheint bei
-        // der Rechteabfrage kein Dialog. Fuer die Funkarbeit selbst nimmt der
-        // Kanal intern wieder den Anwendungs-Context — sonst haetten Werbung
-        // und GATT-Dienst die Lebensdauer eines Bildschirms.
         // Sprachnachrichten. Die Activity, weil die Rechteabfrage fuer das
         // Mikrofon einen Dialog braucht. Siehe SprachKanal.kt.
-        sprache = SprachKanal(this)
+        sprache = SprachKanal(this, ersterStart = !BitdmMaschine.laeuft)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SprachKanal.KANAL)
             .setMethodCallHandler(sprache)
-
-        nahfunk = NahfunkKanal(this)
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            NahfunkKanal.KANAL,
-            io.flutter.plugin.common.StandardMethodCodec.INSTANCE,
-            flutterEngine.dartExecutor.binaryMessenger.makeBackgroundTaskQueue())
-            .setMethodCallHandler(nahfunk)
-        EventChannel(
-            flutterEngine.dartExecutor.binaryMessenger, NahfunkKanal.EREIGNISSE)
-            .setStreamHandler(nahfunk)
-
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, EmpfangsDienst.KANAL)
-            .setMethodCallHandler { aufruf, ergebnis ->
-
-        // DER RUECKWEG. Der Dienst laeuft als eigenes Android-Bauteil und
-        // kommt sonst nicht an Dart heran — er muss aber sagen koennen, dass
-        // er aufgibt (ab Android 15 nach sechs Stunden, siehe
-        // EmpfangsDienst.onTimeout). Ohne diesen Draht verstummt der Empfang
-        // still, und die Oberflaeche behauptet weiter, sie sei bereit.
-        EmpfangsDienst.melder = MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger, EmpfangsDienst.KANAL)
-                when (aufruf.method) {
-                    "starte" -> {
-                        EmpfangsDienst.starte(
-                            applicationContext,
-                            aufruf.argument<String>("titel") ?: "BitDM",
-                            aufruf.argument<String>("text") ?: "",
-                        )
-                        ergebnis.success(true)
-                    }
-                    "stoppe" -> {
-                        EmpfangsDienst.stoppe(applicationContext)
-                        ergebnis.success(true)
-                    }
-                    else -> ergebnis.notImplemented()
-                }
-            }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, kanal)
             .setMethodCallHandler { aufruf, ergebnis ->
@@ -384,5 +290,31 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> ergebnis.notImplemented()
                 }
             }
+
+        // ZULETZT. Dart fragt schon beim Hochfahren nach einem Einladungslink
+        // und nach Geteiltem; liefe es vorher los, fragte es ins Leere.
+        // Laeuft es schon (die App war nur zu), geschieht hier nichts.
+        BitdmMaschine.starteMitBildschirm(this)
+    }
+
+    /**
+     * Die Activity laesst die Maschine los. Was an ihr hing, wird beantwortet
+     * und abgemeldet: die Maschine lebt weiter, und ein Kanal mit einer toten
+     * Activity dahinter hielte sie im Speicher fest.
+     */
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        super.cleanUpFlutterEngine(flutterEngine)
+        BitdmMaschine.loese(this)
+        schluesselfach?.loese()
+        schluesselfach = null
+        // Eine laufende Aufnahme darf das Schliessen nicht ueberleben.
+        sprache?.raeumeAuf()
+        sprache = null
+        einladung.loese()
+        val bote = flutterEngine.dartExecutor.binaryMessenger
+        for (name in listOf(SchluesselfachKanal.KANAL, SprachKanal.KANAL,
+                EinladungsKanal.KANAL, TeilenKanal.KANAL, kanal)) {
+            bote.setMessageHandler(name, null)
+        }
     }
 }

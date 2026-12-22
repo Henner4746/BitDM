@@ -33,6 +33,7 @@ import 'n_sicher.dart';
 import 'n_einstieg.dart';
 import 'n_sperre.dart';
 import 'n_liste.dart';
+import 'n_meldungen.dart';
 
 const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteLeereChatliste,
@@ -66,4 +67,5 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteNEinstieg,
   texteNSperre,
   texteNListe,
+  texteMeldungen,
 ];

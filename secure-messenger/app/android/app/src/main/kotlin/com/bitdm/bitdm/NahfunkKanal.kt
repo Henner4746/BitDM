@@ -97,19 +97,31 @@ import java.util.concurrent.ConcurrentHashMap
  * (Hoechstzahl gleichzeitiger Gegenstellen, Hoechstmenge je Gegenstelle) sind
  * das, was auf dieser Ebene noetig ist.
  */
-class NahfunkKanal(private val activity: Activity) :
+class NahfunkKanal(private val context: Context) :
     MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
 
     /**
-     * Fuer alles ausser der Rechteabfrage der Anwendungs-Context.
+     * Nur fuer die Rechteabfrage; fuer alles andere der Anwendungs-Context.
      *
-     * Ein GATT-Dienst und eine BLE-Werbung ueberleben eine gedrehte Activity;
-     * haengte man sie an die Activity, haetten sie deren Lebensdauer und der
+     * Ein GATT-Dienst und eine BLE-Werbung ueberleben eine gedrehte und seit
+     * 22.12.2026 auch eine geschlossene Activity (BitdmMaschine.kt); haengte
+     * man sie an die Activity, haetten sie deren Lebensdauer und der
      * Bluetooth-Stapel hielte eine Referenz auf eine, die es nicht mehr gibt.
      * `requestPermissions` dagegen GEHT nur mit einer Activity — ohne sie
      * erscheint kein Dialog.
+     *
+     * Geht sie, waehrend die Frage offen ist, gilt das als "nein": die Antwort
+     * kommt nie mehr an, und Dart wartete sonst fuer immer.
      */
-    private val context: Context get() = activity.applicationContext
+    @Volatile
+    var activity: Activity? = null
+        set(neu) {
+            if (neu !== field) {
+                rechteWartet?.success("nein")
+                rechteWartet = null
+            }
+            field = neu
+        }
 
     /** Ob das hier die Testfassung ist (`flutter run`, debug). */
     private val testfassung: Boolean =
@@ -261,11 +273,17 @@ class NahfunkKanal(private val activity: Activity) :
         if (rechteWartet != null) {
             ergebnis.error("BESETZT", "es laeuft schon eine Abfrage", null); return
         }
-        rechteWartet = ergebnis
         // requestPermissions gehoert auf den Haupt-Thread; dieser Kanal laeuft
-        // auf einer eigenen Warteschlange.
+        // auf einer eigenen Warteschlange. Auch das Merken steht dort, damit
+        // es sich nicht mit dem Weggehen der Activity ueberholt.
         hauptfaden.post {
-            ActivityCompat.requestPermissions(activity, NOETIG, RECHTE_NUMMER)
+            val a = activity
+            if (a == null || rechteWartet != null) {
+                ergebnis.success("nein")
+                return@post
+            }
+            rechteWartet = ergebnis
+            ActivityCompat.requestPermissions(a, NOETIG, RECHTE_NUMMER)
         }
     }
 
@@ -280,9 +298,9 @@ class NahfunkKanal(private val activity: Activity) :
         if (alleDa) {
             warte.success("ja"); return true
         }
-        val darfNochFragen = NOETIG.any {
-            ActivityCompat.shouldShowRequestPermissionRationale(activity, it)
-        }
+        val darfNochFragen = activity?.let { a ->
+            NOETIG.any { ActivityCompat.shouldShowRequestPermissionRationale(a, it) }
+        } ?: true
         warte.success(if (darfNochFragen) "nein" else "dauerhaft")
         return true
     }
@@ -291,9 +309,9 @@ class NahfunkKanal(private val activity: Activity) :
      *  wenn Android nicht mehr fragt. */
     private fun oeffneEinstellungen(ergebnis: MethodChannel.Result) {
         try {
-            activity.startActivity(
+            context.startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = Uri.fromParts("package", activity.packageName, null)
+                    data = Uri.fromParts("package", context.packageName, null)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 })
             ergebnis.success(true)

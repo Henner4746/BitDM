@@ -72,6 +72,7 @@ class PushAnbindung {
     required this.beiEndpunkt,
     required this.beiAnstoss,
     required this.beiAbmeldung,
+    this.beiFehlschlag,
   });
 
   /// Wird gerufen, wenn ein Endpunkt feststeht — beim Einrichten und immer
@@ -91,6 +92,10 @@ class PushAnbindung {
   /// deinstalliert wurde.
   final void Function() beiAbmeldung;
 
+  /// Der Verteiler konnte BitDM nicht anmelden — etwa weil sein Server gerade
+  /// nicht antwortet. Bis 22.12.2026 verschwand das spurlos.
+  final void Function()? beiFehlschlag;
+
   var _bereit = false;
 
   /// Meldet die Rueckrufe an. Muss vor allem anderen laufen, und zwar bei
@@ -100,7 +105,7 @@ class PushAnbindung {
     if (_bereit) return;
     await UnifiedPush.initialize(
       onNewEndpoint: (endpunkt, _) => beiEndpunkt(endpunkt.url),
-      onRegistrationFailed: (_, __) {},
+      onRegistrationFailed: (_, __) => beiFehlschlag?.call(),
       onUnregistered: (_) => beiAbmeldung(),
       onMessage: (_, __) => beiAnstoss(),
     );

@@ -28,17 +28,20 @@ import 'core/browser/browser_zugang.dart';
 import 'core/chat_export.dart';
 import 'core/dateien.dart';
 import 'core/empfang.dart';
+import 'core/empfangswecker.dart';
 import 'core/fenster.dart';
 import 'core/fern_codewort.dart';
 import 'core/fido/client_pin.dart';
 import 'core/fido/ctap.dart';
 import 'core/fido/stick_zugang.dart';
+import 'core/kontakt_meldung.dart';
 import 'core/lock/geraete_fach.dart';
 import 'core/lock/hardware_key_factor.dart';
 import 'core/lock/key_vault.dart';
 import 'core/lock/keystore_factor.dart';
 import 'core/lock/unlock_factor.dart';
 import 'core/lock/vault_store.dart';
+import 'core/melde_ziele.dart';
 import 'core/net/relay_client.dart' show RelayAbsage, RelayException;
 import 'core/push.dart';
 import 'core/messenger_core.dart';
@@ -59,6 +62,8 @@ import 'core/wallet/wallet_ablage.dart';
 import 'core/wallet/wallet_tresor.dart';
 import 'data.dart' show shortId;
 import 'fassung.dart';
+
+part 'app_state_empfang.dart';
 
 /// Was "Kontakt hinzufuegen" wirklich bewirkt hat.
 ///
@@ -403,6 +408,12 @@ class AppState extends ChangeNotifier {
   Future<void> _boot() async {
     try {
       await _ladeFaktoren();
+      // NOCH EINMAL, UND SIE IST GESPERRT: die Oberflaeche wurde neu
+      // aufgebaut, waehrend BitDM weiterlief (oberflaeche/buehne.dart). Die
+      // Sperre geht womoeglich gerade erst zu; der Kern saehe sich dann noch
+      // offen, und der Sperrbildschirm verschwaende vor einer Datenbank, die
+      // zugeht.
+      if (bereit && gesperrt) return;
       try {
         hatIdentitaet = await core.initialize();
         gesperrt = false;
@@ -437,6 +448,7 @@ class AppState extends ChangeNotifier {
       if (hatIdentitaet) await _nachIdentitaet();
       bereit = true;
     } finally {
+      unawaited(_erneuerePush());
       _bootLauf = null;
       notifyListeners();
     }
@@ -1055,10 +1067,12 @@ class AppState extends ChangeNotifier {
 
   // ═══════════════════════════════════════════════════════ Wiederverbinden
   //
-  // BEWUSST NUR IM VORDERGRUND. Solange die App sichtbar ist, wartet ein
-  // Mensch auf seine Nachricht — da lohnt jeder Versuch. Im Hintergrund
-  // weiterzuprobieren waere dagegen der schnellste Weg, den Akku zu leeren,
-  // und gehoert an den Vordergrunddienst, den es noch nicht gibt.
+  // SOLANGE DIE APP SICHTBAR IST, wartet ein Mensch auf seine Nachricht — da
+  // lohnt jeder Versuch. Im Hintergrund nur dort, wo die Verbindung ohnehin
+  // stehen bleiben soll ([_leitungBleibt]), und mit viel groesserem Abstand
+  // ([maxAbstandHintergrund]); sonst sieht der Wecker nach. Bis 22.12.2026
+  // geschah im Hintergrund gar nichts: bei "Staendig" genuegte ein Wechsel
+  // vom WLAN ins Mobilfunknetz, und es kam nichts mehr an.
   //
   // Ohne das hier faellt die App beim ersten Funkloch stumm und kommt nie
   // zurueck: RelayClient meldet den Abbruch und ueberlaesst die Entscheidung
@@ -1099,6 +1113,10 @@ class AppState extends ChangeNotifier {
   /// 30 Sekunden und nicht mehr: wer die App offen hat, soll nicht minutenlang
   /// auf eine Verbindung warten, die laengst wieder da waere.
   static const Duration maxAbstand = Duration(seconds: 30);
+
+  /// Dasselbe, wenn die App auf dem Handy verdeckt ist und die Verbindung
+  /// trotzdem stehen soll. Dort zahlt jeder Versuch der Akku.
+  static const Duration maxAbstandHintergrund = Duration(minutes: 5);
 
   /// Wird von der Oberflaeche am PC gemeldet, wenn das Fenster den Fokus
   /// verliert oder zurueckbekommt (siehe [_fensterImFokus]).
@@ -1204,6 +1222,54 @@ class AppState extends ChangeNotifier {
 
   Timer? _empfangsTimer;
 
+  // Der Rest zum Empfang bei geschlossener App steht in
+  // app_state_empfang.dart: der Wecker, der Blick nach Nachrichten, der Plan
+  // fuer Android und was geschieht, wenn Android den Dienst beendet. Hier nur
+  // die Felder — eine Extension kann keine haben.
+
+  /// Die Android-Seite dazu. Null in Tests, am Rechner und im Browser.
+  Empfangswecker? empfangswecker;
+
+  /// Warum der staendige Empfang gerade NICHT laeuft: 'zeitAbgelaufen' oder
+  /// 'nichtErlaubt', oder null. Solange es steht, sieht BitDM wie im
+  /// 15-Minuten-Takt nach, und die Einstellungen sagen es.
+  String? empfangsHindernis;
+
+  /// Ob der Anstoss (Push) gerade nicht geht: kein Verteiler mehr da, oder er
+  /// nimmt BitDM nicht an. Dann sieht BitDM selbst alle 15 Minuten nach.
+  bool pushGestoert = false;
+
+  /// Alle weiteren Texte fuer Meldungen, in der Sprache des Nutzers.
+  Meldetexte meldetexte = const Meldetexte();
+
+  /// Wohin das Antippen einer Meldung fuehrt (core/melde_ziele.dart).
+  final MeldeZiele meldeZiele = MeldeZiele();
+
+  /// Eine angetippte Meldung wartet darauf, dass die Oberflaeche sie oeffnet
+  /// — bei gesperrter App erst nach dem Entsperren.
+  Sprungziel? sprungziel;
+
+  /// Woher die Nachrichten kommen, die in der stehenden Meldung zusammen-
+  /// gezaehlt sind: aus EINER Unterhaltung fuehrt das Antippen dorthin.
+  final _gemeldeteChats = <String>{};
+
+  /// Wie lange ein Blick die Verbindung offen haelt, damit der Relay seine
+  /// Warteschlange leeren kann, wie oft er es versucht und mit welcher Pause.
+  /// Zusammen unter BitdmMaschine.BLICK_HOECHSTENS_MS. Veraenderlich nur fuer
+  /// Tests.
+  Duration blickOffen = const Duration(seconds: 20);
+  Duration blickPause = const Duration(seconds: 4);
+  static const int blickVersuche = 3;
+
+  Future<void>? _blickLauf;
+  DateTime? _letzterBlick;
+  EmpfangsPlan? _gemeldeterPlan;
+  Merkzettel? _merkzettel;
+
+  /// Ob [einstellungen] die gespeicherten sind und nicht die ab Werk. Nach
+  /// einem Start, der am Sperrbildschirm endet, sind sie es nicht.
+  bool _einstellungenBekannt = false;
+
   /// Ob der Hintergrundempfang gerade ueberhaupt etwas ausrichten KANN.
   ///
   /// Bei eingeschalteter Sperre und abgelaufener Frist ist die Entropie weg —
@@ -1299,21 +1365,11 @@ class AppState extends ChangeNotifier {
       return;
     }
     pushEndpunkt = endpunkt;
-    await core.setPushEndpoint(endpunkt);
+    pushGestoert = false;
+    // Gesperrt oder noch nicht offen: dann traegt ihn [_traegePushEndpunktEin]
+    // ein, sobald die Verbindung steht.
+    if (bereit && hatIdentitaet && !gesperrt) await core.setPushEndpoint(endpunkt);
     notifyListeners();
-  }
-
-  /// Ein Anstoss ist angekommen: verbinden, abholen, wieder trennen.
-  ///
-  /// Was NICHT im Anstoss steht: Absender, Inhalt, Anzahl. Er sagt nur, dass
-  /// etwas anliegt.
-  Future<void> beiAnstoss() async {
-    if (!empfangMoeglich) return;
-    await core.connect();
-    // Der Relay leert seine Warteschlange gleich nach der Anmeldung. Kurz
-    // offen lassen, damit das durchlaeuft.
-    await Future<void>.delayed(const Duration(seconds: 20));
-    if (!_imVordergrund) await core.disconnect();
   }
 
   Future<void> _starteHintergrundempfang() async {
@@ -1323,16 +1379,51 @@ class AppState extends ChangeNotifier {
     // keine dauerhafte Benachrichtigung, kein Akkuverbrauch. Der Verteiler auf
     // dem Telefon haelt die Verbindung, und die weckt BitDM, wenn etwas
     // anliegt.
-    if (empfangsTakt.angestossen) return;
+    //
+    // ABER DIE VERBINDUNG MUSS WEG: solange sie steht, haelt der Relay dieses
+    // Geraet fuer erreichbar und stoesst NICHT an — und eine Verbindung, die
+    // Android im Schlaf kappt, ohne dass es jemand merkt, sieht fuer ihn noch
+    // eine Weile offen aus. Ein Blick zum Abschied schickt hinaus, was gerade
+    // unterwegs ist, und trennt dann.
+    if (empfangsTakt.angestossen) {
+      unawaited(blick());
+      return;
+    }
 
     final dienst = empfangsDienst;
     if (dienst == null) return;
 
-    await dienst.starte(titel: empfangTitelText, text: empfangLaeuftText);
+    await dienst.starte(titel: empfangTitelText, text: empfangsText);
+    // Inzwischen kann die App zurueck, gesperrt oder umgestellt sein.
+    if (_imVordergrund) return _beendeHintergrundempfang();
+    if (!empfangMoeglich) return _beendeHintergrundempfang();
+    if (dienst.laeuft) {
+      empfangsHindernis = null;
+    } else {
+      // Android laesst den Dienst gerade nicht zu.
+      empfangBeendet('nichtErlaubt');
+    }
 
-    if (empfangsTakt.dauerhaft) {
-      // Die bestehende Verbindung bleibt einfach offen. Der Kern verbindet
-      // von sich aus nach, wenn sie abreisst — dieselbe Logik wie im
+    // Der Zeitgeber laeuft NEBEN dem Wecker von Android ([empfangswecker]) und
+    // tut nur etwas, wenn der ausbleibt — manche Hersteller halten Wecker
+    // fremder Apps zurueck.
+    _empfangsTimer?.cancel();
+    _empfangsTimer = Timer.periodic(_blickAbstand, (_) async {
+      if (!empfangMoeglich) {
+        await _beendeHintergrundempfang();
+        return;
+      }
+      final zuletzt = _letzterBlick;
+      if (zuletzt != null &&
+          DateTime.now().difference(zuletzt) < _blickAbstand ~/ 2) {
+        return;
+      }
+      await blick();
+    });
+
+    if (_leitungBleibt) {
+      // Die bestehende Verbindung bleibt einfach offen, und reisst sie ab,
+      // wird nachverbunden ([_leitungGewollt]) — dieselbe Logik wie im
       // Vordergrund, statt einer zweiten daneben.
       if (verbindung != ConnectionState.online) {
         unawaited(core.connect());
@@ -1342,20 +1433,8 @@ class AppState extends ChangeNotifier {
 
     // Im Takt: verbinden, abholen, wieder trennen. Eine offene Verbindung
     // kostet dauerhaft Funk; ein kurzer Griff alle 15 Minuten deutlich
-    // weniger.
-    await core.disconnect();
-    _empfangsTimer?.cancel();
-    _empfangsTimer = Timer.periodic(empfangsTakt.abstand, (_) async {
-      if (!empfangMoeglich) {
-        await _beendeHintergrundempfang();
-        return;
-      }
-      await core.connect();
-      // Kurz offen lassen, damit der Relay seine Warteschlange leeren kann.
-      // Er schickt alles Wartende gleich nach der Anmeldung.
-      await Future<void>.delayed(const Duration(seconds: 20));
-      if (!_imVordergrund) await core.disconnect();
-    });
+    // weniger. Laeuft gerade ein Blick, trennt der selbst.
+    if (_blickLauf == null) await core.disconnect();
   }
 
   Future<void> _beendeHintergrundempfang() async {
@@ -1447,8 +1526,8 @@ class AppState extends ChangeNotifier {
   // sie so lange dort lag. Zu sehen war davon nichts (beim Zurueckkommen
   // sperrte sie ja), aber wer den Prozess lesen kann, las in dieser Zeit alles.
   // Das widersprach dem, was die App verspricht: "Wie lange die App im
-  // Hintergrund offen bleiben darf" (lockDelaySub) und "hat die App keinen
-  // Schluessel, sobald du sie weglegst" (bgConflict).
+  // Hintergrund offen bleiben darf" (lockDelaySub) und "sperrt BitDM, sobald
+  // du es weglegst" (bgConflict).
   //
   // Jetzt sperrt sie im Hintergrund selbst: bei "sofort" beim Weglegen, sonst
   // per Wecker, sobald die Frist um ist. Beim Zurueckkommen wird der Wecker
@@ -1669,7 +1748,9 @@ class AppState extends ChangeNotifier {
   /// dort, wo sie stehen bleibt ([verbindungImHintergrund]). Nie waehrend der
   /// Nachfrist einer Fernloeschung und nie gesperrt.
   bool get _leitungGewollt =>
-      (_imVordergrund || verbindungImHintergrund) && !gesperrt && !_fernNachfrist;
+      (_imVordergrund || verbindungImHintergrund || _leitungBleibt) &&
+      !gesperrt &&
+      !_fernNachfrist;
 
   Future<void> _versucheVerbindung() async {
     _wiederverbindung?.cancel();
@@ -1719,9 +1800,12 @@ class AppState extends ChangeNotifier {
     // Verdoppeln mit Zufallsanteil. Der Zufall ist nicht Zierrat: ohne ihn
     // kaemen nach einem Ausfall des Relays alle Clients gleichzeitig zurueck
     // und legten ihn erneut lahm.
-    final stufe = _fehlversuche.clamp(0, 5);
+    final grenze = _imVordergrund || verbindungImHintergrund
+        ? maxAbstand
+        : maxAbstandHintergrund;
+    final stufe = _fehlversuche.clamp(0, 9);
     final basis = Duration(seconds: 1 << stufe);
-    final gedeckelt = basis > maxAbstand ? maxAbstand : basis;
+    final gedeckelt = basis > grenze ? grenze : basis;
     final streuung = Duration(
         milliseconds: _zufall.nextInt(gedeckelt.inMilliseconds ~/ 2 + 1));
     _fehlversuche++;
@@ -1798,9 +1882,13 @@ class AppState extends ChangeNotifier {
         // nicht ([_siehtHin]).
         if (!_siehtHin && !m.isMine && (erwaehnt || (!_istStumm(m.chatId) && !ruhe))) {
           _ungelesen++;
+          if (_ungelesen == 1) _gemeldeteChats.clear();
+          _gemeldeteChats.add(m.chatId);
           unawaited(Benachrichtigungen.instanz.zeigeNeueNachricht(
               anzahl: _ungelesen,
-              text: _ungelesen == 1 ? einNeuText : mehrereNeuText(_ungelesen)));
+              text: _ungelesen == 1 ? einNeuText : mehrereNeuText(_ungelesen),
+              marke: meldeZiele
+                  .merke(_gemeldeteChats.length == 1 ? m.chatId : null)));
         }
         unawaited(_ladeKontakteNeu());
         // Sie kann eine kuerzere Frist haben als alles, was schon da war.
@@ -2245,10 +2333,14 @@ class AppState extends ChangeNotifier {
     final k = await core.getContacts();
     final g = await core.getGruppen();
     final v = await _holeVorschauen();
-    if (lauf != _kontakteLauf) return;
+    // Auch nicht nach dem Sperren: die Liste ist dann geleert worden, und
+    // hier kaeme sie im Klartext zurueck.
+    if (lauf != _kontakteLauf || gesperrt) return;
+    final vorher = kontakte;
     kontakte = k;
     gruppen = g;
     if (v != null) vorschauen = v;
+    _meldeKontakte(vorher);
     notifyListeners();
   }
 
@@ -4167,6 +4259,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _ladeEinstellungen() async {
     einstellungen = await core.getPreferences();
+    _einstellungenBekannt = true;
     // Die Sperre wird beim Start in MainActivity.onCreate gesetzt, bevor
     // ueberhaupt gezeichnet wird. Hier wird sie nur an die gespeicherte
     // Einstellung angeglichen — moeglicherweise also geloest.
@@ -4465,7 +4558,13 @@ class AppState extends ChangeNotifier {
     _weggelegtUm = null;
     _tipptIn = null;
     _letzteTippMeldung = null;
-    unawaited(Benachrichtigungen.instanz.raeumeAuf());
+    unawaited(Benachrichtigungen.instanz.raeumeAuf(auchFremde: true));
+    // Wohin die Meldungen fuehrten, gehoerte der alten Identitaet.
+    meldeZiele.vergiss();
+    _gemeldeteChats.clear();
+    sprungziel = null;
+    empfangsHindernis = null;
+    _einstellungenBekannt = false;
     einstellungen = const AppPreferences();
     await _wendeSchutzAn();
     notifyListeners();
@@ -4495,6 +4594,8 @@ class AppState extends ChangeNotifier {
   void notifyListeners() {
     if (_entsorgt) return;
     super.notifyListeners();
+    // NACH den Horchern: die Oberflaeche stellt dort die Sprache um.
+    _meldePlan();
   }
 
   @override

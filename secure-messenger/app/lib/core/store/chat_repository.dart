@@ -604,6 +604,7 @@ class ChatRepository {
       ruheAn: lies('ruhe_an') == '1',
       ruheVon: int.tryParse(lies('ruhe_von') ?? '') ?? 22 * 60,
       ruheBis: int.tryParse(lies('ruhe_bis') ?? '') ?? 7 * 60,
+      hinweisStand: int.tryParse(lies('hinweis_stand') ?? '') ?? 0,
       readReceipts: lies('read_receipts') != '0',
       messageLifetime:
           (dauer == null || dauer <= 0) ? null : Duration(seconds: dauer),
@@ -649,6 +650,7 @@ class ChatRepository {
       setze('ruhe_an', p.ruheAn ? '1' : '0');
       setze('ruhe_von', '${p.ruheVon}');
       setze('ruhe_bis', '${p.ruheBis}');
+      setze('hinweis_stand', '${p.hinweisStand}');
       setze('read_receipts', p.readReceipts ? '1' : '0');
       setze('lifetime_seconds', '${p.messageLifetime?.inSeconds ?? 0}');
       setze('block_screenshots', p.blockScreenshots ? '1' : '0');

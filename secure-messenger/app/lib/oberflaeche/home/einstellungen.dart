@@ -10,7 +10,21 @@ extension _Einstellungen on _HomeState {
     final zeit = await showTimePicker(
         context: context,
         initialTime: TimeOfDay(hour: jetzt ~/ 60, minute: jetzt % 60),
-        helpText: anfang ? t('quietFrom') : t('quietTo'));
+        helpText: anfang ? t('quietFrom') : t('quietTo'),
+        // DIE WOERTER SELBST MITGEBEN: Flutters eigene gibt es hier nur auf
+        // Englisch, und die deutsche App fragte nach "AM" oder "PM".
+        cancelText: t('cancel'),
+        confirmText: t('n_meldungen.uhrFertig'),
+        hourLabelText: t('n_meldungen.uhrStunde'),
+        minuteLabelText: t('n_meldungen.uhrMinute'),
+        errorInvalidText: t('n_meldungen.uhrFehler'),
+        builder: (ctx, uhr) {
+          final mq = MediaQuery.of(ctx);
+          return MediaQuery(
+              data: mq.copyWith(
+                  alwaysUse24HourFormat: lang == 'de' || mq.alwaysUse24HourFormat),
+              child: uhr!);
+        });
     if (zeit == null) return;
     final m = zeit.hour * 60 + zeit.minute;
     await st.setzeEinstellungen(anfang
@@ -196,6 +210,11 @@ extension _Einstellungen on _HomeState {
               ])),
         ],
 
+        if (_hinweiseAn == false) ...[
+          const SizedBox(height: 22),
+          _hinweiseAus(wegklickbar: false),
+        ],
+
         // DIE WAHL GIBT ES NUR AUF ANDROID. Weckdienst (UnifiedPush) und
         // Vordergrunddienst sind Android; am Rechner und im Browser bleibt die
         // Verbindung stehen, solange BitDM offen ist. Bis 22.12.2026 stand die
@@ -242,7 +261,11 @@ extension _Einstellungen on _HomeState {
             // Identitaetsschluessel, und der liegt hinter der Sperre.
             if (st.empfangsTakt.an && !st.empfangMoeglich) ...[
               const SizedBox(height: 10),
-              _hinweisKasten(t('bgConflict'), warnend: false),
+              _hinweisKasten(
+                  st.empfangsTakt.angestossen
+                      ? '${t('bgConflict')} ${t('n_meldungen.anstossGesperrt')}'
+                      : t('bgConflict'),
+                  warnend: false),
             ]
             // Und die mildere Form davon: bei 1 oder 5 Minuten empfaengt die
             // App nur, bis die Frist um ist — sie verlaengert sich dafuer
@@ -250,6 +273,18 @@ extension _Einstellungen on _HomeState {
             else if (st.empfangEndetMitFrist) ...[
               const SizedBox(height: 10),
               _hinweisKasten(t('bgUntilLock'), warnend: false),
+            ],
+
+            // WAS GERADE NICHT GEHT, obwohl es eingestellt ist. Eine Wahl, die
+            // still nicht gilt, ist schlimmer als keine.
+            if (st.empfangsHindernis != null || (st.pushGestoert && st.empfangsTakt.angestossen)) ...[
+              const SizedBox(height: 10),
+              KeyedSubtree(
+                key: const ValueKey('empfang-hindernis'),
+                child: _hinweisKasten(t(st.empfangsHindernis != null
+                    ? 'n_meldungen.hindernis'
+                    : 'n_meldungen.pushGestoert')),
+              ),
             ],
 
             // AKKU-OPTIMIERUNG DER HERSTELLER (nur Android): Xiaomi, Samsung

@@ -122,10 +122,15 @@ class EmpfangsDienst {
   ///
   /// Bewusst OHNE Absender und ohne Anzahl: die stuenden auf einem gesperrten
   /// Bildschirm fuer jeden lesbar da.
+  ///
+  /// OB ES GEKLAPPT HAT, steht danach in [laeuft]. Android sagt manchmal nein
+  /// (EmpfangsDienst.starte in Kotlin); bis 22.12.2026 stand hier trotzdem
+  /// `true`, und die App hielt sich fuer empfangsbereit.
   Future<void> starte({required String titel, required String text}) async {
     try {
-      await _kanal.invokeMethod<bool>('starte', {'titel': titel, 'text': text});
-      _laeuft = true;
+      _laeuft = await _kanal.invokeMethod<bool>(
+              'starte', {'titel': titel, 'text': text}) ??
+          false;
     } on PlatformException {
       // Ein fehlgeschlagener Dienst darf die App nicht anhalten. Sie
       // funktioniert dann wie vorher: Nachrichten kommen beim Oeffnen.

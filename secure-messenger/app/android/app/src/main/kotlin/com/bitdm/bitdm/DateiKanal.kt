@@ -2,6 +2,7 @@ package com.bitdm.bitdm
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -60,7 +61,24 @@ import java.io.File
  * Zwischenspeicher zu schaufeln. Bei den fertigen Paketen scheitert derselbe
  * Fall genauso, nur unsichtbar.
  */
-class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandler {
+class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
+
+    /**
+     * Wer gerade Dialoge zeigen kann, oder null, wenn kein Bildschirm da ist.
+     *
+     * DER KANAL LEBT LAENGER ALS DIE ACTIVITY (siehe BitdmMaschine.kt): ein
+     * laufender Versand soll das Wegwischen ueberstehen. Geht die Activity,
+     * waehrend ein Auswahldialog offen ist, kommt dessen Antwort nie mehr —
+     * dann gilt er als abgebrochen, sonst wartete Dart fuer immer.
+     */
+    var traeger: Activity? = null
+        set(neu) {
+            if (neu !== field) brichDialogeAb()
+            field = neu
+        }
+
+    /** Fuer alles ausser den Dialogen reicht der Anwendungs-Context. */
+    private val activity: Context get() = traeger ?: app
 
     companion object {
         const val KANAL = "bitdm/dateien"
@@ -159,7 +177,8 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
             addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         try {
-            activity.startActivityForResult(absicht, ANFRAGE_WAEHLEN)
+            val a = traeger ?: throw ActivityNotFoundException("kein Bildschirm")
+            a.startActivityForResult(absicht, ANFRAGE_WAEHLEN)
         } catch (e: ActivityNotFoundException) {
             wartend = null
             wartendMehrere = false
@@ -187,10 +206,23 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
             putExtra(Intent.EXTRA_TITLE, name ?: "bitdm-sicherung.bin")
         }
         try {
-            activity.startActivityForResult(absicht, ANFRAGE_SPEICHERN)
+            val a = traeger ?: throw ActivityNotFoundException("kein Bildschirm")
+            a.startActivityForResult(absicht, ANFRAGE_SPEICHERN)
         } catch (e: ActivityNotFoundException) {
             speichernWartend = null
             ergebnis.error("keineAuswahl", "Kein Dateiwaehler auf diesem Geraet", null)
+        }
+    }
+
+    private fun brichDialogeAb() {
+        wartend?.let {
+            wartend = null
+            wartendMehrere = false
+            it.success(null)
+        }
+        speichernWartend?.let { (warte, _) ->
+            speichernWartend = null
+            warte.success(false)
         }
     }
 
@@ -585,7 +617,8 @@ class DateiKanal(private val activity: Activity) : MethodChannel.MethodCallHandl
             // App es wird, und braucht deshalb auch keinen <queries>-Eintrag
             // im Manifest. Das passt zu der Entscheidung, QUERY_ALL_PACKAGES
             // zu vermeiden.
-            activity.startActivity(Intent.createChooser(absicht, name))
+            val a = traeger ?: return false
+            a.startActivity(Intent.createChooser(absicht, name))
             true
         } catch (e: ActivityNotFoundException) {
             false

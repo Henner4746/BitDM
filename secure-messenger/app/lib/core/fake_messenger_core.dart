@@ -765,6 +765,16 @@ class FakeMessengerCore implements MessengerCore {
         type: ContactEventType.incomingRequest, contactId: id, at: _now));
   }
 
+  /// Fuer Tests: [von] moechte schreiben. Eine blockierte Adresse kommt wie im
+  /// echten Kern gar nicht erst an.
+  void simuliereAnfrage(String von) {
+    if (_blockiert.containsKey(von)) return;
+    _contacts.putIfAbsent(von,
+        () => Contact(id: von, addedAt: _now, state: ContactState.incomingPending));
+    _contactCtl.add(ContactEvent(
+        type: ContactEventType.incomingRequest, contactId: von, at: _now));
+  }
+
   /// Fuer Tests: [m] kommt an, wie sie ist.
   void simuliereNachricht(Message m) {
     // Von einer blockierten Adresse kommt nichts an, auch nicht in Gruppen.

@@ -179,15 +179,19 @@ extension _KontaktNeu on _HomeState {
       return;
     }
     setState(() => reqErgebnis = r.art == Hinzugefuegt.ungueltig ? null : r);
+    // JETZT und nicht erst bei der Zusage: die ist es ja, die man sonst
+    // verpasst.
+    if (r.art != Hinzugefuegt.ungueltig && r.art != Hinzugefuegt.schonKontakt) {
+      await _frageHinweise('Anfrage');
+    }
   }
 
   /// Oeffnet den Chat mit einem Kontakt, der gerade erst einer wurde.
   Future<void> _zumNeuenChat(String id) async {
-    await Benachrichtigungen.instanz.frageErlaubnis();
-    if (!mounted) return;
     await st.unterhaltungOeffnen(id);
     if (!mounted) return;
     setState(() { reqErgebnis = null; screen = 'chat'; chat = id; });
+    await _frageHinweise('Annahme');
   }
 
   /// Die Karte unter "Anfrage senden": was aus der Anfrage geworden ist.

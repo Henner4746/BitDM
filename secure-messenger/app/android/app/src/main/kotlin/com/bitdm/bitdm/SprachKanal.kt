@@ -31,7 +31,11 @@ import java.io.File
  * "starte" und "stoppe", nur auf Knopfdruck, und die Datei liegt im privaten
  * Bereich der App (filesDir/sprache), den keine andere App sieht.
  */
-class SprachKanal(private val activity: Activity) : MethodChannel.MethodCallHandler {
+class SprachKanal(
+    private val activity: Activity,
+    /** Ob Dart gerade erst anfaengt. Siehe init. */
+    ersterStart: Boolean,
+) : MethodChannel.MethodCallHandler {
 
     companion object {
         const val KANAL = "bitdm/sprache"
@@ -51,8 +55,14 @@ class SprachKanal(private val activity: Activity) : MethodChannel.MethodCallHand
         // ist unverschluesselter Ton, den niemand mehr braucht. Waehrend der
         // Kanal entsteht, laeuft keine Aufnahme — die gehoerte der alten
         // Activity, und die hat sie in raeumeAuf() verworfen.
-        File(activity.filesDir, "sprache").listFiles()?.forEach { alt ->
-            if (alt.name.startsWith("aufnahme-")) alt.delete()
+        //
+        // NUR, WENN DART GERADE ERST ANFAENGT. Seit die Maschine das Schliessen
+        // der Activity ueberlebt (BitdmMaschine.kt), kann hier noch eine
+        // Aufnahme liegen, die Dart in diesem Moment hochlaedt.
+        if (ersterStart) {
+            File(activity.filesDir, "sprache").listFiles()?.forEach { alt ->
+                if (alt.name.startsWith("aufnahme-")) alt.delete()
+            }
         }
     }
 
@@ -200,5 +210,9 @@ class SprachKanal(private val activity: Activity) : MethodChannel.MethodCallHand
     fun raeumeAuf() {
         verwirf()
         halt()
+        // Die Frage nach dem Mikrofon beantwortet niemand mehr. Dart lebt
+        // weiter (BitdmMaschine.kt) und wartete sonst fuer immer darauf.
+        rechteWartet?.success("nein")
+        rechteWartet = null
     }
 }
