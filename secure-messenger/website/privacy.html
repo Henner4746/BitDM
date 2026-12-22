@@ -462,12 +462,18 @@ footer a{color:var(--muted)}
       script of its own that reads the ID from the link and shows it. It sends
       nothing, and the part of the link after the <code>#</code>, where the ID
       is, never reaches our server.</p>
-    <p class="de">BitDM im Browser (<code>bitdm.net/app</code>) speichert deine
-      ID und deine Nachrichten im Speicher des Browsers auf deinem Gerät. Die
+    <!-- main.dart: im Browser InMemorySecretStore; sqlite_zugang.dart: dauerhaft
+         nur mit App-Passwort. -->
+    <p class="de">BitDM im Browser (<code>bitdm.net/app</code>) legt deine ID und
+      deine Nachrichten im Speicher des Browsers auf deinem Gerät ab, wenn du ein
+      App-Passwort festlegst. Ohne App-Passwort gibt es beides nur, solange der
+      Tab offen ist; nach dem Neuladen oder Schließen ist es weg. Die
       Dateien der App kommen von dieser Website, also über Cloudflare. Deine
       Nachrichten gehen direkt zum Relay, nicht über Cloudflare.</p>
     <p class="en">BitDM in the browser (<code>bitdm.net/app</code>) keeps your ID
-      and your messages in the browser's storage on your device. The app's files
+      and your messages in the browser's storage on your device if you set an app
+      password. Without one, both exist only while the tab is open and are gone
+      once you reload or close it. The app's files
       come from this website, so through Cloudflare. Your messages go straight
       to the relay, not through Cloudflare.</p>
   </section>
