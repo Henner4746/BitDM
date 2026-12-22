@@ -5,6 +5,15 @@ Diese Seite auf [Englisch](README.md).
 **Ein verschlüsselter Messenger ohne Telefonnummer, ohne Benutzernamen, ohne
 Konto. Deine Adresse *ist* dein öffentlicher Schlüssel.**
 
+**2.2.0 herunterladen:**
+[Android](https://bitdm.net/bitdm-2.2.0.apk) ·
+[Windows](https://bitdm.net/bitdm-windows-setup-2.2.0.exe) ·
+[Linux](https://github.com/Henner4746/BitDM/releases/download/v2.2.0/bitdm-linux-x64-2.2.0.tar.gz) ·
+[im Browser](https://bitdm.net/app/) ·
+[Hilfe beim Installieren](https://bitdm.net/#download)
+
+<img src="secure-messenger/website/bilder/vorschau-de.png" width="720" alt="BitDM: ein Chat mit Mara, daneben der Satz: Messenger ohne Telefonnummer">
+
 [![Lizenz: AGPL v3](https://img.shields.io/badge/License-AGPL_3.0-6f62a8.svg)](LICENSE)
 ![Version](https://img.shields.io/badge/version-2.2.0-6f62a8)
 ![Plattform](https://img.shields.io/badge/platform-Android_9%2B_%7C_Windows_%7C_Linux_%7C_Web-6f62a8)
@@ -196,24 +205,22 @@ Sicherheitsmerkmal: Raten trifft in 1 von 64 Fällen.
 
 ## Holen
 
-> [!IMPORTANT]
-> **2.0.0 arbeitet nicht mit 1.9.x zusammen.** Beide Seiten müssen
-> aktualisieren. Bis ein Kontakt aktualisiert hat, warten deine Nachrichten an
-> ihn, und der Chat sagt, warum; danach gehen sie von selbst hinaus. Adresse,
-> Chats und Kontakte bleiben, jede Sitzung wird neu aufgebaut. Nutzt du mehrere
-> Geräte, legt das erste aktualisierte die Geräteliste an, und jedes weitere
-> tritt ihr einmal mit einem Code bei.
-
 ### Android
 
-```bash
-curl -fsSLO https://bitdm.net/bitdm-2.2.0.apk
-sha256sum bitdm-2.2.0.apk
-```
+[`bitdm-2.2.0.apk`](https://bitdm.net/bitdm-2.2.0.apk) (53 MB). Auf dem Handy:
 
-Android warnt beim Installieren. Es warnt bei **jeder** App, deren Zertifikat
-Google nicht kennt, und diese Warnung sagt nichts über diese Datei. Diese zwei
-Werte sagen etwas, und sie sind nicht dasselbe:
+1. Dein Browser sagt „Die Datei könnte schädlich sein“. Tippe auf „Trotzdem
+   herunterladen“.
+2. Tippe auf „Öffnen“, sobald die Datei da ist.
+3. Darf dein Browser noch keine Apps installieren, tippe auf „Einstellungen“
+   und schalte „Dieser Quelle vertrauen“ ein. Auf manchen Handys heißt der
+   Schalter etwas anders.
+4. Tippe auf „Installieren“. Kommt die Frage nicht von selbst, geh einen
+   Schritt zurück.
+
+Android fragt das bei **jeder** App, die nicht aus dem Play Store kommt. Über
+diese Datei sagt die Frage nichts. Diese zwei Werte sagen etwas, und sie sind
+nicht dasselbe:
 
 | Was | Wert |
 |---|---|
@@ -221,6 +228,7 @@ Werte sagen etwas, und sie sind nicht dasselbe:
 | **Signierschlüssel** (Zertifikatsabdruck) | `e325b01c08a1a679b6aac20ac9ae3ee255591b46b37dd92717f97085acc22063` |
 
 ```bash
+sha256sum bitdm-2.2.0.apk
 apksigner verify --print-certs bitdm-2.2.0.apk
 ```
 
@@ -233,17 +241,18 @@ Braucht **Android 9 oder neuer.** Der Nahbereich braucht **Android 12**;
 darunter verweigert die App ihn mit einem klaren Grund, statt nach der
 Standortberechtigung zu fragen, die eine BLE-Suche dort sonst verlangt.
 
-**Updates von selbst:** [Obtainium](https://github.com/ImranR98/Obtainium) holt
+**Updates von selbst:** am einfachsten über die kostenlose App
+[F-Droid](https://f-droid.org) mit unserem eigenen Verzeichnis (Adresse,
+Fingerabdruck und QR-Code auf [bitdm.net](https://bitdm.net/#download)); es
+liefert dieselbe APK. Auch [Obtainium](https://github.com/ImranR98/Obtainium) geht: Es holt
 jede neue Fassung direkt aus den GitHub-Releases, dieselbe Datei wie oben, von
 Android gegen denselben Signierschlüssel geprüft.
 [BitDM in Obtainium hinzufügen](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.bitdm.bitdm%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FHenner4746%2FBitDM%22%2C%22author%22%3A%22Henner4746%22%2C%22name%22%3A%22BitDM%22%7D) (der Link geht über Obtainiums
 eigene Weiterleitungsseite, weil GitHub `obtainium://`-Links entfernt; auf
-[bitdm.net](https://bitdm.net) öffnet der Knopf Obtainium direkt).
+[bitdm.net](https://bitdm.net) öffnet der Verweis Obtainium direkt).
 
-**F-Droid und Google Play:** In keinem der beiden offiziellen Kataloge. Du kannst
-stattdessen unser eigenes F-Droid-Verzeichnis hinzufügen (Adresse und
-Fingerabdruck auf [bitdm.net](https://bitdm.net/#download)); es liefert dieselbe
-APK. Gebaut wird sie trotzdem reproduzierbar mit F-Droids eigenen Werkzeugen
+In den offiziellen Katalogen von F-Droid und Google Play steht BitDM nicht.
+Gebaut wird die APK trotzdem reproduzierbar mit F-Droids eigenen Werkzeugen
 (`fdroid build`, Workflow `.github/workflows/android-fdroid.yml`); F-Droids
 Testbau von 1.9.1 war bitgleich mit der APK oben.
 
@@ -290,7 +299,8 @@ die Zuordnung der Meldungen.
 
 ### Linux
 
-`bitdm-linux-x64-2.2.0.tar.gz` am
+[`bitdm-linux-x64-2.2.0.tar.gz`](https://github.com/Henner4746/BitDM/releases/download/v2.2.0/bitdm-linux-x64-2.2.0.tar.gz)
+(16.051.802 Byte) vom
 [GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/v2.2.0),
 gebaut von [`.github/workflows/linux.yml`](.github/workflows/linux.yml) auf
 Ubuntu 22.04 aus dem markierten Quellcode.
@@ -303,7 +313,7 @@ Am Release hängt außerdem ein Herkunftsnachweis:
 `gh attestation verify bitdm-linux-x64-2.2.0.tar.gz -R Henner4746/BitDM`
 prüft, dass die Datei aus genau diesem Workflow für das Tag `v2.2.0` stammt.
 
-Auspacken und `./bitdm` starten; Schritt für Schritt, auch mit Menüeintrag:
+In einen eigenen Ordner entpacken und dort `./bitdm` starten; Schritt für Schritt, auch mit Menüeintrag:
 [`docs/LINUX.md`](secure-messenger/docs/LINUX.md). Gebraucht werden GTK 3, libsecret und
 dahinter ein entsperrter Schlüsselbund (GNOME Keyring oder ein anderer Secret
 Service). Fehlt er, zeigt 2.0.0 eine Meldung mit „Erneut versuchen“ statt eines
@@ -324,6 +334,13 @@ Neustart.
 
 <https://bitdm.net/app/>: dieselbe App für den Browser übersetzt, ohne fremdes
 CDN ausgeliefert. Die Grenzen stehen unter [Bekannte Lücken](#bekannte-lücken).
+
+### Du kommst von 1.9.x?
+
+Ab 2.0.0 arbeitet BitDM nicht mehr mit 1.9.x zusammen, beide Seiten müssen also
+aktualisieren. Bis dahin warten deine Nachrichten, der Chat sagt, warum, und
+danach gehen sie von selbst hinaus. Adresse, Chats und Kontakte bleiben. Nutzt
+du mehrere Geräte, tritt jedes weitere einmal mit einem Code bei.
 
 ---
 

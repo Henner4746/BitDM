@@ -64,15 +64,21 @@ deshalb bereits umgesetzt und nachgewiesen; die Punkte 1 bis 4 stehen noch aus.
 - **Dateinamen, Größen und Version** der Downloads stehen in `index.html`
   **und** in `add.html` (je Gerät und unter „Anderes Gerät“). Beide anfassen,
   `app/test/web/einladungsseite_test.dart` vergleicht sie.
-- In der Linux-Karte von `index.html` steht der Dateiname
-  (`bitdm-linux-x64-<fassung>.tar.gz`) zusätzlich im Fließtext.
+- **Linux** lädt seit 22.12.2026 direkt vom GitHub-Release
+  (`…/releases/download/v<fassung>/bitdm-linux-x64-<fassung>.tar.gz`): zweimal in
+  `index.html`, zweimal in `add.html` und in den READMEs. Der Prüfwert steht in
+  der Linux-Karte von `index.html`; aus der geladenen Datei rechnen und mit der
+  `.sha256` am Release vergleichen. Erst einspielen, wenn das Paket am Release
+  hängt, sonst führt der Knopf ins Leere.
 - Der Satz zu den Benachrichtigungen in der Linux-Karte heißt seit 2.2.0:
   „Benachrichtigungen sind dabei, auf einem echten Rechner aber noch nicht
   geprüft.“ Ganz entfallen darf er erst, wenn sie unter Linux auf einem echten Rechner geprüft sind
   (siehe `../docs/LINUX.md`). Nie einen Termin versprechen.
 - Die Hilfe-Antworten der App zu Obtainium und F-Droid
-  (`app/lib/texte/hilfe.dart`) müssen zu `index.html` passen (Knopf „Zu
-  Obtainium hinzufügen“, Bereich `#download`).
+  (`app/lib/texte/hilfe.dart`) müssen zu `index.html` passen („In Obtainium
+  hinzufügen“, Bereich `#download`).
+- Die Schritte beim Installieren (Warnung, „Dieser Quelle vertrauen“,
+  „Installieren“) stehen in `index.html`, `add.html` und beiden READMEs.
 - Der Anker `#grenzen` („Was BitDM nicht kann“) ist ein Ziel aus der App
   („Mehr erfahren“ im Einstieg und unter Über BitDM) und muss bleiben.
 - `privacy.html` beschreibt, was die Server speichern und wie lange. Ändert sich
@@ -117,9 +123,10 @@ App hält es genauso (`app/lib/core/einladung.dart`).
   BitDM einen eigenen Speicher und kennt weder die Identität noch die Einladung
   aus Safari. Deshalb erst kopieren und ablegen, dann einrichten.
 - **Mac, Chromebook:** „Im Browser starten“.
-- **Windows, Linux:** laden, „Einladung kopieren“, in BitDM einfügen, denn
-  `bitdm://` ist dort noch nicht überall angemeldet. Unbekannte Geräte sehen
-  beide Downloads.
+- **Windows, Linux:** „Im Browser starten“ zuerst, dort ist die Einladung schon
+  ausgefüllt. Darunter der Weg als Programm: laden, „Einladung kopieren“, in
+  BitDM einfügen, denn `bitdm://` ist dort noch nicht überall angemeldet.
+  Unbekannte Geräte sehen beide Downloads.
 
 Für die Web-App immer `/app/#add=<ID>` verlinken, nie `?add=<ID>`, denn der Teil
 nach `#` geht nicht an den Server. Aus demselben Grund hat die Seite keine

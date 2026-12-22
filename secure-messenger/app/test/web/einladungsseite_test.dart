@@ -105,7 +105,6 @@ void main() {
     final start = File('$web/index.html').readAsStringSync();
     final apk = RegExp(r'bitdm-\d+\.\d+\.\d+\.apk');
     final exe = RegExp(r'bitdm-windows-setup-\d+\.\d+\.\d+\.exe');
-    final tag = RegExp(r'BitDM/releases/tag/v\d+\.\d+\.\d+');
     final tar = RegExp(r'bitdm-linux-x64-\d+\.\d+\.\d+\.tar\.gz');
     for (final muster in [apk, exe, tar]) {
       final hier = muster.allMatches(html).map((m) => m[0]).toSet();
@@ -113,8 +112,12 @@ void main() {
       expect(start, contains(hier.single!), reason: '$muster');
     }
     final version = RegExp(r'\d+\.\d+\.\d+').firstMatch(apk.firstMatch(html)![0]!)![0];
-    expect(tag.allMatches(html).map((m) => m[0]).toSet(),
-        {'BitDM/releases/tag/v$version'});
+    // Linux direkt auf die Datei, in derselben Version, hier wie dort.
+    final linux = 'https://github.com/Henner4746/BitDM/releases/download/'
+        'v$version/bitdm-linux-x64-$version.tar.gz';
+    expect(RegExp('href="(https://github.com/[^"]*/releases/[^"]*)"')
+        .allMatches(html).map((m) => m[1]).toSet(), {linux});
+    expect(start, contains('href="$linux"'));
   });
 
   test('Jeder Text steht in beiden Sprachen da', () {
@@ -137,12 +140,37 @@ void main() {
     }
   });
 
-  test('Linux: GitHub geht in einem eigenen Tab auf', () {
-    // Sonst ist die Seite weg, bevor Schritt 2 die Einladung kopiert hat.
-    final knopf = RegExp('<a class="btn btn-primary" data-system="linux"[^>]*>')
-        .firstMatch(mitte)![0]!;
-    expect(knopf, contains('target="_blank"'));
-    expect(knopf, contains('rel="noopener"'));
+  test('Der erste Knopf: am Android-Handy BitDM laden, sonst der Browser', () {
+    String erster(String weg) {
+      final ab = mitte.indexOf('<section class="weg" data-fuer="$weg">');
+      final teil = mitte.substring(ab, mitte.indexOf('</section>', ab));
+      return RegExp('<a class="btn[^>]*>').firstMatch(teil)![0]!;
+    }
+
+    expect(erster('android'), contains('id="apk"'));
+    // Am PC stand er bis 22.12.2026 ganz unten, unter drei Schritten.
+    for (final weg in ['iphone', 'mac', 'pc']) {
+      expect(erster(weg), contains('browser-link'), reason: weg);
+      expect(erster(weg), contains('btn-primary'), reason: weg);
+    }
+  });
+
+  test('Android: die Warnung steht offen da, der Schalter heisst richtig', () {
+    final offen = mitte.replaceAll(RegExp('<details.*?</details>', dotAll: true), '');
+    for (final s in [
+      '„Die Datei könnte schädlich sein“',
+      '„Trotzdem herunterladen“',
+      '“File might be harmful”',
+      '“Download anyway”',
+    ]) {
+      expect(offen, contains(s));
+    }
+    expect(mitte, contains('„Dieser Quelle vertrauen“'));
+    // "Installieren" kommt meist von selbst; wer dann zurueckgeht, bricht ab.
+    expect(mitte, contains('Kommt „Installieren“ nicht von selbst, geh einen Schritt zurück'));
+    // Nach dem Tippen sagt die Seite, wie es weitergeht.
+    expect(mitte, contains('id="apk-laedt" role="status" hidden'));
+    expect(seite, contains("el('apk-laedt').hidden = false;"));
   });
 
   group('Die Seite liest einen Link wie die App', () {
