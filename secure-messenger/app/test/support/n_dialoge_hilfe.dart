@@ -108,6 +108,12 @@ String demoId(AppState st, String ende) => st.aktiveKontakte
     .id;
 
 Future<void> oeffneDemoChat(WidgetTester tester, [String teil = demoEins]) async {
+  // Auf einem langsamen Rechner stehen die Kontakte noch nicht da.
+  for (var i = 0; i < 200 && textMit(teil).evaluate().isEmpty; i++) {
+    await tester.runAsync(
+        () async => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump(const Duration(milliseconds: 20));
+  }
   await tester.tap(textMit(teil).first, warnIfMissed: false);
   await warte(tester);
 }
