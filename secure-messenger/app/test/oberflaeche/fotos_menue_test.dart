@@ -231,7 +231,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('foto-senden')));
       // Echte Dateien (Bereinigung) und die Uhr des Entwurfskerns, im Wechsel.
-      for (var i = 0; i < 80; i++) {
+      for (var i = 0; i < 600; i++) {
         await tester.runAsync(
             () async => Future<void>.delayed(const Duration(milliseconds: 20)));
         await tester.pump(const Duration(milliseconds: 100));
