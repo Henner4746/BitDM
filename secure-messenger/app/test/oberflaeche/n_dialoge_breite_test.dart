@@ -112,6 +112,9 @@ void main() {
             groesse: const Size(500, 480), schrift: schrift, sprache: sprache);
         await oeffneDemoChat(tester);
         await rechtsklick(tester, textMit('Yes, everything arrived.').last);
+        for (var i = 0; i < 40 && mausMenue.evaluate().isEmpty; i++) {
+          await warte(tester, 40);
+        }
         final r = tester.getRect(mausMenue);
         expect(r.left, greaterThanOrEqualTo(8));
         expect(r.top, greaterThanOrEqualTo(8));

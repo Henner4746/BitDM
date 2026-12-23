@@ -180,6 +180,11 @@ void main() {
     test('das richtige Passwort bestaetigt, ohne neu zu entsperren', () async {
       await st.fuegePasswortHinzu(echtes);
       expect(st.brauchtFrischeAnmeldung, isTrue);
+      // Der Uebungskern meldet gut eine Sekunde nach dem Start eine Anfrage.
+      // Erst zaehlen, wenn sie da ist.
+      for (var i = 0; i < 250 && st.kontakte.length < 3; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
       final kontakteVorher = st.kontakte.length;
       expect(await st.bestaetigeMitPasswort(echtes), isTrue);
       expect(st.gesperrt, isFalse);
