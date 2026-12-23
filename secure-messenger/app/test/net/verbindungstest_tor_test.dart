@@ -5,6 +5,7 @@
 // der es verursachte, kam nirgends vor. Jetzt gibt es einen eigenen Schritt,
 // der den Proxy mit dem SOCKS5-Gruss fragt.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bitdm/core/anhang/lager_client.dart';
@@ -36,6 +37,14 @@ class _Relay extends Fake implements RelayClient {
   @override
   dynamic noSuchMethod(Invocation i) =>
       i.memberName == #fetchBundle ? Future<Never>.error('egal') : super.noSuchMethod(i);
+}
+
+/// Eine frische Leitung, auf der noch nichts zurueckkommt: der Relay raeumt
+/// erst die alte weg (relay_client.dart, `anlaufFrist`).
+class _StummesRelay extends _Relay {
+  @override
+  Future<bool> lebt({Duration? frist, Duration hoechstensStill = Duration.zero}) =>
+      Completer<bool>().future;
 }
 
 class _Umgebung implements TestUmgebung {
@@ -167,6 +176,19 @@ void main() {
         Befund.gut);
     expect(b.ersterFehler!.schluessel, 'pruefRelay');
     expect(b.ersterFehler!.rat, 'n_leitung.ratServer');
+  });
+
+  // Die Leitung stand eben noch: dann ist es nicht das fremde Netz, und "nimm
+  // ein anderes" waere der falsche Rat.
+  test('LEITUNG OFFEN, ABER NOCH STUMM: gleich noch einmal, nicht das Netz wechseln',
+      () async {
+    final b = await Verbindungstest(_Umgebung(null, relayClient: _StummesRelay()),
+        imBrowser: false,
+        zeitgrenze: const Duration(milliseconds: 200),
+        netzlage: (_, {ohneNamen = false}) async => Netzlage.da).lauf();
+    expect(b.ersterFehler!.schluessel, 'pruefRelay');
+    expect(b.ersterFehler!.hinweis, 'n_leitung.keineAntwort');
+    expect(b.ersterFehler!.rat, 'n_leitung.ratGleich');
   });
 
   test('UEBER TOR wird kein Name aufgeloest', () async {

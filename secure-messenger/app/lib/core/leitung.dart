@@ -64,6 +64,7 @@ extension Leitung on RealMessengerCore {
   set leitungBeobachten(bool an) {
     _leitung.gewollt = an;
     _stelleLeitungswache();
+    if (_leitung.unbekannt.isNotEmpty) _planeUnbekannte();
   }
 
   /// Wann zuletzt etwas vom Relay kam, solange die Leitung steht.
@@ -100,6 +101,23 @@ extension Leitung on RealMessengerCore {
     }
   }
 
+  /// "Neu verbinden", obwohl die Leitung zu stehen scheint: sie ist SOFORT
+  /// vergessen, geschlossen wird sie nebenher.
+  ///
+  /// NICHT [disconnect]: das wartet, bis sie zu ist, und eine tote braucht dafuer
+  /// Sekunden, in denen weiter "Verbunden" da stand.
+  void leitungAufgeben() {
+    final r = _relay;
+    if (r == null || _conn != ConnectionState.online) return;
+    _geraeuschTakt?.cancel();
+    _abgleich.halte();
+    unawaited(_relayAbo?.cancel());
+    _relayAbo = null;
+    _relay = null;
+    _setzeVerbindung(ConnectionState.disconnected);
+    unawaited(_gibAuf(r));
+  }
+
   // ═════════════════════════════════════════ Kennt der Relay diese ID?
   //
   // Bis 22.12.2026 stand nach einer Anfrage an eine ID, die es nicht gibt,
@@ -124,11 +142,15 @@ extension Leitung on RealMessengerCore {
     }
   }
 
+  void _planeUnbekannte() {
+    final l = _leitung;
+    if (!l.gewollt) return;
+    l.fragtWieder ??= Timer(l.unbekannteAlle, _frageUnbekannteWieder);
+  }
+
   void _merkeUnbekannt(String an, bool unbekannt) {
     final l = _leitung;
-    if (unbekannt && l.gewollt) {
-      l.fragtWieder ??= Timer(l.unbekannteAlle, _frageUnbekannteWieder);
-    }
+    if (unbekannt) _planeUnbekannte();
     final neu = unbekannt ? l.unbekannt.add(an) : l.unbekannt.remove(an);
     if (neu && !l.wechsel.isClosed) l.wechsel.add(null);
   }

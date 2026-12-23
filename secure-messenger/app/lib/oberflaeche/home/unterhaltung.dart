@@ -813,7 +813,10 @@ extension _Unterhaltung on _HomeState {
                       _neueZeile,
                   ..._befehlsTasten(),
                 },
-                child: TextField(
+                // EIN EIGENER KNOTEN FUER DIE VORLESEHILFE. Ohne ihn ging das
+                // Feld im schmalen Browser in dem der ganzen Seite auf und lag
+                // damit ueber dem ganzen Chat (Zweiertest vom 22.12.2026).
+                child: Semantics(container: true, child: TextField(
                 key: const ValueKey('schreibfeld'),
                 controller: draftCtl,
                 focusNode: _entwurfFokus,
@@ -869,7 +872,7 @@ extension _Unterhaltung on _HomeState {
                     // Umgebrochen stand bei grosser Schrift "Nachrich / t" da.
                     hintMaxLines: 1,
                     hintStyle: mono(size: 14, color: p.dim)),
-              ),
+              )),
               ),
             ),
           ),

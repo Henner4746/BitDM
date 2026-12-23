@@ -275,6 +275,31 @@ void main() {
     expect(st.offeneVersande, hasLength(2));
   });
 
+  test('CHAT LEEREN: DIE MELDUNG ZUR DATEI GEHT MIT, DIE EINES ANDEREN CHATS BLEIBT', () async {
+    final andere = (await kern.getContacts()).firstWhere((k) => k.id != an).id;
+    kern.wirft = const SocketException('weg');
+    await st.versende(versand([datei('plan.txt')]));
+    expect(st.letzterFehler, 'anhangNetz');
+    await st.leereChat(andere);
+    expect(st.letzterFehler, 'anhangNetz');
+    await st.leereChat(an);
+    expect(st.letzterFehler, isNull,
+        reason: '"nicht gesendet" stand ueber einem leeren Chat, zu einer Datei, die es nicht mehr gibt');
+  });
+
+  test('CHAT LEEREN MITTEN IN DREI FOTOS: KEINS GEHT MEHR, AUCH DIE UNTERSCHRIFT NICHT', () async {
+    final lauf = st.versende(
+        versand([foto('a.png'), foto('b.png'), foto('c.png')], text: 'Vom See'));
+    await bis(() => st.fortschritt[st.schwebendeKennung] != null);
+    await st.leereChat(an);
+    final r = await lauf;
+    expect(r, (gesendet: 0, unterschriftGesendet: false, offen: false));
+    expect(kern.gesendet, hasLength(1), reason: 'die uebrigen Fotos liefen weiter');
+    expect(st.offeneVersande, isEmpty);
+    expect(frei, 1);
+    expect(st.verlaufVon(an), isEmpty);
+  });
+
   test('CHAT LEEREN, WAEHREND ES HOCHLAEDT: ES BRICHT AB UND KOMMT NICHT ZURUECK', () async {
     final lauf = st.versende(versand([datei('gross.txt', 4096)]));
     await bis(() => st.fortschritt[st.schwebendeKennung] != null);

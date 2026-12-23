@@ -1,0 +1,1 @@
+Kleine Nachbesserungen zu 2.3.0: „Neu verbinden“ wirkt sofort. Der Abgleich zwischen deinen Geräten bricht auf langsamen Leitungen nicht mehr ab. App-Passwort und 12 Wörter siehst du beim Tippen auch quer mit offener Tastatur. Der Schutz vor Doppeltipps verschluckt keinen gewollten Tipp mehr. Fenster zum Ausfüllen nennen der Vorlesehilfe ihren Titel.

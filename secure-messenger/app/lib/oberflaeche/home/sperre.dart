@@ -685,6 +685,9 @@ extension _Sperre on _HomeState {
         builder: (ctx) => AlertDialog(
           key: const ValueKey('nachweis-woerter'),
           backgroundColor: p.surf,
+          // Wie in [_frageGeheimnis].
+          scrollable: true,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
           title: Text(t('n_sperre.nachweisWoerter'), style: doto(size: 17, color: p.ink)),
           content: TextField(
             controller: phraseCtl,
@@ -799,26 +802,29 @@ extension _Sperre on _HomeState {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: p.surf,
+        // DIE UEBERSCHRIFT ROLLT MIT, und der Rand oben und unten ist schmal:
+        // quer mit Tastatur bleiben 160 dp, und Titel und Knoepfe nahmen sie
+        // ganz. Das Passwort tippte man blind (22.12.2026).
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(color: p.line)),
         title: Text(titel, style: doto(size: 17, color: p.ink)),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (frage != null) ...[
-              Text(frage, style: mono(size: 12, color: p.muted, height: 1.5)),
-              const SizedBox(height: 10),
-            ],
-            // KEINE PUNKTE ALS PLATZHALTER: "••••••" im leeren Feld sah aus wie
-            // ein schon eingetragenes Passwort (Erstnutzer, 22.12.2026).
-            _nacktesGeheimFeld(ctl, nurZahlen ? '' : t('pwHint'),
-                autofokus: true,
-                nurZahlen: nurZahlen,
-                beiFertig: () => Navigator.of(ctx).pop(true)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (frage != null) ...[
+            Text(frage, style: mono(size: 12, color: p.muted, height: 1.5)),
             const SizedBox(height: 10),
-            Text(hinweis, style: mono(size: 11, color: p.dim, height: 1.5)),
-          ]),
-        ),
+          ],
+          // KEINE PUNKTE ALS PLATZHALTER: "••••••" im leeren Feld sah aus wie
+          // ein schon eingetragenes Passwort (Erstnutzer, 22.12.2026).
+          _nacktesGeheimFeld(ctl, nurZahlen ? '' : t('pwHint'),
+              autofokus: true,
+              nurZahlen: nurZahlen,
+              beiFertig: () => Navigator.of(ctx).pop(true)),
+          const SizedBox(height: 10),
+          Text(hinweis, style: mono(size: 11, color: p.dim, height: 1.5)),
+        ]),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),

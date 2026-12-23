@@ -150,6 +150,15 @@ void main() {
       await st.setzeEinstellungen(
           st.einstellungen.copyWith(sprache: sprache, thema: thema));
       await st.fuegeBiometrieHinzu();
+      // Der Zettel wird nebenher geschrieben. Auf einem langsamen Rechner
+      // dauert das laenger als [ruhe], und der Kaltstart danach faende keinen.
+      final soll = AnzeigeMerker(sprache: sprache, thema: thema);
+      final ende = DateTime.now().add(const Duration(seconds: 10));
+      while (DateTime.now().isBefore(ende) &&
+          !(zettel.existiert() &&
+              AnzeigeMerker.ausText(await zettel.lies()) == soll)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
       await ruhe();
       return st;
     }

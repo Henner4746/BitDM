@@ -71,6 +71,23 @@ void main() {
         hasLength(1));
   }, timeout: const Timeout(Duration(minutes: 2)));
 
+  // Bei "Staendig" bleibt die Verbindung im Hintergrund stehen: dort fragt
+  // niemand, und beim Zurueckkommen verbindet sich nichts neu.
+  test('KAM DIE ABSAGE IM HINTERGRUND, wird gefragt, sobald jemand hinsieht',
+      () async {
+    final id = bob.core.myId;
+    anna.core
+        .leitungsfristenFuerTest(unbekannteAlle: const Duration(seconds: 1));
+    await anna.core.addContact(id);
+    expect(await Nutzer.warteBis(() => anna.core.relayKenntNicht(id)), isTrue);
+    await bob.core.connect();
+    await Future<void>.delayed(const Duration(seconds: 2));
+    expect(anna.core.relayKenntNicht(id), isTrue);
+
+    anna.core.leitungBeobachten = true;
+    expect(await Nutzer.warteBis(() => !anna.core.relayKenntNicht(id)), isTrue);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   test('EINE BEKANNTE ID wird nie so vermerkt', () async {
     await bob.core.connect();
     await anna.core.addContact(bob.core.myId);

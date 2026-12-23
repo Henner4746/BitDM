@@ -68,6 +68,13 @@ def knoten() -> list[dict]:
         if "permissioncontroller" in xml:
             dialog_weg(xml)
             continue
+        # "Pixel Launcher isn't responding": auf einem langsamen Runner haengt
+        # der Startbildschirm, und seine Meldung liegt ueber BitDM (Lauf vom
+        # 23.12.2026). Meldet sich BitDM selbst so, bleibt sie stehen und die
+        # Probe rot.
+        if fremde_meldung(xml):
+            dialog_weg(xml)
+            continue
         if len(re.findall(r"<node", xml)) >= 4:
             break
         time.sleep(0.8)
@@ -86,11 +93,17 @@ def knoten() -> list[dict]:
     return liste
 
 
+def fremde_meldung(xml: str) -> bool:
+    t = html.unescape(xml)
+    return re.search(r'text="[^"]*isn.t responding"', t) is not None and \
+        re.search(r'text="BitDM[^"]*isn.t responding"', t) is None
+
+
 def dialog_weg(xml: str) -> None:
     for m in re.finditer(r"<node[^>]*/?>", xml):
         k = m.group(0)
         t = re.search(r'\stext="([^"]*)"', k)
-        if t and re.match(r"^(Allow|OK|While using the app|Don.t allow)$", t.group(1)):
+        if t and re.match(r"^(Allow|OK|While using the app|Don.t allow|Close app)$", t.group(1)):
             b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', k)
             x0, y0, x1, y1 = map(int, b.groups())
             adb("shell", "input", "tap", str((x0 + x1) // 2), str((y0 + y1) // 2))

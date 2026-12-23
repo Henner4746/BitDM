@@ -3,11 +3,13 @@
 // Funde 3, 7, 8)
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/crypto/address.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/verbindungstest.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/home.dart' show ohneAdressen;
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -173,6 +175,29 @@ void main() {
     await warte(tester);
   });
 
+  // Android trennt im Hintergrund, danach sperrt die App. Wer fuer seine PIN
+  // laenger als sechs Sekunden brauchte, sah die Zeile nach dem Entsperren
+  // aufblitzen. Der Start geht durch dieselbe Stelle ([AppState._hoereZu]).
+  testWidgets('NACH DEM ENTSPERREN FAENGT DIE UHR NEU AN', (tester) async {
+    final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(
+        const MethodChannel('bitdm/fenster'), (_) async => true);
+    addTearDown(() => m.setMockMethodCallHandler(
+        const MethodChannel('bitdm/fenster'), null));
+    final st = AppState(FakeMessengerCore()..simulateExistingIdentity = true)
+      ..ohneNetzSeit = DateTime.now().subtract(const Duration(minutes: 1));
+    addTearDown(st.dispose);
+    await tester.runAsync(() async {
+      await st.boot();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    final seit = st.ohneNetzSeit;
+    expect(
+        seit == null ||
+            DateTime.now().difference(seit) < const Duration(seconds: 5),
+        isTrue);
+  });
+
   // ── Nur in der Naehe ──────────────────────────────────────────────────────
 
   testWidgets('NUR IN DER NAEHE STEHT IN DER LISTE, mit Ausschalter',
@@ -305,7 +330,8 @@ void main() {
     expect(find.text('Connection refused'), findsOneWidget);
 
     // Selbst wenn eine Meldung einmal eine Adresse nennt.
-    st.letzteTechnischeMeldung = 'x ${st.meineAdresse} y ${_Kern.an}';
+    final eigene = _Kern.an.split('').reversed.join();
+    st.letzteTechnischeMeldung = 'x $eigene y ${_Kern.an}';
     final knopf = find.text(en('n_leitung.kopieren').toUpperCase());
     await tester.ensureVisible(knopf);
     await tester.pump(const Duration(milliseconds: 300));
@@ -314,11 +340,28 @@ void main() {
     expect(kopiert, isNotNull);
     expect(kopiert, contains('OK Internet'));
     expect(kopiert, contains('! ${en('pruefRelay')} · No answer within 12 seconds. (Connection refused)'));
-    expect(kopiert, isNot(contains(_Kern.an)));
-    expect(kopiert, isNot(contains(st.meineAdresse)));
-    expect(kopiert!.toLowerCase(), isNot(contains(_Kern.an.substring(0, 20))));
+    expect(kopiert, endsWith(': x [ID] y [ID]'));
     expect(find.text(en('copied').toUpperCase()), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  test('NUR ADRESSEN FALLEN HERAUS, keine gewoehnlichen Saetze', () {
+    for (final a in [
+      _Kern.an,
+      _Kern.an.toUpperCase(),
+      BitdmAddress.format(_Kern.an),
+    ]) {
+      expect(ohneAdressen('an $a: weg'), 'an [ID]: weg');
+      // Das Wort davor hat genau vier Zeichen, wie eine Gruppe.
+      expect(ohneAdressen('from $a to $a'), 'from [ID] to [ID]');
+      // Klebt etwas daran, bleibt trotzdem nichts von ihr uebrig.
+      expect(ohneAdressen('%2F$a'), endsWith('[ID]'));
+    }
+    expect(ohneAdressen('from ${BitdmAddress.format(_Kern.an, separator: ' ')}'),
+        '[ID]');
+    const satz = 'Turn on Bluetooth on this device and allow BitDM to use '
+        'nearby devices';
+    expect(ohneAdressen(satz), satz);
   });
 
   // ── Passt es ueberall hin? ────────────────────────────────────────────────

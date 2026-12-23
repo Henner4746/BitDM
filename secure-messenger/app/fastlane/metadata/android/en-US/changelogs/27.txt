@@ -1,0 +1,1 @@
+Small fixes on top of 2.3.0: “Reconnect” works at once. Syncing between your own devices no longer breaks off on slow connections. You can see your app password and 12 words while typing, even in landscape with the keyboard open. The double-tap guard no longer swallows a tap you meant. Forms tell your screen reader their title.

@@ -60,6 +60,23 @@ void main() {
     await warte(tester, 2400);
   }, plattform: TargetPlatform.linux);
 
+  // Ohne eigenen Knoten ging das Feld im schmalen Browser in dem der ganzen
+  // Seite auf und lag fuer die Vorlesehilfe ueber dem ganzen Chat.
+  aufPlattform('DAS SCHREIBFELD IST FUER DIE VORLESEHILFE NUR SO GROSS WIE ES IST',
+      (tester) async {
+    imBrowserFuerTests = true;
+    await starteApp(tester, groesse: const Size(390, 844));
+    await oeffneDemoChat(tester);
+    final felder = [
+      for (final k in find.semantics
+          .byPredicate((k) => k.flagsCollection.isTextField)
+          .evaluate())
+        k.rect.size
+    ];
+    expect(felder, hasLength(1));
+    expect(felder.single.height, lessThan(120));
+  }, plattform: TargetPlatform.linux);
+
   aufPlattform('IM PROGRAMM BLEIBT ES BEI "SENDEN"', (tester) async {
     await starteApp(tester);
     await oeffneDemoChat(tester);

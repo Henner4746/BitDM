@@ -4,6 +4,21 @@ Alle Fassungen der App BitDM. Details und Belege je Funktion:
 [`secure-messenger/docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md).
 Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <https://bitdm.net>.
 
+## 2.3.1 (23.12.2026)
+
+**Kleine Nachbesserungen zu 2.3.0.** Sie wurden bei der großen Prüfung vom 22.12.2026 gefunden, waren aber zu spät für 2.3.0.
+
+- „Neu verbinden“ wirkt sofort. War die Leitung tot, stand bisher noch sekundenlang „Verbunden“ da, und ein zweiter Druck konnte die neue Verbindung wieder als getrennt anzeigen.
+- Auf langsamen Leitungen bricht der Abgleich zwischen deinen eigenen Geräten nicht mehr mittendrin ab. Große Stücke bekommen jetzt mehr Zeit.
+- „Verbindung prüfen“ rät nicht mehr zu einem anderen Netz, wenn der Server nur noch nicht geantwortet hat. Es sagt dann, dass du es gleich noch einmal versuchen sollst.
+- Kopierst du das Ergebnis von „Verbindung prüfen“, werden nur noch BitDM-IDs durch `[ID]` ersetzt, nicht mehr aus Versehen ganze Sätze.
+- App-Passwort, PIN des Sicherheitsschlüssels und die 12 Wörter siehst du beim Tippen auch quer mit offener Tastatur.
+- Der Schutz vor Doppeltipps verschluckt keinen gewollten Tipp auf einen Knopf daneben mehr.
+- „Chat leeren“ nimmt auch die Meldung zu einer nicht gesendeten Datei mit.
+- Fenster zum Ausfüllen nennen Vorlesehilfen wie TalkBack ihren Titel.
+- Im Browser mit Vorlesehilfe gehen beliebig viele Nachrichten hintereinander hinaus. Bisher nahm das Schreibfeld nach der ersten oft keinen Buchstaben mehr an.
+- Kennt der Server eine ID nicht, fragt BitDM auch dann später noch einmal nach, wenn die Absage im Hintergrund kam. Nach dem Entsperren blitzt „Keine Verbindung“ nicht mehr auf.
+
 ## 2.3.0 (22.12.2026)
 
 **Große Prüfung vom 22.12.2026.** Die App wurde Menü für Menü auf virtuellen Android-Geräten (Android 11 bis 17), im Browser und unter Linux durchprobiert. Diese Fassung behebt, was dabei auffiel.

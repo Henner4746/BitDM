@@ -387,6 +387,10 @@ void main() {
       testWidgets('DIE LETZTE NACHRICHT IST GANZ ZU SEHEN ${groesse.width.toInt()} x2',
           (tester) async {
         final st = await imChat(tester, groesse, schrift: 2.0);
+        // Der Effekt laeuft nach der echten Uhr: auf einem schnellen Rechner
+        // stand hier noch Salat, und der Text war nicht zu finden.
+        await tester.runAsync(() => st.setzeEinstellungen(
+            st.einstellungen.copyWith(entschluesseln: false)));
         final cid = st.offeneUnterhaltung!;
         final kern = st.core as FakeMessengerCore;
         for (var i = 0; i < 12; i++) {
