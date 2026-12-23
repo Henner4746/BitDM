@@ -5,17 +5,17 @@ Diese Seite auf [Englisch](README.md).
 **Ein verschlüsselter Messenger ohne Telefonnummer, ohne Benutzernamen, ohne
 Konto. Deine Adresse *ist* dein öffentlicher Schlüssel.**
 
-**2.3.0 herunterladen:**
-[Android](https://bitdm.net/bitdm-2.3.0.apk) ·
-[Windows](https://bitdm.net/bitdm-windows-setup-2.3.0.exe) ·
-[Linux](https://github.com/Henner4746/BitDM/releases/download/v2.3.0/bitdm-linux-x64-2.3.0.tar.gz) ·
+**2.3.1 herunterladen:**
+[Android](https://bitdm.net/bitdm-2.3.1.apk) ·
+[Windows](https://bitdm.net/bitdm-windows-setup-2.3.1.exe) ·
+[Linux](https://github.com/Henner4746/BitDM/releases/download/v2.3.1/bitdm-linux-x64-2.3.1.tar.gz) ·
 [im Browser](https://bitdm.net/app/) ·
 [Hilfe beim Installieren](https://bitdm.net/#download)
 
 <img src="secure-messenger/website/bilder/vorschau-de.png" width="720" alt="BitDM: ein Chat mit Mara, daneben der Satz: Messenger ohne Telefonnummer">
 
 [![Lizenz: AGPL v3](https://img.shields.io/badge/License-AGPL_3.0-6f62a8.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-2.3.0-6f62a8)
+![Version](https://img.shields.io/badge/version-2.3.1-6f62a8)
 ![Plattform](https://img.shields.io/badge/platform-Android_9%2B_%7C_Windows_%7C_Linux_%7C_Web-6f62a8)
 
 | Plattform | Zustand |
@@ -189,6 +189,8 @@ angeheftete Nachrichten, Notiz an mich, Tipp-Anzeige, Suche, verschlüsselte
 Sicherung, Panik-Passwort. Was davon woher kommt, was bewusst fehlt und welche
 Grenzen es gibt: [`docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md).
 
+**Neu in 2.3.1:** kleine Nachbesserungen an Verbindung, Sperre und Eingaben.
+
 **Neu in 2.3.0** (Einzelheiten in [`CHANGELOG.md`](CHANGELOG.md)): Nachrichten
 gehen nicht mehr verloren, wenn jemand lange offline ist, Android empfängt
 weiter, wenn du die App schließt, ein vergessenes Passwort ersetzt du mit den
@@ -205,7 +207,7 @@ echten iPhone oder Mac und nicht mit TalkBack auf einem echten Handy.
 
 ### Android
 
-[`bitdm-2.3.0.apk`](https://bitdm.net/bitdm-2.3.0.apk) (57 MB). Auf dem Handy:
+[`bitdm-2.3.1.apk`](https://bitdm.net/bitdm-2.3.1.apk) (57 MB). Auf dem Handy:
 
 1. Dein Browser sagt „Die Datei könnte schädlich sein“. Tippe auf „Trotzdem
    herunterladen“.
@@ -223,12 +225,12 @@ nicht dasselbe:
 
 | Was | Wert |
 |---|---|
-| **Diese Datei** (sha256 des APK) | `57ddb24a4740057c2199e441fadb1d029b49e0ce0ce88ad7a0858973c513c137` |
+| **Diese Datei** (sha256 des APK) | `e9d9664775d49a99805bf4c3367f23553430fc870e7d42036dc8f0d6f326ec00` |
 | **Signierschlüssel** (Zertifikatsabdruck) | `e325b01c08a1a679b6aac20ac9ae3ee255591b46b37dd92717f97085acc22063` |
 
 ```bash
-sha256sum bitdm-2.3.0.apk
-apksigner verify --print-certs bitdm-2.3.0.apk
+sha256sum bitdm-2.3.1.apk
+apksigner verify --print-certs bitdm-2.3.1.apk
 ```
 
 Der erste Wert deckt nur diese eine Datei. Der zweite deckt jede künftige
@@ -257,17 +259,17 @@ Testbau von 1.9.1 war bitgleich mit der APK oben.
 
 ### Windows
 
-Installer [`bitdm-windows-setup-2.3.0.exe`](https://bitdm.net/bitdm-windows-setup-2.3.0.exe)
-(15.721.618 Byte) oder [`bitdm-windows-2.3.0.zip`](https://bitdm.net/bitdm-windows-2.3.0.zip)
-(19.153.798 Byte, auspacken und `bitdm.exe` starten). Beide hängen auch am
-[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/v2.3.0).
+Installer [`bitdm-windows-setup-2.3.1.exe`](https://bitdm.net/bitdm-windows-setup-2.3.1.exe)
+(15.722.507 Byte) oder [`bitdm-windows-2.3.1.zip`](https://bitdm.net/bitdm-windows-2.3.1.zip)
+(19.154.754 Byte, auspacken und `bitdm.exe` starten). Beide hängen auch am
+[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/v2.3.1).
 Seit 2.1.0 baut beide der Workflow `Windows` auf einem GitHub-Runner, und jede
 trägt eine Herkunftsbeglaubigung (`gh attestation verify <datei> -R Henner4746/BitDM`).
 
 | Was | Wert |
 |---|---|
-| **Installer** (sha256) | `a7e333472357902182604b7cd1d2c4f2835568b9b38104419631e3b8451ab62d` |
-| **Zip** (sha256) | `23cfffe9aaad6214c334586f187227cbc75efa9674d40cee2a6c51fe5d2ed5f3` |
+| **Installer** (sha256) | `fa629603b300430ab1bb4f5446eaa9b1887163f3d3ac01da072caab5c87e3281` |
+| **Zip** (sha256) | `04e33bfb8c258e65a986bf96a17ada36580a04719de7a6c97e0ee6805839a7c3` |
 
 SmartScreen wird davor warnen, und daran ist hier nichts zu ändern: das
 Signieren von Windows-Programmen braucht ein Authenticode-Zertifikat von einer
@@ -298,19 +300,19 @@ die Zuordnung der Meldungen.
 
 ### Linux
 
-[`bitdm-linux-x64-2.3.0.tar.gz`](https://github.com/Henner4746/BitDM/releases/download/v2.3.0/bitdm-linux-x64-2.3.0.tar.gz)
-(16.983.885 Byte) vom
-[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/v2.3.0),
+[`bitdm-linux-x64-2.3.1.tar.gz`](https://github.com/Henner4746/BitDM/releases/download/v2.3.1/bitdm-linux-x64-2.3.1.tar.gz)
+(16.984.746 Byte) vom
+[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/v2.3.1),
 gebaut von [`.github/workflows/linux.yml`](.github/workflows/linux.yml) auf
 Ubuntu 22.04 aus dem markierten Quellcode.
 
 | Was | Wert |
 |---|---|
-| **tar.gz** (sha256) | `9f45bdd28b7db309a73065165e6bcbf3c5c0e0aa8fada8c16942cf5d492bf018` |
+| **tar.gz** (sha256) | `69a256afd534187775ce44a2a36dafdb9923b63b4801f4d24772c84d680e754f` |
 
 Am Release hängt außerdem ein Herkunftsnachweis:
-`gh attestation verify bitdm-linux-x64-2.3.0.tar.gz -R Henner4746/BitDM`
-prüft, dass die Datei aus genau diesem Workflow für das Tag `v2.3.0` stammt.
+`gh attestation verify bitdm-linux-x64-2.3.1.tar.gz -R Henner4746/BitDM`
+prüft, dass die Datei aus genau diesem Workflow für das Tag `v2.3.1` stammt.
 
 In einen eigenen Ordner entpacken und dort `./bitdm` starten; Schritt für Schritt, auch mit Menüeintrag:
 [`docs/LINUX.md`](secure-messenger/docs/LINUX.md). Gebraucht werden GTK 3, libsecret und
@@ -426,7 +428,7 @@ Visual Studio dazulegt. Ein frisches Windows hat sie nicht, und ohne sie startet
 Installationsprogramm statt eines Zip:
 
 ```powershell
-& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersion=2.3.0 windows\bitdm.iss
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersion=2.3.1 windows\bitdm.iss
 ```
 
 Tests:
