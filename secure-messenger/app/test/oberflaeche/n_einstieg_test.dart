@@ -666,7 +666,11 @@ void main() {
         await tester.runAsync(() => st.entferneKontakt(id));
       }
       await warte(tester);
-      expect(find.byKey(const ValueKey('erste-schritte')), findsOneWidget);
+      final schritte = find.byKey(const ValueKey('erste-schritte'));
+      for (var i = 0; i < 40 && schritte.evaluate().isEmpty; i++) {
+        await warte(tester, 40);
+      }
+      expect(schritte, findsOneWidget);
       expect(find.textContaining('scan'), findsNothing);
       expect(find.text(txt('en', 'n_einstieg.schritt2OhneKamera')), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));

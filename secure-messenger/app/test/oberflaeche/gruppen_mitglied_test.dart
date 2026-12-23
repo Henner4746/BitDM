@@ -179,6 +179,9 @@ void main() {
     expect(find.byKey(ValueKey('zitat-von-${meine.id}')), findsOneWidget);
     await tester.tap(find.text('‹'));
     await warte(tester);
+    for (var i = 0; i < 40 && find.text('You: Passt').evaluate().isEmpty; i++) {
+      await warte(tester, 40);
+    }
     expect(find.text('You: Passt'), findsOneWidget);
     kern.simuliereGruppenpost(_gid, _fremd, 'Gut');
     // Unter Last braucht die Liste mehr als eine Runde (1 von 3 Laeufen).
