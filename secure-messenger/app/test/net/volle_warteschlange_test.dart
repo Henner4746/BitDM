@@ -306,6 +306,8 @@ void main() {
     await ruhe();
     await kern.disconnect();
     await kern.connect();
+    // Erst geht die Quittung weg, dann bleibt es bei der Reaktion.
+    await warteBis(() => kern.ablageFuerTest.ausgang().length == 1);
     await ruhe(400);
     expect(kern.ablageFuerTest.ausgang(), hasLength(1));
     final vorher = zahl(bob.adresse, 1);
