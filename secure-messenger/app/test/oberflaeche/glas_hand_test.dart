@@ -213,6 +213,23 @@ void main() {
     });
   });
 
+  testWidgets('"BEWEGUNG REDUZIEREN": die Seite ist da, statt hereinzufahren', (tester) async {
+    for (final wenig in [false, true]) {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(reduceMotion: wenig);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await auf(tester, () async {
+        await tester.tap(find.byKey(ValueKey('chat-${st.aktiveKontakte.first.id}')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 30));
+        expect(tester.getRect(verlauf).left, wenig ? 0 : greaterThan(100));
+        await warte(tester);
+        expect(tester.getRect(verlauf).left, 0);
+      });
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('HELL, DUNKEL UND BEDIENUNGSHILFEN FOLGEN DEM iPHONE, auch im Lauf', (tester) async {
     await auf(tester, voll: true, () async {
       await tippe(tester, find.text('Ben Hartmann').first);

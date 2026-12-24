@@ -794,7 +794,7 @@ extension _Nachricht on _HomeState {
       if (!st.frischeNachrichten.remove(m.id)) return fertig;
       seit = _entschluesseltSeit[m.id] = DateTime.now();
     }
-    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) return fertig;
+    if (Bewegung.aus(context)) return fertig;
     if (DateTime.now().difference(seit) >= EntschluesselnderText.dauerFuer(m.text)) {
       return fertig;
     }

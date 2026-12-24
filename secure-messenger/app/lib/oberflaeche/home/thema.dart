@@ -21,7 +21,7 @@ extension _Thema on _HomeState {
   void wechsleThema(Thema neu,
       {Duration dauer = const Duration(milliseconds: 350), bool sofort = false}) {
     if (neu.id == _thema.id && _vonThema == null) return;
-    final ohneBewegung = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final ohneBewegung = Bewegung.aus(context);
     // ZU UND VON "LIQUID GLASS" OHNE UEBERBLENDEN: dort ist nicht die Farbe
     // anders, sondern das ganze Fenster.
     if (sofort || ohneBewegung || neu.apple != null || _apple != null) {

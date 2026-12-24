@@ -285,6 +285,8 @@ reduzieren“ lässt Seiten springen statt fahren. VoiceOver ist nicht mit Ton g
 
 * `UIGlassEffect` wird kopiert: Änderungen gelten erst, wenn `effect` neu gesetzt wird. Die
   Lage immer vor der Wirkung setzen.
+* „Bewegung reduzieren“ kommt auf iOS als `accessibilityFeatures.reduceMotion` an, und
+  `MediaQuery.disableAnimations` bleibt dabei false. Immer `Bewegung.aus` fragen.
 * Glas blendet man nicht mit `alpha` ein, sondern über die Wirkung (`GlasForm.blende`).
 * Mit der Vorlesefunktion, und im Simulator immer, legt Flutter eigene Rollansichten an, denen
   iOS einen zweiten weichen Rand gibt. `FremdeRaender` schaltet ihn ab.
