@@ -183,7 +183,11 @@ final class DateiKanal {
     if vermerk == nil, FileManager.default.isExecutableFile(atPath: ziel.path) {
       return antwort(false)
     }
-    NSWorkspace.shared.open(ziel, configuration: NSWorkspace.OpenConfiguration()) { app, fehler in
+    // NICHT UNTER "BENUTZTE OBJEKTE" im Apple-Menue: dort stuende der Name der Datei
+    // noch, wenn sie in BitDM laengst geloescht ist.
+    let wie = NSWorkspace.OpenConfiguration()
+    wie.addsToRecentItems = false
+    NSWorkspace.shared.open(ziel, configuration: wie) { app, fehler in
       DispatchQueue.main.async { antwort(app != nil && fehler == nil) }
     }
   }

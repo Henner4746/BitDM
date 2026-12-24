@@ -38,6 +38,7 @@
 		B17DAC050000000000003000 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000003001 /* InfoPlist.strings */; };
 		B17DAC050000000000002001 /* EinladungKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001001 /* EinladungKanal.swift */; };
 		B17DAC050000000000002002 /* FensterKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001002 /* FensterKanal.swift */; };
+		B17DAC0500000000000020F1 /* VerdecktesFeld.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC0500000000000010F1 /* VerdecktesFeld.swift */; };
 		B17DAC050000000000002003 /* GeheimeAblage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001003 /* GeheimeAblage.swift */; };
 		B17DAC050000000000002004 /* Oeffnungskopie.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001004 /* Oeffnungskopie.swift */; };
 		B17DAC050000000000002010 /* GlasKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001010 /* GlasKanal.swift */; };
@@ -108,8 +109,10 @@
 		B17DAC050000000000001050 /* SchluesselfachKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SchluesselfachKanal.swift; sourceTree = "<group>"; };
 		B17DAC050000000000003002 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		B17DAC050000000000003003 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		B17DAC050000000000003004 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/MainMenu.strings; sourceTree = "<group>"; };
 		B17DAC050000000000001001 /* EinladungKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EinladungKanal.swift; sourceTree = "<group>"; };
 		B17DAC050000000000001002 /* FensterKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FensterKanal.swift; sourceTree = "<group>"; };
+		B17DAC0500000000000010F1 /* VerdecktesFeld.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VerdecktesFeld.swift; sourceTree = "<group>"; };
 		B17DAC050000000000001003 /* GeheimeAblage.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeheimeAblage.swift; sourceTree = "<group>"; };
 		B17DAC050000000000001004 /* Oeffnungskopie.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Oeffnungskopie.swift; sourceTree = "<group>"; };
 		F91E052297CB3F7CB6C72291 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
@@ -213,6 +216,7 @@
 				B17DAC050000000000003001 /* InfoPlist.strings */,
 				B17DAC050000000000001001 /* EinladungKanal.swift */,
 				B17DAC050000000000001002 /* FensterKanal.swift */,
+				B17DAC0500000000000010F1 /* VerdecktesFeld.swift */,
 				B17DAC050000000000001003 /* GeheimeAblage.swift */,
 				B17DAC050000000000001010 /* GlasKanal.swift */,
 				B17DAC050000000000001011 /* GlasEbene.swift */,
@@ -495,6 +499,7 @@
 				B17DAC050000000000002050 /* SchluesselfachKanal.swift in Sources */,
 				B17DAC050000000000002001 /* EinladungKanal.swift in Sources */,
 				B17DAC050000000000002002 /* FensterKanal.swift in Sources */,
+				B17DAC0500000000000020F1 /* VerdecktesFeld.swift in Sources */,
 				B17DAC050000000000002003 /* GeheimeAblage.swift in Sources */,
 				B17DAC050000000000002010 /* GlasKanal.swift in Sources */,
 				B17DAC050000000000002011 /* GlasEbene.swift in Sources */,
@@ -532,6 +537,7 @@
 			isa = PBXVariantGroup;
 			children = (
 				33CC10F52044A3C60003C045 /* Base */,
+				B17DAC050000000000003004 /* de */,
 			);
 			name = MainMenu.xib;
 			path = Runner;

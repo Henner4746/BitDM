@@ -83,6 +83,20 @@ class Fenster {
     }
   }
 
+  /// Nur am Mac: ob die Schreibmarke gerade in einem verdeckten Passwortfeld steht.
+  /// Dann antwortet AppKit den Bedienungshilfen mit Punkten (VerdecktesFeld.swift).
+  /// Wirft nie.
+  static Future<void> verdeckt(bool an) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.macOS) return;
+    try {
+      await _kanal.invokeMethod<void>('verdeckt', {'an': an});
+    } on MissingPluginException {
+      // Ein Test.
+    } on PlatformException {
+      // Dann bleibt es, wie Flutter es macht.
+    }
+  }
+
   /// Nur am Mac: meldet, ob das Fenster da ist oder weg (im Dock, in der
   /// Menueleiste, ausgeblendet mit Befehl-H).
   ///

@@ -3,6 +3,7 @@
 //   nachVorn                 das Fenster holen, auch aus dem Dock
 //   setzeScreenshotSperre    das Fenster aus Aufnahmen heraushalten
 //   screenshotSperreMoeglich ob darauf hier Verlass ist
+//   verdeckt                 ob gerade ein Passwort getippt wird (VerdecktesFeld.swift)
 //
 // VERSPROCHEN ERST AB macOS 27.3, denn nur dort ist es gemessen (27.3.1,
 // 24.12.2026, aus einem fremden Prozess): mit `sharingType = .none` lehnt
@@ -42,6 +43,9 @@ final class FensterKanal {
           an: felder["an"] as? Bool ?? false,
           oeffnen: felder["oeffnen"] as? String ?? "BitDM",
           beenden: felder["beenden"] as? String ?? "Quit", fenster: fenster)
+        antwort(nil)
+      case "verdeckt":
+        VerdecktesFeld.an = (aufruf.arguments as? [String: Any])?["an"] as? Bool ?? false
         antwort(nil)
       case "screenshotSperreMoeglich":
         antwort(Self.verlass)
