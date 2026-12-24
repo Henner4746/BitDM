@@ -598,7 +598,14 @@ extension _Einstellungen on _HomeState {
             Expanded(child: Text(t('myIdQr'), maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: _zeilenTitel)),
             const SizedBox(width: 8),
-            Text(shortId(meineAdresseAnzeige), style: _alsKennung(doto(size: 12.5, weight: FontWeight.w600, color: p.dim, spacing: 0.8))),
+            Flexible(
+              // BEI GROSSER SCHRIFT teilen sich beide die Zeile; sonst bleibt die ID, wie sie ist.
+              flex: _apple != null && appleHand && _grosseSchrift ? 1 : 0,
+              child: Text(shortId(meineAdresseAnzeige),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _alsKennung(doto(size: 12.5, weight: FontWeight.w600, color: p.dim, spacing: 0.8))),
+            ),
           ]),
         ),
         const SizedBox(height: 3),

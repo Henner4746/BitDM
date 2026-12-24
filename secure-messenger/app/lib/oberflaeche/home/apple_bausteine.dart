@@ -280,6 +280,20 @@ extension _AppleBausteine on _HomeState {
             ? ('faceid', const Color(0xFF34A853))
             : ('touchid', const Color(0xFFE5484D))
         : ('key.fill', const Color(0xFF7C7C82));
+    final tut = [
+      if (an && !ungueltig && !laeuft) ...[
+        ExcludeSemantics(
+            child: Zeichen('checkmark.circle.fill', groesse: 13, farbe: f.akzentText)),
+        const SizedBox(width: 8),
+      ],
+      // Sieht aus wie ein Knopf, die ganze Zeile ist einer.
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: ShapeDecoration(color: f.fuell, shape: const StadiumBorder()),
+        child: Text(rechts, style: systemschrift(12, gewicht: FontWeight.w500, farbe: p.ink, hoehe: 1.2)),
+      ),
+    ];
+    final drunter = appleHand && _grosseSchrift;
     return Semantics(
       container: true,
       button: true,
@@ -309,20 +323,13 @@ extension _AppleBausteine on _HomeState {
                 Text(t(ungueltig ? 'n_sperre.bioZeile' : '${key}Sub'),
                     style: systemschrift(11,
                         farbe: ungueltig ? f.rotText : p.muted, hoehe: 1.32)),
+                if (drunter) ...[
+                  const SizedBox(height: 8),
+                  Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: tut),
+                ],
               ]),
             ),
-            const SizedBox(width: 12),
-            if (an && !ungueltig && !laeuft) ...[
-              ExcludeSemantics(
-                  child: Zeichen('checkmark.circle.fill', groesse: 13, farbe: f.akzentText)),
-              const SizedBox(width: 8),
-            ],
-            // Sieht aus wie ein Knopf, die ganze Zeile ist einer.
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: ShapeDecoration(color: f.fuell, shape: const StadiumBorder()),
-              child: Text(rechts, style: systemschrift(12, gewicht: FontWeight.w500, farbe: p.ink, hoehe: 1.2)),
-            ),
+            if (!drunter) ...[const SizedBox(width: 12), ...tut],
           ]),
           blockiert ? null : () => methodAct(key),
           knopf: false,

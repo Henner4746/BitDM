@@ -266,7 +266,7 @@ void main() {
     ('macOS vor 26', TargetPlatform.macOS, false),
     ('Windows', TargetPlatform.windows, true),
     ('Linux', TargetPlatform.linux, true),
-    ('iPhone', TargetPlatform.iOS, true),
+    ('iPhone vor iOS 26', TargetPlatform.iOS, false),
     ('Android', TargetPlatform.android, true),
   ]) {
     testWidgets('$name: keine Kachel, und eine fremde Kennung stoert nicht', (tester) async {
