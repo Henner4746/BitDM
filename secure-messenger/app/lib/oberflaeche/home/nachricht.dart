@@ -553,7 +553,7 @@ extension _Nachricht on _HomeState {
       if (m.widerrufen)
         _linksBuendig(
           Text(me ? t('deletedMine') : t('deletedMsg'),
-              style: TextStyle(fontSize: 13, color: p.dim, fontStyle: FontStyle.italic, height: 1.4)),
+              style: TextStyle(fontSize: _pt(13), color: p.dim, fontStyle: FontStyle.italic, height: 1.4)),
         )
       else if (m.kind == MessageKind.anhang)
         anhangInhalt(cid, m)
@@ -567,9 +567,9 @@ extension _Nachricht on _HomeState {
         _linksBuendig(
           entschluesselt(
               m,
-              TextStyle(fontSize: 13.5, color: p.ink, height: 1.4),
+              TextStyle(fontSize: _pt(13.5), color: p.ink, height: 1.4),
               _mitLinkHalten(m, FormatierterText(m.text,
-                  stil: TextStyle(fontSize: 13.5, color: p.ink, height: 1.4),
+                  stil: TextStyle(fontSize: _pt(13.5), color: p.ink, height: 1.4),
                   festStil: mono(size: 12.5, color: p.ink, height: 1.4),
                   verdeckt: p.muted,
                   linkFarbe: p.accLight,
@@ -629,7 +629,7 @@ extension _Nachricht on _HomeState {
             else
             Text('★', key: ValueKey('stern-${m.id}'),
                 semanticsLabel: t('n_vorlesen.stern'),
-                style: TextStyle(fontSize: 10, color: p.accLight, height: 1)),
+                style: TextStyle(fontSize: _pt(10), color: p.accLight, height: 1)),
             const SizedBox(width: 5),
           ],
           if (m.bearbeitet && !m.widerrufen) ...[
@@ -769,7 +769,7 @@ extension _Nachricht on _HomeState {
                     borderRadius: BorderRadius.circular(99),
                     border: Border.all(color: e.key == meine ? p.tintLine : p.line)),
                 child: Text(e.value > 1 ? '${e.key} ${e.value}' : e.key,
-                    style: const TextStyle(fontSize: 12)),
+                    style: TextStyle(fontSize: _pt(12))),
               ),
             ),
           ),

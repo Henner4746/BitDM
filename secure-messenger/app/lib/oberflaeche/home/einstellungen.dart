@@ -252,7 +252,7 @@ extension _Einstellungen on _HomeState {
           _ausserhalb(Padding(
               padding: _apple == null
                   ? const EdgeInsets.fromLTRB(11, 3, 11, 0)
-                  : const EdgeInsets.fromLTRB(12, 7, 12, 0),
+                  : EdgeInsets.fromLTRB(mass(12, 16), 7, 12, 0),
               child: Text(t('minOne'), style: mono(size: 10.5, color: p.dim)))),
 
         // Die Frist erscheint erst, wenn es etwas zu sperren gibt. Ohne

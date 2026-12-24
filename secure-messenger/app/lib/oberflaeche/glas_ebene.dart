@@ -60,6 +60,7 @@ class GlasFormen {
   List<RSuperellipse> stuecke({required bool hinten}) => [
         for (final f in _da)
           if (f.attached && f.hasSize && !f.size.isEmpty && f.deckend == null &&
+              f.rest['kante'] == null &&
               (f.rest['rang'] == 0) == hinten)
             RSuperellipse.fromRectAndRadius(f.lage, Radius.circular(f._rund(f.lage.size))),
       ];
@@ -89,6 +90,7 @@ class GlasFormen {
     if (!_gleich(jetzt, _zuletzt)) {
       _zuletzt = jetzt;
       _flacher = !_flacher;
+      SchedulerBinding.instance.addPostFrameCallback((_) => bewegt.value++);
       unawaited(Glas.instanz.ruf('formen', {'ebene': ebene, 'nr': ++_nr, 'formen': jetzt}));
     }
     return _flacher ? _anstoss : 0;

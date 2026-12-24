@@ -226,7 +226,10 @@ extension _Bausteine on _HomeState {
           child: Text(s, style: doto(size: size, weight: FontWeight.w700, color: p.ink, height: 1.2))));
     }
     // UNTER DEM FINGER APPLES DREI TITEL: gross, 1 und 2. Auch dort bricht kein Wort um.
-    if (_apple != null) size = size >= 26 ? 34 : size >= 22 ? 28 : 22;
+    // Auf einer Seite ([_mitSchirm]) der grosse, in einem Blatt der kleinere.
+    if (_apple != null) {
+      size = size >= 26 || _schirmDarin != null ? 34 : size >= 22 ? 28 : 22;
+    }
     TextStyle stil(double g) => _apple != null
         ? systemschrift(g, genau: true, gewicht: FontWeight.w700, farbe: p.ink, hoehe: 1.2)
         : doto(size: g, weight: FontWeight.w700, color: p.ink, spacing: 0.4, height: 1.1);
@@ -892,7 +895,7 @@ extension _Bausteine on _HomeState {
           Flexible(child: Text(k, style: mono(size: 12, color: p.muted))),
           const SizedBox(width: 16),
           // Bricht um, statt bei grosser Schrift rechts hinauszulaufen.
-          Flexible(child: Text(v, textAlign: TextAlign.end, style: mono2 ? _alsKennung(doto(size: 12, weight: FontWeight.w600, color: p.ink, spacing: 0.8)) : TextStyle(fontSize: 12, color: p.ink))),
+          Flexible(child: Text(v, textAlign: TextAlign.end, style: mono2 ? _alsKennung(doto(size: 12, weight: FontWeight.w600, color: p.ink, spacing: 0.8)) : TextStyle(fontSize: _pt(12), color: p.ink))),
         ])),
       );
 

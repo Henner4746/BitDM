@@ -142,8 +142,8 @@ extension _Chatsuche on _HomeState {
           ansage: '${st.gruppeZu(m.chatId)?.name ?? _ansageName(m.chatId)}, ${auszug(m)}, '
               '${listenZeit(m.timestamp, jetzt: DateTime.now(), t: t)}',
           bild: st.gruppeZu(m.chatId) == null
-              ? _appleBild(m.chatId, 32)
-              : _appleGruppenbild(st.gruppeZu(m.chatId)!, 32),
+              ? _appleBild(m.chatId, mass(32, 56))
+              : _appleGruppenbild(st.gruppeZu(m.chatId)!, mass(32, 56)),
           titel: st.gruppeZu(m.chatId)?.name ??
               (st.istNotizen(m.chatId) ? t('notes') : kontaktTitel(m.chatId)),
           titelIstId: st.gruppeZu(m.chatId) == null &&

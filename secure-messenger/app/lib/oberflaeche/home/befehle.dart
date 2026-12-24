@@ -290,14 +290,14 @@ extension _Befehle on _HomeState {
             if (fehlt == null)
               Padding(
                 key: const ValueKey('anhang-grenze'),
-                padding: _apple == null ? const EdgeInsets.fromLTRB(20, 0, 20, 10) : const EdgeInsets.fromLTRB(35, 0, 9, 6),
+                padding: _apple == null ? const EdgeInsets.fromLTRB(20, 0, 20, 10) : EdgeInsets.fromLTRB(mass(35, 50), 0, mass(9, 14), 6),
                 child: Text(t('fotos.grenze').replaceFirst('{grenze}', fotoGrenzeText()),
                     style: mono(size: 11, color: p.dim, height: 1.45)),
               ),
             if (fehlt != null)
               Padding(
                 key: const ValueKey('anhang-grund'),
-                padding: _apple == null ? const EdgeInsets.fromLTRB(20, 0, 20, 10) : const EdgeInsets.fromLTRB(35, 0, 9, 6),
+                padding: _apple == null ? const EdgeInsets.fromLTRB(20, 0, 20, 10) : EdgeInsets.fromLTRB(mass(35, 50), 0, mass(9, 14), 6),
                 child: Text(fehlt == 'anhangWeb' ? t('attachWeb') : t('attachNoPicker'),
                     style: mono(size: 11, color: p.muted, height: 1.45)),
               ),
@@ -470,7 +470,7 @@ extension _Befehle on _HomeState {
     // WER RAUS IST, STIMMT NICHT MEHR AB (T08, Fund 8).
     final mitmachen = !zu && _kannSchreiben(cid);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(u.frage, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.ink, height: 1.4)),
+      Text(u.frage, style: TextStyle(fontSize: _pt(13.5), fontWeight: FontWeight.w700, color: p.ink, height: 1.4)),
       const SizedBox(height: 2),
       Text(
           zu
@@ -503,7 +503,7 @@ extension _Befehle on _HomeState {
                   wahlZeichen(meine.contains(i), u.mehrfach,
                       ValueKey('wahl-${m.id}-$i-${meine.contains(i) ? 'an' : 'aus'}')),
                   const SizedBox(width: 8),
-                  Expanded(child: Text(u.optionen[i], style: TextStyle(fontSize: 13, color: p.ink))),
+                  Expanded(child: Text(u.optionen[i], style: TextStyle(fontSize: _pt(13), color: p.ink))),
                   Text('${zaehler[i]}', style: mono(size: 11, color: p.muted)),
                 ]),
                 const SizedBox(height: 3),

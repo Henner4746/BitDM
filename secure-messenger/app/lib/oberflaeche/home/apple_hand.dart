@@ -60,10 +60,16 @@ extension _AppleHand on _HomeState {
     final chatDa = id == 'chat', unten = reiter.contains(id);
     return GlasSeite(
       child: Builder(
-        builder: (ctx) => NotificationListener<ScrollNotification>(
+        builder: (ctx) => NotificationListener<Notification>(
+          // AUCH, WENN NIEMAND ROLLT: ein anderer Reiter bringt seine eigene Stelle mit.
           onNotification: (n) {
-            if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
-              GlasSeite.gerollt(ctx)?.value = n.metrics.pixels;
+            final wo = switch (n) {
+              ScrollNotification(depth: 0, :final metrics) => metrics,
+              ScrollMetricsNotification(depth: 0, :final metrics) => metrics,
+              _ => null,
+            };
+            if (wo != null && wo.axis == Axis.vertical) {
+              GlasSeite.gerollt(ctx)?.value = wo.pixels;
             }
             return false;
           },
@@ -102,6 +108,11 @@ extension _AppleHand on _HomeState {
     final tastatur = chatDa ? _handTastatur : 0.0;
     return IgnorePointer(
       child: Stack(children: [
+        Positioned.fill(
+          child: Builder(
+              builder: (ctx) =>
+                  GlasWeich(GlasSeite.von(ctx)!, an: !_apple!.stand.ohneTransparenz)),
+        ),
         Positioned(
             top: 0, left: 0, right: 0, height: platz.kopf + 12,
             child: GlasForm(formen: _glas, kante: 'oben', rundung: 0, child: const SizedBox.expand())),
@@ -163,28 +174,47 @@ extension _AppleHand on _HomeState {
         child: SizedBox(
           height: _appleKnopf,
           child: Stack(children: [
+            // DER KLEINE TITEL AUF EIGENEM GLAS, wie der Name im Chat: ohne liefen die Zeilen
+            // mitten durch ihn hindurch, der weiche Rand ist auf seiner Hoehe noch schwach.
             Positioned.fill(
               left: 52,
               right: 52,
               child: Builder(
                 builder: (ctx) => ValueListenableBuilder<double>(
                   valueListenable: GlasSeite.gerollt(ctx)!,
-                  builder: (_, weit, _) => ExcludeSemantics(
-                    child: AnimatedOpacity(
-                      duration: Bewegung.aus(ctx) ? Duration.zero : const Duration(milliseconds: 180),
-                      opacity: weit > 40 ? 1 : 0,
-                      child: Center(
-                        child: MediaQuery.withClampedTextScaling(
-                          maxScaleFactor: 1.35,
-                          child: Text(titel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: systemschrift(17,
-                                  genau: true, gewicht: FontWeight.w600, farbe: f.glasText)),
+                  builder: (_, weit, _) => weit <= 44
+                      ? const SizedBox.shrink()
+                      : ExcludeSemantics(
+                          child: Center(
+                            child: GlasForm(
+                              formen: _glas,
+                              schleier: f.schleier,
+                              blende: !Bewegung.aus(ctx),
+                              child: SizedBox(
+                                height: 38,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                                  child: Center(
+                                    widthFactor: 1,
+                                    child: _Einblenden(
+                                      child: MediaQuery.withClampedTextScaling(
+                                        maxScaleFactor: 1.35,
+                                        child: Text(titel,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: systemschrift(17,
+                                                genau: true,
+                                                gewicht: FontWeight.w600,
+                                                farbe: f.glasText,
+                                                hoehe: 1.2)),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
                 ),
               ),
             ),

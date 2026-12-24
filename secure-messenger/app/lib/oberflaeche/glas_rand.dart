@@ -73,6 +73,90 @@ class GlasRand extends LeafRenderObjectWidget {
       renderObject.w = this;
 }
 
+/// Auf dem iPhone macht Apple den weichen Rand selbst (ios/Runner/GlasEbene.swift). Hier
+/// bleibt nur, was er nicht tut: DIREKT UNTER DEN KAPSELN ist der Inhalt ein wenig weich,
+/// so viel, dass keine Buchstaben im Glas stehen, und so wenig, dass man ein Foto darin
+/// noch erkennt.
+class GlasWeich extends LeafRenderObjectWidget {
+  const GlasWeich(this.formen, {super.key, this.an = true});
+
+  final GlasFormen formen;
+
+  /// Aus, wo iOS das Glas ohnehin deckend macht.
+  final bool an;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderWeich(formen, an);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderWeich).an = an;
+}
+
+class _RenderWeich extends RenderBox {
+  _RenderWeich(this.formen, this._an);
+
+  final GlasFormen formen;
+  List<RSuperellipse> _da = const [];
+
+  bool _an;
+  set an(bool v) {
+    if (v == _an) return;
+    _an = v;
+    markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    formen.bewegt.addListener(_sieh);
+  }
+
+  @override
+  void detach() {
+    formen.bewegt.removeListener(_sieh);
+    super.detach();
+  }
+
+  void _sieh() {
+    if (hasSize && !listEquals(_jetzt(), _da)) markNeedsPaint();
+  }
+
+  /// Gezaehlt vom eigenen Rand: faehrt die Seite, bleibt alles, wo es ist.
+  List<RSuperellipse> _jetzt() {
+    if (!_an) return const [];
+    final hier = -localToGlobal(Offset.zero);
+    return [for (final f in formen.stuecke(hinten: false)) f.shift(hier)];
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => true;
+  @override
+  bool get sizedByParent => true;
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
+  @override
+  bool hitTestSelf(Offset position) => false;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    _da = _jetzt();
+    // Oben und unten fuer sich, wie in [RenderGlasRand.paint].
+    for (final oben in const [true, false]) {
+      final hier = Path();
+      for (final k in _da) {
+        if ((k.center.dy < size.height / 2) == oben) hier.addRSuperellipse(k);
+      }
+      final b = hier.getBounds();
+      if (b.isEmpty) continue;
+      context.pushClipPath(true, offset, b, hier, (c, o) {
+        c.pushLayer(BackdropFilterLayer(filter: RenderGlasRand._weich(GlasRand.weichUnterGlas)),
+            (_, _) {}, o);
+      });
+    }
+  }
+}
+
 /// Was mit einem Bildpunkt unter einer Kapsel geschieht, als Farbmatrix.
 @visibleForTesting
 List<double> unterGlas(Color grund, {required bool dunkel}) {

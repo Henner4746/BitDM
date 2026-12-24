@@ -21,7 +21,7 @@ extension _Gruppen on _HomeState {
       return _appleChatZeile(
         id: g.id,
         ansage: _zeilenAnsage(g.name, zahl, unterzeile, zeit, marken),
-        bild: _appleGruppenbild(g, 40),
+        bild: _appleGruppenbild(g, mass(40, 56)),
         titel: g.name,
         vorschau: unterzeile,
         zeit: zeit,
@@ -599,7 +599,7 @@ extension _Gruppen on _HomeState {
                           style: mono(size: 10.5, color: p.muted, height: 1.4)),
                   ])),
                   Text(haben.contains(mitglied) ? '✓✓' : zuSpaet ? '!' : '✓',
-                      style: TextStyle(fontSize: 12, color: haben.contains(mitglied) ? p.accLight : p.dim)),
+                      style: TextStyle(fontSize: _pt(12), color: haben.contains(mitglied) ? p.accLight : p.dim)),
                 ]),
               ),
             if (!zuSpaet && gingAn.any((x) => wartende.containsKey(x) && !haben.contains(x))) ...[

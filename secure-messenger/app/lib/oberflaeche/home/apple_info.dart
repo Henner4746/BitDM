@@ -65,7 +65,7 @@ extension _AppleInfo on _HomeState {
           ..._gruppiert(zeilen),
           if (fuss != null)
             Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                padding: EdgeInsets.fromLTRB(mass(12, 16), mass(6, 8), 12, 0),
                 child: Text(fuss, style: systemschrift(11, farbe: p.muted, hoehe: 1.32))),
         ]),
       );

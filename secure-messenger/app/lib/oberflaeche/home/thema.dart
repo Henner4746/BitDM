@@ -192,6 +192,10 @@ extension _Thema on _HomeState {
           ? s
           : s.characters.first.toUpperCase() + s.characters.skip(1).string;
 
+  /// Eine Schriftgroesse des Entwurfs, wo sie blank in einem [TextStyle] steht: unter dem
+  /// Finger Apples Grad dafuer, sonst sie selbst.
+  double _pt(double g) => _apple != null && appleHand ? handGrad(appleGrad(g)) : g;
+
   /// [stil] fuer etwas, das man Zeichen fuer Zeichen liest: IDs und Pruefnummern.
   /// Nur im Thema "Liquid Glass" ist das eine eigene Schrift.
   TextStyle _alsKennung(TextStyle stil, {bool wenn = true}) =>
@@ -403,8 +407,8 @@ extension _Thema on _HomeState {
           child: Row(children: [
             ExcludeSemantics(
               child: Container(
-                width: 128,
-                height: 74,
+                width: mass(128, 84),
+                height: mass(74, 104),
                 margin: const EdgeInsets.all(5),
                 padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
@@ -415,8 +419,8 @@ extension _Thema on _HomeState {
                       colors: [Color(0xFF5AC8FA), Color(0xFF5E5CE6), Color(0xFFFF6482), Color(0xFFFFB340)]),
                 ),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  tafel(6, breit: 34),
-                  const SizedBox(width: 6),
+                  // Am Mac das Fenster mit seiner Seitenleiste, sonst ein iPhone.
+                  if (!appleHand) ...[tafel(6, breit: 34), const SizedBox(width: 6)],
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       tafel(6, breit: 38, hoch: 11),

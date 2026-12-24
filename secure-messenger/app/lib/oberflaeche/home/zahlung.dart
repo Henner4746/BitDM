@@ -223,7 +223,7 @@ extension _Zahlung on _HomeState {
         Text(betrag ?? t('payOpen'),
             key: ValueKey('zahlung-betrag-${m.id}'),
             style: TextStyle(
-                fontSize: betrag == null ? 13 : 16,
+                fontSize: _pt(betrag == null ? 13 : 16),
                 fontWeight: FontWeight.w700,
                 color: betrag == null ? p.muted : p.ink,
                 height: 1.3)),
@@ -234,7 +234,7 @@ extension _Zahlung on _HomeState {
           Text(z.notiz ?? rechnung!.beschreibung!,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, color: p.ink, height: 1.4)),
+              style: TextStyle(fontSize: _pt(12.5), color: p.ink, height: 1.4)),
         ],
         const SizedBox(height: 8),
         // DER QR-CODE ENTSTEHT HIER, auf dem Geraet (zxing2, lib/core/qr_bild.dart)
@@ -386,7 +386,7 @@ extension _Zahlung on _HomeState {
                     style: mono(size: 13, weight: FontWeight.w600, color: p.ink))),
             if (z.notiz != null)
               zeile(t('payAskNote'),
-                  Text(z.notiz!, style: TextStyle(fontSize: 13, color: p.ink, height: 1.4))),
+                  Text(z.notiz!, style: TextStyle(fontSize: _pt(13), color: p.ink, height: 1.4))),
             Text(t('payAskInfo'), style: mono(size: 11, color: p.muted, height: 1.5)),
           ]),
         ),
@@ -496,7 +496,7 @@ extension _Zahlung on _HomeState {
             style: mono(size: 9, weight: FontWeight.w600, color: p.accLight, spacing: 1.1)),
         if (b.testnetz != null) _testnetzMarke(b.testnetz!),
         const SizedBox(height: 6),
-        Text(b.betragText, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.ink, height: 1.3)),
+        Text(b.betragText, style: TextStyle(fontSize: _pt(16), fontWeight: FontWeight.w700, color: p.ink, height: 1.3)),
         const SizedBox(height: 4),
         Text(_inGruppen(b.adresse), style: mono(size: 10.5, color: p.ink, height: 1.5)),
         const SizedBox(height: 4),

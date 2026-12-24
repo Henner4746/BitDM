@@ -119,7 +119,7 @@ extension _Kontaktweg on _HomeState {
         key: ValueKey('eigene-anfrage-${k.id}'),
         id: k.id,
         ansage: '${kontaktTitel(k.id)}, ${_wartetWarum(k)}',
-        bild: Opacity(opacity: 0.5, child: _appleBild(k.id, 40)),
+        bild: Opacity(opacity: 0.5, child: _appleBild(k.id, mass(40, 56))),
         titel: kontaktTitel(k.id),
         titelIstId: st.spitznameVon(k.id) == null,
         vorschau: _wartetWarum(k),
