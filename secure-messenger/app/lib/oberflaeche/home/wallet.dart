@@ -9,6 +9,10 @@
 part of '../home.dart';
 
 extension _Wallet on _HomeState {
+  /// In "Liquid Glass" steht auch diese Seite in einer Spalte.
+  double _walletRand(BuildContext ctx) =>
+      _apple == null ? 20 : math.max(20, (MediaQuery.sizeOf(ctx).width - 640) / 2);
+
   void oeffneWallet() {
     unawaited(st.ladeWallet().then((_) {
       // BEI JEDEM OEFFNEN. Bis 2.2.0 nur ohne Stand: Geld, das inzwischen da
@@ -18,7 +22,7 @@ extension _Wallet on _HomeState {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (ctx) => ListenableBuilder(
         listenable: st,
-        builder: (ctx, _) => Scaffold(
+        builder: (ctx, _) => UnterDemTitel(child: Scaffold(
           key: const ValueKey('wallet-seite'),
           backgroundColor: p.bg,
           appBar: AppBar(
@@ -28,7 +32,7 @@ extension _Wallet on _HomeState {
           ),
           body: _escapeAusFeld(SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+              padding: EdgeInsets.fromLTRB(_walletRand(ctx), 8, _walletRand(ctx), 28),
               child: !st.walletMoeglich
                   ? Text(t('walletWeb'), style: mono(size: 12.5, color: p.muted))
                   : (st.wallet != null
@@ -36,7 +40,7 @@ extension _Wallet on _HomeState {
                       : (st.walletUnlesbar ? _walletUnlesbar(ctx) : _WalletAnlegen(h: this))),
             ),
           )),
-        ),
+        )),
       ),
     ));
   }

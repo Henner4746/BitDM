@@ -505,3 +505,19 @@ class GlasMenue extends StatelessWidget {
         ),
       );
 }
+
+/// Eine Seite ueber dem ganzen Fenster. In "Liquid Glass" reicht es bis unter die
+/// Titelleiste: dort oben liegen die drei Knoepfe des Fensters, und einen Klick nimmt
+/// sich der Mac. Alles Bedienbare beginnt darunter.
+class UnterDemTitel extends StatelessWidget {
+  const UnterDemTitel({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppleStil.von(context) == null) return child;
+    final mq = MediaQuery.of(context);
+    return MediaQuery(data: mq.copyWith(padding: mq.padding.copyWith(top: 52)), child: child);
+  }
+}

@@ -68,7 +68,7 @@ extension _EingabeDialog on _HomeState {
                           child: Text(titel,
                               style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
                         ),
-                        const SizedBox(height: 6),
+                        SizedBox(height: _apple == null ? 6 : 12),
                         ...inhalt(neu),
                       ]),
                     ),
@@ -79,14 +79,14 @@ extension _EingabeDialog on _HomeState {
                         : EdgeInsets.fromLTRB(12, 0, 12, eng ? 2 : 10),
                     child: OverflowBar(alignment: MainAxisAlignment.end, spacing: _apple == null ? 0 : 8, children: [
                       if (ausserdem != null)
-                        TextButton(
-                            key: ausserdem.key,
-                            onPressed: () => ausserdem.tu(ctx),
-                            child: Text(ausserdem.text, style: mono(size: 12.5, color: p.muted))),
-                      TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-                      TextButton(
+                        _fensterKnopf(ausserdem.text, () => ausserdem.tu(ctx),
+                            key: ausserdem.key, stil: mono(size: 12.5, color: p.muted)),
+                      _fensterKnopf(t('cancel'), () => Navigator.pop(ctx)),
+                      _fensterKnopf(
+                          tun,
                           key: tunKey,
-                          onPressed: laeuft
+                          haupt: true,
+                          laeuft
                               ? null
                               : () async {
                                   // Der Knopf wird erst mit dem naechsten Bild
@@ -108,8 +108,7 @@ extension _EingabeDialog on _HomeState {
                                       neu(() => laeuft = false);
                                     }
                                   }
-                                },
-                          child: Text(tun)),
+                                }),
                     ]),
                   ),
                 ]),
@@ -119,6 +118,12 @@ extension _EingabeDialog on _HomeState {
         }),
       );
   }
+
+  /// Ein Knopf unter einem Fenster. [haupt] ist der, um den es geht.
+  Widget _fensterKnopf(String text, VoidCallback? tun, {Key? key, bool haupt = false, TextStyle? stil}) =>
+      _apple != null
+          ? AppleKapsel(text, tun, key: key, haupt: haupt, hoehe: 32)
+          : TextButton(key: key, onPressed: tun, child: Text(text, style: stil));
 
   /// Schliesst das Fenster von [ctx], aber nur, wenn es noch das oberste ist.
   ///
@@ -163,7 +168,10 @@ extension _EingabeDialog on _HomeState {
   Widget _eingabeFeld(TextEditingController feld, String name,
           {Key? key, required int max, FocusNode? fokus, bool zuerst = false, bool zuletzt = false,
           VoidCallback? beiFertig}) =>
-      TextField(
+      Padding(
+        // Die runden Felder brauchen Luft untereinander.
+        padding: EdgeInsets.only(bottom: _apple == null ? 0 : 8),
+        child: TextField(
         key: key,
         controller: feld,
         focusNode: fokus,
@@ -180,6 +188,7 @@ extension _EingabeDialog on _HomeState {
         style: mono(size: 13, color: p.ink),
         decoration: InputDecoration(
             labelText: name, counterText: '', labelStyle: mono(size: 13, color: p.dim)),
+      ),
       );
 
   /// Was an den Eingaben nicht stimmt. Wird von selbst vorgelesen.

@@ -136,7 +136,7 @@ extension _Verteilerlisten on _HomeState {
                     bekommen.clear();
                     meldung = null;
                   }),
-                  decoration: InputDecoration(border: InputBorder.none, hintText: t('message'),
+                  decoration: InputDecoration(filled: false, border: InputBorder.none, hintText: t('message'),
                       hintStyle: mono(size: 13.5, color: p.dim)),
                 ),
               ),

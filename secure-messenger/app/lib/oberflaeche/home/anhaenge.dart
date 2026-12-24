@@ -175,7 +175,7 @@ extension _Anhaenge on _HomeState {
   Future<void> _zeigeBildRoute(ImageProvider bild, AnhangEintrag a) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (ctx) => _BildSeite(zuBeimVerlassen: a.einmal, child: Scaffold(
+      builder: (ctx) => _BildSeite(zuBeimVerlassen: a.einmal, child: UnterDemTitel(child: Scaffold(
         backgroundColor: Colors.black,
         body: SafeArea(
           child: Stack(children: [
@@ -208,7 +208,7 @@ extension _Anhaenge on _HomeState {
               ),
           ]),
         ),
-      )),
+      ))),
     ));
   }
 

@@ -131,10 +131,10 @@ extension _AppleRahmen on _HomeState {
           child: GlasForm(
             formen: _glas,
             kante: wo,
-            // HALB: so sieht man noch, was darunter vorbeilaeuft, und zusammen mit
+            // HALB (dunkel etwas mehr): so sieht man noch, was darunter vorbeilaeuft, und zusammen mit
             // dem Hauch im Glas bleibt die Schrift ueber 4,5 : 1 (gemessen vor
             // weissen und schwarzen Fotos, docs/APPLE.md).
-            staerke: 0.5,
+            staerke: f.dunkel ? 0.62 : 0.5,
             deckend: f.deckend ? f.grund : null,
             linie: f.linie,
             child: const SizedBox.expand(),

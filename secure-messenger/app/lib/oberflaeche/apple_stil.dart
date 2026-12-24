@@ -69,7 +69,7 @@ class AppleFarben {
     schleier = stand.deckend
         ? const Color(0x00000000)
         : (dunkel ? const Color(0xFF000000) : const Color(0xFFFFFFFF))
-            .withValues(alpha: dunkel ? 0.17 : 0.1);
+            .withValues(alpha: dunkel ? 0.22 : 0.1);
     trenner = f('trenner');
     akzent = f('akzent');
     akzentText = hebeAn(akzent, [grund, gruppe, fremd], mindestKontrast);
@@ -303,7 +303,18 @@ ThemeData appleThemaDaten(Pal p, AppleFarben f) {
     textButtonTheme: TextButtonThemeData(style: knopf),
     bottomSheetTheme: grund.bottomSheetTheme
         .copyWith(backgroundColor: f.tafel, modalBarrierColor: p.scrim, showDragHandle: false),
+    // EIN FELD IST EIN RUNDER KASTEN, sein Name steht klein darin.
     inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: f.fuellZart,
+      hoverColor: Colors.transparent,
+      contentPadding: const EdgeInsets.fromLTRB(11, 7, 11, 8),
+      // NUR `border`: was hier sonst noch stuende, bekaemen auch die Felder, die sich
+      // selbst einen Kasten zeichnen (InputDecoration.collapsed).
+      border: _FeldRand(
+          ruhe: BorderSide(color: f.trenner),
+          fokus: BorderSide(color: f.akzent, width: 2),
+          fehler: BorderSide(color: f.rot)),
       hintStyle: s(13, FontWeight.w400, p.muted),
       labelStyle: s(13, FontWeight.w400, p.muted),
       counterStyle: s(10, FontWeight.w400, p.muted),
@@ -311,6 +322,14 @@ ThemeData appleThemaDaten(Pal p, AppleFarben f) {
     ),
     textSelectionTheme: TextSelectionThemeData(
         cursorColor: f.akzent, selectionColor: f.textwahl, selectionHandleColor: f.akzent),
+    chipTheme: ChipThemeData(
+      shape: const StadiumBorder(),
+      side: BorderSide.none,
+      backgroundColor: f.fuell,
+      selectedColor: p.tint,
+      labelStyle: s(12, FontWeight.w500),
+      checkmarkColor: f.akzentText,
+    ),
     checkboxTheme: CheckboxThemeData(
       side: BorderSide(color: p.muted, width: 1.2),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
@@ -365,4 +384,34 @@ ThemeData appleThemaDaten(Pal p, AppleFarben f) {
           .withValues(alpha: z.contains(WidgetState.dragged) ? 0.5 : 0.32)),
     ),
   );
+}
+
+/// Ein ganzer Rahmen, mit dem Namen des Felds darin statt in einer Luecke.
+class _FeldRand extends OutlineInputBorder implements WidgetStateProperty<InputBorder> {
+  const _FeldRand({required this.ruhe, required this.fokus, required this.fehler, BorderSide? jetzt})
+      : super(
+            borderSide: jetzt ?? ruhe,
+            borderRadius: const BorderRadius.all(Radius.circular(10)),
+            gapPadding: 0);
+
+  final BorderSide ruhe, fokus, fehler;
+
+  @override
+  InputBorder resolve(Set<WidgetState> z) => _FeldRand(
+      ruhe: ruhe,
+      fokus: fokus,
+      fehler: fehler,
+      jetzt: z.contains(WidgetState.error)
+          ? fehler
+          : z.contains(WidgetState.focused)
+              ? fokus
+              : ruhe);
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  void paint(Canvas canvas, Rect rect,
+          {double? gapStart, double gapExtent = 0, double gapPercentage = 0, TextDirection? textDirection}) =>
+      super.paint(canvas, rect, textDirection: textDirection);
 }

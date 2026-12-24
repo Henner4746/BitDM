@@ -312,7 +312,9 @@ extension _Unterhaltung on _HomeState {
     final bearbeitung = _bearbeitungsZiel != null;
     return Container(
       margin: _leistenRand(),
-      padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+      padding: _apple == null
+          ? const EdgeInsets.fromLTRB(10, 6, 4, 6)
+          : const EdgeInsets.fromLTRB(15, 6, 6, 6),
       decoration: _leistenDeko(
           color: p.surf2,
           borderRadius: BorderRadius.circular(8),

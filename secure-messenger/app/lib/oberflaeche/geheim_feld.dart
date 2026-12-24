@@ -94,6 +94,7 @@ class _GeheimFeldState extends State<GeheimFeld> {
         textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
           border: widget.rahmenlos ? InputBorder.none : null,
+          filled: widget.rahmenlos ? false : null,
           hintText: widget.hinweis,
           hintStyle: widget.hinweisSchrift,
           hintMaxLines: 1,
