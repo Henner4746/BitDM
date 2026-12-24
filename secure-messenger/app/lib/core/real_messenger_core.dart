@@ -2388,6 +2388,10 @@ class RealMessengerCore implements MessengerCore {
   /// aus demselben X25519-Geheimnis wie die Erkennung — wer nicht in der
   /// Kontaktliste steht, taucht hier gar nicht erst auf. Ohne das koennte
   /// jeder in Reichweite Buendel einsammeln und den Vorrat leeren.
+  ///
+  /// UND BEWIESEN: hier kommt nur an, was sich mit dem Schluessel dieses
+  /// Kontakts oeffnen liess und nicht schon einmal da war (nahbereich.dart,
+  /// rahmen.dart).
   Future<void> _verarbeiteSonderpost(NahSonderpost post) async {
     final store = _store;
     if (store == null) return;
@@ -2448,6 +2452,21 @@ class RealMessengerCore implements MessengerCore {
     // sein Schluesselmaterial dort dauerhaft die Sitzung zu Geraet 1.
     if (nah == null || !_darfFunken) return;
 
+    // MIT SITZUNG GIBT ES NICHTS ZU BEANTWORTEN.
+    //
+    // Ein Kontakt, mit dem schon eine Sitzung steht, braucht kein Buendel: er
+    // schreibt einfach. Eine Anfrage ist dann ein Nachzuegler aus der Zeit vor
+    // einem Neustart (die Nonce-Liste in nahbereich.dart lebt nur im Speicher)
+    // und braucht keine Antwort.
+    //
+    // DER PREIS: wer seine Sitzung verloren hat (neu eingerichtet aus den
+    // zwoelf Woertern), bekommt ueber Funk kein Buendel mehr von uns, solange
+    // wir die alte noch haben. Er erreicht uns dann ueber den Relay, und
+    // seine Erstnachricht ersetzt die alte Sitzung.
+    if (await store.containsSession(ProtocolAddress(name: an, deviceId: 1))) {
+      return;
+    }
+
     final zuletzt = _buendelZuletzt[an];
     final jetzt = DateTime.now().toUtc();
     if (zuletzt != null && jetzt.difference(zuletzt) < buendelAbstand) {
@@ -2477,9 +2496,11 @@ class RealMessengerCore implements MessengerCore {
     );
     // Die Form von RelayBundleResponse, nicht die von RelayPreKeyBundle: die
     // Gegenseite liest es mit `RelayBundleResponse.fromJson`.
+    //
+    // OHNE `user_id` UND OHNE `identity_key`. Beides weiss die Gegenseite
+    // schon: sie hat uns als Kontakt, sonst haette sie uns gar nicht erkannt.
+    // Der Rahmen ist versiegelt, aber was nicht noetig ist, reist nicht mit.
     final karte = <String, Object?>{
-      'user_id': b.userId,
-      'identity_key': b.identityKey,
       'registration_id': b.registrationId,
       'signed_prekey_id': b.signedPreKeyId,
       'signed_prekey': b.signedPreKey,
@@ -2508,13 +2529,20 @@ class RealMessengerCore implements MessengerCore {
     if (await store.containsSession(ziel)) return;
 
     final j = (jsonDecode(utf8.decode(roh)) as Map).cast<String, Object?>();
-    final antwort = RelayBundleResponse.fromJson(j);
-    // DIE ADRESSE MUSS ZUM ABSENDER PASSEN. Die Marke sagt, WER geschickt hat;
-    // das Buendel behauptet, WEM es gehoert. Stimmen die nicht ueberein,
-    // baute man eine Sitzung mit einer fremden Identitaet auf.
-    if (antwort.userId != von) {
-      throw StateError('Buendel von $von gehoert zu ${antwort.userId}');
-    }
+    // ADRESSE UND IDENTITAETSSCHLUESSEL KOMMEN AUS DER KONTAKTLISTE, nicht
+    // aus dem Buendel. Der Rahmen beweist, WER geschickt hat (er liess sich
+    // nur mit dem Schluessel dieses Kontakts oeffnen), und die Adresse IST
+    // der Identitaetsschluessel. Ein Buendel mit fremden Schluesseln scheitert
+    // danach an der Signaturpruefung in libsignal: der signierte Prekey muss
+    // zu genau dieser Identitaet gehoeren.
+    //
+    // Stehen die Felder trotzdem im Buendel, werden sie ueberschrieben statt
+    // geglaubt.
+    final antwort = RelayBundleResponse.fromJson({
+      ...j,
+      'user_id': von,
+      'identity_key': base64.encode(BitdmAddress.decode(von)),
+    });
     // EINE ALTE APP ANTWORTET OHNE KYBER — derselbe Vermerk wie beim Relay
     // ([_bauSitzungen]). Ohne ihn stuende die Nachricht im Modus "nur in der
     // Naehe" stumm auf "wird gesendet", obwohl die Gegenstelle daneben steht.
@@ -6889,8 +6917,9 @@ class RealMessengerCore implements MessengerCore {
         // also nie. Die Nachricht blieb fuer immer stehen, und der Nutzer sah
         // nur, dass nichts passiert.
         //
-        // Jetzt geht eine Anfrage ueber den Funk hinaus. Sie kostet 7 Byte,
-        // und wenn die Gegenseite in Reichweite ist, kommt das Buendel
+        // Jetzt geht eine Anfrage ueber den Funk hinaus. Sie kostet einen
+        // leeren versiegelten Rahmen (36 Byte), und wenn die Gegenseite in
+        // Reichweite ist, kommt das Buendel
         // zurueck; `_nimmBuendelUeberFunk` stoesst dann den Nachversand an
         // und dieselbe Nachricht geht beim naechsten Anlauf raus.
         //

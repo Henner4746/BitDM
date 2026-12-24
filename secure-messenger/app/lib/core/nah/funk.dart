@@ -36,9 +36,9 @@ import 'wegwahl.dart' show Ausgangsfehler;
 
 /// Ein Geraet in Reichweite, das Leuchtfeuer aussendet.
 ///
-/// [leuchtfeuer] enthaelt ALLE Sechser aus seiner Werbung — meist vierzig,
-/// von denen die allermeisten Fuellbytes sind. Das Aussortieren gehoert
-/// nicht hierher.
+/// [leuchtfeuer] enthaelt ALLE Sechser aus seiner Werbung — bei einem Telefon
+/// zwanzig, von denen die allermeisten Fuellbytes sind. Das Aussortieren
+/// gehoert nicht hierher.
 class Gesehen {
   const Gesehen({
     required this.geraet,
@@ -81,7 +81,9 @@ class Funkzustand {
   final bool an;
   final bool rechte;
 
-  /// Wie viele Leuchtfeuer in eine Werbung passen. Gemessen: 40.
+  /// Wie viele Leuchtfeuer in eine Werbung passen. Seit die Leuchtwerbung
+  /// verbindbar ist (29.07.2026): 20, nicht mehr die 40 der ersten Messung.
+  /// Siehe `Nahbereich.jeWerbung` in nahbereich.dart.
   final int jeWerbung;
 
   /// Ob das Geraet ueberhaupt einen BLE-Werber herausgibt.
@@ -117,7 +119,7 @@ class Funkzustand {
         vorhanden: k['vorhanden'] == true,
         an: k['an'] == true,
         rechte: k['rechte'] == true,
-        jeWerbung: (k['jeWerbung'] as int?) ?? 40,
+        jeWerbung: (k['jeWerbung'] as int?) ?? 20,
         // FEHLT DAS FELD, WIRD "JA" ANGENOMMEN. Eine aeltere Fassung des
         // Kotlin-Teils schickt es nicht mit; daraus "kein Werber" zu machen
         // hiesse, den Nahbereich auf Geraeten abzuschalten, auf denen er

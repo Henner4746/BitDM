@@ -461,7 +461,9 @@ const Map<String, Map<String, String>> strings = {
     'nearStep4Body': 'BitDM asks once for the Bluetooth permission and never for '
         'your location: its scan is declared as not locating you, which is why '
         'nearby needs Android 12. Both phones also need Bluetooth 5; an older '
-        'one cannot take part.',
+        'one cannot take part. And both need a BitDM newer than 2.3.1: older '
+        'and newer versions do not see each other over Bluetooth. Until both '
+        'are updated, messages wait or take the server.',
     'nearStep5': 'Do not expect attachments',
     'nearStep5Body': 'They need the storage server. With the switch on they are '
         'refused straight away, with a message that says so.',
@@ -1037,7 +1039,10 @@ const Map<String, Map<String, String>> strings = {
         'nach dem Standort: die Suche ist ausdrücklich als „ortet nicht“ '
         'angemeldet, und deshalb braucht der Nahbereich Android 12. Beide '
         'Telefone brauchen außerdem Bluetooth 5; ein älteres kann nicht '
-        'mitmachen.',
+        'mitmachen. Und beide brauchen ein BitDM, das neuer ist als 2.3.1: '
+        'ältere und neuere Fassungen sehen sich über Bluetooth nicht. Bis '
+        'beide aktualisiert sind, warten Nachrichten oder gehen über den '
+        'Server.',
     'nearStep5': 'Rechnet nicht mit Anhängen',
     'nearStep5Body': 'Die brauchen den Speicherserver. Mit dem Schalter an '
         'werden sie sofort abgelehnt, mit einer Meldung, die das auch sagt.',

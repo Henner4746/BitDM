@@ -31,6 +31,7 @@ import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/core/nah/leuchtfeuer.dart';
 import 'package:bitdm/core/nah/nahbereich.dart';
+import 'package:bitdm/core/nah/rahmen.dart';
 import 'package:bitdm/core/net/envelope.dart';
 import 'package:bitdm/core/net/payload.dart';
 import 'package:bitdm/core/net/prekey_bundle_bridge.dart';
@@ -45,6 +46,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:libsignal/libsignal.dart';
 
 import '../support/funk_attrappe.dart';
+import '../support/funk_partner.dart';
 import '../support/signal_hilfe.dart';
 
 class SpeicherImKopf implements SecretStore {
@@ -239,9 +241,12 @@ class Gegenstelle {
 
   /// Was dieses Geraet UEBER FUNK antworten wuerde: ohne Einmalschluessel,
   /// nur der signierte EC- und der Last-Resort-Kyber-Prekey — genau die Karte
-  /// aus `_schickeBuendelUeberFunk` (Audit PR-4).
+  /// aus `_schickeBuendelUeberFunk` (Audit PR-4), ohne `user_id` und
+  /// `identity_key`.
   Map<String, Object?> funkKarte() =>
-      karteAus(identitaet, _spk, kyber: _kyberLetzte);
+      karteAus(identitaet, _spk, kyber: _kyberLetzte)
+        ..remove('user_id')
+        ..remove('identity_key');
 
   /// Das Leuchtfeuer, das dieses Geraet gerade aussendet, damit [wir] es
   /// finden.
@@ -256,6 +261,17 @@ class Gegenstelle {
         eigenerSchluessel: paar, fremderOeffentlicher: wir);
     return Leuchtfeuer.eigenesFuer(
         geheimnis: geheim, eigenerOeffentlicher: oeffentlich, zeit: zeit);
+  }
+
+  /// Dieses Geraet als Telefon am Funk (funk_partner.dart): es versiegelt
+  /// Rahmen an [wir], oeffnet unsere und beantwortet unsere Proben, sobald
+  /// es an eine Funk-Attrappe gehaengt ist.
+  Future<FunkPartner> funkPartner(Uint8List wir, {String geraet = 'AA:11'}) async {
+    final paar = await X25519().newKeyPairFromSeed(identitaet.keyPair.privateKey);
+    final geheim = await Leuchtfeuer.gemeinsamesGeheimnis(
+        eigenerSchluessel: paar, fremderOeffentlicher: wir);
+    return FunkPartner(
+        geheimnis: geheim, seiner: oeffentlich, unserer: wir, geraet: geraet);
   }
 
   /// Baut einen Umschlag, wie ihn ein zweites Telefon ueber die Naehe schickte.
@@ -297,6 +313,16 @@ Map<String, Object?> karteAus(
       'kyber_prekey_sig': base64.encode(kyber.signature()),
     };
 
+/// Ein Buendel, das ueber Funk kam, mit Adresse und Identitaetsschluessel
+/// aus der Kontaktliste ergaenzt — genau wie `_nimmBuendelUeberFunk` es tut.
+/// Im Funk-Buendel stehen beide nicht.
+RelayBundleResponse funkBuendel(Map<String, Object?> karte, String adresse) =>
+    RelayBundleResponse.fromJson({
+      ...karte,
+      'user_id': adresse,
+      'identity_key': base64.encode(BitdmAddress.decode(adresse)),
+    });
+
 /// Dieselbe Karte ohne die Kyber-Felder — so sieht ein Buendel einer App vor
 /// 2.0.0 aus.
 Map<String, Object?> ohneKyber(Map<String, Object?> karte) => Map.of(karte)
@@ -313,6 +339,10 @@ void main() {
   late RealMessengerCore kern;
   late Gegenstelle anna;
   late List<String> woerter;
+
+  /// Anna am Funk: sie beantwortet unsere Proben und oeffnet, was an ihr
+  /// Geraet AA:11 geht (`funk.gesendet[i].offen`).
+  late FunkPartner annaFunk;
 
   /// Wessen Buendel der Relay ausliefern kann, nach Adresse.
   ///
@@ -352,7 +382,12 @@ void main() {
     tresor = SpeicherImKopf();
     dbPfad = '${ordner.path}${Platform.pathSeparator}t.db';
     funk = GebremsterFunk();
-    nah = Nahbereich(funk: funk, uhr: () => jetzt);
+    // warteFrist kurz: wo eine Probe nie beantwortet wird, soll der Test
+    // nicht acht Sekunden darauf warten.
+    nah = Nahbereich(
+        funk: funk,
+        uhr: () => jetzt,
+        warteFrist: const Duration(milliseconds: 500));
     anna = await Gegenstelle.neu();
     gegenstellen = {anna.adresse: anna};
     relaysGebaut = 0;
@@ -371,6 +406,8 @@ void main() {
     );
     await kern.initialize();
     woerter = await kern.createIdentity();
+    annaFunk = await anna.funkPartner(BitdmAddress.decode(kern.myId));
+    annaFunk.haengeAn(funk, () => jetzt);
   });
 
   tearDown(() async {
@@ -412,56 +449,38 @@ void main() {
     await kern.nahRuhtFuerTest;
   }
 
-  /// Anna taucht in Reichweite auf.
-  /// Setzt Annas Leuchtfeuer vor den Umschlag — so, wie es das echte Geraet tut.
+  /// Ein Rahmen von Anna an uns, versiegelt wie ihn ihr Telefon baut.
   ///
-  /// OHNE DIE MARKE KOMMT NICHTS AN, und das ist kein Testdetail: Android
-  /// benutzt fuer die ausgehende GATT-Verbindung eine ANDERE Zufallsadresse
-  /// als fuer die Werbung. Der Empfaenger kann den Absender deshalb nicht am
-  /// Geraet erkennen — gemessen am 29.07.2026 auf zwei echten Telefonen, der
-  /// Umschlag kam vollstaendig an und wurde verworfen.
-  ///
-  /// Es ist dasselbe Leuchtfeuer, das Anna ohnehin aussendet (siehe
-  /// annaInReichweite). Genau deshalb verraet es nichts.
-  ///
-  /// Baut ein Paket beliebigen Typs, wie _schickeRoh es baut.
-  Future<Uint8List> mitKopf(int typ, Uint8List inhalt) async {
-    final marke =
-        await anna.leuchtfeuerFuer(BitdmAddress.decode(kern.myId), jetzt);
-    final kopf = marke.length + Nahtyp.laenge;
-    return Uint8List(kopf + inhalt.length)
-      ..setAll(0, marke)
-      ..[marke.length] = typ
-      ..setAll(kopf, inhalt);
-  }
+  /// DIE MARKE VORNEWEG, und ohne sie kommt nichts an: Android benutzt fuer
+  /// die ausgehende GATT-Verbindung eine ANDERE Zufallsadresse als fuer die
+  /// Werbung. Der Empfaenger kann den Absender deshalb nicht am Geraet
+  /// erkennen — gemessen am 29.07.2026 auf zwei echten Telefonen. Der Rest ist
+  /// versiegelt (rahmen.dart), mit dem Schluessel aus Annas und unserem
+  /// Geheimnis.
+  Future<Uint8List> mitKopf(int typ, Uint8List inhalt) =>
+      annaFunk.rahmen(typ, inhalt, jetzt);
 
-  /// Welchen Typ das zuletzt Gesendete trug, und was drinstand.
+  /// Welchen Typ das zuletzt Gesendete trug, und was drinstand — mit Annas
+  /// Schluessel geoeffnet.
   ({int typ, Uint8List inhalt})? letztesPaket() {
     if (funk.gesendet.isEmpty) return null;
-    final r = funk.gesendet.last.umschlag;
-    const kopf = leuchtfeuerLaenge + Nahtyp.laenge;
-    if (r.length < kopf) return null;
-    return (typ: r[leuchtfeuerLaenge], inhalt: Uint8List.sublistView(r, kopf));
+    final o = funk.gesendet.last.offen;
+    if (o == null) return null;
+    return (typ: o.typ, inhalt: o.inhalt);
   }
 
-  Future<Uint8List> mitMarke(Uint8List umschlag) async {
-    final marke =
-        await anna.leuchtfeuerFuer(BitdmAddress.decode(kern.myId), jetzt);
-    // Marke, dann Typbyte, dann Inhalt — genau wie _schickeRoh es baut.
-    final kopf = marke.length + Nahtyp.laenge;
-    return Uint8List(kopf + umschlag.length)
-      ..setAll(0, marke)
-      ..[marke.length] = Nahtyp.umschlag
-      ..setAll(kopf, umschlag);
-  }
+  Future<Uint8List> mitMarke(Uint8List umschlag) =>
+      annaFunk.rahmen(Nahtyp.umschlag, umschlag, jetzt);
 
+  /// Anna taucht in Reichweite auf: ihr Leuchtfeuer, unsere Probe, ihre
+  /// Antwort.
   Future<void> annaInReichweite() async {
     funk.sieh(Gesehen(
       geraet: 'AA:11',
       rssi: -40,
       leuchtfeuer: [await anna.leuchtfeuerFuer(BitdmAddress.decode(kern.myId), jetzt)],
     ));
-    await Future<void>.delayed(Duration.zero);
+    await warteBis(() => nah.inReichweite.contains(anna.adresse));
     expect(nah.inReichweite, [anna.adresse],
         reason: 'ohne Anna in Reichweite prueft der Test darunter nichts');
   }
@@ -834,14 +853,17 @@ void main() {
       await kern.nahRuhtFuerTest;
 
       // Bert steht daneben und hat uns seinerseits schon aufgenommen — sonst
-      // saehe ihn der Funk gar nicht. Der guenstigste Fall also.
+      // saehe ihn der Funk gar nicht. Der guenstigste Fall also: er
+      // beantwortet sogar unsere Probe.
+      (await bert.funkPartner(BitdmAddress.decode(kern.myId), geraet: 'BB:22'))
+          .haengeAn(funk, () => jetzt);
       funk.sieh(Gesehen(
           geraet: 'BB:22',
           rssi: -40,
           leuchtfeuer: [
             await bert.leuchtfeuerFuer(BitdmAddress.decode(kern.myId), jetzt)
           ]));
-      await Future<void>.delayed(Duration.zero);
+      await warteBis(() => nah.inReichweite.contains(bert.adresse));
       expect(nah.inReichweite, contains(bert.adresse),
           reason: 'ohne Bert in Reichweite prueft der Test darunter nichts');
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -907,6 +929,50 @@ void main() {
       expect(m.ueberNaehe, isTrue);
     });
 
+    test('ANNA HAT NOCH 2.3.1, nur in der Naehe: es wartet, und nach ihrem '
+        'Update geht es einmal hinaus', () async {
+      // Alte und neue Fassung sehen sich ueber Bluetooth nicht
+      // (NahfunkKanal.kt, LEUCHTFEUER): die Suche meldet Annas Werbung gar
+      // nicht erst. Hier heisst das: kein `sieh`, obwohl sie danebensteht.
+      legeAnnaAn();
+      await funkAn();
+      await sitzungAufbauen();
+      await kern.setPreferences(
+          const AppPreferences(naheAn: true, nurNahbereich: true));
+      await kern.nahRuhtFuerTest;
+      await kern.sendMessage(anna.adresse, 'warte auf dein Update');
+
+      // Kaeme doch einmal ein Rahmen ihrer Fassung an, aendert er nichts.
+      final marke =
+          await anna.leuchtfeuerFuer(BitdmAddress.decode(kern.myId), jetzt);
+      for (final typ in [Nahtyp.umschlag, Nahtyp.buendelAnfrage]) {
+        funk.empfange(Eingegangen(
+            'AA:11', Uint8List.fromList([...marke, typ, ...Uint8List(40)])));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(funk.gesendet, isEmpty);
+      expect((await letzte()).status, MessageStatus.sending,
+          reason: 'nicht zugestellt, und auch nicht dafuer gehalten');
+
+      // Anna aktualisiert.
+      await annaInReichweite();
+      await warteBis(() => funk.gesendet.isNotEmpty);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(funk.gesendet, hasLength(1));
+      expect((await letzte()).ueberNaehe, isTrue);
+    });
+
+    test('ANNA HAT NOCH 2.3.1, mit Netz: es nimmt den Relay', () async {
+      legeAnnaAn();
+      await funkAn();
+      await sitzungAufbauen();
+      await kern.sendMessage(anna.adresse, 'ueber den Server');
+      await warteBis(() => relay!.gesendet.isNotEmpty);
+      expect(relay!.gesendet, hasLength(1));
+      expect(funk.gesendet, isEmpty);
+      expect((await letzte()).ueberNaehe, isFalse);
+    });
+
     test('ZWEI, DIE GLEICHZEITIG AUFTAUCHEN, schicken nichts doppelt',
         () async {
       // Jeder von beiden stoesst einen Nachversand an. Laufen die beiden
@@ -930,7 +996,10 @@ void main() {
 
       // Beide in derselben Werbung, von zwei verschiedenen Geraeten — ohne
       // einen Wartepunkt dazwischen, sonst waere der Wettlauf entschaerft.
+      // Beide beantworten die Probe, also werden beide gemeldet, und beide
+      // Meldungen stossen einen Nachversand an.
       final wir = BitdmAddress.decode(kern.myId);
+      (await bert.funkPartner(wir, geraet: 'BB:22')).haengeAn(funk, () => jetzt);
       funk.sieh(Gesehen(
           geraet: 'AA:11',
           rssi: -40,
@@ -1211,24 +1280,28 @@ void main() {
       final bert = await legeBertAn();
       await funkAn(nurNahbereich: true);
       final wir = BitdmAddress.decode(kern.myId);
+      final bertFunk = await bert.funkPartner(wir, geraet: 'BB:22');
+      bertFunk.haengeAn(funk, () => jetzt);
       funk.sieh(Gesehen(
           geraet: 'BB:22',
           rssi: -40,
           leuchtfeuer: [await bert.leuchtfeuerFuer(wir, jetzt)]));
-      await Future<void>.delayed(Duration.zero);
+      await warteBis(() => nah.inReichweite.contains(bert.adresse));
       funk.gesendet.clear();
 
       await kern.sendMessage(bert.adresse, 'die allererste');
       await warteBis(() => funk.gesendet.isNotEmpty);
 
-      final r = funk.gesendet.last.umschlag;
-      expect(r.length, greaterThanOrEqualTo(leuchtfeuerLaenge + Nahtyp.laenge));
-      expect(r[leuchtfeuerLaenge], Nahtyp.buendelAnfrage,
+      final g = funk.gesendet.last;
+      expect(g.geraet, 'BB:22');
+      expect(g.offen?.typ, Nahtyp.buendelAnfrage,
           reason: 'ohne Anfrage kann die Gegenseite nichts schicken, und die '
               'Nachricht bliebe fuer immer stehen — genau der Zustand, in dem '
               'BitDM ohne Internet gar nicht erst ins Gespraech kam');
-      expect(r.length, leuchtfeuerLaenge + Nahtyp.laenge,
+      expect(g.offen?.inhalt, isEmpty,
           reason: 'eine Anfrage traegt nichts ausser Marke und Typ');
+      expect(g.umschlag.length, Funkrahmen.mindestLaenge,
+          reason: 'und auch versiegelt nur den leeren Rahmen');
 
       // Und die Nachricht selbst wartet weiter, statt verlorenzugehen.
       expect(kern.ablageFuerTest.unversandt(), isNotEmpty,
@@ -1259,15 +1332,20 @@ void main() {
       await annaInReichweite();
 
       final j = await frageNachBuendel();
-      expect(j['user_id'], kern.myId,
-          reason: 'wir schicken UNSER Buendel, nicht irgendeines');
+      // OHNE `user_id` UND `identity_key`: Anna kennt beides aus ihrer
+      // Kontaktliste.
+      expect(j.containsKey('user_id'), isFalse);
+      expect(j.containsKey('identity_key'), isFalse);
       // Die Gegenseite muss damit wirklich eine Sitzung bauen koennen — das
       // ist der einzige Nachweis, der zaehlt. Ein wohlgeformtes JSON, das
       // libsignal ablehnt, waere gruen und wertlos. Seit 2.0.0 steckt darin
       // auch: die Kyber-Felder sind da — sonst wuerfe `fromRelay`
-      // GegenstelleOhneKyberException.
-      expect(() => PreKeyBundleBridge.fromRelay(RelayBundleResponse.fromJson(j)),
-          returnsNormally);
+      // GegenstelleOhneKyberException. Adresse und Schluessel setzt Anna
+      // selbst ein, so wie es `_nimmBuendelUeberFunk` tut, und WIR muessen
+      // es sein: ein Buendel eines anderen scheiterte an der Signatur.
+      await bauerVon(anna.store).processPreKeyBundle(
+          adr(kern.myId), PreKeyBundleBridge.fromRelay(funkBuendel(j, kern.myId)));
+      expect(await anna.store.containsSession(adr(kern.myId)), isTrue);
     });
 
     test('KEINE ANFRAGE VERBRAUCHT EINEN EINMALSCHLUESSEL (Audit PR-4)',
@@ -1342,8 +1420,8 @@ void main() {
               '"ohne Einmalschluessel"');
 
       final p = Payload.text('ueber-funk-1', 'mit dem Funk-Buendel', jetzt);
-      final umschlag =
-          await anna.umschlagAn(kern.myId, RelayBundleResponse.fromJson(j), p);
+      final umschlag = await anna.umschlagAn(
+          kern.myId, funkBuendel(j, kern.myId), p);
       expect(Envelope.fromBytes(umschlag).startetSitzung, isTrue,
           reason: 'die erste Nachricht muss die Sitzung eroeffnen (Typ 3)');
 
@@ -1393,7 +1471,7 @@ void main() {
 
       // Jetzt muss ein UMSCHLAG rausgehen — die Nachricht, die wartete.
       await warteBis(() =>
-          funk.gesendet.any((g) => g.umschlag[leuchtfeuerLaenge] == Nahtyp.umschlag));
+          funk.gesendet.any((g) => g.offen?.typ == Nahtyp.umschlag));
       expect(kern.ablageFuerTest.unversandt(), isEmpty,
           reason: 'die Sitzung steht, es wartet nichts mehr');
       expect(relaysGebaut, 0,
@@ -1401,10 +1479,14 @@ void main() {
               'Server, der hier gar nicht gefragt werden darf');
     });
 
-    test('EIN BUENDEL MIT FREMDER ADRESSE WIRD ABGELEHNT', () async {
-      // Die Marke sagt, WER geschickt hat; das Buendel behauptet, WEM es
-      // gehoert. Wer das nicht vergleicht, baut auf Zuruf eine Sitzung mit
-      // einer fremden Identitaet — und verschluesselt danach an den Falschen.
+    test('EIN BUENDEL MIT FREMDEN SCHLUESSELN BAUT KEINE SITZUNG', () async {
+      // Der Rahmen beweist, WER geschickt hat; Adresse und Identitaet nimmt
+      // der Kern aus der Kontaktliste, nicht aus dem
+      // Buendel. Was dann noch fremd sein kann, sind die Prekeys: die eines
+      // anderen, von dessen Identitaet signiert. Die Signaturpruefung muss sie
+      // gegen ANNAS Identitaet halten und ablehnen — sonst baute der Kern auf
+      // Zuruf eine Sitzung mit fremden Schluesseln und verschluesselte an den
+      // Falschen.
       legeAnnaAn();
       await funkAn();
       await annaInReichweite();
@@ -1424,7 +1506,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 80));
       expect(
           funk.gesendet
-              .any((g) => g.umschlag[leuchtfeuerLaenge] == Nahtyp.umschlag),
+              .any((g) => g.offen?.typ == Nahtyp.umschlag),
           isFalse,
           reason: 'ein Buendel, das jemand anderem gehoert, darf keine '
               'Sitzung mit Anna begruenden');
@@ -1455,7 +1537,7 @@ void main() {
 
       expect(
           () => PreKeyBundleBridge.fromRelay(
-              RelayBundleResponse.fromJson(ohneKyber(anna.funkKarte()))),
+              funkBuendel(ohneKyber(anna.funkKarte()), anna.adresse)),
           throwsA(isA<GegenstelleOhneKyberException>()),
           reason: 'die Voraussetzung: ohne Kyber gibt es kein Buendel');
 
@@ -1464,7 +1546,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(
           funk.gesendet
-              .any((g) => g.umschlag[leuchtfeuerLaenge] == Nahtyp.umschlag),
+              .any((g) => g.offen?.typ == Nahtyp.umschlag),
           isFalse,
           reason: 'ohne Kyber darf keine Sitzung entstehen — auch keine '
               'schwaechere');
@@ -1476,7 +1558,7 @@ void main() {
       // DIE GEGENPROBE: dieselbe Gegenstelle mit Kyber kommt durch.
       await annaAntwortet(anna.funkKarte());
       await warteBis(() =>
-          funk.gesendet.any((g) => g.umschlag[leuchtfeuerLaenge] == Nahtyp.umschlag));
+          funk.gesendet.any((g) => g.offen?.typ == Nahtyp.umschlag));
       expect(kern.ablageFuerTest.unversandt(), isEmpty,
           reason: 'nach dem gescheiterten Buendel muss der Funkweg weiter '
               'tragen');
@@ -1514,6 +1596,103 @@ void main() {
           reason: 'die zweite Anfrage wurde beantwortet — jeder in Reichweite '
               'koennte das Telefon dauerhaft funken lassen');
     });
+
+    // ════════════════════════════════════════ Funkrahmen, Fassung 2
+
+    test('MIT BESTEHENDER SITZUNG GIBT ES KEINE BUENDEL-ANTWORT', () async {
+      // Wer eine Sitzung hat, braucht kein Buendel.
+      legeAnnaAn();
+      await funkAn();
+      await sitzungAufbauen();
+      await annaInReichweite();
+      funk.gesendet.clear();
+
+      funk.empfange(Eingegangen(
+          'AA:11', await mitKopf(Nahtyp.buendelAnfrage, Uint8List(0))));
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(funk.gesendet, isEmpty,
+          reason: 'mit Sitzung beantwortet der Kern keine Buendel-Anfrage');
+    });
+
+    test('IN DER LUFT STEHT KEINE ADRESSE — weder im Buendel noch in der '
+        'Erstnachricht', () async {
+      // Gemessen wird an den ROHEN Bytes, die der Funk bekommt.
+      legeAnnaAn();
+      await funkAn(nurNahbereich: true);
+      await annaInReichweite();
+      final unserer = BitdmAddress.decode(kern.myId);
+      bool verraet(Uint8List luft) {
+        final text = latin1.decode(luft);
+        return _hex(luft).contains(_hex(unserer)) ||
+            text.contains(kern.myId) ||
+            text.toLowerCase().contains(kern.myId.toLowerCase()) ||
+            text.contains(base64.encode(unserer));
+      }
+
+      // Die Messlatte selbst: sie schlaegt an, wenn eine Adresse dasteht.
+      expect(
+          verraet(Uint8List.fromList(utf8.encode(jsonEncode({
+            'user_id': kern.myId,
+            'identity_key': base64.encode(unserer),
+          })))),
+          isTrue,
+          reason: 'sonst misst der Test nichts');
+
+      // 1. Die Buendel-Antwort.
+      await frageNachBuendel();
+      expect(verraet(funk.gesendet.last.umschlag), isFalse,
+          reason: 'die Buendel-Antwort nennt unsere Adresse');
+
+      // 2. Die Erstnachricht an Anna, ueber Funk.
+      await kern.sendMessage(anna.adresse, 'die erste ueber Funk');
+      await warteBis(() => kern.ablageFuerTest.unversandt().isNotEmpty);
+      funk.gesendet.clear();
+      await annaAntwortet(anna.funkKarte());
+      await warteBis(
+          () => funk.gesendet.any((g) => g.offen?.typ == Nahtyp.umschlag));
+      final g = funk.gesendet.firstWhere((g) => g.offen?.typ == Nahtyp.umschlag);
+      expect(Envelope.fromBytes(g.offen!.inhalt).startetSitzung, isTrue,
+          reason: 'es muss die Erstnachricht sein');
+      expect(_hex(g.offen!.inhalt).contains(_hex(unserer)), isTrue,
+          reason: 'im geoeffneten Rahmen steht er, sonst prueft die naechste '
+              'Zeile nichts');
+      expect(verraet(g.umschlag), isFalse,
+          reason: 'in der Luft darf er nicht stehen');
+    });
+
+    test('EIN FREMDES GERAET MIT ANNAS LEUCHTFEUER BEKOMMT KEIN BUENDEL',
+        () async {
+      legeAnnaAn();
+      await funkAn();
+      final marke =
+          await anna.leuchtfeuerFuer(BitdmAddress.decode(kern.myId), jetzt);
+      funk.sieh(Gesehen(geraet: 'EV:IL', rssi: -30, leuchtfeuer: [marke]));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      funk.empfange(Eingegangen(
+          'EV:IL', Uint8List.fromList([...marke, Nahtyp.buendelAnfrage])));
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+
+      expect(nah.inReichweite, isEmpty);
+      // Was hinausging: eine Probe an EV:IL, die nur Anna lesen kann.
+      expect(funk.gesendet, hasLength(1));
+      expect(funk.gesendet.single.geraet, 'EV:IL');
+      expect((await annaFunk.oeffne(funk.gesendet.single.umschlag, jetzt))?.typ,
+          Nahtyp.probe);
+
+      // Auch ein echter Rahmen von Anna aendert daran nichts: eine Antwort
+      // ginge nur an ein bewiesenes Geraet, und beim zweiten Mal steht die
+      // Nonce schon in der Liste.
+      final echt = await mitKopf(Nahtyp.buendelAnfrage, Uint8List(0));
+      funk.empfange(Eingegangen('EV:IL', echt));
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      funk.empfange(Eingegangen('EV:IL', echt));
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(
+          funk.gesendet.where((g) =>
+              g.umschlag.length > Funkrahmen.aufschlag + 16),
+          isEmpty,
+          reason: 'kein Buendel an ein unbewiesenes Geraet');
+    });
   });
 
   group('Anfrage und Zusage', () {
@@ -1545,10 +1724,9 @@ void main() {
     ///
     /// Erst das Oeffnen belegt etwas: ein Umschlag, der hinausgeht, kann
     /// genauso gut eine Quittung sein.
-    Future<Payload> oeffneAlsAnna(Uint8List paket) async {
-      const kopf = leuchtfeuerLaenge + Nahtyp.laenge;
-      expect(paket[leuchtfeuerLaenge], Nahtyp.umschlag);
-      final klar = await Envelope.fromBytes(Uint8List.sublistView(paket, kopf))
+    Future<Payload> oeffneAlsAnna(GesendeterRahmen g) async {
+      expect(g.offen?.typ, Nahtyp.umschlag);
+      final klar = await Envelope.fromBytes(g.offen!.inhalt)
           .decrypt(chiffreVon(anna.store), adr(kern.myId));
       return Payload.fromBytes(klar);
     }
@@ -1580,14 +1758,14 @@ void main() {
 
       await annaInReichweite();
       await warteBis(() => funk.gesendet.any(
-          (g) => g.umschlag[leuchtfeuerLaenge] == Nahtyp.umschlag));
+          (g) => g.offen?.typ == Nahtyp.umschlag));
       final umschlaege = funk.gesendet
-          .where((g) => g.umschlag[leuchtfeuerLaenge] == Nahtyp.umschlag)
+          .where((g) => g.offen?.typ == Nahtyp.umschlag)
           .toList();
       expect(umschlaege, isNotEmpty,
           reason: 'die Zusage ging verloren: Anna wartet fuer immer, obwohl '
               'sie danebensteht');
-      final p = await oeffneAlsAnna(umschlaege.first.umschlag);
+      final p = await oeffneAlsAnna(umschlaege.first);
       expect(p.kind, PayloadKind.contactAccept);
       expect(relaysGebaut, 1,
           reason: 'der eine vom Verbinden — die Zusage selbst fragt keinen '
@@ -1693,6 +1871,9 @@ void main() {
     });
   });
 }
+
+String _hex(List<int> b) =>
+    b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
 
 /// Eine ZWEITE Ansicht auf die Datenbank des Kerns.
 ///

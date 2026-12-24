@@ -42,7 +42,7 @@ class FunkAttrappe implements Nahfunk {
     // Wie in Wirklichkeit: nach dem Erteilen sagt der Zustand etwas anderes.
     if (naechsteLage == Rechtelage.erteilt) {
       zustandWert = const Funkzustand(
-          zuAlt: false, vorhanden: true, an: true, rechte: true, jeWerbung: 40);
+          zuAlt: false, vorhanden: true, an: true, rechte: true, jeWerbung: 20);
     }
     return naechsteLage;
   }
@@ -66,7 +66,7 @@ Funkzustand zustand({
         vorhanden: vorhanden,
         an: an,
         rechte: rechte,
-        jeWerbung: 40);
+        jeWerbung: 20);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -107,7 +107,7 @@ void main() {
       st.funk = FunkAttrappe(zustand());
       await st.pruefeFunk();
       expect(st.funkzustand!.geht, isTrue);
-      expect(st.funkzustand!.jeWerbung, 40);
+      expect(st.funkzustand!.jeWerbung, 20);
     });
 
     test('JEDES MAL neu, nicht einmal gemerkt', () async {

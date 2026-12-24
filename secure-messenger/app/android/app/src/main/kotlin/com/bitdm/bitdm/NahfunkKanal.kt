@@ -64,7 +64,9 @@ import java.util.concurrent.ConcurrentHashMap
  *               `leMaximumAdvertisingDataLength` 1650 bzw. 1024 Byte und weisen
  *               schon 270 mit ADVERTISE_FAILED_DATA_TOO_LARGE ab. Wer der
  *               gemeldeten Zahl glaubt, baut etwas, das nirgends laeuft.
- *   40 Stueck   Leuchtfeuer sind das, bei 6 Byte je Stueck.
+ *   40 Stueck   Leuchtfeuer sind das, bei 6 Byte je Stueck. (Seit die
+ *               Leuchtwerbung verbindbar ist, sind es 120 Byte und 20 Stueck,
+ *               siehe WERBUNG_BYTES.)
  *   120-157 ms  bis die Gegenseite gefunden ist.
  *   202 ms      fuer 700 Byte hin und zurueck ueber GATT, ohne Systemdialog.
  *
@@ -90,12 +92,23 @@ import java.util.concurrent.ConcurrentHashMap
  * ════════════════════════════════════════════ WER HIER ETWAS EINWERFEN KANN
  *
  * Jeder in Reichweite. Es gibt keine Anmeldung: wer funkt, funkt, und der
- * GATT-Dienst nimmt von jedem Bytes entgegen. Geschuetzt ist erst der INHALT,
- * durch die Signal-Sitzung. Diese Datei darf sich davon weder den Speicher
- * vollschreiben noch durcheinanderbringen lassen — die Schranken dafuer sitzen
- * eine Etage hoeher im `Sammler` von stueckelung.dart, und die zwei hier
- * (Hoechstzahl gleichzeitiger Gegenstellen, Hoechstmenge je Gegenstelle) sind
- * das, was auf dieser Ebene noetig ist.
+ * GATT-Dienst nimmt von jedem Bytes entgegen (PERMISSION_WRITE ohne Bonding).
+ * Diese Datei darf sich davon weder den Speicher vollschreiben noch
+ * durcheinanderbringen lassen — die Schranken dafuer sitzen eine Etage hoeher
+ * im `Sammler` von stueckelung.dart, und die zwei hier (Hoechstzahl
+ * gleichzeitiger Gegenstellen, Hoechstmenge je Gegenstelle) sind das, was auf
+ * dieser Ebene noetig ist.
+ *
+ * GEPRUEFT WIRD IN DART, NICHT HIER. Jeder Rahmen ist mit einem Schluessel aus
+ * dem Kontaktgeheimnis versiegelt (rahmen.dart), und nahbereich.dart verwirft
+ * alles, was sich damit nicht oeffnen laesst oder schon einmal da war.
+ *
+ * WARUM KEIN BONDING: verschluesselte GATT-Merkmale (PERMISSION_WRITE_ENCRYPTED)
+ * verlangen eine Kopplung, und die kommt mit Systemdialog auf beiden Seiten.
+ * Genau den vermeidet GATT hier (siehe oben). Sie schuetzte ausserdem nur die
+ * Strecke, nicht den Absender: gekoppelt waere jedes Geraet, das einmal
+ * "Koppeln" angetippt bekommt. Der versiegelte Rahmen beweist dagegen, dass
+ * er vom Kontakt kommt.
  */
 class NahfunkKanal(private val context: Context) :
     MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
@@ -157,13 +170,29 @@ class NahfunkKanal(private val context: Context) :
             Manifest.permission.BLUETOOTH_CONNECT,
         )
 
-        /** Unter dieser Kennung werden die Leuchtfeuer ausgesendet. */
+        /**
+         * Unter dieser Kennung werden die Leuchtfeuer ausgesendet.
+         *
+         * B27D STATT B17D, UND DAS IST DER UEBERGANG von 2.3.1. Mit
+         * Funkrahmen-Fassung 2 (rahmen.dart) verstehen sich alte und neue App
+         * nicht mehr: die neue verwirft Rahmen der ersten Fassung, die alte
+         * legt die neuen als unbekannten Typ weg. Beide hielten die Nachricht
+         * trotzdem fuer zugestellt, denn das GATT-Schreiben gelingt. Stiller
+         * Verlust in beide Richtungen.
+         *
+         * Mit neuen Kennungen sehen sich die beiden gar nicht erst. Fuer jede
+         * Seite ist die andere "nicht in Reichweite", und die Nachricht nimmt
+         * den Relay oder wartet. Kein Herabstufen auf die erste Fassung, auch
+         * nicht fuer einen Kontakt, der noch 2.3.1 hat.
+         *
+         * Dasselbe muss in tools/pc_kontakt/pc_funk_bruecke.py stehen.
+         */
         val LEUCHTFEUER: ParcelUuid =
-            ParcelUuid(UUID.fromString("0000b17d-0000-1000-8000-00805f9b34fb"))
+            ParcelUuid(UUID.fromString("0000b27d-0000-1000-8000-00805f9b34fb"))
 
-        /** Der GATT-Dienst, ueber den die Umschlaege gehen. */
-        val POST: UUID = UUID.fromString("0000b182-0000-1000-8000-00805f9b34fb")
-        val POSTFACH: UUID = UUID.fromString("0000b183-0000-1000-8000-00805f9b34fb")
+        /** Der GATT-Dienst, ueber den die Umschlaege gehen. Fassung 2, wie oben. */
+        val POST: UUID = UUID.fromString("0000b282-0000-1000-8000-00805f9b34fb")
+        val POSTFACH: UUID = UUID.fromString("0000b283-0000-1000-8000-00805f9b34fb")
 
         /** Die Normkennung fuer "Benachrichtigungen einschalten". */
         val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
@@ -195,8 +224,16 @@ class NahfunkKanal(private val context: Context) :
 
         const val LEUCHTFEUER_BYTES = 6
 
-        /** Wie viele Leuchtfeuer damit in eine Werbung passen. */
-        const val JE_WERBUNG = WERBUNG_BYTES / LEUCHTFEUER_BYTES  // 40
+        /**
+         * Wie viele Leuchtfeuer damit in eine Werbung passen: 20.
+         *
+         * Bis 2.3.1 stand hier der Kommentar "40", und nahbereich.dart
+         * schickte bis zu 40. Ab 21 Nahkontakten lehnte `werbeAn` jede Werbung
+         * mit FORM ab, und das Telefon war fuer alle unsichtbar. Dart liest die
+         * Zahl jetzt nicht mehr aus dem Gedaechtnis:
+         * test/nah/leuchtfeuer_anzahl_test.dart rechnet sie aus dieser Datei.
+         */
+        const val JE_WERBUNG = WERBUNG_BYTES / LEUCHTFEUER_BYTES  // 20
 
         /** Hoechstens so viele Gegenstellen gleichzeitig am GATT-Dienst. */
         const val GEGENSTELLEN_MAX = 4
@@ -433,8 +470,8 @@ class NahfunkKanal(private val context: Context) :
         // Auffuellen auf die volle Laenge. Die Fuellbytes sind echter Zufall
         // und damit von einem Leuchtfeuer nicht zu unterscheiden — das ist der
         // Sinn. Dass ein Fuellbyte-Sechser zufaellig auf einen Kontakt der
-        // Gegenseite passt, hat eine Wahrscheinlichkeit von 40/2^48; und
-        // selbst dann faellt es beim Schluesselaustausch auf.
+        // Gegenseite passt, hat eine Wahrscheinlichkeit von 20/2^48; und
+        // selbst dann kommt keine Probe zurueck (nahbereich.dart).
         val nutzlast = ByteArray(WERBUNG_BYTES)
         zufall.nextBytes(nutzlast)
         for ((i, l) in leuchtfeuer.withIndex()) {
@@ -551,7 +588,7 @@ class NahfunkKanal(private val context: Context) :
      * Diese Schicht schlaegt bewusst nichts nach. Welcher Sechser zu welchem
      * Kontakt gehoert, weiss allein die `LeuchtfeuerTabelle` in Dart — und die
      * haengt an Schluesseln, die in nativem Code nichts zu suchen haben. Hier
-     * werden 40 Sechser weitergereicht, von denen die meisten Fuellbytes sind;
+     * werden 20 Sechser weitergereicht, von denen die meisten Fuellbytes sind;
      * das Nachschlagen ist ein Hashzugriff und kostet nichts.
      */
     private fun sucheAn(ergebnis: MethodChannel.Result) {
