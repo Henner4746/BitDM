@@ -26,6 +26,9 @@ class CtapNfcTransport implements CtapTransport {
   @override
   String get name => 'NFC';
 
+  /// Mehr sammelt BitDM nicht, dieselbe Grenze wie ueber USB.
+  static const int hoechstens = 7609;
+
   /// Die Kennung der FIDO-Anwendung. Steht so in der CTAP2-Spezifikation.
   static final Uint8List fidoAid =
       Uint8List.fromList([0xA0, 0x00, 0x00, 0x06, 0x47, 0x2F, 0x00, 0x01]);
@@ -60,9 +63,16 @@ class CtapNfcTransport implements CtapTransport {
     // man bei laengeren Antworten stillschweigend abgeschnittene Daten.
     while (antwort.length >= 2 && antwort[antwort.length - 2] == 0x61) {
       teile.addAll(antwort.sublist(0, antwort.length - 2));
+      if (teile.length > hoechstens) {
+        throw const FormatException('Antwort zu lang');
+      }
       final rest = antwort[antwort.length - 1];
       antwort = await uebertrage(
           Uint8List.fromList([0x00, 0xC0, 0x00, 0x00, rest]));
+      // "Noch mehr da", und dann kommt nichts: das endete nie.
+      if (antwort.length == 2 && antwort[0] == 0x61) {
+        throw const FormatException('Der Stick kuendigt an, was er nicht schickt');
+      }
     }
 
     _pruefeStatuswort(antwort);

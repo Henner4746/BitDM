@@ -237,10 +237,53 @@ void main() {
     });
   });
 
+  group('Die Frist gilt immer', () {
+    /// Liefert nach dem Verbinden endlos [immer]; jedes Lesen dauert eine
+    /// Sekunde auf der Uhr des Tests.
+    Future<int> gelesenBis(List<Uint8List> erst, Uint8List immer) async {
+      var uhr = DateTime(2026);
+      final g = _OhneEnde(() => uhr = uhr.add(const Duration(seconds: 1)));
+      final t = CtapHidTransport(g, jetzt: () => uhr);
+      await t.verbinde();
+      g.gelesen = 0;
+      g.naechsteAntwort = erst;
+      g.immer = immer;
+      await expectLater(t.sende(b([0x04])), throwsA(isA<FormatException>()));
+      return g.gelesen;
+    }
+
+    test('auch wenn nur Pakete fuer andere kommen', () async {
+      expect(await gelesenBis([], anfang(0xAABBCCDD, 0x90, [1])), inInclusiveRange(60, 62));
+    });
+
+    test('auch mitten in einer Antwort', () async {
+      expect(
+          await gelesenBis([anfang(kanal, 0x90, List.filled(57, 1), laenge: 150)],
+              fortsetzung(0xAABBCCDD, 0, [1])),
+          inInclusiveRange(10, 14));
+    });
+  });
+
   test('ohne verbinde() wird nicht gesendet', () async {
     final t = CtapHidTransport(FakeHid([]));
     expect(() => t.sende(b([0x04])), throwsStateError);
   });
+}
+
+class _OhneEnde extends _MitspielendesGeraet {
+  _OhneEnde(this.beimLesen);
+  final void Function() beimLesen;
+  Uint8List? immer;
+  int gelesen = 0;
+
+  @override
+  Future<Uint8List> lies({Duration frist = const Duration(seconds: 5)}) async {
+    beimLesen();
+    if (++gelesen > 1000) throw StateError('hoert nicht auf');
+    final i = immer;
+    if (i != null && _warteschlange.isEmpty) return i;
+    return super.lies(frist: frist);
+  }
 }
 
 /// Ein Stick, der beim INIT das gesendete Nonce korrekt zurueckspiegelt.

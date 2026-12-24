@@ -118,6 +118,35 @@ void main() {
     });
   });
 
+  group('Eine Antwort ohne Ende', () {
+    Future<void> endet(Uint8List immer) async {
+      var n = 0;
+      final t = CtapNfcTransport((_) async {
+        if (++n > 10000) throw StateError('hoert nicht auf');
+        return immer;
+      });
+      await expectLater(t.sende(b([0x04])), throwsA(isA<FormatException>()));
+      expect(n, lessThan(8000));
+    }
+
+    test('hoert bei 7609 Byte auf', () async {
+      await endet(b([...List.filled(16, 7), 0x61, 0x10]));
+      await endet(b([7, 0x61, 0x01]));
+    });
+
+    test('und sofort, wenn gar nichts kommt', () async {
+      await endet(b([0x61, 0x10]));
+    });
+
+    test('eine leere erste Antwort mit "noch mehr da" ist erlaubt', () async {
+      final stick = FakeStick([
+        b([0x61, 0x02]),
+        b([0x00, 0xA0, 0x90, 0x00]),
+      ]);
+      expect(await CtapNfcTransport(stick.sende).sende(b([0x04])), [0x00, 0xA0]);
+    });
+  });
+
   group('Fehler des Sticks', () {
     test('kommen mit ihrer Bedeutung an', () async {
       for (final fall in {
