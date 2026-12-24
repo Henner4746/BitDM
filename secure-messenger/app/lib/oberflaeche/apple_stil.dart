@@ -60,7 +60,9 @@ class AppleFarben {
     // ist. Gemessen: E9E9EB und 3B3B3D.
     fremd = dunkel ? const Color(0xFF3B3B3D) : const Color(0xFFE9E9EB);
     text = auf(f('text'), grund);
-    text2 = hebeAn(auf(f('text2'), grund), [grund, gruppe, fremd], mindestKontrast);
+    // KRAEFTIGER ALS APPLES `secondaryLabel`: dieselbe Schrift steht auch in Blaettern
+    // aus Glas, und dort kann ein Foto darunter liegen.
+    text2 = hebeAn(auf(f('text2'), grund), [grund, gruppe, fremd], 5.5);
     // AUF GLAS LIEGT DAHINTER, WAS GERADE VORBEILAEUFT: dort ist die Schrift
     // kraeftiger als auf festem Grund. Gemessen vor weissen und schwarzen Fotos
     // (docs/APPLE.md).
@@ -81,7 +83,7 @@ class AppleFarben {
     blase = aufAkzent == const Color(0xFFFFFFFF) ? traegtWeiss(akzent) : akzent;
     schleierTafel = stand.deckend
         ? const Color(0x00000000)
-        : grund.withValues(alpha: dunkel ? 0.42 : 0.5);
+        : grund.withValues(alpha: dunkel ? 0.5 : 0.7);
     // LIEGT DAS FENSTER HINTEN, nimmt macOS dem getoenten Glas die Farbe. Weiss
     // darauf waere dann nicht mehr zu sehen.
     aufTon = stand.aktiv || stand.deckend

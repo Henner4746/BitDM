@@ -323,6 +323,26 @@ void main() {
     }
   });
 
+  // Die Seite mit den zwoelf Woertern laesst sich nicht fotografieren (dafuer sorgt der
+  // Screenshot-Schutz). Dass sie passt, steht deshalb hier.
+  for (final groesse in const [Size(1280, 760), Size(560, 640)]) {
+    testWidgets('EINRICHTUNG PASST auf ${groesse.width.toInt()}x${groesse.height.toInt()}',
+        (tester) async {
+      kern.simulateExistingIdentity = false;
+      await auf(tester, TargetPlatform.macOS, groesse: groesse, thema: 'liquidGlass', () async {
+        expect(farben(tester), isNotNull);
+        final los = find.text('Identität erstellen');
+        await tester.ensureVisible(los);
+        await tippe(tester, los);
+        await warte(tester);
+        expect(los, findsNothing);
+        expect(st.hatIdentitaet, isTrue);
+        expect(find.byType(GlasForm), findsWidgets);
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
+
   testWidgets('JEDER KNOPF HAT EINEN NAMEN', (tester) async {
     final griff = tester.ensureSemantics();
     await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {

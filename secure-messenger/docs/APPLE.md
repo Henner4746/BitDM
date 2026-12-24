@@ -92,7 +92,7 @@ einem weißen, einem schwarzen und einem bunten Foto genau unter dem Glas:
 | Auf dem Glas | dunkel, schlechtester Fall | hell, schlechtester Fall |
 | --- | --- | --- |
 | Name im Kopf | 5,8 : 1 | 9,8 : 1 |
-| Unterzeile im Kopf | 5,0 : 1 | 5,8 : 1 |
+| Unterzeile im Kopf | 4,9 : 1 | 5,8 : 1 |
 | „Nachricht“ im leeren Feld | 5,1 : 1 | 5,6 : 1 |
 | Zeichen in den runden Knöpfen | 4,0 : 1 | 9,1 : 1 |
 
