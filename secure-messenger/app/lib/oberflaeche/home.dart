@@ -1088,9 +1088,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       //
       // kDebugMode wird beim Bauen einer Release-Fassung zu einer Konstanten
       // false, der ganze Zweig faellt also aus dem Programm heraus. Beim
-      // Entwickeln bleibt er.
+      // Entwickeln bleibt er — ausser mit BITDM_SPRUNGKNOPF=false: im
+      // iPhone-Simulator gibt es nur Debug-Bauten, und dort lag er ueber
+      // "Senden" (tools/apple_lauf.sh).
       floatingActionButton:
-          (!kDebugMode || sheet || panic || enroll != null)
+          (!kDebugMode ||
+                  !const bool.fromEnvironment('BITDM_SPRUNGKNOPF', defaultValue: true) ||
+                  sheet || panic || enroll != null)
               ? null
               : FloatingActionButton.small(
                   backgroundColor: p.surf,

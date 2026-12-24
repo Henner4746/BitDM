@@ -4,6 +4,7 @@
 Laeuft neben dem Test-Relay und kennt keine Nachrichten, nur drei Dinge:
 
   PUT/GET /w/<name>     ein kurzer Wert (die IDs, "bin fertig", das Ergebnis)
+  GET     /leer         alle Werte vergessen
   PUT     /bild/<name>  ein PNG der Oberflaeche. Zugleich entsteht ein Bild vom
                         echten Fenster, mit dem Befehl aus BITDM_SCHIRM ({ziel} ist
                         der Dateiname)
@@ -47,6 +48,11 @@ class Treff(BaseHTTPRequestHandler):
         self.wfile.write(was)
 
     def do_GET(self) -> None:
+        if self.path == "/leer":  # vor dem zweiten Lauf: alte IDs vergessen
+            with schloss:
+                werte.clear()
+            self._antwort(200)
+            return
         weg = self._weg()
         if weg is None:
             return

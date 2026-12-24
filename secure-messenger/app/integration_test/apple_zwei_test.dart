@@ -80,7 +80,8 @@ Future<String> _hole(String name, {int sekunden = 180}) async {
   throw TimeoutException('$_rolle wartete vergeblich auf "$name"');
 }
 
-void _sag(String s) => debugPrint('[$_rolle] $s');
+/// Nach stderr: vom Simulator kommt nur das im Protokoll an, nicht `print`.
+void _sag(String s) => stderr.writeln('[$_rolle] $s');
 
 // ════════════════════════════════════════════════════════════════ Bedienung
 
@@ -246,7 +247,9 @@ void main() {
       await tester.ruhe(1500);
       await tester.da(find.byType(Home));
 
-      if (_umgebung['BITDM_PHASE'] == 'wieder') {
+      // Vom Treffpunkt und nicht aus der Umgebung: der Simulator reicht die
+      // nicht verlaesslich weiter. Deshalb ist Anna auch die Vorgabe.
+      if (await _hole('phase') == 'wieder') {
         await _nachNeustart(tester);
       } else {
         await _ersterLauf(tester);
@@ -254,7 +257,7 @@ void main() {
       gut = true;
     } catch (e, s) {
       _sag('FEHLER $e\n$s');
-      await _lege('fehler-$_rolle', '$e');
+      await _lege('fehler-$_rolle', '$e'.replaceAll('\n', ' '));
       rethrow;
     } finally {
       await _lege('ergebnis-$_rolle', gut ? 'gut' : 'schlecht');
@@ -322,6 +325,8 @@ Future<void> _ersterLauf(WidgetTester tester) async {
   }
 
   // Einstellungen: was hier fehlt, muss dastehen.
+  // Am Telefon verdeckt der Chat die Reiter: erst zurueck.
+  if (!tester.any(_text(_t('settings')))) await tester.tippe(_text('‹'));
   await tester.tippe(_text(_t('settings')));
   await tester.ruhe(800);
   await tester.bild('05-einstellungen');

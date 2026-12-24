@@ -1,0 +1,68 @@
+import Flutter
+import UIKit
+
+class SceneDelegate: FlutterSceneDelegate {
+  /// Liegt ueber allem, solange BitDM nicht vorn ist.
+  private var vorhang: UIView?
+
+  // MARK: Einladungslinks (bitdm://add/<ID>)
+
+  override func scene(
+    _ scene: UIScene, willConnectTo session: UISceneSession,
+    options connectionOptions: UIScene.ConnectionOptions
+  ) {
+    super.scene(scene, willConnectTo: session, options: connectionOptions)
+    // BitDM wurde mit dem Link gestartet: Dart holt ihn ab, sobald es laeuft.
+    for k in connectionOptions.urlContexts { EinladungKanal.instanz.nimm(k.url) }
+  }
+
+  override func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+    super.scene(scene, openURLContexts: URLContexts)
+    for k in URLContexts { EinladungKanal.instanz.nimm(k.url) }
+  }
+
+  // MARK: Vorhang
+  //
+  // iOS FOTOGRAFIERT DIE APP BEIM WEGLEGEN und legt das Bild fuer die
+  // App-Uebersicht auf die Platte. Deshalb liegt im Hintergrund IMMER ein
+  // Vorhang davor, anders als unter Android, wo es dieses Bild nur im Speicher
+  // gibt. Schon beim blossen Ueberlagern (Kontrollzentrum, Uebersicht) kommt er
+  // nur, wenn BitDM danach ohnehin sperrt (AppState.vorschauVerbergen).
+  //
+  // SCREENSHOTS VERHINDERT DAS NICHT. Das laesst iOS keiner App.
+
+  override func sceneWillResignActive(_ scene: UIScene) {
+    super.sceneWillResignActive(scene)
+    if FensterKanal.instanz.vorschauVerbergen { zuziehen() }
+  }
+
+  override func sceneDidEnterBackground(_ scene: UIScene) {
+    zuziehen()
+    super.sceneDidEnterBackground(scene)
+  }
+
+  override func sceneDidBecomeActive(_ scene: UIScene) {
+    super.sceneDidBecomeActive(scene)
+    vorhang?.removeFromSuperview()
+    vorhang = nil
+  }
+
+  private func zuziehen() {
+    guard vorhang == nil, let fenster = window else { return }
+    let v = UIView(frame: fenster.bounds)
+    v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    v.backgroundColor = UIColor(red: 11 / 255, green: 12 / 255, blue: 18 / 255, alpha: 1)
+    let schrift = UILabel()
+    schrift.text = "BitDM"
+    schrift.textColor = UIColor(red: 181 / 255, green: 171 / 255, blue: 252 / 255, alpha: 1)
+    schrift.font = .monospacedSystemFont(ofSize: 22, weight: .semibold)
+    schrift.translatesAutoresizingMaskIntoConstraints = false
+    v.addSubview(schrift)
+    NSLayoutConstraint.activate([
+      schrift.centerXAnchor.constraint(equalTo: v.centerXAnchor),
+      schrift.centerYAnchor.constraint(equalTo: v.centerYAnchor),
+    ])
+    fenster.addSubview(v)
+    vorhang = v
+  }
+}

@@ -73,6 +73,7 @@ trap aufraeumen EXIT
 # ---------------------------------------------------------------- Bau
 FEST=(--dart-define=BITDM_RELAY=http://127.0.0.1:8611
   --dart-define=BITDM_LAGER=http://127.0.0.1:8612
+  --dart-define=BITDM_SPRUNGKNOPF=false
   -t integration_test/apple_zwei_test.dart)
 ART="${BITDM_ART:-debug}"
 flutter build macos "${FEST[@]}" "--$ART"
@@ -94,6 +95,9 @@ print(next(g['udid'] for g in alle if g['name'] == name))" "$SIM")
   xcrun simctl bootstatus "$GERAET" -b
   # Uhr und Balken wie auf Apples Bildern, damit nichts vom Mac im Bild steht.
   xcrun simctl status_bar "$GERAET" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+  # Ohne den Einfuehrungstext zur Wischtastatur, der sonst die Tasten verdeckt.
+  xcrun simctl spawn "$GERAET" defaults write com.apple.keyboard.preferences \
+    DidShowContinuousPathIntroduction -bool true || true
   xcrun simctl uninstall "$GERAET" "$KENNUNG" 2>/dev/null || true
   xcrun simctl install "$GERAET" build/ios/iphonesimulator/Runner.app
 fi
@@ -122,13 +126,12 @@ curl -sf http://127.0.0.1:8611/health >/dev/null
 starte() { # rolle phase
   local rolle=$1 phase=$2 log="$AUS/$1-$2.log"
   if [ "$WAS" = iphone ] && [ "$rolle" = anna ]; then
-    SIMCTL_CHILD_BITDM_ROLLE=$rolle SIMCTL_CHILD_BITDM_PHASE=$phase \
-      xcrun simctl launch --terminate-running-process --stdout="$log" --stderr="$log" \
+    SIMCTL_CHILD_BITDM_ROLLE=$rolle xcrun simctl launch --terminate-running-process --stdout="$log" --stderr="$log" \
       "$GERAET" "$KENNUNG" -AppleLanguages '(de)' -AppleLocale de_DE >/dev/null
   else
     # `open` statt des nackten Programms: nur so laeuft es in der Sitzung des
     # angemeldeten Benutzers, mit offenem Schluesselbund und Bildschirm.
-    open -n --env BITDM_ROLLE="$rolle" --env BITDM_PHASE="$phase" \
+    open -n --env BITDM_ROLLE="$rolle" \
       --stdout "$log" --stderr "$log" "$AUS/BitDM-Probe.app" \
       --args -AppleLanguages '(de)' -AppleLocale de_DE
   fi
@@ -143,6 +146,8 @@ warte() { # rolle -> gut/schlecht
 FEHLER=0
 for phase in erst wieder; do
   rm -rf "$AUS/werte"
+  curl -sf http://127.0.0.1:8613/leer >/dev/null
+  curl -sf -X PUT --data "$phase" http://127.0.0.1:8613/w/phase >/dev/null
   starte anna "$phase"
   sleep 2
   starte ben "$phase"
