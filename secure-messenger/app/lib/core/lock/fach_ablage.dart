@@ -25,7 +25,8 @@ abstract class FachAblage {
   /// Inhalt zuruecklassen — sonst ein Tresor, den niemand mehr oeffnet.
   Future<void> schreibe(String inhalt);
 
-  /// Entfernt sie. Wirft nicht, wenn es sie nicht gibt.
+  /// Entfernt sie. Wirft nicht, wenn es sie nicht gibt — aber wenn sie danach
+  /// noch da ist.
   void loesche();
 }
 
@@ -35,8 +36,31 @@ class DateiFachAblage implements FachAblage {
 
   final File datei;
 
+  /// Steht da, solange ein Loeschen nicht zu Ende ist (unter Windows haelt ein
+  /// anderes Programm die Datei offen). DER NAME SAGT NICHT, WOVON: sonst
+  /// verriete gerade er, was hier war.
+  late final File _angefangen = () {
+    var h = 0x811C9DC5; // FNV-1a ueber den Dateinamen
+    for (final z in datei.uri.pathSegments.last.codeUnits) {
+      h = ((h ^ z) * 0x01000193) & 0xFFFFFFFF;
+    }
+    return File('${datei.parent.path}${Platform.pathSeparator}'
+        'rest-${h.toRadixString(16).padLeft(8, '0')}');
+  }();
+
+  /// EIN ANGEFANGENES LOESCHEN GEHT VOR: was noch daliegt, gilt als weg, und
+  /// der Versuch geht weiter.
   @override
-  bool existiert() => datei.existsSync();
+  bool existiert() {
+    if (_angefangen.existsSync()) {
+      try {
+        loesche();
+      } on FileSystemException {
+        return false;
+      }
+    }
+    return datei.existsSync();
+  }
 
   @override
   Future<String> lies() => datei.readAsString();
@@ -48,11 +72,44 @@ class DateiFachAblage implements FachAblage {
     // Tresor, den niemand mehr oeffnet.
     final neben = File('${datei.path}.neu');
     await neben.writeAsString(inhalt, flush: true);
-    await neben.rename(datei.path);
+    // VOR dem Umbenennen: der Vermerk gilt der alten Datei. Bliebe er stehen,
+    // loeschte der naechste Start die neue. Geht er nicht weg, scheitert das
+    // Schreiben.
+    final war = _angefangen.existsSync();
+    if (war) _angefangen.deleteSync();
+    try {
+      await neben.rename(datei.path);
+    } on FileSystemException {
+      if (war) _angefangen.writeAsBytesSync(const [], flush: true);
+      rethrow;
+    }
   }
 
   @override
   void loesche() {
-    if (datei.existsSync()) datei.deleteSync();
+    FileSystemException? fehler;
+    for (final f in [datei]) {
+      try {
+        if (f.existsSync()) f.deleteSync();
+        if (f.existsSync()) throw FileSystemException('noch da', f.path);
+      } on FileSystemException catch (e) {
+        fehler = e;
+        // Laesst sie sich nicht entfernen, dann vielleicht leeren.
+        try {
+          f.writeAsBytesSync(const [], flush: true);
+        } on FileSystemException {
+          // Dann eben spaeter.
+        }
+      }
+    }
+    if (fehler != null) {
+      try {
+        _angefangen.writeAsBytesSync(const [], flush: true);
+      } on FileSystemException {
+        // Dann weiss der naechste Start nichts davon; gemeldet wird es jetzt.
+      }
+      throw fehler;
+    }
+    if (_angefangen.existsSync()) _angefangen.deleteSync();
   }
 }

@@ -9,6 +9,7 @@
 // verlaesst — Passwort einrichten, "Neuladen" (neue Instanzen, der
 // Arbeitsspeicher ist leer), mit dem Passwort wieder aufschliessen.
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -39,6 +40,48 @@ class SpeicherAblage implements FachAblage {
 
   @override
   void loesche() => wert = null;
+}
+
+/// Laesst sich erst nach [fehlversuche] Versuchen loeschen.
+class _ZaeheAblage extends SpeicherAblage {
+  _ZaeheAblage({required this.fehlversuche});
+  int fehlversuche;
+  @override
+  void loesche() {
+    if (fehlversuche-- > 0) throw const FileSystemException('in Benutzung');
+    super.loesche();
+  }
+}
+
+/// Eine Datei, die ein anderes Programm offen haelt: lesen und schreiben geht,
+/// loeschen nicht.
+class _KlemmendeDatei implements File {
+  _KlemmendeDatei(this.echt);
+  final File echt;
+  bool klemmt = true;
+  @override
+  void deleteSync({bool recursive = false}) {
+    if (klemmt) throw FileSystemException('in Benutzung', path);
+    echt.deleteSync();
+  }
+
+  @override
+  String get path => echt.path;
+  @override
+  Uri get uri => echt.uri;
+  @override
+  Directory get parent => echt.parent;
+  @override
+  bool existsSync() => echt.existsSync();
+  @override
+  Future<String> readAsString({Encoding encoding = utf8}) => echt.readAsString();
+  @override
+  void writeAsBytesSync(List<int> bytes,
+          {FileMode mode = FileMode.write, bool flush = false}) =>
+      echt.writeAsBytesSync(bytes, mode: mode, flush: flush);
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnsupportedError('${i.memberName} wird hier nicht gebraucht');
 }
 
 void main() {
@@ -93,6 +136,77 @@ void main() {
     await t.fuegeHinzu(pw());
     await t.delete();
     expect(ablage.existiert(), isFalse);
+  });
+
+  test('delete versucht es noch einmal, wenn die Ablage nicht gleich weggeht',
+      () async {
+    final ablage = _ZaeheAblage(fehlversuche: 2)..wert = 'x';
+    final t = VaultSecretStore(
+        ablage: ablage, basis: InMemorySecretStore(), jetzt: () => 1);
+    await t.delete();
+    expect(ablage.wert, isNull);
+    expect(t.restGeblieben, isFalse);
+  });
+
+  test('bleibt sie trotzdem, sagt delete es, und die Entropie ist weg',
+      () async {
+    final ablage = _ZaeheAblage(fehlversuche: 1000)..wert = 'x';
+    final basis = InMemorySecretStore();
+    await basis.write(entropie);
+    final t = VaultSecretStore(ablage: ablage, basis: basis, jetzt: () => 1);
+    await t.delete();
+    expect(t.restGeblieben, isTrue);
+    expect(await basis.read(), isNull);
+  });
+
+  group('Ein Loeschen, das nicht zu Ende kam', () {
+    late Directory ordner;
+    late _KlemmendeDatei klemmt;
+    List<String> namen() => [
+          for (final f in ordner.listSync()) f.uri.pathSegments.last,
+        ]..sort();
+
+    setUp(() {
+      ordner = Directory.systemTemp.createTempSync('bitdm_rest');
+      klemmt = _KlemmendeDatei(vaultDateiIn(ordner.path));
+    });
+    tearDown(() => ordner.deleteSync(recursive: true));
+
+    test('geht beim naechsten Start weiter, und die Datei gilt schon als weg',
+        () async {
+      final ablage = DateiFachAblage(klemmt);
+      await ablage.schreibe('geheim');
+      expect(ablage.loesche, throwsA(isA<FileSystemException>()));
+      expect(ablage.existiert(), isFalse);
+      expect(klemmt.echt.readAsStringSync(), isEmpty, reason: 'geleert');
+      final vermerk = namen().singleWhere((n) => n != vaultDateiname);
+      expect(vermerk, isNot(contains('faecher')));
+      expect(vermerk, isNot(contains('bitdm')));
+
+      // Naechster Start, das andere Programm ist fertig.
+      klemmt.klemmt = false;
+      expect(DateiFachAblage(klemmt).existiert(), isFalse);
+      expect(namen(), isEmpty);
+    });
+
+    test('nimmt eine neue Datei nicht mit', () async {
+      await DateiFachAblage(klemmt).schreibe('alt');
+      expect(DateiFachAblage(klemmt).loesche, throwsA(isA<FileSystemException>()));
+      await DateiFachAblage(klemmt).schreibe('neu');
+      final danach = DateiFachAblage(klemmt);
+      expect(danach.existiert(), isTrue);
+      expect(await danach.lies(), 'neu');
+      expect(namen(), [vaultDateiname]);
+    });
+
+    test('betrifft nur diese eine Datei', () async {
+      await DateiFachAblage(klemmt).schreibe('alt');
+      final andere = DateiFachAblage(File('${ordner.path}/anzeige.json'));
+      await andere.schreibe('bleibt');
+      expect(DateiFachAblage(klemmt).loesche, throwsA(isA<FileSystemException>()));
+      expect(andere.existiert(), isTrue);
+      expect(await andere.lies(), 'bleibt');
+    });
   });
 
   test('die Datei-Ablage verhaelt sich wie vorher: ersetzt als Ganzes',

@@ -493,6 +493,7 @@ extension _Sperre on _HomeState {
     lang = sprache;
     _setzeMeldetexte();
     _zeigeGeloescht();
+    _sagObRestBlieb();
   }
 
   Future<void> _entsperreMitBiometrie() =>

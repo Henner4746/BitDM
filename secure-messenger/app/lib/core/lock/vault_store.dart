@@ -324,9 +324,7 @@ class VaultSecretStore implements SecretStore {
     _vergiss();
     // ERST die Faecher, dann die Basis: bei einem Abbruch dazwischen bleibt
     // eine unlesbare Fachdatei zurueck, keine lesbare Entropie.
-    try {
-      ablage.loesche();
-    } catch (_) {}
+    restGeblieben = !await _loescheAblage();
     _faecher = null;
     _geladen = true;
     await basis.delete();
@@ -339,6 +337,25 @@ class VaultSecretStore implements SecretStore {
         await aufraeumen();
       } catch (_) {
         // Loeschen darf an einem Rest nicht scheitern.
+      }
+    }
+  }
+
+  /// Ob die Fachdatei das letzte [delete] ueberstanden hat. Kein Fehler, der
+  /// das Loeschen anhielte: der Rest ist weg, und die Ablage versucht es beim
+  /// naechsten Start weiter ([DateiFachAblage.existiert]).
+  bool restGeblieben = false;
+
+  /// Mehrere Versuche, zusammen eine halbe Sekunde: unter Windows schauen
+  /// Virenscanner und Suchindex kurz in jede Datei.
+  Future<bool> _loescheAblage() async {
+    for (var i = 1;; i++) {
+      try {
+        ablage.loesche();
+        return true;
+      } catch (_) {
+        if (i == 5) return false;
+        await Future<void>.delayed(Duration(milliseconds: 50 * i));
       }
     }
   }
