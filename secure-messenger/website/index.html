@@ -849,6 +849,21 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
 .foot-col a{display:block; color:var(--muted); text-decoration:none; font-size:15px;
   padding:6px 0; transition:color .18s cubic-bezier(.33,1,.68,1)}
 .foot-col a:hover{color:var(--lit)}
+/* Experimentelle Seiten (24.12.2026): derselbe Inhalt in anderer Gestaltung,
+   zum Ausprobieren. Sie liegen unter experimentell/ und kommen wie app/ nicht
+   aus git, siehe README. */
+.xp-wahl{margin:44px 0 0; padding-top:30px; border-top:1px solid var(--line-soft)}
+.xp-wahl .screen{display:block; margin:0 0 10px; font-weight:inherit}
+.xp-wahl p{margin:0 0 22px; font-size:15px; line-height:1.6; color:var(--muted); max-width:62ch}
+.xp-wahl ul{list-style:none; margin:0; padding:0; display:grid; gap:22px 18px;
+  grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.xp-wahl a{display:block; color:var(--body); text-decoration:none; font-size:15px;
+  transition:color .18s cubic-bezier(.33,1,.68,1)}
+.xp-wahl a:hover{color:var(--lit)}
+.xp-wahl img{display:block; width:100%; height:auto; aspect-ratio:8/5; margin-bottom:10px;
+  border:1px solid var(--line-soft); border-radius:var(--r-sm)}
+.xp-wahl a:hover img{border-color:var(--lit-mid)}
+@media (max-width:520px){.xp-wahl ul{grid-template-columns:1fr 1fr; gap:18px 12px}}
 .foot-note{margin:34px 0 0; padding-top:22px; border-top:1px solid var(--line-soft);
   font-size:13.5px; line-height:1.65; color:var(--muted); max-width:74ch}
 
@@ -2579,6 +2594,19 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       <!--email_off--><a href="mailto:kontakt@bitdm.net">kontakt@bitdm.net</a><!--/email_off-->
     </div>
   </div>
+  <section class="xp-wahl" id="experimentell" aria-labelledby="xp-titel">
+    <h2 class="screen" id="xp-titel"><span class="de">Experimentell</span><span class="en">Experimental</span></h2>
+    <p><span class="de">So könnte bitdm.net auch aussehen. Such dir eine Seite aus und probier sie durch. Oben auf jeder Seite kommst du wieder zurück.</span>
+      <span class="en">bitdm.net could look like this, too. Pick a page and play with it. A tab at the top of each one takes you back. These pages are in German only.</span></p>
+    <ul>
+      <li><a href="experimentell/kein-anschluss/index.html"><img src="bilder/experimentell/kein-anschluss.webp" width="480" height="300" alt="" loading="lazy" decoding="async"><span class="de">Kein Anschluss</span><span class="en">No connection</span></a></li>
+      <li><a href="experimentell/tischtuch/index.html"><img src="bilder/experimentell/tischtuch.webp" width="480" height="300" alt="" loading="lazy" decoding="async"><span class="de">Tischtuch</span><span class="en">Tablecloth</span></a></li>
+      <li><a href="experimentell/klappscheiben/index.html"><img src="bilder/experimentell/klappscheiben.webp" width="480" height="300" alt="" loading="lazy" decoding="async"><span class="de">Klappscheiben</span><span class="en">Flip dots</span></a></li>
+      <li><a href="experimentell/funkstille/index.html"><img src="bilder/experimentell/funkstille.webp" width="480" height="300" alt="" loading="lazy" decoding="async"><span class="de">Funkstille</span><span class="en">Radio silence</span></a></li>
+      <li><a href="experimentell/nummernfeld/index.html"><img src="bilder/experimentell/nummernfeld.webp" width="480" height="300" alt="" loading="lazy" decoding="async"><span class="de">Nummernfeld</span><span class="en">Number field</span></a></li>
+      <li><a href="experimentell/wanderkarte/index.html"><img src="bilder/experimentell/wanderkarte.webp" width="480" height="300" alt="" loading="lazy" decoding="async"><span class="de">Wanderkarte</span><span class="en">Trail map</span></a></li>
+    </ul>
+  </section>
   <p class="foot-note">
     <span class="de">BitDM hatte noch kein unabhängiges Sicherheitsaudit. Die ID und die zwölf Wörter oben sind
       Beispiele, keine echten Schlüssel. Der Chat ganz oben ist ein Nachbau der

@@ -18,3 +18,9 @@
 app/
 *.exe
 *.tar.gz
+
+# Die experimentellen Seiten (bitdm.net/experimentell/…) sind rund 20 MB Bilder.
+# Sie kommen wie app/ als Paket auf den Server, nicht aus git (README.md,
+# Abschnitt "Experimentelle Seiten").
+experimentell/
+!bilder/experimentell/

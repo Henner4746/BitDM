@@ -87,6 +87,24 @@ deshalb bereits umgesetzt und nachgewiesen; die Punkte 1 bis 4 stehen noch aus.
 - Die häufigen Fragen stehen in `index.html` zweimal: sichtbar und als
   JSON-LD im Kopf (englisch). Immer beide ändern.
 
+## Experimentelle Seiten
+
+Ganz unten auf der Startseite (`#experimentell`) stehen andere Gestaltungen
+derselben Seite zum Ausprobieren, seit 24.12.2026. Nur auf Deutsch.
+
+- Jede liegt unter `experimentell/<name>/index.html`, mit eigenen Bildern und
+  Schriften daneben. Der Ordner steht in `.gitignore` (rund 20 MB) und kommt
+  wie `app/` als Paket auf den Server.
+- Die Vorschaubilder dafür liegen in `bilder/experimentell/` und sind in git.
+- Jede Seite hat `noindex`, zeigt mit `canonical` auf die Startseite und hat
+  oben einen Reiter „Experimentell“, der zurückführt. In die Sitemap gehören
+  sie nicht.
+- Sie laufen unter derselben Content-Security-Policy wie die Startseite: alles
+  in einer Datei, nichts von Dritten.
+- **Bei jedem Release:** Versionsnummer, Größen und Prüfwerte stehen auch dort.
+  Die Downloads zeigen auf die genannte Version auf bitdm.net. Solange die alten
+  Dateien liegen bleiben, gehen sie weiter, veralten aber.
+
 ## Schriften und Vorschaubilder neu erzeugen
 
 Beides entsteht auf dem Bauserver, nicht am PC, und liegt fertig im Repo.
