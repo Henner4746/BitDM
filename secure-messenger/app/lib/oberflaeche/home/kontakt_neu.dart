@@ -11,6 +11,17 @@ extension _KontaktNeu on _HomeState {
   /// persoenlichen Gespraech geht durch keinen Kanal, den jemand veraendern
   /// koennte. Bei 56 Zeichen ist Abtippen ausserdem fehleranfaellig.
   Future<void> _scanneQr() async {
+    if (_amMac) {
+      final code = await _qrAmMac(
+        titel: t('scan'),
+        hinweis: t('scanHint'),
+        fremderCode: t('n_einladen.scanFremderCode'),
+        passt: (s) => findeId(s, gueltig: st.adresseGueltig) != null,
+      );
+      final id = code == null ? null : findeId(code, gueltig: st.adresseGueltig);
+      if (id != null && mounted) setState(() => addCtl.text = adresseFormatiert(id));
+      return;
+    }
     final adresse = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         builder: (_) => QrScanScreen(
@@ -39,6 +50,32 @@ extension _KontaktNeu on _HomeState {
     if (adresse == null || !mounted) return;
     final id = findeId(adresse, gueltig: st.adresseGueltig);
     if (id != null) setState(() => addCtl.text = adresseFormatiert(id));
+  }
+
+  /// Ob es hier einen Scanner gibt: der von Android und iPhone, oder das
+  /// Kamerafenster des Macs ([QrKamera]).
+  bool get _scannerGehtHier => _amMac || kameraFotoMoeglich(imBrowser: imBrowser);
+
+  /// Das Kamerafenster am Mac. Null: abgebrochen, oder es ging nicht auf (dann
+  /// steht da, warum).
+  Future<String?> _qrAmMac({
+    required String titel,
+    required String hinweis,
+    required String fremderCode,
+    required bool Function(String) passt,
+  }) async {
+    final e = await QrKamera.scanne(
+        titel: titel,
+        hinweis: hinweis,
+        abbrechen: t('cancel'),
+        fremderCode: fremderCode,
+        passt: passt);
+    if (e.hindernis != null) {
+      _qrHinweis(e.hindernis == QrKameraHindernis.keinZugriff
+          ? 'n_apple.kameraMac'
+          : 'scanNoCamera');
+    }
+    return e.code;
   }
 
   /// Ob "QR-Bild öffnen" hier geht: am Rechner (Windows, Linux, Mac) ueber die
@@ -332,8 +369,8 @@ extension _KontaktNeu on _HomeState {
           // ein Bedienelement, das auf Tippen mit einem Fehler antwortet, laesst
           // am Rest der App zweifeln. Im Widget-Test meldet Flutter android,
           // dort bleibt der Knopf sichtbar.
-          if (kameraFotoMoeglich(imBrowser: imBrowser)) const SizedBox(width: 8),
-          if (kameraFotoMoeglich(imBrowser: imBrowser)) smallBtn(t('scan'), _scanneQr),
+          if (_scannerGehtHier) const SizedBox(width: 8),
+          if (_scannerGehtHier) smallBtn(t('scan'), _scanneQr),
           // STATT DES SCANNERS AM PC UND IM BROWSER: ein QR-Code als Bild
           // (Bildschirmfoto, Bild aus einer Mail). Begruendung bei
           // [_qrBildGehtHier].

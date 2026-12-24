@@ -4,6 +4,13 @@ const Map<String, Map<String, String>> texteNApple = {
   'en': <String, String>{
     'n_apple.empfangIphone':
         'On the iPhone messages only arrive while BitDM is open on the screen. If you leave the app, iOS stops it after a few seconds. Then there is no notification either. Everything that was waiting comes in as soon as you open BitDM again.',
+    'n_apple.empfangMac':
+        'As long as BitDM is running, even with its window closed. After you quit BitDM, messages arrive the next time you open it.',
+    'n_apple.leiste': 'Keep running in the menu bar',
+    'n_apple.leisteSub':
+        'When you close the window, BitDM stays at the top of the screen in the menu bar and keeps receiving. To quit it, press Command-Q or choose "Quit BitDM" there.',
+    'n_apple.leisteOeffnen': 'Open BitDM',
+    'n_apple.leisteBeenden': 'Quit BitDM',
     'n_apple.screenshotIphone':
         'iOS gives no app a way to block screenshots. BitDM does cover its content in the app switcher.',
     'n_apple.screenshotMac':
@@ -16,6 +23,12 @@ const Map<String, Map<String, String>> texteNApple = {
         'BitDM is already open in another window on this Mac. Two at once would lose messages, so this one stops here.\n\nUse the other window. If you cannot find it, quit BitDM in Activity Monitor and try again.',
     'n_apple.torIphone':
         'Everything to the relay and the attachment store goes through a Tor proxy (SOCKS5 on 127.0.0.1:{port}). Not tested on the iPhone yet. If no proxy answers there, BitDM does not connect at all instead of going around Tor.',
+    'n_apple.kameraMac':
+        'BitDM may not use the camera. Allow it in System Settings under Privacy & Security, Camera. Or have the ID sent to you.',
+    'n_apple.fingerFehlt':
+        'No finger is set up on this Mac. Add one in System Settings under Touch ID & Password, then try again.',
+    'n_apple.fingerGesperrt':
+        'Touch ID is locked after too many attempts. Lock the Mac and sign in with your password once, then it works again.',
     'n_apple.glas': 'Liquid Glass',
     'n_apple.glasSub':
         'The sidebar, the chat header and the message bar let through what is behind the window. The chat itself stays on a calm background.',
@@ -25,6 +38,13 @@ const Map<String, Map<String, String>> texteNApple = {
   'de': <String, String>{
     'n_apple.empfangIphone':
         'Auf dem iPhone kommen Nachrichten nur an, solange BitDM offen auf dem Bildschirm ist. Verlässt du die App, hält iOS sie nach ein paar Sekunden an. Dann gibt es auch keine Benachrichtigung. Was gewartet hat, kommt, sobald du BitDM wieder öffnest.',
+    'n_apple.empfangMac':
+        'Solange BitDM läuft, auch bei geschlossenem Fenster. Hast du BitDM beendet, kommen Nachrichten beim nächsten Öffnen an.',
+    'n_apple.leiste': 'In der Menüleiste weiterlaufen',
+    'n_apple.leisteSub':
+        'Schließt du das Fenster, bleibt BitDM oben in der Menüleiste und empfängt weiter. Ganz beenden: Befehl-Q, oder dort „BitDM beenden“.',
+    'n_apple.leisteOeffnen': 'BitDM öffnen',
+    'n_apple.leisteBeenden': 'BitDM beenden',
     'n_apple.screenshotIphone':
         'iOS gibt keiner App ein Mittel gegen Bildschirmfotos. In der App-Übersicht verdeckt BitDM seinen Inhalt.',
     'n_apple.screenshotMac':
@@ -37,6 +57,12 @@ const Map<String, Map<String, String>> texteNApple = {
         'BitDM ist an diesem Mac schon in einem anderen Fenster offen. Mit zweien gleichzeitig gingen Nachrichten verloren, deshalb hält dieses hier an.\n\nNimm das andere Fenster. Findest du keines, beende BitDM in der Aktivitätsanzeige und versuch es noch einmal.',
     'n_apple.torIphone':
         'Alles zum Relay und ins Zwischenlager geht über einen Tor-Proxy (SOCKS5 auf 127.0.0.1:{port}). Auf dem iPhone ist das noch nicht geprüft. Antwortet dort keiner, verbindet sich BitDM gar nicht, statt an Tor vorbeizugehen.',
+    'n_apple.kameraMac':
+        'BitDM darf die Kamera nicht benutzen. Erlaube es in den Systemeinstellungen unter Datenschutz & Sicherheit, Kamera. Oder lass dir die ID schicken.',
+    'n_apple.fingerFehlt':
+        'Auf diesem Mac ist kein Finger eingerichtet. Füge einen in den Systemeinstellungen unter Touch ID & Passwort hinzu und versuch es dann noch einmal.',
+    'n_apple.fingerGesperrt':
+        'Touch ID ist nach zu vielen Versuchen gesperrt. Sperre den Mac und melde dich einmal mit deinem Passwort an, dann geht es wieder.',
     'n_apple.glas': 'Liquid Glass',
     'n_apple.glasSub':
         'Seitenleiste, Kopfzeile und Eingabezeile lassen durch, was hinter dem Fenster liegt. Der Chat selbst bleibt auf ruhigem Grund.',

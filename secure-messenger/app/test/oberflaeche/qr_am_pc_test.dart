@@ -291,8 +291,11 @@ void main() {
           wahl.datei = datei;
 
           await zumHinzufuegen(tester);
-          expect(textEgalWie(en('scan')), findsNothing,
-              reason: 'den Kamera-Scanner gibt es nur auf Android');
+          // Der Mac hat ein eigenes Kamerafenster (core/qr_kamera.dart), und
+          // "QR-Bild öffnen" bleibt daneben stehen.
+          expect(textEgalWie(en('scan')),
+              pl == TargetPlatform.macOS ? findsOneWidget : findsNothing,
+              reason: 'unter Windows und Linux gibt es keinen Kamera-Scanner');
           await tester.tap(textEgalWie(en('qr_am_pc.bildOeffnen')));
           for (var i = 0; i < 100 && feld(tester).isEmpty; i++) {
             await warte(tester, 1);

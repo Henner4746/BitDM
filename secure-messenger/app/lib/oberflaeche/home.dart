@@ -57,6 +57,7 @@ import '../core/meldung.dart';
 import '../core/push.dart';
 import '../core/nutzungsregeln.dart';
 import '../core/qr_bild.dart';
+import '../core/qr_kamera.dart';
 import '../core/wallet/adresse.dart';
 import '../core/wallet/esplora.dart'
     show EsploraFehler, EsploraUnerreichbar, WalletOhneNetz, esploraUrlTaugt;
@@ -279,6 +280,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   Pal? _lesbarVon;
   bool _lesbarHoch = false;
   bool _lesbarGlas = false;
+
+  /// Mac mit Touch ID im gesicherten Bereich ([_faktorGehtHier]).
+  bool _touchIdHier = false;
+
+  /// Mac: das Fenster ist weg, was immer Flutter sagt ([Fenster.horcheSichtbar]).
+  bool _fensterWeg = false;
 
   /// Nur Mac: ob die Screenshot-Sperre hier verlaesslich ist.
   bool _macSperre = false;
@@ -587,6 +594,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     if (_amMac) {
       Glas.instanz.stand.addListener(_glasGeaendert);
       unawaited(Glas.instanz.frage());
+      Fenster.horcheSichtbar((da) {
+        if (!mounted || _fensterWeg == !da) return;
+        _fensterWeg = !da;
+        // Zurueck: hat es den Fokus, wird daraus `resumed`; sonst liegt es
+        // offen hinter etwas anderem. Auch dann ist es wieder da, und die
+        // Sperrfrist wird geprueft ([AppState.vordergrund]).
+        final stand = WidgetsBinding.instance.lifecycleState;
+        didChangeAppLifecycleState(da
+            ? AppLifecycleState.resumed
+            : AppLifecycleState.hidden);
+        if (da && stand == AppLifecycleState.inactive) st.fensterFokus(false);
+      });
+      unawaited(_frageTouchId());
       unawaited(Fenster.sperreMoeglichAmMac().then((ja) {
         if (mounted && ja != _macSperre) setState(() => _macSperre = ja);
       }));
@@ -755,6 +775,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Schliesst alles, was ueber dem Bildschirm liegt, und vergisst, was
   /// eingetippt oder angezeigt war — beim Sperren und beim Loeschen.
   void _raeumeOberflaecheAuf() {
+    // Das Kamerafenster gehoert dem Mac, der Navigator kennt es nicht.
+    if (_amMac) unawaited(QrKamera.schliesse());
     try {
       Navigator.maybeOf(context)?.popUntil((r) => r.isFirst);
     } catch (_) {
@@ -845,6 +867,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState zustand) {
+    // Im Dock oder in der Menueleiste: was Flutter dabei meldet, gilt nicht.
+    if (_fensterWeg &&
+        (zustand == AppLifecycleState.resumed ||
+            zustand == AppLifecycleState.inactive)) {
+      return;
+    }
     // WICHTIG: `inactive` zaehlt NICHT als weggelegt.
     //
     // Android meldet `inactive`, sobald irgendetwas ueber der App liegt — der
@@ -919,6 +947,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         (zustand == AppLifecycleState.inactive ||
             zustand == AppLifecycleState.resumed)) {
       st.vordergrund(true);
+    }
+  }
+
+  /// Ob es hier Touch ID gibt. Auch ohne eingetragenen Finger ja: dann sagt die
+  /// Zeile, was fehlt.
+  Future<void> _frageTouchId() async {
+    try {
+      final s = await st.geraetestand(UnlockFactorKind.biometric);
+      final da = s.ok || s.grund != 'n_sperre.geraet.gehtNicht';
+      if (mounted && da != _touchIdHier) setState(() => _touchIdHier = da);
+    } on LockUnavailableException {
+      // Kein Schluesselspeicher angebunden: dann bleibt das App-Passwort.
     }
   }
 
@@ -1058,7 +1098,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _planeSprung();
     _missNavigation();
 
-    if (_amMac) Glas.instanz.setze(an: _glasAn, dunkel: _thema.dunkel);
+    if (_amMac) {
+      Glas.instanz.setze(an: _glasAn, dunkel: _thema.dunkel);
+      // GESPERRT BLEIBT ES, WIE ES WAR: die Einstellung liegt in der
+      // Datenbank, und die ist dann zu. Sperrt sich BitDM bei geschlossenem
+      // Fenster, darf das Zeichen in der Menueleiste nicht verschwinden.
+      if (!st.gesperrt) {
+        unawaited(Fenster.menueleiste(
+            an: st.hatIdentitaet && st.einstellungen.menueleiste,
+            oeffnen: t('n_apple.leisteOeffnen'),
+            beenden: t('n_apple.leisteBeenden')));
+      }
+    }
 
     final thema = Theme.of(context);
     final Widget geruest = Theme(

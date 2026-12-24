@@ -8,6 +8,8 @@ Laeuft neben dem Test-Relay und kennt keine Nachrichten, nur drei Dinge:
   PUT     /bild/<name>  ein PNG der Oberflaeche. Zugleich entsteht ein Bild vom
                         echten Fenster, mit dem Befehl aus BITDM_SCHIRM ({ziel} ist
                         der Dateiname)
+  PUT     /tasten/<art>-<pid>   echte Tastendruecke an diesen Prozess, mit dem
+                        Programm aus BITDM_TASTEN (tools/apple_tasten.swift)
 
 WARUM UEBER HTTP: die Mac-App laeuft im Sandkasten, das iPhone im Simulator.
 Nach 127.0.0.1 duerfen beide, in einen gemeinsamen Ordner nicht.
@@ -27,6 +29,7 @@ from pathlib import Path
 ORDNER = Path(sys.argv[1]).resolve()
 PORT = int(os.environ.get("BITDM_TREFF_PORT", 8613))
 SCHIRM = os.environ.get("BITDM_SCHIRM", "")
+TASTEN = os.environ.get("BITDM_TASTEN", "")
 NAME = re.compile(r"[A-Za-z0-9_-]{1,80}")
 
 werte: dict[str, bytes] = {}
@@ -81,6 +84,12 @@ class Treff(BaseHTTPRequestHandler):
                     subprocess.run(befehl, timeout=20, check=False)
                 except (OSError, subprocess.TimeoutExpired) as e:
                     print("Schirmbild:", e, flush=True)
+        elif art == "tasten" and TASTEN:
+            griff, _, pid = name.rpartition("-")
+            r = subprocess.run([TASTEN, pid, griff, roh.decode()], timeout=60,
+                               check=False, capture_output=True)
+            self._antwort(200 if r.returncode == 0 else 500, r.stderr)
+            return
         else:
             self._antwort(404)
             return

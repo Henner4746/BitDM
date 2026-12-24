@@ -11,10 +11,35 @@ demselben Mac, nie den echten):
 | Mac ↔ Mac | Debug und Release | Identität, Anfrage, Nachrichten in beide Richtungen, Zustellhaken, Neustart, App-Passwort, „Alles löschen“ |
 | iPhone 17 (Simulator, iOS 27.3) ↔ Mac | Debug (anderes kann der Simulator nicht) | dasselbe |
 
+Dazu „von Hand“ (`BITDM_PHASEN=hand`), am Mac in der Fassung, die ausgeliefert
+wird, mit echten Tastendrücken und durch Apples Dialoge:
+
+| | Mac | iPhone (Simulator) |
+|---|---|---|
+| Tippen mit Umlauten und Akzent, Eingabetaste, neue Zeile, Einfügen | ja | – |
+| Foto (JPG und HEIC) und Datei wählen und senden | ja | ja, nur die Auswahl selbst war vorgegeben |
+| Empfangen, öffnen, speichern | ja | empfangen und öffnen ja, speichern nein |
+| Sprachnachricht abspielen, Pause, Tempo | ja | ja |
+| Sicherung speichern | ja | – |
+| Ausgeblendet und ohne Fenster weiter empfangen | ja | gibt es nicht |
+
 **Was niemand geprüft hat:** ein echtes iPhone, ein Intel-Mac, macOS 12 bis 26,
-der echte Relay von diesen beiden Fassungen aus, Kamera, Anhänge und Fotos von
-Hand, Benachrichtigungen am Mac, „Dennoch öffnen“ beim ersten Start (auf dem
-Testrechner ist Gatekeeper abgeschaltet).
+der echte Relay von diesen beiden Fassungen aus und „Dennoch öffnen“ beim ersten
+Start (auf dem Testrechner ist Gatekeeper abgeschaltet). Außerdem alles, wofür am
+Mac ein Mensch „Erlauben“ drücken oder den Finger auflegen muss: eine sichtbare
+Meldung und der Klick darauf, Sprachaufnahme, QR-Code mit der Webcam, Touch ID.
+Verkleinern ins Dock ließ sich dort nicht prüfen, weil Stage Manager an ist.
+
+## Stand der Funktionen
+
+| Funktion | Stand am 24.12.2026 |
+|---|---|
+| Mac: Menüleiste | fertig, am Mac geprüft |
+| Mac und iPhone: Sprachnachrichten | Abspielen fertig und geprüft. Aufnehmen gebaut, noch nie wirklich aufgenommen |
+| Mac: QR mit der Webcam | gebaut. Der Leser erkennt QR-Bilder, das Kamerafenster hat noch niemand gesehen |
+| Mac: Touch ID | gebaut. Chip, Verschlüsselung und kaputte Dateien geprüft, mit einem echten Finger noch nicht |
+| iPhone: Anhänge | fertig, im Simulator geprüft |
+| Gleichbleibendes Zertifikat | nur ein Vorschlag, Henrik entscheidet |
 
 ---
 
@@ -45,17 +70,37 @@ deckend. Es ist Apples echtes Material (`macos/Runner/GlasKanal.swift`), Flutter
 stanzt nur die Fenster dafür (`lib/oberflaeche/glas_flaeche.dart`). „Transparenz
 reduzieren“ und „Kontrast erhöhen“ gehen vor. Bilder: `tools/apple_glas.sh`.
 
+### Menüleiste
+
+Fenster zu heißt nicht beendet: BitDM bleibt als Zeichen in der Menüleiste und
+empfängt weiter (`macos/Runner/Menueleiste.swift`). Ab Werk an, abschaltbar unter
+Einstellungen → Empfang. Ganz beenden: Befehl-Q oder das Menü am Zeichen. Das
+Zeichen zeigt nie, ob etwas Neues da ist.
+
+**Falle:** Solange das Zeichen steht, hält Flutter BitDM für sichtbar, auch mit
+dem Fenster im Dock. Die Sperrfrist griffe dann nie. Deshalb meldet
+`FensterKanal.swift` selbst, ob das Fenster da ist (`Fenster.horcheSichtbar`).
+
+### Touch ID
+
+Einstellungen → Zugriff, nur auf Macs mit Sensor. Der Schlüssel liegt im
+gesicherten Bereich des Chips (`macos/Runner/SchluesselfachKanal.swift`). Das geht
+ohne Entwicklerkonto, weil CryptoKit dafür den Schlüsselbund nicht braucht; ohne
+Finger verweigert der Chip die Rechnung. Kommt ein neuer Finger dazu, gilt das
+Fach nicht mehr, dann hilft das App-Passwort oder die zwölf Wörter.
+
 ## Was auf Apple-Geräten fehlt
 
 | | Mac | iPhone | Warum |
 |---|---|---|---|
-| Nachrichten bei geschlossener App | nein | nein | iOS hält eine verdeckte App nach Sekunden an. Wecken ginge nur mit Apples Push, und der braucht das Bezahlkonto |
+| Nachrichten bei geschlossenem Fenster | ja, aus der Menüleiste | nein | iOS hält eine verdeckte App nach Sekunden an. Wecken ginge nur mit Apples Push, und der braucht das Bezahlkonto |
 | Benachrichtigungen | solange BitDM offen ist, auch verkleinert | keine | wie oben. BitDM fragt auf dem iPhone deshalb gar nicht erst nach der Erlaubnis |
 | In der Nähe (Bluetooth) | nein | nein | iOS darf das Leuchtfeuer von BitDM nicht senden: Dienstdaten sind dort nicht erlaubt |
 | Screenshot-Schutz | ab macOS 27.3 | nein | auf 27.3.1 gemessen: Das Fenster bleibt in Bild- und Videoaufnahmen anderer Programme leer. Die Aufnahme des ganzen Schirms ist nicht geprüft. Darunter verspricht BitDM nichts, das steht dann in den Einstellungen. iOS hat keinen; dort verdeckt BitDM sich in der App-Übersicht |
-| Fingerabdruck, Gesicht, Sicherheitsschlüssel | nein | nein | nicht gebaut; es bleibt das App-Passwort. NFC bräuchte das Bezahlkonto |
-| Sprachnachrichten | nein | nein | nicht gebaut; empfangene öffnen sich als Datei |
-| QR-Code scannen, Foto aufnehmen | nein, dafür „QR-Bild öffnen“ | ja | das Kamera-Paket kennt den Mac nicht |
+| Touch ID, Sicherheitsschlüssel | Touch ID ja, Schlüssel nein | nein | siehe „Touch ID“. NFC bräuchte das Bezahlkonto; am iPhone ist Face ID nicht gebaut |
+| Sprachnachrichten | ja | ja | `apple/SprachKanal.swift`, für beide dieselbe Datei |
+| QR-Code scannen | ja, mit der Kamera, dazu „QR-Bild öffnen“ | ja | am Mac `macos/Runner/QrKamera.swift`, weil das Kamera-Paket den Mac nicht kennt |
+| Foto aufnehmen | nein | ja | wie eben |
 | Tor | wie unter Linux | ungeprüft | braucht einen SOCKS-Proxy auf dem Gerät. Antwortet keiner, verbindet sich BitDM nicht |
 
 Alles davon steht in der App, wo man es sucht (`lib/texte/n_apple.dart`), statt
@@ -71,6 +116,8 @@ flutter pub get --enforce-lockfile
 tools/apple_lauf.sh mac        # bauen und zwei Instanzen schreiben lassen
 tools/apple_lauf.sh iphone
 BITDM_ART=release tools/apple_lauf.sh mac
+BITDM_PHASEN=hand tools/apple_lauf.sh mac     # echte Tasten, Dialoge, Menüleiste
+BITDM_PHASEN=hand tools/apple_lauf.sh iphone  # Fotos, Datei, Sprachnachricht
 tools/apple_paket.sh mac       # DMG und ZIP
 tools/apple_paket.sh iphone    # unsignierte IPA
 ```
@@ -91,6 +138,14 @@ unter Windows und Linux fertig, gegen SHA-256 geprüft.
   Podfiles heben die Platzhalter von Flutter darauf an.
 * **`flutter create` hebt `pubspec.lock` an.** Danach die alte Datei zurücklegen,
   sonst baut jede Plattform mit anderen Paketen.
+* **path_provider nennt am Mac einen Ordner, den es nicht gibt**
+  (`Library/Caches/com.bitdm.bitdm`). Kurzlebige Dateien nur über
+  `zwischenordner()`. Vorher gingen Fotos nicht ohne Ort und Kamera hinaus.
+* **`initialize()` der Meldungen antwortet am Mac mit false**, solange man nicht
+  nach der Erlaubnis fragt. Das heißt nicht „geht nicht“.
+* **Echte Tasten** schickt `tools/apple_tasten.swift` an genau einen Prozess. Der
+  Mac muss dafür entsperrt sein, sonst bekommen Dialoge und Menüs nichts. Apples
+  Datei-Dialog ist ein eigener Prozess.
 * **Zwei Test-Relays gleichzeitig:** ein übrig gebliebener bremst mit seinen
   vollen Zählern den nächsten Lauf aus. `apple_lauf.sh` prüft die Ports vorher.
 * **`enterText` tut in Release-Bauten nichts**, der Text muss über
@@ -110,8 +165,9 @@ unter Windows und Linux fertig, gegen SHA-256 geprüft.
 * **Ad hoc signiert, aber mit gehärteter Laufzeit** (`tools/apple_signieren.sh`).
   Gemessen am 24.12.2026: in Xcodes gewöhnlichen Release-Bau ließ sich mit
   `DYLD_INSERT_LIBRARIES` fremder Code laden, in das fertige Paket nicht mehr.
-* **Sandkasten:** hinaus ins Netz und ausgewählte Dateien, sonst
-  nichts (`macos/Runner/Release.entitlements`).
+* **Sandkasten:** hinaus ins Netz, ausgewählte Dateien, Kamera und Mikrofon,
+  sonst nichts (`macos/Runner/Release.entitlements`). Nach Kamera und Mikrofon
+  fragt macOS beim ersten Mal, und ohne festes Zertifikat nach jeder Fassung neu.
 * **iPhone, Neuinstallation:** iOS löscht den Schlüsselbund nicht mit der App.
   BitDM leert ihn beim ersten Start in einem leeren Ordner, damit das Löschen der
   App dasselbe bedeutet wie unter Android.

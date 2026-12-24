@@ -688,6 +688,7 @@ class ChatRepository {
           : 'normal',
       hoherKontrast: lies('hoher_kontrast') == '1',
       glas: lies('glas') == '1',
+      menueleiste: lies('menueleiste') != '0',
       sprache: (lies('sprache') ?? '').isEmpty ? null : lies('sprache'),
       entschluesseln: lies('entschluesseln') != '0',
       tor: lies('tor') == '1',
@@ -738,6 +739,7 @@ class ChatRepository {
       setze('schrift_groesse', p.schriftGroesse);
       setze('hoher_kontrast', p.hoherKontrast ? '1' : '0');
       setze('glas', p.glas ? '1' : '0');
+      setze('menueleiste', p.menueleiste ? '1' : '0');
       setze('sprache', p.sprache ?? '');
       setze('entschluesseln', p.entschluesseln ? '1' : '0');
       setze('tor', p.tor ? '1' : '0');

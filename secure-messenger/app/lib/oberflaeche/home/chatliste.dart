@@ -420,10 +420,10 @@ extension _Chatliste on _HomeState {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             label6(t('leere_chatliste.titel')),
             _schritt(1, t('leere_chatliste.schritt1_titel'), t('leere_chatliste.schritt1_text')),
-            // Gescannt wird nur auf Android und dem iPhone; am PC und im Browser gibt es dafuer
+            // Gescannt wird auf Android, iPhone und Mac; am PC und im Browser gibt es dafuer
             // keinen Knopf ([addScreen]).
             _schritt(2, t('leere_chatliste.schritt2_titel'),
-                t(kameraFotoMoeglich(imBrowser: imBrowser)
+                t(_scannerGehtHier
                     ? 'leere_chatliste.schritt2_text'
                     : 'n_einstieg.schritt2OhneKamera')),
             _schritt(3, t('leere_chatliste.schritt3_titel'), t('leere_chatliste.schritt3_text')),

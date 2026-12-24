@@ -83,7 +83,7 @@ extension _SchluesselPruefung on _HomeState {
           // einer Adresse (kontakt_neu.dart): anderswo gibt es keine Kamera,
           // die der Leser bedienen kann. ZEIGEN geht ueberall, denn das Telefon
           // der anderen Person kann den Code am Rechner abscannen.
-          if (kameraFotoMoeglich(imBrowser: imBrowser))
+          if (_scannerGehtHier)
             smallBtn(t('schluessel_pruefung.qrScannen'), () => _scannePruefQr(id)),
         ]),
         if (_pruefQrZeigen) ...[
@@ -139,7 +139,14 @@ extension _SchluesselPruefung on _HomeState {
   Future<void> _scannePruefQr(String id) async {
     final n = pruefnummer;
     if (n == null || n.contactId != id) return;
-    final gelesen = await Navigator.of(context).push<String>(
+    final gelesen = _amMac
+        ? await _qrAmMac(
+            titel: t('schluessel_pruefung.scanTitel'),
+            hinweis: t('schluessel_pruefung.scanHinweis'),
+            // Kein anderer Satz: der Leser sucht einfach weiter.
+            fremderCode: t('schluessel_pruefung.scanHinweis'),
+            passt: SafetyNumber.istPruefQr)
+        : await Navigator.of(context).push<String>(
       MaterialPageRoute(
         builder: (_) => QrScanScreen(
           titel: t('schluessel_pruefung.scanTitel'),

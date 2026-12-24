@@ -1099,6 +1099,10 @@ class AppPreferences {
   /// als Standard.
   final bool glas;
 
+  /// Nur am Mac: Fenster zu heisst nicht beendet. BitDM bleibt als Zeichen in
+  /// der Menueleiste und empfaengt weiter ([Fenster.menueleiste]).
+  final bool menueleiste;
+
   /// Die gewaehlte Sprache ('en', 'de') oder null = die des Systems.
   final String? sprache;
 
@@ -1169,6 +1173,7 @@ class AppPreferences {
     this.schriftGroesse = 'normal',
     this.hoherKontrast = false,
     this.glas = false,
+    this.menueleiste = true,
     this.sprache,
     this.entschluesseln = true,
     this.tor = false,
@@ -1202,6 +1207,7 @@ class AppPreferences {
     String? schriftGroesse,
     bool? hoherKontrast,
     bool? glas,
+    bool? menueleiste,
     String? sprache,
     bool? entschluesseln,
     bool? tor,
@@ -1236,6 +1242,7 @@ class AppPreferences {
         schriftGroesse: schriftGroesse ?? this.schriftGroesse,
         hoherKontrast: hoherKontrast ?? this.hoherKontrast,
         glas: glas ?? this.glas,
+        menueleiste: menueleiste ?? this.menueleiste,
         sprache: sprache ?? this.sprache,
         entschluesseln: entschluesseln ?? this.entschluesseln,
         tor: tor ?? this.tor,

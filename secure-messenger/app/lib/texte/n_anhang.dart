@@ -62,9 +62,9 @@ const Map<String, Map<String, String>> texteNAnhang = {
     'n_anhang.nimmtAuf': 'Recording',
     'n_anhang.sprachFehler': 'This voice message cannot be played here.',
     'n_anhang.andererSpieler':
-        'Opens the audio player of your computer. BitDM itself only plays them on Android.',
+        'Opens the audio player of your computer. BitDM itself only plays them on Android, iPhone and Mac.',
     'n_anhang.einmalNurAndroid':
-        'You can only listen to this in the Android app.',
+        'You can only listen to this in the app for Android, iPhone or Mac.',
 
     // Einmal-Ansicht
     'n_anhang.einmalUnlesbar':
@@ -132,9 +132,9 @@ const Map<String, Map<String, String>> texteNAnhang = {
     'n_anhang.nimmtAuf': 'Nimmt auf',
     'n_anhang.sprachFehler': 'Diese Sprachnachricht lässt sich hier nicht abspielen.',
     'n_anhang.andererSpieler':
-        'Öffnet den Audio-Player deines Computers. BitDM selbst spielt sie nur unter Android ab.',
+        'Öffnet den Audio-Player deines Computers. BitDM selbst spielt sie nur auf Android, iPhone und Mac ab.',
     'n_anhang.einmalNurAndroid':
-        'Anhören geht nur in der Android-App.',
+        'Anhören geht nur in der App für Android, iPhone oder Mac.',
 
     // Einmal-Ansicht
     'n_anhang.einmalUnlesbar':

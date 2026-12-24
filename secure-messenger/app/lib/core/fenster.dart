@@ -82,6 +82,47 @@ class Fenster {
       return false;
     }
   }
+
+  /// Nur am Mac: meldet, ob das Fenster da ist oder weg (im Dock, in der
+  /// Menueleiste, ausgeblendet mit Befehl-H).
+  ///
+  /// FLUTTER SAGT ES DORT NICHT ZUVERLAESSIG (gemessen am 24.12.2026): solange
+  /// das Zeichen in der Menueleiste steht, gilt die App als sichtbar, und beim
+  /// Verkleinern kam nur `inactive` statt `hidden`. Daran haengt aber die
+  /// Sperrfrist — BitDM haette sich im Dock nie gesperrt.
+  static void horcheSichtbar(void Function(bool da) beiWechsel) =>
+      _kanal.setMethodCallHandler((aufruf) async {
+        if (aufruf.method == 'sichtbar') beiWechsel(aufruf.arguments == true);
+        return null;
+      });
+
+  static Map<String, Object?>? _leiste;
+
+  /// Nur am Mac: ob BitDM nach dem Schliessen des Fensters in der Menueleiste
+  /// weiterlaeuft (FensterKanal.swift). Die Texte kommen von hier, weil die
+  /// Sprache in BitDM eingestellt wird und nicht am Mac.
+  ///
+  /// Darf bei jedem Bauen gerufen werden: geschickt wird nur, was neu ist.
+  static Future<void> menueleiste({
+    required bool an,
+    required String oeffnen,
+    required String beenden,
+  }) async {
+    final jetzt = {'an': an, 'oeffnen': oeffnen, 'beenden': beenden};
+    // Nie eingeschaltet: dann erfaehrt der Mac auch nichts davon.
+    if (mapEquals(_leiste, jetzt) || (_leiste == null && !an)) return;
+    _leiste = jetzt;
+    try {
+      await _kanal.invokeMethod<void>('menueleiste', jetzt);
+    } on MissingPluginException {
+      // Kein Mac, oder ein Test.
+    } on PlatformException {
+      // Dann beendet das Schliessen BitDM wie frueher.
+    }
+  }
+
+  @visibleForTesting
+  static void vergissLeiste() => _leiste = null;
 }
 
 /// Andere Apps oeffnen — fuer die Anleitung zum Anstoss-Verteiler.

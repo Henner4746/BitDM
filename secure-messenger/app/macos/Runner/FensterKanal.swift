@@ -36,6 +36,13 @@ final class FensterKanal {
         let an = (aufruf.arguments as? [String: Any])?["an"] as? Bool ?? false
         fenster?.sharingType = an ? .none : .readOnly
         antwort(an && fenster != nil && Self.verlass)
+      case "menueleiste":
+        let felder = aufruf.arguments as? [String: Any] ?? [:]
+        Menueleiste.instanz.setze(
+          an: felder["an"] as? Bool ?? false,
+          oeffnen: felder["oeffnen"] as? String ?? "BitDM",
+          beenden: felder["beenden"] as? String ?? "Quit", fenster: fenster)
+        antwort(nil)
       case "screenshotSperreMoeglich":
         antwort(Self.verlass)
       default:
@@ -43,12 +50,45 @@ final class FensterKanal {
       }
     }
     kanal = k
+    horche(fenster)
+  }
+
+  /// Sagt Dart, ob das Fenster da ist. Warum Flutters eigene Meldung nicht
+  /// genuegt, steht bei Fenster.horcheSichtbar.
+  private var zuletztDa = true
+
+  private func horche(_ fenster: NSWindow) {
+    let mitte = NotificationCenter.default
+    for name in [
+      NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification,
+    ] {
+      mitte.addObserver(forName: name, object: fenster, queue: .main) { [weak self, weak fenster] _ in
+        self?.pruefe(fenster)
+      }
+    }
+    for name in [NSApplication.didHideNotification, NSApplication.didUnhideNotification] {
+      mitte.addObserver(forName: name, object: nil, queue: .main) { [weak self, weak fenster] _ in
+        self?.pruefe(fenster)
+      }
+    }
+  }
+
+  func pruefe(_ fenster: NSWindow?) {
+    guard let f = fenster else { return }
+    let da = f.isVisible && !f.isMiniaturized && !NSApp.isHidden
+    guard da != zuletztDa else { return }
+    zuletztDa = da
+    kanal?.invokeMethod("sichtbar", arguments: da)
   }
 
   static func nachVorn(_ fenster: NSWindow?) {
     guard let fenster = fenster else { return }
+    // Aus der Menueleiste zurueck: erst wieder eine gewoehnliche App mit Symbol
+    // im Dock, sonst bliebe oben das Menue der vorigen App stehen.
+    if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
     if fenster.isMiniaturized { fenster.deminiaturize(nil) }
     NSApp.activate(ignoringOtherApps: true)
     fenster.makeKeyAndOrderFront(nil)
+    instanz.pruefe(fenster)
   }
 }

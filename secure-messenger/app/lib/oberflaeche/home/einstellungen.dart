@@ -95,7 +95,9 @@ extension _Einstellungen on _HomeState {
                     ? 'n_sperre.empfangTab'
                     : _aufIphone
                         ? 'n_apple.empfangIphone'
-                        : 'n_sperre.empfangFenster')),
+                        : _amMac && st.einstellungen.menueleiste
+                            ? 'n_apple.empfangMac'
+                            : 'n_sperre.empfangFenster')),
             if (sperrt) ...[
               const SizedBox(height: 10),
               _hinweisKasten(
@@ -105,6 +107,15 @@ extension _Einstellungen on _HomeState {
                   warnend: false),
             ],
           ])),
+      if (_amMac) ...[
+        const SizedBox(height: 3),
+        toggleRow(
+            t('n_apple.leiste'),
+            t('n_apple.leisteSub'),
+            st.einstellungen.menueleiste,
+            () => st.setzeEinstellungen(st.einstellungen
+                .copyWith(menueleiste: !st.einstellungen.menueleiste))),
+      ],
     ];
   }
 

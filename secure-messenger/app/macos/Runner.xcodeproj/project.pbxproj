@@ -31,6 +31,11 @@
 		6AAAE8328458EF4ADE7BB88E /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 71DE4571AA30B0CCAD5508D3 /* Pods_Runner.framework */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		B17DAC050000000000002000 /* DateiKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001000 /* DateiKanal.swift */; };
+		B17DAC050000000000002030 /* SprachKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001030 /* SprachKanal.swift */; };
+		B17DAC050000000000002020 /* Menueleiste.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001020 /* Menueleiste.swift */; };
+		B17DAC050000000000002040 /* QrKamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001040 /* QrKamera.swift */; };
+		B17DAC050000000000002050 /* SchluesselfachKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001050 /* SchluesselfachKanal.swift */; };
+		B17DAC050000000000003000 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000003001 /* InfoPlist.strings */; };
 		B17DAC050000000000002001 /* EinladungKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001001 /* EinladungKanal.swift */; };
 		B17DAC050000000000002002 /* FensterKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001002 /* FensterKanal.swift */; };
 		B17DAC050000000000002003 /* GeheimeAblage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001003 /* GeheimeAblage.swift */; };
@@ -96,6 +101,12 @@
 		8E3BEBF6842EB5A8F6390BE7 /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		B17DAC050000000000001000 /* DateiKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DateiKanal.swift; sourceTree = "<group>"; };
+		B17DAC050000000000001030 /* SprachKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SprachKanal.swift; path = ../apple/SprachKanal.swift; sourceTree = SOURCE_ROOT; };
+		B17DAC050000000000001020 /* Menueleiste.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Menueleiste.swift; sourceTree = "<group>"; };
+		B17DAC050000000000001040 /* QrKamera.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = QrKamera.swift; sourceTree = "<group>"; };
+		B17DAC050000000000001050 /* SchluesselfachKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SchluesselfachKanal.swift; sourceTree = "<group>"; };
+		B17DAC050000000000003002 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		B17DAC050000000000003003 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		B17DAC050000000000001001 /* EinladungKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EinladungKanal.swift; sourceTree = "<group>"; };
 		B17DAC050000000000001002 /* FensterKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FensterKanal.swift; sourceTree = "<group>"; };
 		B17DAC050000000000001003 /* GeheimeAblage.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeheimeAblage.swift; sourceTree = "<group>"; };
@@ -193,6 +204,11 @@
 			children = (
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
 				B17DAC050000000000001000 /* DateiKanal.swift */,
+				B17DAC050000000000001030 /* SprachKanal.swift */,
+				B17DAC050000000000001020 /* Menueleiste.swift */,
+				B17DAC050000000000001040 /* QrKamera.swift */,
+				B17DAC050000000000001050 /* SchluesselfachKanal.swift */,
+				B17DAC050000000000003001 /* InfoPlist.strings */,
 				B17DAC050000000000001001 /* EinladungKanal.swift */,
 				B17DAC050000000000001002 /* FensterKanal.swift */,
 				B17DAC050000000000001003 /* GeheimeAblage.swift */,
@@ -346,6 +362,7 @@
 			files = (
 				33CC10F32044A3C60003C045 /* Assets.xcassets in Resources */,
 				33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */,
+				B17DAC050000000000003000 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -469,6 +486,10 @@
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				B17DAC050000000000002000 /* DateiKanal.swift in Sources */,
+				B17DAC050000000000002030 /* SprachKanal.swift in Sources */,
+				B17DAC050000000000002020 /* Menueleiste.swift in Sources */,
+				B17DAC050000000000002040 /* QrKamera.swift in Sources */,
+				B17DAC050000000000002050 /* SchluesselfachKanal.swift in Sources */,
 				B17DAC050000000000002001 /* EinladungKanal.swift in Sources */,
 				B17DAC050000000000002002 /* FensterKanal.swift in Sources */,
 				B17DAC050000000000002003 /* GeheimeAblage.swift in Sources */,
@@ -494,6 +515,15 @@
 /* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
+		B17DAC050000000000003001 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				B17DAC050000000000003002 /* en */,
+				B17DAC050000000000003003 /* de */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
 		33CC10F42044A3C60003C045 /* MainMenu.xib */ = {
 			isa = PBXVariantGroup;
 			children = (

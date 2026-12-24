@@ -39,6 +39,10 @@
 	<true/>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>BitDM uses the camera to scan QR codes. No picture is saved.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>BitDM uses the microphone to record voice messages, only while you are recording one.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>

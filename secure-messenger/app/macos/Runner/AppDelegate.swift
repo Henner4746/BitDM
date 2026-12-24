@@ -21,7 +21,9 @@ class AppDelegate: FlutterAppDelegate {
   /// Wie unter Windows und Linux: Fenster zu heisst BitDM beendet. So steht es
   /// auch in den Einstellungen.
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-    return true
+    // Auch ein nur verstecktes Fenster gilt macOS hier als geschlossen
+    // (gemessen am 24.12.2026: BitDM beendete sich).
+    return !Menueleiste.instanz.an
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
@@ -46,6 +48,7 @@ class AppDelegate: FlutterAppDelegate {
     // Die zwoelf Woerter sollen BitDM nicht in der Zwischenablage ueberleben.
     GeheimeAblage.instanz.raeume()
     Oeffnungskopie.raeumeAuf()
+    SprachKanal.instanz.raeume()
     super.applicationWillTerminate(notification)
   }
 }

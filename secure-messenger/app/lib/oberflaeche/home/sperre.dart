@@ -395,7 +395,7 @@ extension _Sperre on _HomeState {
   /// [mitPasswort] false: das App-Passwort geht ja, ein neues waere hier nur
   /// eine Frage zu viel.
   Future<void> _bieteNeueSperre(String text, {bool mitPasswort = true}) async {
-    final geraet = _nurAufAndroid
+    final geraet = _nurAufAndroid || _amMac
         ? [
             for (final e in neuEinrichten.entries)
               if (st.hatFaktor(e.key)) e.value

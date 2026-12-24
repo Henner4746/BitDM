@@ -36,11 +36,19 @@ class MainFlutterWindow: NSWindow {
     GeheimeAblage.instanz.melde(bote)
     EinladungKanal.instanz.melde(bote)
     FensterKanal.instanz.melde(bote, fenster: self)
+    SprachKanal.instanz.melde(bote)
+    QrKamera.instanz.melde(bote, fenster: self)
+    SchluesselfachKanal.instanz.melde(bote)
     GlasKanal.instanz.melde(bote, fenster: self, behaelter: behaelter)
 
     super.awakeFromNib()
     // Der Behaelter nimmt keine Tasten an; ohne das gingen die ersten ins Leere.
     initialFirstResponder = flutterViewController.view
     makeFirstResponder(flutterViewController.view)
+  }
+
+  /// Der rote Knopf und Cmd+W. Beim Beenden ruft macOS das nicht.
+  override func close() {
+    if !Menueleiste.instanz.nimmFenster(self) { super.close() }
   }
 }

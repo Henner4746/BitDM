@@ -14,6 +14,12 @@
 #   BITDM_ART       "release" baut die Mac-Seite so, wie sie ausgeliefert wird:
 #                   vorab uebersetzt, gehaertet signiert, ohne Testrechte
 #   BITDM_SIMULATOR Name des Geraets (Vorgabe "iPhone 17")
+#   BITDM_MIKROFON  "ja": bei "hand" auch wirklich aufnehmen. Dafuer muss jemand
+#                   am Mac das Mikrofon erlauben
+#   BITDM_PHASEN    Vorgabe "erst wieder". "hand": Fotos, Datei, Sprache. Am Mac
+#                   mit echten Tasten und durch Apples Dialoge, dazu Meldung und
+#                   Menueleiste; dafuer muss er ENTSPERRT sein, und niemand
+#                   sollte daran arbeiten
 #
 # AUFGERAEUMT WIRD IMMER: Anna benutzt den echten Schluesselbund und den echten
 # Ordner von BitDM. Deshalb bricht der Lauf ab, wenn dort schon jemand wohnt.
@@ -26,6 +32,7 @@ PY="${BITDM_PYTHON:-python3}"
 SIM="${BITDM_SIMULATOR:-iPhone 17}"
 KENNUNG=com.bitdm.bitdm
 HEIM="$HOME/Library/Containers/$KENNUNG/Data/Library/Application Support/$KENNUNG"
+PHASEN="${BITDM_PHASEN:-erst wieder}"
 cd "$APP"
 
 case "$WAS" in mac | iphone) ;; *) echo "mac oder iphone?" >&2; exit 2 ;; esac
@@ -34,6 +41,13 @@ if [ "$WAS" = mac ] && { [ -e "$HEIM/bitdm.db" ] ||
   security find-generic-password -s BitDM -a bitdm_identity_entropy_v1 >/dev/null 2>&1; }; then
   echo "Auf diesem Mac gibt es schon ein BitDM mit Daten. Der Lauf fasst es nicht an." >&2
   exit 3
+fi
+
+# Ein BitDM, das gerade jemand benutzt, teilt sich den Ordner mit der Probe.
+fremdes_bitdm() { pgrep -fl 'BitDM.app/Contents/MacOS/BitDM' >/dev/null; }
+if [ "$WAS" = mac ] && fremdes_bitdm; then
+  echo "BitDM laeuft gerade. Der Lauf faengt nicht an." >&2
+  exit 5
 fi
 
 for port in 8611 8612 8613; do
@@ -56,6 +70,10 @@ aufraeumen() {
     pkill -P "$p" 2>/dev/null
     kill "$p" 2>/dev/null
   done
+  if [ "$WAS" = mac ] && fremdes_bitdm; then
+    echo "BitDM wurde waehrend des Laufs gestartet: die Probedaten bleiben liegen ($HEIM)." >&2
+    return 0
+  fi
   # Nur Eintraege, die dieser Lauf angelegt hat: mit Namen UND Kennung.
   for dienst in bitdm-probe-ben bitdm-probe-bund $([ "$WAS" = mac ] && echo BitDM); do
     for kennung in bitdm_identity_entropy_v1 bitdm_wallet_v1; do
@@ -117,6 +135,20 @@ else
   swiftc -o "$AUS/fensterbild" tools/apple_fensterbild.swift
   SCHIRM="$AUS/fensterbild {ziel}"
 fi
+if [ "$PHASEN" = hand ]; then
+  swiftc -o "$AUS/tasten" tools/apple_tasten.swift
+  export BITDM_TASTEN="$AUS/tasten"
+  # Ein Foto, wie ein iPhone es ablegt, und eine Datei mit Umlauten im Namen.
+  mkdir -p "$AUS/probe/ziel"
+  sips -s format heic -Z 1600 "/System/Library/CoreServices/DefaultDesktop.heic" \
+    --out "$AUS/probe/Foto.heic" >/dev/null
+  sips -s format jpeg -Z 1600 "$AUS/probe/Foto.heic" --out "$AUS/probe/Foto.jpg" >/dev/null
+  # Eine Sprachnachricht, vorgelesen statt aufgenommen: das Mikrofon darf nur
+  # ein Mensch freigeben. Fast stumm, damit sie niemanden erschreckt.
+  say -o "$AUS/probe/Sprachnachricht-20261224-120000.m4a" --data-format=aac \
+    "[[volm 0.05]] Das ist eine Probe von BitDM, sie dauert ein paar Sekunden."
+  { echo "Prüfung mit Größe"; head -c 300000 /dev/urandom | base64; } >"$AUS/probe/Prüfung Größe.txt"
+fi
 BITDM_SCHIRM="$SCHIRM" "$PY" tools/apple_treffpunkt.py "$AUS" >"$AUS/treffpunkt.log" 2>&1 &
 PIDS+=($!)
 for _ in $(seq 1 60); do curl -sf http://127.0.0.1:8611/health >/dev/null && break; sleep 0.5; done
@@ -144,10 +176,20 @@ warte() { # rolle -> gut/schlecht
   echo "schlecht (keine Antwort)"
 }
 FEHLER=0
-for phase in erst wieder; do
+for phase in $PHASEN; do
   rm -rf "$AUS/werte"
   curl -sf http://127.0.0.1:8613/leer >/dev/null
   curl -sf -X PUT --data "$phase" http://127.0.0.1:8613/w/phase >/dev/null
+  curl -sf -X PUT --data "$AUS/probe" http://127.0.0.1:8613/w/probe >/dev/null
+  curl -sf -X PUT --data "${BITDM_MIKROFON:-nein}" http://127.0.0.1:8613/w/mikrofon >/dev/null
+  if [ "$WAS" = iphone ] && [ "$phase" = hand ]; then
+    curl -sf -X PUT --data-binary "@$AUS/probe/Foto.jpg" http://127.0.0.1:8613/w/foto >/dev/null
+    xcrun simctl privacy "$GERAET" grant microphone "$KENNUNG"
+    d="$(xcrun simctl get_app_container "$GERAET" "$KENNUNG" data)/Documents/probe"
+    mkdir -p "$d"
+    cp "$AUS"/probe/Foto.* "$AUS"/probe/Sprachnachricht-* "$d/"
+    cp "$AUS/probe/Prüfung Größe.txt" "$d/Datei.txt"
+  fi
   starte anna "$phase"
   sleep 2
   starte ben "$phase"

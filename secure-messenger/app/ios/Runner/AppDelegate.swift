@@ -18,6 +18,7 @@ import UIKit
     GeheimeAblage.instanz.melde(bote)
     EinladungKanal.instanz.melde(bote)
     FensterKanal.instanz.melde(bote)
+    SprachKanal.instanz.melde(bote)
   }
 
   /// DATENBANK UND ANHAENGE GEHEN NICHT IN DIE ICLOUD-SICHERUNG.

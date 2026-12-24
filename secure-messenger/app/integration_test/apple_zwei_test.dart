@@ -26,15 +26,18 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/benachrichtigungen.dart';
 import 'package:bitdm/core/fenster.dart';
 import 'package:bitdm/core/fido/stick_zugang.dart';
 import 'package:bitdm/core/geraetespeicher.dart';
 import 'package:bitdm/core/lock/key_vault.dart' show UnlockFailedException;
 import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/messenger_core.dart' show ConnectionState;
-import 'package:bitdm/core/models.dart' show MessageStatus;
+import 'package:bitdm/core/models.dart' show AnhangEintrag, AnhangZustand, MessageStatus;
 import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:bitdm/core/secret_store.dart';
+import 'package:bitdm/core/sprach_spieler.dart';
+import 'package:bitdm/core/sprache.dart';
 import 'package:bitdm/core/wallet/wallet_ablage.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart' as app;
@@ -230,6 +233,16 @@ Future<void> _schreibe(WidgetTester tester, String text) async {
 
 Future<void> _oeffneChat(WidgetTester tester, String id) async {
   await tester.warte('Kontakt aktiv', () => tester.zustand.aktiveKontakte.any((k) => k.id == id));
+  // Die Frage nach Meldungen kommt mit dem ersten Kontakt; sie laege im Weg.
+  // Erlauben muss es ohnehin ein Mensch, im Fenster von macOS.
+  final frage = find.byKey(const ValueKey('hinweis-nein'));
+  for (var i = 0; i < 10 && !tester.any(frage); i++) {
+    await tester.ruhe(300);
+  }
+  if (tester.any(frage)) {
+    await tester.bild('03-frage-meldungen');
+    await tester.tippe(frage);
+  }
   if (tester.zustand.offeneUnterhaltung == id) return;
   final zeile = find.byKey(ValueKey('chat-$id'));
   final knopf = _text(_t('openChat'));
@@ -256,10 +269,13 @@ void main() {
 
       // Vom Treffpunkt und nicht aus der Umgebung: der Simulator reicht die
       // nicht verlaesslich weiter. Deshalb ist Anna auch die Vorgabe.
-      if (await _hole('phase') == 'wieder') {
-        await _nachNeustart(tester);
-      } else {
-        await _ersterLauf(tester);
+      switch (await _hole('phase')) {
+        case 'wieder':
+          await _nachNeustart(tester);
+        case 'hand':
+          await _vonHand(tester);
+        default:
+          await _ersterLauf(tester);
       }
       gut = true;
     } catch (e, s) {
@@ -413,4 +429,433 @@ Future<void> _nachNeustart(WidgetTester tester) async {
       reason: 'die Identitaet liegt noch im Schluesselbund');
   expect(await GeraeteWalletAblage(speicher: speicher).lies(), isNull);
   await tester.bild('11-geloescht');
+}
+
+// ═══════════════════════════════════════════ Von Hand (BITDM_PHASEN=hand)
+
+/// Echte Tastendruecke an dieses BitDM, siehe tools/apple_tasten.swift.
+Future<void> _tasten(WidgetTester tester, String art, String was, {int danach = 900}) async {
+  final (code, b) = await _ruf('PUT', '/tasten/$art-$pid', utf8.encode(was));
+  if (code != 200) throw TestFailure('Tasten "$art": ${utf8.decode(b)}');
+  if (danach > 0) await tester.ruhe(danach);
+}
+
+/// OHNE FENSTER ZEICHNET FLUTTER NICHT, und `pump` wartet dann fuer immer. Also
+/// nach der Uhr.
+Future<void> _uhr(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
+
+Future<void> _warteOhneBild(String worauf, bool Function() b) async {
+  for (var i = 0; i < 300 && !b(); i++) {
+    await _uhr(200);
+  }
+  if (!b()) throw TestFailure('$_rolle: "$worauf" kam nicht in 60 s');
+  _sag('$worauf: da');
+}
+
+/// Was die Tastatur allein nicht zeigt: Tippen mit echten Tasten, Foto und Datei
+/// durch Apples Dialoge, eine Meldung bei verkleinertem Fenster.
+///
+/// EIN SCHRITT, DER SCHEITERT, HAELT DIE ANDEREN NICHT AUF: ob der Mac entsperrt
+/// ist und Meldungen erlaubt sind, liegt nicht am Lauf. Am Ende steht, was ging.
+Future<void> _vonHand(WidgetTester tester) async {
+  final schlecht = <String>[];
+  Future<void> schritt(String name, Future<void> Function() tun) async {
+    try {
+      await tun();
+      _sag('SCHRITT gut: $name');
+    } catch (e) {
+      schlecht.add(name);
+      _sag('SCHRITT SCHLECHT: $name: ${'$e'.split('\n').first}');
+      await tester.bild('fehler-${schlecht.length}');
+    }
+  }
+
+  await _einrichten(tester);
+  final st = tester.zustand;
+  await _lege('id-$_rolle', st.meineAdresse);
+  if (_anna) await _lege('gegenueber', Platform.isIOS ? 'iphone' : 'mac');
+  final andere = await _hole('id-${_anna ? 'ben' : 'anna'}');
+  final probe = await _hole('probe');
+  if (_anna) {
+    await tester.tippe(_text(_t('chats')));
+    await tester.tippe(_text('+'));
+    await tester.gibEin(
+        find.byWidgetPredicate(
+            (w) => w is TextField && w.key != const ValueKey('neuer-name')).last,
+        andere);
+    await tester.tippe(_text(_t('sendReq')));
+  } else {
+    await tester.warte('Anfrage da', () => st.offeneAnfragen.any((k) => k.id == andere),
+        sekunden: 180);
+    await tester.tippe(_text(_t('chats')));
+    await tester.tippe(_text(_t('accept')));
+  }
+  await _oeffneChat(tester, andere);
+  bool hat(String text) => st.verlaufVon(andere).any((m) => m.text == text);
+  List<AnhangEintrag> anhaenge() => (st.anhaenge[andere] ?? const {}).values.toList();
+
+  const getippt = 'Grüße aus Köln: ÄÖÜ äöüß, 5 € & "é" @ 100 %?';
+  const mehrzeilig = 'erste Zeile\nzweite Zeile';
+  const eingefuegt = 'Eingefügt: Zürich 🔐';
+
+  if (_anna && Platform.isIOS) {
+    await _vonHandIphone(tester, st, andere, schritt);
+  } else if (_anna) {
+    final feld = find.byKey(const ValueKey('schreibfeld'));
+    String steht() => tester.widget<TextField>(feld).controller!.text;
+    await Fenster.nachVorn();
+    await tester.tippe(feld);
+    await schritt('Tippen mit Umlauten', () async {
+      await _tasten(tester, 'text', getippt);
+      expect(steht(), getippt);
+      await tester.bild('21-getippt');
+    });
+    await schritt('Eingabetaste sendet', () async {
+      await _tasten(tester, 'taste', 'return');
+      expect(steht(), isEmpty);
+      expect(hat(getippt), isTrue);
+    });
+    await schritt('Umschalt und Eingabe: neue Zeile', () async {
+      await _tasten(tester, 'text', 'erste Zeile');
+      await _tasten(tester, 'taste', 'shift+return');
+      await _tasten(tester, 'text', 'zweite Zeile');
+      expect(steht(), mehrzeilig);
+      await _tasten(tester, 'taste', 'return');
+      expect(hat(mehrzeilig), isTrue);
+    });
+    await schritt('Einfuegen mit Cmd+V', () async {
+      await _tasten(tester, 'einfuegen', eingefuegt);
+      expect(steht(), eingefuegt);
+      await _tasten(tester, 'taste', 'return');
+      expect(hat(eingefuegt), isTrue);
+    });
+
+    Future<void> waehle(String punkt, String datei) async {
+      await tester.tippe(find.descendant(
+          of: find.byKey(const ValueKey('eingabezeile')), matching: find.text('+')));
+      await tester.tippe(_text(_t(punkt)));
+      await tester.ruhe(2500);
+      await _tasten(tester, 'dialog', '$probe/$datei', danach: 1500);
+    }
+
+    for (final foto in ['Foto.jpg', 'Foto.heic']) {
+      await schritt('Foto waehlen und senden: $foto', () async {
+        final vorher = anhaenge().length;
+        await waehle('fotos.auswaehlen', foto);
+        await tester.da(find.byKey(const ValueKey('foto-vorschau')), sekunden: 15);
+        await tester.ruhe(1200);
+        await tester.bild('22-${foto.replaceAll('.', '-')}');
+        await tester.tippe(find.byKey(const ValueKey('foto-senden')));
+        await tester.warte('$foto hinaus', () => anhaenge().length > vorher);
+      });
+    }
+    await schritt('Datei waehlen und senden', () async {
+      final vorher = anhaenge().length;
+      await waehle('attach', 'Prüfung Größe.txt');
+      await tester.da(find.byKey(const ValueKey('datei-senden')), sekunden: 15);
+      await tester.bild('22-Datei');
+      await tester.tippe(find.byKey(const ValueKey('datei-senden')));
+      await tester.warte('Datei hinaus', () => anhaenge().length > vorher, sekunden: 30);
+    });
+    await schritt('Sprachnachricht senden', () async {
+      final vorher = anhaenge().length;
+      await waehle('attach', 'Sprachnachricht-20261224-120000.m4a');
+      await tester.tippe(find.byKey(const ValueKey('datei-senden')));
+      await tester.warte('Sprachnachricht hinaus', () => anhaenge().length > vorher, sekunden: 30);
+    });
+    if (await _hole('mikrofon') == 'ja') await _nimmAuf(tester, st, andere, schritt);
+    await schritt('Sicherung speichern', () async {
+      ({String wo, bool geprueft})? fertig;
+      unawaited(st.sichere().then((w) => fertig = w ?? (wo: 'abgebrochen', geprueft: false)));
+      await tester.ruhe(4000);
+      await _tasten(tester, 'dialog', '$probe/ziel');
+      await tester.warte('Sicherung liegt da', () => fertig != null, sekunden: 30);
+      _sag('gespeichert: $fertig');
+      expect(fertig!.wo, startsWith('$probe/ziel/'));
+      expect(fertig!.geprueft, isTrue);
+    });
+    await _lege('anhaenge', '${anhaenge().length}');
+    await tester.bild('23-gesendet');
+    await _hole('ben-fertig', sekunden: 300);
+
+    // MELDUNG: das Fenster geht ins Dock, dann schreibt Ben.
+    //
+    // AUSGEBLENDET STATT VERKLEINERT: mit Stage Manager geht kein Fenster ins
+    // Dock, auch ein fremdes nicht. Der Weg danach ist derselbe.
+    await schritt('Ausgeblendet (Cmd+H): empfaengt und gilt als weggelegt', () async {
+      // Nur nachsehen. Erlauben muss es ein Mensch, im Fenster von macOS.
+      final darf = await Benachrichtigungen.instanz.darfMelden();
+      _sag('Meldungen erlaubt: $darf');
+      expect(darf, isNotNull, reason: 'der Benachrichtigungsdienst ging nicht auf');
+      // Ohne Fokus nimmt ein Programm keine Menuetasten, und eben war Ben vorn.
+      await Fenster.nachVorn();
+      await tester.ruhe(1000);
+      await _tasten(tester, 'taste', 'cmd+h', danach: 0);
+      await _uhr(1500);
+      _sag('Zustand ausgeblendet: ${WidgetsBinding.instance.lifecycleState}');
+      expect(st.weggelegt, isTrue, reason: 'sonst greift die Sperrfrist nicht');
+      await _lege('anna-verkleinert', 'ja');
+      await _warteOhneBild('Nachricht ausgeblendet empfangen', () => hat('Bist du da?'));
+      expect(st.verbindung, ConnectionState.online);
+      expect(st.ungelesen[andere], 1, reason: 'gelesen, ohne dass jemand hinsah');
+      if (darf != true) _sag('OHNE MELDUNG: die muss ein Mensch erst erlauben');
+    });
+    await _lege('anna-verkleinert', 'ja');
+    await Fenster.nachVorn();
+    await _uhr(1500);
+    await tester.ruhe(500);
+    await schritt('Fenster kommt zurueck, Nachricht gelesen', () async {
+      expect(st.weggelegt, isFalse);
+      expect(st.ungelesen[andere], isNull);
+      await tester.bild('24-zurueck');
+    });
+    // MENUELEISTE: Fenster zu heisst nicht beendet (macos/Runner/Menueleiste.swift).
+    await schritt('Fenster zu: BitDM bleibt in der Menueleiste und empfaengt', () async {
+      await _tasten(tester, 'taste', 'cmd+w', danach: 0);
+      await _uhr(1500);
+      await _tasten(tester, 'leiste', 'da', danach: 0);
+      expect(st.weggelegt, isTrue, reason: 'sonst greift die Sperrfrist nicht');
+      await _lege('anna-zu', 'ja');
+      await _warteOhneBild('Nachricht ohne Fenster empfangen', () => hat('Und jetzt?'));
+      expect(st.verbindung, ConnectionState.online);
+      expect(st.ungelesen[andere], 1);
+    });
+    await _lege('anna-zu', 'ja');
+    await Fenster.nachVorn();
+    await _uhr(1500);
+    await tester.ruhe(500);
+    await schritt('Fenster kommt aus der Menueleiste zurueck', () async {
+      expect(st.weggelegt, isFalse);
+      expect(st.ungelesen[andere], isNull);
+      await _tasten(tester, 'text', 'wieder da');
+      expect(steht(), 'wieder da');
+      await tester.bild('25-aus-der-leiste');
+    });
+    await schritt('Schalter aus, waehrend das Fenster zu ist: es kommt zurueck', () async {
+      await _tasten(tester, 'leiste', 'weg');
+      await _tasten(tester, 'taste', 'cmd+w', danach: 0);
+      await _uhr(1500);
+      await _tasten(tester, 'leiste', 'da', danach: 0);
+      await Fenster.menueleiste(an: false, oeffnen: 'auf', beenden: 'zu');
+      await _uhr(1500);
+      await _tasten(tester, 'leiste', 'weg', danach: 0);
+      expect(st.weggelegt, isFalse);
+    });
+  } else if (await _hole('gegenueber') == 'iphone') {
+    await _benMitIphone(tester, st, andere, schritt);
+  } else {
+    for (final text in [getippt, mehrzeilig, eingefuegt]) {
+      await schritt('angekommen: ${text.split('\n').first}',
+          () => tester.warte(text, () => hat(text), sekunden: 90));
+    }
+    final zahl = int.parse(await _hole('anhaenge', sekunden: 300));
+    await schritt('$zahl Anhaenge empfangen', () async {
+      await tester.warte('angekuendigt', () => anhaenge().length >= zahl);
+      for (final a in anhaenge()) {
+        if (a.zustand == AnhangZustand.angekuendigt) await st.anhangHolen(andere, a.messageId);
+      }
+      await tester.warte('geholt', () => anhaenge().every((a) => a.zustand == AnhangZustand.da));
+      await tester.ruhe(1500);
+      await tester.bild('30-empfangen');
+    });
+    await schritt('Sprachnachricht abspielen', () => _spieleAb(tester, st, anhaenge()));
+    for (final a in anhaenge()) {
+      if (sprachName.hasMatch(a.name)) continue;
+      await schritt('Oeffnen: ${a.name}', () async {
+        expect(await st.anhangOeffnen(a), isTrue);
+        await tester.ruhe(1500);
+      });
+      await Fenster.nachVorn();
+      await schritt('Speichern: ${a.name}', () async {
+        final wo = st.anhangSpeichern(a);
+        await tester.ruhe(2500);
+        await _tasten(tester, 'dialog', '$probe/ziel');
+        String? ort;
+        unawaited(wo.then((w) => ort = w ?? 'abgebrochen'));
+        await tester.warte('gespeichert', () => ort != null, sekunden: 15);
+        _sag('gespeichert: $ort');
+        expect(ort, startsWith('$probe/ziel/'));
+      });
+    }
+    await _lege('ben-fertig', 'ja');
+    await _hole('anna-verkleinert');
+    await _schreibe(tester, 'Bist du da?');
+    await _hole('anna-zu');
+    await _schreibe(tester, 'Und jetzt?');
+    await _hole('ergebnis-anna');
+  }
+  expect(schlecht, isEmpty);
+}
+
+/// Spielt die empfangene Sprachnachricht wirklich ab: laeuft, haelt an, laeuft
+/// schneller weiter und hoert von selbst auf (apple/SprachKanal.swift).
+Future<void> _spieleAb(WidgetTester tester, AppState st, List<AnhangEintrag> alle) async {
+  expect(st.spracheMoeglich, isTrue);
+  final a = alle.lastWhere((a) => sprachName.hasMatch(a.name));
+  final klar = (await st.anhangAlsDatei(a.chatId, a.messageId))!;
+  final spieler = SprachSpieler();
+  try {
+    expect(await spieler.spiele(a.messageId, klar), isTrue);
+    await tester.ruhe(900);
+    final da = spieler.stand;
+    _sag('Sprachnachricht: ${spieler.dauer.inMilliseconds} ms, nach 0,9 s bei ${da.inMilliseconds}');
+    expect(spieler.dauer.inMilliseconds, greaterThan(1500));
+    expect(da.inMilliseconds, greaterThan(200));
+    await spieler.pauseOderWeiter();
+    await tester.ruhe(300);
+    final steht = (await Sprache.stand())!.stand;
+    await tester.ruhe(700);
+    expect((await Sprache.stand())!.stand, steht, reason: 'laeuft trotz Pause');
+    await spieler.naechstesTempo();
+    await spieler.naechstesTempo();
+    await spieler.pauseOderWeiter();
+    await tester.warte('zu Ende gespielt', () => !spieler.istDran(a.messageId), sekunden: 15);
+  } finally {
+    await spieler.halt();
+    spieler.dispose();
+    await st.gibAnhangFrei(klar);
+  }
+}
+
+/// iPhone und Mac tauschen Fotos, eine Datei und eine Sprachnachricht.
+///
+/// NUR DIE AUSWAHL IST VORGEGEBEN: Apples Fotowahl laesst sich im Simulator
+/// nicht fernsteuern. Die Dateien liegen im Ordner der App
+/// (tools/apple_lauf.sh), alles dahinter ist der echte Weg.
+void _gibVor(WidgetTester tester, File Function() naechste) {
+  const kanal = MethodChannel('bitdm/dateien');
+  const c = StandardMethodCodec();
+  final bote = tester.binding.defaultBinaryMessenger;
+  bote.setMockMessageHandler(kanal.name, (roh) async {
+    final ruf = c.decodeMethodCall(roh);
+    Map<String, Object?> eine() {
+      final f = naechste();
+      return {
+        'pfad': f.path,
+        'name': f.uri.pathSegments.last,
+        'groesse': f.lengthSync(),
+        'zettel': 'probe',
+        'kopiert': false,
+      };
+    }
+
+    return switch (ruf.method) {
+      'waehlen' => c.encodeSuccessEnvelope(eine()),
+      'waehlenMehrere' => c.encodeSuccessEnvelope(
+          {'dateien': [eine()], 'ausgelassen': 0, 'zuViele': 0}),
+      _ => await bote.delegate.send(kanal.name, roh),
+    };
+  });
+}
+
+typedef _Schritt = Future<void> Function(String name, Future<void> Function() tun);
+
+Future<void> _vonHandIphone(
+    WidgetTester tester, AppState st, String andere, _Schritt schritt) async {
+  final ordner = '${(await getApplicationDocumentsDirectory()).path}/probe';
+  late String datei;
+  _gibVor(tester, () => File('$ordner/$datei'));
+  List<AnhangEintrag> anhaenge() => (st.anhaenge[andere] ?? const {}).values.toList();
+  Future<void> plus(String punkt, String name) async {
+    datei = name;
+    await tester.tippe(find.descendant(
+        of: find.byKey(const ValueKey('eingabezeile')), matching: find.text('+')));
+    await tester.tippe(_text(_t(punkt)));
+  }
+
+  for (final foto in ['Foto.jpg', 'Foto.heic']) {
+    await schritt('Foto senden: $foto', () async {
+      final vorher = anhaenge().length;
+      await plus('fotos.auswaehlen', foto);
+      await tester.da(find.byKey(const ValueKey('foto-senden')), sekunden: 20);
+      await tester.ruhe(1000);
+      await tester.bild('40-${foto.replaceAll('.', '-')}');
+      await tester.tippe(find.byKey(const ValueKey('foto-senden')));
+      await tester.warte('$foto hinaus', () => anhaenge().length > vorher);
+    });
+  }
+  await schritt('Datei senden', () async {
+    final vorher = anhaenge().length;
+    await plus('attach', 'Datei.txt');
+    await tester.tippe(find.byKey(const ValueKey('datei-senden')));
+    await tester.warte('Datei hinaus', () => anhaenge().length > vorher);
+  });
+  await schritt('Sprachnachricht senden und hier abspielen', () async {
+    final vorher = anhaenge().length;
+    await plus('attach', 'Sprachnachricht-20261224-120000.m4a');
+    await tester.tippe(find.byKey(const ValueKey('datei-senden')));
+    await tester.warte('hinaus', () => anhaenge().length > vorher);
+    await _spieleAb(tester, st, anhaenge());
+  });
+  if (await _hole('mikrofon') == 'ja') await _nimmAuf(tester, st, andere, schritt);
+  await _lege('anhaenge', '${anhaenge().length}');
+  await tester.bild('42-gesendet');
+  await _hole('ben-geschickt', sekunden: 300);
+  await schritt('Foto vom Mac empfangen und oeffnen', () async {
+    AnhangEintrag? neu() => anhaenge().where((a) => a.senderId == andere).firstOrNull;
+    await tester.warte('angekuendigt', () => neu() != null);
+    if (neu()!.zustand == AnhangZustand.angekuendigt) {
+      await st.anhangHolen(andere, neu()!.messageId);
+    }
+    await tester.warte('geholt', () => neu()!.zustand == AnhangZustand.da);
+    await tester.ruhe(1200);
+    await tester.bild('43-empfangen');
+    expect(await st.anhangOeffnen(neu()!), isTrue);
+    // Apples Vorschau liegt jetzt darueber, Flutter zeichnet nicht.
+    await _uhr(2500);
+    await _ruf('PUT', '/bild/anna-44-vorschau', const []);
+  });
+}
+
+/// Nimmt wirklich auf (BITDM_MIKROFON=ja). Braucht einen Menschen, der das
+/// Mikrofon am Mac erlaubt; der Simulator benutzt dasselbe.
+Future<void> _nimmAuf(WidgetTester tester, AppState st, String andere, _Schritt schritt) async {
+  List<AnhangEintrag> anhaenge() => (st.anhaenge[andere] ?? const {}).values.toList();
+  await schritt('Sprachnachricht aufnehmen und senden', () async {
+    expect(st.spracheMoeglich, isTrue);
+    expect(await Sprache.rechte(), 'ja');
+    final vorher = anhaenge().length;
+    await tester.tippe(
+        find.byWidgetPredicate((w) => '${w.runtimeType}' == '_AufnahmeKnopf'));
+    await tester.ruhe(3000);
+    await tester.bild('41-aufnahme');
+    await tester.tippe(find.byKey(const ValueKey('mikro-laeuft')));
+    await tester.warte('Aufnahme hinaus', () => anhaenge().length > vorher);
+  });
+}
+
+Future<void> _benMitIphone(
+    WidgetTester tester, AppState st, String andere, _Schritt schritt) async {
+  final probe = await _hole('probe');
+  List<AnhangEintrag> anhaenge() => (st.anhaenge[andere] ?? const {}).values.toList();
+  final zahl = int.parse(await _hole('anhaenge', sekunden: 400));
+  await schritt('$zahl Anhaenge vom iPhone', () async {
+    expect(zahl, greaterThanOrEqualTo(4));
+    await tester.warte('angekuendigt', () => anhaenge().length >= zahl);
+    for (final a in anhaenge()) {
+      if (a.zustand == AnhangZustand.angekuendigt) await st.anhangHolen(andere, a.messageId);
+    }
+    await tester.warte('geholt', () => anhaenge().every((a) => a.zustand == AnhangZustand.da));
+    await tester.ruhe(1200);
+    await tester.bild('45-vom-iphone');
+  });
+  await schritt('Sprachnachricht vom iPhone abspielen',
+      () => _spieleAb(tester, st, anhaenge()));
+  await schritt('Foto zurueck ans iPhone', () async {
+    final vorher = anhaenge().length;
+    // Aus dem eigenen Ordner: ohne Dialog darf BitDM im Sandkasten nur dorthin.
+    final (code, b) = await _ruf('GET', '/w/foto');
+    expect(code, 200);
+    final f = File('${(await getApplicationSupportDirectory()).path}/ben/Zurueck.jpg');
+    await f.writeAsBytes(b);
+    _gibVor(tester, () => f);
+    await tester.tippe(find.descendant(
+        of: find.byKey(const ValueKey('eingabezeile')), matching: find.text('+')));
+    await tester.tippe(_text(_t('fotos.auswaehlen')));
+    await tester.tippe(find.byKey(const ValueKey('foto-senden')));
+    await tester.warte('hinaus', () => anhaenge().length > vorher);
+  });
+  _sag('Probeordner: $probe');
+  await _lege('ben-geschickt', 'ja');
+  await _hole('ergebnis-anna', sekunden: 200);
 }
