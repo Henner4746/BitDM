@@ -21,6 +21,7 @@ import 'package:bitdm/core/glas.dart';
 import 'package:bitdm/core/messenger_core.dart' hide ConnectionState;
 import 'package:bitdm/main.dart' as app;
 import 'package:bitdm/oberflaeche/apple_stil.dart';
+import 'package:bitdm/oberflaeche/glas_ebene.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -195,6 +196,9 @@ void main() {
       await windowManager.setSize(const Size(620, 700));
       await ruhe(1200);
       await bild('schmal');
+      // Dort ist die Liste der Inhalt und liegt unter der Glasebene.
+      await tippe(find.byWidgetPredicate((w) => w is GlasForm && w.zeichen == 'chevron.left').last);
+      await bild('schmal-liste');
       await windowManager.setSize(const Size(1280, 760));
 
       // Und wieder wie vorher.

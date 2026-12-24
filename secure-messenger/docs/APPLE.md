@@ -72,7 +72,8 @@ auch im Lauf.
 **Das Glas ist Apples echtes Material** (`NSGlassEffectView`), kein nachgemachtes
 Verwischen, und es liegt ÜBER dem Inhalt. Drei Schichten im Stapel:
 
-1. der Inhalt, von Flutter, über das ganze Fenster,
+1. der Inhalt, von Flutter, über das ganze Fenster, und an seinen Rändern der weiche
+   Rand (`lib/oberflaeche/glas_rand.dart`),
 2. **eine** Ansicht aus AppKit mit allen Glasstücken (`macos/Runner/GlasEbene.swift`),
 3. was auf dem Glas steht, wieder von Flutter.
 
@@ -81,6 +82,23 @@ jedem Bild, das ohnehin entsteht. Dialoge, Blätter und Menüs bringen eine eige
 Ansicht mit (`GlasBlatt` in `apple_teile.dart`). Farben und Schrift stehen in
 `apple_stil.dart`, der Aufbau in `home/apple_*.dart`. Die eine Weiche heißt `_apple`:
 null in jedem anderen Thema, und dann läuft von alldem nichts.
+
+**Der weiche Rand unter Kopf und Schreibzeile** ist nach Apples „Scroll Edge Effect“
+gebaut, weil es den hier nicht gibt. Ausprobiert am 24.12.2026 auf macOS 27.3.1
+(SwiftUI, `scrollEdgeEffectStyle(.soft)`): er wirkt nur auf das, was in Apples eigener
+Rollansicht steckt. Über fremdem Inhalt, also über allem, was Flutter zeichnet, geschieht
+nichts, und AppKit bietet nichts anderes an. Von derselben Probe ist die Kurve abgelesen:
+geradlinig zum Grund, null zehn Punkt hinter der Leiste, 85 % am Fensterrand. Zwei Dinge
+macht BitDM anders:
+
+* **Neben den Kapseln** verschwimmt der Inhalt auch. Sonst stünden dort halbe Wörter.
+* **Unter den Kapseln** ist der Rand ausgespart. Dort ist der Inhalt nur ein wenig weich
+  (keine Buchstaben unter der Schrift, aber die Formen eines Fotos) und in der Helligkeit
+  gedämpft, in der Farbe nicht: hell um 36 %, dunkel um 64 %. Mehr Dämpfung nimmt dem
+  Glas das Foto, weniger der Schrift die 4,5 : 1.
+
+Wo nichts darunter liegt, ist er nicht zu sehen. Was in Ruhe unter dem Kopf steht, hält
+mehr Abstand, als er hinausreicht (`_appleLuft`).
 
 **Unter der Seitenleiste geht der Inhalt weiter**, wie bei Apples „Background Extension
 Effect“: Fotos und fremde Blasen gespiegelt, Fotos dazu weich
@@ -97,23 +115,31 @@ der Seitenleiste:
 
 | Auf dem Glas | dunkel, schlechtester Fall | hell, schlechtester Fall |
 | --- | --- | --- |
-| Name im Kopf | 8,3 : 1 | 16,3 : 1 |
-| Unterzeile im Kopf | 5,3 : 1 | 7,5 : 1 |
-| „Nachricht“ im leeren Feld | 5,3 : 1 | 7,5 : 1 |
-| Vorschau in der Seitenleiste | 5,2 : 1 | 5,7 : 1 |
-| Platzhalter im Suchfeld | 4,6 : 1 | 4,8 : 1 |
-| „Löschen“ in Rückfrage | 4,6 : 1 | 4,7 : 1 |
-| „Für mich löschen“ im Menü | 5,5 : 1 | 5,8 : 1 |
+| Name im Kopf | 6,6 : 1 | 10,8 : 1 |
+| Unterzeile im Kopf | 4,7 : 1 | 5,4 : 1 |
+| „Nachricht“ im leeren Feld | 4,7 : 1 | 5,3 : 1 |
+| Vorschau in der Seitenleiste | 5,4 : 1 | 5,7 : 1 |
+| Platzhalter im Suchfeld | 4,6 : 1 | 4,9 : 1 |
+| Gewählter Filter „Alle“ | 5,8 : 1 | 13,0 : 1 |
+| „Löschen“ in Rückfrage | 4,7 : 1 | 4,7 : 1 |
+| „Für mich löschen“ im Menü | 5,6 : 1 | 5,8 : 1 |
+| Zeichen im Glas (Mikrofon), verlangt sind 3 : 1 | 4,3 : 1 | 8,1 : 1 |
 
-Dafür sorgen drei Dinge: der weiche Rand oben und unten ist neben den Kapseln voll
-(`Kante` in `GlasEbene.swift`), unter der Schrift liegt ein Hauch Schwarz oder Weiß
-(`AppleFarben.schleier`), und der Widerschein eines Fotos wird nur bis zu einer Grenze
-hell oder dunkel.
+Dafür sorgen drei Dinge: unter den Kapseln ist der Inhalt gedämpft (`unterGlas` in
+`glas_rand.dart`), unter der Schrift liegt ein Hauch Schwarz oder Weiß
+(`AppleFarben.schleier`), und der Widerschein eines Fotos in der Seitenleiste wird nur bis
+zu einer Grenze hell oder dunkel. Was das Glas selbst aus einem Grau macht, ist gemessen
+und steht im Test „KONTRAST AUF GLAS“.
+
+**Und es bricht sichtbar.** Farbigkeit in der Namenskapsel vor einem bunten Foto (Abstand
+zwischen größtem und kleinstem Farbkanal, Mitte): hell 50, dunkel 43. Mit einem deckenden
+Band darunter waren es 4 und 3.
 
 **Flüssig, gemessen** in der Release-Fassung auf einem M2 Pro mit 120 Hz: beim Rollen
-durch den Verlauf 730 Bilder in sechs Sekunden (720 zeigt der Schirm), Bauen im Schnitt
-0,1 ms, 99 von 100 Bildern unter 1,3 ms, Zeichnen unter 1,9 ms. In Ruhe kein einziges
-Bild und 0 % Rechenzeit.
+durch den Verlauf 119 Bilder in der Sekunde (120 zeigt der Schirm), Bauen in der Mitte
+0,2 ms, 99 von 100 Bildern unter 1,2 ms, Zeichnen in der Mitte 1,2 ms und unter 3,4 ms.
+Rund die Hälfte davon ist der weiche Rand. In Ruhe kein einziges Bild; steht die
+Schreibmarke im Feld, zwei in der Sekunde, wie in jedem Thema.
 
 **Fallen:**
 
@@ -125,6 +151,13 @@ Bild und 0 % Rechenzeit.
 * Getöntes Glas wird über Weiß heller statt dunkler. Für Kontrast taugt `ton` nicht.
 * Beim Wechsel der Titelleiste hält AppKit den Inhalt gleich groß und nicht das Fenster
   (`GlasKanal.swift` stellt den Rahmen wieder her).
+* **Mischen in der Ebene eines `BackdropFilter`** (`dstIn`, `dstOut`) braucht
+  `setWillChangeHint`. Sonst hebt Flutter die Zeichnung als eigenes Bild auf, sobald sie ein
+  paar Bilder lang gleich bleibt, und sie wirkt nicht mehr. Im Test fällt das nicht auf.
+* **Ein Filter je Seite:** viele schmale Streifen mit wachsender Unschärfe sehen fast gleich
+  aus und kosteten beim Rollen das Dreifache (9,6 statt 3,4 ms).
+* **Im schmalen Fenster ist die Liste der Inhalt** und liegt unter der Glasebene. Eigenes
+  Glas darin (`_glasForm`) läge über den Wörtern.
 * **Glas auf Glas** (Filter, Reiter und „Neu“ auf der Seitenleiste) braucht einen
   zweiten `NSGlassEffectContainerView`. In demselben geht das obere im unteren auf.
 * **Meldungen überholen sich.** Baut sich das Fenster um, wartet Flutter in einer
@@ -141,6 +174,12 @@ Thema (`ChatRepository.ladeEinstellungen`). Den Schalter gibt es nicht mehr.
 
 Bilder und Bildzeiten: `tools/apple_glas.sh`. Rechnen und Schalten prüft
 `test/oberflaeche/glas_test.dart`.
+
+### Menüs
+
+„Einstellungen …“ (Befehl-Komma) und „BitDM-Hilfe“ (Befehl-?) stehen in `MainMenu.xib`
+und fragen über `FensterKanal.zeige` in Dart nach der Seite. Gesperrt, in der Einrichtung
+oder unter einem offenen Blatt geschieht nichts (`_ausDemMenue`).
 
 ### Menüleiste
 
