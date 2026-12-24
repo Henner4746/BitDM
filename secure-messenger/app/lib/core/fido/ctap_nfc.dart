@@ -26,6 +26,8 @@ class CtapNfcTransport implements CtapTransport {
   @override
   String get name => 'NFC';
 
+  static const int _teilGroesse = 250;
+
   /// Mehr sammelt BitDM nicht, dieselbe Grenze wie ueber USB.
   static const int hoechstens = 7609;
 
@@ -49,14 +51,26 @@ class CtapNfcTransport implements CtapTransport {
 
   @override
   Future<Uint8List> sende(Uint8List befehl) async {
-    final apdu = Uint8List.fromList([
+    // DIE LAENGE IST EIN BYTE. Was laenger ist, geht in Teilen hinaus, mit
+    // 0x90 statt 0x80 im ersten Byte fuer "es kommt noch etwas" (ISO 7816-4,
+    // so verlangt es auch CTAP2 fuer NFC). Nicht die lange Kommandoform: die
+    // kann nicht jeder Stick, und manches Telefon uebertraegt sie nicht.
+    var ab = 0;
+    if (befehl.length > 255) {
+      for (; befehl.length - ab > _teilGroesse; ab += _teilGroesse) {
+        _pruefeStatuswort(await uebertrage(Uint8List.fromList([
+          0x90, 0x10, 0x00, 0x00, // NFCCTAP_MSG, nicht das letzte
+          _teilGroesse,
+          ...befehl.sublist(ab, ab + _teilGroesse),
+        ])));
+      }
+    }
+    var antwort = await uebertrage(Uint8List.fromList([
       0x80, 0x10, 0x00, 0x00, // NFCCTAP_MSG
-      befehl.length,
-      ...befehl,
+      befehl.length - ab,
+      ...befehl.sublist(ab),
       0x00,
-    ]);
-
-    var antwort = await uebertrage(apdu);
+    ]));
     final teile = <int>[];
 
     // 0x61xx heisst: es liegt noch mehr bereit. Ohne diese Schleife bekommt
