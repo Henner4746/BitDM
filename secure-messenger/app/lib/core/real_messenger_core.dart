@@ -4123,17 +4123,52 @@ class RealMessengerCore implements MessengerCore {
   /// ankam — fuer [_quittiere]. Nur im Speicher: es zaehlen Sekunden.
   final _ebenGelesen = <String, ({int bis, DateTime am})>{};
 
+  /// Wann eine eigene Nachricht hier zum ersten Mal als zugestellt galt,
+  /// solange das juenger ist als [_tilgenNach] — fuer [_darfTilgen]. Nur im
+  /// Speicher: nach einem Neustart gilt sie als laengst zugestellt.
+  final _ebenZugestellt = <(String, String), DateTime>{};
+
+  /// So lange nach der ersten Zustellung darf eine Quittung noch ums Schwaerzen
+  /// bitten. Hat der Vertraute die Nachricht auf zwei Geraeten, kennt vielleicht
+  /// nur das zweite das Codewort, und seine Quittung kommt etwas spaeter.
+  static const Duration _tilgenNach = Duration(minutes: 10);
+
+  /// Darf diese Quittung [alt] im eigenen Verlauf schwaerzen? Nur einen
+  /// einzelnen Text, und nur bei der Zustellung: das Codewort wird quittiert,
+  /// sobald es ankommt. KEINE FRIST AB DEM ABSENDEN — das Telefon, fuer das
+  /// es gedacht ist, kann tagelang aus sein.
+  bool _darfTilgen(String von, List<String> refs, Message? alt, DateTime jetzt) {
+    if (refs.length != 1 || alt == null || alt.kind != MessageKind.text) {
+      return false;
+    }
+    if (alt.status != MessageStatus.delivered &&
+        alt.status != MessageStatus.read) {
+      return true;
+    }
+    final seit = _ebenZugestellt[(von, alt.id)];
+    return seit != null && jetzt.difference(seit) <= _tilgenNach;
+  }
+
   /// [tilgen]: die Gegenstelle bittet, die quittierte Nachricht im eigenen
   /// Verlauf zu schwaerzen — sie war ihr Fernloesch-Codewort
   /// ([Payload.quittungTilgen]). Nur eigene Nachrichten an genau diese
-  /// Gegenstelle; mehr kann eine Quittung nicht treffen.
+  /// Gegenstelle, und nur in den Grenzen von [_darfTilgen].
   void _quittiere(String von, List<String> refs, MessageStatus status,
       {bool tilgen = false}) {
     final chats = _chats!;
     final jetzt = DateTime.now();
+    _ebenZugestellt
+        .removeWhere((_, seit) => jetzt.difference(seit) > _tilgenNach);
     for (final ref in refs) {
       final seq = chats.seqVon(von, ref, myId);
       if (seq == null) continue;
+      // DER STAND VON VORHER, bevor die Quittung ihn hebt.
+      final alt = chats.nachricht(von, myId, ref);
+      final schwaerzen = tilgen && _darfTilgen(von, refs, alt, jetzt);
+      if (alt?.status != MessageStatus.delivered &&
+          alt?.status != MessageStatus.read) {
+        _ebenZugestellt[(von, ref)] = jetzt;
+      }
       // DIE GENANNTE IMMER, DIE FRUEHEREN NUR, WENN SIE ANKAMEN. Eine
       // Lesebestaetigung bis 2.2.0 nennt allein die neueste und meint "alles
       // bis hierher"; was davon hier noch auf einem Haken steht, hat drueben
@@ -4158,7 +4193,7 @@ class RealMessengerCore implements MessengerCore {
       // ZUGESTELLT: eine geheime Nachricht wird jetzt aus dem eigenen Verlauf
       // geschwaerzt. Vorher nicht — bis zur Quittung braucht der Nachversand
       // den Text (auch der Relay-Nachschub nach einer Funkzustellung).
-      if (tilgen || chats.geheimeNachrichten().contains(ref)) {
+      if (schwaerzen || chats.geheimeNachrichten().contains(ref)) {
         chats.schwaerze(von, myId, ref, _geschwaerzt);
         chats.setzeGeheim(ref, false);
         _verlaufWechsel.add(von);

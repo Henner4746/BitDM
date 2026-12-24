@@ -301,6 +301,84 @@ void main() {
     });
   });
 
+  // ═══════════════════════════════════════════════════ Bitte ums Schwaerzen
+  group('Eine Quittung bittet ums Schwaerzen', () {
+    late Absender a;
+    var q = 700;
+
+    setUp(() async {
+      a = await Absender.neu();
+      kontakt(a);
+    });
+
+    void eigene(String id, MessageStatus status,
+            {MessageKind art = MessageKind.text}) =>
+        kern.ablageFuerTest.speichereEigene(Message(
+            id: id,
+            chatId: a.adresse,
+            senderId: kern.myId,
+            text: 'Text $id',
+            kind: art,
+            isMine: true,
+            timestamp: jetzt().subtract(const Duration(days: 3)),
+            status: status));
+
+    Future<void> quittung(List<String> refs, {bool tilgen = true}) async {
+      final nr = q++;
+      await wirfEin(
+          a,
+          Payload.control(PayloadKind.deliveryReceipt, 'q-$nr', jetzt(),
+              refs: refs, text: tilgen ? Payload.quittungTilgen : ''),
+          q: nr);
+      expect(await warteBis(() => relay.bestaetigt.contains(nr)), isTrue);
+    }
+
+    String text(String id) =>
+        kern.ablageFuerTest.nachricht(a.adresse, kern.myId, id)!.text;
+
+    test('MEHRERE AUF EINMAL: der Verlauf bleibt, wie er ist', () async {
+      for (final id in ['m-1', 'm-2', 'm-3']) {
+        eigene(id, MessageStatus.sent);
+      }
+      await quittung(['m-1', 'm-2', 'm-3']);
+      expect([text('m-1'), text('m-2'), text('m-3')],
+          ['Text m-1', 'Text m-2', 'Text m-3']);
+      expect(
+          kern.ablageFuerTest.nachricht(a.adresse, kern.myId, 'm-1')!.status,
+          MessageStatus.delivered,
+          reason: 'als Quittung zaehlt sie trotzdem');
+    });
+
+    test('LAENGST ZUGESTELLT ODER GELESEN: bleibt', () async {
+      eigene('alt-1', MessageStatus.delivered);
+      eigene('alt-2', MessageStatus.read);
+      await quittung(['alt-1']);
+      await quittung(['alt-2']);
+      expect([text('alt-1'), text('alt-2')], ['Text alt-1', 'Text alt-2']);
+    });
+
+    test('NUR TEXT: der Name eines Anhangs bleibt', () async {
+      eigene('an-1', MessageStatus.sent, art: MessageKind.anhang);
+      await quittung(['an-1']);
+      expect(text('an-1'), 'Text an-1');
+    });
+
+    test('BEI DER ZUSTELLUNG WIRD GESCHWAERZT, auch Tage nach dem Absenden',
+        () async {
+      eigene('neu-1', MessageStatus.sent);
+      await quittung(['neu-1']);
+      expect(text('neu-1'), '••••••');
+    });
+
+    test('EIN ZWEITES GERAET DARF KURZ DANACH NOCH BITTEN', () async {
+      eigene('zwei-1', MessageStatus.sent);
+      await quittung(['zwei-1'], tilgen: false);
+      expect(text('zwei-1'), 'Text zwei-1');
+      await quittung(['zwei-1']);
+      expect(text('zwei-1'), '••••••');
+    });
+  });
+
   // ═══════════════════════════════════════════════════════════════════ M3
   group('M3: Gruppen finden zusammen', () {
     const gid = 'g-BBBBBBBBBBBBBBBBBBBBBB';
