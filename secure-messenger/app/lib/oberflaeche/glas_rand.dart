@@ -73,48 +73,65 @@ class GlasRand extends LeafRenderObjectWidget {
       renderObject.w = this;
 }
 
-/// Auf dem iPhone macht Apple den weichen Rand selbst (ios/Runner/GlasEbene.swift). Hier
-/// bleibt nur, was er nicht tut: DIREKT UNTER DEN KAPSELN ist der Inhalt ein wenig weich,
-/// so viel, dass keine Buchstaben im Glas stehen, und so wenig, dass man ein Foto darin
-/// noch erkennt.
+/// Auf dem iPhone VERWISCHT Apple den Rand selbst (ios/Runner/GlasEbene.swift). Hier bleibt,
+/// was er nicht tut: DIREKT UNTER DEN KAPSELN ist der Inhalt weich, so viel, dass keine
+/// Buchstaben im Glas stehen, und so wenig, dass man ein Foto darin noch erkennt. Und er
+/// blendet zum Grund aus ([GlasSchwund]).
 class GlasWeich extends LeafRenderObjectWidget {
-  const GlasWeich(this.formen, {super.key, this.an = true});
+  const GlasWeich(this.formen,
+      {super.key, required this.grund, required this.dunkel, this.an = true});
+
+  /// Mehr als am Mac: die Schrift ist auf dem iPhone groesser, und ein Buchstabe
+  /// verschwindet erst, wenn er breiter verwischt als seine Striche auseinanderliegen.
+  static const staerke = 6.5;
+
+  /// Wie [GlasRand.unterGlasHell] und seine Nachbarn, nur sanfter: einen Teil nimmt hier
+  /// schon [GlasSchwund].
+  static const wegHell = 0.12, wegDunkel = 0.42, buntHell = 1.45, buntDunkel = 2.0;
 
   final GlasFormen formen;
+  final Color grund;
+  final bool dunkel;
 
   /// Aus, wo iOS das Glas ohnehin deckend macht.
   final bool an;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderWeich(formen, an);
+  RenderObject createRenderObject(BuildContext context) => _RenderWeich(this);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
-      (renderObject as _RenderWeich).an = an;
+      (renderObject as _RenderWeich).w = this;
 }
 
 class _RenderWeich extends RenderBox {
-  _RenderWeich(this.formen, this._an);
+  _RenderWeich(this._w);
 
-  final GlasFormen formen;
+  GlasWeich _w;
   List<RSuperellipse> _da = const [];
 
-  bool _an;
-  set an(bool v) {
-    if (v == _an) return;
-    _an = v;
-    markNeedsPaint();
+  set w(GlasWeich neu) {
+    final alt = _w;
+    _w = neu;
+    if (alt.formen != neu.formen && attached) {
+      alt.formen.bewegt.removeListener(_sieh);
+      neu.formen.bewegt.addListener(_sieh);
+    }
+    if (alt.formen != neu.formen || alt.an != neu.an || alt.grund != neu.grund ||
+        alt.dunkel != neu.dunkel) {
+      markNeedsPaint();
+    }
   }
 
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
-    formen.bewegt.addListener(_sieh);
+    _w.formen.bewegt.addListener(_sieh);
   }
 
   @override
   void detach() {
-    formen.bewegt.removeListener(_sieh);
+    _w.formen.bewegt.removeListener(_sieh);
     super.detach();
   }
 
@@ -124,9 +141,9 @@ class _RenderWeich extends RenderBox {
 
   /// Gezaehlt vom eigenen Rand: faehrt die Seite, bleibt alles, wo es ist.
   List<RSuperellipse> _jetzt() {
-    if (!_an) return const [];
+    if (!_w.an) return const [];
     final hier = -localToGlobal(Offset.zero);
-    return [for (final f in formen.stuecke(hinten: false)) f.shift(hier)];
+    return [for (final f in _w.formen.stuecke(hinten: false)) f.shift(hier)];
   }
 
   @override
@@ -150,18 +167,97 @@ class _RenderWeich extends RenderBox {
       final b = hier.getBounds();
       if (b.isEmpty) continue;
       context.pushClipPath(true, offset, b, hier, (c, o) {
-        c.pushLayer(BackdropFilterLayer(filter: RenderGlasRand._weich(GlasRand.weichUnterGlas)),
-            (_, _) {}, o);
+        c.pushLayer(
+            BackdropFilterLayer(
+                filter: ui.ImageFilter.compose(
+                    outer: ColorFilter.matrix(unterGlas(_w.grund,
+                        dunkel: _w.dunkel,
+                        weg: _w.dunkel ? GlasWeich.wegDunkel : GlasWeich.wegHell,
+                        bunt: _w.dunkel ? GlasWeich.buntDunkel : GlasWeich.buntHell)),
+                    inner: RenderGlasRand._weich(GlasWeich.staerke))),
+            (_, _) {},
+            o);
       });
     }
   }
 }
 
+/// iPhone: DER INHALT GEHT UNTER KOPF UND FUSS ZUM GRUND UEBER. Apples Rand verwischt, was
+/// Flutter zeichnet, nimmt ihm aber kaum etwas: die schwarze Uhr stand auf einem dunklen
+/// Foto, und neben dem kleinen Titel liefen Namen durch.
+///
+/// Im Chat dieselbe Gerade wie am Mac, von 85 Prozent am Rand auf nichts. Auf den anderen
+/// Seiten ([gerollt] gesetzt) steht oben ein Titel OHNE EIGENES GLAS, wie in Apples Apps:
+/// dort bleibt bis unter seine Zeile fast nichts uebrig, und danach geht es schnell. In
+/// Ruhe ist davon nichts zu sehen, sonst laege es auf der grossen Ueberschrift.
+class GlasSchwund extends CustomPainter {
+  GlasSchwund({
+    required this.grund,
+    required this.kopf,
+    required this.fuss,
+    this.tastatur = 0,
+    this.gerollt,
+  }) : super(repaint: gerollt);
+
+  /// So viel deckt er hinter dem kleinen Titel.
+  static const hinterTitel = 0.95;
+
+  final Color grund;
+
+  /// So hoch sind Kopf und Fuss, der Fuss mit der Tastatur.
+  final double kopf, fuss, tastatur;
+  final ValueListenable<double>? gerollt;
+
+  /// Wie stark er bei [y] deckt, gezaehlt vom Rand des Schirms.
+  @visibleForTesting
+  static List<(double, double)> oben(double kopf, {double? gerollt}) {
+    final ende = kopf + (gerollt == null ? GlasRand.auslauf : 16);
+    if (gerollt == null) return [(0, GlasRand.amRand), (ende, 0)];
+    final an = (gerollt / 20).clamp(0.0, 1.0);
+    return [
+      (0, .97 * an),
+      (math.max(0, kopf - 16), hinterTitel * an),
+      (kopf + 2, .42 * an),
+      (ende, 0),
+    ];
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    void band(double rand, double richtung, List<(double, double)> kurve) {
+      final ende = kurve.last.$1;
+      if (ende <= 0 || kurve.every((k) => k.$2 == 0)) return;
+      final flaeche =
+          Rect.fromLTRB(0, math.min(rand, rand + richtung * ende), size.width,
+              math.max(rand, rand + richtung * ende));
+      canvas.drawRect(
+          flaeche,
+          Paint()
+            ..shader = ui.Gradient.linear(
+                Offset(0, rand),
+                Offset(0, rand + richtung * ende),
+                [for (final k in kurve) grund.withValues(alpha: k.$2)],
+                [for (final k in kurve) k.$1 / ende]));
+    }
+
+    band(0, 1, oben(kopf, gerollt: gerollt?.value));
+    final hoch = fuss - tastatur;
+    if (hoch > 0) {
+      band(size.height - tastatur, -1, [(0, GlasRand.amRand), (hoch + GlasRand.auslauf, 0)]);
+    }
+  }
+
+  @override
+  bool shouldRepaint(GlasSchwund alt) =>
+      alt.grund != grund || alt.kopf != kopf || alt.fuss != fuss || alt.tastatur != tastatur ||
+      alt.gerollt != gerollt;
+}
+
 /// Was mit einem Bildpunkt unter einer Kapsel geschieht, als Farbmatrix.
 @visibleForTesting
-List<double> unterGlas(Color grund, {required bool dunkel}) {
-  final weg = dunkel ? GlasRand.unterGlasDunkel : GlasRand.unterGlasHell;
-  final bunt = dunkel ? GlasRand.buntDunkel : GlasRand.buntHell;
+List<double> unterGlas(Color grund, {required bool dunkel, double? weg, double? bunt}) {
+  weg ??= dunkel ? GlasRand.unterGlasDunkel : GlasRand.unterGlasHell;
+  bunt ??= dunkel ? GlasRand.buntDunkel : GlasRand.buntHell;
   const grau = [0.2126, 0.7152, 0.0722];
   final g = [grund.r, grund.g, grund.b];
   return [

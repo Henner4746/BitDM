@@ -58,6 +58,7 @@ extension _AppleHand on _HomeState {
   Widget _handSeite(String id) {
     final f = _apple!;
     final chatDa = id == 'chat', unten = reiter.contains(id);
+    final grund = chatDa || id == 'chats' ? f.grund : f.seitengrund;
     return GlasSeite(
       child: Builder(
         builder: (ctx) => NotificationListener<Notification>(
@@ -74,7 +75,7 @@ extension _AppleHand on _HomeState {
             return false;
           },
           child: ColoredBox(
-            color: chatDa || id == 'chats' ? f.grund : f.seitengrund,
+            color: grund,
             child: CustomMultiChildLayout(
               delegate: _AppleAnordnung(links: 0, hand: true),
               children: [
@@ -85,7 +86,7 @@ extension _AppleHand on _HomeState {
                 ),
                 LayoutId(
                     id: _Platz.rand,
-                    child: LayoutBuilder(builder: (_, c) => _handKanten(c as _Verdeckt, chatDa))),
+                    child: LayoutBuilder(builder: (_, c) => _handKanten(c as _Verdeckt, chatDa, grund))),
                 LayoutId(id: _Platz.glas, child: const GlasEbeneHier()),
                 LayoutId(
                     id: _Platz.kopf,
@@ -103,15 +104,30 @@ extension _AppleHand on _HomeState {
     );
   }
 
-  /// Apples weicher Rand unter Kopf und Fuss. Der untere sitzt bei offener Tastatur auf ihr.
-  Widget _handKanten(_Verdeckt platz, bool chatDa) {
+  /// Apples weicher Rand unter Kopf und Fuss, und darunter unser Anteil ([GlasSchwund],
+  /// [GlasWeich]). Der untere sitzt bei offener Tastatur auf ihr.
+  Widget _handKanten(_Verdeckt platz, bool chatDa, Color grund) {
     final tastatur = chatDa ? _handTastatur : 0.0;
+    final durchsicht = !_apple!.stand.ohneTransparenz;
     return IgnorePointer(
       child: Stack(children: [
+        if (durchsicht)
+          Positioned.fill(
+            child: Builder(
+              builder: (ctx) => CustomPaint(
+                painter: GlasSchwund(
+                    grund: grund,
+                    kopf: platz.kopf,
+                    fuss: platz.fuss,
+                    tastatur: tastatur,
+                    gerollt: chatDa ? null : GlasSeite.gerollt(ctx)),
+              ),
+            ),
+          ),
         Positioned.fill(
           child: Builder(
-              builder: (ctx) =>
-                  GlasWeich(GlasSeite.von(ctx)!, an: !_apple!.stand.ohneTransparenz)),
+              builder: (ctx) => GlasWeich(GlasSeite.von(ctx)!,
+                  grund: grund, dunkel: _apple!.dunkel, an: durchsicht)),
         ),
         Positioned(
             top: 0, left: 0, right: 0, height: platz.kopf + 12,
@@ -174,8 +190,9 @@ extension _AppleHand on _HomeState {
         child: SizedBox(
           height: _appleKnopf,
           child: Stack(children: [
-            // DER KLEINE TITEL AUF EIGENEM GLAS, wie der Name im Chat: ohne liefen die Zeilen
-            // mitten durch ihn hindurch, der weiche Rand ist auf seiner Hoehe noch schwach.
+            // DER KLEINE TITEL STEHT OHNE GLAS, wie in Apples Apps: eine Kapsel laege als
+            // Deckel auf den Namen der Liste. Lesbar macht ihn der Rand dahinter
+            // ([GlasSchwund]).
             Positioned.fill(
               left: 52,
               right: 52,
@@ -186,31 +203,17 @@ extension _AppleHand on _HomeState {
                       ? const SizedBox.shrink()
                       : ExcludeSemantics(
                           child: Center(
-                            child: GlasForm(
-                              formen: _glas,
-                              schleier: f.schleier,
-                              blende: !Bewegung.aus(ctx),
-                              child: SizedBox(
-                                height: 38,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                                  child: Center(
-                                    widthFactor: 1,
-                                    child: _Einblenden(
-                                      child: MediaQuery.withClampedTextScaling(
-                                        maxScaleFactor: 1.35,
-                                        child: Text(titel,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: systemschrift(17,
-                                                genau: true,
-                                                gewicht: FontWeight.w600,
-                                                farbe: f.glasText,
-                                                hoehe: 1.2)),
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                            child: _Einblenden(
+                              child: MediaQuery.withClampedTextScaling(
+                                maxScaleFactor: 1.35,
+                                child: Text(titel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: systemschrift(17,
+                                        genau: true,
+                                        gewicht: FontWeight.w600,
+                                        farbe: f.text,
+                                        hoehe: 1.2)),
                               ),
                             ),
                           ),

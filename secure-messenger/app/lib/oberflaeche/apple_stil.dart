@@ -91,21 +91,20 @@ class AppleFarben {
     // (docs/APPLE.md).
     glasText = dunkel ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
     glasText2 = glasText.withValues(
-        alpha: hoch ? 0.92 : stand.deckend ? 0.66 : dunkel ? 0.8 : 0.7);
+        alpha: hoch ? 0.92 : stand.deckend ? 0.66 : dunkel ? mass(0.8, 0.88) : 0.7);
     // IN DER SEITENLEISTE laeuft hoechstens ein weicher Widerschein vorbei
     // ([AppleSpiegel]): dort darf Gedaempftes gedaempft aussehen, und ein Platzhalter nicht
     // wie etwas Getipptes.
     seiteText2 = glasText.withValues(alpha: hoch ? 0.92 : dunkel ? 0.7 : 0.66);
     platzhalter = glasText.withValues(alpha: hoch ? 0.88 : dunkel ? 0.68 : 0.62);
     //
-    // AUF DEM IPHONE DUNKLER: dort liegt der Inhalt ungedaempft unter dem Glas (am Mac
-    // nimmt ihm glas_rand.dart vorher Helligkeit), und vor einem weissen Foto hatte weisse
-    // Schrift sonst nur 2,0 : 1.
+    // AUF DEM IPHONE DUNKLER: vor einem weissen Foto hatte weisse Schrift sonst zu wenig.
+    // Den groesseren Teil nimmt dem Foto vorher glas_rand.dart.
     final ohneSchleier = stand.deckend || stand.ohneTransparenz;
     schleier = ohneSchleier
         ? const Color(0x00000000)
         : (dunkel ? const Color(0xFF000000) : const Color(0xFFFFFFFF))
-            .withValues(alpha: dunkel ? mass(0.22, 0.36) : 0.1);
+            .withValues(alpha: dunkel ? mass(0.22, 0.26) : 0.1);
     // "Hoher Kontrast" in BitDM selbst: Schrift und Linien, das Glas bleibt.
     trenner = hoch ? glasText.withValues(alpha: 0.5) : f('trenner');
     akzent = f('akzent');
