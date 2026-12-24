@@ -3591,7 +3591,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     walletFehler = null;
     notifyListeners();
     try {
-      final s = await w.aktualisiere(schnell: schnell);
+      final s = await w.aktualisiere(schnell: schnell, gilt: () => identical(w, wallet));
       // Inzwischen gesperrt, geloescht oder ein anderer Server.
       if (!identical(w, wallet)) return;
       walletStand = s;
