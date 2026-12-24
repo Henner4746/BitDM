@@ -515,7 +515,7 @@ void main() {
       expect((await kern.getGruppen()).single.aktiv, isFalse);
     });
 
-    test('(b) DER NACHFOLGER WIRD ANGENOMMEN, BEVOR DER AUSTRITT DA IST',
+    test('(b) DER STAND DES NACHFOLGERS WARTET AUF DEN AUSTRITT DES ADMINS',
         () async {
       final admin = await Absender.neu();
       final nachfolger = await Absender.neu();
@@ -525,25 +525,70 @@ void main() {
           name: 'G',
           admin: admin.adresse,
           mitglieder: [admin.adresse, nachfolger.adresse, kern.myId]));
-      // Ein fremdes Mitglied, das NICHT Nachfolger ist, darf das nicht.
-      await standVon(
-          nachfolger,
-          Gruppe(
-              id: gid,
-              name: 'G',
-              admin: nachfolger.adresse,
-              mitglieder: [nachfolger.adresse, kern.myId],
-              version: 2),
-          q: 50);
+      // Bis zum 25.12.2026 galt er sofort. Ob der Admin gegangen ist, sagt
+      // aber nur der Admin selbst.
+      final uebernahme = Gruppe(
+          id: gid,
+          name: 'G',
+          admin: nachfolger.adresse,
+          mitglieder: [nachfolger.adresse, kern.myId],
+          version: 2);
+      await standVon(nachfolger, uebernahme, q: 50);
       expect(await warteBis(() => relay.bestaetigt.contains(50)), isTrue);
-      final g = (await kern.getGruppen()).single;
-      expect(g.admin, nachfolger.adresse,
-          reason: 'die erste Aenderung des neuen Admins ging verloren');
-      expect(g.version, 2);
+      var g = (await kern.getGruppen()).single;
+      expect(g.admin, admin.adresse);
+      expect(g.version, 1);
+      expect(g.mitglieder, [admin.adresse, nachfolger.adresse, kern.myId]);
+
+      // Seine naechste Aenderung ueberholt den Austritt auch noch.
+      await standVon(
+          nachfolger, uebernahme.copyWith(name: 'Neu', version: 3), q: 70);
+      expect(await warteBis(() => relay.bestaetigt.contains(70)), isTrue);
+      expect((await kern.getGruppen()).single.name, 'G');
+
+      await wirfEin(admin, Payload.gruppenAustritt('aus-b', gid, jetzt()),
+          q: 71);
+      expect(await warteBis(() => relay.bestaetigt.contains(71)), isTrue);
+      g = (await kern.getGruppen()).single;
+      expect(g.admin, nachfolger.adresse);
+      expect(g.version, 3,
+          reason: 'die ersten Aenderungen des neuen Admins gingen verloren');
+      expect(g.name, 'Neu');
       expect(g.mitglieder, [nachfolger.adresse, kern.myId]);
     });
 
-    test('(b) aber nur, wenn er GENAU den alten Admin herausnimmt', () async {
+    test('(b) OHNE AUSTRITT SCHREIBT DER ADMIN WEITER, UND SEINE STAENDE GELTEN',
+        () async {
+      final admin = await Absender.neu();
+      final nachfolger = await Absender.neu();
+      final g = Gruppe(
+          id: gid,
+          name: 'G',
+          admin: admin.adresse,
+          mitglieder: [admin.adresse, nachfolger.adresse, kern.myId]);
+      kern.ablageFuerTest.speichereGruppe(g);
+      await standVon(
+          nachfolger,
+          g.copyWith(
+              admin: nachfolger.adresse,
+              mitglieder: [nachfolger.adresse, kern.myId],
+              version: 2),
+          q: 72);
+      expect(await warteBis(() => relay.bestaetigt.contains(72)), isTrue);
+
+      final da = kern.incomingMessages.first;
+      await wirfEin(admin,
+          Payload.inGruppe(gid, Payload.text('noch-1', 'Ich bin noch da', jetzt())));
+      expect((await da.timeout(const Duration(seconds: 5))).text,
+          'Ich bin noch da');
+      await standVon(admin, g.copyWith(name: 'Umbenannt', version: 2), q: 73);
+      expect(await warteBis(() => relay.bestaetigt.contains(73)), isTrue);
+      final jetztG = (await kern.getGruppen()).single;
+      expect(jetztG.admin, admin.adresse);
+      expect(jetztG.name, 'Umbenannt');
+    });
+
+    test('(b) auch nicht, wenn er dabei noch jemanden aufnimmt', () async {
       final admin = await Absender.neu();
       final nachfolger = await Absender.neu();
       final dritter = await Absender.neu();

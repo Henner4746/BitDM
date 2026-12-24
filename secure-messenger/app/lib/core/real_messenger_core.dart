@@ -3811,31 +3811,22 @@ class RealMessengerCore implements MessengerCore {
           stand.aufgenommenIn(myId) > alt.version;
       if (alt.verlassen && !wiederAufgenommen) return;
 
-      // VOM ADMIN, DEN ICH KENNE — ODER VON SEINEM NACHFOLGER, wenn ich den
-      // Austritt des alten Admins noch nicht gesehen habe. Austritt und neuer
-      // Stand kommen von zwei Absendern und damit in beliebiger Reihenfolge;
-      // bisher verwarf ein Mitglied, das den Stand zuerst bekam, genau die
-      // erste Aenderung des neuen Admins.
-      //
-      // ENG GEFASST: nur der Nachfolger, der sich aus MEINER Liste ergibt
-      // (Gruppe.nachfolger, auf allen Geraeten derselbe), und nur ein Stand,
-      // der GENAU den alten Admin herausnimmt und sonst an der Liste nichts
-      // aendert — also genau das, was der Austritt selbst hier bewirkt haette.
-      // Weitere Aenderungen folgen in der naechsten Fassung und gehen dann
-      // den gewoehnlichen Weg. Was bleibt: dieser eine Nachfolger koennte
-      // einen Austritt behaupten, den es nicht gab. Er ist ohnehin der, der
-      // beim echten Austritt Admin wird.
-      final vomAdmin = alt.admin == von;
-      final ohneAlten = [...alt.mitglieder]..remove(alt.admin);
-      final vomNachfolger = !vomAdmin &&
-          von == Gruppe.nachfolger(alt.mitglieder, alt.admin) &&
-          stand.mitglieder.length == ohneAlten.length &&
-          Iterable<int>.generate(ohneAlten.length)
-              .every((i) => stand.mitglieder[i] == ohneAlten[i]);
-      if (!vomAdmin && !vomNachfolger) return;
+      // NUR VOM ADMIN, DEN ICH KENNE. Austritt des alten Admins und erster
+      // Stand seines Nachfolgers kommen aber von zwei Absendern und damit in
+      // beliebiger Reihenfolge. Kommt der Stand zuerst, wartet er hier, bis
+      // der Austritt vom Admin selbst da ist ([_nimmAustritt]) — ohne ihn
+      // aendert er nichts.
+      if (alt.admin != von) {
+        if (von == Gruppe.nachfolger(alt.mitglieder, alt.admin) &&
+            stand.version > alt.version &&
+            stand.version - alt.version <= _groessterSprung) {
+          chats.legeStandZurueck(stand, p);
+        }
+        return;
+      }
       // EINE WIEDERHOLUNG VOM VERWALTER: ihm fehlt meine Bestaetigung
       // ([_schickeGruppenAn], [_erinnereWartende]).
-      if (vomAdmin && alt.aktiv && stand.version == alt.version) {
+      if (alt.aktiv && stand.version == alt.version) {
         _bestaetigeStand(von, stand.id, p.messageId);
       }
       if (stand.version <= alt.version) return;
@@ -3851,18 +3842,14 @@ class RealMessengerCore implements MessengerCore {
       );
       chats.speichereGruppe(neu, store: store);
       if (neu.aktiv && !alt.aktiv) _bestaetigeStand(von, neu.id, p.messageId);
-      // WER FEHLT, IST ENTFERNT WORDEN — mit zwei Ausnahmen. Der Nachfolger
-      // nimmt nur den alten Admin heraus (siehe oben), und das nur, weil der
-      // gegangen ist; entfernen kann den Admin keiner. Und nach einem
+      // WER FEHLT, IST ENTFERNT WORDEN — mit einer Ausnahme: nach einem
       // Wiederaufnehmen ist offen, was waehrend meiner Abwesenheit geschah —
       // dort stuende "entfernt" geraten. Einen Austritt, der hinterher
       // eintrifft, stellt [_nimmAustritt] richtig.
       _merkeAenderung(alt, neu,
-          fehlt: vomNachfolger
-              ? GruppenHinweisArt.verlassen
-              : wiederAufgenommen
-                  ? GruppenHinweisArt.nichtMehrDabei
-                  : GruppenHinweisArt.entfernt);
+          fehlt: wiederAufgenommen
+              ? GruppenHinweisArt.nichtMehrDabei
+              : GruppenHinweisArt.entfernt);
     }
     // Wen der Admin wieder aufgenommen hat, der ist nicht mehr "ausgetreten"
     // — wichtig fuer den Fall, dass dieses Geraet spaeter selbst Admin wird.
@@ -3907,7 +3894,7 @@ class RealMessengerCore implements MessengerCore {
     // jemand gegangen ist, ebenso wie als Nachfolger. Sonst haengt jedes
     // Mitglied, das den Austritt (noch) nicht bekommen hat, an einer Liste,
     // die es nicht mehr gibt; und der erste eigene Stand des Nachfolgers
-    // wuerde bei denen verworfen, die ihn noch nicht als Admin kennen (siehe
+    // wuerde bei denen warten, die ihn noch nicht als Admin kennen (siehe
     // _nimmGruppenStand). Eine Fassung hoeher, damit er ueberall greift.
     if (von != myId && neu.aktiv && neu.admin == myId) {
       final verkuendet = neu.copyWith(version: neu.version + 1);
@@ -3915,6 +3902,15 @@ class RealMessengerCore implements MessengerCore {
       _verkuendeStand(verkuendet);
     }
     _gruppenWechsel.add(g.id);
+
+    // DER STAND DES NACHFOLGERS WAR SCHNELLER: jetzt ist er Admin, und sein
+    // Stand geht den gewoehnlichen Weg.
+    if (von == g.admin) {
+      final wartend = chats.nimmZurueckgelegten(g.id);
+      if (wartend != null && wartend.von == neu.admin) {
+        _nimmGruppenStand(wartend.von, wartend.stand, store);
+      }
+    }
   }
 
   /// Eine Reaktion von [von] in der Unterhaltung [chat].

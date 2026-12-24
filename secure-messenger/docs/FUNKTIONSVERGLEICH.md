@@ -114,7 +114,9 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
 
 - **Gruppen:** Der Admin ändert die Mitglieder; tritt er aus, rückt das
   nächste Mitglied nach (`Gruppe.nachfolger`, Test „GEHT DER ADMIN, RUECKT DER
-  NAECHSTE NACH“). Neue Mitglieder sehen den Verlauf vor ihrem Beitritt nicht
+  NAECHSTE NACH“). Der Wechsel gilt erst mit dem Austritt des Admins selbst;
+  kommt der Stand des Nachfolgers früher an, wartet er so lange
+  (`legeStandZurueck`). Neue Mitglieder sehen den Verlauf vor ihrem Beitritt nicht
   (wie bei Signal). Zustellhaken je Mitglied seit 25.09.2026, Lesehaken in
   Gruppen bewusst nicht. Noch keine Sender Keys: jede Nachricht geht einzeln
   über die Zweiersitzung an jedes Mitglied.
