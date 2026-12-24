@@ -136,9 +136,9 @@ zwischen größtem und kleinstem Farbkanal, Mitte): hell 50, dunkel 43. Mit eine
 Band darunter waren es 4 und 3.
 
 **Flüssig, gemessen** in der Release-Fassung auf einem M2 Pro mit 120 Hz: beim Rollen
-durch den Verlauf 119 Bilder in der Sekunde (120 zeigt der Schirm), Bauen in der Mitte
-0,2 ms, 99 von 100 Bildern unter 1,2 ms, Zeichnen in der Mitte 1,2 ms und unter 3,4 ms.
-Rund die Hälfte davon ist der weiche Rand. In Ruhe kein einziges Bild; steht die
+durch den Verlauf 725 Bilder in sechs Sekunden, keins ausgelassen. Bauen in der Mitte
+0,2 ms, 99 von 100 Bildern unter 1,2 ms; Zeichnen in der Mitte 1,4 ms und unter 3,6 ms,
+rund die Hälfte davon ist der weiche Rand. In Ruhe kein einziges Bild; steht die
 Schreibmarke im Feld, zwei in der Sekunde, wie in jedem Thema.
 
 **Fallen:**
@@ -155,7 +155,7 @@ Schreibmarke im Feld, zwei in der Sekunde, wie in jedem Thema.
   `setWillChangeHint`. Sonst hebt Flutter die Zeichnung als eigenes Bild auf, sobald sie ein
   paar Bilder lang gleich bleibt, und sie wirkt nicht mehr. Im Test fällt das nicht auf.
 * **Ein Filter je Seite:** viele schmale Streifen mit wachsender Unschärfe sehen fast gleich
-  aus und kosteten beim Rollen das Dreifache (9,6 statt 3,4 ms).
+  aus und kosteten beim Rollen fast das Dreifache (9,6 statt 3,6 ms).
 * **Im schmalen Fenster ist die Liste der Inhalt** und liegt unter der Glasebene. Eigenes
   Glas darin (`_glasForm`) läge über den Wörtern.
 * **Glas auf Glas** (Filter, Reiter und „Neu“ auf der Seitenleiste) braucht einen
