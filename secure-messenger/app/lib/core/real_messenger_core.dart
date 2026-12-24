@@ -1160,7 +1160,9 @@ class RealMessengerCore implements MessengerCore {
     // Und was "Rueckgaengig" beim letzten Mal noch aufhielt, als die App zuging.
     unawaited(_loescheVorgemerkte([...abgelaufen, ..._chats!.nochZuLoeschen()]));
 
-    await _fuelleVorratAuf();
+    // OHNE DIE SPERRE: den Speicher gibt es erst seit eben, und noch benutzt
+    // ihn niemand sonst. Das Oeffnen wartet so auf keinen alten Vorgang.
+    await _fuelleVorratAufOhneRiegel(frisch: false);
 
     // ALTE KLARTEXTANHAENGE VERSCHLUESSELN (Installationen von vor dem
     // 25.09.2026). Im Hintergrund: bei Gigabytes an Anhaengen dauert das, und
@@ -1185,8 +1187,17 @@ class RealMessengerCore implements MessengerCore {
   /// lokal liegen — so auf `prekeys_low`. Der lokale Bestand sagt nichts
   /// darueber, wie viele der Relay noch hat: er zaehlt auch die, die der Relay
   /// schon ausgegeben hat und deren Erstnachricht noch nicht kam.
-  Future<bool> _fuelleVorratAuf({bool frisch = false}) async {
-    final store = _store!;
+  ///
+  /// IN DER SPERRE ([_signalExklusiv]): ein Schnappschuss, der daneben
+  /// zurueckgesetzt wird, naehme die neuen Schluessel wieder aus dem
+  /// Arbeitsspeicher. Deshalb NIE aus einem gesperrten Abschnitt rufen.
+  Future<bool> _fuelleVorratAuf({bool frisch = false}) =>
+      _signalExklusiv(() => _fuelleVorratAufOhneRiegel(frisch: frisch));
+
+  Future<bool> _fuelleVorratAufOhneRiegel({required bool frisch}) async {
+    // Waehrend des Wartens gesperrt oder geschlossen: nichts mehr zu fuellen.
+    final store = _store;
+    if (store == null) return false;
     final jetzt = DateTime.now().toUtc();
     final jetztMs = BigInt.from(jetzt.millisecondsSinceEpoch);
     final paar = store.identity.keyPair;
@@ -6695,6 +6706,9 @@ class RealMessengerCore implements MessengerCore {
   /// drehte ein gescheiterter Sitzungsaufbau dessen Ratchet zurueck, und die
   /// naechste Nachricht benutzte denselben Nachrichtenschluessel noch einmal.
   ///
+  /// AUCH DAS NACHFUELLEN der Prekeys ([_fuelleVorratAuf]) und das Loeschen
+  /// von Sitzungen nach einer neuen Geraeteliste laufen hier.
+  ///
   /// Die Abschnitte enthalten keine Netzwege, nur Speicher und Rust: die
   /// Sperre haelt Millisekunden. Kein Abschnitt ruft einen anderen auf.
   Future<T> _signalExklusiv<T>(Future<T> Function() vorgang) {
@@ -6702,6 +6716,11 @@ class RealMessengerCore implements MessengerCore {
     _signalLauf = ergebnis.then<void>((_) {}, onError: (Object _) {});
     return ergebnis;
   }
+
+  /// Belegt die Sperre von aussen, damit ein Test die Reihenfolge bestimmt.
+  @visibleForTesting
+  Future<T> signalExklusivFuerTest<T>(Future<T> Function() vorgang) =>
+      _signalExklusiv(vorgang);
 
   /// EIN SENDEVERSUCH JE NACHRICHT ZUR ZEIT.
   ///
@@ -7471,9 +7490,13 @@ class RealMessengerCore implements MessengerCore {
     final kannte = store.geraeteVon(an);
     try {
       ziele = await _signalExklusiv(() async {
+        // Die Geraeteliste, die der Relay mitschickt — geprueft und gemerkt
+        // (geraeteverwaltung.dart). VOR DEM SCHNAPPSCHUSS: was sie loescht,
+        // bleibt auch dann geloescht, wenn der Aufbau scheitert.
+        final liste = _nimmListe(an, antwort.geraeteliste, inDerSperre: true);
         final vorher = store.schnappschuss();
         try {
-          return await _bauSitzungenOhneRiegel(store, an, antwort,
+          return await _bauSitzungenOhneRiegel(store, an, antwort, liste,
               erneuern: erneuern);
         } catch (_) {
           store.stelleWiederHer(vorher);
@@ -7518,14 +7541,13 @@ class RealMessengerCore implements MessengerCore {
   Future<List<int>> _bauSitzungenOhneRiegel(
     BitdmSignalStore store,
     String an,
-    RelayBundleResponse antwort, {
+    RelayBundleResponse antwort,
+    // Gibt es eine, zaehlen nur Geraete darin.
+    Geraeteliste? liste, {
     bool erneuern = false,
   }) async {
     final ziele = <int>[];
     GegenstelleOhneKyberException? veraltet;
-    // Die Geraeteliste, die der Relay mitschickt — geprueft und gemerkt
-    // (geraeteverwaltung.dart). Gibt es eine, zaehlen nur Geraete darin.
-    final liste = _nimmListe(an, antwort.geraeteliste);
     // GEDECKELT, siehe [geraeteMax]. `alleGeraete` kommt vom Relay und ist
     // damit fremde Eingabe wie jede andere.
     final alle = antwort.alleGeraete;

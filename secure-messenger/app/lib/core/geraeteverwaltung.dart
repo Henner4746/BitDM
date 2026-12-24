@@ -625,7 +625,10 @@ extension Geraeteverwaltung on RealMessengerCore {
   ///
   /// Bei einer neueren Fassung gehen die Sitzungen zu Geraeten, die fehlen
   /// oder einen anderen Schluessel haben (dieselbe Kennung, anderes Geraet).
-  Geraeteliste? _nimmListe(String adresse, Map<String, Object?>? roh) {
+  ///
+  /// [inDerSperre]: der Aufrufer haelt die Sperre von `_signalExklusiv` schon.
+  Geraeteliste? _nimmListe(String adresse, Map<String, Object?>? roh,
+      {bool inDerSperre = false}) {
     final vorige = _listeVon(adresse);
     if (roh == null) return vorige;
     final Geraeteliste neu;
@@ -677,15 +680,36 @@ extension Geraeteverwaltung on RealMessengerCore {
       }
     }
     if (store != null && vorige != null) {
-      var weg = false;
-      for (final e in vorige.geraete) {
-        if (adresse == myId && e.id == geraetId) continue;
-        if (!neu.enthaelt(e.id, e.schluessel)) {
-          unawaited(store.deleteSession(ProtocolAddress(name: adresse, deviceId: e.id)));
-          weg = true;
+      final weg = [
+        for (final e in vorige.geraete)
+          if (!(adresse == myId && e.id == geraetId) &&
+              !neu.enthaelt(e.id, e.schluessel))
+            e.id,
+      ];
+      void loesche() {
+        for (final id in weg) {
+          unawaited(store.deleteSession(ProtocolAddress(name: adresse, deviceId: id)));
         }
       }
-      if (weg) _signalRepo?.commit(store);
+
+      if (weg.isNotEmpty) {
+        // SOFORT, damit der Aufrufer sie nicht mehr sieht und gleich eine neue
+        // Sitzung bauen kann.
+        loesche();
+        if (inDerSperre) {
+          _signalRepo?.commit(store);
+        } else {
+          // UND NOCH EINMAL, WENN DER LAUFENDE VORGANG FERTIG IST: er kann die
+          // Sitzung zurueckschreiben oder einen Schnappschuss von vorher
+          // zuruecksetzen. Nur eingereiht, nicht abgewartet. Festgeschrieben
+          // wird erst dort, nie mitten in einem fremden Vorgang.
+          unawaited(_signalExklusiv(() async {
+            if (!identical(_store, store)) return;
+            loesche();
+            _signalRepo?.commit(store);
+          }));
+        }
+      }
     }
     if (adresse == myId) _meldeGeraete();
     return neu;

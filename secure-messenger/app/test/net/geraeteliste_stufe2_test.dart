@@ -11,6 +11,7 @@
 // GEGEN DIE ATTRAPPE, weil genau das gebraucht wird: ein Relay, der etwas
 // anderes ausliefert, als er sollte. Der echte relay_server.py tut das nicht.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -249,6 +250,35 @@ void main() {
     await kern.disconnect();
     await kern.connect();
   }
+
+  test('EINE NEUE LISTE LOESCHT DIE SITZUNG AUCH, WENN GERADE EIN ANDERER '
+      'VORGANG DEN SPEICHER HAELT', () async {
+    await bieteGeraet5An();
+    final eins = eigeneListe();
+    final gs5 = PrivateKey.generate();
+    await nimmFassung(await eigeneFassung(
+        2, [...eins.geraete, GeraeteEintrag(5, rohOeffentlich(gs5), '')]));
+    final store = kern.signalStoreFuerTest;
+    bool steht() => store.state.sessions.keys.any((s) => s.endsWith(':5'));
+    expect(await warteBis(steht), isTrue, reason: 'GEGENPROBE');
+
+    // Ein Vorgang, der seinen Schnappschuss zuruecksetzt, waehrend die Liste
+    // ohne Geraet 5 eintrifft.
+    final tor = Completer<void>();
+    final lauf = kern.signalExklusivFuerTest(() async {
+      final vorher = store.schnappschuss();
+      await tor.future;
+      store.stelleWiederHer(vorher);
+    });
+    await nimmFassung(await eigeneFassung(3, eins.geraete));
+    tor.complete();
+    await lauf;
+
+    expect(await warteBis(() => !steht(), frist: const Duration(seconds: 2)),
+        isTrue,
+        reason: 'im Arbeitsspeicher stand die Sitzung danach wieder');
+    expect(sitzungen().where((s) => s.endsWith(':5')), isEmpty);
+  });
 
   group('Der Relay kennt die eigene Liste ploetzlich nicht mehr', () {
     test('DIE GEMERKTE FASSUNG GILT WEITER — auch gegen eine aeltere danach',

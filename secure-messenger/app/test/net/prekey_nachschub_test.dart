@@ -12,6 +12,7 @@
 //    zweites Mal aus, und die Erstnachricht des Zweiten scheiterte. Jetzt geht
 //    nur hin, was der Relay noch nie hatte.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bitdm/core/net/relay_client.dart';
@@ -95,6 +96,37 @@ void main() {
     expect(lage.anmeldungen, hasLength(1),
         reason: 'ohne neue Schluessel und ohne Erneuerung gibt es nichts, '
             'was eine Anmeldung richten koennte');
+  });
+
+  test('NACHFUELLEN WARTET AUF DEN LAUFENDEN VORGANG: was in der Datei steht, '
+      'kennt auch der Arbeitsspeicher', () async {
+    final store = kern.signalStoreFuerTest;
+    Set<int> inDerDatei() => kern.datenbankFuerTest.raw
+        .select('SELECT id FROM pre_keys')
+        .map((r) => r['id']! as int)
+        .toSet();
+    final anfangs = inDerDatei();
+
+    // Ein Vorgang, der am Ende seinen Schnappschuss zuruecksetzt, wie nach
+    // einer verworfenen Erstnachricht.
+    final tor = Completer<void>();
+    final lauf = kern.signalExklusivFuerTest(() async {
+      final vorher = store.schnappschuss();
+      await tor.future;
+      store.stelleWiederHer(vorher);
+    });
+    relay.herein(const RelayPreKeysLow(3));
+    await warteBis(() => lage.anmeldungen.length >= 2,
+        frist: const Duration(seconds: 2));
+    tor.complete();
+    await lauf;
+
+    expect(await warteBis(() => lage.anmeldungen.length >= 2), isTrue);
+    expect(inDerDatei().difference(anfangs),
+        hasLength(RealMessengerCore.preKeyVorrat));
+    for (final id in {...inDerDatei(), ...ec(1)}) {
+      expect(await store.loadPreKey(id), isNotNull, reason: 'Schluessel $id');
+    }
   });
 
   test('der lokale Bestand waechst nicht ohne Grenze', () async {
