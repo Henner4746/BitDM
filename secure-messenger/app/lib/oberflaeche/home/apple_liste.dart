@@ -5,24 +5,25 @@
 part of '../home.dart';
 
 extension _AppleListe on _HomeState {
-  Widget _appleListe() {
+  Widget _appleListe() =>
+      _appleMitSeite ? _mitPalette(_apple!.palInLeiste, _appleListenSpalte) : _appleListenSpalte();
+
+  Widget _appleListenSpalte() {
+    final mitSeite = _appleMitSeite;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      // Die Titelzone: links die drei Knoepfe des Fensters, rechts "Neu".
+      // Die Titelzone. In der Leiste links die drei Knoepfe des Fensters, rechts "Neu";
+      // im schmalen Fenster steht beides im Kopf darueber.
       SizedBox(
-        // In der Leiste auf einer Hoehe mit der Ampel.
-        height: _appleMitSeite ? _appleKnopf : _appleOben,
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsets.only(right: 9),
-            child: _imTitel(_appleZeichenKnopf(
-                'square.and.pencil', t('addContact'), _zumHinzufuegen,
-                key: const ValueKey('neu'), flaeche: 34, groesse: 15)),
-          ),
-        ),
+        height: mitSeite ? _appleKnopf : _appleKopfHoehe,
+        child: mitSeite
+            ? Align(
+                alignment: Alignment.centerRight,
+                child: Padding(padding: const EdgeInsets.only(right: 8), child: _appleNeu()),
+              )
+            : null,
       ),
       Padding(
-        padding: EdgeInsets.fromLTRB(18, _appleMitSeite ? 8 : 0, 12, 0),
+        padding: EdgeInsets.fromLTRB(18, mitSeite ? 8 : 0, 12, 0),
         child: Row(children: [
           h2(t('chats'), size: 22),
           const SizedBox(width: 10),
@@ -63,7 +64,7 @@ extension _AppleListe on _HomeState {
       decoration: ShapeDecoration(color: f.fuellZart, shape: const StadiumBorder()),
       child: Row(children: [
         ExcludeSemantics(
-            child: Zeichen('magnifyingglass', groesse: 12, gewicht: Gewicht.mittel, farbe: f.glasText2)),
+            child: Zeichen('magnifyingglass', groesse: 12, gewicht: Gewicht.mittel, farbe: f.seiteText2)),
         const SizedBox(width: 6),
         Expanded(
           child: Semantics(
@@ -80,18 +81,19 @@ extension _AppleListe on _HomeState {
               decoration: InputDecoration.collapsed(
                   hintText: t('search'),
                   hintMaxLines: 1,
-                  hintStyle: systemschrift(13, farbe: f.glasText2)),
+                  hintStyle: systemschrift(13, farbe: f.platzhalter)),
             ),
           ),
         ),
         if (st.suchText.isNotEmpty)
           _appleZeichenKnopf('xmark.circle.fill', t('n_liste.sucheLeeren'), _sucheLeeren,
-              key: const ValueKey('suche-leeren'), flaeche: 24, groesse: 13, farbe: f.glasText2),
+              key: const ValueKey('suche-leeren'), flaeche: 24, groesse: 13, farbe: f.seiteText2),
       ]),
     );
   }
 
-  /// Alle, Ungelesen, Gruppen und der Stern als Segmente.
+  /// Alle, Ungelesen, Gruppen und der Stern: Segmente aus Glas, jedes so breit wie sein
+  /// Wort.
   Widget _appleFilter() {
     final f = _apple!;
     void waehle(String s) {
@@ -106,6 +108,8 @@ extension _AppleListe on _HomeState {
         [t('filterAll'), t('filterUnread'), t('filterGroups'), t('filterStarred')],
         _filter,
         waehle,
+        nachText: true,
+        aufGlas: true,
         schluessel: const [
           ValueKey('filter-alle'), ValueKey('filter-ungelesen'), ValueKey('filter-gruppen'),
           ValueKey('filter-stern'),
@@ -122,8 +126,9 @@ extension _AppleListe on _HomeState {
   }
 
   /// Eine Zeile wie in Nachrichten: Bild, Name halbfett mit der Zeit rechts, darunter
-  /// zwei Zeilen Vorschau. Die gewaehlte traegt die Auswahlfarbe des Systems — grau,
-  /// wenn das Fenster hinten liegt.
+  /// Platz fuer zwei Zeilen Vorschau. DEN PLATZ BEKOMMT JEDE, auch die mit einem Wort:
+  /// sonst waeren sie verschieden hoch. Die gewaehlte traegt die Auswahlfarbe des
+  /// Systems, grau, wenn das Fenster hinten liegt.
   Widget _appleChatZeile({
     required String id,
     required String ansage,
@@ -146,8 +151,9 @@ extension _AppleListe on _HomeState {
     final farbig = da && f.stand.aktiv;
     // AUF DER AUSWAHL IST ALLES WEISS, auch die Vorschau: gedaempft waere sie auf
     // Blau nicht mehr zu lesen.
-    final text = farbig ? Colors.white : blass ? f.glasText2 : f.glasText;
-    final leise = farbig ? Colors.white : f.glasText2;
+    final text = farbig ? Colors.white : blass ? f.seiteText2 : f.glasText;
+    final leise = farbig ? Colors.white : f.seiteText2;
+    final vorschauStil = systemschrift(12, farbe: leise, hoehe: 1.28);
     return Semantics(
       container: true,
       button: true,
@@ -171,9 +177,9 @@ extension _AppleListe on _HomeState {
                         : ueber || fokus
                             ? f.fuellHauch
                             : null,
-                shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(_appleInnen)),
               ),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              child: Row(children: [
                 bild,
                 const SizedBox(width: 10),
                 Expanded(
@@ -193,10 +199,12 @@ extension _AppleListe on _HomeState {
                     const SizedBox(height: 1),
                     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Expanded(
-                        child: Text(vorschau,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: systemschrift(12, farbe: leise, hoehe: 1.28)),
+                        child: Stack(children: [
+                          // Haelt die Hoehe von zwei Zeilen, bei jeder Schriftgroesse.
+                          Text('\n', style: vorschauStil),
+                          Text(vorschau,
+                              maxLines: 2, overflow: TextOverflow.ellipsis, style: vorschauStil),
+                        ]),
                       ),
                       for (final (an, z) in [(angeheftet, 'pin.fill'), (stumm, 'bell.slash.fill')])
                         if (an)
@@ -251,7 +259,7 @@ extension _AppleListe on _HomeState {
             padding: const EdgeInsets.fromLTRB(8, 7, 10, 7),
             decoration: ShapeDecoration(
               color: druck ? f.fuell : ueber || fokus ? f.fuellHauch : null,
-              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(_appleInnen)),
             ),
             child: Row(children: [
               SizedBox(
@@ -290,61 +298,85 @@ extension _AppleListe on _HomeState {
     );
   }
 
-  /// Jemand moechte schreiben: wer, und was man tun kann. Die ganze Adresse steht
-  /// dabei, aus demselben Grund wie in [_Chatliste.pendingCard].
+  /// Jemand moechte schreiben: eine Zeile wie die anderen, mit "Annehmen" und "Ablehnen"
+  /// darunter. Was man seltener braucht, steht hinter den drei Punkten und im Menue der
+  /// rechten Maustaste.
+  ///
+  /// DIE GANZE ADRESSE BLEIBT DABEI, aus demselben Grund wie in
+  /// [_Chatliste.pendingCard]: hier entscheidet sich, wen man annimmt.
   Widget _appleAnfrage(Contact k) {
     final f = _apple!;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      padding: const EdgeInsets.all(12),
-      decoration: ShapeDecoration(
-          color: f.fuellZart,
-          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          _appleBild(k.id, 36),
+    final name = st.spitznameVon(k.id);
+    void menue({Offset? stelle, Offset? unter}) => _zeigeMenue(
+          stelle: stelle ?? unter,
+          breite: 236,
+          (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            KeyedSubtree(
+              key: ValueKey('anfrage-name-${k.id}'),
+              child: _menueZeile(ctx, t(name == null ? 'spitznamen.geben' : 'spitznamen.aendern'),
+                  () => unawaited(_spitznamenDialog(k.id)),
+                  zeichen: 'pencil'),
+            ),
+            KeyedSubtree(
+              key: ValueKey('anfrage-melden-${k.id}'),
+              child: _menueZeile(ctx, t('melden.knopf'), () => meldeBlatt(k.id),
+                  zeichen: 'exclamationmark.bubble'),
+            ),
+            KeyedSubtree(
+              key: ValueKey('anfrage-blockieren-${k.id}'),
+              child: _menueZeile(ctx, t('blockieren.ablehnenUndBlockieren'),
+                  () => _blockiereMitRueckfrage(k.id, anfrage: true),
+                  zeichen: 'hand.raised', warnend: true),
+            ),
+          ]),
+        );
+    return GestureDetector(
+      excludeFromSemantics: true,
+      onSecondaryTapUp: (d) => menue(stelle: d.globalPosition),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 9, 10, 9),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _appleBild(k.id, 40),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(kontaktTitel(k.id),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: _alsKennung(systemschrift(13, gewicht: FontWeight.w600, farbe: f.glasText),
-                      wenn: st.spitznameVon(k.id) == null)),
-              const SizedBox(height: 1),
-              Text(t('wantsChat'), style: systemschrift(11, farbe: f.glasText2, hoehe: 1.3)),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(kontaktTitel(k.id),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _alsKennung(
+                            systemschrift(13, gewicht: FontWeight.w600, farbe: f.glasText, hoehe: 1.25),
+                            wenn: name == null)),
+                    const SizedBox(height: 1),
+                    Text(t('n_apple.willSchreiben'),
+                        style: systemschrift(12, farbe: f.seiteText2, hoehe: 1.28)),
+                  ]),
+                ),
+                Builder(
+                  builder: (ctx) => _appleZeichenKnopf('ellipsis', t('n_apple.mehr'), () {
+                    final knopf = ctx.findRenderObject()! as RenderBox;
+                    menue(unter: knopf.localToGlobal(Offset(0, knopf.size.height + 4)));
+                  }, key: ValueKey('anfrage-mehr-${k.id}'), flaeche: 28, groesse: 13, farbe: f.seiteText2),
+                ),
+              ]),
+              const SizedBox(height: 4),
+              // Ein eigener Halt, sonst ist die ganze Karte ein Textfeld.
+              Semantics(
+                  container: true,
+                  child: markierbar(adresseFormatiert(k.id),
+                      key: ValueKey('anfrage-adresse-${k.id}'),
+                      style: systemschrift(10, farbe: f.seiteText2, hoehe: 1.35, fest: true))),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                _appleKapsel(t('accept'), () => acceptReq(k.id), haupt: true, klein: true),
+                _appleKapsel(t('decline'), () => unawaited(_lehneAb(k.id)), klein: true),
+              ]),
             ]),
           ),
         ]),
-        const SizedBox(height: 8),
-        // Ein eigener Halt, sonst ist die ganze Karte ein Textfeld.
-        Semantics(
-            container: true,
-            child: markierbar(adresseFormatiert(k.id),
-                key: ValueKey('anfrage-adresse-${k.id}'),
-                style: systemschrift(10, farbe: f.glasText2, hoehe: 1.4, fest: true))),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(
-              child: _appleKapsel(t('accept'), () => acceptReq(k.id), haupt: true, klein: true, breit: true)),
-          const SizedBox(width: 8),
-          Expanded(
-              child: _appleKapsel(t('decline'), () => unawaited(_lehneAb(k.id)), klein: true, breit: true)),
-        ]),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          _appleKapsel(t(st.spitznameVon(k.id) == null ? 'spitznamen.geben' : 'spitznamen.aendern'),
-              () => unawaited(_spitznamenDialog(k.id)),
-              key: ValueKey('anfrage-name-${k.id}'), klein: true),
-          _appleKapsel(t('melden.knopf'), () => meldeBlatt(k.id),
-              key: ValueKey('anfrage-melden-${k.id}'), klein: true),
-          KeyedSubtree(
-            key: ValueKey('anfrage-blockieren-${k.id}'),
-            child: _appleKapsel(t('blockieren.ablehnenUndBlockieren'),
-                () => _blockiereMitRueckfrage(k.id, anfrage: true), klein: true, warnend: true),
-          ),
-        ]),
-      ]),
+      ),
     );
   }
 }

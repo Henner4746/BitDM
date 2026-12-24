@@ -32,6 +32,7 @@ import '../../themen.dart';
 import '../app_thema.dart';
 import '../apple_teile.dart';
 import '../lesbar.dart';
+import '../systemschrift.dart';
 
 /// Oeffnet das Blatt. Ohne eigene ID geschieht nichts: dann gibt es nichts,
 /// wozu man einladen koennte.
@@ -177,7 +178,10 @@ class _EinladenBlattState extends State<EinladenBlatt> {
                 FontWeight dicke = FontWeight.w400,
                 double? abstand,
                 double hoehe = 1.5}) =>
-            TextStyle(
+            thema.apple != null
+                ? systemschrift(appleGrad(groesse),
+                    gewicht: dicke, farbe: farbe, hoehe: hoehe < 1.25 ? hoehe : 1.32)
+                : TextStyle(
               fontFamily: familie ?? thema.monoSchrift,
               fontFamilyFallback: symbolSchriften,
               fontVariations: [FontVariation('wght', dicke.value.toDouble())],
@@ -217,7 +221,7 @@ class _EinladenBlattState extends State<EinladenBlatt> {
         // Ruhezone). Auf einem kleinen Bildschirm soll "Link teilen" noch
         // ohne Rollen zu sehen sein.
         final kante = MediaQuery.sizeOf(ctx).height < 700 ? 225.0 : 270.0;
-        const hell = Color(0xFFF2F2F2);
+        final hell = thema.apple != null ? Colors.white : const Color(0xFFF2F2F2);
 
         return SafeArea(
           top: false,

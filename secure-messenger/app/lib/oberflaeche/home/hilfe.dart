@@ -50,8 +50,13 @@ extension _Hilfe on _HomeState {
   /// AM PC STEHT BEIM EMPFANG DER SATZ FUER DEN PC VORN. In texte/hilfe.dart
   /// ist er der letzte Absatz, nach zweien ueber Android und die Akku-
   /// Einstellungen, die es dort nicht gibt.
+  ///
+  /// AM MAC KOMMT BEI DEN GRENZEN EINE DAZU: das fremde Programm traegt den Namen einer
+  /// geoeffneten Datei selbst unter "Benutzte Objekte" ein (nachgesehen mit dem QuickTime
+  /// Player, 24.12.2026), und dort bleibt er, auch wenn in BitDM alles geloescht ist.
   String _hilfeAntwort(String name) {
     final text = t('hilfe.$name.antwort');
+    if (name == 'grenzen' && _amMac) return text + t('n_apple.geoeffnet');
     if (name != 'hintergrund' || imBrowser || !_amRechner) return text;
     final teile = text.split('\n\n');
     return [teile.last, ...teile.take(teile.length - 1)].join('\n\n');
@@ -76,10 +81,7 @@ extension _Hilfe on _HomeState {
                 // Offen steht derselbe Winkel gedreht da: "⌄" fehlt den
                 // Ersatzschriften (test/oberflaeche/schriftzeichen_test.dart).
                 ExcludeSemantics(
-                  child: RotatedBox(
-                    quarterTurns: offen ? 1 : 0,
-                    child: Text('›', style: TextStyle(fontSize: 18, color: p.dim)),
-                  ),
+                  child: RotatedBox(quarterTurns: offen ? 1 : 0, child: _weiterPfeil),
                 ),
               ]),
               if (offen) ...[
@@ -96,12 +98,12 @@ extension _Hilfe on _HomeState {
   Widget hilfeScreen() {
     return SingleChildScrollView(
       padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: _gruppiert([
+        _ausserhalb(Row(children: [
           iconBtn('‹', () => go('set')),
           if (_apple == null) const SizedBox(width: 11),
           Expanded(child: h2(t('hilfe.titel'), size: 20)),
-        ]),
+        ])),
         const SizedBox(height: 14),
         label6(t('hilfe.fragenKopf')),
         for (final n in hilfeFragen) _hilfeFrage(n),
@@ -129,7 +131,7 @@ extension _Hilfe on _HomeState {
             ),
           ),
         ],
-      ]),
+      ])),
     );
   }
 

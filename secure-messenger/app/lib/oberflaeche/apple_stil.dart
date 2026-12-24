@@ -50,7 +50,7 @@ Color traegtWeiss(Color c) {
 
 @immutable
 class AppleFarben {
-  AppleFarben(this.stand) {
+  AppleFarben(this.stand, {this.hoch = false}) {
     Color f(String name) =>
         Color(stand.farben[name] ?? (stand.dunkel ? _dunkel : _hell)[name] ?? 0xFFFF00FF);
     Color auf(Color oben, Color unten) => Color.alphaBlend(oben, unten);
@@ -62,17 +62,24 @@ class AppleFarben {
     text = auf(f('text'), grund);
     // KRAEFTIGER ALS APPLES `secondaryLabel`: dieselbe Schrift steht auch in Blaettern
     // aus Glas, und dort kann ein Foto darunter liegen.
-    text2 = hebeAn(auf(f('text2'), grund), [grund, gruppe, fremd], 5.5);
+    text2 = hebeAn(auf(f('text2'), grund), [grund, gruppe, fremd], hoch ? mindestKontrastHoch : 5.5);
     // AUF GLAS LIEGT DAHINTER, WAS GERADE VORBEILAEUFT: dort ist die Schrift
     // kraeftiger als auf festem Grund. Gemessen vor weissen und schwarzen Fotos
     // (docs/APPLE.md).
     glasText = dunkel ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
-    glasText2 = glasText.withValues(alpha: stand.deckend ? 0.66 : dunkel ? 0.9 : 0.7);
+    glasText2 = glasText.withValues(
+        alpha: hoch ? 0.92 : stand.deckend ? 0.66 : dunkel ? 0.74 : 0.7);
+    // IN DER SEITENLEISTE laeuft hoechstens ein weicher Widerschein vorbei
+    // ([AppleSpiegel]): dort darf Gedaempftes gedaempft aussehen, und ein Platzhalter nicht
+    // wie etwas Getipptes.
+    seiteText2 = glasText.withValues(alpha: hoch ? 0.92 : dunkel ? 0.7 : 0.66);
+    platzhalter = glasText.withValues(alpha: hoch ? 0.88 : dunkel ? 0.68 : 0.62);
     schleier = stand.deckend
         ? const Color(0x00000000)
         : (dunkel ? const Color(0xFF000000) : const Color(0xFFFFFFFF))
             .withValues(alpha: dunkel ? 0.22 : 0.1);
-    trenner = f('trenner');
+    // "Hoher Kontrast" in BitDM selbst: Schrift und Linien, das Glas bleibt.
+    trenner = hoch ? glasText.withValues(alpha: 0.5) : f('trenner');
     akzent = f('akzent');
     akzentText = hebeAn(akzent, [grund, gruppe, fremd], mindestKontrast);
     // GELB, ORANGE UND GRUEN TRAGEN KEIN WEISS, ohne braun zu werden. Dort steht
@@ -83,7 +90,12 @@ class AppleFarben {
     blase = aufAkzent == const Color(0xFFFFFFFF) ? traegtWeiss(akzent) : akzent;
     schleierTafel = stand.deckend
         ? const Color(0x00000000)
-        : grund.withValues(alpha: dunkel ? 0.5 : 0.7);
+        : grund.withValues(alpha: dunkel ? 0.56 : 0.72);
+    // EIN MENUE IST KLEIN: eine blaue Blase darunter fuellt es ganz, und rote Schrift
+    // hatte darauf noch 2,9 : 1.
+    schleierMenue = stand.deckend
+        ? const Color(0x00000000)
+        : grund.withValues(alpha: dunkel ? 0.74 : 0.76);
     // LIEGT DAS FENSTER HINTEN, nimmt macOS dem getoenten Glas die Farbe. Weiss
     // darauf waere dann nicht mehr zu sehen.
     aufTon = stand.aktiv || stand.deckend
@@ -92,20 +104,28 @@ class AppleFarben {
     auswahl = traegtWeiss(f('auswahl'));
     auswahlMatt = auf(f('auswahlMatt'), grund);
     rot = f('rot');
-    rotText = hebeAn(rot, [grund, gruppe, fremd], mindestKontrast);
+    fuell = f('fuell2');
+    // Auch auf einem grauen Knopf, nicht nur auf der Flaeche darum.
+    rotText = hebeAn(
+        rot, [grund, gruppe, fremd, auf(fuell, grund), auf(fuell, gruppe)], mindestKontrast);
+    rotFlaeche = traegtWeiss(rot);
     gruen = f('gruen');
     orange = f('orange');
     textwahl = f('textwahl');
-    fuell = f('fuell2');
     fuellZart = f('fuell3');
     fuellHauch = f('fuell4');
+    fuellWahl = dunkel ? const Color(0x33FFFFFF) : const Color(0x17000000);
     // Ohne Durchsicht: ein Hauch heller als der Grund (dunkel) oder weiss.
     tafel = dunkel ? auf(const Color(0x14FFFFFF), grund) : const Color(0xFFFFFFFF);
     seite = dunkel ? auf(const Color(0x0AFFFFFF), grund) : const Color(0xFFF5F5F7);
-    linie = auf(stand.mehrKontrast ? text2 : trenner, tafel);
+    linie = auf(stand.mehrKontrast || hoch ? text2 : trenner, tafel);
   }
 
   final GlasStand stand;
+
+  /// BitDMs eigene Einstellung "Hoher Kontrast".
+  final bool hoch;
+
   bool get dunkel => stand.dunkel;
 
   /// Kein Glas: Bedienungshilfen gehen vor.
@@ -123,9 +143,12 @@ class AppleFarben {
   /// Schrift auf festem Grund, und dieselben zwei auf Glas.
   late final Color text, text2, glasText, glasText2;
 
+  /// Gedaempftes und Platzhalter in der Seitenleiste.
+  late final Color seiteText2, platzhalter;
+
   /// Der Hauch zwischen Glas und Schrift. Auf einer Tafel mit Absaetzen
   /// ([schleierTafel]) ist er dichter: dort liest man, statt hinzusehen.
-  late final Color schleier, schleierTafel;
+  late final Color schleier, schleierTafel, schleierMenue;
 
   /// Der Akzent des Systems, und so, dass man ihn als Schrift lesen kann.
   late final Color akzent, akzentText;
@@ -135,8 +158,14 @@ class AppleFarben {
 
   late final Color trenner, rot, rotText, gruen, orange, textwahl;
 
+  /// Der Knopf, nach dem etwas weg ist. Weisse Schrift darauf ist immer zu lesen.
+  late final Color rotFlaeche;
+
   /// Durchscheinende Flaechen, vom Knopf bis zum Hauch beim Ueberfahren.
   late final Color fuell, fuellZart, fuellHauch;
+
+  /// Die Wahl in einer Gruppe aus Glas.
+  late final Color fuellWahl;
 
   /// Deckende Tafeln, Seitenleiste und ihr Rand, wo kein Glas ist.
   late final Color tafel, seite, linie;
@@ -164,28 +193,31 @@ class AppleFarben {
     accHover: akzentText,
   );
 
-  /// Dieselben Rollen AUF GLAS.
-  late final Pal palAufGlas = Pal(
-    shell: pal.shell,
-    bg: pal.bg,
-    surf: pal.surf,
-    surf2: fuellZart,
-    navbg: pal.navbg,
-    ink: glasText,
-    muted: glasText2,
-    dim: glasText2,
-    line: trenner,
-    lineSoft: trenner,
-    accent: akzent,
-    accLight: akzentText,
-    wash: fuellHauch,
-    tint: fuell,
-    tintLine: pal.tintLine,
-    tintInk: glasText,
-    scrim: pal.scrim,
-    onAcc: aufAkzent,
-    accHover: akzentText,
-  );
+  /// Dieselben Rollen AUF GLAS, und in der Seitenleiste.
+  late final Pal palAufGlas = _aufGlas(glasText2);
+  late final Pal palInLeiste = _aufGlas(seiteText2);
+
+  Pal _aufGlas(Color gedaempft) => Pal(
+        shell: pal.shell,
+        bg: pal.bg,
+        surf: pal.surf,
+        surf2: fuellZart,
+        navbg: pal.navbg,
+        ink: glasText,
+        muted: gedaempft,
+        dim: gedaempft,
+        line: trenner,
+        lineSoft: trenner,
+        accent: akzent,
+        accLight: akzentText,
+        wash: fuellHauch,
+        tint: fuell,
+        tintLine: pal.tintLine,
+        tintInk: glasText,
+        scrim: pal.scrim,
+        onAcc: aufAkzent,
+        accHover: akzentText,
+      );
 
   /// Dieselben Rollen IN EINER EIGENEN BLASE: dort ist alles Schrift auf dem Akzent.
   late final Pal palInBlase = () {
@@ -237,17 +269,27 @@ class AppleStil extends InheritedWidget {
   /// Null in jedem anderen Thema.
   final AppleFarben? farben;
 
-  static AppleFarben? von(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AppleStil>()?.farben;
+  static AppleFarben? von(BuildContext context) {
+    final f = context.dependOnInheritedWidgetOfExactType<AppleStil>()?.farben;
+    return f == null ? null : _letzte = f;
+  }
+
+  static AppleFarben? _letzte;
+
+  /// Fuer Teile, die es NUR in diesem Thema gibt. Wechselt es, waehrend ein Menue oder
+  /// Blatt offen ist (eine Fernloeschung laeuft ab), blendet das noch aus: dann gelten
+  /// die Farben, mit denen es aufging.
+  static AppleFarben fest(BuildContext context) =>
+      von(context) ?? _letzte ?? AppleFarben(const GlasStand(moeglich: true));
 
   @override
   bool updateShouldNotify(AppleStil alt) => alt.farben != farben;
 }
 
 /// Das Thema zum Stand des Macs, oder null, wo es das Material nicht gibt.
-Thema? liquidGlassThema(GlasStand stand) {
+Thema? liquidGlassThema(GlasStand stand, {bool hoch = false}) {
   if (!stand.moeglich) return null;
-  final f = AppleFarben(stand);
+  final f = AppleFarben(stand, hoch: hoch);
   return Thema(
     id: liquidGlassId,
     name: const {'en': 'Liquid Glass', 'de': 'Liquid Glass'},
@@ -305,18 +347,22 @@ ThemeData appleThemaDaten(Pal p, AppleFarben f) {
     textButtonTheme: TextButtonThemeData(style: knopf),
     bottomSheetTheme: grund.bottomSheetTheme
         .copyWith(backgroundColor: f.tafel, modalBarrierColor: p.scrim, showDragHandle: false),
-    // EIN FELD IST EIN RUNDER KASTEN, sein Name steht klein darin.
+    // EIN FELD WIE IN MACOS 27: eine Zeile hoch, ohne Rand, und sein Name steht als
+    // Platzhalter darin. Ueber den Text hinaus schweben laesst ihn nur Android; fuer die
+    // Vorlesefunktion bleibt er der Name des Felds.
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: f.fuellZart,
+      isDense: true,
+      floatingLabelBehavior: FloatingLabelBehavior.never,
+      fillColor: f.fuell,
       hoverColor: Colors.transparent,
       contentPadding: const EdgeInsets.fromLTRB(11, 7, 11, 8),
       // NUR `border`: was hier sonst noch stuende, bekaemen auch die Felder, die sich
       // selbst einen Kasten zeichnen (InputDecoration.collapsed).
       border: _FeldRand(
-          ruhe: BorderSide(color: f.trenner),
-          fokus: BorderSide(color: f.akzent, width: 2),
-          fehler: BorderSide(color: f.rot)),
+          ruhe: f.stand.mehrKontrast || f.hoch ? BorderSide(color: f.linie) : BorderSide.none,
+          fokus: BorderSide(color: f.akzent.withValues(alpha: 0.6), width: 3),
+          fehler: BorderSide(color: f.rot, width: 1.5)),
       hintStyle: s(13, FontWeight.w400, p.muted),
       labelStyle: s(13, FontWeight.w400, p.muted),
       counterStyle: s(10, FontWeight.w400, p.muted),
@@ -340,6 +386,8 @@ ThemeData appleThemaDaten(Pal p, AppleFarben f) {
       checkColor: WidgetStatePropertyAll(f.aufAkzent),
       splashRadius: 0,
     ),
+    // Kaestchen und Wort stehen nah beieinander, wie bei NSButton.
+    listTileTheme: const ListTileThemeData(horizontalTitleGap: 6, minLeadingWidth: 0),
     datePickerTheme: grund.datePickerTheme.copyWith(
       backgroundColor: f.tafel,
       headerBackgroundColor: f.tafel,
@@ -388,12 +436,12 @@ ThemeData appleThemaDaten(Pal p, AppleFarben f) {
   );
 }
 
-/// Ein ganzer Rahmen, mit dem Namen des Felds darin statt in einer Luecke.
+/// Ohne Rand, und mit dem Ring des Systems um das Feld, in dem man gerade schreibt.
 class _FeldRand extends OutlineInputBorder implements WidgetStateProperty<InputBorder> {
   const _FeldRand({required this.ruhe, required this.fokus, required this.fehler, BorderSide? jetzt})
       : super(
             borderSide: jetzt ?? ruhe,
-            borderRadius: const BorderRadius.all(Radius.circular(10)),
+            borderRadius: const BorderRadius.all(Radius.circular(8)),
             gapPadding: 0);
 
   final BorderSide ruhe, fokus, fehler;
@@ -410,10 +458,14 @@ class _FeldRand extends OutlineInputBorder implements WidgetStateProperty<InputB
               : ruhe);
 
   @override
-  bool get isOutline => false;
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
 
+  /// DER RING LIEGT AUSSEN, damit im Feld nichts verrutscht.
   @override
   void paint(Canvas canvas, Rect rect,
-          {double? gapStart, double gapExtent = 0, double gapPercentage = 0, TextDirection? textDirection}) =>
-      super.paint(canvas, rect, textDirection: textDirection);
+      {double? gapStart, double gapExtent = 0, double gapPercentage = 0, TextDirection? textDirection}) {
+    if (borderSide.style == BorderStyle.none) return;
+    canvas.drawRRect(
+        borderRadius.toRRect(rect).inflate(borderSide.width > 2 ? 1 : 0), borderSide.toPaint());
+  }
 }

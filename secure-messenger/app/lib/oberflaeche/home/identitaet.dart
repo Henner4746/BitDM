@@ -320,6 +320,7 @@ extension _Identitaet on _HomeState {
   Widget onboardScreen() {
     // Im Browser steht anderes im Vordergrund (home/browser_start.dart).
     if (imBrowser) return _browserStart();
+    if (_apple != null) return _appleWillkommen();
     return LayoutBuilder(builder: (ctx, con) {
       // IM FENSTER OBEN ANSCHLAGEN. Der Inhalt ist etwa 700 px hoch; in dem
       // 984x1040 grossen Fenster vom 30.07.2026 blieben durch die Zentrierung
@@ -1221,6 +1222,7 @@ extension _Identitaet on _HomeState {
       );
     }
 
+    if (_apple != null) return _appleMeineId();
     final bloecke = meineAdresseAnzeige.split('-');
 
     return SingleChildScrollView(

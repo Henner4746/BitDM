@@ -88,7 +88,7 @@ extension _AppleBausteine on _HomeState {
   /// Ein Zeichen zum Anklicken ohne eigenes Glas: auf einer Tafel, die schon welches
   /// ist.
   Widget _appleZeichenKnopf(String zeichen, String name, VoidCallback? tun,
-      {Key? key, double flaeche = 30, double groesse = 14, Color? farbe}) {
+      {Key? key, double flaeche = 30, double groesse = 14, Color? farbe, bool grund = false}) {
     final f = _apple!, pal = p;
     return _knopfAnsage(name, tun != null, AppleDruck(
       key: key,
@@ -102,7 +102,14 @@ extension _AppleBausteine on _HomeState {
             height: flaeche,
             alignment: Alignment.center,
             decoration: ShapeDecoration(
-                color: druck ? f.fuell : ueber ? f.fuellHauch : null, shape: const CircleBorder()),
+                color: druck
+                    ? f.fuellWahl
+                    : grund
+                        ? f.fuell
+                        : ueber
+                            ? f.fuellHauch
+                            : null,
+                shape: const CircleBorder()),
             child: Zeichen(zeichen,
                 groesse: groesse, gewicht: Gewicht.mittel, farbe: farbe ?? pal.ink),
           ),
@@ -162,8 +169,9 @@ extension _AppleBausteine on _HomeState {
 
   Widget _appleUeberschrift(String s) => Builder(
         builder: (ctx) => Padding(
-          // In einem Blatt steht darunter kein Kasten, an dem sie sich ausrichtet.
-          padding: EdgeInsets.fromLTRB(GlasBlatt.umgibt(ctx) ? 0 : 12, 0, 12, 7),
+          // In einem Blatt steht darunter meist kein Kasten, an dem sie sich ausrichtet.
+          padding: EdgeInsets.fromLTRB(
+              GlasBlatt.umgibt(ctx) && !_AppleBlatt.umgibt(ctx) ? 0 : 12, 0, 12, 7),
           child: Semantics(
               container: true,
               header: true,
@@ -192,9 +200,12 @@ extension _AppleBausteine on _HomeState {
     return Builder(builder: (ctx) => _AppleInGruppe.von(ctx) ? fertig : _appleKasten(fertig));
   }
 
-  Widget _appleKasten(Widget kind, {Color? farbe}) => ClipRSuperellipse(
+  Widget _appleKasten(Widget kind) => ClipRSuperellipse(
         borderRadius: BorderRadius.circular(12),
-        child: ColoredBox(color: farbe ?? _apple!.gruppe, child: kind),
+        // Auf Glas nur ein Hauch: eine deckende Flaeche naehme ihm die Durchsicht.
+        child: Builder(
+            builder: (ctx) => ColoredBox(
+                color: GlasBlatt.umgibt(ctx) ? _apple!.fuellZart : _apple!.gruppe, child: kind)),
       );
 
   /// Macht aus der flachen Kinderliste der Einstellungen gruppierte Listen.
@@ -246,6 +257,69 @@ extension _AppleBausteine on _HomeState {
   /// Fussnoten. In anderen Themen unveraendert.
   Widget _ausserhalb(Widget kind) => _apple == null ? kind : _Ausserhalb(child: kind);
 
+  /// Eine Art zu entsperren, wie eine Zeile in den Systemeinstellungen: ihr Zeichen auf
+  /// einer farbigen Kachel, und rechts, was ein Klick tut.
+  Widget _appleMethode(String key,
+      {required bool an,
+      required bool laeuft,
+      required bool blockiert,
+      required bool ungueltig,
+      required String rechts}) {
+    final f = _apple!;
+    final (zeichen, farbe) = key == 'bio'
+        ? ('touchid', const Color(0xFFE5484D))
+        : ('key.fill', const Color(0xFF7C7C82));
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: !blockiert,
+      child: Opacity(
+        opacity: blockiert ? 0.4 : 1,
+        child: _appleZeile(
+          Row(children: [
+            Container(
+              width: 26,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: ShapeDecoration(
+                  color: farbe,
+                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(7))),
+              child: laeuft
+                  ? const SizedBox.square(
+                      dimension: 12,
+                      child: CircularProgressIndicator(strokeWidth: 1.6, color: Colors.white))
+                  : Zeichen(zeichen, groesse: 14, gewicht: Gewicht.mittel, farbe: Colors.white),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t(key), style: _zeilenTitel),
+                const SizedBox(height: 2),
+                Text(t(ungueltig ? 'n_sperre.bioZeile' : '${key}Sub'),
+                    style: systemschrift(11,
+                        farbe: ungueltig ? f.rotText : p.muted, hoehe: 1.32)),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            if (an && !ungueltig && !laeuft) ...[
+              ExcludeSemantics(
+                  child: Zeichen('checkmark.circle.fill', groesse: 13, farbe: f.akzentText)),
+              const SizedBox(width: 8),
+            ],
+            // Sieht aus wie ein Knopf, die ganze Zeile ist einer.
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: ShapeDecoration(color: f.fuell, shape: const StadiumBorder()),
+              child: Text(rechts, style: systemschrift(12, gewicht: FontWeight.w500, farbe: p.ink, hoehe: 1.2)),
+            ),
+          ]),
+          blockiert ? null : () => methodAct(key),
+          knopf: false,
+        ),
+      ),
+    );
+  }
+
   /// NSSwitch: 54 mal 24, der Knopf 33 mal 20.
   Widget _appleSchalter(bool an) {
     final f = _apple!;
@@ -259,7 +333,7 @@ extension _AppleBausteine on _HomeState {
       decoration: ShapeDecoration(
           color: an ? f.akzent : f.fuell,
           shape: StadiumBorder(
-              side: f.stand.mehrKontrast ? BorderSide(color: f.text2) : BorderSide.none)),
+              side: f.stand.mehrKontrast || f.hoch ? BorderSide(color: f.text2) : BorderSide.none)),
       child: Container(
         width: 33,
         height: 20,
@@ -273,39 +347,62 @@ extension _AppleBausteine on _HomeState {
   }
 
   /// NSSegmentedControl in Kapselform: grauer Grund, die Wahl eine Stufe kraeftiger.
+  ///
+  /// [nachText]: jedes so breit wie sein Wort und der Rest gleich verteilt, statt alle
+  /// gleich breit. Dann passen auch vier verschieden lange, ohne dass eins kleiner wird.
+  /// [aufGlas]: der Grund ist Apples Glas statt Grau.
   Widget _appleSegmente(List<String> keys, List<String> labels, String cur, ValueChanged<String> onPick,
-      {List<Widget?>? zeichen, List<Key>? schluessel, double hoehe = 28}) {
+      {List<Widget?>? zeichen,
+      List<Key>? schluessel,
+      double hoehe = 28,
+      bool nachText = false,
+      bool aufGlas = false}) {
     final f = _apple!;
     final wahl = keys.indexOf(cur);
-    return Container(
-      height: hoehe,
-      decoration: ShapeDecoration(color: f.fuellZart, shape: const StadiumBorder()),
-      child: Stack(children: [
+    TextStyle stil(bool an) =>
+        systemschrift(12, gewicht: an ? FontWeight.w600 : FontWeight.w500, farbe: f.text);
+    final breit = [
+      for (final (i, l) in labels.indexed)
+        !nachText
+            ? 1.0
+            : zeichen?[i] != null
+                ? 18.0
+                : _textBreite(l, stil(true)),
+    ];
+    final summe = breit.reduce((a, b) => a + b);
+    final segmente = LayoutBuilder(builder: (_, c) {
+      // Was uebrig bleibt, bekommen alle zu gleichen Teilen.
+      final luft = nachText ? math.max(0.0, c.maxWidth - summe) / keys.length : 0.0;
+      final teil = nachText ? math.min(1.0, c.maxWidth / summe) : c.maxWidth / summe;
+      final w = [for (final b in breit) b * teil + luft];
+      return Stack(children: [
         // Die Wahl gleitet, wie im System.
         if (wahl >= 0)
-          AnimatedAlign(
+          AnimatedPositioned(
             duration: Bewegung.aus(context) ? Duration.zero : const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
-            alignment: Alignment(keys.length == 1 ? 0 : -1 + 2 * wahl / (keys.length - 1), 0),
-            child: FractionallySizedBox(
-              widthFactor: 1 / keys.length,
-              heightFactor: 1,
-              child: Padding(
-                padding: const EdgeInsets.all(2),
-                child: DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: f.dunkel ? const Color(0xFF636366) : Colors.white,
-                    shape: StadiumBorder(
-                        side: f.stand.mehrKontrast ? BorderSide(color: f.text2) : BorderSide.none),
-                    shadows: const [BoxShadow(color: Color(0x1F000000), blurRadius: 4, offset: Offset(0, 1))],
-                  ),
+            left: w.take(wahl).fold(0.0, (a, b) => a! + b),
+            width: w[wahl],
+            top: 0,
+            bottom: 0,
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: aufGlas ? f.fuellWahl : f.dunkel ? const Color(0xFF636366) : Colors.white,
+                  shape: StadiumBorder(
+                      side: f.stand.mehrKontrast || f.hoch ? BorderSide(color: f.text2) : BorderSide.none),
+                  shadows: aufGlas
+                      ? null
+                      : const [BoxShadow(color: Color(0x1F000000), blurRadius: 4, offset: Offset(0, 1))],
                 ),
               ),
             ),
           ),
         Row(children: [
           for (final (i, k) in keys.indexed)
-            Expanded(
+            SizedBox(
+              width: w[i],
               child: Semantics(
                 container: true,
                 button: true,
@@ -319,14 +416,11 @@ extension _AppleBausteine on _HomeState {
                     child: Container(
                       height: hoehe,
                       alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      padding: EdgeInsets.symmetric(horizontal: nachText ? 0 : 6),
                       child: zeichen?[i] ??
                           FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(labels[i],
-                                maxLines: 1,
-                                style: systemschrift(12,
-                                    gewicht: i == wahl ? FontWeight.w600 : FontWeight.w500, farbe: f.text)),
+                            child: Text(labels[i], maxLines: 1, style: stil(i == wahl)),
                           ),
                     ),
                   ),
@@ -334,8 +428,14 @@ extension _AppleBausteine on _HomeState {
               ),
             ),
         ]),
-      ]),
-    );
+      ]);
+    });
+    return aufGlas
+        ? _glasForm(SizedBox(height: hoehe, child: segmente))
+        : Container(
+            height: hoehe,
+            decoration: ShapeDecoration(color: f.fuellZart, shape: const StadiumBorder()),
+            child: segmente);
   }
 
   /// Ein ruhiger Hinweis oder eine Warnung, mit dem Zeichen, das Apple dafuer nimmt.

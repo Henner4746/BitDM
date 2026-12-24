@@ -32,6 +32,10 @@ class GlasFormen {
 
   static int _naechste = 0;
 
+  /// Zaehlt die Meldungen: der Mac wirft weg, was von einer juengeren ueberholt wurde
+  /// (GlasKanal.formen).
+  static int _nr = 0;
+
   final String ebene;
   final Set<_RenderGlas> _da = {};
   Map<String, Object?> _zuletzt = const {};
@@ -66,7 +70,7 @@ class GlasFormen {
     if (_da.isEmpty) _alle.remove(this);
     if (_gleich(jetzt, _zuletzt)) return;
     _zuletzt = jetzt;
-    unawaited(Glas.instanz.ruf('formen', {'ebene': ebene, 'formen': jetzt}));
+    unawaited(Glas.instanz.ruf('formen', {'ebene': ebene, 'nr': ++_nr, 'formen': jetzt}));
   }
 
   static bool _gleich(Map<String, Object?> a, Map<String, Object?> b) {
@@ -125,10 +129,8 @@ class GlasForm extends SingleChildRenderObjectWidget {
     this.zeichenFarbe,
     this.griff = false,
     this.kante,
-    this.staerke = 1,
     this.deckend,
     this.linie,
-    this.ohneGlas = false,
     this.schleier,
     super.child,
   });
@@ -157,13 +159,9 @@ class GlasForm extends SingleChildRenderObjectWidget {
   /// 'oben' oder 'unten': kein Glas, sondern der weiche Rand, in dem der Inhalt
   /// verschwindet.
   final String? kante;
-  final double staerke;
 
   /// Gesetzt: kein Glas, sondern diese Flaeche, mit [linie] als Rand.
   final Color? deckend, linie;
-
-  /// Nur der Griff.
-  final bool ohneGlas;
 
   /// Ein Hauch ueber dem Glas, unter der Schrift: Apples Material wird vor einem
   /// weissen Foto so hell, dass weisse Schrift darauf nicht mehr zu lesen ist.
@@ -175,17 +173,16 @@ class GlasForm extends SingleChildRenderObjectWidget {
         'lebendig': lebendig,
         'griff': griff,
         'kante': deckend == null ? kante : null,
-        'staerke': staerke,
         'zeichen': zeichen,
         'zeichenGroesse': zeichenGroesse,
         'zeichenGewicht': zeichenGewicht,
         'zeichenFarbe': zeichenFarbe?.toARGB32(),
-        'ohneGlas': ohneGlas || deckend != null,
+        'ohneGlas': deckend != null,
       };
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderGlas(formen, rundung, kante, _rest, ohneGlas ? null : deckend, linie, schleier);
+      _RenderGlas(formen, rundung, kante, _rest, deckend, linie, schleier);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
@@ -197,7 +194,7 @@ class GlasForm extends SingleChildRenderObjectWidget {
     r
       ..formen = formen
       ..rest = _rest
-      ..male(rundung, kante, ohneGlas ? null : deckend, linie, schleier);
+      ..male(rundung, kante, deckend, linie, schleier);
   }
 }
 

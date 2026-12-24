@@ -102,6 +102,12 @@ extension _Thema on _HomeState {
       _planeWandern(e.themaWandern);
       if (aus) wechsleThema(_gewaehltesThema);
     }
+    // "HOHER KONTRAST" steckt in "Liquid Glass" in den Farben selbst: Kopf, Liste und
+    // Schreibzeile stehen auf Glas und fragen die Palette [p] nicht.
+    if (_apple case final f? when f.hoch != e.hoherKontrast) {
+      _baueThemenNeu();
+      if (_vonThema == null) anzeigeThema.value = _thema;
+    }
     final sprache = st.anzeigeSprache;
     if (sprache != null && sprache != lang) {
       lang = sprache;
@@ -136,6 +142,16 @@ extension _Thema on _HomeState {
   /// sie sonst anders macht, steht in home/apple_*.dart.
   AppleFarben? get _apple => _schriftThema.apple;
 
+  void _baueThemenNeu() {
+    _themen = bauThemen(
+        systemAkzent: _systemAkzent,
+        glas: _glasStand,
+        hoherKontrast: st.einstellungen.hoherKontrast);
+    if (_thema.apple != null) {
+      _thema = _themen.firstWhere((t) => t.id == _thema.id, orElse: () => _thema);
+    }
+  }
+
   /// Nimmt einen neuen Stand vom Mac: hell oder dunkel, eine andere Akzentfarbe,
   /// die Bedienungshilfen, ein Fenster, das nach hinten geht.
   void _nimmGlasStand() {
@@ -144,12 +160,7 @@ extension _Thema on _HomeState {
     final farbenNeu =
         !stand.gleicheFarben(_glasStand) || stand.deckend != _glasStand.deckend;
     _glasStand = stand;
-    setState(() {
-      _themen = bauThemen(systemAkzent: _systemAkzent, glas: stand);
-      if (_thema.apple != null) {
-        _thema = _themen.firstWhere((t) => t.id == _thema.id, orElse: () => _thema);
-      }
-    });
+    setState(_baueThemenNeu);
     // Dialoge und Blaetter nur, wenn sich FARBEN aendern: kommt bloss ein anderes
     // Fenster nach vorn, muss nicht die ganze App neu gebaut werden.
     if (farbenNeu && _vonThema == null && _thema.apple != null) anzeigeThema.value = _thema;
@@ -261,7 +272,9 @@ extension _Thema on _HomeState {
             // mit; ohne `onTap` hier haette die Kachel fuer die
             // Vorlesefunktion keine Aktion.
             onTap: () => _waehleThema(th.id),
-            child: GestureDetector(
+            child: _apple != null
+                ? _appleThemenbild(th, breite, th.id == gewaehlt)
+                : GestureDetector(
               key: ValueKey('thema-${th.id}'),
               onTap: () => _waehleThema(th.id),
               child: Container(
@@ -269,7 +282,7 @@ extension _Thema on _HomeState {
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: th.pal.bg,
-                  borderRadius: BorderRadius.circular(_apple == null ? 8 : 12),
+                  borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                       color: th.id == gewaehlt ? p.accLight : th.pal.line,
                       width: th.id == gewaehlt ? 2 : 1),
@@ -303,6 +316,55 @@ extension _Thema on _HomeState {
           ),
       ]);
     });
+  }
+
+  /// Ein anderes Thema, aus "Liquid Glass" gesehen: das Bild in seinen Farben, der Name
+  /// darunter in der Schrift des Systems, wie bei den Bildern in den Systemeinstellungen.
+  Widget _appleThemenbild(Thema th, double breite, bool gewaehlt) {
+    final f = _apple!;
+    Widget balken(double w, double h, Color farbe) => Container(
+        width: w,
+        height: h,
+        decoration: BoxDecoration(color: farbe, borderRadius: BorderRadius.circular(h / 2)));
+    return GestureDetector(
+      key: ValueKey('thema-${th.id}'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _waehleThema(th.id),
+      child: SizedBox(
+        width: breite,
+        child: Column(children: [
+          AppleRing(
+            an: gewaehlt,
+            farbe: f.akzent,
+            rundung: 13,
+            child: Container(
+              height: 54,
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                  color: th.pal.bg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: f.trenner)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  balken(breite * 0.34, 8, th.pal.surf),
+                ]),
+                const Spacer(),
+                Align(alignment: Alignment.centerRight, child: balken(breite * 0.42, 8, th.pal.accent)),
+                const Spacer(),
+                Row(children: [balken(breite * 0.24, 8, th.pal.surf)]),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(th.nameIn(lang),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: systemschrift(11,
+                  gewicht: gewaehlt ? FontWeight.w600 : FontWeight.w400, farbe: p.ink)),
+          const SizedBox(height: 4),
+        ]),
+      ),
+    );
   }
 
   /// Die Kachel von "Liquid Glass": ein kleines Fenster mit Seitenleiste, Blasen und

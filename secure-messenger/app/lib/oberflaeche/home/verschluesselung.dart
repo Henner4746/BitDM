@@ -17,6 +17,7 @@ extension _Verschluesselung on _HomeState {
   }
 
   Widget encSheet() {
+    if (_apple != null) return _appleChatInfo();
     return scrim(
       // Wie der Knopf heisst, der es oeffnet.
       titel: t('barrierefreiheit_semantik.chatInfo'),

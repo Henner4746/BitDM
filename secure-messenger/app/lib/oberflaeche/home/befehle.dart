@@ -352,11 +352,21 @@ extension _Befehle on _HomeState {
     final neues = FocusNode();
     var mehrfach = false;
     String? fehler;
+    VoidCallback neueAntwort(StateSetter neu) => () {
+          neu(() => optionen.add(TextEditingController()));
+          // Gleich hineinschreiben. Mit dem Fokus rollt das Feld auch
+          // ins Bild; vorher rutschte es unter den Rand.
+          WidgetsBinding.instance.addPostFrameCallback((_) => neues.requestFocus());
+        };
     await _zeigeEingabe(
       titel: t('pollNew'),
       gefuellt: () => [frage, ...optionen].any((f) => f.text.trim().isNotEmpty),
       inhalt: (neu) => [
         _eingabeFeld(frage, t('pollQuestion'), max: Umfrage.maxFrage, zuerst: true),
+        if (_apple != null)
+          ..._appleUmfrageFelder(optionen, neues, neueAntwort(neu), mehrfach,
+              () => neu(() => mehrfach = !mehrfach))
+        else ...[
         for (final (i, o) in optionen.indexed)
           _eingabeFeld(o, '${t('pollOption')} ${i + 1}',
               max: Umfrage.maxOption,
@@ -367,12 +377,7 @@ extension _Befehle on _HomeState {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
-              onPressed: () {
-                neu(() => optionen.add(TextEditingController()));
-                // Gleich hineinschreiben. Mit dem Fokus rollt das Feld auch
-                // ins Bild; vorher rutschte es unter den Rand.
-                WidgetsBinding.instance.addPostFrameCallback((_) => neues.requestFocus());
-              },
+              onPressed: neueAntwort(neu),
               child: Text('+ ${t('pollOption')}'),
             ),
           ),
@@ -384,6 +389,7 @@ extension _Befehle on _HomeState {
           onChanged: (v) => neu(() => mehrfach = v ?? false),
           title: Text(t('pollMulti'), style: mono(size: 12, color: p.muted)),
         ),
+        ],
         if (fehler != null) _eingabeFehler(fehler!),
       ],
       tun: t('send'),

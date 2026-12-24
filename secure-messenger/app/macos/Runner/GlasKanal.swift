@@ -28,6 +28,8 @@ final class GlasKanal {
   private var ebenen = NSMapTable<NSString, NSView>.strongToWeakObjects()
   /// Was fuer eine Ebene kam, bevor es sie gab.
   private var offen: [String: [String: GlasForm]] = [:]
+  /// Die Nummer der juengsten Meldung je Ebene (siehe `formen`).
+  private var letzte: [String: Int] = [:]
 
   /// VOR DEM ERSTEN BILD VON DART: danach fragt Flutter die Fabrik nicht mehr.
   func melde(_ flutter: FlutterViewController, fenster: NSWindow) {
@@ -137,14 +139,8 @@ final class GlasKanal {
     fenster.styleMask.insert(.fullSizeContentView)
     fenster.titlebarAppearsTransparent = true
     fenster.titleVisibility = .hidden
-    // EINE LEERE LEISTE, nur ihretwegen: mit ihr sitzen die drei Knoepfe oben links
-    // so weit eingerueckt wie in Apples eigenen Programmen, und die Titelzone ist
-    // 52 Punkt hoch.
-    let leiste = NSToolbar(identifier: "bitdm")
-    leiste.allowsUserCustomization = false
-    fenster.toolbar = leiste
-    fenster.toolbarStyle = .unified
     fenster.titlebarSeparatorStyle = .none
+    if !fenster.styleMask.contains(.fullScreen) { leisteAn(fenster) }
 
     let mitte = NotificationCenter.default, raum = NSWorkspace.shared.notificationCenter
     func hoere(_ wo: NotificationCenter, _ name: NSNotification.Name, _ was: Any? = nil) {
@@ -153,9 +149,30 @@ final class GlasKanal {
     }
     hoere(raum, NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)
     hoere(mitte, NSColor.systemColorsDidChangeNotification)
-    // Im Vollbild ist die Titelzone anders hoch, und das Fenster hat keine Ecken.
+    // IM VOLLBILD OHNE DIE LEERE LEISTE: macOS legt sie dort als eigenes Fenster ueber
+    // den ganzen Kopf, und kein Knopf darunter war mehr zu sehen oder zu treffen.
+    horcher.append(
+      (
+        mitte,
+        mitte.addObserver(
+          forName: NSWindow.willEnterFullScreenNotification, object: fenster, queue: .main
+        ) { [weak fenster] _ in fenster?.toolbar = nil }
+      ))
+    horcher.append(
+      (
+        mitte,
+        mitte.addObserver(
+          forName: NSWindow.didExitFullScreenNotification, object: fenster, queue: .main
+        ) { [weak self, weak fenster] _ in
+          guard let self = self, let fenster = fenster else { return }
+          let rahmen = fenster.frame
+          self.leisteAn(fenster)
+          fenster.setFrame(rahmen, display: true)
+          self.sage()
+        }
+      ))
+    // Und das Fenster hat dort keine Ecken.
     hoere(mitte, NSWindow.didEnterFullScreenNotification, fenster)
-    hoere(mitte, NSWindow.didExitFullScreenNotification, fenster)
     // In einem Fenster, das hinten liegt, ist die Auswahl grau.
     hoere(mitte, NSWindow.didBecomeKeyNotification, fenster)
     hoere(mitte, NSWindow.didResignKeyNotification, fenster)
@@ -164,6 +181,18 @@ final class GlasKanal {
     aussehen = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
       DispatchQueue.main.async { self?.sage() }
     }
+  }
+
+  /// EINE LEERE LEISTE, nur ihretwegen: mit ihr sitzen die drei Knoepfe oben links so
+  /// weit eingerueckt wie in Apples eigenen Programmen. NUR ZEICHEN: mit Platz fuer
+  /// Beschriftungen waere die Titelzone 66 statt 52 Punkt hoch, und AppKit naehme sich
+  /// auch darunter noch die Klicks.
+  private func leisteAn(_ fenster: NSWindow) {
+    let leiste = NSToolbar(identifier: "bitdm")
+    leiste.allowsUserCustomization = false
+    leiste.displayMode = .iconOnly
+    fenster.toolbar = leiste
+    fenster.toolbarStyle = .unified
   }
 
   private func ausschalten(_ fenster: NSWindow) {
@@ -183,6 +212,13 @@ final class GlasKanal {
   private func formen(_ felder: [String: Any]) {
     guard #available(macOS 26.0, *) else { return }
     let id = felder["ebene"] as? String ?? "haupt"
+    // UEBERHOLTE MELDUNGEN WEG. Waehrend sich das Fenster umbaut, wartet Flutter in einer
+    // Schleife in der Schleife auf das Bild in der neuen Groesse; was davor losgeschickt
+    // war, kommt erst DANACH an. So blieb nach dem zweiten Wechsel zu diesem Thema das
+    // Glas der Seitenleiste 32 Punkt zu kurz (nachgemessen am 24.12.2026).
+    let nr = felder["nr"] as? Int ?? 0
+    if nr < letzte[id] ?? 0 { return }
+    letzte[id] = nr
     let f = (felder["formen"] as? [String: Any] ?? [:]).compactMapValues { GlasForm($0) }
     if let e = ebenen.object(forKey: id as NSString) as? GlasEbene {
       e.setze(f)
@@ -208,17 +244,20 @@ final class GlasKanal {
   // MARK: Zeichen
 
   /// Ein Zeichen als Bild in Schirmaufloesung, weiss auf durchsichtig. Die Farbe
-  /// gibt ihm Flutter.
+  /// gibt ihm Flutter. "bitdm.app" ist das Zeichen von BitDM selbst, wie im Dock.
   private static func zeichen(_ m: [String: Any]) -> [String: Any]? {
     let massstab = m["massstab"] as? Double ?? 2
+    let name = m["name"] as? String ?? "", punkt = m["groesse"] as? Double ?? 15
+    let app = name == "bitdm.app"
     guard
-      let bild = NSImage(systemSymbolName: m["name"] as? String ?? "", accessibilityDescription: nil)?
-        .withSymbolConfiguration(
-          .init(
-            pointSize: m["groesse"] as? Double ?? 15,
-            weight: NSFont.Weight(m["gewicht"] as? Double ?? 0), scale: .medium))
+      let bild = app
+        ? NSApp.applicationIconImage
+        : NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+          .withSymbolConfiguration(
+            .init(
+              pointSize: punkt, weight: NSFont.Weight(m["gewicht"] as? Double ?? 0), scale: .medium))
     else { return nil }
-    let g = bild.size
+    let g = app ? NSSize(width: punkt, height: punkt) : bild.size
     let w = Int((g.width * massstab).rounded(.up)), h = Int((g.height * massstab).rounded(.up))
     guard
       let k = CGContext(

@@ -169,6 +169,10 @@ extension _Gruppen on _HomeState {
         final ausgetreten = admin ? st.ausgetreteneIn(gid) : const <String>[];
         final voll = g.mitglieder.length >= Gruppe.maxMitglieder;
         final wartende = st.wartendeIn(gid);
+        if (_apple != null) {
+          return _appleGruppenInfo(ctx, g,
+              admin: admin, ausgetreten: ausgetreten, voll: voll, wartende: wartende);
+        }
         return SafeArea(
           child: SingleChildScrollView(
             child: Padding(

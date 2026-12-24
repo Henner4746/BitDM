@@ -86,15 +86,8 @@ extension _Sperre on _HomeState {
     setState(() {});
   }
 
-  /// Ueber "Gesperrt": Abstand, und in "Liquid Glass" das Schloss des Systems.
-  Widget _schlossOben() => _apple == null
-      ? const SizedBox(height: 40)
-      : ExcludeSemantics(
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Zeichen('lock.fill', groesse: 30, farbe: p.accLight),
-          ),
-        );
+  /// Ueber "Gesperrt".
+  Widget _schlossOben() => const SizedBox(height: 40);
 
   /// Der Start kommt nicht weiter: was los ist, dass nichts verloren ist, und
   /// "Erneut versuchen". Mehr nicht.
@@ -105,6 +98,15 @@ extension _Sperre on _HomeState {
     required String beruhigung,
   }) {
     final laeuft = st.startetGerade;
+    if (_apple != null) {
+      return _appleTafel(key: key, titel: titel, text: [text], kinder: [
+        _hinweisKasten(beruhigung, warnend: false),
+        const SizedBox(height: 16),
+        _appleBuehnenKnopf(t(laeuft ? 'keyStoreTrying' : 'keyStoreRetry'),
+            laeuft ? null : _nochmalStarten, haupt: true),
+        if (st.schluesselspeicherAusweg) ..._speicherAusweg(laeuft: laeuft),
+      ]);
+    }
     return SingleChildScrollView(
       key: key,
       padding: const EdgeInsets.fromLTRB(28, 28, 28, 28),
@@ -157,6 +159,11 @@ extension _Sperre on _HomeState {
     Widget knopf(String text, VoidCallback tun) {
       final hervor = ersterHervorgehoben;
       ersterHervorgehoben = false;
+      if (_apple != null) {
+        return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _appleBuehnenKnopf(text, tun, haupt: hervor));
+      }
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: outlineBtn(text, tun,
@@ -176,6 +183,37 @@ extension _Sperre on _HomeState {
         key: const ValueKey('sperre-erklaerung'),
         style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6));
 
+    if (_apple != null) {
+      return _appleTafel(
+          titel: t('locked'),
+          textKey: const ValueKey('sperre-erklaerung'),
+          text: [t('lockedSub'), t('n_sperre.empfangGesperrt')],
+          kinder: [
+            ..._einladungWartet('einladungslink_app.wartetSperre'),
+            if (_teilen.wartend != null) ...[
+              KeyedSubtree(
+                key: const ValueKey('teilen-erst-entsperren'),
+                child: _hinweisKasten(t('teilen_nach_bitdm.erstEntsperren'), warnend: false),
+              ),
+              const SizedBox(height: 14),
+            ],
+            if (lockFehler != null) ...[_hinweisKasten(lockFehler!), const SizedBox(height: 14)],
+            // Am Mac gibt es davon nur Touch ID und das App-Passwort.
+            if (bio) knopf(t('unlockBio'), _entsperreMitBiometrie),
+            if (_sperreNurPasswort)
+              KeyedSubtree(
+                  key: const ValueKey('sperr-feld'),
+                  child: Column(children: _appleSperrFeld()))
+            else if (pw)
+              knopf(t('unlockPw'), _fragePasswort),
+            if (!bio && !pw) _hinweisKasten(t('lockedNoFactor')),
+            const SizedBox(height: 6),
+            _appleTextKnopf(
+                t(ersterHervorgehoben && !pw ? 'n_sperre.woerterKnopf' : 'n_sperre.anders'),
+                _oeffneSperrHilfe,
+                key: const ValueKey('sperre-anders')),
+          ]);
+    }
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(28, 28, 28, 28),
       child: Column(

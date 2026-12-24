@@ -187,7 +187,9 @@ List<Color> _avatarAusSchema(ColorScheme s) => [
 /// Alle Themen. [systemAkzent] faerbt die beiden Material-Themen ein
 /// (Material You); ohne ihn nehmen sie die Grundfarbe von Material 3. [glas] ist der
 /// Stand des Macs: gibt es dort das Material, kommt am Ende "Liquid Glass" dazu.
-List<Thema> bauThemen({Color? systemAkzent, GlasStand glas = const GlasStand()}) {
+/// [hoherKontrast] geht nur dieses an; alle anderen hebt [lesbarePalette] an.
+List<Thema> bauThemen(
+    {Color? systemAkzent, GlasStand glas = const GlasStand(), bool hoherKontrast = false}) {
   final grund = systemAkzent ?? materialGrundfarbe;
   final mDunkel = ColorScheme.fromSeed(seedColor: grund, brightness: Brightness.dark);
   final mHell = ColorScheme.fromSeed(seedColor: grund);
@@ -379,7 +381,7 @@ List<Thema> bauThemen({Color? systemAkzent, GlasStand glas = const GlasStand()})
       dunkel: true,
       chiffre: _wellen,
     ),
-    ?liquidGlassThema(glas),
+    ?liquidGlassThema(glas, hoch: hoherKontrast),
   ];
 }
 

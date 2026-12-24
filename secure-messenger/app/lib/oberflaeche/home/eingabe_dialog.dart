@@ -75,7 +75,7 @@ extension _EingabeDialog on _HomeState {
                   ),
                   Padding(
                     padding: _apple != null
-                        ? const EdgeInsets.fromLTRB(16, 8, 16, 16)
+                        ? const EdgeInsets.fromLTRB(20, 10, 20, 20)
                         : EdgeInsets.fromLTRB(12, 0, 12, eng ? 2 : 10),
                     child: OverflowBar(alignment: MainAxisAlignment.end, spacing: _apple == null ? 0 : 8, children: [
                       if (ausserdem != null)
@@ -171,7 +171,7 @@ extension _EingabeDialog on _HomeState {
       Padding(
         // Die runden Felder brauchen Luft untereinander.
         padding: EdgeInsets.only(bottom: _apple == null ? 0 : 8),
-        child: TextField(
+        child: Builder(builder: (ctx) => mitFeldnamen(ctx, name, TextField(
         key: key,
         controller: feld,
         focusNode: fokus,
@@ -186,9 +186,8 @@ extension _EingabeDialog on _HomeState {
         onEditingComplete: beiFertig == null || !_amRechner ? null : () {},
         onSubmitted: beiFertig == null || !_amRechner ? null : (_) => beiFertig(),
         style: mono(size: 13, color: p.ink),
-        decoration: InputDecoration(
-            labelText: name, counterText: '', labelStyle: mono(size: 13, color: p.dim)),
-      ),
+        decoration: feldName(ctx, name, mono(size: 13, color: p.dim), counterText: ''),
+      ))),
       );
 
   /// Was an den Eingaben nicht stimmt. Wird von selbst vorgelesen.

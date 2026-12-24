@@ -30,6 +30,30 @@ const Map<String, Map<String, String>> texteNApple = {
     'n_apple.fingerGesperrt':
         'Touch ID is locked after too many attempts. Lock the Mac and sign in with your password once, then it works again.',
     'n_apple.glasSub': 'Apple’s own glass and type. Follows light and dark on your Mac.',
+    'n_apple.folgtMac': 'Follows your Mac',
+    'n_apple.willSchreiben': 'Wants to write to you',
+    'n_apple.mehr': 'More actions',
+    'n_apple.standardMit': 'Default ({frist})',
+    'n_apple.nachrichten': 'Messages',
+    // Haengt am Mac an der Antwort auf "Was BitDM nicht kann" (home/hilfe.dart).
+    'n_apple.geoeffnet':
+        '\n• When you open a file from a chat, the app that opens it may remember its name, also under Recent Items in the Apple menu. BitDM cannot delete that.',
+    // Touch ID am Mac: dort gibt es kein Gesicht, und der Grund steht in Apples Dialog
+    // hinter '"BitDM" is trying to'.
+    'n_apple.bio': 'Touch ID',
+    'n_apple.bioSub': 'Unlock with your finger on this Mac',
+    'n_apple.bioAuf': 'Unlock with Touch ID',
+    'n_apple.bioGrund': 'unlock with your fingerprint',
+    'n_apple.bioUngueltig':
+        'The fingerprints on this Mac were changed. So that nobody can add their own finger and get in, BitDM no longer accepts the old access.',
+    'n_apple.bioAnderer': 'Use another method or your 12 words, then set up Touch ID again.',
+    'n_apple.bioWoerter':
+        'Open BitDM with your 12 words, then set up Touch ID again. Your messages are still here.',
+    'n_apple.bioFertig': 'Touch ID works again.',
+    'n_apple.bioNeuNach': 'BitDM is open. Touch ID only works again once you set it up anew.',
+    'n_apple.bioNeu': 'Set up Touch ID again',
+    'n_apple.bioNur':
+        'If a new finger is added to this Mac, this access stops working. Set up an app password as well. Otherwise only your 12 words help.',
   },
   'de': <String, String>{
     'n_apple.empfangIphone':
@@ -60,5 +84,26 @@ const Map<String, Map<String, String>> texteNApple = {
     'n_apple.fingerGesperrt':
         'Touch ID ist nach zu vielen Versuchen gesperrt. Sperre den Mac und melde dich einmal mit deinem Passwort an, dann geht es wieder.',
     'n_apple.glasSub': 'Apples eigenes Glas und seine Schrift. Folgt Hell und Dunkel deines Macs.',
+    'n_apple.folgtMac': 'Folgt deinem Mac',
+    'n_apple.willSchreiben': 'Möchte dir schreiben',
+    'n_apple.mehr': 'Weitere Aktionen',
+    'n_apple.standardMit': 'Standard ({frist})',
+    'n_apple.nachrichten': 'Nachrichten',
+    'n_apple.geoeffnet':
+        '\n• Öffnest du eine Datei aus einem Chat, merkt sich das Programm dafür vielleicht ihren Namen, auch unter „Benutzte Objekte“ im Apple-Menü. Das kann BitDM nicht löschen.',
+    'n_apple.bio': 'Touch ID',
+    'n_apple.bioSub': 'Mit dem Finger auf diesem Mac entsperren',
+    'n_apple.bioAuf': 'Mit Touch ID entsperren',
+    'n_apple.bioGrund': 'mit deinem Finger entsperren',
+    'n_apple.bioUngueltig':
+        'Die Fingerabdrücke auf diesem Mac wurden geändert. Damit niemand seinen eigenen Finger hinterlegen und hineinkommen kann, nimmt BitDM den alten Zugang nicht mehr an.',
+    'n_apple.bioAnderer': 'Nimm eine andere Methode oder deine 12 Wörter und richte Touch ID dann neu ein.',
+    'n_apple.bioWoerter':
+        'Öffne BitDM mit deinen 12 Wörtern und richte Touch ID dann neu ein. Deine Nachrichten sind noch da.',
+    'n_apple.bioFertig': 'Touch ID öffnet BitDM wieder.',
+    'n_apple.bioNeuNach': 'BitDM ist offen. Touch ID geht erst wieder, wenn du es neu einrichtest.',
+    'n_apple.bioNeu': 'Touch ID neu einrichten',
+    'n_apple.bioNur':
+        'Kommt auf diesem Mac ein neuer Finger dazu, gilt dieser Zugang nicht mehr. Richte zusätzlich ein App-Passwort ein. Sonst helfen nur deine 12 Wörter.',
   },
 };

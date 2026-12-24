@@ -374,7 +374,9 @@ extension _Chatliste on _HomeState {
       Flexible(
         child: AnimatedDefaultTextStyle(
           duration: Bewegung.klein,
-          style: mono(size: 10, weight: FontWeight.w500, color: farbe, spacing: 1.1),
+          // Auf Glas sagt der Punkt die Farbe; Schrift im Akzent waere vor einem Foto
+          // nicht mehr zu lesen.
+          style: mono(size: 10, weight: FontWeight.w500, color: _apple?.seiteText2 ?? farbe, spacing: 1.1),
           child: Text(gross(text),
               maxLines: 1, overflow: TextOverflow.ellipsis),
         ),

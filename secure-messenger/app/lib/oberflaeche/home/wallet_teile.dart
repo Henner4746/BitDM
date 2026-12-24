@@ -232,14 +232,14 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
           Expanded(child: Text(t('walletMainnetOk'), style: h.mono(size: 11, color: p.tintInk, height: 1.4))),
         ]),
       const SizedBox(height: 10),
-      TextField(
+      mitFeldnamen(context, t('walletServer'), TextField(
         key: const ValueKey('wallet-server'),
         controller: _server,
         autocorrect: false,
         enableSuggestions: false,
         style: h.mono(size: 12, color: p.ink),
-        decoration: InputDecoration(labelText: t('walletServer'), labelStyle: h.mono(size: 11, color: p.dim)),
-      ),
+        decoration: feldName(context, t('walletServer'), h.mono(size: 11, color: p.dim)),
+      )),
       const SizedBox(height: 16),
       h.outlineBtn(t('walletCreate'), darf ? () => _tu(_legeAn) : null),
       const SizedBox(height: 18),
@@ -396,14 +396,14 @@ class _WalletServerState extends State<_WalletServer> {
             style: h.mono(size: 15, weight: FontWeight.w600, color: p.ink)),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            TextField(
+            mitFeldnamen(context, t('walletServer'), TextField(
               key: const ValueKey('wallet-server-feld'),
               controller: _feld,
               autocorrect: false,
               enableSuggestions: false,
               style: h.mono(size: 12, color: p.ink),
-              decoration: InputDecoration(labelText: t('walletServer'), labelStyle: h.mono(size: 11, color: p.dim)),
-            ),
+              decoration: feldName(context, t('walletServer'), h.mono(size: 11, color: p.dim)),
+            )),
             const SizedBox(height: 10),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final s in _bekannteServer[widget.wallet.netz] ?? const <String>[])

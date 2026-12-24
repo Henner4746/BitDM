@@ -68,11 +68,19 @@ abstract final class _Lager {
 /// Ein Zeichen. Sagt der Vorlesefunktion nichts: den Namen traegt der Knopf.
 class Zeichen extends StatefulWidget {
   const Zeichen(this.name,
-      {super.key, this.groesse = 15, this.gewicht = Gewicht.normal, required this.farbe});
+      {super.key, this.groesse = 15, this.gewicht = Gewicht.normal, required Color this.farbe});
+
+  /// Das Zeichen von BitDM selbst, in seinen eigenen Farben, wie im Dock.
+  const Zeichen.derApp({super.key, required this.groesse})
+      : name = 'bitdm.app',
+        gewicht = Gewicht.normal,
+        farbe = null;
 
   final String name;
   final double groesse, gewicht;
-  final Color farbe;
+
+  /// Null: in seinen eigenen Farben.
+  final Color? farbe;
 
   @override
   State<Zeichen> createState() => _ZeichenState();

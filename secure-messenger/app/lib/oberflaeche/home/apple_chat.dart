@@ -18,7 +18,7 @@ extension _AppleChat on _HomeState {
         st.verlaufVon(cid),
         _chatHinweise(cid),
         rand: EdgeInsets.fromLTRB(
-            _appleLinks + 16, platz.kopf + 10, 16, platz.fuss + 8),
+            _appleLinks + 16, platz.kopf + 14, 16, platz.fuss + 14),
         knopf: (neue, tun) =>
             _MeldetNachUnten(stand: _nachUntenStand, neue: neue, tun: tun),
       ),
@@ -104,16 +104,18 @@ extension _AppleChat on _HomeState {
                 onTap: notizen ? null : auf,
                 bau: (ueber, druck, fokus) => _glasForm(
                   griff: true,
-                  SizedBox(
-                    height: _appleKnopf,
+                  // MINDESTENS so hoch: bei "Sehr gross" passen Name und Unterzeile nicht
+                  // in 36 Punkt.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: _appleKnopf),
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 0, 15, 0),
+                      padding: const EdgeInsets.fromLTRB(4, 2, 15, 2),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         if (g != null) _appleGruppenbild(g, 28) else _appleBild(cid, 28),
                         const SizedBox(width: 8),
                         Flexible(
                           child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(mainAxisSize: MainAxisSize.min, children: [
@@ -221,8 +223,7 @@ extension _AppleChat on _HomeState {
             ),
         ]),
       ),
-      if (st.fernloeschung.faellig != null)
-        Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: _mitPalette(f.palAufGlas, fernBanner)),
+      ..._appleFernBalken(),
       if (st.angeheftete(cid).isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
@@ -296,13 +297,8 @@ extension _AppleChat on _HomeState {
           final leer = wert.text.trim().isEmpty;
           final bilder = _bearbeitungsZiel == null && _teilen.vorbereitetFuer(cid).isNotEmpty;
           if (leer && !bilder && st.spracheMoeglich && _bearbeitungsZiel == null) {
-            return _NichtSofort(
-              key: const ValueKey('mikro-bereit'),
-              onTap: () => _starteAufnahme(cid),
-              child: IgnorePointer(
-                child: _appleRundknopf('mic', t('voice'), () => _starteAufnahme(cid), imTitel: false),
-              ),
-            );
+            return _appleErstBeimLoslassen('mic', t('voice'), () => _starteAufnahme(cid),
+                key: const ValueKey('mikro-bereit'));
           }
           final bereit = !leer || bilder;
           return Tooltip(
@@ -383,16 +379,30 @@ extension _AppleChat on _HomeState {
         ),
       ),
       const SizedBox(width: 8),
-      _NichtSofort(
-        key: const ValueKey('mikro-laeuft'),
-        onTap: () => _schickeAufnahme(cid),
-        child: IgnorePointer(
-          child: _appleRundknopf('arrow.up', t('voiceSend'), () => _schickeAufnahme(cid),
-              imTitel: false, ton: f.blase, farbe: f.aufTon),
-        ),
-      ),
+      _appleErstBeimLoslassen('arrow.up', t('voiceSend'), () => _schickeAufnahme(cid),
+          key: const ValueKey('mikro-laeuft'), ton: f.blase, farbe: f.aufTon),
     ];
   }
+
+  /// Aufnehmen und die Aufnahme senden ([_NichtSofort]). DER NAME UND DIE AKTION STEHEN
+  /// AUF EINEM KNOTEN: der Knopf darunter nimmt keinen Druck an, und ohne das hier hing
+  /// die Aktion fuer die Vorlesefunktion namenlos am ganzen Fenster.
+  Widget _appleErstBeimLoslassen(String zeichen, String name, VoidCallback tun,
+          {required Key key, Color? ton, Color? farbe}) =>
+      Semantics(
+        container: true,
+        button: true,
+        label: name,
+        onTap: tun,
+        excludeSemantics: true,
+        child: _NichtSofort(
+          key: key,
+          onTap: tun,
+          child: IgnorePointer(
+            child: _appleRundknopf(zeichen, name, tun, imTitel: false, ton: ton, farbe: farbe),
+          ),
+        ),
+      );
 
   // ---- Blasen ----
 
@@ -431,9 +441,12 @@ extension _AppleChat on _HomeState {
             .contains(m.kind) &&
         !m.widerrufen;
     final farbe = me ? f.blase : f.fremd;
+    // Wie weit links von der Blase die Seitenleiste aufhoert; dahinter geht der Inhalt
+    // als Spiegelbild weiter ([AppleSpiegel]).
+    final spiegel = me || !_appleMitSeite || f.deckend ? null : gruppe ? 50.0 : 16.0;
 
     final Widget inhalt = foto
-        ? _appleFoto(cid, m, a)
+        ? _appleFoto(cid, m, a, spiegel)
         : _mitPalette(me ? f.palInBlase : p, () {
             final spalte = Column(
               mainAxisSize: MainAxisSize.min,
@@ -445,7 +458,7 @@ extension _AppleChat on _HomeState {
               ],
             );
             return CustomPaint(
-              painter: _AppleBlasenform(farbe, rechts: me, zipfel: letzteImZug),
+              painter: _AppleBlasenform(farbe, rechts: me, zipfel: letzteImZug, spiegel: spiegel),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
                 child: fest
@@ -482,8 +495,7 @@ extension _AppleChat on _HomeState {
     );
     final mitGesicht = gruppe && !me;
     return Padding(
-      padding: EdgeInsets.only(
-          top: reaktionen.isEmpty ? 0 : 12, bottom: letzteImZug ? 10 : zeigeFuss ? 5 : 2),
+      padding: EdgeInsets.only(bottom: letzteImZug ? 10 : zeigeFuss ? 5 : 2),
       child: Column(crossAxisAlignment: me ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
         if (mitGesicht && ersteImZug)
           Padding(
@@ -507,8 +519,10 @@ extension _AppleChat on _HomeState {
                             child: _appleBild(m.senderId, 26))
                         : null),
               Flexible(
-                child: Stack(clipBehavior: Clip.none, children: [
-                  Column(
+                child: _AppleMitReaktion(
+                  rechts: me,
+                  reaktion: reaktionen.isEmpty ? null : reaktionsLeiste(cid, m, reaktionen),
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: me ? CrossAxisAlignment.end : CrossAxisAlignment.start,
                     children: [
@@ -525,14 +539,7 @@ extension _AppleChat on _HomeState {
                             child: const SizedBox.shrink()),
                     ],
                   ),
-                  if (reaktionen.isNotEmpty)
-                    Positioned(
-                      top: -13,
-                      left: me ? -10 : null,
-                      right: me ? null : -10,
-                      child: reaktionsLeiste(cid, m, reaktionen),
-                    ),
-                ]),
+                ),
               ),
             ],
           )),
@@ -575,18 +582,20 @@ extension _AppleChat on _HomeState {
               true,
               AppleDruck(
                 onTap: los,
+                // [pal] UND NICHT [p]: gebaut wird spaeter, und dann gilt wieder die
+                // Palette des Themas. In der eigenen Blase war der Knopf blau auf blau.
                 bau: (_, druck, fokus) => AppleRing(
                   an: fokus,
-                  farbe: p.accent,
+                  farbe: pal.accent,
                   child: Container(
                     key: ValueKey('sprache-spielen-${a.messageId}'),
                     width: 30,
                     height: 30,
                     alignment: Alignment.center,
                     decoration: ShapeDecoration(
-                        color: druck ? p.accent.withValues(alpha: 0.75) : p.accent,
+                        color: druck ? pal.accent.withValues(alpha: 0.75) : pal.accent,
                         shape: const CircleBorder()),
-                    child: Zeichen(spielt ? 'pause.fill' : 'play.fill', groesse: 13, farbe: p.onAcc),
+                    child: Zeichen(spielt ? 'pause.fill' : 'play.fill', groesse: 13, farbe: pal.onAcc),
                   ),
                 ),
               ),
@@ -626,9 +635,9 @@ extension _AppleChat on _HomeState {
                     child: Container(
                       key: ValueKey('sprache-tempo-${a.messageId}'),
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                      decoration: ShapeDecoration(color: ueber ? p.tint : p.surf2, shape: const StadiumBorder()),
+                      decoration: ShapeDecoration(color: ueber ? pal.tint : pal.surf2, shape: const StadiumBorder()),
                       child: Text(_tempoText(s.tempo),
-                          style: systemschrift(11, gewicht: FontWeight.w600, farbe: p.ink)),
+                          style: systemschrift(11, gewicht: FontWeight.w600, farbe: pal.ink)),
                     ),
                   ),
                 ),
@@ -640,43 +649,87 @@ extension _AppleChat on _HomeState {
     );
   }
 
-  Widget _appleFoto(String cid, Message m, AnhangEintrag a) {
+  Widget _appleFoto(String cid, Message m, AnhangEintrag a, double? spiegel) {
     final f = _apple!;
-    return _knopfAnsage(t('barrierefreiheit_semantik.bildOeffnen'), true, GestureDetector(
-      key: ValueKey('bild-${m.id}'),
-      onTap: () => zeigeBild(cid, a),
-      child: ClipRSuperellipse(
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          width: 300,
-          height: 210,
-          color: f.gruppe,
-          alignment: Alignment.center,
-          child: FutureBuilder<Uint8List?>(
-            future: st.anhangVorschau(cid, a),
-            builder: (_, s) {
-              Widget geht() => Text(t('imageUnreadable'),
-                  textAlign: TextAlign.center, style: systemschrift(11, farbe: f.text2));
-              if (s.connectionState != flutter.ConnectionState.done) return const SizedBox.shrink();
-              final b = s.data;
-              if (b == null) return geht();
-              return Image.memory(b,
-                  width: 300, height: 210, fit: BoxFit.cover, cacheWidth: 900,
-                  errorBuilder: (_, _, _) => geht());
-            },
-          ),
-        ),
+    const breit = 300.0, hoch = 210.0;
+    return FutureBuilder<Uint8List?>(
+      future: st.anhangVorschau(cid, a),
+      builder: (_, s) {
+        Widget geht() => Text(t('imageUnreadable'),
+            textAlign: TextAlign.center, style: systemschrift(11, farbe: f.text2));
+        final fertig = s.connectionState == flutter.ConnectionState.done;
+        final b = s.data;
+        return Stack(clipBehavior: Clip.none, children: [
+          if (spiegel != null && b != null)
+            Positioned(
+              left: -2 * spiegel - breit,
+              width: breit,
+              height: hoch,
+              child: AppleSpiegel(b, grund: f.grund, dunkel: f.dunkel),
+            ),
+          _knopfAnsage(t('barrierefreiheit_semantik.bildOeffnen'), true, GestureDetector(
+            key: ValueKey('bild-${m.id}'),
+            onTap: () => zeigeBild(cid, a),
+            child: ClipRSuperellipse(
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                width: breit,
+                height: hoch,
+                color: f.gruppe,
+                alignment: Alignment.center,
+                child: !fertig
+                    ? null
+                    : b == null
+                        ? geht()
+                        : Image.memory(b,
+                            width: breit, height: hoch, fit: BoxFit.cover, cacheWidth: 900,
+                            errorBuilder: (_, _, _) => geht()),
+              ),
+            ),
+          )),
+        ]);
+      },
+    );
+  }
+}
+
+/// Eine Blase und die Reaktionen auf ihrer oberen Ecke.
+///
+/// DER PLATZ DAFUER GEHOERT DAZU: ragten sie aus dem Stack hinaus, zeichnete Flutter sie
+/// zwar, nahm dort aber keinen Klick an. Nur die untere Haelfte liess sich treffen.
+class _AppleMitReaktion extends StatelessWidget {
+  const _AppleMitReaktion({required this.rechts, required this.reaktion, required this.child});
+
+  final bool rechts;
+  final Widget? reaktion, child;
+
+  /// So weit stehen sie ueber die Blase hinaus, nach oben und zur Seite.
+  static const oben = 13.0, seite = 10.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final da = reaktion != null;
+    return Stack(children: [
+      Padding(
+        padding: EdgeInsets.only(
+            top: da ? oben : 0, left: da && rechts ? seite : 0, right: da && !rechts ? seite : 0),
+        child: child,
       ),
-    ));
+      if (da) Positioned(top: 0, left: rechts ? 0 : null, right: rechts ? null : 0, child: reaktion!),
+    ]);
   }
 }
 
 /// Eine Blase wie in Nachrichten: rund, und die letzte eines Zugs mit Zipfel.
 class _AppleBlasenform extends CustomPainter {
-  const _AppleBlasenform(this.farbe, {required this.rechts, required this.zipfel});
+  const _AppleBlasenform(this.farbe, {required this.rechts, required this.zipfel, this.spiegel});
 
   final Color farbe;
   final bool rechts, zipfel;
+
+  /// Gesetzt: dieselbe Blase noch einmal, gespiegelt an einer Linie so weit links von
+  /// ihr. Sie liegt unter der Seitenleiste, und deren Glas macht sie weich.
+  final double? spiegel;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -684,6 +737,12 @@ class _AppleBlasenform extends CustomPainter {
     final r = math.min(17.0, size.height / 2);
     canvas.drawRSuperellipse(
         RSuperellipse.fromRectAndRadius(Offset.zero & size, Radius.circular(r)), stift);
+    if (spiegel case final s?) {
+      canvas.drawRSuperellipse(
+          RSuperellipse.fromRectAndRadius(
+              Rect.fromLTWH(-2 * s - size.width, 0, size.width, size.height), Radius.circular(r)),
+          stift);
+    }
     if (!zipfel) return;
     if (!rechts) {
       canvas
@@ -705,7 +764,10 @@ class _AppleBlasenform extends CustomPainter {
 
   @override
   bool shouldRepaint(_AppleBlasenform alt) =>
-      alt.farbe != farbe || alt.rechts != rechts || alt.zipfel != zipfel;
+      alt.farbe != farbe ||
+      alt.rechts != rechts ||
+      alt.zipfel != zipfel ||
+      alt.spiegel != spiegel;
 }
 
 /// Reicht den Stand des Knopfs "nach unten" von der Liste auf das Glas.

@@ -581,6 +581,11 @@ extension _Zugriff on _HomeState {
             ? (on ? t('on2') : t('offMethod'))
             : (on ? t(key == 'pw' ? 'n_notfall.aendern' : 'remove') : t('add'));
 
+    if (_apple != null) {
+      return _appleMethode(key,
+          an: on, laeuft: laeuft, blockiert: blockiert, ungueltig: ungueltig, rechts: right);
+    }
+
     // ALS KNOPF ANSAGEN, UND OB ER GERADE GEHT.
     //
     // Die ganze Zeile ist das Bedienelement; ein eigenes "SET UP" gibt es

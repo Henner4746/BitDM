@@ -53,6 +53,39 @@ extension _Notfall on _HomeState {
             : t(knapp ? 'n_notfall.fernKurz' : 'wipeBanner'))
         .replaceFirst('{s}', '${sek < 0 ? 0 : sek}')
         .replaceFirst('{m}', '${(sek / 60).ceil()}');
+    Future<void> stoppe() async {
+      // NUR MIT FRISCHER ANMELDUNG. Sonst haelt jeder, der das entsperrte
+      // Telefon gerade hat, die Loeschung auf, die wegen ihm laeuft.
+      if (!await frischBestaetigt(
+          frage: t('wipeCancelAsk'),
+          // "Abbrechen" hiesse hier zweierlei: die Loeschung oder die Frage.
+          ja: t('n_notfall.fernStoppen'),
+          nein: t('n_notfall.fernWeiter'))) {
+        return;
+      }
+      await st.brichFernloeschungAb();
+      _hinweis(t('wipeCancelled'));
+    }
+
+    if (_apple case final f?) {
+      return Container(
+        key: const ValueKey('fern-banner'),
+        padding: const EdgeInsets.fromLTRB(14, 7, 8, 7),
+        // Rot genug, dass man es nicht uebersieht, und die Schrift bleibt lesbar.
+        decoration: ShapeDecoration(
+            color: f.rot.withValues(alpha: f.dunkel ? 0.3 : 0.16),
+            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18))),
+        child: Row(children: [
+          Zeichen('exclamationmark.triangle.fill', groesse: 14, farbe: f.rotText),
+          const SizedBox(width: 9),
+          Expanded(
+              child: Text(text,
+                  style: systemschrift(12, gewicht: FontWeight.w600, farbe: f.glasText, hoehe: 1.3))),
+          const SizedBox(width: 10),
+          _appleKapsel(t('cancel'), stoppe, haupt: true, klein: true),
+        ]),
+      );
+    }
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: knapp ? 1.2 : 2,
       child: Container(
@@ -64,19 +97,7 @@ extension _Notfall on _HomeState {
         Expanded(child: Text(text,
             style: mono(size: 12, weight: FontWeight.w600, color: p.tintInk, height: 1.4))),
         const SizedBox(width: 8),
-        outlineBtn(t('cancel'), () async {
-          // NUR MIT FRISCHER ANMELDUNG. Sonst haelt jeder, der das entsperrte
-          // Telefon gerade hat, die Loeschung auf, die wegen ihm laeuft.
-          if (!await frischBestaetigt(
-              frage: t('wipeCancelAsk'),
-              // "Abbrechen" hiesse hier zweierlei: die Loeschung oder die Frage.
-              ja: t('n_notfall.fernStoppen'),
-              nein: t('n_notfall.fernWeiter'))) {
-            return;
-          }
-          await st.brichFernloeschungAb();
-          _hinweis(t('wipeCancelled'));
-        }, padding: EdgeInsets.all(knapp ? 5 : 8)),
+        outlineBtn(t('cancel'), stoppe, padding: EdgeInsets.all(knapp ? 5 : 8)),
       ]),
       ),
     );

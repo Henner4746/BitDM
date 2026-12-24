@@ -5,16 +5,21 @@
 // ohne es nichts laeuft, dass es hell und dunkel folgt, ohne Durchsicht dasselbe Thema
 // bleibt, und dass darin nichts mehr nach der Pixelschrift aussieht.
 
+import 'dart:io';
+
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/glas.dart';
-import 'package:bitdm/core/models.dart';
+import 'package:bitdm/core/messenger_core.dart' hide ConnectionState;
+import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/apple_spiegel.dart';
 import 'package:bitdm/oberflaeche/apple_stil.dart';
 import 'package:bitdm/oberflaeche/glas_ebene.dart';
 import 'package:bitdm/oberflaeche/lesbar.dart';
 import 'package:bitdm/themen.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -33,10 +38,12 @@ void main() {
   /// Was an den Mac ging: ob das Fenster umgebaut ist, und die Formen je Ebene.
   final gesetzt = <bool>[];
   final formen = <String, Map<Object?, Object?>>{};
+  final nummern = <int>[];
 
   setUp(() {
     gesetzt.clear();
     formen.clear();
+    nummern.clear();
     stand = macStand();
     Glas.instanz = Glas();
     final bote = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -50,6 +57,7 @@ void main() {
         case 'formen':
           final a = c.arguments as Map;
           formen[a['ebene'] as String] = a['formen'] as Map;
+          nummern.add(a['nr'] as int);
       }
       return null;
     });
@@ -108,8 +116,13 @@ void main() {
     await warte(tester);
   }
 
-  final reiterEinstellungen = find.byWidgetPredicate(
-      (w) => w is Text && (w.data ?? '').toLowerCase() == 'einstellungen');
+  /// Ein Reiter: in "Liquid Glass" ein Zeichen, in jedem anderen Thema sein Wort.
+  Finder reiter(String id, String wort) => find.byWidgetPredicate((w) =>
+      w.key == ValueKey('reiter-$id') ||
+      w is Text && (w.data ?? '').toLowerCase() == wort.toLowerCase());
+  final reiterEinstellungen = reiter('set', 'einstellungen');
+  final reiterId = reiter('id', 'meine id');
+  final reiterChats = reiter('chats', 'chats');
 
   /// Wie es der Mac von sich aus meldet.
   Future<void> meldet(WidgetTester tester, Map<String, Object?> neu) async {
@@ -155,6 +168,9 @@ void main() {
       expect(farben(tester), isNotNull);
       expect(gesetzt.last, isTrue);
       expect(formen['haupt'], isNotEmpty);
+      // Der Mac wirft weg, was von einer juengeren Meldung ueberholt wurde.
+      expect(nummern, [...nummern]..sort());
+      expect(nummern.toSet(), hasLength(nummern.length));
 
       await tippe(tester, find.byKey(const ValueKey('thema-nocturne')));
       expect(farben(tester), isNull);
@@ -235,7 +251,7 @@ void main() {
         await meldet(tester, neu);
         expect(st.einstellungen.thema, 'liquidGlass');
         expect(farben(tester)!.deckend, isTrue);
-        expect(tester.widgetList<GlasForm>(find.byType(GlasForm)).where((f) => f.deckend == null && !f.ohneGlas),
+        expect(tester.widgetList<GlasForm>(find.byType(GlasForm)).where((f) => f.deckend == null),
             isEmpty, reason: 'eine Tafel ohne Glas UND ohne Flaeche waere unsichtbar');
         expect(tester.getRect(find.byKey(const ValueKey('eingabezeile'))), feld,
             reason: 'nur die Durchsicht geht, nicht der Aufbau');
@@ -308,14 +324,12 @@ void main() {
             voll: true, () async {
           pruefe(tester, 'Liste');
           await tippe(tester, reiterEinstellungen.last);
-          // Die Themenkacheln zeigen ihre eigene Schrift, dafuer sind sie da.
           for (final (text, familie) in zeilen(tester)) {
-            if (bauThemen().any((t) => t.nameIn('de') == text)) continue;
             expect(familie, isNot(anyOf('Doto', 'Chivo Mono')), reason: 'Einstellungen: "$text"');
           }
-          await tippe(tester, find.text('Meine ID').last);
+          await tippe(tester, reiterId.last);
           pruefe(tester, 'Meine ID');
-          await tippe(tester, find.text('Chats').last);
+          await tippe(tester, reiterChats.last);
           await tippe(tester, find.text('Ben Hartmann').first);
           pruefe(tester, 'Chat');
         });
@@ -343,13 +357,200 @@ void main() {
     });
   }
 
-  testWidgets('JEDER KNOPF HAT EINEN NAMEN', (tester) async {
+  testWidgets('JEDER KNOPF HAT EINEN NAMEN, auch die Aufnahme', (tester) async {
+    final griff = tester.ensureSemantics();
+    await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {
+      st.spracheMoeglich = true;
+      await tippe(tester, find.text('Ben Hartmann').first);
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      // Der Name und die Aktion gehoeren zusammen, und der Knoten ist so gross wie der
+      // Knopf. Vorher hing die Aktion namenlos am ganzen Fenster.
+      final knoten = tester.getSemantics(find.byKey(const ValueKey('mikro-bereit')));
+      final d = knoten.getSemanticsData();
+      expect(d.label, 'Sprachnachricht');
+      expect(d.hasAction(SemanticsAction.tap), isTrue);
+      expect(knoten.rect.size, const Size(36, 36));
+    });
+    griff.dispose();
+  });
+
+  testWidgets('SCHMAL liegen die drei Knoepfe des Fensters auf eigenem Glas', (tester) async {
+    await auf(tester, TargetPlatform.macOS,
+        groesse: const Size(620, 700), thema: 'liquidGlass', voll: true, () async {
+      bool ampel() => formen['haupt']!.values.any((f) {
+            final l = ((f! as Map)['lage'] as List).cast<double>();
+            return l[0] == 8 && l[1] == 8 && l[3] == 36 && (f as Map)['kante'] == null;
+          });
+      expect(ampel(), isTrue, reason: 'in der Liste');
+      await tippe(tester, find.text('Ben Hartmann').first);
+      expect(ampel(), isTrue, reason: 'im Chat');
+      // Im Vollbild gibt es sie nicht.
+      await meldet(tester, {...macStand(), 'oben': 0.0});
+      expect(ampel(), isFalse);
+    });
+  });
+
+  testWidgets('DER BALKEN DER FERNLOESCHUNG steht unter jedem Kopf', (tester) async {
+    for (final groesse in const [Size(1280, 800), Size(620, 800)]) {
+      await auf(tester, TargetPlatform.macOS, groesse: groesse, thema: 'liquidGlass', () async {
+        final balken = find.byKey(const ValueKey('fern-banner'));
+        final v = st.aktiveKontakte.where((k) => !st.istNotizen(k.id)).map((k) => k.id).take(2).toList();
+        await tester.runAsync(() => st.setzeFernloeschung(Fernloeschung(an: true, schwelle: 2, vertraute: v)));
+        v.forEach(kern.simuliereLoeschanfrage);
+        await warte(tester);
+        expect(st.fernloeschung.faellig, isNotNull);
+        expect(balken.hitTestable(), findsOneWidget, reason: 'Chatliste, $groesse');
+        for (final (wo, was) in [
+          ('Meine ID', reiterId.last), ('Einstellungen', reiterEinstellungen.last),
+          ('Chatliste', reiterChats.last), ('Hinzufuegen', find.byKey(const ValueKey('neu'))),
+        ]) {
+          await tippe(tester, was);
+          expect(balken.hitTestable(), findsOneWidget, reason: '$wo, $groesse');
+        }
+        await tester.runAsync(() => st.brichFernloeschungAb());
+        await warte(tester);
+        expect(balken, findsNothing);
+      });
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  for (final wie in ['Menue', 'Fristblatt']) {
+    testWidgets('ALLES LOESCHEN, WAEHREND EIN $wie OFFEN IST, stuerzt nicht ab', (tester) async {
+      await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {
+        await tippe(tester, find.text('Ben Hartmann').first);
+        wie == 'Menue'
+            ? await tester.tap(find.text('Bis morgen um zehn!').last,
+                buttons: kSecondaryButton, warnIfMissed: false)
+            : await tester.tap(find.byKey(const ValueKey('frist-knopf')));
+        await warte(tester);
+        expect(formen.keys.where((e) => e.startsWith('blatt')), isNotEmpty);
+        await tester.runAsync(() => st.allesLoeschen());
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(tester.takeException(), isNull);
+        }
+      });
+    });
+  }
+
+  testWidgets('EINE REAKTION laesst sich auf ihrer ganzen Hoehe anklicken', (tester) async {
+    await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {
+      await tippe(tester, find.text('Ben Hartmann').first);
+      final pille = find.ancestor(of: find.text('😂').last, matching: find.byType(GestureDetector)).first;
+      final r = tester.getRect(pille), ziel = tester.renderObject(pille);
+      for (final p in [r.topCenter + const Offset(0, 1), r.center, r.bottomCenter - const Offset(0, 1),
+          r.centerLeft + const Offset(2, 0), r.centerRight - const Offset(2, 0)]) {
+        final treffer = HitTestResult();
+        tester.binding.hitTestInView(treffer, p, tester.view.viewId);
+        expect(treffer.path.any((e) => e.target == ziel), isTrue, reason: '$p in $r');
+      }
+    });
+  });
+
+  testWidgets('DIE EIGENE SPRACHNACHRICHT hat einen Knopf in der Schriftfarbe der Blase',
+      (tester) async {
+    final ordner = Directory.systemTemp.createTempSync('glas-ton');
+    addTearDown(() => ordner.deleteSync(recursive: true));
+    await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {
+      st.spracheMoeglich = true;
+      final ton = File('${ordner.path}/ton.m4a')..writeAsBytesSync(List.filled(200, 0));
+      final ben = st.aktiveKontakte.firstWhere((k) => st.spitznameVon(k.id) == 'Ben Hartmann').id;
+      const name = 'Sprachnachricht-20261224-091500.m4a';
+      for (final ich in [true, false]) {
+        final von = ich ? st.meineAdresse : ben;
+        kern.simuliereAnhang(
+            Message(id: 'ton-$ich', chatId: ben, senderId: von, text: name, kind: MessageKind.anhang,
+                isMine: ich, timestamp: DateTime.now().toUtc(), status: MessageStatus.delivered),
+            AnhangEintrag(messageId: 'ton-$ich', chatId: ben, senderId: von, name: name,
+                groesse: 200, zustand: AnhangZustand.da, pfad: ton.path));
+      }
+      await tippe(tester, find.text('Ben Hartmann').first);
+      final f = farben(tester)!;
+      for (final (ich, soll) in [(true, f.palInBlase.accent), (false, f.akzent)]) {
+        final knopf = tester.widget<Container>(find.byKey(ValueKey('sprache-spielen-ton-$ich')));
+        expect((knopf.decoration! as ShapeDecoration).color, soll);
+      }
+    });
+  });
+
+  for (final groesse in const [Size(1280, 800), Size(560, 640)]) {
+    testWidgets('SCHRIFT "SEHR GROSS" laeuft auf ${groesse.width.toInt()} nirgends ueber', (tester) async {
+      await auf(tester, TargetPlatform.macOS, groesse: groesse, thema: 'liquidGlass', voll: true, () async {
+        await tester.runAsync(
+            () => st.setzeEinstellungen(st.einstellungen.copyWith(schriftGroesse: 'sehrgross')));
+        await warte(tester);
+        for (final was in [reiterId.last, reiterEinstellungen.last, reiterChats.last, find.text('Ben Hartmann').first]) {
+          await tippe(tester, was);
+          expect(tester.takeException(), isNull, reason: '$was');
+        }
+        await tippe(tester, find.text('Ben Hartmann').last);
+        expect(tester.takeException(), isNull, reason: 'Info');
+      });
+    });
+  }
+
+  testWidgets('BITDMS "HOHER KONTRAST" wirkt auch auf Glas', (tester) async {
+    await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {
+      Color vorschau() => tester.widget<Text>(find.text('Perfekt, dann bis Samstag').first).style!.color!;
+      final vorher = vorschau(), linie = farben(tester)!.linie;
+      await tester.runAsync(() => st.setzeEinstellungen(st.einstellungen.copyWith(hoherKontrast: true)));
+      await warte(tester);
+      expect(vorschau().a, greaterThan(vorher.a + 0.2));
+      expect(farben(tester)!.linie, isNot(linie));
+      expect(farben(tester)!.deckend, isFalse, reason: 'das Glas bleibt');
+      await tester.runAsync(() => st.setzeEinstellungen(st.einstellungen.copyWith(hoherKontrast: false)));
+      await warte(tester);
+      expect(vorschau(), vorher);
+    });
+  });
+
+  testWidgets('JEDE ZEILE DER LISTE IST GLEICH HOCH', (tester) async {
+    await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {
+      final hoehen = {
+        for (final name in ['Ben Hartmann', 'Wochenende am See', 'Clara Winter', 'David'])
+          tester.getSize(find.ancestor(of: find.text(name).first, matching: find.byType(Container)).first).height
+      };
+      expect(hoehen, hasLength(1));
+    });
+  });
+
+  testWidgets('EIN FELD NENNT SEINEN NAMEN als Platzhalter, und der Vorlesefunktion immer',
+      (tester) async {
     final griff = tester.ensureSemantics();
     await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {
       await tippe(tester, find.text('Ben Hartmann').first);
-      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await tippe(tester, find.bySemanticsLabel(textFuer('de', 'barrierefreiheit_semantik.mehrAnhaengen')));
+      await tippe(tester, find.text('Neue Umfrage'));
+      final feld = find.widgetWithText(TextField, 'Frage');
+      expect(tester.widget<TextField>(feld).decoration!.labelText, isNull);
+      expect(tester.getSize(feld).height, lessThanOrEqualTo(34));
+      await tester.enterText(feld, 'Wer bringt Holz mit?');
+      await warte(tester);
+      expect(tester.getSemantics(find.widgetWithText(TextField, 'Wer bringt Holz mit?')).label,
+          contains('Frage'));
+      expect(tester.takeException(), isNull);
     });
     griff.dispose();
+  });
+
+  test('DER WIDERSCHEIN EINES FOTOS bleibt unter der Schrift hell oder dunkel genug', () {
+    for (final (dunkel, grund) in [(false, const Color(0xFFFFFFFF)), (true, const Color(0xFF1E1E1E))]) {
+      final punkte = Uint8List.fromList([
+        for (final c in [0xFF000000, 0xFFFFFFFF, 0xFFFF0000, 0xFF00FF00, 0xFF0000FF, 0xFFF07A4B])
+          ...[(c >> 16) & 255, (c >> 8) & 255, c & 255, 255]
+      ]);
+      final aus = widerschein(punkte, grund: grund, dunkel: dunkel);
+      final farben = [
+        for (var i = 0; i < aus.length; i += 4) Color.fromARGB(255, aus[i], aus[i + 1], aus[i + 2])
+      ];
+      for (final c in farben) {
+        dunkel
+            ? expect(c.computeLuminance(), lessThanOrEqualTo(hellsteHelligkeit + 0.01))
+            : expect(c.computeLuminance(), greaterThanOrEqualTo(dunkelsteHelligkeit - 0.01));
+      }
+      expect(farben.toSet(), hasLength(farben.length), reason: 'die Farbe kommt an');
+    }
   });
 
   test('KONTRAST: jede Schrift hat 4,5 : 1, hell und dunkel, bei jeder Akzentfarbe', () {
@@ -365,8 +566,12 @@ void main() {
           traegt('gedaempfter Text auf $wo', f.text2, g);
           traegt('Akzentschrift auf $wo', f.akzentText, g);
           traegt('Warnschrift auf $wo', f.rotText, g);
+          if (wo != 'fremde Blase') {
+            traegt('Warnschrift auf einem Knopf auf $wo', f.rotText, Color.alphaBlend(f.fuell, g));
+          }
         }
         traegt('eigene Blase', f.aufAkzent, f.blase);
+        traegt('Knopf zum Loeschen', const Color(0xFFFFFFFF), f.rotFlaeche);
         traegt('gewaehlte Zeile', const Color(0xFFFFFFFF), f.auswahl);
         traegt('gewaehlte Zeile hinten', f.text, f.auswahlMatt);
         traegt('Zitat in der eigenen Blase', f.palInBlase.muted,

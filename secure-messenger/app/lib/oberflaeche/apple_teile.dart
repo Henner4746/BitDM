@@ -87,9 +87,11 @@ class _AppleDruckState extends State<AppleDruck> {
 /// Der Ring um das, was die Tastatur gerade meint. Ausserhalb, damit nichts
 /// verrutscht.
 class AppleRing extends StatelessWidget {
-  const AppleRing({super.key, required this.an, required this.farbe, required this.child});
+  const AppleRing(
+      {super.key, required this.an, required this.farbe, this.rundung = 99, required this.child});
 
   final bool an;
+  final double rundung;
   final Color farbe;
   final Widget child;
 
@@ -102,7 +104,7 @@ class AppleRing extends StatelessWidget {
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(99),
+                    borderRadius: BorderRadius.circular(rundung),
                     border: Border.all(color: farbe.withValues(alpha: 0.55), width: 3)),
               ),
             ),
@@ -111,7 +113,8 @@ class AppleRing extends StatelessWidget {
 }
 
 /// Ein Knopf wie NSButton: eine Kapsel, gefuellt in der Akzentfarbe ([haupt]) oder
-/// grau. [klein]: 28 Punkt hoch statt 36.
+/// grau. [warnend]: danach ist etwas weg; als [haupt] ganz rot, sonst rote Schrift.
+/// [klein]: 28 Punkt hoch statt 36.
 class AppleKapsel extends StatelessWidget {
   const AppleKapsel(this.text, this.onTap,
       {super.key,
@@ -136,11 +139,11 @@ class AppleKapsel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final f = AppleStil.von(context)!;
+    final f = AppleStil.fest(context);
     final an = onTap != null;
     final farbe = !an
         ? (schrift ?? f.text2).withValues(alpha: 0.6)
-        : schrift ?? (warnend ? f.rotText : haupt ? f.aufAkzent : f.text);
+        : schrift ?? (haupt ? (warnend ? Colors.white : f.aufAkzent) : warnend ? f.rotText : f.text);
     return Semantics(
       container: true,
       button: true,
@@ -160,7 +163,7 @@ class AppleKapsel extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: klein ? 13 : 18, vertical: klein ? 5 : 8),
               decoration: ShapeDecoration(
                 // NICHT BEDIENBAR heisst blass, wie ueberall am Mac.
-                color: fuellung ?? (haupt && an ? f.blase : f.fuell),
+                color: fuellung ?? (haupt && an ? (warnend ? f.rotFlaeche : f.blase) : f.fuell),
                 shape: const StadiumBorder(),
               ),
               foregroundDecoration: druck || ueber
@@ -228,18 +231,21 @@ class _GlasHier extends InheritedWidget {
 
 /// Eine Tafel aus Glas in einem [GlasBlatt], mit Flutters Boden fuer Felder und Listen.
 class GlasTafel extends StatelessWidget {
-  const GlasTafel({super.key, required this.child, this.rundung = 26});
+  const GlasTafel({super.key, required this.child, this.rundung = 26, this.menue = false});
 
   final Widget child;
   final double rundung;
 
+  /// Ein Menue: klein, und deshalb dichter ([AppleFarben.schleierMenue]).
+  final bool menue;
+
   @override
   Widget build(BuildContext context) {
-    final f = AppleStil.von(context)!;
+    final f = AppleStil.fest(context);
     return GlasForm(
       formen: context.dependOnInheritedWidgetOfExactType<_GlasHier>()!.formen,
       rundung: rundung,
-      schleier: f.schleierTafel,
+      schleier: menue ? f.schleierMenue : f.schleierTafel,
       deckend: f.deckend ? f.tafel : null,
       linie: f.linie,
       child: ClipRSuperellipse(
@@ -271,8 +277,11 @@ class _Mitte extends StatelessWidget {
     return GlasBlatt(
       child: AnimatedPadding(
         duration: const Duration(milliseconds: 100),
+        // Mehr Luft, als Kopf und Schreibzeile hoch sind: ein langes Blatt laege sonst
+        // halb darauf. Im niedrigen Fenster geht der Inhalt vor.
         padding: MediaQuery.viewInsetsOf(context) +
-            const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+            EdgeInsets.symmetric(
+                horizontal: 24, vertical: MediaQuery.sizeOf(context).height >= 600 ? 68 : 24),
         child: Center(
           child: ConstrainedBox(constraints: BoxConstraints(maxWidth: breite), child: tafel),
         ),
@@ -283,8 +292,8 @@ class _Mitte extends StatelessWidget {
 
 /// Eine Rueckfrage. Ausserhalb von "Liquid Glass" ein [AlertDialog].
 ///
-/// Der LETZTE Knopf ist der, um den es geht: er bekommt die Akzentfarbe — oder rote
-/// Schrift, wenn danach etwas weg ist ([warnend]).
+/// Der LETZTE Knopf ist der, um den es geht: er bekommt die Akzentfarbe, oder Rot, wenn
+/// danach etwas weg ist ([warnend]).
 class Rueckfrage extends StatelessWidget {
   const Rueckfrage({
     super.key,
@@ -330,7 +339,7 @@ class Rueckfrage extends StatelessWidget {
       if (k is! TextButton || name == null) return k;
       return AppleKapsel(name, k.onPressed,
           key: k.key,
-          haupt: letzter && !warnend,
+          haupt: letzter,
           warnend: letzter && warnend,
           breit: true,
           hoehe: 32,
@@ -501,7 +510,7 @@ class GlasMenue extends StatelessWidget {
   Widget build(BuildContext context) => GlasBlatt(
         child: CustomSingleChildLayout(
           delegate: platz,
-          child: GlasTafel(rundung: 13, child: SizedBox(width: breite, child: child)),
+          child: GlasTafel(rundung: 13, menue: true, child: SizedBox(width: breite, child: child)),
         ),
       );
 }
@@ -521,3 +530,31 @@ class UnterDemTitel extends StatelessWidget {
     return MediaQuery(data: mq.copyWith(padding: mq.padding.copyWith(top: 52)), child: child);
   }
 }
+
+/// Der Name eines Eingabefelds: ueberall die Beschriftung, die beim Schreiben nach oben
+/// rutscht. IN "LIQUID GLASS" EIN PLATZHALTER, am Mac schwebt keine; die Vorlesefunktion
+/// bekommt den Namen von [mitFeldnamen].
+InputDecoration feldName(BuildContext context, String name, TextStyle stil,
+        {String? hintText, String? counterText, String? errorText}) =>
+    AppleStil.von(context) == null
+        ? InputDecoration(
+            labelText: name,
+            labelStyle: stil,
+            hintText: hintText,
+            counterText: counterText,
+            errorText: errorText)
+        : InputDecoration(
+            // Neben der Schreibmarke, nicht darunter.
+            hint: ExcludeSemantics(
+                child: Padding(
+                    padding: const EdgeInsets.only(left: 2),
+                    child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: stil))),
+            counterText: counterText,
+            errorText: errorText);
+
+/// [feld] mit seinem Namen fuer die Vorlesefunktion, wo ihn [feldName] nur als
+/// Platzhalter zeigt: der ist mit dem ersten Buchstaben weg.
+Widget mitFeldnamen(BuildContext context, String name, Widget feld) =>
+    AppleStil.von(context) == null
+        ? feld
+        : MergeSemantics(child: Semantics(label: name, child: feld));

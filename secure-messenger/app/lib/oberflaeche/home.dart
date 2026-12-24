@@ -89,6 +89,7 @@ import '../core/id_finden.dart';
 import '../core/qr_aus_bild.dart';
 import '../kamera_foto_screen.dart';
 import 'app_thema.dart';
+import 'apple_spiegel.dart';
 import 'apple_stil.dart';
 import 'apple_teile.dart';
 import 'apple_zeichen.dart';
@@ -118,6 +119,7 @@ part 'home/bausteine.dart';
 part 'home/apple_rahmen.dart';
 part 'home/apple_bausteine.dart';
 part 'home/apple_chat.dart';
+part 'home/apple_info.dart';
 part 'home/apple_liste.dart';
 part 'home/sperre.dart';
 part 'home/zugriff.dart';
@@ -310,6 +312,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   // ── Nur im Thema "Liquid Glass" (home/apple_*.dart)
 
   GlasStand _glasStand = Glas.instanz.stand.value;
+
+  /// Wie hoch der Kopf in "Liquid Glass" gerade ist. Gesetzt, waehrend der Inhalt
+  /// darunter gebaut wird ([_AppleRahmen._appleInhalt]).
+  double _appleKopfHoehe = 0;
   int? _systemAkzentWert;
   Color? get _systemAkzent => switch (_systemAkzentWert) { final w? => Color(w), _ => null };
 
@@ -1006,6 +1012,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     setState(() {});
   }
 
+  /// AM MAC HEISST ES TOUCH ID, und ein Gesicht erkennt dort niemand.
+  static const _amMacAnders = {
+    'bio': 'n_apple.bio', 'bioSub': 'n_apple.bioSub', 'unlockBio': 'n_apple.bioAuf',
+    'n_sperre.dialogBio': 'n_apple.bioGrund', 'n_sperre.bioUngueltig': 'n_apple.bioUngueltig',
+    'n_sperre.bioAnderer': 'n_apple.bioAnderer', 'n_sperre.bioWoerter': 'n_apple.bioWoerter',
+    'n_sperre.bioFertig': 'n_apple.bioFertig', 'n_sperre.neuNachFinger': 'n_apple.bioNeuNach',
+    'n_sperre.neuBio': 'n_apple.bioNeu', 'n_sperre.nurBio': 'n_apple.bioNur',
+  };
+
   /// Am Rechner und im Browser "Geraet" statt "Telefon" — siehe
   /// [geraetErsetzungen] in data.dart.
   /// Ein paar Worte stehen schon in Versalien in den Texten; "Liquid Glass" schreibt
@@ -1015,7 +1030,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   };
 
   String t(String k) {
-    final s = textFuer(lang, k);
+    final s = textFuer(lang, _amMac ? _amMacAnders[k] ?? k : k);
     return _apple != null && _inVersalien.contains(k) ? gross(s.toLowerCase()) : s;
   }
 

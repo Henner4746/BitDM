@@ -688,6 +688,7 @@ extension _Unterhaltung on _HomeState {
           },
           style: mono(size: 14, color: p.ink),
           cursorColor: p.accent,
+          cursorWidth: _apple == null ? 2 : 1.5,
           textInputAction: _amRechner
               ? eingabeAktion(TextInputAction.send)
               : TextInputAction.newline,
@@ -695,11 +696,21 @@ extension _Unterhaltung on _HomeState {
           // Fokus ab, und der naechste Satz ging ins Leere.
           onEditingComplete: () {},
           onSubmitted: (_) => send(),
-          decoration: InputDecoration.collapsed(
-              hintText: t('message'),
-              // Umgebrochen stand bei grosser Schrift "Nachrich / t" da.
-              hintMaxLines: 1,
-              hintStyle: mono(size: 14, color: p.dim)),
+          decoration: _apple == null
+              ? InputDecoration.collapsed(
+                  hintText: t('message'),
+                  // Umgebrochen stand bei grosser Schrift "Nachrich / t" da.
+                  hintMaxLines: 1,
+                  hintStyle: mono(size: 14, color: p.dim))
+              : InputDecoration(
+                  isCollapsed: true,
+                  contentPadding: EdgeInsets.zero,
+                  filled: false,
+                  border: InputBorder.none,
+                  // Neben der Schreibmarke, nicht darunter.
+                  hint: Padding(
+                      padding: const EdgeInsets.only(left: 2),
+                      child: Text(t('message'), maxLines: 1, style: mono(size: 14, color: p.dim)))),
           )),
         ),
       );

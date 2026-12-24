@@ -143,7 +143,13 @@ class _GeheimFeldState extends State<GeheimFeld> {
         decoration: InputDecoration(
           border: widget.rahmenlos ? InputBorder.none : null,
           filled: widget.rahmenlos ? false : null,
-          hintText: widget.hinweis,
+          // In "Liquid Glass" neben der Schreibmarke, nicht darunter.
+          hint: apple
+              ? Padding(
+                  padding: const EdgeInsets.only(left: 2),
+                  child: Text(widget.hinweis, maxLines: 1, style: widget.hinweisSchrift))
+              : null,
+          hintText: apple ? null : widget.hinweis,
           hintStyle: widget.hinweisSchrift,
           hintMaxLines: 1,
           contentPadding: apple && widget.rahmenlos ? const EdgeInsets.symmetric(vertical: 7) : null,

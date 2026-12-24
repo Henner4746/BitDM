@@ -834,7 +834,7 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
             ),
             const SizedBox(height: 10),
           ],
-          TextField(
+          mitFeldnamen(context, s.t('beitrittCode'), TextField(
             key: const ValueKey('beitrittscode-eingabe'),
             controller: _code,
             enabled: !_laeuft,
@@ -842,13 +842,15 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
             enableSuggestions: false,
             textCapitalization: TextCapitalization.characters,
             style: s.titel(15, p.ink),
-            decoration: InputDecoration(
-              labelText: s.t('beitrittCode'),
-              hintText: 'ABCD-EFGH-IJKL-MNOP',
-              errorText: _fehler,
-            ),
+            decoration: AppleStil.von(context) == null
+                ? InputDecoration(
+                    labelText: s.t('beitrittCode'),
+                    hintText: 'ABCD-EFGH-IJKL-MNOP',
+                    errorText: _fehler,
+                  )
+                : InputDecoration(hintText: 'ABCD-EFGH-IJKL-MNOP', errorText: _fehler),
             onSubmitted: (_) => _bestaetigen(),
-          ),
+          )),
           const SizedBox(height: 10),
           FilledButton(
             key: const ValueKey('beitritt-senden'),

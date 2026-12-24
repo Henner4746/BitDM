@@ -132,16 +132,15 @@ extension _WalletZahlen on _HomeState {
         gefuellt: () => feld.text.trim().isNotEmpty,
         inhalt: (neu) => [
           Builder(
-            builder: (ctx) => TextField(
+            builder: (ctx) => mitFeldnamen(ctx, t('wpAmount'), TextField(
               key: const ValueKey('wallet-betrag-frage'),
               controller: feld,
               autofocus: true,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onSubmitted: (_) => fertig(ctx, neu),
               style: mono(size: 13, color: p.ink),
-              decoration: InputDecoration(
-                  labelText: t('wpAmount'), labelStyle: mono(size: 13, color: p.dim)),
-            ),
+              decoration: feldName(ctx, t('wpAmount'), mono(size: 13, color: p.dim)),
+            )),
           ),
           if (ungueltig) _eingabeFehler(t('payErr_betrag')),
         ],

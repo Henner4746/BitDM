@@ -184,7 +184,8 @@ final class DateiKanal {
       return antwort(false)
     }
     // NICHT UNTER "BENUTZTE OBJEKTE" im Apple-Menue: dort stuende der Name der Datei
-    // noch, wenn sie in BitDM laengst geloescht ist.
+    // noch, wenn sie in BitDM laengst geloescht ist. Das fremde Programm traegt ihn
+    // womoeglich selbst ein; das steht in der Hilfe unter "Was BitDM nicht kann".
     let wie = NSWorkspace.OpenConfiguration()
     wie.addsToRecentItems = false
     NSWorkspace.shared.open(ziel, configuration: wie) { app, fehler in
