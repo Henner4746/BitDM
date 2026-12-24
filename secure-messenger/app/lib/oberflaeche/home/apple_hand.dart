@@ -175,7 +175,6 @@ extension _AppleHand on _HomeState {
   /// Der Kopf ueber allem, was kein Chat ist: zurueck, "Neu", und der kleine Titel, sobald
   /// der grosse weggerollt ist.
   Widget _handKopf(String id) {
-    final f = _apple!;
     final r = _handRand;
     final titel = t(switch (id) {
       'chats' => 'chats',
