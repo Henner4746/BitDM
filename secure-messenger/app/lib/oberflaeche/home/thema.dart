@@ -134,9 +134,9 @@ extension _Thema on _HomeState {
 
   List<Color> get avp => _schriftThema.avatar;
 
-  // ---- Liquid Glass (nur Mac, apple_stil.dart) ----
+  // ---- Liquid Glass (Mac und iPhone, apple_stil.dart) ----
 
-  /// Die Farben des Macs, wenn gerade das Thema "Liquid Glass" gilt, sonst null.
+  /// Die Farben des Systems, wenn gerade das Thema "Liquid Glass" gilt, sonst null.
   ///
   /// DIE EINE WEICHE. Wo sie null ist, baut sich die Oberflaeche wie immer; was
   /// sie sonst anders macht, steht in home/apple_*.dart.
@@ -158,7 +158,9 @@ extension _Thema on _HomeState {
     if (!mounted) return;
     final stand = Glas.instanz.stand.value;
     final farbenNeu =
-        !stand.gleicheFarben(_glasStand) || stand.deckend != _glasStand.deckend;
+        !stand.gleicheFarben(_glasStand) ||
+        stand.deckend != _glasStand.deckend ||
+        appleHand && stand.ohneTransparenz != _glasStand.ohneTransparenz;
     _glasStand = stand;
     setState(_baueThemenNeu);
     // Dialoge und Blaetter nur, wenn sich FARBEN aendern: kommt bloss ein anderes
@@ -384,7 +386,7 @@ extension _Thema on _HomeState {
     return Semantics(
       button: true,
       selected: gewaehlt,
-      label: '${th.nameIn(lang)}. ${t('n_apple.glasSub')}',
+      label: '${th.nameIn(lang)}. ${t(appleHand ? 'n_apple.glasSubHand' : 'n_apple.glasSub')}',
       excludeSemantics: true,
       onTap: () => _waehleThema(th.id),
       child: GestureDetector(
@@ -437,7 +439,7 @@ extension _Thema on _HomeState {
                   Text(th.nameIn(lang),
                       style: systemschrift(14, gewicht: FontWeight.w600, farbe: f.text)),
                   const SizedBox(height: 2),
-                  Text(t('n_apple.glasSub'), style: systemschrift(11.5, farbe: f.text2, hoehe: 1.3)),
+                  Text(t(appleHand ? 'n_apple.glasSubHand' : 'n_apple.glasSub'), style: systemschrift(11.5, farbe: f.text2, hoehe: 1.3)),
                 ]),
               ),
             ),

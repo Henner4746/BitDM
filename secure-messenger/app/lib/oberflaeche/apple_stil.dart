@@ -1,8 +1,8 @@
-// apple_stil.dart — das Thema "Liquid Glass": Farben und Schriften des Macs, und was
-// daraus fuer Flutters eigene Teile wird.
+// apple_stil.dart — das Thema "Liquid Glass": Farben und Schriften von Mac und iPhone, und
+// was daraus fuer Flutters eigene Teile wird.
 //
-// NICHTS IST HIER AUSGEDACHT, WAS DAS SYSTEM SELBST WEISS. Die Farben kommen vom Mac
-// (core/glas.dart), in seinem jetzigen Aussehen und mit seiner Akzentfarbe. Gerechnet
+// NICHTS IST HIER AUSGEDACHT, WAS DAS SYSTEM SELBST WEISS. Die Farben kommen vom System
+// (core/glas.dart), in seinem jetzigen Aussehen, am Mac mit seiner Akzentfarbe. Gerechnet
 // wird nur, wo Apple unter 4,5 : 1 bleibt: gedaempfte Schrift und Weiss auf dem Akzent.
 
 import 'package:flutter/material.dart';
@@ -34,6 +34,22 @@ const _dunkel = {
   'fuell4': 0x0DFFFFFF, 'fuell5': 0x08FFFFFF,
 };
 
+/// Dasselbe von iOS 27.
+const _hellHand = {
+  'akzent': 0xFF0088FF, 'text': 0xFF000000, 'text2': 0x993C3C43, 'trenner': 0x4A3C3C43,
+  'fenster': 0xFFFFFFFF, 'inhalt': 0xFFFFFFFF, 'gruppengrund': 0xFFF2F2F7, 'gruppe': 0xFFFFFFFF,
+  'auswahl': 0xFF0088FF, 'auswahlMatt': 0xFFE5E5EA, 'rot': 0xFFFF383C, 'gruen': 0xFF34C759,
+  'orange': 0xFFFF8D28, 'textwahl': 0x470088FF, 'fuell1': 0x33787880, 'fuell2': 0x29787880,
+  'fuell3': 0x1F767680, 'fuell4': 0x14747480,
+};
+const _dunkelHand = {
+  'akzent': 0xFF0091FF, 'text': 0xFFFFFFFF, 'text2': 0x99EBEBF5, 'trenner': 0x99545458,
+  'fenster': 0xFF000000, 'inhalt': 0xFF000000, 'gruppengrund': 0xFF000000, 'gruppe': 0xFF1C1C1E,
+  'auswahl': 0xFF0091FF, 'auswahlMatt': 0xFF2C2C2E, 'rot': 0xFFFF4245, 'gruen': 0xFF30D158,
+  'orange': 0xFFFF9230, 'textwahl': 0x470091FF, 'fuell1': 0x5C787880, 'fuell2': 0x52787880,
+  'fuell3': 0x3D767680, 'fuell4': 0x2E747480,
+};
+
 /// [c] so weit abgedunkelt, dass weisse Schrift darauf 4,5 : 1 hat.
 Color traegtWeiss(Color c) {
   const weiss = Color(0xFFFFFFFF);
@@ -51,18 +67,25 @@ Color traegtWeiss(Color c) {
 @immutable
 class AppleFarben {
   AppleFarben(this.stand, {this.hoch = false}) {
-    Color f(String name) =>
-        Color(stand.farben[name] ?? (stand.dunkel ? _dunkel : _hell)[name] ?? 0xFFFF00FF);
+    final sonst = stand.dunkel
+        ? (appleHand ? _dunkelHand : _dunkel)
+        : (appleHand ? _hellHand : _hell);
+    Color f(String name) => Color(stand.farben[name] ?? sonst[name] ?? 0xFFFF00FF);
     Color auf(Color oben, Color unten) => Color.alphaBlend(oben, unten);
     grund = f('inhalt').withValues(alpha: 1);
-    gruppe = auf(f('fuell4'), grund);
+    // AUF DEM IPHONE LIEGEN GRUPPEN WEISS AUF GRAU, am Mac grau auf Weiss. Beides ist Apples
+    // eigene Ordnung der Einstellungen.
+    gruppe = appleHand ? f('gruppe') : auf(f('fuell4'), grund);
+    seitengrund = appleHand ? f('gruppengrund') : grund;
     // Nachrichten nimmt fuer die anderen ein eigenes Grau, das keine Systemfarbe
-    // ist. Gemessen: E9E9EB und 3B3B3D.
-    fremd = dunkel ? const Color(0xFF3B3B3D) : const Color(0xFFE9E9EB);
+    // ist. Gemessen: E9E9EB und 3B3B3D, auf dem iPhone im Dunkeln 26262A.
+    fremd = dunkel
+        ? (appleHand ? const Color(0xFF26262A) : const Color(0xFF3B3B3D))
+        : const Color(0xFFE9E9EB);
     text = auf(f('text'), grund);
     // KRAEFTIGER ALS APPLES `secondaryLabel`: dieselbe Schrift steht auch in Blaettern
     // aus Glas, und dort kann ein Foto darunter liegen.
-    text2 = hebeAn(auf(f('text2'), grund), [grund, gruppe, fremd], hoch ? mindestKontrastHoch : 5.5);
+    text2 = hebeAn(auf(f('text2'), grund), [grund, gruppe, fremd, seitengrund], hoch ? mindestKontrastHoch : 5.5);
     // AUF GLAS LIEGT DAHINTER, WAS GERADE VORBEILAEUFT: dort ist die Schrift
     // kraeftiger als auf festem Grund. Gemessen vor weissen und schwarzen Fotos
     // (docs/APPLE.md).
@@ -74,28 +97,34 @@ class AppleFarben {
     // wie etwas Getipptes.
     seiteText2 = glasText.withValues(alpha: hoch ? 0.92 : dunkel ? 0.7 : 0.66);
     platzhalter = glasText.withValues(alpha: hoch ? 0.88 : dunkel ? 0.68 : 0.62);
-    schleier = stand.deckend
+    //
+    // AUF DEM IPHONE DUNKLER: dort liegt der Inhalt ungedaempft unter dem Glas (am Mac
+    // nimmt ihm glas_rand.dart vorher Helligkeit), und vor einem weissen Foto hatte weisse
+    // Schrift sonst nur 2,0 : 1.
+    final ohneSchleier = stand.deckend || stand.ohneTransparenz;
+    schleier = ohneSchleier
         ? const Color(0x00000000)
         : (dunkel ? const Color(0xFF000000) : const Color(0xFFFFFFFF))
-            .withValues(alpha: dunkel ? 0.22 : 0.1);
+            .withValues(alpha: dunkel ? mass(0.22, 0.36) : 0.1);
     // "Hoher Kontrast" in BitDM selbst: Schrift und Linien, das Glas bleibt.
     trenner = hoch ? glasText.withValues(alpha: 0.5) : f('trenner');
     akzent = f('akzent');
-    akzentText = hebeAn(akzent, [grund, gruppe, fremd], mindestKontrast);
+    akzentText = hebeAn(akzent, [grund, gruppe, fremd, seitengrund], mindestKontrast);
     // GELB, ORANGE UND GRUEN TRAGEN KEIN WEISS, ohne braun zu werden. Dort steht
     // schwarze Schrift.
     aufAkzent = kontrastVerhaeltnis(const Color(0xFFFFFFFF), akzent) >= 3
         ? const Color(0xFFFFFFFF)
         : const Color(0xFF000000);
     blase = aufAkzent == const Color(0xFFFFFFFF) ? traegtWeiss(akzent) : akzent;
-    schleierTafel = stand.deckend
+    final tafelgrund = dunkel && appleHand ? const Color(0xFF1C1C1E) : grund;
+    schleierTafel = ohneSchleier
         ? const Color(0x00000000)
-        : grund.withValues(alpha: dunkel ? 0.56 : 0.72);
+        : tafelgrund.withValues(alpha: dunkel ? 0.56 : 0.72);
     // EIN MENUE IST KLEIN: eine blaue Blase darunter fuellt es ganz, und rote Schrift
     // hatte darauf noch 2,9 : 1.
-    schleierMenue = stand.deckend
+    schleierMenue = ohneSchleier
         ? const Color(0x00000000)
-        : grund.withValues(alpha: dunkel ? 0.74 : 0.76);
+        : tafelgrund.withValues(alpha: dunkel ? 0.74 : 0.76);
     // LIEGT DAS FENSTER HINTEN, nimmt macOS dem getoenten Glas die Farbe. Weiss
     // darauf waere dann nicht mehr zu sehen.
     aufTon = stand.aktiv || stand.deckend
@@ -107,7 +136,7 @@ class AppleFarben {
     fuell = f('fuell2');
     // Auch auf einem grauen Knopf, nicht nur auf der Flaeche darum.
     rotText = hebeAn(
-        rot, [grund, gruppe, fremd, auf(fuell, grund), auf(fuell, gruppe)], mindestKontrast);
+        rot, [grund, gruppe, fremd, auf(fuell, grund), auf(fuell, gruppe), seitengrund], mindestKontrast);
     rotFlaeche = traegtWeiss(rot);
     gruen = f('gruen');
     orange = f('orange');
@@ -134,6 +163,9 @@ class AppleFarben {
 
   /// Der Grund des Inhalts, und die Flaeche einer Gruppe darauf.
   late final Color grund, gruppe;
+
+  /// Der Grund einer Seite mit Gruppen (Einstellungen, Meine ID). Am Mac derselbe.
+  late final Color seitengrund;
 
   /// Fremde Blasen, eigene, und was darauf steht.
   late final Color fremd, blase, aufAkzent;
@@ -342,7 +374,7 @@ ThemeData appleThemaDaten(Pal p, AppleFarben f) {
     dialogTheme: grund.dialogTheme.copyWith(
       backgroundColor: f.tafel,
       barrierColor: p.scrim,
-      shape: rund(26),
+      shape: rund(mass(26, 34)),
       titleTextStyle: s(13, FontWeight.w700),
       contentTextStyle: s(12, FontWeight.w400, p.muted),
     ),
@@ -358,7 +390,9 @@ ThemeData appleThemaDaten(Pal p, AppleFarben f) {
       floatingLabelBehavior: FloatingLabelBehavior.never,
       fillColor: f.fuell,
       hoverColor: Colors.transparent,
-      contentPadding: const EdgeInsets.fromLTRB(11, 7, 11, 8),
+      contentPadding: appleHand
+          ? const EdgeInsets.fromLTRB(14, 11, 14, 12)
+          : const EdgeInsets.fromLTRB(11, 7, 11, 8),
       // NUR `border`: was hier sonst noch stuende, bekaemen auch die Felder, die sich
       // selbst einen Kasten zeichnen (InputDecoration.collapsed).
       border: _FeldRand(
@@ -440,10 +474,11 @@ ThemeData appleThemaDaten(Pal p, AppleFarben f) {
 
 /// Ohne Rand, und mit dem Ring des Systems um das Feld, in dem man gerade schreibt.
 class _FeldRand extends OutlineInputBorder implements WidgetStateProperty<InputBorder> {
-  const _FeldRand({required this.ruhe, required this.fokus, required this.fehler, BorderSide? jetzt})
+  // Unter dem Finger runder: das Feld ist dort fast doppelt so hoch.
+  _FeldRand({required this.ruhe, required this.fokus, required this.fehler, BorderSide? jetzt})
       : super(
             borderSide: jetzt ?? ruhe,
-            borderRadius: const BorderRadius.all(Radius.circular(8)),
+            borderRadius: BorderRadius.all(Radius.circular(mass(8, 14))),
             gapPadding: 0);
 
   final BorderSide ruhe, fokus, fehler;

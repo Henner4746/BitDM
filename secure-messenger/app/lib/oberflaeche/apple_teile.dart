@@ -8,9 +8,15 @@
 // [AlertDialog], [Dialog], [SimpleDialog] und [showModalBottomSheet]. In jedem anderen
 // Thema SIND sie genau das.
 
-import 'package:flutter/material.dart';
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart' hide showDialog;
+import 'package:flutter/material.dart' as material show showDialog;
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../bewegung.dart';
+import '../core/glas.dart';
 import 'apple_stil.dart';
 import 'apple_zeichen.dart';
 import 'glas_ebene.dart';
@@ -26,11 +32,16 @@ class AppleDruck extends StatefulWidget {
       required this.bau,
       this.onSecondaryTapUp,
       this.onLongPress,
+      this.onHalten,
       this.autofokus = false});
 
   final VoidCallback? onTap;
   final GestureTapUpCallback? onSecondaryTapUp;
   final VoidCallback? onLongPress;
+
+  /// Unter dem Finger statt [onLongPress]: sagt, wo gehalten wird, und das Geraet tippt
+  /// zurueck.
+  final ValueChanged<Offset>? onHalten;
   final bool autofokus;
   final Widget Function(bool ueber, bool druck, bool fokus) bau;
 
@@ -76,7 +87,14 @@ class _AppleDruckState extends State<AppleDruck> {
         onTapDown: an ? (_) => _setze(druck: true) : null,
         onTapUp: an ? (_) => _setze(druck: false) : null,
         onTapCancel: an ? () => _setze(druck: false) : null,
-        onLongPress: widget.onLongPress,
+        onLongPress: appleHand && widget.onHalten != null ? null : widget.onLongPress,
+        onLongPressStart: !appleHand || widget.onHalten == null
+            ? null
+            : (d) {
+                _setze(druck: false);
+                unawaited(HapticFeedback.mediumImpact());
+                widget.onHalten!(d.globalPosition);
+              },
         onSecondaryTapUp: widget.onSecondaryTapUp,
         child: widget.bau(_ueber && an, _druck && an, _fokus),
       ),
@@ -114,7 +132,7 @@ class AppleRing extends StatelessWidget {
 
 /// Ein Knopf wie NSButton: eine Kapsel, gefuellt in der Akzentfarbe ([haupt]) oder
 /// grau. [warnend]: danach ist etwas weg; als [haupt] ganz rot, sonst rote Schrift.
-/// [klein]: 28 Punkt hoch statt 36.
+/// [klein]: 28 Punkt hoch statt 36, unter dem Finger 34 statt 50.
 class AppleKapsel extends StatelessWidget {
   const AppleKapsel(this.text, this.onTap,
       {super.key,
@@ -157,10 +175,14 @@ class AppleKapsel extends StatelessWidget {
             an: fokus,
             farbe: f.akzent,
             child: Container(
-              constraints: BoxConstraints(minHeight: hoehe ?? (klein ? 28 : 36)),
+              constraints: BoxConstraints(
+                  minHeight: appleHand
+                      ? (klein ? 34 : hoehe == null ? 50 : 44)
+                      : hoehe ?? (klein ? 28 : 36)),
               width: breit ? double.infinity : null,
               alignment: breit ? Alignment.center : null,
-              padding: EdgeInsets.symmetric(horizontal: klein ? 13 : 18, vertical: klein ? 5 : 8),
+              padding: EdgeInsets.symmetric(
+                  horizontal: klein ? mass(13, 15) : mass(18, 20), vertical: klein ? mass(5, 6) : 8),
               decoration: ShapeDecoration(
                 // NICHT BEDIENBAR heisst blass, wie ueberall am Mac.
                 color: fuellung ?? (haupt && an ? (warnend ? f.rotFlaeche : f.blase) : f.fuell),
@@ -231,48 +253,98 @@ class _GlasHier extends InheritedWidget {
 
 /// Eine Tafel aus Glas in einem [GlasBlatt], mit Flutters Boden fuer Felder und Listen.
 class GlasTafel extends StatelessWidget {
-  const GlasTafel({super.key, required this.child, this.rundung = 26, this.menue = false});
+  const GlasTafel(
+      {super.key,
+      required this.child,
+      double? rundung,
+      this.menue = false,
+      this.blende = true,
+      this.auf})
+      : _rundung = rundung;
 
   final Widget child;
-  final double rundung;
+  final double? _rundung;
+  double get rundung => _rundung ?? mass(26, 34);
 
   /// Ein Menue: klein, und deshalb dichter ([AppleFarben.schleierMenue]).
   final bool menue;
 
+  /// Unter dem Finger kommt und geht das Glas weich, wie bei Apple. Ein Blatt, das von unten
+  /// hereinfaehrt, tut das nicht.
+  final bool blende;
+
+  /// Wie weit sie da ist. Ohne: die Route darum.
+  final Animation<double>? auf;
+
   @override
   Widget build(BuildContext context) {
     final f = AppleStil.fest(context);
-    return GlasForm(
-      formen: context.dependOnInheritedWidgetOfExactType<_GlasHier>()!.formen,
-      rundung: rundung,
-      schleier: menue ? f.schleierMenue : f.schleierTafel,
-      deckend: f.deckend ? f.tafel : null,
-      linie: f.linie,
-      child: ClipRSuperellipse(
-        borderRadius: BorderRadius.circular(rundung),
-        child: Material(type: MaterialType.transparency, child: child),
-      ),
-    );
+    final formen = context.dependOnInheritedWidgetOfExactType<_GlasHier>()!.formen;
+    Widget tafel({bool blende = false, bool weg = false, Animation<double>? sicht}) => GlasForm(
+          formen: formen,
+          rundung: rundung,
+          schleier: menue ? f.schleierMenue : f.schleierTafel,
+          deckend: f.deckend ? f.tafel : null,
+          linie: f.linie,
+          blende: blende,
+          weg: weg,
+          child: ClipRSuperellipse(
+            borderRadius: BorderRadius.circular(rundung),
+            child: Material(
+                type: MaterialType.transparency,
+                child: sicht == null ? child : FadeTransition(opacity: sicht, child: child)),
+          ),
+        );
+    final auf = appleHand && blende && !Bewegung.aus(context)
+        ? this.auf ?? ModalRoute.of(context)?.animation
+        : null;
+    return auf == null
+        ? tafel()
+        : AnimatedBuilder(
+            animation: auf,
+            builder: (_, _) =>
+                tafel(blende: true, weg: auf.status == AnimationStatus.reverse, sicht: auf));
   }
 }
 
 /// [child] in der Mitte auf Glas, hoechstens [breite] breit, mit der kleinen Bewegung,
 /// mit der bei Apple ein Fenster aufgeht.
 class _Mitte extends StatelessWidget {
-  const _Mitte({required this.child, required this.breite});
+  const _Mitte({required this.child, required this.breite, this.auf});
 
   final Widget child;
   final double breite;
 
+  /// Wie weit sie da ist. Ohne: die Route darum.
+  final Animation<double>? auf;
+
   @override
   Widget build(BuildContext context) {
-    final auf = ModalRoute.of(context)?.animation;
-    Widget tafel = GlasTafel(child: child);
+    final auf = this.auf ?? ModalRoute.of(context)?.animation;
+    Widget tafel = GlasTafel(auf: this.auf, child: child);
     if (auf != null && !Bewegung.aus(context)) {
       tafel = ScaleTransition(
-          scale: Tween(begin: 0.95, end: 1.0)
+          scale: Tween(begin: mass(0.95, 0.9), end: 1.0)
               .animate(CurvedAnimation(parent: auf, curve: Curves.easeOutCubic)),
           child: tafel);
+    }
+    if (appleHand) {
+      final sicher = MediaQuery.viewPaddingOf(context), tastatur = MediaQuery.viewInsetsOf(context);
+      return GlasBlatt(
+        child: AnimatedPadding(
+          duration: const Duration(milliseconds: 100),
+          padding: EdgeInsets.fromLTRB(math.max(20, sicher.left), sicher.top + 10,
+              math.max(20, sicher.right), math.max(tastatur.bottom, sicher.bottom) + 10),
+          child: Center(
+            child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: breite <= 300 ? 320 : 400),
+                child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true, removeBottom: true, removeLeft: true, removeRight: true,
+                    child: tafel)),
+          ),
+        ),
+      );
     }
     return GlasBlatt(
       child: AnimatedPadding(
@@ -355,7 +427,9 @@ class Rueckfrage extends StatelessWidget {
       child: _Mitte(
         breite: nurText ? 300 : 440,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+          padding: appleHand
+              ? const EdgeInsets.fromLTRB(18, 22, 18, 18)
+              : const EdgeInsets.fromLTRB(16, 18, 16, 16),
           child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -469,7 +543,218 @@ class Auswahl extends StatelessWidget {
   }
 }
 
-/// Zeigt ein Blatt von unten. IN "LIQUID GLASS" STEHT ES IN DER MITTE: am Mac kommt
+/// Wie [material.showDialog]. AUF DEM IPHONE OHNE UEBERBLENDEN: das machte das Glas darin
+/// durchsichtig, und was darunter liegt, schiene scharf durch. Dort kommt die Tafel selbst
+/// weich ([GlasTafel.blende]).
+///
+/// HEISST WIE DAS ORIGINAL, damit niemand daran vorbeibaut: wer apple_teile.dart benutzt,
+/// blendet das von Flutter aus (`hide showDialog`).
+Future<T?> showDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+  Color? barrierColor,
+}) {
+  if (!appleHand || AppleStil.von(context) == null) {
+    return material.showDialog<T>(
+        context: context,
+        builder: builder,
+        barrierDismissible: barrierDismissible,
+        barrierColor: barrierColor);
+  }
+  final navigator = Navigator.of(context, rootNavigator: true);
+  return navigator.push<T>(_OhneBlende<T>(
+    context: context,
+    builder: builder,
+    themes: InheritedTheme.capture(from: context, to: navigator.context),
+    barrierDismissible: barrierDismissible,
+    barrierColor: barrierColor ?? Theme.of(context).dialogTheme.barrierColor ?? Colors.black26,
+  ));
+}
+
+class _OhneBlende<T> extends DialogRoute<T> {
+  _OhneBlende({
+    required super.context,
+    required super.builder,
+    super.themes,
+    super.barrierDismissible,
+    super.barrierColor,
+  }) : super(useSafeArea: false);
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 300);
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 220);
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation,
+          Animation<double> secondaryAnimation, Widget child) =>
+      child;
+}
+
+/// Ein Blatt vom unteren Rand, wie unter iOS 26: es schwebt, ringsum bleibt etwas Luft, und
+/// nach unten ziehen schliesst es.
+class _VonUnten extends StatefulWidget {
+  const _VonUnten({required this.child, this.auf, this.zu});
+  final Widget child;
+
+  /// Wie weit es da ist, und was es schliesst. Ohne: die Route darum.
+  final Animation<double>? auf;
+  final VoidCallback? zu;
+
+  @override
+  State<_VonUnten> createState() => _VonUntenState();
+}
+
+class _VonUntenState extends State<_VonUnten> with SingleTickerProviderStateMixin {
+  late final AnimationController _zurueck =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 240));
+  double _weg = 0, _von = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _zurueck.addListener(() =>
+        setState(() => _weg = _von * (1 - Curves.easeOutCubic.transform(_zurueck.value))));
+  }
+
+  @override
+  void dispose() {
+    _zurueck.dispose();
+    super.dispose();
+  }
+
+  void _los(double schwung) {
+    if (_weg > 110 || schwung > 700) {
+      if (widget.zu case final zu?) {
+        zu();
+      } else {
+        unawaited(Navigator.maybePop(context));
+      }
+      return;
+    }
+    _von = _weg;
+    unawaited(_zurueck.forward(from: 0));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = AppleStil.fest(context);
+    final mq = MediaQuery.of(context);
+    final auf = widget.auf ?? ModalRoute.of(context)!.animation!;
+    const luft = 8.0;
+    final unten = math.max(mq.viewInsets.bottom, 0.0) + luft;
+    final Widget blatt = GestureDetector(
+      excludeFromSemantics: true,
+      onVerticalDragUpdate: (d) => setState(() => _weg = math.max(0, _weg + d.delta.dy)),
+      onVerticalDragEnd: (d) => _los(d.primaryVelocity ?? 0),
+      onVerticalDragCancel: () => _los(0),
+      child: GlasTafel(
+        rundung: 38,
+        blende: false,
+        // DER INHALT HAELT SELBST ABSTAND vom Balken unten (SafeArea), aber nur so viel, wie
+        // das Blatt nicht schon hat.
+        child: MediaQuery(
+          data: mq.copyWith(
+              padding: EdgeInsets.only(
+                  bottom: mq.viewInsets.bottom > 0 ? 0 : math.max(0, mq.viewPadding.bottom - luft)),
+              viewInsets: EdgeInsets.zero),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+                width: 36,
+                height: 5,
+                margin: const EdgeInsets.only(top: 6, bottom: 5),
+                decoration: ShapeDecoration(color: f.fuell, shape: const StadiumBorder())),
+            Flexible(child: widget.child),
+          ]),
+        ),
+      ),
+    );
+    return GlasBlatt(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(math.max(luft, mq.viewPadding.left - 24), mq.viewPadding.top + luft,
+            math.max(luft, mq.viewPadding.right - 24), unten),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: AnimatedBuilder(
+            animation: auf,
+            builder: (_, kind) => FractionalTranslation(
+              translation: Offset(
+                  0,
+                  Bewegung.aus(context) && auf.status != AnimationStatus.dismissed
+                      ? 0
+                      : 1.15 * (1 - const Cubic(.2, .85, .3, 1).transform(auf.value))),
+              child: Transform.translate(offset: Offset(0, _weg), child: kind),
+            ),
+            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: blatt),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// iPhone: ein Blatt oder eine Rueckfrage, die keine eigene Seite im Navigator ist, sondern
+/// in Home obenauf liegt ([_Bausteine.scrim]). Kommt und geht wie die anderen.
+class HandUeberlager extends StatefulWidget {
+  const HandUeberlager(
+      {super.key, required this.child, required this.grund, this.mitte = false, this.zu});
+
+  final Widget child;
+  final Color grund;
+
+  /// In der Mitte statt von unten.
+  final bool mitte;
+
+  /// Was ein Tipp daneben tut. Null: nichts, dann laesst es sich auch nicht wegziehen.
+  final VoidCallback? zu;
+
+  @override
+  State<HandUeberlager> createState() => _HandUeberlagerState();
+}
+
+class _HandUeberlagerState extends State<HandUeberlager> with SingleTickerProviderStateMixin {
+  late final AnimationController _auf = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+      reverseDuration: const Duration(milliseconds: 200));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_auf.status != AnimationStatus.dismissed) return;
+    Bewegung.aus(context) ? _auf.value = 1 : unawaited(_auf.forward());
+  }
+
+  @override
+  void dispose() {
+    _auf.dispose();
+    super.dispose();
+  }
+
+  void _zu() {
+    final zu = widget.zu;
+    if (zu == null || _auf.status == AnimationStatus.reverse) return;
+    if (Bewegung.aus(context)) return zu();
+    unawaited(_auf.reverse().then((_) => mounted ? zu() : null));
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
+        GestureDetector(
+          excludeFromSemantics: true,
+          behavior: HitTestBehavior.opaque,
+          onTap: _zu,
+          child: FadeTransition(opacity: _auf, child: ColoredBox(color: widget.grund)),
+        ),
+        if (widget.mitte)
+          _Mitte(breite: 400, auf: _auf, child: widget.child)
+        else
+          _VonUnten(auf: _auf, zu: widget.zu == null ? () {} : _zu, child: widget.child),
+      ]);
+}
+
+/// Zeigt ein Blatt von unten. IN "LIQUID GLASS" STEHT ES AM MAC IN DER MITTE: dort kommt
 /// nichts vom unteren Rand.
 Future<T?> zeigeBlatt<T>({
   required BuildContext context,
@@ -493,7 +778,9 @@ Future<T?> zeigeBlatt<T>({
     builder: (ctx) => Semantics(
       scopesRoute: true,
       explicitChildNodes: true,
-      child: _Mitte(breite: 460, child: Builder(builder: builder)),
+      child: appleHand
+          ? _VonUnten(child: Builder(builder: builder))
+          : _Mitte(breite: 460, child: Builder(builder: builder)),
     ),
   );
 }
@@ -507,15 +794,35 @@ class GlasMenue extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => GlasBlatt(
+  Widget build(BuildContext context) {
+    if (!appleHand) {
+      return GlasBlatt(
         child: CustomSingleChildLayout(
           delegate: platz,
           child: GlasTafel(rundung: 13, menue: true, child: SizedBox(width: breite, child: child)),
         ),
       );
+    }
+    final auf = ModalRoute.of(context)?.animation;
+    Widget tafel = GlasTafel(rundung: 28, menue: true, child: SizedBox(width: breite, child: child));
+    if (auf != null && !Bewegung.aus(context)) {
+      tafel = ScaleTransition(
+          scale: Tween(begin: 0.8, end: 1.0)
+              .animate(CurvedAnimation(parent: auf, curve: const Cubic(.2, .9, .3, 1.15))),
+          child: tafel);
+    }
+    // Den Abstand zu Uhr und Balken haelt [platz]; der Inhalt nicht noch einmal.
+    return GlasBlatt(
+      child: MediaQuery.removePadding(
+        context: context,
+        removeTop: true, removeBottom: true, removeLeft: true, removeRight: true,
+        child: CustomSingleChildLayout(delegate: platz, child: tafel),
+      ),
+    );
+  }
 }
 
-/// Eine Seite ueber dem ganzen Fenster. In "Liquid Glass" reicht es bis unter die
+/// Eine Seite ueber dem ganzen Fenster. In "Liquid Glass" reicht es am Mac bis unter die
 /// Titelleiste: dort oben liegen die drei Knoepfe des Fensters, und einen Klick nimmt
 /// sich der Mac. Alles Bedienbare beginnt darunter.
 class UnterDemTitel extends StatelessWidget {
@@ -525,7 +832,7 @@ class UnterDemTitel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (AppleStil.von(context) == null) return child;
+    if (appleHand || AppleStil.von(context) == null) return child;
     final mq = MediaQuery.of(context);
     return MediaQuery(data: mq.copyWith(padding: mq.padding.copyWith(top: 52)), child: child);
   }

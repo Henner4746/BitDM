@@ -526,9 +526,12 @@ extension _Notfall on _HomeState {
       titel: t('panicTitle'),
       align: Alignment.center,
       Container(
-        margin: const EdgeInsets.all(22),
+        margin: _apple != null && appleHand ? EdgeInsets.zero : const EdgeInsets.all(22),
         padding: const EdgeInsets.all(22),
-        decoration: _deko(color: p.surf, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.line)),
+        // Auf dem iPhone steht es schon auf Glas ([scrim]).
+        decoration: _apple != null && appleHand
+            ? null
+            : _deko(color: p.surf, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.line)),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           // Der Text rollt, die Knoepfe bleiben stehen: mit grosser Schrift
           // ist er laenger als ein kleines Telefon.

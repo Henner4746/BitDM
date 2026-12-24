@@ -780,7 +780,7 @@ extension _Chatliste on _HomeState {
       return _appleChatZeile(
         id: id,
         ansage: _zeilenAnsage(_ansageName(id), zahl, last, time, marken),
-        bild: _appleBild(id, 40),
+        bild: _appleBild(id, mass(40, 56)),
         titel: st.istNotizen(id) ? t('notes') : kontaktTitel(id),
         titelIstId: !st.istNotizen(id) && name == null,
         vorschau: last,

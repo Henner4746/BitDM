@@ -51,7 +51,7 @@ extension _AppleBausteine on _HomeState {
   /// Ein runder Knopf aus Glas mit einem Zeichen. Das Zeichen liegt im Glas selbst:
   /// dann antwortet Apples Material auf den Druck, nicht eine Nachahmung.
   Widget _appleRundknopf(String zeichen, String name, VoidCallback? tun,
-      {Key? key, double groesse = _appleKnopf, double zeichenGroesse = 15, bool imTitel = true, Color? ton, Color? farbe}) {
+      {Key? key, double? groesse, double zeichenGroesse = 15, bool imTitel = true, Color? ton, Color? farbe}) {
     final f = _apple!;
     return _knopfAnsage(name, tun != null, AppleDruck(
       key: key,
@@ -65,14 +65,15 @@ extension _AppleBausteine on _HomeState {
             griff: imTitel,
             lebendig: !f.deckend,
             zeichen: f.deckend ? null : zeichen,
-            zeichenGroesse: zeichenGroesse,
+            zeichenGroesse: appleHand ? handGrad(zeichenGroesse) - 1 : zeichenGroesse,
             zeichenGewicht: Gewicht.mittel,
             zeichenFarbe: farbe ?? f.glasText,
             ton: ton,
+            schleier: appleHand && ton == null ? f.schleier : null,
             deckend: f.deckend ? (druck ? f.gruppe : ton ?? f.tafel) : null,
             linie: f.linie,
             child: SizedBox.square(
-              dimension: groesse,
+              dimension: groesse ?? _appleKnopf,
               child: f.deckend
                   ? Center(
                       child: Zeichen(zeichen,
@@ -93,13 +94,13 @@ extension _AppleBausteine on _HomeState {
     return _knopfAnsage(name, tun != null, AppleDruck(
       key: key,
       onTap: tun,
-      bau: (ueber, druck, fokus) => ExcludeSemantics(
+      bau: (ueber, druck, fokus) => _handFlaeche(ExcludeSemantics(
         child: AppleRing(
           an: fokus,
           farbe: f.akzent,
           child: Container(
-            width: flaeche,
-            height: flaeche,
+            width: mass(flaeche, flaeche * 1.1),
+            height: mass(flaeche, flaeche * 1.1),
             alignment: Alignment.center,
             decoration: ShapeDecoration(
                 color: druck
@@ -114,15 +115,22 @@ extension _AppleBausteine on _HomeState {
                 groesse: groesse, gewicht: Gewicht.mittel, farbe: farbe ?? pal.ink),
           ),
         ),
-      ),
+      )),
     ));
   }
+
+  /// EIN FINGER BRAUCHT 44 PUNKTE, gleich, wie klein der Knopf aussieht.
+  Widget _handFlaeche(Widget kind) => appleHand
+      ? ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Center(widthFactor: 1, heightFactor: 1, child: kind))
+      : kind;
 
   /// Der Kasten eines Eingabefelds.
   ShapeDecoration get _appleFeldform => ShapeDecoration(
         color: _apple!.dunkel ? const Color(0x33000000) : const Color(0xB3FFFFFF),
         shape: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(11), side: BorderSide(color: p.lineSoft)),
+            borderRadius: BorderRadius.circular(mass(11, 16)), side: BorderSide(color: p.lineSoft)),
       );
 
   /// Eine Menuezeile wie in NSMenu: unter dem Zeiger in der Akzentfarbe.
@@ -135,7 +143,7 @@ extension _AppleBausteine on _HomeState {
       child: AppleDruck(
         onTap: tun,
         bau: (ueber, druck, fokus) {
-          final an = ueber || druck || fokus;
+          final an = !appleHand && (ueber || druck || fokus);
           final farbe = tun == null
               ? f.glasText2.withValues(alpha: 0.5)
               : an
@@ -144,14 +152,14 @@ extension _AppleBausteine on _HomeState {
                       ? f.rotText
                       : f.glasText;
           return Container(
-            constraints: const BoxConstraints(minHeight: 28),
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            constraints: BoxConstraints(minHeight: mass(28, 44)),
+            padding: EdgeInsets.symmetric(horizontal: mass(9, 14), vertical: mass(5, 8)),
             decoration: ShapeDecoration(
-                color: an ? f.blase : null,
-                shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(8))),
+                color: an ? f.blase : druck || fokus ? f.fuell : null,
+                shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(mass(8, 20)))),
             child: Row(children: [
               SizedBox(
-                  width: 26,
+                  width: mass(26, 36),
                   child: zeichen == null
                       ? null
                       : Align(
@@ -171,7 +179,7 @@ extension _AppleBausteine on _HomeState {
         builder: (ctx) => Padding(
           // In einem Blatt steht darunter meist kein Kasten, an dem sie sich ausrichtet.
           padding: EdgeInsets.fromLTRB(
-              GlasBlatt.umgibt(ctx) && !_AppleBlatt.umgibt(ctx) ? 0 : 12, 0, 12, 7),
+              GlasBlatt.umgibt(ctx) && !_AppleBlatt.umgibt(ctx) ? 0 : mass(12, 16), 0, 12, mass(7, 8)),
           child: Semantics(
               container: true,
               header: true,
@@ -185,8 +193,8 @@ extension _AppleBausteine on _HomeState {
     final f = _apple!;
     Widget zeile(bool ueber, bool druck, bool fokus) => Container(
           width: double.infinity,
-          constraints: const BoxConstraints(minHeight: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          constraints: BoxConstraints(minHeight: mass(40, 52)),
+          padding: EdgeInsets.symmetric(horizontal: mass(12, 16), vertical: mass(10, 12)),
           alignment: Alignment.centerLeft,
           color: druck ? f.fuell : ueber || fokus ? f.fuellHauch : null,
           child: kind,
@@ -201,7 +209,7 @@ extension _AppleBausteine on _HomeState {
   }
 
   Widget _appleKasten(Widget kind) => ClipRSuperellipse(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(mass(12, 24)),
         // Auf Glas nur ein Hauch: eine deckende Flaeche naehme ihm die Durchsicht.
         child: Builder(
             builder: (ctx) => ColoredBox(
@@ -227,8 +235,9 @@ extension _AppleBausteine on _HomeState {
           for (final (i, z) in zeilen.indexed) ...[
             if (i > 0)
               Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: SizedBox(height: 1, child: ColoredBox(color: f.trenner))),
+                  padding: EdgeInsets.symmetric(horizontal: mass(12, 16)),
+                  child: SizedBox(
+                      height: appleHand ? _haarlinie.width : 1, child: ColoredBox(color: f.trenner))),
             z,
           ],
         ])),
@@ -241,7 +250,7 @@ extension _AppleBausteine on _HomeState {
         case SizedBox(height: final h?, child: null):
           if (h <= 6) continue;
           schliesse();
-          aus.add(SizedBox(height: math.max(20, h)));
+          aus.add(SizedBox(height: math.max(mass(20, 28), h)));
         case _Ausserhalb():
           schliesse();
           aus.add(k);
@@ -278,12 +287,12 @@ extension _AppleBausteine on _HomeState {
         child: _appleZeile(
           Row(children: [
             Container(
-              width: 26,
-              height: 26,
+              width: mass(26, 30),
+              height: mass(26, 30),
               alignment: Alignment.center,
               decoration: ShapeDecoration(
                   color: farbe,
-                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(7))),
+                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(mass(7, 8)))),
               child: laeuft
                   ? const SizedBox.square(
                       dimension: 12,
@@ -320,23 +329,24 @@ extension _AppleBausteine on _HomeState {
     );
   }
 
-  /// NSSwitch: 54 mal 24, der Knopf 33 mal 20.
+  /// NSSwitch: 54 mal 24, der Knopf 33 mal 20. UISwitch unter iOS 26: 63 mal 28 und 39 mal 24.
   Widget _appleSchalter(bool an) {
     final f = _apple!;
     return AnimatedContainer(
       duration: Bewegung.aus(context) ? Duration.zero : const Duration(milliseconds: 200),
       curve: Curves.easeOut,
-      width: 54,
-      height: 24,
+      width: mass(54, 63),
+      height: mass(24, 28),
       padding: const EdgeInsets.all(2),
       alignment: an ? Alignment.centerRight : Alignment.centerLeft,
       decoration: ShapeDecoration(
-          color: an ? f.akzent : f.fuell,
+          // AUF DEM IPHONE GRUEN, wie jeder Schalter dort.
+          color: an ? (appleHand ? f.gruen : f.akzent) : f.fuell,
           shape: StadiumBorder(
               side: f.stand.mehrKontrast || f.hoch ? BorderSide(color: f.text2) : BorderSide.none)),
       child: Container(
-        width: 33,
-        height: 20,
+        width: mass(33, 39),
+        height: mass(20, 24),
         decoration: const ShapeDecoration(
           color: Colors.white,
           shape: StadiumBorder(),
@@ -354,12 +364,14 @@ extension _AppleBausteine on _HomeState {
   Widget _appleSegmente(List<String> keys, List<String> labels, String cur, ValueChanged<String> onPick,
       {List<Widget?>? zeichen,
       List<Key>? schluessel,
-      double hoehe = 28,
+      double? hoehe,
       bool nachText = false,
       bool aufGlas = false}) {
     final f = _apple!;
+    hoehe ??= mass(28, 36);
     final wahl = keys.indexOf(cur);
-    TextStyle stil(bool an) => systemschrift(12,
+    TextStyle stil(bool an) => systemschrift(mass(12, 14),
+        genau: true,
         gewicht: an ? FontWeight.w600 : FontWeight.w500, farbe: an ? f.glasText : f.text);
     // So viel Luft hat ein Wort mindestens an jeder Seite, auch wenn es eng wird. Dann wird
     // die Schrift kleiner.
@@ -444,10 +456,10 @@ extension _AppleBausteine on _HomeState {
     final f = _apple!;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      padding: EdgeInsets.symmetric(horizontal: mass(12, 14), vertical: mass(10, 12)),
       decoration: ShapeDecoration(
         color: warnend ? f.orange.withValues(alpha: f.dunkel ? 0.18 : 0.14) : f.fuellHauch,
-        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(mass(12, 18))),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(

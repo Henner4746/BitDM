@@ -74,7 +74,10 @@ extension _Chatsuche on _HomeState {
   ///
   /// AUCH ARCHIVIERTES. Wer sucht, will finden — und wer einen Chat ins Archiv
   /// gelegt hat, sucht ihn genau deshalb.
-  Widget suchErgebnis() {
+  Widget suchErgebnis() =>
+      ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: _suchKinder());
+
+  List<Widget> _suchKinder() {
     final wort = Suchwort(st.suchText);
     final notizen = t('notes');
     bool trifft(String id, String? name) =>
@@ -95,20 +98,23 @@ extension _Chatsuche on _HomeState {
       for (final k in gestellt) wartendeAnfrage(k),
     ];
     final nachrichten = st.suchTreffer;
-    return ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: [
+    return [
       if (oben.isEmpty && nachrichten.isEmpty) _suchHinweis(t('noResults')),
       if (oben.isNotEmpty) _trefferTitel(t('n_liste.treffer_chats')),
       ...oben,
       if (nachrichten.isNotEmpty) _trefferTitel(t('n_liste.treffer_nachrichten')),
       for (final m in nachrichten) nachrichtTreffer(m),
-    ]);
+    ];
   }
 
   /// Die markierten Nachrichten (Filter ★).
-  Widget sternListe() => ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: [
+  Widget sternListe() =>
+      ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: _sternKinder());
+
+  List<Widget> _sternKinder() => [
         if (st.sterne.isEmpty) _suchHinweis(t('starEmpty')),
         for (final m in st.sterne) nachrichtTreffer(m),
-      ]);
+      ];
 
   Widget _suchHinweis(String text) => Padding(
         padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),

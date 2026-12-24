@@ -1,18 +1,31 @@
-// glas_ebene.dart — wo Apples Glas liegt. Die Gegenseite ist
-// macos/Runner/GlasEbene.swift, und nur das Thema "Liquid Glass" benutzt es.
+// glas_ebene.dart — wo Apples Glas liegt. Die Gegenseite ist GlasEbene.swift, eine in
+// macos/Runner und eine in ios/Runner, und nur das Thema "Liquid Glass" benutzt sie.
 //
 // DREI SCHICHTEN IM STACK: unten der Inhalt, darueber [GlasEbene] (die eine Ansicht
-// aus AppKit), darueber alles, was auf dem Glas steht. [GlasForm] sagt, wo ein Stueck
-// Glas liegen soll.
+// aus AppKit oder UIKit), darueber alles, was auf dem Glas steht. [GlasForm] sagt, wo ein
+// Stueck Glas liegen soll.
 //
 // GEFRAGT WIRD NACH JEDEM BILD, nicht beim Zeichnen: verschiebt Flutter nur eine
 // Ebene (Rollen, Transform), zeichnet es das Kind nicht neu, und das Glas bliebe
 // stehen. Eigene Bilder loest das keine aus.
 //
-// OHNE DURCHSICHT (Bedienungshilfen) steht derselbe Baum da; dann zeichnet
-// [GlasForm] selbst eine deckende Flaeche, und Glas entsteht keins.
+// AM MAC OHNE DURCHSICHT (Bedienungshilfen) steht derselbe Baum da; dann zeichnet
+// [GlasForm] selbst eine deckende Flaeche, und Glas entsteht keins. iOS macht sein Glas
+// dann selbst deckend.
+//
+// AUF DEM IPHONE IST ZWEIERLEI ANDERS, beides mit Grund:
+//
+//  1. KEIN UiKitView, sondern eine eigene Flaeche mit eigener [Layer]. Flutter setzt auf
+//     iOS den Rahmen einer Ansicht NUR, wenn sich ihre Werte geaendert haben
+//     (FlutterPlatformViewsController.mm), am Mac bei jedem Bild. Swift erfuehre also nie,
+//     mit welchem Bild die neuen Formen gelten. Deshalb wird die Ansicht genau dann um
+//     1/64 Punkt flacher oder wieder hoeher, wenn sich eine Form geaendert hat.
+//  2. DIE LAGEN ZAEHLEN VOM RAND DER EBENE, nicht vom Schirm: faehrt eine ganze Seite zur
+//     Seite, bewegt Flutter die Ansicht mit, und die Formen darin stehen still. Jede Seite,
+//     die sich einzeln bewegt, hat dafuer ihre eigene Ebene ([GlasSeite]).
 
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -55,8 +68,35 @@ class GlasFormen {
   static final Set<GlasFormen> _alle = {};
   static bool _horcht = false;
 
+  /// iPhone: ob die Ansicht gerade um [_anstoss] flacher ist.
+  bool _flacher = false;
+
+  /// UNTER 1/500 PUNKT UEBERGEHT UIKit DIE AENDERUNG (gemessen: 1/1024 kommt nicht an,
+  /// 1/256 schon).
+  static const _anstoss = 1 / 64;
+
+  /// Eine neue Ansicht weiss noch nichts: dann geht alles noch einmal hinaus.
+  void _vergiss() => _zuletzt = const {};
+
+  /// iPhone: laeuft am Ende jedes Bildes, wenn Flutter die Ebenen zusammenlegt. Gelegt ist
+  /// dann alles, und die Nachricht an Swift geht VOR dem Bild hinaus. Gibt zurueck, um wie
+  /// viel die Ansicht in diesem Bild flacher sein soll.
+  double _siehHand(RenderObject ebeneDa) {
+    final jetzt = <String, Object?>{
+      for (final f in _da)
+        if (f.attached && f.hasSize && !f.size.isEmpty) '${f.nr}': f.form(ebeneDa),
+    };
+    if (!_gleich(jetzt, _zuletzt)) {
+      _zuletzt = jetzt;
+      _flacher = !_flacher;
+      unawaited(Glas.instanz.ruf('formen', {'ebene': ebene, 'nr': ++_nr, 'formen': jetzt}));
+    }
+    return _flacher ? _anstoss : 0;
+  }
+
   void _dazu(_RenderGlas f) {
     _da.add(f);
+    if (appleHand) return;
     _alle.add(this);
     if (_horcht) return;
     _horcht = true;
@@ -100,7 +140,7 @@ class GlasFormen {
   }
 }
 
-/// Die Ansicht aus AppKit. Im Stack NACH dem Inhalt, VOR allem, was auf dem Glas
+/// Die Ansicht aus AppKit oder UIKit. Im Stack NACH dem Inhalt, VOR allem, was auf dem Glas
 /// steht. Fuer Flutter ist sie Luft: kein Klick, kein Fokus, nichts zum Vorlesen.
 class GlasEbene extends StatelessWidget {
   const GlasEbene(this.formen, {super.key});
@@ -108,9 +148,10 @@ class GlasEbene extends StatelessWidget {
   final GlasFormen formen;
 
   @override
-  Widget build(BuildContext context) =>
+  Widget build(BuildContext context) => appleHand
+      ? _HandEbene(formen, key: ValueKey('glas-${formen.ebene}'))
       // Im Widget-Test und vor macOS 26 gibt es die Gegenseite nicht.
-      defaultTargetPlatform != TargetPlatform.macOS || !Glas.instanz.stand.value.moeglich
+      : defaultTargetPlatform != TargetPlatform.macOS || !Glas.instanz.stand.value.moeglich
           ? const SizedBox.expand()
           : ExcludeFocus(
               child: ExcludeSemantics(
@@ -125,6 +166,167 @@ class GlasEbene extends StatelessWidget {
                 ),
               ),
             );
+}
+
+/// Dasselbe auf dem iPhone: eine Ansicht aus UIKit in einer eigenen Flaeche.
+class _HandEbene extends StatefulWidget {
+  const _HandEbene(this.formen, {super.key});
+  final GlasFormen formen;
+
+  @override
+  State<_HandEbene> createState() => _HandEbeneState();
+}
+
+class _HandEbeneState extends State<_HandEbene> {
+  UiKitViewController? _ansicht;
+  bool _weg = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.formen._vergiss();
+    if (Glas.instanz.stand.value.moeglich) unawaited(_hole());
+  }
+
+  Future<void> _hole() async {
+    final a = await PlatformViewsService.initUiKitView(
+      id: platformViewsRegistry.getNextPlatformViewId(),
+      viewType: 'bitdm/glasebene',
+      layoutDirection: TextDirection.ltr,
+      creationParams: {'ebene': widget.formen.ebene},
+      creationParamsCodec: const StandardMessageCodec(),
+    );
+    if (_weg) return unawaited(a.dispose());
+    setState(() => _ansicht = a);
+  }
+
+  @override
+  void dispose() {
+    _weg = true;
+    final a = _ansicht;
+    // ERST NACH DEM BILD: das letzte mit der Ansicht liegt noch auf dem Schirm.
+    if (a != null) SchedulerBinding.instance.addPostFrameCallback((_) => unawaited(a.dispose()));
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => switch (_ansicht) {
+        null => const SizedBox.expand(),
+        final a => _HandFlaeche(formen: widget.formen, id: a.id),
+      };
+}
+
+class _HandFlaeche extends LeafRenderObjectWidget {
+  const _HandFlaeche({required this.formen, required this.id});
+  final GlasFormen formen;
+  final int id;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderHandEbene(formen, id);
+}
+
+class _RenderHandEbene extends RenderBox {
+  _RenderHandEbene(this.formen, this.id);
+
+  final GlasFormen formen;
+  final int id;
+  final _halt = LayerHandle<_HandLayer>();
+
+  @override
+  bool get sizedByParent => true;
+  @override
+  bool get alwaysNeedsCompositing => true;
+  @override
+  bool get isRepaintBoundary => true;
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
+  @override
+  bool hitTestSelf(Offset position) => false;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    context.addLayer((_halt.layer ??= _HandLayer(this))..flaeche = offset & size);
+  }
+
+  @override
+  void dispose() {
+    _halt.layer = null;
+    super.dispose();
+  }
+}
+
+/// Wird bei JEDEM Bild neu eingesetzt, nicht nur, wenn hier etwas neu gezeichnet ist.
+class _HandLayer extends Layer {
+  _HandLayer(this.render);
+
+  final _RenderHandEbene render;
+  Rect flaeche = Rect.zero;
+
+  @override
+  bool get alwaysNeedsAddToScene => true;
+  @override
+  bool supportsRasterization() => false;
+
+  @override
+  void addToScene(ui.SceneBuilder builder) {
+    final flacher = render.attached ? render.formen._siehHand(render) : 0.0;
+    builder.addPlatformView(render.id,
+        offset: flaeche.topLeft, width: flaeche.width, height: flaeche.height - flacher);
+  }
+
+  @override
+  bool findAnnotations<S extends Object>(AnnotationResult<S> result, Offset localPosition,
+          {required bool onlyFirst}) =>
+      false;
+}
+
+/// iPhone: eine Seite mit eigener Ebene. Was darin Glas ist, gehoert zu ihr, gleich, welche
+/// Formen es selbst nennt.
+class GlasSeite extends StatefulWidget {
+  const GlasSeite({super.key, required this.child});
+  final Widget child;
+
+  static GlasFormen? von(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_GlasVon>()?.formen;
+
+  /// Wie weit der Inhalt der Seite gerollt ist: danach richtet sich der kleine Titel.
+  static ValueNotifier<double>? gerollt(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_GlasVon>()?.gerollt;
+
+  @override
+  State<GlasSeite> createState() => _GlasSeiteState();
+}
+
+class _GlasSeiteState extends State<GlasSeite> {
+  final _formen = GlasFormen.blatt();
+  final _gerollt = ValueNotifier(0.0);
+
+  @override
+  void dispose() {
+    _gerollt.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _GlasVon(formen: _formen, gerollt: _gerollt, child: widget.child);
+}
+
+class _GlasVon extends InheritedWidget {
+  const _GlasVon({required this.formen, required this.gerollt, required super.child});
+  final GlasFormen formen;
+  final ValueNotifier<double> gerollt;
+
+  @override
+  bool updateShouldNotify(_GlasVon alt) => alt.formen != formen;
+}
+
+/// iPhone: die Ebene der [GlasSeite] darum.
+class GlasEbeneHier extends StatelessWidget {
+  const GlasEbeneHier({super.key});
+
+  @override
+  Widget build(BuildContext context) => GlasEbene(GlasSeite.von(context)!);
 }
 
 /// Ein Stueck Glas unter [child].
@@ -144,6 +346,9 @@ class GlasForm extends SingleChildRenderObjectWidget {
     this.deckend,
     this.linie,
     this.schleier,
+    this.kante,
+    this.blende = false,
+    this.weg = false,
     super.child,
   });
 
@@ -175,6 +380,16 @@ class GlasForm extends SingleChildRenderObjectWidget {
   /// weissen Foto so hell, dass weisse Schrift darauf nicht mehr zu lesen ist.
   final Color? schleier;
 
+  /// Nur iPhone: 'oben' oder 'unten'. Kein Glas, sondern Apples weicher Rand
+  /// (`UIScrollEdgeEffect`). Am Mac macht ihn glas_rand.dart.
+  final String? kante;
+
+  /// Nur iPhone: das Glas entsteht weich, und mit [weg] vergeht es so.
+  final bool blende, weg;
+
+  GlasFormen _wo(BuildContext context) =>
+      (appleHand ? GlasSeite.von(context) : null) ?? formen;
+
   Map<String, Object?> get _rest => {
         'rang': rang,
         'ton': ton?.toARGB32(),
@@ -185,15 +400,21 @@ class GlasForm extends SingleChildRenderObjectWidget {
         'zeichenGewicht': zeichenGewicht,
         'zeichenFarbe': zeichenFarbe?.toARGB32(),
         'ohneGlas': deckend != null,
+        if (appleHand) ...{
+          'schleier': schleier?.toARGB32(),
+          'kante': kante,
+          'blende': blende,
+          'weg': weg,
+        },
       };
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderGlas(formen, rundung, _rest, deckend, linie, schleier);
+      _RenderGlas(_wo(context), rundung, _rest, deckend, linie, schleier);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
-    final r = renderObject as _RenderGlas;
+    final r = renderObject as _RenderGlas, formen = _wo(context);
     if (r.formen != formen) {
       r.formen._weg(r);
       formen._dazu(r);
@@ -229,10 +450,16 @@ class _RenderGlas extends RenderProxyBox {
 
   Rect get lage => MatrixUtils.transformRect(getTransformTo(null), Offset.zero & size);
 
-  Map<String, Object?> form() {
-    final l = lage;
+  /// [zu]: gezaehlt vom Rand dieser Ebene statt vom Fenster.
+  Map<String, Object?> form([RenderObject? zu]) {
+    final l = zu == null
+        ? lage
+        : MatrixUtils.transformRect(getTransformTo(zu), Offset.zero & size);
     return {
       ...rest,
+      // SO, WIE ES GERADE IST, nicht wie beim Bauen: ein offenes Blatt baut sich beim Wechsel
+      // auf dunkel nicht von selbst neu.
+      if (zu != null) 'dunkel': Glas.instanz.stand.value.dunkel,
       'lage': <double>[l.left, l.top, l.width, l.height, _rund(l.size)],
     };
   }
@@ -261,7 +488,7 @@ class _RenderGlas extends RenderProxyBox {
       context.canvas
         ..drawRSuperellipse(form, Paint()..color = farbe)
         ..drawRSuperellipse(form.deflate(0.5), strich);
-    } else if (schleier case final farbe? when !size.isEmpty) {
+    } else if (schleier case final farbe? when !size.isEmpty && !appleHand) {
       context.canvas.drawRSuperellipse(
           RSuperellipse.fromRectAndRadius(offset & size, Radius.circular(_rund(size))),
           Paint()..color = farbe);

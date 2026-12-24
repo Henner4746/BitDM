@@ -19,6 +19,7 @@ import UIKit
     EinladungKanal.instanz.melde(bote)
     FensterKanal.instanz.melde(bote)
     SprachKanal.instanz.melde(bote)
+    GlasKanal.instanz.melde(engineBridge.pluginRegistry, bote)
   }
 
   /// DATENBANK UND ANHAENGE GEHEN NICHT IN DIE ICLOUD-SICHERUNG.

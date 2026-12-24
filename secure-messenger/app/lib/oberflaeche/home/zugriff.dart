@@ -104,6 +104,9 @@ bool get _teilenDialogDa =>
 bool get _aufIphone => !imBrowser && defaultTargetPlatform == TargetPlatform.iOS;
 bool get _amMac => !imBrowser && defaultTargetPlatform == TargetPlatform.macOS;
 
+/// Wo es "Liquid Glass" geben kann. Ob, sagt das System ([GlasStand.moeglich]).
+bool get _glasHier => _amMac || _aufIphone;
+
 extension _Zugriff on _HomeState {
   /// Richtet einen Faktor ein oder entfernt ihn.
   ///

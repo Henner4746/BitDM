@@ -1,4 +1,4 @@
-// apple_zeichen.dart — Zeichen aus SF Symbols, vom Mac gezeichnet. Nur fuer das Thema
+// apple_zeichen.dart — Zeichen aus SF Symbols, vom System gezeichnet. Nur fuer das Thema
 // "Liquid Glass".
 //
 // DIE SCHRIFT VON SF SYMBOLS DARF NICHT IN DIE APP, das System zeichnet sie aber jedem
@@ -9,9 +9,11 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/widgets.dart';
 
 import '../core/glas.dart';
+import 'systemschrift.dart' show handGrad;
 
 typedef _Wunsch = ({String name, double groesse, double gewicht, double massstab});
 
@@ -68,16 +70,25 @@ abstract final class _Lager {
 /// Ein Zeichen. Sagt der Vorlesefunktion nichts: den Namen traegt der Knopf.
 class Zeichen extends StatefulWidget {
   const Zeichen(this.name,
-      {super.key, this.groesse = 15, this.gewicht = Gewicht.normal, required Color this.farbe});
+      {super.key,
+      this.groesse = 15,
+      this.gewicht = Gewicht.normal,
+      required Color this.farbe,
+      this.genau = false});
 
   /// Das Zeichen von BitDM selbst, in seinen eigenen Farben, wie im Dock.
   const Zeichen.derApp({super.key, required this.groesse})
       : name = 'bitdm.app',
         gewicht = Gewicht.normal,
+        genau = true,
         farbe = null;
 
   final String name;
   final double groesse, gewicht;
+
+  /// [groesse] so, wie sie dasteht. Sonst waechst sie unter dem Finger mit der Schrift
+  /// daneben ([handGrad]).
+  final bool genau;
 
   /// Null: in seinen eigenen Farben.
   final Color? farbe;
@@ -88,6 +99,8 @@ class Zeichen extends StatefulWidget {
 
 class _ZeichenState extends State<Zeichen> {
   _Wunsch? _wunsch;
+
+  double get _groesse => appleHand && !widget.genau ? handGrad(widget.groesse) : widget.groesse;
 
   @override
   void didChangeDependencies() {
@@ -104,7 +117,7 @@ class _ZeichenState extends State<Zeichen> {
   void _pruefe() {
     final w = _wunsch = (
       name: widget.name,
-      groesse: widget.groesse,
+      groesse: _groesse,
       gewicht: widget.gewicht,
       massstab: MediaQuery.devicePixelRatioOf(context),
     );
@@ -116,11 +129,37 @@ class _ZeichenState extends State<Zeichen> {
   Widget build(BuildContext context) {
     final w = _wunsch!;
     final bild = _Lager.da[w];
-    if (bild == null) return SizedBox.square(dimension: widget.groesse);
-    return RawImage(
+    if (bild == null) return SizedBox.square(dimension: _groesse);
+    final roh = RawImage(
         image: bild,
         scale: w.massstab,
         color: widget.farbe,
         filterQuality: FilterQuality.none);
+    return appleHand ? _AmRaster(w.massstab, child: roh) : roh;
+  }
+}
+
+/// Setzt ein Zeichen auf ganze Bildpunkte. MITTIG LIEGT ES OFT AUF EINEM HALBEN: dann
+/// springt jede zweite Zeile, und schraege Striche werden zackig.
+class _AmRaster extends SingleChildRenderObjectWidget {
+  const _AmRaster(this.dichte, {super.child});
+  final double dichte;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderAmRaster(dichte);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderAmRaster).dichte = dichte;
+}
+
+class _RenderAmRaster extends RenderProxyBox {
+  _RenderAmRaster(this.dichte);
+  double dichte;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    double ganz(double v) => (v * dichte).roundToDouble() / dichte;
+    super.paint(context, Offset(ganz(offset.dx), ganz(offset.dy)));
   }
 }

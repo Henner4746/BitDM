@@ -18,7 +18,10 @@ extension _AppleChat on _HomeState {
         st.verlaufVon(cid),
         _chatHinweise(cid),
         rand: EdgeInsets.fromLTRB(
-            _appleLinks + 16, platz.kopf + _appleLuft, 16, platz.fuss + _appleLuft),
+            appleHand ? _handRand.links : _appleLinks + 16,
+            platz.kopf + mass(_appleLuft, 8),
+            appleHand ? _handRand.rechts : 16,
+            platz.fuss + mass(_appleLuft, 12)),
         knopf: (neue, tun) =>
             _MeldetNachUnten(stand: _nachUntenStand, neue: neue, tun: tun),
       ),
@@ -87,8 +90,10 @@ extension _AppleChat on _HomeState {
     final schmal = !_appleMitSeite;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Padding(
-        padding: EdgeInsets.fromLTRB(
-            schmal ? _appleAmpel : 12, (_appleOben - _appleKnopf) / 2, 12, (_appleOben - _appleKnopf) / 2),
+        padding: appleHand
+            ? EdgeInsets.fromLTRB(_handRand.links, _handRand.oben, _handRand.rechts, 8)
+            : EdgeInsets.fromLTRB(schmal ? _appleAmpel : 12, (_appleOben - _appleKnopf) / 2, 12,
+                (_appleOben - _appleKnopf) / 2),
         child: Row(children: [
           if (!_zweiSpalten) ...[
             _appleRundknopf('chevron.left', t('barrierefreiheit_semantik.zurueck'), () => go('chats')),
@@ -107,11 +112,11 @@ extension _AppleChat on _HomeState {
                   // MINDESTENS so hoch: bei "Sehr gross" passen Name und Unterzeile nicht
                   // in 36 Punkt.
                   ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: _appleKnopf),
+                    constraints: BoxConstraints(minHeight: _appleKnopf),
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 2, 15, 2),
+                      padding: EdgeInsets.fromLTRB(mass(4, 5), 2, mass(15, 16), 2),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        if (g != null) _appleGruppenbild(g, 28) else _appleBild(cid, 28),
+                        if (g != null) _appleGruppenbild(g, mass(28, 34)) else _appleBild(cid, mass(28, 34)),
                         const SizedBox(width: 8),
                         Flexible(
                           child: Column(
@@ -124,7 +129,7 @@ extension _AppleChat on _HomeState {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: _alsKennung(
-                                            systemschrift(13, gewicht: FontWeight.w600, farbe: f.glasText, hoehe: 1.2),
+                                            systemschrift(mass(13, 16), genau: true, gewicht: FontWeight.w600, farbe: f.glasText, hoehe: 1.2),
                                             wenn: g == null && !notizen && st.spitznameVon(cid) == null)),
                                   ),
                                   if (g == null && !notizen && st.istGeprueft(cid)) ...[
@@ -153,7 +158,8 @@ extension _AppleChat on _HomeState {
                                         ]),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: systemschrift(10,
+                                    style: systemschrift(mass(10, 11.5),
+                                        genau: true,
                                         gewicht: FontWeight.w500,
                                         farbe: tippt ? f.glasText : f.glasText2,
                                         hoehe: 1.2)),
@@ -166,7 +172,7 @@ extension _AppleChat on _HomeState {
               ),
             )),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: mass(12, 8)),
           if (_fristWaehlbar(cid) || !notizen)
             _glasForm(
               griff: true,
@@ -186,8 +192,8 @@ extension _AppleChat on _HomeState {
                           key: const ValueKey('frist-knopf'),
                           onTap: () => _waehleFrist(cid),
                           bau: (ueber, druck, fokus) => Container(
-                            height: 30,
-                            constraints: const BoxConstraints(minWidth: 34),
+                            height: mass(30, 38),
+                            constraints: BoxConstraints(minWidth: mass(34, 42)),
                             alignment: Alignment.center,
                             padding: EdgeInsets.symmetric(horizontal: frist == null ? 0 : 9),
                             decoration: ShapeDecoration(
@@ -222,7 +228,7 @@ extension _AppleChat on _HomeState {
                               ? 'barrierefreiheit_semantik.gruppenInfo'
                               : 'barrierefreiheit_semantik.chatInfo'),
                           auf,
-                          flaeche: 34,
+                          flaeche: mass(34, 34.5),
                           groesse: 15,
                           farbe: f.glasText),
                   ]),
@@ -234,7 +240,8 @@ extension _AppleChat on _HomeState {
       ..._appleFernBalken(),
       if (st.angeheftete(cid).isNotEmpty)
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+          padding: EdgeInsets.fromLTRB(
+              appleHand ? _handRand.links : 12, 0, appleHand ? _handRand.rechts : 12, 6),
           child: _glasForm(_mitPalette(f.palAufGlas, () => angeheftetLeiste(cid)), rundung: 18),
         ),
     ]);
@@ -248,7 +255,11 @@ extension _AppleChat on _HomeState {
     final cid = chat ?? c1;
     final raus = Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      // DIE SCHREIBZEILE WANDERT MIT DER TASTATUR: Flutter meldet deren Weg Bild fuer Bild.
+      padding: appleHand
+          ? EdgeInsets.fromLTRB(_handRand.links, 4, _handRand.rechts,
+              math.max(_handTastatur + 8, _handRand.quer ? 24 : 28))
+          : const EdgeInsets.fromLTRB(12, 4, 12, 12),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final (i, leiste) in _mitPalette(_apple!.palAufGlas, () => _chatLeisten(cid)).indexed)
           _NurMitInhalt(
@@ -281,9 +292,11 @@ extension _AppleChat on _HomeState {
             Expanded(
               child: _glasForm(
                 Container(
-                  constraints: const BoxConstraints(minHeight: _appleKnopf),
+                  constraints: BoxConstraints(minHeight: _appleKnopf),
                   alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.fromLTRB(15, 7, 15, 8),
+                  padding: appleHand
+                      ? const EdgeInsets.fromLTRB(16, 10, 16, 11)
+                      : const EdgeInsets.fromLTRB(15, 7, 15, 8),
                   child: _mitPalette(_apple!.palAufGlas, () => _schreibFeld(cid)),
                 ),
                 rundung: _appleKnopf / 2,
@@ -369,8 +382,8 @@ extension _AppleChat on _HomeState {
                     onTap: () => setState(() => _spracheEinmal = !_spracheEinmal),
                     bau: (ueber, druck, fokus) => ExcludeSemantics(
                       child: Container(
-                        height: 26,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        height: mass(26, 34),
+                        padding: EdgeInsets.symmetric(horizontal: mass(10, 13)),
                         alignment: Alignment.center,
                         decoration: ShapeDecoration(
                             color: _spracheEinmal ? f.blase : f.fuell, shape: const StadiumBorder()),
@@ -468,9 +481,11 @@ extension _AppleChat on _HomeState {
             return CustomPaint(
               painter: _AppleBlasenform(farbe, rechts: me, zipfel: letzteImZug, spiegel: spiegel),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
+                padding: EdgeInsets.fromLTRB(
+                    mass(12, 14), mass(7, 9), mass(12, 14), mass(8, 10)),
                 child: fest
-                    ? SizedBox(width: 270, child: spalte)
+                    ? SizedBox(
+                        width: appleHand ? math.min(290, _appleBlasenbreite - 28) : 270, child: spalte)
                     : m.antwortAuf != null && !m.widerrufen
                         ? IntrinsicWidth(child: spalte)
                         : spalte,
@@ -493,7 +508,14 @@ extension _AppleChat on _HomeState {
       pfeilFarbe: f.akzentText,
       child: GestureDetector(
         excludeFromSemantics: true,
-        onLongPress: () => nachrichtMenue(cid, m),
+        onLongPress: appleHand ? null : () => nachrichtMenue(cid, m),
+        // Das Menue geht neben dem Finger auf, und das Geraet tippt zurueck, wie bei Apple.
+        onLongPressStart: !appleHand
+            ? null
+            : (d) {
+                unawaited(HapticFeedback.mediumImpact());
+                nachrichtMenue(cid, m, stelle: d.globalPosition);
+              },
         onSecondaryTapUp: (d) => nachrichtMenue(cid, m, stelle: d.globalPosition),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: _appleBlasenbreite),
@@ -559,7 +581,10 @@ extension _AppleChat on _HomeState {
 
   /// Hoechstens zwei Drittel der Spalte, wie in Nachrichten.
   double get _appleBlasenbreite =>
-      ((MediaQuery.sizeOf(context).width - _appleLinks) * 0.62).clamp(220.0, 460.0);
+      appleHand
+          ? ((MediaQuery.sizeOf(context).width - _handRand.links - _handRand.rechts) * 0.8)
+              .clamp(220.0, 420.0)
+          : ((MediaQuery.sizeOf(context).width - _appleLinks) * 0.62).clamp(220.0, 460.0);
 
   Widget _mitgliedName(Message m) => ExcludeSemantics(
         child: GestureDetector(
@@ -583,7 +608,7 @@ extension _AppleChat on _HomeState {
         final spielt = dran && !s.pausiert;
         void los() => unawaited(_spieleSprache(cid, a));
         return SizedBox(
-          width: 224,
+          width: mass(224, 244),
           child: Row(children: [
             _knopfAnsage(
               t(spielt ? 'n_anhang.pause' : 'voicePlay'),
@@ -597,8 +622,8 @@ extension _AppleChat on _HomeState {
                   farbe: pal.accent,
                   child: Container(
                     key: ValueKey('sprache-spielen-${a.messageId}'),
-                    width: 30,
-                    height: 30,
+                    width: mass(30, 38),
+                    height: mass(30, 38),
                     alignment: Alignment.center,
                     decoration: ShapeDecoration(
                         color: druck ? pal.accent.withValues(alpha: 0.75) : pal.accent,
@@ -659,7 +684,7 @@ extension _AppleChat on _HomeState {
 
   Widget _appleFoto(String cid, Message m, AnhangEintrag a, double? spiegel) {
     final f = _apple!;
-    const breit = 300.0, hoch = 210.0;
+    final breit = appleHand ? math.min(300.0, _appleBlasenbreite) : 300.0, hoch = appleHand ? breit * 0.7 : 210.0;
     return FutureBuilder<Uint8List?>(
       future: st.anhangVorschau(cid, a),
       builder: (_, s) {
@@ -675,13 +700,13 @@ extension _AppleChat on _HomeState {
               width: breit + 2 * AppleSpiegel.auslauf,
               height: hoch + 2 * AppleSpiegel.auslauf,
               child: AppleSpiegel(b,
-                  foto: const Size(breit, hoch), grund: f.grund, dunkel: f.dunkel),
+                  foto: Size(breit, hoch), grund: f.grund, dunkel: f.dunkel),
             ),
           _knopfAnsage(t('barrierefreiheit_semantik.bildOeffnen'), true, GestureDetector(
             key: ValueKey('bild-${m.id}'),
             onTap: () => zeigeBild(cid, a),
             child: ClipRSuperellipse(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(mass(18, 20)),
               child: Container(
                 width: breit,
                 height: hoch,
@@ -797,7 +822,7 @@ class _AppleBlasenform extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final stift = Paint()..color = farbe;
-    final r = math.min(17.0, size.height / 2);
+    final r = math.min(mass(17, 20), size.height / 2);
     canvas.drawRSuperellipse(
         RSuperellipse.fromRectAndRadius(Offset.zero & size, Radius.circular(r)), stift);
     if (spiegel case final s?) {

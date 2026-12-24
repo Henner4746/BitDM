@@ -15,7 +15,7 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide showDialog;
 
 import 'app_state.dart';
 import 'core/real_messenger_core.dart' show ListenStand, GeraetAnzeige;

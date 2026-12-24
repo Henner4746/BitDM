@@ -20,7 +20,7 @@ extension _AppleInfo on _HomeState {
                 [0, 18 / math.max(1, r.height), 1 - 26 / math.max(1, r.height), 1]),
             child: SingleChildScrollView(
               key: const ValueKey('blatt-lauf'),
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+              padding: EdgeInsets.fromLTRB(mass(20, 16), 24, mass(20, 16), 24),
               child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -28,8 +28,8 @@ extension _AppleInfo on _HomeState {
             ),
           ),
           Positioned(
-            top: 12,
-            right: 12,
+            top: mass(12, 6),
+            right: mass(12, 8),
             child: _appleZeichenKnopf('xmark', t('close'), zu,
                 key: const ValueKey('blatt-schliessen'), flaeche: 28, groesse: 11, grund: true),
           ),
@@ -77,7 +77,7 @@ extension _AppleInfo on _HomeState {
     final farbe = warnend ? f.rotText : p.ink;
     final zeile = Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
       if (zeichen != null) ...[
-        SizedBox(width: 22, child: Center(child: Zeichen(zeichen, groesse: 13, farbe: farbe))),
+        SizedBox(width: mass(22, 28), child: Center(child: Zeichen(zeichen, groesse: 13, farbe: farbe))),
         const SizedBox(width: 8),
       ],
       Flexible(
@@ -109,14 +109,18 @@ extension _AppleInfo on _HomeState {
     final name = st.spitznameVon(cid);
     void zu() => setState(() => sheet = false);
     final nummer = pruefnummer;
+    // Unter dem Finger bringt das Blatt seine Tafel selbst mit.
+    Widget tafel(Widget kind) => appleHand
+        ? kind
+        : Padding(
+            padding: EdgeInsets.symmetric(vertical: _blattRand(context)),
+            child: GlasTafel(child: kind));
     return scrim(
       titel: t('barrierefreiheit_semantik.chatInfo'),
       onTapOutside: zu,
-      Padding(
-        padding: EdgeInsets.symmetric(vertical: _blattRand(context)),
-        child: GlasTafel(
-          child: _appleBlattInhalt(zu: zu, kinder: [
-            _appleInfoKopf(_appleBild(cid, 72), kontaktTitel(cid), titelIstId: name == null, unter: [
+      tafel(
+          _appleBlattInhalt(zu: zu, kinder: [
+            _appleInfoKopf(_appleBild(cid, mass(72, 92)), kontaktTitel(cid), titelIstId: name == null, unter: [
               if (name != null) ...[
                 const SizedBox(height: 2),
                 Text(kurzId(cid), style: systemschrift(11, farbe: p.muted, fest: true)),
@@ -218,9 +222,7 @@ extension _AppleInfo on _HomeState {
                 _appleInfoZeile(t('blockieren.knopf'),
                     zeichen: 'hand.raised', warnend: true, tun: () => _blockiereMitRueckfrage(cid)),
             ]),
-          ]),
-        ),
-      ),
+          ])),
     );
   }
 
@@ -264,7 +266,7 @@ extension _AppleInfo on _HomeState {
         child: Row(children: [
           Expanded(
             child: _mitgliedAntippbar(m, Row(children: [
-              _appleBild(m, 28),
+              _appleBild(m, mass(28, 36)),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -287,7 +289,7 @@ extension _AppleInfo on _HomeState {
     }
 
     return _appleBlattInhalt(zu: () => Navigator.pop(ctx), kinder: [
-      _appleInfoKopf(_appleGruppenbild(g, 72), g.name, unter: [
+      _appleInfoKopf(_appleGruppenbild(g, mass(72, 92)), g.name, unter: [
         const SizedBox(height: 2),
         Text('${g.mitglieder.length} / ${Gruppe.maxMitglieder} ${t('groupMembers')}',
             style: systemschrift(11, farbe: p.muted)),
@@ -424,10 +426,10 @@ extension _AppleInfo on _HomeState {
     return SingleChildScrollView(
       padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Center(child: h2(t('myId'))),
+        if (appleHand) h2(t('myId')) else Center(child: h2(t('myId'))),
         const SizedBox(height: 4),
         Text(t('myIdSub'),
-            textAlign: TextAlign.center, style: systemschrift(12, farbe: p.muted, hoehe: 1.32)),
+            textAlign: appleHand ? TextAlign.start : TextAlign.center, style: systemschrift(12, farbe: p.muted, hoehe: 1.32)),
         const SizedBox(height: 18),
         Center(
           child: Container(

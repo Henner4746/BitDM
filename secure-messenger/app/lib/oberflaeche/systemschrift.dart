@@ -1,5 +1,5 @@
-// systemschrift.dart — die Schrift des Macs, so gesetzt, wie AppKit sie setzt.
-// Nur fuer das Thema "Liquid Glass".
+// systemschrift.dart — die Schrift von Mac und iPhone, so gesetzt, wie AppKit und UIKit
+// sie setzen. Nur fuer das Thema "Liquid Glass".
 //
 // Flutter findet SF Pro und SF Mono unter ihren Systemnamen, laesst aber drei
 // Dinge weg, die AppKit von selbst macht: die optische Groesse, Apples
@@ -8,9 +8,12 @@
 //
 // Die Laufweiten sind auf macOS 27.3.1 gemessen: NSAttributedString gegen
 // TextPainter, derselbe Satz, alle vier Gewichte. Mit dieser Tafel stimmen beide
-// auf ein Hundertstel Punkt je Zeichen ueberein. SF Mono braucht nichts davon.
+// auf ein Hundertstel Punkt je Zeichen ueberein, unter iOS 27.3 auf ein Tausendstel. SF
+// Mono braucht nichts davon.
 
 import 'package:flutter/widgets.dart';
+
+import '../core/glas.dart' show appleHand;
 
 const sfPro = '.AppleSystemUIFont';
 const sfMono = '.AppleSystemUIFontMonospaced';
@@ -34,11 +37,36 @@ double laufweite(double g) {
   return _laufweite.last.$2;
 }
 
-TextStyle systemschrift(double groesse,
+/// Apples Schriftgrade am Mac und dieselben auf dem iPhone, Stil fuer Stil: Fussnote,
+/// Untertitel, Hinweis, Text, Titel 3 bis 1 und der grosse Titel. Der Rest liegt dazwischen.
+const _handgrade = <(double, double)>[
+  (9, 11), (10, 12), (11, 13), (12, 15), (13, 17), (15, 20), (17, 22), (22, 28), (26, 34),
+];
+
+/// Der Grad auf dem iPhone zu einem vom Mac.
+double handGrad(double g) {
+  if (g <= _handgrade.first.$1) return g + 2;
+  for (var i = 1; i < _handgrade.length; i++) {
+    final (m1, h1) = _handgrade[i];
+    if (g <= m1) {
+      final (m0, h0) = _handgrade[i - 1];
+      return h0 + (h1 - h0) * (g - m0) / (m1 - m0);
+    }
+  }
+  return g + 8;
+}
+
+/// SF Pro in [grad] Punkt AM MAC; unter dem Finger wird daraus Apples Grad fuers iPhone
+/// ([handGrad]). [genau]: so wie es dasteht.
+TextStyle systemschrift(double grad,
         {FontWeight gewicht = FontWeight.w400,
         Color? farbe,
         double? hoehe,
-        bool fest = false}) =>
+        bool fest = false,
+        bool genau = false}) =>
+    _gesetzt(appleHand && !genau ? handGrad(grad) : grad, gewicht, farbe, hoehe, fest);
+
+TextStyle _gesetzt(double groesse, FontWeight gewicht, Color? farbe, double? hoehe, bool fest) =>
     TextStyle(
       fontFamily: fest ? sfMono : sfPro,
       fontSize: groesse,

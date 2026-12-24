@@ -16,7 +16,7 @@ const _appleSeite = 300.0;
 const _appleAbstand = 8.0;
 
 /// Hoehe der schwebenden Knoepfe und Kapseln, wie in Apples Werkzeugleisten.
-const _appleKnopf = 36.0;
+double get _appleKnopf => mass(36, 44);
 
 /// Rundung der Seitenleiste. VON AUSSEN NACH INNEN GERECHNET: was mit [_appleAbstand]
 /// Luft darin liegt (Auswahl, Karten), ist um so viel weniger rund ([_appleInnen]). Aus
@@ -48,15 +48,20 @@ class _Verdeckt extends BoxConstraints {
 }
 
 class _AppleAnordnung extends MultiChildLayoutDelegate {
-  _AppleAnordnung({required this.links});
+  _AppleAnordnung({required this.links, this.hand = false});
 
   /// Bis hierhin reicht die Seitenleiste; 0 ohne eine.
   final double links;
 
+  /// Unter dem Finger zaehlt im Fuss die Tastatur mit (apple_hand.dart).
+  final bool hand;
+
   @override
   void performLayout(Size size) {
     final breite = BoxConstraints(
-        minWidth: size.width - links, maxWidth: size.width - links, maxHeight: size.height * 0.7);
+        minWidth: size.width - links,
+        maxWidth: size.width - links,
+        maxHeight: size.height * (hand ? 1 : 0.7));
     var kopf = 0.0, fuss = 0.0;
     if (hasChild(_Platz.kopf)) {
       kopf = layoutChild(_Platz.kopf, breite).height;
@@ -70,13 +75,13 @@ class _AppleAnordnung extends MultiChildLayoutDelegate {
     layoutChild(_Platz.rand, _Verdeckt(size, kopf: kopf, fuss: fuss));
     layoutChild(_Platz.glas, BoxConstraints.tight(size));
     if (hasChild(_Platz.ampel)) {
-      layoutChild(_Platz.ampel, BoxConstraints.tight(const Size(_ampelBreite, _appleKnopf)));
+      layoutChild(_Platz.ampel, BoxConstraints.tight(Size(_ampelBreite, _appleKnopf)));
       positionChild(_Platz.ampel, const Offset(_appleAbstand, _appleAbstand));
     }
     if (hasChild(_Platz.nachUnten)) {
       final g = layoutChild(_Platz.nachUnten, BoxConstraints.loose(size));
       positionChild(_Platz.nachUnten,
-          Offset(links + (size.width - links - g.width) / 2, size.height - fuss - g.height - 6));
+          Offset(links + (size.width - links - g.width) / 2, size.height - fuss - g.height - mass(6, 10)));
     }
     if (hasChild(_Platz.seite)) {
       layoutChild(_Platz.seite,
@@ -208,6 +213,14 @@ extension _AppleRahmen on _HomeState {
   /// dazu, was Kopf und Fuss verdecken, und die Spalte steht in der Mitte.
   EdgeInsets _seitenRand(EdgeInsets normal) {
     if (_apple == null) return normal;
+    if (appleHand) {
+      if (!_appleImInneren) return EdgeInsets.fromLTRB(16, 0, 16, 28);
+      final r = _handRand;
+      final seite = math.max(0.0, (MediaQuery.sizeOf(context).width - 640) / 2);
+      // Die grosse Ueberschrift beginnt gleich unter den Knoepfen, wie bei Apple.
+      return EdgeInsets.fromLTRB(math.max(r.links, seite), _appleKopfHoehe,
+          math.max(r.rechts, seite), math.max(28, _appleFussHoehe + 18));
+    }
     final frei = MediaQuery.sizeOf(context).width - _appleLinks;
     final seitlich = math.max(20.0, (frei - 640) / 2);
     final unten = !_zweiSpalten && reiter.contains(screen) ? 76.0 : 0.0;
@@ -283,7 +296,8 @@ extension _AppleRahmen on _HomeState {
     final f = _apple!;
     final aktiv = screen == 'chat' || screen == 'add' ? 'chats' : reiter.contains(screen) ? screen : 'set';
     final neu = _neuesInChats;
-    const breit = 60.0, hoch = _appleKnopf - 6;
+    const breit = 60.0;
+    final hoch = _appleKnopf - 6;
     const ziele = ['chats', 'id', 'set'];
     return KeyedSubtree(
       key: _navSchluessel,

@@ -12,10 +12,11 @@ import 'dart:math' as math;
 import 'dart:ui' as ui show Gradient;
 import 'package:flutter/foundation.dart'
     show kDebugMode, kIsWeb, defaultTargetPlatform, listEquals, TargetPlatform, setEquals;
-import 'package:flutter/gestures.dart' show GestureBinding, PointerScrollEvent;
-import 'package:flutter/material.dart' hide ConnectionState;
+import 'package:flutter/gestures.dart' show DragStartBehavior, GestureBinding, PointerScrollEvent;
+import 'package:flutter/material.dart' hide ConnectionState, showDialog;
 import 'package:flutter/widgets.dart' as flutter show ConnectionState;
 import 'package:flutter/rendering.dart' show BoxHitTestResult, BoxParentData, RenderShiftedBox;
+import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation, Tolerance;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import '../app_state.dart';
@@ -120,6 +121,7 @@ part 'home/bausteine.dart';
 part 'home/apple_rahmen.dart';
 part 'home/apple_bausteine.dart';
 part 'home/apple_chat.dart';
+part 'home/apple_hand.dart';
 part 'home/apple_info.dart';
 part 'home/apple_liste.dart';
 part 'home/sperre.dart';
@@ -317,11 +319,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Wie hoch der Kopf in "Liquid Glass" gerade ist. Gesetzt, waehrend der Inhalt
   /// darunter gebaut wird ([_AppleRahmen._appleInhalt]).
   double _appleKopfHoehe = 0;
+
+  /// Dasselbe fuer die Leiste unten, nur unter dem Finger (home/apple_hand.dart).
+  double _appleFussHoehe = 0;
   int? _systemAkzentWert;
   Color? get _systemAkzent => switch (_systemAkzentWert) { final w? => Color(w), _ => null };
 
   /// Das Glas des Fensters.
   final _glas = GlasFormen();
+
+  /// Unter dem Finger: wie weit die Chatliste gerollt ist (home/apple_hand.dart).
+  late final _handLauf = ScrollController();
 
   /// Der Knopf "nach unten" steht auf dem Glas, die Liste darunter.
   final _nachUntenStand = ValueNotifier<({int neue, VoidCallback tun})?>(null);
@@ -437,7 +445,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   // ── Felder, die mehrere Teile benutzen
 
-  String screen = 'onboard';
+  String _screen = 'onboard';
+
+  /// Siehe [_AppleHand._mitSchirm].
+  String? _schirmDarin;
+
+  String get screen => _schirmDarin ?? _screen;
+  set screen(String s) => _screen = s;
 
   String? _chat;
 
@@ -626,9 +640,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // leeren; das gehoert an den Vordergrunddienst, den es noch nicht gibt.
     WidgetsBinding.instance.addObserver(this);
     _fensterFokus.hoere();
-    if (_amMac) {
+    if (_glasHier) {
       Glas.instanz.stand.addListener(_glasGeaendert);
       unawaited(Glas.instanz.frage());
+    }
+    if (_amMac) {
       Fenster.horche(seite: _ausDemMenue, sichtbar: (da) {
         if (!mounted || _fensterWeg == !da) return;
         _fensterWeg = !da;
@@ -1083,6 +1099,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _suchFokus.dispose();
     _entwurfFokus.dispose();
     _nachUntenStand.dispose();
+    _handLauf.dispose();
     _tastenFokus.dispose();
     super.dispose();
   }
@@ -1151,8 +1168,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _planeSprung();
     _missNavigation();
 
+    if (_glasHier) Glas.instanz.setze(an: _apple != null);
     if (_amMac) {
-      Glas.instanz.setze(an: _apple != null);
       // GESPERRT BLEIBT ES, WIE ES WAR: die Einstellung liegt in der
       // Datenbank, und die ist dann zu. Sperrt sich BitDM bei geschlossenem
       // Fenster, darf das Zeichen in der Menueleiste nicht verschwinden.
@@ -1164,6 +1181,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       }
     }
 
+    // "LIQUID GLASS" AUF DEM IPHONE reicht unter Uhr und Balken durch und rechnet selbst mit
+    // der Tastatur (home/apple_hand.dart).
+    final hand = _apple != null && appleHand;
     final thema = Theme.of(context);
     final Widget geruest = Theme(
       // NUR FUER DIE MELDUNGEN AM UNTEREN RAND: sie werden im Scaffold gebaut
@@ -1172,13 +1192,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
           snackBarTheme: thema.snackBarTheme.copyWith(insetPadding: _meldungsRand)),
       child: Scaffold(
       backgroundColor: p.bg,
-      resizeToAvoidBottomInset: true,
+      resizeToAvoidBottomInset: !hand,
       body: _escapeAusFeld(SafeArea(
+        top: !hand,
+        left: !hand,
+        right: !hand,
         bottom: false,
         child: Stack(
           children: [
             if (_apple != null)
-              Positioned.fill(child: _appleGeruest())
+              Positioned.fill(child: hand ? _handGeruest() : _appleGeruest())
             else if (_amSchreibtisch)
               SafeArea(top: false, child: mitFernBanner(schreibtischGeruest()))
             else
@@ -1270,7 +1293,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         child: Stack(fit: StackFit.expand, children: [
           // DIE FARBE DAHINTER: verschoben blieb am Rand sonst ein schwarzer
           // Strich stehen, im hellen Thema gut zu sehen (Nachttest r10).
-          _imFenster ? geruest : ColoredBox(color: p.bg, child: Einbrennschutz(child: geruest)),
+          // Glas bis an den Rand wandert nicht mit: dort stuende sonst ein Strich.
+          _imFenster
+              ? geruest
+              : ColoredBox(color: p.bg, child: Einbrennschutz(an: !hand, child: geruest)),
         ]),
       )),
     );

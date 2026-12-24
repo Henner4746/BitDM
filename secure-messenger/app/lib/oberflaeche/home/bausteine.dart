@@ -7,29 +7,36 @@ part of '../home.dart';
 /// Legt das kleine Menue an die Stelle, an der geklickt wurde — und schiebt
 /// es so weit herein, dass es ganz im Fenster steht.
 class _AnDerMaus extends SingleChildLayoutDelegate {
-  const _AnDerMaus(this.stelle, {this.ueber = false});
+  const _AnDerMaus(this.stelle, {this.ueber = false, this.rand = EdgeInsets.zero});
 
   final Offset stelle;
 
   /// Mit der Unterkante knapp darueber, statt darunter.
   final bool ueber;
 
+  /// iPhone: Uhr, Balken und Aussparung. Dorthin geht das Menue nicht.
+  final EdgeInsets rand;
+
   /// So viel bleibt bis zum Fensterrand frei.
   static const _luft = 8.0;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints c) =>
-      BoxConstraints.loose(c.biggest).deflate(const EdgeInsets.all(_luft));
+      BoxConstraints.loose(c.biggest).deflate(rand + const EdgeInsets.all(_luft));
 
   @override
   Offset getPositionForChild(Size platz, Size kind) => Offset(
-        math.max(_luft, math.min(stelle.dx, platz.width - kind.width - _luft)),
-        math.max(_luft,
-            math.min(ueber ? stelle.dy - kind.height - _luft : stelle.dy, platz.height - kind.height - _luft)),
+        math.max(rand.left + _luft,
+            math.min(stelle.dx, platz.width - rand.right - kind.width - _luft)),
+        math.max(
+            rand.top + _luft,
+            math.min(ueber ? stelle.dy - kind.height - _luft : stelle.dy,
+                platz.height - rand.bottom - kind.height - _luft)),
       );
 
   @override
-  bool shouldRelayout(_AnDerMaus alt) => alt.stelle != stelle || alt.ueber != ueber;
+  bool shouldRelayout(_AnDerMaus alt) =>
+      alt.stelle != stelle || alt.ueber != ueber || alt.rand != rand;
 }
 
 /// Fristen, die die Oberflaeche anbietet. null = aus.
@@ -212,14 +219,17 @@ extension _Bausteine on _HomeState {
   /// stand auf einem kleinen Telefon "WIEDERHERST" und darunter "ELLEN"
   /// (Nachttest r10, 22.12.2026).
   Widget h2(String s, {double size = 26, double neben = 0}) {
-    if (_apple != null) {
+    if (_apple != null && !appleHand) {
       return _ausserhalb(Semantics(
           container: true,
           header: true,
           child: Text(s, style: doto(size: size, weight: FontWeight.w700, color: p.ink, height: 1.2))));
     }
-    TextStyle stil(double g) =>
-        doto(size: g, weight: FontWeight.w700, color: p.ink, spacing: 0.4, height: 1.1);
+    // UNTER DEM FINGER APPLES DREI TITEL: gross, 1 und 2. Auch dort bricht kein Wort um.
+    if (_apple != null) size = size >= 26 ? 34 : size >= 22 ? 28 : 22;
+    TextStyle stil(double g) => _apple != null
+        ? systemschrift(g, genau: true, gewicht: FontWeight.w700, farbe: p.ink, hoehe: 1.2)
+        : doto(size: g, weight: FontWeight.w700, color: p.ink, spacing: 0.4, height: 1.1);
     final platz = math.max(80.0, MediaQuery.sizeOf(context).width - 44 - neben);
     var breit = 0.0;
     for (final wort in gross(s).split(RegExp(r'[\s-]+'))) {
@@ -232,13 +242,14 @@ extension _Bausteine on _HomeState {
       breit = math.max(breit, m.width);
       m.dispose();
     }
-    return Semantics(
+    final fertig = Semantics(
       container: true,
       header: true,
       child: Text(gross(s),
           semanticsLabel: s,
           style: stil(breit > platz ? (size * platz / breit).floorToDouble() : size)),
     );
+    return _apple == null ? fertig : _ausserhalb(fertig);
   }
 
   Widget label6(String s) => _apple != null
@@ -643,19 +654,25 @@ extension _Bausteine on _HomeState {
   /// [ueber] ist die linke obere Ecke eines Knopfes, ueber dem es aufgehen soll.
   void _zeigeMenue(WidgetBuilder inhalt, {Offset? stelle, Offset? ueber, double breite = 280}) {
     _tastaturBleibtZu();
-    if ((stelle ?? ueber) != null && _imFenster) {
+    // AUF DEM IPHONE GEHT ES DORT AUF, WO DER FINGER IST, wie bei Apple. Nur in "Liquid
+    // Glass"; sonst bleibt es das Blatt von unten.
+    if ((stelle ?? ueber) != null && (_imFenster || _apple != null && appleHand)) {
       if (_apple != null) {
         unawaited(showGeneralDialog<void>(
           context: context,
           barrierDismissible: true,
           barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
           barrierColor: Colors.transparent,
-          transitionDuration: const Duration(milliseconds: 90),
+          transitionDuration: Duration(milliseconds: appleHand ? 280 : 90),
+          // Auf dem iPhone blendet das Glas selbst ([GlasTafel.blende]).
+          transitionBuilder: appleHand ? (_, _, _, kind) => kind : null,
           pageBuilder: (ctx, _, _) => GlasMenue(
               key: const ValueKey('maus-menue'),
-              platz: _AnDerMaus((stelle ?? ueber)!, ueber: ueber != null),
-              breite: breite,
-              child: Padding(padding: const EdgeInsets.all(5), child: inhalt(ctx))),
+              platz: _AnDerMaus((stelle ?? ueber)!,
+                  ueber: ueber != null,
+                  rand: appleHand ? MediaQuery.viewPaddingOf(ctx) : EdgeInsets.zero),
+              breite: appleHand ? math.max(250, breite * 1.02) : breite,
+              child: Padding(padding: EdgeInsets.all(mass(5, 8)), child: inhalt(ctx))),
         ));
         return;
       }
@@ -733,6 +750,20 @@ extension _Bausteine on _HomeState {
   /// Halt ueber den ganzen Bildschirm. Jedes Blatt hat unten seinen Knopf, und
   /// die Zurueck-Geste schliesst es auch.
   Widget scrim(Widget child, {required String titel, Alignment align = Alignment.bottomCenter, VoidCallback? onTapOutside}) {
+    if (_apple != null && appleHand) {
+      return Positioned.fill(
+        child: BlockSemantics(
+          child: Semantics(
+            scopesRoute: true,
+            namesRoute: true,
+            explicitChildNodes: true,
+            label: titel,
+            child: HandUeberlager(
+                grund: p.scrim, mitte: align == Alignment.center, zu: onTapOutside, child: child),
+          ),
+        ),
+      );
+    }
     if (_apple != null) {
       return Positioned.fill(
         child: BlockSemantics(
@@ -794,7 +825,19 @@ extension _Bausteine on _HomeState {
   ///
   /// 85 Prozent, damit oben ein Streifen frei bleibt: dort tippt man hin, um
   /// abzubrechen, und ohne ihn faende man diesen Weg nicht.
-  Widget sheetCard({required List<Widget> children}) => _apple != null
+  Widget sheetCard({required List<Widget> children}) => _apple != null && appleHand
+      ? SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                // Den Griff bringt das Blatt selbst mit ([zeigeBlatt]).
+                children: [for (final k in children) if (!_istGriff(k)) k]),
+          ),
+        )
+      : _apple != null
       ? Padding(
           padding: const EdgeInsets.symmetric(vertical: 40),
           child: GlasTafel(

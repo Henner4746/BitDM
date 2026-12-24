@@ -58,14 +58,14 @@ extension _AppleListe on _HomeState {
   Widget _appleSuchfeld() {
     final f = _apple!;
     return Container(
-      height: 30,
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      padding: const EdgeInsets.only(left: 9, right: 4),
+      height: mass(30, 44),
+      margin: EdgeInsets.symmetric(horizontal: mass(12, 16)),
+      padding: EdgeInsets.only(left: mass(9, 14), right: mass(4, 0)),
       decoration: ShapeDecoration(color: f.fuellZart, shape: const StadiumBorder()),
       child: Row(children: [
         ExcludeSemantics(
             child: Zeichen('magnifyingglass', groesse: 12, gewicht: Gewicht.mittel, farbe: f.seiteText2)),
-        const SizedBox(width: 6),
+        SizedBox(width: mass(6, 8)),
         Expanded(
           child: Semantics(
             container: true,
@@ -102,7 +102,7 @@ extension _AppleListe on _HomeState {
     }
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: EdgeInsets.symmetric(horizontal: mass(12, 16)),
       child: _appleSegmente(
         const ['alle', 'ungelesen', 'gruppen', 'stern'],
         [t('filterAll'), t('filterUnread'), t('filterGroups'), t('filterStarred')],
@@ -148,6 +148,12 @@ extension _AppleListe on _HomeState {
     void Function(Offset? stelle)? menue,
     Key? key,
   }) {
+    if (appleHand) {
+      return _handChatZeile(
+          id: id, ansage: ansage, bild: bild, titel: titel, titelIstId: titelIstId,
+          vorschau: vorschau, zeit: zeit, zahl: zahl, angeheftet: angeheftet, stumm: stumm,
+          blass: blass, rechts: rechts, onTap: onTap, menue: menue, key: key);
+    }
     final f = _apple!;
     final da = _offenDaneben(id);
     final farbig = da && f.stand.aktiv;
@@ -234,9 +240,9 @@ extension _AppleListe on _HomeState {
     final f = _apple!;
     return Container(
       key: const ValueKey('ungelesen-zahl'),
-      constraints: const BoxConstraints(minWidth: 18),
-      height: 18,
-      padding: const EdgeInsets.symmetric(horizontal: 5.5),
+      constraints: BoxConstraints(minWidth: mass(18, 22)),
+      height: mass(18, 22),
+      padding: EdgeInsets.symmetric(horizontal: mass(5.5, 6.5)),
       alignment: Alignment.center,
       decoration: ShapeDecoration(color: auf ? Colors.white : f.blase, shape: const StadiumBorder()),
       child: Text(zahl > 99 ? '99+' : '$zahl',
@@ -257,19 +263,25 @@ extension _AppleListe on _HomeState {
         onTap: onTap,
         bau: (ueber, druck, fokus) => ExcludeSemantics(
           child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 8),
-            padding: const EdgeInsets.fromLTRB(8, 7, 10, 7),
+            margin: EdgeInsets.symmetric(horizontal: mass(8, 0)),
+            constraints: BoxConstraints(minHeight: mass(0, 52)),
+            padding: appleHand
+                ? const EdgeInsets.fromLTRB(16, 8, 16, 8)
+                : const EdgeInsets.fromLTRB(8, 7, 10, 7),
             decoration: ShapeDecoration(
               color: druck ? f.fuell : ueber || fokus ? f.fuellHauch : null,
-              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(_appleInnen)),
+              shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(appleHand ? 0 : _appleInnen)),
             ),
             child: Row(children: [
               SizedBox(
-                  width: 40,
+                  width: mass(40, 56),
                   child: Center(
                       child: Zeichen(zeichen, groesse: 14, gewicht: Gewicht.mittel, farbe: f.akzentText))),
-              const SizedBox(width: 10),
-              Expanded(child: Text(text, style: systemschrift(13, farbe: f.glasText))),
+              SizedBox(width: mass(10, 12)),
+              Expanded(
+                  child: Text(text,
+                      style: systemschrift(13, farbe: appleHand ? f.akzentText : f.glasText))),
               if (zahl > 0) _appleZahl(zahl),
             ]),
           ),
@@ -296,7 +308,7 @@ extension _AppleListe on _HomeState {
           shape: BoxShape.circle,
           gradient: LinearGradient(
               begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [oben, unten])),
-      child: Zeichen(zeichen, groesse: groesse * 0.34, farbe: Colors.white),
+      child: Zeichen(zeichen, groesse: groesse * 0.34, genau: true, farbe: Colors.white),
     );
   }
 
@@ -336,10 +348,10 @@ extension _AppleListe on _HomeState {
       excludeFromSemantics: true,
       onSecondaryTapUp: (d) => menue(stelle: d.globalPosition),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 9, 10, 9),
+        padding: EdgeInsets.fromLTRB(16, mass(9, 10), mass(10, 8), mass(9, 12)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _appleBild(k.id, 40),
-          const SizedBox(width: 10),
+          _appleBild(k.id, mass(40, 56)),
+          SizedBox(width: mass(10, 12)),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -31,8 +31,9 @@ import 'package:flutter/material.dart' hide ConnectionState;
 /// zwei Haelften teilt. Ein Hin und Her zwischen zwei Punkten waere nur die
 /// halbe Wirkung.
 class Einbrennschutz extends StatefulWidget {
-  const Einbrennschutz({super.key, required this.child});
+  const Einbrennschutz({super.key, this.an = true, required this.child});
 
+  final bool an;
   final Widget child;
 
   @override
@@ -73,7 +74,7 @@ class _EinbrennschutzState extends State<Einbrennschutz> {
     // und loest kein neues Layout aus. Ein Padding, das sich alle 40 Sekunden
     // aendert, liesse den ganzen Baum neu rechnen — fuer zwei Pixel.
     return Transform.translate(
-      offset: _stellungen[_wo],
+      offset: widget.an ? _stellungen[_wo] : Offset.zero,
       child: widget.child,
     );
   }

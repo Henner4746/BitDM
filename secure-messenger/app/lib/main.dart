@@ -242,9 +242,9 @@ Future<void> main(List<String> args) async {
       ? browserFachAblage(AnzeigeMerker.dateiname)
       : AnzeigeMerker.ablageIn(ablageWeg);
   await zustand.ladeAnzeige();
-  // AM MAC VORHER FRAGEN: das Thema "Liquid Glass" gibt es erst mit den Farben des
-  // Systems, und das erste Bild soll schon stimmen.
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
+  // AUF MAC UND IPHONE VORHER FRAGEN: das Thema "Liquid Glass" gibt es erst mit den Farben
+  // des Systems, und das erste Bild soll schon stimmen.
+  if (_aufIphone || !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
     await Glas.instanz.frage();
   }
   for (final thema in bauThemen(glas: Glas.instanz.stand.value)) {

@@ -1,19 +1,28 @@
-// glas.dart — das Thema "Liquid Glass" am Mac: der Draht zu GlasKanal.swift.
+// glas.dart — das Thema "Liquid Glass" auf Mac und iPhone: der Draht zu
+// GlasKanal.swift (macos/Runner und ios/Runner).
 //
 // Hier steht, OB es Apples Material gibt und wie das System gerade aussieht:
 // hell oder dunkel, seine Farben, die Bedienungshilfen, die Titelzone. Wo Glas
 // liegt, sagt lib/oberflaeche/glas_ebene.dart; wie das Thema daraus wird,
 // lib/oberflaeche/apple_stil.dart.
 //
-// Auf anderen Plattformen und vor macOS 26 ist [GlasStand.moeglich] false: dann
-// gibt es das Thema nicht, und nichts von hier wird je benutzt.
+// Auf anderen Plattformen, vor macOS 26 und vor iOS 26 ist [GlasStand.moeglich]
+// false: dann gibt es das Thema nicht, und nichts von hier wird je benutzt.
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Was der Mac dazu sagt.
+/// DIE EINE WEICHE ZWISCHEN DEN ZWEI FASSUNGEN: unter dem Finger (iPhone) oder unter dem
+/// Zeiger (Mac). Unter dem Finger ist alles groesser, Seiten fahren herein, und die Reiter
+/// stehen unten.
+bool get appleHand => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+/// Ein Mass am Mac und dasselbe unter dem Finger.
+double mass(double mac, double hand) => appleHand ? hand : mac;
+
+/// Was das System dazu sagt.
 @immutable
 class GlasStand {
   const GlasStand({
@@ -22,15 +31,16 @@ class GlasStand {
     this.farben = const {},
     this.ohneTransparenz = false,
     this.mehrKontrast = false,
+    this.systemDeckt = false,
     this.aktiv = true,
     this.oben = 0,
     this.ecke = 16,
   });
 
-  /// Ob es das Material auf diesem System ueberhaupt gibt (ab macOS 26).
+  /// Ob es das Material auf diesem System ueberhaupt gibt (ab macOS 26 und iOS 26).
   final bool moeglich;
 
-  /// Ob der Mac dunkel gestellt ist.
+  /// Ob das System dunkel gestellt ist.
   final bool dunkel;
 
   /// Die Farben des Systems in seinem jetzigen Aussehen, unter unseren Namen
@@ -43,8 +53,11 @@ class GlasStand {
   /// "Kontrast erhoehen" ist an.
   final bool mehrKontrast;
 
+  /// iOS macht sein Glas dann von selbst deckend. Am Mac tut es BitDM.
+  final bool systemDeckt;
+
   /// Dann bleibt alles deckend: dasselbe Thema, nur ohne Glas.
-  bool get deckend => ohneTransparenz || mehrKontrast;
+  bool get deckend => !systemDeckt && (ohneTransparenz || mehrKontrast);
 
   /// Ob das Fenster vorn liegt. Dahinter ist die Auswahl grau, wie ueberall.
   final bool aktiv;
@@ -65,6 +78,7 @@ class GlasStand {
         },
         ohneTransparenz: roh['ohneTransparenz'] == true,
         mehrKontrast: roh['mehrKontrast'] == true,
+        systemDeckt: roh['systemDeckt'] == true,
         aktiv: roh['aktiv'] != false,
         oben: (roh['oben'] as num?)?.toDouble() ?? 0,
         ecke: (roh['ecke'] as num?)?.toDouble() ?? 16,
@@ -83,6 +97,7 @@ class GlasStand {
       other is GlasStand &&
       gleicheFarben(other) &&
       other.ohneTransparenz == ohneTransparenz &&
+      other.systemDeckt == systemDeckt &&
       other.aktiv == aktiv &&
       other.oben == oben &&
       other.ecke == ecke;
@@ -130,7 +145,7 @@ class Glas {
     try {
       return await _kanal.invokeMethod<T>(was, womit);
     } on MissingPluginException {
-      return null; // Kein Mac, oder ein Test.
+      return null; // Weder Mac noch iPhone, oder ein Test.
     } on PlatformException {
       return null; // Dann bleibt es beim letzten Stand.
     }

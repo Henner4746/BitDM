@@ -177,8 +177,13 @@ extension _Einstellungen on _HomeState {
         ])),
         const SizedBox(height: 3),
         settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // "Standard: dunkel" gilt fuer "Liquid Glass" nicht: das folgt dem Mac.
-          settingHead(t('appearance'), t(_apple == null ? 'appearanceSub' : 'n_apple.folgtMac')),
+          // "Standard: dunkel" gilt fuer "Liquid Glass" nicht: das folgt dem System.
+          settingHead(t('appearance'),
+              t(_apple == null
+                  ? 'appearanceSub'
+                  : appleHand
+                      ? 'n_apple.folgtHand'
+                      : 'n_apple.folgtMac')),
           const SizedBox(height: 10),
           themenWahl(),
           // "Liquid Glass" wandert nicht; dann stuende hier ein Schalter ohne Wirkung.

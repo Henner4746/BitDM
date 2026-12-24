@@ -10,7 +10,7 @@ extension _Verteilerlisten on _HomeState {
           key: ValueKey('verteiler-${v.id}'),
           id: v.id,
           ansage: '${v.name}, ${t('listTag')}, ${_mitgliederZahl(v.mitglieder.length)}',
-          bild: _appleZeichenbild('megaphone.fill', v.id.hashCode, 40),
+          bild: _appleZeichenbild('megaphone.fill', v.id.hashCode, mass(40, 56)),
           titel: v.name,
           vorschau: '${t('listTag')} · ${_mitgliederZahl(v.mitglieder.length)}',
           onTap: () => verteilerBlatt(v),

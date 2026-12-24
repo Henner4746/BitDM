@@ -22,6 +22,8 @@
 		B17D10500000000000002001 /* EinladungKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17D10500000000000001001 /* EinladungKanal.swift */; };
 		B17D10500000000000002002 /* FensterKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17D10500000000000001002 /* FensterKanal.swift */; };
 		B17D10500000000000002003 /* GeheimeAblage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17D10500000000000001003 /* GeheimeAblage.swift */; };
+		B17D10500000000000002040 /* GlasEbene.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17D10500000000000001040 /* GlasEbene.swift */; };
+		B17D10500000000000002041 /* GlasKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17D10500000000000001041 /* GlasKanal.swift */; };
 		B17D10500000000000002004 /* Oeffnungskopie.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17D10500000000000001004 /* Oeffnungskopie.swift */; };
 		B17D10500000000000003000 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B17D10500000000000003001 /* InfoPlist.strings */; };
 		D9F3898BA4D9D9E2972D9526 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 37FDAAB614B1FAB362001027 /* Pods_Runner.framework */; };
@@ -81,6 +83,8 @@
 		B17D10500000000000001001 /* EinladungKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EinladungKanal.swift; sourceTree = "<group>"; };
 		B17D10500000000000001002 /* FensterKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FensterKanal.swift; sourceTree = "<group>"; };
 		B17D10500000000000001003 /* GeheimeAblage.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeheimeAblage.swift; sourceTree = "<group>"; };
+		B17D10500000000000001040 /* GlasEbene.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GlasEbene.swift; sourceTree = "<group>"; };
+		B17D10500000000000001041 /* GlasKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GlasKanal.swift; sourceTree = "<group>"; };
 		B17D10500000000000001004 /* Oeffnungskopie.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Oeffnungskopie.swift; sourceTree = "<group>"; };
 		B17D10500000000000003002 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		B17D10500000000000003003 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -173,6 +177,8 @@
 				B17D10500000000000001001 /* EinladungKanal.swift */,
 				B17D10500000000000001002 /* FensterKanal.swift */,
 				B17D10500000000000001003 /* GeheimeAblage.swift */,
+				B17D10500000000000001040 /* GlasEbene.swift */,
+				B17D10500000000000001041 /* GlasKanal.swift */,
 				B17D10500000000000001004 /* Oeffnungskopie.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
@@ -420,6 +426,8 @@
 				B17D10500000000000002001 /* EinladungKanal.swift in Sources */,
 				B17D10500000000000002002 /* FensterKanal.swift in Sources */,
 				B17D10500000000000002003 /* GeheimeAblage.swift in Sources */,
+				B17D10500000000000002040 /* GlasEbene.swift in Sources */,
+				B17D10500000000000002041 /* GlasKanal.swift in Sources */,
 				B17D10500000000000002004 /* Oeffnungskopie.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
