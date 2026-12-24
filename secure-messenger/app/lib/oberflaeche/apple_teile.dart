@@ -256,15 +256,13 @@ class GlasTafel extends StatelessWidget {
   const GlasTafel(
       {super.key,
       required this.child,
-      double? rundung,
+      this.rundung,
       this.menue = false,
       this.blende = true,
-      this.auf})
-      : _rundung = rundung;
+      this.auf});
 
   final Widget child;
-  final double? _rundung;
-  double get rundung => _rundung ?? mass(26, 34);
+  final double? rundung;
 
   /// Ein Menue: klein, und deshalb dichter ([AppleFarben.schleierMenue]).
   final bool menue;
@@ -279,6 +277,7 @@ class GlasTafel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = AppleStil.fest(context);
+    final rundung = this.rundung ?? mass(26, 34);
     final formen = context.dependOnInheritedWidgetOfExactType<_GlasHier>()!.formen;
     Widget tafel({bool blende = false, bool weg = false, Animation<double>? sicht}) => GlasForm(
           formen: formen,

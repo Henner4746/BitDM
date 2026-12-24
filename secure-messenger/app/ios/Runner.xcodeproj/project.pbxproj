@@ -19,6 +19,7 @@
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		B17D10500000000000002000 /* DateiKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17D10500000000000001000 /* DateiKanal.swift */; };
 		B17D10500000000000002030 /* SprachKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17D10500000000000001030 /* SprachKanal.swift */; };
+		B17D10500000000000002050 /* SchluesselfachKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17D10500000000000001050 /* SchluesselfachKanal.swift */; };
 		B17D10500000000000002001 /* EinladungKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17D10500000000000001001 /* EinladungKanal.swift */; };
 		B17D10500000000000002002 /* FensterKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17D10500000000000001002 /* FensterKanal.swift */; };
 		B17D10500000000000002003 /* GeheimeAblage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17D10500000000000001003 /* GeheimeAblage.swift */; };
@@ -80,6 +81,7 @@
 		9AE814AEFDA6C1BB1EDCDF13 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		B17D10500000000000001000 /* DateiKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DateiKanal.swift; sourceTree = "<group>"; };
 		B17D10500000000000001030 /* SprachKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SprachKanal.swift; path = ../apple/SprachKanal.swift; sourceTree = SOURCE_ROOT; };
+		B17D10500000000000001050 /* SchluesselfachKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SchluesselfachKanal.swift; path = ../apple/SchluesselfachKanal.swift; sourceTree = SOURCE_ROOT; };
 		B17D10500000000000001001 /* EinladungKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EinladungKanal.swift; sourceTree = "<group>"; };
 		B17D10500000000000001002 /* FensterKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FensterKanal.swift; sourceTree = "<group>"; };
 		B17D10500000000000001003 /* GeheimeAblage.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeheimeAblage.swift; sourceTree = "<group>"; };
@@ -174,6 +176,7 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				B17D10500000000000001000 /* DateiKanal.swift */,
 				B17D10500000000000001030 /* SprachKanal.swift */,
+				B17D10500000000000001050 /* SchluesselfachKanal.swift */,
 				B17D10500000000000001001 /* EinladungKanal.swift */,
 				B17D10500000000000001002 /* FensterKanal.swift */,
 				B17D10500000000000001003 /* GeheimeAblage.swift */,
@@ -423,6 +426,7 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				B17D10500000000000002000 /* DateiKanal.swift in Sources */,
 				B17D10500000000000002030 /* SprachKanal.swift in Sources */,
+				B17D10500000000000002050 /* SchluesselfachKanal.swift in Sources */,
 				B17D10500000000000002001 /* EinladungKanal.swift in Sources */,
 				B17D10500000000000002002 /* FensterKanal.swift in Sources */,
 				B17D10500000000000002003 /* GeheimeAblage.swift in Sources */,

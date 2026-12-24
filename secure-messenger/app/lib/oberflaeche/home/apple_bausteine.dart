@@ -276,7 +276,9 @@ extension _AppleBausteine on _HomeState {
       required String rechts}) {
     final f = _apple!;
     final (zeichen, farbe) = key == 'bio'
-        ? ('touchid', const Color(0xFFE5484D))
+        ? _bioSorte == BiometrieSorte.gesicht
+            ? ('faceid', const Color(0xFF34A853))
+            : ('touchid', const Color(0xFFE5484D))
         : ('key.fill', const Color(0xFF7C7C82));
     return Semantics(
       container: true,

@@ -219,9 +219,17 @@ extension _Einstellungen on _HomeState {
                 hoherKontrast: !st.einstellungen.hoherKontrast))),
         // Auch im Browser: seit 22.12.2026 meldet der bei offenem Tab.
         const SizedBox(height: 3),
-        toggleRow(t('quietHours'), t('quietHoursSub'), st.einstellungen.ruheAn,
+        // AUF DEM IPHONE MELDET NICHTS, also gibt es auch nichts ruhigzustellen. Statt eines
+        // Schalters ohne Wirkung steht da, warum.
+        if (_aufIphone)
+          KeyedSubtree(
+              key: const ValueKey('iphone-meldungen'),
+              child: settingCard(
+                  child: settingHead(t('n_apple.meldungenHand'), t('n_apple.meldungenHandSub'))))
+        else
+          toggleRow(t('quietHours'), t('quietHoursSub'), st.einstellungen.ruheAn,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(ruheAn: !st.einstellungen.ruheAn))),
-        if (st.einstellungen.ruheAn)
+        if (st.einstellungen.ruheAn && !_aufIphone)
           Padding(
             padding: const EdgeInsets.fromLTRB(11, 6, 11, 4),
             child: _knopfPaar(
@@ -254,6 +262,13 @@ extension _Einstellungen on _HomeState {
                   ? const EdgeInsets.fromLTRB(11, 3, 11, 0)
                   : EdgeInsets.fromLTRB(mass(12, 16), 7, 12, 0),
               child: Text(t('minOne'), style: mono(size: 10.5, color: p.dim)))),
+        if (_aufIphone)
+          _ausserhalb(Padding(
+              padding: _apple == null
+                  ? const EdgeInsets.fromLTRB(11, 6, 11, 0)
+                  : const EdgeInsets.fromLTRB(16, 7, 12, 0),
+              child: Text(t('n_apple.stickHand'),
+                  key: const ValueKey('iphone-stick'), style: mono(size: 10.5, color: p.dim)))),
 
         // Die Frist erscheint erst, wenn es etwas zu sperren gibt. Ohne
         // Faktor waere sie eine Einstellung ohne Wirkung.
@@ -389,6 +404,15 @@ extension _Einstellungen on _HomeState {
         if (_nurAufAndroid) ...[
           const SizedBox(height: 22),
           nahbereichBlock(),
+        ],
+        // Wer es vom Android-Handy kennt, sucht es genau hier.
+        if (_aufIphone) ...[
+          const SizedBox(height: 22),
+          label6(t('nearby')),
+          KeyedSubtree(
+              key: const ValueKey('iphone-nahbereich'),
+              child: settingCard(
+                  child: settingHead(t('n_apple.naheHand'), t('n_apple.naheHandSub')))),
         ],
 
         const SizedBox(height: 22),

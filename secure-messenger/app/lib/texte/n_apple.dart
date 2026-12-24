@@ -56,6 +56,35 @@ const Map<String, Map<String, String>> texteNApple = {
     'n_apple.bioNeu': 'Set up Touch ID again',
     'n_apple.bioNur':
         'If a new finger is added to this Mac, this access stops working. Set up an app password as well. Otherwise only your 12 words help.',
+    // Face ID und Touch ID auf dem iPhone. {bio} ist einer der beiden Namen (home.dart, t).
+    'n_apple.bioHand': '{bio}',
+    'n_apple.bioHandSub': 'Unlock BitDM with {bio}',
+    'n_apple.bioHandAuf': 'Unlock with {bio}',
+    'n_apple.bioHandGrund': 'Unlock BitDM',
+    'n_apple.bioHandUngueltig':
+        '{bio} was changed on this iPhone. So that nobody can add their own face or finger and get in, BitDM no longer accepts the old access.',
+    'n_apple.bioHandAnderer': 'Use another method or your 12 words, then set up {bio} again.',
+    'n_apple.bioHandWoerter':
+        'Open BitDM with your 12 words, then set up {bio} again. Your messages are still here.',
+    'n_apple.bioHandFertig': '{bio} works again.',
+    'n_apple.bioHandNeuNach': 'BitDM is open. {bio} only works again once you set it up anew.',
+    'n_apple.bioHandNeu': 'Set up {bio} again',
+    'n_apple.bioHandNur':
+        'If {bio} is changed on this iPhone, this access stops working. Set up an app password as well. Otherwise only your 12 words help.',
+    'n_apple.bioHandFehlt':
+        '{bio} is not set up on this iPhone. Set it up in Settings, then try again.',
+    'n_apple.bioHandGesperrt':
+        '{bio} is locked after too many attempts. Lock the iPhone and enter its passcode once, then it works again.',
+    'n_apple.bioHandAus':
+        'BitDM may not use {bio}. Allow it in Settings under Apps, BitDM. The iPhone also needs a passcode.',
+    'n_apple.stickHand':
+        'Security keys do not work on the iPhone yet: Apple only gives apps access to them with a paid developer account.',
+    'n_apple.meldungenHand': 'Notifications',
+    'n_apple.meldungenHandSub':
+        'There are none on the iPhone. iOS stops BitDM a few seconds after you leave it, and waking it up would take Apple’s push service, which needs a paid developer account. That is why there are no quiet hours here either.',
+    'n_apple.naheHand': 'Without internet, over Bluetooth',
+    'n_apple.naheHandSub':
+        'Does not work on the iPhone. iOS does not let an app send the signal by which BitDM devices find each other. Between Android phones it works.',
   },
   'de': <String, String>{
     'n_apple.empfangIphone':
@@ -109,5 +138,33 @@ const Map<String, Map<String, String>> texteNApple = {
     'n_apple.bioNeu': 'Touch ID neu einrichten',
     'n_apple.bioNur':
         'Kommt auf diesem Mac ein neuer Finger dazu, gilt dieser Zugang nicht mehr. Richte zusätzlich ein App-Passwort ein. Sonst helfen nur deine 12 Wörter.',
+    'n_apple.bioHand': '{bio}',
+    'n_apple.bioHandSub': 'BitDM mit {bio} entsperren',
+    'n_apple.bioHandAuf': 'Mit {bio} entsperren',
+    'n_apple.bioHandGrund': 'BitDM entsperren',
+    'n_apple.bioHandUngueltig':
+        '{bio} wurde auf diesem iPhone geändert. Damit niemand sein eigenes Gesicht oder seinen Finger hinterlegen und hineinkommen kann, nimmt BitDM den alten Zugang nicht mehr an.',
+    'n_apple.bioHandAnderer': 'Nimm eine andere Methode oder deine 12 Wörter und richte {bio} dann neu ein.',
+    'n_apple.bioHandWoerter':
+        'Öffne BitDM mit deinen 12 Wörtern und richte {bio} dann neu ein. Deine Nachrichten sind noch da.',
+    'n_apple.bioHandFertig': '{bio} öffnet BitDM wieder.',
+    'n_apple.bioHandNeuNach': 'BitDM ist offen. {bio} geht erst wieder, wenn du es neu einrichtest.',
+    'n_apple.bioHandNeu': '{bio} neu einrichten',
+    'n_apple.bioHandNur':
+        'Wird {bio} auf diesem iPhone geändert, gilt dieser Zugang nicht mehr. Richte zusätzlich ein App-Passwort ein. Sonst helfen nur deine 12 Wörter.',
+    'n_apple.bioHandFehlt':
+        '{bio} ist auf diesem iPhone nicht eingerichtet. Richte es in den Einstellungen ein und versuch es dann noch einmal.',
+    'n_apple.bioHandGesperrt':
+        '{bio} ist nach zu vielen Versuchen gesperrt. Sperre das iPhone und gib einmal den Code ein, dann geht es wieder.',
+    'n_apple.bioHandAus':
+        'BitDM darf {bio} nicht benutzen. Erlaube es in den Einstellungen unter Apps, BitDM. Das iPhone braucht dafür auch einen Code.',
+    'n_apple.stickHand':
+        'Sicherheitsschlüssel gehen auf dem iPhone noch nicht: Apple lässt Apps nur mit einem bezahlten Entwicklerkonto daran.',
+    'n_apple.meldungenHand': 'Benachrichtigungen',
+    'n_apple.meldungenHandSub':
+        'Auf dem iPhone gibt es keine. iOS hält BitDM ein paar Sekunden nach dem Verlassen an. Zum Wecken bräuchte es Apples Push-Dienst, und den gibt es nur mit einem bezahlten Entwicklerkonto. Deshalb fehlen hier auch die Ruhezeiten.',
+    'n_apple.naheHand': 'Ohne Internet, über Bluetooth',
+    'n_apple.naheHandSub':
+        'Geht auf dem iPhone nicht. iOS lässt keine App das Signal senden, an dem sich BitDM-Geräte finden. Zwischen Android-Handys geht es.',
   },
 };

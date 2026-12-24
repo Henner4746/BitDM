@@ -81,12 +81,19 @@ extension _AppleInfo on _HomeState {
         const SizedBox(width: 8),
       ],
       Flexible(
-          fit: wert == null ? FlexFit.tight : FlexFit.loose,
+          // UNTER DEM FINGER NIMMT DER NAME, WAS UEBRIG BLEIBT: halb und halb brach
+          // "Lesebestätigungen" vor einem kurzen "An" mitten im Wort um.
+          fit: wert == null || appleHand ? FlexFit.tight : FlexFit.loose,
           child: Text(text, key: textKey, style: _zeilenTitel.copyWith(color: farbe))),
       if (wert != null) ...[
         const SizedBox(width: 12),
-        Flexible(
-            child: Text(wert, textAlign: TextAlign.end, style: _zeilenTitel.copyWith(color: p.muted))),
+        if (appleHand)
+          ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.45),
+              child: Text(wert, textAlign: TextAlign.end, style: _zeilenTitel.copyWith(color: p.muted)))
+        else
+          Flexible(
+              child: Text(wert, textAlign: TextAlign.end, style: _zeilenTitel.copyWith(color: p.muted))),
       ],
       if (rechts != null) ...[const SizedBox(width: 12), rechts],
     ]);

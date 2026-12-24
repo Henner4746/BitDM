@@ -686,9 +686,10 @@ extension _Zugriff on _HomeState {
   /// "the PIN, pattern or password of this phone" auf einem PC.
   ///
   /// Im Test meldet Flutter Android, dort bleiben also alle vier sichtbar.
-  /// AM MAC DAZU TOUCH ID, wenn er einen Sensor hat (SchluesselfachKanal.swift).
+  /// AUF MAC UND IPHONE DAZU TOUCH ID ODER FACE ID, wenn ein Sensor da ist
+  /// (SchluesselfachKanal.swift).
   bool _faktorGehtHier(String k) =>
-      k == 'pw' || _nurAufAndroid || (k == 'bio' && _amMac && _touchIdHier);
+      k == 'pw' || _nurAufAndroid || (k == 'bio' && _glasHier && _touchIdHier);
 
   /// Die Blaetter, die ueber dem Zugriffs-Bildschirm liegen.
   Widget enrollModal() {

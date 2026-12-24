@@ -1,6 +1,11 @@
-// SchluesselfachKanal.swift — Touch ID am Mac, ueber den gesicherten Bereich
-// (Secure Enclave). Dieselben Befehle wie in SchluesselfachKanal.kt, die
-// Dart-Seite ist lib/core/lock/geraete_fach.dart.
+// SchluesselfachKanal.swift — Touch ID am Mac, Face ID und Touch ID auf dem iPhone,
+// ueber den gesicherten Bereich (Secure Enclave). Dieselben Befehle wie in
+// SchluesselfachKanal.kt, die Dart-Seite ist lib/core/lock/geraete_fach.dart.
+//
+// EINE DATEI FUER BEIDE: CryptoKit und LocalAuthentication sind hier wie dort
+// dieselben. Anders ist nur, was fehlen kann: auf dem iPhone fragt iOS einmal, ob
+// BitDM Face ID benutzen darf, und wer nein sagt, muss es in den Einstellungen
+// wieder erlauben.
 //
 // GEHT OHNE ENTWICKLERKONTO (am 24.12.2026 gemessen, macOS 27.3.1, im
 // Sandkasten, ad hoc signiert): Schluesselbund-Eintraege hinter Touch ID gibt
@@ -13,7 +18,8 @@
 // wird der Fachschluessel verschlossen, oeffnen kann ihn nur der Chip nach dem
 // Finger. Kommt am Mac ein Finger dazu, ist das Fach tot; dann bleibt das
 // App-Passwort. Das ist gewollt: sonst genuegte das Mac-Passwort, um den eigenen
-// Finger einzutragen und BitDM zu oeffnen.
+// Finger einzutragen und BitDM zu oeffnen. Auf dem iPhone dasselbe mit dem Gesicht
+// und dem Code.
 //
 // WAS IN DER DATEI STEHT (gibt Dart zurueck, liegt neben der Datenbank):
 //   1 Byte Fassung (1) · 2 Byte Laenge · Schluessel, wie ihn der Chip selbst
@@ -24,30 +30,42 @@
 // stuerzt bei einem beschaedigten Chip-Schluessel ab, statt einen Fehler zu
 // melden (gemessen am 24.12.2026), und mit ihm BitDM.
 //
-// Auf einem anderen Mac ist davon nichts zu oeffnen.
+// Auf einem anderen Geraet ist davon nichts zu oeffnen.
 
 import CryptoKit
-import FlutterMacOS
 import LocalAuthentication
+
+#if os(iOS)
+  import Flutter
+#else
+  import FlutterMacOS
+#endif
 
 final class SchluesselfachKanal {
   static let instanz = SchluesselfachKanal()
 
   private var kanal: FlutterMethodChannel?
   private static let fassung: UInt8 = 1
-  private static let zweck = Data("BitDM Schluesselfach Mac v1".utf8)
+  #if os(iOS)
+    private static let zweck = Data("BitDM Schluesselfach iPhone v1".utf8)
+    private static let fehlt = "n_apple.bioHandFehlt", gesperrt = "n_apple.bioHandGesperrt"
+  #else
+    private static let zweck = Data("BitDM Schluesselfach Mac v1".utf8)
+    private static let fehlt = "n_apple.fingerFehlt", gesperrt = "n_apple.fingerGesperrt"
+  #endif
 
   func melde(_ bote: FlutterBinaryMessenger) {
     let k = FlutterMethodChannel(name: "bitdm/schluesselfach", binaryMessenger: bote)
     k.setMethodCallHandler { aufruf, antwort in
       let felder = aufruf.arguments as? [String: Any] ?? [:]
-      // NUR TOUCH ID. "geraetesperre" waere hier das Passwort des Macs, und das
-      // kennt, wer den Mac verwaltet.
+      // NUR FINGER ODER GESICHT. "geraetesperre" waere hier das Passwort des Macs, und das
+      // kennt, wer den Mac verwaltet; auf dem iPhone der Code, den man oft in der
+      // Oeffentlichkeit tippt.
       let art = felder["art"] as? String
       switch aufruf.method {
       case "verfuegbar":
         let grund = art == "biometrie" ? Self.hindernis() : "n_sperre.geraet.gehtNicht"
-        antwort(["ok": grund == nil, "grund": grund as Any])
+        antwort(["ok": grund == nil, "grund": grund as Any, "sorte": Self.sorte()])
       case "schreibe", "lies":
         guard art == "biometrie", let wert = (felder["wert"] as? FlutterStandardTypedData)?.data
         else { return antwort(FlutterError(code: "ARG", message: "wert fehlt", details: nil)) }
@@ -82,6 +100,17 @@ final class SchluesselfachKanal {
     kanal = k
   }
 
+  /// "gesicht", "finger" oder "". Bekannt erst nach einer Anfrage an den Kontext.
+  private static func sorte() -> String {
+    let k = LAContext()
+    _ = k.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+    switch k.biometryType {
+    case .faceID: return "gesicht"
+    case .touchID: return "finger"
+    default: return ""
+    }
+  }
+
   /// Warum es hier nicht geht, als Textschluessel, oder null.
   private static func hindernis() -> String? {
     guard SecureEnclave.isAvailable else { return "n_sperre.geraet.gehtNicht" }
@@ -90,9 +119,15 @@ final class SchluesselfachKanal {
       return nil
     }
     switch f.map({ LAError.Code(rawValue: $0.code) }) ?? nil {
-    case .biometryNotEnrolled: return "n_apple.fingerFehlt"
-    case .biometryLockout: return "n_apple.fingerGesperrt"
-    default: return "n_sperre.geraet.gehtNicht"
+    case .biometryNotEnrolled: return fehlt
+    case .biometryLockout: return gesperrt
+    default:
+      #if os(iOS)
+        // DER SENSOR IST DA, UND ES GEHT TROTZDEM NICHT: dann hat jemand BitDM Face ID in den
+        // Einstellungen verboten, oder das iPhone hat keinen Code.
+        if !sorte().isEmpty { return "n_apple.bioHandAus" }
+      #endif
+      return "n_sperre.geraet.gehtNicht"
     }
   }
 
@@ -174,9 +209,9 @@ final class SchluesselfachKanal {
     case .userCancel, .appCancel, .systemCancel, .userFallback:
       return FlutterError(code: "ABGEBROCHEN", message: n.localizedDescription, details: nil)
     case .biometryLockout:
-      return FlutterError(code: "ANMELDUNG", message: "n_apple.fingerGesperrt", details: nil)
+      return FlutterError(code: "ANMELDUNG", message: gesperrt, details: nil)
     case .biometryNotEnrolled:
-      return FlutterError(code: "NICHT_VERFUEGBAR", message: "n_apple.fingerFehlt", details: nil)
+      return FlutterError(code: "NICHT_VERFUEGBAR", message: fehlt, details: nil)
     default:
       return FlutterError(code: "ANMELDUNG", message: n.localizedDescription, details: nil)
     }

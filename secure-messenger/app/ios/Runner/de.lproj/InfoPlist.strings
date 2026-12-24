@@ -1,3 +1,4 @@
 /* Berechtigungstexte, siehe Info.plist */
 "NSCameraUsageDescription" = "BitDM braucht die Kamera, um QR-Codes zu scannen und um ein Foto aufzunehmen, das du schicken willst. Bilder bleiben auf diesem Gerät, bis du sie sendest.";
 "NSMicrophoneUsageDescription" = "BitDM braucht das Mikrofon, um Sprachnachrichten aufzunehmen, und nur, solange du eine aufnimmst.";
+"NSFaceIDUsageDescription" = "BitDM kann sich mit Face ID statt mit deinem App-Passwort öffnen. Dein Gesicht bleibt auf dem iPhone, BitDM bekommt es nie zu sehen.";

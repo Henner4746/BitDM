@@ -299,8 +299,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   Pal? _lesbarVon;
   bool _lesbarHoch = false;
 
-  /// Mac mit Touch ID im gesicherten Bereich ([_faktorGehtHier]).
+  /// Mac oder iPhone mit einem Sensor am gesicherten Bereich ([_faktorGehtHier]).
   bool _touchIdHier = false;
+
+  /// Was er erkennt. Danach heisst es auf dem iPhone Face ID oder Touch ID ([t]).
+  BiometrieSorte? _bioSorte;
 
   /// Mac: das Fenster ist weg, was immer Flutter sagt ([Fenster.horche]).
   bool _fensterWeg = false;
@@ -643,6 +646,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     if (_glasHier) {
       Glas.instanz.stand.addListener(_glasGeaendert);
       unawaited(Glas.instanz.frage());
+      unawaited(_frageTouchId());
     }
     if (_amMac) {
       Fenster.horche(seite: _ausDemMenue, sichtbar: (da) {
@@ -657,7 +661,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
             : AppLifecycleState.hidden);
         if (da && stand == AppLifecycleState.inactive) st.fensterFokus(false);
       });
-      unawaited(_frageTouchId());
       unawaited(Fenster.sperreMoeglichAmMac().then((ja) {
         if (mounted && ja != _macSperre) setState(() => _macSperre = ja);
       }));
@@ -1002,13 +1005,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     }
   }
 
-  /// Ob es hier Touch ID gibt. Auch ohne eingetragenen Finger ja: dann sagt die
+  /// Ob es hier Touch ID oder Face ID gibt. Auch ohne eingetragenen Finger ja: dann sagt die
   /// Zeile, was fehlt.
   Future<void> _frageTouchId() async {
     try {
       final s = await st.geraetestand(UnlockFactorKind.biometric);
       final da = s.ok || s.grund != 'n_sperre.geraet.gehtNicht';
-      if (mounted && da != _touchIdHier) setState(() => _touchIdHier = da);
+      if (!mounted || da == _touchIdHier && s.sorte == _bioSorte) return;
+      setState(() {
+        _touchIdHier = da;
+        _bioSorte = s.sorte;
+      });
+      // Der Name steht auch im Dialog des Systems.
+      if (_aufIphone) _setzeMeldetexte();
     } on LockUnavailableException {
       // Kein Schluesselspeicher angebunden: dann bleibt das App-Passwort.
     }
@@ -1038,6 +1047,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     'n_sperre.neuBio': 'n_apple.bioNeu', 'n_sperre.nurBio': 'n_apple.bioNur',
   };
 
+  /// Dasselbe auf dem iPhone, dort mit dem Namen seines Sensors.
+  static const _amIphoneAnders = {
+    'bio': 'n_apple.bioHand', 'bioSub': 'n_apple.bioHandSub', 'unlockBio': 'n_apple.bioHandAuf',
+    'n_sperre.dialogBio': 'n_apple.bioHandGrund', 'n_sperre.bioUngueltig': 'n_apple.bioHandUngueltig',
+    'n_sperre.bioAnderer': 'n_apple.bioHandAnderer', 'n_sperre.bioWoerter': 'n_apple.bioHandWoerter',
+    'n_sperre.bioFertig': 'n_apple.bioHandFertig', 'n_sperre.neuNachFinger': 'n_apple.bioHandNeuNach',
+    'n_sperre.neuBio': 'n_apple.bioHandNeu', 'n_sperre.nurBio': 'n_apple.bioHandNur',
+  };
+
   /// Am Rechner und im Browser "Geraet" statt "Telefon" — siehe
   /// [geraetErsetzungen] in data.dart.
   /// Ein paar Worte stehen schon in Versalien in den Texten; "Liquid Glass" schreibt
@@ -1047,7 +1065,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   };
 
   String t(String k) {
-    final s = textFuer(lang, _amMac ? _amMacAnders[k] ?? k : k);
+    var s = textFuer(lang,
+        _amMac ? _amMacAnders[k] ?? k : _aufIphone ? _amIphoneAnders[k] ?? k : k);
+    if (_aufIphone) {
+      s = s.replaceAll('{bio}', _bioSorte == BiometrieSorte.finger ? 'Touch ID' : 'Face ID');
+    }
     return _apple != null && _inVersalien.contains(k) ? gross(s.toLowerCase()) : s;
   }
 

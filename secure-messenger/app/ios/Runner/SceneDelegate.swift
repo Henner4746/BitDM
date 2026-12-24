@@ -51,11 +51,18 @@ class SceneDelegate: FlutterSceneDelegate {
     guard vorhang == nil, let fenster = window else { return }
     let v = UIView(frame: fenster.bounds)
     v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    v.backgroundColor = UIColor(red: 11 / 255, green: 12 / 255, blue: 18 / 255, alpha: 1)
+    // In "Liquid Glass" in den Farben und der Schrift des Systems: bei jeder Frage nach dem
+    // Gesicht faellt er kurz, und dunkel vor einer hellen App waere das ein Blitz.
+    let glas = GlasKanal.instanz.an
+    v.backgroundColor =
+      glas ? .systemBackground : UIColor(red: 11 / 255, green: 12 / 255, blue: 18 / 255, alpha: 1)
     let schrift = UILabel()
     schrift.text = "BitDM"
-    schrift.textColor = UIColor(red: 181 / 255, green: 171 / 255, blue: 252 / 255, alpha: 1)
-    schrift.font = .monospacedSystemFont(ofSize: 22, weight: .semibold)
+    schrift.textColor =
+      glas ? .label : UIColor(red: 181 / 255, green: 171 / 255, blue: 252 / 255, alpha: 1)
+    schrift.font =
+      glas
+      ? .systemFont(ofSize: 28, weight: .bold) : .monospacedSystemFont(ofSize: 22, weight: .semibold)
     schrift.translatesAutoresizingMaskIntoConstraints = false
     v.addSubview(schrift)
     NSLayoutConstraint.activate([

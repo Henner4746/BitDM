@@ -17,7 +17,8 @@ final class GlasKanal {
   static let instanz = GlasKanal()
 
   private var kanal: FlutterMethodChannel?
-  private var an = false
+  /// Ob das Thema gerade gilt. Danach richtet sich auch der Vorhang (SceneDelegate.swift).
+  private(set) var an = false
   private var horcher: [NSObjectProtocol] = []
   private var spur: Any?
 

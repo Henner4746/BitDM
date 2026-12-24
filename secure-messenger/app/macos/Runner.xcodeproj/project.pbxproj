@@ -106,7 +106,7 @@
 		B17DAC050000000000001030 /* SprachKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SprachKanal.swift; path = ../apple/SprachKanal.swift; sourceTree = SOURCE_ROOT; };
 		B17DAC050000000000001020 /* Menueleiste.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Menueleiste.swift; sourceTree = "<group>"; };
 		B17DAC050000000000001040 /* QrKamera.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = QrKamera.swift; sourceTree = "<group>"; };
-		B17DAC050000000000001050 /* SchluesselfachKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SchluesselfachKanal.swift; sourceTree = "<group>"; };
+		B17DAC050000000000001050 /* SchluesselfachKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SchluesselfachKanal.swift; path = ../apple/SchluesselfachKanal.swift; sourceTree = SOURCE_ROOT; };
 		B17DAC050000000000003002 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		B17DAC050000000000003003 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		B17DAC050000000000003004 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/MainMenu.strings; sourceTree = "<group>"; };
