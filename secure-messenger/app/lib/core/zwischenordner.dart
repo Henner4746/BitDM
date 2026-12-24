@@ -8,7 +8,15 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path_provider/path_provider.dart';
 
+///
+/// IM BROWSER kennt path_provider keinen. Dort liegt alles unter `zwischen/` nur
+/// im Arbeitsspeicher (core/browser/dateisystem.dart).
 Future<Directory> zwischenordner() async =>
-    (await getTemporaryDirectory()).create(recursive: true);
+    (kIsWeb ? Directory('zwischen') : await getTemporaryDirectory())
+        .create(recursive: true);
+
+/// Was zwischen Ordner und Name steht. `Platform.pathSeparator` wirft im Browser.
+final String pfadTrenner = kIsWeb ? '/' : Platform.pathSeparator;

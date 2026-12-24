@@ -30,6 +30,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
+
 import '../net/eigenes_netz.dart';
 import '../net/netzweg.dart';
 import 'abbruch.dart';
@@ -89,10 +91,17 @@ class LagerClient {
     HttpClient? httpClient,
     Duration? stille,
   })  : _eigenerClient = httpClient == null,
-        _http = httpClient ?? Netzweg.httpClient(),
         stille = stille ?? const Duration(seconds: 60) {
-    _http.connectionTimeout = const Duration(seconds: 20);
+    _http = (httpClient ?? Netzweg.httpClient())
+      ..connectionTimeout = const Duration(seconds: 20);
   }
+
+  /// Fuer den Browser (core/browser/lager_web.dart), der alle vier Wege selbst
+  /// geht: dort gibt es keinen HttpClient.
+  @protected
+  LagerClient.ohneNetz(this.basis)
+      : _eigenerClient = false,
+        stille = const Duration(seconds: 60);
 
   /// Etwa `https://dateien.bitdm.net`.
   final Uri basis;
@@ -104,10 +113,11 @@ class LagerClient {
   /// minutenlang nichts mehr kommt — die haelt sonst den ganzen Versand auf.
   final Duration stille;
 
-  final HttpClient _http;
+  late final HttpClient _http;
   final bool _eigenerClient;
 
-  Uri _pfad(String teil, String kennung) {
+  @protected
+  Uri pfadZu(String teil, String kennung) {
     // Klartext nur im eigenen Netz, wie beim Relay (eigenes_netz.dart).
     if (!serverWegTaugt(basis)) throw const LagerException(serverWegGrund);
     return basis.replace(path: '/$teil/$kennung');
@@ -134,7 +144,7 @@ class LagerClient {
     }
 
     final anfrage =
-        await _oeffne('PUT', _pfad('ablegen', m.kennung), abbruch);
+        await _oeffne('PUT', pfadZu('ablegen', m.kennung), abbruch);
 
     try {
       anfrage.headers
@@ -214,7 +224,7 @@ class LagerClient {
     Abbruch? abbruch,
   }) async {
     Future<T> warte<T>(Future<T> f) => abbruch == null ? f : abbruch.oder(f);
-    final anfrage = await _oeffne('GET', _pfad('blob', kennung), abbruch);
+    final anfrage = await _oeffne('GET', pfadZu('blob', kennung), abbruch);
     if (abByte > 0) {
       anfrage.headers.set(HttpHeaders.rangeHeader, 'bytes=$abByte-');
     }
@@ -298,7 +308,7 @@ class LagerClient {
   /// scheitern zu lassen, waere das Gegenteil von hilfreich.
   Future<void> wirfWeg(String kennung) async {
     try {
-      final anfrage = await _http.openUrl('DELETE', _pfad('wegwerfen', kennung));
+      final anfrage = await _http.openUrl('DELETE', pfadZu('wegwerfen', kennung));
       final antwort = await anfrage.close().timeout(const Duration(seconds: 15));
       await antwort.drain<void>();
     } catch (_) {

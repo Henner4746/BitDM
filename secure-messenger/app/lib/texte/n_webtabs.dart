@@ -34,8 +34,30 @@ const Map<String, Map<String, String>> texteNWebtabs = {
             '(before macOS 14)? Then open BitDM at least once a week. Got an '
             'invite link? Copy it first and paste it there.',
     'n_webtabs.pruefKeinFunk': 'Not available in the browser, only in the app.',
-    'n_webtabs.pruefKeinLager':
-        'Not available in the browser. Attachments need the app.',
+
+    // Meldungen bei geschlossenem BitDM (core/web_push.dart). {dienst} ist
+    // Apple, Google oder Mozilla.
+    'n_webtabs.pushTitel': 'Notify me while BitDM is closed',
+    'n_webtabs.pushSub':
+        'If a message is waiting, {dienst} wakes this device. The signal is empty: '
+            'no sender, no text, no count. But {dienst} sees that this device uses '
+            'BitDM, and when it is woken. At most one signal every five minutes. '
+            'Off unless you turn it on.',
+    'n_webtabs.pushHome':
+        'On the iPhone this only works once BitDM is on your home screen. Tap '
+            'Share, then "Add to Home Screen", and open BitDM from there.',
+    'n_webtabs.pushPasswort':
+        'Set an app password first. Without one your identity is gone as soon as '
+            'you close BitDM, and then no message can arrive.',
+    'n_webtabs.pushVerboten':
+        'The browser does not allow notifications for BitDM. You can change that '
+            'in the site settings, then try again.',
+    'n_webtabs.pushGescheitert':
+        'Registering with {dienst} did not work. Try again later.',
+    'n_webtabs.pushMeldung': 'A new message may be waiting.',
+    'n_webtabs.empfangPush':
+        'Right away while this tab is open. Once you close it, you get a '
+            'notification, and the messages arrive when you open BitDM.',
   },
   'de': <String, String>{
     'n_webtabs.tabTitel': 'BitDM ist schon in einem anderen Tab offen',
@@ -70,8 +92,28 @@ const Map<String, Map<String, String>> texteNWebtabs = {
             'Woche. Hast du einen Einladungslink? Kopier ihn vorher und füg '
             'ihn dort ein.',
     'n_webtabs.pruefKeinFunk': 'Gibt es im Browser nicht, nur in der App.',
-    'n_webtabs.pruefKeinLager':
-        'Gibt es im Browser nicht. Für Anhänge brauchst du die App.',
+
+    'n_webtabs.pushTitel': 'Melden, wenn BitDM geschlossen ist',
+    'n_webtabs.pushSub':
+        'Wartet eine Nachricht, weckt {dienst} dieses Gerät. Der Anstoß ist leer: '
+            'kein Absender, kein Text, keine Anzahl. {dienst} sieht aber, dass '
+            'dieses Gerät BitDM benutzt und wann es geweckt wird. Höchstens ein '
+            'Anstoß alle fünf Minuten. Aus, solange du es nicht einschaltest.',
+    'n_webtabs.pushHome':
+        'Auf dem iPhone geht das erst, wenn BitDM auf dem Home-Bildschirm liegt. '
+            'Tippe auf Teilen, dann „Zum Home-Bildschirm“, und öffne BitDM von dort.',
+    'n_webtabs.pushPasswort':
+        'Richte zuerst ein App-Passwort ein. Ohne ist deine Identität weg, sobald '
+            'du BitDM schließt, und dann kann auch nichts mehr ankommen.',
+    'n_webtabs.pushVerboten':
+        'Der Browser erlaubt BitDM keine Hinweise. Ändern kannst du das in den '
+            'Einstellungen der Seite, danach versuch es noch einmal.',
+    'n_webtabs.pushGescheitert':
+        'Die Anmeldung bei {dienst} hat nicht geklappt. Versuch es später noch einmal.',
+    'n_webtabs.pushMeldung': 'Vielleicht wartet eine neue Nachricht.',
+    'n_webtabs.empfangPush':
+        'Sofort, solange dieser Tab offen ist. Ist er zu, bekommst du einen '
+            'Hinweis, und die Nachrichten kommen, wenn du BitDM öffnest.',
   },
 };
 

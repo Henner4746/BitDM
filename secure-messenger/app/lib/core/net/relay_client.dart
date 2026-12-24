@@ -394,6 +394,10 @@ class RelayClient {
   /// diesen Client schon.
   int? geraeteKennung;
 
+  /// Der oeffentliche Schluessel fuer Browser-Push (core/web_push.dart), wenn
+  /// dieser Relay ihn anbietet. Null heisst: hier gibt es ihn nicht.
+  String? webPushSchluessel;
+
   /// Der Geraeteschluessel dieses Geraets (docs/GERAETEABMELDUNG.md §8.1).
   ///
   /// GESETZT, SOBALD DIE ADRESSE EINE GERAETELISTE HAT. Dann unterschreibt er
@@ -810,6 +814,8 @@ class RelayClient {
         if (m['ok'] == true) {
           _istAngemeldet = true;
           _kannFluechtig = m['fluechtig'] == true;
+          final wp = m['webpush'];
+          webPushSchluessel = wp is String && wp.length == 87 ? wp : null;
           // VOR dem Abschluss der Anmeldung: wer nach `connect()` fragt,
           // findet die Fassung dann schon vor.
           final f = liesFassung(m['neueste']);

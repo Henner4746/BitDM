@@ -37,6 +37,7 @@ void setzeMeldetexte(AppState st, String lang) {
       zusage: t('n_meldungen.zusage'),
       neueGruppe: t('n_gruppen.meldungNeu'),
       gruppeUebernommen: t('n_gruppen.meldungAdmin'),
+      webPush: t('n_webtabs.pushMeldung'),
     );
 }
 

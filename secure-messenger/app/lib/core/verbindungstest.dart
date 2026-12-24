@@ -403,15 +403,8 @@ class Verbindungstest {
                 sonst: 'n_leitung.serverWeg', rat: 'n_leitung.ratServer'));
 
     // ── 5. Zwischenlager, den ganzen Weg ───────────────────────────────
-    //
-    // Nicht im Browser: dort gibt es keine Anhaenge (das Lager spricht
-    // dart:io). Bis 22.12.2026 stand hier ein rotes Ausrufezeichen, als waere
-    // etwas kaputt.
-    if (imBrowser) {
-      merke(const Schritt('pruefLager', Befund.uebersprungen,
-          hinweis: 'n_webtabs.pruefKeinLager'));
-      return Testbericht(schritte);
-    }
+    // Auch im Browser (seit 25.12.2026): dort zeigt er zugleich, ob das Lager
+    // die Web-App ueberhaupt zulaesst (CORS).
     final l = await _messen(_lagerDurchstich);
     merke(l.$1 == null
         ? Schritt('pruefLager', Befund.gut, dauer: l.$2)

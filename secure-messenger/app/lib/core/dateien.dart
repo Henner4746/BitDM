@@ -158,6 +158,11 @@ abstract class DateiWahl {
   /// nicht ohne Rueckfrage startet.
   Future<String?> speichereAnhang(String quelle, String name) => speichere(quelle, name);
 
+  /// Ob [oeffne] eine Datei wirklich an ein anderes Programm gibt. Im Browser
+  /// nicht: dort bleibt nur Speichern, und einen Knopf "Oeffnen" gibt es dann
+  /// nicht ein zweites Mal dafuer.
+  bool get oeffnetFremdes => true;
+
   /// Ob es hier ein Teilen-Menue gibt (Android und iPhone).
   bool get teilenGeht => false;
 

@@ -27,6 +27,8 @@ import 'package:cryptography/dart.dart';
 import 'package:libsignal/libsignal.dart';
 import 'package:meta/meta.dart';
 
+import 'browser/dateisystem.dart';
+import 'browser/lager_zugang.dart';
 import 'anhang/anhang_empfang.dart';
 import 'anhang/anhang_versand.dart';
 import 'anhang/lager_client.dart';
@@ -691,7 +693,6 @@ class RealMessengerCore implements MessengerCore {
   /// enthaelt ohnehin nur die wenigen gerade herausgegebenen Dateien.
   void _raeumeKlartextAuf() {
     _klarDateien.clear();
-    if (_imBrowser) return;
     // AUCH DER ALTE ORT: Kopien einer Fassung vor dem 23.11.2026 liegen unter
     // Linux noch unter anhaenge/.klar, und dorthin schaute sonst niemand mehr.
     for (final ordner in {_klarOrdner.path, _alterKlarOrdner.path}) {
@@ -878,7 +879,6 @@ class RealMessengerCore implements MessengerCore {
   Future<void> _verwirfAlteDaten() async {
     await loescheDatenbank(databasePath);
     _alteDatenImBrowser = false;
-    if (_imBrowser) return;
     final basis = File(databasePath).parent;
     for (final name in const ['anhaenge', 'sprache']) {
       try {
@@ -6267,7 +6267,7 @@ class RealMessengerCore implements MessengerCore {
   @visibleForTesting
   Duration? holGeduldFuerTest;
 
-  LagerClient _lager() => _lagerClient ??= LagerClient(basis: lagerUri);
+  LagerClient _lager() => _lagerClient ??= neuesLager(lagerUri);
 
   /// Der geholte Anhang zu [messageId] und seine Datei. Wirft, wenn es ihn
   /// (so) nicht gibt.
@@ -8078,10 +8078,11 @@ class RealMessengerCore implements MessengerCore {
       // Weiter loeschen. Eine Datei, die sich nicht entfernen laesst, darf den
       // Rest nicht aufhalten — der Rest ist wichtiger.
     } on UnsupportedError {
-      // Im Browser gibt es kein Dateisystem und damit auch keine geholten
-      // Anhaenge (siehe AppState.anhangHolen). Vorher brach der Wurf von
-      // existsSync() hier das ganze Loeschen ab — VOR dem Schluessel.
+      // Im Browser wirft `Platform`; die Anhaenge sind da schon weg. Vorher
+      // brach ein Wurf hier das ganze Loeschen ab — VOR dem Schluessel.
     }
+    // Im Browser geht das Loeschen in IndexedDB erst danach hinaus.
+    await BrowserDateisystem.aktiv?.festschreiben();
 
     await secretStore.delete();
 
@@ -8103,6 +8104,9 @@ class RealMessengerCore implements MessengerCore {
   /// beschleunigt die Zustellung, er ist nie Voraussetzung dafuer. Wer hier
   /// wuerfe, machte den Verbindungsaufbau von etwas abhaengig, das auch
   /// fehlschlagen darf.
+  /// Siehe [RelayClient.webPushSchluessel]. Null auch ohne Verbindung.
+  String? get webPushSchluessel => _relay?.webPushSchluessel;
+
   @override
   Future<void> setPushEndpoint(String? endpoint) async {
     try {
@@ -8358,5 +8362,5 @@ class _KernUmgebung implements TestUmgebung {
   /// EIN EIGENER CLIENT je Lauf und nicht der des Kerns: der Test wirft ihn
   /// am Ende weg, und ein laufender Anhang-Versand soll davon nichts merken.
   @override
-  LagerClient lagerClient() => LagerClient(basis: _k.lagerUri);
+  LagerClient lagerClient() => neuesLager(_k.lagerUri);
 }

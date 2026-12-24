@@ -83,7 +83,7 @@ location ^~ /app/ {
     add_header X-Content-Type-Options "nosniff"     always;
     add_header Referrer-Policy        "no-referrer" always;
     add_header Permissions-Policy     "geolocation=(), microphone=(), camera=(), interest-cohort=()" always;
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://relay.bitdm.net wss://relay.bitdm.net; worker-src 'self' blob:; manifest-src 'self'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://relay.bitdm.net wss://relay.bitdm.net https://dateien.bitdm.net; worker-src 'self' blob:; manifest-src 'self'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'" always;
     # nginx 1.18 kennt .wasm noch nicht; ein types-Block ersetzt die ganze Liste,
     # darum stehen hier alle Arten, die ein Flutter-Webbau enthaelt.
     types { application/wasm wasm; application/javascript js mjs; text/html html; application/json json; image/png png; image/svg+xml svg; image/x-icon ico; text/css css; font/ttf ttf; font/otf otf; font/woff2 woff2; application/octet-stream bin frag symbols; }
@@ -127,6 +127,57 @@ Cloudflare vorher schon zwischengespeichert hatte, bleibt bis zum Ablauf dort
 
 Ohne den types-Block kommt `sqlite3mc.wasm` als `application/octet-stream`,
 und `WebAssembly.instantiateStreaming` verweigert es.
+
+## Dateien im Browser (seit Dezember 2026)
+
+Fotos und Dateien liegen im Zwischenlager auf einer **anderen Adresse** als die
+Web-App. Zwei Dinge müssen das erlauben, sonst geht im Browser kein Anhang:
+
+1. **Die CSP** oben: `https://dateien.bitdm.net` in `connect-src`.
+2. **Das Zwischenlager** (CORS), in nginx für `dateien.bitdm.net`
+   (`../README.md`, Zwischenlager, Schritt 5). Erlaubt wird nur die eigene
+   Web-App, keine andere Seite.
+
+Vor den `server`-Block:
+
+```nginx
+map $http_origin $bitdm_web { default ""; "https://bitdm.net" $http_origin; }
+```
+
+In den `server`-Block, zu `access_log`. Ist die Herkunft fremd, bleibt die erste
+Zeile leer, und nginx schickt sie gar nicht:
+
+```nginx
+    add_header Access-Control-Allow-Origin  $bitdm_web always;
+    add_header Access-Control-Allow-Methods "GET, PUT, DELETE" always;
+    add_header Access-Control-Allow-Headers "X-Bitdm-Size, X-Bitdm-Expires, X-Bitdm-Token, Content-Type, Range" always;
+    add_header Access-Control-Max-Age       600 always;
+    add_header Vary                         Origin always;
+```
+
+Und als erste Zeile in **jeden** der drei `location`-Blöcke (`ablegen`,
+`wegwerfen`, `blob`). Der Browser fragt damit vor dem Hochladen, ob er darf:
+
+```nginx
+        if ($request_method = OPTIONS) { return 204; }
+```
+
+Nicht in die `location`-Blöcke gehört `add_header`: dort löschte es alle Zeilen
+von oben. Nachprüfen:
+
+    curl -si -X OPTIONS -H 'Origin: https://bitdm.net' https://dateien.bitdm.net/blob/$(printf 'a%.0s' {1..52}) | grep -i access-control
+    curl -si -X OPTIONS -H 'Origin: https://example.org' https://dateien.bitdm.net/blob/$(printf 'a%.0s' {1..52}) | grep -ci allow-origin   # 0
+
+**Reihenfolge:** erst nginx am Zwischenlager, dann die neue Web-App. Andersherum
+scheitert jeder Anhang. Die alte Web-App stört beides nicht.
+
+`app/tools/web_zwei_browser.py` baut genau diese Zeilen in einen Test-nginx ein und
+lässt zwei Browser sich Fotos und Dateien schicken.
+
+`web/melder.js` gehört mit ausgeliefert: der Service Worker für Meldungen. Fehlt
+er, gibt es im Browser keine. Er braucht `worker-src 'self'` (steht oben).
+Meldungen bei geschlossener App sind etwas anderes und ab Werk aus:
+[`../../docs/WEB-PUSH.md`](../../docs/WEB-PUSH.md).
 
 **Die CSP erlaubt keine Inline-Skripte** (`script-src 'self'`, ohne
 `'unsafe-inline'`). Deshalb kommt der Ladebildschirm in `app/web/index.html`

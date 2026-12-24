@@ -4260,6 +4260,57 @@ def push_endpunkt_gueltig(url: str) -> bool:
     return re.fullmatch(r"/up[A-Za-z0-9_-]+", teile.path) is not None
 
 
+# ─────────────────────────────────────────── Browser-Push (AB WERK AUS)
+#
+# Eine Web-App mit geschlossenem Tab laesst sich nur ueber den Push-Dienst des
+# Browsers wecken: Apple, Google oder Mozilla. Das ist ein FREMDER Dienst, der
+# dabei sieht, dass und wann dieses Geraet BitDM bekommt (docs/WEB-PUSH.md).
+# Deshalb gibt es ihn nur, wenn der Betreiber ihn einschaltet (beide Werte
+# gesetzt), und dann nur fuer Nutzer, die ihn in der App einschalten.
+#
+# DIESER RELAY SPRICHT NICHT SELBST MIT IHNEN. Er darf nicht hinaus
+# (IPAddressDeny=any, siehe PUSH_ZIEL_BASIS), und das bleibt so. Er reicht die
+# Adresse an push_bote.py auf dem Loopback, einen eigenen Dienst ohne Datenbank.
+# Der Bote erfaehrt weder BitDM-ID noch Geraet noch Anzahl.
+WEBPUSH_ZIEL = os.getenv("BITDM_WEBPUSH_TARGET", "").rstrip("/")
+WEBPUSH_SCHLUESSEL = os.getenv("BITDM_WEBPUSH_KEY", "")
+
+# Genau diese Namen. push_bote.py prueft dieselbe Liste noch einmal selbst.
+WEBPUSH_HOSTS = {
+    "web.push.apple.com",                    # Safari, jedes iPhone
+    "fcm.googleapis.com",                    # Chrome und Verwandte
+    "updates.push.services.mozilla.com",     # Firefox
+}
+
+# DER RHYTHMUS WIRD VERWISCHT: hoechstens ein Anstoss in dieser Zeit, und
+# keiner, solange der letzte unbeantwortet ist (das Geraet hat sich seither
+# nicht angemeldet). Wer nicht oeffnet, bekommt erst nach langer Zeit noch einen.
+# Was in die Pause faellt, wird nachgeholt, nicht vergessen.
+WEBPUSH_PAUSE = float(os.getenv("BITDM_WEBPUSH_PAUSE", 300.0))
+WEBPUSH_UNBEANTWORTET = float(os.getenv("BITDM_WEBPUSH_UNBEANTWORTET", 6 * 3600.0))
+
+
+def webpush_an() -> bool:
+    return bool(WEBPUSH_ZIEL and WEBPUSH_SCHLUESSEL)
+
+
+def webpush_adresse(url: str) -> bool:
+    """Ob das eine Adresse bei einem der drei Push-Dienste ist."""
+    if not isinstance(url, str) or len(url) > 1024:
+        return False
+    try:
+        teile = urllib.parse.urlsplit(url)
+        port = teile.port
+    except ValueError:
+        return False
+    return (teile.scheme == "https" and teile.hostname in WEBPUSH_HOSTS
+            and teile.netloc in (teile.hostname, f"{teile.hostname}:443")
+            and port in (None, 443)
+            and not teile.query and not teile.fragment
+            and ".." not in teile.path
+            and re.fullmatch(r"/[A-Za-z0-9_\-:/.=~%]+", teile.path) is not None)
+
+
 # Laufende Anstoesse. asyncio haelt eine mit create_task gestartete Aufgabe
 # nur SCHWACH fest; ohne einen eigenen Verweis darf der Speicherbereiniger
 # sie mittendrin wegraeumen, und der Anstoss ginge still verloren (Hinweis in
@@ -4385,6 +4436,9 @@ async def stosse_an(user_id: str, device_id: int) -> None:
     ).fetchone()
     if row is None or not row[0]:
         return
+    if webpush_adresse(row[0]):
+        await _stosse_browser_an(user_id, device_id, row[0])
+        return
     try:
         # KEINER UMLEITUNG FOLGEN, httpcore tut es nie. Ein Umzug wuerde den
         # POST sonst an einen beliebigen Host tragen und den Host-Pin aus
@@ -4402,6 +4456,100 @@ async def stosse_an(user_id: str, device_id: int) -> None:
     # der gesperrte Connect.
     if status >= 400:
         _push_ging_daneben(f"HTTP {status}")
+
+
+# (Adresse, Geraet) -> wann zuletzt angestossen, und ob es sich seither
+# gemeldet hat. NUR IM ARBEITSSPEICHER: auf der Platte waere es die Liste, wann
+# wer Nachrichten bekam. Nach einem Neustart kommt schlimmstenfalls ein Anstoss
+# zu frueh. Nur auf dem Event-Loop veraendert.
+_webpush_stand: dict[tuple[str, int], tuple[float, bool]] = {}
+_webpush_nachgeholt: dict[tuple[str, int], asyncio.Task] = {}
+
+
+def webpush_geraet_ist_da(user_id: str, device_id: int) -> None:
+    """Das Geraet hat sich angemeldet: der letzte Anstoss ist beantwortet."""
+    schluessel = (user_id, device_id)
+    if schluessel in _webpush_stand:
+        _webpush_stand[schluessel] = (_webpush_stand[schluessel][0], True)
+    spaeter = _webpush_nachgeholt.pop(schluessel, None)
+    if spaeter is not None:
+        spaeter.cancel()
+
+
+def _webpush_wartezeit(schluessel: tuple[str, int], jetzt: float) -> float:
+    stand = _webpush_stand.get(schluessel)
+    if stand is None:
+        return 0.0
+    zuletzt, beantwortet = stand
+    return max(0.0, zuletzt + (WEBPUSH_PAUSE if beantwortet
+                               else WEBPUSH_UNBEANTWORTET) - jetzt)
+
+
+async def _webpush_hole_nach(user_id: str, device_id: int, warte: float) -> None:
+    schluessel = (user_id, device_id)
+    await asyncio.sleep(warte)
+    _webpush_nachgeholt.pop(schluessel, None)
+    if connections.get(user_id, {}).get(device_id) is not None:
+        return
+    wartet = db.execute(
+        "SELECT 1 FROM queue WHERE recipient=? AND recipient_device=? LIMIT 1",
+        (user_id, device_id)).fetchone()
+    if wartet is not None:
+        stosse_im_hintergrund_an(user_id, device_id)
+
+
+async def _stosse_browser_an(user_id: str, device_id: int, endpunkt: str) -> None:
+    if not webpush_an():
+        return
+    schluessel = (user_id, device_id)
+    jetzt = time.monotonic()
+    warte = _webpush_wartezeit(schluessel, jetzt)
+    if warte > 0:
+        # Nur fuer die kurze Pause nachholen. Ist der letzte Anstoss noch
+        # unbeantwortet, steht die Meldung ja schon auf dem Geraet.
+        if (_webpush_stand[schluessel][1] and schluessel not in _webpush_nachgeholt
+                and len(_webpush_nachgeholt) < PUSH_LAUFEND_MAX):
+            _webpush_nachgeholt[schluessel] = asyncio.create_task(
+                _webpush_hole_nach(user_id, device_id, warte))
+        return
+    # Was laenger zurueckliegt als jede Pause, sagt nichts mehr.
+    if len(_webpush_stand) > 10_000:
+        for k in [k for k, (t, _) in _webpush_stand.items()
+                  if jetzt - t > WEBPUSH_UNBEANTWORTET]:
+            del _webpush_stand[k]
+    _webpush_stand[schluessel] = (jetzt, False)
+    try:
+        status = await _bote(endpunkt)
+    except Exception as exc:
+        _webpush_stand.pop(schluessel, None)
+        _push_ging_daneben(f"Browser-Push: {type(exc).__name__}")
+        return
+    if status in (404, 410):
+        # DIE ANMELDUNG GIBT ES NICHT MEHR (App weg, im Browser entzogen). Die
+        # Adresse geht sofort, sie fuehrt zu einem Konto bei Apple oder Google.
+        with schreibsperre, db:
+            db.execute(
+                "UPDATE identities SET push_endpoint=NULL"
+                " WHERE user_id=? AND device_id=? AND push_endpoint=?",
+                (user_id, device_id, endpunkt))
+        _webpush_stand.pop(schluessel, None)
+    elif status >= 400:
+        _webpush_stand.pop(schluessel, None)
+        _push_ging_daneben(f"Browser-Push: HTTP {status}")
+
+
+async def _bote(endpunkt: str) -> int:
+    """Bittet push_bote.py um einen leeren Anstoss. Zurueck kommt, was der
+    Push-Dienst geantwortet hat."""
+    fristen = dict.fromkeys(("connect", "read", "write", "pool"), 3 * PUSH_TIMEOUT)
+    antwort = await push_klient().request(
+        "POST", WEBPUSH_ZIEL + "/stoss",
+        headers={"Content-Type": "application/json"},
+        content=json.dumps({"endpunkt": endpunkt}).encode(),
+        extensions={"timeout": fristen})
+    if antwort.status != 200:
+        return antwort.status
+    return int(json.loads(antwort.content)["status"])
 
 
 # Wie viele Verbindungen gerade im Vorraum stehen: angenommen, aber noch
@@ -4880,6 +5028,10 @@ async def ws_endpoint(ws: WebSocket):
     antwort = {"type": "auth_result", "ok": True,
                "empfangsnachweis": nachweis, "device_id": device_id,
                "fluechtig": True}
+    # Nur wenn der Betreiber ihn eingeschaltet hat. Fehlt das Feld, zeigt die
+    # Web-App den Schalter gar nicht.
+    if webpush_an():
+        antwort["webpush"] = WEBPUSH_SCHLUESSEL
     if NEUESTE_FASSUNG:
         antwort["neueste"] = NEUESTE_FASSUNG
     try:
@@ -4919,6 +5071,7 @@ async def ws_endpoint(ws: WebSocket):
     # erst vor der Hauptschleife: die Nachzustellung ist genau die Stelle, an
     # der es reisst, weil dort der ganze Rueckstand durch den Socket geht.
     connections.setdefault(user_id, {})[device_id] = ws
+    webpush_geraet_ist_da(user_id, device_id)
     nachweisfaehig.setdefault(user_id, {})[device_id] = nachweis
     holt_nach.add(ws)
     eingang = Eingang(ws)
@@ -5083,7 +5236,8 @@ async def ws_endpoint(ws: WebSocket):
                             (user_id, device_id),
                         )
                     await ws.send_json({"type": "push_ok", "set": False})
-                elif push_endpunkt_gueltig(endpunkt):
+                elif push_endpunkt_gueltig(endpunkt) or (
+                        webpush_an() and webpush_adresse(endpunkt)):
                     with schreibsperre, db:
                         db.execute(
                             "UPDATE identities SET push_endpoint=?"
