@@ -88,12 +88,22 @@ void main() {
     });
   }
 
+  testWidgets('Mac, auf dem die Sperre verlaesslich ist: der Schalter', (tester) async {
+    await inEinstellungen(tester, TargetPlatform.macOS, () async {
+      expect(schalter('Screenshot protection'), findsOneWidget);
+      expect(find.text(texteNApple['en']!['n_apple.screenshotMac']!), findsNothing);
+    });
+  });
+
   for (final (plattform, schluessel) in const [
     (TargetPlatform.macOS, 'n_apple.screenshotMac'),
     (TargetPlatform.iOS, 'n_apple.screenshotIphone'),
   ]) {
-    testWidgets('${plattform.name}: kein Schalter, sondern der eigene Grund',
+    testWidgets('${plattform.name} ohne Sperre: kein Schalter, sondern der eigene Grund',
         (tester) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+              const MethodChannel('bitdm/fenster'), (_) async => false);
       await inEinstellungen(tester, plattform, () async {
         expect(schalter('Screenshot protection'), findsNothing);
         expect(find.text(texteNApple['en']![schluessel]!), findsOneWidget);

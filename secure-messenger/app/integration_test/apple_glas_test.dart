@@ -44,6 +44,8 @@ void main() {
     try {
       final st = AppState(FakeMessengerCore()..simulateExistingIdentity = true);
       await st.boot();
+      // Mit der Sperre waeren die Bilder leer.
+      await st.setzeEinstellungen(st.einstellungen.copyWith(blockScreenshots: false));
       runApp(app.BitApp(state: st));
       await ruhe(2500);
       expect(Glas.instanz.stand.value.moeglich, isTrue, reason: 'macOS vor 26?');

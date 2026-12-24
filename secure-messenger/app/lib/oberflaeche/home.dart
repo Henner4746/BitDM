@@ -279,6 +279,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   Pal? _lesbarVon;
   bool _lesbarHoch = false;
   bool _lesbarGlas = false;
+
+  /// Nur Mac: ob die Screenshot-Sperre hier verlaesslich ist.
+  bool _macSperre = false;
   Pal? _lesbarErgebnis;
 
   // ── Felder von home/zugriff.dart
@@ -584,6 +587,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     if (_amMac) {
       Glas.instanz.stand.addListener(_glasGeaendert);
       unawaited(Glas.instanz.frage());
+      unawaited(Fenster.sperreMoeglichAmMac().then((ja) {
+        if (mounted && ja != _macSperre) setState(() => _macSperre = ja);
+      }));
     }
     _wechsel = AnimationController(vsync: this)
       ..addListener(_wechselTakt)

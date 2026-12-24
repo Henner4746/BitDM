@@ -212,6 +212,13 @@ Future<void> _einrichten(WidgetTester tester) async {
   await tester.tippe(find.byKey(const ValueKey('ohne-schutz-weiter')));
   await tester.warte('verbunden',
       () => tester.zustand.verbindung == ConnectionState.online);
+  // DIE SPERRE WIRKLICH SETZEN UND LOESEN. Danach bleibt sie aus, sonst waeren
+  // die Bilder vom Mac leer.
+  final sperre = await Fenster.screenshotSperre(true);
+  expect(sperre, Platform.isMacOS && await Fenster.sperreMoeglichAmMac());
+  _sag('Screenshot-Sperre wirkt: $sperre');
+  await tester.zustand.setzeEinstellungen(
+      tester.zustand.einstellungen.copyWith(blockScreenshots: false));
 }
 
 Future<void> _schreibe(WidgetTester tester, String text) async {
@@ -330,8 +337,8 @@ Future<void> _ersterLauf(WidgetTester tester) async {
   await tester.tippe(_text(_t('settings')));
   await tester.ruhe(800);
   await tester.bild('05-einstellungen');
-  final schutz = _mit(_t(Platform.isIOS ? 'n_apple.screenshotIphone' : 'n_apple.screenshotMac'));
-  await tester.ensureVisible(schutz.first);
+  await tester.ensureVisible(_text(_t('screenshot')).first);
+  if (Platform.isIOS) expect(_mit(_t('n_apple.screenshotIphone')), findsWidgets);
   await tester.bild('06-sicherheit');
   if (Platform.isIOS) {
     await tester.ensureVisible(_mit(_t('n_apple.empfangIphone')).first);

@@ -8,7 +8,8 @@ extension _Einstellungen on _HomeState {
   /// Wo es eine Gegenseite zur Screenshot-Sperre gibt (core/fenster.dart).
   bool get _screenshotSperreMoeglich =>
       defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.windows;
+      defaultTargetPlatform == TargetPlatform.windows ||
+      (_amMac && _macSperre);
 
   Future<void> _waehleRuhe(bool anfang) async {
     final jetzt = anfang ? st.einstellungen.ruheVon : st.einstellungen.ruheBis;
@@ -385,7 +386,8 @@ extension _Einstellungen on _HomeState {
         label6(t('security')),
         // Im Browser ohne Wirkung — derselbe Grund wie beim Hinweis im Chat.
         //
-        // UNTER LINUX UND AUF APPLE-GERAETEN GIBT ES DEN SCHUTZ NICHT. Dort stand bis 22.12.2026 ein
+        // UNTER LINUX, AUF DEM IPHONE UND VOR macOS 27.3 GIBT ES DEN SCHUTZ NICHT
+        // ODER ER IST NICHT GEPRUEFT. Unter Linux stand bis 22.12.2026 ein
         // Schalter auf "an", der nichts schaltete. Statt ihn wegzulassen, steht
         // jetzt da, woran man ist — wer ihn vom Handy kennt, sucht ihn hier.
         if (!kIsWeb && !_screenshotSperreMoeglich) ...[

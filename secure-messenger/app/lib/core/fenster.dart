@@ -2,8 +2,8 @@
 //
 // Duenne Dart-Seite zum Kanal in MainActivity.kt, windows/runner/
 // flutter_window.cpp und linux/runner/fenster.cc. Die Begruendung steht dort.
-// Unter Linux und am Mac kennt der Kanal nur [Fenster.nachVorn]; auf dem iPhone
-// gibt es [Fenster.vorschauSperre] und [FremdeApp.teile].
+// Unter Linux kennt der Kanal nur [Fenster.nachVorn]; auf dem iPhone gibt es
+// [Fenster.vorschauSperre] und [FremdeApp.teile].
 //
 // WARUM DAS NICHT IM KERN LIEGT: der Kern ist reines Dart und laeuft in Tests
 // ohne Flutter-Bindung. Ein Plattform-Kanal tut das nicht. Die Einstellung
@@ -30,6 +30,18 @@ class Fenster {
       final ok = await _kanal
           .invokeMethod<bool>('setzeScreenshotSperre', {'an': an});
       return ok ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Nur Mac: ob auf die Sperre hier Verlass ist (FensterKanal.swift). Auf
+  /// anderen Plattformen steht das fest, dort fragt niemand. Wirft nie.
+  static Future<bool> sperreMoeglichAmMac() async {
+    try {
+      return await _kanal.invokeMethod<bool>('screenshotSperreMoeglich') ?? false;
     } on MissingPluginException {
       return false;
     } on PlatformException {

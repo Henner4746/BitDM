@@ -7,7 +7,7 @@ const Map<String, Map<String, String>> texteNApple = {
     'n_apple.screenshotIphone':
         'iOS gives no app a way to block screenshots. BitDM does cover its content in the app switcher.',
     'n_apple.screenshotMac':
-        'Not available on the Mac. Since macOS 15 other programs you allow to record the screen can also see protected windows.',
+        'Only tested from macOS 27.3 on. On this Mac, programs you allow to record the screen may see what BitDM shows.',
     'n_apple.schluesselbundIphone':
         'The iPhone keychain did not answer. BitDM keeps the key to your identity there and cannot open without it.\n\nIt only opens while the iPhone is unlocked. Try again. If it keeps failing, restart the iPhone.',
     'n_apple.schluesselbundMac':
@@ -28,7 +28,7 @@ const Map<String, Map<String, String>> texteNApple = {
     'n_apple.screenshotIphone':
         'iOS gibt keiner App ein Mittel gegen Bildschirmfotos. In der App-Übersicht verdeckt BitDM seinen Inhalt.',
     'n_apple.screenshotMac':
-        'Gibt es am Mac nicht. Seit macOS 15 sehen Programme, denen du die Bildschirmaufnahme erlaubst, auch geschützte Fenster.',
+        'Geprüft erst ab macOS 27.3. Auf diesem Mac sehen Programme, denen du die Bildschirmaufnahme erlaubst, vielleicht, was BitDM zeigt.',
     'n_apple.schluesselbundIphone':
         'Der Schlüsselbund des iPhones hat nicht geantwortet. BitDM legt den Schlüssel deiner Identität dort ab und kann ohne ihn nicht öffnen.\n\nEr geht nur auf, solange das iPhone entsperrt ist. Versuch es noch einmal. Klappt es dauerhaft nicht, starte das iPhone neu.',
     'n_apple.schluesselbundMac':
