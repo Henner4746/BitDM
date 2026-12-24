@@ -1094,6 +1094,11 @@ class AppPreferences {
   /// "Hoher Kontrast": kraeftigere Schrift und Linien, kein Grau auf Grau.
   final bool hoherKontrast;
 
+  /// Liquid Glass in Seitenleiste, Kopf- und Eingabezeile. Nur am Mac, ab macOS
+  /// 26 (lib/core/glas.dart). Ab Werk AUS: Henrik wollte es einschaltbar, nicht
+  /// als Standard.
+  final bool glas;
+
   /// Die gewaehlte Sprache ('en', 'de') oder null = die des Systems.
   final String? sprache;
 
@@ -1163,6 +1168,7 @@ class AppPreferences {
     this.themaWandern = 0,
     this.schriftGroesse = 'normal',
     this.hoherKontrast = false,
+    this.glas = false,
     this.sprache,
     this.entschluesseln = true,
     this.tor = false,
@@ -1195,6 +1201,7 @@ class AppPreferences {
     int? themaWandern,
     String? schriftGroesse,
     bool? hoherKontrast,
+    bool? glas,
     String? sprache,
     bool? entschluesseln,
     bool? tor,
@@ -1228,6 +1235,7 @@ class AppPreferences {
         themaWandern: themaWandern ?? this.themaWandern,
         schriftGroesse: schriftGroesse ?? this.schriftGroesse,
         hoherKontrast: hoherKontrast ?? this.hoherKontrast,
+        glas: glas ?? this.glas,
         sprache: sprache ?? this.sprache,
         entschluesseln: entschluesseln ?? this.entschluesseln,
         tor: tor ?? this.tor,

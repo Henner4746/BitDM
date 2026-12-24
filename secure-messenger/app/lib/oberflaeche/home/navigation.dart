@@ -279,7 +279,9 @@ extension _Navigation on _HomeState {
       ['set', t('navSet')],
     ];
     return Container(
-      decoration: BoxDecoration(color: p.navbg, border: Border(top: BorderSide(color: p.lineSoft))),
+      decoration: BoxDecoration(
+          color: _glasFlaechen ? null : p.navbg,
+          border: Border(top: BorderSide(color: p.lineSoft))),
       child: SafeArea(
         top: false,
         child: Row(children: [

@@ -50,6 +50,7 @@ import '../core/empfang.dart';
 import '../core/freund_einladen.dart';
 import '../core/fenster.dart';
 import '../core/fenster_fokus.dart';
+import '../core/glas.dart';
 import '../core/geheime_ablage.dart';
 import '../core/fern_codewort.dart';
 import '../core/meldung.dart';
@@ -84,6 +85,7 @@ import '../qr_scan_screen.dart';
 import '../core/id_finden.dart';
 import '../core/qr_aus_bild.dart';
 import '../kamera_foto_screen.dart';
+import 'glas_flaeche.dart';
 import 'app_thema.dart';
 import 'browser_menue.dart';
 import 'chat_gesten.dart';
@@ -276,6 +278,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// die vielen Zugriffe auf [p] pro Bild nicht jedes Mal rechnen.
   Pal? _lesbarVon;
   bool _lesbarHoch = false;
+  bool _lesbarGlas = false;
   Pal? _lesbarErgebnis;
 
   // ── Felder von home/zugriff.dart
@@ -578,6 +581,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // leeren; das gehoert an den Vordergrunddienst, den es noch nicht gibt.
     WidgetsBinding.instance.addObserver(this);
     _fensterFokus.hoere();
+    if (_amMac) {
+      Glas.instanz.stand.addListener(_glasGeaendert);
+      unawaited(Glas.instanz.frage());
+    }
     _wechsel = AnimationController(vsync: this)
       ..addListener(_wechselTakt)
       ..addStatusListener((z) {
@@ -909,6 +916,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     }
   }
 
+  void _glasGeaendert() {
+    if (mounted) setState(() {});
+  }
+
   void _teilenGeaendert() {
     if (mounted) setState(() {});
   }
@@ -930,6 +941,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _fensterFokus.schluss();
+    Glas.instanz.stand.removeListener(_glasGeaendert);
     _aufnahmeTakt?.cancel();
     _wanderTakt?.cancel();
     _wechsel.dispose();
@@ -1040,6 +1052,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _planeSprung();
     _missNavigation();
 
+    if (_amMac) Glas.instanz.setze(an: _glasAn, dunkel: _thema.dunkel);
+
     final thema = Theme.of(context);
     final Widget geruest = Theme(
       // NUR FUER DIE MELDUNGEN AM UNTEREN RAND: sie werden im Scaffold gebaut
@@ -1051,9 +1065,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       resizeToAvoidBottomInset: true,
       body: _escapeAusFeld(SafeArea(
         bottom: false,
+        // MIT GLAS LAEUFT DIE OBERFLAECHE UNTER DER TITELLEISTE DURCH. Am
+        // Schreibtisch rueckt [_glasGeruest] selbst ein, alles andere hier.
+        minimum: EdgeInsets.only(top: _glasFlaechen ? 0 : _glasOben),
         child: Stack(
           children: [
-            if (_amSchreibtisch)
+            if (_glasFlaechen)
+              _glasGeruest()
+            else if (_amSchreibtisch)
               SafeArea(top: false, child: mitFernBanner(schreibtischGeruest()))
             else
               _aufTelefonbreite(Column(

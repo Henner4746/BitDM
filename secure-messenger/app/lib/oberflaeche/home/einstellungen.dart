@@ -177,6 +177,20 @@ extension _Einstellungen on _HomeState {
               (v) => st.setzeEinstellungen(
                   st.einstellungen.copyWith(themaWandern: int.parse(v)))),
         ])),
+        // NUR AM MAC, und nur, wo macOS das Material hat (core/glas.dart).
+        // Setzen die Bedienungshilfen es aus, bleibt der Schalter stehen und
+        // sagt, warum sich nichts tut.
+        if (_amMac && Glas.instanz.stand.value.moeglich) ...[
+          const SizedBox(height: 3),
+          toggleRow(
+              t('n_apple.glas'),
+              t(Glas.instanz.stand.value.ausgesetzt
+                  ? 'n_apple.glasAusgesetzt'
+                  : 'n_apple.glasSub'),
+              st.einstellungen.glas,
+              () => st.setzeEinstellungen(
+                  st.einstellungen.copyWith(glas: !st.einstellungen.glas))),
+        ],
         const SizedBox(height: 3),
         // LESBARKEIT: Schriftgroesse und hoher Kontrast, siehe lesbar.dart.
         settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

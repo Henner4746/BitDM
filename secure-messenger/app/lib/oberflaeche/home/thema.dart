@@ -114,15 +114,48 @@ extension _Thema on _HomeState {
     final hoch = st.einstellungen.hoherKontrast;
     // Ausserhalb eines Wechsels ist [roh] immer dieselbe const-Instanz; im
     // Wechsel entsteht pro Zugriff eine neue und wird eben neu gerechnet.
-    if (identical(roh, _lesbarVon) && hoch == _lesbarHoch) return _lesbarErgebnis!;
-    final lesbar = lesbarePalette(roh, hoch: hoch);
+    final glas = _glasAn;
+    if (identical(roh, _lesbarVon) && hoch == _lesbarHoch && glas == _lesbarGlas) {
+      return _lesbarErgebnis!;
+    }
+    var lesbar = lesbarePalette(roh, hoch: hoch);
+    if (glas) lesbar = glasPalette(lesbar);
     _lesbarVon = roh;
     _lesbarHoch = hoch;
+    _lesbarGlas = glas;
     _lesbarErgebnis = lesbar;
     return lesbar;
   }
 
   List<Color> get avp => _schriftThema.avatar;
+
+  // ---- Liquid Glass (nur Mac, core/glas.dart) ----
+
+  /// Eingeschaltet, vorhanden, und die Bedienungshilfen lassen es zu.
+  bool get _glasAn {
+    final stand = Glas.instanz.stand.value;
+    return _amMac && st.einstellungen.glas && stand.moeglich && !stand.ausgesetzt;
+  }
+
+  /// Ob gerade Flaechen davon zu sehen sind. Nur in der Schreibtisch-Anordnung:
+  /// Einrichtung, Sperrbildschirm und ein schmales Fenster bleiben deckend.
+  bool get _glasFlaechen => _glasAn && _amSchreibtisch;
+
+  /// So weit reicht die Titelleiste in die Oberflaeche. Ohne Glas gar nicht.
+  double get _glasOben => _glasAn ? Glas.instanz.stand.value.oben : 0;
+
+  /// [kind] auf Glas, oder unveraendert, wo es keins gibt. Ausserhalb des Macs
+  /// kommt nichts dazwischen.
+  Widget _aufGlas(String id, Widget kind) => _amMac
+      ? GlasFlaeche(
+          // MIT SCHLUESSEL, wie die Eingabezeile selbst: kommt darueber etwas
+          // dazu oder weg, hielte Flutter sie sonst fuer ein anderes Kind.
+          key: ValueKey('glas-$id'),
+          aktiv: _glasFlaechen,
+          id: id,
+          grund: p.bg,
+          child: kind)
+      : kind;
 
   // ---- fonts (bundled locally; the app never fetches them at runtime) ----
   //

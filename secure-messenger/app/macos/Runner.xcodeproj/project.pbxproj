@@ -35,6 +35,7 @@
 		B17DAC050000000000002002 /* FensterKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001002 /* FensterKanal.swift */; };
 		B17DAC050000000000002003 /* GeheimeAblage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001003 /* GeheimeAblage.swift */; };
 		B17DAC050000000000002004 /* Oeffnungskopie.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001004 /* Oeffnungskopie.swift */; };
+		B17DAC050000000000002010 /* GlasKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001010 /* GlasKanal.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -100,6 +101,7 @@
 		B17DAC050000000000001003 /* GeheimeAblage.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeheimeAblage.swift; sourceTree = "<group>"; };
 		B17DAC050000000000001004 /* Oeffnungskopie.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Oeffnungskopie.swift; sourceTree = "<group>"; };
 		F91E052297CB3F7CB6C72291 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
+		B17DAC050000000000001010 /* GlasKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GlasKanal.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -194,6 +196,7 @@
 				B17DAC050000000000001001 /* EinladungKanal.swift */,
 				B17DAC050000000000001002 /* FensterKanal.swift */,
 				B17DAC050000000000001003 /* GeheimeAblage.swift */,
+				B17DAC050000000000001010 /* GlasKanal.swift */,
 				B17DAC050000000000001004 /* Oeffnungskopie.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
@@ -469,6 +472,7 @@
 				B17DAC050000000000002001 /* EinladungKanal.swift in Sources */,
 				B17DAC050000000000002002 /* FensterKanal.swift in Sources */,
 				B17DAC050000000000002003 /* GeheimeAblage.swift in Sources */,
+				B17DAC050000000000002010 /* GlasKanal.swift in Sources */,
 				B17DAC050000000000002004 /* Oeffnungskopie.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);

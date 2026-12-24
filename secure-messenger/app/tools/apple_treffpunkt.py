@@ -72,7 +72,8 @@ class Treff(BaseHTTPRequestHandler):
             (ORDNER / "werte").mkdir(exist_ok=True)
             (ORDNER / "werte" / name).write_bytes(roh)
         elif art == "bild":
-            (ORDNER / f"{name}.png").write_bytes(roh)
+            if roh:
+                (ORDNER / f"{name}.png").write_bytes(roh)
             if SCHIRM:
                 ziel = ORDNER / f"{name}-schirm.png"
                 befehl = [t.replace("{ziel}", str(ziel)) for t in shlex.split(SCHIRM)]

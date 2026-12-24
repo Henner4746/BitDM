@@ -16,6 +16,11 @@ const Map<String, Map<String, String>> texteNApple = {
         'BitDM is already open in another window on this Mac. Two at once would lose messages, so this one stops here.\n\nUse the other window. If you cannot find it, quit BitDM in Activity Monitor and try again.',
     'n_apple.torIphone':
         'Everything to the relay and the attachment store goes through a Tor proxy (SOCKS5 on 127.0.0.1:{port}). Not tested on the iPhone yet. If no proxy answers there, BitDM does not connect at all instead of going around Tor.',
+    'n_apple.glas': 'Liquid Glass',
+    'n_apple.glasSub':
+        'The sidebar, the chat header and the message bar let through what is behind the window. The chat itself stays on a calm background.',
+    'n_apple.glasAusgesetzt':
+        'Paused: "Reduce transparency" or "Increase contrast" is on in the accessibility settings of this Mac.',
   },
   'de': <String, String>{
     'n_apple.empfangIphone':
@@ -32,5 +37,10 @@ const Map<String, Map<String, String>> texteNApple = {
         'BitDM ist an diesem Mac schon in einem anderen Fenster offen. Mit zweien gleichzeitig gingen Nachrichten verloren, deshalb hält dieses hier an.\n\nNimm das andere Fenster. Findest du keines, beende BitDM in der Aktivitätsanzeige und versuch es noch einmal.',
     'n_apple.torIphone':
         'Alles zum Relay und ins Zwischenlager geht über einen Tor-Proxy (SOCKS5 auf 127.0.0.1:{port}). Auf dem iPhone ist das noch nicht geprüft. Antwortet dort keiner, verbindet sich BitDM gar nicht, statt an Tor vorbeizugehen.',
+    'n_apple.glas': 'Liquid Glass',
+    'n_apple.glasSub':
+        'Seitenleiste, Kopfzeile und Eingabezeile lassen durch, was hinter dem Fenster liegt. Der Chat selbst bleibt auf ruhigem Grund.',
+    'n_apple.glasAusgesetzt':
+        'Ausgesetzt: In den Bedienungshilfen dieses Macs ist „Transparenz reduzieren“ oder „Kontrast erhöhen“ an.',
   },
 };

@@ -571,7 +571,7 @@ extension _Unterhaltung on _HomeState {
     // Kopf und Eingabezeile alles (Nachttest t12-9).
     final niedrig = _wenigHoehe;
     return Column(children: [
-      Padding(
+      _aufGlas('kopf', Padding(
         // Die Tippflaechen der Knoepfe bringen links und rechts ihren Rand
         // selbst mit.
         padding: EdgeInsets.fromLTRB(_zweiSpalten ? 17 : 8, niedrig ? 0 : 8,
@@ -674,8 +674,9 @@ extension _Unterhaltung on _HomeState {
             )),
           )),
         ]),
-      ),
-      Container(height: 1, color: p.lineSoft),
+      )),
+      // Das Glas hat seine eigene Kante.
+      if (!_glasFlaechen) Container(height: 1, color: p.lineSoft),
       angeheftetLeiste(cid),
       Expanded(
         child: verlaufsFlaeche(
@@ -738,14 +739,19 @@ extension _Unterhaltung on _HomeState {
       else if (st.istBlockiert(cid))
         blockiertZeile(cid)
       else
-      Container(
+      _aufGlas('eingabe', Container(
         // MIT SCHLUESSEL. Verschwand der Fehlerkasten darueber, hielt Flutter
         // sonst diesen Kasten fuer jenen (beides Container) und baute das
         // Feld neu: nach "zu lang" kam nur der erste Buchstabe an, dann war
         // der Fokus weg (t04, 22.12.2026).
         key: const ValueKey('eingabezeile'),
         padding: EdgeInsets.fromLTRB(Masse.block, niedrig ? 4 : 10, Masse.block, niedrig ? 4 : 12),
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: p.lineSoft))),
+        // Auf Glas ohne Linie, aber NICHT ohne `decoration`: sonst faellt eine
+        // Ebene weg, und Flutter baut das Eingabefeld darunter neu.
+        decoration: BoxDecoration(
+            border: _glasFlaechen
+                ? null
+                : Border(top: BorderSide(color: p.lineSoft))),
         // DER ABSTAND GEHOERT NACH INNEN, nicht um das Container herum: so
         // laeuft die Trennlinie und der Hintergrund bis an den Rand durch, und
         // nur der Inhalt bleibt ueber der Systemleiste. Genauso macht es die
@@ -882,7 +888,7 @@ extension _Unterhaltung on _HomeState {
           ],
           ]))),
         ),
-      ),
+      )),
     ]);
   }
 

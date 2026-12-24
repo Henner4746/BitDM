@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Bilder von BitDM mit Liquid Glass am Mac, vor drei Hintergruenden:
+#
+#   tools/apple_glas.sh        nach BITDM_AUS, sonst build/apple-glas
+#
+# Braucht macOS 26 oder neuer, dazu was tools/apple_lauf.sh braucht. Was auf den
+# Bildern ist: integration_test/apple_glas_test.dart.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+AUS="${BITDM_AUS:-$PWD/build/apple-glas}"
+PY="${BITDM_PYTHON:-python3}"
+rm -rf "$AUS"
+mkdir -p "$AUS"
+PIDS=()
+aufraeumen() {
+  set +e
+  pkill -f "$AUS/BitDM-Glas.app" 2>/dev/null
+  for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null; done
+  return 0
+}
+trap aufraeumen EXIT
+
+flutter build macos --release -t integration_test/apple_glas_test.dart
+ditto build/macos/Build/Products/Release/BitDM.app "$AUS/BitDM-Glas.app"
+tools/apple_signieren.sh "$AUS/BitDM-Glas.app"
+swiftc -o "$AUS/fensterbild" tools/apple_fensterbild.swift
+swiftc -o "$AUS/hintergrund" tools/apple_hintergrund.swift
+
+BITDM_SCHIRM="$AUS/fensterbild {ziel} mitgrund" "$PY" tools/apple_treffpunkt.py "$AUS" \
+  >"$AUS/treffpunkt.log" 2>&1 &
+PIDS+=($!)
+sleep 1
+FEHLER=0
+for g in bunt weiss schwarz; do
+  "$AUS/hintergrund" "$g" &
+  H=$!
+  PIDS+=("$H")
+  sleep 1
+  open -n --env BITDM_HINTERGRUND="$g" --stdout "$AUS/$g.log" --stderr "$AUS/$g.log" \
+    "$AUS/BitDM-Glas.app" --args -AppleLanguages '(de)' -AppleLocale de_DE
+  for _ in $(seq 1 90); do [ -f "$AUS/werte/ergebnis-$g" ] && break; sleep 1; done
+  r=$(cat "$AUS/werte/ergebnis-$g" 2>/dev/null || echo "keine Antwort")
+  echo "$g: $r"
+  [ "$r" = gut ] || FEHLER=1
+  pkill -f "$AUS/BitDM-Glas.app" || true
+  kill "$H" || true
+done
+exit $FEHLER

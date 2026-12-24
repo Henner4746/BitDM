@@ -88,13 +88,15 @@ void main() {
       final vorher = await a.core.getPreferences();
       expect(vorher.schriftGroesse, 'normal');
       expect(vorher.hoherKontrast, isFalse);
+      expect(vorher.glas, isFalse);
 
       await a.core.setPreferences(
-          vorher.copyWith(schriftGroesse: 'sehrgross', hoherKontrast: true));
+          vorher.copyWith(schriftGroesse: 'sehrgross', hoherKontrast: true, glas: true));
       await a.neustart();
       final p = await a.core.getPreferences();
       expect(p.schriftGroesse, 'sehrgross');
       expect(p.hoherKontrast, isTrue);
+      expect(p.glas, isTrue);
     }, timeout: const Timeout(Duration(minutes: 2)));
 
     test('ohne Zutun sind Lesebestaetigungen an und nichts verfaellt',
