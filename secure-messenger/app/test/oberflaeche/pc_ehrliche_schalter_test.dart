@@ -10,6 +10,7 @@ import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/verbindungstest.dart';
 import 'package:bitdm/main.dart';
+import 'package:bitdm/texte/n_apple.dart';
 import 'package:bitdm/texte/n_dialoge.dart';
 import 'package:bitdm/texte/n_pcstart.dart';
 import 'package:flutter/foundation.dart';
@@ -86,6 +87,30 @@ void main() {
       });
     });
   }
+
+  for (final (plattform, schluessel) in const [
+    (TargetPlatform.macOS, 'n_apple.screenshotMac'),
+    (TargetPlatform.iOS, 'n_apple.screenshotIphone'),
+  ]) {
+    testWidgets('${plattform.name}: kein Schalter, sondern der eigene Grund',
+        (tester) async {
+      await inEinstellungen(tester, plattform, () async {
+        expect(schalter('Screenshot protection'), findsNothing);
+        expect(find.text(texteNApple['en']![schluessel]!), findsOneWidget);
+        expect(find.text(ohne), findsNothing);
+      });
+    });
+  }
+
+  testWidgets('iPhone: es steht da, dass nur bei offener App etwas kommt',
+      (tester) async {
+    await inEinstellungen(tester, TargetPlatform.iOS, () async {
+      expect(find.text(texteNApple['en']!['n_apple.empfangIphone']!), findsOneWidget);
+      expect(find.text('Nearby'), findsNothing);
+      expect(find.text(texteNApple['en']!['n_apple.torIphone']!.replaceFirst('{port}', '9050')),
+          findsOneWidget);
+    });
+  });
 
   testWidgets('LINUX: schmal, breit, grosse Schrift, beide Sprachen',
       (tester) async {

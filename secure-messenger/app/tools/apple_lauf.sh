@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# Zwei BitDM schreiben sich, auf einem Mac. Baut, startet, macht Bilder.
+#
+#   tools/apple_lauf.sh mac      Anna und Ben, zwei Instanzen am Mac
+#   tools/apple_lauf.sh iphone   Anna im iPhone-Simulator, Ben am Mac
+#
+# Was dabei geprueft wird, steht in integration_test/apple_zwei_test.dart. Der
+# Relay laeuft auf diesem Rechner (server/tools/testaufbau.py), nie der echte.
+#
+# Braucht: Xcode, Flutter, CocoaPods, fuer "iphone" einen Simulator, und Python
+# 3.12 mit server/requirements.txt (BITDM_PYTHON, sonst python3).
+# Umgebung:
+#   BITDM_AUS       Ordner fuer Bilder und Protokolle (Vorgabe build/apple-lauf)
+#   BITDM_ART       "release" baut die Mac-Seite so, wie sie ausgeliefert wird:
+#                   vorab uebersetzt, gehaertet signiert, ohne Testrechte
+#   BITDM_SIMULATOR Name des Geraets (Vorgabe "iPhone 17")
+#
+# AUFGERAEUMT WIRD IMMER: Anna benutzt den echten Schluesselbund und den echten
+# Ordner von BitDM. Deshalb bricht der Lauf ab, wenn dort schon jemand wohnt.
+set -euo pipefail
+
+WAS="${1:-mac}"
+APP=$(cd "$(dirname "$0")/.." && pwd)
+AUS="${BITDM_AUS:-$APP/build/apple-lauf}/$WAS"
+PY="${BITDM_PYTHON:-python3}"
+SIM="${BITDM_SIMULATOR:-iPhone 17}"
+KENNUNG=com.bitdm.bitdm
+HEIM="$HOME/Library/Containers/$KENNUNG/Data/Library/Application Support/$KENNUNG"
+cd "$APP"
+
+case "$WAS" in mac | iphone) ;; *) echo "mac oder iphone?" >&2; exit 2 ;; esac
+
+if [ "$WAS" = mac ] && { [ -e "$HEIM/bitdm.db" ] ||
+  security find-generic-password -s BitDM -a bitdm_identity_entropy_v1 >/dev/null 2>&1; }; then
+  echo "Auf diesem Mac gibt es schon ein BitDM mit Daten. Der Lauf fasst es nicht an." >&2
+  exit 3
+fi
+
+for port in 8611 8612 8613; do
+  if nc -z 127.0.0.1 "$port" 2>/dev/null; then
+    echo "Port $port ist belegt (laeuft noch ein Test-Relay?)." >&2
+    exit 4
+  fi
+done
+
+rm -rf "$AUS"
+mkdir -p "$AUS"
+PIDS=()
+aufraeumen() {
+  set +e
+  pkill -f "$AUS/BitDM-Probe.app" 2>/dev/null || true
+  # Erst die Kinder: testaufbau.py nimmt Relay und Zwischenlager bei SIGTERM
+  # nicht mit, und ein Relay von gestern verfaelscht den naechsten Lauf.
+  for p in "${PIDS[@]:-}"; do
+    [ -n "$p" ] || continue
+    pkill -P "$p" 2>/dev/null
+    kill "$p" 2>/dev/null
+  done
+  # Nur Eintraege, die dieser Lauf angelegt hat: mit Namen UND Kennung.
+  for dienst in bitdm-probe-ben bitdm-probe-bund $([ "$WAS" = mac ] && echo BitDM); do
+    for kennung in bitdm_identity_entropy_v1 bitdm_wallet_v1; do
+      security delete-generic-password -s "$dienst" -a "$kennung" >/dev/null 2>&1
+    done
+  done
+  # Oben ist geprueft, dass hier vorher niemand wohnte: es sind Probedaten.
+  rm -rf "$HEIM/ben"
+  [ "$WAS" = mac ] && rm -rf "$HEIM"
+  [ "$WAS" = iphone ] && xcrun simctl uninstall "$GERAET" "$KENNUNG" 2>/dev/null
+  return 0
+}
+trap aufraeumen EXIT
+
+# ---------------------------------------------------------------- Bau
+FEST=(--dart-define=BITDM_RELAY=http://127.0.0.1:8611
+  --dart-define=BITDM_LAGER=http://127.0.0.1:8612
+  -t integration_test/apple_zwei_test.dart)
+ART="${BITDM_ART:-debug}"
+flutter build macos "${FEST[@]}" "--$ART"
+# Eine Kopie unter eigenem Namen: so trifft das Aufraeumen nur die Probe.
+if [ "$ART" = release ]; then
+  ditto build/macos/Build/Products/Release/BitDM.app "$AUS/BitDM-Probe.app"
+  tools/apple_signieren.sh "$AUS/BitDM-Probe.app"
+else
+  ditto build/macos/Build/Products/Debug/BitDM.app "$AUS/BitDM-Probe.app"
+fi
+if [ "$WAS" = iphone ]; then
+  flutter build ios --simulator --debug "${FEST[@]}"
+  GERAET=$(xcrun simctl list devices available -j | "$PY" -c "
+import json, sys
+name = sys.argv[1]
+alle = [g for l in json.load(sys.stdin)['devices'].values() for g in l]
+print(next(g['udid'] for g in alle if g['name'] == name))" "$SIM")
+  xcrun simctl boot "$GERAET" 2>/dev/null || true
+  xcrun simctl bootstatus "$GERAET" -b
+  # Uhr und Balken wie auf Apples Bildern, damit nichts vom Mac im Bild steht.
+  xcrun simctl status_bar "$GERAET" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+  xcrun simctl uninstall "$GERAET" "$KENNUNG" 2>/dev/null || true
+  xcrun simctl install "$GERAET" build/ios/iphonesimulator/Runner.app
+fi
+
+# ---------------------------------------------------------------- Dienste
+# Grosse Eimer wie in test/support/relay_process.dart: hier kommen alle von
+# derselben Adresse.
+(cd ../server && BITDM_KYBER_PFLICHT=1 BITDM_RATE_BURST=5000 BITDM_NEUE_ADRESSEN=5000 \
+  BITDM_RELAY_NAMEN=127.0.0.1 BITDM_TEST_RELAY_PORT=8611 BITDM_TEST_LAGER_PORT=8612 \
+  exec "$PY" tools/testaufbau.py) >"$AUS/relay.log" 2>&1 &
+PIDS+=($!)
+if [ "$WAS" = iphone ]; then
+  SCHIRM="xcrun simctl io $GERAET screenshot {ziel}"
+else
+  # NUR DAS FENSTER VON BITDM, nie den ganzen Schreibtisch: dort steht, was der
+  # Mensch gerade offen hat.
+  swiftc -o "$AUS/fensterbild" tools/apple_fensterbild.swift
+  SCHIRM="$AUS/fensterbild {ziel}"
+fi
+BITDM_SCHIRM="$SCHIRM" "$PY" tools/apple_treffpunkt.py "$AUS" >"$AUS/treffpunkt.log" 2>&1 &
+PIDS+=($!)
+for _ in $(seq 1 60); do curl -sf http://127.0.0.1:8611/health >/dev/null && break; sleep 0.5; done
+curl -sf http://127.0.0.1:8611/health >/dev/null
+
+# ---------------------------------------------------------------- Lauf
+starte() { # rolle phase
+  local rolle=$1 phase=$2 log="$AUS/$1-$2.log"
+  if [ "$WAS" = iphone ] && [ "$rolle" = anna ]; then
+    SIMCTL_CHILD_BITDM_ROLLE=$rolle SIMCTL_CHILD_BITDM_PHASE=$phase \
+      xcrun simctl launch --terminate-running-process --stdout="$log" --stderr="$log" \
+      "$GERAET" "$KENNUNG" -AppleLanguages '(de)' -AppleLocale de_DE >/dev/null
+  else
+    # `open` statt des nackten Programms: nur so laeuft es in der Sitzung des
+    # angemeldeten Benutzers, mit offenem Schluesselbund und Bildschirm.
+    open -n --env BITDM_ROLLE="$rolle" --env BITDM_PHASE="$phase" \
+      --stdout "$log" --stderr "$log" "$AUS/BitDM-Probe.app" \
+      --args -AppleLanguages '(de)' -AppleLocale de_DE
+  fi
+}
+warte() { # rolle -> gut/schlecht
+  for _ in $(seq 1 480); do
+    [ -f "$AUS/werte/ergebnis-$1" ] && { cat "$AUS/werte/ergebnis-$1"; echo; return; }
+    sleep 1
+  done
+  echo "schlecht (keine Antwort)"
+}
+FEHLER=0
+for phase in erst wieder; do
+  rm -rf "$AUS/werte"
+  starte anna "$phase"
+  sleep 2
+  starte ben "$phase"
+  for rolle in anna ben; do
+    r=$(warte "$rolle")
+    echo "$WAS, $phase, $rolle: $r"
+    [ "$r" = gut ] || FEHLER=1
+  done
+  pkill -f "$AUS/BitDM-Probe.app" 2>/dev/null || true
+  [ "$WAS" = iphone ] && { xcrun simctl terminate "$GERAET" "$KENNUNG" 2>/dev/null || true; }
+  sleep 2
+  [ "$FEHLER" = 0 ] || break
+done
+[ "$FEHLER" = 0 ] || grep -hE "FEHLER|Exception|Error" "$AUS"/*.log | head -20
+exit $FEHLER

@@ -6,9 +6,9 @@
 // Metadaten raus, neutraler Name, verschluesselt (AppState.anhangSenden).
 // Danach wird die Aufnahme geloescht — gesendet oder nicht (home/fotos.dart).
 //
-// WO ES DIE KAMERA GIBT: nur in der Android-App. Das Paket camera bringt fuer
-// Windows und Linux keine Umsetzung mit (camera_windows ist nicht
-// eingebunden, fuer Linux gibt es keine), und im Browser fehlt der Anhang-Weg
+// WO ES DIE KAMERA GIBT: in der Android-App und auf dem iPhone. Das Paket camera bringt fuer
+// Windows, Linux und den Mac keine Umsetzung mit (camera_windows ist nicht
+// eingebunden, fuer die anderen beiden gibt es keine), und im Browser fehlt der Anhang-Weg
 // ganz. Dort zeigt das Plus-Menue den Punkt gar nicht erst
 // ([kameraFotoMoeglich]).
 
@@ -20,17 +20,28 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// Ob es "Foto aufnehmen" hier gibt. Nur in der Android-App.
+/// Ob es hier eine Kamera gibt, die BitDM bedienen kann: fuer "Foto aufnehmen"
+/// und den QR-Scanner. In der Android-App und auf dem iPhone.
 ///
 /// [imBrowser] MUSS zuerst geprueft werden: im Browser auf einem Android-
 /// Telefon meldet defaultTargetPlatform android (siehe Dateien.auswahlFehltAuf).
 bool kameraFotoMoeglich({bool imBrowser = kIsWeb, TargetPlatform? plattform}) =>
-    !imBrowser && (plattform ?? defaultTargetPlatform) == TargetPlatform.android;
+    !imBrowser &&
+    switch (plattform ?? defaultTargetPlatform) {
+      TargetPlatform.android || TargetPlatform.iOS => true,
+      _ => false,
+    };
 
 /// So nennt camera_android_camerax eine Aufnahme im Zwischenspeicher der App:
 /// `File.createTempFile("CAP", ".jpg", cacheDir)` (ImageCaptureProxyApi). Die
-/// Zahl dahinter kann unter Android negativ sein.
-final _kameraRest = RegExp(r'^CAP-?\d+\.jpg$');
+/// Zahl dahinter kann unter Android negativ sein. Auf dem iPhone heisst sie
+/// "CAP_<UUID>.jpg" (DefaultCamera.swift, getTemporaryFilePath).
+final _kameraRest = RegExp(r'^CAP(-?\d+|_[0-9A-Fa-f-]{36})\.(jpg|heic|heif)$');
+
+/// Wo die Aufnahmen auf dem iPhone landen: `tmp/camera/pictures`, NICHT im
+/// Zwischenspeicher, den path_provider nennt (das ist dort Library/Caches).
+Directory iphoneKameraOrdner() =>
+    Directory('${Directory.systemTemp.path}/camera/pictures');
 
 /// Loescht Aufnahmen, die ein frueherer Lauf liegen liess — etwa weil die App
 /// zwischen Aufnehmen und Senden beendet wurde. Sie liegen unverschluesselt
@@ -42,7 +53,10 @@ final _kameraRest = RegExp(r'^CAP-?\d+\.jpg$');
 Future<int> raeumeKameraResteAuf([Directory? ordner]) async {
   var weg = 0;
   try {
-    final d = ordner ?? await getTemporaryDirectory();
+    final d = ordner ??
+        (defaultTargetPlatform == TargetPlatform.iOS
+            ? iphoneKameraOrdner()
+            : await getTemporaryDirectory());
     await for (final e in d.list(followLinks: false)) {
       if (e is! File) continue;
       if (!_kameraRest.hasMatch(e.uri.pathSegments.last)) continue;

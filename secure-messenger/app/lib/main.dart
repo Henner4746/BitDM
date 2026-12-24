@@ -12,6 +12,7 @@ import 'core/fido/stick_zugang.dart';
 import 'core/lock/geraete_fach.dart';
 import 'core/lock/key_vault.dart';
 import 'core/lock/vault_store.dart';
+import 'core/geraetespeicher.dart' show vergissVorigeInstallation;
 import 'core/secret_store.dart';
 import 'core/browser/adress_wechsel.dart';
 import 'core/browser/browser_zugang.dart';
@@ -81,6 +82,9 @@ Uri? get relayTorUri => relayOnion.isNotEmpty
 /// Laeuft die App als Android-App (nicht im Browser auf einem Telefon)?
 bool get _aufAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+/// Laeuft sie auf einem iPhone oder iPad (nicht im Browser dort)?
+bool get _aufIphone => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
 /// [args] sind die Startargumente am Rechner. Gelesen wird daraus nur ein
 /// Einladungslink (`bitdm://add/<ID>`, siehe core/einladung_eingang.dart);
 /// unter Android und im Browser ist die Liste leer.
@@ -124,6 +128,13 @@ Future<void> main(List<String> args) async {
   // VFS liegt in IndexedDB, nicht auf einer Platte).
   final String ablageWeg =
       kIsWeb ? '' : (await getApplicationSupportDirectory()).path;
+
+  // iPhone, erster Start nach dem Laden: was ein frueher geloeschtes BitDM im
+  // Schluesselbund liess, geht weg (core/geraetespeicher.dart). Vor allem, was
+  // den Schluesselbund liest.
+  if (_aufIphone) {
+    await vergissVorigeInstallation(ablageWeg, '$ablageWeg/bitdm.db');
+  }
 
   // Solange kein Faktor eingerichtet ist, liegt die Entropie im
   // Schluesselspeicher des Geraets und die App oeffnet ohne Rueckfrage. Mit
@@ -197,7 +208,12 @@ Future<void> main(List<String> args) async {
     // Minuten nach. Dort bleibt die Leitung einfach stehen.
     ..empfangsDienst = _aufAndroid ? EmpfangsDienst() : null
     ..empfangswecker = _aufAndroid ? Empfangswecker() : null
-    ..verbindungImHintergrund = !_aufAndroid
+    //
+    // AUF DEM IPHONE BLEIBT SIE NICHT: iOS haelt eine verdeckte App nach ein
+    // paar Sekunden an. Damit der Relay sie nicht noch eine Weile fuer
+    // erreichbar haelt, trennt BitDM vorher selbst.
+    ..verbindungImHintergrund = !_aufAndroid && !_aufIphone
+    ..trenntBeimWeglegen = _aufIphone
     // Die Bluetooth-Strecke. Hier angehaengt und nicht im Konstruktor
     // verlangt, weil sie in Tests fehlt: `flutter test` hat keine
     // Plattformkanaele, und ein Pflichtfeld haette jeden Zustandstest an

@@ -85,8 +85,11 @@ class _EinladenBlattState extends State<EinladenBlatt> {
 
   String t(String k) => textFuer(_lang, k);
 
-  bool get _android =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  /// Ob das System einen Teilen-Dialog hat, den BitDM oeffnen kann.
+  bool get _teilenDialog =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   Future<void> _tu(Future<String?> Function() was) async {
     if (_beschaeftigt) return;
@@ -109,12 +112,12 @@ class _EinladenBlattState extends State<EinladenBlatt> {
     }
   }
 
-  /// Android oeffnet den Teilen-Dialog. Alle anderen kopieren: den Kanal zum
-  /// Teilen gibt es nur auf Android, und ein Text in der Zwischenablage passt
+  /// Android und iPhone oeffnen den Teilen-Dialog. Alle anderen kopieren: den
+  /// Kanal zum Teilen gibt es dort nicht, und ein Text in der Zwischenablage passt
   /// in jeden Chat.
   Future<String?> _teile() async {
     final text = einladungsText(st.meineAdresse, _lang);
-    if (_android) {
+    if (_teilenDialog) {
       final ok = await FremdeApp.teile(text, titel: t('freund_einladen.knopf'));
       return ok ? null : t('shareFailed');
     }
@@ -255,7 +258,7 @@ class _EinladenBlattState extends State<EinladenBlatt> {
                 ),
                 const SizedBox(height: Masse.block),
                 knopf(
-                    t(_android
+                    t(_teilenDialog
                         ? 'n_einladen.linkTeilen'
                         : 'n_einladen.einladungKopieren'),
                     _teile,

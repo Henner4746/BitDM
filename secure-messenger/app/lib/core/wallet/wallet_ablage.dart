@@ -1,7 +1,7 @@
 // wallet_ablage.dart — wo die Woerter der Wallet liegen.
 //
-// Im Schluesselspeicher des Systems (Android Keystore, unter Linux der
-// Schluesselbund), unter einem EIGENEN Eintrag — getrennt vom Eintrag der
+// Im Schluesselspeicher des Systems (Android Keystore, unter Linux und auf
+// Apple-Geraeten der Schluesselbund), unter einem EIGENEN Eintrag — getrennt vom Eintrag der
 // Identitaet (secret_store.dart), mit dem er nichts teilt.
 //
 // SEIT 18.12.2026 HINTER DER APP-SPERRE: Hier liegt nur noch ein
@@ -30,7 +30,7 @@ class GeraeteWalletAblage implements WalletAblage {
             // Dieselben Angaben wie fuer die Identitaet: ein Lesefehler kommt
             // als Fehler an, statt den Eintrag zu loeschen. Hier geht es um
             // Geld (geraetespeicher.dart).
-            const FlutterSecureStorage(aOptions: schluesselspeicherAndroid);
+            geraeteSchluesselspeicher;
 
   final FlutterSecureStorage _speicher;
   static const _schluessel = 'bitdm_wallet_v1';

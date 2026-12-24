@@ -27,6 +27,15 @@ final _aufnahme = RegExp(r'^CAP-?\d+\.jpg$');
 Future<int> raeumeSendeResteAuf([Directory? ordner]) async {
   if (kIsWeb) return 0;
   var weg = 0;
+  // Auf dem iPhone gehoert der Ordner der Kamera ganz BitDM
+  // (kamera_foto_screen.dart, iphoneKameraOrdner).
+  if (ordner == null && defaultTargetPlatform == TargetPlatform.iOS) {
+    try {
+      await Directory('${Directory.systemTemp.path}/camera').delete(recursive: true);
+    } catch (_) {
+      // Gibt es nicht: dann liegt auch nichts herum.
+    }
+  }
   try {
     final d = ordner ?? await getTemporaryDirectory();
     final android = defaultTargetPlatform == TargetPlatform.android;

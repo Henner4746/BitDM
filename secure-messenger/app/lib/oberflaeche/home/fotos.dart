@@ -68,7 +68,7 @@ extension _Fotos on _HomeState {
     await _fotosSenden(cid, fotos, hinweise: hinweise);
   }
 
-  /// "Foto aufnehmen": nur in der Android-App ([kameraFotoMoeglich]).
+  /// "Foto aufnehmen": nur auf Android und iPhone ([kameraFotoMoeglich]).
   Future<void> fotoAufnehmen(String cid) async {
     // RESTE EINES FRUEHEREN LAUFS WEG, bevor ein neues Foto entsteht — aber
     // nur, solange nichts hinausgeht und nichts auf ein "Nochmal senden"

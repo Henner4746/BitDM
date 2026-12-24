@@ -878,7 +878,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
           _raeumeOberflaecheAuf();
         }
       case AppLifecycleState.inactive:
-        // AM PC (Windows, Linux) heisst `inactive`: das Fenster ist offen,
+        // AM PC (Windows, Linux, Mac) heisst `inactive`: das Fenster ist offen,
         // hat aber den Fokus verloren. Sperren wie oben: nein. Melden: ja —
         // wer im Browser schreibt, sieht die neue Nachricht nicht.
         if (FensterFokus.hier) {

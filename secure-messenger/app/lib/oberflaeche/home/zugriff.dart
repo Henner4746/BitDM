@@ -94,6 +94,16 @@ const Map<UnlockFactorKind, NeuEinrichten> neuEinrichten = {
 bool get _nurAufAndroid =>
     !imBrowser && defaultTargetPlatform == TargetPlatform.android;
 
+/// Wo das System einen Teilen-Dialog hat, den BitDM oeffnen kann: Android
+/// (MainActivity.kt) und iPhone (FensterKanal.swift).
+bool get _teilenDialogDa =>
+    !imBrowser &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
+
+bool get _aufIphone => !imBrowser && defaultTargetPlatform == TargetPlatform.iOS;
+bool get _amMac => !imBrowser && defaultTargetPlatform == TargetPlatform.macOS;
+
 extension _Zugriff on _HomeState {
   /// Richtet einen Faktor ein oder entfernt ihn.
   ///

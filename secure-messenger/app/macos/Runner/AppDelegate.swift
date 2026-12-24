@@ -1,0 +1,51 @@
+import Cocoa
+import FlutterMacOS
+
+@main
+class AppDelegate: FlutterAppDelegate {
+  /// Haelt App Nap ab, siehe applicationDidFinishLaunching.
+  private var wach: NSObjectProtocol?
+
+  override func applicationDidFinishLaunching(_ notification: Notification) {
+    // AUCH VERKLEINERT EMPFANGEN. Ein Programm, dessen Fenster niemand sieht,
+    // bremst macOS aus ("App Nap"): Zeitgeber laufen dann nur noch selten, und
+    // die Verbindung zum Relay stirbt still. Die Einstellungen versprechen aber
+    // "solange BitDM offen ist, auch verkleinert". Der Mac selbst darf weiter
+    // von allein in den Ruhezustand.
+    wach = ProcessInfo.processInfo.beginActivity(
+      options: .userInitiatedAllowingIdleSystemSleep,
+      reason: "BitDM empfängt Nachrichten")
+    super.applicationDidFinishLaunching(notification)
+  }
+
+  /// Wie unter Windows und Linux: Fenster zu heisst BitDM beendet. So steht es
+  /// auch in den Einstellungen.
+  override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+    return true
+  }
+
+  override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
+    return true
+  }
+
+  /// Ein Einladungslink (`bitdm://add/<ID>`). macOS startet BitDM damit oder
+  /// reicht ihn an das laufende BitDM weiter; ein zweites entsteht nicht.
+  override func application(_ application: NSApplication, open urls: [URL]) {
+    for url in urls { EinladungKanal.instanz.nimm(url) }
+  }
+
+  /// Ein Klick auf das Symbol im Dock, waehrend das Fenster verkleinert ist.
+  override func applicationShouldHandleReopen(
+    _ sender: NSApplication, hasVisibleWindows flag: Bool
+  ) -> Bool {
+    if !flag { FensterKanal.nachVorn(mainFlutterWindow) }
+    return true
+  }
+
+  override func applicationWillTerminate(_ notification: Notification) {
+    // Die zwoelf Woerter sollen BitDM nicht in der Zwischenablage ueberleben.
+    GeheimeAblage.instanz.raeume()
+    Oeffnungskopie.raeumeAuf()
+    super.applicationWillTerminate(notification)
+  }
+}

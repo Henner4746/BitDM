@@ -478,13 +478,16 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// der Fehler dauerhaft sein — der Schluessel im gesicherten Bereich ist
   /// dann weg, und "Erneut versuchen" hilft nie. Ohne Ausweg waere das eine
   /// Sackgasse, mit einem voreiligen waere die Identitaet weg, die ein
-  /// Neustart zurueckgebracht haette. Unter Linux NICHT: dort heisst der Fehler
-  /// "Schluesselbund gesperrt", und den oeffnet der Nutzer selbst.
+  /// Neustart zurueckgebracht haette. Unter Linux und auf Apple-Geraeten
+  /// NICHT: dort heisst der Fehler "Schluesselbund gesperrt", und den oeffnet
+  /// der Nutzer selbst.
   bool get schluesselspeicherAusweg =>
       schluesselspeicherZu &&
       _speicherFehlversuche >= 2 &&
       !kIsWeb &&
-      defaultTargetPlatform != TargetPlatform.linux;
+      defaultTargetPlatform != TargetPlatform.linux &&
+      defaultTargetPlatform != TargetPlatform.macOS &&
+      defaultTargetPlatform != TargetPlatform.iOS;
 
   /// Ob hier noch verschluesselte Daten einer frueheren Identitaet liegen —
   /// fuer den Hinweis auf dem Startbildschirm. Gemerkt und nicht bei jedem
@@ -1388,13 +1391,22 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       if (verbindungImHintergrund) return;
       _wiederverbindung?.cancel();
       _wiederverbindung = null;
+      if (trenntBeimWeglegen) {
+        unawaited(_trenneImTakt());
+        return;
+      }
       unawaited(_starteHintergrundempfang());
     }
   }
 
   /// Ob die Verbindung stehen bleibt, wenn die App verdeckt ist — am Rechner
-  /// und im Browser. Nur Android trennt und uebergibt an den Hintergrundempfang.
+  /// und im Browser. Android trennt und uebergibt an den Hintergrundempfang,
+  /// das iPhone trennt nur: iOS haelt eine verdeckte App nach Sekunden an.
   bool verbindungImHintergrund = false;
+
+  /// Ob die Verbindung beim Weglegen sofort zugeht: auf dem iPhone. Dort gibt
+  /// es keinen Empfang im Hintergrund, dem man sie uebergeben koennte.
+  bool trenntBeimWeglegen = false;
 
   // ═══════════════════════════════════════════════════ Empfang im Hintergrund
 

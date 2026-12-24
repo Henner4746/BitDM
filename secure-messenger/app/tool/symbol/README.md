@@ -18,6 +18,8 @@ schreibt alles neu, aus einer einzigen Vorlage in `f1.py`:
 | Windows `app_icon.ico` | 16–32 klein, 48–256 groß |
 | Web-App `web/favicon.png` (32) | klein |
 | Web-App `web/icons/Icon-*.png`, maskierbar | groß |
+| iPhone `ios/…/AppIcon.appiconset` (20–1024), randlos | bis 32 klein, sonst groß |
+| Mac `macos/…/AppIcon.appiconset` (16–1024), mit Rand | bis 32 klein, sonst groß |
 | F-Droid `fastlane/.../images/icon.png` (512) | groß |
 | Website `bilder/icon-180.png`, `bilder/bitdm-zeichen.svg` | groß |
 | Website `favicon.ico` | 16/32 klein, 48 groß |

@@ -214,6 +214,20 @@ dependencies:
   # schmalen Schnittstelle und laesst sich austauschen, ohne dass der Rest des
   # Anhang-Wegs etwas merkt.
 
+# NUR FUER MAC UND IPHONE: die Schluesselbund-Umsetzung von
+# flutter_secure_storage in einer neueren Fassung, als 10.3.1 zulaesst.
+#
+# Bis 0.4.1 fragt sie am Mac bei jedem Loeschen und Ueberschreiben auch den
+# iCloud-Schluesselbund. Den gibt Apple nur mit Entwicklerkonto frei, die Frage
+# endet mit -34018, und das Paket meldet dann einen Fehler, obwohl der eigene
+# Eintrag laengst weg ist: "Alles loeschen" brach mittendrin ab (gefunden am
+# 24.12.2026 im Lauf von tools/apple_lauf.sh). 0.4.2 laesst die Frage weg.
+#
+# Android, Linux, Windows und Web benutzen dieses Paket nicht. Die Zeile kann
+# weg, sobald flutter_secure_storage selbst 0.4.2 oder neuer verlangt.
+dependency_overrides:
+  flutter_secure_storage_darwin: 0.4.3
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

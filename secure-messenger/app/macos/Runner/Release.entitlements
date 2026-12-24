@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  BitDM laeuft im Sandkasten von macOS. Diese drei Rechte und keines mehr:
+    app-sandbox       der Sandkasten selbst
+    network.client    hinaus zum Relay (hereinkommen darf niemand)
+    user-selected     Dateien, die der Mensch im Dialog auswaehlt
+  Kein Eintrag fuer eine Schluesselbund-Gruppe: den gibt Apple nur mit
+  Entwicklerkonto heraus. Der Schluessel liegt im Anmelde-Schluesselbund
+  (lib/core/geraetespeicher.dart, schluesselspeicherMac).
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+	<key>com.apple.security.network.client</key>
+	<true/>
+</dict>
+</plist>

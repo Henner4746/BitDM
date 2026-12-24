@@ -41,13 +41,14 @@ extension _KontaktNeu on _HomeState {
     if (id != null) setState(() => addCtl.text = adresseFormatiert(id));
   }
 
-  /// Ob "QR-Bild öffnen" hier geht: am PC (Windows, Linux) ueber die
+  /// Ob "QR-Bild öffnen" hier geht: am Rechner (Windows, Linux, Mac) ueber die
   /// Dateiwahl des Kanals bitdm/dateien, im Browser ueber ein
-  /// <input type=file>. Auf Android gibt es dafuer den Kamera-Scanner; macOS
-  /// und iOS haben keine Dateiwahl ([DateiWahl.auswahlFehlt]) — dort waere es
-  /// ein Knopf, der nichts tut.
+  /// <input type=file>. Auf Android und dem iPhone gibt es dafuer den
+  /// Kamera-Scanner. Ohne Dateiwahl ([DateiWahl.auswahlFehlt]) waere es ein
+  /// Knopf, der nichts tut.
   bool get _qrBildGehtHier =>
-      !_nurAufAndroid && (kIsWeb || st.dateien.auswahlFehlt == null);
+      !kameraFotoMoeglich(imBrowser: imBrowser) &&
+      (kIsWeb || st.dateien.auswahlFehlt == null);
 
   /// Sagt, warum nichts ins Feld kam. Laenger sichtbar als [_hinweis]: es ist
   /// ein ganzer Satz, und er sagt, was man jetzt tun kann.
@@ -320,9 +321,9 @@ extension _KontaktNeu on _HomeState {
         const SizedBox(height: 8),
         Row(children: [
           smallBtn(t('paste'), _fuegeEin),
-          // KEIN QR-SCANNER AUSSERHALB VON ANDROID. pubspec.lock bringt nur
-          // camera_android_camerax, camera_avfoundation und camera_web mit —
-          // auf Windows und Linux wirft `availableCameras()` eine
+          // KEIN QR-SCANNER AUSSERHALB VON ANDROID UND IPHONE. pubspec.lock
+          // bringt nur camera_android_camerax, camera_avfoundation (iPhone)
+          // und camera_web mit — auf Windows, Linux und dem Mac wirft `availableCameras()` eine
           // MissingPluginException. Der Druck landete also auf einer Seite mit
           // Fehlermeldung statt auf einem Scanner. Im Web gibt es camera_web,
           // dort ist aber `startImageStream` nicht umgesetzt — dasselbe Ende.
@@ -331,8 +332,8 @@ extension _KontaktNeu on _HomeState {
           // ein Bedienelement, das auf Tippen mit einem Fehler antwortet, laesst
           // am Rest der App zweifeln. Im Widget-Test meldet Flutter android,
           // dort bleibt der Knopf sichtbar.
-          if (_nurAufAndroid) const SizedBox(width: 8),
-          if (_nurAufAndroid) smallBtn(t('scan'), _scanneQr),
+          if (kameraFotoMoeglich(imBrowser: imBrowser)) const SizedBox(width: 8),
+          if (kameraFotoMoeglich(imBrowser: imBrowser)) smallBtn(t('scan'), _scanneQr),
           // STATT DES SCANNERS AM PC UND IM BROWSER: ein QR-Code als Bild
           // (Bildschirmfoto, Bild aus einer Mail). Begruendung bei
           // [_qrBildGehtHier].

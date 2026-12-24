@@ -8060,6 +8060,20 @@ class RealMessengerCore implements MessengerCore {
           }
         }
       }
+      // Dasselbe auf dem iPhone, wo der Behaelter der App ihr allein gehoert:
+      // tmp (Kamera, gewaehlte Fotos) und Library/Caches.
+      if (Platform.isIOS) {
+        for (final d in [Directory.systemTemp, Directory('${basis.parent.path}/Caches')]) {
+          if (!d.existsSync()) continue;
+          for (final e in d.listSync()) {
+            try {
+              e.deleteSync(recursive: true);
+            } on FileSystemException {
+              // Weiter — der Rest ist wichtiger.
+            }
+          }
+        }
+      }
     } on FileSystemException {
       // Weiter loeschen. Eine Datei, die sich nicht entfernen laesst, darf den
       // Rest nicht aufhalten — der Rest ist wichtiger.

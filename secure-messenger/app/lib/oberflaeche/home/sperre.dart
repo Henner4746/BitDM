@@ -50,11 +50,18 @@ extension _Sperre on _HomeState {
   /// eine Identitaet gibt, ist gerade unbekannt. Das Onboarding saehe aus, als
   /// waere sie weg.
   Widget schluesselspeicherScreen() {
-    final aufLinux = !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
+    final text = kIsWeb
+        ? 'keyStoreOther'
+        : switch (defaultTargetPlatform) {
+            TargetPlatform.linux => 'keyStoreLinux',
+            TargetPlatform.macOS => 'n_apple.schluesselbundMac',
+            TargetPlatform.iOS => 'n_apple.schluesselbundIphone',
+            _ => 'keyStoreOther',
+          };
     return _startHaeltAn(
       key: const ValueKey('schluesselspeicher-zu'),
       titel: t('keyStoreTitle'),
-      text: t(aufLinux ? 'keyStoreLinux' : 'keyStoreOther'),
+      text: t(text),
       beruhigung: t('keyStoreSafe'),
     );
   }
@@ -67,7 +74,7 @@ extension _Sperre on _HomeState {
   Widget schonOffenScreen() => _startHaeltAn(
         key: const ValueKey('schon-offen'),
         titel: t('n_pcstart.offenTitel'),
-        text: t('n_pcstart.offenText'),
+        text: t(_amMac ? 'n_apple.offenText' : 'n_pcstart.offenText'),
         beruhigung: t('n_pcstart.offenSicher'),
       );
 

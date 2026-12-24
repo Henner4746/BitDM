@@ -79,7 +79,8 @@ extension _Einstellungen on _HomeState {
   /// gibt. Und was die Sperre damit macht, denn das erraet niemand.
   List<Widget> _empfangAmRechner() {
     final frist = st.sperrfristAlsZahl;
-    final sperrt = st.faktoren.isNotEmpty && frist >= 0;
+    // Auf dem iPhone steht alles in dem einen Satz.
+    final sperrt = !_aufIphone && st.faktoren.isNotEmpty && frist >= 0;
     return [
       const SizedBox(height: 22),
       label6(t('receiving')),
@@ -89,7 +90,11 @@ extension _Einstellungen on _HomeState {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
             settingHead(t('n_sperre.empfangTitel'),
-                t(kIsWeb ? 'n_sperre.empfangTab' : 'n_sperre.empfangFenster')),
+                t(kIsWeb
+                    ? 'n_sperre.empfangTab'
+                    : _aufIphone
+                        ? 'n_apple.empfangIphone'
+                        : 'n_sperre.empfangFenster')),
             if (sperrt) ...[
               const SizedBox(height: 10),
               _hinweisKasten(
@@ -366,13 +371,18 @@ extension _Einstellungen on _HomeState {
         label6(t('security')),
         // Im Browser ohne Wirkung — derselbe Grund wie beim Hinweis im Chat.
         //
-        // UNTER LINUX GIBT ES DEN SCHUTZ NICHT. Dort stand bis 22.12.2026 ein
+        // UNTER LINUX UND AUF APPLE-GERAETEN GIBT ES DEN SCHUTZ NICHT. Dort stand bis 22.12.2026 ein
         // Schalter auf "an", der nichts schaltete. Statt ihn wegzulassen, steht
         // jetzt da, woran man ist — wer ihn vom Handy kennt, sucht ihn hier.
         if (!kIsWeb && !_screenshotSperreMoeglich) ...[
           settingCard(
               child: settingHead(
-                  t("screenshot"), t('n_pcstart.keinScreenshotSchutz'))),
+                  t("screenshot"),
+                  t(_aufIphone
+                      ? 'n_apple.screenshotIphone'
+                      : _amMac
+                          ? 'n_apple.screenshotMac'
+                          : 'n_pcstart.keinScreenshotSchutz'))),
           const SizedBox(height: 3),
         ],
         if (!kIsWeb && _screenshotSperreMoeglich) ...[
@@ -441,7 +451,7 @@ extension _Einstellungen on _HomeState {
         // TOR: alles, was zum Relay und ins Zwischenlager geht, ueber Orbot.
         // Nicht im Browser: der kann weder SOCKS noch .onion.
         if (!kIsWeb) ...[
-          toggleRow(t('torTitle'), t('torSub').replaceFirst('{port}', '${st.einstellungen.torPort}'),
+          toggleRow(t('torTitle'), t(_aufIphone ? 'n_apple.torIphone' : 'torSub').replaceFirst('{port}', '${st.einstellungen.torPort}'),
               st.einstellungen.tor,
               () => st.setzeEinstellungen(st.einstellungen.copyWith(tor: !st.einstellungen.tor))),
           const SizedBox(height: 3),

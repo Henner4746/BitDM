@@ -2,7 +2,8 @@
 //
 // Duenne Dart-Seite zum Kanal in MainActivity.kt, windows/runner/
 // flutter_window.cpp und linux/runner/fenster.cc. Die Begruendung steht dort.
-// Unter Linux kennt der Kanal nur [Fenster.nachVorn].
+// Unter Linux und am Mac kennt der Kanal nur [Fenster.nachVorn]; auf dem iPhone
+// gibt es [Fenster.vorschauSperre] und [FremdeApp.teile].
 //
 // WARUM DAS NICHT IM KERN LIEGT: der Kern ist reines Dart und laeuft in Tests
 // ohne Flutter-Bindung. Ein Plattform-Kanal tut das nicht. Die Einstellung
@@ -37,9 +38,13 @@ class Fenster {
   }
 
   /// Ob die Uebersicht der zuletzt genutzten Apps BitDM ohne Bild zeigen soll
-  /// (Android, Fensterschutz.kt). Verbietet keine Screenshots. Wirft nie.
+  /// (Android, Fensterschutz.kt; iPhone, SceneDelegate.swift). Verbietet keine Screenshots. Wirft nie.
   static Future<bool> vorschauSperre(bool an) async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
+      return false;
+    }
     try {
       return await _kanal
               .invokeMethod<bool>('setzeVorschauSperre', {'an': an}) ??

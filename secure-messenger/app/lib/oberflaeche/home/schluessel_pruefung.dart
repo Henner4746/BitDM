@@ -79,11 +79,12 @@ extension _SchluesselPruefung on _HomeState {
           smallBtn(
               _pruefQrZeigen ? t('schluessel_pruefung.qrVerbergen') : t('schluessel_pruefung.qrZeigen'),
               () => setState(() => _pruefQrZeigen = !_pruefQrZeigen)),
-          // SCANNEN NUR AUF ANDROID — dieselbe Begruendung wie beim Scannen
+          // SCANNEN NUR AUF ANDROID UND IPHONE — dieselbe Begruendung wie beim Scannen
           // einer Adresse (kontakt_neu.dart): anderswo gibt es keine Kamera,
           // die der Leser bedienen kann. ZEIGEN geht ueberall, denn das Telefon
           // der anderen Person kann den Code am Rechner abscannen.
-          if (_nurAufAndroid) smallBtn(t('schluessel_pruefung.qrScannen'), () => _scannePruefQr(id)),
+          if (kameraFotoMoeglich(imBrowser: imBrowser))
+            smallBtn(t('schluessel_pruefung.qrScannen'), () => _scannePruefQr(id)),
         ]),
         if (_pruefQrZeigen) ...[
           const SizedBox(height: 12),

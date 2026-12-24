@@ -55,6 +55,93 @@ const AndroidOptions schluesselspeicherAndroid = AndroidOptions(
   storageCipherAlgorithm: StorageCipherAlgorithm.AES_GCM_NoPadding,
 );
 
+/// Unter diesem Namen stehen BitDMs Eintraege im Schluesselbund von Mac und
+/// iPhone. NIE AENDERN: unter einem anderen Namen faende BitDM die Identitaet
+/// nicht mehr.
+///
+/// Nicht die Vorgabe des Pakets ("flutter_secure_storage_service"): die
+/// benutzt jede Flutter-App, und am Mac liegen alle im selben Schluesselbund.
+/// Ausserdem steht der Name in der Rueckfrage, mit der macOS nach dem Passwort
+/// fragt, und dort soll jemand etwas erkennen.
+const String schluesselbundName = 'BitDM';
+
+/// Wie der Schluesselbund auf dem iPhone benutzt wird, fuer Identitaet und
+/// Wallet.
+///
+///   unlocked_this_device: lesbar nur, solange das iPhone entsperrt ist, und
+///     nie auf einem anderen Geraet. Die Vorgabe des Pakets (`unlocked`)
+///     wandert mit einer Geraetesicherung auf ein neues iPhone; der Schluessel
+///     ohne die Datenbank dazu waere dort ein halbes BitDM. Umziehen geht mit
+///     den zwoelf Woertern.
+///
+///   synchronizable: false, ausgeschrieben: nichts davon gehoert in die iCloud.
+const IOSOptions schluesselspeicherIphone = IOSOptions(
+  accountName: schluesselbundName,
+  accessibility: KeychainAccessibility.unlocked_this_device,
+  // ignore: avoid_redundant_argument_values
+  synchronizable: false,
+);
+
+/// Dasselbe am Mac: der ANMELDE-SCHLUESSELBUND, in dem auch andere Programme
+/// ihre Passwoerter haben. Er geht mit dem Anmelden auf, und macOS gibt den
+/// Eintrag nur dem Programm, das ihn angelegt hat; fragt ein anderes, fragt
+/// macOS den Menschen.
+///
+///   usesDataProtectionKeychain: false. Der neuere "Data Protection"-
+///     Schluesselbund verlangt ein Recht (`keychain-access-groups`), das nur
+///     mit einem Apple-Entwicklerkonto in die Signatur kommt. BitDM wird ohne
+///     gebaut; jeder Zugriff endete mit -34018 (errSecMissingEntitlement).
+///     NICHT UMSTELLEN, ohne die Eintraege mitzunehmen: der andere
+///     Schluesselbund ist leer, und BitDM boete den ersten Start an.
+///
+/// NACH EINER NEUEN FASSUNG FRAGT macOS EINMAL NACH: ohne Entwicklerkonto
+/// erkennt es ein Programm an seinem genauen Inhalt, und der ist dann ein
+/// anderer. "Immer erlauben" genuegt (docs/APPLE.md).
+const MacOsOptions schluesselspeicherMac = MacOsOptions(
+  accountName: schluesselbundName,
+  accessibility: KeychainAccessibility.unlocked_this_device,
+  // ignore: avoid_redundant_argument_values
+  synchronizable: false,
+  usesDataProtectionKeychain: false,
+);
+
+/// Der Schluesselspeicher mit den Angaben fuer jedes Geraet.
+const FlutterSecureStorage geraeteSchluesselspeicher = FlutterSecureStorage(
+  aOptions: schluesselspeicherAndroid,
+  iOptions: schluesselspeicherIphone,
+  mOptions: schluesselspeicherMac,
+);
+
+/// Die leere Datei, an der BitDM auf dem iPhone sieht, dass es hier schon
+/// einmal gestartet ist.
+const String _schonGestartet = 'schon-gestartet';
+
+/// NUR IPHONE: raeumt weg, was ein geloeschtes BitDM im Schluesselbund
+/// hinterlassen hat.
+///
+/// iOS loescht mit der App ihre Dateien, aber NICHT ihren Schluesselbund. Wer
+/// BitDM entfernt und spaeter neu laedt, stuende sonst ungefragt wieder mit der
+/// alten Identitaet da, ohne Chats. Unter Android nimmt das Entfernen beides
+/// mit; hier soll es dasselbe bedeuten.
+///
+/// GELOESCHT WIRD NUR IM LEEREN ORDNER: kein Merker UND keine Datenbank
+/// ([datenbank]). Der Merker entsteht beim ersten Start, also bevor es eine
+/// Identitaet geben kann. Fehlt nur er (kaputtes Dateisystem), bleibt alles
+/// stehen. Laesst sich der Schluesselbund gerade nicht oeffnen, entsteht kein
+/// Merker, und der naechste Start versucht es wieder.
+Future<void> vergissVorigeInstallation(String ordner, String datenbank,
+    {FlutterSecureStorage speicher = geraeteSchluesselspeicher}) async {
+  if (!_auf(TargetPlatform.iOS)) return;
+  final merker = File('$ordner/$_schonGestartet');
+  try {
+    if (merker.existsSync()) return;
+    if (!File(datenbank).existsSync()) await speicher.deleteAll();
+    await merker.create(recursive: true);
+  } catch (_) {
+    // Schluesselbund zu oder Platte voll: beim naechsten Start wieder.
+  }
+}
+
 bool _auf(TargetPlatform p) => !kIsWeb && defaultTargetPlatform == p;
 
 /// Die eine Datei, in der das Paket unter Windows alles ablegt.
@@ -103,8 +190,8 @@ Future<T> ohneVerlust<T>(Future<T> Function() zugriff) {
 ///
 /// Das Paket oeffnet vor jedem Loeschen den Speicher, und bei einem kaputten
 /// Schluessel scheitert schon das. Unter Android setzt `resetOnError: true`
-/// ihn zurueck, unter Windows geht die Datei weg. Unter Linux ist nur der
-/// Schluesselbund zu; dort bleibt es beim Fehler.
+/// ihn zurueck, unter Windows geht die Datei weg. Unter Linux, am Mac und auf
+/// dem iPhone ist nur der Schluesselbund zu; dort bleibt es beim Fehler.
 Future<void> loescheNotfallsAlles(FlutterSecureStorage speicher, String schluessel) async {
   Future<void> versuch([AndroidOptions? angaben]) =>
       ohneVerlust(() => speicher.delete(key: schluessel, aOptions: angaben));

@@ -290,12 +290,12 @@ extension _Identitaet on _HomeState {
   }
 
   /// "Freund einladen": das Blatt mit QR-Code, Link und Bild
-  /// (einladen_blatt.dart). Auf Android steht Mail im Teilen-Dialog, sonst
+  /// (einladen_blatt.dart). Auf Android und dem iPhone steht Mail im Teilen-Dialog, sonst
   /// bekommt das Blatt einen Knopf dafuer.
   Future<void> freundEinladen() async {
     if (st.meineAdresse.isEmpty) return;
     final eingeladen = await zeigeEinladenBlatt(context, st,
-        perMail: _nurAufAndroid ? null : freundPerMail);
+        perMail: _teilenDialogDa ? null : freundPerMail);
     // Erst wenn das Blatt zu ist: wer eingeladen hat, wartet auf eine Antwort.
     // Wer es nur angesehen hat, nicht (Nachttest r10, 22.12.2026).
     if (eingeladen && mounted) await _frageHinweise('Einladung');
@@ -1308,10 +1308,10 @@ extension _Identitaet on _HomeState {
           Expanded(child: Text(t('keyArtSelf'), style: mono(size: 11, color: p.dim, height: 1.5))),
         ]),
         const SizedBox(height: 16),
-        // TEILEN NUR AUF ANDROID: der Teilen-Dialog haengt am Kotlin-Kanal.
+        // TEILEN NUR AUF ANDROID UND IPHONE: nur dort gibt es den Dialog.
         // Am Rechner und im Browser war der Knopf da und tat nichts — die
         // Meldung ging in `lockFehler`, und den zeigt dieser Bildschirm nicht.
-        if (!_nurAufAndroid)
+        if (!_teilenDialogDa)
           outlineBtn(copied ? t('copied') : t('copy'), copyId, padding: const EdgeInsets.all(11))
         else
           _knopfPaar(
