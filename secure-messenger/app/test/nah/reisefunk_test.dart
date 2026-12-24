@@ -1,0 +1,297 @@
+// reisefunk_test.dart — das Weiterreichen am Nahbereich.
+//
+// Hier sitzt an jedem Ende ein ECHTER Nahbereich mit echtem Kern; gespielt ist
+// nur die Luft (support/funk_netz.dart). Geprueft wird, was erst zu mehreren
+// auffaellt: wer ruft wen an, wer ist derselbe wie eben, und was passiert, wenn
+// es mittendrin abreisst.
+
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:bitdm/core/nah/leuchtfeuer.dart';
+import 'package:bitdm/core/nah/nahbereich.dart';
+import 'package:bitdm/core/nah/reisefunk.dart';
+import 'package:bitdm/core/nah/rucksack.dart';
+import 'package:bitdm/core/nah/weiterreichen.dart';
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/funk_netz.dart';
+import '../support/handyfeld.dart' show SpeicherAblage, umschlag;
+
+const _ms = Duration(milliseconds: 1);
+
+/// Alles, was im Betrieb Sekunden dauert, dauert hier Millisekunden.
+const _takt = Reisetakt(
+    ruhe: Duration(milliseconds: 25),
+    pause: Duration(milliseconds: 40),
+    hoechstens: Duration(seconds: 2));
+const _grenzen = Reisegrenzen(
+    angebotAbstand: Duration.zero,
+    quittungFruehestens: Duration(milliseconds: 60),
+    quittungSpaetestens: Duration(milliseconds: 80));
+
+class Handy {
+  Handy(this.name, this.paar, this.oeffentlich, this.funk);
+  final String name;
+  final SimpleKeyPair paar;
+  final Uint8List oeffentlich;
+  final NetzFunk funk;
+  final kontakte = <NahKontakt>[];
+  late final nah = Nahbereich(funk: funk, reisetakt: _takt);
+  Weiterreichen? w;
+  final angekommen = <Reisepost>[];
+  final zugestellt = <String>[];
+  final direkt = <NahUmschlag>[];
+
+  int get traegt => w!.rucksack.pakete.length;
+}
+
+void main() {
+  final r = Random(21);
+  late FunkNetz netz;
+  final alle = <Handy>[];
+
+  Future<Handy> handy(String name) async {
+    final paar = await X25519().newKeyPair();
+    final pub = await paar.extractPublicKey();
+    final h = Handy(
+        name, paar, Uint8List.fromList(pub.bytes), netz.handy(name));
+    h.nah.eingang.listen(h.direkt.add);
+    alle.add(h);
+    return h;
+  }
+
+  Future<void> freunde(Handy a, Handy b) async {
+    for (final (x, y) in [(a, b), (b, a)]) {
+      x.kontakte.add(NahKontakt(
+          adresse: y.name,
+          identitaet: y.oeffentlich,
+          geheimnis: await Leuchtfeuer.gemeinsamesGeheimnis(
+              eigenerSchluessel: x.paar, fremderOeffentlicher: y.oeffentlich)));
+    }
+  }
+
+  Future<void> an(Handy h, {bool weiter = true}) async {
+    if (weiter) {
+      final w = h.w =
+          Weiterreichen(ablage: SpeicherAblage(), grenzen: _grenzen, fuerAndere: true);
+      w.eingang.listen((p) {
+        h.angekommen.add(p);
+        w.verarbeitet(p);
+      });
+      w.zugestellt.listen(h.zugestellt.add);
+      await w.starte(
+          kontakte: h.kontakte, eigenerOeffentlicher: h.oeffentlich);
+    }
+    await h.nah.starte(
+        kontakte: h.kontakte, eigenerOeffentlicher: h.oeffentlich, weiter: h.w);
+  }
+
+  setUp(() => netz = FunkNetz());
+  tearDown(() async {
+    for (final h in alle) {
+      await h.nah.dispose();
+    }
+    alle.clear();
+  });
+
+  late Handy du, fremder, freund;
+
+  /// Du und Freund kennen sich und hoeren sich nicht. Der Fremde kennt niemanden.
+  Future<void> dreier() async {
+    du = await handy('du');
+    fremder = await handy('fremder');
+    freund = await handy('freund');
+    await freunde(du, freund);
+    netz.trenne(du.funk, freund.funk);
+    for (final h in [du, fremder, freund]) {
+      await an(h);
+    }
+  }
+
+  test('DU, FREMDER, FREUND: es kommt an, und die Bestaetigung kommt zurueck',
+      () async {
+    await dreier();
+    final post = umschlag(r);
+    await du.w!.sende('freund', post, 'n1');
+    await netz.laufe(_ms * 3000, bis: () => du.zugestellt.isNotEmpty);
+    expect(freund.angekommen.single.umschlag, post);
+    expect(freund.angekommen.single.von, 'du');
+    expect(du.zugestellt, ['n1']);
+    await netz.laufe(_ms * 200);
+    expect([du.traegt, fremder.traegt, freund.traegt], [0, 0, 0]);
+    expect(freund.angekommen, hasLength(1));
+  });
+
+  test('DANACH IST RUHE: niemand ruft an, wenn es nichts zu sagen gibt',
+      () async {
+    await dreier();
+    await netz.laufe(_ms * 200);
+    expect([for (final h in alle) h.funk.anrufe], [0, 0, 0]);
+    await du.w!.sende('freund', umschlag(r), 'n1');
+    await netz.laufe(_ms * 3000, bis: () => du.zugestellt.isNotEmpty);
+    await netz.laufe(_ms * 200);
+    final bisher = [for (final h in alle) h.funk.anrufe];
+    await netz.laufe(_ms * 400);
+    expect([for (final h in alle) h.funk.anrufe], bisher);
+  });
+
+  test('DER GRUSS: der Angerufene weiss, wer das ist, und bietet ihm sein '
+      'eigenes Paket nicht wieder an', () async {
+    await dreier();
+    netz.trenne(fremder.funk, freund.funk);
+    await du.w!.sende('freund', umschlag(r), 'n1');
+    await netz.laufe(_ms * 400);
+    expect(fremder.traegt, 1);
+    expect(fremder.funk.anrufe, 0,
+        reason: 'er kennt Du nur als Anrufer; ohne Gruss riefe er dessen '
+            'Werbung an, als waere es jemand Neues');
+  });
+
+  test('BEIDE RUFEN SICH ZUGLEICH AN: jeder bietet einmal, beide bekommen alles',
+      () async {
+    await dreier();
+    final d = await handy('d');
+    await freunde(fremder, d);
+    netz
+      ..trenne(d.funk, du.funk)
+      ..trenne(d.funk, fremder.funk)
+      ..trenne(d.funk, freund.funk);
+    await an(d);
+    await fremder.nah.halt();
+    await an(fremder);
+    netz.trenne(fremder.funk, freund.funk);
+    await du.w!.sende('freund', umschlag(r), 'a');
+    await fremder.w!.sende('d', umschlag(r), 'b');
+    await netz.laufe(_ms * 1500,
+        bis: () => du.traegt == 2 && fremder.traegt == 2);
+    expect([du.traegt, fremder.traegt], [2, 2]);
+    // Beide sehen sich im selben Augenblick und rufen beide an. Trotzdem macht
+    // jeder nur EIN Angebot: ein zweites machte das erste ungueltig.
+    expect([du.funk.anrufe, fremder.funk.anrufe], [1, 1]);
+    for (final h in [du, fremder]) {
+      expect(
+          netz.luft.where((l) =>
+              identical(l.von, h.funk) &&
+              l.roh[0] == Weiterreichen.kennung &&
+              l.roh[1] == Weiterreichen.artAngebot),
+          hasLength(1),
+          reason: h.name);
+    }
+  });
+
+  test('HOECHSTENS EINE VERBINDUNG JE SEITE ZUM SELBEN HANDY', () async {
+    await dreier();
+    for (var i = 0; i < 20; i++) {
+      await du.w!.sende('freund', umschlag(r, 40), 'hin$i');
+      await freund.w!.sende('du', umschlag(r, 40), 'her$i');
+    }
+    await netz.laufe(_ms * 6000,
+        bis: () => du.zugestellt.length + freund.zugestellt.length == 40);
+    expect(du.angekommen, hasLength(20));
+    expect(freund.angekommen, hasLength(20));
+    for (final h in alle) {
+      expect(h.funk.hoechstensZugleich, lessThanOrEqualTo(1), reason: h.name);
+    }
+  });
+
+  test('REISST ES MITTEN IM PAKET AB, kommt es beim naechsten Mal', () async {
+    await dreier();
+    var risse = 0;
+    netz.reisstAb = (von, an, roh) =>
+        roh.length > 2 &&
+        roh[0] == Weiterreichen.kennung &&
+        roh[1] == Weiterreichen.artPaket &&
+        risse++ < 3;
+    await du.w!.sende('freund', umschlag(r), 'n1');
+    await netz.laufe(_ms * 6000, bis: () => du.zugestellt.isNotEmpty);
+    expect(risse, greaterThanOrEqualTo(3));
+    expect(freund.angekommen, hasLength(1));
+    expect(du.zugestellt, ['n1']);
+  });
+
+  test('SCHWACHER EMPFANG: niemand ruft an', () async {
+    await dreier();
+    netz.rssi = -95;
+    await du.w!.sende('freund', umschlag(r), 'n1');
+    await netz.laufe(_ms * 300);
+    expect(du.funk.anrufe, 0);
+    netz.rssi = -70;
+    await netz.laufe(_ms * 3000, bis: () => du.zugestellt.isNotEmpty);
+    expect(du.zugestellt, ['n1']);
+  });
+
+  test('WER DEN SCHALTER AUS HAT, bekommt nichts davon mit', () async {
+    du = await handy('du');
+    fremder = await handy('fremder');
+    freund = await handy('freund');
+    await freunde(du, freund);
+    // Der Fremde hat selbst einen Kontakt, sonst wirbt er gar nicht.
+    final x = await handy('x');
+    await freunde(fremder, x);
+    netz.trenne(du.funk, freund.funk);
+    await an(du);
+    await an(freund);
+    await an(fremder, weiter: false);
+    await du.w!.sende('freund', umschlag(r), 'n1');
+    await netz.laufe(_ms * 400);
+    expect(freund.angekommen, isEmpty);
+    // Du ruft an, weil es ihm nicht anzusehen ist; eine Antwort kommt nicht.
+    expect(netz.luft.where((l) => identical(l.von, fremder.funk)), isEmpty);
+  });
+
+  test('KONTAKTE UND FREMDE ZUGLEICH: die direkte Nachricht geht nicht unter',
+      () async {
+    await dreier();
+    // Der Fremde ist diesmal auch ein Kontakt von Du.
+    await freunde(du, fremder);
+    for (final h in [du, fremder]) {
+      await h.nah.halt();
+      await an(h);
+    }
+    await du.w!.sende('freund', umschlag(r), 'n1');
+    await netz.laufe(_ms * 2000, bis: () => du.nah.bereitFuer('fremder'));
+    final direkt = <Uint8List>[];
+    for (var i = 0; i < 10; i++) {
+      final u = umschlag(r);
+      direkt.add(u);
+      await du.nah.schicke('fremder', u);
+      await netz.laufe(_ms * 15);
+    }
+    await netz.laufe(_ms * 3000, bis: () => du.zugestellt.isNotEmpty);
+    expect([for (final d in fremder.direkt) d.umschlag], direkt);
+    expect(freund.angekommen, hasLength(1));
+  });
+
+  test('OHNE KONTAKTE traegt man trotzdem fuer andere', () async {
+    await dreier();
+    expect(fremder.kontakte, isEmpty);
+    expect(fremder.funk.werbung, hasLength(1));
+    expect(fremder.funk.werbung!.single, hasLength(leuchtfeuerLaenge));
+  });
+
+  test('ANGEHALTEN heisst still', () async {
+    await dreier();
+    await du.w!.sende('freund', umschlag(r), 'n1');
+    await fremder.nah.halt();
+    await netz.laufe(_ms * 300);
+    expect(fremder.traegt, 0);
+    expect(freund.angekommen, isEmpty);
+  });
+
+  test('UNSINN VON FREMDEN stoert die Kontakte nicht', () async {
+    await dreier();
+    final boese = netz.handy('boese');
+    await boese.begegne(fremder.funk.wirbtAls);
+    for (var i = 0; i < 300; i++) {
+      final roh = umschlag(r, 1 + r.nextInt(60));
+      if (i.isEven) roh[0] = Weiterreichen.kennung;
+      if (i.isEven && roh.length > 1) roh[1] = r.nextInt(8);
+      await boese.sageAuf(fremder.funk.wirbtAls, roh);
+    }
+    await du.w!.sende('freund', umschlag(r), 'n1');
+    await netz.laufe(_ms * 3000, bis: () => du.zugestellt.isNotEmpty);
+    expect(du.zugestellt, ['n1']);
+  });
+}

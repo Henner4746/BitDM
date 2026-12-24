@@ -26,6 +26,7 @@ import 'package:bitdm/core/crypto/key_derivation.dart';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/nah/leuchtfeuer.dart';
 import 'package:bitdm/core/nah/nahbereich.dart';
+import 'package:bitdm/core/nah/weiterreichen.dart';
 import 'package:bitdm/core/net/prekey_bundle_bridge.dart';
 import 'package:bitdm/core/net/relay_client.dart';
 import 'package:bitdm/core/net/relay_protocol.dart';
@@ -93,6 +94,7 @@ class NahAttrappe implements Nahbereich {
   Future<void> starte({
     required List<NahKontakt> kontakte,
     required Uint8List eigenerOeffentlicher,
+    Weiterreichen? weiter,
   }) async {
     starteRufe++;
     _laeuft = true;

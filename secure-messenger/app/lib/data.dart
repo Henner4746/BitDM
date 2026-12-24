@@ -547,6 +547,18 @@ const Map<String, Map<String, String>> strings = {
     'nearbyCost': 'Costs battery. Anyone in range can tell that some device is '
         'broadcasting, but only people you have as contacts can tell it is you.',
     'nearbyNeedsBoth': 'Also switch on “Use Bluetooth” above, or messages just wait.',
+    // ---- Fuer andere weiterreichen ----
+    // KEINE REICHWEITE UND KEINE ZUSAGE, dass etwas ankommt: ob ein passendes
+    // Handy vorbeikommt, weiss niemand.
+    'relayOthers': 'Pass on for others',
+    'relayOthersSub': 'Your phone carries sealed messages for other BitDM users '
+        'and hands them on over Bluetooth. In return, others carry yours when '
+        'there is no connection.',
+    'relayOthersCost': 'Costs battery and up to 5 MB. You cannot see what you '
+        'carry, from whom or for whom, and neither can whoever carries yours. '
+        'Whether a message gets there depends on who happens to come by; it still goes '
+        'out the normal way once there is a connection. The person you write to '
+        'needs this switch on as well.',
 
     // ---- Das Zeichen an einer Nachricht ----
     // Die EINZIGE Stelle, an der die Naehe sichtbar wird. Es gibt bewusst
@@ -1101,6 +1113,15 @@ const Map<String, Map<String, String>> strings = {
     'nearbyCost': 'Kostet Akku. Wer in Reichweite ist, sieht, dass da ein Gerät '
         'funkt, aber nur wer dich als Kontakt hat, erkennt, dass du es bist.',
     'nearbyNeedsBoth': 'Schalte darüber auch „Bluetooth benutzen“ ein, sonst warten Nachrichten nur.',
+    'relayOthers': 'Für andere weiterreichen',
+    'relayOthersSub': 'Dein Handy trägt versiegelte Nachrichten für andere '
+        'BitDM-Nutzer mit und gibt sie über Bluetooth weiter. Dafür tragen '
+        'andere deine, wenn es keine Verbindung gibt.',
+    'relayOthersCost': 'Kostet Akku und bis zu 5 MB. Was du trägst, von wem und '
+        'für wen, kannst du nicht sehen, und wer deine trägt, sieht es auch '
+        'nicht. Ob eine ankommt, hängt davon ab, wer gerade '
+        'vorbeikommt; mit Verbindung geht sie trotzdem ganz normal hinaus. Wem '
+        'du schreibst, der braucht diesen Schalter auch.',
 
     // ---- Das Zeichen an einer Nachricht ----
     'viaNearby': 'Direkt',

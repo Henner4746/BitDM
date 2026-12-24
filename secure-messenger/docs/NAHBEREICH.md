@@ -450,3 +450,18 @@ Das Leuchtfeuer selbst ist unverändert. Die PC-Brücke
   auf beiden Seiten und schützte nur die Strecke, nicht den Absender.
 - **Mit zwei echten Handys nicht gemessen.** Offen ist, wie lange es mit der
   Gegenprobe bis zur ersten Nachricht dauert und ob die 8 s reichen.
+
+---
+
+# Weiterreichen
+
+Seit dem 25.12.2026 kann ein Handy auch für andere tragen (Schalter „Für andere
+weiterreichen“, ab Werk aus). Beschrieben ist es in `WEITERREICHEN.md`. Für den
+Nahbereich ändert sich damit dreierlei, und nur bei eingeschaltetem Schalter:
+
+- Er funkt auch ohne Kontakte in der Nähe-Liste. Die Werbung sieht aus wie immer.
+- Er ruft auch Unbekannte an und lässt sich von ihnen anrufen. Deren Nachrichten
+  werden erst angesehen, wenn die Marke zu keinem Kontakt gehört, und bekommen nie
+  einen Haken als „In der Nähe“.
+- Eine Nachricht an einen Kontakt, mit dem gerade eine solche Verbindung steht, geht
+  über diese Verbindung.

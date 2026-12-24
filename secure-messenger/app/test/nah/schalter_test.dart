@@ -31,6 +31,7 @@ import 'dart:typed_data';
 import 'package:bitdm/core/models.dart';
 import 'package:bitdm/core/nah/leuchtfeuer.dart';
 import 'package:bitdm/core/nah/nahbereich.dart';
+import 'package:bitdm/core/nah/weiterreichen.dart';
 import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:bitdm/core/secret_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,11 +60,12 @@ class BockigerNahbereich extends Nahbereich {
   Future<void> starte({
     required List<NahKontakt> kontakte,
     required Uint8List eigenerOeffentlicher,
+    Weiterreichen? weiter,
   }) async {
     versuche++;
     if (bockt) throw StateError('Bluetooth mag heute nicht');
     return super.starte(
-        kontakte: kontakte, eigenerOeffentlicher: eigenerOeffentlicher);
+        kontakte: kontakte, eigenerOeffentlicher: eigenerOeffentlicher, weiter: weiter);
   }
 }
 

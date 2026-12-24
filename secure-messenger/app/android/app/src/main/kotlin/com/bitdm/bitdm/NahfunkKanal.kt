@@ -247,6 +247,12 @@ class NahfunkKanal(private val context: Context) :
          *  null, und das Vollschreiben ging von vorn los. */
         const val SPERRE_MS = 10 * 60_000L
 
+        /** So lange darf eine Begegnung zum Zustandekommen brauchen. */
+        const val AUFBAU_MS = 12_000L
+
+        /** Laenger ist kein ATT-Wert. */
+        const val WERT_MAX = 512
+
         /** Obergrenze je Adresse und Minute, ueber Verbindungen hinweg. */
         const val JE_MINUTE_MAX = 600 * 1024
     }
@@ -726,6 +732,8 @@ class NahfunkKanal(private val context: Context) :
                     raeumeKontenAuf()
                 } else {
                     angekommen.remove(adr)
+                    zentralen.remove(adr)
+                    antwortFertig(adr, false, "Verbindung zu ($status)")
                 }
                 protokolliere { "postfach: Gegenstelle $adr neu=$neu status=$status" }
                 melde("gegenstelle", mapOf("geraet" to adr,
@@ -786,6 +794,27 @@ class NahfunkKanal(private val context: Context) :
                         server?.sendResponse(g, id, BluetoothGatt.GATT_SUCCESS, versatz, null)
                     } catch (_: SecurityException) {}
                 }
+                // Wer Antworten abonniert, beginnt eine Begegnung. Kontakte tun
+                // das nicht; fuer sie bleibt alles, wie es war.
+                val adr = g?.address ?: return
+                if (besch?.uuid != CCCD || istGesperrt(adr)) return
+                if (wert != null &&
+                    wert.contentEquals(BluetoothGattDescriptor.ENABLE_INDICATION_VALUE)) {
+                    val z = zentralen.getOrPut(adr) { Zentrale(g) }
+                    protokolliere { "postfach: $adr hoert auf Antworten" }
+                    melde("abonniert", mapOf("geraet" to adr, "nutzbar" to z.nutzbar))
+                }
+            }
+
+            override fun onMtuChanged(g: BluetoothDevice?, mtu: Int) {
+                val adr = g?.address ?: return
+                zentralen.getOrPut(adr) { Zentrale(g) }.nutzbar =
+                    (mtu - 3).coerceIn(20, WERT_MAX)
+            }
+
+            override fun onNotificationSent(g: BluetoothDevice?, status: Int) {
+                val adr = g?.address ?: return
+                antwortGing(adr, status)
             }
         }
 
@@ -796,7 +825,9 @@ class NahfunkKanal(private val context: Context) :
             val c = BluetoothGattCharacteristic(
                 POSTFACH,
                 BluetoothGattCharacteristic.PROPERTY_WRITE or
-                    BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE,
+                    BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE or
+                    // Fuer Begegnungen: Antworten ueber dieselbe Verbindung.
+                    BluetoothGattCharacteristic.PROPERTY_INDICATE,
                 BluetoothGattCharacteristic.PERMISSION_WRITE,
             )
             c.addDescriptor(BluetoothGattDescriptor(CCCD,
@@ -817,6 +848,8 @@ class NahfunkKanal(private val context: Context) :
         server = null
         postfach = null
         angekommen.clear()
+        for (adr in zentralen.keys.toList()) antwortFertig(adr, false, "Postfach zu")
+        zentralen.clear()
     }
 
     // ══════════════════════════════════════════════════════════════ Senden
@@ -854,7 +887,8 @@ class NahfunkKanal(private val context: Context) :
         if (stuecke.isEmpty()) {
             ergebnis.error("FORM", "nichts zu senden", null); return
         }
-        if (laufend.containsKey(geraetAdresse)) {
+        if (laufend.containsKey(geraetAdresse) ||
+            begegnungen.containsKey(geraetAdresse)) {
             ergebnis.error("BESETZT", "an $geraetAdresse laeuft schon etwas", null); return
         }
         val geraet = try {
@@ -988,6 +1022,280 @@ class NahfunkKanal(private val context: Context) :
         }
     }
 
+    // ══════════════════════════════════════════════════════════ Begegnungen
+    //
+    // EINE VERBINDUNG, BEIDE RICHTUNGEN, UND SIE BLEIBT OFFEN.
+    //
+    // `sende` oben baut fuer jede Sendung eine Verbindung auf und legt danach
+    // auf. Fuer Kontakte genuegt das: jeder findet den anderen an seinem
+    // Leuchtfeuer und ruft ihn selbst an. Beim Weiterreichen
+    // (docs/WEITERREICHEN.md) stehen sich Fremde gegenueber. Der Angerufene
+    // kennt nur die Adresse, von der er angerufen wird, und die ist bei Android
+    // eine andere als die, unter der der Anrufer wirbt — zurueckrufen kann er
+    // nicht. Also antwortet er ueber die Verbindung, die schon steht: der
+    // Anrufer abonniert das Postfach, der Angerufene schickt Indications.
+    //
+    // JEDE SEITE BAUT HOECHSTENS EINE VERBINDUNG ZUM SELBEN HANDY. Zwischen
+    // zwei Emulatoren mit Android 16 verstummte sonst die zweite, sobald die
+    // erste endete (24.12.2026). `sende` weist deshalb ab, solange eine
+    // Begegnung mit demselben Geraet laeuft; funk.dart schickt solche Rahmen
+    // stattdessen ueber die Begegnung.
+    //
+    // INDICATIONS UND NICHT NOTIFICATIONS: jede wird bestaetigt. Der Absender
+    // soll wissen, ob ein Paket drueben ist, sonst boete er es nie wieder an.
+
+    /** Eine Verbindung, die WIR aufgebaut haben. */
+    private class Begegnung(val geraet: String) {
+        var gatt: BluetoothGatt? = null
+        var merkmal: BluetoothGattCharacteristic? = null
+        var nutzbar = 20
+        var empfangen = 0
+        @Volatile var zu = false
+        /** Wartet auf das Zustandekommen, danach null. */
+        var aufbau: MethodChannel.Result? = null
+        var schreibt: MethodChannel.Result? = null
+        var stuecke: List<ByteArray> = emptyList()
+        var an = 0
+    }
+
+    /** Eine Verbindung, die der ANDERE aufgebaut hat und auf der er zuhoert. */
+    private class Zentrale(val geraet: BluetoothDevice) {
+        @Volatile var nutzbar = 20
+        var schreibt: MethodChannel.Result? = null
+        var stuecke: List<ByteArray> = emptyList()
+        var an = 0
+    }
+
+    private val begegnungen = ConcurrentHashMap<String, Begegnung>()
+    private val zentralen = ConcurrentHashMap<String, Zentrale>()
+
+    /** Antwortet auf dem Haupt-Thread, wie [fertig]. */
+    private fun antworteDart(e: MethodChannel.Result?, wert: Any?, grund: String?) {
+        if (e == null) return
+        hauptfaden.post {
+            if (grund == null) e.success(wert) else e.error("FUNK", grund, null)
+        }
+    }
+
+    /** Baut eine Begegnung auf. Gelingt sie, kommt die nutzbare Groesse zurueck. */
+    private fun begegne(adr: String, ergebnis: MethodChannel.Result) {
+        if (!darf(Manifest.permission.BLUETOOTH_CONNECT)) {
+            ergebnis.error("RECHT", "BLUETOOTH_CONNECT fehlt", null); return
+        }
+        if (laufend.containsKey(adr) || begegnungen.containsKey(adr)) {
+            ergebnis.error("BESETZT", "mit $adr laeuft schon etwas", null); return
+        }
+        val geraet = try {
+            adapter?.getRemoteDevice(adr)
+        } catch (e: IllegalArgumentException) {
+            null
+        } ?: run { ergebnis.error("FORM", "unbekannte Geraeteadresse", null); return }
+
+        val b = Begegnung(adr)
+        b.aufbau = ergebnis
+        begegnungen[adr] = b
+        val rueckruf = object : BluetoothGattCallback() {
+            override fun onConnectionStateChange(g: BluetoothGatt, status: Int, neu: Int) {
+                protokolliere { "Begegnung $adr: status=$status neu=$neu" }
+                if (neu == BluetoothProfile.STATE_CONNECTED) {
+                    try { g.requestMtu(517) } catch (_: SecurityException) { beende(b, "Recht") }
+                } else {
+                    beende(b, "Verbindung zu ($status)")
+                }
+            }
+
+            override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+                b.nutzbar = (mtu - 3).coerceIn(20, WERT_MAX)
+                try { g.discoverServices() } catch (_: SecurityException) { beende(b, "Recht") }
+            }
+
+            override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+                val c = g.getService(POST)?.getCharacteristic(POSTFACH)
+                val d = c?.getDescriptor(CCCD)
+                // EINE FASSUNG OHNE BEGEGNUNGEN hat das Postfach, aber keine
+                // Indications. Mit ihr gibt es nichts zu besprechen.
+                if (c == null || d == null ||
+                    c.properties and BluetoothGattCharacteristic.PROPERTY_INDICATE == 0) {
+                    beende(b, "kein Weiterreichen auf der Gegenseite"); return
+                }
+                b.merkmal = c
+                try {
+                    g.setCharacteristicNotification(c, true)
+                    val an = BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
+                    val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        g.writeDescriptor(d, an) == BluetoothStatusCodes.SUCCESS
+                    } else {
+                        @Suppress("DEPRECATION")
+                        run { d.value = an; g.writeDescriptor(d) }
+                    }
+                    if (!ok) beende(b, "Abonnieren nicht angenommen")
+                } catch (e: SecurityException) {
+                    beende(b, "Recht")
+                }
+            }
+
+            override fun onDescriptorWrite(
+                g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int
+            ) {
+                if (status != BluetoothGatt.GATT_SUCCESS) {
+                    beende(b, "Abonnieren abgelehnt ($status)"); return
+                }
+                val e = synchronized(b) { b.aufbau.also { b.aufbau = null } }
+                antworteDart(e, b.nutzbar, null)
+            }
+
+            override fun onCharacteristicWrite(
+                g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int
+            ) {
+                if (status != BluetoothGatt.GATT_SUCCESS) {
+                    beende(b, "Haeppchen ${b.an} abgelehnt ($status)"); return
+                }
+                b.an++
+                begegnungSchreibt(b)
+            }
+
+            // AB ANDROID 13 KOMMT NUR DIESE, davor nur die darunter.
+            override fun onCharacteristicChanged(
+                g: BluetoothGatt, c: BluetoothGattCharacteristic, wert: ByteArray
+            ) = nimm(wert)
+
+            @Deprecated("bis Android 12")
+            override fun onCharacteristicChanged(
+                g: BluetoothGatt, c: BluetoothGattCharacteristic
+            ) {
+                @Suppress("DEPRECATION")
+                c.value?.let { nimm(it) }
+            }
+
+            private fun nimm(wert: ByteArray) {
+                // Dieselbe Obergrenze wie im Postfach: auch wer angerufen
+                // wurde, schreibt uns nicht den Speicher voll.
+                b.empfangen += wert.size
+                if (b.empfangen > JE_GEGENSTELLE_MAX) {
+                    beende(b, "zu viel geschickt"); return
+                }
+                melde("stueck", mapOf("geraet" to adr, "daten" to wert))
+            }
+        }
+        try {
+            b.gatt = geraet.connectGatt(context, false, rueckruf, BluetoothDevice.TRANSPORT_LE)
+        } catch (e: SecurityException) {
+            beende(b, "connectGatt verweigert"); return
+        }
+        hauptfaden.postDelayed({
+            if (synchronized(b) { b.aufbau != null }) beende(b, "kam nicht zustande")
+        }, AUFBAU_MS)
+    }
+
+    /** Schreibt das naechste Haeppchen oder meldet, dass alles drueben ist. */
+    private fun begegnungSchreibt(b: Begegnung) {
+        val g = b.gatt; val c = b.merkmal
+        if (g == null || c == null || b.zu) return
+        if (b.an >= b.stuecke.size) {
+            val e = synchronized(b) { b.schreibt.also { b.schreibt = null } }
+            antworteDart(e, true, null)
+            return
+        }
+        val teil = b.stuecke[b.an]
+        try {
+            val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                g.writeCharacteristic(c, teil,
+                    BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) ==
+                    BluetoothStatusCodes.SUCCESS
+            } else {
+                @Suppress("DEPRECATION")
+                run {
+                    c.value = teil
+                    c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                    g.writeCharacteristic(c)
+                }
+            }
+            if (!ok) beende(b, "Haeppchen ${b.an} wurde nicht angenommen")
+        } catch (e: SecurityException) {
+            beende(b, "Schreiben verweigert")
+        }
+    }
+
+    /**
+     * Schickt ueber eine bestehende Verbindung, egal wer sie aufgebaut hat.
+     *
+     * EINE SENDUNG NACH DER ANDEREN je Verbindung; darauf achtet Dart, und wer
+     * es nicht tut, bekommt BESETZT.
+     */
+    private fun sageAuf(adr: String, stuecke: List<ByteArray>, ergebnis: MethodChannel.Result) {
+        if (stuecke.isEmpty()) { ergebnis.error("FORM", "nichts zu senden", null); return }
+        val b = begegnungen[adr]
+        if (b != null) {
+            val frei = synchronized(b) {
+                if (b.zu || b.aufbau != null || b.schreibt != null) false else {
+                    b.schreibt = ergebnis; b.stuecke = stuecke; b.an = 0; true
+                }
+            }
+            if (frei) begegnungSchreibt(b)
+            else ergebnis.error("BESETZT", "die Begegnung ist nicht bereit", null)
+            return
+        }
+        val z = zentralen[adr]
+            ?: run { ergebnis.error("NICHT_DA", "keine Verbindung mit $adr", null); return }
+        val frei = synchronized(z) {
+            if (z.schreibt != null) false else {
+                z.schreibt = ergebnis; z.stuecke = stuecke; z.an = 0; true
+            }
+        }
+        if (frei) antwortSchreibt(adr, z)
+        else ergebnis.error("BESETZT", "an $adr laeuft schon etwas", null)
+    }
+
+    private fun antwortSchreibt(adr: String, z: Zentrale) {
+        val s = server; val c = postfach
+        if (s == null || c == null) { antwortFertig(adr, false, "Postfach zu"); return }
+        if (z.an >= z.stuecke.size) { antwortFertig(adr, true, ""); return }
+        val teil = z.stuecke[z.an]
+        try {
+            val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                s.notifyCharacteristicChanged(z.geraet, c, true, teil) ==
+                    BluetoothStatusCodes.SUCCESS
+            } else {
+                @Suppress("DEPRECATION")
+                run { c.value = teil; s.notifyCharacteristicChanged(z.geraet, c, true) }
+            }
+            if (!ok) antwortFertig(adr, false, "Haeppchen ${z.an} wurde nicht angenommen")
+        } catch (e: SecurityException) {
+            antwortFertig(adr, false, "Schreiben verweigert")
+        }
+    }
+
+    private fun antwortGing(adr: String, status: Int) {
+        val z = zentralen[adr] ?: return
+        if (status != BluetoothGatt.GATT_SUCCESS) {
+            antwortFertig(adr, false, "Haeppchen ${z.an} abgelehnt ($status)"); return
+        }
+        z.an++
+        antwortSchreibt(adr, z)
+    }
+
+    private fun antwortFertig(adr: String, gelungen: Boolean, grund: String) {
+        val z = zentralen[adr] ?: return
+        val e = synchronized(z) { z.schreibt.also { z.schreibt = null } }
+        antworteDart(e, true, if (gelungen) null else grund)
+    }
+
+    /** Beendet eine Begegnung, die WIR aufgebaut haben. Genau einmal. */
+    private fun beende(b: Begegnung, grund: String) {
+        val offen = synchronized(b) {
+            if (b.zu) return
+            b.zu = true
+            listOfNotNull(b.aufbau, b.schreibt).also { b.aufbau = null; b.schreibt = null }
+        }
+        begegnungen.remove(b.geraet, b)
+        try { b.gatt?.disconnect() } catch (_: SecurityException) {}
+        try { b.gatt?.close() } catch (_: SecurityException) {}
+        b.gatt = null
+        protokolliere { "Begegnung ${b.geraet} zu Ende: $grund" }
+        offen.forEach { antworteDart(it, null, grund) }
+        melde("begegnungZu", mapOf("geraet" to b.geraet, "grund" to grund))
+    }
+
     // ═══════════════════════════════════════════════════════════════ Kanal
 
     /**
@@ -1009,6 +1317,7 @@ class NahfunkKanal(private val context: Context) :
         postfachZu()
         for (z in laufend.values.toList()) fertig(z, false, "Funk angehalten")
         laufend.clear()
+        for (b in begegnungen.values.toList()) beende(b, "Funk angehalten")
     }
 
     /** Beim Beenden der Activity: alles aus UND den Kanal loslassen. */
@@ -1056,6 +1365,30 @@ class NahfunkKanal(private val context: Context) :
                 } else {
                     sende(g, st, ergebnis)
                 }
+            }
+
+            "begegne" -> {
+                val g = aufruf.argument<String>("geraet")
+                if (g == null) ergebnis.error("FORM", "geraet ist Pflicht", null)
+                else begegne(g, ergebnis)
+            }
+
+            "sageAuf" -> {
+                val g = aufruf.argument<String>("geraet")
+                @Suppress("UNCHECKED_CAST")
+                val st = aufruf.argument<List<ByteArray>>("stuecke")
+                if (g == null || st == null) {
+                    ergebnis.error("FORM", "geraet und stuecke sind Pflicht", null)
+                } else {
+                    sageAuf(g, st, ergebnis)
+                }
+            }
+
+            "begegnungEnde" -> {
+                aufruf.argument<String>("geraet")?.let { g ->
+                    begegnungen[g]?.let { beende(it, "zu Ende") }
+                }
+                ergebnis.success(true)
             }
 
             "allesAus" -> { allesAus(); ergebnis.success(true) }

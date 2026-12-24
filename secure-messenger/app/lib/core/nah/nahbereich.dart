@@ -60,7 +60,9 @@ import 'package:cryptography/cryptography.dart' show SecretKey;
 import 'funk.dart';
 import 'leuchtfeuer.dart';
 import 'rahmen.dart';
+import 'reisefunk.dart';
 import 'wegwahl.dart';
+import 'weiterreichen.dart';
 
 /// Ein Umschlag, der ueber die Naehe hereinkam, MIT Absender.
 ///
@@ -168,6 +170,7 @@ class Nahbereich implements Ausgang {
     this.probeFrist = const Duration(seconds: 20),
     this.probeAbstand = const Duration(seconds: 5),
     this.warteFrist = const Duration(seconds: 8),
+    this.reisetakt = const Reisetakt(),
   })  // Der Hinweis prefer_initializing_formals laesst sich hier nicht
       // befolgen: er wollte `this._funk`, und Dart erlaubt keine benannten
       // Parameter mit Unterstrich. Das Feld privat zu lassen ist richtiger,
@@ -179,6 +182,16 @@ class Nahbereich implements Ausgang {
   final Nahfunk _funk;
   final DateTime Function() _jetzt;
   final _zufall = Random.secure();
+
+  /// Zeiten fuer das Weiterreichen (reisefunk.dart).
+  final Reisetakt reisetakt;
+
+  /// Laeuft nur, wenn "Fuer andere weiterreichen" an ist.
+  Reisefunk? _reise;
+
+  /// Der Satz, der gerade in der Werbung steht. Der erste daraus ist der Gruss
+  /// an Fremde (reisefunk.dart).
+  List<Uint8List> _aufSendung = const [];
 
   /// Wie viele Leuchtfeuer in EINE Werbung gehen.
   ///
@@ -452,17 +465,31 @@ class Nahbereich implements Ausgang {
   /// [eigenerOeffentlicher] ist der eigene Identitaetsschluessel, 32 Byte ohne
   /// Typbyte — er geht in jedes ausgesendete Leuchtfeuer ein, damit sich die
   /// Richtung nicht vertauschen laesst, und in jeden Rahmenschluessel.
+  ///
+  /// [weiter]: traegt auch fuer andere (docs/WEITERREICHEN.md). Ohne laeuft
+  /// alles wie immer, und Rahmen von Fremden fallen weg.
   Future<void> starte({
     required List<NahKontakt> kontakte,
     required Uint8List eigenerOeffentlicher,
+    Weiterreichen? weiter,
   }) async {
     await halt();
-    if (kontakte.isEmpty) {
+    if (kontakte.isEmpty && weiter == null) {
       // Ohne Kontakte gibt es nichts auszusenden und niemanden zu finden.
       // Trotzdem zu senden hiesse, eine Werbung aus reinen Fuellbytes in die
-      // Gegend zu rufen — Funkverkehr ohne jeden Zweck.
+      // Gegend zu rufen — Funkverkehr ohne jeden Zweck. Wer weiterreicht, hat
+      // einen: dann finden ihn die, fuer die er traegt.
       return;
     }
+    _reise = weiter == null
+        ? null
+        : (Reisefunk(
+            funk: _funk,
+            kern: weiter,
+            gruss: () => _aufSendung.firstOrNull,
+            takt: reisetakt,
+            panne: _eingangPanne,
+          )..starte());
     _kontakte = kontakte;
     _kontaktNach = {for (final k in kontakte) k.adresse: k};
     _eigenerOeffentlicher = eigenerOeffentlicher;
@@ -497,6 +524,8 @@ class Nahbereich implements Ausgang {
     _schluessel.clear();
     _sendeKetten.clear();
     _lassWartendeFallen('Funk angehalten');
+    await _reise?.halt();
+    _reise = null;
     if (_laeuft) {
       _laeuft = false;
       try {
@@ -542,7 +571,17 @@ class Nahbereich implements Ausgang {
 
   /// Sendet den gerade an der Reihe befindlichen Satz aus.
   Future<void> _sendeStand() async {
-    if (_eigene.isEmpty) return;
+    if (_eigene.isEmpty) {
+      if (_reise == null) return;
+      // KEINE KONTAKTE, ABER WIR TRAGEN FUER ANDERE: eine Werbung wie jede
+      // andere, nur ohne jemanden darin. Von aussen ist kein Unterschied.
+      await _werbeAn([
+        Uint8List.fromList([
+          for (var i = 0; i < leuchtfeuerLaenge; i++) _zufall.nextInt(256),
+        ]),
+      ]);
+      return;
+    }
     final von = _wechselStand;
     final bis = (von + jeWerbung).clamp(0, _eigene.length);
     var satz = _eigene.sublist(von, bis);
@@ -552,8 +591,13 @@ class Nahbereich implements Ausgang {
     if (satz.length < jeWerbung && _eigene.length > jeWerbung) {
       satz = [...satz, ..._eigene.take(jeWerbung - satz.length)];
     }
+    await _werbeAn(satz);
+  }
+
+  Future<void> _werbeAn(List<Uint8List> satz) async {
     try {
       await _funk.werbeAn(satz);
+      _aufSendung = satz;
     } on FunkFehler catch (e) {
       _eingangPanne('Aussenden ging nicht: ${e.grund}');
     }
@@ -572,6 +616,7 @@ class Nahbereich implements Ausgang {
   }
 
   void _sah(Gesehen g) {
+    _reise?.sah(g);
     final t = _tabelle;
     if (t == null) {
       return;
@@ -703,12 +748,25 @@ class Nahbereich implements Ausgang {
     // von einem.
     final t = _tabelle;
     final marke = Funkrahmen.marke(e.umschlag);
+    final treffer = marke == null ? null : t?.treffer(marke);
+    final k = treffer == null ? null : _kontaktNach[treffer.adresse];
+    // ERST DIE KONTAKTE, DANN DIE FREMDEN. Eine Marke ist Zufall und kann
+    // aussehen wie der Anfang einer Nachricht von Fremden; umgekehrt findet
+    // deren Anfang in der Tabelle niemanden.
+    //
+    // NICHT ABWARTEN: das Weiterreichen antwortet ueber den Funk, und solange
+    // stuenden die Rahmen der Kontakte in der Kette. Die Reihenfolge je Fremdem
+    // haelt der Kern selbst (weiterreichen.dart, `_nacheinander`).
+    final reise = _reise;
+    if (k == null && reise != null && Reisefunk.istReise(e.umschlag)) {
+      unawaited(reise.nimm(e).catchError(
+          (Object f) => _eingangPanne('Weiterreichen: $f')));
+      return;
+    }
     if (t == null || marke == null) {
       _eingangPanne('Rahmen von ${e.geraet} verworfen: nicht versiegelt');
       return;
     }
-    final treffer = t.treffer(marke);
-    final k = treffer == null ? null : _kontaktNach[treffer.adresse];
     if (treffer == null || k == null) {
       _eingangPanne('Rahmen von ${e.geraet} verworfen: unbekannte Marke');
       return;

@@ -53,6 +53,13 @@ class FunkAttrappe implements Nahfunk {
   @override
   Stream<String> get pannen => const Stream.empty();
 
+  // Begegnungen mit Fremden (reisefunk.dart). Diese Attrappe hat keine; dafuer
+  // gibt es funk_netz.dart.
+  @override
+  Stream<String> get abonniert => const Stream.empty();
+  @override
+  Stream<String> get verbindungZu => const Stream.empty();
+
   void sieh(Gesehen g) => _gesehen.add(g);
   void empfange(Eingegangen e) => _eingang.add(e);
 

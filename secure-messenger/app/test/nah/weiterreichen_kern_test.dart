@@ -1,0 +1,399 @@
+// weiterreichen_kern_test.dart — "Fuer andere weiterreichen" am echten Kern.
+//
+// Auf unserer Seite der ganze RealMessengerCore mit Datenbank und Signal. Anna
+// ist ein zweites Telefon mit eigenem Signal-Speicher und eigenem Weiterreichen.
+// Zwischen beiden steht ein Fremder, der nichts kennt. Der Funk dazwischen ist
+// hier egal (dafuer: reisefunk_test.dart); geprueft wird, was der KERN daraus
+// macht: was hinausgeht, was hereinkommt, wann ein Haken entsteht.
+
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:bitdm/core/crypto/address.dart';
+import 'package:bitdm/core/models.dart';
+import 'package:bitdm/core/nah/leuchtfeuer.dart';
+import 'package:bitdm/core/nah/nahbereich.dart';
+import 'package:bitdm/core/nah/rucksack.dart';
+import 'package:bitdm/core/nah/weiterreichen.dart';
+import 'package:bitdm/core/net/envelope.dart';
+import 'package:bitdm/core/net/payload.dart';
+import 'package:bitdm/core/real_messenger_core.dart';
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/funk_attrappe.dart';
+import '../support/handyfeld.dart' show SpeicherAblage;
+import '../support/signal_hilfe.dart';
+import 'nahweg_test.dart' show Gegenstelle, SpeicherImKopf, SteuerbarerRelay;
+
+const _grenzen = Reisegrenzen(
+    angebotAbstand: Duration.zero,
+    quittungFruehestens: Duration.zero,
+    quittungSpaetestens: Duration.zero);
+
+void main() {
+  late Directory ordner;
+  late RealMessengerCore kern;
+  late SpeicherImKopf tresor;
+  late Gegenstelle anna;
+  late Weiterreichen annas, fremder;
+  final annaBekam = <Reisepost>[];
+  final annaZugestellt = <String>[];
+  SteuerbarerRelay? relay;
+
+  Future<void> warteBis(bool Function() fertig) async {
+    for (var i = 0; i < 400 && !fertig(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+  }
+
+  RealMessengerCore baue() => RealMessengerCore(
+        secretStore: tresor,
+        databasePath: '${ordner.path}${Platform.pathSeparator}t.db',
+        relayUri: Uri.parse('http://127.0.0.1:1'),
+        relayFactory: (uri, id) =>
+            relay = SteuerbarerRelay(id, (_) => anna.antwort),
+        nahFactory: () => Nahbereich(funk: FunkAttrappe()),
+      )..reisegrenzen = _grenzen;
+
+  setUp(() async {
+    ordner = await Directory.systemTemp.createTemp('bitdm-reise');
+    tresor = SpeicherImKopf();
+    annaBekam.clear();
+    annaZugestellt.clear();
+    relay = null;
+    anna = await Gegenstelle.neu();
+    kern = baue();
+    await kern.initialize();
+    await kern.createIdentity();
+    kern.ablageFuerTest.speichereKontakt(
+        Contact(id: anna.adresse, addedAt: DateTime.now().toUtc()));
+
+    final paar =
+        await X25519().newKeyPairFromSeed(anna.identitaet.keyPair.privateKey);
+    final wir = BitdmAddress.decode(kern.myId);
+    annas = Weiterreichen(
+        ablage: SpeicherAblage(), grenzen: _grenzen, fuerAndere: true);
+    annas.eingang.listen(annaBekam.add);
+    annas.zugestellt.listen(annaZugestellt.add);
+    await annas.starte(kontakte: [
+      NahKontakt(
+          adresse: kern.myId,
+          identitaet: wir,
+          geheimnis: await Leuchtfeuer.gemeinsamesGeheimnis(
+              eigenerSchluessel: paar, fremderOeffentlicher: wir)),
+    ], eigenerOeffentlicher: anna.oeffentlich);
+    fremder = Weiterreichen(
+        ablage: SpeicherAblage(), grenzen: _grenzen, fuerAndere: true);
+  });
+
+  tearDown(() async {
+    await kern.dispose();
+    try {
+      await ordner.delete(recursive: true);
+    } catch (_) {
+      // Windows gibt Handles verzoegert frei.
+    }
+  });
+
+  Future<void> schalte({bool weiter = true, bool nahe = true}) async {
+    await kern
+        .setPreferences(AppPreferences(naheAn: nahe, weiterreichen: weiter));
+    await kern.nahRuhtFuerTest;
+  }
+
+  /// Eine Begegnung zweier Handys, ohne Funk.
+  Future<void> begegne(Weiterreichen a, String an, Weiterreichen b, String bn) async {
+    Future<void> trage(Weiterreichen von, String vn, Weiterreichen zu, String zn,
+        Uint8List roh) async {
+      for (final x in await zu.nimm(vn, roh)) {
+        await trage(zu, zn, von, vn, x);
+      }
+    }
+
+    for (final (x, xn, y, yn) in [(a, an, b, bn), (b, bn, a, an)]) {
+      final q = x.quittungenFuer(yn);
+      if (q != null) await trage(x, xn, y, yn, q);
+      final g = x.angebot(yn);
+      if (g != null) await trage(x, xn, y, yn, g);
+    }
+    a.abgeschlossen(bn);
+    b.abgeschlossen(an);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+
+  /// Wir, dann der Fremde, dann Anna, und zurueck.
+  Future<void> rundgang() async {
+    final wir = kern.weiterFuerTest!;
+    await begegne(wir, 'wir', fremder, 'fremd');
+    await begegne(fremder, 'fremd', annas, 'anna');
+  }
+
+  Future<void> rueckweg() async {
+    await begegne(annas, 'anna', fremder, 'fremd');
+    await begegne(fremder, 'fremd', kern.weiterFuerTest!, 'wir');
+  }
+
+  /// Eine Sitzung mit Anna, ueber den Relay, wie im Betrieb. Danach ist er weg.
+  Future<void> sitzung() async {
+    await kern.connect();
+    await kern.sendMessage(anna.adresse, 'der Sitzungsaufbau');
+    await warteBis(() => relay!.gesendet.isNotEmpty);
+    await Envelope.fromBytes(relay!.gesendet.single.umschlag)
+        .decrypt(chiffreVon(anna.store), adr(kern.myId));
+    relay!
+      ..gesendet.clear()
+      ..verbunden = false
+      ..sendenWirft = true;
+    await kern.disconnect();
+  }
+
+  Future<Message> letzte() async =>
+      (await kern.getMessages(anna.adresse)).last;
+
+  Future<Payload> lies(Uint8List umschlag) async =>
+      Payload.fromBytes(await Envelope.fromBytes(umschlag)
+          .decrypt(chiffreVon(anna.store), adr(kern.myId)));
+
+  /// Anna schreibt uns ueber Fremde.
+  Future<void> annaSchreibt(Uint8List umschlag, String kennung) async {
+    await annas.sende(kern.myId, umschlag, kennung);
+    await rueckweg();
+  }
+
+  Future<Uint8List> annasUmschlag(String id, String text) async =>
+      Envelope.of(await chiffreVon(anna.store).encrypt(adr(kern.myId),
+              Payload.text(id, text, DateTime.now().toUtc()).toBytes()))
+          .toBytes();
+
+  bool tabellen() => kern.ablageFuerTest.db.raw
+      .select("SELECT name FROM sqlite_master WHERE name LIKE 'reise%'")
+      .isNotEmpty;
+
+  test('AB WERK AUS: nichts wird angelegt, nichts geht auf Reisen', () async {
+    expect(const AppPreferences().weiterreichen, isFalse);
+    await schalte(weiter: false);
+    await sitzung();
+    await kern.sendMessage(anna.adresse, 'ohne Netz');
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(kern.weiterFuerTest, isNull);
+    expect(tabellen(), isFalse);
+    expect((await letzte()).status, MessageStatus.sending);
+  });
+
+  test('OHNE BLUETOOTH tut der Schalter nichts', () async {
+    await schalte(nahe: false);
+    expect(kern.weiterFuerTest, isNull);
+    expect(tabellen(), isFalse);
+  });
+
+  test('HIN UND ZURUECK: Anna liest es, und erst ihre Bestaetigung setzt den '
+      'Haken', () async {
+    await schalte();
+    await sitzung();
+    await kern.sendMessage(anna.adresse, 'ueber einen Fremden');
+    await warteBis(() => kern.weiterFuerTest!.rucksack.pakete.isNotEmpty);
+    expect(kern.weiterFuerTest!.rucksack.pakete, hasLength(1));
+    expect((await letzte()).status, MessageStatus.sending);
+
+    await rundgang();
+    expect(annaBekam, hasLength(1));
+    expect((await lies(annaBekam.single.umschlag)).text, 'ueber einen Fremden');
+    expect((await letzte()).status, MessageStatus.sending,
+        reason: 'Anna hat es, wir wissen es noch nicht');
+
+    annas.verarbeitet(annaBekam.single);
+    await rueckweg();
+    await warteBis(() => kern.weiterFuerTest!.rucksack.pakete.isEmpty);
+    final m = await letzte();
+    expect(m.status, MessageStatus.delivered);
+    expect(m.ueberNaehe, isTrue, reason: 'kein Server war beteiligt');
+  });
+
+  test('ZUGESTELLT HEISST ERLEDIGT: ist der Relay wieder da, geht es nicht noch '
+      'einmal hinaus', () async {
+    await schalte();
+    await sitzung();
+    await kern.sendMessage(anna.adresse, 'einmal genuegt');
+    await warteBis(() => kern.weiterFuerTest!.rucksack.pakete.isNotEmpty);
+    await rundgang();
+    annas.verarbeitet(annaBekam.single);
+    await rueckweg();
+    relay!.sendenWirft = false;
+    await kern.connect();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(relay!.gesendet, isEmpty);
+  });
+
+  test('KOMMT DAS NETZ VORHER ZURUECK, geht es normal hinaus, und Anna sieht es '
+      'einmal', () async {
+    await schalte();
+    await sitzung();
+    await kern.sendMessage(anna.adresse, 'zwei Wege');
+    await warteBis(() => kern.weiterFuerTest!.rucksack.pakete.isNotEmpty);
+    await rundgang();
+    await kern.connect();
+    await warteBis(() => relay!.gesendet.isNotEmpty);
+    final a = await lies(annaBekam.single.umschlag);
+    final b = await lies(relay!.gesendet.last.umschlag);
+    expect(a.messageId, b.messageId,
+        reason: 'daran verwirft der Empfaenger die zweite Kopie');
+    expect(b.text, 'zwei Wege');
+  });
+
+  test('GELOESCHT ODER ZUGESTELLT: sie wird keinem mehr angeboten', () async {
+    await schalte();
+    await sitzung();
+    await kern.sendMessage(anna.adresse, 'doch nicht');
+    await kern.sendMessage(anna.adresse, 'kommt anders an');
+    await kern.sendMessage(anna.adresse, 'reist weiter');
+    final wir = kern.weiterFuerTest!;
+    await warteBis(() => wir.rucksack.pakete.length == 3);
+    final [a, b, c] = (await kern.getMessages(anna.adresse)).sublist(1);
+    await kern.loescheFuerMich(anna.adresse, a.id);
+    kern.ablageFuerTest.setzeStatus(
+        anna.adresse, kern.myId, b.id, MessageStatus.delivered);
+    kern.ablageFuerTest
+        .setzeStatus(anna.adresse, kern.myId, c.id, MessageStatus.sent);
+    await rundgang();
+    expect(wir.rucksack.pakete, hasLength(1));
+    expect(annaBekam, hasLength(1));
+  });
+
+  test('MIT NETZ geht nichts ueber Fremde', () async {
+    await schalte();
+    await kern.connect();
+    await kern.sendMessage(anna.adresse, 'ueber den Relay');
+    await warteBis(() => relay!.gesendet.isNotEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(kern.weiterFuerTest!.rucksack.pakete, isEmpty);
+  });
+
+  test('OHNE SITZUNG geht nichts ueber Fremde', () async {
+    await schalte();
+    await kern.sendMessage(anna.adresse, 'die allererste');
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(kern.weiterFuerTest!.rucksack.pakete, isEmpty);
+    expect((await letzte()).status, MessageStatus.sending);
+  });
+
+  test('GEHEIMES geht nicht ueber Fremde', () async {
+    await schalte();
+    await sitzung();
+    await kern.sendMessage(anna.adresse, 'nur fuer dich', geheim: true);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(kern.weiterFuerTest!.rucksack.pakete, isEmpty);
+  });
+
+  test('WAS SCHON WARTETE, geht mit dem Einschalten auf die Reise', () async {
+    await schalte(weiter: false);
+    await sitzung();
+    await kern.sendMessage(anna.adresse, 'liegt schon');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await schalte();
+    await warteBis(() => kern.weiterFuerTest!.rucksack.pakete.isNotEmpty);
+    expect(kern.weiterFuerTest!.rucksack.pakete, hasLength(1));
+  });
+
+  test('ANNA SCHREIBT UEBER FREMDE: es steht im Verlauf, und sie erfaehrt es',
+      () async {
+    await schalte();
+    await sitzung();
+    await annaSchreibt(await annasUmschlag('von-anna', 'hallo ueber drei Ecken'), 'k1');
+    await warteBis(() => kern.weiterFuerTest!.rucksack.gemerkt
+        .any((g) => g.quittung != null));
+    final m = await letzte();
+    expect(m.text, 'hallo ueber drei Ecken');
+    expect(m.isMine, isFalse);
+    expect(m.ueberNaehe, isTrue);
+    await begegne(kern.weiterFuerTest!, 'wir', fremder, 'fremd');
+    await begegne(fremder, 'fremd', annas, 'anna');
+    expect(annaZugestellt, ['k1']);
+  });
+
+  test('UNLESBAR: keine Bestaetigung', () async {
+    await schalte();
+    await sitzung();
+    final kaputt = await annasUmschlag('x', 'verdorben');
+    kaputt[kaputt.length - 1] ^= 1;
+    await annaSchreibt(kaputt, 'k1');
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    final sack = kern.weiterFuerTest!.rucksack;
+    expect(sack.gemerkt.single.quittung, isNull);
+    expect(sack.zahl(Packart.fuerMich), 0, reason: 'sonst kaeme es bei jedem '
+        'Start wieder');
+    await begegne(kern.weiterFuerTest!, 'wir', fremder, 'fremd');
+    await begegne(fremder, 'fremd', annas, 'anna');
+    expect(annaZugestellt, isEmpty);
+  });
+
+  test('BLOCKIERT: nichts im Verlauf, keine Bestaetigung', () async {
+    await schalte();
+    await sitzung();
+    final post = await annasUmschlag('x', 'hoerst du mich');
+    await kern.blockiere(anna.adresse);
+    await kern.nahRuhtFuerTest;
+    await annaSchreibt(post, 'k1');
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(
+        kern.ablageFuerTest.db.raw.select(
+            "SELECT 1 FROM messages WHERE body = 'hoerst du mich'"),
+        isEmpty);
+    await begegne(kern.weiterFuerTest!, 'wir', fremder, 'fremd');
+    await begegne(fremder, 'fremd', annas, 'anna');
+    expect(annaZugestellt, isEmpty);
+  });
+
+  test('GESPERRT UND WIEDER AUF: der Rucksack ist noch da', () async {
+    await schalte();
+    await sitzung();
+    await kern.sendMessage(anna.adresse, 'ueberlebt die Sperre');
+    await warteBis(() => kern.weiterFuerTest!.rucksack.pakete.isNotEmpty);
+    await kern.lock();
+    expect(kern.weiterFuerTest, isNull, reason: 'gesperrt traegt es nichts');
+    await kern.initialize();
+    await kern.nahRuhtFuerTest;
+    await warteBis(() => kern.weiterFuerTest != null);
+    expect(kern.weiterFuerTest!.rucksack.pakete, hasLength(1));
+    await rundgang();
+    expect((await lies(annaBekam.single.umschlag)).text, 'ueberlebt die Sperre');
+  });
+
+  test('AUSSCHALTEN loescht, was wir fuer andere trugen', () async {
+    await schalte();
+    await sitzung();
+    await kern.sendMessage(anna.adresse, 'unterwegs');
+    await warteBis(() => kern.weiterFuerTest!.rucksack.pakete.isNotEmpty);
+    expect(tabellen(), isTrue);
+    await schalte(weiter: false);
+    expect(kern.weiterFuerTest, isNull);
+    expect(tabellen(), isFalse);
+    expect((await letzte()).status, MessageStatus.sending,
+        reason: 'die Nachricht selbst wartet weiter');
+  });
+
+  test('WER UNSERE ANWESENHEIT NICHT SIEHT, dessen Pakete erkennen wir trotzdem',
+      () async {
+    kern.ablageFuerTest.speichereKontakt(Contact(
+        id: anna.adresse,
+        addedAt: DateTime.now().toUtc(),
+        zeigtAnwesenheit: false));
+    await schalte();
+    await sitzung();
+    await annaSchreibt(await annasUmschlag('von-anna', 'ich bins'), 'k1');
+    await warteBis(() => kern.weiterFuerTest!.rucksack.gemerkt
+        .any((g) => g.quittung != null));
+    expect((await letzte()).text, 'ich bins');
+  });
+
+  test('DIE EINSTELLUNG ueberlebt einen Neustart', () async {
+    await schalte();
+    await kern.dispose();
+    kern = baue();
+    await kern.initialize();
+    await kern.nahRuhtFuerTest;
+    expect((await kern.getPreferences()).weiterreichen, isTrue);
+    await warteBis(() => kern.weiterFuerTest != null);
+    expect(kern.weiterFuerTest, isNotNull);
+  });
+}
