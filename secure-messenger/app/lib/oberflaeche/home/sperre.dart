@@ -550,6 +550,10 @@ extension _Sperre on _HomeState {
     _zeigeGeloescht();
   }
 
+  /// Null: der Titel, den das Thema seinen Dialogen gibt, auf dem iPhone fett wie bei Apple.
+  TextStyle? get _dialogTitel =>
+      _apple != null && appleHand ? null : doto(size: 17, color: p.ink);
+
   Future<void> _entsperreMitBiometrie() =>
       _versucheEntsperren(st.entsperreMitBiometrie);
 
@@ -743,7 +747,7 @@ extension _Sperre on _HomeState {
           // Wie in [_frageGeheimnis].
           scrollable: true,
           insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
-          title: Text(t('n_sperre.nachweisWoerter'), style: doto(size: 17, color: p.ink)),
+          title: Text(t('n_sperre.nachweisWoerter'), style: _dialogTitel),
           content: TextField(
             controller: phraseCtl,
             maxLines: 4,
@@ -865,7 +869,7 @@ extension _Sperre on _HomeState {
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(color: p.line)),
-        title: Text(titel, style: doto(size: 17, color: p.ink)),
+        title: Text(titel, style: _dialogTitel),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           if (frage != null) ...[
             Text(frage, style: mono(size: 12, color: p.muted, height: 1.5)),

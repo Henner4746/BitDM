@@ -43,9 +43,12 @@ extension _AppleBausteine on _HomeState {
   /// wichtig ist.
   Widget _appleKnopfWie(String text, VoidCallback? tun,
       {required bool accent, EdgeInsets? padding, Color? fuellung}) {
-    final hoch = (padding?.vertical ?? 26) >= 24;
+    // IN EINEM BLATT AUF DEM IPHONE fuellen zwei Knoepfe die Zeile, wie in den Rueckfragen.
+    final hoch = (padding?.vertical ?? 26) >= 24 || appleHand && (enroll != null || panic);
     final haupt = accent && !(screen == 'set' && enroll == null && !panic) || fuellung != null;
-    return _appleKapsel(text, tun, haupt: haupt, klein: !hoch, breit: hoch);
+    // "ALLES LOESCHEN" IST DORT ROT, wie jede andere Rueckfrage nach etwas, das weg ist.
+    return _appleKapsel(text, tun,
+        haupt: haupt, klein: !hoch, breit: hoch, warnend: appleHand && panic && haupt);
   }
 
   /// Ein runder Knopf aus Glas mit einem Zeichen. Das Zeichen liegt im Glas selbst:

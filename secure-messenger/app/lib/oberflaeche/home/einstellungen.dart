@@ -273,7 +273,9 @@ extension _Einstellungen on _HomeState {
         // Die Frist erscheint erst, wenn es etwas zu sperren gibt. Ohne
         // Faktor waere sie eine Einstellung ohne Wirkung.
         if (st.faktoren.isNotEmpty) ...[
-          const SizedBox(height: 3),
+          // In "Liquid Glass" auf dem iPhone steht darueber eine Fussnote, und dann faengt
+          // eine neue Gruppe an.
+          SizedBox(height: _apple != null && appleHand ? 22 : 3),
           settingCard(
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

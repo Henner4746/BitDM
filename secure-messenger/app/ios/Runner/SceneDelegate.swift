@@ -33,7 +33,17 @@ class SceneDelegate: FlutterSceneDelegate {
 
   override func sceneWillResignActive(_ scene: UIScene) {
     super.sceneWillResignActive(scene)
-    if FensterKanal.instanz.vorschauVerbergen { zuziehen() }
+    guard FensterKanal.instanz.vorschauVerbergen else { return }
+    // NICHT HINTER DER EIGENEN FRAGE NACH DEM GESICHT: sie verdeckt BitDM auch, und statt
+    // der App stand dahinter eine leere Flaeche. Wer dabei in die Uebersicht geht, beendet
+    // die Frage; ist BitDM danach nicht gleich wieder vorn, faellt er doch.
+    guard SchluesselfachKanal.fragt else { return zuziehen() }
+    SchluesselfachKanal.nachFrage = { [weak self] in
+      SchluesselfachKanal.nachFrage = nil
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+        if scene.activationState != .foregroundActive { self?.zuziehen() }
+      }
+    }
   }
 
   override func sceneDidEnterBackground(_ scene: UIScene) {

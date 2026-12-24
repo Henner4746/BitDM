@@ -45,6 +45,12 @@ final class SchluesselfachKanal {
   static let instanz = SchluesselfachKanal()
 
   private var kanal: FlutterMethodChannel?
+
+  /// Solange der Dialog des Systems offen ist. BitDM gilt dabei als verdeckt; auf dem
+  /// iPhone fiele sonst der Vorhang hinter die eigene Frage (SceneDelegate.swift).
+  private(set) static var fragt = false
+  static var nachFrage: (() -> Void)?
+
   private static let fassung: UInt8 = 1
   #if os(iOS)
     private static let zweck = Data("BitDM Schluesselfach iPhone v1".utf8)
@@ -77,6 +83,7 @@ final class SchluesselfachKanal {
         k.localizedFallbackTitle = ""
         if let ab = felder["abbrechen"] as? String { k.localizedCancelTitle = ab }
         let warum = felder["untertitel"] as? String ?? "BitDM"
+        Self.fragt = true
         // EIGENER FADEN: der Chip rechnet, solange der Finger fehlt, nicht.
         DispatchQueue.global(qos: .userInitiated).async {
           let ergebnis: Any
@@ -89,7 +96,11 @@ final class SchluesselfachKanal {
           } catch {
             ergebnis = Self.fehler(error)
           }
-          DispatchQueue.main.async { antwort(ergebnis) }
+          DispatchQueue.main.async {
+            Self.fragt = false
+            Self.nachFrage?()
+            antwort(ergebnis)
+          }
         }
       case "loesche":
         // Der Schluessel des Chips steht nur in der Datei, und die loescht Dart.
@@ -133,10 +144,15 @@ final class SchluesselfachKanal {
 
   private static func zugang() throws -> SecAccessControl {
     var f: Unmanaged<CFError>?
+    #if targetEnvironment(simulator)
+      // Siehe [frageFinger]: im Simulator haengt der Schluessel an keinem Gesicht.
+      let wer: SecAccessControlCreateFlags = [.privateKeyUsage]
+    #else
+      let wer: SecAccessControlCreateFlags = [.privateKeyUsage, .biometryCurrentSet]
+    #endif
     guard
       let z = SecAccessControlCreateWithFlags(
-        nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, .biometryCurrentSet],
-        &f)
+        nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, wer, &f)
     else { throw f!.takeRetainedValue() as Error }
     return z
   }
@@ -146,11 +162,20 @@ final class SchluesselfachKanal {
   private static func frageFinger(_ k: LAContext, _ warum: String) throws {
     let warte = DispatchSemaphore(value: 0)
     var fehler: Error?
-    k.evaluateAccessControl(try zugang(), operation: .useKeyKeyExchange, localizedReason: warum) {
-      ja, f in
+    let fertig: (Bool, Error?) -> Void = { ja, f in
       if !ja { fehler = f ?? LAError(.authenticationFailed) }
       warte.signal()
     }
+    #if targetEnvironment(simulator)
+      // DER SIMULATOR KANN DIE FRAGE NACH DEM SCHLUESSEL NICHT ("This call is not supported
+      // on iOS Simulator", iOS 27.3), nur die einfache nach dem Gesicht. Das hier steht in
+      // keiner Fassung fuer ein Geraet.
+      k.evaluatePolicy(
+        .deviceOwnerAuthenticationWithBiometrics, localizedReason: warum, reply: fertig)
+    #else
+      k.evaluateAccessControl(
+        try zugang(), operation: .useKeyKeyExchange, localizedReason: warum, reply: fertig)
+    #endif
     warte.wait()
     if let f = fehler { throw f }
   }
