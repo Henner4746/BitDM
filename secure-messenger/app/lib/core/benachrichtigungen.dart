@@ -328,7 +328,12 @@ class Benachrichtigungen {
           ?.createNotificationChannel(_kanal);
       // Windows meldet ein Scheitern als false statt als Wurf. Vorher hiess
       // jede Antwort "bereit" — das bleibt so fuer alle, die null liefern.
-      _bereit = ok != false;
+      //
+      // AM MAC HEISST FALSE NICHTS: dort gibt das Paket die Antwort auf die
+      // Frage nach der Erlaubnis zurueck, und gefragt wird hier mit Absicht
+      // nicht ([einrichtung]) — also immer false. Bis 24.12.2026 kam am Mac
+      // deshalb nie eine Meldung, und die Einstellungen wussten von nichts.
+      _bereit = ok != false || weg == MeldeWeg.mac;
     } catch (_) {
       // Kein Plugin (Test, Browser ohne Berechtigung, iPhone) oder
       // kein Benachrichtigungsdienst auf dem Desktop. Kein Grund, die App

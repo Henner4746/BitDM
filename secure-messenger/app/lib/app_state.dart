@@ -16,7 +16,6 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 import 'app_state_verlauf.dart';
 
 import 'core/anhang/anhang_empfang.dart';
@@ -71,6 +70,7 @@ import 'core/wallet/wallet.dart';
 import 'core/wallet/wallet_ablage.dart';
 import 'core/wallet/wallet_tresor.dart';
 import 'core/wallet/woerter.dart';
+import 'core/zwischenordner.dart';
 import 'data.dart' show shortId;
 import 'fassung.dart';
 
@@ -1276,6 +1276,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Ob gerade jemand hinsieht: die App ist vorne UND ihr Fenster hat den
   /// Fokus. Nur dann ist eine neue Nachricht "gesehen".
   bool get _siehtHin => _imVordergrund && _fensterImFokus;
+
+  @visibleForTesting
+  bool get weggelegt => !_imVordergrund;
 
   /// Wie viele Nachrichten seit dem letzten Hinsehen gekommen sind.
   int _ungelesen = 0;
@@ -3847,7 +3850,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       await sicherungGemacht();
       return (wo: name, geprueft: true);
     }
-    final tmp = await getTemporaryDirectory();
+    final tmp = await zwischenordner();
     final datei = File('${tmp.path}${Platform.pathSeparator}$name');
     try {
       // IM try: ist das Geraet voll, bliebe sonst eine halbe Kopie liegen und
@@ -3920,7 +3923,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       await browserDownload(daten, name);
       return name;
     }
-    final tmp = await getTemporaryDirectory();
+    final tmp = await zwischenordner();
     final datei = File('${tmp.path}${Platform.pathSeparator}$name');
     try {
       await datei.writeAsBytes(daten, flush: true);
@@ -3989,7 +3992,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   bool istNotizen(String id) => id == meineAdresse;
 
-  /// Ob dieses Geraet Sprachnachrichten aufnehmen kann — nur Android.
+  /// Ob dieses Geraet Sprachnachrichten aufnehmen kann: Android, iPhone, Mac.
   bool spracheMoeglich = false;
 
   Future<void> pruefeSprache() async {
@@ -4975,7 +4978,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       switch (bereinige(bytes, vorOrt: true)) {
         case Bereinigt(bytes: final sauber):
           final name = neutralerBildname(sauber, zufall);
-          final ordner = await getTemporaryDirectory();
+          final ordner = await zwischenordner();
           final ziel = File('${ordner.path}${Platform.pathSeparator}'
               '$bereinigteKopie${DateTime.now().microsecondsSinceEpoch}-$name');
           try {

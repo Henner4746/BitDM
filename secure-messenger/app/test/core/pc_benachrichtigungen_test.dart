@@ -26,6 +26,10 @@ import 'package:flutter_test/flutter_test.dart';
 class SchreibtMit extends Fake implements FlutterLocalNotificationsPlugin {
   InitializationSettings? eingerichtet;
   bool wirft = false;
+
+  /// Was `initialize` antwortet. Am Mac immer false, solange BitDM beim Start
+  /// nicht nach der Erlaubnis fragt.
+  bool antwort = true;
   final List<String> rufe = [];
   final Map<int, ({String? titel, String? text, NotificationDetails? details})>
       gezeigt = {};
@@ -39,7 +43,7 @@ class SchreibtMit extends Fake implements FlutterLocalNotificationsPlugin {
   }) async {
     if (wirft) throw ArgumentError('kein Benachrichtigungsdienst');
     eingerichtet = settings;
-    return true;
+    return antwort;
   }
 
   @override
@@ -197,6 +201,22 @@ void main() {
         Benachrichtigungen.fuerTest(plugin: plugin, weg: weg);
 
     setUp(() => plugin = SchreibtMit());
+
+    test('am Mac kommt die Meldung, obwohl initialize false sagt', () async {
+      plugin.antwort = false;
+      final mac = auf(MeldeWeg.mac);
+      await mac.starte();
+      await mac.zeigeNeueNachricht(anzahl: 1, text: 'eine');
+      expect(plugin.gezeigt, isNotEmpty);
+    });
+
+    test('unter Windows heisst false weiterhin: geht nicht', () async {
+      plugin.antwort = false;
+      final windows = auf(MeldeWeg.windows);
+      await windows.starte();
+      await windows.zeigeNeueNachricht(anzahl: 1, text: 'eine');
+      expect(plugin.gezeigt, isEmpty);
+    });
 
     test('Linux: einrichten, melden ohne Inhalt, wegraeumen', () async {
       final b = auf(MeldeWeg.linux);

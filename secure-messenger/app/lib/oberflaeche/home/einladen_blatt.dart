@@ -17,7 +17,6 @@ import 'dart:io' show File, Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../app_state.dart';
 import '../../core/browser/browser_zugang.dart';
@@ -26,6 +25,7 @@ import '../../core/einladung_bild.dart';
 import '../../core/fenster.dart';
 import '../../core/freund_einladen.dart';
 import '../../core/qr_bild.dart';
+import '../../core/zwischenordner.dart';
 import '../../data.dart';
 import '../../masse.dart';
 import '../../themen.dart';
@@ -145,7 +145,7 @@ class _EinladenBlattState extends State<EinladenBlatt> {
       await browserDownload(daten, name);
       return t('n_einladen.bildGespeichert');
     }
-    final tmp = await getTemporaryDirectory();
+    final tmp = await zwischenordner();
     final datei = File('${tmp.path}${Platform.pathSeparator}$name');
     await datei.writeAsBytes(daten, flush: true);
     try {

@@ -12,7 +12,8 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
+
+import '../zwischenordner.dart';
 
 /// So beginnt jede bereinigte Kopie.
 const bereinigteKopie = 'bitdm-rein-';
@@ -37,7 +38,7 @@ Future<int> raeumeSendeResteAuf([Directory? ordner]) async {
     }
   }
   try {
-    final d = ordner ?? await getTemporaryDirectory();
+    final d = ordner ?? await zwischenordner();
     final android = defaultTargetPlatform == TargetPlatform.android;
     await for (final e in d.list(followLinks: false)) {
       if (e is! File) continue;

@@ -18,7 +18,8 @@ import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
+
+import 'core/zwischenordner.dart';
 
 /// Ob es hier eine Kamera gibt, die BitDM bedienen kann: fuer "Foto aufnehmen"
 /// und den QR-Scanner. In der Android-App und auf dem iPhone.
@@ -56,7 +57,7 @@ Future<int> raeumeKameraResteAuf([Directory? ordner]) async {
     final d = ordner ??
         (defaultTargetPlatform == TargetPlatform.iOS
             ? iphoneKameraOrdner()
-            : await getTemporaryDirectory());
+            : await zwischenordner());
     await for (final e in d.list(followLinks: false)) {
       if (e is! File) continue;
       if (!_kameraRest.hasMatch(e.uri.pathSegments.last)) continue;
