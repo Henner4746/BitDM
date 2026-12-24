@@ -300,7 +300,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Mac mit Touch ID im gesicherten Bereich ([_faktorGehtHier]).
   bool _touchIdHier = false;
 
-  /// Mac: das Fenster ist weg, was immer Flutter sagt ([Fenster.horcheSichtbar]).
+  /// Mac: das Fenster ist weg, was immer Flutter sagt ([Fenster.horche]).
   bool _fensterWeg = false;
 
   /// Nur Mac: ob die Screenshot-Sperre hier verlaesslich ist.
@@ -629,7 +629,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     if (_amMac) {
       Glas.instanz.stand.addListener(_glasGeaendert);
       unawaited(Glas.instanz.frage());
-      Fenster.horcheSichtbar((da) {
+      Fenster.horche(seite: _ausDemMenue, sichtbar: (da) {
         if (!mounted || _fensterWeg == !da) return;
         _fensterWeg = !da;
         // Zurueck: hat es den Fokus, wird daraus `resumed`; sonst liegt es

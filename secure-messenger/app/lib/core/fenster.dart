@@ -97,16 +97,20 @@ class Fenster {
     }
   }
 
-  /// Nur am Mac: meldet, ob das Fenster da ist oder weg (im Dock, in der
+  /// Nur am Mac: [seite] ist ein Wunsch aus der Menueleiste oben ("Einstellungen …",
+  /// "BitDM-Hilfe"). [sichtbar] meldet, ob das Fenster da ist oder weg (im Dock, in der
   /// Menueleiste, ausgeblendet mit Befehl-H).
   ///
   /// FLUTTER SAGT ES DORT NICHT ZUVERLAESSIG (gemessen am 24.12.2026): solange
   /// das Zeichen in der Menueleiste steht, gilt die App als sichtbar, und beim
   /// Verkleinern kam nur `inactive` statt `hidden`. Daran haengt aber die
   /// Sperrfrist — BitDM haette sich im Dock nie gesperrt.
-  static void horcheSichtbar(void Function(bool da) beiWechsel) =>
+  static void horche(
+          {required void Function(bool da) sichtbar,
+          required void Function(String seite) seite}) =>
       _kanal.setMethodCallHandler((aufruf) async {
-        if (aufruf.method == 'sichtbar') beiWechsel(aufruf.arguments == true);
+        if (aufruf.method == 'sichtbar') sichtbar(aufruf.arguments == true);
+        if (aufruf.method == 'seite') seite('${aufruf.arguments}');
         return null;
       });
 

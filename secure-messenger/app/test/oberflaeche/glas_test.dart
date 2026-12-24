@@ -16,6 +16,7 @@ import 'package:bitdm/main.dart';
 import 'package:bitdm/oberflaeche/apple_spiegel.dart';
 import 'package:bitdm/oberflaeche/apple_stil.dart';
 import 'package:bitdm/oberflaeche/glas_ebene.dart';
+import 'package:bitdm/oberflaeche/glas_rand.dart';
 import 'package:bitdm/oberflaeche/lesbar.dart';
 import 'package:bitdm/themen.dart';
 import 'package:flutter/foundation.dart';
@@ -379,7 +380,7 @@ void main() {
         groesse: const Size(620, 700), thema: 'liquidGlass', voll: true, () async {
       bool ampel() => formen['haupt']!.values.any((f) {
             final l = ((f! as Map)['lage'] as List).cast<double>();
-            return l[0] == 8 && l[1] == 8 && l[3] == 36 && (f as Map)['kante'] == null;
+            return l[0] == 8 && l[1] == 8 && l[3] == 36;
           });
       expect(ampel(), isTrue, reason: 'in der Liste');
       await tippe(tester, find.text('Ben Hartmann').first);
@@ -433,6 +434,133 @@ void main() {
       });
     });
   }
+
+  testWidgets('SCHMAL liegt kein Glas ueber den Filtern der Liste', (tester) async {
+    List<Rect> glas() => [
+          for (final f in formen['haupt']!.values)
+            if ((f! as Map)['rang'] != 0)
+              () {
+                final l = ((f as Map)['lage'] as List).cast<double>();
+                return Rect.fromLTWH(l[0], l[1], l[2], l[3]);
+              }()
+        ];
+    await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {
+      Rect filter() => tester.getRect(find.byKey(const ValueKey('filter-alle')));
+      expect(glas().where((g) => g.overlaps(filter())), hasLength(1), reason: 'in der Leiste');
+      tester.view.physicalSize = const Size(620, 700);
+      await warte(tester);
+      expect(glas().where((g) => g.overlaps(filter())), isEmpty);
+    });
+  });
+
+  testWidgets('UNTER JEDER KAPSEL BLEIBT DER CHAT SCHARF, und in Ruhe steht nichts im Rand',
+      (tester) async {
+    await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {
+      RenderGlasRand rand() => tester.renderObject(find.byType(GlasRand));
+      await tippe(tester, find.text('Ben Hartmann').first);
+      // Name, Knoepfe rechts, Plus, Feld, Mikrofon oder Senden. Nicht die drei Stuecke auf
+      // der Seitenleiste.
+      expect(rand().kapseln, hasLength(5));
+      final feld = tester.getRect(find.byKey(const ValueKey('schreibfeld')));
+      bool frei() => rand().kapseln.any((k) => k.contains(feld.center));
+      expect(frei(), isTrue);
+      // Waechst das Feld, waechst das Loch mit.
+      final vorher = rand().kapseln.map((k) => k.height).reduce((a, b) => a > b ? a : b);
+      await tester.enterText(find.byKey(const ValueKey('schreibfeld')), 'eins\nzwei\ndrei');
+      await warte(tester);
+      expect(rand().kapseln.map((k) => k.height).reduce((a, b) => a > b ? a : b),
+          greaterThan(vorher + 10));
+
+      await tippe(tester, reiterEinstellungen.last);
+      final titel = find.descendant(
+          of: find.byKey(const ValueKey('bild-set')), matching: find.text('Einstellungen'));
+      expect(tester.getTopLeft(titel.first).dy,
+          greaterThanOrEqualTo(tester.widget<GlasRand>(find.byType(GlasRand)).kopf + GlasRand.auslauf));
+
+      // Ohne Durchsicht rechnet niemand etwas weich.
+      await meldet(tester, {...macStand(), 'ohneTransparenz': true});
+      expect(rand().alwaysNeedsCompositing, isFalse);
+    });
+  });
+
+  testWidgets('VIER REAKTIONEN AN EINEM "Ok" sind alle da und lassen sich anklicken',
+      (tester) async {
+    await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {
+      final g = st.gruppen.first;
+      const zeichen = ['👍', '😂', '😮', '🎉'];
+      for (final ich in [false, true]) {
+        kern.simuliereNachricht(Message(
+            id: 'ok-$ich', chatId: g.id, senderId: ich ? st.meineAdresse : g.mitglieder.last,
+            text: 'Ok', isMine: ich, timestamp: DateTime.now().toUtc(),
+            status: MessageStatus.delivered));
+        for (final (i, z) in zeichen.indexed) {
+          kern.simuliereReaktion(g.id, 'ok-$ich', 'jemand-$i', z);
+        }
+      }
+      await tippe(tester, find.text(g.name).first);
+      for (final z in zeichen) {
+        final alle = find.text(z).evaluate().map((e) => e.renderObject! as RenderBox);
+        expect(alle.length, greaterThanOrEqualTo(2), reason: z);
+        for (final r in alle) {
+          final wo = r.localToGlobal(r.size.center(Offset.zero));
+          final treffer = HitTestResult();
+          tester.binding.hitTestInView(treffer, wo, tester.view.viewId);
+          expect(treffer.path.any((e) => e.target == r), isTrue, reason: '$z bei $wo');
+        }
+      }
+      // Die Blasen bleiben an ihrem Rand.
+      final ok = [for (final e in find.text('Ok').evaluate()) (e.renderObject! as RenderBox)]
+          .map((r) => r.localToGlobal(Offset.zero).dx);
+      expect(ok.reduce((a, b) => a < b ? a : b), lessThan(400));
+      expect(ok.reduce((a, b) => a > b ? a : b), greaterThan(1180));
+    });
+  });
+
+  testWidgets('AUF 360 PUNKT UND "SEHR GROSS" klebt nichts aneinander', (tester) async {
+    await auf(tester, TargetPlatform.macOS,
+        groesse: const Size(360, 1500), thema: 'liquidGlass', voll: true, () async {
+      await tester.runAsync(
+          () => st.setzeEinstellungen(st.einstellungen.copyWith(schriftGroesse: 'sehrgross')));
+      await warte(tester);
+      await tippe(tester, find.byKey(const ValueKey('neu')));
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.text(textFuer('de', 'qr_am_pc.bildOeffnen'))).right, lessThan(340));
+      await tippe(tester,
+          find.byWidgetPredicate((w) => w is GlasForm && w.zeichen == 'chevron.left').last);
+      await tippe(tester, find.text('Ben Hartmann').first);
+      await tippe(tester, find.text('Ben Hartmann').last);
+      expect(tester.takeException(), isNull);
+      final segmente = [
+        for (final w in ['Aus', '1 Std.', '24 Std.', '7 Tage'])
+          tester.getRect(find.text(w).last)
+      ]..sort((a, b) => a.left.compareTo(b.left));
+      for (var i = 1; i < segmente.length; i++) {
+        expect(segmente[i].left - segmente[i - 1].right, greaterThanOrEqualTo(6), reason: '$segmente');
+      }
+    });
+  });
+
+  testWidgets('MENUELEISTE DES MACS: Einstellungen und Hilfe, aber nicht vor der Sperre',
+      (tester) async {
+    Future<void> waehle(String seite) async {
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage('bitdm/fenster',
+          const StandardMethodCodec().encodeMethodCall(MethodCall('seite', seite)), (_) {});
+      await warte(tester);
+    }
+
+    await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {
+      await waehle('set');
+      expect(find.byKey(const ValueKey('bild-set')), findsOneWidget);
+      await waehle('hilfe');
+      expect(find.byKey(const ValueKey('bild-hilfe')), findsOneWidget);
+      await tippe(tester, reiterChats.last);
+      st.gesperrt = true;
+      st.vergissFehler();
+      await waehle('set');
+      expect(find.byKey(const ValueKey('bild-set')), findsNothing);
+      st.gesperrt = false;
+    });
+  });
 
   testWidgets('EINE REAKTION laesst sich auf ihrer ganzen Hoehe anklicken', (tester) async {
     await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {
@@ -550,6 +678,58 @@ void main() {
             : expect(c.computeLuminance(), greaterThanOrEqualTo(dunkelsteHelligkeit - 0.01));
       }
       expect(farben.toSet(), hasLength(farben.length), reason: 'die Farbe kommt an');
+    }
+  });
+
+  test('DAS SPIEGELBILD endet weich, statt an einer Kante', () {
+    final voll = Uint8List.fromList(List.filled(3 * 2 * 4, 200));
+    final aus = mitAuslauf(voll, 3, 2, 2);
+    int deckt(int x, int y) => aus[(y * 7 + x) * 4 + 3];
+    expect([for (var x = 0; x < 7; x++) deckt(x, 2)], [0, 100, 200, 200, 200, 100, 0]);
+    expect([for (var y = 0; y < 6; y++) deckt(3, y)], [0, 100, 200, 200, 100, 0]);
+  });
+
+  test('KONTRAST AUF GLAS, vor einem weissen, schwarzen und bunten Foto', () {
+    // Was Apples Glas aus einem Grau macht, gemessen auf macOS 27.3.1 (24.12.2026).
+    const orte = [0.0, 30, 60, 90, 120, 160, 200, 255];
+    const nachher = {
+      false: [101.0, 119, 138, 156, 174, 197, 220, 251],
+      true: [31.0, 59, 85, 108, 128, 150, 168, 183],
+    };
+    double glas(double v, bool dunkel) {
+      final i = orte.lastIndexWhere((o) => o <= v).clamp(0, orte.length - 2);
+      final a = nachher[dunkel]!;
+      return a[i] + (a[i + 1] - a[i]) * (v - orte[i]) / (orte[i + 1] - orte[i]);
+    }
+
+    for (final dunkel in [false, true]) {
+      final f = AppleFarben(GlasStand.aus(macStand(dunkel: dunkel)));
+      final m = unterGlas(f.grund, dunkel: dunkel);
+      for (final foto in const [
+        Color(0xFFFFFFFF), Color(0xFF000000), Color(0xFFFF0000), Color(0xFF00FF00),
+        Color(0xFF0000FF), Color(0xFFFFFF00), Color(0xFF00FFFF), Color(0xFFFF00FF),
+      ]) {
+        double k(int z) => glas(
+            ((m[z * 5] * foto.r + m[z * 5 + 1] * foto.g + m[z * 5 + 2] * foto.b) * 255 + m[z * 5 + 4])
+                .clamp(0, 255),
+            dunkel);
+        final kapsel = Color.from(alpha: 1, red: k(0) / 255, green: k(1) / 255, blue: k(2) / 255);
+        double auf(Color vorn, Color hinten) =>
+            kontrastVerhaeltnis(Color.alphaBlend(vorn, hinten), hinten);
+        final mitHauch = Color.alphaBlend(f.schleier, kapsel);
+        expect(auf(f.glasText, mitHauch), greaterThanOrEqualTo(mindestKontrast), reason: 'Name $foto');
+        expect(auf(f.glasText2, mitHauch), greaterThanOrEqualTo(mindestKontrast), reason: 'Unterzeile $foto');
+        // Zeichen im Glas selbst haben keinen Hauch darunter.
+        expect(auf(f.glasText, kapsel), greaterThanOrEqualTo(3), reason: 'Zeichen $foto');
+      }
+      // Die Wahl in Filtern und Reitern, auf dem hellsten Grau, das dort gemessen ist.
+      final wahl = dunkel ? const Color(0xFF656667) : const Color(0xFFCBCBCC);
+      expect(kontrastVerhaeltnis(f.glasText, wahl), greaterThanOrEqualTo(mindestKontrast));
+      expect(kontrastVerhaeltnis(f.wahlZeichen, wahl), greaterThanOrEqualTo(3));
+      if (dunkel) {
+        expect(kontrastVerhaeltnis(f.glasText, const Color(0xFF636366)),
+            greaterThanOrEqualTo(mindestKontrast));
+      }
     }
   });
 

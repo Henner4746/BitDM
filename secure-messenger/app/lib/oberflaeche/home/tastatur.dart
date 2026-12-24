@@ -233,6 +233,23 @@ extension _Tastatur on _HomeState {
   /// Liegt nichts ueber dieser Seite?
   bool get _homeObenauf => ModalRoute.of(context)?.isCurrent ?? true;
 
+  /// Einstellungen oder Hilfe, gewaehlt in der Menueleiste des Macs. Dieselben Regeln wie
+  /// bei den Kuerzeln: nicht gesperrt, nicht in der Einrichtung, und nicht, solange etwas
+  /// darueber liegt, das eine Antwort will.
+  void _ausDemMenue(String seite) {
+    if (!mounted || !st.bereit || st.gesperrt || !_homeObenauf || !_hierGiltEinKuerzel) return;
+    if (screen != seite) go(seite);
+  }
+
+  /// Erst wenn es eine Identitaet und eine Chatliste gibt.
+  bool get _hierGiltEinKuerzel =>
+      (_schreibtischSchirme.contains(screen) ||
+          const {'add', 'test', 'hilfe', 'nahHilfe'}.contains(screen)) &&
+      enroll == null &&
+      !_teilenSichtbar &&
+      !sheet &&
+      !panic;
+
   /// F1 oder ? oeffnet die Uebersicht der Tastenkuerzel (siehe [_zeigeKuerzel]).
   ///
   ///   * F1 gilt immer, solange die App offen ist.
@@ -283,13 +300,7 @@ extension _Tastatur on _HomeState {
         (defaultTargetPlatform == TargetPlatform.macOS && tasten.isMetaPressed);
     final alt = tasten.isAltPressed;
     if (strg == alt || tasten.isShiftPressed) return null;
-    // Erst wenn es eine Identitaet und eine Chatliste gibt — und nicht, solange
-    // etwas darueber liegt, das eine Antwort will.
-    if (!_schreibtischSchirme.contains(screen) &&
-        !const {'add', 'test', 'hilfe', 'nahHilfe'}.contains(screen)) {
-      return null;
-    }
-    if (enroll != null || _teilenSichtbar || sheet || panic) return null;
+    if (!_hierGiltEinKuerzel) return null;
     if (strg && taste == LogicalKeyboardKey.keyF) return _zurSuche;
     // Am Mac setzt Alt + N beim Schreiben die Tilde (ñ).
     final tilde = alt && defaultTargetPlatform == TargetPlatform.macOS && _tipptInFeld();

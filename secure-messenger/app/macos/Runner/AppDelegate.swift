@@ -36,6 +36,11 @@ class AppDelegate: FlutterAppDelegate {
     for url in urls { EinladungKanal.instanz.nimm(url) }
   }
 
+  /// "Einstellungen …" (Befehl-Komma) und "BitDM-Hilfe" in der Menueleiste oben. Ob es
+  /// gerade geht, weiss Dart: gesperrt oder mitten in der Einrichtung nicht.
+  @IBAction func oeffneEinstellungen(_ sender: Any?) { FensterKanal.instanz.zeige("set") }
+  @IBAction func oeffneHilfe(_ sender: Any?) { FensterKanal.instanz.zeige("hilfe") }
+
   /// Ein Klick auf das Symbol im Dock, waehrend das Fenster verkleinert ist.
   override func applicationShouldHandleReopen(
     _ sender: NSApplication, hasVisibleWindows flag: Bool

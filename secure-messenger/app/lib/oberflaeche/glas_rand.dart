@@ -40,11 +40,14 @@ class GlasRand extends LeafRenderObjectWidget {
   static const auslauf = 10.0;
 
   /// So viel vom Inhalt nimmt er am Fensterrand weg, und so viel unter einer Kapsel.
-  static const amRand = 0.85, unterGlasHell = 0.36, unterGlasDunkel = 0.62;
+  static const amRand = 0.85, unterGlasHell = 0.36, unterGlasDunkel = 0.64;
 
   /// Um so viel kraeftiger sind die Farben dort: gedaempft wird die Helligkeit, nicht das
   /// Bunte.
   static const buntHell = 1.25, buntDunkel = 1.8;
+
+  /// So weich ist er neben den Kapseln, und ueber so viele Punkte faengt es an.
+  static const weichDaneben = 6.0, uebergang = 18.0;
 
   /// Unter einer Kapsel nur so weich, dass keine Buchstaben darin stehen. Die Formen eines
   /// Fotos bleiben.
@@ -94,7 +97,6 @@ class RenderGlasRand extends RenderBox {
   RenderGlasRand(this._w);
 
   GlasRand _w;
-  final _gemeinsam = BackdropKey();
 
   /// Unter welchen Kapseln zuletzt ausgespart wurde.
   @visibleForTesting
@@ -146,66 +148,73 @@ class RenderGlasRand extends RenderBox {
   void paint(PaintingContext context, Offset offset) {
     if (_w.linie case final linie?) return _deckend(context.canvas, offset, linie);
     kapseln = _jetzt();
-    final frei = Path();
-    for (final k in kapseln) {
-      frei.addRSuperellipse(k);
-    }
     for (final (hoch, oben) in [(_w.kopf, true), (_w.fuss, false)]) {
-      if (hoch > 0) _rand(context, offset, hoch, oben, frei);
+      if (hoch > 0) _rand(context, offset, hoch, oben);
     }
-    if (kapseln.isNotEmpty) {
-      _filter(
-          context,
-          offset,
-          frei,
-          ui.ImageFilter.compose(
-              outer: ColorFilter.matrix(unterGlas(_w.grund, dunkel: _w.dunkel)),
-              inner: _weich(GlasRand.weichUnterGlas)));
+    // OBEN UND UNTEN FUER SICH: sonst rechnete der Filter ueber die ganze Flaeche dazwischen.
+    for (final oben in const [true, false]) {
+      final hier = Path();
+      for (final k in kapseln) {
+        if ((k.center.dy < size.height / 2) == oben) hier.addRSuperellipse(k);
+      }
+      final b = hier.getBounds();
+      if (b.isEmpty) continue;
+      context.pushClipPath(true, offset, b, hier, (c, o) {
+        c.pushLayer(
+            BackdropFilterLayer(
+                filter: ui.ImageFilter.compose(
+                    outer: ColorFilter.matrix(unterGlas(_w.grund, dunkel: _w.dunkel)),
+                    inner: _weich(GlasRand.weichUnterGlas))),
+            (_, _) {},
+            o);
+      });
     }
   }
 
-  void _rand(PaintingContext context, Offset offset, double hoch, bool oben, Path frei) {
-    // Von [von] bis [bis] Punkt vom Fensterrand weg. Neben der Seitenleiste ganz; ueber
-    // und unter ihr ist nur der schmale Streifen am Rand frei.
-    Path streifen(double von, double bis) {
-      Rect r(double links, double rechts, double a, double b) => oben
-          ? Rect.fromLTRB(links, a, rechts, b)
-          : Rect.fromLTRB(links, size.height - b, rechts, size.height - a);
-      final ab = _w.links == 0 ? 0.0 : _w.links - 10;
-      final p = Path()..addRect(r(ab, size.width, von, bis));
-      if (ab > 0 && von < 8) p.addRect(r(0, ab, von, 8));
-      return Path.combine(PathOperation.difference, p, frei);
-    }
-
+  void _rand(PaintingContext context, Offset offset, double hoch, bool oben) {
     final ende = hoch + GlasRand.auslauf;
-    // ZUM RAND HIN IMMER WEICHER, in kleinen Stufen: eine grosse saehe man als Schnitt durch
-    // die Zeile, unter der sie anfaengt.
-    var bis = ende;
-    for (final weich in const [0.5, 1.1, 1.8, 2.6, 3.6, 4.8]) {
-      _filter(context, offset, streifen(bis - 3, bis), _weich(weich));
-      bis -= 3;
-    }
-    _filter(context, offset, streifen(0, bis), _weich(6));
-    final r = offset & size;
-    final (rand, innen) = oben
-        ? (r.topCenter, r.topCenter + Offset(0, ende))
-        : (r.bottomCenter, r.bottomCenter - Offset(0, ende));
-    context.canvas.drawPath(
-        streifen(0, ende).shift(offset),
-        Paint()
-          ..shader = ui.Gradient.linear(rand, innen,
-              [_w.grund.withValues(alpha: GlasRand.amRand), _w.grund.withValues(alpha: 0)]));
+    final flaeche = Rect.fromLTWH(0, oben ? 0 : size.height - ende, size.width, ende);
+    // EIN FILTER FUER ALLES: in seiner eigenen Ebene bekommt das Verschwommene eine
+    // Deckkraft und Loecher. Streifen mit wachsender Unschaerfe saehen fast gleich aus und
+    // kosteten das Vierfache (nachgemessen).
+    context.pushClipRect(true, offset, flaeche, (c, o) {
+      c.pushLayer(BackdropFilterLayer(filter: _weich(GlasRand.weichDaneben)), (c, o) {
+        // NICHT AUFHEBEN: was still steht, zeichnet Flutter sonst einmal in ein Bild fuer
+        // sich, und was hier mit dem Verschwommenen darunter rechnet, rechnete mit nichts.
+        c.setWillChangeHint();
+        final r = flaeche.shift(o);
+        final (rand, innen) =
+            oben ? (r.topCenter, r.bottomCenter) : (r.bottomCenter, r.topCenter);
+        final voll = 1 - GlasRand.uebergang / ende;
+        final loecher = Path();
+        for (final k in kapseln) {
+          if (k.outerRect.overlaps(flaeche)) loecher.addRSuperellipse(k.shift(o));
+        }
+        // UNTER DER SEITENLEISTE NICHT, er naehme ihr die Farbe. Um sie herum schon.
+        if (_w.links > 0) {
+          loecher.addRect(Rect.fromLTRB(r.left + 8, oben ? r.top + 8 : r.top,
+              r.left + _w.links - 10, oben ? r.bottom : r.bottom - 8));
+        }
+        c.canvas
+          ..drawRect(
+              r,
+              Paint()
+                ..blendMode = BlendMode.srcATop
+                ..shader = ui.Gradient.linear(rand, innen,
+                    [_w.grund.withValues(alpha: GlasRand.amRand), _w.grund.withValues(alpha: 0)]))
+          ..drawRect(
+              r,
+              Paint()
+                ..blendMode = BlendMode.dstIn
+                ..shader = ui.Gradient.linear(rand, innen,
+                    const [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)], [0, voll, 1]))
+          ..drawPath(loecher, Paint()..blendMode = BlendMode.dstOut);
+      }, o);
+    });
   }
 
   static ui.ImageFilter _weich(double staerke) =>
       ui.ImageFilter.blur(sigmaX: staerke, sigmaY: staerke, tileMode: TileMode.mirror);
-
-  void _filter(PaintingContext context, Offset offset, Path wo, ui.ImageFilter was) {
-    context.pushClipPath(true, offset, wo.getBounds(), wo, (c, o) {
-      c.pushLayer(
-          BackdropFilterLayer(filter: was)..backdropKey = _gemeinsam, (_, _) {}, o);
-    });
-  }
 
   void _deckend(Canvas canvas, Offset offset, Color linie) {
     final r = offset & size;

@@ -58,7 +58,7 @@ final class FensterKanal {
   }
 
   /// Sagt Dart, ob das Fenster da ist. Warum Flutters eigene Meldung nicht
-  /// genuegt, steht bei Fenster.horcheSichtbar.
+  /// genuegt, steht bei Fenster.horche.
   private var zuletztDa = true
 
   private func horche(_ fenster: NSWindow) {
@@ -76,6 +76,9 @@ final class FensterKanal {
       }
     }
   }
+
+  /// Bittet Dart um eine Seite (Fenster.horche).
+  func zeige(_ seite: String) { kanal?.invokeMethod("seite", arguments: seite) }
 
   func pruefe(_ fenster: NSWindow?) {
     guard let f = fenster else { return }

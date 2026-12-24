@@ -1,6 +1,6 @@
 /* Das Hauptmenue auf Deutsch, mit Apples eigenen Worten. Die Kennungen stehen in Base.lproj/MainMenu.xib. */
 "5kV-Vb-QxS.title" = "Über APP_NAME"; /* About APP_NAME */
-"BOF-NM-1cW.title" = "Einstellungen …"; /* Preferences… */
+"BOF-NM-1cW.title" = "Einstellungen …"; /* Settings… */
 "NMo-om-nkz.title" = "Dienste"; /* Services */
 "hz9-B4-Xy5.title" = "Dienste"; /* Services */
 "Olw-nP-bQN.title" = "APP_NAME ausblenden"; /* Hide APP_NAME */
@@ -61,3 +61,4 @@
 "LE2-aR-0XJ.title" = "Alle nach vorne bringen"; /* Bring All to Front */
 "EPT-qC-fAb.title" = "Hilfe"; /* Help */
 "rJ0-wn-3NY.title" = "Hilfe"; /* Help */
+"bdm-HI-lfe.title" = "BitDM-Hilfe"; /* BitDM Help */

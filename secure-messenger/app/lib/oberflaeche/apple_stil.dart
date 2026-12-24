@@ -68,7 +68,7 @@ class AppleFarben {
     // (docs/APPLE.md).
     glasText = dunkel ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
     glasText2 = glasText.withValues(
-        alpha: hoch ? 0.92 : stand.deckend ? 0.66 : dunkel ? 0.74 : 0.7);
+        alpha: hoch ? 0.92 : stand.deckend ? 0.66 : dunkel ? 0.8 : 0.7);
     // IN DER SEITENLEISTE laeuft hoechstens ein weicher Widerschein vorbei
     // ([AppleSpiegel]): dort darf Gedaempftes gedaempft aussehen, und ein Platzhalter nicht
     // wie etwas Getipptes.
