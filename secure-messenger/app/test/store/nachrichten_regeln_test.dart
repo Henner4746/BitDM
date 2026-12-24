@@ -183,6 +183,43 @@ void main() {
     });
   });
 
+  group('Die Frist gilt auch nach der eigenen Uhr', () {
+    /// Eine Nachricht von Anna, die vor [tagen] Tagen hier ankam; ihre eigene
+    /// Zeitangabe ist [t0].
+    void empfangenVor(int tagen) {
+      lege('m1', anna, 'steht');
+      db.raw.execute('UPDATE messages SET received_at = ? WHERE id = ?', [
+        DateTime.now()
+            .toUtc()
+            .subtract(Duration(days: tagen))
+            .millisecondsSinceEpoch,
+        'm1',
+      ]);
+    }
+
+    final gleichDanach = t0.add(const Duration(minutes: 1));
+
+    test('NACH 60 TAGEN GEHT NICHTS MEHR, egal welche Zeit darin steht', () {
+      empfangenVor(60);
+      expect(
+          chats.widerrufe(anna, anna, 'm1', gleichDanach,
+              frist: kWiderrufsFrist),
+          isNull);
+      expect(bearbeite('m1', anna, 'anders', gleichDanach), isFalse);
+      expect(hole('m1', anna).text, 'steht');
+      expect(hole('m1', anna).widerrufen, isFalse);
+    });
+
+    test('NACH 28 TAGEN NOCH: so lange kann beides unterwegs sein', () {
+      empfangenVor(28);
+      expect(bearbeite('m1', anna, 'anders', gleichDanach), isTrue);
+      expect(
+          chats.widerrufe(anna, anna, 'm1', gleichDanach,
+              frist: kWiderrufsFrist),
+          isNotNull);
+    });
+  });
+
   group('Reaktionen', () {
     test('EINE JE PERSON, DIE NEUE ERSETZT DIE ALTE, LEER NIMMT SIE ZURUECK', () {
       lege('m1', anna, 'x');

@@ -1045,7 +1045,9 @@ class ChatRepository {
   /// * nur neuere als die zuletzt uebernommene ([am]) — zwei Wege koennen
   ///   die Reihenfolge vertauschen,
   /// * nur innerhalb von [frist] nach dem Absenden, gerechnet in der Uhr des
-  ///   ABSENDERS auf beiden Seiten; die Uhr des Empfaengers kommt nicht vor.
+  ///   ABSENDERS auf beiden Seiten,
+  /// * und nur, solange der Empfang HIER nicht laenger her ist als [frist] plus
+  ///   die laengste Laufzeit ([_nochRechtzeitig], die eigene Uhr).
   ///
   /// [store] ist der Sitzungsfortschritt beim Empfang — dieselbe
   /// Transaktion, aus demselben Grund wie in [speichereEmpfangen].
@@ -1063,7 +1065,7 @@ class ChatRepository {
           'WHERE chat_id = ? AND sender_id = ? AND id = ? AND kind = ? '
           '  AND widerrufen = 0 AND bearbeitet_zahl < ? '
           '  AND (bearbeitet_at IS NULL OR bearbeitet_at < ?) '
-          '  AND ? - sent_at BETWEEN 0 AND ?',
+          '  AND ? - sent_at BETWEEN 0 AND ? AND $_nochRechtzeitig',
           [
             text,
             t,
@@ -1075,6 +1077,7 @@ class ChatRepository {
             t,
             t,
             frist.inMilliseconds,
+            _fruehesterEmpfang(frist),
           ]);
       ging = raw.updatedRows > 0;
       if (store != null) SignalStoreRepository.schreibeDelta(raw, store);
@@ -1082,6 +1085,21 @@ class ChatRepository {
     store?.markClean();
     return ging;
   }
+
+  /// DIE FRIST NACH DER EIGENEN UHR, fuer [bearbeite] und [widerrufe]. Beide
+  /// Zeiten der Regel davor nennt der Absender; der Empfang steht hier fest.
+  /// Eigene Nachrichten haben keinen (`received_at` ist NULL) und bleiben bei
+  /// der Regel davor.
+  static const _nochRechtzeitig = '(received_at IS NULL OR received_at >= ?)';
+
+  /// Wie lange eine Bearbeitung oder ein Widerruf hoechstens unterwegs sein
+  /// kann: 14 Tage im Ausgang des Absenders und danach 14 beim Relay.
+  static const Duration steuerungUnterwegs = Duration(days: 28);
+
+  static int _fruehesterEmpfang(Duration frist) => DateTime.now()
+      .toUtc()
+      .subtract(frist + steuerungUnterwegs)
+      .millisecondsSinceEpoch;
 
   /// Aendert den Text einer GEPLANTEN eigenen Nachricht, deren Zeit noch nicht
   /// da ist. Sie liegt nur hier: es gibt niemanden, dem eine Bearbeitung zu
@@ -1156,8 +1174,8 @@ class ChatRepository {
   /// "Fuer alle loeschen": leert eine Nachricht und laesst die Stelle stehen.
   ///
   /// Dieselben Regeln fuer den Absender wie bei [bearbeite]; die Frist
-  /// ([frist]) gilt, gerechnet in der Uhr des Absenders. Anhang und
-  /// Reaktionen fallen mit weg.
+  /// ([frist]) gilt genauso, in der Uhr des Absenders und ab dem Empfang hier.
+  /// Anhang und Reaktionen fallen mit weg.
   ///
   /// Rueckgabe: die lokalen Dateien — der Aufrufer muss sie loeschen, sonst
   /// laege der "geloeschte" Anhang weiter im Speicher. Null, wenn nichts
@@ -1171,8 +1189,15 @@ class ChatRepository {
       raw.execute(
           "UPDATE messages SET body = '', widerrufen = 1, angeheftet = NULL "
           'WHERE chat_id = ? AND sender_id = ? AND id = ? AND widerrufen = 0 '
-          '  AND ? - sent_at BETWEEN 0 AND ?',
-          [chatId, senderId, id, t, frist.inMilliseconds]);
+          '  AND ? - sent_at BETWEEN 0 AND ? AND $_nochRechtzeitig',
+          [
+            chatId,
+            senderId,
+            id,
+            t,
+            frist.inMilliseconds,
+            _fruehesterEmpfang(frist),
+          ]);
       if (raw.updatedRows > 0) {
         final dateien = _anhangDateien(
             raw,
