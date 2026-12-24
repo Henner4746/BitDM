@@ -287,7 +287,14 @@ extension Geraeteverwaltung on RealMessengerCore {
 
   Future<bool> _mitRelayMitGeraeten(RelayClient relay) async {
     var roh = await relay.holeGeraeteliste(myId);
-    if (roh == null) {
+    // "KEINE LISTE" LOESCHT KEINE GESEHENE (docs/MEHRGERAETE.md §16.3 Punkt 6).
+    // Neu angelegt wird nur, wenn dieses Geraet noch nie eine kannte. Sonst
+    // gilt unten die gemerkte weiter, und "Geraete verwalten" sagt, dass der
+    // Relay sie nicht ausliefert ([_vergleicheMitRelay]).
+    final gemerkt = _listeVon(myId);
+    if (roh == null && gemerkt != null) {
+      roh = await _reicheErsteFassungNach(relay, gemerkt);
+    } else if (roh == null) {
       final angelegt = await _legeListeAn(relay);
       if (angelegt == null) return _ohneListe();
       if (angelegt) return true;
@@ -321,6 +328,25 @@ extension Geraeteverwaltung on RealMessengerCore {
     // vollen Geraetedeckel; ein ausdruecklicher Versuch hebt sie auf.
     _abgewiesen = true;
     return false;
+  }
+
+  /// Der Relay kennt die gemerkte Liste [gemerkt] nicht (neue Datenbank, ein
+  /// anderer Relay): FASSUNG 1 bekommt er wieder, Zeichen fuer Zeichen
+  /// dieselbe. Eine spaetere nimmt er ohne ihre Vorgaenger nicht an (§8.3).
+  /// Rueckgabe: was er danach ausliefert, oder null.
+  Future<Map<String, Object?>?> _reicheErsteFassungNach(
+      RelayClient relay, Geraeteliste gemerkt) async {
+    final gs = _eigenerSchluesselOderNull();
+    if (gemerkt.epoche != 1 || gs == null || !gemerkt.enthaelt(geraetId, gs)) {
+      return null;
+    }
+    try {
+      await relay.setzeGeraeteliste(gemerkt);
+    } on RelayException {
+      // Kennt er keine Listen oder war jemand schneller: die gemerkte gilt.
+      return null;
+    }
+    return relay.holeGeraeteliste(myId);
   }
 
   /// Ohne Geraeteliste (alter Relay, Attrappe): alles wie vorher.
@@ -365,9 +391,12 @@ extension Geraeteverwaltung on RealMessengerCore {
     if (liste.geraete.length > 1 && _db!.meta('geraeteliste_mitglied') == null) {
       _setzeMeta('abgleich', 'voll:0');
     }
+    // NUR VORWAERTS: an diesem Merker haengt, ob eine Liste ohne dieses Geraet
+    // neu genug ist, um es abzumelden.
     _db!.transaction((raw) => raw.execute(
         'INSERT INTO meta (key, value) VALUES (?,?) '
-        'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        'ON CONFLICT(key) DO UPDATE SET value = excluded.value '
+        'WHERE CAST(excluded.value AS INTEGER) > CAST(meta.value AS INTEGER)',
         ['geraeteliste_mitglied', '${liste.epoche}']));
     _beitrittsTimer?.cancel();
     _beitrittsTimer = null;
@@ -663,14 +692,11 @@ extension Geraeteverwaltung on RealMessengerCore {
   }
 
   /// Fuer die EIGENE Liste nach einer eigenen Aenderung: die eben selbst
-  /// unterschriebene Fassung gilt sofort.
+  /// unterschriebene Fassung gilt sofort — aber nie vor einer neueren, die
+  /// inzwischen Ende-zu-Ende kam.
   void _uebernimmEigeneListe(Geraeteliste neu) {
     final vorige = _listeVon(myId);
-    if (vorige != null && neu.epoche <= vorige.epoche) {
-      // Nur nach einem Zuruecksetzen eines verlorenen Relays (Epoche 1 neu
-      // angelegt) — dann gilt, was wir selbst gerade gesetzt haben.
-      if (neu.epoche != 1) return;
-    }
+    if (vorige != null && neu.epoche <= vorige.epoche) return;
     _speichereListe(myId, neu);
     _meldeGeraete();
   }

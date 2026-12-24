@@ -327,7 +327,12 @@ gibt es keinen passenden Nachweis, und 80 Bit lassen sich nicht durchprobieren.
 - **Eigene Liste nach jedem Verbinden**, vor der Anmeldung: pruefen (beide
   Signaturen, kanonisch, Adresse), nie hinter eine schon gesehene Epoche
   zurueck.
-  - Keine Liste: Fassung 1 mit sich allein anlegen.
+  - Keine Liste, und dieses Geraet kennt auch keine: Fassung 1 mit sich
+    allein anlegen.
+  - Keine Liste, aber dieses Geraet kennt eine: die gemerkte gilt weiter
+    (`MEHRGERAETE.md` §16.3 Punkt 6). Fassung 1 bekommt der Relay unveraendert
+    wieder; bei einer spaeteren warnt "Geraete verwalten" (§12.4). Der Merker
+    geht nie zurueck.
   - Selbst drin (Kennung UND Geraeteschluessel): weiter wie bisher, Merker
     `geraeteliste_mitglied = epoche`.
   - Nicht drin, Merker gesetzt, Epoche hoeher: **abgemeldet** (unten).
@@ -450,9 +455,12 @@ sind seither dabei.
   `main.dart` nachruesten.
 - **Umbenennen von Geraeten** und **"zuletzt gesehen"** in der Liste: nicht
   gebaut. Der Name ist die Plattform ("Android", "Windows" …) plus Datum.
-- **Relay verliert seine Datenbank:** das erste Geraet legt neu an (Epoche 1);
-  die anderen sehen eine aeltere Epoche, als sie kennen, und behandeln sie als
-  Rueckschritt — sie muessen neu beitreten. Selten, aber dann laestig.
+- **Relay verliert seine Datenbank (oder Wechsel auf einen anderen Relay):**
+  Fassung 1 legt das Geraet dort unveraendert wieder an. Kannte es schon eine
+  spaetere, bleibt es bei ihr, und alle Geraete der Liste verbinden sich wie
+  Adressen ohne Liste (§8.4). Geraete hinzufuegen, abmelden oder zuruecksetzen
+  scheitert dann mit 409, denn ohne Vorgaenger nimmt der Relay nur Epoche 1.
+  Offen: eine hoehere, doppelt unterschriebene Fassung als Anlage annehmen.
 - **Kennung eines abgemeldeten Geraets** kann ein spaeteres Geraet zufaellig
   wieder bekommen (1 zu ~120). Gegenstellen verwerfen die alte Sitzung, sobald
   sie die neue Fassung sehen (Schluessel geaendert); bis dahin kann eine
@@ -626,7 +634,8 @@ ohnehin. Jeder Abruf kostet eine Marke derselben Herkunftsbremse wie
 `/prekey`. Ist die gelieferte aelter oder anders, zeigt "Geraete
 verwalten" eine Warnung: "Der Server liefert deine letzte Aenderung der
 Geraeteliste nicht aus. Deine Kontakte erfahren sie trotzdem ueber deine
-Nachrichten. Bleibt dieser Hinweis, vertrau diesem Server nicht." Liefert er
+Nachrichten. Bleibt dieser Hinweis, vertrau diesem Server nicht." Dasselbe
+gilt, wenn er gar keine Liste liefert, obwohl die App eine kennt. Liefert er
 sie spaeter, faellt die Warnung beim naechsten Vergleich.
 
 Grenze: Ein Relay, der gezielt luegt, zeigt dem Besitzer die Wahrheit. Dagegen

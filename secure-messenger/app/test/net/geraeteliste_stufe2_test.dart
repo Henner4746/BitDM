@@ -192,6 +192,136 @@ void main() {
         reason: 'nie zurueck hinter eine gesehene Epoche');
   });
 
+  /// Ein Relay, der fuer die eigene Adresse ein Geraet 5 mit echtem, von uns
+  /// unterschriebenem Buendel anbietet — ob es eine Sitzung bekommt, haengt
+  /// dann allein an der Liste.
+  Future<void> bieteGeraet5An() async {
+    final speicher = await eigenerSpeicher();
+    final spk = neuerSpk(speicher.identity.keyPair, 55);
+    final kyber = neuerKyber(speicher.identity.keyPair, 55);
+    final geraet5 = <String, Object?>{
+      'device_id': 5,
+      'registration_id': 99,
+      'signed_prekey_id': spk.id(),
+      'signed_prekey': base64.encode(spk.publicKey()),
+      'signed_prekey_sig': base64.encode(spk.signature()),
+      'kyber_prekey_id': kyber.id(),
+      'kyber_prekey': base64.encode(kyber.getPublicKey().serialize()),
+      'kyber_prekey_sig': base64.encode(kyber.signature()),
+    };
+    lage.liste = [kern.geraetId, 5];
+    lage.buendel = (wen) => wen == kern.myId
+        ? {
+            'user_id': kern.myId,
+            'identity_key': base64.encode(speicher.identity.rawPublicKey),
+            ...geraet5,
+            'geraete': [geraet5],
+          }
+        : <String, Object?>{};
+  }
+
+  /// Eine Fassung der eigenen Liste; ohne [mit] unterschreibt dieses Geraet.
+  Future<Geraeteliste> eigeneFassung(int epoche, List<GeraeteEintrag> geraete,
+          {(int, PrivateKey)? mit}) async =>
+      Geraeteliste.unterschreibe(
+        identitaet: await ich(),
+        geraeteschluessel: mit?.$2 ?? meinGeraeteschluessel(),
+        epoche: epoche,
+        geraete: geraete,
+        unterzeichner: mit?.$1 ?? kern.geraetId,
+      );
+
+  int gemerkteEpoche() => Geraeteliste.pruefe(
+          jsonDecode(
+              kern.datenbankFuerTest.meta('geraeteliste:${kern.myId}')!),
+          adresse: kern.myId)
+      .epoche;
+  int merker() =>
+      int.parse(kern.datenbankFuerTest.meta('geraeteliste_mitglied')!);
+
+  Future<void> nimmFassung(Geraeteliste l) async {
+    lage.listen[kern.myId] = l.alsJson();
+    relay().herein(RelayGeraetelisteNeu(l.epoche));
+    expect(await warteBis(() => gemerkteEpoche() == l.epoche), isTrue);
+  }
+
+  Future<void> neuVerbinden() async {
+    await kern.disconnect();
+    await kern.connect();
+  }
+
+  group('Der Relay kennt die eigene Liste ploetzlich nicht mehr', () {
+    test('DIE GEMERKTE FASSUNG GILT WEITER — auch gegen eine aeltere danach',
+        () async {
+      await bieteGeraet5An();
+      final eins = eigeneListe();
+      final gs5 = PrivateKey.generate();
+      final zwei = await eigeneFassung(
+          2, [...eins.geraete, GeraeteEintrag(5, rohOeffentlich(gs5), '')]);
+      final drei = await eigeneFassung(3, eins.geraete);
+      await nimmFassung(zwei);
+      expect(await warteBis(() => sitzungen().any((s) => s.endsWith(':5'))),
+          isTrue,
+          reason: 'GEGENPROBE: in der Liste bekommt Geraet 5 seine Sitzung');
+      await nimmFassung(drei);
+      expect(await warteBis(() => !sitzungen().any((s) => s.endsWith(':5'))),
+          isTrue);
+      await neuVerbinden();
+      expect(merker(), 3);
+
+      lage.listen.remove(kern.myId);
+      await neuVerbinden();
+      expect(kern.connectionState, ConnectionState.online);
+      expect(kern.geraeteStand, ListenStand.mitglied);
+      expect(relay().geraeteSchluessel, isNotNull);
+      expect(gemerkteEpoche(), 3, reason: 'nie zurueck hinter eine gesehene');
+      expect(merker(), 3);
+      expect(kern.relayVerschweigtListe, 3,
+          reason: '"Geraete verwalten" muss es sagen');
+
+      lage.listen[kern.myId] = zwei.alsJson();
+      relay().herein(const RelayGeraetelisteNeu(2));
+      await neuVerbinden();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(gemerkteEpoche(), 3);
+      expect(sitzungen().where((s) => s.endsWith(':5')), isEmpty,
+          reason: 'Geraet 5 ist seit Fassung 3 abgemeldet');
+    });
+
+    test('EINE AELTERE FASSUNG OHNE DIESES GERAET MELDET ES DANACH NICHT AB',
+        () async {
+      final ichHier = eigeneListe().geraete;
+      final gs5 = PrivateKey.generate();
+      final e5 = GeraeteEintrag(5, rohOeffentlich(gs5), '');
+      // In Fassung 3 stand nur Geraet 5; seit Fassung 4 ist dieses dabei.
+      final drei = await eigeneFassung(3, [e5], mit: (5, gs5));
+      await nimmFassung(
+          await eigeneFassung(4, [...ichHier, e5], mit: (5, gs5)));
+      await neuVerbinden();
+
+      lage.listen.remove(kern.myId);
+      await neuVerbinden();
+      lage.listen[kern.myId] = drei.alsJson();
+      await neuVerbinden();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      expect(kern.geraeteStand, ListenStand.mitglied);
+      expect(await kern.secretStore.read(), isNotNull,
+          reason: 'die Woerter gehen nur bei einer NEUEREN Liste ohne uns');
+    });
+
+    test('FASSUNG 1 BEKOMMT ER WIEDER, Zeichen fuer Zeichen dieselbe', () async {
+      final eins = eigeneListe();
+      lage.listen.remove(kern.myId);
+      await neuVerbinden();
+      expect(kern.geraeteStand, ListenStand.mitglied);
+      expect(eigeneListe().roh, eins.roh,
+          reason: 'eine zweite Fassung 1 saehe fuer Kontakte aus wie ein '
+              'Widerspruch');
+      expect(kern.relayVerschweigtListe, isNull);
+    });
+  });
+
   test(
       'AN EIN GERAET AUSSERHALB DER LISTE EINER GEGENSTELLE GEHT NICHTS — '
       'auch wenn der Relay es anbietet', () async {
