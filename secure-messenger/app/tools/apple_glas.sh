@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Bilder von BitDM mit Liquid Glass am Mac, vor drei Hintergruenden:
+# Bilder und Bildzeiten von BitDM im Thema "Liquid Glass" am Mac, hell und dunkel:
 #
 #   tools/apple_glas.sh        nach BITDM_AUS, sonst build/apple-glas
 #
 # Braucht macOS 26 oder neuer, dazu was tools/apple_lauf.sh braucht. Was auf den
-# Bildern ist: integration_test/apple_glas_test.dart.
+# Bildern ist: integration_test/apple_glas_test.dart. Hell und dunkel gelten nur fuer die
+# Probe; am Mac selbst wird nichts umgestellt.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 AUS="${BITDM_AUS:-$PWD/build/apple-glas}"
@@ -31,18 +32,20 @@ BITDM_SCHIRM="$AUS/fensterbild {ziel} mitgrund" "$PY" tools/apple_treffpunkt.py 
 PIDS+=($!)
 sleep 1
 FEHLER=0
-for g in bunt weiss schwarz; do
-  "$AUS/hintergrund" "$g" &
-  H=$!
-  PIDS+=("$H")
-  sleep 1
-  open -n --env BITDM_HINTERGRUND="$g" --stdout "$AUS/$g.log" --stderr "$AUS/$g.log" \
-    "$AUS/BitDM-Glas.app" --args -AppleLanguages '(de)' -AppleLocale de_DE
-  for _ in $(seq 1 90); do [ -f "$AUS/werte/ergebnis-$g" ] && break; sleep 1; done
-  r=$(cat "$AUS/werte/ergebnis-$g" 2>/dev/null || echo "keine Antwort")
-  echo "$g: $r"
+"$AUS/hintergrund" bunt &
+PIDS+=($!)
+sleep 1
+for art in hell dunkel; do
+  # Nur fuer diesen einen Prozess, nicht als Einstellung.
+  WIE=(-NSRequiresAquaSystemAppearance YES)
+  [ "$art" = dunkel ] && WIE=(-AppleInterfaceStyle Dark)
+  open -n --env BITDM_ART="$art" --stdout "$AUS/$art.log" --stderr "$AUS/$art.log" \
+    "$AUS/BitDM-Glas.app" --args -AppleLanguages '(de)' -AppleLocale de_DE "${WIE[@]}"
+  for _ in $(seq 1 240); do [ -f "$AUS/werte/ergebnis-$art" ] && break; sleep 1; done
+  r=$(cat "$AUS/werte/ergebnis-$art" 2>/dev/null || echo "keine Antwort")
+  echo "$art: $r  $(cat "$AUS/werte/bildzeiten-$art" 2>/dev/null || true)"
   [ "$r" = gut ] || FEHLER=1
   pkill -f "$AUS/BitDM-Glas.app" || true
-  kill "$H" || true
+  sleep 1
 done
 exit $FEHLER
