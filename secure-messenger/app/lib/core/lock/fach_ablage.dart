@@ -36,6 +36,13 @@ class DateiFachAblage implements FachAblage {
 
   final File datei;
 
+  /// Hier entsteht der neue Inhalt, siehe [schreibe].
+  late final File _neben = File('${datei.path}.neu');
+
+  /// Ob dieses Objekt schon geschrieben hat. Bis dahin ist eine Nebendatei der
+  /// Rest eines frueheren Laufs.
+  bool _hatGeschrieben = false;
+
   /// Steht da, solange ein Loeschen nicht zu Ende ist (unter Windows haelt ein
   /// anderes Programm die Datei offen). DER NAME SAGT NICHT, WOVON: sonst
   /// verriete gerade er, was hier war.
@@ -63,22 +70,33 @@ class DateiFachAblage implements FachAblage {
   }
 
   @override
-  Future<String> lies() => datei.readAsString();
+  Future<String> lies() async {
+    final inhalt = await datei.readAsString();
+    // Die Hauptdatei ist da und lesbar: dann braucht den Rest niemand mehr.
+    if (!_hatGeschrieben && inhalt.isNotEmpty) {
+      try {
+        if (_neben.existsSync()) _neben.deleteSync();
+      } on FileSystemException {
+        // Die naechste Aenderung ersetzt sie, [loesche] nimmt sie mit.
+      }
+    }
+    return inhalt;
+  }
 
   @override
   Future<void> schreibe(String inhalt) async {
     // Ueber eine Nebendatei und dann umbenennen: ein Absturz mitten im
     // Schreiben liesse sonst eine halbe Datei zurueck — und damit einen
     // Tresor, den niemand mehr oeffnet.
-    final neben = File('${datei.path}.neu');
-    await neben.writeAsString(inhalt, flush: true);
+    _hatGeschrieben = true;
+    await _neben.writeAsString(inhalt, flush: true);
     // VOR dem Umbenennen: der Vermerk gilt der alten Datei. Bliebe er stehen,
     // loeschte der naechste Start die neue. Geht er nicht weg, scheitert das
     // Schreiben.
     final war = _angefangen.existsSync();
     if (war) _angefangen.deleteSync();
     try {
-      await neben.rename(datei.path);
+      await _neben.rename(datei.path);
     } on FileSystemException {
       if (war) _angefangen.writeAsBytesSync(const [], flush: true);
       rethrow;
@@ -88,7 +106,8 @@ class DateiFachAblage implements FachAblage {
   @override
   void loesche() {
     FileSystemException? fehler;
-    for (final f in [datei]) {
+    // Auch die Nebendatei: dort steht dasselbe.
+    for (final f in [datei, _neben]) {
       try {
         if (f.existsSync()) f.deleteSync();
         if (f.existsSync()) throw FileSystemException('noch da', f.path);

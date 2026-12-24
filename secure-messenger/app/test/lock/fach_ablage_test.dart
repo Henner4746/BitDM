@@ -209,6 +209,30 @@ void main() {
     });
   });
 
+  test('die Nebendatei geht beim Loeschen mit, und ein alter Rest beim Lesen',
+      () async {
+    final ordner = Directory.systemTemp.createTempSync('bitdm_neben');
+    addTearDown(() => ordner.deleteSync(recursive: true));
+    final datei = vaultDateiIn(ordner.path);
+    final neben = File('${datei.path}.neu');
+
+    datei.writeAsStringSync('eins');
+    neben.writeAsStringSync('zwei');
+    DateiFachAblage(datei).loesche();
+    expect(ordner.listSync(), isEmpty);
+
+    // Auch wenn es nur die Nebendatei gibt.
+    neben.writeAsStringSync('zwei');
+    DateiFachAblage(datei).loesche();
+    expect(ordner.listSync(), isEmpty);
+
+    datei.writeAsStringSync('eins');
+    neben.writeAsStringSync('zwei');
+    expect(await DateiFachAblage(datei).lies(), 'eins');
+    expect(neben.existsSync(), isFalse);
+    expect(datei.readAsStringSync(), 'eins');
+  });
+
   test('die Datei-Ablage verhaelt sich wie vorher: ersetzt als Ganzes',
       () async {
     final ordner = Directory.systemTemp.createTempSync('bitdm_fach');
