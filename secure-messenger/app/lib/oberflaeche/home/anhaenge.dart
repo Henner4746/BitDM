@@ -167,7 +167,7 @@ extension _Anhaenge on _HomeState {
   /// Dunkler Grund unter einem Knopf, der auf dem Foto liegt: auf hellen
   /// Bildern waren "‹" und "Speichern" sonst kaum zu sehen.
   Widget _aufFoto(Widget knopf) => DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: _deko(
             color: Colors.black54, borderRadius: BorderRadius.circular(8)),
         child: knopf,
       );
@@ -359,7 +359,7 @@ extension _Anhaenge on _HomeState {
       width: 34,
       height: 34,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
+      decoration: _deko(
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: p.line),
       ),
@@ -381,11 +381,11 @@ extension _Anhaenge on _HomeState {
           height: 30,
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
+          decoration: _deko(
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: betont ? p.accent : p.line),
           ),
-          child: Text(text.toUpperCase(),
+          child: Text(gross(text),
               style: mono(
                   size: 10,
                   weight: FontWeight.w600,
@@ -434,9 +434,7 @@ extension _Anhaenge on _HomeState {
       // Die Nachricht sagt "Anhang", der Eintrag fehlt. Sollte es nicht
       // geben — beides wird in derselben Transaktion geschrieben. Falls doch,
       // lieber der Name als eine leere Blase.
-      return Align(
-          alignment: Alignment.centerLeft,
-          child: anhangKopf(m.text, 0, statt: '?'));
+      return _linksBuendig(anhangKopf(m.text, 0, statt: '?'));
     }
 
     final sprache = sprachName.hasMatch(a.name);
@@ -447,11 +445,10 @@ extension _Anhaenge on _HomeState {
     // EINMAL-ANSICHT: kein Name, keine Vorschau, kein Oeffnen fuer den
     // Absender — nur, was es ist und ob es schon angesehen wurde.
     if (a.einmal) {
-      Widget karte() => Align(
-        alignment: Alignment.centerLeft,
+      Widget karte() => _linksBuendig(
         // UMBRECHEN statt ueberlaufen: Marke und Knopf passen schon bei
         // normaler Schrift nicht immer nebeneinander.
-        child: Wrap(spacing: Masse.nah, runSpacing: 6,
+        Wrap(spacing: Masse.nah, runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center, children: [
           marke(t('onceTag')),
           // Die eigene vom anderen Geraet sagt weiter "gesendet".
@@ -481,7 +478,7 @@ extension _Anhaenge on _HomeState {
       return ListenableBuilder(
         listenable: st.spieler,
         builder: (_, _) => st.spieler.istDran((cid, m.id))
-            ? Align(alignment: Alignment.centerLeft, child: sprachSpielerZeile(cid, a))
+            ? _linksBuendig(sprachSpielerZeile(cid, a))
             : karte(),
       );
     }
@@ -489,11 +486,9 @@ extension _Anhaenge on _HomeState {
     // EINE SPRACHNACHRICHT, DIE HIER IST, ist ein Spieler und keine Datei
     // (home/sprach_blase.dart).
     if (sprache && !laeuft && a.zustand == AnhangZustand.da && a.pfad != null) {
-      return Align(
-          alignment: Alignment.centerLeft,
-          child: st.spracheMoeglich
-              ? sprachSpielerZeile(cid, a)
-              : sprachOhneSpieler(cid, a));
+      return _linksBuendig(st.spracheMoeglich
+          ? sprachSpielerZeile(cid, a)
+          : sprachOhneSpieler(cid, a));
     }
 
     // BILDER ZEIGEN, sobald sie da sind. Bis zur Grenze der Vorschau; ein
@@ -503,9 +498,8 @@ extension _Anhaenge on _HomeState {
         istBildName(a.name) &&
         a.groesse <= AppState.vorschauGrenze;
 
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Column(
+    return _linksBuendig(
+      Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -648,7 +642,7 @@ extension _Anhaenge on _HomeState {
           onPressed: () => unawaited(st.brichHolenAb(cid, messageId)),
           // Der Name kommt aus dem Tooltip.
           icon: ExcludeSemantics(
-              child: Text('×', style: TextStyle(color: p.muted, fontSize: 16))),
+              child: _symbol('×', 'xmark', TextStyle(color: p.muted, fontSize: 16))),
         ),
       ]);
 
@@ -666,7 +660,7 @@ extension _Anhaenge on _HomeState {
           child: Container(
             constraints: const BoxConstraints(maxWidth: 252),
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-            decoration: BoxDecoration(
+            decoration: _deko(
               color: p.tint,
               borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(8),
@@ -713,7 +707,7 @@ extension _Anhaenge on _HomeState {
                     onPressed: st.wirdAbgebrochen ? null : st.brichAnhangAb,
                     // Der Name kommt aus dem Tooltip.
                     icon: ExcludeSemantics(
-                        child: Text('×', style: TextStyle(color: p.muted, fontSize: 16))),
+                        child: _symbol('×', 'xmark', TextStyle(color: p.muted, fontSize: 16))),
                   ),
                 ]),
               ],

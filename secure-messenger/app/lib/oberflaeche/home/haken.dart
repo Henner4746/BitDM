@@ -26,6 +26,22 @@ extension _Haken on _HomeState {
 
   Widget _hakenZeichen(Message m, {required bool nichtDa}) {
     final gelesen = !nichtDa && m.status == MessageStatus.read;
+    // IN "LIQUID GLASS" STEHT ES ALS WORT DA, wie in Apples Nachrichten.
+    if (_apple != null) {
+      final wartet = !nichtDa && m.status == MessageStatus.sending;
+      return KeyedSubtree(
+        key: gelesen ? ValueKey('gelesen-${m.id}') : null,
+        child: wartet
+            ? Semantics(
+                label: _hakenAnsage(m, nichtDa: nichtDa),
+                child: Zeichen('clock', groesse: 9, gewicht: Gewicht.mittel, farbe: p.dim))
+            : Text(_hakenAnsage(m, nichtDa: nichtDa),
+                style: mono(
+                    size: 9.5,
+                    weight: gelesen ? FontWeight.w600 : FontWeight.w400,
+                    color: p.dim)),
+      );
+    }
     final text = Text(_haken(m, nichtDa: nichtDa).$1,
         semanticsLabel: _hakenAnsage(m, nichtDa: nichtDa),
         style: mono(size: 9.5, color: gelesen ? p.bg : p.dim));
@@ -33,7 +49,7 @@ extension _Haken on _HomeState {
     return Container(
       key: ValueKey('gelesen-${m.id}'),
       padding: const EdgeInsets.symmetric(horizontal: 3),
-      decoration: BoxDecoration(
+      decoration: _deko(
           color: p.accLight, borderRadius: BorderRadius.circular(3)),
       child: text,
     );

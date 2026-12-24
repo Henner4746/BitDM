@@ -83,7 +83,7 @@ extension _EingabeSenden on _HomeState {
           : t('chat_bedienung.planen_halten'),
       triggerMode: TooltipTriggerMode.manual,
       waitDuration: const Duration(milliseconds: 600),
-      decoration: BoxDecoration(
+      decoration: _deko(
           color: p.surf2,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(color: p.line)),
@@ -130,13 +130,13 @@ extension _EingabeSenden on _HomeState {
         height: Masse.eingabeHoehe,
         alignment: Alignment.center,
         padding: mitWort ? const EdgeInsets.symmetric(horizontal: 18) : null,
-        decoration: BoxDecoration(
+        decoration: _deko(
             color: bereit ? p.accent : p.surf2,
             borderRadius: BorderRadius.circular(Masse.eingabeRund),
             border: Border.all(color: bereit ? p.accent : p.line)),
         child: ExcludeSemantics(
           child: mitWort
-              ? Text(t('send').toUpperCase(),
+              ? Text(gross(t('send')),
                   style: mono(
                       size: 11.5,
                       weight: FontWeight.w600,

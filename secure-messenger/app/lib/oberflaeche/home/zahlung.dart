@@ -202,7 +202,7 @@ extension _Zahlung on _HomeState {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('${t('payReq')} · ${z.waehrung.anzeigename}'.toUpperCase(),
+        Text(gross('${t('payReq')} · ${z.waehrung.anzeigename}'),
             style: mono(size: 9, weight: FontWeight.w600, color: p.accLight, spacing: 1.1)),
         if (z.testnetz != null) _testnetzMarke(z.testnetz!),
         const SizedBox(height: 4),
@@ -323,7 +323,7 @@ extension _Zahlung on _HomeState {
     Widget zeile(String titel, Widget inhalt) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(titel.toUpperCase(),
+            Text(gross(titel),
                 style: mono(size: 9, weight: FontWeight.w600, color: p.dim, spacing: 1.1)),
             const SizedBox(height: 4),
             inhalt,
@@ -331,7 +331,7 @@ extension _Zahlung on _HomeState {
         );
     final ja = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         backgroundColor: p.surf,
         title: Text(t('payAskTitle'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
         content: SingleChildScrollView(
@@ -352,7 +352,7 @@ extension _Zahlung on _HomeState {
                         ),
                       Text(adresseFormatiert(von),
                           key: const ValueKey('zahlung-frage-von'),
-                          style: mono(size: 11.5, color: p.ink, height: 1.45)),
+                          style: _alsKennung(mono(size: 11.5, color: p.ink, height: 1.45))),
                     ]),
                   ),
                 ])),
@@ -362,7 +362,7 @@ extension _Zahlung on _HomeState {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
+                  decoration: _deko(
                       color: p.surf2,
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: p.line)),
@@ -449,7 +449,7 @@ extension _Zahlung on _HomeState {
 
   Future<void> _keineWallet(Zahlungsanfrage z) => showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           backgroundColor: p.surf,
           title: Text(t('payNoWalletTitle'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
           content: Text(t('payNoWallet').replaceFirst('{schema}', z.waehrung.schema),
@@ -473,9 +473,9 @@ extension _Zahlung on _HomeState {
         child: Container(
           key: const ValueKey('zahlung-testnetz'),
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: p.tint, borderRadius: BorderRadius.circular(4), border: Border.all(color: p.tintLine)),
-          child: Text(t('payTestnet').replaceFirst('{n}', netz).toUpperCase(),
+          child: Text(gross(t('payTestnet').replaceFirst('{n}', netz)),
               style: mono(size: 8.5, weight: FontWeight.w600, color: p.tintInk, spacing: 0.8)),
         ),
       );
@@ -492,7 +492,7 @@ extension _Zahlung on _HomeState {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('${t('paySent')} · Bitcoin'.toUpperCase(),
+        Text(gross('${t('paySent')} · Bitcoin'),
             style: mono(size: 9, weight: FontWeight.w600, color: p.accLight, spacing: 1.1)),
         if (b.testnetz != null) _testnetzMarke(b.testnetz!),
         const SizedBox(height: 6),

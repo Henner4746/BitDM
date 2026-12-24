@@ -86,6 +86,16 @@ extension _Sperre on _HomeState {
     setState(() {});
   }
 
+  /// Ueber "Gesperrt": Abstand, und in "Liquid Glass" das Schloss des Systems.
+  Widget _schlossOben() => _apple == null
+      ? const SizedBox(height: 40)
+      : ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Zeichen('lock.fill', groesse: 30, farbe: p.accLight),
+          ),
+        );
+
   /// Der Start kommt nicht weiter: was los ist, dass nichts verloren ist, und
   /// "Erneut versuchen". Mehr nicht.
   Widget _startHaeltAn({
@@ -101,7 +111,7 @@ extension _Sperre on _HomeState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 40),
+          _schlossOben(),
           h2(titel),
           const SizedBox(height: 8),
           Text(text,
@@ -171,7 +181,7 @@ extension _Sperre on _HomeState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(height: eng ? 0 : 40),
+          if (!eng) _schlossOben(),
           h2(t("locked")),
           if (!eng) ...[const SizedBox(height: 8), erklaerung],
           // AM RECHNER bleibt das Fenster oft stundenlang so stehen, und
@@ -318,7 +328,7 @@ extension _Sperre on _HomeState {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           iconBtn('‹', _schliesseSperrHilfe),
-          const SizedBox(width: 11),
+          if (_apple == null) const SizedBox(width: 11),
           Expanded(child: h2(t('n_sperre.titel'), size: 24)),
         ]),
         const SizedBox(height: 12),
@@ -403,7 +413,7 @@ extension _Sperre on _HomeState {
         : const <NeuEinrichten>[];
     final wahl = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('neue-sperre'),
         backgroundColor: p.surf,
         title: Text(t('n_sperre.neuTitel'),
@@ -447,7 +457,7 @@ extension _Sperre on _HomeState {
     Future<bool> frage(String titel, String text, String ja, Key key) async =>
         await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
+          builder: (ctx) => Rueckfrage(
             key: key,
             backgroundColor: p.surf,
             title: Text(titel, style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
@@ -583,7 +593,7 @@ extension _Sperre on _HomeState {
       if (frage == null) return true;
       final ok = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           key: const ValueKey('nachfrage'),
           title: Text(t('confirmTitle')),
           content: Text(frage, style: mono(size: 12, color: p.muted, height: 1.5)),
@@ -621,7 +631,7 @@ extension _Sperre on _HomeState {
     if (arten.length > 1) {
       final gewaehlt = await showDialog<String>(
         context: context,
-        builder: (ctx) => SimpleDialog(
+        builder: (ctx) => Auswahl(
           title: Text(t('freshAuthTitle')),
           children: [
             for (final k in arten)
@@ -689,7 +699,7 @@ extension _Sperre on _HomeState {
       if (!mounted) return false;
       final ok = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           key: const ValueKey('nachweis-woerter'),
           backgroundColor: p.surf,
           // Wie in [_frageGeheimnis].
@@ -807,7 +817,7 @@ extension _Sperre on _HomeState {
   }) {
     return showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         backgroundColor: p.surf,
         // DIE UEBERSCHRIFT ROLLT MIT, und der Rand oben und unten ist schmal:
         // quer mit Tastatur bleiben 160 dp, und Titel und Knoepfe nahmen sie
@@ -873,11 +883,11 @@ extension _Sperre on _HomeState {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 11),
         alignment: Alignment.center,
-        decoration: BoxDecoration(
+        decoration: _deko(
             color: an ? p.tint : p.surf2,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: an ? p.tintLine : p.line)),
-        child: Text(beschriftung.toUpperCase(),
+        child: Text(gross(beschriftung),
             style: mono(
                 size: 11,
                 weight: FontWeight.w500,

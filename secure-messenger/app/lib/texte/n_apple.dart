@@ -29,11 +29,7 @@ const Map<String, Map<String, String>> texteNApple = {
         'No finger is set up on this Mac. Add one in System Settings under Touch ID & Password, then try again.',
     'n_apple.fingerGesperrt':
         'Touch ID is locked after too many attempts. Lock the Mac and sign in with your password once, then it works again.',
-    'n_apple.glas': 'Liquid Glass',
-    'n_apple.glasSub':
-        'The sidebar, the chat header and the message bar let through what is behind the window. The chat itself stays on a calm background.',
-    'n_apple.glasAusgesetzt':
-        'Paused: "Reduce transparency" or "Increase contrast" is on in the accessibility settings of this Mac.',
+    'n_apple.glasSub': 'Apple’s own glass and type. Follows light and dark on your Mac.',
   },
   'de': <String, String>{
     'n_apple.empfangIphone':
@@ -63,10 +59,6 @@ const Map<String, Map<String, String>> texteNApple = {
         'Auf diesem Mac ist kein Finger eingerichtet. Füge einen in den Systemeinstellungen unter Touch ID & Passwort hinzu und versuch es dann noch einmal.',
     'n_apple.fingerGesperrt':
         'Touch ID ist nach zu vielen Versuchen gesperrt. Sperre den Mac und melde dich einmal mit deinem Passwort an, dann geht es wieder.',
-    'n_apple.glas': 'Liquid Glass',
-    'n_apple.glasSub':
-        'Seitenleiste, Kopfzeile und Eingabezeile lassen durch, was hinter dem Fenster liegt. Der Chat selbst bleibt auf ruhigem Grund.',
-    'n_apple.glasAusgesetzt':
-        'Ausgesetzt: In den Bedienungshilfen dieses Macs ist „Transparenz reduzieren“ oder „Kontrast erhöhen“ an.',
+    'n_apple.glasSub': 'Apples eigenes Glas und seine Schrift. Folgt Hell und Dunkel deines Macs.',
   },
 };

@@ -73,7 +73,7 @@ extension _Leitungsansicht on _HomeState {
 
   /// Das Blatt hinter dem Verbindungsstand: was los ist, und "Neu verbinden".
   Future<void> _verbindungsBlatt() async {
-    final pruefen = await showModalBottomSheet<bool>(
+    final pruefen = await zeigeBlatt<bool>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,

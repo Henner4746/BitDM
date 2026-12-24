@@ -22,7 +22,7 @@ extension _Verschluesselung on _HomeState {
       titel: t('barrierefreiheit_semantik.chatInfo'),
       onTapOutside: () => setState(() => sheet = false),
       sheetCard(children: [
-        Center(child: Container(width: 36, height: 3, decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(99)))),
+        Center(child: Container(width: 36, height: 3, decoration: _deko(color: p.line, borderRadius: BorderRadius.circular(99)))),
         const SizedBox(height: 11),
         // ZUERST DER NAME: das ist es, wofuer die meisten dieses Blatt
         // oeffnen. Nur auf diesem Geraet (spitznamen.dart).
@@ -74,7 +74,7 @@ extension _Verschluesselung on _HomeState {
             for (final g in pruefnummer!.groups)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(4)),
+                decoration: _deko(color: p.surf2, borderRadius: BorderRadius.circular(4)),
                 child: Text(g, style: _abschreibStil(size: 16, spacing: 1)),
               ),
           ])),

@@ -51,7 +51,7 @@ extension _WalletTeile on _HomeState {
         '${jahr.isEmpty ? ' ' : ''}${zwei(l.hour)}:${zwei(l.minute)}';
   }
 
-  Widget _walletUeberschrift(String s) => Text(s.toUpperCase(),
+  Widget _walletUeberschrift(String s) => Text(gross(s),
       style: mono(size: 9.5, weight: FontWeight.w600, color: p.dim, spacing: 1.1));
 
   /// Der Server und der Weg zu einem anderen.
@@ -106,7 +106,8 @@ extension _WalletTeile on _HomeState {
   Future<void> _vergissUnklare(BuildContext ctx, WalletVermerk v) async {
     final ja = await showDialog<bool>(
       context: ctx,
-      builder: (c) => AlertDialog(
+      builder: (c) => Rueckfrage(
+        warnend: true,
         backgroundColor: p.surf,
         content: Text(t('n_wallet.vergessenFrage'),
             style: mono(size: 12.5, color: p.ink, height: 1.5)),
@@ -389,7 +390,7 @@ class _WalletServerState extends State<_WalletServer> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => Rueckfrage(
         backgroundColor: p.surf,
         title: Text(t('n_wallet.serverAendern'),
             style: h.mono(size: 15, weight: FontWeight.w600, color: p.ink)),

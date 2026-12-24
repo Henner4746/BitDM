@@ -1,0 +1,404 @@
+// apple_bausteine.dart — das Thema "Liquid Glass": Schrift, Knoepfe, Schalter, Listen.
+//
+// Teil von home.dart (part). Die Bausteine in bausteine.dart fragen [_Thema._apple]
+// und geben hierher ab; wer sie benutzt, merkt davon nichts.
+//
+// DIE MASSE SIND ABGEMESSEN, nicht geschaetzt: NSSwitch, NSSegmentedControl, NSButton
+// und NSBox auf macOS 27.3.1 (24.12.2026).
+part of '../home.dart';
+
+extension _AppleBausteine on _HomeState {
+  /// Die Schriftwuensche des Entwurfs in Apples Graden und Gewichten. Gesperrt wird
+  /// nichts, und die Zeilen stehen enger als in der Pixelschrift.
+  TextStyle _appleSchrift(double size, FontWeight weight, Color? color, double height) {
+    final grad = appleGrad(size);
+    return systemschrift(grad,
+            gewicht: switch (weight.value) { < 450 => FontWeight.w400, > 700 => FontWeight.w700, _ => weight },
+            farbe: color,
+            // Unter 1,25 ist es eine Zeile, darueber ein Absatz.
+            hoehe: height < 1.25 ? height : 1.32)
+        .copyWith(fontFamilyFallback: symbolSchriften);
+  }
+
+  // ---- Knoepfe ----
+
+  /// [AppleKapsel] mit den Farben, die hier gerade gelten: in einer eigenen Blase ist
+  /// auch der Knopf Schrift auf dem Akzent.
+  Widget _appleKapsel(String text, VoidCallback? tun,
+      {bool haupt = false, bool klein = false, bool breit = false, String? zeichen, bool warnend = false, Key? key}) {
+    final inBlase = identical(_palDarin, _apple!.palInBlase);
+    return AppleKapsel(text, tun,
+        key: key,
+        haupt: haupt,
+        klein: klein,
+        breit: breit,
+        zeichen: zeichen,
+        warnend: warnend,
+        fuellung: inBlase ? (haupt ? p.accent : p.tint) : null,
+        schrift: inBlase ? (haupt ? p.onAcc : p.ink) : null);
+  }
+
+  /// [outlineBtn] in diesem Thema. IN DEN EINSTELLUNGEN SIND ALLE GRAU: dort steht in
+  /// jeder zweiten Zeile einer, und ein Dutzend blauer Kapseln sagt nicht mehr, was
+  /// wichtig ist.
+  Widget _appleKnopfWie(String text, VoidCallback? tun,
+      {required bool accent, EdgeInsets? padding, Color? fuellung}) {
+    final hoch = (padding?.vertical ?? 26) >= 24;
+    final haupt = accent && !(screen == 'set' && enroll == null && !panic) || fuellung != null;
+    return _appleKapsel(text, tun, haupt: haupt, klein: !hoch, breit: hoch);
+  }
+
+  /// Ein runder Knopf aus Glas mit einem Zeichen. Das Zeichen liegt im Glas selbst:
+  /// dann antwortet Apples Material auf den Druck, nicht eine Nachahmung.
+  Widget _appleRundknopf(String zeichen, String name, VoidCallback? tun,
+      {Key? key, double groesse = _appleKnopf, double zeichenGroesse = 15, bool imTitel = true, Color? ton, Color? farbe}) {
+    final f = _apple!;
+    return _knopfAnsage(name, tun != null, AppleDruck(
+      key: key,
+      onTap: tun,
+      bau: (ueber, druck, fokus) => ExcludeSemantics(
+        child: AppleRing(
+          an: fokus,
+          farbe: f.akzent,
+          child: GlasForm(
+            formen: _glas,
+            griff: imTitel,
+            lebendig: !f.deckend,
+            zeichen: f.deckend ? null : zeichen,
+            zeichenGroesse: zeichenGroesse,
+            zeichenGewicht: Gewicht.mittel,
+            zeichenFarbe: farbe ?? f.glasText,
+            ton: ton,
+            deckend: f.deckend ? (druck ? f.gruppe : ton ?? f.tafel) : null,
+            linie: f.linie,
+            child: SizedBox.square(
+              dimension: groesse,
+              child: f.deckend
+                  ? Center(
+                      child: Zeichen(zeichen,
+                          groesse: zeichenGroesse, gewicht: Gewicht.mittel, farbe: farbe ?? f.glasText))
+                  : null,
+            ),
+          ),
+        ),
+      ),
+    ));
+  }
+
+  /// Ein Zeichen zum Anklicken ohne eigenes Glas: auf einer Tafel, die schon welches
+  /// ist.
+  Widget _appleZeichenKnopf(String zeichen, String name, VoidCallback? tun,
+      {Key? key, double flaeche = 30, double groesse = 14, Color? farbe}) {
+    final f = _apple!, pal = p;
+    return _knopfAnsage(name, tun != null, AppleDruck(
+      key: key,
+      onTap: tun,
+      bau: (ueber, druck, fokus) => ExcludeSemantics(
+        child: AppleRing(
+          an: fokus,
+          farbe: f.akzent,
+          child: Container(
+            width: flaeche,
+            height: flaeche,
+            alignment: Alignment.center,
+            decoration: ShapeDecoration(
+                color: druck ? f.fuell : ueber ? f.fuellHauch : null, shape: const CircleBorder()),
+            child: Zeichen(zeichen,
+                groesse: groesse, gewicht: Gewicht.mittel, farbe: farbe ?? pal.ink),
+          ),
+        ),
+      ),
+    ));
+  }
+
+  /// Der Kasten eines Eingabefelds.
+  ShapeDecoration get _appleFeldform => ShapeDecoration(
+        color: _apple!.dunkel ? const Color(0x33000000) : const Color(0xB3FFFFFF),
+        shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(11), side: BorderSide(color: p.lineSoft)),
+      );
+
+  /// Eine Menuezeile wie in NSMenu: unter dem Zeiger in der Akzentfarbe.
+  Widget _appleMenueZeile(String text, VoidCallback? tun, String? zeichen, bool warnend) {
+    final f = _apple!;
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: tun != null,
+      child: AppleDruck(
+        onTap: tun,
+        bau: (ueber, druck, fokus) {
+          final an = ueber || druck || fokus;
+          final farbe = tun == null
+              ? f.glasText2.withValues(alpha: 0.5)
+              : an
+                  ? f.aufAkzent
+                  : warnend
+                      ? f.rotText
+                      : f.glasText;
+          return Container(
+            constraints: const BoxConstraints(minHeight: 28),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: ShapeDecoration(
+                color: an ? f.blase : null,
+                shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(8))),
+            child: Row(children: [
+              SizedBox(
+                  width: 26,
+                  child: zeichen == null
+                      ? null
+                      : Align(
+                          alignment: Alignment.centerLeft,
+                          child: Zeichen(zeichen, groesse: 13, farbe: farbe))),
+              Expanded(child: Text(text, style: systemschrift(13, farbe: farbe, hoehe: 1.25))),
+            ]),
+          );
+        },
+      ),
+    );
+  }
+
+  // ---- Listen, wie in den Systemeinstellungen ----
+
+  Widget _appleUeberschrift(String s) => Builder(
+        builder: (ctx) => Padding(
+          // In einem Blatt steht darunter kein Kasten, an dem sie sich ausrichtet.
+          padding: EdgeInsets.fromLTRB(GlasBlatt.umgibt(ctx) ? 0 : 12, 0, 12, 7),
+          child: Semantics(
+              container: true,
+              header: true,
+              child: Text(s, style: systemschrift(13, gewicht: FontWeight.w600, farbe: p.ink))),
+        ),
+      );
+
+  /// Eine Zeile einer gruppierten Liste, ohne eigene Flaeche: die zeichnet die Gruppe
+  /// ([_gruppiert]). Steht sie allein da ([allein]), bringt sie sie mit.
+  Widget _appleZeile(Widget kind, VoidCallback? onTap, {bool knopf = true}) {
+    final f = _apple!;
+    Widget zeile(bool ueber, bool druck, bool fokus) => Container(
+          width: double.infinity,
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          alignment: Alignment.centerLeft,
+          color: druck ? f.fuell : ueber || fokus ? f.fuellHauch : null,
+          child: kind,
+        );
+    final Widget inhalt = onTap == null
+        ? zeile(false, false, false)
+        : AppleDruck(onTap: onTap, bau: zeile);
+    final fertig = onTap == null || !knopf
+        ? inhalt
+        : Semantics(container: true, button: true, child: inhalt);
+    return Builder(builder: (ctx) => _AppleInGruppe.von(ctx) ? fertig : _appleKasten(fertig));
+  }
+
+  Widget _appleKasten(Widget kind, {Color? farbe}) => ClipRSuperellipse(
+        borderRadius: BorderRadius.circular(12),
+        child: ColoredBox(color: farbe ?? _apple!.gruppe, child: kind),
+      );
+
+  /// Macht aus der flachen Kinderliste der Einstellungen gruppierte Listen.
+  ///
+  /// DER ENTWURF SAGT SCHON, WAS ZUSAMMENGEHOERT: 3 Punkt Abstand trennen Zeilen,
+  /// alles darueber trennt Gruppen, und [label6] ist eine Ueberschrift. Daran haengt
+  /// sich das hier, statt fuenfhundert Zeilen Einstellungen ein zweites Mal zu
+  /// schreiben. Was keine Zeile ist, steckt in [_ausserhalb].
+  List<Widget> _gruppiert(List<Widget> kinder) {
+    if (_apple == null) return kinder;
+    final f = _apple!;
+    final aus = <Widget>[];
+    var gruppe = <Widget>[];
+    void schliesse() {
+      if (gruppe.isEmpty) return;
+      final zeilen = gruppe;
+      aus.add(_AppleInGruppe(
+        child: _appleKasten(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, z) in zeilen.indexed) ...[
+            if (i > 0)
+              Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: SizedBox(height: 1, child: ColoredBox(color: f.trenner))),
+            z,
+          ],
+        ])),
+      ));
+      gruppe = [];
+    }
+
+    for (final k in kinder) {
+      switch (k) {
+        case SizedBox(height: final h?, child: null):
+          if (h <= 6) continue;
+          schliesse();
+          aus.add(SizedBox(height: math.max(20, h)));
+        case _Ausserhalb():
+          schliesse();
+          aus.add(k);
+        default:
+          gruppe.add(k);
+      }
+    }
+    schliesse();
+    return aus;
+  }
+
+  /// Etwas in der Liste der Einstellungen, das keine Zeile ist: Ueberschriften und
+  /// Fussnoten. In anderen Themen unveraendert.
+  Widget _ausserhalb(Widget kind) => _apple == null ? kind : _Ausserhalb(child: kind);
+
+  /// NSSwitch: 54 mal 24, der Knopf 33 mal 20.
+  Widget _appleSchalter(bool an) {
+    final f = _apple!;
+    return AnimatedContainer(
+      duration: Bewegung.aus(context) ? Duration.zero : const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      width: 54,
+      height: 24,
+      padding: const EdgeInsets.all(2),
+      alignment: an ? Alignment.centerRight : Alignment.centerLeft,
+      decoration: ShapeDecoration(
+          color: an ? f.akzent : f.fuell,
+          shape: StadiumBorder(
+              side: f.stand.mehrKontrast ? BorderSide(color: f.text2) : BorderSide.none)),
+      child: Container(
+        width: 33,
+        height: 20,
+        decoration: const ShapeDecoration(
+          color: Colors.white,
+          shape: StadiumBorder(),
+          shadows: [BoxShadow(color: Color(0x26000000), blurRadius: 4, offset: Offset(0, 1))],
+        ),
+      ),
+    );
+  }
+
+  /// NSSegmentedControl in Kapselform: grauer Grund, die Wahl eine Stufe kraeftiger.
+  Widget _appleSegmente(List<String> keys, List<String> labels, String cur, ValueChanged<String> onPick,
+      {List<Widget?>? zeichen, List<Key>? schluessel, double hoehe = 28}) {
+    final f = _apple!;
+    final wahl = keys.indexOf(cur);
+    return Container(
+      height: hoehe,
+      decoration: ShapeDecoration(color: f.fuellZart, shape: const StadiumBorder()),
+      child: Stack(children: [
+        // Die Wahl gleitet, wie im System.
+        if (wahl >= 0)
+          AnimatedAlign(
+            duration: Bewegung.aus(context) ? Duration.zero : const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment(keys.length == 1 ? 0 : -1 + 2 * wahl / (keys.length - 1), 0),
+            child: FractionallySizedBox(
+              widthFactor: 1 / keys.length,
+              heightFactor: 1,
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: f.dunkel ? const Color(0xFF636366) : Colors.white,
+                    shape: StadiumBorder(
+                        side: f.stand.mehrKontrast ? BorderSide(color: f.text2) : BorderSide.none),
+                    shadows: const [BoxShadow(color: Color(0x1F000000), blurRadius: 4, offset: Offset(0, 1))],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        Row(children: [
+          for (final (i, k) in keys.indexed)
+            Expanded(
+              child: Semantics(
+                container: true,
+                button: true,
+                selected: i == wahl,
+                child: AppleDruck(
+                  key: schluessel?[i],
+                  onTap: () => onPick(k),
+                  bau: (ueber, druck, fokus) => AppleRing(
+                    an: fokus,
+                    farbe: f.akzent,
+                    child: Container(
+                      height: hoehe,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: zeichen?[i] ??
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(labels[i],
+                                maxLines: 1,
+                                style: systemschrift(12,
+                                    gewicht: i == wahl ? FontWeight.w600 : FontWeight.w500, farbe: f.text)),
+                          ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ]),
+    );
+  }
+
+  /// Ein ruhiger Hinweis oder eine Warnung, mit dem Zeichen, das Apple dafuer nimmt.
+  Widget _appleHinweis(String text, {bool warnend = false, Widget? dazu}) {
+    final f = _apple!;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: ShapeDecoration(
+        color: warnend ? f.orange.withValues(alpha: f.dunkel ? 0.18 : 0.14) : f.fuellHauch,
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: ExcludeSemantics(
+            child: Zeichen(warnend ? 'exclamationmark.triangle.fill' : 'info.circle',
+                groesse: 13, farbe: warnend ? f.orange : p.muted),
+          ),
+        ),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(text, style: systemschrift(12, farbe: p.ink, hoehe: 1.32)),
+            ?dazu,
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Siehe [_AppleBausteine._ausserhalb].
+class _Ausserhalb extends StatelessWidget {
+  const _Ausserhalb({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
+/// Sagt einer Zeile, dass ihre Flaeche schon da ist.
+class _AppleInGruppe extends InheritedWidget {
+  const _AppleInGruppe({required super.child});
+
+  static bool von(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_AppleInGruppe>() != null;
+
+  @override
+  bool updateShouldNotify(_AppleInGruppe alt) => false;
+}
+
+/// Blendet [child] einmal ein, wenn es dazukommt.
+class _Einblenden extends StatelessWidget {
+  const _Einblenden({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: Bewegung.aus(context) ? 1 : 0, end: 1),
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOut,
+        builder: (_, w, kind) => Opacity(opacity: w, child: kind),
+        child: child,
+      );
+}

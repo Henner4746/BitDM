@@ -16,6 +16,23 @@ extension _Gruppen on _HomeState {
             : g.aktiv
                 ? t('groupNew')
                 : t(g.verlassen ? 'groupLeft' : 'n_gruppen.duEntfernt'));
+    if (_apple != null) {
+      final zahl = screen == 'chat' && chat == g.id ? 0 : st.ungelesenIn(g.id);
+      return _appleChatZeile(
+        id: g.id,
+        ansage: _zeilenAnsage(g.name, zahl, unterzeile, zeit, marken),
+        bild: _appleGruppenbild(g, 40),
+        titel: g.name,
+        vorschau: unterzeile,
+        zeit: zeit,
+        zahl: zahl,
+        angeheftet: g.angeheftet,
+        stumm: g.stumm,
+        blass: !g.aktiv,
+        onTap: () => oeffneChat(g.id),
+        menue: (wo) => unterhaltungMenue(g.id, stelle: wo),
+      );
+    }
     // Wie eine Kontaktzeile (contactRow): ein Satz fuer die Vorlesefunktion,
     // mit der Zahl des Ungelesenen. Das InkWell darunter bringt das Antippen
     // und den Langdruck in diesen Knoten.
@@ -135,7 +152,7 @@ extension _Gruppen on _HomeState {
   /// zurueck, und das Blatt zeigt sie, sobald sie da sind — nicht erst nach
   /// dem naechsten Oeffnen.
   void gruppenBlatt(String gid) {
-    showModalBottomSheet<void>(
+    zeigeBlatt<void>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,
@@ -346,7 +363,8 @@ extension _Gruppen on _HomeState {
     if (g == null) return;
     final ja = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
+        warnend: true,
         backgroundColor: p.surf,
         title: Text(
             t('gruppen_verwaltung.entfernenFrage')
@@ -378,7 +396,7 @@ extension _Gruppen on _HomeState {
   Future<void> _nimmWiederAufNachRueckfrage(String gid, String wer) async {
     final ja = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         backgroundColor: p.surf,
         title: Text(
             t('gruppen_verwaltung.wiederFrage')
@@ -412,7 +430,8 @@ extension _Gruppen on _HomeState {
     if (g == null) return;
     final ja = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
+        warnend: true,
         backgroundColor: p.surf,
         scrollable: true,
         title: Text(t('groupLeaveAsk'),
@@ -542,7 +561,7 @@ extension _Gruppen on _HomeState {
     final zuSpaet = m.nichtAngekommen(st.relayStand);
     final fehlt = gingAn
         .any((x) => g.mitglieder.contains(x) && !haben.contains(x));
-    showModalBottomSheet<void>(
+    zeigeBlatt<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(

@@ -22,7 +22,9 @@ extension _Thema on _HomeState {
       {Duration dauer = const Duration(milliseconds: 350), bool sofort = false}) {
     if (neu.id == _thema.id && _vonThema == null) return;
     final ohneBewegung = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    if (sofort || ohneBewegung) {
+    // ZU UND VON "LIQUID GLASS" OHNE UEBERBLENDEN: dort ist nicht die Farbe
+    // anders, sondern das ganze Fenster.
+    if (sofort || ohneBewegung || neu.apple != null || _apple != null) {
       _wechsel.stop();
       setState(() {
         _vonThema = null;
@@ -59,6 +61,9 @@ extension _Thema on _HomeState {
     if (minuten <= 0) return;
     _wanderTakt = Timer.periodic(Duration(minutes: minuten), (_) {
       if (!mounted) return;
+      // "Liquid Glass" bleibt, wo es ist: von dort zoege das Wandern in eine
+      // andere Oberflaeche, nicht in eine andere Farbe.
+      if (_gewaehltesThema.apple != null) return;
       final kreis = wanderKreis(_themen);
       final i = kreis.indexWhere((t) => t.id == _thema.id);
       wechsleThema(kreis[(i + 1) % kreis.length], dauer: const Duration(seconds: 7));
@@ -108,54 +113,78 @@ extension _Thema on _HomeState {
   /// gedaempfter Schrift, die auch klein noch lesbar ist (4,5 : 1), und bei
   /// "Hoher Kontrast" mit kraeftigeren Farben und Linien. Siehe lesbar.dart.
   Pal get p {
+    if (_palDarin case final darin?) return darin;
     final roh = _vonThema == null
         ? _thema.pal
         : Pal.lerp(_vonThema!.pal, _thema.pal, Curves.easeInOut.transform(_wechsel.value));
     final hoch = st.einstellungen.hoherKontrast;
     // Ausserhalb eines Wechsels ist [roh] immer dieselbe const-Instanz; im
     // Wechsel entsteht pro Zugriff eine neue und wird eben neu gerechnet.
-    final glas = _glasAn;
-    if (identical(roh, _lesbarVon) && hoch == _lesbarHoch && glas == _lesbarGlas) {
-      return _lesbarErgebnis!;
-    }
-    var lesbar = lesbarePalette(roh, hoch: hoch);
-    if (glas) lesbar = glasPalette(lesbar);
+    if (identical(roh, _lesbarVon) && hoch == _lesbarHoch) return _lesbarErgebnis!;
     _lesbarVon = roh;
     _lesbarHoch = hoch;
-    _lesbarGlas = glas;
-    _lesbarErgebnis = lesbar;
-    return lesbar;
+    return _lesbarErgebnis = lesbarePalette(roh, hoch: hoch);
   }
 
   List<Color> get avp => _schriftThema.avatar;
 
-  // ---- Liquid Glass (nur Mac, core/glas.dart) ----
+  // ---- Liquid Glass (nur Mac, apple_stil.dart) ----
 
-  /// Eingeschaltet, vorhanden, und die Bedienungshilfen lassen es zu.
-  bool get _glasAn {
+  /// Die Farben des Macs, wenn gerade das Thema "Liquid Glass" gilt, sonst null.
+  ///
+  /// DIE EINE WEICHE. Wo sie null ist, baut sich die Oberflaeche wie immer; was
+  /// sie sonst anders macht, steht in home/apple_*.dart.
+  AppleFarben? get _apple => _schriftThema.apple;
+
+  /// Nimmt einen neuen Stand vom Mac: hell oder dunkel, eine andere Akzentfarbe,
+  /// die Bedienungshilfen, ein Fenster, das nach hinten geht.
+  void _nimmGlasStand() {
+    if (!mounted) return;
     final stand = Glas.instanz.stand.value;
-    return _amMac && st.einstellungen.glas && stand.moeglich && !stand.ausgesetzt;
+    final farbenNeu =
+        !stand.gleicheFarben(_glasStand) || stand.deckend != _glasStand.deckend;
+    _glasStand = stand;
+    setState(() {
+      _themen = bauThemen(systemAkzent: _systemAkzent, glas: stand);
+      if (_thema.apple != null) {
+        _thema = _themen.firstWhere((t) => t.id == _thema.id, orElse: () => _thema);
+      }
+    });
+    // Dialoge und Blaetter nur, wenn sich FARBEN aendern: kommt bloss ein anderes
+    // Fenster nach vorn, muss nicht die ganze App neu gebaut werden.
+    if (farbenNeu && _vonThema == null && _thema.apple != null) anzeigeThema.value = _thema;
+    // War es gewaehlt, aber noch nicht da (erster Start), dann jetzt.
+    if (_gewaehltesThema.id != _thema.id && _gewaehltesThema.apple != null) {
+      wechsleThema(_gewaehltesThema, sofort: true);
+    }
   }
 
-  /// Ob gerade Flaechen davon zu sehen sind. Nur in der Schreibtisch-Anordnung:
-  /// Einrichtung, Sperrbildschirm und ein schmales Fenster bleiben deckend.
-  bool get _glasFlaechen => _glasAn && _amSchreibtisch;
+  /// Was [bau] baut, zeichnet mit [pal] statt mit der Palette des Themas. Gilt nur,
+  /// solange [bau] laeuft; was erst spaeter baut, muss es sich selbst holen.
+  T _mitPalette<T>(Pal pal, T Function() bau) {
+    final vorher = _palDarin;
+    _palDarin = pal;
+    try {
+      return bau();
+    } finally {
+      _palDarin = vorher;
+    }
+  }
 
-  /// So weit reicht die Titelleiste in die Oberflaeche. Ohne Glas gar nicht.
-  double get _glasOben => _glasAn ? Glas.instanz.stand.value.oben : 0;
+  /// Grossbuchstaben, wo der Entwurf sie will. Apple schreibt gewoehnlich, mit
+  /// grossem Anfang: manche dieser Worte stehen in den Texten klein.
+  String gross(String s) => _apple == null
+      ? s.toUpperCase()
+      : s.isEmpty
+          ? s
+          : s.characters.first.toUpperCase() + s.characters.skip(1).string;
 
-  /// [kind] auf Glas, oder unveraendert, wo es keins gibt. Ausserhalb des Macs
-  /// kommt nichts dazwischen.
-  Widget _aufGlas(String id, Widget kind) => _amMac
-      ? GlasFlaeche(
-          // MIT SCHLUESSEL, wie die Eingabezeile selbst: kommt darueber etwas
-          // dazu oder weg, hielte Flutter sie sonst fuer ein anderes Kind.
-          key: ValueKey('glas-$id'),
-          aktiv: _glasFlaechen,
-          id: id,
-          grund: p.bg,
-          child: kind)
-      : kind;
+  /// [stil] fuer etwas, das man Zeichen fuer Zeichen liest: IDs und Pruefnummern.
+  /// Nur im Thema "Liquid Glass" ist das eine eigene Schrift.
+  TextStyle _alsKennung(TextStyle stil, {bool wenn = true}) =>
+      _apple == null || !wenn
+          ? stil
+          : stil.copyWith(fontFamily: sfMono, letterSpacing: 0, fontVariations: const []);
 
   // ---- fonts (bundled locally; the app never fetches them at runtime) ----
   //
@@ -168,6 +197,7 @@ extension _Thema on _HomeState {
     // siehe [_schriftFaktor]. Der Faktor haengt am Bildschirm und nicht nur an
     // der Plattform: die vier fertigen Schreibtisch-Bildschirme sind
     // ausgemessen, wie sie sind, und sollen sich nicht verschieben.
+    if (_apple != null) return _appleSchrift(size, weight, color, height);
     if (_abfolgeImFenster) size *= _schriftFaktor;
     return TextStyle(
       fontFamily: family,
@@ -217,8 +247,12 @@ extension _Thema on _HomeState {
     return LayoutBuilder(builder: (context, platz) {
       final breite = ((platz.maxWidth - 16) / 3).floorToDouble();
       return Wrap(spacing: 8, runSpacing: 8, children: [
+        // ZUERST UND BREIT: es ist als einziges fuer diesen Mac gemacht, und als
+        // zehnte kleine Kachel am Ende fand es niemand.
         for (final th in _themen)
-          Semantics(
+          if (th.apple case final f?) _appleKachel(th, f, platz.maxWidth, th.id == gewaehlt),
+        for (final th in _themen)
+          if (th.apple == null) Semantics(
             button: true,
             selected: th.id == gewaehlt,
             label: th.nameIn(lang),
@@ -235,7 +269,7 @@ extension _Thema on _HomeState {
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: th.pal.bg,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(_apple == null ? 8 : 12),
                   border: Border.all(
                       color: th.id == gewaehlt ? p.accLight : th.pal.line,
                       width: th.id == gewaehlt ? 2 : 1),
@@ -245,14 +279,14 @@ extension _Thema on _HomeState {
                   // zu erkennen, ohne eine ganze Vorschau zu zeichnen.
                   Row(children: [
                     Container(width: 14, height: 14,
-                        decoration: BoxDecoration(color: th.pal.accent, borderRadius: BorderRadius.circular(3))),
+                        decoration: _deko(color: th.pal.accent, borderRadius: BorderRadius.circular(3))),
                     const SizedBox(width: 5),
                     Expanded(child: Container(height: 8,
-                        decoration: BoxDecoration(color: th.pal.surf, borderRadius: BorderRadius.circular(3)))),
+                        decoration: _deko(color: th.pal.surf, borderRadius: BorderRadius.circular(3)))),
                   ]),
                   const SizedBox(height: 5),
                   Container(height: 3, width: breite * 0.45,
-                      decoration: BoxDecoration(color: th.pal.accLight, borderRadius: BorderRadius.circular(2))),
+                      decoration: _deko(color: th.pal.accLight, borderRadius: BorderRadius.circular(2))),
                   const SizedBox(height: 7),
                   // Kleiner statt gekuerzt: bei grosser Schrift hiess "Material
                   // hell" sonst genauso wie "Material", naemlich "Mat…".
@@ -269,5 +303,85 @@ extension _Thema on _HomeState {
           ),
       ]);
     });
+  }
+
+  /// Die Kachel von "Liquid Glass": ein kleines Fenster mit Seitenleiste, Blasen und
+  /// Schreibzeile vor einem bunten Schreibtisch.
+  Widget _appleKachel(Thema th, AppleFarben f, double breite, bool gewaehlt) {
+    final glas = (f.dunkel ? const Color(0xFF1E1E1E) : Colors.white).withValues(alpha: 0.62);
+    final rand = Border.all(color: Colors.white.withValues(alpha: f.dunkel ? 0.22 : 0.7), width: 0.7);
+    Widget tafel(double r, {double? breit, double? hoch, Widget? kind}) => Container(
+        width: breit,
+        height: hoch,
+        decoration: BoxDecoration(color: glas, borderRadius: BorderRadius.circular(r), border: rand),
+        child: kind);
+    Widget blase(double breit, Color farbe) => Container(
+        width: breit,
+        height: 9,
+        decoration: BoxDecoration(color: farbe, borderRadius: BorderRadius.circular(5)));
+    return Semantics(
+      button: true,
+      selected: gewaehlt,
+      label: '${th.nameIn(lang)}. ${t('n_apple.glasSub')}',
+      excludeSemantics: true,
+      onTap: () => _waehleThema(th.id),
+      child: GestureDetector(
+        key: ValueKey('thema-${th.id}'),
+        onTap: () => _waehleThema(th.id),
+        child: Container(
+          width: breite,
+          decoration: BoxDecoration(
+            color: f.grund,
+            borderRadius: BorderRadius.circular(_apple == null ? 8 : 12),
+            border: Border.all(
+                color: gewaehlt ? p.accLight : p.line, width: gewaehlt ? 2 : 1),
+          ),
+          child: Row(children: [
+            ExcludeSemantics(
+              child: Container(
+                width: 128,
+                height: 74,
+                margin: const EdgeInsets.all(5),
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(_apple == null ? 5 : 8),
+                  gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF5AC8FA), Color(0xFF5E5CE6), Color(0xFFFF6482), Color(0xFFFFB340)]),
+                ),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  tafel(6, breit: 34),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      tafel(6, breit: 38, hoch: 11),
+                      const Spacer(),
+                      blase(36, f.fremd),
+                      const SizedBox(height: 3),
+                      Align(alignment: Alignment.centerRight, child: blase(44, f.blase)),
+                      const Spacer(),
+                      tafel(7, breit: double.infinity, hoch: 13),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(0, 8, 10, 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(th.nameIn(lang),
+                      style: systemschrift(14, gewicht: FontWeight.w600, farbe: f.text)),
+                  const SizedBox(height: 2),
+                  Text(t('n_apple.glasSub'), style: systemschrift(11.5, farbe: f.text2, hoehe: 1.3)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 }

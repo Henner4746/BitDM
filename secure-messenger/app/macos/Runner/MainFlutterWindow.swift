@@ -11,8 +11,7 @@ class MainFlutterWindow: NSWindow {
 
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
-    let behaelter = Behaelter(flutterViewController)
-    self.contentViewController = behaelter
+    self.contentViewController = flutterViewController
     title = "BitDM"
 
     // KEIN MERKBILD AUF DER PLATTE: fuer "Fenster beim Neustart wieder oeffnen"
@@ -39,16 +38,35 @@ class MainFlutterWindow: NSWindow {
     SprachKanal.instanz.melde(bote)
     QrKamera.instanz.melde(bote, fenster: self)
     SchluesselfachKanal.instanz.melde(bote)
-    GlasKanal.instanz.melde(bote, fenster: self, behaelter: behaelter)
+    GlasKanal.instanz.melde(flutterViewController, fenster: self)
 
     super.awakeFromNib()
-    // Der Behaelter nimmt keine Tasten an; ohne das gingen die ersten ins Leere.
-    initialFirstResponder = flutterViewController.view
-    makeFirstResponder(flutterViewController.view)
   }
 
   /// Der rote Knopf und Cmd+W. Beim Beenden ruft macOS das nicht.
   override func close() {
     if !Menueleiste.instanz.nimmFenster(self) { super.close() }
+  }
+
+  /// DOPPELKLICK IN DER TITELZONE, nur im Thema "Liquid Glass". Reicht der Inhalt
+  /// unter die Titelleiste, nimmt AppKit den Druck dort nur noch zum Ziehen, und
+  /// vergroessert wuerde nichts mehr.
+  override func sendEvent(_ e: NSEvent) {
+    guard e.type == .leftMouseDown, e.clickCount == 2, styleMask.contains(.fullSizeContentView),
+      !styleMask.contains(.fullScreen), attachedSheet == nil,
+      e.locationInWindow.y > contentLayoutRect.maxY,
+      !GlasKanal.instanz.griff(bei: e.locationInWindow),
+      ![.closeButton, .miniaturizeButton, .zoomButton].contains(where: { art in
+        standardWindowButton(art).map {
+          $0.convert($0.bounds, to: nil).contains(e.locationInWindow)
+        } ?? false
+      })
+    else { return super.sendEvent(e) }
+    // Was er tun soll, steht in den Systemeinstellungen.
+    switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+    case "None": break
+    case "Minimize": performMiniaturize(nil)
+    default: performZoom(nil)
+    }
   }
 }

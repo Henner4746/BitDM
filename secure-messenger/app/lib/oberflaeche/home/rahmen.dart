@@ -132,7 +132,7 @@ extension _Rahmen on _HomeState {
                     // ganzen Rahmen sieht er aus wie ein Dialog, der auf eine
                     // Antwort wartet. Zwei Linien sagen "hier ist die Spalte"
                     // und sonst nichts.
-                    decoration: BoxDecoration(
+                    decoration: _deko(
                       border: Border.symmetric(
                         vertical: BorderSide(color: p.lineSoft),
                       ),
@@ -266,38 +266,6 @@ extension _Rahmen on _HomeState {
         ],
       );
 
-  /// Dasselbe mit Liquid Glass: die Seitenleiste schwebt als eigene Tafel im
-  /// Fenster, bis unter die Ampel links oben. Rechts bleibt der Grund deckend;
-  /// Glas sind dort nur Kopf- und Eingabezeile (unterhaltung.dart).
-  Widget _glasGeruest() {
-    const rand = 8.0;
-    final oben = _glasOben;
-    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(rand, rand, 0, rand),
-        child: SizedBox(
-          width: _listenbreite,
-          child: _aufGlas(
-            'seite',
-            Padding(
-              padding: EdgeInsets.only(top: math.max(0, oben - rand)),
-              child: Column(children: [
-                Expanded(child: chatsScreen()),
-                KeyedSubtree(key: _navSchluessel, child: buildNav()),
-              ]),
-            ),
-          ),
-        ),
-      ),
-      Expanded(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(rand, math.max(rand, oben), rand, rand),
-          child: mitFernBanner(_rechteSpalte()),
-        ),
-      ),
-    ]);
-  }
-
   /// Steht dieser Chat gerade rechts offen? Nur bei zwei Spalten — am Telefon
   /// sieht man Liste und Chat nie zugleich.
   bool _offenDaneben(String id) =>
@@ -310,7 +278,7 @@ extension _Rahmen on _HomeState {
   /// (`foregroundDecoration`) und nicht als Rand, damit nichts verrutscht,
   /// wenn man weiterklickt.
   BoxDecoration? _offenStreifen(String id) => _offenDaneben(id)
-      ? BoxDecoration(
+      ? _deko(
           border: Border(left: BorderSide(color: p.accent, width: 3)))
       : null;
 

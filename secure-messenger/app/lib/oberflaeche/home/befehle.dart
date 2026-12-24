@@ -40,9 +40,9 @@ extension _Befehle on _HomeState {
     final passend = _passendeErwaehnungen();
     if (passend.isEmpty) return const SizedBox.shrink();
     return Container(
-      margin: const EdgeInsets.fromLTRB(17, 0, 17, 8),
+      margin: _leistenRand(),
       padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
+      decoration: _leistenDeko(
           color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
       child: Wrap(spacing: 6, runSpacing: 6, children: [
         for (final (erwaehnung: e, name: name) in passend)
@@ -58,7 +58,7 @@ extension _Befehle on _HomeState {
             },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(99), border: Border.all(color: p.tintLine)),
+              decoration: _deko(borderRadius: BorderRadius.circular(99), border: Border.all(color: p.tintLine)),
               // Mit Namen steht die Kurz-ID dahinter: sie ist es, die gleich
               // in der Nachricht steht.
               child: Text(name == null ? e : '$name · $e',
@@ -125,9 +125,9 @@ extension _Befehle on _HomeState {
     if (passend.isEmpty) return const SizedBox.shrink();
     final marke = _befehlMarke(passend);
     return Container(
-      margin: const EdgeInsets.fromLTRB(17, 0, 17, 8),
+      margin: _leistenRand(),
       padding: const EdgeInsets.symmetric(vertical: 4),
-      decoration: BoxDecoration(
+      decoration: _leistenDeko(
           color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final (i, b) in passend.indexed)
@@ -246,7 +246,8 @@ extension _Befehle on _HomeState {
         }
         final sicher = await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
+          builder: (ctx) => Rueckfrage(
+            warnend: true,
             title: Text(t('wipeAskTitle')),
             content: Text(t('wipeAskText').replaceFirst('{id}', kontaktEinzeilig(cid)),
                 style: mono(size: 12, color: p.muted, height: 1.5)),
@@ -265,30 +266,12 @@ extension _Befehle on _HomeState {
     return false;
   }
 
-  void plusMenue(String cid) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: p.surf,
-      // HOEHER ALS DIE VORGABE, WENN NOETIG. Ohne das darf ein Blatt nur
-      // 9/16 des Bildschirms hoch sein, und das Nachrichtenmenue lief im
-      // Querformat unten ueber (Widget-Test, 600 px Hoehe: 18 px zu viel).
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
-      builder: (ctx) {
-        // [tun] null: abgeschaltet — grau und ohne Wirkung.
-        Widget eintrag(String text, VoidCallback? tun) => InkWell(
-              onTap: tun == null
-                  ? null
-                  : () {
-                      Navigator.pop(ctx);
-                      tun();
-                    },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                child: Text(text, style: mono(size: 13.5, color: tun == null ? p.dim : p.ink)),
-              ),
-            );
+  ///
+  /// [ueber]: die Ecke des Knopfes, ueber dem es als Menue aufgeht ([_zeigeMenue]).
+  void plusMenue(String cid, {Offset? ueber}) {
+    Widget inhalt(BuildContext ctx) {
+        Widget eintrag(String text, VoidCallback? tun, String zeichen) =>
+            _menueZeile(ctx, text, tun, zeichen: zeichen);
         // ABGESCHALTET MIT GRUND statt eines Punkts, der auf Druck nichts tut
         // (so war es am PC bis 17.10.2026). Heute nur noch im Browser.
         final fehlt = st.dateien.auswahlFehlt;
@@ -299,22 +282,22 @@ extension _Befehle on _HomeState {
             // 20.12.2026). Die Kamera nur, wo es sie gibt — sonst gar nicht,
             // statt eines Punkts, der auf Druck nichts tut.
             if (kameraFotoMoeglich())
-              eintrag(t('fotos.kamera'), fehlt == null ? () => fotoAufnehmen(cid) : null),
-            eintrag(t('fotos.auswaehlen'), fehlt == null ? () => fotosWaehlen(cid) : null),
-            eintrag(t('attach'), fehlt == null ? () => anhangWaehlen(cid) : null),
-            eintrag(t('attachOnce'), fehlt == null ? () => anhangWaehlen(cid, einmal: true) : null),
+              eintrag(t('fotos.kamera'), fehlt == null ? () => fotoAufnehmen(cid) : null, 'camera'),
+            eintrag(t('fotos.auswaehlen'), fehlt == null ? () => fotosWaehlen(cid) : null, 'photo'),
+            eintrag(t('attach'), fehlt == null ? () => anhangWaehlen(cid) : null, 'paperclip'),
+            eintrag(t('attachOnce'), fehlt == null ? () => anhangWaehlen(cid, einmal: true) : null, 'eye'),
             // DIE GRENZE VOR DEM SENDEN, nicht erst als Fehler danach.
             if (fehlt == null)
               Padding(
                 key: const ValueKey('anhang-grenze'),
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                padding: _apple == null ? const EdgeInsets.fromLTRB(20, 0, 20, 10) : const EdgeInsets.fromLTRB(35, 0, 9, 6),
                 child: Text(t('fotos.grenze').replaceFirst('{grenze}', fotoGrenzeText()),
                     style: mono(size: 11, color: p.dim, height: 1.45)),
               ),
             if (fehlt != null)
               Padding(
                 key: const ValueKey('anhang-grund'),
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                padding: _apple == null ? const EdgeInsets.fromLTRB(20, 0, 20, 10) : const EdgeInsets.fromLTRB(35, 0, 9, 6),
                 child: Text(fehlt == 'anhangWeb' ? t('attachWeb') : t('attachNoPicker'),
                     style: mono(size: 11, color: p.muted, height: 1.45)),
               ),
@@ -328,9 +311,9 @@ extension _Befehle on _HomeState {
                 } else {
                   unawaited(_planeSenden());
                 }
-              }),
-            eintrag(t('pollNew'), () => _legeUmfrageAn(cid)),
-            eintrag(t('payReqNew'), () => _legeZahlungsanfrageAn(cid)),
+              }, 'clock'),
+            eintrag(t('pollNew'), () => _legeUmfrageAn(cid), 'chart.bar'),
+            eintrag(t('payReqNew'), () => _legeZahlungsanfrageAn(cid), 'creditcard'),
             // DIE BEFEHLE WAREN NUR ZU FINDEN, WENN MAN SIE SCHON KANNTE: die
             // Liste erscheint beim Tippen von "/", aber wer tippt ein "/"
             // ohne Grund (Erstnutzer-Bewertung vom 20.12.2026)? Dieser Eintrag
@@ -340,11 +323,26 @@ extension _Befehle on _HomeState {
             // ueberschriebe er einen halben Satz, und waehrend einer
             // Bearbeitung gelten Befehle ohnehin nicht (send()).
             if (draftCtl.text.trim().isEmpty && _bearbeitungsZiel == null)
-              eintrag(t('chat_bedienung.befehle'), _zeigeBefehle),
+              eintrag(t('chat_bedienung.befehle'), _zeigeBefehle, 'terminal'),
             const SizedBox(height: 6),
           ])),
         );
-      },
+    }
+
+    if (ueber != null) {
+      _zeigeMenue(inhalt, ueber: ueber, breite: 300);
+      return;
+    }
+    zeigeBlatt<void>(
+      context: context,
+      backgroundColor: p.surf,
+      // HOEHER ALS DIE VORGABE, WENN NOETIG. Ohne das darf ein Blatt nur
+      // 9/16 des Bildschirms hoch sein, und das Nachrichtenmenue lief im
+      // Querformat unten ueber (Widget-Test, 600 px Hoehe: 18 px zu viel).
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+      builder: inhalt,
     );
   }
 
@@ -429,7 +427,7 @@ extension _Befehle on _HomeState {
   Future<void> _beendeUmfrage(String cid, Message m) async {
     final ja = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         backgroundColor: p.surf,
         scrollable: true,
         title: Text(t('n_zeit.umfrageEndeFrage'),

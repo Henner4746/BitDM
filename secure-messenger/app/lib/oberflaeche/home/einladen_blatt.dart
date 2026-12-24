@@ -30,6 +30,7 @@ import '../../data.dart';
 import '../../masse.dart';
 import '../../themen.dart';
 import '../app_thema.dart';
+import '../apple_teile.dart';
 import '../lesbar.dart';
 
 /// Oeffnet das Blatt. Ohne eigene ID geschieht nichts: dann gibt es nichts,
@@ -44,7 +45,7 @@ Future<bool> zeigeEinladenBlatt(BuildContext context, AppState st,
     {Future<bool> Function()? perMail}) async {
   if (st.meineAdresse.isEmpty) return false;
   var benutzt = false;
-  await showModalBottomSheet<void>(
+  await zeigeBlatt<void>(
     context: context,
     // Hoeher als 9/16 des Bildschirms, wenn noetig, und dann rollbar.
     isScrollControlled: true,
@@ -188,10 +189,14 @@ class _EinladenBlattState extends State<EinladenBlatt> {
             );
 
         Widget knopf(String text, Future<String?> Function() tun,
-                {required String schluessel, bool betont = false}) =>
-            OutlinedButton(
+                {required String schluessel, bool betont = false}) {
+          final los = _beschaeftigt ? null : () => unawaited(_tu(tun));
+          if (thema.apple != null) {
+            return AppleKapsel(text, los, key: ValueKey(schluessel), haupt: betont, breit: true);
+          }
+          return OutlinedButton(
               key: ValueKey(schluessel),
-              onPressed: _beschaeftigt ? null : () => unawaited(_tu(tun)),
+              onPressed: los,
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(48),
                 padding:
@@ -206,6 +211,7 @@ class _EinladenBlattState extends State<EinladenBlatt> {
               ),
               child: Text(text.toUpperCase(), textAlign: TextAlign.center),
             );
+        }
 
         // 6 statt 5 Bildpunkte je Modul, wo die Hoehe reicht (45 Module mit
         // Ruhezone). Auf einem kleinen Bildschirm soll "Link teilen" noch
@@ -217,14 +223,18 @@ class _EinladenBlattState extends State<EinladenBlatt> {
           top: false,
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
-                Masse.rand, 4, Masse.rand, Masse.block),
+                    Masse.rand, 4, Masse.rand, Masse.block) +
+                EdgeInsets.only(top: thema.apple != null ? 16 : 0),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Semantics(
                   header: true,
-                  child: Text(t('freund_einladen.knopf').toUpperCase(),
+                  child: Text(
+                      thema.apple != null
+                          ? t('freund_einladen.knopf')
+                          : t('freund_einladen.knopf').toUpperCase(),
                       style: schrift(20, p.ink,
                           familie: thema.anzeigeSchrift,
                           dicke: FontWeight.w700,

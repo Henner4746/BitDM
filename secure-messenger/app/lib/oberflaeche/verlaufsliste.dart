@@ -78,6 +78,8 @@ class Verlaufsliste extends StatefulWidget {
     this.holeAeltere,
     this.sprung,
     this.sprungGenommen,
+    this.rand = const EdgeInsets.all(17),
+    this.knopfRand = const EdgeInsets.all(12),
   });
 
   /// Aelteste zuerst.
@@ -119,13 +121,20 @@ class Verlaufsliste extends StatefulWidget {
   /// Liste beim naechsten Oeffnen noch einmal.
   final void Function(int nr)? sprungGenommen;
 
+  /// Der Rand um die Nachrichten. Laeuft die Liste unter Leisten durch, steht hier,
+  /// wie viel sie verdecken.
+  final EdgeInsets rand;
+
+  /// Abstand des Knopfs "nach unten" von der Ecke.
+  final EdgeInsets knopfRand;
+
   @override
   State<Verlaufsliste> createState() => _VerlaufslisteState();
 }
 
 class _VerlaufslisteState extends State<Verlaufsliste> {
-  /// Der Rand um die Nachrichten.
-  static const double _rand = 17;
+  /// Der Rand unter der letzten Nachricht.
+  double get _rand => widget.rand.bottom;
 
   /// Bis zu diesem Abstand gilt "steht am Ende": etwa eine Nachricht. Wer so
   /// nah dran ist, hat die Liste nicht verlassen, sondern nur einen Rest
@@ -530,7 +539,7 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
             semanticChildCount: n + 1,
             slivers: [
               SliverPadding(
-                padding: EdgeInsets.fromLTRB(_rand, 0, _rand, unterhalb > 0 ? _rand : 0),
+                padding: widget.rand.copyWith(top: 0, bottom: unterhalb > 0 ? _rand : 0),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (c, i) => _zeile(c, a + 1 + i),
@@ -545,7 +554,7 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
               ),
               SliverPadding(
                 key: _mitte,
-                padding: EdgeInsets.fromLTRB(_rand, _rand, _rand, unterhalb > 0 ? 0 : _rand),
+                padding: widget.rand.copyWith(bottom: unterhalb > 0 ? 0 : _rand),
                 sliver: SliverList(
                   key: ValueKey<int>(_frisch),
                   delegate: SliverChildBuilderDelegate(
@@ -567,7 +576,10 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
         ),
       ),
       if (_zeigeKnopf)
-        Positioned(right: 12, bottom: 12, child: widget.knopf(_neue, _nachUnten)),
+        Positioned(
+            right: widget.knopfRand.right,
+            bottom: widget.knopfRand.bottom,
+            child: widget.knopf(_neue, _nachUnten)),
     ]);
   }
 }

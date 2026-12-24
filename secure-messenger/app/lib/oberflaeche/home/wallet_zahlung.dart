@@ -61,7 +61,7 @@ extension _WalletZahlen on _HomeState {
         : st.unklareZahlungen.where((x) => x.txid == b.unklar?.txid).firstOrNull;
     final wahl = await showDialog<String>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => Rueckfrage(
         key: const ValueKey('zahlung-schon-bezahlt'),
         backgroundColor: p.surf,
         title: Text(t(b.sicher ? 'n_wallet.nochmalTitel' : 'n_wallet.nochmalUnklarTitel'),
@@ -399,7 +399,7 @@ class _WalletZahlungState extends State<_WalletZahlung> {
       // Waehrend die Antwort aussteht, bleibt es offen: wer es wegwischte,
       // wuesste nicht, was aus seinem Geld wurde.
       canPop: _schritt != _Zahlschritt.sendet,
-      child: AlertDialog(
+      child: Rueckfrage(
         backgroundColor: p.surf,
         // Die Frage "senden?" nur, solange sie noch offen ist.
         title: Text(

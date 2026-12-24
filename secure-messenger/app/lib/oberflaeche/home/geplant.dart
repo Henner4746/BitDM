@@ -78,7 +78,7 @@ extension _Geplant on _HomeState {
 
   void _geplantBlatt(String cid) {
     _tastaturBleibtZu();
-    showModalBottomSheet<void>(
+    zeigeBlatt<void>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,
@@ -172,7 +172,8 @@ extension _Geplant on _HomeState {
   Future<void> _leereChat(String id) async {
     final ja = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
+        warnend: true,
         key: const ValueKey('leeren-frage'),
         backgroundColor: p.surf,
         scrollable: true,

@@ -59,7 +59,7 @@ extension _Notfall on _HomeState {
       key: const ValueKey('fern-banner'),
       margin: EdgeInsets.fromLTRB(17, knapp ? 2 : 8, 17, 0),
       padding: EdgeInsets.all(knapp ? 4 : 11),
-      decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
+      decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
       child: Row(children: [
         Expanded(child: Text(text,
             style: mono(size: 12, weight: FontWeight.w600, color: p.tintInk, height: 1.4))),
@@ -108,7 +108,7 @@ extension _Notfall on _HomeState {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) => AlertDialog(
+        builder: (ctx, neu) => Rueckfrage(
           key: const ValueKey('fern-einrichten'),
           title: Text(t('wipeTitle')),
           content: SizedBox(
@@ -195,7 +195,7 @@ extension _Notfall on _HomeState {
   /// Einrichten, hier ohne ihn oeffnen zu muessen.
   Future<void> _zeigeFernErklaerung() => showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           key: const ValueKey('fern-erklaerung'),
           title: Text(t('wipeTitle')),
           content: SingleChildScrollView(
@@ -385,7 +385,7 @@ extension _Notfall on _HomeState {
     if (!istPasswort && !letzte) return false;
     return showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('methode-frage'),
         backgroundColor: p.surf,
         title: Text(t(istPasswort ? 'pw' : 'n_notfall.letzteTitel'),
@@ -507,7 +507,7 @@ extension _Notfall on _HomeState {
       Container(
         margin: const EdgeInsets.all(22),
         padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(color: p.surf, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.line)),
+        decoration: _deko(color: p.surf, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.line)),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           // Der Text rollt, die Knoepfe bleiben stehen: mit grosser Schrift
           // ist er laenger als ein kleines Telefon.

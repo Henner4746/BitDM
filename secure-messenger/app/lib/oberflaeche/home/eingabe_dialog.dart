@@ -48,7 +48,7 @@ extension _EingabeDialog on _HomeState {
               if (gefuellt() && !await _sollVerwerfen(ctx, frage)) return;
               if (ctx.mounted) _schliesse(ctx);
             },
-            child: Dialog(
+            child: Tafel(
               key: const ValueKey('eingabe-dialog'),
               backgroundColor: p.surf,
               insetPadding: EdgeInsets.symmetric(
@@ -74,8 +74,10 @@ extension _EingabeDialog on _HomeState {
                     ),
                   ),
                   Padding(
-                    padding: EdgeInsets.fromLTRB(12, 0, 12, eng ? 2 : 10),
-                    child: OverflowBar(alignment: MainAxisAlignment.end, children: [
+                    padding: _apple != null
+                        ? const EdgeInsets.fromLTRB(16, 8, 16, 16)
+                        : EdgeInsets.fromLTRB(12, 0, 12, eng ? 2 : 10),
+                    child: OverflowBar(alignment: MainAxisAlignment.end, spacing: _apple == null ? 0 : 8, children: [
                       if (ausserdem != null)
                         TextButton(
                             key: ausserdem.key,
@@ -130,7 +132,8 @@ extension _EingabeDialog on _HomeState {
   Future<bool> _sollVerwerfen(BuildContext ctx, ({String titel, String text})? frage) async =>
       await showDialog<bool>(
         context: ctx,
-        builder: (c) => AlertDialog(
+        builder: (c) => Rueckfrage(
+          warnend: true,
           backgroundColor: p.surf,
           scrollable: true,
           title: Text(frage?.titel ?? t('n_zeit.verwerfenFrage'),

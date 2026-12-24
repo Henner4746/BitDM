@@ -9,6 +9,7 @@ import 'app_state.dart';
 import 'core/nah/funk.dart';
 import 'core/real_messenger_core.dart';
 import 'core/fido/stick_zugang.dart';
+import 'core/glas.dart';
 import 'core/lock/geraete_fach.dart';
 import 'core/lock/key_vault.dart';
 import 'core/lock/vault_store.dart';
@@ -27,6 +28,7 @@ import 'core/push.dart';
 import 'core/store/sqlite_zugang.dart' show datenbankFestschreiben;
 import 'themen.dart';
 import 'oberflaeche/app_thema.dart';
+import 'oberflaeche/apple_stil.dart';
 import 'oberflaeche/buehne.dart';
 import 'oberflaeche/doppeltipp.dart';
 import 'oberflaeche/home.dart';
@@ -240,7 +242,12 @@ Future<void> main(List<String> args) async {
       ? browserFachAblage(AnzeigeMerker.dateiname)
       : AnzeigeMerker.ablageIn(ablageWeg);
   await zustand.ladeAnzeige();
-  for (final thema in bauThemen()) {
+  // AM MAC VORHER FRAGEN: das Thema "Liquid Glass" gibt es erst mit den Farben des
+  // Systems, und das erste Bild soll schon stimmen.
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
+    await Glas.instanz.frage();
+  }
+  for (final thema in bauThemen(glas: Glas.instanz.stand.value)) {
     if (thema.id == zustand.anzeigeThemaId) anzeigeThema.value = thema;
   }
 
@@ -335,13 +342,18 @@ class BitApp extends StatelessWidget {
                 state.anzeigeSprache, WidgetsBinding.instance.platformDispatcher.locale),
             supportedLocales: appSprachen,
             localizationsDelegates: appSprachpakete,
-            theme: bitThema(lesbarePalette(thema.pal, hoch: e.hoherKontrast),
-                dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),
+            theme: switch ((lesbarePalette(thema.pal, hoch: e.hoherKontrast), thema.apple)) {
+              (final p, final apple?) => appleThemaDaten(p, apple),
+              (final p, _) => bitThema(p,
+                  dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),
+            },
             builder: (context, kind) => MediaQuery(
               data: MediaQuery.of(context).copyWith(
                   textScaler: LesbarSkalierer(
                       MediaQuery.textScalerOf(context), schriftFaktorVon(e.schriftGroesse))),
-              child: DoppeltippSchutz(child: kind ?? const SizedBox.shrink()),
+              child: AppleStil(
+                  farben: thema.apple,
+                  child: DoppeltippSchutz(child: kind ?? const SizedBox.shrink())),
             ),
             navigatorObservers: [DoppeltippBeobachter()],
             // Statt `home`: diese Seite laesst sich nicht schliessen.

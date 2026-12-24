@@ -21,6 +21,8 @@ import 'app_state.dart';
 import 'core/real_messenger_core.dart' show ListenStand, GeraetAnzeige;
 import 'core/spitzname.dart';
 import 'data.dart' show Pal;
+import 'oberflaeche/apple_stil.dart';
+import 'oberflaeche/apple_teile.dart';
 import 'oberflaeche/markierbar.dart';
 
 /// Was diese Oberflaeche vom Hauptbildschirm braucht: Farben, Texte,
@@ -41,6 +43,13 @@ class GeraeteStil {
   final TextStyle Function(double groesse, Color farbe, {bool fett}) text;
   final TextStyle Function(double groesse, Color farbe) titel;
   final Widget Function(String text, {bool warnend}) hinweis;
+
+  /// Der Kasten einer Karte. In "Liquid Glass" ohne Linie und runder.
+  static BoxDecoration kasten(BuildContext context, Color farbe, double rund, Color rand) =>
+      AppleStil.von(context) == null
+          ? BoxDecoration(
+              color: farbe, borderRadius: BorderRadius.circular(rund), border: Border.all(color: rand))
+          : BoxDecoration(color: farbe, borderRadius: BorderRadius.circular(12));
 
   /// Die frische Anmeldung des Startbildschirms (sperre.dart
   /// `frischBestaetigt`): Passwort, Fingerabdruck oder Sicherheitsschluessel,
@@ -118,7 +127,7 @@ class GeraeteKachel extends StatelessWidget {
 Future<void> zeigeGeraete(BuildContext context, AppState st, GeraeteStil stil) =>
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('geraete-dialog'),
         backgroundColor: stil.p.surf,
         // Er liegt noch darunter, wenn das Namensfenster die Tastatur holt:
@@ -151,7 +160,7 @@ class _GeraeteInhalt extends StatelessWidget {
   Future<bool> _frage(BuildContext context, String text, String ja) async =>
       await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           backgroundColor: stil.p.surf,
           content: Text(text, style: stil.text(13, stil.p.ink)),
           actions: [
@@ -217,10 +226,7 @@ class _GeraeteInhalt extends StatelessWidget {
                 key: ValueKey('geraet-${g.id}'),
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                    color: p.surf2,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: g.istDieses ? p.accent : p.line)),
+                decoration: GeraeteStil.kasten(context, p.surf2, 6, g.istDieses ? p.accent : p.line),
                 // DIE KNOEPFE DARUNTER, nicht daneben: bei grosser Schrift
                 // blieb dem Namen sonst eine Spalte von drei Buchstaben.
                 child: Column(
@@ -351,7 +357,7 @@ class _NameFensterState extends State<_NameFenster> {
   @override
   Widget build(BuildContext context) {
     final s = widget.stil;
-    return AlertDialog(
+    return Rueckfrage(
       key: const ValueKey('geraetename-dialog'),
       backgroundColor: s.p.surf,
       // DIE UEBERSCHRIFT ROLLT MIT, und das Fenster darf bis fast an den Rand:
@@ -545,7 +551,7 @@ class _CodeFensterState extends State<_CodeFenster> {
                   style: stil.text(11.5, p.muted)),
           ]);
     }
-    return AlertDialog(
+    return Rueckfrage(
       key: const ValueKey('beitrittscode-dialog'),
       backgroundColor: p.surf,
       title: Text(t('geraeteCodeTitel'), style: stil.titel(16, p.ink)),
@@ -595,7 +601,7 @@ class NeuesGeraetKarte extends StatelessWidget {
     final oben = Navigator.of(context).context;
     final verwalten = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('neues-geraet-nein'),
         backgroundColor: stil.p.surf,
         title: Text(t('n_geraete.neuNeinTitel'),
@@ -631,10 +637,7 @@ class NeuesGeraetKarte extends StatelessWidget {
       key: const ValueKey('neues-geraet-karte'),
       margin: const EdgeInsets.fromLTRB(22, 8, 22, 10),
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-      decoration: BoxDecoration(
-          color: p.tint,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: p.tintLine)),
+      decoration: GeraeteStil.kasten(context, p.tint, 8, p.tintLine),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Semantics(
           liveRegion: true,
@@ -734,7 +737,7 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
     final s = widget.stil;
     final ja = await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
+          builder: (ctx) => Rueckfrage(
             key: const ValueKey('zuruecksetzen-frage'),
             backgroundColor: s.p.surf,
             title: Text(s.t('beitrittZuruecksetzen'), style: s.titel(16, s.p.ink)),
@@ -772,10 +775,7 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
       key: const ValueKey('beitritts-karte'),
       margin: const EdgeInsets.fromLTRB(22, 10, 22, 0),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-          color: p.tint,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: p.tintLine)),
+      decoration: GeraeteStil.kasten(context, p.tint, 8, p.tintLine),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(s.t('beitrittTitel'), style: s.text(14, p.tintInk, fett: true)),
         const SizedBox(height: 6),

@@ -1,42 +1,95 @@
-// glas.dart — Liquid Glass am Mac: der Draht zu GlasKanal.swift.
+// glas.dart — das Thema "Liquid Glass" am Mac: der Draht zu GlasKanal.swift.
 //
-// Hier steht nur, OB es Glas gibt und WO es liegt. Wie die Oberflaeche dafuer
-// Platz laesst, steht in lib/oberflaeche/glas_flaeche.dart.
+// Hier steht, OB es Apples Material gibt und wie das System gerade aussieht:
+// hell oder dunkel, seine Farben, die Bedienungshilfen, die Titelzone. Wo Glas
+// liegt, sagt lib/oberflaeche/glas_ebene.dart; wie das Thema daraus wird,
+// lib/oberflaeche/apple_stil.dart.
 //
-// AB WERK AUS (AppPreferences.glas). Auf anderen Plattformen und vor macOS 26
-// ist [GlasStand.moeglich] false: dann gibt es keinen Schalter, und nichts von
-// hier wird je benutzt.
+// Auf anderen Plattformen und vor macOS 26 ist [GlasStand.moeglich] false: dann
+// gibt es das Thema nicht, und nichts von hier wird je benutzt.
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 /// Was der Mac dazu sagt.
 @immutable
 class GlasStand {
-  const GlasStand({this.moeglich = false, this.ausgesetzt = false, this.oben = 0});
+  const GlasStand({
+    this.moeglich = false,
+    this.dunkel = false,
+    this.farben = const {},
+    this.ohneTransparenz = false,
+    this.mehrKontrast = false,
+    this.aktiv = true,
+    this.oben = 0,
+    this.ecke = 16,
+  });
 
   /// Ob es das Material auf diesem System ueberhaupt gibt (ab macOS 26).
   final bool moeglich;
 
-  /// "Transparenz reduzieren" oder "Kontrast erhoehen" ist an. Dann bleibt
-  /// alles deckend, gleich, was in BitDM eingestellt ist.
-  final bool ausgesetzt;
+  /// Ob der Mac dunkel gestellt ist.
+  final bool dunkel;
 
-  /// Hoehe der Titelleiste. Mit Glas reicht die Oberflaeche darunter durch.
+  /// Die Farben des Systems in seinem jetzigen Aussehen, unter unseren Namen
+  /// (GlasKanal.farben). Durchscheinende bleiben durchscheinend.
+  final Map<String, int> farben;
+
+  /// "Transparenz reduzieren" ist an.
+  final bool ohneTransparenz;
+
+  /// "Kontrast erhoehen" ist an.
+  final bool mehrKontrast;
+
+  /// Dann bleibt alles deckend: dasselbe Thema, nur ohne Glas.
+  bool get deckend => ohneTransparenz || mehrKontrast;
+
+  /// Ob das Fenster vorn liegt. Dahinter ist die Auswahl grau, wie ueberall.
+  final bool aktiv;
+
+  /// Hoehe der Titelzone. Die Oberflaeche reicht darunter durch.
   final double oben;
+
+  /// Wie rund die Ecken des Fensters sind.
+  final double ecke;
+
+  static GlasStand aus(Map<Object?, Object?> roh) => GlasStand(
+        moeglich: roh['moeglich'] == true,
+        dunkel: roh['dunkel'] == true,
+        farben: {
+          if (roh['farben'] case final Map<Object?, Object?> f)
+            for (final e in f.entries)
+              if (e.value case final int farbe) '${e.key}': farbe,
+        },
+        ohneTransparenz: roh['ohneTransparenz'] == true,
+        mehrKontrast: roh['mehrKontrast'] == true,
+        aktiv: roh['aktiv'] != false,
+        oben: (roh['oben'] as num?)?.toDouble() ?? 0,
+        ecke: (roh['ecke'] as num?)?.toDouble() ?? 16,
+      );
+
+  /// Ob die Farben dieselben sind — sonst waere jeder Fensterwechsel ein neues
+  /// Thema.
+  bool gleicheFarben(GlasStand o) =>
+      o.moeglich == moeglich &&
+      o.dunkel == dunkel &&
+      o.mehrKontrast == mehrKontrast &&
+      mapEquals(o.farben, farben);
 
   @override
   bool operator ==(Object other) =>
       other is GlasStand &&
-      other.moeglich == moeglich &&
-      other.ausgesetzt == ausgesetzt &&
-      other.oben == oben;
+      gleicheFarben(other) &&
+      other.ohneTransparenz == ohneTransparenz &&
+      other.aktiv == aktiv &&
+      other.oben == oben &&
+      other.ecke == ecke;
 
   @override
-  int get hashCode => Object.hash(moeglich, ausgesetzt, oben);
+  int get hashCode => Object.hash(
+      moeglich, dunkel, ohneTransparenz, mehrKontrast, aktiv, oben, ecke, farben.length);
 }
 
 class Glas {
@@ -49,85 +102,37 @@ class Glas {
   final ValueNotifier<GlasStand> stand = ValueNotifier(const GlasStand());
 
   bool _an = false;
-  bool _dunkel = true;
-  final Map<String, List<double>> _flaechen = {};
-  bool _geplant = false;
-  Map<String, Object?>? _zuletzt;
 
-  /// Fragt den Mac und hoert danach zu, wenn sich die Bedienungshilfen aendern.
-  /// Wirft nie: ohne die Gegenseite gibt es eben kein Glas.
+  /// Fragt den Mac und hoert danach zu. Wirft nie: ohne die Gegenseite gibt es das
+  /// Thema eben nicht.
   Future<void> frage() async {
     _kanal.setMethodCallHandler((aufruf) async {
       if (aufruf.method == 'stand') _nimm(aufruf.arguments);
       return null;
     });
-    try {
-      _nimm(await _kanal.invokeMethod<Object?>('stand'));
-    } on MissingPluginException {
-      // Kein Mac, oder ein Test.
-    } on PlatformException {
-      // Ebenso.
-    }
+    _nimm(await ruf('stand'));
   }
 
   void _nimm(Object? roh) {
-    if (roh is! Map) return;
-    stand.value = GlasStand(
-      moeglich: roh['moeglich'] == true,
-      ausgesetzt: roh['ausgesetzt'] == true,
-      oben: (roh['oben'] as num?)?.toDouble() ?? 0,
-    );
+    if (roh is Map) stand.value = GlasStand.aus(roh);
   }
 
-  /// Ein und aus, und zu welchem Thema das Glas passen soll.
-  void setze({required bool an, required bool dunkel}) {
-    if (_an == an && _dunkel == dunkel) return;
+  /// Baut das Fenster fuer das Thema um, oder wieder zurueck. Vorher und danach
+  /// meldet der Mac von sich aus nichts.
+  void setze({required bool an}) {
+    if (_an == an) return;
     _an = an;
-    _dunkel = dunkel;
-    if (!an) _flaechen.clear();
-    _plane();
+    unawaited(ruf('setze', {'an': an}).then(_nimm));
   }
 
-  /// Wo die Flaeche [id] im Fenster liegt, in logischen Pixeln von oben links.
-  void melde(String id, Rect lage, double rundung) {
-    final neu = [lage.left, lage.top, lage.width, lage.height, rundung];
-    if (listEquals(_flaechen[id], neu)) return;
-    _flaechen[id] = neu;
-    _plane();
-  }
-
-  void vergiss(String id) {
-    if (_flaechen.remove(id) != null) _plane();
-  }
-
-  /// EINMAL JE BILD, nicht je Flaeche: beim Ziehen am Fensterrand aendern sich
-  /// alle drei zugleich, und halb umgestellt saehe man den Schreibtisch.
-  void _plane() {
-    if (_geplant) return;
-    _geplant = true;
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      _geplant = false;
-      unawaited(_schicke());
-    });
-    // Kommt gerade keins (Umschalten ohne Bewegung), eins anfordern.
-    SchedulerBinding.instance.scheduleFrame();
-  }
-
-  Future<void> _schicke() async {
-    final jetzt = <String, Object?>{
-      'an': _an,
-      'dunkel': _dunkel,
-      'flaechen': {for (final e in _flaechen.entries) e.key: e.value},
-    };
-    // Nie eingeschaltet: dann erfaehrt der Mac auch nichts davon.
-    if (_zuletzt == null && !_an) return;
-    _zuletzt = jetzt;
+  /// Null, wo es den Kanal nicht gibt oder etwas schiefging.
+  Future<T?> ruf<T>(String was, [Object? womit]) async {
     try {
-      await _kanal.invokeMethod<void>('setze', jetzt);
+      return await _kanal.invokeMethod<T>(was, womit);
     } on MissingPluginException {
-      // Kein Mac, oder ein Test.
+      return null; // Kein Mac, oder ein Test.
     } on PlatformException {
-      // Dann bleibt es beim letzten Stand.
+      return null; // Dann bleibt es beim letzten Stand.
     }
   }
 }

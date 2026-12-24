@@ -210,7 +210,7 @@ extension _Fotos on _HomeState {
               }
               if (ctx.mounted) _schliesse(ctx);
             },
-            child: AlertDialog(
+            child: Rueckfrage(
             key: const ValueKey('foto-vorschau'),
             backgroundColor: p.surf,
             title: Text(
@@ -361,7 +361,7 @@ extension _Fotos on _HomeState {
                       width: 24,
                       height: 24,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: p.scrim),
+                      decoration: _deko(shape: BoxShape.circle, color: p.scrim),
                       child: const Text('×',
                           style: TextStyle(color: Colors.white, fontSize: 15, height: 1)),
                     ),

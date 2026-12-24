@@ -88,16 +88,14 @@ void main() {
       final vorher = await a.core.getPreferences();
       expect(vorher.schriftGroesse, 'normal');
       expect(vorher.hoherKontrast, isFalse);
-      expect(vorher.glas, isFalse);
       expect(vorher.menueleiste, isTrue);
 
       await a.core.setPreferences(
-          vorher.copyWith(schriftGroesse: 'sehrgross', hoherKontrast: true, glas: true, menueleiste: false));
+          vorher.copyWith(schriftGroesse: 'sehrgross', hoherKontrast: true, menueleiste: false));
       await a.neustart();
       final p = await a.core.getPreferences();
       expect(p.schriftGroesse, 'sehrgross');
       expect(p.hoherKontrast, isTrue);
-      expect(p.glas, isTrue);
       expect(p.menueleiste, isFalse);
     }, timeout: const Timeout(Duration(minutes: 2)));
 

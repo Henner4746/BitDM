@@ -1,0 +1,790 @@
+// apple_chat.dart — das Thema "Liquid Glass": die Unterhaltung.
+//
+// Teil von home.dart (part). Kopf und Schreibzeile schweben als Glas ueber dem
+// Verlauf (apple_rahmen.dart); Blasen, Zeiten und Reaktionen stehen wie in Apples
+// Nachrichten. Was in einer Blase steht, baut weiter nachricht.dart.
+part of '../home.dart';
+
+extension _AppleChat on _HomeState {
+  // ---- Verlauf ----
+
+  Widget _appleVerlauf(_Verdeckt platz) {
+    final cid = chat ?? c1;
+    final mq = MediaQuery.of(context);
+    return MediaQuery(
+      data: mq.copyWith(padding: EdgeInsets.only(top: platz.kopf, bottom: platz.fuss)),
+      child: verlaufsFlaeche(
+        cid,
+        st.verlaufVon(cid),
+        _chatHinweise(cid),
+        rand: EdgeInsets.fromLTRB(
+            _appleLinks + 16, platz.kopf + 10, 16, platz.fuss + 8),
+        knopf: (neue, tun) =>
+            _MeldetNachUnten(stand: _nachUntenStand, neue: neue, tun: tun),
+      ),
+    );
+  }
+
+  /// Der Knopf "nach unten". Er steht auf dem Glas, die Liste darunter; was er
+  /// zeigt, meldet sie ueber [_nachUntenStand].
+  Widget _appleNachUnten() => ValueListenableBuilder(
+        valueListenable: _nachUntenStand,
+        builder: (_, stand, _) {
+          if (stand == null) return const SizedBox.shrink();
+          final f = _apple!;
+          final (:neue, :tun) = stand;
+          final name = neue == 0
+              ? t('n_verlauf.nachUnten')
+              : t(neue == 1 ? 'n_verlauf.nachUntenEine' : 'n_verlauf.nachUntenNeue')
+                  .replaceFirst('{n}', '$neue');
+          if (neue == 0) {
+            return _appleRundknopf('chevron.down', name, tun,
+                key: const ValueKey('nach-unten'), imTitel: false, zeichenGroesse: 14);
+          }
+          return Semantics(
+            liveRegion: true,
+            child: _knopfAnsage(name, true, AppleDruck(
+              key: const ValueKey('nach-unten'),
+              onTap: tun,
+              bau: (_, _, _) => ExcludeSemantics(
+                child: _glasForm(
+                  SizedBox(
+                    height: _appleKnopf,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 13),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text(neue > 99 ? '99+' : '$neue',
+                            key: const ValueKey('nach-unten-zahl'),
+                            style: systemschrift(13, gewicht: FontWeight.w600, farbe: f.aufTon)),
+                        const SizedBox(width: 7),
+                        Zeichen('chevron.down', groesse: 12, gewicht: Gewicht.fett, farbe: f.aufTon),
+                      ]),
+                    ),
+                  ),
+                  ton: f.blase,
+                ),
+              ),
+            )),
+          );
+        },
+      );
+
+  // ---- Kopf ----
+
+  Widget _appleChatKopf() {
+    final f = _apple!;
+    final cid = chat ?? c1;
+    final g = st.gruppeZu(cid);
+    final notizen = st.istNotizen(cid);
+    void auf() => g != null || Gruppe.istGruppenId(cid)
+        ? gruppenBlatt(cid)
+        : (() {
+            setState(() => sheet = true);
+            _ladePruefnummer(cid);
+          })();
+    final tippt = st.tipptGerade(cid);
+    final frist = st.fristFuer(cid);
+    final schmal = !_appleMitSeite;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Padding(
+        padding: EdgeInsets.fromLTRB(
+            schmal ? _appleAmpel : 12, (_appleOben - _appleKnopf) / 2, 12, (_appleOben - _appleKnopf) / 2),
+        child: Row(children: [
+          if (!_zweiSpalten) ...[
+            _appleRundknopf('chevron.left', t('barrierefreiheit_semantik.zurueck'), () => go('chats')),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Semantics(
+              container: true,
+              button: !notizen,
+              child: AppleDruck(
+                onTap: notizen ? null : auf,
+                bau: (ueber, druck, fokus) => _glasForm(
+                  griff: true,
+                  SizedBox(
+                    height: _appleKnopf,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 0, 15, 0),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (g != null) _appleGruppenbild(g, 28) else _appleBild(cid, 28),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                                  Flexible(
+                                    child: Text(g?.name ?? (notizen ? t('notes') : kontaktTitel(cid)),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: _alsKennung(
+                                            systemschrift(13, gewicht: FontWeight.w600, farbe: f.glasText, hoehe: 1.2),
+                                            wenn: g == null && !notizen && st.spitznameVon(cid) == null)),
+                                  ),
+                                  if (g == null && !notizen && st.istGeprueft(cid)) ...[
+                                    const SizedBox(width: 4),
+                                    Semantics(
+                                      key: const ValueKey('kopf-geprueft'),
+                                      label: t('schluessel_pruefung.abzeichen'),
+                                      child: Zeichen('checkmark.seal.fill', groesse: 11, farbe: f.akzentText),
+                                    ),
+                                  ],
+                                ]),
+                                Text.rich(
+                                    TextSpan(
+                                        text: tippt
+                                            ? gross(t('typing'))
+                                            : g != null
+                                                ? _mitgliederZahl(g.mitglieder.length)
+                                                : t(notizen ? 'n_zeit.notizKopf' : 'encDetails')
+                                                    .split(' · ')
+                                                    .first,
+                                        children: [
+                                          if (!tippt && g == null && !notizen && st.spitznameVon(cid) != null)
+                                            TextSpan(
+                                                text: '  ${kurzId(cid)}',
+                                                style: _alsKennung(const TextStyle())),
+                                        ]),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: systemschrift(10,
+                                        gewicht: FontWeight.w500,
+                                        farbe: tippt ? f.akzentText : f.glasText2,
+                                        hoehe: 1.2)),
+                              ]),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            )),
+          ),
+          const SizedBox(width: 12),
+          if (_fristWaehlbar(cid) || !notizen)
+            _glasForm(
+              griff: true,
+              SizedBox(
+                height: _appleKnopf,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (_fristWaehlbar(cid))
+                      Semantics(
+                        container: true,
+                        button: true,
+                        label: '${t('selfDestruct')}: ${fristText(frist)}',
+                        onTap: () => _waehleFrist(cid),
+                        excludeSemantics: true,
+                        child: AppleDruck(
+                          key: const ValueKey('frist-knopf'),
+                          onTap: () => _waehleFrist(cid),
+                          bau: (ueber, druck, fokus) => Container(
+                            height: 30,
+                            constraints: const BoxConstraints(minWidth: 34),
+                            alignment: Alignment.center,
+                            padding: EdgeInsets.symmetric(horizontal: frist == null ? 0 : 9),
+                            decoration: ShapeDecoration(
+                                color: druck ? f.fuell : ueber || fokus ? f.fuellHauch : null,
+                                shape: const StadiumBorder()),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Zeichen('timer',
+                                  groesse: 15,
+                                  gewicht: Gewicht.mittel,
+                                  farbe: frist == null ? f.glasText : f.akzentText),
+                              if (frist != null) ...[
+                                const SizedBox(width: 5),
+                                Text(fristText(frist),
+                                    style: systemschrift(12, gewicht: FontWeight.w600, farbe: f.akzentText)),
+                              ],
+                            ]),
+                          ),
+                        ),
+                      ),
+                    if (!notizen)
+                      _appleZeichenKnopf(
+                          'info.circle',
+                          t(Gruppe.istGruppenId(cid)
+                              ? 'barrierefreiheit_semantik.gruppenInfo'
+                              : 'barrierefreiheit_semantik.chatInfo'),
+                          auf,
+                          flaeche: 34,
+                          groesse: 15,
+                          farbe: f.glasText),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+      ),
+      if (st.fernloeschung.faellig != null)
+        Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: _mitPalette(f.palAufGlas, fernBanner)),
+      if (st.angeheftete(cid).isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+          child: _glasForm(_mitPalette(f.palAufGlas, () => angeheftetLeiste(cid)), rundung: 18),
+        ),
+    ]);
+  }
+
+  // ---- Fuss ----
+
+  /// Alles unter dem Verlauf: die Leisten, die gerade etwas zu sagen haben, jede als
+  /// eigene Tafel, und die Schreibzeile.
+  Widget _appleChatFuss() {
+    final cid = chat ?? c1;
+    final raus = Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final (i, leiste) in _mitPalette(_apple!.palAufGlas, () => _chatLeisten(cid)).indexed)
+          _NurMitInhalt(
+              key: leiste.key ?? ValueKey('leiste-$i'),
+              abstand: 8,
+              child: _glasForm(leiste, rundung: 18)),
+        if (raus || st.istBlockiert(cid))
+          _glasForm(
+              _mitPalette(_apple!.palAufGlas, () => raus ? nichtMehrDabei(cid) : blockiertZeile(cid)),
+              rundung: 18)
+        else
+          _appleSchreibzeile(cid),
+      ]),
+    );
+  }
+
+  Widget _appleSchreibzeile(String cid) {
+    return KeyedSubtree(
+      key: const ValueKey('eingabezeile'),
+      child: TextFieldTapRegion(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          if (nimmtAuf(cid)) ..._appleAufnahme(cid) else ...[
+            Builder(
+              builder: (ctx) => _appleRundknopf('plus', t('barrierefreiheit_semantik.mehrAnhaengen'), () {
+                final knopf = ctx.findRenderObject()! as RenderBox;
+                plusMenue(cid, ueber: knopf.localToGlobal(Offset.zero));
+              }, imTitel: false),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _glasForm(
+                Container(
+                  constraints: const BoxConstraints(minHeight: _appleKnopf),
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.fromLTRB(15, 7, 15, 8),
+                  child: _mitPalette(_apple!.palAufGlas, () => _schreibFeld(cid)),
+                ),
+                rundung: _appleKnopf / 2,
+              ),
+            ),
+            const SizedBox(width: 8),
+            _appleSendePlatz(cid),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  /// Aufnahme oder Senden, ein Platz fuer beides — dieselben Regeln wie [sendePlatz].
+  Widget _appleSendePlatz(String cid) => ValueListenableBuilder<TextEditingValue>(
+        valueListenable: draftCtl,
+        builder: (context, wert, _) {
+          final f = _apple!;
+          final leer = wert.text.trim().isEmpty;
+          final bilder = _bearbeitungsZiel == null && _teilen.vorbereitetFuer(cid).isNotEmpty;
+          if (leer && !bilder && st.spracheMoeglich && _bearbeitungsZiel == null) {
+            return _NichtSofort(
+              key: const ValueKey('mikro-bereit'),
+              onTap: () => _starteAufnahme(cid),
+              child: IgnorePointer(
+                child: _appleRundknopf('mic', t('voice'), () => _starteAufnahme(cid), imTitel: false),
+              ),
+            );
+          }
+          final bereit = !leer || bilder;
+          return Tooltip(
+            message: t('chat_bedienung.planen_pc'),
+            child: OhneBrowserMenue(
+              child: GestureDetector(
+                key: const ValueKey('senden-knopf'),
+                excludeFromSemantics: true,
+                onLongPress: _planeSenden,
+                onSecondaryTap: _planeSenden,
+                child: _appleRundknopf(
+                  _bearbeitungsZiel == null ? 'arrow.up' : 'checkmark',
+                  t('send'),
+                  () {
+                    if (draftCtl.text.trim().isNotEmpty) {
+                      unawaited(send());
+                    } else if (bilder && !_teilen.sendet && st.versandFrei) {
+                      unawaited(_sendeGeteilte(cid));
+                    }
+                  },
+                  imTitel: false,
+                  // OHNE TEXT GRAU: man sieht der Zeile an, ob es etwas zu senden gibt.
+                  ton: bereit ? f.blase : null,
+                  farbe: bereit ? f.aufTon : f.glasText2,
+                ),
+              ),
+            ),
+          );
+        },
+      );
+
+  /// Die Schreibzeile, solange aufgenommen wird ([aufnahmeZeile]).
+  List<Widget> _appleAufnahme(String cid) {
+    final f = _apple!;
+    return [
+      _appleRundknopf('trash', t('voiceDiscard'), _verwirfAufnahme,
+          key: const ValueKey('aufnahme-verwerfen'), imTitel: false),
+      const SizedBox(width: 8),
+      Expanded(
+        child: _glasForm(
+          SizedBox(
+            height: _appleKnopf,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 14, right: 5),
+              child: Row(children: [
+                AtmenderPunkt(farbe: f.rot, aktiv: true, groesse: 8),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(_aufnahmeDauer(),
+                      semanticsLabel: '${t('n_anhang.nimmtAuf')} ${_aufnahmeDauer()}',
+                      style: systemschrift(13, farbe: f.glasText)
+                          .copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                ),
+                Semantics(
+                  button: true,
+                  toggled: _spracheEinmal,
+                  label: t('onceToggle'),
+                  child: AppleDruck(
+                    key: const ValueKey('sprache-einmal'),
+                    onTap: () => setState(() => _spracheEinmal = !_spracheEinmal),
+                    bau: (ueber, druck, fokus) => ExcludeSemantics(
+                      child: Container(
+                        height: 26,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        alignment: Alignment.center,
+                        decoration: ShapeDecoration(
+                            color: _spracheEinmal ? f.blase : f.fuell, shape: const StadiumBorder()),
+                        child: Text('1×',
+                            style: systemschrift(12,
+                                gewicht: FontWeight.w600, farbe: _spracheEinmal ? f.aufAkzent : f.text)),
+                      ),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      _NichtSofort(
+        key: const ValueKey('mikro-laeuft'),
+        onTap: () => _schickeAufnahme(cid),
+        child: IgnorePointer(
+          child: _appleRundknopf('arrow.up', t('voiceSend'), () => _schickeAufnahme(cid),
+              imTitel: false, ton: f.blase, farbe: f.aufTon),
+        ),
+      ),
+    ];
+  }
+
+  // ---- Blasen ----
+
+  /// Ob [a] und [b] ein Zug sind: derselbe Mensch, kurz hintereinander, nichts
+  /// dazwischen. Dann ruecken sie zusammen, und nur die letzte traegt Zeit und Zipfel.
+  bool _einZug(Message? a, Message? b) =>
+      a != null &&
+      b != null &&
+      a.senderId == b.senderId &&
+      b.timestamp.difference(a.timestamp).abs() < const Duration(minutes: 5) &&
+      a.timestamp.toLocal().day == b.timestamp.toLocal().day;
+
+  Widget _appleBlase(String cid, Message m, int i, String zeit) {
+    final f = _apple!;
+    final me = m.isMine;
+    final alle = st.verlaufVon(cid);
+    final davor = i > 0 && i <= alle.length ? alle[i - 1] : null;
+    final danach = i + 1 < alle.length ? alle[i + 1] : null;
+    final letzteImZug = !_einZug(m, danach);
+    final ersteImZug = !_einZug(davor, m);
+    final nichtDa = _nichtDa(cid, m);
+    final gruppe = Gruppe.istGruppenId(cid);
+    final reaktionen = st.reaktionenZu(cid, m.id);
+    final bezug = st.bezugVon(m);
+    final a = m.kind == MessageKind.anhang && !m.widerrufen ? st.anhangZu(cid, m.id) : null;
+    // EIN FOTO STEHT FUER SICH, ohne Blase darum.
+    final foto = a != null &&
+        !a.einmal &&
+        m.antwortAuf == null &&
+        a.zustand == AnhangZustand.da &&
+        a.pfad != null &&
+        istBildName(a.name) &&
+        a.groesse <= AppState.vorschauGrenze &&
+        m.status != MessageStatus.sending;
+    final fest = const {MessageKind.umfrage, MessageKind.zahlung, MessageKind.zahlungsbeleg}
+            .contains(m.kind) &&
+        !m.widerrufen;
+    final farbe = me ? f.blase : f.fremd;
+
+    final Widget inhalt = foto
+        ? _appleFoto(cid, m, a)
+        : _mitPalette(me ? f.palInBlase : p, () {
+            final spalte = Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment:
+                  bezug != null || m.antwortAuf != null ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
+              children: [
+                ..._blasenInhalt(cid, m, bezug),
+                if (nichtDa) ..._blasenNichtDa(cid, m),
+              ],
+            );
+            return CustomPaint(
+              painter: _AppleBlasenform(farbe, rechts: me, zipfel: letzteImZug),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
+                child: fest
+                    ? SizedBox(width: 270, child: spalte)
+                    : m.antwortAuf != null && !m.widerrufen
+                        ? IntrinsicWidth(child: spalte)
+                        : spalte,
+              ),
+            );
+          });
+
+    // DIE ZEIT STEHT UNTER DEM ZUG, nicht in jeder Blase. Was eine einzelne betrifft
+    // (bearbeitet, Stern, Restzeit, noch nicht hinaus), steht immer da.
+    final eigenes = m.sternAm != null ||
+        m.bearbeitet ||
+        m.verfaelltAm != null ||
+        m.ueberNaehe ||
+        nichtDa ||
+        AppState.nochGeplant(m) ||
+        (me && m.status == MessageStatus.sending);
+    final zeigeFuss = (letzteImZug || eigenes) && !_istGescheitert(m);
+    final blase = WischZumAntworten(
+      onAntworten: !m.widerrufen && _kannSchreiben(cid) ? () => _antworteAuf(m) : null,
+      pfeilFarbe: f.akzentText,
+      child: GestureDetector(
+        excludeFromSemantics: true,
+        onLongPress: () => nachrichtMenue(cid, m),
+        onSecondaryTapUp: (d) => nachrichtMenue(cid, m, stelle: d.globalPosition),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: _appleBlasenbreite),
+          child: inhalt,
+        ),
+      ),
+    );
+    final mitGesicht = gruppe && !me;
+    return Padding(
+      padding: EdgeInsets.only(
+          top: reaktionen.isEmpty ? 0 : 12, bottom: letzteImZug ? 10 : zeigeFuss ? 5 : 2),
+      child: Column(crossAxisAlignment: me ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+        if (mitGesicht && ersteImZug)
+          Padding(
+            padding: const EdgeInsets.only(left: 46, bottom: 2),
+            child: _mitgliedName(m),
+          ),
+        ZeileMitMenueknopf(
+          rechts: me,
+          knopf: _menueknopf(cid, m),
+          blase: _alsNachricht(cid, m, Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (mitGesicht)
+                SizedBox(
+                    width: 34,
+                    child: letzteImZug
+                        ? Align(
+                            alignment: Alignment.bottomLeft,
+                            heightFactor: 1,
+                            child: _appleBild(m.senderId, 26))
+                        : null),
+              Flexible(
+                child: Stack(clipBehavior: Clip.none, children: [
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: me ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                    children: [
+                      blase,
+                      if (zeigeFuss)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 3, 6, 0),
+                          child: _blasenFuss(cid, m, zeit, nichtDa: nichtDa),
+                        )
+                      else
+                        // Vorgelesen wird die Zeit an jeder.
+                        Semantics(
+                            label: [zeit, if (me) _hakenAnsage(m, nichtDa: nichtDa)].join(', '),
+                            child: const SizedBox.shrink()),
+                    ],
+                  ),
+                  if (reaktionen.isNotEmpty)
+                    Positioned(
+                      top: -13,
+                      left: me ? -10 : null,
+                      right: me ? null : -10,
+                      child: reaktionsLeiste(cid, m, reaktionen),
+                    ),
+                ]),
+              ),
+            ],
+          )),
+        ),
+        if (_istGescheitert(m)) _gescheitertZeile(cid, m),
+      ]),
+    );
+  }
+
+  /// Hoechstens zwei Drittel der Spalte, wie in Nachrichten.
+  double get _appleBlasenbreite =>
+      ((MediaQuery.sizeOf(context).width - _appleLinks) * 0.62).clamp(220.0, 460.0);
+
+  Widget _mitgliedName(Message m) => ExcludeSemantics(
+        child: GestureDetector(
+          key: ValueKey('absender-${m.id}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => mitgliedBlatt(m.senderId),
+          child: absenderZeile(m.senderId),
+        ),
+      );
+
+  /// Eine Sprachnachricht: Abspielen, der Balken und die Zeit in einer Zeile.
+  Widget _appleSprache(String cid, AnhangEintrag a) {
+    // Die Farben der Blase: gebaut wird erst spaeter, bei jedem Ton neu.
+    final pal = p;
+    final schluessel = (cid, a.messageId);
+    final s = st.spieler;
+    return ListenableBuilder(
+      listenable: s,
+      builder: (_, _) => _mitPalette(pal, () {
+        final dran = s.istDran(schluessel);
+        final spielt = dran && !s.pausiert;
+        void los() => unawaited(_spieleSprache(cid, a));
+        return SizedBox(
+          width: 224,
+          child: Row(children: [
+            _knopfAnsage(
+              t(spielt ? 'n_anhang.pause' : 'voicePlay'),
+              true,
+              AppleDruck(
+                onTap: los,
+                bau: (_, druck, fokus) => AppleRing(
+                  an: fokus,
+                  farbe: p.accent,
+                  child: Container(
+                    key: ValueKey('sprache-spielen-${a.messageId}'),
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: ShapeDecoration(
+                        color: druck ? p.accent.withValues(alpha: 0.75) : p.accent,
+                        shape: const CircleBorder()),
+                    child: Zeichen(spielt ? 'pause.fill' : 'play.fill', groesse: 13, farbe: p.onAcc),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Semantics(
+                  label: t('voice'),
+                  child: fortschrittsBalken(dran ? s.anteil : 0, mitZahl: false)),
+            ),
+            const SizedBox(width: 10),
+            FutureBuilder<Duration?>(
+              future: st.sprachDauer(a),
+              builder: (_, f) {
+                final ganz = dran && s.dauer > Duration.zero ? s.dauer : f.data;
+                return Text(
+                    dran
+                        ? dauerText(s.stand)
+                        : ganz != null
+                            ? dauerText(ganz)
+                            : groesseText(a.groesse),
+                    key: ValueKey('sprache-zeit-${a.messageId}'),
+                    semanticsLabel: ganz == null ? null : _dauerAnsage(ganz),
+                    style: systemschrift(12, farbe: pal.ink)
+                        .copyWith(fontFeatures: const [FontFeature.tabularFigures()]));
+              },
+            ),
+            // DAS TEMPO ERST, WENN ES ETWAS ZU HOEREN GIBT — oder wenn es verstellt ist.
+            if (dran || s.tempo != 1) ...[
+              const SizedBox(width: 6),
+              _knopfAnsage(
+                t('n_anhang.tempo').replaceFirst('{x}', _tempoText(s.tempo)),
+                true,
+                AppleDruck(
+                  onTap: () => unawaited(s.naechstesTempo()),
+                  bau: (ueber, _, _) => ExcludeSemantics(
+                    child: Container(
+                      key: ValueKey('sprache-tempo-${a.messageId}'),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: ShapeDecoration(color: ueber ? p.tint : p.surf2, shape: const StadiumBorder()),
+                      child: Text(_tempoText(s.tempo),
+                          style: systemschrift(11, gewicht: FontWeight.w600, farbe: p.ink)),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ]),
+        );
+      }),
+    );
+  }
+
+  Widget _appleFoto(String cid, Message m, AnhangEintrag a) {
+    final f = _apple!;
+    return _knopfAnsage(t('barrierefreiheit_semantik.bildOeffnen'), true, GestureDetector(
+      key: ValueKey('bild-${m.id}'),
+      onTap: () => zeigeBild(cid, a),
+      child: ClipRSuperellipse(
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          width: 300,
+          height: 210,
+          color: f.gruppe,
+          alignment: Alignment.center,
+          child: FutureBuilder<Uint8List?>(
+            future: st.anhangVorschau(cid, a),
+            builder: (_, s) {
+              Widget geht() => Text(t('imageUnreadable'),
+                  textAlign: TextAlign.center, style: systemschrift(11, farbe: f.text2));
+              if (s.connectionState != flutter.ConnectionState.done) return const SizedBox.shrink();
+              final b = s.data;
+              if (b == null) return geht();
+              return Image.memory(b,
+                  width: 300, height: 210, fit: BoxFit.cover, cacheWidth: 900,
+                  errorBuilder: (_, _, _) => geht());
+            },
+          ),
+        ),
+      ),
+    ));
+  }
+}
+
+/// Eine Blase wie in Nachrichten: rund, und die letzte eines Zugs mit Zipfel.
+class _AppleBlasenform extends CustomPainter {
+  const _AppleBlasenform(this.farbe, {required this.rechts, required this.zipfel});
+
+  final Color farbe;
+  final bool rechts, zipfel;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stift = Paint()..color = farbe;
+    final r = math.min(17.0, size.height / 2);
+    canvas.drawRSuperellipse(
+        RSuperellipse.fromRectAndRadius(Offset.zero & size, Radius.circular(r)), stift);
+    if (!zipfel) return;
+    if (!rechts) {
+      canvas
+        ..save()
+        ..translate(size.width, 0)
+        ..scale(-1, 1);
+    }
+    final w = size.width, h = size.height;
+    // Er waechst aus der unteren Ecke und laeuft in einer Spitze aus.
+    canvas.drawPath(
+        Path()
+          ..moveTo(w - 1.2, h - r * 0.95)
+          ..cubicTo(w - 0.6, h - 6, w + 1.4, h - 2.2, w + 5.6, h - 0.3)
+          ..cubicTo(w + 0.6, h + 0.6, w - 5.2, h - 0.6, w - 9.4, h - 4.6)
+          ..close(),
+        stift);
+    if (!rechts) canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_AppleBlasenform alt) =>
+      alt.farbe != farbe || alt.rechts != rechts || alt.zipfel != zipfel;
+}
+
+/// Reicht den Stand des Knopfs "nach unten" von der Liste auf das Glas.
+class _MeldetNachUnten extends StatefulWidget {
+  const _MeldetNachUnten({required this.stand, required this.neue, required this.tun});
+
+  final ValueNotifier<({int neue, VoidCallback tun})?> stand;
+  final int neue;
+  final VoidCallback tun;
+
+  @override
+  State<_MeldetNachUnten> createState() => _MeldetNachUntenState();
+}
+
+class _MeldetNachUntenState extends State<_MeldetNachUnten> {
+  void _melde() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.stand.value?.neue != widget.neue) {
+          widget.stand.value = (neue: widget.neue, tun: () => widget.tun());
+        }
+      });
+
+  @override
+  void initState() {
+    super.initState();
+    _melde();
+  }
+
+  @override
+  void didUpdateWidget(_MeldetNachUnten alt) {
+    super.didUpdateWidget(alt);
+    _melde();
+  }
+
+  @override
+  void dispose() {
+    final stand = widget.stand;
+    // Nicht mitten im Abbau: das Geruest darueber steht gerade.
+    scheduleMicrotask(() {
+      try {
+        stand.value = null;
+      } catch (_) {
+        // Home ist schon weg.
+      }
+    });
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// [child], und darunter [abstand] — aber nur, wenn es Platz braucht. Die Leisten
+/// ueber der Schreibzeile sind meistens leer.
+class _NurMitInhalt extends SingleChildRenderObjectWidget {
+  const _NurMitInhalt({super.key, required this.abstand, super.child});
+  final double abstand;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderNurMitInhalt(abstand);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderNurMitInhalt).abstand = abstand;
+}
+
+class _RenderNurMitInhalt extends RenderShiftedBox {
+  _RenderNurMitInhalt(this._abstand) : super(null);
+
+  double _abstand;
+  set abstand(double v) {
+    if (v == _abstand) return;
+    _abstand = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    final k = child!..layout(constraints, parentUsesSize: true);
+    size = constraints
+        .constrain(Size(k.size.width, k.size.height + (k.size.height > 0 ? _abstand : 0)));
+  }
+}

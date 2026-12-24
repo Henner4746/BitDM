@@ -132,8 +132,7 @@ extension _Einstellungen on _HomeState {
                   n > 1
                       ? t('n_geraete.zeileMehr').replaceFirst('{n}', '$n')
                       : t('n_geraete.zeileEins'))),
-          ExcludeSemantics(
-              child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
+          _weiterPfeil,
         ]),
       ),
     );
@@ -144,11 +143,11 @@ extension _Einstellungen on _HomeState {
     return _MerktStelle(
       stelle: _einstellungenStelle,
       merke: (s) => _einstellungenStelle = s,
-      padding: const EdgeInsets.fromLTRB(22, 11, 22, 22),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      padding: _seitenRand(const EdgeInsets.fromLTRB(22, 11, 22, 22)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: _gruppiert([
         // Ein einziges langes Wort: bei grosser Schrift lieber kleiner als
         // "EINSTELLUNG / EN".
-        FittedBox(fit: BoxFit.scaleDown, child: h2(t('settings'))),
+        _ausserhalb(FittedBox(fit: BoxFit.scaleDown, child: h2(t('settings')))),
         const SizedBox(height: 17),
         // Die Hilfe steht ganz oben: wer hier landet, weil etwas nicht geht,
         // soll nicht erst bis zum Ende scrollen muessen.
@@ -181,28 +180,17 @@ extension _Einstellungen on _HomeState {
           settingHead(t('appearance'), t('appearanceSub')),
           const SizedBox(height: 10),
           themenWahl(),
-          const SizedBox(height: 14),
-          settingHead(t('themeDrift'), t('themeDriftSub')),
-          const SizedBox(height: 8),
-          segmented(['0', '1', '10', '60'], [t('off'), '1 min', '10 min', '1 h'],
-              '${st.einstellungen.themaWandern}',
-              (v) => st.setzeEinstellungen(
-                  st.einstellungen.copyWith(themaWandern: int.parse(v)))),
+          // "Liquid Glass" wandert nicht; dann stuende hier ein Schalter ohne Wirkung.
+          if (_apple == null) ...[
+            const SizedBox(height: 14),
+            settingHead(t('themeDrift'), t('themeDriftSub')),
+            const SizedBox(height: 8),
+            segmented(['0', '1', '10', '60'], [t('off'), '1 min', '10 min', '1 h'],
+                '${st.einstellungen.themaWandern}',
+                (v) => st.setzeEinstellungen(
+                    st.einstellungen.copyWith(themaWandern: int.parse(v)))),
+          ],
         ])),
-        // NUR AM MAC, und nur, wo macOS das Material hat (core/glas.dart).
-        // Setzen die Bedienungshilfen es aus, bleibt der Schalter stehen und
-        // sagt, warum sich nichts tut.
-        if (_amMac && Glas.instanz.stand.value.moeglich) ...[
-          const SizedBox(height: 3),
-          toggleRow(
-              t('n_apple.glas'),
-              t(Glas.instanz.stand.value.ausgesetzt
-                  ? 'n_apple.glasAusgesetzt'
-                  : 'n_apple.glasSub'),
-              st.einstellungen.glas,
-              () => st.setzeEinstellungen(
-                  st.einstellungen.copyWith(glas: !st.einstellungen.glas))),
-        ],
         const SizedBox(height: 3),
         // LESBARKEIT: Schriftgroesse und hoher Kontrast, siehe lesbar.dart.
         settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -255,7 +243,11 @@ extension _Einstellungen on _HomeState {
         ...zugriffsBlock(statusMode: false),
         // Nur, solange es stimmt: mit einer Sperre fragt BitDM ja.
         if (st.faktoren.isEmpty)
-          Padding(padding: const EdgeInsets.fromLTRB(11, 3, 11, 0), child: Text(t('minOne'), style: mono(size: 10.5, color: p.dim))),
+          _ausserhalb(Padding(
+              padding: _apple == null
+                  ? const EdgeInsets.fromLTRB(11, 3, 11, 0)
+                  : const EdgeInsets.fromLTRB(12, 7, 12, 0),
+              child: Text(t('minOne'), style: mono(size: 10.5, color: p.dim)))),
 
         // Die Frist erscheint erst, wenn es etwas zu sperren gibt. Ohne
         // Faktor waere sie eine Einstellung ohne Wirkung.
@@ -312,7 +304,7 @@ extension _Einstellungen on _HomeState {
               const SizedBox(height: 8),
               GestureDetector(
                 onTap: () => setState(() => enroll = 'pushHilfe'),
-                child: Text(t('pushGuideLink').toUpperCase(),
+                child: Text(gross(t('pushGuideLink')),
                     style: mono(
                         size: 10,
                         weight: FontWeight.w600,
@@ -362,7 +354,7 @@ extension _Einstellungen on _HomeState {
                 key: const ValueKey('akku-hinweis'),
                 width: double.infinity,
                 padding: const EdgeInsets.all(Masse.innen),
-                decoration: BoxDecoration(
+                decoration: _deko(
                     color: p.surf2,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: p.line)),
@@ -558,12 +550,12 @@ extension _Einstellungen on _HomeState {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(t('connTestRow'),
-                          style: TextStyle(fontSize: 13.5, color: p.ink)),
+                          style: _zeilenTitel),
                       Text(t('connTestRowSub'),
                           style: mono(size: 11, color: p.dim)),
                     ]),
               ),
-              ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
+              _weiterPfeil,
             ])),
 
         const SizedBox(height: 22),
@@ -574,9 +566,9 @@ extension _Einstellungen on _HomeState {
             // Expanded: auf Deutsch ist die Beschriftung laenger, und die Zeile
             // lief bei 420 Punkten Breite um 38 ueber (Widget-Test 25.09.2026).
             Expanded(child: Text(t('myIdQr'), maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13.5, color: p.ink))),
+                style: _zeilenTitel)),
             const SizedBox(width: 8),
-            Text(shortId(meineAdresseAnzeige), style: doto(size: 12.5, weight: FontWeight.w600, color: p.dim, spacing: 0.8)),
+            Text(shortId(meineAdresseAnzeige), style: _alsKennung(doto(size: 12.5, weight: FontWeight.w600, color: p.dim, spacing: 0.8))),
           ]),
         ),
         const SizedBox(height: 3),
@@ -589,7 +581,7 @@ extension _Einstellungen on _HomeState {
           SchluesselbildAnsicht(schluessel: st.meineAdresse, farbe: p.accLight, leer: p.line, punkt: 7, beschriftung: t('keyArtLabel')),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t('keyArt'), style: TextStyle(fontSize: 13.5, color: p.ink)),
+            Text(t('keyArt'), style: _zeilenTitel),
             const SizedBox(height: 3),
             Text(t('keyArtSelf'), style: mono(size: 10.5, color: p.dim, height: 1.45)),
           ])),
@@ -605,11 +597,11 @@ extension _Einstellungen on _HomeState {
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t('wallet'), style: TextStyle(fontSize: 13.5, color: p.ink)),
+                  Text(t('wallet'), style: _zeilenTitel),
                   Text(t(st.walletMoeglich ? 'walletSub' : 'walletWeb'), style: mono(size: 11, color: p.dim)),
                 ]),
               ),
-              ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
+              _weiterPfeil,
             ]),
           ),
         ),
@@ -618,6 +610,21 @@ extension _Einstellungen on _HomeState {
         // Die Notfallzeile ist keine settingCard (eigene Warnfarben), braucht
         // die Huelle aber genauso: sie ist die folgenreichste Zeile der App.
         // Und sie sagt der Vorlesefunktion, dass sie ein Knopf ist.
+        if (_apple != null)
+          _appleZeile(
+              Row(children: [
+                Zeichen('exclamationmark.octagon.fill', groesse: 17, farbe: _apple!.rot),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(t('panic'), style: _zeilenTitel.copyWith(color: _apple!.rotText)),
+                    const SizedBox(height: 2),
+                    Text(t('panicSub'), style: mono(size: 11, color: p.dim, height: 1.4)),
+                  ]),
+                ),
+              ]),
+              () => setState(() => panic = true))
+        else
         Semantics(container: true, button: true, child: _Bedienbar(
           imFenster: _imFenster,
           onTap: () => setState(() => panic = true),
@@ -625,7 +632,7 @@ extension _Einstellungen on _HomeState {
             onTap: () => setState(() => panic = true),
             child: Container(
               padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: ueber || fokus ? p.accHover : p.tintLine)),
+              decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: ueber || fokus ? p.accHover : p.tintLine)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t('panic'), style: TextStyle(fontSize: 13.5, color: p.tintInk)),
                 Text(t('panicSub'), style: mono(size: 11, color: p.muted, height: 1.4)),
@@ -637,7 +644,7 @@ extension _Einstellungen on _HomeState {
         // (identitaet.dart).
         const SizedBox(height: 22),
         ueberBitdmBlock(),
-      ]),
+      ])),
     );
   }
 
@@ -661,7 +668,7 @@ extension _Einstellungen on _HomeState {
             child: Container(
                 width: 36,
                 height: 3,
-                decoration: BoxDecoration(
+                decoration: _deko(
                     color: p.line, borderRadius: BorderRadius.circular(99)))),
         const SizedBox(height: 11),
         h2(t('pushGuideTitle'), size: 20),
@@ -698,7 +705,7 @@ extension _Einstellungen on _HomeState {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
           margin: const EdgeInsets.only(left: 32, bottom: 14),
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: p.surf2,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(color: p.line)),

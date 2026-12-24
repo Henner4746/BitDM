@@ -29,11 +29,11 @@ extension _SchluesselPruefung on _HomeState {
   Widget _gepruefAbzeichen({Key? key, bool kurz = false}) => Container(
         key: key,
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(
+        decoration: _deko(
             color: p.surf2,
             borderRadius: BorderRadius.circular(4),
             border: Border.all(color: p.line)),
-        child: Text(kurz ? '✓' : t('schluessel_pruefung.abzeichen').toUpperCase(),
+        child: Text(kurz ? '✓' : gross(t('schluessel_pruefung.abzeichen')),
             // Vorgelesen wird immer das ganze Wort.
             semanticsLabel: kurz ? t('schluessel_pruefung.abzeichen') : null,
             style: mono(size: 9.5, weight: FontWeight.w600, color: p.accLight, spacing: 1.2)),

@@ -250,7 +250,7 @@ extension _KontaktNeu on _HomeState {
     return Container(
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: p.surf, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
+      decoration: _deko(color: p.surf, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           // "Ausstehend" nur, wo etwas aussteht, "Angenommen" nur, wo etwas
@@ -258,8 +258,8 @@ extension _KontaktNeu on _HomeState {
           if (erg.art != Hinzugefuegt.schonKontakt) ...[
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(4)),
-              child: Text(t(offen ? 'pending' : 'reqAccepted').toUpperCase(), style: mono(size: 10, weight: FontWeight.w500, color: p.tintInk, spacing: 1.2)),
+              decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(4)),
+              child: Text(gross(t(offen ? 'pending' : 'reqAccepted')), style: mono(size: 10, weight: FontWeight.w500, color: p.tintInk, spacing: 1.2)),
             ),
             const SizedBox(width: 8),
           ],
@@ -302,11 +302,11 @@ extension _KontaktNeu on _HomeState {
   // ---- ADD ----
   Widget addScreen() {
     final Widget inhalt = Padding(
-      padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+      padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           iconBtn('‹', () => go('chats')),
-          const SizedBox(width: 11),
+          if (_apple == null) const SizedBox(width: 11),
           // FEHLERBEHEBUNG, AUCH FUER ANDROID: ohne Expanded laeuft eine
           // laengere Uebersetzung aus der Row heraus ("Kontakt hinzufügen" auf
           // einem schmalen Telefon). Dass 'restore', 'test' und 'nahHilfe' das
@@ -316,14 +316,14 @@ extension _KontaktNeu on _HomeState {
         ]),
         const SizedBox(height: 16),
         // Der Name steht am Feld selbst.
-        ExcludeSemantics(child: Text(t('idLabel').toUpperCase(), style: mono(size: 10.5, color: p.dim, spacing: 1.6))),
+        ExcludeSemantics(child: Text(gross(t('idLabel')), style: mono(size: 10.5, color: p.dim, spacing: 1.6))),
         const SizedBox(height: 6),
         // Strg+Eingabe schickt die Anfrage; Begruendung siehe 'restore'. Der
         // Rahmen zeigt den Fokus, damit man das leere Feld am Zug erkennt.
         _mitStrgEingabe(
           sendReq,
           Container(
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: p.surf2,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
@@ -346,12 +346,12 @@ extension _KontaktNeu on _HomeState {
             textInputAction: _amRechner ? eingabeAktion(TextInputAction.done) : null,
             onEditingComplete: _amRechner ? () {} : null,
             onSubmitted: _amRechner ? (_) => unawaited(sendReq()) : null,
-            style: doto(size: 15, weight: FontWeight.w600, color: p.ink, spacing: 1.4, height: 1.7),
+            style: _alsKennung(doto(size: 15, weight: _apple == null ? FontWeight.w600 : FontWeight.w400, color: p.ink, spacing: 1.4, height: 1.7)),
             cursorColor: p.accent,
             decoration: InputDecoration.collapsed(
                 hintText: null,
                 // So viele Zeilen wie das Feld, sonst waechst es mit.
-                hint: ExcludeSemantics(child: Text(beispielAdresse, maxLines: 3, overflow: TextOverflow.ellipsis, style: doto(size: 15, weight: FontWeight.w600, color: p.dim, spacing: 1.4, height: 1.7)))),
+                hint: ExcludeSemantics(child: Text(beispielAdresse, maxLines: 3, overflow: TextOverflow.ellipsis, style: _alsKennung(doto(size: 15, weight: _apple == null ? FontWeight.w600 : FontWeight.w400, color: p.dim, spacing: 1.4, height: 1.7))))),
           )),
         ),
         ),

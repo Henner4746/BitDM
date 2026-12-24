@@ -73,7 +73,7 @@ extension _TeileVerteilen on _HomeState {
     int verteilt() => {...gesendet.keys, ...kopiert}.length;
 
     while (true) {
-      await showModalBottomSheet<void>(
+      await zeigeBlatt<void>(
         context: context,
         isScrollControlled: true,
         builder: (ctx) => StatefulBuilder(
@@ -90,7 +90,7 @@ extension _TeileVerteilen on _HomeState {
       if (verteilt() == 0 || verteilt() >= k) return;
       final weiter = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           key: const ValueKey('teile-zu-wenige'),
           title: Text(t('n_notfall.teileZuWenigTitel')),
           content: SingleChildScrollView(
@@ -149,7 +149,7 @@ extension _TeileVerteilen on _HomeState {
               key: ValueKey('teil-$i'),
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
+              decoration: _deko(
                   color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${t('trustPart')} ${i + 1} / $n',
@@ -204,7 +204,7 @@ extension _TeileVerteilen on _HomeState {
 
     final ziel = await showDialog<String>(
       context: context,
-      builder: (ctx) => SimpleDialog(
+      builder: (ctx) => Auswahl(
         title: Text(t('trustSend')),
         children: [
           for (final x in kandidaten)
@@ -223,7 +223,7 @@ extension _TeileVerteilen on _HomeState {
     final name = kontaktEinzeilig(ziel);
     final ja = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('teil-frage'),
         title: Text(t('n_notfall.teilFrage')
             .replaceFirst('{i}', '${i + 1}')

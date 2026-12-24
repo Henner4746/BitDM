@@ -9,11 +9,13 @@ import 'dart:async';
 import 'dart:convert' show utf8;
 import 'dart:io' show File, IOException, Platform, Process;
 import 'dart:math' as math;
+import 'dart:ui' as ui show Gradient;
 import 'package:flutter/foundation.dart'
     show kDebugMode, kIsWeb, defaultTargetPlatform, listEquals, TargetPlatform, setEquals;
 import 'package:flutter/gestures.dart' show GestureBinding, PointerScrollEvent;
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/widgets.dart' as flutter show ConnectionState;
+import 'package:flutter/rendering.dart' show RenderShiftedBox;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import '../app_state.dart';
@@ -86,8 +88,12 @@ import '../qr_scan_screen.dart';
 import '../core/id_finden.dart';
 import '../core/qr_aus_bild.dart';
 import '../kamera_foto_screen.dart';
-import 'glas_flaeche.dart';
 import 'app_thema.dart';
+import 'apple_stil.dart';
+import 'apple_teile.dart';
+import 'apple_zeichen.dart';
+import 'glas_ebene.dart';
+import 'systemschrift.dart';
 import 'browser_menue.dart';
 import 'chat_gesten.dart';
 import 'doppeltipp.dart';
@@ -109,6 +115,10 @@ part 'home/bedienbar.dart';
 part 'home/rahmen.dart';
 part 'home/thema.dart';
 part 'home/bausteine.dart';
+part 'home/apple_rahmen.dart';
+part 'home/apple_bausteine.dart';
+part 'home/apple_chat.dart';
+part 'home/apple_liste.dart';
 part 'home/sperre.dart';
 part 'home/zugriff.dart';
 part 'home/notfall.dart';
@@ -242,6 +252,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// zwischen einer und zwei Spalten gezogen wird ([_unterhaltungsFlaeche]).
   final _chatSchluessel = GlobalKey(debugLabel: 'Unterhaltung');
 
+  /// Haelt das Schreibfeld zusammen, wenn "/theme" mitten im Satz die ganze
+  /// Oberflaeche wechselt: ohne ihn ginge die Tastatur ins Leere.
+  final _feldSchluessel = GlobalKey(debugLabel: 'Schreibfeld');
+
 
   /// Die Reiterleiste und ihre gemessene Hoehe, fuer [_meldungsRand].
   final _navSchluessel = GlobalKey(debugLabel: 'Reiterleiste');
@@ -279,7 +293,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// die vielen Zugriffe auf [p] pro Bild nicht jedes Mal rechnen.
   Pal? _lesbarVon;
   bool _lesbarHoch = false;
-  bool _lesbarGlas = false;
 
   /// Mac mit Touch ID im gesicherten Bereich ([_faktorGehtHier]).
   bool _touchIdHier = false;
@@ -290,6 +303,21 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Nur Mac: ob die Screenshot-Sperre hier verlaesslich ist.
   bool _macSperre = false;
   Pal? _lesbarErgebnis;
+
+  /// Siehe [_mitPalette].
+  Pal? _palDarin;
+
+  // ── Nur im Thema "Liquid Glass" (home/apple_*.dart)
+
+  GlasStand _glasStand = Glas.instanz.stand.value;
+  int? _systemAkzentWert;
+  Color? get _systemAkzent => switch (_systemAkzentWert) { final w? => Color(w), _ => null };
+
+  /// Das Glas des Fensters.
+  final _glas = GlasFormen();
+
+  /// Der Knopf "nach unten" steht auf dem Glas, die Liste darunter.
+  final _nachUntenStand = ValueNotifier<({int neue, VoidCallback tun})?>(null);
 
   // ── Felder von home/zugriff.dart
 
@@ -459,7 +487,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   // Siehe lib/themen.dart. Hier liegt nur, welches gerade gilt und wie weit
   // ein Wechsel ist.
 
-  List<Thema> _themen = bauThemen();
+  List<Thema> _themen = bauThemen(glas: Glas.instanz.stand.value);
 
   late Thema _thema = _themen.first;
 
@@ -633,7 +661,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     unawaited(SystemFarbe.akzent().then((farbe) {
       if (farbe == null || !mounted) return;
       setState(() {
-        _themen = bauThemen(systemAkzent: Color(farbe));
+        _systemAkzentWert = farbe;
+        _themen = bauThemen(systemAkzent: Color(farbe), glas: _glasStand);
         _thema = _themen.firstWhere((t) => t.id == _thema.id, orElse: () => _thema);
       });
       if (_vonThema == null) anzeigeThema.value = _thema;
@@ -962,9 +991,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     }
   }
 
-  void _glasGeaendert() {
-    if (mounted) setState(() {});
-  }
+  void _glasGeaendert() => _nimmGlasStand();
 
   void _teilenGeaendert() {
     if (mounted) setState(() {});
@@ -981,7 +1008,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   /// Am Rechner und im Browser "Geraet" statt "Telefon" — siehe
   /// [geraetErsetzungen] in data.dart.
-  String t(String k) => textFuer(lang, k);
+  /// Ein paar Worte stehen schon in Versalien in den Texten; "Liquid Glass" schreibt
+  /// sie gewoehnlich.
+  static const _inVersalien = {
+    'blockieren.tun', 'blockieren.hinzufuegenTun', 'groupAdmin', 'trustPart', 'listTag', 'removeDo',
+  };
+
+  String t(String k) {
+    final s = textFuer(lang, k);
+    return _apple != null && _inVersalien.contains(k) ? gross(s.toLowerCase()) : s;
+  }
 
   @override
   void dispose() {
@@ -1030,6 +1066,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _pwFokus2.dispose();
     _suchFokus.dispose();
     _entwurfFokus.dispose();
+    _nachUntenStand.dispose();
     _tastenFokus.dispose();
     super.dispose();
   }
@@ -1099,7 +1136,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _missNavigation();
 
     if (_amMac) {
-      Glas.instanz.setze(an: _glasAn, dunkel: _thema.dunkel);
+      Glas.instanz.setze(an: _apple != null);
       // GESPERRT BLEIBT ES, WIE ES WAR: die Einstellung liegt in der
       // Datenbank, und die ist dann zu. Sperrt sich BitDM bei geschlossenem
       // Fenster, darf das Zeichen in der Menueleiste nicht verschwinden.
@@ -1122,13 +1159,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       resizeToAvoidBottomInset: true,
       body: _escapeAusFeld(SafeArea(
         bottom: false,
-        // MIT GLAS LAEUFT DIE OBERFLAECHE UNTER DER TITELLEISTE DURCH. Am
-        // Schreibtisch rueckt [_glasGeruest] selbst ein, alles andere hier.
-        minimum: EdgeInsets.only(top: _glasFlaechen ? 0 : _glasOben),
         child: Stack(
           children: [
-            if (_glasFlaechen)
-              _glasGeruest()
+            if (_apple != null)
+              Positioned.fill(child: _appleGeruest())
             else if (_amSchreibtisch)
               SafeArea(top: false, child: mitFernBanner(schreibtischGeruest()))
             else
@@ -1317,7 +1351,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     if (!mounted) return false;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('meta-frage'),
         title: Text(t('metaAskTitle')),
         content: Text(

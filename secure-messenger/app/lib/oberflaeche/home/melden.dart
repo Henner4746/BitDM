@@ -48,7 +48,7 @@ extension _Melden on _HomeState {
 
     // 'mail' oder 'kopieren'; null heisst abgebrochen (oder beim Sperren
     // geschlossen).
-    final wie = await showModalBottomSheet<String>(
+    final wie = await zeigeBlatt<String>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,
@@ -90,7 +90,7 @@ extension _Melden on _HomeState {
                     label6(t('melden.id')),
                     markierbar(adresseFormatiert(id),
                         key: const ValueKey('melden-id'),
-                        style: mono(size: 11, color: p.ink, height: 1.45)),
+                        style: _alsKennung(mono(size: 11, color: p.ink, height: 1.45))),
                     const SizedBox(height: 16),
                     KeyedSubtree(key: gruende, child: label6(t('melden.grundFrage'))),
                     for (final g in MeldeGrund.values)
@@ -242,7 +242,7 @@ extension _Melden on _HomeState {
               const SizedBox(width: 10),
               Expanded(
                   child: Text(t(g.textSchluessel),
-                      style: TextStyle(fontSize: 13.5, color: p.ink))),
+                      style: _zeilenTitel)),
             ]),
           ),
         ),
@@ -309,7 +309,7 @@ extension _Melden on _HomeState {
   /// Abschreiben oder Kopieren.
   Future<void> _meldeErgebnis(String text) => showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           backgroundColor: p.surf,
           content: Column(
               mainAxisSize: MainAxisSize.min,

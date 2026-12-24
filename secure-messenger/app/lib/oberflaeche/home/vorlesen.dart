@@ -124,7 +124,7 @@ extension _Vorlesen on _HomeState {
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
         constraints: const BoxConstraints(minWidth: 13),
         alignment: Alignment.center,
-        decoration: BoxDecoration(
+        decoration: _deko(
             color: p.accent, borderRadius: BorderRadius.circular(99)),
         child: Text(n > 99 ? '99+' : '$n',
             style: mono(size: 9, weight: FontWeight.w700, color: p.onAcc, height: 1.1)),

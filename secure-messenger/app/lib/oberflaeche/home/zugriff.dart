@@ -259,7 +259,7 @@ extension _Zugriff on _HomeState {
         leitungBleibt: !_nurAufAndroid)) {
       final trotzdem = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           key: const ValueKey('sofort-warnung'),
           title: Text(t('empfang_hinweise.sofortTitel')),
           content: SingleChildScrollView(
@@ -471,7 +471,7 @@ extension _Zugriff on _HomeState {
     }
     final ohne = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         backgroundColor: p.surf,
         title: Text(t('secureSkipAsk'),
             style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
@@ -613,7 +613,7 @@ extension _Zugriff on _HomeState {
         onTap: blockiert ? null : () => methodAct(key),
         child: Container(
           padding: const EdgeInsets.all(11),
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: ueber || fokus ? p.surf : p.surf2,
               borderRadius: BorderRadius.circular(8)),
           child: Builder(builder: (ctx) {
@@ -626,13 +626,13 @@ extension _Zugriff on _HomeState {
                 MediaQuery.sizeOf(ctx).width < 400;
             final schild = Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: on ? p.tint : Colors.transparent, borderRadius: BorderRadius.circular(4), border: Border.all(color: on ? p.tintLine : p.line)),
-              child: Text(right.toUpperCase(), style: mono(size: 10, weight: FontWeight.w500, color: on ? p.tintInk : p.dim, spacing: 1.2)),
+              decoration: _deko(color: on ? p.tint : Colors.transparent, borderRadius: BorderRadius.circular(4), border: Border.all(color: on ? p.tintLine : p.line)),
+              child: Text(gross(right), style: mono(size: 10, weight: FontWeight.w500, color: on ? p.tintInk : p.dim, spacing: 1.2)),
             );
             return Row(children: [
             Container(
               width: 26, height: 26, alignment: Alignment.center,
-              decoration: BoxDecoration(color: on ? p.tint : p.surf, borderRadius: BorderRadius.circular(8), border: Border.all(color: on || laeuft ? p.accent : p.line)),
+              decoration: _deko(color: on ? p.tint : p.surf, borderRadius: BorderRadius.circular(8), border: Border.all(color: on || laeuft ? p.accent : p.line)),
               child: laeuft
                   // Sichtbar, dass etwas laeuft. Fehlte das, sah ein Antippen
                   // waehrend der Anmeldung aus wie ein Antippen ins Leere.
@@ -648,7 +648,7 @@ extension _Zugriff on _HomeState {
             const SizedBox(width: 11),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t(key), style: TextStyle(fontSize: 13.5, color: p.ink)),
+                Text(t(key), style: _zeilenTitel),
                 Text(t(ungueltig ? 'n_sperre.bioZeile' : '${key}Sub'), style: mono(size: 11, color: p.dim, height: 1.35)),
                 if (darunter) ...[const SizedBox(height: 6), schild],
               ]),
@@ -723,7 +723,7 @@ extension _Zugriff on _HomeState {
             child: Container(
                 width: 36,
                 height: 3,
-                decoration: BoxDecoration(
+                decoration: _deko(
                     color: p.line, borderRadius: BorderRadius.circular(99)))),
         const SizedBox(height: 11),
         h2(t(_pwErsetzt ? 'n_notfall.pwNeuTitel' : 'enrollPw'), size: 20),
@@ -803,7 +803,7 @@ extension _Zugriff on _HomeState {
                 Expanded(
                     child: Container(
                         height: 4,
-                        decoration: BoxDecoration(
+                        decoration: _deko(
                             color: i < voll ? p.accent : p.line,
                             borderRadius: BorderRadius.circular(2)))),
               ],
@@ -836,7 +836,7 @@ extension _Zugriff on _HomeState {
             child: Container(
                 width: 36,
                 height: 3,
-                decoration: BoxDecoration(
+                decoration: _deko(
                     color: p.line, borderRadius: BorderRadius.circular(99)))),
         const SizedBox(height: 11),
         h2(t('enrollHw'), size: 20),
@@ -852,7 +852,7 @@ extension _Zugriff on _HomeState {
         ]),
         const SizedBox(height: 14),
 
-        Text(t('stickPinLabel').toUpperCase(),
+        Text(gross(t('stickPinLabel')),
             style: mono(size: 10, weight: FontWeight.w600, color: p.dim, spacing: 1.4)),
         const SizedBox(height: 6),
         _geheimFeld(stickPinCtl, '', aktiv: !laeuft, nurZahlen: true),
@@ -864,7 +864,7 @@ extension _Zugriff on _HomeState {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(
+            decoration: _deko(
                 color: p.tint,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: p.tintLine)),
@@ -901,7 +901,7 @@ extension _Zugriff on _HomeState {
         // werben nicht damit. Deshalb der Weg, ihn vorher selbst zu fragen.
         GestureDetector(
           onTap: laeuft ? null : _pruefeStick,
-          child: Text(t('fidoProbe').toUpperCase(),
+          child: Text(gross(t('fidoProbe')),
               style: mono(
                   size: 10,
                   weight: FontWeight.w600,

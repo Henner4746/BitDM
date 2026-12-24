@@ -90,7 +90,7 @@ extension _Teilen on _HomeState {
     return scrim(
       titel: t('teilen_nach_bitdm.titel'),
       sheetCard(children: [
-        Center(child: Container(width: 36, height: 3, decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(99)))),
+        Center(child: Container(width: 36, height: 3, decoration: _deko(color: p.line, borderRadius: BorderRadius.circular(99)))),
         const SizedBox(height: 11),
         h2(t('teilen_nach_bitdm.titel'), size: 20),
         const SizedBox(height: 11),
@@ -111,7 +111,7 @@ extension _Teilen on _HomeState {
             width: double.infinity,
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(8)),
+            decoration: _deko(color: p.surf2, borderRadius: BorderRadius.circular(8)),
             child: Text(text,
                 key: const ValueKey('teilen-text'),
                 maxLines: 4,
@@ -185,7 +185,7 @@ extension _Teilen on _HomeState {
           if (g != null)
             Container(
               width: 32, height: 32, alignment: Alignment.center,
-              decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
+              decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
               child: Text('${g.mitglieder.length}', style: doto(size: 13, weight: FontWeight.w600, color: p.tintInk)),
             )
           else
@@ -236,9 +236,9 @@ extension _Teilen on _HomeState {
     return Container(
       key: const ValueKey('teilen-leiste'),
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(17, 0, 17, 8),
+      margin: _leistenRand(),
       padding: const EdgeInsets.fromLTRB(10, 8, 4, 10),
-      decoration: BoxDecoration(
+      decoration: _leistenDeko(
           color: p.surf2,
           borderRadius: BorderRadius.circular(8),
           border: Border(left: BorderSide(color: p.accent, width: 3))),
@@ -264,7 +264,7 @@ extension _Teilen on _HomeState {
               child: Padding(
                 key: const ValueKey('teilen-verwerfen'),
                 padding: const EdgeInsets.all(8),
-                child: Text('×', style: TextStyle(color: frei ? p.muted : p.dim, fontSize: 16, height: 1)),
+                child: _symbol('×', 'xmark', TextStyle(color: frei ? p.muted : p.dim, fontSize: 16, height: 1)),
               ),
             ),
           ),

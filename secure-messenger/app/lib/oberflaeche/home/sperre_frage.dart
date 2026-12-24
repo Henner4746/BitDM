@@ -18,7 +18,7 @@ extension _SperreFrage on _HomeState {
     if (!mounted || !_nurAufAndroid) return;
     if (!st.empfangsTakt.an || st.sperrfristAlsZahl != 0 || st.gesperrt) return;
 
-    final frist = await showModalBottomSheet<int>(
+    final frist = await zeigeBlatt<int>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,
