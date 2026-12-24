@@ -301,6 +301,26 @@ extension _KontaktNeu on _HomeState {
 
   // ---- ADD ----
   Widget addScreen() {
+    final knoepfe = [
+      smallBtn(t('paste'), _fuegeEin),
+      // KEIN QR-SCANNER AUSSERHALB VON ANDROID UND IPHONE. pubspec.lock
+      // bringt nur camera_android_camerax, camera_avfoundation (iPhone)
+      // und camera_web mit — auf Windows, Linux und dem Mac wirft `availableCameras()` eine
+      // MissingPluginException. Der Druck landete also auf einer Seite mit
+      // Fehlermeldung statt auf einem Scanner. Im Web gibt es camera_web,
+      // dort ist aber `startImageStream` nicht umgesetzt — dasselbe Ende.
+      //
+      // Dieselbe Begruendung wie bei den Anmeldefaktoren (`_faktorGehtHier`):
+      // ein Bedienelement, das auf Tippen mit einem Fehler antwortet, laesst
+      // am Rest der App zweifeln. Im Widget-Test meldet Flutter android,
+      // dort bleibt der Knopf sichtbar.
+      if (_scannerGehtHier) smallBtn(t('scan'), _scanneQr),
+      // STATT DES SCANNERS AM PC UND IM BROWSER: ein QR-Code als Bild
+      // (Bildschirmfoto, Bild aus einer Mail). Begruendung bei
+      // [_qrBildGehtHier].
+      if (_qrBildGehtHier)
+        smallBtn(t('qr_am_pc.bildOeffnen'), _qrAusBild),
+    ];
     final Widget inhalt = Padding(
       padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -360,26 +380,8 @@ extension _KontaktNeu on _HomeState {
         ),
         ),
         const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          smallBtn(t('paste'), _fuegeEin),
-          // KEIN QR-SCANNER AUSSERHALB VON ANDROID UND IPHONE. pubspec.lock
-          // bringt nur camera_android_camerax, camera_avfoundation (iPhone)
-          // und camera_web mit — auf Windows, Linux und dem Mac wirft `availableCameras()` eine
-          // MissingPluginException. Der Druck landete also auf einer Seite mit
-          // Fehlermeldung statt auf einem Scanner. Im Web gibt es camera_web,
-          // dort ist aber `startImageStream` nicht umgesetzt — dasselbe Ende.
-          //
-          // Dieselbe Begruendung wie bei den Anmeldefaktoren (`_faktorGehtHier`):
-          // ein Bedienelement, das auf Tippen mit einem Fehler antwortet, laesst
-          // am Rest der App zweifeln. Im Widget-Test meldet Flutter android,
-          // dort bleibt der Knopf sichtbar.
-          if (_scannerGehtHier) smallBtn(t('scan'), _scanneQr),
-          // STATT DES SCANNERS AM PC UND IM BROWSER: ein QR-Code als Bild
-          // (Bildschirmfoto, Bild aus einer Mail). Begruendung bei
-          // [_qrBildGehtHier].
-          if (_qrBildGehtHier)
-            smallBtn(t('qr_am_pc.bildOeffnen'), _qrAusBild),
-        ]),
+        // Umbrechen darf sie nur auf dem Glas: ein `smallBtn` fuellte sonst je eine Zeile.
+        if (_apple == null) Row(spacing: 8, children: knoepfe) else Wrap(spacing: 8, runSpacing: 8, children: knoepfe),
         // Kam die ID aus einem Einladungslink: sagen, dass noch nichts
         // passiert ist (home/einladungslink.dart).
         if (_einladungsId != null) _einladungsHinweis(),
