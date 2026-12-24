@@ -47,6 +47,15 @@ class Kern extends FakeMessengerCore {
   List<Message> Function(String id)? verlauf;
   final entfernt = <String>[];
 
+  /// Ab dann meldet er kein "online" mehr. BEIM START VERBINDET ER ZWEIMAL (AppState und
+  /// Home), und das zweite kam manchmal erst nach dem gespielten Abbruch.
+  bool ohneNetz = false;
+
+  @override
+  Stream<ConnectionState> get connectionStateChanges => super
+      .connectionStateChanges
+      .where((c) => !ohneNetz || c != ConnectionState.online);
+
   @override
   Future<List<Contact>> getContacts() async =>
       [...await super.getContacts(), ?offen];
@@ -275,6 +284,7 @@ void main() {
       await warte(tester, 20);
     }
     expect(st.verbindung, ConnectionState.online);
+    kern.ohneNetz = true;
     st.verbindung = ConnectionState.disconnected;
     await tester.enterText(
         find.byType(TextField).last, 'zyxwvutsrqponmlkjihgfedcba9876543210');

@@ -11,7 +11,6 @@ import 'dart:ui' as ui;
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/glas.dart';
-import 'package:bitdm/core/messenger_core.dart' hide ConnectionState;
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:bitdm/oberflaeche/apple_stil.dart';
