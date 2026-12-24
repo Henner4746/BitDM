@@ -1,6 +1,6 @@
 # BitDM auf Mac und iPhone
 
-Stand: 24.12.2026. Gebaut mit Flutter 3.44.8, Xcode 27.3 und CocoaPods 1.16.2
+Stand: 25.12.2026. Gebaut mit Flutter 3.44.8, Xcode 27.3 und CocoaPods 1.16.2
 auf macOS 27.3.1 (Apple M2 Pro). Ohne Apple-Entwicklerkonto.
 
 **Was wirklich gelaufen ist** (`tools/apple_lauf.sh`, gegen einen Relay auf
@@ -27,7 +27,8 @@ wird, mit echten Tastendrücken und durch Apples Dialoge:
 der echte Relay von diesen beiden Fassungen aus und „Dennoch öffnen“ beim ersten
 Start (auf dem Testrechner ist Gatekeeper abgeschaltet). Außerdem alles, wofür am
 Mac ein Mensch „Erlauben“ drücken oder den Finger auflegen muss: eine sichtbare
-Meldung und der Klick darauf, Sprachaufnahme, QR-Code mit der Webcam, Touch ID.
+Meldung und der Klick darauf, Sprachaufnahme, QR-Code mit der Webcam, Touch ID. Face ID
+lief nur im Simulator, mit dessen nachgestelltem Gesicht (siehe „Touch ID und Face ID“).
 Verkleinern ins Dock ließ sich dort nicht prüfen, weil Stage Manager an ist.
 
 ## Stand der Funktionen
@@ -39,6 +40,8 @@ Verkleinern ins Dock ließ sich dort nicht prüfen, weil Stage Manager an ist.
 | Mac: QR mit der Webcam | gebaut. Der Leser erkennt QR-Bilder, das Kamerafenster hat noch niemand gesehen |
 | Mac: Touch ID | gebaut. Chip, Verschlüsselung und kaputte Dateien geprüft, mit einem echten Finger noch nicht |
 | iPhone: Anhänge | fertig, im Simulator geprüft |
+| Mac und iPhone: Thema „Liquid Glass“ | fertig, am Mac und im Simulator geprüft. Ab macOS 26 und iOS 26, ab Werk nicht gewählt |
+| iPhone: Face ID | gebaut. Einrichten, sperren, falsches Gesicht, öffnen und App-Passwort als Rückfall im Simulator mit echten Berührungen durchgespielt. Der Chip selbst ist nur auf einem echten iPhone zu prüfen |
 | Gleichbleibendes Zertifikat | eingerichtet, die Mac-Pakete sind damit signiert (siehe „Das Zertifikat“) |
 
 ---
@@ -63,8 +66,9 @@ Textdatei im DMG (`app/apple/ZUERST-LESEN.txt`).
 
 ### Liquid Glass
 
-Ein eigenes Thema: Einstellungen → Erscheinungsbild, die breite Kachel oben. Nur am
-Mac und erst ab macOS 26, ab Werk nicht gewählt. BitDM sieht darin aus wie ein
+Ein eigenes Thema: Einstellungen → Erscheinungsbild, die breite Kachel oben. Am Mac ab
+macOS 26, auf dem iPhone ab iOS 26 (dazu „Liquid Glass auf dem iPhone“), ab Werk nicht
+gewählt, darunter nicht angeboten. BitDM sieht darin aus wie ein
 Programm von Apple: schwebende Seitenleiste, Kopf und Schreibzeile aus Glas,
 Systemschrift, SF Symbols, die Farben des Macs. Hell und Dunkel folgen dem System,
 auch im Lauf.
@@ -199,13 +203,96 @@ Punkte zeigt. `macos/Runner/VerdecktesFeld.swift` antwortet stattdessen wie Appl
 eigenes Passwortfeld, solange die Schreibmarke in einem verdeckten Feld steht. Nach
 einer neuen Flutter-Fassung nachsehen: `tools/apple_felder.swift`.
 
-### Touch ID
+### Touch ID und Face ID
 
-Einstellungen → Zugriff, nur auf Macs mit Sensor. Der Schlüssel liegt im
-gesicherten Bereich des Chips (`macos/Runner/SchluesselfachKanal.swift`). Das geht
-ohne Entwicklerkonto, weil CryptoKit dafür den Schlüsselbund nicht braucht; ohne
-Finger verweigert der Chip die Rechnung. Kommt ein neuer Finger dazu, gilt das
-Fach nicht mehr, dann hilft das App-Passwort oder die zwölf Wörter.
+Einstellungen → Zugriff, nur auf Geräten mit Sensor. Eine Datei für Mac und iPhone:
+`apple/SchluesselfachKanal.swift`. Der Schlüssel liegt im gesicherten Bereich des Chips. Das
+geht ohne Entwicklerkonto, weil CryptoKit dafür den Schlüsselbund nicht braucht; ohne Finger
+oder Gesicht verweigert der Chip die Rechnung. Kommt ein neuer Finger oder ein neues Gesicht
+dazu, gilt das Fach nicht mehr, dann hilft das App-Passwort oder die zwölf Wörter.
+
+Auf dem iPhone fragt iOS beim ersten Mal, ob BitDM Face ID benutzen darf
+(`NSFaceIDUsageDescription`). Wer nein sagt oder kein Gesicht eingerichtet hat, bekommt in
+BitDM den Grund und den Weg in die Einstellungen.
+
+* **Der Simulator kann nur die halbe Frage.** `evaluateAccessControl` antwortet dort mit „This
+  call is not supported on iOS Simulator“ (iOS 27.3). In Bauten für den Simulator, und nur
+  dort, fragt BitDM deshalb mit `evaluatePolicy`, und der Schlüssel hängt an keinem Gesicht.
+  Bedienung und Texte lassen sich so prüfen, die Sperre im Chip nicht. Gesicht eintragen und
+  zeigen: `xcrun simctl spawn <gerät> notifyutil -s com.apple.BiometricKit.enrollmentChanged 1`,
+  dann `-p` mit demselben Namen, danach `-p com.apple.BiometricKit_Sim.pearl.match` oder
+  `…nomatch`.
+* **Kein Vorhang hinter der eigenen Frage.** Der Dialog verdeckt BitDM, und dann fällt sonst
+  der Vorhang für die App-Übersicht (`SceneDelegate.swift`). Solange gefragt wird, bleibt er
+  oben; ist BitDM danach nicht gleich wieder vorn, fällt er doch.
+
+### Liquid Glass auf dem iPhone
+
+Dasselbe Thema mit Apples echtem Glas (`UIGlassEffect`), aufgebaut wie eine App von Apple:
+große Überschriften, die beim Rollen klein in die Mitte wandern, unten eine schwebende Leiste
+aus Glas, Seiten, die von rechts hereinfahren und sich vom Rand zurückwischen lassen, eine
+Schreibzeile, die mit der Tastatur wandert. Farben, Blasen, Zeichen und Blätter sind dieselben
+wie am Mac, nur größer. Weiche dafür ist `appleHand` (`lib/core/glas.dart`); Maße mit zwei
+Werten stehen als `mass(mac, hand)` im Code. Der Aufbau steht in
+`lib/oberflaeche/home/apple_hand.dart`.
+
+**Drei Schichten wie am Mac, mit zwei Unterschieden** (`lib/oberflaeche/glas_ebene.dart`,
+`ios/Runner/GlasEbene.swift`):
+
+* Kein `UiKitView`, sondern eine eigene Ebene. Flutter setzt auf iOS den Rahmen einer Ansicht
+  nur, wenn sich ihre Werte ändern; Swift erführe nie, mit welchem Bild neue Formen gelten.
+  Deshalb wird die Ansicht genau dann um 1/64 Punkt flacher oder höher.
+* Jede Seite und jedes Blatt hat eine eigene Glasebene (`GlasSeite`), und die Lagen zählen von
+  deren Rand. Nur so geht das Glas beim Zurückwischen mit.
+
+**Der weiche Rand unter Kopf und Fuß ist zur Hälfte Apples.** `UIScrollEdgeEffect` wirkt hier,
+anders als am Mac, auch auf das, was Flutter zeichnet: eine leere, durchsichtige Rollansicht
+liegt über dem Inhalt, und iOS verwischt ihn. Er nimmt ihm aber kaum etwas. Zwei Dinge macht
+BitDM dazu (`lib/oberflaeche/glas_rand.dart`):
+
+* `GlasSchwund` blendet zum Grund aus. Im Chat dieselbe Gerade wie am Mac (85 % am Rand). Auf
+  den anderen Seiten bleibt hinter dem kleinen Titel noch 5 % übrig: er steht ohne eigenes
+  Glas, wie bei Apple, und eine Kapsel läge als Deckel auf den Namen der Liste.
+* `GlasWeich` macht den Inhalt direkt unter den Kapseln weich, kräftiger in der Farbe und im
+  Dunkeln dunkler. Keine Buchstaben im Glas, aber die Farben eines Fotos.
+
+**Lesbarkeit, gemessen** am 25.12.2026 im Simulator (iPhone 17 und SE, iOS 27.3), mit einem
+weißen, einem schwarzen und einem bunten Foto genau unter dem Glas, jeweils der schlechteste
+Fall:
+
+| Auf dem Glas | dunkel | hell |
+| --- | --- | --- |
+| Name im Kopf | 6,3 : 1 | 10,6 : 1 |
+| Unterzeile im Kopf | 4,5 : 1 | 5,6 : 1 |
+| „Nachricht“ im leeren Feld | 4,9 : 1 | 5,7 : 1 |
+| Zeichen im Glas (Mikrofon), verlangt sind 3 : 1 | 6,0 : 1 | 10,1 : 1 |
+| Uhr in der Statusleiste | 6,9 : 1 | 8,1 : 1 |
+
+Farbigkeit in den Kapseln vor dem bunten Foto (Abstand zwischen größtem und kleinstem
+Farbkanal, Mitte): 28 bis 44, am Mac sind es 43 bis 50.
+
+**Schrift folgt der Textgröße des iPhones** und zusätzlich der Einstellung in BitDM. Sie wächst
+wie bei Apple, um fast gleich viele Punkte statt im gleichen Verhältnis (`AppleSkalierer`):
+aus 17 wird höchstens 40, aus dem großen Titel mit 34 dann 50,6. Das ist Apples dritte von
+fünf Stufen der Bedienungshilfen; darüber wächst sie in diesem Thema nicht weiter. Leisten
+wachsen nur wenig mit.
+
+**Bedienungshilfen:** „Transparenz reduzieren“ macht iOS am Glas selbst, der Rand wird bei
+BitDM ein deckender Balken. „Kontrast erhöhen“ kommt mit Apples kräftigeren Farben. „Bewegung
+reduzieren“ lässt Seiten springen statt fahren. VoiceOver ist nicht mit Ton geprüft.
+
+**Fallen:**
+
+* `UIGlassEffect` wird kopiert: Änderungen gelten erst, wenn `effect` neu gesetzt wird. Die
+  Lage immer vor der Wirkung setzen.
+* Glas blendet man nicht mit `alpha` ein, sondern über die Wirkung (`GlasForm.blende`).
+* Mit der Vorlesefunktion, und im Simulator immer, legt Flutter eigene Rollansichten an, denen
+  iOS einen zweiten weichen Rand gibt. `FremdeRaender` schaltet ihn ab.
+* Was in Swift abgefragt wird, muss vor dem ersten Bild von Dart angemeldet sein
+  (`GlasKanal.melde`), danach fragt Flutter die Fabrik nicht mehr.
+
+Rechnen und Schalten prüft `test/oberflaeche/glas_hand_test.dart`. Ob es gut aussieht, zeigt
+nur der Simulator.
 
 ## Was auf Apple-Geräten fehlt
 
@@ -215,7 +302,8 @@ Fach nicht mehr, dann hilft das App-Passwort oder die zwölf Wörter.
 | Benachrichtigungen | solange BitDM offen ist, auch verkleinert | keine | wie oben. BitDM fragt auf dem iPhone deshalb gar nicht erst nach der Erlaubnis |
 | In der Nähe (Bluetooth) | nein | nein | iOS darf das Leuchtfeuer von BitDM nicht senden: Dienstdaten sind dort nicht erlaubt |
 | Screenshot-Schutz | ab macOS 27.3 | nein | auf 27.3.1 gemessen: Das Fenster bleibt in Bild- und Videoaufnahmen anderer Programme leer. Die Aufnahme des ganzen Schirms ist nicht geprüft. Darunter verspricht BitDM nichts, das steht dann in den Einstellungen. iOS hat keinen; dort verdeckt BitDM sich in der App-Übersicht |
-| Touch ID, Sicherheitsschlüssel | Touch ID ja, Schlüssel nein | nein | siehe „Touch ID“. NFC bräuchte das Bezahlkonto; am iPhone ist Face ID nicht gebaut |
+| Touch ID, Face ID | ja | ja | siehe „Touch ID und Face ID“ |
+| Sicherheitsschlüssel | nein | nein | NFC bräuchte das Bezahlkonto |
 | Sprachnachrichten | ja | ja | `apple/SprachKanal.swift`, für beide dieselbe Datei |
 | QR-Code scannen | ja, mit der Kamera, dazu „QR-Bild öffnen“ | ja | am Mac `macos/Runner/QrKamera.swift`, weil das Kamera-Paket den Mac nicht kennt |
 | Foto aufnehmen | nein | ja | wie eben |

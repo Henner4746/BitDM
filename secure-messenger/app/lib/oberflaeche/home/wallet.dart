@@ -22,7 +22,12 @@ extension _Wallet on _HomeState {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (ctx) => ListenableBuilder(
         listenable: st,
-        builder: (ctx, _) => UnterDemTitel(child: Scaffold(
+        builder: (ctx, _) => _apple != null && appleHand
+            ? _handUnterseite(ctx,
+                key: const ValueKey('wallet-seite'),
+                titel: t('wallet'),
+                kind: _walletInhalt(ctx))
+            : UnterDemTitel(child: Scaffold(
           key: const ValueKey('wallet-seite'),
           backgroundColor: p.bg,
           appBar: AppBar(
@@ -33,17 +38,21 @@ extension _Wallet on _HomeState {
           body: _escapeAusFeld(SafeArea(
             child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(_walletRand(ctx), 8, _walletRand(ctx), 28),
-              child: !st.walletMoeglich
-                  ? Text(t('walletWeb'), style: mono(size: 12.5, color: p.muted))
-                  : (st.wallet != null
-                      ? _walletAnsicht(ctx)
-                      : (st.walletUnlesbar ? _walletUnlesbar(ctx) : _WalletAnlegen(h: this))),
+              child: _walletInhalt(ctx),
             ),
           )),
         )),
       ),
     ));
   }
+
+  Widget _walletInhalt(BuildContext ctx) => !st.walletMoeglich
+      ? Text(t('walletWeb'), style: mono(size: 12.5, color: p.muted))
+      : st.wallet != null
+          ? _walletAnsicht(ctx)
+          : st.walletUnlesbar
+              ? _walletUnlesbar(ctx)
+              : _WalletAnlegen(h: this);
 
   Widget _netzMarke(BitcoinNetz n) => Container(
         key: ValueKey('wallet-netz-${n.code}'),

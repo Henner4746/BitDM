@@ -86,7 +86,9 @@ extension _AppleHand on _HomeState {
                 ),
                 LayoutId(
                     id: _Platz.rand,
-                    child: LayoutBuilder(builder: (_, c) => _handKanten(c as _Verdeckt, chatDa, grund))),
+                    child: LayoutBuilder(
+                        builder: (_, c) =>
+                            _handKanten((c as _Verdeckt).kopf, c.fuss, chatDa, grund))),
                 LayoutId(id: _Platz.glas, child: const GlasEbeneHier()),
                 LayoutId(
                     id: _Platz.kopf,
@@ -106,7 +108,7 @@ extension _AppleHand on _HomeState {
 
   /// Apples weicher Rand unter Kopf und Fuss, und darunter unser Anteil ([GlasSchwund],
   /// [GlasWeich]). Der untere sitzt bei offener Tastatur auf ihr.
-  Widget _handKanten(_Verdeckt platz, bool chatDa, Color grund) {
+  Widget _handKanten(double kopf, double fuss, bool chatDa, Color grund) {
     final tastatur = chatDa ? _handTastatur : 0.0;
     final durchsicht = !_apple!.stand.ohneTransparenz;
     return IgnorePointer(
@@ -116,8 +118,8 @@ extension _AppleHand on _HomeState {
             builder: (ctx) => CustomPaint(
               painter: GlasSchwund(
                   grund: grund,
-                  kopf: platz.kopf,
-                  fuss: platz.fuss,
+                  kopf: kopf,
+                  fuss: fuss,
                   tastatur: tastatur,
                   gerollt: chatDa ? null : GlasSeite.gerollt(ctx),
                   deckend: !durchsicht),
@@ -130,11 +132,11 @@ extension _AppleHand on _HomeState {
                   grund: grund, dunkel: _apple!.dunkel, an: durchsicht)),
         ),
         Positioned(
-            top: 0, left: 0, right: 0, height: platz.kopf + 12,
+            top: 0, left: 0, right: 0, height: kopf + 12,
             child: GlasForm(formen: _glas, kante: 'oben', rundung: 0, child: const SizedBox.expand())),
-        if (platz.fuss > 0)
+        if (fuss > 0)
           Positioned(
-              bottom: tastatur, left: 0, right: 0, height: math.max(0, platz.fuss - tastatur) + 12,
+              bottom: tastatur, left: 0, right: 0, height: math.max(0, fuss - tastatur) + 12,
               child:
                   GlasForm(formen: _glas, kante: 'unten', rundung: 0, child: const SizedBox.expand())),
       ]),
@@ -203,19 +205,7 @@ extension _AppleHand on _HomeState {
                       ? const SizedBox.shrink()
                       : ExcludeSemantics(
                           child: Center(
-                            child: _Einblenden(
-                              child: MediaQuery.withClampedTextScaling(
-                                maxScaleFactor: 1.35,
-                                child: Text(titel,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: systemschrift(17,
-                                        genau: true,
-                                        gewicht: FontWeight.w600,
-                                        farbe: f.text,
-                                        hoehe: 1.2)),
-                              ),
-                            ),
+                            child: _Einblenden(child: _handTitel(titel)),
                           ),
                         ),
                 ),
@@ -234,6 +224,62 @@ extension _AppleHand on _HomeState {
       ..._appleFernBalken(rand: EdgeInsets.fromLTRB(r.links, 2, r.rechts, 8)),
     ]);
   }
+
+  /// Eine Seite, die als eigene Route ueber allem liegt (die Wallet): Zurueck auf Glas, der
+  /// Titel klein in der Mitte, und der Inhalt rollt darunter durch.
+  Widget _handUnterseite(BuildContext ctx, {required String titel, required Widget kind, Key? key}) {
+    final f = _apple!;
+    final r = _handRand, mq = MediaQuery.of(ctx);
+    final kopf = r.oben + _appleKopfZeile;
+    return Scaffold(
+      key: key,
+      backgroundColor: f.seitengrund,
+      body: GlasSeite(
+        child: Builder(
+          builder: (ctx) => NotificationListener<ScrollNotification>(
+            onNotification: (n) {
+              if (n.depth == 0) GlasSeite.gerollt(ctx)?.value = n.metrics.pixels;
+              return false;
+            },
+            child: Stack(fit: StackFit.expand, children: [
+              SingleChildScrollView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(r.links, kopf + 10, r.rechts, mq.padding.bottom + 28),
+                child: kind,
+              ),
+              _handKanten(kopf, 0, false, f.seitengrund),
+              const GlasEbeneHier(),
+              Positioned(
+                top: r.oben,
+                left: r.links,
+                right: r.rechts,
+                height: _appleKnopf,
+                child: Stack(children: [
+                  Positioned.fill(left: 52, right: 52, child: Center(child: _handTitel(titel))),
+                  Align(
+                      alignment: Alignment.centerLeft,
+                      child: _appleRundknopf('chevron.left', t('barrierefreiheit_semantik.zurueck'),
+                          () => Navigator.maybePop(ctx))),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Knopf und Luft darunter: so hoch ist der Kopf unter dem oberen Rand.
+  static double get _appleKopfZeile => _appleKnopf + 6;
+
+  Widget _handTitel(String titel) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.35,
+        child: Text(titel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: systemschrift(17,
+                genau: true, gewicht: FontWeight.w600, farbe: _apple!.text, hoehe: 1.2)),
+      );
 
   // ---- Reiter ----
 
