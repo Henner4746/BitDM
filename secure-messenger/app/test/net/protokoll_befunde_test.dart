@@ -649,6 +649,98 @@ void main() {
           isTrue);
     });
 
+    Future<List<GruppenHinweis>> zweite() async => [
+          for (final h in await kern.getGruppenHinweise(gid))
+            if (h.art.name == 'zweiterVerwalter') h,
+        ];
+
+    test('ZWEI VERWALTER FUER EINE KENNUNG: EIN HINWEIS, SONST AENDERT SICH '
+        'NICHTS', () async {
+      final erster = await Absender.neu();
+      final zweiter = await Absender.neu();
+      kontakt(erster);
+      kontakt(zweiter);
+      Gruppe von(Absender a, {int version = 1}) => Gruppe(
+          id: gid,
+          name: 'G',
+          admin: a.adresse,
+          mitglieder: [a.adresse, kern.myId],
+          version: version);
+      await standVon(erster, von(erster), q: 80);
+      expect(await warteBis(() => relay.bestaetigt.contains(80)), isTrue);
+      expect(await zweite(), isEmpty);
+
+      final gemeldet = <String>[];
+      final abo = kern.gruppenGeaendert.listen(gemeldet.add);
+      await standVon(zweiter, von(zweiter), q: 81);
+      expect(await warteBis(() => relay.bestaetigt.contains(81)), isTrue);
+      expect((await kern.getGruppen()).single.admin, erster.adresse);
+      expect((await zweite()).map((h) => h.wer), [zweiter.adresse]);
+      expect(await warteBis(() => gemeldet.contains(gid)), isTrue,
+          reason: 'ein offener Chat muss die Zeile gleich zeigen');
+
+      // Eine Wiederholung bringt keine zweite Zeile.
+      await standVon(zweiter, von(zweiter, version: 5), q: 82);
+      expect(await warteBis(() => relay.bestaetigt.contains(82)), isTrue);
+      expect(await zweite(), hasLength(1));
+      await abo.cancel();
+    });
+
+    test('KEIN HINWEIS auf den Nachfolger, auf wen, der ging, auf Fremde',
+        () async {
+      final admin = await Absender.neu();
+      final nachfolger = await Absender.neu();
+      final gegangen = await Absender.neu();
+      final fremd = await Absender.neu();
+      kontakt(gegangen);
+      kern.ablageFuerTest.speichereGruppe(Gruppe(
+          id: gid,
+          name: 'G',
+          admin: admin.adresse,
+          mitglieder: [
+            admin.adresse,
+            nachfolger.adresse,
+            kern.myId,
+            gegangen.adresse
+          ]));
+      await wirfEin(gegangen, Payload.gruppenAustritt('aus-7', gid, jetzt()),
+          q: 83);
+      expect(await warteBis(() => relay.bestaetigt.contains(83)), isTrue);
+      var nr = 84;
+      for (final a in [nachfolger, gegangen, fremd]) {
+        await standVon(
+            a,
+            Gruppe(
+                id: gid,
+                name: 'G',
+                admin: a.adresse,
+                mitglieder: [a.adresse, kern.myId],
+                version: 2),
+            q: nr);
+        expect(await warteBis(() => relay.bestaetigt.contains(nr)), isTrue);
+        nr++;
+      }
+      expect(await zweite(), isEmpty);
+      expect((await kern.getGruppen()).single.admin, admin.adresse);
+    });
+
+    test('EINE NEUE GRUPPE BEGINNT NICHT AM ENDE DER ZAHLEN', () async {
+      final admin = await Absender.neu();
+      kontakt(admin);
+      Gruppe stand(int version) => Gruppe(
+          id: gid,
+          name: 'G',
+          admin: admin.adresse,
+          mitglieder: [admin.adresse, kern.myId],
+          version: version);
+      await standVon(admin, stand(1 << 30), q: 90);
+      expect(await warteBis(() => relay.bestaetigt.contains(90)), isTrue);
+      expect(await kern.getGruppen(), isEmpty);
+      await standVon(admin, stand(40), q: 91);
+      expect(await warteBis(() => relay.bestaetigt.contains(91)), isTrue);
+      expect((await kern.getGruppen()).single.version, 40);
+    });
+
     test('EIN SPRUNG ANS ENDE DER ZAHLEN WIRD ABGEWIESEN', () async {
       final admin = await Absender.neu();
       final g = Gruppe(

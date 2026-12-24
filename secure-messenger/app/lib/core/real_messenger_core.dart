@@ -3783,6 +3783,8 @@ class RealMessengerCore implements MessengerCore {
       if (von != myId && chats.kontakt(von)?.state != ContactState.active) {
         return;
       }
+      // Auch die Anfangsfassung hat eine Grenze, dieselbe wie jeder Sprung.
+      if (stand.version > _groessterSprung) return;
       // Hier geloescht: nur ein Wiederaufnehmen bringt sie zurueck.
       if (!chats.holtZurueck(stand, myId)) return;
       chats.vergissGeloescht(stand.id);
@@ -3821,6 +3823,8 @@ class RealMessengerCore implements MessengerCore {
             stand.version > alt.version &&
             stand.version - alt.version <= _groessterSprung) {
           chats.legeStandZurueck(stand, p);
+        } else {
+          _meldeZweitenVerwalter(alt, stand);
         }
         return;
       }
@@ -5575,6 +5579,45 @@ class RealMessengerCore implements MessengerCore {
       // Eine fehlende graue Zeile ist kein Grund, eine Nachricht liegen zu
       // lassen.
     }
+  }
+
+  /// [stand] kommt von jemandem, der sich als Verwalter von [g] ausgibt, es
+  /// hier aber nicht ist. Uebernommen wird er nicht; der Nutzer erfaehrt es
+  /// durch EINE Zeile im Verlauf, denn wem die Gruppe gehoert, kann nur er
+  /// klaeren.
+  ///
+  /// NICHT FUER JEDEN: nur ein aktiver Kontakt oder ein Mitglied, kein
+  /// Blockierter — und nicht, wer hier als ausgetreten steht: ein Stand von vor
+  /// seinem Austritt kann sich verspaeten.
+  void _meldeZweitenVerwalter(Gruppe g, Gruppe stand) {
+    final chats = _chats!;
+    final wer = stand.admin;
+    if (!g.aktiv || !stand.mitglieder.contains(myId) || wer == myId) return;
+    if (chats.istBlockiert(wer) ||
+        (chats.ausgetretene()[g.id]?.contains(wer) ?? false)) {
+      return;
+    }
+    if (!g.mitglieder.contains(wer) &&
+        chats.kontakt(wer)?.state != ContactState.active) {
+      return;
+    }
+    final bisher = chats.gruppenHinweise(g.id);
+    if (bisher.any(
+        (h) => h.art == GruppenHinweisArt.zweiterVerwalter && h.wer == wer)) {
+      return;
+    }
+    final jetzt = DateTime.now().toUtc();
+    chats.speichereGruppenHinweise(
+        g.id,
+        GruppenHinweis.dazu(
+            bisher,
+            [
+              GruppenHinweis(GruppenHinweisArt.zweiterVerwalter, jetzt,
+                  wer: wer, nach: chats.letzteKennung(g.id)),
+            ],
+            frist: _fristFuer(g.id),
+            jetzt: jetzt));
+    _gruppenWechsel.add(g.id);
   }
 
   /// Siehe [_nimmAustritt] und GruppenHinweis.alsVerlassen.

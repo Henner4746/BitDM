@@ -128,7 +128,9 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
   14 Tage). Fassungen bis 2.2.0 übergehen die leere Quittung, haben damit aber
   wieder eine Sitzung. Reaktionen und Änderungen werden nicht nachgereicht.
 - **Einladungen nur von Kontakten:** Einen neuen Stand nimmt nur an, wer den
-  Admin als aktiven Kontakt hat (`_nimmGruppenStand`). Seit 22.12.2026
+  Admin als aktiven Kontakt hat (`_nimmGruppenStand`). Gibt sich später jemand
+  anderes als Admin derselben Gruppe aus, bleibt alles, wie es ist, und eine
+  Zeile im Verlauf sagt es (`_meldeZweitenVerwalter`). Seit 22.12.2026
   bestätigt der Empfänger ihn mit einer Gruppenquittung, die die Kennung des
   Stands nennt; der Admin sieht, wer fehlt, und schickt den Stand nach dem
   Annehmen und einmal am Tag wieder. Fassungen bis 2.2.0 gelten als

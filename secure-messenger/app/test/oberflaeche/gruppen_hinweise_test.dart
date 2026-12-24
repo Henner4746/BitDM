@@ -126,6 +126,8 @@ void main() {
     expect(textFuer('de', 'gruppen_hinweise.duEntfernt'), 'Du wurdest entfernt');
     expect(textFuer('de', 'gruppen_hinweise.umbenannt'), contains('{name}'));
     for (final sprache in ['en', 'de']) {
+      expect(textFuer(sprache, 'gruppen_hinweise.zweiterVerwalter'),
+          contains('{wer}'));
       for (final k in ['hinzugefuegt', 'verlassen', 'entfernt', 'nichtMehrDabei']) {
         expect(textFuer(sprache, 'gruppen_hinweise.$k'), contains('{wer}'),
             reason: '$sprache/$k');

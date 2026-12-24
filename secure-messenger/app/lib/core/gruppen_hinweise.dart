@@ -42,6 +42,10 @@ enum GruppenHinweisArt {
   /// [GruppenHinweis.wer] verwaltet die Gruppe jetzt, weil der bisherige
   /// Verwalter gegangen ist (Gruppe.nachfolger).
   uebernommen,
+
+  /// [GruppenHinweis.wer] gibt sich als Verwalter aus, obwohl hier jemand
+  /// anderes die Gruppe verwaltet. An der Gruppe hat sich nichts geaendert.
+  zweiterVerwalter,
 }
 
 class GruppenHinweis {
@@ -203,7 +207,8 @@ class GruppenHinweis {
       List<GruppenHinweis> liste, String wer, {DateTime? gesendet}) {
     for (var i = liste.length - 1; i >= 0; i--) {
       final h = liste[i];
-      if (h.wer != wer) continue;
+      // Eine Behauptung ueber die Verwaltung sagt nichts ueber Kommen und Gehen.
+      if (h.wer != wer || h.art == GruppenHinweisArt.zweiterVerwalter) continue;
       if (h.art != GruppenHinweisArt.entfernt &&
           h.art != GruppenHinweisArt.nichtMehrDabei) {
         return null;
