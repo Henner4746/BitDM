@@ -67,7 +67,7 @@ extension _AppleListe on _HomeState {
             child: Zeichen('magnifyingglass', groesse: 12, gewicht: Gewicht.mittel, farbe: f.seiteText2)),
         SizedBox(width: mass(6, 8)),
         Expanded(
-          child: Semantics(
+          child: _inLeiste(1.45, Semantics(
             container: true,
             child: TextField(
               key: const ValueKey('suchfeld'),
@@ -83,7 +83,7 @@ extension _AppleListe on _HomeState {
                   hintMaxLines: 1,
                   hintStyle: systemschrift(13, farbe: f.platzhalter)),
             ),
-          ),
+          )),
         ),
         if (st.suchText.isNotEmpty)
           _appleZeichenKnopf('xmark.circle.fill', t('n_liste.sucheLeeren'), _sucheLeeren,

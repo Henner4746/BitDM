@@ -5,6 +5,8 @@
 // (core/glas.dart), in seinem jetzigen Aussehen, am Mac mit seiner Akzentfarbe. Gerechnet
 // wird nur, wo Apple unter 4,5 : 1 bleibt: gedaempfte Schrift und Weiss auf dem Akzent.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/glas.dart';
@@ -62,6 +64,45 @@ Color traegtWeiss(Color c) {
         : lo = m;
   }
   return Color.lerp(c, const Color(0xFF000000), hi)!;
+}
+
+/// iPhone: wie Apples Schriftgrade mit der Einstellung "Textgroesse" wachsen (Dynamic Type).
+///
+/// NICHT IM GLEICHEN VERHAELTNIS, sondern um fast gleich viele Punkte: bei der groessten
+/// Stufe wird aus 17 Punkt 53 und aus dem grossen Titel mit 34 nur 60. Alles mal drei
+/// genommen brach "Chats" auf dem kleinen iPhone mitten im Wort um.
+///
+/// HOECHSTENS WIE STUFE 3 DER BEDIENUNGSHILFEN (17 wird 40). Darueber passt auf 375 Punkt
+/// Breite kein deutsches Wort mehr in eine Zeile mit einem Knopf daneben.
+class AppleSkalierer implements TextScaler {
+  const AppleSkalierer(this.sonst);
+
+  /// Die Schrift des Systems mal die Einstellung in BitDM.
+  final TextScaler sonst;
+
+  @override
+  double scale(double fontSize) {
+    final mehr = (sonst.scale(17) - 17).clamp(-3.0, 23.0);
+    final anteil = fontSize >= 17
+        ? 1 - 0.28 * ((fontSize - 17) / 17).clamp(0, 1)
+        : 0.8 + 0.2 * ((fontSize - 11) / 6).clamp(0, 1);
+    return math.max(fontSize + mehr * anteil, math.min(fontSize, 11));
+  }
+
+  @override
+  // ignore: deprecated_member_use
+  double get textScaleFactor => scale(17) / 17;
+
+  @override
+  TextScaler clamp({double minScaleFactor = 0, double maxScaleFactor = double.infinity}) =>
+      TextScaler.linear(textScaleFactor)
+          .clamp(minScaleFactor: minScaleFactor, maxScaleFactor: maxScaleFactor);
+
+  @override
+  bool operator ==(Object other) => other is AppleSkalierer && other.sonst == sonst;
+
+  @override
+  int get hashCode => sonst.hashCode;
 }
 
 @immutable

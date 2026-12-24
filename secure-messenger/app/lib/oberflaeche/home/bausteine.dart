@@ -674,7 +674,13 @@ extension _Bausteine on _HomeState {
               platz: _AnDerMaus((stelle ?? ueber)!,
                   ueber: ueber != null,
                   rand: appleHand ? MediaQuery.viewPaddingOf(ctx) : EdgeInsets.zero),
-              breite: appleHand ? math.max(250, breite * 1.02) : breite,
+              // MIT DER SCHRIFT BREITER: sonst braeche "Fotos auswählen" mitten im Wort um.
+              breite: appleHand
+                  ? math.min(
+                      MediaQuery.sizeOf(ctx).width - 24,
+                      math.max(250, breite * 1.02) *
+                          (MediaQuery.textScalerOf(ctx).scale(17) / 17).clamp(1, 1.6))
+                  : breite,
               child: Padding(padding: EdgeInsets.all(mass(5, 8)), child: inhalt(ctx))),
         ));
         return;

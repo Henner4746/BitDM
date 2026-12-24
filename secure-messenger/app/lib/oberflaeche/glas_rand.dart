@@ -197,6 +197,7 @@ class GlasSchwund extends CustomPainter {
     required this.fuss,
     this.tastatur = 0,
     this.gerollt,
+    this.deckend = false,
   }) : super(repaint: gerollt);
 
   /// So viel deckt er hinter dem kleinen Titel.
@@ -207,6 +208,11 @@ class GlasSchwund extends CustomPainter {
   /// So hoch sind Kopf und Fuss, der Fuss mit der Tastatur.
   final double kopf, fuss, tastatur;
   final ValueListenable<double>? gerollt;
+
+  /// "Transparenz reduzieren": ein deckender Balken statt des Uebergangs. Die Haarlinie
+  /// dazu zieht Apples Rand; er selbst bleibt durchscheinend, und die Uhr stand schwarz auf
+  /// einem dunklen Foto.
+  final bool deckend;
 
   /// Wie stark er bei [y] deckt, gezaehlt vom Rand des Schirms.
   @visibleForTesting
@@ -224,6 +230,16 @@ class GlasSchwund extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (deckend) {
+      final farbe = Paint()..color = grund;
+      if (gerollt == null || gerollt!.value > 0) {
+        canvas.drawRect(Rect.fromLTWH(0, 0, size.width, kopf + 1), farbe);
+      }
+      if (fuss > 0) {
+        canvas.drawRect(Rect.fromLTWH(0, size.height - fuss - 1, size.width, fuss + 1), farbe);
+      }
+      return;
+    }
     void band(double rand, double richtung, List<(double, double)> kurve) {
       final ende = kurve.last.$1;
       if (ende <= 0 || kurve.every((k) => k.$2 == 0)) return;
@@ -250,7 +266,7 @@ class GlasSchwund extends CustomPainter {
   @override
   bool shouldRepaint(GlasSchwund alt) =>
       alt.grund != grund || alt.kopf != kopf || alt.fuss != fuss || alt.tastatur != tastatur ||
-      alt.gerollt != gerollt;
+      alt.gerollt != gerollt || alt.deckend != deckend;
 }
 
 /// Was mit einem Bildpunkt unter einer Kapsel geschieht, als Farbmatrix.

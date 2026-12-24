@@ -347,14 +347,18 @@ class BitApp extends StatelessWidget {
               (final p, _) => bitThema(p,
                   dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),
             },
-            builder: (context, kind) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                  textScaler: LesbarSkalierer(
-                      MediaQuery.textScalerOf(context), schriftFaktorVon(e.schriftGroesse))),
-              child: AppleStil(
-                  farben: thema.apple,
-                  child: DoppeltippSchutz(child: kind ?? const SizedBox.shrink())),
-            ),
+            builder: (context, kind) {
+              final schrift = LesbarSkalierer(
+                  MediaQuery.textScalerOf(context), schriftFaktorVon(e.schriftGroesse));
+              return MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                    textScaler:
+                        thema.apple != null && appleHand ? AppleSkalierer(schrift) : schrift),
+                child: AppleStil(
+                    farben: thema.apple,
+                    child: DoppeltippSchutz(child: kind ?? const SizedBox.shrink())),
+              );
+            },
             navigatorObservers: [DoppeltippBeobachter()],
             // Statt `home`: diese Seite laesst sich nicht schliessen.
             onGenerateRoute: (s) => s.name == Navigator.defaultRouteName

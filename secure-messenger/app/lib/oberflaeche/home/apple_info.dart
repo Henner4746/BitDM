@@ -75,6 +75,8 @@ extension _AppleInfo on _HomeState {
       {String? wert, Widget? rechts, Widget? unter, VoidCallback? tun, String? zeichen, bool warnend = false, Key? key, Key? textKey}) {
     final f = _apple!;
     final farbe = warnend ? f.rotText : p.ink;
+    // BEI GROSSER SCHRIFT STEHT DER KNOPF DARUNTER, wie in Apples Einstellungen.
+    final drunter = appleHand && rechts != null && _grosseSchrift;
     final zeile = Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
       if (zeichen != null) ...[
         SizedBox(width: mass(22, 28), child: Center(child: Zeichen(zeichen, groesse: 13, farbe: farbe))),
@@ -95,15 +97,22 @@ extension _AppleInfo on _HomeState {
           Flexible(
               child: Text(wert, textAlign: TextAlign.end, style: _zeilenTitel.copyWith(color: p.muted))),
       ],
-      if (rechts != null) ...[const SizedBox(width: 12), rechts],
+      if (rechts != null && !drunter) ...[const SizedBox(width: 12), rechts],
     ]);
     return KeyedSubtree(
       key: key,
       child: settingCard(
         onTap: tun,
-        child: unter == null
+        child: unter == null && !drunter
             ? zeile
-            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [zeile, const SizedBox(height: 8), unter]),
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                zeile,
+                if (drunter) ...[
+                  const SizedBox(height: 8),
+                  Align(alignment: Alignment.centerLeft, child: rechts),
+                ],
+                if (unter != null) ...[const SizedBox(height: 8), unter],
+              ]),
       ),
     );
   }

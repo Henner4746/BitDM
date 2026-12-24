@@ -74,6 +74,40 @@ extension _AppleChat on _HomeState {
 
   // ---- Kopf ----
 
+  /// Unter dem Namen im Chatkopf: wie es um den Chat steht, und bei einem Spitznamen die
+  /// kurze ID. AUF DEM IPHONE GANZ ODER GAR NICHT: von "BITD…2L-X" blieb auf dem kleinen
+  /// "BITD…", und das sagt nichts.
+  Widget _appleUnterzeile(String text, String? id, TextStyle stil) {
+    if (!appleHand || id == null) {
+      return Text.rich(
+          TextSpan(text: text, children: [
+            if (id != null) TextSpan(text: '  $id', style: _alsKennung(const TextStyle())),
+          ]),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: stil);
+    }
+    return Builder(
+      builder: (ctx) => ClipRect(
+        child: SizedBox(
+          height: MediaQuery.textScalerOf(ctx).scale(stil.fontSize!) * 1.2,
+          // Was nicht mehr danebenpasst, rutscht in die zweite Reihe, und die ist nicht zu
+          // sehen.
+          child: Wrap(spacing: 7, runSpacing: 4, children: [
+            Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: stil),
+            Text(id, maxLines: 1, style: _alsKennung(stil)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Schrift in einer Leiste waechst auf dem iPhone nur begrenzt mit, wie bei Apple: sonst
+  /// passt neben den Knoepfen kein Name mehr. Am Mac aendert das nichts.
+  Widget _inLeiste(double hoechstens, Widget kind) => appleHand
+      ? MediaQuery.withClampedTextScaling(maxScaleFactor: hoechstens, child: kind)
+      : kind;
+
   Widget _appleChatKopf() {
     final f = _apple!;
     final cid = chat ?? c1;
@@ -119,7 +153,7 @@ extension _AppleChat on _HomeState {
                         if (g != null) _appleGruppenbild(g, mass(28, 34)) else _appleBild(cid, mass(28, 34)),
                         const SizedBox(width: 8),
                         Flexible(
-                          child: Column(
+                          child: _inLeiste(1.35, Column(
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -141,29 +175,23 @@ extension _AppleChat on _HomeState {
                                     ),
                                   ],
                                 ]),
-                                Text.rich(
-                                    TextSpan(
-                                        text: tippt
-                                            ? gross(t('typing'))
-                                            : g != null
-                                                ? _mitgliederZahl(g.mitglieder.length)
-                                                : t(notizen ? 'n_zeit.notizKopf' : 'encDetails')
-                                                    .split(' · ')
-                                                    .first,
-                                        children: [
-                                          if (!tippt && g == null && !notizen && st.spitznameVon(cid) != null)
-                                            TextSpan(
-                                                text: '  ${kurzId(cid)}',
-                                                style: _alsKennung(const TextStyle())),
-                                        ]),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: systemschrift(mass(10, 11.5),
+                                _appleUnterzeile(
+                                    tippt
+                                        ? gross(t('typing'))
+                                        : g != null
+                                            ? _mitgliederZahl(g.mitglieder.length)
+                                            : t(notizen ? 'n_zeit.notizKopf' : 'encDetails')
+                                                .split(' · ')
+                                                .first,
+                                    !tippt && g == null && !notizen && st.spitznameVon(cid) != null
+                                        ? kurzId(cid)
+                                        : null,
+                                    systemschrift(mass(10, 11.5),
                                         genau: true,
                                         gewicht: FontWeight.w500,
                                         farbe: tippt ? f.glasText : f.glasText2,
                                         hoehe: 1.2)),
-                              ]),
+                              ])),
                         ),
                       ]),
                     ),
@@ -297,7 +325,7 @@ extension _AppleChat on _HomeState {
                   padding: appleHand
                       ? const EdgeInsets.fromLTRB(16, 10, 16, 11)
                       : const EdgeInsets.fromLTRB(15, 7, 15, 8),
-                  child: _mitPalette(_apple!.palAufGlas, () => _schreibFeld(cid)),
+                  child: _inLeiste(1.8, _mitPalette(_apple!.palAufGlas, () => _schreibFeld(cid))),
                 ),
                 rundung: _appleKnopf / 2,
               ),

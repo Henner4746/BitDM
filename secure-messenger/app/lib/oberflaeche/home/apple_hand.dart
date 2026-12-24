@@ -111,19 +111,19 @@ extension _AppleHand on _HomeState {
     final durchsicht = !_apple!.stand.ohneTransparenz;
     return IgnorePointer(
       child: Stack(children: [
-        if (durchsicht)
-          Positioned.fill(
-            child: Builder(
-              builder: (ctx) => CustomPaint(
-                painter: GlasSchwund(
-                    grund: grund,
-                    kopf: platz.kopf,
-                    fuss: platz.fuss,
-                    tastatur: tastatur,
-                    gerollt: chatDa ? null : GlasSeite.gerollt(ctx)),
-              ),
+        Positioned.fill(
+          child: Builder(
+            builder: (ctx) => CustomPaint(
+              painter: GlasSchwund(
+                  grund: grund,
+                  kopf: platz.kopf,
+                  fuss: platz.fuss,
+                  tastatur: tastatur,
+                  gerollt: chatDa ? null : GlasSeite.gerollt(ctx),
+                  deckend: !durchsicht),
             ),
           ),
+        ),
         Positioned.fill(
           child: Builder(
               builder: (ctx) => GlasWeich(GlasSeite.von(ctx)!,
@@ -249,7 +249,10 @@ extension _AppleHand on _HomeState {
       final farbe = an ? f.wahlZeichen : f.glasText;
       final bild = Stack(clipBehavior: Clip.none, children: [
         Zeichen(zeichen, groesse: quer ? 16 : 20, genau: true, gewicht: Gewicht.mittel, farbe: farbe),
-        if (id == 'chats' && neu > 0) Positioned(left: quer ? 14 : 20, top: -6, child: _reiterZahl(neu)),
+        if (id == 'chats' && neu > 0) Positioned(
+              left: quer ? 14 : 20,
+              top: -6,
+              child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.1, child: _reiterZahl(neu))),
       ]);
       final wort = MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.1,
