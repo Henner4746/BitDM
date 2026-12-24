@@ -64,11 +64,61 @@ Textdatei im DMG (`app/apple/ZUERST-LESEN.txt`).
 
 ### Liquid Glass
 
-Einstellungen → Erscheinungsbild, ab Werk aus, nur ab macOS 26. Seitenleiste,
-Kopf- und Eingabezeile lassen durch, was hinter dem Fenster liegt; der Chat bleibt
-deckend. Es ist Apples echtes Material (`macos/Runner/GlasKanal.swift`), Flutter
-stanzt nur die Fenster dafür (`lib/oberflaeche/glas_flaeche.dart`). „Transparenz
-reduzieren“ und „Kontrast erhöhen“ gehen vor. Bilder: `tools/apple_glas.sh`.
+Ein eigenes Thema: Einstellungen → Erscheinungsbild, die breite Kachel oben. Nur am
+Mac und erst ab macOS 26, ab Werk nicht gewählt. BitDM sieht darin aus wie ein
+Programm von Apple: schwebende Seitenleiste, Kopf und Schreibzeile aus Glas,
+Systemschrift, SF Symbols, die Farben des Macs. Hell und Dunkel folgen dem System,
+auch im Lauf.
+
+**Das Glas ist Apples echtes Material** (`NSGlassEffectView`), kein nachgemachtes
+Verwischen, und es liegt ÜBER dem Inhalt. Drei Schichten im Stapel:
+
+1. der Inhalt, von Flutter, über das ganze Fenster,
+2. **eine** Ansicht aus AppKit mit allen Glasstücken (`macos/Runner/GlasEbene.swift`),
+3. was auf dem Glas steht, wieder von Flutter.
+
+Wo ein Stück Glas liegt, meldet `GlasForm` (`lib/oberflaeche/glas_ebene.dart`) nach
+jedem Bild, das ohnehin entsteht. Dialoge, Blätter und Menüs bringen eine eigene
+Ansicht mit (`GlasBlatt` in `apple_teile.dart`). Farben und Schrift stehen in
+`apple_stil.dart`, der Aufbau in `home/apple_*.dart`. Die eine Weiche heißt `_apple`:
+null in jedem anderen Thema, und dann läuft von alldem nichts.
+
+**Bedienungshilfen gehen vor.** Bei „Transparenz reduzieren“ und „Kontrast erhöhen“
+bleibt es dasselbe Thema mit denselben Maßen, nur deckend.
+
+**Lesbarkeit, gemessen** am 24.12.2026 auf macOS 27.3.1 an Bildern des Fensters, mit
+einem weißen, einem schwarzen und einem bunten Foto genau unter dem Glas:
+
+| Auf dem Glas | dunkel, schlechtester Fall | hell, schlechtester Fall |
+| --- | --- | --- |
+| Name im Kopf | 5,8 : 1 | 9,8 : 1 |
+| Unterzeile im Kopf | 5,0 : 1 | 5,8 : 1 |
+| „Nachricht“ im leeren Feld | 5,1 : 1 | 5,6 : 1 |
+| Zeichen in den runden Knöpfen | 4,0 : 1 | 9,1 : 1 |
+
+Dafür liegt unter der Schrift ein Hauch Schwarz oder Weiß (`AppleFarben.schleier`), und
+oben und unten blendet der Verlauf halb aus. Ohne beides waren es 2,5 : 1.
+
+**Flüssig, gemessen** auf einem M2 Pro mit 120 Hz: beim Rollen durch den Verlauf kein
+Bild verloren, Bauen im Schnitt 0,2 ms, 99 von 100 Bildern unter 2 ms, Zeichnen unter
+3 ms. In Ruhe kein einziges Bild und 0 % Rechenzeit.
+
+**Fallen:**
+
+* In der Titelzone nimmt sich AppKit jeden Klick zum Ziehen des Fensters. Bedienbares
+  dort braucht einen Griff (`GlasForm(griff: true)`). Seiten über dem ganzen Fenster
+  beginnen deshalb darunter (`UnterDemTitel`).
+* Liegt das Fenster hinten, nimmt macOS getöntem Glas die Farbe. Weiße Schrift darauf
+  ist dann weg (`AppleFarben.aufTon`).
+* Getöntes Glas wird über Weiß heller statt dunkler. Für Kontrast taugt `ton` nicht.
+* Beim Wechsel der Titelleiste hält AppKit den Inhalt gleich groß und nicht das Fenster
+  (`GlasKanal.swift` stellt den Rahmen wieder her).
+
+Wer in der Vorschau vom Dezember 2026 den Schalter „Liquid Glass“ an hatte, bekommt das
+Thema (`ChatRepository.ladeEinstellungen`). Den Schalter gibt es nicht mehr.
+
+Bilder und Bildzeiten: `tools/apple_glas.sh`. Rechnen und Schalten prüft
+`test/oberflaeche/glas_test.dart`.
 
 ### Menüleiste
 
