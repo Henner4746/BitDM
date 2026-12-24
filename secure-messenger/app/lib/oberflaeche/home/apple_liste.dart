@@ -109,7 +109,9 @@ extension _AppleListe on _HomeState {
         _filter,
         waehle,
         nachText: true,
-        aufGlas: true,
+        // SCHMAL IST DIE LISTE DER INHALT und liegt unter der Glasebene: eigenes Glas laege
+        // dort ueber den Woertern statt darunter.
+        aufGlas: _appleMitSeite,
         schluessel: const [
           ValueKey('filter-alle'), ValueKey('filter-ungelesen'), ValueKey('filter-gruppen'),
           ValueKey('filter-stern'),

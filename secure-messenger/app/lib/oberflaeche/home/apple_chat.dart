@@ -18,7 +18,7 @@ extension _AppleChat on _HomeState {
         st.verlaufVon(cid),
         _chatHinweise(cid),
         rand: EdgeInsets.fromLTRB(
-            _appleLinks + 16, platz.kopf + 14, 16, platz.fuss + 14),
+            _appleLinks + 16, platz.kopf + _appleLuft, 16, platz.fuss + _appleLuft),
         knopf: (neue, tun) =>
             _MeldetNachUnten(stand: _nachUntenStand, neue: neue, tun: tun),
       ),
@@ -132,7 +132,7 @@ extension _AppleChat on _HomeState {
                                     Semantics(
                                       key: const ValueKey('kopf-geprueft'),
                                       label: t('schluessel_pruefung.abzeichen'),
-                                      child: Zeichen('checkmark.seal.fill', groesse: 11, farbe: f.akzentText),
+                                      child: Zeichen('checkmark.seal.fill', groesse: 11, farbe: f.glasText),
                                     ),
                                   ],
                                 ]),
@@ -155,7 +155,7 @@ extension _AppleChat on _HomeState {
                                     overflow: TextOverflow.ellipsis,
                                     style: systemschrift(10,
                                         gewicht: FontWeight.w500,
-                                        farbe: tippt ? f.akzentText : f.glasText2,
+                                        farbe: tippt ? f.glasText : f.glasText2,
                                         hoehe: 1.2)),
                               ]),
                         ),
@@ -191,17 +191,25 @@ extension _AppleChat on _HomeState {
                             alignment: Alignment.center,
                             padding: EdgeInsets.symmetric(horizontal: frist == null ? 0 : 9),
                             decoration: ShapeDecoration(
-                                color: druck ? f.fuell : ueber || fokus ? f.fuellHauch : null,
+                                // GILT EINE FRIST, ist der Knopf gefuellt: Schrift in der
+                                // Akzentfarbe waere vor einem Foto nicht zu lesen.
+                                color: frist != null
+                                    ? f.blase
+                                    : druck
+                                        ? f.fuell
+                                        : ueber || fokus
+                                            ? f.fuellHauch
+                                            : null,
                                 shape: const StadiumBorder()),
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
                               Zeichen('timer',
                                   groesse: 15,
                                   gewicht: Gewicht.mittel,
-                                  farbe: frist == null ? f.glasText : f.akzentText),
+                                  farbe: frist == null ? f.glasText : f.aufAkzent),
                               if (frist != null) ...[
                                 const SizedBox(width: 5),
                                 Text(fristText(frist),
-                                    style: systemschrift(12, gewicht: FontWeight.w600, farbe: f.akzentText)),
+                                    style: systemschrift(12, gewicht: FontWeight.w600, farbe: f.aufAkzent)),
                               ],
                             ]),
                           ),
@@ -662,10 +670,12 @@ extension _AppleChat on _HomeState {
         return Stack(clipBehavior: Clip.none, children: [
           if (spiegel != null && b != null)
             Positioned(
-              left: -2 * spiegel - breit,
-              width: breit,
-              height: hoch,
-              child: AppleSpiegel(b, grund: f.grund, dunkel: f.dunkel),
+              left: -2 * spiegel - breit - AppleSpiegel.auslauf,
+              top: -AppleSpiegel.auslauf,
+              width: breit + 2 * AppleSpiegel.auslauf,
+              height: hoch + 2 * AppleSpiegel.auslauf,
+              child: AppleSpiegel(b,
+                  foto: const Size(breit, hoch), grund: f.grund, dunkel: f.dunkel),
             ),
           _knopfAnsage(t('barrierefreiheit_semantik.bildOeffnen'), true, GestureDetector(
             key: ValueKey('bild-${m.id}'),
@@ -695,28 +705,81 @@ extension _AppleChat on _HomeState {
 
 /// Eine Blase und die Reaktionen auf ihrer oberen Ecke.
 ///
-/// DER PLATZ DAFUER GEHOERT DAZU: ragten sie aus dem Stack hinaus, zeichnete Flutter sie
-/// zwar, nahm dort aber keinen Klick an. Nur die untere Haelfte liess sich treffen.
-class _AppleMitReaktion extends StatelessWidget {
+/// DER PLATZ DAFUER GEHOERT DAZU, nach oben und zur Seite: ausserhalb nimmt Flutter keinen
+/// Klick an. Haengen an einem kurzen "Ok" vier davon, sind sie breiter als die Blase; dann
+/// bleibt die Blase aussen stehen, und die Reaktionen reichen ueber sie hinaus.
+class _AppleMitReaktion extends SlottedMultiChildRenderObjectWidget<bool, RenderBox> {
   const _AppleMitReaktion({required this.rechts, required this.reaktion, required this.child});
 
   final bool rechts;
   final Widget? reaktion, child;
 
+  @override
+  Iterable<bool> get slots => const [false, true];
+  @override
+  Widget? childForSlot(bool slot) => slot ? reaktion : child;
+  @override
+  _RenderMitReaktion createRenderObject(BuildContext context) => _RenderMitReaktion(rechts);
+  @override
+  void updateRenderObject(BuildContext context, _RenderMitReaktion renderObject) =>
+      renderObject.rechts = rechts;
+}
+
+class _RenderMitReaktion extends RenderBox with SlottedContainerRenderObjectMixin<bool, RenderBox> {
+  _RenderMitReaktion(this._rechts);
+
   /// So weit stehen sie ueber die Blase hinaus, nach oben und zur Seite.
   static const oben = 13.0, seite = 10.0;
 
+  bool _rechts;
+  set rechts(bool v) {
+    if (v == _rechts) return;
+    _rechts = v;
+    markNeedsLayout();
+  }
+
+  static Offset _ort(RenderBox k) => (k.parentData! as BoxParentData).offset;
+
   @override
-  Widget build(BuildContext context) {
-    final da = reaktion != null;
-    return Stack(children: [
-      Padding(
-        padding: EdgeInsets.only(
-            top: da ? oben : 0, left: da && rechts ? seite : 0, right: da && !rechts ? seite : 0),
-        child: child,
-      ),
-      if (da) Positioned(top: 0, left: rechts ? 0 : null, right: rechts ? null : 0, child: reaktion!),
-    ]);
+  void performLayout() {
+    final blase = childForSlot(false)!, reaktion = childForSlot(true);
+    if (reaktion == null) {
+      blase.layout(constraints, parentUsesSize: true);
+      (blase.parentData! as BoxParentData).offset = Offset.zero;
+      size = constraints.constrain(blase.size);
+      return;
+    }
+    final frei = constraints.loosen();
+    reaktion.layout(frei, parentUsesSize: true);
+    blase.layout(frei.deflate(const EdgeInsets.only(top: oben, left: seite)), parentUsesSize: true);
+    size = constraints.constrain(Size(
+        math.max(blase.size.width + seite, reaktion.size.width), blase.size.height + oben));
+    (blase.parentData! as BoxParentData).offset =
+        Offset(_rechts ? size.width - blase.size.width : 0, oben);
+    (reaktion.parentData! as BoxParentData).offset =
+        Offset(_rechts ? 0 : size.width - reaktion.size.width, 0);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    for (final slot in const [false, true]) {
+      if (childForSlot(slot) case final k?) context.paintChild(k, offset + _ort(k));
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    for (final slot in const [true, false]) {
+      final k = childForSlot(slot);
+      if (k != null &&
+          result.addWithPaintOffset(
+              offset: _ort(k),
+              position: position,
+              hitTest: (r, p) => k.hitTest(r, position: p))) {
+        return true;
+      }
+    }
+    return false;
   }
 }
 

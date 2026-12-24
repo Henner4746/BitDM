@@ -6,7 +6,8 @@
 // das Fenster, eingesetzt als AppKitView. Alles, was Flutter im Stack danach
 // zeichnet, legt es in eine eigene Flaeche DARUEBER: Schrift und Zeichen bleiben
 // scharf. Dazwischen brechen echte `NSGlassEffectView` den Inhalt darunter.
-// Nachgemacht wird nichts.
+// Nachgemacht wird nichts. Wie der Inhalt an den Raendern ausblendet, macht Flutter
+// (lib/oberflaeche/glas_rand.dart).
 //
 // EINE FUER ALLE FORMEN, nicht eine je Form: wo sich die Raender zweier
 // AppKitViews ueberlappen, steht sonst scharfer Text im Glas (ausprobiert am
@@ -38,9 +39,6 @@ struct GlasForm: Equatable {
   var zeichenFarbe: NSColor?
   /// Liegt in der Titelzone und will geklickt werden (siehe `Griff`).
   var griff = false
-  /// Kein Glas, sondern der weiche Rand, in dem der Inhalt unter Kopf und Eingabe
-  /// verschwindet ("oben" oder "unten"). Apples Werkzeugleisten machen dasselbe.
-  var kante: String?
   /// Nur der Griff, kein Glas: so steht auch die deckende Fassung in der
   /// Titelzone, ohne dass AppKit die Klicks schluckt.
   var ohneGlas = false
@@ -60,8 +58,7 @@ struct GlasForm: Equatable {
     zeichenGewicht = m["zeichenGewicht"] as? Double ?? 0
     zeichenFarbe = (m["zeichenFarbe"] as? NSNumber).map { NSColor(argb: $0.uint32Value) }
     griff = m["griff"] as? Bool ?? false
-    kante = m["kante"] as? String
-    ohneGlas = kante != nil || m["ohneGlas"] as? Bool ?? false
+    ohneGlas = m["ohneGlas"] as? Bool ?? false
   }
 }
 
@@ -110,49 +107,6 @@ private final class Traeger: NSView {
   override func accessibilityChildren() -> [Any]? { [] }
 }
 
-/// Der weiche Rand, wie der "Scroll Edge Effect" von Apples Werkzeugleisten: Apples
-/// Material im selben Fenster. NEBEN UND UNTER DEN KAPSELN VOLL, sonst staende dort
-/// halbe scharfe Schrift; erst dahinter laeuft es aus.
-private final class Kante: NSVisualEffectView {
-  /// Ueber so viele Punkte laeuft es aus, und ueber so viele zur Seitenleiste hin: deren
-  /// Glas liegt darueber, aber unter und ueber ihr ist ein Streifen frei.
-  static let auslauf: CGFloat = 24, seitlich: CGFloat = 60
-  var oben = true { didSet { if oben != oldValue { maskImage = nil; needsLayout = true } } }
-  override init(frame: NSRect) {
-    super.init(frame: frame)
-    blendingMode = .withinWindow
-    material = .headerView
-    state = .followsWindowActiveState
-    setAccessibilityElement(false)
-  }
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("nicht aus einer Xib") }
-  override func hitTest(_ p: NSPoint) -> NSView? { nil }
-  override func layout() {
-    super.layout()
-    let h = bounds.height, links = frame.minX > 0 ? Self.seitlich : 1
-    let g = NSSize(width: links + 3, height: h)
-    guard h > 0, maskImage?.size != g else { return }
-    let oben = self.oben, voll = max(0, 1 - Self.auslauf / h), rest = 1 - voll
-    let b = NSImage(size: g, flipped: false) { r in
-      let stufen: [(CGFloat, CGFloat)] = [(0, 1), (0.3, 0.8), (0.65, 0.28), (1, 0)]
-      let farben = [NSColor.black] + stufen.map { NSColor.black.withAlphaComponent($0.1) }
-      let orte = [0] + stufen.map { voll + rest * $0.0 }
-      NSGradient(colors: farben, atLocations: orte, colorSpace: .deviceRGB)!
-        .draw(in: r, angle: oben ? -90 : 90)
-      if links > 1 {
-        NSGraphicsContext.current?.compositingOperation = .destinationIn
-        NSGradient(starting: .clear, ending: .black)!
-          .draw(from: .zero, to: NSPoint(x: links, y: 0), options: .drawsAfterEndingLocation)
-      }
-      return true
-    }
-    b.capInsets = NSEdgeInsets(top: 0, left: links, bottom: 0, right: 1)
-    b.resizingMode = .stretch
-    maskImage = b
-  }
-}
-
 /// Haelt AppKit in der Titelzone davon ab, das Fenster zu ziehen, statt zu klicken.
 ///
 /// EIN `NSControl` MUSS ES SEIN: nur unter so einem laesst AppKit den Druck in der
@@ -182,7 +136,6 @@ final class GlasEbene: NSView {
   private let halter = [NSGlassEffectContainerView(), NSGlassEffectContainerView()]
   private let boden = [VonOben(), VonOben()]
   private var da: [String: NSGlassEffectView] = [:]
-  private var kanten: [String: Kante] = [:]
   private var griffe: [String: Griff] = [:]
   private var jetzt: [String: GlasForm] = [:]
   private var gleich: [String: GlasForm]?
@@ -258,21 +211,7 @@ final class GlasEbene: NSView {
       g.removeFromSuperview()
       griffe[id] = nil
     }
-    for (id, v) in kanten where neu[id]?.kante == nil {
-      v.removeFromSuperview()
-      kanten[id] = nil
-    }
     for (id, f) in neu {
-      if let k = f.kante {
-        let v = kanten[id] ?? Kante()
-        v.oben = k == "oben"
-        v.frame = f.lage
-        if kanten[id] == nil {
-          kanten[id] = v
-          // UNTER das Glas: die Formen brechen, was der Rand schon geglaettet hat.
-          addSubview(v, positioned: .below, relativeTo: halter[0])
-        }
-      }
       if f.griff {
         let g = griffe[id] ?? Griff()
         g.flutter = flutter

@@ -25,11 +25,11 @@ const _appleKnopf = 36.0;
 const _appleRund = 18.0;
 const _appleInnen = _appleRund - _appleAbstand;
 
-/// So weit reicht der weiche Rand ueber Kopf und Schreibzeile hinaus (GlasEbene.swift,
-/// `Kante.auslauf`).
-const _appleKante = 20.0;
+/// So viel Luft bleibt in Ruhe unter dem Kopf und ueber der Schreibzeile: mehr, als der
+/// weiche Rand hinausreicht ([GlasRand.auslauf]).
+const _appleLuft = 14.0;
 
-enum _Platz { inhalt, glas, kanteOben, kanteUnten, ampel, kopf, fuss, nachUnten, seite }
+enum _Platz { inhalt, rand, glas, ampel, kopf, fuss, nachUnten, seite }
 
 /// Der ganze Platz, und wie viel davon Kopf und Fuss verdecken. Im selben Bild
 /// gemessen, in dem der Inhalt gelegt wird: sonst liefe die letzte Nachricht einem
@@ -67,27 +67,16 @@ class _AppleAnordnung extends MultiChildLayoutDelegate {
       positionChild(_Platz.fuss, Offset(links, size.height - fuss));
     }
     layoutChild(_Platz.inhalt, _Verdeckt(size, kopf: kopf, fuss: fuss));
+    layoutChild(_Platz.rand, _Verdeckt(size, kopf: kopf, fuss: fuss));
     layoutChild(_Platz.glas, BoxConstraints.tight(size));
-    // EIN STUECK UNTER DIE SEITENLEISTE: finge der weiche Rand erst neben ihr an, saehe man
-    // dort eine senkrechte Kante. Ganz darunter naehme er ihr den Ton.
-    final ab = links == 0 ? 0.0 : links - 72;
-    if (hasChild(_Platz.kanteOben)) {
-      layoutChild(_Platz.kanteOben, BoxConstraints.tight(Size(size.width - ab, kopf + _appleKante)));
-      positionChild(_Platz.kanteOben, Offset(ab, 0));
-    }
     if (hasChild(_Platz.ampel)) {
       layoutChild(_Platz.ampel, BoxConstraints.tight(const Size(_ampelBreite, _appleKnopf)));
       positionChild(_Platz.ampel, const Offset(_appleAbstand, _appleAbstand));
     }
-    if (hasChild(_Platz.kanteUnten)) {
-      final h = fuss + _appleKante;
-      layoutChild(_Platz.kanteUnten, BoxConstraints.tight(Size(size.width - ab, h)));
-      positionChild(_Platz.kanteUnten, Offset(ab, size.height - h));
-    }
     if (hasChild(_Platz.nachUnten)) {
       final g = layoutChild(_Platz.nachUnten, BoxConstraints.loose(size));
       positionChild(_Platz.nachUnten,
-          Offset(size.width - g.width - 14, size.height - fuss - g.height - 6));
+          Offset(links + (size.width - links - g.width) / 2, size.height - fuss - g.height - 6));
     }
     if (hasChild(_Platz.seite)) {
       layoutChild(_Platz.seite,
@@ -139,15 +128,6 @@ extension _AppleRahmen on _HomeState {
     // Die Liste im schmalen Fenster rollt nicht unter den Kopf: dort stehen Titel, Suche
     // und Filter.
     final rollt = breit || screen != 'chats';
-    Widget kante(String wo) => IgnorePointer(
-          child: GlasForm(
-            formen: _glas,
-            kante: wo,
-            deckend: f.deckend ? f.grund : null,
-            linie: f.linie,
-            child: const SizedBox.expand(),
-          ),
-        );
     return CustomMultiChildLayout(
       delegate: _AppleAnordnung(links: _appleLinks),
       children: [
@@ -155,9 +135,21 @@ extension _AppleRahmen on _HomeState {
           id: _Platz.inhalt,
           child: LayoutBuilder(builder: (_, c) => _appleInhalt(c as _Verdeckt)),
         ),
+        LayoutId(
+          id: _Platz.rand,
+          child: LayoutBuilder(
+            builder: (_, c) => GlasRand(
+              formen: _glas,
+              kopf: rollt ? (c as _Verdeckt).kopf : 0,
+              fuss: (c as _Verdeckt).fuss,
+              links: _appleLinks,
+              grund: f.grund,
+              dunkel: f.dunkel,
+              linie: f.deckend ? f.linie : null,
+            ),
+          ),
+        ),
         LayoutId(id: _Platz.glas, child: GlasEbene(_glas)),
-        if (rollt) LayoutId(id: _Platz.kanteOben, child: kante('oben')),
-        if (chatDa || !breit) LayoutId(id: _Platz.kanteUnten, child: kante('unten')),
         // DIE DREI KNOEPFE DES FENSTERS AUF EIGENEM GLAS, wo keine Seitenleiste
         // darunter liegt. Sonst stuenden sie mitten in einer Nachricht.
         if (!mitSeite && f.stand.oben > 0)
@@ -222,7 +214,7 @@ extension _AppleRahmen on _HomeState {
     final unten = !_zweiSpalten && reiter.contains(screen) ? 76.0 : 0.0;
     // Mit dem Balken der Fernloeschung ist der Kopf hoeher als sonst.
     return EdgeInsets.fromLTRB(
-        seitlich, _appleImInneren ? _appleKopfHoehe + 8 : 0, seitlich, 28 + unten);
+        seitlich, _appleImInneren ? _appleKopfHoehe + _appleLuft : 0, seitlich, 28 + unten);
   }
 
   /// Der Kopf ueber allem, was kein Chat ist: nur die Titelzone. Unterseiten haben
@@ -346,7 +338,7 @@ extension _AppleRahmen on _HomeState {
                                 Zeichen(aktiv == id ? voll : zeichen,
                                     groesse: 14,
                                     gewicht: Gewicht.mittel,
-                                    farbe: aktiv == id ? f.akzentText : f.glasText),
+                                    farbe: aktiv == id ? f.wahlZeichen : f.glasText),
                                 if (id == 'chats' && neu > 0)
                                   Positioned(left: 15, top: -6, child: _reiterZahl(neu)),
                               ]),

@@ -1,8 +1,8 @@
 // apple_spiegel.dart — das Thema "Liquid Glass": ein Foto, unter die Seitenleiste
 // verlaengert. Gespiegelt und ganz weich, wie Apples "Background Extension Effect".
 //
-// DAS WEICHE KOSTET NICHTS: gelesen wird das Foto nur vierundzwanzig Punkte breit, und
-// das Vergroessern verwischt es.
+// DAS WEICHE KOSTET NICHTS: gelesen wird das Foto nur vierundzwanzig Bildpunkte breit,
+// und das Vergroessern verwischt es.
 //
 // AUF DER LEISTE STEHT KLEINE SCHRIFT, und die muss auch vor einem schwarzen oder
 // weissen Foto 4,5 : 1 behalten. Deshalb kommt die Farbe an, die Helligkeit aber nur bis
@@ -58,11 +58,38 @@ Uint8List widerschein(Uint8List rgba, {required Color grund, required bool dunke
   return aus;
 }
 
-class AppleSpiegel extends StatefulWidget {
-  const AppleSpiegel(this.bild, {super.key, required this.grund, required this.dunkel});
+/// [rgba] mit [r] Bildpunkten Luft ringsum, in die es auslaeuft. NEBEN DER LEISTE IST EIN
+/// STREIFEN OHNE GLAS: dort endete das Spiegelbild sonst mit einer scharfen Kante.
+@visibleForTesting
+Uint8List mitAuslauf(Uint8List rgba, int w, int h, int r) {
+  final b = w + 2 * r, aus = Uint8List(b * (h + 2 * r) * 4);
+  for (var y = 0; y < h + 2 * r; y++) {
+    for (var x = 0; x < b; x++) {
+      final u = (x - r).clamp(0, w - 1), v = (y - r).clamp(0, h - 1);
+      final weg = math.max((x - r - u).abs(), (y - r - v).abs());
+      // Vormultipliziert, wie Flutter es erwartet.
+      final deckt = 1 - weg / r;
+      for (var k = 0; k < 4; k++) {
+        aus[(y * b + x) * 4 + k] = (rgba[(v * w + u) * 4 + k] * deckt).round();
+      }
+    }
+  }
+  return aus;
+}
 
-  /// Das Foto, wie es in der Blase steht.
+/// Um [auslauf] Punkt groesser als das Foto, an jeder Seite.
+class AppleSpiegel extends StatefulWidget {
+  const AppleSpiegel(this.bild,
+      {super.key, required this.foto, required this.grund, required this.dunkel});
+
+  static const auslauf = 2 * _punkt;
+
+  /// So gross ist einer der Bildpunkte, aus denen das Spiegelbild besteht.
+  static const _punkt = 12.5;
+
+  /// Das Foto, und wie gross es im Verlauf steht.
   final Uint8List bild;
+  final Size foto;
   final Color grund;
   final bool dunkel;
 
@@ -90,17 +117,19 @@ class _AppleSpiegelState extends State<AppleSpiegel> {
   Future<void> _lade() async {
     final von = widget;
     try {
-      final codec = await ui.instantiateImageCodec(von.bild, targetWidth: 24);
-      final klein = (await codec.getNextFrame()).image;
+      final w = (von.foto.width / AppleSpiegel._punkt).round();
+      final h = (von.foto.height / AppleSpiegel._punkt).round();
+      final codec = await ui.instantiateImageCodec(von.bild, targetWidth: w);
+      final klein = await _ausschnitt((await codec.getNextFrame()).image, w, h);
       codec.dispose();
       final roh = await klein.toByteData();
-      final (w, h) = (klein.width, klein.height);
       klein.dispose();
       if (roh == null || !mounted) return;
       final fertig = Completer<ui.Image>();
       ui.decodeImageFromPixels(
-          widerschein(roh.buffer.asUint8List(), grund: von.grund, dunkel: von.dunkel),
-          w, h, ui.PixelFormat.rgba8888, fertig.complete);
+          mitAuslauf(
+              widerschein(roh.buffer.asUint8List(), grund: von.grund, dunkel: von.dunkel), w, h, 2),
+          w + 4, h + 4, ui.PixelFormat.rgba8888, fertig.complete);
       final neu = await fertig.future;
       if (!mounted || !identical(von.bild, widget.bild) || von.dunkel != widget.dunkel) {
         neu.dispose();
@@ -113,6 +142,22 @@ class _AppleSpiegelState extends State<AppleSpiegel> {
     } catch (_) {
       // Unlesbar: dann steht das schon in der Blase selbst.
     }
+  }
+
+  /// Die Mitte von [bild] in diesem Mass, wie es in der Blase beschnitten ist.
+  static Future<ui.Image> _ausschnitt(ui.Image bild, int w, int h) async {
+    final r = ui.PictureRecorder();
+    paintImage(
+        canvas: Canvas(r),
+        rect: Offset.zero & Size(w.toDouble(), h.toDouble()),
+        image: bild,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.medium);
+    final p = r.endRecording();
+    final aus = await p.toImage(w, h);
+    p.dispose();
+    bild.dispose();
+    return aus;
   }
 
   @override
@@ -128,7 +173,7 @@ class _AppleSpiegelState extends State<AppleSpiegel> {
               ? null
               : Transform.flip(
                   flipX: true,
-                  child: RawImage(image: _da, fit: BoxFit.cover, filterQuality: FilterQuality.high),
+                  child: RawImage(image: _da, fit: BoxFit.fill, filterQuality: FilterQuality.high),
                 ),
         ),
       );

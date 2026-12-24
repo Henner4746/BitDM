@@ -15,7 +15,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/gestures.dart' show GestureBinding, PointerScrollEvent;
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/widgets.dart' as flutter show ConnectionState;
-import 'package:flutter/rendering.dart' show RenderShiftedBox;
+import 'package:flutter/rendering.dart' show BoxHitTestResult, BoxParentData, RenderShiftedBox;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import '../app_state.dart';
@@ -94,6 +94,7 @@ import 'apple_stil.dart';
 import 'apple_teile.dart';
 import 'apple_zeichen.dart';
 import 'glas_ebene.dart';
+import 'glas_rand.dart';
 import 'systemschrift.dart';
 import 'browser_menue.dart';
 import 'chat_gesten.dart';

@@ -114,7 +114,8 @@ class AppleFarben {
     textwahl = f('textwahl');
     fuellZart = f('fuell3');
     fuellHauch = f('fuell4');
-    fuellWahl = dunkel ? const Color(0x33FFFFFF) : const Color(0x17000000);
+    fuellWahl = dunkel ? const Color(0x29FFFFFF) : const Color(0x17000000);
+    wahlZeichen = dunkel ? glasText : akzentText;
     // Ohne Durchsicht: ein Hauch heller als der Grund (dunkel) oder weiss.
     tafel = dunkel ? auf(const Color(0x14FFFFFF), grund) : const Color(0xFFFFFFFF);
     seite = dunkel ? auf(const Color(0x0AFFFFFF), grund) : const Color(0xFFF5F5F7);
@@ -164,8 +165,9 @@ class AppleFarben {
   /// Durchscheinende Flaechen, vom Knopf bis zum Hauch beim Ueberfahren.
   late final Color fuell, fuellZart, fuellHauch;
 
-  /// Die Wahl in einer Gruppe aus Glas.
-  late final Color fuellWahl;
+  /// Die Wahl in einer Gruppe aus Glas, und das Zeichen darauf. IM DUNKELN WEISS: Blau
+  /// hatte auf der hellen Kapsel noch 2,3 : 1.
+  late final Color fuellWahl, wahlZeichen;
 
   /// Deckende Tafeln, Seitenleiste und ihr Rand, wo kein Glas ist.
   late final Color tafel, seite, linie;

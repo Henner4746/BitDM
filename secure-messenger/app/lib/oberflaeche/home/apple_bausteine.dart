@@ -359,15 +359,16 @@ extension _AppleBausteine on _HomeState {
       bool aufGlas = false}) {
     final f = _apple!;
     final wahl = keys.indexOf(cur);
-    TextStyle stil(bool an) =>
-        systemschrift(12, gewicht: an ? FontWeight.w600 : FontWeight.w500, farbe: f.text);
+    TextStyle stil(bool an) => systemschrift(12,
+        gewicht: an ? FontWeight.w600 : FontWeight.w500, farbe: an ? f.glasText : f.text);
+    // So viel Luft hat ein Wort mindestens an jeder Seite, auch wenn es eng wird. Dann wird
+    // die Schrift kleiner.
+    const rand = 6.0;
     final breit = [
       for (final (i, l) in labels.indexed)
         !nachText
             ? 1.0
-            : zeichen?[i] != null
-                ? 18.0
-                : _textBreite(l, stil(true)),
+            : 2 * rand + (zeichen?[i] != null ? 18.0 : _textBreite(l, stil(true))),
     ];
     final summe = breit.reduce((a, b) => a + b);
     final segmente = LayoutBuilder(builder: (_, c) {
@@ -416,7 +417,7 @@ extension _AppleBausteine on _HomeState {
                     child: Container(
                       height: hoehe,
                       alignment: Alignment.center,
-                      padding: EdgeInsets.symmetric(horizontal: nachText ? 0 : 6),
+                      padding: const EdgeInsets.symmetric(horizontal: rand),
                       child: zeichen?[i] ??
                           FittedBox(
                             fit: BoxFit.scaleDown,

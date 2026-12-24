@@ -38,6 +38,17 @@ class GlasFormen {
 
   final String ebene;
   final Set<_RenderGlas> _da = {};
+
+  /// Meldet nach dem Bild, dass sich ein Stueck bewegt hat.
+  final ValueNotifier<int> bewegt = ValueNotifier(0);
+
+  /// Die Stuecke, die ueber dem Inhalt schweben, in Punkten des Fensters. Erst nach dem
+  /// Anordnen fragen.
+  Iterable<RSuperellipse> get kapseln => [
+        for (final f in _da)
+          if (f.attached && f.hasSize && !f.size.isEmpty && f.schwebt)
+            RSuperellipse.fromRectAndRadius(f.lage, Radius.circular(f._rund(f.lage.size))),
+      ];
   Map<String, Object?> _zuletzt = const {};
 
   static final Set<GlasFormen> _alle = {};
@@ -70,6 +81,7 @@ class GlasFormen {
     if (_da.isEmpty) _alle.remove(this);
     if (_gleich(jetzt, _zuletzt)) return;
     _zuletzt = jetzt;
+    SchedulerBinding.instance.addPostFrameCallback((_) => bewegt.value++);
     unawaited(Glas.instanz.ruf('formen', {'ebene': ebene, 'nr': ++_nr, 'formen': jetzt}));
   }
 
@@ -128,7 +140,6 @@ class GlasForm extends SingleChildRenderObjectWidget {
     this.zeichenGewicht = 0,
     this.zeichenFarbe,
     this.griff = false,
-    this.kante,
     this.deckend,
     this.linie,
     this.schleier,
@@ -156,10 +167,6 @@ class GlasForm extends SingleChildRenderObjectWidget {
   /// Liegt in der Titelzone und will geklickt werden.
   final bool griff;
 
-  /// 'oben' oder 'unten': kein Glas, sondern der weiche Rand, in dem der Inhalt
-  /// verschwindet.
-  final String? kante;
-
   /// Gesetzt: kein Glas, sondern diese Flaeche, mit [linie] als Rand.
   final Color? deckend, linie;
 
@@ -172,7 +179,6 @@ class GlasForm extends SingleChildRenderObjectWidget {
         'ton': ton?.toARGB32(),
         'lebendig': lebendig,
         'griff': griff,
-        'kante': deckend == null ? kante : null,
         'zeichen': zeichen,
         'zeichenGroesse': zeichenGroesse,
         'zeichenGewicht': zeichenGewicht,
@@ -182,7 +188,7 @@ class GlasForm extends SingleChildRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderGlas(formen, rundung, kante, _rest, deckend, linie, schleier);
+      _RenderGlas(formen, rundung, _rest, deckend, linie, schleier);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
@@ -194,27 +200,24 @@ class GlasForm extends SingleChildRenderObjectWidget {
     r
       ..formen = formen
       ..rest = _rest
-      ..male(rundung, kante, deckend, linie, schleier);
+      ..male(rundung, deckend, linie, schleier);
   }
 }
 
 class _RenderGlas extends RenderProxyBox {
-  _RenderGlas(
-      this.formen, this.rundung, this.kante, this.rest, this.deckend, this.linie, this.schleier);
+  _RenderGlas(this.formen, this.rundung, this.rest, this.deckend, this.linie, this.schleier);
 
   static int _naechste = 0;
   final int nr = _naechste++;
 
   GlasFormen formen;
   double? rundung;
-  String? kante;
   Map<String, Object?> rest;
   Color? deckend, linie, schleier;
 
-  void male(double? r, String? k, Color? d, Color? l, Color? s) {
-    if (r == rundung && k == kante && d == deckend && l == linie && s == schleier) return;
+  void male(double? r, Color? d, Color? l, Color? s) {
+    if (r == rundung && d == deckend && l == linie && s == schleier) return;
     rundung = r;
-    kante = k;
     deckend = d;
     linie = l;
     schleier = s;
@@ -223,8 +226,13 @@ class _RenderGlas extends RenderProxyBox {
 
   double _rund(Size s) => rundung ?? s.shortestSide / 2;
 
+  /// Aus Glas, und nicht die Seitenleiste.
+  bool get schwebt => deckend == null && rest['rang'] != 0;
+
+  Rect get lage => MatrixUtils.transformRect(getTransformTo(null), Offset.zero & size);
+
   Map<String, Object?> form() {
-    final l = MatrixUtils.transformRect(getTransformTo(null), Offset.zero & size);
+    final l = lage;
     return {
       ...rest,
       'lage': <double>[l.left, l.top, l.width, l.height, _rund(l.size)],
@@ -251,24 +259,10 @@ class _RenderGlas extends RenderProxyBox {
         ..color = linie ?? const Color(0x00000000)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1;
-      if (kante != null) {
-        // Wie Apples Werkzeugleisten ohne Durchsicht: ein deckender Balken mit
-        // einer Linie. Die Kante laeuft ueber die Leiste hinaus; deckend endet
-        // sie frueher.
-        final voll = flaeche.height * 0.78;
-        final balken = kante == 'oben'
-            ? Rect.fromLTWH(flaeche.left, flaeche.top, flaeche.width, voll)
-            : Rect.fromLTWH(flaeche.left, flaeche.bottom - voll, flaeche.width, voll);
-        final y = kante == 'oben' ? balken.bottom - 0.5 : balken.top + 0.5;
-        context.canvas
-          ..drawRect(balken, Paint()..color = farbe)
-          ..drawLine(Offset(balken.left, y), Offset(balken.right, y), strich);
-      } else {
-        final form = RSuperellipse.fromRectAndRadius(flaeche, Radius.circular(_rund(size)));
-        context.canvas
-          ..drawRSuperellipse(form, Paint()..color = farbe)
-          ..drawRSuperellipse(form.deflate(0.5), strich);
-      }
+      final form = RSuperellipse.fromRectAndRadius(flaeche, Radius.circular(_rund(size)));
+      context.canvas
+        ..drawRSuperellipse(form, Paint()..color = farbe)
+        ..drawRSuperellipse(form.deflate(0.5), strich);
     } else if (schleier case final farbe? when !size.isEmpty) {
       context.canvas.drawRSuperellipse(
           RSuperellipse.fromRectAndRadius(offset & size, Radius.circular(_rund(size))),

@@ -351,12 +351,16 @@ extension _KontaktNeu on _HomeState {
             decoration: InputDecoration.collapsed(
                 hintText: null,
                 // So viele Zeilen wie das Feld, sonst waechst es mit.
-                hint: ExcludeSemantics(child: Text(beispielAdresse, maxLines: 3, overflow: TextOverflow.ellipsis, style: _alsKennung(doto(size: 15, weight: _apple == null ? FontWeight.w600 : FontWeight.w400, color: p.dim, spacing: 1.4, height: 1.7))))),
+                hint: ExcludeSemantics(
+                    child: Padding(
+                        // Sonst steht die Schreibmarke auf dem ersten Buchstaben.
+                        padding: EdgeInsets.only(left: _apple == null ? 0 : 2),
+                        child: Text(beispielAdresse, maxLines: 3, overflow: TextOverflow.ellipsis, style: _alsKennung(doto(size: 15, weight: _apple == null ? FontWeight.w600 : FontWeight.w400, color: p.dim, spacing: 1.4, height: 1.7)))))),
           )),
         ),
         ),
         const SizedBox(height: 8),
-        Row(children: [
+        Wrap(spacing: 8, runSpacing: 8, children: [
           smallBtn(t('paste'), _fuegeEin),
           // KEIN QR-SCANNER AUSSERHALB VON ANDROID UND IPHONE. pubspec.lock
           // bringt nur camera_android_camerax, camera_avfoundation (iPhone)
@@ -369,12 +373,10 @@ extension _KontaktNeu on _HomeState {
           // ein Bedienelement, das auf Tippen mit einem Fehler antwortet, laesst
           // am Rest der App zweifeln. Im Widget-Test meldet Flutter android,
           // dort bleibt der Knopf sichtbar.
-          if (_scannerGehtHier) const SizedBox(width: 8),
           if (_scannerGehtHier) smallBtn(t('scan'), _scanneQr),
           // STATT DES SCANNERS AM PC UND IM BROWSER: ein QR-Code als Bild
           // (Bildschirmfoto, Bild aus einer Mail). Begruendung bei
           // [_qrBildGehtHier].
-          if (_qrBildGehtHier) const SizedBox(width: 8),
           if (_qrBildGehtHier)
             smallBtn(t('qr_am_pc.bildOeffnen'), _qrAusBild),
         ]),
