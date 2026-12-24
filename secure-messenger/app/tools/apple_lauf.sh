@@ -21,8 +21,9 @@
 #                   Menueleiste; dafuer muss er ENTSPERRT sein, und niemand
 #                   sollte daran arbeiten
 #
-# AUFGERAEUMT WIRD IMMER: Anna benutzt den echten Schluesselbund und den echten
-# Ordner von BitDM. Deshalb bricht der Lauf ab, wenn dort schon jemand wohnt.
+# EIN ECHTES BITDM AUF DIESEM MAC BLEIBT UNBERUEHRT, auch wenn es gerade laeuft:
+# die Probe hat eine eigene Kennung, einen eigenen Ordner und einen eigenen
+# Namen im Schluesselbund (tools/apple_probe.sh). Aufgeraeumt wird nur sie.
 set -euo pipefail
 
 WAS="${1:-mac}"
@@ -30,24 +31,18 @@ APP=$(cd "$(dirname "$0")/.." && pwd)
 AUS="${BITDM_AUS:-$APP/build/apple-lauf}/$WAS"
 PY="${BITDM_PYTHON:-python3}"
 SIM="${BITDM_SIMULATOR:-iPhone 17}"
-KENNUNG=com.bitdm.bitdm
-HEIM="$HOME/Library/Containers/$KENNUNG/Data/Library/Application Support/$KENNUNG"
+KENNUNG=com.bitdm.bitdm # im Simulator
+PROBE=com.bitdm.probe    # am Mac
+HEIM="$HOME/Library/Containers/$PROBE/Data/Library/Application Support/$PROBE"
 PHASEN="${BITDM_PHASEN:-erst wieder}"
 cd "$APP"
 
 case "$WAS" in mac | iphone) ;; *) echo "mac oder iphone?" >&2; exit 2 ;; esac
 
 if [ "$WAS" = mac ] && { [ -e "$HEIM/bitdm.db" ] ||
-  security find-generic-password -s BitDM -a bitdm_identity_entropy_v1 >/dev/null 2>&1; }; then
-  echo "Auf diesem Mac gibt es schon ein BitDM mit Daten. Der Lauf fasst es nicht an." >&2
+  security find-generic-password -s BitDM-Probe -a bitdm_identity_entropy_v1 >/dev/null 2>&1; }; then
+  echo "Von einer frueheren Probe liegen noch Daten da ($HEIM, Schluesselbund BitDM-Probe). Erst ansehen, dann loeschen." >&2
   exit 3
-fi
-
-# Ein BitDM, das gerade jemand benutzt, teilt sich den Ordner mit der Probe.
-fremdes_bitdm() { pgrep -fl 'BitDM.app/Contents/MacOS/BitDM' >/dev/null; }
-if [ "$WAS" = mac ] && fremdes_bitdm; then
-  echo "BitDM laeuft gerade. Der Lauf faengt nicht an." >&2
-  exit 5
 fi
 
 for port in 8611 8612 8613; do
@@ -70,12 +65,8 @@ aufraeumen() {
     pkill -P "$p" 2>/dev/null
     kill "$p" 2>/dev/null
   done
-  if [ "$WAS" = mac ] && fremdes_bitdm; then
-    echo "BitDM wurde waehrend des Laufs gestartet: die Probedaten bleiben liegen ($HEIM)." >&2
-    return 0
-  fi
   # Nur Eintraege, die dieser Lauf angelegt hat: mit Namen UND Kennung.
-  for dienst in bitdm-probe-ben bitdm-probe-bund $([ "$WAS" = mac ] && echo BitDM); do
+  for dienst in bitdm-probe-ben bitdm-probe-bund $([ "$WAS" = mac ] && echo BitDM-Probe); do
     for kennung in bitdm_identity_entropy_v1 bitdm_wallet_v1; do
       security delete-generic-password -s "$dienst" -a "$kennung" >/dev/null 2>&1
     done
@@ -92,15 +83,15 @@ trap aufraeumen EXIT
 FEST=(--dart-define=BITDM_RELAY=http://127.0.0.1:8611
   --dart-define=BITDM_LAGER=http://127.0.0.1:8612
   --dart-define=BITDM_SPRUNGKNOPF=false
+  --dart-define=BITDM_SCHLUESSELBUND=BitDM-Probe
   -t integration_test/apple_zwei_test.dart)
 ART="${BITDM_ART:-debug}"
 flutter build macos "${FEST[@]}" "--$ART"
 # Eine Kopie unter eigenem Namen: so trifft das Aufraeumen nur die Probe.
 if [ "$ART" = release ]; then
-  ditto build/macos/Build/Products/Release/BitDM.app "$AUS/BitDM-Probe.app"
-  tools/apple_signieren.sh "$AUS/BitDM-Probe.app"
+  tools/apple_probe.sh build/macos/Build/Products/Release/BitDM.app "$AUS/BitDM-Probe.app"
 else
-  ditto build/macos/Build/Products/Debug/BitDM.app "$AUS/BitDM-Probe.app"
+  tools/apple_probe.sh build/macos/Build/Products/Debug/BitDM.app "$AUS/BitDM-Probe.app" macos/Runner/DebugProfile.entitlements
 fi
 if [ "$WAS" = iphone ]; then
   flutter build ios --simulator --debug "${FEST[@]}"

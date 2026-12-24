@@ -20,7 +20,7 @@ case "${1:-}" in
 mac)
   flutter build macos --release
   ditto build/macos/Build/Products/Release/BitDM.app "$BAU/BitDM/BitDM.app"
-  tools/apple_signieren.sh "$BAU/BitDM/BitDM.app"
+  BITDM_SIGNATUR=zertifikat tools/apple_signieren.sh "$BAU/BitDM/BitDM.app"
   # Beide Prozessoren, sonst startet es auf der Haelfte der Macs nicht.
   for f in "$BAU"/BitDM/BitDM.app/Contents/{MacOS/BitDM,Frameworks/libsignal_frb.framework/libsignal_frb,Frameworks/sqlite3.framework/sqlite3}; do
     archs=$(lipo -archs "$f")

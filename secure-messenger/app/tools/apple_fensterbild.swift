@@ -19,11 +19,11 @@ func rahmen(_ f: [String: Any]) -> CGRect {
 // kleinen gehoeren zu Schatten und Merkbildern.
 guard
   let bitdm = liste.first(where: {
-    $0[kCGWindowOwnerName as String] as? String == "BitDM"
+    $0[kCGWindowOwnerName as String] as? String == "BitDM-Probe"
       && $0[kCGWindowLayer as String] as? Int == 0 && rahmen($0).width > 600
   })
 else {
-  FileHandle.standardError.write("kein Fenster von BitDM\n".data(using: .utf8)!)
+  FileHandle.standardError.write("kein Fenster von BitDM-Probe\n".data(using: .utf8)!)
   exit(1)
 }
 

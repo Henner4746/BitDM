@@ -20,9 +20,9 @@ aufraeumen() {
 }
 trap aufraeumen EXIT
 
-flutter build macos --release -t integration_test/apple_glas_test.dart
-ditto build/macos/Build/Products/Release/BitDM.app "$AUS/BitDM-Glas.app"
-tools/apple_signieren.sh "$AUS/BitDM-Glas.app"
+flutter build macos --release -t integration_test/apple_glas_test.dart \
+  --dart-define=BITDM_SCHLUESSELBUND=BitDM-Probe
+tools/apple_probe.sh build/macos/Build/Products/Release/BitDM.app "$AUS/BitDM-Glas.app"
 swiftc -o "$AUS/fensterbild" tools/apple_fensterbild.swift
 swiftc -o "$AUS/hintergrund" tools/apple_hintergrund.swift
 

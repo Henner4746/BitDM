@@ -63,7 +63,12 @@ const AndroidOptions schluesselspeicherAndroid = AndroidOptions(
 /// benutzt jede Flutter-App, und am Mac liegen alle im selben Schluesselbund.
 /// Ausserdem steht der Name in der Rueckfrage, mit der macOS nach dem Passwort
 /// fragt, und dort soll jemand etwas erkennen.
-const String schluesselbundName = 'BitDM';
+///
+/// DIE EINE AUSNAHME sind die Probelaeufe am Mac (tools/apple_probe.sh). Alle
+/// Programme teilen sich dort einen Schluesselbund; unter demselben Namen
+/// ueberschriebe die Probe die Identitaet des Menschen, dem der Mac gehoert.
+const String schluesselbundName =
+    String.fromEnvironment('BITDM_SCHLUESSELBUND', defaultValue: 'BitDM');
 
 /// Wie der Schluesselbund auf dem iPhone benutzt wird, fuer Identitaet und
 /// Wallet.

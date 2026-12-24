@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# Signiert eine fertige BitDM.app ohne Apple-Entwicklerkonto ("ad hoc").
+# Signiert eine fertige BitDM.app ohne Apple-Entwicklerkonto.
+#
+# MIT DEM EIGENEN ZERTIFIKAT "BitDM", wenn dessen Schluesselbund auf diesem Mac
+# liegt (docs/APPLE.md), sonst "ad hoc". Das Zertifikat bleibt ueber alle
+# Fassungen dasselbe. Daran erkennt macOS BitDM nach einem Update wieder und
+# fragt nicht neu nach Schluesselbund, Kamera und Mikrofon.
 #
 #   tools/apple_signieren.sh <BitDM.app> [<rechte.entitlements>]
 #
@@ -21,9 +26,23 @@ trap 'rm -f "$MIT"' EXIT
 cp "$RECHTE" "$MIT"
 /usr/libexec/PlistBuddy -c "Add :com.apple.security.cs.disable-library-validation bool true" "$MIT"
 
+WER=(-)
+BUND="${BITDM_SIGNATUR_BUND:-$HOME/Library/Keychains/bitdm-signatur.keychain-db}"
+KENNWORT="${BITDM_SIGNATUR_KENNWORT:-$HOME/BitDM-Zertifikat/kennwort.txt}"
+if [ "${BITDM_SIGNATUR:-}" != adhoc ] && [ -f "$BUND" ] && [ -r "$KENNWORT" ]; then
+  security unlock-keychain -p "$(cat "$KENNWORT")" "$BUND"
+  ID=$(security find-identity -p codesigning "$BUND" | awk '/"BitDM"/ {print $2; exit}')
+  [ -n "$ID" ] && WER=("$ID" --keychain "$BUND")
+fi
+if [ "${WER[0]}" = - ]; then
+  # EINE AUSGELIEFERTE FASSUNG OHNE ZERTIFIKAT liesse jeden Mac neu fragen.
+  [ "${BITDM_SIGNATUR:-}" = zertifikat ] && { echo "Zertifikat BitDM nicht gefunden." >&2; exit 7; }
+  echo "Signiert ad hoc, ohne Zertifikat." >&2
+fi
+
 # Von innen nach aussen: das Siegel der App umfasst das der Bibliotheken.
 for f in "$APP"/Contents/Frameworks/*; do
-  codesign --force --sign - --options runtime --timestamp=none "$f"
+  codesign --force --sign "${WER[@]}" --options runtime --timestamp=none "$f"
 done
-codesign --force --sign - --options runtime --timestamp=none --entitlements "$MIT" "$APP"
+codesign --force --sign "${WER[@]}" --options runtime --timestamp=none --entitlements "$MIT" "$APP"
 codesign --verify --deep --strict "$APP"
