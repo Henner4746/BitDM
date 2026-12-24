@@ -2,7 +2,7 @@
 # Signiert eine fertige BitDM.app ohne Apple-Entwicklerkonto.
 #
 # MIT DEM EIGENEN ZERTIFIKAT "BitDM", wenn dessen Schluesselbund auf diesem Mac
-# liegt (docs/APPLE.md), sonst "ad hoc". Das Zertifikat bleibt ueber alle
+# liegt (docs/APPLE.md, "Das Zertifikat"), sonst "ad hoc". Das Zertifikat bleibt ueber alle
 # Fassungen dasselbe. Daran erkennt macOS BitDM nach einem Update wieder und
 # fragt nicht neu nach Schluesselbund, Kamera und Mikrofon.
 #
@@ -30,7 +30,9 @@ WER=(-)
 BUND="${BITDM_SIGNATUR_BUND:-$HOME/Library/Keychains/bitdm-signatur.keychain-db}"
 KENNWORT="${BITDM_SIGNATUR_KENNWORT:-$HOME/BitDM-Zertifikat/kennwort.txt}"
 if [ "${BITDM_SIGNATUR:-}" != adhoc ] && [ -f "$BUND" ] && [ -r "$KENNWORT" ]; then
-  security unlock-keychain -p "$(cat "$KENNWORT")" "$BUND"
+  # UEBER DIE EINGABE, nicht als Argument: das stuende fuer jeden lesbar in der
+  # Prozessliste. `printf` ist ein Befehl der Shell selbst.
+  printf 'unlock-keychain -p "%s" "%s"\n' "$(sed 's/[\\"]/\\&/g' "$KENNWORT")" "$BUND" | security -i >/dev/null
   ID=$(security find-identity -p codesigning "$BUND" | awk '/"BitDM"/ {print $2; exit}')
   [ -n "$ID" ] && WER=("$ID" --keychain "$BUND")
 fi

@@ -185,11 +185,12 @@ void main() {
       await tippe(text('Für mich löschen').last);
       await bild('rueckfrage');
       await tippe(text('Abbrechen').last);
-      await tippe(text('Einstellungen').last);
+      Finder reiter(String id) => find.byKey(ValueKey('reiter-$id'));
+      await tippe(reiter('set'));
       await bild('einstellungen');
-      await tippe(text('Meine ID').last);
+      await tippe(reiter('id'));
       await bild('meine-id');
-      await tippe(text('Chats').last);
+      await tippe(reiter('chats'));
       await tippe(text('Ben Hartmann').first);
       await windowManager.setSize(const Size(620, 700));
       await ruhe(1200);

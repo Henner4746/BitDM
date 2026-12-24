@@ -14,6 +14,12 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Hast du in den Bedienungshilfen „Transparenz reduzieren“ oder „Kontrast erhöhen“ an, bleibt alles deckend.
 - Alle anderen Themen sehen aus wie vorher.
 
+**Außerdem am Mac, in jedem Thema:**
+
+- Ein verdecktes Passwort bekommen auch die Bedienungshilfen nur als Punkte. Bisher konnte VoiceOver oder ein Programm mit diesem Recht es mitlesen.
+- Öffnest du eine Datei aus einem Chat, trägt BitDM ihren Namen nicht mehr unter „Benutzte Objekte“ im Apple-Menü ein. Das Programm, das sie öffnet, tut es vielleicht selbst; das steht jetzt in der Hilfe unter „Was BitDM nicht kann“.
+- Touch ID heißt auch so, und die Menüs oben sind auf Deutsch.
+
 ## 2.3.1 (23.12.2026)
 
 **Kleine Nachbesserungen zu 2.3.0.** Sie wurden bei der großen Prüfung vom 22.12.2026 gefunden, waren aber zu spät für 2.3.0.

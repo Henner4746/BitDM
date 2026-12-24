@@ -16,11 +16,13 @@ func rahmen(_ f: [String: Any]) -> CGRect {
 }
 
 // Die Liste geht von vorn nach hinten; Ebene 0 sind gewoehnliche Fenster, 3 die,
-// die ueber allen schweben (apple_glas_test.dart). Die kleinen gehoeren zu Schatten und Merkbildern.
+// die ueber allen schweben (apple_glas_test.dart). Die kleinen gehoeren zu Schatten und
+// Merkbildern, das niedrige zur Titelleiste im Vollbild.
 guard
   let bitdm = liste.first(where: {
     $0[kCGWindowOwnerName as String] as? String == "BitDM-Probe"
       && [0, 3].contains($0[kCGWindowLayer as String] as? Int ?? -1) && rahmen($0).width > 600
+      && rahmen($0).height > 200
   })
 else {
   FileHandle.standardError.write("kein Fenster von BitDM-Probe\n".data(using: .utf8)!)

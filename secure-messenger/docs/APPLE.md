@@ -39,7 +39,7 @@ Verkleinern ins Dock ließ sich dort nicht prüfen, weil Stage Manager an ist.
 | Mac: QR mit der Webcam | gebaut. Der Leser erkennt QR-Bilder, das Kamerafenster hat noch niemand gesehen |
 | Mac: Touch ID | gebaut. Chip, Verschlüsselung und kaputte Dateien geprüft, mit einem echten Finger noch nicht |
 | iPhone: Anhänge | fertig, im Simulator geprüft |
-| Gleichbleibendes Zertifikat | nur ein Vorschlag, Henrik entscheidet |
+| Gleichbleibendes Zertifikat | eingerichtet, die Mac-Pakete sind damit signiert (siehe „Das Zertifikat“) |
 
 ---
 
@@ -54,11 +54,10 @@ Textdatei im DMG (`app/apple/ZUERST-LESEN.txt`).
   Support/com.bitdm.bitdm/`, die Datenbank verschlüsselt wie überall.
 * **Schlüssel:** im Anmelde-Schlüsselbund, Eintrag „BitDM“. Mit App-Passwort
   wandert er in das Fach hinter dem Passwort.
-* **Nach jeder neuen Fassung fragt macOS einmal** nach dem Schlüsselbund. Ohne
-  Entwicklerkonto erkennt es ein Programm nur an seinem genauen Inhalt. „Immer
-  erlauben“ genügt. Abhilfe ohne Bezahlen wäre ein selbst erzeugtes Zertifikat,
-  das bei jeder Fassung dasselbe bleibt; den Schlüssel dazu müsste Henrik
-  verwahren wie den von Android.
+* **Beim ersten Mal fragt macOS nach dem Schlüsselbund**, „Immer erlauben“ genügt.
+  Nach einer neuen Fassung nicht wieder, solange sie mit demselben Zertifikat
+  signiert ist („Das Zertifikat“). Wer von einer Fassung vor dem 24.12.2026
+  kommt, wird noch einmal gefragt: die waren ohne.
 * **Ganz entfernen:** erst in BitDM alles löschen (das räumt den Schlüsselbund
   auf), dann die App in den Papierkorb.
 
@@ -83,25 +82,38 @@ Ansicht mit (`GlasBlatt` in `apple_teile.dart`). Farben und Schrift stehen in
 `apple_stil.dart`, der Aufbau in `home/apple_*.dart`. Die eine Weiche heißt `_apple`:
 null in jedem anderen Thema, und dann läuft von alldem nichts.
 
+**Unter der Seitenleiste geht der Inhalt weiter**, wie bei Apples „Background Extension
+Effect“: Fotos und fremde Blasen gespiegelt, Fotos dazu weich
+(`apple_spiegel.dart`), und wo nichts hinreicht, ein Hauch Akzentfarbe. Ohne das läge
+sie weiß auf weiß und wäre kein Glas, sondern eine Karte.
+
 **Bedienungshilfen gehen vor.** Bei „Transparenz reduzieren“ und „Kontrast erhöhen“
-bleibt es dasselbe Thema mit denselben Maßen, nur deckend.
+bleibt es dasselbe Thema mit denselben Maßen, nur deckend. BitDMs eigener Schalter
+„Hoher Kontrast“ macht Schrift und Linien kräftiger und lässt das Glas.
 
 **Lesbarkeit, gemessen** am 24.12.2026 auf macOS 27.3.1 an Bildern des Fensters, mit
-einem weißen, einem schwarzen und einem bunten Foto genau unter dem Glas:
+einem weißen, einem schwarzen und einem bunten Foto genau unter dem Glas oder neben
+der Seitenleiste:
 
 | Auf dem Glas | dunkel, schlechtester Fall | hell, schlechtester Fall |
 | --- | --- | --- |
-| Name im Kopf | 5,8 : 1 | 9,8 : 1 |
-| Unterzeile im Kopf | 4,9 : 1 | 5,8 : 1 |
-| „Nachricht“ im leeren Feld | 5,1 : 1 | 5,6 : 1 |
-| Zeichen in den runden Knöpfen | 4,0 : 1 | 9,1 : 1 |
+| Name im Kopf | 8,3 : 1 | 16,3 : 1 |
+| Unterzeile im Kopf | 5,3 : 1 | 7,5 : 1 |
+| „Nachricht“ im leeren Feld | 5,3 : 1 | 7,5 : 1 |
+| Vorschau in der Seitenleiste | 5,2 : 1 | 5,7 : 1 |
+| Platzhalter im Suchfeld | 4,6 : 1 | 4,8 : 1 |
+| „Löschen“ in Rückfrage | 4,6 : 1 | 4,7 : 1 |
+| „Für mich löschen“ im Menü | 5,5 : 1 | 5,8 : 1 |
 
-Dafür liegt unter der Schrift ein Hauch Schwarz oder Weiß (`AppleFarben.schleier`), und
-oben und unten blendet der Verlauf halb aus. Ohne beides waren es 2,5 : 1.
+Dafür sorgen drei Dinge: der weiche Rand oben und unten ist neben den Kapseln voll
+(`Kante` in `GlasEbene.swift`), unter der Schrift liegt ein Hauch Schwarz oder Weiß
+(`AppleFarben.schleier`), und der Widerschein eines Fotos wird nur bis zu einer Grenze
+hell oder dunkel.
 
-**Flüssig, gemessen** auf einem M2 Pro mit 120 Hz: beim Rollen durch den Verlauf kein
-Bild verloren, Bauen im Schnitt 0,2 ms, 99 von 100 Bildern unter 2 ms, Zeichnen unter
-3 ms. In Ruhe kein einziges Bild und 0 % Rechenzeit.
+**Flüssig, gemessen** in der Release-Fassung auf einem M2 Pro mit 120 Hz: beim Rollen
+durch den Verlauf 730 Bilder in sechs Sekunden (720 zeigt der Schirm), Bauen im Schnitt
+0,1 ms, 99 von 100 Bildern unter 1,3 ms, Zeichnen unter 1,9 ms. In Ruhe kein einziges
+Bild und 0 % Rechenzeit.
 
 **Fallen:**
 
@@ -113,6 +125,16 @@ Bild verloren, Bauen im Schnitt 0,2 ms, 99 von 100 Bildern unter 2 ms, Zeichnen 
 * Getöntes Glas wird über Weiß heller statt dunkler. Für Kontrast taugt `ton` nicht.
 * Beim Wechsel der Titelleiste hält AppKit den Inhalt gleich groß und nicht das Fenster
   (`GlasKanal.swift` stellt den Rahmen wieder her).
+* **Glas auf Glas** (Filter, Reiter und „Neu“ auf der Seitenleiste) braucht einen
+  zweiten `NSGlassEffectContainerView`. In demselben geht das obere im unteren auf.
+* **Meldungen überholen sich.** Baut sich das Fenster um, wartet Flutter in einer
+  Schleife in der Schleife, und was davor losging, kommt danach an. Deshalb zählt
+  `GlasFormen` mit, und der Mac wirft Überholtes weg.
+* **Im Vollbild keine leere Werkzeugleiste:** macOS legt sie als eigenes Fenster über den
+  ganzen Kopf. Und außerhalb nur mit `displayMode = .iconOnly`, sonst ist die Titelzone
+  66 statt 52 Punkt hoch.
+* **Eigenes `p` in Bau-Funktionen:** `_mitPalette` gilt nur, solange der Baum gebaut wird.
+  Was später baut (`AppleDruck.bau`), muss sich die Farben vorher holen.
 
 Wer in der Vorschau vom Dezember 2026 den Schalter „Liquid Glass“ an hatte, bekommt das
 Thema (`ChatRepository.ladeEinstellungen`). Den Schalter gibt es nicht mehr.
@@ -130,6 +152,13 @@ Zeichen zeigt nie, ob etwas Neues da ist.
 **Falle:** Solange das Zeichen steht, hält Flutter BitDM für sichtbar, auch mit
 dem Fenster im Dock. Die Sperrfrist griffe dann nie. Deshalb meldet
 `FensterKanal.swift` selbst, ob das Fenster da ist (`Fenster.horcheSichtbar`).
+
+### Passwörter und Bedienungshilfen
+
+Flutter gibt den Bedienungshilfen am Mac beim Tippen den Klartext, auch wenn das Feld
+Punkte zeigt. `macos/Runner/VerdecktesFeld.swift` antwortet stattdessen wie Apples
+eigenes Passwortfeld, solange die Schreibmarke in einem verdeckten Feld steht. Nach
+einer neuen Flutter-Fassung nachsehen: `tools/apple_felder.swift`.
 
 ### Touch ID
 
@@ -202,6 +231,24 @@ unter Windows und Linux fertig, gegen SHA-256 geprüft.
   `userUpdateTextEditingValue` hinein. Und beides geht an der Tastatur vorbei:
   dass echte Tasten ankommen, zeigt es nicht.
 
+## Das Zertifikat
+
+Ein selbst erzeugtes, Name „BitDM“, bei jeder Fassung dasselbe. Daran erkennt macOS
+BitDM nach einem Update wieder. Es kostet nichts und braucht kein Apple-Konto; die
+Warnung beim allerersten Öffnen („Dennoch öffnen“) nimmt es nicht weg.
+
+* **Wo es liegt:** auf Henriks Mac, in einem eigenen Schlüsselbund
+  (`~/Library/Keychains/bitdm-signatur.keychain-db`), das Kennwort dazu in
+  `~/BitDM-Zertifikat`. Diesen Ordner verwahrt Henrik wie den Schlüssel von Android.
+  Nie ins Repo, nie auf einen Server.
+* **Benutzt wird es nur über `tools/apple_signieren.sh`.** Pakete verlangen es
+  (`tools/apple_paket.sh mac` bricht sonst mit 7 ab), Proben gehen auch ohne.
+* **Geht es verloren**, geht nichts kaputt: mit einem neuen fragt jeder Mac wieder
+  einmal nach Schlüsselbund, Kamera und Mikrofon.
+* **Kommt es in fremde Hände**, könnte jemand ein Programm bauen, das der Mac für
+  BitDM hält und das ohne Nachfrage an den Schlüsselbund-Eintrag kommt. Wer ein
+  App-Passwort gesetzt hat, ist auch dann geschützt.
+
 ## Entscheidungen
 
 * **Pakete:** alle außer `webcrypto` kommen über den Swift Package Manager.
@@ -212,12 +259,13 @@ unter Windows und Linux fertig, gegen SHA-256 geprüft.
   ab (-34018). Andere Plattformen benutzen das Paket nicht.
 * **Anmelde-Schlüsselbund am Mac.** Der neuere („Data Protection“) verlangt ein
   Recht, das Apple nur mit Entwicklerkonto vergibt.
-* **Ad hoc signiert, aber mit gehärteter Laufzeit** (`tools/apple_signieren.sh`).
-  Gemessen am 24.12.2026: in Xcodes gewöhnlichen Release-Bau ließ sich mit
-  `DYLD_INSERT_LIBRARIES` fremder Code laden, in das fertige Paket nicht mehr.
+* **Mit eigenem Zertifikat signiert und mit gehärteter Laufzeit**
+  (`tools/apple_signieren.sh`). Gemessen am 24.12.2026: in Xcodes gewöhnlichen
+  Release-Bau ließ sich mit `DYLD_INSERT_LIBRARIES` fremder Code laden, in das
+  fertige Paket nicht mehr.
 * **Sandkasten:** hinaus ins Netz, ausgewählte Dateien, Kamera und Mikrofon,
   sonst nichts (`macos/Runner/Release.entitlements`). Nach Kamera und Mikrofon
-  fragt macOS beim ersten Mal, und ohne festes Zertifikat nach jeder Fassung neu.
+  fragt macOS beim ersten Mal.
 * **iPhone, Neuinstallation:** iOS löscht den Schlüsselbund nicht mit der App.
   BitDM leert ihn beim ersten Start in einem leeren Ordner, damit das Löschen der
   App dasselbe bedeutet wie unter Android.
