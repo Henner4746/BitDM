@@ -15,6 +15,7 @@
 //
 // WO NICHTS LIEGT, SIEHT MAN NICHTS: ausgeblendet wird zur Farbe des Grunds.
 
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -29,7 +30,6 @@ class GlasRand extends LeafRenderObjectWidget {
     required this.formen,
     required this.kopf,
     required this.fuss,
-    required this.links,
     required this.grund,
     required this.dunkel,
     this.linie,
@@ -57,9 +57,6 @@ class GlasRand extends LeafRenderObjectWidget {
 
   /// So hoch sind Kopf und Fuss; 0, wo keiner ist oder nichts darunter rollt.
   final double kopf, fuss;
-
-  /// Hier beginnt der Inhalt neben der Seitenleiste; 0 ohne eine.
-  final double links;
 
   final Color grund;
   final bool dunkel;
@@ -101,6 +98,7 @@ class RenderGlasRand extends RenderBox {
   /// Unter welchen Kapseln zuletzt ausgespart wurde.
   @visibleForTesting
   List<RSuperellipse> kapseln = const [];
+  List<RSuperellipse> _leiste = const [];
 
   set w(GlasRand neu) {
     final alt = _w;
@@ -126,14 +124,23 @@ class RenderGlasRand extends RenderBox {
   }
 
   void _sieh() {
-    if (_w.linie == null && !listEquals(_jetzt(), kapseln)) markNeedsPaint();
+    if (_w.linie != null) return;
+    final (k, l) = _jetzt();
+    if (!listEquals(k, kapseln) || !listEquals(l, _leiste)) markNeedsPaint();
   }
 
-  /// Was auf der Seitenleiste liegt, hat keinen Inhalt unter sich.
-  List<RSuperellipse> _jetzt() => [
-        for (final f in _w.formen.kapseln)
-          if (f.right > _w.links) f.shift(-localToGlobal(Offset.zero)),
-      ];
+  (List<RSuperellipse>, List<RSuperellipse>) _jetzt() {
+    final hier = -localToGlobal(Offset.zero);
+    final leiste = [for (final f in _w.formen.stuecke(hinten: true)) f.shift(hier)];
+    return (
+      [
+        for (final f in _w.formen.stuecke(hinten: false))
+          // Was auf der Seitenleiste liegt, hat keinen Inhalt unter sich.
+          if (!leiste.any((l) => l.outerRect.contains(f.center + hier))) f.shift(hier),
+      ],
+      leiste
+    );
+  }
 
   @override
   bool get alwaysNeedsCompositing => _w.linie == null;
@@ -147,7 +154,9 @@ class RenderGlasRand extends RenderBox {
   @override
   void paint(PaintingContext context, Offset offset) {
     if (_w.linie case final linie?) return _deckend(context.canvas, offset, linie);
-    kapseln = _jetzt();
+    final (k, l) = _jetzt();
+    kapseln = k;
+    _leiste = l;
     for (final (hoch, oben) in [(_w.kopf, true), (_w.fuss, false)]) {
       if (hoch > 0) _rand(context, offset, hoch, oben);
     }
@@ -176,7 +185,7 @@ class RenderGlasRand extends RenderBox {
     final flaeche = Rect.fromLTWH(0, oben ? 0 : size.height - ende, size.width, ende);
     // EIN FILTER FUER ALLES: in seiner eigenen Ebene bekommt das Verschwommene eine
     // Deckkraft und Loecher. Streifen mit wachsender Unschaerfe saehen fast gleich aus und
-    // kosteten das Vierfache (nachgemessen).
+    // kosteten fast das Dreifache (nachgemessen).
     context.pushClipRect(true, offset, flaeche, (c, o) {
       c.pushLayer(BackdropFilterLayer(filter: _weich(GlasRand.weichDaneben)), (c, o) {
         // NICHT AUFHEBEN: was still steht, zeichnet Flutter sonst einmal in ein Bild fuer
@@ -185,15 +194,11 @@ class RenderGlasRand extends RenderBox {
         final r = flaeche.shift(o);
         final (rand, innen) =
             oben ? (r.topCenter, r.bottomCenter) : (r.bottomCenter, r.topCenter);
-        final voll = 1 - GlasRand.uebergang / ende;
+        final voll = math.max(0.0, 1 - GlasRand.uebergang / ende);
         final loecher = Path();
-        for (final k in kapseln) {
-          if (k.outerRect.overlaps(flaeche)) loecher.addRSuperellipse(k.shift(o));
-        }
         // UNTER DER SEITENLEISTE NICHT, er naehme ihr die Farbe. Um sie herum schon.
-        if (_w.links > 0) {
-          loecher.addRect(Rect.fromLTRB(r.left + 8, oben ? r.top + 8 : r.top,
-              r.left + _w.links - 10, oben ? r.bottom : r.bottom - 8));
+        for (final k in [...kapseln, ..._leiste]) {
+          if (k.outerRect.overlaps(flaeche)) loecher.addRSuperellipse(k.shift(o));
         }
         c.canvas
           ..drawRect(

@@ -42,11 +42,12 @@ class GlasFormen {
   /// Meldet nach dem Bild, dass sich ein Stueck bewegt hat.
   final ValueNotifier<int> bewegt = ValueNotifier(0);
 
-  /// Die Stuecke, die ueber dem Inhalt schweben, in Punkten des Fensters. Erst nach dem
-  /// Anordnen fragen.
-  Iterable<RSuperellipse> get kapseln => [
+  /// Wo gerade Glas liegt, in Punkten des Fensters: die Seitenleiste ([hinten]) oder alles
+  /// darueber. Erst nach dem Anordnen fragen.
+  List<RSuperellipse> stuecke({required bool hinten}) => [
         for (final f in _da)
-          if (f.attached && f.hasSize && !f.size.isEmpty && f.schwebt)
+          if (f.attached && f.hasSize && !f.size.isEmpty && f.deckend == null &&
+              (f.rest['rang'] == 0) == hinten)
             RSuperellipse.fromRectAndRadius(f.lage, Radius.circular(f._rund(f.lage.size))),
       ];
   Map<String, Object?> _zuletzt = const {};
@@ -225,9 +226,6 @@ class _RenderGlas extends RenderProxyBox {
   }
 
   double _rund(Size s) => rundung ?? s.shortestSide / 2;
-
-  /// Aus Glas, und nicht die Seitenleiste.
-  bool get schwebt => deckend == null && rest['rang'] != 0;
 
   Rect get lage => MatrixUtils.transformRect(getTransformTo(null), Offset.zero & size);
 

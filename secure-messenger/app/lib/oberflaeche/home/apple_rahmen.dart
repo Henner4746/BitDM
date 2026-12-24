@@ -142,7 +142,6 @@ extension _AppleRahmen on _HomeState {
               formen: _glas,
               kopf: rollt ? (c as _Verdeckt).kopf : 0,
               fuss: (c as _Verdeckt).fuss,
-              links: _appleLinks,
               grund: f.grund,
               dunkel: f.dunkel,
               linie: f.deckend ? f.linie : null,
