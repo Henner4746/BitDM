@@ -263,9 +263,23 @@ class RohSocket extends StreamView<Uint8List> implements Socket {
   @override
   Future<void> close() async {
     _schliessen = true;
+    // MIT FRIST. Ob die Gegenseite je antwortet, entscheidet sie allein, und
+    // dart:io wartet beim Schliessen eines WebSockets genau darauf. Danach
+    // faellt die Leitung ohne sie.
+    try {
+      await _schliesseSauber().timeout(schliessFrist);
+    } on TimeoutException {
+      destroy();
+    }
+  }
+
+  /// Wie lange [close] der Gegenseite Zeit laesst.
+  static const Duration schliessFrist = Duration(seconds: 2);
+
+  Future<void> _schliesseSauber() async {
     await flush();
     _roh.shutdown(SocketDirection.send);
-    return _fertig.future;
+    await _fertig.future;
   }
 
   @override

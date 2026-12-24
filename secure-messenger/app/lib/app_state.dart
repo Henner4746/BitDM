@@ -1913,8 +1913,20 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // eine Behauptung ohne etwas dahinter (siehe [empfangMoeglich]). Im
     // Vordergrund laeuft keiner — `vordergrund(true)` hat ihn schon beendet.
     if (!_imVordergrund) unawaited(_beendeHintergrundempfang());
+    // VOR DEM KERN, damit der Klartext weg und der Sperrbildschirm da ist,
+    // gleich wie lange der braucht. UND DANACH NOCH EINMAL: ein laufendes
+    // Nachladen kann dazwischen noch etwas eingetragen haben.
+    _vergissKlartext();
+    notifyListeners();
     await core.lock();
+    // Inzwischen wieder entsperrt: dann gehoert das hier zur neuen Sitzung.
+    if (!gesperrt) return;
+    _vergissKlartext();
+    notifyListeners();
+  }
 
+  /// Alles, was die Oberflaeche beim Sperren vergisst.
+  void _vergissKlartext() {
     // Auch das, was die Oberflaeche schon geholt hat, muss weg. Die Verlaeufe
     // stehen hier IM KLARTEXT — sie kamen ja entschluesselt aus der Datenbank.
     // Die Datenbank zu schliessen und den Text daneben liegen zu lassen waere
@@ -1934,8 +1946,6 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // [_planeFernloeschung]); nur ihr Stand wird hier vergessen.
     _vergissAngezeigtes();
     fernloeschung = const Fernloeschung();
-
-    notifyListeners();
   }
 
   /// Vergisst alles, was die Oberflaeche aus der Datenbank geholt hat — beim
@@ -5800,6 +5810,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _haltTakteAn();
     tresor?.sperre();
     wallet = null;
+    // Der Kern wartet beim Sperren nicht auf das Netz, hier zaehlt es: der
+    // andere Tab soll keine zweite Leitung neben dieser haben.
+    try {
+      await core.disconnect().timeout(const Duration(seconds: 4));
+    } on Object {
+      // Dann ohne: die Seite laedt gleich neu.
+    }
     await core.lock();
   }
 

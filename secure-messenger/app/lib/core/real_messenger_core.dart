@@ -1979,12 +1979,20 @@ class RealMessengerCore implements MessengerCore {
 
   Future<void> _raeumeVerbindungAb() async {
     _abgleich.halte();
-    await _relayAbo?.cancel();
+    // ERST AUSHAENGEN, DANN WARTEN: ab hier kommt nichts mehr herein, auch
+    // wenn das Schliessen dauert.
+    final abo = _relayAbo;
     _relayAbo = null;
     final r = _relay;
     _relay = null;
+    await abo?.cancel();
     await r?.dispose();
   }
+
+  /// Haengt die Leitung sofort aus und schliesst sie nebenher — fuer Sperren
+  /// und Loeschen. Beide duerfen nie auf das Netz warten.
+  void _trenneNebenher() =>
+      unawaited(_raeumeVerbindungAb().then<void>((_) {}, onError: (Object _) {}));
 
   void _verarbeiteRelayEreignis(RelayEvent e) {
     switch (e) {
@@ -7997,7 +8005,7 @@ class RealMessengerCore implements MessengerCore {
     _geraeteSchluessel = null;
     _vergissListenZustand();
     _geraeteStand = ListenStand.unbekannt;
-    await _raeumeVerbindungAb();
+    _trenneNebenher();
     await _haltNahe();
     // Die Geheimnisse sind aus der Identitaet gerechnet, die gleich faellt.
     // Sie stehenzulassen hiesse, nach dem Loeschen im Arbeitsspeicher noch
@@ -8126,12 +8134,9 @@ class RealMessengerCore implements MessengerCore {
     _infoSchluessel = null;
     _geraeteSchluessel = null;
     _vergissListenZustand();
-    await _raeumeVerbindungAb();
-    // Der Funk geht mit, aus demselben Grund wie die Verbindung: solange die
-    // App zu ist, koennte niemand eine ankommende Nachricht entschluesseln,
-    // und ein weiterlaufendes Leuchtfeuer waere nur ein Signal nach aussen,
-    // dass dieses Geraet gerade da ist.
-    await _haltNahe();
+    // DATENBANK UND SCHLUESSEL FALLEN VOR DEM ERSTEN WARTEN, egal ob Relay
+    // oder Funk noch antworten.
+    _trenneNebenher();
     _db?.close();
     _db = null;
     _store = null;
@@ -8146,6 +8151,11 @@ class RealMessengerCore implements MessengerCore {
     // gerade nicht zu haben. Die Oberflaeche unterscheidet daran den
     // Sperrbildschirm vom Onboarding.
     _setzeVerbindung(ConnectionState.disconnected);
+    // Der Funk geht mit, aus demselben Grund wie die Verbindung: solange die
+    // App zu ist, koennte niemand eine ankommende Nachricht entschluesseln,
+    // und ein weiterlaufendes Leuchtfeuer waere nur ein Signal nach aussen,
+    // dass dieses Geraet gerade da ist.
+    await _haltNahe();
   }
 
   @override

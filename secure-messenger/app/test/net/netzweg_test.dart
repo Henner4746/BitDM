@@ -36,6 +36,9 @@ class ProbeSocks {
   /// Onion-Adresse, die es im Test nicht gibt.
   final umleitung = <String, String>{};
 
+  /// Schliesst nie von sich aus, auch wenn eine Seite schon fertig ist.
+  bool laesstOffen = false;
+
   Future<void> starte() async {
     server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     server.listen(_bediene);
@@ -69,14 +72,14 @@ class ProbeSocks {
           ziel = await Socket.connect(umleitung[host] ?? host, port,
               timeout: const Duration(seconds: 10));
           client.add([5, 0, 0, 1, 0, 0, 0, 0, 0, 0]);
-          ziel!.listen(client.add, onDone: client.destroy, onError: (_) => client.destroy());
+          ziel!.listen(client.add, onDone: laesstOffen ? null : client.destroy, onError: (_) => client.destroy());
           if (puffer.isNotEmpty) ziel!.add(puffer);
         } catch (_) {
           client.add([5, 5, 0, 1, 0, 0, 0, 0, 0, 0]);
           client.destroy();
         }
       }
-    }, onDone: () => ziel?.destroy(), onError: (_) => ziel?.destroy());
+    }, onDone: () => laesstOffen ? null : ziel?.destroy(), onError: (_) => ziel?.destroy());
   }
 }
 
@@ -161,6 +164,24 @@ void main() {
     final c = Netzweg.httpClient();
     expect(c, isA<HttpClient>());
     c.close();
+  });
+
+  test('SCHLIESSEN WARTET HOECHSTENS ZWEI SEKUNDEN auf die Gegenseite', () async {
+    socks.laesstOffen = true;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    // Angenommen und nie gelesen: auf "Schliessen" kommt keine Antwort.
+    final drueben = <WebSocket>[];
+    server.listen((req) async => drueben.add(await WebSocketTransformer.upgrade(req)));
+    final client = Netzweg.httpClient();
+    addTearDown(() => client.close(force: true));
+    final ws = await WebSocket.connect('ws://localhost:${server.port}/',
+        customClient: client);
+    ws.listen((_) {});
+    final uhr = Stopwatch()..start();
+    await ws.close().timeout(const Duration(seconds: 20));
+    expect(uhr.elapsed, lessThan(const Duration(seconds: 4)));
+    expect(drueben, hasLength(1));
   });
 
   test('DER KERN MIT TOR: Anmeldung und Verbindung zum Relay gehen durch den Proxy', () async {
