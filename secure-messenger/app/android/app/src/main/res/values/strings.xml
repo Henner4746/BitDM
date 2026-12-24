@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Was Android ohne Dart sagt. Deutsch steht in values-de. -->
+    <string name="verdeckt">Another app is covering BitDM, so taps do nothing. Close it first, for example a screen filter.</string>
+</resources>
