@@ -247,7 +247,7 @@ extension _AppleHand on _HomeState {
   }
 
   /// Eine Seite, die als eigene Route ueber allem liegt (die Wallet): Zurueck auf Glas, der
-  /// Titel klein in der Mitte, und der Inhalt rollt darunter durch.
+  /// grosse Titel im Inhalt, und klein in der Mitte, sobald er weggerollt ist.
   Widget _handUnterseite(BuildContext ctx, {required String titel, required Widget kind, Key? key}) {
     final f = _apple!;
     final r = _handRand, mq = MediaQuery.of(ctx);
@@ -265,8 +265,12 @@ extension _AppleHand on _HomeState {
             child: Stack(fit: StackFit.expand, children: [
               SingleChildScrollView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(r.links, kopf + 10, r.rechts, mq.padding.bottom + 28),
-                child: kind,
+                padding: EdgeInsets.fromLTRB(r.links, kopf, r.rechts, mq.padding.bottom + 28),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  h2(titel),
+                  const SizedBox(height: 14),
+                  kind,
+                ]),
               ),
               _handKanten(kopf, 0, false, f.seitengrund),
               const GlasEbeneHier(),
@@ -276,7 +280,17 @@ extension _AppleHand on _HomeState {
                 right: r.rechts,
                 height: _appleKnopf,
                 child: Stack(children: [
-                  Positioned.fill(left: 52, right: 52, child: Center(child: _handTitel(titel))),
+                  Positioned.fill(
+                    left: 52,
+                    right: 52,
+                    child: ValueListenableBuilder(
+                      valueListenable: GlasSeite.gerollt(ctx)!,
+                      builder: (_, weit, _) => weit <= 44
+                          ? const SizedBox.shrink()
+                          : ExcludeSemantics(
+                              child: Center(child: _Einblenden(child: _handTitel(titel)))),
+                    ),
+                  ),
                   Align(
                       alignment: Alignment.centerLeft,
                       child: _appleRundknopf('chevron.left', t('barrierefreiheit_semantik.zurueck'),

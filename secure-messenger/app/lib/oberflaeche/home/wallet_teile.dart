@@ -202,25 +202,71 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
     return null;
   }
 
+  void _waehle(BitcoinNetz n) => setState(() {
+        _netz = n;
+        _server.text = n.esploraVorgabe;
+        _mainnetOk = false;
+      });
+
+  static const _netze = [
+    BitcoinNetz.signet, BitcoinNetz.testnet, BitcoinNetz.regtest, BitcoinNetz.mainnet,
+  ];
+
+  /// Auf dem iPhone in "Liquid Glass" (apple_wallet.dart).
+  Widget _hand(BuildContext context, bool darf) {
+    final meldung = _fehler == null
+        ? null
+        : h._walletMeldung(_fehler!, key: const ValueKey('wallet-fehler'));
+    final einspielen = _woerter.text.trim().isNotEmpty;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      h._appleInfoGruppe(titel: t('walletNet'), zeilen: [
+        h.settingCard(
+          child: h._appleSegmente(
+            [for (final n in _netze) n.code],
+            const ['Signet', 'Testnet', 'Regtest', 'Mainnet'],
+            _netz.code,
+            (c) => _waehle(_netze.firstWhere((n) => n.code == c)),
+            nachText: true,
+            schluessel: [for (final n in _netze) ValueKey('wallet-wahl-${n.code}')],
+          ),
+        ),
+        if (_netz.echtesGeld)
+          h._appleSchalterZeile(
+              t('walletMainnetOk'), _mainnetOk, () => setState(() => _mainnetOk = !_mainnetOk),
+              key: const ValueKey('wallet-mainnet-ok')),
+        h._walletFeld(context, t('walletServer'), _server, key: const ValueKey('wallet-server')),
+      ]),
+      if (!einspielen) ?meldung,
+      h._appleKapsel(t('walletCreate'), darf ? () => _tu(_legeAn) : null, haupt: true, breit: true),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+        child: Text(t('walletIntro'), style: systemschrift(11, farbe: p.muted, hoehe: 1.35)),
+      ),
+      h._appleInfoGruppe(titel: t('walletRestore'), zeilen: [
+        h._walletFeld(context, t('walletRestoreHint'), _woerter,
+            key: const ValueKey('wallet-einspielen-woerter'), zeilen: 2, lernt: false),
+      ]),
+      if (einspielen) ?meldung,
+      h._appleKapsel(t('walletRestore'), darf ? () => _tu(_spieleEin) : null, breit: true),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final darf = (!_netz.echtesGeld || _mainnetOk) && !_arbeitet;
+    if (h._apple != null && appleHand) return _hand(context, darf);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(t('walletIntro'), style: h.mono(size: 12, color: p.muted, height: 1.55)),
       const SizedBox(height: 16),
       h._walletUeberschrift(t('walletNet')),
       const SizedBox(height: 6),
       Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final n in [BitcoinNetz.signet, BitcoinNetz.testnet, BitcoinNetz.regtest, BitcoinNetz.mainnet])
+        for (final n in _netze)
           ChoiceChip(
             key: ValueKey('wallet-wahl-${n.code}'),
             label: Text(n.echtesGeld ? 'Mainnet' : n.code, style: h.mono(size: 12, color: p.ink)),
             selected: _netz == n,
-            onSelected: (_) => setState(() {
-              _netz = n;
-              _server.text = n.esploraVorgabe;
-              _mainnetOk = false;
-            }),
+            onSelected: (_) => _waehle(n),
           ),
       ]),
       if (_netz.echtesGeld)
@@ -311,8 +357,31 @@ class _WalletSendenState extends State<_WalletSenden> {
     setState(() => _alles = false);
   }
 
+  /// Auf dem iPhone in "Liquid Glass" (apple_wallet.dart).
+  Widget _hand(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 24),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          h._appleInfoGruppe(titel: t('walletSendTo'), zeilen: [
+            h._walletFeld(context, t('walletSendTo'), _ziel,
+                key: const ValueKey('wallet-senden-ziel'),
+                platzhalter: widget.netz.echtesGeld ? 'bc1…' : '${widget.netz.hrp}1…'),
+            h._walletFeld(context, t('wpAmount'), _betrag,
+                key: const ValueKey('wallet-senden-betrag'),
+                an: !_alles,
+                art: const TextInputType.numberWithOptions(decimal: true)),
+            h._appleSchalterZeile(
+                t('walletSendAll'), _alles, () => setState(() => _alles = !_alles)),
+          ]),
+          if (_fehler != null)
+            h._walletMeldung(_fehler!, key: const ValueKey('wallet-senden-fehler')),
+          h._appleKapsel(t('walletPrepare'), () => unawaited(_weiter()), haupt: true, breit: true),
+        ]),
+      );
+
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget build(BuildContext context) => h._apple != null && appleHand
+      ? _hand(context)
+      : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         h._walletUeberschrift(t('walletSendTo')),
         TextField(
           key: const ValueKey('wallet-senden-ziel'),

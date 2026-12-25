@@ -126,6 +126,7 @@ part 'home/apple_chat.dart';
 part 'home/apple_hand.dart';
 part 'home/apple_info.dart';
 part 'home/apple_liste.dart';
+part 'home/apple_wallet.dart';
 part 'home/sperre.dart';
 part 'home/zugriff.dart';
 part 'home/notfall.dart';

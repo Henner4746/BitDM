@@ -351,6 +351,7 @@ class GlasForm extends SingleChildRenderObjectWidget {
     this.kante,
     this.blende = false,
     this.weg = false,
+    this.dunkel,
     super.child,
   });
 
@@ -390,6 +391,10 @@ class GlasForm extends SingleChildRenderObjectWidget {
   /// Nur iPhone: das Glas entsteht weich, und mit [weg] vergeht es so.
   final bool blende, weg;
 
+  /// Nur iPhone: haelt das Glas hell oder dunkel fest, gleich, wie das iPhone steht. Auf
+  /// einer schwarzen Seite (Kamera, Bild).
+  final bool? dunkel;
+
   GlasFormen _wo(BuildContext context) =>
       (appleHand ? GlasSeite.von(context) : null) ?? formen;
 
@@ -408,6 +413,7 @@ class GlasForm extends SingleChildRenderObjectWidget {
           'kante': kante,
           'blende': blende,
           'weg': weg,
+          'dunkelFest': dunkel,
         },
       };
 
@@ -462,7 +468,8 @@ class _RenderGlas extends RenderProxyBox {
       ...rest,
       // SO, WIE ES GERADE IST, nicht wie beim Bauen: ein offenes Blatt baut sich beim Wechsel
       // auf dunkel nicht von selbst neu.
-      if (zu != null) 'dunkel': Glas.instanz.stand.value.dunkel,
+      if (zu != null)
+        'dunkel': rest['dunkelFest'] as bool? ?? Glas.instanz.stand.value.dunkel,
       'lage': <double>[l.left, l.top, l.width, l.height, _rund(l.size)],
     };
   }

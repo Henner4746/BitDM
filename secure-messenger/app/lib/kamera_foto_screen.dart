@@ -18,8 +18,11 @@ import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import 'core/zwischenordner.dart';
+import 'oberflaeche/apple_bogen.dart';
+import 'oberflaeche/systemschrift.dart';
 
 /// Ob es hier eine Kamera gibt, die BitDM bedienen kann: fuer "Foto aufnehmen"
 /// und den QR-Scanner. In der Android-App und auf dem iPhone.
@@ -223,10 +226,92 @@ class _KameraFotoScreenState extends State<KameraFotoScreen> {
     super.dispose();
   }
 
+  /// DER AUSLOESER. Ein Kreis, gross genug fuer den Daumen; grau, solange die Kamera nicht
+  /// bereit ist oder gerade aufnimmt — ein zweiter Druck wuerde sonst ein zweites Foto
+  /// anstossen.
+  Widget _ausloeser() {
+    final bereit = _kamera != null && !_nimmtAuf;
+    return Semantics(
+      button: true,
+      enabled: bereit,
+      label: widget.ausloesen,
+      child: GestureDetector(
+        key: const ValueKey('kamera-ausloesen'),
+        onTap: bereit ? _ausloesen : null,
+        child: Container(
+          width: 72,
+          height: 72,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: bereit ? Colors.white : Colors.white24, width: 4),
+          ),
+          padding: const EdgeInsets.all(5),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: bereit ? Colors.white : Colors.white24,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Auf dem iPhone in "Liquid Glass": wie Apples Kamera, der Ausloeser unten in der Mitte und
+  /// alles andere aus Glas.
+  Widget _hand(BuildContext context) {
+    final kamera = _kamera;
+    Text satz(String s, double grad) => Text(s,
+        textAlign: TextAlign.center,
+        style: systemschrift(grad, genau: true, farbe: HandSchwarz.schrift, hoehe: 1.35)
+            .copyWith(shadows: const [Shadow(color: Color(0xCC000000), blurRadius: 8)]));
+    return HandSchwarz(
+      schliessen: widget.abbrechen,
+      zuKey: const ValueKey('kamera-abbrechen'),
+      unten: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (kamera != null)
+          Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: satz(_misslungen ? widget.streikt : widget.hinweis, 13)),
+        SizedBox(
+          height: 76,
+          child: Stack(children: [
+            Center(child: _ausloeser()),
+            if (_kameras.length > 1)
+              Align(
+                alignment: Alignment.centerRight,
+                child: GlasKnopf(
+                    'arrow.triangle.2.circlepath.camera',
+                    widget.wechseln,
+                    kamera == null || _nimmtAuf
+                        ? null
+                        : () => unawaited(_oeffne((_welche + 1) % _kameras.length)),
+                    key: const ValueKey('kamera-wechseln'),
+                    groesse: 50,
+                    aufSchwarz: true),
+              ),
+          ]),
+        ),
+      ]),
+      child: kamera != null
+          ? Center(child: CameraPreview(kamera))
+          : Center(
+              child: _fehler == null
+                  ? const CircularProgressIndicator(strokeWidth: 2, color: Colors.white54)
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 32), child: satz(_fehler!, 16)),
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (glasHand(context)) return _hand(context);
     final kamera = _kamera;
-    return Scaffold(
+    // Weisse Uhr auf Schwarz, in jedem Thema.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
         child: Stack(children: [
@@ -270,39 +355,7 @@ class _KameraFotoScreenState extends State<KameraFotoScreen> {
                     ),
                   ),
                 ),
-                // DER AUSLOESER. Ein Kreis, gross genug fuer den Daumen; grau,
-                // solange die Kamera nicht bereit ist oder gerade aufnimmt —
-                // ein zweiter Druck wuerde sonst ein zweites Foto anstossen.
-                Semantics(
-                  button: true,
-                  enabled: kamera != null && !_nimmtAuf,
-                  label: widget.ausloesen,
-                  child: GestureDetector(
-                    key: const ValueKey('kamera-ausloesen'),
-                    onTap: kamera != null && !_nimmtAuf ? _ausloesen : null,
-                    child: Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                            color: kamera != null && !_nimmtAuf
-                                ? Colors.white
-                                : Colors.white24,
-                            width: 4),
-                      ),
-                      padding: const EdgeInsets.all(5),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: kamera != null && !_nimmtAuf
-                              ? Colors.white
-                              : Colors.white24,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                _ausloeser(),
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerRight,
@@ -324,6 +377,7 @@ class _KameraFotoScreenState extends State<KameraFotoScreen> {
             ),
           ),
         ]),
+      ),
       ),
     );
   }

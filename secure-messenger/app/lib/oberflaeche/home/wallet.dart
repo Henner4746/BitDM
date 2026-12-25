@@ -119,6 +119,7 @@ extension _Wallet on _HomeState {
       );
 
   Widget _walletAnsicht(BuildContext ctx) {
+    if (_apple != null && appleHand) return _handWalletAnsicht(ctx);
     final w = st.wallet!;
     final s = st.walletStand;
     final ohneNetz = st.walletOhneNetz;
@@ -227,25 +228,28 @@ extension _Wallet on _HomeState {
     ]);
   }
 
-  Widget _walletLoeschenKnopf(BuildContext ctx) => outlineBtn(t('walletDelete'), () async {
-        final ja = await showDialog<bool>(
-          context: ctx,
-          builder: (c) => Rueckfrage(
-            warnend: true,
-            backgroundColor: p.surf,
-            content: Text(t('walletDeleteAsk'), style: mono(size: 12.5, color: p.ink, height: 1.5)),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t('cancel'))),
-              TextButton(onPressed: () => Navigator.pop(c, true), child: Text(t('walletDelete'))),
-            ],
-          ),
-        );
-        if (ja != true) return;
-        try {
-          await st.loescheWallet();
-        } on Object {
-          // Der Schluesselspeicher antwortet nicht: dann ist sie noch da.
-          _hinweis(t('n_sicher.walletNichtGeloescht'));
-        }
-      });
+  Widget _walletLoeschenKnopf(BuildContext ctx) =>
+      outlineBtn(t('walletDelete'), () => unawaited(_loescheWalletNachFrage(ctx)));
+
+  Future<void> _loescheWalletNachFrage(BuildContext ctx) async {
+    final ja = await showDialog<bool>(
+      context: ctx,
+      builder: (c) => Rueckfrage(
+        warnend: true,
+        backgroundColor: p.surf,
+        content: Text(t('walletDeleteAsk'), style: mono(size: 12.5, color: p.ink, height: 1.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t('cancel'))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(t('walletDelete'))),
+        ],
+      ),
+    );
+    if (ja != true) return;
+    try {
+      await st.loescheWallet();
+    } on Object {
+      // Der Schluesselspeicher antwortet nicht: dann ist sie noch da.
+      _hinweis(t('n_sicher.walletNichtGeloescht'));
+    }
+  }
 }

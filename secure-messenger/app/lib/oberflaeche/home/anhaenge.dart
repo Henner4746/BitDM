@@ -175,7 +175,23 @@ extension _Anhaenge on _HomeState {
   Future<void> _zeigeBildRoute(ImageProvider bild, AnhangEintrag a) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (ctx) => _BildSeite(zuBeimVerlassen: a.einmal, child: UnterDemTitel(child: Scaffold(
+      builder: (ctx) => _BildSeite(zuBeimVerlassen: a.einmal, child: glasHand(ctx)
+          ? HandSchwarz(
+              schliessen: t('close'),
+              zuKey: const ValueKey('bild-schliessen'),
+              rechts: a.einmal
+                  ? marke(t('onceTag'))
+                  : GlasKnopf('square.and.arrow.down', t('n_anhang.speichern'),
+                      () => unawaited(anhangWeitergeben(a, imVollbild: true)),
+                      key: const ValueKey('bild-speichern'), zeichenGroesse: 17, aufSchwarz: true),
+              child: InteractiveViewer(
+                maxScale: 6,
+                child: Center(child: Image(image: bild,
+                    errorBuilder: (_, _, _) => Text(t('imageUnreadable'),
+                        style: systemschrift(15, genau: true, farbe: HandSchwarz.schrift)))),
+              ),
+            )
+          : AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: UnterDemTitel(child: Scaffold(
         backgroundColor: Colors.black,
         body: SafeArea(
           child: Stack(children: [
@@ -208,7 +224,7 @@ extension _Anhaenge on _HomeState {
               ),
           ]),
         ),
-      ))),
+      )))),
     ));
   }
 

@@ -14,8 +14,10 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide showDialog;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import '../bewegung.dart';
+import '../core/glas.dart' show appleHand;
 import 'apple_stil.dart';
 import 'apple_teile.dart';
 import 'glas_ebene.dart';
@@ -25,18 +27,27 @@ import 'systemschrift.dart';
 /// Ein runder Knopf aus Glas, 44 Punkt. Braucht eine [GlasSeite] darum. [ton] faerbt ihn.
 class GlasKnopf extends StatelessWidget {
   const GlasKnopf(this.zeichen, this.name, this.tun,
-      {super.key, this.ton, this.farbe, this.groesse = 44, this.zeichenGroesse = 19});
+      {super.key,
+      this.ton,
+      this.farbe,
+      this.groesse = 44,
+      this.zeichenGroesse = 19,
+      this.aufSchwarz = false});
 
   final String zeichen, name;
   final VoidCallback? tun;
   final Color? ton, farbe;
   final double groesse, zeichenGroesse;
 
+  /// Auf einer schwarzen Seite: dunkles Glas mit weissem Zeichen, auch wenn das iPhone hell ist.
+  final bool aufSchwarz;
+
   static final _leer = GlasFormen('leer');
 
   @override
   Widget build(BuildContext context) {
     final f = AppleStil.fest(context);
+    final schrift = aufSchwarz ? const Color(0xFFFFFFFF) : farbe ?? f.glasText;
     return Semantics(
       container: true,
       button: true,
@@ -54,9 +65,14 @@ class GlasKnopf extends StatelessWidget {
               zeichen: zeichen,
               zeichenGroesse: zeichenGroesse,
               zeichenGewicht: .23,
-              zeichenFarbe: tun == null ? f.glasText2.withValues(alpha: .4) : farbe ?? f.glasText,
+              zeichenFarbe: tun == null ? schrift.withValues(alpha: .35) : schrift,
               ton: tun == null ? null : ton,
-              schleier: ton == null || tun == null ? f.schleier : null,
+              dunkel: aufSchwarz ? true : null,
+              schleier: aufSchwarz
+                  ? const Color(0x42000000)
+                  : ton == null || tun == null
+                      ? f.schleier
+                      : null,
               child: SizedBox.square(dimension: groesse),
             ),
           ),
@@ -257,6 +273,71 @@ class HandBogen extends StatelessWidget {
     );
   }
 }
+
+/// Eine schwarze Seite auf dem iPhone: Kamera, QR-Code, ein Bild. Sie reicht bis an alle
+/// Raender, darauf liegen nur Glasknoepfe, und Uhr und Balken sind weiss.
+class HandSchwarz extends StatelessWidget {
+  const HandSchwarz(
+      {super.key,
+      required this.schliessen,
+      this.zuKey,
+      this.titel,
+      this.rechts,
+      this.unten,
+      required this.child});
+
+  final String schliessen;
+  final Key? zuKey;
+  final String? titel;
+  final Widget? rechts, unten;
+  final Widget child;
+
+  static const schrift = Color(0xFFFFFFFF);
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          body: GlasSeite(
+            child: Stack(fit: StackFit.expand, children: [
+              child,
+              const IgnorePointer(child: GlasEbeneHier()),
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                  child: Column(children: [
+                    SizedBox(
+                      height: 44,
+                      child: Stack(children: [
+                        Align(
+                            alignment: Alignment.centerLeft,
+                            child: GlasKnopf('xmark', schliessen, () => Navigator.of(context).pop(),
+                                key: zuKey, zeichenGroesse: 17, aufSchwarz: true)),
+                        if (titel case final t?)
+                          Center(
+                              child: Semantics(
+                                  header: true,
+                                  child: Text(t,
+                                      maxLines: 1,
+                                      style: systemschrift(17,
+                                          genau: true, gewicht: FontWeight.w600, farbe: schrift)))),
+                        if (rechts case final r?) Align(alignment: Alignment.centerRight, child: r),
+                      ]),
+                    ),
+                    const Spacer(),
+                    ?unten,
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Ob gerade "Liquid Glass" auf dem iPhone gilt. Fuer die Seiten ausserhalb von Home.
+bool glasHand(BuildContext context) => appleHand && AppleStil.von(context) != null;
 
 /// Zeigt ein Blatt ueber die ganze Hoehe. [builder] gibt einen [HandBogen] zurueck.
 Future<T?> zeigeBogen<T>({required BuildContext context, required WidgetBuilder builder}) =>
