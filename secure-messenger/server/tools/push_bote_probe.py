@@ -35,6 +35,7 @@ os.environ.update(
     BITDM_WEBPUSH_TARGET=f"http://127.0.0.1:{BOTE}",
     BITDM_WEBPUSH_PAUSE="1.0",
     BITDM_WEBPUSH_UNBEANTWORTET="4.0",
+    BITDM_WEBPUSH_QUITTUNG="0.6",
 )
 
 import push_bote  # noqa: E402
@@ -171,6 +172,16 @@ def nachricht(user: str, nr: int) -> None:
     r.stosse_im_hintergrund_an(user, nr)
 
 
+def live(user: str, nr: int) -> int:
+    """Wie der Relay eine Nachricht an eine STEHENDE Leitung gibt."""
+    with r.schreibsperre, r.db:
+        zeile = r.db.execute("INSERT INTO queue (recipient, recipient_device, sender,"
+                             " sender_device, ciphertext, ts) VALUES (?,?,?,?,?,?)",
+                             (user, nr, "absender", 1, b"geheim", time.time())).lastrowid
+    r.webpush_erwarte_quittung(user, nr, zeile)
+    return zeile
+
+
 def endpunkt_von(user: str, nr: int):
     return r.db.execute("SELECT push_endpoint FROM identities WHERE user_id=? AND device_id=?",
                         (user, nr)).fetchone()[0]
@@ -240,6 +251,49 @@ async def wege() -> None:
     await asyncio.sleep(0.4)
     check("und der naechste geht sofort hinaus", angekommen[-1]["pfad"].startswith("/fcm/send/"))
 
+    print("Verbunden, aber eingefroren")
+    geraet("frida", 1, GUT[2])
+    r.connections["frida"] = {1: object()}
+    vor = len(angekommen)
+    zeile = live("frida", 1)
+    await asyncio.sleep(0.1)
+    r.nimm_nachweis([zeile], "frida", 1)
+    await asyncio.sleep(0.9)
+    check("wer quittiert, wird nicht angestossen", len(angekommen) == vor)
+    zeile = live("frida", 1)
+    await asyncio.sleep(0.4)
+    check("vorher wird gewartet", len(angekommen) == vor)
+    zweite = live("frida", 1)
+    await asyncio.sleep(0.6)
+    check("ohne Quittung ein Anstoss, obwohl die Leitung steht", len(angekommen) == vor + 1)
+    await asyncio.sleep(1.2)
+    check("und nur einer", len(angekommen) == vor + 1)
+    r.nimm_nachweis([zeile, zweite], "frida", 1)
+    live("frida", 1)
+    await asyncio.sleep(1.0)
+    check("nach einer Quittung gilt der letzte als beantwortet", len(angekommen) == vor + 2)
+    geraet("gerd", 1, "https://push.bitdm.net/upAbc")
+    live("gerd", 1)
+    await asyncio.sleep(0.9)
+    check("Android bleibt aussen vor", len(angekommen) == vor + 2)
+    r.connections.clear()
+
+    print("Bote falsch eingestellt")
+    geraet("hanna", 1, GUT[1])
+    vorher, r.WEBPUSH_ZIEL = r.WEBPUSH_ZIEL, r.WEBPUSH_ZIEL + "/daneben"
+    nachricht("hanna", 1)
+    await asyncio.sleep(0.4)
+    check("ein 404 des Boten selbst loescht keine Adresse", endpunkt_von("hanna", 1) == GUT[1])
+    r.WEBPUSH_ZIEL = vorher
+
+    print("Eigene Plaetze")
+    r._anstoss_nochmal.update({("x", i): False for i in range(r.PUSH_LAUFEND_MAX)})
+    vor = len(angekommen)
+    nachricht("hanna", 1)
+    await asyncio.sleep(0.4)
+    check("volle Android-Plaetze halten keinen Browser auf", len(angekommen) == vor + 1)
+    r._anstoss_nochmal.clear()
+
     print("Ausgeschaltet")
     vorher, r.WEBPUSH_ZIEL = r.WEBPUSH_ZIEL, ""
     vor = len(angekommen)
@@ -247,6 +301,12 @@ async def wege() -> None:
     nachricht("emma", 1)
     await asyncio.sleep(0.3)
     check("ohne Einschalten geht nichts hinaus", len(angekommen) == vor and not r.webpush_an())
+    live("emma", 1)
+    check("und niemand wartet auf eine Quittung", not r._webpush_quittungen)
+    r.vergiss_browser_adressen()
+    check("der naechste Start vergisst alle Browser-Adressen",
+          all(endpunkt_von(u, 1) is None for u in ("anna", "berta", "dora", "emma", "hanna")))
+    check("die von Android nicht", endpunkt_von("gerd", 1) == "https://push.bitdm.net/upAbc")
     r.WEBPUSH_ZIEL = vorher
 
 

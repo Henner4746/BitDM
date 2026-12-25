@@ -15,7 +15,8 @@ nichts davon. Die macht der Browser selbst, ganz ohne fremden Dienst.
    Google (Chrome und Verwandte) oder Mozilla (Firefox).
 2. Der Browser meldet sich dort an und bekommt eine Adresse. BitDM gibt sie dem
    Relay über die bestehende Verbindung.
-3. Wartet eine Nachricht und das Gerät ist nicht verbunden, bittet der Relay
+3. Wartet eine Nachricht und das Gerät ist nicht verbunden oder quittiert sie 20
+   Sekunden lang nicht (weggelegtes Telefon, die Seite ist eingefroren), bittet der Relay
    `server/push_bote.py` um einen Anstoß. Der Bote schickt einen **leeren** Aufruf
    an die Adresse.
 4. Der Service Worker (`app/web/melder.js`) zeigt „Vielleicht wartet eine neue
@@ -31,6 +32,7 @@ Schließen weg, und eine Meldung führte ins Leere.
 
 * **Dass** ein bestimmtes Gerät von bitdm.net angestoßen wird, **wann** und **wie
   oft**.
+* **Die IP-Adresse des Geräts.** Der Browser hält selbst eine Verbindung dorthin.
 * **Nicht:** wer schreibt, was, die BitDM-ID oder wie viele Nachrichten warten.
 * **Die Adresse führt bei Apple und Google meist zu einem Konto.** Laut
   [US-Senator Wyden](https://www.wyden.senate.gov/news/press-releases/wyden-seeks-answers-from-justice-department-on-alleged-surveillance-of-apple-and-google-mobile-push-notifications)
@@ -48,7 +50,7 @@ Browser und auf dem iPhone gibt es diese Wahl nicht.
 | Doppelt aus | Der Relay bietet es nur an, wenn der Betreiber es einrichtet. Dann muss es jeder Nutzer selbst einschalten |
 | Leerer Anstoß | kein Absender, kein Text, keine Anzahl |
 | Verwischter Rhythmus | höchstens einer in 5 Minuten. Ist der letzte unbeantwortet, kommt erst nach 6 Stunden wieder einer |
-| Adresse geht weg | beim Abschalten, bei „Alles löschen“ und sobald der Dienst sie für ungültig erklärt (404 oder 410) |
+| Adresse geht weg | beim Abschalten; ohne Netz bei der nächsten Verbindung. Bei „Alles löschen“ meldet sich der Browser beim Push-Dienst ab, und der Knopf in den Einstellungen löscht das Gerät auch gleich beim Relay. Nach dem Panik-Passwort und der Fernlöschung meldet sich BitDM mit Absicht nicht beim Relay: Dort fällt die Adresse beim nächsten Anstoß (der Dienst antwortet 404 oder 410), spätestens nach 30 Tagen |
 | Nichts im Protokoll | weder der Relay noch der Bote schreiben die Adresse auf |
 | Der Relay bleibt eingesperrt | er darf weiter nicht ins Internet (`IPAddressDeny=any`). Hinaus geht nur der Bote, und der kennt weder BitDM-IDs noch Nachrichten und hat keine Datenbank |
 
@@ -102,7 +104,17 @@ Fehlt eine der beiden Zeilen, bleibt es aus, und die Web-App zeigt den Schalter
 nicht.
 
 **Wieder ausschalten:** die zwei Zeilen heraus, Relay neu starten,
-`systemctl disable --now bitdm-push-bote`. Danach geht kein Anstoß mehr hinaus.
+`systemctl disable --now bitdm-push-bote`. Danach geht kein Anstoß mehr hinaus, und
+der Relay löscht beim Start alle Browser-Adressen.
+
+**Vor dem Rückweg auf einen Relay ohne Browser-Push** erst so ausschalten und den
+Relay einmal starten. Sonst hält der alte die Adressen für seine eigenen und stößt
+damit den Push-Server für Android an. Von Hand geht es auch, bei gestopptem Relay:
+
+```bash
+sqlite3 /var/lib/bitdm-relay/relay.db "UPDATE identities SET push_endpoint=NULL
+  WHERE push_endpoint NOT LIKE 'https://push.bitdm.net/%';"
+```
 
 **Nachsehen**, ob etwas klemmt: `journalctl -u bitdm-relay | grep 'Browser-Push'`.
 
@@ -113,16 +125,20 @@ Erst einsetzen, wenn es eingeschaltet wird:
 > **Meldungen im Browser (freiwillig).** Ab Werk aus. Schaltest du „Melden, wenn
 > BitDM geschlossen ist“ ein, bekommt der Relay eine Adresse beim Push-Dienst
 > deines Browsers: bei Apple, Google oder Mozilla. Wartet eine Nachricht, schickt er
-> dorthin einen leeren Anstoß, ohne Absender, Inhalt und Anzahl. Der Dienst sieht,
-> dass und wann dein Gerät angestoßen wird, und kann das meist deinem Konto dort
-> zuordnen. Schaltest du es ab oder löschst alles, löscht der Relay die Adresse.
+> dorthin einen leeren Anstoß, ohne Absender, Inhalt und Anzahl. Der Dienst sieht
+> deine IP-Adresse und dass und wann dein Gerät angestoßen wird, und kann das meist
+> deinem Konto dort zuordnen. Schaltest du es ab, löscht der Relay die Adresse,
+> sobald du verbunden bist, und mit dem Panik-Modus in den Einstellungen sofort. Nach
+> dem Panik-Passwort löscht er sie beim nächsten Anstoß, spätestens nach 30 Tagen.
 
 > **Notifications in the browser (optional).** Off by default. If you switch on
 > “Notify me while BitDM is closed”, the relay gets an address at your browser's push
 > service: Apple, Google or Mozilla. When a message is waiting, it sends an empty
-> nudge there, with no sender, content or count. The service sees that and when your
-> device is nudged and can usually link that to your account there. If you switch it
-> off or delete everything, the relay deletes the address.
+> nudge there, with no sender, content or count. The service sees your IP address and
+> that and when your device is nudged, and can usually link that to your account
+> there. If you switch it off, the relay deletes the address as soon as you are
+> connected, and with panic mode in the settings right away. After the panic password
+> it does so with the next nudge, at the latest after 30 days.
 
 ## Was geprüft ist und was nicht
 

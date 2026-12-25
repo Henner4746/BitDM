@@ -2979,6 +2979,8 @@ async def lifespan(app: FastAPI):
     if vergessen:
         print(f"[i] {vergessen} vergessene Geraete entfernt")
     raeume_verwaiste_listen()
+    if not webpush_an() and (weg := vergiss_browser_adressen()):
+        print(f"[i] Browser-Push ist aus: {weg} Adressen geloescht")
     # Ohne diese Zeile stuende der Zaehler nach einem Neustart auf 0 und
     # KYBER_OTK_MAX_GESAMT waere wirkungslos, bis die erste Stunde um ist.
     kyber_zeilen_neu_zaehlen()
@@ -4289,6 +4291,12 @@ WEBPUSH_HOSTS = {
 WEBPUSH_PAUSE = float(os.getenv("BITDM_WEBPUSH_PAUSE", 300.0))
 WEBPUSH_UNBEANTWORTET = float(os.getenv("BITDM_WEBPUSH_UNBEANTWORTET", 6 * 3600.0))
 
+# VERBUNDEN HEISST NICHT WACH. Legt jemand das Telefon weg, friert das System die
+# Web-App ein; die Leitung steht dann noch, und auf Android haelt der Browser sie
+# sogar am Leben. Quittiert ein Geraet eine Zeile so lange nicht, gilt es als
+# nicht da und wird angestossen.
+WEBPUSH_QUITTUNG = float(os.getenv("BITDM_WEBPUSH_QUITTUNG", 20.0))
+
 
 def webpush_an() -> bool:
     return bool(WEBPUSH_ZIEL and WEBPUSH_SCHLUESSEL)
@@ -4309,6 +4317,17 @@ def webpush_adresse(url: str) -> bool:
             and not teile.query and not teile.fragment
             and ".." not in teile.path
             and re.fullmatch(r"/[A-Za-z0-9_\-:/.=~%]+", teile.path) is not None)
+
+
+def vergiss_browser_adressen() -> int:
+    """Loescht alle Adressen bei Apple, Google und Mozilla. Beim Start, wenn der
+    Betreiber den Browser-Push abgeschaltet hat: sie fuehren dort zu einem
+    Konto und nuetzen dann niemandem mehr."""
+    with schreibsperre, db:
+        return sum(
+            db.execute("UPDATE identities SET push_endpoint=NULL"
+                       " WHERE push_endpoint LIKE ?", (f"https://{host}/%",)).rowcount
+            for host in WEBPUSH_HOSTS)
 
 
 # Laufende Anstoesse. asyncio haelt eine mit create_task gestartete Aufgabe
@@ -4340,31 +4359,47 @@ _anstoss_nochmal: dict[tuple[str, int], bool] = {}
 # beim naechsten Start - genau wie bei einem Push-Server, der nicht antwortet.
 PUSH_LAUFEND_MAX = int(os.getenv("BITDM_PUSH_PARALLEL", 200))
 
+# Dasselbe fuer Browser, MIT EIGENEN PLAETZEN: antwortet Apple oder Google
+# langsam, soll das kein Android-Telefon seinen Anstoss kosten.
+_anstoss_nochmal_browser: dict[tuple[str, int], bool] = {}
+
 
 def stosse_im_hintergrund_an(user_id: str, device_id: int) -> None:
     schluessel = (user_id, device_id)
-    if schluessel in _anstoss_nochmal:
-        _anstoss_nochmal[schluessel] = True
+    plaetze = _anstoss_nochmal
+    if webpush_an() and browser_adresse_von(user_id, device_id):
+        plaetze = _anstoss_nochmal_browser
+    if schluessel in plaetze:
+        plaetze[schluessel] = True
         return
-    if len(_anstoss_nochmal) >= PUSH_LAUFEND_MAX:
+    if len(plaetze) >= PUSH_LAUFEND_MAX:
         _push_ging_daneben(f"mehr als {PUSH_LAUFEND_MAX} Anstoesse gleichzeitig")
         return
-    _anstoss_nochmal[schluessel] = False
-    aufgabe = asyncio.create_task(_stosse_an_bis_nichts_nachkam(user_id, device_id))
+    plaetze[schluessel] = False
+    aufgabe = asyncio.create_task(
+        _stosse_an_bis_nichts_nachkam(user_id, device_id, plaetze))
     _laufende_anstoesse.add(aufgabe)
     aufgabe.add_done_callback(_laufende_anstoesse.discard)
 
 
-async def _stosse_an_bis_nichts_nachkam(user_id: str, device_id: int) -> None:
+def browser_adresse_von(user_id: str, device_id: int) -> bool:
+    row = db.execute(
+        "SELECT push_endpoint FROM identities WHERE user_id=? AND device_id=?",
+        (user_id, device_id)).fetchone()
+    return row is not None and bool(row[0]) and webpush_adresse(row[0])
+
+
+async def _stosse_an_bis_nichts_nachkam(
+        user_id: str, device_id: int, plaetze: dict[tuple[str, int], bool]) -> None:
     schluessel = (user_id, device_id)
     try:
         while True:
             await stosse_an(user_id, device_id)
-            if not _anstoss_nochmal.get(schluessel):
+            if not plaetze.get(schluessel):
                 return
-            _anstoss_nochmal[schluessel] = False
+            plaetze[schluessel] = False
     finally:
-        _anstoss_nochmal.pop(schluessel, None)
+        plaetze.pop(schluessel, None)
 
 
 # EIN Client fuer alle Anstoesse, statt einer je Anstoss (SV-7).
@@ -4467,7 +4502,8 @@ _webpush_nachgeholt: dict[tuple[str, int], asyncio.Task] = {}
 
 
 def webpush_geraet_ist_da(user_id: str, device_id: int) -> None:
-    """Das Geraet hat sich angemeldet: der letzte Anstoss ist beantwortet."""
+    """Das Geraet hat sich angemeldet oder etwas quittiert: der letzte Anstoss
+    ist beantwortet."""
     schluessel = (user_id, device_id)
     if schluessel in _webpush_stand:
         _webpush_stand[schluessel] = (_webpush_stand[schluessel][0], True)
@@ -4489,13 +4525,48 @@ async def _webpush_hole_nach(user_id: str, device_id: int, warte: float) -> None
     schluessel = (user_id, device_id)
     await asyncio.sleep(warte)
     _webpush_nachgeholt.pop(schluessel, None)
-    if connections.get(user_id, {}).get(device_id) is not None:
-        return
+    # Steht die Leitung, zaehlt nur, was laengst quittiert sein muesste.
+    verbunden = connections.get(user_id, {}).get(device_id) is not None
     wartet = db.execute(
-        "SELECT 1 FROM queue WHERE recipient=? AND recipient_device=? LIMIT 1",
-        (user_id, device_id)).fetchone()
+        "SELECT 1 FROM queue WHERE recipient=? AND recipient_device=? AND ts<=? LIMIT 1",
+        (user_id, device_id,
+         time.time() - (WEBPUSH_QUITTUNG if verbunden else 0))).fetchone()
     if wartet is not None:
         stosse_im_hintergrund_an(user_id, device_id)
+
+
+# Je Geraet hoechstens eine Pruefung, die auf eine Quittung wartet.
+_webpush_quittungen: dict[tuple[str, int], asyncio.Task] = {}
+WEBPUSH_QUITTUNGEN_MAX = 10_000
+
+
+def webpush_erwarte_quittung(user_id: str, device_id: int, zeile: int) -> None:
+    """[zeile] ging an eine stehende Leitung. Ob dort jemand wach ist, zeigt erst
+    die Quittung (WEBPUSH_QUITTUNG)."""
+    schluessel = (user_id, device_id)
+    if (webpush_an() and schluessel not in _webpush_quittungen
+            and len(_webpush_quittungen) < WEBPUSH_QUITTUNGEN_MAX):
+        _webpush_quittungen[schluessel] = asyncio.create_task(
+            _webpush_warte_auf_quittung(user_id, device_id, zeile))
+
+
+async def _webpush_warte_auf_quittung(user_id: str, device_id: int, zeile: int) -> None:
+    try:
+        while True:
+            aelteste = db.execute(
+                "SELECT MIN(ts) FROM queue WHERE recipient=? AND recipient_device=?"
+                " AND id>=?", (user_id, device_id, zeile)).fetchone()[0]
+            if aelteste is None:
+                return
+            rest = aelteste + WEBPUSH_QUITTUNG - time.time()
+            if rest <= 0:
+                break
+            await asyncio.sleep(rest)
+        # Nur Browser: der Android-Weg bleibt, wie er ist.
+        if browser_adresse_von(user_id, device_id):
+            stosse_im_hintergrund_an(user_id, device_id)
+    finally:
+        _webpush_quittungen.pop((user_id, device_id), None)
 
 
 async def _stosse_browser_an(user_id: str, device_id: int, endpunkt: str) -> None:
@@ -4522,7 +4593,8 @@ async def _stosse_browser_an(user_id: str, device_id: int, endpunkt: str) -> Non
         status = await _bote(endpunkt)
     except Exception as exc:
         _webpush_stand.pop(schluessel, None)
-        _push_ging_daneben(f"Browser-Push: {type(exc).__name__}")
+        _push_ging_daneben(f"Browser-Push: {type(exc).__name__}"
+                           + (f" {exc}" if isinstance(exc, BoteAntwortetNicht) else ""))
         return
     if status in (404, 410):
         # DIE ANMELDUNG GIBT ES NICHT MEHR (App weg, im Browser entzogen). Die
@@ -4547,9 +4619,16 @@ async def _bote(endpunkt: str) -> int:
         headers={"Content-Type": "application/json"},
         content=json.dumps({"endpunkt": endpunkt}).encode(),
         extensions={"timeout": fristen})
+    # NUR DAS FELD `status` KOMMT VOM PUSH-DIENST. Antwortet der Bote selbst mit
+    # 404 (falscher Port, etwas anderes lauscht dort), hiesse das sonst
+    # "abgemeldet", und jede Adresse waere nach und nach geloescht.
     if antwort.status != 200:
-        return antwort.status
+        raise BoteAntwortetNicht(antwort.status)
     return int(json.loads(antwort.content)["status"])
+
+
+class BoteAntwortetNicht(Exception):
+    pass
 
 
 # Wie viele Verbindungen gerade im Vorraum stehen: angenommen, aber noch
@@ -4657,7 +4736,10 @@ def nimm_nachweis(ids, user_id: str, device_id: int) -> int:
             " AND recipient_device=?", eigene)
     # rowcount summiert bei executemany ueber alle Durchlaeufe; erratene
     # Kennungen treffen nichts und zaehlen deshalb auch nicht mit.
-    return max(0, cur.rowcount)
+    weg = max(0, cur.rowcount)
+    if weg:
+        webpush_geraet_ist_da(user_id, device_id)
+    return weg
 
 
 class Eingang:
@@ -5585,6 +5667,7 @@ async def ws_endpoint(ws: WebSocket):
                          time.time()),
                     )
                 zeile = cur.lastrowid
+                webpush_erwarte_quittung(to, ziel_geraet, zeile)
 
                 # Holt das Geraet seinen Rueckstand gerade erst ab, kommt sie
                 # dort als letzte dran statt an allem vorbei (`holt_nach`).
