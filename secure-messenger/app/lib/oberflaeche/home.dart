@@ -212,6 +212,10 @@ class Home extends StatefulWidget {
   /// leerer Eingang — auf Android fuellt ihn der Kanal trotzdem.
   final Einladungseingang? einladungen;
 
+  /// Die Uhr fuer [_HomeState._vergissHalbeWoerter]. Im Test eine gestellte.
+  @visibleForTesting
+  static DateTime Function() jetzt = DateTime.now;
+
   @override
   State<Home> createState() => _HomeState();
 }
@@ -729,7 +733,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     st.addListener(_aktualisiere);
     st.frageOhneBereinigung = _frageMetadaten;
     // Schon das erste Bild so, wie es zuletzt war (main.dart, ladeAnzeige).
-    if (anzeigeThema.value.id == st.anzeigeThemaId) _thema = _gewaehltesThema;
+    if (anzeigeThema.value.id == st.anzeigeThemaId) {
+      _thema = _gewaehltesThema;
+      _ziehThemaNach();
+    }
     lang = st.anzeigeSprache ?? lang;
     // Material You: die Akzentfarbe des Systems faerbt die Material-Themen.
     unawaited(SystemFarbe.akzent().then((farbe) {
@@ -1004,11 +1011,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// (Nachttest r4, 22.12.2026): ein fast fertiges Passwort, mit dem Auge sogar
   /// lesbar, oder elf der zwoelf Woerter. Das Passwort geht sofort. Die Woerter
   /// erst nach zwei Minuten: manche holen sie einzeln aus einer anderen App.
+  ///
+  /// MIT NEUEM BILD: Zaehler und Kaestchen unter dem Feld stehen in der Seite, nicht im Feld.
+  /// Bis 25.12.2026 war danach nur das Feld leer, und alle elf Woerter standen lesbar darunter.
   void _vergissHalbeWoerter() {
     final um = _sperreVerlassenUm;
     _sperreVerlassenUm = null;
-    if (um == null || !st.gesperrt) return;
-    if (DateTime.now().difference(um) >= const Duration(minutes: 2)) phraseCtl.clear();
+    if (um == null || !st.gesperrt || phraseCtl.text.isEmpty) return;
+    if (Home.jetzt().difference(um) < const Duration(minutes: 2)) return;
+    setState(() {
+      phraseCtl.clear();
+      restoreFehler = null;
+    });
   }
 
   @override
@@ -1067,7 +1081,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         _sichereEntwurf();
         if (st.gesperrt) {
           pwCtl.clear();
-          _sperreVerlassenUm ??= DateTime.now();
+          _sperreVerlassenUm ??= Home.jetzt();
         }
         st.vordergrund(false);
         // DAS FENSTER GEHT, BitDM BLEIBT (buehne.dart). Was noch offen ist,

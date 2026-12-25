@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/n_dialoge_hilfe.dart' show demoId;
 import '../support/sende_stelle.dart';
 import '../support/speicherlage_attrappe.dart';
 import '../support/woerter_probe_hilfe.dart';
@@ -50,7 +51,7 @@ class _Zustand extends AppState {
   bool geht = true;
 
   @override
-  String? gestoertIn(String chatId) => gestoert == null ? null : chatId;
+  String? gestoertIn(String chatId) => gestoert == 'ja' ? chatId : gestoert;
 
   @override
   Future<bool> erneuereVerschluesselung(String adresse) async {
@@ -144,6 +145,47 @@ void main() {
     await tippeMikro(tester, 'senden-knopf');
     await warte(tester, 2400);
     expect(kern.texte, ['geht nicht']);
+  });
+
+  // "Du und Oma Erika · BITD…2L-X koennt ..." las sich nicht wie ein Satz.
+  testWidgets('GESTOERT: im Satz steht der Name, sonst die Kurz-ID, in der Gruppe das Mitglied',
+      (tester) async {
+    String satz() => tester
+        .widgetList<Text>(find.descendant(
+            of: find.byKey(const ValueKey('sitzung-gestoert')), matching: find.byType(Text)))
+        .first
+        .data!;
+    await inDieListe(tester);
+    await inDenChat(tester);
+    final cid = demoId(st, '2L-X');
+    st
+      ..gestoert = 'ja'
+      ..setzeEinstellungen(st.einstellungen);
+    await warte(tester);
+    expect(satz(), startsWith('You and BITD…2L-X cannot read'));
+
+    await tester.runAsync(() => st.setzeSpitzname(cid, 'Oma Erika'));
+    await warte(tester);
+    expect(satz(), startsWith('You and Oma Erika cannot read'));
+    expect(satz(), isNot(contains('2L-X')));
+
+    await tester.runAsync(
+        () => st.setzeEinstellungen(st.einstellungen.copyWith(sprache: 'de')));
+    await warte(tester);
+    expect(satz(), startsWith('Du und Oma Erika könnt eure Nachrichten'));
+
+    // In der Gruppe geht es um eine Person darin, nicht um die Gruppe.
+    st.gestoert = null;
+    await tester.runAsync(() => st.legeGruppeAn('Wanderung', [cid]));
+    await tester.runAsync(() => st.unterhaltungOeffnen(st.gruppen.single.id));
+    st
+      ..gestoert = cid
+      ..setzeEinstellungen(st.einstellungen);
+    await tester.binding.handlePopRoute();
+    await warte(tester);
+    await tester.tap(find.text('Wanderung').first);
+    await warte(tester);
+    expect(satz(), startsWith('Du und Oma Erika könnt eure Nachrichten'));
   });
 
   testWidgets('GESTOERT: der Chat sagt es, und der Knopf darin erneuert', (tester) async {

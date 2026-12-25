@@ -635,7 +635,7 @@ extension _Unterhaltung on _HomeState {
             key: const ValueKey('sitzung-gestoert'),
             padding: _leistenRand(),
             child: webHinweis(
-                t('n_zustellung.gestoert').replaceFirst('{name}', kontaktEinzeilig(wer)),
+                t('n_zustellung.gestoert').replaceFirst('{name}', kontaktTitel(wer)),
                 knopf: t(st.erneuertGerade
                     ? 'n_zustellung.erneuertGerade'
                     : 'n_zustellung.erneuern'),

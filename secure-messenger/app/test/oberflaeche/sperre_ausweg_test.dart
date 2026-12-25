@@ -8,6 +8,7 @@
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/browser/im_browser.dart';
 import 'package:bitdm/core/crypto/bip39.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/lock/geraete_fach.dart' show AnmeldungFehlgeschlagen;
@@ -17,6 +18,7 @@ import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/data.dart';
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/home.dart' show Home;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -200,6 +202,81 @@ void main() {
     await kurzWeg();
     expect(tester.widget<TextField>(woerterFeld).controller!.text, 'abandon ability');
   });
+
+  // Das Feld wurde auch vorher leer. Zaehler und Kaestchen darunter blieben stehen, mit allen
+  // Woertern lesbar, bis jemand zurueckging.
+  for (final (name, art, browser) in [
+    ('Android', TargetPlatform.android, false),
+    ('iPhone', TargetPlatform.iOS, false),
+    ('Mac', TargetPlatform.macOS, false),
+    ('Windows', TargetPlatform.windows, false),
+    ('Linux', TargetPlatform.linux, false),
+    ('Browser am Rechner', TargetPlatform.linux, true),
+    ('Browser am Handy', TargetPlatform.android, true),
+  ]) {
+    testWidgets('WEGGELEGT: ELF WOERTER SIND NACH ZWEI MINUTEN GANZ WEG: $name', (tester) async {
+      var jetzt = DateTime(2026, 12, 25, 12);
+      Home.jetzt = () => jetzt;
+      addTearDown(() => Home.jetzt = DateTime.now);
+      debugDefaultTargetPlatformOverride = art;
+      if (browser) imBrowserFuerTests = true;
+      try {
+        Future<void> weg(Duration d) async {
+          if (art == TargetPlatform.macOS) {
+            // Dort zaehlt, was FensterKanal.swift sagt, nicht Flutter.
+            for (final da in [false, true]) {
+              await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+                  'bitdm/fenster',
+                  const StandardMethodCodec().encodeMethodCall(MethodCall('sichtbar', da)),
+                  (_) {});
+              await tester.pump(const Duration(milliseconds: 50));
+              if (!da) jetzt = jetzt.add(d);
+            }
+          } else {
+            for (final z in [
+              AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused,
+              AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed,
+            ]) {
+              if (z == AppLifecycleState.paused) jetzt = jetzt.add(d);
+              tester.binding.handleAppLifecycleStateChanged(z);
+            }
+          }
+          await warte(tester);
+        }
+
+        await gesperrtMitPasswort(tester);
+        await tippe(tester, anders);
+        final woerterFeld = find.descendant(of: hilfe, matching: find.byType(TextField));
+        final elf = woerter.take(11).toList();
+        await tester.enterText(woerterFeld, elf.join(' '));
+        await warte(tester);
+
+        /// Welche Woerter gerade irgendwo stehen, ausser im Feld selbst.
+        List<String> zuSehen() => [
+              for (final t in tester.widgetList<Text>(find.byType(Text)))
+                for (var i = 0; i < 11; i++)
+                  if (t.data == '${i + 1} ${elf[i]}') elf[i],
+            ];
+        expect(zuSehen(), hasLength(11));
+
+        await weg(const Duration(seconds: 90));
+        expect(tester.widget<TextField>(woerterFeld).controller!.text, elf.join(' '),
+            reason: 'wer sie einzeln aus einer anderen App holt, braucht ein wenig Zeit');
+        expect(zuSehen(), hasLength(11));
+
+        await weg(const Duration(minutes: 2));
+        expect(tester.widget<TextField>(woerterFeld).controller!.text, isEmpty);
+        expect(zuSehen(), isEmpty, reason: 'das Feld ist leer, die Woerter stehen noch darunter');
+        expect(find.textContaining(RegExp(r'\b11 ?/ ?12\b')), findsNothing);
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 3));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+        imBrowserFuerTests = null;
+      }
+    });
+  }
 
   group('Mit den zwoelf Woertern', () {
     testWidgets('OEFFNET, UND DANACH GIBT ES EIN NEUES PASSWORT', (tester) async {

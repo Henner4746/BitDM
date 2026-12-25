@@ -634,6 +634,8 @@ extension _AppleHand on _HomeState {
         ),
       ),
     );
+    // Kleiner Schirm, grosse Schrift, vier Arten zu entsperren: dann rollt auch, was unten steht.
+    final hoechstens = MediaQuery.sizeOf(context).height * .62;
     final unten = Padding(
       padding: EdgeInsets.fromLTRB(
           24, 6, 24, _handTastatur > 0 ? 8 : math.max(14, MediaQuery.viewPaddingOf(context).bottom)),
@@ -647,7 +649,11 @@ extension _AppleHand on _HomeState {
       crossAxisAlignment: quer ? CrossAxisAlignment.center : CrossAxisAlignment.stretch,
       children: [
         Expanded(child: inhalt),
-        quer ? SizedBox(width: 330, child: SingleChildScrollView(child: unten)) : unten,
+        quer
+            ? SizedBox(width: 330, child: SingleChildScrollView(child: unten))
+            : ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: hoechstens),
+                child: SingleChildScrollView(clipBehavior: Clip.none, child: unten)),
       ],
     );
   }
@@ -711,7 +717,24 @@ extension _AppleHand on _HomeState {
   /// Der Sperrschirm. Das Passwortfeld steht gleich da, und der Knopf darunter bleibt ueber der
   /// Tastatur stehen. IST SIE OFFEN, GEHEN ZEICHEN UND SAETZE WEG: auf dem kleinen iPhone lag
   /// das Feld sonst dahinter, und man tippte blind.
-  Widget _handSperre({required List<Widget> hinweise, required bool bio, required bool pw}) {
+  ///
+  /// [pin] und [stick] gibt es auf dem iPhone nicht, aber unter Android im Thema "Glas". Wer
+  /// nur eins davon hat, kaeme ohne den Knopf nicht mehr hinein.
+  Widget _handSperre({
+    required List<Widget> hinweise,
+    required bool bio,
+    required bool pin,
+    required bool pw,
+    required bool stick,
+  }) {
+    final keiner = !bio && !pin && !pw && !stick;
+    // Der erste traegt die Betonung.
+    final arten = [
+      if (bio) (t('unlockBio'), _entsperreMitBiometrie),
+      if (pin) (t('unlockDevPin'), _entsperreMitGeraetePin),
+      if (pw && !_sperreNurPasswort) (t('unlockPw'), _fragePasswort),
+      if (stick) (t('unlockStick'), _entsperreMitStick),
+    ];
     final tippt = _handTastatur > 0;
     final hoch = MediaQuery.sizeOf(context).height - _handTastatur;
     final kurz = systemschrift(16, genau: true, farbe: p.muted, hoehe: 1.35);
@@ -763,22 +786,21 @@ extension _AppleHand on _HomeState {
               style: systemschrift(15, genau: true, farbe: _apple!.rotText, hoehe: 1.3)),
         ),
       ],
-      if (!bio && !pw) _hinweisKasten(t('lockedNoFactor')),
+      if (keiner) _hinweisKasten(t('lockedNoFactor')),
     ], fuss: [
-      if (bio) ...[
-        _appleBuehnenKnopf(t('unlockBio'), _entsperreMitBiometrie, haupt: true),
-        const SizedBox(height: 8),
-      ],
       if (_sperreNurPasswort)
         _appleBuehnenKnopf(t(_oeffnetGerade ? 'n_sperre.laeuft' : 'unlock'),
-            _oeffnetGerade ? null : _entsperreMitFeld, haupt: true)
-      else if (pw)
-        _appleBuehnenKnopf(t('unlockPw'), _fragePasswort, haupt: !bio),
+            _oeffnetGerade ? null : _entsperreMitFeld, haupt: true),
+      for (final (i, (name, tun)) in arten.indexed) ...[
+        if (i > 0) const SizedBox(height: 8),
+        _appleBuehnenKnopf(name, tun, haupt: i == 0),
+      ],
+      if (stick) ...[const SizedBox(height: 8), _appleStickWeg()],
       if (!tippt) ...[
         const SizedBox(height: 4),
         Center(
           child: _appleTextKnopf(
-              t(!bio && !pw ? 'n_sperre.woerterKnopf' : 'n_sperre.anders'), _oeffneSperrHilfe,
+              t(keiner ? 'n_sperre.woerterKnopf' : 'n_sperre.anders'), _oeffneSperrHilfe,
               key: const ValueKey('sperre-anders')),
         ),
       ],

@@ -22,6 +22,7 @@ import 'package:bitdm/oberflaeche/glas_eigen.dart';
 import 'package:bitdm/oberflaeche/glas_guete.dart';
 import 'package:bitdm/oberflaeche/glas_rand.dart';
 import 'package:bitdm/oberflaeche/glas_schrift.dart';
+import 'package:bitdm/themen.dart' show bauThemen;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide showDialog;
 import 'package:flutter/rendering.dart';
@@ -342,6 +343,20 @@ void main() {
       expect(farben(tester)!.dunkel, isTrue);
       expect(farben(tester)!.grund, const Color(0xFF000000));
     });
+  });
+
+  testWidgets('ANDROID: IM HELLEN GEWECKT, IM DUNKELN GEOEFFNET: auch die Knoepfe sind dunkel',
+      (tester) async {
+    final s = _systeme.first;
+    // Wie main.dart beim Wecken ohne Bildschirm: das Thema steht fest, die Seite gibt es noch nicht.
+    final vorher = anzeigeThema.value;
+    addTearDown(() => anzeigeThema.value = vorher);
+    anzeigeThema.value =
+        bauThemen(glas: stand(s)).firstWhere((t) => t.id == liquidGlassId);
+    await auf(tester, s, () async {
+      expect(farben(tester)?.dunkel, isTrue, reason: 'sonst dunkle Schrift auf dunklem Grund');
+      expect(anzeigeThema.value.apple?.dunkel, isTrue);
+    }, glas: stand(s, dunkel: true));
   });
 
   testWidgets('WINDOWS UND LINUX: die Titelleiste nimmt die Farbe an und gibt sie wieder her',
