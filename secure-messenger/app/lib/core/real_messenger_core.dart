@@ -79,6 +79,9 @@ part 'gruppen_kern.dart';
 part 'leitung.dart';
 part 'nachreichen.dart';
 
+/// Was ein Vermerk vom letzten Loeschen bedeutet ([RealMessengerCore._vermerkGilt]).
+enum _Vermerk { nichts, nurEintrag, alles }
+
 class RealMessengerCore implements MessengerCore {
   RealMessengerCore({
     required this.secretStore,
@@ -832,7 +835,10 @@ class RealMessengerCore implements MessengerCore {
     // Lesen, und aufgeraeumt werden soll trotzdem.
     _raeumeKlartextAuf();
     await _holeLoeschenNach();
-    final entropie = await secretStore.read();
+    // STEHT DER ALTE EINTRAG NOCH, ist hier trotzdem niemand. Nicht lesen: das
+    // holte die geloeschte Identitaet zurueck, und ein gesperrter
+    // Schluesselbund fragte dabei nach dem Passwort.
+    final entropie = _eintragBlieb ? null : await secretStore.read();
     _hatIdentitaet = entropie != null;
     if (entropie == null) {
       try {
@@ -949,7 +955,7 @@ class RealMessengerCore implements MessengerCore {
     // GANZ OBEN: die Pruefung auf alte Daten oeffnet die Datenbank.
     _nimmInstanzSperre();
     await _wartAufLoeschen();
-    if (_store != null || await secretStore.read() != null) {
+    if (_store != null || !_eintragBlieb && await secretStore.read() != null) {
       throw StateError('es gibt bereits eine Identitaet');
     }
     // NIE STILL. Bis 2.2.0 loeschte dieser Weg eine vorhandene Datenbank ohne
@@ -973,7 +979,7 @@ class RealMessengerCore implements MessengerCore {
     // in einer DatabaseUnlockException. Wer die alte zurueckwill, nimmt den
     // anderen Weg, die zwoelf Woerter; gefragt ist das oben schon.
     if (verwaisteDatenbankMoeglich) await loescheDatenbank(databasePath);
-    await secretStore.write(entropie);
+    await _legeEintragAn(entropie);
     _hatIdentitaet = true;
     // [datenbankFrisch]: hier lag eben noch keine (oder sie wurde gerade mit
     // Zustimmung geloescht). Was jetzt entsteht, gehoert zu Woertern, die
@@ -1037,7 +1043,7 @@ class RealMessengerCore implements MessengerCore {
     if (_store != null) throw StateError('es gibt bereits eine Identitaet');
     var unlesbar = false;
     try {
-      if (await secretStore.read() != null) {
+      if (!_eintragBlieb && await secretStore.read() != null) {
         throw StateError('es gibt bereits eine Identitaet');
       }
     } on SchluesselspeicherException {
@@ -1056,7 +1062,7 @@ class RealMessengerCore implements MessengerCore {
     if (passtNicht) await _verwirfAlteDaten();
     _abmeldung = null;
     _merkeAbsage(null);
-    await secretStore.write(entropie);
+    await _legeEintragAn(entropie);
     _hatIdentitaet = true;
     await _oeffneNeue(entropie);
     // FUERS ERSTE VERBINDEN VORGEMERKT: kennt der Relay zu diesen Woertern
@@ -8486,24 +8492,30 @@ class RealMessengerCore implements MessengerCore {
 
   /// Loescht Identitaet, Schluessel und Nachrichten — unwiderruflich.
   ///
-  /// DIE REIHENFOLGE IST WICHTIG. Zuerst die Entropie aus dem
-  /// Schluesselspeicher, DANN die Datenbankdateien. Bricht es dazwischen ab
-  /// (Akku leer, App abgeschossen), ist die Datenbank bereits unlesbar, weil
-  /// ihr Schluessel aus genau dieser Entropie stammt. Andersherum bliebe im
-  /// schlimmsten Fall eine loeschbare Datenbank mit noch vorhandenem
-  /// Schluessel zurueck — also genau das, was hier verhindert werden soll.
+  /// DIE REIHENFOLGE IST WICHTIG.
+  ///   1. Was im Arbeitsspeicher steht, wie bei [lock]: bis zum ersten Warten
+  ///      sind Datenbank und Schluessel zu.
+  ///   2. Der Vermerk fuer den naechsten Start. Wird BitDM ab hier beendet,
+  ///      bringt der es still zu Ende ([_holeLoeschenNach]).
+  ///   3. Die Fachdatei. Mit App-Sperre liegt der Schluessel der Datenbank nur
+  ///      dort, und ohne ihn ist sie Rauschen. Alte Anhaenge sind es nicht, sie
+  ///      liegen im Klartext und kommen gleich danach, dann die Datenbank.
+  ///   4. Der Schluesselspeicher des Systems ZULETZT. Bis 25.12.2026 kam er
+  ///      zuerst, damit nie eine Datenbank mit vorhandenem Schluessel
+  ///      liegen bleibt. Er antwortet aber, wann er will, und kann vorher nach
+  ///      dem Passwort fragen; solange blieb alles andere liegen. Dass nichts
+  ///      Lesbares bleibt, sichert jetzt der Vermerk.
   ///
   /// Dass die Bytes auf dem Flash-Speicher womoeglich noch physisch vorhanden
-  /// sind, spielt deshalb keine Rolle: ohne den Schluessel sind sie Rauschen.
+  /// sind, spielt keine Rolle, sobald der Eintrag weg ist: ohne den Schluessel
+  /// sind sie Rauschen.
   ///
-  /// WAS IM ARBEITSSPEICHER STEHT, FAELLT NOCH DAVOR, wie bei [lock]: bis zum
-  /// ersten Warten sind Datenbank und Schluessel zu. Und auf den
-  /// Schluesselspeicher wird nur [schluesselFrist] gewartet, dann gehen die
-  /// Dateien trotzdem. Am Mac kann er nach dem Passwort fragen, und solange
-  /// darf der Rest nicht liegen bleiben.
+  /// [still]: Panik-Wort und Fernloeschung. Der Schluesselspeicher fragt dann
+  /// nicht nach, wo sich das bestimmen laesst, und gewartet wird kaum
+  /// ([stilleFrist]). Was offen bleibt, steht in [eintragBlieb].
   @override
-  Future<void> wipeEverything() {
-    final lauf = _loescheAlles();
+  Future<void> wipeEverything({bool still = false}) {
+    final lauf = _loescheAlles(still: still);
     _loeschLauf = lauf.then((_) {}, onError: (_) {});
     return lauf;
   }
@@ -8512,10 +8524,15 @@ class RealMessengerCore implements MessengerCore {
   /// wartet darauf, sonst raeumte er es gleich mit weg.
   Future<void>? _loeschLauf;
 
-  /// So lange wartet das Loeschen auf den Schluesselspeicher, bevor es mit den
-  /// Dateien weitermacht.
+  /// So lange wartet das Loeschen auf den Schluesselspeicher, bevor es
+  /// weitergeht. Auch der Start wartet nicht laenger.
   @visibleForTesting
   Duration schluesselFrist = const Duration(seconds: 2);
+
+  /// Dasselbe bei Panik-Wort und Fernloeschung. Ein offener Schluesselspeicher
+  /// ist lange vorher fertig, und auf einen anderen soll niemand warten.
+  @visibleForTesting
+  Duration stilleFrist = const Duration(milliseconds: 500);
 
   /// Und so lange am Ende, wenn sonst alles weg ist. Danach gilt es als
   /// gescheitert, damit niemand "alles geloescht" liest, solange der Eintrag
@@ -8530,9 +8547,33 @@ class RealMessengerCore implements MessengerCore {
   bool _eintragBlieb = false;
   bool get eintragBlieb => _eintragBlieb;
 
-  /// Merkt sich ueber das Ende von BitDM hinaus, dass der Eintrag noch weg muss.
-  /// Liegt nur da, solange er selbst noch da ist. WEDER NAME NOCH INHALT SAGEN,
-  /// WAS HIER WAR: der Name kommt aus [restVermerk], drin steht [_datenbankSalz].
+  /// Ob dabei alles weg soll (sonst nur die Identitaet, nach einer Abmeldung).
+  bool _eintragGanz = false;
+
+  /// Ob der Schluesselspeicher sich an "ohne Nachfrage" haelt und die Wallet
+  /// gleich mitnimmt ([AlsGanzesLoeschbar.ganzUndStill]).
+  bool get loeschtGanzUndStill {
+    final s = secretStore;
+    return s is AlsGanzesLoeschbar && (s as AlsGanzesLoeschbar).ganzUndStill;
+  }
+
+  /// Ob von der Identitaet nur noch der Eintrag im Schluesselspeicher steht.
+  bool get nurEintragBlieb => _eintragBlieb && _store == null && !_datenbankLiegtDa;
+
+  bool get _datenbankLiegtDa {
+    if (_imBrowser) return false;
+    try {
+      return File(databasePath).existsSync();
+    } on FileSystemException {
+      return true;
+    }
+  }
+
+  /// Merkt sich ueber das Ende von BitDM hinaus, dass das Loeschen noch nicht
+  /// fertig ist. WEDER NAME NOCH INHALT SAGEN, WAS HIER WAR: der Name kommt aus
+  /// [restVermerk], drin steht das Salz der Datenbank ([_datenbankSalz]), und
+  /// zwar umgekehrt, wenn alles weg soll ([_gekehrt]). Ohne die Datenbank
+  /// daneben sind beide sechzehn zufaellige Bytes.
   File? get _loeschMerker => _imBrowser ? null : restVermerk(File(databasePath));
 
   /// Die ersten 16 Bytes der Datenbank. sqlite3mc legt dort das Salz ab: Zufall,
@@ -8550,29 +8591,41 @@ class RealMessengerCore implements MessengerCore {
     }
   }
 
-  /// Loescht den Eintrag im Schluesselspeicher. Mit [vermerke] holt es der
-  /// naechste Start nach, falls es hier scheitert ([_holeLoeschenNach]).
-  Future<void> _loescheEintrag({bool vermerke = false}) {
-    _eintragBlieb = true;
-    final m = vermerke ? _loeschMerker : null;
-    if (m != null) {
-      Uint8List? salz;
-      try {
-        salz = _datenbankSalz();
-      } on FileSystemException {
-        // Jemand haelt sie fest. Der Vermerk gilt dann, sobald sie weg ist.
-      }
-      try {
-        m.writeAsBytesSync(
-            salz ?? List.generate(16, (_) => _zufall.nextInt(256)),
-            flush: true);
-      } on FileSystemException {
-        // Dann ohne: der naechste Start faende den Eintrag noch vor.
-      }
+  static Uint8List _gekehrt(Uint8List b) =>
+      Uint8List.fromList([for (final x in b) x ^ 0xFF]);
+
+  /// Legt den Vermerk fuer den naechsten Start hin. [ganz]: der loescht alles,
+  /// sonst nur die Identitaet im Schluesselspeicher.
+  void _vermerkeLoeschen({required bool ganz}) {
+    final m = _loeschMerker;
+    if (m == null) return;
+    Uint8List? salz;
+    try {
+      salz = _datenbankSalz();
+    } on FileSystemException {
+      // Jemand haelt sie fest. Der Vermerk gilt dann, sobald sie weg ist.
     }
-    final lauf = Future<void>.sync(secretStore.delete).then<void>((_) {
+    if (salz != null && ganz) salz = _gekehrt(salz);
+    try {
+      m.writeAsBytesSync(salz ?? List.generate(16, (_) => _zufall.nextInt(256)),
+          flush: true);
+    } on FileSystemException {
+      // Dann ohne: der naechste Start faende den Eintrag noch vor.
+    }
+  }
+
+  /// Loescht den Eintrag im Schluesselspeicher. [ganz]: mit allem, was sonst
+  /// darin steht; ohne Angabe wie beim letzten Mal.
+  Future<void> _loescheEintrag({bool? ganz, bool still = false}) {
+    _eintragBlieb = true;
+    final alles = _eintragGanz = ganz ?? _eintragGanz;
+    final s = secretStore;
+    final lauf = Future<void>.sync(() => alles && s is AlsGanzesLoeschbar
+        ? (s as AlsGanzesLoeschbar).loescheRest(still: still)
+        : s.delete()).then<void>((_) {
       _eintragBlieb = false;
-      _loescheMerker();
+      // Hielt jemand die Datenbank fest, geht sie beim naechsten Start.
+      if (!alles || !_datenbankLiegtDa) _loescheMerker();
     });
     _eintragGeht = lauf.then((_) {}, onError: (_) {});
     return lauf;
@@ -8614,7 +8667,9 @@ class RealMessengerCore implements MessengerCore {
     try {
       if (!m.existsSync()) return false;
       final hier = _datenbankSalz();
-      return hier != null && _gleicheBytes(m.readAsBytesSync(), hier);
+      if (hier == null) return false;
+      final steht = m.readAsBytesSync();
+      return _gleicheBytes(steht, hier) || _gleicheBytes(steht, _gekehrt(hier));
     } on FileSystemException {
       return true;
     }
@@ -8627,7 +8682,7 @@ class RealMessengerCore implements MessengerCore {
     await _eintragGeht;
     if (!_eintragBlieb || _store != null) return true;
     try {
-      await _loescheEintrag();
+      await _loescheEintrag(still: true);
       return true;
     } catch (_) {
       return false;
@@ -8636,40 +8691,98 @@ class RealMessengerCore implements MessengerCore {
 
   /// VOR EINER NEUEN IDENTITAET: ein Loeschen, das noch laeuft, naehme sie sonst
   /// gleich wieder mit, und eines, das scheiterte, wird jetzt nachgeholt.
+  ///
+  /// SAGT DER SPEICHER WIEDER NEIN, geht es trotzdem weiter: der alte Eintrag
+  /// wird dann ueberschrieben ([_legeEintragAn]). Nur wenn er gar nicht
+  /// antwortet, nicht: das spaete Ja kaeme sonst nach dem Schreiben.
   Future<void> _wartAufLoeschen() async {
     await _loeschLauf;
     await _eintragGeht?.timeout(schluesselGeduld);
-    if (_eintragBlieb) await _loescheEintrag().timeout(schluesselGeduld);
+    if (!_eintragBlieb) return;
+    try {
+      await _loescheEintrag().timeout(schluesselGeduld);
+    } on TimeoutException {
+      rethrow;
+    } catch (_) {
+      // Siehe oben.
+    }
   }
 
-  /// BEIM START: blieb beim letzten Mal der Eintrag im Schluesselspeicher stehen,
-  /// geht er jetzt. Sonst stuende nach "Alles loeschen" oder einer Fernloeschung
-  /// die alte Identitaet wieder da, ohne Chats.
+  /// Schreibt eine neue Identitaet, notfalls ueber einen alten Eintrag, der
+  /// sich nicht loeschen liess.
+  Future<void> _legeEintragAn(Uint8List entropie) async {
+    // Vielleicht hat inzwischen ein weiterer Versuch angefangen.
+    await _eintragGeht?.timeout(schluesselGeduld);
+    final blieb = _eintragBlieb;
+    _eintragBlieb = false;
+    try {
+      await secretStore.write(entropie);
+    } catch (_) {
+      _eintragBlieb = blieb;
+      rethrow;
+    }
+    if (blieb) _loescheMerker();
+  }
+
+  /// Ob der Start gerade ein "Alles loeschen" zu Ende gebracht hat.
+  bool get loeschenNachgeholt => _loeschenNachgeholt;
+  bool _loeschenNachgeholt = false;
+
+  /// Ob beim naechsten [initialize] ein "Alles loeschen" zu Ende geht. Sieht nur
+  /// nach. Was vorher schon etwas anzeigen will, fragt hier.
+  bool get loeschenOffen {
+    final m = _loeschMerker;
+    if (m == null || _store != null) return false;
+    try {
+      return m.existsSync() &&
+          _vermerkGilt(m.readAsBytesSync(), _datenbankSalz()) == _Vermerk.alles;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  /// Was ein Vermerk neben der Datenbank mit dem Salz [hier] bedeutet. Neben
+  /// einer anderen gilt er nicht: dann gehoert der Eintrag zu etwas Neuerem.
+  _Vermerk _vermerkGilt(Uint8List steht, Uint8List? hier) {
+    if (steht.length != 16) return _Vermerk.nichts;
+    if (hier == null || _gleicheBytes(steht, _gekehrt(hier))) return _Vermerk.alles;
+    return _gleicheBytes(steht, hier) ? _Vermerk.nurEintrag : _Vermerk.nichts;
+  }
+
+  /// BEIM START: wurde das letzte Loeschen nicht fertig, geht es jetzt zu Ende.
+  /// Nach "Alles loeschen", Panik-Wort und Fernloeschung mit allen Dateien, nach
+  /// einer Abmeldung nur der Eintrag im Schluesselspeicher: dort bleibt die
+  /// Datenbank mit Absicht liegen.
   ///
-  /// NICHT NEBEN EINER ANDEREN DATENBANK: dann gehoert der Eintrag zu etwas
-  /// Neuerem. Neben derselben schon: nach einer Abmeldung bleibt sie mit Absicht
-  /// liegen, und nach "Alles loeschen", wenn ein anderes Programm sie festhielt.
+  /// HAELT DEN START NICHT AUF. Die Dateien gehen ohne den Schluesselspeicher.
+  /// Verweigert der das Loeschen oder antwortet er nicht, startet BitDM ohne
+  /// Identitaet, und der Eintrag kommt spaeter dran ([loescheEintragNochmal])
+  /// oder wird ueberschrieben ([_legeEintragAn]).
   Future<void> _holeLoeschenNach() async {
     if (_loeschLauf case final lauf?) await lauf;
     final m = _loeschMerker;
     if (m == null || _store != null) return;
-    final Uint8List damals;
-    final Uint8List? jetzt;
+    final _Vermerk was;
     try {
       if (!m.existsSync()) return;
-      damals = m.readAsBytesSync();
-      jetzt = _datenbankSalz();
+      was = _vermerkGilt(m.readAsBytesSync(), _datenbankSalz());
     } on FileSystemException {
       return;
     }
-    if (damals.length == 16 && (jetzt == null || _gleicheBytes(damals, jetzt))) {
-      await _loescheEintrag();
-    } else {
-      _loescheMerker();
+    if (was == _Vermerk.nichts) return _loescheMerker();
+    final ganz = was == _Vermerk.alles;
+    if (ganz) {
+      _loeschenNachgeholt = true;
+      await _loescheAblagen((_, _) {});
+    }
+    try {
+      await _loescheEintrag(ganz: ganz, still: true).timeout(schluesselFrist);
+    } catch (_) {
+      // Siehe oben.
     }
   }
 
-  Future<void> _loescheAlles() async {
+  Future<void> _loescheAlles({required bool still}) async {
     _beitrittsTimer?.cancel();
     _beitrittsTimer = null;
     _bremsWecker?.cancel();
@@ -8712,15 +8825,52 @@ class RealMessengerCore implements MessengerCore {
     _vergissRuheSchluessel();
     _klarDateien.clear();
 
-    final eintrag = _loescheEintrag(vermerke: true);
+    _vermerkeLoeschen(ganz: true);
+    await _loescheAblagen(merke);
+
+    final eintrag = _loescheEintrag(ganz: true, still: still);
     var laeuftNoch = false;
     try {
-      await eintrag.timeout(schluesselFrist);
+      await eintrag.timeout(still ? stilleFrist : schluesselFrist);
     } on TimeoutException {
       laeuftNoch = true;
     } catch (e, s) {
       merke(e, s);
     }
+
+    // DER FUNK ZULETZT und mit Frist: das Telefon antwortet, wann es will.
+    try {
+      await _haltNahe().timeout(const Duration(seconds: 2));
+    } catch (_) {
+      // Ohne Identitaet hat er ohnehin nichts mehr zu sagen.
+    }
+
+    _leitung.vergiss();
+    _setzeVerbindung(ConnectionState.disconnected);
+    abgeholtBis = null;
+    if (laeuftNoch && !still) {
+      try {
+        await eintrag.timeout(schluesselGeduld);
+      } catch (e, s) {
+        merke(e, s);
+      }
+    }
+    // Auch nach einem Fehler: ohne Datenbank ist hier keine mehr.
+    _hatIdentitaet = false;
+    if (fehler != null) Error.throwWithStackTrace(fehler!, spur!);
+
+    // IM BROWSER DIE DATEIEN ZULETZT, wenn alles andere schon getan ist. Dort
+    // liegen sie nur verschluesselt, der Schluessel ist weg, und IndexedDB
+    // antwortet, wann es will. Wirft nach einer Frist [BrowserDateienNochDa].
+    await BrowserDateisystem.aktiv?.vernichte();
+  }
+
+  /// Alles, was auf der Platte liegt: Fachdatei, Anhaenge, Datenbank. Wartet
+  /// nicht auf den Schluesselspeicher und wirft nicht; was scheitert, geht an
+  /// [merke].
+  Future<void> _loescheAblagen(void Function(Object, StackTrace) merke) async {
+    final s = secretStore;
+    if (s is AlsGanzesLoeschbar) await (s as AlsGanzesLoeschbar).loescheVorab();
 
     // DIE ANHAENGE GLEICH DANACH, noch vor der Datenbank.
     //
@@ -8728,8 +8878,7 @@ class RealMessengerCore implements MessengerCore {
     // fuer Anhaenge aus der Zeit vor dem 25.09.2026 gilt das GERADE NICHT: sie
     // liegen im Klartext. Und weil mit der Datenbank auch die Spalte `pfad`
     // verschwindet, findet sie hinterher kein Aufraeumlauf mehr. Bricht es
-    // vorher ab, steht die Datenbank noch da, und die App bietet beim
-    // naechsten Start das Loeschen der alten Daten an.
+    // vorher ab, holt der naechste Start beides nach ([_holeLoeschenNach]).
     //
     // Die Oberflaeche verspricht "Identitaet, Kontakte und Nachrichten sofort
     // und unwiderruflich loeschen". Der Anhang IST der Inhalt der Nachricht.
@@ -8801,32 +8950,6 @@ class RealMessengerCore implements MessengerCore {
     } catch (e, s) {
       merke(e, s);
     }
-
-    // DER FUNK ZULETZT und mit Frist: das Telefon antwortet, wann es will.
-    try {
-      await _haltNahe().timeout(const Duration(seconds: 2));
-    } catch (_) {
-      // Ohne Identitaet hat er ohnehin nichts mehr zu sagen.
-    }
-
-    _leitung.vergiss();
-    _setzeVerbindung(ConnectionState.disconnected);
-    abgeholtBis = null;
-    if (laeuftNoch) {
-      try {
-        await eintrag.timeout(schluesselGeduld);
-      } catch (e, s) {
-        merke(e, s);
-      }
-    }
-    // Auch nach einem Fehler: ohne Datenbank ist hier keine mehr.
-    _hatIdentitaet = false;
-    if (fehler != null) Error.throwWithStackTrace(fehler!, spur!);
-
-    // IM BROWSER DIE DATEIEN ZULETZT, wenn alles andere schon getan ist. Dort
-    // liegen sie nur verschluesselt, der Schluessel ist weg, und IndexedDB
-    // antwortet, wann es will. Wirft nach einer Frist [BrowserDateienNochDa].
-    await BrowserDateisystem.aktiv?.vernichte();
   }
 
   /// Hinterlegt beim Relay, wohin angestossen werden soll.

@@ -1,10 +1,11 @@
-// loeschen_reihenfolge_test.dart — "Alles loeschen" beginnt mit dem Schluessel,
-// und kein einzelner Schritt haelt die anderen auf.
+// loeschen_reihenfolge_test.dart — "Alles loeschen" wartet mit den Dateien nicht
+// auf den Schluesselspeicher, und kein einzelner Schritt haelt die anderen auf.
 
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:bitdm/core/lock/fach_ablage.dart' show restVermerk;
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/nah/nahbereich.dart';
 import 'package:bitdm/core/real_messenger_core.dart';
@@ -75,15 +76,21 @@ void main() {
     expect(kern.hasIdentity, isFalse);
   }
 
-  test('der Schluessel faellt vor Datenbank, Anhaengen und Funk', () async {
+  test('die Dateien gehen vor dem Schluesselspeicher, und bis der fertig ist, liegt '
+      'der Vermerk fuer den naechsten Start da', () async {
     final folge = <String>[];
     speicher.beimLoeschen = () => folge.add('Schluessel, '
         'Datenbank ${datenbank.existsSync() ? 'da' : 'weg'}, '
-        'Anhang ${anhang.existsSync() ? 'da' : 'weg'}');
+        'Anhang ${anhang.existsSync() ? 'da' : 'weg'}, '
+        'Vermerk ${restVermerk(datenbank).existsSync() ? 'da' : 'weg'}');
     nah.beimHalt = () async => folge.add('Funk, Datenbank '
         '${datenbank.existsSync() ? 'da' : 'weg'}');
     await kern.wipeEverything();
-    expect(folge, ['Schluessel, Datenbank da, Anhang da', 'Funk, Datenbank weg']);
+    expect(folge, [
+      'Schluessel, Datenbank weg, Anhang weg, Vermerk da',
+      'Funk, Datenbank weg'
+    ]);
+    expect(restVermerk(datenbank).existsSync(), isFalse);
     await allesWeg();
   });
 

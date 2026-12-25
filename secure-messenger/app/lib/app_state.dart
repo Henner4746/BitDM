@@ -596,9 +596,21 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       schluesselspeicherZu = false;
       _speicherFehlversuche = 0;
       schonOffen = false;
+      if (!hatIdentitaet && (_echt?.loeschenNachgeholt ?? false)) {
+        // Der Kern hat ein "Alles loeschen" zu Ende gebracht. Was die
+        // Oberflaeche dazu ablegt, geht jetzt auch.
+        await _ladeFaktoren();
+        if (!_echt!.loeschtGanzUndStill) await _loescheWalletAblage();
+        await _vergissAnzeige();
+      }
       _pruefeAlteDaten();
       if (hatIdentitaet) await _nachIdentitaet();
       bereit = true;
+      // Nur, wo es niemand merkt. Sonst beim naechsten Start oder vor der
+      // naechsten Identitaet.
+      if (!hatIdentitaet && (_echt?.loeschtGanzUndStill ?? false)) {
+        unawaited(_raeumeRestNach());
+      }
     } finally {
       unawaited(_erneuerePush());
       _bootLauf = null;
@@ -5928,7 +5940,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// [abmelden]: dem Relay vorher Bescheid geben, dass dieses Geraet geht
   /// ([RealMessengerCore.verabschiedeVomRelay], ohne darauf zu warten). Nur wo
   /// der Nutzer in Ruhe loescht — Panik-Passwort und Fernloeschung nicht.
-  Future<void> allesLoeschen({bool abmelden = false}) async {
+  ///
+  /// [still]: nur [_loescheStill]. Der Schluesselspeicher fragt dann nicht nach.
+  Future<void> allesLoeschen({bool abmelden = false, bool still = false}) async {
     // Wie in [sperreWieder], und nicht erst danach: was BitDM gerade zeigen laesst, steht
     // sonst da, solange der Kern raeumt, und bliebe es, wenn er dabei scheitert.
     unawaited(dateien.schliesse());
@@ -5954,7 +5968,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       // und gleich darauf vergisst die App, was sie zeigt. Erst dann wird auf
       // etwas gewartet: der Schluesselbund am Mac kann nach dem Passwort fragen
       // oder nein sagen, und solange stuenden sonst Chats und Wallet da.
-      final kern = core.wipeEverything().then<void>((_) {}, onError: (Object e, StackTrace s) {
+      final echt = _echt;
+      final lauf = echt != null ? echt.wipeEverything(still: still) : core.wipeEverything();
+      final kern = lauf.then<void>((_) {}, onError: (Object e, StackTrace s) {
         if (e is BrowserDateienNochDa) {
           dateienNochDa = true;
         } else {
@@ -5966,10 +5982,18 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       await kern;
       // NOCH EINMAL, wie in [sperreWieder]: ein laufendes Nachladen kann
       // dazwischen etwas eingetragen haben.
-      await _vergissIdentitaet();
+      // Unter Linux liegt die Wallet im selben Eintrag wie die Identitaet und
+      // ist schon mit ihr dran; sie noch einmal zu loeschen ginge ueber das
+      // Paket, und das fragt nach.
+      await _vergissIdentitaet(
+          walletBleibt: (echt?.loeschtGanzUndStill ?? false) &&
+              walletAblage is GeraeteWalletAblage);
     } finally {
       _loescht = false;
     }
+    // Der Knopf sagt es gleich, und BitDM holt es von selbst nach, wo das
+    // niemanden stoert.
+    if (_echt?.loeschtGanzUndStill ?? false) unawaited(_raeumeRestNach());
     if (fehler != null) Error.throwWithStackTrace(fehler!, spur!);
   }
 
@@ -5979,15 +6003,21 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// BitDM es von selbst noch ein paar Mal, danach beim naechsten Start.
   Future<void> _loescheStill() async {
     try {
-      await allesLoeschen();
+      await allesLoeschen(still: true);
     } on Object {
       // Siehe oben.
     }
     unawaited(_raeumeRestNach());
   }
 
+  /// Ob nach dem Loeschen nur noch der Eintrag im Schluesselbund steht, weil der
+  /// gesperrt ist. Nur unter Linux; fuer die Rueckfrage nach dem Knopf.
+  bool get nurSchluesselbundOffen =>
+      (_echt?.loeschtGanzUndStill ?? false) && (_echt?.nurEintragBlieb ?? false);
+
   /// Wann [_raeumeRestNach] es wieder versucht. Selten: am Mac fragt jeder
-  /// Versuch womoeglich nach dem Passwort.
+  /// Versuch womoeglich nach dem Passwort. Unter Linux fragt keiner, dort geht
+  /// es im letzten Abstand weiter, bis der Schluesselbund offen ist.
   @visibleForTesting
   List<Duration> loeschPausen = const [
     Duration(seconds: 3),
@@ -6005,9 +6035,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     bool vorbei() => _entsorgt || hatIdentitaet;
     if (vorbei()) return;
     final offen = _echt?.eintragBlieb ?? false;
-    if (!offen && !_walletBlieb || versuch >= loeschPausen.length) return;
+    final immerWieder = offen && _echt!.loeschtGanzUndStill;
+    if (!offen && !_walletBlieb) return;
+    if (versuch >= loeschPausen.length && !immerWieder) return;
     _restTakt?.cancel();
-    _restTakt = Timer(loeschPausen[versuch], () async {
+    _restTakt = Timer(loeschPausen[min(versuch, loeschPausen.length - 1)], () async {
       if (vorbei()) return;
       await _echt?.loescheEintragNochmal();
       if (_walletBlieb && !vorbei()) await _loescheWalletAblage();
@@ -6046,7 +6078,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   /// Was nach dem Ende der Identitaet auf diesem Geraet geschieht — nach
   /// "alles loeschen" und nach einer Abmeldung (docs/GERAETEABMELDUNG.md).
-  /// [walletBleibt]: nur nach einer Abmeldung, siehe [_nachAbmeldung].
+  /// [walletBleibt]: nach einer Abmeldung, siehe [_nachAbmeldung], und wo der
+  /// Kern sie schon mitnimmt, siehe [allesLoeschen].
   Future<void> _vergissIdentitaet({bool walletBleibt = false}) async {
     unawaited(dateien.schliesse()); // Wie in [sperreWieder].
     // ZUERST ALLES, WAS IM SPEICHER STEHT, ohne auf irgendetwas zu warten.

@@ -287,7 +287,7 @@ void main() {
     vermerk();
   });
 
-  test('HIELT JEMAND DIE DATENBANK FEST, geht der Eintrag trotzdem', () async {
+  test('HIELT JEMAND DIE DATENBANK FEST, gehen beide beim naechsten Start', () async {
     await auf();
     final kopie = db.readAsBytesSync();
     await scheitertUndEndet();
@@ -296,7 +296,7 @@ void main() {
     addTearDown(neu.dispose);
     expect(await neu.initialize(), isFalse, reason: 'die alte Identitaet waere wieder da');
     expect(bund.inhalt, isNull);
-    expect(reste(), [db.path], reason: 'der Vermerk hat ausgedient');
+    expect(reste(), isEmpty);
   });
 
   test('NEBEN EINER NEUEN DATENBANK gilt ein alter Vermerk nicht', () async {
