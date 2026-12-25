@@ -42,6 +42,7 @@ import 'crypto/sitzungsdatensatz.dart';
 import 'crypto/signal_identity.dart';
 import 'crypto/signal_laden.dart';
 import 'fern_codewort.dart';
+import 'lock/fach_ablage.dart' show restVermerk;
 import 'messenger_core.dart';
 import 'nah/funk.dart';
 import 'nah/leuchtfeuer.dart';
@@ -8529,16 +8530,41 @@ class RealMessengerCore implements MessengerCore {
   bool get eintragBlieb => _eintragBlieb;
 
   /// Merkt sich ueber das Ende von BitDM hinaus, dass der Eintrag noch weg muss.
-  /// Liegt nur da, solange er selbst noch da ist.
-  File? get _loeschMerker => _imBrowser ? null : File('$databasePath.loeschen');
+  /// Liegt nur da, solange er selbst noch da ist. WEDER NAME NOCH INHALT SAGEN,
+  /// WAS HIER WAR: der Name kommt aus [restVermerk], drin steht [_datenbankSalz].
+  File? get _loeschMerker => _imBrowser ? null : restVermerk(File(databasePath));
 
-  /// Loescht den Eintrag im Schluesselspeicher. [warum] steht im Merker:
-  /// 'alles' oder 'abgemeldet' ([_holeLoeschenNach]).
-  Future<void> _loescheEintrag([String? warum]) {
+  /// Die ersten 16 Bytes der Datenbank. sqlite3mc legt dort das Salz ab: Zufall,
+  /// je Datenbank ein anderer, und er bleibt, solange es dieselbe ist.
+  /// null: es liegt keine da.
+  Uint8List? _datenbankSalz() {
+    final f = File(databasePath);
+    if (!f.existsSync()) return null;
+    final offen = f.openSync();
+    try {
+      final salz = offen.readSync(16);
+      return salz.length == 16 ? salz : null;
+    } finally {
+      offen.closeSync();
+    }
+  }
+
+  /// Loescht den Eintrag im Schluesselspeicher. Mit [vermerke] holt es der
+  /// naechste Start nach, falls es hier scheitert ([_holeLoeschenNach]).
+  Future<void> _loescheEintrag({bool vermerke = false}) {
     _eintragBlieb = true;
-    if (warum != null) {
+    final m = vermerke ? _loeschMerker : null;
+    if (m != null) {
+      Uint8List? salz;
       try {
-        _loeschMerker?.writeAsStringSync(warum);
+        salz = _datenbankSalz();
+      } on FileSystemException {
+        // Jemand haelt sie fest. Der Vermerk gilt dann, sobald sie weg ist.
+      }
+      try {
+        m.writeAsBytesSync(
+            salz ?? List.generate(16, (_) => _zufall.nextInt(256)),
+            flush: true);
       } on FileSystemException {
         // Dann ohne: der naechste Start faende den Eintrag noch vor.
       }
@@ -8552,11 +8578,17 @@ class RealMessengerCore implements MessengerCore {
   }
 
   void _loescheMerker() {
+    final m = _loeschMerker;
+    if (m == null) return;
     try {
-      final m = _loeschMerker;
-      if (m != null && m.existsSync()) m.deleteSync();
+      if (m.existsSync()) m.deleteSync();
     } on FileSystemException {
-      // Schadet nicht: neben einer Datenbank gilt er nicht.
+      // Laesst er sich nicht entfernen, dann vielleicht leeren: leer gilt er nicht.
+      try {
+        m.writeAsBytesSync(const [], flush: true);
+      } on FileSystemException {
+        // Schadet nicht: neben einer anderen Datenbank gilt er auch nicht.
+      }
     }
   }
 
@@ -8586,20 +8618,23 @@ class RealMessengerCore implements MessengerCore {
   /// geht er jetzt. Sonst stuende nach "Alles loeschen" oder einer Fernloeschung
   /// die alte Identitaet wieder da, ohne Chats.
   ///
-  /// NICHT NEBEN EINER DATENBANK: dann gehoert er zu etwas Neuerem. Nur nach einer
-  /// Abmeldung bleibt sie mit Absicht liegen.
+  /// NICHT NEBEN EINER ANDEREN DATENBANK: dann gehoert der Eintrag zu etwas
+  /// Neuerem. Neben derselben schon: nach einer Abmeldung bleibt sie mit Absicht
+  /// liegen, und nach "Alles loeschen", wenn ein anderes Programm sie festhielt.
   Future<void> _holeLoeschenNach() async {
     if (_loeschLauf case final lauf?) await lauf;
     final m = _loeschMerker;
     if (m == null || _store != null) return;
-    final String warum;
+    final Uint8List damals;
+    final Uint8List? jetzt;
     try {
       if (!m.existsSync()) return;
-      warum = m.readAsStringSync();
+      damals = m.readAsBytesSync();
+      jetzt = _datenbankSalz();
     } on FileSystemException {
       return;
     }
-    if (warum == 'abgemeldet' || !File(databasePath).existsSync()) {
+    if (damals.length == 16 && (jetzt == null || _gleicheBytes(damals, jetzt))) {
       await _loescheEintrag();
     } else {
       _loescheMerker();
@@ -8649,7 +8684,7 @@ class RealMessengerCore implements MessengerCore {
     _vergissRuheSchluessel();
     _klarDateien.clear();
 
-    final eintrag = _loescheEintrag('alles');
+    final eintrag = _loescheEintrag(vermerke: true);
     var laeuftNoch = false;
     try {
       await eintrag.timeout(schluesselFrist);
