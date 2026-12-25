@@ -1220,6 +1220,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     entwuerfe.remove(id);
     geplante.remove(id);
     _verwirfVersandeVon(id);
+    _vergissUngelesen(id);
     await _ladeVertrauteNeu();
     notifyListeners();
   }
@@ -3277,12 +3278,17 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> anfrageAblehnen(String id) async {
     await core.declineRequest(id);
     vergissVerlauf(id);
-    // Die Nachrichten sind weg, also zaehlen sie nicht mehr: sonst trug der
-    // leere Chat ihre Zahl, wenn man die Person spaeter selbst hinzufuegt.
+    _vergissUngelesen(id);
+    await _ladeKontakteNeu();
+  }
+
+  /// Nach dem Ablehnen oder Entfernen: die Nachrichten sind weg, also zaehlen
+  /// sie nicht mehr. Sonst trug der leere Chat ihre Zahl, wenn man die Person
+  /// spaeter selbst hinzufuegt.
+  void _vergissUngelesen(String id) {
     if (ungelesen.remove(id) != null && ungelesen.isEmpty) {
       unawaited(Benachrichtigungen.instanz.raeumeAuf());
     }
-    await _ladeKontakteNeu();
   }
 
   // ═══════════════════════════════════════════════════════════════ Blockiert
