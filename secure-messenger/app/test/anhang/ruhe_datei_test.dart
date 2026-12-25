@@ -87,8 +87,25 @@ void main() {
         final stuecke = laenge == 0 ? 1 : (laenge + k - 1) ~/ k;
         expect(await f.length(),
             RuheDatei.kopfLaenge + laenge + stuecke * RuheDatei.tagLaenge);
+        // Und zurueck gerechnet, ohne zu entschluesseln.
+        expect(await RuheDatei.klarGroesse(f), laenge);
+        final roh = await f.readAsBytes();
+        for (final bis in {0, 5, 10, 11, 30, 31, 46, roh.length - 1}) {
+          await f.writeAsBytes(roh.sublist(0, bis));
+          expect(await RuheDatei.klarGroesse(f), bis == 0 && laenge == 0 ? 0 : isNot(laenge),
+              reason: '$bis Byte uebrig');
+        }
       });
     }
+
+    test('die Groesse einer Klartextdatei ist die Datei selbst; fehlt sie, wirft es',
+        () async {
+      final f = datei('klartext');
+      await f.writeAsBytes(zaehlend(777));
+      expect(await RuheDatei.klarGroesse(f), 777);
+      await f.delete();
+      await expectLater(RuheDatei.klarGroesse(f), throwsA(isA<FileSystemException>()));
+    });
 
     test('ab Werk (1 MiB je Stueck), ueber eine Stueckgrenze', () async {
       final klar = zaehlend(RuheDatei.standardStueck + 4321);
