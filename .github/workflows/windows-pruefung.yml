@@ -1,0 +1,138 @@
+# Prüft BitDM auf einem echten Windows, ohne dass jemand zusieht.
+#
+#   bauen   — zwei Testbauten: diese Fassung und die, die es zuletzt gab. Eigener Name, eigener
+#             Datenordner, eigener Relay auf 127.0.0.1 (secure-messenger/app/tools/windows_testbau.py).
+#   pruefen — installiert die alte, richtet sie ein, aktualisiert mit Daten und bedient die neue:
+#             Schlüsselablage, Sperre, Löschen, Beenden mittendrin, Thema „Glas“
+#             (secure-messenger/app/tools/windows_pruefung.py).
+#
+# NUR VON HAND und nur mit Leserecht. Nichts hiervon kommt je an einen Release: das macht
+# windows.yml, und das baut immer die richtige Fassung.
+#
+# Die Artefakte sind Testbauten. Wer einen startet, bekommt ein BitDM, das „TEST“ im Titel trägt
+# und nur mit dem hier eingetragenen Relay spricht.
+name: Windows-Prüfung
+
+on:
+  workflow_dispatch:
+    inputs:
+      alt:
+        description: Von welcher Fassung aus aktualisiert wird (Tag)
+        default: v2.3.1
+      relay:
+        description: Relay im Testbau (nie bitdm.net)
+        default: http://127.0.0.1:8080
+      lager:
+        description: Zwischenlager im Testbau
+        default: http://127.0.0.1:8099
+      push:
+        description: Push-Dienst im Testbau
+        default: https://push.test.invalid
+      beenden:
+        description: Wie oft mitten im Löschen beendet wird
+        default: '36'
+
+permissions:
+  contents: read
+
+jobs:
+  bauen:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        fassung: [alt, neu]
+    env:
+      # Nie unmittelbar im Skript: was hier jemand eintippt, soll kein Befehl werden.
+      RELAY: ${{ inputs.relay }}
+      LAGER: ${{ inputs.lager }}
+      PUSH: ${{ inputs.push }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Gebaut wird im Auszug daneben, umgestellt mit dem Werkzeug von hier.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: auszug
+          ref: ${{ matrix.fassung == 'alt' && inputs.alt || github.sha }}
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.44.8'
+          channel: stable
+          cache: true
+      - run: flutter config --enable-windows-desktop
+      - run: flutter pub get --enforce-lockfile
+        working-directory: auszug/secure-messenger/app
+      # Der Schutz des Kontos (DPAPI) und Dateien, die ein anderer festhält: das gibt es nur hier.
+      - name: Tests der Schlüsselablage unter Windows
+        if: matrix.fassung == 'neu'
+        working-directory: auszug/secure-messenger/app
+        run: flutter test --no-pub -r expanded test/core/windows_ablage_test.dart
+      - name: Inno Setup bereitstellen
+        run: |
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe fehlt nach der Installation." }
+      - name: Testbau
+        run: |
+          $bau = 'secure-messenger/app/tools/windows_testbau.py'
+          $wohin = @('--bauen', '--relay', $env:RELAY, '--lager', $env:LAGER, '--push', $env:PUSH, '--installer', 'bauten')
+          python $bau auszug/secure-messenger/app bitdm-test @wohin
+          if ($LASTEXITCODE -ne 0) { throw "Testbau schlug fehl." }
+          if ('${{ matrix.fassung }}' -eq 'alt') {
+            # Die Gegenseite: dieselbe alte Fassung unter einem zweiten Namen.
+            python $bau auszug/secure-messenger/app bitdm-test-b --vorher bitdm-test @wohin
+            if ($LASTEXITCODE -ne 0) { throw "Testbau der Gegenseite schlug fehl." }
+          }
+          Get-ChildItem bauten
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: TESTBAU-${{ matrix.fassung }}
+          path: bauten
+          if-no-files-found: error
+          retention-days: 7
+
+  pruefen:
+    needs: bauen
+    # Mit einem anderen Relay sind es nur Testbauten zum Ansehen: der hier läuft auf 127.0.0.1.
+    if: inputs.relay == 'http://127.0.0.1:8080' && inputs.lager == 'http://127.0.0.1:8099'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      BITDM_BEENDEN: ${{ inputs.beenden }}
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: TESTBAU-*
+          path: bauten
+          merge-multiple: true
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Relay vorbereiten
+        run: |
+          python -m venv venv
+          venv\Scripts\python -m pip install --quiet --only-binary :all: --require-hashes -r secure-messenger/server/requirements.txt
+      - name: Prüflauf
+        run: venv\Scripts\python secure-messenger/app/tools/windows_pruefung.py bauten ergebnis
+      - name: Protokoll zeigen
+        if: always()
+        run: if (Test-Path ergebnis/protokoll.md) { Get-Content ergebnis/protokoll.md -Encoding utf8 | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: Windows-Pruefung
+          path: ergebnis
+          retention-days: 14

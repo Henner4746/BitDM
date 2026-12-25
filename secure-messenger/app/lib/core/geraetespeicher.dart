@@ -11,9 +11,9 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:path_provider/path_provider.dart';
 
 import 'linux_schluesselbund.dart';
+import 'windows_ablage.dart';
 
 /// Wie der Schluesselspeicher unter Android geoeffnet wird — EINMAL, fuer die
 /// Identitaet (secret_store.dart) und die Wallet (wallet_ablage.dart).
@@ -152,44 +152,18 @@ Future<void> vergissVorigeInstallation(String ordner, String datenbank,
 
 bool _auf(TargetPlatform p) => !kIsWeb && defaultTargetPlatform == p;
 
-/// Die eine Datei, in der das Paket unter Windows alles ablegt.
-Future<File> _windowsDatei() async =>
-    File('${(await getApplicationSupportDirectory()).path}/flutter_secure_storage.dat');
-
 Future<void> _reihe = Future<void>.value();
 
-/// Fuehrt [zugriff] aus. Unter Windows bleibt die Ablagedatei dabei erhalten,
-/// auch wenn er scheitert; sonst aendert das hier nichts.
+/// Fuehrt [zugriff] aus, und zwar so, dass ein Fehler dabei nichts kostet.
 ///
-/// DAS PAKET LOESCHT DORT DIE GANZE DATEI, sobald sie sich einmal nicht
-/// entschluesseln laesst, und meldet den Fehler erst danach
-/// (flutter_secure_storage_windows 4.2.2, `DpapiJsonFileMapStorage.load`).
-/// Darin stehen Identitaet UND Wallet. Der zweite Versuch faende nichts mehr
-/// vor, und die App zeigte den ersten Start. Einen Schalter wie
-/// `resetOnError` gibt es dort nicht — also vorher lesen und nach einem Fehler
-/// zuruecklegen.
-///
-/// LAESST SICH DIE DATEI NICHT EINMAL LESEN (ein Virenscanner haelt sie fest),
-/// ist das ebenfalls ein Fehler: das Paket hielte sie fuer nicht vorhanden,
-/// und der naechste Schreibzugriff ersetzte sie.
-///
-/// NACHEINANDER, weil ein zweiter Zugriff zwischen Loeschen und Zuruecklegen
-/// "nichts da" saehe.
+/// Unter Windows geht er an BitDMs eigene Ablage statt an das Paket (windows_ablage.dart: dort
+/// steht, was das Paket mit Identitaet UND Wallet macht, wenn die Datei einmal nicht aufgeht).
+/// NACHEINANDER, weil jeder Schreibzugriff erst liest und dann alles zurueckschreibt.
 Future<T> ohneVerlust<T>(Future<T> Function() zugriff) {
   if (_auf(TargetPlatform.linux)) return LinuxSchluesselbund.nacheinander(zugriff);
   if (!_auf(TargetPlatform.windows)) return zugriff();
-  final lauf = _reihe.then((_) async {
-    final datei = await _windowsDatei();
-    final vorher = datei.existsSync() ? await datei.readAsBytes() : null;
-    try {
-      return await zugriff();
-    } catch (_) {
-      if (vorher != null && !datei.existsSync()) {
-        await datei.writeAsBytes(vorher, flush: true);
-      }
-      rethrow;
-    }
-  });
+  WindowsAblage.uebernimm();
+  final lauf = _reihe.then((_) => zugriff());
   _reihe = lauf.then((_) {}, onError: (_) {});
   return lauf;
 }
@@ -270,8 +244,7 @@ Future<void> loescheNotfallsAlles(FlutterSecureStorage speicher, String schluess
     // Erst noch einmal: vielleicht ging sie nur gerade nicht auf.
     return await versuch();
   } catch (_) {
-    final datei = await _windowsDatei();
-    if (datei.existsSync()) await datei.delete();
+    await ohneVerlust(speicher.deleteAll);
   }
   return versuch();
 }
