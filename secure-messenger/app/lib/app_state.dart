@@ -4119,7 +4119,6 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Rueckgabe: wo sie liegt, oder null, wenn abgebrochen. Und ob sie dort
   /// nachweislich ganz ist (DateiWahl.speichereSicherung).
   Future<({String wo, bool geprueft})?> sichere({bool mitDateien = false}) async {
-    final daten = await core.erstelleSicherung(mitDateien: mitDateien);
     final heute = DateTime.now();
     final name = 'bitdm-sicherung-'
         '${heute.year}-${heute.month.toString().padLeft(2, '0')}-'
@@ -4130,7 +4129,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // nach dem Neuladen weg, und der Verlauf kommt nur mit den zwoelf
     // Woertern UND einer Datenbank oder Sicherung zurueck.
     if (kIsWeb) {
-      await browserDownload(daten, name);
+      await browserDownload(await core.erstelleSicherung(mitDateien: mitDateien), name);
       await sicherungGemacht();
       return (wo: name, geprueft: true);
     }
@@ -4139,7 +4138,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     try {
       // IM try: ist das Geraet voll, bliebe sonst eine halbe Kopie liegen und
       // machte es noch voller.
-      await datei.writeAsBytes(daten, flush: true);
+      await _schreibeSicherung(datei, mitDateien: mitDateien);
       final wo =
           await imSystemDialog(() => dateien.speichereSicherung(datei.path, name));
       if (wo != null) await sicherungGemacht();
@@ -4150,6 +4149,26 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       try {
         await datei.delete();
       } catch (_) {}
+    }
+  }
+
+  /// STUECK FUER STUECK auf die Platte: mit Dateien darin sind es bis zu
+  /// 140 MB, und ein Handy hat die nicht mehrfach im Speicher uebrig.
+  Future<void> _schreibeSicherung(File datei, {required bool mitDateien}) async {
+    final echt = _echt;
+    if (echt == null) {
+      await datei.writeAsBytes(await core.erstelleSicherung(mitDateien: mitDateien),
+          flush: true);
+      return;
+    }
+    final z = await datei.open(mode: FileMode.writeOnly);
+    try {
+      await for (final s in echt.sicherungsStrom(mitDateien: mitDateien)) {
+        await z.writeFrom(s);
+      }
+      await z.flush();
+    } finally {
+      await z.close();
     }
   }
 
@@ -4228,21 +4247,25 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (kIsWeb) {
       final daten = await browserDateiLesen();
       if (daten == null) return null;
-      return _spieleEin(daten);
+      return _spieleEin(core.spieleSicherungEin(daten));
     }
     final gewaehlt = await imSystemDialog(dateien.waehlen);
     if (gewaehlt == null) return null;
     try {
       if (!await wartBisOffen()) return null;
-      return await _spieleEin(await gewaehlt.datei.readAsBytes());
+      final datei = gewaehlt.datei;
+      final echt = _echt;
+      return await _spieleEin(echt == null
+          ? core.spieleSicherungEin(await datei.readAsBytes())
+          : echt.spieleSicherungAus(datei.openRead, await datei.length()));
     } finally {
       await dateien.gibFrei(gewaehlt.zettel);
     }
   }
 
-  Future<int?> _spieleEin(Uint8List daten) async {
+  Future<int?> _spieleEin(Future<int> lauf) async {
     try {
-      final n = await core.spieleSicherungEin(daten);
+      final n = await lauf;
       // Die Sicherung bringt auch Einstellungen, Listen und Blockierungen mit.
       // VOR allem, was selbst eine Einstellung schreibt: das ueberschriebe sie
       // mit dem Stand von vorher.
