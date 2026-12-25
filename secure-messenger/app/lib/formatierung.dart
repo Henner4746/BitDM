@@ -18,6 +18,7 @@ import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/material.dart';
 
 import 'core/links.dart';
+import 'emoji_schrift.dart';
 
 /// Ein Stueck Text mit seinen Auszeichnungen.
 class Abschnitt {
@@ -257,7 +258,7 @@ class _FormatierterTextState extends State<FormatierterText> {
   Widget build(BuildContext context) {
     final teile = Formatierung.zerlege(widget.text);
     if (teile.length == 1 && teile.single.schlicht) {
-      return Text(widget.text, style: widget.stil);
+      return EmojiText(widget.text, style: widget.stil);
     }
     final hatSpoiler = teile.any((a) => a.spoiler);
     final text = Text.rich(
@@ -280,21 +281,25 @@ class _FormatierterTextState extends State<FormatierterText> {
     // UNTER EINEM SPOILER IST NICHTS ANTIPPBAR: der erste Tipp deckt auf und
     // darf nicht schon irgendwohin fuehren. Auch die Farbe verriete es sonst.
     final link = a.link && !zu && widget.onLink != null;
+    final stil = (a.fest ? widget.festStil : widget.stil).copyWith(
+      fontWeight: a.fett ? FontWeight.w700 : null,
+      fontStyle: a.kursiv ? FontStyle.italic : null,
+      decoration: a.durch
+          ? TextDecoration.lineThrough
+          : link
+              ? TextDecoration.underline
+              : null,
+      decorationColor: link ? widget.linkFarbe : null,
+      color: zu ? widget.verdeckt : (link ? widget.linkFarbe : null),
+      backgroundColor: zu ? widget.verdeckt : null,
+    );
+    // Unter einem Spoiler nicht: bunte Emoji scheinen durch jede Farbe.
+    final bunt = link || zu ? null : bunteEmoji(a.text, stil);
+    if (bunt != null) return TextSpan(children: bunt);
     return TextSpan(
       text: a.text,
       recognizer: link ? _tipperFuer(a.text) : null,
-      style: (a.fest ? widget.festStil : widget.stil).copyWith(
-        fontWeight: a.fett ? FontWeight.w700 : null,
-        fontStyle: a.kursiv ? FontStyle.italic : null,
-        decoration: a.durch
-            ? TextDecoration.lineThrough
-            : link
-                ? TextDecoration.underline
-                : null,
-        decorationColor: link ? widget.linkFarbe : null,
-        color: zu ? widget.verdeckt : (link ? widget.linkFarbe : null),
-        backgroundColor: zu ? widget.verdeckt : null,
-      ),
+      style: stil,
     );
   }
 }

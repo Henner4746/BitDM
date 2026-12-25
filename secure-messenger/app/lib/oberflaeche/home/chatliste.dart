@@ -803,7 +803,7 @@ extension _Chatliste on _HomeState {
               Text(st.istNotizen(id) ? t('notes') : kontaktTitel(id), maxLines: 1, overflow: TextOverflow.ellipsis, style: doto(size: 15, weight: FontWeight.w600, color: p.ink, spacing: 0.8, height: 1.1)),
               if (!st.istNotizen(id)) ...kurzIdUnterName(id),
               const SizedBox(height: 3),
-              Text(last, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(size: 12, color: p.dim)),
+              EmojiText(last, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(size: 12, color: p.dim)),
             ]),
           ),
           const SizedBox(width: 8),

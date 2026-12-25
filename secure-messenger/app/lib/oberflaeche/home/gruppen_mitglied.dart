@@ -249,7 +249,7 @@ extension _GruppenMitglied on _HomeState {
                         child: Text(t('n_gruppen.reaktionWeg'),
                             style: mono(size: 11, color: p.accLight)),
                       ),
-                    Text(e.value, style: const TextStyle(fontSize: 18)),
+                    EmojiText(e.value, style: const TextStyle(fontSize: 18)),
                   ])),
           ]);
 

@@ -69,6 +69,7 @@ import '../core/webseite.dart';
 import '../core/woerter_probe.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data.dart';
+import '../emoji_schrift.dart';
 import '../texte/hilfe.dart'
     show hilfeFragen, hilfeVersteckt, hilfeKuerzelAnzahl;
 import '../geraete_seite.dart';
