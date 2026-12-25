@@ -149,6 +149,19 @@ void main() {
     expect(browser.rufe, contains('ab'));
   });
 
+  // Beim Loeschen wartet niemand auf den Push-Dienst. Kam das Abmelden nicht durch, oder
+  // ging die Seite vorher zu, muss es spaeter noch einmal versucht werden.
+  test('OHNE IDENTITAET meldet jeder Start noch einmal ab', () async {
+    kern.simulateExistingIdentity = false;
+    await st.boot();
+    expect(browser.rufe, ['ab']);
+  });
+
+  test('MIT IDENTITAET beruehrt der Start die Anmeldung nicht', () async {
+    await st.boot();
+    expect(browser.rufe, isEmpty);
+  });
+
   group('nach jeder Anmeldung beim Relay', () {
     setUp(() async {
       await st.boot();
@@ -183,8 +196,10 @@ void main() {
     test('OHNE NETZ ABGESCHALTET: jetzt wird sie geloescht', () async {
       await st.setzeWebPush(false);
       kern.endpunkte.clear();
+      browser.rufe.clear();
       await st.webPushNachAnmeldung('k');
       expect(kern.endpunkte, [null]);
+      expect(browser.rufe, contains('ab'), reason: 'auch beim Browser bleibt keine uebrig');
     });
 
     test('Erlaubnis im Browser entzogen: der Schalter steht auf aus', () async {

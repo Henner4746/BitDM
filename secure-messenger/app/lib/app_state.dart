@@ -667,6 +667,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       // Nach einem Neustart sagt es nur noch der Vermerk (B-007).
       if (!hatIdentitaet && (_echt?.warAbgemeldet ?? false)) abgemeldetHinweis = true;
       if (hatIdentitaet) await _nachIdentitaet();
+      // Vielleicht ging die Seite beim Loeschen zu, bevor das durch war.
+      if (!hatIdentitaet) unawaited(webPush?.meldeAb());
       bereit = true;
       // Nur, wo es niemand merkt. Sonst beim naechsten Start oder vor der
       // naechsten Identitaet.
@@ -1733,7 +1735,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (k == null) return;
     // BEI JEDER VERBINDUNG, nicht nur beim Umschalten: wer ohne Netz abschaltet
     // oder die Erlaubnis im Browser entzieht, liesse die Adresse sonst dort.
-    if (!webPushAn) return core.setPushEndpoint(null);
+    if (!webPushAn) {
+      unawaited(w.meldeAb());
+      return core.setPushEndpoint(null);
+    }
     final adresse = await w.aktuell(k);
     if (adresse == null) return;
     await _merkeWebPushMeldung(immer: true);

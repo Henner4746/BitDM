@@ -42,6 +42,7 @@ import re
 import secrets
 import shutil
 import signal
+import sqlite3
 import struct
 import subprocess
 import sys
@@ -62,6 +63,9 @@ KURZ = os.environ.get("BITDM_KURZ") == "1"
 # BITDM_NEU=<ordner> bei `lauf`: `dienste` steht mit einer AELTEREN Web-Fassung, und
 # mitten im Lauf kommt diese hier an ihre Stelle. Wer schon da war, muss alles behalten.
 NEU = os.environ.get("BITDM_NEU")
+
+# BITDM_NUR=push: nur der Wechsel der Identitaet bei eingeschaltetem Browser-Push.
+NUR = os.environ.get("BITDM_NUR")
 
 # BITDM_GPU=1: Chrome zeichnet mit der Grafikkarte (docker run --device /dev/dri). Ohne sie
 # braucht das Thema "Glas" beim Tippen rund eine Sekunde je Bild.
@@ -255,13 +259,22 @@ BAUM = """() => {
 # Der Push-Dienst des Browsers selbst laesst sich im Test nicht benutzen (er
 # gehoert Google). Alles davor und danach ist echt.
 PUSH_ERSATZ = """(() => {
-  if (!('PushManager' in window)) return;
+  if (!('PushManager' in window && 'ServiceWorkerRegistration' in window)) return;
   const amt = PushManager.prototype;
   const lies = () => JSON.parse(localStorage.getItem('test-push') || 'null');
   const abo = (d) => d && ({ endpoint: d.e, options: { applicationServerKey: Uint8Array.from(d.k).buffer },
     unsubscribe: async () => { localStorage.removeItem('test-push'); return true; } });
   amt.getSubscription = async () => abo(lies());
+  // Wie im Browser: mit dem Service Worker geht auch die Anmeldung.
+  const weg = ServiceWorkerRegistration.prototype.unregister;
+  ServiceWorkerRegistration.prototype.unregister = async function () {
+    const ging = await weg.call(this);
+    if (ging) localStorage.removeItem('test-push');
+    return ging;
+  };
   amt.subscribe = async (o) => {
+    // Auch das wie im Browser: eine vorhandene gibt er noch einmal her.
+    if (lies()) return abo(lies());
     const d = { e: 'https://fcm.googleapis.com/fcm/send/test:' + Math.random().toString(36).slice(2),
                 k: [...new Uint8Array(o.applicationServerKey.buffer || o.applicationServerKey)] };
     localStorage.setItem('test-push', JSON.stringify(d));
@@ -276,6 +289,23 @@ KLEMMT = """(() => {
   IDBFactory.prototype.open = function (name, ...rest) {
     if (name === 'bitdm-dateien' && sessionStorage.getItem('test-klemmt')) throw new DOMException('klemmt', 'UnknownError');
     return auf.call(this, name, ...rest);
+  };
+})()"""
+
+# Das Abmelden beim Push-Dienst scheitert: 'abo' nur dort, 'alles' auch der Weg ueber den
+# Service Worker (so sieht es aus, wenn die Seite vorher zuging).
+KLEBT = """(() => {
+  if (!('PushManager' in window && 'ServiceWorkerRegistration' in window)) return;
+  window.testKlebt = '';
+  const amt = PushManager.prototype, hole = amt.getSubscription, sw = ServiceWorkerRegistration.prototype.unregister;
+  const klebe = (a) => { if (!a) return a; const ab = a.unsubscribe.bind(a);
+    Object.defineProperty(a, 'unsubscribe', { configurable: true, value: async () => {
+      if (window.testKlebt) throw new DOMException('klebt', 'NetworkError'); return ab(); } });
+    return a; };
+  amt.getSubscription = async function () { return klebe(await hole.call(this)); };
+  ServiceWorkerRegistration.prototype.unregister = async function () {
+    if (window.testKlebt === 'alles' && this.scope.endsWith('/melden/')) return false;
+    return sw.call(this);
   };
 })()"""
 
@@ -334,6 +364,7 @@ class Mensch:
             self.k.grant_permissions(["notifications"], origin=f"http://localhost:{SEITE}")
         if art == "chromium":
             self.k.add_init_script(PUSH_ERSATZ)
+        self.k.add_init_script(KLEBT)
         self.k.add_init_script(KLEMMT)
         self.s = self.k.pages[0]
         self._horche(self.s)
@@ -653,6 +684,9 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     anna.anlegen()
     id_ben = ben.anlegen()
     gut("zwei Identitaeten mit App-Passwort")
+    if NUR == "push":
+        _push_wechsel(ben, proben.parent)
+        return
     anna.tippe(r"^Kontakt hinzuf")
     feld = [n for n in anna.baum() if n["f"] and "suchen" not in n["t"].lower()][0]
     anna.fuelle(feld, id_ben)
@@ -1181,6 +1215,60 @@ def _zeilen(anna: Mensch, ben: Mensch) -> None:
     anna.entsperre()
     anna.chat()
     gut("Vorlesehilfe erst nach dem ersten Feld: Schreiben und Entsperren gehen")
+
+
+def _push_adressen(arbeit: Path) -> dict[str, str]:
+    """Welche Adresse der Relay je Identitaet kennt."""
+    with sqlite3.connect(f"file:{arbeit}/dienste/relay.db?mode=ro", uri=True) as db:
+        return dict(db.execute("SELECT user_id, push_endpoint FROM identities WHERE push_endpoint IS NOT NULL"))
+
+
+def _push_wechsel(ben: Mensch, arbeit: Path) -> None:
+    """Browser-Push an, "Alles loeschen", neue Identitaet, wieder an. Das Abmelden kommt
+    nicht durch: einmal nur beim Dienst, einmal gar nicht. Der Relay darf beide trotzdem
+    nie unter derselben Adresse sehen."""
+    HOLE = """async () => { const r = await navigator.serviceWorker.getRegistration('/app/melden/');
+      const a = r && await r.pushManager.getSubscription(); return a && a.endpoint; }"""
+
+    def einschalten() -> str:
+        ben.tippe("^Einstellungen$")
+        n = ben.rolle_zu("^Melden, wenn BitDM geschlossen")
+        ben.s.mouse.click(n["x"], n["y"])
+        ende = time.time() + 40
+        while time.time() < ende:
+            time.sleep(1)
+            da = ben.s.evaluate(HOLE)
+            if da and da in _push_adressen(arbeit).values():
+                return da
+        ben.bild("push-wechsel")
+        raise AssertionError(f"Push geht nicht an (im Browser: {bool(da)})")
+
+    def loeschen_und_neu(klebt: str) -> None:
+        ben.s.evaluate("(w) => { window.testKlebt = w; }", klebt)
+        n = ben.rolle_zu("^Panik-Modus")
+        ben.s.mouse.click(n["x"], n["y"])
+        ben.warte("^Alles l.schen")
+        knopf = [x for x in ben.baum() if x["k"] and re.search("l.schen", x["t"], re.I) and x["h"] < 80]
+        ben.s.mouse.click(knopf[-1]["x"], knopf[-1]["y"])
+        time.sleep(1.5)
+        if ben.finde("^(App-)?Passwort"):
+            ben.schreibe("^(App-)?Passwort", ben.passwort)
+            ben.s.keyboard.press("Enter")
+        ben.warte("^Identit.t erstellen", 40)
+        ben.anlegen()
+
+    adressen = [einschalten()]
+    for klebt in ("abo", "alles"):
+        vorher = set(_push_adressen(arbeit))
+        loeschen_und_neu(klebt)
+        time.sleep(3)
+        gut(f"neue Identitaet ({klebt}): von selbst geht keine Adresse hin",
+            set(_push_adressen(arbeit)) <= vorher)
+        # Beim Einschalten klebt nur noch das Abonnement selbst.
+        ben.s.evaluate("() => { window.testKlebt = 'abo'; }")
+        adressen.append(einschalten())
+        gut(f"neue Identitaet ({klebt}): beim Einschalten eine neue Adresse",
+            len(set(adressen)) == len(adressen), f"{len(set(adressen))} verschiedene von {len(adressen)}")
 
 
 def _voller_speicher(anna: Mensch, ben: Mensch) -> None:
