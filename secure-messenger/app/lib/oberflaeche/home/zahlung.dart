@@ -128,7 +128,7 @@ extension _Zahlung on _HomeState {
                   child: Text(t('payReqLnAmount'), style: mono(size: 11, color: p.muted)),
                 )
               else
-                TextField(
+                Feldname('${t('payReqAmount')} · ${waehrung.einheit}', TextField(
                   key: const ValueKey('zahlung-betrag'),
                   controller: betrag,
                   maxLength: 24,
@@ -137,8 +137,8 @@ extension _Zahlung on _HomeState {
                   style: mono(size: 13, color: p.ink),
                   decoration: feld('${t('payReqAmount')} · ${waehrung.einheit}'),
                   onChanged: geaendert,
-                ),
-              TextField(
+                )),
+              Feldname(t('payReqNote'), TextField(
                 key: const ValueKey('zahlung-notiz'),
                 controller: notiz,
                 maxLength: Zahlungsanfrage.maxNotiz,
@@ -146,7 +146,7 @@ extension _Zahlung on _HomeState {
                 style: mono(size: 13, color: p.ink),
                 decoration: feld(t('payReqNote')),
                 onChanged: geaendert,
-              ),
+              )),
               const SizedBox(height: 10),
               if (fehlerText != null)
                 Padding(
