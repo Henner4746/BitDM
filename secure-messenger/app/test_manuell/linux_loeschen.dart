@@ -15,7 +15,7 @@ import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/wallet/adresse.dart';
 import 'package:bitdm/main.dart' as app;
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 const passwort = 'ein ziemlich langes Passwort 123';
 const panik = 'weg damit';
@@ -91,6 +91,9 @@ Future<Object?> _tu(String befehl) async {
     case 'wo':
       for (final (t, e) in _texte()) {
         if (t.toLowerCase() != rest.toLowerCase()) continue;
+        await Scrollable.ensureVisible(e, alignment: .5);
+        await WidgetsBinding.instance.endOfFrame;
+        if (!e.mounted) continue;
         final r = e.renderObject;
         if (r is! RenderBox || !r.hasSize) continue;
         final m = r.localToGlobal(r.size.center(Offset.zero));

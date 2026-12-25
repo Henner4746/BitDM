@@ -111,7 +111,7 @@ for lage in offen gesperrt stumm; do
   echo "   mittendrin beendet (sobald der Vermerk liegt)"
   rm -rf "$PROBE_WURZEL/kopie"; vorbereitet sperre
   start; warte gesperrt true; N=$(nachfragen); stelle $lage; panik
-  for _ in $(seq 6000); do dateien | grep -q "^rest-" && break; sleep .005; done
+  for _ in $(seq 6000); do ls "$ORDNER" | grep -q "^rest-" && break; done
   ende; echo "          noch da: $(dateien | tr '\n' ' ')"
   # Der fruehste Abbruch: nur der Vermerk liegt schon, sonst ist alles noch da.
   VERMERK=$(find "$ORDNER" -name "rest-*")
@@ -125,7 +125,8 @@ for lage in offen gesperrt stumm; do
 done
 
 echo "== Fernloeschung ohne App-Sperre, Schluesselbund gesperrt"
-rm -rf "$PROBE_WURZEL/kopie"; vorbereitet ohne; start; warte identitaet true; tu fern 4 >/dev/null
+rm -rf "$PROBE_WURZEL/kopie"; vorbereitet ohne; start; warte identitaet true; tu fern 25 >/dev/null
+sleep 1; ende; start; warte identitaet true  # erst der Start stellt den Wecker
 sperre_bund; N=$(nachfragen); tu null >/dev/null; warte identitaet false 60; sleep 1
 pruefe "sieht aus wie frisch installiert" wie_neu
 pruefe "die Oberflaeche stand nie" fluessig
@@ -145,7 +146,7 @@ klick() { # <Text>
   W=$(xdotool search --name '^BitDM$' | tail -1)
   X0=$(xwininfo -id "$W" | awk '/Absolute upper-left X/{print $4}'); Y0=$(xwininfo -id "$W" | awk '/Absolute upper-left Y/{print $4}')
   read -r A B < <(echo "$P" | tr -d '[]' | tr ',' ' '); xdotool mousemove $((X0+A)) $((Y0+B)) click 1; sleep 1; }
-klick settings; xdotool click --repeat 40 --delay 30 5; sleep 1; klick "panic mode"; tu null >/dev/null; klick delete
+sleep 2; klick settings; klick "panic mode"; tu null >/dev/null; klick delete
 sleep 2; bild knopf-nachfrage
 pruefe "hier fragt das System" test "$(nachfragen)" -gt "$N"
 pruefe "die Dateien sind schon weg" nur_vermerk
