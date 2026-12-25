@@ -6,8 +6,13 @@ import 'dart:math' as math;
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/glas.dart';
 import 'package:bitdm/data.dart';
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/apple_stil.dart' show liquidGlassId;
+import 'package:bitdm/oberflaeche/glas_eigen.dart';
+import 'package:bitdm/oberflaeche/glas_guete.dart';
+import 'package:bitdm/oberflaeche/glas_schrift.dart';
 import 'package:bitdm/oberflaeche/home.dart';
 import 'package:bitdm/texte/n_einst.dart';
 import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
@@ -57,6 +62,33 @@ void main() {
     await warte(tester);
     await tester.tap(find.text('SETTINGS'));
     await warte(tester);
+  }
+
+  /// Startet am Rechner im Thema [thema]. "Glas" gibt es nur, wo es sich zeichnen laesst.
+  Future<void> amRechner(
+      WidgetTester tester, String thema, Size groesse, Future<void> Function() was) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    Glas.instanz = Glas();
+    GlasGuete.nimm('');
+    GlasGuete.stufe.value = GlasStufe.brechend;
+    try {
+      await tester.runAsync(() async {
+        await EigeneGlasEbene.lade();
+        await GlasSchriften.lade();
+      });
+      Glas.instanz.stand.value = const GlasStand(moeglich: true, eigen: true, buendig: true);
+      await start(tester, groesse: groesse);
+      await tester.runAsync(
+          () => st.setzeEinstellungen(st.einstellungen.copyWith(thema: thema)));
+      await warte(tester);
+      await was();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+    } finally {
+      GlasGuete.halt();
+      Glas.instanz = Glas();
+      debugDefaultTargetPlatformOverride = null;
+    }
   }
 
   Future<void> suche(WidgetTester tester, String wort) async {
@@ -266,25 +298,21 @@ void main() {
   }
 
   // Im Browser gesehen (25.12.2026): Tab ging von der Sprache gleich zur Schriftgroesse.
-  for (final thema in ['nocturne', 'liquidGlass']) {
+  for (final thema in ['nocturne', liquidGlassId]) {
     testWidgets('MIT DER TASTATUR ZU DEN THEMEN, aus $thema', (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-      try {
-        await start(tester, groesse: const Size(1280, 900));
-        await st.setzeEinstellungen(st.einstellungen.copyWith(thema: thema));
-        await warte(tester);
+      await amRechner(tester, thema, const Size(1280, 900), () async {
         await oeffneGruppe(tester, 'aussehen');
         bool amZiel() {
           final hier = FocusManager.instance.primaryFocus?.context;
           return hier != null &&
+              hier.size!.width < 400 &&
               find
-                  .descendant(
-                      of: find.byElementPredicate((e) => e == hier),
-                      matching: find.byKey(const ValueKey('thema-papier')))
-                  .evaluate()
-                  .length ==
-                  1 &&
-              hier.size!.width < 400;
+                      .descendant(
+                          of: find.byElementPredicate((e) => e == hier),
+                          matching: find.byKey(const ValueKey('thema-papier')))
+                      .evaluate()
+                      .length ==
+                  1;
         }
 
         for (var i = 0; i < 60 && !amZiel(); i++) {
@@ -295,11 +323,35 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await warte(tester);
         expect(st.einstellungen.thema, 'papier');
-        await tester.pumpWidget(const SizedBox());
-        await tester.pump(const Duration(seconds: 2));
-      } finally {
-        debugDefaultTargetPlatformOverride = null;
-      }
+      });
+    });
+  }
+
+  for (final (thema, breite) in [
+    ('nocturne', 1280.0), ('nocturne', 600.0), (liquidGlassId, 1280.0), (liquidGlassId, 600.0),
+  ]) {
+    testWidgets('TAB GEHT SCHICHT FUER SCHICHT, $thema, ${breite.round()} breit', (tester) async {
+      await amRechner(tester, thema, Size(breite, 900), () async {
+        // Links die Chatliste mit den drei Reitern; schmal nur die Reiter, ganz unten.
+        final grenze = tester.getTopLeft(find.byKey(const ValueKey('einst-uebersicht'))).dx;
+        bool daneben() {
+          final r = FocusManager.instance.primaryFocus!.rect;
+          return breite > 1000 ? r.center.dx < grenze : r.top > 800 && r.width < 250;
+        }
+
+        final folge = <String>[];
+        bool? zuletzt;
+        var wechsel = 0;
+        for (var i = 0; i < 45; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          final jetzt = daneben();
+          if (zuletzt != null && jetzt != zuletzt) wechsel++;
+          zuletzt = jetzt;
+          folge.add('$jetzt ${FocusManager.instance.primaryFocus!.rect}');
+        }
+        expect(wechsel, inInclusiveRange(1, 4), reason: 'es springt:\n${folge.join('\n')}');
+      });
     });
   }
 

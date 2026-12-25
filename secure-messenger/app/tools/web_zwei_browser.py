@@ -1423,7 +1423,8 @@ def _einstellungen(m: Mensch) -> None:
     s.evaluate("() => document.activeElement && document.activeElement.blur()")
     gesehen = _tabs(m, 60, lambda g: bool(re.match(".ber BitDM", g)))
     fehlt = [g for g in GRUPPEN if not any(re.search("^" + g, x) for x in gesehen)]
-    gut("mit Tab kommt man an jede Gruppe", not fehlt, f"fehlt {fehlt}" if fehlt else f"{len(gesehen)} Drucke")
+    gut("mit Tab kommt man an jede Gruppe", not fehlt,
+        f"fehlt {fehlt}, gesehen {[g[:24] for g in gesehen]}" if fehlt else f"{len(gesehen)} Drucke")
     for name, drin, soll in (
             ("Privatsph.re", "^Lesebest.tigung", ["Lesebest.tigung", "Tipp"]),
             ("App-Sperre", "^App-Passwort", ["App-Passwort"]),
@@ -1480,8 +1481,9 @@ def _einstellungen(m: Mensch) -> None:
     gut("weggelegt bei offener Gruppe: gesperrt, und nichts davon ist zu lesen",
         da("Entsperren") and not da("^12 W.rter aufteilen"))
     # ZURUECK verlaesst hier die Seite, wie von der Chatliste aus. Nur in die Gruppe darf es nicht fuehren.
+    # `wait_for_timeout` statt `sleep`: im Schlaf erfaehrt Playwright die neue Adresse nicht.
     s.go_back()
-    time.sleep(4)
+    s.wait_for_timeout(3000)
     weg = not s.url.startswith(URL)
     gut("Zurueck am Sperrbildschirm fuehrt nicht hinein",
         weg or da("Entsperren") and not da("^12 W.rter aufteilen"), s.url)

@@ -205,7 +205,7 @@ extension _AppleRahmen on _HomeState {
     // und Filter.
     final rollt = breit || screen != 'chats';
     final glas = LayoutId(id: _Platz.glas, child: GlasEbene(_glas));
-    return _SeitenAnordnung(
+    return _tabNachSchichten(_SeitenAnordnung(
       delegate: _AppleAnordnung(links: _appleLinks, buendig: _leisteBuendig),
       children: [
         LayoutId(
@@ -248,7 +248,7 @@ extension _AppleRahmen on _HomeState {
         if (mitSeite)
           LayoutId(id: _Platz.seite, child: _vorgelesen(0, _appleSeitenleiste())),
       ],
-    );
+    ));
   }
 
   /// Ob es ein "Drinnen" gibt: eingerichtet, offen, und keiner der Schritte davor.

@@ -1419,14 +1419,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
             else
               _aufTelefonbreite(Column(
                 children: [
+                  // TAB GEHT ERST DURCH DIE SEITE, dann durch die Leiste: was unter dem Rand
+                  // noch kommt, liegt sonst auf gleicher Hoehe mit ihr.
                   Expanded(
-                    child: SafeArea(
-                      top: false,
-                      bottom: !eigeneLeiste,
-                      child: mitFernBanner(buildScreen()),
+                    child: FocusTraversalGroup(
+                      child: SafeArea(
+                        top: false,
+                        bottom: !eigeneLeiste,
+                        child: mitFernBanner(buildScreen()),
+                      ),
                     ),
                   ),
-                  if (showNav) KeyedSubtree(key: _navSchluessel, child: buildNav()),
+                  if (showNav)
+                    KeyedSubtree(
+                        key: _navSchluessel, child: FocusTraversalGroup(child: buildNav())),
                 ],
               )),
             // Sie liegen nicht im Navigator und melden sich deshalb selbst

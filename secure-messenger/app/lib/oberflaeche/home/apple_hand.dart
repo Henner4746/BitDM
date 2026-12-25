@@ -69,11 +69,22 @@ extension _AppleHand on _HomeState {
   /// geordnet kaeme der Inhalt zuerst: er beginnt am Rand des Schirms, unter dem Kopf. "Zurück"
   /// und der Name standen deshalb hinter allen Nachrichten.
   ///
+  /// UND SO GEHT AUCH TAB ([_tabNachSchichten]). Nach der Lage sprang es bis 25.12.2026 in den
+  /// Einstellungen zwischen der Chatliste und den Gruppen hin und her, Zeile fuer Zeile.
+  ///
   /// NICHT IN EINER VERDECKTEN SEITE ([an] false): Flutter stolpert ueber einen Behaelter, der
   /// sich aendert, waehrend er nicht im Vorlesebaum steht (Null in
   /// `_RenderObjectSemantics._buildSemanticsSubtree`, Flutter 3.44.8, etwa jeder sechste Lauf).
   Widget _vorgelesen(double wann, Widget kind, {bool an = true}) =>
-      Semantics(container: an, sortKey: an ? OrdinalSortKey(wann) : null, child: kind);
+      Semantics(
+          container: an,
+          sortKey: an ? OrdinalSortKey(wann) : null,
+          child: FocusTraversalOrder(
+              order: NumericFocusOrder(wann), child: FocusTraversalGroup(child: kind)));
+
+  /// Um alle Schichten einer Seite: Tab geht in der Reihenfolge von [_vorgelesen] durch sie.
+  Widget _tabNachSchichten(Widget schichten) =>
+      FocusTraversalGroup(policy: OrderedTraversalPolicy(), child: schichten);
 
   /// Eine Seite: Inhalt, weicher Rand, Glas, und darauf Kopf und Fuss.
   ///
@@ -102,7 +113,7 @@ extension _AppleHand on _HomeState {
           },
           child: ColoredBox(
             color: grund,
-            child: _SeitenAnordnung(
+            child: _tabNachSchichten(_SeitenAnordnung(
               delegate: _AppleAnordnung(links: 0, hand: true, rechts: _handRand.rechts),
               children: _handOrdnung([
                 LayoutId(
@@ -138,7 +149,7 @@ extension _AppleHand on _HomeState {
                   LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _handReiter(id), an: !darunter)),
                 if (chatDa) LayoutId(id: _Platz.nachUnten, child: _appleNachUnten()),
               ]),
-            ),
+            )),
           ),
         ),
       ),

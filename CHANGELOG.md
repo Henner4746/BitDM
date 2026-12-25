@@ -112,7 +112,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Stellst du die Schrift deines Geräts größer, zieht BitDM sofort mit, ohne Neustart.
 - Große Schrift und hoher Kontrast aus BitDM gelten auch am Sperrbildschirm nach einem Neustart.
 - Vorlesehilfen sagen Fehler am Sperrbildschirm, Knöpfe in Hinweisen und das × beim Hochladen und Holen an.
-- Filter, Reiter und die Knöpfe im Chat erreichst du auch mit der Tabulatortaste.
+- Filter, Reiter, die Knöpfe im Chat und die Themenauswahl erreichst du auch mit der Tabulatortaste. Sie geht Spalte für Spalte.
 - Dateigrößen und Beträge stehen auf Deutsch mit Komma.
 
 **Windows und Linux.**
