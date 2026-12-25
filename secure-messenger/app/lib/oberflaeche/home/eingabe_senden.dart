@@ -192,6 +192,10 @@ class _NichtSofortState extends State<_NichtSofort>
 
   @override
   Widget build(BuildContext context) => GestureDetector(
+        // OPAK: in "Liquid Glass" ist das Kind Luft fuer jeden Druck (der Knopf darunter soll
+        // nicht selbst schalten), und ohne das hier kam der Tipp nirgends an. Aufnehmen und
+        // Senden gingen dort gar nicht (25.12.2026).
+        behavior: HitTestBehavior.opaque,
         onTap: () {
           if (!_anlauf.isAnimating) widget.onTap();
         },

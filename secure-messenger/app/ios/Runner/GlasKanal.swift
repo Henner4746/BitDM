@@ -114,11 +114,28 @@ final class GlasKanal {
       spur = MainActor.assumeIsolated {
         w.registerForTraitChanges([
           UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self,
-        ]) { [weak self] (_: UIWindow, _: UITraitCollection) in
-          if self?.an == true { self?.sage() }
+        ]) { [weak self] (w: UIWindow, _: UITraitCollection) in
+          guard self?.an == true else { return }
+          self?.sage()
+          Self.faerbeTastatur(w)
         }
       }
     }
+  }
+
+  /// WECHSELT DAS iPHONE BEIM TIPPEN AUF DUNKEL, blieb die offene Tastatur hell: Flutter sagt
+  /// ihr das Aussehen nur beim Oeffnen. Hier bekommt es das Feld, in dem gerade geschrieben wird.
+  private static func faerbeTastatur(_ w: UIWindow) {
+    func finde(_ v: UIView) -> UIView? {
+      if v.isFirstResponder { return v }
+      for u in v.subviews { if let f = finde(u) { return f } }
+      return nil
+    }
+    let kann = #selector(setter: UITextInputTraits.keyboardAppearance)
+    guard let feld = finde(w), feld.responds(to: kann) else { return }
+    let wie: UIKeyboardAppearance = w.traitCollection.userInterfaceStyle == .dark ? .dark : .light
+    feld.setValue(wie.rawValue, forKey: "keyboardAppearance")
+    feld.reloadInputViews()
   }
 
   // MARK: Formen

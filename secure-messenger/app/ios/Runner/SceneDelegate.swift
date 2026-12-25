@@ -53,6 +53,15 @@ class SceneDelegate: FlutterSceneDelegate {
 
   override func sceneDidBecomeActive(_ scene: UIScene) {
     super.sceneDidBecomeActive(scene)
+    // LIEGT NOCH EINE ENTSCHLUESSELTE DATEI OFFEN, entscheidet erst Dart, ob gesperrt wird,
+    // und nimmt sie dann weg. Bis dahin bleibt der Vorhang, sonst blitzte sie auf.
+    guard FensterKanal.zeigtEtwas, FensterKanal.instanz.vorschauVerbergen else { return aufziehen() }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+      if scene.activationState == .foregroundActive { self?.aufziehen() }
+    }
+  }
+
+  private func aufziehen() {
     vorhang?.removeFromSuperview()
     vorhang = nil
   }

@@ -77,6 +77,14 @@ const Map<String, Map<String, String>> texteNApple = {
         '{bio} is locked after too many attempts. Lock the iPhone and enter its passcode once, then it works again.',
     'n_apple.bioHandAus':
         'BitDM may not use {bio}. Allow it in Settings under Apps, BitDM. The iPhone also needs a passcode.',
+    'n_apple.panikOhnePwHand':
+        'You unlock with {bio} only? The lock screen still shows the "App password" button. Type the panic word there.',
+    'n_apple.panikOhnePw':
+        'You unlock with Touch ID only? The lock screen still shows the "App password" button. Type the panic word there.',
+    'n_apple.einsetzenNein':
+        'iOS did not give BitDM the clipboard. Try again and allow pasting, or hold the field and choose "Paste".',
+    'n_apple.einsetzenNeinLink':
+        'iOS did not give BitDM the clipboard. Try again and allow pasting.',
     'n_apple.stickHand':
         'Security keys do not work on the iPhone yet: Apple only gives apps access to them with a paid developer account.',
     'n_apple.meldungenHand': 'Notifications',
@@ -158,6 +166,14 @@ const Map<String, Map<String, String>> texteNApple = {
         '{bio} ist nach zu vielen Versuchen gesperrt. Sperre das iPhone und gib einmal den Code ein, dann geht es wieder.',
     'n_apple.bioHandAus':
         'BitDM darf {bio} nicht benutzen. Erlaube es in den Einstellungen unter Apps, BitDM. Das iPhone braucht dafür auch einen Code.',
+    'n_apple.panikOhnePwHand':
+        'Du entsperrst nur mit {bio}? Der Sperrbildschirm zeigt trotzdem den Knopf „App-Passwort“. Dort tippst du das Panik-Wort ein.',
+    'n_apple.panikOhnePw':
+        'Du entsperrst nur mit Touch ID? Der Sperrbildschirm zeigt trotzdem den Knopf „App-Passwort“. Dort tippst du das Panik-Wort ein.',
+    'n_apple.einsetzenNein':
+        'iOS hat BitDM die Zwischenablage nicht gegeben. Versuch es noch einmal und erlaube das Einsetzen, oder halte das Feld gedrückt und wähle „Einsetzen“.',
+    'n_apple.einsetzenNeinLink':
+        'iOS hat BitDM die Zwischenablage nicht gegeben. Versuch es noch einmal und erlaube das Einsetzen.',
     'n_apple.stickHand':
         'Sicherheitsschlüssel gehen auf dem iPhone noch nicht: Apple lässt Apps nur mit einem bezahlten Entwicklerkonto daran.',
     'n_apple.meldungenHand': 'Benachrichtigungen',

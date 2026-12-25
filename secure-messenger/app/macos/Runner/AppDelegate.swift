@@ -38,8 +38,14 @@ class AppDelegate: FlutterAppDelegate {
 
   /// "Einstellungen …" (Befehl-Komma) und "BitDM-Hilfe" in der Menueleiste oben. Ob es
   /// gerade geht, weiss Dart: gesperrt oder mitten in der Einrichtung nicht.
-  @IBAction func oeffneEinstellungen(_ sender: Any?) { FensterKanal.instanz.zeige("set") }
-  @IBAction func oeffneHilfe(_ sender: Any?) { FensterKanal.instanz.zeige("hilfe") }
+  @IBAction func oeffneEinstellungen(_ sender: Any?) { zeige("set") }
+  @IBAction func oeffneHilfe(_ sender: Any?) { zeige("hilfe") }
+
+  /// DAS FENSTER ZUERST: mit ihm im Dock wechselte die Seite sonst im Verborgenen.
+  private func zeige(_ seite: String) {
+    FensterKanal.nachVorn(mainFlutterWindow)
+    FensterKanal.instanz.zeige(seite)
+  }
 
   /// Ein Klick auf das Symbol im Dock, waehrend das Fenster verkleinert ist.
   override func applicationShouldHandleReopen(

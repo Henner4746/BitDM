@@ -37,6 +37,7 @@ final class DateiKanal: NSObject {
   private let netz = NWPathMonitor()
   private var netzStand: NWPath?
 
+  /// QuickLook haelt seine Quelle nicht selbst fest.
   private var vorschau: Vorschau?
 
   private static var wahlOrdner: URL {
@@ -82,6 +83,9 @@ final class DateiKanal: NSObject {
       case "teile":
         guard let pfad = felder["pfad"] as? String else { return antwort(false) }
         antwort(self.teile(URL(fileURLWithPath: pfad), name: felder["name"] as? String))
+      case "schliesse":
+        FensterKanal.schliesse()
+        antwort(nil)
       case "ohneDatenlimit":
         // Mobilfunk und ein fremder Hotspot sind "teuer", der
         // Datensparmodus "eingeschraenkt". Im Zweifel nein.
@@ -199,7 +203,15 @@ final class DateiKanal: NSObject {
     }
     let dialog = UIDocumentPickerViewController(forExporting: [kopie], asCopy: true)
     dialog.delegate = self
-    beginne(.speichern(antwort, quelle: quelle, kopie: kopie), dialog)
+    guard auftrag == nil, let von = FensterKanal.oberster else {
+      Oeffnungskopie.weg(kopie)
+      return antwort(auftrag == nil ? nil : Self.laeuftSchon)
+    }
+    auftrag = .speichern(antwort, quelle: quelle, kopie: kopie)
+    FensterKanal.zeige(dialog, von: von) { [weak self] in
+      // Gesperrt, bevor ein Ort gewaehlt war.
+      if case .speichern? = self?.auftrag { self?.abgebrochen() }
+    }
   }
 
   /// Liest nach, ob alles angekommen ist. Manche Cloud-Ordner lassen das nicht
@@ -222,29 +234,30 @@ final class DateiKanal: NSObject {
   /// Zeigt die Datei IN BitDM (Vorschau von iOS). Von dort laesst sie sich mit
   /// dem Teilen-Knopf an eine andere App geben. Skripte fuehrt sie nicht aus;
   /// HTML und SVG kommen trotzdem als Text, wie ueberall.
+  ///
+  /// IMMER UNTER EINEM ZWEITEN NAMEN: beim Teilen aus der Vorschau stand sonst der Name auf
+  /// der Platte da, ein Zufallswort.
   private func oeffne(_ url: URL, name: String?, alsText: Bool) -> Bool {
-    var datei = url
-    var kopie: URL?
-    if alsText {
-      guard let k = Oeffnungskopie.lege(url, name: name, alsText: true) else { return false }
-      datei = k
-      kopie = k
-    }
-    let stueck = Vorschaustueck(datei, titel: name)
+    guard let von = FensterKanal.oberster,
+      let kopie = Oeffnungskopie.lege(url, name: name, alsText: alsText)
+    else { return false }
+    let stueck = Vorschaustueck(kopie, titel: name)
     guard QLPreviewController.canPreview(stueck) else {
-      if let k = kopie { Oeffnungskopie.weg(k) }
+      Oeffnungskopie.weg(kopie)
       return teile(url, name: name)
     }
-    guard let von = FensterKanal.oberster else { return false }
-    let v = Vorschau(stueck) { [weak self] in
-      if let k = kopie { Oeffnungskopie.weg(k) }
-      self?.vorschau = nil
-    }
+    let v = Vorschau(stueck)
     vorschau = v
     let seite = QLPreviewController()
     seite.dataSource = v
     seite.delegate = v
-    von.present(seite, animated: true)
+    // UEBER BitDM STATT AN SEINER STELLE. Nimmt die Vorschau die Oberflaeche aus dem Fenster,
+    // meldet Flutter "weggelegt", und BitDM sperrte sich bei jedem Ansehen (25.12.2026).
+    seite.modalPresentationStyle = .overFullScreen
+    FensterKanal.zeige(seite, von: von) { [weak self] in
+      Oeffnungskopie.weg(kopie)
+      self?.vorschau = nil
+    }
     return true
   }
 
@@ -262,6 +275,7 @@ extension DateiKanal: UIDocumentPickerDelegate {
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
     guard let a = auftrag else { return }
     auftrag = nil
+    if case .speichern = a { FensterKanal.fertig() }
     DispatchQueue.global(qos: .userInitiated).async {
       switch a {
       case .eine(let antwort):
@@ -294,6 +308,7 @@ extension DateiKanal: UIDocumentPickerDelegate {
     case .speichern(let antwort, _, let kopie):
       Oeffnungskopie.weg(kopie)
       antwort(nil)
+      FensterKanal.fertig()
     }
   }
 }
@@ -341,16 +356,12 @@ private final class Vorschaustueck: NSObject, QLPreviewItem {
 }
 
 private final class Vorschau: NSObject, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
-  init(_ stueck: Vorschaustueck, zu: @escaping () -> Void) {
-    self.stueck = stueck
-    self.zu = zu
-  }
+  init(_ stueck: Vorschaustueck) { self.stueck = stueck }
   private let stueck: Vorschaustueck
-  private let zu: () -> Void
 
   func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
   func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
     stueck
   }
-  func previewControllerDidDismiss(_ controller: QLPreviewController) { zu() }
+  func previewControllerDidDismiss(_ controller: QLPreviewController) { FensterKanal.fertig() }
 }

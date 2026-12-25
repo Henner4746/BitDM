@@ -351,7 +351,7 @@ extension _AppleChat on _HomeState {
           }
           final bereit = !leer || bilder;
           return Tooltip(
-            message: t('chat_bedienung.planen_pc'),
+            message: t(appleHand ? 'chat_bedienung.planen_halten' : 'chat_bedienung.planen_pc'),
             child: OhneBrowserMenue(
               child: GestureDetector(
                 key: const ValueKey('senden-knopf'),
@@ -404,6 +404,7 @@ extension _AppleChat on _HomeState {
                 Semantics(
                   button: true,
                   toggled: _spracheEinmal,
+                  enabled: true,
                   label: t('onceToggle'),
                   child: AppleDruck(
                     key: const ValueKey('sprache-einmal'),

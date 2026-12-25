@@ -661,6 +661,10 @@ extension _Unterhaltung on _HomeState {
           // Woerterbuch der Tastatur ist eine Kopie, die niemand
           // verschluesselt.
           enableIMEPersonalizedLearning: false,
+          // AUF DEM iPHONE BEGINNT EIN SATZ GROSS, wie in jeder App dort. Anderswo bleibt es,
+          // wie die Leute es kennen.
+          textCapitalization:
+              _aufIphone ? TextCapitalization.sentences : TextCapitalization.none,
           onChanged: (text) {
             _planeEntwurf();
             // Der Hinweis zaehlt mit, bis es passt.

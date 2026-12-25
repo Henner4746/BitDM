@@ -199,6 +199,7 @@ extension _SprachBlase on _HomeState {
         Semantics(
           button: true,
           toggled: _spracheEinmal,
+          enabled: true,
           label: t('onceToggle'),
           child: GestureDetector(
             key: const ValueKey('sprache-einmal'),

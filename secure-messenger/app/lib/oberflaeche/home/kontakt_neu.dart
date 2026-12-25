@@ -108,6 +108,7 @@ extension _KontaktNeu on _HomeState {
   Future<void> _fuegeEin() async {
     final text = await _ablageText();
     if (!mounted) return;
+    if (text == null) return _qrHinweis('n_apple.einsetzenNein');
     final id = findeId(text, gueltig: st.adresseGueltig);
     if (id == null) {
       _qrHinweis('qr_am_pc.keineIdInAblage');
@@ -216,6 +217,9 @@ extension _KontaktNeu on _HomeState {
       return;
     }
     setState(() => reqErgebnis = r.art == Hinzugefuegt.ungueltig ? null : r);
+    // AUF DEM iPHONE GEHT DIE TASTATUR DANN ZU: sie liegt sonst ueber der Karte mit "Chat
+    // öffnen".
+    if (_aufIphone && reqErgebnis != null) FocusManager.instance.primaryFocus?.unfocus();
     // JETZT und nicht erst bei der Zusage: die ist es ja, die man sonst
     // verpasst.
     if (r.art != Hinzugefuegt.ungueltig && r.art != Hinzugefuegt.schonKontakt) {

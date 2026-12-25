@@ -605,10 +605,12 @@ extension _Bausteine on _HomeState {
   /// `toggled` setzt in Android die Merkmale "checkable" und "checked"; die
   /// Vorlesefunktion sagt dann von sich aus "an" oder "aus" dazu. `container`
   /// haelt den Knoten beisammen — sonst verschmilzt der Zustand mit der
-  /// Nachbarzeile und haengt an beiden.
+  /// Nachbarzeile und haengt an beiden. `enabled` braucht das iPhone: ohne
+  /// Angabe haelt es einen Schalter fuer abgeschaltet (25.12.2026).
   Widget toggleRow(String title, String sub, bool on, VoidCallback onTap) =>
       Semantics(
         toggled: on,
+        enabled: true,
         container: true,
         child: settingCard(
           onTap: onTap,

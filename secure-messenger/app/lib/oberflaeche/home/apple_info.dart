@@ -414,6 +414,7 @@ extension _AppleInfo on _HomeState {
         Semantics(
           container: true,
           toggled: mehrfach,
+          enabled: true,
           child: settingCard(
             onTap: um,
             knopf: false,

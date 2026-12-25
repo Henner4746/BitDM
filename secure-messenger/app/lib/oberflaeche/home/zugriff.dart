@@ -726,7 +726,8 @@ extension _Zugriff on _HomeState {
   Widget passwortModal() {
     return scrim(
       titel: t('enrollPw'),
-      onTapOutside: _schliesseBlatt,
+      // SOLANGE ES RECHNET, bleibt das Blatt stehen ([_schliesseBlatt]).
+      onTapOutside: _pwLaeuft ? null : _schliesseBlatt,
       sheetCard(children: [
         Center(
             child: Container(
@@ -839,7 +840,7 @@ extension _Zugriff on _HomeState {
     final laeuft = stickSchritt != null;
     return scrim(
       titel: t('enrollHw'),
-      onTapOutside: laeuft ? () {} : _schliesseBlatt,
+      onTapOutside: laeuft ? null : _schliesseBlatt,
       sheetCard(children: [
         Center(
             child: Container(

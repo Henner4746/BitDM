@@ -138,7 +138,7 @@ extension _AppleRahmen on _HomeState {
       children: [
         LayoutId(
           id: _Platz.inhalt,
-          child: LayoutBuilder(builder: (_, c) => _appleInhalt(c as _Verdeckt)),
+          child: _vorgelesen(2, LayoutBuilder(builder: (_, c) => _appleInhalt(c as _Verdeckt))),
         ),
         LayoutId(
           id: _Platz.rand,
@@ -160,13 +160,16 @@ extension _AppleRahmen on _HomeState {
           LayoutId(
               id: _Platz.ampel,
               child: IgnorePointer(child: _glasForm(const SizedBox.expand()))),
-        LayoutId(id: _Platz.kopf, child: chatDa ? _appleChatKopf() : _appleSeitenKopf()),
+        LayoutId(
+            id: _Platz.kopf,
+            child: _vorgelesen(1, chatDa ? _appleChatKopf() : _appleSeitenKopf())),
         if (chatDa)
-          LayoutId(id: _Platz.fuss, child: _appleChatFuss())
+          LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _appleChatFuss()))
         else if (!breit && reiter.contains(screen))
-          LayoutId(id: _Platz.fuss, child: _appleReiterUnten()),
-        if (chatDa) LayoutId(id: _Platz.nachUnten, child: _appleNachUnten()),
-        if (mitSeite) LayoutId(id: _Platz.seite, child: _appleSeitenleiste()),
+          LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _appleReiterUnten())),
+        if (chatDa) LayoutId(id: _Platz.nachUnten, child: _vorgelesen(3, _appleNachUnten())),
+        if (mitSeite)
+          LayoutId(id: _Platz.seite, child: _vorgelesen(0, _appleSeitenleiste())),
       ],
     );
   }

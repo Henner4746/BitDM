@@ -165,6 +165,15 @@ abstract class DateiWahl {
   /// App sie nimmt.
   Future<bool> teile(String pfad, {String? name}) async => false;
 
+  /// Ob [oeffne] und [teile] selbst eine Kopie anlegen und sie wegraeumen, sobald sie
+  /// ausgedient hat (iPhone). Dann braucht unsere nicht liegen zu bleiben.
+  bool get eigeneKopie => false;
+
+  /// Schliesst alles, was BitDM vom System hat zeigen lassen und was Entschluesseltes zeigt
+  /// oder weitergibt: die Vorschau einer Datei, "Teilen", "Speichern unter". Nur auf dem
+  /// iPhone gehoert das zu BitDM und bliebe ueber dem Sperrbildschirm stehen. Wirft nie.
+  Future<void> schliesse() async {}
+
   /// Ob das Netz gerade nichts kostet: WLAN oder Kabel ohne Datenlimit. Im
   /// Zweifel false — dann wird nichts von selbst geholt.
   Future<bool> ohneDatenlimit() async => false;
@@ -209,6 +218,12 @@ class SystemDateiWahl extends DateiWahl {
           defaultTargetPlatform == TargetPlatform.iOS);
   @override
   Future<bool> teile(String pfad, {String? name}) => Dateien.teile(pfad, name: name);
+  @override
+  bool get eigeneKopie => !imBrowser && defaultTargetPlatform == TargetPlatform.iOS;
+  @override
+  Future<void> schliesse() async {
+    if (eigeneKopie) await Dateien.schliesse();
+  }
   @override
   Future<bool> ohneDatenlimit() => Dateien.ohneDatenlimit(imBrowser: imBrowser);
 }
@@ -484,6 +499,17 @@ class Dateien {
           false;
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Siehe [DateiWahl.schliesse].
+  static Future<void> schliesse() async {
+    try {
+      await _kanal.invokeMethod<void>('schliesse');
+    } on MissingPluginException {
+      // Ein Test.
+    } on PlatformException {
+      // Dann war nichts offen.
     }
   }
 

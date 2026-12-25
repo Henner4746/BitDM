@@ -58,12 +58,20 @@ PIDS=()
 aufraeumen() {
   set +e
   pkill -f "$AUS/BitDM-Probe.app" 2>/dev/null || true
-  # Erst die Kinder: testaufbau.py nimmt Relay und Zwischenlager bei SIGTERM
-  # nicht mit, und ein Relay von gestern verfaelscht den naechsten Lauf.
+  # testaufbau.py beendet Relay und Zwischenlager selbst und raeumt seinen Ordner weg.
+  # Darauf warten: ein Relay von gestern verfaelscht den naechsten Lauf. Haengt es, dann
+  # mit Gewalt, und die Kinder dazu.
+  for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null; done
+  for _ in $(seq 1 24); do
+    da=""
+    for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill -0 "$p" 2>/dev/null && da=ja; done
+    [ -n "$da" ] || break
+    sleep 0.5
+  done
   for p in "${PIDS[@]:-}"; do
     [ -n "$p" ] || continue
     pkill -P "$p" 2>/dev/null
-    kill "$p" 2>/dev/null
+    kill -9 "$p" 2>/dev/null
   done
   # Nur Eintraege, die dieser Lauf angelegt hat: mit Namen UND Kennung.
   for dienst in bitdm-probe-ben bitdm-probe-bund $([ "$WAS" = mac ] && echo BitDM-Probe); do

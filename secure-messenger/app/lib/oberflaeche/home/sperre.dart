@@ -557,6 +557,24 @@ extension _Sperre on _HomeState {
   Future<void> _entsperreMitBiometrie() =>
       _versucheEntsperren(st.entsperreMitBiometrie);
 
+  /// iPhone: BEIM OEFFNEN FRAGT FACE ID EINMAL VON SELBST, wie bei jeder App damit. Nach
+  /// "Abbrechen" oder einem fremden Gesicht nur noch auf Tipp, und dann ohne Meldung: den
+  /// Dialog hat der Nutzer ja gerade gesehen.
+  ///
+  /// ERST, WENN HOME DIE SPERRE KENNT ([_warGesperrt]): beim Zurueckkommen geht die Datenbank
+  /// womoeglich gerade erst zu.
+  void _frageBioVonSelbst() {
+    if (!_bioFaellig || !_aufIphone || !_warGesperrt || !st.gesperrt || _oeffnetGerade) return;
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    _bioFaellig = false;
+    if (_sperrHilfe ||
+        !st.hatFaktor(UnlockFactorKind.biometric) ||
+        st.ungueltigeFaktoren.contains(UnlockFactorKind.biometric)) {
+      return;
+    }
+    unawaited(_versucheEntsperren(st.entsperreMitBiometrie, leise: true));
+  }
+
   Future<void> _entsperreMitGeraetePin() =>
       _versucheEntsperren(st.entsperreMitGeraetePin);
 
@@ -574,7 +592,7 @@ extension _Sperre on _HomeState {
     await _versucheEntsperren(() => st.entsperreMitPasswort(eingabe));
   }
 
-  Future<void> _versucheEntsperren(Future<bool> Function() tun) async {
+  Future<void> _versucheEntsperren(Future<bool> Function() tun, {bool leise = false}) async {
     if (_oeffnetGerade) return;
     setState(() {
       lockFehler = null;
@@ -588,7 +606,7 @@ extension _Sperre on _HomeState {
       // und soll aussehen wie frisch installiert (AppState._entsperreMit);
       // bis 22.11.2026 stand "Entsperren fehlgeschlagen" danach noch auf dem
       // Einrichtungsbildschirm — ein Hinweis fuer den, der zugesehen hat.
-      if (!ok && mounted && st.hatIdentitaet) {
+      if (!ok && !leise && mounted && st.hatIdentitaet) {
         setState(() => lockFehler = t('unlockFailed'));
       }
     } on UnlockFailedException {
@@ -596,7 +614,7 @@ extension _Sperre on _HomeState {
       // beschaedigtes Fach sollen von aussen gleich aussehen. Ein Fehler, der
       // sie unterscheidet, ist ein Hinweis fuer jeden, der Passwoerter
       // durchprobiert. Beim Stick ist es umgekehrt — siehe _stickMeldung.
-      if (mounted) setState(() => lockFehler = t('unlockFailed'));
+      if (mounted && !leise) setState(() => lockFehler = t('unlockFailed'));
     } catch (e) {
       if (mounted) setState(() => lockFehler = _stickMeldung(e));
     } finally {

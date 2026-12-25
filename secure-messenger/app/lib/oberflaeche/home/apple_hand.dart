@@ -54,6 +54,12 @@ extension _AppleHand on _HomeState {
     );
   }
 
+  /// IN DIESER REIHENFOLGE LIEST DIE VORLESEFUNKTION, von klein nach gross. Nach der Lage
+  /// geordnet kaeme der Inhalt zuerst: er beginnt am Rand des Schirms, unter dem Kopf. "Zurück"
+  /// und der Name standen deshalb hinter allen Nachrichten.
+  Widget _vorgelesen(double wann, Widget kind) =>
+      Semantics(container: true, sortKey: OrdinalSortKey(wann), child: kind);
+
   /// Eine Seite: Inhalt, weicher Rand, Glas, und darauf Kopf und Fuss.
   Widget _handSeite(String id) {
     final f = _apple!;
@@ -81,8 +87,8 @@ extension _AppleHand on _HomeState {
               children: [
                 LayoutId(
                   id: _Platz.inhalt,
-                  child: LayoutBuilder(
-                      builder: (_, c) => _mitSchirm(id, () => _handInhalt(id, c as _Verdeckt))),
+                  child: _vorgelesen(2, LayoutBuilder(
+                      builder: (_, c) => _mitSchirm(id, () => _handInhalt(id, c as _Verdeckt)))),
                 ),
                 LayoutId(
                     id: _Platz.rand,
@@ -92,12 +98,14 @@ extension _AppleHand on _HomeState {
                 LayoutId(id: _Platz.glas, child: const GlasEbeneHier()),
                 LayoutId(
                     id: _Platz.kopf,
-                    child: _mitSchirm(id, () => chatDa ? _appleChatKopf() : _handKopf(id))),
+                    child: _vorgelesen(
+                        1, _mitSchirm(id, () => chatDa ? _appleChatKopf() : _handKopf(id)))),
                 if (chatDa)
-                  LayoutId(id: _Platz.fuss, child: _mitSchirm(id, _appleChatFuss))
+                  LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _mitSchirm(id, _appleChatFuss)))
                 else if (unten)
-                  LayoutId(id: _Platz.fuss, child: _handReiter(id)),
-                if (chatDa) LayoutId(id: _Platz.nachUnten, child: _appleNachUnten()),
+                  LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _handReiter(id))),
+                if (chatDa)
+                  LayoutId(id: _Platz.nachUnten, child: _vorgelesen(3, _appleNachUnten())),
               ],
             ),
           ),
@@ -682,10 +690,16 @@ class _HandStapelState extends State<_HandStapel> with SingleTickerProviderState
               offstage: w >= 1,
               child: TickerMode(
                 enabled: w < 1,
-                child: Transform.translate(
-                    offset: Offset(-breite * .3 * w, 0),
-                    transformHitTests: false,
-                    child: IgnorePointer(ignoring: w > 0, child: haus)),
+                // UND OHNE FOKUS: [Offstage] nimmt ihn nicht weg. Wer einen Chat aus der Suche
+                // oeffnete, schrieb seine Nachricht sonst ins verdeckte Suchfeld, und mit
+                // einer Tastatur wanderte Tab durch die Liste darunter.
+                child: ExcludeFocus(
+                  excluding: widget.oben != null,
+                  child: Transform.translate(
+                      offset: Offset(-breite * .3 * w, 0),
+                      transformHitTests: false,
+                      child: IgnorePointer(ignoring: w > 0, child: haus)),
+                ),
               ),
             ),
             if (w > 0 && w < 1)

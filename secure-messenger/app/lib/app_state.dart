@@ -1902,6 +1902,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// daran vorbei.
   Future<void> sperreWieder() async {
     if (faktoren.isEmpty) return;
+    // ZUERST, was ueber BitDM liegt: auf dem iPhone blieb eine geoeffnete Datei sonst vor dem
+    // Sperrbildschirm stehen, lesbar und zum Weitergeben (25.12.2026).
+    unawaited(dateien.schliesse());
     _weggelegtUm = null;
     _hintergrundSperre?.cancel();
     _hintergrundSperre = null;
@@ -4280,7 +4283,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         : await anhangAlsDatei(a.chatId, a.messageId);
     if (klar == null) return null;
     final ging = await reiche(klar.path);
-    if (ging) {
+    if (ging && !dateien.eigeneKopie) {
       _extern[schluessel] = klar;
     } else {
       _extern.remove(schluessel);
@@ -5713,6 +5716,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// "alles loeschen" und nach einer Abmeldung (docs/GERAETEABMELDUNG.md).
   /// [walletBleibt]: nur nach einer Abmeldung, siehe [_nachAbmeldung].
   Future<void> _vergissIdentitaet({bool walletBleibt = false}) async {
+    unawaited(dateien.schliesse()); // Wie in [sperreWieder].
     // DIE FACHDATEI AUCH HIER, nicht nur im Kern. Der echte Kern loescht sie
     // ueber seinen Schluesselspeicher mit — aber "alles loeschen" ist genau
     // die Stelle, an der ein vergessener Rest am teuersten ist: eine Fachdatei

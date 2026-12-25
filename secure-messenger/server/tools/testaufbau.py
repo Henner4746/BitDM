@@ -40,7 +40,14 @@ RELAY_PORT = int(os.environ.get("BITDM_TEST_RELAY_PORT", 8080))
 LAGER_PORT = int(os.environ.get("BITDM_TEST_LAGER_PORT", 8099))
 
 
+def _beendet(_nr, _bild) -> None:
+    # SIGTERM WIE STRG+C: ohne das liefen Relay und Zwischenlager weiter, und der
+    # Arbeitsordner blieb liegen (33 davon auf dem Mac, 25.12.2026).
+    raise KeyboardInterrupt
+
+
 def main() -> int:
+    signal.signal(signal.SIGTERM, _beendet)
     arbeit = Path(tempfile.mkdtemp(prefix="bitdm-test-"))
     blobs = arbeit / "blobs"
     blobs.mkdir()

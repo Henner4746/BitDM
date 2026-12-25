@@ -594,8 +594,11 @@ class _OhneBlende<T> extends DialogRoute<T> {
 /// Ein Blatt vom unteren Rand, wie unter iOS 26: es schwebt, ringsum bleibt etwas Luft, und
 /// nach unten ziehen schliesst es.
 class _VonUnten extends StatefulWidget {
-  const _VonUnten({required this.child, this.auf, this.zu});
+  const _VonUnten({required this.child, this.auf, this.zu, this.fest = false});
   final Widget child;
+
+  /// Laesst sich gerade nicht schliessen: losgelassen federt es zurueck.
+  final bool fest;
 
   /// Wie weit es da ist, und was es schliesst. Ohne: die Route darum.
   final Animation<double>? auf;
@@ -615,16 +618,24 @@ class _VonUntenState extends State<_VonUnten> with SingleTickerProviderStateMixi
     super.initState();
     _zurueck.addListener(() =>
         setState(() => _weg = _von * (1 - Curves.easeOutCubic.transform(_zurueck.value))));
+    widget.auf?.addStatusListener(_wiederDa);
+  }
+
+  /// Schloss es sich doch nicht ([_HandUeberlagerState._zu]), kommt es dort wieder herein, wo es
+  /// vor dem Ziehen stand.
+  void _wiederDa(AnimationStatus s) {
+    if (s == AnimationStatus.forward && _weg != 0) setState(() => _weg = 0);
   }
 
   @override
   void dispose() {
+    widget.auf?.removeStatusListener(_wiederDa);
     _zurueck.dispose();
     super.dispose();
   }
 
   void _los(double schwung) {
-    if (_weg > 110 || schwung > 700) {
+    if (!widget.fest && (_weg > 110 || schwung > 700)) {
       if (widget.zu case final zu?) {
         zu();
       } else {
@@ -735,7 +746,17 @@ class _HandUeberlagerState extends State<HandUeberlager> with SingleTickerProvid
     final zu = widget.zu;
     if (zu == null || _auf.status == AnimationStatus.reverse) return;
     if (Bewegung.aus(context)) return zu();
-    unawaited(_auf.reverse().then((_) => mounted ? zu() : null));
+    unawaited(_auf.reverse().then((_) {
+      if (!mounted) return;
+      zu();
+      // HAT ES SICH NICHT SCHLIESSEN LASSEN, KOMMT ES WIEDER: sonst laege es unsichtbar ueber
+      // allem, und die Meldung darauf saehe niemand.
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) {
+          if (mounted) unawaited(_auf.forward());
+        })
+        ..ensureVisualUpdate();
+    }));
   }
 
   @override
@@ -749,7 +770,7 @@ class _HandUeberlagerState extends State<HandUeberlager> with SingleTickerProvid
         if (widget.mitte)
           _Mitte(breite: 400, auf: _auf, child: widget.child)
         else
-          _VonUnten(auf: _auf, zu: widget.zu == null ? () {} : _zu, child: widget.child),
+          _VonUnten(auf: _auf, zu: _zu, fest: widget.zu == null, child: widget.child),
       ]);
 }
 

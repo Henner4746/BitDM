@@ -17,7 +17,7 @@ import 'package:flutter/material.dart' hide ConnectionState, showDialog;
 import 'package:flutter/widgets.dart' as flutter show ConnectionState;
 import 'package:flutter/rendering.dart' show BoxHitTestResult, BoxParentData, RenderShiftedBox;
 import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation, Tolerance;
-import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction, OrdinalSortKey;
 import 'package:flutter/services.dart';
 import '../app_state.dart';
 import '../core/messenger_core.dart';
@@ -756,6 +756,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       setState(() => screen = st.hatIdentitaet ? 'chats' : 'onboard');
       _erinnereAnWoerter();
       unawaited(_leseHinweise());
+      _bioFaellig = st.gesperrt;
+      _frageBioVonSelbst();
     });
   }
 
@@ -814,6 +816,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _uebernimmEinstellungen();
     _erinnereAnWoerter();
     setState(() {});
+    _frageBioVonSelbst();
   }
 
   // ── Felder mit Geheimnissen: _raeumeOberflaecheAuf (gleich darunter) leert
@@ -906,6 +909,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     );
   }
 
+  /// iPhone: ob BitDM weg war, und ob Face ID beim Zurueckkommen noch einmal von selbst
+  /// fragen soll ([_Sperre._frageBioVonSelbst]).
+  bool _warWeg = false, _bioFaellig = false;
+
   /// Seit wann BitDM gesperrt im Hintergrund liegt.
   DateTime? _sperreVerlassenUm;
 
@@ -946,6 +953,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         st.fensterFokus(true);
         st.vordergrund(true);
         _vergissHalbeWoerter();
+        // NUR, WENN BitDM WIRKLICH WEG WAR: auch nach der Frage nach dem Gesicht selbst kommt
+        // `resumed`, und nach "Abbrechen" kaeme sie sonst gleich wieder.
+        if (_warWeg) _bioFaellig = st.gesperrt;
+        _warWeg = false;
+        _frageBioVonSelbst();
         // Falls die Meldung "neu" des Kanals verloren ging (Dart war noch
         // nicht so weit): beim Zurueckkommen noch einmal nachsehen.
         unawaited(_teilen.pruefe());
@@ -953,6 +965,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:
+        _warWeg = true;
         // EINE LAUFENDE AUFNAHME HAELT AN. Sonst nahm das Mikrofon weiter auf,
         // waehrend die App laengst verdeckt war. Bis 22.12.2026 wurde sie
         // dabei still verworfen; jetzt wartet sie als Karte.
@@ -1045,6 +1058,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     'n_sperre.bioAnderer': 'n_apple.bioAnderer', 'n_sperre.bioWoerter': 'n_apple.bioWoerter',
     'n_sperre.bioFertig': 'n_apple.bioFertig', 'n_sperre.neuNachFinger': 'n_apple.bioNeuNach',
     'n_sperre.neuBio': 'n_apple.bioNeu', 'n_sperre.nurBio': 'n_apple.bioNur',
+    'panicPwNoPw': 'n_apple.panikOhnePw',
   };
 
   /// Dasselbe auf dem iPhone, dort mit dem Namen seines Sensors.
@@ -1054,6 +1068,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     'n_sperre.bioAnderer': 'n_apple.bioHandAnderer', 'n_sperre.bioWoerter': 'n_apple.bioHandWoerter',
     'n_sperre.bioFertig': 'n_apple.bioHandFertig', 'n_sperre.neuNachFinger': 'n_apple.bioHandNeuNach',
     'n_sperre.neuBio': 'n_apple.bioHandNeu', 'n_sperre.nurBio': 'n_apple.bioHandNur',
+    'panicPwNoPw': 'n_apple.panikOhnePwHand',
   };
 
   /// Am Rechner und im Browser "Geraet" statt "Telefon" — siehe

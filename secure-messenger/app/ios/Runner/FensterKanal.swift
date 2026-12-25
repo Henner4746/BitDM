@@ -45,17 +45,52 @@ final class FensterKanal {
     return v
   }
 
+  // MARK: Was Entschluesseltes zeigt
+  //
+  // EINE VORSCHAU, "TEILEN" UND "SPEICHERN UNTER" LIEGEN UEBER DER OBERFLAECHE, und Flutter weiss
+  // nichts davon. Sperrt sich BitDM, stand die entschluesselte Datei deshalb weiter da, zum
+  // Lesen, Kopieren und Weitergeben (gefunden am 25.12.2026). [schliesse] nimmt sie samt allem
+  // weg, was sie selbst noch geoeffnet haben; gerufen wird es von AppState.sperreWieder.
+
+  private struct Offen {
+    weak var seite: UIViewController?
+    let danach: () -> Void
+  }
+  private static var offen: Offen?
+
+  /// Ob gerade etwas davon zu sehen ist.
+  static var zeigtEtwas: Bool { offen?.seite?.presentingViewController != nil }
+
+  /// Zeigt [seite] und merkt sie sich. [danach] raeumt auf und laeuft genau einmal: beim
+  /// Sperren, oder wenn der Aufrufer [fertig] sagt.
+  static func zeige(_ seite: UIViewController, von: UIViewController, danach: @escaping () -> Void) {
+    fertig()
+    offen = Offen(seite: seite, danach: danach)
+    von.present(seite, animated: true)
+  }
+
+  static func fertig() {
+    let o = offen
+    offen = nil
+    o?.danach()
+  }
+
+  static func schliesse() {
+    offen?.seite?.presentingViewController?.dismiss(animated: false)
+    fertig()
+  }
+
   static func zeigeTeilen(_ was: [Any], danach: @escaping () -> Void) -> Bool {
     guard let von = oberster else { return false }
     let blatt = UIActivityViewController(activityItems: was, applicationActivities: nil)
-    blatt.completionWithItemsHandler = { _, _, _, _ in danach() }
+    blatt.completionWithItemsHandler = { _, _, _, _ in fertig() }
     // Das iPad braucht einen Ort, an dem das Menue haengt, sonst stuerzt es ab.
     if let popover = blatt.popoverPresentationController {
       popover.sourceView = von.view
       popover.sourceRect = CGRect(x: von.view.bounds.midX, y: von.view.bounds.midY, width: 0, height: 0)
       popover.permittedArrowDirections = []
     }
-    von.present(blatt, animated: true)
+    zeige(blatt, von: von, danach: danach)
     return true
   }
 }
