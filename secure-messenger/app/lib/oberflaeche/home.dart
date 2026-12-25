@@ -98,8 +98,12 @@ import 'apple_spiegel.dart';
 import 'apple_stil.dart';
 import 'apple_teile.dart';
 import 'apple_zeichen.dart';
+import 'glas_bewegung.dart';
 import 'glas_ebene.dart';
+import 'glas_eigen.dart';
+import 'glas_guete.dart';
 import 'glas_rand.dart';
+import 'glas_schrift.dart';
 import 'systemschrift.dart';
 import 'browser_menue.dart';
 import 'chat_gesten.dart';
@@ -130,6 +134,7 @@ part 'home/apple_hand.dart';
 part 'home/apple_info.dart';
 part 'home/apple_liste.dart';
 part 'home/apple_wallet.dart';
+part 'home/glas_teile.dart';
 part 'home/sperre.dart';
 part 'home/zugriff.dart';
 part 'home/notfall.dart';
@@ -663,6 +668,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       Glas.instanz.stand.addListener(_glasGeaendert);
       unawaited(Glas.instanz.frage());
       unawaited(_frageTouchId());
+    } else {
+      // Den Stand fuellt core/glas_stand_eigen.dart, wo BitDM das Glas selbst zeichnet.
+      Glas.instanz.stand.addListener(_glasGeaendert);
     }
     if (_amMac) {
       Feldnamen.horche();
@@ -1229,7 +1237,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _planeSprung();
     _missNavigation();
 
-    if (_glasHier) Glas.instanz.setze(an: _apple != null);
+    if (_glasHier || _glasEigen) Glas.instanz.setze(an: _apple != null);
+    if (_glasEigen) _glasNachfuehren();
     if (_amMac) {
       // GESPERRT BLEIBT ES, WIE ES WAR: die Einstellung liegt in der
       // Datenbank, und die ist dann zu. Sperrt sich BitDM bei geschlossenem
@@ -1342,7 +1351,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
                 // Bis Android 14 legte Flutter hier von sich aus ein Viertel
                 // Schwarz hinter die Uhr: im hellen Thema ein grauer Balken.
                 statusBarColor: Colors.transparent,
-                systemNavigationBarColor: p.navbg,
+                // Eigenes Glas reicht unter der Knopfleiste durch.
+                systemNavigationBarColor: hand && eigenesGlas ? Colors.transparent : p.navbg,
                 systemNavigationBarDividerColor: Colors.transparent,
                 systemNavigationBarIconBrightness:
                     _schriftThema.dunkel ? Brightness.light : Brightness.dark,

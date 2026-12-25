@@ -96,6 +96,30 @@ class Fenster {
     }
   }
 
+  static (int?, bool)? _titel;
+
+  /// Faerbt die Titelleiste des Systems wie den Inhalt darunter, oder gibt ihr mit null ihre
+  /// eigene Farbe zurueck. Windows ab 11 (flutter_window.cpp) und Linux (fenster.cc), fuer das
+  /// Thema "Glas". Die Knoepfe darin bleiben die des Systems. Wirft nie; geschickt wird nur,
+  /// was neu ist, und ohne das Thema nie etwas.
+  static Future<void> titelfarbe(int? farbe, {required bool dunkel}) async {
+    if (kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.windows &&
+            defaultTargetPlatform != TargetPlatform.linux) {
+      return;
+    }
+    final jetzt = (farbe, dunkel);
+    if (_titel == jetzt || _titel == null && farbe == null) return;
+    _titel = jetzt;
+    try {
+      await _kanal.invokeMethod<void>('titelfarbe', {'farbe': farbe, 'dunkel': dunkel});
+    } on MissingPluginException {
+      // Ein Test.
+    } on PlatformException {
+      // Dann bleibt sie, wie sie war.
+    }
+  }
+
   /// Nur am Mac: ob die Schreibmarke gerade in einem verdeckten Passwortfeld steht.
   /// Dann antwortet AppKit den Bedienungshilfen mit Punkten (VerdecktesFeld.swift).
   /// Wirft nie.

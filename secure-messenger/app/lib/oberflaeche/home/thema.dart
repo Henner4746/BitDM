@@ -22,6 +22,11 @@ extension _Thema on _HomeState {
       {Duration dauer = const Duration(milliseconds: 350), bool sofort = false}) {
     if (neu.id == _thema.id && _vonThema == null) return;
     final ohneBewegung = Bewegung.aus(context);
+    // Schrift, Zeichen und Brechung holt es sich erst jetzt (glas_schrift.dart).
+    if (neu.apple != null && eigenesGlas) {
+      unawaited(GlasSchriften.lade());
+      unawaited(EigeneGlasEbene.lade());
+    }
     // ZU UND VON "LIQUID GLASS" OHNE UEBERBLENDEN: dort ist nicht die Farbe
     // anders, sondern das ganze Fenster.
     if (sofort || ohneBewegung || neu.apple != null || _apple != null) {
@@ -84,6 +89,8 @@ extension _Thema on _HomeState {
   /// Thema sofort da: das ist kein Wechsel, den jemand sehen wollte.
   void _uebernimmEinstellungen() {
     final e = st.einstellungen;
+    // Gesperrt gilt, was zuletzt galt: die Einstellungen sind dann zu.
+    if (_glasEigen && st.bereit && !st.gesperrt) GlasGuete.nimm(e.glasStufe);
     // Gesperrt nach einem Kaltstart sind die Einstellungen noch zu; dann gilt
     // der Zettel mit Sprache und Thema (app_state_anzeige.dart).
     if (st.anzeigeThemaId != _gemeldetesThema) {
@@ -201,7 +208,9 @@ extension _Thema on _HomeState {
   TextStyle _alsKennung(TextStyle stil, {bool wenn = true}) =>
       _apple == null || !wenn
           ? stil
-          : stil.copyWith(fontFamily: sfMono, letterSpacing: 0, fontVariations: const []);
+          : eigenesGlas
+              ? glasKennung(stil)
+              : stil.copyWith(fontFamily: sfMono, letterSpacing: 0, fontVariations: const []);
 
   // ---- fonts (bundled locally; the app never fetches them at runtime) ----
   //
@@ -249,7 +258,8 @@ extension _Thema on _HomeState {
     }
     _themaGewaehlt = true;
     try {
-      await st.setzeEinstellungen(st.einstellungen.copyWith(thema: id));
+      // "GLAS" NEU GEWAEHLT FAENGT MIT DER SCHOENSTEN FASSUNG AN und misst noch einmal.
+      await st.setzeEinstellungen(st.einstellungen.copyWith(thema: id, glasStufe: ''));
     } finally {
       // Kam keine Aenderung an (etwa weil das Speichern scheiterte), darf
       // die naechste, nicht gewaehlte nicht ueberblenden.
@@ -260,6 +270,8 @@ extension _Thema on _HomeState {
   /// Die Themen als Kacheln: jede zeigt ihre eigenen Farben und Schrift, nicht
   /// die des gerade gueltigen Themas — sonst saehe man nicht, wohin man geht.
   Widget themenWahl() {
+    // Die Kachel von "Glas" zeigt schon seine Schrift.
+    if (eigenesGlas) unawaited(GlasSchriften.lade());
     final gewaehlt = st.einstellungen.thema;
     return LayoutBuilder(builder: (context, platz) {
       final breite = ((platz.maxWidth - 16) / 3).floorToDouble();
@@ -373,6 +385,12 @@ extension _Thema on _HomeState {
     );
   }
 
+  String get _glasSatz => eigenesGlas
+      ? 'n_glas.sub'
+      : appleHand
+          ? 'n_apple.glasSubHand'
+          : 'n_apple.glasSub';
+
   /// Die Kachel von "Liquid Glass": ein kleines Fenster mit Seitenleiste, Blasen und
   /// Schreibzeile vor einem bunten Schreibtisch.
   Widget _appleKachel(Thema th, AppleFarben f, double breite, bool gewaehlt) {
@@ -390,7 +408,7 @@ extension _Thema on _HomeState {
     return Semantics(
       button: true,
       selected: gewaehlt,
-      label: '${th.nameIn(lang)}. ${t(appleHand ? 'n_apple.glasSubHand' : 'n_apple.glasSub')}',
+      label: '${th.nameIn(lang)}. ${t(_glasSatz)}',
       excludeSemantics: true,
       onTap: () => _waehleThema(th.id),
       child: GestureDetector(
@@ -443,7 +461,7 @@ extension _Thema on _HomeState {
                   Text(th.nameIn(lang),
                       style: systemschrift(14, gewicht: FontWeight.w600, farbe: f.text)),
                   const SizedBox(height: 2),
-                  Text(t(appleHand ? 'n_apple.glasSubHand' : 'n_apple.glasSub'), style: systemschrift(11.5, farbe: f.text2, hoehe: 1.3)),
+                  Text(t(_glasSatz), style: systemschrift(11.5, farbe: f.text2, hoehe: 1.3)),
                 ]),
               ),
             ),

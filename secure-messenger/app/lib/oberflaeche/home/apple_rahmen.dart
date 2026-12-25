@@ -150,6 +150,7 @@ extension _AppleRahmen on _HomeState {
     // Die Liste im schmalen Fenster rollt nicht unter den Kopf: dort stehen Titel, Suche
     // und Filter.
     final rollt = breit || screen != 'chats';
+    final glas = LayoutId(id: _Platz.glas, child: GlasEbene(_glas));
     return CustomMultiChildLayout(
       delegate: _AppleAnordnung(links: _appleLinks, buendig: _leisteBuendig),
       children: [
@@ -157,10 +158,15 @@ extension _AppleRahmen on _HomeState {
           id: _Platz.inhalt,
           child: LayoutBuilder(builder: (_, c) => _vorgelesen(2, _appleInhalt(c as _Verdeckt))),
         ),
+        // EIGENES GLAS LIEGT UNTER DEM RAND, Apples darueber (glas_teile.dart).
+        if (eigenesGlas) glas,
         LayoutId(
           id: _Platz.rand,
           child: LayoutBuilder(
-            builder: (_, c) => GlasRand(
+            builder: (_, c) => eigenesGlas
+                ? _glasRandDarueber(
+                    kopf: rollt ? (c as _Verdeckt).kopf : 0, fuss: (c as _Verdeckt).fuss)
+                : GlasRand(
               formen: _glas,
               kopf: rollt ? (c as _Verdeckt).kopf : 0,
               fuss: (c as _Verdeckt).fuss,
@@ -170,7 +176,7 @@ extension _AppleRahmen on _HomeState {
             ),
           ),
         ),
-        LayoutId(id: _Platz.glas, child: GlasEbene(_glas)),
+        if (!eigenesGlas) glas,
         // DIE DREI KNOEPFE DES FENSTERS AUF EIGENEM GLAS, wo keine Seitenleiste
         // darunter liegt. Sonst stuenden sie mitten in einer Nachricht.
         if (!mitSeite && f.stand.oben > 0)
@@ -532,6 +538,13 @@ class _UnterDerLeiste extends CustomPainter {
           flaeche,
           Paint()
             ..shader = ui.Gradient.linear(flaeche.topCenter, flaeche.bottomCenter, [oben, unten]))
+      // UNTER EINER TITELLEISTE DES SYSTEMS (Thema "Glas") auch nach oben: sie hat die Farbe des
+      // Grunds, und der Ton begaenne sonst mit einer Kante.
+      ..drawRect(
+          Rect.fromLTWH(0, 0, links + 40, f.stand.eigen && !kIsWeb ? 70 : 0),
+          Paint()
+            ..shader = ui.Gradient.linear(
+                Offset.zero, const Offset(0, 70), [f.grund, f.grund.withValues(alpha: 0)]))
       // Zum Inhalt hin laeuft er aus.
       ..drawRect(
           Rect.fromLTWH(links - 60, 0, 100, size.height),

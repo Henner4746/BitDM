@@ -13,6 +13,7 @@ import '../core/glas.dart';
 import '../data.dart';
 import '../themen.dart';
 import 'app_thema.dart';
+import 'glas_schrift.dart' show glasOpsz;
 import 'lesbar.dart';
 import 'systemschrift.dart';
 
@@ -150,7 +151,10 @@ class AppleFarben {
     schleier = ohneSchleier
         ? const Color(0x00000000)
         : (dunkel ? const Color(0xFF000000) : const Color(0xFFFFFFFF))
-            .withValues(alpha: dunkel ? mass(0.22, 0.26) : 0.1);
+            .withValues(
+                // EIGENES GLAS LAESST DORT MEHR DURCH als Apples (glas_eigen.dart), und
+                // daempft dafuer hier: vor reinem Gruen waeren es sonst 4,3 : 1.
+                alpha: dunkel ? mass(0.22, stand.eigen ? 0.36 : 0.26) : 0.1);
     // "Hoher Kontrast" in BitDM selbst: Schrift und Linien, das Glas bleibt.
     trenner = hoch ? glasText.withValues(alpha: 0.5) : f('trenner');
     akzent = f('akzent');
@@ -379,13 +383,16 @@ Thema? liquidGlassThema(GlasStand stand, {bool hoch = false}) {
   final f = AppleFarben(stand, hoch: hoch);
   return Thema(
     id: liquidGlassId,
-    name: const {'en': 'Liquid Glass', 'de': 'Liquid Glass'},
+    // DEN NAMEN GIBT ES NUR, WO DAS GLAS VON APPLE IST.
+    name: stand.eigen
+        ? const {'en': 'Glass', 'de': 'Glas'}
+        : const {'en': 'Liquid Glass', 'de': 'Liquid Glass'},
     pal: f.pal,
     avatar: [f.akzent, f.text2, f.trenner, f.akzentText, f.gruppe, f.blase],
     dunkel: f.dunkel,
-    anzeigeSchrift: sfPro,
-    monoSchrift: sfPro,
-    textSchrift: sfPro,
+    anzeigeSchrift: appleText,
+    monoSchrift: appleText,
+    textSchrift: appleText,
     // KEIN ZEICHENSALAT: eine Nachricht steht hier gleich da.
     chiffre: '',
     apple: f,
@@ -395,13 +402,13 @@ Thema? liquidGlassThema(GlasStand stand, {bool hoch = false}) {
 /// Das Thema fuer alles, was Flutter selbst zeichnet ([bitThema]), in Apples
 /// Schriften und Formen.
 ThemeData appleThemaDaten(Pal p, AppleFarben f) {
-  final grund = bitThema(p, dunkel: f.dunkel, mono: sfPro, text: sfPro);
+  final grund = bitThema(p, dunkel: f.dunkel, mono: appleText, text: appleText);
   TextStyle s(double g, [FontWeight w = FontWeight.w400, Color? farbe]) =>
       systemschrift(g, gewicht: w, farbe: farbe ?? p.ink)
           .copyWith(fontFamilyFallback: symbolSchriften);
   // OHNE GEWICHT IN DEN ACHSEN: viele Stellen setzen am geerbten Stil nur
   // `fontWeight`, und eine feste Achse ginge dem vor.
-  final text = s(13).copyWith(fontVariations: const [FontVariation('opsz', 17)]);
+  final text = s(13).copyWith(fontVariations: [FontVariation('opsz', eigenesGlas ? glasOpsz(13) : 17)]);
   RoundedSuperellipseBorder rund(double r) => RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(r), side: BorderSide(color: f.linie));
   final knopf = TextButton.styleFrom(

@@ -265,7 +265,9 @@ extension _Einstellungen on _HomeState {
           settingHead(t('appearance'),
               t(_apple == null
                   ? 'appearanceSub'
-                  : appleHand
+                  : eigenesGlas
+                      ? 'n_glas.folgt'
+                      : appleHand
                       ? 'n_apple.folgtHand'
                       : 'n_apple.folgtMac')),
           const SizedBox(height: 10),

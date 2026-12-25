@@ -64,8 +64,9 @@ extension _AppleBausteine on _HomeState {
         child: AppleRing(
           an: fokus,
           farbe: f.akzent,
-          child: GlasForm(
+          child: GlasKommt(an: blende, weg: weg, bau: (sicht) => GlasDruck(druck: druck, child: GlasForm(
             formen: _glas,
+            sicht: sicht,
             griff: imTitel,
             lebendig: !f.deckend,
             zeichen: f.deckend ? null : zeichen,
@@ -73,7 +74,7 @@ extension _AppleBausteine on _HomeState {
             zeichenGewicht: Gewicht.mittel,
             zeichenFarbe: farbe ?? f.glasText,
             ton: ton,
-            schleier: appleHand && ton == null ? f.schleier : null,
+            schleier: (appleHand || eigenesGlas) && ton == null ? f.schleier : null,
             blende: blende,
             weg: weg,
             deckend: f.deckend ? (druck ? f.gruppe : ton ?? f.tafel) : null,
@@ -86,7 +87,7 @@ extension _AppleBausteine on _HomeState {
                           groesse: zeichenGroesse, gewicht: Gewicht.mittel, farbe: farbe ?? f.glasText))
                   : null,
             ),
-          ),
+          ))),
         ),
       )),
     ));

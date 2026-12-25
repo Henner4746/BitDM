@@ -291,6 +291,9 @@ class MainActivity : FlutterFragmentActivity() {
                     "zeigtKopiertes" ->
                         ergebnis.success(android.os.Build.VERSION.SDK_INT >= 33)
 
+                    // Fuer das Thema "Glas" (lib/core/glas_stand_eigen.dart).
+                    "hoherKontrast" -> ergebnis.success(Kontrast.hoch(this))
+
                     // Der Name einer Push-App, fuer die Auswahl zwischen mehreren.
                     "appName" -> ergebnis.success(try {
                         aufruf.argument<String>("paket")?.let {

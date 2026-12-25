@@ -15,7 +15,7 @@ void fenster_richte_ein(GtkWindow* fenster);
 // Meldung. Ist es noch nicht zu sehen (erstes Bild steht aus), passiert nichts.
 void fenster_nach_vorn(GtkWindow* fenster);
 
-// Kanal "bitdm/fenster" unter Linux. Kennt nur "nachVorn"; die
+// Kanal "bitdm/fenster" unter Linux. Kennt "nachVorn" und "titelfarbe"; die
 // Screenshot-Sperre gibt es hier nicht (lib/core/fenster.dart).
 FlMethodChannel* fenster_kanal_neu(FlBinaryMessenger* messenger,
                                    GtkWindow* fenster);

@@ -23,6 +23,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import 'glas_ebene.dart';
+import 'glas_eigen.dart';
+import 'glas_guete.dart';
 
 class GlasRand extends LeafRenderObjectWidget {
   const GlasRand({
@@ -33,7 +35,18 @@ class GlasRand extends LeafRenderObjectWidget {
     required this.grund,
     required this.dunkel,
     this.linie,
+    this.unterGlas = true,
+    this.amRandHier = amRand,
+    this.weichHier = weichDaneben,
   });
+
+  /// Aus, wo der Rand UEBER dem Glas liegt (glas_eigen.dart): unter den Kapseln tut er dann
+  /// gar nichts, dort ist er nur ausgespart.
+  final bool unterGlas;
+
+  /// Abweichend von [amRand] und [weichDaneben]: unter dem Finger blendet Apple weniger aus.
+  /// Weichheit 0 heisst: nur ausblenden, ganz ohne Filter ([GlasStufe.flach]).
+  final double amRandHier, weichHier;
 
   /// So weit reicht er ueber Kopf und Schreibzeile hinaus. Was in Ruhe darunter steht,
   /// haelt mehr Abstand.
@@ -407,6 +420,7 @@ class RenderGlasRand extends RenderBox {
     for (final (hoch, oben) in [(_w.kopf, true), (_w.fuss, false)]) {
       if (hoch > 0) _rand(context, offset, hoch, oben);
     }
+    if (!_w.unterGlas) return;
     // OBEN UND UNTEN FUER SICH: sonst rechnete der Filter ueber die ganze Flaeche dazwischen.
     for (final oben in const [true, false]) {
       final hier = Path();
@@ -456,7 +470,14 @@ class RenderGlasRand extends RenderBox {
     // Deckkraft und Loecher. Streifen mit wachsender Unschaerfe saehen fast gleich aus und
     // kosteten fast das Dreifache (nachgemessen).
     context.pushClipRect(true, offset, flaeche, (c, o) {
-      c.pushLayer(BackdropFilterLayer(filter: _weich(GlasRand.weichDaneben)), (c, o) {
+      final ebene = _w.unterGlas
+          ? BackdropFilterLayer(filter: _weich(_w.weichHier))
+          : _w.weichHier == 0
+          ? OffsetLayer()
+          : NummerFilterLayer(
+              nummer: GlasGuete.teilen ? _w.formen.hintergrund : null,
+              filter: _weich(ungleich(_w.weichHier, oben ? 0 : 1)));
+      c.pushLayer(ebene, (c, o) {
         // NICHT AUFHEBEN: was still steht, zeichnet Flutter sonst einmal in ein Bild fuer
         // sich, und was hier mit dem Verschwommenen darunter rechnet, rechnete mit nichts.
         c.setWillChangeHint();
@@ -469,13 +490,14 @@ class RenderGlasRand extends RenderBox {
         for (final k in [...kapseln, ..._leiste]) {
           if (k.outerRect.overlaps(flaeche)) loecher.addRSuperellipse(k.shift(o));
         }
+        if (_w.weichHier == 0) c.canvas.saveLayer(r, Paint());
         c.canvas
           ..drawRect(
               r,
               Paint()
-                ..blendMode = BlendMode.srcATop
+                ..blendMode = _w.weichHier == 0 ? BlendMode.src : BlendMode.srcATop
                 ..shader = ui.Gradient.linear(rand, innen,
-                    [_w.grund.withValues(alpha: GlasRand.amRand), _w.grund.withValues(alpha: 0)]))
+                    [_w.grund.withValues(alpha: _w.amRandHier), _w.grund.withValues(alpha: 0)]))
           ..drawRect(
               r,
               Paint()
@@ -483,6 +505,7 @@ class RenderGlasRand extends RenderBox {
                 ..shader = ui.Gradient.linear(rand, innen,
                     const [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)], [0, voll, 1]))
           ..drawPath(loecher, Paint()..blendMode = BlendMode.dstOut);
+        if (_w.weichHier == 0) c.canvas.restore();
       }, o);
     });
   }

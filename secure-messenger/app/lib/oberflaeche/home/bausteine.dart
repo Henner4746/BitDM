@@ -670,7 +670,7 @@ extension _Bausteine on _HomeState {
           barrierColor: Colors.transparent,
           transitionDuration: Duration(milliseconds: appleHand ? 280 : 90),
           // Auf dem iPhone blendet das Glas selbst ([GlasTafel.blende]).
-          transitionBuilder: appleHand ? (_, _, _, kind) => kind : null,
+          transitionBuilder: appleHand || eigenesGlas ? (_, _, _, kind) => kind : null,
           pageBuilder: (ctx, _, _) => GlasMenue(
               key: const ValueKey('maus-menue'),
               platz: _AnDerMaus((stelle ?? ueber)!,
@@ -792,7 +792,15 @@ extension _Bausteine on _HomeState {
             namesRoute: true,
             explicitChildNodes: true,
             label: titel,
-            child: _Einblenden(
+            child: eigenesGlas
+                ? GlasUeberlager(
+                    grund: p.scrim,
+                    zu: onTapOutside,
+                    child: GlasBlatt(
+                        child: Center(
+                            child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 480), child: child))))
+                : _Einblenden(
               child: Stack(fit: StackFit.expand, children: [
                 GestureDetector(
                     excludeFromSemantics: true,

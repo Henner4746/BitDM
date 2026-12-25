@@ -242,7 +242,10 @@ extension _Rahmen on _HomeState {
   // behoben werden muss.
 
   bool get _zweiSpalten =>
-      _imFenster && MediaQuery.sizeOf(context).width >= _zweiSpaltenAb;
+      _imFenster &&
+      // Ein Handy quer im Browser ist breit genug, im Thema "Glas" aber ein Handy.
+      !(_apple != null && appleHand) &&
+      MediaQuery.sizeOf(context).width >= _zweiSpaltenAb;
 
   bool get _amSchreibtisch =>
       _zweiSpalten &&

@@ -211,11 +211,52 @@ void setze_symbol(GtkWindow* fenster) {
   gtk_window_set_icon_from_file(fenster, bild, nullptr);
 }
 
+// Faerbt die Kopfleiste wie den Inhalt darunter (Thema "Glas"), oder nimmt die
+// Farbe wieder weg. NUR WO BITDM SIE SELBST ZEICHNET (GNOME, Wayland): eine
+// Titelleiste der Fensterverwaltung gehoert ihr. Die Knoepfe bleiben in jedem
+// Fall die des Systems, an ihrem gewohnten Platz.
+void titelfarbe(GtkWindow* fenster, FlValue* angaben) {
+  GtkWidget* leiste = gtk_window_get_titlebar(fenster);
+  if (leiste == nullptr) return;
+  static GtkCssProvider* stil = nullptr;
+  if (stil == nullptr) {
+    stil = gtk_css_provider_new();
+    gtk_style_context_add_provider_for_screen(
+        gtk_widget_get_screen(leiste), GTK_STYLE_PROVIDER(stil),
+        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    gtk_style_context_add_class(gtk_widget_get_style_context(leiste),
+                                "bitdm-glas");
+  }
+  FlValue* farbe = fl_value_lookup_string(angaben, "farbe");
+  if (farbe == nullptr || fl_value_get_type(farbe) != FL_VALUE_TYPE_INT) {
+    gtk_css_provider_load_from_data(stil, "", -1, nullptr);
+    return;
+  }
+  FlValue* dunkel = fl_value_lookup_string(angaben, "dunkel");
+  const gboolean hell = !(dunkel != nullptr &&
+                          fl_value_get_type(dunkel) == FL_VALUE_TYPE_BOOL &&
+                          fl_value_get_bool(dunkel));
+  g_autofree gchar* css = g_strdup_printf(
+      "headerbar.bitdm-glas, headerbar.bitdm-glas:backdrop {"
+      " background: #%06x; border: none; box-shadow: none; }"
+      "headerbar.bitdm-glas * { color: %s; text-shadow: none;"
+      " -gtk-icon-shadow: none; }",
+      static_cast<unsigned>(fl_value_get_int(farbe) & 0xFFFFFF),
+      hell ? "#1d1d1f" : "#f5f5f7");
+  gtk_css_provider_load_from_data(stil, css, -1, nullptr);
+}
+
 void bearbeite(FlMethodChannel* channel, FlMethodCall* aufruf, gpointer daten) {
   if (strcmp(fl_method_call_get_name(aufruf), "nachVorn") == 0) {
     fenster_nach_vorn(GTK_WINDOW(daten));
     g_autoptr(FlValue) ging = fl_value_new_bool(TRUE);
     fl_method_call_respond_success(aufruf, ging, nullptr);
+  } else if (strcmp(fl_method_call_get_name(aufruf), "titelfarbe") == 0) {
+    FlValue* angaben = fl_method_call_get_args(aufruf);
+    if (angaben != nullptr && fl_value_get_type(angaben) == FL_VALUE_TYPE_MAP) {
+      titelfarbe(GTK_WINDOW(daten), angaben);
+    }
+    fl_method_call_respond_success(aufruf, nullptr, nullptr);
   } else {
     fl_method_call_respond_not_implemented(aufruf, nullptr);
   }

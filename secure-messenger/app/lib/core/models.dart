@@ -1106,6 +1106,10 @@ class AppPreferences {
   /// der Menueleiste und empfaengt weiter ([Fenster.menueleiste]).
   final bool menueleiste;
 
+  /// Welche Fassung vom Thema "Glas" dieses Geraet schafft (GlasStufe in
+  /// oberflaeche/glas_guete.dart), oder leer: die schoenste. Gemessen, nicht gewaehlt.
+  final String glasStufe;
+
   /// Nur im Browser: Meldungen auch bei geschlossener App, ueber den Push-Dienst
   /// des Browsers (core/web_push.dart). AB WERK AUS.
   final bool webPush;
@@ -1180,6 +1184,7 @@ class AppPreferences {
     this.schriftGroesse = 'normal',
     this.hoherKontrast = false,
     this.menueleiste = true,
+    this.glasStufe = '',
     this.webPush = false,
     this.sprache,
     this.entschluesseln = true,
@@ -1215,6 +1220,7 @@ class AppPreferences {
     String? schriftGroesse,
     bool? hoherKontrast,
     bool? menueleiste,
+    String? glasStufe,
     bool? webPush,
     String? sprache,
     bool? entschluesseln,
@@ -1251,6 +1257,7 @@ class AppPreferences {
         schriftGroesse: schriftGroesse ?? this.schriftGroesse,
         hoherKontrast: hoherKontrast ?? this.hoherKontrast,
         menueleiste: menueleiste ?? this.menueleiste,
+        glasStufe: glasStufe ?? this.glasStufe,
         webPush: webPush ?? this.webPush,
         sprache: sprache ?? this.sprache,
         entschluesseln: entschluesseln ?? this.entschluesseln,

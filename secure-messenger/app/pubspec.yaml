@@ -284,10 +284,22 @@ flutter:
       fonts:
         - asset: assets/fonts/NotoSansMath-BitDM.ttf
 
-  # To add assets to your application, add an assets section, like this:
-  # assets:
-  #   - images/a_dot_burr.jpeg
-  #   - images/a_dot_ham.jpeg
+  # NUR DAS THEMA "GLAS" (Android, Windows, Linux, Browser; Mac und iPhone haben ihre eigene
+  # Schrift und ihre eigenen Zeichen). Als Dateien und nicht unter `fonts:`, damit der Browser
+  # sie erst holt, wenn sie jemand sieht (lib/oberflaeche/glas_schrift.dart). Neu schneiden:
+  # tool/schrift/glas_schriften.py und glas_zeichen.py. Lizenzen: OFL und MIT, daneben.
+  assets:
+    - path: assets/fonts/Inter-BitDM.ttf
+      platforms: [android, windows, linux, web]
+    - path: assets/fonts/GeistMono-BitDM.ttf
+      platforms: [android, windows, linux, web]
+    - path: assets/fonts/PhosphorIcons-BitDM.ttf
+      platforms: [android, windows, linux, web]
+    - path: assets/zeichen/bitdm.png
+      platforms: [android, windows, linux, web]
+  shaders:
+    - path: shaders/glas.frag
+      platforms: [android, windows, linux]
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

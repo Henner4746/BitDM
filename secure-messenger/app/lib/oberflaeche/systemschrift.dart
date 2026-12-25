@@ -13,10 +13,15 @@
 
 import 'package:flutter/widgets.dart';
 
-import '../core/glas.dart' show appleHand;
+import '../core/glas.dart' show appleHand, eigenesGlas;
+import 'glas_schrift.dart';
 
 const sfPro = '.AppleSystemUIFont';
 const sfMono = '.AppleSystemUIFontMonospaced';
+
+/// Die Schrift des Themas auf diesem Geraet: SF Pro, oder Inter, wo es SF nicht geben darf
+/// (glas_schrift.dart).
+String get appleText => eigenesGlas ? glasText : sfPro;
 
 const _laufweite = <(double, double)>[
   (9, .167), (10, .117), (11, .064), (12, 0), (13, -.076), (14, -.150), (15, -.234),
@@ -64,7 +69,9 @@ TextStyle systemschrift(double grad,
         double? hoehe,
         bool fest = false,
         bool genau = false}) =>
-    _gesetzt(appleHand && !genau ? handGrad(grad) : grad, gewicht, farbe, hoehe, fest);
+    eigenesGlas
+        ? glasSchrift(grad, gewicht: gewicht, farbe: farbe, hoehe: hoehe, fest: fest, genau: genau)
+        : _gesetzt(appleHand && !genau ? handGrad(grad) : grad, gewicht, farbe, hoehe, fest);
 
 TextStyle _gesetzt(double groesse, FontWeight gewicht, Color? farbe, double? hoehe, bool fest) =>
     TextStyle(

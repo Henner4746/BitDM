@@ -10,6 +10,7 @@ import 'core/nah/funk.dart';
 import 'core/real_messenger_core.dart';
 import 'core/fido/stick_zugang.dart';
 import 'core/glas.dart';
+import 'core/glas_stand_eigen.dart';
 import 'core/lock/geraete_fach.dart';
 import 'core/lock/key_vault.dart';
 import 'core/lock/vault_store.dart';
@@ -35,6 +36,8 @@ import 'oberflaeche/app_thema.dart';
 import 'oberflaeche/apple_stil.dart';
 import 'oberflaeche/buehne.dart';
 import 'oberflaeche/doppeltipp.dart';
+import 'oberflaeche/glas_eigen.dart';
+import 'oberflaeche/glas_schrift.dart';
 import 'oberflaeche/home.dart';
 import 'oberflaeche/lesbar.dart';
 import 'oberflaeche/meldetexte.dart';
@@ -261,9 +264,18 @@ Future<void> main(List<String> args) async {
   // des Systems, und das erste Bild soll schon stimmen.
   if (_aufIphone || !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
     await Glas.instanz.frage();
+  } else {
+    // Ueberall sonst heisst es "Glas", und BitDM zeichnet es selbst.
+    await EigenerGlasStand.starte();
   }
   for (final thema in bauThemen(glas: Glas.instanz.stand.value)) {
     if (thema.id == zustand.anzeigeThemaId) anzeigeThema.value = thema;
+  }
+  if (eigenesGlas) {
+    // Schrift, Zeichen und Brechung sollen im ersten Bild schon da sein.
+    if (anzeigeThema.value.apple != null) {
+      await Future.wait([GlasSchriften.lade(), EigeneGlasEbene.lade()]);
+    }
   }
 
   // OHNE BILDSCHIRM GESTARTET: Android hat BitDM geweckt, um nachzusehen (oder
