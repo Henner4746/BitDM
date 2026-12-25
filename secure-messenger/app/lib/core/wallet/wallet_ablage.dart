@@ -51,7 +51,7 @@ class GeraeteWalletAblage implements WalletAblage {
   @override
   Future<void> loesche() async => await nurWallet?.call() ?? false
       ? loescheNotfallsAlles(_speicher, _schluessel)
-      : ohneVerlust(() => _speicher.delete(key: _schluessel));
+      : loescheEintrag(_speicher, _schluessel);
 }
 
 class SpeicherWalletAblage implements WalletAblage {
