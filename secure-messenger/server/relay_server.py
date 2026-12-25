@@ -105,6 +105,15 @@ DB_PATH = Path(os.getenv("BITDM_DB", "bitdm_relay.db"))
 QUEUE_TTL_SECONDS = int(os.getenv("BITDM_QUEUE_TTL", 14 * 24 * 3600))   # 14 Tage
 QUEUE_MAX_PER_USER = int(os.getenv("BITDM_QUEUE_MAX", 10_000))          # Nachrichten
 MAX_CIPHERTEXT_BYTES = int(os.getenv("BITDM_MAX_CT", 64 * 1024))        # 64 KiB
+# Eine Kundennachricht wird nur zur Zuordnung des acks zurueckgespiegelt. Der
+# Client braucht dafuer kurze eigene Kennungen; 256 KiB Muell in `id` waeren
+# eine kostenlose Verdoppelung des Schreibpuffers beim Echo.
+NACHRICHT_ID_MAX = 128
+# Die groesste nach aussen sichtbare Kennung einer wartenden Nachricht (`q`).
+# NICHT MEHR ALS 53 BIT: die Web-App laeuft in JavaScript und kennt nur
+# Gleitkommazahlen. Eine groessere Zahl kaeme dort gerundet an, der Nachweis
+# naennte eine andere, und die Nachricht kaeme bei jedem Verbinden wieder.
+Q_MAX = 2**53 - 1
 
 # Ein Challenge-Nonce ist kurzlebig und nur einmal verwendbar.
 NONCE_TTL_SECONDS = 120
@@ -247,6 +256,14 @@ QUEUE_MAX_JE_ABSENDER = int(os.getenv("BITDM_QUEUE_MAX_SENDER", 10_000))
 QUEUE_BYTES_JE_ABSENDER = int(os.getenv("BITDM_QUEUE_BYTES_SENDER", 128 * 1024**2))
 QUEUE_MAX_TOTAL = int(os.getenv("BITDM_QUEUE_MAX_TOTAL", 500_000))
 QUEUE_BYTES_TOTAL = int(os.getenv("BITDM_QUEUE_BYTES_TOTAL", 2 * 1024**3))
+# Anteil des Gesamttopfs, der nur fuer die Zustellung an VERBUNDENE Geraete
+# frei bleibt. Ohne ihn konnte ein Angreifer die globale Tabelle mit
+# Offline-Post fuellen; danach wies platz_frei auch Nachrichten an ein
+# gerade verbundenes Geraet mit "Warteschlange voll" ab. Die Live-Zeilen
+# bestaetigt ein ehrlicher Client in Millisekunden. Der Wert ist eine
+# Notbremse, keine dauerhafte Aufbewahrung, und darf auf 0 gesetzt werden,
+# wenn ein Betreiber den frueheren Betrieb ausdruecklich will.
+QUEUE_LIVE_ANTEIL = float(os.getenv("BITDM_QUEUE_LIVE_ANTEIL", "0.25"))
 
 # WER NUR ABWEIST STATT ZU WERFEN, macht aus einem vollen Topf eine Waffe: ein
 # Fremder fuellt ihn, und die Freunde werden abgewiesen. Deshalb gilt in jedem
@@ -298,6 +315,23 @@ if not re.fullmatch(r"\d{1,4}(\.\d{1,4}){1,3}", NEUESTE_FASSUNG):
 # wird sofort geschlossen (1013 "try again later"); ein ehrlicher Client
 # verbindet nach seiner Wartezeit neu.
 WS_VORRAUM_MAX = int(os.getenv("BITDM_WS_PREAUTH_MAX", 1000))
+# Ein einzelner Anschluss (/48) soll den gemeinsamen Vorraum nicht allein
+# fuellen koennen. Fuer IPv4 zaehlt die Adresse, fuer IPv6 das /48, ueber Tor
+# der Circuit (oder zusammen "onion", wenn tor keinen nennt). Die Grenze ist
+# absichtlich viel hoeher als der Bedarf eines ehrlichen Clients (ein bis
+# zwei Verbindungen) und liegt unter WS_VORRAUM_MAX.
+WS_VORRAUM_JE_HERKUNFT = int(os.getenv("BITDM_WS_PREAUTH_PER_ORIGIN", "50"))
+# Wie lange eine Zustellung an eine Gegenstelle hoechstens warten darf und
+# wie lange ein Close-Handschlag hoechstens blockieren darf. Beides ist eine
+# Obergrenze fuer den Event-Loop, keine Aussage ueber die normale Dauer.
+ZUSTELLFRIST = float(os.getenv("BITDM_WS_DELIVERY_TIMEOUT", "2.0"))
+# Dieselbe Frist, wenn niemand darauf wartet (_starte_zustellung). Laenger:
+# ein Handy im schlechten Netz braucht fuer ein paar grosse Nachrichten schon
+# einmal Sekunden, und abgebrochen muesste es sich dafuer jedes Mal neu
+# verbinden.
+ZUSTELLFRIST_HINTERGRUND = float(
+    os.getenv("BITDM_WS_DELIVERY_TIMEOUT_BG", "10.0"))
+WS_CLOSE_FRIST = float(os.getenv("BITDM_WS_CLOSE_TIMEOUT", "2.0"))
 
 # WIE VIELE ANGEMELDETE VERBINDUNGEN zugleich (seit 22.12.2026). Eine kostet
 # rund 50 KB. Gemessen mit MemoryMax=512M: 9000 gehen, bei 10 000 beendete das
@@ -398,6 +432,11 @@ IDENTITAETEN_MAX = int(os.getenv("BITDM_IDENTITIES_MAX", 50_000))
 #    einmal je Stunde - damit es nicht still voll wird.
 NEUE_ADRESSEN_JE_TAG = int(os.getenv("BITDM_NEUE_ADRESSEN", 100))
 NEUE_ADRESSEN_ONION_JE_TAG = int(os.getenv("BITDM_NEUE_ADRESSEN_ONION", 500))
+# Eigene Fassungen fuer neue Geraetelisten. Sie beginnen gleich hoch wie die
+# fuer neue Adressen, sind aber getrennt einstellbar: eine neue Adresse und
+# ihre Liste sind zwei Schritte desselben ehrlichen Anmeldevorgangs.
+NEUE_LISTEN_JE_TAG = int(os.getenv("BITDM_NEUE_LISTEN", 100))
+NEUE_LISTEN_ONION_JE_TAG = int(os.getenv("BITDM_NEUE_LISTEN_ONION", 500))
 NIE_VERBUNDEN_TTL = int(os.getenv("BITDM_NIE_VERBUNDEN_TTL", 48 * 3600))
 DACH_WARNUNG_AB = 0.8
 
@@ -815,6 +854,16 @@ EPOCHE_ANLAGE_MAX = 4096
 # Identitaetsschluessel.
 BEITRITT_TTL = int(os.getenv("BITDM_BEITRITT_TTL", 600))
 BEITRITTE_JE_ADRESSE = 3
+# Wie weit die Zeit in einer Beitrittsanfrage von der hiesigen abweichen darf.
+# Der Client stempelt sie mit SEINER Uhr, und die geht auf manchen Rechnern um
+# Stunden falsch (zwei Betriebssysteme, falsche Zeitzone): mit zehn Minuten
+# kaeme so ein Geraet nie hinein und erfuehre nicht, warum. Gegen das
+# Wiedereinspielen hilft nicht das Fenster, sondern beitritt_gesehen - das
+# Gedaechtnis dort muss nur so lange reichen wie dieses Fenster.
+BEITRITT_ZEITFENSTER = int(os.getenv("BITDM_BEITRITT_ZEITFENSTER", 24 * 3600))
+# So viele merkt sich der Relay je Adresse, die neuesten. Ein wartendes Geraet
+# fragt hoechstens alle BEITRITT_TTL neu.
+BEITRITT_GESEHEN_JE_ADRESSE = 200
 
 # Schlusscode an ein Geraet, das nicht (mehr) in der Liste steht. NICHT 4401:
 # darauf meldet sich die App neu an, und genau das soll ein abgemeldetes
@@ -1342,6 +1391,10 @@ CREATE TABLE IF NOT EXISTS one_time_kyber_prekeys (
 
 CREATE TABLE IF NOT EXISTS queue (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- Nach aussen sichtbare, zufaellige Kennung. `id` bleibt die interne
+    -- Reihenfolge; q ist eine Zufallszahl bis Q_MAX und verraet weder Alter noch
+    -- Abstand noch die Gesamtzahl der Nachrichten im Relay.
+    q                INTEGER,
     recipient        TEXT NOT NULL,
     recipient_device INTEGER NOT NULL DEFAULT 1,
     sender           TEXT NOT NULL,
@@ -1397,6 +1450,19 @@ CREATE TABLE IF NOT EXISTS beitritte (
     ts             REAL NOT NULL,
     PRIMARY KEY (user_id, device_id)
 );
+
+-- Welche Beitrittsanfragen es hier schon gab. Die Tabelle beitritte wird beim
+-- Bestaetigen und nach BEITRITT_TTL geleert; ohne dieses Gedaechtnis liesse
+-- sich dieselbe unterschriebene Anfrage danach erneut einspielen. Nur der
+-- Fingerabdruck. NICHT "zeit muss groesser sein als zuletzt": ein neues Geraet
+-- stellt sich vor und schickt gleich danach die Anfrage mit dem Code, beide in
+-- derselben Sekunde.
+CREATE TABLE IF NOT EXISTS beitritt_gesehen (
+    user_id TEXT NOT NULL,
+    abdruck BLOB NOT NULL,
+    zeit    INTEGER NOT NULL,
+    PRIMARY KEY (user_id, abdruck)
+) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS blob_marken (
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1510,6 +1576,7 @@ def init_db(path: Path) -> sqlite3.Connection:
     if "sender_device" not in q_spalten:
         conn.execute("ALTER TABLE queue ADD COLUMN "
                      "sender_device INTEGER NOT NULL DEFAULT 1")
+    ergaenze_queue_q(conn)
 
     # NACH dem ALTER, sonst gibt es die Spalte beim ersten Start noch nicht.
     # Der alte Index auf `recipient` allein faellt weg: jede Abfrage der
@@ -1553,6 +1620,45 @@ def init_db(path: Path) -> sqlite3.Connection:
     # in einer alten Datenbank erst nach den ALTERs oben.
     fuehre_queue_stand(conn)
     return conn
+
+
+def ergaenze_queue_q(conn: sqlite3.Connection) -> bool:
+    """Gibt bestehenden Warteschlangenzeilen eine zufaellige sichtbare Kennung.
+
+    `id` bleibt unangetastet: daran haengen Reihenfolge und Nachzustellung.
+    Die neue Spalte `q` ist die einzige Kennung, die der Client sieht und mit
+    der er den Eingang bestaetigt. Beim ersten Start nach dem Update bekommen
+    alle alten Zeilen eine Zufallszahl bis Q_MAX; danach verhindert ein
+    UNIQUE-Index Doppelungen. Die Datenbank ist waehrend init_db noch nicht
+    fuer andere Schreiber offen, deshalb genuegt die Pruefung gegen `belegt`.
+    """
+    spalten = {row[1] for row in conn.execute("PRAGMA table_info(queue)")}
+    neu = "q" not in spalten
+    if neu:
+        conn.execute("ALTER TABLE queue ADD COLUMN q INTEGER")
+    fehlend = [row[0] for row in conn.execute(
+        "SELECT id FROM queue WHERE q IS NULL")]
+    if fehlend:
+        belegt = {row[0] for row in conn.execute(
+            "SELECT q FROM queue WHERE q IS NOT NULL")}
+        for row_id in fehlend:
+            while True:
+                q = secrets.randbelow(Q_MAX) + 1
+                if q not in belegt:
+                    break
+            belegt.add(q)
+            conn.execute("UPDATE queue SET q=? WHERE id=?", (q, row_id))
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_queue_q ON queue(q)")
+    conn.commit()
+    return bool(neu or fehlend)
+
+
+def neue_queue_q() -> int:
+    """Eine frische, nach aussen sichtbare Kennung fuer eine Warteschlangenzeile."""
+    while True:
+        q = secrets.randbelow(Q_MAX) + 1
+        if db.execute("SELECT 1 FROM queue WHERE q=?", (q,)).fetchone() is None:
+            return q
 
 
 def ergaenze_listen_spalten(conn: sqlite3.Connection) -> bool:
@@ -2297,22 +2403,33 @@ def _melde_das_dach(adressen: int) -> None:
           f"(BITDM_IDENTITIES_MAX, Audit SV-3)")
 
 
-def _eimer_neuer_adressen(request: Request) -> list[tuple[str, float, float]]:
+def _eimer_neuer_adressen(
+        request: Request, familie: str = "neu") -> list[tuple[str, float, float]]:
     """Aus welchen Eimern eine neue Adresse von hier zahlt: je Eintrag
     (Schluessel, Fassung, Nachfuellung je Sekunde).
 
     Je Herkunft, IPv6 je /48. Ueber den Onion-Dienst zuerst der Eimer des
     Circuits (wenn tor ihn nennt), dann der gemeinsame aller Tor-Nutzer.
+
+    `familie` trennt die Eimer fuer neue Adressen von denen fuer neue
+    Geraetelisten. Ein eigener Eimer ist noetig, weil die App die Liste VOR
+    der Registrierung anlegt; derselbe Eimer wuerde jeden normalen neuen
+    Nutzer zwei Marken kosten. Beide Familien sind trotzdem je Herkunft
+    gedeckelt, sodass ein /48 nicht eine der Tabellen allein fuellen kann.
     """
     tag = 24 * 3600.0
+    if familie == "liste_neu":
+        je_tag, je_tag_onion = NEUE_LISTEN_JE_TAG, NEUE_LISTEN_ONION_JE_TAG
+    else:
+        je_tag, je_tag_onion = NEUE_ADRESSEN_JE_TAG, NEUE_ADRESSEN_ONION_JE_TAG
     eimer = []
     schluessel = limit_schluessel(request, v6_praefix=48)
     if schluessel is not None:
-        eimer.append((f"neu:{schluessel}", float(NEUE_ADRESSEN_JE_TAG),
-                      NEUE_ADRESSEN_JE_TAG / tag))
+        eimer.append((f"{familie}:{schluessel}", float(je_tag),
+                      je_tag / tag))
     if kommt_ueber_onion(request):
-        eimer.append(("neu:onion", float(NEUE_ADRESSEN_ONION_JE_TAG),
-                      NEUE_ADRESSEN_ONION_JE_TAG / tag))
+        eimer.append((f"{familie}:onion", float(je_tag_onion),
+                      je_tag_onion / tag))
     return eimer
 
 
@@ -2344,6 +2461,31 @@ def neue_adresse_zurueck(request: Request) -> None:
     """Erstattet die Marke von neue_adresse_ok, wenn die Adresse danach doch
     nicht angelegt wurde (das Buendel liess sich nicht speichern)."""
     for schluessel, fassung, nachfuellung in _eimer_neuer_adressen(request):
+        _gib_zurueck(schluessel, fassung, nachfuellung, 1.0)
+
+
+def liste_neu_ok(request: Request) -> bool:
+    """Der enge Eimer fuer eine NEU anzulegende Geraeteliste.
+
+    Die App legt die Liste vor der ersten Registrierung an. Deshalb ein
+    eigener Eimer: derselbe wuerde jeden ehrlichen neuen Nutzer zwei Marken
+    kosten. Die Familie ist trotzdem je /48 und Tag gedeckelt; ein einzelner
+    Anschluss kann die Tabelle damit nicht allein fuellen.
+    """
+    genommen = []
+    for schluessel, fassung, nachfuellung in _eimer_neuer_adressen(
+            request, "liste_neu"):
+        if not _take(schluessel, fassung, nachfuellung, 1.0):
+            for zurueck in genommen:
+                _gib_zurueck(*zurueck, 1.0)
+            return False
+        genommen.append((schluessel, fassung, nachfuellung))
+    return True
+
+
+def liste_neu_zurueck(request: Request) -> None:
+    for schluessel, fassung, nachfuellung in _eimer_neuer_adressen(
+            request, "liste_neu"):
         _gib_zurueck(schluessel, fassung, nachfuellung, 1.0)
 
 
@@ -2543,7 +2685,10 @@ def geraete_feld():
 
 
 class PreKeyBundle(BaseModel):
-    user_id: str
+    # Die laengste zulaessige Schreibweise ist 56 Zeichen plus Trennzeichen.
+    # 100 laesst die alte, lesbare Form zu, weist aber beliebig lange
+    # Zeichenketten schon vor decode_id und vor jedem Speichern ab.
+    user_id: str = Field(max_length=100)
     identity_key: str                     # base64, Curve25519
 
     # WELCHES GERAET dieser Adresse. Optional, und das ist der ganze
@@ -2694,7 +2839,7 @@ class RegisterRequest(BaseModel):
 
 
 class ChallengeRequest(BaseModel):
-    user_id: str
+    user_id: str = Field(max_length=100)
     # Muss zur device_id im spaeteren /register passen, sonst findet der
     # Besitznachweis sein Nonce nicht — siehe _nonces.
     device_id: int | None = geraete_feld()
@@ -2737,6 +2882,7 @@ class Beitritt(NamedTuple):
     schluessel: bytes
     sig_identitaet: bytes
     sig_geraet: bytes
+    zeit: int
 
 
 def _ganzzahl(wert, unten: int, oben: int) -> bool:
@@ -2894,6 +3040,11 @@ def lies_beitritt(roh: str, sig_identitaet: str, sig_geraet: str) -> Beitritt:
     _schluessel_32(obj["nachweis"], "nachweis")
     if not _ganzzahl(obj["zeit"], 0, EPOCHE_MAX):
         raise HTTPException(400, "zeit ungueltig")
+    if abs(time.time() - obj["zeit"]) > BEITRITT_ZEITFENSTER:
+        # Eine einmal veroeffentlichte, gueltig signierte Anfrage war sonst
+        # fuer immer eine Waffe gegen das Mitglied: sie liess sich beliebig
+        # oft einspielen und verdraengte jede echte Anfrage.
+        raise HTTPException(400, "zeit liegt ausserhalb des Zeitfensters")
     if not isinstance(obj["info"], str) or len(obj["info"]) > GERAETE_INFO_MAX:
         raise HTTPException(400, "info zu lang")
     try:
@@ -2908,7 +3059,8 @@ def lies_beitritt(roh: str, sig_identitaet: str, sig_geraet: str) -> Beitritt:
         raise HTTPException(403, "sig_identitaet passt nicht zur Adresse")
     if not verify_signature(schluessel, nachricht, sig_g):
         raise HTTPException(403, "sig_geraet passt nicht zum schluessel")
-    return Beitritt(roh, obj["adresse"], obj["device_id"], schluessel, sig_i, sig_g)
+    return Beitritt(roh, obj["adresse"], obj["device_id"], schluessel, sig_i,
+                    sig_g, obj["zeit"])
 
 
 def gespeicherte_liste(user_id: str) -> tuple[int, dict[int, bytes]] | None:
@@ -2971,8 +3123,14 @@ def raeume_verwaiste_listen() -> int:
 
 def raeume_beitritte_auf() -> int:
     with schreibsperre, db:
-        return db.execute("DELETE FROM beitritte WHERE ts < ?",
-                          (time.time() - BEITRITT_TTL,)).rowcount
+        jetzt = time.time()
+        weg = db.execute("DELETE FROM beitritte WHERE ts < ?",
+                         (jetzt - BEITRITT_TTL,)).rowcount
+        # Nur so lange gebraucht, wie dieselbe Anfrage das Zeitfenster
+        # ueberhaupt noch passieren koennte.
+        db.execute("DELETE FROM beitritt_gesehen WHERE zeit < ?",
+                   (jetzt - BEITRITT_ZEITFENSTER,))
+        return weg
 
 
 # --------------------------------------------------------------------------- #
@@ -3134,7 +3292,8 @@ def kyber_zeilen_aendern(delta: int) -> None:
     _kyber_zeilen = max(0, _kyber_zeilen + delta)
 
 
-def platz_frei(to: str, geraet: int, absender: str, groesse: int) -> bool:
+def platz_frei(to: str, geraet: int, absender: str, groesse: int,
+               *, live: bool = False) -> bool:
     """Ob EINE neue Zeile von `groesse` Bytes von `absender` an (`to`,
     `geraet`) noch Platz hat. False: "Warteschlange voll".
 
@@ -3145,6 +3304,12 @@ def platz_frei(to: str, geraet: int, absender: str, groesse: int) -> bool:
 
     In einem geteilten Topf (ein Geraet, die ganze Tabelle) darf ein Einzelner
     umso weniger haben, je voller er ist: siehe TOPF_STUFEN.
+
+    `live=True` ist der Weg zu einem GERADE verbundenen Geraet. Fuer ihn
+    bleibt der Anteil QUEUE_LIVE_ANTEIL des Gesamttopfs frei, den Offline-Post
+    nicht belegen darf. Ohne das konnte ein Angreifer die globale Tabelle
+    fuellen und danach jeden Live-Versand mit "Warteschlange voll" abweisen
+    Die uebrigen Deckel (Paar, Geraet, Absender) gelten unveraendert.
 
     DIE EIGENEN GERAETE (`absender` == `to`) haben ihren eigenen Topf und
     stehen nicht im Topf der Fremden. Sie zaehlen aber bei "je Absender" und
@@ -3200,8 +3365,16 @@ def platz_frei(to: str, geraet: int, absender: str, groesse: int) -> bool:
     elif not passt(paar, (QUEUE_MAX_JE_PAAR, QUEUE_BYTES_JE_PAAR),
                    fremd, (QUEUE_MAX_PER_USER, QUEUE_BYTES_PER_USER)):
         return False
+    if live:
+        gesamt_deckel = (QUEUE_MAX_TOTAL, QUEUE_BYTES_TOTAL)
+    else:
+        anteil = max(0.0, min(1.0, QUEUE_LIVE_ANTEIL))
+        gesamt_deckel = (
+            QUEUE_MAX_TOTAL - int(QUEUE_MAX_TOTAL * anteil),
+            QUEUE_BYTES_TOTAL - int(QUEUE_BYTES_TOTAL * anteil),
+        )
     return passt(gesamt, (QUEUE_MAX_JE_ABSENDER, QUEUE_BYTES_JE_ABSENDER),
-                 alles, (QUEUE_MAX_TOTAL, QUEUE_BYTES_TOTAL))
+                 alles, gesamt_deckel)
 
 
 @app.get("/health")
@@ -3230,7 +3403,11 @@ def register_challenge(req: ChallengeRequest, request: Request):
     """Schritt 1 des Besitznachweises: Server gibt ein Einmal-Nonce aus."""
     bremse_herkunft(request, "chal")
     try:
-        decode_id(req.user_id)
+        # Nicht die rohe Eingabe wird der Schluessel in _nonces: Eine
+        # gueltige Adresse mit beliebig vielen Leerzeichen waere sonst ein
+        # eigener, bis zu 512 KiB grosser Eintrag. gespeichert wird nur die
+        # kanonische Form, die register() und _ws ohnehin verlangen.
+        uid = encode_id(decode_id(req.user_id))
     except ValueError as exc:
         raise HTTPException(400, f"ungueltige Adresse: {exc}") from exc
     # 503 und nicht 429: das ist keine Bremse gegen diesen Absender, sondern
@@ -3240,7 +3417,7 @@ def register_challenge(req: ChallengeRequest, request: Request):
         raise Absage(503, "Relay ueberlastet, bitte spaeter erneut",
                      Absage.UEBERLASTET, int(AUFRAEUM_TAKT))
     try:
-        nonce = issue_nonce(req.user_id, req.device_id, nonce_herkunft(request))
+        nonce = issue_nonce(uid, req.device_id, nonce_herkunft(request))
     except Ueberlastet as exc:
         raise Absage(503, "Relay ueberlastet, bitte spaeter erneut",
                      Absage.UEBERLASTET, int(AUFRAEUM_TAKT)) from exc
@@ -4003,17 +4180,32 @@ async def _melde_an_geraete(user_id: str, geraete, rahmen: dict,
     Fehler werden geschluckt: eine Leitung, die gerade stirbt, darf die
     Antwort an den Aufrufer nicht verhindern — die Aenderung ist ja schon
     gespeichert, und wer sie verpasst, sieht sie beim naechsten Verbinden.
+
+    Alle Ziele laufen GLEICHZEITIG und mit Frist. Vorher ging die Schleife
+    der Reihe nach vor; ein voller Schreibpuffer des ersten Abgemeldeten hielt
+    die uebrigen Leitungen offen und die HTTP-Antwort an den Besitzer an.
+    Eine Leitung, die beim Trennen nicht binnen ZUSTELLFRIST annimmt, wird
+    sofort aus den Verzeichnissen genommen und am Transport abgebrochen.
     """
-    for geraet in geraete:
+    ziele = []
+    for geraet in list(geraete):
         ws = connections.get(user_id, {}).get(geraet)
-        if ws is None:
-            continue
-        try:
-            await ws.send_json(rahmen)
-            if schliessen is not None:
-                await ws.close(code=schliessen)
-        except Exception:
-            pass
+        if ws is not None:
+            ziele.append((geraet, ws))
+    if schliessen is not None:
+        # Zuerst aus dem Verzeichnis, damit keine neue Nachricht mehr an eine
+        # abgemeldete Leitung geht. Der Rahmen folgt direkt danach.
+        for geraet, ws in ziele:
+            _halb_zu(ws, user_id, geraet)
+
+    async def melde(geraet: int, ws) -> None:
+        if not await _sende_mit_frist(ws, rahmen, user_id, geraet):
+            return
+        if schliessen is not None:
+            await _warte_close_mit_abort(ws, schliessen, WS_CLOSE_FRIST)
+
+    if ziele:
+        await asyncio.gather(*(melde(g, ws) for g, ws in ziele))
 
 
 @app.post("/geraeteliste")
@@ -4038,6 +4230,14 @@ async def setze_geraeteliste(req: GeraetelisteRequest, request: Request):
     with schreibsperre:
         alt = gespeicherte_liste(uid)
         if alt is None:
+            # Ein Dach ueber die ganze Tabelle, wie bei den Identitaeten: auch
+            # eine gueltige, selbstsignierte Liste belegt sonst dauerhaft
+            # Platz. Es trifft nur die Anlage, nicht spaetere Fassungen.
+            anzahl = db.execute(
+                "SELECT COUNT(*) FROM geraetelisten").fetchone()[0]
+            if anzahl >= IDENTITAETEN_MAX:
+                raise Absage(503, "Dieser Relay nimmt keine neuen "
+                                  "Geraetelisten mehr auf", Absage.RELAY_VOLL)
             # ANLAGE. Fassung 1 nur mit sich allein: mehr Geraete gleich bei
             # der Anlage ginge nur mit dem Identitaetsschluessel — genau dem,
             # den jedes Geraet hat. Weitere kommen ueber den Beitritt.
@@ -4090,6 +4290,19 @@ async def setze_geraeteliste(req: GeraetelisteRequest, request: Request):
         if not verify_signature(pruefschluessel, nachricht, neu.sig_geraet):
             raise HTTPException(403, "sig_geraet passt nicht")
 
+        # Die enge Herkunftsbremse zahlt nur, wer eine NEUE Tabelle anlegt -
+        # und erst hier, nach beiden Signaturen. Eine scheiternde Anlage darf
+        # keine Marke kosten; die App legt die Liste direkt vor /register an.
+        liste_marke = False
+        if alt is None:
+            if not liste_neu_ok(request):
+                warten = max(_wartezeit(*eimer) for eimer
+                             in _eimer_neuer_adressen(request, "liste_neu"))
+                raise Absage(429, "zu viele neue Geraetelisten von hier, "
+                                  "bitte spaeter erneut",
+                             Absage.NEUE_ADRESSEN, warten)
+            liste_marke = True
+
         # WER GEHT: jedes Geraet, das in der alten Fassung stand oder eine
         # Zeile hat und in der neuen fehlt — oder dort mit einem ANDEREN
         # Schluessel steht (dieselbe Kennung, anderes Geraet). Zeilen ohne
@@ -4103,27 +4316,35 @@ async def setze_geraeteliste(req: GeraetelisteRequest, request: Request):
             if g not in neu.geraete
             or (g in bisherige and bisherige[g] != neu.geraete[g]))
         kyber_weg = 0
-        with db:
-            db.execute(
-                # `angemeldet` gleich richtig: wer seine Liste erst anlegt,
-                # wenn das Geraet schon da ist, meldet sich danach womoeglich
-                # monatelang nicht neu an. Mit einer 0 waere die Liste weg,
-                # sobald das letzte Geraet geht (raeume_verwaiste_listen), und
-                # mit ihr, welche Geraete abgemeldet sind.
-                "INSERT INTO geraetelisten (user_id, epoche, liste,"
-                " sig_identitaet, sig_geraet, geaendert, angemeldet)"
-                " VALUES (?,?,?,?,?,?,"
-                " EXISTS(SELECT 1 FROM identities WHERE user_id=?))"
-                " ON CONFLICT(user_id) DO UPDATE SET epoche=excluded.epoche,"
-                " liste=excluded.liste, sig_identitaet=excluded.sig_identitaet,"
-                " sig_geraet=excluded.sig_geraet, geaendert=excluded.geaendert",
-                (uid, neu.epoche, neu.roh, neu.sig_identitaet, neu.sig_geraet,
-                 time.time(), uid))
-            for g in weg:
-                kyber_weg += loesche_geraet(uid, g)
-            # Erledigt: Anfragen fuer Kennungen, die jetzt in der Liste stehen.
-            db.executemany("DELETE FROM beitritte WHERE user_id=? AND device_id=?",
-                           [(uid, g) for g in neu.geraete])
+        try:
+            with db:
+                db.execute(
+                    # `angemeldet` gleich richtig: wer seine Liste erst anlegt,
+                    # wenn das Geraet schon da ist, meldet sich danach womoeglich
+                    # monatelang nicht neu an. Mit einer 0 waere die Liste weg,
+                    # sobald das letzte Geraet geht (raeume_verwaiste_listen), und
+                    # mit ihr, welche Geraete abgemeldet sind.
+                    "INSERT INTO geraetelisten (user_id, epoche, liste,"
+                    " sig_identitaet, sig_geraet, geaendert, angemeldet)"
+                    " VALUES (?,?,?,?,?,?,"
+                    " EXISTS(SELECT 1 FROM identities WHERE user_id=?))"
+                    " ON CONFLICT(user_id) DO UPDATE SET epoche=excluded.epoche,"
+                    " liste=excluded.liste, sig_identitaet=excluded.sig_identitaet,"
+                    " sig_geraet=excluded.sig_geraet, geaendert=excluded.geaendert",
+                    (uid, neu.epoche, neu.roh, neu.sig_identitaet, neu.sig_geraet,
+                     time.time(), uid))
+                for g in weg:
+                    kyber_weg += loesche_geraet(uid, g)
+                # Erledigt: Anfragen fuer Kennungen, die jetzt in der Liste stehen.
+                db.executemany("DELETE FROM beitritte WHERE user_id=? AND device_id=?",
+                               [(uid, g) for g in neu.geraete])
+        except Exception:
+            # Kein Eintrag in geraetelisten heisst auch keine verbrauchte
+            # Marke. Die Sperre ist oben noch gehalten, also kann niemand
+            # zwischendurch den leeren Eimer sehen.
+            if liste_marke:
+                liste_neu_zurueck(request)
+            raise
         kyber_zeilen_aendern(-kyber_weg)
 
     # Erst NACH dem Speichern trennen: wer getrennt wird und sofort neu
@@ -4153,6 +4374,19 @@ async def beantrage_beitritt(req: BeitrittRequest, request: Request):
             raise HTTPException(409, "keine Geraeteliste")
         if a.device_id in liste[1]:
             raise HTTPException(409, "device_id ist schon vergeben")
+        # JEDE ANFRAGE ZAEHLT EINMAL. Sonst verdraengte ein Wiederholer
+        # (INSERT OR REPLACE) mit einer frueher mitgelesenen jede neue.
+        abdruck = hashlib.sha256(a.roh.encode()).digest()
+        if db.execute("SELECT 1 FROM beitritt_gesehen WHERE user_id=? AND abdruck=?",
+                      (a.adresse, abdruck)).fetchone() is not None:
+            # Liegt genau diese noch da, ging dem Geraet nur die Antwort
+            # verloren. Sie rueckt dadurch nicht nach vorn.
+            if db.execute("SELECT 1 FROM beitritte WHERE user_id=? AND device_id=?"
+                          " AND anfrage=? AND ts >= ?",
+                          (a.adresse, a.device_id, a.roh,
+                           time.time() - BEITRITT_TTL)).fetchone() is not None:
+                return {"ok": True}
+            raise HTTPException(409, "Beitrittsanfrage ist veraltet")
         jetzt = time.time()
         with db:
             db.execute("DELETE FROM beitritte WHERE ts < ?", (jetzt - BEITRITT_TTL,))
@@ -4167,6 +4401,13 @@ async def beantrage_beitritt(req: BeitrittRequest, request: Request):
                 " SELECT rowid FROM beitritte WHERE user_id=?1"
                 " ORDER BY ts DESC, rowid DESC LIMIT ?2)",
                 (a.adresse, BEITRITTE_JE_ADRESSE))
+            db.execute("INSERT INTO beitritt_gesehen VALUES (?,?,?)",
+                       (a.adresse, abdruck, a.zeit))
+            db.execute(
+                "DELETE FROM beitritt_gesehen WHERE user_id=? AND abdruck NOT IN ("
+                " SELECT abdruck FROM beitritt_gesehen WHERE user_id=?"
+                " ORDER BY zeit DESC LIMIT ?)",
+                (a.adresse, a.adresse, BEITRITT_GESEHEN_JE_ADRESSE))
     await _melde_an_geraete(a.adresse, list(liste[1]), {"type": "beitritt"})
     return {"ok": True}
 
@@ -4679,6 +4920,15 @@ class BoteAntwortetNicht(Exception):
 # nicht angemeldet. Nur auf dem Event-Loop veraendert, braucht also keine
 # Sperre. Siehe WS_VORRAUM_MAX.
 _ws_im_vorraum = 0
+# Wie viele dieser Plaetze jede Herkunft haelt (IPv4-Adresse, IPv6-/48,
+# Tor-Circuit). Wird im selben try/finally wie der Gesamtzaehler erniedrigt.
+_ws_vorraum_je: dict[str, int] = {}
+# Zaehler fuer nicht gespeicherte Nachrichten an GESPERRTE Adressen. Ohne
+# ihn bliebe die Antwort an eine gesperrte Adresse bei jedem Umschlag `ack`,
+# waehrend eine gewoehnliche abwesende Adresse ab QUEUE_MAX_JE_PAAR
+# "Warteschlange voll" meldet - ein unterscheidbares Merkmal der Sperre.
+# Schluessel: (Empfaenger, Geraet, Absender); Wert: (Anzahl, letzter Zugriff).
+_gesperrt_zaehler: dict[tuple[str, int, str], tuple[int, float]] = {}
 
 # Steht fuer einen Rahmen, der kein JSON-Text war.
 KAPUTT = object()
@@ -4751,16 +5001,16 @@ def nimm_nachweis(ids, user_id: str, device_id: int) -> int:
     # und wird gar nicht erst angesehen.
     ids = ids[:NACHWEIS_MAX]
 
-    # `AND recipient=?` ist nicht Sorgfalt, sondern noetig: die Kennungen sind
-    # fortlaufend und damit zu erraten. Ohne die Bedingung koennte jeder
+    # `AND recipient=?` ist nicht Sorgfalt, sondern noetig: Kennungen koennen
+    # erraten oder weitergegeben werden. Ohne die Bedingung koennte jeder
     # Angemeldete fremde Warteschlangen leeren. bool ist in Python ein int --
     # deshalb die zweite Pruefung, wie schon bei der Groesse der Blob-Marke.
     #
     # Die Obergrenze ist dieselbe Sache wie in geraetekennung_moeglich: eine
     # Kennung jenseits 2**63 wirft beim Binden OverflowError, den die Fangliste
     # der Hauptschleife nicht kennt -- und der reisst die Verbindung ungefangen
-    # ab. `id` ist der rowid der Warteschlange und liegt immer darunter; alles
-    # darueber traefe ohnehin keine Zeile.
+    # ab. `q` ist nie groesser als Q_MAX; alles darueber traefe ohnehin keine
+    # Zeile.
     #
     # `AND recipient_device=?` IST DIE GEFAEHRLICHSTE EINZELNE STELLE DES
     # GANZEN UMBAUS. Seit die Warteschlange am Geraet haengt, trennt die
@@ -4776,7 +5026,7 @@ def nimm_nachweis(ids, user_id: str, device_id: int) -> int:
         return 0
     with schreibsperre, db:
         cur = db.executemany(
-            "DELETE FROM queue WHERE id=? AND recipient=?"
+            "DELETE FROM queue WHERE q=? AND recipient=?"
             " AND recipient_device=?", eigene)
     # rowcount summiert bei executemany ueber alle Durchlaeufe; erratene
     # Kennungen treffen nichts und zaehlen deshalb auch nicht mit.
@@ -4876,11 +5126,14 @@ async def stelle_nach(ws: WebSocket, user_id: str, device_id: int,
     def rest():
         """Die Kennungen, der Reihe nach, bis eine Runde leer bleibt."""
         letzte = 0
-        while kennungen := [z[0] for z in db.execute(
-                "SELECT id FROM queue WHERE recipient=? AND recipient_device=?"
-                " AND id>? ORDER BY id", (user_id, device_id, letzte))]:
+        while True:
+            kennungen = list(db.execute(
+                "SELECT id, q FROM queue WHERE recipient=? AND recipient_device=?"
+                " AND id>? ORDER BY id", (user_id, device_id, letzte)))
+            if not kennungen:
+                break
             yield from kennungen
-            letzte = kennungen[-1]
+            letzte = kennungen[-1][0]
         holt_nach.discard(ws)
 
     zugestellt: list[int] = []
@@ -4889,7 +5142,7 @@ async def stelle_nach(ws: WebSocket, user_id: str, device_id: int,
     # an, falls die Sperre ein Irrtum war (siehe SPERRLISTE_VORGABE). Einmal je
     # Verbindung gelesen, nicht je Zeile.
     gesperrte = gesperrte_adressen()
-    for nr, row_id in enumerate(rest(), 1):
+    for nr, (row_id, q_wert) in enumerate(rest(), 1):
         if nr % NACHSTELL_HAEPPCHEN == 0:
             # send_json gibt den Event-Loop nur ab, wenn der Schreibpuffer
             # voll ist; ohne diese Pause haelt ein grosser Rueckstand alle
@@ -4920,7 +5173,7 @@ async def stelle_nach(ws: WebSocket, user_id: str, device_id: int,
             # nichts anfangen: ein unbekanntes Feld kostet sie nichts, und zwei
             # Zustellwege waeren zwei Gelegenheiten, einen davon falsch zu
             # machen.
-            "q": row_id,
+            "q": q_wert,
         })
         zugestellt.append(row_id)
 
@@ -4950,6 +5203,141 @@ async def stelle_nach(ws: WebSocket, user_id: str, device_id: int,
 # Was eine Verbindung wirft, die der Client gerade beendet hat: je nachdem, ob
 # Starlette es beim Lesen, beim Schreiben oder danach bemerkt.
 ABGERISSEN = (WebSocketDisconnect, RuntimeError, OSError)
+
+# Hintergrundaufgaben muessen referenziert bleiben, sonst darf der Garbage
+# Collector sie mitten im Close-/Sendezustand einsammeln.
+_aufraeumaufgaben: set[asyncio.Task] = set()
+
+
+def _halb_zu(ws, user_id: str, device_id: int) -> None:
+    """Nimmt die Leitung sofort aus den Verzeichnissen, ohne zu awaiten."""
+    geraete = connections.get(user_id)
+    if geraete is None or geraete.get(device_id) is not ws:
+        return
+    del geraete[device_id]
+    if geraete:
+        nachweisfaehig.get(user_id, {}).pop(device_id, None)
+    else:
+        connections.pop(user_id, None)
+        nachweisfaehig.pop(user_id, None)
+
+
+def _aufgabe_fertig(aufgabe: asyncio.Task) -> None:
+    """Haelt den Verweis fest, bis die Aufgabe fertig ist, und holt Fehler ab."""
+    _aufraeumaufgaben.discard(aufgabe)
+    if not aufgabe.cancelled():
+        try:
+            aufgabe.exception()
+        except Exception:
+            pass
+
+
+def _merke_aufgabe(aufgabe: asyncio.Task):
+    _aufraeumaufgaben.add(aufgabe)
+    aufgabe.add_done_callback(_aufgabe_fertig)
+    return aufgabe
+
+
+def _transport_abbrechen(ws) -> bool:
+    """Bricht die TCP-Leitung der uvicorn-legacy-Schicht ohne Handshake ab."""
+    sender = getattr(ws, "_send", None)
+    protocol = getattr(sender, "__self__", None)
+    transport = getattr(protocol, "transport", None)
+    abort = getattr(transport, "abort", None)
+    if abort is None:
+        return False
+    try:
+        abort()
+        return True
+    except Exception:
+        return False
+
+
+def _schliesse_im_hintergrund(ws, code: int, frist: float | None = None):
+    """Stosst den Close-Handschlag an, wartet aber nicht im Aufrufer darauf.
+
+    websockets 16.0 `close()` wartet bis zu mehrere close_timeout-Abschnitte
+    (Vorgabe 10 s) auf den Gegenrahmen. Fuer eine Absage, eine verdraengte
+    Verbindung und eine Abmeldung darf diese Wartezeit weder einen
+    Vorraumplatz noch einen HTTP-Response oder eine andere Leitung halten.
+    Die Aufgabe haelt nur die eine Verbindung, bis sie wirklich zu ist.
+    """
+    async def schliessen():
+        await _warte_close_mit_abort(
+            ws, code, WS_CLOSE_FRIST if frist is None else frist)
+
+    return _merke_aufgabe(asyncio.create_task(schliessen()))
+
+
+async def _schliesse_bald(ws, code: int) -> None:
+    """Wie _schliesse_im_hintergrund, laesst die Close-Aufgabe aber anlaufen.
+
+    Zwei Runden Event-Loop starten die aeussere und die innere Aufgabe. Der
+    Aufrufer wartet nicht auf den Handschlag; nur der erste Schreibversuch
+    bekommt seine Gelegenheit, bevor die Vorraum-Funktion zurueckkehrt.
+    """
+    _schliesse_im_hintergrund(ws, code)
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+
+
+def _bricht_ab(ws, user_id: str, device_id: int, code: int = 1013) -> None:
+    """Schliesst eine haengende Gegenstelle; wenn moeglich sofort am Transport.
+
+    Ein `close()` wartet bei vollem Schreibpuffer erneut auf den Client. Bei
+    der uvicorn-legacy-Schicht ist das Protokoll ueber das gebundene
+    ASGI-Send erreichbar; dessen `transport.abort()` beendet die TCP-Leitung
+    ohne Handshake. Gibt es keinen solchen Transport (andere Schicht oder
+    Testattrappe), bleibt der geordnete Close im Hintergrund mit Frist.
+    """
+    _halb_zu(ws, user_id, device_id)
+    if not _transport_abbrechen(ws):
+        _schliesse_im_hintergrund(ws, code)
+
+
+async def _sende_mit_frist(ws, rahmen: dict, user_id: str,
+                           device_id: int, frist: float | None = None) -> bool:
+    """Sendet mit Frist; bricht bei Ablauf die Gegenstelle ab.
+
+    `asyncio.wait` und nicht `wait_for`: Manche Schichten schlucken beim
+    Abbruch ein CancelledError und wuerden wait_for ueber die Frist hinaus
+    warten lassen. Nach Ablauf wird die Leitung deshalb am Transport
+    abgebrochen und die Sendeaufgabe zusaetzlich beendet.
+    """
+    senden = _merke_aufgabe(asyncio.create_task(ws.send_json(rahmen)))
+    fertig, _ = await asyncio.wait(
+        {senden}, timeout=ZUSTELLFRIST if frist is None else frist)
+    if not fertig:
+        _bricht_ab(ws, user_id, device_id)
+        senden.cancel()
+        return False
+    try:
+        senden.result()
+        return True
+    except Exception:
+        _bricht_ab(ws, user_id, device_id)
+        return False
+
+
+async def _warte_close_mit_abort(ws, code: int, frist: float) -> bool:
+    """Wartet hoechstens `frist` auf close(); danach bricht es den Transport ab."""
+    schliessen = _merke_aufgabe(asyncio.create_task(ws.close(code=code)))
+    fertig, _ = await asyncio.wait({schliessen}, timeout=frist)
+    if not fertig:
+        _transport_abbrechen(ws)
+        schliessen.cancel()
+        return False
+    try:
+        schliessen.result()
+        return True
+    except Exception:
+        return False
+
+
+def _starte_zustellung(ws, rahmen: dict, user_id: str, device_id: int):
+    return _merke_aufgabe(asyncio.create_task(
+        _sende_mit_frist(ws, rahmen, user_id, device_id,
+                         ZUSTELLFRIST_HINTERGRUND)))
 
 
 def ws_voll(user_id: str, device_id: int) -> bool:
@@ -4994,7 +5382,7 @@ async def _vorraum(ws: WebSocket):
     liste = gespeicherte_liste(user_id)
     if liste is not None and device_id not in liste[1]:
         await ws.send_json({"type": "abgemeldet", "epoche": liste[0]})
-        await ws.close(code=WS_ABGEMELDET)
+        await _schliesse_bald(ws, WS_ABGEMELDET)
         return None
     geraeteschluessel = liste[1][device_id] if liste is not None else None
 
@@ -5004,7 +5392,7 @@ async def _vorraum(ws: WebSocket):
     ).fetchone()
     if row is None:
         await ws.send_json({"type": "error", "reason": "erst /register aufrufen"})
-        await ws.close(code=4401)
+        await _schliesse_bald(ws, 4401)
         return
     identity_key = row[0]
 
@@ -5052,7 +5440,7 @@ async def _vorraum(ws: WebSocket):
     zulaessig, host = angemeldeter_relay(reply.get("relay"))
     if not zulaessig:
         await ws.send_json({"type": "auth_result", "ok": False})
-        await ws.close(code=4403)
+        await _schliesse_bald(ws, 4403)
         return None
     if host is not None:
         erwartet = ws_anmelde_nachricht(host, user_id, device_id, nonce)
@@ -5062,7 +5450,7 @@ async def _vorraum(ws: WebSocket):
 
     if not verify_signature(identity_key, erwartet, signature):
         await ws.send_json({"type": "auth_result", "ok": False})
-        await ws.close(code=4403)
+        await _schliesse_bald(ws, 4403)
         return None
     # Mit Liste zusaetzlich der Geraeteschluessel ueber dieselben Bytes. Den
     # Identitaetsschluessel hat auch ein abgemeldetes Geraet — nur dieser
@@ -5070,7 +5458,7 @@ async def _vorraum(ws: WebSocket):
     if geraeteschluessel is not None and not geraete_signatur_ok(
             geraeteschluessel, erwartet, reply.get("geraete_signatur")):
         await ws.send_json({"type": "auth_result", "ok": False})
-        await ws.close(code=4403)
+        await _schliesse_bald(ws, 4403)
         return None
     # DIE SPERRLISTE ERST HIER, nach dem Besitznachweis — dieselbe Regel wie
     # in register(). Vor der Signatur waere /ws?user_id=<adresse> eine
@@ -5082,7 +5470,7 @@ async def _vorraum(ws: WebSocket):
     if gesperrt(user_id):
         await ws.send_json({"type": "auth_result", "ok": False,
                             "reason": SPERRE_GRUND, "code": Absage.GESPERRT})
-        await ws.close(code=WS_GESPERRT)
+        await _schliesse_bald(ws, WS_GESPERRT)
         return None
     if ws_voll(user_id, device_id):
         # Gestreut, sonst kaemen alle Abgewiesenen im selben Augenblick wieder.
@@ -5090,7 +5478,7 @@ async def _vorraum(ws: WebSocket):
                             "reason": "Relay ausgelastet",
                             "code": Absage.UEBERLASTET,
                             "retry_after": 30 + secrets.randbelow(61)})
-        await ws.close(code=1013)
+        await _schliesse_bald(ws, 1013)
         return None
     return user_id, device_id, reply, geraeteschluessel
 
@@ -5108,7 +5496,18 @@ async def ws_endpoint(ws: WebSocket):
         except Exception:
             pass
         return
+    herkunft = nonce_herkunft(ws)
+    if _ws_vorraum_je.get(herkunft, 0) >= WS_VORRAUM_JE_HERKUNFT:
+        # Ein Heimanschluss (/48) haelt hoechstens einen kleinen Teil des
+        # Vorraums; sonst fuellte er allein die 1000 Plaetze, bevor die
+        # zehnsekundige Anmeldefrist das erste Mal abliefe.
+        try:
+            await ws.close(code=1013)
+        except Exception:
+            pass
+        return
     _ws_im_vorraum += 1
+    _ws_vorraum_je[herkunft] = _ws_vorraum_je.get(herkunft, 0) + 1
     try:
         angemeldet = await _vorraum(ws)
     except ABGERISSEN:
@@ -5118,6 +5517,11 @@ async def ws_endpoint(ws: WebSocket):
         return
     finally:
         _ws_im_vorraum -= 1
+        rest = _ws_vorraum_je.get(herkunft, 0) - 1
+        if rest > 0:
+            _ws_vorraum_je[herkunft] = rest
+        else:
+            _ws_vorraum_je.pop(herkunft, None)
     if angemeldet is None:
         return
     user_id, device_id, reply, geraeteschluessel = angemeldet
@@ -5170,24 +5574,6 @@ async def ws_endpoint(ws: WebSocket):
     # Adresse — damit warfen sich zwei Geraete mit denselben zwoelf Woertern
     # gegenseitig hinaus, immer abwechselnd, und keines merkte etwas.
     old = connections.get(user_id, {}).get(device_id)
-    if old is not None:
-        # Breit gefangen, mit Absicht: was hier schiefgeht, betrifft eine
-        # Verbindung, die ohnehin endet — die NEUE darf nicht daran haengen.
-        # `except RuntimeError` war zu eng. Schiebt der Server der alten
-        # Verbindung gerade noch ihren Rueckstand hinterher, schreiben zwei
-        # Aufgaben auf dasselbe Protokoll; was close() dann wirft, haengt
-        # daran, welche WebSocket-Umsetzung uvicorn gerade gewaehlt hat
-        # (websockets oder wsproto). Eine Typenliste waere an eine Fassung
-        # gebunden — und jeder Wurf, der hier durchkaeme, risse die neue
-        # Verbindung mit, bevor sie ueberhaupt in `connections` steht: der
-        # Nutzer bliebe stumm, bis er die App neu startet.
-        # asyncio.CancelledError erbt von BaseException und wird davon NICHT
-        # verschluckt, ein Herunterfahren bleibt also sauber.
-        try:
-            await old.close(code=4409)
-        except Exception:
-            pass
-
     # AB HIER GEHOEREN EINTRAGEN UND AUFRAEUMEN ZUSAMMEN. Jeder Weg aus dieser
     # Funktion muss durch das `finally` ganz unten, sonst bleibt ein toter
     # Socket in `connections` stehen — und dann schreibt jeder Absender an
@@ -5200,6 +5586,20 @@ async def ws_endpoint(ws: WebSocket):
     webpush_geraet_ist_da(user_id, device_id)
     nachweisfaehig.setdefault(user_id, {})[device_id] = nachweis
     holt_nach.add(ws)
+    # ERST EINTRAGEN, DANN DEN VORGAENGER SCHLIESSEN. Zwischen Lesen und
+    # Eintragen steht jetzt kein await: zwei gleichzeitige Anmeldungen sehen
+    # nacheinander die jeweils aktuelle Leitung. Frueher wartete der zweite
+    # Anmelder in old.close(); ein dritter las in dieser Zeit denselben alten
+    # Eintrag, ueberholte ihn, und der erste ueberschrieb den dritten. Der
+    # dritte lief danach ohne Eintrag in connections weiter - Abmeldung und
+    # WS_MAX griffen nicht.
+    if old is not None:
+        _schliesse_im_hintergrund(old, 4409)
+        # Der Eintrag oben ist bereits atomar gesetzt. Die zwei Runden lassen
+        # nur den Close-Versuch des Vorgaengers anlaufen; sie halten die neue
+        # Leitung nicht und kein anderer Handler kann den Eintrag ueberholen.
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
     eingang = Eingang(ws)
     budget = Rahmenbudget()
     try:
@@ -5217,6 +5617,13 @@ async def ws_endpoint(ws: WebSocket):
                 and jetzt_liste[1].get(device_id) != geraeteschluessel):
             await ws.send_json({"type": "abgemeldet", "epoche": jetzt_liste[0]})
             await ws.close(code=WS_ABGEMELDET)
+            return
+
+        # Auch das Schliessen des Vorgaengers lief im Hintergrund. Wer
+        # inzwischen verdraengt wurde, laesst den Rueckstand liegen: die neue
+        # Leitung holt ihn ab, und diese hier darf unter der Adresse nichts
+        # mehr versenden.
+        if connections.get(user_id, {}).get(device_id) is not ws:
             return
 
         # ---- wartende Nachrichten zustellen ----
@@ -5264,6 +5671,14 @@ async def ws_endpoint(ws: WebSocket):
         # ---- Hauptschleife: Umschlaege weiterleiten ----
         while True:
             data = await eingang.lies()
+
+            # Abmelden und Verdraengen entfernen die Leitung sofort aus
+            # connections. Eine bereits laufende Aufgabe muss deshalb bei
+            # ihrem naechsten Rahmen enden, auch wenn ein Close-Handschlag
+            # noch nicht beantwortet wurde. Fuer den Rahmen gilt dasselbe
+            # Rahmenbudget wie unten; hier wird noch nichts beantwortet.
+            if connections.get(user_id, {}).get(device_id) is not ws:
+                break
 
             # JEDER Rahmen kostet, auch einer, der gleich verworfen wird —
             # sonst waeren genau die Arten frei, an denen keine andere Bremse
@@ -5492,7 +5907,9 @@ async def ws_endpoint(ws: WebSocket):
                 await ws.send_json({
                     "type": "ack",
                     "to": tarn_an[:56] if isinstance(tarn_an, str) else "",
-                    **({"id": tarn_id} if isinstance(tarn_id, str) else {}),
+                    **({"id": tarn_id}
+                       if isinstance(tarn_id, str)
+                       and len(tarn_id) <= NACHRICHT_ID_MAX else {}),
                 })
                 continue
 
@@ -5512,7 +5929,9 @@ async def ws_endpoint(ws: WebSocket):
             # zu wiederholen. Der Server merkt sich nichts davon; er reicht die
             # Kennung nur zurueck. Weggelassen werden darf sie weiterhin.
             msg_id = data.get("id")
-            ref = {"id": msg_id} if isinstance(msg_id, str) else {}
+            ref = ({"id": msg_id}
+                   if isinstance(msg_id, str) and len(msg_id) <= NACHRICHT_ID_MAX
+                   else {})
 
             # isinstance vor dem Dekodieren: eine Zahl oder Liste an dieser
             # Stelle ist genauso "ungueltig" wie kaputtes base64, und b64d
@@ -5626,6 +6045,27 @@ async def ws_endpoint(ws: WebSocket):
                         {"type": "error", "reason": "zu viele Nachrichten",
                          "to": to, **ref})
                     continue
+                if data.get("fluechtig") is not True:
+                    jetzt = time.time()
+                    zaehler_schluessel = (to, ziel_geraet, user_id)
+                    zaehler = _gesperrt_zaehler.get(zaehler_schluessel)
+                    if (zaehler is None
+                            or jetzt - zaehler[1] > QUEUE_TTL_SECONDS):
+                        zaehler = (0, jetzt)
+                    if zaehler[0] >= QUEUE_MAX_JE_PAAR:
+                        # Genau die Antwort, die eine gewoehnliche abwesende
+                        # Adresse an ihrem Paar-Deckel bekommt. Nichts wird
+                        # gespeichert; der Zaehler lebt nur im Arbeitsspeicher
+                        # und verfaellt mit derselben Frist wie die Warteschlange.
+                        await ws.send_json(
+                            {"type": "error", "reason": "Warteschlange voll",
+                             "to": to, **ref})
+                        continue
+                    if (zaehler_schluessel not in _gesperrt_zaehler
+                            and len(_gesperrt_zaehler) >= SPEICHER_MAX):
+                        _gesperrt_zaehler.pop(next(iter(_gesperrt_zaehler)), None)
+                    _gesperrt_zaehler[zaehler_schluessel] = (
+                        zaehler[0] + 1, jetzt)
                 await ws.send_json({"type": "ack", "to": to, **ref})
                 continue
 
@@ -5646,18 +6086,21 @@ async def ws_endpoint(ws: WebSocket):
                         {"type": "error", "reason": "zu viele Nachrichten",
                          "to": to, **ref})
                     continue
-                if target is not None:
-                    try:
-                        await target.send_json({
-                            "type": "message",
-                            "from": user_id,
-                            "from_device": device_id,
-                            "ciphertext": ct_b64,
-                            "ts": time.time(),
-                        })
-                    except Exception:
-                        pass
                 await ws.send_json({"type": "ack", "to": to, **ref})
+                if target is not None:
+                    _starte_zustellung(target, {
+                        "type": "message",
+                        "from": user_id,
+                        "from_device": device_id,
+                        "ciphertext": ct_b64,
+                        "ts": time.time(),
+                    }, to, ziel_geraet)
+                    # Dem Schreibauftrag zwei Runden Event-Loop geben, damit
+                    # kurze Attrappen und ehrliche schnelle Clients ihn noch
+                    # vor dem Verlassen dieses Rahmens beginnen. Die aeussere
+                    # Aufgabe startet die eigentliche Sendeaufgabe.
+                    await asyncio.sleep(0)
+                    await asyncio.sleep(0)
                 continue
 
             if target is not None and nachweisfaehig.get(to, {}).get(ziel_geraet):
@@ -5697,19 +6140,23 @@ async def ws_endpoint(ws: WebSocket):
                     continue
                 # Alle Deckel (je Paar, je Absender, je Geraet, die ganze
                 # Tabelle) an EINER Stelle — siehe platz_frei.
-                if not platz_frei(to, ziel_geraet, user_id, len(ciphertext)):
+                if not platz_frei(to, ziel_geraet, user_id, len(ciphertext),
+                                  live=True):
                     await ws.send_json(
                         {"type": "error", "reason": "Warteschlange voll",
                          "to": to, **ref})
                     continue
 
+                q_kennung = neue_queue_q()
                 with schreibsperre, db:
                     cur = db.execute(
                         "INSERT INTO queue (recipient, recipient_device, sender,"
-                        " sender_device, ciphertext, ts) VALUES (?,?,?,?,?,?)",
+                        " sender_device, ciphertext, ts, q)"
+                        " VALUES (?,?,?,?,?,?,?)",
                         (to, ziel_geraet, user_id, device_id, ciphertext,
-                         time.time()),
+                         time.time(), q_kennung),
                     )
+                # Die interne Nummer, nicht `q`: hier zaehlt die Reihenfolge.
                 zeile = cur.lastrowid
                 webpush_erwarte_quittung(to, ziel_geraet, zeile)
 
@@ -5719,37 +6166,34 @@ async def ws_endpoint(ws: WebSocket):
                     await ws.send_json({"type": "ack", "to": to, **ref})
                     continue
 
-                # Das `q` ist der ganze Unterschied: damit weiss der
-                # Empfaenger, WAS er bestaetigen soll. Ohne es koennte er die
-                # Zeile nie loeschen lassen.
-                #
-                # GEFANGEN: die Leitung des EMPFAENGERS darf die des Absenders
-                # nicht mitreissen. Frueher lief ein Fehler hier (Empfaenger
-                # gerade weg) als Ausnahme aus diesem Handler heraus — der
-                # Absender verlor seine Verbindung und sein `ack`, obwohl die
-                # Nachricht sicher in der Warteschlange liegt und beim
-                # naechsten Verbinden des Empfaengers zugestellt wird.
-                try:
-                    await target.send_json({
-                        "type": "message",
-                        "from": user_id,
-                        # Die Kennung der ANGEMELDETEN VERBINDUNG des
-                        # Absenders, nie ein Wert aus seinem Rahmen. Sonst
-                        # koennte jeder behaupten, von einem beliebigen Geraet
-                        # zu schreiben.
-                        "from_device": device_id,
-                        "ciphertext": ct_b64,
-                        "ts": time.time(),
-                        "q": zeile,
-                    })
-                except Exception:
-                    pass
                 # Das `ack` an den ABSENDER heisst weiterhin "der Server hat
                 # sie" — und das stimmt jetzt auch, denn sie liegt auf der
                 # Platte. Ein `ack` erst nach dem Nachweis des Empfaengers
                 # waere etwas anderes (eine Zustellbestaetigung) und gehoert
                 # nicht hierher.
+                #
+                # ES KOMMT VOR DER LIVE-ZUSTELLUNG. Die Zeile ist bereits
+                # sicher gespeichert; wartet der Handler danach auf einen
+                # vollen Schreibpuffer der Gegenstelle, braucht der Absender
+                # darauf nicht zu warten. Die Zustellung laeuft als eigene
+                # Aufgabe mit ZUSTELLFRIST und bricht nur die langsame
+                # Empfaengerleitung ab. Ohne Nachweis in der
+                # Hauptschleife kommt derselbe Rahmen spaeter noch einmal.
                 await ws.send_json({"type": "ack", "to": to, **ref})
+                _starte_zustellung(target, {
+                    "type": "message",
+                    "from": user_id,
+                    # Die Kennung der ANGEMELDETEN VERBINDUNG des
+                    # Absenders, nie ein Wert aus seinem Rahmen. Sonst
+                    # koennte jeder behaupten, von einem beliebigen Geraet
+                    # zu schreiben.
+                    "from_device": device_id,
+                    "ciphertext": ct_b64,
+                    "ts": time.time(),
+                    "q": q_kennung,
+                }, to, ziel_geraet)
+                await asyncio.sleep(0)
+                await asyncio.sleep(0)
                 continue
 
             if target is not None:
@@ -5767,15 +6211,13 @@ async def ws_endpoint(ws: WebSocket):
                         {"type": "error", "reason": "zu viele Nachrichten",
                          "to": to, **ref})
                     continue
-                try:
-                    await target.send_json({
-                        "type": "message",
-                        "from": user_id,
-                        "from_device": device_id,
-                        "ciphertext": ct_b64,
-                        "ts": time.time(),
-                    })
-                except Exception:
+                if not await _sende_mit_frist(target, {
+                    "type": "message",
+                    "from": user_id,
+                    "from_device": device_id,
+                    "ciphertext": ct_b64,
+                    "ts": time.time(),
+                }, to, ziel_geraet):
                     # Die Leitung des Empfaengers ist tot, ihr Eintrag steht
                     # nur noch nicht abgeraeumt da. NICHT die des Absenders
                     # mitreissen (so war es bis zum 25.09.2026), sondern so
@@ -5814,8 +6256,10 @@ async def ws_endpoint(ws: WebSocket):
             with schreibsperre, db:
                 db.execute(
                     "INSERT INTO queue (recipient, recipient_device, sender,"
-                    " sender_device, ciphertext, ts) VALUES (?,?,?,?,?,?)",
-                    (to, ziel_geraet, user_id, device_id, ciphertext, time.time()),
+                    " sender_device, ciphertext, ts, q)"
+                    " VALUES (?,?,?,?,?,?,?)",
+                    (to, ziel_geraet, user_id, device_id, ciphertext,
+                     time.time(), neue_queue_q()),
                 )
             await ws.send_json({"type": "ack", "to": to, **ref})
 
