@@ -460,7 +460,11 @@ class Weiterreichen {
     for (final g in _rucksack.gemerkt) {
       if (unbekannt.remove(_hex(_kurz(salz, g.id))) == null) continue;
       n.hat.add(_merkzahl(g.id));
-      if (g.quittiert(jetzt)) quittungen.add(g.quittung!);
+      if (!g.quittiert(jetzt)) continue;
+      quittungen.add(g.quittung!);
+      // Geht die Begegnung gut zu Ende, weiss er es. Sonst riefe man ihn nur
+      // dafuer noch einmal an (gefunden am 25.12.2026 im Emulator).
+      n.imVersand.add(_merkzahl(g.id));
     }
 
     final frei = [

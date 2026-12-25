@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:bitdm/core/nah/leuchtfeuer.dart';
 import 'package:bitdm/core/nah/nahbereich.dart';
 import 'package:bitdm/core/nah/reisefunk.dart';
+import 'package:bitdm/core/nah/reisepaket.dart';
 import 'package:bitdm/core/nah/rucksack.dart';
 import 'package:bitdm/core/nah/weiterreichen.dart';
 import 'package:cryptography/cryptography.dart';
@@ -136,6 +137,33 @@ void main() {
     final bisher = [for (final h in alle) h.funk.anrufe];
     await netz.laufe(_ms * 400);
     expect([for (final h in alle) h.funk.anrufe], bisher);
+  });
+
+  test('DIE BESTAETIGUNG AUF SEIN ANGEBOT HIN genuegt: dafuer ruft ihn niemand '
+      'noch einmal an', () async {
+    await dreier();
+    await du.w!.sende('freund', umschlag(r), 'n1');
+    await netz.laufe(_ms * 3000, bis: () => du.zugestellt.isNotEmpty);
+    // Einer, der das Paket auch noch traegt, kommt vorbei und bietet es an.
+    final vierter = await handy('vierter');
+    netz.trenne(vierter.funk, du.funk);
+    netz.trenne(vierter.funk, freund.funk);
+    netz.trenne(fremder.funk, du.funk);
+    netz.trenne(fremder.funk, freund.funk);
+    await an(vierter);
+    final id = fremder.w!.rucksack.gemerkt.single;
+    final paket = netz.luft
+        .map((x) => x.roh)
+        .firstWhere((b) => b.length > 4000 && b[1] == Weiterreichen.artPaket);
+    vierter.w!.rucksack.lege(Reisepaket.lies(Uint8List.sublistView(paket, 2))!,
+        art: Packart.fremd, gruppe: 1, jetzt: DateTime.now());
+    expect(vierter.w!.rucksack.gemerkt.single.id, id.id);
+    final vorher = fremder.funk.anrufe;
+    await netz.laufe(_ms * 3000, bis: () => vierter.traegt == 0);
+    expect(vierter.traegt, 0, reason: 'er weiss jetzt, dass es ankam');
+    await netz.laufe(_ms * 300);
+    expect(fremder.funk.anrufe, vorher);
+    expect(vierter.funk.anrufe, 1);
   });
 
   test('DER GRUSS: der Angerufene weiss, wer das ist, und bietet ihm sein '
