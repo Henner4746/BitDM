@@ -4,13 +4,22 @@
 // eigene Datei, weil es zwei Aufrufer gibt: die Oberflaeche (home.dart) und
 // der Start OHNE Oberflaeche, wenn Android BitDM zum Nachsehen weckt.
 
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../app_state.dart';
+import '../core/benachrichtigungen.dart';
 import '../data.dart';
+
+/// Der Meldungskanal in den Einstellungen von Android.
+Future<void> benenneMeldekanal(String lang) => Benachrichtigungen.instanz.benenneKanal(
+    name: textFuer(lang, 'n_meldungen.kanal'),
+    beschreibung: textFuer(lang, 'n_meldungen.kanalText'));
 
 void setzeMeldetexte(AppState st, String lang) {
   String t(String k) => textFuer(lang, k);
+  unawaited(benenneMeldekanal(lang));
   st
     ..fernWarnText = t('wipeNotify')
     ..updateMeldeText = ((v) => t('updateNotif').replaceFirst('{neu}', v))

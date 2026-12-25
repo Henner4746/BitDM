@@ -84,6 +84,11 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.pushFremd':
         'The push app uses a different server, so push does not work. For now BitDM checks every 15 minutes itself. Change the server as shown in the guide, then turn push off and on again here.',
     'n_meldungen.pushWahl': 'Which push app should BitDM use?',
+
+    // Der Meldungskanal in den Einstellungen von Android.
+    'n_meldungen.kanal': 'Messages',
+    'n_meldungen.kanalText':
+        'Tells you that a new message is there. Never what it says.',
   },
   'de': <String, String>{
     'n_meldungen.alle15': 'Sieht alle 15 Minuten nach',
@@ -151,5 +156,9 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.pushFremd':
         'Die Push-App nutzt einen anderen Server, deshalb geht der Anstoß nicht. BitDM sieht solange selbst alle 15 Minuten nach. Stell den Server wie in der Anleitung um. Schalte den Anstoß danach hier aus und wieder ein.',
     'n_meldungen.pushWahl': 'Welche Push-App soll BitDM nutzen?',
+
+    'n_meldungen.kanal': 'Nachrichten',
+    'n_meldungen.kanalText':
+        'Sagt, dass eine neue Nachricht da ist. Nie, was drinsteht.',
   },
 };

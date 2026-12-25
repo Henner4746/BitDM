@@ -155,12 +155,40 @@ class Benachrichtigungen {
   /// unterschiedliche Dinge ankuendigen.
   static const _kanalId = 'bitdm_nachrichten';
 
-  static const _kanal = AndroidNotificationChannel(
+  ///
+  /// NAME UND BESCHREIBUNG IN DER SPRACHE DER APP ([benenneKanal]). Mit
+  /// derselben Kennung angelegt, aendert Android an einem Kanal nur diese
+  /// beiden; Ton und Wichtigkeit bleiben, wie der Nutzer sie eingestellt hat.
+  /// Der Name in den Details unten zaehlt nur, wenn es den Kanal nicht gibt.
+  var _kanal = const AndroidNotificationChannel(
     _kanalId,
     'Nachrichten',
-    description: 'Hinweis, dass eine neue Nachricht da ist. Ohne Inhalt.',
     importance: Importance.high,
   );
+
+  /// Wie der Kanal in den Einstellungen von Android heisst. Vor [starte] nur
+  /// gemerkt, danach gleich umbenannt. Wirft nie.
+  Future<void> benenneKanal({required String name, required String beschreibung}) async {
+    if (_kanal.name == name && _kanal.description == beschreibung) return;
+    _kanal = AndroidNotificationChannel(
+      _kanalId,
+      name,
+      description: beschreibung,
+      importance: Importance.high,
+    );
+    if (!_bereit) return;
+    try {
+      await _legeKanalAn();
+    } catch (_) {
+      // Dann heisst er weiter wie vorher; melden geht trotzdem.
+    }
+  }
+
+  /// Nur Android kennt Kanaele; anderswo geschieht hier nichts.
+  Future<void> _legeKanalAn() async => _plugin
+      .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>()
+      ?.createNotificationChannel(_kanal);
 
   /// Unter dieser Kennung kennt Windows BitDM: in den Einstellungen unter
   /// "Benachrichtigungen" und in der Registry. NIE AENDERN — wer BitDM dort
@@ -307,11 +335,7 @@ class Benachrichtigungen {
         settings: einrichtung,
         onDidReceiveNotificationResponse: _angeklickt,
       );
-      // Nur Android kennt Kanaele; anderswo liefert das hier null.
-      await _plugin
-          .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>()
-          ?.createNotificationChannel(_kanal);
+      await _legeKanalAn();
       // Windows meldet ein Scheitern als false statt als Wurf. Vorher hiess
       // jede Antwort "bereit" — das bleibt so fuer alle, die null liefern.
       _bereit = ok != false;

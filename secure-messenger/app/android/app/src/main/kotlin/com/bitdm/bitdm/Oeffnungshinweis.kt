@@ -49,7 +49,10 @@ object Oeffnungshinweis {
         } else if (verwalter.getNotificationChannel(KANAL_ID) == null) {
             // Dart legt ihn bei jedem Start an; hier nur, falls er fehlt.
             verwalter.createNotificationChannel(NotificationChannel(
-                KANAL_ID, "Nachrichten", NotificationManager.IMPORTANCE_HIGH))
+                KANAL_ID,
+                if (englisch) "Messages" else "Nachrichten",
+                NotificationManager.IMPORTANCE_HIGH,
+            ))
         }
         val oeffnen = PendingIntent.getActivity(
             app,
