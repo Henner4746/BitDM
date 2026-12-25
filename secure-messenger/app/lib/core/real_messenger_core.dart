@@ -1049,6 +1049,7 @@ class RealMessengerCore implements MessengerCore {
     await _sieheNachAltenDaten();
     final passtNicht = alteDatenDa && !await _passtZuAltenDaten(entropie);
     if (passtNicht && !alteDatenVerwerfen) throw const AlteDatenException();
+    if (!passtNicht) _raeumeVermerk();
     // ERST DER SPEICHER, DANN DIE DATEN: laesst er sich nicht einmal
     // zuruecksetzen, ist noch alles da.
     if (unlesbar) await secretStore.delete();
@@ -8587,8 +8588,35 @@ class RealMessengerCore implements MessengerCore {
       try {
         m.writeAsBytesSync(const [], flush: true);
       } on FileSystemException {
-        // Schadet nicht: neben einer anderen Datenbank gilt er auch nicht.
+        // Neben einer anderen Datenbank gilt er nicht. Neben derselben schon,
+        // danach sieht [_raeumeVermerk].
       }
+    }
+  }
+
+  /// VOR DER RUECKKEHR AUF DIESELBE DATENBANK muss der Vermerk weg sein: beim
+  /// naechsten Start gaelte er wieder ([_holeLoeschenNach]), und die eben
+  /// zurueckgeholte Identitaet ginge mit. Bleibt er, wirft es
+  /// [OrdnerFestException], bevor etwas angefangen ist.
+  ///
+  /// NUR BEIM WIEDERHERSTELLEN: wer neu anlegt, bekommt eine neue Datenbank.
+  void _raeumeVermerk() {
+    if (!_vermerkGiltHier) return;
+    _loescheMerker();
+    if (_vermerkGiltHier) throw const OrdnerFestException();
+  }
+
+  /// Ob ein Vermerk zu der Datenbank gehoert, die hier liegt. Laesst sich nicht
+  /// nachsehen, gilt das als Ja.
+  bool get _vermerkGiltHier {
+    final m = _loeschMerker;
+    if (m == null) return false;
+    try {
+      if (!m.existsSync()) return false;
+      final hier = _datenbankSalz();
+      return hier != null && _gleicheBytes(m.readAsBytesSync(), hier);
+    } on FileSystemException {
+      return true;
     }
   }
 

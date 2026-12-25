@@ -94,6 +94,15 @@ class AlteDatenException extends MessengerException {
       : super('hier liegen noch verschluesselte Daten einer anderen Identitaet');
 }
 
+/// BitDM kann in seinem eigenen Ordner eine Datei weder entfernen noch leeren.
+///
+/// EIGENE AUSNAHME, weil ein Neustart des Geraets hilft und noch nichts
+/// angefangen wurde: beides soll dastehen.
+class OrdnerFestException extends StorageException {
+  const OrdnerFestException(
+      [super.message = 'eine Datei im eigenen Ordner laesst sich nicht aendern']);
+}
+
 /// Ein ANDERES BitDM auf diesem Rechner hat die Datenbank gerade offen
 /// (store/instanz_sperre.dart).
 ///

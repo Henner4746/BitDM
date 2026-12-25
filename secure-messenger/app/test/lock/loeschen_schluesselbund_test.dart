@@ -47,6 +47,50 @@ class _Nah extends Nahbereich {
   Future<void> halt() => beimHalt();
 }
 
+/// Ein Vermerk, den ein anderes Programm festhaelt, solange [fest] gilt.
+class _Festgehalten implements File {
+  _Festgehalten(this._datei, this._fest);
+  final File _datei;
+  final bool Function() _fest;
+
+  void _pruefe() {
+    if (_fest()) throw FileSystemException('in Benutzung', path);
+  }
+
+  @override
+  String get path => _datei.path;
+  @override
+  Uri get uri => _datei.uri;
+  @override
+  bool existsSync() => _datei.existsSync();
+  @override
+  Uint8List readAsBytesSync() => _datei.readAsBytesSync();
+  @override
+  void deleteSync({bool recursive = false}) {
+    _pruefe();
+    _datei.deleteSync();
+  }
+
+  @override
+  void writeAsBytesSync(List<int> bytes,
+      {FileMode mode = FileMode.write, bool flush = false}) {
+    _pruefe();
+    _datei.writeAsBytesSync(bytes, mode: mode, flush: flush);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+base class _Dateien extends IOOverrides {
+  bool fest = false;
+  @override
+  File createFile(String path) {
+    final f = super.createFile(path);
+    return path.contains('rest-') ? _Festgehalten(f, () => fest) : f;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const pw = 'ein ziemlich langes Passwort 123';
@@ -317,6 +361,50 @@ void main() {
     expect(await neu.initialize(), isFalse);
     expect(bund.inhalt, isNull);
     expect(reste(), [db.path]);
+  });
+
+  test('ZURUECK MIT DEN WOERTERN AUF DERSELBEN DATENBANK: laesst sich der Vermerk nicht '
+      'entfernen, faengt BitDM gar nicht erst an', () async {
+    final dateien = _Dateien();
+    await IOOverrides.runWithIOOverrides(() async {
+      kern = RealMessengerCore(
+          secretStore: bund,
+          databasePath: db.path,
+          relayUri: Uri.parse('http://127.0.0.1:1'),
+          relayFactory: (uri, id) => RelayAttrappe(
+              id,
+              Relaylage()
+                ..liste = []
+                ..kenntListen = true));
+      st = AppState(kern);
+      await kern.initialize();
+      final woerter = await kern.createIdentity();
+      final adresse = kern.myId;
+      await kern.connect();
+      bund.vorher = () async {
+        // Der Vermerk steht, ab jetzt haelt ihn jemand fest.
+        dateien.fest = true;
+      };
+      await kern.meldeDiesesGeraetAb();
+      expect(bund.inhalt, isNull);
+      vermerk();
+
+      await expectLater(
+          kern.restoreIdentity(woerter), throwsA(isA<OrdnerFestException>()));
+      expect(bund.inhalt, isNull, reason: 'nichts angefangen');
+      expect(kern.alteDatenDa, isTrue, reason: 'die Nachrichten sind noch da');
+
+      // Losgelassen: derselbe Knopf noch einmal, ohne Neustart.
+      dateien.fest = false;
+      expect(await kern.restoreIdentity(woerter), adresse);
+      expect(reste().where((p) => p.contains('rest-')), isEmpty);
+      await kern.dispose();
+
+      final neu = bau(bund);
+      addTearDown(neu.dispose);
+      expect(await neu.initialize(), isTrue, reason: 'beim naechsten Start noch da');
+      expect(neu.myId, adresse);
+    }, dateien);
   });
 
   test('NEUE IDENTITAET GLEICH DANACH: das alte Loeschen nimmt sie nicht mit', () async {

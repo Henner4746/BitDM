@@ -275,6 +275,8 @@ extension _Wiederherstellung on _HomeState {
         ok = await st.identitaetWiederherstellen(woerter, alteDatenVerwerfen: true);
       }
       if (!ok) fehler = 'restoreChecksum';
+    } on OrdnerFestException {
+      fehler = 'n_sicher.ordnerFest';
     } on Object {
       // An den Woertern lag es nicht. Ist die Identitaet trotzdem da,
       // scheiterte nur etwas danach, und es geht weiter.

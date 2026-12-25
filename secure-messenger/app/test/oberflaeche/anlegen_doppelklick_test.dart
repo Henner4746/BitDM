@@ -230,6 +230,20 @@ void main() {
       expect(find.text(en('restoreFailed')), findsNothing);
     });
 
+    testWidgets('KLEMMT DER ORDNER, steht da, was hilft', (tester) async {
+      await mitWoertern(tester);
+      kern.wurfBeimWiederherstellen = const OrdnerFestException();
+      await tester.tap(los.last);
+      await warte(tester);
+      expect(arbeitet, findsNothing, reason: 'Sackgasse');
+      expect(find.text(en('n_sicher.ordnerFest')), findsOneWidget);
+      expect(find.text(en('restoreFailed')), findsNothing);
+      kern.wurfBeimWiederherstellen = null;
+      await tester.tap(los.last);
+      await warte(tester);
+      expect(st.hatIdentitaet, isTrue);
+    });
+
     testWidgets('AUCH EIN StateError haelt die Ansicht nicht fest',
         (tester) async {
       await mitWoertern(tester);

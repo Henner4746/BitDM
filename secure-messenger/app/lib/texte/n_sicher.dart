@@ -24,6 +24,8 @@ const Map<String, Map<String, String>> texteNSicher = {
     'n_sicher.fremdeDatenWeiter': 'Go on and delete',
     'n_sicher.fremdeDatenPruefen':
         'These words do not open the messages on this device. Compare them with your note. Nothing was deleted.',
+    'n_sicher.ordnerFest':
+        'BitDM cannot change a file in its own folder. Your words are correct, and your messages are still here. Try again. If it does not help, restart the device.',
 
     // Der Ausweg, wenn der Schlüsselspeicher dauerhaft nicht aufgeht.
     'n_sicher.speicherAusweg':
@@ -66,6 +68,8 @@ const Map<String, Map<String, String>> texteNSicher = {
     'n_sicher.fremdeDatenWeiter': 'Weiter und löschen',
     'n_sicher.fremdeDatenPruefen':
         'Mit diesen Wörtern gehen die Nachrichten auf diesem Gerät nicht auf. Vergleiche sie mit deiner Notiz. Gelöscht wurde nichts.',
+    'n_sicher.ordnerFest':
+        'BitDM kann eine Datei in seinem eigenen Ordner nicht ändern. Deine Wörter stimmen, und deine Nachrichten sind noch da. Versuch es noch einmal. Hilft das nicht, starte das Gerät neu.',
 
     'n_sicher.speicherAusweg':
         'Klappt es auch nach einem Neustart nicht? Mit deinen 12 Wörtern kommst du wieder hinein, und deine Nachrichten auf diesem Gerät bleiben. Nutzt du die Wallet, brauchst du danach auch ihre eigenen 12 Wörter.',
