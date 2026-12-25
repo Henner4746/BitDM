@@ -258,6 +258,16 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// sie steht. Nur fuer die Anzeige (home/leitung.dart).
   DateTime? ohneNetzSeit;
 
+  /// Seit wann die Leitung wirklich weg ist. Anders als [ohneNetzSeit] faengt
+  /// es beim Zurueckkommen in die App nicht neu an.
+  DateTime? _getrenntSeit;
+
+  /// Ob die eigene Anfrage an [k] noch hier liegt: gestellt, seit keine
+  /// Verbindung steht. Beim Verbinden geht sie hinaus.
+  bool anfrageWartetAufNetz(Contact k) =>
+      k.state == ContactState.outgoingPending &&
+      (_getrenntSeit?.isBefore(k.addedAt) ?? false);
+
   /// Wann zuletzt etwas vom Server kam.
   DateTime? get zuletztGehoert => _echt?.zuletztGehoert;
 
@@ -2198,6 +2208,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _abos
       ..add(core.connectionStateChanges.listen((s) {
         verbindung = s;
+        _getrenntSeit =
+            s == ConnectionState.online ? null : _getrenntSeit ?? DateTime.now();
         // "Nur in der Naehe" ist kein Funkloch: danach faengt die Uhr neu an.
         ohneNetzSeit = s == ConnectionState.online || einstellungen.nurNahbereich
             ? null
