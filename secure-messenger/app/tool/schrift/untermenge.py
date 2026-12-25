@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Die zwei Ersatzschriften der Oberflaeche neu schneiden.
+"""Die drei Ersatzschriften der Oberflaeche neu schneiden.
 
 WOZU. Chivo Mono, Doto und die Roboto des Browsers haben keine Glyphen fuer
 die Zeichen, die die App selbst setzt: ✓ ◷ (Zustellstatus), ★ (Filter, Stern
@@ -17,14 +17,20 @@ dann auf Android schwarz-weiss statt bunt.
 Aufruf (fonttools ist nur hierfuer noetig, nicht fuer den Bau der App):
 
     py -m pip install fonttools
-    py tool/schrift/untermenge.py <ordner mit den zwei Quelldateien>
+    py tool/schrift/untermenge.py <ordner mit den drei Quelldateien>
 
-Quellen, beide SIL OFL 1.1, ohne reservierte Namen (17.10.2026):
+Quellen, alle SIL OFL 1.1, die ersten zwei ohne reservierte Namen (17.10.2026):
 
     github.com/google/fonts/raw/main/ofl/notosanssymbols2/NotoSansSymbols2-Regular.ttf
       Version 2.008, SHA-256 7d5fb73b7ca67a6798101741f5d280a3d016a56a197afcd4199dbb57b4b82a21
     github.com/google/fonts/raw/main/ofl/notosansmath/NotoSansMath-Regular.ttf
       Version 3.000, SHA-256 3f495fe933c06786e4d5f6d86b8ee70b6753a68ee3b9d87528726de0f6e2c47d
+
+Dazu seit 25.12.2026 das ツ aus /shrug, nur fuer Linux (reservierter Name ist
+"Source", den der Schnitt nicht benutzt):
+
+    github.com/google/fonts/raw/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf
+      Version 2.004, SHA-256 c2f3b4d463500a2ddcd3849cded1fceeb9fd6d1c32e6cbecd568453ba50fc68f
 
 Kommt ein Zeichen dazu: hier eintragen, neu schneiden, und
 test/oberflaeche/schriftzeichen_test.dart wird wieder gruen.
@@ -34,6 +40,7 @@ import pathlib
 import sys
 
 from fontTools import subset
+from fontTools.varLib import instancer
 
 APP = pathlib.Path(__file__).resolve().parents[2]
 
@@ -47,6 +54,10 @@ SCHNITTE = [
      '3f495fe933c06786e4d5f6d86b8ee70b6753a68ee3b9d87528726de0f6e2c47d',
      'NotoSansMath-BitDM.ttf',
      '⇉≡∿→≈'),
+    ('NotoSansJP[wght].ttf',
+     'c2f3b4d463500a2ddcd3849cded1fceeb9fd6d1c32e6cbecd568453ba50fc68f',
+     'NotoSansJP-BitDM.ttf',
+     'ツ'),
 ]
 
 
@@ -67,6 +78,9 @@ def schneide(quelle: pathlib.Path, ziel: pathlib.Path, zeichen: str) -> None:
     s = subset.Subsetter(opt)
     s.populate(unicodes=[ord(z) for z in zeichen])
     s.subset(schrift)
+    if 'fvar' in schrift:
+        # Mit allen Schnitten in einer Datei; ohne dies kaeme der duennste.
+        instancer.instantiateVariableFont(schrift, {'wght': 400}, inplace=True)
     subset.save_font(schrift, str(ziel), opt)
 
 
