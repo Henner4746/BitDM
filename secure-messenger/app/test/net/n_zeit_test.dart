@@ -128,6 +128,22 @@ void main() {
     expect(bob.eingang.any((x) => x.id == b.id), isFalse);
   });
 
+  test('GEPLANTE LOESCHEN: nur, solange sie wirklich noch wartet', () async {
+    final (:alice, :bob, erste: _) = await paar();
+    final an = bob.core.myId;
+    final a = await alice.core.sendMessage(an, 'geht hinaus',
+        um: DateTime.now().add(const Duration(seconds: 1)));
+    final b = await alice.core.sendMessage(an, 'geht nicht hinaus',
+        um: DateTime.now().add(const Duration(seconds: 3)));
+    expect(await alice.core.loescheGeplante(an, b.id), isTrue);
+    expect(await Nutzer.warteBis(() => bob.eingang.any((x) => x.id == a.id)), isTrue);
+    expect(await alice.core.loescheGeplante(an, a.id), isFalse);
+    expect(await texteBei(alice, bob), contains('geht hinaus'));
+    await Future<void>.delayed(const Duration(seconds: 3));
+    expect(bob.eingang.any((x) => x.id == b.id), isFalse);
+    expect(await texteBei(alice, bob), isNot(contains('geht nicht hinaus')));
+  });
+
   test('VORGEZOGEN gilt der neue Wecker, nicht der alte', () async {
     final (:alice, :bob, erste: _) = await paar();
     final m = await alice.core.sendMessage(bob.core.myId, 'frueher',

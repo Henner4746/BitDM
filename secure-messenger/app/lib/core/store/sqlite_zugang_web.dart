@@ -17,6 +17,7 @@ import 'dart:js_interop';
 import 'package:sqlite3/wasm.dart';
 import 'package:web/web.dart' as web;
 
+import '../browser/merkzettel_web.dart';
 import 'ablage_vfs.dart';
 import 'block_speicher_web.dart';
 
@@ -115,7 +116,7 @@ Future<void> sqliteVorladen() async {
 /// Das Dateisystem in IndexedDB, einmal geoeffnet. GETRENNT VOM MODUL: um
 /// nachzusehen, ob eine alte Datenbank daliegt, braucht es SQLite nicht.
 Future<AblageVfs> _oeffneDateisystem() =>
-    _oeffnung ??= AblageVfs.oeffne(IdbBloecke(_idbName), name: _vfsName).then((fs) {
+    _oeffnung ??= AblageVfs.oeffne(IdbBloecke(_idbName), name: _vfsName).then((fs) async {
       fs.klemmen.listen((klemmt) {
         // VOR DEM NEULADEN FRAGEN: was nur im Arbeitsspeicher steht, waere weg.
         web.window.onbeforeunload = klemmt
@@ -125,6 +126,9 @@ Future<AblageVfs> _oeffneDateisystem() =>
       });
       // Damit fragte BitDM bis 25.12.2026 nach, ob etwas feststeht.
       fs.xDelete('/bitdm-marke', 0);
+      // VOR JEDEM, DER NACHSIEHT: nach einem "Alles loeschen", das nicht durchkam,
+      // stuende sonst da "In diesem Browser gab es schon eine Identität".
+      await fs.holeLoeschenNach(_dazu, _zettel);
       return _dateisystem = fs;
     })
         .onError<Object>((fehler, spur) {
@@ -159,6 +163,13 @@ Future<bool> istAlsAbgemeldetVermerkt(String pfad) async {
 }
 
 const String _abgemeldet = '-abgemeldet';
+
+/// Was neben der Datenbank liegen kann und mit ihr geht.
+const List<String> _dazu = ['-journal', _abgemeldet];
+
+/// Dass sie weg soll, falls IndexedDB das Loeschen verweigert. Der Name sagt nicht,
+/// was hier war.
+const _zettel = BrowserMerkzettel('bitdm-rest');
 
 Future<void> _bereiteVor() async {
   if (_laufzeit != null) return;
@@ -208,29 +219,20 @@ Future<void> _bereiteVor() async {
 ///
 /// Die Blocks darin sind verschluesselt; ohne den Schluessel sind sie so viel
 /// wert wie auf der Platte. Geloescht wird trotzdem, und zwar bis nach
-/// IndexedDB durch. WIRFT NICHT, wenn das gerade nicht geht: das haelt "Alles
-/// loeschen" nicht auf, und das Dateisystem versucht es weiter.
+/// IndexedDB durch. `false`, wenn das gerade nicht geht: das Dateisystem versucht es
+/// weiter, und spaetestens der naechste Start bringt es zu Ende.
 ///
 /// Laeuft auch, wenn sqliteVorbereiten() noch nie aufgerufen wurde — das
 /// Loeschen der Identitaet darf nicht davon abhaengen, ob in dieser Sitzung
 /// schon eine Datenbank offen war.
-Future<void> loescheDatenbank(String pfad) async {
+Future<bool> loescheDatenbank(String pfad) async {
   final fs = await _oeffneDateisystem();
-  for (final endung in const ['', '-journal', _abgemeldet]) {
-    // UEBER xFullPathName. SQLite oeffnet 'bitdm.db' als '/bitdm.db' — es
-    // fragt die VFS vorher nach dem vollen Namen —, und das Dateisystem
-    // kennt die Datei nur unter diesem. Ein xAccess('bitdm.db') findet sie
-    // nicht; so blieb im ersten Anlauf die alte Datei liegen, und die neue
-    // Identitaet scheiterte an ihr mit einer DatabaseUnlockException
-    // (gemessen am 25.09.2026 in Chrome).
-    final name = fs.xFullPathName('$pfad$endung');
-    try {
-      if (fs.xAccess(name, 0) != 0) fs.xDelete(name, 0);
-    } catch (_) {
-      // Weiter loeschen — dieselbe Haltung wie auf der Platte.
-    }
-  }
-  await fs.bisJetzt();
+  // UEBER xFullPathName. SQLite oeffnet 'bitdm.db' als '/bitdm.db' — es
+  // fragt die VFS vorher nach dem vollen Namen —, und das Dateisystem
+  // kennt die Datei nur unter diesem. Mit 'bitdm.db' blieb im ersten Anlauf
+  // die alte Datei liegen, und die neue Identitaet scheiterte an ihr mit
+  // einer DatabaseUnlockException (gemessen am 25.09.2026 in Chrome).
+  return fs.loescheGanz(fs.xFullPathName(pfad), _dazu, _zettel);
 }
 
 /// Wartet, bis alles bisher Geschriebene wirklich in IndexedDB steht, und macht

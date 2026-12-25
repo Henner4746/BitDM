@@ -22,7 +22,14 @@ import 'package:flutter/cupertino.dart'
         CupertinoThemeData;
 import 'package:flutter/material.dart' hide ConnectionState, showDialog;
 import 'package:flutter/widgets.dart' as flutter show ConnectionState;
-import 'package:flutter/rendering.dart' show BoxHitTestResult, BoxParentData, RenderShiftedBox;
+import 'package:flutter/rendering.dart'
+    show
+        BoxHitTestResult,
+        BoxParentData,
+        RenderCustomMultiChildLayoutBox,
+        RenderObjectVisitor,
+        RenderShiftedBox;
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation, Tolerance;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction, OrdinalSortKey;
 import 'package:flutter/services.dart';

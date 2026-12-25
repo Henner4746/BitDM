@@ -35,6 +35,9 @@ part of '../home.dart';
   return (gut: gut, kaputt: kaputt);
 }
 
+/// Wer einen Teil bekam, und in welcher Nachricht.
+typedef _TeilWeg = ({String an, String? nachricht});
+
 extension _TeileVerteilen on _HomeState {
   /// Ob im Eingabefeld Teile stehen statt der zwoelf Woerter.
   bool get _teileImFeld => phraseCtl.text.toUpperCase().contains('BITDM-TEIL');
@@ -66,9 +69,11 @@ extension _TeileVerteilen on _HomeState {
   /// Zeigt die [teile] zum Verteilen. Wer schliesst, bevor es [k] sind, wird
   /// einmal gefragt, ob er weitermachen will.
   Future<void> _verteileTeile(List<Teil> teile, int k) async {
-    // Nummer -> Kontakt. Nur fuer dieses Blatt: aufgeschrieben wird nirgends,
-    // wer einen Teil hat. Das waere eine Liste der Leute, die man fragen muss.
-    final gesendet = <int, ({String an, String? nachricht})>{};
+    // Nummer -> ALLE, die ihn bekamen. Bis 25.12.2026 stand hier nur der letzte:
+    // wer Teil 1 erst an Ben und dann an Cleo gab, bekam bei Teil 2 an Ben keine
+    // Warnung mehr. Nur fuer dieses Blatt: aufgeschrieben wird nirgends, wer
+    // einen Teil hat. Das waere eine Liste der Leute, die man fragen muss.
+    final gesendet = <int, List<_TeilWeg>>{};
     final kopiert = <int>{};
     int verteilt() => {...gesendet.keys, ...kopiert}.length;
 
@@ -120,16 +125,16 @@ extension _TeileVerteilen on _HomeState {
 
   /// Was neben einem verschickten Teil steht. OHNE NETZ LIEGT ER NOCH HIER, und
   /// bis 25.12.2026 stand trotzdem "Gesendet an …" da.
-  String _teilStand(({String an, String? nachricht}) g) {
+  String _teilStand(_TeilWeg g) {
     return t(_teilWartet(g) ? 'n_notfall.teilWartet' : 'n_notfall.teilBei')
         .replaceFirst('{name}', kontaktEinzeilig(g.an));
   }
 
-  bool _teilWartet(({String an, String? nachricht}) g) =>
+  bool _teilWartet(_TeilWeg g) =>
       st.verbindung != ConnectionState.online &&
       st.verlaufVon(g.an).any((m) => m.id == g.nachricht && !m.status.istDraussen);
 
-  Widget _teileBlatt(List<Teil> teile, int k, Map<int, ({String an, String? nachricht})> gesendet,
+  Widget _teileBlatt(List<Teil> teile, int k, Map<int, List<_TeilWeg>> gesendet,
       Set<int> kopiert, int verteilt, void Function(void Function()) neu) {
     final n = teile.length;
     final kontakte = st.schreibbareKontakte.where((x) => !st.istNotizen(x.id)).length;
@@ -169,12 +174,12 @@ extension _TeileVerteilen on _HomeState {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${t('trustPart')} ${i + 1} / $n',
                     style: mono(size: 10, weight: FontWeight.w600, color: p.dim, spacing: 1)),
-                if (gesendet[i] != null || kopiert.contains(i)) ...[
+                for (final stand in [
+                  for (final g in gesendet[i] ?? const <_TeilWeg>[]) _teilStand(g),
+                  if (gesendet[i] == null && kopiert.contains(i)) t('n_notfall.teilKopiert'),
+                ]) ...[
                   const SizedBox(height: 3),
-                  Text(
-                      gesendet[i] != null
-                          ? _teilStand(gesendet[i]!)
-                          : t('n_notfall.teilKopiert'),
+                  Text(stand,
                       style: mono(size: 11.5, weight: FontWeight.w600, color: p.accLight, height: 1.4)),
                 ],
                 const SizedBox(height: 4),
@@ -191,7 +196,11 @@ extension _TeileVerteilen on _HomeState {
                   }, padding: const EdgeInsets.all(8)),
                   outlineBtn(t('trustSend'), () async {
                     final ziel = await _sendeTeil(teile[i], i, k, gesendet);
-                    if (ziel != null && mounted) neu(() => gesendet[i] = ziel);
+                    if (ziel == null || !mounted) return;
+                    // Noch einmal an dieselbe Person: es zaehlt die neue Nachricht.
+                    neu(() => (gesendet[i] ??= [])
+                      ..removeWhere((g) => g.an == ziel.an)
+                      ..add(ziel));
                   }, accent: false, padding: const EdgeInsets.all(8)),
                 ),
               ]),
@@ -204,8 +213,8 @@ extension _TeileVerteilen on _HomeState {
   /// Schickt einen Teil verschluesselt an einen Kontakt, nach einer Nachfrage
   /// mit Namen. Gibt den Kontakt und die Nachricht zurueck, oder null, wenn
   /// nichts hinausging.
-  Future<({String an, String? nachricht})?> _sendeTeil(
-      Teil teil, int i, int k, Map<int, ({String an, String? nachricht})> gesendet) async {
+  Future<_TeilWeg?> _sendeTeil(
+      Teil teil, int i, int k, Map<int, List<_TeilWeg>> gesendet) async {
     final kandidaten = st.schreibbareKontakte.where((x) => !st.istNotizen(x.id)).toList();
     if (kandidaten.isEmpty) {
       _hinweis(t('trustNoContacts'));
@@ -214,7 +223,7 @@ extension _TeileVerteilen on _HomeState {
     String? schon(String id) {
       final nummern = [
         for (final e in gesendet.entries)
-          if (e.value.an == id && e.key != i) '${e.key + 1}',
+          if (e.key != i && e.value.any((g) => g.an == id)) '${e.key + 1}',
       ];
       return nummern.isEmpty ? null : nummern.join(', ');
     }

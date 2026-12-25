@@ -411,7 +411,8 @@ Thema? liquidGlassThema(GlasStand stand, {bool hoch = false}) {
     anzeigeSchrift: appleText,
     monoSchrift: appleText,
     textSchrift: appleText,
-    // KEIN ZEICHENSALAT: eine Nachricht steht hier gleich da.
+    // KEIN ZEICHENSALAT BEIM THEMENWECHSEL. Neue Nachrichten loesen sich trotzdem daraus
+    // heraus, wenn es eingeschaltet ist (EntschluesselnderText).
     chiffre: '',
     apple: f,
   );

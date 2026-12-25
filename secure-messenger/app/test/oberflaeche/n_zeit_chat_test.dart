@@ -166,6 +166,34 @@ void main() {
       await warte(tester, 8000);
     });
 
+    for (final weg in ['Liste', 'Menue']) {
+      testWidgets('LOESCHEN, UND WAEHREND DER FRAGE GEHT SIE HINAUS ($weg): sie bleibt stehen',
+          (tester) async {
+        await auf(tester);
+        kern.verlauf.addAll([kern.baue('Hallo', id: 'h'), geplante('a', 2)]);
+        await oeffnePartner(tester);
+        if (weg == 'Liste') {
+          await tester.tap(leiste);
+          await warte(tester, 600);
+          await tippeAuf(tester, 'geplant-weg-a');
+        } else {
+          await oeffneMenue(tester, 'Plan a');
+          await tester.tap(find.text('Löschen und nicht senden'));
+          await warte(tester, 600);
+        }
+        expect(find.byKey(const ValueKey('fuer-mich-frage')), findsOneWidget);
+        await kern.verschiebeGeplante(kern.partner!, 'a', null);
+        await warte(tester, 600);
+        await tester.tap(find.byKey(const ValueKey('fuer-mich-ja')));
+        await warte(tester, 600);
+        expect(kern.verlauf.any((m) => m.id == 'a'), isTrue,
+            reason: 'beim anderen ist sie angekommen');
+        expect(find.text('Zu spät. Diese Nachricht ist schon gesendet.'), findsOneWidget);
+        expect(find.text('Nachricht gelöscht'), findsNothing);
+        await warte(tester, 8000);
+      });
+    }
+
     testWidgets('ZEIT AENDERN', (tester) async {
       await auf(tester);
       kern.verlauf.add(geplante('a', 50));

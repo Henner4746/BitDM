@@ -105,7 +105,9 @@ extension _Verteilerlisten on _HomeState {
         }
 
         return Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
+          // Oben haelt sonst der Griff den Abstand. In der Mitte des Fensters gibt es keinen.
+          padding: EdgeInsets.fromLTRB(20, _apple != null && !appleHand ? 20 : 0, 20,
+              20 + MediaQuery.of(ctx).viewInsets.bottom),
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(v.name, style: doto(size: 18, weight: FontWeight.w600, color: p.ink)),

@@ -9,7 +9,10 @@ import 'dart:typed_data';
 import 'package:web/web.dart' as web;
 
 import '../dateien.dart';
+import '../lock/vault_store.dart' show vaultDateiname;
+import 'browser_zugang_web.dart' show browserFachAblage, fachZettel;
 import 'dateisystem.dart';
+import 'merkzettel_web.dart';
 
 /// VOR DEM KERN und erst, wenn dieser Tab dran ist (tab_waechter.dart): das
 /// Verzeichnis steht danach im Arbeitsspeicher, und ein zweiter Tab machte es
@@ -21,12 +24,27 @@ Future<void> browserDateienBereit() async {
   if (BrowserDateisystem.aktiv != null) return;
   BrowserDateisystem d;
   try {
-    d = await BrowserDateisystem.oeffne(
-        await IdbSpeicher.oeffne().timeout(const Duration(seconds: 10)));
+    final s = await IdbSpeicher.oeffne().timeout(const Duration(seconds: 10));
+    await _raeumeFach(s);
+    d = await BrowserDateisystem.oeffne(s);
   } catch (_) {
     d = await BrowserDateisystem.oeffne(null, vernichte: IdbSpeicher.vernichteAlles);
   }
   IOOverrides.global = BrowserDateisystem.aktiv = d;
+}
+
+const _rest = 'rest/';
+const _fachRest = '$vaultDateiname$fachZettel';
+
+/// "ALLES LOESCHEN", UND localStorage GAB DIE FACHDATEI NICHT HER und nahm auch keinen
+/// Vermerk an: der steht dann hier ([IdbSpeicher.vernichteAlles]). VOR DEM TRESOR, sonst
+/// stuende nach dem Neuladen der Sperrschirm da.
+Future<void> _raeumeFach(IdbSpeicher s) async {
+  for (final pfad in (await s.liste()).keys.where((p) => p.startsWith(_rest))) {
+    BrowserMerkzettel.nurHier[_fachRest] = pfad.substring(_rest.length);
+    browserFachAblage(vaultDateiname).existiert();
+    if (!BrowserMerkzettel.nurHier.containsKey(_fachRest)) await s.loesche(pfad, 0);
+  }
 }
 
 DateiWahl browserDateiWahl() => const BrowserDateiWahl();
@@ -48,7 +66,7 @@ class IdbSpeicher implements DateiSpeicher {
   static Future<IdbSpeicher> oeffne() async => IdbSpeicher._(await _verbinde());
 
   static Future<web.IDBDatabase> _verbinde() async {
-    if (_vermerk) await vernichteAlles();
+    if (_vermerk.lies() != null) await vernichteAlles();
     final frage = web.window.indexedDB.open(name, 1);
     frage.onupgradeneeded = ((web.Event _) {
       final db = frage.result as web.IDBDatabase;
@@ -95,28 +113,17 @@ class IdbSpeicher implements DateiSpeicher {
   /// ERST DER VERMERK, dann das Loeschen: geht der Tab dazwischen zu oder
   /// klemmt es, holt [_verbinde] es nach, bevor es wieder etwas ablegt.
   static Future<void> vernichteAlles() async {
-    _vermerk = true;
+    _vermerk.schreibe('1');
     await _antwort(web.window.indexedDB.deleteDatabase(name));
-    _vermerk = false;
+    _vermerk.leere();
+    final fach = BrowserMerkzettel.nurHier[_fachRest];
+    if (fach == null) return;
+    final s = await oeffne();
+    await s.setzeZeile('$_rest$fach', const DateiZeile(id: 0, laenge: 0, geaendert: 0));
+    s._schliesse();
   }
 
-  static const String _vermerkName = 'bitdm-dateien-weg';
-
-  static bool get _vermerk {
-    try {
-      return web.window.localStorage.getItem(_vermerkName) != null;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  static set _vermerk(bool an) {
-    try {
-      an
-          ? web.window.localStorage.setItem(_vermerkName, '1')
-          : web.window.localStorage.removeItem(_vermerkName);
-    } catch (_) {}
-  }
+  static const _vermerk = BrowserMerkzettel('bitdm-dateien-weg');
 
   static Future<JSAny?> _antwort(web.IDBRequest frage) {
     final fertig = Completer<JSAny?>();

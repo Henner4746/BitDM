@@ -136,6 +136,16 @@ class VerlaufKern extends FakeMessengerCore {
     meldeWechsel();
   }
 
+  @override
+  Future<bool> loescheGeplante(String contactId, String messageId) async {
+    final da = verlauf.any((m) =>
+        m.id == messageId &&
+        m.status == MessageStatus.sending &&
+        (m.geplantFuer?.isAfter(DateTime.now()) ?? false));
+    if (da) await loescheFuerMich(contactId, messageId);
+    return da;
+  }
+
   /// Was "Erneut senden" angefasst hat, und ob es daran etwas zu holen gibt.
   final List<String> nochmal = [];
   bool nochmalGeht = true;

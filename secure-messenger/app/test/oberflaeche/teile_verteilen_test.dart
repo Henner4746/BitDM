@@ -103,6 +103,35 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   }, plattform: TargetPlatform.android);
 
+  aufPlattform('EIN TEIL AN ZWEI LEUTE: beide stehen da, und beide zaehlen bei der Warnung',
+      (tester) async {
+    final st = await _oeffneBlatt(tester);
+    for (final wer in [demoZwei, demoEins]) {
+      await _waehle(tester, 0, wer);
+      await tester.tap(find.text('Send'));
+      await warte(tester);
+    }
+    expect(_imTeil(0, 'Sent to'), findsNWidgets(2), reason: 'der erste war aus dem Blick');
+    expect(_imTeil(0, demoZwei), findsOneWidget);
+    expect(_imTeil(0, demoEins), findsOneWidget);
+    // Zwei Leute, aber nur EIN Teil ist vergeben.
+    expect(find.textContaining('1 of 3 parts handed out'), findsOneWidget);
+    for (final wer in [demoZwei, demoEins]) {
+      await _waehle(tester, 1, wer);
+      expect(find.textContaining('already has part 1'), findsOneWidget, reason: wer);
+      await tester.tap(find.text('Cancel'));
+      await warte(tester);
+    }
+    // Derselbe Teil noch einmal an dieselbe Person: sie steht nur einmal da.
+    await _waehle(tester, 0, demoZwei);
+    expect(find.textContaining('already has part'), findsNothing);
+    await tester.tap(find.text('Send'));
+    await warte(tester);
+    expect(_imTeil(0, 'Sent to'), findsNWidgets(2));
+    expect(st.hatIdentitaet, isTrue);
+    await tester.pump(const Duration(seconds: 6));
+  }, plattform: TargetPlatform.android);
+
   aufPlattform('OHNE NETZ STEHT NICHT "GESENDET" DA, und die Meldung liegt ueber dem Blatt',
       (tester) async {
     final griff = tester.ensureSemantics();

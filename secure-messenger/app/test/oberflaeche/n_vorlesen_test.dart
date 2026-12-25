@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/models.dart';
+import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -621,6 +622,31 @@ void main() {
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline), reason: 'Chat');
     });
   }
+
+  aufDemTelefon('NEUE GRUPPE: wie viele gewaehlt sind und was fehlt, ist jedes fuer sich da',
+      (tester) async {
+    final griff = tester.ensureSemantics();
+    await starteApp(tester, groesse: _telefon);
+    final zeile = find.textContaining(textFuer('en', 'groupCreate'), findRichText: true);
+    await tester.scrollUntilVisible(zeile, 200,
+        scrollable: find
+            .descendant(of: find.byType(ListView), matching: find.byType(Scrollable))
+            .first);
+    await tester.ensureVisible(zeile);
+    await warte(tester);
+    await tester.tap(zeile);
+    await warte(tester);
+    await tester.tap(find.byKey(const ValueKey('eingabe-tun')));
+    await warte(tester);
+    final fehler = find.descendant(
+        of: find.byKey(const ValueKey('eingabe-fehler')), matching: find.byType(Text));
+    for (final was in [find.byKey(const ValueKey('eingabe-stand')), fehler]) {
+      expect(tester.getSemantics(was).label, tester.widget<Text>(was).data,
+          reason: 'es ging im Namen des Fensters auf');
+    }
+    expect(tester.getSemantics(fehler), isSemantics(isLiveRegion: true));
+    griff.dispose();
+  });
 
   aufDemTelefon('AUCH AUF DER STARTSEITE', (tester) async {
     setzeGroesse(tester, _telefon);

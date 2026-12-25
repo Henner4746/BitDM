@@ -606,6 +606,13 @@ class FakeMessengerCore implements MessengerCore {
     return true;
   }
 
+  @override
+  Future<bool> loescheGeplante(String contactId, String messageId) async {
+    if ((await getGeplante(contactId)).every((m) => m.id != messageId)) return false;
+    await loescheFuerMich(contactId, messageId);
+    return true;
+  }
+
   ({int stelle, Message m})? _geloeschte;
 
   @override

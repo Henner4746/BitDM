@@ -100,7 +100,7 @@ extension _AppleHand on _HomeState {
           },
           child: ColoredBox(
             color: grund,
-            child: CustomMultiChildLayout(
+            child: _SeitenAnordnung(
               delegate: _AppleAnordnung(links: 0, hand: true, rechts: _handRand.rechts),
               children: _handOrdnung([
                 LayoutId(

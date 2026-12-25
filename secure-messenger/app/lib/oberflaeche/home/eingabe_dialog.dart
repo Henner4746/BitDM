@@ -152,15 +152,21 @@ extension _EingabeDialog on _HomeState {
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                       child: Align(
                           alignment: Alignment.centerLeft,
-                          child: Text(s,
-                              key: const ValueKey('eingabe-stand'),
-                              style: mono(size: 11, color: p.dim))),
+                          // FUER SICH, wie der Fehler: sonst geht beides im Fenster selbst
+                          // auf, und im Browser liest das niemand vor.
+                          child: Semantics(
+                              container: true,
+                              child: Text(s,
+                                  key: const ValueKey('eingabe-stand'),
+                                  style: mono(size: 11, color: p.dim)))),
                     ),
                   if (fehler?.call() case final f?)
                     Padding(
                       key: const ValueKey('eingabe-fehler'),
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-                      child: Align(alignment: Alignment.centerLeft, child: _eingabeFehler(f)),
+                      child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Semantics(container: true, child: _eingabeFehler(f))),
                     ),
                   Padding(
                     padding: _apple != null

@@ -3694,6 +3694,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<bool> verschiebeGeplante(String chatId, String messageId, DateTime? um) =>
       core.verschiebeGeplante(chatId, messageId, um);
 
+  /// Loescht eine geplante Nachricht, bevor sie hinausgeht. false: zu spaet,
+  /// sie steht noch da.
+  Future<bool> loescheGeplante(String chatId, String messageId) =>
+      core.loescheGeplante(chatId, messageId);
+
   Future<bool> holeGeloeschteZurueck(String chatId, String messageId) =>
       core.holeGeloeschteZurueck(chatId, messageId);
 
@@ -6315,6 +6320,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       await _vergissIdentitaet(
           walletBleibt: (echt?.loeschtGanzUndStill ?? false) &&
               walletAblage is GeraeteWalletAblage);
+      // Im Browser raeumt niemand nebenher nach: dort ist es ein Rest wie die Dateien.
+      if (imBrowser && (tresor?.restGeblieben ?? false)) dateienNochDa = true;
     } finally {
       _loescht = false;
     }
@@ -6389,9 +6396,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
           onError: (Object e) => _walletBlieb = e is! MissingPluginException)
       .timeout(const Duration(milliseconds: 300), onTimeout: () {});
 
-  /// Der letzte Lauf von [allesLoeschen] bekam die verschluesselten Dateien im
-  /// Browser nicht weg. Steht auf der Startseite, aber nur, wo der Nutzer in
-  /// Ruhe geloescht hat: nach dem Panik-Passwort darf nichts auffallen.
+  /// Der letzte Lauf von [allesLoeschen] bekam im Browser nicht alles weg: Dateien,
+  /// Datenbank oder Fachdatei. Den Rest loescht der naechste Start. Gesagt wird es
+  /// nur, wo der Nutzer in Ruhe loescht (notfall.dart, `_loescheInRuhe`): nach dem
+  /// Panik-Passwort darf nichts auffallen.
   bool dateienNochDa = false;
 
   /// Ob [allesLoeschen] gerade laeuft.

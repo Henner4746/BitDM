@@ -567,13 +567,20 @@ class EntschluesselnderText extends StatefulWidget {
     required this.seit,
     required this.chiffre,
     required this.fertig,
+    this.inGroesse = false,
   });
 
   final String text;
   final TextStyle stil;
   final DateTime seit;
+
+  /// Leer: die gewoehnlichen Zeichen.
   final String chiffre;
   final Widget fertig;
+
+  /// Von Anfang an so gross wie [fertig]. Eine Blase, die sich nach ihrem Text richtet,
+  /// zitterte sonst mit jedem Zeichen.
+  final bool inGroesse;
 
   /// Wie lange das Entschluesseln dauert — mit der Laenge etwas laenger,
   /// aber nie so lang, dass man auf eine Nachricht warten muss.
@@ -618,7 +625,8 @@ class _EntschluesselnderTextState extends State<EntschluesselnderText>
   @override
   Widget build(BuildContext context) {
     final f = _fortschritt;
-    if (f >= 1 || widget.chiffre.isEmpty) return widget.fertig;
+    if (f >= 1) return widget.fertig;
+    final chiffre = widget.chiffre.isEmpty ? _base32 : widget.chiffre;
     final takt = DateTime.now().millisecondsSinceEpoch ~/ 55;
     final zeichen = widget.text.characters.toList();
     final aus = StringBuffer();
@@ -627,14 +635,20 @@ class _EntschluesselnderTextState extends State<EntschluesselnderText>
       if (z.trim().isEmpty || f >= (k + 1) / zeichen.length) {
         aus.write(z);
       } else {
-        aus.write(widget.chiffre[(_SchleierMaler._zufall(k, takt, 3) * widget.chiffre.length).floor() %
-            widget.chiffre.length]);
+        aus.write(chiffre[(_SchleierMaler._zufall(k, takt, 3) * chiffre.length).floor() %
+            chiffre.length]);
       }
     }
+    final salat = Text(aus.toString(), style: widget.stil);
     return Semantics(
       label: widget.text,
       excludeSemantics: true,
-      child: Text(aus.toString(), style: widget.stil),
+      child: !widget.inGroesse
+          ? salat
+          : Stack(children: [
+              Visibility.maintain(visible: false, child: widget.fertig),
+              Positioned.fill(child: ClipRect(child: salat)),
+            ]),
     );
   }
 }

@@ -337,7 +337,7 @@ extension _Notfall on _HomeState {
     // Bis 22.12.2026 stand waehrenddessen "Identität wird angelegt" da.
     setState(() { panic = false; _loeschenGescheitert = false; _loescht = true; screen = 'creating'; });
     try {
-      await st.allesLoeschen(abmelden: true);
+      await _loescheInRuhe(abmelden: true);
     } on Object {
       if (mounted) _zeigeLoeschenGescheitert();
       return;
@@ -346,6 +346,14 @@ extension _Notfall on _HomeState {
     if (!mounted) return;
     _zeigeGeloescht();
     _sagObRestBlieb();
+  }
+
+  /// "Alles loeschen", von Hand angestossen. WIRFT AUCH, WENN DER BROWSER ETWAS BEHIELT:
+  /// bis 25.12.2026 stand dann "Alle BitDM-Daten wurden gelöscht" da, und die ganze
+  /// verschluesselte Datenbank lag noch hier.
+  Future<void> _loescheInRuhe({bool abmelden = false}) async {
+    await st.allesLoeschen(abmelden: abmelden);
+    if (st.dateienNochDa) throw StateError('im Browser liegt noch etwas');
   }
 
   /// ES GING NICHT ALLES WEG, meist weil der Schluesselspeicher nein sagte. Chats
@@ -579,9 +587,11 @@ extension _Notfall on _HomeState {
             ],
             if (_loeschenGescheitert) ...[
               const SizedBox(height: 11),
-              _hinweisKasten(t(st.nurSchluesselbundOffen
+              _angesagt(_hinweisKasten(t(st.nurSchluesselbundOffen
                   ? 'n_notfall.bundZu'
-                  : 'wipeFailed')),
+                  : st.dateienNochDa
+                      ? 'n_browser.dateienNochDa'
+                      : 'wipeFailed'))),
             ],
           ]))),
           const SizedBox(height: 16),

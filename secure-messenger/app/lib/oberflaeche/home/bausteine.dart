@@ -1033,6 +1033,10 @@ extension _Bausteine on _HomeState {
   /// Der Akzent bleibt dem vorbehalten, was schiefging oder Aufmerksamkeit
   /// braucht. Ruhige Hinweise bekommen die gewoehnliche Umrandung — sie
   /// stehen da, ohne zu rufen.
+  /// Wird vorgelesen, sobald es erscheint: ein Fehlersatz, nach dem niemand sucht.
+  Widget _angesagt(Widget kind) =>
+      Semantics(container: true, liveRegion: true, child: kind);
+
   Widget _hinweisKasten(String text, {bool warnend = true}) => _apple != null
       ? _appleHinweis(text, warnend: warnend)
       : Container(

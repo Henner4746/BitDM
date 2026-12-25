@@ -475,6 +475,10 @@ extension _Zugriff on _HomeState {
   /// ausdruecklich bestaetigen. Ein Zwang ist es nicht — ob ein Faktor Pflicht
   /// wird, ist eine eigene Entscheidung.
   Future<void> _weiterNachSchutz() async {
+    // WIRD DAS PASSWORT GERADE FESTGELEGT, gibt es nichts zu fragen: gleich geht es von
+    // selbst weiter. "Zurück" des Browsers fragte bis 25.12.2026 trotzdem, und die Frage
+    // stand dann ueber der fertigen App.
+    if (_pwLaeuft) return;
     if (st.faktoren.isNotEmpty) {
       go('id');
       return;
@@ -1030,17 +1034,20 @@ extension _Zugriff on _HomeState {
         // WAS DER BROWSER ZUM SPEICHER GESAGT HAT (navigator.storage.persist).
         // Erst mit Passwort von Belang: ohne liegt hier nichts von Dauer.
         if (imBrowser && st.faktoren.isNotEmpty)
-          ValueListenableBuilder<bool?>(
+          // In "Glas" eine Fussnote, wie [_methodenHinweis].
+          _ausserhalb(ValueListenableBuilder<bool?>(
             valueListenable: speicherZusage,
             builder: (_, ja, _) => ja == null
                 ? const SizedBox.shrink()
                 : Padding(
                     key: const ValueKey('speicher-zusage'),
-                    padding: const EdgeInsets.only(top: 6),
+                    padding: _apple == null || !_appleImInneren
+                        ? const EdgeInsets.only(top: 6)
+                        : EdgeInsets.fromLTRB(mass(12, 16), 7, 12, 0),
                     child: Text(
                         t(ja ? 'n_browser.speicherJa' : 'n_browser.speicherNein'),
                         style: mono(size: 11, color: p.dim, height: 1.5)),
                   ),
-          ),
+          )),
       ];
 }

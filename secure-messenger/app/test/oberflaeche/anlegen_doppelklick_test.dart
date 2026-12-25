@@ -15,6 +15,8 @@
 // setzen den Bildschirm auf 'creating'.
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/browser/dateisystem.dart' show BrowserDateienNochDa;
+import 'package:bitdm/core/browser/im_browser.dart';
 import 'package:bitdm/core/crypto/bip39.dart';
 import 'package:bitdm/core/errors.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
@@ -294,6 +296,35 @@ void main() {
       expect(find.text(en('wiped')), findsOneWidget);
       expect(kern.geloescht, 2);
     });
+
+    for (final (name, stoere) in <(String, void Function())>[
+      ('Datenbank oder Dateien',
+          () => kern.wurfBeimLoeschen = const BrowserDateienNochDa('IndexedDB')),
+      ('Fachdatei', () => st = AppState(kern, tresor: _klemmenderTresor())),
+    ]) {
+      testWidgets('IM BROWSER BLEIBT ETWAS LIEGEN ($name): kein Erfolg, der Dialog sagt es',
+          (tester) async {
+        imBrowserFuerTests = true;
+        addTearDown(() => imBrowserFuerTests = null);
+        final vorher = st;
+        stoere();
+        if (!identical(vorher, st)) vorher.dispose();
+        await zurRueckfrage(tester);
+        await tester.tap(loeschen);
+        await warte(tester);
+        expect(tester.takeException(), isNull);
+        expect(find.text(en('wiped')), findsNothing, reason: 'es liegt noch etwas da');
+        expect(find.text(en('n_browser.dateienNochDa')), findsOneWidget);
+        expect(loeschen, findsOneWidget, reason: 'von hier geht es noch einmal');
+        expect(st.hatIdentitaet, isFalse);
+        if (kern.wurfBeimLoeschen == null) return;
+        kern.wurfBeimLoeschen = null;
+        await tester.tap(loeschen);
+        await warte(tester);
+        expect(find.text(en('wiped')), findsOneWidget);
+        expect(find.text(en('n_browser.dateienNochDa')), findsNothing);
+      });
+    }
 
     testWidgets('BLEIBT EINE DATEI LIEGEN, sagt die App es', (tester) async {
       st.dispose();

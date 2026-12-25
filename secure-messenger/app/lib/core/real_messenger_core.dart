@@ -5767,6 +5767,16 @@ class RealMessengerCore implements MessengerCore {
     _vielleichtGeplantesWeg();
   }
 
+  /// OHNE WARTEN ZWISCHEN NACHSEHEN UND LOESCHEN: der Nachversand nimmt nur,
+  /// was faellig ist, und bis hierher zurueck kommt er nicht dran.
+  @override
+  Future<bool> loescheGeplante(String contactId, String messageId) async {
+    _fordereChat(contactId);
+    if (_chats!.geplanteIn(contactId).every((m) => m.id != messageId)) return false;
+    await loescheFuerMich(contactId, messageId);
+    return true;
+  }
+
   /// Das zuletzt Geloeschte, solange "Rueckgaengig" noch geht. AUS DER ABLAGE
   /// IST ES DA SCHON HERAUS: stirbt die App jetzt, ist es geloescht, nicht
   /// wieder da. Nur die Dateien warten so lange; bleiben sie dabei liegen,
@@ -9177,7 +9187,11 @@ class RealMessengerCore implements MessengerCore {
     // liegen sie nur verschluesselt, der Schluessel ist weg, und IndexedDB
     // antwortet, wann es will. Wirft nach einer Frist [BrowserDateienNochDa].
     await BrowserDateisystem.aktiv?.vernichte();
+    if (_datenbankBlieb) throw const BrowserDateienNochDa('die Datenbank');
   }
+
+  /// Ob IndexedDB die Datenbank beim letzten Loeschen nicht hergab. Nur im Browser.
+  bool _datenbankBlieb = false;
 
   /// Alles, was auf der Platte liegt: Fachdatei, Anhaenge, Datenbank. Wartet
   /// nicht auf den Schluesselspeicher und wirft nicht; was scheitert, geht an
@@ -9246,7 +9260,7 @@ class RealMessengerCore implements MessengerCore {
     // Auf dem Geraet die drei Dateien, im Browser die Eintraege in IndexedDB
     // (sqlite_zugang_*.dart).
     try {
-      await loescheDatenbank(databasePath);
+      _datenbankBlieb = !await loescheDatenbank(databasePath);
       // Nach "Alles loeschen" verraet die Startseite nicht, dass hier jemand war.
       _alteDatenImBrowser = false;
     } catch (e, s) {

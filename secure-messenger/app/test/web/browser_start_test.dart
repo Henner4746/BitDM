@@ -348,6 +348,24 @@ void main() {
       expect(s('browser-schutz'), findsNothing);
     });
 
+    testWidgets('"ZURUECK", WAEHREND ES FESTGELEGT WIRD: keine Frage ueber der fertigen App',
+        (tester) async {
+      await bisPasswort(tester);
+      await tester.enterText(s('passwort-eins'), 'Schwert Erste Garten Wert');
+      await tester.enterText(s('passwort-zwei'), 'Schwert Erste Garten Wert');
+      await tester.pump();
+      await tester.ensureVisible(knopf('en', 'n_browser.passwortKnopf'));
+      await tester.pump();
+      await tester.tap(knopf('en', 'n_browser.passwortKnopf'));
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(st.festgelegt, 0, reason: 'Voraussetzung: es laeuft noch');
+      await tester.binding.handlePopRoute();
+      await warte(tester, 800);
+      expect(st.festgelegt, 1);
+      expect(find.text(txt('en', 'secureSkipAsk')), findsNothing);
+      expect(s('browser-schutz'), findsNothing, reason: 'es ging weiter');
+    });
+
     testWidgets('das Beispiel aus der App wird nicht angenommen', (tester) async {
       await bisPasswort(tester);
       await tester.enterText(s('passwort-eins'), 'tree lamp river cloud');
