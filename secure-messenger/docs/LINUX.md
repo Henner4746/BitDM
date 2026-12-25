@@ -54,6 +54,10 @@ geht beim Anmelden auf. Ist er zu oder fehlt er, sagt BitDM das und bietet
 Fenstermanager hilft `gnome-keyring`. Meldet sich dein Rechner ohne Passwort an,
 bleibt der Schluesselbund zu, bis du ihn einmal von Hand oeffnest.
 
+Loeschst du alles, waehrend er zu ist, sind Nachrichten und Dateien trotzdem
+sofort weg. Der Eintrag im Schluesselbund folgt, sobald er offen ist und BitDM
+laeuft. Pruefen laesst sich das mit `app/tools/linux_loeschen_lauf.sh`.
+
 **6. Menueeintrag** (ab der Fassung nach 2.2.0):
 
 ```bash

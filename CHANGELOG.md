@@ -20,6 +20,12 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Öffnest du eine Datei aus einem Chat, trägt BitDM ihren Namen nicht mehr unter „Benutzte Objekte“ im Apple-Menü ein. Das Programm, das sie öffnet, tut es vielleicht selbst; das steht jetzt in der Hilfe unter „Was BitDM nicht kann“.
 - Touch ID heißt auch so, und die Menüs oben sind auf Deutsch.
 
+**Löschen:**
+
+- „Alles löschen“, Panik-Wort und Fernlöschung löschen Nachrichten und Dateien sofort und warten nicht mehr auf den Schlüsselspeicher des Systems. Wird BitDM dabei beendet, bringt der nächste Start es zu Ende.
+- Unter Linux fragt das System bei Panik-Wort und Fernlöschung nicht nach dem Schlüsselbund. Ist er gesperrt, entfernt BitDM seinen Eintrag, sobald er offen ist. Danach bleibt auch kein leerer Eintrag zurück.
+- Nach dem Ändern des App-Passworts gilt das neue sofort, wenn BitDM dich um eine Bestätigung bittet.
+
 **Das Thema „Glas“ für Android, Windows, Linux und den Browser.** Es sieht aus wie „Liquid Glass“ auf dem Mac und dem iPhone. Du findest es unter Einstellungen › Erscheinungsbild. Von selbst ist es nicht gewählt.
 
 - Kopfzeile, Schreibfeld, Leisten und Menüs sind aus klarem Glas. Deine Nachrichten laufen darunter durch und werden am Rand sichtbar gebrochen.
