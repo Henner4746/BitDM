@@ -879,15 +879,25 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   final phraseCtl = TextEditingController();
 
+  /// Meldet der Menueleiste, wenn BitDM eine Minute ohne Verbindung ist.
+  Timer? _leisteTakt;
+
   /// Nur Mac: was das Zeichen in der Menueleiste zeigt.
   ///
   /// GESPERRT BLEIBT ES STEHEN, WIE ES WAR: die Einstellung liegt in der
   /// Datenbank, und die ist dann zu. Aber es sagt, dass nichts ankommt, denn den
   /// Sperrbildschirm sieht bei geschlossenem Fenster niemand.
   void _meldeLeiste() {
+    _leisteTakt?.cancel();
     if (!_amMac) return;
     final gesperrt = st.gesperrt && st.hatIdentitaet;
     final seit = st.hatIdentitaet && !gesperrt ? st.ohneNetzSeit : null;
+    // Ein kurzer Aussetzer ist keine Zeile wert. IST DIE MINUTE UM, SAGT DAS NIEMAND:
+    // lehnt der Relay ab, meldet AppState bis zu 20 Minuten lang nichts.
+    final rest = seit == null
+        ? null
+        : const Duration(minutes: 1) - DateTime.now().difference(seit);
+    if (rest != null && rest > Duration.zero) _leisteTakt = Timer(rest, _meldeLeiste);
     unawaited(Fenster.menueleiste(
         an: gesperrt ? null : st.hatIdentitaet && st.einstellungen.menueleiste,
         oeffnen: t('n_apple.leisteOeffnen'),
@@ -895,8 +905,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         gesperrt: gesperrt,
         hinweis: gesperrt
             ? t('n_apple.leisteGesperrt')
-            // Ein kurzer Aussetzer ist keine Zeile wert.
-            : seit != null && DateTime.now().difference(seit) >= const Duration(minutes: 1)
+            : seit != null && rest! <= Duration.zero
                 ? t('n_apple.leisteOhneNetz').replaceFirst('{zeit}', zeitVon(seit))
                 : null));
   }
@@ -1204,6 +1213,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _teilen.removeListener(_teilenGeaendert);
     _teilen.dispose();
     _fernAnzeigeTakt?.cancel();
+    _leisteTakt?.cancel();
     _entwurfTakt?.cancel();
     draftCtl.dispose();
     suchCtl.dispose();
