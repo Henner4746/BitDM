@@ -264,6 +264,36 @@ void main() {
     });
   }
 
+  testWidgets('ANDROID: DAS GEDREHTE RAD GILT, auch wenn der andere dabei tippt', (tester) async {
+    await auf(tester, _systeme.first, () async {
+      await zuBen(tester);
+      await tester.enterText(find.byKey(const ValueKey('schreibfeld')), 'Bis dann');
+      await warte(tester);
+      await tippe(tester, zeichen('plus').last);
+      await tippe(tester, find.text(textFuer('de', 'scheduleTitle')).last);
+      await tester.drag(
+          find
+              .descendant(
+                  of: find.byKey(const ValueKey('zeit-rad')),
+                  matching: find.byType(ListWheelScrollView))
+              .first,
+          const Offset(0, -96),
+          touchSlopY: 0,
+          warnIfMissed: false);
+      await warte(tester);
+      kern.simuliereTippen(st.offeneUnterhaltung!, true);
+      await warte(tester);
+      await tippe(tester, find.byKey(const ValueKey('zeit-fertig')));
+      final um = st.geplante.values.expand((v) => v).single.geplantFuer!.toLocal();
+      final ab = DateTime.now().add(const Duration(hours: 1));
+      expect((um.month, um.day), (
+        DateTime(ab.year, ab.month, ab.day + 3).month,
+        DateTime(ab.year, ab.month, ab.day + 3).day,
+      ));
+      await tester.pump(const Duration(seconds: 8));
+    });
+  });
+
   testWidgets('MIT SEHR GROSSER SCHRIFT stehen die Knoepfe einer Rueckfrage untereinander',
       (tester) async {
     await auf(tester, _systeme.first, voll: false, schrift: 1.8, () async {
