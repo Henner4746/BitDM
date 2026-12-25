@@ -476,12 +476,10 @@ extension Geraeteverwaltung on RealMessengerCore {
     _beitrittsTimer = null;
     beendeHinzufuegen();
     _geraeuschTakt?.cancel();
-    // GLEICH UND AM ENDE NOCH EINMAL: solange gewartet wird, ist die Datenbank
-    // offen, und wer jetzt noch nachschlaegt, legt ein Geheimnis wieder hin.
+    // WIE BEIM SPERREN: Datenbank und Schluessel fallen vor dem ersten Warten,
+    // egal ob Relay oder Funk noch antworten.
     _vergissKontaktwissen();
-    await _raeumeVerbindungAb();
-    await _haltNahe();
-    _vergissKontaktwissen();
+    _trenneNebenher();
 
     db.transaction((raw) {
       raw.execute('DELETE FROM sessions');
@@ -526,6 +524,12 @@ extension Geraeteverwaltung on RealMessengerCore {
     _abgewiesen = true;
     _setzeListenStand(ListenStand.abgemeldet);
     _setzeVerbindung(ConnectionState.disconnected);
+    // DER FUNK ZULETZT und mit Frist: das Telefon antwortet, wann es will.
+    try {
+      await _haltNahe().timeout(const Duration(seconds: 2));
+    } catch (_) {
+      // Ohne Identitaet hat er ohnehin nichts mehr zu sagen.
+    }
   }
 
   // ═══════════════════════════════════════════════════════ Beitritt

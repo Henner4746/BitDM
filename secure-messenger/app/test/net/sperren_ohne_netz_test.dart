@@ -58,7 +58,9 @@ void main() {
     setUp(() async {
       speicher = SpeicherImKopf();
       datenbank = File('${ordner.path}${Platform.pathSeparator}t.db');
-      final lage = Relaylage();
+      final lage = Relaylage()
+        ..liste = []
+        ..kenntListen = true;
       kern = RealMessengerCore(
         secretStore: speicher,
         databasePath: datenbank.path,
@@ -85,6 +87,16 @@ void main() {
       expect(await speicher.read(), isNull);
       expect(datenbank.existsSync(), isFalse);
       expect(kern.connectionState, ConnectionState.disconnected);
+    });
+
+    test('ABMELDEN: Schluessel weg und Datenbank zu, ohne zu warten', () async {
+      final db = kern.datenbankFuerTest;
+      await kern.meldeDiesesGeraetAb().timeout(frist);
+      expect(kern.geraeteStand, ListenStand.abgemeldet);
+      expect(await speicher.read(), isNull);
+      expect(() => db.raw.select('SELECT 1'), throwsA(anything));
+      expect(datenbank.existsSync(), isTrue,
+          reason: 'verschluesselt bleibt sie fuer den Besitzer liegen');
     });
   });
 
