@@ -3374,6 +3374,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       letzterFehler = 'adresseUngueltig';
       notifyListeners();
       return (art: Hinzugefuegt.ungueltig, id: null);
+    } on Exception catch (e) {
+      // Voller Datentraeger. Bis 25.12.2026 tat der Knopf dann einfach nichts.
+      _merkeTechnisch(e);
+      letzterFehler = 'anfrageGingNicht';
+      notifyListeners();
+      return (art: Hinzugefuegt.ungueltig, id: null);
     }
   }
 
@@ -5878,7 +5884,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   /// Ob die letzte Meldung zum Feld "Kontakt hinzufuegen" gehoert.
   bool get adressFehler =>
-      letzterFehler == 'adresseUngueltig' || letzterFehler == 'eigeneId';
+      const {'adresseUngueltig', 'eigeneId', 'anfrageGingNicht'}.contains(letzterFehler);
 
   /// Nimmt nur eine Meldung zu diesem Feld weg, keine andere.
   void vergissAdressFehler() {
