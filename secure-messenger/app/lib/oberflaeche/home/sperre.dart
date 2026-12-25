@@ -12,7 +12,13 @@ extension _Sperre on _HomeState {
   /// BEIM STICK IST DAS WICHTIGER ALS SONST: er zaehlt Fehlversuche selbst mit
   /// und sperrt sich nach acht endgueltig. Eine Meldung im Stil von "Fehler
   /// 0x31" laesst den Nutzer weiterraten, bis der Stick unbrauchbar ist.
+  /// Was an der Einrichtung der Sperre schiefging. BEI VOLLEM GERAET stand hier
+  /// der Name des Fehlers samt Pfad der Datei (Android, 25.12.2026).
+  String _sperrFehler(Object e) =>
+      AppState.istKeinPlatz(e) ? t('n_sperre.keinPlatz') : '$e';
+
   String _stickMeldung(Object e) => switch (e) {
+        _ when AppState.istKeinPlatz(e) => t('n_sperre.keinPlatz'),
         PinFalschException(:final verbleibend) => verbleibend == null
             ? t('stickPinWrong')
             : t('stickPinWrongLeft').replaceFirst('{n}', '$verbleibend'),
