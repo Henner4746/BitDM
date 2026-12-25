@@ -45,8 +45,11 @@ extension _Geplant on _HomeState {
   /// WANN GEPLANTES WIRKLICH HINAUSGEHT: das haengt am Geraet und an der
   /// Sperre, und niemand kaeme von selbst darauf.
   ///
-  /// Mit "Nur in der Naehe" weckt auch Android nicht (AppState._plan).
-  String get _wannGeplantes => t(st.verbindungImHintergrund || st.einstellungen.nurNahbereich
+  /// Mit "Nur in der Naehe" weckt auch Android nicht (AppState._plan). Und iOS weckt nie: dort
+  /// stand bis 25.12.2026 "auch wenn BitDM zu ist".
+  String get _wannGeplantes => t(st.verbindungImHintergrund ||
+          st.einstellungen.nurNahbereich ||
+          _aufIphone
       ? 'n_zustellung.geplantRechner'
       : st.faktoren.isEmpty
           ? 'n_zustellung.geplantAndroid'

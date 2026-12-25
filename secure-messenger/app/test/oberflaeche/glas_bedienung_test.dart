@@ -816,6 +816,8 @@ void main() {
           final um = geplant.values.single.single.geplantFuer!.toLocal();
           expect((um.hour, um.minute), (8, 0));
           expect(um.isAfter(DateTime.now()), isTrue);
+          // iOS weckt BitDM nicht. Das muss dastehen.
+          expect(find.textContaining(textFuer('de', 'n_zustellung.geplantRechner')), findsOneWidget);
         } else {
           await tester.enterText(mit('zeit-tag'), '31.2.2027');
           await tippe(tester, mit('zeit-fertig'));
