@@ -26,6 +26,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/grosses_png.dart';
 import '../support/mac_farben.dart';
 import '../support/uebungsverlauf.dart';
 
@@ -713,6 +714,22 @@ void main() {
     int deckt(int x, int y) => aus[(y * 7 + x) * 4 + 3];
     expect([for (var x = 0; x < 7; x++) deckt(x, 2)], [0, 100, 200, 200, 200, 100, 0]);
     expect([for (var y = 0; y < 6; y++) deckt(3, y)], [0, 100, 200, 200, 100, 0]);
+  });
+
+  testWidgets('WAS ENTPACKT ZU GROSS WAERE, spiegelt sich nicht', (tester) async {
+    for (final (png, da) in [(grossesPng(400, 300), true), (grossesPng(9000, 8000), false)]) {
+      await tester.pumpWidget(Directionality(
+          textDirection: TextDirection.ltr,
+          child: AppleSpiegel(png,
+              key: ValueKey(da),
+              foto: const Size(300, 210), grund: const Color(0xFFFFFFFF), dunkel: false)));
+      final bild = find.byType(RawImage);
+      for (var i = 0; i < 40 && bild.evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+        await tester.pump();
+      }
+      expect(bild, da ? findsOneWidget : findsNothing);
+    }
   });
 
   test('KONTRAST AUF GLAS, vor einem weissen, schwarzen und bunten Foto', () {

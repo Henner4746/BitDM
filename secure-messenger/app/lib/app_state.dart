@@ -5716,6 +5716,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// ([RealMessengerCore.verabschiedeVomRelay], ohne darauf zu warten). Nur wo
   /// der Nutzer in Ruhe loescht — Panik-Passwort und Fernloeschung nicht.
   Future<void> allesLoeschen({bool abmelden = false}) async {
+    // Wie in [sperreWieder], und nicht erst danach: was BitDM gerade zeigen laesst, steht
+    // sonst da, solange der Kern raeumt, und bliebe es, wenn er dabei scheitert.
+    unawaited(dateien.schliesse());
     _wiederverbindung?.cancel();
     _wiederverbindung = null;
     if (abmelden) _echt?.verabschiedeVomRelay();

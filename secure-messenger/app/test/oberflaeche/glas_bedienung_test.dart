@@ -4,6 +4,7 @@
 // JEDER DIESER FAELLE GING SCHON EINMAL SCHIEF (gefunden am 25.12.2026), und kein Test sah
 // es: das Mikrofon hatte seinen Namen und nahm keinen Tipp an.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show Tristate;
 
@@ -14,7 +15,8 @@ import 'package:bitdm/core/feldnamen.dart';
 import 'package:bitdm/core/glas.dart';
 import 'package:bitdm/core/lock/keystore_factor.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
-import 'package:bitdm/core/messenger_core.dart' show Message, MessageStatus;
+import 'package:bitdm/core/messenger_core.dart'
+    show AnhangEintrag, AnhangZustand, Message, MessageKind, MessageStatus;
 import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/core/wallet/adresse.dart';
 import 'package:bitdm/core/wallet/esplora.dart';
@@ -30,6 +32,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/esplora_attrappe.dart';
+import '../support/grosses_png.dart';
 import '../support/hand_farben.dart';
 import '../support/mac_farben.dart';
 import '../support/uebungsverlauf.dart';
@@ -75,11 +78,21 @@ class _Wahl extends DateiWahl {
   Future<void> schliesse() async => geschlossen++;
 }
 
+/// Ein Kern, dessen Loeschen auf [beimLoeschen] wartet.
+class _Kern extends FakeMessengerCore {
+  Completer<void>? beimLoeschen;
+  @override
+  Future<void> wipeEverything() async {
+    await beimLoeschen?.future;
+    return super.wipeEverything();
+  }
+}
+
 const _hand = Size(402, 874), _mac = Size(1280, 800);
 
 void main() {
   late AppState st;
-  late FakeMessengerCore kern;
+  late _Kern kern;
   late _Ablage ablage;
   late _Wahl wahl;
   final sprache = <String>[];
@@ -126,13 +139,14 @@ void main() {
     for (final MapEntry(:key, :value) in kanaele.entries) {
       bote.setMockMethodCallHandler(key, value);
     }
-    kern = FakeMessengerCore()..simulateExistingIdentity = true;
+    kern = _Kern()..simulateExistingIdentity = true;
     st = AppState(kern,
         dateien: wahl,
         tresor: sperre
             ? VaultSecretStore(datei: vaultDateiIn(dir.path), basis: _Basis(), jetzt: () => 1000)
             : null,
-        ablagen: (_) => ablage);
+        ablagen: (_) => ablage)
+      ..walletAblage = SpeicherWalletAblage();
     debugDefaultTargetPlatformOverride = wo;
     try {
       final quer = groesse != null && groesse.width > groesse.height;
@@ -412,6 +426,48 @@ void main() {
     });
   });
 
+  testWidgets('ALLES LOESCHEN SCHLIESST SIE AUCH, bevor der Kern fertig ist', (tester) async {
+    await auf(tester, voll: false, () async {
+      await tester.runAsync(() async {
+        kern.beimLoeschen = Completer<void>();
+        final loeschen = st.allesLoeschen();
+        expect(wahl.geschlossen, 1);
+        kern.beimLoeschen!.complete();
+        await loeschen;
+      });
+      await warte(tester);
+      expect(st.hatIdentitaet, isFalse);
+    });
+  });
+
+  for (final wo in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+    testWidgets('EIN BILD, DAS ENTPACKT ZU GROSS WAERE, WIRD NICHT ENTPACKT [${wo.name}]',
+        (tester) async {
+      final dir = Directory.systemTemp.createTempSync('bitdm-gross');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      await auf(tester, wo: wo, () async {
+        await tippe(tester, ben.first);
+        final cid = st.offeneUnterhaltung!;
+        final f = File('${dir.path}/x')..writeAsBytesSync(grossesPng(9000, 8000));
+        kern.simuliereAnhang(
+            Message(
+                id: 'gross', chatId: cid, senderId: cid, text: 'flaeche.png',
+                kind: MessageKind.anhang, isMine: false, timestamp: DateTime.now(),
+                status: MessageStatus.delivered),
+            AnhangEintrag(
+                messageId: 'gross', chatId: cid, senderId: cid, name: 'flaeche.png',
+                groesse: f.lengthSync(), zustand: AnhangZustand.da, pfad: f.path));
+        await tester.runAsync(() => st.unterhaltungOeffnen(cid));
+        final satz = find.descendant(
+            of: mit('bild-gross'), matching: find.text(textFuer('de', 'imageUnreadable')));
+        for (var i = 0; i < 40 && satz.evaluate().isEmpty; i++) {
+          await warte(tester);
+        }
+        expect(satz, findsOneWidget);
+      });
+    });
+  }
+
   testWidgets('FACE ID FRAGT BEIM OEFFNEN EINMAL VON SELBST, danach nur auf Tipp', (tester) async {
     void lebt(AppLifecycleState s) => tester.binding.handleAppLifecycleStateChanged(s);
     await auf(tester, sperre: true, voll: false, vorher: () async {
@@ -541,6 +597,73 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  for (final wo in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+    testWidgets('ECHTES GELD UND DAS LOESCHEN DER WALLET VERLANGEN DAS PASSWORT [${wo.name}]',
+        (tester) async {
+      const passwort = 'Kupfer-Regen-Turm-Zaun-9042';
+      const ziel = 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu';
+      final netz = EsploraAttrappe()..echo = true;
+      final hand = wo == TargetPlatform.iOS;
+      await auf(tester, wo: wo, voll: false, sperre: true, vorher: () async {
+        st.walletZugang = (_) => netz;
+        await st.fuegePasswortHinzu(passwort);
+        await st.legeWalletAn(BitcoinNetz.mainnet);
+        final a0 = st.wallet!.adresse(0, 0);
+        netz.anzahl[a0] = 1;
+        netz.muenzen[a0] = [Utxo('11' * 32, 0, 25000000, true)];
+        await st.aktualisiereWallet();
+      }, () async {
+        Future<void> druecke(Finder f) async {
+          await tester.ensureVisible(f);
+          await warte(tester);
+          await tippe(tester, f);
+        }
+
+        final titel = find.text(textFuer('de', 'freshAuthTitle'));
+        // Auf dem iPhone ein Blatt mit X und Haken, am Mac eine Rueckfrage.
+        Future<void> brichAb() => tippe(tester,
+            hand ? find.bySemanticsLabel(textFuer('de', 'cancel')).last
+                 : find.text(textFuer('de', 'cancel')).last);
+
+        await tippe(tester, mit('reiter-set'));
+        await druecke(mit('wallet-zeile'));
+        await tester.ensureVisible(mit('wallet-senden-ziel'));
+        await tester.enterText(mit('wallet-senden-ziel'), ziel);
+        await tester.enterText(mit('wallet-senden-betrag'), '0.001');
+        await druecke(find.text(textFuer('de', 'walletPrepare')));
+        await tippe(tester, mit('wallet-jetzt-senden'));
+
+        expect(titel, findsOneWidget);
+        expect(netz.gesendet, isEmpty);
+        await brichAb();
+        expect(titel, findsNothing);
+        expect(netz.gesendet, isEmpty);
+        expect(find.text(textFuer('de', 'n_wallet.nichtsGesendet')).hitTestable(), findsOneWidget);
+
+        await tippe(tester, mit('wallet-jetzt-senden'));
+        await tester.enterText(find.byType(TextField).last, passwort);
+        await tippe(tester,
+            hand ? mit('geheimnis-fertig') : find.text(textFuer('de', 'n_notfall.bestaetigen')));
+        for (var i = 0; i < 60 && netz.gesendet.isEmpty; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+          await warte(tester); // Argon2id rechnet in echter Zeit
+        }
+        expect(netz.gesendet, hasLength(1));
+        await tippe(tester, mit('wallet-ergebnis-zu'));
+
+        // Loeschen: Rueckfrage, dann der Ausweis, und abgebrochen bleibt sie.
+        final loeschen = find.text(textFuer('de', 'walletDelete'));
+        await druecke(loeschen.last);
+        await tippe(tester, loeschen.last);
+        expect(titel, findsOneWidget);
+        await brichAb();
+        expect(st.wallet, isNotNull);
+        expect(await tester.runAsync(() => st.walletAblage.lies()), isNotNull);
+        await warte(tester);
+      });
+    });
+  }
 
   testWidgets('"EINFÜGEN" SAGT, WENN iOS DIE ZWISCHENABLAGE NICHT HERGAB', (tester) async {
     final bote = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

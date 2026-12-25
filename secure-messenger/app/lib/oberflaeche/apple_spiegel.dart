@@ -16,6 +16,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../core/anhang/bild_masse.dart';
+
 /// Im Dunkeln wird es nicht heller, im Hellen nicht dunkler (relative Luminanz).
 const hellsteHelligkeit = 0.033, dunkelsteHelligkeit = 0.27;
 
@@ -116,6 +118,8 @@ class _AppleSpiegelState extends State<AppleSpiegel> {
 
   Future<void> _lade() async {
     final von = widget;
+    // Wie in der Blase davor (geprueftes_bild.dart): was zu gross ist, wird nicht entpackt.
+    if (!(BildMasse.lies(von.bild)?.zeigbar ?? false)) return;
     try {
       final w = (von.foto.width / AppleSpiegel._punkt).round();
       final h = (von.foto.height / AppleSpiegel._punkt).round();

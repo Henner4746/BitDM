@@ -771,8 +771,9 @@ extension _AppleChat on _HomeState {
                     ? null
                     : b == null
                         ? geht()
-                        : Image.memory(b,
-                            width: breit, height: hoch, fit: BoxFit.cover, cacheWidth: 900,
+                        : Image(
+                            image: ResizeImage(GeprueftesSpeicherbild(b), width: 900),
+                            width: breit, height: hoch, fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => geht()),
               ),
             ),

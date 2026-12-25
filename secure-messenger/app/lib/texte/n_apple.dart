@@ -93,7 +93,7 @@ const Map<String, Map<String, String>> texteNApple = {
         'There are none on the iPhone. iOS stops BitDM a few seconds after you leave it, and waking it up would take Apple’s push service, which needs a paid developer account. That is why there are no quiet hours here either.',
     'n_apple.naheHand': 'Without internet, over Bluetooth',
     'n_apple.naheHandSub':
-        'Does not work on the iPhone. iOS does not let an app send the signal by which BitDM devices find each other. Between Android phones it works.',
+        'Does not work on the iPhone, and neither does passing on messages for others. iOS does not let an app send the signal by which BitDM devices find each other. Between Android phones it works.',
   },
   'de': <String, String>{
     'n_apple.empfangIphone':
@@ -183,6 +183,6 @@ const Map<String, Map<String, String>> texteNApple = {
         'Auf dem iPhone gibt es keine. iOS hält BitDM ein paar Sekunden nach dem Verlassen an. Zum Wecken bräuchte es Apples Push-Dienst, und den gibt es nur mit einem bezahlten Entwicklerkonto. Deshalb fehlen hier auch die Ruhezeiten.',
     'n_apple.naheHand': 'Ohne Internet, über Bluetooth',
     'n_apple.naheHandSub':
-        'Geht auf dem iPhone nicht. iOS lässt keine App das Signal senden, an dem sich BitDM-Geräte finden. Zwischen Android-Handys geht es.',
+        'Geht auf dem iPhone nicht, auch nicht das Weiterreichen für andere. iOS lässt keine App das Signal senden, an dem sich BitDM-Geräte finden. Zwischen Android-Handys geht es.',
   },
 };

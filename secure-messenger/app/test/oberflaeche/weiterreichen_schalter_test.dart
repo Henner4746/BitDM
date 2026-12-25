@@ -9,7 +9,8 @@ import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/data.dart';
 import 'package:bitdm/main.dart';
-import 'package:flutter/foundation.dart' show ValueKey;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Size, SizedBox;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/woerter_probe_hilfe.dart';
@@ -107,6 +108,41 @@ void main() {
     await tippe(tester, en('nearOthers'));
     expect(st.einstellungen.weiterreichen, isFalse);
   });
+
+  for (final wo in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+    testWidgets('AUF iPHONE UND MAC GIBT ES IHN NICHT, auch wenn er gespeichert an ist [${wo.name}]',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = wo;
+      try {
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = const Size(900, 7000);
+        addTearDown(tester.view.reset);
+        // Dort haengt main.dart keinen Funk an.
+        st = AppState(FakeMessengerCore()..simulateExistingIdentity = true);
+        await tester.runAsync(() async {
+          await st.boot();
+          await st.setzeEinstellungen(st.einstellungen
+              .copyWith(naheAn: true, weiterreichen: true, sprache: 'en'));
+        });
+        await tester.pumpWidget(BitApp(state: st));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(find.text('SETTINGS').last);
+        for (var i = 0; i < 6; i++) {
+          await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+        expect(find.text(en('readReceipts')), findsOneWidget, reason: 'die Seite steht da');
+        for (final k in ['nearOthers', 'nearOthersSub', 'nearOthersCost', 'nearbyUse', 'nearOnly']) {
+          expect(find.text(en(k)), findsNothing, reason: k);
+        }
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 3));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
 
   test('die Texte nennen Kosten und versprechen keine Reichweite', () {
     st = AppState(FakeMessengerCore()); // fuer das Aufraeumen danach

@@ -344,6 +344,10 @@ reduzieren“ lässt Seiten springen statt fahren. VoiceOver ist nicht mit Ton g
 * **Hell und Dunkel beim Tippen:** Flutter sagt der Tastatur ihr Aussehen nur beim Öffnen, den
   Wechsel übernimmt `GlasKanal.faerbeTastatur`.
 
+* **Empfangene Bilder nur über `geprueftes_bild.dart` zeigen**, oder vorher `BildMasse` fragen.
+  Das Thema hat eigene Blasen und ein eigenes Spiegelbild (`apple_chat.dart`,
+  `apple_spiegel.dart`); was an der gewöhnlichen Blase gilt, gilt dort nicht von selbst.
+
 Rechnen und Schalten prüft `test/oberflaeche/glas_hand_test.dart`, das Bedienen auf iPhone und
 Mac (Tipp, Tastatur, Vorlesebaum) `test/oberflaeche/glas_bedienung_test.dart`. Ob es gut aussieht, zeigt
 nur der Simulator.
@@ -354,7 +358,7 @@ nur der Simulator.
 |---|---|---|---|
 | Nachrichten bei geschlossenem Fenster | ja, aus der Menüleiste | nein | iOS hält eine verdeckte App nach Sekunden an. Wecken ginge nur mit Apples Push, und der braucht das Bezahlkonto |
 | Benachrichtigungen | solange BitDM offen ist, auch verkleinert | keine | wie oben. BitDM fragt auf dem iPhone deshalb gar nicht erst nach der Erlaubnis |
-| In der Nähe (Bluetooth) | nein | nein | iOS darf das Leuchtfeuer von BitDM nicht senden: Dienstdaten sind dort nicht erlaubt |
+| In der Nähe (Bluetooth), auch „Für andere weiterreichen“ | nein | nein | iOS darf das Leuchtfeuer von BitDM nicht senden: Dienstdaten sind dort nicht erlaubt. Am Mac ist es nicht gebaut. Die Schalter dafür erscheinen auf beiden nicht |
 | Screenshot-Schutz | ab macOS 27.3 | nein | auf 27.3.1 gemessen: Das Fenster bleibt in Bild- und Videoaufnahmen anderer Programme leer. Die Aufnahme des ganzen Schirms ist nicht geprüft. Darunter verspricht BitDM nichts, das steht dann in den Einstellungen. iOS hat keinen; dort verdeckt BitDM sich in der App-Übersicht |
 | Touch ID, Face ID | ja | ja | siehe „Touch ID und Face ID“ |
 | Sicherheitsschlüssel | nein | nein | NFC bräuchte das Bezahlkonto |
