@@ -384,18 +384,25 @@ extension _Gruppen on _HomeState {
         if (g.aktiv) ...[
           const SizedBox(height: 12),
           label6(t('selfDestruct')),
-          KeyedSubtree(
-            key: const ValueKey('gruppe-frist'),
-            child: segmented(
-              ['std', 'off', '1h', '24h', '7d'],
-              [t('chatFristStd'), t('off'), t('h1'), t('h24'), t('d7')],
-              _fristSchluesselVon(g.fristSekunden),
-              (v) => unawaited(_stelleFristUm(
-                  g.id, v == 'std' ? null : (_fristen[v] ?? Duration.zero))),
+          // KEINE ZEILE: in einem Kasten schnitt dessen runde Ecke den Satz an.
+          _ausserhalb(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            KeyedSubtree(
+              key: const ValueKey('gruppe-frist'),
+              child: segmented(
+                ['std', 'off', '1h', '24h', '7d'],
+                [t('chatFristStd'), t('off'), t('h1'), t('h24'), t('d7')],
+                _fristSchluesselVon(g.fristSekunden),
+                (v) => unawaited(_stelleFristUm(
+                    g.id, v == 'std' ? null : (_fristen[v] ?? Duration.zero))),
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(t('gruppen_verwaltung.fristSub'), style: mono(size: 10.5, color: p.dim)),
+            if (_apple != null)
+              _appleFuss(t('gruppen_verwaltung.fristSub'))
+            else ...[
+              const SizedBox(height: 4),
+              Text(t('gruppen_verwaltung.fristSub'), style: mono(size: 10.5, color: p.dim)),
+            ],
+          ])),
         ],
         const SizedBox(height: 14),
       ];

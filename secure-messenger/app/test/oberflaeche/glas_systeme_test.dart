@@ -133,9 +133,9 @@ void main() {
   }
 
   /// Rollt die Chatliste, bis Ben zu sehen ist (quer und mit grosser Schrift ist er es nicht),
-  /// und oeffnet ihn.
-  Future<void> zuBen(WidgetTester tester) async {
-    final ben = find.text('Ben Hartmann');
+  /// und oeffnet ihn, oder [wer] sonst.
+  Future<void> zuBen(WidgetTester tester, {String wer = 'Ben Hartmann'}) async {
+    final ben = find.text(wer);
     for (var i = 0; i < 20 && ben.hitTestable().evaluate().isEmpty; i++) {
       final liste = find
           .byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)
@@ -502,6 +502,28 @@ void main() {
   });
 
   // ---- Kleineres ----
+
+  for (final s in _systeme.where((s) => !s.name.contains('quer'))) {
+    testWidgets('${s.name}: IM GRUPPENBLATT IST DER SATZ ZUR FRIST GANZ ZU SEHEN', (tester) async {
+      await auf(tester, s, () async {
+        await zuBen(tester, wer: 'Wochenende am See');
+        await tippe(tester, find.byWidgetPredicate((w) => w is Semantics &&
+            (w.properties.label ?? '').startsWith('Infos zur Gruppe')).first);
+        final satz = find.text('Für Nachrichten, die du ab jetzt hier schreibst.');
+        await tester.ensureVisible(satz);
+        await warte(tester);
+        final wahl = find.byKey(const ValueKey('gruppe-frist'));
+        final kopf = tester.getRect(find.text('Selbstlöschende Nachrichten').last);
+        expect(tester.getRect(satz).left, kopf.left, reason: 'nicht unter der Ueberschrift');
+        expect(tester.getRect(satz).top - tester.getRect(wahl).bottom, greaterThanOrEqualTo(6));
+        // Kein Kasten darum, dessen runde Ecke etwas abschneidet.
+        final ecken = find.ancestor(of: satz, matching: find.byType(ClipRSuperellipse));
+        for (final e in ecken.evaluate()) {
+          expect(tester.getRect(find.byWidget(e.widget)).height, greaterThan(200));
+        }
+      });
+    });
+  }
 
   testWidgets('LINUX: EMOJI IN DER CHATLISTE SIND BUNT', (tester) async {
     await auf(tester, _systeme.firstWhere((s) => s.name == 'Linux'), () async {
