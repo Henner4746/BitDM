@@ -51,6 +51,19 @@ class Fenster {
     }
   }
 
+  /// Ob das System selbst zeigt, was gerade kopiert wurde (ab Android 13).
+  /// Dann sagt BitDM es nicht noch einmal. Wirft nie.
+  static Future<bool> zeigtKopiertes() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return await _kanal.invokeMethod<bool>('zeigtKopiertes') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   /// Holt das Fenster am Rechner nach vorn, auch aus der Taskleiste. Wirft
   /// nie; false, wo es das nicht gibt.
   ///

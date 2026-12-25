@@ -286,6 +286,11 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                     }
 
+                    // Ab Android 13 zeigt das System nach dem Kopieren selbst
+                    // eine Vorschau (Fenster.zeigtKopiertes).
+                    "zeigtKopiertes" ->
+                        ergebnis.success(android.os.Build.VERSION.SDK_INT >= 33)
+
                     // Oeffnet eine andere App, wenn sie da ist.
                     //
                     // Fuer die Anleitung zum Anstoss-Verteiler: "ntfy oeffnen"

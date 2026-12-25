@@ -55,6 +55,7 @@ const Map<String, Map<String, String>> texteNVerlauf = {
     'n_verlauf.leerBearbeitet':
         'A message cannot be empty. To delete it, use its menu.',
     'n_verlauf.aufnahmeKurz': 'That recording was too short. Nothing was sent.',
+    'n_verlauf.kopierFehler': 'Could not copy.',
   },
   'de': <String, String>{
     'n_verlauf.nichtGesendet':
@@ -104,5 +105,6 @@ const Map<String, Map<String, String>> texteNVerlauf = {
     'n_verlauf.leerBearbeitet':
         'Leer geht nicht. Löschen kannst du die Nachricht über ihr Menü.',
     'n_verlauf.aufnahmeKurz': 'Die Aufnahme war zu kurz. Es wurde nichts gesendet.',
+    'n_verlauf.kopierFehler': 'Das ließ sich nicht kopieren.',
   },
 };

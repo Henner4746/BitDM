@@ -176,6 +176,37 @@ void main() {
     await warte(tester, 2400);
   });
 
+  group('KOPIEREN', () {
+    Future<List<String>> kopiere(WidgetTester tester, {required bool systemZeigt}) async {
+      final kopiert = <String>[];
+      final bote = tester.binding.defaultBinaryMessenger;
+      bote.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+        if (c.method == 'Clipboard.setData') kopiert.add((c.arguments as Map)['text'] as String);
+        return null;
+      });
+      addTearDown(() => bote.setMockMethodCallHandler(SystemChannels.platform, null));
+      bote.setMockMethodCallHandler(const MethodChannel('bitdm/fenster'),
+          (c) async => c.method != 'zeigtKopiertes' || systemZeigt);
+      await inDieUnterhaltung(tester);
+      await menueAn(tester, 'Did you get the file?');
+      await tester.tap(find.text('Copy'));
+      await warte(tester);
+      return kopiert;
+    }
+
+    testWidgets('sagt Bescheid', (tester) async {
+      expect(await kopiere(tester, systemZeigt: false), ['Did you get the file?']);
+      expect(find.text('Copied'), findsOneWidget);
+      await warte(tester, 2400);
+    });
+
+    testWidgets('ab Android 13 nicht doppelt: dort zeigt es das System', (tester) async {
+      expect(await kopiere(tester, systemZeigt: true), ['Did you get the file?']);
+      expect(find.text('Copied'), findsNothing);
+      await warte(tester, 2400);
+    });
+  });
+
   testWidgets('EINE UMFRAGE ANLEGEN UND ABSTIMMEN', (tester) async {
     await inDieUnterhaltung(tester);
     await tester.tap(find.text('+').last);
