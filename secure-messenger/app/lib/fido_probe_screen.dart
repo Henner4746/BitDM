@@ -20,6 +20,7 @@ import 'core/fido/ctap_hid.dart';
 import 'core/fido/ctap_nfc.dart';
 import 'core/fido/stick_zugang.dart' show KeinStickException;
 import 'core/fido/usb_hid_geraet.dart';
+import 'data.dart' show Pal;
 import 'oberflaeche/stick_meldung.dart';
 
 class FidoProbeScreen extends StatefulWidget {
@@ -30,6 +31,7 @@ class FidoProbeScreen extends StatefulWidget {
     required this.keinNfc,
     required this.schliessen,
     required this.text,
+    required this.p,
   });
 
   final String titel;
@@ -39,6 +41,9 @@ class FidoProbeScreen extends StatefulWidget {
 
   /// Holt einen Text in der Sprache der App.
   final String Function(String) text;
+
+  /// Die Farben des gewaehlten Themas.
+  final Pal p;
 
   @override
   State<FidoProbeScreen> createState() => _FidoProbeScreenState();
@@ -126,16 +131,43 @@ class _FidoProbeScreenState extends State<FidoProbeScreen> {
     super.dispose();
   }
 
+  /// [tun] null: gerade nicht zu druecken.
+  Widget _knopf(String name, VoidCallback? tun, {bool ruhig = false}) => Semantics(
+        container: true,
+        button: true,
+        enabled: tun != null,
+        label: name,
+        onTap: tun,
+        excludeSemantics: true,
+        child: GestureDetector(
+          onTap: tun,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: ruhig ? widget.p.line : widget.p.accent),
+            ),
+            child: Text(name.toUpperCase(),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: ruhig ? widget.p.muted : widget.p.ink,
+                    fontSize: 12,
+                    letterSpacing: 1.2)),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0C0E),
+      backgroundColor: widget.p.bg,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(widget.titel.toUpperCase(),
-                style: const TextStyle(color: Colors.white, fontSize: 14, letterSpacing: 1.6)),
+                style: TextStyle(color: widget.p.ink, fontSize: 14, letterSpacing: 1.6)),
             const SizedBox(height: 20),
 
             Expanded(
@@ -143,85 +175,62 @@ class _FidoProbeScreenState extends State<FidoProbeScreen> {
             ),
 
             const SizedBox(height: 12),
-            GestureDetector(
-              onTap: _laeuft ? null : _ueberUsb,
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white24),
-                ),
-                child: Text(widget.text('n_sperre.probe.kabel').toUpperCase(),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12, letterSpacing: 1.2)),
-              ),
-            ),
+            _knopf(widget.text('n_sperre.probe.kabel'), _laeuft ? null : _ueberUsb),
             const SizedBox(height: 8),
-            GestureDetector(
-              onTap: () => Navigator.of(context).pop(),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white38),
-                ),
-                child: Text(widget.schliessen.toUpperCase(),
-                    style: const TextStyle(color: Colors.white, fontSize: 12, letterSpacing: 1.2)),
-              ),
-            ),
+            _knopf(widget.schliessen, () => Navigator.of(context).pop(), ruhig: true),
           ]),
         ),
       ),
     );
   }
 
+  /// Warnend wie [_HomeState._hinweisKasten], sonst ruhig.
+  Widget _kasten(String text, {required bool warnend}) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: warnend ? widget.p.tint : widget.p.surf2,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: warnend ? widget.p.tintLine : widget.p.line),
+        ),
+        child: Text(text,
+            style: TextStyle(
+                color: warnend ? widget.p.tintInk : widget.p.ink,
+                fontSize: 13,
+                height: 1.6)),
+      );
+
   Widget _inhalt() {
-    if (_fehler != null) {
-      return Text(_fehler!,
-          style: const TextStyle(color: Colors.orangeAccent, fontSize: 12.5, height: 1.6));
-    }
+    final p = widget.p;
+    if (_fehler != null) return _kasten(_fehler!, warnend: true);
 
     final info = _info;
     final t = widget.text;
     if (info == null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (_laeuft)
-          const SizedBox(width: 20, height: 20,
-              child: CircularProgressIndicator(strokeWidth: 1, color: Colors.white24)),
+          SizedBox(width: 20, height: 20,
+              child: CircularProgressIndicator(strokeWidth: 1, color: p.muted)),
         const SizedBox(height: 16),
         Text(widget.anhalten,
-            style: const TextStyle(color: Colors.white54, fontSize: 13, height: 1.7)),
+            style: TextStyle(color: p.muted, fontSize: 13, height: 1.7)),
       ]);
     }
 
-    Widget zeile(String k, String v, {Color? farbe}) => Padding(
+    Widget zeile(String k, String v) => Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(k.toUpperCase(),
-                style: const TextStyle(color: Colors.white38, fontSize: 10, letterSpacing: 1.4)),
+                style: TextStyle(color: p.dim, fontSize: 10, letterSpacing: 1.4)),
             const SizedBox(height: 3),
-            Text(v, style: TextStyle(color: farbe ?? Colors.white, fontSize: 13, height: 1.4)),
+            Text(v, style: TextStyle(color: p.ink, fontSize: 13, height: 1.4)),
           ]),
         );
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       // Die Antwort auf die eine Frage, um die es geht — ganz oben.
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: info.kannHmacSecret
-              ? const Color(0xFF10331F)
-              : const Color(0xFF33201A),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          t(info.kannHmacSecret ? 'n_sperre.probe.ja' : 'n_sperre.probe.nein'),
-          style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.6),
-        ),
-      ),
+      _kasten(t(info.kannHmacSecret ? 'n_sperre.probe.ja' : 'n_sperre.probe.nein'),
+          warnend: !info.kannHmacSecret),
       const SizedBox(height: 20),
       zeile(t('n_sperre.probe.protokoll'), info.versionen.join(', ')),
       zeile(t('n_sperre.probe.erweiterungen'),

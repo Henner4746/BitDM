@@ -330,6 +330,17 @@ void main() {
     expect(a.st.empfangsTakt, EmpfangsTakt.push);
   });
 
+  testWidgets('"STICK PRUEFEN" ist fuer Vorlesehilfen ein Knopf', (t) async {
+    final semantik = t.ensureSemantics();
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    await tippe(t, find.text(en('hw')));
+    expect(t.getSemantics(find.bySemanticsLabel(en('fidoProbe'))),
+        isSemantics(label: en('fidoProbe'), isButton: true, hasTapAction: true));
+    semantik.dispose();
+  });
+
   testWidgets('MELDEN NACH EINEM KALTSTART: alle Nachrichten stehen zur Wahl',
       (t) async {
     await starte(t);
