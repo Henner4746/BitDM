@@ -55,6 +55,7 @@ extension _Leitungsansicht on _HomeState {
         bau: (ueber, fokus) => Semantics(
           container: true,
           button: true,
+          enabled: true,
           child: GestureDetector(
             key: const ValueKey('verbindungsstand'),
             behavior: HitTestBehavior.opaque,

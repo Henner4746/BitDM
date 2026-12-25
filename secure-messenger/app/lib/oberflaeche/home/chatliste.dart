@@ -246,27 +246,31 @@ extension _Chatliste on _HomeState {
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: Semantics(
+                container: true,
                 button: true,
+                enabled: true,
                 selected: _filter == f,
                 label: f == 'stern' ? t('filterStarred') : namen[f],
-                excludeSemantics: true,
-                // `excludeSemantics` nimmt auch das Antippen des
-                // GestureDetector darunter mit — ohne `onTap` hier hatte der
-                // Knoten fuer die Vorlesefunktion keine Aktion zum Antippen.
-                onTap: () => waehle(f),
-                child: _tippflaeche(
-                  key: ValueKey('filter-$f'),
+                child: _Bedienbar(
+                  imFenster: _imFenster,
                   onTap: () => waehle(f),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                    decoration: _deko(
-                      color: _filter == f ? p.tint : Colors.transparent,
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(color: _filter == f ? p.tintLine : p.line),
-                    ),
-                    child: Text(gross(namen[f]!),
-                        style: mono(size: 9.5, weight: FontWeight.w600, spacing: 0.9,
-                            color: _filter == f ? p.tintInk : p.muted)),
+                  bau: (ueber, fokus) => _tippflaeche(
+                    key: ValueKey('filter-$f'),
+                    onTap: () => waehle(f),
+                    child: ExcludeSemantics(child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                      decoration: _deko(
+                        color: _filter == f ? p.tint : fokus ? p.wash : Colors.transparent,
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                            color: ueber || fokus
+                                ? p.accHover
+                                : _filter == f ? p.tintLine : p.line),
+                      ),
+                      child: Text(gross(namen[f]!),
+                          style: mono(size: 9.5, weight: FontWeight.w600, spacing: 0.9,
+                              color: _filter == f ? p.tintInk : p.muted)),
+                    )),
                   ),
                 ),
               ),
