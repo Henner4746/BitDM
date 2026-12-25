@@ -956,7 +956,10 @@ extension Geraeteverwaltung on RealMessengerCore {
   /// ob sie weiter verarbeitet wird. SYNCHRON — siehe [_darfEmpfangenSofort],
   /// warum der Empfang hier nicht warten darf; Nachladen und Nachschicken
   /// laufen nebenher.
-  bool _nimmStempel(String von, int vonGeraet, Payload p) {
+  ///
+  /// [neueSitzung]: die Nutzlast kam in einer Erstnachricht.
+  bool _nimmStempel(String von, int vonGeraet, Payload p,
+      {required bool neueSitzung}) {
     if (_db == null) return true;
     final bekannt = _listeVon(von);
     var le = p.listenEpoche;
@@ -969,6 +972,7 @@ extension Geraeteverwaltung on RealMessengerCore {
       le = null;
     }
     if (le != null && lh != null) {
+      if (!neueSitzung) _merkeStempelAlsNachweis(bekannt, vonGeraet, le, lh);
       if (bekannt != null && le == bekannt.epoche) {
         // Dieselbe Epoche mit anderen Zeichen: zwei Fassungen (Regel 5). Der
         // Stempel gilt trotzdem als Ankuendigung — versandt wird nach Regel 3.
@@ -1166,7 +1170,10 @@ extension Geraeteverwaltung on RealMessengerCore {
     final ziel = ProtocolAddress(name: an, deviceId: g);
     if (!await store.containsSession(ziel)) return;
     final ct = await _signalExklusiv(() async {
-      final ct = await _chiffre(store).encrypt(ziel, p.toBytes());
+      // Mit Nachweis, solange die Sitzung unbestaetigt ist: hat das Geraet von
+      // uns schon einmal einen gesehen, naehme es die Liste sonst nicht.
+      final ct = await _chiffre(store)
+          .encrypt(ziel, await _klartextFuer(store, ziel, p, p.toBytes()));
       _signalRepo!.commit(store);
       return ct;
     });
@@ -1241,29 +1248,119 @@ extension Geraeteverwaltung on RealMessengerCore {
     await _pruefeWasDerRelayLiefert(relay);
   }
 
+  // ─────────────────────────── Wer schon einmal einen Nachweis brachte (§12.5)
+  //
+  // Fassungen vor 2.0.1 schicken keinen Geraetenachweis, deshalb wird ein
+  // fehlender allgemein noch geduldet ([RealMessengerCore.
+  // geraeteNachweisPflicht]). Ein Geraet, das einmal einen brachte, laesst ihn
+  // aber nicht wieder weg: fuer dieses ist er ab dann Pflicht.
+  //
+  // ZWEI MERKER, weil die Nachweise verschiedene Wege gehen:
+  //   * `geraetenachweis_gs:<adresse>`: am Anfang einer Sitzung (`gs`).
+  //   * `geraetenachweis_spk:<relay>:<adresse>`: am Buendel. JE RELAY, denn
+  //     einer von vor 2.0.1 liefert das Feld nie aus und sperrte sonst neue
+  //     Sitzungen.
+  //
+  // Beide halten je Kennung den GERAETESCHLUESSEL AUS DER LISTE fest. Bekommt
+  // ein anderes Geraet dieselbe Kennung, passt er nicht mehr, und es faengt
+  // von vorn an. Gesetzt wird nur nach einer Pruefung hier, nie auf eine
+  // Angabe des Relays.
+
+  static String _gsMerker(String adresse) => 'geraetenachweis_gs:$adresse';
+
+  String _spkMerker(String adresse) => 'geraetenachweis_spk:$relayUri:$adresse';
+
+  Map<String, Object?> _nachweise(String merker) {
+    final roh = _db?.meta(merker);
+    if (roh == null) return {};
+    try {
+      return (jsonDecode(roh) as Map).cast<String, Object?>();
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Der Vermerk fuer [geraet], wenn er zu seinem Schluessel in [liste]
+  /// gehoert — sonst null.
+  Map<String, Object?>? _nachweisVon(
+      String merker, Geraeteliste liste, int geraet) {
+    final schluessel = liste.schluesselVon(geraet);
+    final v = _nachweise(merker)['$geraet'];
+    if (schluessel == null || v is! Map) return null;
+    return v['k'] == base64.encode(schluessel) ? v.cast<String, Object?>() : null;
+  }
+
+  /// [basis]: der Basisschluessel der Sitzung, die der Nachweis belegt — nur
+  /// bei `gs`. Geschrieben wird nur, was sich aendert.
+  void _merkeNachweis(String merker, Geraeteliste liste, int geraet,
+      {List<int>? basis}) {
+    final schluessel = liste.schluesselVon(geraet);
+    if (schluessel == null) return;
+    final b = basis == null ? null : base64.encode(basis);
+    final da = _nachweisVon(merker, liste, geraet);
+    if (da != null && (b == null || da['b'] == b)) return;
+    _setzeMeta(
+        merker,
+        jsonEncode({
+          for (final e in _nachweise(merker).entries)
+            if (liste.kennungen.contains(int.tryParse(e.key))) e.key: e.value,
+          '$geraet': {'k': base64.encode(schluessel), 'b': ?b},
+        }));
+  }
+
+  /// Ein Listenstempel aus einer BESTEHENDEN Sitzung zeigt eine App ab 2.0.1:
+  /// die weist auch jede neue Sitzung nach. Nur, wenn er genau die bekannte
+  /// Fassung [liste] nennt — dann ist auch klar, welcher Schluessel gemeint
+  /// ist.
+  void _merkeStempelAlsNachweis(
+      Geraeteliste? liste, int geraet, int epoche, String hash) {
+    if (liste == null || epoche != liste.epoche || hash != liste.kurzHash) return;
+    _merkeNachweis(_gsMerker(liste.adresse), liste, geraet);
+  }
+
   /// Gehoert das Buendel zum Geraet der Liste (§12.5 a)? Ohne Liste: ja.
   /// Eine FALSCHE Signatur nie; eine FEHLENDE nur ohne
-  /// [RealMessengerCore.geraeteNachweisPflicht].
-  bool _buendelPasstZurListe(
-      String an, RelayBundleResponse b, Geraeteliste? liste) {
+  /// [RealMessengerCore.geraeteNachweisPflicht] und nur, solange dieser Relay
+  /// fuer dieses Geraet noch nie eine gueltige auslieferte.
+  bool _buendelPasstZurListe(RelayBundleResponse b, Geraeteliste? liste) {
     if (liste == null) return true;
-    final sig = b.spkGeraeteSig;
-    if (sig == null) return !RealMessengerCore.geraeteNachweisPflicht;
+    final merker = _spkMerker(liste.adresse);
+    if (b.spkGeraeteSig == null) {
+      return !RealMessengerCore.geraeteNachweisPflicht &&
+          _nachweisVon(merker, liste, b.deviceId) == null;
+    }
+    if (!_buendelSignaturGilt(b, liste)) return false;
+    _merkeNachweis(merker, liste, b.deviceId);
+    return true;
+  }
+
+  /// Ist der Nachweis am Buendel [b] der des Geraets aus [liste]?
+  bool _buendelSignaturGilt(RelayBundleResponse b, Geraeteliste liste) {
     final schluessel = liste.schluesselVon(b.deviceId);
     if (schluessel == null) return false;
     try {
       return signaturGilt(
           schluessel,
-          spkNachricht(BitdmAddress.normalize(an), b.deviceId, b.signedPreKeyId,
+          spkNachricht(liste.adresse, b.deviceId, b.signedPreKeyId,
               b.signedPreKey),
-          base64.decode(sig));
+          base64.decode(b.spkGeraeteSig!));
     } on FormatException {
       return false;
     }
   }
 
+  /// Dasselbe fuer ein Buendel, das ueber FUNK kam. Ein fehlender Nachweis
+  /// geht hier immer durch: bis 2.3.1 traegt die Karte ihn nicht.
+  bool _funkBuendelPasst(String von, RelayBundleResponse b) {
+    final liste = _listeVon(von);
+    return liste == null ||
+        b.spkGeraeteSig == null ||
+        _buendelSignaturGilt(b, liste);
+  }
+
   /// Traegt eine Erstnachricht den Nachweis des Geraets, unter dessen
-  /// Kennung sie kam (§12.5 b)? Ohne Liste des Absenders: ja. Eine
+  /// Kennung sie kam (§12.5 b)? Ohne Liste des Absenders: ja. Fehlen darf er
+  /// nur, solange dieses Geraet noch nie einen brachte ([_gsMerker]). Eine
   /// Nutzlast, die sich nicht lesen laesst, entscheidet der Aufrufer.
   bool _sitzungsNachweisGilt(
       String von, int vonGeraet, Uint8List basis, Uint8List klar) {
@@ -1275,10 +1372,18 @@ extension Geraeteverwaltung on RealMessengerCore {
     } on PayloadFormatException {
       return true;
     }
-    if (gs == null) return !RealMessengerCore.geraeteNachweisPflicht;
+    final merker = _gsMerker(liste.adresse);
+    if (gs == null) {
+      final da = _nachweisVon(merker, liste, vonGeraet);
+      // DIESELBE SITZUNG, SCHON BELEGT: bis zur ersten Antwort ist jede
+      // Nachricht eine Erstnachricht, und "tippt" sowie der Abschied an ein
+      // abgemeldetes Geraet gehen bis 2.3.1 ohne `gs` hinaus.
+      if (da != null && da['b'] == base64.encode(basis)) return true;
+      return da == null && !RealMessengerCore.geraeteNachweisPflicht;
+    }
     final schluessel = liste.schluesselVon(vonGeraet);
     if (schluessel == null) return false;
-    return signaturGilt(
+    final gilt = signaturGilt(
         schluessel,
         sitzungsNachricht(
           absender: BitdmAddress.normalize(von),
@@ -1288,6 +1393,8 @@ extension Geraeteverwaltung on RealMessengerCore {
           basisschluessel: basis,
         ),
         base64.decode(gs));
+    if (gilt) _merkeNachweis(merker, liste, vonGeraet, basis: basis);
+    return gilt;
   }
 
   /// Der Klartext fuer [ziel]: der gemeinsame — oder, solange libsignal fuer

@@ -1,6 +1,9 @@
-// geraeteliste_regeln_test.dart — wie weit eine Fassung vor der bekannten
-// liegen darf, wenn sie nicht der Relay auf eigene Nachfrage liefert
-// (docs/GERAETEABMELDUNG.md §12.3 Regel 6).
+// geraeteliste_regeln_test.dart — zwei Regeln fuer Geraetelisten
+// (docs/GERAETEABMELDUNG.md §12.3 Regel 6 und §12.5).
+//
+//   * WIE WEIT eine Fassung vor der bekannten liegen darf, wenn sie nicht der
+//     Relay auf eigene Nachfrage liefert.
+//   * WER EINMAL EINEN GERAETENACHWEIS BRACHTE, laesst ihn nicht wieder weg.
 //
 // Gegen die Attrappe und mit echten Gegenstellen, aus denselben Gruenden wie
 // in geraeteliste_verschwiegen_test.dart.
@@ -8,9 +11,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:bitdm/core/crypto/key_derivation.dart';
 import 'package:bitdm/core/messenger_core.dart';
+import 'package:bitdm/core/nah/nahbereich.dart';
 import 'package:bitdm/core/net/geraeteliste.dart';
 import 'package:bitdm/core/net/payload.dart';
 import 'package:bitdm/core/net/relay_client.dart';
@@ -18,6 +23,7 @@ import 'package:bitdm/core/net/relay_protocol.dart';
 import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:bitdm/core/store/signal_store_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:libsignal/libsignal.dart';
 
 import '../support/absender.dart';
 import '../support/relay_attrappe.dart';
@@ -74,6 +80,15 @@ void main() {
     abos.clear();
     await kern.dispose();
     await nah.dispose();
+  }
+
+  /// Die App geht zu und wieder auf, auf Wunsch mit einem anderen Relay.
+  Future<void> neustart({String relayUri = 'http://127.0.0.1:1'}) async {
+    await beende();
+    baue(relayUri: relayUri);
+    await kern.initialize();
+    await kern.connect();
+    expect(kern.geraeteStand, ListenStand.mitglied);
   }
 
   setUp(() async {
@@ -274,6 +289,179 @@ void main() {
       lage.listen[y.adresse] = ySpaet.alsJson();
       await kommtAn(y, 1, alsNachricht('l', ySpaet));
       expect(await warteBis(() => gemerkt(y) == 5000), isTrue);
+    });
+  });
+
+  // ═════════════════════════════════ Einmal nachgewiesen, immer nachgewiesen
+
+  group('Eine neue Sitzung ohne Geraetenachweis', () {
+    test('GEHT, BIS DAS GERAET EINMAL EINEN BRACHTE — auch nach einem '
+        'Neustart nicht mehr', () async {
+      final x = await Gegenstelle.mit([1, 3]);
+      await verbinde(x, [1, 3], eins: x.fassung(1, [1, 3], von: 1));
+
+      expect(await kommtAn(x, 3, text('ohne-1'), neu: true, nachweis: false),
+          isTrue,
+          reason: 'eine App vor 2.0.1 schickt nie einen');
+      expect(await kommtAn(x, 3, text('mit-1'), neu: true), isTrue);
+      expect(await kommtAn(x, 3, text('mit-2'), nachweis: false), isTrue,
+          reason: 'dieselbe, schon belegte Sitzung: so gehen "tippt" und der '
+              'Abschied bis 2.3.1 hinaus');
+      expect(await kommtAn(x, 3, text('ohne-2'), neu: true, nachweis: false),
+          isFalse);
+      expect(sitzungenZu(x), contains(3), reason: 'die alte Sitzung bleibt');
+      expect(await kommtAn(x, 1, text('eins'), neu: true, nachweis: false),
+          isTrue,
+          reason: 'gemerkt je Geraet, nicht je Adresse');
+
+      await neustart();
+      expect(await kommtAn(x, 3, text('ohne-3'), neu: true, nachweis: false),
+          isFalse);
+      expect(await kommtAn(x, 3, text('mit-3'), neu: true), isTrue);
+    });
+
+    test('EIN STEMPEL AUS EINER BESTEHENDEN SITZUNG GENUEGT, um ihn ab dann zu '
+        'verlangen', () async {
+      final x = await Gegenstelle.mit([1, 3]);
+      final eins = x.fassung(1, [1, 3], von: 1);
+      await verbinde(x, [1, 3], eins: eins);
+      // Beide lesen das "hallo" des Kerns und antworten darin: keine
+      // Erstnachricht mehr.
+      for (final g in [1, 3]) {
+        final s = lage.gesendet
+            .firstWhere((s) => s.an == x.adresse && s.geraet == g);
+        await x.lies(g, s.umschlag, kern.myId, kern.geraetId);
+      }
+      expect(await kommtAn(x, 1, text('alt')), isTrue);
+      expect(
+          await kommtAn(x, 3, text('neu', le: 1, lh: eins.kurzHash)), isTrue);
+
+      expect(await kommtAn(x, 1, text('alt-2'), neu: true, nachweis: false),
+          isTrue,
+          reason: 'eine App ohne Stempel (2.0.0) laeuft weiter');
+      expect(await kommtAn(x, 3, text('neu-2'), neu: true, nachweis: false),
+          isFalse);
+    });
+
+    test('EIN ANDERES GERAET UNTER DERSELBEN KENNUNG FAENGT NEU AN', () async {
+      final x = await Gegenstelle.mit([1, 3]);
+      await verbinde(x, [1, 3], eins: x.fassung(1, [1, 3], von: 1));
+      expect(await kommtAn(x, 3, text('mit'), neu: true), isTrue);
+      x.schluessel[3] = PrivateKey.generate();
+      await kommtAn(x, 1, alsNachricht('l-2', x.fassung(2, [1, 3], von: 1)));
+      expect(gemerkt(x), 2);
+      expect(await kommtAn(x, 3, text('ohne'), neu: true, nachweis: false),
+          isTrue);
+    });
+  });
+
+  group('Ein Buendel ohne Geraetenachweis', () {
+    /// Vergisst die Sitzungen zu [x] und schreibt ihm: zu welchen Geraeten
+    /// entsteht wieder eine?
+    Future<Set<int>> aufbau(Gegenstelle x) async {
+      final store = kern.signalStoreFuerTest;
+      await kern.signalExklusivFuerTest(() async {
+        for (final g in x.speicher.keys) {
+          await store.deleteSession(adr(x.adresse, g));
+        }
+        SignalStoreRepository(kern.datenbankFuerTest).commit(store);
+      });
+      expect(sitzungenZu(x), isEmpty);
+      final abrufe = lage.buendelAbrufe;
+      unawaited(kern
+          .sendMessage(x.adresse, 'neu ${q++}')
+          .then<void>((_) {}, onError: (_) {}));
+      expect(await warteBis(() => lage.buendelAbrufe > abrufe), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      return sitzungenZu(x);
+    }
+
+    test('GEHT, BIS DIESER RELAY EINMAL EINEN AUSLIEFERTE — je Relay und '
+        'Geraeteschluessel gemerkt', () async {
+      var mitSig = true;
+      final x = await Gegenstelle.mit([1, 3]);
+      await verbinde(x, [1, 3],
+          eins: x.fassung(1, [1, 3], von: 1), mitSig: () => mitSig);
+      mitSig = false;
+      expect(await aufbau(x), isEmpty);
+      mitSig = true;
+      expect(await aufbau(x), {1, 3}, reason: 'GEGENPROBE');
+
+      await neustart();
+      mitSig = false;
+      expect(await aufbau(x), isEmpty, reason: 'uebersteht einen Neustart');
+
+      // Geraet 3 ist jetzt ein anderes.
+      x.schluessel[3] = PrivateKey.generate();
+      lage.listen[x.adresse] = x.fassung(2, [1, 3], von: 1).alsJson();
+      expect(await aufbau(x), {3});
+
+      // Ein anderer Relay, der das Feld noch nie auslieferte.
+      await neustart(relayUri: 'http://127.0.0.1:2');
+      expect(await aufbau(x), {1, 3});
+    });
+
+    test('EIN RELAY VON VOR 2.0.1 LIEFERT IHN NIE: Sitzungen entstehen weiter',
+        () async {
+      final x = await Gegenstelle.mit([1, 3]);
+      await verbinde(x, [1, 3],
+          eins: x.fassung(1, [1, 3], von: 1), mitSig: () => false);
+      // Ein Nachweis IN einer Sitzung aendert daran nichts.
+      expect(await kommtAn(x, 3, text('mit'), neu: true), isTrue);
+      expect(await aufbau(x), {1, 3});
+    });
+  });
+
+  group('Das Buendel ueber Funk', () {
+    test('TRAEGT DEN NACHWEIS DIESES GERAETS', () async {
+      expect(kern.geraetId, 1);
+      await kern.setPreferences(const AppPreferences(naheAn: true));
+      await kern.nahRuhtFuerTest;
+      final x = await Gegenstelle.mit([1]);
+      nah.poste(
+          NahSonderpost(x.adresse, Nahtyp.buendelAnfrage, Uint8List(0)));
+      expect(await warteBis(() => nah.sonderGesendet.isNotEmpty), isTrue);
+      final b = RelayBundleResponse.fromJson(
+          (jsonDecode(utf8.decode(nah.sonderGesendet.single.nutzlast)) as Map)
+              .cast<String, Object?>());
+      final eigene =
+          Geraeteliste.pruefe(lage.listen[kern.myId], adresse: kern.myId);
+      expect(b.spkGeraeteSig, isNotNull);
+      expect(
+          signaturGilt(
+              eigene.schluesselVon(1)!,
+              spkNachricht(kern.myId, 1, b.signedPreKeyId, b.signedPreKey),
+              base64.decode(b.spkGeraeteSig!)),
+          isTrue);
+    });
+
+    test('EIN FALSCHER WIRD ABGEWIESEN, ein fehlender geht durch (2.3.1)',
+        () async {
+      await kern.setPreferences(const AppPreferences(naheAn: true));
+      await kern.nahRuhtFuerTest;
+
+      Future<bool> nimmt(Map<String, Object?> Function(Gegenstelle x) karte) async {
+        final x = await Gegenstelle.mit([1, 7]);
+        await verbinde(x, [1], eins: x.fassung(1, [1], von: 1));
+        final store = kern.signalStoreFuerTest;
+        await kern.signalExklusivFuerTest(() async {
+          await store.deleteSession(adr(x.adresse, 1));
+        });
+        nah.poste(NahSonderpost(x.adresse, Nahtyp.buendelAntwort,
+            Uint8List.fromList(utf8.encode(jsonEncode({
+              'user_id': x.adresse,
+              'identity_key': base64.encode(x.identitaet.rawPublicKey),
+              ...karte(x),
+            })))));
+        return warteBis(
+            () => store.state.sessions.keys.contains('${x.adresse}:1'),
+            frist: const Duration(seconds: 2));
+      }
+
+      expect(await nimmt((x) => x.geraetekarte(1)), isTrue);
+      expect(await nimmt((x) => x.geraetekarte(1, mitSig: false)), isTrue);
+      expect(await nimmt((x) => x.geraetekarte(1, prekeysVon: 7)), isFalse,
+          reason: 'das Buendel eines Geraets, das nicht in der Liste steht');
     });
   });
 }

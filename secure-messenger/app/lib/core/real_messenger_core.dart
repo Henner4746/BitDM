@@ -488,8 +488,10 @@ class RealMessengerCore implements MessengerCore {
 
   /// Ab wann ein FEHLENDER Geraetenachweis abgewiesen wird — am Buendel
   /// (§12.5 a) und an der Erstnachricht (§12.5 b). Ein FALSCHER wird immer
-  /// abgewiesen. Bis 2.0.1 Uebergang (Fassungen davor signieren nichts);
-  /// Pflicht ab 2.0.2, nach dem Pflicht-Fenster. Fuer Tests umschaltbar.
+  /// abgewiesen, und ein fehlender auch hier schon von jedem Geraet, das
+  /// frueher einen brachte (`_nachweisVon`). Fassungen vor 2.0.1 signieren
+  /// nichts; Pflicht fuer alle, sobald sie keiner mehr benutzt. Fuer Tests
+  /// umschaltbar.
   @visibleForTesting
   static bool geraeteNachweisPflicht = false;
 
@@ -2499,6 +2501,13 @@ class RealMessengerCore implements MessengerCore {
       'kyber_prekey_id': b.kyberPreKeyId,
       'kyber_prekey': b.kyberPreKey,
       'kyber_prekey_sig': b.kyberPreKeySignature,
+      // Der Nachweis wie bei der Anmeldung am Relay (§12.5 a). Bis 2.3.1
+      // ueberliest die Gegenseite das Feld.
+      if (_geraeteStand == ListenStand.mitglied &&
+          _eigenerSchluesselOderNull() != null)
+        'spk_geraete_sig': base64.encode(_geraeteSchluessel!.sign(
+            message: spkNachricht(
+                myId, geraetId, b.signedPreKeyId, b.signedPreKey))),
     };
     await nah.schickeSonder(an, Nahtyp.buendelAntwort,
         Uint8List.fromList(utf8.encode(jsonEncode(karte))));
@@ -2526,6 +2535,8 @@ class RealMessengerCore implements MessengerCore {
     if (antwort.userId != von) {
       throw StateError('Buendel von $von gehoert zu ${antwort.userId}');
     }
+    // UND ZUM GERAET DER LISTE, wenn es einen Nachweis traegt (§12.5 a).
+    if (!_funkBuendelPasst(von, antwort)) throw FremdesGeraet(von, 1);
     // EINE ALTE APP ANTWORTET OHNE KYBER — derselbe Vermerk wie beim Relay
     // ([_bauSitzungen]). Ohne ihn stuende die Nachricht im Modus "nur in der
     // Naehe" stumm auf "wird gesendet", obwohl die Gegenstelle daneben steht.
@@ -2769,7 +2780,7 @@ class RealMessengerCore implements MessengerCore {
     // verworfen: ein abgemeldetes Geraet, das der Relay weiter ausliefert,
     // spricht sonst weiter als Besitzer. Der Sitzungsfortschritt bleibt, der
     // Relay bekommt seinen Nachweis — derselbe Umschlag kaeme sonst wieder.
-    if (!_nimmStempel(von, vonGeraet, payload)) {
+    if (!_nimmStempel(von, vonGeraet, payload, neueSitzung: neueSitzung)) {
       chats.speichereNurSitzung(store);
       _bestaetigeEmpfang(nachweisFuer);
       return;
@@ -7574,7 +7585,7 @@ class RealMessengerCore implements MessengerCore {
         //
         // Beim ERNEUERN bleibt in beiden Faellen die Sitzung, die es schon
         // gibt: das Geraet ist dann so erreichbar wie vorher.
-        if (!_buendelPasstZurListe(an, b, liste)) {
+        if (!_buendelPasstZurListe(b, liste)) {
           if (steht) ziele.add(b.deviceId);
           continue;
         }
