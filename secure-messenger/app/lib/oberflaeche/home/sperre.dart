@@ -353,9 +353,12 @@ extension _Sperre on _HomeState {
           Text(t('pwUnlockHint'), style: mono(size: 11, color: p.dim, height: 1.5)),
         ],
         const SizedBox(height: 12),
-        outlineBtn(t(_oeffnetGerade ? 'n_sperre.laeuft' : 'unlock'),
-            _oeffnetGerade ? null : _entsperreMitFeld,
-            padding: const EdgeInsets.all(13), weight: FontWeight.w500),
+        KeyedSubtree(
+          key: _entsperrKnopf,
+          child: outlineBtn(t(_oeffnetGerade ? 'n_sperre.laeuft' : 'unlock'),
+              _oeffnetGerade ? null : _entsperreMitFeld,
+              padding: const EdgeInsets.all(13), weight: FontWeight.w500),
+        ),
       ];
 
   Future<void> _entsperreMitFeld() async {
@@ -365,6 +368,18 @@ extension _Sperre on _HomeState {
     await _versucheEntsperren(() => st.entsperreMitPasswort(eingabe));
     // Danebengetippt: gleich weitertippen koennen, ohne Maus.
     if (mounted && st.gesperrt && _imFenster) _pwFokus.requestFocus();
+    await _zeigeEntsperrKnopf();
+  }
+
+  /// DIE MELDUNG SCHIEBT ALLES NACH UNTEN: am Handy quer lag "Entsperren" danach
+  /// hinter der Tastatur.
+  Future<void> _zeigeEntsperrKnopf() async {
+    if (!mounted || lockFehler == null || !_sperreKnapp) return;
+    await WidgetsBinding.instance.endOfFrame;
+    final knopf = _entsperrKnopf.currentContext;
+    if (knopf == null || !knopf.mounted) return;
+    await Scrollable.ensureVisible(knopf,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
   }
 
   // ------------------------------------------------------------ Der Ausweg

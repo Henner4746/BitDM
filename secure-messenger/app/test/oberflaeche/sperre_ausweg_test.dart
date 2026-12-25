@@ -349,6 +349,56 @@ void main() {
     });
   });
 
+  group('Quer mit offener Tastatur', () {
+    for (final (sprache, unlock) in [('en', 'UNLOCK'), ('de', 'ENTSPERREN')]) {
+      for (final schrift in [1.0, 1.5, 2.0]) {
+        testWidgets('NACH DEM FALSCHEN PASSWORT bleibt der Knopf ueber der Tastatur '
+            '($sprache, Schrift $schrift)', (tester) async {
+          await gesperrtMitPasswort(tester,
+              groesse: const Size(800, 360), schrift: schrift, sprache: sprache);
+          await tester.ensureVisible(feld);
+          await tester.tap(feld);
+          tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+          await warte(tester);
+          final knopf = find.text(unlock);
+          for (var versuch = 0; versuch < 2; versuch++) {
+            await tester.enterText(feld, 'falsch');
+            await warte(tester);
+            expect(tester.getRect(knopf).bottom, lessThanOrEqualTo(160),
+                reason: 'vor Versuch ${versuch + 1}');
+            await tester.tap(knopf);
+            await bis(tester, () => find.text(textFuer(sprache, 'unlockFailed')).evaluate().isNotEmpty);
+            await warte(tester);
+            final r = tester.getRect(knopf);
+            expect(r.bottom, lessThanOrEqualTo(160), reason: 'er liegt unter der Tastatur');
+            expect(r.top, greaterThanOrEqualTo(0));
+            expect(knopf.hitTestable(), findsOneWidget);
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  });
+
+  testWidgets('EIN WORT, ZWEI WOERTER: der Satz stimmt in der Zahl', (tester) async {
+    kern.simulateExistingIdentity = false;
+    await starte(tester);
+    await tester.runAsync(
+        () => st.setzeEinstellungen(st.einstellungen.copyWith(sprache: 'de')));
+    await warte(tester);
+    await tippe(tester, find.text('ICH HABE SCHON 12 WÖRTER'));
+    for (final (eingabe, satz) in [
+      ('abandon', 'Das ist ein Wort, es braucht 12.'),
+      ('abandon ability', 'Das sind 2 Wörter, es braucht 12.'),
+    ]) {
+      await tester.enterText(find.byType(TextField), eingabe);
+      await tester.pump();
+      await tippe(tester, find.text('WIEDERHERSTELLEN'));
+      expect(find.text(satz), findsOneWidget);
+    }
+    expect(textFuer('en', 'restoreCountOne'), 'That is one word, it needs {soll}.');
+  });
+
   group('Sich ausweisen, quer mit offener Tastatur', () {
     /// Bis zur Frage nach Passwort oder Woertern; liefert das Feld darin.
     Future<Finder> frage(WidgetTester tester, {required bool woerterFrage}) async {

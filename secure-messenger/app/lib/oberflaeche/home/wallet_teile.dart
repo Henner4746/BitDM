@@ -145,6 +145,11 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
   /// erste, waehrend jemand deren Woerter abschreibt.
   var _arbeitet = false;
   String? _fehler;
+
+  /// Steht am Serverfeld, nicht unten bei den Woertern: dort sucht niemand,
+  /// was oben nicht stimmt.
+  String? _serverFehler;
+  final _amServer = GlobalKey();
   final _woerter = TextEditingController();
   late final _server = TextEditingController(text: _netz.esploraVorgabe);
 
@@ -158,11 +163,22 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
   Future<void> _tu(Future<String?> Function() arbeit) async {
     if (_arbeitet) return;
     if (!esploraUrlTaugt(_server.text)) {
-      return setState(() => _fehler = t('walletServerHttps'));
+      setState(() {
+        _fehler = null;
+        _serverFehler = t('walletServerHttps');
+      });
+      // Von "Wallet einspielen" aus liegt das Feld auf einem kleinen Telefon oben
+      // ausserhalb.
+      await WidgetsBinding.instance.endOfFrame;
+      final feld = _amServer.currentContext;
+      if (feld != null && feld.mounted) {
+        await Scrollable.ensureVisible(feld, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+      }
+      return;
     }
     setState(() {
       _arbeitet = true;
-      _fehler = null;
+      _fehler = _serverFehler = null;
     });
     String? f;
     try {
@@ -206,7 +222,12 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
         _netz = n;
         _server.text = n.esploraVorgabe;
         _mainnetOk = false;
+        _serverFehler = null;
       });
+
+  void _serverGetippt(String _) {
+    if (_serverFehler != null) setState(() => _serverFehler = null);
+  }
 
   static const _netze = [
     BitcoinNetz.signet, BitcoinNetz.testnet, BitcoinNetz.regtest, BitcoinNetz.mainnet,
@@ -234,8 +255,13 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
           h._appleSchalterZeile(
               t('walletMainnetOk'), _mainnetOk, () => setState(() => _mainnetOk = !_mainnetOk),
               key: const ValueKey('wallet-mainnet-ok')),
-        h._walletFeld(context, t('walletServer'), _server, key: const ValueKey('wallet-server')),
+        KeyedSubtree(
+            key: _amServer,
+            child: h._walletFeld(context, t('walletServer'), _server,
+                key: const ValueKey('wallet-server'), beiAenderung: _serverGetippt)),
       ]),
+      if (_serverFehler != null)
+        h._walletMeldung(_serverFehler!, key: const ValueKey('wallet-server-taugt-nicht')),
       if (!einspielen) ?meldung,
       h._appleKapsel(t('walletCreate'), darf ? () => _tu(_legeAn) : null, haupt: true, breit: true),
       Padding(
@@ -255,6 +281,10 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
   Widget build(BuildContext context) {
     final darf = (!_netz.echtesGeld || _mainnetOk) && !_arbeitet;
     if (h._apple != null && appleHand) return _hand(context, darf);
+    // GESPERRT SIEHT AUCH SO AUS, wie bei der Woerterprobe (identitaet.dart).
+    Widget knopf(String text, Future<String?> Function() tun) =>
+        h.outlineBtn(text, darf ? () => _tu(tun) : null,
+            textColor: darf ? null : p.dim, rahmen: darf ? null : p.line);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(t('walletIntro'), style: h.mono(size: 12, color: p.muted, height: 1.55)),
       const SizedBox(height: 16),
@@ -278,17 +308,19 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
           Expanded(child: Text(t('walletMainnetOk'), style: h.mono(size: 11, color: p.tintInk, height: 1.4))),
         ]),
       const SizedBox(height: 10),
-      mitFeldnamen(context, t('walletServer'), TextField(
+      KeyedSubtree(key: _amServer, child: mitFeldnamen(context, t('walletServer'), TextField(
         autofillHints: ausfuellen,
         key: const ValueKey('wallet-server'),
         controller: _server,
+        onChanged: _serverGetippt,
         autocorrect: false,
         enableSuggestions: false,
         style: h.mono(size: 12, color: p.ink),
         decoration: feldName(context, t('walletServer'), h.mono(size: 11, color: p.dim)),
-      )),
+      ))),
+      if (_serverFehler != null) _satz(_serverFehler!, const ValueKey('wallet-server-taugt-nicht')),
       const SizedBox(height: 16),
-      h.outlineBtn(t('walletCreate'), darf ? () => _tu(_legeAn) : null),
+      knopf(t('walletCreate'), _legeAn),
       const SizedBox(height: 18),
       Feldname(t('walletRestoreHint'), TextField(
         autofillHints: ausfuellen,
@@ -302,19 +334,19 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
         style: h.mono(size: 12, color: p.ink),
         decoration: InputDecoration(hintText: t('walletRestoreHint'), hintStyle: h.mono(size: 12, color: p.dim)),
       )),
-      if (_fehler != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Semantics(
-            liveRegion: true,
-            child: Text(_fehler!, key: const ValueKey('wallet-fehler'),
-                style: h.mono(size: 11.5, color: p.tintInk, height: 1.4)),
-          ),
-        ),
+      if (_fehler != null) _satz(_fehler!, const ValueKey('wallet-fehler')),
       const SizedBox(height: 8),
-      h.outlineBtn(t('walletRestore'), darf ? () => _tu(_spieleEin) : null),
+      knopf(t('walletRestore'), _spieleEin),
     ]);
   }
+
+  Widget _satz(String text, Key key) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(text, key: key, style: h.mono(size: 11.5, color: p.tintInk, height: 1.4)),
+        ),
+      );
 }
 
 /// "An Adresse senden" auf der Wallet-Seite.

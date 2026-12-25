@@ -103,7 +103,7 @@ extension _Wiederherstellung on _HomeState {
     }
 
     if (woerter.length != kRecoveryPhraseWords) {
-      setState(() => restoreFehler = t('restoreCount')
+      setState(() => restoreFehler = t(woerter.length == 1 ? 'restoreCountOne' : 'restoreCount')
           .replaceFirst('{n}', '${woerter.length}')
           .replaceFirst('{soll}', '$kRecoveryPhraseWords'));
       return null;

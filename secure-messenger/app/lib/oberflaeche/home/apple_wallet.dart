@@ -13,6 +13,7 @@ extension _AppleWallet on _HomeState {
           int zeilen = 1,
           bool an = true,
           bool lernt = true,
+          ValueChanged<String>? beiAenderung,
           TextInputType? art}) =>
       settingCard(
         child: mitFeldnamen(
@@ -22,6 +23,7 @@ extension _AppleWallet on _HomeState {
             autofillHints: ausfuellen,
             key: key,
             controller: feld,
+            onChanged: beiAenderung,
             enabled: an,
             minLines: zeilen,
             maxLines: zeilen == 1 ? 1 : zeilen + 3,

@@ -446,6 +446,46 @@ void main() {
     expect(netz.gesendet, isEmpty, reason: 'erst nach "Jetzt senden"');
   });
 
+  testWidgets('MAINNET OHNE HAEKCHEN: beide Knoepfe sehen gesperrt aus', (tester) async {
+    await starte(tester, wallet: false);
+    await oeffneWallet(tester);
+    Color farbe(String knopf) =>
+        tester.widget<Text>(find.text(t(knopf).toUpperCase())).style!.color!;
+    final frei = farbe('walletCreate');
+    expect(farbe('walletRestore'), frei);
+    await tippe(tester, k('wallet-wahl-${BitcoinNetz.mainnet.code}'));
+    for (final knopf in ['walletCreate', 'walletRestore']) {
+      expect(farbe(knopf), isNot(frei), reason: '$knopf sah benutzbar aus und tat nichts');
+    }
+    await tippe(tester, k('wallet-mainnet-ok'));
+    expect(farbe('walletCreate'), frei);
+    expect(farbe('walletRestore'), frei);
+    expect(st.wallet, isNull);
+  });
+
+  testWidgets('SERVER OHNE HTTPS: der Satz steht am Serverfeld und geht beim Tippen weg', (tester) async {
+    await starte(tester, wallet: false);
+    await oeffneWallet(tester);
+    // Ein kleines Telefon: vom unteren Knopf aus liegt das Feld ausserhalb.
+    tester.view.physicalSize = const Size(360, 330);
+    await warte(tester);
+    final satz = k('wallet-server-taugt-nicht'), server = k('wallet-server');
+    await tester.enterText(server, 'http://beispiel.test/api');
+    for (final knopf in ['walletCreate', 'walletRestore']) {
+      await tippe(tester, find.text(t(knopf).toUpperCase()));
+      expect(text(tester, 'wallet-server-taugt-nicht'), t('walletServerHttps'));
+      expect(k('wallet-fehler'), findsNothing);
+      expect(tester.getRect(satz).top, greaterThanOrEqualTo(tester.getRect(server).bottom - 1));
+      expect(tester.getRect(satz).bottom,
+          lessThanOrEqualTo(tester.getRect(find.text(t('walletCreate').toUpperCase())).top));
+      expect(server.hitTestable(), findsOneWidget, reason: 'das Feld lag nach $knopf ausserhalb');
+    }
+    await tester.enterText(server, 'https://beispiel.test/api');
+    await warte(tester);
+    expect(satz, findsNothing);
+    expect(st.wallet, isNull);
+  });
+
   testWidgets('Fund 8: falsche Woerter bleiben stehen, das falsche wird genannt', (tester) async {
     await starte(tester, wallet: false);
     await oeffneWallet(tester);

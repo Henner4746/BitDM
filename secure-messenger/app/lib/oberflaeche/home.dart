@@ -589,6 +589,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// weil im Fenster schon der Tastenfang den Fokus hat (siehe
   /// [_sorgeFuerFokus]).
   final _pwFokus = FocusNode();
+
+  /// "Entsperren" unter dem Passwortfeld (home/sperre.dart, [_zeigeEntsperrKnopf]).
+  final _entsperrKnopf = GlobalKey();
   final _pwFokus2 = FocusNode();
 
   /// Ob das Passwort, das gerade eingerichtet wird, das alte ersetzt.
