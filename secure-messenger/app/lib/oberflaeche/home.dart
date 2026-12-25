@@ -11,7 +11,7 @@ import 'dart:io' show File, IOException, Platform, Process;
 import 'dart:math' as math;
 import 'dart:ui' as ui show Gradient;
 import 'package:flutter/foundation.dart'
-    show kDebugMode, kIsWeb, defaultTargetPlatform, listEquals, TargetPlatform, setEquals;
+    show ValueListenable, kDebugMode, kIsWeb, defaultTargetPlatform, listEquals, TargetPlatform, setEquals;
 import 'package:flutter/gestures.dart' show DragStartBehavior, GestureBinding, PointerScrollEvent;
 import 'package:flutter/cupertino.dart'
     show
@@ -482,6 +482,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   bool _hinweisWegFehlt = false;
   bool _sprungGeplant = false;
 
+  /// Die Frage "Auch für andere weiterreichen?" steht gerade da oder wird
+  /// gleich gestellt (home/nahbereich.dart).
+  bool _weiterFrageOffen = false;
+
   // ── Felder von home/teilen.dart
 
   /// Was aus einer anderen App geteilt wurde und noch auf Chat oder Senden
@@ -925,6 +929,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   void _raeumeOberflaecheAuf() {
     // Das Kamerafenster gehoert dem Mac, der Navigator kennt es nicht.
     if (_amMac) unawaited(QrKamera.schliesse());
+    // Gleich geht auch die Frage nach dem Weiterreichen zu. Das ist keine
+    // Antwort (home/nahbereich.dart).
+    _weiterFrageOffen = false;
     try {
       Navigator.maybeOf(context)?.popUntil((r) => r.isFirst);
     } catch (_) {
