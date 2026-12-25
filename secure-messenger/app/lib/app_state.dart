@@ -661,6 +661,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         await _ladeFaktoren();
         if (!_echt!.loeschtGanzUndStill) await _loescheWalletAblage();
         await _vergissAnzeige();
+        unawaited(push?.melde_ab());
       }
       _pruefeAlteDaten();
       // Nach einem Neustart sagt es nur noch der Vermerk (B-007).
@@ -1629,6 +1630,25 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Der zuletzt vom Verteiler genannte Endpunkt.
   String? pushEndpunkt;
 
+  /// Endpunkte frueherer Identitaeten, die hier nie wieder gelten ([_vergissPush]).
+  /// Nur der Streuwert, zum Vergleichen genuegt er.
+  final _pushVorbei = <int>{};
+
+  /// DIE ADRESSE FUER DEN ANSTOSS GEHOERT ZU EINER IDENTITAET und geht mit ihr, samt der
+  /// Einstellung. Die naechste faengt an wie ab Werk.
+  ///
+  /// WARTET AUF NICHTS. Antwortet niemand, gilt die alte Adresse trotzdem nicht mehr:
+  /// [nimmPushEndpunkt] weist sie ab, und [_startePush] meldet BitDM immer neu an.
+  void _vergissPush() {
+    final alt = pushEndpunkt;
+    final war = empfangsTakt.angestossen || alt != null;
+    if (alt != null) _pushVorbei.add(alt.hashCode);
+    pushEndpunkt = null;
+    pushFremd = pushGestoert = false;
+    empfangsTakt = EmpfangsTakt.vonMinuten(KeyVault.empfangsTaktAbWerk);
+    if (war) unawaited(push?.melde_ab());
+  }
+
   /// [verteiler]: welche Push-App, wenn es mehrere gibt.
   Future<void> setzeEmpfangsTakt(EmpfangsTakt takt, {String? verteiler}) async {
     final vorher = empfangsTakt;
@@ -1747,7 +1767,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> _startePush({String? verteiler}) async {
     final p = push;
     if (p == null) throw const PushException(PushHindernis.keinVerteiler);
-    await p.melde(verteilerName: verteiler);
+    pushEndpunkt = null;
+    pushFremd = pushGestoert = false;
+    await p.meldeNeu(verteilerName: verteiler);
   }
 
   Future<void> _beendePush() async {
@@ -1774,6 +1796,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Endpunkt beim Relay stehen laesst, wird nie wieder angestossen und merkt
   /// es nicht.
   Future<void> nimmPushEndpunkt(String endpunkt) async {
+    // DIE VON FRUEHER, weil sie unterwegs war oder das Abmelden nie ankam. Dann lieber
+    // kein Anstoss: BitDM sieht solange selbst oefter nach.
+    if (_pushVorbei.contains(endpunkt.hashCode)) {
+      pushGestoert = true;
+      notifyListeners();
+      return;
+    }
     if (!PushAnbindung.eigenerServer(endpunkt)) {
       // Ein fremder Server wuerde vom Relay ohnehin abgelehnt. Hier faellt es
       // frueher auf, und die Meldung kann sagen, WARUM.
@@ -6187,6 +6216,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// es ihr. WARTET AUF NICHTS: danach steht nichts mehr davon im Speicher, egal
   /// ob Schluesselspeicher, Funk oder Netz noch antworten.
   void _vergissZustand() {
+    _vergissPush();
     faktoren = const [];
     ungueltigeFaktoren.clear();
     _vergissWallet();
