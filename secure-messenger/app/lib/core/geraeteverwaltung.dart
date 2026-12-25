@@ -478,7 +478,7 @@ extension Geraeteverwaltung on RealMessengerCore {
     _geraeuschTakt?.cancel();
     await _raeumeVerbindungAb();
     await _haltNahe();
-    _nahGeheimnisse.clear();
+    _vergissKontaktwissen();
 
     db.transaction((raw) {
       raw.execute('DELETE FROM sessions');

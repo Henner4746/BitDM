@@ -99,6 +99,9 @@ class NahAttrappe implements Nahbereich {
   }
 
   @override
+  void vergiss() {}
+
+  @override
   Future<void> halt() async {
     haltRufe++;
     _laeuft = false;

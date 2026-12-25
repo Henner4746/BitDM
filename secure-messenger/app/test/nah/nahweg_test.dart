@@ -56,7 +56,13 @@ class SpeicherImKopf implements SecretStore {
   @override
   Future<void> write(Uint8List e) async => _inhalt = e;
   @override
-  Future<void> delete() async => _inhalt = null;
+  Future<void> delete() async {
+    await loeschTor?.future;
+    _inhalt = null;
+  }
+
+  /// Haelt das Loeschen an, bis der Test es weiterlaesst.
+  Completer<void>? loeschTor;
 }
 
 /// Ein Relay mit Schaltern: verbunden ja/nein, Senden gelingt ja/nein.
@@ -1164,6 +1170,47 @@ void main() {
 
       expect(relay!.bestaetigt.skip(vorher), [77],
           reason: 'wo es eine Zeile gibt, wird sie sehr wohl bestaetigt');
+    });
+  });
+
+  group('Sperren und Loeschen', () {
+    Future<void> frage() async => funk.empfange(Eingegangen(
+        'AA:11', await mitKopf(Nahtyp.probe, Uint8List(16))));
+
+    test('ALLES LOESCHEN: solange der Schluesselspeicher noch arbeitet, '
+        'antwortet der Funk schon niemandem mehr', () async {
+      legeAnnaAn();
+      await funkAn();
+      await annaInReichweite();
+      funk.gesendet.clear();
+      await frage();
+      await warteBis(() => funk.gesendet.isNotEmpty);
+      expect(funk.gesendet.single.offen?.typ, Nahtyp.probeAntwort,
+          reason: 'GEGENPROBE');
+
+      final tor = tresor.loeschTor = Completer<void>();
+      funk.gesendet.clear();
+      final fertig = kern.wipeEverything();
+      await frage();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(funk.gesendet, isEmpty);
+      expect(nah.inReichweite, isEmpty);
+      tor.complete();
+      await fertig;
+      expect(funk.suchtGerade, isFalse);
+    });
+
+    test('SPERREN UND WIEDER AUF: danach sieht der Funk Anna wieder', () async {
+      legeAnnaAn();
+      await funkAn();
+      await annaInReichweite();
+      await kern.lock();
+      expect(nah.inReichweite, isEmpty);
+      expect(funk.suchtGerade, isFalse);
+
+      await kern.initialize();
+      await funkAn();
+      await annaInReichweite();
     });
   });
 

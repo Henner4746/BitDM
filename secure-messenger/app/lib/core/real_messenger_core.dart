@@ -2101,6 +2101,17 @@ class RealMessengerCore implements MessengerCore {
     await _nah?.halt();
   }
 
+  /// Was nur im Arbeitsspeicher ueber Kontakte steht: der Nahbereich mit
+  /// allen Schluesseln, die Geheimnisse, aus denen sie kommen, und die Merker
+  /// zu Zustellung und Buendeln. Fuer Sperren, Loeschen und Abmelden; ohne
+  /// Warten.
+  void _vergissKontaktwissen() {
+    _nah?.vergiss();
+    _nahGeheimnisse.clear();
+    _buendelZuletzt.clear();
+    _ebenZugestellt.clear();
+  }
+
   /// Ob dieses Geraet ueberhaupt funken darf.
   ///
   /// NUR GERAET 1, UND ZWAR AUF BEIDEN SEITEN DES FUNKS. Der Umschlag des
@@ -8144,8 +8155,9 @@ class RealMessengerCore implements MessengerCore {
     _trenneNebenher();
     // Die Geheimnisse sind aus der Identitaet gerechnet, die gleich faellt.
     // Sie stehenzulassen hiesse, nach dem Loeschen im Arbeitsspeicher noch
-    // Werte zu haben, mit denen sich Kontakte wiedererkennen liessen.
-    _nahGeheimnisse.clear();
+    // Werte zu haben, mit denen sich Kontakte wiedererkennen liessen. Der Funk
+    // geht erst ganz am Ende aus, antwortet aber ab hier niemandem mehr.
+    _vergissKontaktwissen();
 
     // JEDER SCHRITT FUER SICH. Was hier scheitert, haelt den Rest nicht auf;
     // gemeldet wird es am Ende, damit die Oberflaeche es noch einmal anbietet.
@@ -8301,6 +8313,7 @@ class RealMessengerCore implements MessengerCore {
     // DATENBANK UND SCHLUESSEL FALLEN VOR DEM ERSTEN WARTEN, egal ob Relay
     // oder Funk noch antworten.
     _trenneNebenher();
+    _vergissKontaktwissen();
     _db?.close();
     _db = null;
     _store = null;
