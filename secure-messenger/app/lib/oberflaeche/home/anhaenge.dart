@@ -662,16 +662,25 @@ extension _Anhaenge on _HomeState {
   Widget _holBalken(String cid, String messageId, double anteil, {bool mitZahl = true}) =>
       Row(children: [
         Expanded(child: fortschrittsBalken(anteil, mitZahl: mitZahl)),
-        IconButton(
-          key: ValueKey('holen-abbrechen-$messageId'),
-          tooltip: t('n_anhang.holenAbbrechen'),
-          visualDensity: VisualDensity.compact,
-          onPressed: () => unawaited(st.brichHolenAb(cid, messageId)),
-          // Der Name kommt aus dem Tooltip.
-          icon: ExcludeSemantics(
-              child: _symbol('×', 'xmark', TextStyle(color: p.muted, fontSize: 16))),
-        ),
+        _kreuzKnopf(ValueKey('holen-abbrechen-$messageId'), t('n_anhang.holenAbbrechen'),
+            () => unawaited(st.brichHolenAb(cid, messageId))),
       ]);
+
+  /// Das × neben einem Balken. Der Name steht am Zeichen und nicht nur im
+  /// Tooltip: den lesen Vorleseprogramme unter Linux nicht als Namen.
+  Widget _kreuzKnopf(Key key, String name, VoidCallback? onTap) => Tooltip(
+        message: name,
+        excludeFromSemantics: true,
+        child: IconButton(
+          key: key,
+          visualDensity: VisualDensity.compact,
+          onPressed: onTap,
+          icon: Semantics(
+              label: name,
+              child: ExcludeSemantics(
+                  child: _symbol('×', 'xmark', TextStyle(color: p.muted, fontSize: 16)))),
+        ),
+      );
 
   /// Die Blase, die es noch nicht gibt.
   ///
@@ -727,15 +736,8 @@ extension _Anhaenge on _HomeState {
                   // ABBRECHEN. Bis 22.11.2026 hatte die Karte keinen Knopf:
                   // ein Versand von Gigabytes liess sich nur durch Beenden der
                   // App aufhalten (QA-Bericht vom 18.11.2026, T2-5GB).
-                  IconButton(
-                    key: const ValueKey('anhang-abbrechen'),
-                    tooltip: t('attachCancel'),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: st.wirdAbgebrochen ? null : st.brichAnhangAb,
-                    // Der Name kommt aus dem Tooltip.
-                    icon: ExcludeSemantics(
-                        child: _symbol('×', 'xmark', TextStyle(color: p.muted, fontSize: 16))),
-                  ),
+                  _kreuzKnopf(const ValueKey('anhang-abbrechen'), t('attachCancel'),
+                      st.wirdAbgebrochen ? null : st.brichAnhangAb),
                 ]),
               ],
             ),
