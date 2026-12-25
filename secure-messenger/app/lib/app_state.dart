@@ -3152,6 +3152,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> anfrageAblehnen(String id) async {
     await core.declineRequest(id);
     vergissVerlauf(id);
+    // Die Nachrichten sind weg, also zaehlen sie nicht mehr: sonst trug der
+    // leere Chat ihre Zahl, wenn man die Person spaeter selbst hinzufuegt.
+    if (ungelesen.remove(id) != null && ungelesen.isEmpty) {
+      unawaited(Benachrichtigungen.instanz.raeumeAuf());
+    }
     await _ladeKontakteNeu();
   }
 
