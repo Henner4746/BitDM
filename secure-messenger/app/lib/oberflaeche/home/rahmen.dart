@@ -301,7 +301,10 @@ extension _Rahmen on _HomeState {
     };
     // Auch rechts nicht unbegrenzt: eine Textzeile ueber 1200 Pixel liest
     // niemand, und die Einstellungen sind fuer eine Spalte entworfen.
-    return _radInDieSpalte(720, Center(
+    return _radInDieSpalte(720, Align(
+      // EINSTELLUNGEN OBEN: eine kurze Gruppe hing sonst mitten im Fenster, und beim Suchen
+      // sprang das Suchfeld unter den Fingern nach unten.
+      alignment: schirmArt(screen) == 'set' ? Alignment.topCenter : Alignment.center,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: inhalt,

@@ -523,8 +523,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
             ? 1
             : -1;
     _wechselZahl++;
+    _davor = _screen;
+    _perTaste = HardwareKeyboard.instance.logicalKeysPressed.any(const [
+      LogicalKeyboardKey.enter,
+      LogicalKeyboardKey.numpadEnter,
+      LogicalKeyboardKey.space,
+      LogicalKeyboardKey.escape,
+    ].contains);
     _screen = s;
   }
+
+  /// Woher es zuletzt kam, und ob eine Taste den Wechsel ausgeloest hat ([_haltNachTaste]).
+  String _davor = '';
+  bool _perTaste = false;
 
   /// Wie oft der Bildschirm gewechselt hat. Der erste nach dem Start steht einfach da.
   int _wechselZahl = 0;

@@ -229,6 +229,61 @@ void main() {
     }
   }
 
+  testWidgets('AM RECHNER STEHT ALLES OBEN: kurze Gruppe, und das Suchfeld springt nicht',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await start(tester, groesse: const Size(1200, 800));
+      final feld = find.byKey(const ValueKey('einst-suche'));
+      final vorher = tester.getTopLeft(feld);
+      await suche(tester, 'backup');
+      expect(treffer('sicherung-sichern'), findsOneWidget);
+      expect(tester.getTopLeft(feld), vorher);
+      // Escape raeumt erst die Suche weg, dann verlaesst es die Seite.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await warte(tester);
+      expect(find.byKey(const ValueKey('einst-konto')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('einst-konto')));
+      await warte(tester);
+      expect(tester.getTopLeft(find.byKey(const ValueKey('einst-seite-konto'))).dy, lessThan(10));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('MIT DER TASTATUR in eine Gruppe und zurueck auf ihre Zeile', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    bool unter(String k) {
+      var da = false;
+      primaryFocus?.context?.visitAncestorElements((e) => !(da = e.widget.key == ValueKey(k)));
+      return da;
+    }
+
+    try {
+      await start(tester, groesse: const Size(1200, 800));
+      for (var i = 0; i < 40 && !unter('einst-privat'); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(unter('einst-privat'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await warte(tester);
+      expect(unter('einst-seite-privat'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(unter('einst-seite-privat'), isTrue, reason: 'Tab geht in der Gruppe weiter');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await warte(tester);
+      expect(unter('einst-privat'), isTrue);
+      // Mit der Maus bleibt der Fokus, wo er war: nichts leuchtet auf.
+      await tester.tap(find.byKey(const ValueKey('einst-notfall')));
+      await warte(tester);
+      expect(unter('einst-seite-notfall'), isFalse);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('AM RECHNER BLEIBT LINKS DIE CHATLISTE STEHEN', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     try {

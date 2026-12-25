@@ -25,6 +25,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Das Suchfeld oben findet Einstellungen auch unter anderen Wörtern, etwa „Akku“, „Backup“ oder „dunkel“, und dazu die Antworten der Hilfe.
 - Einige Punkte heißen klarer. „12 Wörter aufteilen“ hieß bisher „Vertrauenskontakte“, fast wie die Fernlöschung daneben.
 - Das Panik-Wort steht auch ohne App-Sperre da und sagt, was dafür noch fehlt.
+- Am Rechner kommst du mit der Tastatur in jede Gruppe und wieder zurück auf ihre Zeile.
 
 **Menüs und Übergänge:**
 
@@ -57,6 +58,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 
 **Nachrichten und Chats.**
 
+- Quer mit offener Tastatur bleibt das Schreibfeld ganz zu sehen, auch beim Antworten und mit sehr großer Schrift.
 - War der Speicher deines Geräts voll, gehen wartende Nachrichten und Kontaktanfragen von selbst hinaus, sobald wieder Platz ist. Bisher blieben sie liegen, bis sich BitDM neu verband.
 - Könnt ihr eure Nachrichten nicht mehr lesen, weil auf einem Gerät ein älterer Stand liegt, steht das im Chat. „Verschlüsselung erneuern“ behebt es, und was fehlt, kommt noch einmal.
 - Hat jemand aus einer Gruppe BitDM gelöscht, geht deine Nachricht an die anderen trotzdem auf „gesendet“.
@@ -124,6 +126,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 **BitDM für den Mac.** Zum ersten Mal gibt es ein eigenes Programm, ab macOS 12.
 
 - Nachrichten kommen auch bei geschlossenem Fenster an. BitDM sitzt dann oben in der Menüleiste.
+- VoiceOver sagt neue Nachrichten und Fehlermeldungen von selbst an.
 - Sprachnachrichten, QR-Codes mit der Kamera und Touch ID gehen. Bluetooth und Sicherheitsschlüssel gehen am Mac nicht.
 - Ab macOS 26 gibt es das Thema „Liquid Glass“: Seitenleiste, Kopfzeile und Schreibzeile schweben als echtes Glas, und die Nachrichten laufen darunter durch. Von selbst ist es nicht gewählt.
 - Schrift, Zeichen und Farben kommen dabei vom Mac. Stellst du ihn auf Dunkel oder änderst die Akzentfarbe, zieht BitDM sofort mit. Mit „Transparenz reduzieren“ oder „Kontrast erhöhen“ bleibt alles deckend.
