@@ -63,6 +63,10 @@ KURZ = os.environ.get("BITDM_KURZ") == "1"
 # mitten im Lauf kommt diese hier an ihre Stelle. Wer schon da war, muss alles behalten.
 NEU = os.environ.get("BITDM_NEU")
 
+# BITDM_GPU=1: Chrome zeichnet mit der Grafikkarte (docker run --device /dev/dri). Ohne sie
+# braucht das Thema "Glas" beim Tippen rund eine Sekunde je Bild.
+GPU = os.environ.get("BITDM_GPU") == "1"
+
 # BITDM_THEMA=glas bei `lauf`: beide wechseln nach der ersten Nachricht dorthin.
 THEMA = os.environ.get("BITDM_THEMA")
 
@@ -305,7 +309,8 @@ class Mensch:
             # Das echte Chrome ohne Fenster: die abgespeckte Fassung, die Playwright
             # sonst nimmt, verbietet jede Meldung.
             "chromium": {"channel": "chromium",
-                         "args": ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]},
+                         "args": ["--use-angle=gl-egl", "--ignore-gpu-blocklist", "--enable-gpu"]
+                         if GPU else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]},
             # Ohne Fenster stuerzt Firefox hier ab, und ein verdecktes Fenster
             # zeichnet er nicht: jeder bekommt seinen eigenen Bildschirm.
             "firefox": {"headless": False, "env": {**os.environ, "DISPLAY": self._bildschirm()},
@@ -710,6 +715,9 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     anna.bild("1-foto-vorschau")
     anna.tippe("^Senden$")
     ben.tippe("^Datei holen|^Holen", sekunden=60)
+    if THEMA:
+        _anderes_thema(anna, ben, art)
+        return
     ben.warte("^Speichern", 60)
     time.sleep(1.5)
     ben.bild("2-foto-empfangen")
@@ -801,6 +809,30 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     gut("Sicherung mit Dateien, verschluesselt", len(da) > 40 << 20 and b"KLARTEXTMARKE" not in da,
         f"{name}, {len(da) >> 20} MB in {time.time() - t0:.0f} s")
 
+    _loeschen_und_zurueck(ben)
+    # Der Relay kennt noch die Geraeteliste von vorher. Hier gibt es kein anderes
+    # Geraet, das dieses bestaetigen koennte.
+    if ben.finde("^Alle anderen Ger.te abmelden"):
+        ben.bild("8-nicht-bestaetigt")
+        ben.tippe("^Alle anderen Ger.te abmelden")
+        time.sleep(1.5)
+        if knopf := [x for x in ben.baum() if x["k"] and re.search("^(Andere |Alle anderen )?.*abmelden$", x["t"], re.I)]:
+            ben.bild("8-abmelden")
+            ben.s.mouse.click(knopf[-1]["x"], knopf[-1]["y"])
+        ben.warte("^verbunden", 60)
+    ben.gib("^Sicherung einspielen", [sicherung])
+    ben.warte("^[A-Z2-7]{4}…|^Jetzt nicht$", 90)
+    if ben.finde("^Jetzt nicht$"):
+        ben.tippe("^Jetzt nicht$")
+    ben.tippe("^[A-Z2-7]{4}…")
+    ben.blaettere_hoch("Größe\\.bin")
+    ben.bild("8-aus-der-sicherung")
+    name, da = ben.speichere("Größe\\.bin")
+    gut("aus der Sicherung sind auch die Dateien wieder da", sha(da) == sha(gross.read_bytes()), name)
+
+
+def _loeschen_und_zurueck(ben: Mensch) -> None:
+    """Steht schon in den Einstellungen."""
     # ── Alles loeschen ──
     n = ben.rolle_zu("^Panik-Modus")
     ben.s.mouse.click(n["x"], n["y"])
@@ -825,25 +857,33 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     ben.passwort_setzen("^Sicherung einspielen|^Alle anderen Ger.te abmelden")
     liegt = ben.steht_noch(ben.passwort, " ".join(ben.woerter[:3]), "Nur ein Entwurf")
     gut("nach dem Wiederherstellen auch", liegt == [], " ".join(liegt))
-    # Der Relay kennt noch die Geraeteliste von vorher. Hier gibt es kein anderes
-    # Geraet, das dieses bestaetigen koennte.
-    if ben.finde("^Alle anderen Ger.te abmelden"):
-        ben.bild("8-nicht-bestaetigt")
-        ben.tippe("^Alle anderen Ger.te abmelden")
-        time.sleep(1.5)
-        if knopf := [x for x in ben.baum() if x["k"] and re.search("^(Andere |Alle anderen )?.*abmelden$", x["t"], re.I)]:
-            ben.bild("8-abmelden")
-            ben.s.mouse.click(knopf[-1]["x"], knopf[-1]["y"])
-        ben.warte("^verbunden", 60)
-    ben.gib("^Sicherung einspielen", [sicherung])
-    ben.warte("^[A-Z2-7]{4}…|^Jetzt nicht$", 90)
-    if ben.finde("^Jetzt nicht$"):
-        ben.tippe("^Jetzt nicht$")
-    ben.tippe("^[A-Z2-7]{4}…")
-    ben.blaettere_hoch("Größe\\.bin")
-    ben.bild("8-aus-der-sicherung")
-    name, da = ben.speichere("Größe\\.bin")
-    gut("aus der Sicherung sind auch die Dateien wieder da", sha(da) == sha(gross.read_bytes()), name)
+
+
+def _anderes_thema(anna: Mensch, ben: Mensch, art: str) -> None:
+    """Was in "Glas" anders gebaut ist: Schreibfeld, Hinweise, Loeschen, Einrichten.
+    Anhaenge haben dort keinen Knopf "Speichern" in der Blase."""
+    ende = time.time() + 60
+    while time.time() < ende and ben.finde("^Datei holen|^Holen|%$"):
+        time.sleep(0.5)
+    gut("Foto gesendet und geholt", bool(ben.finde("Anhang: bild-|^Bild .ffnen")))
+    ben.bild("thema-foto")
+    anna.sage("Nach dem Foto")
+    ben.warte("Nach dem Foto")
+    gut("nach dem Foto geht Schreiben weiter")
+    ben.s.goto("about:blank")
+    ben.s.goto(URL)
+    ben.entsperre()
+    ben.chat()
+    _tabwechsel(anna, ben)
+    if art == "chromium":
+        _voller_speicher(anna, ben)
+    _alter_stand(anna, ben)
+    ben.bild("thema-ende")
+    ben.schreibe("^Nachricht$", "Nur ein Entwurf")
+    ben.tippe("^Einstellungen$")
+    time.sleep(1)
+    gut("ein verlassenes Feld ist leer", ben.steht_noch("Nur ein Entwurf") == [])
+    _loeschen_und_zurueck(ben)
 
 
 def _tabwechsel(anna: Mensch, ben: Mensch) -> None:

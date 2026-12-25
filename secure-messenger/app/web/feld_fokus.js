@@ -54,7 +54,7 @@
     }
     if (feld.matches(VORLESEFELD)) {
       reiche(feld, performance.now() + 1500);
-      belebe(feld, performance.now(), 0, feld.value);
+      belebe(feld);
     }
   }
 
@@ -77,21 +77,42 @@
   // das Feld nur, wenn sich dabei auch fuer die App der Fokus aendert — und die glaubt
   // oft, er sei nie weg gewesen. Dann ging nach jedem Tabwechsel die erste Nachricht
   // ins Leere (Firefox 4 von 5, auch in 2.3.1). Also einmal ganz loslassen und wieder
-  // nehmen. Was dazwischen getippt wurde, kommt mit, ausser im Feld steht inzwischen
-  // etwas anderes als [vorher]: sonst kaeme eine gesendete Nachricht zurueck.
-  function belebe(feld, seit, versuche, vorher, getippt) {
+  // nehmen. Nicht zu frueh: auf einem langsamen Geraet braucht Flutter ein paar Bilder,
+  // bis es das Feld von selbst anhaengt.
+  //
+  // WAS BIS DAHIN GETIPPT WIRD, KOMMT MIT. Flutter schreibt beim Anhaengen seinen eigenen
+  // Stand ins Feld, deshalb merkt es sich hier jeder Tastendruck ([getippt]). Ausser im
+  // Feld steht dann etwas anderes als [vorher]: sonst kaeme eine gesendete zurueck.
+  var wache = null;
+  var belebt = false;
+
+  function belebe(feld) {
+    wache = { feld: feld, vorher: feld.value, getippt: null, seit: performance.now(),
+              bilder: 0, versuche: 0 };
+    sieh(wache);
+  }
+
+  function sieh(w) {
+    var feld = w.feld;
+    if (w !== wache) return;
     if (document.activeElement !== feld ||
-        document.querySelector('flt-text-editing-host .flt-text-editing')) return;
+        document.querySelector('flt-text-editing-host .flt-text-editing')) {
+      wache = null;
+      return;
+    }
     if (haengtAnFlutter(feld)) {
-      if (getippt && getippt !== vorher && feld.value === vorher) {
-        feld.value = getippt;
+      wache = null;
+      if (w.getippt !== null && w.getippt !== w.vorher && feld.value === w.vorher) {
+        feld.value = w.getippt;
         feld.dispatchEvent(new Event('input', { bubbles: true }));
       }
       return;
     }
-    if (performance.now() - seit > 150) {
-      if (versuche === 2) return;
-      if (feld.value !== vorher) getippt = feld.value;
+    if (++w.bilder > 12 && performance.now() - w.seit > 150) {
+      if (w.versuche++ === 2) {
+        wache = null;
+        return;
+      }
       belebt = true;
       feld.blur();
       setTimeout(function () {
@@ -100,13 +121,20 @@
           feld.focus({ preventScroll: true });
         }
         belebt = false;
-        belebe(feld, performance.now(), versuche + 1, vorher, getippt);
+        w.bilder = 0;
+        w.seit = performance.now();
+        sieh(w);
       }, 60);
       return;
     }
-    requestAnimationFrame(function () { belebe(feld, seit, versuche, vorher, getippt); });
+    requestAnimationFrame(function () { sieh(w); });
   }
-  var belebt = false;
+
+  window.addEventListener('input', function (e) {
+    if (wache && e.target === wache.feld && !haengtAnFlutter(wache.feld)) {
+      wache.getippt = wache.feld.value;
+    }
+  }, true);
 
   // Solange Flutter ein Feld hoert, haelt es dort das Uebliche bei Mausbewegungen auf
   // (preventDefaultForMouseEvents). Das ist das einzige, woran man es von aussen sieht.
