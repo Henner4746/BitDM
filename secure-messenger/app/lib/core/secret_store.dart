@@ -48,12 +48,12 @@ abstract interface class AlsGanzesLoeschbar {
   /// Was auf der Platte liegt. Wirft nicht.
   Future<void> loescheVorab();
 
-  /// Was im Schluesselspeicher liegt. [still]: ohne Nachfrage des Systems, wo
-  /// sich das bestimmen laesst ([ganzUndStill]).
+  /// Was im Schluesselspeicher liegt, auch die Wallet. [still]: ohne Nachfrage
+  /// des Systems, wo sich das bestimmen laesst ([ganzUndStill]).
   Future<void> loescheRest({required bool still});
 
-  /// Ob [loescheRest] den ganzen Eintrag nimmt, also auch die Wallet, und sich
-  /// an `still` haelt. Nur unter Linux.
+  /// Ob alles in EINEM Eintrag liegt und [loescheRest] sich an `still` haelt.
+  /// Nur unter Linux.
   bool get ganzUndStill;
 }
 
@@ -158,9 +158,10 @@ class DeviceSecretStore implements SecretStore, AlsGanzesLoeschbar {
 
   @override
   Future<void> loescheRest({required bool still}) async {
-    if (!ganzUndStill) return delete();
     try {
-      await LinuxSchluesselbund.loescheGanz(still: still);
+      await (ganzUndStill
+          ? LinuxSchluesselbund.loescheGanz(still: still)
+          : loescheAlleEintraege(_storage, _schluessel));
     } catch (e) {
       throw SchluesselspeicherException(
           'Schluesselspeicher nicht loeschbar (${e.runtimeType})');

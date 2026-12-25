@@ -207,14 +207,45 @@ Future<void> loescheEintrag(FlutterSecureStorage speicher, String schluessel,
       if (_auf(TargetPlatform.linux)) await LinuxSchluesselbund.raeumeLeeren(speicher);
     });
 
-Future<bool> _macLoescht(String schluessel) async {
+/// Ohne [schluessel] alles unter BitDMs Namen.
+Future<bool> _macLoescht([String? schluessel]) async {
   try {
     return await const MethodChannel('bitdm/schluesselbund').invokeMethod<int>(
-            'loesche', {'name': schluesselbundName, 'konto': schluessel}) ==
+            'loesche', {'name': schluesselbundName, 'konto': ?schluessel}) ==
         0;
   } on Exception {
     return false;
   }
+}
+
+/// Loescht [schluessel] wie [loescheNotfallsAlles] und danach, was sonst noch im
+/// Speicher steht. Fuer "Alles loeschen".
+///
+/// IN EINEM ZUG, damit der Vermerk fuer den naechsten Start
+/// (RealMessengerCore.wipeEverything) erst faellt, wenn beides weg ist. Bis
+/// 25.12.2026 ging die Wallet danach fuer sich: wurde BitDM dazwischen beendet,
+/// blieb sie fuer immer stehen.
+///
+/// Was davon scheitert, haelt das andere nicht auf.
+Future<void> loescheAlleEintraege(FlutterSecureStorage speicher, String schluessel) async {
+  Object? fehler;
+  try {
+    await loescheNotfallsAlles(speicher, schluessel);
+  } catch (e) {
+    fehler = e;
+  }
+  try {
+    await ohneVerlust(() async {
+      try {
+        await speicher.deleteAll();
+      } catch (_) {
+        if (!_auf(TargetPlatform.macOS) || !await _macLoescht()) rethrow;
+      }
+    });
+  } catch (e) {
+    fehler ??= e;
+  }
+  if (fehler != null) throw fehler;
 }
 
 /// Loescht [schluessel], auch wenn der Speicher nicht mehr aufgeht — dann mit

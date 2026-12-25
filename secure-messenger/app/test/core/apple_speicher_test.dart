@@ -82,6 +82,31 @@ void main() {
     expect(aufrufe, hasLength(2));
   });
 
+  // Erst danach faellt der Vermerk fuer den naechsten Start. Ginge die Wallet
+  // spaeter fuer sich, bliebe sie stehen, wenn BitDM dazwischen beendet wird.
+  for (final p in [TargetPlatform.android, TargetPlatform.iOS, TargetPlatform.macOS]) {
+    test('ALLES LOESCHEN heisst auch die Wallet, in einem Zug (${p.name})', () async {
+      debugDefaultTargetPlatformOverride = p;
+      await DeviceSecretStore().loescheRest(still: true);
+      expect(aufrufe.map((a) => a.$1), ['delete', 'deleteAll']);
+    });
+  }
+
+  test('scheitert die Identitaet, ist die Wallet trotzdem dran, und der Fehler kommt an',
+      () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    antwort = (m) => m == 'delete' ? throw PlatformException(code: 'zu') : null;
+    await expectLater(DeviceSecretStore().loescheRest(still: false),
+        throwsA(isA<SchluesselspeicherException>()));
+    expect(aufrufe.last.$1, 'deleteAll');
+  });
+
+  test('ABMELDEN laesst die Wallet stehen', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await DeviceSecretStore().delete();
+    expect(aufrufe.map((a) => a.$1), ['delete']);
+  });
+
   group('MAC, NACH EINEM UPDATE: das Paket darf den Eintrag nicht mehr loeschen', () {
     const bund = MethodChannel('bitdm/schluesselbund');
     final geloescht = <Object?>[];
@@ -90,7 +115,7 @@ void main() {
     setUp(() {
       geloescht.clear();
       status = () => 0;
-      antwort = (m) => m == 'delete' ? throw PlatformException(code: '-25244') : null;
+      antwort = (m) => m.startsWith('delete') ? throw PlatformException(code: '-25244') : null;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(bund, (c) async {
         expect(c.method, 'loesche');
@@ -109,6 +134,15 @@ void main() {
       expect(geloescht, [
         {'name': 'BitDM', 'konto': 'bitdm_identity_entropy_v1'},
         for (var i = 0; i < 2; i++) {'name': 'BitDM', 'konto': 'bitdm_wallet_v1'},
+      ]);
+    });
+
+    test('„Alles loeschen“ nimmt in einem Zug auch die Wallet', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      await DeviceSecretStore().loescheRest(still: true);
+      expect(geloescht, [
+        {'name': 'BitDM', 'konto': 'bitdm_identity_entropy_v1'},
+        {'name': 'BitDM'},
       ]);
     });
 
