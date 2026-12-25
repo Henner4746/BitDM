@@ -8892,7 +8892,41 @@ class RealMessengerCore implements MessengerCore {
     }
   }
 
+  /// NUR BEIM LOESCHEN UND NACH EINER ABMELDUNG, nicht beim Sperren: was von den
+  /// Kontakten jetzt noch in Merklisten steht, gehoert zu einer Identitaet, die es
+  /// hier nicht mehr gibt. Es sind Bremsen, die ein Entsperren ueberdauern sollen
+  /// (sonst kostete jedes eine Runde Anfragen beim Relay), und das zuletzt
+  /// Geloeschte, das "Rueckgaengig" sonst noch sieben Sekunden festhielte.
+  void _vergissFruehere() {
+    _vergissGeloeschte();
+    _listeGefragt.clear();
+    _ebenGelesen.clear();
+    _gruppeZuletzt.clear();
+    _gestoert.clear();
+    _erneuertAm.clear();
+  }
+
+  /// Wie viel von frueheren Kontakten noch im Arbeitsspeicher steht, je Merkliste.
+  /// Nach dem Loeschen und nach einer Abmeldung nichts mehr.
+  @visibleForTesting
+  Map<String, int> get nochVonFrueher => {
+        'geloeschte': _geloeschte == null ? 0 : 1,
+        'listeGefragt': _listeGefragt.length,
+        'ebenGelesen': _ebenGelesen.length,
+        'ebenZugestellt': _ebenZugestellt.length,
+        'gruppeZuletzt': _gruppeZuletzt.length,
+        'gestoert': _gestoert.length,
+        'erneuertAm': _erneuertAm.length,
+        'listen': _listen.length,
+        'stempelGefragt': _stempelGefragt.length,
+        'relayKenntNicht': _relayKenntNicht.length,
+        'buendelZuletzt': _buendelZuletzt.length,
+        'gruppeDraussen': _gruppeDraussen.length,
+        'platzVoll': _platzVoll.length,
+      };
+
   Future<void> _loescheAlles({required bool still}) async {
+    _vergissFruehere();
     _beitrittsTimer?.cancel();
     _beitrittsTimer = null;
     _bremsWecker?.cancel();

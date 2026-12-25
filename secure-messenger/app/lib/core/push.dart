@@ -164,7 +164,19 @@ class PushAnbindung {
     }
   }
 
-  /// Meldet BitDM wieder ab. Danach kommt kein Anstoss mehr.
+  /// Wie [melde], aber mit einer Adresse, die es vorher nicht gab.
+  ///
+  /// UnifiedPush vergibt je Anmeldung eine Zufallskennung und behaelt sie bis zum
+  /// Abmelden (connector 3.1.2). Wer den Anstoss einschaltet, faengt frisch an.
+  Future<void> meldeNeu({String? verteilerName}) async {
+    // VORHER FRAGEN: mit dem Abmelden vergisst UnifiedPush auch die gewaehlte App.
+    final alter = await aktuellerVerteiler();
+    if (alter != null) await melde_ab();
+    await melde(verteilerName: verteilerName ?? alter);
+  }
+
+  /// Meldet BitDM wieder ab. Danach kommt kein Anstoss mehr. Die Kennung faellt auf
+  /// diesem Telefon sofort, auch wenn der Verteiler nicht antwortet.
   Future<void> melde_ab() async {
     try {
       await UnifiedPush.unregister();

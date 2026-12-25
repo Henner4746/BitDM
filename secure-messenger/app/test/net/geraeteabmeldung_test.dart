@@ -205,7 +205,12 @@ void main() {
       tablet.core.indexedDbFuerTests = () async => File(tablet.pfad).existsSync();
       // Es trug Post fuer andere (nah/rucksack.dart).
       DatenbankRucksack(tablet.core.ablageFuerTest.db);
-      // Das Tablet geht verloren. Bob meldet es am Telefon ab.
+      // Das Tablet geht verloren. Bob meldet es am Telefon ab. "Rueckgaengig" ginge
+      // dort gerade noch.
+      final weg = await annaSchreibt('die geht gleich wieder');
+      expect(await Nutzer.warteBis(() => tablet.eingang.any((m) => m.id == weg)), isTrue);
+      await tablet.core.loescheFuerMich(anna.core.myId, weg);
+      expect(tablet.core.nochVonFrueher['geloeschte'], 1);
       await handy.core.meldeGeraetAb(tabletKennung);
 
       expect(
@@ -216,6 +221,8 @@ void main() {
               '(Stand ${tablet.core.geraeteStand})');
       expect(await tablet.tresor.read(), isNull,
           reason: 'die zwoelf Woerter sind vom abgemeldeten Geraet entfernt');
+      expect(tablet.core.nochVonFrueher..removeWhere((_, n) => n == 0), isEmpty,
+          reason: 'von den Kontakten steht nichts mehr im Arbeitsspeicher');
       expect(tablet.core.hasIdentity, isFalse);
       expect(File(tablet.pfad).existsSync(), isTrue,
           reason: 'die Datenbank bleibt — verschluesselt, nur mit den Woertern '

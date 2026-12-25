@@ -16,6 +16,7 @@ import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/core/wallet/adresse.dart';
 import 'package:bitdm/core/wallet/wallet_ablage.dart';
+import 'package:bitdm/core/push.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -89,6 +90,15 @@ base class _Dateien extends IOOverrides {
     final f = super.createFile(path);
     return path.contains('rest-') ? _Festgehalten(f, () => fest) : f;
   }
+}
+
+class _Push extends PushAnbindung {
+  _Push() : super(beiEndpunkt: (_) {}, beiAnstoss: () {}, beiAbmeldung: () {});
+  int abgemeldet = 0;
+  @override
+  Future<void> starte() async {}
+  @override
+  Future<void> melde_ab() async => abgemeldet++;
 }
 
 void main() {
@@ -258,6 +268,23 @@ void main() {
     expect(await neu.initialize(), isFalse, reason: 'die alte Identitaet waere wieder da');
     expect(bund.inhalt, isNull);
     expect(reste(), isEmpty);
+  });
+
+  test('WURDE BITDM DABEI BEENDET, meldet der naechste Start auch den Anstoss ab', () async {
+    await auf();
+    bund.vorher = () async => throw PlatformException(code: '-128');
+    await expectLater(st.allesLoeschen(), throwsA(anything));
+    await kern.dispose();
+
+    bund.vorher = null;
+    final push = _Push();
+    final neu = AppState(bau(bund))
+      ..walletAblage = SpeicherWalletAblage()
+      ..push = push;
+    addTearDown(neu.dispose);
+    await neu.boot();
+    expect(neu.hatIdentitaet, isFalse);
+    expect(push.abgemeldet, 1);
   });
 
   /// Der Vermerk fuer den naechsten Start: genau einer, ein Name ohne Sinn und
