@@ -276,6 +276,13 @@ void main() {
     });
   });
 
+  test('MIT SPERRE STEHT DA, dass auch der gesperrte Mac den Empfang beendet', () {
+    for (final k in ['leisteSubFrist', 'leisteSubSofort', 'pwLeiste']) {
+      expect(texteNApple['de']!['n_apple.$k'], contains('sperrst du den Mac'), reason: k);
+      expect(texteNApple['en']!['n_apple.$k'], contains('lock the Mac'), reason: k);
+    }
+  });
+
   group('QR-Kamera', () {
     tearDown(() => bote.setMockMethodCallHandler(qr, null));
 

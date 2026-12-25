@@ -225,9 +225,10 @@ Einstellungen → Empfang. Ganz beenden: Befehl-Q oder das Menü am Zeichen. Das
 Zeichen zeigt nie, ob etwas Neues da ist.
 
 **Es sagt aber, wenn nichts ankommt.** Mit App-Passwort sperrt sich BitDM nach der Frist (ab
-Werk fünf Minuten nach dem Schließen), und gesperrt empfängt es nichts. Dann trägt das Zeichen
-ein Schloss, und oben in seinem Menü steht „Gesperrt: Nachrichten kommen nach dem Entsperren“,
-ohne Netz „Keine Verbindung seit …“. Dasselbe steht beim Einrichten des Passworts und beim
+Werk fünf Minuten, nachdem das Fenster zuging oder der Mac gesperrt wurde), und gesperrt empfängt
+es nichts. Dann trägt das Zeichen ein Schloss, und oben in seinem Menü steht „Gesperrt:
+Nachrichten kommen nach dem Entsperren“, nach einer Minute ohne Netz „Keine Verbindung seit …“.
+Dasselbe steht beim Einrichten des Passworts und beim
 Schalter, mit dem Weg zu „Nie“. Geprüft ist das an der Probe und an `Menueleiste.swift` für
 sich; wie das Schloss oben in der Leiste wirkt, hat noch niemand gesehen.
 

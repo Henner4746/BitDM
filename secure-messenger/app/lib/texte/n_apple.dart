@@ -11,11 +11,11 @@ const Map<String, Map<String, String>> texteNApple = {
         'When you close the window, BitDM stays at the top of the screen in the menu bar and keeps receiving. To quit it, press Command-Q or choose "Quit BitDM" there.',
     // Mit App-Passwort: dort endet der Empfang mit der Sperrfrist.
     'n_apple.leisteSubFrist':
-        'When you close the window, BitDM stays at the top of the screen in the menu bar and keeps receiving for {frist}. Then it locks, and messages only arrive once you unlock. The icon shows a lock then. To receive all the time, set "Lock again after" to "Never". To quit it, press Command-Q.',
+        'When you close the window or lock the Mac, BitDM stays at the top of the screen in the menu bar and keeps receiving for {frist}. Then it locks, and messages only arrive once you unlock BitDM. The icon shows a lock then. To receive all the time, set "Lock again after" to "Never". To quit it, press Command-Q.',
     'n_apple.leisteSubSofort':
-        'When you close the window, BitDM stays at the top of the screen in the menu bar, but it locks right away and receives nothing more. To keep receiving, set "Lock again after" to 5 minutes or "Never". To quit it, press Command-Q.',
+        'When you close the window or lock the Mac, BitDM stays at the top of the screen in the menu bar, but it locks right away and receives nothing more. To keep receiving, set "Lock again after" to 5 minutes or "Never". To quit it, press Command-Q.',
     'n_apple.pwLeiste':
-        'If you close the window, BitDM locks after {frist} and receives nothing more until you unlock it. You can change this in the settings under "Lock again after".',
+        'If you close the window or lock the Mac, BitDM locks after {frist} and receives nothing more until you unlock BitDM. You can change this in the settings under "Lock again after".',
     'n_apple.frist60': '1 minute',
     'n_apple.frist300': '5 minutes',
     'n_apple.leisteGesperrt': 'Locked: messages arrive once you unlock',
@@ -126,11 +126,11 @@ const Map<String, Map<String, String>> texteNApple = {
     'n_apple.leisteSub':
         'Schließt du das Fenster, bleibt BitDM oben in der Menüleiste und empfängt weiter. Ganz beenden: Befehl-Q, oder dort „BitDM beenden“.',
     'n_apple.leisteSubFrist':
-        'Schließt du das Fenster, bleibt BitDM oben in der Menüleiste und empfängt noch {frist} weiter. Dann sperrt es sich, und Nachrichten kommen erst nach dem Entsperren an. Das Zeichen zeigt dann ein Schloss. Soll immer etwas ankommen, stell „Wieder sperren nach“ auf „Nie“. Ganz beenden: Befehl-Q.',
+        'Schließt du das Fenster oder sperrst du den Mac, bleibt BitDM oben in der Menüleiste und empfängt noch {frist} weiter. Dann sperrt es sich, und Nachrichten kommen erst an, wenn du BitDM entsperrst. Das Zeichen zeigt dann ein Schloss. Soll immer etwas ankommen, stell „Wieder sperren nach“ auf „Nie“. Ganz beenden: Befehl-Q.',
     'n_apple.leisteSubSofort':
-        'Schließt du das Fenster, bleibt BitDM oben in der Menüleiste, sperrt sich aber sofort und empfängt nichts mehr. Soll weiter etwas ankommen, stell „Wieder sperren nach“ auf 5 Minuten oder „Nie“. Ganz beenden: Befehl-Q.',
+        'Schließt du das Fenster oder sperrst du den Mac, bleibt BitDM oben in der Menüleiste, sperrt sich aber sofort und empfängt nichts mehr. Soll weiter etwas ankommen, stell „Wieder sperren nach“ auf 5 Minuten oder „Nie“. Ganz beenden: Befehl-Q.',
     'n_apple.pwLeiste':
-        'Schließt du das Fenster, sperrt sich BitDM nach {frist} und empfängt dann nichts mehr, bis du entsperrst. Das änderst du in den Einstellungen unter „Wieder sperren nach“.',
+        'Schließt du das Fenster oder sperrst du den Mac, sperrt sich BitDM nach {frist} und empfängt dann nichts mehr, bis du BitDM entsperrst. Das änderst du in den Einstellungen unter „Wieder sperren nach“.',
     'n_apple.frist60': '1 Minute',
     'n_apple.frist300': '5 Minuten',
     'n_apple.leisteGesperrt': 'Gesperrt: Nachrichten kommen nach dem Entsperren',
