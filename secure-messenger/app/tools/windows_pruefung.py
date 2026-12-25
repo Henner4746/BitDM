@@ -9,7 +9,9 @@ Relay und Zwischenlager laufen auf diesem Rechner (server/tools/testaufbau.py).
 
 GEPRUEFT WIRD DAS FERTIGE PROGRAMM: Starten, Einrichten, Schreiben mit 2.3.1, das Update mit
 Daten, die Schluesselablage (kaputt, festgehalten), Panik-Wort, "Alles loeschen", Beenden mitten
-im Loeschen, das Thema "Glas". Gefuehrt wird es ueber test_manuell/pruef_hand.dart.
+im Loeschen, das Thema "Glas", ein stilles Update bei offenem BitDM mit App-Passwort, stilles
+Deinstallieren. Gefuehrt wird es ueber test_manuell/pruef_hand.dart. NICHT GEPRUEFT: die Fragen,
+die der Installer jemandem stellt, der davorsitzt.
 
 INS PROTOKOLL KOMMEN NIE WOERTER, PASSWOERTER ODER IDS, nur ob etwas stimmt. Die Seite mit den
 zwoelf Woertern wird nie geoeffnet und nie fotografiert.
@@ -295,6 +297,80 @@ def pruefe_ablage(t: Bitdm, id_: str, wallet: str) -> None:
     alles_da("nur beim Starten kurz festgehalten")
 
 
+def pruefe_dateien(programm: Path, soll: Path, was: str) -> None:
+    """Liegt nach dem Installieren jede Datei des Baus da? Halb ueberschrieben startet manches noch."""
+    falsch = [r for r in inhalt(soll) if not (programm.parent / r).is_file()
+              or (programm.parent / r).read_bytes() != (soll / r).read_bytes()]
+    P.pruefe(f"{was}: jede Datei der neuen Fassung liegt da", not falsch, falsch[:5])
+
+
+def pruefe_update_mit_sperre(t: Bitdm, g: Bitdm, alt: Path, neu: Path, soll: Path, installiere) -> None:
+    """BitDM ist offen und hat ein App-Passwort, da kommt ein stilles Update, wie von winget. Danach
+    still deinstalliert und wieder installiert: die Daten bleiben beide Male, wie sie sind."""
+    t.ende()
+    installiere(alt)
+    t.start().warte(120, bereit=True)
+    t.tu("anlegen")
+    t.tu("wallet")
+    tid, gid = t.tu("stand").get("id"), g.tu("stand")["id"]
+    t.tu("kontakt", id=gid)
+    g.warte_auf(lambda a: any(k["id"] == tid for k in a["kontakte"]), 60)
+    g.tu("annehmen", id=tid)
+    t.warte_auf(lambda a: any(k["id"] == gid and k["zustand"] == "active" for k in a["kontakte"]), 60)
+    schreibe_hin_und_her(t, g, "vor dem zweiten Update")
+    a = t.tu("sperre", passwort=PASSWORT, panik=PANIK, frist=120)
+    P.pruefe("alte Fassung: App-Passwort und Panik-Wort eingerichtet", a.get("ergebnis") is True, a.get("ausnahme"))
+    vorher = t.tu("stand")
+    P.pruefe("alte Fassung: Identitaet, Wallet und Verlauf sind da",
+             bool(vorher.get("id") and vorher.get("wallet") and verlauf(vorher)), lage(vorher))
+    if WIN:
+        try:
+            installiere(neu)
+            P.pruefe("still aktualisiert, waehrend BitDM offen ist", True)
+        except subprocess.SubprocessError as e:
+            P.pruefe("still aktualisiert, waehrend BitDM offen ist", False, type(e).__name__)
+        P.pruefe("der Installer hat das offene BitDM beendet", t.p is not None and t.p.poll() is not None)
+        pruefe_dateien(t.programm, soll, "danach")
+        t.ende()
+    else:
+        t.ende()
+        installiere(neu)
+
+    def oeffnet(was: str) -> None:
+        a = t.start().warte(120, gesperrt=True)
+        P.pruefe(f"{was}: gesperrt", a["traf"], lage(a))
+        P.pruefe(f"{was}: ein falsches Passwort oeffnet nicht",
+                 t.tu("entsperren", passwort="ganz falsch").get("gesperrt") is True)
+        a = t.tu("entsperren", passwort=PASSWORT)
+        P.pruefe(f"{was}: das Passwort von vorher oeffnet, Identitaet, Wallet und Verlauf sind da",
+                 a.get("ergebnis") is True and all(a.get(k) == vorher.get(k) for k in ("id", "wallet"))
+                 and verlauf(a) == verlauf(vorher), lage(a))
+
+    oeffnet("nach dem Update")
+    schreibe_hin_und_her(t, g, "nach dem zweiten Update")
+    vorher = t.tu("stand")
+    t.ende()
+    if WIN:
+        davor = {r: (t.daten / r).read_bytes() for r in t.dateien()}
+        subprocess.run([str(t.programm.parent / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
+                       timeout=300)
+        ende = time.monotonic() + 60  # Er arbeitet aus einer Kopie weiter und kommt vorher zurueck.
+        while t.programm.exists() and time.monotonic() < ende:
+            time.sleep(0.2)
+        time.sleep(3)
+        P.pruefe("still deinstalliert: das Programm ist weg", not t.programm.exists())
+        P.pruefe("still deinstalliert: alle Daten liegen unveraendert da",
+                 bool(davor) and davor == {r: (t.daten / r).read_bytes() for r in t.dateien()}, t.dateien())
+        installiere(neu)
+        oeffnet("wieder installiert")
+        t.ende()
+    t.start().warte(60, gesperrt=True)
+    t.tu("eingabe", warten=False, text=PANIK)
+    a = t.warte(60, bereit=True, identitaet=False, gesperrt=False)
+    t.warte_auf(lambda _: not t.dateien(), 15)
+    ist_frisch(t, a, "das Panik-Wort von vorher")
+
+
 def pruefe_beenden(t: Bitdm, vorlage: Path, wie_oft: int) -> None:
     """Mitten im Loeschen beendet: danach ist alles weg oder alles heil, nie die Haelfte."""
     ganz = inhalt(vorlage)
@@ -346,10 +422,12 @@ def ablauf(bauten: Path) -> None:
             raise SystemExit(f"Gebraucht werden zwei Installer, da sind {len(setups)}.")
         alt, neu = setups
         gegen = next(d for d in bauten.glob(f"{GEGEN}-*") if d.is_dir()) / "bitdm.exe"
+        soll = bauten / f"{NAME}-{neu.stem.rsplit('-', 1)[1]}"
         programm = Path(os.environ["LOCALAPPDATA"]) / "Programs" / f"BitDM TEST {NAME}" / "bitdm.exe"
     else:
         # Die Gegenseite braucht einen eigenen Schluesselbund: ein kleines Skript darum herum.
         alt, neu, gegen = bauten / "alt", bauten / "neu", bauten / "gegenseite"
+        soll = neu
         programm = Path(tempfile.mkdtemp(prefix="jetzt-")) / "b" / "bitdm"
 
     def installiere(was: Path) -> None:
@@ -389,6 +467,11 @@ def ablauf(bauten: Path) -> None:
 
     P.teil("Update auf die neue Fassung, mit Daten")
     installiere(neu)
+    pruefe_dateien(programm, soll, "danach")
+    if WIN:
+        # Ein frisches Windows hat sie nicht, der Rechner hier vielleicht schon. Neben der .exe gehen sie vor.
+        dlls = ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")
+        P.pruefe("die C++-Laufzeit liegt neben dem Programm", all((programm.parent / d).is_file() for d in dlls))
     a = t.start().warte(120, bereit=True, identitaet=True)
     P.pruefe("startet mit derselben Identitaet", a["traf"] and a.get("id") == vorher["id"], lage(a))
     P.pruefe("dieselbe Wallet", a.get("wallet") == vorher["wallet"])
@@ -465,6 +548,13 @@ def ablauf(bauten: Path) -> None:
         pruefe_beenden(t, vorlage, int(os.environ.get("BITDM_BEENDEN", "36")))
     else:
         P.notiz("nur unter Windows: ein Schluesselbund laesst sich nicht zuruecklegen wie eine Datei")
+    t.ende()
+    if WIN:  # Der letzte Lauf kann vor dem Loeschen beendet worden sein.
+        shutil.rmtree(t.daten, ignore_errors=True)
+
+    # Zuletzt: bleibt der Installer haengen, ist alles andere schon geprueft.
+    P.teil("Update bei offenem BitDM, mit App-Passwort")
+    pruefe_update_mit_sperre(t, g, alt, neu, soll, installiere)
     t.ende()
     g.ende()
 
