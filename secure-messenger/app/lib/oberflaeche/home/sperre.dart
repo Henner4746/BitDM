@@ -637,6 +637,8 @@ extension _Sperre on _HomeState {
       if (!ok && !leise && mounted && st.hatIdentitaet) {
         setState(() => lockFehler = t('unlockFailed'));
       }
+    } on EntsperrenAbgebrochen {
+      // Er weiss, was er getan hat.
     } on UnlockFailedException {
       // ABSICHTLICH OHNE GRUND: falsches Passwort, abgebrochene Anmeldung und
       // beschaedigtes Fach sollen von aussen gleich aussehen. Ein Fehler, der
@@ -768,6 +770,8 @@ extension _Sperre on _HomeState {
       // frisch aussehenden App verriete, dass gerade etwas geschah.
       if (ok != true && st.hatIdentitaet) sag(t('unlockFailed'));
       return ok == true;
+    } on EntsperrenAbgebrochen {
+      return false;
     } on AnmeldungFehlgeschlagen catch (e) {
       if (!e.abgebrochen) sag(t(e.grund));
       return false;

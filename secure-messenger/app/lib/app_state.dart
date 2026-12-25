@@ -939,6 +939,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       await _loescheStill();
       notifyListeners();
       return false;
+    } on EntsperrenAbgebrochen {
+      rethrow;
     } on UnlockFailedException {
       return false;
     } finally {
@@ -2722,7 +2724,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> brichFernloeschungAb() => setzeFernloeschung(
       fernloeschung.copyWith(anfragen: const {}, ohneFaellig: true));
 
-  Future<void> sendeLoeschanfrage(String contactId) => core.sendeLoeschanfrage(contactId);
+  /// false: wartet noch auf eine Verbindung.
+  Future<bool> sendeLoeschanfrage(String contactId) => core.sendeLoeschanfrage(contactId);
 
   /// Stellt den Wecker auf die Faelligkeit, nach dem Start und nach jedem
   /// Entsperren.

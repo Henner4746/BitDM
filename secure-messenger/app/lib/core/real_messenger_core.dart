@@ -4110,10 +4110,15 @@ class RealMessengerCore implements MessengerCore {
   }
 
   @override
-  Future<void> sendeLoeschanfrage(String contactId) async {
+  Future<bool> sendeLoeschanfrage(String contactId) async {
     _fordereChat(contactId);
-    await _sendeSteuerung(
+    final seq = await _sendeSteuerung(
         contactId, Payload.control(PayloadKind.loeschanfrage, _neueId(), DateTime.now().toUtc()));
+    // GERADE HIER MUSS DER SATZ STIMMEN. Bis 25.12.2026 hiess es auch ohne Netz
+    // "Loeschanfrage gesendet", und die Bitte lag noch auf diesem Geraet.
+    return seq == null ||
+        (_ausgangDraussen[seq]?.isNotEmpty ?? false) ||
+        !(_chats?.ausgang().any((a) => a.seq == seq) ?? false);
   }
 
   void _nimmLoeschanfrage(String von, Payload p) {
@@ -6453,9 +6458,10 @@ class RealMessengerCore implements MessengerCore {
   /// ein Widerruf trifft kein zweites Mal, eine Zu- oder Absage gilt nur fuer
   /// eine offene eigene Anfrage — siehe [_bestaetigeKontakt]), deshalb schadet
   /// es nicht, wenn sie bei einem mehrdeutigen Fehlschlag doppelt hinausgeht.
-  Future<void> _sendeSteuerung(String an, Payload p) async {
+  /// Zurueck kommt ihre Nummer im Ausgang, oder null in den Notizen.
+  Future<int?> _sendeSteuerung(String an, Payload p) async {
     final chats = _chats;
-    if (chats == null) return;
+    if (chats == null) return null;
     // IN DEN NOTIZEN gibt es kein Gegenueber — aber die eigenen anderen
     // Geraete. Bis 25.09.2026 blieben Bearbeiten, Loeschen, Reaktion und
     // Anheften in den Notizen auf dem Geraet, auf dem sie passierten; jetzt
@@ -6463,10 +6469,11 @@ class RealMessengerCore implements MessengerCore {
     if (an == myId) {
       final store = _store;
       if (store != null) await _spiegleNotiz(store, p);
-      return;
+      return null;
     }
     final seq = chats.legeInAusgang(an, p.toBytes());
     await _versucheAusgang(seq, an, p);
+    return seq;
   }
 
   Future<void> _versucheAusgang(int seq, String an, Payload p,
