@@ -8779,8 +8779,9 @@ class RealMessengerCore implements MessengerCore {
         ? (s as AlsGanzesLoeschbar).loescheRest(still: still)
         : s.delete()).then<void>((_) {
       _eintragBlieb = false;
-      // Hielt jemand die Datenbank fest, geht sie beim naechsten Start.
-      if (!alles || !_datenbankLiegtDa) _loescheMerker();
+      // Hielt jemand die Datenbank oder einen Anhang fest, geht es beim
+      // naechsten Start weiter.
+      if (!alles || !_datenbankLiegtDa && !_dateienBlieben) _loescheMerker();
     });
     _eintragGeht = lauf.then((_) {}, onError: (_) {});
     return lauf;
@@ -8852,6 +8853,9 @@ class RealMessengerCore implements MessengerCore {
   /// antwortet, nicht: das spaete Ja kaeme sonst nach dem Schreiben.
   Future<void> _wartAufLoeschen() async {
     await _loeschLauf;
+    // DER REST VON VORHER, bevor es hier wieder Eigenes gibt: neben der neuen
+    // Datenbank gilt der Vermerk nicht mehr.
+    if (_dateienBlieben) _loescheAnhangOrdner();
     await _eintragGeht?.timeout(schluesselGeduld);
     if (!_eintragBlieb) return;
     try {
@@ -9085,19 +9089,7 @@ class RealMessengerCore implements MessengerCore {
       }
     }
 
-    void raeumeOrdner(Directory Function() ordner) => raeume(() {
-          final o = ordner();
-          if (o.existsSync()) o.deleteSync(recursive: true);
-        });
-
-    raeume(_raeumeKlartextAuf);
-    raeumeOrdner(() => _klarOrdner);
-    // Dazu die Sprachaufnahmen (SprachKanal.kt legt sie unter
-    // filesDir/sprache ab) — bis 25.09.2026 ueberlebten sie jedes Loeschen,
-    // unverschluesselt, auch die gesendeten Einmal-Nachrichten.
-    for (final name in const ['anhaenge', 'sprache']) {
-      raeumeOrdner(() => Directory('${File(databasePath).parent.path}/$name'));
-    }
+    _loescheAnhangOrdner();
     // Und auf Android der Zwischenspeicher der App (Kopien beim Versand,
     // bereinigte Bilder, Sicherungen auf dem Weg). Er liegt neben files/
     // und gehoert nur dieser App. NICHT auf dem Desktop: dort ist das
@@ -9138,6 +9130,80 @@ class RealMessengerCore implements MessengerCore {
       _alteDatenImBrowser = false;
     } catch (e, s) {
       merke(e, s);
+    }
+    // NOCH EIN PAAR MAL, zusammen eine knappe halbe Sekunde: unter Windows
+    // schauen Virenscanner und Suchindex kurz in jede Datei.
+    for (var i = 1; _dateienBlieben && i < 4; i++) {
+      await Future<void>.delayed(Duration(milliseconds: 70 * i));
+      _loescheAnhangOrdner();
+    }
+  }
+
+  /// Ob [_loescheAnhangOrdner] eine Datei nicht wegbekam: sie ist geschuetzt,
+  /// oder unter Windows hat sie ein anderes Programm offen. Der Vermerk bleibt
+  /// dann liegen ([_loescheEintrag]), und der naechste Start raeumt sie weg.
+  ///
+  /// GESAGT WIRD ES NUR NACH DEM KNOPF (notfall.dart, `_sagObRestBlieb`). Bis
+  /// 25.12.2026 fiel ein solcher Rest niemandem auf: BitDM meldete, alles sei
+  /// geloescht, und sah auch spaeter nicht mehr nach.
+  bool get dateienBlieben => _dateienBlieben;
+  bool _dateienBlieben = false;
+
+  /// Die drei Ordner, in denen Dateien aus Nachrichten liegen.
+  void _loescheAnhangOrdner() {
+    var blieb = false;
+    void weg(Directory Function() ordner) {
+      try {
+        final o = ordner();
+        if (!o.existsSync()) return;
+        try {
+          o.deleteSync(recursive: true);
+        } on FileSystemException {
+          // DAS LOESCHEN EINES ORDNERS HOERT BEIM ERSTEN FEHLER AUF. Eine Datei,
+          // die sich nicht entfernen laesst, darf die anderen nicht retten.
+          _loescheEinzeln(o);
+        }
+        if (o.existsSync()) blieb = true;
+      } on FileSystemException {
+        blieb = true;
+      } on UnsupportedError {
+        // Im Browser wirft `Platform`. Seine Dateien gehen ganz am Ende
+        // ([BrowserDateisystem.vernichte]).
+      }
+    }
+
+    try {
+      _raeumeKlartextAuf();
+    } on Object {
+      // Der ganze Ordner geht gleich mit.
+    }
+    weg(() => _klarOrdner);
+    // Dazu die Sprachaufnahmen (SprachKanal.kt legt sie unter
+    // filesDir/sprache ab) — bis 25.09.2026 ueberlebten sie jedes Loeschen,
+    // unverschluesselt, auch die gesendeten Einmal-Nachrichten.
+    for (final name in const ['anhaenge', 'sprache']) {
+      weg(() => Directory('${File(databasePath).parent.path}/$name'));
+    }
+    _dateienBlieben = blieb;
+  }
+
+  /// Alles in [o], was geht, und [o] selbst, wenn nichts uebrig ist.
+  static void _loescheEinzeln(Directory o) {
+    for (final e in o.listSync(followLinks: false)) {
+      if (e is Directory) {
+        _loescheEinzeln(e);
+      } else {
+        try {
+          e.deleteSync();
+        } on FileSystemException {
+          // Bleibt, siehe [dateienBlieben].
+        }
+      }
+    }
+    try {
+      o.deleteSync();
+    } on FileSystemException {
+      // Es ist noch etwas darin.
     }
   }
 

@@ -6246,6 +6246,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     unawaited(_raeumeRestNach());
   }
 
+  /// Ob beim Loeschen eine Datei liegen blieb. BitDM versucht es beim naechsten
+  /// Start wieder; gesagt wird es nur dem, der in Ruhe selbst loescht.
+  bool get restBlieb =>
+      (tresor?.restGeblieben ?? false) || (_echt?.dateienBlieben ?? false);
+
   /// Ob nach dem Loeschen nur noch der Eintrag im Schluesselbund steht, weil der
   /// gesperrt ist. Nur unter Linux; fuer die Rueckfrage nach dem Knopf.
   bool get nurSchluesselbundOffen =>
