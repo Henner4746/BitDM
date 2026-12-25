@@ -48,7 +48,8 @@ class _Verdeckt extends BoxConstraints {
 }
 
 class _AppleAnordnung extends MultiChildLayoutDelegate {
-  _AppleAnordnung({required this.links, this.hand = false, this.rechts = 0});
+  _AppleAnordnung(
+      {required this.links, this.hand = false, this.rechts = 0, this.buendig = false});
 
   /// Bis hierhin reicht die Seitenleiste; 0 ohne eine.
   final double links;
@@ -57,6 +58,11 @@ class _AppleAnordnung extends MultiChildLayoutDelegate {
   /// Rand, an dem auch das Mikrofon steht.
   final bool hand;
   final double rechts;
+
+  /// Die Seitenleiste reicht bis an den Rand ([GlasStand.buendig]). Ihr Glas geht dann noch
+  /// [_ueberstand] darueber hinaus: sein eigener Rand waere sonst als Linie am Fenster zu sehen.
+  final bool buendig;
+  static const _ueberstand = 12.0;
 
   @override
   void performLayout(Size size) {
@@ -89,14 +95,18 @@ class _AppleAnordnung extends MultiChildLayoutDelegate {
               : Offset(links + (size.width - links - g.width) / 2, size.height - fuss - g.height - 6));
     }
     if (hasChild(_Platz.seite)) {
-      layoutChild(_Platz.seite,
-          BoxConstraints.tight(Size(_appleSeite, size.height - 2 * _appleAbstand)));
-      positionChild(_Platz.seite, const Offset(_appleAbstand, _appleAbstand));
+      final weg = buendig ? -_ueberstand : _appleAbstand;
+      layoutChild(
+          _Platz.seite,
+          BoxConstraints.tight(
+              Size(_appleSeite + (buendig ? _ueberstand : 0), size.height - 2 * weg)));
+      positionChild(_Platz.seite, Offset(weg, weg));
     }
   }
 
   @override
-  bool shouldRelayout(_AppleAnordnung alt) => alt.links != links || alt.rechts != rechts;
+  bool shouldRelayout(_AppleAnordnung alt) =>
+      alt.links != links || alt.rechts != rechts || alt.buendig != buendig;
 }
 
 extension _AppleRahmen on _HomeState {
@@ -109,7 +119,9 @@ extension _AppleRahmen on _HomeState {
   bool get _appleMitSeite =>
       _zweiSpalten && st.bereit && !st.gesperrt && _nebenDerLeiste.contains(screen);
 
-  double get _appleLinks => _appleMitSeite ? _appleAbstand + _appleSeite : 0;
+  double get _appleLinks => !_appleMitSeite ? 0 : _appleSeite + (_leisteBuendig ? 0 : _appleAbstand);
+
+  bool get _leisteBuendig => _apple!.stand.buendig;
 
   /// Hoehe der Titelzone. Im Vollbild gibt es keine, ein Rand bleibt trotzdem.
   double get _appleOben => _appleKnopf + 2 * _appleAbstand;
@@ -139,7 +151,7 @@ extension _AppleRahmen on _HomeState {
     // und Filter.
     final rollt = breit || screen != 'chats';
     return CustomMultiChildLayout(
-      delegate: _AppleAnordnung(links: _appleLinks),
+      delegate: _AppleAnordnung(links: _appleLinks, buendig: _leisteBuendig),
       children: [
         LayoutId(
           id: _Platz.inhalt,
@@ -282,31 +294,54 @@ extension _AppleRahmen on _HomeState {
 
   // ---- Die Seitenleiste ----
 
-  Widget _appleSeitenleiste() => _glasForm(
-        // NICHT DURCHKLICKBAR: darunter laeuft der Verlauf weiter.
-        Listener(
-          behavior: HitTestBehavior.opaque,
-          child: Column(children: [
-            Expanded(child: _appleListe()),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(_appleAbstand, 4, _appleAbstand, _appleAbstand),
-              child: _appleReiter(),
-            ),
-          ]),
+  /// BUENDIG AB macOS 27, SCHWEBEND AUF macOS 26, wie in Apples eigenen Programmen. Was darin
+  /// steht, bleibt an derselben Stelle.
+  Widget _appleSeitenleiste() {
+    // NICHT DURCHKLICKBAR: darunter laeuft der Verlauf weiter.
+    final inhalt = Listener(
+      behavior: HitTestBehavior.opaque,
+      child: Column(children: [
+        Expanded(child: _appleListe()),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(_appleAbstand, 4, _appleAbstand, _appleAbstand),
+          child: _appleReiter(),
         ),
-        rundung: _appleRund,
-        rang: 0,
-      );
+      ]),
+    );
+    if (!_leisteBuendig) return _glasForm(inhalt, rundung: _appleRund, rang: 0);
+    const u = _AppleAnordnung._ueberstand;
+    return _glasForm(
+      rundung: 0,
+      rang: 0,
+      Container(
+        padding: const EdgeInsets.fromLTRB(u, u + _appleAbstand, 0, u),
+        decoration: BoxDecoration(border: Border(right: BorderSide(color: _apple!.trenner))),
+        child: inhalt,
+      ),
+    );
+  }
 
-  /// Chats, Meine ID, Einstellungen: eine kleine Gruppe aus Glas, nur Zeichen. Wie sie
-  /// heissen, steht im Hinweis und auf der Seite selbst.
-  Widget _appleReiter() {
+  /// Chats, Meine ID, Einstellungen: eine Gruppe aus Glas. MIT WORT, solange es passt: vor
+  /// einem QR-Code allein weiss niemand, dass dahinter die eigene ID steht. Bei sehr grosser
+  /// Schrift bleiben die Zeichen, und das Wort steht im Hinweis.
+  Widget _appleReiter() => LayoutBuilder(builder: (_, c) => _appleReiterIn(c.maxWidth));
+
+  Widget _appleReiterIn(double platz) {
     final f = _apple!;
     final aktiv = screen == 'chat' || screen == 'add' ? 'chats' : reiter.contains(screen) ? screen : 'set';
     final neu = _neuesInChats;
-    const breit = 60.0;
     final hoch = _appleKnopf - 6;
     const ziele = ['chats', 'id', 'set'];
+    TextStyle stil(bool an) => systemschrift(11.5,
+        gewicht: an ? FontWeight.w600 : FontWeight.w500, farbe: an ? f.wahlZeichen : f.glasText, hoehe: 1.2);
+    final namen = [t('navChats'), t('navId'), t('navSet')];
+    // Zeichen, Luft, Wort, Luft. Die Zahl der neuen Nachrichten braucht auch Platz.
+    final worte = [for (final n in namen) 15 + 5 + _textBreite(n, stil(true)) + 18];
+    final summe = worte.reduce((a, b) => a + b);
+    final mitWort = summe + 6 <= platz;
+    final rest = mitWort ? math.min(10.0, (platz - 6 - summe) / 3) : 0.0;
+    final breiten = [for (final w in worte) mitWort ? w + rest : 60.0];
+    double links(int i) => breiten.take(i).fold(0, (a, b) => a + b);
     return KeyedSubtree(
       key: _navSchluessel,
       child: _glasForm(
@@ -314,30 +349,30 @@ extension _AppleRahmen on _HomeState {
         Padding(
           padding: const EdgeInsets.all(3),
           child: SizedBox(
-            width: breit * 3,
+            width: links(3),
             height: hoch,
             child: Stack(clipBehavior: Clip.none, children: [
               // Die Wahl gleitet, wie im System.
               AnimatedPositioned(
                 duration: Bewegung.aus(context) ? Duration.zero : const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
-                left: breit * ziele.indexOf(aktiv),
-                width: breit,
+                left: links(ziele.indexOf(aktiv)),
+                width: breiten[ziele.indexOf(aktiv)],
                 top: 0,
                 height: hoch,
                 child: DecoratedBox(
                     decoration: ShapeDecoration(color: f.fuellWahl, shape: const StadiumBorder())),
               ),
               Row(children: [
-                for (final (id, name, zeichen, voll) in [
-                  ('chats', t('navChats'), 'bubble.left.and.bubble.right', 'bubble.left.and.bubble.right.fill'),
-                  ('id', t('navId'), 'qrcode', 'qrcode'),
-                  ('set', t('navSet'), 'gearshape', 'gearshape.fill'),
-                ])
-                  _reiterAnsage(name,
+                for (final (i, (id, zeichen, voll)) in const [
+                  ('chats', 'bubble.left.and.bubble.right', 'bubble.left.and.bubble.right.fill'),
+                  ('id', 'qrcode', 'qrcode'),
+                  ('set', 'gearshape', 'gearshape.fill'),
+                ].indexed)
+                  _reiterAnsage(namen[i],
                       gewaehlt: aktiv == id,
                       neu: id == 'chats' ? neu : 0,
-                      knopf: _mitHinweis(name, AppleDruck(
+                      knopf: _mitHinweis(namen[i], AppleDruck(
                         key: ValueKey('reiter-$id'),
                         onTap: () => go(id),
                         bau: (ueber, druck, fokus) => ExcludeSemantics(
@@ -345,7 +380,7 @@ extension _AppleRahmen on _HomeState {
                             an: fokus,
                             farbe: f.akzent,
                             child: Container(
-                              width: breit,
+                              width: breiten[i],
                               height: hoch,
                               alignment: Alignment.center,
                               decoration: ShapeDecoration(
@@ -355,13 +390,19 @@ extension _AppleRahmen on _HomeState {
                                           ? f.fuellHauch
                                           : null,
                                   shape: const StadiumBorder()),
-                              child: Stack(clipBehavior: Clip.none, children: [
-                                Zeichen(aktiv == id ? voll : zeichen,
-                                    groesse: 14,
-                                    gewicht: Gewicht.mittel,
-                                    farbe: aktiv == id ? f.wahlZeichen : f.glasText),
-                                if (id == 'chats' && neu > 0)
-                                  Positioned(left: 15, top: -6, child: _reiterZahl(neu)),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                Stack(clipBehavior: Clip.none, children: [
+                                  Zeichen(aktiv == id ? voll : zeichen,
+                                      groesse: mitWort ? 12 : 14,
+                                      gewicht: Gewicht.mittel,
+                                      farbe: aktiv == id ? f.wahlZeichen : f.glasText),
+                                  if (id == 'chats' && neu > 0)
+                                    Positioned(left: mitWort ? 8 : 15, top: -8, child: _reiterZahl(neu)),
+                                ]),
+                                if (mitWort) ...[
+                                  const SizedBox(width: 5),
+                                  Text(namen[i], maxLines: 1, style: stil(aktiv == id)),
+                                ],
                               ]),
                             ),
                           ),

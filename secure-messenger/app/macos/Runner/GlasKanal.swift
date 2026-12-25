@@ -100,7 +100,14 @@ final class GlasKanal {
       // So hoch ist die Titelzone; der Inhalt reicht darunter durch.
       "oben": Double(max(0, fenster.frame.height - fenster.contentLayoutRect.maxY)),
       "ecke": Double(ecke(fenster)),
+      "buendig": Self.buendig,
     ]
+  }
+
+  /// Ab macOS 27 reichen Seitenleisten bis an den Rand des Fensters, auf 26 schweben sie.
+  private static var buendig: Bool {
+    if #available(macOS 27.0, *) { return true }
+    return false
   }
 
   /// Wie rund das Fenster ist. macOS 27 sagt es selbst; auf 26 haben Fenster mit

@@ -35,6 +35,7 @@ class GlasStand {
     this.aktiv = true,
     this.oben = 0,
     this.ecke = 16,
+    this.buendig = false,
   });
 
   /// Ob es das Material auf diesem System ueberhaupt gibt (ab macOS 26 und iOS 26).
@@ -68,6 +69,10 @@ class GlasStand {
   /// Wie rund die Ecken des Fensters sind.
   final double ecke;
 
+  /// Mac: ob eine Seitenleiste bis an den Rand des Fensters reicht (ab macOS 27) oder mit
+  /// Abstand darin schwebt (macOS 26).
+  final bool buendig;
+
   static GlasStand aus(Map<Object?, Object?> roh) => GlasStand(
         moeglich: roh['moeglich'] == true,
         dunkel: roh['dunkel'] == true,
@@ -82,6 +87,7 @@ class GlasStand {
         aktiv: roh['aktiv'] != false,
         oben: (roh['oben'] as num?)?.toDouble() ?? 0,
         ecke: (roh['ecke'] as num?)?.toDouble() ?? 16,
+        buendig: roh['buendig'] == true,
       );
 
   /// Ob die Farben dieselben sind — sonst waere jeder Fensterwechsel ein neues
@@ -100,7 +106,8 @@ class GlasStand {
       other.systemDeckt == systemDeckt &&
       other.aktiv == aktiv &&
       other.oben == oben &&
-      other.ecke == ecke;
+      other.ecke == ecke &&
+      other.buendig == buendig;
 
   @override
   int get hashCode => Object.hash(

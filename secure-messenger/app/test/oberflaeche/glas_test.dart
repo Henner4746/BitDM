@@ -201,6 +201,32 @@ void main() {
     });
   });
 
+  testWidgets('AB macOS 27 REICHT DIE SEITENLEISTE BIS AN DEN RAND, und nichts darin verrutscht',
+      (tester) async {
+    await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {
+      await tippe(tester, find.text('Ben Hartmann').first);
+      final neu = tester.getRect(find.byKey(const ValueKey('neu')));
+      final neueste = find.descendant(
+          of: find.byKey(const ValueKey('verlaufsliste')), matching: find.text('Bis morgen um zehn!'));
+      final vorher = tester.getRect(neueste.last);
+      await meldet(tester, macStand(buendig: true));
+      final leiste = formen['haupt']!.values
+          .cast<Map<Object?, Object?>>()
+          .where((f) => f['rang'] == 0)
+          .map((f) => (f['lage']! as List).cast<double>())
+          .single;
+      // Links, oben und unten geht das Glas ueber das Fenster hinaus, rechts endet es.
+      expect(leiste[0], lessThan(0));
+      expect(leiste[1], lessThan(0));
+      expect(leiste[1] + leiste[3], greaterThan(800));
+      expect(leiste[0] + leiste[2], 300);
+      expect(leiste[4], 0);
+      expect(tester.getRect(find.byKey(const ValueKey('neu'))).top, neu.top);
+      expect(tester.getRect(neueste.last), vorher);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('DER VERLAUF LAEUFT UNTER DEM GLAS DURCH', (tester) async {
     await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {
       await tippe(tester, find.text('Ben Hartmann').first);
@@ -435,7 +461,7 @@ void main() {
     });
   }
 
-  testWidgets('SCHMAL liegt kein Glas ueber den Filtern der Liste', (tester) async {
+  testWidgets('BREIT UND SCHMAL liegt kein eigenes Glas ueber den Filtern der Liste', (tester) async {
     List<Rect> glas() => [
           for (final f in formen['haupt']!.values)
             if ((f! as Map)['rang'] != 0)
@@ -446,7 +472,7 @@ void main() {
         ];
     await auf(tester, TargetPlatform.macOS, thema: 'liquidGlass', voll: true, () async {
       Rect filter() => tester.getRect(find.byKey(const ValueKey('filter-alle')));
-      expect(glas().where((g) => g.overlaps(filter())), hasLength(1), reason: 'in der Leiste');
+      expect(glas().where((g) => g.overlaps(filter())), isEmpty, reason: 'in der Leiste');
       tester.view.physicalSize = const Size(620, 700);
       await warte(tester);
       expect(glas().where((g) => g.overlaps(filter())), isEmpty);

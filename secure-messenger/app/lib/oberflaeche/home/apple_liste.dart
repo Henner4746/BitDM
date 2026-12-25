@@ -92,8 +92,8 @@ extension _AppleListe on _HomeState {
     );
   }
 
-  /// Alle, Ungelesen, Gruppen und der Stern: Segmente aus Glas, jedes so breit wie sein
-  /// Wort.
+  /// Alle, Ungelesen, Gruppen und der Stern, jedes so breit wie sein Wort. UEBERALL DASSELBE
+  /// GRAU: aus Glas nur in der breiten Leiste, sah dieselbe Zeile dreimal verschieden aus.
   Widget _appleFilter() {
     final f = _apple!;
     void waehle(String s) {
@@ -109,9 +109,6 @@ extension _AppleListe on _HomeState {
         _filter,
         waehle,
         nachText: true,
-        // SCHMAL IST DIE LISTE DER INHALT und liegt unter der Glasebene: eigenes Glas laege
-        // dort ueber den Woertern statt darunter.
-        aufGlas: _appleMitSeite,
         schluessel: const [
           ValueKey('filter-alle'), ValueKey('filter-ungelesen'), ValueKey('filter-gruppen'),
           ValueKey('filter-stern'),

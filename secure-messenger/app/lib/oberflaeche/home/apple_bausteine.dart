@@ -395,13 +395,11 @@ extension _AppleBausteine on _HomeState {
   ///
   /// [nachText]: jedes so breit wie sein Wort und der Rest gleich verteilt, statt alle
   /// gleich breit. Dann passen auch vier verschieden lange, ohne dass eins kleiner wird.
-  /// [aufGlas]: der Grund ist Apples Glas statt Grau.
   Widget _appleSegmente(List<String> keys, List<String> labels, String cur, ValueChanged<String> onPick,
       {List<Widget?>? zeichen,
       List<Key>? schluessel,
       double? hoehe,
-      bool nachText = false,
-      bool aufGlas = false}) {
+      bool nachText = false}) {
     final f = _apple!;
     hoehe ??= mass(28, 36);
     final wahl = keys.indexOf(cur);
@@ -437,12 +435,12 @@ extension _AppleBausteine on _HomeState {
               padding: const EdgeInsets.all(2),
               child: DecoratedBox(
                 decoration: ShapeDecoration(
-                  color: aufGlas ? f.fuellWahl : f.dunkel ? const Color(0xFF636366) : Colors.white,
+                  color: f.dunkel ? const Color(0xFF636366) : Colors.white,
                   shape: StadiumBorder(
                       side: f.stand.mehrKontrast || f.hoch ? BorderSide(color: f.text2) : BorderSide.none),
-                  shadows: aufGlas
-                      ? null
-                      : const [BoxShadow(color: Color(0x1F000000), blurRadius: 4, offset: Offset(0, 1))],
+                  shadows: const [
+                    BoxShadow(color: Color(0x1F000000), blurRadius: 4, offset: Offset(0, 1)),
+                  ],
                 ),
               ),
             ),
@@ -478,12 +476,10 @@ extension _AppleBausteine on _HomeState {
         ]),
       ]);
     });
-    return aufGlas
-        ? _glasForm(SizedBox(height: hoehe, child: segmente))
-        : Container(
-            height: hoehe,
-            decoration: ShapeDecoration(color: f.fuellZart, shape: const StadiumBorder()),
-            child: segmente);
+    return Container(
+        height: hoehe,
+        decoration: ShapeDecoration(color: f.fuellZart, shape: const StadiumBorder()),
+        child: segmente);
   }
 
   /// Ein ruhiger Hinweis oder eine Warnung, mit dem Zeichen, das Apple dafuer nimmt.

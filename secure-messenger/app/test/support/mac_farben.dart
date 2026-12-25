@@ -30,6 +30,7 @@ Map<String, Object?> macStand(
         bool ohneTransparenz = false,
         bool mehrKontrast = false,
         bool aktiv = true,
+        bool buendig = false,
         int? akzent}) =>
     {
       'moeglich': moeglich,
@@ -40,4 +41,5 @@ Map<String, Object?> macStand(
       'aktiv': aktiv,
       'oben': 52.0,
       'ecke': 16.0,
+      'buendig': buendig,
     };
