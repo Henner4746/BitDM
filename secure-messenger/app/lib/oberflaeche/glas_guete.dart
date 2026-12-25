@@ -10,12 +10,18 @@
 //
 // DER TAKT UND NICHT DIE ZEICHENZEIT: die nennt Flutter zwar, aber nur, was der Prozessor
 // braucht. Ist die Grafik zu langsam, sieht man das nur daran, dass Bilder ausbleiben.
+//
+// IM BROWSER ZEICHNET EIN ANDERER PROZESS, und Flutter erfaehrt nie, wie lange. Ohne Grafikkarte
+// kam beim Tippen alle 800 Millisekunden ein Bild, gemeldet waren 8, und das galt als Ruhe.
+// Darum wird der Browser gefragt, wann er wieder frei ist (glas_takt.dart).
 
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+
+import '../core/browser/glas_takt.dart';
 
 enum GlasStufe {
   /// Fast deckende Flaechen mit Glanzkante, gar kein Filter. Fuer Geraete ohne brauchbare Grafik.
@@ -38,7 +44,12 @@ abstract final class GlasGuete {
           ? GlasWeg.ringe
           : GlasWeg.bild;
 
-  static final stufe = ValueNotifier(GlasStufe.brechend);
+  /// Mehr wird hier gar nicht erst versucht. Ohne Grafikkarte dauert im Browser jedes Bild mit
+  /// Filter fast eine Sekunde, auch das mit der einfachen Fassung.
+  static final hoechstens =
+      kIsWeb && browserOhneGrafik() ? GlasStufe.flach : GlasStufe.brechend;
+
+  static final stufe = ValueNotifier(hoechstens);
 
   static String _gemerkteStufe = '';
 
@@ -48,7 +59,8 @@ abstract final class GlasGuete {
   static void nimm(String name) {
     if (name == _gemerkteStufe) return;
     _gemerkteStufe = name;
-    final neu = GlasStufe.values.where((s) => s.name == name).firstOrNull ?? GlasStufe.brechend;
+    final gemerkt = GlasStufe.values.where((s) => s.name == name).firstOrNull ?? hoechstens;
+    final neu = gemerkt.index < hoechstens.index ? gemerkt : hoechstens;
     if (neu == stufe.value) return;
     halt();
     _urteil = GlasUrteil();
@@ -86,23 +98,51 @@ abstract final class GlasGuete {
   static void sieh() {
     if (_an || _urteil.fertig || stufe.value == GlasStufe.flach) return;
     _an = true;
+    if (kIsWeb) {
+      if (!_wartet) _nachDemBild();
+      return;
+    }
     SchedulerBinding.instance.addTimingsCallback(_nimm);
   }
 
   static void halt() {
     if (!_an) return;
     _an = false;
-    SchedulerBinding.instance.removeTimingsCallback(_nimm);
+    if (!kIsWeb) SchedulerBinding.instance.removeTimingsCallback(_nimm);
+  }
+
+  /// Ein Ruf nach dem Bild laesst sich nicht zuruecknehmen: so wird nie ein zweiter bestellt.
+  static bool _wartet = false;
+
+  static void _nachDemBild() {
+    _wartet = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _wartet = false;
+      if (!_an) return;
+      _nachDemBild();
+      final beginn = SchedulerBinding.instance.currentSystemFrameTimeStamp.inMicroseconds;
+      final gebaut = browserJetzt();
+      browserWiederFrei((wann) {
+        if (!_an) return;
+        if (wann == null) return _wache.pause(browserJetzt());
+        _wache.bild(
+            beginn: beginn, rechnen: gebaut - beginn, zeichnen: wann - gebaut, takt: _takt);
+      });
+    });
+  }
+
+  static double get _takt {
+    final hertz = ui.PlatformDispatcher.instance.views.firstOrNull?.display.refreshRate ?? 60;
+    return 1e6 / (hertz > 1 ? hertz : 60);
   }
 
   static void _nimm(List<FrameTiming> t) {
-    final hertz = ui.PlatformDispatcher.instance.views.firstOrNull?.display.refreshRate ?? 60;
     for (final x in t) {
       _wache.bild(
         beginn: x.timestampInMicroseconds(ui.FramePhase.vsyncStart),
         rechnen: x.buildDuration.inMicroseconds,
         zeichnen: x.rasterDuration.inMicroseconds,
-        takt: 1e6 / (hertz > 1 ? hertz : 60),
+        takt: _takt,
       );
     }
   }
@@ -121,12 +161,22 @@ class GlasWache {
   /// Schneller als 90 Bilder je Sekunde verlangt hier niemand, auch auf einem Schirm mit 120.
   static const schnellstens = 1e6 / 90;
 
+  /// So viele sehr langsame Bilder hintereinander genuegen, oder [elendKurz], wenn sie zusammen
+  /// schon [elendZeit] Mikrosekunden brauchten: bei einem Bild je Sekunde wartet niemand auf sechs.
+  static const elendLang = 6, elendKurz = 3, elendZeit = 2000000;
+
   var _summe = 0.0;
-  int _anzahl = 0, _vorher = 0, _anfang = 0, _elend = 0;
+  int _anzahl = 0, _vorher = 0, _anfang = 0, _elend = 0, _elendSeit = 0;
 
   void _leere() {
     _summe = 0;
     _anzahl = _elend = 0;
+  }
+
+  /// Es war nichts zu sehen: [jetzt] faengt alles von vorn an.
+  void pause(int jetzt) {
+    _leere();
+    _vorher = _anfang = jetzt;
   }
 
   void bild({required int beginn, required int rechnen, required int zeichnen, required double takt}) {
@@ -135,17 +185,22 @@ class GlasWache {
     // LAENGER ALS EINE ZEHNTELSEKUNDE HEISST: es hat sich nichts bewegt. Es sei denn, so lange
     // wurde gezeichnet: dann ist das Geraet nur sehr langsam.
     if (abstand <= 0 || abstand > 100000 && zeichnen < abstand * 0.3) {
-      _leere();
-      _anfang = beginn;
-      return;
+      return pause(beginn);
     }
     // Nach einer Pause gehoert die erste halbe Sekunde niemandem: da laedt noch alles.
     if (beginn - _anfang < 500000) return;
-    // Hat BitDM selbst zu lange gerechnet, kann das Glas nichts dafuer.
-    if (rechnen > takt) return;
-    _elend = zeichnen > takt * 5 ? _elend + 1 : 0;
+    // Hat BitDM selbst zu lange gerechnet, kann das Glas nichts dafuer. Es sei denn, gezeichnet
+    // wurde noch viel laenger.
+    if (rechnen > takt && rechnen * 3 > zeichnen) return;
+    if (zeichnen <= takt * 5) {
+      _elend = 0;
+    } else if (_elend++ == 0) {
+      _elendSeit = beginn;
+    }
     _summe += abstand / math.max(takt, schnellstens);
-    if (++_anzahl < fenster && _elend < 6) return;
+    final genug = _elend >= elendLang ||
+        _elend >= elendKurz && beginn + rechnen + zeichnen - _elendSeit >= elendZeit;
+    if (++_anzahl < fenster && !genug) return;
     final langsam = _summe / _anzahl;
     _leere();
     melde(langsam);
@@ -157,6 +212,10 @@ class GlasUrteil {
   /// Ab hier stockt es (unter 48 von 60 Bildern je Sekunde), und so oft hintereinander muss es
   /// das. Nach einem Wechsel wird genauso lange nachgemessen.
   static const zuLangsam = 1.25, oft = 2;
+
+  /// Ab hier (unter 6 von 60 Bildern je Sekunde) wird die mittlere Fassung uebersprungen: es ist
+  /// das Weichzeichnen, das so lange dauert, und das hat sie auch.
+  static const hoffnungslos = 10.0;
 
   /// Es bleibt, wie es ist, bis zum naechsten Start.
   bool fertig = false;
@@ -194,6 +253,7 @@ class GlasUrteil {
         return (null, false);
       }
       _vorher = (jetzt, mittel);
+      if (mittel >= hoffnungslos) return (GlasStufe.flach, false);
     }
     return (GlasStufe.values[jetzt.index - 1], false);
   }

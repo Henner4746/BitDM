@@ -113,6 +113,36 @@ void main() {
     test('rechnet die App selbst zu lange, ist es nicht das Glas', () {
       expect(lauf(200, (_) => 40000, rechnen: 30000), isEmpty);
     });
+    test('zeichnet es noch viel laenger, als die App rechnet, dann doch', () {
+      expect(lauf(12, (_) => 800000, rechnen: 30000, zeichnen: 750000), isNotEmpty);
+    });
+    test('ein Bild je Sekunde: nach wenigen Sekunden steht das Urteil', () {
+      // So gemessen im Browser ohne Grafikkarte, beim Tippen im Chat.
+      final u = GlasUrteil();
+      var s = GlasStufe.brechend, z = 1000000;
+      int? um;
+      final w = GlasWache((l) {
+        s = u.fenster(l, s).$1 ?? s;
+        if (s == GlasStufe.flach) um ??= z;
+      });
+      for (var i = 0; i < 20 && um == null; i++) {
+        z += 789000;
+        w.bild(beginn: z, rechnen: 12000, zeichnen: 747000, takt: 16667);
+      }
+      expect(um, isNotNull);
+      expect((um! - 1000000) / 1e6, lessThan(8));
+    });
+    test('war nichts zu sehen, faengt das Zaehlen von vorn an', () {
+      final aus = <double>[];
+      final w = GlasWache(aus.add);
+      var z = 1000000;
+      for (var i = 0; i < 30; i++) {
+        z += 789000;
+        w.bild(beginn: z, rechnen: 12000, zeichnen: 747000, takt: 16667);
+        if (i.isOdd) w.pause(z + 760000);
+      }
+      expect(aus, isEmpty);
+    });
   });
 
   group('Urteil', () {
@@ -146,6 +176,21 @@ void main() {
       final (s, m, u) =
           spiele({GlasStufe.brechend: 30, GlasStufe.einfach: 29, GlasStufe.flach: 4});
       expect('$s $m ${u.fertig}', '${GlasStufe.flach} [${GlasStufe.flach}] true');
+    });
+    test('ist es hoffnungslos langsam, wird die mittlere gar nicht erst versucht', () {
+      final gesehen = <GlasStufe>{};
+      final u = GlasUrteil();
+      var s = GlasStufe.brechend;
+      for (var i = 0; i < 8; i++) {
+        s = u.fenster(s == GlasStufe.flach ? 8 : 46, s).$1 ?? s;
+        gesehen.add(s);
+      }
+      expect(gesehen, {GlasStufe.brechend, GlasStufe.flach});
+      expect('$s ${u.fertig}', '${GlasStufe.flach} true');
+    });
+    test('hilft auch dann die flache nicht, kommt die schoene zurueck', () {
+      final (s, m, u) = spiele({GlasStufe.brechend: 46, GlasStufe.flach: 45});
+      expect('$s $m ${u.fertig}', '${GlasStufe.brechend} [] true');
     });
     test('HILFT KEINE, WAR ES NICHT DAS GLAS: zurueck, und nichts wird gemerkt', () {
       final (s, m, u) =

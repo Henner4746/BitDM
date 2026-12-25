@@ -54,7 +54,22 @@ Drei Stufen (`GlasStufe`): `brechend`, `einfach` (ohne Brechung), `flach` (fast 
 Filter). Beim Rollen sieht `GlasWache` auf den Takt. Stockt es zweimal nacheinander, probiert
 `GlasUrteil` die nächste Stufe und misst noch einmal. **Hilft es, bleibt sie und wird gemerkt. Hilft
 es nicht, war es nicht das Glas:** dann kommt die schöne Fassung zurück, und bis zum nächsten Start
-ist Ruhe. Tippt man die Kachel noch einmal an, beginnt es von vorn.
+ist Ruhe. Tippt man die Kachel noch einmal an, beginnt es von vorn. Bei weniger als sechs Bildern
+in der Sekunde wird `einfach` übersprungen: das Weichzeichnen ist das Teure, und das hat sie auch.
+
+**Im Browser** zeichnet ein anderer Prozess, und Flutter erfährt nicht, wie lange
+(`core/browser/glas_takt_web.dart`). Darum zweierlei:
+
+* Nennt der Browser eine Grafik, die der Prozessor rechnet (SwiftShader, llvmpipe), oder bekommt
+  BitDM gar keine, ist das Glas von Anfang an `flach`.
+* Sonst wird der Browser nach jedem Bild gefragt, wann er wieder frei ist. Mit Grafikkarte dauert das
+  einige Millisekunden, ohne fast eine Sekunde. Dann steht nach wenigen Sekunden `flach` da.
+
+| Tippen im Chat, Chromium, 1200x800, Zeit je Bild | brechend | einfach | flach |
+|---|---|---|---|
+| ohne Grafikkarte (SwiftShader, drei Kerne) | 0,79 s | 0,73 s | 0,15 s |
+
+Dort ist auch `flach` langsamer als die anderen Themen. Mit Grafikkarte (Mac) bleibt es `brechend`.
 
 **Fährt eine Seite herein, ist sie ein Bild** (`GlasAbbild`). Sonst rechnete jedes Glas darauf bei
 jedem Bild neu, jedes Mal mit einer anders großen Zwischenebene.
