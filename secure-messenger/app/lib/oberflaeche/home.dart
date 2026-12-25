@@ -11,7 +11,7 @@ import 'dart:io' show File, IOException, Platform, Process;
 import 'dart:math' as math;
 import 'dart:ui' as ui show Gradient;
 import 'package:flutter/foundation.dart'
-    show kDebugMode, kIsWeb, defaultTargetPlatform, listEquals, TargetPlatform, setEquals;
+    show ValueListenable, kDebugMode, kIsWeb, defaultTargetPlatform, listEquals, TargetPlatform, setEquals;
 import 'package:flutter/gestures.dart' show DragStartBehavior, GestureBinding, PointerScrollEvent;
 import 'package:flutter/cupertino.dart'
     show
@@ -126,6 +126,7 @@ import 'home/ios_hinweis.dart';
 import 'leisten_saeule.dart';
 import 'lesbar.dart';
 import 'markierbar.dart';
+import 'meldung.dart';
 import 'listenzeit.dart';
 import 'meldetexte.dart';
 import 'stick_meldung.dart';
@@ -482,6 +483,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   bool _hinweisWegFehlt = false;
   bool _sprungGeplant = false;
 
+  /// Die Frage "Auch für andere weiterreichen?" steht gerade da oder wird
+  /// gleich gestellt (home/nahbereich.dart).
+  bool _weiterFrageOffen = false;
+
   // ── Felder von home/teilen.dart
 
   /// Was aus einer anderen App geteilt wurde und noch auf Chat oder Senden
@@ -515,10 +520,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   bool sheet = false, panic = false, wiped = false, copied = false;
 
-  /// Wie oft die zwoelf Woerter auf 'phrase' kopiert wurden — ab dem ersten
-  /// Mal steht der Hinweis unter dem Knopf, und jedes weitere startet seine
-  /// Frist neu (identitaet.dart, _woerterKopierknopf).
-  int woerterKopiert = 0;
+  /// Wann die zwoelf Woerter auf 'phrase' zuletzt kopiert wurden: solange die
+  /// Ablage sie noch haelt, steht der Hinweis unter dem Knopf (identitaet.dart,
+  /// _woerterKopierknopf). NICHT WIE OFT: bis 25.12.2026 stand er nach "Wörter
+  /// noch einmal zeigen" wieder da, obwohl die Ablage laengst leer war.
+  DateTime? woerterKopiert;
 
   /// Was das letzte "Anfrage senden" bewirkt hat; null, solange es nichts zu
   /// sagen gibt. Bis 15.10.2026 ein bool, und "wahr" hiess immer "Anfrage
@@ -925,6 +931,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   void _raeumeOberflaecheAuf() {
     // Das Kamerafenster gehoert dem Mac, der Navigator kennt es nicht.
     if (_amMac) unawaited(QrKamera.schliesse());
+    // Gleich geht auch die Frage nach dem Weiterreichen zu. Das ist keine
+    // Antwort (home/nahbereich.dart).
+    _weiterFrageOffen = false;
     try {
       Navigator.maybeOf(context)?.popUntil((r) => r.isFirst);
     } catch (_) {
@@ -934,6 +943,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       });
     }
     ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+    Melder.raeume();
     sheet = false;
     panic = false;
     lockFehler = null;
@@ -1179,7 +1189,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     'n_sperre.bioAnderer': 'n_apple.bioHandAnderer', 'n_sperre.bioWoerter': 'n_apple.bioHandWoerter',
     'n_sperre.bioFertig': 'n_apple.bioHandFertig', 'n_sperre.neuNachFinger': 'n_apple.bioHandNeuNach',
     'n_sperre.neuBio': 'n_apple.bioHandNeu', 'n_sperre.nurBio': 'n_apple.bioHandNur',
-    'panicPwNoPw': 'n_apple.panikOhnePwHand',
+    'panicPwNoPw': 'n_apple.panikOhnePwHand', 'pwUnlockHint': 'n_apple.pwHinweisHand',
+    'n_sicher.torBeimStart': 'n_apple.torBeimStart', 'n_rest.torKartePc': 'n_apple.torKarte',
+    'n_rest.torKartePcSub': 'n_apple.torKarteSub', 'n_leitung.ratTor': 'n_apple.ratTor',
   };
 
   /// Am Rechner und im Browser "Geraet" statt "Telefon" — siehe

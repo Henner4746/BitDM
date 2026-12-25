@@ -101,7 +101,7 @@ void main() {
         reason: 'bis 25.09.2026 lebten sie in der Sicherungsdatei weiter');
     expect(inhalt['anhaenge'], isEmpty);
     expect(inhalt['reaktionen'], isEmpty);
-    expect(chats.anhaengeFuerSicherung(1 << 30), isEmpty);
+    expect(chats.anhaengeFuerSicherung(1 << 30).dabei, isEmpty);
   });
 
   // ═══════════════════════════════════════════════════════════════════ M2

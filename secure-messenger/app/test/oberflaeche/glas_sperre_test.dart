@@ -159,6 +159,20 @@ void main() {
     });
   });
 
+  testWidgets('NUR PASSWORT, QUER, GROSSE SCHRIFT: das Feld ist zu sehen, ohne zu rollen',
+      (tester) async {
+    for (final groesse in const [Size(667, 375), Size(874, 402)]) {
+      await gesperrt(tester, () => st.fuegePasswortHinzu(_pw), groesse: groesse, schrift: 1.5,
+          () async {
+        final feld = find.byKey(const ValueKey('sperre-passwort'));
+        expect(feld.hitTestable(), findsOneWidget, reason: '$groesse');
+        expect(tester.getRect(feld).bottom, lessThan(groesse.height));
+        expect(find.byKey(const ValueKey('sperre-erklaerung')), findsOneWidget);
+      });
+      break;
+    }
+  });
+
   testWidgets('NUR FINGERABDRUCK: nur dieser Knopf, wie bisher', (tester) async {
     await gesperrt(tester, st.fuegeBiometrieHinzu, () async {
       expect(find.text(_t('unlockDevPin')), findsNothing);

@@ -524,7 +524,8 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<void> setzeFernloeschung(Fernloeschung f) async => _fl = f;
   @override
-  Future<void> sendeLoeschanfrage(String contactId) async {}
+  Future<bool> sendeLoeschanfrage(String contactId) async =>
+      connectionState == ConnectionState.online;
   @override
   Stream<Fernloeschung> get fernloeschungAusgeloest => _flCtl.stream;
 

@@ -718,6 +718,7 @@ class ChatRepository {
       // und zeigt Anwesenheit. Das schaltet man ein, wenn man es will.
       naheAn: lies('nahe_an') == '1',
       weiterreichen: lies('weiterreichen') == '1',
+      weiterGefragt: lies('weiter_gefragt') == '1',
       // `!= '0'` und nicht `== '1'`: dieser ist ab Werk AN, ein fehlender
       // Eintrag muss also true ergeben. Bei den beiden darueber ist es
       // umgekehrt, und die Schreibweise ist der einzige Unterschied.
@@ -767,6 +768,7 @@ class ChatRepository {
       setze('nur_nahbereich', p.nurNahbereich ? '1' : '0');
       setze('nahe_an', p.naheAn ? '1' : '0');
       setze('weiterreichen', p.weiterreichen ? '1' : '0');
+      setze('weiter_gefragt', p.weiterGefragt ? '1' : '0');
       setze('auto_scroll', p.autoScroll ? '1' : '0');
       setze('bilder_holen', p.bilderHolen);
       setze('tipp_anzeige', p.tippAnzeige ? '1' : '0');
@@ -2373,8 +2375,9 @@ class ChatRepository {
   }
 
   /// Die geholten Anhaenge fuer eine Sicherung mit Dateien — ohne
-  /// Einmal-Ansichten, kleinste zuerst, bis [grenze] Bytes.
-  List<AnhangEintrag> anhaengeFuerSicherung(int grenze) {
+  /// Einmal-Ansichten, kleinste zuerst, bis [grenze] Bytes. `ohne` sind die, die
+  /// nicht mehr hineinpassen: das muss jemand erfahren.
+  ({List<AnhangEintrag> dabei, List<AnhangEintrag> ohne}) anhaengeFuerSicherung(int grenze) {
     // Dieselbe Regel wie in [sicherungsInhalt]: nichts, was verschwinden soll.
     final zeilen = db.raw.select(
         'SELECT a.* FROM anhaenge a JOIN messages m ON m.chat_id = a.chat_id '
@@ -2383,15 +2386,14 @@ class ChatRepository {
         '  AND m.expires_at IS NULL '
         'ORDER BY a.groesse',
         [AnhangZustand.da.index]);
-    final aus = <AnhangEintrag>[];
+    final dabei = <AnhangEintrag>[], ohne = <AnhangEintrag>[];
     var summe = 0;
     for (final r in zeilen) {
       final a = _zuAnhang(r);
-      if (summe + a.groesse > grenze) break;
       summe += a.groesse;
-      aus.add(a);
+      (summe > grenze ? ohne : dabei).add(a);
     }
-    return aus;
+    return (dabei: dabei, ohne: ohne);
   }
 
   /// Spielt eine Sicherung ein, OHNE Vorhandenes zu ueberschreiben.

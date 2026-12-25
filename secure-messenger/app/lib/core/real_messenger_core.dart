@@ -552,6 +552,14 @@ class RealMessengerCore implements MessengerCore {
   /// (§12.4) — null, wenn er liefert, was wir kennen.
   int? _relayVerschweigt;
 
+  /// Ob der Server dieses Geraet nicht hereinlaesst, WEIL ER EINE AELTERE
+  /// GERAETELISTE HAT, als es selbst schon kennt: er hat Daten verloren, und ein
+  /// anderes Geraet meldete sich zuerst neu an. Zurueck geht dieses hier nicht
+  /// ([_nimmListe]), und bis 25.12.2026 stand nur "Keine Verbindung" da, mit dem
+  /// Rat, das Netz zu pruefen.
+  bool get listeBeimServerAelter => _listeBeimServerAelter;
+  bool _listeBeimServerAelter = false;
+
   /// Bis zu welcher eigenen Epoche schon mit dem Relay verglichen wurde.
   int? _verglichenBis;
 
@@ -1696,6 +1704,7 @@ class RealMessengerCore implements MessengerCore {
       if (ueberholt()) return _gibAuf(relay);
 
       _merkeAbsage(null);
+      _listeBeimServerAelter = false;
       _setzeVerbindung(ConnectionState.online);
       _planeGeraeusch();
       // DIE EIGENEN GERAETE NACH JEDEM VERBINDEN, nicht nach dem
@@ -1738,6 +1747,9 @@ class RealMessengerCore implements MessengerCore {
       // (app_state `_planeWiederverbindung`), und der liest [abgewiesen] und
       // [relayWarten].
       _merkeAbsage(fehler);
+      _listeBeimServerAelter = _relayVerschweigt != null &&
+          fehler is RelayException &&
+          fehler.geraetPasstNicht;
       await _raeumeVerbindungAb();
       _setzeVerbindung(ConnectionState.error);
     }
@@ -4114,10 +4126,15 @@ class RealMessengerCore implements MessengerCore {
   }
 
   @override
-  Future<void> sendeLoeschanfrage(String contactId) async {
+  Future<bool> sendeLoeschanfrage(String contactId) async {
     _fordereChat(contactId);
-    await _sendeSteuerung(
+    final seq = await _sendeSteuerung(
         contactId, Payload.control(PayloadKind.loeschanfrage, _neueId(), DateTime.now().toUtc()));
+    // GERADE HIER MUSS DER SATZ STIMMEN. Bis 25.12.2026 hiess es auch ohne Netz
+    // "Loeschanfrage gesendet", und die Bitte lag noch auf diesem Geraet.
+    return seq == null ||
+        (_ausgangDraussen[seq]?.isNotEmpty ?? false) ||
+        !(_chats?.ausgang().any((a) => a.seq == seq) ?? false);
   }
 
   void _nimmLoeschanfrage(String von, Payload p) {
@@ -5823,6 +5840,7 @@ class RealMessengerCore implements MessengerCore {
       throw const NotInitializedException();
     }
     final inhalt = chats.sicherungsInhalt()..addAll(sicherungDazu(chats, _prefs));
+    _sicherungOhne = const [];
     if (mitDateien) {
       // Sonst fehlten sie in der Sicherung, und niemand erfuehre es.
       if (BrowserDateisystem.aktiv?.klemmt ?? false) throw const AnhangSpeicherKlemmt();
@@ -5833,10 +5851,18 @@ class RealMessengerCore implements MessengerCore {
         await Sicherung.schluessel(entropie));
   }
 
+  /// Was in die letzte Sicherung "mit Dateien" nicht mehr hineinpasste. Bis
+  /// 25.12.2026 sagte es niemand: nach einem Umzug fehlte die groesste Datei,
+  /// und nach 14 Tagen war sie auch im Zwischenlager weg.
+  List<AnhangEintrag> get sicherungOhne => _sicherungOhne;
+  List<AnhangEintrag> _sicherungOhne = const [];
+
   /// DIE DATEIEN SELBST — bis zur Grenze. Vorher standen nur die Anleitungen
   /// darin, und die gehen nach 14 Tagen ins Leere.
   Stream<SicherungsDatei> _dateienFuerSicherung(ChatRepository chats) async* {
-    for (final a in chats.anhaengeFuerSicherung(Sicherung.dateienGrenze)) {
+    final wahl = chats.anhaengeFuerSicherung(Sicherung.dateienGrenze);
+    _sicherungOhne = wahl.ohne;
+    for (final a in wahl.dabei) {
       final f = File(a.pfad!);
       if (!await f.exists()) continue;
       yield (
@@ -6457,9 +6483,10 @@ class RealMessengerCore implements MessengerCore {
   /// ein Widerruf trifft kein zweites Mal, eine Zu- oder Absage gilt nur fuer
   /// eine offene eigene Anfrage — siehe [_bestaetigeKontakt]), deshalb schadet
   /// es nicht, wenn sie bei einem mehrdeutigen Fehlschlag doppelt hinausgeht.
-  Future<void> _sendeSteuerung(String an, Payload p) async {
+  /// Zurueck kommt ihre Nummer im Ausgang, oder null in den Notizen.
+  Future<int?> _sendeSteuerung(String an, Payload p) async {
     final chats = _chats;
-    if (chats == null) return;
+    if (chats == null) return null;
     // IN DEN NOTIZEN gibt es kein Gegenueber — aber die eigenen anderen
     // Geraete. Bis 25.09.2026 blieben Bearbeiten, Loeschen, Reaktion und
     // Anheften in den Notizen auf dem Geraet, auf dem sie passierten; jetzt
@@ -6467,10 +6494,11 @@ class RealMessengerCore implements MessengerCore {
     if (an == myId) {
       final store = _store;
       if (store != null) await _spiegleNotiz(store, p);
-      return;
+      return null;
     }
     final seq = chats.legeInAusgang(an, p.toBytes());
     await _versucheAusgang(seq, an, p);
+    return seq;
   }
 
   Future<void> _versucheAusgang(int seq, String an, Payload p,
@@ -8783,8 +8811,9 @@ class RealMessengerCore implements MessengerCore {
         ? (s as AlsGanzesLoeschbar).loescheRest(still: still)
         : s.delete()).then<void>((_) {
       _eintragBlieb = false;
-      // Hielt jemand die Datenbank fest, geht sie beim naechsten Start.
-      if (!alles || !_datenbankLiegtDa) _loescheMerker();
+      // Hielt jemand die Datenbank oder einen Anhang fest, geht es beim
+      // naechsten Start weiter.
+      if (!alles || !_datenbankLiegtDa && !_dateienBlieben) _loescheMerker();
     });
     _eintragGeht = lauf.then((_) {}, onError: (_) {});
     return lauf;
@@ -8856,6 +8885,9 @@ class RealMessengerCore implements MessengerCore {
   /// antwortet, nicht: das spaete Ja kaeme sonst nach dem Schreiben.
   Future<void> _wartAufLoeschen() async {
     await _loeschLauf;
+    // DER REST VON VORHER, bevor es hier wieder Eigenes gibt: neben der neuen
+    // Datenbank gilt der Vermerk nicht mehr.
+    if (_dateienBlieben) _loescheAnhangOrdner();
     await _eintragGeht?.timeout(schluesselGeduld);
     if (!_eintragBlieb) return;
     try {
@@ -9089,19 +9121,7 @@ class RealMessengerCore implements MessengerCore {
       }
     }
 
-    void raeumeOrdner(Directory Function() ordner) => raeume(() {
-          final o = ordner();
-          if (o.existsSync()) o.deleteSync(recursive: true);
-        });
-
-    raeume(_raeumeKlartextAuf);
-    raeumeOrdner(() => _klarOrdner);
-    // Dazu die Sprachaufnahmen (SprachKanal.kt legt sie unter
-    // filesDir/sprache ab) — bis 25.09.2026 ueberlebten sie jedes Loeschen,
-    // unverschluesselt, auch die gesendeten Einmal-Nachrichten.
-    for (final name in const ['anhaenge', 'sprache']) {
-      raeumeOrdner(() => Directory('${File(databasePath).parent.path}/$name'));
-    }
+    _loescheAnhangOrdner();
     // Und auf Android der Zwischenspeicher der App (Kopien beim Versand,
     // bereinigte Bilder, Sicherungen auf dem Weg). Er liegt neben files/
     // und gehoert nur dieser App. NICHT auf dem Desktop: dort ist das
@@ -9142,6 +9162,80 @@ class RealMessengerCore implements MessengerCore {
       _alteDatenImBrowser = false;
     } catch (e, s) {
       merke(e, s);
+    }
+    // NOCH EIN PAAR MAL, zusammen eine knappe halbe Sekunde: unter Windows
+    // schauen Virenscanner und Suchindex kurz in jede Datei.
+    for (var i = 1; _dateienBlieben && i < 4; i++) {
+      await Future<void>.delayed(Duration(milliseconds: 70 * i));
+      _loescheAnhangOrdner();
+    }
+  }
+
+  /// Ob [_loescheAnhangOrdner] eine Datei nicht wegbekam: sie ist geschuetzt,
+  /// oder unter Windows hat sie ein anderes Programm offen. Der Vermerk bleibt
+  /// dann liegen ([_loescheEintrag]), und der naechste Start raeumt sie weg.
+  ///
+  /// GESAGT WIRD ES NUR NACH DEM KNOPF (notfall.dart, `_sagObRestBlieb`). Bis
+  /// 25.12.2026 fiel ein solcher Rest niemandem auf: BitDM meldete, alles sei
+  /// geloescht, und sah auch spaeter nicht mehr nach.
+  bool get dateienBlieben => _dateienBlieben;
+  bool _dateienBlieben = false;
+
+  /// Die drei Ordner, in denen Dateien aus Nachrichten liegen.
+  void _loescheAnhangOrdner() {
+    var blieb = false;
+    void weg(Directory Function() ordner) {
+      try {
+        final o = ordner();
+        if (!o.existsSync()) return;
+        try {
+          o.deleteSync(recursive: true);
+        } on FileSystemException {
+          // DAS LOESCHEN EINES ORDNERS HOERT BEIM ERSTEN FEHLER AUF. Eine Datei,
+          // die sich nicht entfernen laesst, darf die anderen nicht retten.
+          _loescheEinzeln(o);
+        }
+        if (o.existsSync()) blieb = true;
+      } on FileSystemException {
+        blieb = true;
+      } on UnsupportedError {
+        // Im Browser wirft `Platform`. Seine Dateien gehen ganz am Ende
+        // ([BrowserDateisystem.vernichte]).
+      }
+    }
+
+    try {
+      _raeumeKlartextAuf();
+    } on Object {
+      // Der ganze Ordner geht gleich mit.
+    }
+    weg(() => _klarOrdner);
+    // Dazu die Sprachaufnahmen (SprachKanal.kt legt sie unter
+    // filesDir/sprache ab) — bis 25.09.2026 ueberlebten sie jedes Loeschen,
+    // unverschluesselt, auch die gesendeten Einmal-Nachrichten.
+    for (final name in const ['anhaenge', 'sprache']) {
+      weg(() => Directory('${File(databasePath).parent.path}/$name'));
+    }
+    _dateienBlieben = blieb;
+  }
+
+  /// Alles in [o], was geht, und [o] selbst, wenn nichts uebrig ist.
+  static void _loescheEinzeln(Directory o) {
+    for (final e in o.listSync(followLinks: false)) {
+      if (e is Directory) {
+        _loescheEinzeln(e);
+      } else {
+        try {
+          e.deleteSync();
+        } on FileSystemException {
+          // Bleibt, siehe [dateienBlieben].
+        }
+      }
+    }
+    try {
+      o.deleteSync();
+    } on FileSystemException {
+      // Es ist noch etwas darin.
     }
   }
 

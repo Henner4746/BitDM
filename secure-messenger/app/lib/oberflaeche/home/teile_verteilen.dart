@@ -68,7 +68,7 @@ extension _TeileVerteilen on _HomeState {
   Future<void> _verteileTeile(List<Teil> teile, int k) async {
     // Nummer -> Kontakt. Nur fuer dieses Blatt: aufgeschrieben wird nirgends,
     // wer einen Teil hat. Das waere eine Liste der Leute, die man fragen muss.
-    final gesendet = <int, String>{};
+    final gesendet = <int, ({String an, String? nachricht})>{};
     final kopiert = <int>{};
     int verteilt() => {...gesendet.keys, ...kopiert}.length;
 
@@ -79,10 +79,14 @@ extension _TeileVerteilen on _HomeState {
         builder: (ctx) => StatefulBuilder(
           // Kopieren und Senden dauern. Ist das Blatt bis dahin zu, wird nur
           // noch gemerkt und nichts mehr gezeichnet.
-          builder: (ctx, neu) => _teileBlatt(teile, k, gesendet, kopiert, verteilt(), (tun) {
-            tun();
-            if (ctx.mounted) neu(() {});
-          }),
+          builder: (ctx, neu) => ListenableBuilder(
+            // "Wartet" wird zu "Gesendet", sobald der Teil hinausging.
+            listenable: st,
+            builder: (_, _) => _teileBlatt(teile, k, gesendet, kopiert, verteilt(), (tun) {
+              tun();
+              if (ctx.mounted) neu(() {});
+            }),
+          ),
         ),
       );
       // Gesperrt oder geloescht: dann hat es niemand geschlossen.
@@ -114,8 +118,19 @@ extension _TeileVerteilen on _HomeState {
     }
   }
 
-  Widget _teileBlatt(List<Teil> teile, int k, Map<int, String> gesendet, Set<int> kopiert,
-      int verteilt, void Function(void Function()) neu) {
+  /// Was neben einem verschickten Teil steht. OHNE NETZ LIEGT ER NOCH HIER, und
+  /// bis 25.12.2026 stand trotzdem "Gesendet an …" da.
+  String _teilStand(({String an, String? nachricht}) g) {
+    return t(_teilWartet(g) ? 'n_notfall.teilWartet' : 'n_notfall.teilBei')
+        .replaceFirst('{name}', kontaktEinzeilig(g.an));
+  }
+
+  bool _teilWartet(({String an, String? nachricht}) g) =>
+      st.verbindung != ConnectionState.online &&
+      st.verlaufVon(g.an).any((m) => m.id == g.nachricht && !m.status.istDraussen);
+
+  Widget _teileBlatt(List<Teil> teile, int k, Map<int, ({String an, String? nachricht})> gesendet,
+      Set<int> kopiert, int verteilt, void Function(void Function()) neu) {
     final n = teile.length;
     final kontakte = st.schreibbareKontakte.where((x) => !st.istNotizen(x.id)).length;
     return SafeArea(
@@ -158,7 +173,7 @@ extension _TeileVerteilen on _HomeState {
                   const SizedBox(height: 3),
                   Text(
                       gesendet[i] != null
-                          ? t('n_notfall.teilBei').replaceFirst('{name}', kontaktEinzeilig(gesendet[i]!))
+                          ? _teilStand(gesendet[i]!)
                           : t('n_notfall.teilKopiert'),
                       style: mono(size: 11.5, weight: FontWeight.w600, color: p.accLight, height: 1.4)),
                 ],
@@ -187,8 +202,10 @@ extension _TeileVerteilen on _HomeState {
   }
 
   /// Schickt einen Teil verschluesselt an einen Kontakt, nach einer Nachfrage
-  /// mit Namen. Gibt den Kontakt zurueck, oder null, wenn nichts hinausging.
-  Future<String?> _sendeTeil(Teil teil, int i, int k, Map<int, String> gesendet) async {
+  /// mit Namen. Gibt den Kontakt und die Nachricht zurueck, oder null, wenn
+  /// nichts hinausging.
+  Future<({String an, String? nachricht})?> _sendeTeil(
+      Teil teil, int i, int k, Map<int, ({String an, String? nachricht})> gesendet) async {
     final kandidaten = st.schreibbareKontakte.where((x) => !st.istNotizen(x.id)).toList();
     if (kandidaten.isEmpty) {
       _hinweis(t('trustNoContacts'));
@@ -197,7 +214,7 @@ extension _TeileVerteilen on _HomeState {
     String? schon(String id) {
       final nummern = [
         for (final e in gesendet.entries)
-          if (e.value == id && e.key != i) '${e.key + 1}',
+          if (e.value.an == id && e.key != i) '${e.key + 1}',
       ];
       return nummern.isEmpty ? null : nummern.join(', ');
     }
@@ -250,7 +267,17 @@ extension _TeileVerteilen on _HomeState {
     // hier im Klartext, und die frische Anmeldung vor "Teile erzeugen" waere
     // mit einem Blick in den Verlauf umgangen.
     final ging = await st.senden(ziel, '${t('trustMsg')}\n\n${teil.alsText()}', geheim: true);
-    _hinweis(t(ging ? 'trustSent' : 'n_pcstart.teilNicht'));
-    return ging ? ziel : null;
+    if (!ging) {
+      _hinweis(t('n_pcstart.teilNicht'));
+      return null;
+    }
+    final weg = (
+      an: ziel,
+      nachricht: st.verlaufVon(ziel).where((m) => m.isMine).lastOrNull?.id,
+    );
+    final wartet = _teilWartet(weg);
+    _hinweis(t(wartet ? 'n_notfall.teilWartetSatz' : 'trustSent'),
+        dauer: Duration(seconds: wartet ? 5 : 2));
+    return weg;
   }
 }

@@ -366,6 +366,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// (docs/GERAETEABMELDUNG.md §12.4).
   int? get relayVerschweigtListe => _echt?.relayVerschweigtListe;
 
+  /// Siehe [RealMessengerCore.listeBeimServerAelter].
+  bool get listeBeimServerAelter => _echt?.listeBeimServerAelter ?? false;
+
   /// Gibt es von der Gegenstelle dieses Chats zwei Fassungen derselben
   /// Epoche (§12.3 Regel 5)? Der Kern meldet das als
   /// [ContactEventType.deviceListConflict], das laedt neu.
@@ -949,6 +952,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       await _loescheStill();
       notifyListeners();
       return false;
+    } on EntsperrenAbgebrochen {
+      rethrow;
     } on UnlockFailedException {
       return false;
     } finally {
@@ -2220,6 +2225,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // [_planeFernloeschung]); nur ihr Stand wird hier vergessen.
     _vergissAngezeigtes();
     fernloeschung = const Fernloeschung();
+    fernloeschungBekannt = false;
   }
 
   /// Vergisst alles, was die Oberflaeche aus der Datenbank geholt hat — beim
@@ -2610,6 +2616,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Fernloeschung fernloeschung = const Fernloeschung();
   Timer? _fernTakt;
 
+  /// Ob [fernloeschung] seit dem Oeffnen schon aus der Datenbank gelesen ist.
+  /// Bis dahin sagt "keine faellig" nichts: beim Start meldet sich der Zustand
+  /// ein paar Mal, bevor sie an der Reihe ist.
+  bool fernloeschungBekannt = false;
+
   Future<void> _ladeFernloeschung({bool entsperrt = false}) async {
     try {
       fernloeschung = await core.getFernloeschung();
@@ -2634,6 +2645,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       }
     } on MessengerException {
       return;
+    } finally {
+      fernloeschungBekannt = true;
     }
     _planeFernloeschung(entsperrt: entsperrt);
   }
@@ -2730,7 +2743,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> brichFernloeschungAb() => setzeFernloeschung(
       fernloeschung.copyWith(anfragen: const {}, ohneFaellig: true));
 
-  Future<void> sendeLoeschanfrage(String contactId) => core.sendeLoeschanfrage(contactId);
+  /// false: wartet noch auf eine Verbindung.
+  Future<bool> sendeLoeschanfrage(String contactId) => core.sendeLoeschanfrage(contactId);
 
   /// Stellt den Wecker auf die Faelligkeit, nach dem Start und nach jedem
   /// Entsperren.
@@ -2777,16 +2791,39 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   void _beginneLetzteFrist() {
     _fernTakt?.cancel();
     _fernLetzteFrist = true;
-    _fernTakt = Timer(fernNachfrist, () => unawaited(_loescheStill()));
+    final lief = stoppuhr()..start();
+    _fernTakt = Timer(fernNachfrist, () {
+      // VIEL ZU SPAET heisst: das iPhone hatte BitDM angehalten. Der Wecker
+      // klingelt dann beim Aufwachen, manchmal noch vor der Meldung, dass BitDM
+      // wieder vorn ist, und bis 25.12.2026 war in dem Augenblick alles weg.
+      if (!_fernVerlaengert && lief.elapsed > fernNachfrist + _fernToleranz) {
+        _fernBeimZurueckkommen();
+      } else {
+        unawaited(_loescheStill());
+      }
+    });
   }
+
+  /// So ungenau darf ein Wecker sein, ohne dass BitDM angehalten war.
+  static const Duration _fernToleranz = Duration(seconds: 3);
+
+  /// Misst, wie lange der letzte Wecker wirklich lief. Nur fuer Tests ersetzbar.
+  @visibleForTesting
+  static Stopwatch Function() stoppuhr = Stopwatch.new;
 
   /// BitDM lief noch und kommt wieder nach vorn, waehrend die letzte Frist
   /// laeuft: auch dann volle [fernNachfrist], am Sperrbildschirm wie offen.
   ///
+  /// AUCH, WENN DER WECKER SIE NOCH GAR NICHT BEGONNEN HAT: schlief das Geraet,
+  /// schlief er mit, und der Balken zeigte eine Zeit, die laengst vorbei war.
+  ///
   /// EINMAL JE COUNTDOWN. Hier hat sich niemand ausgewiesen; ohne die Grenze
   /// hielte staendiges Weglegen und Zurueckholen die Loeschung auf.
   void _fernBeimZurueckkommen() {
-    if (!_fernLetzteFrist || _fernVerlaengert) return;
+    if (_fernVerlaengert) return;
+    final verschlafen =
+        fernFrist?.isBefore(DateTime.now().toUtc().add(fernNachfrist)) ?? false;
+    if (!_fernLetzteFrist && !verschlafen) return;
     _fernVerlaengert = true;
     fernFrist = DateTime.now().toUtc().add(fernNachfrist);
     _beginneLetzteFrist();
@@ -4232,6 +4269,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         (e) => e.copyWith(sicherungSeit: DateTime.now().toUtc()));
   }
 
+  /// Welche Dateien in der letzten Sicherung fehlen, weil sie voll war.
+  List<AnhangEintrag> get sicherungOhne => _echt?.sicherungOhne ?? const [];
+
   /// Erstellt die Sicherung und laesst den Nutzer einen Ort waehlen.
   /// Rueckgabe: wo sie liegt, oder null, wenn abgebrochen. Und ob sie dort
   /// nachweislich ganz ist (DateiWahl.speichereSicherung).
@@ -5628,7 +5668,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     try {
       await _verbindeVorDemTest();
       await Verbindungstest(k.testUmgebung,
-              absage: verbindung == ConnectionState.online ? null : relayAbsage)
+              absage: verbindung == ConnectionState.online ? null : relayAbsage,
+              listeAelter: listeBeimServerAelter)
           .lauf(beiSchritt: (s) {
         testSchritte.add(s);
         notifyListeners();
@@ -6241,6 +6282,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     unawaited(_raeumeRestNach());
   }
 
+  /// Ob beim Loeschen eine Datei liegen blieb. BitDM versucht es beim naechsten
+  /// Start wieder; gesagt wird es nur dem, der in Ruhe selbst loescht.
+  bool get restBlieb =>
+      (tresor?.restGeblieben ?? false) || (_echt?.dateienBlieben ?? false);
+
   /// Ob nach dem Loeschen nur noch der Eintrag im Schluesselbund steht, weil der
   /// gesperrt ist. Nur unter Linux; fuer die Rueckfrage nach dem Knopf.
   bool get nurSchluesselbundOffen =>
@@ -6376,6 +6422,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _fernTakt = null;
     _fernLetzteFrist = false;
     fernloeschung = const Fernloeschung();
+    fernloeschungBekannt = false;
     fernFrist = null;
     _fernNachfrist = false;
     _verbindeNachAbbruch = false;

@@ -364,6 +364,46 @@ extension _Wiederherstellung on _HomeState {
     );
   }
 
+  /// Ein eingegebenes Wort mit seiner Nummer. [falsch]: es steht nicht in der
+  /// Liste. DANN MIT ZEICHEN UND FUER VORLESEPROGRAMME GESAGT: bis 25.12.2026
+  /// unterschied es sich nur in der Farbe, in "Liquid Glass" kaum zu sehen.
+  Widget _wortKaestchen(int i, String wort, {required bool falsch}) {
+    final f = _apple;
+    final farbe = !falsch ? p.muted : f?.text ?? p.tintInk;
+    return Semantics(
+      container: true,
+      label: falsch ? '${i + 1} $wort, ${t('n_einstieg.wortFremd')}' : null,
+      excludeSemantics: falsch,
+      child: Container(
+        key: falsch ? ValueKey('wort-falsch-$i') : null,
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: _deko(
+            color: !falsch
+                ? p.surf
+                : f == null
+                    ? p.tint
+                    // Dieselbe Farbe wie der Hinweis darunter.
+                    : f.orange.withValues(alpha: f.dunkel ? 0.3 : 0.24),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+                color: !falsch
+                    ? p.line
+                    : f == null
+                        ? p.accent
+                        : f.orange)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (falsch) ...[
+            f == null
+                ? Text('!', style: mono(size: 11.5, weight: FontWeight.w700, color: p.tintInk))
+                : Zeichen('exclamationmark.triangle.fill', groesse: 11, farbe: f.orange),
+            const SizedBox(width: 5),
+          ],
+          Flexible(child: Text('${i + 1} $wort', style: mono(size: 11.5, color: farbe))),
+        ]),
+      ),
+    );
+  }
+
   /// Das Feld fuer die zwoelf Woerter mit Einfuegen, Zaehler, den Woertern
   /// einzeln und der Meldung darunter. Fuer das Wiederherstellen und fuer den
   /// Sperrbildschirm (home/sperre.dart). [fertig] liegt auf Strg+Eingabe.
@@ -389,7 +429,12 @@ extension _Wiederherstellung on _HomeState {
         // Eingabe ist am Schreibtisch die uebliche Abkuerzung fuer "fertig" in
         // einem mehrzeiligen Feld — ohne sie war der wichtigste Bildschirm der
         // App ohne Maus nicht zu bedienen.
-        _mitStrgEingabe(
+        // MIT SCHLUESSEL: auf dem iPhone faellt mit der Tastatur der Absatz darueber
+        // weg. Ohne ihn baute Flutter das Feld dabei neu, es verlor die Verbindung,
+        // und die Tastatur ging gleich wieder zu (Funktionstest vom 25.12.2026).
+        KeyedSubtree(
+          key: const ValueKey('phrasen-feld'),
+          child: _mitStrgEingabe(
           fertig,
           Container(
           decoration: _apple != null && appleHand
@@ -420,6 +465,7 @@ extension _Wiederherstellung on _HomeState {
                 hintText: t('restoreHint'),
                 hintStyle: mono(size: 13, color: p.dim, height: 1.6)),
           )),
+        ),
         ),
         ),
         const SizedBox(height: 6),
@@ -454,18 +500,7 @@ extension _Wiederherstellung on _HomeState {
         if (woerter.isNotEmpty && !_teileImFeld)
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (var i = 0; i < woerter.length; i++)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: _deko(
-                    color: unbekannt.contains(i) ? p.tint : p.surf,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                        color: unbekannt.contains(i) ? p.accent : p.line)),
-                child: Text('${i + 1} ${woerter[i]}',
-                    style: mono(
-                        size: 11.5,
-                        color: unbekannt.contains(i) ? p.tintInk : p.muted)),
-              ),
+              _wortKaestchen(i, woerter[i], falsch: unbekannt.contains(i)),
           ]),
 
         if (restoreFehler != null) ...[

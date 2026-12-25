@@ -319,6 +319,12 @@ extension _Sperre on _HomeState {
     );
   }
 
+  /// Ein Handy quer mit offener Tastatur: Platz fuer Feld und Knopf, mehr nicht.
+  bool get _sperreKnapp {
+    final mq = MediaQuery.of(context);
+    return mq.viewInsets.bottom > 0 && mq.size.height - mq.viewInsets.bottom < 260;
+  }
+
   /// Ob am Sperrbildschirm NUR ein Passwort weiterhilft. Dann steht das Feld
   /// gleich da: ein Knopf, der erst ein Fenster mit dem Feld oeffnet, ist am
   /// Rechner bei jedem Entsperren ein Klick zu viel.
@@ -335,12 +341,17 @@ extension _Sperre on _HomeState {
         _geheimFeld(pwCtl, t('pwHint'),
             feldKey: const ValueKey('sperre-passwort'),
             fokus: _pwFokus,
+            // MIT DER TASTATUR ROLLT DER KNOPF MIT INS BILD, nicht nur das Feld: quer
+            // lag "Entsperren" sonst dahinter.
+            luftUnten: _sperreKnapp ? MediaQuery.textScalerOf(context).scale(13) * 1.6 + 60 : null,
             beiFertig: _entsperreMitFeld,
             beiAenderung: () {
               if (lockFehler != null) setState(() => lockFehler = null);
             }),
-        const SizedBox(height: 6),
-        Text(t('pwUnlockHint'), style: mono(size: 11, color: p.dim, height: 1.5)),
+        if (!_sperreKnapp) ...[
+          const SizedBox(height: 6),
+          Text(t('pwUnlockHint'), style: mono(size: 11, color: p.dim, height: 1.5)),
+        ],
         const SizedBox(height: 12),
         outlineBtn(t(_oeffnetGerade ? 'n_sperre.laeuft' : 'unlock'),
             _oeffnetGerade ? null : _entsperreMitFeld,
@@ -454,6 +465,9 @@ extension _Sperre on _HomeState {
       restoreFehler = fehler == null ? null : t(fehler);
     });
     if (fehler == null && !st.gesperrt) {
+      // LAEUFT EINE FERNLOESCHUNG, zaehlt nur ihr Balken, siehe
+      // [_erinnereAnWoerter]. Die Sperre laesst sich danach einrichten.
+      if (st.fernloeschung.faellig != null) return st.verwirfNachweis();
       await _bieteNeueSperre(t(st.faktoren.isEmpty
           ? 'n_sperre.neuNachSchaden'
           : 'n_sperre.neuNachWoertern'));
@@ -516,11 +530,13 @@ extension _Sperre on _HomeState {
   /// Der letzte Ausweg: alles auf diesem Geraet loeschen. ZWEI RUECKFRAGEN —
   /// die erste sagt, was weg ist, die zweite, dass es endgueltig ist.
   Future<void> _setzeGeraetZurueck() async {
-    Future<bool> frage(String titel, String text, String ja, Key key) async =>
+    Future<bool> frage(String titel, String text, String ja, Key key,
+            {bool endgueltig = false}) async =>
         await showDialog<bool>(
           context: context,
           builder: (ctx) => Rueckfrage(
             key: key,
+            warnend: endgueltig,
             backgroundColor: p.surf,
             title: Text(titel, style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
             content: SingleChildScrollView(
@@ -544,7 +560,7 @@ extension _Sperre on _HomeState {
     }
     if (!mounted ||
         !await frage(t('n_sperre.reset2Titel'), t('n_sperre.reset2Text'),
-            t('n_sperre.reset2Ja'), const ValueKey('zuruecksetzen-2'))) {
+            t('n_sperre.reset2Ja'), const ValueKey('zuruecksetzen-2'), endgueltig: true)) {
       return;
     }
     if (!mounted || !st.gesperrt || _oeffnetGerade) return;
@@ -634,6 +650,8 @@ extension _Sperre on _HomeState {
       if (!ok && !leise && mounted && st.hatIdentitaet) {
         setState(() => lockFehler = t('unlockFailed'));
       }
+    } on EntsperrenAbgebrochen {
+      // Er weiss, was er getan hat.
     } on UnlockFailedException {
       // ABSICHTLICH OHNE GRUND: falsches Passwort, abgebrochene Anmeldung und
       // beschaedigtes Fach sollen von aussen gleich aussehen. Ein Fehler, der
@@ -653,7 +671,7 @@ extension _Sperre on _HomeState {
   /// gleich anbieten, sie neu einzurichten. Sonst scheitern sie beim naechsten
   /// Mal wieder.
   Future<void> _nachEntsperren() async {
-    if (!mounted || st.gesperrt) return;
+    if (!mounted || st.gesperrt || st.fernloeschung.faellig != null) return;
     final art = neuEinrichten.keys.where(st.ungueltigeFaktoren.contains).firstOrNull;
     if (art == null) return;
     await _bieteNeueSperre(t(neuEinrichten[art]!.offen),
@@ -765,6 +783,8 @@ extension _Sperre on _HomeState {
       // frisch aussehenden App verriete, dass gerade etwas geschah.
       if (ok != true && st.hatIdentitaet) sag(t('unlockFailed'));
       return ok == true;
+    } on EntsperrenAbgebrochen {
+      return false;
     } on AnmeldungFehlgeschlagen catch (e) {
       if (!e.abgebrochen) sag(t(e.grund));
       return false;

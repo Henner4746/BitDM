@@ -323,6 +323,20 @@ void main() {
       await t.pump(const Duration(seconds: 3));
     }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
+    for (final sprache in const ['de', 'en']) {
+      testWidgets('AUF DEM iPHONE ist weder von Orbot noch von einem Rechner die Rede ($sprache)',
+          (t) async {
+        TorHinweis.antwortet = (_) async => false;
+        await mitTor(t, sprache: sprache);
+        expect(karte, findsOneWidget);
+        for (final wort in ['Orbot', 'Rechner', 'computer', 'Starte Tor', 'Start Tor']) {
+          expect(find.descendant(of: karte, matching: find.textContaining(wort)), findsNothing);
+        }
+        expect(find.descendant(of: karte, matching: find.textContaining('iPhone')), findsWidgets);
+        await t.pump(const Duration(seconds: 3));
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+    }
+
     for (final (g, s) in const [
       (Size(360, 640), 2.0),
       (Size(411, 891), 1.5),

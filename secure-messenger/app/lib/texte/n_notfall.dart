@@ -49,6 +49,9 @@ const Map<String, Map<String, String>> texteNNotfall = {
         '{name} already has part {j}. Better give each part to a different person. Whoever has {k} parts has your identity.',
     'n_notfall.teilSenden': 'Send',
     'n_notfall.teilBei': 'Sent to {name}',
+    // Ohne Verbindung.
+    'n_notfall.teilWartet': 'Goes to {name} as soon as there is a connection',
+    'n_notfall.teilWartetSatz': 'Saved. The part goes out as soon as there is a connection.',
     'n_notfall.teilKopiert': 'Copied',
     'n_notfall.teileStand': '{n} of {von} parts handed out. You need at least {k}.',
     'n_notfall.teileKontakte':
@@ -102,6 +105,9 @@ const Map<String, Map<String, String>> texteNNotfall = {
         '{name} hat schon Teil {j}. Gib jeden Teil lieber einer anderen Person. Wer {k} Teile hat, hat deine Identität.',
     'n_notfall.teilSenden': 'Senden',
     'n_notfall.teilBei': 'Gesendet an {name}',
+    'n_notfall.teilWartet': 'Geht an {name}, sobald eine Verbindung da ist',
+    'n_notfall.teilWartetSatz':
+        'Gespeichert. Der Teil geht hinaus, sobald eine Verbindung da ist.',
     'n_notfall.teilKopiert': 'Kopiert',
     'n_notfall.teileStand': '{n} von {von} Teilen verteilt. Mindestens {k} müssen es sein.',
     'n_notfall.teileKontakte':

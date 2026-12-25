@@ -25,6 +25,12 @@ class _Basis implements SecretStore {
 
 const _pw = 'ein ziemlich langes Passwort 123';
 
+/// Eine Uhr, nach der jeder Wecker viel zu spaet kam: das iPhone hielt BitDM an.
+class _Angehalten extends Stopwatch {
+  @override
+  Duration get elapsed => const Duration(minutes: 5);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory ordner;
@@ -41,6 +47,7 @@ void main() {
             datei: vaultDateiIn(ordner.path), basis: _Basis(), jetzt: () => 1000));
   });
   tearDown(() {
+    AppState.stoppuhr = Stopwatch.new;
     st.dispose();
     try {
       ordner.deleteSync(recursive: true);
@@ -107,6 +114,38 @@ void main() {
     await tu(t, st.boot);
     await spaeter(t, const Duration(seconds: 11));
     expect(st.hatIdentitaet, isFalse, reason: 'Weglegen und Zurueckholen hielt sie auf');
+  });
+
+  testWidgets('DAS iPHONE HIELT BitDM IN DEN LETZTEN 60 SEKUNDEN AN: der Wecker klingelt beim '
+      'Aufwachen, noch bevor BitDM vorn ist. Volle 60 Sekunden, aber nur einmal', (t) async {
+    await faelligIn(const Duration(seconds: 70));
+    await tu(t, st.boot);
+    await spaeter(t, const Duration(seconds: 5));
+    AppState.stoppuhr = _Angehalten.new;
+    await spaeter(t, const Duration(seconds: 6));
+    st.vordergrund(false);
+    await spaeter(t, const Duration(seconds: 60));
+    expect(st.hatIdentitaet, isTrue, reason: 'beim Aufwachen war alles weg');
+    st.vordergrund(true);
+    expect(st.fernFrist!.difference(DateTime.now().toUtc()).inSeconds, greaterThan(50));
+    await spaeter(t, const Duration(seconds: 50));
+    expect(st.hatIdentitaet, isTrue, reason: 'keine Zeit zum Stoppen');
+    await spaeter(t, const Duration(seconds: 11));
+    expect(st.hatIdentitaet, isFalse);
+  });
+
+  testWidgets('DAS GERAET SCHLIEF, der Wecker mit ihm: beim Aufwachen steht nicht 0 im Balken, '
+      'und nach 60 Sekunden ist Schluss', (t) async {
+    await faelligIn(Fernloeschung.verzug);
+    await tu(t, st.boot);
+    st.vordergrund(false);
+    st.fernFrist = DateTime.now().toUtc().subtract(const Duration(minutes: 3));
+    st.vordergrund(true);
+    expect(st.fernFrist!.difference(DateTime.now().toUtc()).inSeconds, greaterThan(50));
+    await spaeter(t, const Duration(seconds: 50));
+    expect(st.hatIdentitaet, isTrue, reason: 'keine Zeit zum Stoppen');
+    await spaeter(t, const Duration(seconds: 11));
+    expect(st.hatIdentitaet, isFalse);
   });
 
   testWidgets('NACH DEM ABBRUCH LOESCHT NICHTS MEHR, auch wenn man dabei die App wechselt',

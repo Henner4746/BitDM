@@ -104,6 +104,27 @@ void main() {
         reason: 'danach soll sie kommen');
   }, plattform: TargetPlatform.android);
 
+  aufPlattform('/wipe OHNE NETZ SAGT, DASS DIE BITTE NOCH WARTET', (tester) async {
+    final st = await starteApp(tester);
+    await oeffneDemoChat(tester);
+    Future<void> bitte() async {
+      await tester.enterText(schreibzeile, '/wipe');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await warte(tester);
+      await tester.tap(find.text(textFuer('en', 'wipeSend')));
+      await warte(tester);
+    }
+
+    await bitte();
+    expect(find.text(textFuer('en', 'wipeSent')), findsOneWidget);
+    await warte(tester, 3000);
+    await tester.runAsync(() => st.core.disconnect());
+    await bitte();
+    expect(find.text(textFuer('en', 'wipeSent')), findsNothing);
+    expect(find.text(textFuer('en', 'n_gruppen.anfrageWartet')), findsOneWidget);
+    await warte(tester, 8000);
+  });
+
   aufPlattform('ENTFERNT HEISST SOFORT NICHT MEHR VERTRAUT, AUCH NACH DEM BLOCKIEREN',
       (tester) async {
     final st = await starteApp(tester);
@@ -120,6 +141,7 @@ void main() {
     await _zuDenEinstellungen(tester, 'en');
     final hinweis = find.textContaining('too few trusted contacts');
     expect(hinweis, findsOneWidget);
+    expect(textMit('of 1 contacts'), findsNothing, reason: '"An (2 von 1 Kontakten)"');
     await tester.runAsync(() => st.blockiere(drei[1]));
     expect(st.fernloeschung.vertraute, isEmpty);
     await warte(tester);

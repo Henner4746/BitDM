@@ -155,12 +155,17 @@ class Verbindungstest {
       {this.zeitgrenze = const Duration(seconds: 12),
       this.imBrowser = kIsWeb,
       this.absage,
+      this.listeAelter = false,
       this.netzlage = pruefeNetzlage});
 
   final TestUmgebung umgebung;
 
   /// Warum der Server dieses Geraet zuletzt nicht hereinliess, oder null.
   final RelayAbsage? absage;
+
+  /// Er hat eine aeltere Geraeteliste und laesst dieses Geraet deshalb nicht
+  /// herein. Am Netz liegt es dann nicht.
+  final bool listeAelter;
 
   /// Woher die Zeile "Internet" es weiss. Fuer Tests ersetzbar.
   final Future<Netzlage> Function(Uri server, {bool ohneNamen}) netzlage;
@@ -374,7 +379,7 @@ class Verbindungstest {
             'n_leitung.leitungTot' ||
             'n_leitung.keineAntwort' =>
               'n_leitung.ratGleich',
-            'n_leitung.nurHttps' => null,
+            'n_leitung.nurHttps' || 'n_geraete.listeAelter' => null,
             final h? when h.startsWith('relay.') => null,
             _ => 'n_leitung.ratServer',
           }));
@@ -432,6 +437,7 @@ class Verbindungstest {
       if (!serverWegTaugt(umgebung.relay)) {
         throw const _Befundet('n_leitung.nurHttps');
       }
+      if (listeAelter) throw const _Befundet('n_geraete.listeAelter');
       // Der Server hat gesagt, warum er nicht will.
       final a = absage;
       throw _Befundet(a == null ? 'n_leitung.serverWeg' : 'relay.${a.name}');

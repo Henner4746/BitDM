@@ -241,6 +241,14 @@ void main() {
     await tippeSchalter(tester);
     expect(st.einstellungen.naheAn, isTrue);
 
+    // Beim ersten Einschalten kommt einmal die Frage nach dem Weiterreichen
+    // (oberflaeche/weiterreichen_schalter_test.dart). Hier mit dem echten Kern.
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('weiter-nein')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(st.einstellungen.weiterGefragt, isTrue);
+
     await tippeSchalter(tester);
     expect(st.einstellungen.naheAn, isFalse);
 

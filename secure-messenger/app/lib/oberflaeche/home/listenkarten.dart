@@ -37,6 +37,14 @@ extension _Listenkarten on _HomeState {
           _BleibtDa(
               key: const ValueKey('beitritt'),
               child: BeitrittsKarte(st: st, stil: _geraeteStil)),
+        // DER SERVER HAT DATEN VERLOREN, und dieses Geraet kommt nicht mehr hinein.
+        // "Keine Verbindung" allein schickte einen zum WLAN.
+        if (st.listeBeimServerAelter)
+          Padding(
+            key: const ValueKey('liste-aelter'),
+            padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
+            child: webHinweis(t('n_geraete.listeAelter')),
+          ),
         // VERTIPPT? Zu den eben eingegebenen Woertern kennt der Relay kein
         // Geraet (SEC-H2, RealMessengerCore.wiederhergestelltUnbekannt).
         if (st.wiederhergestelltUnbekannt) unbekannteWoerterKarte(),
