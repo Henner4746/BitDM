@@ -35,6 +35,11 @@
   // und das im Vorlesebaum hat keine Verbindung. In Chrome holt sich das eigene den
   // Fokus von selbst zurueck, in Safari nicht. Also geben wir ihn hin, samt Namen.
   //
+  // WELCHES, entscheidet der Ort, nicht die Reihenfolge: Flutter laesst jedes Feld von
+  // vorhin fuers Ausfuellen stehen, weit ausserhalb des Bildes. Nach einem Foto war das
+  // letzte die Bildunterschrift, und alles Getippte ging dorthin statt in den Chat.
+  // Beim Druecken liegt das richtige noch nicht da, deshalb das kurze Warten.
+  //
   // Lief die Vorlesehilfe von Anfang an, gibt es das eigene Feld nicht.
   var VORLESEFELD = '[data-semantics-role="text-field"]';
 
@@ -47,23 +52,34 @@
       setTimeout(function () { nenne(feld); }, 100);
       return;
     }
-    if (!feld.matches(VORLESEFELD)) return;
-    // Das letzte: die Felder von vorhin laesst Flutter fuers Ausfuellen stehen.
+    if (feld.matches(VORLESEFELD)) reiche(feld, performance.now() + 1500);
+  }
+
+  function reiche(feld, bis) {
+    if (document.activeElement !== feld) return;
     var alle = document.querySelectorAll('flt-text-editing-host .flt-text-editing');
-    var eigenes = alle[alle.length - 1];
-    if (eigenes && eigenes !== feld) eigenes.focus({ preventScroll: true });
+    for (var i = 0; i < alle.length; i++) {
+      if (alle[i] !== feld && liegtIn(alle[i], feld)) {
+        alle[i].focus({ preventScroll: true });
+        return;
+      }
+    }
+    if (alle.length && performance.now() < bis) {
+      requestAnimationFrame(function () { reiche(feld, bis); });
+    }
+  }
+
+  // Ob die Mitte von [eigenes] in [feld] liegt.
+  function liegtIn(eigenes, feld) {
+    var b = eigenes.getBoundingClientRect(), r = feld.getBoundingClientRect();
+    var x = b.left + b.width / 2, y = b.top + b.height / 2;
+    return b.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
   }
 
   function nenne(eigenes) {
-    var b = eigenes.getBoundingClientRect();
-    var x = b.left + b.width / 2, y = b.top + b.height / 2;
     document.querySelectorAll(VORLESEFELD).forEach(function (f) {
-      var r = f.getBoundingClientRect();
       var name = f.getAttribute('aria-label');
-      if (name && f !== eigenes &&
-          x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
-        eigenes.setAttribute('aria-label', name);
-      }
+      if (name && f !== eigenes && liegtIn(eigenes, f)) eigenes.setAttribute('aria-label', name);
     });
   }
 

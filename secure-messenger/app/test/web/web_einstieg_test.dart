@@ -177,6 +177,11 @@ void main() {
       expect(s, contains("getAttribute('data-semantics-role') !== 'text-field'"));
       expect(s, contains('ziel !== feld && ziel.contains(feld)'));
       expect(s, isNot(contains('stopPropagation')));
+      // Welches von Flutters Feldern den Fokus bekommt, entscheidet der Ort. Mit
+      // "das letzte" ging nach einem Foto alles in die Bildunterschrift (B-012);
+      // den echten Ablauf prueft tools/web_zwei_browser.py.
+      expect(s, contains('liegtIn(alle[i], feld)'));
+      expect(s, isNot(contains('alle.length - 1')));
     });
 
     test('Symbol mit Punkt fuer neue Nachrichten liegt bei und ist gleich gross', () {
