@@ -544,14 +544,13 @@ class Mensch:
           return aus;
         }""")
 
+    def merke_adresse(self) -> None:
+        abo = self.s.evaluate("() => localStorage.getItem('test-push')")
+        self.pfad = json.loads(abo)["e"].removeprefix("https://fcm.googleapis.com")
+
     def anstoesse(self) -> list[dict]:
-        """Was beim nachgestellten Push-Dienst fuer DIESEN Browser ankam. Die
-        Adresse steht im Speicher der Seite; ist sie zu, gilt die letzte."""
-        try:
-            abo = self.s.evaluate("() => localStorage.getItem('test-push')")
-            self.pfad = json.loads(abo)["e"].removeprefix("https://fcm.googleapis.com") if abo else self.pfad
-        except Exception:
-            pass
+        """Was beim nachgestellten Push-Dienst fuer DIESEN Browser ankam. Fragt die
+        Seite nicht: die ist dabei zu oder angehalten."""
         alle = json.load(urllib.request.urlopen(f"http://127.0.0.1:{PUSH}/"))
         return [a for a in alle if a["pfad"] == self.pfad]
 
@@ -825,7 +824,7 @@ def _meldungen(anna: Mensch, ben: Mensch, art: str) -> None:
     ben.bild("5-schalter-an")
     abo = ben.s.evaluate("() => localStorage.getItem('test-push')")
     gut("eingeschaltet: beim Browser angemeldet", abo is not None)
-    push()  # merkt sich die Adresse, bevor die Seite zugeht
+    ben.merke_adresse()
     # Der Service Worker bleibt, die Seite geht.
     leer = ben.k.new_page()
     # Dieselbe Herkunft, aber nicht BitDM: sonst gaelte es als offen.
@@ -948,6 +947,7 @@ def _stoerungen(anna: Mensch, ben: Mensch, proben: Path) -> None:
 
     # ── Eingefroren: die Leitung steht, aber niemand ist da ──
     push = ben.anstoesse
+    ben.merke_adresse()
     vor = len(push())
     cdp = ben.k.new_cdp_session(ben.s)
     cdp.send("Debugger.enable")
