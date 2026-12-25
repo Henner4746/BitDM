@@ -34,8 +34,48 @@ const Map<String, Map<String, String>> texteNWebtabs = {
             '(before macOS 14)? Then open BitDM at least once a week. Got an '
             'invite link? Copy it first and paste it there.',
     'n_webtabs.pruefKeinFunk': 'Not available in the browser, only in the app.',
-    'n_webtabs.pruefKeinLager':
-        'Not available in the browser. Attachments need the app.',
+
+    'n_webtabs.anhangKlemmt':
+        'The browser does not hand out the saved files right now. Reload the '
+            'page to get them back.',
+    'n_webtabs.teilenNochmal':
+        'The file is ready now. Tap “Share” once more.',
+    // Unter einer Sprachnachricht: abspielen kann BitDM sie im Browser nicht.
+    'n_webtabs.sprachSpeichern':
+        'BitDM cannot play it in the browser. Save it and open it with another '
+            'program.',
+
+    // Meldungen bei geschlossenem BitDM (core/web_push.dart). {dienst} ist
+    // Apple, Google oder Mozilla.
+    'n_webtabs.pushTitel': 'Notify me while BitDM is closed',
+    'n_webtabs.pushSub':
+        'If a message is waiting, {dienst} wakes this device. The signal is empty: '
+            'no sender, no text, no count. But {dienst} sees that this device uses '
+            'BitDM, and when it is woken. At most one signal every five minutes. '
+            'Off unless you turn it on.',
+    // In der Hilfe, hinter der Antwort zum Hintergrund.
+    'n_webtabs.pushHilfe':
+        'Your browser can also notify you while BitDM is closed. You turn that '
+            'on under Settings › Receiving.',
+    'n_webtabs.pushRuhe':
+        'While BitDM is closed, a notification still appears during quiet hours, '
+            'but without sound, even for pinned chats. The browser does not let '
+            'BitDM hold it back.',
+    'n_webtabs.pushHome':
+        'On the iPhone this only works once BitDM is on your home screen. Tap '
+            'Share, then "Add to Home Screen", and open BitDM from there.',
+    'n_webtabs.pushPasswort':
+        'Set an app password first. Without one your identity is gone as soon as '
+            'you close BitDM, and then no message can arrive.',
+    'n_webtabs.pushVerboten':
+        'The browser does not allow notifications for BitDM. You can change that '
+            'in the site settings, then try again.',
+    'n_webtabs.pushGescheitert':
+        'Registering with {dienst} did not work. Try again later.',
+    'n_webtabs.pushMeldung': 'A new message may be waiting.',
+    'n_webtabs.empfangPush':
+        'Right away while this tab is open. Once you close it, you get a '
+            'notification, and the messages arrive when you open BitDM.',
   },
   'de': <String, String>{
     'n_webtabs.tabTitel': 'BitDM ist schon in einem anderen Tab offen',
@@ -70,8 +110,44 @@ const Map<String, Map<String, String>> texteNWebtabs = {
             'Woche. Hast du einen Einladungslink? Kopier ihn vorher und füg '
             'ihn dort ein.',
     'n_webtabs.pruefKeinFunk': 'Gibt es im Browser nicht, nur in der App.',
-    'n_webtabs.pruefKeinLager':
-        'Gibt es im Browser nicht. Für Anhänge brauchst du die App.',
+
+    'n_webtabs.anhangKlemmt':
+        'Der Browser gibt die gespeicherten Dateien gerade nicht her. Lade die '
+            'Seite neu, dann sind sie wieder da.',
+    'n_webtabs.teilenNochmal':
+        'Die Datei ist jetzt bereit. Tippe noch einmal auf „Teilen“.',
+    'n_webtabs.sprachSpeichern':
+        'Im Browser kann BitDM sie nicht abspielen. Speichere sie und öffne sie '
+            'mit einem anderen Programm.',
+
+    'n_webtabs.pushTitel': 'Melden, wenn BitDM geschlossen ist',
+    'n_webtabs.pushSub':
+        'Wartet eine Nachricht, weckt {dienst} dieses Gerät. Der Anstoß ist leer: '
+            'kein Absender, kein Text, keine Anzahl. {dienst} sieht aber, dass '
+            'dieses Gerät BitDM benutzt und wann es geweckt wird. Höchstens ein '
+            'Anstoß alle fünf Minuten. Aus, solange du es nicht einschaltest.',
+    'n_webtabs.pushHilfe':
+        'Dein Browser kann dir auch Bescheid sagen, wenn BitDM geschlossen ist. '
+            'Einschalten kannst du das unter Einstellungen › Empfang.',
+    'n_webtabs.pushRuhe':
+        'Ist BitDM geschlossen, erscheint in der Ruhezeit trotzdem ein Hinweis, '
+            'aber ohne Ton, auch bei angehefteten Chats. Ganz zurückhalten darf '
+            'BitDM ihn im Browser nicht.',
+    'n_webtabs.pushHome':
+        'Auf dem iPhone geht das erst, wenn BitDM auf dem Home-Bildschirm liegt. '
+            'Tippe auf Teilen, dann „Zum Home-Bildschirm“, und öffne BitDM von dort.',
+    'n_webtabs.pushPasswort':
+        'Richte zuerst ein App-Passwort ein. Ohne ist deine Identität weg, sobald '
+            'du BitDM schließt, und dann kann auch nichts mehr ankommen.',
+    'n_webtabs.pushVerboten':
+        'Der Browser erlaubt BitDM keine Hinweise. Ändern kannst du das in den '
+            'Einstellungen der Seite, danach versuch es noch einmal.',
+    'n_webtabs.pushGescheitert':
+        'Die Anmeldung bei {dienst} hat nicht geklappt. Versuch es später noch einmal.',
+    'n_webtabs.pushMeldung': 'Vielleicht wartet eine neue Nachricht.',
+    'n_webtabs.empfangPush':
+        'Sofort, solange dieser Tab offen ist. Ist er zu, bekommst du einen '
+            'Hinweis, und die Nachrichten kommen, wenn du BitDM öffnest.',
   },
 };
 
@@ -117,9 +193,9 @@ const Map<String, Map<String, String>> browserFassung = {
         'Without this lock, your identity exists only in this tab. As soon as '
             'you reload the page or close the tab, it is gone, and you need '
             'your 12 words to get it back.',
-    'sicherung.untertitel':
-        'Contacts, groups and history as an encrypted file. It only opens '
-            'with your 12 words. Keys and attachments are not included.',
+    'n_anhang.keinPlatz':
+        'The browser gives BitDM no more space. Delete old files here or free '
+            'up space on this device.',
     'hilfe.hintergrund.antwort':
         'In the browser BitDM only receives while its tab is open and '
             'unlocked. A red dot on the tab icon and the number in the tab '
@@ -173,9 +249,9 @@ const Map<String, Map<String, String>> browserFassung = {
         'Ohne diese Sperre gibt es deine Identität nur noch in diesem '
             'Tab. Sobald du die Seite neu lädst oder den Tab schließt, ist sie '
             'weg, und du brauchst deine 12 Wörter, um sie zurückzuholen.',
-    'sicherung.untertitel':
-        'Kontakte, Gruppen und Verlauf als verschlüsselte Datei. Sie geht nur '
-            'mit deinen 12 Wörtern auf. Schlüssel und Anhänge sind nicht darin.',
+    'n_anhang.keinPlatz':
+        'Der Browser gibt BitDM keinen Platz mehr. Lösche hier alte Dateien '
+            'oder schaff Platz auf dem Gerät.',
     'hilfe.hintergrund.antwort':
         'Im Browser empfängt BitDM nur, solange der Tab offen und entsperrt '
             'ist. Ein roter Punkt am Symbol und die Zahl im Namen des Tabs '

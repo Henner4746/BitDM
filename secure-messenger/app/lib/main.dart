@@ -17,10 +17,14 @@ import 'core/geraetespeicher.dart' show vergissVorigeInstallation;
 import 'core/secret_store.dart';
 import 'core/browser/adress_wechsel.dart';
 import 'core/browser/browser_zugang.dart';
+import 'core/browser/dateien_zugang.dart';
+import 'core/browser/dateisystem.dart';
+import 'core/browser/melder.dart';
 import 'core/browser/identitaets_wache.dart';
 import 'core/browser/im_browser.dart' show speicherZusage;
 import 'core/browser/tab_draht.dart';
 import 'core/benachrichtigungen.dart';
+import 'core/dateien.dart' show SystemDateiWahl;
 import 'core/einladung_eingang.dart';
 import 'core/empfang.dart';
 import 'core/empfangswecker.dart';
@@ -110,6 +114,7 @@ Future<void> main(List<String> args) async {
   // Datenbank noch eine Verbindung sind bis dahin aufgemacht.
   final tabs = kIsWeb ? browserTabWaechter() : null;
   if (tabs != null) await warteAufTab(tabs, einladungen);
+  if (kIsWeb) await browserDateienBereit();
 
   // Ein Verzeichnis, das dem Betriebssystem gehoert und nicht in Sicherungen
   // oder in den Dateimanager wandert.
@@ -184,6 +189,7 @@ Future<void> main(List<String> args) async {
   final zustand = AppState(
     core,
     tresor: tresor,
+    dateien: kIsWeb ? browserDateiWahl() : const SystemDateiWahl(),
     stickZugang: (weg) => stickOeffner(weg)(),
     // Die Fachschluessel liegen neben der Fachdatei, verschluesselt mit
     // einem Schluessel aus dem gesicherten Bereich des Geraets.
@@ -210,6 +216,7 @@ Future<void> main(List<String> args) async {
     // erreichbar haelt, trennt BitDM vorher selbst.
     ..verbindungImHintergrund = !_aufAndroid && !_aufIphone
     ..trenntBeimWeglegen = _aufIphone
+    ..webPush = browserWebPush()
     // Die Bluetooth-Strecke. Hier angehaengt und nicht im Konstruktor
     // verlangt, weil sie in Tests fehlt: `flutter test` hat keine
     // Plattformkanaele, und ein Pflichtfeld haette jeden Zustandstest an
@@ -247,6 +254,7 @@ Future<void> main(List<String> args) async {
   final sprache = zustand.anzeigeSprache ??
       WidgetsBinding.instance.platformDispatcher.locale.languageCode;
   await benenneMeldekanal(sprache == 'de' ? 'de' : 'en');
+  browserMelderEinsetzen();
   await Benachrichtigungen.instanz.starte();
 
   // AUF MAC UND IPHONE VORHER FRAGEN: das Thema "Liquid Glass" gibt es erst mit den Farben
@@ -307,6 +315,7 @@ Future<void> main(List<String> args) async {
       ..beiAbgabe = () async {
         ohneRueckfrage();
         await zustand.gibAb();
+        await BrowserDateisystem.aktiv?.festschreiben();
         await datenbankFestschreiben();
       };
   }

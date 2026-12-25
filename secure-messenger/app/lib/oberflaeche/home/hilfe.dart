@@ -57,6 +57,9 @@ extension _Hilfe on _HomeState {
   String _hilfeAntwort(String name) {
     final text = t('hilfe.$name.antwort');
     if (name == 'grenzen' && _amMac) return text + t('n_apple.geoeffnet');
+    if (name == 'hintergrund' && st.webPushAngeboten) {
+      return '$text\n\n${t('n_webtabs.pushHilfe')}';
+    }
     if (name != 'hintergrund' || imBrowser || !_amRechner) return text;
     final teile = text.split('\n\n');
     return [teile.last, ...teile.take(teile.length - 1)].join('\n\n');

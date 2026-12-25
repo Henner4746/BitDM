@@ -25,6 +25,9 @@ nichts abfliessen lassen. Am 12.07.2026 wurde auf genau dieser Maschine ein
 Dienst gekapert und lud einen Kryptominer nach. Mit dieser Zeile waere daraus
 nichts geworden.
 
+Browser-Push (ab Werk aus) aendert daran nichts: hinaus geht dann ein eigener
+Dienst ohne Datenbank, siehe [`../docs/WEB-PUSH.md`](../docs/WEB-PUSH.md).
+
 Der naheliegende andere Weg waere gewesen, die oeffentliche IP von
 `push.bitdm.net` freizugeben. Sie zeigt auf genau diesen Rechner — es waere
 also eine echte Tuer nach draussen gewesen, um ins Nachbarzimmer zu kommen,
@@ -152,6 +155,9 @@ Alle mit Vorgabe; ueberschreiben per `Environment=` in der Unit
 | `BITDM_NIE_VERBUNDEN_TTL` | 48 h | eine Adresse, die sich nach dem Registrieren nie per `/ws` angemeldet hat, wird danach geraeumt (sonst `BITDM_GERAET_TTL`, 30 Tage) |
 | `BITDM_GERAETELISTE_TTL` | 1 Jahr | so lange bleibt die Geraeteliste einer Adresse, die kein Geraet mehr hat; hat sich nie eines angemeldet, gilt `BITDM_NIE_VERBUNDEN_TTL` |
 | `BITDM_PUSH_PARALLEL` | 200 | Geraete, die gleichzeitig angestossen werden; je Geraet hoechstens ein Anstoss unterwegs plus einer fuer alles, was waehrenddessen kam (Audit SV-7). Darueber entfaellt der Anstoss, die Nachricht bleibt in der Warteschlange |
+| `BITDM_WEBPUSH_TARGET` / `BITDM_WEBPUSH_KEY` | leer | Browser-Push: wo `push_bote.py` lauscht, und der oeffentliche Schluessel. Nur mit beiden an, siehe `docs/WEB-PUSH.md` |
+| `BITDM_WEBPUSH_QUITTUNG` | 20 | so viele Sekunden darf ein verbundener Browser eine Nachricht unquittiert lassen, bevor er als eingefroren gilt und angestossen wird |
+| `BITDM_WEBPUSH_PAUSE` / `BITDM_WEBPUSH_UNBEANTWORTET` | 300 / 21600 | Sekunden zwischen zwei Anstoessen an einen Browser; das zweite, solange der letzte unbeantwortet ist |
 | `BITDM_RELAY_NAMEN` | leer | Namen, unter denen die App diesen Relay erreicht, durch Kommas getrennt (z. B. `relay.bitdm.net,<onion>.onion`). Nur dafuer nimmt der Relay die Anmeldung mit Kontext an (Audit KR-2); leer = nur die alte Form. `install-relay.sh` traegt die Domain ein, die Onion-Adresse von Hand anhaengen. **Ohne Port** (`relay.bitdm.net`, nicht `relay.bitdm.net:443`): ungueltige Eintraege werden beim Start abgelehnt und mit `[!]` im Journal gemeldet, die angenommenen Namen stehen dort mit `[i] Relay-Namen` |
 | `BITDM_ANMELDUNG_PFLICHT` | aus | genau `1`: die alte Anmeldeform ohne Kontext (Apps bis 2.0.0) wird abgewiesen. **Erst einschalten, wenn keine solche App mehr unterwegs ist** |
 | `BITDM_SPERRLISTE` | `/var/lib/bitdm-relay/sperrliste.txt` | Datei mit gesperrten Adressen (eine je Zeile, `#` fuer Kommentare), wird ohne Neustart neu gelesen; fehlt sie, ist niemand gesperrt. Siehe „Adressen sperren“ |

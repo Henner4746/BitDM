@@ -150,7 +150,9 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
   und tat nichts. Unter Windows geht ein empfangener Anhang vor dem Öffnen
   durch die Anhangprüfung des Systems (Markierung „aus dem Internet“,
   Virenscanner). „Speichern unter“ legt am PC in den Download-Ordner. Im
-  Browser ist der Menüpunkt ausgegraut und nennt den Grund.
+  Browser seit der nächsten Fassung: senden bis 100 MB, holen bis 200 MB,
+  speichern als Download. Geöffnet wird dort nichts, eine fremde Datei liefe
+  sonst im Tab von BitDM (`tools/web_zwei_browser.py`).
   Belegt durch `test/oberflaeche/anhang_knopf_test.dart` und
   `integration_test/datei_kanal_test.dart`.
 - **Sprachnachrichten:** nur Android. Das Manifest trägt dafür wieder

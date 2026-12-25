@@ -135,8 +135,11 @@ extension _Anhaenge on _HomeState {
       klar = await st.anhangAlsDatei(cid, a.messageId);
       if (klar == null) return;
     }
-    final bild = fuersVollbild(
-        bytes != null ? GeprueftesSpeicherbild(bytes) : GeprueftesDateibild(klar!));
+    // Der Browser kann kein Bild aus einer Datei laden; dort kommt auch ein
+    // grosses aus dem Speicher.
+    final bild = fuersVollbild(bytes != null || imBrowser
+        ? GeprueftesSpeicherbild(bytes ?? await klar!.readAsBytes())
+        : GeprueftesDateibild(klar!));
     if (a.einmal) {
       if (!await _laesstSichZeigen(bild)) {
         if (klar != null) await st.gibAnhangFrei(klar);
@@ -309,13 +312,10 @@ extension _Anhaenge on _HomeState {
   /// nicht hinaus, geschieht das erst mit der Karte zusammen (gesendet,
   /// verworfen, gesperrt), siehe [AppState.versende].
   Future<void> anhangWaehlen(String cid, {bool einmal = false}) async {
-    // IM BROWSER SAGEN, WARUM NICHTS PASSIERT. Die Dateiwahl laeuft ueber den
-    // Kanal bitdm/dateien, den es dort nicht gibt; ohne diese Zeile kaeme
-    // null zurueck und der Menuepunkt taete einfach nichts. Der ganze
-    // Anhang-Weg ist an dart:io-Dateien gebaut (anhang_versand.dart,
-    // anhang_empfang.dart) — im Browser ist er nicht nachgebaut.
-    if (kIsWeb) {
-      st.meldeFehler('anhangWeb');
+    // SAGEN, WARUM NICHTS PASSIERT, wo es keine Dateiwahl gibt. Ohne diese
+    // Zeile kaeme null zurueck, und der Menuepunkt taete einfach nichts.
+    if (st.dateien.auswahlFehlt case final f?) {
+      st.meldeFehler(f);
       return;
     }
     final gewaehlt = await st.imSystemDialog(st.dateien.waehlen);
@@ -578,7 +578,7 @@ extension _Anhaenge on _HomeState {
                     : null),
           if (_dateiNurInDerApp(a)) ...[
             const SizedBox(height: Masse.nah),
-            _nurInDerApp(m, sprache ? 'n_lesbar.anhoerenNurInDerApp' : 'n_lesbar.nurInDerApp'),
+            _nurInDerApp(m, 'n_lesbar.nurInDerApp'),
           ] else if (laeuft) ...[
             const SizedBox(height: Masse.innen),
             // MIT ABBRECHEN beim Holen (seit 22.12.2026): wer unterwegs aus
@@ -607,8 +607,9 @@ extension _Anhaenge on _HomeState {
                   child: Text(t('n_anhang.ohneKopie'),
                       style: mono(size: 10.5, color: p.muted, height: 1.45))),
               AnhangZustand.da => Wrap(spacing: Masse.nah, children: [
-                  IntrinsicWidth(
-                      child: anhangKnopf(t('attachOpen'), () => oeffneAnhang(a))),
+                  if (st.dateien.oeffnetFremdes)
+                    IntrinsicWidth(
+                        child: anhangKnopf(t('attachOpen'), () => oeffneAnhang(a))),
                   if (speicherbarerAnhang(cid, m) != null)
                     IntrinsicWidth(
                         child: anhangKnopf(t('n_anhang.speichern'),
@@ -633,15 +634,12 @@ extension _Anhaenge on _HomeState {
     );
   }
 
-  /// IM BROWSER GEHEN DATEIEN NICHT (kein dart:io), und das steht gleich da.
-  /// Vorher bot die Blase "Datei holen" an, zeigte dann 0 % und scheiterte
-  /// (Nachttest k1-8).
-  ///
-  /// AUCH EIGENE: was man am Handy verschickt, steht im Browser als zweitem
-  /// Geraet genauso angekuendigt da. Aus dem Browser selbst geht keine Datei
-  /// hinaus.
+  /// ZU GROSS FUER DEN BROWSER steht gleich da ([AppState.browserHoltHoechstens]),
+  /// statt nach Minuten zu scheitern. Auch bei eigenen: was man am Handy
+  /// verschickt, steht im Browser als zweitem Geraet genauso angekuendigt da.
   bool _dateiNurInDerApp(AnhangEintrag a) =>
       imBrowser &&
+      a.groesse > AppState.browserHoltHoechstens &&
       const {AnhangZustand.angekuendigt, AnhangZustand.laedt, AnhangZustand.gescheitert}
           .contains(a.zustand);
 

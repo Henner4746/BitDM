@@ -583,13 +583,13 @@ concerned. Two separate bugs in this project had that single root cause.
   ([specification](secure-messenger/docs/MEHRGERAETE.md), §9; signing out:
   [`docs/GERAETEABMELDUNG.md`](secure-messenger/docs/GERAETEABMELDUNG.md)).
 - **The web build runs at <https://bitdm.net/app/>, but limited.** Identity,
-  app password, unlock after reload, restore from the 12 words and text
-  messages between two browsers work (tested headless against a local relay).
+  app password, unlock after reload, restore from the 12 words, and text
+  messages, photos and files between two browsers work (tested headless against a local relay).
   The database sits encrypted in IndexedDB (SQLite3MultipleCiphers as WASM).
   Without an app password the identity lives in memory only and is gone on
   reload. On purpose, because the browser's key store would keep the key right
-  next to the data. No attachments, voice messages, nearby, push or screenshot
-  protection. The relay itself sends no CORS headers; nginx in front of
+  next to the data. No voice messages, nearby or screenshot protection; push only
+  if the operator turns it on ([browser push](secure-messenger/docs/WEB-PUSH.md)). The relay itself sends no CORS headers; nginx in front of
   relay.bitdm.net allows exactly the origin `https://bitdm.net`, so a web build
   hosted anywhere else cannot register there.
 - **Linux has only been tested in a container.** Debian 13 under Xvfb

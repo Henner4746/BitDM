@@ -158,6 +158,11 @@ abstract class DateiWahl {
   /// nicht ohne Rueckfrage startet.
   Future<String?> speichereAnhang(String quelle, String name) => speichere(quelle, name);
 
+  /// Ob [oeffne] eine Datei wirklich an ein anderes Programm gibt. Im Browser
+  /// nicht: dort bleibt nur Speichern, und einen Knopf "Oeffnen" gibt es dann
+  /// nicht ein zweites Mal dafuer.
+  bool get oeffnetFremdes => true;
+
   /// Ob es hier ein Teilen-Menue gibt (Android und iPhone).
   bool get teilenGeht => false;
 
@@ -177,6 +182,31 @@ abstract class DateiWahl {
   /// Ob das Netz gerade nichts kostet: WLAN oder Kabel ohne Datenlimit. Im
   /// Zweifel false — dann wird nichts von selbst geholt.
   Future<bool> ohneDatenlimit() async => false;
+
+  /// NUR IM BROWSER: speichern und teilen aus einem Strom, ohne entschluesselte
+  /// Kopie dazwischen. Die laege dort im Arbeitsspeicher, und zusammen mit dem,
+  /// was der Browser selbst haelt, gleich doppelt.
+  bool get nimmtStuecke => false;
+
+  /// Wie [speichereAnhang].
+  Future<String?> speichereStuecke(Stream<List<int>> stuecke, String name) =>
+      throw UnsupportedError('nur im Browser');
+
+  /// Wie [teile]. Wirft [NochmalTippen]; das Fertige steht dann unter
+  /// [kennung] fuer den naechsten Aufruf bereit.
+  Future<bool> teileStuecke(
+          Object kennung, Stream<List<int>> Function() stuecke, String name) =>
+      throw UnsupportedError('nur im Browser');
+
+  /// Gibt her, was davon noch im Klartext bereitliegt. Beim Sperren und
+  /// Loeschen.
+  void vergissKlartext() {}
+}
+
+/// Der Browser oeffnet sein Teilen-Menue nur kurz nach einem Tippen, und das
+/// Entschluesseln hat zu lange gedauert. Beim naechsten Tippen geht es sofort.
+class NochmalTippen implements Exception {
+  const NochmalTippen();
 }
 
 /// Die echte, ueber den Kanal in DateiKanal.kt (bzw. datei_kanal.cpp/.cc).

@@ -75,6 +75,36 @@ class WahlAttrappe extends DateiWahl {
     geteilt.add(name ?? '');
     return true;
   }
+
+  /// Wie BrowserDateiWahl: kein "Oeffnen", und alles stueckweise.
+  bool browser = false;
+  @override
+  bool get oeffnetFremdes => !browser;
+  @override
+  bool get nimmtStuecke => browser;
+  final stuecke = <List<int>>[];
+  bool zuLangsam = false;
+  int klartextVergessen = 0;
+
+  @override
+  Future<String?> speichereStuecke(Stream<List<int>> s, String name) async {
+    if (wirft != null) throw wirft!;
+    stuecke.add([await for (final b in s) ...b]);
+    gespeichert.add(name);
+    return name;
+  }
+
+  @override
+  Future<bool> teileStuecke(
+      Object kennung, Stream<List<int>> Function() s, String name) async {
+    if (zuLangsam) throw const NochmalTippen();
+    stuecke.add([await for (final b in s()) ...b]);
+    geteilt.add(name);
+    return true;
+  }
+
+  @override
+  void vergissKlartext() => klartextVergessen++;
 }
 
 void main() {
@@ -455,6 +485,48 @@ void main() {
     expect(find.text('Anhören geht nur in der App für Android, iPhone oder Mac.'), findsOneWidget);
     expect(find.text('ABSPIELEN'), findsOneWidget,
         reason: 'der Knopf haette sie verbraucht, ohne dass etwas zu hoeren ist');
+  });
+
+  // Dort hiess "Abspielen" bis 25.12.2026: eine unverschluesselte Aufnahme liegt
+  // ohne ein Wort im Download-Ordner.
+  testWidgets('IM BROWSER: EINE SPRACHNACHRICHT WIRD GESPEICHERT, MIT DEM SATZ DAVOR',
+      (tester) async {
+    mitSprache = false;
+    wahl.browser = true;
+    final cid = await inDenChat(tester);
+    await kommt(tester, cid, 'Sprachnachricht-20261222-011500.m4a',
+        zustand: AnhangZustand.da, inhalt: List.filled(4000, 1));
+    expect(find.text('ABSPIELEN'), findsNothing);
+    expect(find.textContaining('Im Browser kann BitDM sie nicht abspielen'), findsOneWidget);
+    await tippe(tester, find.text('SPEICHERN'));
+    expect(find.textContaining('Die Kopie ist nicht verschlüsselt'), findsOneWidget);
+    expect(wahl.gespeichert, isEmpty);
+    await tippe(tester, find.text('Speichern unter …'));
+    expect(wahl.gespeichert, hasLength(1));
+    expect(wahl.stuecke.single, hasLength(4000));
+    await warte(tester, 8000);
+  });
+
+  testWidgets('IM BROWSER: TEILEN BRAUCHT MANCHMAL EIN ZWEITES TIPPEN', (tester) async {
+    wahl.browser = true;
+    final cid = await inDenChat(tester);
+    await kommt(tester, cid, 'plan.pdf', zustand: AnhangZustand.da, inhalt: [1, 2, 3]);
+    wahl.zuLangsam = true;
+    await tippe(tester, find.text('SPEICHERN'));
+    await tippe(tester, find.text('Teilen …'));
+    expect(find.textContaining('Tippe noch einmal auf „Teilen“'), findsOneWidget);
+    expect(find.textContaining('nimmt diese Datei an'), findsNothing);
+    wahl.zuLangsam = false;
+    await tippe(tester, find.text('SPEICHERN'));
+    await tippe(tester, find.text('Teilen …'));
+    expect(wahl.geteilt, ['plan.pdf']);
+    expect(wahl.stuecke.single, [1, 2, 3]);
+    expect(find.textContaining('Tippe noch einmal'), findsNothing);
+
+    final vorher = wahl.klartextVergessen;
+    await tester.runAsync(() => st.allesLoeschen());
+    expect(wahl.klartextVergessen, greaterThan(vorher));
+    await warte(tester, 8000);
   });
 
   group('Einmal-Ansicht', () {

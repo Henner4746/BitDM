@@ -32,8 +32,10 @@ extension _AnhangMehr on _HomeState {
       'anhangLeer' => t('n_anhang.leer'),
       'anhangDatei' => t('n_anhang.dateiFehler'),
       'anhangKeinPlatz' => t('n_anhang.keinPlatz'),
+      'anhangKlemmt' => t('n_webtabs.anhangKlemmt'),
       'speichernFehler' => t('n_anhang.speichernFehler'),
       'teilenFehler' => t('n_anhang.teilenFehler'),
+      'teilenNochmal' => t('n_webtabs.teilenNochmal'),
       'sprachFehler' => t('n_anhang.sprachFehler'),
       _ => null,
     };
@@ -167,7 +169,7 @@ extension _AnhangMehr on _HomeState {
   /// Der Anhang zu [m], wenn er sich speichern laesst: er ist hier und keine
   /// Einmal-Ansicht.
   AnhangEintrag? speicherbarerAnhang(String cid, Message m) {
-    if (kIsWeb || m.widerrufen) return null;
+    if (m.widerrufen) return null;
     final a = st.anhangZu(cid, m.id);
     return a != null && !a.einmal && a.zustand == AnhangZustand.da && a.pfad != null
         ? a
@@ -262,9 +264,17 @@ extension _AnhangMehr on _HomeState {
           settingHead(t('n_anhang.holenTitel'), t('n_anhang.holenHinweis')),
           const SizedBox(height: 8),
           segmented(
-            const ['nie', 'wlan', 'immer'],
-            [t('n_anhang.holenNie'), t('n_anhang.holenWlan'), t('n_anhang.holenImmer')],
-            st.einstellungen.bilderHolen,
+            // OB ES EIN WLAN IST, SAGT DER BROWSER NICHT. "Nur WLAN" hiesse dort
+            // nie, also steht es auch so da.
+            ['nie', if (!imBrowser) 'wlan', 'immer'],
+            [
+              t('n_anhang.holenNie'),
+              if (!imBrowser) t('n_anhang.holenWlan'),
+              t('n_anhang.holenImmer'),
+            ],
+            imBrowser && st.einstellungen.bilderHolen == 'wlan'
+                ? 'nie'
+                : st.einstellungen.bilderHolen,
             (v) async {
               await st.setzeEinstellungen(st.einstellungen.copyWith(bilderHolen: v));
               // Bei zwei Spalten steht die Unterhaltung daneben offen.

@@ -34,15 +34,17 @@ class _FotoWahl {
 /// Ganze Gigabyte in 1024er-Rechnung, also eher etwas weniger, als das Lager
 /// wirklich annimmt (5 GiB sind 5,37 GB): eine Grenze, die man anzeigt, darf
 /// nicht mehr versprechen, als sie haelt.
-String fotoGrenzeText() =>
-    '${AppState.anhangHoechstGroesse ~/ (1024 * 1024 * 1024)} GB';
+String fotoGrenzeText({int grenze = AppState.anhangHoechstGroesse}) =>
+    grenze >= 1024 * 1024 * 1024
+        ? '${grenze ~/ (1024 * 1024 * 1024)} GB'
+        : '${grenze ~/ (1024 * 1024)} MB';
 
 extension _Fotos on _HomeState {
   /// "Fotos auswaehlen": mehrere Bilder auf einmal. Am PC kennt die
   /// Dateiwahl nur eines je Durchgang (siehe Dateien.waehlenMehrere).
   Future<void> fotosWaehlen(String cid) async {
-    if (kIsWeb) {
-      st.meldeFehler('anhangWeb');
+    if (st.dateien.auswahlFehlt case final f?) {
+      st.meldeFehler(f);
       return;
     }
     final wahl = await st.imSystemDialog(() => st.dateien

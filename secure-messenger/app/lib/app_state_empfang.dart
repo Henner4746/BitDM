@@ -34,6 +34,7 @@ class Meldetexte {
     this.zusage = 'Deine Kontaktanfrage wurde angenommen',
     this.neueGruppe = 'Du bist in einer neuen Gruppe',
     this.gruppeUebernommen = 'Du bist jetzt Admin einer Gruppe',
+    this.webPush = 'Vielleicht wartet eine neue Nachricht.',
   });
 
   static String _imTaktErsatz(int minuten) => 'Sieht alle $minuten Minuten nach';
@@ -55,6 +56,9 @@ class Meldetexte {
   final String zusage;
   final String neueGruppe;
   final String gruppeUebernommen;
+
+  /// Bei geschlossener Web-App (core/web_push.dart).
+  final String webPush;
 }
 
 extension HintergrundEmpfang on AppState {

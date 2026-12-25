@@ -27,6 +27,8 @@ import 'package:cryptography/dart.dart';
 import 'package:libsignal/libsignal.dart';
 import 'package:meta/meta.dart';
 
+import 'browser/dateisystem.dart';
+import 'browser/lager_zugang.dart';
 import 'anhang/anhang_empfang.dart';
 import 'anhang/anhang_versand.dart';
 import 'anhang/lager_client.dart';
@@ -703,7 +705,6 @@ class RealMessengerCore implements MessengerCore {
   /// enthaelt ohnehin nur die wenigen gerade herausgegebenen Dateien.
   void _raeumeKlartextAuf() {
     _klarDateien.clear();
-    if (_imBrowser) return;
     // AUCH DER ALTE ORT: Kopien einer Fassung vor dem 23.11.2026 liegen unter
     // Linux noch unter anhaenge/.klar, und dorthin schaute sonst niemand mehr.
     for (final ordner in {_klarOrdner.path, _alterKlarOrdner.path}) {
@@ -734,7 +735,12 @@ class RealMessengerCore implements MessengerCore {
   /// Klartext auftaucht (etwa zurueckkopiert), fuer immer uebersehen.
   Future<RuheUmstellung> _stelleAltbestandUm() async {
     const nichts = RuheUmstellung(umgestellt: 0, offen: 0);
-    if (_imBrowser) return nichts;
+    if (_imBrowser) {
+      // Dort gibt es keinen Altbestand, aber womoeglich Dateien, die beim
+      // letzten Mal nicht mehr weggingen.
+      BrowserDateisystem.aktiv?.raeumeVerwaiste(_chats!.anhangPfade());
+      return nichts;
+    }
     final Uint8List wurzel;
     try {
       wurzel = _ruheKopie();
@@ -890,7 +896,6 @@ class RealMessengerCore implements MessengerCore {
   Future<void> _verwirfAlteDaten() async {
     await loescheDatenbank(databasePath);
     _alteDatenImBrowser = false;
-    if (_imBrowser) return;
     final basis = File(databasePath).parent;
     for (final name in const ['anhaenge', 'sprache']) {
       try {
@@ -5672,6 +5677,8 @@ class RealMessengerCore implements MessengerCore {
     }
     final inhalt = chats.sicherungsInhalt()..addAll(sicherungDazu(chats, _prefs));
     if (mitDateien) {
+      // Sonst fehlten sie in der Sicherung, und niemand erfuehre es.
+      if (BrowserDateisystem.aktiv?.klemmt ?? false) throw const AnhangSpeicherKlemmt();
       // DIE DATEIEN SELBST — bis zur Grenze. Vorher standen nur die
       // Anleitungen darin, und die gehen nach 14 Tagen ins Leere.
       final dateien = <Map<String, Object?>>[];
@@ -6684,7 +6691,7 @@ class RealMessengerCore implements MessengerCore {
   @visibleForTesting
   Duration? holGeduldFuerTest;
 
-  LagerClient _lager() => _lagerClient ??= LagerClient(basis: lagerUri);
+  LagerClient _lager() => _lagerClient ??= neuesLager(lagerUri);
 
   /// Der geholte Anhang zu [messageId] und seine Datei. Wirft, wenn es ihn
   /// (so) nicht gibt.
@@ -6709,6 +6716,7 @@ class RealMessengerCore implements MessengerCore {
   Future<(AnhangEintrag, File)> _vorhandenerAnhang(String contactId, String messageId) async {
     final (eintrag, quelle) = _geholterAnhang(contactId, messageId);
     if (await quelle.exists()) return (eintrag, quelle);
+    if (BrowserDateisystem.aktiv?.klemmt ?? false) throw const AnhangSpeicherKlemmt();
     final neuHolbar = eintrag.senderId != myId &&
         _chats!.rezeptText(contactId, eintrag.senderId, messageId) != null;
     _setzeAnhang(eintrag, neuHolbar ? AnhangZustand.angekuendigt : AnhangZustand.weg);
@@ -6754,6 +6762,25 @@ class RealMessengerCore implements MessengerCore {
       throw const NotInitializedException();
     }
     return ziel;
+  }
+
+  @override
+  Stream<Uint8List> anhangStuecke(String contactId, String messageId) async* {
+    final (_, quelle) = await _vorhandenerAnhang(contactId, messageId);
+    if (!await RuheDatei.istVerschluesselt(quelle)) {
+      yield* quelle.openRead().map(Uint8List.fromList);
+      return;
+    }
+    final wurzel = _ruheKopie();
+    final lauf = _ruheLauf;
+    try {
+      await for (final s in RuheDatei.lies(quelle, wurzel)) {
+        if (lauf != _ruheLauf) throw const NotInitializedException();
+        yield s;
+      }
+    } finally {
+      wurzel.fillRange(0, wurzel.length, 0);
+    }
   }
 
   @override
@@ -8509,8 +8536,8 @@ class RealMessengerCore implements MessengerCore {
         // Weiter loeschen. Eine Datei, die sich nicht entfernen laesst, darf
         // den Rest nicht aufhalten — der Rest ist wichtiger.
       } on UnsupportedError {
-        // Im Browser gibt es kein Dateisystem und damit auch keine geholten
-        // Anhaenge (siehe AppState.anhangHolen).
+        // Im Browser wirft `Platform`. Seine Dateien gehen ganz am Ende
+        // ([BrowserDateisystem.vernichte]).
       }
     }
 
@@ -8581,6 +8608,11 @@ class RealMessengerCore implements MessengerCore {
     abgeholtBis = null;
     if (fehler != null) Error.throwWithStackTrace(fehler!, spur!);
     _hatIdentitaet = false;
+
+    // IM BROWSER DIE DATEIEN ZULETZT, wenn alles andere schon getan ist. Dort
+    // liegen sie nur verschluesselt, der Schluessel ist weg, und IndexedDB
+    // antwortet, wann es will. Wirft nach einer Frist [BrowserDateienNochDa].
+    await BrowserDateisystem.aktiv?.vernichte();
   }
 
   /// Hinterlegt beim Relay, wohin angestossen werden soll.
@@ -8589,6 +8621,9 @@ class RealMessengerCore implements MessengerCore {
   /// beschleunigt die Zustellung, er ist nie Voraussetzung dafuer. Wer hier
   /// wuerfe, machte den Verbindungsaufbau von etwas abhaengig, das auch
   /// fehlschlagen darf.
+  /// Siehe [RelayClient.webPushSchluessel]. Null auch ohne Verbindung.
+  String? get webPushSchluessel => _relay?.webPushSchluessel;
+
   @override
   Future<void> setPushEndpoint(String? endpoint) async {
     try {
@@ -8848,5 +8883,5 @@ class _KernUmgebung implements TestUmgebung {
   /// EIN EIGENER CLIENT je Lauf und nicht der des Kerns: der Test wirft ihn
   /// am Ende weg, und ein laufender Anhang-Versand soll davon nichts merken.
   @override
-  LagerClient lagerClient() => LagerClient(basis: _k.lagerUri);
+  LagerClient lagerClient() => neuesLager(_k.lagerUri);
 }

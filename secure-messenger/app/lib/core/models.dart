@@ -1106,6 +1106,10 @@ class AppPreferences {
   /// der Menueleiste und empfaengt weiter ([Fenster.menueleiste]).
   final bool menueleiste;
 
+  /// Nur im Browser: Meldungen auch bei geschlossener App, ueber den Push-Dienst
+  /// des Browsers (core/web_push.dart). AB WERK AUS.
+  final bool webPush;
+
   /// Die gewaehlte Sprache ('en', 'de') oder null = die des Systems.
   final String? sprache;
 
@@ -1176,6 +1180,7 @@ class AppPreferences {
     this.schriftGroesse = 'normal',
     this.hoherKontrast = false,
     this.menueleiste = true,
+    this.webPush = false,
     this.sprache,
     this.entschluesseln = true,
     this.tor = false,
@@ -1210,6 +1215,7 @@ class AppPreferences {
     String? schriftGroesse,
     bool? hoherKontrast,
     bool? menueleiste,
+    bool? webPush,
     String? sprache,
     bool? entschluesseln,
     bool? tor,
@@ -1245,6 +1251,7 @@ class AppPreferences {
         schriftGroesse: schriftGroesse ?? this.schriftGroesse,
         hoherKontrast: hoherKontrast ?? this.hoherKontrast,
         menueleiste: menueleiste ?? this.menueleiste,
+        webPush: webPush ?? this.webPush,
         sprache: sprache ?? this.sprache,
         entschluesseln: entschluesseln ?? this.entschluesseln,
         tor: tor ?? this.tor,

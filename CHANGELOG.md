@@ -20,6 +20,14 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Öffnest du eine Datei aus einem Chat, trägt BitDM ihren Namen nicht mehr unter „Benutzte Objekte“ im Apple-Menü ein. Das Programm, das sie öffnet, tut es vielleicht selbst; das steht jetzt in der Hilfe unter „Was BitDM nicht kann“.
 - Touch ID heißt auch so, und die Menüs oben sind auf Deutsch.
 
+**Fotos und Dateien im Browser.** Die Web-App kann jetzt, was bisher nur die App konnte:
+
+- Fotos und Dateien senden (bis 100 MB), holen (bis 200 MB) und speichern. Bei Fotos nimmt BitDM Ort, Kamera und Aufnahmezeit vorher heraus, wie in der App.
+- Im Speicher des Browsers liegen sie nur verschlüsselt. Geöffnet wird dort nichts, nur heruntergeladen.
+- Die Sicherung kann die Dateien mitnehmen.
+- Eine Meldung im Browser holt beim Antippen das Fenster mit BitDM nach vorn. Sie kommt auch, wenn das Fenster offen, aber verdeckt ist.
+- Meldungen bei geschlossenem Browser sind vorbereitet, aber aus. Dafür müssten Apple, Google oder Mozilla einen leeren Anstoß weiterreichen ([was sie dabei sähen](secure-messenger/docs/WEB-PUSH.md)).
+
 ## 2.3.1 (23.12.2026)
 
 **Kleine Nachbesserungen zu 2.3.0.** Sie wurden bei der großen Prüfung vom 22.12.2026 gefunden, waren aber zu spät für 2.3.0.

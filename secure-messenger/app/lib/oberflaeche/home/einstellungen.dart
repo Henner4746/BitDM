@@ -135,8 +135,10 @@ extension _Einstellungen on _HomeState {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
             settingHead(t('n_sperre.empfangTitel'),
-                t(kIsWeb
-                    ? 'n_sperre.empfangTab'
+                t(imBrowser
+                    ? st.webPushAn && st.webPushAngeboten
+                        ? 'n_webtabs.empfangPush'
+                        : 'n_sperre.empfangTab'
                     : _aufIphone
                         ? 'n_apple.empfangIphone'
                         : _amMac && st.einstellungen.menueleiste
@@ -160,6 +162,44 @@ extension _Einstellungen on _HomeState {
             () => st.setzeEinstellungen(st.einstellungen
                 .copyWith(menueleiste: !st.einstellungen.menueleiste))),
       ],
+      if (st.webPushAngeboten) ..._webPushZeile(),
+    ];
+  }
+
+  /// "Melden, wenn BitDM geschlossen ist" im Browser. NUR DA, WO DER RELAY ES
+  /// ANBIETET, und ab Werk aus. Der Satz darunter nennt den fremden Dienst beim
+  /// Namen, bevor jemand einschaltet.
+  List<Widget> _webPushZeile() {
+    final w = st.webPush!;
+    String text(String k) => t(k).replaceAll('{dienst}', w.dienst);
+    final an = st.webPushAn;
+    final fehlt = w.lage == WebPushLage.erstHomeBildschirm
+        ? 'n_webtabs.pushHome'
+        : st.faktoren.isEmpty
+            ? 'n_webtabs.pushPasswort'
+            : null;
+    return [
+      const SizedBox(height: 3),
+      KeyedSubtree(
+        key: const ValueKey('web-push'),
+        child: fehlt != null && !an
+            ? settingCard(child: settingHead(t('n_webtabs.pushTitel'), text(fehlt)))
+            : toggleRow(
+                t('n_webtabs.pushTitel'),
+                [
+                  text('n_webtabs.pushSub'),
+                  if (st.einstellungen.ruheAn) t('n_webtabs.pushRuhe'),
+                ].join(' '),
+                an, () async {
+                try {
+                  await st.setzeWebPush(!an);
+                } on WebPushException catch (e) {
+                  _hinweisLang(text(e.grund == WebPushHindernis.keineErlaubnis
+                      ? 'n_webtabs.pushVerboten'
+                      : 'n_webtabs.pushGescheitert'));
+                }
+              }),
+      ),
     ];
   }
 
@@ -271,7 +311,13 @@ extension _Einstellungen on _HomeState {
               child: settingCard(
                   child: settingHead(t('n_apple.meldungenHand'), t('n_apple.meldungenHandSub'))))
         else
-          toggleRow(t('quietHours'), t('quietHoursSub'), st.einstellungen.ruheAn,
+          toggleRow(
+              t('quietHours'),
+              [
+                t('quietHoursSub'),
+                if (st.webPushAn && st.webPushAngeboten) t('n_webtabs.pushRuhe'),
+              ].join(' '),
+              st.einstellungen.ruheAn,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(ruheAn: !st.einstellungen.ruheAn))),
         if (st.einstellungen.ruheAn && !_aufIphone)
           Padding(
@@ -294,8 +340,8 @@ extension _Einstellungen on _HomeState {
         toggleRow(t('autoScroll'), t('autoScrollSub'), st.einstellungen.autoScroll,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(
                 autoScroll: !st.einstellungen.autoScroll))),
-        // Im Browser gibt es keine Anhaenge (home/anhaenge.dart).
-        if (!kIsWeb) ...[const SizedBox(height: 3), bilderHolenKarte()],
+        const SizedBox(height: 3),
+        bilderHolenKarte(),
         const SizedBox(height: 22),
         label6(t('access')),
         ...zugriffsBlock(statusMode: false),

@@ -694,6 +694,7 @@ class ChatRepository {
           : 'normal',
       hoherKontrast: lies('hoher_kontrast') == '1',
       menueleiste: lies('menueleiste') != '0',
+      webPush: lies('webPush') == '1',
       sprache: (lies('sprache') ?? '').isEmpty ? null : lies('sprache'),
       entschluesseln: lies('entschluesseln') != '0',
       tor: lies('tor') == '1',
@@ -746,6 +747,7 @@ class ChatRepository {
       setze('hoher_kontrast', p.hoherKontrast ? '1' : '0');
       setze('glas', '0');
       setze('menueleiste', p.menueleiste ? '1' : '0');
+      setze('webPush', p.webPush ? '1' : '0');
       setze('sprache', p.sprache ?? '');
       setze('entschluesseln', p.entschluesseln ? '1' : '0');
       setze('tor', p.tor ? '1' : '0');
@@ -1816,6 +1818,13 @@ class ChatRepository {
       return {};
     }
   }
+
+  /// Alle Pfade, an denen noch ein Anhang haengt.
+  List<String> anhangPfade() => [
+        for (final r in db.raw
+            .select('SELECT pfad FROM anhaenge WHERE pfad IS NOT NULL'))
+          r['pfad'] as String
+      ];
 
   static void _merkeZuLoeschen(CommonDatabase raw, Set<String> pfade) => pfade.isEmpty
       ? raw.execute('DELETE FROM meta WHERE key = ?', [_zuLoeschen])

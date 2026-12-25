@@ -24,6 +24,7 @@ import 'dart:typed_data';
 
 import 'package:bitdm/core/anhang/lager_client.dart';
 import 'package:bitdm/core/anhang/ruhe_datei.dart';
+import 'package:bitdm/core/browser/dateisystem.dart';
 import 'package:bitdm/core/crypto/key_derivation.dart';
 import 'package:bitdm/core/errors.dart';
 import 'package:bitdm/core/models.dart';
@@ -427,6 +428,35 @@ void main() {
       expect(await lager!.anzahlBloecke(), greaterThan(0),
           reason: 'das erste Geraet hat die Bloecke fuer alle anderen geloescht');
     }, timeout: const Timeout(Duration(minutes: 3)));
+
+    // IM BROWSER kann der Dateispeicher bei einem Start klemmen. Die Dateien
+    // liegen dann noch da, und "fehlt" darf nicht festgeschrieben werden.
+    test('KLEMMT DER DATEISPEICHER, BLEIBT DER ZUSTAND, WIE ER IST', () async {
+      if (relay == null || lager == null) return;
+      final angekommen = bob.incomingMessages.first;
+      final quelle = await dateiMit(ordner, 5000, 'klemmt.bin');
+      await alice.sendeAnhang(bob.myId, quelle);
+      final beiBob = await angekommen.timeout(const Duration(seconds: 20));
+      final geholt = await bob.holeAnhang(alice.myId, beiBob.id);
+      expect([await for (final s in bob.anhangStuecke(alice.myId, beiBob.id)) ...s],
+          await quelle.readAsBytes(), reason: 'stueckweise ist es dasselbe');
+
+      final datei = File(geholt.pfad!);
+      final woanders = await datei.rename('${geholt.pfad}.woanders');
+      BrowserDateisystem.aktiv = await BrowserDateisystem.oeffne(null);
+      addTearDown(() => BrowserDateisystem.aktiv = null);
+      await expectLater(bob.entschluesselterAnhang(alice.myId, beiBob.id),
+          throwsA(isA<AnhangSpeicherKlemmt>()));
+      await expectLater(bob.anhangStuecke(alice.myId, beiBob.id).drain<void>(),
+          throwsA(isA<AnhangSpeicherKlemmt>()));
+      await expectLater(bob.erstelleSicherung(mitDateien: true),
+          throwsA(isA<AnhangSpeicherKlemmt>()));
+      expect((await bob.getAnhaenge(alice.myId))[beiBob.id]!.zustand, AnhangZustand.da);
+
+      BrowserDateisystem.aktiv = null;
+      await woanders.rename(geholt.pfad!);
+      expect(await (await bob.entschluesselterAnhang(alice.myId, beiBob.id)).length(), 5000);
+    }, timeout: const Timeout(Duration(minutes: 2)));
 
     // EMULATORLAUF 25.09.2026: ein Anhang, dessen Datei fehlt, zeigte
     // "Oeffnen" und scheiterte dann mit "liess sich nicht entschluesseln" —

@@ -71,6 +71,7 @@ import '../core/wallet/vermerk.dart';
 import '../core/wallet/wallet.dart';
 import '../core/wallet/woerter.dart';
 import '../core/verbindungstest.dart';
+import '../core/web_push.dart';
 import '../core/webseite.dart';
 import '../core/woerter_probe.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -1011,7 +1012,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         if (FensterFokus.hier) {
           unawaited(_fensterFokus.frage());
         } else if (Benachrichtigungen.wegFuer(web: kIsWeb, plattform: defaultTargetPlatform)
-            .amPc) {
+                .amPc ||
+            // Im Browser am Rechner genauso: ein BitDM hinter einem anderen
+            // Fenster gilt dem Browser oft noch als sichtbar.
+            (imBrowser && _amRechner)) {
           st.fensterFokus(false);
         }
     }

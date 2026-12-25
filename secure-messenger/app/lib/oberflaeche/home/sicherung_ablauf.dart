@@ -31,9 +31,8 @@ extension _SicherungAblauf on _HomeState {
   /// liegt — oder dass es nicht ging.
   Future<void> _sicherungErstellen() async {
     // Mit oder ohne die Dateien selbst — ohne ist klein und verschickbar,
-    // mit ist vollstaendig (bis 100 MB). Im Browser gibt es keine Dateien
-    // ('attachWeb'), dort waere es eine Frage ohne Bedeutung.
-    final mit = kIsWeb ? false : await showDialog<bool>(
+    // mit ist vollstaendig (bis 100 MB).
+    final mit = await showDialog<bool>(
       context: context,
       builder: (ctx) => Rueckfrage(
         title: Text(t('backup')),

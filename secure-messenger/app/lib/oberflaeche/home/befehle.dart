@@ -276,7 +276,7 @@ extension _Befehle on _HomeState {
         Widget eintrag(String text, VoidCallback? tun, String zeichen) =>
             _menueZeile(ctx, text, tun, zeichen: zeichen);
         // ABGESCHALTET MIT GRUND statt eines Punkts, der auf Druck nichts tut
-        // (so war es am PC bis 17.10.2026). Heute nur noch im Browser.
+        // (so war es am PC bis 17.10.2026).
         final fehlt = st.dateien.auswahlFehlt;
         final anhaengen = [
             const SizedBox(height: 8),

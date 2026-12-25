@@ -28,6 +28,8 @@ import 'core/anhang/sende_reste.dart';
 import 'core/app_lock.dart';
 import 'core/benachrichtigungen.dart';
 import 'core/browser/browser_zugang.dart';
+import 'core/browser/dateisystem.dart' show BrowserDateienNochDa, BrowserVoll;
+import 'core/browser/im_browser.dart';
 import 'core/chat_export.dart';
 import 'core/dateien.dart';
 import 'core/empfang.dart';
@@ -49,6 +51,7 @@ import 'core/lock/vault_store.dart';
 import 'core/melde_ziele.dart';
 import 'core/net/relay_client.dart' show RelayAbsage, RelayException;
 import 'core/push.dart';
+import 'core/web_push.dart';
 import 'core/messenger_core.dart';
 import 'core/nah/funk.dart';
 import 'core/real_messenger_core.dart';
@@ -382,6 +385,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _wiederverbindung?.cancel();
     _wiederverbindung = null;
     _fehlversuche = 0;
+    // Wie bei [allesLoeschen]: der Push-Dienst soll es auch nicht mehr kennen.
+    unawaited(webPush?.meldeAb());
     abmeldung = _echt?.abmeldung;
     abgemeldetHinweis = true;
     await _vergissIdentitaet(walletBleibt: await _walletIstVerschlossen());
@@ -1170,6 +1175,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// einem Zuruecksetzen der Datenbank stuende dort nichts mehr, und die App
   /// wuerde nie wieder angestossen — ohne dass irgendwo ein Fehler erschiene.
   void _traegePushEndpunktEin() {
+    unawaited(_erneuereWebPush());
     final e = pushEndpunkt;
     if (e == null || !empfangsTakt.angestossen) return;
     unawaited(core.setPushEndpoint(e));
@@ -1450,7 +1456,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   bool pushFremd = false;
 
   /// Alle weiteren Texte fuer Meldungen, in der Sprache des Nutzers.
-  Meldetexte meldetexte = const Meldetexte();
+  Meldetexte get meldetexte => _meldetexte;
+  Meldetexte _meldetexte = const Meldetexte();
+  set meldetexte(Meldetexte neu) {
+    _meldetexte = neu;
+    unawaited(_merkeWebPushMeldung());
+  }
 
   /// Wohin das Antippen einer Meldung fuehrt (core/melde_ziele.dart).
   final MeldeZiele meldeZiele = MeldeZiele();
@@ -1541,6 +1552,92 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     }
     notifyListeners();
   }
+
+  // ─────────────────────────── Meldungen bei geschlossener Web-App
+
+  /// Der Weg ueber den Push-Dienst des Browsers (core/web_push.dart). Null
+  /// ausserhalb des Browsers.
+  WebPush? webPush;
+
+  /// Der Schluessel des Relays dafuer. Null: der Betreiber bietet es nicht an,
+  /// dann gibt es auch keinen Schalter.
+  String? webPushSchluessel;
+
+  bool get webPushAngeboten =>
+      webPush != null && webPushSchluessel != null && webPush!.lage != WebPushLage.gehtNicht;
+
+  /// Ob gerade wirklich etwas kaeme: eingeschaltet, vom Browser erlaubt und mit
+  /// App-Passwort. Ohne eines davon steht der Schalter auf aus.
+  bool get webPushAn =>
+      einstellungen.webPush && (webPush?.erlaubt ?? false) && faktoren.isNotEmpty;
+
+  /// Schaltet um. Wirft [WebPushException], wenn der Browser nicht will — die
+  /// Einstellung bleibt dann, wie sie war.
+  Future<void> setzeWebPush(bool an) async {
+    final w = webPush;
+    final k = webPushSchluessel;
+    if (w == null || k == null) return;
+    if (an) {
+      final adresse = await w.melde(k);
+      await _merkeWebPushMeldung(immer: true);
+      await core.setPushEndpoint(adresse);
+      await setzeEinstellungen(einstellungen.copyWith(webPush: true));
+    } else {
+      await setzeEinstellungen(einstellungen.copyWith(webPush: false));
+      // ERST beim Relay loeschen, DANN beim Browser — wie bei [_beendePush].
+      await core.setPushEndpoint(null);
+      await w.meldeAb();
+    }
+  }
+
+  /// Nach jeder Anmeldung: bietet der Relay es an, und gilt die Anmeldung beim
+  /// Browser noch? Safari verliert sie manchmal von selbst.
+  Future<void> _erneuereWebPush() async {
+    if (webPush == null) return;
+    if (_echt case final echt?) await webPushNachAnmeldung(echt.webPushSchluessel);
+  }
+
+  /// [k]: der Schluessel, den der Relay gerade genannt hat.
+  @visibleForTesting
+  Future<void> webPushNachAnmeldung(String? k) async {
+    final w = webPush;
+    if (w == null) return;
+    if (k != webPushSchluessel) {
+      webPushSchluessel = k;
+      notifyListeners();
+    }
+    unawaited(w.raeumeAuf());
+    if (k == null) return;
+    // BEI JEDER VERBINDUNG, nicht nur beim Umschalten: wer ohne Netz abschaltet
+    // oder die Erlaubnis im Browser entzieht, liesse die Adresse sonst dort.
+    if (!webPushAn) return core.setPushEndpoint(null);
+    final adresse = await w.aktuell(k);
+    if (adresse == null) return;
+    await _merkeWebPushMeldung(immer: true);
+    await core.setPushEndpoint(adresse);
+  }
+
+  /// Hinterlegt fuer den Service Worker, was er schreibt und wann er schweigt.
+  /// BitDM ist dann zu und kann es ihm nicht mehr sagen. Bei jeder Aenderung
+  /// von Sprache oder Ruhezeit; [immer] auch ohne.
+  Future<void> _merkeWebPushMeldung({bool immer = false}) async {
+    final w = webPush;
+    if (w == null || !(immer || webPushAn)) {
+      _webPushGemerkt = null;
+      return;
+    }
+    final e = einstellungen;
+    final neu = (
+      text: meldetexte.webPush,
+      von: e.ruheAn ? e.ruheVon : -1,
+      bis: e.ruheAn ? e.ruheBis : -1,
+    );
+    if (!immer && neu == _webPushGemerkt) return;
+    _webPushGemerkt = neu;
+    await w.setzeMeldung(neu.text, ruheVon: neu.von, ruheBis: neu.bis);
+  }
+
+  ({String text, int von, int bis})? _webPushGemerkt;
 
   /// Meldet BitDM beim Verteiler an. Der Endpunkt kommt spaeter ueber den
   /// Rueckruf, nicht von hier.
@@ -1924,6 +2021,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _abos.clear();
 
     tresor?.sperre();
+    dateien.vergissKlartext();
     // Die Wallet-Schluessel liegen nicht im Tresor, aber auch sie gehoeren
     // nicht in den Speicher einer gesperrten App (vgl. SEC-M5).
     _vergissWallet();
@@ -3898,7 +3996,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       return (wo: name, geprueft: true);
     }
     final tmp = await zwischenordner();
-    final datei = File('${tmp.path}${Platform.pathSeparator}$name');
+    final datei = File('${tmp.path}${pfadTrenner}$name');
     try {
       // IM try: ist das Geraet voll, bliebe sonst eine halbe Kopie liegen und
       // machte es noch voller.
@@ -3971,7 +4069,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       return name;
     }
     final tmp = await zwischenordner();
-    final datei = File('${tmp.path}${Platform.pathSeparator}$name');
+    final datei = File('${tmp.path}${pfadTrenner}$name');
     try {
       await datei.writeAsBytes(daten, flush: true);
       return await imSystemDialog(() => dateien.speichere(datei.path, name));
@@ -4217,7 +4315,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Gibt fuer denselben Anhang dieselbe Zukunft zurueck, solange sie im
   /// Speicher liegt. Beim Sperren und Loeschen ist alles weg.
   Future<Uint8List?> anhangVorschau(String chatId, AnhangEintrag a) {
-    if (kIsWeb || a.pfad == null || a.einmal || a.groesse > vorschauGrenze) {
+    if (a.pfad == null || a.einmal || a.groesse > vorschauGrenze) {
       return _keineVorschau;
     }
     final schluessel = '$chatId|${a.senderId}|${a.messageId}|${a.pfad}';
@@ -4266,7 +4364,6 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Einmal-Ansicht, deren Bytes nach dem Ansehen nirgends bleiben sollen.
   Future<Uint8List?> anhangBytes(String chatId, String messageId,
       {int grenze = vorschauGrenze}) async {
-    if (kIsWeb) return null;
     try {
       return await core.anhangInhalt(chatId, messageId, grenze: grenze);
     } catch (_) {
@@ -4277,22 +4374,29 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Der Klartext eines Anhangs als kurzlebige Datei, oder null (dann steht
   /// der Grund in [letzterFehler]). Zurueckgeben mit [gibAnhangFrei].
   Future<File?> anhangAlsDatei(String chatId, String messageId) async {
-    if (kIsWeb) return null;
     try {
       return await core.entschluesselterAnhang(chatId, messageId);
-    } on AnhangFehltException {
-      // Der Kern hat den Zustand schon berichtigt — neu laden, damit die
-      // Blase "holen" bzw. "nicht mehr da" zeigt statt eines toten "Oeffnen".
-      _setzeAnhangFehler('anhangFehlt', chatId);
-      anhaenge[chatId] = await core.getAnhaenge(chatId);
-      notifyListeners();
-      return null;
     } catch (e) {
-      _setzeAnhangFehler('anhangUnlesbar', chatId);
-      _merkeTechnisch(e);
-      notifyListeners();
+      await _meldeUnlesbar(e, chatId);
       return null;
     }
+  }
+
+  /// Sagt, warum sich ein geholter Anhang nicht entschluesseln liess.
+  Future<void> _meldeUnlesbar(Object e, String chatId) async {
+    switch (e) {
+      case AnhangFehltException():
+        // Der Kern hat den Zustand schon berichtigt — neu laden, damit die
+        // Blase "holen" bzw. "nicht mehr da" zeigt statt eines toten "Oeffnen".
+        _setzeAnhangFehler('anhangFehlt', chatId);
+        anhaenge[chatId] = await core.getAnhaenge(chatId);
+      case AnhangSpeicherKlemmt():
+        _setzeAnhangFehler('anhangKlemmt', chatId);
+      default:
+        _setzeAnhangFehler('anhangUnlesbar', chatId);
+        _merkeTechnisch(e);
+    }
+    notifyListeners();
   }
 
   /// Loescht eine Klartextdatei aus [anhangAlsDatei]. Wirft nie.
@@ -4345,6 +4449,15 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<String?> anhangSpeichern(AnhangEintrag a) async {
     if (a.einmal) return null;
     vergissAnhangFehler();
+    if (dateien.nimmtStuecke) {
+      try {
+        return await imSystemDialog(() => dateien.speichereStuecke(
+            core.anhangStuecke(a.chatId, a.messageId), a.name));
+      } catch (e) {
+        await _meldeUnlesbar(e, a.chatId);
+        return null;
+      }
+    }
     final klar = await anhangAlsDatei(a.chatId, a.messageId);
     if (klar == null) return null;
     try {
@@ -4361,10 +4474,23 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   /// Reicht eine entschluesselte Kopie ueber das Teilen-Menue des Systems
   /// weiter. Sie bleibt so lange liegen wie bei [anhangOeffnen]. Null, wenn
-  /// sie sich nicht entschluesseln liess.
+  /// es nicht ging und der Grund in [letzterFehler] steht.
   Future<bool?> anhangTeilen(AnhangEintrag a) async {
     if (a.einmal) return false;
-    return _anExterne(a, (pfad) => dateien.teile(pfad, name: a.name));
+    if (!dateien.nimmtStuecke) {
+      return _anExterne(a, (pfad) => dateien.teile(pfad, name: a.name));
+    }
+    vergissAnhangFehler();
+    try {
+      return await dateien.teileStuecke((a.chatId, a.messageId),
+          () => core.anhangStuecke(a.chatId, a.messageId), a.name);
+    } on NochmalTippen {
+      _setzeAnhangFehler('teilenNochmal', a.chatId);
+      notifyListeners();
+    } catch (e) {
+      await _meldeUnlesbar(e, a.chatId);
+    }
+    return null;
   }
 
   /// Wie lang eine geholte Sprachnachricht ist, oder null (nicht zu lesen).
@@ -4423,9 +4549,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // EIN NEUER VERSUCH, EIN NEUER STAND: die Meldung vom letzten Mal blieb
     // sonst stehen, auch wenn es jetzt klappt (Testlauf vom 22.12.2026).
     vergissAnhangFehler();
-    if (vorab != null && vorab > AnhangVersand.hoechstGroesse) {
+    if (vorab != null && vorab > anhangHoechstGroesse) {
       _setzeAnhangFehler(
-          'anhangZuGross:$vorab:${AnhangVersand.hoechstGroesse}', chatId);
+          'anhangZuGross:$vorab:$anhangHoechstGroesse', chatId);
       notifyListeners();
       return AnhangAusgang.fehler;
     }
@@ -4788,9 +4914,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   static const _anhangFehlerSchluessel = {
     'anhangNetz', 'anhangFehler', 'anhangKaputt', 'anhangWeb', 'anhangLaeuft',
     'anhangKeineApp', 'anhangUnlesbar', 'anhangFehlt', 'anhangLeer',
-    'anhangDatei', 'anhangKeinPlatz', 'anhangTeils', 'lagerVoll', 'tagesmenge',
+    'anhangDatei', 'anhangKeinPlatz', 'anhangKlemmt', 'anhangTeils', 'lagerVoll', 'tagesmenge',
     'nurNahbereich', 'metaNichtEntfernt', 'mikrofonNein', 'mikrofonDauerhaft',
     'aufnahmeFehler', 'sprachFehler', 'speichernFehler', 'teilenFehler', //
+    'teilenNochmal',
   };
 
   static bool istAnhangFehler(String? f) =>
@@ -4849,11 +4976,20 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   /// Die Obergrenze je Datei, wie das Lager sie annimmt. Fuer die Anzeige
   /// VOR dem Senden — geprueft wird in [anhangSenden].
-  static const int anhangHoechstGroesse = AnhangVersand.hoechstGroesse;
+  ///
+  /// IM BROWSER WENIGER: verschluesselt wird dort in Stuecken von 32 MB, und
+  /// Safari beendet einen Tab, der zu viel Speicher haelt, ohne ein Wort.
+  static const int anhangHoechstGroesse =
+      kIsWeb ? 100 * 1024 * 1024 : AnhangVersand.hoechstGroesse;
+
+  /// Was der Browser hoechstens holt. Mehr als beim Senden: es liegt danach
+  /// verschluesselt in IndexedDB, und nur zum Speichern kommt es noch einmal
+  /// ganz in den Arbeitsspeicher.
+  static const int browserHoltHoechstens = 200 * 1024 * 1024;
 
   /// Ob eine Datei dieser Groesse durchs Lager passt.
   static bool passtInsLager(int groesse) =>
-      groesse <= AnhangVersand.hoechstGroesse;
+      groesse <= anhangHoechstGroesse;
 
   /// Waehrend [bilderSenden]: das wievielte Foto gerade hinausgeht, von wie
   /// vielen. Null, wenn nur eine Datei geht. Fuer die Karte "Wird geschickt".
@@ -5026,7 +5162,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         case Bereinigt(bytes: final sauber):
           final name = neutralerBildname(sauber, zufall);
           final ordner = await zwischenordner();
-          final ziel = File('${ordner.path}${Platform.pathSeparator}'
+          final ziel = File('${ordner.path}${pfadTrenner}'
               '$bereinigteKopie${DateTime.now().microsecondsSinceEpoch}-$name');
           try {
             await ziel.writeAsBytes(sauber, flush: true);
@@ -5094,7 +5230,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Fehler steht an der Blase ("Nochmal versuchen"), nicht als Meldung —
   /// der Nutzer hat ja nichts getan.
   Future<void> holeVonSelbst() async {
-    if (kIsWeb || _holtVonSelbst) return;
+    if (_holtVonSelbst) return;
     _holtVonSelbst = true;
     try {
       while (true) {
@@ -5148,10 +5284,16 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   /// Ob das Geraet voll ist (ENOSPC unter Android und Linux, unter Windows
   /// ERROR_HANDLE_DISK_FULL und ERROR_DISK_FULL).
-  static bool _keinPlatz(Object e) =>
-      e is FileSystemException &&
-      (Platform.isWindows ? const {39, 112} : const {28, 122})
-          .contains(e.osError?.errorCode);
+  ///
+  /// IM BROWSER NIE BIS ZU `Platform`: das wirft dort. Hier wird im `catch`
+  /// gefragt, und ein Wurf an dieser Stelle verschluckte bis 25.12.2026 die
+  /// Meldung samt der gewaehlten Datei.
+  static bool _keinPlatz(Object e) {
+    if (e is BrowserVoll) return true;
+    if (imBrowser || e is! FileSystemException) return false;
+    return (Platform.isWindows ? const {39, 112} : const {28, 122})
+        .contains(e.osError?.errorCode);
+  }
 
   /// Waehrend eines Versands: die Ersatzkennung, unter der der Fortschritt
   /// laeuft, bevor es die Nachricht gibt.
@@ -5323,16 +5465,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Ob [m] aus [chatId] weitergeleitet werden darf — null heisst ja.
   ///
   /// Die Regel steht in core/weiterleitung.dart. Hier kommt dazu, was nur
-  /// diese Schicht weiss: der Anhang-Eintrag und ob es der Browser ist. Dort
-  /// gibt es keine Klartextdatei ([anhangAlsDatei]) — ein Anhang laesst sich
-  /// im Browser nicht neu verschicken.
+  /// diese Schicht weiss: der Anhang-Eintrag.
   Weiterleitsperre? weiterleitsperreFuer(String chatId, Message m) {
     final a = m.kind == MessageKind.anhang ? anhangZu(chatId, m.id) : null;
-    final sperre = weiterleitsperre(m, a);
-    if (sperre == null && kIsWeb && m.kind == MessageKind.anhang) {
-      return Weiterleitsperre.nichtDa;
-    }
-    return sperre;
+    return weiterleitsperre(m, a);
   }
 
   /// Wohin weitergeleitet werden kann: die Notizen, jeder angenommene
@@ -5477,6 +5613,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> setzeEinstellungen(AppPreferences neu) async {
     await core.setPreferences(neu);
     einstellungen = neu;
+    unawaited(_merkeWebPushMeldung());
     await _wendeSchutzAn();
   }
 
@@ -5737,13 +5874,27 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // Versuch: dauerte das Aufraeumen laenger als dessen Wartezeit, ging er
     // an einen Kern ohne Identitaet.
     _loescht = true;
+    // Auch der Push-Dienst des Browsers soll dieses Geraet nicht mehr kennen.
+    // Die Adresse beim Relay faellt damit von selbst (push_bote.py, 410).
+    unawaited(webPush?.meldeAb());
+    dateienNochDa = false;
+    dateien.vergissKlartext();
     try {
-      await core.wipeEverything();
+      try {
+        await core.wipeEverything();
+      } on BrowserDateienNochDa {
+        dateienNochDa = true;
+      }
       await _vergissIdentitaet();
     } finally {
       _loescht = false;
     }
   }
+
+  /// Der letzte Lauf von [allesLoeschen] bekam die verschluesselten Dateien im
+  /// Browser nicht weg. Steht auf der Startseite, aber nur, wo der Nutzer in
+  /// Ruhe geloescht hat: nach dem Panik-Passwort darf nichts auffallen.
+  bool dateienNochDa = false;
 
   /// Ob [allesLoeschen] gerade laeuft.
   bool _loescht = false;

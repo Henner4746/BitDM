@@ -93,5 +93,6 @@ jobs:
       # laeuft beim Installieren (SonarQube Cloud, githubactions:S8541,
       # 18.10.2026). Fuer alle Relay-Pakete gibt es Wheels (3.10, 3.12,
       # Linux und Windows, nachgeprueft); die Hashes pruefen sie weiter.
-      - run: 'pip install --only-binary :all: --require-hashes -r requirements.txt -r requirements-test.txt'
+      # requirements-bote.txt: nur hier im Test zusammen, im Betrieb getrennt.
+      - run: 'pip install --only-binary :all: --require-hashes -r requirements.txt -r requirements-test.txt -r requirements-bote.txt'
       - run: python -m pytest -q
