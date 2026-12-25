@@ -58,7 +58,24 @@ ist Ruhe. Tippt man die Kachel noch einmal an, beginnt es von vorn.
 **Fährt eine Seite herein, ist sie ein Bild** (`GlasAbbild`). Sonst rechnete jedes Glas darauf bei
 jedem Bild neu, jedes Mal mit einer anders großen Zwischenebene.
 
-**Im Leerlauf** entsteht kein Bild, und niemand misst.
+**Menüs und Blätter bekommen ihren Nebel erst, wenn sie stehen**, und ihr Inhalt blendet als Bild
+ein. Aus demselben Grund: was wächst, braucht sonst bei jedem Bild eine neue Zwischenebene.
+
+**Im Leerlauf** entsteht kein Bild, und niemand misst. Mit der Schreibmarke im Feld sind es zwei in
+der Sekunde, wie in jedem Thema.
+
+**Gemessen** am 25.12.2026 beim Rollen durch einen Verlauf mit Fotos. Android 14 in einem Container
+mit Intel-Grafik (OpenGL ES, 60 Hz), der Browser ist Chrome 157 auf demselben Rechner. Andere
+Programme liefen dort gleichzeitig.
+
+| Bilder in 4,2 Sekunden Rollen | anderes Thema | flach | einfach | brechend |
+|---|---|---|---|---|
+| Android, 1080x2340 | 259 | 263 | 258 bis 262 | 235 bis 263 |
+| Browser, Handymaß | 266 | 271 | 256 | 251 |
+| Browser, Fenster | 279 | 268 | 264 | 255 |
+
+**Ein echtes Handy war nicht dabei.** Über Adreno und Mali, 120 Hz, Wärme und Akku sagt das nichts.
+Unter Linux lief es nur mit Grafik in Software; dort geht BitDM beim Rollen von selbst auf `flach`.
 
 ## Bedienungshilfen
 
@@ -70,6 +87,21 @@ jedem Bild neu, jedes Mal mit einer anders großen Zwischenebene.
 | Weniger Bewegung | ja | ja | ja | ja |
 | Schriftgröße des Systems | ja, wie auf dem iPhone bis 40 Punkt | ja | ja | wie bisher |
 
+**Lesbarkeit, gemessen** an Bildern mit einem weißen, einem schwarzen und einem bunten Foto genau
+unter dem Glas, jeweils der schlechteste Fall:
+
+| Auf dem Glas | Handy dunkel | Handy hell | Fenster dunkel | Fenster hell |
+|---|---|---|---|---|
+| Name im Kopf | 7,1 : 1 | 7,6 : 1 | 7,3 : 1 | 12,6 : 1 |
+| Unterzeile im Kopf | 6,0 : 1 | 4,9 : 1 | 5,4 : 1 | 6,6 : 1 |
+| „Nachricht“ im leeren Feld | 6,3 : 1 | 5,0 : 1 | 5,4 : 1 | 6,6 : 1 |
+| Zeichen im Glas, verlangt sind 3 : 1 | 7,3 : 1 | 7,8 : 1 | 7,3 : 1 | 12,6 : 1 |
+| Vorschau in der Seitenleiste | – | – | 4,6 : 1 | 4,7 : 1 |
+
+Gerechnet über 27 Farben prüft das `test/oberflaeche/glas_eigen_test.dart`, auch für das farbige
+Wort in den Reitern. Farbigkeit in der Namenskapsel vor dem bunten Foto (Abstand zwischen größtem
+und kleinstem Farbkanal, Mitte): 42 bis 54, bei Apples Glas am Mac 43 bis 50.
+
 ## Der Rand des Schirms
 
 * **Android:** Der Inhalt reicht unter Uhr und Knopfleiste durch. Über drei Knöpfen stehen Leiste
@@ -78,3 +110,33 @@ jedem Bild neu, jedes Mal mit einer anders großen Zwischenebene.
   des Inhalts an (`Fenster.titelfarbe`): unter Windows ab 11, unter Linux dort, wo BitDM die
   Kopfleiste selbst zeichnet (GNOME, Wayland). Sonst bleibt sie, wie sie ist.
 * **Die Überschrift „Chats“** steht im Fenster da, wo am Mac die drei Knöpfe liegen.
+
+## Stand je System
+
+| | gebaut | angesehen | bedient |
+|---|---|---|---|
+| Android | ja | Android 14 im Container, hell und dunkel, quer, sehr große Schrift, kleiner Schirm, hoher Kontrast, Wischgesten und drei Knöpfe | einrichten, Thema wählen, Neustart |
+| Browser | ja | Chrome 157, Handymaß und Fenster, hell und dunkel | einrichten, Chat zwischen zwei Browsern, Thema wählen, neu laden, entsperren |
+| Linux | ja | Xvfb mit und ohne eigene Kopfleiste, hell und dunkel | über eine Probe mit erfundenen Chats |
+| Windows | **nein** | **nein** | **nein**, nur `test/oberflaeche/glas_systeme_test.dart` |
+
+Nicht geprüft: echte Handys, Android 9 bis 13, Firefox, Safari, ein echter Linux-Desktop (Wayland,
+KDE), TalkBack mit Ton.
+
+## Fallen
+
+* **`backdropId`:** Nebel und Brechung einer Ebene teilen sich eine Nummer, dann holt Impeller den
+  Hintergrund einmal. Zwei Filter mit einer Nummer dürfen aber nie gleich sein, sonst schneidet eine
+  Maske darin ein Loch bis ins Schwarze (`ungleich`).
+* **Keine `Opacity` um eine Glasebene:** ihre Zwischenebene ist für das Glas ein leerer Hintergrund.
+  Dialoge gehen deshalb ohne Flutters Überblenden auf (`showDialog` in `apple_teile.dart`).
+* **Impeller rechnet eine Farbmatrix nach dem Weichzeichner in Kästchen.** Dort erst die Farbe.
+* **`drawRSuperellipse` mit Verlauf ist in CanvasKit verschoben.** Als Pfad zeichnen (`glasPfad`).
+* **CanvasKit liest jedes `toImageSync` von der Grafikkarte zurück.** Im Browser also kein Bild als
+  Umweg, weder für die Brechung noch für eine fahrende Seite.
+* **Wechselnde Größen kosten Speicher:** Impeller hebt Zwischenebenen nur für dieselbe Größe auf.
+  Was sich bewegt oder wächst, darf keine mit sich führen.
+* **Flutter kennt den hohen Kontrast unter Android nicht** (`AccessibilityBridge.java`,
+  „NOT SUPPORTED“). BitDM fragt selbst, beim Start und bei jedem Zurückkommen.
+* **Neue Zeichen im Thema** brauchen ein Gegenstück in `tool/schrift/glas_zeichen.py`. Fehlt eins,
+  wird `glas_schrift_test.dart` rot.
