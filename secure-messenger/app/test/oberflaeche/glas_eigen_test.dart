@@ -78,6 +78,27 @@ void main() {
     debugPrint('schlechtester Fall, gedaempfte Schrift: ${schlecht.toStringAsFixed(2)} : 1');
   });
 
+  test('KONTRAST DER REITER: das gewaehlte Wort ist farbig und trotzdem zu lesen', () {
+    for (final hand in [true, false]) {
+      for (final dunkel in [true, false]) {
+        final v = GlasWerte.fuer(dunkel: dunkel, hand: hand), f = farben(dunkel: dunkel, hand: hand);
+        for (var i = 0; i < 27; i++) {
+          final c = [(i % 3) / 2, (i ~/ 3 % 3) / 2, (i ~/ 9) / 2];
+          final m = v.matrix(brechend: false);
+          final glas = [
+            for (var z = 0; z < 3; z++)
+              (m[z * 5] * c[0] + m[z * 5 + 1] * c[1] + m[z * 5 + 2] * c[2] + m[z * 5 + 4] / 255).clamp(0.0, 1.0)
+          ];
+          final grau = dunkel ? 0.0 : 1.0, wahl = dunkel ? 1.0 : 0.0;
+          final unten = ueber(wahl, f.fuellWahl.a, ueber(grau, f.schleierReiter.a, glas));
+          final wort = [f.wahlZeichen.r, f.wahlZeichen.g, f.wahlZeichen.b];
+          expect(kontrast(wort, unten), greaterThanOrEqualTo(4.5),
+              reason: 'hand $hand dunkel $dunkel $c -> $unten');
+        }
+      }
+    }
+  });
+
   test('beide Stufen haben auf einfarbigem Grund dieselbe Farbe', () {
     for (final dunkel in [true, false]) {
       final v = GlasWerte.fuer(dunkel: dunkel, hand: true);

@@ -395,6 +395,7 @@ extension _AppleHand on _HomeState {
         child: KeyedSubtree(
           key: _navSchluessel,
           child: _glasForm(
+            schleier: f.schleierReiter,
             Padding(
               padding: const EdgeInsets.all(4),
               child: quer

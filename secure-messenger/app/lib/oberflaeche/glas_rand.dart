@@ -277,6 +277,12 @@ class GlasSchwund extends CustomPainter {
   static List<(double, double)> unten(double hoch) =>
       [(0, amRand), (math.max(0, hoch - 4), anKapsel), (hoch + 10, 0)];
 
+  /// EIGENES GLAS OHNE APPLES WEICHZEICHNER: ohne ihn liessen sich fuenf Prozent Schrift hinter dem
+  /// Titel noch lesen. Wo der Rand fast deckt, deckt er dort noch mehr.
+  static List<(double, double)> _dichter(List<(double, double)> kurve) => !eigenesGlas
+      ? kurve
+      : [for (final (y, a) in kurve) (y, a >= anKapsel ? 1 - (1 - a) * 0.35 : a)];
+
   Path? _loecher() {
     final hier = wo?.call();
     if (formen == null || hier == null || !hier.attached) return null;
@@ -335,9 +341,9 @@ class GlasSchwund extends CustomPainter {
         ..restore();
     }
 
-    band(0, 1, oben(kopf, gerollt: gerollt?.value, dunkel: dunkel));
+    band(0, 1, _dichter(oben(kopf, gerollt: gerollt?.value, dunkel: dunkel)));
     final hoch = fuss - tastatur;
-    if (hoch > 0) band(size.height - tastatur, -1, unten(hoch));
+    if (hoch > 0) band(size.height - tastatur, -1, _dichter(unten(hoch)));
   }
 
   @override

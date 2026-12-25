@@ -128,7 +128,7 @@ extension _AppleRahmen on _HomeState {
 
   /// Ein Stueck Glas im Fenster — oder dieselbe Flaeche deckend.
   Widget _glasForm(Widget kind,
-          {Key? key, double? rundung, int rang = 1, bool griff = false, Color? ton}) =>
+          {Key? key, double? rundung, int rang = 1, bool griff = false, Color? ton, Color? schleier}) =>
       GlasForm(
           key: key,
           formen: _glas,
@@ -136,7 +136,7 @@ extension _AppleRahmen on _HomeState {
           rang: rang,
           griff: griff,
           ton: ton,
-          schleier: ton == null && rang > 0 ? _apple!.schleier : null,
+          schleier: ton == null && rang > 0 ? schleier ?? _apple!.schleier : null,
           deckend: _apple!.deckend ? ton ?? _apple!.tafel : null,
           linie: _apple!.linie,
           child: kind);
@@ -352,6 +352,7 @@ extension _AppleRahmen on _HomeState {
       key: _navSchluessel,
       child: _glasForm(
         rang: 1,
+        schleier: f.schleierReiter,
         Padding(
           padding: const EdgeInsets.all(3),
           child: SizedBox(

@@ -198,7 +198,16 @@ class AppleFarben {
     fuellZart = f('fuell3');
     fuellHauch = f('fuell4');
     fuellWahl = dunkel ? const Color(0x29FFFFFF) : const Color(0x17000000);
-    wahlZeichen = dunkel ? glasText : akzentText;
+    // EIGENES GLAS WIRD IM HELLEN UEBER EINEM SCHWARZEN FOTO GRAU, und blaue Schrift hatte darauf
+    // noch 2 : 1. Unter den Reitern liegt deshalb mehr Weiss, und das Blau ist kraeftiger.
+    // [_graustes]: was dann hoechstens noch uebrig bleibt (glas_eigen_test.dart rechnet nach).
+    final eigenHell = stand.eigen && !dunkel;
+    schleierReiter = eigenHell && !ohneSchleier ? const Color(0x80FFFFFF) : schleier;
+    wahlZeichen = dunkel
+        ? glasText
+        : eigenHell
+            ? hebeAn(akzent, [...gruende, _graustes], mindestKontrast)
+            : akzentText;
     // Ohne Durchsicht: ein Hauch heller als der Grund (dunkel) oder weiss.
     tafel = dunkel ? auf(const Color(0x14FFFFFF), grund) : const Color(0xFFFFFFFF);
     seite = dunkel ? auf(const Color(0x0AFFFFFF), grund) : const Color(0xFFF5F5F7);
@@ -239,6 +248,10 @@ class AppleFarben {
   /// Der Hauch zwischen Glas und Schrift. Auf einer Tafel mit Absaetzen
   /// ([schleierTafel]) ist er dichter: dort liest man, statt hinzusehen.
   late final Color schleier, schleierTafel, schleierMenue;
+
+  /// Dasselbe unter den Reitern, wo das gewaehlte Wort farbig ist.
+  late final Color schleierReiter;
+  static const _graustes = Color(0xFFB6B6B6);
 
   /// Der Akzent des Systems, und so, dass man ihn als Schrift lesen kann.
   late final Color akzent, akzentText;
