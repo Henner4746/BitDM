@@ -608,7 +608,9 @@ extension _Unterhaltung on _HomeState {
             key: const ValueKey('speicher-voll-chat'),
             padding: _leistenRand(),
             child: Semantics(
-                liveRegion: true, child: _hinweisKasten(t('n_browser.speicherVoll'))),
+                container: true,
+                liveRegion: true,
+                child: _hinweisKasten(t('n_browser.speicherVoll'))),
           ),
         // Was noch nicht hinaus ist (home/anhang_mehr.dart).
         offeneVersandKarten(cid),

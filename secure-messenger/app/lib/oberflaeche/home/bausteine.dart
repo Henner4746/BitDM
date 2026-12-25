@@ -428,8 +428,12 @@ extension _Bausteine on _HomeState {
   /// Mit [knopf] steht der Weg gleich darunter, und der ganze Kasten nimmt den
   /// Tipp: eine Warnung, die nur sagt, wo man suchen muss, hilft nicht.
   Widget webHinweis(String text, {String? knopf, VoidCallback? beiKnopf}) {
-    if (knopf == null || beiKnopf == null) return _webKasten(text, null);
+    // EIN EIGENER HALT: am Rechner ging der Knopf sonst in dem der ganzen Seite auf.
+    if (knopf == null || beiKnopf == null) {
+      return Semantics(container: true, child: _webKasten(text, null));
+    }
     return Semantics(
+      container: true,
       button: true,
       label: '$text $knopf',
       excludeSemantics: true,
