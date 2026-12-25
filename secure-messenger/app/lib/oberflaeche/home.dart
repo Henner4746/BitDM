@@ -1037,6 +1037,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     });
   }
 
+  /// Schliesst das Fenster, in dem gerade die zwoelf Woerter stehen (identitaet.dart).
+  /// Null, solange keines offen ist.
+  VoidCallback? _woerterZu;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState zustand) {
     // Im Dock oder in der Menueleiste: was Flutter dabei meldet, gilt nicht.
@@ -1091,6 +1095,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         // VOR dem Weglegen: das kann sperren, und danach ist die Ablage zu.
         // Und Android beendet die App oft gerade dann.
         _sichereEntwurf();
+        // DIE ZWOELF WOERTER GEHEN BEIM WEGLEGEN IMMER ZU, auch wenn BitDM nicht
+        // sperrt. Sonst stuenden sie beim Zurueckkommen ohne neue Anmeldung da.
+        _woerterZu?.call();
         if (st.gesperrt) {
           pwCtl.clear();
           _sperreVerlassenUm ??= Home.jetzt();

@@ -58,6 +58,56 @@ void main() {
     await warte(t);
   }
 
+  testWidgets('Weggelegt ohne Sperre: die zwoelf Woerter sind beim Zurueckkommen zu',
+      (t) async {
+    final schutz = <bool>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('bitdm/fenster'), (ruf) async {
+      if (ruf.method != 'setzeScreenshotSperre') return null;
+      schutz.add((ruf.arguments as Map)['an'] as bool);
+      return true;
+    });
+    await t.binding.setSurfaceSize(const Size(420, 1800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.runAsync(() => a.st.boot());
+    await t.runAsync(() => a.st.setzeEinstellungen(a.st.einstellungen
+        .copyWith(sprache: 'en', blockScreenshots: false)));
+    await t.pumpWidget(
+        Buehne(state: a.st, oberflaeche: (_) => BitApp(state: a.st)));
+    await warte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    await t.ensureVisible(find.byKey(const ValueKey('woerter-zeigen')));
+    await t.tap(find.byKey(const ValueKey('woerter-zeigen')));
+    await warte(t);
+    final fenster = find.byKey(const ValueKey('woerter-dialog'));
+
+    // Nur verdeckt, etwa vom Fingerabdruck-Dialog: bleibt offen.
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await warte(t);
+    expect(fenster, findsOneWidget);
+    expect(schutz.last, isTrue);
+
+    for (final z in [
+      AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused,
+      AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(z);
+    }
+    // SCHON IM ERSTEN BILD weg, nicht erst nach dem Ausblenden.
+    await t.pump();
+    expect(a.st.gesperrt, isFalse, reason: 'sonst prueft das hier nur die Sperre');
+    expect(fenster, findsNothing);
+    await warte(t);
+    expect(schutz.last, isFalse, reason: 'der Bildschirmschutz bliebe sonst an');
+    expect(find.byKey(const ValueKey('woerter-zeigen')), findsOneWidget);
+    // Der Kern der Attrappe verbindet beim Wiederkommen neu; auslaufen lassen.
+    for (var i = 0; i < 3; i++) {
+      await t.pump(const Duration(seconds: 20));
+    }
+  });
+
   testWidgets('Fenster zu bei offenen zwoelf Woertern: der Dialog endet ordentlich',
       (t) async {
     // Wird die Oberflaeche nur weggeworfen, kehrt showDialog nie zurueck und

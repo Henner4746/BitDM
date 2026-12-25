@@ -15,6 +15,14 @@ part of '../home.dart';
 const Duration ablageFrist = Duration(seconds: 30);
 
 extension _Identitaet on _HomeState {
+  /// Nimmt das Fenster von [ctx] sofort weg, ohne Ausblenden: beim Zurueckkommen
+  /// waeren die Woerter sonst noch einen Augenblick zu sehen.
+  void _nimmFensterWeg(BuildContext ctx) {
+    if (!ctx.mounted) return;
+    final seite = ModalRoute.of(ctx);
+    if (seite != null && seite.isActive) Navigator.of(ctx).removeRoute(seite);
+  }
+
   /// Legt eine echte Identitaet an und zeigt danach die zwoelf Woerter.
   ///
   /// Der Entwurf sprang von hier direkt zu den Anmeldeverfahren. Das ging
@@ -101,31 +109,35 @@ extension _Identitaet on _HomeState {
       await showDialog<void>(
         context: context,
         builder: (ctx) => StatefulBuilder(
-          builder: (ctx, neu) => Rueckfrage(
-            key: const ValueKey('woerter-dialog'),
-            backgroundColor: p.surf,
-            title: Text(t('phraseTitle'), style: doto(size: 17, color: p.ink)),
-            content: SizedBox(
-              width: 340,
-              child: SingleChildScrollView(
-                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t('phraseShowWarn'), style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
-                  const SizedBox(height: 12),
-                  _woerterListe(woerter, imDialog: true),
-                  const SizedBox(height: 12),
-                  ..._woerterKopierknopf(woerter, kopiert, () {
-                    if (ctx.mounted) neu(() => kopiert = Home.jetzt());
-                  }),
-                ]),
+          builder: (ctx, neu) {
+            _woerterZu = () => _nimmFensterWeg(ctx);
+            return Rueckfrage(
+              key: const ValueKey('woerter-dialog'),
+              backgroundColor: p.surf,
+              title: Text(t('phraseTitle'), style: doto(size: 17, color: p.ink)),
+              content: SizedBox(
+                width: 340,
+                child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(t('phraseShowWarn'), style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
+                    const SizedBox(height: 12),
+                    _woerterListe(woerter, imDialog: true),
+                    const SizedBox(height: 12),
+                    ..._woerterKopierknopf(woerter, kopiert, () {
+                      if (ctx.mounted) neu(() => kopiert = Home.jetzt());
+                    }),
+                  ]),
+                ),
               ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('close'))),
-            ],
-          ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('close'))),
+              ],
+            );
+          },
         ),
       );
     } finally {
+      _woerterZu = null;
       await st.geheimnisSichtbar(false);
     }
   }
@@ -1140,6 +1152,8 @@ extension _Identitaet on _HomeState {
         context: context,
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, neu) {
+            // Nur mit der Liste: bei den Fragen darf man in den eigenen Notizen nachsehen.
+            _woerterZu = stand == 'liste' ? () => _nimmFensterWeg(ctx) : null;
             void pruefe() => neu(() {
                   final ok = probe.stimmt;
                   falsch = probe.falscheNummern;
@@ -1218,6 +1232,7 @@ extension _Identitaet on _HomeState {
         ),
       );
     } finally {
+      _woerterZu = null;
       probe.vergiss();
       await st.geheimnisSichtbar(false);
     }
