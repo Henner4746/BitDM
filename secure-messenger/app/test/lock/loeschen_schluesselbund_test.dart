@@ -371,6 +371,11 @@ void main() {
     expect(bund.inhalt, isNull);
     expect(reste(), unorderedEquals([db.path, '${db.path}-abgemeldet']));
     expect(neu.warAbgemeldet, isTrue);
+    // Wer BitDM erst jetzt oeffnet, erfaehrt es auf der Startseite.
+    final app = AppState(neu);
+    addTearDown(app.dispose);
+    await app.boot();
+    expect(app.abgemeldetHinweis, isTrue);
 
     // Und "Alles loeschen" nimmt beide mit.
     await neu.wipeEverything();
