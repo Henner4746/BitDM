@@ -25,8 +25,8 @@ const glasSymbole = 'BitDM Glas Zeichen';
 /// Die drei Schriften, geladen erst, wenn sie jemand sieht.
 ///
 /// NICHT UNTER `fonts:` IN DER pubspec.yaml: was dort steht, holt der Browser bei jedem Start,
-/// auch fuer alle, die ein anderes Thema haben (285 KB). So kommen sie mit der Themenauswahl,
-/// oder vor dem ersten Bild, wenn das Thema gewaehlt ist.
+/// auch fuer alle, die ein anderes Thema haben (285 KB). So kommen sie mit den Einstellungen, in
+/// denen die Themenauswahl steht, oder vor dem ersten Bild, wenn das Thema gewaehlt ist.
 abstract final class GlasSchriften {
   static const dateien = {
     glasText: 'assets/fonts/Inter-BitDM.ttf',
@@ -35,6 +35,10 @@ abstract final class GlasSchriften {
   };
 
   static Future<void>? _laedt;
+  static bool _geladen = false;
+
+  /// Ob alle drei schon da sind.
+  static bool get geladen => _geladen;
 
   /// Wirft nie. Fehlt eine, steht die Schrift des Systems da, und der naechste Aufruf versucht
   /// es noch einmal (im Browser kann kurz das Netz fehlen).
@@ -44,6 +48,7 @@ abstract final class GlasSchriften {
             for (final MapEntry(key: name, value: datei) in dateien.entries)
               (FontLoader(name)..addFont(rootBundle.load(datei))).load(),
           ]);
+          _geladen = true;
         } catch (e) {
           debugPrint('Schriften fuer das Thema Glas fehlen: $e');
           _laedt = null;

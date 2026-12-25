@@ -432,6 +432,8 @@ extension _Bausteine on _HomeState {
     if (knopf == null || beiKnopf == null) {
       return Semantics(container: true, child: _webKasten(text, null));
     }
+    // Jetzt gelesen, wie in [keineVerbindungZeile].
+    final pal = eigenesGlas ? _palDarin : null;
     return Semantics(
       container: true,
       button: true,
@@ -444,7 +446,9 @@ extension _Bausteine on _HomeState {
         bau: (ueber, fokus) => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: beiKnopf,
-          child: _webKasten(text, knopf, hervor: ueber || fokus),
+          child: pal == null
+              ? _webKasten(text, knopf, hervor: ueber || fokus)
+              : _mitPalette(pal, () => _webKasten(text, knopf, hervor: ueber || fokus)),
         ),
       ),
     );

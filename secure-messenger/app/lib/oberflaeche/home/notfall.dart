@@ -280,6 +280,7 @@ extension _Notfall on _HomeState {
                   weiter: TextInputAction.next,
                   beiFertig: fokusZwei.requestFocus,
                   beiAenderung: vergissFehler),
+              if (_apple != null && eigenesGlas) const SizedBox(height: 8),
               Builder(
                 builder: (ctx) => _nacktesGeheimFeld(zwei, t('wipeCodeAgain'),
                     feldKey: const ValueKey('codewort-zwei'),
@@ -528,6 +529,7 @@ extension _Notfall on _HomeState {
                   weiter: TextInputAction.next,
                   beiFertig: fokusZwei.requestFocus,
                   beiAenderung: vergissFehler),
+              if (_apple != null && eigenesGlas) const SizedBox(height: 8),
               Builder(
                 builder: (ctx) => _nacktesGeheimFeld(zwei, t('panicPwAgain'),
                     feldKey: const ValueKey('panik-zwei'),
@@ -580,6 +582,12 @@ extension _Notfall on _HomeState {
             ],
           ]))),
           const SizedBox(height: 16),
+          // Rot und ueber die ganze Breite, wie jede Rueckfrage nach etwas, das weg ist.
+          if (_apple != null && eigenesGlas)
+            _knopfPaar(
+                _appleKapsel(t('cancel'), _schliessePanik, breit: true),
+                _appleKapsel(t('delete'), doWipe, haupt: true, warnend: true, breit: true))
+          else
           _knopfPaar(
               outlineBtn(t('cancel'), _schliessePanik, accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400),
               outlineBtn(t('delete'), doWipe, padding: const EdgeInsets.all(11), textColor: p.tintInk)),

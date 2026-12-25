@@ -32,7 +32,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Auf dem Handy ist BitDM damit aufgebaut wie auf dem iPhone: große Überschriften, eine schwebende Leiste unten, Zurückwischen vom Rand. Am PC steht die Chatliste wie am Mac in einer Seitenleiste.
 - Hell und Dunkel folgen deinem Gerät, auch während BitDM offen ist. Bei hohem Kontrast sind alle Flächen deckend.
 - Ruckelt das Rollen, probiert BitDM von selbst eine einfachere Fassung und behält sie nur, wenn es damit besser läuft.
-- Der Browser lädt Schrift und Zeichen dafür erst, wenn du die Themenauswahl öffnest. Wer ein anderes Thema benutzt, merkt nichts davon.
+- Der Browser lädt Schrift und Zeichen dafür erst, wenn du die Einstellungen öffnest, denn dort steht die Themenauswahl. Vorher holt er davon nichts.
 
 **Fotos und Dateien im Browser.** Die Web-App kann jetzt, was bisher nur die App konnte:
 

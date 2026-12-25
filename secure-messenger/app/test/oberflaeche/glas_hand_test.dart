@@ -398,6 +398,22 @@ void main() {
     griff.dispose();
   });
 
+  testWidgets('EINE MELDUNG STEHT UEBER DER TASTATUR, nicht dahinter', (tester) async {
+    await auf(tester, voll: true, () async {
+      await tippe(tester, find.text('Ben Hartmann').first);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await warte(tester);
+      await tippe(tester, find.byWidgetPredicate((w) => w is GlasForm && w.zeichen == 'plus').last);
+      await tippe(tester, find.text(textFuer('de', 'scheduleTitle')).last);
+      final meldung = find.descendant(of: find.byType(SnackBar), matching: find.byType(Material));
+      final r = tester.getRect(meldung.first);
+      expect(r.bottom, lessThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('eingabezeile'))).top));
+      expect(r.top, greaterThan(0));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pump(const Duration(seconds: 5));
+    });
+  });
+
   testWidgets('WAS iOS NICHT ZULAESST, STEHT IN DEN EINSTELLUNGEN', (tester) async {
     await auf(tester, groesse: const Size(402, 6000), () async {
       await tippe(tester, reiter('set'));
