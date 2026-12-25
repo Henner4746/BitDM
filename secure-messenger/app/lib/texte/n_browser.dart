@@ -52,6 +52,9 @@ const Map<String, Map<String, String>> texteNBrowser = {
         'In diesem Browser gab es schon eine Identität. Hol sie mit deinen 12 '
             'Wörtern zurück. Kontakte und Nachrichten kommen mit.',
     'n_browser.neuAnfangen': 'Neu anfangen',
+    'n_browser.dateienNochDa':
+        'Ein paar verschlüsselte Dateien liegen noch in diesem Browser. Lade die '
+            'Seite neu, dann löscht BitDM sie.',
 
     'n_browser.passwortText':
         'Mit einem App-Passwort bleibt deine Identität in diesem Browser, '

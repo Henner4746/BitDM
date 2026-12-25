@@ -1584,6 +1584,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Nach jeder Anmeldung: bietet der Relay es an, und gilt die Anmeldung beim
   /// Browser noch? Safari verliert sie manchmal von selbst.
   Future<void> _erneuereWebPush() async {
+    if (webPush == null) return;
     if (_echt case final echt?) await webPushNachAnmeldung(echt.webPushSchluessel);
   }
 

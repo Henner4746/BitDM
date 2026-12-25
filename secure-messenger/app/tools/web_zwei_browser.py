@@ -55,6 +55,9 @@ DEPLOY = APP.parent / "deploy"
 # Dienst von Mozilla statt mit dem nachgestellten.
 ECHT = os.environ.get("BITDM_ECHT") == "1"
 
+# BITDM_KURZ=1: nur Meldungen und Stoerungen in Chrome, zum schnellen Nachsehen.
+KURZ = os.environ.get("BITDM_KURZ") == "1"
+
 SEITE, LAGER = 8721, 8722          # davor steht nginx
 RELAY, BLOB, BOTE, PUSH = 8731, 8732, 8733, 8734
 URL = f"http://localhost:{SEITE}/app/"
@@ -166,7 +169,7 @@ def dienste(arbeit: Path, web: Path) -> None:
         BITDM_KYBER_PFLICHT="1", BITDM_NEUE_ADRESSEN="5000", BITDM_NONCE_ORIGINS="200",
         BITDM_RELAY_NAMEN="localhost", BITDM_RATE_BURST="5000", BITDM_RATE_REFILL="50",
         BITDM_WEBPUSH_TARGET=f"http://127.0.0.1:{BOTE}", BITDM_WEBPUSH_KEY=oeff,
-        BITDM_WEBPUSH_PAUSE="5",
+        BITDM_WEBPUSH_PAUSE="5", BITDM_WEBPUSH_QUITTUNG="4",
         BITDM_WEBPUSH_PEM=str(d / "bote.pem"),
         BITDM_WEBPUSH_KONTAKT="https://example.org",
         BITDM_WEBPUSH_TESTZIEL="" if ECHT else f"http://127.0.0.1:{PUSH}")
@@ -254,12 +257,22 @@ PUSH_ERSATZ = """(() => {
 })()"""
 
 
+# IndexedDB gibt die Dateien bei einem Start nicht her, die Datenbank schon.
+KLEMMT = """(() => {
+  const auf = IDBFactory.prototype.open;
+  IDBFactory.prototype.open = function (name, ...rest) {
+    if (name === 'bitdm-dateien' && sessionStorage.getItem('test-klemmt')) throw new DOMException('klemmt', 'UnknownError');
+    return auf.call(this, name, ...rest);
+  };
+})()"""
+
 # Ein Antippen von aussen gibt es ohne Schreibtisch nicht. Der Rest von melder.js
 # laeuft echt; nur `waitUntil` nimmt ein nachgemachtes Ereignis nicht an.
 ANTIPPEN = """async () => {
   const [n] = await self.registration.getNotifications();
   self.testZiel = null;
   self.clients.openWindow = (u) => { self.testZiel = u; return Promise.resolve(null); };
+  WindowClient.prototype.focus = function () { self.testZiel = this.url; return Promise.resolve(this); };
   const e = new NotificationEvent('notificationclick', { notification: n });
   e.waitUntil = (p) => { self.testWarte = p; };
   self.dispatchEvent(e);
@@ -277,6 +290,7 @@ class Mensch:
         self.konsole: list[str] = []
         self.alles: list[str] = []
         self.auswahl: list = []
+        self.pfad = ""
         browser = getattr(spiel, art)
         einstellung = {
             # Das echte Chrome ohne Fenster: die abgespeckte Fassung, die Playwright
@@ -306,6 +320,7 @@ class Mensch:
             self.k.grant_permissions(["notifications"], origin=f"http://localhost:{SEITE}")
         if art == "chromium":
             self.k.add_init_script(PUSH_ERSATZ)
+        self.k.add_init_script(KLEMMT)
         self.s = self.k.pages[0]
         self._horche(self.s)
         self.s.goto(URL)
@@ -513,8 +528,10 @@ class Mensch:
         time.sleep(0.6)
 
     def ablage(self) -> dict:
-        """Was wirklich in IndexedDB liegt."""
+        """Was wirklich in IndexedDB liegt. Gibt es die Datenbank nicht, wird sie
+        auch nicht angelegt: das braechte BitDM durcheinander."""
         return self.s.evaluate("""async () => {
+          if (!(await indexedDB.databases()).some((d) => d.name === 'bitdm-dateien')) return { zeilen: [], stuecke: 0, bytes: 0, koepfe: [], klartext: false };
           const db = await new Promise((ja, nein) => { const f = indexedDB.open('bitdm-dateien');
             f.onsuccess = () => ja(f.result); f.onerror = () => nein(f.error); });
           const alle = (l, was) => new Promise((ja) => { const f = db.transaction(l).objectStore(l)[was](); f.onsuccess = () => ja(f.result); });
@@ -526,6 +543,17 @@ class Mensch:
           db.close();
           return aus;
         }""")
+
+    def anstoesse(self) -> list[dict]:
+        """Was beim nachgestellten Push-Dienst fuer DIESEN Browser ankam. Die
+        Adresse steht im Speicher der Seite; ist sie zu, gilt die letzte."""
+        try:
+            abo = self.s.evaluate("() => localStorage.getItem('test-push')")
+            self.pfad = json.loads(abo)["e"].removeprefix("https://fcm.googleapis.com") if abo else self.pfad
+        except Exception:
+            pass
+        alle = json.load(urllib.request.urlopen(f"http://127.0.0.1:{PUSH}/"))
+        return [a for a in alle if a["pfad"] == self.pfad]
 
     def meldungen(self) -> list[dict]:
         return self.s.evaluate("""async () => {
@@ -590,6 +618,10 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     ben.sage("Hallo Anna")
     anna.warte("Hallo Anna")
     gut("Text in beide Richtungen")
+    if KURZ:
+        _meldungen(anna, ben, art)
+        _stoerungen(anna, ben, proben)
+        return
 
     # ── Foto mit Ort und Kamera darin ──
     roh = anna.s.evaluate("""async () => { const c = document.createElement('canvas'); c.width = 900; c.height = 600;
@@ -668,6 +700,9 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     else:
         gut("Meldungen: WebKit laesst sie im Test nicht zu", True, "nicht geprueft")
 
+    if art == "chromium":
+        _stoerungen(anna, ben, proben)
+
     # ── Sicherung mit den Dateien darin ──
     ben.tippe("^Einstellungen$")
     n = ben.rolle_zu("^Erstellen$")
@@ -742,13 +777,24 @@ def _meldungen(anna: Mensch, ben: Mensch, art: str) -> None:
     while time.time() < ende and not da:
         da = ben.meldungen()
         time.sleep(0.5)
+    if not da:
+        print("    ", ben.s.evaluate("() => [document.visibilityState, document.hasFocus(), Notification.permission, document.title].join(' | ')"),
+              "|", " · ".join(x["t"][:30] for x in ben.baum())[-400:])
+        ben.bild("4-keine-meldung")
     gut("offen im Hintergrund: eine Meldung kommt", len(da) == 1, json.dumps(da, ensure_ascii=False))
     gut("ohne Absender und ohne Inhalt",
         bool(da) and not re.search("Geheime|Anna|[A-Z2-7]{4}…", da[0]["text"]))
     if art == "chromium" and da:
         sw = [w for w in ben.k.service_workers if w.url.endswith("melder.js")]
         ben.s.evaluate("() => navigator.serviceWorker.addEventListener('message', (e) => { window.testAntippen = e.data; })")
-        sw[0].evaluate(ANTIPPEN)
+        # Ein zweiter Tab, der nur wartet. Er liegt vorn, und er ist der falsche.
+        zwei = ben.k.new_page()
+        zwei.goto(URL + "?zwei")
+        zwei.wait_for_timeout(4000)
+        zwei.bring_to_front()
+        ziel = sw[0].evaluate(ANTIPPEN)
+        gut("zwei Tabs offen: nach vorn kommt der, in dem BitDM laeuft", ziel == URL, str(ziel))
+        zwei.close()
         ben.s.wait_for_timeout(1500)
         antwort = ben.s.evaluate("() => window.testAntippen || null")
         gut("antippen sagt BitDM Bescheid, welcher Chat gemeint ist, und nimmt die Meldung weg",
@@ -767,8 +813,7 @@ def _meldungen(anna: Mensch, ben: Mensch, art: str) -> None:
         return
 
     # ── Geschlossen: Browser-Push, ab Werk aus ──
-    def push() -> list:
-        return json.load(urllib.request.urlopen(f"http://127.0.0.1:{PUSH}/"))
+    push = ben.anstoesse
     vor = len(push())
     ben.tippe("^Einstellungen$")
     n = ben.rolle_zu("^Melden, wenn BitDM geschlossen")
@@ -780,6 +825,7 @@ def _meldungen(anna: Mensch, ben: Mensch, art: str) -> None:
     ben.bild("5-schalter-an")
     abo = ben.s.evaluate("() => localStorage.getItem('test-push')")
     gut("eingeschaltet: beim Browser angemeldet", abo is not None)
+    push()  # merkt sich die Adresse, bevor die Seite zugeht
     # Der Service Worker bleibt, die Seite geht.
     leer = ben.k.new_page()
     # Dieselbe Herkunft, aber nicht BitDM: sonst gaelte es als offen.
@@ -830,6 +876,91 @@ def _meldungen(anna: Mensch, ben: Mensch, art: str) -> None:
     ben.bild("6-wieder-da")
     time.sleep(1)
     gut("wieder offen: die Nachrichten sind da, die Meldung ist weg", ben.meldungen() == [])
+
+
+def _stoerungen(anna: Mensch, ben: Mensch, proben: Path) -> None:
+    ben.chat()
+    # Chrome merkt sich bis zu 30 Sekunden, wie viel Platz noch ist. Deshalb faellt
+    # die Grenze zuerst, und geprueft wird sie zum Schluss.
+    cdp = ben.k.new_cdp_session(ben.s)
+    ort = {"origin": f"http://localhost:{SEITE}"}
+    viel = proben / "viel.bin"
+    viel.write_bytes(secrets.token_bytes(12 << 20))
+    anna.waehle("^Datei anh.ngen", [viel])
+    anna.tippe("^Senden$")
+    ben.warte("^Datei holen|^Holen", 60)
+    time.sleep(1)
+    cdp.send("Storage.overrideQuotaForOrigin", {**ort, "quotaSize": 1})
+    seit = time.time()
+
+    # ── Die gewaehlte Datei ist weg, bevor sie hinausgeht ──
+    fort = proben / "fort.bin"
+    fort.write_bytes(secrets.token_bytes(3 << 20))
+    ben.waehle("^Datei anh.ngen", [fort])
+    ben.warte("^Senden$")
+    fort.unlink()
+    ben.tippe("^Senden$")
+    gut("die gewaehlte Datei ist weg: das steht da",
+        ben.warte("kann diese Datei nicht lesen", 30) is not None)
+
+    # ── Kein Platz mehr ──
+    time.sleep(max(0, 33 - (time.time() - seit)))
+    ben.tippe("^Datei holen|^Holen")
+    ben.warte("gibt BitDM keinen Platz mehr", 40)
+    ben.bild("7-kein-platz")
+    cdp.send("Storage.overrideQuotaForOrigin", ort)
+    ben.tippe("^Nochmal versuchen|^Datei holen|^Holen", sekunden=30)
+    while ben.finde("^Datei holen|%"):
+        time.sleep(0.5)
+    name, da = ben.speichere(r"viel\.bin")
+    gut("Speicher voll: es steht da, und danach geht es", sha(da) == sha(viel.read_bytes()), name)
+
+    # ── Ein Start, bei dem IndexedDB klemmt ──
+    vorher = set(ben.ablage()["zeilen"])
+    ben.s.evaluate("() => sessionStorage.setItem('test-klemmt', '1')")
+    ben.s.reload()
+    ben.entsperre()
+    ben.chat()
+    time.sleep(1)
+    n = [x for x in ben.baum() if re.match("^Speichern$", x["t"])][-1]
+    ben.s.mouse.click(n["x"], n["y"])
+    ben.tippe("^Speichern unter|^Speichern .*…")
+    ben.warte("Lade die Seite neu", 20)
+    ben.s.evaluate("() => sessionStorage.removeItem('test-klemmt')")
+    ben.s.reload()
+    ben.entsperre()
+    ben.chat()
+    name, da = ben.speichere(r"viel\.bin")
+    gut("klemmt der Speicher, gilt nichts als weg: nach dem Neuladen ist alles da",
+        sha(da) == sha(viel.read_bytes()) and vorher <= set(ben.ablage()["zeilen"]))
+
+    # ── Verwaistes geht beim naechsten Start ──
+    ben.s.evaluate("""() => new Promise((ja) => { const f = indexedDB.open('bitdm-dateien');
+      f.onsuccess = () => { const t = f.result.transaction(['zeilen', 'stuecke'], 'readwrite');
+        t.objectStore('zeilen').put({ id: 5, laenge: 3, geaendert: 1 }, 'anhaenge/verwaist');
+        t.objectStore('stuecke').put(new Uint8Array(3), [5, 0]);
+        t.oncomplete = () => { f.result.close(); ja(); }; }; })""")
+    ben.s.reload()
+    ben.entsperre()
+    time.sleep(2)
+    gut("was zu keiner Nachricht gehoert, raeumt der Start weg",
+        set(ben.ablage()["zeilen"]) == vorher)
+
+    # ── Eingefroren: die Leitung steht, aber niemand ist da ──
+    push = ben.anstoesse
+    vor = len(push())
+    cdp = ben.k.new_cdp_session(ben.s)
+    cdp.send("Debugger.enable")
+    cdp.send("Debugger.pause")
+    anna.sage("Bist du noch da")
+    ende = time.time() + 25
+    while time.time() < ende and len(push()) == vor:
+        time.sleep(0.5)
+    kam = len(push()) - vor
+    cdp.send("Debugger.disable")
+    gut("eingefroren bei stehender Leitung: der Anstoss kommt trotzdem", kam == 1, str(kam))
+    ben.chat()
+    ben.warte("Bist du noch da")
 
 
 def _echter_anstoss(anna: Mensch, ben: Mensch) -> None:

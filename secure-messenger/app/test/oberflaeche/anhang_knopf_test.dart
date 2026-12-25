@@ -236,13 +236,13 @@ void main() {
       expect(eintrag(tester, 'Attach file').onTap, isNull);
       expect(eintrag(tester, 'Photo, view once').onTap, isNull);
       expect(find.byKey(const ValueKey('anhang-grund')), findsOneWidget);
-      expect(textEgalWie('Files do not work in the browser'), findsOneWidget);
+      expect(textEgalWie('That does not work in the browser'), findsOneWidget);
 
       await tester.tap(textEgalWie('Attach file'), warnIfMissed: false);
       await warte(tester);
       expect(aufrufe, isEmpty);
       // Das Blatt bleibt offen: der Grund ist weiter zu lesen.
-      expect(textEgalWie('Files do not work in the browser'), findsOneWidget);
+      expect(textEgalWie('That does not work in the browser'), findsOneWidget);
       // Was dort geht, bleibt bedienbar.
       expect(eintrag(tester, 'New poll').onTap, isNotNull);
     });
