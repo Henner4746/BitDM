@@ -65,6 +65,8 @@ import '../core/einladung.dart';
 import '../core/einladung_eingang.dart';
 import '../core/empfang.dart';
 import '../core/freund_einladen.dart';
+import '../core/ansagen.dart';
+import '../core/bearbeiten.dart';
 import '../core/feldnamen.dart';
 import '../core/fenster.dart';
 import '../core/fenster_fokus.dart';
@@ -754,6 +756,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     }
     if (_amMac) {
       Feldnamen.horche();
+      Ansagen.horche();
+      Bearbeiten.horche();
       Fenster.horche(seite: _ausDemMenue, sichtbar: (da) {
         if (!mounted || _fensterWeg == !da) return;
         _fensterWeg = !da;

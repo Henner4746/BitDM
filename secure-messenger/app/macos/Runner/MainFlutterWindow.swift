@@ -35,6 +35,7 @@ class MainFlutterWindow: NSWindow {
     GeheimeAblage.instanz.melde(bote)
     EinladungKanal.instanz.melde(bote)
     FensterKanal.instanz.melde(bote, fenster: self)
+    Bearbeiten.instanz.melde(bote, fenster: self)
     SprachKanal.instanz.melde(bote)
     QrKamera.instanz.melde(bote, fenster: self)
     SchluesselfachKanal.instanz.melde(bote)
