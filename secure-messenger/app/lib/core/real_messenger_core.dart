@@ -286,6 +286,9 @@ class RealMessengerCore implements MessengerCore {
   /// und ein Tippfehler sie stillschweigend abschaltete.
   static const String zielgeraetUnbekannt = 'Zielgeraet unbekannt';
 
+  /// Der Fehlergrund des Relays, wenn es die ganze Adresse nicht (mehr) gibt.
+  static const String zieladresseUnbekannt = 'Zieladresse unbekannt';
+
   /// Der Fehlergrund des Relays, wenn er einen Absender bremst
   /// (relay_server.py `msg_limit_ok`, `live_limit_ok`).
   ///
@@ -6013,8 +6016,19 @@ class RealMessengerCore implements MessengerCore {
       if (m == myId || schon.contains(m) || quittiert.contains(m)) continue;
       if (gehtAn != null && !gehtAn.contains(m)) continue;
       try {
+        final stand = _Geraetestand();
         final b = await _sendePayload(m, huelle,
-            spiegeln: false, nachricht: nachricht, chat: gid);
+            spiegeln: false, nachricht: nachricht, chat: gid, stand: stand);
+        // DER RELAY KENNT DIE ADRESSE NICHT MEHR: dasselbe wie das 404 unten, nur
+        // mit bestehender Sitzung. Bis 25.12.2026 blieb hier jede Nachricht der
+        // Gruppe auf der Uhr stehen, wenn ein Mitglied "Alles loeschen" gedrueckt
+        // hatte.
+        if (b.weg == Weg.liegt &&
+            stand.draussen.isEmpty &&
+            b.grund.contains(zieladresseUnbekannt)) {
+          schon.add(m);
+          continue;
+        }
         if (b.weg == Weg.liegt) {
           liegt = true;
         } else {

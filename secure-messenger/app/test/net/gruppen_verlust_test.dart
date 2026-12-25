@@ -442,4 +442,36 @@ void main() {
           isTrue);
     }
   }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('HAT EIN MITGLIED BITDM GELOESCHT, bleibt die Nachricht nicht auf der Uhr',
+      () async {
+    final anna = await nutzer('anna');
+    final bob = await nutzer('bob');
+    final carl = await nutzer('carl');
+    await befreunde(anna, bob);
+    await befreunde(anna, carl);
+    final g = await anna.core
+        .legeGruppeAn('Runde', [bob.core.myId, carl.core.myId]);
+    await kennt(bob, g.id);
+    await kennt(carl, g.id);
+    final vorher = await anna.core.sendMessage(g.id, 'an beide');
+    expect(await bekommt(carl, vorher), isTrue);
+
+    // "Alles loeschen", wie die App es tut.
+    carl.core.verabschiedeVomRelay();
+    await carl.core.wipeEverything();
+    await Future<void>.delayed(const Duration(seconds: 1));
+
+    for (final text in ['eins', 'zwei']) {
+      final m = await anna.core.sendMessage(g.id, text);
+      expect(await bekommt(bob, m), isTrue);
+      expect(
+          await Nutzer.warteBis(
+              () => anna.statusEreignisse.any((s) =>
+                  s.messageId == m.id && s.status != MessageStatus.sending),
+              frist: const Duration(seconds: 8)),
+          isTrue,
+          reason: '"$text" steht noch auf der Uhr');
+    }
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }
