@@ -73,9 +73,9 @@ class BrowserVoll extends FileSystemException {
   const BrowserVoll() : super('kein Platz mehr im Browser');
 }
 
-/// Nach "Alles loeschen" liegen die verschluesselten Dateien noch da: der
-/// Browser hat sie nicht hergegeben. Der Schluessel ist weg, und der naechste
-/// Start loescht sie (IdbSpeicher.vernichteAlles).
+/// Nach "Alles loeschen" liegen die verschluesselten Dateien oder die Datenbank noch
+/// da: der Browser hat sie nicht hergegeben. Der naechste Start loescht sie
+/// (IdbSpeicher.vernichteAlles, AblageVfs.holeLoeschenNach).
 class BrowserDateienNochDa implements Exception {
   const BrowserDateienNochDa(this.grund);
   final Object grund;

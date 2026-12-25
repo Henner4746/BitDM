@@ -50,10 +50,6 @@ extension _BrowserStart on _HomeState {
             if (wiped) ...[
               const SizedBox(height: 12),
               webHinweis(t('wiped')),
-              if (st.dateienNochDa) ...[
-                const SizedBox(height: 8),
-                _hinweisKasten(t('n_browser.dateienNochDa')),
-              ],
             ],
             if (_anlegenGescheitert) ...[
               const SizedBox(height: 12),

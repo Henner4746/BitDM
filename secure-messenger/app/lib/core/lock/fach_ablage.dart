@@ -14,6 +14,8 @@
 
 import 'dart:io';
 
+import '../store/merkzettel.dart';
+
 abstract class FachAblage {
   /// Ob es die Fachdatei gibt.
   bool existiert();
@@ -133,5 +135,72 @@ class DateiFachAblage implements FachAblage {
       throw fehler;
     }
     if (_angefangen.existsSync()) _angefangen.deleteSync();
+  }
+}
+
+/// Die Fachdatei als ein Eintrag im Browser (core/browser/browser_zugang_web.dart).
+class EintragFachAblage implements FachAblage {
+  EintragFachAblage(
+      {required this.hole, required this.setze, required this.entferne, required this.zettel});
+
+  final String? Function() hole;
+  final void Function(String wert) setze;
+  final void Function() entferne;
+
+  /// Steht da, wenn sich der Eintrag nicht loeschen liess.
+  final Merkzettel zettel;
+
+  /// EIN ANGEFANGENES LOESCHEN GEHT VOR, wie in [DateiFachAblage.existiert]. Ein leerer
+  /// Eintrag ist einer, der sich nur leeren liess.
+  @override
+  bool existiert() {
+    final da = hole();
+    if (da == null) {
+      if (zettel.lies() != null) zettel.leere();
+      return false;
+    }
+    if (da.isNotEmpty && zettel.lies() != _marke(da)) return true;
+    try {
+      loesche();
+    } on StateError {
+      // Er gilt trotzdem als weg.
+    }
+    return false;
+  }
+
+  @override
+  Future<String> lies() async {
+    final wert = hole();
+    if (wert == null || wert.isEmpty) throw StateError('keine Fachdatei im Browser');
+    return wert;
+  }
+
+  @override
+  Future<void> schreibe(String inhalt) async => setze(inhalt);
+
+  @override
+  void loesche() {
+    final war = hole();
+    // Entfernen, und wo das nicht geht, wenigstens leeren.
+    for (final weg in [entferne, () => setze('')]) {
+      try {
+        weg();
+      } catch (_) {
+        // Was wirklich dasteht, sagt [hole].
+      }
+      if (hole()?.isEmpty ?? true) return zettel.leere();
+    }
+    zettel.schreibe(_marke(war!));
+    throw StateError('der Eintrag laesst sich nicht loeschen');
+  }
+
+  /// Welcher Inhalt weg soll. Ein spaeterer hat andere Zufallszahlen und eine andere
+  /// Marke, der Zettel trifft ihn nicht.
+  static String _marke(String inhalt) {
+    var h = 0x811C9DC5; // FNV-1a, wie [restVermerk]
+    for (final z in inhalt.codeUnits) {
+      h = ((h ^ z) * 0x01000193) & 0xFFFFFFFF;
+    }
+    return '${inhalt.length}-${h.toRadixString(16)}';
   }
 }

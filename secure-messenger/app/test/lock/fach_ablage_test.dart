@@ -19,6 +19,7 @@ import 'package:bitdm/core/lock/key_vault.dart';
 import 'package:bitdm/core/lock/unlock_factor.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/secret_store.dart';
+import 'package:bitdm/core/store/merkzettel.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// localStorage, im Speicher nachgebaut: ein Wert, als Ganzes ersetzt.
@@ -40,6 +41,29 @@ class SpeicherAblage implements FachAblage {
 
   @override
   void loesche() => wert = null;
+}
+
+class _Zettel implements Merkzettel {
+  String? steht;
+  @override
+  String? lies() => steht;
+  @override
+  void schreibe(String wert) => steht = wert;
+  @override
+  void leere() => steht = null;
+}
+
+/// Ein Eintrag, dessen Speicher Entfernen und Schreiben einzeln verweigern kann.
+class _Eintrag {
+  String? wert;
+  bool entfernenGeht = true, schreibenGeht = true;
+  final zettel = _Zettel();
+
+  EintragFachAblage ablage() => EintragFachAblage(
+      hole: () => wert,
+      setze: (w) => schreibenGeht ? wert = w : throw 'QuotaExceededError',
+      entferne: () => entfernenGeht ? wert = null : throw 'SecurityError',
+      zettel: zettel);
 }
 
 /// Laesst sich erst nach [fehlversuche] Versuchen loeschen.
@@ -247,5 +271,58 @@ void main() {
     ablage.loesche();
     expect(ablage.existiert(), isFalse);
     ablage.loesche(); // wirft nicht, wenn es sie nicht gibt
+  });
+
+  group('EIN EINTRAG IM BROWSER, der sich nicht loeschen laesst', () {
+    test('ohne Stoerung ist er weg', () async {
+      final e = _Eintrag();
+      await e.ablage().schreibe('eins');
+      expect(e.ablage().existiert(), isTrue);
+      e.ablage().loesche();
+      expect(e.wert, isNull);
+      e.ablage().loesche(); // wirft nicht, wenn es ihn nicht gibt
+    });
+
+    test('Entfernen geht nicht: dann wird er geleert, und das zaehlt als weg', () async {
+      final e = _Eintrag();
+      await e.ablage().schreibe('geheim');
+      e.entfernenGeht = false;
+      e.ablage().loesche();
+      expect(e.wert, '');
+      expect(e.ablage().existiert(), isFalse);
+      e.entfernenGeht = true;
+      expect(e.ablage().existiert(), isFalse);
+      expect(e.wert, isNull, reason: 'der naechste Start raeumt auch den leeren weg');
+    });
+
+    test('GEHT BEIDES NICHT, sagt er es, und der naechste Start loescht ihn', () async {
+      final e = _Eintrag();
+      await e.ablage().schreibe('geheim');
+      e
+        ..entfernenGeht = false
+        ..schreibenGeht = false;
+      expect(e.ablage().loesche, throwsStateError);
+      expect(e.ablage().existiert(), isFalse, reason: 'er gilt als weg, auch wenn er klemmt');
+      expect(e.wert, 'geheim');
+      e
+        ..entfernenGeht = true
+        ..schreibenGeht = true;
+      expect(e.ablage().existiert(), isFalse);
+      expect(e.wert, isNull);
+      expect(e.zettel.steht, isNull);
+    });
+
+    test('ein neuer Inhalt ist davon nicht betroffen', () async {
+      final e = _Eintrag();
+      await e.ablage().schreibe('alt');
+      e
+        ..entfernenGeht = false
+        ..schreibenGeht = false;
+      expect(e.ablage().loesche, throwsStateError);
+      e.schreibenGeht = true;
+      await e.ablage().schreibe('neu');
+      expect(e.ablage().existiert(), isTrue);
+      expect(await e.ablage().lies(), 'neu');
+    });
   });
 }

@@ -11,6 +11,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:bitdm/core/store/ablage_vfs.dart';
+import 'package:bitdm/core/store/merkzettel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -70,6 +71,16 @@ class Bloecke implements BlockSpeicher {
 
   @override
   Future<void> schliesse() async {}
+}
+
+class Zettel implements Merkzettel {
+  String? steht;
+  @override
+  String? lies() => steht;
+  @override
+  void schreibe(String wert) => steht = wert;
+  @override
+  void leere() => steht = null;
 }
 
 void main() {
@@ -233,6 +244,72 @@ void main() {
     sp.voll = false;
     expect(await vfs.bisJetzt(), isTrue);
     expect(sp.dateien, isEmpty);
+  });
+
+  group('ALLES LOESCHEN, und der Browser verweigert es', () {
+    late Zettel zettel;
+    const dazu = ['-journal', '-abgemeldet'];
+
+    /// Sechzehn eigene Bytes am Anfang, wie bei sqlite3mc.
+    void lege(AblageVfs v, int nr) =>
+        v.xOpen(Sqlite3Filename('/geheim.db'), SqlFlag.SQLITE_OPEN_CREATE).file.xWrite(
+            Uint8List(9000)..fillRange(0, 9000, nr), 0);
+    void legeVermerk(AblageVfs v) =>
+        v.xOpen(Sqlite3Filename('/geheim.db-abgemeldet'), SqlFlag.SQLITE_OPEN_CREATE).file.xWrite(
+            Uint8List(1), 0);
+
+    setUp(() async {
+      zettel = Zettel();
+      lege(vfs, 7);
+      legeVermerk(vfs);
+      expect(await vfs.bisJetzt(), isTrue);
+    });
+
+    test('geht es, bleibt nichts, auch kein Zettel', () async {
+      expect(await vfs.loescheGanz('/geheim.db', dazu, zettel), isTrue);
+      expect(sp.dateien.keys, ['/bitdm.db']);
+      expect(zettel.steht, isNull);
+    });
+
+    test('ES SAGT NEIN, und der naechste Start raeumt den Rest wirklich weg', () async {
+      sp.voll = true;
+      expect(await vfs.loescheGanz('/geheim.db', dazu, zettel), isFalse);
+      expect(sp.dateien, contains('/geheim.db'));
+      expect(zettel.steht, isNotNull);
+      // Neu geladen, und es klemmt noch immer: gezeigt wird sie trotzdem nicht mehr.
+      final (immerNoch, _) = await oeffne(sp);
+      await immerNoch.holeLoeschenNach(dazu, zettel);
+      expect(immerNoch.xAccess('/geheim.db', 0), 0);
+      expect(zettel.steht, isNotNull);
+      // Beim naechsten Mal geht es.
+      sp.voll = false;
+      final (neu, _) = await oeffne(sp.kopie());
+      await neu.holeLoeschenNach(dazu, zettel);
+      expect(neu.xAccess('/geheim.db', 0), 0);
+      expect(neu.xAccess('/bitdm.db', 0), 1, reason: 'die andere gehoert nicht dazu');
+      expect(zettel.steht, isNull);
+    });
+
+    test('noch einmal gedrueckt: dann geht es ohne Neuladen', () async {
+      sp.voll = true;
+      expect(await vfs.loescheGanz('/geheim.db', dazu, zettel), isFalse);
+      sp.voll = false;
+      expect(await vfs.loescheGanz('/geheim.db', dazu, zettel), isTrue);
+      expect(sp.dateien.keys, ['/bitdm.db']);
+      expect(zettel.steht, isNull);
+    });
+
+    test('EINE NEUE DATENBANK TRIFFT DER ZETTEL NIE', () async {
+      sp.voll = true;
+      expect(await vfs.loescheGanz('/geheim.db', dazu, zettel), isFalse);
+      lege(vfs, 8);
+      sp.voll = false;
+      expect(await vfs.bisJetzt(), isTrue);
+      final (neu, _) = await oeffne(sp.kopie());
+      await neu.holeLoeschenNach(dazu, zettel);
+      expect(neu.xAccess('/geheim.db', 0), 1);
+      expect(zettel.steht, isNull);
+    });
   });
 
   test('nach dem Zumachen geht nichts mehr, und alles davor steht', () async {

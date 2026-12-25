@@ -125,10 +125,6 @@ extension _GlasBrowserStart on _HomeState {
       if (wiped) ...[
         const SizedBox(height: 14),
         webHinweis(t('wiped')),
-        if (st.dateienNochDa) ...[
-          const SizedBox(height: 8),
-          _hinweisKasten(t('n_browser.dateienNochDa')),
-        ],
       ],
       if (_anlegenGescheitert) ...[
         const SizedBox(height: 14),

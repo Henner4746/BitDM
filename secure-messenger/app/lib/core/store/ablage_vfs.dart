@@ -31,6 +31,8 @@ import 'dart:typed_data';
 
 import 'package:sqlite3/common.dart';
 
+import 'merkzettel.dart';
+
 /// Was mit EINER Datei geschehen soll, vom letzten festen Stand aus.
 class DateiAenderung {
   const DateiAenderung(
@@ -206,6 +208,45 @@ final class AblageVfs extends BaseVirtualFileSystem {
     _wecker?.cancel();
     await _speicher.schliesse();
     return ok;
+  }
+
+  /// Loescht die Datenbank [name] und was mit [dazu] am Namen daneben liegt, bis in den
+  /// Speicher. `false`: dort liegt sie noch. Dann steht auf [zettel], WELCHE weg soll,
+  /// und der naechste Start bringt es zu Ende ([holeLoeschenNach]).
+  ///
+  /// NUR IHR ANFANG STEHT DARAUF: sqlite3mc legt dort sechzehn zufaellige Bytes ab, in
+  /// jeder Datenbank andere. Was danach neu entsteht, trifft der Zettel also nie.
+  Future<bool> loescheGanz(String name, List<String> dazu, Merkzettel zettel) async {
+    if (_anfang(name) case final a?) zettel.schreibe(a);
+    for (final n in [name, for (final d in dazu) '$name$d']) {
+      xDelete(n, 0);
+    }
+    if (!await bisJetzt()) return false;
+    zettel.leere();
+    return true;
+  }
+
+  /// GLEICH NACH DEM OEFFNEN: wurde ein [loescheGanz] nicht fertig, sind die Dateien ab
+  /// jetzt weg, und der Speicher zieht nach. Klemmt er wieder, bleibt der Zettel.
+  Future<void> holeLoeschenNach(List<String> dazu, Merkzettel zettel) async {
+    final steht = zettel.lies();
+    if (steht == null) return;
+    for (final n in _dateien.keys) {
+      if (_anfang(n) == steht) {
+        await loescheGanz(n, dazu, zettel);
+        return;
+      }
+    }
+    zettel.leere();
+  }
+
+  String? _anfang(String name) {
+    final d = _dateien[name];
+    if (d == null || d.laenge < 16) return null;
+    return [
+      for (final b in Uint8List.sublistView(d.block(0), 0, 16))
+        b.toRadixString(16).padLeft(2, '0')
+    ].join();
   }
 
   void _geaendert() {

@@ -570,7 +570,7 @@ extension _Sperre on _HomeState {
     });
     final sprache = lang;
     try {
-      await st.allesLoeschen();
+      await _loescheInRuhe();
     } on Object {
       if (!mounted) return;
       _oeffnetGerade = false;

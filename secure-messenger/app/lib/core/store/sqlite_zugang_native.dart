@@ -45,8 +45,9 @@ const String journalModus = 'WAL';
 
 /// Entfernt die Datenbankdateien. Genau die Schleife, die vorher in
 /// `RealMessengerCore.wipeEverything` stand — sie ist nur hierher gewandert,
-/// weil es im Browser keine Dateien gibt.
-Future<void> loescheDatenbank(String pfad) async {
+/// weil es im Browser keine Dateien gibt. Immer `true`: was hier liegen bleibt, holt
+/// der Vermerk des Kerns nach (`RealMessengerCore._vermerkeLoeschen`).
+Future<bool> loescheDatenbank(String pfad) async {
   for (final endung in const ['', '-wal', '-shm', _abgemeldet]) {
     final f = File('$pfad$endung');
     try {
@@ -56,6 +57,7 @@ Future<void> loescheDatenbank(String pfad) async {
       // wertlos. Kein Grund, den Loeschvorgang deswegen abzubrechen.
     }
   }
+  return true;
 }
 
 /// Hier fragt der Kern die Datei selbst (`RealMessengerCore.alteDatenDa`). Das

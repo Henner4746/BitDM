@@ -9149,7 +9149,11 @@ class RealMessengerCore implements MessengerCore {
     // liegen sie nur verschluesselt, der Schluessel ist weg, und IndexedDB
     // antwortet, wann es will. Wirft nach einer Frist [BrowserDateienNochDa].
     await BrowserDateisystem.aktiv?.vernichte();
+    if (_datenbankBlieb) throw const BrowserDateienNochDa('die Datenbank');
   }
+
+  /// Ob IndexedDB die Datenbank beim letzten Loeschen nicht hergab. Nur im Browser.
+  bool _datenbankBlieb = false;
 
   /// Alles, was auf der Platte liegt: Fachdatei, Anhaenge, Datenbank. Wartet
   /// nicht auf den Schluesselspeicher und wirft nicht; was scheitert, geht an
@@ -9218,7 +9222,7 @@ class RealMessengerCore implements MessengerCore {
     // Auf dem Geraet die drei Dateien, im Browser die Eintraege in IndexedDB
     // (sqlite_zugang_*.dart).
     try {
-      await loescheDatenbank(databasePath);
+      _datenbankBlieb = !await loescheDatenbank(databasePath);
       // Nach "Alles loeschen" verraet die Startseite nicht, dass hier jemand war.
       _alteDatenImBrowser = false;
     } catch (e, s) {
