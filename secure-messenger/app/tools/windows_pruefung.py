@@ -106,8 +106,11 @@ class Bitdm:
         antwort = self.probe / "antwort"
         antwort.unlink(missing_ok=True)
         (self.probe / "befehl.neu").write_text(json.dumps({"tu": was, "nr": self.nr, **angaben}), "utf-8")
-        os.replace(self.probe / "befehl.neu", self.probe / "befehl")
         ende = time.monotonic() + frist
+        # Erst wenn der vorige gelesen ist: sonst ersetzte ihn dieser hier.
+        while (self.probe / "befehl").exists() and time.monotonic() < ende:
+            time.sleep(0.01)
+        os.replace(self.probe / "befehl.neu", self.probe / "befehl")
         while warten and time.monotonic() < ende:
             try:
                 a = json.loads(antwort.read_text("utf-8"))
@@ -139,6 +142,7 @@ class Bitdm:
         return inhalt(self.daten)
 
     def bild(self, datei: str) -> None:
+        time.sleep(2)  # Bis alles gezeichnet ist und keine Bewegung mehr laeuft.
         try:
             fotografiere(self, P.ordner / f"{datei}.png")
         except Exception as e:  # noqa: BLE001 — ohne Bild geht die Pruefung weiter
@@ -397,7 +401,6 @@ def ablauf(bauten: Path) -> None:
     P.teil("Thema „Glas“")
     for thema, bild in (("liquidGlass", "neu-glas"), ("papier", "neu-papier")):
         a = t.tu("thema", thema=thema)
-        time.sleep(2)
         P.pruefe(f"Thema {thema} gewaehlt, BitDM laeuft weiter", t.tu("stand").get("thema") == thema,
                  a.get("ausnahme"))
         t.bild(bild)

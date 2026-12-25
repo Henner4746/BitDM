@@ -74,11 +74,15 @@ Future<Object?> _tu(AppState st, Map<String, Object?> b) async {
     case 'loeschen':
       await st.allesLoeschen();
     case 'eingabe':
-      // Wie getippt: ins Feld, das da ist, und die Eingabetaste.
+      // Wie getippt: ins Feld, das da ist, und die Eingabetaste. Gleich nach dem Start steht der
+      // Sperrbildschirm noch nicht.
       EditableTextState? feld;
-      _alle((e) {
-        if (e case StatefulElement(:final EditableTextState state)) feld = state;
-      });
+      for (var i = 0; feld == null && i < 400; i++) {
+        if (i > 0) await Future<void>.delayed(const Duration(milliseconds: 25));
+        _alle((e) {
+          if (e case StatefulElement(:final EditableTextState state)) feld = state;
+        });
+      }
       final f = feld;
       if (f == null) return false;
       f.userUpdateTextEditingValue(
@@ -99,7 +103,7 @@ Future<Object?> _tu(AppState st, Map<String, Object?> b) async {
   return true;
 }
 
-Map<String, Object?> _stand(AppState st) {
+Future<Map<String, Object?>> _stand(AppState st) async {
   final da = st.hatIdentitaet && !st.gesperrt;
   return {
     'bereit': st.bereit,
@@ -118,7 +122,8 @@ Map<String, Object?> _stand(AppState st) {
     'verlauf': {
       if (da)
         for (final k in st.aktiveKontakte)
-          k.id: [for (final m in st.verlaufVon(k.id)) m.text],
+          // Vom Kern: der Zustand kennt nur Chats, die schon offen waren.
+          k.id: [for (final m in await st.core.getMessages(k.id)) m.text],
     },
   };
 }
@@ -153,7 +158,7 @@ Future<void> main(List<String> args) async {
               'nr': b['nr'],
               'ergebnis': ergebnis,
               'ausnahme': fehler,
-              if (st != null) ..._stand(st),
+              if (st != null) ...await _stand(st),
             }),
             flush: true)
         ..renameSync('$probe/antwort');
