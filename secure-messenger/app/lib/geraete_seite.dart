@@ -172,12 +172,13 @@ class _GeraeteInhalt extends StatelessWidget {
       await (stil.frischBestaetigt?.call() ?? Future<bool>.value(true));
 
   Future<void> _versuche(BuildContext context, Future<void> Function() tu) async {
+    // Vorher geholt: "Dieses Geraet abmelden" schliesst das Fenster gleich.
+    final melder = ScaffoldMessenger.maybeOf(context);
     try {
       await tu();
     } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.maybeOf(context)
-            ?.showSnackBar(SnackBar(content: Text(stil.t('geraeteFehler'))));
+      if (melder != null && melder.mounted) {
+        melder.showSnackBar(SnackBar(content: Text(stil.t('geraeteFehler'))));
       }
     }
   }
@@ -296,9 +297,12 @@ class _GeraeteInhalt extends StatelessWidget {
                       final ja = await _frage(context,
                           t('geraeteDiesesAbmeldenFrage'),
                           t('geraeteDiesesAbmelden'));
-                      if (ja && context.mounted) {
+                      if (!ja || !context.mounted) return;
+                      if (!await _ausgewiesen()) return;
+                      if (context.mounted) {
+                        final fertig = _versuche(context, st.meldeDiesesGeraetAb);
                         Navigator.of(context).pop();
-                        await st.meldeDiesesGeraetAb();
+                        await fertig;
                       }
                     },
                     child: Text(t('geraeteDiesesAbmelden'),
