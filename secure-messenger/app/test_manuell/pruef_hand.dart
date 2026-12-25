@@ -14,7 +14,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bitdm/app_state.dart';
-import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/wallet/adresse.dart';
 import 'package:bitdm/main.dart' as app;
 import 'package:flutter/material.dart';
