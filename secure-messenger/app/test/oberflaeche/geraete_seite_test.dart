@@ -164,7 +164,12 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(body: GeraeteKachel(st: st, stil: _stil))));
     expect(find.text(_t('geraeteEins')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('geraete-verwalten')));
+    // DOPPELT GEKLICKT, wie es mit Vorlesehilfe ankommt: einmal auf (Funktionstest vom
+    // 25.12.2026, B-021).
+    final auf =
+        tester.widget<OutlinedButton>(find.byKey(const ValueKey('geraete-verwalten'))).onPressed!;
+    auf();
+    auf();
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('geraete-dialog')), findsOneWidget);

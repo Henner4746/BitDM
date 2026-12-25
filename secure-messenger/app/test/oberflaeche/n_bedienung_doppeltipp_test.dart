@@ -7,6 +7,7 @@ import 'package:bitdm/oberflaeche/doppeltipp.dart';
 import 'package:bitdm/oberflaeche/home.dart' show Home;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide ConnectionState;
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -214,6 +215,28 @@ void main() {
         expect(find.text('Zu'), findsNothing);
         expect(find.text('Auf'), findsOneWidget, reason: 'der Bildschirm ist schwarz');
       }
+    });
+
+    // So kommt ein Doppelklick im Browser an, wenn die Vorlesehilfe an ist (B-021).
+    testWidgets('ERST ANGESAGT, DANN GEKLICKT: das Fenster bleibt offen', (tester) async {
+      final griff = tester.ensureSemantics();
+      await baue(tester);
+      final knoten = tester.getSemantics(find.byType(ColoredBox).last);
+      tester.platformDispatcher.onSemanticsActionEvent!(SemanticsActionEvent(
+          type: SemanticsAction.tap, viewId: tester.view.viewId, nodeId: knoten.id));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 70));
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tapAt(knopf);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(AlertDialog), findsOneWidget);
+      // Danach schliesst ein Klick daneben wie immer.
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tapAt(knopf);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      await tester.pump(DoppeltippSchutz.dauer);
+      griff.dispose();
     });
 
     testWidgets('TASTATUR UND VORLESEN wirken sofort', (tester) async {

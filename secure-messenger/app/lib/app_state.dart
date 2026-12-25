@@ -102,6 +102,10 @@ enum Hinzugefuegt {
   /// Gerade keine Verbindung: sie geht beim naechsten Verbinden hinaus.
   wartetAufNetz,
 
+  /// Der Browser speichert nichts mehr ([AppState.speicherKlemmt]), und dann geht
+  /// auch nichts hinaus. Sie geht, sobald wieder Platz ist.
+  wartetAufPlatz,
+
   /// Die Gegenseite hatte schon angefragt — jetzt seid ihr Kontakte.
   angenommen,
 
@@ -275,6 +279,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       ((_getrenntSeit?.isBefore(k.addedAt) ?? false) ||
           verbindung != ConnectionState.online &&
               (_echt?.anfrageUngesendet(k.id) ?? false));
+
+  /// Dasselbe fuer einen vollen Speicher: gestellt, aber noch nie hinausgegangen.
+  bool anfrageWartetAufPlatz(Contact k) =>
+      speicherKlemmt &&
+      k.state == ContactState.outgoingPending &&
+      (_echt?.anfrageUngesendet(k.id) ?? false);
 
   /// Wann zuletzt etwas vom Server kam.
   DateTime? get zuletztGehoert => _echt?.zuletztGehoert;
@@ -2450,6 +2460,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       // Unterhaltung kann die neueste Nachricht bearbeitet oder geloescht
       // worden sein.
       ..add(core.verlaufGeaendert.listen((_) => unawaited(_ladeVorschauen())))
+      // Und was denselben Text anderswo zeigt: "Markiert" und die Suche. Beide
+      // laden sonst nur beim Oeffnen (Funktionstest vom 25.12.2026, B-020).
+      ..add(core.verlaufGeaendert.listen((_) {
+        if (sterne.isNotEmpty) unawaited(ladeSterne());
+        _sucheAuffrischen();
+      }))
       ..add(core.tippen.listen(_nimmTippen))
       ..add(core.gruppenGeaendert.listen((_) => unawaited(_ladeGruppenNeu())))
       // Jede Aenderung einer Gruppe kann eine graue Zeile bringen: wer
@@ -3346,6 +3362,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         // haengt am Schalter, nicht daran, wann sie gestellt wurde.
         _ => einstellungen.nurNahbereich
             ? Hinzugefuegt.wartet
+            : speicherKlemmt
+            ? Hinzugefuegt.wartetAufPlatz
             : verbindung == ConnectionState.online
                 ? Hinzugefuegt.angefragt
                 : Hinzugefuegt.wartetAufNetz,
@@ -4041,7 +4059,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   }
 
   Future<void> ladeSterne() async {
-    sterne = await core.sterne();
+    final List<Message> neu;
+    try {
+      neu = await core.sterne();
+    } on MessengerException {
+      return; // inzwischen gesperrt oder geloescht
+    }
+    if (gesperrt) return;
+    sterne = neu;
     notifyListeners();
   }
 
@@ -5745,7 +5770,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   ///
   /// Die Regel steht in core/weiterleitung.dart. Hier kommt dazu, was nur
   /// diese Schicht weiss: der Anhang-Eintrag.
-  Weiterleitsperre? weiterleitsperreFuer(String chatId, Message m) {
+  Weiterleitsperre? weiterleitsperreFuer(String chatId, Message gemerkt) {
+    final m = jetzt(gemerkt);
     final a = m.kind == MessageKind.anhang ? anhangZu(chatId, m.id) : null;
     return weiterleitsperre(m, a);
   }

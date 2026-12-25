@@ -1,7 +1,7 @@
 // Texte fuer das Paket "dialoge" (Dezember 2026): Tastenkuerzel am PC und im
 // Browser, Zahl der Mitglieder.
 //
-// `hilfe.k7` bis `hilfe.k9` setzen die Uebersicht aus hilfe.dart fort
+// `hilfe.k7` bis `hilfe.k10` setzen die Uebersicht aus hilfe.dart fort
 // (hilfeKuerzelAnzahl). Alles andere beginnt mit "n_dialoge.".
 const Map<String, Map<String, String>> texteNDialoge = {
   'en': <String, String>{
@@ -14,6 +14,9 @@ const Map<String, Map<String, String>> texteNDialoge = {
     'hilfe.k8.was': 'Adds a new contact.',
     'hilfe.k9.taste': 'Alt + arrow key',
     'hilfe.k9.was': 'Up or down: the previous or next chat in the list.',
+    'hilfe.k10.taste': 'Arrow key',
+    'hilfe.k10.was':
+        'Up or down from message to message, once Tab has reached one. Enter opens its menu.',
 
     'n_dialoge.funkAus': 'Off in Settings.',
 
@@ -28,6 +31,9 @@ const Map<String, Map<String, String>> texteNDialoge = {
     'hilfe.k8.was': 'Fügt einen neuen Kontakt hinzu.',
     'hilfe.k9.taste': 'Alt + Pfeiltaste',
     'hilfe.k9.was': 'Hoch oder runter: der vorige oder nächste Chat in der Liste.',
+    'hilfe.k10.taste': 'Pfeiltaste',
+    'hilfe.k10.was':
+        'Hoch oder runter von Nachricht zu Nachricht, sobald du mit Tab auf einer stehst. Die Eingabetaste öffnet ihr Menü.',
 
     'n_dialoge.funkAus': 'In den Einstellungen aus.',
 

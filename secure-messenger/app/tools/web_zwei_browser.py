@@ -65,6 +65,7 @@ KURZ = os.environ.get("BITDM_KURZ") == "1"
 NEU = os.environ.get("BITDM_NEU")
 
 # BITDM_NUR=push: nur der Wechsel der Identitaet bei eingeschaltetem Browser-Push.
+# BITDM_NUR=tasten: nur Tab-Weg, Doppelklick und die Liste "Markiert".
 NUR = os.environ.get("BITDM_NUR")
 
 # BITDM_GPU=1: Chrome zeichnet mit der Grafikkarte (docker run --device /dev/dri). Ohne sie
@@ -729,6 +730,11 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
         ben.warte("Nach dem Umstieg, Anna 2")
         gut("neue Fassung ueber die alte: nichts fehlt, und es geht weiter")
         return
+    _ohne_maus(anna)
+    _doppelklick(anna)
+    _markiert_und_geloescht(anna, ben)
+    if NUR == "tasten":
+        return
     _zeilen(anna, ben)
     if KURZ:
         _meldungen(anna, ben, art)
@@ -1269,6 +1275,93 @@ def _push_wechsel(ben: Mensch, arbeit: Path) -> None:
         adressen.append(einschalten())
         gut(f"neue Identitaet ({klebt}): beim Einschalten eine neue Adresse",
             len(set(adressen)) == len(adressen), f"{len(set(adressen))} verschiedene von {len(adressen)}")
+
+
+FOKUS = """() => { let a = document.activeElement;
+  while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
+  // Nicht `body` und nicht der Rahmen: deren Text ist die ganze Seite.
+  return a && /^(flt-semantics|input|textarea)$/.test(a.localName)
+      ? (a.getAttribute('aria-label') || a.textContent || a.localName).trim() : ''; }"""
+
+
+def _ohne_maus(anna: Mensch) -> None:
+    """Funktionstest vom 25.12.2026, B-022: Plus, Uhr, Infos und das Menue einer Nachricht
+    kamen mit Tab nie dran."""
+    anna.chat()
+    soll = {"Plus": "Datei, Umfrage", "Uhr": "Selbstl.schend", "Infos": "Infos zum Chat",
+            # Mit dem Absender vorn: die Zeile in der Chatliste nennt den Text auch.
+            "Nachricht": r"^(Du|Gegen.ber)\s"}
+    gesehen: list[str] = []
+    for _ in range(45):
+        anna.s.keyboard.press("Tab")
+        time.sleep(0.12)
+        gesehen.append(anna.s.evaluate(FOKUS))
+        if all(any(re.search(m, g) for g in gesehen) for m in soll.values()):
+            break
+    fehlt = [n for n, m in soll.items() if not any(re.search(m, g) for g in gesehen)]
+    gut("mit Tab: Plus, Uhr, Infos und die Nachricht", not fehlt,
+        f"fehlt: {fehlt}, gesehen: {sorted({g[:30] for g in gesehen})}" if fehlt else f"{len(gesehen)} Drucke")
+    for _ in range(45):
+        if re.search(soll["Nachricht"], anna.s.evaluate(FOKUS)):
+            break
+        anna.s.keyboard.press("Tab")
+        time.sleep(0.12)
+    anna.bild("10-nachricht-fokus")
+    anna.s.keyboard.press("Enter")
+    anna.warte("^Antworten$", 10)
+    anna.bild("10-menue-ohne-maus")
+    anna.s.keyboard.press("Escape")
+    time.sleep(1)
+    gut("und Eingabe oeffnet ihr Menue", anna.finde("^Antworten$") is None)
+    anna.sage("Ohne Maus")
+
+
+def _doppelklick(anna: Mensch) -> None:
+    """B-021: mit Vorlesehilfe lagen danach zwei gleiche Fenster uebereinander."""
+    for warten in (0, 120, 220):
+        n = anna.rolle_zu("^Neue Gruppe")
+        anna.s.mouse.click(n["x"], n["y"])
+        if warten:
+            anna.s.wait_for_timeout(warten)
+        anna.s.mouse.click(n["x"], n["y"])
+        time.sleep(1.5)
+        offen = anna.finde("^Abbrechen$")
+        if offen:
+            anna.s.mouse.click(offen["x"], offen["y"])
+            time.sleep(1.2)
+        gut(f"Doppelklick ({warten} ms) oeffnet ein Fenster",
+            bool(offen) and anna.finde("^Abbrechen$") is None,
+            "keins" if not offen else "zwei" if anna.finde("^Abbrechen$") else "")
+
+
+def _markiert_und_geloescht(anna: Mensch, ben: Mensch) -> None:
+    """B-020: die offene Liste "Markiert" geht mit, wenn sich eine Nachricht aendert."""
+    ben.sage("Bitte wieder vergessen")
+    anna.warte("Bitte wieder vergessen")
+    # Links die Chatliste, rechts der Verlauf. Dort steht der Text auch in der Ansage fuer
+    # die Vorlesehilfe, und die ist einen Punkt gross.
+    blase = lambda m: min((x for x in m.baum() if "Bitte wieder vergessen" in x["t"]
+                           and x["x"] > 350 and x["h"] > 15 and x["w"] > 60),
+                          key=lambda x: x["w"] * x["h"])
+    n = blase(anna)
+    anna.s.mouse.click(n["x"], n["y"], button="right")
+    anna.tippe("^Markieren$")
+    anna.tippe("^(★|Markiert)")
+    time.sleep(1)
+    links = lambda: [x["t"][:60] for x in anna.baum() if "Bitte wieder vergessen" in x["t"] and x["x"] < 350]
+    da = bool(links())
+    n = blase(ben)
+    ben.s.mouse.click(n["x"], n["y"], button="right")
+    ben.tippe("^F.r alle l.schen$")
+    ben.warte("^Abbrechen$")
+    knopf = [x for x in ben.baum() if x["k"] and re.search("l.schen$", x["t"], re.I) and x["h"] < 80]
+    ben.s.mouse.click(knopf[-1]["x"], knopf[-1]["y"])
+    anna.warte("Nachricht wurde gel.scht")
+    time.sleep(1.5)
+    anna.bild("10-markiert")
+    gut("Markiert: fuer alle geloescht ist auch dort weg", da and not links()
+        and not anna.finde("Bitte wieder vergessen"), "" if da else "stand nie dort")
+    anna.tippe("^Alle($|,)")
 
 
 def _voller_speicher(anna: Mensch, ben: Mensch) -> None:

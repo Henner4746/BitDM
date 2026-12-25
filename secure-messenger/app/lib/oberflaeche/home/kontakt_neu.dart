@@ -259,6 +259,9 @@ extension _KontaktNeu on _HomeState {
       // gewoehnliche Satz.
       Hinzugefuegt.wartetAufNetz when st.verbindung != ConnectionState.online =>
         'n_kontaktweg.wartetAufNetz',
+      Hinzugefuegt.wartetAufPlatz when st.speicherKlemmt => 'n_kontaktweg.wartetAufPlatz',
+      // Voll wurde er erst mit dieser Anfrage.
+      _ when st.anfrageWartetAufPlatz(kontakt) => 'n_kontaktweg.wartetAufPlatz',
       _ when st.serverKenntNicht(kontakt.id) => 'n_leitung.idUnbekannt',
       _ => 'reqSentNote',
     });

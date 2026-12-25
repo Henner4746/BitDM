@@ -387,6 +387,7 @@ extension _Befehle on _HomeState {
       bereit: () =>
           frage.text.trim().isNotEmpty &&
           optionen.where((o) => o.text.trim().isNotEmpty).length >= 2,
+      fehler: () => fehler,
       inhalt: (neu) => [
         _eingabeFeld(frage, t('pollQuestion'), max: Umfrage.maxFrage, zuerst: true),
         if (_apple != null)
@@ -416,7 +417,6 @@ extension _Befehle on _HomeState {
           title: Text(t('pollMulti'), style: mono(size: 12, color: p.muted)),
         ),
         ],
-        if (fehler != null) _eingabeFehler(fehler!),
       ],
       tun: t('send'),
       beiTun: (ctx, neu) async {

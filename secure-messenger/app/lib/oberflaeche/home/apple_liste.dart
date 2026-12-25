@@ -44,13 +44,13 @@ extension _AppleListe on _HomeState {
               r.topCenter, r.bottomCenter,
               const [Color(0x00000000), Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
               [0, 6 / math.max(1, r.height), 1 - 18 / math.max(1, r.height), 1]),
-          child: _sucht
+          child: FocusTraversalGroup(child: _sucht
               ? suchErgebnis()
               : _wirksamerFilter == 'stern'
                   ? sternListe()
                   : ListView(
                       padding: EdgeInsets.only(top: 6, bottom: _zweiSpalten ? 14 : 84),
-                      children: _listenInhalt()),
+                      children: _listenInhalt())),
         ),
       ),
     ]);

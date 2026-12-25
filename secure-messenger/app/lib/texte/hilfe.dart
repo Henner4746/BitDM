@@ -391,4 +391,4 @@ const List<String> hilfeVersteckt = [
 
 /// Die Zeilen der Kuerzel-Uebersicht: `hilfe.k<n>.taste` und `.was`.
 /// Ab 7 stehen die Texte in n_dialoge.dart.
-const int hilfeKuerzelAnzahl = 9;
+const int hilfeKuerzelAnzahl = 10;

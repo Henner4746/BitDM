@@ -27,6 +27,11 @@ extension _EingabeDialog on _HomeState {
   /// [bereit]: auf dem iPhone bleibt der Haken grau, bis alles da ist, was es
   /// braucht. Er haengt an [felder] und an allem, was [inhalt] neu baut.
   /// Anderswo bleibt der Knopf bedienbar und sagt, was fehlt.
+  ///
+  /// [fehler]: was an den Eingaben nicht stimmt. ES STEHT BEI DEN KNOEPFEN, nicht im
+  /// Inhalt: der rollt, und unter zwanzig Kontakten sah es niemand (Funktionstest vom
+  /// 25.12.2026, B-019). [stand] steht immer dort, etwa "3 von höchstens 19 ausgewählt";
+  /// auf dem iPhone gehoert er in den Inhalt.
   Future<void> _zeigeEingabe({
     required String titel,
     required bool Function() gefuellt,
@@ -38,7 +43,10 @@ extension _EingabeDialog on _HomeState {
     ({String titel, String text})? frage,
     bool Function()? bereit,
     List<TextEditingController> Function()? felder,
+    String? Function()? fehler,
+    String? Function()? stand,
   }) {
+    var versuch = 0;
     // Das Fenster bleibt offen, bis es ging. Ein zweiter Tipp in dieser Zeit
     // schickte sonst eine zweite Umfrage.
     var laeuft = false;
@@ -50,7 +58,10 @@ extension _EingabeDialog on _HomeState {
             // zweimal und schlossen zweimal: das Fenster und die App dahinter, der Bildschirm
             // blieb schwarz (Nachpruefung vom 22.12.2026).
             if (laeuft) return;
-            neu(() => laeuft = true);
+            neu(() {
+              laeuft = true;
+              versuch++;
+            });
             try {
               await beiTun(ctx, neu);
             } finally {
@@ -89,6 +100,9 @@ extension _EingabeDialog on _HomeState {
                   ? null
                   : (auf: Listenable.merge(felder?.call() ?? const []), bis: bereit),
               kinder: [
+                // Der Haken steht oben, also auch das. Und damit man es sieht, wenn
+                // unten gerade gerollt ist, faehrt die Liste dorthin.
+                if (fehler?.call() case final f?) _InsBild(key: ValueKey('eingabe-fehler-$versuch'), child: _eingabeFehler(f)),
                 ...inhalt(neu),
                 if (ausserdem != null) ...[
                   const SizedBox(height: 20),
@@ -133,6 +147,21 @@ extension _EingabeDialog on _HomeState {
                       ]),
                     ),
                   ),
+                  if (stand?.call() case final s?)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                      child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(s,
+                              key: const ValueKey('eingabe-stand'),
+                              style: mono(size: 11, color: p.dim))),
+                    ),
+                  if (fehler?.call() case final f?)
+                    Padding(
+                      key: const ValueKey('eingabe-fehler'),
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                      child: Align(alignment: Alignment.centerLeft, child: _eingabeFehler(f)),
+                    ),
                   Padding(
                     padding: _apple != null
                         ? const EdgeInsets.fromLTRB(20, 10, 20, 20)
@@ -236,4 +265,28 @@ extension _EingabeDialog on _HomeState {
         child: Semantics(
             liveRegion: true, child: Text(text, style: mono(size: 11.5, color: p.tintInk, height: 1.45))),
       );
+}
+
+/// Rollt sich ins Bild, sobald es da ist.
+class _InsBild extends StatefulWidget {
+  const _InsBild({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<_InsBild> createState() => _InsBildState();
+}
+
+class _InsBildState extends State<_InsBild> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(Scrollable.ensureVisible(context, alignment: 0.5, duration: Bewegung.klein));
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

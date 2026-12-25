@@ -36,6 +36,10 @@ const Map<String, Map<String, String>> texteKontaktweg = {
     'n_kontaktweg.wartetAufNetz':
         'Saved, but not sent yet. The request goes out as soon as you are '
             'connected.',
+    'n_kontaktweg.nochNichtGesendet': 'Not sent yet',
+    'n_kontaktweg.wartetAufPlatz':
+        'Not sent yet, because this browser cannot save anything right now. '
+            'The request goes out by itself as soon as there is space again.',
     // Am eigenen einzelnen Haken nach einem Tag (oberflaeche/
     // zustellhinweis.dart). "Bestaetigt" und nicht "angekommen": mehr weiss
     // die App nicht.
@@ -71,6 +75,10 @@ const Map<String, Map<String, String>> texteKontaktweg = {
     'n_kontaktweg.wartetAufNetz':
         'Gespeichert, aber noch nicht gesendet. Die Anfrage geht hinaus, '
             'sobald du verbunden bist.',
+    'n_kontaktweg.nochNichtGesendet': 'Noch nicht gesendet',
+    'n_kontaktweg.wartetAufPlatz':
+        'Noch nicht gesendet, weil dieser Browser gerade nichts speichern kann. '
+            'Die Anfrage geht von selbst hinaus, sobald wieder Platz ist.',
     // Am eigenen einzelnen Haken nach einem Tag (oberflaeche/
     // zustellhinweis.dart). "Bestaetigt" und nicht "angekommen": mehr weiss
     // die App nicht.

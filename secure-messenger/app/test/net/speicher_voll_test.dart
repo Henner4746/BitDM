@@ -130,4 +130,67 @@ void main() {
         isTrue,
         reason: 'gemeldet wird sie nur einmal');
   }, timeout: const Timeout(Duration(minutes: 2)));
+
+  // B-017: "Anfrage gesendet" stand da, und sie ging auch mit neuem Platz nicht hinaus.
+  test('EINE ANFRAGE BEI VOLLEM SPEICHER geht mit neuem Platz von selbst hinaus', () async {
+    final cara = NutzerMitLage('cara', '${tmp.path}/cara.db', relay.uri);
+    await cara.starten();
+    addTearDown(cara.aufraeumen);
+    await cara.core.createIdentity();
+    await cara.core.connect();
+    final anfragen = <String>[];
+    final abo = anna.core.contactEvents
+        .where((e) => e.type == ContactEventType.incomingRequest)
+        .listen((e) => anfragen.add(e.contactId));
+    addTearDown(abo.cancel);
+
+    cara.speicherVoll();
+    await cara.core.addContact(anna.core.myId);
+    await Future<void>.delayed(const Duration(seconds: 2));
+    expect(cara.core.speicherKlemmt, isTrue);
+    expect(cara.core.anfrageUngesendet(anna.core.myId), isTrue);
+    expect(anfragen, isEmpty, reason: 'nach dem Neuladen wuesste Cara nichts mehr davon');
+
+    cara.lage.wiederPlatz();
+    expect(await Nutzer.warteBis(() => anfragen.isNotEmpty), isTrue,
+        reason: 'sie wartete bis zum naechsten Verbinden');
+    expect(await Nutzer.warteBis(() => !cara.core.anfrageUngesendet(anna.core.myId)), isTrue);
+    // Nur einmal, und der Weg danach ist der gewoehnliche.
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(anfragen, [cara.core.myId]);
+    await anna.core.acceptRequest(cara.core.myId);
+    expect(
+        await Nutzer.warteBis(() =>
+            cara.kontaktEreignisse.any((e) => e.type == ContactEventType.requestAccepted)),
+        isTrue);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('AENDERN, LOESCHEN UND REAGIEREN BEI VOLLEM SPEICHER kommt danach an', () async {
+    await hinUndHer('vorher');
+    final eine = await ben.core.sendMessage(anna.core.myId, 'wird geaendert');
+    final andere = await ben.core.sendMessage(anna.core.myId, 'wird geloescht');
+    expect(await hat(anna, ben, ['wird geaendert', 'wird geloescht']), isTrue);
+
+    ben.speicherVoll();
+    await ben.core.bearbeite(anna.core.myId, eine.id, 'ist geaendert');
+    await ben.core.widerrufe(anna.core.myId, andere.id);
+    await ben.core.reagiere(anna.core.myId, eine.id, '👍');
+    await Future<void>.delayed(const Duration(seconds: 1));
+    ben.lage.wiederPlatz();
+    expect(await hat(anna, ben, ['ist geaendert']), isTrue);
+    Future<bool> stimmt(Future<bool> Function() wie) async {
+      for (var i = 0; i < 100; i++) {
+        if (await wie()) return true;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      return false;
+    }
+
+    expect(await stimmt(() async =>
+            (await verlauf(anna, ben)).singleWhere((m) => m.id == andere.id).widerrufen),
+        isTrue);
+    expect(await stimmt(() async =>
+            (await anna.core.getReaktionen(ben.core.myId)).containsKey(eine.id)),
+        isTrue);
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }

@@ -54,6 +54,8 @@ const Map<String, Map<String, String>> texteNGruppen = {
     // Hinzufuegen, Umbenennen, Anlegen
     'n_gruppen.hinzufuegen': 'Add',
     'n_gruppen.nameFehlt': 'The group needs a name.',
+    'n_gruppen.wahlStand': '{n} of up to {max} selected',
+    'n_gruppen.zuViele': 'Too many selected. A group has at most 20 members, including you.',
     'n_gruppen.verwerfenFrage': 'Discard the new group?',
     'n_gruppen.verwerfenText': 'The name and your selection are not saved.',
 
@@ -127,6 +129,8 @@ const Map<String, Map<String, String>> texteNGruppen = {
 
     'n_gruppen.hinzufuegen': 'Hinzufügen',
     'n_gruppen.nameFehlt': 'Die Gruppe braucht einen Namen.',
+    'n_gruppen.wahlStand': '{n} von höchstens {max} ausgewählt',
+    'n_gruppen.zuViele': 'Zu viele ausgewählt. Eine Gruppe hat höchstens 20 Mitglieder, dich eingerechnet.',
     'n_gruppen.verwerfenFrage': 'Neue Gruppe verwerfen?',
     'n_gruppen.verwerfenText': 'Der Name und deine Auswahl werden nicht gespeichert.',
 

@@ -189,15 +189,15 @@ extension _SprachBlase on _HomeState {
         Semantics(
           button: true,
           label: t('voiceDiscard'),
-          child: GestureDetector(
+          child: _druckbar(
             key: const ValueKey('aufnahme-verwerfen'),
-            onTap: _verwirfAufnahme,
-            child: Container(
+            tun: _verwirfAufnahme,
+            bau: (fokus) => Container(
               width: Masse.eingabeHoehe, height: Masse.eingabeHoehe, alignment: Alignment.center,
               decoration: _deko(
                   color: p.surf2,
                   borderRadius: BorderRadius.circular(Masse.eingabeRund),
-                  border: Border.all(color: p.line)),
+                  border: Border.all(color: fokus ? p.accHover : p.line)),
               child: ExcludeSemantics(
                   child: _symbol('×', 'xmark', TextStyle(color: p.muted, fontSize: 20, height: 1))),
             ),
@@ -209,15 +209,15 @@ extension _SprachBlase on _HomeState {
           toggled: _spracheEinmal,
           enabled: true,
           label: t('onceToggle'),
-          child: GestureDetector(
+          child: _druckbar(
             key: const ValueKey('sprache-einmal'),
-            onTap: () => setState(() => _spracheEinmal = !_spracheEinmal),
-            child: Container(
+            tun: () => setState(() => _spracheEinmal = !_spracheEinmal),
+            bau: (fokus) => Container(
               width: Masse.eingabeHoehe, height: Masse.eingabeHoehe, alignment: Alignment.center,
               decoration: _deko(
                   color: _spracheEinmal ? p.tint : p.surf2,
                   borderRadius: BorderRadius.circular(Masse.eingabeRund),
-                  border: Border.all(color: _spracheEinmal ? p.tintLine : p.line)),
+                  border: Border.all(color: fokus ? p.accHover : _spracheEinmal ? p.tintLine : p.line)),
               child: ExcludeSemantics(
                   child: Text('1×',
                       style: mono(
@@ -258,11 +258,11 @@ extension _SprachBlase on _HomeState {
           button: true,
           label: t('voiceSend'),
           // Steht genau da, wo eben noch die Aufnahme war.
-          child: _NichtSofort(
+          child: _Bedienbar(imFenster: _imFenster, onTap: () => _schickeAufnahme(cid), bau: (_, fokus) => _NichtSofort(
             key: const ValueKey('mikro-laeuft'),
             onTap: () => _schickeAufnahme(cid),
-            child: _sendeFlaeche(bereit: true),
-          ),
+            child: _sendeFlaeche(bereit: true, fokus: fokus),
+          )),
         ),
       ];
 }
