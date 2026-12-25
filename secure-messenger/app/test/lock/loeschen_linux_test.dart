@@ -249,7 +249,13 @@ void main() {
     await kern.setzeFernloeschung(Fernloeschung(
         an: true, faellig: DateTime.now().toUtc().add(const Duration(milliseconds: 500))));
     await beende(app);
-    final (neu, _) = await starte();
+    // Nach dem Oeffnen bleiben volle 60 Sekunden, hier auf eine halbe gekuerzt.
+    final (neu, _) = await runZoned(starte,
+        zoneSpecification: ZoneSpecification(
+            createTimer: (_, eltern, zone, dauer, f) => eltern.createTimer(
+                zone,
+                dauer == AppState.fernNachfrist ? const Duration(milliseconds: 500) : dauer,
+                f)));
     expect(neu.hatIdentitaet, isTrue);
     expect(st, isNot(neu));
     await Future<void>.delayed(const Duration(milliseconds: 200));

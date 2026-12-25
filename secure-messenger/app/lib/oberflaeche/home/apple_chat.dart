@@ -294,39 +294,82 @@ extension _AppleChat on _HomeState {
         Padding(
           padding: EdgeInsets.fromLTRB(
               appleHand ? _handRand.links : 12, 0, appleHand ? _handRand.rechts : 12, 6),
-          child: _glasForm(_mitPalette(f.palAufGlas, () => angeheftetLeiste(cid)), rundung: 18),
+          child: _glasForm(_mitPalette(f.palInLeisten, () => angeheftetLeiste(cid)), rundung: 18),
         ),
     ]);
   }
 
   // ---- Fuss ----
 
+  /// Wie leicht eine Leiste weicht ([LeistenSaeule]). Zuletzt die Vorschlaege zu dem, was man
+  /// gerade tippt.
+  int _leistenRang(Widget l) => switch (l.key) {
+        ValueKey(value: 'befehls-leiste' || 'erwaehnungs-leiste') => -1,
+        ValueKey(value: 'netz-zeile') => 1,
+        ValueKey(value: 'geplant') => 2,
+        _ => 0,
+      };
+
+  /// Ob eine dasteht, die nicht weichen soll.
+  bool _leistenDa(String cid) => _chatLeisten(cid).any((l) =>
+      _leistenRang(l) <= 0 && l is! SizedBox && !(l is TextFieldTapRegion && l.child is SizedBox));
+
   /// Alles unter dem Verlauf: die Leisten, die gerade etwas zu sagen haben, jede als
   /// eigene Tafel, und die Schreibzeile.
   Widget _appleChatFuss() {
     final cid = chat ?? c1;
     final raus = Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false);
+    final leisten = _mitPalette(_apple!.palInLeisten, () => _chatLeisten(cid));
+    // WIRD ES ENG, gehen zuerst "… geplante Nachrichten" und "Keine Verbindung": beides steht auch
+    // im Verlauf und in der Liste.
+    final raenge = [for (final l in leisten) _leistenRang(l)];
     return Padding(
       // DIE SCHREIBZEILE WANDERT MIT DER TASTATUR: Flutter meldet deren Weg Bild fuer Bild.
       padding: appleHand
           ? EdgeInsets.fromLTRB(_handRand.links, 4, _handRand.rechts,
               math.max(_handTastatur + 8, _handUnten(_handRand.quer ? 24 : 28)))
           : const EdgeInsets.fromLTRB(12, 4, 12, 12),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final (i, leiste) in _mitPalette(_apple!.palAufGlas, () => _chatLeisten(cid)).indexed)
-          _NurMitInhalt(
-              key: leiste.key ?? ValueKey('leiste-$i'),
-              abstand: 8,
-              child: _glasForm(leiste, rundung: 18)),
-        if (raus || st.istBlockiert(cid))
-          _glasForm(
-              _mitPalette(_apple!.palAufGlas, () => raus ? nichtMehrDabei(cid) : blockiertZeile(cid)),
-              rundung: 18)
-        else
-          _appleSchreibzeile(cid),
-      ]),
+      child: NotificationListener<ScrollNotification>(
+        // Was hier rollt, ist nicht der Verlauf.
+        onNotification: (_) => true,
+        child: LeistenSaeule(zeile: _einZeilig, rang: raenge, children: [
+          for (final (i, leiste) in leisten.indexed)
+            _NurMitInhalt(
+                key: leiste.key ?? ValueKey('leiste-$i'),
+                abstand: 8,
+                child: _glasForm(
+                    raenge[i] <= 0 && leiste is! SizedBox
+                        ? SingleChildScrollView(primary: false, child: leiste)
+                        : GanzOderGar(child: leiste),
+                    rundung: 18)),
+          if (raus || st.istBlockiert(cid))
+            _glasForm(
+                _mitPalette(_apple!.palInLeisten,
+                    () => raus ? nichtMehrDabei(cid) : blockiertZeile(cid)),
+                rundung: 18)
+          else
+            _appleSchreibzeile(cid),
+        ]),
+      ),
     );
   }
+
+  /// So hoch ist eine Zeile im Schreibfeld, hoechstens [groesstens]-mal so gross wie gezeichnet.
+  double _zeilenhoehe(double groesstens) {
+    final z = TextPainter(
+        text: TextSpan(text: 'Xg', style: mono(size: 14)),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: groesstens))
+      ..layout();
+    final hoehe = z.height;
+    z.dispose();
+    return hoehe;
+  }
+
+  /// So hoch ist das Schreibfeld mit einer Zeile, auch mit grosser Schrift ([_appleSchreibzeile]).
+  double get _einZeilig => appleHand
+      ? math.max(_appleKnopf, 21 + _zeilenhoehe(1.8))
+      : math.max(_appleKnopf, 15 + _zeilenhoehe(double.infinity));
 
   Widget _appleSchreibzeile(String cid) {
     return KeyedSubtree(
@@ -344,7 +387,11 @@ extension _AppleChat on _HomeState {
             Expanded(
               child: _glasForm(
                 Container(
-                  constraints: BoxConstraints(minHeight: _appleKnopf),
+                  // UEBER DIE HOEHE UND NICHT UEBER `maxLines`: mit einer Zeile waere es ein
+                  // einzeiliges Feld, und Flutter naehme die Umbrueche aus dem Text.
+                  constraints: BoxConstraints(
+                      minHeight: _appleKnopf,
+                      maxHeight: _handEng ? _einZeilig : double.infinity),
                   alignment: Alignment.centerLeft,
                   padding: appleHand
                       ? const EdgeInsets.fromLTRB(16, 10, 16, 11)
@@ -1046,7 +1093,9 @@ class _RenderNurMitInhalt extends RenderShiftedBox {
 
   @override
   void performLayout() {
-    final k = child!..layout(constraints, parentUsesSize: true);
+    final k = child!
+      ..layout(constraints.copyWith(maxHeight: math.max(0, constraints.maxHeight - _abstand)),
+          parentUsesSize: true);
     size = constraints
         .constrain(Size(k.size.width, k.size.height + (k.size.height > 0 ? _abstand : 0)));
   }

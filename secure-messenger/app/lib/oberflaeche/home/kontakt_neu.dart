@@ -410,6 +410,7 @@ extension _KontaktNeu on _HomeState {
             container: true,
             label: t('idLabel'),
             child: TextField(
+            autofillHints: ausfuellen,
             key: const ValueKey('neue-id'),
             controller: addCtl,
             focusNode: _addFokus,

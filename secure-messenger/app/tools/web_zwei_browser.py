@@ -42,6 +42,7 @@ import re
 import secrets
 import shutil
 import signal
+import sqlite3
 import struct
 import subprocess
 import sys
@@ -62,6 +63,16 @@ KURZ = os.environ.get("BITDM_KURZ") == "1"
 # BITDM_NEU=<ordner> bei `lauf`: `dienste` steht mit einer AELTEREN Web-Fassung, und
 # mitten im Lauf kommt diese hier an ihre Stelle. Wer schon da war, muss alles behalten.
 NEU = os.environ.get("BITDM_NEU")
+
+# BITDM_NUR=push: nur der Wechsel der Identitaet bei eingeschaltetem Browser-Push.
+NUR = os.environ.get("BITDM_NUR")
+
+# BITDM_GPU=1: Chrome zeichnet mit der Grafikkarte (docker run --device /dev/dri). Ohne sie
+# braucht das Thema "Glas" beim Tippen rund eine Sekunde je Bild.
+GPU = os.environ.get("BITDM_GPU") == "1"
+
+# BITDM_THEMA=glas bei `lauf`: beide wechseln nach der ersten Nachricht dorthin.
+THEMA = os.environ.get("BITDM_THEMA")
 
 SEITE = int(os.environ.get("BITDM_PORT", "8721"))
 LAGER = SEITE + 1                  # davor steht nginx
@@ -248,13 +259,22 @@ BAUM = """() => {
 # Der Push-Dienst des Browsers selbst laesst sich im Test nicht benutzen (er
 # gehoert Google). Alles davor und danach ist echt.
 PUSH_ERSATZ = """(() => {
-  if (!('PushManager' in window)) return;
+  if (!('PushManager' in window && 'ServiceWorkerRegistration' in window)) return;
   const amt = PushManager.prototype;
   const lies = () => JSON.parse(localStorage.getItem('test-push') || 'null');
   const abo = (d) => d && ({ endpoint: d.e, options: { applicationServerKey: Uint8Array.from(d.k).buffer },
     unsubscribe: async () => { localStorage.removeItem('test-push'); return true; } });
   amt.getSubscription = async () => abo(lies());
+  // Wie im Browser: mit dem Service Worker geht auch die Anmeldung.
+  const weg = ServiceWorkerRegistration.prototype.unregister;
+  ServiceWorkerRegistration.prototype.unregister = async function () {
+    const ging = await weg.call(this);
+    if (ging) localStorage.removeItem('test-push');
+    return ging;
+  };
   amt.subscribe = async (o) => {
+    // Auch das wie im Browser: eine vorhandene gibt er noch einmal her.
+    if (lies()) return abo(lies());
     const d = { e: 'https://fcm.googleapis.com/fcm/send/test:' + Math.random().toString(36).slice(2),
                 k: [...new Uint8Array(o.applicationServerKey.buffer || o.applicationServerKey)] };
     localStorage.setItem('test-push', JSON.stringify(d));
@@ -269,6 +289,23 @@ KLEMMT = """(() => {
   IDBFactory.prototype.open = function (name, ...rest) {
     if (name === 'bitdm-dateien' && sessionStorage.getItem('test-klemmt')) throw new DOMException('klemmt', 'UnknownError');
     return auf.call(this, name, ...rest);
+  };
+})()"""
+
+# Das Abmelden beim Push-Dienst scheitert: 'abo' nur dort, 'alles' auch der Weg ueber den
+# Service Worker (so sieht es aus, wenn die Seite vorher zuging).
+KLEBT = """(() => {
+  if (!('PushManager' in window && 'ServiceWorkerRegistration' in window)) return;
+  window.testKlebt = '';
+  const amt = PushManager.prototype, hole = amt.getSubscription, sw = ServiceWorkerRegistration.prototype.unregister;
+  const klebe = (a) => { if (!a) return a; const ab = a.unsubscribe.bind(a);
+    Object.defineProperty(a, 'unsubscribe', { configurable: true, value: async () => {
+      if (window.testKlebt) throw new DOMException('klebt', 'NetworkError'); return ab(); } });
+    return a; };
+  amt.getSubscription = async function () { return klebe(await hole.call(this)); };
+  ServiceWorkerRegistration.prototype.unregister = async function () {
+    if (window.testKlebt === 'alles' && this.scope.endsWith('/melden/')) return false;
+    return sw.call(this);
   };
 })()"""
 
@@ -302,7 +339,8 @@ class Mensch:
             # Das echte Chrome ohne Fenster: die abgespeckte Fassung, die Playwright
             # sonst nimmt, verbietet jede Meldung.
             "chromium": {"channel": "chromium",
-                         "args": ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]},
+                         "args": ["--use-angle=gl-egl", "--ignore-gpu-blocklist", "--enable-gpu"]
+                         if GPU else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]},
             # Ohne Fenster stuerzt Firefox hier ab, und ein verdecktes Fenster
             # zeichnet er nicht: jeder bekommt seinen eigenen Bildschirm.
             "firefox": {"headless": False, "env": {**os.environ, "DISPLAY": self._bildschirm()},
@@ -326,6 +364,7 @@ class Mensch:
             self.k.grant_permissions(["notifications"], origin=f"http://localhost:{SEITE}")
         if art == "chromium":
             self.k.add_init_script(PUSH_ERSATZ)
+        self.k.add_init_script(KLEBT)
         self.k.add_init_script(KLEMMT)
         self.s = self.k.pages[0]
         self._horche(self.s)
@@ -551,6 +590,13 @@ class Mensch:
             self.tippe("^[A-Z2-7]{4}…")
         self.warte("^Nachricht$")
 
+    def steht_noch(self, *texte: str) -> list[str]:
+        """Welche davon in irgendeinem Eingabefeld der Seite stehen."""
+        werte = self.s.evaluate("""() => { const aus = []; const g = (r) => { for (const e of r.querySelectorAll('*')) {
+          if (/^(input|textarea)$/.test(e.localName) && e.type !== 'file') aus.push(e.value);
+          if (e.shadowRoot) g(e.shadowRoot); } }; g(document); return aus; }""")
+        return [f"Text {i}" for i, t in enumerate(texte) if any(t in w for w in werte)]
+
     def sage(self, text: str):
         self.schreibe("^Nachricht$", text)
         self.s.keyboard.press("Enter")
@@ -638,6 +684,9 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     anna.anlegen()
     id_ben = ben.anlegen()
     gut("zwei Identitaeten mit App-Passwort")
+    if NUR == "push":
+        _push_wechsel(ben, proben.parent)
+        return
     anna.tippe(r"^Kontakt hinzuf")
     feld = [n for n in anna.baum() if n["f"] and "suchen" not in n["t"].lower()][0]
     anna.fuelle(feld, id_ben)
@@ -651,6 +700,14 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     ben.sage("Hallo Anna")
     anna.warte("Hallo Anna")
     gut("Text in beide Richtungen")
+    if THEMA:
+        for m in (anna, ben):
+            m.sage(f"/theme {THEMA}")
+            time.sleep(3)
+            m.bild(f"thema-{THEMA}")
+        anna.sage("Neues Thema")
+        ben.warte("Neues Thema")
+        gut(f"Thema {THEMA}: Text geht weiter")
     if NEU:
         for i in range(12):
             anna.sage(f"Vor dem Umstieg {i}")
@@ -692,6 +749,9 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     anna.bild("1-foto-vorschau")
     anna.tippe("^Senden$")
     ben.tippe("^Datei holen|^Holen", sekunden=60)
+    if THEMA:
+        _anderes_thema(anna, ben, art)
+        return
     ben.warte("^Speichern", 60)
     time.sleep(1.5)
     ben.bild("2-foto-empfangen")
@@ -769,7 +829,10 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     _alter_stand(anna, ben)
 
     # ── Sicherung mit den Dateien darin ──
+    ben.schreibe("^Nachricht$", "Nur ein Entwurf")
     ben.tippe("^Einstellungen$")
+    time.sleep(1)
+    gut("ein verlassenes Feld ist leer", ben.steht_noch("Nur ein Entwurf") == [])
     n = ben.rolle_zu("^Erstellen$")
     ben.s.mouse.click(n["x"], n["y"])
     ben.warte("^Mit Dateien$")
@@ -780,6 +843,30 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     gut("Sicherung mit Dateien, verschluesselt", len(da) > 40 << 20 and b"KLARTEXTMARKE" not in da,
         f"{name}, {len(da) >> 20} MB in {time.time() - t0:.0f} s")
 
+    _loeschen_und_zurueck(ben)
+    # Der Relay kennt noch die Geraeteliste von vorher. Hier gibt es kein anderes
+    # Geraet, das dieses bestaetigen koennte.
+    if ben.finde("^Alle anderen Ger.te abmelden"):
+        ben.bild("8-nicht-bestaetigt")
+        ben.tippe("^Alle anderen Ger.te abmelden")
+        time.sleep(1.5)
+        if knopf := [x for x in ben.baum() if x["k"] and re.search("^(Andere |Alle anderen )?.*abmelden$", x["t"], re.I)]:
+            ben.bild("8-abmelden")
+            ben.s.mouse.click(knopf[-1]["x"], knopf[-1]["y"])
+        ben.warte("^verbunden", 60)
+    ben.gib("^Sicherung einspielen", [sicherung])
+    ben.warte("^[A-Z2-7]{4}…|^Jetzt nicht$", 90)
+    if ben.finde("^Jetzt nicht$"):
+        ben.tippe("^Jetzt nicht$")
+    ben.tippe("^[A-Z2-7]{4}…")
+    ben.blaettere_hoch("Größe\\.bin")
+    ben.bild("8-aus-der-sicherung")
+    name, da = ben.speichere("Größe\\.bin")
+    gut("aus der Sicherung sind auch die Dateien wieder da", sha(da) == sha(gross.read_bytes()), name)
+
+
+def _loeschen_und_zurueck(ben: Mensch) -> None:
+    """Steht schon in den Einstellungen."""
     # ── Alles loeschen ──
     n = ben.rolle_zu("^Panik-Modus")
     ben.s.mouse.click(n["x"], n["y"])
@@ -802,25 +889,35 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     n = ben.rolle_zu("^Wiederherstellen$")
     ben.s.mouse.click(n["x"], n["y"])
     ben.passwort_setzen("^Sicherung einspielen|^Alle anderen Ger.te abmelden")
-    # Der Relay kennt noch die Geraeteliste von vorher. Hier gibt es kein anderes
-    # Geraet, das dieses bestaetigen koennte.
-    if ben.finde("^Alle anderen Ger.te abmelden"):
-        ben.bild("8-nicht-bestaetigt")
-        ben.tippe("^Alle anderen Ger.te abmelden")
-        time.sleep(1.5)
-        if knopf := [x for x in ben.baum() if x["k"] and re.search("^(Andere |Alle anderen )?.*abmelden$", x["t"], re.I)]:
-            ben.bild("8-abmelden")
-            ben.s.mouse.click(knopf[-1]["x"], knopf[-1]["y"])
-        ben.warte("^verbunden", 60)
-    ben.gib("^Sicherung einspielen", [sicherung])
-    ben.warte("^[A-Z2-7]{4}…|^Jetzt nicht$", 90)
-    if ben.finde("^Jetzt nicht$"):
-        ben.tippe("^Jetzt nicht$")
-    ben.tippe("^[A-Z2-7]{4}…")
-    ben.blaettere_hoch("Größe\\.bin")
-    ben.bild("8-aus-der-sicherung")
-    name, da = ben.speichere("Größe\\.bin")
-    gut("aus der Sicherung sind auch die Dateien wieder da", sha(da) == sha(gross.read_bytes()), name)
+    liegt = ben.steht_noch(ben.passwort, " ".join(ben.woerter[:3]), "Nur ein Entwurf")
+    gut("nach dem Wiederherstellen auch", liegt == [], " ".join(liegt))
+
+
+def _anderes_thema(anna: Mensch, ben: Mensch, art: str) -> None:
+    """Was in "Glas" anders gebaut ist: Schreibfeld, Hinweise, Loeschen, Einrichten.
+    Anhaenge haben dort keinen Knopf "Speichern" in der Blase."""
+    ende = time.time() + 60
+    while time.time() < ende and ben.finde("^Datei holen|^Holen|%$"):
+        time.sleep(0.5)
+    gut("Foto gesendet und geholt", bool(ben.finde("Anhang: bild-|^Bild .ffnen")))
+    ben.bild("thema-foto")
+    anna.sage("Nach dem Foto")
+    ben.warte("Nach dem Foto")
+    gut("nach dem Foto geht Schreiben weiter")
+    ben.s.goto("about:blank")
+    ben.s.goto(URL)
+    ben.entsperre()
+    ben.chat()
+    _tabwechsel(anna, ben)
+    if art == "chromium":
+        _voller_speicher(anna, ben)
+    _alter_stand(anna, ben)
+    ben.bild("thema-ende")
+    ben.schreibe("^Nachricht$", "Nur ein Entwurf")
+    ben.tippe("^Einstellungen$")
+    time.sleep(1)
+    gut("ein verlassenes Feld ist leer", ben.steht_noch("Nur ein Entwurf") == [])
+    _loeschen_und_zurueck(ben)
 
 
 def _tabwechsel(anna: Mensch, ben: Mensch) -> None:
@@ -1118,6 +1215,60 @@ def _zeilen(anna: Mensch, ben: Mensch) -> None:
     anna.entsperre()
     anna.chat()
     gut("Vorlesehilfe erst nach dem ersten Feld: Schreiben und Entsperren gehen")
+
+
+def _push_adressen(arbeit: Path) -> dict[str, str]:
+    """Welche Adresse der Relay je Identitaet kennt."""
+    with sqlite3.connect(f"file:{arbeit}/dienste/relay.db?mode=ro", uri=True) as db:
+        return dict(db.execute("SELECT user_id, push_endpoint FROM identities WHERE push_endpoint IS NOT NULL"))
+
+
+def _push_wechsel(ben: Mensch, arbeit: Path) -> None:
+    """Browser-Push an, "Alles loeschen", neue Identitaet, wieder an. Das Abmelden kommt
+    nicht durch: einmal nur beim Dienst, einmal gar nicht. Der Relay darf beide trotzdem
+    nie unter derselben Adresse sehen."""
+    HOLE = """async () => { const r = await navigator.serviceWorker.getRegistration('/app/melden/');
+      const a = r && await r.pushManager.getSubscription(); return a && a.endpoint; }"""
+
+    def einschalten() -> str:
+        ben.tippe("^Einstellungen$")
+        n = ben.rolle_zu("^Melden, wenn BitDM geschlossen")
+        ben.s.mouse.click(n["x"], n["y"])
+        ende = time.time() + 40
+        while time.time() < ende:
+            time.sleep(1)
+            da = ben.s.evaluate(HOLE)
+            if da and da in _push_adressen(arbeit).values():
+                return da
+        ben.bild("push-wechsel")
+        raise AssertionError(f"Push geht nicht an (im Browser: {bool(da)})")
+
+    def loeschen_und_neu(klebt: str) -> None:
+        ben.s.evaluate("(w) => { window.testKlebt = w; }", klebt)
+        n = ben.rolle_zu("^Panik-Modus")
+        ben.s.mouse.click(n["x"], n["y"])
+        ben.warte("^Alles l.schen")
+        knopf = [x for x in ben.baum() if x["k"] and re.search("l.schen", x["t"], re.I) and x["h"] < 80]
+        ben.s.mouse.click(knopf[-1]["x"], knopf[-1]["y"])
+        time.sleep(1.5)
+        if ben.finde("^(App-)?Passwort"):
+            ben.schreibe("^(App-)?Passwort", ben.passwort)
+            ben.s.keyboard.press("Enter")
+        ben.warte("^Identit.t erstellen", 40)
+        ben.anlegen()
+
+    adressen = [einschalten()]
+    for klebt in ("abo", "alles"):
+        vorher = set(_push_adressen(arbeit))
+        loeschen_und_neu(klebt)
+        time.sleep(3)
+        gut(f"neue Identitaet ({klebt}): von selbst geht keine Adresse hin",
+            set(_push_adressen(arbeit)) <= vorher)
+        # Beim Einschalten klebt nur noch das Abonnement selbst.
+        ben.s.evaluate("() => { window.testKlebt = 'abo'; }")
+        adressen.append(einschalten())
+        gut(f"neue Identitaet ({klebt}): beim Einschalten eine neue Adresse",
+            len(set(adressen)) == len(adressen), f"{len(set(adressen))} verschiedene von {len(adressen)}")
 
 
 def _voller_speicher(anna: Mensch, ben: Mensch) -> None:

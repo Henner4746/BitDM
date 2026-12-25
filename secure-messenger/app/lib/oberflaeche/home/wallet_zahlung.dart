@@ -133,6 +133,7 @@ extension _WalletZahlen on _HomeState {
         inhalt: (neu) => [
           Builder(
             builder: (ctx) => mitFeldnamen(ctx, t('wpAmount'), TextField(
+              autofillHints: ausfuellen,
               key: const ValueKey('wallet-betrag-frage'),
               controller: feld,
               autofocus: true,

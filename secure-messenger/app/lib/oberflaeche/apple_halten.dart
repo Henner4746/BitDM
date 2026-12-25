@@ -312,8 +312,8 @@ class _Bild extends CustomPainter {
 enum _Teil { bild, oben, menue }
 
 /// Wohin alles kommt. Was gehalten wird, bleibt, wo es war, und rueckt nur so weit, dass
-/// Reaktionen und Befehle Platz haben. Reicht die Hoehe nicht (Querformat), stehen die Befehle
-/// daneben.
+/// Reaktionen und Befehle Platz haben. Reicht die Hoehe nicht, stehen die Befehle im Querformat
+/// daneben, und hochkant rollen sie: dort ist daneben kein Platz.
 class _Anordnung extends MultiChildLayoutDelegate {
   _Anordnung(
       {required this.auf, required this.lage, required this.rand, required this.rechts, required this.karte})
@@ -329,20 +329,29 @@ class _Anordnung extends MultiChildLayoutDelegate {
   /// Kleiner wird etwas Langes nur bis hierhin, bevor die Befehle daneben ruecken.
   static const _mindestens = 64.0;
 
+  /// So viel sieht man von den Befehlen immer: zwei und den Anfang des dritten.
+  static const _menueMindestens = 120.0;
+
   @override
   void performLayout(Size size) {
     final platz = rand.deflateRect(Offset.zero & size);
     final lose = BoxConstraints.loose(platz.size);
     final o = hasChild(_Teil.oben) ? layoutChild(_Teil.oben, lose) : Size.zero;
     final obenHoch = o.isEmpty ? 0.0 : o.height + _luft;
-    // HOCHKANT IST DANEBEN KEIN PLATZ fuer eine Zeile. Dann rollt eben das Menue.
+    final hochkant = platz.width < 520;
+    final wenigstens = karte ? lage.height : math.min(lage.height, _mindestens);
+    final unterOben = math.max(0.0, platz.height - obenHoch - _luft);
+    // HOCHKANT IST DANEBEN KEIN PLATZ, auch nicht fuer eine Blase: auf einem kleinen Handy stand
+    // das ganze Menue links ausserhalb des Bildes. Quer darf es nur so breit werden, dass die
+    // Reaktionen daneben passen.
     final m = layoutChild(
         _Teil.menue,
-        karte && platz.width < 520
-            ? lose.copyWith(maxHeight: math.max(0, platz.height - obenHoch - _luft - lage.height))
-            : lose);
-    final frei = platz.height - obenHoch - m.height - _luft;
-    final daneben = frei < (karte ? lage.height : math.min(lage.height, _mindestens));
+        hochkant
+            ? lose.copyWith(
+                maxHeight: math.max(unterOben - wenigstens, math.min(unterOben, _menueMindestens)))
+            : lose.copyWith(maxWidth: math.max(platz.width / 3, platz.width - o.width - 12)));
+    final frei = math.max(0.0, unterOben - m.height);
+    final daneben = !hochkant && frei < wenigstens;
     // Eine Zeile reicht von Rand zu Rand; angehoben ist sie eine Karte mit Luft darum. SIE
     // WIRD SCHMALER, NICHT KLEINER: der Name bleibt so gross, wie er war.
     Size gross(double breit, double hoch) => karte
@@ -352,17 +361,25 @@ class _Anordnung extends MultiChildLayoutDelegate {
     if (!daneben) {
       final g = gross(platz.width, frei);
       ziel = _kante(platz, g,
-          lage.top.clamp(platz.top + obenHoch, platz.bottom - m.height - _luft - g.height));
+          _zwischen(lage.top, platz.top + obenHoch, platz.bottom - m.height - _luft - g.height));
     } else {
-      final g = gross(platz.width - m.width - 12, platz.height - obenHoch);
-      ziel = _kante(platz, g, lage.top.clamp(platz.top + obenHoch, platz.bottom - g.height));
+      final g = gross(math.max(0.0, platz.width - m.width - 12), math.max(0.0, platz.height - obenHoch));
+      final roh =
+          _kante(platz, g, _zwischen(lage.top, platz.top + obenHoch, platz.bottom - g.height));
+      // Steht die Blase nicht am Rand, rueckt sie so weit, dass die Befehle neben sie passen.
+      final braucht = math.max(g.width, o.width) + 12 + m.width;
+      ziel = roh.translate(
+          rechts
+              ? math.max(0.0, platz.left + braucht - roh.right)
+              : math.min(0.0, platz.right - braucht - roh.left),
+          0);
     }
     final t = auf.value;
     final jetzt = Rect.lerp(lage, ziel, t)!;
     layoutChild(_Teil.bild, BoxConstraints.tight(jetzt.size));
     positionChild(_Teil.bild, jetzt.topLeft);
     double quer(double breite) =>
-        (rechts ? ziel.right - breite : ziel.left).clamp(platz.left, platz.right - breite);
+        _zwischen(rechts ? ziel.right - breite : ziel.left, platz.left, platz.right - breite);
     if (!o.isEmpty) {
       positionChild(_Teil.oben, Offset(quer(o.width), ziel.top - _luft - o.height));
     }
@@ -372,9 +389,12 @@ class _Anordnung extends MultiChildLayoutDelegate {
         _Teil.menue,
         daneben
             ? Offset(rechts ? ziel.right - block - 12 - m.width : ziel.left + block + 12,
-                (ziel.top - obenHoch).clamp(platz.top, platz.bottom - m.height))
+                _zwischen(ziel.top - obenHoch, platz.top, platz.bottom - m.height))
             : Offset(quer(m.width), ziel.bottom + _luft));
   }
+
+  /// `clamp`, das auch gilt, wenn der Platz auf den Punkt genau oder gar nicht reicht.
+  static double _zwischen(double x, double von, double bis) => x.clamp(von, math.max(von, bis));
 
   /// An der Seite, an der es stand.
   Rect _kante(Rect platz, Size g, double y) {

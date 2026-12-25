@@ -590,8 +590,17 @@ void main() {
       // ZWEI NACHRICHTEN, BEVOR ES DAS TABLET GIBT.
       await handy.core.sendMessage(anna.core.myId, 'vor der Kopplung, von mir');
       expect(await Nutzer.warteBis(() => anna.eingang.isNotEmpty), isTrue);
-      await anna.core.sendMessage(bobsAdresse, 'vor der Kopplung, von Anna');
+      final vonAnna =
+          await anna.core.sendMessage(bobsAdresse, 'vor der Kopplung, von Anna');
       expect(await Nutzer.warteBis(() => handy.eingang.isNotEmpty), isTrue);
+      // UND SIE GILT BEI ANNA ALS ZUGESTELLT. Was noch offen ist, wenn sie vom neuen
+      // Geraet erfaehrt, reicht sie ihm mit Absicht nach (nachreichen.dart), und das
+      // erfaehrt sie aus genau dieser Quittung: kam die erst waehrend des Koppelns,
+      // stand die alte Nachricht auf dem Tablet (nachgestellt mit 4 s Verzug).
+      expect(
+          await Nutzer.warteBis(() => anna.statusEreignisse.any((s) =>
+              s.messageId == vonAnna.id && s.status == MessageStatus.delivered)),
+          isTrue);
 
       // Jetzt erst das zweite Geraet.
       tablet = nutzer('bob-tablet');

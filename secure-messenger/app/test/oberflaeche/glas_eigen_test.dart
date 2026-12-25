@@ -9,40 +9,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bitdm/core/glas.dart';
-import 'package:bitdm/oberflaeche/apple_stil.dart';
 import 'package:bitdm/oberflaeche/glas_ebene.dart';
 import 'package:bitdm/oberflaeche/glas_eigen.dart';
 import 'package:bitdm/oberflaeche/glas_guete.dart';
+import 'package:bitdm/oberflaeche/glas_bewegung.dart';
 import 'package:bitdm/oberflaeche/glas_rand.dart';
 
-double _l(double c) => c <= 0.04045 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
-double hell(List<double> c) => 0.2126 * _l(c[0]) + 0.7152 * _l(c[1]) + 0.0722 * _l(c[2]);
-double kontrast(List<double> a, List<double> b) {
-  final x = hell(a), y = hell(b);
-  return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
-}
-
-List<double> ueber(double grau, double deckkraft, List<double> unten) =>
-    [for (final u in unten) grau * deckkraft + u * (1 - deckkraft)];
-
-/// Was auf einer einfarbigen Flaeche aus dem Glas wird, samt Schleier.
-List<double> glas(GlasWerte v, List<double> c, {required bool brechend, required bool dunkel, required bool hand}) {
-  final m = v.matrix(brechend: brechend);
-  final nebel = [
-    for (var z = 0; z < 3; z++)
-      (m[z * 5] * c[0] + m[z * 5 + 1] * c[1] + m[z * 5 + 2] * c[2] + m[z * 5 + 4] / 255).clamp(0.0, 1.0)
-  ];
-  final g = brechend
-      ? [for (var z = 0; z < 3; z++) nebel[z] * (1 - v.scharf) + c[z] * v.scharf]
-      : nebel;
-  return ueber(dunkel ? 0 : 1, farben(dunkel: dunkel, hand: hand).schleier.a, g);
-}
-
-/// Die Farben des Themas, wie sie in der App gelten.
-AppleFarben farben({required bool dunkel, required bool hand}) {
-  Glas.instanz.stand.value = GlasStand(moeglich: true, eigen: true, hand: hand, dunkel: dunkel);
-  return AppleFarben(Glas.instanz.stand.value);
-}
+import '../support/glas_kontrast.dart';
 
 void main() {
   setUp(() {
@@ -140,6 +113,36 @@ void main() {
     test('rechnet die App selbst zu lange, ist es nicht das Glas', () {
       expect(lauf(200, (_) => 40000, rechnen: 30000), isEmpty);
     });
+    test('zeichnet es noch viel laenger, als die App rechnet, dann doch', () {
+      expect(lauf(12, (_) => 800000, rechnen: 30000, zeichnen: 750000), isNotEmpty);
+    });
+    test('ein Bild je Sekunde: nach wenigen Sekunden steht das Urteil', () {
+      // So gemessen im Browser ohne Grafikkarte, beim Tippen im Chat.
+      final u = GlasUrteil();
+      var s = GlasStufe.brechend, z = 1000000;
+      int? um;
+      final w = GlasWache((l) {
+        s = u.fenster(l, s).$1 ?? s;
+        if (s == GlasStufe.flach) um ??= z;
+      });
+      for (var i = 0; i < 20 && um == null; i++) {
+        z += 789000;
+        w.bild(beginn: z, rechnen: 12000, zeichnen: 747000, takt: 16667);
+      }
+      expect(um, isNotNull);
+      expect((um! - 1000000) / 1e6, lessThan(8));
+    });
+    test('war nichts zu sehen, faengt das Zaehlen von vorn an', () {
+      final aus = <double>[];
+      final w = GlasWache(aus.add);
+      var z = 1000000;
+      for (var i = 0; i < 30; i++) {
+        z += 789000;
+        w.bild(beginn: z, rechnen: 12000, zeichnen: 747000, takt: 16667);
+        if (i.isOdd) w.pause(z + 760000);
+      }
+      expect(aus, isEmpty);
+    });
   });
 
   group('Urteil', () {
@@ -173,6 +176,21 @@ void main() {
       final (s, m, u) =
           spiele({GlasStufe.brechend: 30, GlasStufe.einfach: 29, GlasStufe.flach: 4});
       expect('$s $m ${u.fertig}', '${GlasStufe.flach} [${GlasStufe.flach}] true');
+    });
+    test('ist es hoffnungslos langsam, wird die mittlere gar nicht erst versucht', () {
+      final gesehen = <GlasStufe>{};
+      final u = GlasUrteil();
+      var s = GlasStufe.brechend;
+      for (var i = 0; i < 8; i++) {
+        s = u.fenster(s == GlasStufe.flach ? 8 : 46, s).$1 ?? s;
+        gesehen.add(s);
+      }
+      expect(gesehen, {GlasStufe.brechend, GlasStufe.flach});
+      expect('$s ${u.fertig}', '${GlasStufe.flach} true');
+    });
+    test('hilft auch dann die flache nicht, kommt die schoene zurueck', () {
+      final (s, m, u) = spiele({GlasStufe.brechend: 46, GlasStufe.flach: 45});
+      expect('$s $m ${u.fertig}', '${GlasStufe.brechend} [] true');
     });
     test('HILFT KEINE, WAR ES NICHT DAS GLAS: zurueck, und nichts wird gemerkt', () {
       final (s, m, u) =
@@ -257,6 +275,33 @@ void main() {
     expect(formen.lies(ebene).single.sicht, closeTo(0.5, 0.05));
     await t.pumpAndSettle();
     expect(formen.lies(ebene).single.sicht, 1);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('BEIM SCHLIESSEN GEHT DIE SCHRIFT MIT DEM GLAS, auch wenn die Animation wechselt',
+      (t) async {
+    t.view.physicalSize = const Size(100, 100);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final schluessel = GlobalKey();
+    Future<int> rot(Animation<double> sicht) async {
+      await t.pumpWidget(Directionality(
+          textDirection: TextDirection.ltr,
+          child: RepaintBoundary(
+              key: schluessel,
+              child: ColoredBox(
+                  color: Colors.white,
+                  child: GlasAbbild(
+                      an: true, sicht: sicht, child: const ColoredBox(color: Colors.black))))));
+      await t.pump();
+      final r = schluessel.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final i = (await t.runAsync(() => r.toImage()))!;
+      return (await t.runAsync(() => i.toByteData()))!.getUint8((50 * 100 + 50) * 4);
+    }
+
+    expect(await rot(const AlwaysStoppedAnimation(1)), 0);
+    expect(await rot(const AlwaysStoppedAnimation(.5)), closeTo(128, 3));
+    expect(await rot(const AlwaysStoppedAnimation(0)), 255);
     debugDefaultTargetPlatformOverride = null;
   });
 

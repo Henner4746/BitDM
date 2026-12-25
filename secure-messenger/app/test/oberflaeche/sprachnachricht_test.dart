@@ -38,6 +38,7 @@ void main() {
   late Directory tmp;
   final aufrufe = <String>[];
   var zuKurz = false;
+  var inhalt = List.filled(2048, 1);
   var ms = 3000;
   const kanal = MethodChannel('bitdm/sprache');
 
@@ -45,6 +46,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('bitdm_sprache');
     aufrufe.clear();
     zuKurz = false;
+    inhalt = List.filled(2048, 1);
     ms = 3000;
     final bote = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     bote.setMockMethodCallHandler(
@@ -60,7 +62,7 @@ void main() {
           return true;
         case 'stoppe':
           if (zuKurz) return null;
-          final f = File('${tmp.path}/aufnahme.m4a')..writeAsBytesSync(List.filled(2048, 1));
+          final f = File('${tmp.path}/aufnahme.m4a')..writeAsBytesSync(inhalt);
           return {'pfad': f.path, 'ms': ms};
       }
       return null;
@@ -136,6 +138,21 @@ void main() {
     expect(st.verlaufVon(st.verlaeufe.keys.first).length, vorher);
     expect(File('${tmp.path}/aufnahme.m4a').existsSync(), isFalse);
     await warte(tester, 2400);
+  });
+
+  test('EINE SEKUNDE GESTOPPT, ABER KUERZER IN DER DATEI: an der Nachricht stuende 0:00',
+      () async {
+    List<int> u32(int n) => [n >> 24 & 255, n >> 16 & 255, n >> 8 & 255, n & 255];
+    List<int> atom(String art, List<int> i) =>
+        [...u32(i.length + 8), ...art.codeUnits, ...i];
+    List<int> ton(int ms) => atom('moov',
+        atom('mvhd', [...List.filled(12, 0), ...u32(1000), ...u32(ms), ...List.filled(80, 0)]));
+    ms = 1010;
+    inhalt = ton(980);
+    expect(await Sprache.stoppe(), isNull);
+    expect(File('${tmp.path}/aufnahme.m4a').existsSync(), isFalse);
+    inhalt = ton(1000);
+    expect(await Sprache.stoppe(), isNotNull);
   });
 
   test('ab genau einer Sekunde gilt sie', () async {

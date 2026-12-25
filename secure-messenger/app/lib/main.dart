@@ -36,8 +36,7 @@ import 'oberflaeche/app_thema.dart';
 import 'oberflaeche/apple_stil.dart';
 import 'oberflaeche/buehne.dart';
 import 'oberflaeche/doppeltipp.dart';
-import 'oberflaeche/glas_eigen.dart';
-import 'oberflaeche/glas_schrift.dart';
+import 'oberflaeche/glas_start.dart';
 import 'oberflaeche/home.dart';
 import 'oberflaeche/lesbar.dart';
 import 'oberflaeche/meldetexte.dart';
@@ -271,17 +270,14 @@ Future<void> main(List<String> args) async {
   for (final thema in bauThemen(glas: Glas.instanz.stand.value)) {
     if (thema.id == zustand.anzeigeThemaId) anzeigeThema.value = thema;
   }
-  if (eigenesGlas) {
-    // Schrift, Zeichen und Brechung sollen im ersten Bild schon da sein.
-    if (anzeigeThema.value.apple != null) {
-      await Future.wait([GlasSchriften.lade(), EigeneGlasEbene.lade()]);
-    }
-  }
 
   // OHNE BILDSCHIRM GESTARTET: Android hat BitDM geweckt, um nachzusehen (oder
   // ein Anstoss kam, oder das Handy ist neu gestartet). Siehe
   // app_state_empfang.dart und BitdmMaschine.kt.
   final imHintergrund = _aufAndroid && args.contains(hintergrundArgument);
+  // Schrift, Zeichen und Brechung von "Glas" sollen im ersten Bild schon da sein. Sieht niemand
+  // hin, kommen sie erst mit dem Fenster ([GlasZuerst]).
+  if (!imHintergrund) await glasVorDemBild();
   if (imHintergrund) await setzeMeldetexteVomMerkzettel(zustand);
   Benachrichtigungen.instanz.beiAntippen = zustand.nimmAntippen;
   zustand.empfangswecker
@@ -339,7 +335,8 @@ Future<void> main(List<String> args) async {
 
   final app = BitApp(state: zustand, einladungen: einladungen);
   runApp(_aufAndroid
-      ? Buehne(state: zustand, offen: !imHintergrund, oberflaeche: (_) => app)
+      ? Buehne(
+          state: zustand, offen: !imHintergrund, oberflaeche: (_) => GlasZuerst(child: app))
       : app);
 }
 

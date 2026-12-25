@@ -73,12 +73,14 @@ extension _AppleInfo on _HomeState {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (titel != null) _appleUeberschrift(titel),
           ..._gruppiert(zeilen),
-          if (fuss != null)
-            Padding(
-                padding: EdgeInsets.fromLTRB(mass(12, 16), mass(6, 8), 12, 0),
-                child: Text(fuss, style: systemschrift(11, farbe: p.muted, hoehe: 1.32))),
+          if (fuss != null) _appleFuss(fuss),
         ]),
       );
+
+  /// Der Satz unter einem Kasten, eingerueckt wie die Schrift darin.
+  Widget _appleFuss(String s) => Padding(
+      padding: EdgeInsets.fromLTRB(mass(12, 16), mass(6, 8), 12, 0),
+      child: Text(s, style: systemschrift(11, farbe: p.muted, hoehe: 1.32)));
 
   /// Eine Zeile darin: [text] links, [wert] oder [rechts] am Ende, [unter] darunter.
   Widget _appleInfoZeile(String text,
@@ -390,6 +392,7 @@ extension _AppleInfo on _HomeState {
           settingCard(
             child: Builder(
               builder: (ctx) => mitFeldnamen(ctx, '${t('pollOption')} ${i + 1}', TextField(
+                autofillHints: ausfuellen,
                 controller: o,
                 focusNode: i > 1 && i == optionen.length - 1 ? neues : null,
                 maxLength: Umfrage.maxOption,

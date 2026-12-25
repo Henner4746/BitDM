@@ -267,6 +267,7 @@ extension _Fotos on _HomeState {
                             () => _neueZeile(unterschrift),
                       },
                       child: Feldname(t('fotos.unterschrift'), TextField(
+                      autofillHints: ausfuellen,
                       key: const ValueKey('foto-unterschrift'),
                       controller: unterschrift,
                       autofocus: _amRechner,
@@ -363,7 +364,11 @@ extension _Fotos on _HomeState {
                       width: 24,
                       height: 24,
                       alignment: Alignment.center,
-                      decoration: _deko(shape: BoxShape.circle, color: p.scrim),
+                      // DER SCHLEIER VON "GLAS" IST IM HELLEN ZU DUENN dafuer: weiss auf einem
+                      // hellen Foto hatte 1,5 : 1.
+                      decoration: _deko(
+                          shape: BoxShape.circle,
+                          color: _apple != null && eigenesGlas ? const Color(0x99000000) : p.scrim),
                       child: const Text('×',
                           style: TextStyle(color: Colors.white, fontSize: 15, height: 1)),
                     ),

@@ -95,6 +95,25 @@ void main() {
     expect(st.ungelesenGesamt, sonst);
   });
 
+  test('ENTFERNTER KONTAKT: seine Nachrichten zaehlen nicht weiter', () async {
+    final kern = FakeMessengerCore();
+    final st = AppState(kern);
+    addTearDown(st.dispose);
+    await st.boot();
+    await st.identitaetAnlegen();
+    final von = st.aktiveKontakte.firstWhere((k) => !st.istNotizen(k.id)).id;
+    final sonst = st.ungelesenGesamt - st.ungelesenIn(von);
+    kern.simuliereNachricht(Message(
+        id: 'ungelesen-1', chatId: von, senderId: von, text: 'Hallo',
+        isMine: false, timestamp: DateTime.now().toUtc(),
+        status: MessageStatus.delivered));
+    await pumpEventQueue();
+    expect(st.ungelesenIn(von), greaterThan(0));
+    await st.entferneKontakt(von);
+    expect(st.ungelesenIn(von), 0);
+    expect(st.ungelesenGesamt, sonst);
+  });
+
   group('Eingabezeile', () {
     late AppState st;
     late Directory tmp;

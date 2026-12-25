@@ -13,10 +13,11 @@ import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/browser/im_browser.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/glas.dart';
+import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:bitdm/oberflaeche/apple_stil.dart';
-import 'package:bitdm/oberflaeche/apple_teile.dart' show Rueckfrage, showDialog;
+import 'package:bitdm/oberflaeche/apple_teile.dart' show AppleKapsel, Rueckfrage, showDialog;
 import 'package:bitdm/oberflaeche/glas_ebene.dart';
 import 'package:bitdm/oberflaeche/glas_eigen.dart';
 import 'package:bitdm/oberflaeche/glas_guete.dart';
@@ -24,11 +25,13 @@ import 'package:bitdm/oberflaeche/glas_rand.dart';
 import 'package:bitdm/oberflaeche/glas_schrift.dart';
 import 'package:bitdm/themen.dart' show bauThemen;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart' hide showDialog;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/glas_kontrast.dart' show schlechtester;
 import '../support/uebungsverlauf.dart';
 
 /// Ein System: was Flutter meldet, ob es der Browser ist, und wie gross.
@@ -130,9 +133,9 @@ void main() {
   }
 
   /// Rollt die Chatliste, bis Ben zu sehen ist (quer und mit grosser Schrift ist er es nicht),
-  /// und oeffnet ihn.
-  Future<void> zuBen(WidgetTester tester) async {
-    final ben = find.text('Ben Hartmann');
+  /// und oeffnet ihn, oder [wer] sonst.
+  Future<void> zuBen(WidgetTester tester, {String wer = 'Ben Hartmann'}) async {
+    final ben = find.text(wer);
     for (var i = 0; i < 20 && ben.hitTestable().evaluate().isEmpty; i++) {
       final liste = find
           .byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)
@@ -292,6 +295,364 @@ void main() {
         DateTime(ab.year, ab.month, ab.day + 3).day,
       ));
       await tester.pump(const Duration(seconds: 8));
+    });
+  });
+
+  // ---- Was ueber der Schreibzeile steht ----
+
+  final feld = find.byKey(const ValueKey('schreibfeld'));
+  final zeile = find.byKey(const ValueKey('eingabezeile'));
+
+  /// Oeffnet Ben und stellt alles hin, was dort stehen kann: geplante Nachrichten, keine
+  /// Verbindung, eine angefangene Antwort.
+  Future<void> volleLeisten(WidgetTester tester) async {
+    final um = DateTime.now().add(const Duration(hours: 5)).toUtc();
+    final ben = st.kontakte.firstWhere((k) => st.spitznameVon(k.id) == 'Ben Hartmann').id;
+    await zuBen(tester);
+    // Im Verlauf: am Rechner steht derselbe Satz auch in der Chatliste.
+    final letzte = find
+        .descendant(
+            of: find.byKey(const ValueKey('verlaufsliste')),
+            matching: find.textContaining('Bis morgen um zehn'))
+        .hitTestable()
+        .last;
+    // Unter dem Finger gehalten, am Rechner die rechte Maustaste.
+    Glas.instanz.stand.value.hand
+        ? await tester.longPress(letzte)
+        : await tester.tap(letzte, buttons: kSecondaryButton);
+    await warte(tester);
+    await tippe(tester, find.text(textFuer('de', 'reply')).last);
+    await tester.runAsync(kern.disconnect);
+    st.geplante[ben] = [
+      for (final id in ['p1', 'p2', 'p3'])
+        Message(
+            id: id, chatId: ben, senderId: 'ich', text: 'Plan $id', isMine: true, timestamp: um,
+            geplantFuer: um, status: MessageStatus.sending),
+    ];
+    st.ohneNetzSeit = DateTime.now().subtract(const Duration(minutes: 1));
+    kern.simuliereTippen(ben, true);
+    await warte(tester);
+  }
+
+  final leisten = [
+    find.text('3 geplante Nachrichten'),
+    find.text(textFuer('de', 'n_leitung.keineVerbindung')),
+    find.textContaining('Antwort auf'),
+  ];
+
+  for (final (name, groesse, tastatur) in const [
+    ('klein', Size(360, 640), 300.0),
+    ('quer', Size(915, 412), 261.0),
+  ]) {
+    testWidgets('ANDROID $name MIT TASTATUR: nichts steht im Kopf, das Feld bleibt', (tester) async {
+      await auf(tester, (name: name, art: TargetPlatform.android, browser: false, hand: true,
+          groesse: groesse), () async {
+        await volleLeisten(tester);
+        for (final l in leisten) {
+          expect(l.hitTestable(), findsOneWidget, reason: 'ohne Tastatur ist Platz: $l');
+        }
+        tester.view.viewInsets = FakeViewPadding(bottom: tastatur);
+        for (final text in ['', 'Eine lange Nachricht, die ueber mehrere Zeilen laeuft. ' * 6]) {
+          await tester.enterText(feld, text);
+          await warte(tester);
+          expect(tester.takeException(), isNull);
+          // QUER WEICHT DER KOPF, solange etwas zu beantworten ist.
+          final knopf = find.byKey(const ValueKey('frist-knopf'));
+          expect(knopf, name == 'quer' ? findsNothing : findsOneWidget);
+          final kopf = name == 'quer' ? 24.0 : tester.getRect(knopf).bottom;
+          final alles = [
+            for (final e in find.byType(GlasForm).evaluate())
+              if (e.renderObject case final RenderBox b
+                  when !b.size.isEmpty && (e.widget as GlasForm).kante == null)
+                b.localToGlobal(Offset.zero) & b.size,
+          ].where((r) => r.center.dy > kopf);
+          for (final r in alles) {
+            expect(r.top, greaterThanOrEqualTo(kopf), reason: '$r, Kopf bis $kopf');
+          }
+          // Das Feld steht ueber der Tastatur und ist mindestens eine Zeile hoch.
+          final z = tester.getRect(zeile);
+          expect(z.bottom, lessThanOrEqualTo(groesse.height - tastatur));
+          expect(z.height, greaterThanOrEqualTo(44));
+          // Was weg ist, ist ganz weg: auch fuer den Finger.
+          for (final l in leisten) {
+            for (final e in l.evaluate()) {
+              final b = e.renderObject! as RenderBox;
+              final oben = b.localToGlobal(Offset.zero).dy;
+              if (oben < kopf) expect(l.hitTestable(), findsNothing);
+            }
+          }
+        }
+        // DIE ANTWORT GEHT VOR, und die Umbrueche im Text bleiben.
+        await tester.enterText(feld, 'eins\nzwei\ndrei');
+        await warte(tester);
+        expect(tester.widget<TextField>(feld).controller!.text, 'eins\nzwei\ndrei');
+        expect(leisten[2].hitTestable(), findsOneWidget);
+        // Die Vorschlaege zu dem, was man gerade tippt, gehen auch ihr vor.
+        await tester.enterText(feld, '/');
+        await warte(tester);
+        expect(find.text('/timer').hitTestable(), findsOneWidget);
+        await tester.enterText(feld, 'eins');
+        await warte(tester);
+        // Ohne Antwort ist der Kopf wieder da.
+        await tippe(tester, find.descendant(of: zeile, matching: find.byType(TextField)));
+        await tippe(tester, find.bySemanticsLabel(textFuer('de', 'cancel')).last);
+        await warte(tester);
+        expect(leisten[2], findsNothing);
+        expect(find.byKey(const ValueKey('frist-knopf')).hitTestable(), findsOneWidget);
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await warte(tester);
+      });
+    });
+  }
+
+  // MIT GROSSER SCHRIFT IST DAS FELD HOEHER als ein Knopf: von "Gyros" war sonst nur die obere
+  // Haelfte zu sehen, sobald etwas darueber stand.
+  for (final (name, groesse, tastatur) in const [
+    ('klein', Size(360, 640), 300.0),
+    ('hoch', Size(412, 915), 336.0),
+    ('quer', Size(915, 412), 261.0),
+  ]) {
+    for (final schrift in [1.0, 1.15, 1.3, 1.5, 2.0]) {
+      testWidgets('ANDROID $name, Schrift $schrift, MIT TASTATUR: eine Zeile ist ganz zu lesen',
+          (tester) async {
+        await auf(tester, schrift: schrift, (name: name, art: TargetPlatform.android, browser: false,
+            hand: true, groesse: groesse), () async {
+          await volleLeisten(tester);
+          tester.view.viewInsets = FakeViewPadding(bottom: tastatur);
+          for (final text in ['Gyros', '/', 'Gyros und mehr, viel mehr davon. ' * 6]) {
+            await tester.enterText(feld, text);
+            await warte(tester);
+            expect(tester.takeException(), isNull);
+            final e = tester.state<EditableTextState>(
+                find.descendant(of: feld, matching: find.byType(EditableText)));
+            expect(tester.getRect(feld).height,
+                greaterThanOrEqualTo(e.renderEditable.preferredLineHeight - .5),
+                reason: 'bei "${text.split(' ').first}" ist die Zeile abgeschnitten');
+            expect(tester.getRect(zeile).bottom, lessThanOrEqualTo(groesse.height - tastatur));
+            if (text != 'Gyros') continue;
+            // Worauf man antwortet, steht ganz da oder gar nicht.
+            final satz = find.descendant(
+                of: find.byWidgetPredicate((w) => w is TextFieldTapRegion),
+                matching: find.textContaining('Bis morgen um zehn'));
+            for (final x in satz.hitTestable().evaluate()) {
+              final kasten = tester.getRect(find
+                  .ancestor(of: find.byWidget(x.widget), matching: find.byType(GlasForm))
+                  .first);
+              final r = tester.getRect(find.byWidget(x.widget));
+              expect(r.bottom, lessThanOrEqualTo(kasten.bottom + .5));
+              expect(r.top, greaterThanOrEqualTo(kasten.top - .5));
+            }
+            expect(satz.hitTestable(), findsOneWidget);
+          }
+          tester.view.viewInsets = FakeViewPadding.zero;
+          await warte(tester);
+        });
+      });
+    }
+  }
+
+  // AUF EINEM KLEINEN HANDY stand das ganze Menue links ausserhalb des Bildes, samt "Antworten"
+  // und "Löschen".
+  for (final groesse in const [
+    Size(320, 568), Size(360, 592), Size(360, 740), Size(412, 915), Size(640, 360), Size(915, 412),
+  ]) {
+    for (final schrift in [1.0, 1.5, 2.0]) {
+      testWidgets('ANDROID ${groesse.width.toInt()}x${groesse.height.toInt()}, Schrift $schrift: '
+          'GEHALTENE NACHRICHT, jeder Befehl ist zu erreichen', (tester) async {
+        await auf(tester, schrift: schrift, (name: 'Handy', art: TargetPlatform.android,
+            browser: false, hand: true, groesse: groesse), () async {
+          await zuBen(tester);
+          for (final (text, befehle) in [
+            ('Bis morgen um zehn', ['reply', 'weiterleiten.aktion', 'edit', 'deleteAll', 'deleteMe']),
+            ('Du bist die Beste', ['reply', 'weiterleiten.aktion', 'deleteMe']),
+          ]) {
+            final blase = find.descendant(
+                of: find.byKey(const ValueKey('verlaufsliste')), matching: find.textContaining(text));
+            await Scrollable.ensureVisible(blase.evaluate().last, alignment: .5);
+            await warte(tester);
+            await tester.longPress(blase.hitTestable().last);
+            await warte(tester);
+            expect(tester.takeException(), isNull);
+            final menue = find.byKey(const ValueKey('maus-menue'));
+            expect(menue, findsOneWidget);
+            for (final b in befehle) {
+              final zeile = find.descendant(of: menue, matching: find.text(textFuer('de', b)));
+              expect(zeile, findsOneWidget, reason: b);
+              await tester.ensureVisible(zeile);
+              await warte(tester);
+              expect(zeile.hitTestable(), findsOneWidget, reason: '$b ist nicht zu erreichen');
+              final r = tester.getRect(zeile);
+              expect(r.left, greaterThanOrEqualTo(0), reason: b);
+              expect(r.right, lessThanOrEqualTo(groesse.width), reason: b);
+            }
+            await tester.tapAt(const Offset(2, 2));
+            await warte(tester);
+            expect(menue, findsNothing);
+          }
+        });
+      });
+    }
+  }
+
+  for (final s in [_systeme.first, _systeme.firstWhere((s) => s.name == 'Linux')]) {
+    for (final dunkel in [false, true]) {
+      testWidgets('${s.name}, ${dunkel ? 'dunkel' : 'hell'}: IN DEN LEISTEN IST ALLES ZU LESEN, '
+          'auch vor einem Foto', (tester) async {
+        await auf(tester, s, glas: stand(s, dunkel: dunkel), () async {
+          await volleLeisten(tester);
+          for (final l in leisten) {
+            final satz = tester.widget<RichText>(
+                find.descendant(of: l, matching: find.byType(RichText), matchRoot: true));
+            final farbe = satz.text.style!.color!.toARGB32();
+            expect(schlechtester(farbe, dunkel: dunkel, hand: s.hand), greaterThanOrEqualTo(4.5),
+                reason: '${satz.text.toPlainText()}: ${farbe.toRadixString(16)}');
+          }
+        });
+      });
+    }
+  }
+
+  testWidgets('ANDROID: EINE MELDUNG STEHT UEBER DER TASTATUR UND UEBER DEM FELD', (tester) async {
+    await auf(tester, _systeme.first, () async {
+      await zuBen(tester);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await warte(tester);
+      await tippe(tester, zeichen('plus').last);
+      await tippe(tester, find.text(textFuer('de', 'scheduleTitle')).last);
+      final meldung = find.descendant(of: find.byType(SnackBar), matching: find.byType(Material));
+      expect(meldung, findsWidgets);
+      final r = tester.getRect(meldung.first);
+      expect(r.bottom, lessThanOrEqualTo(tester.getRect(zeile).top));
+      expect(r.top, greaterThan(0));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pump(const Duration(seconds: 5));
+    });
+  });
+
+  // ---- Wann ----
+
+  testWidgets('ANDROID: WAS DAS RAD ZEIGT, GILT. Eine vergangene Zeit schliesst das Blatt nicht',
+      (tester) async {
+    final stunde = DateTime.now().hour;
+    if (stunde < 2 || stunde > 21) return markTestSkipped('um Mitternacht ist der Tag ein anderer');
+    await auf(tester, _systeme.first, () async {
+      await zuBen(tester);
+      await tester.enterText(feld, 'Bis dann');
+      await warte(tester);
+      await tippe(tester, zeichen('plus').last);
+      await tippe(tester, find.text(textFuer('de', 'scheduleTitle')).last);
+      final walzen = find.descendant(
+          of: find.byKey(const ValueKey('zeit-rad')), matching: find.byType(ListWheelScrollView));
+      // Zwei Stunden zurueck: das ist vorbei, das Rad rollt auf jetzt.
+      await tester.drag(walzen.at(1), const Offset(0, 64), touchSlopY: 0, warnIfMissed: false);
+      // SOFORT DANACH, noch waehrend es zurueckrollt.
+      await tester.tap(find.byKey(const ValueKey('zeit-fertig')));
+      await warte(tester);
+      await warte(tester);
+      expect(find.byKey(const ValueKey('zeit-rad')), findsOneWidget);
+      expect(find.text(textFuer('de', 'schedulePast')), findsOneWidget);
+      expect(st.geplante.values.expand((v) => v), isEmpty);
+      // Weiter in die Zukunft: der Satz geht, und es wird geplant.
+      await tester.drag(walzen.first, const Offset(0, -64), touchSlopY: 0, warnIfMissed: false);
+      await warte(tester);
+      expect(find.text(textFuer('de', 'schedulePast')), findsNothing);
+      await tippe(tester, find.byKey(const ValueKey('zeit-fertig')));
+      final um = st.geplante.values.expand((v) => v).single.geplantFuer!.toLocal();
+      expect(um.isAfter(DateTime.now()), isTrue);
+      expect(um.difference(DateTime.now()).inHours, inInclusiveRange(40, 50));
+      await tester.pump(const Duration(seconds: 8));
+    });
+  });
+
+  testWidgets('LINUX: TAB GEHT VOM TAG ZUR UHRZEIT, nicht auf einen Pfeil', (tester) async {
+    await auf(tester, _systeme.firstWhere((s) => s.name == 'Linux'), () async {
+      await zuBen(tester);
+      await tester.enterText(feld, 'Bis dann');
+      await warte(tester);
+      await tippe(tester, zeichen('plus').last);
+      await tippe(tester, find.text(textFuer('de', 'scheduleTitle')).last);
+      bool imFeld(String key) {
+        final wo = FocusManager.instance.primaryFocus!.context!;
+        var da = false;
+        wo.visitAncestorElements((e) {
+          da |= e.widget.key == ValueKey(key);
+          return !da;
+        });
+        return da;
+      }
+
+      expect(imFeld('zeit-tag'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(imFeld('zeit-uhr'), isTrue);
+      Navigator.of(tester.element(find.byKey(const ValueKey('zeit-fenster')))).pop();
+      await warte(tester);
+    });
+  });
+
+  // ---- Kleineres ----
+
+  for (final s in _systeme.where((s) => !s.name.contains('quer'))) {
+    testWidgets('${s.name}: IM GRUPPENBLATT IST DER SATZ ZUR FRIST GANZ ZU SEHEN', (tester) async {
+      await auf(tester, s, () async {
+        await zuBen(tester, wer: 'Wochenende am See');
+        await tippe(tester, find.byWidgetPredicate((w) => w is Semantics &&
+            (w.properties.label ?? '').startsWith('Infos zur Gruppe')).first);
+        final satz = find.text('Für Nachrichten, die du ab jetzt hier schreibst.');
+        await tester.ensureVisible(satz);
+        await warte(tester);
+        final wahl = find.byKey(const ValueKey('gruppe-frist'));
+        final kopf = tester.getRect(find.text('Selbstlöschende Nachrichten').last);
+        expect(tester.getRect(satz).left, kopf.left, reason: 'nicht unter der Ueberschrift');
+        expect(tester.getRect(satz).top - tester.getRect(wahl).bottom, greaterThanOrEqualTo(6));
+        // Kein Kasten darum, dessen runde Ecke etwas abschneidet.
+        final ecken = find.ancestor(of: satz, matching: find.byType(ClipRSuperellipse));
+        for (final e in ecken.evaluate()) {
+          expect(tester.getRect(find.byWidget(e.widget)).height, greaterThan(200));
+        }
+      });
+    });
+  }
+
+  testWidgets('LINUX: EMOJI IN DER CHATLISTE SIND BUNT', (tester) async {
+    await auf(tester, _systeme.firstWhere((s) => s.name == 'Linux'), () async {
+      final clara = st.kontakte.firstWhere((k) => st.spitznameVon(k.id) == 'Clara Winter').id;
+      await tester.runAsync(() async {
+        kern.simuliereNachricht(Message(
+            id: 'bunt', chatId: clara, senderId: clara, text: 'Bis gleich 😀', isMine: false,
+            timestamp: DateTime.now().toUtc(), status: MessageStatus.delivered));
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      });
+      await warte(tester);
+      final schriften = <String?>[];
+      for (final t in tester.widgetList<RichText>(find.byType(RichText))) {
+        t.text.visitChildren((span) {
+          if (span is TextSpan && (span.text ?? '').contains('😀')) schriften.add(span.style?.fontFamily);
+          return true;
+        });
+      }
+      expect(schriften, isNotEmpty);
+      expect(schriften, everyElement('Noto Color Emoji'));
+    });
+  });
+
+  testWidgets('LINUX: „Alles löschen“ ist rot, und beide Knoepfe fuellen ihre Haelfte', (tester) async {
+    await auf(tester, _systeme.firstWhere((s) => s.name == 'Linux'), () async {
+      await tippe(tester, reiter('set'));
+      final knopf = find.text(textFuer('de', 'panic'));
+      await tester.scrollUntilVisible(knopf, 300, scrollable: find.descendant(
+          of: find.byKey(const ValueKey('bild-set')), matching: find.byType(Scrollable)).first);
+      await warte(tester);
+      await tippe(tester, knopf);
+      final k = [
+        for (final t in ['cancel', 'delete'])
+          find.ancestor(of: find.text(textFuer('de', t)), matching: find.byType(AppleKapsel)).last,
+      ];
+      expect(tester.widget<AppleKapsel>(k[1]).warnend, isTrue);
+      expect(tester.widget<AppleKapsel>(k[1]).haupt, isTrue);
+      final a = tester.getRect(k[0]), b = tester.getRect(k[1]);
+      expect(a.width, b.width);
+      expect(b.left - a.right, closeTo(8, 1));
     });
   });
 

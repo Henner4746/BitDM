@@ -24,7 +24,8 @@ Anordnung in `home/apple_*.dart` gehört niemandem und gilt für alle. Die Weich
 nichts. `appleHand` heißt „unter dem Finger“, gleich, von wem das Glas ist.
 
 Schrift, Zeichen und Shader stecken nicht in den Paketen für Mac und iPhone (`platforms:` in der
-`pubspec.yaml`). Der Browser holt die Schriften erst, wenn sie jemand sieht.
+`pubspec.yaml`). Der Browser holt die Schriften erst mit den Einstellungen, wo die Themenauswahl
+steht. Weckt Android BitDM ohne Bildschirm, kommen sie mit dem Fenster (`glas_start.dart`).
 
 ## Das Glas
 
@@ -53,7 +54,22 @@ Drei Stufen (`GlasStufe`): `brechend`, `einfach` (ohne Brechung), `flach` (fast 
 Filter). Beim Rollen sieht `GlasWache` auf den Takt. Stockt es zweimal nacheinander, probiert
 `GlasUrteil` die nächste Stufe und misst noch einmal. **Hilft es, bleibt sie und wird gemerkt. Hilft
 es nicht, war es nicht das Glas:** dann kommt die schöne Fassung zurück, und bis zum nächsten Start
-ist Ruhe. Tippt man die Kachel noch einmal an, beginnt es von vorn.
+ist Ruhe. Tippt man die Kachel noch einmal an, beginnt es von vorn. Bei weniger als sechs Bildern
+in der Sekunde wird `einfach` übersprungen: das Weichzeichnen ist das Teure, und das hat sie auch.
+
+**Im Browser** zeichnet ein anderer Prozess, und Flutter erfährt nicht, wie lange
+(`core/browser/glas_takt_web.dart`). Darum zweierlei:
+
+* Nennt der Browser eine Grafik, die der Prozessor rechnet (SwiftShader, llvmpipe), oder bekommt
+  BitDM gar keine, ist das Glas von Anfang an `flach`.
+* Sonst wird der Browser nach jedem Bild gefragt, wann er wieder frei ist. Mit Grafikkarte dauert das
+  einige Millisekunden, ohne fast eine Sekunde. Dann steht nach wenigen Sekunden `flach` da.
+
+| Tippen im Chat, Chromium, 1200x800, Zeit je Bild | brechend | einfach | flach |
+|---|---|---|---|
+| ohne Grafikkarte (SwiftShader, drei Kerne) | 0,79 s | 0,73 s | 0,15 s |
+
+Dort ist auch `flach` langsamer als die anderen Themen. Mit Grafikkarte (Mac) bleibt es `brechend`.
 
 **Fährt eine Seite herein, ist sie ein Bild** (`GlasAbbild`). Sonst rechnete jedes Glas darauf bei
 jedem Bild neu, jedes Mal mit einer anders großen Zwischenebene.
@@ -97,9 +113,13 @@ unter dem Glas, jeweils der schlechteste Fall:
 | „Nachricht“ im leeren Feld | 5,7 : 1 | 4,9 : 1 | 5,4 : 1 | 6,6 : 1 |
 | Zeichen im Glas, verlangt sind 3 : 1 | 7,0 : 1 | 7,8 : 1 | 7,3 : 1 | 12,6 : 1 |
 | Vorschau in der Seitenleiste | – | – | 4,6 : 1 | 4,7 : 1 |
+| „1 geplante Nachricht“ über dem Feld | 7,8 : 1 | 8,0 : 1 | – | – |
+| „Keine Verbindung …“ über dem Feld | 6,5 : 1 | 5,1 : 1 | – | – |
 
 Gerechnet über 27 Farben prüft das `test/oberflaeche/glas_eigen_test.dart`, auch für das farbige
-Wort in den Reitern. Farbigkeit in der Namenskapsel vor dem bunten Foto (Abstand zwischen größtem
+Wort in den Reitern, und `glas_systeme_test.dart` für die Leisten über dem Feld, im Fenster wie am
+Handy. **In diesen Leisten steht nichts in Blau** (`palInLeisten`): über einem schwarzen Foto waren
+das 2,1 : 1. Farbigkeit in der Namenskapsel vor dem bunten Foto (Abstand zwischen größtem
 und kleinstem Farbkanal, Mitte): 42 bis 54, bei Apples Glas am Mac 43 bis 50.
 
 ## Der Rand des Schirms
@@ -111,19 +131,37 @@ und kleinstem Farbkanal, Mitte): 42 bis 54, bei Apples Glas am Mac 43 bis 50.
   Kopfleiste selbst zeichnet (GNOME, Wayland). Sonst bleibt sie, wie sie ist.
 * **Die Überschrift „Chats“** steht im Fenster da, wo am Mac die drei Knöpfe liegen.
 
+## Wenn es eng wird
+
+Quer mit offener Tastatur sind zwischen Kopf und Tasten keine hundert Punkt. Was über der
+Schreibzeile steht, stapelt `LeistenSaeule` und wächst nie in den Kopf:
+
+1. Zuerst weichen „… geplante Nachrichten“ und „Keine Verbindung“. Beides steht auch im Verlauf und
+   in der Liste.
+2. Dann wird das Feld kürzer. Alles andere rollt, wenn es nicht ganz passt.
+3. Reicht das nicht und steht eine Antwort, ein Befehl oder eine Fehlermeldung da, weicht der Kopf,
+   bis die Tastatur wieder zu ist.
+
+Kurze Meldungen stehen am Handy über der Tastatur. Das `Scaffold` weicht ihr dort nicht selbst aus,
+der Inhalt läuft darunter durch (`_meldungsRand`).
+
 ## Stand je System
 
 | | gebaut | angesehen | bedient |
 |---|---|---|---|
-| Android | ja | Android 14 im Container, hell und dunkel, quer, sehr große Schrift, kleiner Schirm, Tablet-Maß, hoher Kontrast, ohne Bewegung, Wischgesten und drei Knöpfe | einrichten, Thema wählen, Neustart |
-| Browser | ja | Chrome 157, Handymaß und Fenster, hell und dunkel | einrichten, Chat zwischen zwei Browsern, Thema wählen, neu laden, entsperren |
+| Android | ja | Android 14 im Container, hell und dunkel, quer, sehr große Schrift, kleiner Schirm, Tablet-Maß, hoher Kontrast, ohne Bewegung, Wischgesten und drei Knöpfe | einrichten, Thema wählen, Neustart, Gerätesperre, später senden, Fotos wählen, Verschlüsselung erneuern |
+| Browser | ja | Chrome 157, Handymaß und Fenster, hell und dunkel | einrichten, Chat zwischen zwei Browsern, Thema wählen, neu laden, entsperren, Verschlüsselung erneuern |
 | Linux | ja | Xvfb mit und ohne eigene Kopfleiste, hell und dunkel | über eine Probe mit erfundenen Chats |
 | Windows | **nein** | **nein** | **nein**, nur `test/oberflaeche/glas_systeme_test.dart` |
 
 Auf Tablets bleibt es bei einer Spalte, wie dort in jedem Thema.
 
-Nicht geprüft: echte Handys und Tablets, Android 9 bis 13, ein Foto über den Dateidialog des Browsers, Firefox, Safari, ein echter Linux-Desktop (Wayland,
-KDE), TalkBack mit Ton.
+Nicht geprüft: echte Handys und Tablets, Android 9 bis 13, ein echter Sicherheitsschlüssel, Firefox,
+Safari, ein echter Linux-Desktop (Wayland, KDE), TalkBack mit Ton.
+
+**Offen (25.12.2026):** Im Browser mit Vorlesehilfe nimmt das Schreibfeld nichts an, wenn man „Glas“
+in derselben Sitzung wählt, in der man BitDM eingerichtet hat. Neu laden behebt es. Ohne
+Vorlesehilfe und nach dem ersten Neuladen tritt es nicht auf.
 
 ## Fallen
 
@@ -140,5 +178,8 @@ KDE), TalkBack mit Ton.
   Was sich bewegt oder wächst, darf keine mit sich führen.
 * **Flutter kennt den hohen Kontrast unter Android nicht** (`AccessibilityBridge.java`,
   „NOT SUPPORTED“). BitDM fragt selbst, beim Start und bei jedem Zurückkommen.
+* **`_mitPalette` gilt nur, solange gebaut wird.** Was erst später baut (`Builder`, `bau:`), muss
+  seine Farbe vorher lesen, sonst bekommt es die für festen Grund. So stand „Keine Verbindung“ grau
+  auf Grau.
 * **Neue Zeichen im Thema** brauchen ein Gegenstück in `tool/schrift/glas_zeichen.py`. Fehlt eins,
   wird `glas_schrift_test.dart` rot.

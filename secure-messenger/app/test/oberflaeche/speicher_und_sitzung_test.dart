@@ -11,6 +11,7 @@ import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/net/relay_client.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -101,7 +102,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await tester.tap(find.text('CHATS').last);
     await warte(tester);
   }
 
@@ -209,6 +210,47 @@ void main() {
     expect(find.text(en('n_zustellung.erneuert')), findsOneWidget);
     expect(find.byKey(const ValueKey('sitzung-gestoert')), findsNothing);
   });
+
+  // Zwei-Browser-Test vom 25.12.2026: am Rechner ging der Hinweis im Knoten der
+  // ganzen Seite auf. Zu sehen war der Knopf, eine Vorlesehilfe fand ihn nicht.
+  for (final wo in [TargetPlatform.android, TargetPlatform.linux]) {
+    testWidgets('DIE HINWEISE SIND FUER DIE VORLESEHILFE EIGENE HALTE [${wo.name}]',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = wo;
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(1280, 860);
+      final griff = tester.ensureSemantics();
+      void halt(String key, String text) {
+        final knoten =
+            find.semantics.byPredicate((n) => n.getSemanticsData().label.contains(text));
+        expect(knoten, findsOne, reason: text);
+        final n = knoten.evaluate().single;
+        final kasten = tester.getSize(find.byKey(ValueKey(key)));
+        expect(n.rect.height, lessThanOrEqualTo(kasten.height),
+            reason: '$key: ${n.getSemanticsData().label}');
+        expect(n.rect.width, lessThanOrEqualTo(kasten.width), reason: key);
+      }
+
+      try {
+        // JEDER FUER SICH: stehen zwei da, trennt Flutter sie ohnehin.
+        await inDieListe(tester);
+        await voll(tester, true);
+        halt('speicher-voll', en('n_browser.speicherVoll'));
+        await voll(tester, false);
+        await inDenChat(tester);
+        st
+          ..gestoert = 'ja'
+          ..setzeEinstellungen(st.einstellungen);
+        await warte(tester);
+        halt('sitzung-gestoert', en('n_zustellung.erneuern'));
+      } finally {
+        griff.dispose();
+        tester.view.reset();
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
 
   // B-002: "Wird weitergeleitet …", danach nichts. Die Meldung stand nur im
   // Zielchat, und die Datei war weg.

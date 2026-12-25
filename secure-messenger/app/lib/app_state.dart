@@ -269,10 +269,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   DateTime? _getrenntSeit;
 
   /// Ob die eigene Anfrage an [k] noch hier liegt: gestellt, seit keine
-  /// Verbindung steht. Beim Verbinden geht sie hinaus.
+  /// Verbindung steht, auch vor einem Neustart. Beim Verbinden geht sie hinaus.
   bool anfrageWartetAufNetz(Contact k) =>
       k.state == ContactState.outgoingPending &&
-      (_getrenntSeit?.isBefore(k.addedAt) ?? false);
+      ((_getrenntSeit?.isBefore(k.addedAt) ?? false) ||
+          verbindung != ConnectionState.online &&
+              (_echt?.anfrageUngesendet(k.id) ?? false));
 
   /// Wann zuletzt etwas vom Server kam.
   DateTime? get zuletztGehoert => _echt?.zuletztGehoert;
@@ -661,11 +663,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         await _ladeFaktoren();
         if (!_echt!.loeschtGanzUndStill) await _loescheWalletAblage();
         await _vergissAnzeige();
+        unawaited(push?.melde_ab());
       }
       _pruefeAlteDaten();
       // Nach einem Neustart sagt es nur noch der Vermerk (B-007).
       if (!hatIdentitaet && (_echt?.warAbgemeldet ?? false)) abgemeldetHinweis = true;
       if (hatIdentitaet) await _nachIdentitaet();
+      // Vielleicht ging die Seite beim Loeschen zu, bevor das durch war.
+      if (!hatIdentitaet) unawaited(webPush?.meldeAb());
       bereit = true;
       // Nur, wo es niemand merkt. Sonst beim naechsten Start oder vor der
       // naechsten Identitaet.
@@ -1038,6 +1043,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // niemand neu: nach jedem Neustart galt nach dem Entsperren "sofort", und
     // damit war auch der Empfang im Hintergrund still aus.
     await _ladeFaktoren();
+    final warGesperrt = gesperrt;
     try {
       hatIdentitaet = await core.initialize();
       gesperrt = false;
@@ -1060,7 +1066,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         if (gesperrt) return true;
       }
       if (hatIdentitaet) {
-        await _nachIdentitaet();
+        await _nachIdentitaet(entsperrt: warGesperrt);
         // DIE OFFENE UNTERHALTUNG GANZ. `_ladeVorschauen` holt je Chat nur die
         // letzte Nachricht — nach Sperren und Entsperren stand im offenen Chat
         // sonst genau eine.
@@ -1220,6 +1226,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     entwuerfe.remove(id);
     geplante.remove(id);
     _verwirfVersandeVon(id);
+    _vergissUngelesen(id);
     await _ladeVertrauteNeu();
     notifyListeners();
   }
@@ -1314,7 +1321,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     torBeimStart = false;
   }
 
-  Future<void> _nachIdentitaet() async {
+  Future<void> _nachIdentitaet({bool entsperrt = false}) async {
     unawaited(ladeWallet());
     meineAdresse = core.myId;
     await _ladeEinstellungen();
@@ -1333,14 +1340,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     await _ladeUngelesen();
     await _ladeVerteiler();
     await _ladeEntwuerfe();
-    await _ladeFernloeschung();
+    await _ladeFernloeschung(entsperrt: entsperrt);
     await _ladeBlockierte();
     _hoereZu();
     // Was der Relay schon vor diesem Abo gesagt hat (etwa vor dem Sperren).
     final fassung = core.neuesteFassung;
     if (fassung != null) _nimmNeuesteFassung(fassung);
     _planeVerfall();
-    // EINE UEBERFAELLIGE FERNLOESCHUNG verbindet nicht mehr. Sie laeuft in
+    // EINE (FAST) UEBERFAELLIGE FERNLOESCHUNG verbindet nicht mehr. Sie laeuft in
     // ihre Nachfrist (siehe [_planeFernloeschung]); erst wenn jemand sie
     // abbricht, geht die App wieder ins Netz.
     if (_fernNachfrist) {
@@ -1456,6 +1463,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       // beim naechsten Weglegen von der alten Zahl weiter.
       _ungelesen = 0;
       unawaited(Benachrichtigungen.instanz.raeumeAuf());
+      _fernBeimZurueckkommen();
       if (_sollWiederSperren()) {
         unawaited(sperreWieder());
         return;
@@ -1629,6 +1637,25 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Der zuletzt vom Verteiler genannte Endpunkt.
   String? pushEndpunkt;
 
+  /// Endpunkte frueherer Identitaeten, die hier nie wieder gelten ([_vergissPush]).
+  /// Nur der Streuwert, zum Vergleichen genuegt er.
+  final _pushVorbei = <int>{};
+
+  /// DIE ADRESSE FUER DEN ANSTOSS GEHOERT ZU EINER IDENTITAET und geht mit ihr, samt der
+  /// Einstellung. Die naechste faengt an wie ab Werk.
+  ///
+  /// WARTET AUF NICHTS. Antwortet niemand, gilt die alte Adresse trotzdem nicht mehr:
+  /// [nimmPushEndpunkt] weist sie ab, und [_startePush] meldet BitDM immer neu an.
+  void _vergissPush() {
+    final alt = pushEndpunkt;
+    final war = empfangsTakt.angestossen || alt != null;
+    if (alt != null) _pushVorbei.add(alt.hashCode);
+    pushEndpunkt = null;
+    pushFremd = pushGestoert = false;
+    empfangsTakt = EmpfangsTakt.vonMinuten(KeyVault.empfangsTaktAbWerk);
+    if (war) unawaited(push?.melde_ab());
+  }
+
   /// [verteiler]: welche Push-App, wenn es mehrere gibt.
   Future<void> setzeEmpfangsTakt(EmpfangsTakt takt, {String? verteiler}) async {
     final vorher = empfangsTakt;
@@ -1713,7 +1740,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (k == null) return;
     // BEI JEDER VERBINDUNG, nicht nur beim Umschalten: wer ohne Netz abschaltet
     // oder die Erlaubnis im Browser entzieht, liesse die Adresse sonst dort.
-    if (!webPushAn) return core.setPushEndpoint(null);
+    if (!webPushAn) {
+      unawaited(w.meldeAb());
+      return core.setPushEndpoint(null);
+    }
     final adresse = await w.aktuell(k);
     if (adresse == null) return;
     await _merkeWebPushMeldung(immer: true);
@@ -1747,7 +1777,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> _startePush({String? verteiler}) async {
     final p = push;
     if (p == null) throw const PushException(PushHindernis.keinVerteiler);
-    await p.melde(verteilerName: verteiler);
+    pushEndpunkt = null;
+    pushFremd = pushGestoert = false;
+    await p.meldeNeu(verteilerName: verteiler);
   }
 
   Future<void> _beendePush() async {
@@ -1774,6 +1806,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Endpunkt beim Relay stehen laesst, wird nie wieder angestossen und merkt
   /// es nicht.
   Future<void> nimmPushEndpunkt(String endpunkt) async {
+    // DIE VON FRUEHER, weil sie unterwegs war oder das Abmelden nie ankam. Dann lieber
+    // kein Anstoss: BitDM sieht solange selbst oefter nach.
+    if (_pushVorbei.contains(endpunkt.hashCode)) {
+      pushGestoert = true;
+      notifyListeners();
+      return;
+    }
     if (!PushAnbindung.eigenerServer(endpunkt)) {
       // Ein fremder Server wuerde vom Relay ohnehin abgelehnt. Hier faellt es
       // frueher auf, und die Meldung kann sagen, WARUM.
@@ -2555,7 +2594,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Fernloeschung fernloeschung = const Fernloeschung();
   Timer? _fernTakt;
 
-  Future<void> _ladeFernloeschung() async {
+  Future<void> _ladeFernloeschung({bool entsperrt = false}) async {
     try {
       fernloeschung = await core.getFernloeschung();
       fernCodewortGesetzt = await core.hatFernCodewort();
@@ -2569,10 +2608,18 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         fernloeschung = await core.getFernloeschung();
         unawaited(Benachrichtigungen.instanz.nimmWarnungWeg());
       }
+      // WEITER WEG ALS DER GANZE COUNTDOWN heisst: die Uhr wurde
+      // zurueckgestellt. Dann beginnt er hoechstens von vorn, und das steht
+      // auch in der Datenbank: sonst finge er bei jedem Start wieder an.
+      final spaetestens = DateTime.now().toUtc().add(Fernloeschung.verzug);
+      if (fernloeschung.faellig?.isAfter(spaetestens) ?? false) {
+        await core.setzeFernloeschung(fernloeschung.copyWith(faellig: spaetestens));
+        fernloeschung = await core.getFernloeschung();
+      }
     } on MessengerException {
       return;
     }
-    _planeFernloeschung();
+    _planeFernloeschung(entsperrt: entsperrt);
   }
 
   /// Der Kern nimmt einen entfernten Kontakt auch aus der Liste der
@@ -2636,7 +2683,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         ? f.copyWith(anfragen: const {}, ohneFaellig: true)
         : f;
     // Der Wecker zuerst: laeuft er waehrend des Speicherns ab, waere alles weg.
-    if (neu.faellig == null) _fernTakt?.cancel();
+    if (neu.faellig == null) {
+      _fernTakt?.cancel();
+      _fernLetzteFrist = false;
+    }
     await core.setzeFernloeschung(neu);
     fernloeschung = await core.getFernloeschung();
     if (fernloeschung.faellig == null) _beendeCountdown();
@@ -2648,6 +2698,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       unawaited(Benachrichtigungen.instanz.nimmWarnungWeg());
     }
     fernFrist = null;
+    _fernLetzteFrist = false;
     _fernNachfrist = false;
     if (_verbindeNachAbbruch) {
       _verbindeNachAbbruch = false;
@@ -2665,38 +2716,82 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   Future<void> sendeLoeschanfrage(String contactId) => core.sendeLoeschanfrage(contactId);
 
-  /// Stellt den Wecker auf die Faelligkeit.
+  /// Stellt den Wecker auf die Faelligkeit, nach dem Start und nach jedem
+  /// Entsperren.
   ///
-  /// NICHT SOFORT, WENN SIE SCHON VORBEI IST. Lief der Countdown ab, waehrend
-  /// die App zu war oder gesperrt, bekommt der Nutzer nach dem Oeffnen eine
-  /// kurze letzte Frist ([fernNachfrist]) mit dem Balken — und die App geht
-  /// solange nicht ins Netz (siehe [_nachIdentitaet]).
-  void _planeFernloeschung() {
-    _fernTakt?.cancel();
+  /// NIE KUERZER ALS [fernNachfrist]. War sie schon vorbei oder ist sie gleich
+  /// da, bekommt der Nutzer nach dem Oeffnen die volle letzte Frist mit dem
+  /// Balken — und die App geht solange nicht ins Netz (siehe
+  /// [_nachIdentitaet]). Bis 25.12.2026 galt das nur nach dem Ablauf: wer zehn
+  /// Sekunden davor oeffnete, sah den Balken nicht einmal.
+  ///
+  /// AUFSCHIEBEN LAESST SICH DAMIT NICHTS, OHNE ZU ENTSPERREN: am
+  /// Sperrbildschirm liest hier niemand, und wer entsperren kann, kann auch
+  /// abbrechen. Fuers blosse Zurueckkommen, auch in einem neuen Fenster
+  /// (oberflaeche/buehne.dart), siehe [_fernBeimZurueckkommen].
+  void _planeFernloeschung({bool entsperrt = false}) {
     final f = fernloeschung.faellig;
+    if (f != null && !entsperrt && (_fernTakt?.isActive ?? false)) {
+      _fernBeimZurueckkommen();
+      return;
+    }
+    _fernTakt?.cancel();
+    _fernLetzteFrist = false;
     if (f == null) {
       fernFrist = null;
       _fernNachfrist = false;
       return;
     }
     final jetzt = DateTime.now().toUtc();
-    var ziel = f;
-    _fernNachfrist = !f.isAfter(jetzt);
-    if (_fernNachfrist) ziel = jetzt.add(fernNachfrist);
-    fernFrist = ziel;
+    final rest = f.difference(jetzt);
+    _fernNachfrist = rest < fernNachfrist;
+    _fernVerlaengert = _fernNachfrist;
+    fernFrist = _fernNachfrist ? jetzt.add(fernNachfrist) : f;
     unawaited(Benachrichtigungen.instanz.zeigeWarnung(text: fernWarnText));
-    _fernTakt = Timer(ziel.difference(jetzt), () => unawaited(_loescheStill()));
+    // IN ZWEI STUFEN, damit [_fernBeimZurueckkommen] ohne Blick auf die Uhr
+    // weiss, ob die letzte Frist schon laeuft. Die laesst sich verstellen.
+    if (_fernNachfrist) {
+      _beginneLetzteFrist();
+    } else {
+      _fernTakt = Timer(rest - fernNachfrist, _beginneLetzteFrist);
+    }
     notifyListeners();
   }
 
-  /// Die letzte Frist fuer eine Fernloeschung, die schon faellig war.
+  void _beginneLetzteFrist() {
+    _fernTakt?.cancel();
+    _fernLetzteFrist = true;
+    _fernTakt = Timer(fernNachfrist, () => unawaited(_loescheStill()));
+  }
+
+  /// BitDM lief noch und kommt wieder nach vorn, waehrend die letzte Frist
+  /// laeuft: auch dann volle [fernNachfrist], am Sperrbildschirm wie offen.
+  ///
+  /// EINMAL JE COUNTDOWN. Hier hat sich niemand ausgewiesen; ohne die Grenze
+  /// hielte staendiges Weglegen und Zurueckholen die Loeschung auf.
+  void _fernBeimZurueckkommen() {
+    if (!_fernLetzteFrist || _fernVerlaengert) return;
+    _fernVerlaengert = true;
+    fernFrist = DateTime.now().toUtc().add(fernNachfrist);
+    _beginneLetzteFrist();
+    notifyListeners();
+  }
+
+  /// So lange bleibt nach dem Oeffnen mindestens, um eine Fernloeschung zu
+  /// stoppen.
   static const Duration fernNachfrist = Duration(seconds: 60);
+
+  /// Ob die letzten [fernNachfrist] laufen.
+  bool _fernLetzteFrist = false;
+
+  /// Ob dieser Countdown schon verlaengert wurde.
+  bool _fernVerlaengert = false;
 
   /// Wann wirklich geloescht wird — die Faelligkeit oder das Ende der
   /// Nachfrist. Null, solange nichts laeuft. Fuer den Balken.
   DateTime? fernFrist;
 
-  /// Ob gerade die Nachfrist laeuft.
+  /// Ob beim Oeffnen nur noch die Nachfrist blieb.
   bool _fernNachfrist = false;
 
   /// Ob nach einem Abbruch noch verbunden werden muss (die Nachfrist hat das
@@ -3277,12 +3372,17 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> anfrageAblehnen(String id) async {
     await core.declineRequest(id);
     vergissVerlauf(id);
-    // Die Nachrichten sind weg, also zaehlen sie nicht mehr: sonst trug der
-    // leere Chat ihre Zahl, wenn man die Person spaeter selbst hinzufuegt.
+    _vergissUngelesen(id);
+    await _ladeKontakteNeu();
+  }
+
+  /// Nach dem Ablehnen oder Entfernen: die Nachrichten sind weg, also zaehlen
+  /// sie nicht mehr. Sonst trug der leere Chat ihre Zahl, wenn man die Person
+  /// spaeter selbst hinzufuegt.
+  void _vergissUngelesen(String id) {
     if (ungelesen.remove(id) != null && ungelesen.isEmpty) {
       unawaited(Benachrichtigungen.instanz.raeumeAuf());
     }
-    await _ladeKontakteNeu();
   }
 
   // ═══════════════════════════════════════════════════════════════ Blockiert
@@ -4111,7 +4211,6 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Rueckgabe: wo sie liegt, oder null, wenn abgebrochen. Und ob sie dort
   /// nachweislich ganz ist (DateiWahl.speichereSicherung).
   Future<({String wo, bool geprueft})?> sichere({bool mitDateien = false}) async {
-    final daten = await core.erstelleSicherung(mitDateien: mitDateien);
     final heute = DateTime.now();
     final name = 'bitdm-sicherung-'
         '${heute.year}-${heute.month.toString().padLeft(2, '0')}-'
@@ -4122,7 +4221,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // nach dem Neuladen weg, und der Verlauf kommt nur mit den zwoelf
     // Woertern UND einer Datenbank oder Sicherung zurueck.
     if (kIsWeb) {
-      await browserDownload(daten, name);
+      await browserDownload(await core.erstelleSicherung(mitDateien: mitDateien), name);
       await sicherungGemacht();
       return (wo: name, geprueft: true);
     }
@@ -4131,7 +4230,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     try {
       // IM try: ist das Geraet voll, bliebe sonst eine halbe Kopie liegen und
       // machte es noch voller.
-      await datei.writeAsBytes(daten, flush: true);
+      await _schreibeSicherung(datei, mitDateien: mitDateien);
       final wo =
           await imSystemDialog(() => dateien.speichereSicherung(datei.path, name));
       if (wo != null) await sicherungGemacht();
@@ -4142,6 +4241,26 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       try {
         await datei.delete();
       } catch (_) {}
+    }
+  }
+
+  /// STUECK FUER STUECK auf die Platte: mit Dateien darin sind es bis zu
+  /// 140 MB, und ein Handy hat die nicht mehrfach im Speicher uebrig.
+  Future<void> _schreibeSicherung(File datei, {required bool mitDateien}) async {
+    final echt = _echt;
+    if (echt == null) {
+      await datei.writeAsBytes(await core.erstelleSicherung(mitDateien: mitDateien),
+          flush: true);
+      return;
+    }
+    final z = await datei.open(mode: FileMode.writeOnly);
+    try {
+      await for (final s in echt.sicherungsStrom(mitDateien: mitDateien)) {
+        await z.writeFrom(s);
+      }
+      await z.flush();
+    } finally {
+      await z.close();
     }
   }
 
@@ -4220,21 +4339,25 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (kIsWeb) {
       final daten = await browserDateiLesen();
       if (daten == null) return null;
-      return _spieleEin(daten);
+      return _spieleEin(core.spieleSicherungEin(daten));
     }
     final gewaehlt = await imSystemDialog(dateien.waehlen);
     if (gewaehlt == null) return null;
     try {
       if (!await wartBisOffen()) return null;
-      return await _spieleEin(await gewaehlt.datei.readAsBytes());
+      final datei = gewaehlt.datei;
+      final echt = _echt;
+      return await _spieleEin(echt == null
+          ? core.spieleSicherungEin(await datei.readAsBytes())
+          : echt.spieleSicherungAus(datei.openRead, await datei.length()));
     } finally {
       await dateien.gibFrei(gewaehlt.zettel);
     }
   }
 
-  Future<int?> _spieleEin(Uint8List daten) async {
+  Future<int?> _spieleEin(Future<int> lauf) async {
     try {
-      final n = await core.spieleSicherungEin(daten);
+      final n = await lauf;
       // Die Sicherung bringt auch Einstellungen, Listen und Blockierungen mit.
       // VOR allem, was selbst eine Einstellung schreibt: das ueberschriebe sie
       // mit dem Stand von vorher.
@@ -6187,6 +6310,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// es ihr. WARTET AUF NICHTS: danach steht nichts mehr davon im Speicher, egal
   /// ob Schluesselspeicher, Funk oder Netz noch antworten.
   void _vergissZustand() {
+    _vergissPush();
     faktoren = const [];
     ungueltigeFaktoren.clear();
     _vergissWallet();
@@ -6224,6 +6348,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _vergissAngezeigtes();
     _fernTakt?.cancel();
     _fernTakt = null;
+    _fernLetzteFrist = false;
     fernloeschung = const Fernloeschung();
     fernFrist = null;
     _fernNachfrist = false;

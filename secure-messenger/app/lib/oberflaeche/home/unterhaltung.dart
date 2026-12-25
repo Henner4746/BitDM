@@ -320,23 +320,30 @@ extension _Unterhaltung on _HomeState {
     final ziel = _bearbeitungsZiel ?? _antwortZiel;
     if (ziel == null) return const SizedBox.shrink();
     final bearbeitung = _bearbeitungsZiel != null;
+    final titel = [
+      gross(bearbeitung ? t('editing') : t('replyTo')),
+      // In einer Gruppe auch, wem (gruppen_mitglied.dart).
+      if (!bearbeitung) ?zitatVon(chat ?? '', ziel),
+    ].join(' · ');
+    // QUER MIT TASTATUR UND GROSSER SCHRIFT ist nur fuer eine Zeile Platz: zwei waeren beide
+    // halb zu sehen.
+    final knapp = _handEng && MediaQuery.textScalerOf(context).scale(10) > 11;
     return Container(
       margin: _leistenRand(),
       padding: _apple == null
           ? const EdgeInsets.fromLTRB(10, 6, 4, 6)
-          : const EdgeInsets.fromLTRB(15, 6, 6, 6),
+          : EdgeInsets.fromLTRB(15, knapp ? 0 : 6, 6, knapp ? 0 : 6),
       decoration: _leistenDeko(
           color: p.surf2,
           borderRadius: BorderRadius.circular(8),
           border: Border(left: BorderSide(color: p.accent, width: 3))),
       child: Row(children: [
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text([
-              gross(bearbeitung ? t('editing') : t('replyTo')),
-              // In einer Gruppe auch, wem (gruppen_mitglied.dart).
-              if (!bearbeitung) ?zitatVon(chat ?? '', ziel),
-            ].join(' · '),
+          child: knapp
+              ? _inLeiste(1.5, EmojiText('$titel: ${auszug(ziel)}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(size: 12, color: p.ink)))
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(titel,
                 maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: mono(size: 9.5, weight: FontWeight.w600, color: p.accLight, spacing: 1)),
             const SizedBox(height: 2),
@@ -608,7 +615,9 @@ extension _Unterhaltung on _HomeState {
             key: const ValueKey('speicher-voll-chat'),
             padding: _leistenRand(),
             child: Semantics(
-                liveRegion: true, child: _hinweisKasten(t('n_browser.speicherVoll'))),
+                container: true,
+                liveRegion: true,
+                child: _hinweisKasten(t('n_browser.speicherVoll'))),
           ),
         // Was noch nicht hinaus ist (home/anhang_mehr.dart).
         offeneVersandKarten(cid),
@@ -694,6 +703,7 @@ extension _Unterhaltung on _HomeState {
           // Feld im schmalen Browser in dem der ganzen Seite auf und lag
           // damit ueber dem ganzen Chat (Zweiertest vom 22.12.2026).
           child: Feldname(t('message'), TextField(
+          autofillHints: ausfuellen,
           key: const ValueKey('schreibfeld'),
           controller: draftCtl,
           focusNode: _entwurfFokus,

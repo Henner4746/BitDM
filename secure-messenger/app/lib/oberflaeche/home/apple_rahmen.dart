@@ -66,17 +66,20 @@ class _AppleAnordnung extends MultiChildLayoutDelegate {
 
   @override
   void performLayout(Size size) {
+    final hoechstens = size.height * (hand ? 1 : 0.7);
     final breite = BoxConstraints(
-        minWidth: size.width - links,
-        maxWidth: size.width - links,
-        maxHeight: size.height * (hand ? 1 : 0.7));
+        minWidth: size.width - links, maxWidth: size.width - links, maxHeight: hoechstens);
     var kopf = 0.0, fuss = 0.0;
     if (hasChild(_Platz.kopf)) {
       kopf = layoutChild(_Platz.kopf, breite).height;
       positionChild(_Platz.kopf, Offset(links, 0));
     }
     if (hasChild(_Platz.fuss)) {
-      fuss = layoutChild(_Platz.fuss, breite).height;
+      // NIE IN DEN KOPF HINEIN: quer mit Tastatur ist dazwischen wenig, und die Leisten geben nach
+      // ([LeistenSaeule]).
+      fuss = layoutChild(_Platz.fuss,
+              breite.copyWith(maxHeight: math.max(0, math.min(hoechstens, size.height - kopf))))
+          .height;
       positionChild(_Platz.fuss, Offset(links, size.height - fuss));
     }
     layoutChild(_Platz.inhalt, _Verdeckt(size, kopf: kopf, fuss: fuss));
@@ -91,7 +94,10 @@ class _AppleAnordnung extends MultiChildLayoutDelegate {
       positionChild(
           _Platz.nachUnten,
           hand
-              ? Offset(size.width - rechts - g.width, size.height - fuss - g.height - 2)
+              // Zwischen Kopf und Leisten ist kein Platz mehr: dann ist er weg.
+              ? size.height - fuss - g.height - 2 < kopf
+                  ? Offset(size.width, 0)
+                  : Offset(size.width - rechts - g.width, size.height - fuss - g.height - 2)
               : Offset(links + (size.width - links - g.width) / 2, size.height - fuss - g.height - 6));
     }
     if (hasChild(_Platz.seite)) {

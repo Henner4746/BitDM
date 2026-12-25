@@ -27,3 +27,11 @@ TextInputAction? eingabeAktion(TextInputAction? sonst) =>
 /// B-009). Dass die Eingabetaste trotzdem keine Zeile macht, sagt [eingabeAktion].
 TextInputType mehrzeilig({required bool amRechner}) =>
     amRechner && !imBrowser ? TextInputType.text : TextInputType.multiline;
+
+/// Fuer [TextField.autofillHints], in JEDEM Textfeld (test/oberflaeche/ausfuellen_test.dart).
+///
+/// IM BROWSER GAR NICHT ANBIETEN (null). Flutter legt ein Feld, das der Browser
+/// ausfuellen darf, in ein eigenes Formular und haelt das fest, bis die Seite neu laedt.
+/// BitDM hat dort nichts zum Ausfuellen, also geht das Feld, sobald man fertig ist.
+/// Sonst Flutters Vorgabe.
+List<String>? get ausfuellen => imBrowser ? null : const <String>[];

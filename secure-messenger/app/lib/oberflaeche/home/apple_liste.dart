@@ -72,6 +72,7 @@ extension _AppleListe on _HomeState {
           child: _inLeiste(1.45, Semantics(
             container: true,
             child: TextField(
+              autofillHints: ausfuellen,
               key: const ValueKey('suchfeld'),
               focusNode: _suchFokus,
               controller: suchCtl,
@@ -209,7 +210,7 @@ extension _AppleListe on _HomeState {
                         child: Stack(children: [
                           // Haelt die Hoehe von zwei Zeilen, bei jeder Schriftgroesse.
                           Text('\n', style: vorschauStil),
-                          Text(vorschau,
+                          EmojiText(vorschau,
                               maxLines: 2, overflow: TextOverflow.ellipsis, style: vorschauStil),
                         ]),
                       ),

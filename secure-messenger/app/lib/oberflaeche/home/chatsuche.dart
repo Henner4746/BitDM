@@ -37,6 +37,7 @@ extension _Chatsuche on _HomeState {
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
               // EIN EIGENER HALT, nicht Teil der Seite (Nachttest t12).
               child: Feldname(t('search'), TextField(
+                autofillHints: ausfuellen,
                 key: const ValueKey('suchfeld'),
                 focusNode: _suchFokus,
                 controller: suchCtl,

@@ -279,6 +279,7 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
         ]),
       const SizedBox(height: 10),
       mitFeldnamen(context, t('walletServer'), TextField(
+        autofillHints: ausfuellen,
         key: const ValueKey('wallet-server'),
         controller: _server,
         autocorrect: false,
@@ -290,6 +291,7 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
       h.outlineBtn(t('walletCreate'), darf ? () => _tu(_legeAn) : null),
       const SizedBox(height: 18),
       Feldname(t('walletRestoreHint'), TextField(
+        autofillHints: ausfuellen,
         key: const ValueKey('wallet-einspielen-woerter'),
         controller: _woerter,
         minLines: 2,
@@ -384,6 +386,7 @@ class _WalletSendenState extends State<_WalletSenden> {
       : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         h._walletUeberschrift(t('walletSendTo')),
         Feldname(t('walletSendTo'), TextField(
+          autofillHints: ausfuellen,
           key: const ValueKey('wallet-senden-ziel'),
           controller: _ziel,
           autocorrect: false,
@@ -396,6 +399,7 @@ class _WalletSendenState extends State<_WalletSenden> {
         Row(children: [
           Expanded(
             child: Feldname(t('wpAmount'), TextField(
+              autofillHints: ausfuellen,
               key: const ValueKey('wallet-senden-betrag'),
               controller: _betrag,
               enabled: !_alles,
@@ -466,6 +470,7 @@ class _WalletServerState extends State<_WalletServer> {
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             mitFeldnamen(context, t('walletServer'), TextField(
+              autofillHints: ausfuellen,
               key: const ValueKey('wallet-server-feld'),
               controller: _feld,
               autocorrect: false,

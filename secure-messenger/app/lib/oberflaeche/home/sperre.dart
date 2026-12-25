@@ -796,6 +796,7 @@ extension _Sperre on _HomeState {
           insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
           title: Text(t('n_sperre.nachweisWoerter'), style: _dialogTitel),
           content: Feldname(t('restoreHint'), TextField(
+            autofillHints: ausfuellen,
             controller: phraseCtl,
             maxLines: 4,
             autofocus: true,

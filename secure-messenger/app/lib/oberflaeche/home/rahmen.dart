@@ -337,7 +337,8 @@ extension _Rahmen on _HomeState {
     final mq = MediaQuery.of(context);
     // Vom Systemrand rueckt das Scaffold die Meldung schon selbst ab — bei
     // offener Tastatur gibt es ihn nicht (genau wie dort).
-    final system = mq.viewInsets.bottom > 0 ? 0.0 : mq.viewPadding.bottom;
+    final tastatur = mq.viewInsets.bottom;
+    final system = tastatur > 0 ? 0.0 : mq.viewPadding.bottom;
     final links = _amSchreibtisch ? _listenbreite + 1 : 0.0;
     final seite = math.max(15.0, (mq.size.width - links - _meldungMax) / 2);
     final double boden;
@@ -353,6 +354,16 @@ extension _Rahmen on _HomeState {
       boden = math.max(0.0, _navHoehe - system);
     } else {
       boden = 0;
+    }
+    if (tastatur > 0 && _apple != null && appleHand) {
+      // DORT WEICHT DAS SCAFFOLD DER TASTATUR NICHT AUS (home.dart, resizeToAvoidBottomInset), und
+      // die Meldung laege dahinter. Vom Systemrand rueckt es sie trotzdem ab. Die Reiterleiste ist
+      // dann selbst verdeckt.
+      final ueber = tastatur - mq.viewPadding.bottom + (screen == 'chat' ? boden : 0);
+      // Quer ist darueber kaum Platz: dann tiefer, statt oben aus dem Bild zu ragen.
+      final hoechstens = mq.size.height - mq.viewPadding.vertical - mq.textScaler.scale(60);
+      return EdgeInsets.fromLTRB(
+          links + seite, 5, seite, math.max(0, math.min(ueber + 10, hoechstens)));
     }
     return EdgeInsets.fromLTRB(links + seite, 5, seite, boden + 10);
   }

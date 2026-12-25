@@ -721,6 +721,10 @@ extension _Zugriff on _HomeState {
     return const SizedBox.shrink();
   }
 
+  /// Zwei Knoepfe nebeneinander in einem Fenster. In "Glas" fuellen sie ihre Haelfte: mit weniger
+  /// Abstand waeren es kleine Kapseln, die links darin kleben ([_appleKnopfWie]).
+  EdgeInsets get _fensterKnopf => EdgeInsets.all(_apple != null && eigenesGlas ? 12 : 11);
+
   /// Das App-Passwort wird eingerichtet.
   ///
   /// Dieses Fach haengt an NICHTS ausser dem Passwort — kein gesicherter
@@ -773,7 +777,7 @@ extension _Zugriff on _HomeState {
           Expanded(
               child: outlineBtn(t('cancel'), _pwLaeuft ? null : _schliesseBlatt,
                   accent: false,
-                  padding: const EdgeInsets.all(11),
+                  padding: _fensterKnopf,
                   weight: FontWeight.w400)),
           const SizedBox(width: 8),
           Expanded(
@@ -781,7 +785,7 @@ extension _Zugriff on _HomeState {
                       ? 'n_sperre.pwLaeuft'
                       : _pwErsetzt ? 'actSave' : 'add'),
                   _pwLaeuft ? null : _passwortAnlegen,
-                  padding: const EdgeInsets.all(11))),
+                  padding: _fensterKnopf)),
         ]),
         const SizedBox(height: 12),
         // UNTER DEM FELD. Darueber schob die lange Erklaerung es bei offener
@@ -894,11 +898,14 @@ extension _Zugriff on _HomeState {
         const SizedBox(height: 14),
 
         // Der Weg zum Stick.
-        Row(children: [
-          Expanded(child: _wegKnopf(StickWeg.usb, t('stickUsb'))),
-          const SizedBox(width: 8),
-          Expanded(child: _wegKnopf(StickWeg.nfc, t('stickNfc'))),
-        ]),
+        if (_apple != null)
+          _appleStickWeg()
+        else
+          Row(children: [
+            Expanded(child: _wegKnopf(StickWeg.usb, t('stickUsb'))),
+            const SizedBox(width: 8),
+            Expanded(child: _wegKnopf(StickWeg.nfc, t('stickNfc'))),
+          ]),
         const SizedBox(height: 14),
 
         Text(gross(t('stickPinLabel')),

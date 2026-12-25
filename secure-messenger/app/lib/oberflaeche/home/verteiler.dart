@@ -122,6 +122,7 @@ extension _Verteilerlisten on _HomeState {
                 decoration: _deko(color: p.surf2, borderRadius: BorderRadius.circular(Masse.eingabeRund), border: Border.all(color: p.line)),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                 child: Feldname(t('message'), TextField(
+                  autofillHints: ausfuellen,
                   key: const ValueKey('verteiler-text'),
                   controller: text,
                   // Was waehrend des Sendens dazukaeme, ginge an niemanden —

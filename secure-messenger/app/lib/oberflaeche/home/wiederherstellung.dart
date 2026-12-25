@@ -405,6 +405,7 @@ extension _Wiederherstellung on _HomeState {
                       : p.line)),
           padding: EdgeInsets.all(_apple != null && appleHand ? 16 : 12),
           child: Feldname(t('restoreHint'), TextField(
+            autofillHints: ausfuellen,
             controller: phraseCtl,
             focusNode: _phraseFokus,
             maxLines: 4,

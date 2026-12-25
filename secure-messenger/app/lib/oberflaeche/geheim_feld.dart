@@ -119,6 +119,7 @@ class _GeheimFeldState extends State<GeheimFeld> {
     final apple = AppleStil.von(context) != null;
     final auge = apple ? 34.0 : Masse.antippMass;
     return Feldname(widget.hinweis, TextField(
+        autofillHints: ausfuellen,
         key: widget.feldKey,
         controller: widget.controller,
         focusNode: _fokus,

@@ -487,6 +487,7 @@ extension Geraeteverwaltung on RealMessengerCore {
     // WIE BEIM SPERREN: Datenbank und Schluessel fallen vor dem ersten Warten,
     // egal ob Relay oder Funk noch antworten.
     _vergissKontaktwissen();
+    _vergissFruehere();
     _trenneNebenher();
 
     db.transaction((raw) {

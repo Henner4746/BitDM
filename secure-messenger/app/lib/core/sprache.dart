@@ -10,6 +10,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'm4a_dauer.dart';
+
 /// Eine fertige Aufnahme.
 class Aufnahme {
   const Aufnahme(this.pfad, this.dauer);
@@ -61,6 +63,9 @@ class Sprache {
   /// Kuerzer ist ein Versehen. HIER und nicht in den Kanaelen, damit es
   /// ueberall gleich gilt: MediaRecorder unter Android haelt schon wenige
   /// Zehntelsekunden fuer eine Aufnahme, und "0:00" ging hinaus (25.12.2026).
+  ///
+  /// ES ZAEHLT DIE LAENGE IN DER DATEI, denn die steht spaeter an der Nachricht.
+  /// Sie ist etwas kuerzer als die gestoppte Zeit, weil das Mikrofon anlaeuft.
   static const mindestens = Duration(seconds: 1);
 
   /// Beendet die Aufnahme. Null, wenn sie kuerzer als [mindestens] war; die
@@ -70,13 +75,25 @@ class Sprache {
     if (m == null) return null;
     final a = Aufnahme(
         m['pfad']! as String, Duration(milliseconds: m['ms']! as int));
-    if (a.dauer >= mindestens) return a;
+    if (await _langGenug(a)) return a;
     try {
       await File(a.pfad).delete();
     } on FileSystemException {
       // Schon weg.
     }
     return null;
+  }
+
+  static Future<bool> _langGenug(Aufnahme a) async {
+    if (a.dauer < mindestens) return false;
+    // Lange Aufnahmen dafuer nicht noch einmal lesen.
+    if (a.dauer > mindestens * 2) return true;
+    try {
+      final inDerDatei = m4aDauer(await File(a.pfad).readAsBytes());
+      return inDerDatei == null || inDerDatei >= mindestens;
+    } on FileSystemException {
+      return true;
+    }
   }
 
   static Future<void> verwirf() => _kanal.invokeMethod<void>('verwirf');

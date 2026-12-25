@@ -23,6 +23,7 @@ import 'core/spitzname.dart';
 import 'data.dart' show Pal;
 import 'oberflaeche/apple_stil.dart';
 import 'oberflaeche/apple_teile.dart';
+import 'oberflaeche/eingabetaste.dart' show ausfuellen;
 import 'oberflaeche/feldname.dart';
 import 'oberflaeche/markierbar.dart';
 
@@ -390,6 +391,7 @@ class _NameFensterState extends State<_NameFenster> {
 Widget _nameFeld(GeraeteStil s, TextEditingController ctl,
         {bool autofokus = false, VoidCallback? fertig}) =>
     Feldname(s.t('n_geraete.nameFeld'), TextField(
+      autofillHints: ausfuellen,
       key: const ValueKey('geraetename-eingabe'),
       controller: ctl,
       autofocus: autofokus,
@@ -840,6 +842,7 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
             const SizedBox(height: 10),
           ],
           mitFeldnamen(context, s.t('beitrittCode'), TextField(
+            autofillHints: ausfuellen,
             key: const ValueKey('beitrittscode-eingabe'),
             controller: _code,
             enabled: !_laeuft,
