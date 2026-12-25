@@ -615,8 +615,8 @@ concerned. Two separate bugs in this project had that single root cause.
 
 Bundled fonts and icons keep their own licenses, next to the files in
 `secure-messenger/app/assets/fonts/`: Doto, Chivo Mono, Noto Sans Symbols 2, Noto
-Sans Math, Inter and Geist Mono under the SIL Open Font License 1.1, Phosphor Icons
-under the MIT License.
+Sans Math, Noto Sans JP, Inter and Geist Mono under the SIL Open Font License 1.1,
+Phosphor Icons under the MIT License.
 
 Not GPL, deliberately. The GPL triggers on *distributing* a program. Someone
 who modifies the relay and merely operates it distributes nothing and would

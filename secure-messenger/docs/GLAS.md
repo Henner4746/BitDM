@@ -24,7 +24,8 @@ Anordnung in `home/apple_*.dart` gehört niemandem und gilt für alle. Die Weich
 nichts. `appleHand` heißt „unter dem Finger“, gleich, von wem das Glas ist.
 
 Schrift, Zeichen und Shader stecken nicht in den Paketen für Mac und iPhone (`platforms:` in der
-`pubspec.yaml`). Der Browser holt die Schriften erst, wenn sie jemand sieht.
+`pubspec.yaml`). Der Browser holt die Schriften erst mit den Einstellungen, wo die Themenauswahl
+steht. Weckt Android BitDM ohne Bildschirm, kommen sie mit dem Fenster (`glas_start.dart`).
 
 ## Das Glas
 
