@@ -85,6 +85,14 @@ extension _Bausteine on _HomeState {
     if (mounted) Melder.von(context).melde(text, dauer: dauer, aktion: aktion);
   }
 
+  /// Wie [_hinweis], bleibt aber stehen, bis man ihn wegtippt: fuer etwas, das
+  /// niemand uebersehen darf.
+  void _hinweisBleibt(String text) {
+    if (!mounted) return;
+    Melder.von(context).melde(text,
+        bleibt: true, aktion: SnackBarAction(label: t('close'), onPressed: () {}));
+  }
+
   /// Eine kleine Rahmen-Marke in Monoschrift — derselbe Aufbau wie die
   /// Marke "VIA NEARBY" an einer Nachricht.
   ///
