@@ -5,10 +5,14 @@
 // Fenster, Chip und Kamera selbst prueft nur ein echter Mac
 // (tools/apple_lauf.sh mit BITDM_PHASEN=hand).
 
+import 'dart:io';
+
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/fenster.dart';
+import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/qr_kamera.dart';
+import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/main.dart';
 import 'package:bitdm/texte/n_apple.dart';
 import 'package:flutter/foundation.dart';
@@ -103,6 +107,23 @@ void main() {
       });
     });
 
+    testWidgets('VERDECKT IST NICHT WEGGELEGT: ein anderes Fenster liegt darueber und geht wieder',
+        (tester) async {
+      await auf(tester, TargetPlatform.macOS, () async {
+        // Der Mac meldet nichts, das Fenster ist ja da. Nur Flutter sagt `hidden`,
+        // sobald nichts mehr davon zu sehen ist, und danach `inactive`.
+        for (final z in [
+          AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.inactive,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(z);
+          expect(st.weggelegt, isFalse, reason: 'die Sperrfrist liefe bei ${z.name} an');
+        }
+        // Sperrt jemand den Mac, meldet es der Kanal (FensterKanal.swift).
+        await vomMac(fenster, 'sichtbar', false);
+        expect(st.weggelegt, isTrue);
+      });
+    });
+
     testWidgets('FENSTER WEG HEISST WEGGELEGT, auch wenn Flutter "da" sagt',
         (tester) async {
       await auf(tester, TargetPlatform.macOS, () async {
@@ -116,6 +137,89 @@ void main() {
         await vomMac(fenster, 'sichtbar', true);
         expect(st.weggelegt, isFalse);
       });
+    });
+  });
+
+  group('Das Zeichen in der Menueleiste sagt, wenn nichts ankommt', () {
+    late Directory ordner;
+    late FakeMessengerCore kern;
+    late AppState st;
+    final leiste = <Map<Object?, Object?>>[];
+
+    setUp(() {
+      leiste.clear();
+      Fenster.vergissLeiste();
+      bote.setMockMethodCallHandler(fenster, (c) async {
+        if (c.method == 'menueleiste') leiste.add(c.arguments as Map);
+        return null;
+      });
+      ordner = Directory.systemTemp.createTempSync('bitdm_leiste');
+      final tresor = VaultSecretStore(
+          datei: vaultDateiIn(ordner.path),
+          basis: InMemorySecretStore(Uint8List(16)),
+          jetzt: () => 1);
+      kern = FakeMessengerCore()..simulateExistingIdentity = true;
+      st = AppState(kern, tresor: tresor)..verbindungImHintergrund = true;
+    });
+    tearDown(() {
+      bote.setMockMethodCallHandler(fenster, null);
+      st.dispose();
+      ordner.deleteSync(recursive: true);
+    });
+
+    testWidgets('gesperrt mit Schloss und Grund, entsperrt wieder ohne', (tester) async {
+      const pw = 'ein ziemlich langes Passwort 123';
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      try {
+        await tester.runAsync(() async {
+          await st.boot();
+          await st.fuegePasswortHinzu(pw);
+          await st.setzeSperrfrist(0);
+        });
+        await tester.pumpWidget(BitApp(state: st));
+        await tester.pump(const Duration(seconds: 1));
+        expect(leiste.last, containsPair('gesperrt', false));
+        expect(leiste.last['hinweis'], isNull);
+
+        // Das Fenster geht zu, und die Frist ist sofort um. Von hier an zeichnet
+        // Flutter nichts mehr.
+        await vomMac(fenster, 'sichtbar', false);
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        expect(st.gesperrt, isTrue);
+        expect(leiste.last, containsPair('an', true));
+        expect(leiste.last, containsPair('gesperrt', true));
+        expect(leiste.last['hinweis'], texteNApple['en']!['n_apple.leisteGesperrt']);
+
+        await vomMac(fenster, 'sichtbar', true);
+        await tester.runAsync(() => st.entsperreMitPasswort(pw));
+        await tester.pump(const Duration(seconds: 1));
+        expect(st.gesperrt, isFalse);
+        expect(leiste.last, containsPair('gesperrt', false));
+        expect(leiste.last['hinweis'], isNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('ohne Verbindung steht dort, seit wann', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      try {
+        await tester.runAsync(() => st.boot());
+        await tester.pumpWidget(BitApp(state: st));
+        await tester.pump(const Duration(seconds: 1));
+        st.ohneNetzSeit = DateTime.now().subtract(const Duration(seconds: 20));
+        st.notifyListeners();
+        expect(leiste.last['hinweis'], isNull, reason: 'ein kurzer Aussetzer');
+        st.ohneNetzSeit = DateTime.now().subtract(const Duration(minutes: 3));
+        st.notifyListeners();
+        expect(leiste.last['hinweis'], startsWith('No connection since '));
+        st.ohneNetzSeit = null;
+        st.notifyListeners();
+        expect(leiste.last['hinweis'], isNull);
+        await tester.pump(const Duration(seconds: 1));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
   });
 

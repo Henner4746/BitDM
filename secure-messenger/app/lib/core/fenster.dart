@@ -157,15 +157,27 @@ class Fenster {
   /// weiterlaeuft (FensterKanal.swift). Die Texte kommen von hier, weil die
   /// Sprache in BitDM eingestellt wird und nicht am Mac.
   ///
+  /// [an] null: wie es war. Gesperrt ist die Einstellung nicht zu lesen.
+  ///
+  /// [gesperrt] zeichnet das Zeichen mit einem Schloss, [hinweis] steht grau oben
+  /// in seinem Menue. BitDM ohne Fenster hat sonst keinen Platz, um zu sagen,
+  /// dass gerade nichts ankommt. Von Nachrichten steht dort nie etwas.
+  ///
   /// Darf bei jedem Bauen gerufen werden: geschickt wird nur, was neu ist.
   static Future<void> menueleiste({
-    required bool an,
+    required bool? an,
     required String oeffnen,
     required String beenden,
+    bool gesperrt = false,
+    String? hinweis,
   }) async {
-    final jetzt = {'an': an, 'oeffnen': oeffnen, 'beenden': beenden};
+    final zeigt = an ?? _leiste?['an'] == true;
+    final jetzt = {
+      'an': zeigt, 'oeffnen': oeffnen, 'beenden': beenden,
+      'gesperrt': gesperrt, 'hinweis': hinweis,
+    };
     // Nie eingeschaltet: dann erfaehrt der Mac auch nichts davon.
-    if (mapEquals(_leiste, jetzt) || (_leiste == null && !an)) return;
+    if (mapEquals(_leiste, jetzt) || (_leiste == null && !zeigt)) return;
     _leiste = jetzt;
     try {
       await _kanal.invokeMethod<void>('menueleiste', jetzt);

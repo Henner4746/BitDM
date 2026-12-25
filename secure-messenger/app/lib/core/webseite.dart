@@ -24,6 +24,16 @@ class Webseite {
     final a = attrappe;
     if (a != null) return a(ziel);
     try {
+      // UNTER LINUX SAGT launchUrl NICHT DIE WAHRHEIT: GTK meldet auch ohne
+      // Browser Erfolg, und der Klick tat dann stumm nichts (F-003,
+      // 25.12.2026). canLaunchUrl fragt dort dasselbe Verzeichnis, aus dem GTK
+      // den Browser naehme. Auf Android braeuchte es dafuer eine Freigabe im
+      // Manifest, und dort stimmt die Antwort von launchUrl.
+      if (!kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.linux &&
+          !await canLaunchUrl(ziel)) {
+        return false;
+      }
       return await launchUrl(ziel, mode: LaunchMode.externalApplication);
     } on Object {
       return false;

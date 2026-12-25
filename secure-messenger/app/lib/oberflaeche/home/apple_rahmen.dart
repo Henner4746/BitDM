@@ -128,13 +128,20 @@ extension _AppleRahmen on _HomeState {
 
   /// Ein Stueck Glas im Fenster — oder dieselbe Flaeche deckend.
   Widget _glasForm(Widget kind,
-          {Key? key, double? rundung, int rang = 1, bool griff = false, Color? ton, Color? schleier}) =>
+          {Key? key,
+          double? rundung,
+          int rang = 1,
+          bool griff = false,
+          bool buendig = false,
+          Color? ton,
+          Color? schleier}) =>
       GlasForm(
           key: key,
           formen: _glas,
           rundung: rundung,
           rang: rang,
           griff: griff,
+          buendig: buendig,
           ton: ton,
           schleier: ton == null && rang > 0 ? schleier ?? _apple!.schleier : null,
           deckend: _apple!.deckend ? ton ?? _apple!.tafel : null,
@@ -319,6 +326,7 @@ extension _AppleRahmen on _HomeState {
     return _glasForm(
       rundung: 0,
       rang: 0,
+      buendig: true,
       Container(
         padding: const EdgeInsets.fromLTRB(u, u + _appleAbstand, 0, u),
         decoration: BoxDecoration(border: Border(right: BorderSide(color: _apple!.trenner))),
@@ -462,7 +470,7 @@ extension _AppleRahmen on _HomeState {
                               r.bottomCenter - const Offset(0, 24),
                               r.bottomCenter,
                               const [Color(0xFF000000), Color(0x00000000)]),
-                          child: _mitPalette(f.palAufGlas, buildScreen),
+                          child: _AufGlas(child: _mitPalette(f.palAufGlas, buildScreen)),
                         ),
                       ),
                     ),
@@ -476,6 +484,18 @@ extension _AppleRahmen on _HomeState {
       ),
     ]);
   }
+}
+
+/// Hier liegt der Inhalt auf einer Tafel aus Glas. Gruppen darauf bekommen nur einen Hauch
+/// Farbe, eine deckende Flaeche saehe aus wie aufgeklebt.
+class _AufGlas extends InheritedWidget {
+  const _AufGlas({required super.child});
+
+  static bool umgibt(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_AufGlas>() != null;
+
+  @override
+  bool updateShouldNotify(_AufGlas alt) => false;
 }
 
 /// So breit ist die Tafel vor dem Anfang, und so breit sind ihre Knoepfe.

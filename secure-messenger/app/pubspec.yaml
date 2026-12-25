@@ -283,6 +283,10 @@ flutter:
     - family: BitDM Mathe
       fonts:
         - asset: assets/fonts/NotoSansMath-BitDM.ttf
+    # Nur das ツ aus /shrug, gut 3 KB, und nur unter Linux benutzt.
+    - family: BitDM Kana
+      fonts:
+        - asset: assets/fonts/NotoSansJP-BitDM.ttf
 
   # NUR DAS THEMA "GLAS" (Android, Windows, Linux, Browser; Mac und iPhone haben ihre eigene
   # Schrift und ihre eigenen Zeichen). Als Dateien und nicht unter `fonts:`, damit der Browser

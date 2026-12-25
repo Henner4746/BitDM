@@ -7,6 +7,10 @@
 // DAS ZEICHEN SAGT NICHTS UEBER NACHRICHTEN: keine Zahl, kein Punkt. Die
 // Menueleiste sieht jeder, der am Bildschirm vorbeigeht (dieselbe Regel wie
 // beim Dock, lib/core/benachrichtigungen.dart).
+//
+// ES SAGT ABER, WENN NICHTS ANKOMMT: gesperrt traegt es ein Schloss statt der
+// Punkte, und oben im Menue steht warum, auch bei "keine Verbindung". Ohne
+// Fenster gibt es dafuer keinen anderen Platz.
 
 import Cocoa
 
@@ -18,7 +22,10 @@ final class Menueleiste: NSObject {
 
   var an: Bool { zeichen != nil }
 
-  func setze(an: Bool, oeffnen: String, beenden: String, fenster: NSWindow?) {
+  func setze(
+    an: Bool, gesperrt: Bool, hinweis: String?, oeffnen: String, beenden: String,
+    fenster: NSWindow?
+  ) {
     self.fenster = fenster
     guard an else {
       guard let alt = zeichen else { return }
@@ -32,9 +39,14 @@ final class Menueleiste: NSObject {
       return
     }
     let z = zeichen ?? NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    z.button?.image = Self.bild
-    z.button?.setAccessibilityLabel("BitDM")
+    z.button?.image = gesperrt ? Self.bildGesperrt : Self.bild
+    z.button?.setAccessibilityLabel(["BitDM", hinweis].compactMap { $0 }.joined(separator: ". "))
     let menue = NSMenu()
+    if let hinweis = hinweis {
+      // Ohne Ziel und Aktion zeichnet AppKit die Zeile grau.
+      menue.addItem(NSMenuItem(title: hinweis, action: nil, keyEquivalent: ""))
+      menue.addItem(.separator())
+    }
     let auf = NSMenuItem(title: oeffnen, action: #selector(oeffne), keyEquivalent: "")
     auf.target = self
     menue.addItem(auf)
@@ -75,18 +87,29 @@ final class Menueleiste: NSObject {
   /// Dieselbe Sprechblase aus Kaestchen wie in der Statusleiste von Android
   /// (res/drawable/ic_meldung.xml, Feld 24 x 24). Als Vorlage: macOS faerbt sie
   /// passend zur Leiste.
-  private static let bild: NSImage = {
+  private static let bild = zeichne([
+    [(6, 9), (9, 9), (9, 12), (6, 12)], [(10.5, 9), (13.5, 9), (13.5, 12), (10.5, 12)],
+    [(15, 9), (18, 9), (18, 12), (15, 12)],
+  ])
+
+  /// Dieselbe Blase mit einem Schloss darin: Buegel und Kasten.
+  private static let bildGesperrt = zeichne([
+    [(9, 9), (9, 5.5), (15, 5.5), (15, 9), (13, 9), (13, 7.5), (11, 7.5), (11, 9)],
+    [(7.5, 9), (16.5, 9), (16.5, 15), (7.5, 15)],
+  ])
+
+  /// Die Blase, aus der [loecher] ausgeschnitten sind.
+  private static func zeichne(_ loecher: [[(CGFloat, CGFloat)]]) -> NSImage {
     let blase: [(CGFloat, CGFloat)] = [
       (4, 3), (20, 3), (20, 5), (22, 5), (22, 16), (20, 16), (20, 18), (11, 18), (11, 20),
       (9, 20), (9, 22), (6, 22), (6, 18), (4, 18), (4, 16), (2, 16), (2, 5), (4, 5),
     ]
     let b = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
       let weg = NSBezierPath()
-      weg.move(to: NSPoint(x: blase[0].0, y: blase[0].1))
-      for (x, y) in blase.dropFirst() { weg.line(to: NSPoint(x: x, y: y)) }
-      weg.close()
-      for x in [6, 10.5, 15] as [CGFloat] {
-        weg.appendRect(NSRect(x: x, y: 9, width: 3, height: 3))
+      for zug in [blase] + loecher {
+        weg.move(to: NSPoint(x: zug[0].0, y: zug[0].1))
+        for (x, y) in zug.dropFirst() { weg.line(to: NSPoint(x: x, y: y)) }
+        weg.close()
       }
       weg.windingRule = .evenOdd
       weg.transform(using: AffineTransform(scale: 18.0 / 24.0))
@@ -96,5 +119,5 @@ final class Menueleiste: NSObject {
     }
     b.isTemplate = true
     return b
-  }()
+  }
 }

@@ -22,6 +22,8 @@ const Map<String, Map<String, String>> texteNSperre = {
     'n_sperre.datenKaputt':
         'The words are right, but the data on this device cannot be read. It is probably damaged. Nothing was changed.',
     'n_sperre.woerterFehler': 'That did not work. Nothing was changed. Please try again.',
+    'n_sperre.nichtPruefbar':
+        'BitDM cannot check that right now. Restart BitDM or use your 12 words.',
     'n_sperre.resetTitel': 'No words either?',
     'n_sperre.resetText':
         'Then nobody can get to the messages on this device any more, not even us. All that is left is to reset BitDM here and start over.',
@@ -164,6 +166,8 @@ const Map<String, Map<String, String>> texteNSperre = {
         'Diese Wörter gehören nicht zu der Identität auf diesem Gerät. Es wurde nichts geändert.',
     'n_sperre.datenKaputt':
         'Die Wörter stimmen, aber die Daten auf diesem Gerät lassen sich nicht lesen. Wahrscheinlich sind sie beschädigt. Es wurde nichts geändert.',
+    'n_sperre.nichtPruefbar':
+        'Das lässt sich gerade nicht prüfen. Starte BitDM neu oder nimm deine 12 Wörter.',
     'n_sperre.woerterFehler':
         'Das hat nicht geklappt. Es wurde nichts geändert. Versuch es noch einmal.',
     'n_sperre.resetTitel': 'Auch die Wörter sind weg?',

@@ -676,11 +676,13 @@ extension _Identitaet on _HomeState {
   // 'phrase' — damit gelten Screenshot-Schutz (build in home.dart) und das
   // gesperrte Zurueck (navigation.dart) fuer alle drei, ohne zweite Regel.
   Widget phraseScreen() {
+    final hand = _apple != null && appleHand;
     final probe = _probe;
-    if (probe != null) return _probeScreen(probe);
-    if (_probeGeschafft) return _probeGeschafftScreen();
+    if (probe != null) return hand ? _handProbe(probe) : _probeScreen(probe);
+    if (_probeGeschafft) return hand ? _handProbeGut() : _probeGeschafftScreen();
 
     final woerter = st.frischePhrase ?? const <String>[];
+    if (hand) return _handWoerter(woerter);
 
     final Widget knopf = _knopfBreite(outlineBtn(
         t('phraseDone'), _woerterNotiert,
@@ -784,6 +786,7 @@ extension _Identitaet on _HomeState {
       _probe = WoerterProbe.neu(woerter);
       _probeFalsch = const [];
       _probeGeschafft = false;
+      _woerterMehr = false;
     });
   }
 

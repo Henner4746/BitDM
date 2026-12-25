@@ -66,7 +66,10 @@ class GlasKnopf extends StatelessWidget {
               zeichen: zeichen,
               zeichenGroesse: zeichenGroesse,
               zeichenGewicht: .23,
-              zeichenFarbe: tun == null ? schrift.withValues(alpha: .35) : schrift,
+              // Ohne die Farbe des Glases stuende Weiss auf Weiss.
+              zeichenFarbe: tun == null
+                  ? (aufSchwarz ? schrift : f.glasText).withValues(alpha: .35)
+                  : schrift,
               ton: tun == null ? null : ton,
               dunkel: aufSchwarz ? true : null,
               schleier: aufSchwarz
@@ -86,6 +89,10 @@ class GlasKnopf extends StatelessWidget {
 /// Was rechts oben steht: der Haken.
 typedef BogenHaken = ({String name, VoidCallback? tun, Key? key});
 
+/// Solange [bis] nein sagt, ist er grau. Gefragt wird bei jedem Bauen und wenn sich [auf]
+/// meldet, also mit jedem Buchstaben.
+typedef HakenWartet = ({Listenable auf, bool Function() bis});
+
 /// Der Inhalt eines Blatts ueber die ganze Hoehe. Hinein kommt er mit [zeigeBogen] oder als
 /// [HandUeberlager.bogen].
 class HandBogen extends StatelessWidget {
@@ -97,6 +104,7 @@ class HandBogen extends StatelessWidget {
     required this.zu,
     this.zuKey,
     this.haken,
+    this.hakenWartet,
     this.laufKey,
     required this.kinder,
   });
@@ -111,7 +119,10 @@ class HandBogen extends StatelessWidget {
   final VoidCallback? zu;
   final Key? zuKey, laufKey;
   final BogenHaken? haken;
+  final HakenWartet? hakenWartet;
   final List<Widget> kinder;
+
+  static final _nie = Listenable.merge(const []);
 
   /// Ob [context] in einem steht. Gruppen und Felder sind dort weiss auf Grau.
   static bool umgibt(BuildContext context) =>
@@ -174,6 +185,7 @@ class HandBogen extends StatelessWidget {
                                     grund: f.blattgrund,
                                     kopf: kopf,
                                     fuss: unterKnoepfen(ctx),
+                                    bogen: true,
                                     gerollt: GlasSeite.gerollt(ctx),
                                     dunkel: f.dunkel,
                                     deckend: f.stand.ohneTransparenz,
@@ -255,11 +267,15 @@ class HandBogen extends StatelessWidget {
                             if (haken case final h?)
                               Align(
                                   alignment: Alignment.centerRight,
-                                  child: GlasKnopf('checkmark', h.name, h.tun,
-                                      key: h.key,
-                                      zeichenGroesse: 17,
-                                      ton: f.blase,
-                                      farbe: f.aufTon)),
+                                  child: ListenableBuilder(
+                                    listenable: hakenWartet?.auf ?? _nie,
+                                    builder: (_, _) => GlasKnopf('checkmark', h.name,
+                                        hakenWartet?.bis() ?? true ? h.tun : null,
+                                        key: h.key,
+                                        zeichenGroesse: 17,
+                                        ton: f.blase,
+                                        farbe: f.aufTon),
+                                  )),
                           ]),
                         ),
                       ]),

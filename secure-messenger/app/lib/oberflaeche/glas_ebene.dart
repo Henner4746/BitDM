@@ -362,6 +362,7 @@ class GlasForm extends SingleChildRenderObjectWidget {
     this.zeichenGewicht = 0,
     this.zeichenFarbe,
     this.griff = false,
+    this.buendig = false,
     this.deckend,
     this.linie,
     this.schleier,
@@ -394,6 +395,9 @@ class GlasForm extends SingleChildRenderObjectWidget {
   /// Liegt in der Titelzone und will geklickt werden.
   final bool griff;
 
+  /// Nur Mac: schliesst rechts buendig an den Inhalt an und wirft dorthin keinen Schatten.
+  final bool buendig;
+
   /// Gesetzt: kein Glas, sondern diese Flaeche, mit [linie] als Rand.
   final Color? deckend, linie;
 
@@ -424,6 +428,7 @@ class GlasForm extends SingleChildRenderObjectWidget {
         'ton': ton?.toARGB32(),
         'lebendig': lebendig,
         'griff': griff,
+        if (buendig) 'buendig': true,
         'zeichen': zeichen,
         'zeichenGroesse': zeichenGroesse,
         'zeichenGewicht': zeichenGewicht,

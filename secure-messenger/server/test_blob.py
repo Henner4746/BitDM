@@ -23,6 +23,7 @@ import hmac
 import importlib
 import os
 import re
+import socket
 import threading
 import time
 
@@ -647,3 +648,85 @@ def test_sv2_was_aelter_als_ein_tag_ist_zaehlt_nicht(lager, monkeypatch):
         for s in list(blob_server._je_stunde):
             blob_server._je_stunde[s - blob_server.FENSTER] = blob_server._je_stunde.pop(s)
     assert _lege(client, 1, 600).status_code == 200
+
+
+# --------------------------------------------------------------------------- #
+#  Absagen, waehrend noch gesendet wird (nginx machte daraus 502)
+# --------------------------------------------------------------------------- #
+
+@pytest.fixture()
+def am_socket(lager):
+    """Der Dienst hinter uvicorn an einem echten Socket.
+
+    Der TestClient kennt keine Verbindung, die zu frueh zugeht. Liefert eine
+    Funktion, die einen PUT anfaengt: Kopfzeilen und die ersten 100 kB.
+    """
+    uvicorn = pytest.importorskip("uvicorn")
+    _, blob_server = lager
+    hoerer = socket.create_server(("127.0.0.1", 0))
+    dienst = uvicorn.Server(uvicorn.Config(blob_server.app, log_level="error"))
+    faden = threading.Thread(target=dienst.run, kwargs={"sockets": [hoerer]})
+    faden.start()
+
+    def beginne(groesse: int) -> socket.socket:
+        zeilen = [f"PUT /ablegen/{KENNUNG} HTTP/1.1", "Host: lager",
+                  # Wie nginx: eine Verbindung je Anfrage.
+                  "Connection: close",
+                  f"Content-Length: {groesse}"]
+        zeilen += [f"{k}: {v}" for k, v in kopf(KENNUNG, groesse).items()]
+        s = socket.create_connection(hoerer.getsockname(), timeout=10)
+        s.sendall(("\r\n".join(zeilen) + "\r\n\r\n").encode() + b"x" * 100_000)
+        return s
+
+    yield beginne
+    dienst.should_exit = True
+    faden.join(10)
+    hoerer.close()
+
+
+def _antwort(s: socket.socket) -> bytes:
+    daten = b""
+    while b"}" not in daten:
+        stueck = s.recv(65536)
+        if not stueck:
+            break
+        daten += stueck
+    return daten
+
+
+@pytest.mark.parametrize("grund, status", [("voll", b"507"), ("gibt es", b"409")])
+def test_eine_absage_kommt_an_waehrend_noch_gesendet_wird(
+        am_socket, lager, monkeypatch, grund, status):
+    verzeichnis, blob_server = lager
+    if grund == "voll":
+        monkeypatch.setattr(blob_server, "MIN_FREI_BYTES", 1 << 62)
+    else:
+        (verzeichnis / KENNUNG).write_bytes(b"schon da")
+    with am_socket(2_000_000) as s:
+        time.sleep(0.3)
+        # So wie nginx: die Absage ist da, der naechste Teil geht noch hinaus.
+        for _ in range(3):
+            s.sendall(b"x" * 10_000)
+            time.sleep(0.05)
+        assert _antwort(s).split()[1] == status
+
+
+def test_nach_einer_absage_wird_nur_kurz_und_wenig_gelesen(
+        am_socket, lager, monkeypatch):
+    _, blob_server = lager
+    monkeypatch.setattr(blob_server, "MIN_FREI_BYTES", 1 << 62)
+    monkeypatch.setattr(blob_server, "REST_SEKUNDEN", 0.5)
+    # Wer nichts mehr schickt und nicht auflegt, wird aufgelegt.
+    with am_socket(2_000_000) as s:
+        beginn = time.monotonic()
+        assert _antwort(s).split()[1] == b"507"
+        try:
+            assert s.recv(10) == b""
+        except ConnectionResetError:
+            pass
+        assert time.monotonic() - beginn < 5
+    # Und wer immer weiter schickt, wird seine Daten nicht los.
+    with am_socket(10 * 1024**2) as s:
+        with pytest.raises(OSError):
+            for _ in range(200):
+                s.sendall(b"x" * 1024**2)

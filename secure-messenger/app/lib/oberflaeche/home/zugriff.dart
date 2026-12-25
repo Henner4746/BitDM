@@ -790,6 +790,16 @@ extension _Zugriff on _HomeState {
         Text(t('pwIntro'), style: mono(size: 11.5, color: p.muted, height: 1.6)),
         const SizedBox(height: 10),
         Text(t('pwLostNote'), style: mono(size: 11, color: p.dim, height: 1.5)),
+        // DAS ERSTE FACH STELLT AM MAC FUENF MINUTEN EIN. Wer BitDM in der
+        // Menueleiste laufen laesst, erfaehrt hier, was das fuer den Empfang heisst.
+        if (_amMac && st.einstellungen.menueleiste && st.faktoren.isEmpty) ...[
+          const SizedBox(height: 10),
+          Text(
+              t('n_apple.pwLeiste').replaceFirst(
+                  '{frist}', _fristWort(AppState.sperrfristVorgabeAmRechner)),
+              key: const ValueKey('pw-leiste'),
+              style: mono(size: 11, color: p.dim, height: 1.5)),
+        ],
       ]),
     );
   }

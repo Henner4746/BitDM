@@ -13,19 +13,22 @@ import 'package:bitdm/core/dateien.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/feldnamen.dart';
 import 'package:bitdm/core/glas.dart';
+import 'package:bitdm/core/lock/key_vault.dart' show KeySlot, UnlockFactorKind;
 import 'package:bitdm/core/lock/keystore_factor.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/messenger_core.dart'
-    show AnhangEintrag, AnhangZustand, Message, MessageKind, MessageStatus;
+    show AnhangEintrag, AnhangZustand, ContactState, Message, MessageKind, MessageStatus;
 import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/core/wallet/adresse.dart';
 import 'package:bitdm/core/wallet/esplora.dart';
 import 'package:bitdm/core/wallet/wallet_ablage.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/apple_bogen.dart';
 import 'package:bitdm/oberflaeche/apple_halten.dart';
 import 'package:bitdm/oberflaeche/apple_teile.dart';
 import 'package:bitdm/oberflaeche/glas_ebene.dart';
+import 'package:bitdm/oberflaeche/home.dart' show liesTag, liesUhr, tagText;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide showDialog;
 import 'package:flutter/services.dart';
@@ -36,6 +39,7 @@ import '../support/grosses_png.dart';
 import '../support/hand_farben.dart';
 import '../support/mac_farben.dart';
 import '../support/uebungsverlauf.dart';
+import '../support/woerter_probe_hilfe.dart';
 
 class _Basis implements SecretStore {
   Uint8List? inhalt = Uint8List.fromList(List.generate(16, (i) => i + 3));
@@ -108,6 +112,7 @@ void main() {
       {TargetPlatform wo = TargetPlatform.iOS,
       Size? groesse,
       bool voll = true,
+      bool neu = false,
       bool sperre = false,
       Future<void> Function()? vorher}) async {
     final hand = wo == TargetPlatform.iOS;
@@ -139,7 +144,7 @@ void main() {
     for (final MapEntry(:key, :value) in kanaele.entries) {
       bote.setMockMethodCallHandler(key, value);
     }
-    kern = _Kern()..simulateExistingIdentity = true;
+    kern = _Kern()..simulateExistingIdentity = !neu;
     st = AppState(kern,
         dateien: wahl,
         tresor: sperre
@@ -200,6 +205,9 @@ void main() {
   Finder mit(String k) => find.byKey(ValueKey(k));
   final zurueck = find.byWidgetPredicate((w) => w is GlasForm && w.zeichen == 'chevron.left');
   final ben = find.text('Ben Hartmann');
+  final plus = find.byWidgetPredicate((w) =>
+      w is Semantics &&
+      w.properties.label == textFuer('de', 'barrierefreiheit_semantik.mehrAnhaengen'));
 
   bool versteckt(BuildContext c) {
     var v = false;
@@ -268,8 +276,11 @@ void main() {
             for (final e in find.byType(GlasTafel).evaluate()) tester.getRect(find.byWidget(e.widget)),
           ];
           expect(tafeln, hasLength(reaktionen ? 2 : 1));
-          final bild = tester.getRect(find.byWidgetPredicate(
-              (w) => w is CustomPaint && '${w.painter.runtimeType}' == '_Bild'));
+          final bild = tester.getRect(find.byWidgetPredicate((w) =>
+              '${w.runtimeType}' == '_Karte' ||
+              w is CustomPaint && '${w.painter.runtimeType}' == '_Bild'));
+          // Eine Zeile der Liste wird schmaler, nie kleiner: der Name bleibt lesbar.
+          if (!reaktionen) expect(bild.height, vorher.height);
           final schirm = Offset.zero & groesse;
           for (final (i, r) in [bild, ...tafeln].indexed) {
             expect(schirm.contains(r.topLeft) && schirm.contains(r.bottomRight), isTrue, reason: '$i: $r');
@@ -693,6 +704,230 @@ void main() {
       await tippe(tester, find.text(textFuer('de', 'paste')));
       await warte(tester);
       expect(find.text(textFuer('de', 'qr_am_pc.keineIdInAblage')), findsOneWidget);
+    });
+  });
+
+  testWidgets('"EINFÜGEN" DER ZWOELF WOERTER SAGT ES AUCH', (tester) async {
+    final bote = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var da = true;
+    bote.setMockMethodCallHandler(SystemChannels.platform, (c) async => switch (c.method) {
+          'Clipboard.getData' => null,
+          'Clipboard.hasStrings' => {'value': da},
+          _ => null,
+        });
+    addTearDown(() => bote.setMockMethodCallHandler(SystemChannels.platform, null));
+    await auf(tester, voll: false, neu: true, () async {
+      await tippe(tester, find.text(textFuer('de', 'restoreLink')));
+      expect(find.text(textFuer('de', 'restoreTitle')), findsOneWidget);
+      await tippe(tester, find.text(textFuer('de', 'paste')));
+      expect(find.text(textFuer('de', 'n_apple.einsetzenNein')), findsOneWidget);
+    });
+  });
+
+  testWidgets('DIE ZWOELF WOERTER AUF DEM iPHONE: Knopf unten, Zurueck auf Glas, Langes erst auf Tipp',
+      (tester) async {
+    for (final groesse in const [_hand, Size(375, 667), Size(874, 402)]) {
+      await auf(tester, voll: false, neu: true, groesse: groesse, () async {
+        final langes = find.text(textFuer('de', 'restoreNote'));
+        await tippe(tester, find.text(textFuer('de', 'restoreLink')));
+        expect(langes, findsNothing);
+        final knopf = tester.getRect(find.text(textFuer('de', 'restoreDo')));
+        expect(knopf.bottom, lessThan(groesse.height - 20));
+        if (groesse.height > groesse.width) {
+          expect(knopf.top, greaterThan(groesse.height - 110), reason: 'fest unten');
+        }
+        await tester.ensureVisible(mit('woerter-mehr'));
+        await warte(tester);
+        await tippe(tester, mit('woerter-mehr'));
+        expect(langes, findsOneWidget);
+        await tippe(tester, zurueck);
+        expect(find.text(textFuer('de', 'create')), findsOneWidget);
+
+        // Anlegen, die Liste, die Kontrolle, und zurueck zur Liste.
+        await tippe(tester, find.text(textFuer('de', 'create')));
+        await warte(tester);
+        expect(find.text(textFuer('de', 'phraseTitle')), findsOneWidget);
+        expect(zurueck, findsNothing, reason: 'die Woerter stehen nur einmal da');
+        await tippe(tester, find.text(textFuer('de', 'phraseDone')));
+        expect(find.text(textFuer('de', 'einstieg.probeTitel')), findsOneWidget);
+        expect(tester.widget<AppleKapsel>(find.descendant(
+            of: mit('probe-pruefen'), matching: find.byType(AppleKapsel))).onTap, isNull);
+        await tippe(tester, mit('probe-liste'));
+        expect(find.text(textFuer('de', 'phraseTitle')), findsOneWidget);
+        await tippe(tester, find.text(textFuer('de', 'phraseDone')));
+        await beantworteProbe(tester, List.of(st.frischePhrase!));
+        await tippe(tester, mit('probe-pruefen'));
+        expect(mit('probe-gut'), findsOneWidget);
+      });
+    }
+  });
+
+  testWidgets('DER HAKEN WIRD ERST BLAU, WENN ALLES DA IST: Umfrage und Gruppe', (tester) async {
+    final griff = tester.ensureSemantics();
+    await auf(tester, () async {
+      final haken = mit('eingabe-tun');
+      bool an() => tester.widget<GlasKnopf>(haken).tun != null;
+      await tippe(tester, ben.first);
+      await tippe(tester, plus.first);
+      await tippe(tester, find.text(textFuer('de', 'pollNew')));
+      expect(an(), isFalse);
+      expect(tester.getSemantics(haken).getSemanticsData().flagsCollection.isEnabled, Tristate.isFalse);
+      final felder = find.descendant(of: mit('eingabe-dialog'), matching: find.byType(TextField));
+      for (final f in tester.widgetList<TextField>(felder)) {
+        expect(f.textCapitalization, TextCapitalization.sentences);
+      }
+      await tester.enterText(felder.at(0), 'Wann?');
+      await tester.enterText(felder.at(1), 'Heute');
+      await tester.pump();
+      expect(an(), isFalse, reason: 'eine Antwort ist keine Wahl');
+      await tester.enterText(felder.at(2), 'Morgen');
+      await tester.pump();
+      expect(an(), isTrue);
+      await tester.enterText(felder.at(0), '  ');
+      await tester.pump();
+      expect(an(), isFalse);
+      await tester.enterText(felder.at(0), 'Wann?');
+      await tester.pump();
+      await tippe(tester, haken);
+      expect(mit('eingabe-dialog'), findsNothing);
+      expect(st.verlaeufe.values.expand((v) => v).last.kind, MessageKind.umfrage);
+    });
+    griff.dispose();
+  });
+
+  testWidgets('"SPÄTER SENDEN" OHNE ANDROIDS KALENDER: ein Rad auf dem iPhone, zwei Felder am Mac',
+      (tester) async {
+    for (final wo in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+      await auf(tester, wo: wo, () async {
+        await tippe(tester, ben.first);
+        Future<void> frage() async {
+          await tester.enterText(mit('schreibfeld'), 'Bis dann');
+          await warte(tester);
+          await tippe(tester, plus.first);
+          await tippe(tester, find.text(textFuer('de', 'scheduleTitle')).last);
+        }
+
+        await frage();
+        expect(find.byType(DatePickerDialog), findsNothing);
+        final geplant = st.geplante;
+        if (wo == TargetPlatform.iOS) {
+          expect(mit('zeit-rad'), findsOneWidget);
+          await tippe(tester, find.text(textFuer('de', 'n_apple.planMorgenFrueh')));
+          final um = geplant.values.single.single.geplantFuer!.toLocal();
+          expect((um.hour, um.minute), (8, 0));
+          expect(um.isAfter(DateTime.now()), isTrue);
+        } else {
+          await tester.enterText(mit('zeit-tag'), '31.2.2027');
+          await tippe(tester, mit('zeit-fertig'));
+          expect(find.text(textFuer('de', 'n_apple.planFalsch')), findsOneWidget);
+          final uebermorgen = DateTime.now().add(const Duration(days: 2));
+          await tester.enterText(mit('zeit-tag'), tagText(uebermorgen, 'de'));
+          await tester.enterText(mit('zeit-uhr'), '7:05');
+          await tester.pump();
+          // Pfeil nach oben: auf die naechsten vollen fuenf Minuten.
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+          await tester.pump();
+          expect(tester.widget<TextField>(mit('zeit-uhr')).controller!.text, '07:10');
+          await tippe(tester, mit('zeit-fertig'));
+          final um = geplant.values.single.single.geplantFuer!.toLocal();
+          expect((um.day, um.hour, um.minute), (uebermorgen.day, 7, 10));
+        }
+        await tester.pump(const Duration(seconds: 8));
+      });
+    }
+  });
+
+  test('TAG UND UHRZEIT, wie Leute sie tippen', () {
+    final jetzt = DateTime(2026, 12, 25, 9);
+    expect(liesTag('31.12.2026', jetzt: jetzt), DateTime(2026, 12, 31));
+    expect(liesTag('2027-01-02', jetzt: jetzt), DateTime(2027, 1, 2));
+    expect(liesTag('3.1.27', jetzt: jetzt), DateTime(2027, 1, 3));
+    expect(liesTag('26.12.', jetzt: jetzt), DateTime(2026, 12, 26));
+    expect(liesTag('3.1.', jetzt: jetzt), DateTime(2027, 1, 3), reason: 'der naechste');
+    for (final s in ['', '30.2.2027', '12', 'morgen']) {
+      expect(liesTag(s, jetzt: jetzt), isNull, reason: s);
+    }
+    expect([for (final s in ['8', '8:30', '08.30', '0830', '23:59']) liesUhr(s)],
+        [480, 510, 510, 510, 1439]);
+    for (final s in ['', '24:00', '8:60', '8:3', 'acht']) {
+      expect(liesUhr(s), isNull, reason: s);
+    }
+  });
+
+  testWidgets('ANGENOMMEN: der grosse Knopf heisst dann "Chat öffnen"', (tester) async {
+    await auf(tester, () async {
+      await tippe(tester, mit('neu'));
+      final neue = 'x' * 56;
+      await tester.enterText(mit('neue-id'), neue);
+      await warte(tester);
+      await tippe(tester, find.text(textFuer('de', 'sendReq')));
+      expect(find.text(textFuer('de', 'sendReq')), findsNothing);
+      expect(find.text(textFuer('de', 'pending')), findsOneWidget);
+      kern.simuliereKontaktZustand(neue, ContactState.active);
+      await warte(tester);
+      expect(find.text(textFuer('de', 'reqAccepted')), findsOneWidget);
+      await tippe(tester, find.text(textFuer('de', 'openChat')));
+      expect(st.offeneUnterhaltung, neue);
+    });
+  });
+
+  for (final wo in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+    testWidgets('SAGT DER SCHLUESSELBUND BEIM LOESCHEN NEIN, ist trotzdem kein Chat mehr zu lesen, '
+        'und es geht noch einmal [${wo.name}]', (tester) async {
+      await auf(tester, wo: wo, () async {
+        await tippe(tester, ben.first);
+        expect(find.textContaining('Bis morgen um zehn!'), findsWidgets);
+        await tippe(tester, wo == TargetPlatform.iOS ? zurueck : mit('reiter-set'));
+        if (wo == TargetPlatform.iOS) await tippe(tester, mit('reiter-set'));
+        final nein = PlatformException(code: '-128');
+        // Nach dem Vergessen gilt wieder das Thema ab Werk, dort steht es in Versalien.
+        final loeschen = find.byWidgetPredicate((w) =>
+            w is Text && w.data?.toLowerCase() == textFuer('de', 'delete').toLowerCase());
+        await tester.scrollUntilVisible(find.text(textFuer('de', 'panic')), 300,
+            scrollable: find.byType(Scrollable).last);
+        await warte(tester);
+        await tippe(tester, find.text(textFuer('de', 'panic')));
+        await tester.runAsync(() async {
+          kern.beimLoeschen = Completer<void>()
+            ..future.ignore()
+            ..completeError(nein);
+          await tester.tap(loeschen.last);
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        });
+        await warte(tester);
+        expect(ben, findsNothing);
+        expect(st.verlaeufe, isEmpty);
+        expect(st.hatIdentitaet, isFalse);
+        expect(find.text(textFuer('de', 'wipeFailed')), findsOneWidget);
+        kern.beimLoeschen = null;
+        await tester.runAsync(() async {
+          await tester.tap(loeschen.last);
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        });
+        await warte(tester);
+        expect(find.text(textFuer('de', 'wipeFailed')), findsNothing);
+        expect(find.text(textFuer('de', 'wiped')), findsOneWidget);
+      });
+    });
+  }
+
+  testWidgets('AN DER SPERRE STEHT NIE DER NAME EINES FEHLERS', (tester) async {
+    // Gesperrt, aber ohne Tresor dahinter.
+    await auf(tester, voll: false, () async {
+      st
+        ..faktoren = [
+          KeySlot(
+              id: 'pw', kind: UnlockFactorKind.passphrase, label: 'Passwort', createdAt: 0,
+              nonce: Uint8List(12), cipherText: Uint8List(32), mac: Uint8List(16)),
+        ]
+        ..gesperrt = true
+        ..vergissFehler();
+      await tester.runAsync(() => st.setzeEinstellungen(st.einstellungen));
+      await warte(tester);
+      await tester.enterText(mit('sperre-passwort'), 'egal');
+      await tippe(tester, find.text(textFuer('de', 'unlock')));
+      expect(find.textContaining('Exception'), findsNothing);
+      expect(find.text(textFuer('de', 'n_sperre.nichtPruefbar')), findsOneWidget);
     });
   });
 

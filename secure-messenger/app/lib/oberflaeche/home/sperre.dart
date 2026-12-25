@@ -24,7 +24,12 @@ extension _Sperre on _HomeState {
         GeraetKannNicht(grund: 'n_sperre.geraet.keineSperre') when st.gesperrt =>
           _ungueltigText(UnlockFactorKind.deviceCredential),
         GeraetKannNicht(:final grund) => t(grund),
-        _ => stickMeldung(e, t),
+        // NIE DER NAME DES FEHLERS am Sperrbildschirm: fehlt etwa das
+        // Schluesselfach, hilft nur ein Neustart oder die zwoelf Woerter.
+        _ => switch (stickMeldung(e, t)) {
+            final s when s == '$e' && st.gesperrt => t('n_sperre.nichtPruefbar'),
+            final s => s,
+          },
       };
 
   /// Warum der Fingerabdruck (oder die Geraetesperre) nicht mehr gilt, und was
@@ -441,7 +446,7 @@ extension _Sperre on _HomeState {
       if (fehler == null) _sperrHilfe = false;
       restoreFehler = fehler == null ? null : t(fehler);
     });
-    if (fehler == null) {
+    if (fehler == null && !st.gesperrt) {
       await _bieteNeueSperre(t(st.faktoren.isEmpty
           ? 'n_sperre.neuNachSchaden'
           : 'n_sperre.neuNachWoertern'));
@@ -545,10 +550,11 @@ extension _Sperre on _HomeState {
       await st.allesLoeschen();
     } on Object {
       if (!mounted) return;
-      setState(() {
-        _oeffnetGerade = false;
-        lockFehler = t('wipeFailed');
-      });
+      _oeffnetGerade = false;
+      _sperrHilfe = false;
+      lang = sprache;
+      _setzeMeldetexte();
+      _zeigeLoeschenGescheitert();
       return;
     }
     if (!mounted) return;

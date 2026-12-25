@@ -20,10 +20,12 @@ import 'package:bitdm/core/messenger_core.dart' show Contact;
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/data.dart' show shortId;
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/apple_teile.dart' show zeigeBlatt;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/woerter_probe_hilfe.dart';
@@ -52,6 +54,23 @@ class KernMitSpitzname extends FakeMessengerCore {
 }
 
 void main() {
+  testWidgets('NEBEN EINEM BLATT heisst die Flaeche "Schließen", nicht "Gitter"',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        locale: const Locale('de'),
+        supportedLocales: const [Locale('de')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: Builder(
+            builder: (ctx) => TextButton(
+                onPressed: () => zeigeBlatt<void>(
+                    context: ctx, builder: (_) => const SizedBox(height: 100)),
+                child: const Text('auf')))));
+    await tester.tap(find.text('auf'));
+    await tester.pumpAndSettle();
+    final flaeche = tester.widgetList<ModalBarrier>(find.byType(ModalBarrier)).last;
+    expect(flaeche.semanticsLabel, 'Schließen');
+  });
+
   late AppState st;
 
   setUp(() async {

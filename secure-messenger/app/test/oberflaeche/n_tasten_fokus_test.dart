@@ -2,6 +2,7 @@
 // hinsieht: Strg + F von ueberall, Alt + Pfeil und Escape aus der Suche
 // (r8-linux der Nacht 2026-12-22, Fund 1, 3 und 8).
 
+import 'package:bitdm/data.dart' show textFuer;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,6 +76,56 @@ void main() {
       await mit(tester, alt, LogicalKeyboardKey.arrowDown);
       expect(hatFokus(tester, schreibzeile), isTrue);
     }, plattform: plattform);
+  }
+
+  for (final groesse in const [Size(1280, 800), Size(600, 800)]) {
+    aufPlattform('TAB ERREICHT VERBINDUNG, FILTER UND REITER, ENTER WAEHLT, '
+        '${groesse.width.round()} breit', (tester) async {
+      await starteApp(tester, groesse: groesse);
+      bool hier(Finder f) {
+        final knoten = FocusManager.instance.primaryFocus;
+        final fokus = knoten is FocusScopeNode ? null : knoten?.context;
+        if (fokus == null) return false;
+        var drin = false;
+        f.evaluate().single.visitAncestorElements((e) => !(drin = e == fokus));
+        return drin;
+      }
+
+      final ziele = {
+        for (final f in ['alle', 'ungelesen', 'gruppen', 'stern'])
+          f: find.byKey(ValueKey('filter-$f')),
+        'verbunden': find.byKey(const ValueKey('verbindungsstand')),
+        'Chats': find.text('CHATS').last,
+        'Meine ID': find.text('MY ID').last,
+        'Einstellungen': find.text('SETTINGS').last,
+      };
+      final offen = {...ziele.keys};
+      for (var i = 0; i < 40 && offen.isNotEmpty; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        offen.removeWhere((z) => hier(ziele[z]!));
+      }
+      expect(offen, isEmpty, reason: 'mit Tab nicht erreichbar');
+
+      Future<void> druecke(String ziel) async {
+        for (var i = 0; i < 40 && !hier(ziele[ziel]!); i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await warte(tester);
+      }
+
+      final halt = tester.ensureSemantics();
+      await druecke('gruppen');
+      expect(tester.getSemantics(ziele['gruppen']!), isSemantics(
+          label: 'Groups', isButton: true, isSelected: true,
+          hasEnabledState: true, isEnabled: true, hasTapAction: true));
+      halt.dispose();
+      await druecke('Einstellungen');
+      expect(textMit(textFuer('en', 'general')), findsWidgets,
+          reason: 'die Einstellungen gingen nicht auf');
+    }, plattform: TargetPlatform.linux);
   }
 
   aufPlattform('ESCAPE BEI LEERER SUCHE GEHT INS SCHREIBFELD ZURUECK', (tester) async {

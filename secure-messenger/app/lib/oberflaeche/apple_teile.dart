@@ -333,8 +333,17 @@ class GlasTafel extends StatelessWidget {
         ? tafel()
         : AnimatedBuilder(
             animation: auf,
-            builder: (_, _) =>
-                tafel(blende: true, weg: auf.status == AnimationStatus.reverse, sicht: auf));
+            builder: (_, _) {
+              // BEIM GEHEN SIND WORTE UND GLAS ZUGLEICH WEG, nach gut 0,1 s (GlasEbene.swift,
+              // blende). Sonst steht die Schrift ohne ihr Glas ueber dem, was darunter liegt.
+              final weg = auf.status == AnimationStatus.reverse;
+              return tafel(
+                  blende: true,
+                  weg: weg,
+                  sicht: weg
+                      ? AlwaysStoppedAnimation(((auf.value - .6) / .4).clamp(0.0, 1.0))
+                      : auf);
+            });
   }
 }
 
@@ -922,6 +931,8 @@ Future<T?> zeigeBlatt<T>({
         isScrollControlled: isScrollControlled,
         useSafeArea: useSafeArea,
         shape: shape,
+        // Flutters Vorgabe liest die Flaeche daneben als "Gitter" vor.
+        barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
         builder: builder);
   }
   return showDialog<T>(

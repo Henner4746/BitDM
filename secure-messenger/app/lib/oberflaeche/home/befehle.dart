@@ -142,7 +142,9 @@ extension _Befehle on _HomeState {
                 const SizedBox(width: 10),
                 Expanded(child: Text(
                     b == 'theme'
-                        ? _themen.map((th) => th.id.toLowerCase()).join(' · ')
+                        ? _themen
+                            .map((th) => th.nameIn(lang).toLowerCase().replaceAll(' ', ''))
+                            .join(' · ')
                         : t('cmd_$b'),
                     maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: mono(size: 10.5, color: p.dim, height: 1.4))),
@@ -379,6 +381,10 @@ extension _Befehle on _HomeState {
     await _zeigeEingabe(
       titel: t('pollNew'),
       gefuellt: () => [frage, ...optionen].any((f) => f.text.trim().isNotEmpty),
+      felder: () => [frage, ...optionen],
+      bereit: () =>
+          frage.text.trim().isNotEmpty &&
+          optionen.where((o) => o.text.trim().isNotEmpty).length >= 2,
       inhalt: (neu) => [
         _eingabeFeld(frage, t('pollQuestion'), max: Umfrage.maxFrage, zuerst: true),
         if (_apple != null)

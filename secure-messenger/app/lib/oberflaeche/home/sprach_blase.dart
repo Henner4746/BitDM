@@ -97,7 +97,7 @@ extension _SprachBlase on _HomeState {
                           [
                             if (dran) dauerText(s.stand),
                             if (ganz != null) dauerText(ganz),
-                          ].join(' / ').ifLeer(groesseText(a.groesse)),
+                          ].join(' / ').ifLeer(groesseText(a.groesse, lang)),
                           key: ValueKey('sprache-zeit-${a.messageId}'),
                           // NUR DIE LAENGE, nicht der laufende Stand: der
                           // zaehlte sonst in die eigene Nachricht hinein.
@@ -149,11 +149,11 @@ extension _SprachBlase on _HomeState {
             builder: (_, f) => anhangKopf(t('voice'), a.groesse,
                 statt: [
                   if (f.data case final d?) dauerText(d),
-                  groesseText(a.groesse),
+                  groesseText(a.groesse, lang),
                 ].join(' · '),
                 ansage: [
                   if (f.data case final d?) _dauerAnsage(d),
-                  groesseText(a.groesse),
+                  groesseText(a.groesse, lang),
                 ].join(', ')),
           ),
           const SizedBox(height: Masse.nah),

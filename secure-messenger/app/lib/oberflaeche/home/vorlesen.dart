@@ -136,6 +136,7 @@ extension _Vorlesen on _HomeState {
       Semantics(
         container: true,
         button: true,
+        enabled: true,
         selected: gewaehlt,
         label: neu == 0
             ? name

@@ -226,6 +226,7 @@ class GlasSchwund extends CustomPainter {
     required this.grund,
     required this.kopf,
     required this.fuss,
+    this.bogen = false,
     this.tastatur = 0,
     this.gerollt,
     this.deckend = false,
@@ -239,6 +240,9 @@ class GlasSchwund extends CustomPainter {
   static const hinterTitel = 0.95, amRand = 0.95, anKapsel = 0.86;
 
   final bool dunkel;
+
+  /// Der Kopf eines Blatts ueber die ganze Hoehe (apple_bogen.dart).
+  final bool bogen;
 
   /// Unter diesen Formen nicht; [wo] sagt, wo dieser Maler gerade liegt.
   final GlasFormen? formen;
@@ -257,12 +261,26 @@ class GlasSchwund extends CustomPainter {
 
   /// Wie stark er bei [y] deckt, gezaehlt vom Rand des Schirms.
   @visibleForTesting
-  static List<(double, double)> oben(double kopf, {double? gerollt, bool dunkel = false}) {
+  static List<(double, double)> oben(double kopf,
+      {double? gerollt, bool dunkel = false, bool bogen = false}) {
     // Die letzten acht Punkt des Kopfs sind Luft unter den Kapseln, und so viel darunter
     // beginnt in Ruhe die erste Nachricht.
     if (gerollt == null) return [(0, amRand), (math.max(0, kopf - 8), anKapsel), (kopf + 8, 0)];
     final an = (gerollt / 20).clamp(0.0, 1.0);
     final lang = dunkel ? 1.6 : 1.0;
+    // IM BLATT IST DIE KANTE OBEN SICHTBAR, und darunter sitzt der Griff: dort steht gar
+    // nichts mehr. Bis unter die Knoepfe bleiben hoechstens 4 %, ihre Kante liegt acht Punkt
+    // ueber dem Ende des Kopfs.
+    if (bogen) {
+      return [
+        (0, an),
+        (16, an),
+        (kopf - 2, .96 * an),
+        (kopf + 8, .6 * an),
+        (kopf + 18 * lang, .22 * an),
+        (kopf + 30 * lang, 0),
+      ];
+    }
     return [
       (0, .97 * an),
       (math.max(0, kopf - 12), hinterTitel * an),
@@ -341,7 +359,7 @@ class GlasSchwund extends CustomPainter {
         ..restore();
     }
 
-    band(0, 1, _dichter(oben(kopf, gerollt: gerollt?.value, dunkel: dunkel)));
+    band(0, 1, _dichter(oben(kopf, gerollt: gerollt?.value, dunkel: dunkel, bogen: bogen)));
     final hoch = fuss - tastatur;
     if (hoch > 0) band(size.height - tastatur, -1, _dichter(unten(hoch)));
   }

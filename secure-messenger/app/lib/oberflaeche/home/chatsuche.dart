@@ -181,7 +181,7 @@ extension _Chatsuche on _HomeState {
                     maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: doto(size: 13, weight: FontWeight.w600, color: p.ink, spacing: 0.8)),
                 const SizedBox(height: 2),
-                Text(auszug(m), maxLines: 2, overflow: TextOverflow.ellipsis,
+                EmojiText(auszug(m), maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: mono(size: 12, color: p.muted)),
               ]),
             ),

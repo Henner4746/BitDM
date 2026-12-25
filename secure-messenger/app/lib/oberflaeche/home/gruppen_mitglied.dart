@@ -32,6 +32,10 @@ extension _GruppenMitglied on _HomeState {
             ? 'n_gruppen.blockiert'
             : switch (kontakt?.state) {
                 ContactState.active => 'n_gruppen.istKontakt',
+                ContactState.outgoingPending when st.einstellungen.nurNahbereich =>
+                  'n_gruppen.angefragtNurNah',
+                ContactState.outgoingPending when st.anfrageWartetAufNetz(kontakt!) =>
+                  'n_kontaktweg.wartetAufNetz',
                 ContactState.outgoingPending => 'n_gruppen.angefragt',
                 ContactState.incomingPending => 'n_gruppen.fragtAn',
                 _ => 'n_gruppen.keinKontakt',
@@ -249,7 +253,7 @@ extension _GruppenMitglied on _HomeState {
                         child: Text(t('n_gruppen.reaktionWeg'),
                             style: mono(size: 11, color: p.accLight)),
                       ),
-                    Text(e.value, style: const TextStyle(fontSize: 18)),
+                    EmojiText(e.value, style: const TextStyle(fontSize: 18)),
                   ])),
           ]);
 

@@ -26,18 +26,25 @@ class _FunkAttrappe implements Nahfunk {
       throw UnsupportedError('${i.memberName} wird hier nicht gebraucht');
 }
 
+/// Ein Kern, dessen Leitung wegbleibt, solange [ohneNetz] gilt.
+class _Kern extends FakeMessengerCore {
+  bool ohneNetz = false;
+  @override
+  Future<void> connect() async => ohneNetz ? null : super.connect();
+}
+
 const _fremd = 'bitdmDEMOzoe5qp2m9x4tvb8hrsj3nc5wdy6zfmq2lx7wab';
 const _gid = 'g-abcdefghijklmnopqrstuv';
 
 void main() {
-  late FakeMessengerCore kern;
+  late _Kern kern;
   late AppState st;
 
   setUp(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
             const MethodChannel('bitdm/fenster'), (_) async => true);
-    kern = FakeMessengerCore();
+    kern = _Kern();
     st = AppState(kern)..funk = _FunkAttrappe();
   });
 
@@ -146,6 +153,26 @@ void main() {
     await warte(tester, 2400);
   });
 
+  testWidgets('OHNE NETZ steht am Mitglied nicht "gesendet"', (tester) async {
+    await zurListe(tester);
+    await gruppe(tester);
+    kern.ohneNetz = true;
+    await tester.runAsync(kern.disconnect);
+    await zumBlatt(tester);
+    await tippe(tester, find.byKey(const ValueKey('mitglied-$_fremd')));
+    await tippe(tester, find.text('ADD AS CONTACT'));
+    String stand() =>
+        tester.widget<Text>(find.byKey(const ValueKey('mitglied-stand'))).data!;
+    expect(stand(), startsWith('Saved, but not sent yet.'));
+
+    // Verbunden: jetzt ist sie hinaus.
+    kern.ohneNetz = false;
+    await tester.runAsync(kern.connect);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(stand(), isNot(startsWith('Saved')));
+    await warte(tester, 2400);
+  });
+
   testWidgets('NUR IN DER NAEHE: die Anfrage wartet auf den Schalter, nicht auf '
       'eine Verbindung', (tester) async {
     await zurListe(tester);
@@ -156,6 +183,7 @@ void main() {
     await tippe(tester, find.byKey(const ValueKey('mitglied-$_fremd')));
     await tippe(tester, find.text('ADD AS CONTACT'));
     expect(find.textContaining('once you switch that off'), findsOneWidget);
+    expect(find.textContaining('request sent'), findsNothing);
     expect(find.textContaining('as soon as there is a connection'), findsNothing);
     await warte(tester, 2400);
   });

@@ -23,6 +23,10 @@ extension _EingabeDialog on _HomeState {
   /// [tunKey] nennt den Knopf, wo ihn schon jemand unter einem eigenen Namen
   /// kennt. [ausserdem] ist ein dritter Knopf ganz links, etwa "Name löschen".
   /// [frage] ersetzt die allgemeine Rueckfrage "Eingaben verwerfen?".
+  ///
+  /// [bereit]: auf dem iPhone bleibt der Haken grau, bis alles da ist, was es
+  /// braucht. Er haengt an [felder] und an allem, was [inhalt] neu baut.
+  /// Anderswo bleibt der Knopf bedienbar und sagt, was fehlt.
   Future<void> _zeigeEingabe({
     required String titel,
     required bool Function() gefuellt,
@@ -32,6 +36,8 @@ extension _EingabeDialog on _HomeState {
     Key tunKey = const ValueKey('eingabe-tun'),
     ({Key key, String text, void Function(BuildContext ctx) tu})? ausserdem,
     ({String titel, String text})? frage,
+    bool Function()? bereit,
+    List<TextEditingController> Function()? felder,
   }) {
     // Das Fenster bleibt offen, bis es ging. Ein zweiter Tipp in dieser Zeit
     // schickte sonst eine zweite Umfrage.
@@ -79,6 +85,9 @@ extension _EingabeDialog on _HomeState {
               schliessen: t('cancel'),
               zu: () => unawaited(Navigator.maybePop(ctx)),
               haken: (name: tun, tun: los(ctx, neu), key: tunKey),
+              hakenWartet: bereit == null
+                  ? null
+                  : (auf: Listenable.merge(felder?.call() ?? const []), bis: bereit),
               kinder: [
                 ...inhalt(neu),
                 if (ausserdem != null) ...[
@@ -206,6 +215,7 @@ extension _EingabeDialog on _HomeState {
         focusNode: fokus,
         autofocus: zuerst,
         maxLength: max,
+        textCapitalization: TextCapitalization.sentences,
         enableIMEPersonalizedLearning: false,
         textInputAction: zuletzt
             ? (beiFertig == null || !_amRechner

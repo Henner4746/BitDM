@@ -693,23 +693,7 @@ extension _AppleHand on _HomeState {
         ),
       ...hinweise,
       const SizedBox(height: 12),
-      ..._gruppiert([
-        _appleSchalterZeile(t('torTitle'), st.torBeimStart,
-            () => st.waehleTorBeimStart(!st.torBeimStart),
-            key: const ValueKey('tor-beim-start')),
-        if (_einladungen.wartend == null)
-          KeyedSubtree(
-            key: const ValueKey('onboard-einladung'),
-            child: settingCard(
-              onTap: _nimmEinladungAusAblage,
-              child: Row(children: [
-                Expanded(child: Text(t('n_einladen.habeEinladung'), style: _zeilenTitel)),
-                const SizedBox(width: 12),
-                _weiterPfeil,
-              ]),
-            ),
-          ),
-      ]),
+      ..._gruppiert(_appleStartZeilen()),
       if (st.torBeimStart) ...[
         const SizedBox(height: 8),
         leise(t('n_sicher.torBeimStart'), key: const ValueKey('tor-beim-start-text')),

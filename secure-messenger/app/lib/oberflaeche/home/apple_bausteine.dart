@@ -235,7 +235,7 @@ extension _AppleBausteine on _HomeState {
         // Auf Glas nur ein Hauch: eine deckende Flaeche naehme ihm die Durchsicht.
         child: Builder(
             builder: (ctx) => ColoredBox(
-                color: GlasBlatt.umgibt(ctx)
+                color: GlasBlatt.umgibt(ctx) || _AufGlas.umgibt(ctx)
                     ? _apple!.fuellZart
                     : HandBogen.umgibt(ctx)
                         ? _apple!.gruppeHoch

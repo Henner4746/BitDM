@@ -29,12 +29,16 @@ class Abzug extends SingleChildRenderObjectWidget {
 
   final String kennung;
 
+  /// In der Karte obenauf steht dieselbe Zeile noch einmal ([_Karte]). Gefunden werden soll
+  /// weiter die in der Liste.
+  String _fuer(BuildContext context) => _Karte.umgibt(context) ? '' : kennung;
+
   @override
-  RenderAbzug createRenderObject(BuildContext context) => RenderAbzug(kennung);
+  RenderAbzug createRenderObject(BuildContext context) => RenderAbzug(_fuer(context));
 
   @override
   void updateRenderObject(BuildContext context, RenderAbzug renderObject) =>
-      renderObject.kennung = kennung;
+      renderObject.kennung = _fuer(context);
 }
 
 class RenderAbzug extends RenderRepaintBoundary {
@@ -96,8 +100,9 @@ class RenderAbzug extends RenderRepaintBoundary {
 /// anders zeigen.
 ///
 /// [oben] steht darueber (die Reaktionen). [rechts]: an der rechten Kante ausgerichtet.
-/// [karte]: es bekommt einen eigenen Grund, weil es selbst keinen hat (eine Zeile der Liste).
-/// [ansage] liest die Vorlesefunktion statt des Bilds.
+/// [karte]: eine Zeile der Liste. Sie bekommt einen eigenen Grund, weil sie selbst keinen hat,
+/// und wird NEU GEBAUT statt als Bild gezeigt: neben dem Menue ist nur die halbe Breite, und
+/// verkleinert waere sie nicht mehr zu lesen. [ansage] liest die Vorlesefunktion dafuer.
 bool zeigeGehalten(
   BuildContext context, {
   required RenderAbzug? was,
@@ -106,10 +111,10 @@ bool zeigeGehalten(
   required bool rechts,
   required double breite,
   required String ansage,
-  bool karte = false,
+  Widget Function()? karte,
 }) {
   const mehr = 8.0;
-  final bild = was?.bild(View.of(context).devicePixelRatio, karte ? 0 : mehr);
+  final bild = was?.bild(View.of(context).devicePixelRatio, karte == null ? mehr : 0);
   if (was == null || bild == null) return false;
   final lage = was.lage;
   showGeneralDialog<void>(
@@ -125,7 +130,8 @@ bool zeigeGehalten(
       was: was,
       bild: bild,
       lage: lage,
-      mehr: karte ? 0 : mehr,
+      mehr: mehr,
+      karte: karte,
       menue: menue,
       oben: oben,
       rechts: rechts,
@@ -144,6 +150,7 @@ class _Gehalten extends StatefulWidget {
     required this.bild,
     required this.lage,
     required this.mehr,
+    required this.karte,
     required this.menue,
     required this.oben,
     required this.rechts,
@@ -156,6 +163,7 @@ class _Gehalten extends StatefulWidget {
   final ui.Image bild;
   final Rect lage;
   final double mehr, breite;
+  final Widget Function()? karte;
   final Widget Function(BuildContext ctx, StateSetter neu) menue;
   final Widget Function(BuildContext ctx, StateSetter neu)? oben;
   final bool rechts;
@@ -173,10 +181,18 @@ class _GehaltenState extends State<_Gehalten> {
   void initState() {
     super.initState();
     widget.was.verborgen = true;
+    widget.auf.addStatusListener(_wiederDa);
+  }
+
+  /// MIT DEM LETZTEN BILD ist die Zeile darunter wieder da. Erst beim Abbauen waere sie ein
+  /// Bild lang ganz weg.
+  void _wiederDa(AnimationStatus s) {
+    if (s == AnimationStatus.dismissed) widget.was.verborgen = false;
   }
 
   @override
   void dispose() {
+    widget.auf.removeStatusListener(_wiederDa);
     _weg.dispose();
     widget.was.verborgen = false;
     widget.bild.dispose();
@@ -198,7 +214,7 @@ class _GehaltenState extends State<_Gehalten> {
           scale: Tween(begin: Bewegung.aus(context) ? 1.0 : .55, end: 1.0).animate(_weg),
           child: GlasTafel(rundung: rundung, menue: true, auf: widget.auf, child: kind),
         );
-    final karte = widget.mehr == 0;
+    final karte = widget.karte;
     final blatt = GlasBlatt(
       child: MediaQuery.removePadding(
         context: context,
@@ -208,16 +224,16 @@ class _GehaltenState extends State<_Gehalten> {
             if (!eigenesGlas) IgnorePointer(child: GlasGrund(auf: widget.auf)),
             CustomMultiChildLayout(
               delegate: _Anordnung(
-                  auf: _weg, lage: widget.lage, rand: rand, rechts: widget.rechts, karte: karte),
+                  auf: _weg, lage: widget.lage, rand: rand, rechts: widget.rechts, karte: karte != null),
               children: [
                 LayoutId(
                   id: _Teil.bild,
                   child: Semantics(
                     container: true,
                     label: widget.ansage,
-                    child: CustomPaint(
-                        painter: _Bild(widget.bild, widget.mehr,
-                            karte ? (f.dunkel ? f.gruppe : f.grund) : null, widget.lage.size)),
+                    child: karte == null
+                        ? CustomPaint(painter: _Bild(widget.bild, widget.mehr, widget.lage.size))
+                        : _Karte(grund: f.dunkel ? f.gruppe : f.grund, child: karte()),
                   ),
                 ),
                 if (widget.oben case final oben?)
@@ -254,24 +270,34 @@ class _GehaltenState extends State<_Gehalten> {
   }
 }
 
+/// Eine Zeile der Liste als Karte, in Originalgroesse auf der Breite, die da ist.
+class _Karte extends InheritedWidget {
+  _Karte({required Color grund, required Widget child})
+      : super(
+            child: ClipRSuperellipse(
+                borderRadius: BorderRadius.circular(22),
+                child: Material(
+                    color: grund,
+                    child: IgnorePointer(child: ExcludeSemantics(child: child)))));
+
+  static bool umgibt(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_Karte>() != null;
+
+  @override
+  bool updateShouldNotify(_Karte alt) => false;
+}
+
 /// Das Gehaltene, so gross, wie es angeordnet wird.
 class _Bild extends CustomPainter {
-  const _Bild(this.bild, this.mehr, this.grund, this.ganz);
+  const _Bild(this.bild, this.mehr, this.ganz);
 
   final ui.Image bild;
   final double mehr;
-  final Color? grund;
   final Size ganz;
 
   @override
   void paint(Canvas canvas, Size size) {
     final massstab = size.width / ganz.width;
-    if (grund case final g?) {
-      final form = RSuperellipse.fromRectAndRadius(Offset.zero & size, const Radius.circular(22));
-      canvas
-        ..clipRSuperellipse(form)
-        ..drawRSuperellipse(form, Paint()..color = g);
-    }
     canvas.drawImageRect(
         bild,
         Rect.fromLTWH(0, 0, bild.width.toDouble(), bild.height.toDouble()),
@@ -280,7 +306,7 @@ class _Bild extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Bild alt) => alt.bild != bild || alt.grund != grund;
+  bool shouldRepaint(_Bild alt) => alt.bild != bild;
 }
 
 enum _Teil { bild, oben, menue }
@@ -308,23 +334,27 @@ class _Anordnung extends MultiChildLayoutDelegate {
     final platz = rand.deflateRect(Offset.zero & size);
     final lose = BoxConstraints.loose(platz.size);
     final o = hasChild(_Teil.oben) ? layoutChild(_Teil.oben, lose) : Size.zero;
-    final m = layoutChild(_Teil.menue, lose);
     final obenHoch = o.isEmpty ? 0.0 : o.height + _luft;
-    // Eine Zeile reicht von Rand zu Rand; angehoben ist sie eine Karte mit Luft darum.
-    final voll = karte ? (platz.width / lage.width).clamp(0.0, 1.0) : 1.0;
+    // HOCHKANT IST DANEBEN KEIN PLATZ fuer eine Zeile. Dann rollt eben das Menue.
+    final m = layoutChild(
+        _Teil.menue,
+        karte && platz.width < 520
+            ? lose.copyWith(maxHeight: math.max(0, platz.height - obenHoch - _luft - lage.height))
+            : lose);
     final frei = platz.height - obenHoch - m.height - _luft;
-    final daneben = frei < math.min(lage.height * voll, _mindestens);
-    final double mass;
+    final daneben = frei < (karte ? lage.height : math.min(lage.height, _mindestens));
+    // Eine Zeile reicht von Rand zu Rand; angehoben ist sie eine Karte mit Luft darum. SIE
+    // WIRD SCHMALER, NICHT KLEINER: der Name bleibt so gross, wie er war.
+    Size gross(double breit, double hoch) => karte
+        ? Size(math.min(lage.width, breit), math.min(lage.height, hoch))
+        : lage.size * [1.0, breit / lage.width, hoch / lage.height].reduce(math.min);
     final Rect ziel;
     if (!daneben) {
-      mass = math.min(voll, frei / lage.height);
-      final g = lage.size * mass;
+      final g = gross(platz.width, frei);
       ziel = _kante(platz, g,
           lage.top.clamp(platz.top + obenHoch, platz.bottom - m.height - _luft - g.height));
     } else {
-      final breit = platz.width - m.width - 12;
-      mass = [voll, breit / lage.width, (platz.height - obenHoch) / lage.height].reduce(math.min);
-      final g = lage.size * mass;
+      final g = gross(platz.width - m.width - 12, platz.height - obenHoch);
       ziel = _kante(platz, g, lage.top.clamp(platz.top + obenHoch, platz.bottom - g.height));
     }
     final t = auf.value;
