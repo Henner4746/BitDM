@@ -152,6 +152,31 @@ class RuheDatei {
     }
   }
 
+  /// Wie viel Klartext in [datei] steckt, an ihrer Laenge abgelesen; ohne
+  /// unseren Kopf ist das die ganze Datei. -1, wenn keine Laenge aufgeht.
+  ///
+  /// DARAN FAELLT EIN REST AUF, dem schon der Kopf fehlt: er sieht aus wie eine
+  /// Klartextdatei von frueher, nur stimmt seine Groesse nicht. Laesst sich die
+  /// Datei nicht oeffnen, wirft es, denn das heisst nicht "beschaedigt".
+  static Future<int> klarGroesse(File datei) async {
+    final verschluesselt = await istVerschluesselt(datei);
+    final z = await datei.open();
+    try {
+      final laenge = await z.length();
+      if (!verschluesselt) return laenge;
+      final kopf = await z.read(kopfLaenge);
+      if (kopf.length != kopfLaenge) return -1;
+      final stueck = ByteData.sublistView(kopf).getUint32(magie.length + 1);
+      if (stueck < kleinstesStueck || stueck > groesstesStueck) return -1;
+      final rest = laenge - kopfLaenge;
+      final block = stueck + tagLaenge;
+      final klar = rest - (rest + block - 1) ~/ block * tagLaenge;
+      return rest < tagLaenge || klar < 0 ? -1 : klar;
+    } finally {
+      await z.close();
+    }
+  }
+
   // ────────────────────────────────────────────────────────── verschluesseln
 
   /// Verschluesselt [quelle] (beliebig lang, Stueck fuer Stueck) nach [ziel].

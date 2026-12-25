@@ -56,6 +56,7 @@ class TeilenEmpfang : Activity() {
                 // Nur, was BitDM wirklich nimmt — keine fremden Extras durchreichen.
                 putExtra(TeilenKanal.EXTRA_WEITERGEREICHT, true)
                 putExtra(TeilenKanal.EXTRA_ABGELEHNT, auszug.abgelehnt)
+                putExtra(TeilenKanal.EXTRA_GEKUERZT, auszug.gekuerzt)
                 auszug.text?.let { putExtra(Intent.EXTRA_TEXT, it) }
                 if (auszug.bilder.isNotEmpty()) {
                     putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(auszug.bilder))

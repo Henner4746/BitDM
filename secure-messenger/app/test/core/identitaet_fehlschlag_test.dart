@@ -16,6 +16,17 @@ import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:bitdm/core/secret_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Loescht nur, solange [belegt] nein sagt.
+class _EngerSpeicher extends InMemorySecretStore {
+  _EngerSpeicher(this.belegt);
+  final bool Function() belegt;
+  @override
+  Future<void> delete() async {
+    if (belegt()) throw const SchluesselspeicherException('voll');
+    await super.delete();
+  }
+}
+
 void main() {
   late Directory ordner;
   late String pfad;
@@ -65,6 +76,20 @@ void main() {
     final woerter = await kern.createIdentity();
     expect(await kern.getRecoveryPhrase(), woerter);
     expect(kern.isInitialized, isTrue);
+  });
+
+  test('ANLEGEN BEI VOLLEM GERAET: erst wenn die angefangene Datenbank weg ist, '
+      'laesst sich auch die Entropie loeschen', () async {
+    final eng = _EngerSpeicher(() => File(pfad).existsSync());
+    await kern.dispose();
+    kern = neuerKern(eng);
+    await kern.initialize();
+    final protokollImWeg = Directory('$pfad-wal')..createSync();
+    await expectLater(kern.createIdentity(), throwsA(anything));
+    expect(await eng.read(), isNull);
+    expect(kern.hasIdentity, isFalse);
+    protokollImWeg.deleteSync();
+    await kern.createIdentity();
   });
 
   test('WIEDERHERSTELLEN: gehoert die Datenbank zu anderen Woertern, bleibt '

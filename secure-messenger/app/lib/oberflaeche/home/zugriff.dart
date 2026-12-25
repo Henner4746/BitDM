@@ -225,7 +225,7 @@ extension _Zugriff on _HomeState {
     } on UnlockFailedException {
       if (mounted) setState(() => lockFehler = t('unlockFailed'));
     } catch (e) {
-      if (mounted) setState(() => lockFehler = '$e');
+      if (mounted) setState(() => lockFehler = _sperrFehler(e));
     } finally {
       if (mounted) setState(() => laeuftZeile = null);
     }
@@ -295,7 +295,7 @@ extension _Zugriff on _HomeState {
     try {
       await st.setzeSperrfrist(sekunden);
     } catch (e) {
-      if (mounted) setState(() => lockFehler = '$e');
+      if (mounted) setState(() => lockFehler = _sperrFehler(e));
     }
   }
 
@@ -317,7 +317,7 @@ extension _Zugriff on _HomeState {
     } on AnmeldungFehlgeschlagen catch (e) {
       if (mounted && !e.abgebrochen) setState(() => lockFehler = t(e.grund));
     } catch (e) {
-      if (mounted) setState(() => lockFehler = '$e');
+      if (mounted) setState(() => lockFehler = _sperrFehler(e));
     } finally {
       if (mounted) setState(() => laeuftZeile = null);
     }
@@ -409,7 +409,7 @@ extension _Zugriff on _HomeState {
         setState(() => lockFehler = t(ablehnungFuerPasswort(pw)));
       }
     } catch (e) {
-      if (mounted) setState(() => lockFehler = '$e');
+      if (mounted) setState(() => lockFehler = _sperrFehler(e));
     } finally {
       _pwLaeuft = false;
       if (mounted) setState(() {});

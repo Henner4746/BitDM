@@ -92,12 +92,19 @@ extension HintergrundEmpfang on AppState {
 
   /// Sieht nach, ob etwas da ist. Laeuft schon ein Blick, wartet der Aufruf
   /// auf dessen Ende — zwei gleichzeitig risse einander die Verbindung weg.
-  Future<void> blick() =>
-      _blickLauf ??= _blick().whenComplete(() => _blickLauf = null);
+  ///
+  /// DEN ANSTOSS PRUEFT JEDER RUF, auch mitten in einem Blick und bei offener
+  /// App: Android ruft, weil gerade eine App entfernt wurde (Empfangswecker.kt).
+  Future<void> blick() {
+    final laeuft = _blickLauf;
+    if (laeuft != null) return Future.wait([laeuft, _pruefeAnstoss()]);
+    return _blickLauf = _blick().whenComplete(() => _blickLauf = null);
+  }
 
   Future<void> _blick() async {
     if (!bereit) await boot();
-    if (_imVordergrund || _entsorgt) return;
+    if (_entsorgt) return;
+    if (_imVordergrund) return _pruefeAnstoss();
     // ZUERST EINE UEBERFAELLIGE SPERRE. Ihr Wecker ist ein Dart-Zeitgeber und
     // steht still, solange das Handy schlaeft; dieser Aufruf kommt aus dem
     // Schlaf. Ohne das hier bliebe BitDM bis zum naechsten Aufwachen offen.
@@ -343,6 +350,12 @@ extension HintergrundEmpfang on AppState {
     if (gesperrt) return pushFehlgeschlagen();
     await setzeEmpfangsTakt(EmpfangsTakt.viertelstunde);
     if (!_imVordergrund) await _starteHintergrundempfang();
+    // ERST DER WECKER, DANN DER SATZ, der ihn verspricht. Noch einmal, auch wenn
+    // der Plan schon gemeldet ist: stimmte er bei Android nicht, kaeme bis zu
+    // vier Stunden lang nichts an.
+    _gemeldeterPlan = null;
+    _meldePlan();
+    await _planLauf;
     await Benachrichtigungen.instanz.zeigeEmpfang(text: meldetexte.anstossWeg);
   }
 
@@ -357,7 +370,7 @@ extension HintergrundEmpfang on AppState {
     final plan = _plan();
     if (plan == _gemeldeterPlan) return;
     _gemeldeterPlan = plan;
-    unawaited(w.plane(plan));
+    _planLauf = w.plane(plan);
   }
 
   EmpfangsPlan _plan() {

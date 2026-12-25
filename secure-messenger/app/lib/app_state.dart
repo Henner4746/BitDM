@@ -41,6 +41,7 @@ import 'core/fern_codewort.dart';
 import 'core/fido/client_pin.dart';
 import 'core/fido/ctap.dart';
 import 'core/fido/stick_zugang.dart';
+import 'core/geraetespeicher.dart' show NichtFestgeschrieben;
 import 'core/gruppen_meldung.dart';
 import 'core/kontakt_meldung.dart';
 import 'core/lock/fach_ablage.dart';
@@ -1633,6 +1634,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void>? _blickLauf;
   DateTime? _letzterBlick;
   EmpfangsPlan? _gemeldeterPlan;
+  Future<void> _planLauf = Future<void>.value();
   Merkzettel? _merkzettel;
 
   /// Ob [einstellungen] die gespeicherten sind und nicht die ab Werk. Nach
@@ -3928,7 +3930,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       if (!verschlossen) {
         final zu = await WalletTresor.verschliesse(klar, schluessel);
         if (vorbei()) return;
-        await walletAblage.schreibe(zu);
+        try {
+          await walletAblage.schreibe(zu);
+        } on Object {
+          // Kein Platz. Die alte Ablage gilt weiter, und das naechste Laden
+          // versucht es wieder; zu sehen ist die Wallet trotzdem.
+        }
+        if (vorbei()) return;
       }
       final w = await _baueWallet(d);
       if (vorbei()) return;
@@ -5702,6 +5710,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         .contains(e.osError?.errorCode);
   }
 
+  /// Wie [_keinPlatz], und auch, wenn der Schluesselspeicher von Android nicht
+  /// auf die Platte kam (core/geraetespeicher.dart).
+  static bool istKeinPlatz(Object e) =>
+      _keinPlatz(e) ||
+      e is NichtFestgeschrieben ||
+      e is StorageException && e.cause is NichtFestgeschrieben;
+
   /// Waehrend eines Versands: die Ersatzkennung, unter der der Fortschritt
   /// laeuft, bevor es die Nachricht gibt.
   ///
@@ -6567,7 +6582,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   /// Was man sieht, solange BitDM zu ist — siehe app_state_anzeige.dart.
   ///
-  /// Wo Sprache und Thema fuer den Sperrbildschirm liegen. Null in Tests.
+  /// Wo das Aussehen des Sperrbildschirms liegt. Null in Tests.
   FachAblage? anzeigeAblage;
   AnzeigeMerker? _anzeigeMerker;
   Future<void> _anzeigeLauf = Future<void>.value();

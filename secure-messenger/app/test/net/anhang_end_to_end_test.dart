@@ -34,6 +34,7 @@ import 'package:bitdm/core/store/chat_repository.dart';
 import 'package:bitdm/core/store/encrypted_database.dart';
 import 'package:bitdm/core/store/signal_store_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/common.dart' show SqliteException;
 
 import '../support/lager_process.dart';
 import '../support/relay_process.dart';
@@ -546,6 +547,112 @@ void main() {
             reason: weg);
       }
     }, timeout: const Timeout(Duration(minutes: 3)));
+
+    // FUNKTIONSTEST 25.12.2026: fehlte schon der Kopf, hielt BitDM den Rest
+    // fuer eine Klartextdatei von frueher und gab ihn an das andere Programm.
+    // Die Groesse steht an der Nachricht, und an ihr faellt es auf.
+    test('IST VON DER KOPIE FAST NICHTS UEBRIG, WIRD DER ANHANG WIEDER HOLBAR; '
+        'eine Klartextdatei von frueher geht weiter auf', () async {
+      if (relay == null || lager == null) return;
+      final angekommen = bob.incomingMessages.first;
+      final quelle = await dateiMit(ordner, 5000, 'rest.bin');
+      final klar = await quelle.readAsBytes();
+      await alice.sendeAnhang(bob.myId, quelle);
+      final beiBob = await angekommen.timeout(const Duration(seconds: 20));
+      Future<AnhangEintrag> stand() async =>
+          (await bob.getAnhaenge(alice.myId))[beiBob.id]!;
+      final wege = <(String, Future<List<int>> Function())>[
+        ('Oeffnen', () async {
+          final f = await bob.entschluesselterAnhang(alice.myId, beiBob.id);
+          return f.readAsBytes();
+        }),
+        ('Vorschau', () => bob.anhangInhalt(alice.myId, beiBob.id)),
+        ('Stuecke', () async =>
+            [await for (final s in bob.anhangStuecke(alice.myId, beiBob.id)) ...s]),
+      ];
+
+      await bob.holeAnhang(alice.myId, beiBob.id);
+      final ganz = await File((await stand()).pfad!).readAsBytes();
+      for (final (was, inhalt) in <(String, List<int>)>[
+        ('leer', const []),
+        ('5 Byte', ganz.sublist(0, 5)),
+        ('10 Byte', ganz.sublist(0, 10)),
+        ('nur der Kopf', ganz.sublist(0, 31)),
+        ('lauter Nullen', Uint8List(ganz.length)),
+      ]) {
+        for (final (weg, lies) in wege) {
+          await File((await stand()).pfad!).writeAsBytes(inhalt, flush: true);
+          await expectLater(lies(), throwsA(isA<RuheDateiKaputt>()), reason: '$was, $weg');
+          expect((await stand()).zustand, AnhangZustand.angekuendigt, reason: '$was, $weg');
+          await bob.holeAnhang(alice.myId, beiBob.id);
+          expect(await lies(), klar, reason: '$was, $weg');
+        }
+      }
+
+      // NACH EINEM NEUSTART ebenso: die Umstellung alter Klartextdateien hat
+      // den Rest inzwischen verschluesselt, und er geht heil auf.
+      await File((await stand()).pfad!).writeAsBytes(ganz.sublist(0, 5), flush: true);
+      await bob.disconnect();
+      await bob.lock();
+      expect(await bob.initialize(), isTrue);
+      await bob.anhangUmstellung;
+      await expectLater(bob.entschluesselterAnhang(alice.myId, beiBob.id),
+          throwsA(isA<RuheDateiKaputt>()));
+      expect((await stand()).zustand, AnhangZustand.angekuendigt);
+      await bob.connect();
+      await bob.holeAnhang(alice.myId, beiBob.id);
+
+      // ECHTER KLARTEXT VON FRUEHER hat genau die Groesse, die an der
+      // Nachricht steht.
+      await File((await stand()).pfad!).writeAsBytes(klar, flush: true);
+      for (final (weg, lies) in wege) {
+        expect(await lies(), klar, reason: weg);
+        expect((await stand()).zustand, AnhangZustand.da, reason: weg);
+      }
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
+    // FUNKTIONSTEST 25.12.2026: beim Holen war der Datentraeger voll. Danach
+    // hiess es bis zum Neustart "wird schon geholt", auch mit freiem Platz.
+    for (final (was, bedingung) in [
+      ('SCHON AM ANFANG', ''),
+      ('ERST AM ENDE', 'WHEN NEW.zustand <> ${AnhangZustand.laedt.index} '),
+    ]) {
+      test('IST BEIM HOLEN KEIN PLATZ FUER DIE DATENBANK, $was: '
+          'mit freiem Platz geht es wieder', () async {
+        if (relay == null || lager == null) return;
+        final angekommen = bob.incomingMessages.first;
+        final quelle = await dateiMit(ordner, 5000, 'voll.bin');
+        await alice.sendeAnhang(bob.myId, quelle);
+        final beiBob = await angekommen.timeout(const Duration(seconds: 20));
+        // Alices eigene Kopie liegt im selben Ordner.
+        Future<Set<String>> dateien() async => {
+              await for (final f in Directory('${ordner.path}/anhaenge').list()) f.path,
+            };
+        final vorher = await dateien();
+        final gemeldet = <AnhangZustand>[];
+        final abo = bob.anhangAenderungen.listen((a) => gemeldet.add(a.zustand));
+        addTearDown(abo.cancel);
+
+        final roh = bob.datenbankFuerTest.raw
+          ..execute('CREATE TRIGGER voll BEFORE UPDATE ON anhaenge $bedingung'
+              "BEGIN SELECT RAISE(FAIL, 'database or disk is full'); END");
+        for (var i = 0; i < 2; i++) {
+          await expectLater(bob.holeAnhang(alice.myId, beiBob.id),
+              throwsA(isA<SqliteException>()), reason: 'Versuch ${i + 1}');
+          await Future<void>.delayed(Duration.zero);
+          expect((await bob.getAnhaenge(alice.myId))[beiBob.id]!.zustand,
+              isIn([AnhangZustand.angekuendigt, AnhangZustand.gescheitert]),
+              reason: 'sonst steht ein Balken da, hinter dem nichts laeuft');
+          expect(gemeldet.last, AnhangZustand.gescheitert);
+        }
+        expect(await dateien(), vorher,
+            reason: 'eine Datei, auf die nichts zeigt, nimmt nur Platz weg');
+
+        roh.execute('DROP TRIGGER voll');
+        await bob.holeAnhang(alice.myId, beiBob.id);
+        expect(await bob.anhangInhalt(alice.myId, beiBob.id), await quelle.readAsBytes());
+      }, timeout: const Timeout(Duration(minutes: 2)));
+    }
 
     test('EIGENES BLEIBT, WIE ES IST, auch wenn die Kopie beschaedigt ist', () async {
       if (relay == null || lager == null) return;

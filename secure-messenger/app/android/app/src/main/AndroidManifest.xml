@@ -327,6 +327,12 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
             </intent-filter>
+            <!-- Eine App ist weg, vielleicht die Push-App. Eine der wenigen
+                 Meldungen, die Android auch ohne laufendes BitDM zustellt. -->
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_FULLY_REMOVED"/>
+                <data android:scheme="package"/>
+            </intent-filter>
         </receiver>
 
         <!-- Der Anstoss des Verteilers (UnifiedPush). Der mitgelieferte Dienst

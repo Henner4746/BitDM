@@ -42,7 +42,7 @@ const Map<String, Map<String, String>> texteNSicher = {
     'n_sicher.walletUnlesbar':
         'The wallet on this device cannot be opened right now. Nothing was deleted. Try again, or restart the device.\n\nIf it stays like this, you can delete it and set it up again with its own 12 words.',
     'n_sicher.walletNichtGeloescht':
-        'The wallet could not be deleted. Restart the device and try again.',
+        'The wallet could not be deleted and is still here. Check that your device still has free space, then try again. If that does not help, restart the device.',
     'n_sicher.walletNahbereich':
         '“Nearby only” is on, so the wallet asks no server. Turn it off in the settings to see your balance and to send.',
 
@@ -84,7 +84,7 @@ const Map<String, Map<String, String>> texteNSicher = {
     'n_sicher.walletUnlesbar':
         'Die Wallet auf diesem Gerät geht gerade nicht auf. Gelöscht wurde nichts. Versuch es noch einmal oder starte das Gerät neu.\n\nBleibt es dabei, kannst du sie löschen und mit ihren eigenen 12 Wörtern neu einrichten.',
     'n_sicher.walletNichtGeloescht':
-        'Die Wallet ließ sich nicht löschen. Starte das Gerät neu und versuch es noch einmal.',
+        'Die Wallet ließ sich nicht löschen und ist noch da. Prüf, ob auf dem Gerät noch Platz ist, und versuch es noch einmal. Hilft das nicht, starte es neu.',
     'n_sicher.walletNahbereich':
         '„Nur in der Nähe“ ist an, deshalb fragt die Wallet keinen Server. Schalte es in den Einstellungen aus, um dein Guthaben zu sehen und zu senden.',
 

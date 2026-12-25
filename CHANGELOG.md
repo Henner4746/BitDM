@@ -74,6 +74,8 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Eine Sicherung mit Dateien braucht viel weniger Arbeitsspeicher, beim Erstellen und beim Einspielen. Im Browser entsteht sie weiter im Arbeitsspeicher.
 - Passt nicht alles hinein, nennt BitDM die Dateien, die fehlen. Beim Einspielen steht da, dass es läuft.
 - Ist eine geholte Datei auf deinem Gerät beschädigt, kannst du sie noch einmal holen.
+- War beim Holen kein Platz, geht es wieder, sobald welcher da ist. Bisher half erst ein Neustart von BitDM.
+- Teilst du einen sehr langen Text mit BitDM, sagt es, dass er gekürzt wurde (Android).
 - Reste abgebrochener Downloads räumt BitDM beim nächsten Start weg.
 - Sehr große Bilder zeigt BitDM nicht mehr im Chat an. Speichern kannst du sie weiter.
 
@@ -97,10 +99,12 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 **Empfang und Meldungen (Android).**
 
 - Hast du zwei Push-Apps, fragt BitDM, welche es nehmen soll.
-- Klappt der Anstoß nicht, steht der Grund gleich bei der Einstellung. Solange sieht BitDM selbst alle 15 Minuten nach, auch wenn die Push-App inzwischen fehlt.
+- Klappt der Anstoß nicht, steht der Grund gleich bei der Einstellung. Solange sieht BitDM selbst alle 15 Minuten nach.
+- Entfernst du die Push-App, merkt BitDM es sofort und sagt es.
 
 **Wallet.**
 
+- Ist dein Gerät voll, sagt BitDM es, wenn sich eine Wallet nicht anlegen oder löschen ließ (Android). Bisher sah es aus, als hätte es geklappt.
 - Bevor du echtes Geld sendest oder die Wallet löschst, fragt BitDM nach deiner Sperre, falls du eine eingerichtet hast.
 - Bevor du eine Adresse aus deiner Wallet in eine Zahlungsanfrage übernimmst, sieht BitDM nach, ob sie schon benutzt ist.
 - Eine Rechnung läuft auch im offenen Chat sichtbar ab.
@@ -108,6 +112,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 **Lesbar und vorlesbar.**
 
 - Stellst du die Schrift deines Geräts größer, zieht BitDM sofort mit, ohne Neustart.
+- Große Schrift und hoher Kontrast aus BitDM gelten auch am Sperrbildschirm nach einem Neustart.
 - Vorlesehilfen sagen Fehler am Sperrbildschirm, Knöpfe in Hinweisen und das × beim Hochladen und Holen an.
 - Filter, Reiter und die Knöpfe im Chat erreichst du auch mit der Tabulatortaste.
 - Dateigrößen und Beträge stehen auf Deutsch mit Komma.

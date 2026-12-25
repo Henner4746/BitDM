@@ -65,8 +65,15 @@ class FakeWecker implements Empfangswecker {
   Merkzettel zettel = const Merkzettel();
   EmpfangsPlan get plan => plaene.last;
 
+  /// Android braucht dafuer einen Moment.
+  Future<void> Function()? beimPlanen;
+
   @override
-  Future<void> plane(EmpfangsPlan p) async => plaene.add(p);
+  Future<void> plane(EmpfangsPlan p) async {
+    if (beimPlanen case final warte?) await warte();
+    plaene.add(p);
+  }
+
   @override
   Future<Merkzettel> merkzettel() async => zettel;
   int einstellungenGeoeffnet = 0;

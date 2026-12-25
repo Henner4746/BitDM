@@ -55,6 +55,17 @@ class EmpfangsPlanTest {
     }
 
     @Test
+    fun `nach dem Entfernen einer App nur fragen, wenn der Empfang am Anstoss haengt`() {
+        val anstoss = EmpfangsPlan(minuten = 240, kaltstart = false, dienst = false)
+        assertTrue(anstoss.anstossFraglich(maschineDa = true))
+        // Gesperrt und beendet: ein neuer Prozess koennte nicht antworten.
+        assertFalse(anstoss.anstossFraglich(maschineDa = false))
+        assertTrue(anstoss.copy(kaltstart = true).anstossFraglich(maschineDa = false))
+        assertFalse(anstoss.copy(minuten = 15, dienst = true).anstossFraglich(maschineDa = true))
+        assertFalse(EmpfangsPlan().anstossFraglich(maschineDa = true))
+    }
+
+    @Test
     fun `nie oefter als alle fuenfzehn Minuten`() {
         assertEquals(15 * 60_000L, EmpfangsPlan(minuten = 1).abstandMs)
         assertEquals(240 * 60_000L, EmpfangsPlan(minuten = 240).abstandMs)

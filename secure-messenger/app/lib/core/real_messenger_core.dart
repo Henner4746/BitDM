@@ -1055,8 +1055,11 @@ class RealMessengerCore implements MessengerCore {
     try {
       await _oeffne(entropie);
     } catch (_) {
-      await _nimmZurueck();
+      final weg = await _nimmZurueck();
       if (datenbankFrisch) await loescheDatenbank(databasePath);
+      // Bei vollem Geraet hat erst die angefangene Datenbank den Platz
+      // freigegeben, den das Loeschen im Schluesselspeicher braucht.
+      if (!weg) await _nimmZurueck();
       rethrow;
     }
     _warAbgemeldet = false;
@@ -1076,15 +1079,18 @@ class RealMessengerCore implements MessengerCore {
   /// nichts — beide schreiben nur, wenn vorher keine da war, und die zwoelf
   /// Woerter einer neuen hat noch niemand gesehen.
   ///
-  /// WIRFT NIE: gemeldet gehoert der Fehler, der hierher fuehrte.
-  Future<void> _nimmZurueck() async {
+  /// WIRFT NIE: gemeldet gehoert der Fehler, der hierher fuehrte. Rueckgabe: ob
+  /// sie weg ist.
+  Future<bool> _nimmZurueck() async {
     try {
       await lock();
       await secretStore.delete();
       _hatIdentitaet = false;
+      return true;
     } catch (_) {
       // Die Entropie liess sich nicht loeschen. Dann oeffnet der naechste
       // Start diese Identitaet.
+      return false;
     }
   }
 
@@ -6701,7 +6707,15 @@ class RealMessengerCore implements MessengerCore {
   @override
   Future<Map<String, AnhangEintrag>> getAnhaenge(String contactId) async {
     _fordereChat(contactId);
-    return _chats!.anhaenge(contactId);
+    return {
+      for (final MapEntry(key: id, value: a) in _chats!.anhaenge(contactId).entries)
+        // GERADE GEHOLT WIRD NUR, WAS WIRKLICH LAEUFT. War beim Scheitern der
+        // Datentraeger voll, steht in der Datenbank noch "laedt": der Balken
+        // blieb bis zum Neustart stehen, und Abbrechen tat nichts.
+        id: a.zustand == AnhangZustand.laedt && !_holAbbruch.containsKey((contactId, id))
+            ? a.copyWith(zustand: AnhangZustand.gescheitert)
+            : a,
+    };
   }
 
   @override
@@ -6906,8 +6920,6 @@ class RealMessengerCore implements MessengerCore {
     }
     final abbruch = _holAbbruch[laufend] = Abbruch();
 
-    _setzeAnhang(eintrag, AnhangZustand.laedt);
-
     // In den Anhangordner und NICHT in den allgemeinen Downloads-Ordner: was
     // hier liegt, gehoert zu einer Unterhaltung und verschwindet mit ihr.
     final ordner = _anhangOrdner;
@@ -6925,6 +6937,10 @@ class RealMessengerCore implements MessengerCore {
     // ein frischer Zufallsname, der nie eine vorhandene Datei trifft; der
     // angezeigte Name bleibt davon unberuehrt am Eintrag.
     try {
+      // IM TRY: bei vollem Datentraeger wirft schon dieses Schreiben. Davor
+      // blieb der Vermerk darueber stehen, und bis zum Neustart hiess jeder
+      // weitere Versuch "wird schon geholt" (Funktionstest vom 25.12.2026).
+      _setzeAnhang(eintrag, AnhangZustand.laedt);
       await ordner.create(recursive: true);
       final ziel = _freieAnhangDatei(ordner, eintrag.name);
       final fertig = await AnhangEmpfang(
@@ -6962,7 +6978,17 @@ class RealMessengerCore implements MessengerCore {
         } catch (_) {}
         throw const AnhangAbgebrochen();
       }
-      final da = _setzeAnhang(eintrag, AnhangZustand.da, pfad: fertig.path);
+      final AnhangEintrag da;
+      try {
+        da = _setzeAnhang(eintrag, AnhangZustand.da, pfad: fertig.path);
+      } catch (_) {
+        // Kein Platz mehr fuer den Eintrag. Auf die Datei zeigt nichts, und
+        // sie naehme den Platz weg, den die Datenbank braucht.
+        try {
+          await fertig.delete();
+        } catch (_) {}
+        rethrow;
+      }
       // ERST JETZT geht eine beschaedigte Kopie weg ([_oderKaputt]): die neue
       // ist vollstaendig da und eingetragen.
       final alt = eintrag.pfad;
@@ -6974,15 +7000,15 @@ class RealMessengerCore implements MessengerCore {
       // EIGENER ZUSTAND und nicht "gescheitert": nach vierzehn Tagen ist der
       // Block weg, und wer ihn schon geholt hat, hat ihn selbst weggeworfen.
       // "Noch einmal versuchen" waere hier eine Luege.
-      _setzeAnhang(eintrag, AnhangZustand.weg);
+      _haltFest(eintrag, AnhangZustand.weg);
       rethrow;
     } on AnhangAbgebrochen {
       // ZURUECK AUF ANFANG und nicht "gescheitert": es ist nichts
       // schiefgegangen, und derselbe Knopf holt ihn wieder.
-      _setzeAnhang(eintrag, AnhangZustand.angekuendigt);
+      _haltFest(eintrag, AnhangZustand.angekuendigt);
       rethrow;
     } catch (_) {
-      _setzeAnhang(eintrag, AnhangZustand.gescheitert);
+      _haltFest(eintrag, AnhangZustand.gescheitert);
       rethrow;
     } finally {
       _holAbbruch.remove(laufend);
@@ -7007,6 +7033,18 @@ class RealMessengerCore implements MessengerCore {
     final neu = e.copyWith(zustand: z, pfad: pfad);
     _anhangWechsel.add(neu);
     return neu;
+  }
+
+  /// Wie [_setzeAnhang], wenn das Holen schon gescheitert ist. Wirft nicht:
+  /// zaehlen soll, woran es lag, und nicht, dass sich auch das nicht mehr
+  /// aufschreiben liess. Die Oberflaeche erfaehrt es trotzdem.
+  void _haltFest(AnhangEintrag e, AnhangZustand z) {
+    if (_chats == null) return;
+    try {
+      _setzeAnhang(e, z);
+    } catch (_) {
+      _anhangWechsel.add(e.copyWith(zustand: z));
+    }
   }
 
   /// Die erste Pause nach einem Abriss beim Holen, kuerzer nur im Test: alle
@@ -7038,7 +7076,18 @@ class RealMessengerCore implements MessengerCore {
   /// nie dauerhaft). Empfangenes kann neu geholt werden, Eigenes nicht.
   Future<(AnhangEintrag, File)> _vorhandenerAnhang(String contactId, String messageId) async {
     final (eintrag, quelle) = _geholterAnhang(contactId, messageId);
-    if (await quelle.exists()) return (eintrag, quelle);
+    if (await quelle.exists()) {
+      // NICHT AN DER ERKENNUNG DES FORMATS VORBEI: fehlt auch der Kopf, gaelte
+      // der Rest als Klartextdatei von frueher und ginge ohne ein Wort an das
+      // andere Programm. Bei Empfangenem steht die genaue Groesse in der
+      // Anleitung, und mit einer anderen kam es nie an ([Rezept.ausText]).
+      if (eintrag.senderId != myId &&
+          await RuheDatei.klarGroesse(quelle) != eintrag.groesse) {
+        _oderKaputt(eintrag, const RuheDateiKaputt('die Groesse stimmt nicht'),
+            StackTrace.current);
+      }
+      return (eintrag, quelle);
+    }
     if (BrowserDateisystem.aktiv?.klemmt ?? false) throw const AnhangSpeicherKlemmt();
     _setzeAnhang(eintrag, _neuHolbar(eintrag) ? AnhangZustand.angekuendigt : AnhangZustand.weg);
     throw const AnhangFehltException();
