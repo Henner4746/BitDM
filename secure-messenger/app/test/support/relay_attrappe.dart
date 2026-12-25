@@ -103,6 +103,11 @@ class Relaylage {
   /// Relays (die prueft relay_server.py) — nur Ablage und Ausgabe.
   bool kenntListen = false;
   final listen = <String, Map<String, Object?>>{};
+
+  /// EIN RELAY BIS 2.3.1: kennt er zu einer Adresse keine Liste, nimmt er nur
+  /// Fassung 1 an (409 sonst). Per Vorgabe nimmt er wie der heutige auch eine
+  /// spaetere (docs/GERAETEABMELDUNG.md §8.3).
+  bool nurFassungEinsAlsAnlage = false;
   final beitritte = <String, List<Map<String, Object?>>>{};
 
   /// DER RELAY, DER EINE ABMELDUNG VERSCHWEIGT (docs/GERAETEABMELDUNG.md
@@ -162,6 +167,12 @@ class RelayAttrappe implements RelayClient {
   Future<int> setzeGeraeteliste(Geraeteliste liste) async {
     if (!lage.kenntListen) {
       throw const RelayException('Not Found', statusCode: 404);
+    }
+    if (lage.nurFassungEinsAlsAnlage &&
+        lage.listen[liste.adresse] == null &&
+        liste.epoche != 1) {
+      throw const RelayException('Epoche passt nicht (aktuell 0)',
+          statusCode: 409);
     }
     if (lage.verschweigtListen) {
       lage.verschwiegen[liste.adresse] = liste.alsJson();

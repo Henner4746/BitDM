@@ -1918,9 +1918,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     tresor?.sperre();
     // Die Wallet-Schluessel liegen nicht im Tresor, aber auch sie gehoeren
     // nicht in den Speicher einer gesperrten App (vgl. SEC-M5).
-    wallet = null;
-    walletStand = null;
-    walletVermerke = const [];
+    _vergissWallet();
     // GESPERRT AB HIER, nicht erst nach dem Schliessen der Datenbank. Seit
     // die App auch im Hintergrund sperrt, kann sie zurueckkommen, waehrend
     // `core.lock()` noch laeuft — und `vordergrund(true)` raeumte dann
@@ -1931,8 +1929,20 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // eine Behauptung ohne etwas dahinter (siehe [empfangMoeglich]). Im
     // Vordergrund laeuft keiner — `vordergrund(true)` hat ihn schon beendet.
     if (!_imVordergrund) unawaited(_beendeHintergrundempfang());
+    // VOR DEM KERN, damit der Klartext weg und der Sperrbildschirm da ist,
+    // gleich wie lange der braucht. UND DANACH NOCH EINMAL: ein laufendes
+    // Nachladen kann dazwischen noch etwas eingetragen haben.
+    _vergissKlartext();
+    notifyListeners();
     await core.lock();
+    // Inzwischen wieder entsperrt: dann gehoert das hier zur neuen Sitzung.
+    if (!gesperrt) return;
+    _vergissKlartext();
+    notifyListeners();
+  }
 
+  /// Alles, was die Oberflaeche beim Sperren vergisst.
+  void _vergissKlartext() {
     // Auch das, was die Oberflaeche schon geholt hat, muss weg. Die Verlaeufe
     // stehen hier IM KLARTEXT — sie kamen ja entschluesselt aus der Datenbank.
     // Die Datenbank zu schliessen und den Text daneben liegen zu lassen waere
@@ -1952,8 +1962,6 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // [_planeFernloeschung]); nur ihr Stand wird hier vergessen.
     _vergissAngezeigtes();
     fernloeschung = const Fernloeschung();
-
-    notifyListeners();
   }
 
   /// Vergisst alles, was die Oberflaeche aus der Datenbank geholt hat — beim
@@ -3430,6 +3438,18 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   bool get walletMoeglich => !kIsWeb;
 
+  /// Zaehlt jedes Sperren und Loeschen. LADEN UND ANLEGEN DAUERN (Ablage,
+  /// Schluesselableitung): was danach fertig wird, gehoert zu einer Sitzung,
+  /// die es nicht mehr gibt, und kommt nicht mehr in den Speicher.
+  int _walletEpoche = 0;
+
+  void _vergissWallet() {
+    _walletEpoche++;
+    wallet = null;
+    walletStand = null;
+    walletVermerke = const [];
+  }
+
   /// Laedt die Wallet aus dem Speicher (nach dem Start und dem Entsperren).
   ///
   /// SEIT 18.12.2026 VERSCHLOSSEN (core/wallet/wallet_tresor.dart): Die
@@ -3438,11 +3458,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// wird beim ersten Laden gelesen und gleich verschlossen zurueckgeschrieben.
   Future<void> ladeWallet() async {
     if (!walletMoeglich) return;
+    final epoche = _walletEpoche;
+    bool vorbei() => epoche != _walletEpoche;
     await _ladeVermerke();
-    if (wallet != null) return;
+    if (wallet != null || vorbei()) return;
     Uint8List? schluessel;
     try {
       final roh = await walletAblage.lies();
+      if (vorbei()) return;
       if (roh == null) {
         // MELDEN: die Seite steht vielleicht schon da und sagt noch, die
         // Wallet lasse sich nicht oeffnen. Ohne das half auch "Nochmal
@@ -3458,6 +3481,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       final verschlossen = WalletTresor.istVerschlossen(roh);
       final klar = verschlossen ? await WalletTresor.oeffne(roh, schluessel) : roh;
       final d = WalletDaten.lies(klar);
+      if (vorbei()) return;
       if (d == null) {
         // Da liegt etwas, das diese Fassung nicht versteht.
         walletUnlesbar = true;
@@ -3465,13 +3489,18 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         return;
       }
       if (!verschlossen) {
-        await walletAblage.schreibe(await WalletTresor.verschliesse(klar, schluessel));
+        final zu = await WalletTresor.verschliesse(klar, schluessel);
+        if (vorbei()) return;
+        await walletAblage.schreibe(zu);
       }
-      wallet = await _baueWallet(d);
+      final w = await _baueWallet(d);
+      if (vorbei()) return;
+      wallet = w;
       walletUnlesbar = false;
       walletFehler = null;
       notifyListeners();
     } on Object catch (e) {
+      if (vorbei()) return;
       walletFehler = e;
       walletUnlesbar = true;
       notifyListeners();
@@ -3524,14 +3553,20 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (walletUnlesbar) throw StateError('die vorhandene Wallet ist nicht lesbar');
     // NIE IM KLARTEXT. Ohne Schluessel (gesperrt) gibt es nichts zu
     // schreiben — die Wallet-Seite gibt es dann auch nicht.
+    final epoche = _walletEpoche;
     final schluessel = await core.walletAblageSchluessel();
     if (schluessel == null) throw const NotInitializedException();
     try {
-      await walletAblage.schreibe(await WalletTresor.verschliesse(d.alsJson(), schluessel));
+      final zu = await WalletTresor.verschliesse(d.alsJson(), schluessel);
+      if (epoche != _walletEpoche) throw const NotInitializedException();
+      await walletAblage.schreibe(zu);
     } finally {
       schluessel.fillRange(0, schluessel.length, 0);
     }
-    wallet = await _baueWallet(d);
+    final w = await _baueWallet(d);
+    // Gespeichert ist sie; in den Speicher kommt sie nach dem Entsperren.
+    if (epoche != _walletEpoche) return;
+    wallet = w;
     walletStand = null;
     walletFehler = null;
     notifyListeners();
@@ -3548,6 +3583,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   List<String>? get walletWoerter => wallet?.daten.woerter;
 
   Future<void> loescheWallet() async {
+    _walletEpoche++;
     await walletAblage.loesche();
     wallet = null;
     walletStand = null;
@@ -3573,7 +3609,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     walletFehler = null;
     notifyListeners();
     try {
-      final s = await w.aktualisiere(schnell: schnell);
+      final s = await w.aktualisiere(schnell: schnell, gilt: () => identical(w, wallet));
       // Inzwischen gesperrt, geloescht oder ein anderer Server.
       if (!identical(w, wallet)) return;
       walletStand = s;
@@ -5740,9 +5776,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     } on Object {
       // Weiter; das Loeschen laeuft im Hintergrund zu Ende.
     }
-    wallet = null;
-    walletStand = null;
-    walletVermerke = const [];
+    _vergissWallet();
     walletUnlesbar = false;
 
     hatIdentitaet = false;
@@ -5818,7 +5852,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _entsorgt = true;
     _haltTakteAn();
     tresor?.sperre();
-    wallet = null;
+    _vergissWallet();
+    // Der Kern wartet beim Sperren nicht auf das Netz, hier zaehlt es: der
+    // andere Tab soll keine zweite Leitung neben dieser haben.
+    try {
+      await core.disconnect().timeout(const Duration(seconds: 4));
+    } on Object {
+      // Dann ohne: die Seite laedt gleich neu.
+    }
     await core.lock();
   }
 

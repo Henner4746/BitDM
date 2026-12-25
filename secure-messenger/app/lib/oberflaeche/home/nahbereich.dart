@@ -97,6 +97,25 @@ extension _Nahbereich on _HomeState {
       ] else
         const SizedBox(height: 3),
 
+      // FUER ANDERE WEITERREICHEN (docs/WEITERREICHEN.md). Erst sichtbar, wenn
+      // Bluetooth an ist: ohne tut er nichts, und ein Schalter, der nichts tut,
+      // ist der, den man danach fuer kaputt haelt.
+      if (prefs.naheAn && hindernis == null) ...[
+        toggleRow(t('nearOthers'), t('nearOthersSub'), prefs.weiterreichen,
+            () => st.setzeEinstellungen(
+                prefs.copyWith(weiterreichen: !prefs.weiterreichen))),
+        if (prefs.weiterreichen) ...[
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            child: Text(t('nearOthersCost'),
+                style: mono(size: 11, color: p.dim, height: 1.5)),
+          ),
+          const SizedBox(height: 13),
+        ] else
+          const SizedBox(height: 3),
+      ],
+
       toggleRow(t('nearOnly'), t('nearOnlySub'), prefs.nurNahbereich,
           () => st.setzeEinstellungen(
               prefs.copyWith(nurNahbereich: !prefs.nurNahbereich))),

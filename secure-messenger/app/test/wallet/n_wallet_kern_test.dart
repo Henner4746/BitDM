@@ -53,6 +53,30 @@ class _Netz extends EsploraAttrappe {
   }
 }
 
+/// Nennt die ersten [bis] Adressen je Kette benutzt; ohne [wallet] alle.
+class _AllesBenutzt extends _Netz {
+  _AllesBenutzt(this.bis);
+  int bis;
+  final buchungen = <String, Map<String, Object?>>{};
+  Wallet? wallet;
+  Set<String>? _menge;
+  Set<String> _benutzt(Wallet w) => _menge ??= {
+        for (var i = 0; i < bis; i++) ...[w.adresse(0, i), w.adresse(1, i)],
+      };
+
+  @override
+  Future<int> anzahlTransaktionen(String a) async {
+    gefragt.add(a);
+    final w = wallet;
+    if (w == null) return bis > 0 ? 1 : 0;
+    return _benutzt(w).contains(a) ? 1 : 0;
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> transaktionen(String a) async =>
+      [?buchungen[a]];
+}
+
 Future<Wallet> _wallet(EsploraZugang netz) => Wallet.aus(
     WalletDaten(woerter: testWoerter.split(' '), netz: BitcoinNetz.regtest, esplora: 'x'),
     zugang: netz);
@@ -280,6 +304,58 @@ void main() {
     netz.gefragt.clear();
     await w.aktualisiere();
     expect(netz.gefragt.length, greaterThanOrEqualTo(37), reason: 'der Knopf sucht ganz');
+  });
+
+  group('Der Server sagt, welche Adressen benutzt sind', () {
+    test('IMMER "BENUTZT": die Suche hoert auf, mit einem Fehler', () async {
+      final netz = _AllesBenutzt(1 << 30);
+      final w = await _wallet(netz);
+      await expectLater(w.aktualisiere(), throwsA(isA<EsploraFehler>()));
+      expect(netz.gefragt.length, lessThanOrEqualTo(2000));
+      // Danach gilt nichts davon als bekannt.
+      netz.bis = 0;
+      netz.gefragt.clear();
+      final s = await w.aktualisiere();
+      expect(s.empfangsAdresse, w.adresse(0, 0));
+      expect(netz.gefragt.length, lessThanOrEqualTo(60));
+    });
+
+    test('OHNE BUCHUNG bleibt die Empfangsadresse in Reichweite', () async {
+      final netz = _AllesBenutzt(100);
+      final w = netz.wallet = await _wallet(netz);
+      final s = await w.aktualisiere();
+      // Zwanzig unbenutzte in Folge sucht jede Wallet ab: 0 bis 19.
+      expect(s.empfangsAdresse, w.adresse(0, 19));
+      expect(s.wechselAdresse, w.adresse(1, 19));
+    });
+
+    test('mit Buchungen geht sie so weit wie noetig', () async {
+      final netz = _AllesBenutzt(100);
+      final w = netz.wallet = await _wallet(netz);
+      netz.buchungen[w.adresse(0, 60)] = {
+        'txid': 'aa' * 32,
+        'vout': [
+          {'scriptpubkey_address': w.adresse(0, 60), 'value': 5},
+        ],
+        'vin': [
+          {
+            'prevout': {'scriptpubkey_address': w.adresse(1, 90), 'value': 9},
+          },
+          null,
+        ],
+      };
+      final s = await w.aktualisiere();
+      expect(s.empfangsAdresse, w.adresse(0, 80));
+      expect(s.wechselAdresse, w.adresse(1, 100), reason: 'gleich nach der letzten');
+    });
+
+    test('WILL SIE NIEMAND MEHR, hoert die Suche auf', () async {
+      final netz = _AllesBenutzt(1 << 30);
+      final w = await _wallet(netz);
+      await expectLater(w.aktualisiere(gilt: () => netz.gefragt.length < 30),
+          throwsA(isA<AbfrageAbgebrochen>()));
+      expect(netz.gefragt.length, 30);
+    });
   });
 
   test('eigenes Wechselgeld zaehlt zum Guthaben, fremdes Unbestaetigtes nicht', () async {

@@ -143,7 +143,7 @@ class PcFunk extends Nahfunk {
   @override
   Future<void> sucheAus() async => _b.befehl({'c': 'sucheAus'});
   @override
-  Future<void> postfachAuf() async => _b.befehl({'c': 'postfach'});
+  Future<void> postfachAuf({bool begegnungen = false}) async => _b.befehl({'c': 'postfach'});
   @override
   Future<void> postfachZu() async => _b.befehl({'c': 'postfachZu'});
   @override

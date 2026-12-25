@@ -164,7 +164,7 @@ ok "nginx, certbot, git, python3-venv"
 
 run install -d -m 755 /var/www/acme
 run systemctl enable --now nginx
-ok "/var/www/acme created, nginx running"
+[[ -n $DRY ]] || ok "/var/www/acme created, nginx running"
 
 # ── Source ────────────────────────────────────────────────────────────────
 say ""
@@ -187,7 +187,7 @@ else
     [[ $ist == "$REF_COMMIT" ]] \
       || die "$TARGET is at $ist, expected $REF ($REF_COMMIT) — stopping."
   fi
-  ok "$REF ($(cut -c1-12 <<<"$REF_COMMIT")) in $TARGET"
+  [[ -n $DRY ]] || ok "$REF ($(cut -c1-12 <<<"$REF_COMMIT")) in $TARGET"
 fi
 
 SCRIPT="$TARGET/secure-messenger/deploy/install-relay.sh"

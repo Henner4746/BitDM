@@ -19,6 +19,7 @@ import 'package:bitdm/oberflaeche/verlaufsliste.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/grosses_png.dart';
 import '../support/sende_stelle.dart';
 import '../support/woerter_probe_hilfe.dart';
 
@@ -509,6 +510,14 @@ void main() {
       expect(find.textContaining('Es gilt weiter als nicht angesehen'), findsOneWidget);
       await warte(tester, 8000);
     });
+  });
+
+  testWidgets('ENTPACKT ZU GROSS: ein Satz statt des Bildes', (tester) async {
+    final cid = await inDenChat(tester);
+    await kommt(tester, cid, 'flaeche.png',
+        zustand: AnhangZustand.da, inhalt: grossesPng(9000, 8000));
+    await warte(tester, 2000);
+    expect(find.text('Dieses Bild lässt sich hier nicht zeigen.'), findsOneWidget);
   });
 
   testWidgets('ESC SCHLIESST DAS GROSSE BILD', (tester) async {

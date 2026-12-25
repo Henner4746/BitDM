@@ -925,6 +925,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
 .faq-item summary:focus-visible{outline:2px solid var(--lit); outline-offset:4px; border-radius:var(--r-sm)}
 .faq-item p{margin:0 0 18px; max-width:68ch; font-size:16px; line-height:1.65; color:var(--body)}
 </style>
+<!-- Ohne JavaScript kann der Sprachumschalter nichts tun. -->
+<noscript><style>.toggle{display:none!important}</style></noscript>
 </head>
 
 <body>
@@ -1025,8 +1027,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         </a>
         <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
         <p class="held-meta">
-          <span class="de">Installer, Version 2.3.1, 14 MB, x64. Windows warnt beim Öffnen; <a href="#download">so gehst du damit um</a>.</span>
-          <span class="en">Installer, version 2.3.1, 14 MB, x64. Windows shows a warning when you open it; <a href="#download">here's what to do</a>.</span>
+          <span class="de">Installer, Version 2.3.1, 15 MB, x64. Windows warnt beim Öffnen; <a href="#download">so gehst du damit um</a>.</span>
+          <span class="en">Installer, version 2.3.1, 15 MB, x64. Windows shows a warning when you open it; <a href="#download">here's what to do</a>.</span>
         </p>
       </div>
       <div class="held-dl" data-fuer="linux">
@@ -1381,8 +1383,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           <span class="dl-etikett"><span class="de">gut als Zweitgerät</span><span class="en">good as a second device</span></span>
         </div>
         <p class="dl-meta">
-          <span class="de">Version 2.3.1 · x64 · Installer 14 MB, Zip 18 MB</span>
-          <span class="en">Version 2.3.1 · x64 · installer 14 MB, zip 18 MB</span>
+          <span class="de">Version 2.3.1 · x64 · Installer 15 MB, Zip 18 MB</span>
+          <span class="en">Version 2.3.1 · x64 · installer 15 MB, zip 18 MB</span>
         </p>
         <div class="act">
           <a class="btn btn-primary" href="bitdm-windows-setup-2.3.1.exe" download>
@@ -2938,15 +2940,15 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
   }
 
   var seitenlauf = null;
-  var laufend = [];   // Texte des laufenden Durchgangs
+  var laufendeTexte = [];   // Texte des laufenden Durchgangs
 
   function rattereSeite(){
     /* ZUERST DEN ALTEN LAUF ZU ENDE SCHREIBEN. Wer in der ersten Sekunde ein
        zweites Mal umschaltete, bekam sonst die halb verwuerfelten Zeichen als
        neuen "Originaltext" eingesammelt, und die Seite blieb Kauderwelsch,
        bis man sie neu lud (22.12.2026). */
-    laufend.forEach(function(p){ p.knoten.nodeValue = p.ziel; });
-    laufend = [];
+    laufendeTexte.forEach(function(p){ p.knoten.nodeValue = p.ziel; });
+    laufendeTexte = [];
     seitenlauf = null;
     if (reduziert()) return;
 
@@ -2978,7 +2980,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       }
     }
     if (!posten.length) return;
-    laufend = posten;
+    laufendeTexte = posten;
 
     /* Ein neuer Lauf loest den alten ab, statt sich darueberzulegen. */
     var dieser = {};
@@ -3013,7 +3015,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       if (offen > 0) requestAnimationFrame(bild);
       else {
         seitenlauf = null;
-        laufend = [];
+        laufendeTexte = [];
         /* Zum Schluss ausdruecklich den Originaltext zurueckschreiben.
            Die Schleife oben setzt ihn zwar auch — aber wer sie je anfasst,
            soll den Endzustand nicht aus Versehen verlieren. */

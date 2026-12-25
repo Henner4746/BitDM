@@ -39,6 +39,8 @@ extension _GruppenHinweise on _HomeState {
         ueber('n_gruppen.angelegt', 'n_gruppen.duAngelegt'),
       GruppenHinweisArt.uebernommen =>
         ueber('n_gruppen.uebernommen', 'n_gruppen.duUebernommen'),
+      GruppenHinweisArt.zweiterVerwalter => t('gruppen_hinweise.zweiterVerwalter')
+          .replaceAll('{wer}', _hinweisName(wer ?? '')),
       GruppenHinweisArt.hinzugefuegt => ueber(
           'gruppen_hinweise.hinzugefuegt', 'gruppen_hinweise.duHinzugefuegt'),
       GruppenHinweisArt.verlassen =>

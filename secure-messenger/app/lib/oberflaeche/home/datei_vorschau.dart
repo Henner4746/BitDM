@@ -39,10 +39,10 @@ extension _DateiVorschau on _HomeState {
                       height: 220,
                       color: p.surf2,
                       alignment: Alignment.center,
-                      child: Image.file(g.datei,
+                      child: Image(
+                          image: ResizeImage(GeprueftesDateibild(g.datei), width: 760),
                           key: const ValueKey('datei-vorschau-bild'),
                           fit: BoxFit.contain,
-                          cacheWidth: 760,
                           errorBuilder: (_, _, _) => endungsKaestchen(g.name)),
                     ),
                   ),

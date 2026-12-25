@@ -244,7 +244,7 @@ extension _Wallet on _HomeState {
         ],
       ),
     );
-    if (ja != true) return;
+    if (ja != true || !await frischBestaetigt()) return;
     try {
       await st.loescheWallet();
     } on Object {

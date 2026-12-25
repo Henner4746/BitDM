@@ -12,6 +12,7 @@
 //    zweites Mal aus, und die Erstnachricht des Zweiten scheiterte. Jetzt geht
 //    nur hin, was der Relay noch nie hatte.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bitdm/core/net/relay_client.dart';
@@ -95,6 +96,57 @@ void main() {
     expect(lage.anmeldungen, hasLength(1),
         reason: 'ohne neue Schluessel und ohne Erneuerung gibt es nichts, '
             'was eine Anmeldung richten koennte');
+  });
+
+  test('NACHFUELLEN WARTET AUF DEN LAUFENDEN VORGANG: was in der Datei steht, '
+      'kennt auch der Arbeitsspeicher', () async {
+    final store = kern.signalStoreFuerTest;
+    Set<int> inDerDatei() => kern.datenbankFuerTest.raw
+        .select('SELECT id FROM pre_keys')
+        .map((r) => r['id']! as int)
+        .toSet();
+    final anfangs = inDerDatei();
+
+    // Ein Vorgang, der am Ende seinen Schnappschuss zuruecksetzt, wie nach
+    // einer verworfenen Erstnachricht.
+    final tor = Completer<void>();
+    final lauf = kern.signalExklusivFuerTest(() async {
+      final vorher = store.schnappschuss();
+      await tor.future;
+      store.stelleWiederHer(vorher);
+    });
+    relay.herein(const RelayPreKeysLow(3));
+    await warteBis(() => lage.anmeldungen.length >= 2,
+        frist: const Duration(seconds: 2));
+    tor.complete();
+    await lauf;
+
+    expect(await warteBis(() => lage.anmeldungen.length >= 2), isTrue);
+    expect(inDerDatei().difference(anfangs),
+        hasLength(RealMessengerCore.preKeyVorrat));
+    for (final id in {...inDerDatei(), ...ec(1)}) {
+      expect(await store.loadPreKey(id), isNotNull, reason: 'Schluessel $id');
+    }
+  });
+
+  test('GESPERRT, WAEHREND DAS NACHFUELLEN WARTET: es geht keine leere '
+      'Anmeldung hinaus', () async {
+    await kern.disconnect();
+    // Die Schluessel sollen neu hinterlegt werden, neue gibt es noch nicht.
+    kern.datenbankFuerTest.transaction((raw) =>
+        raw.execute("DELETE FROM meta WHERE key = 'relay_prekey_count'"));
+    final tor = Completer<void>();
+    final lauf = kern.signalExklusivFuerTest(() => tor.future);
+    final verbinden = kern.connect();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(lage.anmeldungen, hasLength(1), reason: 'es wartet auf die Sperre');
+    await kern.lock();
+    tor.complete();
+    await lauf;
+    await verbinden;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(lage.anmeldungen, hasLength(1),
+        reason: 'ein leerer Satz ersetzte den Vorrat beim Relay');
   });
 
   test('der lokale Bestand waechst nicht ohne Grenze', () async {

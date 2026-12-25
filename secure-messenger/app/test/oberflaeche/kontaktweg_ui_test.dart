@@ -47,8 +47,20 @@ class Kern extends FakeMessengerCore {
   List<Message> Function(String id)? verlauf;
   final entfernt = <String>[];
 
-  /// Ab dann meldet er kein "online" mehr. BEIM START VERBINDET ER ZWEIMAL (AppState und
-  /// Home), und das zweite kam manchmal erst nach dem gespielten Abbruch.
+  /// ERST AB HIER VERBINDET ER. Die Tests starten den Zustand vorab in
+  /// echter Zeit, und die App startet ihn danach noch einmal unter der
+  /// Testuhr. Verbaende er sich beide Male, kaemen "online" und die fremde
+  /// Anfrage doppelt, das zweite Mal nach der echten Uhr und damit mitten in
+  /// irgendeinen Schritt.
+  bool verbindet = false;
+
+  @override
+  Future<void> connect() async {
+    if (verbindet) await super.connect();
+  }
+
+  /// Ab dann meldet er kein "online" mehr: nach dem gespielten Abbruch versucht
+  /// es die App von selbst wieder.
   bool ohneNetz = false;
 
   @override
@@ -151,12 +163,16 @@ void main() {
             st.einstellungen.copyWith(sprache: sprache));
       }
     });
+    kern.verbindet = true;
     await tester.pumpWidget(BitApp(state: st));
     await warte(tester);
-    // Die fremde Anfrage kommt beim Uebungskern kurz nach dem Verbinden.
-    await tester.pump(const Duration(seconds: 1));
-    await warte(tester);
+    // Die fremde Anfrage kommt beim Uebungskern kurz nach dem Verbinden und
+    // ist das Letzte, was er von selbst tut.
+    for (var i = 0; i < 400 && st.offeneAnfragen.isEmpty; i++) {
+      await warte(tester, 100);
+    }
     expect(st.offeneAnfragen, isNotEmpty);
+    await warte(tester);
   }
 
   /// Holt eine Zeile der Chatliste ins Bild. Die Liste baut nur, was zu sehen

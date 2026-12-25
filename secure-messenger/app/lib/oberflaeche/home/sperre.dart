@@ -560,6 +560,7 @@ extension _Sperre on _HomeState {
     lang = sprache;
     _setzeMeldetexte();
     _zeigeGeloescht();
+    _sagObRestBlieb();
   }
 
   /// Null: der Titel, den das Thema seinen Dialogen gibt, auf dem iPhone fett wie bei Apple.
@@ -784,6 +785,7 @@ extension _Sperre on _HomeState {
             autofocus: true,
             autocorrect: false,
             enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
             style: mono(size: 14, color: p.ink, height: 1.5),
             decoration: InputDecoration(
                 hintText: t('restoreHint'), hintStyle: mono(size: 13, color: p.dim)),

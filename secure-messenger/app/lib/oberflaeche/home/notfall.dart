@@ -342,6 +342,13 @@ extension _Notfall on _HomeState {
     _loescht = false;
     if (!mounted) return;
     _zeigeGeloescht();
+    _sagObRestBlieb();
+  }
+
+  /// Nur, wo der Nutzer in Ruhe selbst loescht. Nach dem Panik-Wort verriete
+  /// der Satz, dass hier etwas war.
+  void _sagObRestBlieb() {
+    if (st.tresor?.restGeblieben ?? false) _hinweisLang(t('n_notfall.restBlieb'));
   }
 
   /// Panik-Wort oder Fernloeschung: ab jetzt sieht die App aus wie frisch

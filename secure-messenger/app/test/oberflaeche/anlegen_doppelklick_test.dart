@@ -18,6 +18,9 @@ import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/crypto/bip39.dart';
 import 'package:bitdm/core/errors.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/lock/fach_ablage.dart';
+import 'package:bitdm/core/lock/vault_store.dart';
+import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
@@ -56,6 +59,21 @@ class StolperKern extends FakeMessengerCore {
     return super.wipeEverything();
   }
 }
+
+/// Eine Fachdatei, die ein anderes Programm festhaelt.
+class _Klemmt implements FachAblage {
+  @override
+  bool existiert() => false;
+  @override
+  Future<String> lies() async => '';
+  @override
+  Future<void> schreibe(String inhalt) async {}
+  @override
+  void loesche() => throw StateError('in Benutzung');
+}
+
+VaultSecretStore _klemmenderTresor() => VaultSecretStore(
+    ablage: _Klemmt(), basis: InMemorySecretStore(), jetzt: () => 1);
 
 void main() {
   late StolperKern kern;
@@ -261,6 +279,32 @@ void main() {
       await warte(tester);
       expect(find.text(en('wiped')), findsOneWidget);
       expect(kern.geloescht, 2);
+    });
+
+    testWidgets('BLEIBT EINE DATEI LIEGEN, sagt die App es', (tester) async {
+      st.dispose();
+      st = AppState(kern, tresor: _klemmenderTresor());
+      await zurRueckfrage(tester);
+      await tester.tap(loeschen);
+      await warte(tester);
+      expect(find.text(en('wiped')), findsOneWidget);
+      expect(find.text(en('n_notfall.restBlieb')), findsOneWidget);
+      await warte(tester, 9000);
+    });
+
+    testWidgets('ohne den Knopf (Panik-Wort, Fernloeschung) sagt sie nichts',
+        (tester) async {
+      st.dispose();
+      st = AppState(kern, tresor: _klemmenderTresor());
+      await zurRueckfrage(tester);
+      final fertig = st.allesLoeschen();
+      await warte(tester);
+      await fertig;
+      await warte(tester);
+      expect(st.tresor!.restGeblieben, isTrue, reason: 'Voraussetzung');
+      expect(st.hatIdentitaet, isFalse);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text(en('n_notfall.restBlieb')), findsNothing);
     });
 
     testWidgets('DOPPELKLICK: einmal geloescht', (tester) async {

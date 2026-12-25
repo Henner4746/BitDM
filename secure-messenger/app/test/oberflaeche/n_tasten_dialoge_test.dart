@@ -168,6 +168,9 @@ void main() {
 
     aufPlattform('VERTEILERLISTE EBENSO', (tester) async {
       final st = await starteApp(tester);
+      // Unter der Karte der fremden Anfrage steht der Knopf am unteren Rand.
+      await tester.ensureVisible(textMit('New distribution list').first);
+      await warte(tester);
       await tester.tap(textMit('New distribution list').first);
       await warte(tester);
       final name = find.byKey(const ValueKey('verteiler-name'));

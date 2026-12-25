@@ -786,6 +786,12 @@ GERAETE_INFO_MAX = 512
 # Epoche und Zeit bleiben unter 2^53, damit sie in JavaScript (Web-App) noch
 # genau sind.
 EPOCHE_MAX = 2**53
+# Die hoechste Epoche, mit der eine Liste ANGELEGT werden kann, also wenn hier
+# zu der Adresse keine steht (setze_geraeteliste). Jede Epoche ist eine
+# Aenderung an den eigenen Geraeten; so viele hat niemand. Die App nimmt eine
+# unbekannte Liste, die ihr direkt zugestellt wird, bis zur selben Zahl an
+# (geraeteliste.dart `epocheOhneVorgaengerMax`).
+EPOCHE_ANLAGE_MAX = 4096
 
 # Wie lange eine Beitrittsanfrage wartet und wie viele je Adresse.
 #
@@ -4008,14 +4014,30 @@ async def setze_geraeteliste(req: GeraetelisteRequest, request: Request):
     with schreibsperre:
         alt = gespeicherte_liste(uid)
         if alt is None:
-            # ANLAGE: nur Fassung 1, nur mit sich allein. Mehr Geraete gleich
-            # bei der Anlage ginge nur mit dem Identitaetsschluessel — genau
-            # dem, den jedes Geraet hat. Weitere kommen ueber den Beitritt.
-            if neu.epoche != 1:
+            # ANLAGE. Fassung 1 nur mit sich allein: mehr Geraete gleich bei
+            # der Anlage ginge nur mit dem Identitaetsschluessel — genau dem,
+            # den jedes Geraet hat. Weitere kommen ueber den Beitritt.
+            #
+            # EINE HOEHERE FASSUNG IST EINE WIEDEREINGEREICHTE: dieser Relay
+            # hat die Liste verloren, oder die Adresse kommt von einem anderen.
+            # Die App bleibt bei der Fassung, die sie kennt (§8.7), und
+            # Kontakte nehmen keine kleinere an — mit Fassung 1 neu anzufangen
+            # hilft also niemandem. Sie darf mehrere Geraete nennen, aber der
+            # Unterzeichner muss darin stehen: nur gegen seinen Schluessel dort
+            # laesst sich sig_geraet pruefen, die Fassung davor fehlt ja.
+            #
+            # NUR, WENN HIER WIRKLICH KEINE STEHT. Die Zeile ueberlebt
+            # Abmeldung und "Alles loeschen" und ist damit zugleich der Merker
+            # fuer die letzte Epoche (GERAETELISTE_TTL); solange sie da ist,
+            # gilt unten genau +1.
+            if neu.epoche > EPOCHE_ANLAGE_MAX:
                 raise HTTPException(409, "Epoche passt nicht (aktuell 0)")
-            if list(neu.geraete) != [neu.unterzeichner]:
+            if neu.epoche == 1 and list(neu.geraete) != [neu.unterzeichner]:
                 raise HTTPException(403, "Die erste Liste enthaelt nur das "
                                          "anlegende Geraet")
+            if neu.unterzeichner not in neu.geraete:
+                raise HTTPException(403, "Der Unterzeichner steht nicht in "
+                                         "der Liste")
             pruefschluessel = neu.geraete[neu.unterzeichner]
         else:
             alt_epoche, alt_geraete = alt

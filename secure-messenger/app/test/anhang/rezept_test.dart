@@ -102,6 +102,32 @@ void main() {
           throwsA(isA<RezeptFormatException>()));
     });
 
+    test('jedes Stueck und die ganze Datei haben eine Obergrenze', () {
+      // Die Summe allein genuegt nicht als Pruefung: jedes Stueck zaehlt.
+      final sprung = beispiel(stuecke: [
+        for (var i = 0; i < 4; i++) stueck(kennungNr(i), 1 << 62),
+        stueck(kennungNr(4), 5000),
+      ], gesamt: 5000);
+      expect(() => Rezept.ausText(sprung.alsText()),
+          throwsA(isA<RezeptFormatException>()));
+      expect(
+          () => Rezept.ausText(
+              beispiel(stuecke: [stueck(k('a'), Stueck.hoechstens + 1)]).alsText()),
+          throwsA(isA<RezeptFormatException>()));
+      expect(
+          () => Rezept.ausText(beispiel(stuecke: [
+                for (var i = 0; i < 81; i++) stueck(kennungNr(i), Stueck.hoechstens),
+              ]).alsText()),
+          throwsA(isA<RezeptFormatException>()),
+          reason: 'mehr als fuenf Gigabyte verschickt niemand');
+
+      // Was BitDM selbst hoechstens schickt, geht durch: 160 mal 32 MiB.
+      final groesste = beispiel(stuecke: [
+        for (var i = 0; i < 160; i++) stueck(kennungNr(i), 32 * 1024 * 1024),
+      ]);
+      expect(Rezept.ausText(groesste.alsText()).gesamtGroesse, Rezept.hoechstGroesse);
+    });
+
     test('doppelte Kennung', () {
       // Zwei Stuecke, die dieselben Bytes holen. Faellt sonst erst ganz am
       // Ende ueber die Pruefsumme auf.

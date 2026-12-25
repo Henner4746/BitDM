@@ -12,14 +12,14 @@ nichts zusammengesetzt. Leuchtfeuer kommen fertig aus Dart, Stuecke gehen roh
 nach Dart zurueck (dort sammelt der Sammler aus stueckelung.dart).
 
 WIE WINDOWS WIRBT — UND WARUM ANDERS ALS ANDROID
-Android wirbt mit EINER verbindbaren erweiterten Werbung: Kennung B17D und 120
+Android wirbt mit EINER verbindbaren erweiterten Werbung: Kennung B27D und 120
 Byte Leuchtfeuer. Windows kann erweiterte Werbung nur NICHT verbindbar. Das
 Telefon verbindet sich aber genau mit der Adresse, von der es das Leuchtfeuer
-sah. Deshalb hier ein verbindbarer GATT-Dienst mit der Kennung B17D, dessen
+sah. Deshalb hier ein verbindbarer GATT-Dienst mit der Kennung B27D, dessen
 KLASSISCHE Werbung die Leuchtfeuer als Dienstdaten traegt (hoechstens drei,
 18 Byte — der PC hat einen Kontakt). Das Telefon sucht mit setLegacy(false)
 und sieht auch klassische Werbung. Verbindet es sich, findet es daneben den
-zweiten Dienst B182 mit dem Postfach B183 — auf demselben Geraet.
+zweiten Dienst B282 mit dem Postfach B283 — auf demselben Geraet.
 
 PROTOKOLL (eine JSON-Zeile je Nachricht)
   stdin:  {"c":"werbe","lf":[hex,...]} | {"c":"werbeAus"} | {"c":"postfach"}
@@ -51,9 +51,9 @@ from winrt.windows.devices.bluetooth.genericattributeprofile import (
 from uuid import UUID as Guid  # pywinrt 3: GUIDs sind uuid.UUID
 from winrt.windows.storage.streams import DataReader, DataWriter
 
-LEUCHTFEUER = "0000b17d-0000-1000-8000-00805f9b34fb"
-POST = "0000b182-0000-1000-8000-00805f9b34fb"
-POSTFACH = "0000b183-0000-1000-8000-00805f9b34fb"
+LEUCHTFEUER = "0000b27d-0000-1000-8000-00805f9b34fb"
+POST = "0000b282-0000-1000-8000-00805f9b34fb"
+POSTFACH = "0000b283-0000-1000-8000-00805f9b34fb"
 LF_BYTES = 6
 LF_MAX = 2  # gemessen: 2 passen neben der Postfach-Werbung, bei 3 fehlen Daten (Status 4)
 

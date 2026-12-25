@@ -26,8 +26,14 @@ VORAUSSETZUNGEN
   Verbindung laeuft in eine Zeitueberschreitung. Kopplung entfernen.
 
 Der Rahmen ist derselbe Buendel-Anfrage-Rahmen wie im ESP32-Pruefstand
-(schreib2.txt) — genug, um den Weg bis in BitDM zu beweisen; eine echte
+(schreib2.txt) — genug, um den Weg bis ins Postfach zu beweisen; eine echte
 verschluesselte Nachricht ist das nicht.
+
+SEIT FUNKRAHMEN-FASSUNG 2 verwirft BitDM diesen Rahmen in Dart:
+er ist nicht versiegelt (lib/core/nah/rahmen.dart). Im Log steht dann zwar
+"postfach: ... empfangen" (das ist der Kotlin-Teil), aber nichts weiter. Fuer
+eine Probe mit Antwort braucht es den PC als echten Kontakt
+(tools/pc_kontakt/, test_manuell/pc_kontakt_test.dart).
 """
 from __future__ import annotations
 
@@ -37,8 +43,8 @@ import time
 
 from bleak import BleakClient, BleakScanner
 
-LEUCHTFEUER = "0000b17d-0000-1000-8000-00805f9b34fb"
-POST = "0000b182-0000-1000-8000-00805f9b34fb"
+LEUCHTFEUER = "0000b27d-0000-1000-8000-00805f9b34fb"
+POST = "0000b282-0000-1000-8000-00805f9b34fb"
 PAKET = bytes.fromhex("014242000000016121631bfe72c4b801")
 
 

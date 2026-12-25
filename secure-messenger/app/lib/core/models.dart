@@ -1025,6 +1025,14 @@ class AppPreferences {
   /// ein, wenn man es will, nicht ungefragt.
   final bool naheAn;
 
+  /// "Fuer andere weiterreichen": dieses Handy traegt Pakete von Fremden mit
+  /// und gibt sie weiter, und seine eigenen Nachrichten duerfen ueber Fremde
+  /// gehen (docs/WEITERREICHEN.md). Wirkt nur zusammen mit [naheAn].
+  ///
+  /// STANDARD AUS. Es kostet Akku und Speicher fuer andere; das entscheidet,
+  /// wem das Handy gehoert.
+  final bool weiterreichen;
+
   /// Bei einer neuen Nachricht ans Ende der Unterhaltung springen.
   ///
   /// STANDARD AN, anders als die beiden Schalter darueber. Die sind aus, weil
@@ -1182,6 +1190,7 @@ class AppPreferences {
     this.blockScreenshots = true,
     this.nurNahbereich = false,
     this.naheAn = false,
+    this.weiterreichen = false,
     this.autoScroll = true,
     this.bilderHolen = 'wlan',
     this.tippAnzeige = false,
@@ -1216,6 +1225,7 @@ class AppPreferences {
     bool? blockScreenshots,
     bool? nurNahbereich,
     bool? naheAn,
+    bool? weiterreichen,
     bool? autoScroll,
     String? bilderHolen,
     bool? tippAnzeige,
@@ -1250,6 +1260,7 @@ class AppPreferences {
         blockScreenshots: blockScreenshots ?? this.blockScreenshots,
         nurNahbereich: nurNahbereich ?? this.nurNahbereich,
         naheAn: naheAn ?? this.naheAn,
+        weiterreichen: weiterreichen ?? this.weiterreichen,
         autoScroll: autoScroll ?? this.autoScroll,
         bilderHolen: bilderHolen ?? this.bilderHolen,
         tippAnzeige: tippAnzeige ?? this.tippAnzeige,

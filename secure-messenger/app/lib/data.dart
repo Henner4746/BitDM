@@ -461,7 +461,9 @@ const Map<String, Map<String, String>> strings = {
     'nearStep4Body': 'BitDM asks once for the Bluetooth permission and never for '
         'your location: its scan is declared as not locating you, which is why '
         'nearby needs Android 12. Both phones also need Bluetooth 5; an older '
-        'one cannot take part.',
+        'one cannot take part. And both need a BitDM newer than 2.3.1: older '
+        'and newer versions do not see each other over Bluetooth. Until both '
+        'are updated, messages wait or take the server.',
     'nearStep5': 'Do not expect attachments',
     'nearStep5Body': 'They need the storage server. With the switch on they are '
         'refused straight away, with a message that says so.',
@@ -545,6 +547,18 @@ const Map<String, Map<String, String>> strings = {
     'nearbyCost': 'Costs battery. Anyone in range can tell that some device is '
         'broadcasting, but only people you have as contacts can tell it is you.',
     'nearbyNeedsBoth': 'Also switch on “Use Bluetooth” above, or messages just wait.',
+    // ---- Fuer andere weiterreichen ----
+    // KEINE REICHWEITE UND KEINE ZUSAGE, dass etwas ankommt: ob ein passendes
+    // Handy vorbeikommt, weiss niemand.
+    'nearOthers': 'Pass on for others',
+    'nearOthersSub': 'Your phone carries sealed messages for other BitDM users '
+        'and hands them on over Bluetooth. In return, others carry yours when '
+        'there is no connection.',
+    'nearOthersCost': 'Costs battery and up to 5 MB. You cannot see what you '
+        'carry, from whom or for whom, and neither can whoever carries yours. '
+        'Whether a message gets there depends on who happens to come by; it still goes '
+        'out the normal way once there is a connection. The person you write to '
+        'needs this switch on as well.',
 
     // ---- Das Zeichen an einer Nachricht ----
     // Die EINZIGE Stelle, an der die Naehe sichtbar wird. Es gibt bewusst
@@ -1037,7 +1051,10 @@ const Map<String, Map<String, String>> strings = {
         'nach dem Standort: die Suche ist ausdrücklich als „ortet nicht“ '
         'angemeldet, und deshalb braucht der Nahbereich Android 12. Beide '
         'Telefone brauchen außerdem Bluetooth 5; ein älteres kann nicht '
-        'mitmachen.',
+        'mitmachen. Und beide brauchen ein BitDM, das neuer ist als 2.3.1: '
+        'ältere und neuere Fassungen sehen sich über Bluetooth nicht. Bis '
+        'beide aktualisiert sind, warten Nachrichten oder gehen über den '
+        'Server.',
     'nearStep5': 'Rechnet nicht mit Anhängen',
     'nearStep5Body': 'Die brauchen den Speicherserver. Mit dem Schalter an '
         'werden sie sofort abgelehnt, mit einer Meldung, die das auch sagt.',
@@ -1096,6 +1113,15 @@ const Map<String, Map<String, String>> strings = {
     'nearbyCost': 'Kostet Akku. Wer in Reichweite ist, sieht, dass da ein Gerät '
         'funkt, aber nur wer dich als Kontakt hat, erkennt, dass du es bist.',
     'nearbyNeedsBoth': 'Schalte darüber auch „Bluetooth benutzen“ ein, sonst warten Nachrichten nur.',
+    'nearOthers': 'Für andere weiterreichen',
+    'nearOthersSub': 'Dein Handy trägt versiegelte Nachrichten für andere '
+        'BitDM-Nutzer mit und gibt sie über Bluetooth weiter. Dafür tragen '
+        'andere deine, wenn es keine Verbindung gibt.',
+    'nearOthersCost': 'Kostet Akku und bis zu 5 MB. Was du trägst, von wem und '
+        'für wen, kannst du nicht sehen, und wer deine trägt, sieht es auch '
+        'nicht. Ob eine ankommt, hängt davon ab, wer gerade '
+        'vorbeikommt; mit Verbindung geht sie trotzdem ganz normal hinaus. Wem '
+        'du schreibst, der braucht diesen Schalter auch.',
 
     // ---- Das Zeichen an einer Nachricht ----
     'viaNearby': 'Direkt',

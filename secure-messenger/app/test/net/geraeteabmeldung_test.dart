@@ -27,6 +27,7 @@ import 'dart:io';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:bitdm/core/secret_store.dart';
+import 'package:bitdm/core/store/rucksack_ablage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -202,6 +203,8 @@ void main() {
 
       // Als liefe dort der Browser: der sieht nicht selbst nach der Datei.
       tablet.core.indexedDbFuerTests = () async => File(tablet.pfad).existsSync();
+      // Es trug Post fuer andere (nah/rucksack.dart).
+      DatenbankRucksack(tablet.core.ablageFuerTest.db);
       // Das Tablet geht verloren. Bob meldet es am Telefon ab.
       await handy.core.meldeGeraetAb(tabletKennung);
 
@@ -254,6 +257,11 @@ void main() {
       final alt = await dieb.core.getMessages(anna.core.myId);
       expect(alt.map((m) => m.id), contains(vorher),
           reason: 'der Verlauf lag verschluesselt da und geht mit den Woertern auf');
+      expect(
+          dieb.core.ablageFuerTest.db.raw
+              .select("SELECT name FROM sqlite_master WHERE name LIKE 'reise%'"),
+          isEmpty,
+          reason: 'die Post anderer ging mit der Abmeldung');
       await dieb.core.connect();
       expect(dieb.core.geraeteStand, ListenStand.beitrittNoetig,
           reason: 'es steht nicht in der Liste und kommt nicht hinein');

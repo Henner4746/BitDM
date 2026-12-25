@@ -402,6 +402,7 @@ extension _Wiederherstellung on _HomeState {
             maxLines: 4,
             autocorrect: false,
             enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
             textCapitalization: TextCapitalization.none,
             onChanged: (_) => setState(() => restoreFehler = null),
             style: mono(size: 14, color: p.ink, height: 1.6),

@@ -339,11 +339,11 @@ extension _Fotos on _HomeState {
                 // gewaehlt wurde. Hinaus geht die bereinigte Kopie.
                 // cacheWidth, sonst laege jedes Foto in voller Groesse im
                 // Speicher — bei dreissig Fotos ein paar hundert Megabyte.
-                child: Image.file(f.datei,
+                child: Image(
+                    image: ResizeImage(GeprueftesDateibild(f.datei), width: 176),
                     width: 88,
                     height: 88,
                     fit: BoxFit.cover,
-                    cacheWidth: 176,
                     errorBuilder: (_, _, _) => endungsKaestchen(f.name)),
               ),
             ),
