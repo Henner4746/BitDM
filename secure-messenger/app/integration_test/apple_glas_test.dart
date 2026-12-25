@@ -19,6 +19,7 @@ import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/fenster.dart';
 import 'package:bitdm/core/glas.dart';
 import 'package:bitdm/core/messenger_core.dart' hide ConnectionState;
+import 'package:bitdm/core/wallet/wallet_ablage.dart';
 import 'package:bitdm/main.dart' as app;
 import 'package:bitdm/oberflaeche/apple_stil.dart';
 import 'package:bitdm/oberflaeche/glas_ebene.dart';
@@ -84,7 +85,8 @@ void main() {
     var gut = false;
     try {
       final kern = FakeMessengerCore()..simulateExistingIdentity = true;
-      final st = AppState(kern);
+      // Auch die Wallet nur im Speicher: ganz unten wird alles geloescht.
+      final st = AppState(kern)..walletAblage = SpeicherWalletAblage();
       await Glas.instanz.frage();
       await st.boot();
       // Mit dem Screenshot-Schutz waeren die Bilder leer.
@@ -206,6 +208,13 @@ void main() {
       await ruhe(1200);
       expect(thema(), isNull);
       await bild('zurueck');
+
+      // Ganz zuletzt die Einrichtung: dafuer geht die Uebungsidentitaet weg.
+      await st.allesLoeschen();
+      await st.setzeEinstellungen(
+          st.einstellungen.copyWith(blockScreenshots: false, sprache: 'de', thema: 'liquidGlass'));
+      await ruhe(1500);
+      await bild('einrichtung');
       gut = true;
     } catch (e, s) {
       stderr.writeln('FEHLER $e\n$s');

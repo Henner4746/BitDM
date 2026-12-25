@@ -149,8 +149,8 @@ zwischen größtem und kleinstem Farbkanal, Mitte): hell 50, dunkel 43. Mit eine
 Band darunter waren es 4 und 3.
 
 **Flüssig, gemessen** in der Release-Fassung auf einem M2 Pro mit 120 Hz (25.12.2026): beim
-Rollen durch den Verlauf Bauen in der Mitte 0,2 ms, 99 von 100 Bildern unter 0,9 ms;
-Zeichnen in der Mitte 1,5 ms und unter 2,0 ms. In Ruhe kein einziges Bild; steht die
+Rollen durch den Verlauf Bauen in der Mitte 0,2 ms, 99 von 100 Bildern unter 1,0 ms;
+Zeichnen in der Mitte 1,3 bis 1,5 ms und unter 3,2 ms, je nach Lauf. In Ruhe kein einziges Bild; steht die
 Schreibmarke im Feld, zwei in der Sekunde, wie in jedem Thema.
 
 **Fallen:**
