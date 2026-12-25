@@ -221,7 +221,9 @@ class _ZeitFenster extends StatefulWidget {
 class _ZeitFensterState extends State<_ZeitFenster> {
   late final _tag = TextEditingController(text: tagText(widget.start, widget.lang));
   late final _uhr = TextEditingController(text: uhrText(widget.start));
-  bool _falsch = false;
+
+  /// Was an der Eingabe nicht stimmt, als Textschluessel.
+  String? _fehler;
 
   @override
   void dispose() {
@@ -239,7 +241,7 @@ class _ZeitFensterState extends State<_ZeitFenster> {
   }
 
   void _setze(DateTime d) => setState(() {
-        _falsch = false;
+        _fehler = null;
         _tag.text = tagText(d, widget.lang);
         _uhr.text = uhrText(d);
       });
@@ -258,9 +260,15 @@ class _ZeitFensterState extends State<_ZeitFenster> {
         : neu);
   }
 
+  /// NUR EINE BRAUCHBARE ZEIT SCHLIESST DAS FENSTER, sonst waere die Eingabe weg.
   void _fertig() {
     final w = _wert;
-    if (w == null) return setState(() => _falsch = true);
+    final fehler = w == null
+        ? (widget.nurUhrzeit ? 'n_apple.planUhrFalsch' : 'n_apple.planFalsch')
+        : !widget.nurUhrzeit && !w.isAfter(DateTime.now())
+            ? 'schedulePast'
+            : null;
+    if (fehler != null) return setState(() => _fehler = fehler);
     Navigator.pop(context, w);
   }
 
@@ -303,7 +311,7 @@ class _ZeitFensterState extends State<_ZeitFenster> {
               controller: ctl,
               autofocus: zuerst,
               onChanged: (_) {
-                if (_falsch) setState(() => _falsch = false);
+                if (_fehler != null) setState(() => _fehler = null);
               },
               onSubmitted: (_) => _fertig(),
               style: systemschrift(13, farbe: f.glasText),
@@ -343,11 +351,11 @@ class _ZeitFensterState extends State<_ZeitFenster> {
         ],
         _feld(_uhr, t('n_apple.planUhr'), const ValueKey('zeit-uhr'), (n) => _ruecke(minuten: n),
             zuerst: widget.nurUhrzeit),
-        if (_falsch) ...[
+        if (_fehler case final fehler?) ...[
           const SizedBox(height: 8),
           Semantics(
             liveRegion: true,
-            child: Text(t(widget.nurUhrzeit ? 'n_apple.planUhrFalsch' : 'n_apple.planFalsch'),
+            child: Text(t(fehler),
                 style: systemschrift(11.5, farbe: f.rotText, hoehe: 1.35)),
           ),
         ],
