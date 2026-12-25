@@ -690,6 +690,11 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     gut("Foto gesendet, geholt und gespeichert", da[:3] == b"\xff\xd8\xff", f"{name}, {len(da)} Byte")
     gut("OHNE Ort und Kamera angekommen", b"GEHEIM" not in da and b"Exif" not in da)
     gut("unter neutralem Namen", "Strand" not in name and "2026" not in name, name)
+    # Das Feld fuer die Bildunterschrift ist jetzt das juengste von Flutters Feldern
+    # (B-012): das Schreibfeld muss trotzdem wieder das richtige sein.
+    anna.sage("Nach dem Foto")
+    ben.warte("Nach dem Foto")
+    gut("nach dem Foto geht Schreiben weiter")
 
     # ── Datei ueber zwei Stuecke ──
     gross = proben / "Prüfung Größe.bin"
