@@ -475,6 +475,10 @@ extension _Zugriff on _HomeState {
   /// ausdruecklich bestaetigen. Ein Zwang ist es nicht — ob ein Faktor Pflicht
   /// wird, ist eine eigene Entscheidung.
   Future<void> _weiterNachSchutz() async {
+    // WIRD DAS PASSWORT GERADE FESTGELEGT, gibt es nichts zu fragen: gleich geht es von
+    // selbst weiter. "Zurück" des Browsers fragte bis 25.12.2026 trotzdem, und die Frage
+    // stand dann ueber der fertigen App.
+    if (_pwLaeuft) return;
     if (st.faktoren.isNotEmpty) {
       go('id');
       return;
