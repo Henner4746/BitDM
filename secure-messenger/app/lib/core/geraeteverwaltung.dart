@@ -167,8 +167,14 @@ extension Geraeteverwaltung on RealMessengerCore {
   void beendeHinzufuegen() {
     _hinzufuegeTakt?.cancel();
     _hinzufuegeTakt = null;
-    final c = _hinzufuegeCode;
-    if (c != null) c.fillRange(0, c.length, 0);
+    final c = _hinzufuegeCode, bis = _hinzufuegeBis;
+    if (c != null) {
+      _abgleich.vergissGeschlossen();
+      if (bis != null) {
+        _abgleich.geschlossen = (code: Uint8List.fromList(c), bis: bis);
+      }
+      c.fillRange(0, c.length, 0);
+    }
     _hinzufuegeCode = null;
     _hinzufuegeBis = null;
     _meldeGeraete();
@@ -204,11 +210,15 @@ extension Geraeteverwaltung on RealMessengerCore {
 
   void _warteAufAufnahme(DateTime bis) {
     _beitrittBis = bis;
+    _abgleich.codeIstZu = false;
     _setzeListenStand(ListenStand.wartetAufBestaetigung);
     _beitrittsTimer?.cancel();
     _beitrittsTimer = Timer.periodic(
         _beitrittsTakt, (_) => unawaited(_schaueObAufgenommen()));
   }
+
+  /// Ob das Warten endete, weil das andere Geraet den Code nicht mehr zeigt.
+  bool get beitrittscodeIstZu => _abgleich.codeIstZu;
 
   /// Hoert auf zu warten: abgebrochen oder abgelaufen.
   ///
@@ -574,12 +584,24 @@ extension Geraeteverwaltung on RealMessengerCore {
     }
     if (_store == null) return brichBeitrittAb();
     try {
-      final liste = _nimmListe(myId, await _httpRelay().holeGeraeteliste(myId));
+      final relay = _httpRelay();
+      final liste = _nimmListe(myId, await relay.holeGeraeteliste(myId));
       final gs = _eigenerSchluesselOderNull();
-      if (liste != null && gs != null && liste.enthaelt(geraetId, gs)) {
+      if (liste == null || gs == null) return;
+      if (liste.enthaelt(geraetId, gs)) {
         _wirdMitglied(liste);
         _abgewiesen = false;
         unawaited(connect());
+        return;
+      }
+      // Die Antwort kommt gleich oder gar nicht: nach einer halben Minute wird
+      // nur noch bei jedem fuenften Mal danach gesehen.
+      final takt = _beitrittsTimer?.tick ?? 0;
+      if (takt > 15 && takt % 5 != 0) return;
+      if (await _codeIstZu(relay, liste) &&
+          _geraeteStand == ListenStand.wartetAufBestaetigung) {
+        _abgleich.codeIstZu = true;
+        brichBeitrittAb();
       }
     } catch (_) {
       // Naechster Takt.

@@ -33,6 +33,25 @@ final _stil = GeraeteStil(
   hinweis: (s, {warnend = true}) => Text(s),
 );
 
+class _CodeZu extends AppState {
+  _CodeZu(super.core);
+
+  var _stand = ListenStand.beitrittNoetig;
+  var _zu = false;
+
+  void setze(ListenStand stand, {bool zu = false}) {
+    _stand = stand;
+    _zu = zu;
+    notifyListeners();
+  }
+
+  @override
+  ListenStand get geraeteStand => _stand;
+
+  @override
+  bool get beitrittscodeIstZu => _zu;
+}
+
 void main() {
   late Directory ordner;
   late Relaylage lage;
@@ -164,6 +183,28 @@ void main() {
     expect(stumm, findsNothing);
     expect(tester.widget<TextField>(
         find.byKey(const ValueKey('beitrittscode-eingabe'))).controller!.text, code);
+  });
+
+  testWidgets('DAS ANDERE GERAET ZEIGT DEN CODE NICHT MEHR: die Karte sagt es gleich, '
+      'und nicht, die Zeit sei um', (tester) async {
+    await neuesGeraet(tester);
+    final us = _CodeZu(kern);
+    addTearDown(us.dispose);
+    Future<void> zeige() => tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: ListenableBuilder(
+            listenable: us, builder: (_, _) => BeitrittsKarte(st: us, stil: _stil)))));
+    await zeige();
+    us.setze(ListenStand.wartetAufBestaetigung);
+    await tester.pump();
+    us.setze(ListenStand.beitrittNoetig, zu: true);
+    await tester.pump();
+    expect(find.text(_t('n_geraete.beitrittCodeZu')), findsOneWidget);
+    expect(find.text(_t('n_geraete.beitrittAbgelaufen')), findsNothing);
+    us.setze(ListenStand.wartetAufBestaetigung);
+    await tester.pump();
+    us.setze(ListenStand.beitrittNoetig);
+    await tester.pump();
+    expect(find.text(_t('n_geraete.beitrittAbgelaufen')), findsOneWidget);
   });
 
   testWidgets('DIE GERAETELISTE: dieses Geraet, Hinzufuegen, ehrlicher Satz',

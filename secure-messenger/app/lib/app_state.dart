@@ -448,6 +448,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     return true;
   }
 
+  /// Siehe [Geraeteverwaltung.beitrittscodeIstZu].
+  bool get beitrittscodeIstZu => _echt?.beitrittscodeIstZu ?? false;
+
   void brichBeitrittAb() {
     _echt?.brichBeitrittAb();
     notifyListeners();

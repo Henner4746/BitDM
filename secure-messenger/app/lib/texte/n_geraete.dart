@@ -45,6 +45,8 @@ const Map<String, Map<String, String>> texteNGeraete = {
     'n_geraete.nameFrage': 'What should it be called?',
 
     // Am neuen Geraet.
+    'n_geraete.beitrittCodeZu':
+        'The other device no longer shows this code. Show a new one there and enter it here.',
     'n_geraete.beitrittAbgelaufen':
         'The other device did not confirm in time. Get a new code there and enter it here.',
     'n_geraete.beitrittVoll':
@@ -100,6 +102,8 @@ const Map<String, Map<String, String>> texteNGeraete = {
         'Kontakte und Gruppen kommen gleich von selbst mit. Ältere Nachrichten nicht: Erstelle dafür in den Einstellungen unter „{sicherung}“ eine Sicherung und spiel sie auf dem neuen Gerät ein.',
     'n_geraete.nameFrage': 'Wie soll es heißen?',
 
+    'n_geraete.beitrittCodeZu':
+        'Das andere Gerät zeigt diesen Code nicht mehr. Lass dir dort einen neuen zeigen und gib ihn hier ein.',
     'n_geraete.beitrittAbgelaufen':
         'Das andere Gerät hat nicht rechtzeitig bestätigt. Hol dir dort einen neuen Code und gib ihn hier ein.',
     'n_geraete.beitrittVoll':

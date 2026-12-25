@@ -57,8 +57,16 @@ class _Abgleichstand {
 
   DateTime? vorgestellt;
 
+  /// Der Code, dessen Fenster hier zuging, und bis wann er gegolten haette. Er
+  /// laesst niemanden mehr herein; an ihm erkennt dieses Geraet nur, wem es das
+  /// noch sagen muss ([EigeneGeraete._sagCodeIstZu]).
+  ({Uint8List code, DateTime bis})? geschlossen;
+
   /// Der Nachweis der eigenen Anfrage, auf deren Antwort dieses Geraet wartet.
   String? wartetAuf;
+
+  /// Das andere Geraet hat gesagt, dass es den Code nicht mehr zeigt.
+  bool codeIstZu = false;
 
   /// Laeuft sie noch, wartet das Beitreten darauf: beide suchen sich eine
   /// freie Kennung, und zwei zugleich naehmen sich zwei verschiedene.
@@ -90,6 +98,14 @@ class _Abgleichstand {
     gebeten.clear();
     neuesGeraet = null;
     vorgestellt = null;
+    vergissGeschlossen();
+    codeIstZu = false;
+  }
+
+  void vergissGeschlossen() {
+    final g = geschlossen;
+    if (g != null) g.code.fillRange(0, g.code.length, 0);
+    geschlossen = null;
   }
 }
 
@@ -1117,7 +1133,9 @@ extension EigeneGeraete on RealMessengerCore {
           continue;
         }
         final k = base64.encode(a.schluessel);
-        if (da.contains(k) || _abgleich.abgewinkt.contains(k)) continue;
+        if (da.contains(k)) continue;
+        await _sagCodeIstZu(relay, liste, a);
+        if (_abgleich.abgewinkt.contains(k)) continue;
         if (_hinzufuegeCode != null) return;
         _abgleich.neuesGeraet = (
           schluessel: k,
@@ -1129,6 +1147,56 @@ extension EigeneGeraete on RealMessengerCore {
     } catch (_) {
       // Beim naechsten Hinweis des Relays.
     }
+  }
+
+  /// Fragt jemand mit GENAU DEM CODE, dessen Fenster hier zuging, erfaehrt er es
+  /// gleich. Bis 25.12.2026 wartete das neue Geraet, bis nach 20 Sekunden ein
+  /// allgemeiner Hinweis kam.
+  ///
+  /// OHNE NEUES BEIM RELAY: eine Beitrittsanfrage mit der Kennung des neuen
+  /// Geraets, aber mit dem Schluessel DIESES Geraets. Sie ersetzt dort die
+  /// Anfrage, und nur ein Geraet der Liste kann sie unterschreiben. Als
+  /// Vorstellung zaehlt sie nirgends als falscher Code, und wer in der Liste
+  /// steht, loest auf den anderen Geraeten keine Frage aus, auch nicht in
+  /// aelteren Fassungen.
+  ///
+  /// EIN FALSCHER CODE BLEIBT OHNE ANTWORT, wie bisher.
+  Future<void> _sagCodeIstZu(
+      RelayClient relay, Geraeteliste liste, Beitrittsanfrage a) async {
+    final g = _abgleich.geschlossen;
+    final store = _store, schluessel = _infoSchluessel;
+    // Wird es in diesem Augenblick noch aufgenommen, gibt es nichts abzusagen.
+    if (g == null || store == null || schluessel == null || _pruefeLaeuft) return;
+    if (DateTime.now().isAfter(g.bis)) return _abgleich.vergissGeschlossen();
+    if (!a.passtZu(g.code) || liste.kennungen.contains(a.deviceId)) return;
+    try {
+      await relay.beantrageBeitritt(Beitrittsanfrage.unterschreibe(
+        identitaet: store.identity,
+        geraeteschluessel: await _gibGeraeteschluessel(),
+        deviceId: a.deviceId,
+        info: GeraeteInfo(_plattformName(), DateTime.now(), vorstellung: true)
+            .verschluessle(schluessel),
+        code: Beitrittscode.neu(),
+      ));
+    } catch (_) {
+      // Eine Hoeflichkeit: ohne sie kommt drueben der allgemeine Hinweis.
+    }
+  }
+
+  /// Ob ein Geraet der Liste auf die eigene Anfrage so geantwortet hat.
+  Future<bool> _codeIstZu(RelayClient relay, Geraeteliste liste) async {
+    for (final roh in await relay.holeBeitritte(myId)) {
+      try {
+        final a = Beitrittsanfrage.pruefe(roh, adresse: myId);
+        if (a.deviceId == geraetId &&
+            liste.geraete.any((e) => _gleicheBytes(e.schluessel, a.schluessel))) {
+          return true;
+        }
+      } on GeraetelisteUngueltig {
+        continue;
+      }
+    }
+    return false;
   }
 
   // ═══════════════════════════════════════════════════════ Namen der Geraete

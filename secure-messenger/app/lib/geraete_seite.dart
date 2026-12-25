@@ -696,8 +696,9 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
   Timer? _geduld;
   bool _keineAntwort = false;
 
-  /// NACH ZEHN MINUTEN gibt der Kern auf. Bis 22.12.2026 stand dann wortlos
-  /// wieder das leere Feld da.
+  /// NACH ZEHN MINUTEN gibt der Kern auf, und gleich, wenn das andere Geraet den
+  /// Code nicht mehr zeigt. Bis 22.12.2026 stand dann wortlos wieder das leere
+  /// Feld da.
   bool _abgelaufen = false;
   bool _selbstAbgebrochen = false;
 
@@ -834,7 +835,10 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
           if (_abgelaufen) ...[
             Semantics(
               liveRegion: true,
-              child: Text(s.t('n_geraete.beitrittAbgelaufen'),
+              child: Text(
+                  s.t(widget.st.beitrittscodeIstZu
+                      ? 'n_geraete.beitrittCodeZu'
+                      : 'n_geraete.beitrittAbgelaufen'),
                   key: const ValueKey('beitritt-abgelaufen'),
                   style: s.text(12, p.tintInk, fett: true)),
             ),

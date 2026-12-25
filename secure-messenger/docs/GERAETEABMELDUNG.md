@@ -323,6 +323,15 @@ prueft beide Signaturen selbst und laesst **nur** die Anfrage zu, deren
 Nachweis zu seinem Code passt — indem es eine neue Fassung mit dem Eintrag
 veroeffentlicht. Danach ist der Code verbraucht.
 
+**Ist das Fenster mit dem Code schon zu**, wenn die passende Anfrage kommt, sagt
+es das (seit 25.12.2026), ohne etwas Neues beim Relay: Es schickt selbst eine
+Beitrittsanfrage mit der Kennung des neuen Geraets, aber mit SEINEM
+Geraeteschluessel. Sie ersetzt dort die Anfrage. Das neue Geraet sieht beim
+Warten nach und hoert auf, wenn unter seiner Kennung ein Schluessel aus der
+Liste steht. Faelschen kann das nur, wer selbst in der Liste steht. Ein FALSCHER
+Code bleibt weiter ohne Antwort. Aeltere Fassungen verstehen die Absage nicht;
+dort kommt wie bisher nach 20 Sekunden der allgemeine Hinweis.
+
 **Warum kein Vergleichscode** (erster Entwurf): Anfragen sind oeffentlich, und
 ein sechsstelliger Code aus der Anfrage selbst laesst sich mit den Woertern in
 Sekunden fuer eine eigene Anfrage nachrechnen. Wer dann die echte Anfrage
