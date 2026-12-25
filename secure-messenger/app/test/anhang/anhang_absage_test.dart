@@ -11,6 +11,7 @@ import 'package:bitdm/core/net/relay_client.dart';
 import 'package:bitdm/data.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/common.dart' show SqliteException;
 
 class _Kern extends FakeMessengerCore {
   Object? absage;
@@ -38,6 +39,16 @@ class _Kern extends FakeMessengerCore {
         isMine: true,
         timestamp: DateTime.now(),
         weitergeleitet: weitergeleitet);
+  }
+
+  /// Woran das Holen scheitert.
+  Object? holFehler;
+
+  @override
+  Future<AnhangEintrag> holeAnhang(String contactId, String messageId) async {
+    final f = holFehler;
+    if (f != null) throw f;
+    return super.holeAnhang(contactId, messageId);
   }
 
   /// Die Datei fehlt: wie der echte Kern, der den Stand dabei berichtigt.
@@ -187,6 +198,24 @@ void main() {
     }
     expect(kern.gesendet, 0);
     expect(await nochDa(m), isTrue);
+  });
+
+  test('BEIM HOLEN IST DER DATENTRAEGER VOLL, und zuerst merkt es die Datenbank',
+      () async {
+    for (final (code, was) in [
+      (13, 'anhangKeinPlatz'),
+      (4874, 'anhangKeinPlatz'),
+      (1, 'anhangFehler'),
+    ]) {
+      kern.holFehler = SqliteException(
+          extendedResultCode: code,
+          message: 'database or disk is full',
+          causingStatement: 'UPDATE anhaenge',
+          parametersToStatement: ['geheime-kennung']);
+      await st.anhangHolen(chat, 'x');
+      expect(st.letzterFehler, was, reason: '$code');
+      expect(st.letzteTechnischeMeldung, isNot(contains('geheime-kennung')));
+    }
   });
 
   test('DOPPELT GETIPPT geht sie einmal hinaus', () async {

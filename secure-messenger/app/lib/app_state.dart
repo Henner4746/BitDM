@@ -17,6 +17,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MissingPluginException;
+import 'package:sqlite3/common.dart' show SqliteException;
 import 'app_state_verlauf.dart';
 
 import 'core/anhang/anhang_empfang.dart';
@@ -5607,6 +5608,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Meldung samt der gewaehlten Datei.
   static bool _keinPlatz(Object e) {
     if (e is BrowserVoll) return true;
+    // GANZ VOLL SCHEITERT ZUERST DIE DATENBANK: kein Platz fuer die Seite
+    // (SQLITE_FULL) oder fuer ihre Nebendatei (SQLITE_IOERR_SHMSIZE).
+    if (e is SqliteException) {
+      return e.resultCode == 13 || e.extendedResultCode == 4874;
+    }
     if (imBrowser || e is! FileSystemException) return false;
     return (Platform.isWindows ? const {39, 112} : const {28, 122})
         .contains(e.osError?.errorCode);
@@ -5703,6 +5709,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (e is SocketException && tor != null && (e.address?.isLoopback ?? false)) {
       text = 'Tor-Proxy ${tor.host}:${tor.port} antwortet nicht (laeuft Orbot?): ${e.osError?.message ?? e.message}';
     }
+    // Die ganze Meldung nennt auch die Werte, also Kennungen und Adressen.
+    if (e is SqliteException) text = '${e.extendedResultCode}, ${e.message}';
     if (text.startsWith('$art: ')) text = text.substring(art.length + 2);
     if (text.length > 160) text = '${text.substring(0, 160)}…';
     letzteTechnischeMeldung = '$art: $text';
