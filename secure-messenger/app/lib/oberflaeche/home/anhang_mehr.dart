@@ -135,25 +135,39 @@ extension _AnhangMehr on _HomeState {
                     : t('n_anhang.dateiHinweis'),
             style: mono(size: 10.5, color: p.dim, height: 1.45)),
         const SizedBox(height: 8),
-        Row(children: [
-          // Wartet sie nur auf eine andere, geht sie von selbst.
-          if (!v.wartet) ...[
-            Expanded(
-              child: outlineBtn(t('n_anhang.offenSenden'), () {
-                _zeigeVersand();
-                unawaited(st.versende(v));
-              }, padding: const EdgeInsets.all(8)),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: outlineBtn(t('n_anhang.offenVerwerfen'),
-                () => unawaited(st.verwirfVersand(v)),
-                accent: false, padding: const EdgeInsets.all(8)),
-          ),
-        ]),
+        _offeneKnoepfe(v),
       ]),
     );
+  }
+
+  Widget _offeneKnoepfe(OffenerVersand v) {
+    void sende() {
+      _zeigeVersand();
+      unawaited(st.versende(v));
+    }
+
+    void verwirf() => unawaited(st.verwirfVersand(v));
+    if (_apple != null) {
+      final weg = _appleKapsel(t('n_anhang.offenVerwerfen'), verwirf, breit: true, klein: true);
+      return v.wartet
+          ? weg
+          : _knopfPaar(
+              _appleKapsel(t('n_anhang.offenSenden'), sende, haupt: true, breit: true, klein: true),
+              weg);
+    }
+    return Row(children: [
+      // Wartet sie nur auf eine andere, geht sie von selbst.
+      if (!v.wartet) ...[
+        Expanded(
+          child: outlineBtn(t('n_anhang.offenSenden'), sende, padding: const EdgeInsets.all(8)),
+        ),
+        const SizedBox(width: 8),
+      ],
+      Expanded(
+        child: outlineBtn(t('n_anhang.offenVerwerfen'), verwirf,
+            accent: false, padding: const EdgeInsets.all(8)),
+      ),
+    ]);
   }
 
   /// Gleich geht etwas hinaus: die Karte "Wird geschickt" soll zu sehen sein.
