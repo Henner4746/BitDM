@@ -9,6 +9,7 @@ import 'package:bitdm/oberflaeche/apple_stil.dart' show liquidGlassId;
 import 'package:bitdm/oberflaeche/glas_eigen.dart';
 import 'package:bitdm/oberflaeche/glas_guete.dart';
 import 'package:bitdm/oberflaeche/glas_schrift.dart';
+import 'package:bitdm/themen.dart' show EntschluesselnderText;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/material.dart';
@@ -100,4 +101,27 @@ void main() {
       griff.dispose();
     });
   }
+
+  imGlas('EINE EINTREFFENDE NACHRICHT ENTSCHLUESSELT SICH, und die Blase bleibt gleich gross',
+      (tester, st) async {
+    expect(st.einstellungen.entschluesseln, isTrue, reason: 'Voraussetzung');
+    await oeffneDemoChat(tester);
+    final effekt = find.byType(EntschluesselnderText);
+    // Der Entwurfskern antwortet nach 1,1 s.
+    await tester.runAsync(() => st.core.sendMessage(demoId(st, demoEins), 'Hallo'));
+    for (var i = 0; i < 40 && effekt.evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(effekt, findsOneWidget);
+    final salat = find.descendant(of: effekt, matching: find.byType(Text)).last;
+    expect(tester.widget<Text>(salat).data, isNot('Understood.'));
+    final gross = tester.getSize(effekt);
+    // Er laeuft auf der echten Uhr.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1500)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.text('Understood.'), findsWidgets);
+    if (effekt.evaluate().isNotEmpty) expect(tester.getSize(effekt), gross);
+  });
 }

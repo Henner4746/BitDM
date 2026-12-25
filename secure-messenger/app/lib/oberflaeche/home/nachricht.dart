@@ -891,6 +891,7 @@ extension _Nachricht on _HomeState {
       seit: seit,
       chiffre: _thema.chiffre,
       fertig: fertig,
+      inGroesse: _apple != null,
     );
   }
 }
