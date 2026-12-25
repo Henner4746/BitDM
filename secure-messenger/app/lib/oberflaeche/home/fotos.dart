@@ -267,6 +267,7 @@ extension _Fotos on _HomeState {
                             () => _neueZeile(unterschrift),
                       },
                       child: Feldname(t('fotos.unterschrift'), TextField(
+                      autofillHints: ausfuellen,
                       key: const ValueKey('foto-unterschrift'),
                       controller: unterschrift,
                       autofocus: _amRechner,

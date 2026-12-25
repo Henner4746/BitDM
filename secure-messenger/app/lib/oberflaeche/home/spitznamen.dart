@@ -116,6 +116,7 @@ extension _Spitznamen on _HomeState {
       inhalt: (_) => [
         Builder(
           builder: (ctx) => Feldname(t('spitznamen.feld'), TextField(
+            autofillHints: ausfuellen,
             key: const ValueKey('spitzname-feld'),
             controller: feld,
             autofocus: true,

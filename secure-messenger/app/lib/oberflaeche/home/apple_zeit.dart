@@ -307,6 +307,7 @@ class _ZeitFensterState extends State<_ZeitFenster> {
           child: Semantics(
             label: name,
             child: TextField(
+              autofillHints: ausfuellen,
               key: key,
               controller: ctl,
               autofocus: zuerst,

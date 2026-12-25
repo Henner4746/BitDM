@@ -390,6 +390,7 @@ extension _AppleInfo on _HomeState {
           settingCard(
             child: Builder(
               builder: (ctx) => mitFeldnamen(ctx, '${t('pollOption')} ${i + 1}', TextField(
+                autofillHints: ausfuellen,
                 controller: o,
                 focusNode: i > 1 && i == optionen.length - 1 ? neues : null,
                 maxLength: Umfrage.maxOption,

@@ -19,6 +19,7 @@ extension _AppleWallet on _HomeState {
           ctx,
           name,
           TextField(
+            autofillHints: ausfuellen,
             key: key,
             controller: feld,
             enabled: an,

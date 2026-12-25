@@ -63,6 +63,9 @@ KURZ = os.environ.get("BITDM_KURZ") == "1"
 # mitten im Lauf kommt diese hier an ihre Stelle. Wer schon da war, muss alles behalten.
 NEU = os.environ.get("BITDM_NEU")
 
+# BITDM_THEMA=glas bei `lauf`: beide wechseln nach der ersten Nachricht dorthin.
+THEMA = os.environ.get("BITDM_THEMA")
+
 SEITE = int(os.environ.get("BITDM_PORT", "8721"))
 LAGER = SEITE + 1                  # davor steht nginx
 RELAY, BLOB, BOTE, PUSH = (SEITE + n for n in (10, 11, 12, 13))
@@ -551,6 +554,13 @@ class Mensch:
             self.tippe("^[A-Z2-7]{4}…")
         self.warte("^Nachricht$")
 
+    def steht_noch(self, *texte: str) -> list[str]:
+        """Welche davon in irgendeinem Eingabefeld der Seite stehen."""
+        werte = self.s.evaluate("""() => { const aus = []; const g = (r) => { for (const e of r.querySelectorAll('*')) {
+          if (/^(input|textarea)$/.test(e.localName) && e.type !== 'file') aus.push(e.value);
+          if (e.shadowRoot) g(e.shadowRoot); } }; g(document); return aus; }""")
+        return [f"Text {i}" for i, t in enumerate(texte) if any(t in w for w in werte)]
+
     def sage(self, text: str):
         self.schreibe("^Nachricht$", text)
         self.s.keyboard.press("Enter")
@@ -651,6 +661,14 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     ben.sage("Hallo Anna")
     anna.warte("Hallo Anna")
     gut("Text in beide Richtungen")
+    if THEMA:
+        for m in (anna, ben):
+            m.sage(f"/theme {THEMA}")
+            time.sleep(3)
+            m.bild(f"thema-{THEMA}")
+        anna.sage("Neues Thema")
+        ben.warte("Neues Thema")
+        gut(f"Thema {THEMA}: Text geht weiter")
     if NEU:
         for i in range(12):
             anna.sage(f"Vor dem Umstieg {i}")
@@ -769,7 +787,10 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     _alter_stand(anna, ben)
 
     # ── Sicherung mit den Dateien darin ──
+    ben.schreibe("^Nachricht$", "Nur ein Entwurf")
     ben.tippe("^Einstellungen$")
+    time.sleep(1)
+    gut("ein verlassenes Feld ist leer", ben.steht_noch("Nur ein Entwurf") == [])
     n = ben.rolle_zu("^Erstellen$")
     ben.s.mouse.click(n["x"], n["y"])
     ben.warte("^Mit Dateien$")
@@ -802,6 +823,8 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     n = ben.rolle_zu("^Wiederherstellen$")
     ben.s.mouse.click(n["x"], n["y"])
     ben.passwort_setzen("^Sicherung einspielen|^Alle anderen Ger.te abmelden")
+    liegt = ben.steht_noch(ben.passwort, " ".join(ben.woerter[:3]), "Nur ein Entwurf")
+    gut("nach dem Wiederherstellen auch", liegt == [], " ".join(liegt))
     # Der Relay kennt noch die Geraeteliste von vorher. Hier gibt es kein anderes
     # Geraet, das dieses bestaetigen koennte.
     if ben.finde("^Alle anderen Ger.te abmelden"):

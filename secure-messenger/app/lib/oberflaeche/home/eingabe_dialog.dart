@@ -210,6 +210,7 @@ extension _EingabeDialog on _HomeState {
         // Die runden Felder brauchen Luft untereinander.
         padding: EdgeInsets.only(bottom: _apple == null ? 0 : 8),
         child: Builder(builder: (ctx) => mitFeldnamen(ctx, name, TextField(
+        autofillHints: ausfuellen,
         key: key,
         controller: feld,
         focusNode: fokus,

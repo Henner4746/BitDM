@@ -79,6 +79,7 @@ extension _Zahlung on _HomeState {
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Expanded(
                   child: Feldname(t('payReqTarget_${waehrung.code}'), TextField(
+                    autofillHints: ausfuellen,
                     key: const ValueKey('zahlung-ziel'),
                     controller: ziel,
                     maxLines: waehrung == Waehrung.bitcoin ? 1 : 3,
@@ -129,6 +130,7 @@ extension _Zahlung on _HomeState {
                 )
               else
                 Feldname('${t('payReqAmount')} · ${waehrung.einheit}', TextField(
+                  autofillHints: ausfuellen,
                   key: const ValueKey('zahlung-betrag'),
                   controller: betrag,
                   maxLength: 24,
@@ -139,6 +141,7 @@ extension _Zahlung on _HomeState {
                   onChanged: geaendert,
                 )),
               Feldname(t('payReqNote'), TextField(
+                autofillHints: ausfuellen,
                 key: const ValueKey('zahlung-notiz'),
                 controller: notiz,
                 maxLength: Zahlungsanfrage.maxNotiz,

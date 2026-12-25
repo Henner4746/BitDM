@@ -696,6 +696,7 @@ extension _Unterhaltung on _HomeState {
           // Feld im schmalen Browser in dem der ganzen Seite auf und lag
           // damit ueber dem ganzen Chat (Zweiertest vom 22.12.2026).
           child: Feldname(t('message'), TextField(
+          autofillHints: ausfuellen,
           key: const ValueKey('schreibfeld'),
           controller: draftCtl,
           focusNode: _entwurfFokus,

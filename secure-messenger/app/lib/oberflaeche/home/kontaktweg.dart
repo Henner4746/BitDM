@@ -337,6 +337,7 @@ extension _Kontaktweg on _HomeState {
                   child: Semantics(
                     label: t('n_kontaktweg.nameFeld'),
                     child: TextField(
+                      autofillHints: ausfuellen,
                       key: const ValueKey('neuer-name'),
                       controller: nameCtl,
                       maxLines: 1,

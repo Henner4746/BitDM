@@ -72,6 +72,7 @@ extension _AppleListe on _HomeState {
           child: _inLeiste(1.45, Semantics(
             container: true,
             child: TextField(
+              autofillHints: ausfuellen,
               key: const ValueKey('suchfeld'),
               focusNode: _suchFokus,
               controller: suchCtl,
