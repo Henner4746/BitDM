@@ -116,6 +116,9 @@ class RealMessengerCore implements MessengerCore {
   final _gestoert = <String, Stoerung>{};
   late DateTime _umschlaegeSeit;
 
+  /// Wann die Sitzung mit wem erneuert wurde, bis von dort wieder etwas aufging.
+  final _erneuertAm = <String, DateTime>{};
+
   /// Es geht wieder: bestaetigen, was wartete, und nachschicken, was liegt.
   void _nimmSpeicherlage(bool klemmt) {
     if (klemmt) return;
@@ -2814,8 +2817,10 @@ class RealMessengerCore implements MessengerCore {
     } catch (fehler) {
       // Dasselbe fuer den Fehlerweg: `_behandleEingangsfehler` schreibt fest.
       if (!identical(_store, store)) return;
-      final kamSchon = _signalRepo!.kenntUmschlag(abdruck);
-      store.merkeUmschlag(abdruck);
+      final kamSchon = _signalRepo!.kenntUmschlag(abdruck) ||
+          _signalRepo!.kenntUmschlag('!$abdruck');
+      // Mit "!": er kam an, ging aber nicht auf.
+      store.merkeUmschlag('!$abdruck');
       _behandleEingangsfehler(fehler, von);
       if (!kamSchon) _pruefeStoerung(fehler, von, am);
       // AUCH HIER bestaetigen. _behandleEingangsfehler schreibt den

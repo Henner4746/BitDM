@@ -57,6 +57,7 @@ extension GestoerteSitzung on RealMessengerCore {
     if (db.meta('umschlaege_seit') == null) _schreibeMeta('umschlaege_seit', '$seit');
     _umschlaegeSeit = DateTime.fromMillisecondsSinceEpoch(seit, isUtc: true);
     _gestoert.clear();
+    _erneuertAm.clear();
     for (final z in db.raw.select(
         "SELECT key, value FROM meta WHERE key LIKE '$_stoerungSchluessel%'")) {
       final art = Stoerung.values.asNameMap()[z['value']];
@@ -99,6 +100,14 @@ extension GestoerteSitzung on RealMessengerCore {
         : Stoerung.unlesbar;
     if (art == Stoerung.verbraucht && am.isBefore(_umschlaegeSeit)) return;
     if (_gestoert.containsKey(von)) return;
+    // WAS NOCH UNTERWEGS WAR, als hier erneuert wurde, ist mit der alten Sitzung
+    // verschluesselt. Danach kommt vom selben Geraet nur noch Neues; der Relay
+    // haelt die Reihenfolge ein. Kommt eine Stunde lang nichts, half es nicht.
+    final erneuert = _erneuertAm[von];
+    if (erneuert != null &&
+        DateTime.now().difference(erneuert) < const Duration(hours: 1)) {
+      return;
+    }
     _setzeStoerung(von, art);
     // DAMIT ES DRUEBEN AUCH AUFFAELLT: eine leere Quittung. Ist die Sitzung
     // wirklich kaputt, laesst sie sich dort ebenso wenig lesen; ist sie heil,
@@ -120,6 +129,7 @@ extension GestoerteSitzung on RealMessengerCore {
 
   /// Eine Nachricht von [von] ging auf, mit [neueSitzung] oder der alten.
   void _oeffnetWieder(String von, Payload p, {required bool neueSitzung}) {
+    _erneuertAm.remove(von);
     final war = _gestoert[von];
     if (war != null && (neueSitzung || war == Stoerung.unlesbar)) {
       _setzeStoerung(von, null);
@@ -166,6 +176,7 @@ extension GestoerteSitzung on RealMessengerCore {
     if (neu.isEmpty) throw const RelayException('kein Geraet erreichbar');
     _chats?.setzeGeraeteGeprueft(an, DateTime.now().toUtc().millisecondsSinceEpoch);
     _setzeStoerung(an, null);
+    _erneuertAm[an] = DateTime.now();
     // Bringt die neue Sitzung hinueber und bittet um das, was hier fehlt.
     _schickeLeere(an);
     _reicheAllesNach(an);

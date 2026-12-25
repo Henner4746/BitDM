@@ -150,6 +150,34 @@ void main() {
     }, timeout: const Timeout(Duration(minutes: 2)));
   }
 
+  // Was Ben noch mit der alten Sitzung losgeschickt hatte, kommt erst nach dem
+  // Erneuern an. Sonst stuende der Hinweis bei Anna gleich wieder da, und fuer
+  // immer: ihre neue Sitzung ist ja in Ordnung.
+  test('NACH DEM ERNEUERN MELDET EIN NACHZUEGLER NICHTS', () async {
+    await hinUndHer('vorher', 2);
+    final alt = anna.relay.gekommen.last;
+    RelayMessage nachzuegler(int xor) => RelayMessage(
+        from: alt.from,
+        ciphertext: Uint8List.fromList(alt.ciphertext)..[alt.ciphertext.length - 1] ^= xor,
+        at: DateTime.now().toUtc());
+    // Zur Probe: so sieht er aus, wenn nichts erneuert wurde.
+    anna.relay.schiebeUnter(nachzuegler(1));
+    expect(await Nutzer.warteBis(() => bei(anna, ben) == Stoerung.verbraucht), isTrue);
+
+    await ben.core.disconnect();
+    await anna.core.erneuereVerschluesselung(ben.core.myId);
+    expect(bei(anna, ben), isNull);
+    anna.relay.schiebeUnter(nachzuegler(2));
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(bei(anna, ben), isNull);
+    await ben.core.connect();
+    await hinUndHer('danach', 2);
+    expect(bei(anna, ben), isNull);
+    // Und ab da zaehlt es wieder.
+    anna.relay.schiebeUnter(nachzuegler(3));
+    expect(await Nutzer.warteBis(() => bei(anna, ben) != null), isTrue);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   test('der Hinweis uebersteht den Neustart', () async {
     await benZurueck();
     expect(await Nutzer.warteBis(() => bei(ben, anna) != null), isTrue);

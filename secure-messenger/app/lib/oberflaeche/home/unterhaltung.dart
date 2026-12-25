@@ -646,8 +646,14 @@ extension _Unterhaltung on _HomeState {
                 color: p.tint,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: p.tintLine)),
-            child: Text(_schreibFehlerText() ?? chatFehlerText()!,
-                style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
+            // Eigens angesagt. Sonst ging der Satz im Vorlesebaum in dem der
+            // ganzen Seite auf.
+            child: Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(_schreibFehlerText() ?? chatFehlerText()!,
+                  style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
+            ),
           ),
       ];
 
