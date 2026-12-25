@@ -39,7 +39,7 @@ extension _Einstellungen on _HomeState {
 
   /// Stellt um, wie oft im Hintergrund nach Nachrichten gesehen wird.
   Future<void> _setzeEmpfangsTakt(int minuten) async {
-    setState(() => lockFehler = null);
+    setState(() => lockFehler = empfangFehler = null);
     try {
       await st.setzeEmpfangsTakt(EmpfangsTakt.vonMinuten(minuten));
     } on PushException catch (e) {
@@ -54,10 +54,10 @@ extension _Einstellungen on _HomeState {
         // ansehen wollte, bekam danach keine Nachrichten mehr.
         setState(() => enroll = 'pushHilfe');
       } else {
-        setState(() => lockFehler = t('pushFailed'));
+        setState(() => empfangFehler = t('pushFailed'));
       }
     } catch (e) {
-      if (mounted) setState(() => lockFehler = '$e');
+      if (mounted) setState(() => empfangFehler = '$e');
     }
   }
 
@@ -274,13 +274,22 @@ extension _Einstellungen on _HomeState {
             Text(_empfangErklaerung(),
                 style: mono(size: 11, color: p.dim, height: 1.55)),
 
+            // Hier und nicht unter "Zugriff", wo es bis 25.12.2026 stand.
+            if (empfangFehler != null) ...[
+              const SizedBox(height: 10),
+              _RolltInsBild(child: _hinweisKasten(empfangFehler!)),
+            ],
+
             // Die Anleitung bleibt erreichbar, auch wenn Push schon laeuft:
             // ntfy kann nach einer Neuinstallation wieder auf seinem eigenen
             // Server stehen, und dann geht es ohne erkennbaren Grund nicht mehr.
             if (st.empfangsTakt.angestossen) ...[
               const SizedBox(height: 8),
               GestureDetector(
-                onTap: () => setState(() => enroll = 'pushHilfe'),
+                onTap: () => setState(() {
+                  lockFehler = null;
+                  enroll = 'pushHilfe';
+                }),
                 child: Text(t('pushGuideLink').toUpperCase(),
                     style: mono(
                         size: 10,
@@ -618,7 +627,7 @@ extension _Einstellungen on _HomeState {
   Widget pushHilfeModal() {
     return scrim(
       titel: t('pushGuideTitle'),
-      onTapOutside: () => setState(() => enroll = null),
+      onTapOutside: _schliesseBlatt,
       sheetCard(children: [
         Center(
             child: Container(
@@ -650,11 +659,14 @@ extension _Einstellungen on _HomeState {
           }),
           _kleinerKnopf(t('pushOpenNtfy'), () async {
             final da = await FremdeApp.oeffne(FremdeApp.ntfy);
-            if (!da && mounted) {
-              setState(() => lockFehler = t('pushNoNtfy'));
-            }
+            if (mounted) setState(() => lockFehler = da ? null : t('pushNoNtfy'));
           }),
         ]),
+
+        if (lockFehler != null) ...[
+          _RolltInsBild(child: _hinweisKasten(lockFehler!)),
+          const SizedBox(height: 14),
+        ],
 
         // Die Adresse zum Abtippen, falls das Kopieren nicht ankommt.
         Container(
@@ -675,7 +687,7 @@ extension _Einstellungen on _HomeState {
         _hinweisKasten(t('pushOrderWarning'), warnend: false),
         const SizedBox(height: 14),
 
-        outlineBtn(t('close'), () => setState(() => enroll = null),
+        outlineBtn(t('close'), _schliesseBlatt,
             padding: const EdgeInsets.all(11)),
       ]),
     );

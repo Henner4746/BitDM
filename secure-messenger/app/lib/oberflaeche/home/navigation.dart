@@ -43,7 +43,7 @@ extension _Navigation on _HomeState {
     // JETZT, nicht erst nach der Tipp-Pause: die Liste, die gleich erscheint,
     // zeigt den Entwurf an.
     if (screen == 'chat' && s != 'chat') _sichereEntwurf();
-    setState(() { screen = s; sheet = false; panic = false; });
+    setState(() { screen = s; sheet = false; panic = false; empfangFehler = null; });
     // JEDES MAL neu fragen, nicht einmal beim Start. Bluetooth laesst sich
     // ausserhalb der App umschalten; eine gemerkte Antwort waere spaetestens
     // beim zweiten Hinsehen falsch, und der Nutzer saehe "Bluetooth ist aus",

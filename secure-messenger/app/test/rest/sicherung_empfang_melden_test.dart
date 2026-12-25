@@ -58,6 +58,13 @@ class _OhnePushApp extends PushAnbindung {
   Future<void> melde_ab() async {}
 }
 
+/// Eine Push-App ist da, sagt aber Nein.
+class _PushAppLehntAb extends _OhnePushApp {
+  @override
+  Future<void> melde({String? verteilerName}) async =>
+      throw const PushException(PushHindernis.abgelehnt);
+}
+
 void main() {
   late Aufbau a;
   late _Wahl wahl;
@@ -210,6 +217,38 @@ void main() {
     await bis(t, find.text(en('pushGuideTitle').toUpperCase()));
     expect(a.st.empfangsTakt, EmpfangsTakt.viertelstunde,
         reason: 'wer nur die Anleitung ansah, bekam danach nichts mehr');
+  });
+
+  testWidgets('"NTFY OEFFNEN" OHNE NTFY: es steht in der offenen Anleitung',
+      (t) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), (_) async => false);
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    a.st.push = _OhnePushApp();
+    await tippe(t, find.text(en('bgPush')));
+    await tippe(t, find.text(en('pushOpenNtfy').toUpperCase()));
+    expect(find.text(en('pushNoNtfy')).hitTestable(), findsOneWidget);
+    await tippe(t, find.text(en('close').toUpperCase()).last);
+    expect(find.text(en('pushGuideTitle').toUpperCase()), findsNothing);
+    expect(find.text(en('pushNoNtfy')), findsNothing,
+        reason: 'der Satz tauchte danach unter "Zugriff" auf');
+  });
+
+  testWidgets('DIE PUSH-APP LEHNT AB: es steht beim Empfang, nicht beim Zugriff',
+      (t) async {
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    a.st.push = _PushAppLehntAb();
+    await tippe(t, find.text(en('bgPush')));
+    final satz = find.text(en('pushFailed'));
+    expect(satz, findsOneWidget);
+    expect(t.getTopLeft(satz).dy, greaterThan(t.getTopLeft(find.text(en('bgPush'))).dy));
+
+    await tippe(t, find.text(en('bg15')));
+    expect(satz, findsNothing, reason: 'eine andere Wahl macht ihn hinfaellig');
   });
 
   testWidgets('MELDEN NACH EINEM KALTSTART: alle Nachrichten stehen zur Wahl',
