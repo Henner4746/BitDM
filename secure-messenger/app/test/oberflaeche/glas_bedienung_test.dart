@@ -28,7 +28,7 @@ import 'package:bitdm/oberflaeche/apple_bogen.dart';
 import 'package:bitdm/oberflaeche/apple_halten.dart';
 import 'package:bitdm/oberflaeche/apple_teile.dart';
 import 'package:bitdm/oberflaeche/glas_ebene.dart';
-import 'package:bitdm/oberflaeche/home.dart' show liesTag, liesUhr, tagText;
+import 'package:bitdm/oberflaeche/home.dart' show liesTag, liesUhr, planVorschlaege, tagText;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide showDialog;
 import 'package:flutter/services.dart';
@@ -812,13 +812,23 @@ void main() {
         final geplant = st.geplante;
         if (wo == TargetPlatform.iOS) {
           expect(mit('zeit-rad'), findsOneWidget);
-          await tippe(tester, find.text(textFuer('de', 'n_apple.planMorgenFrueh')));
+          final frueh = planVorschlaege(DateTime.now()).firstWhere((v) => v.um.hour == 8);
+          await tippe(tester, find.text(textFuer('de', frueh.text)));
           final um = geplant.values.single.single.geplantFuer!.toLocal();
           expect((um.hour, um.minute), (8, 0));
           expect(um.isAfter(DateTime.now()), isTrue);
           // iOS weckt BitDM nicht. Das muss dastehen.
           expect(find.textContaining(textFuer('de', 'n_zustellung.geplantRechner')), findsOneWidget);
         } else {
+          // Das Datum steht mit im Knopf, sobald es nicht heute ist.
+          final spaeter = planVorschlaege(DateTime.now()).last;
+          final tag = spaeter.um.day == DateTime.now().day
+              ? ''
+              : '${'${spaeter.um.day}'.padLeft(2, '0')}.${'${spaeter.um.month}'.padLeft(2, '0')}. ';
+          expect(
+              find.text('${textFuer('de', spaeter.text)}, $tag'
+                  '${'${spaeter.um.hour}'.padLeft(2, '0')}:00'),
+              findsOneWidget);
           await tester.enterText(mit('zeit-tag'), '31.2.2027');
           await tippe(tester, mit('zeit-fertig'));
           expect(find.text(textFuer('de', 'n_apple.planFalsch')), findsOneWidget);
@@ -870,6 +880,21 @@ void main() {
       ));
       await tester.pump(const Duration(seconds: 8));
     });
+  });
+
+  test('NACHTS IST DER NAECHSTE MORGEN HEUTE', () {
+    List<(String, DateTime)> um(int stunde, [int minute = 0]) => [
+          for (final v in planVorschlaege(DateTime(2026, 12, 31, stunde, minute)))
+            (textFuer('de', v.text), v.um)
+        ];
+    final frueh = DateTime(2026, 12, 31, 8), abend = DateTime(2026, 12, 31, 20);
+    final morgen = DateTime(2027, 1, 1, 8), morgenAbend = DateTime(2027, 1, 1, 20);
+    expect(um(0), [('Heute früh', frueh), ('Heute Abend', abend)]);
+    expect(um(4, 59), [('Heute früh', frueh), ('Heute Abend', abend)]);
+    expect(um(5), [('Heute Abend', abend), ('Morgen früh', morgen)]);
+    expect(um(19, 29), [('Heute Abend', abend), ('Morgen früh', morgen)]);
+    expect(um(19, 30), [('Morgen früh', morgen), ('Morgen Abend', morgenAbend)]);
+    expect(um(23, 59), [('Morgen früh', morgen), ('Morgen Abend', morgenAbend)]);
   });
 
   test('TAG UND UHRZEIT, wie Leute sie tippen', () {

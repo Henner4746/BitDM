@@ -24,6 +24,7 @@ const Map<String, Map<String, String>> texteNApple = {
     // "Später senden" in "Liquid Glass" (home/apple_zeit.dart).
     'n_apple.planen': 'Schedule',
     'n_apple.planHeuteAbend': 'This evening',
+    'n_apple.planHeuteFrueh': 'This morning',
     'n_apple.planMorgenFrueh': 'Tomorrow morning',
     'n_apple.planMorgenAbend': 'Tomorrow evening',
     'n_apple.planTag': 'Date',
@@ -138,6 +139,7 @@ const Map<String, Map<String, String>> texteNApple = {
     'n_apple.leisteOeffnen': 'BitDM öffnen',
     'n_apple.planen': 'Planen',
     'n_apple.planHeuteAbend': 'Heute Abend',
+    'n_apple.planHeuteFrueh': 'Heute früh',
     'n_apple.planMorgenFrueh': 'Morgen früh',
     'n_apple.planMorgenAbend': 'Morgen Abend',
     'n_apple.planTag': 'Datum',

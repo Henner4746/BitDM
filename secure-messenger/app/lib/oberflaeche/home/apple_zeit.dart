@@ -54,22 +54,15 @@ extension _AppleZeit on _HomeState {
     return um == null ? null : um.hour * 60 + um.minute;
   }
 
-  /// Der naechste Abend und der naechste Morgen.
-  List<({String name, DateTime um})> _vorschlaege(DateTime jetzt) {
-    DateTime am(int tage, int stunde) =>
-        DateTime(jetzt.year, jetzt.month, jetzt.day + tage, stunde);
-    final heute = am(0, 20).difference(jetzt) > const Duration(minutes: 30);
-    return [
-      if (heute) (name: t('n_apple.planHeuteAbend'), um: am(0, 20)),
-      (name: t('n_apple.planMorgenFrueh'), um: am(1, 8)),
-      if (!heute) (name: t('n_apple.planMorgenAbend'), um: am(1, 20)),
-    ];
-  }
+  List<({String name, String zeit, DateTime um})> _vorschlaege(DateTime jetzt) => [
+        for (final v in planVorschlaege(jetzt))
+          (name: t(v.text), zeit: zeitVon(v.um.toUtc()), um: v.um),
+      ];
 
   Future<DateTime?> _blattMitRad({
     required String titel,
     required String fertig,
-    List<({String name, DateTime um})> vorschlaege = const [],
+    List<({String name, String zeit, DateTime um})> vorschlaege = const [],
     required CupertinoDatePickerMode art,
     required DateTime start,
     DateTime? ab,
@@ -96,7 +89,7 @@ extension _AppleZeit on _HomeState {
     BuildContext ctx, {
     required String titel,
     required String fertig,
-    required List<({String name, DateTime um})> vorschlaege,
+    required List<({String name, String zeit, DateTime um})> vorschlaege,
     required CupertinoDatePickerMode art,
     required DateTime? ab,
     required DateTime? bis,
@@ -168,7 +161,7 @@ extension _AppleZeit on _HomeState {
                     child: Row(children: [
                       Expanded(child: Text(v.name, style: _zeilenTitel)),
                       const SizedBox(width: 12),
-                      Text(zeitVon(v.um.toUtc()), style: systemschrift(13, farbe: p.muted, hoehe: 1.25)),
+                      Text(v.zeit, style: systemschrift(13, farbe: p.muted, hoehe: 1.25)),
                     ]),
                   ),
               ]),
@@ -218,7 +211,7 @@ class _ZeitFenster extends StatefulWidget {
   final String Function(String) t;
   final String lang, titel, fertig;
   final DateTime start;
-  final List<({String name, DateTime um})> vorschlaege;
+  final List<({String name, String zeit, DateTime um})> vorschlaege;
   final bool nurUhrzeit;
 
   @override
@@ -338,7 +331,7 @@ class _ZeitFensterState extends State<_ZeitFenster> {
         if (widget.vorschlaege.isNotEmpty) ...[
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final v in widget.vorschlaege)
-              AppleKapsel('${v.name}, ${uhrText(v.um)}', () => Navigator.pop(context, v.um),
+              AppleKapsel('${v.name}, ${v.zeit}', () => Navigator.pop(context, v.um),
                   hoehe: 28),
           ]),
           const SizedBox(height: 14),
@@ -366,6 +359,22 @@ class _ZeitFensterState extends State<_ZeitFenster> {
       ],
     );
   }
+}
+
+/// Der naechste Abend und der naechste Morgen, der fruehere zuerst.
+///
+/// NACHTS IST DER NAECHSTE MORGEN HEUTE: um ein Uhr meint niemand mit "morgen frueh" den
+/// uebernaechsten.
+@visibleForTesting
+List<({String text, DateTime um})> planVorschlaege(DateTime jetzt) {
+  DateTime am(int tage, int stunde) =>
+      DateTime(jetzt.year, jetzt.month, jetzt.day + tage, stunde);
+  final heuteAbend = (text: 'n_apple.planHeuteAbend', um: am(0, 20));
+  final morgenFrueh = (text: 'n_apple.planMorgenFrueh', um: am(1, 8));
+  if (jetzt.hour < 5) return [(text: 'n_apple.planHeuteFrueh', um: am(0, 8)), heuteAbend];
+  return heuteAbend.um.difference(jetzt) > const Duration(minutes: 30)
+      ? [heuteAbend, morgenFrueh]
+      : [morgenFrueh, (text: 'n_apple.planMorgenAbend', um: am(1, 20))];
 }
 
 String _zwei(int n) => n.toString().padLeft(2, '0');
