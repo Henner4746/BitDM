@@ -60,6 +60,17 @@ jobs:
           persist-credentials: false
           path: auszug
           ref: ${{ matrix.fassung == 'alt' && inputs.alt || github.sha }}
+      # flutter-action packt mit unzip aus, und auf den Windows-Rechnern von GitHub fehlt es
+      # seit Dezember 2026. Mit Flutter im Zwischenspeicher faellt das nicht auf.
+      - name: unzip bereitstellen
+        shell: bash
+        run: |
+          if command -v unzip; then exit 0; fi
+          mkdir -p "$RUNNER_TEMP/unzip"
+          # Aufruf dort: unzip -q -o ARCHIV -d ZIEL
+          printf '%s\n' '#!/bin/bash' 'exec 7z x -y "-o$(cygpath -w "$5")" "$(cygpath -w "$3")" > /dev/null' > "$RUNNER_TEMP/unzip/unzip"
+          chmod +x "$RUNNER_TEMP/unzip/unzip"
+          cygpath -w "$RUNNER_TEMP/unzip" >> "$GITHUB_PATH"
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version: '3.44.8'
