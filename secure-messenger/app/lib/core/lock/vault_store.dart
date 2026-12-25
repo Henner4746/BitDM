@@ -810,7 +810,23 @@ class VaultSecretStore implements SecretStore, AlsGanzesLoeschbar {
       // Der Punkt ohne Rueckweg — ab jetzt gibt es die Entropie nur noch im
       // Fach. Nach dem Schreiben, damit ein Absturz dazwischen sie nicht
       // vernichtet.
-      await basis.delete();
+      try {
+        await basis.delete();
+      } catch (_) {
+        // SIE LIEGT NOCH IM SCHLUESSELSPEICHER, die Sperre waere also keine.
+        // Dann wieder ohne, und der naechste Versuch faengt von vorn an. Geht
+        // auch das nicht, bleiben beide, und die App ist gesperrt.
+        await _schreibeFertig(alt ?? const KeyVault(slots: []));
+        _vergiss();
+        if (faktor is KeystoreFactor) {
+          try {
+            await faktor.entferne(slot.id);
+          } catch (_) {
+            // Ein uebrig gebliebener Fachschluessel oeffnet ohne Fach nichts.
+          }
+        }
+        rethrow;
+      }
     }
     return slot;
   }

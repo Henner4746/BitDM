@@ -487,7 +487,7 @@ class _WalletServerState extends State<_WalletServer> {
       if (!mounted) return;
       return setState(() {
         _arbeitet = false;
-        _fehler = t('n_wallet.nichtGespeichert');
+        _fehler = t('n_wallet.serverNichtGespeichert');
       });
     }
     unawaited(h.st.aktualisiereWallet());

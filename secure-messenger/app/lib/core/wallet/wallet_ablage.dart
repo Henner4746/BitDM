@@ -18,6 +18,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../geraetespeicher.dart';
 
+/// Kommen [schreibe] und [loesche] ohne Fehler zurueck, ist es geschehen und
+/// gilt auch nach einem Neustart.
 abstract class WalletAblage {
   Future<String?> lies();
   Future<void> schreibe(String json);
@@ -46,8 +48,7 @@ class GeraeteWalletAblage implements WalletAblage {
   @override
   Future<String?> lies() => ohneVerlust(() => _speicher.read(key: _schluessel));
   @override
-  Future<void> schreibe(String json) =>
-      ohneVerlust(() => _speicher.write(key: _schluessel, value: json));
+  Future<void> schreibe(String json) => schreibeEintrag(_speicher, _schluessel, json);
   @override
   Future<void> loesche() async => await nurWallet?.call() ?? false
       ? loescheNotfallsAlles(_speicher, _schluessel)

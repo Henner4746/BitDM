@@ -168,13 +168,67 @@ Future<T> ohneVerlust<T>(Future<T> Function() zugriff) {
   return lauf;
 }
 
+/// Der Schluesselspeicher hat etwas angenommen und nicht auf die Platte
+/// gebracht, meist weil das Geraet voll ist. Es gilt weiter, was vorher galt.
+class NichtFestgeschrieben implements Exception {
+  const NichtFestgeschrieben();
+  @override
+  String toString() => 'NichtFestgeschrieben';
+}
+
+const _festKanal = MethodChannel('bitdm/speicher');
+Future<void> _festReihe = Future<void>.value();
+
+/// Fuehrt [aenderung] aus und kehrt erst zurueck, wenn sie AUF DER PLATTE steht.
+///
+/// NUR ANDROID BRAUCHT DAS: dort meldet das Paket Erfolg, sobald der Wert im
+/// Arbeitsspeicher steht, und liest ihn auch von dort zurueck
+/// (SpeicherKanal.kt). Ueberall sonst sagt der Speicher selbst nein.
+///
+/// Steht sie nicht dort, gilt fuer [schluessel] wieder der alte Stand, und es
+/// kommt [NichtFestgeschrieben]. Ohne [schluessel] (alles loeschen) bleibt es
+/// im Arbeitsspeicher geloescht.
+Future<void> _fest(String? schluessel, Future<void> Function() aenderung) {
+  if (!_auf(TargetPlatform.android)) return aenderung();
+  Future<T?> frage<T>(String was, [String? vorher]) =>
+      _festKanal.invokeMethod<T>(was, {'schluessel': schluessel, 'vorher': vorher});
+  // NACHEINANDER: sonst naehme das Zuruecknehmen des einen dem anderen seinen
+  // Eintrag weg.
+  final lauf = _festReihe.then((_) async {
+    // Ohne den Kanal ist das kein Android, sondern ein Test.
+    String? vorher;
+    if (schluessel != null) {
+      try {
+        vorher = await frage<String>('stand');
+      } on MissingPluginException {
+        return aenderung();
+      }
+    }
+    await aenderung();
+    final bool? gut;
+    try {
+      gut = await frage<bool>('fest', vorher);
+    } on MissingPluginException {
+      return;
+    }
+    if (gut != true) throw const NichtFestgeschrieben();
+  });
+  _festReihe = lauf.then((_) {}, onError: (_) {});
+  return lauf;
+}
+
+/// Schreibt [wert]. JEDES SCHREIBEN GEHT HIER DURCH, siehe [_fest].
+Future<void> schreibeEintrag(FlutterSecureStorage speicher, String schluessel, String wert) =>
+    ohneVerlust(() => _fest(schluessel, () => speicher.write(key: schluessel, value: wert)));
+
 /// Loescht [schluessel]. JEDES LOESCHEN GEHT HIER DURCH, nie am Paket vorbei:
-/// am Mac scheitert dessen Weg nach jedem Update (macos/Runner/Schluesselbund.swift).
+/// am Mac scheitert dessen Weg nach jedem Update (macos/Runner/Schluesselbund.swift),
+/// und unter Android meldet es nie, dass es nicht ging ([_fest]).
 Future<void> loescheEintrag(FlutterSecureStorage speicher, String schluessel,
         [AndroidOptions? angaben]) =>
     ohneVerlust(() async {
       try {
-        await speicher.delete(key: schluessel, aOptions: angaben);
+        await _fest(schluessel, () => speicher.delete(key: schluessel, aOptions: angaben));
       } catch (_) {
         if (!_auf(TargetPlatform.macOS) || !await _macLoescht(schluessel)) rethrow;
       }
@@ -211,7 +265,7 @@ Future<void> loescheAlleEintraege(FlutterSecureStorage speicher, String schluess
   try {
     await ohneVerlust(() async {
       try {
-        await speicher.deleteAll();
+        await _fest(null, speicher.deleteAll);
       } catch (_) {
         if (!_auf(TargetPlatform.macOS) || !await _macLoescht()) rethrow;
       }
@@ -234,6 +288,9 @@ Future<void> loescheNotfallsAlles(FlutterSecureStorage speicher, String schluess
       loescheEintrag(speicher, schluessel, angaben);
   try {
     return await versuch();
+  } on NichtFestgeschrieben {
+    // Er geht auf, es war nur kein Platz. Kein Grund, alles wegzuwerfen.
+    rethrow;
   } catch (_) {
     if (_auf(TargetPlatform.android)) {
       return versuch(schluesselspeicherAndroid.copyWith(resetOnError: true));

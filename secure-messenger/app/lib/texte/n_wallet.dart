@@ -62,7 +62,10 @@ const Map<String, Map<String, String>> texteNWallet = {
         'The new server then also sees your wallet addresses and your IP address.',
     'n_wallet.serverNehmen': 'Use this server',
     'n_wallet.versuchen': 'Try again',
-    'n_wallet.nichtGespeichert': 'The wallet could not be saved. Try again.',
+    'n_wallet.nichtGespeichert':
+        'The wallet could not be saved, so there is none now. Check that your device still has free space, then try again.',
+    'n_wallet.serverNichtGespeichert':
+        'That could not be saved. Check that your device still has free space, then try again.',
 
     // Die Woerter beim Einspielen.
     'n_wallet.woerter_leer': 'Enter the 12 words of the wallet.',
@@ -133,7 +136,9 @@ const Map<String, Map<String, String>> texteNWallet = {
     'n_wallet.serverNehmen': 'Diesen Server nehmen',
     'n_wallet.versuchen': 'Noch einmal versuchen',
     'n_wallet.nichtGespeichert':
-        'Die Wallet ließ sich nicht speichern. Versuch es noch einmal.',
+        'Die Wallet ließ sich nicht speichern, es gibt also noch keine. Prüf, ob auf dem Gerät noch Platz ist, und versuch es noch einmal.',
+    'n_wallet.serverNichtGespeichert':
+        'Das ließ sich nicht speichern. Prüf, ob auf dem Gerät noch Platz ist, und versuch es noch einmal.',
 
     'n_wallet.woerter_leer': 'Gib die 12 Wörter der Wallet ein.',
     'n_wallet.woerter_unbekanntesWort':

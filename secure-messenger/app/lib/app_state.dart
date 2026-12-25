@@ -3928,7 +3928,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       if (!verschlossen) {
         final zu = await WalletTresor.verschliesse(klar, schluessel);
         if (vorbei()) return;
-        await walletAblage.schreibe(zu);
+        try {
+          await walletAblage.schreibe(zu);
+        } on Object {
+          // Kein Platz. Die alte Ablage gilt weiter, und das naechste Laden
+          // versucht es wieder; zu sehen ist die Wallet trotzdem.
+        }
+        if (vorbei()) return;
       }
       final w = await _baueWallet(d);
       if (vorbei()) return;

@@ -1055,8 +1055,11 @@ class RealMessengerCore implements MessengerCore {
     try {
       await _oeffne(entropie);
     } catch (_) {
-      await _nimmZurueck();
+      final weg = await _nimmZurueck();
       if (datenbankFrisch) await loescheDatenbank(databasePath);
+      // Bei vollem Geraet hat erst die angefangene Datenbank den Platz
+      // freigegeben, den das Loeschen im Schluesselspeicher braucht.
+      if (!weg) await _nimmZurueck();
       rethrow;
     }
     _warAbgemeldet = false;
@@ -1076,15 +1079,18 @@ class RealMessengerCore implements MessengerCore {
   /// nichts — beide schreiben nur, wenn vorher keine da war, und die zwoelf
   /// Woerter einer neuen hat noch niemand gesehen.
   ///
-  /// WIRFT NIE: gemeldet gehoert der Fehler, der hierher fuehrte.
-  Future<void> _nimmZurueck() async {
+  /// WIRFT NIE: gemeldet gehoert der Fehler, der hierher fuehrte. Rueckgabe: ob
+  /// sie weg ist.
+  Future<bool> _nimmZurueck() async {
     try {
       await lock();
       await secretStore.delete();
       _hatIdentitaet = false;
+      return true;
     } catch (_) {
       // Die Entropie liess sich nicht loeschen. Dann oeffnet der naechste
       // Start diese Identitaet.
+      return false;
     }
   }
 

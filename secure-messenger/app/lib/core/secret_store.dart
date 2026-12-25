@@ -127,8 +127,7 @@ class DeviceSecretStore implements SecretStore, AlsGanzesLoeschbar {
       throw ArgumentError('Entropie muss 16 Bytes haben, hat ${entropy.length}');
     }
     try {
-      await ohneVerlust(
-          () => _storage.write(key: _schluessel, value: base64.encode(entropy)));
+      await schreibeEintrag(_storage, _schluessel, base64.encode(entropy));
     } catch (e) {
       throw SchluesselspeicherException(
           'Schluesselspeicher nicht beschreibbar (${e.runtimeType})');

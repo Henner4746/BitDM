@@ -241,6 +241,10 @@ object BitdmMaschine {
         krypto = KryptoKanal()
         MethodChannel(bote, KryptoKanal.KANAL).setMethodCallHandler(krypto)
 
+        // Ob der Schluesselspeicher wirklich geschrieben hat (SpeicherKanal.kt).
+        MethodChannel(bote, SpeicherKanal.KANAL, StandardMethodCodec.INSTANCE,
+            bote.makeBackgroundTaskQueue()).setMethodCallHandler(SpeicherKanal(app))
+
         // Anhaenge. An der Maschine und nicht an der Activity, damit ein
         // laufender Versand weitergeht, wenn jemand die App wegwischt. Die
         // Activity braucht der Kanal nur fuer seine Dialoge ([haengeAn]).
