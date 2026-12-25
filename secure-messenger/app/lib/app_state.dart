@@ -1081,6 +1081,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         await _holeEinmalNach();
       }
       notifyListeners();
+      if (_imVordergrund) unawaited(_pruefeAnstoss());
       return true;
     } on LockedException {
       gesperrt = true;
@@ -1486,6 +1487,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         // Namen des Browser-Tabs stehen, bis zufaellig etwas anderes kam.
         notifyListeners();
       }
+      unawaited(_pruefeAnstoss());
       unawaited(raeumeAbgelaufeneWeg());
       unawaited(holeVonSelbst());
       _fehlversuche = 0;

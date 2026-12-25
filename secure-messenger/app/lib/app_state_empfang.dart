@@ -102,6 +102,8 @@ extension HintergrundEmpfang on AppState {
     // steht still, solange das Handy schlaeft; dieser Aufruf kommt aus dem
     // Schlaf. Ohne das hier bliebe BitDM bis zum naechsten Aufwachen offen.
     _planeHintergrundSperre();
+    await _pruefeAnstoss();
+    if (_imVordergrund || _entsorgt) return;
     if (_fernNachfrist || einstellungen.nurNahbereich) return;
     // AUCH OHNE EMPFANG, WENN ETWAS GEPLANTES HINAUS SOLL. "Aus" heisst, dass
     // BitDM nicht von selbst nachsieht — nicht, dass es liegen laesst, was der
@@ -290,6 +292,39 @@ extension HintergrundEmpfang on AppState {
     if (!(empfangsTakt.angestossen || _pushMeldetAn) || pushGestoert) return;
     pushGestoert = true;
     notifyListeners();
+  }
+
+  /// GILT DER ANSTOSS NOCH? Gefragt beim Zurueckkommen, nach dem Entsperren und
+  /// bei jedem Blick.
+  ///
+  /// Die Abmeldung der Push-App kommt nicht immer hier an. Bis 25.12.2026 sagte
+  /// BitDM dann "sieht jetzt alle 15 Minuten nach", gespeichert war es auch, aber
+  /// die Einstellung stand weiter auf "Anstoss" und der Wecker auf vier Stunden,
+  /// bis BitDM neu startete.
+  Future<void> _pruefeAnstoss() async {
+    bool hinfaellig() =>
+        _entsorgt || !bereit || gesperrt || !hatIdentitaet || !empfangsTakt.angestossen;
+    if (hinfaellig()) return;
+    final gespeichert = await tresor?.empfangsTaktNeuGelesen();
+    if (hinfaellig()) return;
+    if (gespeichert != null && gespeichert != EmpfangsTakt.push.minuten) {
+      empfangsTakt = EmpfangsTakt.vonMinuten(gespeichert);
+      notifyListeners();
+      await _beendePush();
+      if (!_imVordergrund) unawaited(_starteHintergrundempfang());
+      return;
+    }
+    final p = push;
+    if (p == null) return;
+    if (await p.appFehlt(warAngemeldet: pushEndpunkt != null)) {
+      // Der Endpunkt gilt nicht mehr. Kommt sie wieder, nennt sie einen neuen.
+      pushEndpunkt = null;
+      pushFehlgeschlagen();
+    } else if (pushGestoert && !pushFremd && _imVordergrund) {
+      // "Oeffne ntfy einmal" steht im Hinweis. Wer das tat und zurueckkommt,
+      // soll nicht erst BitDM neu starten muessen.
+      await _erneuerePush();
+    }
   }
 
   /// Der Verteiler hat BitDM abgemeldet, meist weil die ntfy-App weg ist.
