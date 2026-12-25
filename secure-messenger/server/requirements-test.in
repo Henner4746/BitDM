@@ -5,7 +5,7 @@
 # Installation:
 #   py -m pip install -r server/requirements.txt -r server/requirements-test.txt
 -c requirements.txt
-httpx==0.28.1
-pytest==9.1.1
+httpx==0.29.0
+pytest==9.2.0
 # Misst die Testabdeckung fuer SonarQube Cloud (.github/workflows/sonar.yml).
 coverage==7.18.0
