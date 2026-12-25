@@ -14,9 +14,9 @@
 # Ab 0.163.2 wegen SNYK-PYTHON-FASTAPI-23787148 (HIGH, 20.12.2026). Braucht
 # Python >= 3.11; der Relay auf dem VPS laeuft darum seit 20.12.2026 auf
 # Python 3.12 aus /opt/bitdm-relay/python (siehe deploy/install-relay.sh).
-fastapi==0.163.2
-uvicorn==0.49.0
-pydantic==2.13.4
+fastapi==0.168.4
+uvicorn==0.58.0
+pydantic==2.14.4
 
 # XEdDSA-Signaturpruefung ueber Curve25519-Identitaetsschluessel.
 # Zwingend: libsignal signiert mit XEdDSA, nicht mit reinem Ed25519 —
@@ -25,7 +25,7 @@ pydantic==2.13.4
 xeddsa==1.2.0
 
 # uvicorn nimmt WebSockets nur mit diesem Paket an.
-websockets==16.0
+websockets==17.4
 
 # Der Anstoss ans Telefon (stosse_an). Bewusst nicht httpx, siehe dort.
 httpcore==1.0.9
