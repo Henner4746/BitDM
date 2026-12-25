@@ -387,6 +387,12 @@ void main() {
         await warte(tester);
         expect(tester.widget<TextField>(feld).controller!.text, 'eins\nzwei\ndrei');
         expect(leisten[2].hitTestable(), findsOneWidget);
+        // Die Vorschlaege zu dem, was man gerade tippt, gehen auch ihr vor.
+        await tester.enterText(feld, '/');
+        await warte(tester);
+        expect(find.text('/timer').hitTestable(), findsOneWidget);
+        await tester.enterText(feld, 'eins');
+        await warte(tester);
         // Ohne Antwort ist der Kopf wieder da.
         await tippe(tester, find.descendant(of: zeile, matching: find.byType(TextField)));
         await tippe(tester, find.bySemanticsLabel(textFuer('de', 'cancel')).last);

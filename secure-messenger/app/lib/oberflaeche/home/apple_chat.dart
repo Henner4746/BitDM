@@ -301,13 +301,18 @@ extension _AppleChat on _HomeState {
 
   // ---- Fuss ----
 
-  /// Wie leicht eine Leiste weicht ([LeistenSaeule]).
-  int _leistenRang(Widget l) =>
-      switch (l.key) { ValueKey(value: 'netz-zeile') => 1, ValueKey(value: 'geplant') => 2, _ => 0 };
+  /// Wie leicht eine Leiste weicht ([LeistenSaeule]). Zuletzt die Vorschlaege zu dem, was man
+  /// gerade tippt.
+  int _leistenRang(Widget l) => switch (l.key) {
+        ValueKey(value: 'befehls-leiste' || 'erwaehnungs-leiste') => -1,
+        ValueKey(value: 'netz-zeile') => 1,
+        ValueKey(value: 'geplant') => 2,
+        _ => 0,
+      };
 
   /// Ob eine dasteht, die nicht weichen soll.
   bool _leistenDa(String cid) => _chatLeisten(cid).any((l) =>
-      _leistenRang(l) == 0 && l is! SizedBox && !(l is TextFieldTapRegion && l.child is SizedBox));
+      _leistenRang(l) <= 0 && l is! SizedBox && !(l is TextFieldTapRegion && l.child is SizedBox));
 
   /// Alles unter dem Verlauf: die Leisten, die gerade etwas zu sagen haben, jede als
   /// eigene Tafel, und die Schreibzeile.
@@ -333,7 +338,7 @@ extension _AppleChat on _HomeState {
                 key: leiste.key ?? ValueKey('leiste-$i'),
                 abstand: 8,
                 child: _glasForm(
-                    raenge[i] == 0 && leiste is! SizedBox
+                    raenge[i] <= 0 && leiste is! SizedBox
                         ? SingleChildScrollView(primary: false, child: leiste)
                         : GanzOderGar(child: leiste),
                     rundung: 18)),

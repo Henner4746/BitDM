@@ -40,6 +40,7 @@ extension _Befehle on _HomeState {
     final passend = _passendeErwaehnungen();
     if (passend.isEmpty) return const SizedBox.shrink();
     return Container(
+      key: const ValueKey('erwaehnungs-leiste'),
       margin: _leistenRand(),
       padding: const EdgeInsets.all(6),
       decoration: _leistenDeko(
@@ -125,6 +126,7 @@ extension _Befehle on _HomeState {
     if (passend.isEmpty) return const SizedBox.shrink();
     final marke = _befehlMarke(passend);
     return Container(
+      key: const ValueKey('befehls-leiste'),
       margin: _leistenRand(),
       padding: const EdgeInsets.symmetric(vertical: 4),
       decoration: _leistenDeko(
