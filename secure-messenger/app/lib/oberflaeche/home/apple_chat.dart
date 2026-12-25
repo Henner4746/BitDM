@@ -301,6 +301,14 @@ extension _AppleChat on _HomeState {
 
   // ---- Fuss ----
 
+  /// Wie leicht eine Leiste weicht ([LeistenSaeule]).
+  int _leistenRang(Widget l) =>
+      switch (l.key) { ValueKey(value: 'netz-zeile') => 1, ValueKey(value: 'geplant') => 2, _ => 0 };
+
+  /// Ob eine dasteht, die nicht weichen soll.
+  bool _leistenDa(String cid) => _chatLeisten(cid).any((l) =>
+      _leistenRang(l) == 0 && l is! SizedBox && !(l is TextFieldTapRegion && l.child is SizedBox));
+
   /// Alles unter dem Verlauf: die Leisten, die gerade etwas zu sagen haben, jede als
   /// eigene Tafel, und die Schreibzeile.
   Widget _appleChatFuss() {
@@ -309,10 +317,7 @@ extension _AppleChat on _HomeState {
     final leisten = _mitPalette(_apple!.palInLeisten, () => _chatLeisten(cid));
     // WIRD ES ENG, gehen zuerst "… geplante Nachrichten" und "Keine Verbindung": beides steht auch
     // im Verlauf und in der Liste.
-    final raenge = [
-      for (final l in leisten)
-        switch (l.key) { ValueKey(value: 'netz-zeile') => 1, ValueKey(value: 'geplant') => 2, _ => 0 },
-    ];
+    final raenge = [for (final l in leisten) _leistenRang(l)];
     return Padding(
       // DIE SCHREIBZEILE WANDERT MIT DER TASTATUR: Flutter meldet deren Weg Bild fuer Bild.
       padding: appleHand
@@ -344,6 +349,18 @@ extension _AppleChat on _HomeState {
     );
   }
 
+  /// So hoch ist eine Zeile im Schreibfeld, hoechstens [groesstens]-mal so gross wie gezeichnet.
+  double _zeilenhoehe(double groesstens) {
+    final z = TextPainter(
+        text: TextSpan(text: 'Xg', style: mono(size: 14)),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: groesstens))
+      ..layout();
+    final hoehe = z.height;
+    z.dispose();
+    return hoehe;
+  }
+
   Widget _appleSchreibzeile(String cid) {
     return KeyedSubtree(
       key: const ValueKey('eingabezeile'),
@@ -360,7 +377,13 @@ extension _AppleChat on _HomeState {
             Expanded(
               child: _glasForm(
                 Container(
-                  constraints: BoxConstraints(minHeight: _appleKnopf),
+                  // UEBER DIE HOEHE UND NICHT UEBER `maxLines`: mit einer Zeile waere es ein
+                  // einzeiliges Feld, und Flutter naehme die Umbrueche aus dem Text.
+                  constraints: BoxConstraints(
+                      minHeight: _appleKnopf,
+                      maxHeight: _handEng
+                          ? math.max(_appleKnopf, 21 + _zeilenhoehe(1.8))
+                          : double.infinity),
                   alignment: Alignment.centerLeft,
                   padding: appleHand
                       ? const EdgeInsets.fromLTRB(16, 10, 16, 11)

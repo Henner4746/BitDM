@@ -7,6 +7,11 @@
 part of '../home.dart';
 
 extension _GlasTeile on _HomeState {
+  /// Ob gerade eine Leiste ueber der Schreibzeile gebaut wird. SIE HAT SCHON IHRE EIGENE TAFEL: ein
+  /// Kasten darin haette andere Ecken und stuende an ihren ueber.
+  bool get _aufLeiste =>
+      eigenesGlas && _palDarin != null && identical(_palDarin, _apple?.palInLeisten);
+
   /// Der weiche Rand im Fenster, ueber dem Glas.
   Widget _glasRandDarueber({required double kopf, required double fuss}) {
     final f = _apple!;
