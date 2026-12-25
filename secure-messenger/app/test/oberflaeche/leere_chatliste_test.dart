@@ -95,6 +95,33 @@ void main() {
     expect(find.byKey(const ValueKey('erste-schritte')), findsNothing);
   });
 
+  testWidgets('LEERER FILTER SAGT, WARUM NICHTS DASTEHT', (tester) async {
+    await zurListe(tester, leeren: false);
+    final ungelesen = find.text(textFuer('en', 'n_liste.leerUngelesen'));
+    final gruppen = find.text(textFuer('en', 'n_liste.leerGruppen'));
+    for (final k in st.aktiveKontakte) {
+      await tester.runAsync(() => st.markiereGelesen(k.id));
+    }
+    await warte(tester);
+    expect(ungelesen, findsNothing);
+    expect(gruppen, findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('filter-ungelesen')));
+    await warte(tester);
+    expect(ungelesen, findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('filter-gruppen')));
+    await warte(tester);
+    expect(ungelesen, findsNothing);
+    expect(gruppen, findsOneWidget);
+
+    await tester.runAsync(
+        () => st.legeGruppeAn('Verein', [st.aktiveKontakte.first.id]));
+    await warte(tester);
+    expect(find.text('Verein'), findsWidgets);
+    expect(gruppen, findsNothing, reason: 'jetzt gibt es eine');
+  });
+
   testWidgets('SO FUNKTIONIERT ES OEFFNET EIN BLATT, VERSTANDEN SCHLIESST ES',
       (tester) async {
     await zurListe(tester);
