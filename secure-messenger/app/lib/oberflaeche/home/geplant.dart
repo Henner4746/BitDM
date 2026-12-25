@@ -17,6 +17,13 @@ extension _Geplant on _HomeState {
     final vorher = start == null || start.isBefore(jetzt)
         ? jetzt.add(const Duration(hours: 1))
         : start.toLocal();
+    if (_apple != null) {
+      final um = await _appleZeitpunkt(vorher);
+      if (um == null || !mounted) return null;
+      if (um.isAfter(DateTime.now())) return um;
+      st.setzeFehler('geplantVorbei');
+      return null;
+    }
     final tag = await showDatePicker(
         context: context,
         initialDate: vorher,

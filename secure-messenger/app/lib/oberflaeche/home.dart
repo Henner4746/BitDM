@@ -13,6 +13,13 @@ import 'dart:ui' as ui show Gradient;
 import 'package:flutter/foundation.dart'
     show kDebugMode, kIsWeb, defaultTargetPlatform, listEquals, TargetPlatform, setEquals;
 import 'package:flutter/gestures.dart' show DragStartBehavior, GestureBinding, PointerScrollEvent;
+import 'package:flutter/cupertino.dart'
+    show
+        CupertinoDatePicker,
+        CupertinoDatePickerMode,
+        CupertinoTextThemeData,
+        CupertinoTheme,
+        CupertinoThemeData;
 import 'package:flutter/material.dart' hide ConnectionState, showDialog;
 import 'package:flutter/widgets.dart' as flutter show ConnectionState;
 import 'package:flutter/rendering.dart' show BoxHitTestResult, BoxParentData, RenderShiftedBox;
@@ -130,6 +137,8 @@ part 'home/apple_hand.dart';
 part 'home/apple_info.dart';
 part 'home/apple_liste.dart';
 part 'home/apple_wallet.dart';
+part 'home/apple_woerter.dart';
+part 'home/apple_zeit.dart';
 part 'home/sperre.dart';
 part 'home/zugriff.dart';
 part 'home/notfall.dart';
@@ -362,6 +371,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Ob das letzte "Alles löschen" abbrach: dann sagt es die Rueckfrage, die
   /// dafuer wieder aufgeht ([doWipe]).
   bool _loeschenGescheitert = false;
+
+  /// iPhone in "Liquid Glass": ob die lange Erklaerung zu den zwoelf Woertern offen steht
+  /// (home/apple_woerter.dart).
+  bool _woerterMehr = false;
 
   /// Gerade wird alles geloescht ([doWipe]).
   bool _loescht = false;
@@ -891,6 +904,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     empfangFehler = null;
     _sperrHilfe = false;
     _sperrMehr = false;
+    _woerterMehr = false;
     enroll = null;
     stickSchritt = null;
     laeuftZeile = null;

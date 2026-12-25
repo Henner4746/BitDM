@@ -164,6 +164,8 @@ extension _Gruppen on _HomeState {
     await _zeigeEingabe(
       titel: t('groupCreate'),
       gefuellt: () => name.text.trim().isNotEmpty || gewaehlt.isNotEmpty,
+      felder: () => [name],
+      bereit: () => name.text.trim().isNotEmpty && gewaehlt.isNotEmpty,
       frage: (titel: t('n_gruppen.verwerfenFrage'), text: t('n_gruppen.verwerfenText')),
       inhalt: (neu) => [
         // Am Rechner gleich tippen, und die Eingabetaste ist "Anlegen". Fehlt
@@ -514,6 +516,7 @@ extension _Gruppen on _HomeState {
     await _zeigeEingabe(
       titel: t('groupAdd'),
       gefuellt: () => gewaehlt.isNotEmpty,
+      bereit: () => gewaehlt.isNotEmpty,
       inhalt: (neu) => [
         if (kandidaten.isEmpty)
           Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
@@ -545,6 +548,8 @@ extension _Gruppen on _HomeState {
     await _zeigeEingabe(
       titel: t('groupRename'),
       gefuellt: () => name.text.trim() != alt.trim(),
+      felder: () => [name],
+      bereit: () => name.text.trim().isNotEmpty,
       inhalt: (neu) => [
         Builder(builder: (ctx) => _eingabeFeld(name, t('groupName'),
             max: Gruppe.maxName, zuerst: true, zuletzt: true,

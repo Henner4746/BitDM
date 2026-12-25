@@ -244,6 +244,8 @@ extension _Verteilerlisten on _HomeState {
       gefuellt: () =>
           name.text.trim() != (aendere?.name ?? '') ||
           !setEquals(gewaehlt, anfang),
+      felder: () => [name],
+      bereit: () => name.text.trim().isNotEmpty && gewaehlt.isNotEmpty,
       inhalt: (neu) => [
         Text(t('listExplain'), style: mono(size: 11, color: p.dim, height: 1.5)),
         const SizedBox(height: 4),

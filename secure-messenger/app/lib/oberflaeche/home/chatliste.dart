@@ -63,7 +63,7 @@ extension _Chatliste on _HomeState {
       _tastaturBleibtZu();
       if (zeigeGehalten(context,
           was: RenderAbzug.zu('chat-$id'),
-          karte: true,
+          karte: () => gruppe == null ? contactRow(id) : gruppenZeile(gruppe),
           rechts: false,
           breite: 262,
           ansage: gruppe?.name ?? (st.istNotizen(id) ? t('notes') : kontaktTitel(id)),

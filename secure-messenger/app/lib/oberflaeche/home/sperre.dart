@@ -24,7 +24,12 @@ extension _Sperre on _HomeState {
         GeraetKannNicht(grund: 'n_sperre.geraet.keineSperre') when st.gesperrt =>
           _ungueltigText(UnlockFactorKind.deviceCredential),
         GeraetKannNicht(:final grund) => t(grund),
-        _ => stickMeldung(e, t),
+        // NIE DER NAME DES FEHLERS am Sperrbildschirm: fehlt etwa das
+        // Schluesselfach, hilft nur ein Neustart oder die zwoelf Woerter.
+        _ => switch (stickMeldung(e, t)) {
+            final s when s == '$e' && st.gesperrt => t('n_sperre.nichtPruefbar'),
+            final s => s,
+          },
       };
 
   /// Warum der Fingerabdruck (oder die Geraetesperre) nicht mehr gilt, und was

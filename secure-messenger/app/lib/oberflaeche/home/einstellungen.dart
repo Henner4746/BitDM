@@ -13,6 +13,11 @@ extension _Einstellungen on _HomeState {
 
   Future<void> _waehleRuhe(bool anfang) async {
     final jetzt = anfang ? st.einstellungen.ruheVon : st.einstellungen.ruheBis;
+    if (_apple != null) {
+      final m = await _appleUhrzeit(t(anfang ? 'quietFrom' : 'quietTo'), jetzt);
+      if (m != null) await _setzeRuhe(anfang, m);
+      return;
+    }
     final zeit = await showTimePicker(
         context: context,
         initialTime: TimeOfDay(hour: jetzt ~/ 60, minute: jetzt % 60),
@@ -32,11 +37,12 @@ extension _Einstellungen on _HomeState {
               child: uhr!);
         });
     if (zeit == null) return;
-    final m = zeit.hour * 60 + zeit.minute;
-    await st.setzeEinstellungen(anfang
-        ? st.einstellungen.copyWith(ruheVon: m)
-        : st.einstellungen.copyWith(ruheBis: m));
+    await _setzeRuhe(anfang, zeit.hour * 60 + zeit.minute);
   }
+
+  Future<void> _setzeRuhe(bool anfang, int minuten) => st.setzeEinstellungen(anfang
+      ? st.einstellungen.copyWith(ruheVon: minuten)
+      : st.einstellungen.copyWith(ruheBis: minuten));
 
   /// Stellt um, wie oft im Hintergrund nach Nachrichten gesehen wird.
   Future<void> _setzeEmpfangsTakt(int minuten, {String? pushApp}) async {
