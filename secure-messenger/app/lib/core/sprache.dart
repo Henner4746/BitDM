@@ -6,6 +6,8 @@
 // nichts tut. Verschickt wird eine Aufnahme wie jeder andere Anhang — die
 // Verschluesselung, das Zwischenlager und der Nachversand sind dieselben.
 
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 
 /// Eine fertige Aufnahme.
@@ -56,12 +58,25 @@ class Sprache {
     }
   }
 
-  /// Beendet die Aufnahme. Null, wenn nichts aufgenommen wurde (zu kurz).
+  /// Kuerzer ist ein Versehen. HIER und nicht in den Kanaelen, damit es
+  /// ueberall gleich gilt: MediaRecorder unter Android haelt schon wenige
+  /// Zehntelsekunden fuer eine Aufnahme, und "0:00" ging hinaus (25.12.2026).
+  static const mindestens = Duration(seconds: 1);
+
+  /// Beendet die Aufnahme. Null, wenn sie kuerzer als [mindestens] war; die
+  /// Datei ist dann schon weg.
   static Future<Aufnahme?> stoppe() async {
     final m = await _kanal.invokeMapMethod<String, Object?>('stoppe');
     if (m == null) return null;
-    return Aufnahme(
+    final a = Aufnahme(
         m['pfad']! as String, Duration(milliseconds: m['ms']! as int));
+    if (a.dauer >= mindestens) return a;
+    try {
+      await File(a.pfad).delete();
+    } on FileSystemException {
+      // Schon weg.
+    }
+    return null;
   }
 
   static Future<void> verwirf() => _kanal.invokeMethod<void>('verwirf');
