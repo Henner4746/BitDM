@@ -1,0 +1,389 @@
+// apple_zeit.dart — das Thema "Liquid Glass": wann. Fuer "Später senden" und die Ruhezeiten.
+//
+// AUF DEM IPHONE EIN HALBES BLATT MIT DEM DREHRAD, Tag und Uhrzeit in einem. Darueber zwei
+// Zeilen fuer das, was man meistens will; ein Tipp darauf genuegt. AM MAC EIN KLEINES FENSTER
+// mit zwei Feldern zum Tippen, Pfeiltasten und Pfeilknoepfen. In jedem anderen Thema bleibt es
+// bei Kalender und Uhr von Material (geplant.dart, einstellungen.dart).
+//
+// Teil von home.dart (part).
+part of '../home.dart';
+
+extension _AppleZeit on _HomeState {
+  /// Tag und Uhrzeit, vorbelegt mit [vorher]. Null: abgebrochen. Ob es noch in der Zukunft
+  /// liegt, prueft der Aufrufer.
+  Future<DateTime?> _appleZeitpunkt(DateTime vorher) {
+    final jetzt = DateTime.now();
+    return appleHand
+        ? zeigeBlatt<DateTime>(
+            context: context,
+            builder: (ctx) => _blattMitRad(ctx,
+                titel: t('scheduleTitle'),
+                fertig: t('n_apple.planen'),
+                vorschlaege: _vorschlaege(jetzt),
+                art: CupertinoDatePickerMode.dateAndTime,
+                start: vorher,
+                ab: jetzt,
+                bis: jetzt.add(const Duration(days: 365))))
+        : showDialog<DateTime>(
+            context: context,
+            builder: (_) => _ZeitFenster(
+                t: t,
+                lang: lang,
+                titel: t('scheduleTitle'),
+                fertig: t('n_apple.planen'),
+                vorschlaege: _vorschlaege(jetzt),
+                start: vorher));
+  }
+
+  /// Nur die Uhrzeit, in Minuten seit Mitternacht.
+  Future<int?> _appleUhrzeit(String titel, int minuten) async {
+    final start = DateTime(2026, 1, 1, minuten ~/ 60, minuten % 60);
+    final um = appleHand
+        ? await zeigeBlatt<DateTime>(
+            context: context,
+            builder: (ctx) => _blattMitRad(ctx,
+                titel: titel,
+                fertig: t('n_meldungen.uhrFertig'),
+                art: CupertinoDatePickerMode.time,
+                start: start))
+        : await showDialog<DateTime>(
+            context: context,
+            builder: (_) => _ZeitFenster(
+                t: t,
+                lang: lang,
+                titel: titel,
+                fertig: t('n_meldungen.uhrFertig'),
+                nurUhrzeit: true,
+                start: start));
+    return um == null ? null : um.hour * 60 + um.minute;
+  }
+
+  /// Der naechste Abend und der naechste Morgen.
+  List<({String name, DateTime um})> _vorschlaege(DateTime jetzt) {
+    DateTime am(int tage, int stunde) =>
+        DateTime(jetzt.year, jetzt.month, jetzt.day + tage, stunde);
+    final heute = am(0, 20).difference(jetzt) > const Duration(minutes: 30);
+    return [
+      if (heute) (name: t('n_apple.planHeuteAbend'), um: am(0, 20)),
+      (name: t('n_apple.planMorgenFrueh'), um: am(1, 8)),
+      if (!heute) (name: t('n_apple.planMorgenAbend'), um: am(1, 20)),
+    ];
+  }
+
+  Widget _blattMitRad(
+    BuildContext ctx, {
+    required String titel,
+    required String fertig,
+    List<({String name, DateTime um})> vorschlaege = const [],
+    required CupertinoDatePickerMode art,
+    required DateTime start,
+    DateTime? ab,
+    DateTime? bis,
+  }) {
+    final f = _apple!;
+    var wahl = start;
+    Widget rund(String zeichen, String name, VoidCallback tun, {Key? key, bool haupt = false}) =>
+        Semantics(
+          container: true,
+          button: true,
+          label: name,
+          child: AppleDruck(
+            key: key,
+            onTap: tun,
+            bau: (_, druck, _) => ExcludeSemantics(
+              child: Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: ShapeDecoration(
+                    color: haupt
+                        ? f.blase.withValues(alpha: druck ? .8 : 1)
+                        : druck
+                            ? f.fuellWahl
+                            : f.fuell,
+                    shape: const CircleBorder()),
+                child: Zeichen(zeichen,
+                    groesse: 17,
+                    genau: true,
+                    gewicht: Gewicht.halbfett,
+                    farbe: haupt ? f.aufTon : f.glasText),
+              ),
+            ),
+          ),
+        );
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              rund('xmark', t('cancel'), () => Navigator.pop(ctx), key: const ValueKey('zeit-zu')),
+              Expanded(
+                child: Semantics(
+                  container: true,
+                  header: true,
+                  namesRoute: true,
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.35,
+                    child: Text(titel,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: systemschrift(17, genau: true, gewicht: FontWeight.w600, farbe: f.glasText)),
+                  ),
+                ),
+              ),
+              rund('checkmark', fertig, () => Navigator.pop(ctx, wahl),
+                  key: const ValueKey('zeit-fertig'), haupt: true),
+            ]),
+            if (vorschlaege.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              ..._gruppiert([
+                for (final v in vorschlaege)
+                  settingCard(
+                    onTap: () => Navigator.pop(ctx, v.um),
+                    child: Row(children: [
+                      Expanded(child: Text(v.name, style: _zeilenTitel)),
+                      const SizedBox(width: 12),
+                      Text(zeitVon(v.um.toUtc()), style: systemschrift(13, farbe: p.muted, hoehe: 1.25)),
+                    ]),
+                  ),
+              ]),
+            ],
+            SizedBox(
+              height: 200,
+              child: CupertinoTheme(
+                data: CupertinoThemeData(
+                  brightness: f.dunkel ? Brightness.dark : Brightness.light,
+                  textTheme: CupertinoTextThemeData(
+                      dateTimePickerTextStyle: systemschrift(21, genau: true, farbe: f.glasText)),
+                ),
+                // DAS RAD WAECHST NICHT MIT: seine Zeilen sind fest hoch, wie bei Apple.
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.15,
+                  child: CupertinoDatePicker(
+                    key: const ValueKey('zeit-rad'),
+                    mode: art,
+                    initialDateTime: start,
+                    minimumDate: ab,
+                    maximumDate: bis,
+                    use24hFormat: lang == 'de' || MediaQuery.alwaysUse24HourFormatOf(ctx),
+                    onDateTimeChanged: (d) => wahl = d,
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Mac: das kleine Fenster dafuer.
+class _ZeitFenster extends StatefulWidget {
+  const _ZeitFenster({
+    required this.t,
+    required this.lang,
+    required this.titel,
+    required this.fertig,
+    required this.start,
+    this.vorschlaege = const [],
+    this.nurUhrzeit = false,
+  });
+
+  final String Function(String) t;
+  final String lang, titel, fertig;
+  final DateTime start;
+  final List<({String name, DateTime um})> vorschlaege;
+  final bool nurUhrzeit;
+
+  @override
+  State<_ZeitFenster> createState() => _ZeitFensterState();
+}
+
+class _ZeitFensterState extends State<_ZeitFenster> {
+  late final _tag = TextEditingController(text: tagText(widget.start, widget.lang));
+  late final _uhr = TextEditingController(text: uhrText(widget.start));
+  bool _falsch = false;
+
+  @override
+  void dispose() {
+    _tag.dispose();
+    _uhr.dispose();
+    super.dispose();
+  }
+
+  /// Was in den Feldern steht, oder null.
+  DateTime? get _wert {
+    final tag = widget.nurUhrzeit ? widget.start : liesTag(_tag.text), uhr = liesUhr(_uhr.text);
+    return tag == null || uhr == null
+        ? null
+        : DateTime(tag.year, tag.month, tag.day, uhr ~/ 60, uhr % 60);
+  }
+
+  void _setze(DateTime d) => setState(() {
+        _falsch = false;
+        _tag.text = tagText(d, widget.lang);
+        _uhr.text = uhrText(d);
+      });
+
+  void _ruecke({int tage = 0, int minuten = 0}) {
+    final w = _wert ?? widget.start;
+    // Mit den Pfeilen auf ganze fuenf Minuten.
+    final m = minuten == 0
+        ? w.minute
+        : minuten > 0
+            ? w.minute ~/ 5 * 5 + 5
+            : (w.minute + 4) ~/ 5 * 5 - 5;
+    final neu = DateTime(w.year, w.month, w.day + tage, w.hour, m);
+    _setze(widget.nurUhrzeit
+        ? DateTime(widget.start.year, widget.start.month, widget.start.day, neu.hour, neu.minute)
+        : neu);
+  }
+
+  void _fertig() {
+    final w = _wert;
+    if (w == null) return setState(() => _falsch = true);
+    Navigator.pop(context, w);
+  }
+
+  Widget _feld(TextEditingController ctl, String name, Key key, void Function(int) rueck,
+      {bool zuerst = false}) {
+    final f = AppleStil.fest(context);
+    Widget pfeil(String zeichen, String was, int um) => Semantics(
+          container: true,
+          button: true,
+          label: '$name, $was',
+          child: AppleDruck(
+            onTap: () => rueck(um),
+            bau: (ueber, druck, _) => ExcludeSemantics(
+              child: Container(
+                width: 20,
+                height: 13,
+                alignment: Alignment.center,
+                decoration: ShapeDecoration(
+                    color: druck ? f.fuellWahl : ueber ? f.fuell : null,
+                    shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(5))),
+                child: Zeichen(zeichen, groesse: 8, gewicht: Gewicht.halbfett, farbe: f.glasText),
+              ),
+            ),
+          ),
+        );
+    return Row(children: [
+      SizedBox(
+          width: 76,
+          child: ExcludeSemantics(child: Text(name, style: systemschrift(13, farbe: f.glasText)))),
+      Expanded(
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.arrowUp): () => rueck(1),
+            const SingleActivator(LogicalKeyboardKey.arrowDown): () => rueck(-1),
+          },
+          child: Semantics(
+            label: name,
+            child: TextField(
+              key: key,
+              controller: ctl,
+              autofocus: zuerst,
+              onChanged: (_) {
+                if (_falsch) setState(() => _falsch = false);
+              },
+              onSubmitted: (_) => _fertig(),
+              style: systemschrift(13, farbe: f.glasText),
+              decoration: const InputDecoration(isDense: true),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(width: 6),
+      Column(mainAxisSize: MainAxisSize.min, children: [
+        pfeil('chevron.up', widget.t('n_apple.planSpaeter'), 1),
+        pfeil('chevron.down', widget.t('n_apple.planFrueher'), -1),
+      ]),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = AppleStil.fest(context), t = widget.t;
+    return Rueckfrage(
+      key: const ValueKey('zeit-fenster'),
+      title: Text(widget.titel),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const SizedBox(height: 6),
+        if (widget.vorschlaege.isNotEmpty) ...[
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final v in widget.vorschlaege)
+              AppleKapsel('${v.name}, ${uhrText(v.um)}', () => Navigator.pop(context, v.um),
+                  hoehe: 28),
+          ]),
+          const SizedBox(height: 14),
+        ],
+        if (!widget.nurUhrzeit) ...[
+          _feld(_tag, t('n_apple.planTag'), const ValueKey('zeit-tag'), (n) => _ruecke(tage: n),
+              zuerst: true),
+          const SizedBox(height: 8),
+        ],
+        _feld(_uhr, t('n_apple.planUhr'), const ValueKey('zeit-uhr'), (n) => _ruecke(minuten: n),
+            zuerst: widget.nurUhrzeit),
+        if (_falsch) ...[
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: Text(t(widget.nurUhrzeit ? 'n_apple.planUhrFalsch' : 'n_apple.planFalsch'),
+                style: systemschrift(11.5, farbe: f.rotText, hoehe: 1.35)),
+          ),
+        ],
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(t('cancel'))),
+        TextButton(
+            key: const ValueKey('zeit-fertig'), onPressed: _fertig, child: Text(widget.fertig)),
+      ],
+    );
+  }
+}
+
+String _zwei(int n) => n.toString().padLeft(2, '0');
+
+/// Der Tag, wie man ihn in das Feld schreibt. Englisch als Jahr-Monat-Tag: 03/04 liest jeder
+/// anders.
+@visibleForTesting
+String tagText(DateTime d, String lang) => lang == 'de'
+    ? '${_zwei(d.day)}.${_zwei(d.month)}.${d.year}'
+    : '${d.year}-${_zwei(d.month)}-${_zwei(d.day)}';
+
+@visibleForTesting
+String uhrText(DateTime d) => '${_zwei(d.hour)}:${_zwei(d.minute)}';
+
+/// Liest beide Schreibweisen, ohne Jahr den naechsten solchen Tag. Null: kein Tag.
+@visibleForTesting
+DateTime? liesTag(String s, {DateTime? jetzt}) {
+  final z = RegExp(r'\d+').allMatches(s).map((m) => int.parse(m[0]!)).toList();
+  final heute = jetzt ?? DateTime.now();
+  final (int j, int m, int t) = switch (z) {
+    [final j, final m, final t] when j > 31 => (j, m, t),
+    [final t, final m, final j] => (j < 100 ? 2000 + j : j, m, t),
+    [final t, final m] => (
+        DateTime(heute.year, m, t).isBefore(DateTime(heute.year, heute.month, heute.day))
+            ? heute.year + 1
+            : heute.year,
+        m,
+        t
+      ),
+    _ => (0, 0, 0),
+  };
+  final d = DateTime(j, m, t);
+  return j > 0 && d.month == m && d.day == t ? d : null;
+}
+
+/// Minuten seit Mitternacht aus "8:30", "8.30", "0830" oder "8". Null: keine Uhrzeit.
+@visibleForTesting
+int? liesUhr(String s) {
+  final m = RegExp(r'^\s*(\d{1,2})(?:\s*[:.]\s*(\d{2})|(\d{2}))?\s*$').firstMatch(s);
+  if (m == null) return null;
+  final h = int.parse(m[1]!), min = int.parse(m[2] ?? m[3] ?? '0');
+  return h < 24 && min < 60 ? h * 60 + min : null;
+}

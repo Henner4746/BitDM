@@ -379,6 +379,10 @@ extension _Befehle on _HomeState {
     await _zeigeEingabe(
       titel: t('pollNew'),
       gefuellt: () => [frage, ...optionen].any((f) => f.text.trim().isNotEmpty),
+      felder: () => [frage, ...optionen],
+      bereit: () =>
+          frage.text.trim().isNotEmpty &&
+          optionen.where((o) => o.text.trim().isNotEmpty).length >= 2,
       inhalt: (neu) => [
         _eingabeFeld(frage, t('pollQuestion'), max: Umfrage.maxFrage, zuerst: true),
         if (_apple != null)

@@ -1,0 +1,253 @@
+// loeschen_schluesselbund_test.dart — "Alles loeschen", Panik-Wort und
+// Fernloeschung, wenn der Schluesselbund nicht antwortet oder nein sagt.
+//
+// Am Mac kann er nach dem Passwort fragen. Bis jemand antwortet, duerfen weder
+// Datenbank noch Wallet noch der offene Chat stehen bleiben, und nach einem
+// Nein auch nicht.
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/lock/vault_store.dart';
+import 'package:bitdm/core/messenger_core.dart';
+import 'package:bitdm/core/nah/nahbereich.dart';
+import 'package:bitdm/core/real_messenger_core.dart';
+import 'package:bitdm/core/secret_store.dart';
+import 'package:bitdm/core/wallet/adresse.dart';
+import 'package:bitdm/core/wallet/wallet_ablage.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/funk_attrappe.dart';
+
+/// Der Schluesselbund. [vorher] laeuft vor jedem Loeschen.
+class _Bund implements SecretStore {
+  Uint8List? inhalt;
+  Future<void> Function()? vorher;
+  int versuche = 0;
+
+  @override
+  Future<Uint8List?> read() async => inhalt;
+  @override
+  Future<void> write(Uint8List e) async => inhalt = e;
+  @override
+  Future<void> delete() async {
+    versuche++;
+    await vorher?.call();
+    inhalt = null;
+  }
+}
+
+class _Nah extends Nahbereich {
+  _Nah() : super(funk: FunkAttrappe());
+  Future<void> Function() beimHalt = () async {};
+  @override
+  Future<void> halt() => beimHalt();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const pw = 'ein ziemlich langes Passwort 123';
+  const panik = 'weg damit';
+  late Directory ordner;
+  late File db;
+  late _Bund bund;
+  late _Nah nah;
+  late RealMessengerCore kern;
+  late AppState st;
+
+  RealMessengerCore bau(SecretStore speicher) => RealMessengerCore(
+      secretStore: speicher,
+      databasePath: db.path,
+      relayUri: Uri.parse('http://127.0.0.1:1'),
+      nahFactory: () => nah);
+
+  setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), (_) async => true);
+    ordner = Directory.systemTemp.createTempSync('bitdm_loeschen');
+    db = File('${ordner.path}/t.db');
+    bund = _Bund();
+    nah = _Nah();
+  });
+  tearDown(() async {
+    nah.beimHalt = () async {};
+    st.dispose();
+    try {
+      ordner.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Windows gibt Handles verzoegert frei.
+    }
+  });
+
+  /// Eine Identitaet mit Wallet, und der Chat mit sich selbst ist offen.
+  Future<void> auf({bool sperre = false}) async {
+    final tresor =
+        VaultSecretStore(datei: vaultDateiIn(ordner.path), basis: bund, jetzt: () => 1);
+    kern = bau(tresor);
+    st = AppState(kern, tresor: tresor)
+      ..walletAblage = SpeicherWalletAblage()
+      ..loeschPausen = const [Duration(milliseconds: 50), Duration(milliseconds: 50)];
+    await st.boot();
+    await st.identitaetAnlegen();
+    if (sperre) {
+      await st.fuegePasswortHinzu(pw);
+      expect(await st.bestaetigeMitPasswort(pw), isTrue);
+      await st.setzePanikPasswort(panik);
+    }
+    await st.legeWalletAn(BitcoinNetz.regtest);
+    final notizen = await st.notizenOeffnen();
+    await kern.sendMessage(notizen, 'geheime Notiz');
+    await st.unterhaltungOeffnen(kern.myId);
+    expect(st.verlaeufe.values.expand((v) => v), isNotEmpty);
+    expect(st.walletWoerter, isNotNull);
+  }
+
+  /// Was noch auf der Platte liegt, ohne die Sperrdatei gegen ein zweites BitDM.
+  Iterable<String> reste() => ordner
+      .listSync(recursive: true)
+      .whereType<File>()
+      .map((f) => f.path)
+      .where((p) => !p.endsWith('.sperre'));
+
+  void nichtsMehrImSpeicher() {
+    expect(() => kern.datenbankFuerTest, throwsA(anything), reason: 'Datenbank offen');
+    expect(st.wallet, isNull, reason: 'Wallet im Speicher');
+    expect(st.verlaeufe, isEmpty, reason: 'Chat im Klartext');
+    expect(st.kontakte, isEmpty);
+    expect(st.hatIdentitaet, isFalse);
+  }
+
+  for (final sperre in [false, true]) {
+    test('ANTWORTET ER NICHT, ist trotzdem gleich alles zu, und die Dateien gehen '
+        '(App-Passwort: $sperre)', () async {
+      await auf(sperre: sperre);
+      final antwort = Completer<void>();
+      bund.vorher = () => antwort.future;
+      final lauf = st.allesLoeschen();
+      nichtsMehrImSpeicher();
+      await Future<void>.delayed(const Duration(milliseconds: 2500));
+      expect(db.existsSync(), isFalse, reason: 'die Dateien warten hoechstens zwei Sekunden');
+      nichtsMehrImSpeicher();
+      antwort.complete();
+      await lauf;
+      expect(bund.inhalt, isNull);
+      expect(reste(), isEmpty);
+      nichtsMehrImSpeicher();
+    });
+  }
+
+  test('antwortet er nie, gilt das Loeschen nicht als fertig', () async {
+    await auf();
+    bund.vorher = () => Completer<void>().future;
+    kern
+      ..schluesselFrist = const Duration(milliseconds: 100)
+      ..schluesselGeduld = const Duration(milliseconds: 200);
+    await expectLater(st.allesLoeschen(), throwsA(isA<TimeoutException>()));
+    expect(db.existsSync(), isFalse);
+    nichtsMehrImSpeicher();
+  });
+
+  test('SAGT ER NEIN, ist trotzdem alles vergessen, und der Fehler kommt an', () async {
+    await auf();
+    bund.vorher = () async => throw PlatformException(code: '-128');
+    await expectLater(st.allesLoeschen(), throwsA(isA<PlatformException>()));
+    nichtsMehrImSpeicher();
+    expect(await st.walletAblage.lies(), isNull);
+    expect(db.existsSync(), isFalse);
+
+    // Von Hand noch einmal, wie die Oberflaeche es anbietet.
+    bund.vorher = null;
+    await st.allesLoeschen();
+    expect(bund.inhalt, isNull);
+  });
+
+  test('PANIK-WORT: nach einem Nein versucht BitDM es von selbst wieder', () async {
+    await auf(sperre: true);
+    var nein = 2;
+    bund.inhalt = Uint8List(16);
+    bund.vorher = () async {
+      if (nein-- > 0) throw PlatformException(code: '-128');
+    };
+    expect(await st.bestaetigeMitPasswort(panik), isFalse);
+    nichtsMehrImSpeicher();
+    expect(st.gesperrt, isFalse);
+    expect(bund.inhalt, isNotNull);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(bund.inhalt, isNull, reason: 'kein weiterer Versuch');
+    expect(reste(), isEmpty);
+  });
+
+  test('FERNLOESCHUNG: dasselbe, ohne dass jemand etwas antippt', () async {
+    kern = bau(bund);
+    await kern.initialize();
+    await kern.createIdentity();
+    await kern.setzeFernloeschung(Fernloeschung(
+        an: true, faellig: DateTime.now().toUtc().add(const Duration(milliseconds: 600))));
+    st = AppState(kern)
+      ..walletAblage = SpeicherWalletAblage()
+      ..loeschPausen = const [Duration(milliseconds: 50)];
+    var nein = 1;
+    bund.vorher = () async {
+      if (nein-- > 0) throw PlatformException(code: '-128');
+    };
+    await st.boot();
+    expect(st.hatIdentitaet, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    expect(st.hatIdentitaet, isFalse);
+    expect(bund.versuche, 2);
+    expect(bund.inhalt, isNull);
+  });
+
+  test('BLIEB DER EINTRAG STEHEN, geht er beim naechsten Start', () async {
+    await auf();
+    bund.vorher = () async => throw PlatformException(code: '-128');
+    await expectLater(st.allesLoeschen(), throwsA(anything));
+    expect(bund.inhalt, isNotNull);
+    await kern.dispose();
+
+    bund.vorher = null;
+    final neu = bau(bund);
+    addTearDown(neu.dispose);
+    expect(await neu.initialize(), isFalse, reason: 'die alte Identitaet waere wieder da');
+    expect(bund.inhalt, isNull);
+    expect(reste(), isEmpty);
+  });
+
+  test('NEUE IDENTITAET GLEICH DANACH: das alte Loeschen nimmt sie nicht mit', () async {
+    await auf();
+    final antwort = Completer<void>();
+    var erster = true;
+    bund.vorher = () async {
+      if (!erster) return;
+      erster = false;
+      await antwort.future;
+    };
+    kern
+      ..schluesselFrist = const Duration(milliseconds: 100)
+      ..schluesselGeduld = const Duration(milliseconds: 200);
+    await expectLater(st.allesLoeschen(), throwsA(anything));
+    kern.schluesselGeduld = const Duration(seconds: 10);
+    final anlegen = st.identitaetAnlegen();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(bund.inhalt, isNotNull, reason: 'der alte Eintrag, noch nicht geloescht');
+    final alt = bund.inhalt;
+    antwort.complete();
+    await anlegen;
+    expect(st.hatIdentitaet, isTrue);
+    expect(bund.inhalt, allOf(isNotNull, isNot(alt)));
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(bund.inhalt, isNotNull);
+  });
+
+  test('ein Funk, der nicht antwortet, haelt Wallet und Chat nicht auf', () async {
+    await auf();
+    await st.setzeEinstellungen(st.einstellungen.copyWith(naheAn: true));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    nah.beimHalt = () => Completer<void>().future;
+    final lauf = st.allesLoeschen();
+    nichtsMehrImSpeicher();
+    await lauf;
+  });
+}

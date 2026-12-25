@@ -335,8 +335,7 @@ extension _Notfall on _HomeState {
     try {
       await st.allesLoeschen(abmelden: true);
     } on Object {
-      if (!mounted) return;
-      setState(() { panic = true; _loeschenGescheitert = true; _loescht = false; screen = 'set'; });
+      if (mounted) _zeigeLoeschenGescheitert();
       return;
     }
     _loescht = false;
@@ -344,6 +343,23 @@ extension _Notfall on _HomeState {
     _zeigeGeloescht();
     _sagObRestBlieb();
   }
+
+  /// ES GING NICHT ALLES WEG, meist weil der Schluesselspeicher nein sagte. Chats
+  /// und Schluessel sind da schon vergessen, deshalb steht die Rueckfrage jetzt
+  /// ueber dem ersten Start. Wer sie wegtippt und eine Identitaet anlegt, loescht
+  /// den Rest vorher noch einmal mit (RealMessengerCore).
+  void _zeigeLoeschenGescheitert() => setState(() {
+        panic = true;
+        _loeschenGescheitert = true;
+        _loescht = false;
+        screen = st.hatIdentitaet ? 'set' : 'onboard';
+      });
+
+  void _schliessePanik() => setState(() => panic = _loeschenGescheitert = false);
+
+  /// Ob die Rueckfrage zum Loeschen zu sehen ist.
+  bool get _panikOffen =>
+      panic && (screen == 'set' || _loeschenGescheitert && screen == 'onboard');
 
   /// Nur, wo der Nutzer in Ruhe selbst loescht. Nach dem Panik-Wort verriete
   /// der Satz, dass hier etwas war.
@@ -370,6 +386,8 @@ extension _Notfall on _HomeState {
     restoreFehler = null;
     _anlegenGescheitert = false;
     _loeschenGescheitert = false;
+    // Das Panik-Wort haengt vielleicht noch am Schluesselbund.
+    _oeffnetGerade = false;
     _probeFalsch = const [];
     _probeGeschafft = false;
     _schutzNachUmzug = false;
@@ -561,7 +579,7 @@ extension _Notfall on _HomeState {
           ]))),
           const SizedBox(height: 16),
           _knopfPaar(
-              outlineBtn(t('cancel'), () => setState(() => panic = false), accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400),
+              outlineBtn(t('cancel'), _schliessePanik, accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400),
               outlineBtn(t('delete'), doWipe, padding: const EdgeInsets.all(11), textColor: p.tintInk)),
         ]),
       ),

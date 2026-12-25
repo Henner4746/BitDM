@@ -251,6 +251,18 @@ extension _KontaktNeu on _HomeState {
     // Zurueckgezogen, entfernt oder blockiert: dann steht nichts mehr aus.
     if (kontakt == null) return const SizedBox.shrink();
     final offen = kontakt.state != ContactState.active;
+    final satz = t(switch (erg.art) {
+      Hinzugefuegt.schonKontakt => 'reqKnownNote',
+      _ when !offen => 'reqAcceptedNote',
+      Hinzugefuegt.wartet => 'reqWaitsNote',
+      // Kommt die Verbindung, geht sie hinaus — dann stimmt der
+      // gewoehnliche Satz.
+      Hinzugefuegt.wartetAufNetz when st.verbindung != ConnectionState.online =>
+        'n_kontaktweg.wartetAufNetz',
+      _ when st.serverKenntNicht(kontakt.id) => 'n_leitung.idUnbekannt',
+      _ => 'reqSentNote',
+    });
+    if (_apple != null) return _appleAnfrageGruppe(kontakt.id, satz, erg.art, offen: offen);
     return Container(
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.all(14),
@@ -278,21 +290,7 @@ extension _KontaktNeu on _HomeState {
         // etwas gedrueckt hat.
         Semantics(
           liveRegion: true,
-          child: Text(
-              t(switch (erg.art) {
-                Hinzugefuegt.schonKontakt => 'reqKnownNote',
-                _ when !offen => 'reqAcceptedNote',
-                Hinzugefuegt.wartet => 'reqWaitsNote',
-                // Kommt die Verbindung, geht sie hinaus — dann stimmt der
-                // gewoehnliche Satz.
-                Hinzugefuegt.wartetAufNetz
-                    when st.verbindung != ConnectionState.online =>
-                  'n_kontaktweg.wartetAufNetz',
-                _ when st.serverKenntNicht(kontakt.id) =>
-                  'n_leitung.idUnbekannt',
-                _ => 'reqSentNote',
-              }),
-              style: mono(size: 12, color: p.muted, height: 1.4)),
+          child: Text(satz, style: mono(size: 12, color: p.muted, height: 1.4)),
         ),
         if (!offen) ...[
           const SizedBox(height: 12),
@@ -303,8 +301,61 @@ extension _KontaktNeu on _HomeState {
     );
   }
 
+  /// Dasselbe in "Liquid Glass": eine Zeile wie ueberall, mit Bild, Name und einem Haken,
+  /// und "Chat öffnen" ist der eine grosse Knopf. "Anfrage senden" ist dann weg ([addScreen]).
+  Widget _appleAnfrageGruppe(String id, String satz, Hinzugefuegt art, {required bool offen}) {
+    final f = _apple!;
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        settingCard(
+          child: Row(children: [
+            _appleBild(id, mass(32, 44)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Semantics(
+                container: true,
+                liveRegion: true,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(kontaktEinzeilig(id),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _alsKennung(_zeilenTitel, wenn: st.spitznameVon(id) == null)),
+                  const SizedBox(height: 2),
+                  // Der Stand nur, wo etwas angefragt war.
+                  if (art != Hinzugefuegt.schonKontakt)
+                    Text(t(offen ? 'pending' : 'reqAccepted'),
+                        style: systemschrift(12,
+                            gewicht: FontWeight.w500, farbe: p.muted, hoehe: 1.3)),
+                ]),
+              ),
+            ),
+            const SizedBox(width: 12),
+            ExcludeSemantics(
+              child: Zeichen(offen ? 'clock' : 'checkmark.circle.fill',
+                  groesse: 18, farbe: offen ? p.muted : f.gruen),
+            ),
+          ]),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(mass(12, 16), 7, 12, 0),
+          child: Text(satz, style: systemschrift(11, farbe: p.muted, hoehe: 1.35)),
+        ),
+        if (!offen) ...[
+          const SizedBox(height: 16),
+          _knopfBreite(outlineBtn(t('openChat'), () => _zumNeuenChat(id),
+              padding: const EdgeInsets.all(13))),
+        ],
+      ]),
+    );
+  }
+
   // ---- ADD ----
   Widget addScreen() {
+    // IST SIE HINAUS, ist "Anfrage senden" nicht mehr der naechste Schritt. Kommt eine andere
+    // ID ins Feld, ist es wieder da ([_addGeaendert]).
+    final hinaus = _apple != null &&
+        st.kontakte.any((k) => k.id == reqErgebnis?.id);
     final knoepfe = [
       smallBtn(t('paste'), _fuegeEin),
       // KEIN QR-SCANNER AUSSERHALB VON ANDROID UND IPHONE. pubspec.lock
@@ -389,9 +440,11 @@ extension _KontaktNeu on _HomeState {
         // Kam die ID aus einem Einladungslink: sagen, dass noch nichts
         // passiert ist (home/einladungslink.dart).
         if (_einladungsId != null) _einladungsHinweis(),
-        namensFeld(),
-        const SizedBox(height: 16),
-        _knopfBreite(outlineBtn(t('sendReq'), sendReq, padding: const EdgeInsets.all(13))),
+        if (!hinaus) ...[
+          namensFeld(),
+          const SizedBox(height: 16),
+          _knopfBreite(outlineBtn(t('sendReq'), sendReq, padding: const EdgeInsets.all(13))),
+        ],
         if (reqErgebnis case final erg?) _anfrageKarte(erg),
         if (st.adressFehler) ...[
           const SizedBox(height: 12),

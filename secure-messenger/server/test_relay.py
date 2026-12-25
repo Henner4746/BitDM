@@ -1869,7 +1869,7 @@ if __name__ == "__main__":
 
 
 def test_zu_viele_einmalschluessel_werden_abgewiesen():
-    """Ein Bundle mit mehr als OTK_MAX_JE_BUENDEL kommt gar nicht erst an.
+    """Ein Bundle mit mehr als OTK_ANNAHME_MAX kommt gar nicht erst an.
 
     Vorher hatte `one_time_prekeys` kein Laengenlimit. nginx laesst 256 KiB
     Rumpf durch, das sind rund 2900 Einmalschluessel — gemessen 837 KiB
@@ -1880,7 +1880,7 @@ def test_zu_viele_einmalschluessel_werden_abgewiesen():
     import relay_server as rs_mod
 
     zu_viele = [{"key_id": i, "public_key": b64(os.urandom(32))}
-                for i in range(rs_mod.OTK_MAX_JE_BUENDEL + 1)]
+                for i in range(rs_mod.OTK_ANNAHME_MAX + 1)]
     with pytest.raises(pydantic.ValidationError):
         PreKeyBundle(
             user_id="x" * 56, identity_key=b64(os.urandom(32)),
@@ -1892,7 +1892,7 @@ def test_zu_viele_einmalschluessel_werden_abgewiesen():
 
     # Die Gegenprobe: genau die Grenze geht noch durch. Ohne sie waere der
     # Test auch mit einem Limit von 0 gruen.
-    gerade_noch = zu_viele[:rs_mod.OTK_MAX_JE_BUENDEL]
+    gerade_noch = zu_viele[:rs_mod.OTK_ANNAHME_MAX]
     PreKeyBundle(
         user_id="x" * 56, identity_key=b64(os.urandom(32)),
         registration_id=1, signed_prekey_id=1,
@@ -4288,6 +4288,31 @@ def test_eine_volle_anmeldung_mit_kyber_wird_gespeichert(relay):
     assert rs._kyber_zeilen == rs.KYBER_OTK_MAX_JE_BUENDEL
 
 
+def test_ein_zu_grosses_buendel_einer_alten_app_wird_gekuerzt(relay):
+    """400 EC- und 100 Kyber-Einmalschluessel, wie die Apps 2.0.0 bis 2.3.1 sie
+    nach einer verlorenen Anmeldung schicken. Behalten werden die neuesten.
+    """
+    rs = relay
+    henrik = make_user(n_otk=rs.OTK_ANNAHME_MAX)
+    teil = _kyber(henrik, n=rs.KYBER_OTK_ANNAHME_MAX)
+    # Was wegfaellt, kostet auch keine Pruefung: dieser hier ist falsch signiert.
+    teil["one_time_kyber_prekeys"][0]["signature"] = b64(os.urandom(64))
+
+    r = _melde_an(rs, henrik, **teil)
+
+    assert r == {"ok": True, "one_time_prekeys": rs.OTK_MAX_JE_BUENDEL,
+                 "one_time_kyber_prekeys": rs.KYBER_OTK_MAX_JE_BUENDEL}
+    _, einmal = _kyber_stand(rs, henrik["user_id"])
+    kennungen = [k["key_id"] for k in teil["one_time_kyber_prekeys"]]
+    assert [z[1] for z in einmal] == sorted(kennungen)[-rs.KYBER_OTK_MAX_JE_BUENDEL:]
+    alle = sorted(k["key_id"] for k in henrik["bundle"]["one_time_prekeys"])
+    da = [z[0] for z in rs.db.execute(
+        "SELECT key_id FROM one_time_prekeys WHERE user_id=? ORDER BY key_id",
+        (henrik["user_id"],))]
+    assert da == alle[-rs.OTK_MAX_JE_BUENDEL:]
+    assert rs._kyber_zeilen == rs.KYBER_OTK_MAX_JE_BUENDEL
+
+
 def _setze_letzten(user, teil, schluessel):
     """Einen anderen Last-Resort-Schluessel einsetzen, korrekt signiert."""
     teil["kyber_prekey"] = b64(schluessel)
@@ -4427,7 +4452,7 @@ def test_zu_viele_kyber_einmalschluessel_und_falsche_kennungen_scheitern_am_mode
                  kyber_prekey_id=1, kyber_prekey="Kk==",
                  kyber_prekey_sig="S3NpZw==")
     einmal = [{"key_id": i, "public_key": "Kk==", "signature": "Cd=="}
-              for i in range(rs_mod.KYBER_OTK_MAX_JE_BUENDEL + 1)]
+              for i in range(rs_mod.KYBER_OTK_ANNAHME_MAX + 1)]
     with pytest.raises(pydantic.ValidationError):
         PreKeyBundle(**basis, one_time_kyber_prekeys=einmal)
     # Gegenprobe: genau die Grenze geht noch durch.
@@ -4453,6 +4478,22 @@ def test_ein_volles_buendel_passt_durch_nginx():
     abgeschrieben — wer sie dort senkt, sieht es hier.
     """
     import relay_server as rs_mod
+    rumpf = _groesster_rumpf(rs_mod.OTK_MAX_JE_BUENDEL, rs_mod.KYBER_OTK_MAX_JE_BUENDEL)
+    # Gemessen 131 089 Byte. Die Haelfte von 256 KiB (plus ein wenig) laesst
+    # Luft fuer kuenftige Felder; wer den Deckel hebt, soll hier anhalten und
+    # nachrechnen, statt bis kurz vor die nginx-Grenze zu gehen.
+    assert rumpf <= _nginx_grenze() // 2 + 4096, rumpf
+
+
+def test_das_groesste_alte_buendel_passt_durch_nginx():
+    """Was der Relay annimmt (OTK_ANNAHME_MAX), muss auch bei ihm ankommen.
+    Gemessen 259 139 von 262 144 Byte."""
+    import relay_server as rs_mod
+    rumpf = _groesster_rumpf(rs_mod.OTK_ANNAHME_MAX, rs_mod.KYBER_OTK_ANNAHME_MAX)
+    assert rumpf <= _nginx_grenze(), rumpf
+
+
+def _nginx_grenze() -> int:
     deploy = Path(__file__).resolve().parent.parent / "deploy"
     grenzen = []
     for datei in (deploy / "install-relay.sh", deploy / "onion" / "relay-onion.nginx"):
@@ -4460,7 +4501,11 @@ def test_ein_volles_buendel_passt_durch_nginx():
         grenzen += [int(k) * 1024 for k in
                     re.findall(r"client_max_body_size\s+(\d+)k;", text)]
     assert grenzen, "client_max_body_size nicht gefunden"
+    return min(grenzen)
 
+
+def _groesster_rumpf(n_ec: int, n_kyber: int) -> int:
+    """So viele Byte schickt die App mit so vielen Einmalschluesseln hoechstens."""
     gross = 2**31 - 1
     ec = b64(b"\x05" + os.urandom(32))
     kyber = b64(_kyber_schluessel())
@@ -4470,17 +4515,15 @@ def test_ein_volles_buendel_passt_durch_nginx():
         "device_id": gross, "registration_id": gross,
         "signed_prekey_id": gross, "signed_prekey": ec, "signed_prekey_sig": sig,
         "one_time_prekeys": [{"key_id": gross - i, "public_key": ec}
-                             for i in range(rs_mod.OTK_MAX_JE_BUENDEL)],
+                             for i in range(n_ec)],
         "kyber_prekey_id": gross, "kyber_prekey": kyber, "kyber_prekey_sig": sig,
         "one_time_kyber_prekeys": [
             {"key_id": gross - 1 - i, "public_key": kyber, "signature": sig}
-            for i in range(rs_mod.KYBER_OTK_MAX_JE_BUENDEL)],
+            for i in range(n_kyber)],
     }
-    rumpf = json.dumps({"bundle": bundle, "signature": sig}, separators=(",", ":"))
-    # Gemessen 130 849 Byte. Die Haelfte von 256 KiB (plus ein wenig) laesst
-    # Luft fuer kuenftige Felder; wer den Deckel hebt, soll hier anhalten und
-    # nachrechnen, statt bis kurz vor die nginx-Grenze zu gehen.
-    assert len(rumpf) <= min(grenzen) // 2 + 4096, (len(rumpf), min(grenzen))
+    return len(json.dumps(
+        {"bundle": bundle, "signature": sig, "relay": "relay.bitdm.net",
+         "geraete_signatur": sig, "spk_geraete_sig": sig}, separators=(",", ":")))
 
 
 # ------------------------------------------------ /prekey

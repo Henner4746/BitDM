@@ -393,6 +393,7 @@ extension _AppleInfo on _HomeState {
                 controller: o,
                 focusNode: i > 1 && i == optionen.length - 1 ? neues : null,
                 maxLength: Umfrage.maxOption,
+                textCapitalization: TextCapitalization.sentences,
                 enableIMEPersonalizedLearning: false,
                 textInputAction:
                     i == optionen.length - 1 ? TextInputAction.done : TextInputAction.next,
@@ -618,30 +619,40 @@ extension _AppleInfo on _HomeState {
           child: leise(t('n_geraete.startMitbenutzen').replaceFirst('{knopf}', t('restoreLink')),
               key: const ValueKey('start-mitbenutzen')),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 16),
         // EIN SCHALTER WIE UEBERALL, kein leeres Kaestchen wie auf einer Webseite.
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _buehneKnopf),
           child: Column(children: [
-            ..._gruppiert([
-              _appleSchalterZeile(t('torTitle'), st.torBeimStart,
-                  () => st.waehleTorBeimStart(!st.torBeimStart),
-                  key: const ValueKey('tor-beim-start')),
-            ]),
+            ..._gruppiert(_appleStartZeilen()),
             if (st.torBeimStart) ...[
               const SizedBox(height: 6),
               leise(t('n_sicher.torBeimStart'), key: const ValueKey('tor-beim-start-text')),
             ],
           ]),
         ),
-        if (_einladungen.wartend == null) ...[
-          const SizedBox(height: 4),
-          _appleTextKnopf(t('n_einladen.habeEinladung'), _nimmEinladungAusAblage,
-              key: const ValueKey('onboard-einladung')),
-        ],
       ]),
     );
   }
+
+  /// Was auf dem ersten Bildschirm noch zu waehlen ist, als eine Gruppe.
+  List<Widget> _appleStartZeilen() => [
+        _appleSchalterZeile(t('torTitle'), st.torBeimStart,
+            () => st.waehleTorBeimStart(!st.torBeimStart),
+            key: const ValueKey('tor-beim-start')),
+        if (_einladungen.wartend == null)
+          KeyedSubtree(
+            key: const ValueKey('onboard-einladung'),
+            child: settingCard(
+              onTap: _nimmEinladungAusAblage,
+              child: Row(children: [
+                Expanded(child: Text(t('n_einladen.habeEinladung'), style: _zeilenTitel)),
+                const SizedBox(width: 12),
+                _weiterPfeil,
+              ]),
+            ),
+          ),
+      ];
 
   /// Die Sperre, und jeder andere Halt vor dem Anfang: dieselbe Tafel wie
   /// [_appleWillkommen], mit dem Schloss am Zeichen der App.

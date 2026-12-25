@@ -153,6 +153,7 @@ extension _Wiederherstellung on _HomeState {
     setState(() {
       screen = st.hatIdentitaet ? 'chats' : 'onboard';
       restoreFehler = null;
+      _woerterMehr = false;
     });
   }
 
@@ -300,6 +301,7 @@ extension _Wiederherstellung on _HomeState {
   }
 
   Widget wiederherstellenScreen() {
+    if (_apple != null && appleHand) return _handWiederherstellen();
     // OBEN NUR DER ERSTE ABSATZ. Alle drei vor dem Feld schoben es auf einem
     // kleinen Telefon aus dem Bild: man las eine Seite Text und sah nirgends,
     // wo die Woerter hinsollen. Der zweite ("Alte Nachrichten kommen nicht
@@ -388,14 +390,18 @@ extension _Wiederherstellung on _HomeState {
         _mitStrgEingabe(
           fertig,
           Container(
-          decoration: _deko(
+          decoration: _apple != null && appleHand
+              ? ShapeDecoration(
+                  color: _apple!.gruppe,
+                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)))
+              : _deko(
               color: p.surf2,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                   color: _imFenster && _phraseFokus.hasFocus
                       ? p.accent
                       : p.line)),
-          padding: const EdgeInsets.all(12),
+          padding: EdgeInsets.all(_apple != null && appleHand ? 16 : 12),
           child: TextField(
             controller: phraseCtl,
             focusNode: _phraseFokus,
@@ -421,9 +427,12 @@ extension _Wiederherstellung on _HomeState {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
           smallBtn(t('paste'), () async {
-            final d = await Clipboard.getData(Clipboard.kTextPlain);
-            final txt = d?.text?.trim();
-            if (txt == null || txt.isEmpty || !mounted) return;
+            final txt = await _ablageText();
+            if (!mounted) return;
+            // iOS gab sie nicht her: das steht da, sonst sieht es aus, als taete
+            // der Knopf nichts.
+            if (txt == null) return _qrHinweis('n_apple.einsetzenNein');
+            if (txt.isEmpty) return;
             setState(() { phraseCtl.text = txt; restoreFehler = null; });
           }),
           Text(_teileImFeld ? _teileZaehler : '${woerter.length} / $kRecoveryPhraseWords',
