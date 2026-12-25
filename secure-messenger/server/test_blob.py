@@ -18,6 +18,7 @@ Start:
     py -m pytest server/test_blob.py -q
 """
 
+import asyncio
 import hashlib
 import hmac
 import importlib
@@ -730,3 +731,84 @@ def test_nach_einer_absage_wird_nur_kurz_und_wenig_gelesen(
         with pytest.raises(OSError):
             for _ in range(200):
                 s.sendall(b"x" * 1024**2)
+
+
+# --------------------------------------------------------------------------- #
+#  Eine Marke gilt auch bei gleichzeitigen PUTs nur einmal
+# --------------------------------------------------------------------------- #
+
+class _ZweiStuecke:
+    """Ein Request-Rumpf, der nach dem ersten Stueck auf Freigabe wartet."""
+
+    def __init__(self, erstes: bytes, zweites: bytes):
+        self._teile = (erstes, zweites)
+        self.nach_erstem = asyncio.Event()
+        self.freigabe = asyncio.Event()
+
+    async def stream(self):
+        for i, teil in enumerate(self._teile):
+            yield teil
+            if i == 0:
+                self.nach_erstem.set()
+                await self.freigabe.wait()
+
+
+async def _warte_bis_blob(bedingung, frist=1.0):
+    ende = asyncio.get_running_loop().time() + frist
+    while not bedingung():
+        if asyncio.get_running_loop().time() >= ende:
+            raise TimeoutError("Bedingung wurde nicht rechtzeitig wahr")
+        await asyncio.sleep(0.005)
+
+
+def test_zwei_gleichzeitige_puts_mit_derselben_marke_reservieren_nur_einmal(
+        lager, monkeypatch):
+    """Der zweite PUT darf nicht schon Bytes buchen, waehrend der erste haelt.
+
+    Auf einer echten Instanz ist das der Hebel, um mit einer Marke beliebig
+    viele 33-MiB-Platzreservierungen anzulegen: _verbraucht wurde erst nach
+    dem letzten Byte gesetzt. Hier ist die Grenze absichtlich winzig (sechs
+    Byte); es wird kein Speicher und kein echter Dienst belastet.
+    """
+    verzeichnis, blob_server = lager
+    groesse = 6
+    ablauf = int(time.time()) + 300
+    marke_wert = marke(KENNUNG, groesse, ablauf)
+    eins = _ZweiStuecke(b"a", b"bbbbb")
+    zwei = _ZweiStuecke(b"c", b"ddddd")
+
+    async def lauf():
+        t1 = asyncio.create_task(blob_server.lege_ab(
+            KENNUNG, eins, x_bitdm_size=groesse,
+            x_bitdm_expires=ablauf, x_bitdm_token=marke_wert))
+        t2 = None
+        try:
+            await asyncio.wait_for(eins.nach_erstem.wait(), 1.0)
+            t2 = asyncio.create_task(blob_server.lege_ab(
+                KENNUNG, zwei, x_bitdm_size=groesse,
+                x_bitdm_expires=ablauf, x_bitdm_token=marke_wert))
+            await asyncio.sleep(0.05)
+
+            # Vor der Behebung steht hier 2*groesse, weil der zweite PUT
+            # dieselbe Marke noch einmal vorgemerkt hat. Nach der Behebung
+            # ist er sofort mit 409 beendet und der Stand bleibt 1*groesse.
+            assert blob_server._tag_vorgemerkt == groesse, \
+                f"{blob_server._tag_vorgemerkt} statt {groesse} vorgemerkt"
+            assert t2.done(), "der zweite PUT laeuft trotz derselben Marke weiter"
+            fehler = t2.exception()
+            assert isinstance(fehler, blob_server.HTTPException), t2.result()
+            assert fehler.status_code == 409
+        finally:
+            eins.freigabe.set()
+            if t2 is not None:
+                zwei.freigabe.set()
+            await asyncio.gather(
+                t1, *( [t2] if t2 is not None else []), return_exceptions=True)
+
+    asyncio.run(lauf())
+    assert blob_server._tag_vorgemerkt == 0
+    assert blob_server._reserviert == 0
+    # Genau der erste PUT hat die Datei abgelegt; der zweite hat nichts
+    # ueberschrieben und keine zweite Nebendatei hinterlassen.
+    assert (verzeichnis / KENNUNG).read_bytes() == b"abbbbb"
+    assert not list(verzeichnis.glob(".*.teil"))
