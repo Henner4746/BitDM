@@ -73,7 +73,7 @@ extension _SperreFrage on _HomeState {
       // gerade erst entstanden, vor einem Augenblick gab es gar keine.
       await st.setzeSperrfrist(frist);
     } on Object catch (e) {
-      if (mounted) setState(() => lockFehler = '$e');
+      if (mounted) setState(() => lockFehler = _sperrFehler(e));
     }
   }
 }

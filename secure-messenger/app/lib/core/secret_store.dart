@@ -130,7 +130,8 @@ class DeviceSecretStore implements SecretStore, AlsGanzesLoeschbar {
       await schreibeEintrag(_storage, _schluessel, base64.encode(entropy));
     } catch (e) {
       throw SchluesselspeicherException(
-          'Schluesselspeicher nicht beschreibbar (${e.runtimeType})');
+          'Schluesselspeicher nicht beschreibbar (${e.runtimeType})',
+          e is NichtFestgeschrieben ? e : null);
     }
   }
 
@@ -145,7 +146,8 @@ class DeviceSecretStore implements SecretStore, AlsGanzesLoeschbar {
       await loescheNotfallsAlles(_storage, _schluessel);
     } catch (e) {
       throw SchluesselspeicherException(
-          'Schluesselspeicher nicht loeschbar (${e.runtimeType})');
+          'Schluesselspeicher nicht loeschbar (${e.runtimeType})',
+          e is NichtFestgeschrieben ? e : null);
     }
   }
 
@@ -163,7 +165,8 @@ class DeviceSecretStore implements SecretStore, AlsGanzesLoeschbar {
           : loescheAlleEintraege(_storage, _schluessel));
     } catch (e) {
       throw SchluesselspeicherException(
-          'Schluesselspeicher nicht loeschbar (${e.runtimeType})');
+          'Schluesselspeicher nicht loeschbar (${e.runtimeType})',
+          e is NichtFestgeschrieben ? e : null);
     }
   }
 }

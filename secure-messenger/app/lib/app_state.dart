@@ -41,6 +41,7 @@ import 'core/fern_codewort.dart';
 import 'core/fido/client_pin.dart';
 import 'core/fido/ctap.dart';
 import 'core/fido/stick_zugang.dart';
+import 'core/geraetespeicher.dart' show NichtFestgeschrieben;
 import 'core/gruppen_meldung.dart';
 import 'core/kontakt_meldung.dart';
 import 'core/lock/fach_ablage.dart';
@@ -5708,6 +5709,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     return (Platform.isWindows ? const {39, 112} : const {28, 122})
         .contains(e.osError?.errorCode);
   }
+
+  /// Wie [_keinPlatz], und auch, wenn der Schluesselspeicher von Android nicht
+  /// auf die Platte kam (core/geraetespeicher.dart).
+  static bool istKeinPlatz(Object e) =>
+      _keinPlatz(e) ||
+      e is NichtFestgeschrieben ||
+      e is StorageException && e.cause is NichtFestgeschrieben;
 
   /// Waehrend eines Versands: die Ersatzkennung, unter der der Fortschritt
   /// laeuft, bevor es die Nachricht gibt.
