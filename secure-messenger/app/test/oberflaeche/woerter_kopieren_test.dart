@@ -13,7 +13,6 @@ import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/geheime_ablage.dart';
 import 'package:bitdm/main.dart';
-import 'package:bitdm/oberflaeche/home.dart' show Home;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

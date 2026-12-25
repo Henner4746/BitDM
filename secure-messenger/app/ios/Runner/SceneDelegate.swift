@@ -30,8 +30,12 @@ class SceneDelegate: FlutterSceneDelegate {
   /// Die Schriftgroesse, die Flutter kennt.
   private var schriftgroesse: UIContentSizeCategory?
 
+  /// Auch, waehrend BitDM offen ist: im Kontrollzentrum. DIE MELDUNG KOMMT, BEVOR iOS den neuen
+  /// Wert selbst nennt, deshalb spaeter noch einmal nachsehen.
   @objc private func schriftGeaendert() {
-    DispatchQueue.main.async { [weak self] in self?.sagSchrift() }
+    for warten in [0.1, 0.5, 1.5] {
+      DispatchQueue.main.asyncAfter(deadline: .now() + warten) { [weak self] in self?.sagSchrift() }
+    }
   }
 
   /// FLUTTER BEKOMMT ES HIER NICHT VON SELBST MIT: wer in den Einstellungen groesseren Text
