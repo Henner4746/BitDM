@@ -519,11 +519,13 @@ extension _Sperre on _HomeState {
   /// Der letzte Ausweg: alles auf diesem Geraet loeschen. ZWEI RUECKFRAGEN —
   /// die erste sagt, was weg ist, die zweite, dass es endgueltig ist.
   Future<void> _setzeGeraetZurueck() async {
-    Future<bool> frage(String titel, String text, String ja, Key key) async =>
+    Future<bool> frage(String titel, String text, String ja, Key key,
+            {bool endgueltig = false}) async =>
         await showDialog<bool>(
           context: context,
           builder: (ctx) => Rueckfrage(
             key: key,
+            warnend: endgueltig,
             backgroundColor: p.surf,
             title: Text(titel, style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
             content: SingleChildScrollView(
@@ -547,7 +549,7 @@ extension _Sperre on _HomeState {
     }
     if (!mounted ||
         !await frage(t('n_sperre.reset2Titel'), t('n_sperre.reset2Text'),
-            t('n_sperre.reset2Ja'), const ValueKey('zuruecksetzen-2'))) {
+            t('n_sperre.reset2Ja'), const ValueKey('zuruecksetzen-2'), endgueltig: true)) {
       return;
     }
     if (!mounted || !st.gesperrt || _oeffnetGerade) return;

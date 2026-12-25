@@ -19,6 +19,7 @@ import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/data.dart';
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/apple_teile.dart' show Rueckfrage;
 import 'package:bitdm/oberflaeche/home.dart' show Home;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -441,6 +442,7 @@ void main() {
       expect(eins, findsOneWidget);
       await tippe(tester, ja);
       expect(zwei, findsOneWidget);
+      expect(tester.widget<Rueckfrage>(zwei).warnend, isTrue, reason: '"Endgültig löschen" war blau');
       expect(st.hatIdentitaet, isTrue, reason: 'nach EINER Rueckfrage geloescht');
 
       // Abbrechen bei der zweiten laesst alles, wie es ist.
