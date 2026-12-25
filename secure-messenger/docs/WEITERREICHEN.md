@@ -185,7 +185,32 @@ bis Henrik entscheidet, ob er von Anfang an an ist oder einmal gefragt wird.
   nicht über Fremde.
 - Der Rucksack liegt in der verschlüsselten Datenbank und übersteht Sperre und
   Neustart. Solange die App gesperrt ist, trägt sie nichts.
+- **Sperren, Löschen, Abmelden:** siehe nächster Abschnitt.
 - Wie der ganze Nahbereich läuft es nur auf dem ersten Gerät eines Kontos.
+
+## Sperren, Löschen, Abmelden
+
+**In allen drei Fällen ist sofort Schluss**, ohne auf das Telefon oder das Netz zu
+warten: Die Geheimnisse der Kontakte, die Zuordnung „welches Paket ist welche
+Nachricht an wen“ und alles über die Nachbarn fallen aus dem Arbeitsspeicher. Es
+wird nichts mehr angenommen, beantwortet oder angeboten, und was gerade ver- oder
+entschlüsselt wird, bleibt ohne Folge (`Weiterreichen.vergiss`).
+
+Was mit den Paketen in der Datenbank geschieht:
+
+| | fremde Pakete | eigene Pakete |
+|---|---|---|
+| Sperren | bleiben | bleiben |
+| Schalter aus | weg | weg, die Nachricht wartet weiter im Verlauf |
+| Abmelden | weg | weg, die Nachricht steht im Verlauf |
+| Alles löschen | weg, mit der ganzen Datenbank | weg |
+
+**Warum fremde Pakete das Sperren überstehen.** Beim Sperren wird die Datenbank
+geschlossen, und ihr Schlüssel fällt aus dem Speicher. Wer das gesperrte Handy hat,
+findet nur Rauschen, und selbst mit offener Datenbank sind es Hüllen, die nur der
+Empfänger öffnen kann. Löschte jedes Sperren sie, kämen sie kaum je an, denn Handys
+werden dauernd gesperrt. Getragen wird währenddessen nichts, und die 48 Stunden
+laufen weiter: Was zu alt ist, fällt beim nächsten Aufschließen weg.
 
 ---
 
@@ -314,15 +339,27 @@ Unterschied zu den Tabellen, das ist bei so wenigen Läufen Zufall.
 
 ## Im Emulator geprüft
 
-**Mit den offenen Verbindungen („Begegnungen“) steht der Lauf noch aus.** Der Test
-dafür ist fertig: `app/integration_test/weiterreichen_funk_test.dart` und
-`tools/weiterreichen_gegenstelle.py`, die Befehle stehen im Kopf der ersten Datei.
+Am 25.12.2026 mit den offenen Verbindungen („Begegnungen“), Android 15: **fünf von
+fünf Durchgängen**, drei davon vor und zwei nach der Zusammenführung mit den
+Änderungen nach 2.3.1. Der Emulator war der Fremde, mit echtem Nahbereich und
+echtem `NahfunkKanal.kt`. Du und der Freund waren zwei Python-Geräte (Bumble) am
+selben simulierten Funk, mit einer eigenen, zweiten Umsetzung des Protokolls. Beide
+warben wie echte Handys unter einer anderen Adresse, als sie anriefen.
 
-Davor, am 24.12.2026, trug ein Android-15-Emulator mit dem Kern und dem damaligen
-Bluetooth-Teil sechs von sechs Paketen von Du über den Fremden zum Freund und die
-Bestätigung zurück. Du und der Freund waren zwei Python-Geräte (Bumble) am selben
-simulierten Funk, mit einer eigenen, zweiten Umsetzung des Protokolls. 4 KB brauchten
-0,5 bis 0,9 s.
+- Du gibt das Paket ab. Solange Du da ist, bekommt er es nicht wieder angeboten.
+- Der Fremde ruft den Freund an, sobald der auftaucht. Das Paket kommt unverändert
+  an, der Zähler steht um eins niedriger.
+- Der Freund bestätigt. Du kommt mit neuer Funkadresse wieder, bietet das Paket noch
+  einmal an und erfährt stattdessen, dass es angekommen ist. Der Fremde trägt danach
+  nichts mehr.
+
+4 KB brauchten 0,45 s, ein Anruf 0,5 bis 1 s. Gefunden und behoben: Der Fremde rief
+Du nach überbrachter Bestätigung noch einmal an, nur um sie zu wiederholen.
+
+Nicht gelaufen sind zwei oder drei Android-Handys miteinander, auch nicht im
+Emulator. Der Test kann es (`app/integration_test/weiterreichen_funk_test.dart`,
+Rollen `du` und `freund`); die Gegenstelle ist `tools/weiterreichen_gegenstelle.py`,
+die Befehle stehen im Kopf der ersten Datei.
 
 ---
 
