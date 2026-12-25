@@ -30,6 +30,8 @@ extension _Zahlung on _HomeState {
     // Adresse als falsch, bis man das Fenster neu oeffnete (t03 Fund 17).
     String? testnetz;
     String? ausWallet;
+    var fragt = false;
+    var offen = true;
 
     ZahlungsPruefung pruefe() => Zahlungsanfrage.pruefe(waehrung, ziel.text,
         betragEingabe: betrag.text,
@@ -109,8 +111,23 @@ extension _Zahlung on _HomeState {
               if (waehrung == Waehrung.bitcoin && st.wallet != null)
                 Align(alignment: Alignment.centerLeft, child: TextButton(
                   key: const ValueKey('zahlung-aus-wallet'),
-                  onPressed: () async {
-                    if (st.walletStand == null) await st.aktualisiereWallet();
+                  onPressed: fragt ? null : () async {
+                    // JEDES MAL NACHSEHEN, wie beim Oeffnen der Wallet: auf die
+                    // gemerkte Adresse kann inzwischen gezahlt worden sein. Die
+                    // neue kommt aus derselben Suche, also findet die Wallet sie
+                    // auch wieder. Hier wird nie selbst weitergezaehlt.
+                    final vorher = ziel.text;
+                    neu(() => fragt = true);
+                    try {
+                      await st.aktualisiereWallet(schnell: true)
+                          .timeout(const Duration(seconds: 15));
+                    } on TimeoutException {
+                      // Dann die letzte bekannte, wie ohne Netz.
+                    }
+                    if (!offen) return;
+                    neu(() => fragt = false);
+                    // Inzwischen selbst etwas eingetragen oder umgeschaltet.
+                    if (ziel.text != vorher || waehrung != Waehrung.bitcoin) return;
                     final a = st.walletStand?.empfangsAdresse;
                     if (a == null) return;
                     testnetz = st.walletTestnetz;
@@ -118,7 +135,7 @@ extension _Zahlung on _HomeState {
                     ziel.text = a;
                     geaendert(a);
                   },
-                  child: Text('+ ${t('payFromWallet')}'),
+                  child: Text(fragt ? t('walletLoading') : '+ ${t('payFromWallet')}'),
                 )),
               if (testnetz != null)
                 Text(t('payTestnet').replaceFirst('{n}', testnetz!),
@@ -175,6 +192,7 @@ extension _Zahlung on _HomeState {
         await st.sendeZahlungsanfrage(cid, p.anfrage!);
       },
     );
+    offen = false;
     _entsorgeNachDemSchliessen([ziel, betrag, notiz]);
   }
 

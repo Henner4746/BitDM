@@ -568,6 +568,40 @@ void main() {
     expect(k('zahlung-fehler'), findsNothing);
   });
 
+  testWidgets('"Aus meiner Wallet" nimmt nach einer Zahlung die naechste Adresse', (tester) async {
+    await starte(tester);
+    await anfrageImChat(tester);
+    Future<void> oeffne() async {
+      await tester.tap(find.text('+').last);
+      await warte(tester);
+      await tester.tap(find.textContaining(t('payReqNew')).last);
+      await warte(tester);
+    }
+
+    String ziel() => tester.widget<TextField>(k('zahlung-ziel')).controller!.text;
+    final w = st.wallet!;
+    await oeffne();
+    await tippe(tester, k('zahlung-aus-wallet'));
+    expect(ziel(), w.adresse(0, 1));
+
+    // Jemand zahlt darauf; die Wallet-Seite oeffnet niemand.
+    netz.anzahl[w.adresse(0, 1)] = 1;
+    await tippe(tester, k('zahlung-aus-wallet'));
+    expect(ziel(), w.adresse(0, 2));
+    expect(st.walletStand!.empfangsAdresse, w.adresse(0, 2),
+        reason: 'dieselbe, die auch die Wallet-Seite zeigt');
+
+    // Ohne neue Zahlung wird nicht weitergezaehlt: sonst laege die Adresse
+    // irgendwann hinter der Luecke, und die Wallet faende das Geld nicht.
+    await tippe(tester, k('zahlung-aus-wallet'));
+    expect(ziel(), w.adresse(0, 2));
+
+    // Antwortet der Server nicht, gilt die letzte bekannte.
+    netz.abfrageFehler = const EsploraFehler('weg', 500);
+    await tippe(tester, k('zahlung-aus-wallet'));
+    expect(ziel(), w.adresse(0, 2));
+  });
+
   testWidgets('Laesst sie sich nicht loeschen, bleibt der Satz stehen, bis man ihn wegtippt',
       (tester) async {
     final ablage = _FesteAblage();
