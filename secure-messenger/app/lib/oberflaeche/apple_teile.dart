@@ -912,6 +912,8 @@ Future<T?> zeigeBlatt<T>({
         isScrollControlled: isScrollControlled,
         useSafeArea: useSafeArea,
         shape: shape,
+        // Flutters Vorgabe liest die Flaeche daneben als "Gitter" vor.
+        barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
         builder: builder);
   }
   return showDialog<T>(
