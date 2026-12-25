@@ -105,6 +105,8 @@ def _nginx_conf(arbeit: Path) -> str:
     lager = haupt[haupt.index("    # Kein Protokoll: darin staende"):]
     lager = lager[:lager.index("\n}\n")]
     karte = re.search(r"^map \$http_origin.*$", web, re.M).group(0)
+    # Gehoert in den http-Block, nicht zum Server: ohne sie startet nginx nicht.
+    zone = re.search(r"^limit_conn_zone .*$", haupt, re.M).group(0)
     kopf = "\n".join(re.findall(r"^    add_header (?:Access|Vary).*$", web, re.M))
     vorab = re.search(r"^        if \(\$request_method = OPTIONS\).*$", web, re.M).group(0)
     assert len(kopf.splitlines()) == 5, kopf
@@ -125,6 +127,7 @@ http {{
   uwsgi_temp_path /tmp/u; scgi_temp_path /tmp/s;
   access_log off;
 {karte.replace("https://bitdm.net", f"http://localhost:{SEITE}")}
+{zone}
   server {{
     listen 127.0.0.1:{SEITE};
     root {arbeit}/seite;
