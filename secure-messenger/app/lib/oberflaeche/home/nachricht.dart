@@ -30,124 +30,169 @@ extension _Nachricht on _HomeState {
     // WER RAUS IST, LIEST NUR NOCH. Reagieren, Antworten, Anheften, Aendern
     // kaeme bei niemandem mehr an (T08, Fund 8); der Kern weist es auch ab.
     final mitmachen = _kannSchreiben(cid);
-    final kreis = _apple == null ? 44.0 : 40.0;
+    final reagieren = !m.widerrufen && mitmachen;
+    final kreis = _apple == null ? 44.0 : mass(40, 42);
+
+    // Die Reaktionen, und hinter dem "+" die weiteren.
+    List<Widget> reaktionen(BuildContext ctx, StateSetter neu) {
+      Widget reaktion(String z) => Semantics(
+          button: true,
+          selected: meine == z,
+          label: z,
+          child: GestureDetector(
+            key: ValueKey('reaktion-$z'),
+            onTap: () {
+              Navigator.pop(ctx);
+              // Dieselbe noch einmal nimmt sie zurueck — wie bei Signal.
+              st.reagiere(cid, m.id, meine == z ? null : z);
+            },
+            child: Container(
+              width: kreis, height: kreis, alignment: Alignment.center,
+              decoration: _deko(
+                  color: meine == z ? p.tint : null,
+                  shape: BoxShape.circle,
+                  border: meine == z ? Border.all(color: p.tintLine) : null),
+              child: Text(z, style: const TextStyle(fontSize: 22)),
+            ),
+          ),
+        );
+      return [
+          Padding(
+            padding: _apple == null
+                ? const EdgeInsets.symmetric(horizontal: 14, vertical: 6)
+                : appleHand
+                    ? EdgeInsets.zero
+                    : const EdgeInsets.fromLTRB(6, 4, 6, 6),
+            // EIN UMBRUCH STATT EINER ZEILE: mit dem "+" sind es sieben
+            // Kreise, und auf einem schmalen Telefon (320 dp) passten sie
+            // nicht mehr nebeneinander.
+            child: Wrap(alignment: WrapAlignment.spaceEvenly, runSpacing: 4, children: [
+              for (final z in schnellReaktionen) reaktion(z),
+              Semantics(
+                button: true,
+                label: t('chat_bedienung.mehr_reaktionen'),
+                onTap: () => neu(() => mehr = !mehr),
+                excludeSemantics: true,
+                child: GestureDetector(
+                  key: const ValueKey('reaktion-mehr'),
+                  onTap: () => neu(() => mehr = !mehr),
+                  child: Container(
+                    width: kreis, height: kreis, alignment: Alignment.center,
+                    decoration: _deko(
+                        color: mehr ? p.surf2 : null,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: p.line)),
+                    child: _symbol(mehr ? '−' : '+', mehr ? 'minus' : 'plus',
+                        TextStyle(color: p.muted, fontSize: 22, fontWeight: FontWeight.w300, height: 1)),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        if (mehr)
+          Padding(
+            key: const ValueKey('reaktionen-weitere'),
+            padding: _apple != null && appleHand
+                ? const EdgeInsets.only(top: 4)
+                : const EdgeInsets.fromLTRB(14, 0, 14, 6),
+            child: Wrap(alignment: WrapAlignment.center, spacing: 4, runSpacing: 4, children: [
+              for (final z in weitereReaktionen) reaktion(z),
+            ]),
+          ),
+      ];
+    }
+
+    List<Widget> befehle(BuildContext ctx) {
+      Widget eintrag(String text, VoidCallback tun, String zeichen, {bool warnend = false}) =>
+        _menueZeile(ctx, text, tun, zeichen: zeichen, warnend: warnend);
+      return [
+        if (_istGescheitert(m) && _kannSchreiben(cid))
+          eintrag(t('n_verlauf.nochmal'), () => unawaited(st.erneutSenden(cid, m.id)), 'arrow.clockwise'),
+        if (!m.widerrufen && mitmachen)
+          eintrag(t('reply'), () => _antworteAuf(m), 'arrowshape.turn.up.left'),
+        if (!m.widerrufen && mitmachen)
+          eintrag(m.angeheftetAm == null ? t('pinMsg') : t('unpinMsg'),
+              () => st.hefteAn(cid, m.id, m.angeheftetAm == null),
+              m.angeheftetAm == null ? 'pin' : 'pin.slash'),
+        if (!m.widerrufen)
+          eintrag(m.sternAm == null ? t('star') : t('unstar'),
+              () => st.setzeStern(cid, m.id, m.sternAm == null),
+              m.sternAm == null ? 'star' : 'star.slash'),
+        if (m.isMine && st.gruppeZu(cid) != null)
+          eintrag(t('msgInfo'), () => _zeigeZustellung(cid, m), 'info.circle'),
+        // Wer das ist, auch ohne Kontakt (gruppen_mitglied.dart).
+        if (!m.isMine && Gruppe.istGruppenId(cid))
+          eintrag(mitgliedOeffnenText(m.senderId), () => mitgliedBlatt(m.senderId), 'person.crop.circle'),
+        if (!m.widerrufen && m.kind == MessageKind.text)
+          eintrag(t('copyMsg'), () {
+            Clipboard.setData(ClipboardData(text: m.text));
+          }, 'doc.on.doc'),
+        // Fuer die Tastatur und das Vorlesen: mitten im Text laesst sich
+        // eine Adresse nur mit Finger oder Maus treffen.
+        for (final link in _linksIn(m))
+          eintrag(t('n_verlauf.linkMenue').replaceFirst('{seite}', link.anzeige),
+              () => _linkAngetippt(link.text), 'safari'),
+        if (speicherbarerAnhang(cid, m) case final a?)
+          eintrag(t('n_anhang.speichern'), () => unawaited(anhangWeitergeben(a)), 'square.and.arrow.down'),
+        if (_weiterleitenAnbieten(cid, m))
+          eintrag(t('weiterleiten.aktion'),
+              () => unawaited(_weiterleiten(cid, m)), 'arrowshape.turn.up.right'),
+        if (AppState.bearbeitbar(m) && mitmachen)
+          eintrag(t('edit'), () => _bearbeite(m), 'pencil'),
+        if (_umfrageLaeuft(m) && mitmachen)
+          eintrag(t('n_zeit.umfrageEnde'), () => unawaited(_beendeUmfrage(cid, m)), 'checkmark.circle'),
+        if (AppState.widerrufbar(m) && mitmachen)
+          eintrag(t('deleteAll'), () => _bestaetigeWiderruf(cid, m), 'arrow.uturn.backward', warnend: true),
+        eintrag(AppState.nochGeplant(m) ? t('n_verlauf.geplantWeg') : t('deleteMe'),
+            () => unawaited(_bestaetigeFuerMich(cid, m)), 'trash', warnend: true),
+      ];
+    }
+
+    if (_apple != null && appleHand) {
+      _tastaturBleibtZu();
+      final offen = zeigeGehalten(
+        context,
+        was: RenderAbzug.zu('nachricht-${m.id}'),
+        ansage: m.kind == MessageKind.text ? m.text : t('chat_bedienung.nachricht_menue'),
+        rechts: m.isMine,
+        breite: 256,
+        oben: !reagieren
+            ? null
+            : (ctx, neu) => Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: SizedBox(
+                    // Sieben Kreise nebeneinander, auch auf dem kleinen iPhone.
+                    width: 7 * kreis + 6,
+                    child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: reaktionen(ctx, neu)),
+                  ),
+                ),
+        menue: (ctx, _) => SingleChildScrollView(
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: befehle(ctx))),
+      );
+      if (offen) return;
+    }
     _zeigeMenue(
       stelle: stelle,
       // Breit genug fuer die sieben Reaktionskreise in einer Reihe.
       breite: 344,
-      (ctx) {
-        Widget eintrag(String text, VoidCallback tun, String zeichen, {bool warnend = false}) =>
-            _menueZeile(ctx, text, tun, zeichen: zeichen, warnend: warnend);
-        Widget reaktion(String z) => Semantics(
-              button: true,
-              selected: meine == z,
-              label: z,
-              child: GestureDetector(
-                key: ValueKey('reaktion-$z'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  // Dieselbe noch einmal nimmt sie zurueck — wie bei Signal.
-                  st.reagiere(cid, m.id, meine == z ? null : z);
-                },
-                child: Container(
-                  width: kreis, height: kreis, alignment: Alignment.center,
-                  decoration: _deko(
-                      color: meine == z ? p.tint : null,
-                      shape: BoxShape.circle,
-                      border: meine == z ? Border.all(color: p.tintLine) : null),
-                  child: Text(z, style: const TextStyle(fontSize: 22)),
-                ),
-              ),
-            );
-        return StatefulBuilder(builder: (_, neu) => SafeArea(
+      (ctx) => StatefulBuilder(builder: (_, neu) => SafeArea(
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SizedBox(height: _apple == null ? 10 : 0),
-            if (!m.widerrufen && mitmachen)
-              Padding(
-                padding: _apple == null
-                    ? const EdgeInsets.symmetric(horizontal: 14, vertical: 6)
-                    : const EdgeInsets.fromLTRB(6, 4, 6, 6),
-                // EIN UMBRUCH STATT EINER ZEILE: mit dem "+" sind es sieben
-                // Kreise, und auf einem schmalen Telefon (320 dp) passten sie
-                // nicht mehr nebeneinander.
-                child: Wrap(alignment: WrapAlignment.spaceEvenly, runSpacing: 4, children: [
-                  for (final z in schnellReaktionen) reaktion(z),
-                  Semantics(
-                    button: true,
-                    label: t('chat_bedienung.mehr_reaktionen'),
-                    onTap: () => neu(() => mehr = !mehr),
-                    excludeSemantics: true,
-                    child: GestureDetector(
-                      key: const ValueKey('reaktion-mehr'),
-                      onTap: () => neu(() => mehr = !mehr),
-                      child: Container(
-                        width: kreis, height: kreis, alignment: Alignment.center,
-                        decoration: _deko(
-                            color: mehr ? p.surf2 : null,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: p.line)),
-                        child: _symbol(mehr ? '−' : '+', mehr ? 'minus' : 'plus',
-                            TextStyle(color: p.muted, fontSize: 22, fontWeight: FontWeight.w300, height: 1)),
-                      ),
-                    ),
-                  ),
-                ]),
-              ),
-            if (!m.widerrufen && mitmachen && mehr)
-              Padding(
-                key: const ValueKey('reaktionen-weitere'),
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-                child: Wrap(alignment: WrapAlignment.center, spacing: 4, runSpacing: 4, children: [
-                  for (final z in weitereReaktionen) reaktion(z),
-                ]),
-              ),
+            if (reagieren) ...reaktionen(ctx, neu),
             if (_apple == null)
               Container(height: 1, color: p.lineSoft)
-            else if (!m.widerrufen && mitmachen)
+            else if (reagieren)
               Container(height: 1, margin: const EdgeInsets.fromLTRB(9, 2, 9, 5), color: p.lineSoft),
-            if (_istGescheitert(m) && _kannSchreiben(cid))
-              eintrag(t('n_verlauf.nochmal'), () => unawaited(st.erneutSenden(cid, m.id)), 'arrow.clockwise'),
-            if (!m.widerrufen && mitmachen)
-              eintrag(t('reply'), () => _antworteAuf(m), 'arrowshape.turn.up.left'),
-            if (!m.widerrufen && mitmachen)
-              eintrag(m.angeheftetAm == null ? t('pinMsg') : t('unpinMsg'),
-                  () => st.hefteAn(cid, m.id, m.angeheftetAm == null),
-                  m.angeheftetAm == null ? 'pin' : 'pin.slash'),
-            if (!m.widerrufen)
-              eintrag(m.sternAm == null ? t('star') : t('unstar'),
-                  () => st.setzeStern(cid, m.id, m.sternAm == null),
-                  m.sternAm == null ? 'star' : 'star.slash'),
-            if (m.isMine && st.gruppeZu(cid) != null)
-              eintrag(t('msgInfo'), () => _zeigeZustellung(cid, m), 'info.circle'),
-            // Wer das ist, auch ohne Kontakt (gruppen_mitglied.dart).
-            if (!m.isMine && Gruppe.istGruppenId(cid))
-              eintrag(mitgliedOeffnenText(m.senderId), () => mitgliedBlatt(m.senderId), 'person.crop.circle'),
-            if (!m.widerrufen && m.kind == MessageKind.text)
-              eintrag(t('copyMsg'), () {
-                Clipboard.setData(ClipboardData(text: m.text));
-              }, 'doc.on.doc'),
-            // Fuer die Tastatur und das Vorlesen: mitten im Text laesst sich
-            // eine Adresse nur mit Finger oder Maus treffen.
-            for (final link in _linksIn(m))
-              eintrag(t('n_verlauf.linkMenue').replaceFirst('{seite}', link.anzeige),
-                  () => _linkAngetippt(link.text), 'safari'),
-            if (speicherbarerAnhang(cid, m) case final a?)
-              eintrag(t('n_anhang.speichern'), () => unawaited(anhangWeitergeben(a)), 'square.and.arrow.down'),
-            if (_weiterleitenAnbieten(cid, m))
-              eintrag(t('weiterleiten.aktion'),
-                  () => unawaited(_weiterleiten(cid, m)), 'arrowshape.turn.up.right'),
-            if (AppState.bearbeitbar(m) && mitmachen)
-              eintrag(t('edit'), () => _bearbeite(m), 'pencil'),
-            if (_umfrageLaeuft(m) && mitmachen)
-              eintrag(t('n_zeit.umfrageEnde'), () => unawaited(_beendeUmfrage(cid, m)), 'checkmark.circle'),
-            if (AppState.widerrufbar(m) && mitmachen)
-              eintrag(t('deleteAll'), () => _bestaetigeWiderruf(cid, m), 'arrow.uturn.backward', warnend: true),
-            eintrag(AppState.nochGeplant(m) ? t('n_verlauf.geplantWeg') : t('deleteMe'),
-                () => unawaited(_bestaetigeFuerMich(cid, m)), 'trash', warnend: true),
+            ...befehle(ctx),
             const SizedBox(height: 6),
           ])),
-        ));
-      },
+        )),
     );
   }
 

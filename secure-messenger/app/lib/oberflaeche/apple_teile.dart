@@ -242,6 +242,28 @@ class _GlasBlattState extends State<GlasBlatt> {
       );
 }
 
+/// iPhone: was unter einem [GlasBlatt] liegt, wird weich und dunkler, samt Kopf und Glas der
+/// Seite darunter. Kommt und geht mit [auf].
+class GlasGrund extends StatelessWidget {
+  const GlasGrund({super.key, required this.auf});
+  final Animation<double> auf;
+
+  @override
+  Widget build(BuildContext context) {
+    final formen = context.dependOnInheritedWidgetOfExactType<_GlasHier>()!.formen;
+    return AnimatedBuilder(
+      animation: auf,
+      builder: (_, _) => GlasForm(
+          formen: formen,
+          kante: 'grund',
+          rundung: 0,
+          blende: true,
+          weg: auf.status == AnimationStatus.reverse,
+          child: const SizedBox.expand()),
+    );
+  }
+}
+
 class _GlasHier extends InheritedWidget {
   const _GlasHier({required this.formen, required super.child});
 

@@ -155,7 +155,12 @@ class AppleFarben {
     aufAkzent = kontrastVerhaeltnis(const Color(0xFFFFFFFF), akzent) >= 3
         ? const Color(0xFFFFFFFF)
         : const Color(0xFF000000);
-    blase = aufAkzent == const Color(0xFFFFFFFF) ? traegtWeiss(akzent) : akzent;
+    // AUF DEM iPHONE DASSELBE BLAU WIE AM MAC. Apples Blau ist dort heller und gruener, und so
+    // weit abgedunkelt, dass es Weiss traegt, wurde ein stumpfes daraus (0079D4). Bei "Kontrast
+    // erhoehen" gilt Apples kraeftigeres.
+    blase = aufAkzent != const Color(0xFFFFFFFF)
+        ? akzent
+        : traegtWeiss(appleHand && !stand.mehrKontrast ? const Color(0xFF007AFF) : akzent);
     final tafelgrund = dunkel && appleHand ? const Color(0xFF1C1C1E) : grund;
     schleierTafel = ohneSchleier
         ? const Color(0x00000000)

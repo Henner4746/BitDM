@@ -595,7 +595,7 @@ void main() {
       }
       await tippe(tester, find.text('Ben Hartmann').first);
       final f = farben(tester)!;
-      for (final (ich, soll) in [(true, f.palInBlase.accent), (false, f.akzent)]) {
+      for (final (ich, soll) in [(true, f.palInBlase.accent), (false, f.blase)]) {
         final knopf = tester.widget<Container>(find.byKey(ValueKey('sprache-spielen-ton-$ich')));
         expect((knopf.decoration! as ShapeDecoration).color, soll);
       }

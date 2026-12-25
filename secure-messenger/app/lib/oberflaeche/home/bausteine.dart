@@ -683,7 +683,9 @@ extension _Bausteine on _HomeState {
                       math.max(250, breite * 1.02) *
                           (MediaQuery.textScalerOf(ctx).scale(17) / 17).clamp(1, 1.6))
                   : breite,
-              child: Padding(padding: EdgeInsets.all(mass(5, 8)), child: inhalt(ctx))),
+              child: appleHand
+                  ? RolltMitRand(child: Padding(padding: const EdgeInsets.all(8), child: inhalt(ctx)))
+                  : Padding(padding: const EdgeInsets.all(5), child: inhalt(ctx))),
         ));
         return;
       }

@@ -19,14 +19,13 @@ extension _Chatliste on _HomeState {
       archiviert: kontakt?.archiviert ?? gruppe!.archiviert,
       stumm: kontakt?.stumm ?? gruppe!.stumm,
     );
-    _zeigeMenue(
-      stelle: stelle,
-      (ctx) {
+    Widget inhalt(BuildContext ctx) {
         Widget eintrag(String text, VoidCallback tun, String zeichen, {bool warnend = false}) =>
             _menueZeile(ctx, text, tun, zeichen: zeichen, warnend: warnend && _apple != null);
+        final luft = _apple == null || !appleHand;
         return SafeArea(
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const SizedBox(height: 8),
+            if (luft) const SizedBox(height: 8),
             eintrag(k.angeheftet ? t('unpin') : t('pin'),
                 () => st.setzeOrdnung(id, angeheftet: !k.angeheftet), k.angeheftet ? 'pin.slash' : 'pin'),
             eintrag(k.archiviert ? t('unarchive') : t('archive'),
@@ -55,11 +54,24 @@ extension _Chatliste on _HomeState {
             if (gruppe != null && !gruppe.aktiv)
               eintrag(t('n_gruppen.loeschen'),
                   () => unawaited(_loescheGruppeNachRueckfrage(id)), 'trash', warnend: true),
-            const SizedBox(height: 6),
+            if (luft) const SizedBox(height: 6),
           ])),
         );
-      },
-    );
+    }
+
+    if (_apple != null && appleHand) {
+      _tastaturBleibtZu();
+      if (zeigeGehalten(context,
+          was: RenderAbzug.zu('chat-$id'),
+          karte: true,
+          rechts: false,
+          breite: 262,
+          ansage: gruppe?.name ?? (st.istNotizen(id) ? t('notes') : kontaktTitel(id)),
+          menue: (ctx, _) => inhalt(ctx))) {
+        return;
+      }
+    }
+    _zeigeMenue(inhalt, stelle: stelle);
   }
 
   Future<void> _alsUngelesen(String id) async {

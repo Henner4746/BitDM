@@ -269,14 +269,16 @@ extension _Befehle on _HomeState {
   ///
   /// [ueber]: die Ecke des Knopfes, ueber dem es als Menue aufgeht ([_zeigeMenue]).
   void plusMenue(String cid, {Offset? ueber}) {
+    // IM QUERFORMAT AUF DEM iPHONE IN ZWEI SPALTEN: untereinander passten sie nicht, und die
+    // letzten drei fehlten, ohne dass man es sah.
+    final zwei = _apple != null && appleHand && _handRand.quer;
     Widget inhalt(BuildContext ctx) {
         Widget eintrag(String text, VoidCallback? tun, String zeichen) =>
             _menueZeile(ctx, text, tun, zeichen: zeichen);
         // ABGESCHALTET MIT GRUND statt eines Punkts, der auf Druck nichts tut
         // (so war es am PC bis 17.10.2026). Heute nur noch im Browser.
         final fehlt = st.dateien.auswahlFehlt;
-        return SafeArea(
-          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        final anhaengen = [
             const SizedBox(height: 8),
             // FOTOS ZUERST: der haeufigste Anhang (Erstnutzer-Bewertung vom
             // 20.12.2026). Die Kamera nur, wo es sie gibt — sonst gar nicht,
@@ -301,6 +303,8 @@ extension _Befehle on _HomeState {
                 child: Text(fehlt == 'anhangWeb' ? t('attachWeb') : t('attachNoPicker'),
                     style: mono(size: 11, color: p.muted, height: 1.45)),
               ),
+        ];
+        final weiteres = [
             // DER ZWEITE WEG ZUM PLANEN: bei leerem Feld steht am Handy die
             // Aufnahme an der Stelle von Senden (eingabe_senden.dart), und der
             // Hinweis "Halten zum Planen" kam dort nicht mehr.
@@ -325,12 +329,26 @@ extension _Befehle on _HomeState {
             if (draftCtl.text.trim().isEmpty && _bearbeitungsZiel == null)
               eintrag(t('chat_bedienung.befehle'), _zeigeBefehle, 'terminal'),
             const SizedBox(height: 6),
-          ])),
+        ];
+        Widget spalte(List<Widget> zeilen) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: zeilen);
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: zwei
+                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: spalte(anhaengen)),
+                    const SizedBox(width: 8),
+                    Expanded(child: spalte([const SizedBox(height: 8), ...weiteres])),
+                  ])
+                : spalte([...anhaengen, ...weiteres]),
+          ),
         );
     }
 
     if (ueber != null) {
-      _zeigeMenue(inhalt, ueber: ueber, breite: 300);
+      _zeigeMenue(inhalt, ueber: ueber, breite: zwei ? 560 : 300);
       return;
     }
     zeigeBlatt<void>(

@@ -90,6 +90,7 @@ import '../core/id_finden.dart';
 import '../core/qr_aus_bild.dart';
 import '../kamera_foto_screen.dart';
 import 'app_thema.dart';
+import 'apple_halten.dart';
 import 'apple_spiegel.dart';
 import 'apple_stil.dart';
 import 'apple_teile.dart';
@@ -336,6 +337,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   /// Der Knopf "nach unten" steht auf dem Glas, die Liste darunter.
   final _nachUntenStand = ValueNotifier<({int neue, VoidCallback tun})?>(null);
+
+  /// iPhone: ob der Verlauf eben nach unten gerollt wurde ([_AppleChat._verlaufRollt]).
+  final _pfeilRollt = ValueNotifier(false);
+  Timer? _pfeilZeit;
 
   // ── Felder von home/zugriff.dart
 
@@ -1136,6 +1141,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _suchFokus.dispose();
     _entwurfFokus.dispose();
     _nachUntenStand.dispose();
+    _pfeilZeit?.cancel();
+    _pfeilRollt.dispose();
     _handLauf.dispose();
     _tastenFokus.dispose();
     super.dispose();

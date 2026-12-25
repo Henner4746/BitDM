@@ -54,12 +54,13 @@ extension _AppleBausteine on _HomeState {
   /// Ein runder Knopf aus Glas mit einem Zeichen. Das Zeichen liegt im Glas selbst:
   /// dann antwortet Apples Material auf den Druck, nicht eine Nachahmung.
   Widget _appleRundknopf(String zeichen, String name, VoidCallback? tun,
-      {Key? key, double? groesse, double zeichenGroesse = 15, bool imTitel = true, Color? ton, Color? farbe}) {
+      {Key? key, double? groesse, double zeichenGroesse = 15, bool imTitel = true, Color? ton, Color? farbe,
+      bool blende = false, bool weg = false}) {
     final f = _apple!;
     return _knopfAnsage(name, tun != null, AppleDruck(
       key: key,
       onTap: tun,
-      bau: (ueber, druck, fokus) => ExcludeSemantics(
+      bau: (ueber, druck, fokus) => _handFlaeche(ExcludeSemantics(
         child: AppleRing(
           an: fokus,
           farbe: f.akzent,
@@ -73,6 +74,8 @@ extension _AppleBausteine on _HomeState {
             zeichenFarbe: farbe ?? f.glasText,
             ton: ton,
             schleier: appleHand && ton == null ? f.schleier : null,
+            blende: blende,
+            weg: weg,
             deckend: f.deckend ? (druck ? f.gruppe : ton ?? f.tafel) : null,
             linie: f.linie,
             child: SizedBox.square(
@@ -85,7 +88,7 @@ extension _AppleBausteine on _HomeState {
             ),
           ),
         ),
-      ),
+      )),
     ));
   }
 

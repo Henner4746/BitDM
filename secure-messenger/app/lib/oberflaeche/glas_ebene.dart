@@ -383,7 +383,8 @@ class GlasForm extends SingleChildRenderObjectWidget {
   final Color? schleier;
 
   /// Nur iPhone: 'oben' oder 'unten'. Kein Glas, sondern Apples weicher Rand
-  /// (`UIScrollEdgeEffect`). Am Mac macht ihn glas_rand.dart.
+  /// (`UIScrollEdgeEffect`). Am Mac macht ihn glas_rand.dart. 'grund': alles darunter weich und
+  /// dunkler (`UIBlurEffect`, apple_halten.dart).
   final String? kante;
 
   /// Nur iPhone: das Glas entsteht weich, und mit [weg] vergeht es so.

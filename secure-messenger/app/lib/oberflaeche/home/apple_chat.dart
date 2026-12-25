@@ -30,47 +30,71 @@ extension _AppleChat on _HomeState {
 
   /// Der Knopf "nach unten". Er steht auf dem Glas, die Liste darunter; was er
   /// zeigt, meldet sie ueber [_nachUntenStand].
+  ///
+  /// AUF DEM iPHONE LIEGT ER FAST IMMER AUF EINER NACHRICHT, der Schirm ist schmal. Dort kommt
+  /// er deshalb nur, solange jemand nach unten rollt ([_pfeilRollt]) oder Neues wartet, rechts
+  /// ueber dem Mikrofon.
   Widget _appleNachUnten() => ValueListenableBuilder(
         valueListenable: _nachUntenStand,
-        builder: (_, stand, _) {
-          if (stand == null) return const SizedBox.shrink();
-          final f = _apple!;
-          final (:neue, :tun) = stand;
-          final name = neue == 0
-              ? t('n_verlauf.nachUnten')
-              : t(neue == 1 ? 'n_verlauf.nachUntenEine' : 'n_verlauf.nachUntenNeue')
-                  .replaceFirst('{n}', '$neue');
-          if (neue == 0) {
-            return _appleRundknopf('chevron.down', name, tun,
-                key: const ValueKey('nach-unten'), imTitel: false, zeichenGroesse: 14);
-          }
-          return Semantics(
-            liveRegion: true,
-            child: _knopfAnsage(name, true, AppleDruck(
-              key: const ValueKey('nach-unten'),
-              onTap: tun,
-              bau: (_, _, _) => ExcludeSemantics(
-                child: _glasForm(
-                  SizedBox(
-                    height: _appleKnopf,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 13),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text(neue > 99 ? '99+' : '$neue',
-                            key: const ValueKey('nach-unten-zahl'),
-                            style: systemschrift(13, gewicht: FontWeight.w600, farbe: f.aufTon)),
-                        const SizedBox(width: 7),
-                        Zeichen('chevron.down', groesse: 12, gewicht: Gewicht.fett, farbe: f.aufTon),
-                      ]),
-                    ),
-                  ),
-                  ton: f.blase,
+        builder: (_, stand, _) => !appleHand
+            ? (stand == null
+                ? const SizedBox.shrink()
+                : _vorgelesen(3, _nachUntenKnopf(stand.neue, stand.tun)))
+            : ValueListenableBuilder(
+                valueListenable: _pfeilRollt,
+                builder: (_, rollt, _) => _KommtUndGeht(
+                  an: stand != null && (rollt || stand.neue > 0),
+                  stand: stand,
+                  bau: (s, weg) => _vorgelesen(3, _nachUntenKnopf(s!.neue, s.tun, weg: weg)),
                 ),
               ),
-            )),
-          );
-        },
       );
+
+  /// iPhone: Der Verlauf rollt. Er steht auf dem Kopf (`reverse`): kleiner heisst nach unten.
+  void _verlaufRollt(double weg) {
+    if (weg > -1) return;
+    _pfeilRollt.value = true;
+    _pfeilZeit?.cancel();
+    _pfeilZeit = Timer(const Duration(seconds: 2), () => _pfeilRollt.value = false);
+  }
+
+  Widget _nachUntenKnopf(int neue, VoidCallback tun, {bool weg = false}) {
+    final f = _apple!;
+    final name = neue == 0
+        ? t('n_verlauf.nachUnten')
+        : t(neue == 1 ? 'n_verlauf.nachUntenEine' : 'n_verlauf.nachUntenNeue')
+            .replaceFirst('{n}', '$neue');
+    if (neue == 0) {
+      return _appleRundknopf('chevron.down', name, tun,
+          key: const ValueKey('nach-unten'), imTitel: false, zeichenGroesse: mass(14, 12),
+          groesse: mass(_appleKnopf, 36), blende: true, weg: weg);
+    }
+    return Semantics(
+      liveRegion: true,
+      child: _knopfAnsage(name, true, AppleDruck(
+        key: const ValueKey('nach-unten'),
+        onTap: tun,
+        bau: (_, _, _) => _handFlaeche(ExcludeSemantics(
+          child: _glasForm(
+            SizedBox(
+              height: mass(_appleKnopf, 36),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 13),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(neue > 99 ? '99+' : '$neue',
+                      key: const ValueKey('nach-unten-zahl'),
+                      style: systemschrift(13, gewicht: FontWeight.w600, farbe: f.aufTon)),
+                  const SizedBox(width: 7),
+                  Zeichen('chevron.down', groesse: 12, gewicht: Gewicht.fett, farbe: f.aufTon),
+                ]),
+              ),
+            ),
+            ton: f.blase,
+          ),
+        )),
+      )),
+    );
+  }
 
   // ---- Kopf ----
 
@@ -548,7 +572,7 @@ extension _AppleChat on _HomeState {
         onSecondaryTapUp: (d) => nachrichtMenue(cid, m, stelle: d.globalPosition),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: _appleBlasenbreite),
-          child: inhalt,
+          child: appleHand ? Abzug(kennung: 'nachricht-${m.id}', child: inhalt) : inhalt,
         ),
       ),
     );
@@ -628,6 +652,8 @@ extension _AppleChat on _HomeState {
   Widget _appleSprache(String cid, AnhangEintrag a) {
     // Die Farben der Blase: gebaut wird erst spaeter, bei jedem Ton neu.
     final pal = p;
+    // NEBEN EINER BLAUEN BLASE DASSELBE BLAU, nicht das hellere des Systems.
+    final knopf = identical(pal, _apple!.palInBlase) ? pal.accent : _apple!.blase;
     final schluessel = (cid, a.messageId);
     final s = st.spieler;
     return ListenableBuilder(
@@ -655,7 +681,7 @@ extension _AppleChat on _HomeState {
                     height: mass(30, 38),
                     alignment: Alignment.center,
                     decoration: ShapeDecoration(
-                        color: druck ? pal.accent.withValues(alpha: 0.75) : pal.accent,
+                        color: druck ? knopf.withValues(alpha: 0.75) : knopf,
                         shape: const CircleBorder()),
                     child: Zeichen(spielt ? 'pause.fill' : 'play.fill', groesse: 13, farbe: pal.onAcc),
                   ),
@@ -885,6 +911,52 @@ class _AppleBlasenform extends CustomPainter {
       alt.rechts != rechts ||
       alt.zipfel != zipfel ||
       alt.spiegel != spiegel;
+}
+
+/// iPhone: etwas aus Glas, das kommt und wieder geht. Durchsichtig laesst sich Glas nicht
+/// machen, sein Kommen und Gehen macht UIKit selbst ([GlasForm.blende]); hier bleibt es nur so
+/// lange stehen, bis es weg ist, mit dem Stand, den es zuletzt hatte.
+class _KommtUndGeht<T> extends StatefulWidget {
+  const _KommtUndGeht({required this.an, required this.stand, required this.bau});
+
+  final bool an;
+  final T stand;
+  final Widget Function(T stand, bool weg) bau;
+
+  @override
+  State<_KommtUndGeht<T>> createState() => _KommtUndGehtState<T>();
+}
+
+class _KommtUndGehtState<T> extends State<_KommtUndGeht<T>> {
+  T? _zuletzt;
+  Timer? _raus;
+
+  @override
+  void didUpdateWidget(_KommtUndGeht<T> alt) {
+    super.didUpdateWidget(alt);
+    if (widget.an) {
+      _raus?.cancel();
+      _raus = null;
+      _zuletzt = null;
+    } else if (alt.an) {
+      _zuletzt = alt.stand;
+      _raus = Timer(const Duration(milliseconds: 180), () => setState(() => _zuletzt = null));
+    }
+  }
+
+  @override
+  void dispose() {
+    _raus?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.an
+      ? widget.bau(widget.stand, false)
+      : switch (_zuletzt) {
+          null => const SizedBox.shrink(),
+          final s => IgnorePointer(child: ExcludeSemantics(child: widget.bau(s, true))),
+        };
 }
 
 /// Reicht den Stand des Knopfs "nach unten" von der Liste auf das Glas.

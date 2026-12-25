@@ -48,13 +48,15 @@ class _Verdeckt extends BoxConstraints {
 }
 
 class _AppleAnordnung extends MultiChildLayoutDelegate {
-  _AppleAnordnung({required this.links, this.hand = false});
+  _AppleAnordnung({required this.links, this.hand = false, this.rechts = 0});
 
   /// Bis hierhin reicht die Seitenleiste; 0 ohne eine.
   final double links;
 
-  /// Unter dem Finger zaehlt im Fuss die Tastatur mit (apple_hand.dart).
+  /// Unter dem Finger zaehlt im Fuss die Tastatur mit (apple_hand.dart). [rechts] ist dort der
+  /// Rand, an dem auch das Mikrofon steht.
   final bool hand;
+  final double rechts;
 
   @override
   void performLayout(Size size) {
@@ -80,8 +82,11 @@ class _AppleAnordnung extends MultiChildLayoutDelegate {
     }
     if (hasChild(_Platz.nachUnten)) {
       final g = layoutChild(_Platz.nachUnten, BoxConstraints.loose(size));
-      positionChild(_Platz.nachUnten,
-          Offset(links + (size.width - links - g.width) / 2, size.height - fuss - g.height - mass(6, 10)));
+      positionChild(
+          _Platz.nachUnten,
+          hand
+              ? Offset(size.width - rechts - g.width, size.height - fuss - g.height - 2)
+              : Offset(links + (size.width - links - g.width) / 2, size.height - fuss - g.height - 6));
     }
     if (hasChild(_Platz.seite)) {
       layoutChild(_Platz.seite,
@@ -91,7 +96,7 @@ class _AppleAnordnung extends MultiChildLayoutDelegate {
   }
 
   @override
-  bool shouldRelayout(_AppleAnordnung alt) => alt.links != links;
+  bool shouldRelayout(_AppleAnordnung alt) => alt.links != links || alt.rechts != rechts;
 }
 
 extension _AppleRahmen on _HomeState {
@@ -138,7 +143,7 @@ extension _AppleRahmen on _HomeState {
       children: [
         LayoutId(
           id: _Platz.inhalt,
-          child: _vorgelesen(2, LayoutBuilder(builder: (_, c) => _appleInhalt(c as _Verdeckt))),
+          child: LayoutBuilder(builder: (_, c) => _vorgelesen(2, _appleInhalt(c as _Verdeckt))),
         ),
         LayoutId(
           id: _Platz.rand,
@@ -167,7 +172,7 @@ extension _AppleRahmen on _HomeState {
           LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _appleChatFuss()))
         else if (!breit && reiter.contains(screen))
           LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _appleReiterUnten())),
-        if (chatDa) LayoutId(id: _Platz.nachUnten, child: _vorgelesen(3, _appleNachUnten())),
+        if (chatDa) LayoutId(id: _Platz.nachUnten, child: _appleNachUnten()),
         if (mitSeite)
           LayoutId(id: _Platz.seite, child: _vorgelesen(0, _appleSeitenleiste())),
       ],

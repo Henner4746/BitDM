@@ -125,7 +125,7 @@ extension _Vorlesen on _HomeState {
         constraints: const BoxConstraints(minWidth: 13),
         alignment: Alignment.center,
         decoration: _deko(
-            color: p.accent, borderRadius: BorderRadius.circular(99)),
+            color: _apple?.blase ?? p.accent, borderRadius: BorderRadius.circular(99)),
         child: Text(n > 99 ? '99+' : '$n',
             style: mono(size: 9, weight: FontWeight.w700, color: p.onAcc, height: 1.1)),
       );

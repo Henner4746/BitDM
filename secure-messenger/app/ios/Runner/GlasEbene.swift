@@ -33,7 +33,8 @@ struct GlasForm: Equatable {
   var zeichenGewicht: CGFloat = 0.23
   var zeichenFarbe: UIColor?
   /// Kein Glas, sondern der weiche Rand, in dem der Inhalt unter Kopf und Schreibzeile
-  /// verschwindet ("oben" oder "unten").
+  /// verschwindet ("oben" oder "unten"). "grund": alles darunter weich und dunkler, wie hinter
+  /// Apples Kontextmenue.
   var kante: String?
   /// Ein Hauch IM Glas, unter Zeichen und Schrift. Laege er in Flutter, bliebe er beim
   /// Druck auf eine lebendige Form als kleinere Scheibe stehen.
@@ -160,12 +161,43 @@ private final class Kante: UIView {
   }
 }
 
+/// Alles darunter weich und dunkler. ES LIEGT UEBER ALLEN FLAECHEN VON FLUTTER, auch ueber der
+/// Schrift im Kopf: die steht in einer eigenen, und ein Filter von Flutter erreichte sie nicht.
+@available(iOS 26.0, *)
+private final class Grund: UIVisualEffectView {
+  private var weg = true
+
+  init() {
+    super.init(effect: nil)
+    isUserInteractionEnabled = false
+    contentView.alpha = 0
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("nicht aus einer Xib") }
+
+  func setze(_ f: GlasForm) {
+    frame = f.lage
+    overrideUserInterfaceStyle = f.dunkel ? .dark : .light
+    contentView.backgroundColor = UIColor.black.withAlphaComponent(f.dunkel ? 0.28 : 0.1)
+    guard weg != f.weg else { return }
+    weg = f.weg
+    DispatchQueue.main.async { [weak self] in
+      UIView.animate(withDuration: f.weg ? 0.2 : 0.28, delay: 0, options: [.beginFromCurrentState]) {
+        self?.effect = f.weg ? nil : UIBlurEffect(style: .systemUltraThinMaterial)
+        self?.contentView.alpha = f.weg ? 0 : 1
+      }
+    }
+  }
+}
+
 @available(iOS 26.0, *)
 final class GlasEbene: UIView {
   private let halter: UIVisualEffectView
   private var boden: UIView { halter.contentView }
   private var da: [String: UIVisualEffectView] = [:]
   private var kanten: [String: Kante] = [:]
+  private var gruende: [String: Grund] = [:]
   private var jetzt: [String: GlasForm] = [:]
   private var gleich: [String: GlasForm]?
   private var nummer = 0
@@ -256,8 +288,21 @@ final class GlasEbene: UIView {
       k.removeFromSuperview()
       kanten[id] = nil
     }
+    for (id, g) in gruende where neu[id]?.kante != "grund" {
+      g.removeFromSuperview()
+      gruende[id] = nil
+    }
     var umsortieren = false
     for (id, f) in neu {
+      if f.kante == "grund" {
+        let g = gruende[id] ?? Grund()
+        if gruende[id] == nil {
+          gruende[id] = g
+          insertSubview(g, belowSubview: halter)
+        }
+        g.setze(f)
+        continue
+      }
       if let wo = f.kante {
         let k = kanten[id] ?? Kante(oben: wo == "oben")
         k.setze(f, bounds)

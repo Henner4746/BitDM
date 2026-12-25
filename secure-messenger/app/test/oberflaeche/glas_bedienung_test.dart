@@ -16,6 +16,7 @@ import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/apple_halten.dart';
 import 'package:bitdm/oberflaeche/apple_teile.dart';
 import 'package:bitdm/oberflaeche/glas_ebene.dart';
 import 'package:flutter/foundation.dart';
@@ -128,7 +129,12 @@ void main() {
         ablagen: (_) => ablage);
     debugDefaultTargetPlatformOverride = wo;
     try {
-      final rand = hand ? const FakeViewPadding(top: 62, bottom: 34) : FakeViewPadding.zero;
+      final quer = groesse != null && groesse.width > groesse.height;
+      final rand = !hand
+          ? FakeViewPadding.zero
+          : quer
+              ? const FakeViewPadding(left: 59, right: 59, bottom: 21)
+              : const FakeViewPadding(top: 62, bottom: 34);
       tester.view
         ..devicePixelRatio = 1
         ..physicalSize = groesse ?? (hand ? _hand : _mac)
@@ -226,6 +232,58 @@ void main() {
         if (wo == TargetPlatform.iOS) expect(folge.first, 'Zurück', reason: '$folge');
       });
       griff.dispose();
+    });
+  }
+
+  for (final groesse in const [_hand, Size(375, 667), Size(667, 375), Size(874, 402)]) {
+    testWidgets('GEDRUECKT HALTEN VERDECKT NICHTS auf ${groesse.width.toInt()}x${groesse.height.toInt()}: '
+        'was man haelt, steht frei zwischen Reaktionen und Befehlen', (tester) async {
+      await auf(tester, groesse: groesse, () async {
+        Future<void> pruefe(RenderAbzug was, {required bool reaktionen}) async {
+          final vorher = was.lage;
+          await tester.longPressAt(vorher.center);
+          await warte(tester);
+          expect(mit('maus-menue'), findsOneWidget, reason: '$vorher');
+          final tafeln = [
+            for (final e in find.byType(GlasTafel).evaluate()) tester.getRect(find.byWidget(e.widget)),
+          ];
+          expect(tafeln, hasLength(reaktionen ? 2 : 1));
+          final bild = tester.getRect(find.byWidgetPredicate(
+              (w) => w is CustomPaint && '${w.painter.runtimeType}' == '_Bild'));
+          final schirm = Offset.zero & groesse;
+          for (final (i, r) in [bild, ...tafeln].indexed) {
+            expect(schirm.contains(r.topLeft) && schirm.contains(r.bottomRight), isTrue, reason: '$i: $r');
+            for (final (j, q) in [bild, ...tafeln].indexed) {
+              if (j > i) expect(r.deflate(1).overlaps(q), isFalse, reason: '$i $r und $j $q');
+            }
+          }
+          // Wieder zu, und es steht, wo es stand.
+          await tester.tapAt(Offset(groesse.width - 3, groesse.height - 3));
+          await warte(tester);
+          expect(mit('maus-menue'), findsNothing);
+          expect(was.lage, vorher);
+        }
+
+        final id = st.aktiveKontakte.firstWhere((k) => st.spitznameVon(k.id) == 'Ben Hartmann').id;
+        // Die Zeile muss unter dem Kopf hervorschauen.
+        for (var i = 0; i < 40; i++) {
+          final da = RenderAbzug.zu('chat-$id');
+          if (da != null && da.lage.top > 120 && da.lage.bottom < groesse.height - 90) break;
+          await tester.dragFrom(Offset(groesse.width - 90, groesse.height / 2), const Offset(0, -50));
+          await tester.pump(const Duration(milliseconds: 400));
+        }
+        await pruefe(RenderAbzug.zu('chat-$id')!, reaktionen: false);
+        await tippe(tester, ben.first);
+        // Eine fremde und eine eigene.
+        for (final ich in [false, true]) {
+          final m = st.verlaufVon(id).lastWhere((m) =>
+              m.isMine == ich && RenderAbzug.zu('nachricht-${m.id}') != null &&
+              // Zwischen Kopf und Schreibzeile, dort trifft der Finger sie auch.
+              Rect.fromLTRB(0, 124, groesse.width, groesse.height - 90)
+                  .contains(RenderAbzug.zu('nachricht-${m.id}')!.lage.center));
+          await pruefe(RenderAbzug.zu('nachricht-${m.id}')!, reaktionen: true);
+        }
+      });
     });
   }
 

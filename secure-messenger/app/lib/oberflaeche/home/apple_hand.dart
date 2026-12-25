@@ -78,17 +78,21 @@ extension _AppleHand on _HomeState {
             if (wo != null && wo.axis == Axis.vertical) {
               GlasSeite.gerollt(ctx)?.value = wo.pixels;
             }
+            if (chatDa && n is ScrollUpdateNotification && n.depth == 0) {
+              _verlaufRollt(n.scrollDelta ?? 0);
+            }
             return false;
           },
           child: ColoredBox(
             color: grund,
             child: CustomMultiChildLayout(
-              delegate: _AppleAnordnung(links: 0, hand: true),
+              delegate: _AppleAnordnung(links: 0, hand: true, rechts: _handRand.rechts),
               children: [
                 LayoutId(
                   id: _Platz.inhalt,
-                  child: _vorgelesen(2, LayoutBuilder(
-                      builder: (_, c) => _mitSchirm(id, () => _handInhalt(id, c as _Verdeckt)))),
+                  child: LayoutBuilder(
+                      builder: (_, c) => _vorgelesen(
+                          2, _mitSchirm(id, () => _handInhalt(id, c as _Verdeckt)))),
                 ),
                 LayoutId(
                     id: _Platz.rand,
@@ -104,8 +108,7 @@ extension _AppleHand on _HomeState {
                   LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _mitSchirm(id, _appleChatFuss)))
                 else if (unten)
                   LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _handReiter(id))),
-                if (chatDa)
-                  LayoutId(id: _Platz.nachUnten, child: _vorgelesen(3, _appleNachUnten())),
+                if (chatDa) LayoutId(id: _Platz.nachUnten, child: _appleNachUnten()),
               ],
             ),
           ),
@@ -130,7 +133,10 @@ extension _AppleHand on _HomeState {
                   fuss: fuss,
                   tastatur: tastatur,
                   gerollt: chatDa ? null : GlasSeite.gerollt(ctx),
-                  deckend: !durchsicht),
+                  deckend: !durchsicht,
+                  dunkel: _apple!.dunkel,
+                  formen: GlasSeite.von(ctx),
+                  wo: () => ctx.mounted ? ctx.findRenderObject() as RenderBox? : null),
             ),
           ),
         ),
@@ -472,7 +478,9 @@ extension _AppleHand on _HomeState {
         bau: (_, druck, fokus) => ExcludeSemantics(
           child: ColoredBox(
             color: druck || fokus ? f.fuellZart : const Color(0x00000000),
-            child: Padding(
+            child: Abzug(
+              kennung: 'chat-$id',
+              child: Padding(
               padding: const EdgeInsets.only(left: 16),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: bild),
@@ -522,6 +530,7 @@ extension _AppleHand on _HomeState {
                   ),
                 ),
               ]),
+              ),
             ),
           ),
         ),

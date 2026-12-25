@@ -286,8 +286,17 @@ void main() {
     }
 
     const hell = Color(0xFFFFFFFF), dunkel = Color(0xFF000000);
-    // Auf dem iPhone 17 steht die Uhr bei 33 und der Kopf endet bei 114.
+    // Auf dem iPhone 17 steht die Uhr bei 33, die Kapseln enden bei 106 und der Kopf bei 114.
     final uhr = bei(GlasSchwund.oben(114), 33);
+    // Bis zur Kante der Kapseln bleibt daneben kein Buchstabe stehen, und in Ruhe beginnt die
+    // erste Nachricht acht Punkt unter dem Kopf.
+    for (final (kurve, kante) in [(GlasSchwund.oben(114), 106.0), (GlasSchwund.unten(76), 72.0)]) {
+      for (var y = 0.0; y <= kante; y += 4) {
+        final rest = Color.lerp(dunkel, hell, bei(kurve, y))!;
+        expect(kontrastVerhaeltnis(rest, hell), lessThan(1.5), reason: 'bei $y');
+      }
+    }
+    expect(bei(GlasSchwund.oben(114), 122), 0);
     for (final (grund, foto, schrift) in [(hell, dunkel, dunkel), (dunkel, hell, hell)]) {
       final darunter = Color.lerp(foto, grund, uhr)!;
       expect(kontrastVerhaeltnis(schrift, darunter), greaterThan(4.5), reason: '$grund');
@@ -298,7 +307,8 @@ void main() {
     final gerollt = GlasSchwund.oben(112, gerollt: 60);
     expect(bei(gerollt, 74), greaterThanOrEqualTo(.94));
     expect(bei(gerollt, 95), greaterThanOrEqualTo(.94));
-    expect(bei(gerollt, 128), 0);
+    expect(bei(gerollt, 141), 0);
+    expect(bei(GlasSchwund.oben(112, gerollt: 60, dunkel: true), 130), greaterThan(.1));
   });
 
   test('DIE SCHRIFT WAECHST WIE BEI APPLE', () {
