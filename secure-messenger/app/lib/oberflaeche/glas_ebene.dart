@@ -496,6 +496,7 @@ class _RenderGlas extends RenderProxyBox {
       ton: switch (rest['ton']) { final int f => Color(f), _ => null },
       sicht: sicht?.value ?? 1,
       dunkel: rest['dunkelFest'] as bool?,
+      linse: (schleier?.a ?? 0) < 0.5,
     );
   }
 

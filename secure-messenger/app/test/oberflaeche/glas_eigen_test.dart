@@ -90,57 +90,73 @@ void main() {
   });
 
   group('Wache', () {
-    (GlasWache, int Function()) neu() {
-      var n = 0;
-      return (GlasWache(() => n++), () => n);
+    /// Laesst [n] Bilder laufen und gibt zurueck, was gemeldet wurde.
+    List<double> lauf(int n, int Function(int) abstand, {int rechnen = 3000, int? zeichnen}) {
+      final aus = <double>[];
+      final w = GlasWache(aus.add);
+      var z = 1000000;
+      for (var i = 0; i < n; i++) {
+        z += abstand(i);
+        w.bild(beginn: z, rechnen: rechnen, zeichnen: zeichnen ?? 4000, takt: 16667);
+      }
+      return aus;
     }
 
-    void lauf(GlasWache w, int bilder, int Function(int) abstand, {int rechnen = 1000}) {
-      var t = 1000000;
-      for (var i = 0; i < bilder; i++) {
-        t += abstand(i);
-        w.bild(beginn: t, rechnen: rechnen, zeichnen: 4000, takt: 16667);
+    test('im Takt', () => expect(lauf(600, (_) => 16667), everyElement(closeTo(1, .01))));
+    test('jedes dritte Bild faellt aus', () {
+      expect(lauf(600, (i) => i % 2 == 0 ? 33333 : 16667), everyElement(closeTo(1.5, .05)));
+    });
+    test('einzelne Haenger und die blinkende Schreibmarke zaehlen nicht', () {
+      expect(lauf(600, (i) => i % 40 == 0 ? 50000 : 16667), everyElement(lessThan(1.1)));
+      expect(lauf(200, (_) => 500000), isEmpty);
+    });
+    test('ein sehr langsames Geraet (fuenf Bilder je Sekunde) gilt nicht als Ruhe', () {
+      expect(lauf(12, (_) => 200000, rechnen: 5000, zeichnen: 190000), [closeTo(12, .1)]);
+    });
+    test('dem Schirm ein Bild voraus (lange Zeichenzeit, voller Takt) ist fluessig', () {
+      expect(lauf(600, (_) => 16667, zeichnen: 17900), everyElement(closeTo(1, .01)));
+    });
+    test('rechnet die App selbst zu lange, ist es nicht das Glas', () {
+      expect(lauf(200, (_) => 40000, rechnen: 30000), isEmpty);
+    });
+  });
+
+  group('Urteil', () {
+    /// Spielt Fenster ab: wie langsam es je Stufe ist. Gibt die letzte Stufe und das Gemerkte.
+    (GlasStufe, List<GlasStufe>, GlasUrteil) spiele(Map<GlasStufe, double> wie, {int fenster = 20}) {
+      final u = GlasUrteil(), gemerkt = <GlasStufe>[];
+      var s = GlasStufe.brechend;
+      for (var i = 0; i < fenster; i++) {
+        final (neu, merken) = u.fenster(wie[s]!, s);
+        s = neu ?? s;
+        if (merken) gemerkt.add(s);
       }
+      return (s, gemerkt, u);
     }
 
     test('fluessig bleibt schoen', () {
-      final (w, n) = neu();
-      lauf(w, 600, (_) => 16667);
-      expect(n(), 0);
+      final (s, m, _) = spiele({GlasStufe.brechend: 1.1});
+      expect('$s $m', '${GlasStufe.brechend} []');
     });
-    test('jedes vierte Bild zu spaet: einfache Fassung', () {
-      final (w, n) = neu();
-      lauf(w, 100, (i) => i % 4 == 0 ? 33333 : 16667);
-      expect(n(), greaterThan(0));
-    });
-    test('einzelne Haenger und die blinkende Schreibmarke zaehlen nicht', () {
-      final (w, n) = neu();
-      lauf(w, 600, (i) => i % 40 == 0 ? 50000 : 16667);
-      lauf(w, 200, (_) => 500000);
-      expect(n(), 0);
-    });
-    test('ein sehr langsames Geraet (fuenf Bilder je Sekunde) gilt nicht als Ruhe', () {
-      final (w, n) = neu();
-      var z = 1000000;
-      for (var i = 0; i < 12; i++) {
-        z += 200000;
-        w.bild(beginn: z, rechnen: 5000, zeichnen: 190000, takt: 16667);
+    test('einmal stocken genuegt nicht', () {
+      final u = GlasUrteil();
+      for (var i = 0; i < 20; i++) {
+        expect(u.fenster(i.isEven ? 2 : 1, GlasStufe.brechend), (null, false));
       }
-      expect(n(), greaterThan(0));
     });
-    test('dem Schirm ein Bild voraus (lange Zeichenzeit, voller Takt) ist fluessig', () {
-      final (w, n) = neu();
-      var z = 1000000;
-      for (var i = 0; i < 600; i++) {
-        z += 16667;
-        w.bild(beginn: z, rechnen: 1000, zeichnen: 17900, takt: 16667);
-      }
-      expect(n(), 0);
+    test('hilft die einfache Fassung, bleibt sie und wird gemerkt', () {
+      final (s, m, u) = spiele({GlasStufe.brechend: 1.8, GlasStufe.einfach: 1.1});
+      expect('$s $m ${u.fertig}', '${GlasStufe.einfach} [${GlasStufe.einfach}] false');
     });
-    test('rechnet die App selbst zu lange, ist es nicht das Glas', () {
-      final (w, n) = neu();
-      lauf(w, 200, (_) => 40000, rechnen: 30000);
-      expect(n(), 0);
+    test('hilft erst die flache, dann die', () {
+      final (s, m, u) =
+          spiele({GlasStufe.brechend: 30, GlasStufe.einfach: 29, GlasStufe.flach: 4});
+      expect('$s $m ${u.fertig}', '${GlasStufe.flach} [${GlasStufe.flach}] true');
+    });
+    test('HILFT KEINE, WAR ES NICHT DAS GLAS: zurueck, und nichts wird gemerkt', () {
+      final (s, m, u) =
+          spiele({GlasStufe.brechend: 1.5, GlasStufe.einfach: 1.5, GlasStufe.flach: 1.45});
+      expect('$s $m ${u.fertig}', '${GlasStufe.brechend} [] true');
     });
   });
 

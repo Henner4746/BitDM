@@ -64,7 +64,12 @@ class GlasStueck {
     this.ton,
     this.sicht = 1,
     this.dunkel,
+    this.linse = true,
   });
+
+  /// Ob es brechen soll. Unter einem dichten Schleier (Menue, Dialog, Blatt) saehe man davon
+  /// nichts, und jede Linse kostet auf dem Handy eine eigene Zwischenebene.
+  final bool linse;
 
   /// Haelt es hell oder dunkel fest ([GlasForm.dunkel]).
   final bool? dunkel;
@@ -88,6 +93,7 @@ class GlasStueck {
       other.rund == rund &&
       other.sicht == sicht &&
       other.dunkel == dunkel &&
+      other.linse == linse &&
       other.ton == ton;
   @override
   int get hashCode => Object.hash(nr, rang, lage, rund, sicht, ton);
@@ -165,6 +171,17 @@ class GlasWerte {
       glanz: glanz * 0.4,
       linieOben: kontrast ? 0.6 : linieSeite, linieSeite: kontrast ? 0.6 : linieSeite,
       schatten: schatten, auflage: auflage, flach: flach.withValues(alpha: 1));
+
+  /// DIE SEITENLEISTE LAESST MEHR FARBE DURCH und bricht nichts: sie reicht bis an den Rand, und
+  /// darunter liegt nur ein Widerschein, dessen Helligkeit apple_spiegel.dart begrenzt.
+  /// Abgelesen am Mac (27.3.1) an vier Stellen der Leiste: was darunter liegt, wird um ein
+  /// Zehntel heller, die Farbe bleibt.
+  static const leisteHell = GlasWerte(
+      nebel: 9, scharf: 0, rand: 0, hell: 1, bunt: 1.05, grund: 0.08,
+      glanz: 0, linieOben: 0, linieSeite: 0, schatten: 0, auflage: 0, flach: Color(0xF5F7FAFD));
+  static const leisteDunkel = GlasWerte(
+      nebel: 9, scharf: 0, rand: 0, hell: 1, bunt: 1.0, grund: 0.095,
+      glanz: 0, linieOben: 0, linieSeite: 0, schatten: 0, auflage: 0, flach: Color(0xF236393E));
 
   static GlasWerte fuer({required bool dunkel, required bool hand}) =>
       hand ? (dunkel ? handDunkel : handHell) : (dunkel ? macDunkel : macHell);
@@ -368,14 +385,20 @@ class _GlasLayer extends Layer {
 
     final klar = _klar(alle);
     if (klar.isNotEmpty && w.stufe != GlasStufe.flach) {
+      final gruppen = _gruppen(klar);
       final bricht = w.stufe == GlasStufe.brechend &&
           (GlasGuete.weg == GlasWeg.filter || allesGezeichnet(this));
       final matrix = werte.matrix(brechend: bricht);
+      final leiste = _leiste(alle.first.dunkel ?? w.dunkel);
       final nummer = GlasGuete.teilen ? w.formen.hintergrund : null;
       for (final (i, (form, maske)) in _bilder.gruppen.indexed) {
+        final unten = _istLeiste(gruppen[i]);
         b.pushClipPath(form);
-        final ebene =
-            b.pushBackdropFilter(_nebel(matrix, werte.nebel, i), backdropId: nummer);
+        final ebene = b.pushBackdropFilter(
+            unten
+                ? _nebel(leiste.matrix(brechend: false), leiste.nebel, i)
+                : _nebel(matrix, werte.nebel, i),
+            backdropId: nummer);
         if (maske != null) {
           b.addPicture(Offset.zero, maske, willChangeHint: true);
           _masken.add(ebene);
@@ -383,8 +406,7 @@ class _GlasLayer extends Layer {
         b.pop();
         b.pop();
       }
-      if (bricht) {
-        final gruppen = _gruppen(klar);
+      if (bricht && !gruppen.every(_ohneLinse)) {
         switch (GlasGuete.weg) {
           case GlasWeg.filter:
             _filter(b, gruppen, w.dichte, werte, nummer);
@@ -397,6 +419,15 @@ class _GlasLayer extends Layer {
     }
     if (_bilder.auflage case final a?) b.addPicture(Offset.zero, a);
   }
+
+  static GlasWerte _leiste(bool dunkel) =>
+      dunkel ? GlasWerte.leisteDunkel : GlasWerte.leisteHell;
+
+  /// Eine Seitenleiste bis an den Rand des Fensters: keine Rundung, also keine Linse.
+  static bool _istLeiste(List<GlasStueck> g) => g.first.rang == 0 && g.first.rund == 0;
+
+  /// Was ohne Linse bleibt.
+  static bool _ohneLinse(List<GlasStueck> g) => _istLeiste(g) || !g.any((f) => f.linse);
 
   /// AUF IMPELLER ERST DIE FARBE, DANN DER WEICHZEICHNER: umgekehrt kaeme das weiche Bild in
   /// Kaestchen von acht Bildpunkten heraus. Impeller rechnet es verkleinert, und seine
@@ -454,8 +485,8 @@ class _GlasLayer extends Layer {
       _bilder.auflage = _bild((c) {
         if (flach) {
           for (final f in _klar(alle)) {
-            c.drawRSuperellipse(
-                f.form, Paint()..color = v.flach.withValues(alpha: v.flach.a * f.sicht));
+            final farbe = _istLeiste([f]) ? _leiste(f.dunkel ?? render._w.dunkel).flach : v.flach;
+            c.drawRSuperellipse(f.form, Paint()..color = farbe.withValues(alpha: farbe.a * f.sicht));
           }
         }
         for (final f in oben) {
@@ -502,9 +533,20 @@ class _GlasLayer extends Layer {
   }
 
   /// Von der Ebene zum Fenster: Versatz und Massstab. Gedreht wird Glas nicht.
+  ///
+  /// UEBER DIE EBENEN UND NICHT UEBER [RenderObject.getTransformTo]: faehrt eine Seite herein,
+  /// liegt sie als Bild da ([GlasAbbild]), und beim Aufnehmen zaehlt dessen Rand und nicht der des
+  /// Fensters. Die Wurzel rechnet nur Punkte in Bildpunkte um, sie bleibt weg.
   (Offset, double) get _zumFenster {
-    final m = render.getTransformTo(null);
-    return (MatrixUtils.transformPoint(m, Offset.zero), m.getMaxScaleOnAxis());
+    final weg = <Layer>[this];
+    for (ContainerLayer? p = parent; p != null; p = p.parent) {
+      weg.add(p);
+    }
+    final m = Matrix4.identity();
+    for (var i = weg.length - 2; i > 0; i--) {
+      (weg[i] as ContainerLayer).applyTransform(weg[i - 1], m);
+    }
+    return (MatrixUtils.transformPoint(m, ort), m.getMaxScaleOnAxis());
   }
 
   void _setze(ui.FragmentShader s, Size bild, Offset hier, double hierMass, double hierPunkte, Offset bildOrt,
@@ -554,6 +596,7 @@ class _GlasLayer extends Layer {
     final (fenster, mass) = _zumFenster;
     final ganz = fenster & (render.size * mass);
     for (final (n, g) in gruppen.indexed) {
+      if (_ohneLinse(g)) continue;
       final s = _linse(n);
       // Ein halber Bildpunkt Abstand vom Rand: dahinter liest der Filter Leeres.
       _setze(s, Size.zero, Offset.zero, 1 / dichte, 1, Offset.zero, dichte,
@@ -568,7 +611,8 @@ class _GlasLayer extends Layer {
     }
   }
 
-  ui.Picture _ausBild(List<List<GlasStueck>> gruppen, double dichte, GlasWerte werte) {
+  ui.Picture _ausBild(List<List<GlasStueck>> alle, double dichte, GlasWerte werte) {
+    final gruppen = [for (final g in alle) if (!_ohneLinse(g)) g];
     final (fenster, mass) = _zumFenster;
     // Die Streifen stehen untereinander in EINEM Bild.
     final streifen = <(Rect, double)>[]; // im Fenster, und wo er im Bild anfaengt
@@ -647,7 +691,7 @@ class _GlasLayer extends Layer {
       for (final (n, g) in gruppen.indexed) {
         // DIE SEITENLEISTE NICHT: unter ihr liegt nur Widerschein, und sie waere allein so
         // teuer wie alles andere zusammen.
-        if (g.first.rang == 0) continue;
+        if (g.first.rang == 0 || _ohneLinse(g)) continue;
         final form = _bilder.gruppen[n].$1, kasten = form.getBounds();
         // EINMAL ABZEICHNEN, OFT HINLEGEN.
         final inhalt = _bild((c) {

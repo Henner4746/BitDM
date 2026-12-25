@@ -22,6 +22,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../core/glas.dart' show eigenesGlas;
 import 'glas_ebene.dart';
 import 'glas_eigen.dart';
 import 'glas_guete.dart';
@@ -306,7 +307,18 @@ class GlasSchwund extends CustomPainter {
       final flaeche =
           Rect.fromLTRB(0, math.min(rand, rand + richtung * ende), size.width,
               math.max(rand, rand + richtung * ende));
-      final aus = loecher != null && loecher.getBounds().overlaps(flaeche);
+      // EIGENES GLAS: beschnitten statt mit einer Zwischenebene, die auf dem Handy teurer ist als
+      // der ganze Verlauf.
+      final knapp = eigenesGlas && loecher != null;
+      if (knapp) {
+        canvas
+          ..save()
+          ..clipPath(Path()
+            ..fillType = PathFillType.evenOdd
+            ..addRect(flaeche)
+            ..addPath(loecher, Offset.zero));
+      }
+      final aus = !knapp && loecher != null && loecher.getBounds().overlaps(flaeche);
       if (aus) canvas.saveLayer(flaeche, Paint());
       canvas.drawRect(
           flaeche,
@@ -316,6 +328,7 @@ class GlasSchwund extends CustomPainter {
                 Offset(0, rand + richtung * ende),
                 [for (final k in kurve) grund.withValues(alpha: k.$2)],
                 [for (final k in kurve) k.$1 / ende]));
+      if (knapp) canvas.restore();
       if (!aus) return;
       canvas
         ..drawPath(loecher, Paint()..blendMode = BlendMode.dstOut)

@@ -173,7 +173,7 @@ class HandBogen extends StatelessWidget {
                                 painter: GlasSchwund(
                                     grund: f.blattgrund,
                                     kopf: kopf,
-                                    fuss: 0,
+                                    fuss: unterKnoepfen(ctx),
                                     gerollt: GlasSeite.gerollt(ctx),
                                     dunkel: f.dunkel,
                                     deckend: f.stand.ohneTransparenz,

@@ -545,7 +545,12 @@ extension _Bausteine on _HomeState {
       : systemschrift(13, farbe: p.ink, hoehe: 1.25);
 
   /// Das "›" am Ende einer Zeile, die weiterfuehrt.
-  Widget get _weiterPfeil => ExcludeSemantics(
+  Widget get _weiterPfeil => _apple != null && eigenesGlas
+      // Laeuft der Text bis an den Pfeil, kleben beide sonst aneinander.
+      ? Padding(padding: const EdgeInsets.only(left: 8), child: _pfeil)
+      : _pfeil;
+
+  Widget get _pfeil => ExcludeSemantics(
       child: _apple == null
           ? Text('›', style: TextStyle(fontSize: 18, color: p.dim))
           : Zeichen('chevron.right', groesse: 11, gewicht: Gewicht.halbfett, farbe: p.dim));

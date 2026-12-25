@@ -7,10 +7,21 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 
 import '../bewegung.dart';
 import '../core/glas.dart';
+
+/// So hoch ist die Leiste mit den drei Knoepfen von Android, wo sie ueber dem Inhalt liegt.
+/// DARUNTER LAEUFT ER ZUM GRUND AUS, sonst staenden sie mitten in einer Zeile. Der Strich fuer
+/// die Wischgesten ist schmal, unter ihm darf Text stehen, wie auf dem iPhone.
+double unterKnoepfen(BuildContext context) {
+  if (!eigenesGlas) return 0;
+  final mq = MediaQuery.of(context);
+  final unten = mq.viewPadding.bottom;
+  return unten > 32 && mq.viewInsets.bottom == 0 ? unten : 0;
+}
 
 /// Ein Knopf aus Glas wird unter dem Finger ein wenig groesser und federt zurueck.
 class GlasDruck extends StatelessWidget {
@@ -26,6 +37,44 @@ class GlasDruck extends StatelessWidget {
           duration: Duration(milliseconds: druck ? 110 : 340),
           curve: druck ? Curves.easeOut : const Cubic(.3, 1.7, .5, 1),
           child: child);
+}
+
+/// Eine Seite, die gerade faehrt ([an]), als EIN Bild: verschoben wird dann nur noch das.
+///
+/// OHNE DAS rechnete jedes Glas darauf bei jedem Bild neu, und weil am Rand des Schirms jedes Mal
+/// ein Stueck mehr herausragt, brauchte jedes eine neue, anders grosse Zwischenebene (gemessen
+/// ueber 1 GB Grafikspeicher nach drei Seitenwechseln).
+///
+/// IM BROWSER NICHT: CanvasKit liest so ein Bild von der Grafikkarte zurueck und laedt es wieder
+/// hinauf, das haengt laenger als die Bewegung selbst.
+class GlasAbbild extends StatefulWidget {
+  const GlasAbbild({super.key, required this.an, required this.child});
+  final bool an;
+  final Widget child;
+
+  @override
+  State<GlasAbbild> createState() => _GlasAbbildState();
+}
+
+class _GlasAbbildState extends State<GlasAbbild> {
+  late final _wann = SnapshotController(allowSnapshotting: widget.an);
+
+  @override
+  void didUpdateWidget(GlasAbbild alt) {
+    super.didUpdateWidget(alt);
+    _wann.allowSnapshotting = widget.an;
+  }
+
+  @override
+  void dispose() {
+    _wann.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => kIsWeb || !eigenesGlas
+      ? widget.child
+      : SnapshotWidget(controller: _wann, mode: SnapshotMode.permissive, child: widget.child);
 }
 
 /// Laesst Glas weich entstehen ([an]) und mit [weg] vergehen, wie [GlasForm.blende] auf dem

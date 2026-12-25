@@ -252,6 +252,10 @@ extension _Thema on _HomeState {
   /// Anzeige zurueck.
   Future<void> _waehleThema(String id) async {
     if (id == st.einstellungen.thema) {
+      // Das Thema "Glas" noch einmal angetippt: von vorn mit der schoensten Fassung.
+      if (st.einstellungen.glasStufe.isNotEmpty) {
+        await st.setzeEinstellungen(st.einstellungen.copyWith(glasStufe: ''));
+      }
       final ziel = _gewaehltesThema;
       if (ziel.id != _thema.id || _vonThema != null) wechsleThema(ziel);
       return;

@@ -55,7 +55,7 @@ extension _GlasTeile on _HomeState {
             painter: GlasSchwund(
                 grund: grund,
                 kopf: kopf,
-                fuss: fuss,
+                fuss: math.max(fuss, unterKnoepfen(ctx)),
                 tastatur: chatDa ? _handTastatur : 0,
                 gerollt: chatDa ? null : GlasSeite.gerollt(ctx),
                 deckend: GlasWerte.deckt,

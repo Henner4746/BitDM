@@ -306,7 +306,12 @@ extension _AppleBausteine on _HomeState {
         ? _bioSorte == BiometrieSorte.gesicht
             ? ('faceid', const Color(0xFF34A853))
             : ('touchid', const Color(0xFFE5484D))
-        : ('key.fill', const Color(0xFF7C7C82));
+        : switch (key) {
+            // Beide gibt es nur im Thema "Glas": Geraetesperre und Sicherheitsschluessel.
+            'devpin' => ('lock.fill', const Color(0xFF3478F6)),
+            'hw' => ('key.fill', const Color(0xFFD97706)),
+            _ => ('key.fill', const Color(0xFF7C7C82)),
+          };
     final tut = [
       if (an && !ungueltig && !laeuft) ...[
         ExcludeSemantics(

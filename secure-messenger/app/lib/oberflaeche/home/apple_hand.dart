@@ -914,7 +914,8 @@ class _HandStapelState extends State<_HandStapel> with SingleTickerProviderState
                   child: Transform.translate(
                       offset: Offset(-breite * .3 * w, 0),
                       transformHitTests: false,
-                      child: IgnorePointer(ignoring: w > 0, child: haus)),
+                      child: IgnorePointer(
+                          ignoring: w > 0, child: GlasAbbild(an: w > 0 && w < 1, child: haus))),
                 ),
               ),
             ),
@@ -928,7 +929,9 @@ class _HandStapelState extends State<_HandStapel> with SingleTickerProviderState
                 child: Stack(fit: StackFit.expand, children: [
                   IgnorePointer(
                       ignoring: widget.oben == null,
-                      child: KeyedSubtree(key: ValueKey('hand-$_da'), child: seite)),
+                      child: GlasAbbild(
+                          an: w < 1,
+                          child: KeyedSubtree(key: ValueKey('hand-$_da'), child: seite))),
                   if (widget.oben != null)
                     Positioned(
                       left: 0,
