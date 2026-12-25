@@ -214,7 +214,7 @@ extension _Sperre on _HomeState {
               ),
               const SizedBox(height: 14),
             ],
-            if (lockFehler != null) ...[_hinweisKasten(lockFehler!), const SizedBox(height: 14)],
+            if (lockFehler != null) ...[_angesagt(_hinweisKasten(lockFehler!)), const SizedBox(height: 14)],
             // Am Mac gibt es davon nur Touch ID und das App-Passwort. Im Thema "Glas"
             // steht hier, was eingerichtet ist: fehlte eine Art, waere ausgesperrt,
             // wer nur sie hat.
@@ -269,7 +269,7 @@ extension _Sperre on _HomeState {
           ],
 
           if (lockFehler != null) ...[
-            _hinweisKasten(lockFehler!),
+            _angesagt(_hinweisKasten(lockFehler!)),
             const SizedBox(height: 14),
           ],
 
@@ -422,7 +422,7 @@ extension _Sperre on _HomeState {
         Text(t('n_sperre.resetText'), style: mono(size: 12, color: p.muted, height: 1.6)),
         if (lockFehler != null) ...[
           const SizedBox(height: 12),
-          _hinweisKasten(lockFehler!),
+          _angesagt(_hinweisKasten(lockFehler!)),
         ],
         const SizedBox(height: 12),
         KeyedSubtree(
@@ -907,6 +907,7 @@ extension _Sperre on _HomeState {
           hinweis: meldung == null
               ? t('stickPinHint')
               : '$meldung\n\n${t('stickPinHint')}',
+          ansagen: meldung != null,
           nurZahlen: true);
       pin = stickPinCtl.text;
       stickPinCtl.clear();
@@ -920,12 +921,19 @@ extension _Sperre on _HomeState {
     required TextEditingController ctl,
     required String hinweis,
     bool nurZahlen = false,
+    // In [hinweis] steht, woran der letzte Versuch lag.
+    bool ansagen = false,
     // Beim Nachweis mitten in der App ist nichts zu entsperren.
     String? tun,
     // Worum es geht, und ein eigenes Wort statt "Abbrechen".
     String? frage,
     String? lassen,
   }) {
+    Widget satz(Color farbe) {
+      final text = Text(hinweis, style: mono(size: 11, color: farbe, height: 1.5));
+      return ansagen ? _angesagt(text) : text;
+    }
+
     // AUF DEM iPHONE EIN BLATT mit den Knoepfen oben: quer mit Tastatur war das Feld in der
     // Mitte halb abgeschnitten. Hat "Abbrechen" hier ein eigenes Wort, bleibt es bei der
     // Rueckfrage: das X sagte es nicht.
@@ -953,7 +961,7 @@ extension _Sperre on _HomeState {
             const SizedBox(height: 10),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(hinweis, style: mono(size: 11, color: p.muted, height: 1.5)),
+              child: satz(p.muted),
             ),
           ],
         ),
@@ -987,7 +995,7 @@ extension _Sperre on _HomeState {
               nurZahlen: nurZahlen,
               beiFertig: () => Navigator.of(ctx).pop(true)),
           const SizedBox(height: 10),
-          Text(hinweis, style: mono(size: 11, color: p.dim, height: 1.5)),
+          satz(p.dim),
         ]),
         actions: [
           TextButton(

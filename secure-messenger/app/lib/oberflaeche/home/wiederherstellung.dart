@@ -505,7 +505,7 @@ extension _Wiederherstellung on _HomeState {
 
         if (restoreFehler != null) ...[
           const SizedBox(height: 14),
-          _hinweisKasten(restoreFehler!),
+          _angesagt(_hinweisKasten(restoreFehler!)),
         ],
     ];
   }
