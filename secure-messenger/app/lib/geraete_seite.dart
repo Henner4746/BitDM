@@ -23,6 +23,7 @@ import 'core/spitzname.dart';
 import 'data.dart' show Pal;
 import 'oberflaeche/apple_stil.dart';
 import 'oberflaeche/apple_teile.dart';
+import 'oberflaeche/feldname.dart';
 import 'oberflaeche/markierbar.dart';
 
 /// Was diese Oberflaeche vom Hauptbildschirm braucht: Farben, Texte,
@@ -384,7 +385,7 @@ class _NameFensterState extends State<_NameFenster> {
 
 Widget _nameFeld(GeraeteStil s, TextEditingController ctl,
         {bool autofokus = false, VoidCallback? fertig}) =>
-    TextField(
+    Feldname(s.t('n_geraete.nameFeld'), TextField(
       key: const ValueKey('geraetename-eingabe'),
       controller: ctl,
       autofocus: autofokus,
@@ -399,7 +400,7 @@ Widget _nameFeld(GeraeteStil s, TextEditingController ctl,
         helperMaxLines: 3,
       ),
       onSubmitted: (_) => fertig?.call(),
-    );
+    ));
 
 /// Zeigt den Code fuer ein neues Geraet (§8.5).
 ///

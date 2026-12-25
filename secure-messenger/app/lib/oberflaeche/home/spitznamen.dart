@@ -115,7 +115,7 @@ extension _Spitznamen on _HomeState {
       gefuellt: () => feld.text.trim() != (alt ?? ''),
       inhalt: (_) => [
         Builder(
-          builder: (ctx) => TextField(
+          builder: (ctx) => Feldname(t('spitznamen.feld'), TextField(
             key: const ValueKey('spitzname-feld'),
             controller: feld,
             autofocus: true,
@@ -131,7 +131,7 @@ extension _Spitznamen on _HomeState {
                 hintText: t('spitznamen.feld'),
                 counterText: '',
                 hintStyle: mono(size: 13, color: p.dim)),
-          ),
+          )),
         ),
         const SizedBox(height: 8),
         Text(spitznamenHinweis(adresse),
