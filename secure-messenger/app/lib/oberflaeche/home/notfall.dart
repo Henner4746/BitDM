@@ -210,6 +210,9 @@ extension _Notfall on _HomeState {
     await st.setzeFernloeschung(st.fernloeschung.copyWith(
         an: an, schwelle: k, vertraute: gewaehlt.toList(), anfragen: const {}));
     if (lief && st.fernloeschung.faellig == null) _hinweis(t('wipeCancelled'));
+    // WAR SIE AUS UND BLEIBT AUS: wer Kontakte ankreuzt und den Schalter
+    // uebersieht, hielt sich sonst fuer geschuetzt.
+    if (!vorher.an && !an) _hinweisLang(t('n_notfall.fernBleibtAus'));
   }
 
   /// Wie die Fernloeschung funktioniert — derselbe Text wie im Dialog zum

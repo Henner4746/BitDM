@@ -26,6 +26,8 @@ const Map<String, Map<String, String>> texteNNotfall = {
         'Important: this only works while BitDM on this device is unlocked and online. If BitDM is locked, it cannot read the request. Then the lock protects your messages.',
     'n_notfall.fernZuWenige':
         'You now have too few trusted contacts. Remote wipe will not work until you choose new ones.',
+    'n_notfall.fernBleibtAus':
+        'Saved. Remote wipe stays off until you turn on “Allow remote wipe”.',
     'n_notfall.fernStoppen': 'Stop the wipe',
     'n_notfall.fernWeiter': 'Let it run',
     // Der Balken, wenn die Tastatur offen ist: dann ist nur eine Zeile Platz.
@@ -86,6 +88,8 @@ const Map<String, Map<String, String>> texteNNotfall = {
         'Wichtig: Das wirkt nur, solange BitDM auf diesem Gerät entsperrt und online ist. Ist BitDM gesperrt, kann es die Bitte nicht lesen. Dann schützt die Sperre deine Nachrichten.',
     'n_notfall.fernZuWenige':
         'Du hast jetzt zu wenige Vertrauenskontakte. Die Fernlöschung wirkt erst wieder, wenn du neue auswählst.',
+    'n_notfall.fernBleibtAus':
+        'Gespeichert. Die Fernlöschung bleibt aus, bis du „Fernlöschung erlauben“ einschaltest.',
     'n_notfall.fernStoppen': 'Löschung stoppen',
     'n_notfall.fernWeiter': 'Weiterlaufen lassen',
     'n_notfall.fernKurz': 'Fernlöschung in {m} Min.',
