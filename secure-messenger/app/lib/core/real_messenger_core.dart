@@ -1887,6 +1887,9 @@ class RealMessengerCore implements MessengerCore {
     // Also zuerst einen frischen Satz anlegen.
     if (!voll && neueEc().isEmpty && neueKy().isEmpty) {
       await _fuelleVorratAuf(frisch: true);
+      // WAEHREND DES WARTENS GESPERRT: nichts mehr melden. Der Satz waere
+      // leer und ersetzte den Vorrat beim Relay.
+      if (!identical(_store, store)) throw const NotInitializedException();
     }
     final spk = (await store.loadSignedPreKey(_aktuellerSpkId(store)!))!;
     final lastResort = (await store.loadKyberPreKey(store.letzteRettungId!))!;

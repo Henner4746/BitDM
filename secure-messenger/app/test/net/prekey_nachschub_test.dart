@@ -129,6 +129,26 @@ void main() {
     }
   });
 
+  test('GESPERRT, WAEHREND DAS NACHFUELLEN WARTET: es geht keine leere '
+      'Anmeldung hinaus', () async {
+    await kern.disconnect();
+    // Die Schluessel sollen neu hinterlegt werden, neue gibt es noch nicht.
+    kern.datenbankFuerTest.transaction((raw) =>
+        raw.execute("DELETE FROM meta WHERE key = 'relay_prekey_count'"));
+    final tor = Completer<void>();
+    final lauf = kern.signalExklusivFuerTest(() => tor.future);
+    final verbinden = kern.connect();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(lage.anmeldungen, hasLength(1), reason: 'es wartet auf die Sperre');
+    await kern.lock();
+    tor.complete();
+    await lauf;
+    await verbinden;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(lage.anmeldungen, hasLength(1),
+        reason: 'ein leerer Satz ersetzte den Vorrat beim Relay');
+  });
+
   test('der lokale Bestand waechst nicht ohne Grenze', () async {
     for (var i = 0; i < 8; i++) {
       relay.herein(const RelayPreKeysLow(0));
