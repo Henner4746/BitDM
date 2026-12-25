@@ -5,20 +5,38 @@
 // wissen will. Hier treffen sich beide: aus einem Sechser wird ein Kontakt,
 // aus einem Kontakt ein Geraet.
 //
-// ═══════════════════════════════════════════════════════ DIE VIER AUFGABEN
+// ═══════════════════════════════════════════════════════ DIE FUENF AUFGABEN
 //
 // 1. AUSSENDEN. Je Kontakt ein eigenes Leuchtfeuer (leuchtfeuer.dart sagt
-//    warum). Vierzig passen in eine Werbung — gemessen, siehe
-//    docs/NAHBEREICH.md. Wer mehr Kontakte hat, sendet sie reihum.
+//    warum). Zwanzig passen in eine Werbung, siehe [Nahbereich.jeWerbung].
+//    Wer mehr Kontakte hat, sendet sie reihum.
 //
-// 2. ERKENNEN. Der Funk liefert vierzig Sechser je Werbung, von denen die
+// 2. ERKENNEN. Der Funk liefert zwanzig Sechser je Werbung, von denen die
 //    allermeisten Fuellbytes sind. Die Tabelle sagt, welcher davon zu wem
 //    gehoert — ein Hashzugriff, kein Rechnen.
 //
-// 3. BUCHFUEHREN, wer gerade in Reichweite ist. Mit Zeitstempel, denn
+// 3. PRUEFEN, ob hinter einem Leuchtfeuer wirklich der Kontakt steht. Ein
+//    Leuchtfeuer ist oeffentlich und beweist fuer sich genommen nichts. Ein
+//    Geraet gilt erst als erreichbar, wenn es eine Probe beantwortet hat
+//    (siehe "Die Gegenprobe" unten).
+//
+// 4. BUCHFUEHREN, wer gerade in Reichweite ist. Mit Zeitstempel, denn
 //    "gesehen" wird man einmal, "in Reichweite" ist man eine Weile.
 //
-// 4. EIN AUSGANG SEIN fuer die Wegwahl.
+// 5. EIN AUSGANG SEIN fuer die Wegwahl. Jeder Rahmen geht versiegelt hinaus
+//    und wird beim Empfang geprueft (rahmen.dart). Was die Pruefung nicht
+//    besteht oder schon einmal da war, wird verworfen.
+//
+// ═══════════════════════════════════════════════════════════ DIE GEGENPROBE
+//
+// Sieht V das Leuchtfeuer von A an Geraet D, schickt V an D eine Probe: 16
+// Zufallsbytes, versiegelt mit dem Schluessel V an A. Nur wer das gemeinsame
+// Geheimnis hat, kann sie lesen. A schickt dieselben 16 Byte versiegelt mit
+// dem Schluessel A an V zurueck. Erst dann traegt V das Geraet D fuer A ein.
+//
+// Wer das Geheimnis nicht hat, bekommt also eine Probe, die er nicht lesen
+// kann, und danach nichts mehr. Ein schon bewiesenes Geraet bleibt Ziel, was
+// immer daneben sonst noch wirbt.
 //
 // ══════════════════════════════════════════ WAS HIER BEWUSST NICHT PASSIERT
 //
@@ -34,10 +52,14 @@
 // Anwesenheitsanzeige gebaut, die hier ausgeschlossen ist.
 
 import 'dart:async';
+import 'dart:math';
 import 'dart:typed_data';
+
+import 'package:cryptography/cryptography.dart' show SecretKey;
 
 import 'funk.dart';
 import 'leuchtfeuer.dart';
+import 'rahmen.dart';
 import 'wegwahl.dart';
 
 /// Ein Umschlag, der ueber die Naehe hereinkam, MIT Absender.
@@ -46,11 +68,10 @@ import 'wegwahl.dart';
 /// Beim Relay liefert der Server das Feld `from`. Hier gibt es keinen Server,
 /// und die naheliegende Loesung — die eigene Adresse vor den Chiffretext
 /// schreiben — waere genau der Fehler, gegen den leuchtfeuer.dart gebaut ist:
-/// sie ginge unverschluesselt durch die Luft, und wer mithoert, haette die
-/// dauerhafte Kennung, die das ganze Leuchtfeuer-Verfahren vermeidet.
+/// eine dauerhafte Kennung in der Luft.
 ///
-/// Deshalb kommt der Absender aus der Buchfuehrung: welches Geraet hat
-/// geschrieben, und wessen Leuchtfeuer haben wir von diesem Geraet gesehen.
+/// Deshalb kommt der Absender aus der Marke des Rahmens, und er ist bewiesen:
+/// der Rahmen liess sich mit dem Schluessel genau dieses Kontakts oeffnen.
 class NahUmschlag {
   const NahUmschlag(this.von, this.umschlag);
 
@@ -59,7 +80,8 @@ class NahUmschlag {
   final Uint8List umschlag;
 }
 
-/// Ein Kontakt, den wir gerade sehen.
+/// Ein Kontakt, den wir gerade erreichen koennen. Das Geraet hat eine Probe
+/// beantwortet.
 class InReichweite {
   InReichweite({
     required this.adresse,
@@ -74,15 +96,18 @@ class InReichweite {
   DateTime zuletzt;
 }
 
-/// Bringt Leuchtfeuer, Funk und Wegwahl zusammen.
-/// Was hinter der Marke steht — ein Byte, und es entscheidet alles Weitere.
+/// Was im Rahmen steht — ein Byte, und es entscheidet alles Weitere.
 ///
-/// WARUM UEBERHAUPT EIN TYP: ueber dieselbe Strecke gehen bald zwei Dinge, die
-/// nichts miteinander zu tun haben. Ein Umschlag ist verschluesselt und setzt
-/// eine Sitzung voraus; eine Buendel-Anfrage ist gerade das, was man schickt,
-/// WEIL es noch keine gibt. Ohne Typbyte muesste der Empfaenger raten, und
-/// raten heisst hier: eine funktionierende Sitzung mit einem Fehlversuch
+/// WARUM UEBERHAUPT EIN TYP: ueber dieselbe Strecke gehen Dinge, die nichts
+/// miteinander zu tun haben. Ein Umschlag ist verschluesselt und setzt eine
+/// Sitzung voraus; eine Buendel-Anfrage ist gerade das, was man schickt, WEIL
+/// es noch keine gibt. Ohne Typbyte muesste der Empfaenger raten, und raten
+/// heisst hier: eine funktionierende Sitzung mit einem Fehlversuch
 /// beschaedigen.
+///
+/// Seit Funkrahmen-Fassung 2 steht der Typ IM versiegelten Teil. Wer mithoert,
+/// sieht also nicht einmal, ob ein Buendel oder eine Nachricht unterwegs ist,
+/// nur wie lang der Rahmen ist.
 class Nahtyp {
   /// Ein verschluesselter Umschlag. Der Weg, der am 29.07.2026 zwischen zwei
   /// echten Telefonen ohne Netz bewiesen wurde.
@@ -91,10 +116,16 @@ class Nahtyp {
   /// "Schick mir dein Schluesselbuendel." Ohne Nutzlast.
   static const int buendelAnfrage = 1;
 
-  /// Das Buendel, als JSON in UTF-8.
+  /// Das Buendel, als JSON in UTF-8. Ohne Adresse und ohne
+  /// Identitaetsschluessel: beides kennt der Empfaenger schon aus der
+  /// Kontaktliste.
   static const int buendelAntwort = 2;
 
-  static const int laenge = 1;
+  /// Die Gegenprobe: 16 Zufallsbytes. Bleibt in dieser Klasse.
+  static const int probe = 3;
+
+  /// Die Antwort darauf: dieselben 16 Byte. Bleibt in dieser Klasse.
+  static const int probeAntwort = 4;
 }
 
 /// Alles, was ueber die Naehe kommt und KEIN Umschlag ist.
@@ -110,12 +141,33 @@ class NahSonderpost {
   final Uint8List nutzlast;
 }
 
+/// Wo ein Leuchtfeuer zuletzt zu sehen war, BEVOR das Geraet bewiesen ist.
+class _Sichtung {
+  _Sichtung(this.geraet, this.rssi, this.zuletzt);
+  final String geraet;
+  final int rssi;
+  final DateTime zuletzt;
+}
+
+/// Eine Probe, auf deren Antwort wir warten.
+class _Probe {
+  _Probe(this.adresse, this.geraet, this.frage, this.seit);
+  final String adresse;
+  final String geraet;
+  final Uint8List frage;
+  final DateTime seit;
+  DateTime? gesendet;
+}
+
 class Nahbereich implements Ausgang {
   Nahbereich({
     required Nahfunk funk,
     DateTime Function()? uhr,
     this.vergessenNach = const Duration(seconds: 90),
     this.wechselAlle = const Duration(seconds: 4),
+    this.probeFrist = const Duration(seconds: 20),
+    this.probeAbstand = const Duration(seconds: 5),
+    this.warteFrist = const Duration(seconds: 8),
   })  // Der Hinweis prefer_initializing_formals laesst sich hier nicht
       // befolgen: er wollte `this._funk`, und Dart erlaubt keine benannten
       // Parameter mit Unterstrich. Das Feld privat zu lassen ist richtiger,
@@ -126,6 +178,21 @@ class Nahbereich implements Ausgang {
 
   final Nahfunk _funk;
   final DateTime Function() _jetzt;
+  final _zufall = Random.secure();
+
+  /// Wie viele Leuchtfeuer in EINE Werbung gehen.
+  ///
+  /// ZWANZIG, NICHT VIERZIG. Gemessen waren am 26.07.2026 240 Byte, also 40
+  /// Stueck. Seit die Leuchtwerbung verbindbar ist (29.07.2026), lehnt das
+  /// S25 Ultra 240 Byte ab, und NahfunkKanal.kt sendet deshalb 120 Byte:
+  /// `JE_WERBUNG = WERBUNG_BYTES / LEUCHTFEUER_BYTES`, also 20.
+  ///
+  /// Bis 2.3.1 stand hier trotzdem 40. Wer mehr als 20 Nahkontakte hatte,
+  /// bekam jede Werbung mit FORM abgelehnt und war fuer ALLE unsichtbar, nicht
+  /// nur fuer die zu vielen.
+  /// test/nah/leuchtfeuer_anzahl_test.dart liest die Zahl aus der
+  /// Kotlin-Datei und vergleicht.
+  static const int jeWerbung = 20;
 
   /// Wie lange jemand als "in Reichweite" gilt, nachdem er zuletzt gesehen
   /// wurde.
@@ -136,18 +203,81 @@ class Nahbereich implements Ausgang {
   /// dagegen nur einen Verbindungsversuch, der scheitert.
   final Duration vergessenNach;
 
-  /// Wie oft die ausgesendeten Leuchtfeuer wechseln, wenn es mehr als vierzig
-  /// Kontakte gibt.
+  /// Wie oft die ausgesendeten Leuchtfeuer wechseln, wenn es mehr als
+  /// [jeWerbung] Kontakte gibt.
   final Duration wechselAlle;
 
+  /// Wie lange eine Probe auf ihre Antwort wartet. Danach bekommt das Geraet
+  /// bei der naechsten Sichtung eine neue.
+  final Duration probeFrist;
+
+  /// Wie oft dieselbe Probe hoechstens erneut hinausgeht, solange sie offen
+  /// ist. Eine Werbung kommt mehrmals je Sekunde; ohne Abstand ginge mit jeder
+  /// eine Probe hinaus.
+  final Duration probeAbstand;
+
+  /// Wie lange [schickeSonder] auf eine laufende Probe wartet.
+  ///
+  /// DER FALL, FUER DEN ES DAS GIBT: A hat uns schon bewiesen und fragt nach
+  /// dem Buendel. Unsere Probe an A ist noch unterwegs. Ohne Warten ginge die
+  /// Antwort ins Leere, und die Nachricht von A wartete, bis A einmal weg
+  /// war und wiederkommt.
+  final Duration warteFrist;
+
+  /// BEWIESEN: Kontakte, deren Geraet eine Probe beantwortet hat.
   final _reichweite = <String, InReichweite>{};
+
+  /// GESEHEN, aber nicht bewiesen: wo das Leuchtfeuer zuletzt auftauchte.
+  /// Dorthin geht eine Probe, und dorthin geht unsere Antwort auf eine
+  /// Probe des Kontakts.
+  final _gesichtet = <String, _Sichtung>{};
+
+  /// Offene Proben, je Kontakt und Geraet.
+  final _proben = <String, _Probe>{};
+
+  /// Hoechstens so viele offene Proben, damit fremde Werbung keinen
+  /// unbegrenzten Speicher belegt.
+  static const int _probenMax = 64;
+
+  static const int _frageLaenge = 16;
+
+  /// Wer auf einen Beweis wartet, siehe [warteFrist].
+  final _wartende = <String, List<Completer<void>>>{};
+
+  /// Schluessel je Richtung, Kontakt und Fenster. HKDF ist billig, aber
+  /// nicht umsonst, und dieselben drei Fenster kommen immer wieder.
+  final _schluessel = <String, Future<SecretKey>>{};
+
+  /// Nonces, die schon da waren, je Kontakt und Fenster. Gegen das
+  /// Wiedereinspielen.
+  ///
+  /// NUR IM SPEICHER, ein Neustart leert sie. Das genuegt, weil die Ebenen
+  /// darueber Doppeltes selbst erkennen: ein Umschlag faellt bei Signal heraus,
+  /// eine Probenantwort findet keine offene Probe, und eine Buendel-Anfrage
+  /// bekommt keine Antwort, sobald eine Sitzung steht
+  /// (real_messenger_core.dart, `_schickeBuendelUeberFunk`).
+  final _nonces = <String, Set<String>>{};
+
+  /// Mehr nimmt ein Kontakt in einem Fenster nicht an. Dorthin kommt nur, wer
+  /// das Geheimnis hat; zwanzig Rahmen in der Minute sind schon viel.
+  static const int _noncesMax = 4096;
+
+  /// Je Geraet eine Kette: was an dasselbe Geraet geht, geht nacheinander.
+  /// Der native Teil nimmt je Geraet nur eine Sendung an (BESETZT), und
+  /// Probe, Antwort und Nachricht koennen sich sonst ueberholen.
+  final _sendeKetten = <String, Future<void>>{};
+
+  /// Eingehende Rahmen nacheinander. Das Oeffnen ist asynchron; ohne Kette
+  /// koennten zwei Umschlaege desselben Kontakts die Plaetze tauschen.
+  Future<void> _eingangsKette = Future<void>.value();
+
   final _eingang = StreamController<NahUmschlag>.broadcast();
 
   /// Wer gerade NEU in Reichweite gekommen ist.
   ///
-  /// NUR DER UEBERGANG "war weg -> ist da". Eine Werbung kommt mehrmals je
-  /// Sekunde und je Geraet; wer daran etwas haengt, haengt es an einen
-  /// Dauerstrom.
+  /// NUR DER UEBERGANG "war weg -> ist da", und "da" heisst seit Fassung 2:
+  /// bewiesen. Eine Werbung kommt mehrmals je Sekunde und je Geraet; wer
+  /// daran etwas haengt, haengt es an einen Dauerstrom.
   ///
   /// WOZU: ohne diese Meldung erfaehrt niemand ueber dieser Schicht, dass ein
   /// Weg aufgegangen ist. Beim Relay uebernimmt das `connect`. Mit "nur in der
@@ -164,11 +294,23 @@ class Nahbereich implements Ausgang {
   Stream<NahSonderpost> get sonderpost => _sonderpost.stream;
 
   List<NahKontakt> _kontakte = const [];
+  Map<String, NahKontakt> _kontaktNach = const {};
   LeuchtfeuerTabelle? _tabelle;
 
-  /// Die eigenen Leuchtfeuer, eines je Kontakt, in derselben Reihenfolge.
+  /// Die eigenen Leuchtfeuer, eines je Kontakt, in derselben Reihenfolge,
+  /// und das Fenster, fuer das sie gelten.
+  ///
+  /// BEIDE WERDEN ZUSAMMEN GESETZT, in einem Schritt ohne Wartepunkt. Ein
+  /// Rahmen nimmt Marke und Schluessel aus demselben Fenster; stammte die
+  /// Marke aus dem alten und der Schluessel aus dem neuen, liesse ihn der
+  /// Empfaenger zu Recht durchfallen.
   List<Uint8List> _eigene = const [];
   int _fenster = 0;
+
+  /// Fuer welches Fenster zuletzt ein Neubau angestossen wurde. Vor dem
+  /// Wartepunkt gesetzt, damit der Takt nicht zweimal baut.
+  int _geplantFuer = 0;
+
   Timer? _wechsel;
   StreamSubscription<Gesehen>? _sicht;
   StreamSubscription<Eingegangen>? _post;
@@ -180,7 +322,8 @@ class Nahbereich implements Ausgang {
   /// Meldet einen Kontakt, sobald er wieder in Reichweite ist. Siehe [_neuDa].
   Stream<String> get neuInReichweite => _neuDa.stream;
 
-  /// Wer gerade in Reichweite ist. Nur fuer den Verbindungstest.
+  /// Wer gerade in Reichweite ist, und zwar bewiesen. Fuer den
+  /// Verbindungstest und den Buendelweg im Kern.
   List<String> get inReichweite {
     _vergiss();
     return _reichweite.keys.toList();
@@ -221,56 +364,94 @@ class Nahbereich implements Ausgang {
   @override
   Future<void> schicke(String an, Uint8List umschlag) async {
     _vergiss();
-    // DAS EIGENE LEUCHTFEUER VORNEWEG — sechs Byte, und ohne sie kommt nichts an.
-    //
-    // ANDROID GIBT JEDER ROLLE EINE EIGENE ZUFALLSADRESSE. Die Adresse, unter
-    // der wir werben, ist NICHT die, unter der wir eine GATT-Verbindung
-    // aufbauen. Der Empfaenger kennt uns aber nur von der Werbung her —
-    // gemessen am 29.07.2026: gesendet von 47:E3:CD:3C:76:54, empfangen von
-    // 49:57:AC:37:64:E6, "Absender: 0 Treffer". Der Umschlag kam vollstaendig
-    // an und wurde verworfen, weil niemand sagen konnte, von wem.
-    //
-    // Die Marke loest das, ohne etwas preiszugeben: es ist genau das
-    // Leuchtfeuer, das wir fuer DIESEN Kontakt ohnehin oeffentlich aussenden.
-    // Der Empfaenger schlaegt es in derselben Tabelle nach, mit der er uns
-    // erkennt. Kein neues Geheimnis, keine Kennung, die laenger gilt als ein
-    // Fenster — und vor allem nichts Geratenes: die Zuordnung ist so
-    // beweisbar wie die Erkennung selbst.
-    final i = _kontakte.indexWhere((k) => k.adresse == an);
-    if (i < 0 || i >= _eigene.length) {
-      throw FunkFehler('KEIN_FEUER', 'kein Leuchtfeuer fuer $an');
-    }
-    await _schickeRoh(an, Nahtyp.umschlag, umschlag);
+    await _schickeBewiesen(an, Nahtyp.umschlag, umschlag);
   }
 
   /// Schickt etwas, das kein Umschlag ist — eine Buendel-Anfrage oder -Antwort.
-  Future<void> schickeSonder(String an, int typ, Uint8List nutzlast) =>
-      _schickeRoh(an, typ, nutzlast);
+  ///
+  /// Wartet bis [warteFrist], falls der Kontakt gerade gesehen, aber noch
+  /// nicht bewiesen ist.
+  Future<void> schickeSonder(String an, int typ, Uint8List nutzlast) async {
+    _vergiss();
+    if (!_reichweite.containsKey(an)) await _warteAufBeweis(an);
+    await _schickeBewiesen(an, typ, nutzlast);
+  }
 
-  /// Marke, Typ, Inhalt — in dieser Reihenfolge, und immer alle drei.
-  Future<void> _schickeRoh(String an, int typ, Uint8List inhalt) async {
+  /// An das bewiesene Geraet von [an], und nur dorthin.
+  Future<void> _schickeBewiesen(String an, int typ, Uint8List inhalt) async {
     final wer = _reichweite[an];
     if (wer == null) {
       throw FunkFehler('NICHT_DA', '$an ist nicht in Reichweite');
     }
-    final i = _kontakte.indexWhere((k) => k.adresse == an);
-    if (i < 0 || i >= _eigene.length) {
+    await _sendeAn(an, wer.geraet, typ, inhalt);
+  }
+
+  /// Versiegelt und schickt an ein bestimmtes Geraet.
+  ///
+  /// DIE MARKE VORNEWEG, und ohne sie kommt nichts an.
+  ///
+  /// ANDROID GIBT JEDER ROLLE EINE EIGENE ZUFALLSADRESSE. Die Adresse, unter
+  /// der wir werben, ist NICHT die, unter der wir eine GATT-Verbindung
+  /// aufbauen. Der Empfaenger kennt uns aber nur von der Werbung her —
+  /// gemessen am 29.07.2026: gesendet von 47:E3:CD:3C:76:54, empfangen von
+  /// 49:57:AC:37:64:E6, "Absender: 0 Treffer". Der Umschlag kam vollstaendig
+  /// an und wurde verworfen, weil niemand sagen konnte, von wem.
+  ///
+  /// Die Marke loest das, ohne etwas preiszugeben: es ist genau das
+  /// Leuchtfeuer, das wir fuer DIESEN Kontakt ohnehin oeffentlich aussenden.
+  /// Der Empfaenger schlaegt es in derselben Tabelle nach, mit der er uns
+  /// erkennt, und nimmt den Schluessel fuer genau diesen Kontakt und dieses
+  /// Fenster. Laesst sich der Rahmen damit oeffnen, ist der Absender bewiesen.
+  Future<void> _sendeAn(
+      String an, String geraet, int typ, Uint8List inhalt) async {
+    // Marke und Fenster OHNE Wartepunkt dazwischen lesen, siehe [_eigene].
+    final k = _kontaktNach[an];
+    final i = _kontakte.indexWhere((x) => x.adresse == an);
+    final eigene = _eigene;
+    final fenster = _fenster;
+    if (k == null || i < 0 || i >= eigene.length) {
       throw FunkFehler('KEIN_FEUER', 'kein Leuchtfeuer fuer $an');
     }
-    final marke = _eigene[i];
-    final kopf = marke.length + Nahtyp.laenge;
-    final fertig = Uint8List(kopf + inhalt.length)
-      ..setAll(0, marke)
-      ..[marke.length] = typ
-      ..setAll(kopf, inhalt);
-    await _funk.sende(wer.geraet, fertig);
+    final rahmen = await Funkrahmen.versiegle(
+      schluessel: await _schluesselFuer(k, fenster, ausgehend: true),
+      marke: eigene[i],
+      typ: typ,
+      inhalt: inhalt,
+    );
+    await _nachGeraet(geraet, () => _funk.sende(geraet, rahmen));
   }
+
+  Future<void> _nachGeraet(String geraet, Future<void> Function() aufgabe) {
+    final vorher = _sendeKetten[geraet] ?? Future<void>.value();
+    final lauf = vorher.then((_) => aufgabe());
+    // Die Kette selbst kennt keine Fehler, sonst ginge nach einem einzigen
+    // Fehlschlag nichts mehr an dieses Geraet. Der Aufrufer bekommt [lauf]
+    // und damit den Fehler.
+    final ende = lauf.then<void>((_) {}, onError: (Object _) {});
+    _sendeKetten[geraet] = ende;
+    unawaited(ende.then((_) {
+      if (identical(_sendeKetten[geraet], ende)) _sendeKetten.remove(geraet);
+    }));
+    return lauf;
+  }
+
+  Future<SecretKey> _schluesselFuer(NahKontakt k, int fenster,
+          {required bool ausgehend}) =>
+      _schluessel.putIfAbsent(
+        '${ausgehend ? 'aus' : 'ein'}|${k.adresse}|$fenster',
+        () => Funkrahmen.schluessel(
+          geheimnis: k.geheimnis,
+          von: ausgehend ? _eigenerOeffentlicher : k.identitaet,
+          an: ausgehend ? k.identitaet : _eigenerOeffentlicher,
+          fenster: fenster,
+        ),
+      );
 
   /// Faengt an, sich zu zeigen und zu suchen.
   ///
   /// [eigenerOeffentlicher] ist der eigene Identitaetsschluessel, 32 Byte ohne
   /// Typbyte — er geht in jedes ausgesendete Leuchtfeuer ein, damit sich die
-  /// Richtung nicht vertauschen laesst.
+  /// Richtung nicht vertauschen laesst, und in jeden Rahmenschluessel.
   Future<void> starte({
     required List<NahKontakt> kontakte,
     required Uint8List eigenerOeffentlicher,
@@ -283,6 +464,7 @@ class Nahbereich implements Ausgang {
       return;
     }
     _kontakte = kontakte;
+    _kontaktNach = {for (final k in kontakte) k.adresse: k};
     _eigenerOeffentlicher = eigenerOeffentlicher;
 
     _funk.horcheAuf();
@@ -309,6 +491,12 @@ class Nahbereich implements Ausgang {
     await _post?.cancel();
     _post = null;
     _reichweite.clear();
+    _gesichtet.clear();
+    _proben.clear();
+    _nonces.clear();
+    _schluessel.clear();
+    _sendeKetten.clear();
+    _lassWartendeFallen('Funk angehalten');
     if (_laeuft) {
       _laeuft = false;
       try {
@@ -323,9 +511,10 @@ class Nahbereich implements Ausgang {
   /// Rechnet Tabelle und eigene Leuchtfeuer fuer das laufende Zeitfenster.
   Future<void> _baueFuerJetzt() async {
     final zeit = _jetzt();
-    _fenster = Leuchtfeuer.fensterFuer(zeit);
-    _tabelle = await LeuchtfeuerTabelle.baue(_kontakte, zeit);
-    _eigene = [
+    final fenster = Leuchtfeuer.fensterFuer(zeit);
+    _geplantFuer = fenster;
+    final tabelle = await LeuchtfeuerTabelle.baue(_kontakte, zeit);
+    final eigene = [
       for (final k in _kontakte)
         await Leuchtfeuer.eigenesFuer(
           geheimnis: k.geheimnis,
@@ -333,21 +522,35 @@ class Nahbereich implements Ausgang {
           zeit: zeit,
         )
     ];
+    // Ab hier ohne Wartepunkt: Tabelle, Marken und Fenster wechseln zusammen.
+    _tabelle = tabelle;
+    _eigene = eigene;
+    _fenster = fenster;
     _wechselStand = 0;
+    _raeumeFensterAuf(fenster);
     await _sendeStand();
+  }
+
+  /// Was aelter ist als das vorige Fenster, laesst sich nicht mehr zuordnen —
+  /// die Tabelle fuehrt es nicht. Seine Schluessel und Nonces koennen weg.
+  void _raeumeFensterAuf(int fenster) {
+    bool alt(String schluessel) =>
+        (int.tryParse(schluessel.split('|').last) ?? fenster) < fenster - 1;
+    _schluessel.removeWhere((s, _) => alt(s));
+    _nonces.removeWhere((s, _) => alt(s));
   }
 
   /// Sendet den gerade an der Reihe befindlichen Satz aus.
   Future<void> _sendeStand() async {
     if (_eigene.isEmpty) return;
     final von = _wechselStand;
-    final bis = (von + _jeWerbung).clamp(0, _eigene.length);
+    final bis = (von + jeWerbung).clamp(0, _eigene.length);
     var satz = _eigene.sublist(von, bis);
     // Am Ende der Liste mit dem Anfang auffuellen, statt eine halbleere
     // Werbung zu senden: sonst waere der letzte Satz kleiner, und die
     // Kontakte darin haetten eine kuerzere Sendezeit als die anderen.
-    if (satz.length < _jeWerbung && _eigene.length > _jeWerbung) {
-      satz = [...satz, ..._eigene.take(_jeWerbung - satz.length)];
+    if (satz.length < jeWerbung && _eigene.length > jeWerbung) {
+      satz = [...satz, ..._eigene.take(jeWerbung - satz.length)];
     }
     try {
       await _funk.werbeAn(satz);
@@ -356,17 +559,15 @@ class Nahbereich implements Ausgang {
     }
   }
 
-  static const int _jeWerbung = 40;
-
   void _tick() {
     // Fensterwechsel geht vor: mit einer veralteten Tabelle findet man
     // niemanden mehr, und man wird auch nicht mehr gefunden.
-    if (Leuchtfeuer.fensterFuer(_jetzt()) != _fenster) {
+    if (Leuchtfeuer.fensterFuer(_jetzt()) != _geplantFuer) {
       unawaited(_baueFuerJetzt());
       return;
     }
-    if (_eigene.length <= _jeWerbung) return;
-    _wechselStand = (_wechselStand + _jeWerbung) % _eigene.length;
+    if (_eigene.length <= jeWerbung) return;
+    _wechselStand = (_wechselStand + jeWerbung) % _eigene.length;
     unawaited(_sendeStand());
   }
 
@@ -410,110 +611,225 @@ class Nahbereich implements Ausgang {
     for (final l in g.leuchtfeuer) {
       final wer = t.wer(l);
       if (wer == null) continue;
+      _gesichtet[wer] = _Sichtung(g.geraet, g.rssi, zeit);
       final da = _reichweite[wer];
-      if (da == null) {
-        _reichweite[wer] =
-            InReichweite(adresse: wer, geraet: g.geraet, rssi: g.rssi, zuletzt: zeit);
-        // ERST EINTRAGEN, DANN MELDEN: wer auf die Meldung hin sofort sendet,
-        // muss den Eintrag schon vorfinden.
-        if (!_neuDa.isClosed) _neuDa.add(wer);
-      } else {
-        da.geraet = g.geraet;
+      if (da != null && da.geraet == g.geraet) {
+        // DASSELBE GERAET, DAS SCHON BEWIESEN IST: nur auffrischen.
         da.rssi = g.rssi;
         da.zuletzt = zeit;
+        continue;
       }
+      // EIN NEUES GERAET ZEIGT DIESES LEUCHTFEUER. Das alte Ziel bleibt, bis
+      // das neue eine Probe beantwortet hat.
+      _probiere(wer, g.geraet);
+
       // KEIN break, UND WAS DAS FUER ZWEI KONTAKTE AUF EINEM GERAET HEISST.
       //
       // Zwei Treffer aus derselben Werbung heissen: zwei Kontakte teilen sich
-      // ein Telefon. Beide werden eingetragen, und fuers SENDEN ist das auch
-      // richtig — dort steht die Adresse fest und das Geraet wird zu ihr
-      // gesucht, das ist eindeutig.
-      //
-      // Fuers EMPFANGEN gilt das Gegenteil: aus dem Geraet allein laesst sich
-      // dann nicht sagen, wer geschrieben hat. Diese Richtung entscheidet
-      // `_werIstAn`, und sie entscheidet dort mit gar nicht.
+      // ein Telefon. Beide bekommen ihre eigene Probe, und beide koennen
+      // eingetragen werden. Beim Empfang gibt es seit den versiegelten
+      // Rahmen keine Verwechslung mehr: die Marke sagt, wer, und der
+      // Schluessel beweist es.
     }
+  }
+
+  /// Schickt eine Probe an [geraet], ob dort wirklich [wer] steht.
+  void _probiere(String wer, String geraet) {
+    final schluessel = '$wer|$geraet';
+    final zeit = _jetzt();
+    var p = _proben[schluessel];
+    if (p == null) {
+      if (_proben.length >= _probenMax) {
+        _eingangPanne('zu viele offene Proben, $geraet wird nicht geprueft');
+        return;
+      }
+      final frage = Uint8List(_frageLaenge);
+      for (var i = 0; i < frage.length; i++) {
+        frage[i] = _zufall.nextInt(256);
+      }
+      p = _Probe(wer, geraet, frage, zeit);
+      _proben[schluessel] = p;
+    }
+    final zuletzt = p.gesendet;
+    if (zuletzt != null && zeit.difference(zuletzt) < probeAbstand) return;
+    p.gesendet = zeit;
+    unawaited(_sendeAn(wer, geraet, Nahtyp.probe, p.frage).catchError(
+        (Object e) => _eingangPanne('Probe an $geraet ging nicht: $e')));
+  }
+
+  /// Wartet, bis [an] bewiesen ist, oder wirft NICHT_DA.
+  Future<void> _warteAufBeweis(String an) async {
+    final s = _gesichtet[an];
+    if (s == null) {
+      throw FunkFehler('NICHT_DA', '$an ist nicht in Reichweite');
+    }
+    final c = Completer<void>();
+    (_wartende[an] ??= []).add(c);
+    _probiere(an, s.geraet);
+    try {
+      await c.future.timeout(warteFrist);
+    } on TimeoutException {
+      throw FunkFehler('NICHT_DA', '$an hat die Probe nicht beantwortet');
+    } finally {
+      _wartende[an]?.remove(c);
+    }
+  }
+
+  void _lassWartendeFallen(String grund) {
+    for (final liste in _wartende.values) {
+      for (final c in liste) {
+        if (!c.isCompleted) c.completeError(FunkFehler('NICHT_DA', grund));
+      }
+    }
+    _wartende.clear();
   }
 
   void _kamAn(Eingegangen e) {
     // KEIN _vergiss() DAVOR, und das ist keine Nachlaessigkeit.
     //
     // Die Frist beantwortet die Frage "kann ich dorthin senden". Hier ist die
-    // Frage eine andere: jemand HAT geschrieben, das Geraet war also eben noch
-    // da. Wer erst aufraeumte, wuerfe unter Umstaenden genau den Eintrag weg,
-    // den er im naechsten Schritt braucht — 90 Sekunden ohne Werbung, dann
-    // eine Nachricht, und der Absender waere nicht mehr zuzuordnen.
-    // ZUERST DIE MARKE, DANN DIE GERAETEADRESSE.
-    //
-    // Die Marke ist die verlaessliche Quelle: sie kommt aus demselben
-    // Geheimnis wie die Erkennung. Die Geraeteadresse bleibt als Rueckfall
-    // fuer den Fall, dass die Marke aus einem Fenster stammt, das die Tabelle
-    // gerade nicht mehr fuehrt.
-    //
-    // DIE MARKE WIRD IN BEIDEN FAELLEN ABGESCHNITTEN. Sie gehoert zum
-    // Protokoll und steht immer davor; wer sie stehen liesse, reichte sechs
-    // Byte Muell vor dem Chiffrat weiter, und das Entschluesseln scheiterte
-    // mit einer Meldung, die auf die Krypto zeigt statt hierher.
-    const kopf = leuchtfeuerLaenge + Nahtyp.laenge;
-    final t = _tabelle;
-    if (e.umschlag.length >= kopf && t != null) {
-      final marke = Uint8List.sublistView(e.umschlag, 0, leuchtfeuerLaenge);
-      final ausMarke = t.wer(marke);
-      if (ausMarke != null) {
-        final typ = e.umschlag[leuchtfeuerLaenge];
-        final rest = Uint8List.sublistView(e.umschlag, kopf);
-        if (typ == Nahtyp.umschlag) {
-          _eingang.add(NahUmschlag(ausMarke, rest));
-        } else {
-          // ALLES ANDERE GEHT IN EINEN EIGENEN STROM. Ein unbekannter Typ
-          // wird durchgereicht statt verworfen: entscheiden soll die Ebene,
-          // die weiss, was sie kennt — hier wuesste man nur, dass es neu ist.
-          _sonderpost.add(NahSonderpost(ausMarke, typ, rest));
-        }
-        return;
-      }
-    }
-
-    final wer = _werIstAn(e.geraet);
-    if (wer.length != 1) {
-      // Ohne EINDEUTIGEN Absender laesst sich nichts entschluesseln: der
-      // Sitzungsschluessel haengt an der Gegenstelle. Raten kommt nicht in
-      // Frage — jeder Versuch mit dem falschen Kontakt rueckte dessen Ratchet
-      // weiter und beschaedigte eine funktionierende Sitzung.
-      _eingangPanne(wer.isEmpty
-          ? 'Umschlag von unbekanntem Geraet ${e.geraet} verworfen'
-          : 'Umschlag von ${e.geraet} verworfen: dahinter stehen '
-              '${wer.length} Kontakte, und einer davon waere geraten');
-      return;
-    }
-    // AUCH HIER DEN GANZEN KOPF ABSCHNEIDEN — Marke UND Typ. Beim ersten
-    // Einbau hatte ich nur die Marke bedacht; das eine uebrige Byte landete
-    // vor dem Chiffrat und liess das Entschluesseln scheitern, mit einer
-    // Meldung, die auf die Krypto zeigte statt hierher.
-    _eingang.add(NahUmschlag(
-        wer.single,
-        e.umschlag.length >= kopf
-            ? Uint8List.sublistView(e.umschlag, kopf)
-            : e.umschlag));
+    // Frage eine andere: jemand HAT geschrieben. Ob er gerade als erreichbar
+    // gilt, spielt fuer das Annehmen keine Rolle — der Rahmen beweist selbst,
+    // von wem er ist.
+    _eingangsKette = _eingangsKette
+        .then((_) => _nimmRahmen(e))
+        .catchError((Object f) => _eingangPanne('Rahmen: $f'));
   }
 
-  /// Wessen Geraet das ist — aus dem, was zuletzt gesehen wurde.
+  Future<void> _nimmRahmen(Eingegangen e) async {
+    // NUR VERSIEGELTE RAHMEN, und kein Rueckfall auf die Geraeteadresse: die
+    // wechselt bei Android ohnehin je Rolle (siehe [_sendeAn]). Entweder der
+    // Rahmen oeffnet sich mit dem Schluessel eines Kontakts, oder er ist nicht
+    // von einem.
+    final t = _tabelle;
+    final marke = Funkrahmen.marke(e.umschlag);
+    if (t == null || marke == null) {
+      _eingangPanne('Rahmen von ${e.geraet} verworfen: nicht versiegelt');
+      return;
+    }
+    final treffer = t.treffer(marke);
+    final k = treffer == null ? null : _kontaktNach[treffer.adresse];
+    if (treffer == null || k == null) {
+      _eingangPanne('Rahmen von ${e.geraet} verworfen: unbekannte Marke');
+      return;
+    }
+    final offen = await Funkrahmen.oeffne(
+      schluessel: await _schluesselFuer(k, treffer.fenster, ausgehend: false),
+      rahmen: e.umschlag,
+    );
+    if (offen == null) {
+      // Gefaelscht, verdorben, falsche Richtung oder falsches Fenster. Der
+      // Unterschied spielt keine Rolle; geglaubt wird nichts davon.
+      _eingangPanne('Rahmen von ${e.geraet} verworfen: Pruefung fehlgeschlagen');
+      return;
+    }
+    if (!_merkeNonce(treffer, offen.nonce)) {
+      _eingangPanne('Rahmen von ${e.geraet} verworfen: schon einmal da');
+      return;
+    }
+    switch (offen.typ) {
+      case Nahtyp.umschlag:
+        if (!_eingang.isClosed) {
+          _eingang.add(NahUmschlag(treffer.adresse, offen.inhalt));
+        }
+      case Nahtyp.probe:
+        _beantworteProbe(treffer.adresse, offen.inhalt);
+      case Nahtyp.probeAntwort:
+        _nimmProbenAntwort(treffer.adresse, offen.inhalt);
+      default:
+        // ALLES ANDERE GEHT IN EINEN EIGENEN STROM. Ein unbekannter Typ
+        // wird durchgereicht statt verworfen: entscheiden soll die Ebene,
+        // die weiss, was sie kennt — hier wuesste man nur, dass es neu ist.
+        if (!_sonderpost.isClosed) {
+          _sonderpost.add(NahSonderpost(treffer.adresse, offen.typ, offen.inhalt));
+        }
+    }
+  }
+
+  /// Vermerkt eine Nonce. Falsch, wenn sie schon da war (oder die Liste
+  /// dieses Kontakts voll ist).
+  bool _merkeNonce(LeuchtfeuerTreffer t, Uint8List nonce) {
+    final liste = _nonces.putIfAbsent('${t.adresse}|${t.fenster}', () => {});
+    if (liste.length >= _noncesMax) return false;
+    return liste.add(_hex(nonce));
+  }
+
+  /// Beantwortet eine Probe von [von]: dieselben 16 Byte, versiegelt in
+  /// unsere Richtung, an das Geraet, an dem [von] zu sehen ist.
+  void _beantworteProbe(String von, Uint8List frage) {
+    if (frage.length != _frageLaenge) return;
+    final ziel = _antwortZiel(von);
+    if (ziel == null) {
+      // Wir sehen sein Leuchtfeuer nicht und wissen also nicht, wohin. Die
+      // Gegenseite probiert es bei der naechsten Sichtung wieder.
+      _eingangPanne('Probe von $von: kein Geraet bekannt, keine Antwort');
+      return;
+    }
+    unawaited(_sendeAn(von, ziel, Nahtyp.probeAntwort, frage).catchError(
+        (Object e) => _eingangPanne('Antwort an $ziel ging nicht: $e')));
+  }
+
+  /// Wohin die Antwort auf eine Probe geht.
   ///
-  /// EINE LISTE UND KEIN EINZELNER, weil es zwei sein koennen: zwei Kontakte
-  /// auf einem Telefon sind selten, aber `_sah` traegt beide ein, und fuer das
-  /// Senden ist das richtig. Den erstbesten zurueckzugeben hiesse, den
-  /// Umschlag des einen dem anderen zuzuschreiben — die Entschluesselung
-  /// scheitert, und angefasst wurde der Ratchet des FALSCHEN Kontakts. Eine
-  /// heile Sitzung waere kaputt fuer eine Nachricht, die ohnehin nicht lesbar
-  /// war.
-  List<String> _werIstAn(String geraet) => [
-        for (final v in _reichweite.values)
-          if (v.geraet == geraet) v.adresse,
-      ];
+  /// Zuerst an das bewiesene Geraet, wenn es gerade wirbt. Sonst an das, an
+  /// dem das Leuchtfeuer zuletzt zu sehen war — dort hat die Gegenseite
+  /// womoeglich eben die Adresse gewechselt. Steht dort jemand anderes, kann
+  /// er die Antwort nicht lesen, und die Gegenseite fragt spaeter noch einmal.
+  String? _antwortZiel(String von) {
+    final zeit = _jetzt();
+    final b = _reichweite[von];
+    if (b != null && zeit.difference(b.zuletzt) < const Duration(seconds: 10)) {
+      return b.geraet;
+    }
+    final s = _gesichtet[von];
+    if (s != null && zeit.difference(s.zuletzt) < vergessenNach) return s.geraet;
+    return b?.geraet;
+  }
+
+  void _nimmProbenAntwort(String von, Uint8List frage) {
+    _vergiss();
+    _Probe? p;
+    for (final q in _proben.values) {
+      if (q.adresse == von && _gleich(q.frage, frage)) {
+        p = q;
+        break;
+      }
+    }
+    if (p == null) {
+      // Abgelaufen, schon beantwortet, oder nie gestellt.
+      _eingangPanne('Antwort von $von ohne offene Probe verworfen');
+      return;
+    }
+    _proben.remove('${p.adresse}|${p.geraet}');
+    final zeit = _jetzt();
+    final s = _gesichtet[von];
+    final rssi = s != null && s.geraet == p.geraet ? s.rssi : 0;
+    final da = _reichweite[von];
+    if (da == null) {
+      _reichweite[von] = InReichweite(
+          adresse: von, geraet: p.geraet, rssi: rssi, zuletzt: zeit);
+      // ERST EINTRAGEN, DANN MELDEN: wer auf die Meldung hin sofort sendet,
+      // muss den Eintrag schon vorfinden.
+      if (!_neuDa.isClosed) _neuDa.add(von);
+    } else {
+      // Er war schon da und hat die Adresse gewechselt. Kein Uebergang,
+      // also keine Meldung.
+      da.geraet = p.geraet;
+      da.rssi = rssi;
+      da.zuletzt = zeit;
+    }
+    final wartende = _wartende.remove(von) ?? const [];
+    for (final c in wartende) {
+      if (!c.isCompleted) c.complete();
+    }
+  }
 
   void _vergiss() {
-    final grenze = _jetzt().subtract(vergessenNach);
+    final zeit = _jetzt();
+    final grenze = zeit.subtract(vergessenNach);
     _reichweite.removeWhere((_, v) => v.zuletzt.isBefore(grenze));
+    _gesichtet.removeWhere((_, v) => v.zuletzt.isBefore(grenze));
+    _proben.removeWhere((_, p) => zeit.difference(p.seit) >= probeFrist);
   }
 
   void _eingangPanne(String s) {
@@ -525,6 +841,18 @@ class Nahbereich implements Ausgang {
       return true;
     }());
   }
+
+  static bool _gleich(Uint8List a, Uint8List b) {
+    if (a.length != b.length) return false;
+    var d = 0;
+    for (var i = 0; i < a.length; i++) {
+      d |= a[i] ^ b[i];
+    }
+    return d == 0;
+  }
+
+  static String _hex(Uint8List b) =>
+      b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
 
   Future<void> dispose() async {
     await halt();

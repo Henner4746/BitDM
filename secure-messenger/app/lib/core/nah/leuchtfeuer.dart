@@ -182,6 +182,18 @@ class NahKontakt {
   });
 }
 
+/// Wem ein gesehenes Leuchtfeuer gehoert, und aus welchem Zeitfenster es ist.
+///
+/// DAS FENSTER GEHOERT DAZU, seit die Funkrahmen versiegelt sind (rahmen.dart):
+/// der Schluessel eines Rahmens haengt am Fenster seiner Marke, und die
+/// Tabelle fuehrt drei davon. Wer nur den Kontakt kennt, muesste drei
+/// Schluessel durchprobieren.
+class LeuchtfeuerTreffer {
+  const LeuchtfeuerTreffer(this.adresse, this.fenster);
+  final String adresse;
+  final int fenster;
+}
+
 /// Ordnet gesehene Leuchtfeuer den Kontakten zu.
 ///
 /// Die Tabelle wird im Voraus gefuellt und beim Fensterwechsel erneuert. Beim
@@ -190,26 +202,31 @@ class NahKontakt {
 class LeuchtfeuerTabelle {
   LeuchtfeuerTabelle._(this._zuKontakt, this.gebautFuer);
 
-  final Map<String, String> _zuKontakt;
+  final Map<String, LeuchtfeuerTreffer> _zuKontakt;
 
   /// Fuer welches Zeitfenster die Tabelle gebaut wurde.
   final int gebautFuer;
 
   static Future<LeuchtfeuerTabelle> baue(
       List<NahKontakt> kontakte, DateTime zeit) async {
-    final tabelle = <String, String>{};
+    final tabelle = <String, LeuchtfeuerTreffer>{};
     for (final k in kontakte) {
-      final erwartet = await Leuchtfeuer.erwarteteVon(
-          geheimnis: k.geheimnis, seinOeffentlicher: k.identitaet, zeit: zeit);
-      for (final l in erwartet) {
-        tabelle[_hex(l)] = k.adresse;
+      for (final f in Leuchtfeuer.fensterUmZeit(zeit)) {
+        final l = await Leuchtfeuer.fuerFenster(
+            geheimnis: k.geheimnis,
+            senderOeffentlicher: k.identitaet,
+            fenster: f);
+        tabelle[_hex(l)] = LeuchtfeuerTreffer(k.adresse, f);
       }
     }
     return LeuchtfeuerTabelle._(tabelle, Leuchtfeuer.fensterFuer(zeit));
   }
 
   /// Wessen Leuchtfeuer das ist — oder null, wenn es niemanden angeht.
-  String? wer(Uint8List gesehen) => _zuKontakt[_hex(gesehen)];
+  String? wer(Uint8List gesehen) => _zuKontakt[_hex(gesehen)]?.adresse;
+
+  /// Wessen Leuchtfeuer das ist und aus welchem Fenster.
+  LeuchtfeuerTreffer? treffer(Uint8List gesehen) => _zuKontakt[_hex(gesehen)];
 
   /// Ob die Tabelle noch zum aktuellen Zeitfenster passt.
   bool giltNoch(DateTime zeit) => Leuchtfeuer.fensterFuer(zeit) == gebautFuer;

@@ -244,6 +244,10 @@ abgewiesen. Beide Geräte nehmen unabhängig voneinander bei exakt 240 Byte an �
 das entspricht dem, was in **ein** Paket der erweiterten Werbung passt. Wer
 1650 glaubt, baut etwas, das auf keinem Gerät läuft.
 
+(Nachtrag: Seit die Leuchtwerbung verbindbar ist, 29.07.2026, lehnt das S25 Ultra
+240 Byte ab. Es gelten 120 Byte und damit **20** Leuchtfeuer, siehe
+`WERBUNG_BYTES` in NahfunkKanal.kt. Die 40 unten sind die Messung von damals.)
+
 → **Entwurf: 40 Leuchtfeuer je Werbung, auf feste 240 Byte aufgefüllt.** Das
 Auffüllen ist kein Rest, sondern Absicht: die Länge der Werbung verriete sonst,
 wie viele Kontakte jemand hat. Wer mehr als 40 hat, wechselt reihum durch —
@@ -354,7 +358,8 @@ Beide Wege sind damit ohne Nutzertipperei benutzbar. Der Entwurf steht auf:
   Nebensache, sondern Bedingung: BitDM soll über F-Droid verteilbar bleiben.
 - **Anhänge über Wi-Fi Direct.** Der einmalige Dialog ist dort zumutbar, und
   er kommt nach dieser Messung wirklich nur ein einziges Mal.
-- **40 Leuchtfeuer je Werbung**, auf feste 240 Byte aufgefüllt.
+- **40 Leuchtfeuer je Werbung**, auf feste 240 Byte aufgefüllt. (Überholt:
+  seit 29.07.2026 sind es 120 Byte und 20 Stück, siehe Punkt 1.)
 
 ## Was jetzt noch offen ist
 
@@ -363,3 +368,85 @@ Beide Wege sind damit ohne Nutzertipperei benutzbar. Der Entwurf steht auf:
 - Der Sockel darunter: **es gibt keine Lizenzdatei im Baum.** Ohne eine
   anerkannte freie Lizenz nimmt F-Droid nichts auf — unabhängig davon, wie
   sauber der Code sonst ist.
+
+---
+
+# Funkrahmen, Fassung 2
+
+Ab der Fassung nach 2.3.1. Alles, was zwischen zwei Kontakten über Bluetooth
+geht, steckt in einem versiegelten Rahmen, und ein Gerät gilt erst als
+erreichbar, wenn es bewiesen hat, dass es der Kontakt ist.
+
+## Der Rahmen
+
+```
+Marke (6) | Kennung 0xB2 (1) | Nonce (12) | ChaCha20-Poly1305( Typ (1) | Inhalt ) | Tag (16)
+AAD = Marke | Kennung
+```
+
+Schlüssel je Richtung und Fenster:
+
+```
+K = HKDF-SHA256( ikm  = X25519(eigener privater, fremder öffentlicher),
+                 salt = leer,
+                 info = "bitdm-nahrahmen-v2" | Sender (32) | Empfänger (32) | Fenster (8, big-endian) )
+```
+
+- Die **Marke** ist das Leuchtfeuer, das der Absender für genau diesen
+  Empfänger ohnehin aussendet. Sie sagt dem Empfänger, mit welchem Schlüssel er
+  prüfen soll.
+- Der **Typ** steht im versiegelten Teil. Von außen ist nicht zu sehen, ob ein
+  Bündel oder eine Nachricht unterwegs ist, nur die Länge.
+- Was sich nicht öffnen lässt, wird verworfen, und derselbe Rahmen gilt nur
+  einmal (Liste der Nonces je Kontakt und Fenster, nur im Speicher).
+- Ein Schlüsselbündel nennt weder Adresse noch Identitätsschlüssel. Beides nimmt
+  der Empfänger aus seiner Kontaktliste. Wer schon eine Sitzung hat, bekommt
+  keines mehr. Der Preis: Wer seine Sitzung verloren hat (neu aus den zwölf
+  Wörtern eingerichtet), erreicht den anderen erst wieder über den Relay.
+- Feste Testwerte aus einer unabhängigen Python-Rechnung stehen in
+  `test/nah/rahmen_test.dart`.
+
+## Die Gegenprobe
+
+Sieht V das Leuchtfeuer von A an Gerät D, schickt V dorthin eine Probe (16
+Zufallsbytes, versiegelt V→A). A schickt dieselben 16 Byte versiegelt A→V zurück,
+an das Gerät, an dem A das Leuchtfeuer von V sieht. Erst dann gilt A als in
+Reichweite, und der Nachversand läuft an.
+
+- Beide Seiten müssen sich also gegenseitig sehen, bevor eine senden kann.
+- Kosten: bis zu zwei GATT-Verbindungen mehr vor der ersten Nachricht.
+- `schickeSonder` wartet bis zu 8 s auf eine laufende Probe.
+
+## Zusammen mit 2.3.1 und älter
+
+**Über Bluetooth sehen sich alte und neue Fassung nicht. Verloren geht nichts.**
+
+| | |
+|---|---|
+| Neu und alt nebeneinander, mit Netz | die Nachricht nimmt wie immer den Relay |
+| Neu und alt nebeneinander, ohne Netz | sie wartet, bis Netz da ist oder beide aktualisiert haben |
+| „Nur in der Nähe“, einer noch alt | sie wartet, bis beide aktualisiert haben |
+| beide neu | wie bisher, direkt |
+
+Dahinter stehen neue Funkkennungen: Leuchtfeuer `B27D` statt `B17D`, Postdienst
+`B282`/`B283` statt `B182`/`B183`. Die Suche filtert auf die Kennung des
+Leuchtfeuers, für jede Seite ist die andere also „nicht in Reichweite“.
+
+Ohne neue Kennungen ginge es schief: Beide Fassungen verwerfen die Rahmen der
+anderen, das Schreiben über Bluetooth gelingt aber trotzdem, und beide hielten die
+Nachricht für zugestellt. Ein Herabstufen auf die erste Fassung gibt es bewusst
+nicht. Nach dem Update beider Handys geht alles Wartende von selbst hinaus.
+
+Das Leuchtfeuer selbst ist unverändert. Die PC-Brücke
+(`tools/pc_kontakt/pc_funk_bruecke.py`) benutzt dieselben neuen Kennungen;
+`test/nah/leuchtfeuer_anzahl_test.dart` vergleicht beide.
+
+## Grenzen
+
+- Wann zwei Geräte Pakete tauschen und wie groß diese sind, bleibt sichtbar. Die
+  Rahmen werden nicht aufgefüllt.
+- Stören lässt sich Funk immer.
+- Keine Kopplung auf Bluetooth-Ebene, absichtlich: Sie bräuchte einen Systemdialog
+  auf beiden Seiten und schützte nur die Strecke, nicht den Absender.
+- **Mit zwei echten Handys nicht gemessen.** Offen ist, wie lange es mit der
+  Gegenprobe bis zur ersten Nachricht dauert und ob die 8 s reichen.
