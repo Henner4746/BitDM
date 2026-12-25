@@ -170,6 +170,10 @@ abstract class DateiWahl {
   /// App sie nimmt.
   Future<bool> teile(String pfad, {String? name}) async => false;
 
+  /// Ob das Netz gerade nichts kostet: WLAN oder Kabel ohne Datenlimit. Im
+  /// Zweifel false — dann wird nichts von selbst geholt.
+  Future<bool> ohneDatenlimit() async => false;
+
   /// NUR IM BROWSER: speichern und teilen aus einem Strom, ohne entschluesselte
   /// Kopie dazwischen. Die laege dort im Arbeitsspeicher, und zusammen mit dem,
   /// was der Browser selbst haelt, gleich doppelt.
@@ -188,10 +192,6 @@ abstract class DateiWahl {
   /// Gibt her, was davon noch im Klartext bereitliegt. Beim Sperren und
   /// Loeschen.
   void vergissKlartext() {}
-
-  /// Ob das Netz gerade nichts kostet: WLAN oder Kabel ohne Datenlimit. Im
-  /// Zweifel false — dann wird nichts von selbst geholt.
-  Future<bool> ohneDatenlimit() async => false;
 }
 
 /// Der Browser oeffnet sein Teilen-Menue nur kurz nach einem Tippen, und das
