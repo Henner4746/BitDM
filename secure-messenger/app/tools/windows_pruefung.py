@@ -1,0 +1,512 @@
+#!/usr/bin/env python3
+"""windows_pruefung.py — bedient zwei Testbauten von BitDM auf einem echten Windows, ohne Zusehen.
+
+    python tools/windows_pruefung.py <ordner mit den Testbauten> <ordner fuer Bilder und Protokoll>
+
+Der erste Ordner kommt aus tools/windows_testbau.py --installer und enthaelt
+    TEST-bitdm-test-setup-<alt>.exe    TEST-bitdm-test-setup-<neu>.exe    bitdm-test-b-<alt>/
+Relay und Zwischenlager laufen auf diesem Rechner (server/tools/testaufbau.py).
+
+GEPRUEFT WIRD DAS FERTIGE PROGRAMM: Starten, Einrichten, Schreiben mit 2.3.1, das Update mit
+Daten, die Schluesselablage (kaputt, festgehalten), Panik-Wort, "Alles loeschen", Beenden mitten
+im Loeschen, das Thema "Glas". Gefuehrt wird es ueber test_manuell/pruef_hand.dart.
+
+INS PROTOKOLL KOMMEN NIE WOERTER, PASSWOERTER ODER IDS, nur ob etwas stimmt. Die Seite mit den
+zwoelf Woertern wird nie geoeffnet und nie fotografiert.
+
+UNTER LINUX ist es nur die Generalprobe fuer dieses Skript: ausgepackte Bauten in alt/ und neu/
+statt der Installer; alles, was Windows braucht, wird uebersprungen.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from contextlib import contextmanager
+from pathlib import Path
+
+WIN = sys.platform == "win32"
+SERVER = Path(__file__).resolve().parents[2] / "server"
+NAME, GEGEN = "bitdm-test", "bitdm-test-b"
+PASSWORT, PANIK = "ein ziemlich langes Passwort 123", "weg damit"
+ABLAGE = "flutter_secure_storage.dat"
+
+
+# ═════════════════════════════════════════════════════════════════ Protokoll
+
+class Protokoll:
+    def __init__(self, ordner: Path):
+        self.ordner = ordner
+        ordner.mkdir(parents=True, exist_ok=True)
+        self.zeilen: list[str] = []
+        self.gut = self.schlecht = 0
+
+    def schreib(self, zeile: str) -> None:
+        print(zeile, flush=True)
+        self.zeilen.append(zeile)
+        (self.ordner / "protokoll.md").write_text("\n".join(self.zeilen) + "\n", "utf-8")
+
+    def teil(self, name: str) -> None:
+        self.schreib(f"\n## {name}\n")
+
+    def pruefe(self, was: str, ja: bool, dazu: object = "") -> bool:
+        self.gut += bool(ja)
+        self.schlecht += not ja
+        self.schreib(f"- {'ok' if ja else '**FEHLER**'}: {was}{f' ({dazu})' if dazu != '' and not ja else ''}")
+        return bool(ja)
+
+    def notiz(self, was: str) -> None:
+        self.schreib(f"- {was}")
+
+
+P: Protokoll
+
+
+# ═════════════════════════════════════════════════════════════════ Ein BitDM
+
+class Bitdm:
+    def __init__(self, name: str, programm: Path):
+        self.name, self.programm = name, programm
+        self.probe = Path(tempfile.mkdtemp(prefix=f"probe-{name}-"))
+        self.daten = (Path(os.environ["APPDATA"]) / "com.bitdm" / name if WIN
+                      else self.probe / "daten" / "com.bitdm.bitdm")
+        self.p: subprocess.Popen | None = None
+        self.nr = 0
+
+    def start(self) -> "Bitdm":
+        for f in ("befehl", "antwort"):
+            (self.probe / f).unlink(missing_ok=True)
+        umgebung = {**os.environ, "BITDM_PROBE": str(self.probe)}
+        if not WIN:
+            umgebung["XDG_DATA_HOME"] = str(self.probe / "daten")
+        with (self.probe / "ausgabe.log").open("ab") as log:
+            self.p = subprocess.Popen([str(self.programm)], env=umgebung, stdout=log, stderr=log,
+                                      cwd=self.programm.parent)
+        return self
+
+    def ende(self) -> None:
+        """Hart, wie ueber den Task-Manager."""
+        if self.p:
+            self.p.kill()
+            self.p.wait(30)
+            self.p = None
+        time.sleep(0.3)
+
+    def tu(self, was: str, frist: float = 60, warten: bool = True, **angaben) -> dict:
+        self.nr += 1
+        antwort = self.probe / "antwort"
+        antwort.unlink(missing_ok=True)
+        (self.probe / "befehl.neu").write_text(json.dumps({"tu": was, "nr": self.nr, **angaben}), "utf-8")
+        os.replace(self.probe / "befehl.neu", self.probe / "befehl")
+        ende = time.monotonic() + frist
+        while warten and time.monotonic() < ende:
+            try:
+                a = json.loads(antwort.read_text("utf-8"))
+                if a.get("nr") == self.nr:
+                    return a
+            except (FileNotFoundError, PermissionError, ValueError):
+                pass
+            if self.p and self.p.poll() is not None:
+                return {"beendet": self.p.returncode}
+            time.sleep(0.03)
+        return {}
+
+    def warte_auf(self, wenn, frist: float = 60) -> dict:
+        """Bis [wenn] vom Stand gilt. Gibt den letzten zurueck, "traf" sagt, ob es dazu kam."""
+        ende = time.monotonic() + frist
+        while True:
+            a = self.tu("stand", frist=15)
+            a["traf"] = bool(a) and "beendet" not in a and bool(wenn(a))
+            if a["traf"] or time.monotonic() > ende or "beendet" in a:
+                return a
+            time.sleep(0.2)
+
+    def warte(self, frist: float = 60, **soll) -> dict:
+        return self.warte_auf(lambda a: all(a.get(k) == v for k, v in soll.items()), frist)
+
+    def dateien(self) -> list[str]:
+        """Was von jemandem erzaehlt. Die Sperrdatei und den Platz des Fensters legt auch ein
+        frisches BitDM an."""
+        return inhalt(self.daten)
+
+    def bild(self, datei: str) -> None:
+        try:
+            fotografiere(self, P.ordner / f"{datei}.png")
+        except Exception as e:  # noqa: BLE001 — ohne Bild geht die Pruefung weiter
+            P.notiz(f"kein Bild {datei} ({type(e).__name__})")
+        self.tu("bild", wohin=str(P.ordner / f"{datei}-innen.png"))
+
+
+def inhalt(ordner: Path) -> list[str]:
+    if not ordner.is_dir():
+        return []
+    return sorted(f.relative_to(ordner).as_posix() for f in ordner.rglob("*")
+                  if f.is_file() and not f.name.endswith(".sperre") and f.name != "fenster.ini")
+
+
+def fotografiere(b: Bitdm, ziel: Path) -> None:
+    if not WIN:
+        subprocess.run(["import", "-window", "root", str(ziel)], check=True, timeout=20)
+        return
+    u = ctypes.windll.user32
+    gefunden: list[int] = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def jedes(h, _):
+        pid = ctypes.c_ulong()
+        u.GetWindowThreadProcessId(ctypes.c_void_p(h), ctypes.byref(pid))
+        if pid.value == b.p.pid and u.IsWindowVisible(ctypes.c_void_p(h)):
+            gefunden.append(h)
+        return True
+
+    u.EnumWindows(jedes, 0)
+    if gefunden:
+        u.SetForegroundWindow(ctypes.c_void_p(gefunden[0]))
+        time.sleep(0.6)
+    subprocess.run(
+        ["powershell", "-NoProfile", "-Command",
+         "Add-Type -AssemblyName System.Windows.Forms, System.Drawing;"
+         "$r = [System.Windows.Forms.SystemInformation]::VirtualScreen;"
+         "$b = New-Object System.Drawing.Bitmap $r.Width, $r.Height;"
+         "[System.Drawing.Graphics]::FromImage($b).CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size);"
+         "$b.Save($env:ZIEL)"],
+        env={**os.environ, "ZIEL": str(ziel)}, check=True, timeout=60, capture_output=True)
+
+
+@contextmanager
+def festgehalten(datei: Path):
+    """Wie ein Virenscanner: solange kommt niemand anders heran."""
+    k = ctypes.windll.kernel32
+    k.CreateFileW.restype = ctypes.c_void_p
+    griff = k.CreateFileW(str(datei), 0x80000000, 0, None, 3, 0, None)
+    if griff in (None, ctypes.c_void_p(-1).value):
+        raise OSError(f"{datei.name} liess sich nicht festhalten")
+    try:
+        yield
+    finally:
+        k.CloseHandle(ctypes.c_void_p(griff))
+
+
+def richte_ein(installer: Path) -> None:
+    """Still, wie winget. Wartet, bis der Installer fertig ist."""
+    subprocess.run([str(installer), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER"],
+                   check=True, timeout=300)
+
+
+# ═════════════════════════════════════════════════════════════════ Pruefungen
+
+FELDER = ("bereit", "identitaet", "gesperrt", "speicherZu", "alteDaten", "fehler", "beendet")
+
+
+def lage(a: dict) -> dict:
+    return {k: a[k] for k in FELDER if a.get(k) is not None}
+
+
+def sieht_frisch_aus(a: dict) -> bool:
+    return bool(a.get("bereit")) and not any(
+        a.get(k) for k in ("identitaet", "gesperrt", "speicherZu", "alteDaten"))
+
+
+def ist_frisch(b: Bitdm, a: dict, was: str) -> None:
+    P.pruefe(f"{was}: die erste Seite wie frisch installiert", sieht_frisch_aus(a), lage(a))
+    P.pruefe(f"{was}: keine Datei mehr da", not b.dateien(), b.dateien())
+
+
+def verlauf(a: dict) -> list[str]:
+    return sorted(t for texte in a.get("verlauf", {}).values() for t in texte)
+
+
+def schreibe_hin_und_her(t: Bitdm, g: Bitdm, wann: str) -> None:
+    tid, gid = t.tu("stand")["id"], g.tu("stand")["id"]
+    for von, an, wohin, text in ((t, g, gid, f"{wann}: hin, äöü 😀"), (g, t, tid, f"{wann}: her")):
+        von.tu("senden", id=wohin, text=text)
+        P.pruefe(f"{wann}: Nachricht von {von.name} kommt an",
+                 an.warte_auf(lambda a, text=text: text in verlauf(a), 60)["traf"])
+
+
+def nur_einer_laeuft(t: Bitdm) -> None:
+    zweiter = subprocess.Popen([str(t.programm)], env={**os.environ, "BITDM_PROBE": str(t.probe)})
+    try:
+        zweiter.wait(20)
+        endet = True
+    except subprocess.TimeoutExpired:
+        zweiter.kill()
+        endet = False
+    P.pruefe("ein zweiter Start endet von selbst, das erste Fenster laeuft weiter",
+             endet and t.tu("stand").get("bereit") is True)
+
+
+def pruefe_ablage(t: Bitdm, id_: str, wallet: str) -> None:
+    """Identitaet und Wallet liegen in EINER Datei. Keine darf verschwinden."""
+    datei = t.daten / ABLAGE
+    if not P.pruefe("die Ablage liegt, wo sie immer lag", datei.is_file(), t.dateien()):
+        return
+    t.ende()
+    heil = datei.read_bytes()
+
+    def alles_da(was: str) -> None:
+        a = t.warte(60, bereit=True, identitaet=True)
+        P.pruefe(f"{was}: dieselbe Identitaet und dieselbe Wallet",
+                 a.get("id") == id_ and a.get("wallet") == wallet, lage(a))
+
+    def kommt_nicht_heran(was: str) -> None:
+        a = t.warte(60, speicherZu=True)
+        P.pruefe(f"Ablage {was}: BitDM sagt, dass es nicht herankommt, und bietet keinen ersten Start an",
+                 a["traf"] and not a.get("identitaet"), lage(a))
+
+    falsch = bytearray(heil)
+    falsch[-20] ^= 1
+    for was, kaputt in (("mit einem falschen Bit", bytes(falsch)), ("nur halb da", heil[: len(heil) // 2]),
+                        ("leer", b"")):
+        datei.write_bytes(kaputt)
+        t.start()
+        kommt_nicht_heran(was)
+        if was == "leer":
+            t.bild("ablage-kaputt")
+        t.ende()
+        P.pruefe(f"Ablage {was}: die Datei liegt unveraendert da",
+                 datei.is_file() and datei.read_bytes() == kaputt)
+    datei.write_bytes(heil)
+    t.start()
+    alles_da("die heile zurueckgelegt")
+    t.ende()
+
+    with festgehalten(datei):
+        t.start()
+        kommt_nicht_heran("lange von einem anderen Programm festgehalten")
+        t.ende()
+    P.pruefe("und danach ist sie unveraendert", datei.read_bytes() == heil)
+    with festgehalten(datei):
+        t.start()
+        time.sleep(1.2)
+    alles_da("nur beim Starten kurz festgehalten")
+
+
+def pruefe_beenden(t: Bitdm, vorlage: Path, wie_oft: int) -> None:
+    """Mitten im Loeschen beendet: danach ist alles weg oder alles heil, nie die Haelfte."""
+    ganz = inhalt(vorlage)
+    nach_dem_vermerk = [0, 2, 5, 10, 20, 35, 50, 80, 120, 200, 300, 500]
+    begonnen = davor = 0
+    for i in range(wie_oft):
+        t.ende()
+        shutil.rmtree(t.daten, ignore_errors=True)
+        shutil.copytree(vorlage, t.daten)
+        t.start()
+        if not t.warte(60, gesperrt=True)["traf"]:
+            P.pruefe(f"Lauf {i + 1}: startet gesperrt", False)
+            continue
+        t.tu("eingabe", warten=False, text=PANIK)
+        if i % 4 == 3:  # Auch davor, solange noch gerechnet wird.
+            time.sleep(0.15 * (i % 9))
+        else:
+            ende = time.monotonic() + 30
+            while time.monotonic() < ende and (t.daten / "bitdm.db").exists() and not any(t.daten.glob("rest-*")):
+                time.sleep(0.001)
+            time.sleep(nach_dem_vermerk[i % len(nach_dem_vermerk)] / 1000)
+        t.ende()
+        rest = t.dateien()
+        t.start()
+        if any(r.startswith("rest-") for r in rest) or any(g not in rest for g in ganz):
+            begonnen += 1
+            a = t.warte(60, bereit=True)
+            t.warte_auf(lambda _: not t.dateien(), 20)
+            if not sieht_frisch_aus(a) or t.dateien():
+                P.pruefe(f"Lauf {i + 1}, beendet bei {rest}: nach dem Neustart ist alles weg", False,
+                         f"{lage(a)}, noch da: {t.dateien()}")
+        else:
+            davor += 1
+            t.warte(60, gesperrt=True)
+            a = t.tu("entsperren", passwort=PASSWORT)
+            if a.get("ergebnis") is not True or not a.get("wallet"):
+                P.pruefe(f"Lauf {i + 1}, vor dem Loeschen beendet: alles ist noch da", False, lage(a))
+    P.pruefe(f"{wie_oft}-mal beendet: {begonnen}-mal mittendrin (danach muss alles weg sein), "
+             f"{davor}-mal davor (danach muss alles heil sein)", begonnen >= wie_oft // 3)
+
+
+# ═════════════════════════════════════════════════════════════════ Ablauf
+
+def ablauf(bauten: Path) -> None:
+    if WIN:
+        setups = sorted(bauten.glob(f"TEST-{NAME}-setup-*.exe"),
+                        key=lambda f: [int(x) for x in re.findall(r"\d+", f.stem.rsplit("-", 1)[1])])
+        if len(setups) != 2:
+            raise SystemExit(f"Gebraucht werden zwei Installer, da sind {len(setups)}.")
+        alt, neu = setups
+        gegen = next(d for d in bauten.glob(f"{GEGEN}-*") if d.is_dir()) / "bitdm.exe"
+        programm = Path(os.environ["LOCALAPPDATA"]) / "Programs" / f"BitDM TEST {NAME}" / "bitdm.exe"
+    else:
+        # Die Gegenseite braucht einen eigenen Schluesselbund: ein kleines Skript darum herum.
+        alt, neu, gegen = bauten / "alt", bauten / "neu", bauten / "gegenseite"
+        programm = Path(tempfile.mkdtemp(prefix="jetzt-")) / "b" / "bitdm"
+
+    def installiere(was: Path) -> None:
+        if WIN:
+            richte_ein(was)
+        else:
+            shutil.rmtree(programm.parent, ignore_errors=True)
+            shutil.copytree(was, programm.parent, symlinks=True)
+
+    P.teil("Die alte Fassung installieren und einrichten")
+    installiere(alt)
+    if not P.pruefe("der Installer legt BitDM ab", programm.is_file()):
+        return
+    t, g = Bitdm(NAME, programm), Bitdm(GEGEN, gegen)
+    for b in (t, g):
+        if b.dateien():
+            raise SystemExit(f"{b.name} hat hier schon Daten. Nur auf einem frischen Rechner.")
+    a = t.start().warte(120, bereit=True)
+    if not P.pruefe("startet", a["traf"], lage(a)):
+        return
+    t.bild("alt-start")
+    g.start().warte(120, bereit=True)
+    for b in (t, g):
+        a = b.tu("anlegen")
+        P.pruefe(f"{b.name}: Identitaet angelegt", a.get("identitaet") is True, a.get("ausnahme"))
+    P.pruefe("Wallet angelegt", bool(t.tu("wallet").get("wallet")))
+    tid, gid = t.tu("stand")["id"], g.tu("stand")["id"]
+    t.tu("kontakt", id=gid)
+    P.pruefe("die Anfrage kommt an",
+             g.warte_auf(lambda a: any(k["id"] == tid for k in a["kontakte"]), 60)["traf"])
+    g.tu("annehmen", id=tid)
+    P.pruefe("beide sind Kontakte", t.warte_auf(
+        lambda a: any(k["id"] == gid and k["zustand"] == "active" for k in a["kontakte"]), 60)["traf"])
+    schreibe_hin_und_her(t, g, "vor dem Update")
+    vorher = t.tu("stand")
+    t.ende()
+
+    P.teil("Update auf die neue Fassung, mit Daten")
+    installiere(neu)
+    a = t.start().warte(120, bereit=True, identitaet=True)
+    P.pruefe("startet mit derselben Identitaet", a["traf"] and a.get("id") == vorher["id"], lage(a))
+    P.pruefe("dieselbe Wallet", a.get("wallet") == vorher["wallet"])
+    P.pruefe("derselbe Verlauf", verlauf(a) == verlauf(vorher))
+    schreibe_hin_und_her(t, g, "nach dem Update")
+    if WIN:
+        nur_einer_laeuft(t)
+    t.bild("neu-normal")
+
+    P.teil("Thema „Glas“")
+    for thema, bild in (("liquidGlass", "neu-glas"), ("papier", "neu-papier")):
+        a = t.tu("thema", thema=thema)
+        time.sleep(2)
+        P.pruefe(f"Thema {thema} gewaehlt, BitDM laeuft weiter", t.tu("stand").get("thema") == thema,
+                 a.get("ausnahme"))
+        t.bild(bild)
+
+    if WIN:
+        P.teil("Schlüsselablage")
+        pruefe_ablage(t, vorher["id"], vorher["wallet"])
+
+    P.teil("Sperren")
+    a = t.tu("sperre", passwort=PASSWORT, panik=PANIK, frist=120)
+    P.pruefe("App-Passwort und Panik-Wort eingerichtet", a.get("ergebnis") is True, a.get("ausnahme"))
+    t.ende()
+    a = t.start().warte(60, gesperrt=True)
+    P.pruefe("nach dem Neustart gesperrt", a["traf"], lage(a))
+    t.bild("neu-gesperrt")
+    P.pruefe("ein falsches Passwort oeffnet nicht",
+             t.tu("entsperren", passwort="ganz falsch").get("gesperrt") is True)
+    a = t.tu("entsperren", passwort=PASSWORT)
+    P.pruefe("das richtige oeffnet, Identitaet und Wallet sind da",
+             a.get("ergebnis") is True and a.get("id") == vorher["id"] and a.get("wallet") == vorher["wallet"],
+             lage(a))
+    t.ende()
+    # Ein Anhang im Klartext, wie ihn ein Absturz zuruecklaesst.
+    (t.daten / "anhaenge").mkdir(exist_ok=True)
+    (t.daten / "anhaenge" / "alt").write_text("klartext", "utf-8")
+    vorlage = Path(tempfile.mkdtemp(prefix="vorlage-")) / "daten"
+    shutil.copytree(t.daten, vorlage)
+
+    P.teil("Panik-Wort")
+    t.start().warte(60, gesperrt=True)
+    t.tu("eingabe", warten=False, text=PANIK)
+    a = t.warte(60, bereit=True, identitaet=False, gesperrt=False)
+    t.warte_auf(lambda _: not t.dateien(), 15)
+    ist_frisch(t, a, "gleich danach")
+    t.bild("panik-danach")
+    t.ende()
+    ist_frisch(t, t.start().warte(60, bereit=True), "nach dem Neustart")
+
+    P.teil("„Alles löschen“")
+    t.tu("anlegen")
+    P.pruefe("neu eingerichtet", bool(t.tu("wallet").get("wallet")))
+    if WIN:
+        (t.daten / "anhaenge").mkdir(exist_ok=True)
+        offen = t.daten / "anhaenge" / "offen"
+        offen.write_text("offen in einem anderen Programm", "utf-8")
+        with festgehalten(offen):
+            a = t.tu("loeschen", frist=90)
+            P.pruefe("eine Datei ist woanders offen: alles andere ist trotzdem weg",
+                     a.get("identitaet") is False
+                     and not any((t.daten / d).exists() for d in (ABLAGE, "bitdm.db", "bitdm-faecher.json")),
+                     t.dateien())
+            t.ende()
+        a = t.start().warte(60, bereit=True)
+        t.warte_auf(lambda _: not t.dateien(), 30)
+        ist_frisch(t, a, "danach neu gestartet")
+        t.tu("anlegen")
+    t.tu("loeschen", frist=90)
+    ist_frisch(t, t.warte(30, bereit=True, identitaet=False), "gleich danach")
+
+    P.teil("Mitten im Löschen beendet")
+    if WIN:
+        pruefe_beenden(t, vorlage, int(os.environ.get("BITDM_BEENDEN", "36")))
+    else:
+        P.notiz("nur unter Windows: ein Schluesselbund laesst sich nicht zuruecklegen wie eine Datei")
+    t.ende()
+    g.ende()
+
+
+@contextmanager
+def server():
+    """Relay 8080 und Zwischenlager 8099, wie sie der Testbau eingebaut hat."""
+    with (P.ordner / "server.log").open("wb") as log:
+        p = subprocess.Popen([sys.executable, str(SERVER / "tools" / "testaufbau.py")], stdout=log, stderr=log,
+                             env={**os.environ, "PYTHONUTF8": "1"})
+        try:
+            for _ in range(60):
+                if p.poll() is not None:
+                    raise SystemExit("Der Test-Relay startet nicht, siehe server.log.")
+                try:
+                    urllib.request.urlopen("http://127.0.0.1:8080/", timeout=2).close()
+                    break
+                except urllib.error.HTTPError:
+                    break  # Er antwortet, das genuegt.
+                except OSError:
+                    time.sleep(1)
+            yield
+        finally:
+            if WIN:  # Sonst ueberleben die beiden Dienste darin.
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
+            p.terminate()
+
+
+def main() -> int:
+    global P
+    P = Protokoll(Path(sys.argv[2]).resolve())
+    P.schreib(f"# Prüflauf {'Windows' if WIN else '(Generalprobe unter Linux)'}, "
+              f"{time.strftime('%d.%m.%Y, %H:%M')} Uhr")
+    if WIN:
+        P.schreib(f"\nWindows {'.'.join(map(str, sys.getwindowsversion()[:3]))}")
+    try:
+        with server():
+            ablauf(Path(sys.argv[1]).resolve())
+    except BaseException as e:
+        P.pruefe("der Prüflauf kam bis zum Ende", False, f"{type(e).__name__}: {e}")
+        raise
+    finally:
+        P.schreib(f"\n**{P.gut} ok, {P.schlecht} Fehler**")
+    return 1 if P.schlecht else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
