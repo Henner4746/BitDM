@@ -15,12 +15,7 @@ extension _SicherungAblauf on _HomeState {
   /// Sagt, was herauskam. EINE MELDUNG ERSETZT DIE VORIGE: sonst stand nach
   /// einem geglueckten zweiten Versuch noch "nicht gespeichert" da, und das
   /// "Gespeichert" kam erst, wenn der alte Satz abgelaufen war.
-  void _sicherungMelden(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
+  void _sicherungMelden(String text) => _hinweis(text, dauer: const Duration(seconds: 4));
 
   /// Der rote Satz unter den Knoepfen gilt dem VORIGEN Versuch.
   void _vergissSicherungsfehler() {

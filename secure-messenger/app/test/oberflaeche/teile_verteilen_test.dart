@@ -103,6 +103,28 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   }, plattform: TargetPlatform.android);
 
+  aufPlattform('OHNE NETZ STEHT NICHT "GESENDET" DA, und die Meldung liegt ueber dem Blatt',
+      (tester) async {
+    final griff = tester.ensureSemantics();
+    final st = await _oeffneBlatt(tester);
+    await tester.runAsync(() => st.core.disconnect());
+    await warte(tester);
+    await _waehle(tester, 0, demoZwei);
+    await tester.tap(find.text('Send'));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_imTeil(0, 'Sent to'), findsNothing, reason: 'der Teil liegt noch hier');
+    expect(_imTeil(0, 'as soon as there is a connection'), findsOneWidget);
+    expect(find.semantics.byLabel(textFuer('en', 'n_notfall.teilWartetSatz')), findsOne,
+        reason: 'die Meldung lag hinter dem Blatt');
+    // Er geht hinaus: das Blatt sagt es, ohne dass jemand etwas tut.
+    await warte(tester, 1600);
+    expect(_imTeil(0, 'Sent to'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    griff.dispose();
+  }, plattform: TargetPlatform.android);
+
   aufPlattform('BLATT ZU, WAEHREND EIN TEIL NOCH KOPIERT WIRD: KEIN FEHLER',
       (tester) async {
     // Die Ablage antwortet erst, wenn das Blatt laengst zu ist.

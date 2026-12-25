@@ -263,13 +263,7 @@ extension _AnhangMehr on _HomeState {
   }
 
   /// Wie [_hinweis], aber lang genug fuer einen Pfad.
-  void _hinweisLang(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-          SnackBar(content: Text(text), duration: const Duration(seconds: 6)));
-  }
+  void _hinweisLang(String text) => _hinweis(text, dauer: const Duration(seconds: 6));
 
   // ═══════════════════════════════════════════════ Von selbst holen
 

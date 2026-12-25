@@ -26,6 +26,7 @@ import 'oberflaeche/apple_teile.dart';
 import 'oberflaeche/eingabetaste.dart' show ausfuellen;
 import 'oberflaeche/feldname.dart';
 import 'oberflaeche/markierbar.dart';
+import 'oberflaeche/meldung.dart';
 
 /// Was diese Oberflaeche vom Hauptbildschirm braucht: Farben, Texte,
 /// Schriften und den Hinweiskasten. Als Buendel, weil die Bausteine dort
@@ -184,13 +185,11 @@ class _GeraeteInhalt extends StatelessWidget {
 
   Future<void> _versuche(BuildContext context, Future<void> Function() tu) async {
     // Vorher geholt: "Dieses Geraet abmelden" schliesst das Fenster gleich.
-    final melder = ScaffoldMessenger.maybeOf(context);
+    final melder = Melder.von(context);
     try {
       await tu();
     } catch (_) {
-      if (melder != null && melder.mounted) {
-        melder.showSnackBar(SnackBar(content: Text(stil.t('geraeteFehler'))));
-      }
+      melder.melde(stil.t('geraeteFehler'), dauer: const Duration(seconds: 6));
     }
   }
 

@@ -126,6 +126,7 @@ import 'home/ios_hinweis.dart';
 import 'leisten_saeule.dart';
 import 'lesbar.dart';
 import 'markierbar.dart';
+import 'meldung.dart';
 import 'listenzeit.dart';
 import 'meldetexte.dart';
 import 'stick_meldung.dart';
@@ -933,6 +934,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       });
     }
     ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+    Melder.raeume();
     sheet = false;
     panic = false;
     lockFehler = null;
