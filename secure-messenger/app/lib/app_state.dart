@@ -6567,7 +6567,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   /// Was man sieht, solange BitDM zu ist — siehe app_state_anzeige.dart.
   ///
-  /// Wo Sprache und Thema fuer den Sperrbildschirm liegen. Null in Tests.
+  /// Wo das Aussehen des Sperrbildschirms liegt. Null in Tests.
   FachAblage? anzeigeAblage;
   AnzeigeMerker? _anzeigeMerker;
   Future<void> _anzeigeLauf = Future<void>.value();

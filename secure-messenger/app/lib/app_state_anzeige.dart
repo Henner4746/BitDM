@@ -4,20 +4,27 @@
 // [AppState.notifyListeners].
 //
 //   * DIE VORSCHAU in der App-Uebersicht des Telefons (Fensterschutz.kt);
-//   * SPRACHE UND THEMA des Sperrbildschirms. Beide stehen in der
-//     verschluesselten Datenbank, und die ist gesperrt noch zu: bis 22.12.2026
-//     kam der Sperrbildschirm nach jedem Kaltstart in der Sprache des Geraets
-//     und im Grundthema, egal was gewaehlt war.
+//   * SPRACHE, THEMA, SCHRIFTGROESSE UND KONTRAST des Sperrbildschirms. Sie
+//     stehen in der verschluesselten Datenbank, und die ist gesperrt noch zu:
+//     bis 22.12.2026 kam der Sperrbildschirm nach jedem Kaltstart in der Sprache
+//     des Geraets und im Grundthema, egal was gewaehlt war, und bis 25.12.2026
+//     mit gewoehnlicher Schrift.
 
 part of 'app_state.dart';
 
-/// Sprache und Thema, und SONST NICHTS: das liegt unverschluesselt neben der
-/// Fachdatei. Wer hier etwas dazulegt, legt es offen.
+/// Was der Sperrbildschirm zum Zeichnen braucht, und SONST NICHTS: das liegt
+/// unverschluesselt neben der Fachdatei. Wer hier etwas dazulegt, legt es offen.
 class AnzeigeMerker {
-  const AnzeigeMerker({this.sprache, this.thema});
+  const AnzeigeMerker(
+      {this.sprache, this.thema, this.schrift = 'normal', this.kontrast = false});
 
   final String? sprache;
   final String? thema;
+
+  /// Wie [AppPreferences.schriftGroesse] und [AppPreferences.hoherKontrast].
+  /// Steht nur da, wenn es von der Vorgabe abweicht.
+  final String schrift;
+  final bool kontrast;
 
   static const String dateiname = 'bitdm-anzeige.json';
 
@@ -28,15 +35,20 @@ class AnzeigeMerker {
   String alsText() => jsonEncode({
         if (sprache != null) 'sprache': sprache,
         if (thema != null) 'thema': thema,
+        if (schrift != 'normal') 'schrift': schrift,
+        if (kontrast) 'kontrast': true,
       });
 
   /// Wirft nie: ein kaputter Zettel ist so gut wie keiner.
   static AnzeigeMerker ausText(String text) {
     try {
       final j = jsonDecode(text) as Map;
-      final s = j['sprache'], t = j['thema'];
+      final s = j['sprache'], t = j['thema'], g = j['schrift'];
       return AnzeigeMerker(
-          sprache: s is String ? s : null, thema: t is String ? t : null);
+          sprache: s is String ? s : null,
+          thema: t is String ? t : null,
+          schrift: g is String ? g : 'normal',
+          kontrast: j['kontrast'] == true);
     } catch (_) {
       return const AnzeigeMerker();
     }
@@ -44,10 +56,14 @@ class AnzeigeMerker {
 
   @override
   bool operator ==(Object other) =>
-      other is AnzeigeMerker && other.sprache == sprache && other.thema == thema;
+      other is AnzeigeMerker &&
+      other.sprache == sprache &&
+      other.thema == thema &&
+      other.schrift == schrift &&
+      other.kontrast == kontrast;
 
   @override
-  int get hashCode => Object.hash(sprache, thema);
+  int get hashCode => Object.hash(sprache, thema, schrift, kontrast);
 }
 
 extension AnzeigeWennZu on AppState {
@@ -75,6 +91,16 @@ extension AnzeigeWennZu on AppState {
       ? einstellungen.thema
       : _anzeigeMerker?.thema ?? einstellungen.thema;
 
+  /// Die Schriftgroesse der App, als Stufe ([schriftFaktorVon]).
+  String get anzeigeSchrift => _einstellungenBekannt
+      ? einstellungen.schriftGroesse
+      : _anzeigeMerker?.schrift ?? einstellungen.schriftGroesse;
+
+  /// "Hoher Kontrast".
+  bool get anzeigeKontrast => _einstellungenBekannt
+      ? einstellungen.hoherKontrast
+      : _anzeigeMerker?.kontrast ?? einstellungen.hoherKontrast;
+
   /// Liest den Zettel. Vor dem ersten Bild (main.dart).
   Future<void> ladeAnzeige() async {
     final a = anzeigeAblage;
@@ -100,7 +126,10 @@ extension AnzeigeWennZu on AppState {
       neu = null;
     } else if (_einstellungenBekannt) {
       neu = AnzeigeMerker(
-          sprache: einstellungen.sprache, thema: einstellungen.thema);
+          sprache: einstellungen.sprache,
+          thema: einstellungen.thema,
+          schrift: einstellungen.schriftGroesse,
+          kontrast: einstellungen.hoherKontrast);
     } else {
       return;
     }
@@ -117,7 +146,7 @@ extension AnzeigeWennZu on AppState {
         try {
           m == null ? a?.loesche() : await a?.schreibe(m.alsText());
         } catch (_) {
-          // Kein Platz, keine Rechte: nur die Sprache am Sperrbildschirm.
+          // Kein Platz, keine Rechte: nur das Aussehen des Sperrbildschirms.
         }
       });
 

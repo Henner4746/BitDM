@@ -239,8 +239,9 @@ Future<void> main(List<String> args) async {
     // MissingPluginException ins Protokoll.
     ..funk = _aufAndroid ? (Nahfunk()..horcheAuf()) : null;
 
-  // DER SPERRBILDSCHIRM in der gewaehlten Sprache und im gewaehlten Thema.
-  // Beides steht sonst nur in der Datenbank, und die ist dann noch zu.
+  // DER SPERRBILDSCHIRM in der gewaehlten Sprache, im gewaehlten Thema, so gross
+  // und kraeftig wie eingestellt. Das steht sonst nur in der Datenbank, und die
+  // ist dann noch zu.
   zustand.anzeigeAblage = kIsWeb
       ? browserFachAblage(AnzeigeMerker.dateiname)
       : AnzeigeMerker.ablageIn(ablageWeg);
@@ -267,7 +268,8 @@ Future<void> main(List<String> args) async {
     // Ueberall sonst heisst es "Glas", und BitDM zeichnet es selbst.
     await EigenerGlasStand.starte();
   }
-  for (final thema in bauThemen(glas: Glas.instanz.stand.value)) {
+  for (final thema in bauThemen(
+      glas: Glas.instanz.stand.value, hoherKontrast: zustand.anzeigeKontrast)) {
     if (thema.id == zustand.anzeigeThemaId) anzeigeThema.value = thema;
   }
 
@@ -356,7 +358,6 @@ class BitApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: state,
       builder: (_, _) {
-        final e = state.einstellungen;
         return ValueListenableBuilder<Thema>(
           valueListenable: anzeigeThema,
           builder: (_, thema, _) => MaterialApp(
@@ -367,14 +368,14 @@ class BitApp extends StatelessWidget {
                 state.anzeigeSprache, WidgetsBinding.instance.platformDispatcher.locale),
             supportedLocales: appSprachen,
             localizationsDelegates: appSprachpakete,
-            theme: switch ((lesbarePalette(thema.pal, hoch: e.hoherKontrast), thema.apple)) {
+            theme: switch ((lesbarePalette(thema.pal, hoch: state.anzeigeKontrast), thema.apple)) {
               (final p, final apple?) => appleThemaDaten(p, apple),
               (final p, _) => bitThema(p,
                   dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),
             },
             builder: (context, kind) {
               final schrift = LesbarSkalierer(
-                  MediaQuery.textScalerOf(context), schriftFaktorVon(e.schriftGroesse));
+                  MediaQuery.textScalerOf(context), schriftFaktorVon(state.anzeigeSchrift));
               return MediaQuery(
                 data: MediaQuery.of(context).copyWith(
                     textScaler:

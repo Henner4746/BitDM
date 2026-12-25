@@ -1,6 +1,6 @@
 // anzeige_gesperrt_test.dart — was man von BitDM sieht, solange es zu ist:
 // kein Chat in der App-Uebersicht, und der Sperrbildschirm in der gewaehlten
-// Sprache und im gewaehlten Thema.
+// Sprache, im gewaehlten Thema und so gross und kraeftig wie eingestellt.
 //
 // DIE FEHLER, DIE DAS ABFAENGT (Nachttest vom 22.12.2026): wer Screenshots
 // erlaubte, sah in der Uebersicht den letzten Chat der gesperrten App. Und
@@ -163,10 +163,64 @@ void main() {
       return st;
     }
 
-    test('DER ZETTEL ENTHAELT NUR SPRACHE UND THEMA', () async {
+    // FUNKTIONSTEST 25.12.2026: mit "Sehr gross" stand der Sperrbildschirm nach
+    // einem Neustart wieder klein da. Wer die grosse Schrift braucht, braucht
+    // sie dort zuerst.
+    testWidgets('KALTSTART: AUCH DIE GROSSE SCHRIFT UND DER HOHE KONTRAST GELTEN SCHON',
+        (tester) async {
+      Future<(double, Color, String)> bild(AppState st) async {
+        await tester.pumpWidget(BitApp(state: st));
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(ruhe);
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+        expect(st.gesperrt, isTrue);
+        final wort = find.text('GESPERRT');
+        final e = tester.element(wort);
+        final r = (
+          MediaQuery.textScalerOf(e).scale(20),
+          Theme.of(e).colorScheme.outline,
+          // Die eigenen Texte fragen nicht das Theme, sondern die Palette.
+          tester.widgetList<Text>(find.byType(Text)).map((w) => '${w.style?.color}').join(' '),
+        );
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 2));
+        return r;
+      }
+
+      late AppState st;
+      await tester.runAsync(() async {
+        await eingerichtet();
+        st = await starte(zu: true);
+      });
+      final gewoehnlich = await bild(st);
+
+      late AppState offen;
+      await tester.runAsync(() async {
+        offen = await starte();
+        await offen.setzeEinstellungen(offen.einstellungen.copyWith(
+            sprache: 'de', thema: 'papier', schriftGroesse: 'sehrgross', hoherKontrast: true));
+        await ruhe();
+        await offen.sperreWieder();
+      });
+      final imLauf = await bild(offen);
+      expect(imLauf.$1, greaterThan(gewoehnlich.$1));
+      expect(imLauf.$2, isNot(gewoehnlich.$2));
+      expect(imLauf.$3, isNot(gewoehnlich.$3));
+
+      await tester.runAsync(() async => st = await starte(zu: true));
+      expect(await bild(st), imLauf, reason: 'nach dem Neustart anders als davor');
+    });
+
+    test('DER ZETTEL ENTHAELT NUR, WAS DER SPERRBILDSCHIRM ZUM ZEICHNEN BRAUCHT', () async {
       await eingerichtet();
       expect(zettel.existiert(), isTrue);
       expect(jsonDecode(await zettel.lies()), {'sprache': 'de', 'thema': 'papier'});
+      const alles = AnzeigeMerker(
+          sprache: 'de', thema: 'papier', schrift: 'gross', kontrast: true);
+      expect(jsonDecode(alles.alsText()),
+          {'sprache': 'de', 'thema': 'papier', 'schrift': 'gross', 'kontrast': true});
+      expect(AnzeigeMerker.ausText(alles.alsText()), alles);
     });
 
     test('OHNE SPERRE GIBT ES KEINEN ZETTEL, und mit der letzten geht er weg', () async {

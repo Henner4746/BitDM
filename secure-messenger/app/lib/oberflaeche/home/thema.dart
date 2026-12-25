@@ -111,7 +111,7 @@ extension _Thema on _HomeState {
     }
     // "HOHER KONTRAST" steckt in "Liquid Glass" in den Farben selbst: Kopf, Liste und
     // Schreibzeile stehen auf Glas und fragen die Palette [p] nicht.
-    if (_apple case final f? when f.hoch != e.hoherKontrast) {
+    if (_apple case final f? when f.hoch != st.anzeigeKontrast) {
       _baueThemenNeu();
       if (_vonThema == null) anzeigeThema.value = _thema;
     }
@@ -130,7 +130,7 @@ extension _Thema on _HomeState {
     final roh = _vonThema == null
         ? _thema.pal
         : Pal.lerp(_vonThema!.pal, _thema.pal, Curves.easeInOut.transform(_wechsel.value));
-    final hoch = st.einstellungen.hoherKontrast;
+    final hoch = st.anzeigeKontrast;
     // Ausserhalb eines Wechsels ist [roh] immer dieselbe const-Instanz; im
     // Wechsel entsteht pro Zugriff eine neue und wird eben neu gerechnet.
     if (identical(roh, _lesbarVon) && hoch == _lesbarHoch) return _lesbarErgebnis!;
@@ -153,7 +153,7 @@ extension _Thema on _HomeState {
     _themen = bauThemen(
         systemAkzent: _systemAkzent,
         glas: _glasStand,
-        hoherKontrast: st.einstellungen.hoherKontrast);
+        hoherKontrast: st.anzeigeKontrast);
     if (_thema.apple != null) {
       _thema = _themen.firstWhere((t) => t.id == _thema.id, orElse: () => _thema);
     }
