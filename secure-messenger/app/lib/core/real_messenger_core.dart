@@ -706,6 +706,10 @@ class RealMessengerCore implements MessengerCore {
           'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
           ['wallet_zahlungen', json]));
 
+  /// Was sich die Oberflaeche merken will, unter [name]. Null loescht es.
+  String? vermerk(String name) => _db?.meta('vermerk:$name');
+  void setzeVermerk(String name, String? wert) => _schreibeMeta('vermerk:$name', wert);
+
   /// Vergisst den Ablageschluessel — mit Nullen ueberschrieben, nicht nur
   /// losgelassen. Laufende Arbeiten haben ihre eigene Kopie ([_ruheKopie]).
   void _vergissRuheSchluessel() {
