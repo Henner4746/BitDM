@@ -729,7 +729,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     st.addListener(_aktualisiere);
     st.frageOhneBereinigung = _frageMetadaten;
     // Schon das erste Bild so, wie es zuletzt war (main.dart, ladeAnzeige).
-    if (anzeigeThema.value.id == st.anzeigeThemaId) _thema = _gewaehltesThema;
+    if (anzeigeThema.value.id == st.anzeigeThemaId) {
+      _thema = _gewaehltesThema;
+      _ziehThemaNach();
+    }
     lang = st.anzeigeSprache ?? lang;
     // Material You: die Akzentfarbe des Systems faerbt die Material-Themen.
     unawaited(SystemFarbe.akzent().then((farbe) {

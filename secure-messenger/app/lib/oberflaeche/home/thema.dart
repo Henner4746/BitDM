@@ -159,6 +159,20 @@ extension _Thema on _HomeState {
     }
   }
 
+  /// ZWISCHEN START UND DIESER SEITE KOENNEN STUNDEN LIEGEN: Android weckt BitDM ohne
+  /// Bildschirm, und wer es abends oeffnet, hat inzwischen ein dunkles System. Die Seite nimmt
+  /// den neuen Stand, aber Knoepfe und Dialoge holen ihre Farben aus [anzeigeThema], und das
+  /// stammt noch vom Start: dunkle Schrift auf dunklem Grund.
+  ///
+  /// Erst nach dem Bild: die App darueber baut gerade.
+  void _ziehThemaNach() {
+    final hier = _thema.apple, dort = anzeigeThema.value.apple;
+    if (hier == null || hier.hoch == dort?.hoch && hier.stand == dort?.stand) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _vonThema == null && _thema.apple != null) anzeigeThema.value = _thema;
+    });
+  }
+
   /// Nimmt einen neuen Stand vom Mac: hell oder dunkel, eine andere Akzentfarbe,
   /// die Bedienungshilfen, ein Fenster, das nach hinten geht.
   void _nimmGlasStand() {

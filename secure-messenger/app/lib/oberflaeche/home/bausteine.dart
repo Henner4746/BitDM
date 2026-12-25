@@ -457,7 +457,8 @@ extension _Bausteine on _HomeState {
           Text(text, style: mono(size: 11.5, color: p.tintInk, height: 1.45)),
           if (knopf != null) ...[
             const SizedBox(height: 6),
-            Text('$knopf ›',
+            // Mit festem Leerzeichen: allein in der naechsten Zeile sagte der Pfeil nichts.
+            Text('$knopf\u00A0›',
                 style: mono(size: 12, weight: FontWeight.w600, color: p.tintInk, height: 1.45)
                     .copyWith(
                         decoration: hervor ? TextDecoration.underline : TextDecoration.none)),
