@@ -6,33 +6,21 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 
 ## Nächste Fassung (noch nicht erschienen)
 
-**BitDM für den Mac: das Thema „Liquid Glass“.** Du findest es unter Einstellungen › Erscheinungsbild, ab macOS 26. Von selbst ist es nicht gewählt.
+**Nachrichten über Bluetooth (Android): Aktualisiert beide Handys.** Alte und neue Versionen sehen sich über Bluetooth nicht. Nachrichten gehen dann über den Server oder warten.
 
-- BitDM sieht damit aus wie ein Programm von Apple: Seitenleiste, Kopfzeile und Schreibzeile schweben als echtes Glas, und die Nachrichten laufen darunter durch.
-- Schrift, Zeichen und Farben kommen vom Mac. Stellst du ihn auf Dunkel oder änderst die Akzentfarbe, zieht BitDM sofort mit.
-- Chats, Menüs, Fenster, Einstellungen, Einrichtung und Sperrbildschirm haben alle dieselbe Form.
-- Hast du in den Bedienungshilfen „Transparenz reduzieren“ oder „Kontrast erhöhen“ an, bleibt alles deckend.
-- Alle anderen Themen sehen aus wie vorher.
+- Über Bluetooth ist jetzt auch alles verschlüsselt, was neben dem Text mitgeht.
+- Auf Wunsch reicht dein Handy Nachrichten für andere weiter und andere deine. Ab Werk ist das aus, BitDM fragt einmal.
 
-**Außerdem am Mac, in jedem Thema:**
-
-- Ein verdecktes Passwort bekommen auch die Bedienungshilfen nur als Punkte. Bisher konnte VoiceOver oder ein Programm mit diesem Recht es mitlesen.
-- Öffnest du eine Datei aus einem Chat, trägt BitDM ihren Namen nicht mehr unter „Benutzte Objekte“ im Apple-Menü ein. Das Programm, das sie öffnet, tut es vielleicht selbst; das steht jetzt in der Hilfe unter „Was BitDM nicht kann“.
-- Touch ID heißt auch so, und die Menüs oben sind auf Deutsch.
-
-**Löschen:**
-
-- „Alles löschen“, Panik-Wort und Fernlöschung löschen Nachrichten und Dateien sofort und warten nicht mehr auf den Schlüsselspeicher des Systems. Wird BitDM dabei beendet, bringt der nächste Start es zu Ende.
-- Unter Linux fragt das System bei Panik-Wort und Fernlöschung nicht nach dem Schlüsselbund. Ist er gesperrt, entfernt BitDM seinen Eintrag, sobald er offen ist. Danach bleibt auch kein leerer Eintrag zurück.
-- Nach dem Ändern des App-Passworts gilt das neue sofort, wenn BitDM dich um eine Bestätigung bittet.
-
-**Das Thema „Glas“ für Android, Windows, Linux und den Browser.** Es sieht aus wie „Liquid Glass“ auf dem Mac und dem iPhone. Du findest es unter Einstellungen › Erscheinungsbild. Von selbst ist es nicht gewählt.
+**Das Thema „Glas“ für Android, Windows, Linux und den Browser.** Es ist Apples „Liquid Glass“ nachempfunden. Du wählst es beim Erscheinungsbild, von selbst ist es nicht an.
 
 - Kopfzeile, Schreibfeld, Leisten und Menüs sind aus klarem Glas. Deine Nachrichten laufen darunter durch und werden am Rand sichtbar gebrochen.
-- Auf dem Handy ist BitDM damit aufgebaut wie auf dem iPhone: große Überschriften, eine schwebende Leiste unten, Zurückwischen vom Rand. Am PC steht die Chatliste wie am Mac in einer Seitenleiste.
+- Auf dem Handy bekommt BitDM damit große Überschriften, eine schwebende Leiste unten und Zurückwischen vom Rand. Am PC steht die Chatliste in einer Seitenleiste.
 - Hell und Dunkel folgen deinem Gerät, auch während BitDM offen ist. Bei hohem Kontrast sind alle Flächen deckend.
 - Ruckelt das Rollen, probiert BitDM von selbst eine einfachere Fassung und behält sie nur, wenn es damit besser läuft.
 - Der Browser lädt Schrift und Zeichen dafür erst, wenn du die Einstellungen öffnest, denn dort steht die Themenauswahl. Vorher holt er davon nichts.
+
+<!-- PLATZHALTER: umgebaute Einstellungen (Übersicht mit Unterseiten und Suche).
+     Hier eintragen, sobald der Umbau übernommen ist. Vor dem Erscheinen ersetzen oder löschen. -->
 
 **Fotos und Dateien im Browser.** Die Web-App kann jetzt, was bisher nur die App konnte:
 
@@ -40,12 +28,98 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Im Speicher des Browsers liegen sie nur verschlüsselt. Geöffnet wird dort nichts, nur heruntergeladen.
 - Die Sicherung kann die Dateien mitnehmen.
 - Eine Meldung im Browser holt beim Antippen das Fenster mit BitDM nach vorn. Sie kommt auch, wenn das Fenster offen, aber verdeckt ist.
-- Auf Wunsch meldet sich der Browser auch, wenn BitDM geschlossen ist. Ab Werk ist das aus. Schaltest du es ein, reichen Apple, Google oder Mozilla einen leeren Anstoß weiter ([was sie dabei sehen](secure-messenger/docs/WEB-PUSH.md)).
+- Auf Wunsch meldet sich der Browser auch, wenn BitDM geschlossen ist. Ab Werk ist das aus. Schaltest du es ein, reichen Apple, Google oder Mozilla einen leeren Anstoß weiter ([was sie dabei sehen](secure-messenger/docs/WEB-PUSH.md)). In Edge gibt es das nicht.
 
-**Nachrichten über Bluetooth (Android): Aktualisiert beide Handys.** Alte und neue Versionen sehen sich über Bluetooth nicht. Nachrichten gehen dann über den Server oder warten.
+**Außerdem im Browser:**
 
-- Über Bluetooth ist jetzt auch alles verschlüsselt, was neben dem Text mitgeht.
-- Auf Wunsch reicht dein Handy Nachrichten für andere weiter und andere deine. Ab Werk ist das aus, BitDM fragt einmal.
+- Ist der Speicher des Browsers voll, geht nichts mehr verloren. BitDM sagt es, sendet solange nichts und macht von selbst weiter, sobald wieder Platz ist.
+- „Alles löschen“ sagt es, wenn der Browser noch etwas behält. Beim nächsten Laden räumt BitDM den Rest weg.
+- Nach rechts wischen zum Antworten geht jetzt auch hier, und am PC kannst du mehrere Zeilen schreiben.
+- Mit Vorlesehilfe kommt das Getippte auch in Safari an, und auch dann, wenn du aus einem anderen Tab zurückkommst.
+- Der Browser bietet in den Textfeldern von BitDM kein Ausfüllen mehr an.
+
+**Später senden.**
+
+- Auf Deutsch gelten immer 24 Stunden, auch wenn dein Gerät eine 12-Stunden-Uhr zeigt. Eine getippte 19 wurde sonst abgelehnt.
+- Ist die Zeit schon um, die Nachricht aber sicher noch auf deinem Gerät, kannst du sie weiter löschen oder verschieben. Sonst sagt BitDM, dass sie vielleicht schon unterwegs ist.
+- Löschst du eine geplante Nachricht, die gerade hinausgegangen ist, bleibt sie stehen, und BitDM sagt es.
+
+**Nachrichten und Chats.**
+
+- War der Speicher deines Geräts voll, gehen wartende Nachrichten und Kontaktanfragen von selbst hinaus, sobald wieder Platz ist. Bisher blieben sie liegen, bis sich BitDM neu verband.
+- Könnt ihr eure Nachrichten nicht mehr lesen, weil auf einem Gerät ein älterer Stand liegt, steht das im Chat. „Verschlüsselung erneuern“ behebt es, und was fehlt, kommt noch einmal.
+- Hat jemand aus einer Gruppe BitDM gelöscht, geht deine Nachricht an die anderen trotzdem auf „gesendet“.
+- Ein Chat mit vielen neuen Nachrichten öffnet bei der ersten neuen.
+- Eine abgelehnte Anfrage oder ein entfernter Kontakt hinterlässt keine Zahl ungelesener Nachrichten mehr.
+- Eine Kontaktanfrage, die noch wartet, zeigt „Noch nicht gesendet“, auch nach einem Neustart.
+- Ein Fehlerhinweis bleibt in dem Chat, zu dem er gehört.
+- „Kopieren“ gibt Bescheid. Leere Filter, eine leere Bearbeitung und eine zu kurze Sprachaufnahme sagen, warum nichts passiert.
+- Beim Anlegen einer Gruppe steht, wie viele du schon ausgewählt hast. Melden sich zwei Personen als Admin, steht das im Verlauf.
+
+**Fotos, Dateien und Sicherung.**
+
+- Eine Sicherung mit Dateien braucht viel weniger Arbeitsspeicher, beim Erstellen und beim Einspielen. Im Browser entsteht sie weiter im Arbeitsspeicher.
+- Passt nicht alles hinein, nennt BitDM die Dateien, die fehlen. Beim Einspielen steht da, dass es läuft.
+- Ist eine geholte Datei auf deinem Gerät beschädigt, kannst du sie noch einmal holen.
+- Reste abgebrochener Downloads räumt BitDM beim nächsten Start weg.
+- Sehr große Bilder zeigt BitDM nicht mehr im Chat an. Speichern kannst du sie weiter.
+
+**Mehrere Geräte.**
+
+- Zeigt das alte Gerät den Code nicht mehr, sagt das neue es gleich und bittet um einen neuen.
+- Brichst du das Verbinden ab, wartet das neue Gerät nicht bei jedem Start wieder auf das andere.
+- „Dieses Gerät abmelden“ fragt vorher nach deiner Sperre, falls du eine eingerichtet hast, und sagt, wenn es nicht geklappt hat.
+- Passt die Geräteliste auf dem Server nicht zu deiner, steht da, warum nichts ankommt und wie du zurückkommst.
+
+**Sperren, Löschen und Fernlöschung.**
+
+- „Alles löschen“, Panik-Wort und Fernlöschung löschen Nachrichten und Dateien sofort und warten weder auf das Netz noch auf den Schlüsselspeicher des Systems. Wird BitDM dabei beendet, bringt der nächste Start es zu Ende.
+- Ließ sich bei „Alles löschen“ eine Datei nicht löschen, sagt BitDM es und versucht es beim nächsten Start noch einmal.
+- Unter Linux fragt das System bei Panik-Wort und Fernlöschung nicht nach dem Schlüsselbund. Ist er gesperrt, entfernt BitDM seinen Eintrag, sobald er offen ist. Danach bleibt auch kein leerer Eintrag zurück.
+- Startest oder entsperrst du BitDM, während eine Fernlöschung läuft, hast du immer 60 Sekunden, um sie zu stoppen. Das gilt auch kurz vor dem Ablauf.
+- Nach dem Ändern des App-Passworts gilt das neue sofort, wenn BitDM dich um eine Bestätigung bittet.
+- BitDM bittet die Tastatur jetzt überall, sich dein App-Passwort und die 12 Wörter nicht zu merken.
+- Gibst du einen Teil deiner 12 Wörter an mehrere Leute, bleiben alle in der Liste stehen.
+
+**Empfang und Meldungen (Android).**
+
+- Hast du zwei Push-Apps, fragt BitDM, welche es nehmen soll.
+- Klappt der Anstoß nicht, steht der Grund gleich bei der Einstellung. Solange sieht BitDM selbst alle 15 Minuten nach, auch wenn die Push-App inzwischen fehlt.
+
+**Wallet.**
+
+- Bevor du echtes Geld sendest oder die Wallet löschst, fragt BitDM nach deiner Sperre, falls du eine eingerichtet hast.
+- Bevor du eine Adresse aus deiner Wallet in eine Zahlungsanfrage übernimmst, sieht BitDM nach, ob sie schon benutzt ist.
+- Eine Rechnung läuft auch im offenen Chat sichtbar ab.
+
+**Lesbar und vorlesbar.**
+
+- Stellst du die Schrift deines Geräts größer, zieht BitDM sofort mit, ohne Neustart.
+- Vorlesehilfen sagen Fehler am Sperrbildschirm, Knöpfe in Hinweisen und das × beim Hochladen und Holen an.
+- Filter, Reiter und die Knöpfe im Chat erreichst du auch mit der Tabulatortaste.
+- Dateigrößen und Beträge stehen auf Deutsch mit Komma.
+
+**Windows und Linux.**
+
+- Windows: Identität und Wallet gehen nicht verloren, wenn ein anderes Programm ihre Datei gerade festhält. Auch Speichern geht dann.
+- Linux: Emoji sind durchgehend bunt.
+- Linux: Geht kein Browser oder kein Programm für eine Datei auf, sagt BitDM es.
+- Linux: Mit einem Vorleseprogramm bleibt BitDM nicht mehr sekundenlang stehen.
+
+**Relay und Dateilager** laufen robuster. Wer beides selbst betreibt: erst das Lager, dann den Relay, dann die Apps erneuern. Für Dateien im Browser braucht nginx neue Zeilen, sie stehen in [`deploy/webapp/README.md`](secure-messenger/deploy/webapp/README.md).
+
+<!-- MAC, ANFANG: Nur stehen lassen, wenn das Mac-Paket mit dieser Fassung erscheint. Sonst bis „MAC, ENDE“ löschen. -->
+
+**BitDM für den Mac.** Zum ersten Mal gibt es ein eigenes Programm, ab macOS 12.
+
+- Nachrichten kommen auch bei geschlossenem Fenster an. BitDM sitzt dann oben in der Menüleiste.
+- Sprachnachrichten, QR-Codes mit der Kamera und Touch ID gehen. Bluetooth und Sicherheitsschlüssel gehen am Mac nicht.
+- Ab macOS 26 gibt es das Thema „Liquid Glass“: Seitenleiste, Kopfzeile und Schreibzeile schweben als echtes Glas, und die Nachrichten laufen darunter durch. Von selbst ist es nicht gewählt.
+- Schrift, Zeichen und Farben kommen dabei vom Mac. Stellst du ihn auf Dunkel oder änderst die Akzentfarbe, zieht BitDM sofort mit. Mit „Transparenz reduzieren“ oder „Kontrast erhöhen“ bleibt alles deckend.
+- Ein verdecktes Passwort bekommen auch die Bedienungshilfen nur als Punkte.
+- Öffnest du eine Datei aus einem Chat, trägt BitDM ihren Namen nicht unter „Benutzte Objekte“ im Apple-Menü ein. Das Programm, das sie öffnet, tut es vielleicht selbst.
+
+<!-- MAC, ENDE -->
 
 ## 2.3.1 (23.12.2026)
 
