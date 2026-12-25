@@ -813,7 +813,7 @@ class RealMessengerCore implements MessengerCore {
     final lauf = _ruheLauf;
     try {
       return await RuheDatei.stelleAltbestandUm(_anhangOrdner, wurzel,
-          abbrechen: () => lauf != _ruheLauf);
+          abbrechen: () => lauf != _ruheLauf, behalten: _chats!.anhangPfade());
     } catch (_) {
       // Beim naechsten Entsperren wieder. Ein Fehler hier darf das Oeffnen
       // der App nicht aufhalten.
@@ -828,8 +828,8 @@ class RealMessengerCore implements MessengerCore {
   ///
   /// DIE NEBENDATEI SCHUETZT VOR DER UMSTELLUNG, die beim Entsperren im
   /// Hintergrund laeuft: eine gerade angelegte, noch leere Datei traegt noch
-  /// keine Magie und saehe fuer sie aus wie alter Klartext. Eine ".teil"
-  /// dagegen fasst sie nur an, wenn sie alt und ohne Magie ist.
+  /// keine Magie und saehe fuer sie aus wie alter Klartext. Eine ".teil" aus
+  /// diesem Lauf fasst sie dagegen nicht an.
   Future<void> _legeAb(File ziel, Stream<List<int>> inhalt, {Uint8List? wurzel}) async {
     final teil = File('${ziel.path}.teil');
     await RuheDatei.verschluessle(inhalt, teil, wurzel ?? _ruheKopie());
@@ -5906,6 +5906,7 @@ class RealMessengerCore implements MessengerCore {
           }
           // Ein freier Name, nie eine vorhandene Datei — siehe holeAnhang.
           final ziel = _freieAnhangDatei(_anhangOrdner, d['name'] as String);
+          RuheSchreiber.merkeAngelegt(ziel);
           await teil.rename(ziel.path);
           chats.setzeAnhangZustand(chat, absender, id, AnhangZustand.da, pfad: ziel.path);
         } catch (_) {

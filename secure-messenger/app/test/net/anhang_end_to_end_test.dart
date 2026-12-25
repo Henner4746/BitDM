@@ -322,6 +322,27 @@ void main() {
           reason: 'eine Nebendatei der Umstellung blieb liegen');
     }, timeout: const Timeout(Duration(minutes: 3)));
 
+    test('NACH EINEM ABSTURZ: die halbe Datei geht, ein Anhang "archiv.teil" bleibt', () async {
+      if (relay == null || lager == null) return;
+      final quelle = await dateiMit(ordner, 150000, 'archiv.teil');
+      final vorher = await quelle.readAsBytes();
+      final angekommen = bob.incomingMessages.first;
+      await alice.sendeAnhang(bob.myId, quelle);
+      final beiBob = await angekommen.timeout(const Duration(seconds: 20));
+      final geholt = await bob.holeAnhang(alice.myId, beiBob.id);
+      expect(geholt.pfad, endsWith('.teil'));
+
+      final halb = File('${File(geholt.pfad!).parent.path}/abc_film.mp4.teil');
+      await RuheDatei.schreibeBytes(halb, List.filled(5000, 1), Uint8List(32));
+      RuheSchreiber.vergissAngelegte();
+
+      await bob.lock();
+      expect(await bob.initialize(), isTrue);
+      await bob.anhangUmstellung;
+      expect(await halb.exists(), isFalse);
+      expect(await bob.anhangInhalt(alice.myId, beiBob.id), vorher);
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
     test('EINMAL-ANSICHT: Bob sieht sie einmal, danach ist sie weg', () async {
       if (relay == null || lager == null) return;
       final angekommen = bob.incomingMessages.first;
