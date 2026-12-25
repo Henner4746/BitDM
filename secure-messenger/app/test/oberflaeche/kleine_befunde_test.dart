@@ -48,6 +48,29 @@ void main() {
           reason: 'drei plus achtzehn sind 21 — und niemand sagte etwas');
       expect(st.gruppeZu(gid)!.mitglieder, hasLength(3));
     });
+
+    test('DIE MELDUNG BLEIBT IN DIESEM CHAT und geht mit dem naechsten Versuch',
+        () async {
+      final leute = st.aktiveKontakte
+          .map((k) => k.id)
+          .where((id) => !st.istNotizen(id))
+          .toList();
+      final gid = await st.legeGruppeAn('Voll', [leute.first]);
+      final zuViele = [for (var i = 0; i < 20; i++) 'bitdmVOLL$i'];
+      await st.unterhaltungOeffnen(gid);
+      await st.fuegeZuGruppeHinzu(gid, zuViele);
+      expect(st.letzterFehler, 'gruppeVoll');
+      await st.unterhaltungOeffnen(leute.first);
+      expect(st.letzterFehler, isNull, reason: 'sie stand auch im anderen Chat');
+
+      await st.unterhaltungOeffnen(gid);
+      await st.fuegeZuGruppeHinzu(gid, zuViele);
+      expect(st.letzterFehler, 'gruppeVoll');
+      await st.fuegeZuGruppeHinzu(gid, [leute[1]]);
+      await pumpEventQueue();
+      expect(st.gruppeZu(gid)!.mitglieder, contains(leute[1]));
+      expect(st.letzterFehler, isNull, reason: 'jetzt ging es');
+    });
   });
 
   test('ABGELEHNTE ANFRAGE: ihre Nachrichten zaehlen nicht weiter', () async {

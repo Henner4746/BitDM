@@ -2929,6 +2929,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// der an [_versuche] vorbei ins Leere, und der Dialog war einfach zu
   /// (QA-Bericht vom 18.11.2026: "21st group member is rejected silently").
   Future<void> fuegeZuGruppeHinzu(String id, List<String> neue) async {
+    // Ein neuer Versuch: die Meldung vom letzten gilt nicht mehr.
+    if (letzterFehler == 'gruppeVoll') vergissFehler();
     final g = gruppeZu(id);
     if (g != null &&
         g.mitglieder.length + neue.where((n) => !g.mitglieder.contains(n)).length >
@@ -4960,10 +4962,22 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     notifyListeners();
   }
 
+  /// Gelten fuer einen Versuch in der Unterhaltung, in der man gerade war.
+  static const _nurHierFehler = {
+    'gruppeVoll', 'zuLang', 'nichtGesendet', 'nichtMehrMoeglich',
+    'geplantVorbei', //
+  };
+
   /// Beim Oeffnen von [chatId]: eine Meldung, die schon zu lesen war, geht.
   /// Eine, die zu einer anderen Unterhaltung gehoert und dort noch niemand
   /// sah, wartet weiter.
   void _fehlerBeimWechsel(String chatId) {
+    // "Hoechstens 20 Mitglieder" stand sonst auch im naechsten Chat ueber der
+    // Schreibzeile, bis zum Neustart (25.12.2026).
+    if (_nurHierFehler.contains(letzterFehler)) {
+      vergissFehler();
+      return;
+    }
     if (!istAnhangFehler(letzterFehler)) return;
     if (_fehlerGesehen || _fehlerChat == null) {
       vergissAnhangFehler();
