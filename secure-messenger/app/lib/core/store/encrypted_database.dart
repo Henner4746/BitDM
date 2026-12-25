@@ -231,11 +231,9 @@ class EncryptedDatabase {
     // Nachricht je Sekunde ist kein Durchsatzproblem, ein toter Gespraechs-
     // faden schon.
     //
-    // IM BROWSER VERSPRICHT FULL WENIGER. Das virtuelle Dateisystem schreibt
-    // nach IndexedDB "asynchronously ... without any durability guarantees"
-    // (package:sqlite3 3.5.0, src/wasm/vfs/indexed_db.dart:462) — ein
-    // bestaetigtes COMMIT kann den geschlossenen Tab also verlieren. Warum das
-    // so bleibt, steht bei sqliteVorbereiten() in sqlite_zugang_web.dart.
+    // IM BROWSER VERSPRICHT FULL WENIGER: dort steht ein COMMIT erst kurz danach
+    // in IndexedDB. Wer es wissen muss, fragt `bisAllesFest` (HALTBARKEIT in
+    // sqlite_zugang_web.dart).
     db.execute('PRAGMA synchronous = FULL');
 
     // Zwischenergebnisse (Sortierungen, temporaere Tabellen) bleiben im
@@ -261,6 +259,17 @@ class EncryptedDatabase {
         key   TEXT PRIMARY KEY NOT NULL,
         value TEXT NOT NULL
       )
+    ''');
+    // Welche Umschlaege schon verarbeitet sind (core/sitzung_gestoert.dart).
+    //
+    // OHNE EIGENE SCHEMA-STUFE, denn an den Daten aendert sich nichts: eine
+    // aeltere App kennt die Tabelle nicht und laesst sie liegen, statt die
+    // Datenbank abzulehnen.
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS umschlaege (
+        abdruck TEXT PRIMARY KEY NOT NULL,
+        zeit    INTEGER NOT NULL
+      ) WITHOUT ROWID
     ''');
 
     final vorhanden = _metaLesen(db, 'schema_version');

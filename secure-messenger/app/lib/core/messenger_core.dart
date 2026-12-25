@@ -33,6 +33,10 @@ export 'spitzname.dart' show Spitzname;
 /// Max UTF-8 byte length of a single text message.
 const int kMaxTextBytes = 4096;
 
+/// Bis zu dieser Groesse behaelt BitDM eine eigene Kopie von dem, was man
+/// sendet. Ein grosser Versand soll nicht den Platz verdoppeln.
+const int eigeneKopieBis = 50 * 1024 * 1024;
+
 /// Number of words in a recovery phrase (BIP39, 128 bits of entropy).
 const int kRecoveryPhraseWords = 12;
 

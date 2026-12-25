@@ -51,6 +51,7 @@ import 'core/lock/vault_store.dart';
 import 'core/melde_ziele.dart';
 import 'core/net/relay_client.dart' show RelayAbsage, RelayException;
 import 'core/push.dart';
+import 'core/store/speicherlage.dart';
 import 'core/web_push.dart';
 import 'core/messenger_core.dart';
 import 'core/nah/funk.dart';
@@ -141,7 +142,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       {this.tresor,
       this.stickZugang,
       this.ablagen,
-      this.dateien = const SystemDateiWahl()});
+      this.dateien = const SystemDateiWahl(),
+      Speicherlage? speicherlage})
+      // Der Parameter soll nicht `_speicherlage` heissen.
+      // ignore: prefer_initializing_formals
+      : _speicherlage = speicherlage;
 
   /// Woher eine Datei kommt und wohin eine geht.
   ///
@@ -271,6 +276,55 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     return c is RealMessengerCore ? c : null;
   }
 
+  /// Ob dieses Geraet noch etwas dauerhaft ablegt. Hereinreichbar fuer Tests;
+  /// sonst fragt es den Kern (core/store/speicherlage.dart).
+  Speicherlage get speicherlage =>
+      _speicherlage ?? _echt?.speicherlage ?? const Speicherlage();
+  final Speicherlage? _speicherlage;
+
+  /// Der Browser speichert nichts mehr, meist weil der Platz voll ist. Dann
+  /// geht nichts hinaus, und die Oberflaeche sagt es (home/listenkarten.dart,
+  /// home/unterhaltung.dart).
+  bool get speicherKlemmt => speicherlage.klemmt;
+
+  /// Mit wem in [chatId] sich gerade nichts lesen laesst, oder null. In einer
+  /// Gruppe das erste Mitglied. Siehe core/sitzung_gestoert.dart.
+  String? gestoertIn(String chatId) {
+    final kern = _echt;
+    if (kern == null) return null;
+    return (gruppeZu(chatId)?.mitglieder ?? [chatId])
+        .where((a) => kern.stoerungBei(a) != null)
+        .firstOrNull;
+  }
+
+  /// Ob "Verschluesselung erneuern" gerade laeuft.
+  bool erneuertGerade = false;
+
+  /// Rueckgabe: ob es ging.
+  Future<bool> erneuereVerschluesselung(String adresse) async {
+    if (erneuertGerade) return false;
+    erneuertGerade = true;
+    notifyListeners();
+    try {
+      await _echt?.erneuereVerschluesselung(adresse);
+      return true;
+    } catch (e) {
+      _merkeTechnisch(e);
+      return false;
+    } finally {
+      erneuertGerade = false;
+      notifyListeners();
+    }
+  }
+
+  void _nimmSpeicherlage(bool klemmt) {
+    if (!klemmt && letzterFehler == 'speicherVoll') {
+      letzterFehler = null;
+      _fehlerChat = null;
+    }
+    notifyListeners();
+  }
+
   /// Wo dieses Geraet in der Liste seiner Identitaet steht.
   ListenStand get geraeteStand => _echt?.geraeteStand ?? ListenStand.unbekannt;
 
@@ -314,9 +368,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     notifyListeners();
   }
 
-  /// Ob dieses Geraet in diesem Lauf abgemeldet wurde — fuer den Hinweis auf
-  /// dem Startbildschirm. Nach einem Neustart ist er weg: die Woerter, und mit
-  /// ihnen alles, was es darueber wusste, sind dann nicht mehr da.
+  /// Ob dieses Geraet abgemeldet wurde — fuer den Hinweis auf dem
+  /// Startbildschirm. Nach einem Neustart steht er ohne den Namen des anderen
+  /// Geraets da ([RealMessengerCore.warAbgemeldet]).
   bool abgemeldetHinweis = false;
 
   /// Wann und von welchem Geraet dieses abgemeldet wurde.
@@ -584,6 +638,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       _speicherFehlversuche = 0;
       schonOffen = false;
       _pruefeAlteDaten();
+      // Nach einem Neustart sagt es nur noch der Vermerk (B-007).
+      if (!hatIdentitaet && (_echt?.warAbgemeldet ?? false)) abgemeldetHinweis = true;
       if (hatIdentitaet) await _nachIdentitaet();
       bereit = true;
     } finally {
@@ -2295,6 +2351,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
           notifyListeners();
         }
       }))
+      ..add(speicherlage.klemmen.listen(_nimmSpeicherlage))
       // Der Relay kennt eine angefragte ID nicht, oder jetzt doch.
       ..add((_echt?.leitungGeaendert ?? const Stream<void>.empty())
           .listen((_) => notifyListeners()))
@@ -3286,7 +3343,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> _oeffne(String id, {int? menge}) async {
     _fehlerBeimWechsel(id);
     await holeVerlauf(id, menge: menge ?? mengeBeimOeffnen(id));
-    merkeNeuAb(id);
+    final neues = merkeNeuAb(id);
     // In EINEM Zug fuer die ganze Unterhaltung. Je Nachricht zu fragen hiesse
     // bei fuenfzig Anhaengen fuenfzig Abfragen beim Zeichnen einer Liste.
     anhaenge[id] = await core.getAnhaenge(id);
@@ -3298,6 +3355,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       gruppenHinweise[id] = await core.getGruppenHinweise(id);
     }
     ungelesen.remove(id);
+    if (neues) springeZumNeuen(id);
     notifyListeners();
     unawaited(core.markRead(id));
   }
@@ -4502,6 +4560,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // EIN NEUER VERSUCH, EIN NEUER STAND: die Meldung vom letzten Mal blieb
     // sonst stehen, auch wenn es jetzt klappt (Testlauf vom 22.12.2026).
     vergissAnhangFehler();
+    // Hochgeladen waere sie, aber die Nachricht dazu ginge nicht hinaus.
+    if (speicherKlemmt) {
+      _setzeAnhangFehler('speicherVoll', chatId);
+      notifyListeners();
+      return AnhangAusgang.fehler;
+    }
     if (vorab != null && vorab > anhangHoechstGroesse) {
       _setzeAnhangFehler(
           'anhangZuGross:$vorab:$anhangHoechstGroesse', chatId);
@@ -4689,7 +4753,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         final aus = await anhangSenden(v.chatId, b.datei,
             name: v.istAufnahme ? sprachDateiname(DateTime.now()) : b.name,
             groesse: b.groesse < 0 ? null : b.groesse,
-            einmal: v.einmal);
+            einmal: v.einmal,
+            weitergeleitet: v.weitergeleitet);
         if (aus == AnhangAusgang.gesendet) {
           r = (gesendet: 1, unterschriftGesendet: false);
           rest = const [];
@@ -4870,7 +4935,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     'anhangDatei', 'anhangKeinPlatz', 'anhangKlemmt', 'anhangTeils', 'lagerVoll', 'tagesmenge',
     'nurNahbereich', 'metaNichtEntfernt', 'mikrofonNein', 'mikrofonDauerhaft',
     'aufnahmeFehler', 'sprachFehler', 'speichernFehler', 'teilenFehler', //
-    'teilenNochmal',
+    'teilenNochmal', 'speicherVoll',
   };
 
   static bool istAnhangFehler(String? f) =>
@@ -5383,6 +5448,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       {String? antwortAuf, DateTime? um, bool geheim = false}) async {
     final sauber = text.trim();
     if (sauber.isEmpty) return false;
+    // NICHT ERST ANNEHMEN: hinaus geht sie nicht, und nach dem Neuladen waere
+    // sie weg. So bleibt der Text in der Schreibzeile.
+    if (speicherKlemmt) {
+      setzeFehler('speicherVoll');
+      return false;
+    }
     try {
       final m =
           await core.sendMessage(id, sauber, antwortAuf: antwortAuf, um: um, geheim: geheim);
@@ -5437,7 +5508,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       ];
 
   /// Leitet [m] aus [vonChat] nach [zielChat] weiter. Rueckgabe: ob sie
-  /// hinausging (oder im Ausgang liegt, wie jede andere Nachricht auch).
+  /// hinausging. Eine Nachricht im Ausgang zaehlt als hinaus; eine Datei, die
+  /// nicht durchging, wartet auf ihrer Karte ([offeneVersande]).
   ///
   /// ALS NEUE NACHRICHT VON MIR: neue Kennung, neue Zeit, die Frist der
   /// Ziel-Unterhaltung, kein Antwortbezug — und der Vermerk "weitergeleitet".
@@ -5450,6 +5522,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<bool> leiteWeiter(String vonChat, Message m, String zielChat) async {
     if (weiterleitsperreFuer(vonChat, m) != null) return false;
     if (!weiterleitZiele(vonChat).contains(zielChat)) return false;
+    if (speicherKlemmt) {
+      setzeFehler('speicherVoll');
+      return false;
+    }
     if (m.kind == MessageKind.anhang) {
       return _leiteAnhangWeiter(vonChat, m, zielChat);
     }
@@ -5473,24 +5549,25 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Bereinigung der Metadaten wie jede andere Datei. Die Anleitung des
   /// Originals reist nicht weiter; sie traegt dessen Schluessel und dessen
   /// Ablauf im Lager.
+  ///
+  /// WIE JEDER ANDERE VERSAND, mit einer Karte im Zielchat. Bis 25.12.2026 war
+  /// eine Datei, die ohne Netz nicht hinausging, einfach weg, und die Meldung
+  /// stand dort, wo gerade niemand hinsah (Funktionstest, B-002).
   Future<bool> _leiteAnhangWeiter(
       String vonChat, Message m, String zielChat) async {
     final a = anhangZu(vonChat, m.id);
     if (a == null) return false;
     final klar = await anhangAlsDatei(vonChat, m.id);
     if (klar == null) return false;
-    // ERKANNT AN DER NEUEN BLASE, nicht an einer Fehlermeldung: ein
-    // Abbrechen auf der Karte setzt keine und schickt trotzdem nichts.
-    final vorher = {for (final x in verlaufVon(zielChat)) x.id};
-    try {
-      await anhangSenden(zielChat, klar,
-          name: a.name, groesse: a.groesse, weitergeleitet: true);
-    } finally {
-      await gibAnhangFrei(klar);
-    }
-    return verlaufVon(zielChat)
-        .any((x) => x.isMine && x.weitergeleitet && !vorher.contains(x.id));
+    final r = await versende(OffenerVersand(
+        zielChat, [(datei: klar, name: a.name, groesse: a.groesse)],
+        weitergeleitet: true, freigabe: () => gibAnhangFrei(klar)));
+    return r.gesendet > 0;
   }
+
+  /// Ob an [chatId] eine weitergeleitete Datei noch aussteht.
+  bool weitergeleitetesWartet(String chatId) =>
+      offeneVersande.any((v) => v.weitergeleitet && v.chatId == chatId);
 
   /// Setzt eine Meldung, die die Oberflaeche uebersetzen kann.
   ///
@@ -5911,6 +5988,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     frischePhrase = null;
     letzterFehler = null;
     letzteTechnischeMeldung = null;
+    // DIE FRIST GEHOERTE ZUM ALTEN TRESOR. Blieb sie stehen, bekam der naechste
+    // seine Vorgabe nicht ([_fuegeHinzu]) und sperrte bei jedem Tabwechsel
+    // (Funktionstest vom 25.12.2026, B-008).
+    sperrfrist = Duration.zero;
+    _nieSperren = false;
     verbindung = ConnectionState.disconnected;
     // ALLES, WAS DIE OBERFLAECHE NOCH IM KLARTEXT HIELT. Vorher blieben
     // Sterne, Suchtreffer, Verteilerlisten und die Einstellungen der alten

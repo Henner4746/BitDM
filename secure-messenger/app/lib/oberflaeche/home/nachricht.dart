@@ -402,8 +402,13 @@ extension _Nachricht on _HomeState {
     if (!mounted) return;
     if (ging) {
       _hinweis(t('weiterleiten.erledigt'));
-    } else if (st.letzterFehler == null) {
-      // Mit gesetztem Fehler sagt es schon die Zeile ueber der Eingabe.
+    } else if (st.weitergeleitetesWartet(ziel)) {
+      _hinweis(
+          t('weiterleiten.wartet').replaceFirst('{name}', _weiterleitName(ziel)),
+          dauer: const Duration(seconds: 6));
+    } else if (chatFehlerText() == null) {
+      // Steht der Grund schon ueber der Eingabe, genuegt das. Der Fehler einer
+      // ANDEREN Unterhaltung steht dort nicht (B-002).
       _hinweis(t('weiterleiten.fehlgeschlagen'));
     }
   }

@@ -219,6 +219,32 @@ void main() {
       expect(kern.angelegt, 0);
     });
 
+    // Funktionstest vom 25.12.2026, B-006: der Browser verweigert die
+    // Zwischenablage, und "Einfuegen" tat wortlos nichts.
+    testWidgets('EINFUEGEN DER WOERTER SAGT, WENN NICHTS KOMMT', (tester) async {
+      await starte(tester);
+      await tester.tap(knopf('de', 'restoreLink'));
+      await warte(tester);
+      bote.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+        if (c.method == 'Clipboard.getData') {
+          throw PlatformException(code: 'paste_fail');
+        }
+        return null;
+      });
+      final einfuegen = knopf('de', 'paste');
+      await tester.ensureVisible(einfuegen);
+      await tester.tap(einfuegen);
+      await warte(tester);
+      expect(find.text(txt('de', 'n_einstieg.ablageNichts')), findsOneWidget);
+
+      bote.setMockMethodCallHandler(SystemChannels.platform,
+          (c) async => c.method == 'Clipboard.getData' ? {'text': ' eins zwei '} : null);
+      await tester.tap(einfuegen);
+      await warte(tester);
+      expect(find.text(txt('de', 'n_einstieg.ablageNichts')), findsNothing);
+      expect(find.text('eins zwei'), findsOneWidget);
+    });
+
     testWidgets('vom Home-Bildschirm: der Einladungslink laesst sich einfuegen', (tester) async {
       alsHomeAppFuerTests = true;
       final eingang = Einladungseingang();
