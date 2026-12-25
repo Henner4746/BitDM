@@ -327,7 +327,9 @@ extension _Einstellungen on _HomeState {
                 key: const ValueKey('empfang-hindernis'),
                 child: _hinweisKasten(t(st.empfangsHindernis != null
                     ? 'n_meldungen.hindernis'
-                    : 'n_meldungen.pushGestoert')),
+                    : st.pushFremd
+                        ? 'n_meldungen.pushFremd'
+                        : 'n_meldungen.pushGestoert')),
               ),
             ],
 

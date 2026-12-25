@@ -79,6 +79,10 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.uhrStunde': 'Hour',
     'n_meldungen.uhrMinute': 'Minute',
     'n_meldungen.uhrFehler': 'This time does not exist',
+
+    // Die Push-App nutzt einen fremden Server.
+    'n_meldungen.pushFremd':
+        'The push app uses a different server, so push does not work. For now BitDM checks every 15 minutes itself. Change the server as shown in the guide, then turn push off and on again here.',
   },
   'de': <String, String>{
     'n_meldungen.alle15': 'Sieht alle 15 Minuten nach',
@@ -142,5 +146,8 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.uhrStunde': 'Stunde',
     'n_meldungen.uhrMinute': 'Minute',
     'n_meldungen.uhrFehler': 'Diese Uhrzeit gibt es nicht',
+
+    'n_meldungen.pushFremd':
+        'Die Push-App nutzt einen anderen Server, deshalb geht der Anstoß nicht. BitDM sieht solange selbst alle 15 Minuten nach. Stell den Server wie in der Anleitung um. Schalte den Anstoß danach hier aus und wieder ein.',
   },
 };

@@ -65,6 +65,26 @@ class _PushAppLehntAb extends _OhnePushApp {
       throw const PushException(PushHindernis.abgelehnt);
 }
 
+/// Zwei Push-Apps, noch keine gewaehlt.
+class _ZweiPushApps extends PushAnbindung {
+  _ZweiPushApps() : super(beiEndpunkt: (_) {}, beiAnstoss: () {}, beiAbmeldung: () {});
+  final gewaehlt = <String>[];
+  @override
+  Future<void> starte() async {}
+  @override
+  Future<List<String>> verteiler() async => ['io.heckel.ntfy', 'org.beispiel.push'];
+  @override
+  Future<String?> aktuellerVerteiler() async => null;
+  @override
+  Future<void> melde({String? verteilerName}) async {
+    if (verteilerName == null) return super.melde();
+    gewaehlt.add(verteilerName);
+  }
+
+  @override
+  Future<void> melde_ab() async {}
+}
+
 void main() {
   late Aufbau a;
   late _Wahl wahl;
@@ -249,6 +269,27 @@ void main() {
 
     await tippe(t, find.text(en('bg15')));
     expect(satz, findsNothing, reason: 'eine andere Wahl macht ihn hinfaellig');
+  });
+
+  testWidgets('FREMDER PUSH-SERVER: es steht bei der Einstellung', (t) async {
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    a.st.push = _ZweiPushApps();
+    await t.runAsync(() async {
+      await a.st.push!.melde(verteilerName: 'io.heckel.ntfy');
+      a.st.empfangsTakt = EmpfangsTakt.push;
+      await a.st.nimmPushEndpunkt('https://ntfy.sh/upAbc');
+    });
+    await warte(t);
+    final satz = find.text(en('n_meldungen.pushFremd'));
+    expect(satz, findsOneWidget);
+    expect(a.wecker.plan.minuten, 15,
+        reason: 'ohne Anstoss muss BitDM selbst nachsehen');
+
+    await t.runAsync(() => a.st.nimmPushEndpunkt('https://push.bitdm.net/upAbc'));
+    await warte(t);
+    expect(satz, findsNothing);
   });
 
   testWidgets('MELDEN NACH EINEM KALTSTART: alle Nachrichten stehen zur Wahl',

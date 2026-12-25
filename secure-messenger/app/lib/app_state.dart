@@ -1431,6 +1431,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// nimmt BitDM nicht an. Dann sieht BitDM selbst alle 15 Minuten nach.
   bool pushGestoert = false;
 
+  /// Der Verteiler nutzt einen fremden Server; von dort kommt kein Anstoss.
+  bool pushFremd = false;
+
   /// Alle weiteren Texte fuer Meldungen, in der Sprache des Nutzers.
   Meldetexte meldetexte = const Meldetexte();
 
@@ -1533,6 +1536,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   Future<void> _beendePush() async {
     pushEndpunkt = null;
+    pushFremd = pushGestoert = false;
     // ERST beim Relay loeschen, DANN beim Verteiler abmelden. Andersherum
     // bliebe ein Endpunkt eingetragen, an den niemand mehr horcht — der Relay
     // klopfte dann ins Leere und wuesste es nicht.
@@ -1560,11 +1564,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       // Als Schluessel, nicht als Satz: die Oberflaeche uebersetzt ihn, und
       // der Endpunkt selbst gehoert in keine Bildschirmaufnahme.
       letzterFehler = 'pushFremd';
+      // Auch in den Einstellungen, und BitDM sieht solange selbst oefter nach.
+      pushFremd = pushGestoert = true;
       notifyListeners();
       return;
     }
     pushEndpunkt = endpunkt;
-    pushGestoert = false;
+    pushFremd = pushGestoert = false;
+    if (letzterFehler == 'pushFremd') letzterFehler = null;
     // Gesperrt oder noch nicht offen: dann traegt ihn [_traegePushEndpunktEin]
     // ein, sobald die Verbindung steht.
     if (bereit && hatIdentitaet && !gesperrt) await core.setPushEndpoint(endpunkt);
