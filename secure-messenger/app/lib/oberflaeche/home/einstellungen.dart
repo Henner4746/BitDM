@@ -5,6 +5,9 @@
 part of '../home.dart';
 
 extension _Einstellungen on _HomeState {
+  bool get _genugVertraute =>
+      st.fernloeschung.vertraute.length >= st.fernloeschung.schwelle;
+
   /// Wo es eine Gegenseite zur Screenshot-Sperre gibt (core/fenster.dart).
   bool get _screenshotSperreMoeglich =>
       defaultTargetPlatform == TargetPlatform.android ||
@@ -570,14 +573,14 @@ extension _Einstellungen on _HomeState {
         settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           settingHead(t('wipeTitle'), t('wipeSub')),
           const SizedBox(height: 8),
-          outlineBtn(st.fernloeschung.an
+          outlineBtn(st.fernloeschung.an && _genugVertraute
                   ? t('wipeOn').replaceFirst('{k}', '${st.fernloeschung.schwelle}')
                       .replaceFirst('{n}', '${st.fernloeschung.vertraute.length}')
-                  : t('wipeSetup'),
+                  // "An (2 von 1 Kontakten)" stand da bis 25.12.2026.
+                  : t(st.fernloeschung.an ? 'n_notfall.aendern' : 'wipeSetup'),
               _richteFernloeschungEin, padding: const EdgeInsets.all(9)),
           // Etwa, weil ein Vertrauter aus den Kontakten entfernt wurde.
-          if (st.fernloeschung.an &&
-              st.fernloeschung.vertraute.length < st.fernloeschung.schwelle) ...[
+          if (st.fernloeschung.an && !_genugVertraute) ...[
             const SizedBox(height: 8),
             _hinweisKasten(t('n_notfall.fernZuWenige')),
           ],

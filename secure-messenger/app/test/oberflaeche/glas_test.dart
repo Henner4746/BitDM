@@ -15,6 +15,7 @@ import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:bitdm/oberflaeche/apple_spiegel.dart';
 import 'package:bitdm/oberflaeche/apple_stil.dart';
+import 'package:bitdm/oberflaeche/apple_teile.dart' show AppleKapsel;
 import 'package:bitdm/oberflaeche/glas_ebene.dart';
 import 'package:bitdm/oberflaeche/glas_rand.dart';
 import 'package:bitdm/oberflaeche/lesbar.dart';
@@ -441,6 +442,20 @@ void main() {
       });
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('"LOESCHEN" BEI "ALLES LOESCHEN?" IST ROT, nicht blau wie die Empfehlung',
+      (tester) async {
+    await auf(tester, TargetPlatform.macOS,
+        groesse: const Size(1280, 5000), thema: 'liquidGlass', () async {
+      await tippe(tester, reiterEinstellungen.last);
+      await tippe(tester, find.text(textFuer('de', 'panic')));
+      final knopf = find.descendant(
+          of: find.byKey(const ValueKey('auf-panik')),
+          matching: find.byWidgetPredicate((w) => w is AppleKapsel && w.haupt));
+      expect(tester.widget<AppleKapsel>(knopf).text, 'Löschen');
+      expect(tester.widget<AppleKapsel>(knopf).warnend, isTrue);
+    });
   });
 
   for (final wie in ['Menue', 'Fristblatt']) {

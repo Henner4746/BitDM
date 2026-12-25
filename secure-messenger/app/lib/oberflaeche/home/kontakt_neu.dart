@@ -89,13 +89,8 @@ extension _KontaktNeu on _HomeState {
 
   /// Sagt, warum nichts ins Feld kam. Laenger sichtbar als [_hinweis]: es ist
   /// ein ganzer Satz, und er sagt, was man jetzt tun kann.
-  void _qrHinweis(String schluessel) {
-    if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-          content: Text(t(schluessel)), duration: const Duration(seconds: 5)));
-  }
+  void _qrHinweis(String schluessel) =>
+      _hinweis(t(schluessel), dauer: const Duration(seconds: 5));
 
   /// "Einfügen": holt die ID aus der Zwischenablage — eine rohe ID, einen
   /// Einladungslink oder einen ganzen Einladungstext mit Link darin

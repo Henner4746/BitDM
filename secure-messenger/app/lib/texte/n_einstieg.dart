@@ -11,6 +11,8 @@ const Map<String, Map<String, String>> texteNEinstieg = {
     // Ueber den zwoelf Woertern; die Erklaerung (phraseSub) steht darunter.
     'n_einstieg.woerterSub': 'Write them down now, in this order.',
     // Mehrere Nummern falsch; eine einzelne: 'einstieg.probeFalsch'.
+    // Zum Vorlesen, hinter einem Wort, das es in der Liste nicht gibt.
+    'n_einstieg.wortFremd': 'not in the word list',
     'n_einstieg.probeFalschMehr':
         "Words {n} don't match. Compare your note with the words here, then try again.",
     'n_einstieg.und': 'and',
@@ -40,6 +42,7 @@ const Map<String, Map<String, String>> texteNEinstieg = {
   },
   'de': <String, String>{
     'n_einstieg.woerterSub': 'Schreib sie jetzt auf, in dieser Reihenfolge.',
+    'n_einstieg.wortFremd': 'steht nicht in der Wortliste',
     'n_einstieg.probeFalschMehr':
         'Die Wörter {n} stimmen nicht. Vergleiche deine Notiz mit den Wörtern hier und versuch es noch einmal.',
     'n_einstieg.und': 'und',

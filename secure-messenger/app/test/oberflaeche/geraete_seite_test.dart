@@ -16,6 +16,7 @@ import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:bitdm/data.dart';
 import 'package:bitdm/geraete_seite.dart';
 import 'package:flutter/material.dart' hide ConnectionState;
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:libsignal/libsignal.dart';
 
@@ -103,6 +104,16 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
     expect(find.text(_t('beitrittCodeFalsch')), findsOneWidget);
+    // GANZ ZU LESEN, auch in der schmalen Liste am Rechner: abgeschnitten war
+    // gerade, wie lang der Code ist.
+    tester.view.physicalSize = const Size(300, 800) * tester.view.devicePixelRatio;
+    addTearDown(tester.view.reset);
+    await tester.pump();
+    expect(
+        tester
+            .renderObject<RenderParagraph>(find.text(_t('beitrittCodeFalsch')))
+            .didExceedMaxLines,
+        isFalse);
 
     // "Kein anderes Geraet mehr?" — die Rueckfrage sagt, dass das jeder mit
     // den Woertern kann.

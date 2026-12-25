@@ -262,8 +262,12 @@ extension _Befehle on _HomeState {
           ),
         );
         if (sicher == true) {
-          await st.sendeLoeschanfrage(cid);
-          _hinweis(t('wipeSent'));
+          final ging = await st.sendeLoeschanfrage(cid);
+          if (ging) {
+            _hinweis(t('wipeSent'));
+          } else {
+            _hinweisLang(t('n_gruppen.anfrageWartet'));
+          }
         }
         return true;
     }

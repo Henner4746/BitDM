@@ -35,6 +35,7 @@ class GeheimFeld extends StatefulWidget {
     this.nurZahlen = false,
     this.rahmenlos = false,
     this.weiter,
+    this.luftUnten,
     this.beiFertig,
     this.beiAenderung,
   });
@@ -61,6 +62,9 @@ class GeheimFeld extends StatefulWidget {
 
   /// Was die Eingabetaste der Bildschirmtastatur zeigt.
   final TextInputAction? weiter;
+
+  /// Wie viel unter dem Feld mit ins Bild rollt, wenn die Tastatur kommt.
+  final double? luftUnten;
 
   /// Eingabetaste. DER FOKUS BLEIBT dabei im Feld: scheitert, was dann
   /// geschieht, soll man gleich weitertippen koennen.
@@ -124,6 +128,7 @@ class _GeheimFeldState extends State<GeheimFeld> {
         controller: widget.controller,
         focusNode: _fokus,
         autofocus: widget.autofokus,
+        scrollPadding: EdgeInsets.fromLTRB(20, 20, 20, widget.luftUnten ?? 20),
         enabled: widget.aktiv,
         obscureText: !_sichtbar,
         // AUCH AUFGEDECKT: die Tastatur soll ein Passwort weder verbessern

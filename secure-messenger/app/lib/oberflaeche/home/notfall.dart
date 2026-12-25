@@ -365,7 +365,7 @@ extension _Notfall on _HomeState {
   /// Nur, wo der Nutzer in Ruhe selbst loescht. Nach dem Panik-Wort verriete
   /// der Satz, dass hier etwas war.
   void _sagObRestBlieb() {
-    if (st.tresor?.restGeblieben ?? false) _hinweisLang(t('n_notfall.restBlieb'));
+    if (st.restBlieb) _hinweisLang(t('n_notfall.restBlieb'));
   }
 
   /// Panik-Wort oder Fernloeschung: ab jetzt sieht die App aus wie frisch
@@ -383,7 +383,7 @@ extension _Notfall on _HomeState {
     chat = null;
     wiped = false;
     copied = false;
-    woerterKopiert = 0;
+    woerterKopiert = null;
     restoreFehler = null;
     _anlegenGescheitert = false;
     _loeschenGescheitert = false;
@@ -583,7 +583,7 @@ extension _Notfall on _HomeState {
           ]))),
           const SizedBox(height: 16),
           // Rot und ueber die ganze Breite, wie jede Rueckfrage nach etwas, das weg ist.
-          if (_apple != null && eigenesGlas)
+          if (_apple != null && (eigenesGlas || !appleHand))
             _knopfPaar(
                 _appleKapsel(t('cancel'), _schliessePanik, breit: true),
                 _appleKapsel(t('delete'), doWipe, haupt: true, warnend: true, breit: true))

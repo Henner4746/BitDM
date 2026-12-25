@@ -12,12 +12,14 @@ import 'package:bitdm/core/browser/im_browser.dart';
 import 'package:bitdm/core/crypto/bip39.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/lock/geraete_fach.dart' show AnmeldungFehlgeschlagen;
-import 'package:bitdm/core/lock/key_vault.dart' show UnlockFailedException;
+import 'package:bitdm/core/lock/key_vault.dart'
+    show EntsperrenAbgebrochen, UnlockFailedException;
 import 'package:bitdm/core/lock/keystore_factor.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/data.dart';
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/apple_teile.dart' show Rueckfrage;
 import 'package:bitdm/oberflaeche/home.dart' show Home;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -32,8 +34,15 @@ class _Ablage implements SchluesselAblage {
 
   /// Der Nutzer tippt im Anmeldedialog auf "Abbrechen".
   bool abbruch = false;
+
+  /// Das Geraet erkennt den Finger nicht.
+  bool falsch = false;
   @override
   Future<String?> lies(String k) async {
+    if (abbruch) {
+      throw const AnmeldungFehlgeschlagen('abgebrochen', abgebrochen: true);
+    }
+    if (falsch) throw const AnmeldungFehlgeschlagen('fremd');
     if (ungueltig && daten.containsKey(k)) throw const FachschluesselUngueltig();
     return daten[k];
   }
@@ -433,6 +442,7 @@ void main() {
       expect(eins, findsOneWidget);
       await tippe(tester, ja);
       expect(zwei, findsOneWidget);
+      expect(tester.widget<Rueckfrage>(zwei).warnend, isTrue, reason: '"Endgültig löschen" war blau');
       expect(st.hatIdentitaet, isTrue, reason: 'nach EINER Rueckfrage geloescht');
 
       // Abbrechen bei der zweiten laesst alles, wie es ist.
@@ -462,6 +472,27 @@ void main() {
   });
 
   group('Nur ein Passwort: das Feld steht gleich da', () {
+    testWidgets('HANDY QUER MIT TASTATUR: Feld und "Entsperren" sind beide zu sehen',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        await gesperrtMitPasswort(tester, groesse: const Size(667, 375));
+        await tester.showKeyboard(feld);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+        addTearDown(tester.view.reset);
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final auf = find.text(textFuer('en', 'unlock').toUpperCase());
+        expect(feld.hitTestable(), findsOneWidget);
+        expect(auf.hitTestable(), findsOneWidget, reason: 'der Knopf lag hinter der Tastatur');
+        expect(tester.getRect(auf).bottom, lessThan(375 - 200));
+        await tester.pumpWidget(const SizedBox());
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('AM RECHNER VORGEWAEHLT, EINGABETASTE ENTSPERRT', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
@@ -520,6 +551,49 @@ void main() {
       await warte(tester);
       expect(feld, findsNothing);
       expect(find.text(textFuer('en', 'unlockPw').toUpperCase()), findsOneWidget);
+    });
+  });
+
+  group('Die Frage des Geraets selbst abgebrochen', () {
+    final fehlschlag = find.textContaining(textFuer('en', 'unlockFailed'));
+
+    testWidgets('AM SPERRBILDSCHIRM STEHT DANACH NICHTS, nach einem fremden Finger schon',
+        (tester) async {
+      await starte(tester);
+      await tester.runAsync(() => st.fuegeBiometrieHinzu());
+      await tester.runAsync(() => st.sperreWieder());
+      await warte(tester);
+      final bio = find.text(textFuer('en', 'unlockBio').toUpperCase());
+      ablage.abbruch = true;
+      await tippe(tester, bio);
+      await warte(tester);
+      expect(st.gesperrt, isTrue);
+      expect(fehlschlag, findsNothing, reason: 'er hat es selbst abgebrochen');
+      ablage
+        ..abbruch = false
+        ..falsch = true;
+      await tippe(tester, bio);
+      await warte(tester);
+      expect(fehlschlag, findsOneWidget);
+    });
+
+    testWidgets('BEIM BESTAETIGEN IN DEN EINSTELLUNGEN ebenso', (tester) async {
+      await starte(tester);
+      await tester.runAsync(() => st.fuegeBiometrieHinzu());
+      ablage.abbruch = true;
+      await expectLater(tester.runAsync(() async {
+        try {
+          return await st.bestaetigeMitBiometrie();
+        } on EntsperrenAbgebrochen {
+          return null;
+        }
+      }), completion(isNull));
+      ablage
+        ..abbruch = false
+        ..falsch = true;
+      expect(await tester.runAsync(() => st.bestaetigeMitBiometrie()), isFalse);
+      await warte(tester);
+      await warte(tester);
     });
   });
 

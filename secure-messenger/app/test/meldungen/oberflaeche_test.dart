@@ -8,6 +8,7 @@ import 'package:bitdm/core/empfang.dart';
 import 'package:bitdm/main.dart';
 import 'package:bitdm/oberflaeche/buehne.dart';
 import 'package:bitdm/texte/n_meldungen.dart';
+import 'package:bitdm/core/webseite.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -227,6 +228,37 @@ void main() {
       await warte(t);
       expect(find.byKey(const ValueKey('hinweise-aus')), findsNothing);
     });
+
+    for (final geht in const [true, false]) {
+      testWidgets('AM MAC geht die Seite der Systemeinstellungen auf, und nur wenn '
+          'nicht, steht das da ($geht)', (t) async {
+        final gerufen = <String>[];
+        Webseite.attrappe = (ziel) async {
+          gerufen.add('$ziel');
+          return geht;
+        };
+        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+        try {
+          a.st.empfangswecker = null;
+          a.meldungen.android
+            ..an = false
+            ..antwort = false;
+          await starte(t);
+          await t.tap(find.text('SETTINGS'));
+          await warte(t);
+          final knopf = find.text(k('ausKnopf').toUpperCase());
+          await t.ensureVisible(knopf);
+          await t.pump();
+          await t.tap(knopf);
+          await warte(t);
+          expect(gerufen, [startsWith('x-apple.systempreferences:')]);
+          expect(find.text(k('ausGehtNicht')), geht ? findsNothing : findsOneWidget);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+          Webseite.attrappe = null;
+        }
+      });
+    }
   });
 
   group('Der Empfang laeuft nicht wie eingestellt', () {

@@ -138,6 +138,15 @@ void main() {
     bool quittiertAn(Absender a) =>
         lage.gesendet.any((g) => g.an == a.adresse);
 
+    test('DIE EIGENE BITTE SAGT, OB SIE HINAUSGING ODER NOCH WARTET', () async {
+      final a = await Absender.neu();
+      kontakt(a);
+      await kern.disconnect();
+      expect(await kern.sendeLoeschanfrage(a.adresse), isFalse,
+          reason: 'ohne Verbindung hiess es "gesendet"');
+      expect(kern.ablageFuerTest.ausgang(), hasLength(1), reason: 'sie ist nicht verloren');
+    });
+
     test('IN DER DATENBANK STEHT NUR DER HASH', () async {
       await kern.setzeFernCodewort(wort);
       expect(await kern.hatFernCodewort(), isTrue);

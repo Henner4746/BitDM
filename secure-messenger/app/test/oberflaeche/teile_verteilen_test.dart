@@ -103,6 +103,57 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   }, plattform: TargetPlatform.android);
 
+  aufPlattform('OHNE NETZ STEHT NICHT "GESENDET" DA, und die Meldung liegt ueber dem Blatt',
+      (tester) async {
+    final griff = tester.ensureSemantics();
+    final st = await _oeffneBlatt(tester);
+    await tester.runAsync(() => st.core.disconnect());
+    await warte(tester);
+    await _waehle(tester, 0, demoZwei);
+    await tester.tap(find.text('Send'));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_imTeil(0, 'Sent to'), findsNothing, reason: 'der Teil liegt noch hier');
+    expect(_imTeil(0, 'as soon as there is a connection'), findsOneWidget);
+    expect(find.semantics.byLabel(textFuer('en', 'n_notfall.teilWartetSatz')), findsOne,
+        reason: 'die Meldung lag hinter dem Blatt');
+    // Er geht hinaus: das Blatt sagt es, ohne dass jemand etwas tut.
+    await warte(tester, 1600);
+    expect(_imTeil(0, 'Sent to'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    griff.dispose();
+  }, plattform: TargetPlatform.android);
+
+  aufPlattform('EIN BLATT UEBER DEN GANZEN SCHIRM HAELT ABSTAND ZUR STATUSLEISTE und laesst '
+      'sich herunterziehen', (tester) async {
+    final st = await starteApp(tester, groesse: const Size(402, 874));
+    // iPhone mit Dynamic Island: oben nimmt iOS die Beruehrungen fuer sich.
+    tester.view
+      ..padding = const FakeViewPadding(top: 62, bottom: 34)
+      ..viewPadding = const FakeViewPadding(top: 62, bottom: 34);
+    await warte(tester);
+    await tester.tap(find.text(textFuer('en', 'navSet').toUpperCase()).last);
+    await warte(tester);
+    final knopf = find.text(textFuer('en', 'trustCreate').toUpperCase());
+    await tester.ensureVisible(knopf);
+    await warte(tester, 1);
+    await tester.tap(knopf);
+    await warte(tester);
+    await tester.tap(find.text('4 / 7'));
+    await tester.pump();
+    await tester.tap(find.text(textFuer('en', 'actCreate')));
+    await warte(tester, 800);
+    expect(find.byKey(const ValueKey('teil-0')), findsOneWidget);
+    final blatt = tester.getRect(find.byType(BottomSheet));
+    expect(blatt.height, greaterThan(700), reason: 'Voraussetzung: es fuellt den Schirm');
+    expect(blatt.top, greaterThanOrEqualTo(62), reason: 'der Griff lag in der Statusleiste');
+    await tester.dragFrom(Offset(201, blatt.top + 10), const Offset(0, 600));
+    await warte(tester, 800);
+    expect(find.byKey(const ValueKey('teil-0')), findsNothing);
+    expect(st.hatIdentitaet, isTrue);
+  }, plattform: TargetPlatform.iOS);
+
   aufPlattform('BLATT ZU, WAEHREND EIN TEIL NOCH KOPIERT WIRD: KEIN FEHLER',
       (tester) async {
     // Die Ablage antwortet erst, wenn das Blatt laengst zu ist.

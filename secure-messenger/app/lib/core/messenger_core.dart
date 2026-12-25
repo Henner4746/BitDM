@@ -368,7 +368,8 @@ abstract class MessengerCore {
   Future<void> setzeFernloeschung(Fernloeschung f);
 
   /// Bittet [contactId], sich zu loeschen — als dessen Vertrauenskontakt.
-  Future<void> sendeLoeschanfrage(String contactId);
+  /// false: gespeichert, geht aber erst hinaus, wenn die Verbindung wieder da ist.
+  Future<bool> sendeLoeschanfrage(String contactId);
 
   /// Meldet, wenn genug Vertrauenskontakte gebeten haben (mit Faelligkeit).
   Stream<Fernloeschung> get fernloeschungAusgeloest;

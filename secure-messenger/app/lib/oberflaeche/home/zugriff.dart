@@ -258,7 +258,10 @@ extension _Zugriff on _HomeState {
     if (sekunden == st.sperrfristAlsZahl) return;
     // "Sofort" nimmt dem Hintergrundempfang den Boden — einmal deutlich
     // sagen, bevor es gilt. Vor der Anmeldung, damit Abbrechen nichts kostet.
-    if (sofortSperreWarnen(
+    // NICHT AUF DEM iPHONE: dort haelt iOS BitDM ohnehin nach Sekunden an, es
+    // gibt also keinen Empfang zu verlieren. Bis 25.12.2026 sprach die Frage
+    // dort vom Fenster und versprach, mit "Nie" komme immer alles an.
+    if (!_aufIphone && sofortSperreWarnen(
         takt: st.empfangsTakt,
         sekunden: sekunden,
         hatFaktor: st.faktoren.isNotEmpty,

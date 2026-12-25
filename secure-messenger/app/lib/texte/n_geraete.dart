@@ -27,6 +27,10 @@ const Map<String, Map<String, String>> texteNGeraete = {
     'n_geraete.nameFeld': 'e.g. Living room tablet',
     'n_geraete.nameSpeichern': 'Save',
 
+    // Der Server hat Daten verloren, siehe listeBeimServerAelter.
+    'n_geraete.listeAelter':
+        'The server has an older device list than this device and does not let it in. Your network is fine. Most likely the server lost data. The way back: create a backup in the settings, delete everything on this device, enter your 12 words, and confirm with a code from your other device. Then restore the backup.',
+
     // Das Fenster mit dem Code.
     'n_geraete.codeOffen': 'Keep this window open until the device is added.',
     'n_geraete.codeRest': 'Valid for {zeit} more',
@@ -79,6 +83,9 @@ const Map<String, Map<String, String>> texteNGeraete = {
     'n_geraete.nameHinweis': 'Nur du siehst ihn, auf allen deinen Geräten.',
     'n_geraete.nameFeld': 'z. B. Tablet im Wohnzimmer',
     'n_geraete.nameSpeichern': 'Speichern',
+
+    'n_geraete.listeAelter':
+        'Der Server hat eine ältere Geräteliste als dieses Gerät und lässt es nicht herein. An deinem Netz liegt es nicht. Wahrscheinlich hat der Server Daten verloren. So kommst du zurück: Erstelle in den Einstellungen eine Sicherung, lösche auf diesem Gerät alles, gib deine 12 Wörter ein und bestätige es mit einem Code von deinem anderen Gerät. Danach spielst du die Sicherung ein.',
 
     'n_geraete.codeOffen':
         'Lass dieses Fenster offen, bis das Gerät hinzugefügt ist.',
