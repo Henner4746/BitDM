@@ -5,6 +5,7 @@
 #include <gdk/gdkx.h>
 #endif
 
+#include "bedienungshilfen.h"
 #include "datei_kanal.h"
 #include "datenordner.h"
 #include "einladung_kanal.h"
@@ -84,6 +85,8 @@ static void my_application_activate(GApplication* application) {
       project, self->dart_entrypoint_arguments);
 
   FlView* view = fl_view_new(project);
+  // Ein Vorleseprogramm haelt die App sonst an, siehe bedienungshilfen.cc.
+  bedienungshilfen_richte_ein(gtk_widget_get_accessible(GTK_WIDGET(view)));
   GdkRGBA background_color;
   // Background defaults to black, override it here if necessary, e.g. #00000000
   // for transparent.

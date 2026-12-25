@@ -18,7 +18,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 
@@ -81,7 +82,14 @@ class Thema {
 /// `bitThema`. Ein neues Zeichen ohne Glyphe meldet
 /// test/oberflaeche/schriftzeichen_test.dart, geschnitten wird mit
 /// tool/schrift/untermenge.py.
-const symbolSchriften = <String>['BitDM Symbole', 'BitDM Mathe'];
+///
+/// NUR UNTER LINUX kommt das ツ aus /shrug dazu: ohne japanische Schrift auf
+/// dem Rechner stand dort ein Kaestchen (F-007, 25.12.2026). Alle anderen
+/// Systeme haben es selbst und behalten ihr eigenes.
+List<String> get symbolSchriften =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.linux
+        ? const ['BitDM Symbole', 'BitDM Mathe', 'BitDM Kana']
+        : const ['BitDM Symbole', 'BitDM Mathe'];
 
 /// Zeichen, fuer die die Flutter-Engine im Browser alle Stuecke der bunten
 /// Emoji-Schrift holt, bis auf die Flaggen: je eines, das nur in Stueck 1 bis

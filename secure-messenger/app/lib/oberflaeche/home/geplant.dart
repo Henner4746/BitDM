@@ -57,6 +57,7 @@ extension _Geplant on _HomeState {
     final n = st.geplante[cid]?.where(AppState.nochGeplant).length ?? 0;
     if (n == 0) return const SizedBox.shrink();
     return Semantics(
+      key: _geplantSchluessel,
       button: true,
       child: InkWell(
         key: const ValueKey('geplant-leiste'),
@@ -122,7 +123,7 @@ extension _Geplant on _HomeState {
                   Text(zeitVon(m.geplantFuer!),
                       style: mono(size: 11.5, weight: FontWeight.w600, color: p.accLight)),
                   const SizedBox(height: 2),
-                  Text(auszug(m), maxLines: 3, overflow: TextOverflow.ellipsis,
+                  EmojiText(auszug(m), maxLines: 3, overflow: TextOverflow.ellipsis,
                       style: mono(size: 13, color: p.ink, height: 1.4)),
                   Wrap(children: [
                     knopf('jetzt', m, t('n_zeit.jetztSenden'), () => _verschiebe(cid, m, null)),

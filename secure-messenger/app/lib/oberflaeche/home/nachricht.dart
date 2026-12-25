@@ -52,7 +52,7 @@ extension _Nachricht on _HomeState {
                   color: meine == z ? p.tint : null,
                   shape: BoxShape.circle,
                   border: meine == z ? Border.all(color: p.tintLine) : null),
-              child: Text(z, style: const TextStyle(fontSize: 22)),
+              child: EmojiText(z, style: const TextStyle(fontSize: 22)),
             ),
           ),
         );
@@ -418,7 +418,7 @@ extension _Nachricht on _HomeState {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(auszug(m),
+              EmojiText(auszug(m),
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: mono(size: 12.5, color: p.ink, height: 1.4)),

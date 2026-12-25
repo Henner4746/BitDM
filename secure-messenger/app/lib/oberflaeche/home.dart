@@ -76,6 +76,7 @@ import '../core/webseite.dart';
 import '../core/woerter_probe.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data.dart';
+import '../emoji_schrift.dart';
 import '../texte/hilfe.dart'
     show hilfeFragen, hilfeVersteckt, hilfeKuerzelAnzahl;
 import '../geraete_seite.dart';
@@ -272,6 +273,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   final _navSchluessel = GlobalKey(debugLabel: 'Reiterleiste');
 
   double _navHoehe = 0;
+
+  /// Die Zeile "… geplante Nachricht" im Chat, und wie weit ihre Oberkante ueber
+  /// dem unteren Rand liegt (0: nicht da). Auch fuer [_meldungsRand].
+  final _geplantSchluessel = GlobalKey(debugLabel: 'Geplant-Zeile');
+
+  double _geplantOben = 0;
 
   // ── Felder von home/navigation.dart
 
