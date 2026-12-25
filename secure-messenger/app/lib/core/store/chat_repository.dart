@@ -718,6 +718,7 @@ class ChatRepository {
       // und zeigt Anwesenheit. Das schaltet man ein, wenn man es will.
       naheAn: lies('nahe_an') == '1',
       weiterreichen: lies('weiterreichen') == '1',
+      weiterGefragt: lies('weiter_gefragt') == '1',
       // `!= '0'` und nicht `== '1'`: dieser ist ab Werk AN, ein fehlender
       // Eintrag muss also true ergeben. Bei den beiden darueber ist es
       // umgekehrt, und die Schreibweise ist der einzige Unterschied.
@@ -767,6 +768,7 @@ class ChatRepository {
       setze('nur_nahbereich', p.nurNahbereich ? '1' : '0');
       setze('nahe_an', p.naheAn ? '1' : '0');
       setze('weiterreichen', p.weiterreichen ? '1' : '0');
+      setze('weiter_gefragt', p.weiterGefragt ? '1' : '0');
       setze('auto_scroll', p.autoScroll ? '1' : '0');
       setze('bilder_holen', p.bilderHolen);
       setze('tipp_anzeige', p.tippAnzeige ? '1' : '0');

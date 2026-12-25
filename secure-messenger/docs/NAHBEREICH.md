@@ -456,7 +456,8 @@ Das Leuchtfeuer selbst ist unverändert. Die PC-Brücke
 # Weiterreichen
 
 Seit dem 25.12.2026 kann ein Handy auch für andere tragen (Schalter „Für andere
-weiterreichen“, ab Werk aus). Beschrieben ist es in `WEITERREICHEN.md`. Für den
+weiterreichen“, ab Werk aus; beim ersten Einschalten von Bluetooth fragt BitDM einmal
+danach). Beschrieben ist es in `WEITERREICHEN.md`. Für den
 Nahbereich ändert sich damit dreierlei, und nur bei eingeschaltetem Schalter:
 
 - Er funkt auch ohne Kontakte in der Nähe-Liste. Die Werbung sieht aus wie immer.

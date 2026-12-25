@@ -1,8 +1,9 @@
 # Weiterreichen: Nachrichten über fremde Handys
 
-Stand 25.12.2026. **Angeschlossen und ab Werk aus.** In den Einstellungen gibt es
-unter „In der Nähe“ den Schalter „Für andere weiterreichen“. Geprüft ist alles mit
-gespielten Handys und im Emulator. **Mit echten Handys ist es noch nie gelaufen.**
+Stand 25.12.2026. **Angeschlossen und ab Werk aus; BitDM fragt einmal.** In den
+Einstellungen gibt es unter „In der Nähe“ den Schalter „Für andere weiterreichen“.
+Geprüft ist alles mit gespielten Handys und im Emulator. **Mit echten Handys ist es noch
+nie gelaufen.**
 
 Die Idee (Henrik, 24.12.2026): Du → Fremder → Freund. Ohne Netz und ohne
 Server nimmt ein fremdes BitDM-Handy das Paket mit und gibt es weiter, wenn es
@@ -16,6 +17,7 @@ dem Freund begegnet.
 | `lib/core/nah/reisefunk.dart` | wen man wann über Bluetooth anruft und wann alles gesagt ist |
 | `lib/core/nah/funk.dart`, `NahfunkKanal.kt` | „Begegnung“: eine Verbindung, die offen bleibt und in beide Richtungen trägt |
 | `lib/core/real_messenger_core.dart` | was auf Reisen geht, was hereinkommt, wann der Haken entsteht |
+| `lib/oberflaeche/home/nahbereich.dart`, `lib/texte/n_weiter.dart` | der Schalter und die Frage dazu |
 | `lib/core/store/rucksack_ablage.dart` | der Rucksack in der verschlüsselten Datenbank |
 | `test/support/funk_netz.dart` | mehrere echte Nahbereiche an einem gespielten Funk |
 | `test/support/handyfeld.dart` | viele gespielte Handys, Übergabe gelingt immer |
@@ -155,8 +157,8 @@ Sie steht im Entwurf und ist nicht gebaut.
 
 ## Der Schalter „Für andere weiterreichen“
 
-Unter „In der Nähe“, sichtbar, sobald „Bluetooth benutzen“ an ist. **Ab Werk aus**,
-bis Henrik entscheidet, ob er von Anfang an an ist oder einmal gefragt wird.
+Unter „In der Nähe“, sichtbar, sobald „Bluetooth benutzen“ an ist. **Ab Werk aus**, und
+BitDM fragt einmal, ob er an sein soll (Henrik, 25.12.2026).
 
 - **Aus** heißt ganz aus: nichts tragen, nichts anbieten, nichts über Fremde senden
   und nichts über Fremde empfangen. Beim Ausschalten wird der Rucksack gelöscht.
@@ -164,6 +166,20 @@ bis Henrik entscheidet, ob er von Anfang an an ist oder einmal gefragt wird.
   steht im Text darunter.
 - **An** heißt: tragen und selbst senden. Nur das eine gibt es nicht. Ein Handy, das
   nur eigene Pakete hergibt und nie fremde, sagte mit jedem Paket „das ist von mir“.
+
+**Die Frage „Auch für andere weiterreichen?“**
+
+- Sie kommt **genau einmal**, gleich nach dem ersten Einschalten von „Bluetooth
+  benutzen“. Wer es schon vorher an hatte, wird gefragt, wenn dieser Schalter in den
+  Einstellungen das nächste Mal zu sehen ist und nichts mehr rollt, nie in einem Chat.
+- **Ja und Nein sind gleich groß und gleich gefärbt**, keins ist vorausgewählt. Daneben
+  tippen, wegwischen und Zurück heißen Nein. Der Schalter lässt sich danach jederzeit
+  umlegen; wer ihn vorher selbst umlegt, wird nicht mehr gefragt.
+- **Sie wartet, solange der Funk nicht geht** (Bluetooth aus, Erlaubnis fehlt), denn dann
+  steht auch der Schalter nicht da. Sperrt sich BitDM oder wird es beendet, während sie
+  offen ist, hat niemand geantwortet, und sie kommt später noch einmal.
+- Gemerkt wird die Antwort in den Einstellungen (`weiterGefragt`), nicht in der Sicherung:
+  Bluetooth und Weiterreichen sind auf einem neuen Handy ohnehin wieder aus.
 
 ## Was die App damit macht
 
@@ -392,8 +408,6 @@ Befehle stehen im Kopf der ersten Datei. Drei Emulatoren zugleich liefen noch ni
 - **Test mit drei echten Handys:** Du, Fremder, Freund, wobei Du und Freund einander
   nicht erreichen. Zurückgestellt, bis Henrik wieder Handys zur Hand hat. Was er
   klären muss, steht im Abschnitt darüber.
-- **Henriks Entscheidung zum Schalter:** von Anfang an an, aus, oder beim ersten
-  Einschalten von „In der Nähe“ einmal fragen (Vorschlag: fragen).
 - **Akku:** Pause bei niedrigem Ladestand, Rechenaufgabe gegen Zumüllen. Nichts
   davon ist gebaut oder gemessen. Unnötige Verbindungen vermeidet `lohnt` schon.
 - **iPhone, Mac und PC:** Begegnungen gibt es nur in `NahfunkKanal.kt`, also nur auf
