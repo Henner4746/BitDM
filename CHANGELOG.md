@@ -137,6 +137,13 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Ein verdecktes Passwort bekommen auch die Bedienungshilfen nur als Punkte.
 - Öffnest du eine Datei aus einem Chat, trägt BitDM ihren Namen nicht unter „Benutzte Objekte“ im Apple-Menü ein. Das Programm, das sie öffnet, tut es vielleicht selbst.
 
+**BitDM für das iPhone, als Testfassung.** Zum ersten Mal gibt es eine eigene App. Sie kommt über SideStore und nicht über den App Store, die Anleitung steht auf <https://bitdm.net/iphone/>.
+
+- Geprüft ist sie bisher nur im Simulator, noch auf keinem echten iPhone. Bei SideStore scheitert zurzeit oft schon die Anmeldung.
+- Mit einem kostenlosen Apple-Konto läuft sie nach 7 Tagen ab, wenn du sie nicht erneuerst.
+- Nachrichten kommen nur an, solange BitDM offen auf dem Bildschirm ist. Bluetooth und Sicherheitsschlüssel gehen dort nicht.
+- Einfacher ist BitDM im Browser: <https://bitdm.net/app> in Safari öffnen und auf den Home-Bildschirm legen.
+
 ## 2.3.1 (23.12.2026)
 
 **Kleine Nachbesserungen zu 2.3.0.** Sie wurden bei der großen Prüfung vom 22.12.2026 gefunden, waren aber zu spät für 2.3.0.

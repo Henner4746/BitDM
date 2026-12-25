@@ -9,7 +9,7 @@ BitDM ("Verschlüsselt schreiben, ohne Konto") is built for people who want priv
 - Category: encrypted messenger / private messenger, comparable to Signal, Threema, Session, SimpleX or ginlo
 - Identity: a 56-character ID, which is your public key plus a checksum; recovery with 12 words
 - No phone number, no e-mail, no username, no contact upload
-- Platforms: Android (APK), Windows (installer or zip), Linux (x64 tarball), Mac (dmg, macOS 12 or newer, Apple silicon and Intel, not checked by Apple), web app at https://bitdm.net/app/
+- Platforms: Android (APK), Windows (installer or zip), Linux (x64 tarball), Mac (dmg, macOS 12 or newer, Apple silicon and Intel, not checked by Apple), web app at https://bitdm.net/app/ (recommended on iPhone), iPhone test version via SideStore for tinkerers (https://bitdm.net/iphone/, not tried on a real iPhone, no notifications)
 - Price: free, no ads, no tracking
 - Who it is for: people who want private messaging without handing out a phone number: families, friends, teams. A messenger, not a commerce platform and not a subscription service.
 - Operator: an independent open-source project from Germany

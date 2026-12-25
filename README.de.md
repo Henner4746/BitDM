@@ -25,6 +25,7 @@ Konto. Deine Adresse *ist* dein öffentlicher Schlüssel.**
 | **Windows x64** | veröffentlicht, unsignierter Installer und Zip |
 | **Linux** | veröffentlicht, tar.gz; im Container unter Xvfb getestet, noch nicht auf einem echten Desktop |
 | **Mac, ab macOS 12** | [dmg](#mac), nicht von Apple geprüft |
+| **iPhone** | am besten im Browser; [Testfassung über SideStore](https://bitdm.net/iphone/), auf keinem echten iPhone ausprobiert |
 | **Web** | läuft unter [bitdm.net/app](https://bitdm.net/app/), eingeschränkt |
 
 Die meisten Messenger fragen zuerst nach deiner Nummer. BitDM fragt nach gar
@@ -362,6 +363,17 @@ tut BitDM nicht. Vergleiche den Prüfwert, dann:
 Bluetooth und Sicherheitsschlüssel gehen am Mac nicht. Das Thema „Liquid Glass“
 gibt es ab macOS 26. Was geprüft ist und was nicht:
 [`docs/APPLE.md`](secure-messenger/docs/APPLE.md).
+
+### iPhone
+
+Am einfachsten ist der Browser: <https://bitdm.net/app/> in Safari öffnen und
+auf den Home-Bildschirm legen, bevor du es einrichtest.
+
+Dazu gibt es eine **Testfassung über SideStore, nur für Leute, die gern
+basteln**: <https://bitdm.net/iphone/>. Sie braucht mehrere Schritte und muss
+alle 7 Tage erneuert werden, und Nachrichten kommen nur an, solange BitDM offen
+auf dem Bildschirm ist. Geprüft ist sie nur im Simulator, auf keinem echten
+iPhone, und bei SideStore scheitert zurzeit oft schon die Anmeldung.
 
 ### Web
 

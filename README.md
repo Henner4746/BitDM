@@ -25,6 +25,7 @@ Your address *is* your public key.**
 | **Windows x64** | released, unsigned installer and zip |
 | **Linux** | released, tar.gz; tested in a container under Xvfb, not yet on a real desktop |
 | **Mac, macOS 12+** | [dmg](#mac), not checked by Apple |
+| **iPhone** | best in the browser; [test version via SideStore](https://bitdm.net/iphone/), not tried on a real iPhone |
 | **Web** | runs at [bitdm.net/app](https://bitdm.net/app/), limited |
 
 Most messengers ask for your number first. BitDM asks for nothing. On first
@@ -345,6 +346,17 @@ doesn't. Compare the hash, then:
 Bluetooth and security keys don't work on the Mac. The "Liquid Glass" theme
 needs macOS 26 or newer. What has been tested and what hasn't:
 [`docs/APPLE.md`](secure-messenger/docs/APPLE.md) (German).
+
+### iPhone
+
+The easiest way is the browser: open <https://bitdm.net/app/> in Safari and add
+it to the Home Screen before you set it up.
+
+There is also a **test version via SideStore, for tinkerers only**:
+<https://bitdm.net/iphone/>. It takes several steps and a refresh every 7 days,
+and messages only arrive while BitDM is open on the screen. It has only been
+tested in the simulator, not on a real iPhone, and at the moment signing in to
+SideStore often fails.
 
 ### Web
 
