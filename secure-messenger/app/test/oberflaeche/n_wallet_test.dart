@@ -442,7 +442,7 @@ void main() {
     tester.view.viewInsets = FakeViewPadding.zero;
     tester.view.physicalSize = const Size(800, 1400);
     await warte(tester);
-    expect(text(tester, 'wallet-frage-betrag'), '0.002 BTC');
+    expect(text(tester, 'wallet-frage-betrag'), '0,002 BTC');
     expect(netz.gesendet, isEmpty, reason: 'erst nach "Jetzt senden"');
   });
 
@@ -497,7 +497,7 @@ void main() {
     await warte(tester);
     netz.muenzen[st.wallet!.adresse(0, 0)]!.add(Utxo('99' * 32, 0, 50000000, true));
     await tippe(tester, k('wallet-zeile'));
-    expect(text(tester, 'wallet-guthaben'), '1.5 BTC');
+    expect(text(tester, 'wallet-guthaben'), '1,5 BTC');
   });
 
   testWidgets('Fund 10: auch vor dem Bezahlen im Chat wird ein alter Stand neu geholt',

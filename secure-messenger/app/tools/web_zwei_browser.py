@@ -478,8 +478,10 @@ class Mensch:
         """Den Anhang mit diesem Namen, ueber "Speichern" und "Speichern unter"."""
         # Rechts in der Unterhaltung, nicht links in der Liste. Das kleinste
         # Stueck mit dem Namen, und davon das unterste.
-        ende, k = time.time() + 40, None
-        while k is None:
+        # Erst wenn die Liste steht: waehrend sie noch rollt, trifft der Klick daneben.
+        ende, k, vorhin = time.time() + 40, None, None
+        while k is None or vorhin is None or abs(k["y"] - vorhin["y"]) > 1:
+            vorhin, k = k, None
             if time.time() > ende:
                 self.bild("fehler")
                 raise AssertionError(f"{self.name}: nichts zu speichern: {welche}")

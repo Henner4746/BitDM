@@ -409,9 +409,9 @@ void main() {
     }
     await warte(tester, 3000);
     // Ohne die Endung "PDF" davor.
-    expect(ansagen(tester).where((s) => RegExp(r'^Gegenüber, Anhang: rechnung\.pdf, 1\.2 MB, ').hasMatch(s)),
+    expect(ansagen(tester).where((s) => RegExp(r'^Gegenüber, Anhang: rechnung\.pdf, 1,2 MB, ').hasMatch(s)),
         hasLength(1), reason: '${ansagen(tester)}');
-    expect(ansagen(tester).where((s) => RegExp(r'^Gegenüber, Sprachnachricht, 1\.2 MB, ').hasMatch(s)),
+    expect(ansagen(tester).where((s) => RegExp(r'^Gegenüber, Sprachnachricht, 1,2 MB, ').hasMatch(s)),
         hasLength(1), reason: '${ansagen(tester)}');
     expect(ansagen(tester).where((s) => s == 'Datei holen'), hasLength(2));
   });
