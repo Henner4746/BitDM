@@ -287,6 +287,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// home/unterhaltung.dart).
   bool get speicherKlemmt => speicherlage.klemmt;
 
+  /// Kleine Vermerke der Oberflaeche in der verschluesselten Datenbank. Die
+  /// Attrappe des Kerns hat keine.
+  String? liesVermerk(String name) => _echt?.vermerk(name);
+  void setzeVermerk(String name, String? wert) => _echt?.setzeVermerk(name, wert);
+
   /// Mit wem in [chatId] sich gerade nichts lesen laesst, oder null. In einer
   /// Gruppe das erste Mitglied. Siehe core/sitzung_gestoert.dart.
   String? gestoertIn(String chatId) {
