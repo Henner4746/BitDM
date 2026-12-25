@@ -203,7 +203,8 @@ extension _AppleRahmen on _HomeState {
     final f = _apple!;
     // DERSELBE BAUM MIT UND OHNE, sonst finge der Verlauf bei jedem Wechsel von vorn an.
     return CustomPaint(
-      painter: _UnterDerLeiste(_appleMitSeite && !f.deckend ? f : null, _appleLinks),
+      painter: _UnterDerLeiste(
+          _appleMitSeite && !f.deckend ? f : null, _appleLinks, buendig: _leisteBuendig),
       child: inhalt,
     );
   }
@@ -525,35 +526,38 @@ class _AppleGrund extends CustomPainter {
 
 /// Was unter der Seitenleiste liegt, wo gerade kein Inhalt hinreicht: ein Hauch Ton, der
 /// zum Inhalt hin auslaeuft. OHNE IHN laege sie weiss auf weiss, und Glas, das nichts
-/// zu brechen hat, ist eine Karte mit grauem Rand.
+/// zu brechen hat, ist eine Karte mit grauem Rand. BUENDIG ENDET ER AN DER LINIE: daneben ist
+/// der Inhalt so weiss wie ueberall.
 class _UnterDerLeiste extends CustomPainter {
-  const _UnterDerLeiste(this.f, this.links);
+  const _UnterDerLeiste(this.f, this.links, {required this.buendig});
   final AppleFarben? f;
   final double links;
+  final bool buendig;
 
   @override
   void paint(Canvas canvas, Size size) {
     final f = this.f;
     if (f == null) return;
-    final flaeche = Rect.fromLTWH(0, 0, links + 40, size.height);
+    final flaeche = Rect.fromLTWH(0, 0, links + (buendig ? 0 : 40), size.height);
     final ton = f.dunkel ? Colors.white : Colors.black;
     Color misch(double grau, double bunt) => Color.alphaBlend(
         f.akzent.withValues(alpha: bunt), Color.alphaBlend(ton.withValues(alpha: grau), f.grund));
     final oben = misch(f.dunkel ? 0.01 : 0.045, f.dunkel ? 0.12 : 0.09);
     final unten = misch(f.dunkel ? 0.01 : 0.055, f.dunkel ? 0.03 : 0.02);
-    canvas
-      ..drawRect(
-          flaeche,
-          Paint()
-            ..shader = ui.Gradient.linear(flaeche.topCenter, flaeche.bottomCenter, [oben, unten]))
-      // Zum Inhalt hin laeuft er aus.
-      ..drawRect(
-          Rect.fromLTWH(links - 60, 0, 100, size.height),
-          Paint()
-            ..shader = ui.Gradient.linear(Offset(links - 60, 0), Offset(links + 40, 0),
-                [f.grund.withValues(alpha: 0), f.grund]));
+    canvas.drawRect(
+        flaeche,
+        Paint()
+          ..shader = ui.Gradient.linear(flaeche.topCenter, flaeche.bottomCenter, [oben, unten]));
+    if (buendig) return;
+    // Zum Inhalt hin laeuft er aus.
+    canvas.drawRect(
+        Rect.fromLTWH(links - 60, 0, 100, size.height),
+        Paint()
+          ..shader = ui.Gradient.linear(Offset(links - 60, 0), Offset(links + 40, 0),
+              [f.grund.withValues(alpha: 0), f.grund]));
   }
 
   @override
-  bool shouldRepaint(_UnterDerLeiste alt) => !identical(alt.f, f) || alt.links != links;
+  bool shouldRepaint(_UnterDerLeiste alt) =>
+      !identical(alt.f, f) || alt.links != links || alt.buendig != buendig;
 }
