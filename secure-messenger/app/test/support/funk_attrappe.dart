@@ -66,7 +66,14 @@ class FunkAttrappe implements Nahfunk {
   @override
   void horcheAuf() {}
   @override
-  Future<void> werbeAn(List<Uint8List> l) async => werbungen.add(l);
+  Future<void> werbeAn(List<Uint8List> l) async {
+    werbungen.add(l);
+    await werbeTor?.future;
+  }
+
+  /// Wenn gesetzt, bleibt [werbeAn] stehen, bis der Test es weiterlaesst.
+  Completer<void>? werbeTor;
+
   @override
   Future<void> werbeAus() async {}
   @override

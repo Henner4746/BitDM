@@ -341,6 +341,41 @@ void main() {
     expect(freund.angekommen, isEmpty);
   });
 
+  test('VERGESSEN HEISST SOFORT STILL, auch mitten in einer Begegnung',
+      () async {
+    // Zu verschiedenen Augenblicken: beim Anruf, beim Gruss, mitten im Paket.
+    netz.sendedauer = (_) => _ms * 4;
+    var mitten = 0;
+    for (var ms = 0; ms < 60; ms += 4) {
+      final du = await handy('du$ms');
+      final fremder = await handy('fremder$ms');
+      final weg = await handy('weg$ms');
+      await freunde(du, weg);
+      netz.trenne(weg.funk, du.funk);
+      netz.trenne(weg.funk, fremder.funk);
+      await an(du);
+      await an(fremder);
+      await du.w!.sende(weg.name, umschlag(r), 'n1');
+      await netz.laufe(_ms * 1000, bis: () => du.funk.anrufe > 0);
+      await Future<void>.delayed(_ms * ms);
+      if (fremder.funk.verbunden(du.funk.ruftAls)) mitten++;
+
+      for (final h in [du, fremder]) {
+        h.nah.vergiss();
+      }
+      final stand = [
+        for (final h in [du, fremder]) (h.funk.anrufe, h.funk.ansagen),
+      ];
+      await netz.laufe(_ms * 60);
+      expect([
+        for (final h in [du, fremder]) (h.funk.anrufe, h.funk.ansagen),
+      ], stand, reason: 'nach $ms ms');
+      await du.nah.halt();
+      await fremder.nah.halt();
+    }
+    expect(mitten, greaterThan(3), reason: 'GEGENPROBE');
+  });
+
   test('UNSINN VON FREMDEN stoert die Kontakte nicht', () async {
     await dreier();
     final boese = netz.handy('boese');

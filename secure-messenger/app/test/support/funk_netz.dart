@@ -109,6 +109,9 @@ class NetzFunk implements Nahfunk {
   /// Wie oft wir jemanden angerufen haben, und wie viele Leitungen dabei
   /// hoechstens zugleich zum selben Handy standen.
   int anrufe = 0;
+
+  /// Wie oft wir ueber eine stehende Verbindung etwas sagen wollten.
+  int ansagen = 0;
   int hoechstensZugleich = 0;
 
   @override
@@ -186,6 +189,7 @@ class NetzFunk implements Nahfunk {
 
   @override
   Future<void> sageAuf(String geraet, Uint8List nachricht) async {
+    ansagen++;
     final l = _leitungen[geraet];
     if (l == null) throw FunkFehler('NICHT_DA', 'keine Verbindung mit $geraet');
     final an = identical(l.anrufer, this) ? l.angerufen : l.anrufer;

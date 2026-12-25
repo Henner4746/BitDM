@@ -132,7 +132,8 @@ extension _Anhaenge on _HomeState {
       klar = await st.anhangAlsDatei(cid, a.messageId);
       if (klar == null) return;
     }
-    final bild = bytes != null ? MemoryImage(bytes) : FileImage(klar!) as ImageProvider;
+    final bild = fuersVollbild(
+        bytes != null ? GeprueftesSpeicherbild(bytes) : GeprueftesDateibild(klar!));
     if (a.einmal) {
       if (!await _laesstSichZeigen(bild)) {
         if (klar != null) await st.gibAnhangFrei(klar);
@@ -544,8 +545,9 @@ extension _Anhaenge on _HomeState {
                       }
                       final b = schnappschuss.data;
                       if (b == null) return geht();
-                      return Image.memory(b,
-                          width: 220, height: 200, fit: BoxFit.cover, cacheWidth: 440,
+                      return Image(
+                          image: ResizeImage(GeprueftesSpeicherbild(b), width: 440),
+                          width: 220, height: 200, fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => geht());
                     },
                   ),

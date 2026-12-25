@@ -5055,7 +5055,7 @@ class _Leitung:
 
 
 def test_die_erste_liste_enthaelt_nur_das_anlegende_geraet(relay):
-    """Anlage geht nur mit sich allein.
+    """Fassung 1 geht nur mit sich allein.
 
     Mehr Geraete gleich bei der Anlage gingen nur mit dem
     Identitaetsschluessel — genau dem, den jedes Geraet hat. Weitere kommen
@@ -5065,10 +5065,97 @@ def test_die_erste_liste_enthaelt_nur_das_anlegende_geraet(relay):
     henrik = make_user()
     a, b = _geraet(), _geraet()
     assert _status(lambda: _setze(rs, _liste(henrik, 1, {1: a, 7: b}, 1))) == 403
-    assert _status(lambda: _setze(rs, _liste(henrik, 2, {1: a}, 1))) == 409
     assert _setze(rs, _liste(henrik, 1, {1: a}, 1)) == {"ok": True, "epoche": 1}
     # Wer als zweiter anlegen will, verliert — und muss beitreten.
     assert _status(lambda: _setze(rs, _liste(henrik, 1, {7: b}, 7))) == 409
+
+
+def test_ohne_liste_geht_auch_eine_spaetere_fassung(relay):
+    """Ein Relay, der die Liste verloren hat, bekommt sie wieder (§8.3).
+
+    Die App geht nie hinter eine gesehene Epoche zurueck, Kontakte auch nicht.
+    Naehme er nur Fassung 1, blieben Hinzufuegen und Abmelden dort fuer immer
+    bei 409.
+    """
+    rs = relay
+    henrik = make_user()
+    a, b = _geraet(), _geraet()
+    # Geraet 9 war angemeldet, steht aber nicht in der Fassung; Geraet 7 schon.
+    for g in (7, 9):
+        _melde_an(rs, henrik, g)
+    fuenf = _liste(henrik, 5, {1: a, 7: b}, 7)
+    assert _setze(rs, fuenf) == {"ok": True, "epoche": 5}
+    assert rs.hole_geraeteliste(henrik["user_id"], _Anfrage())["liste"] == fuenf.liste
+    assert _geraete(rs, henrik["user_id"]) == [7]
+    assert _melde_an_mit(rs, henrik, 1, a)["ok"] is True
+    # AB JETZT IST SIE BEKANNT: genau +1, kein Sprung, keine aeltere.
+    for falsch in (1, 4, 5, 7, 4096):
+        assert _status(lambda e=falsch: _setze(
+            rs, _liste(henrik, e, {1: a}, 1, zeit=1))) == 409
+    assert _setze(rs, _liste(henrik, 6, {1: a}, 1))["epoche"] == 6
+
+
+def test_die_anlage_prueft_auch_eine_spaetere_fassung_ganz(relay):
+    rs = relay
+    henrik, mallory = make_user(), make_user()
+    a, b = _geraet(), _geraet()
+
+    def status(*args, **kw):
+        return _status(lambda: _setze(rs, _liste(henrik, *args, **kw)))
+
+    assert status(5, {1: a, 7: b}, 1, signer_ik=mallory["priv"]) == 403
+    assert status(5, {1: a, 7: b}, 1, signer_gs=b) == 403
+    # Der Unterzeichner steht nicht darin (Selbstabmeldung): ohne die Fassung
+    # davor gibt es keinen Schluessel, gegen den sig_geraet gelten koennte.
+    assert status(5, {1: a}, 7, signer_gs=b) == 403
+    assert status(rs.EPOCHE_ANLAGE_MAX + 1, {1: a}, 1) == 409
+    assert status(rs.EPOCHE_MAX, {1: a}, 1) == 409
+    assert rs.gespeicherte_liste(henrik["user_id"]) is None
+    assert rs.EPOCHE_ANLAGE_MAX == 4096
+    assert status(rs.EPOCHE_ANLAGE_MAX, {1: a}, 1) == 200
+    # Darueber hinaus geht es wie immer in Einzelschritten.
+    assert status(rs.EPOCHE_ANLAGE_MAX + 1, {1: a}, 1) == 200
+
+
+def test_die_liste_bleibt_der_merker_wenn_alle_geraete_weg_sind(relay, monkeypatch):
+    """"Alles loeschen" raeumt das Geraet ab, nicht die Liste: solange sie da
+    ist, gilt genau +1, auch ohne ein einziges Geraet."""
+    rs = relay
+    henrik = make_user()
+    a, b = _geraet(), _geraet()
+    _setze(rs, _liste(henrik, 1, {1: a}, 1))
+    _melde_an_mit(rs, henrik, 1, a)
+    _setze(rs, _liste(henrik, 2, {1: a}, 1))
+    sock = _StummerSocket(henrik["user_id"], henrik["priv"],
+                          geraete_priv=a["priv"], antworten=[{"type": "abmelden"}])
+    asyncio.run(rs.ws_endpoint(sock))
+    assert _geraete(rs, henrik["user_id"]) == []
+    start = time.time()
+
+    def nach(tagen):
+        monkeypatch.setattr(rs.time, "time", lambda: start + tagen * 24 * 3600)
+        rs.raeume_verwaiste_listen()
+
+    nach(0)
+    nach(300)
+    for falsch in (1, 2, 9):
+        assert _status(lambda e=falsch: _setze(
+            rs, _liste(henrik, e, {7: b}, 7))) == 409
+    # Nach ihrer Frist kennt der Relay nichts mehr, und die Fassung des
+    # Zurueckkehrenden gilt.
+    nach(366)
+    assert rs.gespeicherte_liste(henrik["user_id"]) is None
+    assert _setze(rs, _liste(henrik, 3, {7: b}, 7))["epoche"] == 3
+
+
+def test_eine_app_bis_2_3_1_legt_weiter_mit_fassung_1_an(relay):
+    """Sie reicht nach einem Verlust nichts Spaeteres ein, sondern faengt neu
+    an; ihr Zuruecksetzen kommt dagegen mit der gemerkten Epoche + 1."""
+    rs = relay
+    henrik, anna = make_user(), make_user()
+    a = _geraet()
+    assert _setze(rs, _liste(henrik, 1, {1: a}, 1))["epoche"] == 1
+    assert _setze(rs, _liste(anna, 4, {1: a}, 1))["epoche"] == 4
 
 
 def test_mit_liste_reicht_der_identitaetsschluessel_nicht_mehr(relay):

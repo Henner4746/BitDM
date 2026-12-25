@@ -143,7 +143,7 @@ class AnhangVersand {
   /// allein mit dem Verschluesseln beschaeftigt, das Hochladen kommt obendrauf.
   /// Die Grenze ist kein Versprechen, dass es schnell geht — nur, dass es
   /// geht.
-  static const int hoechstGroesse = 5 * 1024 * 1024 * 1024;
+  static const int hoechstGroesse = Rezept.hoechstGroesse;
 
   /// Schickt [datei] und gibt die fertige Anleitung zurueck.
   ///

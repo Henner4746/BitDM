@@ -224,7 +224,7 @@ Reihenfolge per Einfuegereihenfolge:
 | Feld | Regel |
 |---|---|
 | `adresse` | die 56-Zeichen-Adresse in Normalform |
-| `epoche` | Ganzzahl `1 <= e <= 2^53`, je Aenderung **genau +1** |
+| `epoche` | Ganzzahl `1 <= e <= 2^53`, je Aenderung **genau +1**; was angenommen wird, begrenzen §8.3 Punkt 2 und §12.3 Regel 6 |
 | `geraete` | 1 bis `GERAETE_MAX` Eintraege `[device_id, schluessel, info]`, nach `device_id` streng aufsteigend; `device_id` 1..127; `schluessel` 32 Byte; kein Schluessel doppelt |
 | `info` | base64 von `nonce(12) ‖ AES-256-GCM(json {"n": Name, "s": seit})`, Schluessel `HKDF(seed, "bitdm device info v1")`. Der Relay sieht nur Rauschen; jedes eigene Geraet liest es. Hoechstens 512 Zeichen, darf leer sein. |
 | `unterzeichner` | `device_id` des Geraets, das diese Fassung signiert hat. Steht in `geraete` — ausser ein Mitglied meldet sich selbst ab, dann stand es in der vorigen Fassung |
@@ -240,8 +240,24 @@ signierten Bytes; der Relay prueft, dass sie kanonisch ist.
 Gegeben die gespeicherte Fassung `alt` (oder keine) und die eingereichte `neu`:
 
 1. `sig_identitaet` muss gegen die Adresse aufgehen. Sonst 403.
-2. **Keine Liste da:** nur `epoche = 1` und `neu.geraete == [unterzeichner]`
-   (Anlage). `sig_geraet` gegen dessen eigenen Schluessel.
+2. **Keine Liste da** (Anlage): `epoche` hoechstens 4096
+   (`EPOCHE_ANLAGE_MAX`), sonst 409. Der Unterzeichner steht in `neu`, sonst
+   403; `sig_geraet` gegen seinen Schluessel dort.
+   - `epoche = 1`: nur mit `neu.geraete == [unterzeichner]`.
+   - `epoche > 1`: eine Fassung, die dieser Relay verloren hat oder nie
+     kannte (neue Datenbank, anderer Relay). Sie darf mehrere Geraete nennen.
+     Bis 2.3.1 nahm der Relay hier nur Fassung 1 an; dann blieben Hinzufuegen
+     und Abmelden dort fuer immer bei 409, weil die App hinter ihre Fassung
+     nicht zurueckgeht (§8.7).
+
+   "Keine Liste da" heisst wirklich keine: sie bleibt nach einer Abmeldung
+   und nach "Alles loeschen" stehen und ist damit zugleich der Merker fuer die
+   letzte Epoche, bis zu ihrer Frist (`GERAETELISTE_TTL`, ein Jahr ohne
+   Geraet). So lange gilt Punkt 3.
+
+   Hat ein Relay seine Liste verloren, gilt dort die erste, die eingereicht
+   wird. Kontakte und eigene Geraete, die eine hoehere kennen, bleiben bei
+   ihrer.
 3. **Liste da:** `neu.epoche == alt.epoche + 1`, sonst 409.
    - Steht der Unterzeichner in `alt` und in `neu` **mit demselben
      Schluessel** (oder fehlt er in `neu`, weil er sich selbst abmeldet):
@@ -327,7 +343,16 @@ gibt es keinen passenden Nachweis, und 80 Bit lassen sich nicht durchprobieren.
 - **Eigene Liste nach jedem Verbinden**, vor der Anmeldung: pruefen (beide
   Signaturen, kanonisch, Adresse), nie hinter eine schon gesehene Epoche
   zurueck.
-  - Keine Liste: Fassung 1 mit sich allein anlegen.
+  - Keine Liste, und dieses Geraet kennt auch keine: Fassung 1 mit sich
+    allein anlegen.
+  - Keine Liste, aber dieses Geraet kennt eine: die gemerkte gilt weiter
+    (`MEHRGERAETE.md` §16.3 Punkt 6), und der Relay bekommt sie unveraendert
+    wieder (§8.3 Punkt 2). Danach hinterlegt die App ihre Schluessel dort
+    einmal neu: den Nachweis aus §12.5 (a) speichert ein Relay nur, wenn er
+    die Liste hat. Nimmt er sie nicht an (bis 2.3.1 alles nach Fassung 1),
+    warnt "Geraete verwalten" (§12.4). Dasselbe gilt fuer eine Fassung, mit der
+    sich ihr Unterzeichner selbst abgemeldet hat; dort hilft die naechste
+    Aenderung. Der Merker geht nie zurueck.
   - Selbst drin (Kennung UND Geraeteschluessel): weiter wie bisher, Merker
     `geraeteliste_mitglied = epoche`.
   - Nicht drin, Merker gesetzt, Epoche hoeher: **abgemeldet** (unten).
@@ -450,9 +475,12 @@ sind seither dabei.
   `main.dart` nachruesten.
 - **Umbenennen von Geraeten** und **"zuletzt gesehen"** in der Liste: nicht
   gebaut. Der Name ist die Plattform ("Android", "Windows" …) plus Datum.
-- **Relay verliert seine Datenbank:** das erste Geraet legt neu an (Epoche 1);
-  die anderen sehen eine aeltere Epoche, als sie kennen, und behandeln sie als
-  Rueckschritt — sie muessen neu beitreten. Selten, aber dann laestig.
+- **Relay verliert seine Datenbank (oder Wechsel auf einen anderen Relay):**
+  Fassung 1 legt das Geraet dort unveraendert wieder an. Kannte es schon eine
+  spaetere, bleibt es bei ihr, und alle Geraete der Liste verbinden sich wie
+  Adressen ohne Liste (§8.4). Geraete hinzufuegen, abmelden oder zuruecksetzen
+  scheitert dann mit 409, denn ohne Vorgaenger nimmt der Relay nur Epoche 1.
+  Offen: eine hoehere, doppelt unterschriebene Fassung als Anlage annehmen.
 - **Kennung eines abgemeldeten Geraets** kann ein spaeteres Geraet zufaellig
   wieder bekommen (1 zu ~120). Gegenstellen verwerfen die alte Sitzung, sobald
   sie die neue Fassung sehen (Schluessel geaendert); bis dahin kann eine
@@ -595,6 +623,18 @@ still.
    erzeuge nur ein manipulierter Server oder jemand mit den zwoelf Woertern,
    Sicherheitsnummer vergleichen. Es bleibt bei der zuerst gesehenen Fassung,
    versandt wird nach Regel 3.
+6. **Hoechstens 64 voraus.** Eine Liste (Art 20) oder ein Stempel, die mehr
+   als 64 Epochen vor der bekannten Fassung liegen, werden nicht uebernommen
+   und nicht als Ankuendigung gemerkt. Ist noch keine Fassung bekannt, gilt
+   4096 als hoechste Epoche. Jede Epoche ist eine Aenderung an den eigenen
+   Geraeten. Eine Nutzlast mit zu hohem Stempel zaehlt wie eine ohne Stempel:
+   sie wird angezeigt, ausser die Liste ist veraltet (Regel 3).
+   Stattdessen fragt die App den Relay (Bremse wie Regel 2). **Was er auf
+   eigene Nachfrage liefert, hat keine dieser Grenzen**, auch nicht die 4096:
+   er laesst selbst nur Einzelschritte zu, ein Geraet mit vielen verpassten
+   Aenderungen holt so auf, und eine abgewiesene Liste hiesse, die Gegenstelle
+   wie eine ohne Liste zu behandeln.
+   Gezaehlt wird ab der bekannten Fassung; was schon gespeichert ist, bleibt.
 
 Nachladen nach Regel 2 hat eine eigene Bremse (eine Minute je Adresse), nicht
 die von Stufe 2: teilten sich beide eine, verbrauchte der erste Stempel einer
@@ -626,7 +666,8 @@ ohnehin. Jeder Abruf kostet eine Marke derselben Herkunftsbremse wie
 `/prekey`. Ist die gelieferte aelter oder anders, zeigt "Geraete
 verwalten" eine Warnung: "Der Server liefert deine letzte Aenderung der
 Geraeteliste nicht aus. Deine Kontakte erfahren sie trotzdem ueber deine
-Nachrichten. Bleibt dieser Hinweis, vertrau diesem Server nicht." Liefert er
+Nachrichten. Bleibt dieser Hinweis, vertrau diesem Server nicht." Dasselbe
+gilt, wenn er gar keine Liste liefert, obwohl die App eine kennt. Liefert er
 sie spaeter, faellt die Warnung beim naechsten Vergleich.
 
 Grenze: Ein Relay, der gezielt luegt, zeigt dem Besitzer die Wahrheit. Dagegen
@@ -681,14 +722,41 @@ bleibt die Sitzung, und das Geraet wird bis zur naechsten Auffrischung
 Ohne Liste (alter Relay) bleibt es beim Loeschen. (c) ist reine App und
 schliesst schon vor (a) den einfachsten Weg in (a).
 
-**Uebergang.** Fassungen vor diesem Teil signieren nichts. Pflicht wird die
-Pruefung erst, wenn keine solche Fassung mehr erwartet wird (Schalter
-`RealMessengerCore.geraeteNachweisPflicht`, in 2.0.1 aus). Bis dahin gilt:
-eine FALSCHE Signatur wird nie angenommen, eine FEHLENDE schon. Bei (b) hilft
+**Uebergang.** Fassungen vor diesem Teil signieren nichts. Pflicht fuer alle
+wird die Pruefung erst, wenn keine solche Fassung mehr erwartet wird (Schalter
+`RealMessengerCore.geraeteNachweisPflicht`, weiter aus). Bis dahin gilt:
+eine FALSCHE Signatur wird nie angenommen, eine FEHLENDE schon, ausser das
+Geraet hat frueher schon eine gebracht (naechster Absatz). Bei (b) hilft
 das sofort, denn `gs` steht im verschluesselten Inhalt, und der Relay kann ihn
 nicht entfernen. Ein abgemeldetes Geraet mit unveraenderter App nennt darin
-seine eigene Kennung. Bei (a) hilft es erst mit der Pflicht, vorher kann der
-Relay die Signatur einfach weglassen.
+seine eigene Kennung. Bei (a) hilft es ab dem ersten gueltigen Nachweis oder
+mit der Pflicht, vorher kann der Relay die Signatur einfach weglassen.
+
+**Einmal nachgewiesen, immer nachgewiesen.** Die App merkt sich je Adresse,
+Kennung und Geraeteschluessel aus der Liste, dass ein Nachweis kam. Fehlt er
+danach, wird er behandelt wie ein falscher: Erstnachricht verworfen und
+quittiert, Buendel uebersprungen, die bestehende Sitzung bleibt. Bekommt ein
+anderes Geraet dieselbe Kennung, passt der Schluessel nicht mehr, und es faengt
+neu an. Zwei Merker in `meta`, denn die Nachweise gehen verschiedene Wege:
+
+| Merker | gesetzt durch |
+|---|---|
+| `geraetenachweis_gs:<adresse>` | ein gueltiges `gs`, oder einen Stempel `le`/`lh` aus einer bestehenden Sitzung, der genau die bekannte Fassung nennt (beides gibt es erst seit 2.0.1) |
+| `geraetenachweis_spk:<relay>:<adresse>` | ein gueltiges `spk_geraete_sig` am Buendel. Je Relay, denn einer von vor 2.0.1 liefert das Feld nie aus |
+
+- Gesetzt wird nur nach einer Pruefung durch die App, nie auf eine Angabe des
+  Relays.
+- Mit `gs` merkt sie sich auch den Basisschluessel. Weitere Erstnachrichten
+  DERSELBEN Sitzung gehen ohne `gs` durch: "tippt" und der Abschied an ein
+  abgemeldetes Geraet (§12.3 Regel 1) tragen es bis 2.3.1 nicht. Den Abschied
+  schickt die App jetzt mit.
+- **Folge fuer eigene Server:** Wer einen Relay auf eine Fassung vor 2.0.1
+  zurueckdreht, bekommt dort zu schon nachgewiesenen Geraeten keine neuen
+  Sitzungen mehr. Bestehende laufen weiter.
+- **Funk:** Die Buendelkarte traegt `spk_geraete_sig` jetzt auch. Ein falscher
+  wird abgewiesen, ein fehlender geduldet, auch nach einem frueheren Nachweis:
+  Wer sich aus den zwoelf Woertern neu eingerichtet hat und noch nie beim Relay
+  war, hat noch keinen. (Karten von 2.3.1 kommen seit Funkrahmen 2 nicht mehr an.)
 
 ### 12.6 Was bleibt
 
@@ -718,7 +786,16 @@ Relay die Signatur einfach weglassen.
 | 2 Warnung beim Besitzer | App | 2.0.1 |
 | 3c "Zielgeraet unbekannt" | App | 2.0.1 |
 | 3a/3b signieren, speichern, ausliefern, falsche abweisen | Relay zuerst, dann App | 2.0.1 |
-| 3a/3b fehlende Signatur abweisen (Pflicht) | App | 2.0.2, nach dem Pflicht-Fenster von 2.0.1 |
+| 3a/3b fehlende Signatur abweisen, wo schon einmal eine kam | App | die Fassung nach 2.3.1 |
+| 3a/3b fehlende Signatur abweisen (Pflicht fuer alle) | App | noch offen; setzt voraus, dass 2.0.0 nicht mehr unterstuetzt wird |
+| Regel 6 (hoechstens 64 voraus) | App | die Fassung nach 2.3.1 |
+| Spaetere Fassung als Anlage (§8.3 Punkt 2) | Relay zuerst, dann App | die Fassung nach 2.3.1 |
+
+**Erst der Relay, dann die App** gilt auch fuer die letzte Zeile, bei eigenen
+Servern genauso. Umgekehrt geht nichts kaputt, aber solange der Relay alt ist,
+scheitern Aenderungen an den Geraeten nach einem Verlust der Liste mit 409. Der
+neue Relay vertraegt jede App ab 2.0.1: die legt nach einem Verlust weiter
+Fassung 1 an, und das nimmt er wie bisher.
 
 Teil 3 braucht einen Relay mit neuer Spalte und neuem Feld. Beides ist
 additiv: Alte Apps senden das Feld nicht, und alte Relays ignorieren es. Der
@@ -766,3 +843,15 @@ nginx-Liste aendert sich nichts.
   `zwei_geraete_test.dart` lief in die Herkunftsbremse des Test-Relays (dort
   teilen sich alle Nutzer 127.0.0.1). Gezaehlt: 182 Abrufe in 33 Sekunden bei
   rund 186 erlaubten; nach dem Sparen (§12.3, §12.4) 168.
+
+### 12.9 Belege (25.12.2026)
+
+- `server/test_relay.py`: spaetere Fassung als Anlage samt allen Absagen und
+  der Grenze 4096; danach wieder genau +1; die Liste bleibt der Merker, wenn
+  kein Geraet mehr da ist; Fassung 1 wie bisher.
+- `app/test/net/geraeteliste_stufe2_test.dart` und `relay_vergessen_test.dart`
+  (echter Relay mit geloeschter Liste): die App reicht jede Fassung wieder ein;
+  ein Relay bis 2.3.1 lehnt ab, dann bleibt es bei der Warnung.
+- `app/test/net/geraeteliste_regeln_test.dart`: Regel 6 aus Liste und Stempel,
+  Grenzwerte 64 und 4096, Aufholen ueber den Relay; beide Merker mit Neustart,
+  neuem Schluessel, anderem Relay und App oder Relay ohne Nachweis; Funk.

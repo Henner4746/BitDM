@@ -17,6 +17,7 @@
 //   6. Beim Fensterwechsel stehenbleiben. Der faellt am Schreibtisch nie auf,
 //      weil kein Test 15 Minuten laeuft.
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:bitdm/core/nah/funk.dart';
@@ -428,6 +429,68 @@ void main() {
       await nah.halt();
       expect(nah.bereit, isFalse);
       expect(funk.allesAusGerufen, isTrue);
+    });
+
+    test('NACH DEM VERGESSEN wird nichts mehr angenommen, beantwortet oder '
+        'gesendet, auch bevor der Funk aus ist', () async {
+      await starte([anna]);
+      final a = await partner(anna);
+      await zeigt(anna, 'AA:11');
+      final umschlaege = <NahUmschlag>[];
+      final abo = nah.eingang.listen(umschlaege.add);
+      final frage = Uint8List.fromList(List.generate(16, (i) => i));
+      final probe = await a.rahmen(Nahtyp.probe, frage, jetzt);
+      final post = await a.rahmen(Nahtyp.umschlag, Uint8List(5), jetzt);
+      funk.gesendet.clear();
+
+      // Diese zwei sind schon da und werden gerade geoeffnet, dieser Versand
+      // wird gerade versiegelt.
+      funk.empfange(Eingegangen(a.absender, probe));
+      funk.empfange(Eingegangen(a.absender, post));
+      await Future<void>.microtask(() {});
+      final versand = nah.schicke('ANNA', Uint8List(5));
+      final gescheitert = expectLater(versand, throwsA(isA<FunkFehler>()));
+      nah.vergiss();
+      final werbungen = funk.werbungen.length;
+      await gescheitert;
+
+      // Und das hier kommt danach.
+      funk.empfange(Eingegangen(
+          a.absender, await a.rahmen(Nahtyp.umschlag, Uint8List(6), jetzt)));
+      funk.sieh(Gesehen(
+          geraet: 'BB:22', rssi: -40, leuchtfeuer: [await seinesFuerUns(anna)]));
+      await ruhe();
+      expect(umschlaege, isEmpty);
+      expect(funk.gesendet, isEmpty);
+      expect(nah.bereit, isFalse);
+      expect(funk.werbungen, hasLength(werbungen));
+      await abo.cancel();
+    });
+
+    test('WAEHREND DES AUFBAUS ANGEHALTEN: der Funk bleibt aus', () async {
+      final k = await kontakt(anna);
+      // Gleich am Anfang und mitten im Werben.
+      for (final beimWerben in [false, true]) {
+        funk.werbungen.clear();
+        final tor = funk.werbeTor = beimWerben ? Completer<void>() : null;
+        final aufbau = nah.starte(
+            kontakte: [k], eigenerOeffentlicher: ich.oeffentlich);
+        final gescheitert = expectLater(aufbau, throwsA(isA<FunkFehler>()));
+        if (beimWerben) await warteBis(() => funk.werbungen.isNotEmpty);
+        await nah.halt();
+        tor?.complete();
+        await gescheitert;
+        expect(nah.laeuft, isFalse);
+        expect(funk.suchtGerade, isFalse);
+        expect(funk.postfachOffen, isFalse);
+      }
+
+      // Und beim naechsten Mal geht es wieder.
+      funk.werbeTor = null;
+      await starte([anna]);
+      await partner(anna);
+      await zeigt(anna, 'AA:11');
+      expect(nah.bereitFuer('ANNA'), isTrue);
     });
   });
 

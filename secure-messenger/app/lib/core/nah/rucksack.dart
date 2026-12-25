@@ -429,6 +429,13 @@ class Rucksack {
     _schreibe(a);
   }
 
+  /// Leert, was im Arbeitsspeicher steht. In der Ablage bleibt alles liegen.
+  void vergiss() {
+    _pakete.clear();
+    _gemerkt.clear();
+    _nachSchloss.clear();
+  }
+
   /// Wer Platz macht: das aelteste Paket DES NACHBARN, DER AM MEISTEN
   /// BEIGETRAGEN HAT.
   ///

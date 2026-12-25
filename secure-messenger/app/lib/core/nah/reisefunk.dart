@@ -141,11 +141,13 @@ class Reisefunk {
     _zu ??= _funk.verbindungZu.listen(_aufgelegt);
   }
 
-  Future<void> halt() async {
+  /// Hoert SOFORT auf: ab hier wird nichts mehr gesagt und nichts mehr gehoert.
+  /// Was gerade hinausgeht, bricht mit dem Abschalten des Funks ab.
+  void halt() {
     _laeuft = false;
-    await _abo?.cancel();
+    unawaited(_abo?.cancel());
     _abo = null;
-    await _zu?.cancel();
+    unawaited(_zu?.cancel());
     _zu = null;
     _sichten.clear();
     _gespraeche.clear();
@@ -312,6 +314,7 @@ class Reisefunk {
   }
 
   Future<void> _sage(_Gespraech x, Uint8List roh) async {
+    if (!_laeuft) throw const FunkFehler('NICHT_DA', 'Funk angehalten');
     x.offen++;
     try {
       await _funk.sageAuf(x.adresse, roh);

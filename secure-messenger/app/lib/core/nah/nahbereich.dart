@@ -329,6 +329,11 @@ class Nahbereich implements Ausgang {
   StreamSubscription<Eingegangen>? _post;
   bool _laeuft = false;
 
+  /// Zaehlt jedes [vergiss]. Was vor einem Wartepunkt begann und danach eine
+  /// andere Zahl vorfindet, gehoert zu einem Lauf, den es nicht mehr gibt: es
+  /// legt nichts mehr ab, gibt nichts weiter und sendet nichts.
+  int _lauf = 0;
+
   /// Umschlaege, die ueber die Naehe hereingekommen sind.
   Stream<NahUmschlag> get eingang => _eingang.stream;
 
@@ -422,6 +427,7 @@ class Nahbereich implements Ausgang {
     final i = _kontakte.indexWhere((x) => x.adresse == an);
     final eigene = _eigene;
     final fenster = _fenster;
+    final lauf = _lauf;
     if (k == null || i < 0 || i >= eigene.length) {
       throw FunkFehler('KEIN_FEUER', 'kein Leuchtfeuer fuer $an');
     }
@@ -431,7 +437,10 @@ class Nahbereich implements Ausgang {
       typ: typ,
       inhalt: inhalt,
     );
-    await _nachGeraet(geraet, () => _funk.sende(geraet, rahmen));
+    await _nachGeraet(geraet, () {
+      if (lauf != _lauf) throw const FunkFehler('NICHT_DA', 'Funk angehalten');
+      return _funk.sende(geraet, rahmen);
+    });
   }
 
   Future<void> _nachGeraet(String geraet, Future<void> Function() aufgabe) {
@@ -473,7 +482,22 @@ class Nahbereich implements Ausgang {
     required Uint8List eigenerOeffentlicher,
     Weiterreichen? weiter,
   }) async {
-    await halt();
+    vergiss();
+    // WIRD WAEHREND DES AUFBAUS ANGEHALTEN, ist er hinfaellig: alles aus und
+    // ein Fehler, damit niemand den Funk fuer eingerichtet haelt.
+    final lauf = _lauf;
+    Future<void> gilt() async {
+      if (lauf == _lauf) return;
+      try {
+        await _funk.allesAus();
+      } on FunkFehler {
+        // Wie in [halt].
+      }
+      throw const FunkFehler('NICHT_DA', 'Funk angehalten');
+    }
+
+    await _schalteAb();
+    await gilt();
     if (kontakte.isEmpty && weiter == null) {
       // Ohne Kontakte gibt es nichts auszusenden und niemanden zu finden.
       // Trotzdem zu senden hiesse, eine Werbung aus reinen Fuellbytes in die
@@ -496,12 +520,14 @@ class Nahbereich implements Ausgang {
 
     _funk.horcheAuf();
     await _baueFuerJetzt();
+    await gilt();
 
     _sicht = _funk.gesehen.listen(_sah);
     _post = _funk.eingang.listen(_kamAn);
 
     await _funk.postfachAuf(begegnungen: weiter != null);
     await _funk.sucheAn();
+    await gilt();
     _laeuft = true;
 
     _wechsel = Timer.periodic(wechselAlle, (_) => _tick());
@@ -510,13 +536,22 @@ class Nahbereich implements Ausgang {
   Uint8List _eigenerOeffentlicher = Uint8List(0);
   int _wechselStand = 0;
 
-  Future<void> halt() async {
+  /// Vergisst SOFORT, ohne auf das Telefon zu warten, alles ueber die
+  /// Kontakte: ihre Geheimnisse, die Schluessel daraus, Marken, Proben und wer
+  /// in Reichweite ist. Ab hier wird kein Rahmen mehr angenommen, keine Probe
+  /// beantwortet und nichts mehr gesendet, auch nichts fuer Fremde. Den Funk
+  /// selbst schaltet [halt] ab.
+  ///
+  /// GETRENNT VON [halt], weil Sperren und Loeschen das hier zuerst brauchen
+  /// und das Telefon sich mit dem Abschalten Zeit lassen darf.
+  void vergiss() {
+    _lauf++;
     _wechsel?.cancel();
     _wechsel = null;
-    await _sicht?.cancel();
-    _sicht = null;
-    await _post?.cancel();
-    _post = null;
+    _kontakte = const [];
+    _kontaktNach = const {};
+    _tabelle = null;
+    _eigene = const [];
     _reichweite.clear();
     _gesichtet.clear();
     _proben.clear();
@@ -524,8 +559,23 @@ class Nahbereich implements Ausgang {
     _schluessel.clear();
     _sendeKetten.clear();
     _lassWartendeFallen('Funk angehalten');
-    await _reise?.halt();
+    // Was [weiter] selbst weiss, vergisst sein Besitzer: beim Neuaufsetzen
+    // laeuft derselbe Kern weiter ([Weiterreichen.vergiss]).
+    _reise?.halt();
     _reise = null;
+    _aufSendung = const [];
+  }
+
+  Future<void> halt() async {
+    vergiss();
+    await _schalteAb();
+  }
+
+  Future<void> _schalteAb() async {
+    await _sicht?.cancel();
+    _sicht = null;
+    await _post?.cancel();
+    _post = null;
     if (_laeuft) {
       _laeuft = false;
       try {
@@ -542,6 +592,7 @@ class Nahbereich implements Ausgang {
     final zeit = _jetzt();
     final fenster = Leuchtfeuer.fensterFuer(zeit);
     _geplantFuer = fenster;
+    final lauf = _lauf;
     final tabelle = await LeuchtfeuerTabelle.baue(_kontakte, zeit);
     final eigene = [
       for (final k in _kontakte)
@@ -551,6 +602,7 @@ class Nahbereich implements Ausgang {
           zeit: zeit,
         )
     ];
+    if (lauf != _lauf) return;
     // Ab hier ohne Wartepunkt: Tabelle, Marken und Fenster wechseln zusammen.
     _tabelle = tabelle;
     _eigene = eigene;
@@ -595,9 +647,10 @@ class Nahbereich implements Ausgang {
   }
 
   Future<void> _werbeAn(List<Uint8List> satz) async {
+    final lauf = _lauf;
     try {
       await _funk.werbeAn(satz);
-      _aufSendung = satz;
+      if (lauf == _lauf) _aufSendung = satz;
     } on FunkFehler catch (e) {
       _eingangPanne('Aussenden ging nicht: ${e.grund}');
     }
@@ -747,6 +800,7 @@ class Nahbereich implements Ausgang {
     // Rahmen oeffnet sich mit dem Schluessel eines Kontakts, oder er ist nicht
     // von einem.
     final t = _tabelle;
+    final lauf = _lauf;
     final marke = Funkrahmen.marke(e.umschlag);
     final treffer = marke == null ? null : t?.treffer(marke);
     final k = treffer == null ? null : _kontaktNach[treffer.adresse];
@@ -775,6 +829,7 @@ class Nahbereich implements Ausgang {
       schluessel: await _schluesselFuer(k, treffer.fenster, ausgehend: false),
       rahmen: e.umschlag,
     );
+    if (lauf != _lauf) return;
     if (offen == null) {
       // Gefaelscht, verdorben, falsche Richtung oder falsches Fenster. Der
       // Unterschied spielt keine Rolle; geglaubt wird nichts davon.

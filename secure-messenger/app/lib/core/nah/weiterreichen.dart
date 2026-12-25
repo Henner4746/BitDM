@@ -211,6 +211,27 @@ class Weiterreichen {
     if (!an) _rucksack.leereFremde();
   }
 
+  bool _vergessen = false;
+
+  /// Vergisst SOFORT, ohne auf etwas zu warten, was im Arbeitsspeicher steht:
+  /// die Geheimnisse der Kontakte, welches eigene Paket welche Nachricht an wen
+  /// ist, und was die Nachbarn haben. Danach nimmt dieser Kern nichts mehr an,
+  /// gibt nichts mehr heraus und schreibt nichts mehr; auch was gerade ver-
+  /// oder entschluesselt wird, faellt weg. Zum Weitermachen braucht es einen
+  /// neuen.
+  ///
+  /// DIE ABLAGE BLEIBT, WIE SIE IST. Beim Sperren sollen die Pakete dort
+  /// liegen bleiben: die Datenbank ist dann zu, ihr Schluessel weg, und
+  /// loeschte sie jedes Sperren, kaeme fremde Post kaum je an. Beim Loeschen
+  /// geht die Datenbank mit, beim Abmelden raeumt der Kern sie leer.
+  void vergiss() {
+    _vergessen = true;
+    _kontakte = const [];
+    _ich = Uint8List(0);
+    _nachbarn.clear();
+    _rucksack.vergiss();
+  }
+
   /// Setzt die Kontakte. Danach kommt noch einmal, was vor einem Neustart
   /// ankam und nicht verarbeitet wurde — [eingang] also vorher abonnieren.
   Future<void> starte({
@@ -218,6 +239,7 @@ class Weiterreichen {
     required Uint8List eigenerOeffentlicher,
   }) =>
       _nacheinander(() async {
+        if (_vergessen) return;
         _kontakte = List.of(kontakte);
         _ich = eigenerOeffentlicher;
         _rucksack.raeumeAuf(_jetzt());
@@ -227,6 +249,7 @@ class Weiterreichen {
           final von = paket == null ? null : _absender(paket);
           if (paket == null || von == null) continue;
           final umschlag = await paket.oeffne(von, _ich);
+          if (_vergessen) return;
           if (umschlag != null) {
             _eingang.add(Reisepost(von.adresse, umschlag, p.id));
           }
@@ -239,7 +262,7 @@ class Weiterreichen {
   /// ein Paket: der Nachversand fragt oefter.
   Future<Reisebescheid> sende(String an, Uint8List umschlag, String kennung) =>
       _nacheinander(() async {
-        if (!_fuerAndere) return Reisebescheid.ausgeschaltet;
+        if (!_fuerAndere || _vergessen) return Reisebescheid.ausgeschaltet;
         final k = _kontakte.where((k) => k.adresse == an).firstOrNull;
         if (k == null) return Reisebescheid.keinKontakt;
         final jetzt = _jetzt();
@@ -261,6 +284,7 @@ class Weiterreichen {
         } on ReisepaketZuGross {
           return Reisebescheid.zuGross;
         }
+        if (_vergessen) return Reisebescheid.ausgeschaltet;
         final drin = _rucksack.lege(paket,
             art: Packart.eigen, gruppe: 0, jetzt: jetzt, kennung: kennung);
         return drin ? Reisebescheid.unterwegs : Reisebescheid.voll;
@@ -321,6 +345,7 @@ class Weiterreichen {
   /// Empfaenger sind oder die Quittung selbst nur bekommen haben, sieht er ihr
   /// nicht an.
   Uint8List? quittungenFuer(String nachbar) {
+    if (_vergessen) return null;
     final jetzt = _jetzt();
     final n = _nachbar(nachbar, jetzt);
     final offen = _offeneQuittungen(n, jetzt).take(grenzen.angebotMax).toList();
@@ -336,6 +361,7 @@ class Weiterreichen {
   /// NUR DANN AUFRUFEN. Nach einem Abriss gilt nichts davon als gesagt, und
   /// [lohnt] bleibt wahr.
   void abgeschlossen(String nachbar) {
+    if (_vergessen) return;
     final jetzt = _jetzt();
     final n = _nachbar(nachbar, jetzt);
     if (n.imAngebot.isNotEmpty) n.unserAngebot = jetzt;
@@ -390,6 +416,7 @@ class Weiterreichen {
   /// Wirft bei Unsinn nicht: hier schreiben Fremde.
   Future<List<Uint8List>> nimm(String nachbar, Uint8List roh) =>
       _nacheinander(() async {
+        if (_vergessen) return const [];
         if (roh.length <= _kopf || roh[0] != kennung) return const [];
         final rest = Uint8List.sublistView(roh, _kopf);
         final jetzt = _jetzt();
@@ -501,6 +528,7 @@ class Weiterreichen {
     final weiter = p.mitSpruengen(_naechsterStand(p.spruenge));
     final von = _absender(p);
     final umschlag = von == null ? null : await p.oeffne(von, _ich);
+    if (_vergessen) return;
     if (umschlag != null) {
       if (_rucksack.lege(weiter,
           art: Packart.fuerMich, gruppe: n.gruppe, jetzt: jetzt)) {

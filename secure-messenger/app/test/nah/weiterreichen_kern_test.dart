@@ -6,6 +6,7 @@
 // hier egal (dafuer: reisefunk_test.dart); geprueft wird, was der KERN daraus
 // macht: was hinausgeht, was hereinkommt, wann ein Haken entsteht.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -44,6 +45,7 @@ void main() {
   final annaBekam = <Reisepost>[];
   final annaZugestellt = <String>[];
   SteuerbarerRelay? relay;
+  FunkAttrappe? funk;
 
   Future<void> warteBis(bool Function() fertig) async {
     for (var i = 0; i < 400 && !fertig(); i++) {
@@ -57,7 +59,7 @@ void main() {
         relayUri: Uri.parse('http://127.0.0.1:1'),
         relayFactory: (uri, id) =>
             relay = SteuerbarerRelay(id, (_) => anna.antwort),
-        nahFactory: () => Nahbereich(funk: FunkAttrappe()),
+        nahFactory: () => Nahbereich(funk: funk = FunkAttrappe()),
       )..reisegrenzen = _grenzen;
 
   setUp(() async {
@@ -485,6 +487,120 @@ void main() {
     expect(kern.weiterFuerTest!.rucksack.pakete, hasLength(1));
     await rundgang();
     expect((await lies(annaBekam.single.umschlag)).text, 'ueberlebt die Sperre');
+  });
+
+  /// Eines, das weder von uns noch fuer uns ist, liegt bei uns im Rucksack.
+  Future<void> wirTragenFremdes() async {
+    final einer = await X25519().newKeyPair(), anderer = await X25519().newKeyPair();
+    final an = Uint8List.fromList((await anderer.extractPublicKey()).bytes);
+    final sender = Weiterreichen(
+        ablage: SpeicherAblage(), grenzen: _grenzen, fuerAndere: true);
+    await sender.starte(
+        kontakte: [
+          NahKontakt(
+              adresse: 'anderer',
+              identitaet: an,
+              geheimnis: await Leuchtfeuer.gemeinsamesGeheimnis(
+                  eigenerSchluessel: einer, fremderOeffentlicher: an)),
+        ],
+        eigenerOeffentlicher:
+            Uint8List.fromList((await einer.extractPublicKey()).bytes));
+    await sender.sende('anderer', Uint8List(100), 'x');
+    await begegne(sender, 'sender', kern.weiterFuerTest!, 'wir');
+    expect(kern.weiterFuerTest!.rucksack.zahl(Packart.fremd), 1);
+  }
+
+  test('SPERREN: im Speicher ist SOFORT nichts mehr, Fremdes bleibt '
+      'verschlossen liegen und geht nach dem Aufschliessen weiter', () async {
+    await schalte();
+    await sitzung();
+    await wirTragenFremdes();
+    await kern.sendMessage(anna.adresse, 'unterwegs');
+    final w = kern.weiterFuerTest!;
+    await warteBis(() => w.rucksack.zahl(Packart.eigen) == 1);
+
+    final zu = kern.lock();
+    // Kein Warten dazwischen.
+    expect(kern.weiterFuerTest, isNull);
+    expect(w.rucksack.pakete, isEmpty);
+    expect(w.rucksack.gemerkt, isEmpty);
+    expect(w.angebot('fremd'), isNull);
+    await zu;
+
+    await kern.initialize();
+    await kern.nahRuhtFuerTest;
+    await warteBis(() => kern.weiterFuerTest != null);
+    final sack = kern.weiterFuerTest!.rucksack;
+    expect([sack.zahl(Packart.eigen), sack.zahl(Packart.fremd)], [1, 1]);
+  });
+
+  test('SPERREN, WAEHREND ES GERADE ANGEHT: der Funk geht nicht mehr an',
+      () async {
+    await schalte(weiter: false);
+    final an = kern.setPreferences(
+        const AppPreferences(naheAn: true, weiterreichen: true));
+    for (var i = 0; i < 20000 && kern.weiterFuerTest == null; i++) {
+      i % 500 == 499
+          ? await Future<void>.delayed(Duration.zero)
+          : await Future<void>.microtask(() {});
+    }
+    // Jetzt liest er den Rucksack, und der Funk weiss noch von nichts.
+    expect(kern.weiterFuerTest, isNotNull, reason: 'GEGENPROBE');
+    final werbungen = funk!.werbungen.length;
+    final zu = kern.lock();
+    expect(kern.weiterFuerTest, isNull);
+    await zu;
+    try {
+      await an;
+    } catch (_) {
+      // Die Einstellung kam an eine geschlossene Datenbank.
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(funk!.werbungen, hasLength(werbungen));
+    expect(funk!.suchtGerade, isFalse);
+    expect(funk!.postfachOffen, isFalse);
+    expect(kern.weiterFuerTest, isNull);
+  });
+
+  test('SPERREN UND GLEICH WIEDER AUF, bevor das Sperren fertig ist: danach '
+      'traegt es wieder', () async {
+    await schalte();
+    await wirTragenFremdes();
+    final zu = kern.lock();
+    await kern.initialize();
+    await zu;
+    await kern.nahRuhtFuerTest;
+    await warteBis(() => kern.weiterFuerTest != null);
+    expect(kern.weiterFuerTest!.rucksack.zahl(Packart.fremd), 1);
+    expect(kern.weiterFuerTest!.angebot('fremd'), isNotNull);
+  });
+
+  test('ALLES LOESCHEN: auch Fremdes ist weg, und schon waehrenddessen gibt es '
+      'nichts mehr heraus', () async {
+    await schalte();
+    await sitzung();
+    await wirTragenFremdes();
+    await kern.sendMessage(anna.adresse, 'unterwegs');
+    final w = kern.weiterFuerTest!;
+    await warteBis(() => w.rucksack.zahl(Packart.eigen) == 1);
+    final pfad = '${ordner.path}${Platform.pathSeparator}t.db';
+    expect(File(pfad).existsSync(), isTrue, reason: 'GEGENPROBE');
+
+    final tor = tresor.loeschTor = Completer<void>();
+    final fertig = kern.wipeEverything();
+    expect(kern.weiterFuerTest, isNull);
+    expect(w.rucksack.pakete, isEmpty);
+    expect(w.rucksack.gemerkt, isEmpty);
+    final a = annas.angebot('x');
+    if (a != null) expect(await w.nimm('anna', a), isEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(kern.weiterFuerTest, isNull);
+    tor.complete();
+    await fertig;
+    for (final endung in ['', '-wal', '-shm', '-journal']) {
+      expect(File('$pfad$endung').existsSync(), isFalse, reason: endung);
+    }
+    expect(kern.weiterFuerTest, isNull);
   });
 
   test('AUSSCHALTEN loescht, was wir fuer andere trugen', () async {

@@ -498,8 +498,10 @@ class RealMessengerCore implements MessengerCore {
 
   /// Ab wann ein FEHLENDER Geraetenachweis abgewiesen wird — am Buendel
   /// (§12.5 a) und an der Erstnachricht (§12.5 b). Ein FALSCHER wird immer
-  /// abgewiesen. Bis 2.0.1 Uebergang (Fassungen davor signieren nichts);
-  /// Pflicht ab 2.0.2, nach dem Pflicht-Fenster. Fuer Tests umschaltbar.
+  /// abgewiesen, und ein fehlender auch hier schon von jedem Geraet, das
+  /// frueher einen brachte (`_nachweisVon`). Fassungen vor 2.0.1 signieren
+  /// nichts; Pflicht fuer alle, sobald sie keiner mehr benutzt. Fuer Tests
+  /// umschaltbar.
   @visibleForTesting
   static bool geraeteNachweisPflicht = false;
 
@@ -1170,7 +1172,9 @@ class RealMessengerCore implements MessengerCore {
     // Und was "Rueckgaengig" beim letzten Mal noch aufhielt, als die App zuging.
     unawaited(_loescheVorgemerkte([...abgelaufen, ..._chats!.nochZuLoeschen()]));
 
-    await _fuelleVorratAuf();
+    // OHNE DIE SPERRE: den Speicher gibt es erst seit eben, und noch benutzt
+    // ihn niemand sonst. Das Oeffnen wartet so auf keinen alten Vorgang.
+    await _fuelleVorratAufOhneRiegel(frisch: false);
 
     // ALTE KLARTEXTANHAENGE VERSCHLUESSELN (Installationen von vor dem
     // 25.09.2026). Im Hintergrund: bei Gigabytes an Anhaengen dauert das, und
@@ -1195,8 +1199,17 @@ class RealMessengerCore implements MessengerCore {
   /// lokal liegen — so auf `prekeys_low`. Der lokale Bestand sagt nichts
   /// darueber, wie viele der Relay noch hat: er zaehlt auch die, die der Relay
   /// schon ausgegeben hat und deren Erstnachricht noch nicht kam.
-  Future<bool> _fuelleVorratAuf({bool frisch = false}) async {
-    final store = _store!;
+  ///
+  /// IN DER SPERRE ([_signalExklusiv]): ein Schnappschuss, der daneben
+  /// zurueckgesetzt wird, naehme die neuen Schluessel wieder aus dem
+  /// Arbeitsspeicher. Deshalb NIE aus einem gesperrten Abschnitt rufen.
+  Future<bool> _fuelleVorratAuf({bool frisch = false}) =>
+      _signalExklusiv(() => _fuelleVorratAufOhneRiegel(frisch: frisch));
+
+  Future<bool> _fuelleVorratAufOhneRiegel({required bool frisch}) async {
+    // Waehrend des Wartens gesperrt oder geschlossen: nichts mehr zu fuellen.
+    final store = _store;
+    if (store == null) return false;
     final jetzt = DateTime.now().toUtc();
     final jetztMs = BigInt.from(jetzt.millisecondsSinceEpoch);
     final paar = store.identity.keyPair;
@@ -1884,6 +1897,9 @@ class RealMessengerCore implements MessengerCore {
     // Also zuerst einen frischen Satz anlegen.
     if (!voll && neueEc().isEmpty && neueKy().isEmpty) {
       await _fuelleVorratAuf(frisch: true);
+      // WAEHREND DES WARTENS GESPERRT: nichts mehr melden. Der Satz waere
+      // leer und ersetzte den Vorrat beim Relay.
+      if (!identical(_store, store)) throw const NotInitializedException();
     }
     final spk = (await store.loadSignedPreKey(_aktuellerSpkId(store)!))!;
     final lastResort = (await store.loadKyberPreKey(store.letzteRettungId!))!;
@@ -1989,12 +2005,20 @@ class RealMessengerCore implements MessengerCore {
 
   Future<void> _raeumeVerbindungAb() async {
     _abgleich.halte();
-    await _relayAbo?.cancel();
+    // ERST AUSHAENGEN, DANN WARTEN: ab hier kommt nichts mehr herein, auch
+    // wenn das Schliessen dauert.
+    final abo = _relayAbo;
     _relayAbo = null;
     final r = _relay;
     _relay = null;
+    await abo?.cancel();
     await r?.dispose();
   }
+
+  /// Haengt die Leitung sofort aus und schliesst sie nebenher — fuer Sperren
+  /// und Loeschen. Beide duerfen nie auf das Netz warten.
+  void _trenneNebenher() =>
+      unawaited(_raeumeVerbindungAb().then<void>((_) {}, onError: (Object _) {}));
 
   void _verarbeiteRelayEreignis(RelayEvent e) {
     switch (e) {
@@ -2087,8 +2111,23 @@ class RealMessengerCore implements MessengerCore {
   /// den Funk aus.
   Future<void> _haltNahe() async {
     _nahStand = null;
+    // VOR DEM WARTEN: danach koennte schon wieder aufgeschlossen sein, und das
+    // hier legte den neuen weg.
+    _legeWeiterWeg();
     await _nah?.halt();
-    await _legeWeiterWeg();
+  }
+
+  /// Was nur im Arbeitsspeicher ueber Kontakte steht: der Nahbereich mit
+  /// allen Schluesseln, die Geheimnisse, aus denen sie kommen, das
+  /// Weiterreichen und die Merker zu Zustellung und Buendeln. Fuer Sperren,
+  /// Loeschen und Abmelden; ohne Warten.
+  void _vergissKontaktwissen() {
+    _vergessenZahl++;
+    _nah?.vergiss();
+    _legeWeiterWeg();
+    _nahGeheimnisse.clear();
+    _buendelZuletzt.clear();
+    _ebenZugestellt.clear();
   }
 
   /// Ob dieses Geraet ueberhaupt funken darf.
@@ -2164,7 +2203,11 @@ class RealMessengerCore implements MessengerCore {
     _nahDaAbo ??= nah.neuInReichweite.listen((_) => _stosseNachversandAn());
 
     try {
+      // SCHON HIER WIRD GEWARTET, und der Funk weiss noch von nichts. Faellt
+      // die Sperre jetzt, funkte er gleich mit den Geheimnissen von eben.
+      final zahl = _vergessenZahl;
       final weiter = await _holeWeiter(store);
+      if (zahl != _vergessenZahl) return;
       await nah.starte(
         kontakte: kontakte,
         eigenerOeffentlicher: store.identity.rawPublicKey,
@@ -2230,6 +2273,9 @@ class RealMessengerCore implements MessengerCore {
 
   String? _reiseStand;
 
+  /// Zaehlt jedes [_vergissKontaktwissen].
+  int _vergessenZahl = 0;
+
   /// Nicht `const`, damit ein Test nicht eine Minute auf eine Quittung wartet.
   @visibleForTesting
   Reisegrenzen reisegrenzen = const Reisegrenzen();
@@ -2241,7 +2287,7 @@ class RealMessengerCore implements MessengerCore {
   Future<Weiterreichen?> _holeWeiter(BitdmSignalStore store) async {
     final db = _db;
     if (!_prefs.weiterreichen || db == null) {
-      await _legeWeiterWeg();
+      _legeWeiterWeg();
       return null;
     }
     var w = _weiter;
@@ -2284,15 +2330,19 @@ class RealMessengerCore implements MessengerCore {
       _chats!.nachricht(von, von, p.messageId) == null &&
       (_holeRucksack()?.warSchonDa(von, p.messageId) ?? false);
 
-  Future<void> _legeWeiterWeg() async {
+  /// Legt das Weiterreichen weg, OHNE WARTEN: es vergisst dabei alles, was im
+  /// Arbeitsspeicher steht. Die Pakete liegen weiter in der Datenbank.
+  void _legeWeiterWeg() {
     final w = _weiter;
     _weiter = null;
     _reiseStand = null;
-    await _reiseAbo?.cancel();
+    _rucksack = null;
+    w?.vergiss();
+    unawaited(_reiseAbo?.cancel());
     _reiseAbo = null;
-    await _reiseZugestelltAbo?.cancel();
+    unawaited(_reiseZugestelltAbo?.cancel());
     _reiseZugestelltAbo = null;
-    await w?.dispose();
+    unawaited(w?.dispose());
   }
 
   /// Wessen Pakete wir erkennen: jeder Kontakt, den wir angenommen und nicht
@@ -2745,6 +2795,12 @@ class RealMessengerCore implements MessengerCore {
       'kyber_prekey_id': b.kyberPreKeyId,
       'kyber_prekey': b.kyberPreKey,
       'kyber_prekey_sig': b.kyberPreKeySignature,
+      // Der Nachweis wie bei der Anmeldung am Relay (§12.5 a).
+      if (_geraeteStand == ListenStand.mitglied &&
+          _eigenerSchluesselOderNull() != null)
+        'spk_geraete_sig': base64.encode(_geraeteSchluessel!.sign(
+            message: spkNachricht(
+                myId, geraetId, b.signedPreKeyId, b.signedPreKey))),
     };
     await nah.schickeSonder(an, Nahtyp.buendelAntwort,
         Uint8List.fromList(utf8.encode(jsonEncode(karte))));
@@ -2779,6 +2835,8 @@ class RealMessengerCore implements MessengerCore {
       'user_id': von,
       'identity_key': base64.encode(BitdmAddress.decode(von)),
     });
+    // UND ZUM GERAET DER LISTE, wenn es einen Nachweis traegt (§12.5 a).
+    if (!_funkBuendelPasst(von, antwort)) throw FremdesGeraet(von, 1);
     // EINE ALTE APP ANTWORTET OHNE KYBER — derselbe Vermerk wie beim Relay
     // ([_bauSitzungen]). Ohne ihn stuende die Nachricht im Modus "nur in der
     // Naehe" stumm auf "wird gesendet", obwohl die Gegenstelle daneben steht.
@@ -3026,7 +3084,7 @@ class RealMessengerCore implements MessengerCore {
     // verworfen: ein abgemeldetes Geraet, das der Relay weiter ausliefert,
     // spricht sonst weiter als Besitzer. Der Sitzungsfortschritt bleibt, der
     // Relay bekommt seinen Nachweis — derselbe Umschlag kaeme sonst wieder.
-    if (!_nimmStempel(von, vonGeraet, payload)) {
+    if (!_nimmStempel(von, vonGeraet, payload, neueSitzung: neueSitzung)) {
       chats.speichereNurSitzung(store);
       _bestaetigeEmpfang(nachweisFuer);
       return false;
@@ -4068,6 +4126,8 @@ class RealMessengerCore implements MessengerCore {
       if (von != myId && chats.kontakt(von)?.state != ContactState.active) {
         return;
       }
+      // Auch die Anfangsfassung hat eine Grenze, dieselbe wie jeder Sprung.
+      if (stand.version > _groessterSprung) return;
       // Hier geloescht: nur ein Wiederaufnehmen bringt sie zurueck.
       if (!chats.holtZurueck(stand, myId)) return;
       chats.vergissGeloescht(stand.id);
@@ -4096,31 +4156,24 @@ class RealMessengerCore implements MessengerCore {
           stand.aufgenommenIn(myId) > alt.version;
       if (alt.verlassen && !wiederAufgenommen) return;
 
-      // VOM ADMIN, DEN ICH KENNE — ODER VON SEINEM NACHFOLGER, wenn ich den
-      // Austritt des alten Admins noch nicht gesehen habe. Austritt und neuer
-      // Stand kommen von zwei Absendern und damit in beliebiger Reihenfolge;
-      // bisher verwarf ein Mitglied, das den Stand zuerst bekam, genau die
-      // erste Aenderung des neuen Admins.
-      //
-      // ENG GEFASST: nur der Nachfolger, der sich aus MEINER Liste ergibt
-      // (Gruppe.nachfolger, auf allen Geraeten derselbe), und nur ein Stand,
-      // der GENAU den alten Admin herausnimmt und sonst an der Liste nichts
-      // aendert — also genau das, was der Austritt selbst hier bewirkt haette.
-      // Weitere Aenderungen folgen in der naechsten Fassung und gehen dann
-      // den gewoehnlichen Weg. Was bleibt: dieser eine Nachfolger koennte
-      // einen Austritt behaupten, den es nicht gab. Er ist ohnehin der, der
-      // beim echten Austritt Admin wird.
-      final vomAdmin = alt.admin == von;
-      final ohneAlten = [...alt.mitglieder]..remove(alt.admin);
-      final vomNachfolger = !vomAdmin &&
-          von == Gruppe.nachfolger(alt.mitglieder, alt.admin) &&
-          stand.mitglieder.length == ohneAlten.length &&
-          Iterable<int>.generate(ohneAlten.length)
-              .every((i) => stand.mitglieder[i] == ohneAlten[i]);
-      if (!vomAdmin && !vomNachfolger) return;
+      // NUR VOM ADMIN, DEN ICH KENNE. Austritt des alten Admins und erster
+      // Stand seines Nachfolgers kommen aber von zwei Absendern und damit in
+      // beliebiger Reihenfolge. Kommt der Stand zuerst, wartet er hier, bis
+      // der Austritt vom Admin selbst da ist ([_nimmAustritt]) — ohne ihn
+      // aendert er nichts.
+      if (alt.admin != von) {
+        if (von == Gruppe.nachfolger(alt.mitglieder, alt.admin) &&
+            stand.version > alt.version &&
+            stand.version - alt.version <= _groessterSprung) {
+          chats.legeStandZurueck(stand, p);
+        } else {
+          _meldeZweitenVerwalter(alt, stand);
+        }
+        return;
+      }
       // EINE WIEDERHOLUNG VOM VERWALTER: ihm fehlt meine Bestaetigung
       // ([_schickeGruppenAn], [_erinnereWartende]).
-      if (vomAdmin && alt.aktiv && stand.version == alt.version) {
+      if (alt.aktiv && stand.version == alt.version) {
         _bestaetigeStand(von, stand.id, p.messageId);
       }
       if (stand.version <= alt.version) return;
@@ -4136,18 +4189,14 @@ class RealMessengerCore implements MessengerCore {
       );
       chats.speichereGruppe(neu, store: store);
       if (neu.aktiv && !alt.aktiv) _bestaetigeStand(von, neu.id, p.messageId);
-      // WER FEHLT, IST ENTFERNT WORDEN — mit zwei Ausnahmen. Der Nachfolger
-      // nimmt nur den alten Admin heraus (siehe oben), und das nur, weil der
-      // gegangen ist; entfernen kann den Admin keiner. Und nach einem
+      // WER FEHLT, IST ENTFERNT WORDEN — mit einer Ausnahme: nach einem
       // Wiederaufnehmen ist offen, was waehrend meiner Abwesenheit geschah —
       // dort stuende "entfernt" geraten. Einen Austritt, der hinterher
       // eintrifft, stellt [_nimmAustritt] richtig.
       _merkeAenderung(alt, neu,
-          fehlt: vomNachfolger
-              ? GruppenHinweisArt.verlassen
-              : wiederAufgenommen
-                  ? GruppenHinweisArt.nichtMehrDabei
-                  : GruppenHinweisArt.entfernt);
+          fehlt: wiederAufgenommen
+              ? GruppenHinweisArt.nichtMehrDabei
+              : GruppenHinweisArt.entfernt);
     }
     // Wen der Admin wieder aufgenommen hat, der ist nicht mehr "ausgetreten"
     // — wichtig fuer den Fall, dass dieses Geraet spaeter selbst Admin wird.
@@ -4192,7 +4241,7 @@ class RealMessengerCore implements MessengerCore {
     // jemand gegangen ist, ebenso wie als Nachfolger. Sonst haengt jedes
     // Mitglied, das den Austritt (noch) nicht bekommen hat, an einer Liste,
     // die es nicht mehr gibt; und der erste eigene Stand des Nachfolgers
-    // wuerde bei denen verworfen, die ihn noch nicht als Admin kennen (siehe
+    // wuerde bei denen warten, die ihn noch nicht als Admin kennen (siehe
     // _nimmGruppenStand). Eine Fassung hoeher, damit er ueberall greift.
     if (von != myId && neu.aktiv && neu.admin == myId) {
       final verkuendet = neu.copyWith(version: neu.version + 1);
@@ -4200,6 +4249,15 @@ class RealMessengerCore implements MessengerCore {
       _verkuendeStand(verkuendet);
     }
     _gruppenWechsel.add(g.id);
+
+    // DER STAND DES NACHFOLGERS WAR SCHNELLER: jetzt ist er Admin, und sein
+    // Stand geht den gewoehnlichen Weg.
+    if (von == g.admin) {
+      final wartend = chats.nimmZurueckgelegten(g.id);
+      if (wartend != null && wartend.von == neu.admin) {
+        _nimmGruppenStand(wartend.von, wartend.stand, store);
+      }
+    }
   }
 
   /// Eine Reaktion von [von] in der Unterhaltung [chat].
@@ -4408,17 +4466,52 @@ class RealMessengerCore implements MessengerCore {
   /// ankam — fuer [_quittiere]. Nur im Speicher: es zaehlen Sekunden.
   final _ebenGelesen = <String, ({int bis, DateTime am})>{};
 
+  /// Wann eine eigene Nachricht hier zum ersten Mal als zugestellt galt,
+  /// solange das juenger ist als [_tilgenNach] — fuer [_darfTilgen]. Nur im
+  /// Speicher: nach einem Neustart gilt sie als laengst zugestellt.
+  final _ebenZugestellt = <(String, String), DateTime>{};
+
+  /// So lange nach der ersten Zustellung darf eine Quittung noch ums Schwaerzen
+  /// bitten. Hat der Vertraute die Nachricht auf zwei Geraeten, kennt vielleicht
+  /// nur das zweite das Codewort, und seine Quittung kommt etwas spaeter.
+  static const Duration _tilgenNach = Duration(minutes: 10);
+
+  /// Darf diese Quittung [alt] im eigenen Verlauf schwaerzen? Nur einen
+  /// einzelnen Text, und nur bei der Zustellung: das Codewort wird quittiert,
+  /// sobald es ankommt. KEINE FRIST AB DEM ABSENDEN — das Telefon, fuer das
+  /// es gedacht ist, kann tagelang aus sein.
+  bool _darfTilgen(String von, List<String> refs, Message? alt, DateTime jetzt) {
+    if (refs.length != 1 || alt == null || alt.kind != MessageKind.text) {
+      return false;
+    }
+    if (alt.status != MessageStatus.delivered &&
+        alt.status != MessageStatus.read) {
+      return true;
+    }
+    final seit = _ebenZugestellt[(von, alt.id)];
+    return seit != null && jetzt.difference(seit) <= _tilgenNach;
+  }
+
   /// [tilgen]: die Gegenstelle bittet, die quittierte Nachricht im eigenen
   /// Verlauf zu schwaerzen — sie war ihr Fernloesch-Codewort
   /// ([Payload.quittungTilgen]). Nur eigene Nachrichten an genau diese
-  /// Gegenstelle; mehr kann eine Quittung nicht treffen.
+  /// Gegenstelle, und nur in den Grenzen von [_darfTilgen].
   void _quittiere(String von, List<String> refs, MessageStatus status,
       {bool tilgen = false}) {
     final chats = _chats!;
     final jetzt = DateTime.now();
+    _ebenZugestellt
+        .removeWhere((_, seit) => jetzt.difference(seit) > _tilgenNach);
     for (final ref in refs) {
       final seq = chats.seqVon(von, ref, myId);
       if (seq == null) continue;
+      // DER STAND VON VORHER, bevor die Quittung ihn hebt.
+      final alt = chats.nachricht(von, myId, ref);
+      final schwaerzen = tilgen && _darfTilgen(von, refs, alt, jetzt);
+      if (alt?.status != MessageStatus.delivered &&
+          alt?.status != MessageStatus.read) {
+        _ebenZugestellt[(von, ref)] = jetzt;
+      }
       // DIE GENANNTE IMMER, DIE FRUEHEREN NUR, WENN SIE ANKAMEN. Eine
       // Lesebestaetigung bis 2.2.0 nennt allein die neueste und meint "alles
       // bis hierher"; was davon hier noch auf einem Haken steht, hat drueben
@@ -4443,7 +4536,7 @@ class RealMessengerCore implements MessengerCore {
       // ZUGESTELLT: eine geheime Nachricht wird jetzt aus dem eigenen Verlauf
       // geschwaerzt. Vorher nicht — bis zur Quittung braucht der Nachversand
       // den Text (auch der Relay-Nachschub nach einer Funkzustellung).
-      if (tilgen || chats.geheimeNachrichten().contains(ref)) {
+      if (schwaerzen || chats.geheimeNachrichten().contains(ref)) {
         chats.schwaerze(von, myId, ref, _geschwaerzt);
         chats.setzeGeheim(ref, false);
         _verlaufWechsel.add(von);
@@ -5831,6 +5924,45 @@ class RealMessengerCore implements MessengerCore {
     }
   }
 
+  /// [stand] kommt von jemandem, der sich als Verwalter von [g] ausgibt, es
+  /// hier aber nicht ist. Uebernommen wird er nicht; der Nutzer erfaehrt es
+  /// durch EINE Zeile im Verlauf, denn wem die Gruppe gehoert, kann nur er
+  /// klaeren.
+  ///
+  /// NICHT FUER JEDEN: nur ein aktiver Kontakt oder ein Mitglied, kein
+  /// Blockierter — und nicht, wer hier als ausgetreten steht: ein Stand von vor
+  /// seinem Austritt kann sich verspaeten.
+  void _meldeZweitenVerwalter(Gruppe g, Gruppe stand) {
+    final chats = _chats!;
+    final wer = stand.admin;
+    if (!g.aktiv || !stand.mitglieder.contains(myId) || wer == myId) return;
+    if (chats.istBlockiert(wer) ||
+        (chats.ausgetretene()[g.id]?.contains(wer) ?? false)) {
+      return;
+    }
+    if (!g.mitglieder.contains(wer) &&
+        chats.kontakt(wer)?.state != ContactState.active) {
+      return;
+    }
+    final bisher = chats.gruppenHinweise(g.id);
+    if (bisher.any(
+        (h) => h.art == GruppenHinweisArt.zweiterVerwalter && h.wer == wer)) {
+      return;
+    }
+    final jetzt = DateTime.now().toUtc();
+    chats.speichereGruppenHinweise(
+        g.id,
+        GruppenHinweis.dazu(
+            bisher,
+            [
+              GruppenHinweis(GruppenHinweisArt.zweiterVerwalter, jetzt,
+                  wer: wer, nach: chats.letzteKennung(g.id)),
+            ],
+            frist: _fristFuer(g.id),
+            jetzt: jetzt));
+    _gruppenWechsel.add(g.id);
+  }
+
   /// Siehe [_nimmAustritt] und GruppenHinweis.alsVerlassen.
   void _stelleRichtigVerlassen(String gid, String wer, DateTime gesendet) {
     final chats = _chats;
@@ -6916,6 +7048,9 @@ class RealMessengerCore implements MessengerCore {
   /// drehte ein gescheiterter Sitzungsaufbau dessen Ratchet zurueck, und die
   /// naechste Nachricht benutzte denselben Nachrichtenschluessel noch einmal.
   ///
+  /// AUCH DAS NACHFUELLEN der Prekeys ([_fuelleVorratAuf]) und das Loeschen
+  /// von Sitzungen nach einer neuen Geraeteliste laufen hier.
+  ///
   /// Die Abschnitte enthalten keine Netzwege, nur Speicher und Rust: die
   /// Sperre haelt Millisekunden. Kein Abschnitt ruft einen anderen auf.
   Future<T> _signalExklusiv<T>(Future<T> Function() vorgang) {
@@ -6923,6 +7058,11 @@ class RealMessengerCore implements MessengerCore {
     _signalLauf = ergebnis.then<void>((_) {}, onError: (Object _) {});
     return ergebnis;
   }
+
+  /// Belegt die Sperre von aussen, damit ein Test die Reihenfolge bestimmt.
+  @visibleForTesting
+  Future<T> signalExklusivFuerTest<T>(Future<T> Function() vorgang) =>
+      _signalExklusiv(vorgang);
 
   /// EIN SENDEVERSUCH JE NACHRICHT ZUR ZEIT.
   ///
@@ -7700,9 +7840,13 @@ class RealMessengerCore implements MessengerCore {
     final kannte = store.geraeteVon(an);
     try {
       ziele = await _signalExklusiv(() async {
+        // Die Geraeteliste, die der Relay mitschickt — geprueft und gemerkt
+        // (geraeteverwaltung.dart). VOR DEM SCHNAPPSCHUSS: was sie loescht,
+        // bleibt auch dann geloescht, wenn der Aufbau scheitert.
+        final liste = _nimmListe(an, antwort.geraeteliste, inDerSperre: true);
         final vorher = store.schnappschuss();
         try {
-          return await _bauSitzungenOhneRiegel(store, an, antwort,
+          return await _bauSitzungenOhneRiegel(store, an, antwort, liste,
               erneuern: erneuern);
         } catch (_) {
           store.stelleWiederHer(vorher);
@@ -7747,14 +7891,13 @@ class RealMessengerCore implements MessengerCore {
   Future<List<int>> _bauSitzungenOhneRiegel(
     BitdmSignalStore store,
     String an,
-    RelayBundleResponse antwort, {
+    RelayBundleResponse antwort,
+    // Gibt es eine, zaehlen nur Geraete darin.
+    Geraeteliste? liste, {
     bool erneuern = false,
   }) async {
     final ziele = <int>[];
     GegenstelleOhneKyberException? veraltet;
-    // Die Geraeteliste, die der Relay mitschickt — geprueft und gemerkt
-    // (geraeteverwaltung.dart). Gibt es eine, zaehlen nur Geraete darin.
-    final liste = _nimmListe(an, antwort.geraeteliste);
     // GEDECKELT, siehe [geraeteMax]. `alleGeraete` kommt vom Relay und ist
     // damit fremde Eingabe wie jede andere.
     final alle = antwort.alleGeraete;
@@ -7781,7 +7924,7 @@ class RealMessengerCore implements MessengerCore {
         //
         // Beim ERNEUERN bleibt in beiden Faellen die Sitzung, die es schon
         // gibt: das Geraet ist dann so erreichbar wie vorher.
-        if (!_buendelPasstZurListe(an, b, liste)) {
+        if (!_buendelPasstZurListe(b, liste)) {
           if (steht) ziele.add(b.deviceId);
           continue;
         }
@@ -8310,14 +8453,33 @@ class RealMessengerCore implements MessengerCore {
     _geraeteSchluessel = null;
     _vergissListenZustand();
     _geraeteStand = ListenStand.unbekannt;
-    await _raeumeVerbindungAb();
-    await _haltNahe();
+    _trenneNebenher();
     // Die Geheimnisse sind aus der Identitaet gerechnet, die gleich faellt.
     // Sie stehenzulassen hiesse, nach dem Loeschen im Arbeitsspeicher noch
-    // Werte zu haben, mit denen sich Kontakte wiedererkennen liessen.
-    _nahGeheimnisse.clear();
+    // Werte zu haben, mit denen sich Kontakte wiedererkennen liessen. Der Funk
+    // geht erst ganz am Ende aus, antwortet aber ab hier niemandem mehr.
+    _vergissKontaktwissen();
 
-    _db?.close();
+    // JEDER SCHRITT FUER SICH. Was hier scheitert, haelt den Rest nicht auf;
+    // gemeldet wird es am Ende, damit die Oberflaeche es noch einmal anbietet.
+    Object? fehler;
+    StackTrace? spur;
+    void merke(Object e, StackTrace s) {
+      fehler ??= e;
+      spur ??= s;
+    }
+
+    try {
+      await secretStore.delete();
+    } catch (e, s) {
+      merke(e, s);
+    }
+
+    try {
+      _db?.close();
+    } catch (e, s) {
+      merke(e, s);
+    }
     _db = null;
     _store = null;
     _chats = null;
@@ -8327,73 +8489,83 @@ class RealMessengerCore implements MessengerCore {
     _vergissRuheSchluessel();
     _klarDateien.clear();
 
-    // DIE ENTSCHLUESSELTEN ANHAENGE ZUERST, und zwar BEVOR die Entropie faellt.
+    // DIE ANHAENGE GLEICH DANACH, noch vor der Datenbank.
     //
     // Fuer die Datenbankdateien gilt "ohne Schluessel sind sie Rauschen" —
-    // fuer diese hier gilt das GERADE NICHT. Ein heruntergeladener Anhang
-    // liegt im Klartext; er haengt an keinem Schluessel, den man wegnehmen
-    // koennte. Und weil mit der Datenbank auch die Spalte `pfad` verschwindet,
-    // findet ihn hinterher kein Aufraeumlauf mehr — er laege dort fuer immer.
+    // fuer Anhaenge aus der Zeit vor dem 25.09.2026 gilt das GERADE NICHT: sie
+    // liegen im Klartext. Und weil mit der Datenbank auch die Spalte `pfad`
+    // verschwindet, findet sie hinterher kein Aufraeumlauf mehr. Bricht es
+    // vorher ab, steht die Datenbank noch da, und die App bietet beim
+    // naechsten Start das Loeschen der alten Daten an.
     //
     // Die Oberflaeche verspricht "Identitaet, Kontakte und Nachrichten sofort
     // und unwiderruflich loeschen". Der Anhang IST der Inhalt der Nachricht.
     // Die Klartextkopien liegen unter Linux nicht mehr unter anhaenge/
     // (siehe [klarOrdnerFuer]) und gingen sonst beim Loeschen nicht mit.
-    _raeumeKlartextAuf();
-    try {
-      final klar = _klarOrdner;
-      if (klar.existsSync()) klar.deleteSync(recursive: true);
-    } on FileSystemException {
-      // Weiter — der Rest ist wichtiger.
-    } on UnsupportedError {
-      // Im Browser gibt es keinen.
-    }
-    try {
-      final basis = File(databasePath).parent;
-      // Dazu die Sprachaufnahmen (SprachKanal.kt legt sie unter
-      // filesDir/sprache ab) — bis 25.09.2026 ueberlebten sie jedes Loeschen,
-      // unverschluesselt, auch die gesendeten Einmal-Nachrichten.
-      for (final name in const ['anhaenge', 'sprache']) {
-        final ordner = Directory('${basis.path}/$name');
-        if (ordner.existsSync()) ordner.deleteSync(recursive: true);
+    void raeume(void Function() was) {
+      try {
+        was();
+      } on FileSystemException {
+        // Weiter loeschen. Eine Datei, die sich nicht entfernen laesst, darf
+        // den Rest nicht aufhalten — der Rest ist wichtiger.
+      } on UnsupportedError {
+        // Im Browser gibt es kein Dateisystem und damit auch keine geholten
+        // Anhaenge (siehe AppState.anhangHolen).
       }
-      // Und auf Android der Zwischenspeicher der App (Kopien beim Versand,
-      // bereinigte Bilder, Sicherungen auf dem Weg). Er liegt neben files/
-      // und gehoert nur dieser App. NICHT auf dem Desktop: dort ist das
-      // Zwischenverzeichnis das des ganzen Benutzers.
-      if (Platform.isAndroid && basis.uri.pathSegments.where((s) => s.isNotEmpty).last == 'files') {
-        final cache = Directory('${basis.parent.path}/cache');
-        if (cache.existsSync()) {
-          for (final e in cache.listSync()) {
-            try {
-              e.deleteSync(recursive: true);
-            } on FileSystemException {
-              // Weiter — der Rest ist wichtiger.
-            }
-          }
-        }
-      }
-    } on FileSystemException {
-      // Weiter loeschen. Eine Datei, die sich nicht entfernen laesst, darf den
-      // Rest nicht aufhalten — der Rest ist wichtiger.
-    } on UnsupportedError {
-      // Im Browser gibt es kein Dateisystem und damit auch keine geholten
-      // Anhaenge (siehe AppState.anhangHolen). Vorher brach der Wurf von
-      // existsSync() hier das ganze Loeschen ab — VOR dem Schluessel.
     }
 
-    await secretStore.delete();
+    void raeumeOrdner(Directory Function() ordner) => raeume(() {
+          final o = ordner();
+          if (o.existsSync()) o.deleteSync(recursive: true);
+        });
+
+    raeume(_raeumeKlartextAuf);
+    raeumeOrdner(() => _klarOrdner);
+    // Dazu die Sprachaufnahmen (SprachKanal.kt legt sie unter
+    // filesDir/sprache ab) — bis 25.09.2026 ueberlebten sie jedes Loeschen,
+    // unverschluesselt, auch die gesendeten Einmal-Nachrichten.
+    for (final name in const ['anhaenge', 'sprache']) {
+      raeumeOrdner(() => Directory('${File(databasePath).parent.path}/$name'));
+    }
+    // Und auf Android der Zwischenspeicher der App (Kopien beim Versand,
+    // bereinigte Bilder, Sicherungen auf dem Weg). Er liegt neben files/
+    // und gehoert nur dieser App. NICHT auf dem Desktop: dort ist das
+    // Zwischenverzeichnis das des ganzen Benutzers.
+    raeume(() {
+      final basis = File(databasePath).parent;
+      if (!Platform.isAndroid ||
+          basis.uri.pathSegments.where((s) => s.isNotEmpty).last != 'files') {
+        return;
+      }
+      final cache = Directory('${basis.parent.path}/cache');
+      if (!cache.existsSync()) return;
+      for (final e in cache.listSync()) {
+        raeume(() => e.deleteSync(recursive: true));
+      }
+    });
 
     // Auf dem Geraet die drei Dateien, im Browser die Eintraege in IndexedDB
     // (sqlite_zugang_*.dart).
-    await loescheDatenbank(databasePath);
-    // Nach "Alles loeschen" verraet die Startseite nicht, dass hier jemand war.
-    _alteDatenImBrowser = false;
+    try {
+      await loescheDatenbank(databasePath);
+      // Nach "Alles loeschen" verraet die Startseite nicht, dass hier jemand war.
+      _alteDatenImBrowser = false;
+    } catch (e, s) {
+      merke(e, s);
+    }
 
-    _hatIdentitaet = false;
+    // DER FUNK ZULETZT und mit Frist: das Telefon antwortet, wann es will.
+    try {
+      await _haltNahe().timeout(const Duration(seconds: 2));
+    } catch (_) {
+      // Ohne Identitaet hat er ohnehin nichts mehr zu sagen.
+    }
+
     _leitung.vergiss();
     _setzeVerbindung(ConnectionState.disconnected);
     abgeholtBis = null;
+    if (fehler != null) Error.throwWithStackTrace(fehler!, spur!);
+    _hatIdentitaet = false;
   }
 
   /// Hinterlegt beim Relay, wohin angestossen werden soll.
@@ -8439,12 +8611,10 @@ class RealMessengerCore implements MessengerCore {
     _infoSchluessel = null;
     _geraeteSchluessel = null;
     _vergissListenZustand();
-    await _raeumeVerbindungAb();
-    // Der Funk geht mit, aus demselben Grund wie die Verbindung: solange die
-    // App zu ist, koennte niemand eine ankommende Nachricht entschluesseln,
-    // und ein weiterlaufendes Leuchtfeuer waere nur ein Signal nach aussen,
-    // dass dieses Geraet gerade da ist.
-    await _haltNahe();
+    // DATENBANK UND SCHLUESSEL FALLEN VOR DEM ERSTEN WARTEN, egal ob Relay
+    // oder Funk noch antworten.
+    _trenneNebenher();
+    _vergissKontaktwissen();
     _db?.close();
     _db = null;
     _store = null;
@@ -8459,6 +8629,11 @@ class RealMessengerCore implements MessengerCore {
     // gerade nicht zu haben. Die Oberflaeche unterscheidet daran den
     // Sperrbildschirm vom Onboarding.
     _setzeVerbindung(ConnectionState.disconnected);
+    // Der Funk geht mit, aus demselben Grund wie die Verbindung: solange die
+    // App zu ist, koennte niemand eine ankommende Nachricht entschluesseln,
+    // und ein weiterlaufendes Leuchtfeuer waere nur ein Signal nach aussen,
+    // dass dieses Geraet gerade da ist.
+    await _haltNahe();
   }
 
   @override
@@ -8478,6 +8653,7 @@ class RealMessengerCore implements MessengerCore {
     _nahPostAbo = null;
     await _nahDaAbo?.cancel();
     _nahDaAbo = null;
+    _legeWeiterWeg();
     await _nah?.dispose();
     _nah = null;
     _nahStand = null;

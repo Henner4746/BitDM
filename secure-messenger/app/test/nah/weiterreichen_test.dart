@@ -103,6 +103,86 @@ void main() {
     });
   });
 
+  group('Vergessen', () {
+    late Feld feld;
+    late Handy du, freund;
+
+    setUp(() async {
+      feld = Feld();
+      du = await feld.handy('du', ort: 0);
+      freund = await feld.handy('freund', ort: 0);
+      await feld.freunde(du, freund);
+    });
+
+    test('es ist SOFORT nichts mehr im Speicher, und die Ablage bleibt, wie sie '
+        'ist', () async {
+      await du.w.sende('freund', umschlag(r), 'n1');
+      final vorher = du.ablage.lade();
+      expect(vorher.pakete.single.kennung, 'n1');
+      du.w.vergiss();
+      expect(du.w.rucksack.pakete, isEmpty);
+      expect(du.w.rucksack.gemerkt, isEmpty);
+      expect(du.w.lohnt('jemand'), isFalse);
+      expect(du.w.angebot('jemand'), isNull);
+      expect(du.w.quittungenFuer('jemand'), isNull);
+      expect(await du.w.sende('freund', umschlag(r), 'n2'),
+          Reisebescheid.ausgeschaltet);
+      final danach = du.ablage.lade();
+      expect(danach.pakete.map((p) => p.kennung), ['n1']);
+      expect(danach.gemerkt, hasLength(1));
+    });
+
+    test('MITTEN IM EINPACKEN: es wird nichts mehr abgelegt', () async {
+      var abgelegt = 0;
+      for (var n = 0; n < 40; n++) {
+        final h = await feld.handy('h$n', ort: 0);
+        await feld.freunde(h, freund);
+        final fertig = h.w.sende('freund', umschlag(r), 'n');
+        for (var i = 0; i < n; i++) {
+          await Future<void>.microtask(() {});
+        }
+        final stand = h.ablage.lade().pakete.length;
+        h.w.vergiss();
+        await fertig;
+        expect(h.ablage.lade().pakete, hasLength(stand), reason: 'Schritt $n');
+        expect(h.w.rucksack.pakete, isEmpty, reason: 'Schritt $n');
+        abgelegt += stand;
+      }
+      expect(abgelegt, lessThan(40), reason: 'GEGENPROBE: mittendrin erwischt');
+    });
+
+    test('MITTEN IM OEFFNEN: es kommt nichts mehr heraus', () async {
+      var heraus = 0;
+      for (var n = 0; n < 40; n++) {
+        final von = await feld.handy('von$n', ort: 0);
+        final an = await feld.handy('an$n', ort: 0);
+        await feld.freunde(von, an);
+        await von.w.sende('an$n', umschlag(r), 'n');
+        final wunsch = (await an.w.nimm('von', von.w.angebot('an')!)).single;
+        final paket = (await von.w.nimm('an', wunsch)).single;
+        final fertig = an.w.nimm('von', paket);
+        for (var i = 0; i < n; i++) {
+          await Future<void>.microtask(() {});
+        }
+        final stand = an.ablage.lade().pakete.length;
+        an.w.vergiss();
+        await fertig;
+        expect(an.ablage.lade().pakete, hasLength(stand), reason: 'Schritt $n');
+        expect(an.w.rucksack.pakete, isEmpty, reason: 'Schritt $n');
+        heraus += stand;
+      }
+      expect(heraus, lessThan(40), reason: 'GEGENPROBE: mittendrin erwischt');
+    });
+
+    test('ein neuer Kern an derselben Ablage macht weiter', () async {
+      await du.w.sende('freund', umschlag(r), 'n1');
+      du.w.vergiss();
+      final neu = Weiterreichen(ablage: du.ablage, fuerAndere: true);
+      expect(neu.unterwegs('n1'), isTrue);
+      expect(neu.angebot('jemand'), isNotNull);
+    });
+  });
+
   group('Der Fremde laeuft', () {
     test('ER TRIFFT DEN FREUND ERST SPAETER und bringt die Bestaetigung zurueck',
         () async {
