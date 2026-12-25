@@ -20,7 +20,9 @@ extension _AppleZeit on _HomeState {
             vorschlaege: _vorschlaege(jetzt),
             art: CupertinoDatePickerMode.dateAndTime,
             start: vorher,
-            ab: jetzt,
+            // AUF DIE MINUTE: das Rad kennt keine Sekunden. Mit ihnen galt die Minute, auf die es
+            // aus der Vergangenheit zurueckrollt, als vorbei, und es meldete sie nie.
+            ab: DateTime(jetzt.year, jetzt.month, jetzt.day, jetzt.hour, jetzt.minute),
             bis: jetzt.add(const Duration(days: 365)))
         : showDialog<DateTime>(
             context: context,
@@ -70,19 +72,32 @@ extension _AppleZeit on _HomeState {
   }) {
     // AUSSERHALB DES BLATTS: jede Meldung von AppState baut es neu, etwa wenn der andere
     // tippt. Das Rad bliebe dabei stehen, die Wahl spraenge auf den Anfang zurueck.
-    var wahl = start;
+    final rad = _Rad(start);
     return zeigeBlatt<DateTime>(
       context: context,
-      builder: (ctx) => _radBlatt(ctx,
-          titel: titel,
-          fertig: fertig,
-          vorschlaege: vorschlaege,
-          art: art,
-          ab: ab,
-          bis: bis,
-          wahl: () => wahl,
-          gedreht: (d) => wahl = d),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, neu) => _radBlatt(ctx,
+            titel: titel,
+            fertig: fertig,
+            vorschlaege: vorschlaege,
+            art: art,
+            ab: ab,
+            bis: bis,
+            rad: rad,
+            neu: neu),
+      ),
     );
+  }
+
+  /// NUR EINE ZEIT, DIE NOCH KOMMT, SCHLIESST DAS BLATT, wie das Fenster am Rechner.
+  Future<void> _radFertig(BuildContext ctx, _Rad rad, StateSetter neu, {required bool kuenftig}) async {
+    if (rad.wartet) return;
+    rad.wartet = true;
+    await rad.steht();
+    rad.wartet = false;
+    if (!ctx.mounted || !(ModalRoute.of(ctx)?.isCurrent ?? false)) return;
+    if (kuenftig && !rad.wahl.isAfter(DateTime.now())) return neu(() => rad.vorbei = true);
+    Navigator.pop(ctx, rad.wahl);
   }
 
   Widget _radBlatt(
@@ -93,8 +108,8 @@ extension _AppleZeit on _HomeState {
     required CupertinoDatePickerMode art,
     required DateTime? ab,
     required DateTime? bis,
-    required DateTime Function() wahl,
-    required ValueChanged<DateTime> gedreht,
+    required _Rad rad,
+    required StateSetter neu,
   }) {
     final f = _apple!;
     Widget rund(String zeichen, String name, VoidCallback tun, {Key? key, bool haupt = false}) =>
@@ -149,9 +164,20 @@ extension _AppleZeit on _HomeState {
                   ),
                 ),
               ),
-              rund('checkmark', fertig, () => Navigator.pop(ctx, wahl()),
+              rund('checkmark', fertig,
+                  () => unawaited(_radFertig(ctx, rad, neu, kuenftig: ab != null)),
                   key: const ValueKey('zeit-fertig'), haupt: true),
             ]),
+            if (rad.vorbei)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(t('schedulePast'),
+                      textAlign: TextAlign.center,
+                      style: systemschrift(15, genau: true, farbe: f.rotText, hoehe: 1.3)),
+                ),
+              ),
             if (vorschlaege.isNotEmpty) ...[
               const SizedBox(height: 14),
               ..._gruppiert([
@@ -177,14 +203,20 @@ extension _AppleZeit on _HomeState {
                 // DAS RAD WAECHST NICHT MIT: seine Zeilen sind fest hoch, wie bei Apple.
                 child: MediaQuery.withClampedTextScaling(
                   maxScaleFactor: 1.15,
-                  child: CupertinoDatePicker(
-                    key: const ValueKey('zeit-rad'),
-                    mode: art,
-                    initialDateTime: wahl(),
-                    minimumDate: ab,
-                    maximumDate: bis,
-                    use24hFormat: lang == 'de' || MediaQuery.alwaysUse24HourFormatOf(ctx),
-                    onDateTimeChanged: gedreht,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: rad.merke,
+                    child: CupertinoDatePicker(
+                      key: const ValueKey('zeit-rad'),
+                      mode: art,
+                      initialDateTime: rad.wahl,
+                      minimumDate: ab,
+                      maximumDate: bis,
+                      use24hFormat: lang == 'de' || MediaQuery.alwaysUse24HourFormatOf(ctx),
+                      onDateTimeChanged: (d) {
+                        rad.wahl = d;
+                        if (rad.vorbei) neu(() => rad.vorbei = false);
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -193,6 +225,41 @@ extension _AppleZeit on _HomeState {
         ),
       ),
     );
+  }
+}
+
+/// Was am Drehrad steht.
+class _Rad {
+  _Rad(this.wahl);
+
+  /// Zuletzt gemeldet. WAEHREND EINE WALZE LAEUFT, IST DAS VON VORHIN: ueber die Vergangenheit
+  /// sagt das Rad nichts, es rollt nur von selbst zurueck.
+  DateTime wahl;
+
+  /// Fertig getippt, aber die Zeit war schon vorbei.
+  bool vorbei = false;
+  bool wartet = false;
+
+  int _laufen = 0;
+  bool _beruehrt = false;
+
+  bool merke(ScrollNotification n) {
+    if (n is ScrollStartNotification) {
+      _laufen++;
+      _beruehrt = true;
+    } else if (n is ScrollEndNotification) {
+      _laufen--;
+    }
+    return false;
+  }
+
+  /// Bis alle Walzen stehen. DREI BILDER LANG: zwischen dem Loslassen und dem Zurueckrollen
+  /// liegt eins, in dem sich nichts bewegt.
+  Future<void> steht() async {
+    if (!_beruehrt) return;
+    for (var still = 0; still < 3; still = _laufen > 0 ? 0 : still + 1) {
+      await WidgetsBinding.instance.endOfFrame;
+    }
   }
 }
 
@@ -321,10 +388,14 @@ class _ZeitFensterState extends State<_ZeitFenster> {
         ),
       ),
       const SizedBox(width: 6),
-      Column(mainAxisSize: MainAxisSize.min, children: [
-        pfeil('chevron.up', widget.t('n_apple.planSpaeter'), 1),
-        pfeil('chevron.down', widget.t('n_apple.planFrueher'), -1),
-      ]),
+      // NICHT MIT TAB: an diesen kleinen Pfeilen sah man den Fokus nicht, und die Eingabetaste
+      // verstellte den Tag. Im Feld gibt es dafuer Pfeil hoch und runter.
+      ExcludeFocusTraversal(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          pfeil('chevron.up', widget.t('n_apple.planSpaeter'), 1),
+          pfeil('chevron.down', widget.t('n_apple.planFrueher'), -1),
+        ]),
+      ),
     ]);
   }
 
