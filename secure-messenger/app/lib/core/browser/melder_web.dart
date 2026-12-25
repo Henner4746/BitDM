@@ -232,12 +232,14 @@ class _BrowserPush implements WebPush {
   }
 
   @override
-  Future<void> setzeText(String text) async {
+  Future<void> setzeMeldung(String text,
+      {required int ruheVon, required int ruheBis}) async {
     try {
       final c = await web.window.caches.open('bitdm-melder').toDart;
       final ort = Uri.base.resolve('melder-text').removeFragment().replace(query: '');
       await c
-          .put(ort.toString().replaceAll('?', '').toJS, web.Response(text.toJS))
+          .put(ort.toString().replaceAll('?', '').toJS, web.Response(
+              jsonEncode({'text': text, 'von': ruheVon, 'bis': ruheBis}).toJS))
           .toDart;
     } catch (_) {
       // Dann nimmt melder.js seinen eigenen Satz.

@@ -557,8 +557,13 @@ class Mensch:
     def meldungen(self) -> list[dict]:
         return self.s.evaluate("""async () => {
           const r = await navigator.serviceWorker.getRegistration('/app/melden/');
-          return r ? (await r.getNotifications()).map((n) => ({ titel: n.title, text: n.body, tag: n.tag })) : [];
+          return r ? (await r.getNotifications()).map((n) => ({ titel: n.title, text: n.body, tag: n.tag, still: n.silent === true })) : [];
         }""")
+
+    def hinterlegt(self) -> dict | None:
+        """Was der Service Worker bei geschlossener App ueber die App weiss."""
+        return self.s.evaluate("""async () => { const r = await (await caches.open('bitdm-melder')).match('/app/melder-text');
+          return r ? r.json() : null; }""")
 
 
 bericht: list[str] = []
@@ -825,6 +830,14 @@ def _meldungen(anna: Mensch, ben: Mensch, art: str) -> None:
     abo = ben.s.evaluate("() => localStorage.getItem('test-push')")
     gut("eingeschaltet: beim Browser angemeldet", abo is not None)
     ben.merke_adresse()
+    ohne = ben.hinterlegt()
+    n = ben.rolle_zu("^Ruhezeiten")
+    ben.s.mouse.click(n["x"], n["y"])
+    time.sleep(1)
+    mit = ben.hinterlegt()
+    ben.bild("5-ruhezeit")
+    gut("die Ruhezeit kommt beim Service Worker an",
+        ohne["von"] == -1 and (mit["von"], mit["bis"]) == (1320, 420), json.dumps(mit, ensure_ascii=False))
     # Der Service Worker bleibt, die Seite geht.
     leer = ben.k.new_page()
     # Dieselbe Herkunft, aber nicht BitDM: sonst gaelte es als offen.
@@ -847,10 +860,20 @@ def _meldungen(anna: Mensch, ben: Mensch, art: str) -> None:
         r["registrationId"] for r in e["registrations"] if r["scopeURL"].endswith("/melden/")))
     cdp.send("ServiceWorker.enable")
     leer.wait_for_timeout(1500)
-    cdp.send("ServiceWorker.deliverPushMessage", {
-        "origin": f"http://localhost:{SEITE}", "registrationId": nummern[0], "data": ""})
-    leer.wait_for_timeout(1500)
     ben.s = leer
+    # Einmal mitten in der Ruhezeit, einmal ausserhalb. Die Uhr des Rechners
+    # bleibt, die hinterlegte Zeit wandert.
+    still = []
+    for um in (-30, 60):
+        leer.evaluate("""async (um) => { const c = await caches.open('bitdm-melder'), wo = '/app/melder-text';
+          const h = await (await c.match(wo)).json(), j = new Date();
+          h.von = (j.getHours() * 60 + j.getMinutes() + um + 1440) % 1440; h.bis = (h.von + 120) % 1440;
+          await c.put(wo, new Response(JSON.stringify(h))); }""", um)
+        cdp.send("ServiceWorker.deliverPushMessage", {
+            "origin": f"http://localhost:{SEITE}", "registrationId": nummern[0], "data": ""})
+        leer.wait_for_timeout(1500)
+        still += [m["still"] for m in ben.meldungen()]
+    gut("in der Ruhezeit ohne Ton, sonst mit", still == [True, False], str(still))
     ende, da = time.time() + 15, []
     while time.time() < ende and not da:
         da = ben.meldungen()

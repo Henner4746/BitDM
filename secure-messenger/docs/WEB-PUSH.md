@@ -28,6 +28,14 @@ vierter Empfänger.
 Ohne App-Passwort gibt es den Schalter nicht. Dort ist die Identität nach dem
 Schließen weg, und eine Meldung führte ins Leere.
 
+**In der Ruhezeit** kommt der Hinweis trotzdem, aber ohne Ton (Chrome ab 43,
+Firefox ab 132, Safari ab 16.6). Ganz weglassen geht nicht: Safari entzieht die
+Anmeldung, wenn ein Anstoß unsichtbar bleibt, und Chrome zeigt dann einen eigenen
+Satz. Angeheftete Chats kommen dabei nicht durch, denn der Anstoß sagt nicht, von wem
+er ist. Den Relay die Ruhezeit beachten zu lassen, kam nicht in Frage: Dann wüsste er,
+wann jemand schläft. Sprache und Ruhezeit liegen dafür unverschlüsselt im Browser,
+solange der Push an ist.
+
 ## Was Apple, Google oder Mozilla dabei sehen
 
 * **Dass** ein bestimmtes Gerät von bitdm.net angestoßen wird, **wann** und **wie

@@ -40,7 +40,13 @@ class Browser implements WebPush {
   @override
   Future<void> meldeAb() async => rufe.add('ab');
   @override
-  Future<void> setzeText(String text) async => rufe.add('text');
+  Future<void> setzeMeldung(String text,
+      {required int ruheVon, required int ruheBis}) async {
+    rufe.add('text');
+    hinterlegt.add((text, ruheVon, ruheBis));
+  }
+
+  final hinterlegt = <(String, int, int)>[];
   @override
   Future<void> raeumeAuf() async {}
 }
@@ -57,6 +63,16 @@ class Kern extends FakeMessengerCore {
   @override
   Future<void> setPushEndpoint(String? endpoint) async => endpunkte.add(endpoint);
 }
+
+final fach = KeySlot(
+  id: 'eins',
+  kind: UnlockFactorKind.passphrase,
+  label: 'Passwort',
+  createdAt: 1000,
+  nonce: Uint8List(12),
+  cipherText: Uint8List(16),
+  mac: Uint8List(16),
+);
 
 void main() {
   late AppState st;
@@ -136,17 +152,7 @@ void main() {
   group('nach jeder Anmeldung beim Relay', () {
     setUp(() async {
       await st.boot();
-      st.faktoren = [
-        KeySlot(
-          id: 'eins',
-          kind: UnlockFactorKind.passphrase,
-          label: 'Passwort',
-          createdAt: 1000,
-          nonce: Uint8List(12),
-          cipherText: Uint8List(16),
-          mac: Uint8List(16),
-        ),
-      ];
+      st.faktoren = [fach];
       await st.setzeWebPush(true);
       kern.endpunkte.clear();
     });
@@ -155,6 +161,23 @@ void main() {
       expect(st.webPushAn, isTrue);
       await st.webPushNachAnmeldung('k');
       expect(kern.endpunkte, ['https://web.push.apple.com/abc']);
+    });
+
+    test('SPRACHE UND RUHEZEIT gehen bei jeder Aenderung mit', () async {
+      browser.hinterlegt.clear();
+      final e = st.einstellungen;
+      await st.setzeEinstellungen(e.copyWith(ruheAn: true, ruheVon: 1320, ruheBis: 420));
+      expect(browser.hinterlegt.single, (st.meldetexte.webPush, 1320, 420));
+      await st.setzeEinstellungen(st.einstellungen.copyWith(autoScroll: !e.autoScroll));
+      expect(browser.hinterlegt, hasLength(1), reason: 'daran hat sich nichts geaendert');
+      st.meldetexte = const Meldetexte(webPush: 'anders');
+      expect(browser.hinterlegt.last, ('anders', 1320, 420));
+      await st.setzeEinstellungen(st.einstellungen.copyWith(ruheAn: false));
+      expect(browser.hinterlegt.last, ('anders', -1, -1));
+      await st.setzeWebPush(false);
+      browser.hinterlegt.clear();
+      await st.setzeEinstellungen(st.einstellungen.copyWith(ruheAn: true));
+      expect(browser.hinterlegt, isEmpty, reason: 'aus: nichts mehr im Browser');
     });
 
     test('OHNE NETZ ABGESCHALTET: jetzt wird sie geloescht', () async {
@@ -223,6 +246,22 @@ void main() {
     await einstellungen(tester);
     expect(find.descendant(of: zeile, matching: find.text(textFuer('en', 'n_webtabs.pushHome'))),
         findsOneWidget);
+  });
+
+  testWidgets('RUHEZEIT AN: es steht da, dass der Hinweis trotzdem kommt', (tester) async {
+    final satz = textFuer('en', 'n_webtabs.pushRuhe');
+    await tester.runAsync(() => st.boot());
+    st.faktoren = [fach];
+    await tester.runAsync(() => st.setzeWebPush(true));
+    await einstellungen(tester);
+    // Neben der Ruhezeit steht es, sobald der Push an ist, neben dem Push erst,
+    // wenn es auch eine Ruhezeit gibt.
+    expect(find.textContaining(satz), findsOneWidget);
+    expect(find.descendant(of: zeile, matching: find.textContaining(satz)), findsNothing);
+    await tester.runAsync(
+        () => st.setzeEinstellungen(st.einstellungen.copyWith(ruheAn: true)));
+    await warte(tester);
+    expect(find.descendant(of: zeile, matching: find.textContaining(satz)), findsOneWidget);
   });
 
   test('der Satz nennt den Dienst und was er sieht', () {

@@ -1453,7 +1453,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   bool pushGestoert = false;
 
   /// Alle weiteren Texte fuer Meldungen, in der Sprache des Nutzers.
-  Meldetexte meldetexte = const Meldetexte();
+  Meldetexte get meldetexte => _meldetexte;
+  Meldetexte _meldetexte = const Meldetexte();
+  set meldetexte(Meldetexte neu) {
+    _meldetexte = neu;
+    unawaited(_merkeWebPushMeldung());
+  }
 
   /// Wohin das Antippen einer Meldung fuehrt (core/melde_ziele.dart).
   final MeldeZiele meldeZiele = MeldeZiele();
@@ -1570,7 +1575,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (w == null || k == null) return;
     if (an) {
       final adresse = await w.melde(k);
-      await w.setzeText(meldetexte.webPush);
+      await _merkeWebPushMeldung(immer: true);
       await core.setPushEndpoint(adresse);
       await setzeEinstellungen(einstellungen.copyWith(webPush: true));
     } else {
@@ -1604,9 +1609,31 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (!webPushAn) return core.setPushEndpoint(null);
     final adresse = await w.aktuell(k);
     if (adresse == null) return;
-    await w.setzeText(meldetexte.webPush);
+    await _merkeWebPushMeldung(immer: true);
     await core.setPushEndpoint(adresse);
   }
+
+  /// Hinterlegt fuer den Service Worker, was er schreibt und wann er schweigt.
+  /// BitDM ist dann zu und kann es ihm nicht mehr sagen. Bei jeder Aenderung
+  /// von Sprache oder Ruhezeit; [immer] auch ohne.
+  Future<void> _merkeWebPushMeldung({bool immer = false}) async {
+    final w = webPush;
+    if (w == null || !(immer || webPushAn)) {
+      _webPushGemerkt = null;
+      return;
+    }
+    final e = einstellungen;
+    final neu = (
+      text: meldetexte.webPush,
+      von: e.ruheAn ? e.ruheVon : -1,
+      bis: e.ruheAn ? e.ruheBis : -1,
+    );
+    if (!immer && neu == _webPushGemerkt) return;
+    _webPushGemerkt = neu;
+    await w.setzeMeldung(neu.text, ruheVon: neu.von, ruheBis: neu.bis);
+  }
+
+  ({String text, int von, int bis})? _webPushGemerkt;
 
   /// Meldet BitDM beim Verteiler an. Der Endpunkt kommt spaeter ueber den
   /// Rueckruf, nicht von hier.
@@ -5539,6 +5566,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> setzeEinstellungen(AppPreferences neu) async {
     await core.setPreferences(neu);
     einstellungen = neu;
+    unawaited(_merkeWebPushMeldung());
     await _wendeSchutzAn();
   }
 

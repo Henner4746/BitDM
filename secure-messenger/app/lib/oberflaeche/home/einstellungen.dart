@@ -140,7 +140,13 @@ extension _Einstellungen on _HomeState {
         key: const ValueKey('web-push'),
         child: fehlt != null && !an
             ? settingCard(child: settingHead(t('n_webtabs.pushTitel'), text(fehlt)))
-            : toggleRow(t('n_webtabs.pushTitel'), text('n_webtabs.pushSub'), an, () async {
+            : toggleRow(
+                t('n_webtabs.pushTitel'),
+                [
+                  text('n_webtabs.pushSub'),
+                  if (st.einstellungen.ruheAn) t('n_webtabs.pushRuhe'),
+                ].join(' '),
+                an, () async {
                 try {
                   await st.setzeWebPush(!an);
                 } on WebPushException catch (e) {
@@ -261,7 +267,13 @@ extension _Einstellungen on _HomeState {
               child: settingCard(
                   child: settingHead(t('n_apple.meldungenHand'), t('n_apple.meldungenHandSub'))))
         else
-          toggleRow(t('quietHours'), t('quietHoursSub'), st.einstellungen.ruheAn,
+          toggleRow(
+              t('quietHours'),
+              [
+                t('quietHoursSub'),
+                if (st.webPushAn && st.webPushAngeboten) t('n_webtabs.pushRuhe'),
+              ].join(' '),
+              st.einstellungen.ruheAn,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(ruheAn: !st.einstellungen.ruheAn))),
         if (st.einstellungen.ruheAn && !_aufIphone)
           Padding(

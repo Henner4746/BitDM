@@ -22,22 +22,33 @@ const ERSATZ = /^de/i.test(self.navigator.language || '')
   ? 'Vielleicht wartet eine neue Nachricht.'
   : 'A new message may be waiting.';
 
-// Der Satz in der Sprache, die in BitDM eingestellt ist. Er liegt im
-// Zwischenspeicher des Browsers und verraet nichts.
-async function satz() {
+// Was BitDM dafuer hinterlegt hat (AppState._merkeWebPushMeldung): der Satz in der
+// eingestellten Sprache und die Ruhezeit. Es liegt unverschluesselt im
+// Zwischenspeicher des Browsers, aber nur, solange der Push an ist.
+async function hinterlegt() {
   try {
     const da = await (await caches.open('bitdm-melder')).match(APP + 'melder-text');
-    return (da && (await da.text())) || ERSATZ;
+    return (da && (await da.json())) || {};
   } catch (_) {
-    return ERSATZ;
+    return {};
   }
+}
+
+// Minuten nach Mitternacht, wie AppPreferences.inRuhezeit.
+function ruhe(von, bis) {
+  if (!(von >= 0 && bis >= 0) || von === bis) return false;
+  const jetzt = new Date();
+  const m = jetzt.getHours() * 60 + jetzt.getMinutes();
+  return von < bis ? m >= von && m < bis : m >= von || m < bis;
 }
 
 self.addEventListener('push', (e) => {
   // IMMER ZEIGEN: Safari entzieht die Anmeldung, wenn ein Anstoss unsichtbar
-  // bleibt. Der Inhalt des Anstosses wird nicht einmal angesehen.
-  e.waitUntil(satz().then((text) => self.registration.showNotification('BitDM', {
-    body: text,
+  // bleibt. In der Ruhezeit deshalb nicht gar nicht, sondern ohne Ton. Der Inhalt
+  // des Anstosses wird nicht einmal angesehen.
+  e.waitUntil(hinterlegt().then((h) => self.registration.showNotification('BitDM', {
+    body: h.text || ERSATZ,
+    silent: ruhe(h.von, h.bis),
     tag: 'bitdm-anstoss',
     icon: APP + 'icons/Icon-192.png',
     data: {},

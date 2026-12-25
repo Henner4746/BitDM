@@ -57,8 +57,11 @@ abstract interface class WebPush {
 
   Future<void> meldeAb();
 
-  /// Was der Service Worker schreibt, wenn ein Anstoss kommt.
-  Future<void> setzeText(String text);
+  /// Was der Service Worker schreibt, wenn ein Anstoss kommt, und wann er es
+  /// lautlos tut: von [ruheVon] bis [ruheBis], Minuten nach Mitternacht, -1 fuer
+  /// keine Ruhezeit. GANZ WEGLASSEN DARF ER ES NICHT: ein Anstoss ohne Meldung
+  /// kostet in Safari die Anmeldung, und Chrome zeigt dann eine eigene.
+  Future<void> setzeMeldung(String text, {required int ruheVon, required int ruheBis});
 
   /// Nimmt die Meldung eines Anstosses weg: BitDM ist wieder offen.
   Future<void> raeumeAuf();

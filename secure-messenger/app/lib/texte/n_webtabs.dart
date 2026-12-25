@@ -53,6 +53,14 @@ const Map<String, Map<String, String>> texteNWebtabs = {
             'no sender, no text, no count. But {dienst} sees that this device uses '
             'BitDM, and when it is woken. At most one signal every five minutes. '
             'Off unless you turn it on.',
+    // In der Hilfe, hinter der Antwort zum Hintergrund.
+    'n_webtabs.pushHilfe':
+        'Your browser can also notify you while BitDM is closed. You turn that '
+            'on under Settings › Receiving.',
+    'n_webtabs.pushRuhe':
+        'While BitDM is closed, a notification still appears during quiet hours, '
+            'but without sound, even for pinned chats. The browser does not let '
+            'BitDM hold it back.',
     'n_webtabs.pushHome':
         'On the iPhone this only works once BitDM is on your home screen. Tap '
             'Share, then "Add to Home Screen", and open BitDM from there.',
@@ -118,6 +126,13 @@ const Map<String, Map<String, String>> texteNWebtabs = {
             'kein Absender, kein Text, keine Anzahl. {dienst} sieht aber, dass '
             'dieses Gerät BitDM benutzt und wann es geweckt wird. Höchstens ein '
             'Anstoß alle fünf Minuten. Aus, solange du es nicht einschaltest.',
+    'n_webtabs.pushHilfe':
+        'Dein Browser kann dir auch Bescheid sagen, wenn BitDM geschlossen ist. '
+            'Einschalten kannst du das unter Einstellungen › Empfang.',
+    'n_webtabs.pushRuhe':
+        'Ist BitDM geschlossen, erscheint in der Ruhezeit trotzdem ein Hinweis, '
+            'aber ohne Ton, auch bei angehefteten Chats. Ganz zurückhalten darf '
+            'BitDM ihn im Browser nicht.',
     'n_webtabs.pushHome':
         'Auf dem iPhone geht das erst, wenn BitDM auf dem Home-Bildschirm liegt. '
             'Tippe auf Teilen, dann „Zum Home-Bildschirm“, und öffne BitDM von dort.',
