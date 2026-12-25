@@ -64,9 +64,10 @@ extension _Geplant on _HomeState {
     final n = st.geplante[cid]?.where(AppState.nochGeplant).length ?? 0;
     if (n == 0) return const SizedBox.shrink();
     return Semantics(
-      key: _geplantSchluessel,
       button: true,
-      child: InkWell(
+      child: Builder(builder: (ort) {
+        _geplantOrt = ort;
+        return InkWell(
         key: const ValueKey('geplant-leiste'),
         onTap: () => _geplantBlatt(cid),
         child: Container(
@@ -80,7 +81,8 @@ extension _Geplant on _HomeState {
                   : t('n_zeit.geplantViele').replaceFirst('{n}', '$n'),
               style: mono(size: 12, weight: FontWeight.w600, color: p.accLight)),
         ),
-      ),
+        );
+      }),
     );
   }
 
