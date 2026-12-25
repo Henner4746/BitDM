@@ -610,7 +610,8 @@ extension _Chatliste on _HomeState {
                   ],
                 ]),
                 () => setState(() => _zeigeArchiv = true)),
-          if (contacts.isEmpty && st.offeneAnfragen.isEmpty && st.eigeneAnfragen.isEmpty)
+          // Die Notizen zaehlen nicht: mit ihnen allein schreibt man niemandem.
+          if (contacts.every(st.istNotizen) && st.offeneAnfragen.isEmpty && st.eigeneAnfragen.isEmpty)
             _ersteSchritte(),
           // Hier stand bis Dezember 2026 "Namen gibt es nicht, auch nicht
           // lokal". Jetzt gibt es sie — nur fuer einen selbst (spitznamen.dart).

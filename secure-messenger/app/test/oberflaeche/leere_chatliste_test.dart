@@ -95,6 +95,15 @@ void main() {
     expect(find.byKey(const ValueKey('erste-schritte')), findsNothing);
   });
 
+  testWidgets('NUR DIE NOTIZEN: die Karte bleibt', (tester) async {
+    await zurListe(tester);
+    await tester.runAsync(() => st.notizenOeffnen());
+    await warte(tester);
+    expect(st.aktiveKontakte.map((k) => st.istNotizen(k.id)), [true]);
+    expect(find.byKey(const ValueKey('erste-schritte')), findsOneWidget,
+        reason: 'eine Notiz an sich selbst ist noch kein Kontakt');
+  });
+
   testWidgets('LEERER FILTER SAGT, WARUM NICHTS DASTEHT', (tester) async {
     await zurListe(tester, leeren: false);
     final ungelesen = find.text(textFuer('en', 'n_liste.leerUngelesen'));
