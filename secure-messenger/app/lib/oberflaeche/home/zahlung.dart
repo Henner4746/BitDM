@@ -93,7 +93,7 @@ extension _Zahlung on _HomeState {
                 ),
                 TextButton(
                   onPressed: () async {
-                    final text = await _ablageText();
+                    final text = await _ablageText() ?? '';
                     if (text.isEmpty) {
                       _hinweis(t('n_einstieg.ablageNichts'),
                           dauer: const Duration(seconds: 4));

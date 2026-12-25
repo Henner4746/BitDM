@@ -421,7 +421,7 @@ extension _Wiederherstellung on _HomeState {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
           smallBtn(t('paste'), () async {
-            final txt = await _ablageText();
+            final txt = await _ablageText() ?? '';
             if (!mounted) return;
             // NIE WORTLOS: der Browser darf das Lesen verweigern (B-006).
             if (txt.isEmpty) {
