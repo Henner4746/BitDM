@@ -119,6 +119,9 @@ class RealMessengerCore implements MessengerCore {
   final _gestoert = <String, Stoerung>{};
   late DateTime _umschlaegeSeit;
 
+  /// Wann die Sitzung mit wem erneuert wurde, bis von dort wieder etwas aufging.
+  final _erneuertAm = <String, DateTime>{};
+
   /// Es geht wieder: bestaetigen, was wartete, und nachschicken, was liegt.
   void _nimmSpeicherlage(bool klemmt) {
     if (klemmt) return;
@@ -3139,8 +3142,10 @@ class RealMessengerCore implements MessengerCore {
     } catch (fehler) {
       // Dasselbe fuer den Fehlerweg: `_behandleEingangsfehler` schreibt fest.
       if (!identical(_store, store)) return false;
-      final kamSchon = _signalRepo!.kenntUmschlag(abdruck);
-      store.merkeUmschlag(abdruck);
+      final kamSchon = _signalRepo!.kenntUmschlag(abdruck) ||
+          _signalRepo!.kenntUmschlag('!$abdruck');
+      // Mit "!": er kam an, ging aber nicht auf.
+      store.merkeUmschlag('!$abdruck');
       _behandleEingangsfehler(fehler, von);
       if (!kamSchon) _pruefeStoerung(fehler, von, am);
       // AUCH HIER bestaetigen. _behandleEingangsfehler schreibt den
@@ -3150,8 +3155,12 @@ class RealMessengerCore implements MessengerCore {
       // kommt diese Zeile nicht dran — dann bleibt die Zeile beim Relay
       // liegen, und das ist richtig so.
       _bestaetigeEmpfang(nachweisFuer);
-      // Doppelt heisst: sie war schon da.
-      return classify(fehler) == SignalFailure.duplicate;
+      // Doppelt heisst: sie war schon da — aber nur, wenn DIESER Umschlag schon
+      // einmal aufging. Verbrauchte Zaehler hat auch eine neue Nachricht von
+      // einem Geraet auf altem Stand (sitzung_gestoert.dart), und die hat hier
+      // niemand gelesen. Von vor dem Update gibt es keinen Abdruck.
+      return classify(fehler) == SignalFailure.duplicate &&
+          (_signalRepo!.kenntUmschlag(abdruck) || am.isBefore(_umschlaegeSeit));
     }
 
     // BLOCKIERT, ABER IN EINER GEMEINSAMEN GRUPPE (siehe oben): alles ausser

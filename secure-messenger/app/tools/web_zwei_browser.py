@@ -1039,15 +1039,18 @@ def _zeilen(anna: Mensch, ben: Mensch) -> None:
         not anna.finde("^Nachricht$")["t"].count("\n"))
     # OHNE VORLESEHILFE nimmt Flutter ein anderes Feld. Sie laesst sich nicht wieder
     # ausschalten; nach dem Neuladen ist sie es, bis jemand den Baum liest.
-    feld, chat = anna.finde("^Nachricht$"), anna.finde("^[A-Z2-7]{4}…")
+    feld = anna.finde("^Nachricht$")
+    chat = next(n for n in anna.baum() if re.match("[A-Z2-7]{4}…", n["t"]) and n["x"] < 300)
     anna.s.goto("about:blank")
     anna.s.goto(URL)
     time.sleep(9)
     anna.s.keyboard.insert_text(anna.passwort)
     time.sleep(0.5)
-    anna.s.keyboard.press("Enter")
-    time.sleep(7)
-    for n in (chat, feld):
+    with anna.s.expect_websocket(timeout=60000):
+        anna.s.keyboard.press("Enter")
+    time.sleep(5)
+    # Zweimal: der erste Klick schliesst nur die Frage nach den zwoelf Woertern.
+    for n in (chat, chat, feld):
         anna.s.mouse.click(n["x"], n["y"])
         time.sleep(1.5)
     tippe_zwei("ohne Hilfe oben", "ohne Hilfe unten")
