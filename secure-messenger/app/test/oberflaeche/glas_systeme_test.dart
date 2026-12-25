@@ -342,7 +342,7 @@ void main() {
 
   for (final (name, groesse, tastatur) in const [
     ('klein', Size(360, 640), 300.0),
-    ('quer', Size(915, 412), 210.0),
+    ('quer', Size(915, 412), 261.0),
   ]) {
     testWidgets('ANDROID $name MIT TASTATUR: nichts steht im Kopf, das Feld bleibt', (tester) async {
       await auf(tester, (name: name, art: TargetPlatform.android, browser: false, hand: true,
@@ -356,7 +356,10 @@ void main() {
           await tester.enterText(feld, text);
           await warte(tester);
           expect(tester.takeException(), isNull);
-          final kopf = tester.getRect(find.byKey(const ValueKey('frist-knopf'))).bottom;
+          // QUER WEICHT DER KOPF, solange etwas zu beantworten ist.
+          final knopf = find.byKey(const ValueKey('frist-knopf'));
+          expect(knopf, name == 'quer' ? findsNothing : findsOneWidget);
+          final kopf = name == 'quer' ? 24.0 : tester.getRect(knopf).bottom;
           final alles = [
             for (final e in find.byType(GlasForm).evaluate())
               if (e.renderObject case final RenderBox b
@@ -379,10 +382,23 @@ void main() {
             }
           }
         }
-        // DIE ANTWORT GEHT VOR.
-        await tester.enterText(feld, '');
+        // DIE ANTWORT GEHT VOR, und die Umbrueche im Text bleiben.
+        await tester.enterText(feld, 'eins\nzwei\ndrei');
         await warte(tester);
-        if (name == 'klein') expect(leisten[2].hitTestable(), findsOneWidget);
+        expect(tester.widget<TextField>(feld).controller!.text, 'eins\nzwei\ndrei');
+        expect(leisten[2].hitTestable(), findsOneWidget);
+        // Die Vorschlaege zu dem, was man gerade tippt, gehen auch ihr vor.
+        await tester.enterText(feld, '/');
+        await warte(tester);
+        expect(find.text('/timer').hitTestable(), findsOneWidget);
+        await tester.enterText(feld, 'eins');
+        await warte(tester);
+        // Ohne Antwort ist der Kopf wieder da.
+        await tippe(tester, find.descendant(of: zeile, matching: find.byType(TextField)));
+        await tippe(tester, find.bySemanticsLabel(textFuer('de', 'cancel')).last);
+        await warte(tester);
+        expect(leisten[2], findsNothing);
+        expect(find.byKey(const ValueKey('frist-knopf')).hitTestable(), findsOneWidget);
         tester.view.viewInsets = FakeViewPadding.zero;
         await warte(tester);
       });

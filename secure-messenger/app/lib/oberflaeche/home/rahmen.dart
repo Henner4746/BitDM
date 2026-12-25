@@ -360,9 +360,10 @@ extension _Rahmen on _HomeState {
       // die Meldung laege dahinter. Vom Systemrand rueckt es sie trotzdem ab. Die Reiterleiste ist
       // dann selbst verdeckt.
       final ueber = tastatur - mq.viewPadding.bottom + (screen == 'chat' ? boden : 0);
-      // Quer mit grosser Tastatur: lieber ueber der Schreibzeile als oben aus dem Bild.
-      return EdgeInsets.fromLTRB(links + seite, 5, seite,
-          math.max(0, math.min(ueber + 10, mq.size.height - mq.viewPadding.bottom - 130)));
+      // Quer ist darueber kaum Platz: dann tiefer, statt oben aus dem Bild zu ragen.
+      final hoechstens = mq.size.height - mq.viewPadding.vertical - mq.textScaler.scale(60);
+      return EdgeInsets.fromLTRB(
+          links + seite, 5, seite, math.max(0, math.min(ueber + 10, hoechstens)));
     }
     return EdgeInsets.fromLTRB(links + seite, 5, seite, boden + 10);
   }

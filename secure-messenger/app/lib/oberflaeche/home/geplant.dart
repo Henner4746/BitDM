@@ -67,7 +67,7 @@ extension _Geplant on _HomeState {
     final n = st.geplante[cid]?.where(AppState.nochGeplant).length ?? 0;
     if (n == 0) return const SizedBox.shrink();
     // Jetzt gelesen, wie in [keineVerbindungZeile].
-    final farbe = eigenesGlas ? p.accLight : null;
+    final farbe = _aufLeiste ? p.accLight : null;
     return Semantics(
       key: const ValueKey('geplant'),
       button: true,

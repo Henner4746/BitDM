@@ -39,6 +39,14 @@ extension _AppleHand on _HomeState {
 
   double get _handTastatur => MediaQuery.viewInsetsOf(context).bottom;
 
+  /// Quer mit offener Tastatur: zwischen Kopf und Tasten passt gerade noch die Schreibzeile, mit
+  /// einer Zeile Text.
+  bool get _handEng =>
+      _apple != null &&
+      appleHand &&
+      _handTastatur > 0 &&
+      MediaQuery.sizeOf(context).height - _handTastatur < _handRand.oben + 168;
+
   Widget _handGeruest() {
     if (!_appleImInneren) return _handBuehne();
     final wurzel = switch (screen) {
@@ -111,7 +119,16 @@ extension _AppleHand on _HomeState {
                 LayoutId(
                     id: _Platz.kopf,
                     child: _vorgelesen(
-                        1, _mitSchirm(id, () => chatDa ? _appleChatKopf() : _handKopf(id)),
+                        1,
+                        _mitSchirm(
+                            id,
+                            () => !chatDa
+                                ? _handKopf(id)
+                                // DANN WEICHT DER KOPF: was man gerade beantwortet, die Befehle und was
+                                // schiefging, sind wichtiger. Mit der Tastatur geht es vorbei.
+                                : _handEng && _leistenDa(chat ?? c1)
+                                    ? SizedBox(height: _handRand.oben)
+                                    : _appleChatKopf()),
                         an: !darunter)),
                 if (chatDa)
                   LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _mitSchirm(id, _appleChatFuss)))

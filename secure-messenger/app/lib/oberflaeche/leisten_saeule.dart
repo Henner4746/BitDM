@@ -12,8 +12,8 @@ import 'package:flutter/widgets.dart';
 
 /// Stapelt [children]; das letzte ist die Schreibzeile und bleibt immer.
 ///
-/// [rang] nennt fuer jedes davor, wie leicht es weicht: 0 bekommt seinen Platz vor der
-/// Schreibzeile und muss selbst rollen koennen, alles andere danach, das kleinste zuerst.
+/// [rang] nennt fuer jedes davor, wie leicht es weicht, das kleinste zuletzt. Bis 0 bekommt es
+/// seinen Platz vor der Schreibzeile und muss selbst rollen koennen, darueber erst danach.
 class LeistenSaeule extends MultiChildRenderObjectWidget {
   const LeistenSaeule(
       {super.key, required this.rang, required this.zeile, required super.children})
@@ -69,10 +69,11 @@ class _RenderSaeule extends RenderBox
       rest -= k.size.height;
     }
 
-    // VON UNTEN NACH OBEN: was am Feld liegt, gehoert zu dem, was man gerade schreibt.
-    final reihe = [for (var i = _rang.length - 1; i >= 0; i--) i];
+    // BEI GLEICHEM RANG VON UNTEN NACH OBEN: was am Feld liegt, gehoert zu dem, was man schreibt.
+    final reihe = [for (var i = 0; i < _rang.length; i++) i]
+      ..sort((a, b) => _rang[a] == _rang[b] ? b - a : _rang[a] - _rang[b]);
     for (final i in reihe) {
-      if (_rang[i] == 0) lege(kinder[i], rest - _zeile);
+      if (_rang[i] <= 0) lege(kinder[i], rest - _zeile);
     }
     // OHNE GRENZE, SOLANGE SIE PASST: mit einer fuellte ihr Kasten den ganzen Platz.
     final platz = math.max(rest, _zeile);
@@ -82,10 +83,8 @@ class _RenderSaeule extends RenderBox
       zeile.layout(frei.copyWith(maxHeight: platz), parentUsesSize: true);
     }
     rest -= zeile.size.height;
-    final uebrig = [for (final i in reihe) if (_rang[i] > 0) i]
-      ..sort((a, b) => _rang[a] == _rang[b] ? b - a : _rang[a] - _rang[b]);
-    for (final i in uebrig) {
-      lege(kinder[i], rest);
+    for (final i in reihe) {
+      if (_rang[i] > 0) lege(kinder[i], rest);
     }
 
     size = constraints.constrain(Size(breite, kinder.fold(0, (s, k) => s + k.size.height)));

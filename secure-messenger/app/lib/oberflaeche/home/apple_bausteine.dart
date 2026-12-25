@@ -496,7 +496,8 @@ extension _AppleBausteine on _HomeState {
       padding: EdgeInsets.symmetric(horizontal: mass(12, 14), vertical: mass(10, 12)),
       decoration: ShapeDecoration(
         color: warnend ? f.orange.withValues(alpha: f.dunkel ? 0.18 : 0.14) : f.fuellHauch,
-        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(mass(12, 18))),
+        shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(_aufLeiste ? 18 : mass(12, 18))),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(

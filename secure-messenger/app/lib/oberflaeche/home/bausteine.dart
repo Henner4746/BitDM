@@ -456,8 +456,12 @@ extension _Bausteine on _HomeState {
 
   Widget _webKasten(String text, String? knopf, {bool hervor = false}) => Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(11),
-        decoration: _deko(
+        padding: _aufLeiste
+            ? const EdgeInsets.symmetric(horizontal: 15, vertical: 11)
+            : const EdgeInsets.all(11),
+        decoration: _aufLeiste
+            ? null
+            : _deko(
             color: p.tint,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: p.tintLine)),
