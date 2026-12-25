@@ -464,13 +464,19 @@ class Mensch:
         """Im Verlauf nach oben, bis es dasteht: was weiter weg ist, kennt auch der
         Vorlesebaum nicht."""
         self.warte("^Nachricht$")
-        for _ in range(60):
-            if any(re.search(muster, n["t"]) and n["x"] > 330 and 80 < n["y"] < 640
-                   for n in self.baum()):
-                return
+        ruhig = False
+        for _ in range(80):
+            y = [n["y"] for n in self.baum() if re.search(muster, n["t"]) and n["x"] > 330]
+            if any(180 < h < 640 for h in y):
+                if ruhig:
+                    return
+                ruhig = True  # Der Verlauf gleitet noch nach: noch einmal hinsehen.
+                time.sleep(1)
+                continue
+            ruhig = False
             self.s.mouse.move(790, 400)
-            self.s.mouse.wheel(0, -350)
-            time.sleep(0.5)
+            self.s.mouse.wheel(0, 150 if y and min(y) >= 640 else -150 if y else -350)
+            time.sleep(0.6)
         self.bild("fehler")
         raise AssertionError(f"{self.name}: im Verlauf nicht zu finden: {muster}")
 
