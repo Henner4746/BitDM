@@ -576,7 +576,7 @@ def sha(b: bytes) -> str:
 
 def lauf(arbeit: Path, art: str) -> int:
     from playwright.sync_api import sync_playwright
-    proben = arbeit / "proben"
+    proben = arbeit / f"proben-{art}"
     proben.mkdir(exist_ok=True)
     print(f"═══ {art}", flush=True)
     with sync_playwright() as spiel:
