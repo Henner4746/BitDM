@@ -125,7 +125,7 @@ extension _Teilen on _HomeState {
           Text(_teileText(g.bilder, 'da'), style: mono(size: 11, color: p.muted)),
           // Bei Dateien der Name: ein Kaestchen "PDF" sagt nicht, welche.
           for (final b in g.bilder.where((b) => !b.istBild))
-            Text('${b.name} · ${groesseText(b.groesse)}',
+            Text('${b.name} · ${groesseText(b.groesse, lang)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: mono(size: 11.5, color: p.ink, height: 1.5)),

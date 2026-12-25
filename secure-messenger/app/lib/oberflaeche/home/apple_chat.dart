@@ -704,7 +704,7 @@ extension _AppleChat on _HomeState {
                         ? dauerText(s.stand)
                         : ganz != null
                             ? dauerText(ganz)
-                            : groesseText(a.groesse),
+                            : groesseText(a.groesse, lang),
                     key: ValueKey('sprache-zeit-${a.messageId}'),
                     semanticsLabel: ganz == null ? null : _dauerAnsage(ganz),
                     style: systemschrift(12, farbe: pal.ink)

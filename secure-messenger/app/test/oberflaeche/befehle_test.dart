@@ -101,6 +101,22 @@ void main() {
     await warte(tester, 2400);
   });
 
+  testWidgets('/theme NENNT DIE THEMEN IN DER SPRACHE DER APP', (tester) async {
+    await inDieUnterhaltung(tester);
+    await tippe(tester, '/theme ');
+    final zeile = find.descendant(
+        of: find.byKey(const ValueKey('befehl-theme')), matching: find.byType(Text));
+    final namen = tester.widget<Text>(zeile.last).data!.split(' · ');
+    expect(namen, containsAll(['paper', 'amber', 'materiallight']));
+    expect(namen, isNot(contains('bernstein')));
+    await sende(tester, '/theme ${namen[namen.indexOf('amber')]}');
+    expect(st.einstellungen.thema, 'bernstein');
+    for (var i = 0; i < 14; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await warte(tester, 2400);
+  });
+
   testWidgets('/timer 1h SETZT DIE FRIST UND SCHICKT NICHTS', (tester) async {
     await inDieUnterhaltung(tester);
     final cid = st.verlaeufe.keys.first;
