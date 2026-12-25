@@ -36,10 +36,11 @@ Uint8List _auf(Uint8List geheim) {
 /// Was der Datei gerade fehlt: je Handgriff, wie oft er noch scheitert (-1: immer).
 class _Stoerung {
   final offen = <String, int>{};
-  final versucht = <String>[];
+
+  /// Das Hineinschreiben kommt nur zur Haelfte an.
+  bool reisstAb = false;
 
   void pruefe(String was, String pfad) {
-    versucht.add(was);
     final n = offen[was] ?? 0;
     if (n == 0) return;
     if (n > 0) offen[was] = n - 1;
@@ -66,7 +67,12 @@ class _GestoerteDatei extends Fake implements File {
   @override
   Future<File> writeAsBytes(List<int> b,
       {FileMode mode = FileMode.write, bool flush = false}) async {
-    _s.pruefe('schreiben', path);
+    final hinein = !path.endsWith('.neu');
+    _s.pruefe(hinein ? 'hineinschreiben' : 'schreiben', path);
+    if (hinein && _s.reisstAb) {
+      _echt.writeAsBytesSync(b.sublist(0, b.length ~/ 2), flush: true);
+      throw FileSystemException('abgerissen', path);
+    }
     return _echt.writeAsBytes(b, mode: mode, flush: flush);
   }
 
@@ -167,19 +173,45 @@ void main() {
       await beideDa();
     });
 
-    for (final was in ['schreiben', 'tauschen']) {
-      test('$was geht nicht: es bleibt beim Alten, und es haengt nicht', () async {
-        stoerung.offen[was] = -1;
+    for (final was in [
+      ['schreiben'],
+      ['tauschen', 'hineinschreiben'],
+    ]) {
+      test('${was.join(' und ')} geht nicht: es bleibt beim Alten, und es haengt nicht', () async {
+        for (final w in was) {
+          stoerung.offen[w] = -1;
+        }
         await gestoert(() => expectLater(
             GeraeteWalletAblage().schreibe('neu'), throwsA(isA<FileSystemException>())));
         await beideDa();
         expect(neben.existsSync(), isFalse);
-        stoerung.offen[was] = 2;
+        for (final w in was) {
+          stoerung.offen[w] = 2;
+        }
         await gestoert(() => GeraeteWalletAblage().schreibe('neu'));
         expect(await GeraeteWalletAblage().lies(), 'neu');
         expect(await DeviceSecretStore().read(), entropie);
       });
     }
+
+    test('OFFEN IN EINEM ANDEREN PROGRAMM: Tauschen geht nicht, dann eben hinein', () async {
+      stoerung.offen['tauschen'] = -1;
+      await gestoert(() => GeraeteWalletAblage().schreibe('neu'));
+      expect(await GeraeteWalletAblage().lies(), 'neu');
+      expect(await DeviceSecretStore().read(), entropie);
+      expect(neben.existsSync(), isFalse);
+    });
+
+    test('REISST DAS HINEINSCHREIBEN AB, gilt die ganze daneben', () async {
+      stoerung.offen['tauschen'] = -1;
+      stoerung.reisstAb = true;
+      await gestoert(() => expectLater(
+          GeraeteWalletAblage().schreibe('neu'), throwsA(isA<FileSystemException>())));
+      expect(() => _auf(datei.readAsBytesSync()), throwsFormatException, reason: 'halb');
+      expect(await DeviceSecretStore().read(), entropie);
+      expect(await GeraeteWalletAblage().lies(), 'neu');
+      expect(neben.existsSync(), isFalse);
+    });
 
     test('KAPUTT: ein Fehler, und die Datei bleibt Zeichen fuer Zeichen liegen', () async {
       final heil = datei.readAsBytesSync();
@@ -286,7 +318,7 @@ void main() {
     });
   });
 
-  // Nur hier ist es wirklich Windows: tool/windows_pruefung und .github/workflows/windows.yml.
+  // Nur hier ist es wirklich Windows: .github/workflows/windows-pruefung.yml.
   group('AUF EINEM ECHTEN WINDOWS', skip: Platform.isWindows ? null : 'braucht Windows', () {
     setUp(() {
       FlutterSecureStoragePlatform.instance =
@@ -361,6 +393,21 @@ void main() {
       }
       await beideDa();
       expect(neben.existsSync(), isFalse);
+    });
+
+    test('IN EINEM ANDEREN PROGRAMM OFFEN, das alles erlaubt: Schreiben geht', () async {
+      // 3: Lesen und Schreiben, 7: auch Loeschen. Beides verhindert den Tausch.
+      for (final (teilt, wert) in [(3, 'eins'), (7, 'zwei')]) {
+        final los = halte(datei, teilt: teilt);
+        try {
+          await GeraeteWalletAblage().schreibe(wert);
+        } finally {
+          los();
+        }
+        expect(await GeraeteWalletAblage().lies(), wert);
+        expect(await DeviceSecretStore().read(), entropie);
+        expect(neben.existsSync(), isFalse);
+      }
     });
 
     test('schreibgeschuetzt: Fehler oder geschrieben, nie halb', () async {

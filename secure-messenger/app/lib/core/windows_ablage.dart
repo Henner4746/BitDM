@@ -13,6 +13,7 @@
 //     aufgeht.
 //   - Laesst sie sich nicht beschreiben, versucht es das ohne Pause fuer immer.
 //   - Laesst sie sich nicht loeschen, meldet es trotzdem Erfolg.
+// (Die Sperren selbst sind an einem echten Windows nachgestellt: windows_ablage_test.dart.)
 //
 // HIER GILT: was sich nicht lesen laesst, ist ein FEHLER und nie "nichts da". Geschrieben wird
 // daneben und dann getauscht. Geloescht wird nur auf Auftrag, und was liegen blieb, wird gemeldet.
@@ -22,7 +23,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -98,10 +99,23 @@ class WindowsAblage extends FlutterSecureStoragePlatform {
     } on PathNotFoundException {
       return _ausDerNebendatei(datei, neben);
     }
-    final alles = _entziffere(geheim);
-    // Die Hauptdatei ist da und geht auf: dann braucht den Rest eines frueheren Laufs niemand mehr.
-    _weg(neben);
-    return alles;
+    try {
+      final alles = _entziffere(geheim);
+      // Die Hauptdatei ist da und geht auf: dann braucht den Rest eines frueheren Laufs niemand mehr.
+      _weg(neben);
+      return alles;
+    } on AblageUnlesbar {
+      // Endete BitDM beim Hineinschreiben ([_schreibeHinein]), steht daneben die ganze.
+      final Map<String, String> alles;
+      try {
+        alles = _entziffere(await _geduldig(neben.readAsBytes));
+      } on Exception {
+        // `rethrow` gaebe hier den Fehler der Nebendatei weiter.
+        throw const AblageUnlesbar();
+      }
+      await _speichere(alles);
+      return alles;
+    }
   }
 
   /// Keine Hauptdatei. Steht eine ganze daneben, endete BitDM beim allerersten Schreiben im
@@ -138,11 +152,36 @@ class WindowsAblage extends FlutterSecureStoragePlatform {
       if (!mapEquals(_entziffere(await _geduldig(neben.readAsBytes)), alles)) {
         throw const AblageUnlesbar();
       }
-      await _geduldig(() => neben.rename(datei.path));
     } catch (_) {
       _weg(neben);
       rethrow;
     }
+    try {
+      await _geduldig(() => neben.rename(datei.path));
+    } on FileSystemException {
+      await _schreibeHinein(datei, neben, geheim);
+    }
+  }
+
+  /// WINDOWS TAUSCHT KEINE DATEI AUS, DIE NOCH JEMAND OFFEN HAT, auch wenn der alles erlaubt
+  /// (nachgemessen am 25.12.2026). Eine lange Sicherung hielte sonst jedes Speichern auf.
+  /// [neben] bleibt liegen, bis die Hauptdatei steht: endet BitDM mittendrin, gilt sie ([_lade]).
+  Future<void> _schreibeHinein(File datei, File neben, Uint8List geheim) async {
+    final Uint8List vorher;
+    try {
+      vorher = await _geduldig(datei.readAsBytes);
+    } catch (_) {
+      _weg(neben);
+      rethrow;
+    }
+    try {
+      await _geduldig(() => datei.writeAsBytes(geheim, flush: true));
+    } on FileSystemException {
+      // Kam gar nichts an, gilt die alte. Sonst bleibt die Nebendatei fuer das naechste Lesen.
+      if (listEquals(await _geduldig(datei.readAsBytes), vorher)) _weg(neben);
+      rethrow;
+    }
+    if (listEquals(await _geduldig(datei.readAsBytes), geheim)) _weg(neben);
   }
 
   @override
