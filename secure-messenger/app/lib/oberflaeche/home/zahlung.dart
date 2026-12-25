@@ -198,6 +198,12 @@ extension _Zahlung on _HomeState {
     final z = Zahlungsanfrage.lies(m.text);
     // Kann nur eine kaputte Zeile sein (geprueft wurde beim Empfang).
     if (z == null) return Text(t('payReq'), style: mono(size: 12, color: p.dim));
+    final ablauf = z.rechnung?.ablauf;
+    if (ablauf == null) return _zahlungsKarte(cid, m, z);
+    return _BisAblauf(ablauf: ablauf, baue: () => _zahlungsKarte(cid, m, z));
+  }
+
+  Widget _zahlungsKarte(String cid, Message m, Zahlungsanfrage z) {
     final rechnung = z.rechnung;
     final abgelaufen = rechnung?.abgelaufen(DateTime.now()) ?? false;
     final darf = st.zahlungMoeglich(cid, m);
@@ -319,8 +325,7 @@ extension _Zahlung on _HomeState {
 
   /// Die Rueckfrage vor dem Bezahlen: Absender, GANZE Adresse, Betrag.
   Future<void> _bestaetigeZahlung(String cid, Message m, Zahlungsanfrage z) async {
-    // Die Karte rechnet den Ablauf nur beim Zeichnen; ein offener Chat kann
-    // laenger stehen als eine Rechnung gilt.
+    // Die Karte kann einen Augenblick nachgehen (siehe [_BisAblauf]).
     if (z.rechnung?.abgelaufen(DateTime.now()) ?? false) {
       _hinweis(t('payExpired'));
       return;
@@ -557,4 +562,62 @@ extension _Zahlung on _HomeState {
       ],
     );
   }
+}
+
+/// Zeichnet [baue] neu, sobald [ablauf] vorbei ist. Sonst sah eine Rechnung im
+/// offenen Chat weiter gueltig aus, samt QR-Code zum Abfotografieren
+/// (Funktionstest vom 25.12.2026).
+///
+/// DER WECKER LAEUFT NUR, SOLANGE DIE KARTE ZU SEHEN IST: aus der Liste
+/// gerollt gibt es sie nicht mehr, und unter einer anderen Seite steht
+/// [TickerMode] auf aus.
+class _BisAblauf extends StatefulWidget {
+  const _BisAblauf({required this.ablauf, required this.baue});
+
+  final DateTime ablauf;
+  final Widget Function() baue;
+
+  @override
+  State<_BisAblauf> createState() => _BisAblaufState();
+}
+
+class _BisAblaufState extends State<_BisAblauf> {
+  Timer? _wecker;
+
+  /// Hoechstens eine Minute am Stueck: schlaeft das Geraet, bleibt ein Timer
+  /// stehen und kaeme sonst um die ganze Schlafzeit zu spaet.
+  void _stelle() {
+    _wecker?.cancel();
+    _wecker = null;
+    if (!TickerMode.valuesOf(context).enabled) return;
+    final rest = widget.ablauf.difference(DateTime.now());
+    if (rest <= Duration.zero) return;
+    const laengstens = Duration(minutes: 1);
+    _wecker = Timer(
+        rest < laengstens ? rest + const Duration(milliseconds: 20) : laengstens, () {
+      if (!widget.ablauf.isAfter(DateTime.now())) setState(() {});
+      _stelle();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _stelle();
+  }
+
+  @override
+  void didUpdateWidget(_BisAblauf alt) {
+    super.didUpdateWidget(alt);
+    if (alt.ablauf != widget.ablauf) _stelle();
+  }
+
+  @override
+  void dispose() {
+    _wecker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.baue();
 }
