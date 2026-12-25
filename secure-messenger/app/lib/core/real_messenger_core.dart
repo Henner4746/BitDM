@@ -1131,6 +1131,14 @@ class RealMessengerCore implements MessengerCore {
     // Bei einer FRISCHEN Installation bleibt sie null und wird beim ersten
     // Verbinden ermittelt ([_ermittleGeraetId]) — dort und nicht hier, weil
     // dafuer der Relay gefragt werden muss.
+    //
+    // ERST VERGESSEN, WAS VORHER GALT. Nach "Alles loeschen" lebt der Kern
+    // weiter, und bis 25.12.2026 blieb die alte Kennung stehen: der Relay wurde
+    // fuer die naechste Identitaet nie gefragt. Der Hinweis auf vertippte Woerter
+    // fehlte (Funktionstest, B-005), und mit den eigenen Woertern hiess dieses
+    // Geraet wie das, das die Person schon hatte.
+    _geraetId = null;
+    _geraetUmzug = false;
     final gemerkt = int.tryParse(db.meta('device_id') ?? '');
     if (gemerkt != null && gemerkt >= 1 && gemerkt <= geraeteKennungMax) {
       _geraetId = gemerkt;
