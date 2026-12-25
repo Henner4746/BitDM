@@ -128,7 +128,12 @@ extension _EinstUebersicht on _HomeState {
       KeyedSubtree(
         key: key ?? ValueKey('einst-$gruppe'),
         child: settingCard(
-          onTap: tun ?? () => go('set-$gruppe'),
+          onTap: tun ??
+              () {
+                // Von Hand geoeffnet: was die Suche zuletzt anleuchten wollte, gilt nicht mehr.
+                _einstZiel = null;
+                go('set-$gruppe');
+              },
           child: Row(children: [
             einstKachel(zeichen),
             SizedBox(width: _apple == null ? 12 : 10),

@@ -1421,7 +1421,7 @@ def _einstellungen(m: Mensch) -> None:
     # ── Nur mit der Tastatur ──
     m.uebersicht()
     s.evaluate("() => document.activeElement && document.activeElement.blur()")
-    gesehen = _tabs(m, 60, lambda g: "BitDM" in g and "ber" in g)
+    gesehen = _tabs(m, 60, lambda g: bool(re.match(".ber BitDM", g)))
     fehlt = [g for g in GRUPPEN if not any(re.search("^" + g, x) for x in gesehen)]
     gut("mit Tab kommt man an jede Gruppe", not fehlt, f"fehlt {fehlt}" if fehlt else f"{len(gesehen)} Drucke")
     for name, drin, soll in (
@@ -1442,6 +1442,8 @@ def _einstellungen(m: Mensch) -> None:
             continue
         time.sleep(0.8)
         gesehen = _tabs(m, 45, lambda g, soll=soll: bool(re.search(soll[-1], g)))
+        # Der Rahmen um eine ganze Spalte heisst wie alles darin.
+        gesehen = [g for g in gesehen if len(g) < 200]
         fehlt = [x for x in soll if not any(re.search(x, g) for g in gesehen)]
         gut(f"mit Tab durch „{name}“", not fehlt,
             f"fehlt {fehlt}, gesehen {[g[:24] for g in gesehen]}" if fehlt else f"{len(gesehen)} Drucke")
@@ -1479,10 +1481,11 @@ def _einstellungen(m: Mensch) -> None:
         da("Entsperren") and not da("^12 W.rter aufteilen"))
     # ZURUECK verlaesst hier die Seite, wie von der Chatliste aus. Nur in die Gruppe darf es nicht fuehren.
     s.go_back()
-    time.sleep(1.5)
+    time.sleep(4)
+    weg = not s.url.startswith(URL)
     gut("Zurueck am Sperrbildschirm fuehrt nicht hinein",
-        not s.url.startswith(URL) or da("Entsperren") and not da("^12 W.rter aufteilen"), s.url)
-    if not s.url.startswith(URL):
+        weg or da("Entsperren") and not da("^12 W.rter aufteilen"), s.url)
+    if weg:
         s.goto(URL)
     m.entsperre()
     time.sleep(1)

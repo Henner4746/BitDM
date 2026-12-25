@@ -285,6 +285,40 @@ extension _Thema on _HomeState {
     }
   }
 
+  /// Was eine Kachel zum Knopf macht: Antippen, Vorlesen und am Rechner die Tastatur. Bis
+  /// 25.12.2026 ging Tab an den Themen vorbei. [ansage] ersetzt, was sonst vorgelesen wuerde.
+  Widget _themaKnopf(Thema th,
+          {required bool gewaehlt, required String ansage, required double rund, required Widget kind}) =>
+      Semantics(
+        container: true,
+        child: _Bedienbar(
+          imFenster: _imFenster,
+          onTap: () => _waehleThema(th.id),
+          bau: (_, fokus) => Semantics(
+            button: true,
+            selected: gewaehlt,
+            label: ansage,
+            excludeSemantics: true,
+            // `excludeSemantics` nimmt auch das Antippen des GestureDetector
+            // mit; ohne `onTap` hier haette die Kachel fuer die
+            // Vorlesefunktion keine Aktion.
+            onTap: () => _waehleThema(th.id),
+            child: GestureDetector(
+              key: ValueKey('thema-${th.id}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _waehleThema(th.id),
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(rund),
+                    border: fokus ? Border.all(color: p.ink, width: 2) : null),
+                child: kind,
+              ),
+            ),
+          ),
+        ),
+      );
+
   /// Die Themen als Kacheln: jede zeigt ihre eigenen Farben und Schrift, nicht
   /// die des gerade gueltigen Themas — sonst saehe man nicht, wohin man geht.
   Widget themenWahl() {
@@ -299,21 +333,14 @@ extension _Thema on _HomeState {
         for (final th in _themen)
           if (th.apple case final f?) _appleKachel(th, f, platz.maxWidth, th.id == gewaehlt),
         for (final th in _themen)
-          if (th.apple == null) Semantics(
-            button: true,
-            selected: th.id == gewaehlt,
-            label: th.nameIn(lang),
-            excludeSemantics: true,
-            // `excludeSemantics` nimmt auch das Antippen des GestureDetector
-            // mit; ohne `onTap` hier haette die Kachel fuer die
-            // Vorlesefunktion keine Aktion.
-            onTap: () => _waehleThema(th.id),
-            child: _apple != null
+          if (th.apple == null) _themaKnopf(
+            th,
+            gewaehlt: th.id == gewaehlt,
+            ansage: th.nameIn(lang),
+            rund: _apple != null ? 10 : 8,
+            kind: _apple != null
                 ? _appleThemenbild(th, breite, th.id == gewaehlt)
-                : GestureDetector(
-              key: ValueKey('thema-${th.id}'),
-              onTap: () => _waehleThema(th.id),
-              child: Container(
+                : Container(
                 width: breite,
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
@@ -348,7 +375,6 @@ extension _Thema on _HomeState {
                   ),
                 ]),
               ),
-            ),
           ),
       ]);
     });
@@ -362,11 +388,7 @@ extension _Thema on _HomeState {
         width: w,
         height: h,
         decoration: BoxDecoration(color: farbe, borderRadius: BorderRadius.circular(h / 2)));
-    return GestureDetector(
-      key: ValueKey('thema-${th.id}'),
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _waehleThema(th.id),
-      child: SizedBox(
+    return SizedBox(
         width: breite,
         child: Column(children: [
           AppleRing(
@@ -399,7 +421,6 @@ extension _Thema on _HomeState {
                   gewicht: gewaehlt ? FontWeight.w600 : FontWeight.w400, farbe: p.ink)),
           const SizedBox(height: 4),
         ]),
-      ),
     );
   }
 
@@ -423,16 +444,12 @@ extension _Thema on _HomeState {
         width: breit,
         height: 9,
         decoration: BoxDecoration(color: farbe, borderRadius: BorderRadius.circular(5)));
-    return Semantics(
-      button: true,
-      selected: gewaehlt,
-      label: '${th.nameIn(lang)}. ${t(_glasSatz)}',
-      excludeSemantics: true,
-      onTap: () => _waehleThema(th.id),
-      child: GestureDetector(
-        key: ValueKey('thema-${th.id}'),
-        onTap: () => _waehleThema(th.id),
-        child: Container(
+    return _themaKnopf(
+      th,
+      gewaehlt: gewaehlt,
+      ansage: '${th.nameIn(lang)}. ${t(_glasSatz)}',
+      rund: _apple == null ? 8 : 12,
+      kind: Container(
           width: breite,
           decoration: BoxDecoration(
             color: f.grund,
@@ -485,7 +502,6 @@ extension _Thema on _HomeState {
             ),
           ]),
         ),
-      ),
     );
   }
 }

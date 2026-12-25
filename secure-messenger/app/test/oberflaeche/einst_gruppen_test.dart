@@ -265,6 +265,60 @@ void main() {
     });
   }
 
+  // Im Browser gesehen (25.12.2026): Tab ging von der Sprache gleich zur Schriftgroesse.
+  for (final thema in ['nocturne', 'liquidGlass']) {
+    testWidgets('MIT DER TASTATUR ZU DEN THEMEN, aus $thema', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      try {
+        await start(tester, groesse: const Size(1280, 900));
+        await st.setzeEinstellungen(st.einstellungen.copyWith(thema: thema));
+        await warte(tester);
+        await oeffneGruppe(tester, 'aussehen');
+        bool amZiel() {
+          final hier = FocusManager.instance.primaryFocus?.context;
+          return hier != null &&
+              find
+                  .descendant(
+                      of: find.byElementPredicate((e) => e == hier),
+                      matching: find.byKey(const ValueKey('thema-papier')))
+                  .evaluate()
+                  .length ==
+                  1 &&
+              hier.size!.width < 400;
+        }
+
+        for (var i = 0; i < 60 && !amZiel(); i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+        }
+        expect(amZiel(), isTrue, reason: 'Tab kommt nie bei "Papier" vorbei');
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await warte(tester);
+        expect(st.einstellungen.thema, 'papier');
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 2));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
+  testWidgets('WAS DIE SUCHE ANLEUCHTET, leuchtet beim naechsten Oeffnen von Hand nicht wieder',
+      (tester) async {
+    await start(tester);
+    await suche(tester, 'BACKUP');
+    await tester.tap(treffer('sicherung-sichern'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    // Gleich wieder weg, bevor es fertig ist.
+    await tester.binding.handlePopRoute();
+    await warte(tester);
+    await suche(tester, '');
+    await oeffneGruppe(tester, 'sicherung');
+    expect(find.byKey(const ValueKey('einst-ziel-sichern')), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('DER PANIK-MODUS IST SO BREIT WIE DIE KARTEN DARUNTER', (tester) async {
     await start(tester);
     await oeffneGruppe(tester, 'notfall');
