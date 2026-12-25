@@ -1,9 +1,14 @@
 // weiterreichen_funk_test.dart — "Fuer andere weiterreichen" ueber ECHTES
 // Bluetooth (NahfunkKanal.kt), mit demselben Nahbereich wie in der App.
 //
-// Drei Rollen, gewaehlt beim Start mit `am start … --es route <rolle>`
+// Drei Rollen, gewaehlt mit einer Datei im Ordner der App:
 //
-//   fremder  (ohne Angabe) kennt niemanden, traegt nur. Du und Freund spielt
+//   adb shell run-as com.bitdm.bitdm sh -c "'mkdir -p files; echo du > files/rolle'"
+//
+// Nicht mit `am start --es route`: die App behaelt ihre Flutter-Maschine
+// (MainActivity.getCachedEngineId), und die sieht den Startbefehl nicht.
+//
+//   fremder  (ohne Datei) kennt niemanden, traegt nur. Du und Freund spielt
 //            tools/weiterreichen_gegenstelle.py ueber das simulierte Bluetooth
 //            des Emulators (netsim). Dafuer genuegt EIN Emulator.
 //   du       schreibt dem Freund eine Nachricht und wartet auf den Haken.
@@ -20,8 +25,8 @@
 // WAS DER EMULATOR NICHT ZEIGT: Entfernung, Signalstaerke, Abrisse am Rand und
 // wie lange ein Handy mit dunklem Bildschirm zum Finden braucht.
 
+import 'dart:io';
 import 'dart:math';
-import 'dart:ui' show PlatformDispatcher;
 
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/core/nah/leuchtfeuer.dart';
@@ -35,11 +40,11 @@ import 'package:integration_test/integration_test.dart';
 
 import '../test/support/handyfeld.dart' show SpeicherAblage;
 
-final _rolle = switch (PlatformDispatcher.instance.defaultRouteName) {
-  final r when r.endsWith('du') => 'du',
-  final r when r.endsWith('freund') => 'freund',
-  _ => 'fremder',
-};
+final _rolle = () {
+  final datei = File('/data/data/com.bitdm.bitdm/files/rolle');
+  final r = datei.existsSync() ? datei.readAsStringSync().trim() : '';
+  return const {'du', 'freund'}.contains(r) ? r : 'fremder';
+}();
 const _dauer = int.fromEnvironment('SEKUNDEN', defaultValue: 150);
 
 Future<SimpleKeyPair> _paar(int n) =>

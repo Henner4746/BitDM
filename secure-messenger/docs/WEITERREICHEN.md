@@ -339,9 +339,9 @@ Unterschied zu den Tabellen, das ist bei so wenigen Läufen Zufall.
 
 ## Im Emulator geprüft
 
-Am 25.12.2026 mit den offenen Verbindungen („Begegnungen“), Android 15: **fünf von
-fünf Durchgängen**, drei davon vor und zwei nach der Zusammenführung mit den
-Änderungen nach 2.3.1. Der Emulator war der Fremde, mit echtem Nahbereich und
+**Ein Android-Emulator zwischen zwei Python-Geräten.** Am 25.12.2026 mit den offenen
+Verbindungen („Begegnungen“), Android 15: **fünf von fünf Durchgängen**, drei davon
+vor und zwei nach der Zusammenführung mit den Änderungen nach 2.3.1. Der Emulator war der Fremde, mit echtem Nahbereich und
 echtem `NahfunkKanal.kt`. Du und der Freund waren zwei Python-Geräte (Bumble) am
 selben simulierten Funk, mit einer eigenen, zweiten Umsetzung des Protokolls. Beide
 warben wie echte Handys unter einer anderen Adresse, als sie anriefen.
@@ -356,10 +356,23 @@ warben wie echte Handys unter einer anderen Adresse, als sie anriefen.
 4 KB brauchten 0,45 s, ein Anruf 0,5 bis 1 s. Gefunden und behoben: Der Fremde rief
 Du nach überbrachter Bestätigung noch einmal an, nur um sie zu wiederholen.
 
-Nicht gelaufen sind zwei oder drei Android-Handys miteinander, auch nicht im
-Emulator. Der Test kann es (`app/integration_test/weiterreichen_funk_test.dart`,
-Rollen `du` und `freund`); die Gegenstelle ist `tools/weiterreichen_gegenstelle.py`,
-die Befehle stehen im Kopf der ersten Datei.
+Derselbe Durchgang gelang auch mit **Android 16** als Fremdem.
+
+**Zwei Android-Emulatoren miteinander** (Android 16, ebenfalls 25.12.2026), auf beiden
+Seiten also echtes `NahfunkKanal.kt`, jeder Fall zweimal von zweimal:
+
+- **Du und der Freund direkt:** Die Nachricht kam an, die Bestätigung zurück.
+- **Du → Fremder → Freund:** Du gibt ab und wird beendet, danach kommt der Freund und
+  bekommt die Nachricht vom Fremden. Die Bestätigung erreicht den Fremden, er trägt
+  danach nichts mehr. Dass Du sie später abholt, zeigen nur die Durchgänge mit Python.
+
+Aufgefallen: Sind die beiden **Kontakte**, kann der erste Anruf auf die Probe treffen,
+mit der sie sich gerade erkennen. Dann wird er erst nach 10 Sekunden wiederholt. Es geht
+nichts verloren, und zwischen Fremden gibt es diese Probe nicht. Nicht geändert.
+
+Der Test ist `app/integration_test/weiterreichen_funk_test.dart` mit den Rollen
+`fremder`, `du` und `freund`, die Gegenstelle `tools/weiterreichen_gegenstelle.py`; die
+Befehle stehen im Kopf der ersten Datei. Drei Emulatoren zugleich liefen noch nicht.
 
 ---
 
