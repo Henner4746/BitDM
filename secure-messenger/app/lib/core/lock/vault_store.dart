@@ -115,11 +115,14 @@ class NachweisNoetigException implements Exception {
 /// Tresor, EINMAL, hoechstens [VaultSecretStore.nachweisGueltigkeit] lang
 /// und nur bis zum naechsten Sperren.
 class FrischerNachweis {
-  FrischerNachweis._(this._aussteller, this._epoche, this._um);
+  FrischerNachweis._(this._aussteller, this._epoche, this._um, [this._passwortFach]);
 
   final VaultSecretStore _aussteller;
   final int _epoche;
   final int _um;
+
+  /// Das Passwort-Fach, mit dem er zustande kam. Null bei allem anderen.
+  final String? _passwortFach;
   bool _verbraucht = false;
 }
 
@@ -192,6 +195,11 @@ class VaultSecretStore implements SecretStore {
   /// Beim Sperren vergessen — nach dem naechsten Entsperren zaehlen sie wie
   /// jedes andere. Siehe [taugtAlsNachweis].
   final Set<String> _neueFaecher = {};
+
+  /// Neue Passwort-Faecher, deren Nachweis ein anderes Passwort war: Kennung
+  /// des neuen, dann die des alten. Geht das alte als ersetzt weg, zaehlt das
+  /// neue ([entferne]).
+  final Map<String, String> _passwortFuer = {};
 
   /// Ob der Tresor in dieser Epoche mit einem Faktor geoeffnet wurde
   /// ([entsperreMit]) — und nicht, weil gerade erst der erste Faktor
@@ -485,7 +493,8 @@ class VaultSecretStore implements SecretStore {
         gleichInKonstanterZeit(oeffnung.geheimnis, offen);
     _ueberschreibe(oeffnung.geheimnis);
     if (!passt) throw const UnlockFailedException();
-    return FrischerNachweis._(this, _epoche, jetzt());
+    return FrischerNachweis._(this, _epoche, jetzt(),
+        slot.kind == UnlockFactorKind.passphrase ? slot.id : null);
   }
 
   /// Ob das Fach [slotId] gerade als Nachweis ([weiseNach]) taugt.
@@ -495,6 +504,11 @@ class VaultSecretStore implements SecretStore {
   /// an ihr vorbeikommt), haette danach einen Ausweis, den er selbst
   /// ausgestellt hat. Nach dem naechsten Sperren und Entsperren zaehlt das
   /// Fach wie jedes andere.
+  ///
+  /// EIN NEUES PASSWORT ANSTELLE DES ALTEN zaehlt sofort, wenn das alte dafuer
+  /// eben eingegeben wurde ([entferne]). Es entsteht dabei kein Ausweis, den es
+  /// nicht schon gab: wer das alte kannte, konnte sich damit ausweisen, und das
+  /// alte ist weg.
   ///
   /// NACH DEN ZWOELF WOERTERN zaehlt auch ein neues Fach sofort: wer sie
   /// vorgelegt hat, hat mehr vorgelegt als jeden Faktor, und das neue Fach
@@ -686,6 +700,7 @@ class VaultSecretStore implements SecretStore {
     _offen = null;
     _epoche++;
     _neueFaecher.clear();
+    _passwortFuer.clear();
     _mitFaktorGeoeffnet = false;
     _mitWoerternGeoeffnet = false;
   }
@@ -757,6 +772,12 @@ class VaultSecretStore implements SecretStore {
     }
     _offen ??= Uint8List.fromList(entropie);
     _neueFaecher.add(slot.id);
+    final altesPasswort = nachweis?._passwortFach;
+    if (!ersterFaktor &&
+        altesPasswort != null &&
+        slot.kind == UnlockFactorKind.passphrase) {
+      _passwortFuer[slot.id] = altesPasswort;
+    }
 
     if (alt == null || alt.isEmpty) {
       // Der Punkt ohne Rueckweg — ab jetzt gibt es die Entropie nur noch im
@@ -782,7 +803,8 @@ class VaultSecretStore implements SecretStore {
   ///
   /// [ersetzt]: es gibt schon ein neues Fach DERSELBEN Art. Der Schluessel im
   /// gesicherten Bereich bleibt dann stehen, denn das neue Fach haengt an
-  /// demselben (siehe [KeystoreFactor.entferne]).
+  /// demselben (siehe [KeystoreFactor.entferne]). Und war das alte Passwort der
+  /// Nachweis fuer das neue, zaehlt das neue ab jetzt ([taugtAlsNachweis]).
   Future<void> entferne(String slotId,
       {UnlockFactor? faktor,
       FrischerNachweis? nachweis,
@@ -822,6 +844,14 @@ class VaultSecretStore implements SecretStore {
           await _gleicheAttrappenAus(v.mitSlots(rest), entropie,
               stelle: stelle, erstelltAm: slot.createdAt),
           entropie);
+    }
+
+    if (ersetzt) {
+      _passwortFuer.removeWhere((neu, alt) {
+        if (alt != slotId) return false;
+        _neueFaecher.remove(neu);
+        return true;
+      });
     }
 
     if (faktor is KeystoreFactor) {
