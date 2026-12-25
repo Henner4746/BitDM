@@ -11,6 +11,8 @@ const Map<String, Map<String, String>> texteSicherung = {
         'Contacts, groups and history as an encrypted file. It only opens with your 12 words. Keys are never included, attachments only if you choose "With files".',
     'sicherung.einspielenFehler':
         'The backup could not be restored.',
+    'sicherung.laeuftEin':
+        'Restoring the backup … With many files this can take a while. Please leave BitDM open.',
     'sicherung.erinnernTitel': 'Backup reminder',
     'sicherung.erinnernSub':
         'Once, after 7 days without a backup. Only on this device.',
@@ -29,6 +31,8 @@ const Map<String, Map<String, String>> texteSicherung = {
         'Kontakte, Gruppen und Verlauf als verschlüsselte Datei. Sie geht nur mit deinen 12 Wörtern auf. Schlüssel sind nie darin, Anhänge nur, wenn du „Mit Dateien“ wählst.',
     'sicherung.einspielenFehler':
         'Die Sicherung ließ sich nicht einspielen.',
+    'sicherung.laeuftEin':
+        'Sicherung wird eingespielt … Mit vielen Dateien dauert das etwas. Lass BitDM so lange offen.',
     'sicherung.erinnernTitel': 'An die Sicherung erinnern',
     'sicherung.erinnernSub':
         'Einmal, nach 7 Tagen ohne Sicherung. Nur auf diesem Gerät.',

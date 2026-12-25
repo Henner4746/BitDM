@@ -4350,15 +4350,20 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     }
   }
 
+  /// Ob gerade eine Sicherung eingespielt wird. Bei vielen Dateien dauert das;
+  /// die Oberflaeche sagt es und sperrt solange ihre Knoepfe.
+  bool sicherungLaeuftEin = false;
+
   /// Laesst eine Sicherung waehlen und spielt sie ein. Rueckgabe: wie viele
-  /// Nachrichten dazukamen, oder null, wenn abgebrochen.
+  /// Nachrichten dazukamen, oder null, wenn abgebrochen oder schon eine laeuft.
   Future<int?> spieleSicherungEin() async {
+    if (sicherungLaeuftEin) return null;
     // Im Browser ueber ein <input type=file>; der Kanal bitdm/dateien fehlt
     // dort (browser_zugang_web.dart).
     if (kIsWeb) {
       final daten = await browserDateiLesen();
       if (daten == null) return null;
-      return _spieleEin(core.spieleSicherungEin(daten));
+      return _spieleEin(() => core.spieleSicherungEin(daten));
     }
     final gewaehlt = await imSystemDialog(dateien.waehlen);
     if (gewaehlt == null) return null;
@@ -4366,7 +4371,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       if (!await wartBisOffen()) return null;
       final datei = gewaehlt.datei;
       final echt = _echt;
-      return await _spieleEin(echt == null
+      return await _spieleEin(() async => echt == null
           ? core.spieleSicherungEin(await datei.readAsBytes())
           : echt.spieleSicherungAus(datei.openRead, await datei.length()));
     } finally {
@@ -4374,9 +4379,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     }
   }
 
-  Future<int?> _spieleEin(Future<int> lauf) async {
+  Future<int?> _spieleEin(Future<int> Function() lauf) async {
+    // Zwei Dateiwahlen koennen zugleich offen gewesen sein.
+    if (sicherungLaeuftEin) return null;
+    sicherungLaeuftEin = true;
+    notifyListeners();
     try {
-      final n = await lauf;
+      final n = await lauf();
       // Die Sicherung bringt auch Einstellungen, Listen und Blockierungen mit.
       // VOR allem, was selbst eine Einstellung schreibt: das ueberschriebe sie
       // mit dem Stand von vorher.
@@ -4395,8 +4404,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       return n;
     } on SicherungPasstNichtException {
       letzterFehler = 'sicherungPasstNicht';
-      notifyListeners();
       return null;
+    } finally {
+      sicherungLaeuftEin = false;
+      notifyListeners();
     }
   }
 

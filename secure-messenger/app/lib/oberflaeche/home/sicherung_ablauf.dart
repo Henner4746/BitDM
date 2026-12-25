@@ -91,10 +91,18 @@ extension _SicherungAblauf on _HomeState {
     }
   }
 
+  /// Steht da, solange eine Sicherung eingespielt wird.
+  Widget _sicherungLaeuft() => Semantics(
+        key: const ValueKey('sicherung-laeuft'),
+        liveRegion: true,
+        child: Text(t('sicherung.laeuftEin'),
+            style: mono(size: 11.5, color: p.ink, height: 1.4)),
+      );
+
   /// Eine ruhige Karte ueber der Chatliste — derselbe Aufbau wie die Karte
   /// "neue Fassung" (updateKarte), damit sie nicht lauter ist als die.
-  Widget _sicherungKarte(Key key, String text, String ja, VoidCallback aufJa,
-      VoidCallback aufNichtJetzt, {Widget? darunter}) {
+  Widget _sicherungKarte(Key key, String text, String ja, VoidCallback? aufJa,
+      VoidCallback? aufNichtJetzt, {Widget? darunter}) {
     return Container(
       key: key,
       margin: const EdgeInsets.fromLTRB(17, 8, 17, 0),
@@ -123,9 +131,11 @@ extension _SicherungAblauf on _HomeState {
         const ValueKey('sicherung-angebot'),
         t('sicherung.angebotText'),
         t('sicherung.angebotEinspielen'),
-        () => unawaited(_sicherungEinspielen()),
-        st.sicherungAngebotWeg,
-        darunter: st.letzterFehler == 'sicherungPasstNicht'
+        st.sicherungLaeuftEin ? null : () => unawaited(_sicherungEinspielen()),
+        st.sicherungLaeuftEin ? null : st.sicherungAngebotWeg,
+        darunter: st.sicherungLaeuftEin
+            ? _sicherungLaeuft()
+            : st.letzterFehler == 'sicherungPasstNicht'
             ? Text(t('backupWrong'),
                 style: mono(size: 11.5, color: p.tintInk, height: 1.4))
             : null,
@@ -138,7 +148,7 @@ extension _SicherungAblauf on _HomeState {
         const ValueKey('sicherung-erinnerung'),
         t('sicherung.erinnerungText'),
         t('sicherung.erinnerungSichern'),
-        () => unawaited(_sicherungErstellen()),
+        st.sicherungLaeuftEin ? null : () => unawaited(_sicherungErstellen()),
         () => unawaited(st.sicherungErinnerungWeg()),
       );
 }

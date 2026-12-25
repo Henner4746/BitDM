@@ -3,6 +3,7 @@
 // einem Blick auf "Anstoss", die fehlende Frage nach dem Umzug, das Melden
 // nach einem Kaltstart.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
@@ -26,9 +27,14 @@ class _Wahl extends DateiWahl {
   /// false: ein Cloud-Ordner, der sich nicht nachlesen laesst.
   bool geprueft = true;
   GewaehlteDatei? waehlt;
+  int gefragt = 0;
 
   @override
-  Future<GewaehlteDatei?> waehlen() async => waehlt;
+  Future<GewaehlteDatei?> waehlen() async {
+    gefragt++;
+    return waehlt;
+  }
+
   @override
   Future<void> gibFrei(String zettel) async {}
   @override
@@ -233,6 +239,47 @@ void main() {
     await t.tap(find.text(en('n_meldungen.erlaubnisJa').toUpperCase()));
     await warte(t);
     expect(a.meldungen.android.gefragt, 1);
+  });
+
+  testWidgets('BEIM EINSPIELEN STEHT DA, DASS ES LAEUFT, und ein zweiter Klick '
+      'tut nichts', (t) async {
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    final daten = await t.runAsync(() => a.kern.erstelleSicherung()) as Uint8List;
+    final datei = File('${a.verzeichnis.path}/x.bitdm')..writeAsBytesSync(daten);
+    wahl.waehlt = GewaehlteDatei(
+        pfad: datei.path, name: 'x.bitdm', groesse: daten.length, zettel: 'z', kopiert: false);
+    // Damit die Frage nach den Meldungen kommt.
+    a.meldungen.android.an = false;
+    final laeuft = find.text(en('sicherung.laeuftEin'));
+    final knopf = find.text(en('backupRestore').toUpperCase());
+
+    for (final daten in [null, 'quatsch']) {
+      if (daten != null) datei.writeAsStringSync(daten);
+      a.kern
+        ..eingespielt = 0
+        ..einspielenHaelt = Completer<void>();
+      expect(laeuft, findsNothing);
+      await tippe(t, knopf);
+      await bis(t, laeuft);
+      await tippe(t, knopf);
+      expect(wahl.gefragt, 1, reason: 'die Dateiauswahl ging noch einmal auf');
+      expect(a.kern.eingespielt, 1);
+
+      a.kern.einspielenHaelt!.complete();
+      for (var i = 0; i < 60 && laeuft.evaluate().isNotEmpty; i++) {
+        await warte(t);
+      }
+      expect(laeuft, findsNothing, reason: 'auch nach einem Fehler geht es weiter');
+      if (daten == null) {
+        await bis(t, find.byKey(const ValueKey('hinweis-frage')));
+        await t.tap(find.text(en('n_meldungen.erlaubnisJa').toUpperCase()));
+        await warte(t);
+      }
+      wahl.gefragt = 0;
+    }
+    expect(find.text(en('backupWrong')), findsOneWidget);
   });
 
   testWidgets('"ANSTOSS" OHNE PUSH-APP: die Anleitung kommt, der Empfang bleibt',
