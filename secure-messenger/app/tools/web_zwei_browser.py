@@ -458,7 +458,11 @@ class Mensch:
             self.s.mouse.click(n["x"], n["y"])
             time.sleep(0.8)
             self.s.keyboard.press("ControlOrMeta+a")
-            self.s.keyboard.insert_text(text)
+            # Leeres fuegt Firefox nicht ein, das ist dort ein Fehler.
+            if text:
+                self.s.keyboard.insert_text(text)
+            else:
+                self.s.keyboard.press("Backspace")
             time.sleep(0.5)
             steht = self.s.evaluate("""() => { let a = document.activeElement;
               while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
