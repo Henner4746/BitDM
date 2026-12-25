@@ -297,7 +297,20 @@ BitDM dazu (`lib/oberflaeche/glas_rand.dart`):
 weißen, einem schwarzen und einem bunten Foto genau unter dem Glas, jeweils der schlechteste
 Fall:
 
-@@MESSUNG@@
+| Auf dem Glas | dunkel | hell |
+| --- | --- | --- |
+| Name im Kopf | 7,0 : 1 | 10,8 : 1 |
+| Unterzeile im Kopf | 5,2 : 1 | 5,9 : 1 |
+| „Nachricht“ im leeren Feld | 5,4 : 1 | 5,8 : 1 |
+| Zeichen im Glas (Mikrofon), verlangt sind 3 : 1 | 7,2 : 1 | 11,4 : 1 |
+| Uhr in der Statusleiste | 15,3 : 1 | 12,2 : 1 |
+
+Farbigkeit in den Kapseln vor dem bunten Foto (Abstand zwischen größtem und kleinstem
+Farbkanal, Mitte): 31 bis 37, am Mac sind es 43 bis 50.
+
+**Das Blau der Blasen und Hauptknöpfe** (`AppleFarben.blase`) ist auf dem iPhone #0072EF statt
+Apples #007AFF: weiße Schrift hat darauf 4,5 : 1 statt 4,0 : 1. Mit „Kontrast erhöhen“ gilt
+Apples eigenes dunkleres Blau.
 
 **Schrift folgt der Textgröße des iPhones** und zusätzlich der Einstellung in BitDM. Sie wächst
 wie bei Apple, um fast gleich viele Punkte statt im gleichen Verhältnis (`AppleSkalierer`):
@@ -331,7 +344,8 @@ reduzieren“ lässt Seiten springen statt fahren. VoiceOver ist nicht mit Ton g
 * **Hell und Dunkel beim Tippen:** Flutter sagt der Tastatur ihr Aussehen nur beim Öffnen, den
   Wechsel übernimmt `GlasKanal.faerbeTastatur`.
 
-Rechnen und Schalten prüft `test/oberflaeche/glas_hand_test.dart`. Ob es gut aussieht, zeigt
+Rechnen und Schalten prüft `test/oberflaeche/glas_hand_test.dart`, das Bedienen auf iPhone und
+Mac (Tipp, Tastatur, Vorlesebaum) `test/oberflaeche/glas_bedienung_test.dart`. Ob es gut aussieht, zeigt
 nur der Simulator.
 
 ## Was auf Apple-Geräten fehlt

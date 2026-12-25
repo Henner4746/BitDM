@@ -16,6 +16,9 @@ import 'package:bitdm/core/lock/keystore_factor.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/messenger_core.dart' show Message, MessageStatus;
 import 'package:bitdm/core/secret_store.dart';
+import 'package:bitdm/core/wallet/adresse.dart';
+import 'package:bitdm/core/wallet/esplora.dart';
+import 'package:bitdm/core/wallet/wallet_ablage.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:bitdm/oberflaeche/apple_halten.dart';
@@ -26,6 +29,7 @@ import 'package:flutter/material.dart' hide showDialog;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/esplora_attrappe.dart';
 import '../support/hand_farben.dart';
 import '../support/mac_farben.dart';
 import '../support/uebungsverlauf.dart';
@@ -489,6 +493,54 @@ void main() {
       });
     });
   }
+
+  testWidgets('DIE WALLET AUF DEM iPHONE: Netz waehlen, anlegen, Guthaben, senden', (tester) async {
+    final netz = EsploraAttrappe()..echo = true;
+    await auf(tester, voll: false, vorher: () async {
+      st
+        ..walletAblage = SpeicherWalletAblage()
+        ..walletZugang = (_) => netz;
+    }, () async {
+      final laeuft = find.byKey(const ValueKey('wallet-seite'));
+      await tippe(tester, mit('reiter-set'));
+      await tester.ensureVisible(mit('wallet-zeile'));
+      await tippe(tester, mit('wallet-zeile'));
+      expect(laeuft, findsOneWidget);
+      Future<void> druecke(Finder f) async {
+        await tester.ensureVisible(f);
+        await warte(tester);
+        await tippe(tester, f);
+      }
+
+      final anlegen = find.text(textFuer('de', 'walletCreate'));
+      // Echtes Geld nur mit dem Schalter.
+      await druecke(mit('wallet-wahl-${BitcoinNetz.mainnet.code}'));
+      await druecke(anlegen);
+      expect(st.wallet, isNull);
+      expect(mit('wallet-mainnet-ok'), findsOneWidget);
+      await druecke(mit('wallet-wahl-${BitcoinNetz.regtest.code}'));
+      expect(mit('wallet-mainnet-ok'), findsNothing);
+      await druecke(anlegen);
+      expect(st.wallet, isNotNull);
+      await tippe(tester, find.text(textFuer('de', 'walletWordsDone')));
+
+      final a0 = st.wallet!.adresse(0, 0);
+      netz.anzahl[a0] = 1;
+      netz.muenzen[a0] = [Utxo('11' * 32, 0, 25000000, true)];
+      await druecke(mit('wallet-aktualisieren'));
+      await warte(tester);
+      expect(tester.widget<Text>(mit('wallet-guthaben')).data, '0.25 BTC');
+
+      await tester.ensureVisible(mit('wallet-senden-ziel'));
+      await tester.enterText(mit('wallet-senden-ziel'), 'keine Adresse');
+      await druecke(find.text(textFuer('de', 'walletPrepare')));
+      expect(mit('wallet-senden-fehler'), findsOneWidget);
+      expect(tester.widget<TextField>(mit('wallet-senden-ziel')).controller!.text, 'keine Adresse');
+      await druecke(find.text(textFuer('de', 'walletSendAll')));
+      expect(tester.widget<TextField>(mit('wallet-senden-betrag')).enabled, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  });
 
   testWidgets('"EINFÜGEN" SAGT, WENN iOS DIE ZWISCHENABLAGE NICHT HERGAB', (tester) async {
     final bote = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

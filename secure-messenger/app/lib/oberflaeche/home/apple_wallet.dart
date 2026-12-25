@@ -59,10 +59,7 @@ extension _AppleWallet on _HomeState {
       _appleInfoGruppe(zeilen: [
         settingCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text(t('walletBalance'), style: systemschrift(12, farbe: p.muted))),
-              _netzMarke(w.netz),
-            ]),
+            Text(t('walletBalance'), style: systemschrift(12, farbe: p.muted)),
             const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -73,6 +70,9 @@ extension _AppleWallet on _HomeState {
                   key: const ValueKey('wallet-guthaben'),
                   style: systemschrift(30, genau: true, gewicht: FontWeight.w700, farbe: p.ink)),
             ),
+            Text(w.netz.echtesGeld ? 'Mainnet' : t('payTestnet').replaceFirst('{n}', w.netz.code),
+                key: ValueKey('wallet-netz-${w.netz.code}'),
+                style: systemschrift(12, farbe: p.muted, hoehe: 1.35)),
             if (unterwegs != 0)
               Text('+ ${btcText(unterwegs)} BTC ${t('walletPending')}',
                   style: systemschrift(12, farbe: p.muted)),
