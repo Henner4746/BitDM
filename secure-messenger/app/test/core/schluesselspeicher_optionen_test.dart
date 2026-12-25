@@ -4,10 +4,9 @@
 // Die Vorgabe des Pakets (`resetOnError: true`) loescht bei jedem Lesefehler
 // den Eintrag und meldet "nichts da" — bei der Identitaet und bei der Wallet
 // (Nachttest vom 22.12.2026, g6-vertrauen Fund 2). Geprueft wird hier am Kanal
-// des Pakets, was wirklich hinausgeht.
+// des Pakets, was wirklich hinausgeht. Windows: windows_ablage_test.dart.
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/errors.dart';
@@ -160,116 +159,6 @@ void main() {
           reason: 'ohne App-Sperre liegt hier auch die Identitaet');
     });
   }
-
-  // Das Paket fuer Windows legt alles in EINE Datei und loescht sie, sobald
-  // sie sich einmal nicht entschluesseln laesst (4.2.2,
-  // DpapiJsonFileMapStorage.load). Der Kanal hier macht es ihm nach.
-  group('UNTER WINDOWS', () {
-    const pfade = MethodChannel('plugins.flutter.io/path_provider');
-    final entropie = Uint8List.fromList(List.filled(16, 7));
-    late Directory ordner;
-    late File datei;
-    late int stolpert;
-
-    setUp(() {
-      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-      ordner = Directory.systemTemp.createTempSync('bitdm-ablage');
-      datei = File('${ordner.path}/flutter_secure_storage.dat')
-        ..writeAsStringSync(jsonEncode({
-          'bitdm_identity_entropy_v1': base64.encode(entropie),
-          'bitdm_wallet_v1': 'geld',
-        }));
-      stolpert = 0;
-      final bote = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      bote.setMockMethodCallHandler(pfade, (_) async => ordner.path);
-      bote.setMockMethodCallHandler(_kanal, (c) async {
-        final a = (c.arguments as Map).cast<String, Object?>();
-        var alles = <String, Object?>{};
-        if (datei.existsSync()) {
-          final inhalt = datei.readAsStringSync();
-          if (stolpert > 0 || inhalt == 'kaputt') {
-            if (stolpert > 0) stolpert--;
-            datei.deleteSync();
-            // Die Luecke, in der ein anderer Zugriff "nichts da" saehe.
-            await Future<void>.delayed(const Duration(milliseconds: 20));
-            throw PlatformException(code: 'CryptUnprotectData');
-          }
-          alles = jsonDecode(inhalt) as Map<String, Object?>;
-        }
-        switch (c.method) {
-          case 'read':
-            return alles[a['key']];
-          case 'write':
-            alles[a['key']! as String] = a['value'];
-          case 'delete':
-            alles.remove(a['key']);
-        }
-        datei.writeAsStringSync(jsonEncode(alles));
-        return null;
-      });
-    });
-
-    tearDown(() {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(pfade, null);
-      ordner.deleteSync(recursive: true);
-    });
-
-    test('ein Stolpern kostet weder Identitaet noch Wallet', () async {
-      stolpert = 1;
-      expect(await DeviceSecretStore().read(), entropie);
-      stolpert = 1;
-      await expectLater(GeraeteWalletAblage().lies(), throwsA(isA<PlatformException>()));
-      expect(await GeraeteWalletAblage().lies(), 'geld');
-      stolpert = 1;
-      await expectLater(
-          GeraeteWalletAblage().schreibe('neu'), throwsA(isA<PlatformException>()));
-      expect(await GeraeteWalletAblage().lies(), 'geld');
-      expect(await DeviceSecretStore().read(), entropie);
-    });
-
-    test('auch nicht, wenn beide gleichzeitig fragen', () async {
-      stolpert = 1;
-      final (identitaet, wallet) =
-          await (DeviceSecretStore().read(), GeraeteWalletAblage().lies()).wait;
-      expect(identitaet, entropie);
-      expect(wallet, 'geld');
-    });
-
-    test('bleibt es dabei, kommt der Fehler an, und die Datei bleibt liegen', () async {
-      datei.writeAsStringSync('kaputt');
-      for (var i = 0; i < 2; i++) {
-        await expectLater(
-            DeviceSecretStore().read(), throwsA(isA<SchluesselspeicherException>()));
-      }
-      await expectLater(GeraeteWalletAblage().lies(), throwsA(isA<PlatformException>()));
-      // Hier koennte auch die Identitaet liegen.
-      await expectLater(GeraeteWalletAblage().loesche(), throwsA(isA<PlatformException>()));
-      expect(datei.readAsStringSync(), 'kaputt');
-    });
-
-    test('LOESCHEN geht trotzdem, und danach wieder Schreiben', () async {
-      datei.writeAsStringSync('kaputt');
-      await DeviceSecretStore().delete();
-      expect(await DeviceSecretStore().read(), isNull);
-      await DeviceSecretStore().write(entropie);
-      expect(await DeviceSecretStore().read(), entropie);
-
-      datei.writeAsStringSync('kaputt');
-      await GeraeteWalletAblage(nurWallet: () async => true).loesche();
-      await GeraeteWalletAblage().schreibe('neu');
-      expect(await GeraeteWalletAblage().lies(), 'neu');
-    });
-
-    test('Loeschen der Identitaet nimmt die Wallet nicht mit, wenn es nur stolpert',
-        () async {
-      // So beim Einrichten der App-Sperre: die Identitaet zieht um.
-      stolpert = 1;
-      await DeviceSecretStore().delete();
-      expect(await DeviceSecretStore().read(), isNull);
-      expect(await GeraeteWalletAblage().lies(), 'geld');
-    });
-  });
 
   group('WALLET NICHT LESBAR', () {
     test('sieht nicht aus wie "keine Wallet", und nichts wird ueberschrieben', () async {
