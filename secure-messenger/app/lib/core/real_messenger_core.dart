@@ -6891,7 +6891,14 @@ class RealMessengerCore implements MessengerCore {
         } catch (_) {}
         throw const AnhangAbgebrochen();
       }
-      return _setzeAnhang(eintrag, AnhangZustand.da, pfad: fertig.path);
+      final da = _setzeAnhang(eintrag, AnhangZustand.da, pfad: fertig.path);
+      // ERST JETZT geht eine beschaedigte Kopie weg ([_oderKaputt]): die neue
+      // ist vollstaendig da und eingetragen.
+      final alt = eintrag.pfad;
+      if (alt != null && !_chats!.anhangPfade().contains(alt)) {
+        await _loescheDateien([alt]);
+      }
+      return da;
     } on LagerLeer {
       // EIGENER ZUSTAND und nicht "gescheitert": nach vierzehn Tagen ist der
       // Block weg, und wer ihn schon geholt hat, hat ihn selbst weggeworfen.
@@ -6962,10 +6969,30 @@ class RealMessengerCore implements MessengerCore {
     final (eintrag, quelle) = _geholterAnhang(contactId, messageId);
     if (await quelle.exists()) return (eintrag, quelle);
     if (BrowserDateisystem.aktiv?.klemmt ?? false) throw const AnhangSpeicherKlemmt();
-    final neuHolbar = eintrag.senderId != myId &&
-        _chats!.rezeptText(contactId, eintrag.senderId, messageId) != null;
-    _setzeAnhang(eintrag, neuHolbar ? AnhangZustand.angekuendigt : AnhangZustand.weg);
+    _setzeAnhang(eintrag, _neuHolbar(eintrag) ? AnhangZustand.angekuendigt : AnhangZustand.weg);
     throw const AnhangFehltException();
+  }
+
+  bool _neuHolbar(AnhangEintrag e) =>
+      e.senderId != myId && _chats!.rezeptText(e.chatId, e.senderId, e.messageId) != null;
+
+  /// Reicht einen Fehler beim Lesen von [e] weiter und macht den Anhang
+  /// vorher wieder holbar, wenn seine Kopie beschaedigt ist, wie bei einer
+  /// fehlenden Datei. Sonst blieb es fuer immer bei "liess sich nicht
+  /// entschluesseln" (Funktionstest vom 25.12.2026).
+  ///
+  /// DIE KAPUTTE KOPIE BLEIBT LIEGEN, bis [holeAnhang] eine neue hat. EIGENES
+  /// bleibt, wie es ist: es laesst sich nicht neu holen, und "weg" naehme ihm
+  /// nur die Knoepfe.
+  Never _oderKaputt(AnhangEintrag e, Object fehler, StackTrace spur) {
+    if (fehler is RuheDateiKaputt && _chats != null && _neuHolbar(e)) {
+      // Inzwischen neu geholt oder gerade dabei? Dann gilt das.
+      final jetzt = _chats!.anhaenge(e.chatId)[e.messageId];
+      if (jetzt?.zustand == AnhangZustand.da && jetzt?.pfad == e.pfad) {
+        _setzeAnhang(e, AnhangZustand.angekuendigt);
+      }
+    }
+    Error.throwWithStackTrace(fehler, spur);
   }
 
   @override
@@ -6991,9 +7018,9 @@ class RealMessengerCore implements MessengerCore {
     _klarDateien[ziel.path] = quelle.path;
     try {
       await RuheDatei.entschluessleDatei(quelle, ziel, wurzel);
-    } catch (_) {
+    } catch (e, spur) {
       _klarDateien.remove(ziel.path);
-      rethrow;
+      _oderKaputt(eintrag, e, spur);
     } finally {
       wurzel.fillRange(0, wurzel.length, 0);
     }
@@ -7011,8 +7038,15 @@ class RealMessengerCore implements MessengerCore {
 
   @override
   Stream<Uint8List> anhangStuecke(String contactId, String messageId) async* {
-    final (_, quelle) = await _vorhandenerAnhang(contactId, messageId);
-    yield* _klartextStuecke(quelle);
+    final (eintrag, quelle) = await _vorhandenerAnhang(contactId, messageId);
+    try {
+      // Nicht yield*: das reichte den Fehler am catch vorbei weiter.
+      await for (final s in _klartextStuecke(quelle)) {
+        yield s;
+      }
+    } catch (e, spur) {
+      _oderKaputt(eintrag, e, spur);
+    }
   }
 
   /// Der Klartext von [quelle]. Bricht ab, sobald BitDM gesperrt wird.
@@ -7036,8 +7070,12 @@ class RealMessengerCore implements MessengerCore {
   @override
   Future<Uint8List> anhangInhalt(String contactId, String messageId,
       {int grenze = 20 * 1024 * 1024}) async {
-    final (_, quelle) = await _vorhandenerAnhang(contactId, messageId);
-    return _liesAnhang(quelle, grenze: grenze);
+    final (eintrag, quelle) = await _vorhandenerAnhang(contactId, messageId);
+    try {
+      return await _liesAnhang(quelle, grenze: grenze);
+    } catch (e, spur) {
+      _oderKaputt(eintrag, e, spur);
+    }
   }
 
   @override
