@@ -6,6 +6,7 @@ import 'package:bitdm/core/browser/im_browser.dart';
 import 'package:bitdm/core/glas.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/oberflaeche/apple_stil.dart' show liquidGlassId;
+import 'package:bitdm/oberflaeche/apple_teile.dart' show GlasTafel;
 import 'package:bitdm/oberflaeche/glas_eigen.dart';
 import 'package:bitdm/oberflaeche/glas_guete.dart';
 import 'package:bitdm/oberflaeche/glas_schrift.dart';
@@ -123,5 +124,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 60));
     expect(find.text('Understood.'), findsWidgets);
     if (effekt.evaluate().isNotEmpty) expect(tester.getSize(effekt), gross);
+  });
+
+  imGlas('VERTEILERLISTE: ueber dem Namen ist so viel Platz wie an der Seite', (tester, st) async {
+    await tester.runAsync(
+        () => st.legeVerteilerAn('Drei', [demoId(st, demoEins), demoId(st, demoZwei)]));
+    await warte(tester);
+    await tester.tap(find.byKey(ValueKey('verteiler-${st.verteiler.single.id}')));
+    await warte(tester);
+    final tafel = tester.getRect(find
+        .ancestor(of: find.byKey(const ValueKey('verteiler-text')), matching: find.byType(GlasTafel))
+        .first);
+    final name = tester.getRect(find.text('Drei').last);
+    expect(name.left - tafel.left, closeTo(20, 1));
+    expect(name.top - tafel.top, greaterThanOrEqualTo(18));
   });
 }
