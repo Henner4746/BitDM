@@ -38,16 +38,20 @@ extension _Einstellungen on _HomeState {
   }
 
   /// Stellt um, wie oft im Hintergrund nach Nachrichten gesehen wird.
-  Future<void> _setzeEmpfangsTakt(int minuten) async {
+  Future<void> _setzeEmpfangsTakt(int minuten, {String? pushApp}) async {
     setState(() => lockFehler = empfangFehler = null);
     try {
-      await st.setzeEmpfangsTakt(EmpfangsTakt.vonMinuten(minuten));
+      await st.setzeEmpfangsTakt(EmpfangsTakt.vonMinuten(minuten),
+          verteiler: pushApp);
     } on PushException catch (e) {
       // KEIN VERTEILER: statt einer Fehlermeldung die Anleitung. Der Nutzer
       // hat nichts falsch gemacht — ihm fehlt eine App, und er kann nicht
       // wissen welche.
       if (!mounted) return;
-      if (e.grund == PushHindernis.keinVerteiler) {
+      if (e.grund == PushHindernis.mehrereVerteiler) {
+        final app = await _waehlePushApp();
+        if (app != null && mounted) await _setzeEmpfangsTakt(minuten, pushApp: app);
+      } else if (e.grund == PushHindernis.keinVerteiler) {
         // DIE VORIGE STUFE GILT WEITER: AppState.setzeEmpfangsTakt meldet erst
         // an und speichert dann, hier ist also noch nichts umgestellt. Bis
         // 22.12.2026 stand an dieser Stelle "aus" — wer die Anleitung nur
@@ -59,6 +63,46 @@ extension _Einstellungen on _HomeState {
     } catch (e) {
       if (mounted) setState(() => empfangFehler = '$e');
     }
+  }
+
+  /// Mehrere Push-Apps auf dem Handy: welche soll BitDM anstossen? Null heisst
+  /// abgebrochen.
+  Future<String?> _waehlePushApp() async {
+    final apps = [
+      for (final paket in await st.push?.verteiler() ?? const <String>[])
+        (paket: paket, name: await FremdeApp.name(paket) ?? paket),
+    ];
+    if (!mounted) return null;
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('push-app-wahl'),
+        backgroundColor: p.surf,
+        scrollable: true,
+        title: Text(t('n_meldungen.pushWahl'),
+            style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+        content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final a in apps)
+                Semantics(
+                  button: true,
+                  child: InkWell(
+                    key: ValueKey('push-app-${a.paket}'),
+                    onTap: () => Navigator.pop(ctx, a.paket),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Text(a.name, style: mono(size: 13.5, color: p.ink)),
+                    ),
+                  ),
+                ),
+            ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
+        ],
+      ),
+    );
   }
 
   /// Was die gewaehlte Einstellung praktisch bedeutet.

@@ -101,6 +101,15 @@ class FremdeApp {
     }
   }
 
+  /// Wie die App [paket] auf dem Startbildschirm heisst, oder null.
+  static Future<String?> name(String paket) async {
+    try {
+      return await _kanal.invokeMethod<String>('appName', {'paket': paket});
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Oeffnet eine App. Gibt false zurueck, wenn sie nicht da ist — dass eine
   /// fremde App fehlt, ist kein Fehler, sondern eine Antwort.
   static Future<bool> oeffne(String paket) async {

@@ -1500,7 +1500,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Der zuletzt vom Verteiler genannte Endpunkt.
   String? pushEndpunkt;
 
-  Future<void> setzeEmpfangsTakt(EmpfangsTakt takt) async {
+  /// [verteiler]: welche Push-App, wenn es mehrere gibt.
+  Future<void> setzeEmpfangsTakt(EmpfangsTakt takt, {String? verteiler}) async {
     final vorher = empfangsTakt;
 
     // ERST DAS, WAS FEHLSCHLAGEN KANN. Waere die Einstellung schon
@@ -1509,7 +1510,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // einem echten unterscheiden kann und der erst auffaellt, wenn tagelang
     // keine Nachricht kommt.
     if (takt.angestossen && !vorher.angestossen) {
-      await _startePush();
+      await _startePush(verteiler: verteiler);
     }
 
     final t = tresor;

@@ -83,6 +83,7 @@ const Map<String, Map<String, String>> texteMeldungen = {
     // Die Push-App nutzt einen fremden Server.
     'n_meldungen.pushFremd':
         'The push app uses a different server, so push does not work. For now BitDM checks every 15 minutes itself. Change the server as shown in the guide, then turn push off and on again here.',
+    'n_meldungen.pushWahl': 'Which push app should BitDM use?',
   },
   'de': <String, String>{
     'n_meldungen.alle15': 'Sieht alle 15 Minuten nach',
@@ -149,5 +150,6 @@ const Map<String, Map<String, String>> texteMeldungen = {
 
     'n_meldungen.pushFremd':
         'Die Push-App nutzt einen anderen Server, deshalb geht der Anstoß nicht. BitDM sieht solange selbst alle 15 Minuten nach. Stell den Server wie in der Anleitung um. Schalte den Anstoß danach hier aus und wieder ein.',
+    'n_meldungen.pushWahl': 'Welche Push-App soll BitDM nutzen?',
   },
 };

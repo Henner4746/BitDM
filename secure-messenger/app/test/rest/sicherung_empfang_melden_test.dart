@@ -292,6 +292,44 @@ void main() {
     expect(satz, findsNothing);
   });
 
+  testWidgets('ZWEI PUSH-APPS: man waehlt eine', (t) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('bitdm/fenster'),
+            (c) async => c.method == 'appName' &&
+                    (c.arguments as Map)['paket'] == 'io.heckel.ntfy'
+                ? 'ntfy'
+                : null);
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    final apps = _ZweiPushApps();
+    a.st.push = apps;
+    await tippe(t, find.text(en('bgPush')));
+    expect(find.text(en('pushGuideTitle').toUpperCase()), findsNothing,
+        reason: 'die Anleitung zum Installieren hilft hier nicht');
+    expect(find.text(en('n_meldungen.pushWahl')), findsOneWidget);
+    expect(find.text('ntfy'), findsOneWidget);
+    expect(find.text('org.beispiel.push'), findsOneWidget,
+        reason: 'ohne Namen steht die Kennung da');
+
+    // Abbrechen aendert nichts.
+    await t.tap(find.text(en('cancel')));
+    await warte(t);
+    expect(apps.gewaehlt, isEmpty);
+    expect(a.st.empfangsTakt, EmpfangsTakt.viertelstunde);
+
+    await tippe(t, find.text(en('bgPush')));
+    await t.tap(find.text('ntfy'));
+    await warte(t);
+    expect(apps.gewaehlt, ['io.heckel.ntfy']);
+    // Gespeichert wird in echter Zeit.
+    for (var i = 0; i < 60 && a.st.empfangsTakt != EmpfangsTakt.push; i++) {
+      await warte(t);
+    }
+    expect(a.st.empfangsTakt, EmpfangsTakt.push);
+  });
+
   testWidgets('MELDEN NACH EINEM KALTSTART: alle Nachrichten stehen zur Wahl',
       (t) async {
     await starte(t);

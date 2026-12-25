@@ -291,6 +291,16 @@ class MainActivity : FlutterFragmentActivity() {
                     "zeigtKopiertes" ->
                         ergebnis.success(android.os.Build.VERSION.SDK_INT >= 33)
 
+                    // Der Name einer Push-App, fuer die Auswahl zwischen mehreren.
+                    "appName" -> ergebnis.success(try {
+                        aufruf.argument<String>("paket")?.let {
+                            packageManager.getApplicationLabel(
+                                packageManager.getApplicationInfo(it, 0)).toString()
+                        }
+                    } catch (e: Exception) {
+                        null
+                    })
+
                     // Oeffnet eine andere App, wenn sie da ist.
                     //
                     // Fuer die Anleitung zum Anstoss-Verteiler: "ntfy oeffnen"
