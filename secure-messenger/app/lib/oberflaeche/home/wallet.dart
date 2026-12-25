@@ -137,11 +137,11 @@ extension _Wallet on _HomeState {
       // Nach einem Fehler auch nicht mehr.
       Text(s == null
               ? (ohneNetz == null && st.walletFehler == null ? '…' : '–')
-              : '${btcText(s.bestaetigt + s.wechselUnterwegs)} BTC',
+              : '${zahl(btcText(s.bestaetigt + s.wechselUnterwegs))} BTC',
           key: const ValueKey('wallet-guthaben'),
           style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: p.ink)),
       if (s != null && s.unbestaetigt != s.wechselUnterwegs)
-        Text('+ ${btcText(s.unbestaetigt - s.wechselUnterwegs)} BTC ${t('walletPending')}', style: mono(size: 11.5, color: p.muted)),
+        Text('+ ${zahl(btcText(s.unbestaetigt - s.wechselUnterwegs))} BTC ${t('walletPending')}', style: mono(size: 11.5, color: p.muted)),
       if (ohneNetz != null || st.walletFehler != null)
         Padding(
           padding: const EdgeInsets.only(top: 6),
@@ -200,7 +200,7 @@ extension _Wallet on _HomeState {
                   child: Text('${b.txid.substring(0, 10)}…  ${b.bestaetigt ? (b.zeit == null ? '' : zeitVon(b.zeit!)) : t('walletUnconfirmed')}',
                       style: mono(size: 11, color: p.muted)),
                 ),
-                Text('${b.saldo >= 0 ? '+' : ''}${btcText(b.saldo)} BTC',
+                Text('${b.saldo >= 0 ? '+' : ''}${zahl(btcText(b.saldo))} BTC',
                     style: mono(size: 12, weight: FontWeight.w600, color: b.saldo >= 0 ? p.accLight : p.ink)),
               ]),
             ),

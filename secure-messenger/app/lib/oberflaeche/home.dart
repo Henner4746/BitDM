@@ -1134,6 +1134,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   // ---- build ----
   @override
   Widget build(BuildContext context) {
+    dezimalzeichen = lang == 'de' ? ',' : '.';
     // Bei gesperrter App KEINE Leiste. Sie tat zwar nichts, aber sie sah
     // bedienbar aus — und eine Oberflaeche, die auf Tippen nicht reagiert,
     // laesst den Nutzer an der App zweifeln statt an seinem Finger.

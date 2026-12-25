@@ -26,4 +26,46 @@
         e.target.closest('[tabindex], input, textarea, button, a[href]');
     if (ziel && ziel !== feld && ziel.contains(feld)) e.preventDefault();
   }, true);
+
+  // KAM DIE VORLESEHILFE ERST NACH DEM ERSTEN TEXTFELD DAZU, tippt man in Safari ins
+  // Leere: das Passwort steht im Feld, die App sieht nichts, und sie bleibt zu
+  // (Funktionstest vom 25.12.2026, B-012). Flutter entscheidet beim ersten Feld
+  // fuer immer, worueber es mit dem Browser spricht (HybridTextEditing.strategy).
+  // War die Vorlesehilfe da noch aus, ist es sein eigenes Feld (.flt-text-editing),
+  // und das im Vorlesebaum hat keine Verbindung. In Chrome holt sich das eigene den
+  // Fokus von selbst zurueck, in Safari nicht. Also geben wir ihn hin, samt Namen.
+  //
+  // Lief die Vorlesehilfe von Anfang an, gibt es das eigene Feld nicht.
+  var VORLESEFELD = '[data-semantics-role="text-field"]';
+
+  function gibAnFlutter(e) {
+    var feld = e.target;
+    if (!feld || !feld.matches) return;
+    if (feld.matches('.flt-text-editing')) {
+      // Es hat keinen Namen, angesagt wuerde nur "Textfeld". Ihn traegt das Feld im
+      // Vorlesebaum an derselben Stelle; dorthin rueckt dieses erst gleich danach.
+      setTimeout(function () { nenne(feld); }, 100);
+      return;
+    }
+    if (!feld.matches(VORLESEFELD)) return;
+    // Das letzte: die Felder von vorhin laesst Flutter fuers Ausfuellen stehen.
+    var alle = document.querySelectorAll('flt-text-editing-host .flt-text-editing');
+    var eigenes = alle[alle.length - 1];
+    if (eigenes && eigenes !== feld) eigenes.focus({ preventScroll: true });
+  }
+
+  function nenne(eigenes) {
+    var b = eigenes.getBoundingClientRect();
+    var x = b.left + b.width / 2, y = b.top + b.height / 2;
+    document.querySelectorAll(VORLESEFELD).forEach(function (f) {
+      var r = f.getBoundingClientRect();
+      var name = f.getAttribute('aria-label');
+      if (name && f !== eigenes &&
+          x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+        eigenes.setAttribute('aria-label', name);
+      }
+    });
+  }
+
+  window.addEventListener('focusin', gibAnFlutter, true);
 })();

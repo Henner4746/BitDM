@@ -53,9 +53,10 @@ class _OhneBrowserMenueState extends State<OhneBrowserMenue> {
   Widget build(BuildContext context) => !widget.imBrowser
       ? widget.child
       : MouseRegion(
-          // Durchsichtig fuer andere: der Menueknopf neben der Blase
-          // (chat_gesten.dart) horcht selbst auf den Zeiger.
-          opaque: false,
+          // NICHT `opaque: false`. Das heisst "ich bin nicht getroffen", und dann
+          // erfaehrt auch alles DARUEBER nichts von der Beruehrung: nach rechts
+          // wischen zum Antworten ging im Browser am Handy nie (Funktionstest vom
+          // 25.12.2026, B-014).
           onEnter: (_) => _setze(true),
           onExit: (_) => _setze(false),
           child: widget.child,

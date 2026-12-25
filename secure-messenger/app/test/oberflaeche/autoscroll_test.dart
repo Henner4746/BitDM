@@ -9,7 +9,8 @@
 // unabhaengig vom Schalter.
 //
 // BEI EINER NEUEN NACHRICHT zu folgen ist dagegen Geschmackssache, und dafuer
-// gibt es den Schalter. Steht er auf aus, bleibt die Ansicht stehen.
+// gibt es den Schalter. Steht er auf aus, bleibt die Ansicht stehen — ausser bei
+// der, die man selbst gerade geschrieben hat (seit 25.12.2026).
 //
 // Ein Test, der nur das erste prueft, waere gruen, auch wenn der Schalter
 // nichts tut. Deshalb stehen hier beide Richtungen.
@@ -38,12 +39,13 @@ class FunkAttrappe implements Nahfunk {
 
 void main() {
   late AppState st;
+  late FakeMessengerCore kern;
 
   setUp(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
             const MethodChannel('bitdm/fenster'), (_) async => true);
-    st = AppState(FakeMessengerCore())..funk = FunkAttrappe();
+    st = AppState(kern = FakeMessengerCore())..funk = FunkAttrappe();
   });
 
   tearDown(() {
@@ -172,7 +174,11 @@ void main() {
     final oben = find.text('Nachricht 1');
     final vorher = tester.getRect(oben);
 
-    await schreibe(tester, 'noch eine');
+    kern.simuliereGruppenpost(
+        st.offeneUnterhaltung!, st.offeneUnterhaltung!, 'noch eine');
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
 
     // Die Gegenprobe zum Fall darueber. Ohne sie waere der Test auch dann
     // gruen, wenn der Schalter gar nichts bewirkt.
