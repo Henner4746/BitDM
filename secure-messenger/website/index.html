@@ -616,6 +616,8 @@ html.chat-wartet .blase.zuletzt.da{opacity:1; transform:none;
 .warum-liste li{border-top:1px solid var(--line); padding-top:16px}
 .warum-liste h3{font:600 17px/1.35 'Chivo Mono',monospace; letter-spacing:0; text-transform:none; margin:0 0 7px}
 .warum-liste p{margin:0; font-size:15.5px; line-height:1.6; color:var(--body)}
+.warum-mehr{margin:22px 0 0; font-size:15.5px}
+.warum-mehr a{display:inline-block; padding:6px 0}
 
 /* ════════════ Herunterladen ════════════
    Eine Karte je Plattform. Die ERSTE ist die grosse: ohne Skript Android,
@@ -1135,6 +1137,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
            <span class="en">Two Android phones close together message each other over Bluetooth. Switch it on once; both need Android 12.</span></p>
       </li>
     </ul>
+    <p class="warum-mehr"><a href="what-bitdm-is-good-for.html">
+      <span class="de">Wofür BitDM gut ist, und wofür nicht</span><span class="en">What BitDM is good for, and what it isn't</span></a></p>
   </section>
 
   <!-- ═══════════ Herunterladen ═══════════
@@ -1559,11 +1563,15 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           <span class="de">Nachrichten, Gruppen, Fotos und Dateien gehen,
             Sprachnachrichten und der Nahbereich nicht. Nachrichten kommen nur an,
             solange der Tab offen ist. Ohne App-Passwort ist deine ID nach dem Neuladen weg,
-            und du holst sie mit den zwölf Wörtern zurück.</span>
+            und du holst sie mit den zwölf Wörtern zurück. Auf Wunsch sagt dir dein Browser
+            auch bei geschlossenem BitDM, dass vielleicht eine Nachricht wartet.
+            <a href="privacy.html#push">Was Apple, Google oder Mozilla dabei sehen</a>.</span>
           <span class="en">Messages, groups, photos and files work; voice
             messages and nearby mode don't. Messages only arrive while the tab
             is open. Without an app password your ID is gone after a reload,
-            and you'll need the twelve words again.</span>
+            and you'll need the twelve words again. If you want, your browser tells you
+            that a message may be waiting even while BitDM is closed.
+            <a href="privacy.html#push">What Apple, Google or Mozilla see when it does</a>.</span>
         </p>
       </article>
 
@@ -2265,7 +2273,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
          4 Drei Sperren    — dieselbe Zeile, plus Kanal bitdm/schluesselfach
                              (core/lock/geraete_fach.dart:82) und bitdm/usb_hid
                              (core/fido/usb_hid_geraet.dart:39)
-         5 Push            — main.dart:3791, Takt '-2' nur wenn _nurAufAndroid
+         5 Push            — main.dart:3791, Takt '-2' nur wenn _nurAufAndroid;
+                             im Browser core/web_push.dart
          6 Nahbereich      — main.dart:3837 `if (_nurAufAndroid)`, Kanal
                              bitdm/nahfunk (core/nah/funk.dart:166)
          7 QR scannen      — main.dart:2888, Knopf nur wenn _nurAufAndroid
@@ -2283,7 +2292,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       <!-- Kanal bitdm/sprache gibt es nur in Kotlin (docs/FUNKTIONSVERGLEICH.md). -->
       <li class="no"><span class="what de">Sprachnachrichten</span><span class="what en">Voice messages</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
       <li class="no"><span class="what de">Fingerabdruck, Gerätesperre, Sicherheitsschlüssel</span><span class="what en">Fingerprint, device lock, security key</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
-      <li class="no"><span class="what de">Push als Weckdienst</span><span class="what en">Push as a wake-up service</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
+      <li class="no"><span class="what de">Push als Weckdienst</span><span class="what en">Push as a wake-up service</span><span class="verdict de">Android, Browser</span><span class="verdict en">Android, browser</span></li>
       <li class="no"><span class="what de">Nahbereich über Bluetooth</span><span class="what en">Nearby exchange over Bluetooth</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
       <li class="no"><span class="what de">Einen QR-Code scannen</span><span class="what en">Scanning a QR code</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
     </ul>
@@ -2558,6 +2567,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     <div class="foot-col">
       <!-- Ratgeber seit 14.10.2026: je eine Suchfrage, die Leute so eintippen. -->
       <span class="screen de">Ratgeber</span><span class="screen en">Guides</span>
+      <a href="what-bitdm-is-good-for.html">
+        <span class="de">Wofür BitDM gut ist</span><span class="en">What BitDM is good for</span></a>
       <a href="messenger-without-phone-number.html">
         <span class="de">Ohne Telefonnummer</span><span class="en">Without a phone number</span></a>
       <a href="messaging-without-internet-bluetooth.html">

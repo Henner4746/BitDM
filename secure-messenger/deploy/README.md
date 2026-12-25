@@ -417,6 +417,11 @@ server {
     location ~ "^/blob/([a-z2-7]{52})$" {
         default_type application/octet-stream;
         alias /srv/storage/bitdm-blobs/$1;
+        # MIT EIGENEN KOPFZEILEN gelten die der Serverebene hier nicht mehr, auch die
+        # fuer die Web-App nicht (webapp/README.md, "Dateien im Browser").
+        add_header Content-Disposition    "attachment" always;
+        add_header Cache-Control          "no-store"   always;
+        add_header X-Content-Type-Options "nosniff"    always;
     }
 
     # Alles andere, auch /health: gibt es hier nicht.

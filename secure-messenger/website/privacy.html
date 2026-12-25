@@ -200,9 +200,9 @@ footer a{color:var(--muted)}
     <h1><span class="de">Datenschutz &amp; Impressum</span><span class="en">Privacy &amp; imprint</span></h1>
     <p class="stamp">
       <span class="de">Gilt für die App <strong>BitDM</strong> (<code>com.bitdm.bitdm</code>)
-        und für diese Website. Stand: 22. Dezember 2026.</span>
+        und für diese Website. Stand: 25. Dezember 2026.</span>
       <span class="en">Applies to the <strong>BitDM</strong> app
-        (<code>com.bitdm.bitdm</code>) and to this website. Last updated: 22 December 2026.</span>
+        (<code>com.bitdm.bitdm</code>) and to this website. Last updated: 25 December 2026.</span>
     </p>
   </header>
 
@@ -409,11 +409,15 @@ footer a{color:var(--muted)}
       (f) (operational security).</p>
   </section>
 
-  <section>
-    <h2><span class="de">Push (freiwillig, nur Android)</span><span class="en">Push (optional, Android only)</span></h2>
-    <!-- app/lib/core/push.dart, server/relay_server.py (Anstossen: leerer POST,
-         nur push.bitdm.net). Kein Firebase. -->
-    <p class="de">Ab Werk benutzt BitDM kein Push. Du kannst es einschalten, wenn
+  <section id="push">
+    <h2><span class="de">Push (freiwillig)</span><span class="en">Push (optional)</span></h2>
+    <!-- Android: app/lib/core/push.dart, server/relay_server.py (Anstossen: leerer
+         POST, nur push.bitdm.net). Kein Firebase.
+         Browser: app/lib/core/web_push.dart, server/push_bote.py;
+         Begruendungen und was die Dienste sehen: docs/WEB-PUSH.md. -->
+    <p class="de">Ab Werk benutzt BitDM kein Push.</p>
+    <p class="en">BitDM doesn't use push out of the box.</p>
+    <p class="de"><strong>Auf Android</strong> kannst du es einschalten, wenn
       du ohnehin die App ntfy benutzt. Dann bekommt der Relay eine zufällige
       Push-Adresse auf unserem Server <code>push.bitdm.net</code> und schickt
       dorthin ein <strong>leeres</strong> Zeichen, sobald eine Nachricht für dich
@@ -421,13 +425,35 @@ footer a{color:var(--muted)}
       Zeitpunkt und Häufigkeit und die IP-Adresse, mit der sich die ntfy-App
       verbindet. Google ist daran nicht beteiligt. Schaltest du Push ab, löscht
       der Relay die Adresse.</p>
-    <p class="en">BitDM doesn't use push out of the box. You can switch it on if
+    <p class="en"><strong>On Android</strong> you can switch it on if
       you use the ntfy app anyway. The relay then gets a random push address on
       our server <code>push.bitdm.net</code> and sends an <strong>empty</strong>
       signal there as soon as a message is waiting for you: no sender, no
       content, no count. So the push server sees when and how often, and the IP
       address the ntfy app connects from. Google isn't involved. When you switch
       push off, the relay deletes the address.</p>
+    <p class="de"><strong>Im Browser</strong> geht es nur über den Push-Dienst
+      deines Browsers. Schaltest du „Melden, wenn BitDM geschlossen ist“ ein,
+      bekommt der Relay dort eine Adresse: bei Apple, Google oder Mozilla. Wartet
+      eine Nachricht, schickt unser Server dorthin einen <strong>leeren</strong>
+      Anstoß, ohne Absender, Inhalt und Anzahl. Der Dienst sieht deine IP-Adresse
+      und dass und wann dein Gerät angestoßen wird, und kann das meist deinem
+      Konto dort zuordnen. Schaltest du es ab, löscht der Relay die Adresse,
+      sobald du verbunden bist, und mit dem Panik-Modus in den Einstellungen
+      sofort. Nach dem Panik-Passwort löscht er sie beim nächsten Anstoß,
+      spätestens nach 30 Tagen. Grundlage: deine Einwilligung (Art. 6 Abs. 1
+      lit. a DSGVO), die du mit dem Schalter jederzeit zurücknimmst.</p>
+    <p class="en"><strong>In the browser</strong> it only works through your
+      browser's push service. If you switch on “Notify me while BitDM is closed”,
+      the relay gets an address there: at Apple, Google or Mozilla. When a message
+      is waiting, our server sends an <strong>empty</strong> nudge there, with no
+      sender, content or count. The service sees your IP address and that and when
+      your device is nudged, and can usually link that to your account there. If
+      you switch it off, the relay deletes the address as soon as you are
+      connected, and with panic mode in the settings right away. After the panic
+      password it does so with the next nudge, at the latest after 30 days. Basis:
+      your consent (Art. 6(1)(a) GDPR), which you can withdraw at any time with
+      the same switch.</p>
   </section>
 
   <section>
@@ -527,13 +553,13 @@ footer a{color:var(--muted)}
     <h2><span class="de">Weitergabe an Dritte</span><span class="en">Sharing with third parties</span></h2>
     <p class="de">Es gibt keine Analysedienste, keine Werbenetzwerke, keinen
       Absturzbericht-Dienst und keinen Verkauf von Daten. Die App enthält keine
-      Werbe-SDKs. Ein Dienstleister ist dennoch beteiligt, und eine freiwillige
-      Funktion der App fragt einen fremden Server. Beides nennen wir hier, statt
+      Werbe-SDKs. Ein Dienstleister ist dennoch beteiligt, und zwei freiwillige
+      Funktionen wenden sich an fremde Server. Das nennen wir hier, statt
       es zu verschweigen:</p>
     <p class="en">There are no analytics services, no ad networks, no
       crash-reporting service and no sale of data. The app contains no
-      advertising SDKs. One service provider is nevertheless involved, and one
-      optional feature of the app asks an outside server. We name both here
+      advertising SDKs. One service provider is nevertheless involved, and two
+      optional features turn to outside servers. We name them here
       instead of leaving them out:</p>
 
     <dl class="plate">
@@ -577,6 +603,23 @@ footer a{color:var(--muted)}
             the wallet asks no server. We don't run it and see nothing of these
             requests.
             <a href="https://mempool.space/privacy-policy" rel="noopener">mempool.space privacy policy</a></span></dd>
+      </div>
+      <div class="plate-row">
+        <dt><span class="de">Push im Browser (freiwillig)</span><span class="en">Push in the browser (optional)</span></dt>
+        <dd><span class="de"><strong>Nur wenn du sie in BitDM im Browser einschaltest.</strong>
+            Je nach Browser Apple (Safari, jedes iPhone), Google (Chrome und
+            verwandte Browser) oder Mozilla (Firefox), alle in den USA. Was sie sehen, steht
+            oben unter <a href="#push">Push</a>.
+            Datenschutzerklärungen: <a href="https://www.apple.com/legal/privacy/" rel="noopener">Apple</a>,
+            <a href="https://policies.google.com/privacy" rel="noopener">Google</a>,
+            <a href="https://www.mozilla.org/privacy/firefox/" rel="noopener">Mozilla</a></span>
+          <span class="en"><strong>Only if you switch it on in BitDM in the browser.</strong>
+            Depending on your browser: Apple (Safari, every iPhone), Google
+            (Chrome and related browsers) or Mozilla (Firefox), all in the USA. What they see is
+            described above under <a href="#push">Push</a>.
+            Privacy policies: <a href="https://www.apple.com/legal/privacy/" rel="noopener">Apple</a>,
+            <a href="https://policies.google.com/privacy" rel="noopener">Google</a>,
+            <a href="https://www.mozilla.org/privacy/firefox/" rel="noopener">Mozilla</a></span></dd>
       </div>
       <div class="plate-row">
         <dt><span class="de">Relay-Server</span><span class="en">Relay server</span></dt>

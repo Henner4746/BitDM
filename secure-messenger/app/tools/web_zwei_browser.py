@@ -109,6 +109,9 @@ def _nginx_conf(arbeit: Path) -> str:
     vorab = re.search(r"^        if \(\$request_method = OPTIONS\).*$", web, re.M).group(0)
     assert len(kopf.splitlines()) == 5, kopf
     lager = re.sub(r"(    location ~ [^\n]*\{\n)", lambda m: m.group(1) + vorab + "\n", lager)
+    # Der Block zum Holen hat eigene Kopfzeilen, also auch diese noch einmal.
+    assert "add_header Content-Disposition" in lager
+    lager = re.sub(r'(    location ~ "\^/blob/[^\n]*\{\n)', lambda m: m.group(1) + kopf + "\n", lager)
     lager = (lager.replace("http://127.0.0.1:8081", f"http://127.0.0.1:{BLOB}")
              .replace("/srv/storage/bitdm-blobs/", f"{arbeit}/blobs/")
              .replace("/var/log/nginx/", "/tmp/"))
