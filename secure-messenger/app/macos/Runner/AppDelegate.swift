@@ -15,6 +15,7 @@ class AppDelegate: FlutterAppDelegate {
     wach = ProcessInfo.processInfo.beginActivity(
       options: .userInitiatedAllowingIdleSystemSleep,
       reason: "BitDM empfängt Nachrichten")
+    Bearbeiten.instanz.nimm(NSApp.mainMenu)
     super.applicationDidFinishLaunching(notification)
   }
 

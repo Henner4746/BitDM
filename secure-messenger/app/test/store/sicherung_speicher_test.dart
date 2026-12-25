@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:bitdm/core/anhang/ruhe_datei.dart';
 import 'package:bitdm/core/crypto/bip39.dart';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/real_messenger_core.dart';
@@ -108,6 +109,46 @@ void main() {
     expect(gross.length, 80 << 20);
     expect(Uint8List.sublistView(gross, 79 << 20), stueck);
   }, timeout: const Timeout(Duration(minutes: 4)));
+
+  test('EINE BESCHAEDIGTE KOPIE KOSTET NICHT DIE GANZE SICHERUNG, sie wird genannt', () async {
+    final ordner = Directory.systemTemp.createTempSync('bitdm-kaputt');
+    addTearDown(() => ordner.deleteSync(recursive: true));
+    final kern = RealMessengerCore(
+        secretStore: InMemorySecretStore(),
+        databasePath: '${ordner.path}/k.db',
+        relayUri: Uri.parse('http://127.0.0.1:1'));
+    addTearDown(kern.dispose);
+    await kern.initialize();
+    await kern.createIdentity();
+    void lege(String id, String von, int groesse, List<int> bytes) {
+      final f = File('${ordner.path}/$id')..writeAsBytesSync(bytes);
+      final db = kern.datenbankFuerTest.raw;
+      db.execute(
+          'INSERT INTO messages (id, chat_id, sender_id, body, kind, is_mine, sent_at, status) '
+          "VALUES (?, ?, ?, '', 0, ?, 1, 1)",
+          [id, kern.myId, von, von == kern.myId ? 1 : 0]);
+      db.execute(
+          'INSERT INTO anhaenge (message_id, chat_id, sender_id, name, groesse, rezept, '
+          "zustand, pfad) VALUES (?, ?, ?, ?, ?, '{}', ?, ?)",
+          [id, kern.myId, von, '$id.bin', groesse, AnhangZustand.da.index, f.path]);
+    }
+
+    // Mit unserem Kopf, aber nicht zu entschluesseln: so sieht eine Datei aus,
+    // in der ein Stueck verdarb.
+    lege('verdorben', kern.myId, 40,
+        [...RuheDatei.magie, RuheDatei.fassung, 0, 1, 0, 0, ...List.filled(120, 9)]);
+    // Von einem anderen, und nur ein Rest ohne Kopf.
+    lege('rest', 'BITD-ANDERER', 5000, const [1, 2, 3, 4, 5]);
+    lege('heil', kern.myId, 3, const [7, 8, 9]);
+
+    final gepackt = await kern.erstelleSicherung(mitDateien: true);
+    final wieder = await Sicherung.entpacke(gepackt,
+        await Sicherung.schluessel(Bip39.mnemonicToEntropy(await kern.getRecoveryPhrase())));
+    final dateien = (wieder['dateien']! as List).cast<Map<String, Object?>>();
+    expect(dateien.map((d) => d['name']), ['heil.bin']);
+    expect(base64.decode(dateien.single['daten']! as String), [7, 8, 9]);
+    expect(kern.sicherungOhne.map((a) => a.name), unorderedEquals(['verdorben.bin', 'rest.bin']));
+  });
 
   test('EINSPIELEN GEHT EBENSO STUECK FUER STUECK, auch bei einer aelteren Sicherung',
       () async {

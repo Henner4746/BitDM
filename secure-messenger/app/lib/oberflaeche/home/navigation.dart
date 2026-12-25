@@ -165,6 +165,8 @@ extension _Navigation on _HomeState {
     if (screen == 'chats' && _zeigeArchiv) return '#archiv';
     // Und den Filter: aus "★" heraus beendete Zurueck sonst die App.
     if (screen == 'chats' && _filter != 'alle') return '#filter';
+    // In den Einstellungen ebenso: erst die Suche, dann die Seite.
+    if (screen == 'set' && einstSuchCtl.text.isNotEmpty) return '#einstsuche';
 
     return switch (screen) {
       // Unterbildschirme, zurueck zu ihrem Ausgangspunkt. Dieselben Ziele wie
@@ -210,6 +212,8 @@ extension _Navigation on _HomeState {
         _schliesseSperrHilfe();
       case '#suche':
         _sucheLeeren();
+      case '#einstsuche':
+        setState(einstSuchCtl.clear);
       case '#archiv':
         setState(() => _zeigeArchiv = false);
       case '#filter':

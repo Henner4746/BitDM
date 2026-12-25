@@ -65,6 +65,8 @@ import '../core/einladung.dart';
 import '../core/einladung_eingang.dart';
 import '../core/empfang.dart';
 import '../core/freund_einladen.dart';
+import '../core/ansagen.dart';
+import '../core/bearbeiten.dart';
 import '../core/feldnamen.dart';
 import '../core/fenster.dart';
 import '../core/fenster_fokus.dart';
@@ -521,8 +523,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
             ? 1
             : -1;
     _wechselZahl++;
+    _davor = _screen;
+    _perTaste = HardwareKeyboard.instance.logicalKeysPressed.any(const [
+      LogicalKeyboardKey.enter,
+      LogicalKeyboardKey.numpadEnter,
+      LogicalKeyboardKey.space,
+      LogicalKeyboardKey.escape,
+    ].contains);
     _screen = s;
   }
+
+  /// Woher es zuletzt kam, und ob eine Taste den Wechsel ausgeloest hat ([_haltNachTaste]).
+  String _davor = '';
+  bool _perTaste = false;
 
   /// Wie oft der Bildschirm gewechselt hat. Der erste nach dem Start steht einfach da.
   int _wechselZahl = 0;
@@ -754,6 +767,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     }
     if (_amMac) {
       Feldnamen.horche();
+      Ansagen.horche();
+      Bearbeiten.horche();
       Fenster.horche(seite: _ausDemMenue, sichtbar: (da) {
         if (!mounted || _fensterWeg == !da) return;
         _fensterWeg = !da;

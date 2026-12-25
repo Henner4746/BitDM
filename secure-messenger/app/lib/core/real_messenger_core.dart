@@ -5967,10 +5967,17 @@ class RealMessengerCore implements MessengerCore {
   /// darin, und die gehen nach 14 Tagen ins Leere.
   Stream<SicherungsDatei> _dateienFuerSicherung(ChatRepository chats) async* {
     final wahl = chats.anhaengeFuerSicherung(Sicherung.dateienGrenze);
-    _sicherungOhne = wahl.ohne;
+    final ohne = _sicherungOhne = [...wahl.ohne];
     for (final a in wahl.dabei) {
       final f = File(a.pfad!);
       if (!await f.exists()) continue;
+      // EINE BESCHAEDIGTE KOPIE darf nicht die ganze Sicherung kosten. Ob sie
+      // aufgeht, muss feststehen, bevor ihr erstes Stueck darin steht: deshalb
+      // wird sie vorher einmal ganz gelesen. Hinterher wird sie genannt.
+      if (!await _kopieIstHeil(a, f)) {
+        ohne.add(a);
+        continue;
+      }
       yield (
         angaben: {
           'chat_id': a.chatId,
@@ -5983,6 +5990,19 @@ class RealMessengerCore implements MessengerCore {
         // Datei dort wieder verschluesselt abgelegt.
         inhalt: _klartextStuecke(f),
       );
+    }
+  }
+
+  Future<bool> _kopieIstHeil(AnhangEintrag a, File f) async {
+    try {
+      // Wie in [_vorhandenerAnhang]: Empfangenes hat eine genaue Groesse.
+      if (a.senderId != myId && await RuheDatei.klarGroesse(f) != a.groesse) return false;
+      await for (final _ in _klartextStuecke(f)) {}
+      return true;
+    } on RuheDateiKaputt {
+      return false;
+    } on FileSystemException {
+      return false;
     }
   }
 

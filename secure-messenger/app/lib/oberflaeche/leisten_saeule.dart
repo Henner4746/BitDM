@@ -1,5 +1,4 @@
-// leisten_saeule.dart — was im Glas-Thema ueber der Schreibzeile steht, und was davon bleibt, wenn
-// es eng wird.
+// leisten_saeule.dart — was ueber der Schreibzeile steht, und was davon bleibt, wenn es eng wird.
 //
 // QUER UND MIT OFFENER TASTATUR SIND ZWISCHEN KOPF UND TASTEN KEINE HUNDERT PUNKT. Bis 25.12.2026
 // wuchs der Stapel dann in den Kopf hinein, und "3 geplante Nachrichten" stand quer ueber dem
@@ -101,6 +100,32 @@ class _RenderSaeule extends RenderBox
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
       defaultHitTestChildren(result, position: position);
+}
+
+/// Die Teile der Chatseite in allen Themen ausser Glas.
+enum ChatTeil { kopf, angeheftet, verlauf, fuss }
+
+/// Verteilt die Hoehe der Chatseite: erst der Fuss mit dem Schreibfeld, dann der Kopf, dann was
+/// angeheftet ist; der Verlauf bekommt den Rest.
+class ChatSeite extends MultiChildLayoutDelegate {
+  @override
+  void performLayout(Size size) {
+    final breit = BoxConstraints(minWidth: size.width, maxWidth: size.width);
+    final unten = layoutChild(ChatTeil.fuss, breit.copyWith(maxHeight: size.height)).height;
+    positionChild(ChatTeil.fuss, Offset(0, size.height - unten));
+    var y = 0.0;
+    double rest() => math.max(0, size.height - unten - y);
+    for (final teil in [ChatTeil.kopf, ChatTeil.angeheftet]) {
+      final h = layoutChild(teil, breit.copyWith(maxHeight: rest())).height;
+      positionChild(teil, Offset(0, y));
+      y += h;
+    }
+    layoutChild(ChatTeil.verlauf, BoxConstraints.tight(Size(size.width, rest())));
+    positionChild(ChatTeil.verlauf, Offset(0, y));
+  }
+
+  @override
+  bool shouldRelayout(ChatSeite oldDelegate) => false;
 }
 
 /// Steht ganz da oder gar nicht: eine halbe Zeile sagt niemandem etwas.

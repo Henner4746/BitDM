@@ -258,6 +258,18 @@ einer neuen Flutter-Fassung nachsehen: `tools/apple_felder.swift`.
 nur „Textfeld“. `lib/core/feldnamen.dart` sagt dem Mac, wo welches Feld liegt, und
 `macos/Runner/Feldname.swift` gibt den Namen weiter. Nur, solange jemand zuhört.
 
+**Was sich von selbst meldet** (neue Nachricht, „Damit ging es nicht auf.“), ist überall als
+`liveRegion` ausgezeichnet. Am Mac reicht Flutter das nicht weiter. `lib/core/ansagen.dart` sieht
+deshalb nach jedem Bild im Vorlesebaum nach und sagt Neues selbst an. An neuen Stellen genügt
+also weiter `liveRegion`.
+
+### Menü „Bearbeiten“
+
+Seine Punkte gingen an ein unsichtbares Textfeld von Flutter und taten in BitDM nichts.
+`macos/Runner/Bearbeiten.swift` nimmt sie an sich und schickt sie an `lib/core/bearbeiten.dart`,
+das dasselbe tut wie die Taste dazu. Umgekehrt sagt Dart dem Menü, welche Punkte gerade etwas
+täten. In Fenstern von macOS (Datei wählen) gehen sie wie gewohnt an macOS.
+
 ### Touch ID und Face ID
 
 Einstellungen → App-Sperre, nur auf Geräten mit Sensor. Eine Datei für Mac und iPhone:
