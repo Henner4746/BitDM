@@ -94,8 +94,8 @@ unter dem Glas, jeweils der schlechteste Fall:
 |---|---|---|---|---|
 | Name im Kopf | 7,1 : 1 | 7,6 : 1 | 7,3 : 1 | 12,6 : 1 |
 | Unterzeile im Kopf | 6,0 : 1 | 4,9 : 1 | 5,4 : 1 | 6,6 : 1 |
-| „Nachricht“ im leeren Feld | 6,3 : 1 | 5,0 : 1 | 5,4 : 1 | 6,6 : 1 |
-| Zeichen im Glas, verlangt sind 3 : 1 | 7,3 : 1 | 7,8 : 1 | 7,3 : 1 | 12,6 : 1 |
+| „Nachricht“ im leeren Feld | 5,7 : 1 | 4,9 : 1 | 5,4 : 1 | 6,6 : 1 |
+| Zeichen im Glas, verlangt sind 3 : 1 | 7,0 : 1 | 7,8 : 1 | 7,3 : 1 | 12,6 : 1 |
 | Vorschau in der Seitenleiste | – | – | 4,6 : 1 | 4,7 : 1 |
 
 Gerechnet über 27 Farben prüft das `test/oberflaeche/glas_eigen_test.dart`, auch für das farbige
@@ -115,12 +115,14 @@ und kleinstem Farbkanal, Mitte): 42 bis 54, bei Apples Glas am Mac 43 bis 50.
 
 | | gebaut | angesehen | bedient |
 |---|---|---|---|
-| Android | ja | Android 14 im Container, hell und dunkel, quer, sehr große Schrift, kleiner Schirm, hoher Kontrast, Wischgesten und drei Knöpfe | einrichten, Thema wählen, Neustart |
+| Android | ja | Android 14 im Container, hell und dunkel, quer, sehr große Schrift, kleiner Schirm, Tablet-Maß, hoher Kontrast, ohne Bewegung, Wischgesten und drei Knöpfe | einrichten, Thema wählen, Neustart |
 | Browser | ja | Chrome 157, Handymaß und Fenster, hell und dunkel | einrichten, Chat zwischen zwei Browsern, Thema wählen, neu laden, entsperren |
 | Linux | ja | Xvfb mit und ohne eigene Kopfleiste, hell und dunkel | über eine Probe mit erfundenen Chats |
 | Windows | **nein** | **nein** | **nein**, nur `test/oberflaeche/glas_systeme_test.dart` |
 
-Nicht geprüft: echte Handys, Android 9 bis 13, Firefox, Safari, ein echter Linux-Desktop (Wayland,
+Auf Tablets bleibt es bei einer Spalte, wie dort in jedem Thema.
+
+Nicht geprüft: echte Handys und Tablets, Android 9 bis 13, ein Foto über den Dateidialog des Browsers, Firefox, Safari, ein echter Linux-Desktop (Wayland,
 KDE), TalkBack mit Ton.
 
 ## Fallen
