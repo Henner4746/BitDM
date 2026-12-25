@@ -1040,6 +1040,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // niemand neu: nach jedem Neustart galt nach dem Entsperren "sofort", und
     // damit war auch der Empfang im Hintergrund still aus.
     await _ladeFaktoren();
+    final warGesperrt = gesperrt;
     try {
       hatIdentitaet = await core.initialize();
       gesperrt = false;
@@ -1062,7 +1063,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         if (gesperrt) return true;
       }
       if (hatIdentitaet) {
-        await _nachIdentitaet();
+        await _nachIdentitaet(entsperrt: warGesperrt);
         // DIE OFFENE UNTERHALTUNG GANZ. `_ladeVorschauen` holt je Chat nur die
         // letzte Nachricht — nach Sperren und Entsperren stand im offenen Chat
         // sonst genau eine.
@@ -1317,7 +1318,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     torBeimStart = false;
   }
 
-  Future<void> _nachIdentitaet() async {
+  Future<void> _nachIdentitaet({bool entsperrt = false}) async {
     unawaited(ladeWallet());
     meineAdresse = core.myId;
     await _ladeEinstellungen();
@@ -1336,14 +1337,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     await _ladeUngelesen();
     await _ladeVerteiler();
     await _ladeEntwuerfe();
-    await _ladeFernloeschung();
+    await _ladeFernloeschung(entsperrt: entsperrt);
     await _ladeBlockierte();
     _hoereZu();
     // Was der Relay schon vor diesem Abo gesagt hat (etwa vor dem Sperren).
     final fassung = core.neuesteFassung;
     if (fassung != null) _nimmNeuesteFassung(fassung);
     _planeVerfall();
-    // EINE UEBERFAELLIGE FERNLOESCHUNG verbindet nicht mehr. Sie laeuft in
+    // EINE (FAST) UEBERFAELLIGE FERNLOESCHUNG verbindet nicht mehr. Sie laeuft in
     // ihre Nachfrist (siehe [_planeFernloeschung]); erst wenn jemand sie
     // abbricht, geht die App wieder ins Netz.
     if (_fernNachfrist) {
@@ -1459,6 +1460,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       // beim naechsten Weglegen von der alten Zahl weiter.
       _ungelesen = 0;
       unawaited(Benachrichtigungen.instanz.raeumeAuf());
+      _fernBeimZurueckkommen();
       if (_sollWiederSperren()) {
         unawaited(sperreWieder());
         return;
@@ -2558,7 +2560,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Fernloeschung fernloeschung = const Fernloeschung();
   Timer? _fernTakt;
 
-  Future<void> _ladeFernloeschung() async {
+  Future<void> _ladeFernloeschung({bool entsperrt = false}) async {
     try {
       fernloeschung = await core.getFernloeschung();
       fernCodewortGesetzt = await core.hatFernCodewort();
@@ -2572,10 +2574,18 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         fernloeschung = await core.getFernloeschung();
         unawaited(Benachrichtigungen.instanz.nimmWarnungWeg());
       }
+      // WEITER WEG ALS DER GANZE COUNTDOWN heisst: die Uhr wurde
+      // zurueckgestellt. Dann beginnt er hoechstens von vorn, und das steht
+      // auch in der Datenbank: sonst finge er bei jedem Start wieder an.
+      final spaetestens = DateTime.now().toUtc().add(Fernloeschung.verzug);
+      if (fernloeschung.faellig?.isAfter(spaetestens) ?? false) {
+        await core.setzeFernloeschung(fernloeschung.copyWith(faellig: spaetestens));
+        fernloeschung = await core.getFernloeschung();
+      }
     } on MessengerException {
       return;
     }
-    _planeFernloeschung();
+    _planeFernloeschung(entsperrt: entsperrt);
   }
 
   /// Der Kern nimmt einen entfernten Kontakt auch aus der Liste der
@@ -2639,7 +2649,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         ? f.copyWith(anfragen: const {}, ohneFaellig: true)
         : f;
     // Der Wecker zuerst: laeuft er waehrend des Speicherns ab, waere alles weg.
-    if (neu.faellig == null) _fernTakt?.cancel();
+    if (neu.faellig == null) {
+      _fernTakt?.cancel();
+      _fernLetzteFrist = false;
+    }
     await core.setzeFernloeschung(neu);
     fernloeschung = await core.getFernloeschung();
     if (fernloeschung.faellig == null) _beendeCountdown();
@@ -2651,6 +2664,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       unawaited(Benachrichtigungen.instanz.nimmWarnungWeg());
     }
     fernFrist = null;
+    _fernLetzteFrist = false;
     _fernNachfrist = false;
     if (_verbindeNachAbbruch) {
       _verbindeNachAbbruch = false;
@@ -2668,38 +2682,82 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   Future<void> sendeLoeschanfrage(String contactId) => core.sendeLoeschanfrage(contactId);
 
-  /// Stellt den Wecker auf die Faelligkeit.
+  /// Stellt den Wecker auf die Faelligkeit, nach dem Start und nach jedem
+  /// Entsperren.
   ///
-  /// NICHT SOFORT, WENN SIE SCHON VORBEI IST. Lief der Countdown ab, waehrend
-  /// die App zu war oder gesperrt, bekommt der Nutzer nach dem Oeffnen eine
-  /// kurze letzte Frist ([fernNachfrist]) mit dem Balken — und die App geht
-  /// solange nicht ins Netz (siehe [_nachIdentitaet]).
-  void _planeFernloeschung() {
-    _fernTakt?.cancel();
+  /// NIE KUERZER ALS [fernNachfrist]. War sie schon vorbei oder ist sie gleich
+  /// da, bekommt der Nutzer nach dem Oeffnen die volle letzte Frist mit dem
+  /// Balken — und die App geht solange nicht ins Netz (siehe
+  /// [_nachIdentitaet]). Bis 25.12.2026 galt das nur nach dem Ablauf: wer zehn
+  /// Sekunden davor oeffnete, sah den Balken nicht einmal.
+  ///
+  /// AUFSCHIEBEN LAESST SICH DAMIT NICHTS, OHNE ZU ENTSPERREN: am
+  /// Sperrbildschirm liest hier niemand, und wer entsperren kann, kann auch
+  /// abbrechen. Fuers blosse Zurueckkommen, auch in einem neuen Fenster
+  /// (oberflaeche/buehne.dart), siehe [_fernBeimZurueckkommen].
+  void _planeFernloeschung({bool entsperrt = false}) {
     final f = fernloeschung.faellig;
+    if (f != null && !entsperrt && (_fernTakt?.isActive ?? false)) {
+      _fernBeimZurueckkommen();
+      return;
+    }
+    _fernTakt?.cancel();
+    _fernLetzteFrist = false;
     if (f == null) {
       fernFrist = null;
       _fernNachfrist = false;
       return;
     }
     final jetzt = DateTime.now().toUtc();
-    var ziel = f;
-    _fernNachfrist = !f.isAfter(jetzt);
-    if (_fernNachfrist) ziel = jetzt.add(fernNachfrist);
-    fernFrist = ziel;
+    final rest = f.difference(jetzt);
+    _fernNachfrist = rest < fernNachfrist;
+    _fernVerlaengert = _fernNachfrist;
+    fernFrist = _fernNachfrist ? jetzt.add(fernNachfrist) : f;
     unawaited(Benachrichtigungen.instanz.zeigeWarnung(text: fernWarnText));
-    _fernTakt = Timer(ziel.difference(jetzt), () => unawaited(_loescheStill()));
+    // IN ZWEI STUFEN, damit [_fernBeimZurueckkommen] ohne Blick auf die Uhr
+    // weiss, ob die letzte Frist schon laeuft. Die laesst sich verstellen.
+    if (_fernNachfrist) {
+      _beginneLetzteFrist();
+    } else {
+      _fernTakt = Timer(rest - fernNachfrist, _beginneLetzteFrist);
+    }
     notifyListeners();
   }
 
-  /// Die letzte Frist fuer eine Fernloeschung, die schon faellig war.
+  void _beginneLetzteFrist() {
+    _fernTakt?.cancel();
+    _fernLetzteFrist = true;
+    _fernTakt = Timer(fernNachfrist, () => unawaited(_loescheStill()));
+  }
+
+  /// BitDM lief noch und kommt wieder nach vorn, waehrend die letzte Frist
+  /// laeuft: auch dann volle [fernNachfrist], am Sperrbildschirm wie offen.
+  ///
+  /// EINMAL JE COUNTDOWN. Hier hat sich niemand ausgewiesen; ohne die Grenze
+  /// hielte staendiges Weglegen und Zurueckholen die Loeschung auf.
+  void _fernBeimZurueckkommen() {
+    if (!_fernLetzteFrist || _fernVerlaengert) return;
+    _fernVerlaengert = true;
+    fernFrist = DateTime.now().toUtc().add(fernNachfrist);
+    _beginneLetzteFrist();
+    notifyListeners();
+  }
+
+  /// So lange bleibt nach dem Oeffnen mindestens, um eine Fernloeschung zu
+  /// stoppen.
   static const Duration fernNachfrist = Duration(seconds: 60);
+
+  /// Ob die letzten [fernNachfrist] laufen.
+  bool _fernLetzteFrist = false;
+
+  /// Ob dieser Countdown schon verlaengert wurde.
+  bool _fernVerlaengert = false;
 
   /// Wann wirklich geloescht wird — die Faelligkeit oder das Ende der
   /// Nachfrist. Null, solange nichts laeuft. Fuer den Balken.
   DateTime? fernFrist;
 
-  /// Ob gerade die Nachfrist laeuft.
+  /// Ob beim Oeffnen nur noch die Nachfrist blieb.
   bool _fernNachfrist = false;
 
   /// Ob nach einem Abbruch noch verbunden werden muss (die Nachfrist hat das
@@ -6255,6 +6313,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _vergissAngezeigtes();
     _fernTakt?.cancel();
     _fernTakt = null;
+    _fernLetzteFrist = false;
     fernloeschung = const Fernloeschung();
     fernFrist = null;
     _fernNachfrist = false;

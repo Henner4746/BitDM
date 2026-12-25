@@ -237,7 +237,13 @@ void main() {
     bund.vorher = () async {
       if (nein-- > 0) throw PlatformException(code: '-128');
     };
-    await st.boot();
+    // Nach dem Oeffnen bleiben volle 60 Sekunden, hier auf eine halbe gekuerzt.
+    await runZoned(st.boot,
+        zoneSpecification: ZoneSpecification(
+            createTimer: (_, eltern, zone, dauer, f) => eltern.createTimer(
+                zone,
+                dauer == AppState.fernNachfrist ? const Duration(milliseconds: 500) : dauer,
+                f)));
     expect(st.hatIdentitaet, isTrue);
     await Future<void>.delayed(const Duration(milliseconds: 1500));
     expect(st.hatIdentitaet, isFalse);
