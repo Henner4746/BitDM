@@ -2210,6 +2210,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // [_planeFernloeschung]); nur ihr Stand wird hier vergessen.
     _vergissAngezeigtes();
     fernloeschung = const Fernloeschung();
+    fernloeschungBekannt = false;
   }
 
   /// Vergisst alles, was die Oberflaeche aus der Datenbank geholt hat — beim
@@ -2594,6 +2595,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Fernloeschung fernloeschung = const Fernloeschung();
   Timer? _fernTakt;
 
+  /// Ob [fernloeschung] seit dem Oeffnen schon aus der Datenbank gelesen ist.
+  /// Bis dahin sagt "keine faellig" nichts: beim Start meldet sich der Zustand
+  /// ein paar Mal, bevor sie an der Reihe ist.
+  bool fernloeschungBekannt = false;
+
   Future<void> _ladeFernloeschung({bool entsperrt = false}) async {
     try {
       fernloeschung = await core.getFernloeschung();
@@ -2618,6 +2624,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       }
     } on MessengerException {
       return;
+    } finally {
+      fernloeschungBekannt = true;
     }
     _planeFernloeschung(entsperrt: entsperrt);
   }
@@ -6373,6 +6381,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _fernTakt = null;
     _fernLetzteFrist = false;
     fernloeschung = const Fernloeschung();
+    fernloeschungBekannt = false;
     fernFrist = null;
     _fernNachfrist = false;
     _verbindeNachAbbruch = false;

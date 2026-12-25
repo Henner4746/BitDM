@@ -1053,7 +1053,9 @@ extension _Identitaet on _HomeState {
     if (!reiter.contains(screen)) return;
     // Laeuft eine Fernloeschung, zaehlt nur ihr Balken. Ein Dialog darueber
     // verdeckte ihn, und die Woerter fragt die App danach immer noch ab.
-    if (st.fernloeschung.faellig != null) return;
+    // ERST, WENN SIE GELESEN IST: bis 25.12.2026 kam die Erinnerung beim Start
+    // davor und legte sich in den letzten 60 Sekunden ueber "Abbrechen".
+    if (!st.fernloeschungBekannt || st.fernloeschung.faellig != null) return;
     _woerterErinnert = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_zeigeWoerterErinnerung());

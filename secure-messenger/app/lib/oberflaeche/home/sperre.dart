@@ -454,6 +454,9 @@ extension _Sperre on _HomeState {
       restoreFehler = fehler == null ? null : t(fehler);
     });
     if (fehler == null && !st.gesperrt) {
+      // LAEUFT EINE FERNLOESCHUNG, zaehlt nur ihr Balken, siehe
+      // [_erinnereAnWoerter]. Die Sperre laesst sich danach einrichten.
+      if (st.fernloeschung.faellig != null) return st.verwirfNachweis();
       await _bieteNeueSperre(t(st.faktoren.isEmpty
           ? 'n_sperre.neuNachSchaden'
           : 'n_sperre.neuNachWoertern'));
@@ -653,7 +656,7 @@ extension _Sperre on _HomeState {
   /// gleich anbieten, sie neu einzurichten. Sonst scheitern sie beim naechsten
   /// Mal wieder.
   Future<void> _nachEntsperren() async {
-    if (!mounted || st.gesperrt) return;
+    if (!mounted || st.gesperrt || st.fernloeschung.faellig != null) return;
     final art = neuEinrichten.keys.where(st.ungueltigeFaktoren.contains).firstOrNull;
     if (art == null) return;
     await _bieteNeueSperre(t(neuEinrichten[art]!.offen),
