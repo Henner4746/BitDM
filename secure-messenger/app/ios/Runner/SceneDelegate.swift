@@ -14,40 +14,11 @@ class SceneDelegate: FlutterSceneDelegate {
     super.scene(scene, willConnectTo: session, options: connectionOptions)
     // BitDM wurde mit dem Link gestartet: Dart holt ihn ab, sobald es laeuft.
     for k in connectionOptions.urlContexts { EinladungKanal.instanz.nimm(k.url) }
-    schriftgroesse = window?.rootViewController?.traitCollection.preferredContentSizeCategory
-    NotificationCenter.default.addObserver(
-      self, selector: #selector(schriftGeaendert), name: UIContentSizeCategory.didChangeNotification,
-      object: nil)
   }
 
   override func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
     super.scene(scene, openURLContexts: URLContexts)
     for k in URLContexts { EinladungKanal.instanz.nimm(k.url) }
-  }
-
-  // MARK: Groessere Schrift in den Einstellungen des iPhones
-
-  /// Die Schriftgroesse, die Flutter kennt.
-  private var schriftgroesse: UIContentSizeCategory?
-
-  /// Auch, waehrend BitDM offen ist: im Kontrollzentrum. DIE MELDUNG KOMMT, BEVOR iOS den neuen
-  /// Wert ueberall nennt, deshalb spaeter noch einmal nachsehen.
-  @objc private func schriftGeaendert() {
-    for warten in [0.1, 0.5, 1.5] {
-      DispatchQueue.main.asyncAfter(deadline: .now() + warten) { [weak self] in self?.sagSchrift() }
-    }
-  }
-
-  /// FLUTTER BEKOMMT ES HIER NICHT VON SELBST MIT: wer in den Einstellungen groesseren Text
-  /// waehlte und zurueckkam, sah bis zum naechsten Start von BitDM die alte Groesse
-  /// (Funktionstest vom 25.12.2026, Flutter 3.44.8, iOS 27.3). Dieser Aufruf laesst es alle
-  /// Werte des Systems noch einmal lesen und an Dart geben.
-  private func sagSchrift() {
-    guard let seite = window?.rootViewController else { return }
-    let jetzt = seite.traitCollection.preferredContentSizeCategory
-    guard jetzt != schriftgroesse else { return }
-    schriftgroesse = jetzt
-    seite.traitCollectionDidChange(seite.traitCollection)
   }
 
   // MARK: Vorhang
@@ -82,7 +53,6 @@ class SceneDelegate: FlutterSceneDelegate {
 
   override func sceneDidBecomeActive(_ scene: UIScene) {
     super.sceneDidBecomeActive(scene)
-    sagSchrift()
     // LIEGT NOCH EINE ENTSCHLUESSELTE DATEI OFFEN, entscheidet erst Dart, ob gesperrt wird,
     // und nimmt sie dann weg. Bis dahin bleibt der Vorhang, sonst blitzte sie auf.
     guard FensterKanal.zeigtEtwas, FensterKanal.instanz.vorschauVerbergen else { return aufziehen() }

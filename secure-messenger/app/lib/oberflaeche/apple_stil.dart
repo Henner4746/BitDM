@@ -90,9 +90,10 @@ class AppleSkalierer implements TextScaler {
     return math.max(fontSize + mehr * anteil, math.min(fontSize, 11));
   }
 
+  // NICHT UEBER scale(), siehe [LesbarSkalierer.textScaleFactor].
   @override
   // ignore: deprecated_member_use
-  double get textScaleFactor => scale(17) / 17;
+  double get textScaleFactor => 1 + (sonst.textScaleFactor - 1).clamp(-3 / 17, 23 / 17);
 
   @override
   TextScaler clamp({double minScaleFactor = 0, double maxScaleFactor = double.infinity}) =>
