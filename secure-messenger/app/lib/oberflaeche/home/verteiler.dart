@@ -121,7 +121,7 @@ extension _Verteilerlisten on _HomeState {
                 alignment: Alignment.centerLeft,
                 decoration: _deko(color: p.surf2, borderRadius: BorderRadius.circular(Masse.eingabeRund), border: Border.all(color: p.line)),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                child: TextField(
+                child: Feldname(t('message'), TextField(
                   key: const ValueKey('verteiler-text'),
                   controller: text,
                   // Was waehrend des Sendens dazukaeme, ginge an niemanden —
@@ -138,7 +138,7 @@ extension _Verteilerlisten on _HomeState {
                   }),
                   decoration: InputDecoration(filled: false, border: InputBorder.none, hintText: t('message'),
                       hintStyle: mono(size: 13.5, color: p.dim)),
-                ),
+                )),
               ),
               // VORHER GESAGT, nicht erst nach fuenfzig vergeblichen Versuchen.
               if (zuViel > 0)

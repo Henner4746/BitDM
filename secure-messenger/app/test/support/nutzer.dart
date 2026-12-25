@@ -31,7 +31,7 @@ class Nutzer {
   final statusEreignisse = <MessageStatusUpdate>[];
   final _abos = <StreamSubscription<Object?>>[];
 
-  RealMessengerCore _neuerKern() => RealMessengerCore(
+  RealMessengerCore neuerKern() => RealMessengerCore(
         secretStore: tresor,
         databasePath: pfad,
         relayUri: relayUri,
@@ -45,12 +45,18 @@ class Nutzer {
   }
 
   Future<void> starten() async {
-    core = _neuerKern();
+    core = neuerKern();
     _hoere();
     await core.initialize();
   }
 
   Future<void> neustart() async {
+    await schliesse();
+    await oeffne();
+  }
+
+  /// Die erste Haelfte von [neustart]: alles zu.
+  Future<void> schliesse() async {
     for (final a in _abos) {
       await a.cancel();
     }
@@ -59,7 +65,11 @@ class Nutzer {
     eingang.clear();
     kontaktEreignisse.clear();
     statusEreignisse.clear();
-    core = _neuerKern();
+  }
+
+  /// Die zweite: aus der Datei neu aufbauen.
+  Future<void> oeffne() async {
+    core = neuerKern();
     _hoere();
     final geladen = await core.initialize();
     if (!geladen) throw StateError('$name: Identitaet ueberlebte den Neustart nicht');

@@ -396,7 +396,7 @@ extension _Wiederherstellung on _HomeState {
                       ? p.accent
                       : p.line)),
           padding: const EdgeInsets.all(12),
-          child: TextField(
+          child: Feldname(t('restoreHint'), TextField(
             controller: phraseCtl,
             focusNode: _phraseFokus,
             maxLines: 4,
@@ -410,7 +410,7 @@ extension _Wiederherstellung on _HomeState {
             decoration: InputDecoration.collapsed(
                 hintText: t('restoreHint'),
                 hintStyle: mono(size: 13, color: p.dim, height: 1.6)),
-          ),
+          )),
         ),
         ),
         const SizedBox(height: 6),
@@ -421,9 +421,13 @@ extension _Wiederherstellung on _HomeState {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
           smallBtn(t('paste'), () async {
-            final d = await Clipboard.getData(Clipboard.kTextPlain);
-            final txt = d?.text?.trim();
-            if (txt == null || txt.isEmpty || !mounted) return;
+            final txt = await _ablageText();
+            if (!mounted) return;
+            // NIE WORTLOS: der Browser darf das Lesen verweigern (B-006).
+            if (txt.isEmpty) {
+              setState(() => restoreFehler = t('n_einstieg.ablageNichts'));
+              return;
+            }
             setState(() { phraseCtl.text = txt; restoreFehler = null; });
           }),
           Text(_teileImFeld ? _teileZaehler : '${woerter.length} / $kRecoveryPhraseWords',

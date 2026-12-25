@@ -11,7 +11,8 @@ dasselbe CORS. Was hier geht, geht mit der Anleitung auch dort. NIE DER ECHTE
 RELAY: die Web-Fassung muss mit
     --dart-define=BITDM_RELAY=http://localhost:8721
     --dart-define=BITDM_LAGER=http://localhost:8722
-gebaut sein, sonst haelt der Lauf an.
+gebaut sein, sonst haelt der Lauf an. Mit BITDM_PORT=8921 (bei beiden) laeuft ein
+zweiter Aufbau daneben; der Bau braucht dann 8921 und 8922.
 
 `lauf` faehrt Anna und Ben: anlegen, Kontakt, Fotos (mit Ort darin), Dateien ueber
 mehrere Stuecke, speichern, neu laden, Meldungen, Browser-Push, Sicherung, alles
@@ -58,8 +59,13 @@ ECHT = os.environ.get("BITDM_ECHT") == "1"
 # BITDM_KURZ=1: nur Meldungen und Stoerungen in Chrome, zum schnellen Nachsehen.
 KURZ = os.environ.get("BITDM_KURZ") == "1"
 
-SEITE, LAGER = 8721, 8722          # davor steht nginx
-RELAY, BLOB, BOTE, PUSH = 8731, 8732, 8733, 8734
+# BITDM_NEU=<ordner> bei `lauf`: `dienste` steht mit einer AELTEREN Web-Fassung, und
+# mitten im Lauf kommt diese hier an ihre Stelle. Wer schon da war, muss alles behalten.
+NEU = os.environ.get("BITDM_NEU")
+
+SEITE = int(os.environ.get("BITDM_PORT", "8721"))
+LAGER = SEITE + 1                  # davor steht nginx
+RELAY, BLOB, BOTE, PUSH = (SEITE + n for n in (10, 11, 12, 13))
 URL = f"http://localhost:{SEITE}/app/"
 
 
@@ -622,9 +628,33 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     ben.sage("Hallo Anna")
     anna.warte("Hallo Anna")
     gut("Text in beide Richtungen")
+    if NEU:
+        for i in range(12):
+            anna.sage(f"Vor dem Umstieg {i}")
+        ben.warte("Vor dem Umstieg 11")
+        time.sleep(2)
+        seite = proben.parent / "dienste" / "seite" / "app"
+        for m in (anna, ben):
+            m.s.goto("about:blank")
+        shutil.copytree(NEU, seite, dirs_exist_ok=True)
+        for m in (anna, ben):
+            m.s.goto(URL)
+            m.entsperre()
+            m.chat()
+            m.warte("Vor dem Umstieg 11")
+        _hin_und_her(anna, ben, "Nach dem Umstieg")
+        ben.s.reload()
+        ben.entsperre()
+        ben.chat()
+        ben.warte("Nach dem Umstieg, Anna 2")
+        gut("neue Fassung ueber die alte: nichts fehlt, und es geht weiter")
+        return
+    _zeilen(anna, ben)
     if KURZ:
         _meldungen(anna, ben, art)
         _stoerungen(anna, ben, proben)
+        _voller_speicher(anna, ben)
+        _alter_stand(anna, ben)
         return
 
     # ── Foto mit Ort und Kamera darin ──
@@ -706,6 +736,8 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
 
     if art == "chromium":
         _stoerungen(anna, ben, proben)
+        _voller_speicher(anna, ben)
+    _alter_stand(anna, ben)
 
     # ── Sicherung mit den Dateien darin ──
     ben.tippe("^Einstellungen$")
@@ -984,6 +1016,144 @@ def _stoerungen(anna: Mensch, ben: Mensch, proben: Path) -> None:
     gut("eingefroren bei stehender Leitung: der Anstoss kommt trotzdem", kam == 1, str(kam))
     ben.chat()
     ben.warte("Bist du noch da")
+
+
+def _zeilen(anna: Mensch, ben: Mensch) -> None:
+    """Funktionstest vom 25.12.2026, B-009: Umbrueche gingen verloren."""
+    def tippe_zwei(eins: str, zwei: str) -> None:
+        anna.s.keyboard.insert_text(eins)
+        anna.s.keyboard.press("Shift+Enter")
+        time.sleep(0.3)
+        anna.s.keyboard.insert_text(zwei)
+        time.sleep(0.3)
+        anna.s.keyboard.press("Enter")
+
+    anna.schreibe("^Nachricht$", "Anfang ")
+    tippe_zwei("oben", "unten")
+    ben.warte(r"Anfang oben\nunten")
+    anna.schreibe("^Nachricht$", "eins\nzwei\ndrei")
+    anna.s.keyboard.press("Enter")
+    ben.warte(r"eins\nzwei\ndrei")
+    time.sleep(0.6)
+    gut("mehrere Zeilen, getippt und eingefuegt; die Eingabetaste schickt ab",
+        not anna.finde("^Nachricht$")["t"].count("\n"))
+    # OHNE VORLESEHILFE nimmt Flutter ein anderes Feld. Sie laesst sich nicht wieder
+    # ausschalten; nach dem Neuladen ist sie es, bis jemand den Baum liest.
+    feld, chat = anna.finde("^Nachricht$"), anna.finde("^[A-Z2-7]{4}…")
+    anna.s.goto("about:blank")
+    anna.s.goto(URL)
+    time.sleep(9)
+    anna.s.keyboard.insert_text(anna.passwort)
+    time.sleep(0.5)
+    anna.s.keyboard.press("Enter")
+    time.sleep(7)
+    for n in (chat, feld):
+        anna.s.mouse.click(n["x"], n["y"])
+        time.sleep(1.5)
+    tippe_zwei("ohne Hilfe oben", "ohne Hilfe unten")
+    anna.bild("1-ohne-vorlesehilfe")
+    ben.warte(r"ohne Hilfe oben\nohne Hilfe unten")
+    gut("dasselbe ohne Vorlesehilfe")
+    anna.chat()
+
+
+def _voller_speicher(anna: Mensch, ben: Mensch) -> None:
+    """Funktionstest vom 25.12.2026, B-001: Bens Browser nimmt nichts mehr an, beide
+    schreiben, und dann laedt er neu. Danach fehlten Nachrichten, auch solche, die
+    bei Anna "Gelesen" hiessen, und der Chat blieb fuer immer still."""
+    ben.chat()
+    anna.chat()
+    cdp = ben.k.new_cdp_session(ben.s)
+    ort = {"origin": f"http://localhost:{SEITE}"}
+    cdp.send("Storage.overrideQuotaForOrigin", {**ort, "quotaSize": 1})
+    time.sleep(33)
+    t0 = time.time()
+    ben.sage("Ben bei vollem Speicher")
+    ben.warte("kann gerade nichts speichern", 30)
+    gut("Speicher voll: der Chat sagt es", dazu=f"nach {time.time() - t0:.1f} s")
+    for i in (1, 2, 3):
+        anna.sage(f"Anna bei vollem Speicher {i}")
+    ben.warte("Anna bei vollem Speicher 3")
+    ben.sage("Ben noch einmal")
+    ben.warte("^Nicht gesendet")
+    time.sleep(4)
+    ben.bild("9-speicher-voll")
+    anna.bild("9-ben-ist-voll")
+    gut("und nichts ging hinaus, auch keine Quittung",
+        not anna.finde("Ben bei vollem|Ben noch einmal")
+        and not anna.finde("vollem Speicher 3.*(Zugestellt|Gelesen)"))
+    ben.s.reload()
+    ben.entsperre()
+    ben.chat()
+    for i in (1, 2, 3):
+        ben.warte(f"Anna bei vollem Speicher {i}")
+    gut("neu geladen: Annas Nachrichten kommen noch einmal")
+    cdp.send("Storage.overrideQuotaForOrigin", ort)
+    ende = time.time() + 60
+    while time.time() < ende and ben.finde("kann gerade nichts speichern"):
+        time.sleep(1)
+    _hin_und_her(anna, ben, "Wieder Platz")
+    gut("wieder Platz: der Chat geht in beide Richtungen weiter")
+
+
+def _hin_und_her(anna: Mensch, ben: Mensch, was: str) -> None:
+    for i in (1, 2):
+        anna.sage(f"{was}, Anna {i}")
+        ben.warte(f"{was}, Anna {i}")
+        ben.sage(f"{was}, Ben {i}")
+        anna.warte(f"{was}, Ben {i}")
+
+
+# Die ganze Datenbank von SQLite in IndexedDB, heraus und wieder hinein.
+STAND = """async (hinein) => {
+  const db = await new Promise((ja, nein) => { const f = indexedDB.open('bitdm');
+    f.onsuccess = () => ja(f.result); f.onerror = () => nein(f.error); });
+  const t = db.transaction(['files', 'blocks'], hinein ? 'readwrite' : 'readonly');
+  const fertig = new Promise((ja, nein) => { t.oncomplete = ja; t.onabort = () => nein(t.error); });
+  const aus = {};
+  for (const wo of ['files', 'blocks']) {
+    const l = t.objectStore(wo);
+    if (hinein) {
+      l.clear();
+      for (const [k, w] of hinein[wo]) l.put(wo === 'files' ? w : Uint8Array.from(atob(w), (c) => c.charCodeAt(0)).buffer, k);
+    } else {
+      const f = l.openCursor(); aus[wo] = [];
+      f.onsuccess = () => { const c = f.result; if (!c) return;
+        aus[wo].push([c.key, wo === 'files' ? c.value : btoa(String.fromCharCode(...new Uint8Array(c.value)))]); c.continue(); };
+    }
+  }
+  await fertig;
+  db.close();
+  return aus;
+}"""
+
+
+def _alter_stand(anna: Mensch, ben: Mensch) -> None:
+    """Ben steht auf einem aelteren Stand, als Anna kennt. Beide Chats sagen es, und
+    ein Knopf bringt sie wieder zusammen (core/sitzung_gestoert.dart)."""
+    ben.chat()
+    anna.chat()
+    _hin_und_her(anna, ben, "Vorher")
+    time.sleep(3)
+    alt = ben.s.evaluate(STAND)
+    _hin_und_her(anna, ben, "Dazwischen")
+    ben.s.goto(f"http://localhost:{SEITE}/health")
+    ben.s.evaluate(STAND, alt)
+    ben.s.goto(URL)
+    ben.entsperre()
+    ben.chat()
+    gut("zurueckgesetzt: Ben kennt das Letzte nicht mehr", not ben.finde("Dazwischen, Anna 2"))
+    anna.sage("Liest du mich")
+    ben.warte("gerade nicht lesen", 60)
+    anna.warte("gerade nicht lesen", 60)
+    ben.bild("10-alter-stand")
+    anna.bild("10-alter-stand")
+    gut("alter Stand: beide Chats sagen es", not ben.finde("Liest du mich"))
+    ben.tippe("Verschl.sselung erneuern")
+    ben.warte("Liest du mich", 60)
+    _hin_und_her(anna, ben, "Erneuert")
+    gut("erneuert: was nicht ankam, kommt nach, und es geht weiter",
+        not ben.finde("gerade nicht lesen") and not anna.finde("gerade nicht lesen"))
 
 
 def _echter_anstoss(anna: Mensch, ben: Mensch) -> None:

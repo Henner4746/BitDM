@@ -33,6 +33,7 @@ extension _VerlaufTeile on _HomeState {
       sprung: sprung == null || sprung.chatId != cid
           ? null
           : (nachrichtId: sprung.nachrichtId, nr: sprung.nr),
+      zumNeuen: sprung?.zumNeuen ?? false,
       sprungGenommen: st.sprungGenommen,
     );
   }

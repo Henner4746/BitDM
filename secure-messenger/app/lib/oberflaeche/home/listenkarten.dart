@@ -24,6 +24,13 @@ extension _Listenkarten on _HomeState {
   /// Fassung kann warten.
   List<Widget> _listenKarten() {
     final karten = <Widget>[
+        // ZUERST: es geht gerade gar nichts hinaus.
+        if (st.speicherKlemmt)
+          Padding(
+            key: const ValueKey('speicher-voll'),
+            padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
+            child: webHinweis(t('n_browser.speicherVoll')),
+          ),
         // NICHT IN DER GERAETELISTE: Code eingeben oder alle anderen abmelden
         // (geraete_seite.dart). Ohne das stuende hier nur "keine Verbindung".
         if (_geraetFehlt)

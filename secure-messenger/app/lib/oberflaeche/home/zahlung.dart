@@ -78,7 +78,7 @@ extension _Zahlung on _HomeState {
               const SizedBox(height: 10),
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Expanded(
-                  child: TextField(
+                  child: Feldname(t('payReqTarget_${waehrung.code}'), TextField(
                     key: const ValueKey('zahlung-ziel'),
                     controller: ziel,
                     maxLines: waehrung == Waehrung.bitcoin ? 1 : 3,
@@ -89,13 +89,17 @@ extension _Zahlung on _HomeState {
                     style: mono(size: 12.5, color: p.ink),
                     decoration: feld(t('payReqTarget_${waehrung.code}')),
                     onChanged: geaendert,
-                  ),
+                  )),
                 ),
                 TextButton(
                   onPressed: () async {
-                    final d = await Clipboard.getData(Clipboard.kTextPlain);
-                    if (d?.text == null) return;
-                    ziel.text = d!.text!;
+                    final text = await _ablageText();
+                    if (text.isEmpty) {
+                      _hinweis(t('n_einstieg.ablageNichts'),
+                          dauer: const Duration(seconds: 4));
+                      return;
+                    }
+                    ziel.text = text;
                     geaendert(ziel.text);
                   },
                   child: Text(t('payReqPaste')),

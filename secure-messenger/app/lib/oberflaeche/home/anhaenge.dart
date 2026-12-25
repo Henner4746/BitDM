@@ -604,7 +604,7 @@ extension _Anhaenge on _HomeState {
               AnhangZustand.da when a.pfad == null => ConstrainedBox(
                   key: ValueKey('ohne-kopie-${m.id}'),
                   constraints: const BoxConstraints(maxWidth: 220),
-                  child: Text(t('n_anhang.ohneKopie'),
+                  child: Text(t(a.groesse > eigeneKopieBis ? 'n_anhang.ohneKopie' : 'n_anhang.ohneKopiePlatz'),
                       style: mono(size: 10.5, color: p.muted, height: 1.45))),
               AnhangZustand.da => Wrap(spacing: Masse.nah, children: [
                   if (st.dateien.oeffnetFremdes)

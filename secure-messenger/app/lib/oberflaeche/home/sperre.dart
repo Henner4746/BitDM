@@ -782,7 +782,7 @@ extension _Sperre on _HomeState {
           scrollable: true,
           insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
           title: Text(t('n_sperre.nachweisWoerter'), style: _dialogTitel),
-          content: TextField(
+          content: Feldname(t('restoreHint'), TextField(
             controller: phraseCtl,
             maxLines: 4,
             autofocus: true,
@@ -792,7 +792,7 @@ extension _Sperre on _HomeState {
             style: mono(size: 14, color: p.ink, height: 1.5),
             decoration: InputDecoration(
                 hintText: t('restoreHint'), hintStyle: mono(size: 13, color: p.dim)),
-          ),
+          )),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),

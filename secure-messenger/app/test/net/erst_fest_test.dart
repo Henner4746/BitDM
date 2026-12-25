@@ -2,6 +2,10 @@
 // uebersteht (RelayClient.erstFest). Nur der Browser setzt das; gemessen am
 // 22.12.2026: Wer im Browser im falschen Augenblick neu lud, verlor
 // Nachrichten, die beim Absender als zugestellt galten.
+//
+// Und uebersteht er ihn NICHT, geschieht nichts davon (Funktionstest vom
+// 25.12.2026, B-001): bis dahin wartete das Senden nur und schickte dann
+// trotzdem.
 
 import 'dart:async';
 import 'dart:convert';
@@ -70,11 +74,33 @@ void main() {
     expect(beimRelay.single, {'type': 'empfangen', 'ids': [41]});
   });
 
-  test('steht es nicht fest, geht kein Nachweis hinaus', () async {
-    final c = await verbunden(() async => false);
+  test('steht es nicht fest, geht kein Nachweis hinaus, spaeter aber alle', () async {
+    var fest = false;
+    final c = await verbunden(() async => fest);
     c.bestaetigeEmpfang(41);
+    c.bestaetigeEmpfang(42);
     await ruhe();
     expect(beimRelay, isEmpty);
+    fest = true;
+    c.bestaetigeOffene();
+    await ruhe();
+    c.bestaetigeOffene();
+    await ruhe();
+    expect(beimRelay.map((m) => m['ids']), [[41], [42]], reason: 'jeder genau einmal');
+  });
+
+  test('STEHT ES NICHT FEST, GEHT NICHTS EIGENES HINAUS', () async {
+    final c = await verbunden(() async => false);
+    await expectLater(
+        c.sendeAnGeraet('b' * 56, null, Uint8List(3)), throwsA(isA<SpeicherVoll>()));
+    await expectLater(
+        c.send('b' * 56, Uint8List(3)), throwsA(isA<SpeicherVoll>()));
+    await expectLater(
+        c.sendeFluechtig('b' * 56, null, Uint8List(3)), throwsA(isA<SpeicherVoll>()));
+    await ruhe();
+    expect(beimRelay, isEmpty);
+    expect(const SpeicherVoll().nichtsHinaus, isTrue,
+        reason: 'der Relay hat sie nicht: die Wegwahl darf sich nichts merken');
   });
 
   test('Eigenes geht erst hinaus, wenn der Ratchet feststeht', () async {
@@ -84,8 +110,7 @@ void main() {
     final zwei = c.sendeFluechtig('b' * 56, null, Uint8List(3));
     await ruhe();
     expect(beimRelay, isEmpty);
-    // Auch wenn der Browser nichts mehr annimmt, bleibt Schreiben moeglich.
-    fest.complete(false);
+    fest.complete(true);
     await Future.wait([eins, zwei]);
     expect(beimRelay.map((m) => m['type']), ['message', 'message']);
   });
@@ -113,8 +138,11 @@ void main() {
     final web = File('lib/core/store/sqlite_zugang_web.dart').readAsStringSync();
     final geraet = File('lib/core/store/sqlite_zugang_native.dart').readAsStringSync();
     final kern = File('lib/core/real_messenger_core.dart').readAsStringSync();
-    expect(web, contains('_festigkeit?.bisJetzt()'));
+    expect(web, contains('_dateisystem?.bisJetzt()'));
     expect(geraet, contains('get bisAllesFest => null;'));
-    expect(kern, contains('erstFest: bisAllesFest'));
+    expect(kern, contains('erstFest: speicherlage.bisAllesFest'));
+    // Jeder Weg hinaus, der sich auf den eigenen Speicher verlaesst.
+    final relay = File('lib/core/net/relay_client.dart').readAsStringSync();
+    expect(RegExp(r'await _nurWennFest\(\);').allMatches(relay), hasLength(5));
   });
 }

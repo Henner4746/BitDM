@@ -60,6 +60,35 @@ void main() {
     expect(u.core.wiederhergestelltUnbekannt, isFalse);
   });
 
+  // Funktionstest vom 25.12.2026, B-005: ohne Neustart nach "Alles loeschen"
+  // behielt der Kern die Geraetekennung der alten Identitaet und fragte den
+  // Relay deshalb gar nicht erst.
+  test('NACH "ALLES LOESCHEN" OHNE NEUSTART: derselbe Hinweis', () async {
+    final u = await leer('geloescht');
+    await u.core.createIdentity();
+    await u.core.connect();
+    await u.core.wipeEverything();
+    await u.core.restoreIdentity(Bip39.generate());
+    await u.core.connect();
+    expect(u.core.wiederhergestelltUnbekannt, isTrue);
+  });
+
+  test('UND MIT DEN EIGENEN WOERTERN BEKOMMT ES EINE EIGENE KENNUNG', () async {
+    final alt = await leer('erstes');
+    final woerter = await alt.core.createIdentity();
+    await alt.core.connect();
+
+    final u = await leer('zweites');
+    await u.core.createIdentity();
+    await u.core.connect();
+    await u.core.wipeEverything();
+    await u.core.restoreIdentity(woerter);
+    await u.core.connect();
+    expect(alt.core.geraetId, 1);
+    expect(u.core.geraetId, isNot(1),
+        reason: 'zwei Geraete mit derselben Kennung nehmen sich beim Relay die Post weg');
+  });
+
   test('DIE ECHTEN WOERTER EINER BENUTZTEN IDENTITAET: KEIN HINWEIS', () async {
     final alt = await leer('alt');
     final woerter = await alt.core.createIdentity();
