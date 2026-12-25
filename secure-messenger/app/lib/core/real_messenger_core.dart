@@ -5742,6 +5742,7 @@ class RealMessengerCore implements MessengerCore {
     // des Nachversands — und bleibt dort auch ueber einen Neustart, wenn
     // gerade keine Verbindung da ist.
     chats.setzeStatus(contactId, myId, messageId, MessageStatus.sending);
+    if (m.geplantFuer != null) _vermerkeVersuch(contactId, messageId, true);
     _meldeStatus(MessageStatusUpdate(
         messageId: messageId,
         chatId: contactId,
@@ -5772,8 +5773,65 @@ class RealMessengerCore implements MessengerCore {
   @override
   Future<bool> loescheGeplante(String contactId, String messageId) async {
     _fordereChat(contactId);
-    if (_chats!.geplanteIn(contactId).every((m) => m.id != messageId)) return false;
+    if (!_geplanteNochHier(contactId, messageId)) return false;
     await loescheFuerMich(contactId, messageId);
+    return true;
+  }
+
+  /// Ob diese geplante Nachricht NACHWEISLICH noch nicht hinausging: ihre Zeit
+  /// ist nicht da, oder sie ist da, und seither wurde nichts verschickt.
+  ///
+  /// Bis 25.12.2026 zaehlte nur die Zeit. Ohne Netz hiess es dann "schon
+  /// gesendet", obwohl die Nachricht noch hier lag.
+  bool _geplanteNochHier(String chat, String id) {
+    final m = _chats!.nachricht(chat, myId, id);
+    final um = m?.geplantFuer;
+    if (m == null || um == null || m.widerrufen || m.status != MessageStatus.sending) {
+      return false;
+    }
+    return um.isAfter(DateTime.now()) ||
+        !(m.schonBeimRelay ||
+            m.schonInDerNaehe ||
+            _versuchteGeplante().contains(_reiseKennung(chat, id)));
+  }
+
+  /// Geplante, deren Versand begonnen hat und die danach noch hier liegen. Sie
+  /// KOENNEN unterwegs sein: die Quittung ging verloren, in der Gruppe fehlt nur
+  /// einer, oder BitDM wurde mittendrin beendet.
+  ///
+  /// AUF DER PLATTE, BEVOR ETWAS HINAUSGEHT ([_versucheZuSendenJetzt]), und nur
+  /// dann wieder gestrichen, wenn sicher nichts hinausging.
+  static const _geplantVersucht = 'geplant_versucht';
+
+  Set<String> _versuchteGeplante() {
+    try {
+      final j = jsonDecode(_db?.meta(_geplantVersucht) ?? '[]');
+      return {if (j is List) for (final e in j) if (e is String) e};
+    } on FormatException {
+      return {};
+    }
+  }
+
+  /// Setzt oder streicht den Vermerk. Rueckgabe: ob sich etwas aenderte. Was
+  /// nicht mehr wartet, faellt dabei heraus.
+  bool _vermerkeVersuch(String chat, String id, bool versucht) {
+    final k = _reiseKennung(chat, id);
+    final alle = _versuchteGeplante();
+    if (alle.contains(k) == versucht) return false;
+    bool wartet(String e) {
+      final i = e.indexOf(' ');
+      return i > 0 &&
+          _chats?.nachricht(e.substring(0, i), myId, e.substring(i + 1))?.status ==
+              MessageStatus.sending;
+    }
+
+    _setzeMeta(
+        _geplantVersucht,
+        jsonEncode([
+          for (final e in alle)
+            if (e != k && wartet(e)) e,
+          if (versucht) k,
+        ]));
     return true;
   }
 
@@ -5839,7 +5897,9 @@ class RealMessengerCore implements MessengerCore {
       String contactId, String messageId, DateTime? um) async {
     _fordereChat(contactId);
     final jetzt = DateTime.now().toUtc();
-    if (!_chats!.verschiebeGeplante(contactId, myId, messageId, um ?? jetzt, jetzt)) {
+    if (!_geplanteNochHier(contactId, messageId) ||
+        !_chats!.verschiebeGeplante(contactId, myId, messageId, um ?? jetzt, jetzt,
+            auchFaellige: true)) {
       return false;
     }
     _planeGeplante();
@@ -6027,7 +6087,7 @@ class RealMessengerCore implements MessengerCore {
   /// 25.09.2026 kam hier `relay` zurueck, und eine liegengebliebene Nachricht
   /// wurde als "gesendet" gezeigt, obwohl sie niemand bekam.
   Future<Wegbescheid> _sendeAnGruppe(String gid, Payload p,
-      {String? nachricht}) async {
+      {String? nachricht, _Spur? spur}) async {
     final g = _chats?.gruppe(gid);
     final store = _store;
     if (g == null || store == null) {
@@ -6058,7 +6118,7 @@ class RealMessengerCore implements MessengerCore {
       try {
         final stand = _Geraetestand();
         final b = await _sendePayload(m, huelle,
-            spiegeln: false, nachricht: nachricht, chat: gid, stand: stand);
+            spiegeln: false, nachricht: nachricht, chat: gid, stand: stand, spur: spur);
         // DER RELAY KENNT DIE ADRESSE NICHT MEHR: dasselbe wie das 404 unten, nur
         // mit bestehender Sitzung. Bis 25.12.2026 blieb hier jede Nachricht der
         // Gruppe auf der Uhr stehen, wenn ein Mitglied "Alles loeschen" gedrueckt
@@ -6087,6 +6147,7 @@ class RealMessengerCore implements MessengerCore {
       }
     }
     if (!schon.contains(myId) && _hatEigeneGeraete(store)) {
+      if (_relay?.isConnected ?? false) spur?.vielleichtHinaus = true;
       final stand = await _anEigene(store, huelle);
       // Was jetzt fehlt, holt der Nachversand einzeln nach. In dieser Schleife
       // nicht noch einmal: sie liefe nur, solange auch ein MITGLIED fehlt.
@@ -7442,14 +7503,30 @@ class RealMessengerCore implements MessengerCore {
       }
       return;
     }
+    final spur = _Spur();
+    var vermerkt = false;
+    // Sicher nichts hinausgegangen: dann darf man sie weiter loeschen und
+    // verschieben ([_geplanteNochHier]).
+    void nichtsHinaus() {
+      if (vermerkt && !spur.vielleichtHinaus) {
+        _vermerkeVersuch(an, eigeneNachricht!, false);
+      }
+    }
+
     try {
+      if (eigeneNachricht != null &&
+          _chats?.nachricht(an, myId, eigeneNachricht)?.geplantFuer != null) {
+        vermerkt = _vermerkeVersuch(an, eigeneNachricht, true);
+      }
       final bescheid = _istGruppe(an)
-          ? await _sendeAnGruppe(an, p, nachricht: eigeneNachricht)
+          ? await _sendeAnGruppe(an, p, nachricht: eigeneNachricht, spur: spur)
           : await _sendePayload(an, p,
               schonBeimRelay: schonBeimRelay,
               schonInDerNaehe: schonInDerNaehe,
-              nachricht: eigeneNachricht);
+              nachricht: eigeneNachricht,
+              spur: spur);
       if (bescheid.weg == Weg.liegt) {
+        nichtsHinaus();
         // DER VERMERK GEHOERT AUF DIE PLATTE, BEVOR IRGENDETWAS ANDERES
         // PASSIERT. Er ist das Einzige, was Regel 2 ueber diesen Versuch
         // hinaus traegt: die Wegwahl lebt nur einen Versand lang, der naechste
@@ -7518,6 +7595,11 @@ class RealMessengerCore implements MessengerCore {
       }
     } catch (e) {
       _schreibenScheiterte(e);
+      try {
+        nichtsHinaus();
+      } on Object {
+        // Dann bleibt der Vermerk, und es heisst "vielleicht unterwegs".
+      }
       if (!vorlaeufig) _bleibtLiegen(an, eigeneNachricht);
     }
   }
@@ -7535,6 +7617,7 @@ class RealMessengerCore implements MessengerCore {
     final m = chats.nachricht(chat, myId, messageId);
     if (m == null || m.kind == MessageKind.anhang) return false;
     if (!chats.setzeNochmal(chat, myId, messageId)) return false;
+    if (m.geplantFuer != null) _vermerkeVersuch(chat, messageId, true);
     _bleibtLiegen(chat, messageId);
     _stosseNachversandAn();
     return true;
@@ -7617,6 +7700,7 @@ class RealMessengerCore implements MessengerCore {
     // etwas nachreichen ([Nachzuegler]).
     String? nachricht,
     String? chat,
+    _Spur? spur,
   }) async {
     stand ??= _Geraetestand();
     final store = _store;
@@ -7765,6 +7849,10 @@ class RealMessengerCore implements MessengerCore {
         // das Festschreiben erst nach dem Senden. Es steht mit in der Sperre
         // ([_signalExklusiv]), damit kein Schnappschuss dazwischenfaehrt.
         final umschlag = Envelope.of(ct).toBytes();
+        // Bis der Bescheid da ist, gilt "vielleicht hinaus". Wirft es hier,
+        // bleibt es dabei.
+        final schonHinaus = spur?.vielleichtHinaus ?? false;
+        spur?.vielleichtHinaus = true;
         final bescheid =
             await Wegwahl(
               relay: _RelayAusgang(_relay, g,
@@ -7800,9 +7888,13 @@ class RealMessengerCore implements MessengerCore {
         // DERSELBE UMSCHLAG, kein zweiter: er ist schon verschluesselt, und
         // liegen bliebe er ohnehin nur hier. Wie der Nahbereich nur fuer
         // Geraet 1 ([_darfFunken]).
-        if (bescheid.weg == Weg.liegt && g == 1) {
-          _gibAufReise(an, umschlag, nachricht, p.kind);
-        }
+        final reist = bescheid.weg == Weg.liegt && g == 1 && _darfReisen(an, nachricht, p.kind);
+        if (reist) _gibAufReise(an, umschlag, nachricht, p.kind);
+        spur?.vielleichtHinaus = schonHinaus ||
+            reist ||
+            bescheid.weg != Weg.liegt ||
+            bescheid.beimRelay ||
+            bescheid.inDerNaehe;
         if (bescheid.weg != Weg.liegt) {
           stand.draussen.add(g);
           _platzVoll.remove('$an:$g');
@@ -8593,6 +8685,16 @@ class RealMessengerCore implements MessengerCore {
       // AUF EINEM ANDEREN GERAET BLOCKIERT: der Chat steht hier noch, und eine
       // geplante Nachricht darin ginge sonst zur Stunde trotzdem hinaus.
       if (chats.istBlockiert(m.chatId)) continue;
+
+      // WAEHREND EINE ANDERE HINAUSGING, KANN DIESE GELOESCHT ODER VERSCHOBEN
+      // WORDEN SEIN. Die Liste ist von vorhin; ohne das hier ginge sie trotzdem.
+      final heute = chats.nachricht(m.chatId, myId, m.id);
+      if (heute == null ||
+          heute.widerrufen ||
+          heute.status != m.status ||
+          heute.geplantFuer != m.geplantFuer) {
+        continue;
+      }
 
       // Vorlaeufige nur ueber den Relay — siehe oben. Ist er gerade nicht
       // da, beim naechsten Verbinden.
@@ -9471,6 +9573,12 @@ class RealMessengerCore implements MessengerCore {
 /// Ende dieses Versands. Siehe [RealMessengerCore._sendeAnGruppe].
 class _KeinMitgliedMehr implements Exception {
   const _KeinMitgliedMehr();
+}
+
+/// Ob bei einem Versand etwas hinausgegangen sein KANN. Ein Fehlschlag allein
+/// sagt das nicht ([Wegbescheid.beimRelay]).
+class _Spur {
+  bool vielleichtHinaus = false;
 }
 
 /// Welches Geraet eines Empfaengers einen Umschlag hat und welches nicht.

@@ -29,10 +29,11 @@ void main() {
     await tester.longPressAt(tester.getTopLeft(sendeknopf) + amSendeRand);
     await warte(tester);
     // Tag und Uhrzeit so lassen, wie sie vorgeschlagen sind.
-    for (var i = 0; i < 2; i++) {
-      await tester.tap(find.text('OK'));
-      await warte(tester);
-    }
+    await tester.tap(find.text('OK'));
+    await warte(tester);
+    await tester.tap(find.byWidgetPredicate((w) => w is Text &&
+        [for (final s in ['de', 'en']) textFuer(s, 'n_meldungen.uhrFertig')].contains(w.data)));
+    await warte(tester);
   }
 
   for (final (groesse, schrift, sprache) in [

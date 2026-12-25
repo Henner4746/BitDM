@@ -62,11 +62,14 @@ class ZeitKern extends VerlaufKern {
               if (m.geplantFuer?.isAfter(DateTime.now()) ?? false) m,
         ];
 
+  /// Der Kern sagt beim Verschieben "zu spaet".
+  bool zuSpaet = false;
+
   @override
   Future<bool> verschiebeGeplante(
       String contactId, String messageId, DateTime? um) async {
     final i = _stelleVon(messageId);
-    if (i < 0) return false;
+    if (i < 0 || zuSpaet) return false;
     final m = verlauf[i];
     verlauf[i] = Message(
         id: m.id, chatId: m.chatId, senderId: m.senderId, text: m.text,

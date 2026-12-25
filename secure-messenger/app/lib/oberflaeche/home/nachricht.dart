@@ -295,10 +295,7 @@ extension _Nachricht on _HomeState {
       } on MessengerException {
         // Inzwischen gesperrt oder der Chat ist weg.
       }
-      if (!weg) {
-        _hinweis(t('n_zeit.geplantZuSpaet'));
-        return;
-      }
+      if (!weg) return _sageZuSpaet(cid, m.id);
     } else {
       await st.loescheFuerMich(cid, m.id);
     }
