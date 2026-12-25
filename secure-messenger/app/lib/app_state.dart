@@ -269,10 +269,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   DateTime? _getrenntSeit;
 
   /// Ob die eigene Anfrage an [k] noch hier liegt: gestellt, seit keine
-  /// Verbindung steht. Beim Verbinden geht sie hinaus.
+  /// Verbindung steht, auch vor einem Neustart. Beim Verbinden geht sie hinaus.
   bool anfrageWartetAufNetz(Contact k) =>
       k.state == ContactState.outgoingPending &&
-      (_getrenntSeit?.isBefore(k.addedAt) ?? false);
+      ((_getrenntSeit?.isBefore(k.addedAt) ?? false) ||
+          verbindung != ConnectionState.online &&
+              (_echt?.anfrageUngesendet(k.id) ?? false));
 
   /// Wann zuletzt etwas vom Server kam.
   DateTime? get zuletztGehoert => _echt?.zuletztGehoert;

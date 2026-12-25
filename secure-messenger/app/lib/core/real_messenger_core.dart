@@ -4738,6 +4738,10 @@ class RealMessengerCore implements MessengerCore {
     }
   }
 
+  /// Ob die eigene Anfrage an [adresse] noch nie hinausging.
+  bool anfrageUngesendet(String adresse) =>
+      _chats?.ungesendeteAnfragen().contains(adresse) ?? false;
+
   void _frageAn(String adresse) => unawaited(_versucheZuSenden(
       adresse,
       Payload.control(
@@ -4799,6 +4803,7 @@ class RealMessengerCore implements MessengerCore {
       state: ContactState.outgoingPending,
     );
     _chats!.speichereKontakt(kontakt);
+    _chats!.merkeAnfrageUngesendet(adresse, true);
     // Er soll sich sofort finden lassen und nicht erst nach einem Neustart.
     // NICHT abgewartet: das Anlegen eines Kontakts darf nicht am Funk haengen.
     unawaited(_richteNaheEin());
@@ -7304,6 +7309,9 @@ class RealMessengerCore implements MessengerCore {
         }
         if (!vorlaeufig) _bleibtLiegen(an, eigeneNachricht);
         return;
+      }
+      if (p.kind == PayloadKind.contactRequest) {
+        _chats?.merkeAnfrageUngesendet(an, false);
       }
       if (eigeneNachricht != null) {
         // DAS ZEICHEN ENTSTEHT HIER und nirgends sonst: erst jetzt steht fest,

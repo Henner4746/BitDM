@@ -208,6 +208,8 @@ class ChatRepository {
       // liegenbleiben, und eine neue Anfrage faengt von vorn an.
       final ruht = ruhendeAnfragen();
       if (ruht.remove(adresse)) _schreibeRuhende(raw, ruht);
+      final ungesendet = ungesendeteAnfragen();
+      if (ungesendet.remove(adresse)) _schreibeUngesendete(raw, ungesendet);
       // UND SEIN LOESCHRECHT. Bis 25.09.2026 blieb ein entfernter Kontakt in
       // der Liste der Vertrauten stehen: wer ihn rauswarf, weil er ihm nicht
       // mehr traute, liess ihm ausgerechnet die Stimme fuer "loesch dieses
@@ -1363,8 +1365,23 @@ class ChatRepository {
   /// in der Liste stehen, werden aber nicht mehr wiederholt — siehe
   /// [RealMessengerCore._lehnteAb]. In der Datenbank, denn wiederholt wird
   /// gerade nach einem Neustart.
-  Set<String> ruhendeAnfragen() {
-    final roh = db.meta('anfragen_ruhen');
+  Set<String> ruhendeAnfragen() => _adressen('anfragen_ruhen');
+
+  /// Eigene Anfragen, die noch nie hinausgingen. Steht in der Datenbank, damit
+  /// die Oberflaeche es auch nach einem Neustart ohne Netz weiss.
+  Set<String> ungesendeteAnfragen() => _adressen('anfragen_ungesendet');
+
+  void merkeAnfrageUngesendet(String adresse, bool ja) {
+    final alle = ungesendeteAnfragen();
+    if (!(ja ? alle.add(adresse) : alle.remove(adresse))) return;
+    db.transaction((raw) => _schreibeUngesendete(raw, alle));
+  }
+
+  static void _schreibeUngesendete(CommonDatabase raw, Set<String> alle) =>
+      _schreibeAdressen(raw, 'anfragen_ungesendet', alle);
+
+  Set<String> _adressen(String schluessel) {
+    final roh = db.meta(schluessel);
     if (roh == null || roh.isEmpty) return <String>{};
     try {
       return (jsonDecode(roh) as List).whereType<String>().toSet();
@@ -1386,10 +1403,14 @@ class ChatRepository {
   }
 
   static void _schreibeRuhende(CommonDatabase raw, Set<String> alle) =>
+      _schreibeAdressen(raw, 'anfragen_ruhen', alle);
+
+  static void _schreibeAdressen(
+          CommonDatabase raw, String schluessel, Set<String> alle) =>
       raw.execute(
           'INSERT INTO meta (key, value) VALUES (?,?) '
           'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-          ['anfragen_ruhen', jsonEncode(alle.toList())]);
+          [schluessel, jsonEncode(alle.toList())]);
 
   /// Ersetzt den Text einer EIGENEN Nachricht — fuer [geheimeNachrichten]
   /// nach der Zustellung. Anders als [bearbeite] ohne Zaehler und Frist: das
