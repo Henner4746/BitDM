@@ -460,6 +460,20 @@ class Mensch:
             time.sleep(0.3)
         raise AssertionError(f"{self.name}: nicht zu erreichen: {muster}")
 
+    def blaettere_hoch(self, muster: str) -> None:
+        """Im Verlauf nach oben, bis es dasteht: was weiter weg ist, kennt auch der
+        Vorlesebaum nicht."""
+        self.warte("^Nachricht$")
+        for _ in range(60):
+            if any(re.search(muster, n["t"]) and n["x"] > 330 and 80 < n["y"] < 640
+                   for n in self.baum()):
+                return
+            self.s.mouse.move(790, 400)
+            self.s.mouse.wheel(0, -350)
+            time.sleep(0.5)
+        self.bild("fehler")
+        raise AssertionError(f"{self.name}: im Verlauf nicht zu finden: {muster}")
+
     def speichere(self, welche: str) -> tuple[str, bytes]:
         """Den Anhang mit diesem Namen, ueber "Speichern" und "Speichern unter"."""
         # Rechts in der Unterhaltung, nicht links in der Liste. Das kleinste
@@ -788,7 +802,7 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     if ben.finde("^Jetzt nicht$"):
         ben.tippe("^Jetzt nicht$")
     ben.tippe("^[A-Z2-7]{4}…")
-    ben.warte("Größe\\.bin", 60)
+    ben.blaettere_hoch("Größe\\.bin")
     ben.bild("8-aus-der-sicherung")
     name, da = ben.speichere("Größe\\.bin")
     gut("aus der Sicherung sind auch die Dateien wieder da", sha(da) == sha(gross.read_bytes()), name)
