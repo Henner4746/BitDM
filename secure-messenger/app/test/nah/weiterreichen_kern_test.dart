@@ -10,6 +10,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:bitdm/core/crypto/address.dart';
+import 'package:bitdm/core/net/prekey_bundle_bridge.dart';
 import 'package:bitdm/core/models.dart';
 import 'package:bitdm/core/nah/leuchtfeuer.dart';
 import 'package:bitdm/core/nah/nahbereich.dart';
@@ -17,7 +18,10 @@ import 'package:bitdm/core/nah/rucksack.dart';
 import 'package:bitdm/core/nah/weiterreichen.dart';
 import 'package:bitdm/core/net/envelope.dart';
 import 'package:bitdm/core/net/payload.dart';
+import 'package:bitdm/core/net/relay_client.dart';
+import 'package:bitdm/core/net/relay_protocol.dart';
 import 'package:bitdm/core/real_messenger_core.dart';
+import 'package:bitdm/core/store/signal_store.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -207,7 +211,7 @@ void main() {
     await warteBis(() => kern.weiterFuerTest!.rucksack.pakete.isEmpty);
     final m = await letzte();
     expect(m.status, MessageStatus.delivered);
-    expect(m.ueberNaehe, isTrue, reason: 'kein Server war beteiligt');
+    expect(m.ueberNaehe, isFalse, reason: 'das Zeichen hiesse "direkt"');
   });
 
   test('ZUGESTELLT HEISST ERLEDIGT: ist der Relay wieder da, geht es nicht noch '
@@ -305,10 +309,134 @@ void main() {
     final m = await letzte();
     expect(m.text, 'hallo ueber drei Ecken');
     expect(m.isMine, isFalse);
-    expect(m.ueberNaehe, isTrue);
+    expect(m.ueberNaehe, isFalse, reason: 'das Zeichen hiesse "direkt"');
     await begegne(kern.weiterFuerTest!, 'wir', fremder, 'fremd');
     await begegne(fremder, 'fremd', annas, 'anna');
     expect(annaZugestellt, ['k1']);
+  });
+
+  // ─────────────────────────────── dieselbe Nachricht kommt zweimal
+  //
+  // Einmal ueber den Relay und spaeter noch einmal mit einem Fremden, jedes Mal
+  // neu verschluesselt. Signal haelt das fuer zwei Nachrichten.
+
+  Future<void> ueberRelay(Uint8List umschlag) async {
+    relay!.herein(RelayMessage(
+        from: anna.adresse, ciphertext: umschlag, at: DateTime.now(), q: 1));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+
+  int imVerlauf(String text) => kern.ablageFuerTest.db.raw
+      .select('SELECT 1 FROM messages WHERE body = ?', [text]).length;
+
+  Future<void> zweiteKopieKommt(String id, String text) async {
+    await annaSchreibt(await annasUmschlag(id, text), 'k-$id');
+    await warteBis(() => kern.weiterFuerTest!.rucksack.gemerkt
+        .any((g) => g.quittung != null));
+  }
+
+  test('GELESEN UND GELOESCHT: die zweite Kopie bleibt draussen, und Anna '
+      'bekommt trotzdem ihre Bestaetigung', () async {
+    await schalte();
+    await sitzung();
+    await kern.connect();
+    await ueberRelay(await annasUmschlag('m1', 'nur einmal'));
+    expect(imVerlauf('nur einmal'), 1);
+    await kern.loescheFuerMich(anna.adresse, 'm1');
+    await zweiteKopieKommt('m1', 'nur einmal');
+    expect(imVerlauf('nur einmal'), 0);
+    await begegne(kern.weiterFuerTest!, 'wir', fremder, 'fremd');
+    await begegne(fremder, 'fremd', annas, 'anna');
+    expect(annaZugestellt, ['k-m1']);
+  });
+
+  test('NOCH IM VERLAUF: die zweite Kopie legt nichts Zweites an', () async {
+    await schalte();
+    await sitzung();
+    await kern.connect();
+    await ueberRelay(await annasUmschlag('m1', 'steht noch da'));
+    await zweiteKopieKommt('m1', 'steht noch da');
+    expect(imVerlauf('steht noch da'), 1);
+  });
+
+  test('GELOESCHT NACH DEM EINSCHALTEN, angekommen davor: auch das zaehlt',
+      () async {
+    await schalte(weiter: false);
+    await sitzung();
+    await kern.connect();
+    await ueberRelay(await annasUmschlag('m1', 'von vorher'));
+    await schalte();
+    await kern.loescheFuerMich(anna.adresse, 'm1');
+    await zweiteKopieKommt('m1', 'von vorher');
+    expect(imVerlauf('von vorher'), 0);
+  });
+
+  test('ZURUECKGENOMMEN, BEVOR SIE ANKAM: sie bleibt draussen', () async {
+    await schalte();
+    await sitzung();
+    await kern.connect();
+    await ueberRelay(Envelope.of(await chiffreVon(anna.store).encrypt(
+            adr(kern.myId),
+            Payload.control(
+                PayloadKind.widerruf, 'w1', DateTime.now().toUtc(),
+                refs: ['m1']).toBytes()))
+        .toBytes());
+    await zweiteKopieKommt('m1', 'doch lieber nicht');
+    expect(imVerlauf('doch lieber nicht'), 0);
+  });
+
+  test('SELBST ZURUECKGENOMMEN: sie wird keinem mehr angeboten', () async {
+    await schalte();
+    await sitzung();
+    await kern.sendMessage(anna.adresse, 'vergiss das');
+    final wir = kern.weiterFuerTest!;
+    await warteBis(() => wir.rucksack.pakete.isNotEmpty);
+    await kern.widerrufe(anna.adresse, (await letzte()).id);
+    await rundgang();
+    expect(wir.rucksack.pakete, isEmpty);
+    expect(annaBekam, isEmpty);
+  });
+
+  test('ANNAS ZWEITES GERAET bekommt sie nachgereicht', () async {
+    await schalte();
+    await sitzung();
+    final tablet = BitdmSignalStore(identity: anna.identitaet);
+    await bauerVon(kern.signalStoreFuerTest).processPreKeyBundle(
+        adr(anna.adresse, 2),
+        PreKeyBundleBridge.fromRelay(
+            RelayBundleResponse.fromJson({
+          ...await legePrekeysAb(tablet),
+          'user_id': anna.adresse,
+          'identity_key': identitaetB64(tablet),
+        })));
+    await kern.sendMessage(anna.adresse, 'fuer alle deine Geraete');
+    await warteBis(() => kern.weiterFuerTest!.rucksack.pakete.isNotEmpty);
+    await rundgang();
+    annas.verarbeitet(annaBekam.single);
+    await rueckweg();
+    final m = await letzte();
+    expect(m.status, MessageStatus.delivered);
+    final n = kern.ablageFuerTest.nachzuegler().single;
+    expect((n.an, n.id), (anna.adresse, m.id));
+    expect(n.geraete, {2});
+  });
+
+  test('DIE PLATTE IST VOLL: keine Bestaetigung, auch spaeter nicht', () async {
+    await schalte();
+    await sitzung();
+    final raw = kern.ablageFuerTest.db.raw;
+    raw.execute('CREATE TRIGGER voll BEFORE INSERT ON messages '
+        "BEGIN SELECT RAISE(ABORT, 'voll'); END");
+    await annaSchreibt(await annasUmschlag('m1', 'passt nicht hin'), 'k1');
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    raw.execute('DROP TRIGGER voll');
+    // Neu aufsetzen: was offen blieb, kaeme jetzt noch einmal.
+    await schalte(nahe: false);
+    await schalte();
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    await begegne(kern.weiterFuerTest!, 'wir', fremder, 'fremd');
+    await begegne(fremder, 'fremd', annas, 'anna');
+    expect(annaZugestellt, isEmpty);
   });
 
   test('UNLESBAR: keine Bestaetigung', () async {

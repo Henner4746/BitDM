@@ -500,7 +500,7 @@ class Nahbereich implements Ausgang {
     _sicht = _funk.gesehen.listen(_sah);
     _post = _funk.eingang.listen(_kamAn);
 
-    await _funk.postfachAuf();
+    await _funk.postfachAuf(begegnungen: weiter != null);
     await _funk.sucheAn();
     _laeuft = true;
 

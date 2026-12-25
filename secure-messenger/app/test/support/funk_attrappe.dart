@@ -74,7 +74,8 @@ class FunkAttrappe implements Nahfunk {
   @override
   Future<void> sucheAus() async => suchtGerade = false;
   @override
-  Future<void> postfachAuf() async => postfachOffen = true;
+  Future<void> postfachAuf({bool begegnungen = false}) async =>
+      postfachOffen = true;
   @override
   Future<void> postfachZu() async => postfachOffen = false;
 

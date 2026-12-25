@@ -10,7 +10,11 @@
 // Einschalten und verschwinden mit dem Ausschalten ([verwirf]). In die Sicherung
 // kommen sie nicht: fremde Pakete gehoeren niemandem, der sie wiederherstellt.
 
+import 'dart:convert';
 import 'dart:typed_data';
+
+import 'package:cryptography/dart.dart';
+import 'package:sqlite3/common.dart';
 
 import '../nah/rucksack.dart';
 import 'encrypted_database.dart';
@@ -39,16 +43,63 @@ class DatenbankRucksack implements RucksackAblage {
           quittung_ab INTEGER
         )
       ''');
+      if (raw.select("SELECT 1 FROM sqlite_master WHERE name = 'reise_gesehen'")
+          .isEmpty) {
+        raw.execute('CREATE TABLE reise_gesehen '
+            '(marke BLOB PRIMARY KEY NOT NULL, seit INTEGER NOT NULL)');
+        // Was kurz vor dem Einschalten ankam, kann noch unterwegs sein.
+        for (final r in raw.select(
+            'SELECT sender_id, id FROM messages '
+            'WHERE is_mine = 0 AND received_at > ?',
+            [_ms(DateTime.now().subtract(_gesehenFrist))])) {
+          _merke(raw, r['sender_id'] as String, r['id'] as String);
+        }
+      }
+      raw.execute('DELETE FROM reise_gesehen WHERE seit < ?',
+          [_ms(DateTime.now().subtract(_gesehenFrist))]);
     });
   }
 
+  // ─────────────────────────────────────────────── was schon einmal hier war
+  //
+  // EINE NACHRICHT KANN ZWEIMAL KOMMEN, einmal ueber den Relay und Tage spaeter
+  // noch einmal mit einem Fremden. Solange sie im Verlauf steht, faellt die
+  // zweite Kopie dort auf. Ist sie inzwischen geloescht oder verfallen, stuende
+  // sie ohne diese Liste wieder da.
+  //
+  // GESPEICHERT WIRD KEINE KENNUNG, sondern ein Hash davon. Er sagt, dass etwas
+  // da war, aber nicht was und nicht von wem.
+
+  /// So lange kann ein Paket hoechstens unterwegs sein: 20 Handys zu je 48
+  /// Stunden.
+  static const Duration _gesehenFrist = Duration(days: 40);
+
+  static Uint8List _marke(String von, String id) => Uint8List.fromList(
+      const DartSha256()
+          .hashSync(utf8.encode('bitdm-reise-gesehen $von $id'))
+          .bytes
+          .sublist(0, 16));
+
+  static void _merke(CommonDatabase raw, String von, String id) => raw.execute(
+      'INSERT OR IGNORE INTO reise_gesehen (marke, seit) VALUES (?, ?)',
+      [_marke(von, id), _ms(DateTime.now())]);
+
+  bool warSchonDa(String von, String id) => _db.raw.select(
+      'SELECT 1 FROM reise_gesehen WHERE marke = ?',
+      [_marke(von, id)]).isNotEmpty;
+
+  void merkeGesehen(String von, String id) =>
+      _db.transaction((raw) => _merke(raw, von, id));
+
   final EncryptedDatabase _db;
+  EncryptedDatabase get db => _db;
 
   /// Loescht alles, was dieses Handy fuer andere trug, und was es sich gemerkt
   /// hat.
   static void verwirf(EncryptedDatabase db) => db.transaction((raw) {
         raw.execute('DROP TABLE IF EXISTS reise_rucksack');
         raw.execute('DROP TABLE IF EXISTS reise_gemerkt');
+        raw.execute('DROP TABLE IF EXISTS reise_gesehen');
       });
 
   @override

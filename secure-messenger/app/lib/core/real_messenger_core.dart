@@ -321,6 +321,7 @@ class RealMessengerCore implements MessengerCore {
   /// Traegt Pakete fuer andere. Nur da, solange "Fuer andere weiterreichen" an
   /// und die Ablage offen ist.
   Weiterreichen? _weiter;
+  DatenbankRucksack? _rucksack;
   StreamSubscription<Reisepost>? _reiseAbo;
   StreamSubscription<String>? _reiseZugestelltAbo;
 
@@ -2246,7 +2247,7 @@ class RealMessengerCore implements MessengerCore {
     var w = _weiter;
     if (w == null) {
       w = _weiter = Weiterreichen(
-          ablage: DatenbankRucksack(db),
+          ablage: _holeRucksack()!,
           grenzen: reisegrenzen,
           nochNoetig: _reiseNochNoetig,
           fuerAndere: true);
@@ -2259,6 +2260,29 @@ class RealMessengerCore implements MessengerCore {
     );
     return w;
   }
+
+  /// Die Tabellen dazu. Auch da, wenn der Funk gerade aus ist: was in der Zeit
+  /// ueber den Relay kommt, muss vermerkt werden ([_warSchonDa]).
+  DatenbankRucksack? _holeRucksack() {
+    final db = _db;
+    if (!_prefs.weiterreichen || db == null) return _rucksack = null;
+    final da = _rucksack;
+    return da != null && identical(da.db, db)
+        ? da
+        : _rucksack = DatenbankRucksack(db);
+  }
+
+  static bool _kannReisen(PayloadKind art) =>
+      art == PayloadKind.text || art == PayloadKind.umfrage;
+
+  /// Eine Nachricht, die schon einmal hier war und NICHT MEHR im Verlauf steht:
+  /// geloescht, verfallen, zurueckgenommen, oder ein Codewort, das nie darin
+  /// stand. Ihre zweite Kopie legt nichts mehr ab und loest nichts mehr aus.
+  bool _warSchonDa(String von, Payload p) =>
+      _kannReisen(p.kind) &&
+      p.text.isNotEmpty &&
+      _chats!.nachricht(von, von, p.messageId) == null &&
+      (_holeRucksack()?.warSchonDa(von, p.messageId) ?? false);
 
   Future<void> _legeWeiterWeg() async {
     final w = _weiter;
@@ -2297,8 +2321,8 @@ class RealMessengerCore implements MessengerCore {
 
   static String _reiseKennung(String an, String nachricht) => '$an $nachricht';
 
-  /// Eine Nachricht reist, solange sie nicht zugestellt, nicht geloescht und ihr
-  /// Empfaenger nicht blockiert ist. "Gesendet" genuegt nicht: beim Relay liegt
+  /// Eine Nachricht reist, solange sie nicht zugestellt, nicht geloescht, nicht
+  /// zurueckgenommen und ihr Empfaenger nicht blockiert ist. "Gesendet" genuegt nicht: beim Relay liegt
   /// sie dann, aber ein Freund ohne Netz bekommt sie dort nicht.
   bool _reiseNochNoetig(String kennung) {
     final chats = _chats;
@@ -2307,6 +2331,7 @@ class RealMessengerCore implements MessengerCore {
     final an = kennung.substring(0, i);
     final m = chats.nachricht(an, myId, kennung.substring(i + 1));
     return m != null &&
+        !m.widerrufen &&
         m.status.index < MessageStatus.delivered.index &&
         !chats.istBlockiert(an);
   }
@@ -2322,7 +2347,7 @@ class RealMessengerCore implements MessengerCore {
       nachricht != null &&
       an != myId &&
       !_istGruppe(an) &&
-      (art == PayloadKind.text || art == PayloadKind.umfrage) &&
+      _kannReisen(art) &&
       !(_chats?.geheimeNachrichten().contains(nachricht) ?? true);
 
   void _gibAufReise(
@@ -2345,12 +2370,22 @@ class RealMessengerCore implements MessengerCore {
         von: post.von,
         vonGeraet: 1,
         umschlag: post.umschlag,
-        ueberNaehe: true,
+        // Kein Zeichen "Direkt": sie ging ueber fremde Handys.
+        ueberNaehe: false,
         nachweisFuer: null,
       );
     } catch (_) {
-      // Die Ablage hat nicht geschrieben. Keine Quittung; nach dem naechsten
-      // Aufsetzen kommt sie wieder.
+      // DIE ABLAGE HAT NICHT GESCHRIEBEN, aber der Schluessel dieser Nachricht
+      // ist verbraucht. Kaeme sie wieder, hiesse es "doppelt", und das galte als
+      // "liegt schon hier". Deshalb: nie quittieren. Der Absender hat sie noch
+      // und schickt sie auf dem gewohnten Weg.
+      if (identical(_weiter, w)) {
+        try {
+          w.nichtLesbar(post);
+        } catch (_) {
+          // Auch das ging nicht auf die Platte. Im Speicher gilt es trotzdem.
+        }
+      }
       return;
     }
     // GESPERRT ODER AUSGESCHALTET, WAEHREND WIR LASEN: dann ist nicht sicher,
@@ -2367,9 +2402,24 @@ class RealMessengerCore implements MessengerCore {
     final an = kennung.substring(0, i), id = kennung.substring(i + 1);
     final m = chats.nachricht(an, myId, id);
     if (m == null) return;
-    chats.setzeStatus(an, myId, id, MessageStatus.sent,
-        ueberNaehe: m.status == MessageStatus.sending ? true : null);
+    // OHNE DAS ZEICHEN "Direkt": sie ging ueber fremde Handys, und vielleicht
+    // liegt sie auch beim Relay.
+    chats.setzeStatus(an, myId, id, MessageStatus.sent);
     _quittiere(an, [id], MessageStatus.delivered);
+    // SEINE ANDEREN GERAETE HABEN NICHTS BEKOMMEN: auf Reisen geht nur der
+    // Umschlag fuer Geraet 1. Und "zugestellt" fasst der Nachversand nicht mehr
+    // an, also einzeln vormerken.
+    final rest = {..._bekannteGeraete(store, an), ..._nochOhneSitzung(store, an)}
+      ..remove(1);
+    if (m.status == MessageStatus.sending && rest.isNotEmpty) {
+      chats.merkeNachzuegler(Nachzuegler(
+          chat: an,
+          id: id,
+          an: an,
+          geraete: rest,
+          seit: DateTime.now().toUtc()));
+      _stosseNachversandAn();
+    }
     // DIE EIGENEN ANDEREN GERAETE bekommen ihre Kopie sonst mit dem Versand.
     // Der hat hier nie stattgefunden.
     if (m.status == MessageStatus.sending && _hatEigeneGeraete(store)) {
@@ -3033,6 +3083,15 @@ class RealMessengerCore implements MessengerCore {
       } else if (_istSchonAbgelehnt(von, payload, store)) {
         // Auf einem anderen eigenen Geraet abgelehnt: hier entsteht die Karte
         // gar nicht erst.
+      } else if (_warSchonDa(von, payload)) {
+        // Die zweite Kopie einer Nachricht, die ueber fremde Handys kam oder
+        // kommt. QUITTIERT WIRD TROTZDEM, wie bei jeder Wiederholung.
+        if (_istFernCodewort(von, payload)) {
+          unawaited(_sendeQuittung(von, payload.messageId,
+              text: Payload.quittungTilgen));
+        } else {
+          _quittiereEingang(von, payload.messageId);
+        }
       } else {
         switch (payload.kind) {
           case PayloadKind.text:
@@ -3108,6 +3167,13 @@ class RealMessengerCore implements MessengerCore {
             // hat. Still verwerfen, wie jede Art, mit der hier nichts anzufangen
             // ist.
             break;
+        }
+        // AUCH EIN WIDERRUF, dessen Nachricht noch unterwegs ist: kommt sie mit
+        // einem Fremden nach, bleibt sie draussen.
+        if (_kannReisen(payload.kind) && payload.text.isNotEmpty) {
+          _holeRucksack()?.merkeGesehen(von, payload.messageId);
+        } else if (payload.kind == PayloadKind.widerruf) {
+          _holeRucksack()?.merkeGesehen(von, payload.refs.single);
         }
       }
     } catch (e) {
@@ -6700,6 +6766,7 @@ class RealMessengerCore implements MessengerCore {
     // AUS HEISST LEER: was dieses Handy fuer andere trug, wird geloescht. Erst
     // nach dem Umbau darueber, solange er lief, schrieb noch jemand hinein.
     if (vorherWeiter && !prefs.weiterreichen) {
+      _rucksack = null;
       if (_db case final db?) DatenbankRucksack.verwirf(db);
     }
     // Eine geaenderte Lebensdauer wirkt NUR auf Neues. Bestehende Nachrichten

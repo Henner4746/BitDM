@@ -101,14 +101,14 @@ extension _Nahbereich on _HomeState {
       // Bluetooth an ist: ohne tut er nichts, und ein Schalter, der nichts tut,
       // ist der, den man danach fuer kaputt haelt.
       if (prefs.naheAn && hindernis == null) ...[
-        toggleRow(t('relayOthers'), t('relayOthersSub'), prefs.weiterreichen,
+        toggleRow(t('nearOthers'), t('nearOthersSub'), prefs.weiterreichen,
             () => st.setzeEinstellungen(
                 prefs.copyWith(weiterreichen: !prefs.weiterreichen))),
         if (prefs.weiterreichen) ...[
           const SizedBox(height: 4),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 11),
-            child: Text(t('relayOthersCost'),
+            child: Text(t('nearOthersCost'),
                 style: mono(size: 11, color: p.dim, height: 1.5)),
           ),
           const SizedBox(height: 13),

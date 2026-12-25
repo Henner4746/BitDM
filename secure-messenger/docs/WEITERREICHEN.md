@@ -41,6 +41,8 @@ dem Freund begegnet.
 - dass hier ein BitDM-Paket durchkam, wann, und von welchem Gerät im Funk.
 - wie viele Übergaben es noch vor sich hat.
 - ob es inzwischen angekommen ist (sonst könnten sie ihre Kopie nicht löschen).
+- ob ein Handy überhaupt weiterreicht. Ist der Schalter aus, zeigt es das beim
+  ersten Anruf, und die anderen lassen es dann 15 Minuten in Ruhe.
 
 ### Was sich nicht verstecken lässt
 
@@ -135,7 +137,8 @@ keine Messwerte.
 | Alter | höchstens 48 Stunden je Handy |
 | jedes Paket | nur einmal, gemerkt für 14 Tage (höchstens 4096 Stück) |
 | Übergaben | 18 bis 20; selten eine oder zwei mehr, siehe `_naechsterStand` |
-| je Begegnung | 30 Pakete geholt, der Rest beim nächsten Mal |
+| je Begegnung | 30 Pakete geholt, der Rest beim nächsten Mal, frühestens nach 7 s |
+| fremde Anrufer zugleich | 2; die übrigen 2 der 4 Plätze bleiben für Kontakte |
 | je Nachbar | 60 Pakete in der Stunde |
 | alle Nachbarn zusammen | 240 Pakete in der Stunde |
 | größte Nachricht | 4036 Byte Umschlag; was größer ist, geht nicht über Fremde |
@@ -168,9 +171,16 @@ bis Henrik entscheidet, ob er von Anfang an an ist oder einmal gefragt wird.
   Umfragen in Einzelchats, wenn weder der Server noch der Freund selbst erreichbar
   ist. Geheime Nachrichten, Gruppen, Anhänge und Anrufe gehen nie über Fremde.
 - **Sie bleibt dabei „wird gesendet“.** Kommt vorher das Netz zurück, geht sie ganz
-  normal hinaus. Der Empfänger bekommt sie zweimal und zeigt sie einmal.
+  normal hinaus. Der Empfänger bekommt sie zweimal und zeigt sie einmal, auch wenn
+  er sie inzwischen gelöscht hat oder sie verfallen ist. Dafür merkt sich sein Handy
+  40 Tage lang einen Hash jeder empfangenen Nachricht, solange der Schalter an ist.
+- **Wer sie löscht oder zurücknimmt, hält sie auf**, soweit es geht: Das eigene Handy
+  bietet sie nicht mehr an. Kopien auf fremden Handys laufen weiter; der Empfänger
+  zeigt sie nicht, wenn die Rücknahme vorher bei ihm war.
 - **Der Haken „zugestellt“ kommt erst mit der Bestätigung** des Empfängers.
-  Bestätigt wird nur, was er wirklich lesen und ablegen konnte.
+  Bestätigt wird nur, was er wirklich lesen und ablegen konnte. Hat er mehrere
+  Geräte, bekommen die übrigen sie nachgereicht, sobald wieder Netz da ist.
+- **Das Zeichen „Direkt“ trägt sie nicht.** Es heißt „von Telefon zu Telefon“.
 - **Es braucht eine bestehende Sitzung.** Die allererste Nachricht an jemanden geht
   nicht über Fremde.
 - Der Rucksack liegt in der verschlüsselten Datenbank und übersteht Sperre und
@@ -275,6 +285,10 @@ Angekommen in 30 Minuten:
 | 120 m | lang 275 m | 1 % | 44 % |
 
 Hier hilft das Weiterreichen am meisten, und hier zählt auch der bessere Funk.
+
+Am 25.12.2026 kam die Wartezeit von 7 Sekunden zwischen zwei Angeboten an dasselbe
+Handy dazu. Kette und Gruppe mit je 100 Läufen nachgerechnet: höchstens 4 Punkte
+Unterschied zu den Tabellen, das ist bei so wenigen Läufen Zufall.
 
 ### Was die Rechnung am Kern geändert hat
 

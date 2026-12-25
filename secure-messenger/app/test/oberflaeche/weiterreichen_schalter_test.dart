@@ -90,21 +90,21 @@ void main() {
       (tester) async {
     await einstellungenMit(tester, kann);
     expect(st.einstellungen.weiterreichen, isFalse);
-    expect(find.text(en('relayOthers')), findsNothing);
+    expect(find.text(en('nearOthers')), findsNothing);
 
     await tippe(tester, en('nearbyUse'));
     expect(st.einstellungen.naheAn, isTrue);
-    expect(find.text(en('relayOthers')), findsOneWidget);
-    expect(find.text(en('relayOthersCost')), findsNothing,
+    expect(find.text(en('nearOthers')), findsOneWidget);
+    expect(find.text(en('nearOthersCost')), findsNothing,
         reason: 'was es kostet, steht da, sobald es an ist');
     expect(st.einstellungen.weiterreichen, isFalse,
         reason: 'Bluetooth einzuschalten heisst nicht, fuer andere zu tragen');
 
-    await tippe(tester, en('relayOthers'));
+    await tippe(tester, en('nearOthers'));
     expect(st.einstellungen.weiterreichen, isTrue);
-    expect(find.text(en('relayOthersCost')), findsOneWidget);
+    expect(find.text(en('nearOthersCost')), findsOneWidget);
 
-    await tippe(tester, en('relayOthers'));
+    await tippe(tester, en('nearOthers'));
     expect(st.einstellungen.weiterreichen, isFalse);
   });
 
@@ -112,7 +112,7 @@ void main() {
     st = AppState(FakeMessengerCore()); // fuer das Aufraeumen danach
     for (final sprache in ['en', 'de']) {
       final alles = [
-        for (final k in ['relayOthers', 'relayOthersSub', 'relayOthersCost'])
+        for (final k in ['nearOthers', 'nearOthersSub', 'nearOthersCost'])
           strings[sprache]![k]!,
       ].join(' ');
       expect(alles.toLowerCase(), contains(sprache == 'de' ? 'akku' : 'battery'));

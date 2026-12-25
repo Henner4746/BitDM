@@ -250,20 +250,35 @@ void main() {
       expect(lohnt(fremder, du), isFalse, reason: 'er hat es von dort');
       expect(lohnt(fremder, freund), isTrue);
       await du.w.sende('freund', umschlag(r), 'n2');
+      feld.zeit = feld.zeit.add(_s * 7);
       expect(lohnt(du, fremder), isTrue, reason: 'ein neues Paket');
+    });
+
+    test('GLEICH DANACH NOCH EINE: gewartet wird, bis er wieder zuhoert',
+        () async {
+      await du.w.sende('freund', umschlag(r), 'n1');
+      await feld.begegne(du, fremder);
+      await du.w.sende('freund', umschlag(r), 'n2');
+      feld.zeit = feld.zeit.add(_s * 3);
+      expect(lohnt(du, fremder), isFalse,
+          reason: 'ein Angebot jetzt uebergeht er, und wir hielten sein '
+              'Schweigen fuer "kennt er schon"');
+      feld.zeit = feld.zeit.add(_s * 4);
+      expect(lohnt(du, fremder), isTrue);
+      await feld.begegne(du, fremder);
+      expect(fremder.traegt, 2);
     });
 
     test('REISST ES MITTEN IM PAKET AB, wird es wieder angeboten', () async {
       await du.w.sende('freund', umschlag(r), 'n1');
       final angebot = du.w.angebot(fremder.funkadresse)!;
-      expect(lohnt(du, fremder), isTrue, reason: 'nie abgeschlossen');
       final wunsch = (await fremder.w.nimm(du.funkadresse, angebot)).single;
       final paket = await du.w.nimm(fremder.funkadresse, wunsch);
       expect(paket, hasLength(1));
       // ... und hier geht die Verbindung verloren: kein nimm, kein
       // abgeschlossen.
-      expect(lohnt(du, fremder), isTrue);
       feld.zeit = feld.zeit.add(_s * 10);
+      expect(lohnt(du, fremder), isTrue, reason: 'nie abgeschlossen');
       await feld.begegne(du, fremder);
       expect(fremder.traegt, 1);
       expect(lohnt(du, fremder), isFalse);
@@ -294,8 +309,8 @@ void main() {
       }
       await feld.begegne(du, fremder);
       expect(fremder.traegt, 30);
-      expect(lohnt(du, fremder), isTrue, reason: 'zwanzig fehlen noch');
       feld.zeit = feld.zeit.add(_s * 10);
+      expect(lohnt(du, fremder), isTrue, reason: 'zwanzig fehlen noch');
       await feld.begegne(du, fremder);
       expect(fremder.traegt, 50);
       expect(lohnt(du, fremder), isFalse);

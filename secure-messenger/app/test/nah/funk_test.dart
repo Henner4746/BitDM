@@ -9,6 +9,7 @@
 // Alle vier Faelle hier koennen im Betrieb eintreten und keiner davon faellt
 // beim Ausprobieren auf einem Schreibtisch auf.
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:bitdm/core/nah/funk.dart';
@@ -25,6 +26,7 @@ void main() {
 
   /// Die Aufrufe, die bei Kotlin angekommen waeren.
   late List<MethodCall> gerufen;
+  Completer<void>? auflegen;
 
   /// Was der naechste `sende`-Aufruf tun soll. Null = gelingen.
   PlatformException? sendeFehler;
@@ -42,6 +44,7 @@ void main() {
 
   setUp(() {
     gerufen = [];
+    auflegen = null;
     sendeFehler = null;
     bote.setMockMethodCallHandler(kanal, (call) async {
       gerufen.add(call);
@@ -50,6 +53,8 @@ void main() {
         sendeFehler = null;
         if (f != null) throw f;
       }
+      if (call.method == 'begegne') return 512;
+      if (call.method == 'begegnungEnde') await auflegen?.future;
       if (call.method == 'zustand') {
         return <Object?, Object?>{
           'zuAlt': false, 'vorhanden': true, 'an': true,
@@ -72,6 +77,64 @@ void main() {
   });
 
   Uint8List sechser(int n) => Uint8List.fromList(List.filled(6, n));
+
+  group('Begegnungen', () {
+    List<String> namen() => [for (final c in gerufen) c.method];
+
+    test('SOLANGE EINE LAEUFT, geht alles an dieses Geraet ueber sie', () async {
+      await funk.begegne('A');
+      await funk.sende('A', sechser(1));
+      await funk.sende('B', sechser(1));
+      expect(namen(), ['begegne', 'sageAuf', 'sende']);
+      expect((gerufen.last.arguments as Map)['geraet'], 'B');
+    });
+
+    test('NACH DEM AUFLEGEN baut die naechste Sendung wieder selbst auf, und '
+        'zwar erst, wenn das Auflegen durch ist', () async {
+      await funk.begegne('A');
+      final tor = auflegen = Completer<void>();
+      final ende = funk.begegnungEnde('A');
+      final sendung = funk.sende('A', sechser(1));
+      expect(funk.verbunden('A'), isFalse);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(namen(), ['begegne', 'begegnungEnde']);
+      tor.complete();
+      await Future.wait([ende, sendung]);
+      expect(namen(), ['begegne', 'begegnungEnde', 'sende']);
+    });
+
+    test('ZWEI ZUGLEICH mit demselben Geraet gibt es nicht', () async {
+      final eine = funk.begegne('A');
+      expect(() => funk.begegne('A'), throwsA(isA<FunkFehler>()));
+      await eine;
+      expect(() => funk.begegne('A'), throwsA(isA<FunkFehler>()));
+    });
+
+    test('Wer bei uns zuhoert, bekommt Antwort; ist er weg, nicht mehr',
+        () async {
+      final an = funk.abonniert.first;
+      await ereignis({'art': 'abonniert', 'geraet': 'A', 'nutzbar': 100});
+      expect(await an, 'A');
+      final antwort = funk.sageAuf('A', Uint8List(300));
+      expect(funk.sagtGerade('A'), isTrue);
+      await antwort;
+      final stuecke = (gerufen.single.arguments as Map)['stuecke'] as List;
+      expect(stuecke.every((s) => (s as Uint8List).length <= 100), isTrue);
+      final zu = funk.verbindungZu.first;
+      await ereignis({'art': 'gegenstelle', 'geraet': 'A', 'verbunden': false});
+      expect(await zu, 'A');
+      expect(funk.sagtGerade('A'), isFalse);
+      await expectLater(
+          funk.sageAuf('A', sechser(1)), throwsA(isA<FunkFehler>()));
+    });
+
+    test('OB FREMDE ANRUFEN DUERFEN, sagt der Aufrufer; sonst nein', () async {
+      await funk.postfachAuf();
+      await funk.postfachAuf(begegnungen: true);
+      expect([for (final c in gerufen) (c.arguments as Map)['begegnungen']],
+          [false, true]);
+    });
+  });
 
   group('Was der Funk sieht', () {
     test('ein Fund wird durchgereicht, mit allen Sechsern', () async {

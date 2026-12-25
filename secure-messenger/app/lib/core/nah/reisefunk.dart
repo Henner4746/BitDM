@@ -47,6 +47,7 @@ class Reisetakt {
     this.hoechstens = const Duration(seconds: 60),
     this.pause = const Duration(seconds: 10),
     this.pauseMax = const Duration(minutes: 5),
+    this.pauseOhne = const Duration(minutes: 15),
   });
 
   /// Erst ab dieser Signalstaerke anrufen (dBm). Am Rand der Reichweite
@@ -68,6 +69,10 @@ class Reisetakt {
   /// Nach einem Fehlschlag; verdoppelt sich je Fehlschlag bis [pauseMax].
   final Duration pause;
   final Duration pauseMax;
+
+  /// So lange lassen wir jemanden in Ruhe, der das Weiterreichen aus hat. Danach
+  /// hat er meistens ohnehin eine neue Funkadresse.
+  final Duration pauseOhne;
 }
 
 class _Sicht {
@@ -188,6 +193,7 @@ class Reisefunk {
 
   Future<void> _rufe(String geraet, _Sicht s) async {
     _rufeAn = true;
+    var ohne = false;
     final x = _Gespraech(geraet, vonUns: true);
     try {
       await _funk.begegne(geraet);
@@ -202,9 +208,15 @@ class Reisefunk {
       s.fehlschlaege = x.gescheitert ? s.fehlschlaege + 1 : 0;
     } on FunkFehler catch (e) {
       _panne('Begegnung mit $geraet: $e');
-      s.fehlschlaege++;
+      // SONST GAELTE DAS GESPRAECH ALS GEFUEHRT ([_schluss]): geboten ist, und
+      // offen ist nach dem Fehler nichts mehr.
+      x.gescheitert = true;
+      ohne = e.code == 'GEHT_NICHT';
+      if (!ohne) s.fehlschlaege++;
     } finally {
-      if (s.fehlschlaege > 0) {
+      if (ohne) {
+        s.fruehestens = DateTime.now().add(takt.pauseOhne);
+      } else if (s.fehlschlaege > 0) {
         final n = takt.pause * (1 << (s.fehlschlaege - 1).clamp(0, 8));
         s.fruehestens =
             DateTime.now().add(n > takt.pauseMax ? takt.pauseMax : n);
@@ -313,8 +325,11 @@ class Reisefunk {
   Future<void> _bisRuhe(_Gespraech x) async {
     final schluss = DateTime.now().add(takt.hoechstens);
     while (_laeuft && identical(_gespraeche[x.adresse], x)) {
+      // AUCH EINE NACHRICHT AN EINEN KONTAKT geht ueber diese Verbindung
+      // (funk.dart, `sende`). Mitten darin wird nicht aufgelegt.
+      if (_funk.sagtGerade(x.adresse)) x.zuletzt = DateTime.now();
       final jetzt = DateTime.now();
-      if (jetzt.isAfter(schluss)) return;
+      if (jetzt.isAfter(schluss) && !_funk.sagtGerade(x.adresse)) return;
       final gehoert = _funk.zuletztGehoert(x.adresse);
       final zuletzt =
           gehoert != null && gehoert.isAfter(x.zuletzt) ? gehoert : x.zuletzt;

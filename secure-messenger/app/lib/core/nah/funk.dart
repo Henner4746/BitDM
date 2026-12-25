@@ -255,7 +255,7 @@ class Nahfunk {
   /// Was in ein Haeppchen an ein Geraet passt, das bei UNS zuhoert.
   final _zuhoerer = <String, int>{};
 
-  /// Begegnungen, die gerade zustande kommen.
+  /// Begegnungen, die gerade zustande kommen oder zu Ende gehen.
   final _aufbau = <String, Future<void>>{};
 
   /// Wohin gerade eine einzelne Sendung laeuft ([sende]).
@@ -371,7 +371,11 @@ class Nahfunk {
   Future<void> sucheAus() => _rufe('sucheAus');
 
   /// Oeffnet das Postfach, damit andere etwas hineinlegen koennen.
-  Future<void> postfachAuf() => _rufe('postfachAuf');
+  ///
+  /// [begegnungen]: auch Fremde duerfen anrufen und bekommen auf derselben
+  /// Verbindung Antwort ("Fuer andere weiterreichen").
+  Future<void> postfachAuf({bool begegnungen = false}) =>
+      _rufe('postfachAuf', {'begegnungen': begegnungen});
   Future<void> postfachZu() => _rufe('postfachZu');
 
   /// Schickt einen Umschlag an ein Geraet in Reichweite.
@@ -447,6 +451,16 @@ class Nahfunk {
   /// Je Verbindung nacheinander: der native Teil nimmt immer nur eine Sendung.
   final _sageKetten = <String, Future<void>>{};
 
+  /// Ob ueber die Verbindung mit [geraet] gerade etwas hinausgeht. Auch eine
+  /// Nachricht an einen Kontakt nimmt diesen Weg ([sende]), und wer dabei
+  /// auflegt, schneidet sie ab.
+  bool sagtGerade(String geraet) => _sageKetten.containsKey(geraet);
+
+  /// Laenger dauert keine Sendung ueber eine stehende Verbindung. Ein Paket am
+  /// Rand der Reichweite braucht Sekunden, und nach 30 s ohne Antwort trennt
+  /// Android selbst. Das hier faengt nur, was dabei unbeantwortet bliebe.
+  static const Duration sageFrist = Duration(seconds: 90);
+
   Future<void> _sageAufJetzt(String geraet, Uint8List nachricht) async {
     final mass = _begegnungen[geraet] ?? _zuhoerer[geraet];
     if (mass == null) {
@@ -463,16 +477,31 @@ class Nahfunk {
       throw FunkFehler('ZU_GROSS', e.grund);
     }
     try {
-      await _kanal.invokeMethod<bool>(
-          'sageAuf', {'geraet': geraet, 'stuecke': stuecke});
+      await _kanal.invokeMethod<bool>('sageAuf',
+          {'geraet': geraet, 'stuecke': stuecke}).timeout(sageFrist);
     } on PlatformException catch (e) {
       throw FunkFehler(e.code, e.message ?? 'ohne Angabe');
+    } on TimeoutException {
+      throw FunkFehler('ZEIT', 'keine Antwort von $geraet');
     }
   }
 
   /// Beendet eine Begegnung, die wir aufgebaut haben.
-  Future<void> begegnungEnde(String geraet) =>
-      _rufe('begegnungEnde', {'geraet': geraet});
+  ///
+  /// AB HIER GEHT NICHTS MEHR UEBER SIE, auch nicht das, was schon ansteht:
+  /// [sende] wartet das Ende ab und baut dann eine eigene Verbindung auf.
+  Future<void> begegnungEnde(String geraet) {
+    _begegnungen.remove(geraet);
+    late final Future<void> ende;
+    ende = _rufe('begegnungEnde', {'geraet': geraet}).whenComplete(() {
+      if (identical(_aufbau[geraet], ende)) {
+        // ignore: unawaited_futures
+        _aufbau.remove(geraet);
+      }
+    });
+    _aufbau[geraet] = ende;
+    return ende;
+  }
 
   Future<void> _sendeEinzeln(String geraet, Uint8List umschlag) async {
     final nummer = _sendungsnummer = (_sendungsnummer + 1) & 0xFFFF;

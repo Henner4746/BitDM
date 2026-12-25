@@ -22,6 +22,14 @@ class FunkNetz {
   /// Wird vor jeder Zustellung gefragt; true laesst die Verbindung abreissen.
   bool Function(NetzFunk von, NetzFunk an, Uint8List roh)? reisstAb;
 
+  /// Meldet beim Abreissen erst den Fehler und das Auflegen danach, so wie
+  /// NahfunkKanal.kt. Sonst umgekehrt; beides kommt vor.
+  bool fehlerZuerst = false;
+
+  /// So lange braucht eine Sendung ueber eine stehende Verbindung.
+  Duration Function(Uint8List roh) sendedauer =
+      (_) => const Duration(milliseconds: 1);
+
   /// Signalstaerke aller Sichtungen.
   int rssi = -50;
 
@@ -93,6 +101,7 @@ class NetzFunk implements Nahfunk {
   List<Uint8List>? werbung;
   bool sucht = false;
   bool postfach = false;
+  bool empfaengtFremde = false;
 
   /// Leitungen nach der Adresse, die DIESES Handy dafuer kennt.
   final _leitungen = <String, _Leitung>{};
@@ -131,7 +140,10 @@ class NetzFunk implements Nahfunk {
   @override
   Future<void> sucheAus() async => sucht = false;
   @override
-  Future<void> postfachAuf() async => postfach = true;
+  Future<void> postfachAuf({bool begegnungen = false}) async {
+    postfach = true;
+    empfaengtFremde = begegnungen;
+  }
   @override
   Future<void> postfachZu() async => postfach = false;
 
@@ -152,6 +164,9 @@ class NetzFunk implements Nahfunk {
     final an = _werWirbtAls(geraet);
     anrufe++;
     await Future<void>.delayed(const Duration(milliseconds: 1));
+    if (!an.empfaengtFremde) {
+      throw const FunkFehler('GEHT_NICHT', 'kein Weiterreichen drueben');
+    }
     final l = _Leitung(this, an);
     _leitungen[geraet] = l;
     an._leitungen[ruftAls] = l;
@@ -162,6 +177,10 @@ class NetzFunk implements Nahfunk {
     an._abonniert.add(ruftAls);
   }
 
+  final _sagt = <String, int>{};
+  @override
+  bool sagtGerade(String geraet) => (_sagt[geraet] ?? 0) > 0;
+
   @override
   bool verbunden(String geraet) => _leitungen.containsKey(geraet);
 
@@ -170,9 +189,18 @@ class NetzFunk implements Nahfunk {
     final l = _leitungen[geraet];
     if (l == null) throw FunkFehler('NICHT_DA', 'keine Verbindung mit $geraet');
     final an = identical(l.anrufer, this) ? l.angerufen : l.anrufer;
-    await Future<void>.delayed(const Duration(milliseconds: 1));
+    _sagt.update(geraet, (n) => n + 1, ifAbsent: () => 1);
+    try {
+      await Future<void>.delayed(netz.sendedauer(nachricht));
+    } finally {
+      _sagt.update(geraet, (n) => n - 1);
+    }
     if (netz.reisstAb?.call(this, an, nachricht) ?? false) {
-      _reisse(l);
+      if (netz.fehlerZuerst) {
+        Timer(const Duration(milliseconds: 5), () => _reisse(l));
+      } else {
+        _reisse(l);
+      }
       throw const FunkFehler('FUNK', 'Verbindung zu (8)');
     }
     if (!_leitungen.containsKey(geraet)) {

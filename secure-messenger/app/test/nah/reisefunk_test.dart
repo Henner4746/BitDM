@@ -14,6 +14,7 @@ import 'package:bitdm/core/nah/reisefunk.dart';
 import 'package:bitdm/core/nah/rucksack.dart';
 import 'package:bitdm/core/nah/weiterreichen.dart';
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/funk_netz.dart';
@@ -211,6 +212,63 @@ void main() {
     expect(du.zugestellt, ['n1']);
   });
 
+  for (final fehlerZuerst in [false, true]) {
+    test('REISST ES BEIM ANGEBOT AB (${fehlerZuerst ? 'erst der Fehler, dann '
+        'das Auflegen' : 'erst das Auflegen, dann der Fehler'}), gilt nichts '
+        'davon als gesagt', () async {
+      await dreier();
+      netz.fehlerZuerst = fehlerZuerst;
+      var risse = 0;
+      netz.reisstAb = (von, an, roh) =>
+          roh.length > 2 &&
+          roh[0] == Weiterreichen.kennung &&
+          roh[1] == Weiterreichen.artAngebot &&
+          identical(von, du.funk) &&
+          risse++ < 2;
+      await du.w!.sende('freund', umschlag(r), 'n1');
+      await netz.laufe(_ms * 6000, bis: () => du.zugestellt.isNotEmpty);
+      expect(risse, greaterThanOrEqualTo(2));
+      expect(du.zugestellt, ['n1']);
+    });
+  }
+
+  test('MITTEN IN EINER NACHRICHT AN EINEN KONTAKT wird nicht aufgelegt',
+      () async {
+    await dreier();
+    await freunde(du, fremder);
+    for (final h in [du, fremder]) {
+      await h.nah.halt();
+      await an(h);
+    }
+    await netz.laufe(_ms * 2000, bis: () => du.nah.bereitFuer('fremder'));
+    // Die Nachricht an den Kontakt dauert laenger als die Stille, nach der
+    // aufgelegt wird.
+    netz.sendedauer = (roh) => Reisefunk.istReise(roh) ? _ms : _ms * 80;
+    final post = umschlag(r);
+    Future<void>? geht;
+    bool? stand;
+    // Sobald das Paket drueben ist, beginnt die Stille. Genau da hinein.
+    netz.reisstAb = (von, an, roh) {
+      if (geht == null &&
+          identical(von, du.funk) &&
+          roh[0] == Weiterreichen.kennung &&
+          roh[1] == Weiterreichen.artPaket) {
+        geht = Future.delayed(_ms * 5, () {
+          stand = du.funk.verbunden(fremder.funk.wirbtAls);
+          return du.nah.schicke('fremder', post);
+        });
+      }
+      return false;
+    };
+    await du.w!.sende('freund', umschlag(r), 'n1');
+    await netz.laufe(_ms * 4000, bis: () => geht != null);
+    await geht;
+    expect(stand, isTrue, reason: 'sonst prueft der Test nichts');
+    await netz.laufe(_ms * 1000, bis: () => fremder.direkt.isNotEmpty);
+    expect(fremder.direkt.any((d) => listEquals(d.umschlag, post)), isTrue,
+        reason: '${fremder.direkt.length} direkt angekommen');
+  });
+
   test('SCHWACHER EMPFANG: niemand ruft an', () async {
     await dreier();
     netz.rssi = -95;
@@ -237,8 +295,11 @@ void main() {
     await du.w!.sende('freund', umschlag(r), 'n1');
     await netz.laufe(_ms * 400);
     expect(freund.angekommen, isEmpty);
-    // Du ruft an, weil es ihm nicht anzusehen ist; eine Antwort kommt nicht.
     expect(netz.luft.where((l) => identical(l.von, fremder.funk)), isEmpty);
+    expect(fremder.funk.empfaengtFremde, isFalse);
+    expect(du.funk.empfaengtFremde, isTrue);
+    // Dass er es aus hat, zeigt sich erst beim Anruf. Danach ist Ruhe.
+    expect(du.funk.anrufe, 1);
   });
 
   test('KONTAKTE UND FREMDE ZUGLEICH: die direkte Nachricht geht nicht unter',

@@ -107,6 +107,9 @@ class _Nachbar {
   /// Angebot wird nicht beantwortet.
   Uint8List? unserSalz;
 
+  /// Wann wir ihm zuletzt etwas angeboten haben.
+  DateTime? unserAngebot;
+
   /// Was wir uns aus seinem letzten Angebot gewuenscht haben.
   Uint8List? seinSalz;
   Set<String> gewuenscht = {};
@@ -296,6 +299,16 @@ class Weiterreichen {
     final n = _nachbarn[nachbar];
     if (n == null) return _anbietbar.isNotEmpty;
     final jetzt = _jetzt();
+    // NICHT GLEICH WIEDER. Er uebergeht ein Angebot, das zu bald nach dem
+    // letzten kommt ([Reisegrenzen.angebotAbstand]), und sein Schweigen hiesse
+    // hier "kennt er alles schon". Etwas laenger als sein Abstand, weil seine
+    // Uhr erst mit der Ankunft losging.
+    final zuletzt = n.unserAngebot;
+    if (zuletzt != null &&
+        !zuletzt.isAfter(jetzt) &&
+        jetzt.difference(zuletzt) < grenzen.angebotAbstand * 1.4) {
+      return false;
+    }
     return _anbietbar.any((p) => _neuFuer(n, p, jetzt)) ||
         _offeneQuittungen(n, jetzt).isNotEmpty;
   }
@@ -325,6 +338,7 @@ class Weiterreichen {
   void abgeschlossen(String nachbar) {
     final jetzt = _jetzt();
     final n = _nachbar(nachbar, jetzt);
+    if (n.imAngebot.isNotEmpty) n.unserAngebot = jetzt;
     // WAS ER NICHT GEHOLT HAT, KENNT ER SCHON, ausser er hat so viel geholt,
     // wie auf einmal geht ([Reisegrenzen.jeBegegnung]). Dann ist der Rest noch
     // offen, und es lohnt sich gleich noch einmal.
@@ -355,7 +369,9 @@ class Weiterreichen {
     ids.shuffle(_wuerfel);
     final salz = _salz();
     final dabei = ids.take(grenzen.angebotMax).toList();
-    final n = _nachbar(nachbar, jetzt)..unserSalz = salz;
+    final n = _nachbar(nachbar, jetzt)
+      ..unserSalz = salz
+      ..unserAngebot = jetzt;
     n.imAngebot
       ..clear()
       ..addAll([for (final id in dabei) _merkzahl(id)]);
