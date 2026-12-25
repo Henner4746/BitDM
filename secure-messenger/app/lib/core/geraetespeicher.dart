@@ -204,6 +204,7 @@ Future<void> loescheEintrag(FlutterSecureStorage speicher, String schluessel,
       } catch (_) {
         if (!_auf(TargetPlatform.macOS) || !await _macLoescht(schluessel)) rethrow;
       }
+      if (_auf(TargetPlatform.linux)) await LinuxSchluesselbund.raeumeLeeren(speicher);
     });
 
 Future<bool> _macLoescht(String schluessel) async {

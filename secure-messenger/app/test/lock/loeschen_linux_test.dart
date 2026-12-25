@@ -11,6 +11,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/lock/fach_ablage.dart' show restVermerk;
 import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/real_messenger_core.dart';
@@ -307,6 +308,21 @@ void main() {
     });
   });
 
+  test('NACH EINER ABMELDUNG fragt BitDM nicht endlos weiter', () async {
+    // Dort bleibt die Wallet, es geht also ueber das Paket, und das fragt nach.
+    final app = await eingerichtet(sperre: false);
+    bund.gesperrt = true;
+    await beende(app);
+    restVermerk(db).writeAsBytesSync(db.readAsBytesSync().sublist(0, 16));
+    bund.rufe.clear();
+    final (st, _) = await starte();
+    expect(st.hatIdentitaet, isFalse);
+    expect(db.existsSync(), isTrue, reason: 'die Datenbank bleibt nach einer Abmeldung');
+    final rufe = bund.rufe.length;
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(bund.rufe, hasLength(rufe));
+  });
+
   group('SPEICHER, DER DAS LOESCHEN IMMER VERWEIGERT', () {
     setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.macOS);
 
@@ -355,6 +371,21 @@ void main() {
   });
 
   group('KEIN LEERER EINTRAG', () {
+    test('nach dem letzten Wert geht der Eintrag mit', () async {
+      await DeviceSecretStore().write(Uint8List(16));
+      await GeraeteWalletAblage().schreibe('geld');
+      await DeviceSecretStore().delete();
+      expect(bund.eintrag, {'bitdm_wallet_v1': 'geld'});
+      await GeraeteWalletAblage().loesche();
+      expect(bund.eintrag, isNull);
+    });
+
+    test('ein Schreiben gleich danach geht nicht verloren', () async {
+      await DeviceSecretStore().write(Uint8List(16));
+      await (DeviceSecretStore().delete(), GeraeteWalletAblage().schreibe('geld')).wait;
+      expect(bund.eintrag, {'bitdm_wallet_v1': 'geld'});
+    });
+
     test('"Alles loeschen" nimmt ihn mit', () async {
       final (st, _) = await eingerichtet(sperre: false);
       await st.allesLoeschen();

@@ -17,6 +17,7 @@
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Der Schluesselbund ist gesperrt, oder das Entsperren wurde abgelehnt.
 class SchluesselbundGesperrt implements Exception {
@@ -54,5 +55,18 @@ class LinuxSchluesselbund {
   static Future<void> _loesche({required bool still}) async {
     final weg = await _kanal.invokeMethod<bool>('loesche', {'still': still});
     if (weg != true) throw const SchluesselbundGesperrt();
+  }
+
+  /// Nach dem Loeschen EINES Wertes: steht sonst nichts mehr darin, geht auch
+  /// der Eintrag. Wirft nie, der Wert selbst ist da schon weg.
+  ///
+  /// NUR AUS [nacheinander] HERAUS rufen (geraetespeicher.dart, loescheEintrag):
+  /// sonst ginge ein Schreiben dazwischen verloren.
+  static Future<void> raeumeLeeren(FlutterSecureStorage speicher) async {
+    try {
+      if ((await speicher.readAll()).isEmpty) await _loesche(still: true);
+    } catch (_) {
+      // Dann beim naechsten Mal.
+    }
   }
 }

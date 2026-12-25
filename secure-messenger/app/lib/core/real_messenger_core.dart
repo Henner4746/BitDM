@@ -8557,6 +8557,11 @@ class RealMessengerCore implements MessengerCore {
     return s is AlsGanzesLoeschbar && (s as AlsGanzesLoeschbar).ganzUndStill;
   }
 
+  /// Ob ein Eintrag offen ist, den [loescheEintragNochmal] ohne Nachfrage
+  /// nachholt. Nach einer Abmeldung nicht: da geht nur ein Teil des Eintrags,
+  /// und das laeuft ueber das Paket.
+  bool get eintragGehtStill => _eintragBlieb && _eintragGanz && loeschtGanzUndStill;
+
   /// Ob von der Identitaet nur noch der Eintrag im Schluesselspeicher steht.
   bool get nurEintragBlieb => _eintragBlieb && _store == null && !_datenbankLiegtDa;
 

@@ -608,7 +608,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       bereit = true;
       // Nur, wo es niemand merkt. Sonst beim naechsten Start oder vor der
       // naechsten Identitaet.
-      if (!hatIdentitaet && (_echt?.loeschtGanzUndStill ?? false)) {
+      if (!hatIdentitaet && (_echt?.eintragGehtStill ?? false)) {
         unawaited(_raeumeRestNach());
       }
     } finally {
@@ -5993,7 +5993,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     }
     // Der Knopf sagt es gleich, und BitDM holt es von selbst nach, wo das
     // niemanden stoert.
-    if (_echt?.loeschtGanzUndStill ?? false) unawaited(_raeumeRestNach());
+    if (_echt?.eintragGehtStill ?? false) unawaited(_raeumeRestNach());
     if (fehler != null) Error.throwWithStackTrace(fehler!, spur!);
   }
 
@@ -6035,7 +6035,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     bool vorbei() => _entsorgt || hatIdentitaet;
     if (vorbei()) return;
     final offen = _echt?.eintragBlieb ?? false;
-    final immerWieder = offen && _echt!.loeschtGanzUndStill;
+    final immerWieder = _echt?.eintragGehtStill ?? false;
     if (!offen && !_walletBlieb) return;
     if (versuch >= loeschPausen.length && !immerWieder) return;
     _restTakt?.cancel();
