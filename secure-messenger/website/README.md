@@ -380,12 +380,26 @@ mitziehen.
 Das Laufenlassen übernimmt `../deploy/git-hooks/post-merge`: nach jedem
 `git pull` in `/opt/bitdm` meldet er nur die Seiten, die der Pull geändert hat
 (`indexnow.py --seit ORIG_HEAD`). Gemeldet wird, was in der Sitemap steht, dazu
-gelöschte `.html`-Seiten; Bilder, Schriften und `_test-*.html` nicht. Einmal
-einrichten, auf dem Haupt-VPS:
+gelöschte `.html`-Seiten; Bilder, Schriften und `_test-*.html` nicht.
+
+**Der Hook wird als Kopie außerhalb des Arbeitsbaums installiert und läuft
+unprivilegiert.** Git startet `.git/hooks/post-merge` als root. Ein Verweis auf
+eine Datei im Repository würde deshalb nach dem Pull schon die neue Fassung
+aus dem Commit ausführen, bevor jemand sie ansehen kann. Einmal auf dem
+Haupt-VPS einrichten:
 
 ```bash
-ln -sf ../../secure-messenger/deploy/git-hooks/post-merge /opt/bitdm/.git/hooks/post-merge
+useradd --system --no-create-home --shell /usr/sbin/nologin bitdm-waechter
+install -o root -g root -m 0755 \
+  /opt/bitdm/secure-messenger/deploy/git-hooks/post-merge \
+  /usr/local/sbin/bitdm-post-merge
+ln -sfn /usr/local/sbin/bitdm-post-merge /opt/bitdm/.git/hooks/post-merge
 ```
+
+Der root-eigene Hook liest den Stand nur aus Git und startet `indexnow.py` über
+`runuser -u bitdm-waechter`. Änderungen am Arbeitsbaum können damit nicht mehr
+als root laufen. Ändert sich `post-merge` selbst, die Kopie nach dem Prüfen
+von Hand mit demselben `install`-Befehl erneuern.
 
 Ein Fehlschlag stört den Pull nicht; der Hook schreibt dann, wie man von Hand
 meldet.

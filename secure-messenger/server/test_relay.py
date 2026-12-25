@@ -707,15 +707,26 @@ def relay(tmp_path, monkeypatch):
     import relay_server as rs
 
     conn = rs.init_db(tmp_path / "relay.db")
+    # SQLite fuer Windows legt bei vielen Zufallsindex-Eintraegen und den
+    # queue_stand-Ausloesern eine Temp-Datei an und meldete dabei in dieser
+    # langen pytest-Pfadform SQLITE_CANTOPEN. Die Tests brauchen nur wenige
+    # Zeilen; im Speicher ist das deterministisch. Der Linux-Betrieb nutzt
+    # weiterhin die Vorgabe.
+    conn.execute("PRAGMA temp_store=MEMORY")
     monkeypatch.setattr(rs, "DB_PATH", tmp_path / "relay.db")
     monkeypatch.setattr(rs, "db", conn, raising=False)
     monkeypatch.setattr(rs, "_buckets", {})
     monkeypatch.setattr(rs, "_nonces", {})
     monkeypatch.setattr(rs, "_nonce_zahl", 0)
     monkeypatch.setattr(rs, "_ws_im_vorraum", 0)
+    monkeypatch.setattr(rs, "_ws_vorraum_je", {}, raising=False)
+    # Die Tests der alten globalen Deckel sollen deren Grenze exakt messen.
+    # Der Live-Anteil (Produktion: 0,25) wird nur im eigenen Test gesetzt.
+    monkeypatch.setattr(rs, "QUEUE_LIVE_ANTEIL", 0.0, raising=False)
     monkeypatch.setattr(rs, "connections", {})
     monkeypatch.setattr(rs, "nachweisfaehig", {})
     monkeypatch.setattr(rs, "holt_nach", set())
+    monkeypatch.setattr(rs, "_gesperrt_zaehler", {}, raising=False)
     # Der Kyber-Stand gehoert zur frischen Datenbank wie der der Warteschlange
     # — sonst erbte ein Test das Dach (KYBER_OTK_MAX_GESAMT) des vorigen.
     monkeypatch.setattr(rs, "_kyber_zeilen", 0)
@@ -784,8 +795,10 @@ def _puffere(rs, empfaenger, absender, n=1, geraet=1, von_geraet=1):
     with rs.db:
         rs.db.executemany(
             "INSERT INTO queue (recipient, recipient_device, sender,"
-            " sender_device, ciphertext, ts) VALUES (?,?,?,?,?,?)",
-            [(empfaenger, geraet, absender, von_geraet, b"<blob>", time.time())
+            " sender_device, ciphertext, ts, q) VALUES (?,?,?,?,?,?,?)",
+            [(empfaenger, geraet, absender, von_geraet, b"<blob>",
+              time.time(), 1 + int.from_bytes(os.urandom(8), "little")
+              % (2**63 - 1))
              for _ in range(n)],
         )
 
@@ -1100,6 +1113,11 @@ class _StummerSocket:
         # der Angriff, den nonce||uint32be(device_id) abwehren soll.
         self._signiert = geraet if signiert_geraet is None else signiert_geraet
         self._priv = priv
+        # Auch die Herkunft braucht der Vorraum
+        # (WS_VORRAUM_JE_HERKUNFT). Ein echter Starlette-WebSocket traegt
+        # beides; diese Attrappe bisher nicht.
+        self.headers = {}
+        self.client = type("_TestAdresse", (), {"host": "127.0.0.1"})()
         self._antworten = list(antworten or [])
         self._reisst_bei = reisst_bei
         # Kuendigt der Server-Gegenseite an, dass diese Verbindung den
@@ -1628,9 +1646,9 @@ def test_anstoss_im_hintergrund_bleibt_festgehalten_bis_er_fertig_ist(relay, mon
 
 
 def _warteschlange(rs, empfaenger):
-    """Die Kennungen, die fuer diese Adresse noch offen sind."""
+    """Die nach aussen sichtbaren Kennungen, die fuer diese Adresse offen sind."""
     return [r[0] for r in rs.db.execute(
-        "SELECT id FROM queue WHERE recipient=? ORDER BY id", (empfaenger,))]
+        "SELECT q FROM queue WHERE recipient=? ORDER BY id", (empfaenger,))]
 
 
 def test_ohne_flag_wird_weiterhin_sofort_geloescht(relay):
@@ -1805,9 +1823,11 @@ def test_true_ist_keine_kennung(relay):
     _lege_an(rs, bob, n_otk=30)
     _puffere(rs, bob["user_id"], bob["user_id"], n=1)
     offen = _warteschlange(rs, bob["user_id"])
-    assert offen == [1], "dieser Test haengt daran, dass die erste Kennung 1 ist"
+    assert len(offen) == 1
 
-    _sitzung(rs, bob, [{"type": "empfangen", "ids": [True]}], nachweis=True)
+    # True ist zwar == 1, aber keine gueltige Kennung. Auch eine zufaellige
+    # Kennung darf durch bool nicht getroffen werden.
+    assert rs.nimm_nachweis([True], bob["user_id"], 1) == 0
     assert _warteschlange(rs, bob["user_id"]) == offen
 
 
@@ -1919,7 +1939,7 @@ def test_der_empfangen_rahmen_wird_vor_dem_aufbauen_abgeschnitten(relay):
     _lege_an(rs, alice)
     _puffere(rs, alice["user_id"], "wer", n=2)
     echte = [r[0] for r in rs.db.execute(
-        "SELECT id FROM queue WHERE recipient=?", (alice["user_id"],))]
+        "SELECT q FROM queue WHERE recipient=?", (alice["user_id"],))]
     assert len(echte) == 2
 
     # Erst NACHWEIS_MAX Kennungen Muell, DANN die echten. Wird vorher
@@ -2712,7 +2732,7 @@ def test_riesige_kennungen_im_rahmen_reissen_die_verbindung_nicht(relay):
     _lege_an(rs, anna, geraet=1, n_otk=30)
     _lege_an(rs, bob, geraet=1, n_otk=30)
     _puffere(rs, anna["user_id"], bob["user_id"], n=2, geraet=1)
-    offen = [r[0] for r in rs.db.execute("SELECT id FROM queue ORDER BY id")]
+    offen = [r[0] for r in rs.db.execute("SELECT q FROM queue ORDER BY id")]
 
     entwischt, raus = None, []
     try:
@@ -2731,7 +2751,7 @@ def test_riesige_kennungen_im_rahmen_reissen_die_verbindung_nicht(relay):
         == [("m1", "Zielgeraet unbekannt")]
     assert [m["id"] for m in raus if m.get("type") == "ack"] == ["m2"]
     assert [r[0] for r in rs.db.execute(
-        "SELECT id FROM queue WHERE recipient=? ORDER BY id",
+        "SELECT q FROM queue WHERE recipient=? ORDER BY id",
         (anna["user_id"],))] == offen, "eigene Post am Nachweis verloren"
 
 
@@ -2774,7 +2794,7 @@ def test_fremdes_geraet_derselben_adresse_leert_die_schlange_nicht(relay):
     _lege_an(rs, henrik, geraet=2, n_otk=30)
     _puffere(rs, henrik["user_id"], "b" * 56, n=4, geraet=2)
     fuer_zwei = [r[0] for r in rs.db.execute(
-        "SELECT id FROM queue WHERE recipient_device=2 ORDER BY id")]
+        "SELECT q FROM queue WHERE recipient_device=2 ORDER BY id")]
     assert len(fuer_zwei) == 4
 
     # Geraet 1 bestaetigt die Kennungen von Geraet 2 — mit derselben Adresse
@@ -2783,7 +2803,7 @@ def test_fremdes_geraet_derselben_adresse_leert_die_schlange_nicht(relay):
              geraet=1, nachweis=True)
 
     assert [r[0] for r in rs.db.execute(
-        "SELECT id FROM queue WHERE recipient_device=2 ORDER BY id")] == fuer_zwei, \
+        "SELECT q FROM queue WHERE recipient_device=2 ORDER BY id")] == fuer_zwei, \
         "Geraet 1 hat die Post von Geraet 2 geloescht"
 
     # Und Geraet 2 bekommt sie trotzdem, samt seiner eigenen Bestaetigung.
@@ -3494,6 +3514,7 @@ def test_was_beim_abholen_ankommt_stellt_sich_hinten_an(relay):
     _lege_an(rs, anna, geraet=2, n_otk=30)
     n = 2 * rs.NACHSTELL_HAEPPCHEN + 10
     _puffere(rs, anna["user_id"], anna["user_id"], n=n, geraet=2)
+    vorher = _warteschlange(rs, anna["user_id"])
 
     handy = _StummerSocket(
         anna["user_id"], anna["priv"], nachweis=True, geraet=1, antworten=[
@@ -3516,7 +3537,8 @@ def test_was_beim_abholen_ankommt_stellt_sich_hinten_an(relay):
         "n0", "n1", "n2"]
     bekommen = [m for m in tablet.gesendet if m.get("type") == "message"]
     kennungen = [m["q"] for m in bekommen]
-    assert kennungen == sorted(set(kennungen)), "eine kam vor einer aelteren"
+    assert kennungen[:n] == vorher, "der Rueckstand kam nicht in seiner Reihenfolge"
+    assert len(set(kennungen)) == len(kennungen), "eine Kennung kam doppelt"
     assert [m["ciphertext"] for m in bekommen[n:]] == [
         b64(b"neu%d" % i) for i in range(3)]
     assert _wartet(rs) == 0
@@ -4964,9 +4986,11 @@ def _geraet():
 
 
 def _liste(user, epoche, geraete, unterzeichner, *, signer_ik=None,
-           signer_gs=None, zeit=1760700000):
+           signer_gs=None, zeit=None):
     """Baut und unterschreibt eine Fassung. geraete: {device_id: geraet}."""
     import relay_server as rs
+    if zeit is None:
+        zeit = int(time.time())
     roh = rs.kanonisch({
         "adresse": user["user_id"], "epoche": epoche,
         "geraete": [[k, b64(g["pub"]), ""] for k, g in sorted(geraete.items())],
@@ -5009,8 +5033,10 @@ def _melde_an_mit(rs, user, geraet, gs, **aenderungen):
         bundle=bundle, signature=b64(sig), geraete_signatur=gsig), _Anfrage())
 
 
-def _beitritt(user, geraet_id, gs, *, signer_ik=None, zeit=1760700000):
+def _beitritt(user, geraet_id, gs, *, signer_ik=None, zeit=None):
     import relay_server as rs
+    if zeit is None:
+        zeit = int(time.time())
     roh = rs.kanonisch({
         "adresse": user["user_id"], "device_id": geraet_id, "info": "",
         # Der HMAC mit dem Code des bestaetigenden Geraets. Den prueft nur das

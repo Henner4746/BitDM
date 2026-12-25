@@ -233,6 +233,11 @@ _reserviert = 0
 # hoechstens die Tagesmenge eines Tages ein zweites Mal und ist den Aufwand
 # einer Datei auf der Platte nicht wert.
 _verbraucht: dict[str, int] = {}
+# Kennungen, fuer die gerade ein PUT laeuft. Sie werden zusammen mit der
+# Reservierung unter _buchsperre gesetzt und erst beim Verlassen des Handlers
+# wieder entfernt. Ohne das konnten zwei PUTs mit derselben Marke beide die
+# Anfangspruefung bestehen und dieselbe Tagesmenge doppelt reservieren.
+_in_arbeit: set[str] = set()
 
 
 def _raeume_verbraucht_auf(jetzt: float) -> None:
@@ -378,23 +383,19 @@ async def lege_ab(
         raise HTTPException(403, "Marke ungueltig")
 
     ziel = pfad_im_lager(kennung)
+    # Pruefung, In-Arbeit-Marke und Reservierung sind EIN Schritt unter
+    # derselben Sperre. Frueher lagen zwei getrennte Sperrblöcke dazwischen;
+    # der zweite PUT mit derselben Marke kam durch und reservierte die
+    # Tagesmenge ein zweites Mal, bevor der erste fertig und _verbraucht
+    # gesetzt war. _in_arbeit schliesst dieses Fenster; ein abgebrochener PUT
+    # gibt die Kennung im finally wieder frei, damit derselbe Client sie
+    # erneut versuchen darf.
     with _buchsperre:
         _raeume_verbraucht_auf(time.time())
-        schon_benutzt = kennung in _verbraucht
-    if schon_benutzt or ziel.exists():
-        # Kennungen sind Zufall; dass eine zweimal vorkommt, ist praktisch
-        # ausgeschlossen. Passiert es doch, darf die alte Datei nicht
-        # ueberschrieben werden — sie gehoert jemand anderem. Und mit einer
-        # schon verbrauchten Marke wird nichts ein zweites Mal abgelegt,
-        # auch wenn die Datei inzwischen geloescht ist (siehe _verbraucht).
-        #
-        # 409 in beiden Faellen: fuer den Client heisst es dasselbe — unter
-        # dieser Kennung wurde schon abgelegt.
-        raise HTTPException(409, "gibt es schon")
-
-    # PLATZ RESERVIEREN, BEVOR ES LOSGEHT — unter der Sperre, damit zwei
-    # gleichzeitige Uploads nicht denselben freien Platz fuer sich zaehlen.
-    with _buchsperre:
+        if kennung in _verbraucht or kennung in _in_arbeit or ziel.exists():
+            # 409 in allen Faellen: fuer den Client heisst es dasselbe — unter
+            # dieser Kennung wurde schon abgelegt bzw. gerade begonnen.
+            raise HTTPException(409, "gibt es schon")
         if freier_platz() - _reserviert - x_bitdm_size < MIN_FREI_BYTES:
             raise HTTPException(507, "kein Platz mehr")
         # Dieselbe Antwort wie bei voller Platte: fuer den Client heisst
@@ -405,6 +406,7 @@ async def lege_ab(
             raise HTTPException(507, "Zwischenlager fuer heute ausgelastet")
         _reserviert += x_bitdm_size
         _tag_vorgemerkt += x_bitdm_size
+        _in_arbeit.add(kennung)
     noch_reserviert = x_bitdm_size
 
     # In eine EIGENE Nebendatei schreiben und erst danach unter den echten
@@ -467,13 +469,12 @@ async def lege_ab(
         # kostet deshalb auch nichts von der Tagesmenge.
         with _buchsperre:
             _buche_geschrieben(geschrieben, time.time())
+            _verbraucht[kennung] = x_bitdm_expires
     finally:
         with _buchsperre:
+            _in_arbeit.discard(kennung)
             _reserviert -= noch_reserviert
             _tag_vorgemerkt -= x_bitdm_size
-
-    with _buchsperre:
-        _verbraucht[kennung] = x_bitdm_expires
     return {"ok": True, "bytes": geschrieben}
 
 

@@ -21,6 +21,7 @@ EMAIL="${2:?Aufruf: install-relay.sh <domain> <email>}"
 
 REPO=/opt/bitdm
 SRC="$REPO/secure-messenger/server"
+DEPLOY="$REPO/secure-messenger/deploy"
 APP=/opt/bitdm-relay
 STATE=/var/lib/bitdm-relay
 USER=bitdm-relay
@@ -158,13 +159,25 @@ if [[ ! -d "$APP/venv" ]]; then
         python3 -m venv "$APP/venv"
     else
         [[ -d "$APP/uv-werkzeug" ]] || python3 -m venv "$APP/uv-werkzeug"
-        "$APP/uv-werkzeug/bin/pip" install --quiet uv
-        UV_PYTHON_INSTALL_DIR="$APP/python" "$APP/uv-werkzeug/bin/uv" python install 3.12
-        UV_PYTHON_INSTALL_DIR="$APP/python" "$APP/uv-werkzeug/bin/uv" venv --seed --python 3.12 "$APP/venv"
+        # Auch uv und pip werden mit Fassung und SHA-256 festgelegt. Ein
+        # ausgetauschtes Paket auf PyPI traefe sonst jede Neueinrichtung, bevor
+        # die geprueften Relay-Abhaengigkeiten ueberhaupt gelesen werden.
+        "$APP/uv-werkzeug/bin/python" -m pip install --quiet --no-input \
+            --disable-pip-version-check --only-binary=:all: --require-hashes \
+            -r "$DEPLOY/requirements-bootstrap-uv.txt"
+        # Genaue Python-Fassung statt "3.12": uv prueft die von ihm geladene
+        # CPython-Ausgabe und die Fassung ist auf jedem Bauserver dieselbe.
+        UV_PYTHON_INSTALL_DIR="$APP/python" "$APP/uv-werkzeug/bin/uv" python install 3.12.10
+        UV_PYTHON_INSTALL_DIR="$APP/python" "$APP/uv-werkzeug/bin/uv" venv --seed --python 3.12.10 "$APP/venv"
     fi
 fi
-"$APP/venv/bin/pip" install --quiet --upgrade pip
-"$APP/venv/bin/pip" install --quiet -r "$SRC/requirements.txt"
+# pip selbst wird nicht "upgegradet", sondern exakt installiert und ebenso
+# gegen SHA-256 geprueft. Der alte Bootstrap-Pip ist nur der Startpunkt.
+"$APP/venv/bin/python" -m pip install --quiet --no-input \
+    --disable-pip-version-check --only-binary=:all: --require-hashes \
+    -r "$DEPLOY/requirements-bootstrap-pip.txt"
+"$APP/venv/bin/python" -m pip install --quiet --no-input \
+    --disable-pip-version-check --require-hashes -r "$SRC/requirements.txt"
 
 # ────────────────────────────────────────────────────────── systemd
 echo "== systemd unit =="

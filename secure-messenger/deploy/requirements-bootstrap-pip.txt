@@ -1,0 +1,9 @@
+# Bootstrap-Werkzeug fuer install-relay.sh, absichtlich winzig und gehasht.
+# Installation:
+#   python -m pip install --require-hashes --only-binary=:all: -r deploy/requirements-bootstrap-pip.txt
+#
+# pip 25.0.1 traegt die Pruefsumme seines eigenen Rades. Der Start-Pip des
+# Systems/venv prueft diese Fassung, bevor die Relay-Anforderungen gelesen
+# werden. Kein "pip install --upgrade pip" ohne Fassung und ohne Hash.
+pip==25.0.1 \
+    --hash=sha256:c46efd13b6aa8279f33f2864459c8ce587ea6a1a59ee20de055868d8f7688f7f

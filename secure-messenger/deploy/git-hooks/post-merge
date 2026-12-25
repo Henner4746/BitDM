@@ -1,14 +1,30 @@
 #!/bin/sh
 # post-merge fuer /opt/bitdm: nach jedem `git pull` die geaenderten Seiten von
-# bitdm.net per IndexNow melden. Bing nimmt die Meldung an, und Bing liefert
-# die Treffer fuer Edge, Copilot, DuckDuckGo und die ChatGPT-Suche.
+# bitdm.net per IndexNow melden.
 #
-# Einrichten, einmal auf dem Haupt-VPS (Verweis relativ zu .git/hooks/):
-#   ln -sf ../../secure-messenger/deploy/git-hooks/post-merge /opt/bitdm/.git/hooks/post-merge
+# SICHER EINRICHTEN (einmal als root auf dem Haupt-VPS):
+#   useradd --system --no-create-home --shell /usr/sbin/nologin bitdm-waechter
+#   install -o root -g root -m 0755 \
+#     /opt/bitdm/secure-messenger/deploy/git-hooks/post-merge \
+#     /usr/local/sbin/bitdm-post-merge
+#   ln -sfn /usr/local/sbin/bitdm-post-merge /opt/bitdm/.git/hooks/post-merge
+#
+# Der Hook ist absichtlich eine KOPIE ausserhalb des Arbeitsbaums. Git fuehrt
+# Eintraege in .git/hooks aber als der aus, der `git pull` startet - hier root.
+# Ein Verweis auf diese Datei im Arbeitsbaum wuerde nach dem Pull bereits die
+# NEUE, aus dem Commit stammende Fassung als root starten. indexnow.py liegt
+# ebenfalls im Arbeitsbaum und laeuft deshalb nur noch als unprivilegierter
+# Nutzer. Ein neuer Commit kann dann hoechstens diesem Nutzer schaden, nicht
+# root, Mail oder Webseiten.
 #
 # Der Pull ist zu diesem Zeitpunkt schon fertig. Scheitert die Meldung, bleibt
 # er trotzdem gueltig; dann einmal von Hand melden.
 cd "$(git rev-parse --show-toplevel)" || exit 0
-python3 secure-messenger/deploy/indexnow.py --seit ORIG_HEAD \
+if ! id bitdm-waechter >/dev/null 2>&1; then
+  echo "IndexNow: Nutzer bitdm-waechter fehlt; Hook nicht ausgefuehrt." >&2
+  exit 0
+fi
+runuser -u bitdm-waechter -- python3 secure-messenger/deploy/indexnow.py \
+  --seit ORIG_HEAD \
   || echo "IndexNow-Meldung fehlgeschlagen. Von Hand: python3 secure-messenger/deploy/indexnow.py" >&2
 exit 0
