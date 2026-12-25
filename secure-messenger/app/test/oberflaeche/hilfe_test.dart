@@ -103,7 +103,8 @@ void main() {
         ('panik', 'panic'),
         ('panik', 'emergency'),
         ('vertraute', 'n_einst.konto'),
-        ('vertraute', 'wipeTitle'),
+        ('vertraute', 'emergency'),
+        ('vertraute', 'n_einst.fernloeschung'),
       ];
       for (final sprache in ['en', 'de']) {
         for (final (name, schluessel) in belege) {
@@ -117,7 +118,7 @@ void main() {
     });
 
     test('Hintergrund nennt den Akku-Knopf so, wie er heisst', () {
-      // Der Knopf kommt aus dem Paket empfang_hinweise (Einstellungen › Empfang).
+      // Der Knopf kommt aus dem Paket empfang_hinweise (Einstellungen › Meldungen & Empfang).
       for (final sprache in ['en', 'de']) {
         final a = textFuer(sprache, 'hilfe.hintergrund.antwort');
         expect(a, contains(textFuer(sprache, 'empfang_hinweise.akkuOeffnen')),

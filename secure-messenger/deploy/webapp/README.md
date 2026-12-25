@@ -51,6 +51,9 @@ Symbol des Tabs mit Punkt, solange Nachrichten ungelesen sind.
 damit beim Tipp auf „Senden“ die Schreibmarke. Fehlt sie, geht dort oft nur die
 erste Nachricht hinaus.
 
+`web/zurueck.js` ebenso: Ohne sie verlässt der Zurück-Knopf in Firefox BitDM,
+statt eine Seite zurückzugehen.
+
 In der Konsole steht danach „Buffers cannot be shared due to missing
 cross-origin headers“. Das ist gewollt: COOP/COEP bräuchte nur der
 Worker-Pool von flutter_rust_bridge, und den baut libsignal nicht ein.

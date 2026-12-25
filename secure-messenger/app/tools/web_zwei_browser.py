@@ -1442,8 +1442,8 @@ def _einstellungen(m: Mensch) -> None:
             gut(f"Eingabe oeffnet „{name}“", False)
             continue
         time.sleep(0.8)
-        gesehen = _tabs(m, 45, lambda g, soll=soll: bool(re.search(soll[-1], g)))
-        # Der Rahmen um eine ganze Spalte heisst wie alles darin.
+        # Der Rahmen um die ganze Seite heisst wie alles darin.
+        gesehen = _tabs(m, 45, lambda g, soll=soll: len(g) < 200 and bool(re.search(soll[-1], g)))
         gesehen = [g for g in gesehen if len(g) < 200]
         fehlt = [x for x in soll if not any(re.search(x, g) for g in gesehen)]
         gut(f"mit Tab durch „{name}“", not fehlt,

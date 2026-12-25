@@ -48,6 +48,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Nach rechts wischen zum Antworten geht jetzt auch hier, und am PC kannst du mehrere Zeilen schreiben.
 - Mit Vorlesehilfe kommt das Getippte auch in Safari an, und auch dann, wenn du aus einem anderen Tab zurückkommst.
 - Der Browser bietet in den Textfeldern von BitDM kein Ausfüllen mehr an.
+- In Firefox führt der Zurück-Knopf jetzt eine Seite zurück. Bisher verließ er BitDM.
 
 **Später senden.**
 
