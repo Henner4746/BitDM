@@ -36,19 +36,70 @@ extension _EingabeDialog on _HomeState {
     // Das Fenster bleibt offen, bis es ging. Ein zweiter Tipp in dieser Zeit
     // schickte sonst eine zweite Umfrage.
     var laeuft = false;
+    /// Tut es, und nur einmal.
+    VoidCallback? los(BuildContext ctx, StateSetter neu) => laeuft
+        ? null
+        : () async {
+            // Der Knopf wird erst mit dem naechsten Bild grau. Zwei Klicks davor schickten
+            // zweimal und schlossen zweimal: das Fenster und die App dahinter, der Bildschirm
+            // blieb schwarz (Nachpruefung vom 22.12.2026).
+            if (laeuft) return;
+            neu(() => laeuft = true);
+            try {
+              await beiTun(ctx, neu);
+            } finally {
+              // NUR, WENN ES NOCH OFFEN IST. War das Senden sofort fertig ("Notiz an mich"),
+              // blendete das Fenster gerade erst aus, und der zweite Klick schickte noch
+              // einmal.
+              if (ctx.mounted && (ModalRoute.of(ctx)?.isActive ?? false)) {
+                neu(() => laeuft = false);
+              }
+            }
+          };
+    Widget fragtNach(BuildContext ctx, Widget kind) => PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (weg, _) async {
+            if (weg) return;
+            if (gefuellt() && !await _sollVerwerfen(ctx, frage)) return;
+            if (ctx.mounted) _schliesse(ctx);
+          },
+          child: kind,
+        );
+    // AUF DEM iPHONE EIN BLATT UEBER DIE GANZE HOEHE, mit den Knoepfen oben: dort bleiben sie
+    // neben der Tastatur stehen, hochkant wie quer.
+    if (_apple != null && appleHand) {
+      return zeigeBogen<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, neu) => fragtNach(
+            ctx,
+            HandBogen(
+              key: const ValueKey('eingabe-dialog'),
+              titel: titel,
+              schliessen: t('cancel'),
+              zu: () => unawaited(Navigator.maybePop(ctx)),
+              haken: (name: tun, tun: los(ctx, neu), key: tunKey),
+              kinder: [
+                ...inhalt(neu),
+                if (ausserdem != null) ...[
+                  const SizedBox(height: 20),
+                  AppleKapsel(ausserdem.text, () => ausserdem.tu(ctx),
+                      key: ausserdem.key, breit: true, warnend: true),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return showDialog<void>(
         context: context,
         builder: (ctx) => StatefulBuilder(builder: (ctx, neu) {
           final mq = MediaQuery.of(ctx);
           final eng = mq.size.height - mq.viewInsets.bottom < 480;
-          return PopScope(
-            canPop: false,
-            onPopInvokedWithResult: (weg, _) async {
-              if (weg) return;
-              if (gefuellt() && !await _sollVerwerfen(ctx, frage)) return;
-              if (ctx.mounted) _schliesse(ctx);
-            },
-            child: Tafel(
+          return fragtNach(
+            ctx,
+            Tafel(
               key: const ValueKey('eingabe-dialog'),
               backgroundColor: p.surf,
               insetPadding: EdgeInsets.symmetric(
@@ -86,29 +137,7 @@ extension _EingabeDialog on _HomeState {
                           tun,
                           key: tunKey,
                           haupt: true,
-                          laeuft
-                              ? null
-                              : () async {
-                                  // Der Knopf wird erst mit dem naechsten Bild
-                                  // grau. Zwei Klicks davor schickten zweimal
-                                  // und schlossen zweimal: das Fenster und die
-                                  // App dahinter, der Bildschirm blieb schwarz
-                                  // (Nachpruefung vom 22.12.2026).
-                                  if (laeuft) return;
-                                  neu(() => laeuft = true);
-                                  try {
-                                    await beiTun(ctx, neu);
-                                  } finally {
-                                    // NUR, WENN ES NOCH OFFEN IST. War das
-                                    // Senden sofort fertig ("Notiz an mich"),
-                                    // blendete das Fenster gerade erst aus, und
-                                    // der zweite Klick schickte noch einmal.
-                                    if (ctx.mounted &&
-                                        (ModalRoute.of(ctx)?.isActive ?? false)) {
-                                      neu(() => laeuft = false);
-                                    }
-                                  }
-                                }),
+                          los(ctx, neu)),
                     ]),
                   ),
                 ]),

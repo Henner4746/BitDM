@@ -875,6 +875,39 @@ extension _Sperre on _HomeState {
     String? frage,
     String? lassen,
   }) {
+    // AUF DEM iPHONE EIN BLATT mit den Knoepfen oben: quer mit Tastatur war das Feld in der
+    // Mitte halb abgeschnitten. Hat "Abbrechen" hier ein eigenes Wort, bleibt es bei der
+    // Rueckfrage: das X sagte es nicht.
+    if (_apple != null && appleHand && lassen == null) {
+      return zeigeBogen<bool>(
+        context: context,
+        builder: (ctx) => HandBogen(
+          titel: titel,
+          schliessen: t('cancel'),
+          zu: () => Navigator.of(ctx).pop(false),
+          haken: (
+            name: tun ?? t('unlock'),
+            tun: () => Navigator.of(ctx).pop(true),
+            key: const ValueKey('geheimnis-fertig'),
+          ),
+          kinder: [
+            if (frage != null) ...[
+              Text(frage, style: mono(size: 12, color: p.muted, height: 1.5)),
+              const SizedBox(height: 14),
+            ],
+            _nacktesGeheimFeld(ctl, nurZahlen ? '' : t('pwHint'),
+                autofokus: true,
+                nurZahlen: nurZahlen,
+                beiFertig: () => Navigator.of(ctx).pop(true)),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(hinweis, style: mono(size: 11, color: p.muted, height: 1.5)),
+            ),
+          ],
+        ),
+      );
+    }
     return showDialog<bool>(
       context: context,
       builder: (ctx) => Rueckfrage(

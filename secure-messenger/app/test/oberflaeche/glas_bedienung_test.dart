@@ -13,6 +13,7 @@ import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/glas.dart';
 import 'package:bitdm/core/lock/keystore_factor.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
+import 'package:bitdm/core/messenger_core.dart' show Message, MessageStatus;
 import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
@@ -283,6 +284,39 @@ void main() {
                   .contains(RenderAbzug.zu('nachricht-${m.id}')!.lage.center));
           await pruefe(RenderAbzug.zu('nachricht-${m.id}')!, reaktionen: true);
         }
+      });
+    });
+  }
+
+  for (final wo in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+    testWidgets('DER VORLESEBAUM HAELT, wenn sich unter einem Blatt oder Chat etwas aendert [${wo.name}]',
+        (tester) async {
+      await auf(tester, wo: wo, () async {
+        final id = st.aktiveKontakte.firstWhere((k) => st.spitznameVon(k.id) == 'Ben Hartmann').id;
+        Future<void> unruhe(String was) async {
+          for (var i = 0; i < 6; i++) {
+            kern.simuliereNachricht(Message(
+                id: '$was-$i', chatId: id, senderId: id, text: 'Neu $i', isMine: false,
+                timestamp: DateTime.now().toUtc(), status: MessageStatus.delivered));
+            if (wo == TargetPlatform.iOS) {
+              tester.view.viewInsets = FakeViewPadding(bottom: i.isEven ? 300 : 0);
+            } else {
+              tester.view.physicalSize = Size(_mac.width - 7 * i, _mac.height);
+            }
+            await tester.pump(const Duration(milliseconds: 16));
+            await tester.pump(const Duration(milliseconds: 200));
+            expect(tester.takeException(), isNull, reason: '$was, $i');
+          }
+        }
+
+        await tippe(tester, ben.first);
+        await unruhe('Chat');
+        await tippe(tester, find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.label == 'Infos zum Chat').first);
+        expect(mit('blatt-schliessen'), findsOneWidget);
+        await unruhe('Blatt');
+        await tippe(tester, mit('blatt-schliessen'));
+        await unruhe('danach');
       });
     });
   }

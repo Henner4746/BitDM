@@ -91,6 +91,60 @@ extension _Gruppen on _HomeState {
       ? t('n_dialoge.mitgliedEins')
       : t('n_dialoge.mitgliederViele').replaceFirst('{n}', '$n');
 
+  /// Kontakte zum Ankreuzen. AUF DEM iPHONE WIE BEI APPLE: links der runde Haken, daneben das
+  /// Bild, und alle in einer Gruppe.
+  List<Widget> _kontaktWahl(List<Contact> kandidaten, Set<String> gewaehlt, StateSetter neu) {
+    void lege(String id, bool an) => neu(() => an ? gewaehlt.add(id) : gewaehlt.remove(id));
+    if (_apple case final f? when appleHand) {
+      return [
+        const SizedBox(height: 12),
+        ..._gruppiert([
+          for (final k in kandidaten)
+            Semantics(
+              key: ValueKey('wahl-${k.id}'),
+              container: true,
+              checked: gewaehlt.contains(k.id),
+              enabled: true,
+              child: settingCard(
+                onTap: () => lege(k.id, !gewaehlt.contains(k.id)),
+                knopf: false,
+                child: Row(children: [
+                  ExcludeSemantics(
+                      child: gewaehlt.contains(k.id)
+                          ? Zeichen('checkmark.circle.fill', groesse: 22, genau: true, farbe: f.blase)
+                          : Zeichen('circle', groesse: 22, genau: true, farbe: f.text2)),
+                  const SizedBox(width: 12),
+                  ExcludeSemantics(child: _appleBild(k.id, 36)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(kontaktTitel(k.id),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _alsKennung(_zeilenTitel, wenn: st.spitznameVon(k.id) == null)),
+                      ...kurzIdUnterName(k.id, size: 10),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 8),
+      ];
+    }
+    return [
+      for (final k in kandidaten)
+        CheckboxListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          value: gewaehlt.contains(k.id),
+          onChanged: (v) => lege(k.id, v == true),
+          title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
+          subtitle: kurzIdUntertitel(k.id),
+        ),
+    ];
+  }
+
   Future<void> _legeGruppeAnDialog() async {
     final name = TextEditingController();
     final gewaehlt = <String>{};
@@ -120,15 +174,7 @@ extension _Gruppen on _HomeState {
         const SizedBox(height: 6),
         if (kandidaten.isEmpty)
           Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
-        for (final k in kandidaten)
-          CheckboxListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            value: gewaehlt.contains(k.id),
-            onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
-            title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
-            subtitle: kurzIdUntertitel(k.id),
-          ),
+        ..._kontaktWahl(kandidaten, gewaehlt, neu),
         if (fehler != null) _eingabeFehler(fehler!),
         // Die Grenze von 20 und der Weg darueber hinaus — HIER, wo
         // man an sie stoesst, und nicht erst in der Fehlermeldung.
@@ -156,6 +202,7 @@ extension _Gruppen on _HomeState {
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,
+      bogen: true,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
       builder: (ctx) => ListenableBuilder(listenable: st, builder: (ctx, _) {
@@ -470,15 +517,7 @@ extension _Gruppen on _HomeState {
       inhalt: (neu) => [
         if (kandidaten.isEmpty)
           Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
-        for (final k in kandidaten)
-          CheckboxListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            value: gewaehlt.contains(k.id),
-            onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
-            title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
-            subtitle: kurzIdUntertitel(k.id),
-          ),
+        ..._kontaktWahl(kandidaten, gewaehlt, neu),
       ],
       tun: t('n_gruppen.hinzufuegen'),
       beiTun: (ctx, _) async {

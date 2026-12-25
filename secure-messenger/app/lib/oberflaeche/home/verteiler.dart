@@ -256,15 +256,7 @@ extension _Verteilerlisten on _HomeState {
         const SizedBox(height: 6),
         if (kandidaten.isEmpty)
           Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
-        for (final k in kandidaten)
-          CheckboxListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            value: gewaehlt.contains(k.id),
-            onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
-            title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
-            subtitle: kurzIdUntertitel(k.id),
-          ),
+        ..._kontaktWahl(kandidaten, gewaehlt, neu),
         if (fehler != null) _eingabeFehler(fehler!),
       ],
       tun: t(aendere == null ? 'actCreate' : 'actSave'),

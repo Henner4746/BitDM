@@ -48,7 +48,7 @@ extension _AppleHand on _HomeState {
     return _HandStapel(
       oben: reiter.contains(screen) ? null : screen,
       grund: _apple!.grund,
-      wurzel: () => _handSeite(wurzel),
+      wurzel: () => _handSeite(wurzel, darunter: !reiter.contains(screen)),
       seite: (s) => s == 'chat' && chat == null ? null : _handSeite(s),
       zurueck: () => go(wurzel),
     );
@@ -57,11 +57,17 @@ extension _AppleHand on _HomeState {
   /// IN DIESER REIHENFOLGE LIEST DIE VORLESEFUNKTION, von klein nach gross. Nach der Lage
   /// geordnet kaeme der Inhalt zuerst: er beginnt am Rand des Schirms, unter dem Kopf. "Zurück"
   /// und der Name standen deshalb hinter allen Nachrichten.
-  Widget _vorgelesen(double wann, Widget kind) =>
-      Semantics(container: true, sortKey: OrdinalSortKey(wann), child: kind);
+  ///
+  /// NICHT IN EINER VERDECKTEN SEITE ([an] false): Flutter stolpert ueber einen Behaelter, der
+  /// sich aendert, waehrend er nicht im Vorlesebaum steht (Null in
+  /// `_RenderObjectSemantics._buildSemanticsSubtree`, Flutter 3.44.8, etwa jeder sechste Lauf).
+  Widget _vorgelesen(double wann, Widget kind, {bool an = true}) =>
+      Semantics(container: an, sortKey: an ? OrdinalSortKey(wann) : null, child: kind);
 
   /// Eine Seite: Inhalt, weicher Rand, Glas, und darauf Kopf und Fuss.
-  Widget _handSeite(String id) {
+  ///
+  /// [darunter]: eine andere liegt darueber.
+  Widget _handSeite(String id, {bool darunter = false}) {
     final f = _apple!;
     final chatDa = id == 'chat', unten = reiter.contains(id);
     final grund = chatDa || id == 'chats' ? f.grund : f.seitengrund;
@@ -92,7 +98,8 @@ extension _AppleHand on _HomeState {
                   id: _Platz.inhalt,
                   child: LayoutBuilder(
                       builder: (_, c) => _vorgelesen(
-                          2, _mitSchirm(id, () => _handInhalt(id, c as _Verdeckt)))),
+                          2, _mitSchirm(id, () => _handInhalt(id, c as _Verdeckt)),
+                          an: !darunter)),
                 ),
                 LayoutId(
                     id: _Platz.rand,
@@ -103,11 +110,12 @@ extension _AppleHand on _HomeState {
                 LayoutId(
                     id: _Platz.kopf,
                     child: _vorgelesen(
-                        1, _mitSchirm(id, () => chatDa ? _appleChatKopf() : _handKopf(id)))),
+                        1, _mitSchirm(id, () => chatDa ? _appleChatKopf() : _handKopf(id)),
+                        an: !darunter)),
                 if (chatDa)
                   LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _mitSchirm(id, _appleChatFuss)))
                 else if (unten)
-                  LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _handReiter(id))),
+                  LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _handReiter(id), an: !darunter)),
                 if (chatDa) LayoutId(id: _Platz.nachUnten, child: _appleNachUnten()),
               ],
             ),

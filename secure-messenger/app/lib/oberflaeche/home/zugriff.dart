@@ -724,6 +724,31 @@ extension _Zugriff on _HomeState {
   /// Hardware, so lange er will. Deshalb steht die Anforderung hier deutlich
   /// da und wird nicht erst beim Absenden nachgereicht.
   Widget passwortModal() {
+    final titel = t(_pwErsetzt ? 'n_notfall.pwNeuTitel' : 'enrollPw');
+    if (_apple != null && appleHand) {
+      return scrim(
+        titel: t('enrollPw'),
+        bogen: true,
+        onTapOutside: _pwLaeuft ? null : _schliesseBlatt,
+        HandBogen(
+          titel: titel,
+          schliessen: t('cancel'),
+          zu: _pwLaeuft ? null : _schliesseBlatt,
+          haken: (
+            name: t(_pwLaeuft ? 'n_sperre.pwLaeuft' : _pwErsetzt ? 'actSave' : 'add'),
+            tun: _pwLaeuft ? null : _passwortAnlegen,
+            key: const ValueKey('passwort-fertig'),
+          ),
+          kinder: [
+            ..._passwortFelder(_passwortAnlegen),
+            const SizedBox(height: 20),
+            Text(t('pwIntro'), style: mono(size: 11.5, color: p.muted, height: 1.6)),
+            const SizedBox(height: 10),
+            Text(t('pwLostNote'), style: mono(size: 11.5, color: p.muted, height: 1.5)),
+          ],
+        ),
+      );
+    }
     return scrim(
       titel: t('enrollPw'),
       // SOLANGE ES RECHNET, bleibt das Blatt stehen ([_schliesseBlatt]).
@@ -736,7 +761,7 @@ extension _Zugriff on _HomeState {
                 decoration: _deko(
                     color: p.line, borderRadius: BorderRadius.circular(99)))),
         const SizedBox(height: 11),
-        h2(t(_pwErsetzt ? 'n_notfall.pwNeuTitel' : 'enrollPw'), size: 20),
+        h2(titel, size: 20),
         const SizedBox(height: 10),
         ..._passwortFelder(_passwortAnlegen),
         const SizedBox(height: 12),

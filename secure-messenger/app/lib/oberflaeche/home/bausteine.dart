@@ -762,7 +762,10 @@ extension _Bausteine on _HomeState {
   /// Das Danebentippen steht nicht im Vorlesebaum: es waere ein namenloser
   /// Halt ueber den ganzen Bildschirm. Jedes Blatt hat unten seinen Knopf, und
   /// die Zurueck-Geste schliesst es auch.
-  Widget scrim(Widget child, {required String titel, Alignment align = Alignment.bottomCenter, VoidCallback? onTapOutside}) {
+  ///
+  /// [bogen]: auf dem iPhone in "Liquid Glass" ueber die ganze Hoehe, [child] ist dann ein
+  /// [HandBogen].
+  Widget scrim(Widget child, {required String titel, Alignment align = Alignment.bottomCenter, VoidCallback? onTapOutside, bool bogen = false}) {
     if (_apple != null && appleHand) {
       return Positioned.fill(
         child: BlockSemantics(
@@ -772,7 +775,11 @@ extension _Bausteine on _HomeState {
             explicitChildNodes: true,
             label: titel,
             child: HandUeberlager(
-                grund: p.scrim, mitte: align == Alignment.center, zu: onTapOutside, child: child),
+                grund: p.scrim,
+                mitte: align == Alignment.center,
+                bogen: bogen,
+                zu: onTapOutside,
+                child: child),
           ),
         ),
       );
@@ -919,23 +926,26 @@ extension _Bausteine on _HomeState {
       TextInputAction? weiter,
       VoidCallback? beiFertig,
       VoidCallback? beiAenderung}) {
+    final feld = _nacktesGeheimFeld(ctl, hinweis,
+        feldKey: feldKey,
+        aktiv: aktiv,
+        nurZahlen: nurZahlen,
+        rahmenlos: true,
+        fokus: fokus,
+        weiter: weiter,
+        beiFertig: beiFertig,
+        beiAenderung: beiAenderung);
+    if (_apple != null) {
+      return _appleFeldkasten(
+          child: Padding(padding: EdgeInsets.only(left: mass(12, 14)), child: feld));
+    }
     return Container(
-      decoration: _apple != null
-          ? _appleFeldform
-          : _deko(
-              color: p.surf2,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: p.line)),
+      decoration: _deko(
+          color: p.surf2,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: p.line)),
       padding: const EdgeInsets.only(left: 12),
-      child: _nacktesGeheimFeld(ctl, hinweis,
-          feldKey: feldKey,
-          aktiv: aktiv,
-          nurZahlen: nurZahlen,
-          rahmenlos: true,
-          fokus: fokus,
-          weiter: weiter,
-          beiFertig: beiFertig,
-          beiAenderung: beiAenderung),
+      child: feld,
     );
   }
 

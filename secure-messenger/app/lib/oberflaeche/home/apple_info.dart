@@ -9,9 +9,19 @@ extension _AppleInfo on _HomeState {
   // ---- Bausteine ----
 
   /// Der Inhalt eines Blatts: er rollt, laeuft oben und unten weich aus, und oben rechts
-  /// steht immer der Knopf zum Schliessen.
-  Widget _appleBlattInhalt({required List<Widget> kinder, required VoidCallback zu}) => _AppleBlatt(
-        child: Stack(children: [
+  /// steht immer der Knopf zum Schliessen. Auf dem iPhone ein Blatt ueber die ganze Hoehe, und
+  /// [titel] steht klein in der Mitte, sobald der grosse Name weggerollt ist.
+  Widget _appleBlattInhalt({required String titel, required List<Widget> kinder, required VoidCallback zu}) => _AppleBlatt(
+        child: appleHand
+            ? HandBogen(
+                titel: titel,
+                titelAb: 118,
+                schliessen: t('close'),
+                zu: zu,
+                zuKey: const ValueKey('blatt-schliessen'),
+                laufKey: const ValueKey('blatt-lauf'),
+                kinder: kinder)
+            : Stack(children: [
           ShaderMask(
             blendMode: BlendMode.dstIn,
             shaderCallback: (r) => ui.Gradient.linear(
@@ -20,7 +30,7 @@ extension _AppleInfo on _HomeState {
                 [0, 18 / math.max(1, r.height), 1 - 26 / math.max(1, r.height), 1]),
             child: SingleChildScrollView(
               key: const ValueKey('blatt-lauf'),
-              padding: EdgeInsets.fromLTRB(mass(20, 16), 24, mass(20, 16), 24),
+              padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
               child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -28,8 +38,8 @@ extension _AppleInfo on _HomeState {
             ),
           ),
           Positioned(
-            top: mass(12, 6),
-            right: mass(12, 8),
+            top: 12,
+            right: 12,
             child: _appleZeichenKnopf('xmark', t('close'), zu,
                 key: const ValueKey('blatt-schliessen'), flaeche: 28, groesse: 11, grund: true),
           ),
@@ -134,8 +144,9 @@ extension _AppleInfo on _HomeState {
     return scrim(
       titel: t('barrierefreiheit_semantik.chatInfo'),
       onTapOutside: zu,
+      bogen: true,
       tafel(
-          _appleBlattInhalt(zu: zu, kinder: [
+          _appleBlattInhalt(titel: kontaktTitel(cid), zu: zu, kinder: [
             _appleInfoKopf(_appleBild(cid, mass(72, 92)), kontaktTitel(cid), titelIstId: name == null, unter: [
               if (name != null) ...[
                 const SizedBox(height: 2),
@@ -304,7 +315,7 @@ extension _AppleInfo on _HomeState {
       );
     }
 
-    return _appleBlattInhalt(zu: () => Navigator.pop(ctx), kinder: [
+    return _appleBlattInhalt(titel: g.name, zu: () => Navigator.pop(ctx), kinder: [
       _appleInfoKopf(_appleGruppenbild(g, mass(72, 92)), g.name, unter: [
         const SizedBox(height: 2),
         Text('${g.mitglieder.length} / ${Gruppe.maxMitglieder} ${t('groupMembers')}',

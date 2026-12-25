@@ -13,6 +13,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide showDialog;
 import 'package:flutter/material.dart' as material show showDialog;
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../bewegung.dart';
@@ -224,9 +225,11 @@ class GlasBlatt extends StatefulWidget {
 
   final Widget child;
 
-  /// Ob [context] in einem Blatt oder Dialog auf Glas steht.
+  /// Ob [context] in einem Blatt oder Dialog auf Glas steht. In einem Blatt ueber die ganze
+  /// Hoehe nicht: dessen Grund deckt.
   static bool umgibt(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<_GlasHier>() != null;
+      context.getInheritedWidgetOfExactType<_GlasHier>() != null &&
+      context.getInheritedWidgetOfExactType<HandGrund>() == null;
 
   @override
   State<GlasBlatt> createState() => _GlasBlattState();
@@ -613,11 +616,52 @@ class _OhneBlende<T> extends DialogRoute<T> {
       child;
 }
 
+/// iPhone: sagt allem darin, dass es auf dem deckenden Grund eines Blatts steht, das an die
+/// Raender anschliesst.
+class HandGrund extends InheritedWidget {
+  const HandGrund({super.key, required super.child});
+
+  static const ecken = BorderRadius.vertical(top: Radius.circular(38));
+
+  @override
+  bool updateShouldNotify(HandGrund alt) => false;
+}
+
+/// Meldet nach dem Legen, wie hoch [child] ist.
+class _Misst extends SingleChildRenderObjectWidget {
+  const _Misst({required this.melde, super.child});
+  final ValueChanged<double> melde;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderMisst(melde);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderMisst).melde = melde;
+}
+
+class _RenderMisst extends RenderProxyBox {
+  _RenderMisst(this.melde);
+  ValueChanged<double> melde;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    melde(size.height);
+  }
+}
+
 /// Ein Blatt vom unteren Rand, wie unter iOS 26: es schwebt, ringsum bleibt etwas Luft, und
 /// nach unten ziehen schliesst es.
-class _VonUnten extends StatefulWidget {
-  const _VonUnten({required this.child, this.auf, this.zu, this.fest = false});
+///
+/// REICHT ES FAST BIS OBEN, SCHWEBT ES NICHT MEHR: dann schliesst es an die Raender an, und sein
+/// Grund deckt, wie bei Apple. [bogen]: von vornherein so, und der Inhalt ist ein `HandBogen`
+/// (apple_bogen.dart).
+class HandBlatt extends StatefulWidget {
+  const HandBlatt(
+      {super.key, required this.child, this.auf, this.zu, this.fest = false, this.bogen = false});
   final Widget child;
+  final bool bogen;
 
   /// Laesst sich gerade nicht schliessen: losgelassen federt es zurueck.
   final bool fest;
@@ -627,10 +671,10 @@ class _VonUnten extends StatefulWidget {
   final VoidCallback? zu;
 
   @override
-  State<_VonUnten> createState() => _VonUntenState();
+  State<HandBlatt> createState() => _HandBlattState();
 }
 
-class _VonUntenState extends State<_VonUnten> with SingleTickerProviderStateMixin {
+class _HandBlattState extends State<HandBlatt> with SingleTickerProviderStateMixin {
   late final AnimationController _zurueck =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 240));
   double _weg = 0, _von = 0;
@@ -658,68 +702,112 @@ class _VonUntenState extends State<_VonUnten> with SingleTickerProviderStateMixi
 
   void _los(double schwung) {
     if (!widget.fest && (_weg > 110 || schwung > 700)) {
-      if (widget.zu case final zu?) {
-        zu();
-      } else {
-        unawaited(Navigator.maybePop(context));
-      }
+      if (widget.zu case final zu?) return zu();
+      // FRAGT ES ERST NACH ("Eingaben verwerfen?"), bleibt es so lange stehen, wo es war.
+      unawaited(Navigator.maybePop(context).then((_) {
+        if (mounted && (ModalRoute.of(context)?.isActive ?? false)) _federeZurueck();
+      }));
       return;
     }
+    _federeZurueck();
+  }
+
+  void _federeZurueck() {
     _von = _weg;
     unawaited(_zurueck.forward(from: 0));
+  }
+
+  /// Ob es fast bis oben reicht, und womit der Inhalt den Wechsel uebersteht.
+  bool _voll = false;
+  final _inhalt = GlobalKey();
+
+  void _miss(double hoch, double platz) {
+    // Mit Abstand zwischen An und Aus, sonst kippte es an der Grenze hin und her.
+    final voll = hoch >= platz * (_voll ? .8 : .85);
+    if (voll == _voll) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _voll = voll);
+    });
+  }
+
+  /// Herein, hinaus, und mit dem Finger.
+  Widget _faehrt(Widget blatt, {required double weit}) {
+    final auf = widget.auf ?? ModalRoute.of(context)!.animation!;
+    return AnimatedBuilder(
+      animation: auf,
+      builder: (_, kind) => FractionalTranslation(
+        translation: Offset(
+            0,
+            Bewegung.aus(context) && auf.status != AnimationStatus.dismissed
+                ? 0
+                : weit * (1 - const Cubic(.2, .85, .3, 1).transform(auf.value))),
+        child: Transform.translate(offset: Offset(0, _weg), child: kind),
+      ),
+      child: GestureDetector(
+        excludeFromSemantics: true,
+        onVerticalDragUpdate: (d) => setState(() => _weg = math.max(0, _weg + d.delta.dy)),
+        onVerticalDragEnd: (d) => _los(d.primaryVelocity ?? 0),
+        onVerticalDragCancel: () => _los(0),
+        child: blatt,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final f = AppleStil.fest(context);
     final mq = MediaQuery.of(context);
-    final auf = widget.auf ?? ModalRoute.of(context)!.animation!;
     const luft = 8.0;
-    final unten = math.max(mq.viewInsets.bottom, 0.0) + luft;
-    final Widget blatt = GestureDetector(
-      excludeFromSemantics: true,
-      onVerticalDragUpdate: (d) => setState(() => _weg = math.max(0, _weg + d.delta.dy)),
-      onVerticalDragEnd: (d) => _los(d.primaryVelocity ?? 0),
-      onVerticalDragCancel: () => _los(0),
-      child: GlasTafel(
-        rundung: 38,
-        blende: false,
-        // DER INHALT HAELT SELBST ABSTAND vom Balken unten (SafeArea), aber nur so viel, wie
-        // das Blatt nicht schon hat.
-        child: MediaQuery(
-          data: mq.copyWith(
-              padding: EdgeInsets.only(
-                  bottom: mq.viewInsets.bottom > 0 ? 0 : math.max(0, mq.viewPadding.bottom - luft)),
-              viewInsets: EdgeInsets.zero),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-                width: 36,
-                height: 5,
-                margin: const EdgeInsets.only(top: 6, bottom: 5),
-                decoration: ShapeDecoration(color: f.fuell, shape: const StadiumBorder())),
-            Flexible(child: widget.child),
-          ]),
-        ),
-      ),
+    final oben = mq.viewPadding.top + luft;
+    if (widget.bogen) {
+      return Padding(
+          padding: EdgeInsets.only(top: oben), child: _faehrt(widget.child, weit: 1));
+    }
+    final tastatur = mq.viewInsets.bottom > 0;
+    // DER INHALT HAELT SELBST ABSTAND vom Balken unten (SafeArea), aber nur so viel, wie
+    // das Blatt nicht schon hat.
+    final inhalt = MediaQuery(
+      data: mq.copyWith(
+          padding: EdgeInsets.only(
+              bottom: tastatur ? 0 : math.max(0, mq.viewPadding.bottom - (_voll ? 0 : luft))),
+          viewInsets: EdgeInsets.zero),
+      child: Column(key: _inhalt, mainAxisSize: MainAxisSize.min, children: [
+        Container(
+            width: 36,
+            height: 5,
+            margin: const EdgeInsets.only(top: 6, bottom: 5),
+            decoration: ShapeDecoration(color: f.fuell, shape: const StadiumBorder())),
+        Flexible(child: widget.child),
+      ]),
     );
+    final platz = mq.size.height - oben - mq.viewInsets.bottom;
+    final seite = _voll ? 0.0 : luft;
     return GlasBlatt(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(math.max(luft, mq.viewPadding.left - 24), mq.viewPadding.top + luft,
-            math.max(luft, mq.viewPadding.right - 24), unten),
+        padding: EdgeInsets.fromLTRB(math.max(seite, mq.viewPadding.left - 24), oben,
+            math.max(seite, mq.viewPadding.right - 24), _voll ? 0 : mq.viewInsets.bottom + luft),
         child: Align(
           alignment: Alignment.bottomCenter,
-          child: AnimatedBuilder(
-            animation: auf,
-            builder: (_, kind) => FractionalTranslation(
-              translation: Offset(
-                  0,
-                  Bewegung.aus(context) && auf.status != AnimationStatus.dismissed
-                      ? 0
-                      : 1.15 * (1 - const Cubic(.2, .85, .3, 1).transform(auf.value))),
-              child: Transform.translate(offset: Offset(0, _weg), child: kind),
-            ),
-            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: blatt),
-          ),
+          child: _faehrt(
+              weit: 1.15,
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: _voll ? 640 : 480),
+                child: _Misst(
+                  melde: (h) => _miss(h - (_voll ? mq.viewInsets.bottom : 0), platz),
+                  child: _voll
+                      ? HandGrund(
+                          child: ClipRSuperellipse(
+                            borderRadius: HandGrund.ecken,
+                            child: Material(
+                              color: f.blattgrund,
+                              child: Padding(
+                                  padding: EdgeInsets.only(bottom: mq.viewInsets.bottom), child: inhalt),
+                            ),
+                          ),
+                        )
+                      : GlasTafel(rundung: 38, blende: false, child: inhalt),
+                ),
+              )),
         ),
       ),
     );
@@ -730,13 +818,21 @@ class _VonUntenState extends State<_VonUnten> with SingleTickerProviderStateMixi
 /// in Home obenauf liegt ([_Bausteine.scrim]). Kommt und geht wie die anderen.
 class HandUeberlager extends StatefulWidget {
   const HandUeberlager(
-      {super.key, required this.child, required this.grund, this.mitte = false, this.zu});
+      {super.key,
+      required this.child,
+      required this.grund,
+      this.mitte = false,
+      this.bogen = false,
+      this.zu});
 
   final Widget child;
   final Color grund;
 
   /// In der Mitte statt von unten.
   final bool mitte;
+
+  /// Ueber die ganze Hoehe ([HandBlatt.bogen]).
+  final bool bogen;
 
   /// Was ein Tipp daneben tut. Null: nichts, dann laesst es sich auch nicht wegziehen.
   final VoidCallback? zu;
@@ -792,12 +888,14 @@ class _HandUeberlagerState extends State<HandUeberlager> with SingleTickerProvid
         if (widget.mitte)
           _Mitte(breite: 400, auf: _auf, child: widget.child)
         else
-          _VonUnten(auf: _auf, zu: _zu, fest: widget.zu == null, child: widget.child),
+          HandBlatt(
+              auf: _auf, zu: _zu, fest: widget.zu == null, bogen: widget.bogen, child: widget.child),
       ]);
 }
 
 /// Zeigt ein Blatt von unten. IN "LIQUID GLASS" STEHT ES AM MAC IN DER MITTE: dort kommt
-/// nichts vom unteren Rand.
+/// nichts vom unteren Rand. [bogen]: auf dem iPhone ueber die ganze Hoehe, [builder] gibt dann
+/// einen `HandBogen` zurueck.
 Future<T?> zeigeBlatt<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -805,6 +903,7 @@ Future<T?> zeigeBlatt<T>({
   bool isScrollControlled = false,
   bool useSafeArea = false,
   ShapeBorder? shape,
+  bool bogen = false,
 }) {
   if (AppleStil.von(context) == null) {
     return showModalBottomSheet<T>(
@@ -821,7 +920,7 @@ Future<T?> zeigeBlatt<T>({
       scopesRoute: true,
       explicitChildNodes: true,
       child: appleHand
-          ? _VonUnten(child: Builder(builder: builder))
+          ? HandBlatt(bogen: bogen, child: Builder(builder: builder))
           : _Mitte(breite: 460, child: Builder(builder: builder)),
     ),
   );

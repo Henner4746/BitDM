@@ -118,6 +118,10 @@ class AppleFarben {
     // eigene Ordnung der Einstellungen.
     gruppe = appleHand ? f('gruppe') : auf(f('fuell4'), grund);
     seitengrund = appleHand ? f('gruppengrund') : grund;
+    // EIN BLATT UEBER DIE GANZE HOEHE liegt im Dunkeln eine Stufe hoeher als die Seite, sonst
+    // waere es Schwarz auf Schwarz.
+    blattgrund = appleHand ? (dunkel ? const Color(0xFF1C1C1E) : seitengrund) : grund;
+    gruppeHoch = appleHand && dunkel ? const Color(0xFF2C2C2E) : gruppe;
     // Nachrichten nimmt fuer die anderen ein eigenes Grau, das keine Systemfarbe
     // ist. Gemessen: E9E9EB und 3B3B3D, auf dem iPhone im Dunkeln 26262A.
     fremd = dunkel
@@ -126,7 +130,8 @@ class AppleFarben {
     text = auf(f('text'), grund);
     // KRAEFTIGER ALS APPLES `secondaryLabel`: dieselbe Schrift steht auch in Blaettern
     // aus Glas, und dort kann ein Foto darunter liegen.
-    text2 = hebeAn(auf(f('text2'), grund), [grund, gruppe, fremd, seitengrund], hoch ? mindestKontrastHoch : 5.5);
+    final gruende = [grund, gruppe, fremd, seitengrund, blattgrund, gruppeHoch];
+    text2 = hebeAn(auf(f('text2'), grund), gruende, hoch ? mindestKontrastHoch : 5.5);
     // AUF GLAS LIEGT DAHINTER, WAS GERADE VORBEILAEUFT: dort ist die Schrift
     // kraeftiger als auf festem Grund. Gemessen vor weissen und schwarzen Fotos
     // (docs/APPLE.md).
@@ -149,7 +154,7 @@ class AppleFarben {
     // "Hoher Kontrast" in BitDM selbst: Schrift und Linien, das Glas bleibt.
     trenner = hoch ? glasText.withValues(alpha: 0.5) : f('trenner');
     akzent = f('akzent');
-    akzentText = hebeAn(akzent, [grund, gruppe, fremd, seitengrund], mindestKontrast);
+    akzentText = hebeAn(akzent, gruende, mindestKontrast);
     // GELB, ORANGE UND GRUEN TRAGEN KEIN WEISS, ohne braun zu werden. Dort steht
     // schwarze Schrift.
     aufAkzent = kontrastVerhaeltnis(const Color(0xFFFFFFFF), akzent) >= 3
@@ -181,7 +186,7 @@ class AppleFarben {
     fuell = f('fuell2');
     // Auch auf einem grauen Knopf, nicht nur auf der Flaeche darum.
     rotText = hebeAn(
-        rot, [grund, gruppe, fremd, auf(fuell, grund), auf(fuell, gruppe), seitengrund], mindestKontrast);
+        rot, [...gruende, auf(fuell, grund), auf(fuell, gruppe)], mindestKontrast);
     rotFlaeche = traegtWeiss(rot);
     gruen = f('gruen');
     orange = f('orange');
@@ -211,6 +216,9 @@ class AppleFarben {
 
   /// Der Grund einer Seite mit Gruppen (Einstellungen, Meine ID). Am Mac derselbe.
   late final Color seitengrund;
+
+  /// iPhone: dieselben zwei in einem Blatt ueber die ganze Hoehe.
+  late final Color blattgrund, gruppeHoch;
 
   /// Fremde Blasen, eigene, und was darauf steht.
   late final Color fremd, blase, aufAkzent;
@@ -442,7 +450,10 @@ ThemeData appleThemaDaten(Pal p, AppleFarben f) {
       // selbst einen Kasten zeichnen (InputDecoration.collapsed).
       border: _FeldRand(
           ruhe: f.stand.mehrKontrast || f.hoch ? BorderSide(color: f.linie) : BorderSide.none,
-          fokus: BorderSide(color: f.akzent.withValues(alpha: 0.6), width: 3),
+          // DER RING IST DER DES MACS. Auf dem iPhone sagt die Schreibmarke, wo man ist.
+          fokus: appleHand
+              ? (f.stand.mehrKontrast || f.hoch ? BorderSide(color: f.akzentText, width: 1.5) : BorderSide.none)
+              : BorderSide(color: f.akzent.withValues(alpha: 0.6), width: 3),
           fehler: BorderSide(color: f.rot, width: 1.5)),
       hintStyle: s(13, FontWeight.w400, p.muted),
       labelStyle: s(13, FontWeight.w400, p.muted),
@@ -461,7 +472,10 @@ ThemeData appleThemaDaten(Pal p, AppleFarben f) {
     ),
     checkboxTheme: CheckboxThemeData(
       side: BorderSide(color: p.muted, width: 1.2),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+      // Rund unter dem Finger, eckig am Mac.
+      shape: appleHand
+          ? const CircleBorder()
+          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
       fillColor: WidgetStateProperty.resolveWith(
           (z) => z.contains(WidgetState.selected) ? f.blase : Colors.transparent),
       checkColor: WidgetStatePropertyAll(f.aufAkzent),

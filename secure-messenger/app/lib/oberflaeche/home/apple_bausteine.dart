@@ -132,12 +132,23 @@ extension _AppleBausteine on _HomeState {
           child: Center(widthFactor: 1, heightFactor: 1, child: kind))
       : kind;
 
-  /// Der Kasten eines Eingabefelds.
-  ShapeDecoration get _appleFeldform => ShapeDecoration(
-        color: _apple!.dunkel ? const Color(0x33000000) : const Color(0xB3FFFFFF),
-        shape: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(mass(11, 16)), side: BorderSide(color: p.lineSoft)),
-      );
+  /// Der Kasten eines Eingabefelds. Auf dem iPhone ohne Rand: weiss in einem Blatt, sonst grau.
+  Widget _appleFeldkasten({required Widget child}) => Builder(builder: (ctx) {
+        final f = _apple!;
+        return DecoratedBox(
+          decoration: ShapeDecoration(
+            color: appleHand
+                ? (HandBogen.umgibt(ctx) ? f.gruppeHoch : f.fuell)
+                : f.dunkel ? const Color(0x33000000) : const Color(0xB3FFFFFF),
+            shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(mass(11, 16)),
+                side: appleHand && !f.hoch && !f.stand.mehrKontrast
+                    ? BorderSide.none
+                    : BorderSide(color: p.lineSoft)),
+          ),
+          child: child,
+        );
+      });
 
   /// Eine Menuezeile wie in NSMenu: unter dem Zeiger in der Akzentfarbe.
   Widget _appleMenueZeile(String text, VoidCallback? tun, String? zeichen, bool warnend) {
@@ -219,7 +230,12 @@ extension _AppleBausteine on _HomeState {
         // Auf Glas nur ein Hauch: eine deckende Flaeche naehme ihm die Durchsicht.
         child: Builder(
             builder: (ctx) => ColoredBox(
-                color: GlasBlatt.umgibt(ctx) ? _apple!.fuellZart : _apple!.gruppe, child: kind)),
+                color: GlasBlatt.umgibt(ctx)
+                    ? _apple!.fuellZart
+                    : HandBogen.umgibt(ctx)
+                        ? _apple!.gruppeHoch
+                        : _apple!.gruppe,
+                child: kind)),
       );
 
   /// Macht aus der flachen Kinderliste der Einstellungen gruppierte Listen.
