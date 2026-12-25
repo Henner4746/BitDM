@@ -562,15 +562,21 @@ void main() {
     expect(kern.weiterFuerTest, isNull);
   });
 
-  test('SPERREN UND GLEICH WIEDER AUF, bevor das Sperren fertig ist: danach '
-      'traegt es wieder', () async {
+  test('SPERREN UND GLEICH WIEDER AUF, bevor das Telefon den Funk aus hat: '
+      'danach traegt es weiter', () async {
     await schalte();
     await wirTragenFremdes();
+    final tor = funk!.ausTor = Completer<void>();
     final zu = kern.lock();
     await kern.initialize();
-    await zu;
     await kern.nahRuhtFuerTest;
     await warteBis(() => kern.weiterFuerTest != null);
+    expect(kern.weiterFuerTest, isNotNull, reason: 'GEGENPROBE');
+    // Erst jetzt wird das Sperren von vorhin fertig.
+    tor.complete();
+    await zu;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(kern.weiterFuerTest, isNotNull);
     expect(kern.weiterFuerTest!.rucksack.zahl(Packart.fremd), 1);
     expect(kern.weiterFuerTest!.angebot('fremd'), isNotNull);
   });

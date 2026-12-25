@@ -100,8 +100,12 @@ class FunkAttrappe implements Nahfunk {
     gesendet.add(GesendeterRahmen(geraet, umschlag, offen));
   }
 
+  /// Wenn gesetzt, laesst sich das Telefon mit dem Abschalten so lange Zeit.
+  Completer<void>? ausTor;
+
   @override
   Future<void> allesAus() async {
+    await ausTor?.future;
     allesAusGerufen = true;
     postfachOffen = false;
     suchtGerade = false;

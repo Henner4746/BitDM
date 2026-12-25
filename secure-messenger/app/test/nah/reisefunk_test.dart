@@ -5,9 +5,11 @@
 // auffaellt: wer ruft wen an, wer ist derselbe wie eben, und was passiert, wenn
 // es mittendrin abreisst.
 
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/core/nah/leuchtfeuer.dart';
 import 'package:bitdm/core/nah/nahbereich.dart';
 import 'package:bitdm/core/nah/reisefunk.dart';
@@ -402,6 +404,45 @@ void main() {
       await fremder.nah.halt();
     }
     expect(mitten, greaterThan(3), reason: 'GEGENPROBE');
+  });
+
+  test('ANGEHALTEN, WAEHREND DIE ANTWORT ENTSTEHT: sie geht nicht mehr hinaus',
+      () async {
+    var knapp = 0;
+    for (var n = 0; n < 40; n++) {
+      final du = await handy('du$n'), weg = await handy('weg$n');
+      await freunde(du, weg);
+      final sender = Weiterreichen(
+          ablage: SpeicherAblage(), grenzen: _grenzen, fuerAndere: true);
+      await sender.starte(
+          kontakte: du.kontakte, eigenerOeffentlicher: du.oeffentlich);
+      await sender.sende(weg.name, umschlag(r), 'n');
+
+      final traeger = netz.handy('traeger$n')
+        ..postfach = true
+        ..empfaengtFremde = true;
+      final reise = Reisefunk(
+          funk: traeger,
+          kern: Weiterreichen(
+              ablage: SpeicherAblage(), grenzen: _grenzen, fuerAndere: true),
+          gruss: () => null)
+        ..starte();
+      await du.funk.begegne(traeger.wirbtAls);
+      await Future<void>.delayed(Duration.zero);
+
+      unawaited(reise
+          .nimm(Eingegangen(du.funk.ruftAls, sender.angebot('traeger')!)));
+      for (var i = 0; i < n; i++) {
+        await Future<void>.microtask(() {});
+      }
+      final stand = traeger.ansagen;
+      reise.halt();
+      await Future<void>.delayed(_ms * 2);
+      expect(traeger.ansagen, stand, reason: 'Schritt $n');
+      if (stand == 0) knapp++;
+      await traeger.allesAus();
+    }
+    expect(knapp, inInclusiveRange(1, 39), reason: 'GEGENPROBE');
   });
 
   test('UNSINN VON FREMDEN stoert die Kontakte nicht', () async {
