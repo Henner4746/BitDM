@@ -175,24 +175,26 @@ class _BrowserPush implements WebPush {
     if (erlaubt != 'granted') {
       throw const WebPushException(WebPushHindernis.keineErlaubnis);
     }
-    final a = await _abonniere(schluessel);
+    final a = await _abonniere(schluessel, frisch: true);
     if (a == null) throw const WebPushException(WebPushHindernis.gescheitert);
     return a;
   }
 
-  Future<String?> _abonniere(String schluessel) async {
+  /// [frisch]: eine Adresse, die es vorher nicht gab. Wer den Push einschaltet, faengt
+  /// neu an, gleich was der Browser von frueher noch hat.
+  Future<String?> _abonniere(String schluessel, {bool frisch = false}) async {
     try {
-      final amt = (await _melder()).pushManager;
       final soll = _bytes(schluessel);
-      final alt = await amt.getSubscription().toDart;
+      final alt = await (await _melder()).pushManager.getSubscription().toDart;
       if (alt != null) {
         final ist = alt.options.applicationServerKey?.toDart.asUint8List();
-        if (ist != null && _gleich(ist, soll)) return alt.endpoint;
-        // Der Betreiber hat einen neuen Schluessel: die alte Anmeldung gilt
-        // nicht mehr, und zwei zugleich laesst der Browser nicht zu.
-        await alt.unsubscribe().toDart;
+        if (!frisch && ist != null && _gleich(ist, soll)) return alt.endpoint;
+        // Auch bei einem neuen Schluessel des Betreibers: zwei Anmeldungen zugleich
+        // laesst der Browser nicht zu, er gaebe die alte noch einmal her.
+        if (!await _werdeLos(alt)) return null;
       }
-      final neu = await amt
+      final neu = await (await _melder())
+          .pushManager
           .subscribe(web.PushSubscriptionOptionsInit(
               userVisibleOnly: true, applicationServerKey: soll.toJS))
           .toDart;
@@ -204,6 +206,23 @@ class _BrowserPush implements WebPush {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Hebt [alt] auf. Will der Push-Dienst nicht, geht der Service Worker mit und kommt
+  /// gleich neu: mit ihm faellt auch seine Anmeldung. Rueckgabe: ob keine mehr da ist.
+  static Future<bool> _werdeLos(web.PushSubscription alt) async {
+    try {
+      await alt.unsubscribe().toDart;
+    } catch (_) {
+      // Dann der andere Weg.
+    }
+    Future<bool> weg() async =>
+        await (await _melder()).pushManager.getSubscription().toDart == null;
+    if (await weg()) return true;
+    final r = await _melder();
+    _anmeldung = null;
+    await r.unregister().toDart;
+    return weg();
   }
 
   static bool _gleich(Uint8List a, Uint8List b) {
@@ -223,11 +242,10 @@ class _BrowserPush implements WebPush {
     if (lage != WebPushLage.geht) return;
     try {
       final da = await (await _melder()).pushManager.getSubscription().toDart;
-      await da?.unsubscribe().toDart;
+      if (da != null) await _werdeLos(da);
       await web.window.caches.delete('bitdm-melder').toDart;
     } catch (_) {
-      // Dann antwortet der Push-Dienst dem Relay eben erst spaeter mit "gibt es
-      // nicht mehr", und der loescht die Adresse.
+      // Beim naechsten Start oder Verbinden noch einmal (AppState).
     }
   }
 
