@@ -115,6 +115,47 @@ class _AppleAnordnung extends MultiChildLayoutDelegate {
       alt.links != links || alt.rechts != rechts || alt.buendig != buendig;
 }
 
+/// Die Anordnung der Seite. SIE SAGT DER VORLESEHILFE NACH, WAS SICH VERSCHOBEN HAT, waehrend
+/// ein Menue oder Fenster darueberlag.
+///
+/// Dahinter gilt die Seite als verdeckt, und Flutter 3.44.8 vergisst, was sich dort bewegt
+/// (`PipelineOwner.flushSemantics` ueberspringt Knoten ohne `parentData` und leert die Liste).
+/// "Antworten" legt die Leiste ein, bevor das Menue ganz weg ist: Schreibfeld und Senden standen
+/// danach fuer TalkBack 68 Punkte zu tief, ausserhalb des Schirms.
+class _SeitenAnordnung extends CustomMultiChildLayout {
+  const _SeitenAnordnung({required super.delegate, super.children});
+
+  @override
+  RenderCustomMultiChildLayoutBox createRenderObject(BuildContext context) =>
+      _RenderSeitenAnordnung(delegate: delegate);
+}
+
+class _RenderSeitenAnordnung extends RenderCustomMultiChildLayoutBox {
+  _RenderSeitenAnordnung({required super.delegate});
+
+  /// In welchem Bild zuletzt gelegt wurde, bis die Vorlesehilfe danach gefragt hat.
+  Duration? _gelegt;
+
+  Duration get _bild => SchedulerBinding.instance.currentSystemFrameTimeStamp;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    _gelegt = _bild;
+  }
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    super.visitChildrenForSemantics(visitor);
+    final gelegt = _gelegt;
+    _gelegt = null;
+    if (gelegt == null || gelegt == _bild) return;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (attached) markNeedsSemanticsUpdate();
+    });
+  }
+}
+
 extension _AppleRahmen on _HomeState {
   /// Bildschirme, die neben der Seitenleiste stehen. "Hinzufuegen", Hilfe und
   /// Verbindungstest gehoeren hier dazu: eine Unterseite nimmt bei Apple nicht die
@@ -164,7 +205,7 @@ extension _AppleRahmen on _HomeState {
     // und Filter.
     final rollt = breit || screen != 'chats';
     final glas = LayoutId(id: _Platz.glas, child: GlasEbene(_glas));
-    return CustomMultiChildLayout(
+    return _SeitenAnordnung(
       delegate: _AppleAnordnung(links: _appleLinks, buendig: _leisteBuendig),
       children: [
         LayoutId(
