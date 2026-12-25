@@ -40,7 +40,12 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Im Speicher des Browsers liegen sie nur verschlüsselt. Geöffnet wird dort nichts, nur heruntergeladen.
 - Die Sicherung kann die Dateien mitnehmen.
 - Eine Meldung im Browser holt beim Antippen das Fenster mit BitDM nach vorn. Sie kommt auch, wenn das Fenster offen, aber verdeckt ist.
-- Meldungen bei geschlossenem Browser sind vorbereitet, aber aus. Dafür müssten Apple, Google oder Mozilla einen leeren Anstoß weiterreichen ([was sie dabei sähen](secure-messenger/docs/WEB-PUSH.md)).
+- Auf Wunsch meldet sich der Browser auch, wenn BitDM geschlossen ist. Ab Werk ist das aus. Schaltest du es ein, reichen Apple, Google oder Mozilla einen leeren Anstoß weiter ([was sie dabei sehen](secure-messenger/docs/WEB-PUSH.md)).
+
+**Nachrichten über Bluetooth (Android): Aktualisiert beide Handys.** Alte und neue Versionen sehen sich über Bluetooth nicht. Nachrichten gehen dann über den Server oder warten.
+
+- Über Bluetooth ist jetzt auch alles verschlüsselt, was neben dem Text mitgeht.
+- Auf Wunsch reicht dein Handy Nachrichten für andere weiter und andere deine. Ab Werk ist das aus, BitDM fragt einmal.
 
 ## 2.3.1 (23.12.2026)
 

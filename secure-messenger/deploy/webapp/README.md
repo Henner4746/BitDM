@@ -155,6 +155,10 @@ Zeile leer, und nginx schickt sie gar nicht:
     add_header Vary                         Origin always;
 ```
 
+**Dieselben fünf Zeilen noch einmal in den `location`-Block von `/blob/`.** Er hat
+eigene `add_header` (`Content-Disposition` und zwei weitere), und damit gelten die der
+Serverebene dort nicht mehr. Ohne das geht im Browser Senden, aber kein Holen.
+
 Und als erste Zeile in **jeden** der drei `location`-Blöcke (`ablegen`,
 `wegwerfen`, `blob`). Der Browser fragt damit vor dem Hochladen, ob er darf:
 
@@ -162,11 +166,13 @@ Und als erste Zeile in **jeden** der drei `location`-Blöcke (`ablegen`,
         if ($request_method = OPTIONS) { return 204; }
 ```
 
-Nicht in die `location`-Blöcke gehört `add_header`: dort löschte es alle Zeilen
-von oben. Nachprüfen:
+In die anderen beiden `location`-Blöcke gehört kein `add_header`: dort löschte es alle
+Zeilen von oben. Nachprüfen, die Vorabfrage **und** den Abruf selbst:
 
-    curl -si -X OPTIONS -H 'Origin: https://bitdm.net' https://dateien.bitdm.net/blob/$(printf 'a%.0s' {1..52}) | grep -i access-control
-    curl -si -X OPTIONS -H 'Origin: https://example.org' https://dateien.bitdm.net/blob/$(printf 'a%.0s' {1..52}) | grep -ci allow-origin   # 0
+    K=$(printf 'a%.0s' {1..52})
+    curl -si -X OPTIONS -H 'Origin: https://bitdm.net' https://dateien.bitdm.net/ablegen/$K | grep -i access-control
+    curl -si -H 'Origin: https://bitdm.net' https://dateien.bitdm.net/blob/$K | grep -i allow-origin       # muss da sein, auch bei 404
+    curl -si -H 'Origin: https://example.org' https://dateien.bitdm.net/blob/$K | grep -ci allow-origin    # 0
 
 **Reihenfolge:** erst nginx am Zwischenlager, dann die neue Web-App. Andersherum
 scheitert jeder Anhang. Die alte Web-App stört beides nicht.

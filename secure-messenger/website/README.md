@@ -12,6 +12,7 @@ website/
 ├─ terms.html      Nutzungsregeln, Meldeweg, Sperre am Relay   ← winget 2.12
 ├─ add.html        Ziel der Einladungslinks bitdm.net/add#<ID> (noindex, nicht in der Sitemap)
 ├─ 404.html        „Seite nicht gefunden“ (noindex, nicht in der Sitemap; braucht eine Zeile in nginx)
+├─ what-bitdm-is-good-for.html              wofür BitDM gut ist und wofür nicht
 ├─ messenger-without-phone-number.html      Ratgeber: ohne Telefonnummer
 ├─ messaging-without-internet-bluetooth.html Ratgeber: ohne Internet, per Bluetooth
 ├─ anonymous-messenger-without-account.html Ratgeber: anonym, ohne Konto

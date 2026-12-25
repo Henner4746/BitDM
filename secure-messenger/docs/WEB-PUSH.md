@@ -1,7 +1,7 @@
 # Meldungen bei geschlossener Web-App (Browser-Push)
 
-Stand: 25.12.2026. **Gebaut, aber ab Werk aus, und auf bitdm.net nicht
-eingeschaltet.** Ob es eingeschaltet wird, entscheidet Henrik: es ist der einzige
+Stand: 25.12.2026. **Ab Werk aus.** Auf bitdm.net bietet der Relay es ab der Fassung
+nach 2.3.1 an; einschalten muss es jeder Nutzer selbst. Es ist der einzige
 Weg in BitDM, auf dem ein fremder Dienst erfährt, dass ein Gerät Nachrichten
 bekommt.
 
@@ -64,8 +64,8 @@ Browser und auf dem iPhone gibt es diese Wahl nicht.
 
 ## Einschalten
 
-Auf dem Rechner, auf dem der Relay läuft. Vorher muss die Datenschutzseite den
-Text unten tragen.
+Auf dem Rechner, auf dem der Relay läuft. Vorher muss die Datenschutzseite es
+nennen (siehe unten).
 
 **1. Umgebung.** Eine eigene, der Relay braucht `cryptography` nicht:
 
@@ -126,27 +126,12 @@ sqlite3 /var/lib/bitdm-relay/relay.db "UPDATE identities SET push_endpoint=NULL
 
 **Nachsehen**, ob etwas klemmt: `journalctl -u bitdm-relay | grep 'Browser-Push'`.
 
-## Text für die Datenschutzseite
+## Datenschutzseite
 
-Erst einsetzen, wenn es eingeschaltet wird:
-
-> **Meldungen im Browser (freiwillig).** Ab Werk aus. Schaltest du „Melden, wenn
-> BitDM geschlossen ist“ ein, bekommt der Relay eine Adresse beim Push-Dienst
-> deines Browsers: bei Apple, Google oder Mozilla. Wartet eine Nachricht, schickt er
-> dorthin einen leeren Anstoß, ohne Absender, Inhalt und Anzahl. Der Dienst sieht
-> deine IP-Adresse und dass und wann dein Gerät angestoßen wird, und kann das meist
-> deinem Konto dort zuordnen. Schaltest du es ab, löscht der Relay die Adresse,
-> sobald du verbunden bist, und mit dem Panik-Modus in den Einstellungen sofort. Nach
-> dem Panik-Passwort löscht er sie beim nächsten Anstoß, spätestens nach 30 Tagen.
-
-> **Notifications in the browser (optional).** Off by default. If you switch on
-> “Notify me while BitDM is closed”, the relay gets an address at your browser's push
-> service: Apple, Google or Mozilla. When a message is waiting, it sends an empty
-> nudge there, with no sender, content or count. The service sees your IP address and
-> that and when your device is nudged, and can usually link that to your account
-> there. If you switch it off, the relay deletes the address as soon as you are
-> connected, and with panic mode in the settings right away. After the panic password
-> it does so with the next nudge, at the latest after 30 days.
+Der Text steht in `website/privacy.html` (Abschnitt „Push“ und „Weitergabe an
+Dritte“). Ändert sich hier etwas daran, was die Dienste sehen oder wann eine Adresse
+gelöscht wird, gehört es dort mit hinein. Wer einen eigenen Server betreibt, braucht
+einen solchen Text auf seiner Seite, bevor er es einschaltet.
 
 ## Was geprüft ist und was nicht
 
@@ -157,8 +142,9 @@ laufen, `server/tools/push_bote_probe.py` den Boten allein.
   schließen, Nachricht schicken, die Meldung kommt.
 * **Chrome mit nachgemachtem Push-Dienst:** genau ein Anstoß, leer und gültig
   unterschrieben, Meldung in der Sprache von BitDM, Antippen öffnet die App.
-* **Die Unit** unter systemd 257, samt einem Aufruf an den echten Dienst von Mozilla.
-* **Nicht erprobt:** die echten Dienste von Google und Apple.
+* **Die Unit** unter systemd 257 und unter systemd 249 mit Kernel 5.15 (Ubuntu 22.04).
+  Mozilla, Google und Apple antworten dem Boten.
+* **Nicht erprobt:** eine Meldung über Google oder Apple bis auf ein Gerät.
 * **Nicht auf einem iPhone erprobt.** Apple verlangt dort die Web-App auf dem
   Home-Bildschirm (ab iOS 16.4). BitDM sagt das am Schalter.
 

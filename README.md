@@ -94,7 +94,9 @@ off: **325 bytes in 1.35 seconds**, the one measurement on this page for which
 no log exists in the repository. The radio underneath was measured separately on
 the same two phones and is written down: **120 ms to find the peer, 700 bytes in
 202 ms** over GATT, and no system dialog at any point
-([`docs/NAHBEREICH.md`](secure-messenger/docs/NAHBEREICH.md)).
+([`docs/NAHBEREICH.md`](secure-messenger/docs/NAHBEREICH.md)). All of these come
+from older versions; the radio part has been rebuilt after 2.3.1 and not yet
+measured again on two real phones.
 
 To find each other without broadcasting who they are, devices emit **beacons**
 instead of addresses: six bytes per contact, derived from the shared secret and
@@ -137,6 +139,8 @@ curl -fsSL https://bitdm.net/install.sh | sudo bash -s -- --dry-run
 | Messages over the relay | working | end-to-end over the live relay |
 | Nearby transport, no network | **proven one direction** | 325 B / 1.35 s between two devices, both offline (the one figure here with no log in the repository); independently witnessed by an ESP32 rig acting as a foreign device |
 | Nearby, second direction | **working** | 26.09.2026: a Galaxy S25 Ultra in *nearby-only* mode sent Signal-encrypted messages on its own to a PC running the real BitDM core over Bluetooth 5.4; the PC decrypted, replied over Bluetooth, and delivery and read receipts came back the same way (`app/test_manuell/pc_kontakt_test.dart`, `tools/pc_kontakt/`) |
+| Nearby, rebuilt radio part (after 2.3.1) | **not yet on real phones** | every packet between two contacts is sealed, and a device has to answer a challenge before it counts as in range. Checked in tests; the radio code and the challenge also ran between two Android 16 emulators. **Versions up to 2.3.1 and newer ones do not see each other over Bluetooth**; messages then take the relay or wait ([`docs/NAHBEREICH.md`](secure-messenger/docs/NAHBEREICH.md)) |
+| Passing messages on through other people's phones | **not yet on real phones** | Android only, off by default, the app asks once. Checked in tests and between Android emulators; it only helps if people with BitDM are on the way ([`docs/WEITERREICHEN.md`](secure-messenger/docs/WEITERREICHEN.md)) |
 | Nearby-only switch | working | the app opens no relay connection at all; `test/core/nur_nahbereich_test.dart`, `test/nah/schalter_test.dart`, `test/nah/schalter_echt_test.dart` |
 | Attachments | working | separate encrypted blob store, never through the relay |
 | Update over an existing install | working | 1.5.0+11 → 1.5.1+12, identity and contacts survived |
@@ -561,7 +565,9 @@ concerned. Two separate bugs in this project had that single root cause.
 - **Nearby between two phones** has been measured phone→phone once (29.07.2026)
   and phone↔PC in both directions (26.09.2026, the PC running the real core with
   a Windows Bluetooth bridge). Two current phones against each other have not
-  been re-measured since 1.8.x.
+  been re-measured since 1.8.x, and the radio part rebuilt after 2.3.1 has only
+  run in tests and between emulators. Update both phones: versions up to 2.3.1
+  and newer ones do not see each other over Bluetooth.
 - **Devices can be signed out, but whoever knows the 12 words can take
   over.** A second install with the same 12 words *joins the address* rather
   than taking it over: the relay keeps up to five devices per address
