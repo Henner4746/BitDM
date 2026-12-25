@@ -13,7 +13,11 @@ extension _Leitungsansicht on _HomeState {
   ///
   /// IMMER DERSELBE KASTEN, auch leer: kaeme und ginge er, hielte Flutter die
   /// Zeilen darunter fuer andere und baute das Eingabefeld neu (siehe dort).
-  Widget keineVerbindungZeile(String cid) => _NetzZeile(
+  Widget keineVerbindungZeile(String cid) {
+    // JETZT UND NICHT ERST IN [bau]: der laeuft spaeter, und dann gilt die Farbe fuer Schrift auf
+    // Glas nicht mehr ([_mitPalette]).
+    final farbe = eigenesGlas ? p.muted : null;
+    return _NetzZeile(
         key: const ValueKey('netz-zeile'),
         // Bei "nur in der Naehe" steht schon oben, dass nichts hinausgeht, und
         // die Notizen gehen nirgendwo hin.
@@ -25,10 +29,11 @@ extension _Leitungsansicht on _HomeState {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(17, 2, 17, 8),
             child: Text(t('n_leitung.keineVerbindung'),
-                style: mono(size: 11.5, color: p.muted, height: 1.4)),
+                style: mono(size: 11.5, color: farbe ?? p.muted, height: 1.4)),
           ),
         ),
       );
+  }
 
   // ---- IN DER LISTE ----
 

@@ -294,7 +294,7 @@ extension _AppleChat on _HomeState {
         Padding(
           padding: EdgeInsets.fromLTRB(
               appleHand ? _handRand.links : 12, 0, appleHand ? _handRand.rechts : 12, 6),
-          child: _glasForm(_mitPalette(f.palAufGlas, () => angeheftetLeiste(cid)), rundung: 18),
+          child: _glasForm(_mitPalette(f.palInLeisten, () => angeheftetLeiste(cid)), rundung: 18),
         ),
     ]);
   }
@@ -306,25 +306,41 @@ extension _AppleChat on _HomeState {
   Widget _appleChatFuss() {
     final cid = chat ?? c1;
     final raus = Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false);
+    final leisten = _mitPalette(_apple!.palInLeisten, () => _chatLeisten(cid));
+    // WIRD ES ENG, gehen zuerst "… geplante Nachrichten" und "Keine Verbindung": beides steht auch
+    // im Verlauf und in der Liste.
+    final raenge = [
+      for (final l in leisten)
+        switch (l.key) { ValueKey(value: 'netz-zeile') => 1, ValueKey(value: 'geplant') => 2, _ => 0 },
+    ];
     return Padding(
       // DIE SCHREIBZEILE WANDERT MIT DER TASTATUR: Flutter meldet deren Weg Bild fuer Bild.
       padding: appleHand
           ? EdgeInsets.fromLTRB(_handRand.links, 4, _handRand.rechts,
               math.max(_handTastatur + 8, _handUnten(_handRand.quer ? 24 : 28)))
           : const EdgeInsets.fromLTRB(12, 4, 12, 12),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final (i, leiste) in _mitPalette(_apple!.palAufGlas, () => _chatLeisten(cid)).indexed)
-          _NurMitInhalt(
-              key: leiste.key ?? ValueKey('leiste-$i'),
-              abstand: 8,
-              child: _glasForm(leiste, rundung: 18)),
-        if (raus || st.istBlockiert(cid))
-          _glasForm(
-              _mitPalette(_apple!.palAufGlas, () => raus ? nichtMehrDabei(cid) : blockiertZeile(cid)),
-              rundung: 18)
-        else
-          _appleSchreibzeile(cid),
-      ]),
+      child: NotificationListener<ScrollNotification>(
+        // Was hier rollt, ist nicht der Verlauf.
+        onNotification: (_) => true,
+        child: LeistenSaeule(zeile: _appleKnopf, rang: raenge, children: [
+          for (final (i, leiste) in leisten.indexed)
+            _NurMitInhalt(
+                key: leiste.key ?? ValueKey('leiste-$i'),
+                abstand: 8,
+                child: _glasForm(
+                    raenge[i] == 0 && leiste is! SizedBox
+                        ? SingleChildScrollView(primary: false, child: leiste)
+                        : GanzOderGar(child: leiste),
+                    rundung: 18)),
+          if (raus || st.istBlockiert(cid))
+            _glasForm(
+                _mitPalette(_apple!.palInLeisten,
+                    () => raus ? nichtMehrDabei(cid) : blockiertZeile(cid)),
+                rundung: 18)
+          else
+            _appleSchreibzeile(cid),
+        ]),
+      ),
     );
   }
 
@@ -1046,7 +1062,9 @@ class _RenderNurMitInhalt extends RenderShiftedBox {
 
   @override
   void performLayout() {
-    final k = child!..layout(constraints, parentUsesSize: true);
+    final k = child!
+      ..layout(constraints.copyWith(maxHeight: math.max(0, constraints.maxHeight - _abstand)),
+          parentUsesSize: true);
     size = constraints
         .constrain(Size(k.size.width, k.size.height + (k.size.height > 0 ? _abstand : 0)));
   }

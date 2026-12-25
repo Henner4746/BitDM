@@ -66,7 +66,10 @@ extension _Geplant on _HomeState {
   Widget geplantLeiste(String cid) {
     final n = st.geplante[cid]?.where(AppState.nochGeplant).length ?? 0;
     if (n == 0) return const SizedBox.shrink();
+    // Jetzt gelesen, wie in [keineVerbindungZeile].
+    final farbe = eigenesGlas ? p.accLight : null;
     return Semantics(
+      key: const ValueKey('geplant'),
       button: true,
       child: Builder(builder: (ort) {
         _geplantOrt = ort;
@@ -82,7 +85,7 @@ extension _Geplant on _HomeState {
               n == 1
                   ? t('n_zeit.geplantEine')
                   : t('n_zeit.geplantViele').replaceFirst('{n}', '$n'),
-              style: mono(size: 12, weight: FontWeight.w600, color: p.accLight)),
+              style: mono(size: 12, weight: FontWeight.w600, color: farbe ?? p.accLight)),
         ),
         );
       }),

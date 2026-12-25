@@ -429,6 +429,8 @@ extension _Bausteine on _HomeState {
   /// Tipp: eine Warnung, die nur sagt, wo man suchen muss, hilft nicht.
   Widget webHinweis(String text, {String? knopf, VoidCallback? beiKnopf}) {
     if (knopf == null || beiKnopf == null) return _webKasten(text, null);
+    // Jetzt gelesen, wie in [keineVerbindungZeile].
+    final pal = eigenesGlas ? _palDarin : null;
     return Semantics(
       button: true,
       label: '$text $knopf',
@@ -440,7 +442,9 @@ extension _Bausteine on _HomeState {
         bau: (ueber, fokus) => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: beiKnopf,
-          child: _webKasten(text, knopf, hervor: ueber || fokus),
+          child: pal == null
+              ? _webKasten(text, knopf, hervor: ueber || fokus)
+              : _mitPalette(pal, () => _webKasten(text, knopf, hervor: ueber || fokus)),
         ),
       ),
     );

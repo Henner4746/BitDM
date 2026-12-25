@@ -301,7 +301,11 @@ class AppleFarben {
   late final Pal palAufGlas = _aufGlas(glasText2);
   late final Pal palInLeiste = _aufGlas(seiteText2);
 
-  Pal _aufGlas(Color gedaempft) => Pal(
+  /// Und in den Leisten ueber der Schreibzeile und unter dem Kopf. EIGENES GLAS: dort ist auch das
+  /// Betonte schwarz oder weiss. Blau hatte vor einem schwarzen Foto noch 2,1 : 1.
+  late final Pal palInLeisten = stand.eigen ? _aufGlas(glasText2, betont: glasText) : palAufGlas;
+
+  Pal _aufGlas(Color gedaempft, {Color? betont}) => Pal(
         shell: pal.shell,
         bg: pal.bg,
         surf: pal.surf,
@@ -313,14 +317,14 @@ class AppleFarben {
         line: trenner,
         lineSoft: trenner,
         accent: akzent,
-        accLight: akzentText,
+        accLight: betont ?? akzentText,
         wash: fuellHauch,
         tint: fuell,
         tintLine: pal.tintLine,
         tintInk: glasText,
         scrim: pal.scrim,
         onAcc: aufAkzent,
-        accHover: akzentText,
+        accHover: betont ?? akzentText,
       );
 
   /// Dieselben Rollen IN EINER EIGENEN BLASE: dort ist alles Schrift auf dem Akzent.
