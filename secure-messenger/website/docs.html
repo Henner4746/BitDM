@@ -137,6 +137,8 @@ strong{color:var(--lit-hi); font-weight:600}
 pre{margin:0 0 15px; padding:14px 16px; overflow-x:auto; border:1px solid var(--line-soft);
   border-radius:var(--r); background:var(--panel-2)}
 pre code{line-height:1.6}
+/* Lange Befehle im Fliesstext brechen um, statt die Seite breiter zu machen. */
+:not(pre) > code{overflow-wrap:anywhere}
 .headline-claim p + p{margin-top:14px}
 
 .plate{border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; margin:0 0 15px}
@@ -176,6 +178,8 @@ footer a{color:var(--muted)}
   *,*::before,*::after{animation-duration:.01ms!important; transition-duration:.01ms!important}
 }
 </style>
+<!-- Ohne JavaScript kann der Sprachumschalter nichts tun. -->
+<noscript><style>.toggle{display:none!important}</style></noscript>
 </head>
 
 <body>
