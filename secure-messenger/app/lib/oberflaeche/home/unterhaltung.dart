@@ -327,11 +327,13 @@ extension _Unterhaltung on _HomeState {
     ].join(' · ');
     // QUER MIT TASTATUR UND GROSSER SCHRIFT ist nur fuer eine Zeile Platz: zwei waeren beide
     // halb zu sehen.
-    final knapp = _handEng && MediaQuery.textScalerOf(context).scale(10) > 11;
+    final knapp = _apple == null
+        ? _wenigHoehe
+        : _handEng && MediaQuery.textScalerOf(context).scale(10) > 11;
     return Container(
       margin: _leistenRand(),
       padding: _apple == null
-          ? const EdgeInsets.fromLTRB(10, 6, 4, 6)
+          ? EdgeInsets.fromLTRB(10, knapp ? 0 : 6, 4, knapp ? 0 : 6)
           : EdgeInsets.fromLTRB(15, knapp ? 0 : 6, 6, knapp ? 0 : 6),
       decoration: _leistenDeko(
           color: p.surf2,
@@ -799,7 +801,15 @@ extension _Unterhaltung on _HomeState {
     // Im Querformat mit offener Tastatur EINE Zeile statt drei, sonst fuellen
     // Kopf und Eingabezeile alles (Nachttest t12-9).
     final niedrig = _wenigHoehe;
-    return Column(children: [
+    // WIRD ES ENG, weicht zuerst "… geplante Nachrichten", dann der Kopf, zuletzt das Feld. Bis
+    // 25.12.2026 lag das Feld quer mit Antwort und grosser Schrift hinter der Tastatur.
+    final leisten = _chatLeisten(cid);
+    final raenge = [for (final l in leisten) _leistenRang(l)];
+    final zeile = (niedrig ? 9.0 : 23.0) +
+        MediaQuery.paddingOf(context).bottom +
+        math.max(Masse.eingabeHoehe, _zeilenhoehe(double.infinity));
+    return CustomMultiChildLayout(delegate: ChatSeite(), children: [
+      LayoutId(id: ChatTeil.kopf, child: GanzOderGar(child: Column(mainAxisSize: MainAxisSize.min, children: [
       Padding(
         // Die Tippflaechen der Knoepfe bringen links und rechts ihren Rand
         // selbst mit.
@@ -904,9 +914,19 @@ extension _Unterhaltung on _HomeState {
         ]),
       ),
       Container(height: 1, color: p.lineSoft),
-      angeheftetLeiste(cid),
-      Expanded(child: verlaufsFlaeche(cid, st.verlaufVon(cid), _chatHinweise(cid))),
-      ..._chatLeisten(cid),
+      ]))),
+      LayoutId(id: ChatTeil.angeheftet, child: GanzOderGar(child: angeheftetLeiste(cid))),
+      LayoutId(id: ChatTeil.verlauf, child: verlaufsFlaeche(cid, st.verlaufVon(cid), _chatHinweise(cid))),
+      LayoutId(id: ChatTeil.fuss, child: LeistenSaeule(zeile: zeile, rang: raenge, children: [
+      for (final (i, leiste) in leisten.indexed)
+        // DERSELBE SCHLUESSEL, ABER EINGEPACKT: der blanke stuende sonst zweimal im Baum.
+        KeyedSubtree(
+            key: ValueKey(('leiste', leiste.key ?? i)),
+            child: niedrig && leiste.key == const ValueKey('geplant')
+                ? const SizedBox.shrink()
+                : raenge[i] <= 0 && leiste is! SizedBox
+                    ? SingleChildScrollView(primary: false, child: leiste)
+                    : GanzOderGar(child: leiste)),
       if (Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false))
         nichtMehrDabei(cid)
       else if (st.istBlockiert(cid))
@@ -985,6 +1005,7 @@ extension _Unterhaltung on _HomeState {
           ]))),
         ),
       ),
+      ])),
     ]);
   }
 
