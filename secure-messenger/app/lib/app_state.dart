@@ -17,6 +17,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MissingPluginException;
+import 'package:sqlite3/common.dart' show SqliteException;
 import 'app_state_verlauf.dart';
 
 import 'core/anhang/anhang_empfang.dart';
@@ -1096,6 +1097,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         await _holeEinmalNach();
       }
       notifyListeners();
+      if (_imVordergrund) unawaited(_pruefeAnstoss());
       return true;
     } on LockedException {
       gesperrt = true;
@@ -1501,6 +1503,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         // Namen des Browser-Tabs stehen, bis zufaellig etwas anderes kam.
         notifyListeners();
       }
+      unawaited(_pruefeAnstoss());
       unawaited(raeumeAbgelaufeneWeg());
       unawaited(holeVonSelbst());
       _fehlversuche = 0;
@@ -1580,6 +1583,15 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   /// Der Verteiler nutzt einen fremden Server; von dort kommt kein Anstoss.
   bool pushFremd = false;
+
+  /// [setzeEmpfangsTakt] meldet BitDM gerade beim Verteiler an. Die Stufe steht
+  /// erst danach auf "Anstoss", eine Absage kann aber schon vorher kommen.
+  bool _pushMeldetAn = false;
+
+  /// So lange darf der Verteiler auf die Anmeldung schweigen. Danach gilt der
+  /// Anstoss als gestoert, bis doch noch ein Endpunkt kommt. Kuerzer nur im Test.
+  Duration pushGeduld = const Duration(seconds: 20);
+  Timer? _pushFrist;
 
   /// Alle weiteren Texte fuer Meldungen, in der Sprache des Nutzers.
   Meldetexte get meldetexte => _meldetexte;
@@ -1665,6 +1677,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     final alt = pushEndpunkt;
     final war = empfangsTakt.angestossen || alt != null;
     if (alt != null) _pushVorbei.add(alt.hashCode);
+    _pushFrist?.cancel();
     pushEndpunkt = null;
     pushFremd = pushGestoert = false;
     empfangsTakt = EmpfangsTakt.vonMinuten(KeyVault.empfangsTaktAbWerk);
@@ -1680,13 +1693,17 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // "Anstoss" — und es liefe nichts. Ein Zustand, den der Nutzer nicht von
     // einem echten unterscheiden kann und der erst auffaellt, wenn tagelang
     // keine Nachricht kommt.
-    if (takt.angestossen && !vorher.angestossen) {
-      await _startePush(verteiler: verteiler);
-    }
-
     final t = tresor;
-    if (t != null) await t.setzeEmpfangsTakt(takt.minuten);
-    empfangsTakt = takt;
+    try {
+      if (takt.angestossen && !vorher.angestossen) {
+        _pushMeldetAn = true;
+        await _startePush(verteiler: verteiler);
+      }
+      if (t != null) await t.setzeEmpfangsTakt(takt.minuten);
+      empfangsTakt = takt;
+    } finally {
+      _pushMeldetAn = false;
+    }
     if (!takt.an) await _beendeHintergrundempfang();
 
     // Beim Wegwechseln erst danach abmelden: waere es davor, und das
@@ -1795,9 +1812,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     pushEndpunkt = null;
     pushFremd = pushGestoert = false;
     await p.meldeNeu(verteilerName: verteiler);
+    _wartAufPushApp();
   }
 
   Future<void> _beendePush() async {
+    _pushFrist?.cancel();
     pushEndpunkt = null;
     pushFremd = pushGestoert = false;
     // ERST beim Relay loeschen, DANN beim Verteiler abmelden. Andersherum
@@ -1839,6 +1858,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       notifyListeners();
       return;
     }
+    _pushFrist?.cancel();
     pushEndpunkt = endpunkt;
     pushFremd = pushGestoert = false;
     if (letzterFehler == 'pushFremd') letzterFehler = null;
@@ -3410,6 +3430,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       letzterFehler = 'adresseUngueltig';
       notifyListeners();
       return (art: Hinzugefuegt.ungueltig, id: null);
+    } on Exception catch (e) {
+      // Voller Datentraeger. Bis 25.12.2026 tat der Knopf dann einfach nichts.
+      _merkeTechnisch(e);
+      letzterFehler = 'anfrageGingNicht';
+      notifyListeners();
+      return (art: Hinzugefuegt.ungueltig, id: null);
     }
   }
 
@@ -4064,12 +4090,20 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> _anhangNochmal(String chatId, Message m) async {
     final a = anhangZu(chatId, m.id);
     // Einmal-Ansichten und grosse Dateien behaelt die App nicht.
-    if (a == null || a.pfad == null) {
+    // Und fehlt die Datei inzwischen, steht der Pfad noch da, der Stand aber
+    // auf "weg".
+    if (a == null || a.pfad == null || a.zustand == AnhangZustand.weg) {
       setzeFehler('relay.anhangFehlt');
       return;
     }
     final klar = await anhangAlsDatei(chatId, m.id);
-    if (klar == null) return;
+    if (klar == null) {
+      // Oder der Kern merkt es erst jetzt.
+      if (anhangZu(chatId, m.id)?.zustand == AnhangZustand.weg) {
+        setzeFehler('relay.anhangFehlt');
+      }
+      return;
+    }
     final AnhangAusgang ausgang;
     try {
       ausgang = await anhangSenden(chatId, klar,
@@ -4396,15 +4430,20 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     }
   }
 
+  /// Ob gerade eine Sicherung eingespielt wird. Bei vielen Dateien dauert das;
+  /// die Oberflaeche sagt es und sperrt solange ihre Knoepfe.
+  bool sicherungLaeuftEin = false;
+
   /// Laesst eine Sicherung waehlen und spielt sie ein. Rueckgabe: wie viele
-  /// Nachrichten dazukamen, oder null, wenn abgebrochen.
+  /// Nachrichten dazukamen, oder null, wenn abgebrochen oder schon eine laeuft.
   Future<int?> spieleSicherungEin() async {
+    if (sicherungLaeuftEin) return null;
     // Im Browser ueber ein <input type=file>; der Kanal bitdm/dateien fehlt
     // dort (browser_zugang_web.dart).
     if (kIsWeb) {
       final daten = await browserDateiLesen();
       if (daten == null) return null;
-      return _spieleEin(core.spieleSicherungEin(daten));
+      return _spieleEin(() => core.spieleSicherungEin(daten));
     }
     final gewaehlt = await imSystemDialog(dateien.waehlen);
     if (gewaehlt == null) return null;
@@ -4412,7 +4451,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       if (!await wartBisOffen()) return null;
       final datei = gewaehlt.datei;
       final echt = _echt;
-      return await _spieleEin(echt == null
+      return await _spieleEin(() async => echt == null
           ? core.spieleSicherungEin(await datei.readAsBytes())
           : echt.spieleSicherungAus(datei.openRead, await datei.length()));
     } finally {
@@ -4420,9 +4459,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     }
   }
 
-  Future<int?> _spieleEin(Future<int> lauf) async {
+  Future<int?> _spieleEin(Future<int> Function() lauf) async {
+    // Zwei Dateiwahlen koennen zugleich offen gewesen sein.
+    if (sicherungLaeuftEin) return null;
+    sicherungLaeuftEin = true;
+    notifyListeners();
     try {
-      final n = await lauf;
+      final n = await lauf();
       // Die Sicherung bringt auch Einstellungen, Listen und Blockierungen mit.
       // VOR allem, was selbst eine Einstellung schreibt: das ueberschriebe sie
       // mit dem Stand von vorher.
@@ -4441,8 +4484,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       return n;
     } on SicherungPasstNichtException {
       letzterFehler = 'sicherungPasstNicht';
-      notifyListeners();
       return null;
+    } finally {
+      sicherungLaeuftEin = false;
+      notifyListeners();
     }
   }
 
@@ -5243,7 +5288,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     'anhangDatei', 'anhangKeinPlatz', 'anhangKlemmt', 'anhangTeils', 'lagerVoll', 'tagesmenge',
     'nurNahbereich', 'metaNichtEntfernt', 'mikrofonNein', 'mikrofonDauerhaft',
     'aufnahmeFehler', 'sprachFehler', 'speichernFehler', 'teilenFehler', //
-    'teilenNochmal', 'speicherVoll',
+    'teilenNochmal', 'speicherVoll', 'relay.lagerFehlt', 'relay.anhangFehlt',
   };
 
   static bool istAnhangFehler(String? f) =>
@@ -5628,6 +5673,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Meldung samt der gewaehlten Datei.
   static bool _keinPlatz(Object e) {
     if (e is BrowserVoll) return true;
+    // GANZ VOLL SCHEITERT ZUERST DIE DATENBANK: kein Platz fuer die Seite
+    // (SQLITE_FULL) oder fuer ihre Nebendatei (SQLITE_IOERR_SHMSIZE).
+    if (e is SqliteException) {
+      return e.resultCode == 13 || e.extendedResultCode == 4874;
+    }
     if (imBrowser || e is! FileSystemException) return false;
     return (Platform.isWindows ? const {39, 112} : const {28, 122})
         .contains(e.osError?.errorCode);
@@ -5725,6 +5775,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (e is SocketException && tor != null && (e.address?.isLoopback ?? false)) {
       text = 'Tor-Proxy ${tor.host}:${tor.port} antwortet nicht (laeuft Orbot?): ${e.osError?.message ?? e.message}';
     }
+    // Die ganze Meldung nennt auch die Werte, also Kennungen und Adressen.
+    if (e is SqliteException) text = '${e.extendedResultCode}, ${e.message}';
     if (text.startsWith('$art: ')) text = text.substring(art.length + 2);
     if (text.length > 160) text = '${text.substring(0, 160)}…';
     letzteTechnischeMeldung = '$art: $text';
@@ -5915,7 +5967,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   /// Ob die letzte Meldung zum Feld "Kontakt hinzufuegen" gehoert.
   bool get adressFehler =>
-      letzterFehler == 'adresseUngueltig' || letzterFehler == 'eigeneId';
+      const {'adresseUngueltig', 'eigeneId', 'anfrageGingNicht'}.contains(letzterFehler);
 
   /// Nimmt nur eine Meldung zu diesem Feld weg, keine andere.
   void vergissAdressFehler() {
@@ -6516,6 +6568,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _hintergrundSperre?.cancel();
     _verfallTakt?.cancel();
     _empfangsTimer?.cancel();
+    _pushFrist?.cancel();
     _fernTakt?.cancel();
     _restTakt?.cancel();
     _sucheNach?.cancel();

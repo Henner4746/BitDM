@@ -968,6 +968,24 @@ class VaultSecretStore implements SecretStore, AlsGanzesLoeschbar {
     await _schreibe(v.mitEmpfangsTakt(minuten));
   }
 
+  /// Der gespeicherte Takt, neu von der Platte gelesen statt aus dem
+  /// Arbeitsspeicher. Null: es gibt keine lesbare Fachdatei.
+  ///
+  /// NUR OHNE FAECHER. Mit ihnen haengt die Einstellung an einer Pruefsumme, und
+  /// die sieht beim Entsperren nach; dann bleibt es beim bekannten Stand.
+  Future<int?> empfangsTaktNeuGelesen() async {
+    final bekannt = await _roh();
+    if (bekannt != null && !bekannt.isEmpty) return bekannt.empfangsTaktMinuten;
+    try {
+      if (!ablage.existiert()) return bekannt?.empfangsTaktMinuten;
+      final neu = KeyVault.fromJsonString(await ablage.lies());
+      if (neu.isEmpty) return (_faecher = neu).empfangsTaktMinuten;
+    } on Object {
+      // Unlesbar: dann gilt, was bekannt ist.
+    }
+    return bekannt?.empfangsTaktMinuten;
+  }
+
   /// Benennt ein Fach um. Aendert nichts an seinem Inhalt — und, seit
   /// 25.09.2026, auch nichts mehr am Empfangstakt (der ging hier vorher
   /// still auf 15 Minuten zurueck).

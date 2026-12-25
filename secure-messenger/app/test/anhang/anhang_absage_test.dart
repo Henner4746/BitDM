@@ -4,12 +4,14 @@
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/errors.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/models.dart';
 import 'package:bitdm/core/net/relay_client.dart';
 import 'package:bitdm/data.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/common.dart' show SqliteException;
 
 class _Kern extends FakeMessengerCore {
   Object? absage;
@@ -37,6 +39,33 @@ class _Kern extends FakeMessengerCore {
         isMine: true,
         timestamp: DateTime.now(),
         weitergeleitet: weitergeleitet);
+  }
+
+  /// Woran das Holen scheitert.
+  Object? holFehler;
+
+  @override
+  Future<AnhangEintrag> holeAnhang(String contactId, String messageId) async {
+    final f = holFehler;
+    if (f != null) throw f;
+    return super.holeAnhang(contactId, messageId);
+  }
+
+  /// Die Datei fehlt: wie der echte Kern, der den Stand dabei berichtigt.
+  bool dateiWeg = false;
+
+  @override
+  Future<File> entschluesselterAnhang(String contactId, String messageId) async {
+    if (!dateiWeg) return super.entschluesselterAnhang(contactId, messageId);
+    throw const AnhangFehltException();
+  }
+
+  @override
+  Future<Map<String, AnhangEintrag>> getAnhaenge(String contactId) async {
+    final alle = await super.getAnhaenge(contactId);
+    return !dateiWeg
+        ? alle
+        : alle.map((k, a) => MapEntry(k, a.copyWith(zustand: AnhangZustand.weg)));
   }
 
   /// Einer, der wirklich im Verlauf steht, mit Datei.
@@ -85,6 +114,19 @@ void main() {
     kern.absage = const RelayException('Tagesmenge erschoepft');
     await st.anhangSenden(chat, datei, name: 'notiz.txt', groesse: 5);
     expect(st.letzterFehler, 'tagesmenge');
+  });
+
+  test('DIE MELDUNG BLEIBT IN IHREM CHAT und ist beim Wechsel weg', () async {
+    final anderer = await st.notizenOeffnen();
+    await st.unterhaltungOeffnen(chat);
+    st.offeneUnterhaltung = chat; // Sonst sagt es die Oberflaeche.
+    kern.absage = const RelayException('Zwischenlager nicht eingerichtet');
+    await st.anhangSenden(chat, datei, name: 'notiz.txt', groesse: 5);
+    expect(st.letzterFehler, 'relay.lagerFehlt');
+    expect(st.fehlerGehoertZu(chat), isTrue);
+    expect(st.fehlerGehoertZu(anderer), isFalse);
+    await st.unterhaltungOeffnen(anderer);
+    expect(st.letzterFehler, isNull);
   });
 
   test('NOCH EINMAL SENDEN, aber die Datei ist nicht mehr da', () async {
@@ -143,6 +185,37 @@ void main() {
     await st.nochmalSenden(chat, m);
     expect(kern.gesendet, 1);
     expect(await nochDa(m), isFalse, reason: 'das Bild steht zweimal da');
+  });
+
+  test('IST DIE DATEI INZWISCHEN WEG, steht der richtige Grund da', () async {
+    final m = await alterAnhang();
+    kern.dateiWeg = true;
+    // Beim ersten Mal merkt es erst der Kern, danach steht es schon fest.
+    for (var i = 0; i < 2; i++) {
+      st.letzterFehler = null;
+      await st.nochmalSenden(chat, m);
+      expect(st.letzterFehler, 'relay.anhangFehlt', reason: 'Versuch ${i + 1}');
+    }
+    expect(kern.gesendet, 0);
+    expect(await nochDa(m), isTrue);
+  });
+
+  test('BEIM HOLEN IST DER DATENTRAEGER VOLL, und zuerst merkt es die Datenbank',
+      () async {
+    for (final (code, was) in [
+      (13, 'anhangKeinPlatz'),
+      (4874, 'anhangKeinPlatz'),
+      (1, 'anhangFehler'),
+    ]) {
+      kern.holFehler = SqliteException(
+          extendedResultCode: code,
+          message: 'database or disk is full',
+          causingStatement: 'UPDATE anhaenge',
+          parametersToStatement: ['geheime-kennung']);
+      await st.anhangHolen(chat, 'x');
+      expect(st.letzterFehler, was, reason: '$code');
+      expect(st.letzteTechnischeMeldung, isNot(contains('geheime-kennung')));
+    }
   });
 
   test('DOPPELT GETIPPT geht sie einmal hinaus', () async {

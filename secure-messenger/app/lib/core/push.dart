@@ -133,6 +133,20 @@ class PushAnbindung {
     }
   }
 
+  /// Ob die Push-App nicht mehr installiert ist. Im Zweifel nein.
+  ///
+  /// [warAngemeldet]: sie hatte BitDM schon einen Endpunkt genannt. Dann genuegt,
+  /// dass UnifiedPush keine mehr kennt; sonst kann das auch heissen, dass sie
+  /// nur noch nicht geantwortet hat.
+  Future<bool> appFehlt({required bool warAngemeldet}) async {
+    try {
+      if (await UnifiedPush.getDistributor() != null) return false;
+      return warAngemeldet || (await UnifiedPush.getDistributors()).isEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Meldet BitDM beim Verteiler an.
   ///
   /// Der Endpunkt kommt NICHT von hier zurueck, sondern spaeter ueber

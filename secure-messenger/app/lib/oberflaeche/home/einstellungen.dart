@@ -639,11 +639,16 @@ extension _Einstellungen on _HomeState {
           Text(t('n_zustellung.sicherungOhne'), style: mono(size: 11, color: p.dim)),
           const SizedBox(height: 8),
           _knopfPaar(
-              outlineBtn(t('backupCreate'), () => unawaited(_sicherungErstellen()),
+              outlineBtn(t('backupCreate'),
+                  st.sicherungLaeuftEin ? null : () => unawaited(_sicherungErstellen()),
                   padding: const EdgeInsets.all(9)),
-              outlineBtn(t('backupRestore'), () => unawaited(_sicherungEinspielen()),
+              outlineBtn(t('backupRestore'),
+                  st.sicherungLaeuftEin ? null : () => unawaited(_sicherungEinspielen()),
                   accent: false, padding: const EdgeInsets.all(9))),
-          if (st.letzterFehler == 'sicherungPasstNicht') ...[
+          if (st.sicherungLaeuftEin) ...[
+            const SizedBox(height: 6),
+            _sicherungLaeuft(),
+          ] else if (st.letzterFehler == 'sicherungPasstNicht') ...[
             const SizedBox(height: 6),
             Text(t('backupWrong'), style: mono(size: 11.5, color: p.tintInk, height: 1.4)),
           ],

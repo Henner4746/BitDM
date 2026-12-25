@@ -13,6 +13,38 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/grosses_png.dart';
 
+/// Eine Datei mit [kopf] vorn und Nullen dahinter, die mitzaehlt, wie viel
+/// jemand von ihr will.
+class _ZaehlDatei extends Fake implements File {
+  _ZaehlDatei(this.kopf, this.laenge);
+  final Uint8List kopf;
+  final int laenge;
+  int gelesen = 0;
+
+  @override
+  String get path => '/gross.jpg';
+  @override
+  Future<int> length() async => laenge;
+  @override
+  Stream<Uint8List> openRead([int? start, int? end]) async* {
+    var fehlt = (end ?? laenge) - (start ?? 0);
+    gelesen += fehlt;
+    yield kopf;
+    fehlt -= kopf.length;
+    while (fehlt > 0) {
+      final n = fehlt < 1 << 20 ? fehlt : 1 << 20;
+      yield Uint8List(n);
+      fehlt -= n;
+    }
+  }
+
+  @override
+  Future<Uint8List> readAsBytes() async {
+    gelesen += laenge;
+    return kopf;
+  }
+}
+
 Uint8List b(List<int> l) => Uint8List.fromList(l);
 List<int> be16(int n) => [n >> 8 & 255, n & 255];
 List<int> be32(int n) => [n >> 24 & 255, n >> 16 & 255, n >> 8 & 255, n & 255];
@@ -175,6 +207,17 @@ void main() {
       // Erlaubt, also geht es an den Decoder — der HEIC hier nicht kennt.
       datei.writeAsBytesSync(heic([ispe(4000, 3000)], davor: 700 * 1024));
       expect(await lade(GeprueftesDateibild(datei)), (1, false));
+    });
+
+    test('eine grosse Datei, die nur so heisst, wird nicht eingelesen', () async {
+      final unbekannt = _ZaehlDatei(b([0xFF, 0xD8, 0xFF, 0]), 300 << 20);
+      expect(await lade(GeprueftesDateibild(unbekannt)), (0, true));
+      expect(unbekannt.gelesen, lessThan(20 << 20));
+
+      // Ein gueltiger Kopf, dahinter Gigabytes.
+      final riesig = _ZaehlDatei(jpeg(4000, 3000), 6 << 30);
+      expect(await lade(GeprueftesDateibild(riesig)), (0, true));
+      expect(riesig.gelesen, lessThan(20 << 20));
     });
 
     test('auch beim QR-Code aus einem Bild', () async {

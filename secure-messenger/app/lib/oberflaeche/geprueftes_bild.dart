@@ -52,20 +52,49 @@ class GeprueftesSpeicherbild extends MemoryImage {
 class GeprueftesDateibild extends FileImage {
   const GeprueftesDateibild(super.file);
 
-  /// So viel reicht fast immer; nur sonst wird die Datei ganz gelesen.
+  /// So viel reicht fast immer; nur sonst wird weiter gelesen.
   static const int _anfang = 512 * 1024;
 
+  /// Weiter hinten steht der Kopf eines Bildes nicht.
+  static const int _kopfHoechstens = 8 * 1024 * 1024;
+
+  /// Eine groessere Datei zeigt BitDM nicht. Ein JPEG mit 200 Megapixeln bleibt
+  /// weit darunter.
+  static const int hoechstens = 200 * 1024 * 1024;
+
+  /// NICHT UEBER [FileImage.loadImage]: das liest die ganze Datei, bevor jemand
+  /// nach den Massen fragt. Bei etwas Grossem, das nur ".jpg" heisst, beendete
+  /// das System BitDM (Funktionstest vom 25.12.2026).
   @override
   ImageStreamCompleter loadImage(FileImage key, ImageDecoderCallback decode) =>
-      super.loadImage(key, _geprueft(_masse, decode));
+      MultiFrameImageStreamCompleter(
+        codec: _lade(decode),
+        scale: key.scale,
+        debugLabel: key.file.path,
+      );
+
+  Future<ui.Codec> _lade(ImageDecoderCallback decode) async {
+    final m = await _masse();
+    if (m == null || !m.zeigbar || await file.length() > hoechstens) {
+      throw const BildZuGross();
+    }
+    // Wie FileImage: im Browser ist [file] keine Datei der Engine.
+    return decode(file.runtimeType == File
+        ? await ui.ImmutableBuffer.fromFilePath(file.path)
+        : await ui.ImmutableBuffer.fromUint8List(await file.readAsBytes()));
+  }
 
   Future<BildMasse?> _masse() async {
+    final kopf = await _lies(_anfang);
+    return BildMasse.lies(kopf) ??
+        (kopf.length < _anfang ? null : BildMasse.lies(await _lies(_kopfHoechstens)));
+  }
+
+  Future<Uint8List> _lies(int bis) async {
     final sammler = BytesBuilder(copy: false);
-    await for (final s in file.openRead(0, _anfang)) {
+    await for (final s in file.openRead(0, bis)) {
       sammler.add(s);
     }
-    final kopf = sammler.takeBytes();
-    return BildMasse.lies(kopf) ??
-        (kopf.length < _anfang ? null : BildMasse.lies(await file.readAsBytes()));
+    return sammler.takeBytes();
   }
 }

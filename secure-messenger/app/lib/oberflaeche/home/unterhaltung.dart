@@ -1020,6 +1020,7 @@ extension _Unterhaltung on _HomeState {
     if (f == 'phraseUngueltig') return t('phraseInvalid');
     if (f == 'adresseUngueltig') return t('badAddress');
     if (f == 'eigeneId') return t('n_einstieg.eigeneId');
+    if (f == 'anfrageGingNicht') return t('n_einstieg.anfrageGingNicht');
     if (f == 'pushFremd') return t('pushForeign');
     // Steht dort, wo die Sicherung gewaehlt wurde (Einstellungen, Karte in der
     // Chatliste). Hier stand der Satz sonst in JEDEM Chat ueber der Eingabe.

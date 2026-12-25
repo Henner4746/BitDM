@@ -1,5 +1,6 @@
 // hilfen.dart — was die Tests dieses Ordners gemeinsam brauchen.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
@@ -104,6 +105,17 @@ class ZaehlKern extends FakeMessengerCore {
     verbunden++;
     if (connectionState == ConnectionState.connecting) return;
     if (netz) await super.connect();
+  }
+
+  /// Haelt das Einspielen einer Sicherung an, bis der Test es weiterlaesst.
+  Completer<void>? einspielenHaelt;
+  int eingespielt = 0;
+
+  @override
+  Future<int> spieleSicherungEin(Uint8List daten) async {
+    eingespielt++;
+    await einspielenHaelt?.future;
+    return super.spieleSicherungEin(daten);
   }
 
   @override

@@ -33,6 +33,8 @@ const Map<String, Map<String, String>> texteNEinstieg = {
     // "Einfügen", und es kommt nichts heraus.
     'n_einstieg.ablageNichts':
         'The clipboard is empty, or BitDM is not allowed to read it. Paste directly into the field.',
+    'n_einstieg.anfrageGingNicht':
+        'The request could not be saved and was not sent. Check whether this device still has free space, then try again.',
     'n_einstieg.eigeneId': "That is your own ID. Enter your friend's ID here.",
 
     // Schritt 2 in der leeren Chatliste, wo es keinen Scanner gibt.
@@ -59,6 +61,8 @@ const Map<String, Map<String, String>> texteNEinstieg = {
 
     'n_einstieg.ablageNichts':
         'Die Zwischenablage ist leer, oder BitDM darf sie nicht lesen. Füg es direkt im Feld ein.',
+    'n_einstieg.anfrageGingNicht':
+        'Die Anfrage ließ sich nicht speichern und ging nicht hinaus. Prüf, ob auf dem Gerät noch Platz ist, und versuch es noch einmal.',
     'n_einstieg.eigeneId': 'Das ist deine eigene ID. Hier kommt die ID deines Freundes hinein.',
 
     'n_einstieg.schritt2OhneKamera':

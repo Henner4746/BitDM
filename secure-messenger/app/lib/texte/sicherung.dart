@@ -16,6 +16,8 @@ const Map<String, Map<String, String>> texteSicherung = {
     'sicherung.ohneText':
         'Only 100 MB of files fit into a backup. These are missing. Save them separately if you still need them:',
     'sicherung.ohneMehr': 'and {n} more',
+    'sicherung.laeuftEin':
+        'Restoring the backup … With many files this can take a while. Please leave BitDM open.',
     'sicherung.erinnernTitel': 'Backup reminder',
     'sicherung.erinnernSub':
         'Once, after 7 days without a backup. Only on this device.',
@@ -38,6 +40,8 @@ const Map<String, Map<String, String>> texteSicherung = {
     'sicherung.ohneText':
         'In eine Sicherung passen nur 100 MB an Dateien. Diese hier fehlen darin. Speichere sie einzeln, wenn du sie noch brauchst:',
     'sicherung.ohneMehr': 'und {n} weitere',
+    'sicherung.laeuftEin':
+        'Sicherung wird eingespielt … Mit vielen Dateien dauert das etwas. Lass BitDM so lange offen.',
     'sicherung.erinnernTitel': 'An die Sicherung erinnern',
     'sicherung.erinnernSub':
         'Einmal, nach 7 Tagen ohne Sicherung. Nur auf diesem Gerät.',

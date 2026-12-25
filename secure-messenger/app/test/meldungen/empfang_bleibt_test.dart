@@ -25,6 +25,13 @@ class _Push extends PushAnbindung {
   _Push() : super(beiEndpunkt: (_) {}, beiAnstoss: () {}, beiAbmeldung: () {});
   PushHindernis? hindernis;
   int gemeldet = 0;
+  bool deinstalliert = false;
+
+  @override
+  Future<bool> appFehlt({required bool warAngemeldet}) async => deinstalliert;
+
+  /// Was der Verteiler tut, noch bevor die Anmeldung zurueckkehrt.
+  void Function()? beimMelden;
   @override
   Future<void> starte() async {}
   @override
@@ -32,6 +39,7 @@ class _Push extends PushAnbindung {
     gemeldet++;
     final h = hindernis;
     if (h != null) throw PushException(h);
+    beimMelden?.call();
   }
 
   @override
@@ -451,11 +459,123 @@ void main() {
       expect(a.wecker.plan.minuten, 15);
     });
 
+    test('lehnt die Push-App gleich beim Einschalten ab, steht es da', () async {
+      await a.st.boot();
+      a.st.push = _Push()..beimMelden = a.st.pushFehlgeschlagen;
+      await a.st.setzeEmpfangsTakt(EmpfangsTakt.push);
+      expect(a.st.empfangsTakt, EmpfangsTakt.push);
+      expect(a.st.pushGestoert, isTrue);
+      expect(a.wecker.plan.minuten, 15);
+      // Eine andere Wahl macht es hinfaellig.
+      await a.st.setzeEmpfangsTakt(EmpfangsTakt.stunde);
+      a.st.pushFehlgeschlagen();
+      expect(a.st.pushGestoert, isFalse);
+      expect(a.wecker.plan.minuten, 60);
+    });
+
+    test('schweigt die Push-App, steht es nach einer Weile da', () async {
+      a.st.pushGeduld = const Duration(milliseconds: 300);
+      await a.st.boot();
+      a.st.push = _Push();
+      await a.st.setzeEmpfangsTakt(EmpfangsTakt.push);
+      expect(a.st.pushGestoert, isFalse, reason: 'noch kann sie antworten');
+      await ruhig(500);
+      expect(a.st.pushGestoert, isTrue);
+      expect(a.wecker.plan.minuten, 15);
+      // Antwortet sie doch noch, ist alles gut.
+      await a.st.nimmPushEndpunkt('https://push.bitdm.net/upAbc');
+      expect(a.st.pushGestoert, isFalse);
+      expect(a.wecker.plan.minuten, 240);
+    });
+
+    test('hat sie geantwortet, bleibt es dabei', () async {
+      a.st.pushGeduld = const Duration(milliseconds: 300);
+      await a.st.boot();
+      a.st.push = _Push()
+        ..beimMelden =
+            () => unawaited(a.st.nimmPushEndpunkt('https://push.bitdm.net/upAbc'));
+      await a.st.setzeEmpfangsTakt(EmpfangsTakt.push);
+      await ruhig(500);
+      expect(a.st.pushGestoert, isFalse);
+      expect(a.wecker.plan.minuten, 240);
+    });
+
     test('abgemeldet heisst 15 Minuten, nicht "aus"', () async {
       await anstoss();
       await a.st.pushAbgemeldet();
       expect(a.st.empfangsTakt, EmpfangsTakt.viertelstunde);
       expect(a.meldungen.texte, [a.st.meldetexte.anstossWeg]);
+    });
+
+    test('kam die Abmeldung anderswo an, gelten Anzeige und Wecker trotzdem', () async {
+      await anstoss();
+      final offen = a.st;
+      final wecker = a.wecker;
+      offen.vordergrund(false);
+      await ruhig(200);
+      expect(wecker.plan.minuten, 240);
+
+      // Ein zweiter Lauf auf denselben Dateien nimmt sie entgegen und speichert.
+      a.neuerProzess();
+      a.st.push = _Push();
+      await a.st.boot();
+      await a.st.pushAbgemeldet();
+      expect(a.meldungen.texte, [a.st.meldetexte.anstossWeg]);
+
+      offen.vordergrund(true);
+      await ruhig(200);
+      expect(offen.empfangsTakt, EmpfangsTakt.viertelstunde);
+      expect(wecker.plan.minuten, 15);
+      // Und es haelt: nichts schreibt den alten Stand zurueck.
+      a.neuerProzess();
+      await a.st.boot();
+      expect(a.st.empfangsTakt, EmpfangsTakt.viertelstunde);
+    });
+
+    test('... auch ohne dass jemand BitDM oeffnet, beim naechsten Blick', () async {
+      await anstoss();
+      final offen = a.st;
+      final wecker = a.wecker;
+      final dienst = a.dienst;
+      offen.vordergrund(false);
+      await ruhig(200);
+      a.neuerProzess();
+      a.st.push = _Push();
+      await a.st.boot();
+      await a.st.pushAbgemeldet();
+
+      await offen.blick();
+      await ruhig(200);
+      expect(wecker.plan.minuten, 15);
+      expect(dienst.laeuft, isTrue);
+    });
+
+    test('ist die Push-App weg und niemand sagt es, faellt es trotzdem auf', () async {
+      for (final oeffnen in [true, false]) {
+        final p = await anstoss();
+        a.st.vordergrund(false);
+        await ruhig(200);
+        expect(a.wecker.plan.minuten, 240);
+        p.deinstalliert = true;
+        oeffnen ? a.st.vordergrund(true) : await a.st.blick();
+        await ruhig(200);
+        expect(a.st.pushGestoert, isTrue, reason: 'geoeffnet: $oeffnen');
+        expect(a.wecker.plan.minuten, 15, reason: 'geoeffnet: $oeffnen');
+        a.neuerProzess();
+      }
+    });
+
+    test('ist die Push-App wieder da, genuegt es, BitDM zu oeffnen', () async {
+      final p = await anstoss();
+      a.st.pushFehlgeschlagen();
+      a.st.vordergrund(false);
+      await ruhig(200);
+      p.beimMelden =
+          () => unawaited(a.st.nimmPushEndpunkt('https://push.bitdm.net/upNeu'));
+      a.st.vordergrund(true);
+      await ruhig(200);
+      expect(a.st.pushGestoert, isFalse);
+      expect(a.wecker.plan.minuten, 240);
     });
 
     test('die eigene Abmeldung wirft die neue Wahl nicht um', () async {

@@ -11,9 +11,11 @@
 // Was der Kern dabei tut, steht in real_core_test ("WER EINE ANFRAGE HAT UND
 // SELBST HINZUFUEGT"). Hier steht, was der Nutzer davon zu lesen bekommt.
 
+import 'dart:io' show FileSystemException;
+
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
-import 'package:bitdm/core/messenger_core.dart' show ConnectionState;
+import 'package:bitdm/core/messenger_core.dart' show ConnectionState, Contact;
 import 'package:bitdm/data.dart';
 import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart' hide ConnectionState;
@@ -21,7 +23,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/woerter_probe_hilfe.dart';
 
+/// Der Datentraeger ist voll, solange [voll] steht.
+class _VollerKern extends FakeMessengerCore {
+  bool voll = false;
+  @override
+  Future<Contact> addContact(String address, {String? displayName}) async {
+    if (voll) throw const FileSystemException('voll');
+    return super.addContact(address, displayName: displayName);
+  }
+}
+
 void main() {
+  late _VollerKern kern;
   late AppState st;
 
   /// Eine gueltige Adresse fuer den Uebungskern, die noch niemand hat.
@@ -31,7 +44,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
             const MethodChannel('bitdm/fenster'), (_) async => true);
-    st = AppState(FakeMessengerCore());
+    st = AppState(kern = _VollerKern());
   });
 
   tearDown(() {
@@ -95,6 +108,22 @@ void main() {
     expect(find.text(en('reqWaitsNote')), findsOneWidget,
         reason: 'der Nutzer muss erfahren, wann sie hinausgeht');
     // Der Uebungskern nimmt nach 1,2 s von selbst an.
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('VOLLER DATENTRAEGER: es steht da, dass die Anfrage nicht hinausging',
+      (tester) async {
+    await zumHinzufuegen(tester);
+    kern.voll = true;
+    await sendeAnfrage(tester, neu);
+    final satz = find.text(textFuer('en', 'n_einstieg.anfrageGingNicht'));
+    expect(satz, findsOneWidget);
+    expect(find.text(en('sendReq').toUpperCase()), findsOneWidget,
+        reason: 'die ID bleibt stehen, fuer den zweiten Versuch');
+
+    kern.voll = false;
+    await sendeAnfrage(tester, neu);
+    expect(satz, findsNothing);
     await tester.pump(const Duration(seconds: 2));
   });
 

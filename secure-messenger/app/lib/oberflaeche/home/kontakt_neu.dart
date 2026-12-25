@@ -450,9 +450,11 @@ extension _KontaktNeu on _HomeState {
           Semantics(
             liveRegion: true,
             child: Text(
-                t(st.letzterFehler == 'eigeneId'
-                    ? 'n_einstieg.eigeneId'
-                    : 'badAddress'),
+                t(switch (st.letzterFehler) {
+                  'eigeneId' => 'n_einstieg.eigeneId',
+                  'anfrageGingNicht' => 'n_einstieg.anfrageGingNicht',
+                  _ => 'badAddress',
+                }),
                 key: const ValueKey('adress-fehler'),
                 style: mono(size: 11.5, color: p.accLight, height: 1.5)),
           ),
