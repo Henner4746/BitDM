@@ -1071,7 +1071,16 @@ def _zeilen(anna: Mensch, ben: Mensch) -> None:
     anna.bild("1-ohne-vorlesehilfe")
     ben.warte(r"ohne Hilfe oben\nohne Hilfe unten")
     gut("dasselbe ohne Vorlesehilfe")
+    # UND JETZT KOMMT SIE DAZU (B-012): in WebKit nahm danach kein Feld mehr etwas an.
     anna.chat()
+    anna.sage("Hilfe kam spaeter dazu")
+    ben.warte("Hilfe kam spaeter dazu")
+    anna.s.goto("about:blank")
+    anna.s.goto(URL)
+    time.sleep(9)
+    anna.entsperre()
+    anna.chat()
+    gut("Vorlesehilfe erst nach dem ersten Feld: Schreiben und Entsperren gehen")
 
 
 def _voller_speicher(anna: Mensch, ben: Mensch) -> None:

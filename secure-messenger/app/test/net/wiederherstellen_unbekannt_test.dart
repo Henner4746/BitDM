@@ -11,6 +11,8 @@
 import 'dart:io';
 
 import 'package:bitdm/core/crypto/bip39.dart';
+import 'package:bitdm/core/messenger_core.dart';
+import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/nutzer.dart';
@@ -87,6 +89,30 @@ void main() {
     expect(alt.core.geraetId, 1);
     expect(u.core.geraetId, isNot(1),
         reason: 'zwei Geraete mit derselben Kennung nehmen sich beim Relay die Post weg');
+  });
+
+  // Funktionstest vom 25.12.2026, B-013: dieselbe Ursache, eine Identitaet spaeter.
+  // Sie meldete sich mit der Kennung der alten an und stand nach dem Neuladen als
+  // "noch nicht bestaetigt" da, obwohl es nie ein anderes Geraet gab.
+  test('EINE NEUE IDENTITAET NACH ZWEIMAL LOESCHEN SPERRT SICH NICHT AUS', () async {
+    final u = await leer('zweimal');
+    final woerter = await u.core.createIdentity();
+    await u.core.connect();
+    await u.core.wipeEverything();
+    await u.core.restoreIdentity(woerter);
+    await u.core.connect();
+    expect(u.core.geraeteStand, ListenStand.beitrittNoetig,
+        reason: 'sonst misst der Test nichts');
+    await u.core.wipeEverything();
+
+    await u.core.createIdentity();
+    await u.core.connect();
+    expect(u.core.connectionState, ConnectionState.online);
+    expect(u.core.geraetId, 1);
+    await u.neustart();
+    await u.core.connect();
+    expect(u.core.connectionState, ConnectionState.online);
+    expect(u.core.geraeteStand, ListenStand.mitglied);
   });
 
   test('DIE ECHTEN WOERTER EINER BENUTZTEN IDENTITAET: KEIN HINWEIS', () async {

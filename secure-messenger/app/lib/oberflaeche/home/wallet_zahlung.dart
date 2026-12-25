@@ -70,7 +70,7 @@ extension _WalletZahlen on _HomeState {
           child: Text(
               t(b.sicher ? 'n_wallet.nochmalText' : 'n_wallet.nochmalUnklar')
                   .replaceFirst('{t}', _tagUndZeit(b.zeit))
-                  .replaceFirst('{b}', '${btcText(b.sat)} BTC'),
+                  .replaceFirst('{b}', '${zahl(btcText(b.sat))} BTC'),
               style: mono(size: 12.5, color: p.ink, height: 1.5)),
         ),
         actions: [
@@ -479,7 +479,7 @@ class _WalletZahlungState extends State<_WalletZahlung> {
               Wrap(spacing: 6, children: [
                 for (final (name, s) in [(t('wpSlow'), saetze.langsam), (t('wpNormal'), saetze.normal), (t('wpFast'), saetze.schnell)])
                   ChoiceChip(
-                    label: Text('$name ${s.toStringAsFixed(s < 10 ? 1 : 0)} sat/vB', style: h.mono(size: 11, color: p.ink)),
+                    label: Text('$name ${zahl(s.toStringAsFixed(s < 10 ? 1 : 0))} sat/vB', style: h.mono(size: 11, color: p.ink)),
                     selected: _satz == s,
                     onSelected: (_) => setState(() => _satz = s),
                   ),
@@ -487,10 +487,10 @@ class _WalletZahlungState extends State<_WalletZahlung> {
               const SizedBox(height: 10),
             ],
             if (sat != null)
-              _zeile(t('payAskAmount'), '${btcText(sat)} BTC', key: const ValueKey('wallet-frage-betrag')),
+              _zeile(t('payAskAmount'), '${zahl(btcText(sat))} BTC', key: const ValueKey('wallet-frage-betrag')),
             if (z != null) ...[
-              _zeile(t('wpFee'), '${btcText(z.gebuehr)} BTC (${z.vbytes} vB)'),
-              _zeile(t('wpTotal'), '${btcText(z.betrag + z.gebuehr)} BTC', key: const ValueKey('wallet-frage-gesamt')),
+              _zeile(t('wpFee'), '${zahl(btcText(z.gebuehr))} BTC (${z.vbytes} vB)'),
+              _zeile(t('wpTotal'), '${zahl(btcText(z.betrag + z.gebuehr))} BTC', key: const ValueKey('wallet-frage-gesamt')),
             ],
             if (fertig && txid != null)
               SelectableText('txid $txid',

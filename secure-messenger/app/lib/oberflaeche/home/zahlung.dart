@@ -199,7 +199,7 @@ extension _Zahlung on _HomeState {
     final abgelaufen = rechnung?.abgelaufen(DateTime.now()) ?? false;
     final darf = st.zahlungMoeglich(cid, m);
     final von = _zahlungVon(cid, m);
-    final betrag = z.betragText;
+    final betrag = switch (z.betragText) { final b? => zahl(b), null => null };
     final bezahlt = m.isMine ? null : st.bezahltStand(cid, m.id);
     return Column(
       key: ValueKey('zahlung-${m.id}'),
@@ -323,7 +323,7 @@ extension _Zahlung on _HomeState {
       return;
     }
     final von = _zahlungVon(cid, m);
-    final betrag = z.betragText;
+    final betrag = switch (z.betragText) { final b? => zahl(b), null => null };
     Widget zeile(String titel, Widget inhalt) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -500,7 +500,7 @@ extension _Zahlung on _HomeState {
             style: mono(size: 9, weight: FontWeight.w600, color: p.accLight, spacing: 1.1)),
         if (b.testnetz != null) _testnetzMarke(b.testnetz!),
         const SizedBox(height: 6),
-        Text(b.betragText, style: TextStyle(fontSize: _pt(16), fontWeight: FontWeight.w700, color: p.ink, height: 1.3)),
+        Text(zahl(b.betragText), style: TextStyle(fontSize: _pt(16), fontWeight: FontWeight.w700, color: p.ink, height: 1.3)),
         const SizedBox(height: 4),
         Text(_inGruppen(b.adresse), style: mono(size: 10.5, color: p.ink, height: 1.5)),
         const SizedBox(height: 4),
@@ -523,7 +523,7 @@ extension _Zahlung on _HomeState {
                 String text;
                 try {
                   final r = await st.wallet!.pruefeZahlung(b.txid, b.adresse);
-                  final an = '${btcText(r.anAdresse)} BTC';
+                  final an = '${zahl(btcText(r.anAdresse))} BTC';
                   // AELTER ALS DIE ANFRAGE? Dann belegt die Transaktion eine
                   // fruehere Zahlung an dieselbe Adresse, nicht diese
                   // (Review von PR #51). Ohne Bezug gilt der Beleg selbst.

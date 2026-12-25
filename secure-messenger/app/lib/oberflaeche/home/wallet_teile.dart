@@ -83,7 +83,7 @@ extension _WalletTeile on _HomeState {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _hinweisKasten(t('n_wallet.unklarZeile')
-                      .replaceFirst('{b}', '${btcText(v.sat)} BTC')
+                      .replaceFirst('{b}', '${zahl(btcText(v.sat))} BTC')
                       .replaceFirst('{t}', _tagUndZeit(v.zeit))),
                   Wrap(spacing: 8, children: [
                     TextButton(

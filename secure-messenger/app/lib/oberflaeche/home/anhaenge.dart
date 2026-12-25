@@ -15,9 +15,9 @@ String groesseText(int bytes) {
   if (bytes < 1000) return '$bytes B';
   if (bytes < 1000 * 1000) return '${(bytes / 1000).toStringAsFixed(0)} KB';
   if (bytes < 1000 * 1000 * 1000) {
-    return '${(bytes / 1000000).toStringAsFixed(1)} MB';
+    return zahl('${(bytes / 1000000).toStringAsFixed(1)} MB');
   }
-  return '${(bytes / 1000000000).toStringAsFixed(2)} GB';
+  return zahl('${(bytes / 1000000000).toStringAsFixed(2)} GB');
 }
 
 extension _Anhaenge on _HomeState {

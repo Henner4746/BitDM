@@ -37,7 +37,7 @@ void main() {
     await st.boot();
     await st.identitaetAnlegen();
     final [a, b] = [for (final k in st.aktiveKontakte) k.id];
-    final gid = (await st.legeGruppeAn('Verein', [a, b]))!;
+    final gid = await st.legeGruppeAn('Verein', [a, b]);
     final lange = DateTime.now().subtract(const Duration(hours: 1));
     kern.gruppenWartende[gid] = {a: lange};
     await st.benenneGruppe(gid, 'Verein 2');

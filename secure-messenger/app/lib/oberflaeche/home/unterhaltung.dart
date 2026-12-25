@@ -298,10 +298,12 @@ extension _Unterhaltung on _HomeState {
     }
     if (m.kind == MessageKind.zahlung) {
       final z = Zahlungsanfrage.lies(m.text);
-      return [t('payReq'), ?z?.waehrung.anzeigename, ?z?.betragText].join(' · ');
+      return [t('payReq'), ?z?.waehrung.anzeigename, zahl(z?.betragText ?? '')]
+          .where((x) => x.isNotEmpty).join(' · ');
     }
     if (m.kind == MessageKind.zahlungsbeleg) {
-      return [t('paySent'), ?Zahlungsbeleg.lies(m.text)?.betragText].join(' · ');
+      return [t('paySent'), zahl(Zahlungsbeleg.lies(m.text)?.betragText ?? '')]
+          .where((x) => x.isNotEmpty).join(' · ');
     }
     return Formatierung.schlicht(m.text);
   }

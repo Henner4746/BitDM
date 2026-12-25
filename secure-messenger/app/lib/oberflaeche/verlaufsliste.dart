@@ -280,7 +280,9 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
       final o? => o.maxScrollExtent - o.minScrollExtent < 1,
       null => false,
     };
-    if (passt || widget.mitlaufen && (eigene || _abstand <= _nahAmEnde)) {
+    // DIE EIGENE IMMER, auch ohne "Neuen Nachrichten folgen": der Schalter gilt
+    // dem, was andere schreiben (Funktionstest vom 25.12.2026, B-015).
+    if (passt || eigene || widget.mitlaufen && _abstand <= _nahAmEnde) {
       if (alteReihe.isNotEmpty) _gleitet = letzte;
       final weitWeg = _abstand > (_ort?.viewportDimension ?? 0);
       ankerWarUnten || weitWeg ? _ankereUnten() : _geheAnsEnde();
