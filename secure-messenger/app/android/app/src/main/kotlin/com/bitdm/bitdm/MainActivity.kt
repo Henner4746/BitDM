@@ -2,11 +2,7 @@ package com.bitdm.bitdm
 
 import android.content.ComponentName
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
-import android.view.MotionEvent
-import android.widget.Toast
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -43,24 +39,6 @@ class MainActivity : FlutterFragmentActivity() {
 
     // Screenshots und das Bild in der App-Uebersicht, siehe Fensterschutz.kt.
     private val schutz = Fensterschutz(this)
-
-    // Fremde Fenster ueber BitDM, siehe Beruehrschutz.kt.
-    private val beruehrung = Beruehrschutz(Build.VERSION.SDK_INT)
-    private var verdecktGesagt = Long.MIN_VALUE
-
-    override fun dispatchTouchEvent(ereignis: MotionEvent): Boolean {
-        if (beruehrung.nimm(ereignis.actionMasked, ereignis.flags)) {
-            return super.dispatchTouchEvent(ereignis)
-        }
-        // Hoechstens alle zehn Sekunden: auch der Hinweis selbst kann als
-        // fremdes Fenster zaehlen.
-        val jetzt = SystemClock.elapsedRealtime()
-        if (verdecktGesagt == Long.MIN_VALUE || jetzt - verdecktGesagt > 10_000) {
-            verdecktGesagt = jetzt
-            Toast.makeText(this, R.string.verdeckt, Toast.LENGTH_LONG).show()
-        }
-        return true
-    }
 
     private var sprache: SprachKanal? = null
     private var schluesselfach: SchluesselfachKanal? = null
