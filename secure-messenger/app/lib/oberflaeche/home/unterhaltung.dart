@@ -157,7 +157,14 @@ extension _Unterhaltung on _HomeState {
 
   Future<void> send() async {
     final d = draftCtl.text.trim();
-    if (d.isEmpty || chat == null) return;
+    if (chat == null) return;
+    if (d.isEmpty) {
+      // Eine leere Bearbeitung tat bisher nichts und sagte nichts.
+      if (_bearbeitungsZiel != null) {
+        _hinweis(t('n_verlauf.leerBearbeitet'), dauer: const Duration(seconds: 4));
+      }
+      return;
+    }
     await _schicke(d);
   }
 

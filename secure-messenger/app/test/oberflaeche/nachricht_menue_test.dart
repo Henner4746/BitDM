@@ -9,10 +9,12 @@
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/nah/funk.dart';
+import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/sende_stelle.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
@@ -146,6 +148,32 @@ void main() {
     expect(find.text('Treffen um acht'), findsNothing);
     expect(find.text('edited'), findsOneWidget);
     await warte(tester, 2400); // die Antwort des Entwurfskerns abwarten
+  });
+
+  testWidgets('LEER BEARBEITET: die App sagt, warum nichts passiert', (tester) async {
+    await inDieUnterhaltung(tester);
+    await tester.enterText(find.byType(TextField).last, 'Treffen um acht');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await warte(tester);
+    await menueAn(tester, 'Treffen um acht');
+    await tester.tap(textEgalWie('Edit'));
+    await warte(tester);
+
+    final satz = find.text(textFuer('en', 'n_verlauf.leerBearbeitet'));
+    await tester.enterText(find.byType(TextField).last, '  ');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await warte(tester);
+    expect(satz, findsOneWidget, reason: 'Eingabetaste: keine Meldung');
+    expect(textEgalWie('Editing'), findsOneWidget, reason: 'das Bearbeiten war zu Ende');
+
+    ScaffoldMessenger.of(tester.element(find.byType(TextField).last)).clearSnackBars();
+    await warte(tester);
+    await tippeMikro(tester, 'senden-knopf');
+    await warte(tester);
+    expect(satz, findsOneWidget, reason: 'Knopf: keine Meldung');
+    expect(find.text('Hold to schedule'), findsNothing,
+        reason: 'eine Bearbeitung laesst sich nicht planen');
+    await warte(tester, 2400);
   });
 
   testWidgets('EINE UMFRAGE ANLEGEN UND ABSTIMMEN', (tester) async {
