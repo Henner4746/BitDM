@@ -57,17 +57,20 @@ Textdatei im DMG (`app/apple/ZUERST-LESEN.txt`).
   Support/com.bitdm.bitdm/`, die Datenbank verschlüsselt wie überall.
 * **Schlüssel:** im Anmelde-Schlüsselbund, Eintrag „BitDM“. Mit App-Passwort
   wandert er in das Fach hinter dem Passwort.
-* **Beim ersten Mal fragt macOS nach dem Schlüsselbund**, „Immer erlauben“ genügt.
-  Nach einer neuen Fassung nicht wieder, solange sie mit demselben Zertifikat
-  signiert ist („Das Zertifikat“). Wer von einer Fassung vor dem 24.12.2026
-  kommt, wird noch einmal gefragt: die waren ohne.
+* **Nach jeder neuen Fassung fragt macOS einmal nach dem Schlüsselbund**: Passwort des
+  Macs eingeben, „Immer erlauben“. Auch mit demselben Zertifikat, denn an jedem Eintrag
+  steht der genaue Stand des Programms, das ihn angelegt hat („Partition“), und nur mit
+  Entwicklerkonto stünde dort statt dessen die Kennung des Kontos. Mit App-Passwort liegt
+  dort nur noch die Wallet; ohne Wallet fragt dann nichts. Gemessen am 25.12.2026 mit zwei
+  Bauten der Probe. Bis dahin stand hier das Gegenteil: das Testprogramm dafür hatte einen
+  Schlüsselbund ohne diese Sicherung.
 * **Ganz entfernen:** erst in BitDM alles löschen (das räumt den Schlüsselbund
   auf), dann die App in den Papierkorb.
 * **„Alles löschen“ wartet nicht auf den Schlüsselbund.** Er kann nach dem Passwort fragen
   oder nein sagen. Chats, Wallet und Datenbank sind vorher weg (`RealMessengerCore.wipeEverything`,
   `AppState._vergissZustand`), die Dateien spätestens nach zwei Sekunden. Blieb der Eintrag
   stehen, sagt BitDM es und bietet es noch einmal an; nach Panik-Wort und Fernlöschung versucht
-  es das still, und in jedem Fall beim nächsten Start (`….db.loeschen`).
+  es das still, und in jedem Fall beim nächsten Start.
 
 ### Liquid Glass
 
@@ -460,7 +463,8 @@ unter Windows und Linux fertig, gegen SHA-256 geprüft.
 ## Das Zertifikat
 
 Ein selbst erzeugtes, Name „BitDM“, bei jeder Fassung dasselbe. Daran erkennt macOS
-BitDM nach einem Update wieder. Es kostet nichts und braucht kein Apple-Konto; die
+BitDM nach einem Update wieder, bei Kamera und Mikrofon; beim Schlüsselbund reicht es
+nicht („Benutzen am Mac“). Es kostet nichts und braucht kein Apple-Konto; die
 Warnung beim allerersten Öffnen („Dennoch öffnen“) nimmt es nicht weg.
 
 * **Wo es liegt:** auf Henriks Mac, in einem eigenen Schlüsselbund
@@ -470,10 +474,10 @@ Warnung beim allerersten Öffnen („Dennoch öffnen“) nimmt es nicht weg.
 * **Benutzt wird es nur über `tools/apple_signieren.sh`.** Pakete verlangen es
   (`tools/apple_paket.sh mac` bricht sonst mit 7 ab), Proben gehen auch ohne.
 * **Geht es verloren**, geht nichts kaputt: mit einem neuen fragt jeder Mac wieder
-  einmal nach Schlüsselbund, Kamera und Mikrofon.
+  einmal nach Kamera und Mikrofon.
 * **Kommt es in fremde Hände**, könnte jemand ein Programm bauen, das der Mac für
-  BitDM hält und das ohne Nachfrage an den Schlüsselbund-Eintrag kommt. Wer ein
-  App-Passwort gesetzt hat, ist auch dann geschützt.
+  BitDM hält. An den Schlüsselbund-Eintrag kommt es nur, wenn jemand die Nachfrage
+  bestätigt. Wer ein App-Passwort gesetzt hat, ist auch dann geschützt.
 
 ## Entscheidungen
 
@@ -485,6 +489,13 @@ Warnung beim allerersten Öffnen („Dennoch öffnen“) nimmt es nicht weg.
   ab (-34018). Andere Plattformen benutzen das Paket nicht.
 * **Anmelde-Schlüsselbund am Mac.** Der neuere („Data Protection“) verlangt ein
   Recht, das Apple nur mit Entwicklerkonto vergibt.
+* **Löschen im Schlüsselbund am Mac macht BitDM notfalls selbst**
+  (`macos/Runner/Schluesselbund.swift`, gerufen aus `loescheEintrag` in
+  `core/geraetespeicher.dart`). Der Weg des Pakets (`SecItemDelete`) nimmt einen Eintrag nur
+  dem Programm ab, das ihn angelegt hat. Nach jedem Update ist BitDM dafür ein anderes, auch
+  mit demselben Zertifikat: -25244, ohne Rückfrage, der Eintrag bleibt. Lesen und
+  Überschreiben gehen weiter. Über den Eintrag selbst (`SecKeychainItemDelete`) klappt es,
+  auch bei gesperrtem Schlüsselbund und ohne Fenster (gemessen am 25.12.2026, macOS 27.3.1).
 * **Mit eigenem Zertifikat signiert und mit gehärteter Laufzeit**
   (`tools/apple_signieren.sh`). Gemessen am 24.12.2026: in Xcodes gewöhnlichen
   Release-Bau ließ sich mit `DYLD_INSERT_LIBRARIES` fremder Code laden, in das

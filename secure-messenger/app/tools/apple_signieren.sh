@@ -4,7 +4,8 @@
 # MIT DEM EIGENEN ZERTIFIKAT "BitDM", wenn dessen Schluesselbund auf diesem Mac
 # liegt (docs/APPLE.md, "Das Zertifikat"), sonst "ad hoc". Das Zertifikat bleibt ueber alle
 # Fassungen dasselbe. Daran erkennt macOS BitDM nach einem Update wieder und
-# fragt nicht neu nach Schluesselbund, Kamera und Mikrofon.
+# fragt nicht neu nach Kamera und Mikrofon. Nach dem Schluesselbund fragt er
+# trotzdem einmal (docs/APPLE.md).
 #
 #   tools/apple_signieren.sh <BitDM.app> [<rechte.entitlements>]
 #

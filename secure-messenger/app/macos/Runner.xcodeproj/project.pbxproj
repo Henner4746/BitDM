@@ -39,6 +39,7 @@
 		B17DAC050000000000002001 /* EinladungKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001001 /* EinladungKanal.swift */; };
 		B17DAC050000000000002002 /* FensterKanal.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001002 /* FensterKanal.swift */; };
 		B17DAC0500000000000020F1 /* VerdecktesFeld.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC0500000000000010F1 /* VerdecktesFeld.swift */; };
+		B17DAC0500000000000020F3 /* Schluesselbund.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC0500000000000010F3 /* Schluesselbund.swift */; };
 		B17DAC0500000000000020F2 /* Feldname.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC0500000000000010F2 /* Feldname.swift */; };
 		B17DAC050000000000002003 /* GeheimeAblage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001003 /* GeheimeAblage.swift */; };
 		B17DAC050000000000002004 /* Oeffnungskopie.swift in Sources */ = {isa = PBXBuildFile; fileRef = B17DAC050000000000001004 /* Oeffnungskopie.swift */; };
@@ -114,6 +115,7 @@
 		B17DAC050000000000001001 /* EinladungKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EinladungKanal.swift; sourceTree = "<group>"; };
 		B17DAC050000000000001002 /* FensterKanal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FensterKanal.swift; sourceTree = "<group>"; };
 		B17DAC0500000000000010F1 /* VerdecktesFeld.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VerdecktesFeld.swift; sourceTree = "<group>"; };
+		B17DAC0500000000000010F3 /* Schluesselbund.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Schluesselbund.swift; sourceTree = "<group>"; };
 		B17DAC0500000000000010F2 /* Feldname.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Feldname.swift; sourceTree = "<group>"; };
 		B17DAC050000000000001003 /* GeheimeAblage.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeheimeAblage.swift; sourceTree = "<group>"; };
 		B17DAC050000000000001004 /* Oeffnungskopie.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Oeffnungskopie.swift; sourceTree = "<group>"; };
@@ -220,6 +222,7 @@
 				B17DAC050000000000001002 /* FensterKanal.swift */,
 				B17DAC0500000000000010F1 /* VerdecktesFeld.swift */,
 				B17DAC0500000000000010F2 /* Feldname.swift */,
+				B17DAC0500000000000010F3 /* Schluesselbund.swift */,
 				B17DAC050000000000001003 /* GeheimeAblage.swift */,
 				B17DAC050000000000001010 /* GlasKanal.swift */,
 				B17DAC050000000000001011 /* GlasEbene.swift */,
@@ -504,6 +507,7 @@
 				B17DAC050000000000002002 /* FensterKanal.swift in Sources */,
 				B17DAC0500000000000020F1 /* VerdecktesFeld.swift in Sources */,
 				B17DAC0500000000000020F2 /* Feldname.swift in Sources */,
+				B17DAC0500000000000020F3 /* Schluesselbund.swift in Sources */,
 				B17DAC050000000000002003 /* GeheimeAblage.swift in Sources */,
 				B17DAC050000000000002010 /* GlasKanal.swift in Sources */,
 				B17DAC050000000000002011 /* GlasEbene.swift in Sources */,
