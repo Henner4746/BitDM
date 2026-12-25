@@ -4034,12 +4034,20 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> _anhangNochmal(String chatId, Message m) async {
     final a = anhangZu(chatId, m.id);
     // Einmal-Ansichten und grosse Dateien behaelt die App nicht.
-    if (a == null || a.pfad == null) {
+    // Und fehlt die Datei inzwischen, steht der Pfad noch da, der Stand aber
+    // auf "weg".
+    if (a == null || a.pfad == null || a.zustand == AnhangZustand.weg) {
       setzeFehler('relay.anhangFehlt');
       return;
     }
     final klar = await anhangAlsDatei(chatId, m.id);
-    if (klar == null) return;
+    if (klar == null) {
+      // Oder der Kern merkt es erst jetzt.
+      if (anhangZu(chatId, m.id)?.zustand == AnhangZustand.weg) {
+        setzeFehler('relay.anhangFehlt');
+      }
+      return;
+    }
     final AnhangAusgang ausgang;
     try {
       ausgang = await anhangSenden(chatId, klar,

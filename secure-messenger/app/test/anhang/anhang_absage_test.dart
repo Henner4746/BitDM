@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/errors.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/models.dart';
 import 'package:bitdm/core/net/relay_client.dart';
@@ -37,6 +38,23 @@ class _Kern extends FakeMessengerCore {
         isMine: true,
         timestamp: DateTime.now(),
         weitergeleitet: weitergeleitet);
+  }
+
+  /// Die Datei fehlt: wie der echte Kern, der den Stand dabei berichtigt.
+  bool dateiWeg = false;
+
+  @override
+  Future<File> entschluesselterAnhang(String contactId, String messageId) async {
+    if (!dateiWeg) return super.entschluesselterAnhang(contactId, messageId);
+    throw const AnhangFehltException();
+  }
+
+  @override
+  Future<Map<String, AnhangEintrag>> getAnhaenge(String contactId) async {
+    final alle = await super.getAnhaenge(contactId);
+    return !dateiWeg
+        ? alle
+        : alle.map((k, a) => MapEntry(k, a.copyWith(zustand: AnhangZustand.weg)));
   }
 
   /// Einer, der wirklich im Verlauf steht, mit Datei.
@@ -143,6 +161,19 @@ void main() {
     await st.nochmalSenden(chat, m);
     expect(kern.gesendet, 1);
     expect(await nochDa(m), isFalse, reason: 'das Bild steht zweimal da');
+  });
+
+  test('IST DIE DATEI INZWISCHEN WEG, steht der richtige Grund da', () async {
+    final m = await alterAnhang();
+    kern.dateiWeg = true;
+    // Beim ersten Mal merkt es erst der Kern, danach steht es schon fest.
+    for (var i = 0; i < 2; i++) {
+      st.letzterFehler = null;
+      await st.nochmalSenden(chat, m);
+      expect(st.letzterFehler, 'relay.anhangFehlt', reason: 'Versuch ${i + 1}');
+    }
+    expect(kern.gesendet, 0);
+    expect(await nochDa(m), isTrue);
   });
 
   test('DOPPELT GETIPPT geht sie einmal hinaus', () async {
