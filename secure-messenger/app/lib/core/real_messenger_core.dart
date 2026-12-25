@@ -5767,6 +5767,16 @@ class RealMessengerCore implements MessengerCore {
     _vielleichtGeplantesWeg();
   }
 
+  /// OHNE WARTEN ZWISCHEN NACHSEHEN UND LOESCHEN: der Nachversand nimmt nur,
+  /// was faellig ist, und bis hierher zurueck kommt er nicht dran.
+  @override
+  Future<bool> loescheGeplante(String contactId, String messageId) async {
+    _fordereChat(contactId);
+    if (_chats!.geplanteIn(contactId).every((m) => m.id != messageId)) return false;
+    await loescheFuerMich(contactId, messageId);
+    return true;
+  }
+
   /// Das zuletzt Geloeschte, solange "Rueckgaengig" noch geht. AUS DER ABLAGE
   /// IST ES DA SCHON HERAUS: stirbt die App jetzt, ist es geloescht, nicht
   /// wieder da. Nur die Dateien warten so lange; bleiben sie dabei liegen,

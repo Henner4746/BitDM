@@ -286,7 +286,22 @@ extension _Nachricht on _HomeState {
       ),
     );
     if (ja != true) return;
-    await st.loescheFuerMich(cid, m.id);
+    if (geplant) {
+      // WAEHREND DIE FRAGE OFFEN STAND, KANN SIE HINAUSGEGANGEN SEIN. Bis 25.12.2026
+      // war sie dann nur hier weg, und man glaubte, der andere habe sie nie bekommen.
+      var weg = false;
+      try {
+        weg = await st.loescheGeplante(cid, m.id);
+      } on MessengerException {
+        // Inzwischen gesperrt oder der Chat ist weg.
+      }
+      if (!weg) {
+        _hinweis(t('n_zeit.geplantZuSpaet'));
+        return;
+      }
+    } else {
+      await st.loescheFuerMich(cid, m.id);
+    }
     // NOCH EIN PAAR SEKUNDEN ZURUECK. Aus der Ablage ist sie da schon heraus
     // (MessengerCore.holeGeloeschteZurueck).
     _hinweis(t('n_zeit.geloescht'),

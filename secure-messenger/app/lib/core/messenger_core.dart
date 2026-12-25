@@ -430,6 +430,10 @@ abstract class MessengerCore {
   /// hinaus. false: sie ist inzwischen schon draussen oder geloescht.
   Future<bool> verschiebeGeplante(String contactId, String messageId, DateTime? um);
 
+  /// Wie [loescheFuerMich], aber nur, solange die Nachricht noch geplant ist.
+  /// false: sie ist schon draussen oder geht gerade, und nichts wurde geloescht.
+  Future<bool> loescheGeplante(String contactId, String messageId);
+
   /// Holt zurueck, was das letzte [loescheFuerMich] wegnahm — solange dessen
   /// Dateien noch da sind ([rueckholFrist]). false: zu spaet.
   Future<bool> holeGeloeschteZurueck(String contactId, String messageId);

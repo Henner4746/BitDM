@@ -3691,6 +3691,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<bool> verschiebeGeplante(String chatId, String messageId, DateTime? um) =>
       core.verschiebeGeplante(chatId, messageId, um);
 
+  /// Loescht eine geplante Nachricht, bevor sie hinausgeht. false: zu spaet,
+  /// sie steht noch da.
+  Future<bool> loescheGeplante(String chatId, String messageId) =>
+      core.loescheGeplante(chatId, messageId);
+
   Future<bool> holeGeloeschteZurueck(String chatId, String messageId) =>
       core.holeGeloeschteZurueck(chatId, messageId);
 
