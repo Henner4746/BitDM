@@ -138,7 +138,11 @@ extension _AppleBausteine on _HomeState {
         return DecoratedBox(
           decoration: ShapeDecoration(
             color: appleHand
-                ? (HandBogen.umgibt(ctx) ? f.gruppeHoch : f.fuell)
+                ? (HandBogen.umgibt(ctx)
+                    ? f.gruppeHoch
+                    : _appleImInneren
+                        ? f.fuell
+                        : f.gruppe)
                 : f.dunkel ? const Color(0x33000000) : const Color(0xB3FFFFFF),
             shape: RoundedSuperellipseBorder(
                 borderRadius: BorderRadius.circular(mass(11, 16)),

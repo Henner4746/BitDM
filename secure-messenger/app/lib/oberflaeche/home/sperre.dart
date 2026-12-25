@@ -183,6 +183,18 @@ extension _Sperre on _HomeState {
         key: const ValueKey('sperre-erklaerung'),
         style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6));
 
+    if (_apple != null && appleHand) {
+      return _handSperre(bio: bio, pw: pw, hinweise: [
+        ..._einladungWartet('einladungslink_app.wartetSperre'),
+        if (_teilen.wartend != null) ...[
+          KeyedSubtree(
+            key: const ValueKey('teilen-erst-entsperren'),
+            child: _hinweisKasten(t('teilen_nach_bitdm.erstEntsperren'), warnend: false),
+          ),
+          const SizedBox(height: 14),
+        ],
+      ]);
+    }
     if (_apple != null) {
       return _appleTafel(
           titel: t('locked'),

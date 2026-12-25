@@ -551,54 +551,229 @@ extension _AppleHand on _HomeState {
 
   // ---- Einrichtung und Sperre ----
 
-  /// Alles, bevor BitDM offen ist: dieselbe Glastafel wie am Mac, fast so breit wie der
-  /// Schirm. Mit der Tastatur rueckt sie nach oben.
+  /// Alles, bevor BitDM offen ist. OHNE KARTE, ANDERS ALS AM MAC: dort schwebt die Tafel in
+  /// einem Fenster, hier fuellte sie den Schirm, und Glas unter Absaetzen ist keins. Mit der
+  /// Tastatur rueckt alles nach oben.
   Widget _handBuehne() {
-    final f = _apple!;
-    final r = _handRand, mq = MediaQuery.of(context);
+    final mq = MediaQuery.of(context);
+    final r = _handRand;
     _appleKopfHoehe = 0;
     _appleFussHoehe = 0;
     return GlasSeite(
-      child: Stack(fit: StackFit.expand, children: [
-        CustomPaint(painter: _AppleGrund(f)),
-        const GlasEbeneHier(),
-        AnimatedPadding(
-          duration: const Duration(milliseconds: 90),
-          padding: EdgeInsets.fromLTRB(math.max(12, r.links - 4), math.max(mq.viewPadding.top, 12) + 4,
-              math.max(12, r.rechts - 4), math.max(mq.viewInsets.bottom, mq.viewPadding.bottom) + 10),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _buehneBreite),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                ..._appleFernBalken(rand: const EdgeInsets.only(bottom: 10)),
-                Flexible(
-                  child: _glasForm(
-                    ClipRSuperellipse(
-                      borderRadius: BorderRadius.circular(38),
-                      child: MediaQuery(
-                        data: mq.copyWith(padding: EdgeInsets.zero, viewInsets: EdgeInsets.zero),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: ShaderMask(
-                            blendMode: BlendMode.dstIn,
-                            shaderCallback: (r) => ui.Gradient.linear(
-                                r.bottomCenter - const Offset(0, 24),
-                                r.bottomCenter,
-                                const [Color(0xFF000000), Color(0x00000000)]),
-                            child: _mitPalette(f.palAufGlas, buildScreen),
-                          ),
-                        ),
-                      ),
+      child: ColoredBox(
+        color: _apple!.seitengrund,
+        child: Stack(fit: StackFit.expand, children: [
+          const GlasEbeneHier(),
+          AnimatedPadding(
+            duration: const Duration(milliseconds: 90),
+            padding: EdgeInsets.fromLTRB(
+                math.max(0, r.links - 16),
+                r.quer ? 8 : math.max(mq.viewPadding.top, 12),
+                math.max(0, r.rechts - 16),
+                mq.viewInsets.bottom),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: r.quer ? 780 : 480),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  ..._appleFernBalken(rand: const EdgeInsets.fromLTRB(16, 0, 16, 10)),
+                  Expanded(
+                    child: MediaQuery(
+                      data: mq.copyWith(padding: EdgeInsets.zero, viewInsets: EdgeInsets.zero),
+                      child: buildScreen(),
                     ),
-                    rundung: 38,
                   ),
-                ),
+                ]),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  /// Ein Schirm davon, wie Apples Willkommensseiten: der Inhalt steht in der Mitte und rollt,
+  /// wenn er nicht passt, und [fuss] mit den Knoepfen bleibt unten stehen, auch ueber der
+  /// Tastatur. Quer stehen sie daneben.
+  Widget _handSchirm({Key? key, required List<Widget> kinder, required List<Widget> fuss}) {
+    final quer = _handRand.quer && _handTastatur == 0;
+    final luft = _handTastatur == 0 ? 16.0 : 4.0;
+    final inhalt = LayoutBuilder(
+      builder: (_, c) => RolltMitRand(
+        child: SingleChildScrollView(
+          key: key,
+          padding: EdgeInsets.fromLTRB(24, luft, 24, luft),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: math.max(0, c.maxHeight - 2 * luft)),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: kinder),
+          ),
+        ),
+      ),
+    );
+    final unten = Padding(
+      padding: EdgeInsets.fromLTRB(
+          24, 6, 24, _handTastatur > 0 ? 8 : math.max(14, MediaQuery.viewPaddingOf(context).bottom)),
+      child: Column(
+          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: fuss),
+    );
+    // DERSELBE BAUM HOCHKANT UND QUER: geht die Tastatur auf, wechselt es, und ein neu gebautes
+    // Feld verloere den Fokus. Dann ginge sie gleich wieder zu.
+    return Flex(
+      direction: quer ? Axis.horizontal : Axis.vertical,
+      crossAxisAlignment: quer ? CrossAxisAlignment.center : CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: inhalt),
+        quer ? SizedBox(width: 330, child: SingleChildScrollView(child: unten)) : unten,
+      ],
+    );
+  }
+
+  /// Der erste Schirm: das Zeichen, der Titel, drei Zeilen. Unten der eine Knopf und der Weg
+  /// fuer alle, die schon da sind.
+  Widget _handWillkommen(List<Widget> hinweise) {
+    final f = _apple!;
+    Text leise(String s, {Key? key}) => Text(s,
+        key: key,
+        textAlign: TextAlign.center,
+        style: systemschrift(13, genau: true, farbe: p.muted, hoehe: 1.35));
+    return _handSchirm(kinder: [
+      const ExcludeSemantics(child: Zeichen.derApp(groesse: 80)),
+      const SizedBox(height: 18),
+      Semantics(
+        container: true,
+        header: true,
+        child: Text('${t('h1a')}\n${t('h1b')}',
+            textAlign: TextAlign.center,
+            style: systemschrift(34, genau: true, gewicht: FontWeight.w700, farbe: p.ink, hoehe: 1.12)),
+      ),
+      const SizedBox(height: 10),
+      Text(t('intro'),
+          textAlign: TextAlign.center,
+          style: systemschrift(16, genau: true, farbe: p.muted, hoehe: 1.35)),
+      const SizedBox(height: 26),
+      for (final (zeichen, text) in [
+        ('person.crop.circle.badge.xmark', t('b1')),
+        ('key.fill', t('b2')),
+        ('arrow.clockwise', t('b3')),
+      ])
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Row(children: [
+            SizedBox(
+                width: 40,
+                child: Center(child: Zeichen(zeichen, groesse: 24, genau: true, farbe: f.akzentText))),
+            const SizedBox(width: 12),
+            Expanded(
+                child: Text(text, style: systemschrift(16, genau: true, farbe: p.ink, hoehe: 1.3))),
+          ]),
+        ),
+      ...hinweise,
+      const SizedBox(height: 12),
+      ..._gruppiert([
+        _appleSchalterZeile(t('torTitle'), st.torBeimStart,
+            () => st.waehleTorBeimStart(!st.torBeimStart),
+            key: const ValueKey('tor-beim-start')),
+        if (_einladungen.wartend == null)
+          KeyedSubtree(
+            key: const ValueKey('onboard-einladung'),
+            child: settingCard(
+              onTap: _nimmEinladungAusAblage,
+              child: Row(children: [
+                Expanded(child: Text(t('n_einladen.habeEinladung'), style: _zeilenTitel)),
+                const SizedBox(width: 12),
+                _weiterPfeil,
               ]),
             ),
           ),
-        ),
       ]),
-    );
+      if (st.torBeimStart) ...[
+        const SizedBox(height: 8),
+        leise(t('n_sicher.torBeimStart'), key: const ValueKey('tor-beim-start-text')),
+      ],
+      const SizedBox(height: 14),
+      leise(t('n_geraete.startMitbenutzen').replaceFirst('{knopf}', t('restoreLink')),
+          key: const ValueKey('start-mitbenutzen')),
+    ], fuss: [
+      _appleBuehnenKnopf(t('create'), doCreate, haupt: true),
+      const SizedBox(height: 4),
+      Center(child: _appleTextKnopf(t('restoreLink'), _zurWiederherstellung)),
+    ]);
+  }
+
+  /// Der Sperrschirm. Das Passwortfeld steht gleich da, und der Knopf darunter bleibt ueber der
+  /// Tastatur stehen. IST SIE OFFEN, GEHEN ZEICHEN UND SAETZE WEG: auf dem kleinen iPhone lag
+  /// das Feld sonst dahinter, und man tippte blind.
+  Widget _handSperre({required List<Widget> hinweise, required bool bio, required bool pw}) {
+    final tippt = _handTastatur > 0;
+    final hoch = MediaQuery.sizeOf(context).height - _handTastatur;
+    final kurz = systemschrift(16, genau: true, farbe: p.muted, hoehe: 1.35);
+    final lang = systemschrift(14, genau: true, farbe: p.muted, hoehe: 1.4);
+    return _handSchirm(kinder: [
+      if (!tippt) ...[
+        _appleSchlossZeichen(80),
+        const SizedBox(height: 16),
+      ],
+      if (!tippt || hoch > 330) h2(t('locked'), size: 28),
+      if (!tippt) ...[
+        const SizedBox(height: 8),
+        Text(t('n_apple.gesperrtKurz'),
+            key: const ValueKey('sperre-erklaerung'), textAlign: TextAlign.center, style: kurz),
+        if (_sperrMehr) ...[
+          const SizedBox(height: 10),
+          Text('${t('lockedSub')}\n\n${t('n_sperre.empfangGesperrt')}',
+              key: const ValueKey('sperre-mehr-text'), textAlign: TextAlign.center, style: lang),
+        ] else
+          _appleTextKnopf(t('einstieg.mehrErfahren'), () => setState(() => _sperrMehr = true),
+              key: const ValueKey('sperre-mehr')),
+        const SizedBox(height: 14),
+        ...hinweise,
+      ] else
+        const SizedBox(height: 10),
+      if (_sperreNurPasswort) ...[
+        KeyedSubtree(
+          key: const ValueKey('sperr-feld'),
+          child: _geheimFeld(pwCtl, t('pwHint'),
+              feldKey: const ValueKey('sperre-passwort'),
+              fokus: _pwFokus,
+              beiFertig: _entsperreMitFeld, beiAenderung: () {
+            if (lockFehler != null) setState(() => lockFehler = null);
+          }),
+        ),
+        if (lockFehler == null && !tippt) ...[
+          const SizedBox(height: 8),
+          Text(t('pwUnlockHint'),
+              textAlign: TextAlign.center,
+              style: systemschrift(13, genau: true, farbe: p.muted, hoehe: 1.35)),
+        ],
+      ],
+      if (lockFehler case final fehler?) ...[
+        const SizedBox(height: 8),
+        Semantics(
+          liveRegion: true,
+          child: Text(fehler,
+              textAlign: TextAlign.center,
+              style: systemschrift(15, genau: true, farbe: _apple!.rotText, hoehe: 1.3)),
+        ),
+      ],
+      if (!bio && !pw) _hinweisKasten(t('lockedNoFactor')),
+    ], fuss: [
+      if (bio) ...[
+        _appleBuehnenKnopf(t('unlockBio'), _entsperreMitBiometrie, haupt: true),
+        const SizedBox(height: 8),
+      ],
+      if (_sperreNurPasswort)
+        _appleBuehnenKnopf(t(_oeffnetGerade ? 'n_sperre.laeuft' : 'unlock'),
+            _oeffnetGerade ? null : _entsperreMitFeld, haupt: true)
+      else if (pw)
+        _appleBuehnenKnopf(t('unlockPw'), _fragePasswort, haupt: !bio),
+      if (!tippt) ...[
+        const SizedBox(height: 4),
+        Center(
+          child: _appleTextKnopf(
+              t(!bio && !pw ? 'n_sperre.woerterKnopf' : 'n_sperre.anders'), _oeffneSperrHilfe,
+              key: const ValueKey('sperre-anders')),
+        ),
+      ],
+    ]);
   }
 }
 

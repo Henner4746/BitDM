@@ -421,25 +421,27 @@ extension _AppleInfo on _HomeState {
           ),
       ]),
       const SizedBox(height: 12),
-      ..._gruppiert([
-        Semantics(
-          container: true,
-          toggled: mehrfach,
-          enabled: true,
-          child: settingCard(
-            onTap: um,
-            knopf: false,
-            child: Row(children: [
-              Expanded(child: Text(t('pollMulti'), style: _zeilenTitel)),
-              const SizedBox(width: 12),
-              _appleSchalter(mehrfach),
-            ]),
-          ),
-        ),
-      ]),
+      ..._gruppiert([_appleSchalterZeile(t('pollMulti'), mehrfach, um)]),
       const SizedBox(height: 4),
     ];
   }
+
+  /// Eine Zeile mit Schalter, ohne einen Satz darunter ([toggleRow]).
+  Widget _appleSchalterZeile(String text, bool an, VoidCallback um, {Key? key}) => Semantics(
+        key: key,
+        container: true,
+        toggled: an,
+        enabled: true,
+        child: settingCard(
+          onTap: um,
+          knopf: false,
+          child: Row(children: [
+            Expanded(child: Text(text, style: _zeilenTitel)),
+            const SizedBox(width: 12),
+            _appleSchalter(an),
+          ]),
+        ),
+      );
 
   // ---- Meine ID ----
 
@@ -545,6 +547,23 @@ extension _AppleInfo on _HomeState {
   /// ein Titel, drei Zeilen, ein Knopf, alles Weitere leiser darunter.
   Widget _appleWillkommen() {
     final f = _apple!;
+    final hinweise = [
+      ..._einladungWartet('einladungslink_app.wartetEinrichtung'),
+      if (st.abgemeldetHinweis) ...[
+        const SizedBox(height: 10),
+        _hinweisKasten(abgemeldetText(st, t)),
+      ] else if (st.alteDaten) ...[
+        const SizedBox(height: 10),
+        KeyedSubtree(
+            key: const ValueKey('alte-daten-hinweis'), child: _hinweisKasten(t('n_sicher.alteDaten'))),
+      ],
+      if (wiped) ...[const SizedBox(height: 10), _hinweisKasten(t('wiped'), warnend: false)],
+      if (_anlegenGescheitert) ...[
+        const SizedBox(height: 10),
+        _RolltInsBild(child: _hinweisKasten(t('createFailed'))),
+      ],
+    ];
+    if (appleHand) return _handWillkommen(hinweise);
     Text leise(String s, {Key? key}) => Text(s,
         key: key, textAlign: TextAlign.center, style: systemschrift(11, farbe: p.muted, hoehe: 1.35));
     return SingleChildScrollView(
@@ -586,20 +605,7 @@ extension _AppleInfo on _HomeState {
               ),
           ]),
         ),
-        ..._einladungWartet('einladungslink_app.wartetEinrichtung'),
-        if (st.abgemeldetHinweis) ...[
-          const SizedBox(height: 10),
-          _hinweisKasten(abgemeldetText(st, t)),
-        ] else if (st.alteDaten) ...[
-          const SizedBox(height: 10),
-          KeyedSubtree(
-              key: const ValueKey('alte-daten-hinweis'), child: _hinweisKasten(t('n_sicher.alteDaten'))),
-        ],
-        if (wiped) ...[const SizedBox(height: 10), _hinweisKasten(t('wiped'), warnend: false)],
-        if (_anlegenGescheitert) ...[
-          const SizedBox(height: 10),
-          _RolltInsBild(child: _hinweisKasten(t('createFailed'))),
-        ],
+        ...hinweise,
         const SizedBox(height: 14),
         _appleBuehnenKnopf(t('create'), doCreate, haupt: true),
         const SizedBox(height: 6),
@@ -634,24 +640,7 @@ extension _AppleInfo on _HomeState {
         key: key,
         padding: const EdgeInsets.fromLTRB(22, 32, 22, 24),
         child: Column(children: [
-          ExcludeSemantics(
-            child: Stack(clipBehavior: Clip.none, children: [
-              const Zeichen.derApp(groesse: 72),
-              Positioned(
-                right: -4,
-                bottom: -2,
-                child: Container(
-                  width: 28,
-                  height: 28,
-                  alignment: Alignment.center,
-                  decoration: ShapeDecoration(
-                      color: _apple!.blase,
-                      shape: CircleBorder(side: BorderSide(color: _apple!.grund, width: 2))),
-                  child: Zeichen('lock.fill', groesse: 12, farbe: _apple!.aufAkzent),
-                ),
-              ),
-            ]),
-          ),
+          _appleSchlossZeichen(72),
           const SizedBox(height: 14),
           h2(titel),
           for (final (i, s) in text.indexed) ...[
@@ -666,6 +655,28 @@ extension _AppleInfo on _HomeState {
           ],
           const SizedBox(height: 22),
           ...kinder,
+        ]),
+      );
+
+  /// Das Zeichen der App mit einem Schloss daran.
+  Widget _appleSchlossZeichen(double groesse) => ExcludeSemantics(
+        child: Stack(clipBehavior: Clip.none, children: [
+          Zeichen.derApp(groesse: groesse),
+          Positioned(
+            right: -4,
+            bottom: -2,
+            child: Container(
+              width: 28,
+              height: 28,
+              alignment: Alignment.center,
+              decoration: ShapeDecoration(
+                  color: _apple!.blase,
+                  shape: CircleBorder(
+                      side: BorderSide(
+                          color: appleHand ? _apple!.seitengrund : _apple!.grund, width: 2))),
+              child: Zeichen('lock.fill', groesse: 12, farbe: _apple!.aufAkzent),
+            ),
+          ),
         ]),
       );
 
@@ -695,7 +706,9 @@ extension _AppleInfo on _HomeState {
 
   /// Ein Knopf auf der Buehne. Alle gleich breit, auf jeder Tafel.
   Widget _appleBuehnenKnopf(String text, VoidCallback? tun, {bool haupt = false}) => Center(
-        child: SizedBox(width: _buehneKnopf, child: _appleKapsel(text, tun, haupt: haupt, breit: true)),
+        child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: mass(_buehneKnopf, 420)),
+            child: _appleKapsel(text, tun, haupt: haupt, breit: true)),
       );
 
   /// Der leisere Weg: nur Schrift in der Akzentfarbe.

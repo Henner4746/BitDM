@@ -381,7 +381,6 @@ void main() {
       await tippe(tester, los);
       await warte(tester);
       expect(st.hatIdentitaet, isTrue);
-      expect(find.byType(GlasForm), findsWidgets);
       expect(tester.takeException(), isNull);
     });
   });

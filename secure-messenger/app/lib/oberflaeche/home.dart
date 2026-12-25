@@ -530,6 +530,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Zuruecksetzen (home/sperre.dart). Gilt nur, solange gesperrt ist.
   bool _sperrHilfe = false;
 
+  /// iPhone in "Liquid Glass": ob die lange Erklaerung am Sperrschirm aufgeklappt ist.
+  bool _sperrMehr = false;
+
   /// Ob am Sperrbildschirm gerade etwas geoeffnet wird. Argon2id rechnet im
   /// Browser spuerbar lang, und ein zweites Druecken stiesse alles noch
   /// einmal an.
@@ -854,6 +857,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     panic = false;
     lockFehler = null;
     _sperrHilfe = false;
+    _sperrMehr = false;
     enroll = null;
     stickSchritt = null;
     laeuftZeile = null;

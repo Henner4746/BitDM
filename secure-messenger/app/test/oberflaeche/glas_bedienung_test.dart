@@ -431,6 +431,48 @@ void main() {
     });
   });
 
+  for (final groesse in const [_hand, Size(375, 667), Size(667, 375), Size(874, 402)]) {
+    testWidgets('AUF DER SPERRE SIEHT MAN, WAS MAN TIPPT: Feld, Meldung und Knopf ueber der Tastatur, '
+        '${groesse.width.toInt()}x${groesse.height.toInt()}', (tester) async {
+      await auf(tester, groesse: groesse, sperre: true, voll: false,
+          vorher: () => st.fuegePasswortHinzu('Kupfer-Regen-Turm-Zaun-9042'), () async {
+        await tester.runAsync(st.sperreWieder);
+        await warte(tester);
+        final feld = mit('sperre-passwort'), knopf = find.text('Entsperren');
+        final quer = groesse.width > groesse.height;
+        final frei = Rect.fromLTRB(0, 0, groesse.width, groesse.height - (quer ? 209 : 336));
+        void passt(String wann, List<Finder> was) {
+          for (final w in was) {
+            final r = tester.getRect(w);
+            expect(frei.contains(r.topLeft) && frei.contains(r.bottomRight), isTrue,
+                reason: '$wann: $w bei $r, frei $frei');
+          }
+          expect(tester.getRect(was.first).bottom, lessThanOrEqualTo(tester.getRect(was.last).top));
+        }
+
+        await tester.showKeyboard(feld);
+        tester.view.viewInsets = FakeViewPadding(bottom: quer ? 209 : 336);
+        await warte(tester);
+        expect(tester.testTextInput.isVisible, isTrue, reason: 'das Feld behaelt den Fokus');
+        passt('getippt', [feld, knopf]);
+        await tester.enterText(feld, 'falsch');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        final meldung = find.text(textFuer('de', 'unlockFailed'));
+        for (var i = 0; i < 100 && meldung.evaluate().isEmpty; i++) {
+          await warte(tester);
+        }
+        passt('gemeldet', [feld, meldung, knopf]);
+        tester.view.resetViewInsets();
+        await warte(tester);
+        // Die lange Erklaerung steht hinter "Mehr erfahren".
+        expect(mit('sperre-mehr-text'), findsNothing);
+        await tester.ensureVisible(mit('sperre-mehr'));
+        await tippe(tester, mit('sperre-mehr'));
+        expect(mit('sperre-mehr-text'), findsOneWidget);
+      });
+    });
+  }
+
   testWidgets('"EINFÜGEN" SAGT, WENN iOS DIE ZWISCHENABLAGE NICHT HERGAB', (tester) async {
     final bote = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     var da = true;
