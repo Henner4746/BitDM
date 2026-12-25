@@ -5,8 +5,11 @@
 
 import 'dart:io';
 
+import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/dateien.dart';
 import 'package:bitdm/core/empfang.dart';
+import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/models.dart' show AnhangEintrag, AnhangZustand;
 import 'package:bitdm/core/nutzungsregeln.dart';
 import 'package:bitdm/core/push.dart';
 import 'package:bitdm/data.dart';
@@ -83,6 +86,22 @@ class _ZweiPushApps extends PushAnbindung {
 
   @override
   Future<void> melde_ab() async {}
+}
+
+/// In die Sicherung passte nicht alles.
+class _ZuVielDrin extends AppState {
+  _ZuVielDrin(super.core, {super.dateien});
+  @override
+  List<AnhangEintrag> get sicherungOhne => [
+        for (var i = 1; i <= 10; i++)
+          AnhangEintrag(
+              messageId: 'm$i',
+              chatId: 'c',
+              senderId: 's',
+              name: 'film-$i.mp4',
+              groesse: i * 11000000,
+              zustand: AnhangZustand.da),
+      ];
 }
 
 void main() {
@@ -167,6 +186,34 @@ void main() {
     await bis(t, find.text('${en('backupSaved')} mein name (1).bitdm'));
     expect(find.text(en('backupFailed')), findsNothing);
     expect(a.st.einstellungen.sicherungSeit, isNot(vorher));
+  });
+
+  testWidgets('SICHERUNG MIT DATEIEN UEBER DER GRENZE: ein Fenster nennt, was fehlt; ohne '
+      'Dateien sagt niemand etwas', (t) async {
+    final st = _ZuVielDrin(FakeMessengerCore()..simulateExistingIdentity = true, dateien: wahl);
+    addTearDown(st.dispose);
+    await t.binding.setSurfaceSize(const Size(420, 5000));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.runAsync(() => st.boot());
+    await t.pumpWidget(BitApp(state: st));
+    await warte(t);
+    await tippe(t, find.text('SETTINGS'));
+    wahl.antwort = 'gut.bitdm';
+    await tippe(t, find.text(en('backupCreate').toUpperCase()));
+    await t.tap(find.text(en('backupWithFiles')));
+    await bis(t, find.byKey(const ValueKey('sicherung-ohne')));
+    expect(find.text('${en('backupSaved')} gut.bitdm'), findsOneWidget);
+    expect(find.textContaining('film-10.mp4'), findsOneWidget, reason: 'die groesste zuerst');
+    expect(find.textContaining('film-1.mp4'), findsNothing);
+    expect(find.text('and 2 more'), findsOneWidget);
+    await t.tap(find.text(en('close')));
+    await warte(t);
+
+    await tippe(t, find.text(en('backupCreate').toUpperCase()));
+    await t.tap(find.text(en('backupNoFiles')));
+    await bis(t, find.text('${en('backupSaved')} gut.bitdm'));
+    expect(find.byKey(const ValueKey('sicherung-ohne')), findsNothing);
+    await t.pump(const Duration(seconds: 5));
   });
 
   testWidgets('SICHERUNG IN DIE CLOUD, die sich nicht nachlesen laesst: '

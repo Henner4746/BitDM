@@ -11,6 +11,11 @@ const Map<String, Map<String, String>> texteSicherung = {
         'Contacts, groups and history as an encrypted file. It only opens with your 12 words. Keys are never included, attachments only if you choose "With files".',
     'sicherung.einspielenFehler':
         'The backup could not be restored.',
+    // "Mit Dateien", und die Grenze war erreicht.
+    'sicherung.ohneTitel': 'Not all files are included',
+    'sicherung.ohneText':
+        'Only 100 MB of files fit into a backup. These are missing. Save them separately if you still need them:',
+    'sicherung.ohneMehr': 'and {n} more',
     'sicherung.erinnernTitel': 'Backup reminder',
     'sicherung.erinnernSub':
         'Once, after 7 days without a backup. Only on this device.',
@@ -29,6 +34,10 @@ const Map<String, Map<String, String>> texteSicherung = {
         'Kontakte, Gruppen und Verlauf als verschlüsselte Datei. Sie geht nur mit deinen 12 Wörtern auf. Schlüssel sind nie darin, Anhänge nur, wenn du „Mit Dateien“ wählst.',
     'sicherung.einspielenFehler':
         'Die Sicherung ließ sich nicht einspielen.',
+    'sicherung.ohneTitel': 'Nicht alle Dateien sind dabei',
+    'sicherung.ohneText':
+        'In eine Sicherung passen nur 100 MB an Dateien. Diese hier fehlen darin. Speichere sie einzeln, wenn du sie noch brauchst:',
+    'sicherung.ohneMehr': 'und {n} weitere',
     'sicherung.erinnernTitel': 'An die Sicherung erinnern',
     'sicherung.erinnernSub':
         'Einmal, nach 7 Tagen ohne Sicherung. Nur auf diesem Gerät.',

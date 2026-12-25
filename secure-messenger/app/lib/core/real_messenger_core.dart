@@ -5824,6 +5824,7 @@ class RealMessengerCore implements MessengerCore {
       throw const NotInitializedException();
     }
     final inhalt = chats.sicherungsInhalt()..addAll(sicherungDazu(chats, _prefs));
+    _sicherungOhne = const [];
     if (mitDateien) {
       // Sonst fehlten sie in der Sicherung, und niemand erfuehre es.
       if (BrowserDateisystem.aktiv?.klemmt ?? false) throw const AnhangSpeicherKlemmt();
@@ -5834,10 +5835,18 @@ class RealMessengerCore implements MessengerCore {
         await Sicherung.schluessel(entropie));
   }
 
+  /// Was in die letzte Sicherung "mit Dateien" nicht mehr hineinpasste. Bis
+  /// 25.12.2026 sagte es niemand: nach einem Umzug fehlte die groesste Datei,
+  /// und nach 14 Tagen war sie auch im Zwischenlager weg.
+  List<AnhangEintrag> get sicherungOhne => _sicherungOhne;
+  List<AnhangEintrag> _sicherungOhne = const [];
+
   /// DIE DATEIEN SELBST — bis zur Grenze. Vorher standen nur die Anleitungen
   /// darin, und die gehen nach 14 Tagen ins Leere.
   Stream<SicherungsDatei> _dateienFuerSicherung(ChatRepository chats) async* {
-    for (final a in chats.anhaengeFuerSicherung(Sicherung.dateienGrenze)) {
+    final wahl = chats.anhaengeFuerSicherung(Sicherung.dateienGrenze);
+    _sicherungOhne = wahl.ohne;
+    for (final a in wahl.dabei) {
       final f = File(a.pfad!);
       if (!await f.exists()) continue;
       yield (

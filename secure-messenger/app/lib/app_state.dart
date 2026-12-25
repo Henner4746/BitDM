@@ -4241,6 +4241,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         (e) => e.copyWith(sicherungSeit: DateTime.now().toUtc()));
   }
 
+  /// Welche Dateien in der letzten Sicherung fehlen, weil sie voll war.
+  List<AnhangEintrag> get sicherungOhne => _echt?.sicherungOhne ?? const [];
+
   /// Erstellt die Sicherung und laesst den Nutzer einen Ort waehlen.
   /// Rueckgabe: wo sie liegt, oder null, wenn abgebrochen. Und ob sie dort
   /// nachweislich ganz ist (DateiWahl.speichereSicherung).

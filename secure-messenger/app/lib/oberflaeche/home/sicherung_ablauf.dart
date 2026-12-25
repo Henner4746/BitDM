@@ -59,10 +59,47 @@ extension _SicherungAblauf on _HomeState {
       return;
     }
     if (wo == null) return;
-    _sicherungMelden(wo.geprueft
+    final satz = wo.geprueft
         ? '${t('backupSaved')} ${wo.wo}'
-        : t('n_rest.sicherungOffen').replaceAll('{name}', wo.wo));
+        : t('n_rest.sicherungOffen').replaceAll('{name}', wo.wo);
+    final ohne = mit ? st.sicherungOhne : const <AnhangEintrag>[];
+    if (ohne.isEmpty) return _sicherungMelden(satz);
+    if (mounted) await _sagWasFehlt(satz, ohne);
   }
+
+  /// EIN FENSTER UND KEIN STREIFEN: vier Sekunden am unteren Rand uebersieht man,
+  /// und dann fehlt nach einem Umzug gerade die groesste Datei.
+  Future<void> _sagWasFehlt(String satz, List<AnhangEintrag> ohne) => showDialog<void>(
+        context: context,
+        builder: (ctx) => Rueckfrage(
+          key: const ValueKey('sicherung-ohne'),
+          title: Text(t('sicherung.ohneTitel')),
+          scrollable: true,
+          content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(satz, style: mono(size: 12, color: p.ink, height: 1.5)),
+                const SizedBox(height: 10),
+                Text(t('sicherung.ohneText'),
+                    style: mono(size: 12, color: p.muted, height: 1.5)),
+                const SizedBox(height: 10),
+                // Die groessten zuerst: sie liegen am Ende der Auswahl.
+                for (final a in ohne.reversed.take(8))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text('• ${a.name} · ${groesseText(a.groesse, lang)}',
+                        style: mono(size: 12, color: p.ink, height: 1.4)),
+                  ),
+                if (ohne.length > 8)
+                  Text(t('sicherung.ohneMehr').replaceFirst('{n}', '${ohne.length - 8}'),
+                      style: mono(size: 12, color: p.muted, height: 1.4)),
+              ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('close'))),
+          ],
+        ),
+      );
 
   /// Laesst eine Sicherung waehlen und spielt sie ein. Passt sie nicht zu
   /// diesen Woertern, steht das unter dem Knopf (`sicherungPasstNicht`);

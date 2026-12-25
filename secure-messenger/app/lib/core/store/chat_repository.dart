@@ -2373,8 +2373,9 @@ class ChatRepository {
   }
 
   /// Die geholten Anhaenge fuer eine Sicherung mit Dateien — ohne
-  /// Einmal-Ansichten, kleinste zuerst, bis [grenze] Bytes.
-  List<AnhangEintrag> anhaengeFuerSicherung(int grenze) {
+  /// Einmal-Ansichten, kleinste zuerst, bis [grenze] Bytes. `ohne` sind die, die
+  /// nicht mehr hineinpassen: das muss jemand erfahren.
+  ({List<AnhangEintrag> dabei, List<AnhangEintrag> ohne}) anhaengeFuerSicherung(int grenze) {
     // Dieselbe Regel wie in [sicherungsInhalt]: nichts, was verschwinden soll.
     final zeilen = db.raw.select(
         'SELECT a.* FROM anhaenge a JOIN messages m ON m.chat_id = a.chat_id '
@@ -2383,15 +2384,14 @@ class ChatRepository {
         '  AND m.expires_at IS NULL '
         'ORDER BY a.groesse',
         [AnhangZustand.da.index]);
-    final aus = <AnhangEintrag>[];
+    final dabei = <AnhangEintrag>[], ohne = <AnhangEintrag>[];
     var summe = 0;
     for (final r in zeilen) {
       final a = _zuAnhang(r);
-      if (summe + a.groesse > grenze) break;
       summe += a.groesse;
-      aus.add(a);
+      (summe > grenze ? ohne : dabei).add(a);
     }
-    return aus;
+    return (dabei: dabei, ohne: ohne);
   }
 
   /// Spielt eine Sicherung ein, OHNE Vorhandenes zu ueberschreiben.
