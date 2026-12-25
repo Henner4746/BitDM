@@ -76,7 +76,7 @@ void main() {
         }
         final feld = zeilen.sublist(i, ende).join('\n');
         final davor = zeilen.sublist(i < 4 ? 0 : i - 4, i + 1).join('\n');
-        if (feld.contains(RegExp(r'hintText: (?!null|hintText)')) &&
+        if (feld.contains(RegExp(r'hintText: (?!null|hintText)|decoration: feld\(')) &&
             !feld.contains('labelText:') &&
             !davor.contains(RegExp(r'Feldname\(|mitFeldnamen\(|label: '))) {
           ohne.add('$p:${i + 1}');
