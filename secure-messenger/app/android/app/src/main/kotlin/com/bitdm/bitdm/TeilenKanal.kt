@@ -74,6 +74,12 @@ class TeilenKanal(
         const val EXTRA_ABGELEHNT = "com.bitdm.bitdm.ABGELEHNT"
 
         /**
+         * Ebenso: dass er den Text schon gekuerzt hat. Beim zweiten Lesen passt
+         * er genau, und ohne das hier erfuehre niemand, dass das Ende fehlt.
+         */
+        const val EXTRA_GEKUERZT = "com.bitdm.bitdm.GEKUERZT"
+
+        /**
          * Markiert die von [TeilenEmpfang] weitergereichte Absicht. Die ist
          * eine MAIN/LAUNCHER-Absicht und kein ACTION_SEND — Begruendung dort.
          */
@@ -100,13 +106,9 @@ class TeilenKanal(
             // Teilen, und es zweimal zu zeigen waere falsch.
             if (absicht.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
 
-            var text = absicht.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
-            var gekuerzt = false
-            if (text != null && text.length > HOECHSTENS_ZEICHEN) {
-                text = text.substring(0, HOECHSTENS_ZEICHEN)
-                gekuerzt = true
-            }
-            if (text != null && text.isBlank()) text = null
+            val (text, gekuerzt) = kuerze(
+                absicht.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
+                schon = weitergereicht && absicht.getBooleanExtra(EXTRA_GEKUERZT, false))
 
             var abgelehnt = absicht.getIntExtra(EXTRA_ABGELEHNT, 0).coerceIn(0, 999)
             val bilder = mutableListOf<Uri>()
@@ -121,6 +123,16 @@ class TeilenKanal(
             }
             if (text == null && bilder.isEmpty() && abgelehnt == 0) return null
             return Auszug(text, gekuerzt, bilder, abgelehnt)
+        }
+
+        /** [text] in erlaubter Laenge, und ob dabei etwas wegfiel. [schon]: vorher. */
+        fun kuerze(text: String?, schon: Boolean): Pair<String?, Boolean> {
+            if (text.isNullOrBlank()) return null to false
+            if (text.length <= HOECHSTENS_ZEICHEN) return text to schon
+            // Kein halbes Emoji am Ende.
+            val bis = if (text[HOECHSTENS_ZEICHEN - 1].isHighSurrogate()) HOECHSTENS_ZEICHEN - 1
+                else HOECHSTENS_ZEICHEN
+            return text.substring(0, bis) to true
         }
 
         @Suppress("DEPRECATION")
