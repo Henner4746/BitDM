@@ -125,9 +125,7 @@ extension _Nachricht on _HomeState {
             if (!m.isMine && Gruppe.istGruppenId(cid))
               eintrag(mitgliedOeffnenText(m.senderId), () => mitgliedBlatt(m.senderId)),
             if (!m.widerrufen && m.kind == MessageKind.text)
-              eintrag(t('copyMsg'), () {
-                Clipboard.setData(ClipboardData(text: m.text));
-              }),
+              eintrag(t('copyMsg'), () => unawaited(_kopiereText(m.text))),
             // Fuer die Tastatur und das Vorlesen: mitten im Text laesst sich
             // eine Adresse nur mit Finger oder Maus treffen.
             for (final link in _linksIn(m))
@@ -205,6 +203,16 @@ extension _Nachricht on _HomeState {
           ),
         ),
       );
+
+  Future<void> _kopiereText(String text) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+    } catch (_) {
+      _hinweis(t('n_verlauf.kopierFehler'));
+      return;
+    }
+    if (!await Fenster.zeigtKopiertes()) _hinweis(t('copied'));
+  }
 
   /// "Fuer mich loeschen" fragt nach: der Punkt steht im Menue ganz unten, da
   /// tippt man leicht daneben, und zurueck geht es nur ein paar Sekunden.

@@ -41,6 +41,9 @@ enum PushHindernis {
   /// Kein Verteiler auf dem Telefon. Ohne einen gibt es kein UnifiedPush.
   keinVerteiler,
 
+  /// Mehrere sind da, und noch ist keiner gewaehlt.
+  mehrereVerteiler,
+
   /// Der Verteiler hat die Anmeldung abgelehnt.
   abgelehnt,
 
@@ -147,7 +150,7 @@ class PushAnbindung {
       // zeigen. Sind es mehrere, muss der Nutzer waehlen — die Oberflaeche
       // fragt dann.
       if (vorhandene.length > 1) {
-        throw const PushException(PushHindernis.keinVerteiler);
+        throw const PushException(PushHindernis.mehrereVerteiler);
       }
       await UnifiedPush.saveDistributor(vorhandene.single);
     } else {

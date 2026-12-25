@@ -7,8 +7,10 @@
 // stehen in der Liste als "…2L-X" (mit zwei Nachrichten) und "…-VQD" (leer).
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/errors.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/nah/funk.dart';
+import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -31,14 +33,27 @@ class FunkAttrappe implements Nahfunk {
       throw UnsupportedError('${i.memberName} wird hier nicht gebraucht');
 }
 
+/// Ein Kern, bei dem sich die Frist nicht umstellen laesst.
+class _FristKern extends FakeMessengerCore {
+  bool kaputt = false;
+
+  @override
+  Future<void> setzeChatFrist(String contactId, Duration? frist) async {
+    if (kaputt) throw UnknownContactException(contactId);
+    return super.setzeChatFrist(contactId, frist);
+  }
+}
+
 void main() {
   late AppState st;
+  late _FristKern kern;
 
   setUp(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
             const MethodChannel('bitdm/fenster'), (_) async => true);
-    st = AppState(FakeMessengerCore())..funk = FunkAttrappe();
+    kern = _FristKern();
+    st = AppState(kern)..funk = FunkAttrappe();
   });
 
   tearDown(() {
@@ -236,6 +251,35 @@ void main() {
     await warte(tester);
     expect(st.fristFuer(cid), st.einstellungen.messageLifetime);
     semantik.dispose();
+    await warte(tester, 2400);
+  });
+
+  testWidgets('FRIST UMSTELLEN SCHEITERT: im Infoblatt und bei /timer steht es da',
+      (tester) async {
+    final satz = find.text(textFuer('en', 'chat_bedienung.frist_fehler'));
+    await inDieUnterhaltung(tester);
+    final vorher = st.fristFuer(alice());
+    kern.kaputt = true;
+
+    await tippe(tester, '/timer 1h');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await warte(tester);
+    expect(satz, findsOneWidget, reason: '/timer');
+    expect(st.letzterFehler, isNull, reason: 'es ging um keine Nachricht');
+    expect(feld(tester), '/timer 1h', reason: 'der Befehl bleibt stehen');
+    await tippe(tester, '');
+    ScaffoldMessenger.of(tester.element(find.byType(TextField).last)).clearSnackBars();
+    await warte(tester);
+
+    await tester.tap(find.text('i').last);
+    await warte(tester);
+    final wahl = find.text('1 hour').last;
+    await tester.ensureVisible(wahl);
+    await tester.pump();
+    await tester.tap(wahl);
+    await warte(tester);
+    expect(satz, findsOneWidget, reason: 'Infoblatt');
+    expect(st.fristFuer(alice()), vorher);
     await warte(tester, 2400);
   });
 

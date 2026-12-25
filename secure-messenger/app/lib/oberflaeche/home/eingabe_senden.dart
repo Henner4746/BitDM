@@ -99,7 +99,8 @@ extension _EingabeSenden on _HomeState {
               // Das Feld JETZT fragen, nicht [bereit]: das stammt vom letzten
               // Bauen und kann einen Tastendruck alt sein.
               onTap: () {
-                if (draftCtl.text.trim().isNotEmpty) {
+                // Beim Bearbeiten sagt [send] auch, warum leer nicht geht.
+                if (draftCtl.text.trim().isNotEmpty || _bearbeitungsZiel != null) {
                   unawaited(send());
                 } else if (chat != null &&
                     _bearbeitungsZiel == null &&

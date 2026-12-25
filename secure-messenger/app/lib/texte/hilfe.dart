@@ -168,7 +168,6 @@ const Map<String, Map<String, String>> texteHilfe = {
         'unlocked and online on that phone.',
 
     'hilfe.kuerzel.frage': 'Keyboard shortcuts',
-    'hilfe.kuerzel.zeigen': 'Show shortcuts',
     'hilfe.kuerzel.titel': 'Keyboard shortcuts on the PC',
     'hilfe.k1.taste': 'F1 or ?',
     'hilfe.k1.was':
@@ -345,7 +344,6 @@ const Map<String, Map<String, String>> texteHilfe = {
         'wirkt nur, solange BitDM dort entsperrt und online ist.',
 
     'hilfe.kuerzel.frage': 'Tastenkürzel',
-    'hilfe.kuerzel.zeigen': 'Kürzel anzeigen',
     'hilfe.kuerzel.titel': 'Tastenkürzel am PC',
     'hilfe.k1.taste': 'F1 oder ?',
     'hilfe.k1.was':

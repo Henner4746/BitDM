@@ -19,6 +19,10 @@ const Map<String, Map<String, String>> texteNListe = {
     'n_liste.alsUngelesen': 'Mark as unread',
     'n_liste.alsGelesen': 'Mark as read',
     'n_liste.nichtsZuLesen': 'Nobody has written to you here yet.',
+
+    // Ein Filter, zu dem gerade nichts passt.
+    'n_liste.leerUngelesen': 'Nothing unread here.',
+    'n_liste.leerGruppen': 'No groups here yet. You can create one below.',
   },
   'de': <String, String>{
     'n_liste.gestern': 'Gestern',
@@ -34,5 +38,8 @@ const Map<String, Map<String, String>> texteNListe = {
     'n_liste.alsUngelesen': 'Als ungelesen markieren',
     'n_liste.alsGelesen': 'Als gelesen markieren',
     'n_liste.nichtsZuLesen': 'Hier hat dir noch niemand geschrieben.',
+
+    'n_liste.leerUngelesen': 'Hier ist nichts Ungelesenes.',
+    'n_liste.leerGruppen': 'Hier ist noch keine Gruppe. Unten kannst du eine anlegen.',
   },
 };

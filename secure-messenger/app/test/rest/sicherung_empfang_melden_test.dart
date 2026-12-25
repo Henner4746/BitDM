@@ -58,6 +58,33 @@ class _OhnePushApp extends PushAnbindung {
   Future<void> melde_ab() async {}
 }
 
+/// Eine Push-App ist da, sagt aber Nein.
+class _PushAppLehntAb extends _OhnePushApp {
+  @override
+  Future<void> melde({String? verteilerName}) async =>
+      throw const PushException(PushHindernis.abgelehnt);
+}
+
+/// Zwei Push-Apps, noch keine gewaehlt.
+class _ZweiPushApps extends PushAnbindung {
+  _ZweiPushApps() : super(beiEndpunkt: (_) {}, beiAnstoss: () {}, beiAbmeldung: () {});
+  final gewaehlt = <String>[];
+  @override
+  Future<void> starte() async {}
+  @override
+  Future<List<String>> verteiler() async => ['io.heckel.ntfy', 'org.beispiel.push'];
+  @override
+  Future<String?> aktuellerVerteiler() async => null;
+  @override
+  Future<void> melde({String? verteilerName}) async {
+    if (verteilerName == null) return super.melde();
+    gewaehlt.add(verteilerName);
+  }
+
+  @override
+  Future<void> melde_ab() async {}
+}
+
 void main() {
   late Aufbau a;
   late _Wahl wahl;
@@ -210,6 +237,108 @@ void main() {
     await bis(t, find.text(en('pushGuideTitle').toUpperCase()));
     expect(a.st.empfangsTakt, EmpfangsTakt.viertelstunde,
         reason: 'wer nur die Anleitung ansah, bekam danach nichts mehr');
+  });
+
+  testWidgets('"NTFY OEFFNEN" OHNE NTFY: es steht in der offenen Anleitung',
+      (t) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), (_) async => false);
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    a.st.push = _OhnePushApp();
+    await tippe(t, find.text(en('bgPush')));
+    await tippe(t, find.text(en('pushOpenNtfy').toUpperCase()));
+    expect(find.text(en('pushNoNtfy')).hitTestable(), findsOneWidget);
+    await tippe(t, find.text(en('close').toUpperCase()).last);
+    expect(find.text(en('pushGuideTitle').toUpperCase()), findsNothing);
+    expect(find.text(en('pushNoNtfy')), findsNothing,
+        reason: 'der Satz tauchte danach unter "Zugriff" auf');
+  });
+
+  testWidgets('DIE PUSH-APP LEHNT AB: es steht beim Empfang, nicht beim Zugriff',
+      (t) async {
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    a.st.push = _PushAppLehntAb();
+    await tippe(t, find.text(en('bgPush')));
+    final satz = find.text(en('pushFailed'));
+    expect(satz, findsOneWidget);
+    expect(t.getTopLeft(satz).dy, greaterThan(t.getTopLeft(find.text(en('bgPush'))).dy));
+
+    await tippe(t, find.text(en('bg15')));
+    expect(satz, findsNothing, reason: 'eine andere Wahl macht ihn hinfaellig');
+  });
+
+  testWidgets('FREMDER PUSH-SERVER: es steht bei der Einstellung', (t) async {
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    a.st.push = _ZweiPushApps();
+    await t.runAsync(() async {
+      await a.st.push!.melde(verteilerName: 'io.heckel.ntfy');
+      a.st.empfangsTakt = EmpfangsTakt.push;
+      await a.st.nimmPushEndpunkt('https://ntfy.sh/upAbc');
+    });
+    await warte(t);
+    final satz = find.text(en('n_meldungen.pushFremd'));
+    expect(satz, findsOneWidget);
+    expect(a.wecker.plan.minuten, 15,
+        reason: 'ohne Anstoss muss BitDM selbst nachsehen');
+
+    await t.runAsync(() => a.st.nimmPushEndpunkt('https://push.bitdm.net/upAbc'));
+    await warte(t);
+    expect(satz, findsNothing);
+  });
+
+  testWidgets('ZWEI PUSH-APPS: man waehlt eine', (t) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('bitdm/fenster'),
+            (c) async => c.method == 'appName' &&
+                    (c.arguments as Map)['paket'] == 'io.heckel.ntfy'
+                ? 'ntfy'
+                : null);
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    final apps = _ZweiPushApps();
+    a.st.push = apps;
+    await tippe(t, find.text(en('bgPush')));
+    expect(find.text(en('pushGuideTitle').toUpperCase()), findsNothing,
+        reason: 'die Anleitung zum Installieren hilft hier nicht');
+    expect(find.text(en('n_meldungen.pushWahl')), findsOneWidget);
+    expect(find.text('ntfy'), findsOneWidget);
+    expect(find.text('org.beispiel.push'), findsOneWidget,
+        reason: 'ohne Namen steht die Kennung da');
+
+    // Abbrechen aendert nichts.
+    await t.tap(find.text(en('cancel')));
+    await warte(t);
+    expect(apps.gewaehlt, isEmpty);
+    expect(a.st.empfangsTakt, EmpfangsTakt.viertelstunde);
+
+    await tippe(t, find.text(en('bgPush')));
+    await t.tap(find.text('ntfy'));
+    await warte(t);
+    expect(apps.gewaehlt, ['io.heckel.ntfy']);
+    // Gespeichert wird in echter Zeit.
+    for (var i = 0; i < 60 && a.st.empfangsTakt != EmpfangsTakt.push; i++) {
+      await warte(t);
+    }
+    expect(a.st.empfangsTakt, EmpfangsTakt.push);
+  });
+
+  testWidgets('"STICK PRUEFEN" ist fuer Vorlesehilfen ein Knopf', (t) async {
+    final semantik = t.ensureSemantics();
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    await tippe(t, find.text(en('hw')));
+    expect(t.getSemantics(find.bySemanticsLabel(en('fidoProbe'))),
+        isSemantics(label: en('fidoProbe'), isButton: true, hasTapAction: true));
+    semantik.dispose();
   });
 
   testWidgets('MELDEN NACH EINEM KALTSTART: alle Nachrichten stehen zur Wahl',

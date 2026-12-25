@@ -574,6 +574,10 @@ extension _Chatliste on _HomeState {
           if (!_zeigeArchiv && _wirksamerFilter == 'alle')
             for (final v in st.verteiler) verteilerZeile(v),
           for (final id in chats.skip(angeheftet.length)) _chatZeile(id),
+          if (chats.isEmpty && _wirksamerFilter == 'ungelesen')
+            _suchHinweis(t('n_liste.leerUngelesen')),
+          if (chats.isEmpty && _wirksamerFilter == 'gruppen')
+            _suchHinweis(t('n_liste.leerGruppen')),
           if (!_zeigeArchiv && _wirksamerFilter == 'alle') ..._eigeneAnfragenZeilen(),
           if (!_zeigeArchiv && !st.kontakte.any((k) => st.istNotizen(k.id)) && st.meineAdresse.isNotEmpty)
             _listenZeile(_plusText(t('notes')), () async {
@@ -606,7 +610,8 @@ extension _Chatliste on _HomeState {
                   ],
                 ]),
                 () => setState(() => _zeigeArchiv = true)),
-          if (contacts.isEmpty && st.offeneAnfragen.isEmpty && st.eigeneAnfragen.isEmpty)
+          // Die Notizen zaehlen nicht: mit ihnen allein schreibt man niemandem.
+          if (contacts.every(st.istNotizen) && st.offeneAnfragen.isEmpty && st.eigeneAnfragen.isEmpty)
             _ersteSchritte(),
           // Hier stand bis Dezember 2026 "Namen gibt es nicht, auch nicht
           // lokal". Jetzt gibt es sie — nur fuer einen selbst (spitznamen.dart).

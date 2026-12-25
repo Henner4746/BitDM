@@ -38,27 +38,71 @@ extension _Einstellungen on _HomeState {
   }
 
   /// Stellt um, wie oft im Hintergrund nach Nachrichten gesehen wird.
-  Future<void> _setzeEmpfangsTakt(int minuten) async {
-    setState(() => lockFehler = null);
+  Future<void> _setzeEmpfangsTakt(int minuten, {String? pushApp}) async {
+    setState(() => lockFehler = empfangFehler = null);
     try {
-      await st.setzeEmpfangsTakt(EmpfangsTakt.vonMinuten(minuten));
+      await st.setzeEmpfangsTakt(EmpfangsTakt.vonMinuten(minuten),
+          verteiler: pushApp);
     } on PushException catch (e) {
       // KEIN VERTEILER: statt einer Fehlermeldung die Anleitung. Der Nutzer
       // hat nichts falsch gemacht — ihm fehlt eine App, und er kann nicht
       // wissen welche.
       if (!mounted) return;
-      if (e.grund == PushHindernis.keinVerteiler) {
+      if (e.grund == PushHindernis.mehrereVerteiler) {
+        final app = await _waehlePushApp();
+        if (app != null && mounted) await _setzeEmpfangsTakt(minuten, pushApp: app);
+      } else if (e.grund == PushHindernis.keinVerteiler) {
         // DIE VORIGE STUFE GILT WEITER: AppState.setzeEmpfangsTakt meldet erst
         // an und speichert dann, hier ist also noch nichts umgestellt. Bis
         // 22.12.2026 stand an dieser Stelle "aus" — wer die Anleitung nur
         // ansehen wollte, bekam danach keine Nachrichten mehr.
         setState(() => enroll = 'pushHilfe');
       } else {
-        setState(() => lockFehler = t('pushFailed'));
+        setState(() => empfangFehler = t('pushFailed'));
       }
     } catch (e) {
-      if (mounted) setState(() => lockFehler = '$e');
+      if (mounted) setState(() => empfangFehler = '$e');
     }
+  }
+
+  /// Mehrere Push-Apps auf dem Handy: welche soll BitDM anstossen? Null heisst
+  /// abgebrochen.
+  Future<String?> _waehlePushApp() async {
+    final apps = [
+      for (final paket in await st.push?.verteiler() ?? const <String>[])
+        (paket: paket, name: await FremdeApp.name(paket) ?? paket),
+    ];
+    if (!mounted) return null;
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('push-app-wahl'),
+        backgroundColor: p.surf,
+        scrollable: true,
+        title: Text(t('n_meldungen.pushWahl'),
+            style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+        content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final a in apps)
+                Semantics(
+                  button: true,
+                  child: InkWell(
+                    key: ValueKey('push-app-${a.paket}'),
+                    onTap: () => Navigator.pop(ctx, a.paket),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Text(a.name, style: mono(size: 13.5, color: p.ink)),
+                    ),
+                  ),
+                ),
+            ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
+        ],
+      ),
+    );
   }
 
   /// Was die gewaehlte Einstellung praktisch bedeutet.
@@ -274,13 +318,22 @@ extension _Einstellungen on _HomeState {
             Text(_empfangErklaerung(),
                 style: mono(size: 11, color: p.dim, height: 1.55)),
 
+            // Hier und nicht unter "Zugriff", wo es bis 25.12.2026 stand.
+            if (empfangFehler != null) ...[
+              const SizedBox(height: 10),
+              _RolltInsBild(child: _hinweisKasten(empfangFehler!)),
+            ],
+
             // Die Anleitung bleibt erreichbar, auch wenn Push schon laeuft:
             // ntfy kann nach einer Neuinstallation wieder auf seinem eigenen
             // Server stehen, und dann geht es ohne erkennbaren Grund nicht mehr.
             if (st.empfangsTakt.angestossen) ...[
               const SizedBox(height: 8),
               GestureDetector(
-                onTap: () => setState(() => enroll = 'pushHilfe'),
+                onTap: () => setState(() {
+                  lockFehler = null;
+                  enroll = 'pushHilfe';
+                }),
                 child: Text(t('pushGuideLink').toUpperCase(),
                     style: mono(
                         size: 10,
@@ -318,7 +371,9 @@ extension _Einstellungen on _HomeState {
                 key: const ValueKey('empfang-hindernis'),
                 child: _hinweisKasten(t(st.empfangsHindernis != null
                     ? 'n_meldungen.hindernis'
-                    : 'n_meldungen.pushGestoert')),
+                    : st.pushFremd
+                        ? 'n_meldungen.pushFremd'
+                        : 'n_meldungen.pushGestoert')),
               ),
             ],
 
@@ -618,7 +673,7 @@ extension _Einstellungen on _HomeState {
   Widget pushHilfeModal() {
     return scrim(
       titel: t('pushGuideTitle'),
-      onTapOutside: () => setState(() => enroll = null),
+      onTapOutside: _schliesseBlatt,
       sheetCard(children: [
         Center(
             child: Container(
@@ -650,11 +705,14 @@ extension _Einstellungen on _HomeState {
           }),
           _kleinerKnopf(t('pushOpenNtfy'), () async {
             final da = await FremdeApp.oeffne(FremdeApp.ntfy);
-            if (!da && mounted) {
-              setState(() => lockFehler = t('pushNoNtfy'));
-            }
+            if (mounted) setState(() => lockFehler = da ? null : t('pushNoNtfy'));
           }),
         ]),
+
+        if (lockFehler != null) ...[
+          _RolltInsBild(child: _hinweisKasten(lockFehler!)),
+          const SizedBox(height: 14),
+        ],
 
         // Die Adresse zum Abtippen, falls das Kopieren nicht ankommt.
         Container(
@@ -675,7 +733,7 @@ extension _Einstellungen on _HomeState {
         _hinweisKasten(t('pushOrderWarning'), warnend: false),
         const SizedBox(height: 14),
 
-        outlineBtn(t('close'), () => setState(() => enroll = null),
+        outlineBtn(t('close'), _schliesseBlatt,
             padding: const EdgeInsets.all(11)),
       ]),
     );

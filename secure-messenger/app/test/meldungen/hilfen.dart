@@ -122,8 +122,12 @@ class AndroidTeil extends Fake implements AndroidFlutterLocalNotificationsPlugin
   bool antwort = true;
   int gefragt = 0;
 
+  /// Jeder Aufruf: eine schon vergebene Kennung benennt Android nur um.
+  final List<AndroidNotificationChannel> kanaele = [];
+
   @override
-  Future<void> createNotificationChannel(AndroidNotificationChannel c) async {}
+  Future<void> createNotificationChannel(AndroidNotificationChannel c) async =>
+      kanaele.add(c);
   @override
   Future<bool?> areNotificationsEnabled() async => an;
   @override

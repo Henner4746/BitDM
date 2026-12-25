@@ -4,9 +4,11 @@
 // antippbare Haken in der Gruppe und die Verteilerliste als Weg ueber 20.
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/errors.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/models.dart';
 import 'package:bitdm/core/nah/funk.dart';
+import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,15 +29,26 @@ class _FunkAttrappe implements Nahfunk {
       throw UnsupportedError('${i.memberName} wird hier nicht gebraucht');
 }
 
+/// Ein Kern, bei dem sich die Frist nicht umstellen laesst.
+class _FristKern extends FakeMessengerCore {
+  bool kaputt = false;
+
+  @override
+  Future<void> setzeChatFrist(String contactId, Duration? frist) async {
+    if (kaputt) throw UnknownContactException(contactId);
+    return super.setzeChatFrist(contactId, frist);
+  }
+}
+
 void main() {
-  late FakeMessengerCore kern;
+  late _FristKern kern;
   late AppState st;
 
   setUp(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
             const MethodChannel('bitdm/fenster'), (_) async => true);
-    kern = FakeMessengerCore();
+    kern = _FristKern();
     st = AppState(kern)..funk = _FunkAttrappe();
   });
 
@@ -120,6 +133,16 @@ void main() {
     expect(st.gruppeZu(gid)!.mitglieder, isNot(contains(a)));
     expect(find.byKey(ValueKey('gruppe-entfernen-$a')), findsNothing,
         reason: 'das offene Blatt zeigt den Entfernten noch');
+  });
+
+  testWidgets('FRIST UMSTELLEN SCHEITERT: das Gruppenblatt sagt es', (tester) async {
+    await zurListe(tester);
+    await zumBlatt(tester, 'Verein', kontakte());
+    kern.kaputt = true;
+    await tippe(tester, find.descendant(
+        of: find.byKey(const ValueKey('gruppe-frist')), matching: find.text('1 hour')));
+    expect(find.text(textFuer('en', 'chat_bedienung.frist_fehler')), findsOneWidget);
+    await warte(tester, 2400);
   });
 
   testWidgets('AUSGETRETEN: EIGENE LISTE, WIEDER AUFNEHMEN NACH RUECKFRAGE',

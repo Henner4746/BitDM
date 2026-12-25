@@ -456,6 +456,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Was beim Sperren zuletzt schiefging, im Klartext fuer den Nutzer.
   String? lockFehler;
 
+  /// Warum sich der Empfang nicht umstellen liess (Einstellungen, Empfang).
+  String? empfangFehler;
+
   /// Ob der Sperrbildschirm den Ausweg zeigt: die zwoelf Woerter und das
   /// Zuruecksetzen (home/sperre.dart). Gilt nur, solange gesperrt ist.
   bool _sperrHilfe = false;
@@ -755,6 +758,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     sheet = false;
     panic = false;
     lockFehler = null;
+    empfangFehler = null;
     _sperrHilfe = false;
     enroll = null;
     stickSchritt = null;

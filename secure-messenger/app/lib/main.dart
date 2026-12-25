@@ -168,12 +168,6 @@ Future<void> main(List<String> args) async {
     lagerUri: lagerBasis.isEmpty ? null : Uri.parse(lagerBasis),
   );
 
-  // Benachrichtigungen vorbereiten. Die ERLAUBNIS wird bewusst nicht hier
-  // abgefragt: eine App, die vor dem ersten Bildschirm danach fragt, bekommt
-  // meistens ein Nein. Gefragt wird, wenn die erste Unterhaltung zustande
-  // kommt — dann ist klar, wofuer.
-  await Benachrichtigungen.instanz.starte();
-
   final zustand = AppState(
     core,
     tresor: tresor,
@@ -224,6 +218,18 @@ Future<void> main(List<String> args) async {
       ? browserFachAblage(AnzeigeMerker.dateiname)
       : AnzeigeMerker.ablageIn(ablageWeg);
   await zustand.ladeAnzeige();
+
+  // Benachrichtigungen vorbereiten. Die ERLAUBNIS wird bewusst nicht hier
+  // abgefragt: eine App, die vor dem ersten Bildschirm danach fragt, bekommt
+  // meistens ein Nein. Gefragt wird, wenn die erste Unterhaltung zustande
+  // kommt — dann ist klar, wofuer.
+  //
+  // NACH [ladeAnzeige]: der Meldungskanal soll gleich in der richtigen Sprache
+  // heissen.
+  final sprache = zustand.anzeigeSprache ??
+      WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+  await benenneMeldekanal(sprache == 'de' ? 'de' : 'en');
+  await Benachrichtigungen.instanz.starte();
   for (final thema in bauThemen()) {
     if (thema.id == zustand.anzeigeThemaId) anzeigeThema.value = thema;
   }

@@ -439,6 +439,7 @@ extension _Zugriff on _HomeState {
         keinNfc: t('fidoNoNfc'),
         schliessen: t('close'),
         text: t,
+        p: p,
       ),
     ));
   }
@@ -887,15 +888,15 @@ extension _Zugriff on _HomeState {
         // Ob ein Stick hmac-secret ueberhaupt kann, steht in keiner
         // Produktbeschreibung — die Erweiterung ist optional, und Hersteller
         // werben nicht damit. Deshalb der Weg, ihn vorher selbst zu fragen.
-        GestureDetector(
+        _knopfAnsage(t('fidoProbe'), !laeuft, GestureDetector(
           onTap: laeuft ? null : _pruefeStick,
-          child: Text(t('fidoProbe').toUpperCase(),
+          child: ExcludeSemantics(child: Text(t('fidoProbe').toUpperCase(),
               style: mono(
                   size: 10,
                   weight: FontWeight.w600,
                   color: p.accLight,
-                  spacing: 1.3)),
-        ),
+                  spacing: 1.3))),
+        )),
       ]),
     );
   }
