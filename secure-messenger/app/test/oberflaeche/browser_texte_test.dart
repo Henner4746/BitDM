@@ -45,7 +45,7 @@ void main() {
   test('die Ruhezeit steht auch im Browser in den Einstellungen', () {
     final q =
         File('lib/oberflaeche/home/einstellungen.dart').readAsStringSync();
-    final stelle = q.indexOf("toggleRow(t('quietHours')");
+    final stelle = q.indexOf("t('quietHours')");
     expect(stelle, greaterThan(200));
     expect(q.substring(stelle - 200, stelle), isNot(contains('kIsWeb')));
   });

@@ -250,10 +250,10 @@ void main() {
 
   testWidgets('RUHEZEIT AN: es steht da, dass der Hinweis trotzdem kommt', (tester) async {
     final satz = textFuer('en', 'n_webtabs.pushRuhe');
-    await tester.runAsync(() => st.boot());
+    await einstellungen(tester);
     st.faktoren = [fach];
     await tester.runAsync(() => st.setzeWebPush(true));
-    await einstellungen(tester);
+    await warte(tester);
     // Neben der Ruhezeit steht es, sobald der Push an ist, neben dem Push erst,
     // wenn es auch eine Ruhezeit gibt.
     expect(find.textContaining(satz), findsOneWidget);
