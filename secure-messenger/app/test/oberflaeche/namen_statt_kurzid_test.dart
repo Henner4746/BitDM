@@ -15,6 +15,7 @@ import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
@@ -138,10 +139,11 @@ void main() {
       await starte(tester);
       await tester.tap(find.text('SETTINGS'));
       await warte(tester);
+      await oeffneGruppe(tester, 'notfall');
       // "Set up" steht auch an anderen Karten; gemeint ist der in dieser.
       final karte = find
           .ancestor(
-              of: find.text(textFuer('en', 'wipeTitle')),
+              of: find.text(textFuer('en', 'n_einst.fernloeschung')),
               matching: find.byType(Column))
           .at(1);
       final knopf = find

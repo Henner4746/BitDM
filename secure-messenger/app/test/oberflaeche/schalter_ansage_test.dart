@@ -23,6 +23,7 @@ import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
@@ -101,6 +102,7 @@ void main() {
   testWidgets('EIN SCHALTER SAGT, DASS ER EINER IST — UND WIE ER STEHT',
       (tester) async {
     await inDieEinstellungen(tester);
+    await oeffneGruppe(tester, 'chats');
 
     final z = zustandVon(tester, 'Follow new messages');
     expect(z, isNotNull,
@@ -114,6 +116,7 @@ void main() {
     // Die Gegenprobe. Ein Merkmal, das immer denselben Wert meldet, ist
     // schlimmer als keines: es klingt nach einer Auskunft und ist keine.
     await inDieEinstellungen(tester);
+    await oeffneGruppe(tester, 'chats');
     expect(zustandVon(tester, 'Follow new messages'), isTrue);
 
     // Seit der Themenwahl sind die Einstellungen laenger — der Schalter kann
@@ -132,6 +135,7 @@ void main() {
     // Nicht nur der eine, den ich gerade gebaut habe: die Luecke war in
     // toggleRow und damit ueberall.
     await inDieEinstellungen(tester);
+    await oeffneGruppe(tester, 'privat');
     for (final text in const ['Screenshot protection', 'Read receipts']) {
       expect(zustandVon(tester, text), isNotNull,
           reason: '"$text" wird nicht als Schalter angesagt');
@@ -142,6 +146,7 @@ void main() {
     // nicht. Vorgelesen wurde deshalb nur eine Aneinanderreihung von Texten,
     // ohne dass erkennbar war, dass man sie antippen kann.
     await inDieEinstellungen(tester);
+    await oeffneGruppe(tester, 'sperre');
 
     for (final text in const ['Biometrics', 'Device lock', 'App password']) {
       final alsKnopf = find.ancestor(

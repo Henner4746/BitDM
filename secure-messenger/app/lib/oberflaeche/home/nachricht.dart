@@ -92,8 +92,11 @@ extension _Nachricht on _HomeState {
               ),
             ]),
           ),
-        if (mehr)
-          Padding(
+        AnimatedSize(
+          duration: Bewegung.aus(context) ? Duration.zero : Bewegung.klein,
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: !mehr ? const SizedBox(width: double.infinity) : Padding(
             key: const ValueKey('reaktionen-weitere'),
             padding: _apple != null && appleHand
                 ? const EdgeInsets.only(top: 4)
@@ -102,6 +105,7 @@ extension _Nachricht on _HomeState {
               for (final z in weitereReaktionen) reaktion(z),
             ]),
           ),
+        ),
       ];
     }
 

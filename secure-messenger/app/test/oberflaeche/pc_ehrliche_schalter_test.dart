@@ -18,6 +18,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
+
 void main() {
   late AppState st;
 
@@ -44,7 +46,7 @@ void main() {
 
   /// Oeffnet die Einstellungen auf [plattform], laesst [pruefe] nachsehen.
   Future<void> inEinstellungen(WidgetTester tester, TargetPlatform plattform,
-      Future<void> Function() pruefe) async {
+      Future<void> Function() pruefe, {String gruppe = 'privat'}) async {
     debugDefaultTargetPlatformOverride = plattform;
     try {
       await tester.binding.setSurfaceSize(const Size(420, 5000));
@@ -55,6 +57,7 @@ void main() {
       await warte(tester);
       await tester.tap(find.text('SETTINGS'));
       await warte(tester);
+      await oeffneGruppe(tester, gruppe);
       await pruefe();
       await warte(tester);
     } finally {
@@ -116,10 +119,12 @@ void main() {
       (tester) async {
     await inEinstellungen(tester, TargetPlatform.iOS, () async {
       expect(find.text(texteNApple['en']!['n_apple.empfangIphone']!), findsOneWidget);
-      expect(find.text('Nearby'), findsNothing);
+      await zurUebersicht(tester);
+      await oeffneGruppe(tester, 'verbindung');
+      expect(find.text('Use Bluetooth'), findsNothing);
       expect(find.text(texteNApple['en']!['n_apple.torIphone']!.replaceFirst('{port}', '9050')),
           findsOneWidget);
-    });
+    }, gruppe: 'meldungen');
   });
 
   testWidgets('LINUX: schmal, breit, grosse Schrift, beide Sprachen',
@@ -162,7 +167,7 @@ void main() {
       expect(find.text('Nearby over Bluetooth'), zeile);
       expect(find.text(texteNDialoge['en']!['n_dialoge.funkAus']!), zeile);
       expect(find.text('der Schalter steht auf aus'), findsNothing);
-    });
+    }, gruppe: 'verbindung');
   }
 
   testWidgets('LINUX: der Verbindungstest schweigt ueber Bluetooth',

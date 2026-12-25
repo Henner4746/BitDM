@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 List<Color> schriftGruende(Pal p) => [p.bg, p.surf, p.surf2, p.tint];
@@ -200,6 +201,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('SETTINGS'));
       await tester.pump(const Duration(milliseconds: 400));
+      await oeffneGruppe(tester, 'aussehen');
     }
 
     double skaliert(WidgetTester tester, String text) =>

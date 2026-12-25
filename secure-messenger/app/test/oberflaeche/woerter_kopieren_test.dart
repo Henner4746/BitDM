@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 const _woerter = 'abandon abandon abandon abandon abandon abandon '
@@ -257,6 +258,7 @@ void main() {
         st.einstellungen.copyWith(blockScreenshots: false)));
     await tester.tap(find.text('SETTINGS'));
     await warte(tester);
+    await oeffneGruppe(tester, 'konto');
     expect(schutz.last, isFalse);
 
     Future<void> oeffne() async {

@@ -243,7 +243,7 @@ extension _Tastatur on _HomeState {
 
   /// Erst wenn es eine Identitaet und eine Chatliste gibt.
   bool get _hierGiltEinKuerzel =>
-      (_schreibtischSchirme.contains(screen) ||
+      (_schreibtischSchirme.contains(schirmArt(screen)) ||
           const {'add', 'test', 'hilfe', 'nahHilfe'}.contains(screen)) &&
       enroll == null &&
       !_teilenSichtbar &&

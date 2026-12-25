@@ -26,6 +26,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/echte_schriften.dart';
 import '../support/woerter_probe_hilfe.dart';
 
@@ -482,6 +483,7 @@ void main() {
       groesse(tester, const Size(411, 891));
       await inDieApp(tester);
       await tippe(tester, reiterText('en', 'navSet'));
+      await oeffneGruppe(tester, 'konto');
       expect(tester.getRect(find.byKey(const ValueKey('woerter-zeigen'))).bottom,
           lessThan(891 / 2), reason: 'elf Wischer weit unten sucht sie niemand');
       await tippe(tester, find.byKey(const ValueKey('woerter-zeigen')));
@@ -499,6 +501,7 @@ void main() {
       await tester.tapAt(tester.getRect(reiterText('en', 'navSet')).centerLeft +
           const Offset(4, 0));
       await warte(tester);
+      await oeffneGruppe(tester, 'konto');
       await tippe(tester, find.byKey(const ValueKey('woerter-zeigen')));
       expect(tester.takeException(), isNull);
       final wort = find.text('abandon').first;

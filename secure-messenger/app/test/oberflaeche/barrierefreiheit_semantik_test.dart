@@ -28,6 +28,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
@@ -257,6 +258,7 @@ void main() {
     await zurListe(tester);
     await tester.tap(find.text('SETTINGS'));
     await warte(tester);
+    await oeffneGruppe(tester, 'verbindung');
 
     await tester.ensureVisible(find.text('Check connection'));
     await tester.pump(const Duration(milliseconds: 200));
@@ -273,6 +275,8 @@ void main() {
       return tester.widget<Semantics>(f.first).properties.selected;
     }
 
+    await zurUebersicht(tester);
+    await oeffneGruppe(tester, 'privat');
     await tester.ensureVisible(find.text('24 hours'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(gewaehlt('24 hours'), isFalse,
@@ -281,11 +285,13 @@ void main() {
     await warte(tester);
     expect(gewaehlt('24 hours'), isTrue, reason: 'gewaehlt, aber nicht angesagt');
 
+    await zurUebersicht(tester);
     await tester.ensureVisible(find.text('Panic mode'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(knoten(tester, RegExp('^Panic mode')),
         isSemantics(isButton: true, hasTapAction: true));
 
+    await oeffneGruppe(tester, 'aussehen');
     // Die Themen-Kacheln schliessen ihren Inhalt aus; das Antippen muss
     // trotzdem im Knoten stehen.
     await tester.ensureVisible(find

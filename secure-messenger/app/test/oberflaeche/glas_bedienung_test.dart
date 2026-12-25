@@ -415,13 +415,18 @@ void main() {
     await auf(tester, groesse: const Size(402, 6000), voll: false, () async {
       await tippe(tester, mit('reiter-set'));
       var zahl = 0;
-      for (final n in tester.semantics.simulatedAccessibilityTraversal()) {
-        final f = n.getSemanticsData().flagsCollection;
-        if (f.isToggled == Tristate.none) continue;
-        zahl++;
-        expect(f.isEnabled, Tristate.isTrue, reason: n.getSemanticsData().label);
+      for (final gruppe in ['privat', 'sicherung', 'chats', 'verbindung']) {
+        await tippe(tester, mit('einst-$gruppe'));
+        for (final n in tester.semantics.simulatedAccessibilityTraversal()) {
+          final f = n.getSemanticsData().flagsCollection;
+          if (f.isToggled == Tristate.none) continue;
+          zahl++;
+          expect(f.isEnabled, Tristate.isTrue, reason: n.getSemanticsData().label);
+        }
+        await tester.binding.handlePopRoute();
+        await warte(tester);
       }
-      expect(zahl, greaterThan(3));
+      expect(zahl, greaterThan(6));
     });
     griff.dispose();
   });

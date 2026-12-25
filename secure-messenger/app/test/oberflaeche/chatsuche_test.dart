@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
@@ -284,8 +285,10 @@ void main() {
           if (sprache == 'DE') {
             await tester.tap(find.text('SETTINGS'));
             await warte(tester);
+            await oeffneGruppe(tester, 'aussehen');
             await tester.tap(find.text('Deutsch'));
             await warte(tester);
+            await zurUebersicht(tester);
             await tester.tap(find.text('CHATS').first, warnIfMissed: false);
             await warte(tester);
           }

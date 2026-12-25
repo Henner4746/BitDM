@@ -40,7 +40,7 @@ extension _TorKarte on _HomeState {
                 style: mono(size: 11.5, color: p.muted, height: 1.45)),
             const SizedBox(height: 8),
             outlineBtn(t('n_rest.torZuEinstellungen'),
-                () => go('set'),
+                () => go('set-verbindung'),
                 accent: false, padding: const EdgeInsets.all(8)),
           ]),
         ),

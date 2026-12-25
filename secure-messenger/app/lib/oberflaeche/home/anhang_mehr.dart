@@ -270,7 +270,9 @@ extension _AnhangMehr on _HomeState {
   /// "Fotos von selbst holen: Nie / Nur WLAN / Immer" in den Einstellungen.
   Widget bilderHolenKarte() => settingCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          settingHead(t('n_anhang.holenTitel'), t('n_anhang.holenHinweis')),
+          // "Nur in der Naehe" gibt es nur auf Android.
+          settingHead(t('n_anhang.holenTitel'),
+              t(_nurAufAndroid ? 'n_anhang.holenHinweis' : 'n_einst.holenSub')),
           const SizedBox(height: 8),
           segmented(
             // OB ES EIN WLAN IST, SAGT DER BROWSER NICHT. "Nur WLAN" hiesse dort

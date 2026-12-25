@@ -22,6 +22,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fido/fake_stick.dart';
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FakeBasis implements SecretStore {
@@ -173,6 +174,7 @@ void main() {
     await tester.runAsync(
         () => st.setzeEinstellungen(st.einstellungen.copyWith(blockScreenshots: false)));
     await zuDenEinstellungen(tester);
+    await oeffneGruppe(tester, 'konto');
     expect(schutz.last, isFalse);
 
     await tester.ensureVisible(find.byKey(const ValueKey('woerter-zeigen')));
@@ -193,6 +195,7 @@ void main() {
     await starte(tester);
     await tester.runAsync(() => st.fuegePasswortHinzu(echtes));
     await zuDenEinstellungen(tester);
+    await oeffneGruppe(tester, 'konto');
 
     Future<void> versuche(String passwort) async {
       await tester.ensureVisible(find.byKey(const ValueKey('woerter-zeigen')));
@@ -358,6 +361,7 @@ void main() {
     // Das Wandern bleibt an: es auszuschalten holt das Thema inzwischen schon
     // von allein zurueck (n_dialoge_klein_test.dart).
     await zuDenEinstellungen(tester);
+    await oeffneGruppe(tester, 'aussehen');
     await tester.ensureVisible(find.byKey(const ValueKey('thema-$gespeichert')));
     await tester.tap(find.byKey(const ValueKey('thema-$gespeichert')));
     for (var i = 0; i < 14; i++) {
@@ -397,6 +401,7 @@ void main() {
     await starte(tester);
     await tester.runAsync(() => st.fuegeBiometrieHinzu());
     await zuDenEinstellungen(tester);
+    await oeffneGruppe(tester, 'notfall');
     await tester.ensureVisible(find.text('Panic word'));
     await tester.tap(find.text('Panic word'));
     await bisDa(tester, find.byKey(const ValueKey('panik-eins')));
@@ -426,6 +431,7 @@ void main() {
     await starte(tester);
     await tester.runAsync(() => st.fuegePasswortHinzu(echtes));
     await zuDenEinstellungen(tester);
+    await oeffneGruppe(tester, 'notfall');
     expect(find.text('No code word set. Trusted contacts can only use /wipe.'), findsOneWidget);
 
     Future<void> gibEin() async {

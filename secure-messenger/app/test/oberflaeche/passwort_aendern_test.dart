@@ -19,6 +19,7 @@ import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/n_notfall_hilfe.dart';
 
 class FakeBasis implements SecretStore {
@@ -101,6 +102,7 @@ void main() {
     await warte(tester);
     await tester.tap(find.text('SETTINGS').first);
     await warte(tester);
+    await oeffneGruppe(tester, 'sperre');
   }
 
   Future<void> tippePasswortZeile(WidgetTester tester) async {
@@ -120,6 +122,8 @@ void main() {
   }
 
   Future<void> tippeNeu(WidgetTester tester, String pw) async {
+    // Das Blatt faehrt ein.
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.enterText(find.byKey(const ValueKey('passwort-eins')), pw);
     await tester.enterText(find.byKey(const ValueKey('passwort-zwei')), pw);
     await tester.tap(find.text('SAVE').last);
@@ -222,6 +226,7 @@ void main() {
         await warte(tester);
         await tester.tap(find.text(textFuer(sprache, 'settings').toUpperCase()).last);
         await warte(tester);
+        await oeffneGruppe(tester, 'sperre');
         await tester.binding.setSurfaceSize(const Size(360, 640));
         await stelleSchrift(tester, schrift);
         final zeile = find.text(textFuer(sprache, 'pw'));

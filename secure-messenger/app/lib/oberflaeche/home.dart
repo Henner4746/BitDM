@@ -196,6 +196,7 @@ part 'home/knopf_paar.dart';
 part 'home/fotos.dart';
 part 'home/datei_vorschau.dart';
 part 'home/tor_karte.dart';
+part 'home/einst_uebersicht.dart';
 part 'home/einstellungen.dart';
 part 'home/sicherung_ablauf.dart';
 part 'home/nahbereich.dart';
@@ -509,7 +510,22 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   String? _schirmDarin;
 
   String get screen => _schirmDarin ?? _screen;
-  set screen(String s) => _screen = s;
+  set screen(String s) {
+    if (s == _screen) return;
+    // DIE RICHTUNG HIER und nicht in go(): Chat, Treffer der Suche und Wiederherstellen setzen
+    // den Bildschirm selbst.
+    final von = reiter.indexOf(_screen), nach = reiter.indexOf(s);
+    _richtung = von >= 0 && nach >= 0
+        ? (nach > von ? 1 : -1)
+        : _tiefe(s) >= _tiefe(_screen)
+            ? 1
+            : -1;
+    _wechselZahl++;
+    _screen = s;
+  }
+
+  /// Wie oft der Bildschirm gewechselt hat. Der erste nach dem Start steht einfach da.
+  int _wechselZahl = 0;
 
   String? _chat;
 
@@ -636,6 +652,22 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Wie weit die Einstellungen gerollt waren (knopf_paar.dart, [_MerktStelle]).
   double _einstellungenStelle = 0;
 
+  /// Dasselbe fuer jede Gruppe darin (home/einst_uebersicht.dart).
+  final _einstStellen = <String, double>{};
+
+  /// Das Suchfeld der Einstellungen.
+  final einstSuchCtl = TextEditingController();
+
+  /// Welche Einstellung nach einem Treffer ins Bild rollt und aufleuchtet.
+  String? _einstZiel;
+
+  /// Welche Frage der Hilfe schon offen ist, wenn man aus der Suche kommt.
+  String? _hilfeOffen;
+
+  /// Von welcher Seite der Einstellungen es in die Hilfe, den Verbindungstest oder die Anleitung
+  /// zum Nahbereich ging: dorthin fuehrt Zurueck.
+  String _einstVon = 'set';
+
   /// Ob die Sammelzeile "3 offene Anfragen" aufgeklappt ist (kontaktweg.dart).
   bool _eigeneAnfragenOffen = false;
 
@@ -706,6 +738,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // Der Kern verbindet nur nach, solange die App sichtbar ist. Im
     // Hintergrund weiterzuprobieren waere der schnellste Weg, den Akku zu
     // leeren; das gehoert an den Vordergrunddienst, den es noch nicht gibt.
+    // DIE ZEICHEN VOR DEN MENUEPUNKTEN, in jedem Thema (glas_schrift.dart).
+    if (eigenesGlas) {
+      unawaited(GlasSchriften.ladeZeichen().then((neu) => neu && mounted ? setState(() {}) : null));
+    }
     WidgetsBinding.instance.addObserver(this);
     _fensterFokus.hoere();
     if (_glasHier) {
@@ -881,7 +917,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // waehrend die Chatliste offen war. Dann gehoert der Bildschirm zum
     // Anfang, nicht zu Unterhaltungen, die es nicht mehr gibt.
     if (st.bereit && !st.hatIdentitaet && !st.gesperrt &&
-        const {'chats', 'chat', 'id', 'set'}.contains(screen)) {
+        const {'chats', 'chat', 'id', 'set'}.contains(schirmArt(screen))) {
       screen = 'onboard';
       chat = null;
     }
@@ -984,6 +1020,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     suchCtl.clear();
     _belegPruefung.clear();
     _einstellungenStelle = 0;
+    _einstStellen.clear();
+    einstSuchCtl.clear();
+    _einstZiel = _hilfeOffen = null;
     stickPinCtl.clear();
     pwCtl.clear();
     pwCtl2.clear();
@@ -1263,6 +1302,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _entwurfTakt?.cancel();
     draftCtl.dispose();
     suchCtl.dispose();
+    einstSuchCtl.dispose();
     addCtl.dispose();
     nameCtl.dispose();
     codeCtl.dispose();

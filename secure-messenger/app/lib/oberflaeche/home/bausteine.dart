@@ -744,22 +744,62 @@ extension _Bausteine on _HomeState {
     );
   }
 
-  /// Eine Zeile in einem Menue. [tun] null: abgeschaltet, grau und ohne Wirkung.
-  /// [zeichen] steht nur im Thema "Liquid Glass" davor.
-  Widget _menueZeile(BuildContext ctx, String text, VoidCallback? tun,
-      {String? zeichen, bool warnend = false}) {
-    void los() {
-      Navigator.pop(ctx);
-      tun!();
-    }
+  /// Schliesst das Menue und tut, was gewaehlt wurde.
+  ///
+  /// OHNE DASS DIE TASTATUR AUFZUCKT. War die Schreibzeile vorher dran, gibt Flutter ihr den Fokus
+  /// zurueck, sobald das Menue weg ist. Oeffnet der Punkt eine Frage ("Diese Nachricht löschen?"),
+  /// fuhr die Tastatur dafuer eine Zehntelsekunde halb hoch und wieder weg (Aufnahme mit 120 Bildern
+  /// je Sekunde, 25.12.2026). Deshalb bekommt sie ihn erst, wenn nichts darueberliegt.
+  void _menueZu(BuildContext ctx, VoidCallback tun) {
+    final feld = _entwurfFokus;
+    final warten = !_imFenster && _homeFokus(feld);
+    if (warten) feld.canRequestFocus = false;
+    Navigator.pop(ctx);
+    tun();
+    if (!warten) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      feld.canRequestFocus = true;
+      if (_homeObenauf && _schreibzeileDa) feld.requestFocus();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
 
-    if (_apple != null) return _appleMenueZeile(text, tun == null ? null : los, zeichen, warnend);
+  /// Ob [feld] dran ist, sobald die Seite wieder oben liegt.
+  bool _homeFokus(FocusNode feld) => feld.enclosingScope?.focusedChild == feld;
+
+  /// Eine Zeile in einem Menue. [tun] null: abgeschaltet, grau und ohne Wirkung; [grund] sagt
+  /// dann darunter, warum. [zeichen] steht davor, in jedem Thema.
+  Widget _menueZeile(BuildContext ctx, String text, VoidCallback? tun,
+      {String? zeichen, bool warnend = false, String? grund}) {
+    void los() => _menueZu(ctx, tun!);
+
+    if (_apple != null) {
+      return _appleMenueZeile(text, tun == null ? null : los, zeichen, warnend, grund: grund);
+    }
+    final farbe = tun == null ? p.dim : warnend ? p.tintInk : p.ink;
     return InkWell(
       onTap: tun == null ? null : los,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        child: Text(text,
-            style: mono(size: 13.5, color: tun == null ? p.dim : warnend ? p.tintInk : p.ink)),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+        child: Row(children: [
+          if (zeichen != null) ...[
+            ExcludeSemantics(
+                child: SizedBox(
+                    width: 22,
+                    child: Center(
+                        child: Zeichen(zeichen,
+                            groesse: 17,
+                            farbe: tun == null ? p.dim : warnend ? p.tintInk : p.accLight)))),
+            const SizedBox(width: 14),
+          ],
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(text, style: mono(size: 13.5, color: farbe)),
+              if (grund != null) Text(grund, style: mono(size: 11, color: p.dim, height: 1.4)),
+            ]),
+          ),
+        ]),
       ),
     );
   }
@@ -843,18 +883,23 @@ extension _Bausteine on _HomeState {
           namesRoute: true,
           explicitChildNodes: true,
           label: titel,
-          child: GestureDetector(
-            excludeFromSemantics: true,
-            onTap: onTapOutside,
-            child: Container(
-              color: p.scrim,
-              alignment: align,
-              child: GestureDetector(
-                  excludeFromSemantics: true,
-                  onTap: () {},
-                  child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: _fensterspalte),
-                      child: child)),
+          // ES FAEHRT EIN WIE JEDES ANDERE BLATT. Bis 25.12.2026 stand es in einem Bild da,
+          // waehrend die aus [zeigeBlatt] von unten kommen.
+          child: _BlattAuftritt(
+            vonUnten: align == Alignment.bottomCenter,
+            bau: (da, rutsch) => GestureDetector(
+              excludeFromSemantics: true,
+              onTap: onTapOutside,
+              child: Container(
+                color: p.scrim.withValues(alpha: p.scrim.a * da),
+                alignment: align,
+                child: GestureDetector(
+                    excludeFromSemantics: true,
+                    onTap: () {},
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: _fensterspalte),
+                        child: rutsch(child))),
+              ),
             ),
           ),
         ),
@@ -1118,4 +1163,25 @@ extension _Bausteine on _HomeState {
       if (mounted) setState(() => lockFehler = '$e');
     }
   }
+}
+
+/// Laesst ein Blatt einmal einfahren: der Schleier wird dichter, das Blatt kommt von unten, eins
+/// in der Mitte wird sichtbar. [bau] bekommt, wie weit es ist, und womit es sein Blatt umgibt.
+class _BlattAuftritt extends StatelessWidget {
+  const _BlattAuftritt({required this.vonUnten, required this.bau});
+
+  final bool vonUnten;
+  final Widget Function(double da, Widget Function(Widget) rutsch) bau;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: Bewegung.aus(context) ? 1 : 0, end: 1),
+        duration: Bewegung.wechsel,
+        curve: Curves.easeOutCubic,
+        builder: (_, da, _) => bau(
+            da,
+            (kind) => vonUnten
+                ? FractionalTranslation(translation: Offset(0, 1 - da), child: kind)
+                : Opacity(opacity: da, child: kind)),
+      );
 }

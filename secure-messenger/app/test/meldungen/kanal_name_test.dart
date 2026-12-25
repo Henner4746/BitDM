@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'hilfen.dart';
 
+import '../support/einst.dart';
+
 void main() {
   late Aufbau a;
   setUp(() async => a = await Aufbau.neu());
@@ -36,6 +38,7 @@ void main() {
 
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'aussehen');
     final deutsch = find.text('Deutsch');
     await t.ensureVisible(deutsch.first);
     await t.pump();

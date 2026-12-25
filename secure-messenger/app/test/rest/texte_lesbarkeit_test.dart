@@ -14,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../meldungen/hilfen.dart';
 
+import '../support/einst.dart';
+
 void main() {
   late Aufbau a;
   setUp(() async => a = await Aufbau.neu());
@@ -92,6 +94,7 @@ void main() {
               find.text(textFuer(sprache, 'settings').toUpperCase())) +
           const Offset(4, 6));
       await warte(t);
+      await oeffneGruppe(t, 'sperre');
       for (final z in ['pw', 'devpin']) {
         final f = find.text(textFuer(sprache, z)).first;
         await t.ensureVisible(f);
@@ -117,6 +120,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'sperre');
     expect(find.text(textFuer('en', 'minOne')), findsOneWidget);
     await t.runAsync(() => a.st.fuegePasswortHinzu('Kupfer-Regen-Turm-Zaun-9042'));
     await warte(t);

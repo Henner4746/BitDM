@@ -36,8 +36,7 @@ const Map<String, Map<String, String>> texteHilfe = {
     'hilfe.verloren.antwort':
         'Your 12 words bring your identity back on a new device: on the start '
         'screen choose "I already have 12 words". Old messages and contacts do '
-        'not come along. They only return from a backup (Settings › Security › '
-        'Backup), and that opens only with the same 12 words. If another device '
+        'not come along. They only return from a backup (Settings › Backup), and that opens only with the same 12 words. If another device '
         'of yours is still signed in, it confirms the new one with a code; if '
         'none is left, the new device signs out all the others.\n\n'
         'Without the 12 words (or the parts your trusted contacts hold) there '
@@ -75,14 +74,14 @@ const Map<String, Map<String, String>> texteHilfe = {
         'safest)? Is "Nearby only" switched on? Then no request goes out; it '
         'goes by itself once you switch it off. Does the other person still '
         'have a version older than 2.0? Then they need to update. '
-        'Settings › Check connection shows whether your device reaches the '
+        'Settings › Connection › Check connection shows whether your device reaches the '
         'relay at all.',
 
     'hilfe.hintergrund.frage': 'Why are no messages arriving in the background?',
     'hilfe.hintergrund.antwort':
         'On Android, BitDM checks for new messages every 15 minutes, even '
         'when you are not using it. You can change that under Settings › '
-        'Receiving › "Receive in the background": live, less often, by push '
+        'Notifications & receiving: live, less often, by push '
         '(needs a push app such as ntfy) or off. Nothing is lost meanwhile: '
         'the relay keeps messages for up to 14 days.\n\n'
         'If nothing arrives, it is usually the app lock. While BitDM is '
@@ -93,7 +92,7 @@ const Map<String, Map<String, String>> texteHilfe = {
         'with "Never", or without an app lock.\n\n'
         'Some phones (Xiaomi, Samsung, Huawei, Oppo and others) stop apps in '
         'the background to save battery. "Open battery settings" under '
-        'Settings › Receiving takes you there: allow BitDM without '
+        'Settings › Notifications & receiving takes you there: allow BitDM without '
         'restrictions or switch off battery optimization for it. If messages '
         'do arrive but nothing pops up, notifications for BitDM are usually '
         'switched off on the phone, or the chat is muted.\n\n'
@@ -147,8 +146,8 @@ const Map<String, Map<String, String>> texteHilfe = {
 
     'hilfe.panik.frage': 'Panic word',
     'hilfe.panik.antwort':
-        'Settings › Security › Panic word (only there once you have an app '
-        'lock). If you are ever forced to unlock, type this word at the lock '
+        'Settings › Emergency › Panic word (it needs an app lock first).'
+        ' If you are ever forced to unlock, type this word at the lock '
         'screen instead of your password. BitDM then silently deletes the '
         'identity, all contacts and all messages, and looks freshly '
         'installed. That cannot be undone. Your 12 words bring the identity '
@@ -157,7 +156,7 @@ const Map<String, Map<String, String>> texteHilfe = {
 
     'hilfe.vertraute.frage': 'Trusted contacts',
     'hilfe.vertraute.antwort':
-        'Settings › Security › Trusted contacts splits your 12 words into '
+        'Under Settings › Identity & devices you can split your 12 words into '
         'parts for friends. Several together (for example 3 of 5) restore your '
         'identity; one part alone reveals nothing. Give each part to a '
         'different person. A part you send as a message stays with them, '
@@ -204,7 +203,7 @@ const Map<String, Map<String, String>> texteHilfe = {
         'Mit deinen 12 Wörtern holst du deine Identität auf einem neuen Gerät '
         'zurück: auf dem Startbildschirm „Ich habe schon 12 Wörter“. Alte '
         'Nachrichten und Kontakte kommen damit nicht mit. Sie kommen nur aus '
-        'einer Sicherung zurück (Einstellungen › Sicherheit › Sicherung), und '
+        'einer Sicherung zurück (Einstellungen › Sicherung), und '
         'die geht auch nur mit denselben 12 Wörtern auf. Ist noch ein anderes '
         'Gerät von dir angemeldet, bestätigt es das neue mit einem Code; ist '
         'keins mehr da, meldet das neue Gerät alle anderen ab.\n\n'
@@ -248,15 +247,15 @@ const Map<String, Map<String, String>> texteHilfe = {
         'am sichersten)? Ist „Nur in der Nähe“ an? Dann geht keine Anfrage '
         'hinaus; sie geht von selbst, sobald du den Schalter ausschaltest. '
         'Hat die andere Person noch eine Version vor 2.0? Dann muss sie '
-        'aktualisieren. Unter Einstellungen › Verbindung prüfen siehst du, ob '
+        'aktualisieren. Unter Einstellungen › Verbindung › Verbindung prüfen siehst du, ob '
         'dein Gerät den Relay überhaupt erreicht.',
 
     'hilfe.hintergrund.frage': 'Warum kommen keine Nachrichten im Hintergrund?',
     'hilfe.hintergrund.antwort':
         'Auf Android sieht BitDM alle 15 Minuten nach neuen Nachrichten, auch '
         'wenn du es gerade nicht benutzt. Ändern kannst du das unter '
-        'Einstellungen › Empfang › „Im Hintergrund empfangen“: ständig, '
-        'seltener, per Anstoß (braucht eine Push-App wie ntfy) oder aus. '
+        'Einstellungen › Meldungen & Empfang: ständig, '
+        'seltener, per Push (braucht eine Push-App wie ntfy) oder aus. '
         'Verloren geht in der Zwischenzeit nichts: Der Relay hält Nachrichten '
         'bis zu 14 Tage.\n\n'
         'Kommt nichts an, liegt es meist an der App-Sperre. Solange BitDM '
@@ -267,7 +266,7 @@ const Map<String, Map<String, String>> texteHilfe = {
         'geht es nur mit „Nie“ oder ohne App-Sperre.\n\n'
         'Manche Handys (Xiaomi, Samsung, Huawei, Oppo und andere) beenden '
         'Apps im Hintergrund, um Akku zu sparen. „Akku-Einstellungen öffnen“ '
-        'unter Einstellungen › Empfang führt dorthin: BitDM ohne '
+        'unter Einstellungen › Meldungen & Empfang führt dorthin: BitDM ohne '
         'Einschränkungen erlauben oder die Akku-Optimierung dafür '
         'ausschalten. Kommen Nachrichten an, aber ohne Hinweis, sind meist '
         'die Benachrichtigungen für BitDM im Handy ausgeschaltet, oder der '
@@ -321,8 +320,8 @@ const Map<String, Map<String, String>> texteHilfe = {
 
     'hilfe.panik.frage': 'Panik-Wort',
     'hilfe.panik.antwort':
-        'Einstellungen › Sicherheit › Panik-Wort (gibt es erst, wenn du eine '
-        'App-Sperre eingerichtet hast). Wirst du je gezwungen zu entsperren, '
+        'Einstellungen › Notfall › Panik-Wort (braucht erst eine App-Sperre).'
+        ' Wirst du je gezwungen zu entsperren, '
         'tippst du am Sperrbildschirm dieses Wort statt deines Passworts. '
         'BitDM löscht dann still die Identität, alle Kontakte und alle '
         'Nachrichten und sieht danach aus wie frisch installiert. Das lässt '
@@ -332,8 +331,8 @@ const Map<String, Map<String, String>> texteHilfe = {
 
     'hilfe.vertraute.frage': 'Vertrauenskontakte',
     'hilfe.vertraute.antwort':
-        'Einstellungen › Sicherheit › Vertrauenskontakte zerlegt deine 12 '
-        'Wörter in Teile für Freunde. Einige zusammen (zum Beispiel 3 von 5) '
+        'Unter Einstellungen › Identität & Geräte kannst du deine 12 Wörter in '
+        'Teile für Freunde aufteilen. Einige zusammen (zum Beispiel 3 von 5) '
         'stellen deine Identität wieder her; ein Teil allein verrät nichts. '
         'Gib jeden Teil einer anderen Person. Ein Teil, den du als Nachricht '
         'schickst, bleibt bei ihr stehen, egal welche Frist im Chat '

@@ -23,6 +23,7 @@ import 'package:bitdm/main.dart';
 import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FunkMitZustand implements Nahfunk {
@@ -78,6 +79,7 @@ void main() {
     await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 400));
+    await oeffneGruppe(tester, 'verbindung');
     // Unter dem Block steht der Link zur Anleitung; ist er zu sehen, ist der
     // Block gebaut.
     await tester

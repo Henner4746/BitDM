@@ -6,7 +6,22 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 
 ## Nächste Fassung (noch nicht erschienen)
 
-**BitDM für den Mac: das Thema „Liquid Glass“.** Du findest es unter Einstellungen › Erscheinungsbild, ab macOS 26. Von selbst ist es nicht gewählt.
+**Die Einstellungen sind in Gruppen aufgeteilt.** Bisher standen sie alle untereinander, acht Bildschirme lang.
+
+- Die erste Seite zeigt zehn Gruppen, zum Beispiel App-Sperre, Privatsphäre, Meldungen & Empfang und Aussehen & Sprache. Unter jeder steht, was gerade gilt.
+- Oben ist ein Suchfeld. Es findet Einstellungen auch, wenn du ein anderes Wort benutzt, etwa „Akku“, „Backup“ oder „dunkel“, und die Antworten der Hilfe. Ein Treffer führt genau an die Stelle.
+- Einige Punkte heißen klarer. „12 Wörter aufteilen“ hieß „Vertrauenskontakte“, genau wie die Fernlöschung daneben.
+- Das Panik-Wort steht auch ohne App-Sperre da und sagt, was dafür fehlt. Bisher fehlte die Zeile ohne ein Wort.
+- „Zurück“ aus dem Verbindungstest führt dorthin, wo du warst.
+
+**Menüs und Übergänge:**
+
+- Vor den Punkten in den Menüs steht in jedem Thema ein Zeichen. Bisher gab es das nur in „Glas“ und „Liquid Glass“.
+- „Später senden“ ist grau, solange kein Text dasteht, und sagt warum.
+- Chat, „Kontakt hinzufügen“, Hilfe und die Einstellungen gleiten herein, statt zu springen, und Blätter fahren von unten ein. Hast du Animationen im System abgeschaltet, bleibt alles ohne Bewegung.
+- Wählst du bei offener Tastatur „Für mich löschen“, zuckt sie nicht mehr kurz auf.
+
+**BitDM für den Mac: das Thema „Liquid Glass“.** Du findest es unter Einstellungen › Aussehen & Sprache, ab macOS 26. Von selbst ist es nicht gewählt.
 
 - BitDM sieht damit aus wie ein Programm von Apple: Seitenleiste, Kopfzeile und Schreibzeile schweben als echtes Glas, und die Nachrichten laufen darunter durch.
 - Schrift, Zeichen und Farben kommen vom Mac. Stellst du ihn auf Dunkel oder änderst die Akzentfarbe, zieht BitDM sofort mit.
@@ -26,7 +41,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Unter Linux fragt das System bei Panik-Wort und Fernlöschung nicht nach dem Schlüsselbund. Ist er gesperrt, entfernt BitDM seinen Eintrag, sobald er offen ist. Danach bleibt auch kein leerer Eintrag zurück.
 - Nach dem Ändern des App-Passworts gilt das neue sofort, wenn BitDM dich um eine Bestätigung bittet.
 
-**Das Thema „Glas“ für Android, Windows, Linux und den Browser.** Es sieht aus wie „Liquid Glass“ auf dem Mac und dem iPhone. Du findest es unter Einstellungen › Erscheinungsbild. Von selbst ist es nicht gewählt.
+**Das Thema „Glas“ für Android, Windows, Linux und den Browser.** Es sieht aus wie „Liquid Glass“ auf dem Mac und dem iPhone. Du findest es unter Einstellungen › Aussehen & Sprache. Von selbst ist es nicht gewählt.
 
 - Kopfzeile, Schreibfeld, Leisten und Menüs sind aus klarem Glas. Deine Nachrichten laufen darunter durch und werden am Rand sichtbar gebrochen.
 - Auf dem Handy ist BitDM damit aufgebaut wie auf dem iPhone: große Überschriften, eine schwebende Leiste unten, Zurückwischen vom Rand. Am PC steht die Chatliste wie am Mac in einer Seitenleiste.

@@ -294,7 +294,7 @@ extension _Nahbereich on _HomeState {
   bool get _weiterFrageDran =>
       mounted &&
       !st.gesperrt &&
-      screen == 'set' &&
+      istEinstellung(screen) &&
       enroll == null &&
       !panic &&
       _homeObenauf &&
@@ -320,7 +320,7 @@ extension _Nahbereich on _HomeState {
       final z = st.funkzustand;
       if (!_weiterFrageDran || z == null || !z.geht || !z.erweitert) return;
       final ja = await _zeigeWeiterFrage();
-      if (!mounted || !_weiterFrageOffen || screen != 'set') return;
+      if (!mounted || !_weiterFrageOffen || !istEinstellung(screen)) return;
       await st.setzeEinstellungen(st.einstellungen
           .copyWith(weiterreichen: ja ?? false, weiterGefragt: true));
     } finally {
@@ -432,7 +432,7 @@ extension _Nahbereich on _HomeState {
       padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          iconBtn('‹', () => go('set')),
+          iconBtn('‹', _gehZurueck),
           if (_apple == null) const SizedBox(width: 11),
           Expanded(child: h2(t('connTest'), size: 20)),
         ]),
@@ -594,7 +594,7 @@ extension _Nahbereich on _HomeState {
       padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: _gruppiert([
         _ausserhalb(Row(children: [
-          iconBtn('‹', () => go('set')),
+          iconBtn('‹', _gehZurueck),
           if (_apple == null) const SizedBox(width: 11),
           Expanded(child: h2(t('nearGuide'), size: 20)),
         ])),

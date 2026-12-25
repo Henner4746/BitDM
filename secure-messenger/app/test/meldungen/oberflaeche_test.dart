@@ -17,6 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'hilfen.dart';
 
+import '../support/einst.dart';
+
 const _bob = 'bitdmDEMObob4rb9nkm3jwd7xlp2qcv8hfy5ztb8vqd';
 const _pw = 'Kupfer-Regen-Turm-Zaun-9042';
 
@@ -51,6 +53,7 @@ void main() {
   Future<void> passwortEinrichten(WidgetTester t) async {
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'sperre');
     final zeile = find.text('App password').first;
     await t.ensureVisible(zeile);
     await t.pump();
@@ -77,6 +80,7 @@ void main() {
     await warte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'konto');
     await t.ensureVisible(find.byKey(const ValueKey('woerter-zeigen')));
     await t.tap(find.byKey(const ValueKey('woerter-zeigen')));
     await warte(t);
@@ -130,6 +134,7 @@ void main() {
     await warte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'konto');
     await t.ensureVisible(find.byKey(const ValueKey('woerter-zeigen')));
     await t.tap(find.byKey(const ValueKey('woerter-zeigen')));
     await warte(t);
@@ -318,6 +323,7 @@ void main() {
       a.st.empfangsHindernis = 'zeitAbgelaufen';
       await t.tap(find.text('SETTINGS'));
       await warte(t);
+      await oeffneGruppe(t, 'meldungen');
       expect(find.byKey(const ValueKey('empfang-hindernis')), findsOneWidget);
       expect(find.text(k('hindernis')), findsOneWidget);
     });
@@ -330,6 +336,7 @@ void main() {
     await warte(t);
     await t.tap(find.text('EINSTELLUNGEN'));
     await warte(t);
+    await oeffneGruppe(t, 'meldungen');
     final von = find.textContaining('22:00').first;
     await t.ensureVisible(von);
     await t.pump();
@@ -400,6 +407,7 @@ void main() {
       // Links antippen: rechts liegt der Knopf der Testfassung darueber.
       await t.tapAt(t.getTopLeft(find.text('EINSTELLUNGEN')) + const Offset(6, 6));
       await warte(t);
+      await oeffneGruppe(t, 'meldungen');
       final absatz = t.renderObject<RenderParagraph>(
           find.descendant(of: find.text('Ständig'), matching: find.byType(RichText)));
       expect(

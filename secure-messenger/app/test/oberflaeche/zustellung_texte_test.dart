@@ -6,6 +6,7 @@ import 'package:bitdm/data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/verlauf_hilfe.dart';
 
 void main() {
@@ -98,6 +99,7 @@ void main() {
     await bisZurListe(tester, st);
     await tester.tap(find.text('SETTINGS'));
     await warte(tester);
+    await oeffneGruppe(tester, 'sicherung');
     // Erst jetzt klein: im Testbau liegt unten der Entwicklerknopf.
     stelleGroesse(tester, const Size(360, 640), schrift: 1.5);
     await warte(tester);

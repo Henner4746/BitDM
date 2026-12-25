@@ -3,7 +3,7 @@
 Stand: 25.12.2026, Flutter 3.44.8. Auf Mac und iPhone heißt dasselbe Thema „Liquid Glass“ und
 benutzt Apples eigenes Material ([APPLE.md](APPLE.md)). Hier zeichnet BitDM das Glas selbst.
 
-Einstellungen → Erscheinungsbild, die breite Kachel oben. Ab Werk nicht gewählt. Handys (Android,
+Einstellungen → Aussehen & Sprache, die breite Kachel oben. Ab Werk nicht gewählt. Handys (Android,
 Browser am Handy) sehen aus wie die iPhone-Fassung, Fenster (Windows, Linux, Browser am Rechner)
 wie die Mac-Fassung.
 

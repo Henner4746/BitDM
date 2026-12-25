@@ -28,6 +28,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/echte_schriften.dart';
 import '../support/n_dialoge_hilfe.dart';
 import '../support/sende_stelle.dart';
@@ -351,8 +352,9 @@ void main() {
 
       await plusUndSpaeter();
       expect(find.byType(DatePickerDialog), findsNothing);
-      expect(find.text(txt('de', 'n_lesbar.spaeterLeer')), findsOneWidget);
-      await tester.pump(const Duration(seconds: 5));
+      expect(find.text(txt('de', 'n_einst.spaeterErst')), findsOneWidget,
+          reason: 'grau, und darunter steht, was fehlt');
+      await tester.binding.handlePopRoute();
       await warte(tester);
 
       await schreibe(tester, 'bis morgen');
@@ -534,6 +536,7 @@ void main() {
       testWidgets('die Namen der Themen ${groesse.width.toInt()} x$schrift', (tester) async {
         await starteApp(tester, groesse: groesse, sprache: 'de', systemSchrift: schrift);
         await tippeReiter(tester, 'navSet');
+        await oeffneGruppe(tester, 'aussehen');
         for (final id in ['material', 'materialHell']) {
           await rolleBis(tester, s('thema-$id'), _seite);
           expect(einzeilig(tester, s('thema-$id')), isTrue, reason: id);
@@ -550,6 +553,7 @@ void main() {
       for (final (schrift, neben) in [(1.0, true), (2.0, false)]) {
         await starteApp(tester, groesse: _klein, sprache: 'de', systemSchrift: schrift);
         await tippeReiter(tester, 'navSet');
+        await oeffneGruppe(tester, 'sicherung');
         final ein = knopf('de', 'backupRestore');
         await rolleBis(tester, ein, _seite);
         final a = tester.getRect(knopf('de', 'backupCreate')), b = tester.getRect(ein);
@@ -640,6 +644,7 @@ void main() {
   testWidgets('EINSTELLUNGEN: NACH "VERBINDUNG PRUEFEN" DIESELBE STELLE', (tester) async {
     await starteApp(tester, groesse: _klein, sprache: 'de');
     await tippeReiter(tester, 'navSet');
+    await oeffneGruppe(tester, 'verbindung');
     final zeile = find.text(txt('de', 'connTestRow'));
     await rolleBis(tester, zeile, _seite);
     final vorher = tester.getTopLeft(zeile).dy;
@@ -651,10 +656,11 @@ void main() {
     expect(tester.getTopLeft(zeile).dy, moreOrLessEquals(vorher, epsilon: 1));
 
     // Ueber die Reiter weg und wieder hin: von vorn.
+    await zurUebersicht(tester);
     await tippeReiter(tester, 'navChats');
     await tippeReiter(tester, 'navSet');
     imBild(tester, find.text(txt('de', 'settings').toUpperCase()).first);
-    expect(tester.getTopLeft(find.text(txt('de', 'languageSub'))).dy, greaterThan(0));
+    expect(tester.getTopLeft(find.byKey(const ValueKey('einst-konto'))).dy, greaterThan(0));
   });
 
   group('STARTSEITE', () {

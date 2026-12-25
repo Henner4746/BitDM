@@ -10,7 +10,10 @@ part of '../home.dart';
 /// Regung des AppState neu, und eine Antwort, die dabei wieder zuklappt, waere
 /// beim Lesen im Weg. Der Zustand haengt hier, am Schluessel der Frage.
 class _Aufklapp extends StatefulWidget {
-  const _Aufklapp({super.key, required this.bau});
+  const _Aufklapp({super.key, this.offen = false, required this.bau});
+
+  /// Steht die Antwort schon da, wenn die Frage zum ersten Mal erscheint?
+  final bool offen;
 
   /// Baut die Karte; [offen] sagt, ob die Antwort zu sehen ist.
   final Widget Function(bool offen, VoidCallback umschalten) bau;
@@ -20,7 +23,7 @@ class _Aufklapp extends StatefulWidget {
 }
 
 class _AufklappState extends State<_Aufklapp> {
-  bool _offen = false;
+  late bool _offen = widget.offen;
 
   @override
   Widget build(BuildContext context) =>
@@ -28,23 +31,6 @@ class _AufklappState extends State<_Aufklapp> {
 }
 
 extension _Hilfe on _HomeState {
-  /// Die Zeile in den Einstellungen, die zur Hilfe fuehrt.
-  Widget hilfeZeile() => KeyedSubtree(
-        key: const ValueKey('hilfe-zeile'),
-        child: settingCard(
-          onTap: () => go('hilfe'),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t('hilfe.zeile'), style: _zeilenTitel),
-                Text(t(textAufTelefon ? 'n_rest.hilfeAmHandy' : 'hilfe.zeileSub'), style: mono(size: 11, color: p.dim)),
-              ]),
-            ),
-            _weiterPfeil,
-          ]),
-        ),
-      );
-
   /// Die Antwort auf die Frage [name].
   ///
   /// AM PC STEHT BEIM EMPFANG DER SATZ FUER DEN PC VORN. In texte/hilfe.dart
@@ -69,6 +55,7 @@ extension _Hilfe on _HomeState {
   /// zwischen "hilfe." und ".frage" bzw. ".antwort".
   Widget _hilfeFrage(String name) => _Aufklapp(
         key: ValueKey('hilfe-$name'),
+        offen: _hilfeOffen == name,
         bau: (offen, umschalten) => Padding(
           padding: EdgeInsets.only(bottom: _apple == null ? 3 : 0),
           child: settingCard(
@@ -103,7 +90,7 @@ extension _Hilfe on _HomeState {
       padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: _gruppiert([
         _ausserhalb(Row(children: [
-          iconBtn('‹', () => go('set')),
+          iconBtn('‹', _gehZurueck),
           if (_apple == null) const SizedBox(width: 11),
           Expanded(child: h2(t('hilfe.titel'), size: 20)),
         ])),

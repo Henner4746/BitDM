@@ -11,6 +11,74 @@ part of '../home.dart';
 /// auseinanderlaufen zu lassen.
 const List<String> reiter = ['chats', 'id', 'set'];
 
+/// Diese drei gehoeren zu den Einstellungen und kehren dorthin zurueck, wo man war.
+const _unterEinst = {'hilfe', 'test', 'nahHilfe'};
+
+/// Wie tief ein Bildschirm liegt: die Reiter oben, alles andere darunter.
+int _tiefe(String s) => switch (s) {
+      _ when reiter.contains(s) => 0,
+      _ when _unterEinst.contains(s) => 2,
+      _ => 1,
+    };
+
+/// Laesst eine Seite einmal hereinkommen, statt sie hinzustellen.
+///
+/// BIS 25.12.2026 SPRANGEN SIE. In einer Aufnahme mit 120 Bildern je Sekunde wechselten Chat,
+/// "Kontakt hinzufuegen", Hilfe und Verbindungstest in EINEM Bild, waehrend jedes Blatt weich
+/// einfaehrt; man sah nicht, ob es tiefer hinein oder zurueck ging. Hinein kommt eine Seite von
+/// rechts, zurueck von links.
+///
+/// NUR DIE NEUE BEWEGT SICH, die alte ist gleich weg: der Chat haengt an einem GlobalKey, und
+/// zweimal zugleich gibt es ihn nicht (siehe [_Rahmen._unterhaltungsFlaeche]).
+class _Auftritt extends StatefulWidget {
+  const _Auftritt(
+      {super.key, required this.richtung, required this.steht, required this.child});
+
+  final int richtung;
+
+  /// Ohne Bewegung: der erste Bildschirm nach dem Start.
+  final bool steht;
+  final Widget child;
+
+  @override
+  State<_Auftritt> createState() => _AuftrittState();
+}
+
+class _AuftrittState extends State<_Auftritt> with SingleTickerProviderStateMixin {
+  late final AnimationController _da;
+  late final _weich = CurvedAnimation(parent: _da, curve: Curves.easeOutCubic);
+  late final double _von = .05 * widget.richtung;
+
+  @override
+  void initState() {
+    super.initState();
+    _da = AnimationController(vsync: this, duration: Bewegung.wechsel, value: widget.steht ? 1 : 0);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_da.value == 1 || _da.isAnimating) return;
+    Bewegung.aus(context) ? _da.value = 1 : _da.forward();
+  }
+
+  @override
+  void dispose() {
+    _weich.dispose();
+    _da.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+        // Nicht von null: ein ganz leeres Bild dazwischen saehe aus wie ein Flackern.
+        opacity: Tween(begin: .5, end: 1.0).animate(_weich),
+        child: SlideTransition(
+            position: Tween(begin: Offset(_von, 0), end: Offset.zero).animate(_weich),
+            child: widget.child),
+      );
+}
+
 extension _Navigation on _HomeState {
   // ---- actions ----
   void go(String s) {
@@ -24,9 +92,6 @@ extension _Navigation on _HomeState {
       pwCtl.clear();
       pwCtl2.clear();
     }
-    // Die Richtung mitfuehren, damit ein Tippen auf die Leiste genauso
-    // aussieht wie ein Wischen dorthin. Sonst kaeme der Bildschirm beim Tippen
-    // immer von rechts, auch wenn man nach links gegangen ist.
     // "Kontakt hinzufuegen" nimmt seine Auskunft mit.
     if (screen == 'add' && s != 'add') {
       reqErgebnis = null;
@@ -36,10 +101,15 @@ extension _Navigation on _HomeState {
     if (_aufnahmeSeit != null && s != 'chat') unawaited(_haltAufnahmeAn());
     // Eine Unterseite fuehrt an dieselbe Stelle zurueck; wer ueber die Reiter
     // geht, faengt beim naechsten Mal oben an.
-    if (s == 'chats' || s == 'id') _einstellungenStelle = 0;
-    final von = reiter.indexOf(screen);
-    final nach = reiter.indexOf(s);
-    if (von >= 0 && nach >= 0 && von != nach) _richtung = nach > von ? 1 : -1;
+    if (s == 'chats' || s == 'id') {
+      _einstellungenStelle = 0;
+      _einstStellen.clear();
+      einstSuchCtl.clear();
+    }
+    // Wer eine Gruppe neu oeffnet, faengt dort oben an.
+    if (screen == 'set' && istEinstellung(s)) _einstStellen.clear();
+    if (_unterEinst.contains(s)) _einstVon = istEinstellung(screen) ? screen : 'set';
+    if (s != 'hilfe') _hilfeOffen = null;
     // JETZT, nicht erst nach der Tipp-Pause: die Liste, die gleich erscheint,
     // zeigt den Entwurf an.
     if (screen == 'chat' && s != 'chat') _sichereEntwurf();
@@ -48,7 +118,7 @@ extension _Navigation on _HomeState {
     // ausserhalb der App umschalten; eine gemerkte Antwort waere spaetestens
     // beim zweiten Hinsehen falsch, und der Nutzer saehe "Bluetooth ist aus",
     // waehrend es laengst an ist.
-    if (s == 'set') unawaited(st.pruefeFunk());
+    if (istEinstellung(s)) unawaited(st.pruefeFunk());
   }
 
   /// Wohin die Zurueck-Geste als Naechstes fuehrt — oder null, wenn es hier
@@ -100,7 +170,7 @@ extension _Navigation on _HomeState {
       // Unterbildschirme, zurueck zu ihrem Ausgangspunkt. Dieselben Ziele wie
       // die ‹-Knoepfe in den jeweiligen Kopfzeilen.
       'chat' || 'add' => 'chats',
-      'test' || 'nahHilfe' || 'hilfe' => 'set',
+      'test' || 'nahHilfe' || 'hilfe' => _einstVon,
       'secure' => 'id',
       // Mit Identitaet: "Woerter neu eingeben" aus der Chatliste.
       'restore' => st.hatIdentitaet ? 'chats' : 'onboard',
@@ -108,6 +178,8 @@ extension _Navigation on _HomeState {
       // Die Reiter: zurueck heisst zum ersten Reiter, wie ueberall unter
       // Android.
       'id' || 'set' => 'chats',
+      // Eine Gruppe der Einstellungen: zurueck zur Uebersicht.
+      final s when istEinstellung(s) => 'set',
 
       // 'chats' ist die Wurzel, 'onboard' der Anfang — dort beendet die Geste
       // die App. 'creating' und 'phrase' ebenfalls, und zwar mit Absicht: die
@@ -164,7 +236,6 @@ extension _Navigation on _HomeState {
     final ziel = jetzt + schritte;
     if (ziel < 0 || ziel >= reiter.length) return;
     setState(() {
-      _richtung = schritte;
       screen = reiter[ziel];
       sheet = false;
       panic = false;
@@ -200,6 +271,7 @@ extension _Navigation on _HomeState {
       'chats' => chatsScreen(),
       'chat' => _unterhaltungsFlaeche(),
       'set' => settingsScreen(),
+      final s when istEinstellung(s) => einstSeiteScreen(s),
       _ => onboardScreen(),
     };
 
@@ -219,10 +291,15 @@ extension _Navigation on _HomeState {
               : _probeGeschafft
                   ? '-geschafft'
                   : '';
-      return KeyedSubtree(key: ValueKey('bild-$screen$stand'), child: inhalt);
+      return _Auftritt(
+          key: ValueKey('bild-$screen$stand'), richtung: _richtung, steht: _wechselZahl < 2, child: inhalt);
     }
 
-    return GestureDetector(
+    return _Auftritt(
+      key: const ValueKey('bild-reiter'),
+      richtung: _richtung,
+      steht: _wechselZahl < 2,
+      child: GestureDetector(
       // NICHT IM VORLESEBAUM. Mit der Wischgeste bekam die ganze Seite einen
       // Knoten, und der nahm alles auf, was keinen eigenen hatte: in der
       // Chatliste war der erste Halt "Chats, verbunden, Nachrichten
@@ -264,12 +341,12 @@ extension _Navigation on _HomeState {
         // blendet nichts ueber.
         child: KeyedSubtree(key: ValueKey(screen), child: inhalt),
       ),
-    );
+    ));
   }
 
   // ---- NAV ----
   Widget buildNav() {
-    final active = screen == 'chat' ? 'chats' : screen;
+    final active = screen == 'chat' ? 'chats' : schirmArt(screen);
     // SONST MERKT ES NIEMAND, der gerade auf "Meine ID" steht: genau dort kommt
     // nach dem Einladen die Anfrage an (Nachttest k1, Fund 6).
     final neu = _neuesInChats;

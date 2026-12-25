@@ -22,6 +22,7 @@ import 'package:flutter/widgets.dart'
     show Container, FocusManager, Offset, Scrollable, ScrollableState, Size, SizedBox;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FunkMitZustand implements Nahfunk {
@@ -77,6 +78,7 @@ void main() {
     await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 400));
+    await oeffneGruppe(tester, 'verbindung');
     // Unter dem Block steht der Link zur Anleitung; ist er zu sehen, ist der
     // Block gebaut.
     await tester
@@ -154,12 +156,20 @@ void main() {
   }
 
   Future<void> reiter(WidgetTester tester, String name) async {
+    // In einer Gruppe der Einstellungen stehen die Reiter nicht: erst zurueck.
+    if (find.text(name).evaluate().isEmpty) {
+      await tester.binding.handlePopRoute();
+      await warte(tester);
+    }
     await tester.tap(find.text(name).last);
     await warte(tester);
   }
 
   /// Rollt wie ein Finger, bis der Bluetooth-Schalter in der Mitte steht.
   Future<void> zumFunk(WidgetTester tester, {String sprache = 'en'}) async {
+    if (find.byKey(const ValueKey('einst-verbindung')).evaluate().isNotEmpty) {
+      await oeffneGruppe(tester, 'verbindung');
+    }
     final ziel = find.text(strings[sprache]!['nearbyUse']!);
     final liste = find
         .ancestor(of: ziel, matching: find.byType(Scrollable))
@@ -308,8 +318,7 @@ void main() {
     expect(st.einstellungen.weiterGefragt, isFalse);
     expect(st.einstellungen.weiterreichen, isFalse);
 
-    await reiter(tester, 'CHATS');
-    await reiter(tester, 'SETTINGS');
+    // Nach dem Entsperren steht "In der Naehe" noch da, also kommt sie wieder.
     await zumFunk(tester);
     expect(frage, findsOneWidget);
     await tester.tap(nein);
@@ -402,7 +411,8 @@ void main() {
           await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 20)));
           await tester.pump(const Duration(milliseconds: 300));
         }
-        expect(find.text(en('readReceipts')), findsOneWidget, reason: 'die Seite steht da');
+        await oeffneGruppe(tester, 'verbindung');
+        expect(find.text(en('coverTitle')), findsOneWidget, reason: 'die Seite steht da');
         for (final k in ['nearOthers', 'nearOthersSub', 'nearOthersCost', 'nearbyUse', 'nearOnly']) {
           expect(find.text(en(k)), findsNothing, reason: k);
         }

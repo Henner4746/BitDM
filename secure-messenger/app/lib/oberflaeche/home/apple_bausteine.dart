@@ -45,7 +45,7 @@ extension _AppleBausteine on _HomeState {
       {required bool accent, EdgeInsets? padding, Color? fuellung}) {
     // IN EINEM BLATT AUF DEM IPHONE fuellen zwei Knoepfe die Zeile, wie in den Rueckfragen.
     final hoch = (padding?.vertical ?? 26) >= 24 || appleHand && (enroll != null || panic);
-    final haupt = accent && !(screen == 'set' && enroll == null && !panic) || fuellung != null;
+    final haupt = accent && !(istEinstellung(screen) && enroll == null && !panic) || fuellung != null;
     // "ALLES LOESCHEN" IST DORT ROT, wie jede andere Rueckfrage nach etwas, das weg ist.
     return _appleKapsel(text, tun,
         haupt: haupt, klein: !hoch, breit: hoch, warnend: appleHand && panic && haupt);
@@ -156,7 +156,8 @@ extension _AppleBausteine on _HomeState {
       });
 
   /// Eine Menuezeile wie in NSMenu: unter dem Zeiger in der Akzentfarbe.
-  Widget _appleMenueZeile(String text, VoidCallback? tun, String? zeichen, bool warnend) {
+  Widget _appleMenueZeile(String text, VoidCallback? tun, String? zeichen, bool warnend,
+      {String? grund}) {
     final f = _apple!;
     return Semantics(
       container: true,
@@ -187,7 +188,16 @@ extension _AppleBausteine on _HomeState {
                       : Align(
                           alignment: Alignment.centerLeft,
                           child: Zeichen(zeichen, groesse: 13, farbe: farbe))),
-              Expanded(child: Text(text, style: systemschrift(13, farbe: farbe, hoehe: 1.25))),
+              Expanded(
+                child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(text, style: systemschrift(13, farbe: farbe, hoehe: 1.25)),
+                      if (grund != null)
+                        Text(grund, style: systemschrift(11, farbe: f.glasText2, hoehe: 1.3)),
+                    ]),
+              ),
             ]),
           );
         },

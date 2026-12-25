@@ -31,6 +31,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/glas_kontrast.dart' show schlechtester;
 import '../support/uebungsverlauf.dart';
 
@@ -187,6 +188,7 @@ void main() {
         expect(find.byType(GlasForm), findsNothing);
         expect(find.byType(EigeneGlasEbene), findsNothing);
         await tippe(tester, find.text(textFuer('de', 'navSet').toUpperCase()).last);
+        await oeffneGruppe(tester, 'aussehen');
         final kachel = find.byKey(const ValueKey('thema-liquidGlass'));
         await tester.scrollUntilVisible(kachel, 120,
             scrollable: find.byType(Scrollable).hitTestable().last);
@@ -517,8 +519,8 @@ void main() {
       await zuBen(tester);
       tester.view.viewInsets = const FakeViewPadding(bottom: 320);
       await warte(tester);
-      await tippe(tester, zeichen('plus').last);
-      await tippe(tester, find.text(textFuer('de', 'scheduleTitle')).last);
+      zeigeMeldung(tester, zeile);
+      await warte(tester);
       final meldung = find.descendant(of: find.byType(SnackBar), matching: find.byType(Material));
       expect(meldung, findsWidgets);
       final r = tester.getRect(meldung.first);

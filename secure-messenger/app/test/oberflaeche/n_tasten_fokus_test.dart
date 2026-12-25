@@ -123,7 +123,7 @@ void main() {
           hasEnabledState: true, isEnabled: true, hasTapAction: true));
       halt.dispose();
       await druecke('Einstellungen');
-      expect(textMit(textFuer('en', 'general')), findsWidgets,
+      expect(find.byKey(const ValueKey('einst-uebersicht')), findsOneWidget,
           reason: 'die Einstellungen gingen nicht auf');
     }, plattform: TargetPlatform.linux);
   }

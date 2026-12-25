@@ -119,7 +119,7 @@ class _RolltInsBildState extends State<_RolltInsBild> {
 /// (Nachttest t12-11).
 class _MerktStelle extends StatefulWidget {
   const _MerktStelle(
-      {required this.stelle, required this.merke, required this.child, this.padding});
+      {super.key, required this.stelle, required this.merke, required this.child, this.padding});
 
   final double stelle;
   final void Function(double) merke;
