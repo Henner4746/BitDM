@@ -643,8 +643,12 @@ extension Geraeteverwaltung on RealMessengerCore {
   /// oder einen anderen Schluessel haben (dieselbe Kennung, anderes Geraet).
   ///
   /// [inDerSperre]: der Aufrufer haelt die Sperre von `_signalExklusiv` schon.
+  ///
+  /// [direkt]: die Fassung kam von einem Geraet (Art 20) und nicht als Antwort
+  /// des Relays auf eine eigene Nachfrage. Dann gilt die Grenze fuer den
+  /// Sprung ([epocheZuWeit], §12.3 Regel 6).
   Geraeteliste? _nimmListe(String adresse, Map<String, Object?>? roh,
-      {bool inDerSperre = false}) {
+      {bool inDerSperre = false, bool direkt = false}) {
     final vorige = _listeVon(adresse);
     if (roh == null) return vorige;
     final Geraeteliste neu;
@@ -660,6 +664,11 @@ extension Geraeteverwaltung on RealMessengerCore {
       if (neu.epoche == vorige.epoche && neu.roh != vorige.roh) {
         _merkeWiderspruch(adresse, neu.epoche);
       }
+      return vorige;
+    }
+    if (direkt && epocheZuWeit(neu.epoche, vorige?.epoche)) {
+      // Ein ehrliches Geraet, das so viel verpasst hat, bekommt sie vom Relay.
+      _frageNachListe(adresse);
       return vorige;
     }
     _speichereListe(adresse, neu);
@@ -949,10 +958,17 @@ extension Geraeteverwaltung on RealMessengerCore {
   /// laufen nebenher.
   bool _nimmStempel(String von, int vonGeraet, Payload p) {
     if (_db == null) return true;
-    final le = p.listenEpoche;
+    final bekannt = _listeVon(von);
+    var le = p.listenEpoche;
     final lh = p.listenHash;
+    if (le != null && epocheZuWeit(le, bekannt?.epoche)) {
+      // ZU WEIT VORAUS (Regel 6): ab hier wie eine Nutzlast ohne Stempel. Die
+      // Liste holt sich die App beim Relay; die Art 20 bringt sie mit und
+      // fragt selbst nach.
+      if (p.kind != PayloadKind.geraeteliste) _frageNachListe(von);
+      le = null;
+    }
     if (le != null && lh != null) {
-      final bekannt = _listeVon(von);
       if (bekannt != null && le == bekannt.epoche) {
         // Dieselbe Epoche mit anderen Zeichen: zwei Fassungen (Regel 5). Der
         // Stempel gilt trotzdem als Ankuendigung — versandt wird nach Regel 3.
@@ -966,10 +982,7 @@ extension Geraeteverwaltung on RealMessengerCore {
         // [_darfEmpfangenSofort]. Die Ankuendigung steht trotzdem, und
         // spaetestens die erste Antwort laedt nach (`_sendePayload`). Die
         // Art 20 bringt die Liste selbst mit.
-        if (p.kind != PayloadKind.geraeteliste &&
-            (von == myId || _chats?.kontakt(von) != null)) {
-          unawaited(_holeListeNach(von));
-        }
+        if (p.kind != PayloadKind.geraeteliste) _frageNachListe(von);
       }
     }
 
@@ -997,6 +1010,13 @@ extension Geraeteverwaltung on RealMessengerCore {
     final ank = _ankuendigungVon(von)!;
     return le != null &&
         (le > ank.epoche || (le == ank.epoche && lh == ank.hash));
+  }
+
+  /// [_holeListeNach] nebenher, aber nicht fuer Fremde.
+  void _frageNachListe(String von) {
+    if (von == myId || _chats?.kontakt(von) != null) {
+      unawaited(_holeListeNach(von));
+    }
   }
 
   /// Laedt die Liste von [adresse] beim Relay nach — hoechstens eine Anfrage
@@ -1160,7 +1180,7 @@ extension Geraeteverwaltung on RealMessengerCore {
     final roh = p.geraetelisteRoh;
     if (roh == null) return null;
     final vorige = _listeVon(von);
-    final l = _nimmListe(von, roh);
+    final l = _nimmListe(von, roh, direkt: true);
     if (von != myId) _liefereNeuemGeraetNach(von, l, vorige);
     if (von != myId || l == null || identical(l, vorige)) return null;
     final gs = _eigenerSchluesselOderNull();

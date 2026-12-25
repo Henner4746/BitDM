@@ -623,6 +623,18 @@ still.
    erzeuge nur ein manipulierter Server oder jemand mit den zwoelf Woertern,
    Sicherheitsnummer vergleichen. Es bleibt bei der zuerst gesehenen Fassung,
    versandt wird nach Regel 3.
+6. **Hoechstens 64 voraus.** Eine Liste (Art 20) oder ein Stempel, die mehr
+   als 64 Epochen vor der bekannten Fassung liegen, werden nicht uebernommen
+   und nicht als Ankuendigung gemerkt. Ist noch keine Fassung bekannt, gilt
+   4096 als hoechste Epoche. Jede Epoche ist eine Aenderung an den eigenen
+   Geraeten. Eine Nutzlast mit zu hohem Stempel zaehlt wie eine ohne Stempel:
+   sie wird angezeigt, ausser die Liste ist veraltet (Regel 3).
+   Stattdessen fragt die App den Relay (Bremse wie Regel 2). **Was er auf
+   eigene Nachfrage liefert, hat keine dieser Grenzen**, auch nicht die 4096:
+   er laesst selbst nur Einzelschritte zu, ein Geraet mit vielen verpassten
+   Aenderungen holt so auf, und eine abgewiesene Liste hiesse, die Gegenstelle
+   wie eine ohne Liste zu behandeln.
+   Gezaehlt wird ab der bekannten Fassung; was schon gespeichert ist, bleibt.
 
 Nachladen nach Regel 2 hat eine eigene Bremse (eine Minute je Adresse), nicht
 die von Stufe 2: teilten sich beide eine, verbrauchte der erste Stempel einer
