@@ -50,9 +50,15 @@ class _EinstPunkt {
 }
 
 extension _EinstUebersicht on _HomeState {
+  /// OBEN, auch wenn wenig dasteht. Das Geruest darum stellt eine kurze Seite in die Mitte:
+  /// beim Suchen rutschte das Feld mit jedem Buchstaben nach unten, weil die Treffer weniger
+  /// werden, und am Rechner fing jede Gruppe woanders an (im Browser gesehen, 25.12.2026).
+  Widget _einstOben(Widget seite) => Align(
+      alignment: Alignment.topCenter, child: SizedBox(width: double.infinity, child: seite));
+
   Widget settingsScreen() {
     final frage = einstSuchCtl.text.trim();
-    return _MerktStelle(
+    return _einstOben(_MerktStelle(
       key: const ValueKey('einst-uebersicht'),
       stelle: _einstellungenStelle,
       merke: (s) => _einstellungenStelle = s,
@@ -113,7 +119,7 @@ extension _EinstUebersicht on _HomeState {
           panikZeile(),
         ],
       ])),
-    );
+    ));
   }
 
   /// Eine Gruppe in der Uebersicht: Zeichen, Name, und was gerade gilt.
@@ -238,7 +244,7 @@ extension _EinstUebersicht on _HomeState {
   Widget einstSeiteScreen(String schirm) {
     final gruppe = schirm.substring(4);
     final punkte = _einstPunkte(gruppe);
-    return _MerktStelle(
+    return _einstOben(_MerktStelle(
       key: ValueKey('einst-seite-$gruppe'),
       stelle: _einstStellen[gruppe] ?? 0,
       merke: (s) => _einstStellen[gruppe] = s,
@@ -259,7 +265,7 @@ extension _EinstUebersicht on _HomeState {
           const SizedBox(height: 3),
         ],
       ])),
-    );
+    ));
   }
 
   /// Die Zeilen eines Punkts. Kommt jemand aus der Suche, rollt die erste ins Bild und

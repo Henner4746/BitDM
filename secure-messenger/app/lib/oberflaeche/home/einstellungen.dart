@@ -782,6 +782,8 @@ extension _Einstellungen on _HomeState {
           bau: (ueber, fokus) => GestureDetector(
             onTap: () => setState(() => panic = true),
             child: Container(
+              // Wie die Karten darueber; sonst nur so breit wie ihr Text.
+              width: double.infinity,
               padding: const EdgeInsets.all(11),
               decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: ueber || fokus ? p.accHover : p.tintLine)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

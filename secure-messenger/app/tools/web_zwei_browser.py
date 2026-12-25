@@ -66,6 +66,7 @@ NEU = os.environ.get("BITDM_NEU")
 
 # BITDM_NUR=push: nur der Wechsel der Identitaet bei eingeschaltetem Browser-Push.
 # BITDM_NUR=tasten: nur Tab-Weg, Doppelklick und die Liste "Markiert".
+# BITDM_NUR=einstellungen: jede Gruppe, Suche, Zurueck, Neuladen, Tab, Sperren; breit und schmal.
 NUR = os.environ.get("BITDM_NUR")
 
 # BITDM_GPU=1: Chrome zeichnet mit der Grafikkarte (docker run --device /dev/dri). Ohne sie
@@ -501,10 +502,28 @@ class Mensch:
             n = self.finde(muster)
             if n and 60 < n["y"] < 780:
                 return self.ruhig(muster)
-            self.s.mouse.move(640, 450)
+            self.s.mouse.move(self.s.viewport_size["width"] / 2, 450)
             self.s.mouse.wheel(0, 500 if not n or n["y"] >= 780 else -300)
             time.sleep(0.3)
         raise AssertionError(f"{self.name}: nicht zu erreichen: {muster}")
+
+    def uebersicht(self) -> None:
+        """Die erste Seite der Einstellungen, auch aus einer Gruppe heraus."""
+        self.tippe("^Einstellungen$")
+        for _ in range(3):
+            time.sleep(0.8)
+            if self.finde("^Einstellung suchen"):
+                return
+            self.s.go_back()
+        raise AssertionError(f"{self.name}: die Uebersicht der Einstellungen kommt nicht")
+
+    def einstellung(self, gruppe: str, punkt: str) -> dict:
+        """Oeffnet eine Gruppe der Einstellungen und rollt darin zu [punkt]."""
+        self.uebersicht()
+        n = self.rolle_zu(gruppe)
+        self.s.mouse.click(n["x"], n["y"])
+        time.sleep(1)
+        return self.rolle_zu(punkt)
 
     def blaettere_hoch(self, muster: str) -> None:
         """Im Verlauf nach oben, bis es dasteht: was weiter weg ist, kennt auch der
@@ -694,6 +713,9 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     if NUR == "push":
         _push_wechsel(ben, proben.parent)
         return
+    if NUR == "einstellungen":
+        _einstellungen(ben)
+        return
     anna.tippe(r"^Kontakt hinzuf")
     feld = [n for n in anna.baum() if n["f"] and "suchen" not in n["t"].lower()][0]
     anna.fuelle(feld, id_ben)
@@ -845,7 +867,7 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     ben.tippe("^Einstellungen$")
     time.sleep(1)
     gut("ein verlassenes Feld ist leer", ben.steht_noch("Nur ein Entwurf") == [])
-    n = ben.rolle_zu("^Erstellen$")
+    n = ben.einstellung("^Sicherung", "^Erstellen$")
     ben.s.mouse.click(n["x"], n["y"])
     ben.warte("^Mit Dateien$")
     t0 = time.time()
@@ -878,8 +900,8 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
 
 
 def _loeschen_und_zurueck(ben: Mensch) -> None:
-    """Steht schon in den Einstellungen."""
     # ── Alles loeschen ──
+    ben.uebersicht()
     n = ben.rolle_zu("^Panik-Modus")
     ben.s.mouse.click(n["x"], n["y"])
     ben.warte("^Alles l.schen")
@@ -1011,8 +1033,7 @@ def _meldungen(anna: Mensch, ben: Mensch, art: str) -> None:
     # ── Geschlossen: Browser-Push, ab Werk aus ──
     push = ben.anstoesse
     vor = len(push())
-    ben.tippe("^Einstellungen$")
-    n = ben.rolle_zu("^Melden, wenn BitDM geschlossen")
+    n = ben.einstellung("^Meldungen & Empfang", "^Melden, wenn BitDM geschlossen")
     ben.bild("4-schalter-aus")
     gut("der Schalter nennt Google beim Namen und ist aus",
         any("Google" in x["t"] for x in ben.baum()) and ben.s.evaluate("() => localStorage.getItem('test-push')") is None)
@@ -1243,8 +1264,7 @@ def _push_wechsel(ben: Mensch, arbeit: Path) -> None:
       const a = r && await r.pushManager.getSubscription(); return a && a.endpoint; }"""
 
     def einschalten() -> str:
-        ben.tippe("^Einstellungen$")
-        n = ben.rolle_zu("^Melden, wenn BitDM geschlossen")
+        n = ben.einstellung("^Meldungen & Empfang", "^Melden, wenn BitDM geschlossen")
         ben.s.mouse.click(n["x"], n["y"])
         ende = time.time() + 40
         while time.time() < ende:
@@ -1257,6 +1277,7 @@ def _push_wechsel(ben: Mensch, arbeit: Path) -> None:
 
     def loeschen_und_neu(klebt: str) -> None:
         ben.s.evaluate("(w) => { window.testKlebt = w; }", klebt)
+        ben.uebersicht()
         n = ben.rolle_zu("^Panik-Modus")
         ben.s.mouse.click(n["x"], n["y"])
         ben.warte("^Alles l.schen")
@@ -1320,6 +1341,166 @@ def _ohne_maus(anna: Mensch) -> None:
     time.sleep(1)
     gut("und Eingabe oeffnet ihr Menue", anna.finde("^Antworten$") is None)
     anna.sage("Ohne Maus")
+
+
+# Je Gruppe der Einstellungen: ihre Zeile in der Uebersicht und etwas, das nur darin steht.
+GRUPPEN = {
+    "Identit.t & Ger.te": "^12 W.rter aufteilen",
+    "App-Sperre": "^App-Passwort",
+    "Privatsph.re": "^Lesebest.tigung",
+    "Sicherung": "^Erstellen$",
+    "Notfall": "^Panik-Wort",
+    "Meldungen & Empfang": "^Ruhezeiten",
+    "Chats & Fotos": "folgen",
+    "Verbindung": "^Verbindung pr.fen",
+    "Aussehen & Sprache": "^Schriftgr..e",
+    "Bitcoin-Wallet": "Browser",
+    "Hilfe": "^Wie |^Was |^Warum ",
+    ".ber BitDM": "Nutzungsregeln",
+}
+
+
+def _einstellungen(m: Mensch) -> None:
+    """Die Einstellungen seit dem 25.12.2026: eine Uebersicht, dahinter Gruppen."""
+    s = m.s
+    da = lambda muster: m.finde(muster) is not None  # noqa: E731
+
+    def in_gruppe(name: str, drin: str) -> None:
+        m.uebersicht()
+        n = m.rolle_zu("^" + name)
+        s.mouse.click(n["x"], n["y"])
+        m.warte(drin, 15)
+        time.sleep(0.6)
+
+    if THEMA:
+        m.chat() if not da("^Notiz an mich") else m.tippe("^Notiz an mich")
+        m.sage(f"/theme {THEMA}")
+        time.sleep(3)
+    for art, breite, hoehe in (("breit", 1280, 860), ("schmal", 390, 844)):
+        s.set_viewport_size({"width": breite, "height": hoehe})
+        time.sleep(1.5)
+        fehlt = []
+        for i, (name, drin) in enumerate(GRUPPEN.items()):
+            in_gruppe(name, drin)
+            m.bild(f"e-{THEMA or 'nocturne'}-{art}-{i:02}")
+            # DIE ZURUECK-TASTE DES BROWSERS fuehrt genau eine Seite zurueck.
+            s.go_back()
+            time.sleep(1.2)
+            if not da("^Einstellung suchen"):
+                fehlt.append(name)
+        gut(f"{art}: jede Gruppe geht auf, und Zurueck fuehrt zur Uebersicht", not fehlt, ", ".join(fehlt))
+        s.go_back()
+        time.sleep(1.2)
+        gut(f"{art}: noch einmal Zurueck fuehrt zu den Chats", not da("^Einstellung suchen") and da("^Neue Gruppe"))
+
+        # ── Suche ──
+        m.uebersicht()
+        feld = m.finde("^Einstellung suchen", feld=True)["y"]
+        for wort, ziel, drin in (("dunkel", "Erscheinungsbild", "^Schriftgr..e"),
+                                 ("Backup", "^Sicherung", "^Erstellen$")):
+            m.schreibe("^Einstellung suchen", wort)
+            time.sleep(0.8)
+            jetzt = m.finde("^Einstellung suchen", feld=True)["y"]
+            gut(f"{art}: das Suchfeld bleibt, wo es ist", abs(jetzt - feld) < 2, f"{feld:.0f} und {jetzt:.0f}")
+            m.bild(f"e-{THEMA or 'nocturne'}-{art}-suche-{wort}")
+            treffer = [n for n in m.baum() if n["k"] and re.search(ziel, n["t"], re.I)]
+            if not treffer:
+                gut(f"{art}: die Suche findet „{wort}“", False, " · ".join(n["t"][:40] for n in m.baum())[:400])
+                continue
+            s.mouse.click(treffer[0]["x"], treffer[0]["y"])
+            time.sleep(1.2)
+            gut(f"{art}: die Suche nach „{wort}“ oeffnet die Gruppe", da(drin))
+            s.go_back()
+            time.sleep(1.2)
+        m.uebersicht()
+        m.schreibe("^Einstellung suchen", "")
+
+    s.set_viewport_size({"width": 1280, "height": 860})
+    time.sleep(1.5)
+
+    # ── Nur mit der Tastatur ──
+    m.uebersicht()
+    s.evaluate("() => document.activeElement && document.activeElement.blur()")
+    gesehen = _tabs(m, 60, lambda g: "BitDM" in g and "ber" in g)
+    fehlt = [g for g in GRUPPEN if not any(re.search("^" + g, x) for x in gesehen)]
+    gut("mit Tab kommt man an jede Gruppe", not fehlt, f"fehlt {fehlt}" if fehlt else f"{len(gesehen)} Drucke")
+    for name, drin, soll in (
+            ("Privatsph.re", "^Lesebest.tigung", ["Lesebest.tigung", "Tipp"]),
+            ("App-Sperre", "^App-Passwort", ["App-Passwort"]),
+            ("Aussehen & Sprache", "^Schriftgr..e", ["Deutsch", "Nocturne", "Kontrast"])):
+        m.uebersicht()
+        for _ in range(60):
+            if re.search("^" + name, s.evaluate(FOKUS)):
+                break
+            s.keyboard.press("Tab")
+            time.sleep(0.12)
+        s.keyboard.press("Enter")
+        try:
+            m.warte(drin, 10)
+        except AssertionError:
+            gut(f"Eingabe oeffnet „{name}“", False)
+            continue
+        time.sleep(0.8)
+        gesehen = _tabs(m, 45, lambda g, soll=soll: bool(re.search(soll[-1], g)))
+        fehlt = [x for x in soll if not any(re.search(x, g) for g in gesehen)]
+        gut(f"mit Tab durch „{name}“", not fehlt,
+            f"fehlt {fehlt}, gesehen {[g[:24] for g in gesehen]}" if fehlt else f"{len(gesehen)} Drucke")
+        m.bild(f"e-{THEMA or 'nocturne'}-tab-{name[:4]}")
+        s.keyboard.press("Escape")
+        time.sleep(1)
+        gut(f"Escape verlaesst „{name}“", da("^Einstellung suchen"))
+
+    # ── Sperren, waehrend eine Gruppe offen ist, und neu laden ──
+    in_gruppe("Notfall", "^Panik-Wort")
+    s.reload()
+    m.entsperre()
+    time.sleep(1)
+    m.bild("e-nach-neuladen")
+    gut("neu geladen aus einer Gruppe: gesperrt, danach wieder bedienbar", da("^Einstellungen$"))
+    in_gruppe("App-Sperre", "^App-Passwort")
+    n = m.rolle_zu("^Sofort$|^Sofort")
+    s.mouse.click(n["x"], n["y"])
+    time.sleep(1.2)
+    if da("^Trotzdem"):
+        m.tippe("^Trotzdem")
+    if m.finde("Best.tige, dass"):
+        m.schreibe("^(App-)?Passwort", m.passwort)
+        s.keyboard.press("Enter")
+        time.sleep(3)
+    in_gruppe("Identit.t & Ger.te", "^12 W.rter aufteilen")
+    s.evaluate("""() => { Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('blur')); }""")
+    time.sleep(3)
+    s.evaluate("""() => { delete document.visibilityState;
+      document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); }""")
+    time.sleep(1.5)
+    m.bild("e-gesperrt")
+    gut("weggelegt bei offener Gruppe: gesperrt, und nichts davon ist zu lesen",
+        da("Entsperren") and not da("^12 W.rter aufteilen"))
+    # ZURUECK verlaesst hier die Seite, wie von der Chatliste aus. Nur in die Gruppe darf es nicht fuehren.
+    s.go_back()
+    time.sleep(1.5)
+    gut("Zurueck am Sperrbildschirm fuehrt nicht hinein",
+        not s.url.startswith(URL) or da("Entsperren") and not da("^12 W.rter aufteilen"), s.url)
+    if not s.url.startswith(URL):
+        s.goto(URL)
+    m.entsperre()
+    time.sleep(1)
+    m.bild("e-entsperrt")
+    gut("entsperrt: wieder bedienbar", da("^Einstellungen$"))
+    in_gruppe("Verbindung", "^Verbindung pr.fen")
+
+
+def _tabs(m: Mensch, hoechstens: int, genug) -> list[str]:
+    """Was der Reihe nach den Fokus bekommt."""
+    gesehen: list[str] = []
+    for _ in range(hoechstens):
+        m.s.keyboard.press("Tab")
+        time.sleep(0.15)
+        gesehen.append(m.s.evaluate(FOKUS))
+        if genug(gesehen[-1]):
+            break
+    return gesehen
 
 
 def _doppelklick(anna: Mensch) -> None:
@@ -1472,8 +1653,7 @@ def _alter_stand(anna: Mensch, ben: Mensch) -> None:
 def _echter_anstoss(anna: Mensch, ben: Mensch) -> None:
     """Firefox meldet sich bei Mozilla ohne Konto an. Deshalb geht hier der ganze
     Weg: Relay, Bote, Mozilla, Firefox, Meldung."""
-    ben.tippe("^Einstellungen$")
-    n = ben.rolle_zu("^Melden, wenn BitDM geschlossen")
+    n = ben.einstellung("^Meldungen & Empfang", "^Melden, wenn BitDM geschlossen")
     gut("der Schalter nennt Mozilla beim Namen", any("Mozilla" in x["t"] for x in ben.baum()))
     ben.s.mouse.click(n["x"], n["y"])
     ende, wo = time.time() + 40, None

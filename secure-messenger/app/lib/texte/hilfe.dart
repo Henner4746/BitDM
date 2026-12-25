@@ -162,9 +162,9 @@ const Map<String, Map<String, String>> texteHilfe = {
         'different person. A part you send as a message stays with them, '
         'whatever timer the chat has. On your side it turns into dots once '
         'it has arrived.\n\n'
-        'Right above it, "Remote wipe by trusted contacts" lets several of '
-        'them have a lost phone wiped together. It only works while BitDM is '
-        'unlocked and online on that phone.',
+        'Under Settings › Emergency, "Remote wipe" lets several trusted '
+        'contacts have a lost phone wiped together. It only works while BitDM '
+        'is unlocked and online on that phone.',
 
     'hilfe.kuerzel.frage': 'Keyboard shortcuts',
     'hilfe.kuerzel.titel': 'Keyboard shortcuts on the PC',
@@ -338,8 +338,8 @@ const Map<String, Map<String, String>> texteHilfe = {
         'schickst, bleibt bei ihr stehen, egal welche Frist im Chat '
         'eingestellt ist. Bei dir wird er zu Punkten, sobald er angekommen '
         'ist.\n\n'
-        'Gleich darüber lässt die „Fernlöschung durch Vertrauenskontakte“ '
-        'mehrere von ihnen ein verlorenes Telefon gemeinsam löschen. Das '
+        'Unter Einstellungen › Notfall lässt die „Fernlöschung“ mehrere '
+        'Vertrauenskontakte ein verlorenes Telefon gemeinsam löschen. Das '
         'wirkt nur, solange BitDM dort entsperrt und online ist.',
 
     'hilfe.kuerzel.frage': 'Tastenkürzel',

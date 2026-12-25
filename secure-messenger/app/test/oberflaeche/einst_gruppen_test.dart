@@ -2,6 +2,8 @@
 // Menues mit Zeichen (Henrik, 25.12.2026: "dass du die Einstellungen gruppierst, dass man die
 // einfacher findet").
 
+import 'dart:math' as math;
+
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/data.dart';
@@ -228,6 +230,52 @@ void main() {
       });
     }
   }
+
+  // Im Browser gesehen (25.12.2026): beim Suchen rutschte das Feld unter jedem Buchstaben
+  // nach unten, und jede Gruppe fing woanders an.
+  for (final (wo, groesse, geraet) in const [
+    ('AM HANDY', Size(411, 890), TargetPlatform.android),
+    ('AM RECHNER', Size(1280, 860), TargetPlatform.linux),
+  ]) {
+    testWidgets('$wo STEHT ALLES OBEN: das Suchfeld bleibt beim Tippen, wo es ist',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = geraet;
+      try {
+        await start(tester, groesse: groesse);
+        double oben(Finder f) => tester.getTopLeft(f).dy;
+        final feld = find.byKey(const ValueKey('einst-suche'));
+        final vorher = oben(feld);
+        for (final wort in ['p', 'password', 'gibt es nicht']) {
+          await suche(tester, wort);
+          expect(oben(feld), vorher, reason: wort);
+        }
+        await suche(tester, '');
+        for (final g in ['chats', 'notfall', 'aussehen']) {
+          await oeffneGruppe(tester, g);
+          expect(oben(find.descendant(
+                  of: find.byKey(ValueKey('einst-seite-$g')),
+                  matching: find.text(textFuer('en', einstGruppen[g]!).toUpperCase()))),
+              lessThan(80),
+              reason: g);
+          await zurUebersicht(tester);
+        }
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
+  testWidgets('DER PANIK-MODUS IST SO BREIT WIE DIE KARTEN DARUNTER', (tester) async {
+    await start(tester);
+    await oeffneGruppe(tester, 'notfall');
+    double breite(String text) {
+      // Die Karte: das groesste Kaestchen um den Text, das noch in der Seite liegt.
+      final karte = find.ancestor(of: find.text(text), matching: find.byType(Container));
+      return karte.evaluate().map((e) => e.size!.width).where((b) => b < 400).reduce(math.max);
+    }
+
+    expect(breite('Panic mode'), breite('Panic word'));
+  });
 
   testWidgets('AM RECHNER BLEIBT LINKS DIE CHATLISTE STEHEN', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
