@@ -291,6 +291,26 @@ void main() {
     expect(kern.weiterFuerTest!.rucksack.pakete, isEmpty);
   });
 
+  test('GEPLANT, OHNE NETZ, ZEIT UM: auf Reisen kann sie schon jemand haben, ohne '
+      'Weiterreichen ist sie sicher noch hier', () async {
+    await sitzung();
+    Future<bool> loeschbar(String text) async {
+      final id = (await kern.sendMessage(anna.adresse, text,
+              um: DateTime.now().add(const Duration(milliseconds: 200))))
+          .id;
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      await kern.nachversandRuhtFuerTest;
+      expect(kern.ablageFuerTest.nachricht(anna.adresse, kern.myId, id)!.status,
+          MessageStatus.sending);
+      return kern.loescheGeplante(anna.adresse, id);
+    }
+
+    await schalte(weiter: false);
+    expect(await loeschbar('bleibt hier'), isTrue);
+    await schalte();
+    expect(await loeschbar('auf Reisen'), isFalse);
+  });
+
   test('WAS SCHON WARTETE, geht mit dem Einschalten auf die Reise', () async {
     await schalte(weiter: false);
     await sitzung();
