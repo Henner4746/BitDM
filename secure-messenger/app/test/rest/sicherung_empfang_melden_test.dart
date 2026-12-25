@@ -5,6 +5,7 @@
 
 import 'dart:io';
 
+import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/dateien.dart';
 import 'package:bitdm/core/empfang.dart';
 import 'package:bitdm/core/nutzungsregeln.dart';
@@ -63,6 +64,14 @@ class _PushAppLehntAb extends _OhnePushApp {
   @override
   Future<void> melde({String? verteilerName}) async =>
       throw const PushException(PushHindernis.abgelehnt);
+}
+
+/// Eine Push-App nimmt die Anmeldung an und lehnt sie sofort danach ab.
+class _PushAppSagtSofortAb extends _OhnePushApp {
+  _PushAppSagtSofortAb(this.absage);
+  final void Function() absage;
+  @override
+  Future<void> melde({String? verteilerName}) async => absage();
 }
 
 /// Zwei Push-Apps, noch keine gewaehlt.
@@ -271,6 +280,17 @@ void main() {
     expect(satz, findsNothing, reason: 'eine andere Wahl macht ihn hinfaellig');
   });
 
+  testWidgets('DIE PUSH-APP SAGT SOFORT AB: der Kasten steht gleich da', (t) async {
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    a.st.push = _PushAppSagtSofortAb(a.st.pushFehlgeschlagen);
+    await tippe(t, find.text(en('bgPush')));
+    await bis(t, find.text(en('n_meldungen.pushGestoert')));
+    expect(a.st.empfangsTakt, EmpfangsTakt.push);
+    expect(a.wecker.plan.minuten, 15);
+  });
+
   testWidgets('FREMDER PUSH-SERVER: es steht bei der Einstellung', (t) async {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
@@ -328,6 +348,8 @@ void main() {
       await warte(t);
     }
     expect(a.st.empfangsTakt, EmpfangsTakt.push);
+    // Die gewaehlte App antwortet.
+    await t.runAsync(() => a.st.nimmPushEndpunkt('https://push.bitdm.net/upAbc'));
   });
 
   testWidgets('"STICK PRUEFEN" ist fuer Vorlesehilfen ein Knopf', (t) async {

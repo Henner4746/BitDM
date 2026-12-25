@@ -25,6 +25,9 @@ class _Push extends PushAnbindung {
   _Push() : super(beiEndpunkt: (_) {}, beiAnstoss: () {}, beiAbmeldung: () {});
   PushHindernis? hindernis;
   int gemeldet = 0;
+
+  /// Was der Verteiler tut, noch bevor die Anmeldung zurueckkehrt.
+  void Function()? beimMelden;
   @override
   Future<void> starte() async {}
   @override
@@ -32,6 +35,7 @@ class _Push extends PushAnbindung {
     gemeldet++;
     final h = hindernis;
     if (h != null) throw PushException(h);
+    beimMelden?.call();
   }
 
   @override
@@ -449,6 +453,47 @@ void main() {
       await ruhig();
       expect(a.st.pushGestoert, isTrue);
       expect(a.wecker.plan.minuten, 15);
+    });
+
+    test('lehnt die Push-App gleich beim Einschalten ab, steht es da', () async {
+      await a.st.boot();
+      a.st.push = _Push()..beimMelden = a.st.pushFehlgeschlagen;
+      await a.st.setzeEmpfangsTakt(EmpfangsTakt.push);
+      expect(a.st.empfangsTakt, EmpfangsTakt.push);
+      expect(a.st.pushGestoert, isTrue);
+      expect(a.wecker.plan.minuten, 15);
+      // Eine andere Wahl macht es hinfaellig.
+      await a.st.setzeEmpfangsTakt(EmpfangsTakt.stunde);
+      a.st.pushFehlgeschlagen();
+      expect(a.st.pushGestoert, isFalse);
+      expect(a.wecker.plan.minuten, 60);
+    });
+
+    test('schweigt die Push-App, steht es nach einer Weile da', () async {
+      a.st.pushGeduld = const Duration(milliseconds: 300);
+      await a.st.boot();
+      a.st.push = _Push();
+      await a.st.setzeEmpfangsTakt(EmpfangsTakt.push);
+      expect(a.st.pushGestoert, isFalse, reason: 'noch kann sie antworten');
+      await ruhig(500);
+      expect(a.st.pushGestoert, isTrue);
+      expect(a.wecker.plan.minuten, 15);
+      // Antwortet sie doch noch, ist alles gut.
+      await a.st.nimmPushEndpunkt('https://push.bitdm.net/upAbc');
+      expect(a.st.pushGestoert, isFalse);
+      expect(a.wecker.plan.minuten, 240);
+    });
+
+    test('hat sie geantwortet, bleibt es dabei', () async {
+      a.st.pushGeduld = const Duration(milliseconds: 300);
+      await a.st.boot();
+      a.st.push = _Push()
+        ..beimMelden =
+            () => unawaited(a.st.nimmPushEndpunkt('https://push.bitdm.net/upAbc'));
+      await a.st.setzeEmpfangsTakt(EmpfangsTakt.push);
+      await ruhig(500);
+      expect(a.st.pushGestoert, isFalse);
+      expect(a.wecker.plan.minuten, 240);
     });
 
     test('abgemeldet heisst 15 Minuten, nicht "aus"', () async {

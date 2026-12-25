@@ -1566,6 +1566,15 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Der Verteiler nutzt einen fremden Server; von dort kommt kein Anstoss.
   bool pushFremd = false;
 
+  /// [setzeEmpfangsTakt] meldet BitDM gerade beim Verteiler an. Die Stufe steht
+  /// erst danach auf "Anstoss", eine Absage kann aber schon vorher kommen.
+  bool _pushMeldetAn = false;
+
+  /// So lange darf der Verteiler auf die Anmeldung schweigen. Danach gilt der
+  /// Anstoss als gestoert, bis doch noch ein Endpunkt kommt. Kuerzer nur im Test.
+  Duration pushGeduld = const Duration(seconds: 20);
+  Timer? _pushFrist;
+
   /// Alle weiteren Texte fuer Meldungen, in der Sprache des Nutzers.
   Meldetexte get meldetexte => _meldetexte;
   Meldetexte _meldetexte = const Meldetexte();
@@ -1650,6 +1659,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     final alt = pushEndpunkt;
     final war = empfangsTakt.angestossen || alt != null;
     if (alt != null) _pushVorbei.add(alt.hashCode);
+    _pushFrist?.cancel();
     pushEndpunkt = null;
     pushFremd = pushGestoert = false;
     empfangsTakt = EmpfangsTakt.vonMinuten(KeyVault.empfangsTaktAbWerk);
@@ -1665,13 +1675,17 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // "Anstoss" — und es liefe nichts. Ein Zustand, den der Nutzer nicht von
     // einem echten unterscheiden kann und der erst auffaellt, wenn tagelang
     // keine Nachricht kommt.
-    if (takt.angestossen && !vorher.angestossen) {
-      await _startePush(verteiler: verteiler);
-    }
-
     final t = tresor;
-    if (t != null) await t.setzeEmpfangsTakt(takt.minuten);
-    empfangsTakt = takt;
+    try {
+      if (takt.angestossen && !vorher.angestossen) {
+        _pushMeldetAn = true;
+        await _startePush(verteiler: verteiler);
+      }
+      if (t != null) await t.setzeEmpfangsTakt(takt.minuten);
+      empfangsTakt = takt;
+    } finally {
+      _pushMeldetAn = false;
+    }
     if (!takt.an) await _beendeHintergrundempfang();
 
     // Beim Wegwechseln erst danach abmelden: waere es davor, und das
@@ -1780,9 +1794,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     pushEndpunkt = null;
     pushFremd = pushGestoert = false;
     await p.meldeNeu(verteilerName: verteiler);
+    _wartAufPushApp();
   }
 
   Future<void> _beendePush() async {
+    _pushFrist?.cancel();
     pushEndpunkt = null;
     pushFremd = pushGestoert = false;
     // ERST beim Relay loeschen, DANN beim Verteiler abmelden. Andersherum
@@ -1824,6 +1840,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       notifyListeners();
       return;
     }
+    _pushFrist?.cancel();
     pushEndpunkt = endpunkt;
     pushFremd = pushGestoert = false;
     if (letzterFehler == 'pushFremd') letzterFehler = null;
@@ -6443,6 +6460,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _hintergrundSperre?.cancel();
     _verfallTakt?.cancel();
     _empfangsTimer?.cancel();
+    _pushFrist?.cancel();
     _fernTakt?.cancel();
     _restTakt?.cancel();
     _sucheNach?.cancel();

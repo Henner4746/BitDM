@@ -30,7 +30,7 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.hindernis':
         'Live receiving is not running right now: Android stopped it. For now BitDM checks every 15 minutes. It tries again the next time you put the app away.',
     'n_meldungen.pushGestoert':
-        'Push is not working right now: the push app does not answer or is gone. For now BitDM checks every 15 minutes itself. Open ntfy once, or choose another way here.',
+        'Push is not working right now: the push app refuses, does not answer or is gone. For now BitDM checks every 15 minutes itself. Open ntfy once, or choose another way here.',
     'n_meldungen.anstossGesperrt':
         'With push, BitDM at least tells you that a message may be waiting.',
 
@@ -108,7 +108,7 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.hindernis':
         'Der ständige Empfang läuft gerade nicht: Android hat ihn beendet. BitDM sieht solange alle 15 Minuten nach. Beim nächsten Weglegen der App versucht es BitDM neu.',
     'n_meldungen.pushGestoert':
-        'Der Anstoß geht gerade nicht: Die Push-App antwortet nicht oder ist weg. BitDM sieht solange selbst alle 15 Minuten nach. Öffne ntfy einmal oder wähle hier einen anderen Weg.',
+        'Der Anstoß geht gerade nicht: Die Push-App lehnt ab, antwortet nicht oder ist weg. BitDM sieht solange selbst alle 15 Minuten nach. Öffne ntfy einmal oder wähle hier einen anderen Weg.',
     'n_meldungen.anstossGesperrt':
         'Beim Anstoß sagt BitDM dir aber Bescheid, dass vielleicht eine Nachricht wartet.',
 

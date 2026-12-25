@@ -268,6 +268,7 @@ extension HintergrundEmpfang on AppState {
     if (p == null || !empfangsTakt.angestossen || !hatIdentitaet) return;
     try {
       await p.melde();
+      _wartAufPushApp();
     } on PushException {
       pushFehlgeschlagen();
     } on Object {
@@ -275,9 +276,18 @@ extension HintergrundEmpfang on AppState {
     }
   }
 
-  /// Der Verteiler nimmt BitDM nicht an.
+  /// ANTWORTET DER VERTEILER GAR NICHT, sagt es sonst niemand: Android stellt
+  /// einer App, die nach dem Installieren nie geoeffnet wurde, nichts zu.
+  void _wartAufPushApp() {
+    _pushFrist?.cancel();
+    if (_entsorgt || pushEndpunkt != null || pushGestoert) return;
+    _pushFrist = Timer(pushGeduld, pushFehlgeschlagen);
+  }
+
+  /// Der Verteiler nimmt BitDM nicht an, oder er schweigt.
   void pushFehlgeschlagen() {
-    if (!empfangsTakt.angestossen || pushGestoert) return;
+    _pushFrist?.cancel();
+    if (!(empfangsTakt.angestossen || _pushMeldetAn) || pushGestoert) return;
     pushGestoert = true;
     notifyListeners();
   }
