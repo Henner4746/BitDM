@@ -854,8 +854,11 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
                     labelText: s.t('beitrittCode'),
                     hintText: 'ABCD-EFGH-IJKL-MNOP',
                     errorText: _fehler,
+                    // Sonst fehlt in einer schmalen Liste gerade, wie lang der Code ist.
+                    errorMaxLines: 4,
                   )
-                : InputDecoration(hintText: 'ABCD-EFGH-IJKL-MNOP', errorText: _fehler),
+                : InputDecoration(
+                    hintText: 'ABCD-EFGH-IJKL-MNOP', errorText: _fehler, errorMaxLines: 4),
             onSubmitted: (_) => _bestaetigen(),
           )),
           const SizedBox(height: 10),
@@ -871,6 +874,10 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
           TextButton(
             key: const ValueKey('beitritt-zuruecksetzen'),
             onPressed: _laeuft ? null : _zuruecksetzen,
+            // Auf einer Linie mit der Frage darueber.
+            style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                alignment: AlignmentDirectional.centerStart),
             child: Text(s.t('beitrittZuruecksetzen'),
                 style: s.text(12.5, p.tintInk, fett: true)),
           ),

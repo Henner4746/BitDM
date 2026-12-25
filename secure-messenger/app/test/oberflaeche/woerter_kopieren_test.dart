@@ -13,6 +13,7 @@ import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/geheime_ablage.dart';
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/home.dart' show Home;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -137,6 +138,38 @@ void main() {
     await woerterNotiert(tester);
     await warte(tester);
     expect(find.text('SKIP FOR NOW'), findsOneWidget);
+  });
+
+  testWidgets('NACH DER FRIST STEHT DER HINWEIS NICHT WIEDER DA, wenn man die Woerter noch '
+      'einmal zeigt', (tester) async {
+    addTearDown(() => Home.jetzt = DateTime.now);
+    await bisZuDenWoertern(tester);
+    await tester.tap(knopf);
+    await warte(tester);
+    expect(hinweis, findsOneWidget);
+
+    Future<void> hinUndZurueck() async {
+      await tester.ensureVisible(find.text('I WROTE THEM DOWN'));
+      await tester.tap(find.text('I WROTE THEM DOWN'));
+      await warte(tester);
+      expect(hinweis, findsNothing);
+      final liste = find.byKey(const ValueKey('probe-liste'));
+      await tester.ensureVisible(liste);
+      await tester.tap(liste);
+      await warte(tester);
+      expect(knopf, findsOneWidget);
+    }
+
+    // Vorher gilt er noch, mit dem Rest der Zeit.
+    Home.jetzt = () => DateTime.now().add(const Duration(seconds: 40));
+    await hinUndZurueck();
+    expect(hinweis, findsOneWidget);
+    expect(hinweisText(tester), matches(RegExp(r'\b(1\d|20) s\b')));
+
+    Home.jetzt = () => DateTime.now().add(const Duration(seconds: 61));
+    await hinUndZurueck();
+    expect(hinweis, findsNothing, reason: 'die Ablage ist laengst leer');
+    await tester.pump(const Duration(seconds: 61));
   });
 
   testWidgets('IM FENSTER: Knopf und Hinweis stehen bei den Woertern, und '

@@ -37,7 +37,7 @@ extension _Identitaet on _HomeState {
       screen = 'creating';
       _anlegenGescheitert = false;
       wiped = false;
-      woerterKopiert = 0;
+      woerterKopiert = null;
       _probe = null;
       _probeFalsch = const [];
       _probeGeschafft = false;
@@ -95,7 +95,7 @@ extension _Identitaet on _HomeState {
     await st.geheimnisSichtbar(true);
     // Ob in DIESEM Dialog schon kopiert wurde — fuer den Hinweis darunter.
     // Lokal und nicht im _HomeState: jedes Oeffnen faengt ohne an.
-    var kopiert = 0;
+    DateTime? kopiert;
     try {
       if (!mounted) return;
       await showDialog<void>(
@@ -114,7 +114,7 @@ extension _Identitaet on _HomeState {
                   _woerterListe(woerter, imDialog: true),
                   const SizedBox(height: 12),
                   ..._woerterKopierknopf(woerter, kopiert, () {
-                    if (ctx.mounted) neu(() => kopiert++);
+                    if (ctx.mounted) neu(() => kopiert = Home.jetzt());
                   }),
                 ]),
               ),
@@ -216,12 +216,16 @@ extension _Identitaet on _HomeState {
   /// geschehen ist. Nur wo die Ablage nicht sicher geleert wird (im Browser),
   /// bleibt er stehen, denn dort gilt er weiter.
   ///
-  /// [kopiert] zaehlt mit: jedes Kopieren beginnt die Frist von vorn.
+  /// [kopiert]: wann zuletzt. Jedes Kopieren beginnt die Frist von vorn, ein
+  /// neues Bild derselben Woerter nicht.
   ///
   /// NICHT HERVORGEHOBEN (accent: false): der Hauptweg bleibt Papier, und auf
   /// 'phrase' ist der Hauptknopf "Habe ich notiert".
   List<Widget> _woerterKopierknopf(
-      List<String> woerter, int kopiert, VoidCallback danach) {
+      List<String> woerter, DateTime? kopiert, VoidCallback danach) {
+    final rest = kopiert == null || !GeheimeAblage.leertSicher
+        ? null
+        : GeheimeAblage.frist - Home.jetzt().difference(kopiert);
     return [
       KeyedSubtree(
         key: const ValueKey('woerter-kopieren'),
@@ -245,17 +249,17 @@ extension _Identitaet on _HomeState {
           weight: FontWeight.w400,
         )),
       ),
-      if (kopiert > 0)
+      if (kopiert != null && (rest == null || rest > Duration.zero))
         _Fluechtig(
           key: ValueKey('kopiert-$kopiert'),
-          dauer: GeheimeAblage.leertSicher ? GeheimeAblage.frist : null,
+          dauer: rest,
           child: Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Semantics(
               liveRegion: true,
               child: Text(
                 t(GeheimeAblage.leertSicher ? 'copiedWords' : 'copiedWordsWeb')
-                    .replaceFirst('{s}', '${GeheimeAblage.frist.inSeconds}'),
+                    .replaceFirst('{s}', '${((rest?.inMilliseconds ?? 0) / 1000).ceil()}'),
                 key: const ValueKey('woerter-kopiert'),
                 style: mono(size: 11, color: p.tintInk, height: 1.5),
               ),
@@ -710,7 +714,7 @@ extension _Identitaet on _HomeState {
         _woerterListe(woerter),
         const SizedBox(height: 12),
         ..._woerterKopierknopf(woerter, woerterKopiert, () {
-          setState(() => woerterKopiert++);
+          setState(() => woerterKopiert = Home.jetzt());
         }),
         const SizedBox(height: 12),
         Text(t('phraseSub'),
