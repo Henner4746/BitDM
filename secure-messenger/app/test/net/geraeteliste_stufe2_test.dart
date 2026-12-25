@@ -283,6 +283,8 @@ void main() {
   group('Der Relay kennt die eigene Liste ploetzlich nicht mehr', () {
     test('DIE GEMERKTE FASSUNG GILT WEITER — auch gegen eine aeltere danach',
         () async {
+      // Ein Relay bis 2.3.1, der sie nicht wieder annimmt.
+      lage.nurFassungEinsAlsAnlage = true;
       await bieteGeraet5An();
       final eins = eigeneListe();
       final gs5 = PrivateKey.generate();
@@ -349,6 +351,51 @@ void main() {
           reason: 'eine zweite Fassung 1 saehe fuer Kontakte aus wie ein '
               'Widerspruch');
       expect(kern.relayVerschweigtListe, isNull);
+    });
+
+    test('EINE SPAETERE FASSUNG BEKOMMT ER AUCH WIEDER, und die Schluessel '
+        'werden neu hinterlegt', () async {
+      final gs5 = PrivateKey.generate();
+      final e5 = GeraeteEintrag(5, rohOeffentlich(gs5), '');
+      final beide = [...eigeneListe().geraete, e5];
+      await nimmFassung(await eigeneFassung(2, beide));
+      // Unterschrieben von einem ANDEREN Geraet der Liste.
+      final drei = await eigeneFassung(3, beide, mit: (5, gs5));
+      await nimmFassung(drei);
+      await neuVerbinden();
+      final anmeldungen = lage.anmeldungen.length;
+
+      lage.listen.remove(kern.myId);
+      await neuVerbinden();
+      expect(eigeneListe().roh, drei.roh, reason: 'Zeichen fuer Zeichen');
+      expect(kern.connectionState, ConnectionState.online);
+      expect(kern.relayVerschweigtListe, isNull);
+      expect(lage.anmeldungen.length, anmeldungen + 1,
+          reason: 'ohne Liste speichert der Relay keinen Geraetenachweis am '
+              'signierten Prekey — er muss ihn noch einmal bekommen');
+
+      await neuVerbinden();
+      expect(lage.anmeldungen.length, anmeldungen + 1,
+          reason: 'aber nicht bei jedem Verbinden');
+    });
+
+    test('EINE FASSUNG, MIT DER SICH IHR UNTERZEICHNER ABMELDETE, reicht die '
+        'App nicht ein — die naechste Aenderung schon', () async {
+      final gs5 = PrivateKey.generate();
+      final ichHier = eigeneListe().geraete;
+      await nimmFassung(await eigeneFassung(
+          2, [...ichHier, GeraeteEintrag(5, rohOeffentlich(gs5), '')]));
+      await nimmFassung(await eigeneFassung(3, ichHier, mit: (5, gs5)));
+
+      lage.listen.remove(kern.myId);
+      await neuVerbinden();
+      expect(lage.listen[kern.myId], isNull,
+          reason: 'der Relay koennte die zweite Unterschrift nicht pruefen');
+      expect(kern.connectionState, ConnectionState.online);
+      expect(kern.relayVerschweigtListe, 3);
+
+      await kern.meldeAlleAnderenAb();
+      expect(eigeneListe().epoche, 4);
     });
   });
 

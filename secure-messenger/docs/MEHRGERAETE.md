@@ -1362,7 +1362,8 @@ Alle nach der Regel "technisch staerkste Loesung", alle umkehrbar:
    die Unterschrift dann gegen den Schluessel aus der vorigen Fassung.
 6. **Nie zurueck hinter eine gesehene Epoche,** und eine einmal gesehene Liste
    gilt fuer diese Adresse auch dann weiter, wenn der Relay ploetzlich keine
-   mehr kennt. Sonst koennte er sich als alt ausgeben.
+   mehr kennt. Sonst koennte er sich als alt ausgeben. Die eigene reicht die
+   App ihm dann wieder ein (`GERAETEABMELDUNG.md` §8.3 Punkt 2).
 7. **Neuer Schluessel unter alter Kennung verwirft die alte Sitzung.** Der
    Filter nach Kennung allein saehe ein ersetztes Geraet nicht.
 8. **Bei Fremden, die zum ersten Mal schreiben, fragt die App die Liste nicht

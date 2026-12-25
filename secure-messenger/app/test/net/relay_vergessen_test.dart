@@ -117,11 +117,13 @@ void main() {
     expect(await beimRelay(), 1);
     expect(alice.core.relayVerschweigtListe, isNull);
 
-    // Eine spaetere nicht: dann warnt die App, und schreiben geht trotzdem.
+    // Eine spaetere auch, und danach geht es mit ihr genau so weiter.
     await alice.core.meldeAlleAnderenAb();
     expect(await beimRelay(), 2);
     await verliereUndVerbinde();
-    expect(await beimRelay(), 0);
-    expect(alice.core.relayVerschweigtListe, 2);
+    expect(await beimRelay(), 2);
+    expect(alice.core.relayVerschweigtListe, isNull);
+    await alice.core.meldeAlleAnderenAb();
+    expect(await beimRelay(), 3);
   }, timeout: const Timeout(Duration(minutes: 2)));
 }

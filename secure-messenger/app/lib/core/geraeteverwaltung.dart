@@ -293,7 +293,7 @@ extension Geraeteverwaltung on RealMessengerCore {
     // Relay sie nicht ausliefert ([_vergleicheMitRelay]).
     final gemerkt = _listeVon(myId);
     if (roh == null && gemerkt != null) {
-      roh = await _reicheErsteFassungNach(relay, gemerkt);
+      roh = await _reicheListeNach(relay, gemerkt);
     } else if (roh == null) {
       final angelegt = await _legeListeAn(relay);
       if (angelegt == null) return _ohneListe();
@@ -331,23 +331,37 @@ extension Geraeteverwaltung on RealMessengerCore {
   }
 
   /// Der Relay kennt die gemerkte Liste [gemerkt] nicht (neue Datenbank, ein
-  /// anderer Relay): FASSUNG 1 bekommt er wieder, Zeichen fuer Zeichen
-  /// dieselbe. Eine spaetere nimmt er ohne ihre Vorgaenger nicht an (§8.3).
+  /// anderer Relay): er bekommt sie wieder, Zeichen fuer Zeichen dieselbe —
+  /// auch eine spaetere als Fassung 1 (§8.3). Ein aelterer Relay nimmt nur
+  /// Fassung 1; dann gilt die gemerkte, und "Geraete verwalten" warnt.
   /// Rueckgabe: was er danach ausliefert, oder null.
-  Future<Map<String, Object?>?> _reicheErsteFassungNach(
+  Future<Map<String, Object?>?> _reicheListeNach(
       RelayClient relay, Geraeteliste gemerkt) async {
     final gs = _eigenerSchluesselOderNull();
-    if (gemerkt.epoche != 1 || gs == null || !gemerkt.enthaelt(geraetId, gs)) {
-      return null;
-    }
+    if (gs == null || !gemerkt.enthaelt(geraetId, gs)) return null;
+    // Von einem Geraet unterschrieben, das sich damit selbst abmeldete: ohne
+    // die Fassung davor kann der Relay sie nicht pruefen und nimmt sie nicht.
+    if (gemerkt.schluesselVon(gemerkt.unterzeichner) == null) return null;
     try {
       await relay.setzeGeraeteliste(gemerkt);
     } on RelayException {
-      // Kennt er keine Listen oder war jemand schneller: die gemerkte gilt.
+      // Kennt er keine Listen, nimmt er sie nicht oder war jemand schneller:
+      // die gemerkte gilt.
       return null;
     }
+    _meldeSchluesselNeuAn();
     return relay.holeGeraeteliste(myId);
   }
+
+  /// Beim naechsten Verbinden (oder gleich, wenn es gerade laeuft) die
+  /// Schluessel neu hinterlegen: den Geraetenachweis am signierten Prekey
+  /// speichert der Relay nur, solange er eine Liste hat (§12.5 a). Meldete
+  /// sich dieses Geraet dort ohne Liste an, fehlt er.
+  ///
+  /// NUR DIESER EINE VERMERK, nicht [_vergissAnmeldung]: welche
+  /// Einmalschluessel der Relay schon hatte, muss stehen bleiben — er gab sie
+  /// sonst ein zweites Mal aus.
+  void _meldeSchluesselNeuAn() => _loescheMeta('relay_prekey_count');
 
   /// Ohne Geraeteliste (alter Relay, Attrappe): alles wie vorher.
   bool _ohneListe() {
@@ -585,7 +599,8 @@ extension Geraeteverwaltung on RealMessengerCore {
     if (store == null) throw const NotInitializedException();
     final relay = _relay ?? _httpRelay();
     for (var versuch = 0;; versuch++) {
-      final alt = _nimmListe(myId, await relay.holeGeraeteliste(myId));
+      final roh = await relay.holeGeraeteliste(myId);
+      final alt = _nimmListe(myId, roh);
       if (alt == null) throw const RelayException('keine Geraeteliste');
       final neu = Geraeteliste.unterschreibe(
         identitaet: store.identity,
@@ -601,6 +616,7 @@ extension Geraeteverwaltung on RealMessengerCore {
         rethrow;
       }
       _uebernimmEigeneListe(neu);
+      if (roh == null) _meldeSchluesselNeuAn();
       if (neu.kennungen.contains(geraetId)) _wirdMitglied(neu);
       _meldeGeraete();
       final verteilung = _verbreiteListe(neu, alt: alt);

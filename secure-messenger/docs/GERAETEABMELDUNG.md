@@ -224,7 +224,7 @@ Reihenfolge per Einfuegereihenfolge:
 | Feld | Regel |
 |---|---|
 | `adresse` | die 56-Zeichen-Adresse in Normalform |
-| `epoche` | Ganzzahl `1 <= e <= 2^53`, je Aenderung **genau +1** |
+| `epoche` | Ganzzahl `1 <= e <= 2^53`, je Aenderung **genau +1**; was angenommen wird, begrenzen §8.3 Punkt 2 und §12.3 Regel 6 |
 | `geraete` | 1 bis `GERAETE_MAX` Eintraege `[device_id, schluessel, info]`, nach `device_id` streng aufsteigend; `device_id` 1..127; `schluessel` 32 Byte; kein Schluessel doppelt |
 | `info` | base64 von `nonce(12) ‖ AES-256-GCM(json {"n": Name, "s": seit})`, Schluessel `HKDF(seed, "bitdm device info v1")`. Der Relay sieht nur Rauschen; jedes eigene Geraet liest es. Hoechstens 512 Zeichen, darf leer sein. |
 | `unterzeichner` | `device_id` des Geraets, das diese Fassung signiert hat. Steht in `geraete` — ausser ein Mitglied meldet sich selbst ab, dann stand es in der vorigen Fassung |
@@ -240,8 +240,24 @@ signierten Bytes; der Relay prueft, dass sie kanonisch ist.
 Gegeben die gespeicherte Fassung `alt` (oder keine) und die eingereichte `neu`:
 
 1. `sig_identitaet` muss gegen die Adresse aufgehen. Sonst 403.
-2. **Keine Liste da:** nur `epoche = 1` und `neu.geraete == [unterzeichner]`
-   (Anlage). `sig_geraet` gegen dessen eigenen Schluessel.
+2. **Keine Liste da** (Anlage): `epoche` hoechstens 4096
+   (`EPOCHE_ANLAGE_MAX`), sonst 409. Der Unterzeichner steht in `neu`, sonst
+   403; `sig_geraet` gegen seinen Schluessel dort.
+   - `epoche = 1`: nur mit `neu.geraete == [unterzeichner]`.
+   - `epoche > 1`: eine Fassung, die dieser Relay verloren hat oder nie
+     kannte (neue Datenbank, anderer Relay). Sie darf mehrere Geraete nennen.
+     Bis 2.3.1 nahm der Relay hier nur Fassung 1 an; dann blieben Hinzufuegen
+     und Abmelden dort fuer immer bei 409, weil die App hinter ihre Fassung
+     nicht zurueckgeht (§8.7).
+
+   "Keine Liste da" heisst wirklich keine: sie bleibt nach einer Abmeldung
+   und nach "Alles loeschen" stehen und ist damit zugleich der Merker fuer die
+   letzte Epoche, bis zu ihrer Frist (`GERAETELISTE_TTL`, ein Jahr ohne
+   Geraet). So lange gilt Punkt 3.
+
+   Hat ein Relay seine Liste verloren, gilt dort die erste, die eingereicht
+   wird. Kontakte und eigene Geraete, die eine hoehere kennen, bleiben bei
+   ihrer.
 3. **Liste da:** `neu.epoche == alt.epoche + 1`, sonst 409.
    - Steht der Unterzeichner in `alt` und in `neu` **mit demselben
      Schluessel** (oder fehlt er in `neu`, weil er sich selbst abmeldet):
@@ -330,9 +346,13 @@ gibt es keinen passenden Nachweis, und 80 Bit lassen sich nicht durchprobieren.
   - Keine Liste, und dieses Geraet kennt auch keine: Fassung 1 mit sich
     allein anlegen.
   - Keine Liste, aber dieses Geraet kennt eine: die gemerkte gilt weiter
-    (`MEHRGERAETE.md` §16.3 Punkt 6). Fassung 1 bekommt der Relay unveraendert
-    wieder; bei einer spaeteren warnt "Geraete verwalten" (§12.4). Der Merker
-    geht nie zurueck.
+    (`MEHRGERAETE.md` §16.3 Punkt 6), und der Relay bekommt sie unveraendert
+    wieder (§8.3 Punkt 2). Danach hinterlegt die App ihre Schluessel dort
+    einmal neu: den Nachweis aus §12.5 (a) speichert ein Relay nur, wenn er
+    die Liste hat. Nimmt er sie nicht an (bis 2.3.1 alles nach Fassung 1),
+    warnt "Geraete verwalten" (§12.4). Dasselbe gilt fuer eine Fassung, mit der
+    sich ihr Unterzeichner selbst abgemeldet hat; dort hilft die naechste
+    Aenderung. Der Merker geht nie zurueck.
   - Selbst drin (Kennung UND Geraeteschluessel): weiter wie bisher, Merker
     `geraeteliste_mitglied = epoche`.
   - Nicht drin, Merker gesetzt, Epoche hoeher: **abgemeldet** (unten).
