@@ -142,8 +142,9 @@ laufen, `server/tools/push_bote_probe.py` den Boten allein.
   schließen, Nachricht schicken, die Meldung kommt.
 * **Chrome mit nachgemachtem Push-Dienst:** genau ein Anstoß, leer und gültig
   unterschrieben, Meldung in der Sprache von BitDM, Antippen öffnet die App.
-* **Die Unit** unter systemd 257, samt einem Aufruf an den echten Dienst von Mozilla.
-* **Nicht erprobt:** die echten Dienste von Google und Apple.
+* **Die Unit** unter systemd 257 und unter systemd 249 mit Kernel 5.15 (Ubuntu 22.04).
+  Mozilla, Google und Apple antworten dem Boten.
+* **Nicht erprobt:** eine Meldung über Google oder Apple bis auf ein Gerät.
 * **Nicht auf einem iPhone erprobt.** Apple verlangt dort die Web-App auf dem
   Home-Bildschirm (ab iOS 16.4). BitDM sagt das am Schalter.
 
