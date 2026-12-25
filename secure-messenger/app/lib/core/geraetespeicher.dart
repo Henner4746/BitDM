@@ -5,6 +5,7 @@
 // EINE EIGENE DATEI, damit die Wallet sie benutzen kann, ohne an den
 // Identitaetsspeicher zu kommen (wallet_ohne_identitaet_test.dart).
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart'
@@ -177,7 +178,7 @@ class NichtFestgeschrieben implements Exception {
 }
 
 const _festKanal = MethodChannel('bitdm/speicher');
-Future<void> _festReihe = Future<void>.value();
+Future<void>? _festLauf;
 
 /// Fuehrt [aenderung] aus und kehrt erst zurueck, wenn sie AUF DER PLATTE steht.
 ///
@@ -188,20 +189,25 @@ Future<void> _festReihe = Future<void>.value();
 /// Steht sie nicht dort, gilt fuer [schluessel] wieder der alte Stand, und es
 /// kommt [NichtFestgeschrieben]. Ohne [schluessel] (alles loeschen) bleibt es
 /// im Arbeitsspeicher geloescht.
-Future<void> _fest(String? schluessel, Future<void> Function() aenderung) {
+Future<void> _fest(String? schluessel, Future<void> Function() aenderung) async {
   if (!_auf(TargetPlatform.android)) return aenderung();
   Future<T?> frage<T>(String was, [String? vorher]) =>
       _festKanal.invokeMethod<T>(was, {'schluessel': schluessel, 'vorher': vorher});
   // NACHEINANDER: sonst naehme das Zuruecknehmen des einen dem anderen seinen
   // Eintrag weg.
-  final lauf = _festReihe.then((_) async {
+  while (_festLauf != null) {
+    await _festLauf;
+  }
+  final fertig = Completer<void>();
+  _festLauf = fertig.future;
+  try {
     // Ohne den Kanal ist das kein Android, sondern ein Test.
     String? vorher;
     if (schluessel != null) {
       try {
         vorher = await frage<String>('stand');
       } on MissingPluginException {
-        return aenderung();
+        return await aenderung();
       }
     }
     await aenderung();
@@ -212,9 +218,10 @@ Future<void> _fest(String? schluessel, Future<void> Function() aenderung) {
       return;
     }
     if (gut != true) throw const NichtFestgeschrieben();
-  });
-  _festReihe = lauf.then((_) {}, onError: (_) {});
-  return lauf;
+  } finally {
+    _festLauf = null;
+    fertig.complete();
+  }
 }
 
 /// Schreibt [wert]. JEDES SCHREIBEN GEHT HIER DURCH, siehe [_fest].
