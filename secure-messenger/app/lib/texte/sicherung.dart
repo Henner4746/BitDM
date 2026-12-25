@@ -14,7 +14,7 @@ const Map<String, Map<String, String>> texteSicherung = {
     // "Mit Dateien", und die Grenze war erreicht.
     'sicherung.ohneTitel': 'Not all files are included',
     'sicherung.ohneText':
-        'Only 100 MB of files fit into a backup. These are missing. Save them separately if you still need them:',
+        'These files are missing: either they did not fit, since a backup holds only 100 MB of files, or the copy on this device is damaged. If you still need them, save them separately or get them again:',
     'sicherung.ohneMehr': 'and {n} more',
     'sicherung.laeuftEin':
         'Restoring the backup … With many files this can take a while. Please leave BitDM open.',
@@ -38,7 +38,7 @@ const Map<String, Map<String, String>> texteSicherung = {
         'Die Sicherung ließ sich nicht einspielen.',
     'sicherung.ohneTitel': 'Nicht alle Dateien sind dabei',
     'sicherung.ohneText':
-        'In eine Sicherung passen nur 100 MB an Dateien. Diese hier fehlen darin. Speichere sie einzeln, wenn du sie noch brauchst:',
+        'Diese Dateien fehlen darin: Entweder passten sie nicht mehr hinein, denn es gehen nur 100 MB an Dateien, oder die Kopie auf diesem Gerät ist beschädigt. Brauchst du sie noch, speichere sie einzeln oder hol sie neu:',
     'sicherung.ohneMehr': 'und {n} weitere',
     'sicherung.laeuftEin':
         'Sicherung wird eingespielt … Mit vielen Dateien dauert das etwas. Lass BitDM so lange offen.',
