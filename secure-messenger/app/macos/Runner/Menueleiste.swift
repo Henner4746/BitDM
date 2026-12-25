@@ -94,8 +94,8 @@ final class Menueleiste: NSObject {
 
   /// Dieselbe Blase mit einem Schloss darin: Buegel und Kasten.
   private static let bildGesperrt = zeichne([
-    [(9, 9), (9, 5.5), (15, 5.5), (15, 9), (13, 9), (13, 7.5), (11, 7.5), (11, 9)],
-    [(7.5, 9), (16.5, 9), (16.5, 15), (7.5, 15)],
+    [(8.5, 9), (8.5, 5), (15.5, 5), (15.5, 9), (13.5, 9), (13.5, 7), (10.5, 7), (10.5, 9)],
+    [(7, 9), (17, 9), (17, 15.5), (7, 15.5)],
   ])
 
   /// Die Blase, aus der [loecher] ausgeschnitten sind.

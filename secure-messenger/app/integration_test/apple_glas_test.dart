@@ -188,6 +188,21 @@ void main() {
       await tippe(text('Für mich löschen').last);
       await bild('rueckfrage');
       await tippe(text('Abbrechen').last);
+      // Das kleine Fenster fuer Tag und Uhrzeit.
+      // NICHT `enterText`: das tut in der Release-Fassung nichts (docs/APPLE.md, "Fallen").
+      void schreibe(String was) => tester
+          .state<EditableTextState>(find.descendant(
+              of: find.byKey(const ValueKey('schreibfeld')), matching: find.byType(EditableText)))
+          .userUpdateTextEditingValue(
+              TextEditingValue(text: was, selection: TextSelection.collapsed(offset: was.length)),
+              SelectionChangedCause.keyboard);
+      schreibe('Bis dann');
+      await ruhe();
+      await tippe(find.byWidgetPredicate((w) => w is GlasForm && w.zeichen == 'plus').last);
+      await tippe(text('Später senden').last);
+      await bild('planen');
+      await tippe(text('Abbrechen').last);
+      schreibe('');
       Finder reiter(String id) => find.byKey(ValueKey('reiter-$id'));
       await tippe(reiter('set'));
       await bild('einstellungen');
