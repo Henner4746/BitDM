@@ -5169,6 +5169,33 @@ class RealMessengerCore implements MessengerCore {
     _bremsWecker = Timer(pause, _stosseNachversandAn);
   }
 
+  /// Der Wecker nach einem Schreibfehler. Siehe [_schreibenScheiterte].
+  Timer? _schreibWecker;
+  late Duration _schreibPause = schreibPause;
+
+  /// Die erste Pause, danach verdoppelt bis [bremsPauseHoechstens]. NUR FUER
+  /// TESTS verkuerzbar.
+  @visibleForTesting
+  Duration schreibPause = const Duration(seconds: 5);
+
+  /// Eine Nachricht ging nicht hinaus, weil hier nichts mehr zu speichern war:
+  /// in einer Weile von selbst noch einmal.
+  ///
+  /// Dass wieder Platz ist, meldet nur der Browser ([Speicherlage]). Sonst merkt
+  /// es niemand, und die Nachricht stand bis zum naechsten Verbinden auf der Uhr
+  /// (Funktionstest vom 25.12.2026).
+  void _schreibenScheiterte(Object e) {
+    if (e is! SqliteException || (_schreibWecker?.isActive ?? false)) return;
+    final pause = _schreibPause;
+    final naechste = pause * 2;
+    _schreibPause =
+        naechste > bremsPauseHoechstens ? bremsPauseHoechstens : naechste;
+    _schreibWecker = Timer(pause, () {
+      _stosseNachversandAn();
+      if (_relayOffen) _chats?.ungesendeteAnfragen().forEach(_frageAn);
+    });
+  }
+
   /// "adresse:geraet" -> bis wann dort nichts mehr versucht wird, weil der
   /// Relay fuer das Geraet keinen Platz hat ([relayPlatzVoll]), und wie lang
   /// diese Pause war. Ein Eintrag bleibt nach Ablauf stehen, damit die
@@ -6000,7 +6027,8 @@ class RealMessengerCore implements MessengerCore {
         } else {
           schon.add(m);
         }
-      } catch (_) {
+      } catch (e) {
+        _schreibenScheiterte(e);
         liegt = true;
       }
     }
@@ -6533,8 +6561,9 @@ class RealMessengerCore implements MessengerCore {
       // Dorthin geht nie wieder etwas; liegenlassen hiesse, es bei jedem
       // Nachversand erneut anzufassen.
       fertig();
-    } catch (_) {
+    } catch (e) {
       // Bleibt im Ausgang; der naechste Nachversand versucht es wieder.
+      _schreibenScheiterte(e);
     }
   }
 
@@ -7350,6 +7379,7 @@ class RealMessengerCore implements MessengerCore {
       }
       if (p.kind == PayloadKind.contactRequest) {
         _chats?.merkeAnfrageUngesendet(an, false);
+        _schreibPause = schreibPause;
       }
       if (eigeneNachricht != null) {
         // DAS ZEICHEN ENTSTEHT HIER und nirgends sonst: erst jetzt steht fest,
@@ -7364,6 +7394,7 @@ class RealMessengerCore implements MessengerCore {
         // aus der Liste.
         _chats!.setzeStatus(an, myId, eigeneNachricht, MessageStatus.sent,
             ueberNaehe: bescheid.weg == Weg.naehe);
+        _schreibPause = schreibPause;
         // AB JETZT LAEUFT DIE FRIST BEIM RELAY ([Message.nichtAngekommen]).
         if (bescheid.weg == Weg.relay) {
           _chats!.merkeBeimRelay(an, myId, eigeneNachricht);
@@ -7391,7 +7422,8 @@ class RealMessengerCore implements MessengerCore {
             status: MessageStatus.failed,
             at: DateTime.now().toUtc()));
       }
-    } catch (_) {
+    } catch (e) {
+      _schreibenScheiterte(e);
       if (!vorlaeufig) _bleibtLiegen(an, eigeneNachricht);
     }
   }
@@ -8440,6 +8472,9 @@ class RealMessengerCore implements MessengerCore {
     // nicht mit "nur in der Naehe": dort gibt es keinen Relay zum Nachreichen,
     // und derselbe Funkweg noch einmal fragte nur denselben Faelscher.
     for (final m in chats.unversandt(mitVorlaeufigen: !_prefs.nurNahbereich)) {
+      // HIER IST GERADE NICHTS ZU SPEICHERN: der Rest wartet auf den Wecker,
+      // jeder Versuch kostete sonst einen Kettenschluessel.
+      if (_schreibWecker?.isActive ?? false) return;
       // NICHT MEHR NUR "IST DER RELAY ONLINE".
       //
       // Der Abbruch soll verhindern, dass der Rest der Liste gegen eine tote
@@ -8976,6 +9011,7 @@ class RealMessengerCore implements MessengerCore {
     _beitrittsTimer?.cancel();
     _beitrittsTimer = null;
     _bremsWecker?.cancel();
+    _schreibWecker?.cancel();
     _vergissPlatz();
     _gruppeDraussen.clear();
     beendeHinzufuegen();
@@ -9179,6 +9215,8 @@ class RealMessengerCore implements MessengerCore {
     _beitrittsTimer = null;
     _bremsWecker?.cancel();
     _bremsPause = bremsPauseAnfang;
+    _schreibWecker?.cancel();
+    _schreibPause = schreibPause;
     _vergissPlatz();
     _leitung.vergiss();
     _gruppeDraussen.clear();
@@ -9254,6 +9292,7 @@ class RealMessengerCore implements MessengerCore {
     await _contacts.close();
     _geplantWecker?.cancel();
     _bremsWecker?.cancel();
+    _schreibWecker?.cancel();
     _vergissPlatz();
     _gruppeDraussen.clear();
     await _verlaufWechsel.close();

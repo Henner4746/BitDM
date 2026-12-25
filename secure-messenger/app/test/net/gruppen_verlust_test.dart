@@ -408,4 +408,38 @@ void main() {
         .toList();
     expect(verlauf, geschrieben);
   });
+
+  // Funktionstest vom 25.12.2026: Datentraeger voll, dann wieder Platz.
+  test('WAR HIER NICHTS ZU SPEICHERN, geht es danach von selbst hinaus', () async {
+    final anna = await nutzer('anna');
+    final bob = await nutzer('bob');
+    final carl = await nutzer('carl');
+    await befreunde(anna, bob);
+    await befreunde(anna, carl);
+    final g = await anna.core
+        .legeGruppeAn('Runde', [bob.core.myId, carl.core.myId]);
+    await kennt(bob, g.id);
+    await kennt(carl, g.id);
+    anna.core.schreibPause = const Duration(milliseconds: 300);
+
+    for (final chat in [bob.core.myId, g.id]) {
+      // Was noch hereinkommt (Quittungen), soll nicht in die Sperre laufen.
+      await Future<void>.delayed(const Duration(seconds: 2));
+      // Die Nachricht passt noch hinein, der Schluessel danach nicht mehr.
+      final gesendet = anna.core.sendMessage(chat, 'an $chat');
+      final db = anna.core.datenbankFuerTest.raw..execute('PRAGMA query_only = ON');
+      final m = await gesendet;
+      await Future<void>.delayed(const Duration(seconds: 1));
+      expect(bob.eingang.any((x) => x.id == m.id), isFalse,
+          reason: 'sie ging hinaus — dann prueft dieser Test nichts');
+
+      // Wieder Platz, die Verbindung steht die ganze Zeit.
+      db.execute('PRAGMA query_only = OFF');
+      expect(await bekommt(bob, m), isTrue, reason: 'sie steht noch auf der Uhr');
+      expect(
+          await Nutzer.warteBis(() => anna.statusEreignisse.any((s) =>
+              s.messageId == m.id && s.status != MessageStatus.sending)),
+          isTrue);
+    }
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }
