@@ -1992,12 +1992,20 @@ class RealMessengerCore implements MessengerCore {
 
   Future<void> _raeumeVerbindungAb() async {
     _abgleich.halte();
-    await _relayAbo?.cancel();
+    // ERST AUSHAENGEN, DANN WARTEN: ab hier kommt nichts mehr herein, auch
+    // wenn das Schliessen dauert.
+    final abo = _relayAbo;
     _relayAbo = null;
     final r = _relay;
     _relay = null;
+    await abo?.cancel();
     await r?.dispose();
   }
+
+  /// Haengt die Leitung sofort aus und schliesst sie nebenher — fuer Sperren
+  /// und Loeschen. Beide duerfen nie auf das Netz warten.
+  void _trenneNebenher() =>
+      unawaited(_raeumeVerbindungAb().then<void>((_) {}, onError: (Object _) {}));
 
   void _verarbeiteRelayEreignis(RelayEvent e) {
     switch (e) {
@@ -8104,14 +8112,32 @@ class RealMessengerCore implements MessengerCore {
     _geraeteSchluessel = null;
     _vergissListenZustand();
     _geraeteStand = ListenStand.unbekannt;
-    await _raeumeVerbindungAb();
-    await _haltNahe();
+    _trenneNebenher();
     // Die Geheimnisse sind aus der Identitaet gerechnet, die gleich faellt.
     // Sie stehenzulassen hiesse, nach dem Loeschen im Arbeitsspeicher noch
     // Werte zu haben, mit denen sich Kontakte wiedererkennen liessen.
     _nahGeheimnisse.clear();
 
-    _db?.close();
+    // JEDER SCHRITT FUER SICH. Was hier scheitert, haelt den Rest nicht auf;
+    // gemeldet wird es am Ende, damit die Oberflaeche es noch einmal anbietet.
+    Object? fehler;
+    StackTrace? spur;
+    void merke(Object e, StackTrace s) {
+      fehler ??= e;
+      spur ??= s;
+    }
+
+    try {
+      await secretStore.delete();
+    } catch (e, s) {
+      merke(e, s);
+    }
+
+    try {
+      _db?.close();
+    } catch (e, s) {
+      merke(e, s);
+    }
     _db = null;
     _store = null;
     _chats = null;
@@ -8121,73 +8147,83 @@ class RealMessengerCore implements MessengerCore {
     _vergissRuheSchluessel();
     _klarDateien.clear();
 
-    // DIE ENTSCHLUESSELTEN ANHAENGE ZUERST, und zwar BEVOR die Entropie faellt.
+    // DIE ANHAENGE GLEICH DANACH, noch vor der Datenbank.
     //
     // Fuer die Datenbankdateien gilt "ohne Schluessel sind sie Rauschen" —
-    // fuer diese hier gilt das GERADE NICHT. Ein heruntergeladener Anhang
-    // liegt im Klartext; er haengt an keinem Schluessel, den man wegnehmen
-    // koennte. Und weil mit der Datenbank auch die Spalte `pfad` verschwindet,
-    // findet ihn hinterher kein Aufraeumlauf mehr — er laege dort fuer immer.
+    // fuer Anhaenge aus der Zeit vor dem 25.09.2026 gilt das GERADE NICHT: sie
+    // liegen im Klartext. Und weil mit der Datenbank auch die Spalte `pfad`
+    // verschwindet, findet sie hinterher kein Aufraeumlauf mehr. Bricht es
+    // vorher ab, steht die Datenbank noch da, und die App bietet beim
+    // naechsten Start das Loeschen der alten Daten an.
     //
     // Die Oberflaeche verspricht "Identitaet, Kontakte und Nachrichten sofort
     // und unwiderruflich loeschen". Der Anhang IST der Inhalt der Nachricht.
     // Die Klartextkopien liegen unter Linux nicht mehr unter anhaenge/
     // (siehe [klarOrdnerFuer]) und gingen sonst beim Loeschen nicht mit.
-    _raeumeKlartextAuf();
-    try {
-      final klar = _klarOrdner;
-      if (klar.existsSync()) klar.deleteSync(recursive: true);
-    } on FileSystemException {
-      // Weiter — der Rest ist wichtiger.
-    } on UnsupportedError {
-      // Im Browser gibt es keinen.
-    }
-    try {
-      final basis = File(databasePath).parent;
-      // Dazu die Sprachaufnahmen (SprachKanal.kt legt sie unter
-      // filesDir/sprache ab) — bis 25.09.2026 ueberlebten sie jedes Loeschen,
-      // unverschluesselt, auch die gesendeten Einmal-Nachrichten.
-      for (final name in const ['anhaenge', 'sprache']) {
-        final ordner = Directory('${basis.path}/$name');
-        if (ordner.existsSync()) ordner.deleteSync(recursive: true);
+    void raeume(void Function() was) {
+      try {
+        was();
+      } on FileSystemException {
+        // Weiter loeschen. Eine Datei, die sich nicht entfernen laesst, darf
+        // den Rest nicht aufhalten — der Rest ist wichtiger.
+      } on UnsupportedError {
+        // Im Browser gibt es kein Dateisystem und damit auch keine geholten
+        // Anhaenge (siehe AppState.anhangHolen).
       }
-      // Und auf Android der Zwischenspeicher der App (Kopien beim Versand,
-      // bereinigte Bilder, Sicherungen auf dem Weg). Er liegt neben files/
-      // und gehoert nur dieser App. NICHT auf dem Desktop: dort ist das
-      // Zwischenverzeichnis das des ganzen Benutzers.
-      if (Platform.isAndroid && basis.uri.pathSegments.where((s) => s.isNotEmpty).last == 'files') {
-        final cache = Directory('${basis.parent.path}/cache');
-        if (cache.existsSync()) {
-          for (final e in cache.listSync()) {
-            try {
-              e.deleteSync(recursive: true);
-            } on FileSystemException {
-              // Weiter — der Rest ist wichtiger.
-            }
-          }
-        }
-      }
-    } on FileSystemException {
-      // Weiter loeschen. Eine Datei, die sich nicht entfernen laesst, darf den
-      // Rest nicht aufhalten — der Rest ist wichtiger.
-    } on UnsupportedError {
-      // Im Browser gibt es kein Dateisystem und damit auch keine geholten
-      // Anhaenge (siehe AppState.anhangHolen). Vorher brach der Wurf von
-      // existsSync() hier das ganze Loeschen ab — VOR dem Schluessel.
     }
 
-    await secretStore.delete();
+    void raeumeOrdner(Directory Function() ordner) => raeume(() {
+          final o = ordner();
+          if (o.existsSync()) o.deleteSync(recursive: true);
+        });
+
+    raeume(_raeumeKlartextAuf);
+    raeumeOrdner(() => _klarOrdner);
+    // Dazu die Sprachaufnahmen (SprachKanal.kt legt sie unter
+    // filesDir/sprache ab) — bis 25.09.2026 ueberlebten sie jedes Loeschen,
+    // unverschluesselt, auch die gesendeten Einmal-Nachrichten.
+    for (final name in const ['anhaenge', 'sprache']) {
+      raeumeOrdner(() => Directory('${File(databasePath).parent.path}/$name'));
+    }
+    // Und auf Android der Zwischenspeicher der App (Kopien beim Versand,
+    // bereinigte Bilder, Sicherungen auf dem Weg). Er liegt neben files/
+    // und gehoert nur dieser App. NICHT auf dem Desktop: dort ist das
+    // Zwischenverzeichnis das des ganzen Benutzers.
+    raeume(() {
+      final basis = File(databasePath).parent;
+      if (!Platform.isAndroid ||
+          basis.uri.pathSegments.where((s) => s.isNotEmpty).last != 'files') {
+        return;
+      }
+      final cache = Directory('${basis.parent.path}/cache');
+      if (!cache.existsSync()) return;
+      for (final e in cache.listSync()) {
+        raeume(() => e.deleteSync(recursive: true));
+      }
+    });
 
     // Auf dem Geraet die drei Dateien, im Browser die Eintraege in IndexedDB
     // (sqlite_zugang_*.dart).
-    await loescheDatenbank(databasePath);
-    // Nach "Alles loeschen" verraet die Startseite nicht, dass hier jemand war.
-    _alteDatenImBrowser = false;
+    try {
+      await loescheDatenbank(databasePath);
+      // Nach "Alles loeschen" verraet die Startseite nicht, dass hier jemand war.
+      _alteDatenImBrowser = false;
+    } catch (e, s) {
+      merke(e, s);
+    }
 
-    _hatIdentitaet = false;
+    // DER FUNK ZULETZT und mit Frist: das Telefon antwortet, wann es will.
+    try {
+      await _haltNahe().timeout(const Duration(seconds: 2));
+    } catch (_) {
+      // Ohne Identitaet hat er ohnehin nichts mehr zu sagen.
+    }
+
     _leitung.vergiss();
     _setzeVerbindung(ConnectionState.disconnected);
     abgeholtBis = null;
+    if (fehler != null) Error.throwWithStackTrace(fehler!, spur!);
+    _hatIdentitaet = false;
   }
 
   /// Hinterlegt beim Relay, wohin angestossen werden soll.
@@ -8233,12 +8269,9 @@ class RealMessengerCore implements MessengerCore {
     _infoSchluessel = null;
     _geraeteSchluessel = null;
     _vergissListenZustand();
-    await _raeumeVerbindungAb();
-    // Der Funk geht mit, aus demselben Grund wie die Verbindung: solange die
-    // App zu ist, koennte niemand eine ankommende Nachricht entschluesseln,
-    // und ein weiterlaufendes Leuchtfeuer waere nur ein Signal nach aussen,
-    // dass dieses Geraet gerade da ist.
-    await _haltNahe();
+    // DATENBANK UND SCHLUESSEL FALLEN VOR DEM ERSTEN WARTEN, egal ob Relay
+    // oder Funk noch antworten.
+    _trenneNebenher();
     _db?.close();
     _db = null;
     _store = null;
@@ -8253,6 +8286,11 @@ class RealMessengerCore implements MessengerCore {
     // gerade nicht zu haben. Die Oberflaeche unterscheidet daran den
     // Sperrbildschirm vom Onboarding.
     _setzeVerbindung(ConnectionState.disconnected);
+    // Der Funk geht mit, aus demselben Grund wie die Verbindung: solange die
+    // App zu ist, koennte niemand eine ankommende Nachricht entschluesseln,
+    // und ein weiterlaufendes Leuchtfeuer waere nur ein Signal nach aussen,
+    // dass dieses Geraet gerade da ist.
+    await _haltNahe();
   }
 
   @override

@@ -94,6 +94,50 @@ void main() {
     });
   });
 
+  group('Lange Befehle', () {
+    /// Zerlegt nach ISO 7816-4 und prueft dabei jede Laenge.
+    (List<int> klassen, List<int> inhalt) lies(List<Uint8List> kommandos) {
+      final klassen = <int>[], inhalt = <int>[];
+      for (final k in kommandos) {
+        klassen.add(k[0]);
+        expect(k.sublist(1, 4), [0x10, 0x00, 0x00]);
+        final letztes = k[0] == 0x80;
+        expect(k.length, 5 + k[4] + (letztes ? 1 : 0), reason: 'Laengenbyte');
+        if (letztes) expect(k.last, 0x00, reason: 'erwartete Antwortlaenge');
+        inhalt.addAll(k.sublist(5, 5 + k[4]));
+      }
+      return (klassen, inhalt);
+    }
+
+    for (final (laenge, klassen) in [
+      (1, [0x80]),
+      (255, [0x80]),
+      (256, [0x90, 0x80]),
+      (300, [0x90, 0x80]),
+      (500, [0x90, 0x80]),
+      (501, [0x90, 0x90, 0x80]),
+    ]) {
+      test('$laenge Byte gehen vollstaendig hinaus', () async {
+        final befehl = b(List.generate(laenge, (i) => i * 7 & 0xFF));
+        final stick = FakeStick([
+          for (var i = 1; i < klassen.length; i++) b([0x90, 0x00]),
+          b([0x00, 0xA0, 0x90, 0x00]),
+        ]);
+        expect(await CtapNfcTransport(stick.sende).sende(befehl), [0x00, 0xA0]);
+        final (k, inhalt) = lies(stick.gesendet);
+        expect(k, klassen);
+        expect(inhalt, befehl);
+      });
+    }
+
+    test('lehnt der Stick einen Teil ab, geht der naechste nicht hinaus', () async {
+      final stick = FakeStick([b([0x67, 0x00])]);
+      await expectLater(CtapNfcTransport(stick.sende).sende(Uint8List(300)),
+          throwsA(isA<FormatException>()));
+      expect(stick.gesendet, hasLength(1));
+    });
+  });
+
   group('Stueckweise Antworten', () {
     test('werden vollstaendig zusammengesetzt', () async {
       // DER FEHLER, DEN DIESER TEST VERHINDERT: 0x61xx heisst "es liegt noch
@@ -115,6 +159,35 @@ void main() {
       expect(stick.gesendet, hasLength(2));
       expect(stick.gesendet[1].sublist(0, 4), [0x00, 0xC0, 0x00, 0x00],
           reason: 'GET RESPONSE holt den Rest');
+    });
+  });
+
+  group('Eine Antwort ohne Ende', () {
+    Future<void> endet(Uint8List immer) async {
+      var n = 0;
+      final t = CtapNfcTransport((_) async {
+        if (++n > 10000) throw StateError('hoert nicht auf');
+        return immer;
+      });
+      await expectLater(t.sende(b([0x04])), throwsA(isA<FormatException>()));
+      expect(n, lessThan(8000));
+    }
+
+    test('hoert bei 7609 Byte auf', () async {
+      await endet(b([...List.filled(16, 7), 0x61, 0x10]));
+      await endet(b([7, 0x61, 0x01]));
+    });
+
+    test('und sofort, wenn gar nichts kommt', () async {
+      await endet(b([0x61, 0x10]));
+    });
+
+    test('eine leere erste Antwort mit "noch mehr da" ist erlaubt', () async {
+      final stick = FakeStick([
+        b([0x61, 0x02]),
+        b([0x00, 0xA0, 0x90, 0x00]),
+      ]);
+      expect(await CtapNfcTransport(stick.sende).sende(b([0x04])), [0x00, 0xA0]);
     });
   });
 

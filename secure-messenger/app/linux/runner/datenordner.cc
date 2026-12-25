@@ -1,5 +1,9 @@
 #include "datenordner.h"
 
+#include <glib/gstdio.h>
+
+#include <initializer_list>
+
 namespace {
 
 // Woran man erkennt, dass in einem Ordner schon ein BitDM steckt. Dieselben
@@ -15,10 +19,38 @@ gboolean hat_daten(const gchar* ordner) {
   return FALSE;
 }
 
+// AUCH EIN ORDNER, DEN ES SCHON GAB, ist nur fuer dieses Konto: angelegt haben
+// kann ihn eine aeltere Fassung oder jemand von Hand. Scheitert es (fremdes
+// Dateisystem), startet BitDM trotzdem.
+void nur_fuer_mich(const gchar* pfad) {
+  if (g_file_test(pfad, G_FILE_TEST_IS_DIR)) {
+    g_chmod(pfad, 0700);
+  } else if (g_file_test(pfad, G_FILE_TEST_EXISTS)) {
+    g_chmod(pfad, 0600);
+  }
+}
+
+// Am alten Ort liegt auch das Programm, und das duerfen andere starten. Also
+// nur, was BitDM dort ablegt.
+void nur_daten_fuer_mich(const gchar* ordner) {
+  for (const char* name : kDaten) {
+    for (const char* endung : {"", "-wal", "-shm", ".neu"}) {
+      g_autofree gchar* datei = g_strconcat(name, endung, nullptr);
+      g_autofree gchar* pfad = g_build_filename(ordner, datei, nullptr);
+      nur_fuer_mich(pfad);
+    }
+  }
+  g_autofree gchar* anhaenge = g_build_filename(ordner, "anhaenge", nullptr);
+  nur_fuer_mich(anhaenge);
+}
+
 gchar* waehle() {
   gchar* richtig =
       g_build_filename(g_get_user_data_dir(), APPLICATION_ID, nullptr);
-  if (g_file_test(richtig, G_FILE_TEST_IS_DIR)) return richtig;
+  if (g_file_test(richtig, G_FILE_TEST_IS_DIR)) {
+    nur_fuer_mich(richtig);
+    return richtig;
+  }
 
   g_autofree gchar* programm = g_file_read_link("/proc/self/exe", nullptr);
   if (programm != nullptr) {
@@ -26,6 +58,7 @@ gchar* waehle() {
     g_autofree gchar* alt =
         g_build_filename(g_get_user_data_dir(), name, nullptr);
     if (hat_daten(alt)) {
+      nur_daten_fuer_mich(alt);
       g_free(richtig);
       return static_cast<gchar*>(g_steal_pointer(&alt));
     }

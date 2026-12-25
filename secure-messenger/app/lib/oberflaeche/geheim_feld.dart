@@ -80,6 +80,7 @@ class _GeheimFeldState extends State<GeheimFeld> {
         // noch sich merken.
         autocorrect: false,
         enableSuggestions: false,
+        enableIMEPersonalizedLearning: false,
         keyboardType: widget.nurZahlen
             ? TextInputType.number
             : (_sichtbar ? TextInputType.visiblePassword : null),

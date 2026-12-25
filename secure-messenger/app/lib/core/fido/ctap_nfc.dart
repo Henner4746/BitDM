@@ -26,6 +26,11 @@ class CtapNfcTransport implements CtapTransport {
   @override
   String get name => 'NFC';
 
+  static const int _teilGroesse = 250;
+
+  /// Mehr sammelt BitDM nicht, dieselbe Grenze wie ueber USB.
+  static const int hoechstens = 7609;
+
   /// Die Kennung der FIDO-Anwendung. Steht so in der CTAP2-Spezifikation.
   static final Uint8List fidoAid =
       Uint8List.fromList([0xA0, 0x00, 0x00, 0x06, 0x47, 0x2F, 0x00, 0x01]);
@@ -46,23 +51,42 @@ class CtapNfcTransport implements CtapTransport {
 
   @override
   Future<Uint8List> sende(Uint8List befehl) async {
-    final apdu = Uint8List.fromList([
+    // DIE LAENGE IST EIN BYTE. Was laenger ist, geht in Teilen hinaus, mit
+    // 0x90 statt 0x80 im ersten Byte fuer "es kommt noch etwas" (ISO 7816-4,
+    // so verlangt es auch CTAP2 fuer NFC). Nicht die lange Kommandoform: die
+    // kann nicht jeder Stick, und manches Telefon uebertraegt sie nicht.
+    var ab = 0;
+    if (befehl.length > 255) {
+      for (; befehl.length - ab > _teilGroesse; ab += _teilGroesse) {
+        _pruefeStatuswort(await uebertrage(Uint8List.fromList([
+          0x90, 0x10, 0x00, 0x00, // NFCCTAP_MSG, nicht das letzte
+          _teilGroesse,
+          ...befehl.sublist(ab, ab + _teilGroesse),
+        ])));
+      }
+    }
+    var antwort = await uebertrage(Uint8List.fromList([
       0x80, 0x10, 0x00, 0x00, // NFCCTAP_MSG
-      befehl.length,
-      ...befehl,
+      befehl.length - ab,
+      ...befehl.sublist(ab),
       0x00,
-    ]);
-
-    var antwort = await uebertrage(apdu);
+    ]));
     final teile = <int>[];
 
     // 0x61xx heisst: es liegt noch mehr bereit. Ohne diese Schleife bekommt
     // man bei laengeren Antworten stillschweigend abgeschnittene Daten.
     while (antwort.length >= 2 && antwort[antwort.length - 2] == 0x61) {
       teile.addAll(antwort.sublist(0, antwort.length - 2));
+      if (teile.length > hoechstens) {
+        throw const FormatException('Antwort zu lang');
+      }
       final rest = antwort[antwort.length - 1];
       antwort = await uebertrage(
           Uint8List.fromList([0x00, 0xC0, 0x00, 0x00, rest]));
+      // "Noch mehr da", und dann kommt nichts: das endete nie.
+      if (antwort.length == 2 && antwort[0] == 0x61) {
+        throw const FormatException('Der Stick kuendigt an, was er nicht schickt');
+      }
     }
 
     _pruefeStatuswort(antwort);

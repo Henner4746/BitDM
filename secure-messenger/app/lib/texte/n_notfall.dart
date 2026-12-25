@@ -33,6 +33,8 @@ const Map<String, Map<String, String>> texteNNotfall = {
     'n_notfall.fernKurzSek': 'Remote wipe in {s} s',
 
     // "Alles loeschen".
+    'n_notfall.restBlieb':
+        'One file could not be deleted. Another program is probably using it. BitDM will try again the next time it starts.',
     'n_notfall.walletGehtMit':
         'Your Bitcoin wallet is deleted too. It has its own 12 words. If you did not write them down, the money is lost.',
 
@@ -83,6 +85,8 @@ const Map<String, Map<String, String>> texteNNotfall = {
     'n_notfall.fernKurz': 'Fernlöschung in {m} Min.',
     'n_notfall.fernKurzSek': 'Fernlöschung in {s} s',
 
+    'n_notfall.restBlieb':
+        'Eine Datei ließ sich nicht löschen. Wahrscheinlich benutzt sie gerade ein anderes Programm. BitDM versucht es beim nächsten Start noch einmal.',
     'n_notfall.walletGehtMit':
         'Auch deine Bitcoin-Wallet wird gelöscht. Sie hat eigene 12 Wörter. Hast du sie nicht aufgeschrieben, ist das Geld verloren.',
 

@@ -79,8 +79,10 @@ extension WalletZahlungen on AppState {
       ];
 
   Future<void> _ladeVermerke() async {
+    final epoche = _walletEpoche;
     try {
-      walletVermerke = WalletVermerk.liesAlle(await core.walletVermerke());
+      final v = WalletVermerk.liesAlle(await core.walletVermerke());
+      if (epoche == _walletEpoche) walletVermerke = v;
     } on Object {
       // Gesperrt. Geschrieben wird immer auf dem, was in der Datenbank steht
       // ([_aendereVermerke]); verloren geht hier nichts.

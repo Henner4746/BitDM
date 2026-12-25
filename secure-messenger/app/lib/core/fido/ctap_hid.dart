@@ -44,11 +44,13 @@ abstract class HidGeraet {
 }
 
 class CtapHidTransport implements CtapTransport {
-  CtapHidTransport(this._geraet, {Random? zufall})
-      : _zufall = zufall ?? Random.secure();
+  CtapHidTransport(this._geraet, {Random? zufall, DateTime Function()? jetzt})
+      : _zufall = zufall ?? Random.secure(),
+        _jetzt = jetzt ?? DateTime.now;
 
   final HidGeraet _geraet;
   final Random _zufall;
+  final DateTime Function() _jetzt;
 
   static const int paketGroesse = 64;
   static const int _cmdInit = 0x86; // 0x06 mit gesetztem Anfangsbit
@@ -137,21 +139,23 @@ class CtapHidTransport implements CtapTransport {
 
     // Warten, solange der Stick nur "ich arbeite noch" sagt. Das kommt,
     // waehrend er auf eine Beruehrung oder die PIN wartet — also Sekunden bis
-    // zu einer halben Minute.
-    final frist = DateTime.now().add(const Duration(seconds: 60));
+    // zu einer halben Minute. DIE FRIST GILT FUER ALLES, was keine Antwort an
+    // uns ist, auch fuer Pakete an andere Kanaele.
+    var frist = _jetzt().add(const Duration(seconds: 60));
+    void nochZeit() {
+      if (_jetzt().isAfter(frist)) {
+        throw const FormatException('Der Stick antwortet nicht');
+      }
+    }
+
     while (true) {
       paket = await _geraet.lies(frist: const Duration(seconds: 5));
       if (paket.length < 7) {
         throw const FormatException('Paket zu kurz');
       }
-      if (_leseKanal(paket) != kanal) continue; // gehoert jemand anderem
-      if (paket[4] == _cmdKeepalive) {
-        if (DateTime.now().isAfter(frist)) {
-          throw const FormatException('Der Stick antwortet nicht');
-        }
-        continue;
-      }
-      break;
+      // Gehoert jemand anderem, oder: ich arbeite noch.
+      if (_leseKanal(paket) == kanal && paket[4] != _cmdKeepalive) break;
+      nochZeit();
     }
 
     if (paket[4] == _cmdError) {
@@ -168,8 +172,11 @@ class CtapHidTransport implements CtapTransport {
     final daten = <int>[];
     daten.addAll(paket.sublist(7, min(paketGroesse, 7 + laenge)));
 
+    // Der Rest kommt am Stueck; auf niemanden wird mehr gewartet.
+    frist = _jetzt().add(const Duration(seconds: 10));
     var nummer = 0;
     while (daten.length < laenge) {
+      nochZeit();
       final p = await _geraet.lies(frist: const Duration(seconds: 5));
       if (p.length < 5) throw const FormatException('Fortsetzung zu kurz');
       if (_leseKanal(p) != kanal) continue;

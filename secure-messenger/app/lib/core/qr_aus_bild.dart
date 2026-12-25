@@ -29,6 +29,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show compute;
 
+import 'anhang/bild_masse.dart';
 import 'qr_leser.dart';
 
 /// Groesser darf die Datei nicht sein. Ein QR-Code braucht keine 20 MB, und
@@ -87,7 +88,7 @@ String? _sucheImBild(_Rgba b) => qrAusRgba(b.rgba, b.breite, b.hoehe);
 /// Entpackt [datei] zu RGBA-Bildpunkten, verkleinert auf [_laengsteKante].
 /// Null, wenn es kein Bild ist, das die Engine kennt.
 Future<_Rgba?> _entpacke(Uint8List datei) async {
-  if (datei.isEmpty) return null;
+  if (!(BildMasse.lies(datei)?.zeigbar ?? false)) return null;
   ui.Codec? codec;
   ui.Image? bild;
   try {

@@ -289,6 +289,31 @@ void main() {
           of: find.byType(AlertDialog).last, matching: find.byType(EditableText));
     }
 
+    void lerntNicht(WidgetTester tester, Finder f) {
+      final e = tester.widget<EditableText>(f);
+      expect(e.enableIMEPersonalizedLearning, isFalse);
+      expect(e.enableSuggestions, isFalse);
+    }
+
+    testWidgets('DIE TASTATUR LERNT NICHTS aus Passwort und Woertern', (tester) async {
+      final woerterFeld = await frage(tester, woerterFrage: true);
+      expect(find.byKey(const ValueKey('nachweis-woerter')), findsOneWidget);
+      lerntNicht(tester, woerterFeld);
+      await tester.tap(find.text('Cancel').last);
+      await warte(tester);
+
+      await tester.runAsync(() => st.sperreWieder());
+      await warte(tester);
+      lerntNicht(tester, find.descendant(of: feld, matching: find.byType(EditableText)));
+    });
+
+    testWidgets('auch beim Wiederherstellen', (tester) async {
+      kern.simulateExistingIdentity = false;
+      await starte(tester);
+      await tippe(tester, find.text('I ALREADY HAVE 12 WORDS'));
+      lerntNicht(tester, find.byType(EditableText));
+    });
+
     for (final (woerterFrage, schrift) in [(false, 1.0), (false, 1.5), (true, 1.0), (true, 1.5)]) {
       testWidgets('${woerterFrage ? 'ZWOELF WOERTER' : 'PASSWORT'}, Schrift $schrift: man sieht, wohin man tippt',
           (tester) async {

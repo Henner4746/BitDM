@@ -276,6 +276,31 @@ class _WalletZahlungState extends State<_WalletZahlung> {
         }
       });
 
+  /// Die Abfrage aus [frischBestaetigt] steht gerade offen.
+  var _fragtNach = false;
+
+  /// ECHTES GELD NUR NACH FRISCHER ANMELDUNG, wie die Woerter der Wallet: sie
+  /// zu schuetzen hilft nichts, wenn sich das Geld ohne verschicken laesst.
+  Future<void> _bestaetigeUndSende(GebauteZahlung z) async {
+    if (_schritt != _Zahlschritt.frage || _fragtNach) return;
+    if (_walletNetz?.echtesGeld ?? true) {
+      _fragtNach = true;
+      final bool ok;
+      try {
+        ok = await h.frischBestaetigt();
+      } finally {
+        _fragtNach = false;
+      }
+      // Waehrenddessen gesperrt oder geloescht.
+      if (!mounted || st.wallet == null) return;
+      if (!ok) {
+        setState(() => _fehler = t('n_wallet.nichtsGesendet'));
+        return;
+      }
+    }
+    await _sende(z);
+  }
+
   Future<void> _sende(GebauteZahlung z) async {
     if (_schritt != _Zahlschritt.frage) return;
     setState(() {
@@ -489,7 +514,7 @@ class _WalletZahlungState extends State<_WalletZahlung> {
               TextButton(onPressed: () => Navigator.pop(context), child: Text(t('cancel'))),
               TextButton(
                 key: const ValueKey('wallet-jetzt-senden'),
-                onPressed: z == null || _zu ? null : () => unawaited(_sende(z)),
+                onPressed: z == null || _zu ? null : () => unawaited(_bestaetigeUndSende(z)),
                 child: Text(t('wpSend')),
               ),
             ],

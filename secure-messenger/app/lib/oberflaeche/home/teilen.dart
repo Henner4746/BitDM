@@ -67,12 +67,11 @@ extension _Teilen on _HomeState {
       ? SizedBox(width: kante, height: kante, child: Center(child: endungsKaestchen(b.name)))
       : ClipRRect(
         borderRadius: BorderRadius.circular(4),
-        child: Image.file(
-          b.datei,
+        child: Image(
+          image: ResizeImage(GeprueftesDateibild(b.datei), width: (kante * 2).round()),
           width: kante,
           height: kante,
           fit: BoxFit.cover,
-          cacheWidth: (kante * 2).round(),
           errorBuilder: (_, _, _) => SizedBox(
               width: kante, height: kante, child: Center(child: endungsKaestchen(b.name))),
         ),

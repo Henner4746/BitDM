@@ -75,6 +75,10 @@ class Stueck {
 
   int get lagerGroesse => klarGroesse + 16;
 
+  /// Mehr nimmt kein Zwischenlager an (33 MiB); doppelt so viel ist Luft fuer
+  /// kuenftige Fassungen.
+  static const int hoechstens = 64 * 1024 * 1024;
+
   Map<String, Object?> alsJson() => {
         'k': kennung,
         's': base64.encode(schluessel),
@@ -90,7 +94,7 @@ class Stueck {
     if (k is! String || !_kennungMuster.hasMatch(k)) {
       throw const RezeptFormatException('Kennung ungueltig');
     }
-    if (g is! int || g <= 0) {
+    if (g is! int || g <= 0 || g > hoechstens) {
       throw const RezeptFormatException('Stueckgroesse ungueltig');
     }
     final Uint8List schluessel, nonce;
@@ -223,7 +227,8 @@ class Rezept {
     ];
 
     final g = j['g'];
-    if (g is! int || g <= 0) {
+    // Dieselbe Grenze wie beim Senden.
+    if (g is! int || g <= 0 || g > hoechstGroesse) {
       throw const RezeptFormatException('Gesamtgroesse ungueltig');
     }
 
@@ -267,6 +272,10 @@ class Rezept {
       einmal: j['e'] == true,
     );
   }
+
+  /// Groesser darf eine Datei nicht sein, beim Senden wie beim Empfangen.
+  /// Warum gerade so viel: anhang_versand.dart.
+  static const int hoechstGroesse = 5 * 1024 * 1024 * 1024;
 
   /// Mehr Stuecke passen nicht in einen Umschlag.
   ///
