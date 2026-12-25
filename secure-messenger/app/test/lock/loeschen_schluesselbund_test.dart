@@ -20,6 +20,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/funk_attrappe.dart';
+import '../support/relay_attrappe.dart';
 
 /// Der Schluesselbund. [vorher] laeuft vor jedem Loeschen.
 class _Bund implements SecretStore {
@@ -213,6 +214,109 @@ void main() {
     expect(await neu.initialize(), isFalse, reason: 'die alte Identitaet waere wieder da');
     expect(bund.inhalt, isNull);
     expect(reste(), isEmpty);
+  });
+
+  /// Der Vermerk fuer den naechsten Start: genau einer, ein Name ohne Sinn und
+  /// 16 Bytes, die nach Zufall aussehen.
+  File vermerk() {
+    final da = [
+      for (final p in reste())
+        if (p != db.path) File(p)
+    ];
+    expect(da, hasLength(1), reason: '$da');
+    expect(da.single.uri.pathSegments.last, matches(RegExp(r'^rest-[0-9a-f]{8}$')));
+    expect(da.single.readAsBytesSync(), hasLength(16));
+    return da.single;
+  }
+
+  Future<void> scheitertUndEndet() async {
+    bund.vorher = () async => throw PlatformException(code: '-128');
+    await expectLater(st.allesLoeschen(), throwsA(anything));
+    await kern.dispose();
+    bund.vorher = null;
+  }
+
+  test('DER VERMERK VERRAET NICHT, was hier war', () async {
+    await auf();
+    await scheitertUndEndet();
+    expect(db.existsSync(), isFalse);
+    vermerk();
+  });
+
+  test('HIELT JEMAND DIE DATENBANK FEST, geht der Eintrag trotzdem', () async {
+    await auf();
+    final kopie = db.readAsBytesSync();
+    await scheitertUndEndet();
+    db.writeAsBytesSync(kopie);
+    final neu = bau(bund);
+    addTearDown(neu.dispose);
+    expect(await neu.initialize(), isFalse, reason: 'die alte Identitaet waere wieder da');
+    expect(bund.inhalt, isNull);
+    expect(reste(), [db.path], reason: 'der Vermerk hat ausgedient');
+  });
+
+  test('NEBEN EINER NEUEN DATENBANK gilt ein alter Vermerk nicht', () async {
+    await auf();
+    await scheitertUndEndet();
+    final alt = vermerk().readAsBytesSync();
+    final andere = _Bund();
+    final daneben = Directory.systemTemp.createTempSync('bitdm_daneben');
+    addTearDown(() {
+      try {
+        daneben.deleteSync(recursive: true);
+      } on FileSystemException {
+        // Windows gibt Handles verzoegert frei.
+      }
+    });
+    final quelle = File('${daneben.path}/t.db');
+    final neueste = RealMessengerCore(
+        secretStore: andere,
+        databasePath: quelle.path,
+        relayUri: Uri.parse('http://127.0.0.1:1'));
+    await neueste.initialize();
+    await neueste.createIdentity();
+    final adresse = neueste.myId;
+    await neueste.dispose();
+    quelle.copySync(db.path);
+    expect(db.readAsBytesSync().sublist(0, 16), isNot(alt));
+    bund.inhalt = andere.inhalt;
+
+    final neu = bau(bund);
+    addTearDown(neu.dispose);
+    expect(await neu.initialize(), isTrue);
+    expect(neu.myId, adresse);
+    expect(bund.inhalt, isNotNull);
+    expect(reste().where((p) => p.contains('rest-')), isEmpty);
+  });
+
+  test('ABGEMELDET, und der Schluesselbund sagt nein: beim naechsten Start geht der '
+      'Eintrag, die Datenbank bleibt', () async {
+    kern = RealMessengerCore(
+        secretStore: bund,
+        databasePath: db.path,
+        relayUri: Uri.parse('http://127.0.0.1:1'),
+        relayFactory: (uri, id) => RelayAttrappe(
+            id,
+            Relaylage()
+              ..liste = []
+              ..kenntListen = true));
+    st = AppState(kern);
+    await kern.initialize();
+    await kern.createIdentity();
+    await kern.connect();
+    bund.vorher = () async => throw PlatformException(code: '-128');
+    await kern.meldeDiesesGeraetAb();
+    expect(kern.geraeteStand, ListenStand.abgemeldet);
+    expect(bund.inhalt, isNotNull);
+    await kern.dispose();
+    bund.vorher = null;
+    expect(vermerk().readAsBytesSync(), db.readAsBytesSync().sublist(0, 16));
+
+    final neu = bau(bund);
+    addTearDown(neu.dispose);
+    expect(await neu.initialize(), isFalse);
+    expect(bund.inhalt, isNull);
+    expect(reste(), [db.path]);
   });
 
   test('NEUE IDENTITAET GLEICH DANACH: das alte Loeschen nimmt sie nicht mit', () async {
