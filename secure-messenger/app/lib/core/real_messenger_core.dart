@@ -132,6 +132,10 @@ class RealMessengerCore implements MessengerCore {
     if (klemmt) return;
     _relay?.bestaetigeOffene();
     _stosseNachversandAn();
+    // UND WAS KEINE NACHRICHT IST: eine Anfrage ging sonst erst mit dem naechsten
+    // Verbinden hinaus (Funktionstest vom 25.12.2026, B-017). Nur die, die noch nie
+    // draussen waren; an die anderen erinnert schon [_wiederholeKontaktanfragen].
+    if (_relayOffen) _chats?.ungesendeteAnfragen().forEach(_frageAn);
   }
   final Uri relayUri;
 

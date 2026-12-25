@@ -539,11 +539,16 @@ extension _Chatliste on _HomeState {
       suchFeld(),
       if (!_sucht && !_zeigeArchiv) filterLeiste(),
       Expanded(
-        child: _sucht
-            ? suchErgebnis()
-            : _wirksamerFilter == 'stern'
-            ? sternListe()
-            : ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: _listenInhalt()),
+        // FUER SICH: mit einer langen Liste sprang Tab sonst zwischen ihren Zeilen, der Suche
+        // und den Filtern hin und her, weil Zeilen ausserhalb des Bildes auf deren Hoehe
+        // liegen (Funktionstest vom 25.12.2026, B-022).
+        child: FocusTraversalGroup(
+          child: _sucht
+              ? suchErgebnis()
+              : _wirksamerFilter == 'stern'
+              ? sternListe()
+              : ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: _listenInhalt()),
+        ),
       ),
     ]);
   }

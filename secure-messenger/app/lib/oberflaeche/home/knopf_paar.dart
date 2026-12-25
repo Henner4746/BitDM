@@ -61,6 +61,15 @@ extension _KnopfPaar on _HomeState {
         ),
       );
 
+  /// Etwas Kleines zum Antippen, das am Rechner auch die Tastatur erreicht.
+  Widget _druckbar(
+          {Key? key, required VoidCallback tun, required Widget Function(bool fokus) bau}) =>
+      _Bedienbar(
+        imFenster: _imFenster,
+        onTap: tun,
+        bau: (_, fokus) => GestureDetector(key: key, onTap: tun, child: bau(fokus)),
+      );
+
   /// Eine Zeile zum Antippen in der Chatliste ("+ Neue Gruppe"). So hoch wie
   /// das Antippmass; bis 22.12.2026 waren es 29 bis 37 Punkte.
   Widget _listenZeile(Widget inhalt, VoidCallback onTap, {Key? key}) => InkWell(

@@ -234,16 +234,13 @@ extension _AppleChat on _HomeState {
                   padding: const EdgeInsets.symmetric(horizontal: 3),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (_fristWaehlbar(cid))
-                      Semantics(
-                        container: true,
-                        button: true,
-                        label: '${t('selfDestruct')}: ${fristText(frist)}',
-                        onTap: () => _waehleFrist(cid),
-                        excludeSemantics: true,
-                        child: AppleDruck(
+                      _knopfAnsage(
+                        '${t('selfDestruct')}: ${fristText(frist)}',
+                        true,
+                        AppleDruck(
                           key: const ValueKey('frist-knopf'),
                           onTap: () => _waehleFrist(cid),
-                          bau: (ueber, druck, fokus) => Container(
+                          bau: (ueber, druck, fokus) => ExcludeSemantics(child: Container(
                             height: mass(30, 38),
                             constraints: BoxConstraints(minWidth: mass(34, 42)),
                             alignment: Alignment.center,
@@ -270,7 +267,7 @@ extension _AppleChat on _HomeState {
                                     style: systemschrift(12, gewicht: FontWeight.w600, farbe: f.aufAkzent)),
                               ],
                             ]),
-                          ),
+                          )),
                         ),
                       ),
                     if (!notizen)
@@ -606,6 +603,11 @@ extension _AppleChat on _HomeState {
     final blase = WischZumAntworten(
       onAntworten: !m.widerrufen && _kannSchreiben(cid) ? () => _antworteAuf(m) : null,
       pfeilFarbe: f.akzentText,
+      child: NachrichtFokus(
+      an: _imFenster && !appleHand,
+      farbe: f.akzent,
+      rundung: 18,
+      onMenue: (stelle) => nachrichtMenue(cid, m, stelle: stelle),
       child: GestureDetector(
         excludeFromSemantics: true,
         onLongPress: appleHand ? null : () => nachrichtMenue(cid, m),
@@ -621,7 +623,7 @@ extension _AppleChat on _HomeState {
           constraints: BoxConstraints(maxWidth: _appleBlasenbreite),
           child: appleHand ? Abzug(kennung: 'nachricht-${m.id}', child: inhalt) : inhalt,
         ),
-      ),
+      )),
     );
     final mitGesicht = gruppe && !me;
     return Padding(

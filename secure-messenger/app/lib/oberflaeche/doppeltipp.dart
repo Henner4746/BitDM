@@ -18,6 +18,12 @@
 //    das ist ein Doppeltipp. Wer gleich woanders hintippt, kommt an.
 //  * Es beruehrt nur Finger, Stift und Maus. Tastatur und Vorlesefunktion
 //    gehen nicht ueber den Bildpunkt und wirken sofort.
+//
+// IM BROWSER MIT VORLESEHILFE kommt der erste Klick eines Doppelklicks als
+// Ansage "antippen" an und der zweite als Druck der Maus. Wo der erste war, weiss
+// hier dann niemand; deshalb gilt in dieser Zeit gar kein Druck. Kommen beide als
+// Ansage, faengt das `_gehtSchonAuf` in apple_teile.dart ab (Funktionstest vom
+// 25.12.2026, B-021).
 
 import 'dart:async';
 
@@ -56,14 +62,29 @@ class _DoppeltippSchutzState extends State<DoppeltippSchutz> {
   final _tor = _Tor();
   Timer? _ende;
 
+  @override
+  void initState() {
+    super.initState();
+    SemanticsBinding.instance.addSemanticsActionListener(_angesagt);
+  }
+
+  void _angesagt(SemanticsActionEvent e) {
+    if (e.type == SemanticsAction.tap || e.type == SemanticsAction.longPress) _tor.angesagt = true;
+  }
+
   void _geoeffnet() {
-    _tor.zu = _tor.letzterDruck;
+    _tor
+      ..zu = _tor.letzterDruck
+      ..ganzZu = _tor.angesagt;
     _ende?.cancel();
-    _ende = Timer(DoppeltippSchutz.dauer, () => _tor.zu = null);
+    _ende = Timer(DoppeltippSchutz.dauer, () => _tor
+      ..zu = null
+      ..ganzZu = false);
   }
 
   @override
   void dispose() {
+    SemanticsBinding.instance.removeSemanticsActionListener(_angesagt);
     _ende?.cancel();
     super.dispose();
   }
@@ -143,6 +164,12 @@ class _Tor {
 
   /// Um diese Stelle herum wird gerade nichts angenommen.
   Offset? zu;
+
+  /// Zuletzt kam eine Ansage und kein Druck.
+  bool angesagt = false;
+
+  /// Gerade wird nirgends etwas angenommen.
+  bool ganzZu = false;
 }
 
 class _TorWidget extends SingleChildRenderObjectWidget {
@@ -165,6 +192,7 @@ class _TorZeichner extends RenderProxyBox {
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (tor.ganzZu) return false;
     final zu = tor.zu;
     if (zu != null && (position - zu).distance <= DoppeltippSchutz.naehe) return false;
     return super.hitTest(result, position: position);
@@ -173,8 +201,9 @@ class _TorZeichner extends RenderProxyBox {
   @override
   void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
     if (event is PointerDownEvent) {
-      tor.letzterDruck =
-          event.buttons == kPrimaryButton ? entry.localPosition : null;
+      tor
+        ..angesagt = false
+        ..letzterDruck = event.buttons == kPrimaryButton ? entry.localPosition : null;
     }
   }
 }

@@ -15,7 +15,7 @@ extension _VerlaufTeile on _HomeState {
       {EdgeInsets rand = const EdgeInsets.all(17),
       Widget Function(int neue, VoidCallback nachUnten)? knopf}) {
     final sprung = st.sprung;
-    return Verlaufsliste(
+    return NachrichtenReihe(child: Verlaufsliste(
       // JE UNTERHALTUNG EINE EIGENE: beim Wechsel faengt sie unten an und
       // weiss nichts mehr von der vorigen.
       key: ValueKey('verlauf-$cid'),
@@ -35,7 +35,7 @@ extension _VerlaufTeile on _HomeState {
           : (nachrichtId: sprung.nachrichtId, nr: sprung.nr),
       zumNeuen: sprung?.zumNeuen ?? false,
       sprungGenommen: st.sprungGenommen,
-    );
+    ));
   }
 
   List<Verlaufseintrag> _verlaufseintraege(String cid, List<Message> list) {

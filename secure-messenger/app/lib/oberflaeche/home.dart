@@ -846,6 +846,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // MIT DEM LETZTEN CHAT SCHLIESST SICH DAS ARCHIV: zurueckgeholt, entfernt
     // oder verlassen. Die leere Liste danach sah aus, als waeren alle Chats weg.
     if (_zeigeArchiv && _imArchiv == 0) _zeigeArchiv = false;
+    _bezugWieErJetztIst();
     if (geloeschtWorden) {
       // Filter und Suche der alten Identitaet gehoeren nicht zur neuen.
       _filter = 'alle';
@@ -1450,6 +1451,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     );
   }
 
+  /// Im Browser mit Tab aus der Seite hinaus: ob rueckwaerts. Null: nicht draussen.
+  bool? _mitTabDraussen;
+
   /// Faengt den Fokus wieder ein, wenn er seinen Knoten VERLIERT.
   ///
   /// [_sorgeFuerFokus] setzt ihn einmal je Bildschirm. Danach kann er ohne
@@ -1508,7 +1512,29 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// vorgemerkten ist ein Nichts. Deshalb steht hier keine zweite Marke.
   void _fokusNachfassen() {
     final eigener = _tastenFokus.enclosingScope;
-    if (eigener == null || FocusManager.instance.primaryFocus != eigener) return;
+    if (eigener == null) return;
+    final jetzt = FocusManager.instance.primaryFocus;
+    if (jetzt != eigener) {
+      if (_mitTabDraussen case final rueckwaerts? when eigener.hasFocus) {
+        _mitTabDraussen = null;
+        final ordnung = FocusTraversalGroup.maybeOf(_tastenFokus.context!);
+        (rueckwaerts
+                ? ordnung?.findLastFocus(eigener, ignoreCurrentFocus: true)
+                : ordnung?.findFirstFocus(eigener, ignoreCurrentFocus: true))
+            ?.requestFocus();
+      }
+      return;
+    }
+    // IM BROWSER MIT TAB UEBER DAS ENDE HINAUS gehoert der Fokus ihm: er geht in seine
+    // eigene Leiste und kommt am anderen Ende wieder herein. Bis 25.12.2026 stand er hier
+    // gleich wieder im Schreibfeld, und auch wer aus der Leiste zurueckkam, landete dort:
+    // Flutter merkt sich, wo man zuletzt war. Vorwaerts kam man mit Tab nie weiter
+    // (Funktionstest, B-022).
+    final tasten = HardwareKeyboard.instance;
+    if (imBrowser && tasten.isLogicalKeyPressed(LogicalKeyboardKey.tab)) {
+      _mitTabDraussen = tasten.isShiftPressed;
+      return;
+    }
     // Die Marke loesen, sonst haelt [_sorgeFuerFokus] den Bildschirm fuer schon
     // versorgt. Eine Endlosschleife wird das nicht: der naechste Aufruf kommt
     // erst beim naechsten FOKUSWECHSEL, und nach dem gelungenen Griff ist

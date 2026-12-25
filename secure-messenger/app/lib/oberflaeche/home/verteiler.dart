@@ -215,7 +215,7 @@ extension _Verteilerlisten on _HomeState {
   Future<void> _legeVerteilerAnDialog(
       {Iterable<String> vorauswahl = const [], Verteiler? aendere}) async {
     final name = TextEditingController(text: aendere?.name);
-    String? fehler;
+    var versucht = false;
     final kandidaten = st.schreibbareKontakte.where((k) => !st.istNotizen(k.id)).toList();
     final vorher = {...vorauswahl, ...?aendere?.mitglieder};
     final gewaehlt = <String>{
@@ -223,15 +223,16 @@ extension _Verteilerlisten on _HomeState {
         if (vorher.contains(k.id)) k.id,
     };
     final anfang = {...gewaehlt};
+    // SAGEN STATT ABSCHNEIDEN. AppState.legeVerteilerAn nimmt nur die
+    // ersten 50; wer mehr ankreuzte, verlor den Rest, ohne es zu erfahren.
+    String? fehlt() => gewaehlt.length > Verteiler.maxMitglieder
+        ? t('gruppen_verwaltung.verteilerZuViele')
+        : name.text.trim().isEmpty || gewaehlt.isEmpty
+            ? t('listInvalid')
+            : null;
     Future<void> fertig(BuildContext ctx, StateSetter neu) async {
-      if (name.text.trim().isEmpty || gewaehlt.isEmpty) {
-        neu(() => fehler = t('listInvalid'));
-        return;
-      }
-      // SAGEN STATT ABSCHNEIDEN. AppState.legeVerteilerAn nimmt nur die
-      // ersten 50; wer mehr ankreuzte, verlor den Rest, ohne es zu erfahren.
-      if (gewaehlt.length > Verteiler.maxMitglieder) {
-        neu(() => fehler = t('gruppen_verwaltung.verteilerZuViele'));
+      if (fehlt() != null) {
+        neu(() => versucht = true);
         return;
       }
       Navigator.pop(ctx);
@@ -247,6 +248,8 @@ extension _Verteilerlisten on _HomeState {
           !setEquals(gewaehlt, anfang),
       felder: () => [name],
       bereit: () => name.text.trim().isNotEmpty && gewaehlt.isNotEmpty,
+      fehler: () => versucht ? fehlt() : null,
+      stand: () => kandidaten.isEmpty ? null : _wahlStand(gewaehlt, Verteiler.maxMitglieder),
       inhalt: (neu) => [
         Text(t('listExplain'), style: mono(size: 11, color: p.dim, height: 1.5)),
         const SizedBox(height: 4),
@@ -259,8 +262,7 @@ extension _Verteilerlisten on _HomeState {
         const SizedBox(height: 6),
         if (kandidaten.isEmpty)
           Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
-        ..._kontaktWahl(kandidaten, gewaehlt, neu),
-        if (fehler != null) _eingabeFehler(fehler!),
+        ..._kontaktWahl(kandidaten, gewaehlt, neu, hoechstens: Verteiler.maxMitglieder),
       ],
       tun: t(aendere == null ? 'actCreate' : 'actSave'),
       beiTun: fertig,
