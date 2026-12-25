@@ -138,7 +138,7 @@ void main() {
         schwelle: 2,
         vertraute: const ['a', 'b'],
         faellig: DateTime.now().toUtc().subtract(const Duration(minutes: 1)))));
-    await tester.runAsync(() async => st.boot());
+    // Das Fenster startet selbst. Vorher gestartet, liefe der Wecker in echter Zeit.
     await tester.pumpWidget(BitApp(state: st));
     await warte(tester);
     expect(st.hatIdentitaet, isTrue, reason: 'sofort geloescht, ohne Nachfrist');
