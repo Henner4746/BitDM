@@ -2544,8 +2544,7 @@ class RealMessengerCore implements MessengerCore {
       'kyber_prekey_id': b.kyberPreKeyId,
       'kyber_prekey': b.kyberPreKey,
       'kyber_prekey_sig': b.kyberPreKeySignature,
-      // Der Nachweis wie bei der Anmeldung am Relay (§12.5 a). Bis 2.3.1
-      // ueberliest die Gegenseite das Feld.
+      // Der Nachweis wie bei der Anmeldung am Relay (§12.5 a).
       if (_geraeteStand == ListenStand.mitglied &&
           _eigenerSchluesselOderNull() != null)
         'spk_geraete_sig': base64.encode(_geraeteSchluessel!.sign(

@@ -1350,7 +1350,8 @@ extension Geraeteverwaltung on RealMessengerCore {
   }
 
   /// Dasselbe fuer ein Buendel, das ueber FUNK kam. Ein fehlender Nachweis
-  /// geht hier immer durch: bis 2.3.1 traegt die Karte ihn nicht.
+  /// geht hier immer durch: wer sich gerade aus den zwoelf Woertern neu
+  /// eingerichtet hat und noch nie beim Relay war, hat noch keinen.
   bool _funkBuendelPasst(String von, RelayBundleResponse b) {
     final liste = _listeVon(von);
     return liste == null ||

@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:bitdm/core/crypto/address.dart';
 import 'package:bitdm/core/crypto/key_derivation.dart';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/nah/nahbereich.dart';
@@ -421,9 +422,18 @@ void main() {
       nah.poste(
           NahSonderpost(x.adresse, Nahtyp.buendelAnfrage, Uint8List(0)));
       expect(await warteBis(() => nah.sonderGesendet.isNotEmpty), isTrue);
-      final b = RelayBundleResponse.fromJson(
+      final karte =
           (jsonDecode(utf8.decode(nah.sonderGesendet.single.nutzlast)) as Map)
-              .cast<String, Object?>());
+              .cast<String, Object?>();
+      // Adresse und Identitaetsschluessel reisen nicht mit; der Empfaenger
+      // setzt sie aus seiner Kontaktliste ein.
+      expect(karte.keys, isNot(contains('user_id')));
+      expect(karte.keys, isNot(contains('identity_key')));
+      final b = RelayBundleResponse.fromJson({
+        ...karte,
+        'user_id': kern.myId,
+        'identity_key': base64.encode(BitdmAddress.decode(kern.myId)),
+      });
       final eigene =
           Geraeteliste.pruefe(lage.listen[kern.myId], adresse: kern.myId);
       expect(b.spkGeraeteSig, isNotNull);
@@ -435,7 +445,7 @@ void main() {
           isTrue);
     });
 
-    test('EIN FALSCHER WIRD ABGEWIESEN, ein fehlender geht durch (2.3.1)',
+    test('EIN FALSCHER WIRD ABGEWIESEN, ein fehlender geht durch',
         () async {
       await kern.setPreferences(const AppPreferences(naheAn: true));
       await kern.nahRuhtFuerTest;

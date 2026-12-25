@@ -755,7 +755,8 @@ neu an. Zwei Merker in `meta`, denn die Nachweise gehen verschiedene Wege:
   Sitzungen mehr. Bestehende laufen weiter.
 - **Funk:** Die Buendelkarte traegt `spk_geraete_sig` jetzt auch. Ein falscher
   wird abgewiesen, ein fehlender geduldet, auch nach einem frueheren Nachweis:
-  bis 2.3.1 schickt die Karte ihn nicht.
+  Wer sich aus den zwoelf Woertern neu eingerichtet hat und noch nie beim Relay
+  war, hat noch keinen. (Karten von 2.3.1 kommen seit Funkrahmen 2 nicht mehr an.)
 
 ### 12.6 Was bleibt
 
