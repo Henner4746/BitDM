@@ -105,8 +105,9 @@ void main() {
       await t.enterText(felder.last, _pw);
       await t.pump();
       await t.tap(find.text('SET UP').last);
-      // Das Passwort braucht echte Rechenzeit und mehrere Schritte.
-      for (var i = 0; i < 100 && a.st.faktoren.isEmpty; i++) {
+      // Das Passwort braucht echte Rechenzeit und mehrere Schritte; auf einem vollen
+      // Rechner reichten 100 Runden nicht immer.
+      for (var i = 0; i < 400 && a.st.faktoren.isEmpty; i++) {
         await t.runAsync(() => ruhig(50));
         await t.pump(const Duration(milliseconds: 20));
       }
