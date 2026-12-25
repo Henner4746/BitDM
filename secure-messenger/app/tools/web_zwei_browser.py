@@ -1337,17 +1337,21 @@ def _doppelklick(anna: Mensch) -> None:
 def _markiert_und_geloescht(anna: Mensch, ben: Mensch) -> None:
     """B-020: die offene Liste "Markiert" geht mit, wenn sich eine Nachricht aendert."""
     ben.sage("Bitte wieder vergessen")
-    n = anna.warte("Bitte wieder vergessen")
-    n = [x for x in anna.baum() if "Bitte wieder vergessen" in x["t"] and x["x"] > 420][0]
-    # Auf die Blase und nicht daneben: im Thema "Glas" ist der Halt so breit wie die Zeile.
-    anna.s.mouse.click(n["x"] - n["w"] * 0.3, n["y"], button="right")
+    anna.warte("Bitte wieder vergessen")
+    # Links die Chatliste, rechts der Verlauf. Dort steht der Text auch in der Ansage fuer
+    # die Vorlesehilfe, und die ist einen Punkt gross.
+    blase = lambda m: min((x for x in m.baum() if "Bitte wieder vergessen" in x["t"]
+                           and x["x"] > 350 and x["h"] > 15 and x["w"] > 60),
+                          key=lambda x: x["w"] * x["h"])
+    n = blase(anna)
+    anna.s.mouse.click(n["x"], n["y"], button="right")
     anna.tippe("^Markieren$")
     anna.tippe("^(★|Markiert)")
     time.sleep(1)
-    links = lambda: [x["t"][:60] for x in anna.baum() if "Bitte wieder vergessen" in x["t"] and x["x"] < 420]
+    links = lambda: [x["t"][:60] for x in anna.baum() if "Bitte wieder vergessen" in x["t"] and x["x"] < 350]
     da = bool(links())
-    n = [x for x in ben.baum() if "Bitte wieder vergessen" in x["t"] and x["x"] > 420][0]
-    ben.s.mouse.click(n["x"] + n["w"] * 0.3, n["y"], button="right")
+    n = blase(ben)
+    ben.s.mouse.click(n["x"], n["y"], button="right")
     ben.tippe("^F.r alle l.schen$")
     ben.warte("^Abbrechen$")
     knopf = [x for x in ben.baum() if x["k"] and re.search("l.schen$", x["t"], re.I) and x["h"] < 80]
