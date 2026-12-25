@@ -356,6 +356,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// (docs/GERAETEABMELDUNG.md §12.4).
   int? get relayVerschweigtListe => _echt?.relayVerschweigtListe;
 
+  /// Siehe [RealMessengerCore.listeBeimServerAelter].
+  bool get listeBeimServerAelter => _echt?.listeBeimServerAelter ?? false;
+
   /// Gibt es von der Gegenstelle dieses Chats zwei Fassungen derselben
   /// Epoche (§12.3 Regel 5)? Der Kern meldet das als
   /// [ContactEventType.deviceListConflict], das laedt neu.
@@ -5640,7 +5643,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     try {
       await _verbindeVorDemTest();
       await Verbindungstest(k.testUmgebung,
-              absage: verbindung == ConnectionState.online ? null : relayAbsage)
+              absage: verbindung == ConnectionState.online ? null : relayAbsage,
+              listeAelter: listeBeimServerAelter)
           .lauf(beiSchritt: (s) {
         testSchritte.add(s);
         notifyListeners();

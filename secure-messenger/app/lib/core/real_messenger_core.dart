@@ -548,6 +548,14 @@ class RealMessengerCore implements MessengerCore {
   /// (§12.4) — null, wenn er liefert, was wir kennen.
   int? _relayVerschweigt;
 
+  /// Ob der Server dieses Geraet nicht hereinlaesst, WEIL ER EINE AELTERE
+  /// GERAETELISTE HAT, als es selbst schon kennt: er hat Daten verloren, und ein
+  /// anderes Geraet meldete sich zuerst neu an. Zurueck geht dieses hier nicht
+  /// ([_nimmListe]), und bis 25.12.2026 stand nur "Keine Verbindung" da, mit dem
+  /// Rat, das Netz zu pruefen.
+  bool get listeBeimServerAelter => _listeBeimServerAelter;
+  bool _listeBeimServerAelter = false;
+
   /// Bis zu welcher eigenen Epoche schon mit dem Relay verglichen wurde.
   int? _verglichenBis;
 
@@ -1692,6 +1700,7 @@ class RealMessengerCore implements MessengerCore {
       if (ueberholt()) return _gibAuf(relay);
 
       _merkeAbsage(null);
+      _listeBeimServerAelter = false;
       _setzeVerbindung(ConnectionState.online);
       _planeGeraeusch();
       // DIE EIGENEN GERAETE NACH JEDEM VERBINDEN, nicht nach dem
@@ -1734,6 +1743,9 @@ class RealMessengerCore implements MessengerCore {
       // (app_state `_planeWiederverbindung`), und der liest [abgewiesen] und
       // [relayWarten].
       _merkeAbsage(fehler);
+      _listeBeimServerAelter = _relayVerschweigt != null &&
+          fehler is RelayException &&
+          fehler.geraetPasstNicht;
       await _raeumeVerbindungAb();
       _setzeVerbindung(ConnectionState.error);
     }

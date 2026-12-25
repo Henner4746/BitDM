@@ -10,6 +10,8 @@ import 'dart:io';
 
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/real_messenger_core.dart';
+import 'package:bitdm/core/net/netz_typen.dart' show Netzlage;
+import 'package:bitdm/core/verbindungstest.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/nutzer.dart';
@@ -125,5 +127,50 @@ void main() {
     expect(alice.core.relayVerschweigtListe, isNull);
     await alice.core.meldeAlleAnderenAb();
     expect(await beimRelay(), 3);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('VERGISST ER ALLES UND MELDET SICH ZUERST EIN ANDERES GERAET NEU AN, sagt BitDM auf dem '
+      'alten, woran es liegt, und nicht "Netz pruefen"', () async {
+    final alt = Nutzer('alt', '${tmp.path}/alt.db', relay!.uri);
+    addTearDown(alt.aufraeumen);
+    await alt.starten();
+    final woerter = await alt.core.createIdentity();
+    await alt.core.connect();
+    // Ein paar Fassungen weiter als alles, was der Server gleich kennt.
+    await alt.core.meldeAlleAnderenAb();
+    await alt.core.meldeAlleAnderenAb();
+    expect(alt.core.listeBeimServerAelter, isFalse);
+    final ich = alt.core.myId;
+    await alt.core.disconnect();
+    final r = await fuehrePythonAus([
+      '-c',
+      'import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); '
+          '[c.execute(f"DELETE FROM {t} WHERE user_id=?", (sys.argv[2],)) '
+          'for t in ("one_time_prekeys","identities","geraetelisten")]; c.commit()',
+      '${relay!.datenverzeichnis.path}/relay.db'.replaceAll('\\', '/'), ich,
+    ]);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+
+    final neu = Nutzer('neu', '${tmp.path}/neu.db', relay!.uri);
+    addTearDown(neu.aufraeumen);
+    await neu.starten();
+    await neu.core.restoreIdentity(woerter);
+    await neu.core.connect();
+    expect(await Nutzer.warteBis(() => neu.core.connectionState == ConnectionState.online),
+        isTrue, reason: 'Voraussetzung');
+
+    for (var i = 0; i < 2; i++) {
+      await alt.core.connect();
+      await Nutzer.warteBis(() => alt.core.connectionState != ConnectionState.connecting);
+    }
+    expect(alt.core.connectionState, isNot(ConnectionState.online));
+    expect(alt.core.listeBeimServerAelter, isTrue);
+    final b = await Verbindungstest(alt.core.testUmgebung,
+            listeAelter: alt.core.listeBeimServerAelter,
+            netzlage: (_, {ohneNamen = false}) async => Netzlage.da)
+        .lauf();
+    final zeile = b.schritte.firstWhere((s) => s.schluessel == 'pruefRelay');
+    expect(zeile.hinweis, 'n_geraete.listeAelter');
+    expect(zeile.rat, isNull);
   }, timeout: const Timeout(Duration(minutes: 2)));
 }

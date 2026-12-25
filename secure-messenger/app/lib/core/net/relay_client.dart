@@ -102,6 +102,17 @@ class RelayException implements Exception, Ausgangsfehler {
     };
   }
 
+  /// Der Grund, wenn er die Anmeldung ohne Angabe ablehnt: ein Schluessel passt
+  /// nicht zu dem, was er kennt.
+  static const abgelehnt = 'der Server hat die Anmeldung abgelehnt';
+
+  /// Ob er dieses Geraet nicht (mehr) kennt oder ihm seinen Schluessel nicht
+  /// glaubt, auf jedem der drei Wege, auf denen er das sagt.
+  bool get geraetPasstNicht =>
+      this is RelayAbgemeldetFehler ||
+      statusCode == 403 ||
+      grund == abgelehnt && absage == null;
+
   /// Aus einem Rahmen oder Rumpf des Relays (`code`, `retry_after`).
   factory RelayException._ausRumpf(String grund, Map<Object?, Object?> m,
       {int? statusCode}) {
@@ -853,7 +864,7 @@ class RelayClient {
           // MIT DEM GRUND, wenn der Relay einen nennt (gesperrt, ausgelastet).
           // Sein Wortlaut geht nicht mit: gezeigt wird ein eigener Text.
           angemeldet.completeError(RelayException._ausRumpf(
-              'der Server hat die Anmeldung abgelehnt', m));
+              RelayException.abgelehnt, m));
         }
 
       case 'message':

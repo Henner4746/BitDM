@@ -907,6 +907,7 @@ extension Geraeteverwaltung on RealMessengerCore {
     _listeNachgeschickt.clear();
     _relayKenntNicht.clear();
     _relayVerschweigt = null;
+    _listeBeimServerAelter = false;
     _verglichenBis = null;
   }
 
