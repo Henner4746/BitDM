@@ -97,7 +97,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 **Empfang und Meldungen (Android).**
 
 - Hast du zwei Push-Apps, fragt BitDM, welche es nehmen soll.
-- Klappt der Anstoß nicht, steht der Grund gleich bei der Einstellung. Solange sieht BitDM selbst alle 15 Minuten nach.
+- „Push“ hieß bisher „Anstoß“. Klappt es nicht, steht der Grund gleich bei der Einstellung. Solange sieht BitDM selbst alle 15 Minuten nach.
 - Entfernst du die Push-App, merkt BitDM es sofort und sagt es.
 
 **Wallet.**

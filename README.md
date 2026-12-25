@@ -272,8 +272,8 @@ you have to believe.
 
 **Read [Known gaps](#known-gaps) first if you already use BitDM on a phone.**
 A second install joins your identity as another device. It needs your 12 words
-and a code from the phone (Settings › My ID › Manage devices › Add device). It
-sees everything new from then on, but no old history, and the phone stays
+and a code from the phone (Settings › Identity & devices › Devices › Add
+device). It sees everything new from then on, but no old history, and the phone stays
 signed in until you sign it out.
 
 The installer comes from
@@ -575,8 +575,8 @@ concerned. Two separate bugs in this project had that single root cause.
   identity keeps a signed device list. Contacts check the list themselves and
   encrypt only to the devices on it, whatever a relay claims.
   A new device needs the 12 words plus a code from a device already on the list
-  (Settings › My ID › Manage devices › Add device). A lost device is signed out
-  there; with no other device left, choose "Sign out all other devices" on the
+  (Settings › Identity & devices › Devices › Add device). A lost device is
+  signed out there; with no other device left, choose "Sign out all other devices" on the
   new one. The signed-out device receives nothing more, cannot sign back in,
   and forgets the 12 words as soon as it connects again; its chats stay on it,
   encrypted. **The limit:** anyone who knows the 12 words can do the same, sign

@@ -1,7 +1,7 @@
 # Weiterreichen: Nachrichten über fremde Handys
 
-Stand 25.12.2026. **Angeschlossen und ab Werk aus; BitDM fragt einmal.** In den
-Einstellungen gibt es unter „In der Nähe“ den Schalter „Für andere weiterreichen“.
+Stand 25.12.2026. **Angeschlossen und ab Werk aus; BitDM fragt einmal.** Unter
+Einstellungen › Verbindung, „In der Nähe“ gibt es den Schalter „Für andere weiterreichen“.
 Geprüft ist alles mit gespielten Handys und im Emulator. **Mit echten Handys ist es noch
 nie gelaufen.**
 

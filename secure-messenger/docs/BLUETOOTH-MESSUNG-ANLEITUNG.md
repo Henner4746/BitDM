@@ -50,8 +50,8 @@ beide angekommen sind. Damit steht die verschlüsselte Sitzung, bevor der Funk
 
 ### 2. Beide Schalter auf beiden Telefonen
 
-Auf **beiden** Telefonen in den Einstellungen (die App erklärt dasselbe unter
-„Nur in der Nähe, Schritt für Schritt“):
+Auf **beiden** Telefonen unter Einstellungen › Verbindung (die App erklärt
+dasselbe unter „Nur in der Nähe, Schritt für Schritt“):
 
 1. **„Bluetooth benutzen“** einschalten und die Bluetooth-Berechtigung
    erlauben. Nach dem Standort wird nicht gefragt; wenn doch, ist etwas falsch,

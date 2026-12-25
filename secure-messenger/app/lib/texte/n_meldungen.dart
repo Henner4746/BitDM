@@ -101,16 +101,16 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.schwaecher':
         'Android hat den ständigen Empfang beendet. BitDM sieht jetzt alle 15 Minuten nach.',
     'n_meldungen.anstossWeg':
-        'Der Anstoß über die Push-App geht nicht mehr. BitDM sieht jetzt alle 15 Minuten nach.',
+        'Push geht nicht mehr. BitDM sieht jetzt alle 15 Minuten nach.',
     'n_meldungen.anfrage': 'Neue Kontaktanfrage',
     'n_meldungen.zusage': 'Deine Kontaktanfrage wurde angenommen',
 
     'n_meldungen.hindernis':
         'Der ständige Empfang läuft gerade nicht: Android hat ihn beendet. BitDM sieht solange alle 15 Minuten nach. Beim nächsten Weglegen der App versucht es BitDM neu.',
     'n_meldungen.pushGestoert':
-        'Der Anstoß geht gerade nicht: Die Push-App lehnt ab, antwortet nicht oder ist weg. BitDM sieht solange selbst alle 15 Minuten nach. Öffne ntfy einmal oder wähle hier einen anderen Weg.',
+        'Push geht gerade nicht: Die Push-App lehnt ab, antwortet nicht oder ist weg. BitDM sieht solange selbst alle 15 Minuten nach. Öffne ntfy einmal oder wähle hier einen anderen Weg.',
     'n_meldungen.anstossGesperrt':
-        'Beim Anstoß sagt BitDM dir aber Bescheid, dass vielleicht eine Nachricht wartet.',
+        'Bei Push sagt BitDM dir aber Bescheid, dass vielleicht eine Nachricht wartet.',
 
     'n_meldungen.sperreTitel': 'Wann soll BitDM sperren?',
     'n_meldungen.sperreText':
@@ -154,7 +154,7 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.uhrFehler': 'Diese Uhrzeit gibt es nicht',
 
     'n_meldungen.pushFremd':
-        'Die Push-App nutzt einen anderen Server, deshalb geht der Anstoß nicht. BitDM sieht solange selbst alle 15 Minuten nach. Stell den Server wie in der Anleitung um. Schalte den Anstoß danach hier aus und wieder ein.',
+        'Die Push-App nutzt einen anderen Server, deshalb geht Push nicht. BitDM sieht solange selbst alle 15 Minuten nach. Stell den Server wie in der Anleitung um. Schalte Push danach hier aus und wieder ein.',
     'n_meldungen.pushWahl': 'Welche Push-App soll BitDM nutzen?',
 
     'n_meldungen.kanal': 'Nachrichten',

@@ -10,8 +10,8 @@ nichts davon. Die macht der Browser selbst, ganz ohne fremden Dienst.
 
 ## Wie es geht
 
-1. Der Nutzer schaltet in den Einstellungen „Melden, wenn BitDM geschlossen ist“
-   ein. Der Text davor nennt den Dienst beim Namen: Apple (Safari, jedes iPhone),
+1. Der Nutzer schaltet unter Einstellungen › Meldungen & Empfang „Melden, wenn
+   BitDM geschlossen ist“ ein. Der Text davor nennt den Dienst beim Namen: Apple (Safari, jedes iPhone),
    Google (Chrome und Verwandte) oder Mozilla (Firefox).
 2. Der Browser meldet sich dort an und bekommt eine Adresse. BitDM gibt sie dem
    Relay über die bestehende Verbindung.

@@ -41,7 +41,7 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
 | Markierte Nachrichten (★) | Threema | ✅ nur örtlich, eigener Filter | `test/oberflaeche/chatliste_ordnung_test.dart`, `test/core/haken_test.dart` |
 | Filter der Chatliste | Signal (Chat-Ordner) | ✅ Alle · Ungelesen · Gruppen · ★ | `chatliste_ordnung_test` |
 | Quittungen zufällig verzögert | Forschung: Martiny u. a., NDSS 2021 | ✅ 0,3–2,5 s, gegen Zuordnung über die Zeit | `test/core/haken_test.dart` |
-| Schlüsselbild (Randomart) | OpenSSH | ✅ in Einstellungen, „Meine ID“ und im Verschlüsselungsblatt | `test/oberflaeche/schluesselbild_test.dart` |
+| Schlüsselbild (Randomart) | OpenSSH | ✅ unter Einstellungen › Identität & Geräte, in „Meine ID“ und im Verschlüsselungsblatt | `test/oberflaeche/schluesselbild_test.dart` |
 | Befehle in der Schreibzeile (`/timer`, `/verify`, `/poll`, `/theme`, `/shrug`) | Terminal, Slack | ✅ unbekannte gehen als Text | `test/oberflaeche/befehle_test.dart` |
 | Themen, auch Material (You) | Signal, Material 3 | ✅ neun Themen, langsamer Chiffre-Übergang, wanderndes Thema, Akzentfarbe des Systems ab Android 12. Dazu „Glas“ ([GLAS.md](GLAS.md)), auf Mac und iPhone „Liquid Glass“ | `test/oberflaeche/themen_test.dart`, `glas_systeme_test.dart` |
 | Entschlüsseln-Effekt an neuen Nachrichten | — | ✅ abschaltbar, respektiert „Bewegung reduzieren“ | `themen_test` |

@@ -29,7 +29,7 @@ class Meldetexte {
     this.schwaecher =
         'Android hat den ständigen Empfang beendet. BitDM sieht jetzt alle 15 Minuten nach.',
     this.anstossWeg =
-        'Der Anstoß über die Push-App geht nicht mehr. BitDM sieht jetzt alle 15 Minuten nach.',
+        'Push geht nicht mehr. BitDM sieht jetzt alle 15 Minuten nach.',
     this.anfrage = 'Neue Kontaktanfrage',
     this.zusage = 'Deine Kontaktanfrage wurde angenommen',
     this.neueGruppe = 'Du bist in einer neuen Gruppe',

@@ -285,7 +285,7 @@ musst.
 **Lies zuerst [Bekannte Lücken](#bekannte-lücken), wenn du BitDM schon auf
 einem Telefon benutzt.** Eine zweite Installation schließt sich deiner
 Identität als weiteres Gerät an. Sie braucht deine 12 Wörter und einen Code
-vom Telefon (Einstellungen › Meine ID › Geräte verwalten › Gerät hinzufügen).
+vom Telefon (Einstellungen › Identität & Geräte › Geräte › Gerät hinzufügen).
 Sie sieht ab dann alles Neue, aber keinen alten Verlauf, und das Telefon bleibt
 angemeldet, bis du es abmeldest.
 
@@ -606,8 +606,8 @@ Zwei getrennte Fehler in diesem Projekt hatten genau diese eine Ursache.
   Seit 2.0.0 führt jede Identität eine signierte Geräteliste. Kontakte prüfen
   die Liste selbst und verschlüsseln nur an Geräte darin, egal was ein Relay
   behauptet. Ein neues Gerät braucht die 12 Wörter und einen Code von einem
-  Gerät, das schon in der Liste steht (Einstellungen › Meine ID › Geräte
-  verwalten › Gerät hinzufügen). Ein verlorenes Gerät meldest du dort ab; hast
+  Gerät, das schon in der Liste steht (Einstellungen › Identität &
+  Geräte › Geräte › Gerät hinzufügen). Ein verlorenes Gerät meldest du dort ab; hast
   du kein anderes Gerät mehr, wählst du auf dem neuen „Alle anderen Geräte
   abmelden“. Das abgemeldete Gerät bekommt nichts mehr, kommt nicht wieder
   hinein und vergisst die 12 Wörter, sobald es sich wieder verbindet; seine

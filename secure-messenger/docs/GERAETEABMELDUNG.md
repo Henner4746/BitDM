@@ -399,7 +399,7 @@ gibt es keinen passenden Nachweis, und 80 Bit lassen sich nicht durchprobieren.
 
 ### 8.8 Die Oberflaeche
 
-- **Einstellungen › Meine ID:** die Zahl der Geraete wie bisher. Mit Liste
+- **Einstellungen › Identitaet & Geraete:** die Zahl der Geraete wie bisher. Mit Liste
   dazu "Geraete verwalten": jedes Geraet mit Name (verschluesselt in der
   Liste) und Einrichtungsdatum, "Abmelden" je anderem Geraet, "Alle anderen
   abmelden", "Dieses Geraet abmelden", "Geraet hinzufuegen" (zeigt den Code)
