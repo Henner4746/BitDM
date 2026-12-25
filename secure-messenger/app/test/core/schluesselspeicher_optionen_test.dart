@@ -265,6 +265,21 @@ void main() {
       expect((await starte()).wallet, isNull);
     });
 
+    test('ZWEI ZUGLEICH: das Zuruecknehmen des einen laesst den anderen in Ruhe', () async {
+      final wallet = GeraeteWalletAblage();
+      await wallet.schreibe('alt');
+      geraet.voll = true;
+      final zuerst = expectLater(wallet.schreibe('eins'), throwsA(isA<NichtFestgeschrieben>()));
+      final danach = expectLater(wallet.schreibe('zwei'), throwsA(isA<NichtFestgeschrieben>()));
+      await Future.wait([zuerst, danach]);
+      expect(await wallet.lies(), 'alt');
+      geraet.voll = false;
+      await Future.wait([wallet.schreibe('drei'), DeviceSecretStore().write(Uint8List(16))]);
+      geraet.neustart();
+      expect(await wallet.lies(), 'drei');
+      expect(await DeviceSecretStore().read(), Uint8List(16));
+    });
+
     test('MIT APP-SPERRE wirft es dabei nicht den ganzen Speicher weg', () async {
       final st = AppState(FakeMessengerCore(), tresor: _Tresor(true));
       addTearDown(st.dispose);
