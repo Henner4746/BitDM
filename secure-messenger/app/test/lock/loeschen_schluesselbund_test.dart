@@ -262,10 +262,13 @@ void main() {
 
   /// Der Vermerk fuer den naechsten Start: genau einer, ein Name ohne Sinn und
   /// 16 Bytes, die nach Zufall aussehen.
+  ///
+  /// Nach einer Abmeldung liegt noch der leere daneben, der beim naechsten Start
+  /// "Dieses Geraet wurde abgemeldet" sagt (sqlite_zugang_native.dart).
   File vermerk() {
     final da = [
       for (final p in reste())
-        if (p != db.path) File(p)
+        if (p != db.path && p != '${db.path}-abgemeldet') File(p)
     ];
     expect(da, hasLength(1), reason: '$da');
     expect(da.single.uri.pathSegments.last, matches(RegExp(r'^rest-[0-9a-f]{8}$')));
@@ -360,7 +363,12 @@ void main() {
     addTearDown(neu.dispose);
     expect(await neu.initialize(), isFalse);
     expect(bund.inhalt, isNull);
-    expect(reste(), [db.path]);
+    expect(reste(), unorderedEquals([db.path, '${db.path}-abgemeldet']));
+    expect(neu.warAbgemeldet, isTrue);
+
+    // Und "Alles loeschen" nimmt beide mit.
+    await neu.wipeEverything();
+    expect(reste(), isEmpty);
   });
 
   test('ZURUECK MIT DEN WOERTERN AUF DERSELBEN DATENBANK: laesst sich der Vermerk nicht '
@@ -397,7 +405,8 @@ void main() {
       // Losgelassen: derselbe Knopf noch einmal, ohne Neustart.
       dateien.fest = false;
       expect(await kern.restoreIdentity(woerter), adresse);
-      expect(reste().where((p) => p.contains('rest-')), isEmpty);
+      expect(reste().where((p) => p.contains('rest-') || p.contains('abgemeldet')),
+          isEmpty);
       await kern.dispose();
 
       final neu = bau(bund);
