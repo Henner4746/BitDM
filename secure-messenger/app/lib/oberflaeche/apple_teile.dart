@@ -318,7 +318,11 @@ class GlasTafel extends StatelessWidget {
             borderRadius: BorderRadius.circular(rundung),
             child: Material(
                 type: MaterialType.transparency,
-                child: sicht == null ? child : FadeTransition(opacity: sicht, child: child)),
+                child: sicht == null
+                    ? child
+                    : eigenesGlas
+                        ? GlasAbbild(an: !sicht.isCompleted, sicht: sicht, child: child)
+                        : FadeTransition(opacity: sicht, child: child)),
           ),
         );
     // EIGENES GLAS AUCH UNTER DEM ZEIGER: was Flutter als Ganzes ueberblendet, bricht nichts.
@@ -430,8 +434,11 @@ class Rueckfrage extends StatelessWidget {
     final knoepfe = [...?actions];
     final namen = [for (final k in knoepfe) _text(k)];
     // ZWEI KURZE NEBENEINANDER, sonst untereinander, der wichtige zuoberst.
-    final nebeneinander =
-        knoepfe.length == 2 && namen.every((n) => n != null && n.characters.length <= mass(14, 12));
+    // Mit sehr grosser Schrift bricht sonst "Löschen" mitten im Wort um.
+    final gross = eigenesGlas && MediaQuery.textScalerOf(context).scale(17) > 23;
+    final nebeneinander = !gross &&
+        knoepfe.length == 2 &&
+        namen.every((n) => n != null && n.characters.length <= mass(14, 12));
     Widget knopf(int i) {
       final k = knoepfe[i], name = namen[i];
       final letzter = i == knoepfe.length - 1;

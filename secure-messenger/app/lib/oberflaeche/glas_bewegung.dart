@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/rendering.dart' show PaintingContextCallback;
 import 'package:flutter/widgets.dart';
 
 import '../bewegung.dart';
@@ -48,9 +49,12 @@ class GlasDruck extends StatelessWidget {
 /// IM BROWSER NICHT: CanvasKit liest so ein Bild von der Grafikkarte zurueck und laedt es wieder
 /// hinauf, das haengt laenger als die Bewegung selbst.
 class GlasAbbild extends StatefulWidget {
-  const GlasAbbild({super.key, required this.an, required this.child});
+  const GlasAbbild({super.key, required this.an, this.sicht, required this.child});
   final bool an;
   final Widget child;
+
+  /// Blendet das Bild ein und aus, ohne die Zwischenebene, die [FadeTransition] braucht.
+  final Animation<double>? sicht;
 
   @override
   State<GlasAbbild> createState() => _GlasAbbildState();
@@ -65,16 +69,55 @@ class _GlasAbbildState extends State<GlasAbbild> {
     _wann.allowSnapshotting = widget.an;
   }
 
+  late final _malt = _Deckkraft(widget.sicht ?? kAlwaysCompleteAnimation);
+
   @override
   void dispose() {
     _wann.dispose();
+    _malt.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => kIsWeb || !eigenesGlas
-      ? widget.child
-      : SnapshotWidget(controller: _wann, mode: SnapshotMode.permissive, child: widget.child);
+      ? switch (widget.sicht) {
+          null => widget.child,
+          final s => FadeTransition(opacity: s, child: widget.child),
+        }
+      : SnapshotWidget(
+          controller: _wann, mode: SnapshotMode.permissive, painter: _malt, child: widget.child);
+}
+
+class _Deckkraft extends SnapshotPainter {
+  _Deckkraft(this.sicht) {
+    sicht.addListener(notifyListeners);
+  }
+
+  final Animation<double> sicht;
+
+  @override
+  void paint(PaintingContext context, Offset offset, Size size, PaintingContextCallback painter) =>
+      painter(context, offset);
+
+  @override
+  void paintSnapshot(PaintingContext context, Offset offset, Size size, ui.Image image,
+          Size sourceSize, double pixelRatio) =>
+      context.canvas.drawImageRect(
+          image,
+          Offset.zero & sourceSize,
+          offset & size,
+          Paint()
+            ..color = Color.fromRGBO(0, 0, 0, sicht.value.clamp(0, 1))
+            ..filterQuality = FilterQuality.low);
+
+  @override
+  void dispose() {
+    sicht.removeListener(notifyListeners);
+    super.dispose();
+  }
+
+  @override
+  bool shouldRepaint(_Deckkraft alt) => alt.sicht != sicht;
 }
 
 /// Laesst Glas weich entstehen ([an]) und mit [weg] vergehen, wie [GlasForm.blende] auf dem
@@ -182,21 +225,41 @@ class GlasNebelgrund extends StatelessWidget {
   /// Aus, wo das Geraet keine Filter schafft (GlasStufe.flach).
   final bool weich;
 
+  static final _filter = ui.ImageFilter.blur(sigmaX: 11, sigmaY: 11, tileMode: TileMode.mirror);
+
+  /// DIE UNSCHAERFE BLEIBT GLEICH und blendet sich darueber: wuechse sie, waeren es bei jedem Bild
+  /// anders grosse Zwischenbilder ueber den ganzen Schirm.
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-        child: AnimatedBuilder(
-          animation: auf,
-          builder: (_, _) {
-            final w = Curves.easeOut.transform(auf.value.clamp(0.0, 1.0));
-            final grund = ColoredBox(
-                color: Color.fromRGBO(0, 0, 0, (dunkel ? .42 : .2) * w * (weich ? 1 : 1.3)),
-                child: const SizedBox.expand());
-            if (!weich || w == 0) return grund;
-            return BackdropFilter(
-                filter: ui.ImageFilter.blur(
-                    sigmaX: 11 * w, sigmaY: 11 * w, tileMode: TileMode.mirror),
-                child: grund);
-          },
-        ),
-      );
+  Widget build(BuildContext context) {
+    final maler = CustomPaint(
+        size: Size.infinite, willChange: true, painter: _Nebelmaler(auf, dunkel: dunkel, weich: weich));
+    return IgnorePointer(child: weich ? BackdropFilter(filter: _filter, child: maler) : maler);
+  }
+}
+
+class _Nebelmaler extends CustomPainter {
+  _Nebelmaler(this.auf, {required this.dunkel, required this.weich}) : super(repaint: auf);
+  final Animation<double> auf;
+  final bool dunkel, weich;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = Curves.easeOut.transform(auf.value.clamp(0.0, 1.0)), dicht = dunkel ? .42 : .2;
+    final alles = Offset.zero & size;
+    if (!weich) {
+      canvas.drawRect(alles, Paint()..color = Color.fromRGBO(0, 0, 0, dicht * 1.3 * w));
+      return;
+    }
+    canvas
+      ..drawRect(alles, Paint()..color = Color.fromRGBO(0, 0, 0, dicht))
+      ..drawRect(
+          alles,
+          Paint()
+            ..blendMode = BlendMode.dstIn
+            ..color = Color.fromRGBO(0, 0, 0, w));
+  }
+
+  @override
+  bool shouldRepaint(_Nebelmaler alt) =>
+      alt.auf != auf || alt.dunkel != dunkel || alt.weich != weich;
 }

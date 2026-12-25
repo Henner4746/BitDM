@@ -383,7 +383,7 @@ class _GlasLayer extends Layer {
     final werte = GlasWerte.hier(dunkel: alle.first.dunkel);
     if (!listEquals(alle, _bilder.von)) _baue(alle, werte);
 
-    final klar = _klar(alle);
+    final klar = _fest(alle);
     if (klar.isNotEmpty && w.stufe != GlasStufe.flach) {
       final gruppen = _gruppen(klar);
       final bricht = w.stufe == GlasStufe.brechend &&
@@ -450,6 +450,18 @@ class _GlasLayer extends Layer {
           if (!f.dicht && !_aufGlas(f, alle)) f,
       ];
 
+  /// Dasselbe ohne die grossen Tafeln, die gerade erst kommen oder gehen: ein Menue, das waechst,
+  /// und ein Blatt, das noch unter den Rand reicht. IHR NEBEL WAERE BEI JEDEM BILD EINE ANDERS
+  /// GROSSE ZWISCHENEBENE, und das kostete auf dem Handy mehr Speicher als alles andere. Unter
+  /// ihrem dichten Schleier sieht man die eine Fuenftelsekunde nichts davon.
+  List<GlasStueck> _fest(List<GlasStueck> alle) {
+    final platz = (Offset.zero & render.size).inflate(1);
+    return [
+      for (final f in _klar(alle))
+        if (f.linse || f.sicht >= 1 && platz.expandToInclude(f.lage) == platz) f,
+    ];
+  }
+
   static bool _aufGlas(GlasStueck f, List<GlasStueck> alle) =>
       f.rang > 0 && alle.any((l) => l.rang == 0 && l.lage.inflate(0.5).contains(f.lage.center));
 
@@ -481,13 +493,12 @@ class _GlasLayer extends Layer {
       ..von = alle;
     final flach = render._w.stufe == GlasStufe.flach;
     final oben = [for (final f in alle) if (!f.dicht && _aufGlas(f, alle)) f];
-    if (oben.isNotEmpty || flach) {
+    final fest = _fest(alle), los = [for (final f in _klar(alle)) if (!fest.contains(f)) f];
+    if (oben.isNotEmpty || los.isNotEmpty || flach) {
       _bilder.auflage = _bild((c) {
-        if (flach) {
-          for (final f in _klar(alle)) {
-            final farbe = _istLeiste([f]) ? _leiste(f.dunkel ?? render._w.dunkel).flach : v.flach;
-            c.drawRSuperellipse(f.form, Paint()..color = farbe.withValues(alpha: farbe.a * f.sicht));
-          }
+        for (final f in flach ? _klar(alle) : los) {
+          final farbe = _istLeiste([f]) ? _leiste(f.dunkel ?? render._w.dunkel).flach : v.flach;
+          c.drawRSuperellipse(f.form, Paint()..color = farbe.withValues(alpha: farbe.a * f.sicht));
         }
         for (final f in oben) {
           c.drawRSuperellipse(
@@ -495,7 +506,7 @@ class _GlasLayer extends Layer {
         }
       });
     }
-    for (final g in _gruppen(_klar(alle))) {
+    for (final g in _gruppen(fest)) {
       final form = Path();
       for (final f in g) {
         form.addRSuperellipse(f.form);

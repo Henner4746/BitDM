@@ -16,13 +16,14 @@ import 'package:bitdm/core/glas.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:bitdm/oberflaeche/apple_stil.dart';
+import 'package:bitdm/oberflaeche/apple_teile.dart' show Rueckfrage, showDialog;
 import 'package:bitdm/oberflaeche/glas_ebene.dart';
 import 'package:bitdm/oberflaeche/glas_eigen.dart';
 import 'package:bitdm/oberflaeche/glas_guete.dart';
 import 'package:bitdm/oberflaeche/glas_rand.dart';
 import 'package:bitdm/oberflaeche/glas_schrift.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide showDialog;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -245,6 +246,38 @@ void main() {
       });
     }
   }
+
+  for (final s in _systeme) {
+    testWidgets('${s.name}: DIE EINRICHTUNG PASST', (tester) async {
+      kern.simulateExistingIdentity = false;
+      await auf(tester, s, voll: false, () async {
+        expect(find.text(textFuer('de', 'create')), findsOneWidget);
+        expect(farben(tester), isNotNull);
+        nichtsVonApple(tester, 'Einrichtung');
+        final woerter = find.text(textFuer('de', 'restoreLink'));
+        await tester.ensureVisible(woerter);
+        await warte(tester);
+        await tippe(tester, woerter);
+        expect(find.byType(TextField), findsWidgets);
+        nichtsVonApple(tester, 'Wiederherstellen');
+      });
+    });
+  }
+
+  testWidgets('MIT SEHR GROSSER SCHRIFT stehen die Knoepfe einer Rueckfrage untereinander',
+      (tester) async {
+    await auf(tester, _systeme.first, voll: false, schrift: 1.8, () async {
+      showDialog<void>(
+          context: tester.element(find.byType(Scaffold).first),
+          builder: (_) => Rueckfrage(title: const Text('Frage'), actions: [
+                TextButton(onPressed: () {}, child: const Text('Abbrechen')),
+                TextButton(onPressed: () {}, child: const Text('Löschen')),
+              ]));
+      await warte(tester);
+      expect(tester.getCenter(find.text('Löschen')).dy,
+          lessThan(tester.getCenter(find.text('Abbrechen')).dy));
+    });
+  });
 
   testWidgets('HOHER KONTRAST DES SYSTEMS: alles deckend, kein Filter', (tester) async {
     for (final s in [_systeme.first, _systeme.firstWhere((s) => s.name == 'Linux')]) {

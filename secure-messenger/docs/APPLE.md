@@ -66,6 +66,9 @@ Textdatei im DMG (`app/apple/ZUERST-LESEN.txt`).
 
 ### Liquid Glass
 
+Auf Android, Windows, Linux und im Browser gibt es dasselbe Thema mit eigenem Glas, eigener Schrift
+und eigenen Zeichen; dort heißt es „Glas“ ([GLAS.md](GLAS.md)).
+
 Ein eigenes Thema: Einstellungen → Erscheinungsbild, die breite Kachel oben. Am Mac ab
 macOS 26, auf dem iPhone ab iOS 26 (dazu „Liquid Glass auf dem iPhone“), ab Werk nicht
 gewählt, darunter nicht angeboten. BitDM sieht darin aus wie ein

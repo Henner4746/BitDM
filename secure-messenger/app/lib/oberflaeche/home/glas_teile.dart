@@ -86,6 +86,118 @@ extension _GlasTeile on _HomeState {
   }
 }
 
+/// Der Anfang im Browser (browser_start.dart), aufgebaut wie der auf Mac und iPhone.
+extension _GlasBrowserStart on _HomeState {
+  Widget _glasBrowserStart() {
+    final f = _apple!;
+    final verlust = st.alteDaten && !st.abgemeldetHinweis;
+    Text satz(String s, double fenster, double hand, {Color? farbe, Key? key}) => Text(s,
+        key: key,
+        textAlign: TextAlign.center,
+        style: systemschrift(mass(fenster, hand),
+            genau: true, farbe: farbe ?? p.muted, hoehe: 1.35));
+    final kinder = <Widget>[
+      ExcludeSemantics(child: Zeichen.derApp(groesse: mass(72, 80))),
+      SizedBox(height: mass(14, 18)),
+      Semantics(
+        container: true,
+        header: true,
+        child: Text('${t('h1a')}\n${t('h1b')}',
+            textAlign: TextAlign.center,
+            style: systemschrift(mass(26, 34),
+                genau: true, gewicht: FontWeight.w700, farbe: p.ink, hoehe: 1.13)),
+      ),
+      // DIESELBE REIHENFOLGE WIE IN [_browserStart]: erst, was fuer diesen Menschen gilt.
+      if (st.abgemeldetHinweis) ...[
+        const SizedBox(height: 14),
+        _hinweisKasten(abgemeldetText(st, t)),
+      ] else if (verlust) ...[
+        const SizedBox(height: 14),
+        KeyedSubtree(
+            key: const ValueKey('alte-daten-hinweis'),
+            child: _hinweisKasten(t('n_browser.verlust'), warnend: false)),
+      ],
+      if (wiped) ...[
+        const SizedBox(height: 14),
+        webHinweis(t('wiped')),
+        if (st.dateienNochDa) ...[
+          const SizedBox(height: 8),
+          _hinweisKasten(t('n_browser.dateienNochDa')),
+        ],
+      ],
+      if (_anlegenGescheitert) ...[
+        const SizedBox(height: 14),
+        _hinweisKasten(t('createFailed')),
+      ],
+      ..._einladungWartet('einladungslink_app.wartetEinrichtung'),
+      if (!verlust && alsHomeApp && _einladungen.wartend == null) ..._linkEinfuegen(),
+      if (!verlust) _homeHinweis(),
+      const SizedBox(height: 12),
+      satz(t('intro'), 13, 16),
+      SizedBox(height: mass(20, 24)),
+      for (final (zeichen, text) in [
+        ('person.crop.circle.badge.xmark', t('b1')),
+        ('key.fill', t('b2')),
+        ('arrow.clockwise', t('b3')),
+      ])
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(children: [
+            SizedBox(
+                width: mass(34, 40),
+                child: Center(
+                    child: Zeichen(zeichen,
+                        groesse: mass(19, 24), genau: true, farbe: f.akzentText))),
+            const SizedBox(width: 12),
+            Expanded(
+                child: Text(text,
+                    style: systemschrift(mass(13, 16), genau: true, farbe: p.ink, hoehe: 1.3))),
+          ]),
+        ),
+      const SizedBox(height: 4),
+      satz(t('webOnboard'), 11, 13),
+    ];
+    final haupt = verlust
+        ? _appleBuehnenKnopf(t('n_sicher.mitWoertern'), _zurWiederherstellung, haupt: true)
+        : _appleBuehnenKnopf(t('create'), doCreate, haupt: true);
+    final zweiter = verlust
+        ? _appleTextKnopf(t('n_browser.neuAnfangen'), doCreate,
+            key: const ValueKey('browser-neu-anfangen'))
+        : _appleTextKnopf(t('restoreLink'), _zurWiederherstellung);
+    final rest = [
+      if (!verlust) ...[
+        const SizedBox(height: 10),
+        satz(t('n_geraete.startMitbenutzen').replaceFirst('{knopf}', t('restoreLink')), 11, 13,
+            key: const ValueKey('start-mitbenutzen')),
+        if (!alsHomeApp && _einladungen.wartend == null)
+          _appleTextKnopf(t('n_einladen.habeEinladung'), _nimmEinladungAusAblage,
+              key: const ValueKey('onboard-einladung')),
+      ],
+    ];
+    if (appleHand) {
+      return _handSchirm(
+          kinder: [...kinder, ...rest],
+          fuss: [haupt, const SizedBox(height: 4), Center(child: zweiter)]);
+    }
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(22, 32, 22, 24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _buehneKnopf + 60),
+          child: Column(children: [
+            ...kinder,
+            const SizedBox(height: 16),
+            haupt,
+            const SizedBox(height: 10),
+            zweiter,
+            ...rest,
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// Merkt sich, was dieses Geraet schafft, und faerbt die Titelleiste des Systems.
 extension _GlasGeraet on _HomeState {
   /// Bei jedem Bauen; getan wird nur, was neu ist.

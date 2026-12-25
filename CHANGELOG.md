@@ -20,6 +20,14 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Öffnest du eine Datei aus einem Chat, trägt BitDM ihren Namen nicht mehr unter „Benutzte Objekte“ im Apple-Menü ein. Das Programm, das sie öffnet, tut es vielleicht selbst; das steht jetzt in der Hilfe unter „Was BitDM nicht kann“.
 - Touch ID heißt auch so, und die Menüs oben sind auf Deutsch.
 
+**Das Thema „Glas“ für Android, Windows, Linux und den Browser.** Es sieht aus wie „Liquid Glass“ auf dem Mac und dem iPhone. Du findest es unter Einstellungen › Erscheinungsbild. Von selbst ist es nicht gewählt.
+
+- Kopfzeile, Schreibfeld, Leisten und Menüs sind aus klarem Glas. Deine Nachrichten laufen darunter durch und werden am Rand sichtbar gebrochen.
+- Auf dem Handy ist BitDM damit aufgebaut wie auf dem iPhone: große Überschriften, eine schwebende Leiste unten, Zurückwischen vom Rand. Am PC steht die Chatliste wie am Mac in einer Seitenleiste.
+- Hell und Dunkel folgen deinem Gerät, auch während BitDM offen ist. Bei hohem Kontrast sind alle Flächen deckend.
+- Ruckelt das Rollen, probiert BitDM von selbst eine einfachere Fassung und behält sie nur, wenn es damit besser läuft.
+- Der Browser lädt Schrift und Zeichen dafür erst, wenn du die Themenauswahl öffnest. Wer ein anderes Thema benutzt, merkt nichts davon.
+
 **Fotos und Dateien im Browser.** Die Web-App kann jetzt, was bisher nur die App konnte:
 
 - Fotos und Dateien senden (bis 100 MB), holen (bis 200 MB) und speichern. Bei Fotos nimmt BitDM Ort, Kamera und Aufnahmezeit vorher heraus, wie in der App.
