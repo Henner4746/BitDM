@@ -97,7 +97,9 @@ dieser Seite, für die es kein Protokoll im Repository gibt. Die Funkstrecke
 darunter wurde auf denselben zwei Telefonen getrennt gemessen und ist
 aufgeschrieben: **120 ms bis der andere gefunden ist, 700 Byte in 202 ms** über
 GATT, und an keiner Stelle ein Systemdialog
-([`docs/NAHBEREICH.md`](secure-messenger/docs/NAHBEREICH.md)).
+([`docs/NAHBEREICH.md`](secure-messenger/docs/NAHBEREICH.md)). Alle diese Zahlen
+stammen von älteren Versionen; der Funk ist nach 2.3.1 neu gebaut und auf zwei
+echten Telefonen noch nicht nachgemessen.
 
 Um sich zu finden, ohne auszuposaunen, wer sie sind, senden die Geräte
 **Leuchtfeuer** statt Adressen: sechs Byte je Kontakt, gerechnet aus dem
@@ -141,6 +143,8 @@ curl -fsSL https://bitdm.net/install.sh | sudo bash -s -- --dry-run
 | Nachrichten über den Relay | läuft | Ende zu Ende über den laufenden Relay |
 | Nahbereich, ohne Netz | **in einer Richtung bewiesen** | 325 B / 1,35 s zwischen zwei Geräten, beide offline (die eine Angabe hier ohne Protokoll im Repository); unabhängig bezeugt von einem ESP32-Aufbau als fremdem Gerät |
 | Nahbereich, zweite Richtung | **funktioniert** | 26.09.2026: ein Galaxy S25 Ultra im Modus *nur in der Nähe* schickte von sich aus Signal-verschlüsselte Nachrichten per Bluetooth 5.4 an einen PC mit dem echten BitDM-Kern; der PC entschlüsselte, antwortete per Bluetooth, Zustell- und Lesebestätigungen kamen ebenso zurück (`app/test_manuell/pc_kontakt_test.dart`, `tools/pc_kontakt/`) |
+| Nahbereich, neu gebauter Funk (nach 2.3.1) | **noch nicht auf echten Telefonen** | jedes Paket zwischen zwei Kontakten ist versiegelt, und ein Gerät gilt erst als in Reichweite, wenn es eine Prüffrage beantwortet hat. Geprüft in Tests; Funk und Prüffrage liefen auch zwischen zwei Emulatoren mit Android 16. **Versionen bis 2.3.1 und neuere sehen sich über Bluetooth nicht**; Nachrichten nehmen dann den Relay oder warten ([`docs/NAHBEREICH.md`](secure-messenger/docs/NAHBEREICH.md)) |
+| Weiterreichen über fremde Handys | **noch nicht auf echten Telefonen** | nur Android, ab Werk aus, die App fragt einmal. Geprüft in Tests und zwischen Android-Emulatoren; es hilft nur, wenn unterwegs Leute mit BitDM da sind ([`docs/WEITERREICHEN.md`](secure-messenger/docs/WEITERREICHEN.md)) |
 | Schalter "Nur in der Nähe" | läuft | die App öffnet überhaupt keine Relay-Verbindung; `test/core/nur_nahbereich_test.dart`, `test/nah/schalter_test.dart`, `test/nah/schalter_echt_test.dart` |
 | Anhänge | läuft | eigenes verschlüsseltes Zwischenlager, nie über den Relay |
 | Aktualisierung über eine bestehende Installation | läuft | 1.5.0+11 → 1.5.1+12, Identität und Kontakte blieben erhalten |
@@ -592,7 +596,9 @@ Zwei getrennte Fehler in diesem Projekt hatten genau diese eine Ursache.
 - **Nahbereich zwischen zwei Telefonen** ist einmal Telefon→Telefon gemessen
   (29.07.2026) und Telefon↔PC in beide Richtungen (26.09.2026; der PC mit dem
   echten Kern und einer Windows-Bluetooth-Brücke). Zwei aktuelle Telefone
-  gegeneinander sind seit 1.8.x nicht neu gemessen.
+  gegeneinander sind seit 1.8.x nicht neu gemessen, und der nach 2.3.1 neu
+  gebaute Funk lief bisher nur in Tests und zwischen Emulatoren. Aktualisiert
+  beide Telefone: Versionen bis 2.3.1 und neuere sehen sich über Bluetooth nicht.
 - **Geräte lassen sich abmelden, aber wer die 12 Wörter kennt, kann
   übernehmen.** Eine zweite Installation mit denselben 12 Wörtern *schließt
   sich der Adresse an*, sie übernimmt sie nicht: der Relay führt bis zu fünf

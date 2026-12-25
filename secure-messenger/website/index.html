@@ -220,7 +220,7 @@
    "name": "Does BitDM work without internet?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Yes, between nearby Android phones over Bluetooth. Switch it on first on both: Settings, “Use Bluetooth”. Both need Android 12 or newer. With “Nearby only” turned on, messages no longer go through any server."
+    "text": "Yes, between nearby Android phones over Bluetooth. Switch it on first on both: Settings, “Use Bluetooth”. Both need Android 12 or newer and an up-to-date BitDM. With “Nearby only” turned on, messages no longer go through any server."
    }
   },
   {
@@ -1133,8 +1133,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </li>
       <li>
         <h3><span class="de">Geht auch im Funkloch</span><span class="en">Works with no reception too</span></h3>
-        <p><span class="de">Zwei Android-Handys in der Nähe schreiben sich über Bluetooth. Einmal einschalten, beide brauchen Android 12.</span>
-           <span class="en">Two Android phones close together message each other over Bluetooth. Switch it on once; both need Android 12.</span></p>
+        <p><span class="de">Zwei Android-Handys in der Nähe schreiben sich über Bluetooth. Einmal einschalten, beide brauchen Android 12 und ein aktuelles BitDM.</span>
+           <span class="en">Two Android phones close together message each other over Bluetooth. Switch it on once; both need Android 12 and an up-to-date BitDM.</span></p>
       </li>
     </ul>
     <p class="warum-mehr"><a href="what-bitdm-is-good-for.html">
@@ -1870,22 +1870,27 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         markiert, wie im Chat oben.</p>
       <!-- AB WERK AUS: naheAn = false in app/lib/core/models.dart. -->
       <p class="de"><strong>Schaltet es vorher ein</strong>, auf beiden Telefonen:
-        Einstellungen, „Bluetooth benutzen“. Beide brauchen Android 12 und
-        Bluetooth 5, und ihr müsst schon Kontakte sein.</p>
+        Einstellungen, „Bluetooth benutzen“. Beide brauchen Android 12,
+        Bluetooth 5 und ein aktuelles BitDM, und ihr müsst schon Kontakte
+        sein.</p>
       <p class="en">If two phones are close together, BitDM finds the other over
         Bluetooth and sends the message directly, without Wi-Fi, mobile data or a
         data centre. Those messages are labelled <strong>Direct</strong>, as in
         the chat at the top.</p>
       <p class="en"><strong>Switch it on first</strong>, on both phones:
-        Settings, “Use Bluetooth”. Both need Android 12 and Bluetooth 5, and you
-        have to be contacts already.</p>
+        Settings, “Use Bluetooth”. Both need Android 12, Bluetooth 5 and an
+        up-to-date BitDM, and you have to be contacts already.</p>
     </div>
 
     <div class="fact">
       <p class="de">Gemessen am 29. Juli 2026 mit zwei Geräten, beide im
-        Flugmodus für Daten: <strong>325 Byte in 1,35 Sekunden</strong>.</p>
+        Flugmodus für Daten: <strong>325 Byte in 1,35 Sekunden</strong>. Der
+        Funk ist seitdem neu gebaut und auf zwei echten Handys noch nicht
+        nachgemessen.</p>
       <p class="en">Measured on 29 July 2026 with two devices, both with data
-        switched off: <strong>325 bytes in 1.35 seconds</strong>.</p>
+        switched off: <strong>325 bytes in 1.35 seconds</strong>. The radio part
+        has been rebuilt since and hasn't been measured again on two real
+        phones yet.</p>
     </div>
 
     <p>
@@ -1924,10 +1929,10 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
              data-en-alt="The nearby settings: two switches and a box that
                   says what currently applies.">
         <figcaption>
-          <span class="de">Es gibt zwei Schalter, und wenn einer allein nichts
-            bewirkt, sagt die App das.</span>
-          <span class="en">There are two switches; if one does nothing on its own,
-            the app says so.</span>
+          <span class="de">Zwei Schalter legen den Weg fest, und wenn einer
+            allein nichts bewirkt, sagt die App das.</span>
+          <span class="en">Two switches decide the route; if one does nothing on
+            its own, the app says so.</span>
         </figcaption>
       </figure>
       <figure>
@@ -2497,8 +2502,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </details>
       <details class="faq-item">
         <summary><span class="de">Funktioniert BitDM ohne Internet?</span><span class="en">Does BitDM work without internet?</span></summary>
-        <p class="de">Ja, zwischen Android-Telefonen in der Nähe über Bluetooth. Schaltet es vorher auf beiden ein: Einstellungen, „Bluetooth benutzen“. Beide brauchen Android 12 oder neuer. Mit „Nur in der Nähe“ laufen Nachrichten über keinen Server mehr.</p>
-        <p class="en">Yes, between nearby Android phones over Bluetooth. Switch it on first on both: Settings, “Use Bluetooth”. Both need Android 12 or newer. With “Nearby only” turned on, messages no longer go through any server.</p>
+        <p class="de">Ja, zwischen Android-Telefonen in der Nähe über Bluetooth. Schaltet es vorher auf beiden ein: Einstellungen, „Bluetooth benutzen“. Beide brauchen Android 12 oder neuer und ein aktuelles BitDM. Mit „Nur in der Nähe“ laufen Nachrichten über keinen Server mehr.</p>
+        <p class="en">Yes, between nearby Android phones over Bluetooth. Switch it on first on both: Settings, “Use Bluetooth”. Both need Android 12 or newer and an up-to-date BitDM. With “Nearby only” turned on, messages no longer go through any server.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Auf welchen Geräten läuft BitDM?</span><span class="en">Which devices does BitDM run on?</span></summary>
