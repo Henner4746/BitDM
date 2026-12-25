@@ -105,6 +105,19 @@ void main() {
     expect(st.letzterFehler, 'tagesmenge');
   });
 
+  test('DIE MELDUNG BLEIBT IN IHREM CHAT und ist beim Wechsel weg', () async {
+    final anderer = await st.notizenOeffnen();
+    await st.unterhaltungOeffnen(chat);
+    st.offeneUnterhaltung = chat; // Sonst sagt es die Oberflaeche.
+    kern.absage = const RelayException('Zwischenlager nicht eingerichtet');
+    await st.anhangSenden(chat, datei, name: 'notiz.txt', groesse: 5);
+    expect(st.letzterFehler, 'relay.lagerFehlt');
+    expect(st.fehlerGehoertZu(chat), isTrue);
+    expect(st.fehlerGehoertZu(anderer), isFalse);
+    await st.unterhaltungOeffnen(anderer);
+    expect(st.letzterFehler, isNull);
+  });
+
   test('NOCH EINMAL SENDEN, aber die Datei ist nicht mehr da', () async {
     final m = Message(
         id: 'alt',

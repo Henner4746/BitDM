@@ -5222,7 +5222,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     'anhangDatei', 'anhangKeinPlatz', 'anhangKlemmt', 'anhangTeils', 'lagerVoll', 'tagesmenge',
     'nurNahbereich', 'metaNichtEntfernt', 'mikrofonNein', 'mikrofonDauerhaft',
     'aufnahmeFehler', 'sprachFehler', 'speichernFehler', 'teilenFehler', //
-    'teilenNochmal', 'speicherVoll',
+    'teilenNochmal', 'speicherVoll', 'relay.lagerFehlt', 'relay.anhangFehlt',
   };
 
   static bool istAnhangFehler(String? f) =>
