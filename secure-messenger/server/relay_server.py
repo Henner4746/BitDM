@@ -462,6 +462,20 @@ KYBER_KENNUNG_MAX = 2**31 - 1
 # zwei Nachlieferungen — fuer einen Messenger zwischen Bekannten reichlich.
 KYBER_OTK_MAX_JE_BUENDEL = int(os.getenv("BITDM_KYBER_OTK_MAX", 50))
 
+# WAS EIN BUENDEL TRAGEN DARF, OHNE DASS ES ABGEWIESEN WIRD. Gespeichert werden
+# davon hoechstens OTK_MAX_JE_BUENDEL und KYBER_OTK_MAX_JE_BUENDEL, die neuesten.
+#
+# Die Apps 2.0.0 bis 2.3.1 schicken nach einer verlorenen Anmeldung alles, was
+# bei ihnen liegt, und das sind bis zu 400 und 100. Mit 422 kaemen sie nie
+# wieder herein, denn beim naechsten Versuch ist es dasselbe Buendel. Seit
+# 25.12.2026 schickt die App selbst nur noch die neuesten.
+#
+# Mehr geht nicht: 400 und 100 sind mit allen Feldern 256 bis 259 KB, und nginx
+# nimmt 262 144 Byte (test_das_groesste_alte_buendel_passt_durch_nginx).
+# Signaturen prueft der Relay nur an dem, was er behaelt.
+OTK_ANNAHME_MAX = max(OTK_MAX_JE_BUENDEL, 400)
+KYBER_OTK_ANNAHME_MAX = max(KYBER_OTK_MAX_JE_BUENDEL, 100)
+
 # EIN DACH UEBER DIE GANZE TABELLE one_time_kyber_prekeys.
 #
 # WARUM ES DAS BRAUCHT — die Rechnung fuer einen vollen Relay, gemessen mit
@@ -2552,9 +2566,9 @@ class PreKeyBundle(BaseModel):
     signed_prekey_sig: str                # base64
     # max_length wirkt VOR der Signaturpruefung und vor jedem Plattenzugriff:
     # pydantic weist ein zu grosses Bundle mit 422 ab, ohne dass der Server es
-    # je verarbeitet. Siehe OTK_MAX_JE_BUENDEL.
+    # je verarbeitet. Behalten wird weniger, siehe OTK_ANNAHME_MAX.
     one_time_prekeys: list[OneTimePreKey] = Field(
-        default_factory=list, max_length=OTK_MAX_JE_BUENDEL)
+        default_factory=list, max_length=OTK_ANNAHME_MAX)
 
     # ── Kyber (PQXDH), seit 16.10.2026 ────────────────────────────────────
     #
@@ -2571,10 +2585,10 @@ class PreKeyBundle(BaseModel):
     kyber_prekey: str | None = None       # base64
     kyber_prekey_sig: str | None = None   # base64
     # Der Einmalvorrat. max_length wirkt wie bei one_time_prekeys VOR jeder
-    # Dekodierung und Signaturpruefung (422). Warum 50, steht bei
+    # Dekodierung und Signaturpruefung (422). Wie viele davon bleiben, steht bei
     # KYBER_OTK_MAX_JE_BUENDEL.
     one_time_kyber_prekeys: list[OneTimeKyberPreKey] = Field(
-        default_factory=list, max_length=KYBER_OTK_MAX_JE_BUENDEL)
+        default_factory=list, max_length=KYBER_OTK_ANNAHME_MAX)
 
     def canonical_bytes(self) -> bytes:
         """Deterministische Serialisierung fuer die Signatur.
@@ -3278,6 +3292,11 @@ def kyber_schluessel_ok(roh: bytes) -> bool:
     return len(roh) == KYBER_SCHLUESSEL_LAENGE and roh[0] == KYBER_TYPBYTE
 
 
+def neueste(schluessel: list[tuple], hoechstens: int) -> list[tuple]:
+    """Die mit den hoechsten Kennungen, aufsteigend (OTK_ANNAHME_MAX)."""
+    return sorted(schluessel)[max(0, len(schluessel) - hoechstens):]
+
+
 def kyber_aus_buendel(bundle: PreKeyBundle) -> KyberTeil | None:
     """Prueft die FORM des Kyber-Teils und dekodiert ihn. None: kein Kyber.
 
@@ -3343,6 +3362,8 @@ def kyber_aus_buendel(bundle: PreKeyBundle) -> KyberTeil | None:
     if bundle.kyber_prekey_id in kennungen:
         raise HTTPException(400, "kyber_prekey_id steht auch unter den "
                                  "one_time_kyber_prekeys")
+    # Mehr als den Deckel gab es nur bei Apps bis 2.3.1 (OTK_ANNAHME_MAX).
+    einmal = neueste(einmal, KYBER_OTK_MAX_JE_BUENDEL)
     return KyberTeil(bundle.kyber_prekey_id, schluessel, signatur, einmal)
 
 
@@ -3401,7 +3422,7 @@ def register(req: RegisterRequest, request: Request):
     # ALLE Laengen VOR dem Nonce und vor der Signaturpruefung — ein zu grosses
     # Buendel kostet dann weder einen Nonce-Platz noch acht XEdDSA-Pruefungen.
     # Die Anzahl der Einmalschluessel begrenzt schon das Modell
-    # (OTK_MAX_JE_BUENDEL, 422 vor diesem Code).
+    # (OTK_ANNAHME_MAX, 422 vor diesem Code).
     try:
         signed_prekey = b64d(bundle.signed_prekey)
         signed_prekey_sig = b64d(bundle.signed_prekey_sig)
@@ -3415,6 +3436,7 @@ def register(req: RegisterRequest, request: Request):
     if not all(oeffentlicher_schluessel_ok(roh) for _, roh in otk_roh):
         raise HTTPException(400, "one_time_prekeys: Schluessel muss 33 Byte "
                                  "(0x05 + 32) sein")
+    otk_roh = neueste(otk_roh, OTK_MAX_JE_BUENDEL)
 
     # Der Kyber-Teil, ebenfalls nur seine Form — die Signaturen erst nach dem
     # Besitznachweis (pruefe_kyber_signaturen). None heisst: keiner da.
