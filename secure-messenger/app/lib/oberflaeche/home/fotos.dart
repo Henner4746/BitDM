@@ -237,7 +237,7 @@ extension _Fotos on _HomeState {
                     const SizedBox(height: 12),
                     Text(
                         (eins ? t('fotos.groesseEins') : t('fotos.groesseMehrere'))
-                            .replaceFirst('{groesse}', groesseText(zusammen))
+                            .replaceFirst('{groesse}', groesseText(zusammen, lang))
                             .replaceFirst('{grenze}', fotoGrenzeText()),
                         key: const ValueKey('foto-grenze'),
                         style: mono(size: 11, color: p.muted, height: 1.45)),
@@ -372,7 +372,7 @@ extension _Fotos on _HomeState {
               ),
           ]),
           const SizedBox(height: 3),
-          Text(zuGross ? t('fotos.zuGrossMarke') : groesseText(f.groesse),
+          Text(zuGross ? t('fotos.zuGrossMarke') : groesseText(f.groesse, lang),
               style: mono(size: 9.5, color: zuGross ? p.tintInk : p.dim)),
         ],
       ),

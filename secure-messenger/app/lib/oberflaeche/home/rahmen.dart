@@ -340,7 +340,7 @@ extension _Rahmen on _HomeState {
     if (screen == 'chat') {
       // UEBER DER ZEILE "1 geplante Nachricht", wenn es sie gibt: nach dem
       // Planen lag die Meldung sieben Sekunden genau darauf, und jeder Klick
-      // ging ins Leere (F-004, 25.12.2026). Quer mit offener Tastatur ist
+      // ging ins Leere. Quer mit offener Tastatur ist
       // darueber kein Platz mehr, dann bleibt sie unten.
       final platz = mq.size.height - mq.viewInsets.bottom - system - _geplantOben;
       boden = math.max(
@@ -370,7 +370,9 @@ extension _Rahmen on _HomeState {
   }
 
   double _messeGeplant() {
-    final zeile = _geplantSchluessel.currentContext?.findRenderObject();
+    final ort = _geplantOrt;
+    if (ort == null || !ort.mounted) return 0;
+    final zeile = ort.findRenderObject();
     if (zeile is! RenderBox || !zeile.hasSize) return 0;
     final mq = MediaQuery.of(context);
     final system = mq.viewInsets.bottom > 0 ? 0.0 : mq.viewPadding.bottom;

@@ -15,12 +15,12 @@ void main() {
   tearDown(() => dezimalzeichen = '.');
 
   test('KOMMA AUF DEUTSCH, PUNKT AUF ENGLISCH, und der Kern behaelt den Punkt', () {
-    expect(groesseText(105900000), '105.9 MB');
+    expect(groesseText(105900000, 'en'), '105.9 MB');
     expect(zahl('${btcText(150000)} BTC'), '0.0015 BTC');
     dezimalzeichen = ',';
-    expect(groesseText(105900000), '105,9 MB');
-    expect(groesseText(1250000000), '1,25 GB');
-    expect(groesseText(12000), '12 KB');
+    expect(groesseText(105900000, 'de'), '105,9 MB');
+    expect(groesseText(1250000000, 'de'), '1,25 GB');
+    expect(groesseText(12000, 'de'), '12 KB');
     expect(zahl('${btcText(150000)} BTC'), '0,0015 BTC');
     expect(zahl('2 BTC'), '2 BTC');
     // Was in Links und Nachrichten steht, liest eine andere App.

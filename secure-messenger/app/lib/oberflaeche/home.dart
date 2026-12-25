@@ -286,7 +286,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   /// Die Zeile "… geplante Nachricht" im Chat, und wie weit ihre Oberkante ueber
   /// dem unteren Rand liegt (0: nicht da). Auch fuer [_meldungsRand].
-  final _geplantSchluessel = GlobalKey(debugLabel: 'Geplant-Zeile');
+  ///
+  /// KEIN GlobalKey: in "Liquid Glass" steht die Zeile beim Wechseln kurz zweimal da.
+  BuildContext? _geplantOrt;
 
   double _geplantOben = 0;
 

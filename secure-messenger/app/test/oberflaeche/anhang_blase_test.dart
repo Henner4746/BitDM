@@ -14,6 +14,7 @@ import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart' hide ConnectionState;
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/core/sprache.dart';
+import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:bitdm/oberflaeche/verlaufsliste.dart';
 import 'package:flutter/material.dart';
@@ -245,6 +246,22 @@ void main() {
     await tester.tap(f);
     await warte(tester);
   }
+
+  testWidgets('DAS × BEIM HOCHLADEN hat einen Namen, nicht nur einen Tooltip', (tester) async {
+    final cid = await inDenChat(tester);
+    st
+      ..schwebendeKennung = 'geht-hinaus'
+      ..schwebenderName = 'film.mp4'
+      ..schwebenderChat = cid;
+    await kommt(tester, cid, 'bild-a.jpg');
+    final halt = tester.ensureSemantics();
+    await tester.pump();
+    expect(tester.getSemantics(find.byKey(const ValueKey('anhang-abbrechen'))),
+        isSemantics(label: textFuer('de', 'attachCancel'), isButton: true, isEnabled: true));
+    halt.dispose();
+    st.schwebendeKennung = null;
+    await warte(tester);
+  });
 
   testWidgets('FOTO: VORHER NAME UND GROESSE, NACHHER DIE VORSCHAU', (tester) async {
     final cid = await inDenChat(tester);
