@@ -77,6 +77,42 @@ void main() {
       await warte(tester, 6000);
     });
 
+    for (final (name, groesse, faktor) in const [
+      ('Handy', Size(411, 891), 1.0),
+      ('Handy mit grosser Schrift', Size(411, 891), 2.0),
+      ('Fenster am Rechner', Size(1280, 850), 1.0),
+    ]) {
+      testWidgets('DIE MELDUNG LIEGT NICHT AUF DER ZEILE, ein Klick oeffnet die Liste: $name',
+          (tester) async {
+        await auf(tester, groesse: groesse);
+        tester.platformDispatcher.textScaleFactorTestValue = faktor;
+        await oeffnePartner(tester);
+        await tester.enterText(schreibfeld, 'spaeter');
+        await tester.pump();
+        await tester.longPressAt(tester.getTopLeft(sendeknopf) + amSendeRand);
+        await warte(tester, 600);
+        await tester.tap(find.text('OK'));
+        await warte(tester, 600);
+        await tester.tap(find.text('OK'));
+        await warte(tester, 1200);
+        expect(zeileMit(ehrlich), findsOneWidget);
+        final meldung = tester.getRect(find.descendant(
+            of: find.byType(SnackBar), matching: find.byType(Material)).first);
+        expect(meldung.top, greaterThan(0));
+        // Gerechnet und nicht gemessen: der Sprungknopf der Entwickler
+        // (home.dart) hebt die Meldung im Test hoeher als in der fertigen App.
+        final rand = Theme.of(tester.element(find.byType(SnackBar)))
+            .snackBarTheme.insetPadding!.bottom;
+        expect(groesse.height - rand, lessThanOrEqualTo(tester.getRect(leiste).top));
+        // Dorthin, wo ein Mensch klickt: auf die Schrift, nicht auf das Widget.
+        await tester.tapAt(tester.getCenter(
+            find.descendant(of: leiste, matching: find.byType(Text))));
+        await warte(tester, 600);
+        expect(find.text('Geplante Nachrichten'), findsOneWidget);
+        await warte(tester, 8000);
+      });
+    }
+
     testWidgets('EIN BEFEHL LAESST SICH NICHT PLANEN, und er bleibt stehen', (tester) async {
       await auf(tester);
       await oeffnePartner(tester);

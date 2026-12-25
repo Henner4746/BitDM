@@ -246,6 +246,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   double _navHoehe = 0;
 
+  /// Die Zeile "… geplante Nachricht" im Chat, und wie weit ihre Oberkante ueber
+  /// dem unteren Rand liegt (0: nicht da). Auch fuer [_meldungsRand].
+  final _geplantSchluessel = GlobalKey(debugLabel: 'Geplant-Zeile');
+
+  double _geplantOben = 0;
+
   // ── Felder von home/navigation.dart
 
   /// In welche Richtung zuletzt gewechselt wurde. Steuert, von welcher Seite

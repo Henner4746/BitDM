@@ -57,6 +57,7 @@ extension _Geplant on _HomeState {
     final n = st.geplante[cid]?.where(AppState.nochGeplant).length ?? 0;
     if (n == 0) return const SizedBox.shrink();
     return Semantics(
+      key: _geplantSchluessel,
       button: true,
       child: InkWell(
         key: const ValueKey('geplant-leiste'),
