@@ -230,10 +230,51 @@ extension _EingabeDialog on _HomeState {
       ))),
       );
 
-  /// Was an den Eingaben nicht stimmt. Wird von selbst vorgelesen.
-  Widget _eingabeFehler(String text) => Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Semantics(
-            liveRegion: true, child: Text(text, style: mono(size: 11.5, color: p.tintInk, height: 1.45))),
+  /// Was an den Eingaben nicht stimmt. Wird von selbst vorgelesen, UND ROLLT INS
+  /// BILD: unter zwei Feldern und vor der Tastatur lag der Satz sonst ausserhalb,
+  /// und "Speichern" tat scheinbar nichts (Funktionstest vom 25.12.2026).
+  Widget _eingabeFehler(String text) => _InsBild(
+        wovon: text,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 4),
+          child: Semantics(
+              liveRegion: true,
+              child: Text(text, style: mono(size: 11.5, color: p.tintInk, height: 1.45))),
+        ),
       );
+}
+
+/// Rollt [child] ins Bild, wenn es kommt und wenn sich [wovon] aendert.
+class _InsBild extends StatefulWidget {
+  const _InsBild({required this.wovon, required this.child});
+
+  final Object wovon;
+  final Widget child;
+
+  @override
+  State<_InsBild> createState() => _InsBildState();
+}
+
+class _InsBildState extends State<_InsBild> {
+  @override
+  void initState() {
+    super.initState();
+    _rolle();
+  }
+
+  @override
+  void didUpdateWidget(_InsBild alt) {
+    super.didUpdateWidget(alt);
+    if (alt.wovon != widget.wovon) _rolle();
+  }
+
+  void _rolle() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(Scrollable.ensureVisible(context,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            duration: Bewegung.aus(context) ? Duration.zero : const Duration(milliseconds: 180)));
+      });
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

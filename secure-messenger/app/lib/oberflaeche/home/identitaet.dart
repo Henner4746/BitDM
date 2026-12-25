@@ -693,7 +693,7 @@ extension _Identitaet on _HomeState {
         padding: const EdgeInsets.all(13)));
 
     final Widget inhalt = Padding(
-      padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+      padding: EdgeInsets.fromLTRB(22, 17, 22, _imFenster ? 2 : 22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         h2(t('phraseTitle')),
         // DIE KONTROLLE GING DANEBEN: zurueck bei der Liste, und ganz oben
@@ -729,10 +729,6 @@ extension _Identitaet on _HomeState {
           ),
           child: Text(t('phraseWarn'), style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
         ),
-        // IM FENSTER STEHT DER KNOPF BEI DEN WOERTERN, nicht am unteren
-        // Fensterrand: dort klebte er weit weg von dem, worauf er sich
-        // bezieht. Der ganze Bildschirm scrollt (wie 'restore' und 'test').
-        if (_imFenster) ...[const SizedBox(height: 12), knopf],
       ]),
     );
 
@@ -740,9 +736,23 @@ extension _Identitaet on _HomeState {
     // beide fuer dasselbe Rollfeld und behielt die Stelle: im niedrigen
     // Fenster kam man nach einer falschen Antwort unten heraus, und welche
     // Nummer nicht stimmte, stand ueber dem Bild.
+    //
+    // IM FENSTER STEHT DER KNOPF BEI DEN WOERTERN, nicht am unteren
+    // Fensterrand: dort klebte er weit weg von dem, worauf er sich bezieht.
+    // PASST NICHT ALLES HINEIN, bleibt er unten stehen, und nur der Text
+    // darueber rollt. Bis 25.12.2026 rollte er mit: im Fenster ab Werk (1280 x
+    // 720) war er nicht zu sehen, und nichts sagte, dass noch etwas kommt.
     if (_imFenster) {
-      return SingleChildScrollView(
-          key: const ValueKey('woerter-lauf'), child: inhalt);
+      return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: _ScrollMitLeiste(
+                  key: const ValueKey('woerter-lauf'), farbe: p.dim, child: inhalt),
+            ),
+            Padding(padding: const EdgeInsets.fromLTRB(22, 10, 22, 22), child: knopf),
+          ]);
     }
     // AUF DEM TELEFON SCROLLT ALLES, UND DER KNOPF STEHT FEST DARUNTER.
     //
@@ -1369,7 +1379,7 @@ extension _Identitaet on _HomeState {
 /// Liste weitergeht. Ein eigenes Widget, weil die Leiste einen Controller
 /// braucht und der mit ihr verschwinden soll.
 class _ScrollMitLeiste extends StatefulWidget {
-  const _ScrollMitLeiste({required this.farbe, required this.child});
+  const _ScrollMitLeiste({super.key, required this.farbe, required this.child});
 
   final Color farbe;
   final Widget child;

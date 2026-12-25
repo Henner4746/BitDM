@@ -913,7 +913,10 @@ class _HandUeberlagerState extends State<HandUeberlager> with SingleTickerProvid
 }
 
 /// Zeigt ein Blatt von unten. IN "LIQUID GLASS" STEHT ES AM MAC IN DER MITTE: dort kommt
-/// nichts vom unteren Rand. [bogen]: auf dem iPhone ueber die ganze Hoehe, [builder] gibt dann
+/// nichts vom unteren Rand. IN JEDEM ANDEREN THEMA HAELT EIN HOHES BLATT ABSTAND ZUR
+/// STATUSLEISTE: neben der Dynamic Island nimmt iOS die Beruehrungen fuer sich, und bis
+/// 25.12.2026 lag der Griff genau dort. Ein Blatt ueber den ganzen Schirm liess sich dann gar
+/// nicht mehr schliessen. [bogen]: auf dem iPhone ueber die ganze Hoehe, [builder] gibt dann
 /// einen `HandBogen` zurueck.
 Future<T?> zeigeBlatt<T>({
   required BuildContext context,
@@ -929,7 +932,7 @@ Future<T?> zeigeBlatt<T>({
         context: context,
         backgroundColor: backgroundColor,
         isScrollControlled: isScrollControlled,
-        useSafeArea: useSafeArea,
+        useSafeArea: useSafeArea || isScrollControlled,
         shape: shape,
         // Flutters Vorgabe liest die Flaeche daneben als "Gitter" vor.
         barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,

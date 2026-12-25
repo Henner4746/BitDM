@@ -319,6 +319,12 @@ extension _Sperre on _HomeState {
     );
   }
 
+  /// Ein Handy quer mit offener Tastatur: Platz fuer Feld und Knopf, mehr nicht.
+  bool get _sperreKnapp {
+    final mq = MediaQuery.of(context);
+    return mq.viewInsets.bottom > 0 && mq.size.height - mq.viewInsets.bottom < 260;
+  }
+
   /// Ob am Sperrbildschirm NUR ein Passwort weiterhilft. Dann steht das Feld
   /// gleich da: ein Knopf, der erst ein Fenster mit dem Feld oeffnet, ist am
   /// Rechner bei jedem Entsperren ein Klick zu viel.
@@ -335,12 +341,17 @@ extension _Sperre on _HomeState {
         _geheimFeld(pwCtl, t('pwHint'),
             feldKey: const ValueKey('sperre-passwort'),
             fokus: _pwFokus,
+            // MIT DER TASTATUR ROLLT DER KNOPF MIT INS BILD, nicht nur das Feld: quer
+            // lag "Entsperren" sonst dahinter.
+            luftUnten: _sperreKnapp ? MediaQuery.textScalerOf(context).scale(13) * 1.6 + 60 : null,
             beiFertig: _entsperreMitFeld,
             beiAenderung: () {
               if (lockFehler != null) setState(() => lockFehler = null);
             }),
-        const SizedBox(height: 6),
-        Text(t('pwUnlockHint'), style: mono(size: 11, color: p.dim, height: 1.5)),
+        if (!_sperreKnapp) ...[
+          const SizedBox(height: 6),
+          Text(t('pwUnlockHint'), style: mono(size: 11, color: p.dim, height: 1.5)),
+        ],
         const SizedBox(height: 12),
         outlineBtn(t(_oeffnetGerade ? 'n_sperre.laeuft' : 'unlock'),
             _oeffnetGerade ? null : _entsperreMitFeld,

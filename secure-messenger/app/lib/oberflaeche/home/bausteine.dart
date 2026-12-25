@@ -943,6 +943,7 @@ extension _Bausteine on _HomeState {
       bool nurZahlen = false,
       FocusNode? fokus,
       TextInputAction? weiter,
+      double? luftUnten,
       VoidCallback? beiFertig,
       VoidCallback? beiAenderung}) {
     final feld = _nacktesGeheimFeld(ctl, hinweis,
@@ -952,6 +953,7 @@ extension _Bausteine on _HomeState {
         rahmenlos: true,
         fokus: fokus,
         weiter: weiter,
+        luftUnten: luftUnten,
         beiFertig: beiFertig,
         beiAenderung: beiAenderung);
     if (_apple != null) {
@@ -977,6 +979,7 @@ extension _Bausteine on _HomeState {
           bool rahmenlos = false,
           FocusNode? fokus,
           TextInputAction? weiter,
+          double? luftUnten,
           VoidCallback? beiFertig,
           VoidCallback? beiAenderung}) =>
       GeheimFeld(
@@ -994,6 +997,7 @@ extension _Bausteine on _HomeState {
         rahmenlos: rahmenlos,
         fokus: fokus,
         weiter: weiter,
+        luftUnten: luftUnten,
         beiFertig: beiFertig,
         beiAenderung: beiAenderung,
       );

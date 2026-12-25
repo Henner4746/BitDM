@@ -472,6 +472,27 @@ void main() {
   });
 
   group('Nur ein Passwort: das Feld steht gleich da', () {
+    testWidgets('HANDY QUER MIT TASTATUR: Feld und "Entsperren" sind beide zu sehen',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        await gesperrtMitPasswort(tester, groesse: const Size(667, 375));
+        await tester.showKeyboard(feld);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+        addTearDown(tester.view.reset);
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final auf = find.text(textFuer('en', 'unlock').toUpperCase());
+        expect(feld.hitTestable(), findsOneWidget);
+        expect(auf.hitTestable(), findsOneWidget, reason: 'der Knopf lag hinter der Tastatur');
+        expect(tester.getRect(auf).bottom, lessThan(375 - 200));
+        await tester.pumpWidget(const SizedBox());
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('AM RECHNER VORGEWAEHLT, EINGABETASTE ENTSPERRT', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {

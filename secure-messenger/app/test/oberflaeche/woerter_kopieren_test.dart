@@ -172,6 +172,33 @@ void main() {
     await tester.pump(const Duration(seconds: 61));
   });
 
+  for (final groesse in const [Size(1280, 720), Size(900, 480)]) {
+    testWidgets('IM FENSTER VON ${groesse.width.toInt()} x ${groesse.height.toInt()} ist '
+        '"I WROTE THEM DOWN" zu sehen, ohne zu rollen', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      try {
+        tester.view.physicalSize = groesse;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await bisZuDenWoertern(tester);
+        final weiter = find.text('I WROTE THEM DOWN');
+        expect(weiter.hitTestable(), findsOneWidget, reason: 'der einzige Weg weiter fehlte');
+        expect(tester.getBottomLeft(weiter).dy, lessThan(groesse.height - 10));
+        // Alles andere ist durch Rollen da.
+        await tester.ensureVisible(find.text('about'));
+        await tester.pump();
+        expect(find.text('about').hitTestable(), findsOneWidget);
+        await tester.ensureVisible(knopf);
+        await tester.pump();
+        expect(knopf.hitTestable(), findsOneWidget);
+        expect(weiter.hitTestable(), findsOneWidget);
+        await warte(tester, 2400);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
   testWidgets('IM FENSTER: Knopf und Hinweis stehen bei den Woertern, und '
       '"I WROTE THEM DOWN" bleibt im Bild', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;

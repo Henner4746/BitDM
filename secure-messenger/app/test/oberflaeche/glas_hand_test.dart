@@ -30,6 +30,13 @@ const _kanal = MethodChannel('bitdm/glas');
 /// iPhone SE, 17 und 17 Pro Max.
 const _klein = Size(375, 667), _mittel = Size(402, 874), _gross = Size(440, 956);
 
+/// Zu den eingegebenen Woertern kennt der Server kein Geraet.
+class _Unbekannt extends AppState {
+  _Unbekannt(super.core);
+  @override
+  bool get wiederhergestelltUnbekannt => true;
+}
+
 void main() {
   late AppState st;
   late FakeMessengerCore kern;
@@ -124,6 +131,73 @@ void main() {
     await tester.binding.defaultBinaryMessenger.handlePlatformMessage(_kanal.name,
         const StandardMethodCodec().encodeMethodCall(MethodCall('stand', neu)), (_) {});
     await warte(tester);
+  }
+
+  for (final thema in const ['liquidGlass', 'nocturne']) {
+    testWidgets('WOERTER NEU EINGEBEN: das Feld ueberlebt die Tastatur, und ein falsches Wort '
+        'ist markiert und angesagt ($thema)', (tester) async {
+      final griff = tester.ensureSemantics();
+      st.dispose();
+      st = _Unbekannt(kern);
+      await auf(tester, thema: thema, () async {
+        final nochmal = find.byWidgetPredicate((w) =>
+            w is Text &&
+            (w.data ?? '').toLowerCase() == textFuer('de', 'restoreUnknownAgain').toLowerCase());
+        await tester.ensureVisible(nochmal.first);
+        await tippe(tester, nochmal.first);
+        final feld = find.byType(TextField);
+        expect(feld, findsOneWidget);
+        await tester.tap(feld);
+        await tester.pump();
+        expect(tester.testTextInput.hasAnyClients, isTrue);
+        // Die Tastatur kommt, und der Absatz ueber dem Feld faellt weg.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+        await warte(tester);
+        expect(tester.testTextInput.hasAnyClients, isTrue,
+            reason: 'das Feld wurde neu gebaut, die Tastatur ging wieder zu');
+        tester.testTextInput.enterText('abandon quarkbrot about');
+        await warte(tester);
+        final falsch = find.byKey(const ValueKey('wort-falsch-1'));
+        expect(falsch, findsOneWidget);
+        expect(find.byKey(const ValueKey('wort-falsch-0')), findsNothing);
+        expect(find.semantics.byLabel('2 quarkbrot, steht nicht in der Wortliste'), findsOne);
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await warte(tester);
+      });
+      griff.dispose();
+    });
+
+    testWidgets('WAS AN EINER EINGABE NICHT STIMMT, rollt ins Bild ($thema)', (tester) async {
+      await auf(tester, thema: thema, groesse: const Size(402, 9000), () async {
+        final setzen = find.byWidgetPredicate((w) =>
+            w is Text &&
+            (w.data ?? '').toLowerCase() == textFuer('de', 'wipeCodeSet').toLowerCase());
+        final ein = find.byWidgetPredicate((w) =>
+            w.key == const ValueKey('reiter-set') ||
+            w is Text && (w.data ?? '') == textFuer('de', 'navSet').toUpperCase());
+        await tippe(tester, ein.last);
+        await tester.ensureVisible(setzen);
+        await tippe(tester, setzen);
+        expect(find.byKey(const ValueKey('codewort-eins')), findsOneWidget);
+        // iPhone SE, grosse Schrift, Tastatur offen.
+        tester.view
+          ..physicalSize = const Size(375, 667)
+          ..viewInsets = const FakeViewPadding(bottom: 260);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+        await warte(tester);
+        await tester.enterText(find.byKey(const ValueKey('codewort-eins')), 'eins eins');
+        await tester.enterText(find.byKey(const ValueKey('codewort-zwei')), 'zwei zwei');
+        await warte(tester);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await warte(tester);
+        final satz = find.text(textFuer('de', 'pwMismatch'));
+        expect(satz, findsOneWidget);
+        expect(satz.hitTestable(), findsOneWidget, reason: '"Speichern" tat scheinbar nichts');
+        expect(tester.getRect(satz).bottom, lessThanOrEqualTo(667 - 260));
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pumpWidget(const SizedBox());
+      });
+    });
   }
 
   testWidgets('AB iOS 26 WAEHLBAR, AB WERK NICHT GEWAEHLT, und wieder abwaehlbar', (tester) async {
