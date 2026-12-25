@@ -586,6 +586,21 @@ class Auswahl extends StatelessWidget {
   }
 }
 
+/// Von wo in diesem Bild schon ein Fenster aufging.
+BuildContext? _geradeVon;
+
+/// EIN DOPPELKLICK OEFFNET EINMAL. Mit eingeschalteter Vorlesehilfe gehen Klicks am
+/// [DoppeltippSchutz] vorbei, und der zweite kommt, bevor das Fenster des ersten gezeichnet
+/// ist: dann lagen zwei gleiche uebereinander (Funktionstest vom 25.12.2026, B-021).
+bool _gehtSchonAuf(BuildContext context) {
+  if (identical(_geradeVon, context)) return true;
+  _geradeVon = context;
+  WidgetsBinding.instance
+    ..addPostFrameCallback((_) => _geradeVon = null)
+    ..ensureVisualUpdate();
+  return false;
+}
+
 /// Wie [material.showDialog]. AUF DEM IPHONE OHNE UEBERBLENDEN: das machte das Glas darin
 /// durchsichtig, und was darunter liegt, schiene scharf durch. Dort kommt die Tafel selbst
 /// weich ([GlasTafel.blende]).
@@ -598,6 +613,7 @@ Future<T?> showDialog<T>({
   bool barrierDismissible = true,
   Color? barrierColor,
 }) {
+  if (_gehtSchonAuf(context)) return Future.value();
   if (!appleHand && !eigenesGlas || AppleStil.von(context) == null) {
     return material.showDialog<T>(
         context: context,
@@ -925,6 +941,7 @@ Future<T?> zeigeBlatt<T>({
   bool bogen = false,
 }) {
   if (AppleStil.von(context) == null) {
+    if (_gehtSchonAuf(context)) return Future.value();
     return showModalBottomSheet<T>(
         context: context,
         backgroundColor: backgroundColor,

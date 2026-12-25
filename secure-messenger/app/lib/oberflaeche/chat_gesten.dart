@@ -5,8 +5,11 @@
 // Zustand der App wissen muessen — sie bekommen, was sie tun sollen, als
 // Rueckruf. Und weil nur hier [PointerDeviceKind] gebraucht wird.
 
+import 'dart:async' show unawaited;
+
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../bewegung.dart';
 
@@ -200,5 +203,147 @@ class _ZeileMitMenueknopfState extends State<ZeileMitMenueknopf> {
         ],
       ),
     );
+  }
+}
+
+/// Der Knoten einer Nachricht. Eine eigene Klasse, damit [NachrichtenReihe] sie unter allem
+/// anderen im Verlauf erkennt.
+class NachrichtKnoten extends FocusNode {
+  NachrichtKnoten() : super(debugLabel: 'Nachricht');
+
+  /// Die Nachricht darueber (-1) oder darunter (1). Null am Ende dessen, was gebaut ist.
+  NachrichtKnoten? nachbar(int schritt) {
+    final alle = [...?parent?.descendants.whereType<NachrichtKnoten>()]
+      ..sort((a, b) => a.rect.top.compareTo(b.rect.top));
+    final i = alle.indexOf(this) + schritt;
+    return i < 0 ? null : alle.elementAtOrNull(i);
+  }
+}
+
+/// Eine Nachricht, die die Tastatur erreicht: Eingabe- oder Leertaste oeffnet ihr Menue,
+/// Pfeil hoch und runter gehen zur naechsten.
+///
+/// BIS 25.12.2026 KAM MAN OHNE MAUS NICHT HIN: der Menueknopf neben der Blase steht nur da,
+/// solange die Maus darueber ist, und Antworten, Loeschen und Anheften gibt es nur dort
+/// (Funktionstest, B-022).
+class NachrichtFokus extends StatefulWidget {
+  const NachrichtFokus(
+      {super.key,
+      required this.an,
+      required this.farbe,
+      required this.rundung,
+      required this.onMenue,
+      required this.child});
+
+  /// Nur am Rechner. Am Telefon bleibt der Baum, wie er war.
+  final bool an;
+  final Color farbe;
+  final double rundung;
+
+  /// Mit der Stelle, an der das Menue aufgehen soll.
+  final void Function(Offset stelle) onMenue;
+  final Widget child;
+
+  @override
+  State<NachrichtFokus> createState() => _NachrichtFokusState();
+}
+
+class _NachrichtFokusState extends State<NachrichtFokus> {
+  final _knoten = NachrichtKnoten();
+
+  @override
+  void dispose() {
+    _knoten.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult _taste(FocusNode _, KeyEvent e) {
+    // Was IN der Nachricht den Fokus hat (ein Link, "Öffnen"), nimmt seine Tasten selbst.
+    if (e is KeyUpEvent || !_knoten.hasPrimaryFocus) return KeyEventResult.ignored;
+    final tasten = HardwareKeyboard.instance;
+    if (tasten.isAltPressed || tasten.isControlPressed || tasten.isMetaPressed || tasten.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    switch (e.logicalKey) {
+      case LogicalKeyboardKey.arrowUp:
+        _zu(-1);
+      case LogicalKeyboardKey.arrowDown:
+        _zu(1);
+      case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter || LogicalKeyboardKey.space:
+        if (e is KeyDownEvent) widget.onMenue(_knoten.rect.center);
+      default:
+        return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  void _zu(int schritt) {
+    final ziel = _knoten.nachbar(schritt);
+    final ort = ziel?.context;
+    if (ziel == null || ort == null) return;
+    ziel.requestFocus();
+    unawaited(Scrollable.ensureVisible(ort,
+        alignmentPolicy: schritt < 0
+            ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
+            : ScrollPositionAlignmentPolicy.keepVisibleAtEnd));
+  }
+
+  @override
+  Widget build(BuildContext context) => !widget.an
+      ? widget.child
+      : Focus(
+          focusNode: _knoten,
+          onKeyEvent: _taste,
+          child: ListenableBuilder(
+            listenable: _knoten,
+            builder: (_, kind) => DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(widget.rundung),
+                  border: _knoten.hasPrimaryFocus ? Border.all(color: widget.farbe, width: 2) : null),
+              child: kind,
+            ),
+            child: widget.child,
+          ),
+        );
+}
+
+/// Um den Verlauf: TAB HAELT DORT EINMAL, an der untersten Nachricht im Bild, nicht an
+/// jeder. Sonst laegen zwischen dem Kopf und der Schreibzeile fuenfzig Drucke. Von dort
+/// geht es mit den Pfeiltasten weiter ([NachrichtFokus]) und mit Tab in die Links und
+/// Knoepfe dieser einen Nachricht.
+class NachrichtenReihe extends StatelessWidget {
+  const NachrichtenReihe({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      FocusTraversalGroup(policy: _EineNachricht(), child: child);
+}
+
+class _EineNachricht extends ReadingOrderTraversalPolicy {
+  @override
+  Iterable<FocusNode> sortDescendants(Iterable<FocusNode> descendants, FocusNode currentNode) {
+    final alle = super.sortDescendants(descendants, currentNode).toList();
+    final zeilen = alle.whereType<NachrichtKnoten>().toList();
+    if (zeilen.isEmpty) return alle;
+    NachrichtKnoten? zeileVon(FocusNode n) => n is NachrichtKnoten
+        ? n
+        : n.ancestors.whereType<NachrichtKnoten>().firstOrNull;
+    final hier = zeileVon(currentNode) ?? _untersteImBild(zeilen);
+    return [
+      for (final n in alle)
+        if (zeileVon(n) case final z when z == null || z == hier) n,
+    ];
+  }
+
+  static NachrichtKnoten _untersteImBild(List<NachrichtKnoten> zeilen) {
+    zeilen.sort((a, b) => a.rect.top.compareTo(b.rect.top));
+    final ort = zeilen.last.context;
+    final flaeche = ort == null ? null : Scrollable.maybeOf(ort)?.context.findRenderObject();
+    if (flaeche is! RenderBox) return zeilen.last;
+    final bild = flaeche.localToGlobal(Offset.zero) & flaeche.size;
+    return zeilen.lastWhere((z) => z.rect.overlaps(bild), orElse: () => zeilen.last);
   }
 }

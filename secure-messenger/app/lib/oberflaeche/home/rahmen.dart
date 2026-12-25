@@ -258,15 +258,16 @@ extension _Rahmen on _HomeState {
   Widget schreibtischGeruest() => Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // TAB GEHT SPALTE FUER SPALTE, nicht Zeile fuer Zeile quer ueber beide.
           SizedBox(
             width: _listenbreite,
-            child: Column(children: [
+            child: FocusTraversalGroup(child: Column(children: [
               Expanded(child: chatsScreen()),
               KeyedSubtree(key: _navSchluessel, child: buildNav()),
-            ]),
+            ])),
           ),
           Container(width: 1, color: p.lineSoft),
-          Expanded(child: _rechteSpalte()),
+          Expanded(child: FocusTraversalGroup(child: _rechteSpalte())),
         ],
       );
 

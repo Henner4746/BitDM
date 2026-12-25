@@ -348,15 +348,16 @@ extension _Unterhaltung on _HomeState {
           container: true,
           button: true,
           label: t('cancel'),
-          child: Masse.trefferflaeche(
+          child: _Bedienbar(imFenster: _imFenster, onTap: _verwirfBezug, bau: (ueber, fokus) => Masse.trefferflaeche(
             onTap: _verwirfBezug,
             child: Padding(
               padding: const EdgeInsets.all(8),
               // Der Name steht oben; das Zeichen wuerde als "mal" mitgelesen.
               child: ExcludeSemantics(
-                  child: _symbol('×', 'xmark', TextStyle(color: p.muted, fontSize: 16, height: 1))),
+                  child: _symbol('×', 'xmark',
+                      TextStyle(color: ueber || fokus ? p.accHover : p.muted, fontSize: 16, height: 1))),
             ),
-          ),
+          )),
         ),
       ]),
     );
@@ -366,6 +367,17 @@ extension _Unterhaltung on _HomeState {
   /// Text einer Bearbeitung geht mit — als Entwurf waere er eine neue
   /// Nachricht —, und was davor angefangen war, steht wieder da. Eine
   /// angefangene Antwort behaelt ihren Text.
+  /// Was in der Leiste steht, haengt an der Nachricht von vorhin. Ist sie seitdem
+  /// geloescht oder abgelaufen, gibt es nichts mehr, worauf man antwortet; ist sie
+  /// geaendert, steht der neue Text da.
+  void _bezugWieErJetztIst() {
+    if (_antwortZiel case final ziel?) {
+      final m = st.jetzt(ziel);
+      _antwortZiel = m.widerrufen || m.abgelaufen(DateTime.now().toUtc()) ? null : m;
+    }
+    if (_bearbeitungsZiel case final ziel?) _bearbeitungsZiel = st.jetzt(ziel);
+  }
+
   void _verwirfBezug() => setState(() {
         if (_bearbeitungsZiel != null) draftCtl.text = _entwuerfe[chat]?.text ?? '';
         _antwortZiel = null;
@@ -379,20 +391,22 @@ extension _Unterhaltung on _HomeState {
     final liste = st.angeheftete(cid);
     if (liste.isEmpty) return const SizedBox.shrink();
     final i = _angeheftetStelle % liste.length;
+    void weiter() {
+      setState(() => _angeheftetStelle++);
+      unawaited(st.oeffneChatBeiNachricht(cid, liste[i].id));
+    }
+
     return Semantics(
       button: true,
       label: t('pinnedTitle'),
-      child: GestureDetector(
+      child: _Bedienbar(imFenster: _imFenster, onTap: weiter, bau: (_, fokus) => GestureDetector(
         key: const ValueKey('angeheftet-leiste'),
-        onTap: () {
-          setState(() => _angeheftetStelle++);
-          unawaited(st.oeffneChatBeiNachricht(cid, liste[i].id));
-        },
+        onTap: weiter,
         child: Container(
           width: double.infinity,
           padding: _apple == null ? const EdgeInsets.fromLTRB(17, 7, 17, 7) : const EdgeInsets.fromLTRB(12, 7, 12, 7),
           decoration: _leistenDeko(
-              color: p.surf2, border: Border(bottom: BorderSide(color: p.lineSoft))),
+              color: p.surf2, border: Border(bottom: BorderSide(color: fokus ? p.accHover : p.lineSoft))),
           child: Row(children: [
             marke(t('pinnedTag')),
             const SizedBox(width: 8),
@@ -404,7 +418,7 @@ extension _Unterhaltung on _HomeState {
               Text('${i + 1}/${liste.length}', style: mono(size: 10.5, color: p.dim)),
           ]),
         ),
-      ),
+      )),
     );
   }
 
@@ -440,28 +454,20 @@ extension _Unterhaltung on _HomeState {
   Widget _fristKnopf(String cid) {
     final frist = st.fristFuer(cid);
     final an = frist != null;
-    return Semantics(
-      // Ein eigener Knoten: sonst haengt die Vorleseschrift das Etikett an
-      // den Namen des Gegenuebers daneben.
-      container: true,
-      button: true,
-      label: '${t('selfDestruct')}: ${fristText(frist)}',
-      // Mit eigenem onTap: excludeSemantics nimmt auch das Antippen des
-      // GestureDetector darunter aus dem Baum der Vorleseschrift.
-      onTap: () => _waehleFrist(cid),
-      excludeSemantics: true,
-      child: _tippflaeche(
+    // Ausgeblendet wird nur das Zeichen darin: Antippen und Fokus gehoeren in denselben
+    // Knoten wie der Name ([_knopfAnsage]).
+    return _knopfAnsage('${t('selfDestruct')}: ${fristText(frist)}', true, _Bedienbar(imFenster: _imFenster, onTap: () => _waehleFrist(cid), bau: (ueber, fokus) => _tippflaeche(
         key: const ValueKey('frist-knopf'),
         onTap: () => _waehleFrist(cid),
-        child: Container(
+        child: ExcludeSemantics(child: Container(
           height: 30,
           constraints: const BoxConstraints(minWidth: 30),
           padding: EdgeInsets.symmetric(horizontal: an ? 8 : 0),
           alignment: Alignment.center,
           decoration: _deko(
-              color: an ? p.tint : null,
+              color: an ? p.tint : fokus ? p.wash : null,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: an ? p.tintLine : p.line)),
+              border: Border.all(color: ueber || fokus ? p.accHover : an ? p.tintLine : p.line)),
           // Dasselbe Zeichen wie "wird gesendet" an einer Blase: es ist in
           // der Schrift der App gezeichnet und braucht keinen Emoji-Satz.
           // Der Kasten ist 30 hoch und steht neben dem Namen: doppelte Schrift
@@ -475,8 +481,8 @@ extension _Unterhaltung on _HomeState {
                   style: mono(size: 10.5, weight: FontWeight.w600, color: p.tintInk)),
             ],
           ])),
-        ),
-      ),
+        )),
+      )),
     );
   }
 
@@ -771,6 +777,13 @@ extension _Unterhaltung on _HomeState {
         ),
       );
 
+  /// Das Infoblatt des Chats, bei einer Gruppe das der Gruppe.
+  void _zeigeInfos(String cid) {
+    if (Gruppe.istGruppenId(cid)) return gruppenBlatt(cid);
+    setState(() => sheet = true);
+    _ladePruefnummer(cid);
+  }
+
   // ---- CHAT ----
   /// In "Liquid Glass" baut ihn apple_chat.dart.
   Widget chatScreen() {
@@ -800,9 +813,7 @@ extension _Unterhaltung on _HomeState {
               behavior: HitTestBehavior.opaque,
               // Die Notizen haben kein Gegenueber — keine Pruefnummer, kein
               // Kontakt zum Entfernen. Das Blatt waere leer oder falsch.
-              onTap: Gruppe.istGruppenId(cid)
-                  ? () => gruppenBlatt(cid)
-                  : st.istNotizen(cid) ? null : () { setState(() => sheet = true); _ladePruefnummer(cid); },
+              onTap: st.istNotizen(cid) ? null : () => _zeigeInfos(cid),
               child: Row(children: [
                 // Eine Gruppe hat hier dasselbe Zeichen wie in der Liste.
                 if (st.gruppeZu(cid) case final g?)
@@ -870,18 +881,19 @@ extension _Unterhaltung on _HomeState {
                   ? 'barrierefreiheit_semantik.gruppenInfo'
                   : 'barrierefreiheit_semantik.chatInfo'),
               true,
-              Masse.trefferflaeche(
-            onTap: Gruppe.istGruppenId(cid)
-                ? () => gruppenBlatt(cid)
-                : () { setState(() => sheet = true); _ladePruefnummer(cid); },
+              _Bedienbar(key: const ValueKey('info-knopf'), imFenster: _imFenster, onTap: () => _zeigeInfos(cid), bau: (ueber, fokus) => Masse.trefferflaeche(
+            onTap: () => _zeigeInfos(cid),
             child: ExcludeSemantics(child: Container(
               width: 30, height: 30, alignment: Alignment.center,
-              decoration: _deko(borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
+              decoration: _deko(
+                  color: fokus ? p.wash : null,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: ueber || fokus ? p.accHover : p.line)),
               child: Text('i',
                   textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
                   style: TextStyle(color: p.accLight, fontSize: 12)),
             )),
-          )),
+          ))),
         ]),
       ),
       Container(height: 1, color: p.lineSoft),
@@ -926,7 +938,8 @@ extension _Unterhaltung on _HomeState {
           //
           // Fuer die Vorlesefunktion hiess er nur "plus"; jetzt sagt er, was
           // hinter ihm liegt.
-          _knopfAnsage(t('barrierefreiheit_semantik.mehrAnhaengen'), true, Masse.trefferflaeche(
+          _knopfAnsage(t('barrierefreiheit_semantik.mehrAnhaengen'), true, _Bedienbar(key: const ValueKey('plus-knopf'),
+              imFenster: _imFenster, onTap: () => plusMenue(cid), bau: (ueber, fokus) => Masse.trefferflaeche(
             // DATEI ODER UMFRAGE. Ein Menue statt zweier Knoepfe: die
             // Eingabezeile ist am Telefon schon voll.
             onTap: () => plusMenue(cid),
@@ -937,7 +950,7 @@ extension _Unterhaltung on _HomeState {
               decoration: _deko(
                   color: p.surf2,
                   borderRadius: BorderRadius.circular(Masse.eingabeRund),
-                  border: Border.all(color: p.line)),
+                  border: Border.all(color: ueber || fokus ? p.accHover : p.line)),
               child: Text('+',
                   style: TextStyle(
                       color: p.muted,
@@ -945,7 +958,7 @@ extension _Unterhaltung on _HomeState {
                       fontWeight: FontWeight.w300,
                       height: 1)),
             )),
-          )),
+          ))),
           const SizedBox(width: Masse.nah),
           Expanded(
             child: Container(

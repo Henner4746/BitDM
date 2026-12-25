@@ -178,6 +178,11 @@ mixin VerlaufLaden on ChangeNotifier {
     return _finde(verlaeufe[m.chatId], ziel) ?? _finde(_nachgeholt[m.chatId], ziel);
   }
 
+  /// [m], wie sie jetzt dasteht. Wer sie sich vorhin gemerkt hat (Antwortleiste, offenes
+  /// Menue), hat den Stand von vorhin.
+  Message jetzt(Message m) => [...?_nachgeholt[m.chatId], ...?verlaeufe[m.chatId]]
+      .lastWhere((x) => x.id == m.id && x.senderId == m.senderId, orElse: () => m);
+
   static Message? _finde(List<Message>? liste, String id) {
     for (final m in liste ?? const <Message>[]) {
       if (m.id == id) return m;
@@ -206,7 +211,7 @@ mixin VerlaufLaden on ChangeNotifier {
   /// zuerst — auch wenn sie laengst vor dem geladenen Teil stehen.
   List<Message> angeheftete(String chatId) => [
         for (final m in [...?_nachgeholt[chatId], ...?verlaeufe[chatId]])
-          if (m.angeheftetAm != null) m,
+          if (m.angeheftetAm != null && !m.widerrufen) m,
       ]..sort((a, b) => b.angeheftetAm!.compareTo(a.angeheftetAm!));
 
   // ═════════════════════════════════════════════ Die Linie "Neue Nachrichten"

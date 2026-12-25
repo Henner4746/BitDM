@@ -39,19 +39,21 @@ extension _Nachricht on _HomeState {
           button: true,
           selected: meine == z,
           label: z,
-          child: GestureDetector(
+          child: _druckbar(
             key: ValueKey('reaktion-$z'),
-            onTap: () {
+            tun: () {
               Navigator.pop(ctx);
               // Dieselbe noch einmal nimmt sie zurueck — wie bei Signal.
               st.reagiere(cid, m.id, meine == z ? null : z);
             },
-            child: Container(
+            bau: (fokus) => Container(
               width: kreis, height: kreis, alignment: Alignment.center,
               decoration: _deko(
                   color: meine == z ? p.tint : null,
                   shape: BoxShape.circle,
-                  border: meine == z ? Border.all(color: p.tintLine) : null),
+                  border: fokus
+                      ? Border.all(color: p.accent, width: 2)
+                      : meine == z ? Border.all(color: p.tintLine) : null),
               child: EmojiText(z, style: const TextStyle(fontSize: 22)),
             ),
           ),
@@ -69,22 +71,23 @@ extension _Nachricht on _HomeState {
             child: Wrap(alignment: WrapAlignment.spaceEvenly, runSpacing: 4, children: [
               for (final z in schnellReaktionen) reaktion(z),
               Semantics(
+                container: true,
                 button: true,
                 label: t('chat_bedienung.mehr_reaktionen'),
-                onTap: () => neu(() => mehr = !mehr),
-                excludeSemantics: true,
-                child: GestureDetector(
+                child: _druckbar(
                   key: const ValueKey('reaktion-mehr'),
-                  onTap: () => neu(() => mehr = !mehr),
-                  child: Container(
+                  tun: () => neu(() => mehr = !mehr),
+                  bau: (fokus) => ExcludeSemantics(child: Container(
                     width: kreis, height: kreis, alignment: Alignment.center,
                     decoration: _deko(
                         color: mehr ? p.surf2 : null,
                         shape: BoxShape.circle,
-                        border: Border.all(color: p.line)),
+                        border: fokus
+                            ? Border.all(color: p.accent, width: 2)
+                            : Border.all(color: p.line)),
                     child: _symbol(mehr ? '−' : '+', mehr ? 'minus' : 'plus',
                         TextStyle(color: p.muted, fontSize: 22, fontWeight: FontWeight.w300, height: 1)),
-                  ),
+                  )),
                 ),
               ),
             ]),
@@ -418,10 +421,13 @@ extension _Nachricht on _HomeState {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              EmojiText(auszug(m),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: mono(size: 12.5, color: p.ink, height: 1.4)),
+              // Wie sie jetzt dasteht: geloescht wird sie auch, waehrend das hier offen ist.
+              ListenableBuilder(
+                  listenable: st,
+                  builder: (_, _) => EmojiText(auszug(st.jetzt(m)),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: mono(size: 12.5, color: p.ink, height: 1.4))),
               const SizedBox(height: 10),
               Text(t('weiterleiten.erklaerung'),
                   style: mono(size: 12, color: p.muted, height: 1.5)),
@@ -499,6 +505,11 @@ extension _Nachricht on _HomeState {
         blase: _alsNachricht(cid, m, WischZumAntworten(
           onAntworten: !m.widerrufen && _kannSchreiben(cid) ? () => _antworteAuf(m) : null,
           pfeilFarbe: p.accLight,
+          child: NachrichtFokus(
+          an: _imFenster,
+          farbe: p.accent,
+          rundung: 8,
+          onMenue: (stelle) => nachrichtMenue(cid, m, stelle: stelle),
           child: OhneBrowserMenue(child: GestureDetector(
           // Den langen Druck meldet [_alsNachricht]. Von hier kaeme fuer den
           // Rechtsklick auch ein Antippen dazu, das nichts tut.
@@ -517,7 +528,7 @@ extension _Nachricht on _HomeState {
               if (nichtDa) ..._blasenNichtDa(cid, m),
             ]),
           ),
-          )),
+          ))),
         )),
       ),
       if (_istGescheitert(m)) _gescheitertZeile(cid, m),

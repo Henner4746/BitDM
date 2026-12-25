@@ -92,12 +92,19 @@ extension _Gruppen on _HomeState {
       : t('n_dialoge.mitgliederViele').replaceFirst('{n}', '$n');
 
   /// Kontakte zum Ankreuzen. AUF DEM iPHONE WIE BEI APPLE: links der runde Haken, daneben das
-  /// Bild, und alle in einer Gruppe.
-  List<Widget> _kontaktWahl(List<Contact> kandidaten, Set<String> gewaehlt, StateSetter neu) {
+  /// Bild, und alle in einer Gruppe. Dort steht auch, wie viele es schon sind; anderswo
+  /// steht das bei den Knoepfen (`stand` in [_zeigeEingabe]).
+  List<Widget> _kontaktWahl(
+      List<Contact> kandidaten, Set<String> gewaehlt, StateSetter neu, {required int hoechstens}) {
     void lege(String id, bool an) => neu(() => an ? gewaehlt.add(id) : gewaehlt.remove(id));
     if (_apple case final f? when appleHand) {
       return [
         const SizedBox(height: 12),
+        if (kandidaten.isNotEmpty) ...[
+          Text(_wahlStand(gewaehlt, hoechstens),
+              key: const ValueKey('eingabe-stand'), style: mono(size: 11, color: p.dim)),
+          const SizedBox(height: 6),
+        ],
         ..._gruppiert([
           for (final k in kandidaten)
             Semantics(
@@ -145,15 +152,25 @@ extension _Gruppen on _HomeState {
     ];
   }
 
+  String _wahlStand(Set<String> gewaehlt, int hoechstens) => t('n_gruppen.wahlStand')
+      .replaceFirst('{n}', '${gewaehlt.length}')
+      .replaceFirst('{max}', '$hoechstens');
+
   Future<void> _legeGruppeAnDialog() async {
     final name = TextEditingController();
     final gewaehlt = <String>{};
-    String? fehler;
+    const hoechstens = Gruppe.maxMitglieder - 1;
+    // Nach dem ersten Versuch sagt das Fenster laufend, was noch nicht stimmt.
+    var versucht = false;
+    String? fehlt() => gewaehlt.length > hoechstens
+        ? t('n_gruppen.zuViele')
+        : name.text.trim().isEmpty || gewaehlt.isEmpty
+            ? t('groupInvalid')
+            : null;
     final kandidaten = st.schreibbareKontakte.where((k) => !st.istNotizen(k.id)).toList();
     Future<void> anlegen(BuildContext ctx, StateSetter neu) async {
-      if (name.text.trim().isEmpty || gewaehlt.isEmpty ||
-          gewaehlt.length + 1 > Gruppe.maxMitglieder) {
-        neu(() => fehler = t('groupInvalid'));
+      if (fehlt() != null) {
+        neu(() => versucht = true);
         return;
       }
       Navigator.pop(ctx);
@@ -167,6 +184,8 @@ extension _Gruppen on _HomeState {
       felder: () => [name],
       bereit: () => name.text.trim().isNotEmpty && gewaehlt.isNotEmpty,
       frage: (titel: t('n_gruppen.verwerfenFrage'), text: t('n_gruppen.verwerfenText')),
+      fehler: () => versucht ? fehlt() : null,
+      stand: () => kandidaten.isEmpty ? null : _wahlStand(gewaehlt, hoechstens),
       inhalt: (neu) => [
         // Am Rechner gleich tippen, und die Eingabetaste ist "Anlegen". Fehlt
         // etwas, bleibt die Schreibmarke stehen.
@@ -176,8 +195,7 @@ extension _Gruppen on _HomeState {
         const SizedBox(height: 6),
         if (kandidaten.isEmpty)
           Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
-        ..._kontaktWahl(kandidaten, gewaehlt, neu),
-        if (fehler != null) _eingabeFehler(fehler!),
+        ..._kontaktWahl(kandidaten, gewaehlt, neu, hoechstens: hoechstens),
         // Die Grenze von 20 und der Weg darueber hinaus — HIER, wo
         // man an sie stoesst, und nicht erst in der Fehlermeldung.
         const SizedBox(height: 8),
@@ -520,17 +538,24 @@ extension _Gruppen on _HomeState {
     final kandidaten = st.schreibbareKontakte
         .where((k) => !st.istNotizen(k.id) && !g.mitglieder.contains(k.id))
         .toList();
+    final hoechstens = Gruppe.maxMitglieder - g.mitglieder.length;
+    var versucht = false;
+    bool zuViele() => gewaehlt.length > hoechstens;
     await _zeigeEingabe(
       titel: t('groupAdd'),
       gefuellt: () => gewaehlt.isNotEmpty,
       bereit: () => gewaehlt.isNotEmpty,
+      fehler: () => versucht && zuViele() ? t('n_gruppen.zuViele') : null,
+      stand: () => kandidaten.isEmpty ? null : _wahlStand(gewaehlt, hoechstens),
       inhalt: (neu) => [
         if (kandidaten.isEmpty)
           Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
-        ..._kontaktWahl(kandidaten, gewaehlt, neu),
+        ..._kontaktWahl(kandidaten, gewaehlt, neu, hoechstens: hoechstens),
       ],
       tun: t('n_gruppen.hinzufuegen'),
-      beiTun: (ctx, _) async {
+      beiTun: (ctx, neu) async {
+        // HIER GESAGT, nicht erst hinterher im Chat: dann war die Auswahl weg.
+        if (zuViele()) return neu(() => versucht = true);
         Navigator.pop(ctx);
         if (gewaehlt.isNotEmpty) await st.fuegeZuGruppeHinzu(gid, gewaehlt.toList());
       },

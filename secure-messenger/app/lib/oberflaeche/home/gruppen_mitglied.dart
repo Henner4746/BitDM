@@ -36,6 +36,8 @@ extension _GruppenMitglied on _HomeState {
                   'n_gruppen.angefragtNurNah',
                 ContactState.outgoingPending when st.anfrageWartetAufNetz(kontakt!) =>
                   'n_kontaktweg.wartetAufNetz',
+                ContactState.outgoingPending when st.anfrageWartetAufPlatz(kontakt!) =>
+                  'n_kontaktweg.wartetAufPlatz',
                 ContactState.outgoingPending => 'n_gruppen.angefragt',
                 ContactState.incomingPending => 'n_gruppen.fragtAn',
                 _ => 'n_gruppen.keinKontakt',
@@ -125,6 +127,7 @@ extension _GruppenMitglied on _HomeState {
       Hinzugefuegt.angefragt => 'n_gruppen.anfrageGesendet',
       // Hier hilft keine Verbindung, nur der Schalter.
       Hinzugefuegt.wartet => 'n_gruppen.anfrageNurNah',
+      Hinzugefuegt.wartetAufPlatz => 'n_kontaktweg.wartetAufPlatz',
       _ => 'n_gruppen.anfrageWartet',
     }));
   }

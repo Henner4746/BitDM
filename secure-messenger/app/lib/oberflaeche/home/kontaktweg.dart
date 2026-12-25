@@ -103,7 +103,9 @@ extension _Kontaktweg on _HomeState {
   /// immer (t06, Fund 3).
   String _wartetWarum(Contact k) => st.serverKenntNicht(k.id)
       ? t('n_leitung.idUnbekannt')
-      : _wartetSeit(k);
+      : st.anfrageWartetAufPlatz(k)
+          ? t('n_kontaktweg.nochNichtGesendet')
+          : _wartetSeit(k);
 
   /// Eine Anfrage, die WIR gestellt haben und die noch offen ist.
   ///
@@ -227,7 +229,7 @@ extension _Kontaktweg on _HomeState {
                     ),
                   ]),
                   const SizedBox(height: 12),
-                  Text(_wartetSeit(k),
+                  Text(st.anfrageWartetAufPlatz(k) ? t('n_kontaktweg.nochNichtGesendet') : _wartetSeit(k),
                       style: mono(size: 12.5, color: p.ink, height: 1.5)),
                   const SizedBox(height: 6),
                   if (st.serverKenntNicht(id))
@@ -238,7 +240,9 @@ extension _Kontaktweg on _HomeState {
                   Text(
                       t(st.einstellungen.nurNahbereich
                           ? 'reqWaitsNote'
-                          : 'n_kontaktweg.anfrageHilfe'),
+                          : st.anfrageWartetAufPlatz(k)
+                              ? 'n_kontaktweg.wartetAufPlatz'
+                              : 'n_kontaktweg.anfrageHilfe'),
                       style: mono(size: 11.5, color: p.muted, height: 1.5)),
                   const SizedBox(height: 16),
                   outlineBtn(t('n_kontaktweg.nochEinladen'),
