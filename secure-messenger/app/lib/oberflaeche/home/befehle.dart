@@ -142,7 +142,9 @@ extension _Befehle on _HomeState {
                 const SizedBox(width: 10),
                 Expanded(child: Text(
                     b == 'theme'
-                        ? _themen.map((th) => th.id.toLowerCase()).join(' · ')
+                        ? _themen
+                            .map((th) => th.nameIn(lang).toLowerCase().replaceAll(' ', ''))
+                            .join(' · ')
                         : t('cmd_$b'),
                     maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: mono(size: 10.5, color: p.dim, height: 1.4))),
