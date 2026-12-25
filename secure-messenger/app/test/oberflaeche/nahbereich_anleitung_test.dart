@@ -22,6 +22,7 @@ import 'package:bitdm/main.dart';
 import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
@@ -75,6 +76,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('SETTINGS'));
     await tester.pump(const Duration(milliseconds: 400));
+    await oeffneGruppe(tester, 'verbindung');
 
     final link = find.text(strings['en']!['nearGuideLink']!.toUpperCase());
     await tester.ensureVisible(link);

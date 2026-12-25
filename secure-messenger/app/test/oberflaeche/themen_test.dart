@@ -10,6 +10,7 @@ import 'package:bitdm/themen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
@@ -114,6 +115,7 @@ void main() {
 
       await tester.tap(find.text('SETTINGS'));
       await warte(tester);
+      await oeffneGruppe(tester, 'aussehen');
       await tester.ensureVisible(find.byKey(const ValueKey('thema-phosphor')));
       await tester.tap(find.byKey(const ValueKey('thema-phosphor')));
       // Ein Bild nach der Wahl: der Wechsel laeuft, ohne Schleier.
@@ -154,10 +156,11 @@ void main() {
       await bisZurListe(tester);
       await tester.tap(find.text('SETTINGS'));
       await warte(tester);
+      await oeffneGruppe(tester, 'aussehen');
       await tester.tap(find.text('Deutsch'));
       await warte(tester);
       expect(st.einstellungen.sprache, 'de');
-      expect(find.text('EINSTELLUNGEN'), findsWidgets);
+      expect(find.text('AUSSEHEN & SPRACHE'), findsWidgets);
     });
 
     testWidgets('EINE EINTREFFENDE NACHRICHT ENTSCHLUESSELT SICH SICHTBAR',

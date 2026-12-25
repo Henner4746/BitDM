@@ -281,8 +281,8 @@ extension _Befehle on _HomeState {
     // letzten drei fehlten, ohne dass man es sah.
     final zwei = _apple != null && appleHand && _handRand.quer;
     Widget inhalt(BuildContext ctx) {
-        Widget eintrag(String text, VoidCallback? tun, String zeichen) =>
-            _menueZeile(ctx, text, tun, zeichen: zeichen);
+        Widget eintrag(String text, VoidCallback? tun, String zeichen, {String? grund}) =>
+            _menueZeile(ctx, text, tun, zeichen: zeichen, grund: grund);
         // ABGESCHALTET MIT GRUND statt eines Punkts, der auf Druck nichts tut
         // (so war es am PC bis 17.10.2026).
         final fehlt = st.dateien.auswahlFehlt;
@@ -300,14 +300,14 @@ extension _Befehle on _HomeState {
             if (fehlt == null)
               Padding(
                 key: const ValueKey('anhang-grenze'),
-                padding: _apple == null ? const EdgeInsets.fromLTRB(20, 0, 20, 10) : EdgeInsets.fromLTRB(mass(35, 50), 0, mass(9, 14), 6),
+                padding: _apple == null ? const EdgeInsets.fromLTRB(56, 0, 20, 10) : EdgeInsets.fromLTRB(mass(35, 50), 0, mass(9, 14), 6),
                 child: Text(t('fotos.grenze').replaceFirst('{grenze}', fotoGrenzeText()),
                     style: mono(size: 11, color: p.dim, height: 1.45)),
               ),
             if (fehlt != null)
               Padding(
                 key: const ValueKey('anhang-grund'),
-                padding: _apple == null ? const EdgeInsets.fromLTRB(20, 0, 20, 10) : EdgeInsets.fromLTRB(mass(35, 50), 0, mass(9, 14), 6),
+                padding: _apple == null ? const EdgeInsets.fromLTRB(56, 0, 20, 10) : EdgeInsets.fromLTRB(mass(35, 50), 0, mass(9, 14), 6),
                 child: Text(fehlt == 'anhangWeb' ? t('attachWeb') : t('attachNoPicker'),
                     style: mono(size: 11, color: p.muted, height: 1.45)),
               ),
@@ -317,13 +317,11 @@ extension _Befehle on _HomeState {
             // Aufnahme an der Stelle von Senden (eingabe_senden.dart), und der
             // Hinweis "Halten zum Planen" kam dort nicht mehr.
             if (_bearbeitungsZiel == null)
-              eintrag(t('n_lesbar.spaeter'), () {
-                if (draftCtl.text.trim().isEmpty) {
-                  _hinweis(t('n_lesbar.spaeterLeer'), dauer: const Duration(seconds: 4));
-                } else {
-                  unawaited(_planeSenden());
-                }
-              }, 'clock'),
+              // OHNE TEXT GRAU, MIT DEM GRUND DARUNTER. Bis 25.12.2026 sah er benutzbar aus, und
+              // erst ein Tippen sagte, dass er gerade nichts tut.
+              draftCtl.text.trim().isEmpty
+                  ? eintrag(t('n_lesbar.spaeter'), null, 'clock', grund: t('n_einst.spaeterErst'))
+                  : eintrag(t('n_lesbar.spaeter'), () => unawaited(_planeSenden()), 'clock'),
             eintrag(t('pollNew'), () => _legeUmfrageAn(cid), 'chart.bar'),
             eintrag(t('payReqNew'), () => _legeZahlungsanfrageAn(cid), 'creditcard'),
             // DIE BEFEHLE WAREN NUR ZU FINDEN, WENN MAN SIE SCHON KANNTE: die

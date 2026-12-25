@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/hand_farben.dart';
 import '../support/uebungsverlauf.dart';
 
@@ -176,6 +177,7 @@ void main() {
             w.key == const ValueKey('reiter-set') ||
             w is Text && (w.data ?? '') == textFuer('de', 'navSet').toUpperCase());
         await tippe(tester, ein.last);
+        await oeffneGruppe(tester, 'notfall');
         await tester.ensureVisible(setzen);
         await tippe(tester, setzen);
         expect(find.byKey(const ValueKey('codewort-eins')), findsOneWidget);
@@ -206,13 +208,14 @@ void main() {
       expect(find.byType(GlasForm), findsNothing);
       expect(gesetzt.where((an) => an), isEmpty);
       await tippe(tester, find.text(textFuer('de', 'navSet').toUpperCase()).last);
+      await oeffneGruppe(tester, 'aussehen');
       expect(kachel, findsOneWidget);
       await tippe(tester, kachel);
       expect(st.einstellungen.thema, 'liquidGlass');
       expect(farben(tester), isNotNull);
       expect(gesetzt.last, isTrue);
-      expect(reiter('set'), findsOneWidget);
-      await tippe(tester, find.byKey(const ValueKey('thema-nocturne')));
+      expect(find.byKey(const ValueKey('hand-set-aussehen')), findsOneWidget);
+      await tippe(tester, find.byKey(const ValueKey('thema-nocturne')).last);
       expect(farben(tester), isNull);
       expect(gesetzt.last, isFalse);
       expect(find.byType(GlasForm), findsNothing);
@@ -477,8 +480,8 @@ void main() {
       await tippe(tester, find.text('Ben Hartmann').first);
       tester.view.viewInsets = const FakeViewPadding(bottom: 336);
       await warte(tester);
-      await tippe(tester, find.byWidgetPredicate((w) => w is GlasForm && w.zeichen == 'plus').last);
-      await tippe(tester, find.text(textFuer('de', 'scheduleTitle')).last);
+      zeigeMeldung(tester, find.byKey(const ValueKey('eingabezeile')));
+      await warte(tester);
       final meldung = find.descendant(of: find.byType(SnackBar), matching: find.byType(Material));
       final r = tester.getRect(meldung.first);
       expect(r.bottom, lessThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('eingabezeile'))).top));
@@ -491,8 +494,18 @@ void main() {
   testWidgets('WAS iOS NICHT ZULAESST, STEHT IN DEN EINSTELLUNGEN', (tester) async {
     await auf(tester, groesse: const Size(402, 6000), () async {
       await tippe(tester, reiter('set'));
-      for (final k in ['meldungenHandSub', 'naheHandSub', 'empfangIphone', 'screenshotIphone', 'stickHand']) {
-        expect(find.text(textFuer('de', 'n_apple.$k')), findsOneWidget, reason: k);
+      for (final (gruppe, texte) in [
+        ('meldungen', ['meldungenHandSub', 'empfangIphone']),
+        ('verbindung', ['naheHandSub']),
+        ('privat', ['screenshotIphone']),
+        ('sperre', ['stickHand']),
+      ]) {
+        await tippe(tester, find.byKey(ValueKey('einst-$gruppe')));
+        for (final k in texte) {
+          expect(find.text(textFuer('de', 'n_apple.$k')), findsOneWidget, reason: k);
+        }
+        await tester.binding.handlePopRoute();
+        await warte(tester);
       }
     });
   });

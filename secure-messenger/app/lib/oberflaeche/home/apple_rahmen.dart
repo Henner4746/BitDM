@@ -164,7 +164,7 @@ extension _AppleRahmen on _HomeState {
 
   /// Ob gerade die Seitenleiste zu sehen ist.
   bool get _appleMitSeite =>
-      _zweiSpalten && st.bereit && !st.gesperrt && _nebenDerLeiste.contains(screen);
+      _zweiSpalten && st.bereit && !st.gesperrt && _nebenDerLeiste.contains(schirmArt(screen));
 
   double get _appleLinks => !_appleMitSeite ? 0 : _appleSeite + (_leisteBuendig ? 0 : _appleAbstand);
 
@@ -253,7 +253,7 @@ extension _AppleRahmen on _HomeState {
 
   /// Ob es ein "Drinnen" gibt: eingerichtet, offen, und keiner der Schritte davor.
   bool get _appleImInneren =>
-      st.bereit && !st.gesperrt && _nebenDerLeiste.contains(screen);
+      st.bereit && !st.gesperrt && _nebenDerLeiste.contains(schirmArt(screen));
 
   /// Der Inhalt unter dem Glas, ueber das ganze Fenster.
   Widget _appleInhalt(_Verdeckt platz) {
@@ -276,6 +276,7 @@ extension _AppleRahmen on _HomeState {
       'test' => testScreen(),
       'nahHilfe' => nahHilfeScreen(),
       'hilfe' => hilfeScreen(),
+      final s when s != 'set' && istEinstellung(s) => einstSeiteScreen(s),
       _ => settingsScreen(),
     };
     // ROLLT UNTER DEM KOPF DURCH: der Abstand liegt im Inhalt ([_rand]), nicht um

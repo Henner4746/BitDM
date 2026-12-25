@@ -371,7 +371,7 @@ extension _Notfall on _HomeState {
 
   /// Ob die Rueckfrage zum Loeschen zu sehen ist.
   bool get _panikOffen =>
-      panic && (screen == 'set' || _loeschenGescheitert && screen == 'onboard');
+      panic && (istEinstellung(screen) || _loeschenGescheitert && screen == 'onboard');
 
   /// Nur, wo der Nutzer in Ruhe selbst loescht. Nach dem Panik-Wort verriete
   /// der Satz, dass hier etwas war.

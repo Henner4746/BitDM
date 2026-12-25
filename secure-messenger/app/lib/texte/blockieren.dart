@@ -22,7 +22,7 @@ const Map<String, Map<String, String>> texteBlockieren = {
     'blockieren.gruppen':
         'In groups you share, you no longer see their new messages. The others still do, and what you write in the group still reaches them.',
     'blockieren.ehrlich':
-        'They are not told that you blocked them. They may notice that their messages never show as delivered. Blocking applies on all your devices that run this version or newer. You can undo it in Settings under "Blocked".',
+        'They are not told that you blocked them. They may notice that their messages never show as delivered. Blocking applies on all your devices that run this version or newer. You can undo it in Settings under "Privacy".',
     'blockieren.tun': 'BLOCK',
     'blockieren.erledigt': 'Blocked.',
     'blockieren.fehler': 'Blocking did not work. Please try again.',
@@ -57,7 +57,7 @@ const Map<String, Map<String, String>> texteBlockieren = {
     'blockieren.gruppen':
         'In gemeinsamen Gruppen siehst du die neuen Nachrichten dieser Person nicht mehr. Die anderen sehen sie weiter, und was du in die Gruppe schreibst, bekommt sie weiter.',
     'blockieren.ehrlich':
-        'Die Person erfährt nicht, dass du sie blockiert hast. Sie kann aber merken, dass ihre Nachrichten nie als zugestellt erscheinen. Das Blockieren gilt auf allen deinen Geräten, die diese Version oder eine neuere haben. Aufheben kannst du es in den Einstellungen unter „Blockiert“.',
+        'Die Person erfährt nicht, dass du sie blockiert hast. Sie kann aber merken, dass ihre Nachrichten nie als zugestellt erscheinen. Das Blockieren gilt auf allen deinen Geräten, die diese Version oder eine neuere haben. Aufheben kannst du es in den Einstellungen unter „Privatsphäre“.',
     'blockieren.tun': 'BLOCKIEREN',
     'blockieren.erledigt': 'Blockiert.',
     'blockieren.fehler': 'Das Blockieren hat nicht geklappt. Versuch es noch einmal.',

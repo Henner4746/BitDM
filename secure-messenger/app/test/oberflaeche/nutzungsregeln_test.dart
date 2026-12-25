@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 void main() {
@@ -63,6 +64,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('SETTINGS'));
     await warte();
+    await oeffneGruppe(tester, 'ueber');
     final zeile = find.byKey(const ValueKey('nutzungsregeln-zeile'));
     await tester.ensureVisible(zeile);
     await tester.pump();

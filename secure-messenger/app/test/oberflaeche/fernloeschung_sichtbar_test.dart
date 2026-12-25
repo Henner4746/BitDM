@@ -14,6 +14,7 @@ import 'package:bitdm/data.dart' show textFuer;
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/n_dialoge_hilfe.dart';
 import '../support/n_notfall_hilfe.dart';
 
@@ -139,6 +140,7 @@ void main() {
     });
     expect(st.fernloeschung.vertraute, [drei[1]]);
     await _zuDenEinstellungen(tester, 'en');
+    await oeffneGruppe(tester, 'notfall');
     final hinweis = find.textContaining('too few trusted contacts');
     expect(hinweis, findsOneWidget);
     expect(textMit('of 1 contacts'), findsNothing, reason: '"An (2 von 1 Kontakten)"');
@@ -161,9 +163,10 @@ void main() {
       (tester) async {
     final st = await starteApp(tester);
     await _zuDenEinstellungen(tester, 'en');
+    await oeffneGruppe(tester, 'notfall');
     final knopf = find.descendant(
         of: find
-            .ancestor(of: find.text(textFuer('en', 'wipeTitle')), matching: find.byType(Column))
+            .ancestor(of: find.text(textFuer('en', 'n_einst.fernloeschung')), matching: find.byType(Column))
             .at(1),
         matching: find.text(textFuer('en', 'wipeSetup').toUpperCase()));
     final dialog = find.byKey(const ValueKey('fern-einrichten'));
@@ -220,6 +223,7 @@ void main() {
               sprache: sprache,
               groesse: groesse.width < 700 ? const Size(411, 891) : groesse);
           await _zuDenEinstellungen(tester, sprache);
+          await oeffneGruppe(tester, 'notfall');
           setzeGroesse(tester, groesse);
           await stelleSchrift(tester, schrift);
           expect(tester.takeException(), isNull, reason: 'die Einstellungen selbst');
@@ -228,7 +232,7 @@ void main() {
           final knopf = find.descendant(
               of: find
                   .ancestor(
-                      of: find.text(textFuer(sprache, 'wipeTitle')),
+                      of: find.text(textFuer(sprache, 'n_einst.fernloeschung')),
                       matching: find.byType(Column))
                   .at(1),
               matching: find.text(textFuer(sprache, 'wipeSetup').toUpperCase()));

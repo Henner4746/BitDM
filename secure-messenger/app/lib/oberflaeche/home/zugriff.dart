@@ -181,7 +181,7 @@ extension _Zugriff on _HomeState {
     if (!mounted) return;
     if (geklappt) {
       _hinweis(t(s.fertig));
-    } else if (lockFehler != null && screen != 'set' && screen != 'secure') {
+    } else if (lockFehler != null && screen != 'set-sperre' && screen != 'secure') {
       // Der Fehlerkasten steht nur auf den beiden Seiten mit den Zeilen.
       _hinweis(lockFehler!);
     }

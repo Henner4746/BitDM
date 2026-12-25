@@ -3,7 +3,7 @@
 Stand: 25.12.2026, Flutter 3.44.8. Auf Mac und iPhone heißt dasselbe Thema „Liquid Glass“ und
 benutzt Apples eigenes Material ([APPLE.md](APPLE.md)). Hier zeichnet BitDM das Glas selbst.
 
-Einstellungen → Erscheinungsbild, die breite Kachel oben. Ab Werk nicht gewählt. Handys (Android,
+Einstellungen → Aussehen & Sprache, die breite Kachel oben. Ab Werk nicht gewählt. Handys (Android,
 Browser am Handy) sehen aus wie die iPhone-Fassung, Fenster (Windows, Linux, Browser am Rechner)
 wie die Mac-Fassung.
 
@@ -25,7 +25,7 @@ nichts. `appleHand` heißt „unter dem Finger“, gleich, von wem das Glas ist.
 
 Schrift, Zeichen und Shader stecken nicht in den Paketen für Mac und iPhone (`platforms:` in der
 `pubspec.yaml`). Der Browser holt die Schriften erst mit den Einstellungen, wo die Themenauswahl
-steht. Weckt Android BitDM ohne Bildschirm, kommen sie mit dem Fenster (`glas_start.dart`).
+steht; nur die Zeichen (72 KB) kommen gleich, sie stehen in jedem Thema vor den Menüpunkten. Weckt Android BitDM ohne Bildschirm, kommen sie mit dem Fenster (`glas_start.dart`).
 
 ## Das Glas
 

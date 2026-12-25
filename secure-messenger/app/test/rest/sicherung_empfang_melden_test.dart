@@ -21,6 +21,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../meldungen/hilfen.dart';
 
+import '../support/einst.dart';
+
 /// Der "Speichern unter"-Dialog und der Dateiwaehler.
 class _Wahl extends DateiWahl {
   /// Was das Speichern antwortet: ein Name, null (abgebrochen) oder ein Fehler.
@@ -184,6 +186,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'sicherung');
     final vorher = a.st.einstellungen.sicherungSeit;
 
     wahl.antwort = const FileSystemException('voll');
@@ -212,6 +215,7 @@ void main() {
     await t.pumpWidget(BitApp(state: st));
     await warte(t);
     await tippe(t, find.text('SETTINGS'));
+    await oeffneGruppe(t, 'sicherung');
     wahl.antwort = 'gut.bitdm';
     await tippe(t, find.text(en('backupCreate').toUpperCase()));
     await t.tap(find.text(en('backupWithFiles')));
@@ -235,6 +239,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'sicherung');
     wahl
       ..antwort = 'x.bitdm'
       ..geprueft = false;
@@ -248,6 +253,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'sicherung');
     final datei = File('${a.verzeichnis.path}/x.bitdm')..writeAsStringSync('quatsch');
     wahl.waehlt = GewaehlteDatei(
         pfad: datei.path, name: 'x.bitdm', groesse: 7, zettel: 'z', kopiert: false);
@@ -275,6 +281,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'sicherung');
     final daten = await t.runAsync(() => a.kern.erstelleSicherung()) as Uint8List;
     final datei = File('${a.verzeichnis.path}/x.bitdm')..writeAsBytesSync(daten);
     wahl.waehlt = GewaehlteDatei(
@@ -292,6 +299,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'sicherung');
     final daten = await t.runAsync(() => a.kern.erstelleSicherung()) as Uint8List;
     final datei = File('${a.verzeichnis.path}/x.bitdm')..writeAsBytesSync(daten);
     wahl.waehlt = GewaehlteDatei(
@@ -333,6 +341,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'meldungen');
     expect(a.st.empfangsTakt, EmpfangsTakt.viertelstunde);
     a.st.push = _OhnePushApp();
     await tippe(t, find.text(en('bgPush')));
@@ -348,6 +357,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'meldungen');
     a.st.push = _OhnePushApp();
     await tippe(t, find.text(en('bgPush')));
     await tippe(t, find.text(en('pushOpenNtfy').toUpperCase()));
@@ -363,6 +373,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'meldungen');
     a.st.push = _PushAppLehntAb();
     await tippe(t, find.text(en('bgPush')));
     final satz = find.text(en('pushFailed'));
@@ -377,6 +388,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'meldungen');
     a.st.push = _PushAppSagtSofortAb(a.st.pushFehlgeschlagen);
     await tippe(t, find.text(en('bgPush')));
     await bis(t, find.text(en('n_meldungen.pushGestoert')));
@@ -388,6 +400,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'meldungen');
     a.st.push = _ZweiPushApps();
     await t.runAsync(() async {
       await a.st.push!.melde(verteilerName: 'io.heckel.ntfy');
@@ -416,6 +429,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'meldungen');
     final apps = _ZweiPushApps();
     a.st.push = apps;
     await tippe(t, find.text(en('bgPush')));
@@ -450,6 +464,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'sperre');
     await tippe(t, find.text(en('hw')));
     expect(t.getSemantics(find.bySemanticsLabel(en('fidoProbe'))),
         isSemantics(label: en('fidoProbe'), isButton: true, hasTapAction: true));
@@ -501,6 +516,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'ueber');
     final zeile = find.byKey(const ValueKey('datenschutz-zeile'));
     await t.ensureVisible(zeile);
     expect(find.descendant(of: zeile, matching: find.text(en('n_rest.datenschutz'))),

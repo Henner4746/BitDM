@@ -28,6 +28,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../fido/fake_stick.dart';
 
+import '../support/einst.dart';
+
 class FakeBasis implements SecretStore {
   Uint8List? inhalt = Uint8List.fromList(List.generate(16, (i) => i + 7));
   @override
@@ -186,6 +188,7 @@ void main() {
     // Und ueber den Schalter in den Einstellungen.
     await tester.tap(find.text('EINSTELLUNGEN'));
     await warte(tester);
+    await oeffneGruppe(tester, 'aussehen');
     await tester.ensureVisible(find.text('English'));
     await tester.tap(find.text('English'));
     await warte(tester);

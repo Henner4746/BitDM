@@ -47,6 +47,7 @@ import 'n_geraete.dart';
 import 'n_gruppen.dart';
 import 'n_zustellung.dart';
 import 'n_browser.dart';
+import 'n_einst.dart';
 import 'n_rest.dart';
 import 'n_notfall.dart';
 import 'n_vorlesen.dart';
@@ -102,6 +103,7 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteNGruppen,
   texteZustellung,
   texteNBrowser,
+  texteNEinst,
   texteNRest,
   texteNNotfall,
   texteNVorlesen,

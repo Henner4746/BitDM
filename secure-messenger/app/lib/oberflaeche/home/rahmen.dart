@@ -252,7 +252,7 @@ extension _Rahmen on _HomeState {
       _zweiSpalten &&
       st.bereit &&
       !st.gesperrt &&
-      _schreibtischSchirme.contains(screen);
+      _schreibtischSchirme.contains(schirmArt(screen));
 
   /// Liste links, Inhalt rechts.
   Widget schreibtischGeruest() => Row(
@@ -296,6 +296,7 @@ extension _Rahmen on _HomeState {
       'chat' => _unterhaltungsFlaeche(),
       'id' => idScreen(),
       'set' => settingsScreen(),
+      final s when istEinstellung(s) => einstSeiteScreen(s),
       _ => _nichtsGewaehlt(),
     };
     // Auch rechts nicht unbegrenzt: eine Textzeile ueber 1200 Pixel liest

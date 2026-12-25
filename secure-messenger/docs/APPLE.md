@@ -77,7 +77,7 @@ Textdatei im DMG (`app/apple/ZUERST-LESEN.txt`).
 Auf Android, Windows, Linux und im Browser gibt es dasselbe Thema mit eigenem Glas, eigener Schrift
 und eigenen Zeichen; dort heißt es „Glas“ ([GLAS.md](GLAS.md)).
 
-Ein eigenes Thema: Einstellungen → Erscheinungsbild, die breite Kachel oben. Am Mac ab
+Ein eigenes Thema: Einstellungen → Aussehen & Sprache, die breite Kachel oben. Am Mac ab
 macOS 26, auf dem iPhone ab iOS 26 (dazu „Liquid Glass auf dem iPhone“), ab Werk nicht
 gewählt, darunter nicht angeboten. BitDM sieht darin aus wie ein
 Programm von Apple: schwebende Seitenleiste, Kopf und Schreibzeile aus Glas,
@@ -224,7 +224,7 @@ Kurzbefehle, ab Werk an): es klappt das Menü auf, und dort steht „BitDM-Hilfe
 
 Fenster zu heißt nicht beendet: BitDM bleibt als Zeichen in der Menüleiste und
 empfängt weiter (`macos/Runner/Menueleiste.swift`). Ab Werk an, abschaltbar unter
-Einstellungen → Empfang. Ganz beenden: Befehl-Q oder das Menü am Zeichen. Das
+Einstellungen → Meldungen & Empfang. Ganz beenden: Befehl-Q oder das Menü am Zeichen. Das
 Zeichen zeigt nie, ob etwas Neues da ist.
 
 **Es sagt aber, wenn nichts ankommt.** Mit App-Passwort sperrt sich BitDM nach der Frist (ab
@@ -260,7 +260,7 @@ nur „Textfeld“. `lib/core/feldnamen.dart` sagt dem Mac, wo welches Feld lieg
 
 ### Touch ID und Face ID
 
-Einstellungen → Zugriff, nur auf Geräten mit Sensor. Eine Datei für Mac und iPhone:
+Einstellungen → App-Sperre, nur auf Geräten mit Sensor. Eine Datei für Mac und iPhone:
 `apple/SchluesselfachKanal.swift`. Der Schlüssel liegt im gesicherten Bereich des Chips. Das
 geht ohne Entwicklerkonto, weil CryptoKit dafür den Schlüsselbund nicht braucht; ohne Finger
 oder Gesicht verweigert der Chip die Rechnung. Kommt ein neuer Finger oder ein neues Gesicht

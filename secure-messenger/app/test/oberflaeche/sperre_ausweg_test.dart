@@ -26,6 +26,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class _Ablage implements SchluesselAblage {
@@ -413,6 +414,7 @@ void main() {
       await warte(tester);
       await tester.tap(find.text('SETTINGS').first);
       await warte(tester);
+      await oeffneGruppe(tester, 'sperre');
       await tippe(tester, find.text('App password').first);
       await tester.tap(find.byKey(const ValueKey('passwort-aendern')));
       await warte(tester);
@@ -747,6 +749,7 @@ void main() {
     testWidgets('ZWEIMAL GETIPPT LEGT NUR EINES AN', (tester) async {
       await starte(tester);
       await tippe(tester, find.text('SETTINGS'));
+      await oeffneGruppe(tester, 'sperre');
       await tippe(tester, find.text(textFuer('en', 'unlockPw')).first);
       await tester.enterText(eins, echtes);
       await tester.enterText(zwei, echtes);
@@ -789,6 +792,7 @@ void main() {
       await starte(tester);
       await tester.runAsync(() => st.fuegeBiometrieHinzu());
       await tippe(tester, find.text('SETTINGS'));
+      await oeffneGruppe(tester, 'sperre');
       expect(find.text(textFuer('en', 'n_sperre.jedeAllein')), findsOneWidget);
       expect(find.text(textFuer('en', 'n_sperre.nurBio')), findsOneWidget);
 
@@ -802,6 +806,7 @@ void main() {
         (tester) async {
       await starte(tester);
       await tippe(tester, find.text('SETTINGS'));
+      await oeffneGruppe(tester, 'sperre');
       await tippe(tester, find.text(textFuer('en', 'unlockPw')).first);
       final eins = find.byKey(const ValueKey('passwort-eins'));
       final zwei = find.byKey(const ValueKey('passwort-zwei'));

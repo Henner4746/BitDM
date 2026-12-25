@@ -18,6 +18,8 @@ import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
+
 class Browser implements WebPush {
   @override
   WebPushLage lage = WebPushLage.geht;
@@ -242,6 +244,7 @@ void main() {
     await warte(tester);
     await tester.tap(find.text('SETTINGS').last);
     await warte(tester);
+    await oeffneGruppe(tester, 'meldungen');
   }
 
   final zeile = find.byKey(const ValueKey('web-push'));

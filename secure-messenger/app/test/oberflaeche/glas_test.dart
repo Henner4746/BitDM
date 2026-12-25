@@ -27,6 +27,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/grosses_png.dart';
 import '../support/mac_farben.dart';
 import '../support/uebungsverlauf.dart';
@@ -154,6 +155,7 @@ void main() {
   testWidgets('Mac: die Kachel ist da, und ohne sie zu waehlen geschieht nichts', (tester) async {
     await auf(tester, TargetPlatform.macOS, groesse: const Size(1280, 3000), () async {
       await tippe(tester, reiterEinstellungen.last);
+      await oeffneGruppe(tester, 'aussehen');
       expect(kachel, findsOneWidget);
       expect(find.byType(GlasForm), findsNothing);
       expect(find.byType(GlasEbene), findsNothing);
@@ -165,6 +167,7 @@ void main() {
   testWidgets('WAEHLEN UND ABWAEHLEN OHNE NEUSTART, und gemerkt', (tester) async {
     await auf(tester, TargetPlatform.macOS, groesse: const Size(1280, 3000), () async {
       await tippe(tester, reiterEinstellungen.last);
+      await oeffneGruppe(tester, 'aussehen');
       await tippe(tester, kachel);
       expect(st.einstellungen.thema, 'liquidGlass');
       expect((await tester.runAsync(() => st.core.getPreferences()))!.thema, 'liquidGlass');
@@ -302,6 +305,7 @@ void main() {
       await auf(tester, plattform, groesse: const Size(1280, 3000), thema: 'liquidGlass', () async {
         expect(tester.takeException(), isNull);
         await tippe(tester, reiterEinstellungen.last);
+        await oeffneGruppe(tester, 'aussehen');
         expect(find.byKey(const ValueKey('thema-nocturne')), findsOneWidget);
         expect(kachel, findsNothing);
         expect(find.byType(GlasForm), findsNothing);

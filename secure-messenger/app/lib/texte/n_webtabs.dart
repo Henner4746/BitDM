@@ -56,7 +56,7 @@ const Map<String, Map<String, String>> texteNWebtabs = {
     // In der Hilfe, hinter der Antwort zum Hintergrund.
     'n_webtabs.pushHilfe':
         'Your browser can also notify you while BitDM is closed. You turn that '
-            'on under Settings › Receiving.',
+            'on under Settings › Notifications & receiving.',
     'n_webtabs.pushRuhe':
         'While BitDM is closed, a notification still appears during quiet hours, '
             'but without sound, even for pinned chats. The browser does not let '
@@ -128,7 +128,7 @@ const Map<String, Map<String, String>> texteNWebtabs = {
             'Anstoß alle fünf Minuten. Aus, solange du es nicht einschaltest.',
     'n_webtabs.pushHilfe':
         'Dein Browser kann dir auch Bescheid sagen, wenn BitDM geschlossen ist. '
-            'Einschalten kannst du das unter Einstellungen › Empfang.',
+            'Einschalten kannst du das unter Einstellungen › Meldungen & Empfang.',
     'n_webtabs.pushRuhe':
         'Ist BitDM geschlossen, erscheint in der Ruhezeit trotzdem ein Hinweis, '
             'aber ohne Ton, auch bei angehefteten Chats. Ganz zurückhalten darf '
@@ -185,7 +185,7 @@ const Map<String, Map<String, String>> browserFassung = {
         'Without an app password your identity exists only in this tab. As '
             'soon as you reload the page or close the tab, it is gone, and '
             'you need your 12 words to get it back. You can set an app '
-            'password later under Settings › Access.',
+            'password later under Settings › App lock.',
     'minOne':
         'Without an app password your identity is gone as soon as you reload '
             'the page or close the tab.',
@@ -212,7 +212,7 @@ const Map<String, Map<String, String>> browserFassung = {
             'gives you the newest version. If the tab has been open for a '
             'long time, reload it.\n\n'
             'Without an app password your identity is gone after that. So set '
-            'one first under Settings › Access.\n\n'
+            'one first under Settings › App lock.\n\n'
             'The app for Android, Windows and Linux is on bitdm.net.',
   },
   'de': <String, String>{
@@ -240,7 +240,7 @@ const Map<String, Map<String, String>> browserFassung = {
         'Ohne App-Passwort gibt es deine Identität nur in diesem Tab. Sobald '
             'du die Seite neu lädst oder den Tab schließt, ist sie weg, und '
             'du brauchst deine 12 Wörter, um sie zurückzuholen. Ein '
-            'App-Passwort kannst du später unter Einstellungen › Zugriff '
+            'App-Passwort kannst du später unter Einstellungen › App-Sperre '
             'festlegen.',
     'minOne':
         'Ohne App-Passwort ist deine Identität weg, sobald du die Seite neu '
@@ -268,7 +268,7 @@ const Map<String, Map<String, String>> browserFassung = {
             'immer die neueste Version. Ist der Tab schon lange offen, lade '
             'ihn neu.\n\n'
             'Ohne App-Passwort ist deine Identität danach weg. Leg also vorher '
-            'unter Einstellungen › Zugriff eins fest.\n\n'
+            'unter Einstellungen › App-Sperre eins fest.\n\n'
             'Die App für Android, Windows und Linux gibt es auf bitdm.net.',
   },
 };

@@ -20,6 +20,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
+
 /// Meldet mit [still] nie etwas zur Verbindung.
 class _Kern extends FakeMessengerCore {
   bool still = false;
@@ -96,6 +98,7 @@ void main() {
         expect(leiste.single['an'], isTrue);
         await tester.tap(find.text('SETTINGS').last);
         await warte(tester);
+        await oeffneGruppe(tester, 'meldungen');
         expect(find.text(texteNApple['en']!['n_apple.empfangMac']!), findsOneWidget);
         await tester.tap(find.text(titel));
         await warte(tester);
@@ -109,6 +112,7 @@ void main() {
       await auf(tester, TargetPlatform.linux, () async {
         await tester.tap(find.text('SETTINGS').last);
         await warte(tester);
+        await oeffneGruppe(tester, 'meldungen');
         expect(find.text(titel), findsNothing);
         expect(leiste, isEmpty);
       });

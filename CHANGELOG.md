@@ -11,16 +11,27 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Über Bluetooth ist jetzt auch alles verschlüsselt, was neben dem Text mitgeht.
 - Auf Wunsch reicht dein Handy Nachrichten für andere weiter und andere deine. Ab Werk ist das aus, BitDM fragt einmal.
 
-**Das Thema „Glas“ für Android, Windows, Linux und den Browser.** Es ist Apples „Liquid Glass“ nachempfunden. Du wählst es beim Erscheinungsbild, von selbst ist es nicht an.
+**Das Thema „Glas“ für Android, Windows, Linux und den Browser.** Es ist Apples „Liquid Glass“ nachempfunden. Du wählst es unter Einstellungen › Aussehen & Sprache, von selbst ist es nicht an.
 
 - Kopfzeile, Schreibfeld, Leisten und Menüs sind aus klarem Glas. Deine Nachrichten laufen darunter durch und werden am Rand sichtbar gebrochen.
 - Auf dem Handy bekommt BitDM damit große Überschriften, eine schwebende Leiste unten und Zurückwischen vom Rand. Am PC steht die Chatliste in einer Seitenleiste.
 - Hell und Dunkel folgen deinem Gerät, auch während BitDM offen ist. Bei hohem Kontrast sind alle Flächen deckend.
 - Ruckelt das Rollen, probiert BitDM von selbst eine einfachere Fassung und behält sie nur, wenn es damit besser läuft.
-- Der Browser lädt Schrift und Zeichen dafür erst, wenn du die Einstellungen öffnest, denn dort steht die Themenauswahl. Vorher holt er davon nichts.
+- Der Browser lädt die Schriften dafür erst, wenn du in den Einstellungen „Aussehen & Sprache“ öffnest, denn dort steht die Themenauswahl.
 
-<!-- PLATZHALTER: umgebaute Einstellungen (Übersicht mit Unterseiten und Suche).
-     Hier eintragen, sobald der Umbau übernommen ist. Vor dem Erscheinen ersetzen oder löschen. -->
+**Die Einstellungen sind in Gruppen aufgeteilt.** Bisher standen sie alle untereinander, acht Bildschirme lang.
+
+- Die erste Seite zeigt zehn Gruppen, zum Beispiel App-Sperre, Privatsphäre oder Aussehen & Sprache. Darunter steht, was gerade gilt.
+- Das Suchfeld oben findet Einstellungen auch unter anderen Wörtern, etwa „Akku“, „Backup“ oder „dunkel“, und dazu die Antworten der Hilfe.
+- Einige Punkte heißen klarer. „12 Wörter aufteilen“ hieß bisher „Vertrauenskontakte“, fast wie die Fernlöschung daneben.
+- Das Panik-Wort steht auch ohne App-Sperre da und sagt, was dafür noch fehlt.
+
+**Menüs und Übergänge:**
+
+- Vor den Punkten in den Menüs steht jetzt in jedem Thema ein Zeichen.
+- „Später senden“ ist grau, solange kein Text dasteht, und sagt warum.
+- Chat, Hilfe und Einstellungen gleiten herein, statt zu springen. Sind Animationen im System abgeschaltet, bewegt sich nichts.
+- Die Tastatur zuckt nicht mehr auf, wenn du bei offener Tastatur eine Nachricht löschst oder weiterleitest.
 
 **Fotos und Dateien im Browser.** Die Web-App kann jetzt, was bisher nur die App konnte:
 

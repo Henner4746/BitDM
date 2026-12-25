@@ -106,6 +106,8 @@ void main() {
     final kopf = find.textContaining('DETAILS');
     expect(kopf, findsWidgets, reason: 'die Kopfzeile ist nicht zu finden');
     await tester.tap(kopf.first, warnIfMissed: false);
+    // Das Blatt faehrt ein.
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
   }
 

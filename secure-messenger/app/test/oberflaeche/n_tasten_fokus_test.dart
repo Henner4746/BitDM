@@ -2,7 +2,6 @@
 // hinsieht: Strg + F von ueberall, Alt + Pfeil und Escape aus der Suche
 // (r8-linux der Nacht 2026-12-22, Fund 1, 3 und 8).
 
-import 'package:bitdm/data.dart' show textFuer;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -123,7 +122,7 @@ void main() {
           hasEnabledState: true, isEnabled: true, hasTapAction: true));
       halt.dispose();
       await druecke('Einstellungen');
-      expect(textMit(textFuer('en', 'general')), findsWidgets,
+      expect(find.byKey(const ValueKey('einst-uebersicht')), findsOneWidget,
           reason: 'die Einstellungen gingen nicht auf');
     }, plattform: TargetPlatform.linux);
   }

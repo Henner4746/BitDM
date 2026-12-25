@@ -36,17 +36,33 @@ abstract final class GlasSchriften {
 
   static Future<void>? _laedt;
   static bool _geladen = false;
+  static Future<bool>? _laedtZeichen;
 
   /// Ob alle drei schon da sind.
   static bool get geladen => _geladen;
+
+  /// Nur die Zeichen (72 KB): sie stehen in jedem Thema vor den Menuepunkten und in den
+  /// Einstellungen. Sagt, ob sie jetzt da sind. Wirft nie.
+  static Future<bool> ladeZeichen() => _laedtZeichen ??= () async {
+        try {
+          await (FontLoader(glasSymbole)..addFont(rootBundle.load(dateien[glasSymbole]!))).load();
+          return true;
+        } catch (e) {
+          debugPrint('Zeichen fuer die Menues fehlen: $e');
+          _laedtZeichen = null;
+          return false;
+        }
+      }();
 
   /// Wirft nie. Fehlt eine, steht die Schrift des Systems da, und der naechste Aufruf versucht
   /// es noch einmal (im Browser kann kurz das Netz fehlen).
   static Future<void> lade() => _laedt ??= () async {
         try {
           await Future.wait([
+            ladeZeichen().then((da) => da ? null : throw StateError(glasSymbole)),
             for (final MapEntry(key: name, value: datei) in dateien.entries)
-              (FontLoader(name)..addFont(rootBundle.load(datei))).load(),
+              if (name != glasSymbole)
+                (FontLoader(name)..addFont(rootBundle.load(datei))).load(),
           ]);
           _geladen = true;
         } catch (e) {

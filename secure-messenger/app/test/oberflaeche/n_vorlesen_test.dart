@@ -17,6 +17,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/echte_schriften.dart';
 import '../support/n_dialoge_hilfe.dart';
 
@@ -138,6 +139,7 @@ void main() {
   aufDemTelefon('APP-PASSWORT: NUR DAS BLATT', (tester) async {
     await starteApp(tester, groesse: _telefon);
     await reiter(tester, 'SETTINGS');
+    await oeffneGruppe(tester, 'sperre');
     await tester.ensureVisible(textMit('App password').first);
     await warte(tester);
     await tester.tap(textMit('App password').first);
@@ -477,6 +479,7 @@ void main() {
     expect(find.text(beispielAdresse), findsOneWidget);
     await doppeltippen(tester, halt(tester, 'Back'));
     await reiter(tester, 'SETTINGS');
+    await oeffneGruppe(tester, 'sperre');
     await tester.ensureVisible(textMit('App password').first);
     await warte(tester);
     expect(ansagen(tester).where((s) => s.startsWith('·') || s == '·'), isEmpty,

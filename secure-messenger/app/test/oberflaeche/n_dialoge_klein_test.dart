@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/n_dialoge_hilfe.dart';
 
 void main() {
@@ -124,6 +125,11 @@ void main() {
           groesse: groesse, schrift: schrift, systemSchrift: system, sprache: 'de');
       await zuDenEinstellungen(tester, 'EINSTELLUNGEN');
       for (final wort in ['Einstellungen', 'Ständig', '15 Min.', 'Deutsch', 'Sehr groß']) {
+        if (wort == 'Ständig') await oeffneGruppe(tester, 'meldungen');
+        if (wort == 'Deutsch') {
+          await zurUebersicht(tester);
+          await oeffneGruppe(tester, 'aussehen');
+        }
         // Die Ueberschrift, nicht der Reiter unten.
         final text = wort == 'Einstellungen' ? textMit(wort).first : find.text(wort);
         expect(text, findsWidgets, reason: wort);
@@ -176,16 +182,20 @@ void main() {
       await starteApp(tester, groesse: Size(breite, 800));
       await tester.tap(textMit('SETTINGS').last);
       await warte(tester);
+      await oeffneGruppe(tester, 'aussehen');
+      // So niedrig, dass die Seite rollen kann.
+      tester.view.physicalSize = Size(breite, 480);
+      await warte(tester);
       final kopf = find.text('English');
       final vorher = tester.getTopLeft(kopf).dy;
       final maus = TestPointer(7, PointerDeviceKind.mouse);
-      await tester.sendEventToBinding(maus.hover(Offset(seite, 400)));
+      await tester.sendEventToBinding(maus.hover(Offset(seite, 240)));
       await tester.sendEventToBinding(maus.scroll(const Offset(0, 120)));
       await warte(tester);
       expect(tester.getTopLeft(kopf).dy, closeTo(vorher - 120, 1),
           reason: 'genau einmal und genau so weit wie sonst');
       // Ueber der Spalte selbst bleibt es bei einer Drehung.
-      await tester.sendEventToBinding(maus.hover(Offset(breite * 0.6, 400)));
+      await tester.sendEventToBinding(maus.hover(Offset(breite * 0.6, 240)));
       await tester.sendEventToBinding(maus.scroll(const Offset(0, 50)));
       await warte(tester);
       expect(tester.getTopLeft(kopf).dy, closeTo(vorher - 170, 1));
@@ -197,6 +207,7 @@ void main() {
   Future<void> pruefung(WidgetTester tester) async {
     final st = await starteApp(tester, groesse: const Size(411, 891));
     await zuDenEinstellungen(tester, 'SETTINGS');
+    await oeffneGruppe(tester, 'verbindung');
     await tester.scrollUntilVisible(find.text('Check connection'), 200,
         scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Check connection'));

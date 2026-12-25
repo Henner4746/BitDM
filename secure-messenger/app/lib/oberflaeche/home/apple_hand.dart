@@ -51,12 +51,14 @@ extension _AppleHand on _HomeState {
     if (!_appleImInneren) return _handBuehne();
     final wurzel = switch (screen) {
       'chat' || 'add' => 'chats',
-      'test' || 'nahHilfe' || 'hilfe' => 'set',
+      'test' || 'nahHilfe' || 'hilfe' => _einstVon,
+      final s when s != 'set' && istEinstellung(s) => 'set',
       final s => s,
     };
     return _HandStapel(
       oben: reiter.contains(screen) ? null : screen,
       grund: _apple!.grund,
+      darunter: wurzel,
       wurzel: () => _handSeite(wurzel, darunter: !reiter.contains(screen)),
       seite: (s) => s == 'chat' && chat == null ? null : _handSeite(s),
       zurueck: () => go(wurzel),
@@ -200,6 +202,7 @@ extension _AppleHand on _HomeState {
       'test' => testScreen(),
       'nahHilfe' => nahHilfeScreen(),
       'hilfe' => hilfeScreen(),
+      final s when s != 'set' && istEinstellung(s) => einstSeiteScreen(s),
       _ => settingsScreen(),
     };
     final mq = MediaQuery.of(context);
@@ -229,7 +232,7 @@ extension _AppleHand on _HomeState {
       'test' => 'connTest',
       'nahHilfe' => 'nearGuide',
       'hilfe' => 'hilfe.titel',
-      _ => 'settings',
+      _ => einstTitel(id),
     });
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
@@ -840,6 +843,7 @@ extension _AppleHand on _HomeState {
 class _HandStapel extends StatefulWidget {
   const _HandStapel({
     required this.oben,
+    required this.darunter,
     required this.grund,
     required this.wurzel,
     required this.seite,
@@ -848,6 +852,9 @@ class _HandStapel extends StatefulWidget {
 
   /// Welche Seite ueber dem Haus steht, oder null.
   final String? oben;
+
+  /// Und auf welcher sie liegt: das Haus, oder eine Gruppe der Einstellungen.
+  final String darunter;
   final Color grund;
   final Widget Function() wurzel;
 
@@ -865,6 +872,9 @@ class _HandStapelState extends State<_HandStapel> with SingleTickerProviderState
   /// Die Seite, die gerade zu sehen ist — auch noch, waehrend sie hinausfaehrt.
   String? _da;
 
+  /// Welche Seite darunter hervorkommt, wenn es nur eine Stufe zurueckgeht.
+  String? _zurueckZu;
+
   /// Punkte je Sekunde, geteilt durch die Breite: so schnell war der Finger beim Loslassen.
   double _schwung = 0;
 
@@ -879,7 +889,18 @@ class _HandStapelState extends State<_HandStapel> with SingleTickerProviderState
   void didUpdateWidget(_HandStapel alt) {
     super.didUpdateWidget(alt);
     if (widget.oben == alt.oben) return;
+    _zurueckZu = null;
     if (widget.oben case final neu?) {
+      if (alt.oben != null && alt.darunter == neu) {
+        // EINE STUFE ZURUECK, aber nicht bis zum Haus (Verbindungstest auf "Verbindung"): die
+        // alte Seite faehrt hinaus, darunter steht schon die neue.
+        _zurueckZu = neu;
+        FocusManager.instance.primaryFocus?.unfocus();
+        _fahre(0);
+        return;
+      }
+      // Eine Stufe tiefer: sie kommt ueber die, die gerade noch oben war.
+      if (alt.oben != null && widget.darunter == alt.oben) _zeigt.value = 0;
       _da = neu;
       _fahre(1);
     } else {
@@ -900,7 +921,7 @@ class _HandStapelState extends State<_HandStapel> with SingleTickerProviderState
     _schwung = 0;
     if (Bewegung.aus(context)) {
       _zeigt.value = ziel;
-      if (ziel == 0) _da = null;
+      if (ziel == 0) _angekommen();
       return;
     }
     // Die Feder, mit der iOS seine Seiten schiebt.
@@ -909,8 +930,15 @@ class _HandStapelState extends State<_HandStapel> with SingleTickerProviderState
             _zeigt.value, ziel, schwung,
             tolerance: const Tolerance(distance: .001, velocity: .01), snapToEnd: true))
         .then((_) {
-      if (mounted && ziel == 0 && widget.oben == null) setState(() => _da = null);
+      if (mounted && ziel == 0 && (widget.oben == null || _zurueckZu != null)) setState(_angekommen);
     }));
+  }
+
+  /// Unten angekommen: ohne Seite steht das Haus da, sonst wird die darunter zur oberen.
+  void _angekommen() {
+    _da = _zurueckZu;
+    if (_zurueckZu != null) _zeigt.value = 1;
+    _zurueckZu = null;
   }
 
   void _los(double schwung) {
@@ -923,7 +951,10 @@ class _HandStapelState extends State<_HandStapel> with SingleTickerProviderState
   Widget build(BuildContext context) {
     final breite = MediaQuery.sizeOf(context).width;
     final rand = 24 + MediaQuery.viewPaddingOf(context).left;
-    final haus = widget.wurzel();
+    final haus = switch (_zurueckZu) {
+      final s? => widget.seite(s) ?? widget.wurzel(),
+      _ => widget.wurzel(),
+    };
     final seite = switch (_da) { null => null, final id => widget.seite(id) };
     return ColoredBox(
       color: widget.grund,
@@ -959,7 +990,7 @@ class _HandStapelState extends State<_HandStapel> with SingleTickerProviderState
                 offset: Offset(breite * (1 - w), 0),
                 child: Stack(fit: StackFit.expand, children: [
                   IgnorePointer(
-                      ignoring: widget.oben == null,
+                      ignoring: widget.oben == null || _zurueckZu != null,
                       child: GlasAbbild(
                           an: w < 1,
                           child: KeyedSubtree(key: ValueKey('hand-$_da'), child: seite))),

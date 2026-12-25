@@ -25,6 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 String en(String k) => textFuer('en', k, telefon: true);
@@ -205,7 +206,7 @@ void main() {
       expect(
           find.descendant(
               of: vertrauen,
-              matching: find.textContaining('Settings › Trusted contacts')),
+              matching: find.textContaining('Settings › Identity & devices › Split your 12 words')),
           findsOneWidget,
           reason: 'der Hinweis sagt nicht, wo es die Vertrauenspersonen gibt');
 
@@ -350,6 +351,7 @@ void main() {
     kern.simulateExistingIdentity = true;
     await starte(tester);
     await tippe(tester, find.text('SETTINGS'));
+    await oeffneGruppe(tester, 'ueber');
     final block = find.byKey(const ValueKey('ueber-bitdm'));
     await tester.ensureVisible(block);
     await warte(tester);

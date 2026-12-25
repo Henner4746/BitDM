@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/n_dialoge_hilfe.dart';
 
 String en(String k) => textFuer('en', k);
@@ -142,6 +143,7 @@ void main() {
     ];
     await tester.tap(find.byKey(const ValueKey('reiter-set')));
     await warte(tester);
+    await oeffneGruppe(tester, 'sperre');
     final satz = find.text(en('n_browser.speicherNein'), skipOffstage: false);
     await tester.ensureVisible(satz);
     await warte(tester);

@@ -20,6 +20,7 @@ import 'package:bitdm/oberflaeche/verlaufsliste.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/einst.dart';
 import '../support/grosses_png.dart';
 import '../support/sende_stelle.dart';
 import '../support/woerter_probe_hilfe.dart';
@@ -638,6 +639,7 @@ void main() {
     await tester.tap(find.byWidgetPredicate(
         (w) => w is Text && (w.data ?? '').toUpperCase() == 'EINSTELLUNGEN').last);
     await warte(tester);
+    await oeffneGruppe(tester, 'chats');
     final immer = find.text('Immer');
     await tester.scrollUntilVisible(immer, 300,
         scrollable: find.byType(Scrollable).first);

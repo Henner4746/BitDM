@@ -604,7 +604,6 @@ extension _Identitaet on _HomeState {
   Widget ueberBitdmBlock() => _ausserhalb(Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: _gruppiert([
-          label6(t('einstieg.ueberTitel')),
           KeyedSubtree(
             key: const ValueKey('ueber-bitdm'),
             child: settingCard(
@@ -616,10 +615,12 @@ extension _Identitaet on _HomeState {
               ]),
             ),
           ),
+          const SizedBox(height: 3),
           // NUTZUNGSREGELN UND DATENSCHUTZ: liegen auf der Webseite. Tippen
           // öffnet sie im Browser, sonst geht nichts ins Netz.
           _webseitenZeile('nutzungsregeln-zeile', t('nutzungsregeln.zeile'),
               t('nutzungsregeln.zeileSub'), nutzungsregelnUrl),
+          const SizedBox(height: 3),
           _webseitenZeile('datenschutz-zeile', t('n_rest.datenschutz'),
               t('n_rest.datenschutzSub'), datenschutzUrl),
         ]),
@@ -1056,7 +1057,7 @@ extension _Identitaet on _HomeState {
           const SizedBox(height: 4),
           Text(
               t('einstieg.vertrauenText')
-                  .replaceFirst('{weg}', '${t('settings')} › ${t('trustTitle')}'),
+                  .replaceFirst('{weg}', '${t('settings')} › ${t('n_einst.konto')} › ${t('n_einst.aufteilen')}'),
               style: mono(size: 11.5, color: p.dim, height: 1.5)),
         ]),
       );

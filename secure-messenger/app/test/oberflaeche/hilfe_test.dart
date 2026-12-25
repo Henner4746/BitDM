@@ -92,25 +92,23 @@ void main() {
         ('verloren', 'backup'),
         ('wartet', 'nearOnly'),
         ('wartet', 'connTestRow'),
-        ('hintergrund', 'bgReceive'),
+        ('hintergrund', 'n_einst.meldungen'),
         ('hintergrund', 'lockDelay'),
         // Bis 21.12.2026 hiess die Option im Englischen hier "Immediately",
         // in den Einstellungen aber "Instantly".
         ('hintergrund', 'delayNow'),
-        ('hintergrund', 'receiving'),
         ('notiz', 'notes'),
         ('liste', 'listCreate'),
         ('panik', 'panicPw'),
         ('panik', 'panic'),
         ('panik', 'emergency'),
-        ('panik', 'security'),
-        ('vertraute', 'trustTitle'),
+        ('vertraute', 'n_einst.konto'),
         ('vertraute', 'wipeTitle'),
       ];
       for (final sprache in ['en', 'de']) {
         for (final (name, schluessel) in belege) {
           final antwort = textFuer(sprache, 'hilfe.$name.antwort');
-          final soll = strings[sprache]![schluessel]!;
+          final soll = textFuer(sprache, schluessel);
           expect(antwort, contains(soll),
               reason: '$sprache: die Antwort "$name" nennt "$soll" nicht — '
                   'heisst es in data.dart ($schluessel) jetzt anders?');
@@ -230,6 +228,8 @@ void main() {
   Future<void> indieHilfe(WidgetTester tester) async {
     final zeile = find.byKey(const ValueKey('hilfe-zeile'));
     expect(zeile, findsOneWidget, reason: 'Die Einstellungen haben keinen Punkt "Hilfe"');
+    await tester.ensureVisible(zeile);
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(zeile);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('HELP'), findsOneWidget, reason: 'die Hilfeseite ist nicht aufgegangen');

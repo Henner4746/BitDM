@@ -144,7 +144,8 @@ bool einladungDarfAufgehen({
     hatIdentitaet &&
     !gesperrt &&
     !beschaeftigt &&
-    einladungsBildschirme.contains(bildschirm);
+    // 'set-...' sind die Gruppen der Einstellungen (home/einst_uebersicht.dart).
+    (einladungsBildschirme.contains(bildschirm) || bildschirm.startsWith('set-'));
 
 /// Hebt die ID aus dem letzten Einladungslink auf, bis die App sie zeigen darf.
 ///

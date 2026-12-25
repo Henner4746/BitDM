@@ -18,6 +18,7 @@ import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/n_dialoge_hilfe.dart';
 import '../support/n_notfall_hilfe.dart';
 
@@ -26,6 +27,7 @@ Future<AppState> _oeffneBlatt(WidgetTester tester, {String sprache = 'en'}) asyn
   final st = await starteApp(tester, sprache: sprache, groesse: const Size(411, 891));
   await tester.tap(find.text(textFuer(sprache, 'navSet').toUpperCase()).last);
   await warte(tester);
+  await oeffneGruppe(tester, 'konto');
   final knopf = find.text(textFuer(sprache, 'trustCreate').toUpperCase());
   await tester.ensureVisible(knopf);
   await warte(tester, 1);
@@ -164,6 +166,7 @@ void main() {
     await warte(tester);
     await tester.tap(find.text(textFuer('en', 'navSet').toUpperCase()).last);
     await warte(tester);
+    await oeffneGruppe(tester, 'konto');
     final knopf = find.text(textFuer('en', 'trustCreate').toUpperCase());
     await tester.ensureVisible(knopf);
     await warte(tester, 1);

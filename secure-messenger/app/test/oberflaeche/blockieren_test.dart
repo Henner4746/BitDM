@@ -13,6 +13,7 @@ import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 void main() {
@@ -104,6 +105,7 @@ void main() {
     // EINSTELLUNGEN → BLOCKIERT → AUFHEBEN.
     await tester.tap(find.text('SETTINGS'));
     await warte(tester);
+    await oeffneGruppe(tester, 'privat');
     final aufheben = find.byKey(ValueKey('blockierung-aufheben-$id'));
     expect(aufheben, findsOneWidget,
         reason: 'die Liste "Blockiert" zeigt die Adresse nicht');
@@ -131,6 +133,8 @@ void main() {
         warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(find.textContaining('DETAILS').first, warnIfMissed: false);
+    // Das Blatt faehrt ein.
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
     final knopf = find.byWidgetPredicate((w) =>
