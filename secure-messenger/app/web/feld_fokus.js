@@ -45,14 +45,17 @@
 
   function gibAnFlutter(e) {
     var feld = e.target;
-    if (!feld || !feld.matches) return;
+    if (!feld || !feld.matches || belebt) return;
     if (feld.matches('.flt-text-editing')) {
       // Es hat keinen Namen, angesagt wuerde nur "Textfeld". Ihn traegt das Feld im
       // Vorlesebaum an derselben Stelle; dorthin rueckt dieses erst gleich danach.
       setTimeout(function () { nenne(feld); }, 100);
       return;
     }
-    if (feld.matches(VORLESEFELD)) reiche(feld, performance.now() + 1500);
+    if (feld.matches(VORLESEFELD)) {
+      reiche(feld, performance.now() + 1500);
+      belebe(feld, performance.now(), 0, feld.value);
+    }
   }
 
   function reiche(feld, bis) {
@@ -67,6 +70,48 @@
     if (alle.length && performance.now() < bis) {
       requestAnimationFrame(function () { reiche(feld, bis); });
     }
+  }
+
+  // EIN FELD MIT FOKUS, DAS FLUTTER NICHT MEHR HOERT. Verliert es den Fokus an nichts
+  // (anderer Tab, „Fertig“ auf der Tastatur), haengt Flutter es ab. Wieder an haengt es
+  // das Feld nur, wenn sich dabei auch fuer die App der Fokus aendert — und die glaubt
+  // oft, er sei nie weg gewesen. Dann ging nach jedem Tabwechsel die erste Nachricht
+  // ins Leere (Firefox 4 von 5, auch in 2.3.1). Also einmal ganz loslassen und wieder
+  // nehmen. Was dazwischen getippt wurde, kommt mit, ausser im Feld steht inzwischen
+  // etwas anderes als [vorher]: sonst kaeme eine gesendete Nachricht zurueck.
+  function belebe(feld, seit, versuche, vorher, getippt) {
+    if (document.activeElement !== feld ||
+        document.querySelector('flt-text-editing-host .flt-text-editing')) return;
+    if (haengtAnFlutter(feld)) {
+      if (getippt && getippt !== vorher && feld.value === vorher) {
+        feld.value = getippt;
+        feld.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
+    if (performance.now() - seit > 150) {
+      if (versuche === 2) return;
+      if (feld.value !== vorher) getippt = feld.value;
+      belebt = true;
+      feld.blur();
+      setTimeout(function () {
+        var frei = document.activeElement;
+        if (!frei || frei === document.body || frei === feld || frei.contains(feld)) {
+          feld.focus({ preventScroll: true });
+        }
+        belebt = false;
+        belebe(feld, performance.now(), versuche + 1, vorher, getippt);
+      }, 60);
+      return;
+    }
+    requestAnimationFrame(function () { belebe(feld, seit, versuche, vorher, getippt); });
+  }
+  var belebt = false;
+
+  // Solange Flutter ein Feld hoert, haelt es dort das Uebliche bei Mausbewegungen auf
+  // (preventDefaultForMouseEvents). Das ist das einzige, woran man es von aussen sieht.
+  function haengtAnFlutter(feld) {
+    return !feld.dispatchEvent(new MouseEvent('mousemove', { cancelable: true }));
   }
 
   // Ob die Mitte von [eigenes] in [feld] liegt.

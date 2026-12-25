@@ -182,6 +182,9 @@ void main() {
       // den echten Ablauf prueft tools/web_zwei_browser.py.
       expect(s, contains('liegtIn(alle[i], feld)'));
       expect(s, isNot(contains('alle.length - 1')));
+      // Und ein Feld, das den Fokus hat, aber nicht mehr an Flutter haengt, wird
+      // wieder angehaengt (nach einem Tabwechsel ging sonst die erste Nachricht weg).
+      expect(s, contains('if (haengtAnFlutter(feld))'));
     });
 
     test('Symbol mit Punkt fuer neue Nachrichten liegt bei und ist gleich gross', () {

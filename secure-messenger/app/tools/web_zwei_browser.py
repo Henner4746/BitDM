@@ -486,7 +486,8 @@ class Mensch:
                 self.bild("fehler")
                 raise AssertionError(f"{self.name}: nichts zu speichern: {welche}")
             time.sleep(0.8)
-            baum = self.baum()
+            # Nur Sichtbares: der Baum kennt auch, was gerade ausserhalb liegt.
+            baum = [x for x in self.baum() if 70 < x["y"] < 785]
             da = [x for x in baum if re.search(welche, x["t"]) and x["x"] > 330]
             if not da:
                 continue
@@ -749,6 +750,7 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
         and len(b["zeilen"]) == 3, f"{len(b['zeilen'])} Dateien")
     name, da = ben.speichere("Größe\\.bin")
     gut("und laesst sich wieder entschluesseln und speichern", sha(da) == sha(gross.read_bytes()), name)
+    _tabwechsel(anna, ben)
 
     if art != "webkit":
         _meldungen(anna, ben, art)
@@ -813,6 +815,28 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     ben.bild("8-aus-der-sicherung")
     name, da = ben.speichere("Größe\\.bin")
     gut("aus der Sicherung sind auch die Dateien wieder da", sha(da) == sha(gross.read_bytes()), name)
+
+
+def _tabwechsel(anna: Mensch, ben: Mensch) -> None:
+    """Ben hat die Vorlesehilfe, seit die Seite offen ist, und kommt aus einem anderen
+    Tab zurueck. In Firefox ging danach die erste Nachricht meist ins Leere
+    (web/feld_fokus.js, belebe)."""
+    for i in (1, 2, 3):
+        ben.warte("^Nachricht$")
+        andere = ben.k.new_page()
+        andere.goto("about:blank")
+        andere.bring_to_front()
+        ben.s.evaluate("""() => { Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true });
+          document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('blur')); }""")
+        time.sleep(3)
+        ben.s.evaluate("""() => { delete document.visibilityState;
+          document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); }""")
+        andere.close()
+        ben.s.bring_to_front()
+        time.sleep(2)
+        ben.sage(f"Wieder da {i}")
+        anna.warte(f"Wieder da {i}")
+    gut("nach einem Tabwechsel kommt gleich die erste Nachricht an")
 
 
 def _meldungen(anna: Mensch, ben: Mensch, art: str) -> None:
