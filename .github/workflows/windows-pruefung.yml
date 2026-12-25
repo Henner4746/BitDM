@@ -47,6 +47,7 @@ jobs:
       RELAY: ${{ inputs.relay }}
       LAGER: ${{ inputs.lager }}
       PUSH: ${{ inputs.push }}
+      ALT: ${{ inputs.alt }}
     defaults:
       run:
         shell: pwsh
@@ -93,6 +94,7 @@ jobs:
         run: |
           $bau = 'secure-messenger/app/tools/windows_testbau.py'
           $wohin = @('--bauen', '--relay', $env:RELAY, '--lager', $env:LAGER, '--push', $env:PUSH, '--installer', 'bauten')
+          if ('${{ matrix.fassung }}' -eq 'neu') { $wohin += @('--neuer-als', $env:ALT) }
           python $bau auszug/secure-messenger/app bitdm-test @wohin
           if ($LASTEXITCODE -ne 0) { throw "Testbau schlug fehl." }
           if ('${{ matrix.fassung }}' -eq 'alt') {

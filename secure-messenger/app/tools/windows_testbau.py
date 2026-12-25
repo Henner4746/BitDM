@@ -88,11 +88,37 @@ def nenne_um(app: Path, alt: str, neu: str) -> None:
             f.write(text.replace(war, wird))
 
 
+def hebe_an(app: Path, als: str) -> None:
+    """Vor dem Hochzaehlen heisst der Arbeitsstand noch wie die letzte Fassung. Dann trueg sein
+    Installer denselben Namen wie der alte, und ein Update waere keines."""
+    def zahlen(f: str) -> list[int]:
+        return [int(x) for x in f.split(".")]
+
+    bau = app / "pubspec.yaml"
+    text = bau.open(encoding="utf-8", newline="").read()
+    hier = re.search(r"^version:\s*([0-9.]+)", text, re.M)[1]
+    als = als.removeprefix("v")
+    if zahlen(hier) > zahlen(als):
+        return
+    a, b, c = zahlen(als)
+    neu = f"{a}.{b}.{c + 1}"
+    dart = app / "lib" / "fassung.dart"
+    zeile = dart.open(encoding="utf-8", newline="").read()
+    if zeile.count(f"appFassung = '{hier}'") != 1:
+        raise SystemExit(f"lib/fassung.dart nennt nicht {hier}.")
+    for weg, inhalt in ((bau, text.replace(f"version: {hier}", f"version: {neu}", 1)),
+                        (dart, zeile.replace(f"appFassung = '{hier}'", f"appFassung = '{neu}'"))):
+        with weg.open("w", encoding="utf-8", newline="") as f:
+            f.write(inhalt)
+    print(f"Fassung nur fuer den Testbau: {neu} statt {hier}")
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("app", type=Path)
     p.add_argument("name")
     p.add_argument("--vorher", help="so heisst der Testbau in diesem Ordner bis jetzt")
+    p.add_argument("--neuer-als", help="heisst der Stand noch wie diese Fassung, zaehlt der Testbau eins hoch")
     p.add_argument("--bauen", action="store_true")
     p.add_argument("--relay", default="http://127.0.0.1:8080")
     p.add_argument("--lager", default="http://127.0.0.1:8099")
@@ -106,6 +132,8 @@ def main() -> int:
             raise SystemExit("Ein Testbau spricht nie mit bitdm.net.")
     app = a.app.resolve()
     nenne_um(app, a.vorher, a.name) if a.vorher else stelle_um(app, a.name)
+    if a.neuer_als:
+        hebe_an(app, a.neuer_als)
     if not a.bauen:
         return 0
 
