@@ -73,6 +73,7 @@ PLAN = {
     'chevron.down': 'caret-down',
     'chevron.left': 'caret-left',
     'chevron.right': 'caret-right',
+    'chevron.up': ('gekippt', 'caret-down'),
     'circle': 'circle',
     'clock': 'clock',
     'creditcard': 'credit-card',
@@ -212,6 +213,8 @@ def baue(plan, t, rand):
     if art == 'gespiegelt':
         p = baue(rest[0], t, rand)
         return verschoben(p, 1, 256, 0, sx=-1)
+    if art == 'gekippt':
+        return verschoben(baue(rest[0], t, rand), -1, 0, 256, sx=1)
     if art == 'gedreht':  # Um 45 Grad aufgerichtet: Nadel und Schluessel stehen am Mac.
         p, c, q = baue(rest[0], t, rand), math.sqrt(.5), pathops.Path()
         p.draw(TransformPen(q.getPen(), (c, -c, c, c, 128 - 256 * c, 128)))
