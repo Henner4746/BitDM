@@ -285,15 +285,16 @@ class _WalletZahlungState extends State<_WalletZahlung> {
     if (_walletNetz?.echtesGeld ?? true) {
       _fragtNach = true;
       final bool ok;
+      String? woran;
       try {
-        ok = await h.frischBestaetigt();
+        ok = await h.frischBestaetigt(melde: (s) => woran = s);
       } finally {
         _fragtNach = false;
       }
       // Waehrenddessen gesperrt oder geloescht.
       if (!mounted || st.wallet == null) return;
       if (!ok) {
-        setState(() => _fehler = t('n_wallet.nichtsGesendet'));
+        setState(() => _fehler = [?woran, t('n_wallet.nichtsGesendet')].join(' '));
         return;
       }
     }
@@ -384,6 +385,8 @@ class _WalletZahlungState extends State<_WalletZahlung> {
           Expanded(child: Text(a, style: h.mono(size: 11.5, color: p.muted))),
           const SizedBox(width: 8),
           Flexible(
+              // In "Liquid Glass" schliessen die Werte rechts ab.
+              fit: h._apple == null ? FlexFit.loose : FlexFit.tight,
               child: Text(b,
                   key: key,
                   textAlign: TextAlign.end,

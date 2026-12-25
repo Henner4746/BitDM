@@ -743,8 +743,13 @@ extension _AppleChat on _HomeState {
     return FutureBuilder<Uint8List?>(
       future: st.anhangVorschau(cid, a),
       builder: (_, s) {
-        Widget geht() => Text(t('imageUnreadable'),
-            textAlign: TextAlign.center, style: systemschrift(11, farbe: f.text2));
+        // Mit Grund: weiss auf weiss stuende der Satz auf dem iPhone sonst in einer Luecke.
+        Widget geht() => Container(
+            color: f.fremd,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(14),
+            child: Text(t('imageUnreadable'),
+                textAlign: TextAlign.center, style: systemschrift(11, farbe: f.text2)));
         final fertig = s.connectionState == flutter.ConnectionState.done;
         final b = s.data;
         return Stack(clipBehavior: Clip.none, children: [

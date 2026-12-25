@@ -641,14 +641,25 @@ void main() {
         expect(netz.gesendet, isEmpty);
         expect(find.text(textFuer('de', 'n_wallet.nichtsGesendet')).hitTestable(), findsOneWidget);
 
-        await tippe(tester, mit('wallet-jetzt-senden'));
-        await tester.enterText(find.byType(TextField).last, passwort);
-        await tippe(tester,
-            hand ? mit('geheimnis-fertig') : find.text(textFuer('de', 'n_notfall.bestaetigen')));
-        for (var i = 0; i < 60 && netz.gesendet.isEmpty; i++) {
-          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-          await warte(tester); // Argon2id rechnet in echter Zeit
+        Future<void> weiseNach(String wort, bool Function() bis) async {
+          await tippe(tester, mit('wallet-jetzt-senden'));
+          await tester.enterText(find.byType(TextField).last, wort);
+          await tippe(tester,
+              hand ? mit('geheimnis-fertig') : find.text(textFuer('de', 'n_notfall.bestaetigen')));
+          for (var i = 0; i < 60 && !bis(); i++) {
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+            await warte(tester); // Argon2id rechnet in echter Zeit
+          }
         }
+
+        // Woran es lag, steht im Fenster und nicht dahinter.
+        final falsch = find.text(
+            '${textFuer('de', 'unlockFailed')} ${textFuer('de', 'n_wallet.nichtsGesendet')}');
+        await weiseNach('falsch-falsch-1', () => falsch.evaluate().isNotEmpty);
+        expect(falsch.hitTestable(), findsOneWidget);
+        expect(netz.gesendet, isEmpty);
+
+        await weiseNach(passwort, () => netz.gesendet.isNotEmpty);
         expect(netz.gesendet, hasLength(1));
         await tippe(tester, mit('wallet-ergebnis-zu'));
 

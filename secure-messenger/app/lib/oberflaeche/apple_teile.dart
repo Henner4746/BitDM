@@ -428,7 +428,7 @@ class Rueckfrage extends StatelessWidget {
     final namen = [for (final k in knoepfe) _text(k)];
     // ZWEI KURZE NEBENEINANDER, sonst untereinander, der wichtige zuoberst.
     final nebeneinander =
-        knoepfe.length == 2 && namen.every((n) => n != null && n.characters.length <= 14);
+        knoepfe.length == 2 && namen.every((n) => n != null && n.characters.length <= mass(14, 12));
     Widget knopf(int i) {
       final k = knoepfe[i], name = namen[i];
       final letzter = i == knoepfe.length - 1;

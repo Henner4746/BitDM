@@ -563,9 +563,8 @@ extension _Sperre on _HomeState {
     _sagObRestBlieb();
   }
 
-  /// Null: der Titel, den das Thema seinen Dialogen gibt, auf dem iPhone fett wie bei Apple.
-  TextStyle? get _dialogTitel =>
-      _apple != null && appleHand ? null : doto(size: 17, color: p.ink);
+  /// Null: der Titel, den das Thema seinen Dialogen gibt, fett wie bei Apple.
+  TextStyle? get _dialogTitel => _apple != null ? null : doto(size: 17, color: p.ink);
 
   Future<void> _entsperreMitBiometrie() =>
       _versucheEntsperren(st.entsperreMitBiometrie);
@@ -661,7 +660,11 @@ extension _Sperre on _HomeState {
   /// koennte; dann fragt die App nur nach, wenn [frage] gesetzt ist.
   /// Rueckgabe: ob weitergemacht werden darf.
   /// [ja] und [nein]: eigene Woerter fuer die beiden Knoepfe dieser Frage.
-  Future<bool> frischBestaetigt({String? frage, String? ja, String? nein}) async {
+  /// [melde]: wer noch ein Fenster offen hat, sagt darin, woran es lag. Der Streifen am
+  /// unteren Rand laege dahinter.
+  Future<bool> frischBestaetigt(
+      {String? frage, String? ja, String? nein, void Function(String)? melde}) async {
+    final sag = melde ?? _hinweis;
     if (!st.brauchtFrischeAnmeldung) {
       if (frage == null) return true;
       final ok = await showDialog<bool>(
@@ -697,7 +700,7 @@ extension _Sperre on _HomeState {
     ];
     if (arten.isEmpty) {
       final nurNeue = hier.any((k) => st.hatFaktor(zeilenArt[k]!));
-      _hinweis(t(nurNeue ? 'freshAuthNew' : 'freshAuthNone'));
+      sag(t(nurNeue ? 'freshAuthNew' : 'freshAuthNone'));
       return false;
     }
     var wahl = arten.first;
@@ -719,7 +722,7 @@ extension _Sperre on _HomeState {
       if (gewaehlt == null || !mounted) return false;
       wahl = gewaehlt;
     }
-    if (wahl == 'n_sperre.nachweisWoerter') return _bestaetigeMitWoertern();
+    if (wahl == 'n_sperre.nachweisWoerter') return _bestaetigeMitWoertern(sag);
     try {
       final bool? ok;
       switch (zeilenArt[wahl]!) {
@@ -747,16 +750,16 @@ extension _Sperre on _HomeState {
       }
       // NACH DEM PANIK-WORT KEIN WORT: "Entsperren fehlgeschlagen" ueber einer
       // frisch aussehenden App verriete, dass gerade etwas geschah.
-      if (ok != true && st.hatIdentitaet) _hinweis(t('unlockFailed'));
+      if (ok != true && st.hatIdentitaet) sag(t('unlockFailed'));
       return ok == true;
     } on AnmeldungFehlgeschlagen catch (e) {
-      if (!e.abgebrochen) _hinweis(t(e.grund));
+      if (!e.abgebrochen) sag(t(e.grund));
       return false;
     } on UnlockFailedException {
-      _hinweis(t('unlockFailed'));
+      sag(t('unlockFailed'));
       return false;
     } catch (e) {
-      _hinweis(_stickMeldung(e));
+      sag(_stickMeldung(e));
       return false;
     } finally {
       stickPinCtl.clear();
@@ -764,7 +767,7 @@ extension _Sperre on _HomeState {
   }
 
   /// Die frische Anmeldung mit den zwoelf Woertern (siehe [frischBestaetigt]).
-  Future<bool> _bestaetigeMitWoertern() async {
+  Future<bool> _bestaetigeMitWoertern(void Function(String) sag) async {
     phraseCtl.clear();
     // Wie auf 'phrase': kein Bildschirmfoto, solange sie im Feld stehen.
     await st.geheimnisSichtbar(true);
@@ -804,17 +807,17 @@ extension _Sperre on _HomeState {
       if (ok != true || !mounted) return false;
       final woerter = _woerterAusEingabe();
       if (woerter == null) {
-        _hinweis(restoreFehler ?? t('unlockFailed'));
+        sag(restoreFehler ?? t('unlockFailed'));
         return false;
       }
       if (await st.bestaetigeMitWoertern(woerter)) return true;
-      _hinweis(t('n_sperre.woerterFremd'));
+      sag(t('n_sperre.woerterFremd'));
       return false;
     } on InvalidRecoveryPhraseException {
-      _hinweis(t('restoreChecksum'));
+      sag(t('restoreChecksum'));
       return false;
     } catch (_) {
-      _hinweis(t('unlockFailed'));
+      sag(t('unlockFailed'));
       return false;
     } finally {
       phraseCtl.clear();
@@ -935,7 +938,10 @@ extension _Sperre on _HomeState {
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(color: p.line)),
         title: Text(titel, style: _dialogTitel),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
+        content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: _apple == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+            children: [
           if (frage != null) ...[
             Text(frage, style: mono(size: 12, color: p.muted, height: 1.5)),
             const SizedBox(height: 10),
