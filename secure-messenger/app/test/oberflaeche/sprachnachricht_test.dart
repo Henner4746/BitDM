@@ -38,12 +38,14 @@ void main() {
   late Directory tmp;
   final aufrufe = <String>[];
   var zuKurz = false;
+  var ms = 3000;
   const kanal = MethodChannel('bitdm/sprache');
 
   setUp(() async {
     tmp = Directory.systemTemp.createTempSync('bitdm_sprache');
     aufrufe.clear();
     zuKurz = false;
+    ms = 3000;
     final bote = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     bote.setMockMethodCallHandler(
         const MethodChannel('bitdm/fenster'), (_) async => true);
@@ -59,7 +61,7 @@ void main() {
         case 'stoppe':
           if (zuKurz) return null;
           final f = File('${tmp.path}/aufnahme.m4a')..writeAsBytesSync(List.filled(2048, 1));
-          return {'pfad': f.path, 'ms': 3000};
+          return {'pfad': f.path, 'ms': ms};
       }
       return null;
     });
@@ -117,6 +119,28 @@ void main() {
     expect(st.verlaufVon(st.verlaeufe.keys.first).length, vorher);
     expect(find.text(textFuer('en', 'n_verlauf.aufnahmeKurz')), findsOneWidget);
     await warte(tester, 2400);
+  });
+
+  // Android liefert auch nach wenigen Zehntelsekunden eine Datei.
+  testWidgets('UNTER EINER SEKUNDE geht nichts hinaus, und die Datei ist weg',
+      (tester) async {
+    await inDenChat(tester);
+    final vorher = st.verlaufVon(st.verlaeufe.keys.first).length;
+    ms = 999;
+    await tippeMikro(tester);
+    await warte(tester);
+    await tippeMikro(tester, 'mikro-laeuft');
+    await warte(tester);
+    expect(aufrufe.last, 'stoppe');
+    expect(find.text(textFuer('en', 'n_verlauf.aufnahmeKurz')), findsOneWidget);
+    expect(st.verlaufVon(st.verlaeufe.keys.first).length, vorher);
+    expect(File('${tmp.path}/aufnahme.m4a').existsSync(), isFalse);
+    await warte(tester, 2400);
+  });
+
+  test('ab genau einer Sekunde gilt sie', () async {
+    ms = 1000;
+    expect((await Sprache.stoppe())?.dauer, const Duration(seconds: 1));
   });
 
   testWidgets('AUFNEHMEN, SCHICKEN, UND ES STEHT ALS SPRACHNACHRICHT DA',

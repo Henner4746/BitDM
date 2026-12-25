@@ -9,6 +9,7 @@ project(runner LANGUAGES CXX)
 add_executable(${BINARY_NAME}
   "bedienungshilfen.cc"
   "datei_kanal.cc"
+  "datei_programm.cc"
   "datenordner.cc"
   "einladung_kanal.cc"
   "fenster.cc"

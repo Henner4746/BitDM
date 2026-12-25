@@ -32,8 +32,8 @@ final class SprachKanal: NSObject, AVAudioPlayerDelegate {
   private var startet = false
   private var verworfen = false
 
-  /// Kuerzer ist ein Versehen: dieselbe Grenze zieht Android, dort wirft
-  /// MediaRecorder.stop().
+  /// Darunter ist oft gar nichts in der Datei. Ab wann eine Aufnahme lang genug
+  /// zum Senden ist, sagt lib/core/sprache.dart fuer alle Systeme.
   private static let mindestensMs = 300
 
   private static var ordner: URL {

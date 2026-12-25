@@ -259,6 +259,16 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// sie steht. Nur fuer die Anzeige (home/leitung.dart).
   DateTime? ohneNetzSeit;
 
+  /// Seit wann die Leitung wirklich weg ist. Anders als [ohneNetzSeit] faengt
+  /// es beim Zurueckkommen in die App nicht neu an.
+  DateTime? _getrenntSeit;
+
+  /// Ob die eigene Anfrage an [k] noch hier liegt: gestellt, seit keine
+  /// Verbindung steht. Beim Verbinden geht sie hinaus.
+  bool anfrageWartetAufNetz(Contact k) =>
+      k.state == ContactState.outgoingPending &&
+      (_getrenntSeit?.isBefore(k.addedAt) ?? false);
+
   /// Wann zuletzt etwas vom Server kam.
   DateTime? get zuletztGehoert => _echt?.zuletztGehoert;
 
@@ -2235,6 +2245,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _abos
       ..add(core.connectionStateChanges.listen((s) {
         verbindung = s;
+        _getrenntSeit =
+            s == ConnectionState.online ? null : _getrenntSeit ?? DateTime.now();
         // "Nur in der Naehe" ist kein Funkloch: danach faengt die Uhr neu an.
         ohneNetzSeit = s == ConnectionState.online || einstellungen.nurNahbereich
             ? null
@@ -2966,6 +2978,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// der an [_versuche] vorbei ins Leere, und der Dialog war einfach zu
   /// (QA-Bericht vom 18.11.2026: "21st group member is rejected silently").
   Future<void> fuegeZuGruppeHinzu(String id, List<String> neue) async {
+    // Ein neuer Versuch: die Meldung vom letzten gilt nicht mehr.
+    if (letzterFehler == 'gruppeVoll') vergissFehler();
     final g = gruppeZu(id);
     if (g != null &&
         g.mitglieder.length + neue.where((n) => !g.mitglieder.contains(n)).length >
@@ -3189,6 +3203,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> anfrageAblehnen(String id) async {
     await core.declineRequest(id);
     vergissVerlauf(id);
+    // Die Nachrichten sind weg, also zaehlen sie nicht mehr: sonst trug der
+    // leere Chat ihre Zahl, wenn man die Person spaeter selbst hinzufuegt.
+    if (ungelesen.remove(id) != null && ungelesen.isEmpty) {
+      unawaited(Benachrichtigungen.instanz.raeumeAuf());
+    }
     await _ladeKontakteNeu();
   }
 
@@ -4992,10 +5011,22 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     notifyListeners();
   }
 
+  /// Gelten fuer einen Versuch in der Unterhaltung, in der man gerade war.
+  static const _nurHierFehler = {
+    'gruppeVoll', 'zuLang', 'nichtGesendet', 'nichtMehrMoeglich',
+    'geplantVorbei', //
+  };
+
   /// Beim Oeffnen von [chatId]: eine Meldung, die schon zu lesen war, geht.
   /// Eine, die zu einer anderen Unterhaltung gehoert und dort noch niemand
   /// sah, wartet weiter.
   void _fehlerBeimWechsel(String chatId) {
+    // "Hoechstens 20 Mitglieder" stand sonst auch im naechsten Chat ueber der
+    // Schreibzeile, bis zum Neustart (25.12.2026).
+    if (_nurHierFehler.contains(letzterFehler)) {
+      vergissFehler();
+      return;
+    }
     if (!istAnhangFehler(letzterFehler)) return;
     if (_fehlerGesehen || _fehlerChat == null) {
       vergissAnhangFehler();

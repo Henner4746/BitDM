@@ -228,7 +228,8 @@ extension _Unterhaltung on _HomeState {
   /// gelesen; blieben sie stehen, hielte man die naechste Nachricht fuer
   /// gescheitert.
   static const _schreibMeldungen = {
-    'nichtGesendet', 'nichtMehrMoeglich', 'nachrichtWeg', 'nichtNochmal', //
+    'nichtGesendet', 'nichtMehrMoeglich', 'nachrichtWeg', 'nichtNochmal',
+    'gruppeVoll', //
   };
 
   /// Was die Schreibzeile selbst zu melden hat. Null: dann gilt
