@@ -265,7 +265,7 @@ class RuheDatei {
     }
   }
 
-  /// Der ganze Klartext im Speicher — fuer Vorschaubilder und die Sicherung.
+  /// Der ganze Klartext im Speicher — fuer Vorschaubilder.
   ///
   /// [grenze]: mehr Klartext wird nicht gelesen, sondern mit
   /// [RuheDateiZuGross] abgelehnt — frueh, am Dateiumfang, statt nach dem

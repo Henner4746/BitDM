@@ -66,6 +66,7 @@ import 'store/signal_store.dart';
 import 'store/rucksack_ablage.dart';
 import 'store/sicherung.dart';
 import 'store/sicherung_dazu.dart';
+import 'zwischenordner.dart' show pfadTrenner;
 import 'store/signal_store_repository.dart';
 import 'store/speicherlage.dart';
 import 'store/sqlite_zugang.dart';
@@ -4738,6 +4739,10 @@ class RealMessengerCore implements MessengerCore {
     }
   }
 
+  /// Ob die eigene Anfrage an [adresse] noch nie hinausging.
+  bool anfrageUngesendet(String adresse) =>
+      _chats?.ungesendeteAnfragen().contains(adresse) ?? false;
+
   void _frageAn(String adresse) => unawaited(_versucheZuSenden(
       adresse,
       Payload.control(
@@ -4799,6 +4804,7 @@ class RealMessengerCore implements MessengerCore {
       state: ContactState.outgoingPending,
     );
     _chats!.speichereKontakt(kontakt);
+    _chats!.merkeAnfrageUngesendet(adresse, true);
     // Er soll sich sofort finden lassen und nicht erst nach einem Neustart.
     // NICHT abgewartet: das Anlegen eines Kontakts darf nicht am Funk haengen.
     unawaited(_richteNaheEin());
@@ -5801,7 +5807,12 @@ class RealMessengerCore implements MessengerCore {
   }
 
   @override
-  Future<Uint8List> erstelleSicherung({bool mitDateien = false}) async {
+  Future<Uint8List> erstelleSicherung({bool mitDateien = false}) =>
+      Sicherung.sammle(sicherungsStrom(mitDateien: mitDateien));
+
+  /// Wie [erstelleSicherung], aber Stueck fuer Stueck, damit sie nicht ganz in
+  /// den Speicher muss.
+  Stream<List<int>> sicherungsStrom({bool mitDateien = false}) async* {
     final chats = _chats;
     final entropie = await secretStore.read();
     if (chats == null || entropie == null) {
@@ -5811,38 +5822,67 @@ class RealMessengerCore implements MessengerCore {
     if (mitDateien) {
       // Sonst fehlten sie in der Sicherung, und niemand erfuehre es.
       if (BrowserDateisystem.aktiv?.klemmt ?? false) throw const AnhangSpeicherKlemmt();
-      // DIE DATEIEN SELBST — bis zur Grenze. Vorher standen nur die
-      // Anleitungen darin, und die gehen nach 14 Tagen ins Leere.
-      final dateien = <Map<String, Object?>>[];
-      for (final a in chats.anhaengeFuerSicherung(Sicherung.dateienGrenze)) {
-        final f = File(a.pfad!);
-        if (!await f.exists()) continue;
-        dateien.add({
+    }
+    yield* Sicherung.verpackeStrom(
+        inhalt,
+        mitDateien ? _dateienFuerSicherung(chats) : const Stream.empty(),
+        await Sicherung.schluessel(entropie));
+  }
+
+  /// DIE DATEIEN SELBST — bis zur Grenze. Vorher standen nur die Anleitungen
+  /// darin, und die gehen nach 14 Tagen ins Leere.
+  Stream<SicherungsDatei> _dateienFuerSicherung(ChatRepository chats) async* {
+    for (final a in chats.anhaengeFuerSicherung(Sicherung.dateienGrenze)) {
+      final f = File(a.pfad!);
+      if (!await f.exists()) continue;
+      yield (
+        angaben: {
           'chat_id': a.chatId,
           'sender_id': a.senderId,
           'message_id': a.messageId,
           'name': a.name,
-          // Durch die Entschluesselung: die Sicherung hat ihren eigenen
-          // Schluessel und ihr eigenes Format, und beim Einspielen wird die
-          // Datei dort wieder verschluesselt abgelegt.
-          'daten': base64.encode(await _liesAnhang(f)),
-        });
-      }
-      inhalt['dateien'] = dateien;
+        },
+        // Durch die Entschluesselung: die Sicherung hat ihren eigenen
+        // Schluessel und ihr eigenes Format, und beim Einspielen wird die
+        // Datei dort wieder verschluesselt abgelegt.
+        inhalt: _klartextStuecke(f),
+      );
     }
-    return Sicherung.verpacke(inhalt, await Sicherung.schluessel(entropie));
   }
 
   @override
-  Future<int> spieleSicherungEin(Uint8List daten) async {
+  Future<int> spieleSicherungEin(Uint8List daten) => spieleSicherungAus(
+      (von, bis) => Stream.fromIterable([
+            for (var i = von; i < bis; i += 1 << 20)
+              Uint8List.sublistView(daten, i, min(bis, i + (1 << 20))),
+          ]),
+      daten.length);
+
+  /// Wie [spieleSicherungEin], aber Stueck fuer Stueck gelesen: [lies] gibt die
+  /// Bytes [von] bis [bis] der Sicherung, [laenge] ist ihre Groesse.
+  Future<int> spieleSicherungAus(
+      Stream<List<int>> Function(int von, int bis) lies, int laenge) async {
+    final ablage = _EingespielteDateien(_anhangOrdner);
+    try {
+      return await _spieleEin(lies, laenge, ablage);
+    } finally {
+      await ablage.raeume();
+    }
+  }
+
+  Future<int> _spieleEin(Stream<List<int>> Function(int von, int bis) lies,
+      int laenge, _EingespielteDateien ablage) async {
     final chats = _chats;
     final entropie = await secretStore.read();
     if (chats == null || entropie == null) {
       throw const NotInitializedException();
     }
     final inGebrauch = schonInGebrauch(chats);
-    final inhalt =
-        await Sicherung.entpacke(daten, await Sicherung.schluessel(entropie));
+    ablage.wurzel = _ruheKopie();
+    final inhalt = await Sicherung.entpackeStrom(
+        lies, laenge, await Sicherung.schluessel(entropie),
+        datei: ablage.nimm);
+    await ablage.beende();
     // Ein Freund, der dem neuen Geraet schon schrieb, steht hier nur als
     // Anfrage. Wie bei "Annehmen": aktiv, und er erfaehrt es.
     final neu = chats.spieleSicherungEin(inhalt, warSchonFreund: (a) {
@@ -5852,11 +5892,10 @@ class RealMessengerCore implements MessengerCore {
     // Mitgesicherte Dateien zurueck in den Anhangordner — nur dort, wo der
     // Anhang hier noch nicht liegt.
     final dateien = inhalt['dateien'];
-    if (dateien is List && dateien.isNotEmpty) {
-      final ordner = _anhangOrdner;
-      await ordner.create(recursive: true);
-      final wurzel = _ruheKopie();
-      for (final d in dateien.whereType<Map>()) {
+    if (dateien is List) {
+      for (final (i, d) in dateien.indexed) {
+        final teil = ablage.fertig(i);
+        if (teil == null || d is! Map) continue;
         try {
           final chat = d['chat_id'] as String;
           final absender = d['sender_id'] as String;
@@ -5866,10 +5905,8 @@ class RealMessengerCore implements MessengerCore {
             continue;
           }
           // Ein freier Name, nie eine vorhandene Datei — siehe holeAnhang.
-          final ziel = _freieAnhangDatei(ordner, d['name'] as String);
-          // Verschluesselt abgelegt, wie jeder andere Anhang.
-          await _legeAb(ziel, Stream.value(base64.decode(d['daten'] as String)),
-              wurzel: wurzel);
+          final ziel = _freieAnhangDatei(_anhangOrdner, d['name'] as String);
+          await teil.rename(ziel.path);
           chats.setzeAnhangZustand(chat, absender, id, AnhangZustand.da, pfad: ziel.path);
         } catch (_) {
           // Eine unlesbare Datei ist kein Grund, den Rest nicht einzuspielen.
@@ -6899,6 +6936,11 @@ class RealMessengerCore implements MessengerCore {
   @override
   Stream<Uint8List> anhangStuecke(String contactId, String messageId) async* {
     final (_, quelle) = await _vorhandenerAnhang(contactId, messageId);
+    yield* _klartextStuecke(quelle);
+  }
+
+  /// Der Klartext von [quelle]. Bricht ab, sobald BitDM gesperrt wird.
+  Stream<Uint8List> _klartextStuecke(File quelle) async* {
     if (!await RuheDatei.istVerschluesselt(quelle)) {
       yield* quelle.openRead().map(Uint8List.fromList);
       return;
@@ -7304,6 +7346,9 @@ class RealMessengerCore implements MessengerCore {
         }
         if (!vorlaeufig) _bleibtLiegen(an, eigeneNachricht);
         return;
+      }
+      if (p.kind == PayloadKind.contactRequest) {
+        _chats?.merkeAnfrageUngesendet(an, false);
       }
       if (eigeneNachricht != null) {
         // DAS ZEICHEN ENTSTEHT HIER und nirgends sonst: erst jetzt steht fest,
@@ -9366,4 +9411,68 @@ class _KernUmgebung implements TestUmgebung {
   /// am Ende weg, und ein laufender Anhang-Versand soll davon nichts merken.
   @override
   LagerClient lagerClient() => neuesLager(_k.lagerUri);
+}
+
+/// Die Dateien aus einer Sicherung, waehrend sie gelesen wird: jede liegt
+/// verschluesselt neben den Anhaengen, wie jeder andere Anhang, als ".teil", bis
+/// feststeht, dass die Sicherung echt ist und wer sie braucht.
+class _EingespielteDateien {
+  _EingespielteDateien(this._ordner);
+
+  final Directory _ordner;
+  Uint8List wurzel = Uint8List(0);
+  final _teile = <int, File>{};
+  RuheSchreiber? _offen;
+  int? _nummer;
+
+  /// Siehe [DateienSieb.nimm]. Eine Datei, die sich nicht ablegen laesst, fehlt
+  /// nachher; die Nachrichten kommen trotzdem.
+  Future<void> nimm(int nummer, List<int>? stueck) async {
+    try {
+      if (nummer != _nummer) {
+        await _schliesse();
+        _nummer = nummer;
+        await _ordner.create(recursive: true);
+        final teil = File('${_ordner.path}$pfadTrenner'
+            '.einspielen-${DateTime.now().microsecondsSinceEpoch}-$nummer.teil');
+        _offen = await RuheSchreiber.oeffne(teil, wurzel);
+      }
+      if (stueck == null) throw const FormatException('kein base64');
+      await _offen?.schreibe(stueck);
+    } catch (_) {
+      final s = _offen;
+      _offen = null;
+      await s?.verwirf();
+    }
+  }
+
+  Future<void> _schliesse() async {
+    final s = _offen;
+    _offen = null;
+    if (s == null) return;
+    try {
+      await s.schliesse();
+      _teile[_nummer!] = s.ziel;
+    } catch (_) {
+      await s.verwirf();
+    }
+  }
+
+  /// Nach dem Lesen: alles zu.
+  Future<void> beende() => _schliesse();
+
+  File? fertig(int nummer) => _teile[nummer];
+
+  /// Weg mit allem, was keinen Platz als Anhang fand.
+  Future<void> raeume() async {
+    final s = _offen;
+    _offen = null;
+    await s?.verwirf();
+    wurzel.fillRange(0, wurzel.length, 0);
+    for (final f in _teile.values) {
+      try {
+        if (await f.exists()) await f.delete();
+      } catch (_) {}
+    }
+  }
 }
