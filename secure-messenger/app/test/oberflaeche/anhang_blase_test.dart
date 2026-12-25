@@ -250,7 +250,7 @@ void main() {
     final cid = await inDenChat(tester);
     await kommt(tester, cid, 'bild-a.jpg');
     expect(find.text('bild-a.jpg'), findsOneWidget);
-    expect(find.text('1.2 MB'), findsOneWidget);
+    expect(find.text('1,2 MB'), findsOneWidget);
     expect(find.text('DATEI HOLEN'), findsOneWidget);
 
     final m = await kommt(tester, cid, 'bild-b.png',

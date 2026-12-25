@@ -11,13 +11,21 @@ final _bildEndung = RegExp(r'\.(jpe?g|png|webp|gif|heic|heif|avif)$', caseSensit
 /// Tausenderschritte und nicht 1024er: die Zahl steht neben einem
 /// Dateinamen, nicht in einem Speichermonitor, und "1,2 GB" ist das, was
 /// auch auf der Rechnung des Mobilfunkanbieters steht.
-String groesseText(int bytes) {
+///
+/// Deutsch ([lang] 'de') mit Komma, sonst mit Punkt.
+String groesseText(int bytes, String lang) {
+  String z(double n, int stellen) {
+    final s = n.toStringAsFixed(stellen);
+    return lang == 'de' ? s.replaceFirst('.', ',') : s;
+  }
+
+
   if (bytes < 1000) return '$bytes B';
   if (bytes < 1000 * 1000) return '${(bytes / 1000).toStringAsFixed(0)} KB';
   if (bytes < 1000 * 1000 * 1000) {
-    return '${(bytes / 1000000).toStringAsFixed(1)} MB';
+    return '${z(bytes / 1000000, 1)} MB';
   }
-  return '${(bytes / 1000000000).toStringAsFixed(2)} GB';
+  return '${z(bytes / 1000000000, 2)} GB';
 }
 
 extension _Anhaenge on _HomeState {
@@ -439,7 +447,7 @@ extension _Anhaenge on _HomeState {
                     semanticsLabel: name == t('voice') ? name : '${t('attachment')}: $name',
                     style: mono(size: 12, color: p.ink, height: 1.35)),
                 const SizedBox(height: 2),
-                Text(statt ?? groesseText(groesse),
+                Text(statt ?? groesseText(groesse, lang),
                     semanticsLabel: ansage ?? statt?.replaceAll(' · ', ', '),
                     style: mono(size: 9.5, color: p.dim)),
               ],
@@ -574,7 +582,7 @@ extension _Anhaenge on _HomeState {
           else
             anhangKopf(a.name, a.groesse,
                 statt: a.zustand == AnhangZustand.da && a.pfad != null && !laeuft
-                    ? '${groesseText(a.groesse)} · ${t('attachHere')}'
+                    ? '${groesseText(a.groesse, lang)} · ${t('attachHere')}'
                     : null),
           if (_dateiNurInDerApp(a)) ...[
             const SizedBox(height: Masse.nah),
