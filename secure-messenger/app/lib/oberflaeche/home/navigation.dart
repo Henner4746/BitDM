@@ -67,7 +67,7 @@ extension _Navigation on _HomeState {
     if (enroll != null) return '#enroll';
     // Die Frage "an wen?" beim Teilen liegt ueber allem anderen.
     if (_teilenSichtbar) return '#teilen';
-    if (panic && screen == 'set') return '#panic';
+    if (_panikOffen) return '#panic';
     if (sheet && screen == 'chat') return '#sheet';
     // ANTWORT ODER BEARBEITEN ist die naechste Ebene im Chat: zurueck nimmt
     // erst die Leiste ueber dem Feld weg, dann den Chat. Bis 2.2.0 schloss
@@ -127,7 +127,7 @@ extension _Navigation on _HomeState {
         // Zurueck heisst hier "Abbrechen", wie der Knopf im Blatt.
         unawaited(_teilen.verwirfWartendes());
       case '#panic':
-        setState(() => panic = false);
+        _schliessePanik();
       case '#sheet':
         setState(() => sheet = false);
       case '#bezug':

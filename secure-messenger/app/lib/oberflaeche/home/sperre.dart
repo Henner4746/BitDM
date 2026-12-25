@@ -441,7 +441,7 @@ extension _Sperre on _HomeState {
       if (fehler == null) _sperrHilfe = false;
       restoreFehler = fehler == null ? null : t(fehler);
     });
-    if (fehler == null) {
+    if (fehler == null && !st.gesperrt) {
       await _bieteNeueSperre(t(st.faktoren.isEmpty
           ? 'n_sperre.neuNachSchaden'
           : 'n_sperre.neuNachWoertern'));
@@ -545,10 +545,11 @@ extension _Sperre on _HomeState {
       await st.allesLoeschen();
     } on Object {
       if (!mounted) return;
-      setState(() {
-        _oeffnetGerade = false;
-        lockFehler = t('wipeFailed');
-      });
+      _oeffnetGerade = false;
+      _sperrHilfe = false;
+      lang = sprache;
+      _setzeMeldetexte();
+      _zeigeLoeschenGescheitert();
       return;
     }
     if (!mounted) return;

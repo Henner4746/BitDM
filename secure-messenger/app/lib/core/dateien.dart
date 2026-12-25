@@ -252,7 +252,11 @@ class SystemDateiWahl extends DateiWahl {
   bool get eigeneKopie => !imBrowser && defaultTargetPlatform == TargetPlatform.iOS;
   @override
   Future<void> schliesse() async {
-    if (eigeneKopie) await Dateien.schliesse();
+    // Der Mac hat keine Kopie wie das iPhone, aber der zweite Name einer aktiven
+    // Datei (Oeffnungskopie.swift) bleibt sonst lesbar liegen.
+    if (eigeneKopie || !imBrowser && defaultTargetPlatform == TargetPlatform.macOS) {
+      await Dateien.schliesse();
+    }
   }
   @override
   Future<bool> ohneDatenlimit() => Dateien.ohneDatenlimit(imBrowser: imBrowser);

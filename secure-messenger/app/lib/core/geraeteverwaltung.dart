@@ -309,6 +309,13 @@ extension Geraeteverwaltung on RealMessengerCore {
     }
     _vergleicheMitRelay(roh);
     final gs = _eigenerSchluesselOderNull();
+    // DER RELAY STEHT NOCH BEI EINER AELTEREN FASSUNG, etwa ein Ersatz mit dem
+    // Stand von vorhin. Ein Geraet, das seither dazukam, liesse er nicht herein.
+    // Also bekommt er die gemerkte; er nimmt sie, wenn sie seine naechste ist.
+    if (_relayVerschweigt != null && roh != null) {
+      final danach = await _reicheListeNach(relay, liste);
+      if (danach != null) _vergleicheMitRelay(danach);
+    }
     if (gs != null && liste.enthaelt(geraetId, gs)) {
       _wirdMitglied(liste);
       relay.geraeteSchluessel = await _gibGeraeteschluessel();
@@ -513,7 +520,14 @@ extension Geraeteverwaltung on RealMessengerCore {
     _vergissListenZustand();
     _geraetId = null;
 
-    await secretStore.delete();
+    // MIT FRIST, und ein Fehler haelt nichts auf: wer hier abgemeldet ist, muss
+    // es sehen. Was stehen blieb, holt [loescheEintragNochmal] nach oder der
+    // naechste Start.
+    try {
+      await _loescheEintrag('abgemeldet').timeout(schluesselFrist);
+    } catch (_) {
+      // Weiter.
+    }
     _hatIdentitaet = false;
     // Die Datenbank liegt noch da; auf dem Geraet sieht [alteDatenDa] selbst nach.
     _alteDatenImBrowser = true;
