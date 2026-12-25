@@ -73,7 +73,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 **Fotos, Dateien und Sicherung.**
 
 - Eine Sicherung mit Dateien braucht viel weniger Arbeitsspeicher, beim Erstellen und beim Einspielen. Im Browser entsteht sie weiter im Arbeitsspeicher.
-- Passt nicht alles hinein, nennt BitDM die Dateien, die fehlen. Beim Einspielen steht da, dass es läuft.
+- Passt nicht alles hinein oder ist eine Datei beschädigt, nennt BitDM die Dateien, die fehlen. Beim Einspielen steht da, dass es läuft.
 - Ist eine geholte Datei auf deinem Gerät beschädigt, kannst du sie noch einmal holen.
 - War beim Holen kein Platz, geht es wieder, sobald welcher da ist. Bisher half erst ein Neustart von BitDM.
 - Teilst du einen sehr langen Text mit BitDM, sagt es, dass er gekürzt wurde (Android).
@@ -127,8 +127,6 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 
 **Relay und Dateilager** laufen robuster. Wer beides selbst betreibt: erst das Lager, dann den Relay, dann die Apps erneuern. Für Dateien im Browser braucht nginx neue Zeilen, sie stehen in [`deploy/webapp/README.md`](secure-messenger/deploy/webapp/README.md).
 
-<!-- MAC, ANFANG: Nur stehen lassen, wenn das Mac-Paket mit dieser Fassung erscheint. Sonst bis „MAC, ENDE“ löschen. -->
-
 **BitDM für den Mac.** Zum ersten Mal gibt es ein eigenes Programm, ab macOS 12.
 
 - Nachrichten kommen auch bei geschlossenem Fenster an. BitDM sitzt dann oben in der Menüleiste.
@@ -138,8 +136,6 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Schrift, Zeichen und Farben kommen dabei vom Mac. Stellst du ihn auf Dunkel oder änderst die Akzentfarbe, zieht BitDM sofort mit. Mit „Transparenz reduzieren“ oder „Kontrast erhöhen“ bleibt alles deckend.
 - Ein verdecktes Passwort bekommen auch die Bedienungshilfen nur als Punkte.
 - Öffnest du eine Datei aus einem Chat, trägt BitDM ihren Namen nicht unter „Benutzte Objekte“ im Apple-Menü ein. Das Programm, das sie öffnet, tut es vielleicht selbst.
-
-<!-- MAC, ENDE -->
 
 ## 2.3.1 (23.12.2026)
 

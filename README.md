@@ -9,6 +9,7 @@ Your address *is* your public key.**
 [Android](https://bitdm.net/bitdm-2.3.1.apk) ·
 [Windows](https://bitdm.net/bitdm-windows-setup-2.3.1.exe) ·
 [Linux](https://github.com/Henner4746/BitDM/releases/download/v2.3.1/bitdm-linux-x64-2.3.1.tar.gz) ·
+[Mac](https://github.com/Henner4746/BitDM/releases/download/vX.Y.Z/BitDM-X.Y.Z-mac.dmg) ·
 [in the browser](https://bitdm.net/app/) ·
 [help with installing](https://bitdm.net/#download)
 
@@ -16,13 +17,14 @@ Your address *is* your public key.**
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_3.0-6f62a8.svg)](LICENSE)
 ![Version](https://img.shields.io/badge/version-2.3.1-6f62a8)
-![Platform](https://img.shields.io/badge/platform-Android_9%2B_%7C_Windows_%7C_Linux_%7C_Web-6f62a8)
+![Platform](https://img.shields.io/badge/platform-Android_9%2B_%7C_Windows_%7C_Linux_%7C_macOS_12%2B_%7C_Web-6f62a8)
 
 | Platform | State |
 |---|---|
 | **Android 9+** | released, signed APK |
 | **Windows x64** | released, unsigned installer and zip |
 | **Linux** | released, tar.gz; tested in a container under Xvfb, not yet on a real desktop |
+| **Mac, macOS 12+** | [dmg](#mac), not checked by Apple |
 | **Web** | runs at [bitdm.net/app](https://bitdm.net/app/), limited |
 
 Most messengers ask for your number first. BitDM asks for nothing. On first
@@ -163,6 +165,7 @@ Along the way that rig also measured something the specs do not make obvious:
 | **Android 9+** | released, signed APK | Android 12+ | UnifiedPush | app password, fingerprint, device PIN, hardware key |
 | **Windows x64** | released, unsigned installer and zip | no | no (the connection stays open instead) | app password |
 | **Linux** | released, tar.gz; tested in a container under Xvfb, not yet on a real desktop | no | no | app password |
+| **Mac, macOS 12+** | released, dmg, not checked by Apple; tested on one Mac with Apple silicon and macOS 27 | no | no (the connection stays open instead) | app password, Touch ID |
 | **Web** | runs at [bitdm.net/app](https://bitdm.net/app/), limited | no | no | app password |
 
 Nearby, push and three of the four lock factors sit behind an Android platform
@@ -318,6 +321,30 @@ relay.bitdm.net, so 1.9.1 has not yet sent a message on Linux. Two Linux
 instances of a newer development build did exchange messages over a local
 relay: contact request, accept, both directions, and again after a locked
 restart.
+
+### Mac
+
+[`BitDM-X.Y.Z-mac.dmg`](https://github.com/Henner4746/BitDM/releases/download/vX.Y.Z/BitDM-X.Y.Z-mac.dmg)
+(MAC_BYTES bytes) from the
+[GitHub release](https://github.com/Henner4746/BitDM/releases/tag/vX.Y.Z), for
+macOS 12 or newer, Apple silicon and Intel.
+
+| What | Value |
+|---|---|
+| **dmg** (sha256) | `MAC_SHA256` |
+
+**macOS shows a warning the first time.** Apple has not checked the package: it
+only checks software from developers who pay 99 dollars a year, and BitDM
+doesn't. Compare the hash, then:
+
+1. Open the file and drag BitDM into the Applications folder.
+2. Open BitDM there. In the warning, click "Done", not "Move to Trash".
+3. Open System Settings › Privacy & Security. BitDM is at the bottom, with an
+   "Open Anyway" button. Click it and confirm with your Mac password.
+
+Bluetooth and security keys don't work on the Mac. The "Liquid Glass" theme
+needs macOS 26 or newer. What has been tested and what hasn't:
+[`docs/APPLE.md`](secure-messenger/docs/APPLE.md) (German).
 
 ### Web
 

@@ -9,6 +9,7 @@ Konto. Deine Adresse *ist* dein öffentlicher Schlüssel.**
 [Android](https://bitdm.net/bitdm-2.3.1.apk) ·
 [Windows](https://bitdm.net/bitdm-windows-setup-2.3.1.exe) ·
 [Linux](https://github.com/Henner4746/BitDM/releases/download/v2.3.1/bitdm-linux-x64-2.3.1.tar.gz) ·
+[Mac](https://github.com/Henner4746/BitDM/releases/download/vX.Y.Z/BitDM-X.Y.Z-mac.dmg) ·
 [im Browser](https://bitdm.net/app/) ·
 [Hilfe beim Installieren](https://bitdm.net/#download)
 
@@ -16,13 +17,14 @@ Konto. Deine Adresse *ist* dein öffentlicher Schlüssel.**
 
 [![Lizenz: AGPL v3](https://img.shields.io/badge/License-AGPL_3.0-6f62a8.svg)](LICENSE)
 ![Version](https://img.shields.io/badge/version-2.3.1-6f62a8)
-![Plattform](https://img.shields.io/badge/platform-Android_9%2B_%7C_Windows_%7C_Linux_%7C_Web-6f62a8)
+![Plattform](https://img.shields.io/badge/platform-Android_9%2B_%7C_Windows_%7C_Linux_%7C_macOS_12%2B_%7C_Web-6f62a8)
 
 | Plattform | Zustand |
 |---|---|
 | **Android 9+** | veröffentlicht, signiertes APK |
 | **Windows x64** | veröffentlicht, unsignierter Installer und Zip |
 | **Linux** | veröffentlicht, tar.gz; im Container unter Xvfb getestet, noch nicht auf einem echten Desktop |
+| **Mac, ab macOS 12** | [dmg](#mac), nicht von Apple geprüft |
 | **Web** | läuft unter [bitdm.net/app](https://bitdm.net/app/), eingeschränkt |
 
 Die meisten Messenger fragen zuerst nach deiner Nummer. BitDM fragt nach gar
@@ -169,6 +171,7 @@ Beide Seiten brauchen BLE 5.0.
 | **Android 9+** | veröffentlicht, signiertes APK | Android 12+ | UnifiedPush | App-Passwort, Fingerabdruck, Geräte-PIN, Hardware-Schlüssel |
 | **Windows x64** | veröffentlicht, unsignierter Installer und Zip | nein | nein (die Verbindung bleibt stattdessen offen) | App-Passwort |
 | **Linux** | veröffentlicht, tar.gz; im Container unter Xvfb getestet, noch nicht auf einem echten Desktop | nein | nein | App-Passwort |
+| **Mac, ab macOS 12** | veröffentlicht, dmg, nicht von Apple geprüft; getestet auf einem Mac mit Apple-Chip und macOS 27 | nein | nein (die Verbindung bleibt stattdessen offen) | App-Passwort, Touch ID |
 | **Web** | läuft unter [bitdm.net/app](https://bitdm.net/app/), eingeschränkt | nein | nein | App-Passwort |
 
 Nahbereich, Push und drei der vier Sperrfaktoren liegen hinter einem
@@ -334,6 +337,31 @@ unter Linux also noch nicht verschickt. Zwei Linux-Instanzen eines neueren
 Entwicklungsstands haben über einen lokalen Relay Nachrichten ausgetauscht:
 Kontaktanfrage, Annahme, beide Richtungen und noch einmal nach einem gesperrten
 Neustart.
+
+### Mac
+
+[`BitDM-X.Y.Z-mac.dmg`](https://github.com/Henner4746/BitDM/releases/download/vX.Y.Z/BitDM-X.Y.Z-mac.dmg)
+(MAC_BYTES Bytes) aus dem
+[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/vX.Y.Z), ab
+macOS 12, für Apple-Chip und Intel.
+
+| Was | Wert |
+|---|---|
+| **dmg** (sha256) | `MAC_SHA256` |
+
+**Beim ersten Öffnen warnt macOS.** Das Paket ist nicht von Apple geprüft: Apple
+prüft nur Programme von Entwicklern, die dafür 99 Dollar im Jahr zahlen, und das
+tut BitDM nicht. Vergleiche den Prüfwert, dann:
+
+1. Öffne die Datei und zieh BitDM in den Ordner „Programme“.
+2. Öffne BitDM dort. Klick in der Warnung auf „Fertig“, nicht auf „In den
+   Papierkorb legen“.
+3. Öffne Systemeinstellungen › Datenschutz & Sicherheit. Ganz unten steht BitDM,
+   daneben „Dennoch öffnen“. Klick darauf und bestätige mit deinem Mac-Passwort.
+
+Bluetooth und Sicherheitsschlüssel gehen am Mac nicht. Das Thema „Liquid Glass“
+gibt es ab macOS 26. Was geprüft ist und was nicht:
+[`docs/APPLE.md`](secure-messenger/docs/APPLE.md).
 
 ### Web
 

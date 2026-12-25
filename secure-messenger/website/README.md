@@ -141,7 +141,8 @@ App hält es genauso (`app/lib/core/einladung.dart`).
   Home-Bildschirm. Die Reihenfolge ist wichtig: vom Home-Bildschirm aus hat
   BitDM einen eigenen Speicher und kennt weder die Identität noch die Einladung
   aus Safari. Deshalb erst kopieren und ablegen, dann einrichten.
-- **Mac, Chromebook:** „Im Browser starten“.
+- **Mac, Chromebook:** „Im Browser starten“. Am Mac darunter der Weg zum
+  Programm auf der Startseite.
 - **Windows, Linux:** „Im Browser starten“ zuerst, dort ist die Einladung schon
   ausgefüllt. Darunter der Weg als Programm: laden, „Einladung kopieren“, in
   BitDM einfügen, denn `bitdm://` ist dort noch nicht überall angemeldet.

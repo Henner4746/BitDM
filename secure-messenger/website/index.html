@@ -68,7 +68,7 @@
       /Macintosh|Mac OS X|macOS/i.test(ua + p)  ? 'mac' :
       /Linux|X11/i.test(ua + p)                 ? 'linux' : '';
     var karte = {android:'android', windows:'windows', linux:'linux',
-                 ios:'web', mac:'web', chromeos:'web'}[geraet];
+                 mac:'mac', ios:'web', chromeos:'web'}[geraet];
     if (karte) {
       r.setAttribute('data-geraet', geraet);
       r.setAttribute('data-karte', karte);
@@ -102,7 +102,7 @@
 <meta property="og:site_name" content="BitDM">
 <meta property="og:url" content="https://bitdm.net/">
 <meta property="og:title" content="BitDM: encrypted messenger, no phone number, no account">
-<meta property="og:description" content="BitDM: no account, no phone number. End-to-end encrypted, works over Bluetooth without internet. Free and open source (AGPL-3.0), for Android, Windows, Linux and the browser.">
+<meta property="og:description" content="BitDM: no account, no phone number. End-to-end encrypted, works over Bluetooth without internet. Free and open source (AGPL-3.0), for Android, Windows, Linux, Mac and the browser.">
 <meta property="og:image" content="https://bitdm.net/bilder/vorschau-en.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -139,7 +139,7 @@
       "description": "BitDM is an end-to-end encrypted messenger without phone number, e-mail or username: your ID is your public key. It uses the Signal protocol (PQXDH with Curve25519 and Kyber-1024, Double Ratchet, AES-256) through Signal's official library, libsignal, encrypts attachments with AES-256-GCM, works over a relay, over Tor and directly between nearby phones via Bluetooth without internet. Open source under AGPL-3.0.",
       "applicationCategory": "CommunicationApplication",
       "applicationSubCategory": "Encrypted messenger",
-      "operatingSystem": "Android, Windows, Linux, Web browser",
+      "operatingSystem": "Android, Windows, Linux, macOS, Web browser",
       "softwareVersion": "2.3.1",
       "downloadUrl": "https://github.com/Henner4746/BitDM/releases/latest",
       "license": "https://www.gnu.org/licenses/agpl-3.0.html",
@@ -228,7 +228,7 @@
    "name": "Which devices does BitDM run on?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Android, Windows, Linux and in the browser at bitdm.net/app. There's no iPhone or Mac version yet."
+    "text": "Android, Windows, Linux, Mac (macOS 12 or newer) and in the browser at bitdm.net/app. There's no iPhone app yet."
    }
   },
   {
@@ -514,6 +514,7 @@ html[data-karte] .held-dl[data-fuer="android"]{display:none}
 html[data-karte="android"] .held-dl[data-fuer="android"],
 html[data-karte="windows"] .held-dl[data-fuer="windows"],
 html[data-karte="linux"] .held-dl[data-fuer="linux"],
+html[data-karte="mac"] .held-dl[data-fuer="mac"],
 html[data-karte="web"] .held-dl[data-fuer="web"]{display:flex}
 .held-dl .btn{width:auto; padding:15px 22px; font-size:12px}
 .held-andere{font:600 11px/1 var(--mono); letter-spacing:.14em; text-transform:uppercase;
@@ -527,7 +528,6 @@ html[data-karte="web"] .held-dl[data-fuer="web"]{display:flex}
 .held-hilfe b{color:var(--lit-hi)}
 .held-nur{display:none}
 html[data-geraet="ios"] .held-nur[data-fuer="ios"],
-html[data-geraet="mac"] .held-nur[data-fuer="mac"],
 html[data-geraet="chromeos"] .held-nur[data-fuer="chromeos"]{display:inline}
 
 /* Der Neuigkeiten-Kasten unter dem Download: in den Farben, mit denen die App selbst
@@ -1043,6 +1043,16 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           <span class="en">tar.gz straight from GitHub, version 2.3.1, 16 MB, x64. <a href="#download">What you need</a> is listed under Download.</span>
         </p>
       </div>
+      <div class="held-dl" data-fuer="mac">
+        <a class="btn btn-primary" href="https://github.com/Henner4746/BitDM/releases/download/vX.Y.Z/BitDM-X.Y.Z-mac.dmg">
+          <span class="de">Für den Mac herunterladen</span><span class="en">Download for Mac</span>
+        </a>
+        <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
+        <p class="held-meta">
+          <span class="de">dmg direkt von GitHub, Version X.Y.Z, MAC_MB MB, ab macOS 12. macOS warnt beim ersten Öffnen; <a href="#download">so gehst du damit um</a>.</span>
+          <span class="en">dmg straight from GitHub, version X.Y.Z, MAC_MB MB, macOS 12 or newer. macOS shows a warning the first time; <a href="#download">here's what to do</a>.</span>
+        </p>
+      </div>
       <div class="held-dl" data-fuer="web">
         <a class="btn btn-primary" href="/app/">
           <span class="de">Im Browser öffnen</span><span class="en">Open in the browser</span>
@@ -1050,7 +1060,6 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
         <p class="held-meta">
           <span class="held-nur" data-fuer="ios"><span class="de">Für das iPhone gibt es keine App. Lege BitDM auf den Home-Bildschirm, <a href="#download">bevor du es einrichtest</a>, sonst kann Safari deine ID löschen. </span><span class="en">There is no iPhone app. Add BitDM to the Home Screen <a href="#download">before you set it up</a>, otherwise Safari may delete your ID. </span></span>
-          <span class="held-nur" data-fuer="mac"><span class="de">Für den Mac gibt es keine App. </span><span class="en">There is no Mac app. </span></span>
           <span class="de">Ohne Installation, aber im Browser fehlen Sprachnachrichten und der Nahbereich.</span>
           <span class="en">Nothing to install, but no voice messages or nearby mode in the browser.</span>
         </p>
@@ -1150,13 +1159,13 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
        Jetzt: das Skript direkt unter dieser Sektion erkennt das Geraet und
        schiebt dessen Karte nach vorn; die erste Karte ist immer die grosse.
        OHNE JAVASCRIPT bleibt die Reihenfolge, wie sie hier steht: Android,
-       Windows, Linux, Browser. iPhone und Mac bekommen die Browser-Karte mit
-       einem Satz dazu, weil es fuer sie keine App gibt.
+       Windows, Mac, Linux, Browser. Das iPhone bekommt die Browser-Karte mit
+       einem Satz dazu.
 
        Die Pruefwerte stehen in <details>: wer pruefen will, klappt sie auf; wer
        nur laden will, sieht zwei Knoepfe und einen Satz.
 
-       BEIM NEUEN RELEASE: Dateinamen, Groessen und Pruefwerte in allen vier
+       BEIM NEUEN RELEASE: Dateinamen, Groessen und Pruefwerte in allen fuenf
        Karten nachziehen. Die Messwerte zu Windows stehen im Kommentar dort.
        Das F-Droid-Verzeichnis bekommt die APK ueber
        secure-messenger/fdroid/verzeichnis/veroeffentlichen.sh; Adresse und
@@ -1177,8 +1186,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
             <span class="en"><b>Invite a friend.</b> Send them your link or show them your QR code.</span></li>
       </ol>
       <p class="gut">
-        <span class="de"><b>Gut zu wissen:</b> Keine Anrufe, Gruppen bis 20 Leute. Für iPhone und Mac gibt es BitDM im Browser.</span>
-        <span class="en"><b>Good to know:</b> No calls, groups of up to 20 people. On iPhone and Mac, BitDM runs in the browser.</span>
+        <span class="de"><b>Gut zu wissen:</b> Keine Anrufe, Gruppen bis 20 Leute. Auf dem iPhone läuft BitDM im Browser.</span>
+        <span class="en"><b>Good to know:</b> No calls, groups of up to 20 people. On iPhone, BitDM runs in the browser.</span>
       </p>
     </div>
 
@@ -1449,6 +1458,71 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         </details>
       </article>
 
+      <!-- MAC, seit X.Y.Z. Das Paket haengt nur am Release. DIESE SEITE ERST ONLINE
+           STELLEN, WENN ES DORT LIEGT, sonst fuehrt der Knopf ins Leere. Die Schritte
+           stehen auch in der Textdatei im Paket (app/apple/ZUERST-LESEN.txt).
+           BEI JEDEM RELEASE NEU: Adresse, Groesse, Pruefwert. -->
+      <article class="dl" data-plattform="mac">
+        <div class="dl-kopf">
+          <h3>Mac</h3>
+          <span class="dl-dein-marke"><span class="de">Dein Gerät</span><span class="en">Your device</span></span>
+          <span class="dl-etikett"><span class="de">zum Ausprobieren</span><span class="en">to try out</span></span>
+        </div>
+        <p class="dl-meta">
+          <span class="de">Version X.Y.Z · ab macOS 12 · Apple-Chip und Intel · dmg MAC_MB MB</span>
+          <span class="en">Version X.Y.Z · macOS 12 or newer · Apple silicon and Intel · dmg MAC_MB MB</span>
+        </p>
+        <div class="act">
+          <a class="btn btn-primary" href="https://github.com/Henner4746/BitDM/releases/download/vX.Y.Z/BitDM-X.Y.Z-mac.dmg">
+            <span class="de">Paket herunterladen</span><span class="en">Download package</span>
+          </a>
+        </div>
+        <div class="dl-hilfe">
+          <p class="de"><b>Beim ersten Öffnen warnt macOS.</b> Das Paket ist nicht von Apple
+            geprüft. Apple prüft nur Programme von Entwicklern, die dafür 99&nbsp;Dollar im Jahr
+            zahlen, und das tut BitDM nicht. Ob deine Datei echt ist, zeigt der Prüfwert unten.</p>
+          <ol class="de">
+            <li>Öffne die Datei und zieh BitDM in den Ordner „Programme“.</li>
+            <li>Öffne BitDM dort. Klick in der Warnung auf „Fertig“, nicht auf „In den Papierkorb legen“.</li>
+            <li>Öffne Systemeinstellungen › Datenschutz &amp; Sicherheit. Ganz unten steht BitDM,
+              daneben „Dennoch öffnen“. Klick darauf und bestätige mit deinem Mac-Passwort.</li>
+          </ol>
+          <p class="de">Danach startet BitDM normal.</p>
+          <p class="en"><b>macOS shows a warning the first time.</b> Apple has not checked this
+            package. It only checks software from developers who pay 99&nbsp;dollars a year for
+            it, and BitDM doesn't. The check value below tells you whether your file is genuine.</p>
+          <ol class="en">
+            <li>Open the file and drag BitDM into the “Applications” folder.</li>
+            <li>Open BitDM there. In the warning, click “Done”, not “Move to Trash”.</li>
+            <li>Open System Settings › Privacy &amp; Security. BitDM is listed at the bottom, with
+              an “Open Anyway” button. Click it and confirm with your Mac password.</li>
+          </ol>
+          <p class="en">After that, BitDM starts normally.</p>
+        </div>
+        <p class="dl-text">
+          <span class="de">Bluetooth und Sicherheitsschlüssel gehen am Mac nicht. Das Thema
+            „Liquid Glass“ gibt es ab macOS&nbsp;26. Getestet haben wir BitDM bisher nur auf
+            einem Mac mit Apple-Chip und macOS&nbsp;27.</span>
+          <span class="en">Bluetooth and security keys don't work on the Mac. The “Liquid Glass”
+            theme needs macOS&nbsp;26 or newer. So far we've only tested BitDM on one Mac with
+            Apple silicon and macOS&nbsp;27.</span>
+        </p>
+        <details class="pruef-auf">
+          <summary><span class="de">Prüfwerte</span><span class="en">Check values</span></summary>
+          <dl class="pruef">
+            <dt>dmg</dt>
+            <dd><code>MAC_SHA256</code>
+              <code class="befehl">shasum -a 256 BitDM-X.Y.Z-mac.dmg</code></dd>
+          </dl>
+          <p class="hint">
+            <span class="de">Derselbe Wert steht neben der Datei auf der
+              <a href="https://github.com/Henner4746/BitDM/releases/tag/vX.Y.Z" rel="noopener">GitHub-Seite zu X.Y.Z</a>.</span>
+            <span class="en">The same value is next to the file on the
+              <a href="https://github.com/Henner4746/BitDM/releases/tag/vX.Y.Z" rel="noopener">GitHub page for X.Y.Z</a>.</span>
+          </p>
+        </details>
+      </article>
+
       <!-- LINUX. Gebaut auf einem Ubuntu-22.04-Runner von GitHub
            (.github/workflows/linux.yml, ausgeloest vom Versions-Tag), der das
            Paket an den Release haengt. Hier liegt es nicht, darum laedt der Knopf
@@ -1509,8 +1583,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
 
       <!-- WEB-APP unter /app/: derselbe Quellcode als Browser-Bau, nichts von
            Dritten. Die Grenzen im Text stimmen mit sqlite_zugang.dart ueberein
-           (dauerhaft nur mit App-Passwort). Fuer iPhone und Mac ist das die
-           einzige Fassung; die Saetze mit data-fuer erscheinen nur dort. -->
+           (dauerhaft nur mit App-Passwort). Fuer das iPhone ist das der
+           empfohlene Weg; die Saetze mit data-fuer erscheinen nur dort. -->
       <article class="dl" data-plattform="web">
         <div class="dl-kopf">
           <h3><span class="de">Im Browser</span><span class="en">In the browser</span></h3>
@@ -1545,11 +1619,11 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
             but not the messages.</span>
         </p>
         <p class="dl-text dl-nur" data-fuer="mac">
-          <span class="de">Für den Mac gibt es keine App, aber BitDM läuft im
+          <span class="de">BitDM läuft auf dem Mac auch ohne Installation im
             Browser. In Safari kann deine ID samt Nachrichten verschwinden, wenn
             du BitDM eine Woche lang nicht öffnest. Notiere die zwölf Wörter;
             sie bringen die ID zurück, die Nachrichten nicht.</span>
-          <span class="en">There is no Mac app, but BitDM runs in the browser. In
+          <span class="en">On the Mac, BitDM also runs in the browser, with nothing to install. In
             Safari your ID and messages can disappear if you don't open BitDM for
             a week. Write down the twelve words; they bring the ID back, but not
             the messages.</span>
@@ -1597,8 +1671,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     </p>
 
     <p class="dl-fehlt">
-      <span class="de">Kein Google Play, keine App für iPhone oder Mac.</span>
-      <span class="en">No Google Play, no app for iPhone or Mac.</span>
+      <span class="de">Kein Google Play, keine App für das iPhone.</span>
+      <span class="en">No Google Play, no iPhone app.</span>
     </p>
 
     <!-- KEIN FORMULAR MEHR (seit 22.12.2026). Bis dahin stand hier ein Feld fuer
@@ -2507,8 +2581,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </details>
       <details class="faq-item">
         <summary><span class="de">Auf welchen Geräten läuft BitDM?</span><span class="en">Which devices does BitDM run on?</span></summary>
-        <p class="de">Android, Windows, Linux und im Browser unter bitdm.net/app. Für iPhone und Mac gibt es noch keine Version.</p>
-        <p class="en">Android, Windows, Linux and in the browser at bitdm.net/app. There's no iPhone or Mac version yet.</p>
+        <p class="de">Android, Windows, Linux, Mac (ab macOS 12) und im Browser unter bitdm.net/app. Für das iPhone gibt es noch keine App.</p>
+        <p class="en">Android, Windows, Linux, Mac (macOS 12 or newer) and in the browser at bitdm.net/app. There's no iPhone app yet.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Was passiert, wenn mein Telefon weg ist?</span><span class="en">What happens if I lose my phone?</span></summary>
