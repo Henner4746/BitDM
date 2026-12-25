@@ -343,10 +343,11 @@ reduzieren“ lässt Seiten springen statt fahren. VoiceOver ist nicht mit Ton g
   jedem Ansehen.
 * **Hell und Dunkel beim Tippen:** Flutter sagt der Tastatur ihr Aussehen nur beim Öffnen, den
   Wechsel übernimmt `GlasKanal.faerbeTastatur`.
-
 * **Empfangene Bilder nur über `geprueftes_bild.dart` zeigen**, oder vorher `BildMasse` fragen.
   Das Thema hat eigene Blasen und ein eigenes Spiegelbild (`apple_chat.dart`,
   `apple_spiegel.dart`); was an der gewöhnlichen Blase gilt, gilt dort nicht von selbst.
+* **Der Streifen am unteren Rand (`_hinweis`) liegt hinter offenen Fenstern**, auf dem iPhone
+  ganz verdeckt. Wer noch eines offen hat, sagt es darin (`frischBestaetigt(melde: …)`).
 
 Rechnen und Schalten prüft `test/oberflaeche/glas_hand_test.dart`, das Bedienen auf iPhone und
 Mac (Tipp, Tastatur, Vorlesebaum) `test/oberflaeche/glas_bedienung_test.dart`. Ob es gut aussieht, zeigt
