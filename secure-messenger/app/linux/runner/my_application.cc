@@ -11,6 +11,7 @@
 #include "einladung_kanal.h"
 #include "fenster.h"
 #include "geheime_ablage.h"
+#include "schluesselbund.h"
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
@@ -27,6 +28,9 @@ struct _MyApplication {
   // Kanal "bitdm/ablage" — die zwoelf Woerter mit Verlaufs-Sperre in die
   // Zwischenablage, siehe geheime_ablage.cc.
   FlMethodChannel* geheime_ablage;
+  // Kanal "bitdm/schluesselbund" — den Eintrag im Schluesselbund entfernen,
+  // siehe schluesselbund.cc.
+  FlMethodChannel* schluesselbund;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -108,6 +112,8 @@ static void my_application_activate(GApplication* application) {
   self->datei_kanal = datei_kanal_neu(bote, window);
   g_clear_object(&self->geheime_ablage);
   self->geheime_ablage = geheime_ablage_neu(bote);
+  g_clear_object(&self->schluesselbund);
+  self->schluesselbund = schluesselbund_neu(bote);
   g_clear_object(&self->fenster_kanal);
   self->fenster_kanal = fenster_kanal_neu(bote, window);
   g_clear_object(&self->einladung_kanal);
@@ -170,6 +176,7 @@ static void my_application_dispose(GObject* object) {
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->datei_kanal);
   g_clear_object(&self->geheime_ablage);
+  g_clear_object(&self->schluesselbund);
   g_clear_object(&self->fenster_kanal);
   g_clear_object(&self->einladung_kanal);
   if (self->fenster != nullptr) {

@@ -126,7 +126,7 @@ class FrischerNachweis {
   bool _verbraucht = false;
 }
 
-class VaultSecretStore implements SecretStore {
+class VaultSecretStore implements SecretStore, AlsGanzesLoeschbar {
   /// Was ein PANIK-FACH statt einer Identitaet enthaelt.
   ///
   /// SECHZEHN BYTE, wie eine echte Entropie, damit das Fach nach aussen genau
@@ -329,24 +329,51 @@ class VaultSecretStore implements SecretStore {
 
   @override
   Future<void> delete() async {
-    _vergiss();
     // ERST die Faecher, dann die Basis: bei einem Abbruch dazwischen bleibt
     // eine unlesbare Fachdatei zurueck, keine lesbare Entropie.
+    await loescheVorab();
+    await basis.delete();
+    await _aufraeumLauf;
+  }
+
+  /// Die Fachdatei und die Fachschluessel im Geraet, ohne auf den
+  /// Schluesselspeicher zu warten. Mit App-Sperre ist die Datenbank danach
+  /// Rauschen: ihr Schluessel lag nur hier.
+  @override
+  Future<void> loescheVorab() async {
+    _vergiss();
     restGeblieben = !await _loescheAblage();
     _faecher = null;
     _geladen = true;
-    await basis.delete();
     // UND DIE FACHSCHLUESSEL IM GERAET. Ohne Faecher oeffnen sie nichts mehr
     // — aber sie verrieten, dass hier eine Sperre war. Nach dem
     // Panik-Passwort soll die App aussehen wie frisch installiert.
+    //
+    // OHNE ZU WARTEN: ihre Dateien gehen gleich, danach antwortet das Geraet,
+    // wann es will.
     final aufraeumen = geraeteAufraeumen ?? _standardAufraeumen(ablage);
     if (aufraeumen != null) {
-      try {
-        await aufraeumen();
-      } catch (_) {
-        // Loeschen darf an einem Rest nicht scheitern.
-      }
+      // Loeschen darf an einem Rest nicht scheitern.
+      _aufraeumLauf = Future<void>.sync(aufraeumen).then((_) {}, onError: (_) {});
     }
+  }
+
+  /// Das Aufraeumen aus [loescheVorab]. Wirft nie.
+  Future<void>? _aufraeumLauf;
+
+  @override
+  Future<void> loescheRest({required bool still}) async {
+    final b = basis;
+    await (b is AlsGanzesLoeschbar
+        ? (b as AlsGanzesLoeschbar).loescheRest(still: still)
+        : b.delete());
+    await _aufraeumLauf;
+  }
+
+  @override
+  bool get ganzUndStill {
+    final b = basis;
+    return b is AlsGanzesLoeschbar && (b as AlsGanzesLoeschbar).ganzUndStill;
   }
 
   /// Ob die Fachdatei das letzte [delete] ueberstanden hat. Kein Fehler, der

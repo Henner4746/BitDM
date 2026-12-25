@@ -12,6 +12,8 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'linux_schluesselbund.dart';
+
 /// Wie der Schluesselspeicher unter Android geoeffnet wird — EINMAL, fuer die
 /// Identitaet (secret_store.dart) und die Wallet (wallet_ablage.dart).
 ///
@@ -173,6 +175,7 @@ Future<void> _reihe = Future<void>.value();
 /// NACHEINANDER, weil ein zweiter Zugriff zwischen Loeschen und Zuruecklegen
 /// "nichts da" saehe.
 Future<T> ohneVerlust<T>(Future<T> Function() zugriff) {
+  if (_auf(TargetPlatform.linux)) return LinuxSchluesselbund.nacheinander(zugriff);
   if (!_auf(TargetPlatform.windows)) return zugriff();
   final lauf = _reihe.then((_) async {
     final datei = await _windowsDatei();
