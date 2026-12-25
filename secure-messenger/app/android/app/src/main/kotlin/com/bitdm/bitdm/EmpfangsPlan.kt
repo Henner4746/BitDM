@@ -67,6 +67,12 @@ data class EmpfangsPlan(
     fun weckerLohnt(maschineDa: Boolean): Boolean = weckt && (maschineDa || kaltstart)
 
     /**
+     * Ob nachgesehen werden soll, ob es die Push-App noch gibt: der Empfang
+     * haengt an ihr (es gibt keinen eigenen Dienst), und Dart kann antworten.
+     */
+    fun anstossFraglich(maschineDa: Boolean): Boolean = !dienst && weckerLohnt(maschineDa)
+
+    /**
      * Ob der Dienst ohne Dart anfangen darf: nach einem Neustart des Handys,
      * einem Update, oder weil Android ihn von selbst zurueckbringt.
      */

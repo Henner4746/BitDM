@@ -1633,6 +1633,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void>? _blickLauf;
   DateTime? _letzterBlick;
   EmpfangsPlan? _gemeldeterPlan;
+  Future<void> _planLauf = Future<void>.value();
   Merkzettel? _merkzettel;
 
   /// Ob [einstellungen] die gespeicherten sind und nicht die ab Werk. Nach

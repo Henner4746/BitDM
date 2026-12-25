@@ -565,6 +565,41 @@ void main() {
       }
     });
 
+    // Android ruft, sobald eine App entfernt ist (Empfangswecker.kt).
+    test('... auch mitten in einem Blick und bei offener App', () async {
+      for (final offen in [true, false]) {
+        final p = await anstoss();
+        a.st.blickOffen = const Duration(seconds: 1);
+        if (!offen) {
+          a.st.vordergrund(false);
+          await ruhig(100);
+        }
+        p.deinstalliert = true;
+        unawaited(a.st.blick());
+        await ruhig(200);
+        expect(a.st.pushGestoert, isTrue, reason: 'offen: $offen');
+        expect(a.wecker.plan.minuten, 15, reason: 'offen: $offen');
+        await ruhig(1200);
+        a.neuerProzess();
+      }
+    });
+
+    test('der Satz kommt erst, wenn der Wecker steht', () async {
+      await anstoss();
+      a.st.vordergrund(false);
+      await ruhig(200);
+      final zuFrueh = <bool>[];
+      a.wecker.beimPlanen = () async {
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        zuFrueh.add(a.meldungen.texte.isNotEmpty);
+      };
+      await a.st.pushAbgemeldet();
+      expect(a.wecker.plan.minuten, 15);
+      expect(a.meldungen.texte, [a.st.meldetexte.anstossWeg]);
+      expect(zuFrueh, isNotEmpty);
+      expect(zuFrueh, everyElement(isFalse));
+    });
+
     test('ist die Push-App wieder da, genuegt es, BitDM zu oeffnen', () async {
       final p = await anstoss();
       a.st.pushFehlgeschlagen();
