@@ -53,7 +53,10 @@ extension _Anhaenge on _HomeState {
     _aufnahmeTakt?.cancel();
     setState(() => _aufnahmeSeit = null);
     final a = await Sprache.stoppe();
-    if (a == null) return; // zu kurz — nichts aufgenommen
+    if (a == null) {
+      _hinweis(t('n_verlauf.aufnahmeKurz'), dauer: const Duration(seconds: 4));
+      return;
+    }
     // AUCH EINE SPRACHNACHRICHT IST "SELBST GESCHRIEBEN" — siehe
     // [Verlaufsliste.eigene]. Ohne das galt sie als fremde, und weil ihre Blase hoeher
     // ist als der Spielraum von 140 Punkten, blieb die Liste stehen: die

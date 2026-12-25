@@ -12,6 +12,7 @@ import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/core/sprache.dart';
+import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -36,11 +37,13 @@ void main() {
   late AppState st;
   late Directory tmp;
   final aufrufe = <String>[];
+  var zuKurz = false;
   const kanal = MethodChannel('bitdm/sprache');
 
   setUp(() async {
     tmp = Directory.systemTemp.createTempSync('bitdm_sprache');
     aufrufe.clear();
+    zuKurz = false;
     final bote = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     bote.setMockMethodCallHandler(
         const MethodChannel('bitdm/fenster'), (_) async => true);
@@ -54,6 +57,7 @@ void main() {
         case 'starte':
           return true;
         case 'stoppe':
+          if (zuKurz) return null;
           final f = File('${tmp.path}/aufnahme.m4a')..writeAsBytesSync(List.filled(2048, 1));
           return {'pfad': f.path, 'ms': 3000};
       }
@@ -79,8 +83,7 @@ void main() {
     }
   }
 
-  testWidgets('AUFNEHMEN, SCHICKEN, UND ES STEHT ALS SPRACHNACHRICHT DA',
-      (tester) async {
+  Future<void> inDenChat(WidgetTester tester) async {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
@@ -100,7 +103,25 @@ void main() {
         find.byWidgetPredicate((w) => w is Text && (w.data ?? '').contains('2L-X')).first,
         warnIfMissed: false);
     await warte(tester, 600);
+  }
 
+  testWidgets('ZU KURZ AUFGENOMMEN: die App sagt es', (tester) async {
+    await inDenChat(tester);
+    final vorher = st.verlaufVon(st.verlaeufe.keys.first).length;
+    zuKurz = true;
+    await tippeMikro(tester);
+    await warte(tester);
+    await tippeMikro(tester, 'mikro-laeuft');
+    await warte(tester);
+    expect(aufrufe.last, 'stoppe');
+    expect(st.verlaufVon(st.verlaeufe.keys.first).length, vorher);
+    expect(find.text(textFuer('en', 'n_verlauf.aufnahmeKurz')), findsOneWidget);
+    await warte(tester, 2400);
+  });
+
+  testWidgets('AUFNEHMEN, SCHICKEN, UND ES STEHT ALS SPRACHNACHRICHT DA',
+      (tester) async {
+    await inDenChat(tester);
     expect(st.spracheMoeglich, isTrue);
     expect(find.byKey(const ValueKey('mikro-bereit')), findsOneWidget, reason: 'kein Mikrofonknopf');
 
