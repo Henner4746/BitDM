@@ -189,7 +189,7 @@ extension _Sperre on _HomeState {
         style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6));
 
     if (_apple != null && appleHand) {
-      return _handSperre(bio: bio, pw: pw, hinweise: [
+      return _handSperre(bio: bio, pin: pin, pw: pw, stick: stick, hinweise: [
         ..._einladungWartet('einladungslink_app.wartetSperre'),
         if (_teilen.wartend != null) ...[
           KeyedSubtree(
@@ -215,15 +215,22 @@ extension _Sperre on _HomeState {
               const SizedBox(height: 14),
             ],
             if (lockFehler != null) ...[_hinweisKasten(lockFehler!), const SizedBox(height: 14)],
-            // Am Mac gibt es davon nur Touch ID und das App-Passwort.
+            // Am Mac gibt es davon nur Touch ID und das App-Passwort. Im Thema "Glas"
+            // steht hier, was eingerichtet ist: fehlte eine Art, waere ausgesperrt,
+            // wer nur sie hat.
             if (bio) knopf(t('unlockBio'), _entsperreMitBiometrie),
+            if (pin) knopf(t('unlockDevPin'), _entsperreMitGeraetePin),
             if (_sperreNurPasswort)
               KeyedSubtree(
                   key: const ValueKey('sperr-feld'),
                   child: Column(children: _appleSperrFeld()))
             else if (pw)
               knopf(t('unlockPw'), _fragePasswort),
-            if (!bio && !pw) _hinweisKasten(t('lockedNoFactor')),
+            if (stick) ...[
+              knopf(t('unlockStick'), _entsperreMitStick),
+              _appleStickWeg(),
+            ],
+            if (!bio && !pin && !pw && !stick) _hinweisKasten(t('lockedNoFactor')),
             const SizedBox(height: 6),
             _appleTextKnopf(
                 t(ersterHervorgehoben && !pw ? 'n_sperre.woerterKnopf' : 'n_sperre.anders'),
@@ -994,6 +1001,16 @@ extension _Sperre on _HomeState {
   // welches. Hier wird jedes Wort gegen die Liste gehalten und das falsche
   // hervorgehoben. Bei etwas, das ueber den Verlust der Identitaet
   // entscheidet, ist das kein Feinschliff.
+
+  /// Dasselbe in "Liquid Glass" und "Glas": Einstecken oder Auflegen.
+  Widget _appleStickWeg() => IgnorePointer(
+        ignoring: stickSchritt != null,
+        child: _appleSegmente(
+            [for (final w in const [StickWeg.usb, StickWeg.nfc]) w.name],
+            [t('stickUsb'), t('stickNfc')],
+            stickWeg.name,
+            (k) => setState(() => stickWeg = StickWeg.values.byName(k))),
+      );
 
   Widget _wegKnopf(StickWeg weg, String beschriftung) {
     final an = stickWeg == weg;
