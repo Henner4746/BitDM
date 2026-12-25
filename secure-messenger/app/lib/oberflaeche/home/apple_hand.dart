@@ -756,27 +756,33 @@ extension _AppleHand on _HomeState {
     final hoch = MediaQuery.sizeOf(context).height - _handTastatur;
     final kurz = systemschrift(16, genau: true, farbe: p.muted, hoehe: 1.35);
     final lang = systemschrift(14, genau: true, farbe: p.muted, hoehe: 1.4);
+    // QUER MIT GROSSER SCHRIFT STEHT DAS FELD VOR DER ERKLAERUNG: sonst lag es unter dem Rand,
+    // und zu sehen waren nur Text und "Entsperren".
+    final eng = !tippt &&
+        _sperreNurPasswort &&
+        _handRand.quer &&
+        hoch / (MediaQuery.textScalerOf(context).scale(16) / 16) < 340;
+    final erklaerung = [
+      const SizedBox(height: 8),
+      Text(t('n_apple.gesperrtKurz'),
+          key: const ValueKey('sperre-erklaerung'), textAlign: TextAlign.center, style: kurz),
+      if (_sperrMehr) ...[
+        const SizedBox(height: 10),
+        Text('${t('lockedSub')}\n\n${t('n_sperre.empfangGesperrt')}',
+            key: const ValueKey('sperre-mehr-text'), textAlign: TextAlign.center, style: lang),
+      ] else
+        _appleTextKnopf(t('einstieg.mehrErfahren'), () => setState(() => _sperrMehr = true),
+            key: const ValueKey('sperre-mehr')),
+      const SizedBox(height: 14),
+      ...hinweise,
+    ];
     return _handSchirm(kinder: [
-      if (!tippt) ...[
+      if (!tippt && !eng) ...[
         _appleSchlossZeichen(80),
         const SizedBox(height: 16),
       ],
       if (!tippt || hoch > 330) h2(t('locked'), size: 28),
-      if (!tippt) ...[
-        const SizedBox(height: 8),
-        Text(t('n_apple.gesperrtKurz'),
-            key: const ValueKey('sperre-erklaerung'), textAlign: TextAlign.center, style: kurz),
-        if (_sperrMehr) ...[
-          const SizedBox(height: 10),
-          Text('${t('lockedSub')}\n\n${t('n_sperre.empfangGesperrt')}',
-              key: const ValueKey('sperre-mehr-text'), textAlign: TextAlign.center, style: lang),
-        ] else
-          _appleTextKnopf(t('einstieg.mehrErfahren'), () => setState(() => _sperrMehr = true),
-              key: const ValueKey('sperre-mehr')),
-        const SizedBox(height: 14),
-        ...hinweise,
-      ] else
-        const SizedBox(height: 10),
+      if (!tippt && !eng) ...erklaerung else const SizedBox(height: 10),
       if (_sperreNurPasswort) ...[
         KeyedSubtree(
           key: const ValueKey('sperr-feld'),
@@ -804,6 +810,7 @@ extension _AppleHand on _HomeState {
         ),
       ],
       if (keiner) _hinweisKasten(t('lockedNoFactor')),
+      if (eng) ...erklaerung,
     ], fuss: [
       if (_sperreNurPasswort)
         _appleBuehnenKnopf(t(_oeffnetGerade ? 'n_sperre.laeuft' : 'unlock'),

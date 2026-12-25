@@ -119,4 +119,71 @@ void main() {
     await kern.wipeEverything();
     await allesWeg();
   });
+
+  group('EINE DATEI LAESST SICH NICHT LOESCHEN:', () {
+    late Directory fest;
+    late File klemmt, frei;
+    RandomAccessFile? offen;
+
+    /// Unter Windows haelt sie jemand offen, sonst ist der Ordner geschuetzt.
+    void halteFest(bool ja) {
+      if (Platform.isWindows) {
+        offen?.closeSync();
+        offen = ja ? klemmt.openSync(mode: FileMode.append) : null;
+      } else if (fest.existsSync()) {
+        expect(Process.runSync('chmod', [ja ? '555' : '755', fest.path]).exitCode, 0);
+      }
+    }
+
+    setUp(() {
+      fest = Directory('${ordner.path}/anhaenge/fest')..createSync();
+      klemmt = File('${fest.path}/bild')..writeAsBytesSync([1, 2, 3]);
+      frei = File('${ordner.path}/anhaenge/z')..writeAsBytesSync([1]);
+      halteFest(true);
+      addTearDown(() => halteFest(false));
+    });
+
+    RealMessengerCore neuerKern() => RealMessengerCore(
+          secretStore: speicher,
+          databasePath: datenbank.path,
+          relayUri: Uri.parse('http://127.0.0.1:1'),
+          nahFactory: () => nah,
+        );
+
+    test('alles andere geht, BitDM weiss es, und der naechste Start raeumt sie weg', () async {
+      await kern.wipeEverything();
+      expect(klemmt.existsSync(), isTrue, reason: 'Voraussetzung');
+      expect(kern.dateienBlieben, isTrue, reason: 'es hiess, alles sei geloescht');
+      expect(anhang.existsSync(), isFalse);
+      expect(frei.existsSync(), isFalse, reason: 'die eine Datei rettete die anderen');
+      expect(datenbank.existsSync(), isFalse);
+      expect(await speicher.read(), isNull);
+      expect(kern.hasIdentity, isFalse);
+
+      // Noch immer fest: auch der naechste Start vergisst sie nicht.
+      var spaeter = neuerKern();
+      expect(await spaeter.initialize(), isFalse);
+      expect(klemmt.existsSync(), isTrue);
+      await spaeter.dispose();
+
+      halteFest(false);
+      spaeter = neuerKern();
+      expect(await spaeter.initialize(), isFalse);
+      expect(klemmt.existsSync(), isFalse, reason: 'niemand sah mehr nach');
+      expect(spaeter.dateienBlieben, isFalse);
+      expect(restVermerk(datenbank).existsSync(), isFalse);
+      await spaeter.dispose();
+    });
+
+    test('wer gleich neu anfaengt, nimmt sie dabei mit und behaelt das Neue', () async {
+      await kern.wipeEverything();
+      halteFest(false);
+      await kern.createIdentity();
+      expect(klemmt.existsSync(), isFalse);
+      await kern.lock();
+      final spaeter = neuerKern();
+      expect(await spaeter.initialize(), isTrue, reason: 'das Neue ging mit');
+      await spaeter.dispose();
+    });
+  });
 }

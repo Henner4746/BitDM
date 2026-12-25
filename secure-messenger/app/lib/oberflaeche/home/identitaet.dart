@@ -37,7 +37,7 @@ extension _Identitaet on _HomeState {
       screen = 'creating';
       _anlegenGescheitert = false;
       wiped = false;
-      woerterKopiert = 0;
+      woerterKopiert = null;
       _probe = null;
       _probeFalsch = const [];
       _probeGeschafft = false;
@@ -95,7 +95,7 @@ extension _Identitaet on _HomeState {
     await st.geheimnisSichtbar(true);
     // Ob in DIESEM Dialog schon kopiert wurde — fuer den Hinweis darunter.
     // Lokal und nicht im _HomeState: jedes Oeffnen faengt ohne an.
-    var kopiert = 0;
+    DateTime? kopiert;
     try {
       if (!mounted) return;
       await showDialog<void>(
@@ -114,7 +114,7 @@ extension _Identitaet on _HomeState {
                   _woerterListe(woerter, imDialog: true),
                   const SizedBox(height: 12),
                   ..._woerterKopierknopf(woerter, kopiert, () {
-                    if (ctx.mounted) neu(() => kopiert++);
+                    if (ctx.mounted) neu(() => kopiert = Home.jetzt());
                   }),
                 ]),
               ),
@@ -216,12 +216,16 @@ extension _Identitaet on _HomeState {
   /// geschehen ist. Nur wo die Ablage nicht sicher geleert wird (im Browser),
   /// bleibt er stehen, denn dort gilt er weiter.
   ///
-  /// [kopiert] zaehlt mit: jedes Kopieren beginnt die Frist von vorn.
+  /// [kopiert]: wann zuletzt. Jedes Kopieren beginnt die Frist von vorn, ein
+  /// neues Bild derselben Woerter nicht.
   ///
   /// NICHT HERVORGEHOBEN (accent: false): der Hauptweg bleibt Papier, und auf
   /// 'phrase' ist der Hauptknopf "Habe ich notiert".
   List<Widget> _woerterKopierknopf(
-      List<String> woerter, int kopiert, VoidCallback danach) {
+      List<String> woerter, DateTime? kopiert, VoidCallback danach) {
+    final rest = kopiert == null || !GeheimeAblage.leertSicher
+        ? null
+        : GeheimeAblage.frist - Home.jetzt().difference(kopiert);
     return [
       KeyedSubtree(
         key: const ValueKey('woerter-kopieren'),
@@ -245,17 +249,17 @@ extension _Identitaet on _HomeState {
           weight: FontWeight.w400,
         )),
       ),
-      if (kopiert > 0)
+      if (kopiert != null && (rest == null || rest > Duration.zero))
         _Fluechtig(
           key: ValueKey('kopiert-$kopiert'),
-          dauer: GeheimeAblage.leertSicher ? GeheimeAblage.frist : null,
+          dauer: rest,
           child: Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Semantics(
               liveRegion: true,
               child: Text(
                 t(GeheimeAblage.leertSicher ? 'copiedWords' : 'copiedWordsWeb')
-                    .replaceFirst('{s}', '${GeheimeAblage.frist.inSeconds}'),
+                    .replaceFirst('{s}', '${((rest?.inMilliseconds ?? 0) / 1000).ceil()}'),
                 key: const ValueKey('woerter-kopiert'),
                 style: mono(size: 11, color: p.tintInk, height: 1.5),
               ),
@@ -689,7 +693,7 @@ extension _Identitaet on _HomeState {
         padding: const EdgeInsets.all(13)));
 
     final Widget inhalt = Padding(
-      padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+      padding: EdgeInsets.fromLTRB(22, 17, 22, _imFenster ? 2 : 22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         h2(t('phraseTitle')),
         // DIE KONTROLLE GING DANEBEN: zurueck bei der Liste, und ganz oben
@@ -710,7 +714,7 @@ extension _Identitaet on _HomeState {
         _woerterListe(woerter),
         const SizedBox(height: 12),
         ..._woerterKopierknopf(woerter, woerterKopiert, () {
-          setState(() => woerterKopiert++);
+          setState(() => woerterKopiert = Home.jetzt());
         }),
         const SizedBox(height: 12),
         Text(t('phraseSub'),
@@ -725,10 +729,6 @@ extension _Identitaet on _HomeState {
           ),
           child: Text(t('phraseWarn'), style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
         ),
-        // IM FENSTER STEHT DER KNOPF BEI DEN WOERTERN, nicht am unteren
-        // Fensterrand: dort klebte er weit weg von dem, worauf er sich
-        // bezieht. Der ganze Bildschirm scrollt (wie 'restore' und 'test').
-        if (_imFenster) ...[const SizedBox(height: 12), knopf],
       ]),
     );
 
@@ -736,9 +736,23 @@ extension _Identitaet on _HomeState {
     // beide fuer dasselbe Rollfeld und behielt die Stelle: im niedrigen
     // Fenster kam man nach einer falschen Antwort unten heraus, und welche
     // Nummer nicht stimmte, stand ueber dem Bild.
+    //
+    // IM FENSTER STEHT DER KNOPF BEI DEN WOERTERN, nicht am unteren
+    // Fensterrand: dort klebte er weit weg von dem, worauf er sich bezieht.
+    // PASST NICHT ALLES HINEIN, bleibt er unten stehen, und nur der Text
+    // darueber rollt. Bis 25.12.2026 rollte er mit: im Fenster ab Werk (1280 x
+    // 720) war er nicht zu sehen, und nichts sagte, dass noch etwas kommt.
     if (_imFenster) {
-      return SingleChildScrollView(
-          key: const ValueKey('woerter-lauf'), child: inhalt);
+      return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: _ScrollMitLeiste(
+                  key: const ValueKey('woerter-lauf'), farbe: p.dim, child: inhalt),
+            ),
+            Padding(padding: const EdgeInsets.fromLTRB(22, 10, 22, 22), child: knopf),
+          ]);
     }
     // AUF DEM TELEFON SCROLLT ALLES, UND DER KNOPF STEHT FEST DARUNTER.
     //
@@ -1053,7 +1067,9 @@ extension _Identitaet on _HomeState {
     if (!reiter.contains(screen)) return;
     // Laeuft eine Fernloeschung, zaehlt nur ihr Balken. Ein Dialog darueber
     // verdeckte ihn, und die Woerter fragt die App danach immer noch ab.
-    if (st.fernloeschung.faellig != null) return;
+    // ERST, WENN SIE GELESEN IST: bis 25.12.2026 kam die Erinnerung beim Start
+    // davor und legte sich in den letzten 60 Sekunden ueber "Abbrechen".
+    if (!st.fernloeschungBekannt || st.fernloeschung.faellig != null) return;
     _woerterErinnert = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_zeigeWoerterErinnerung());
@@ -1363,7 +1379,7 @@ extension _Identitaet on _HomeState {
 /// Liste weitergeht. Ein eigenes Widget, weil die Leiste einen Controller
 /// braucht und der mit ihr verschwinden soll.
 class _ScrollMitLeiste extends StatefulWidget {
-  const _ScrollMitLeiste({required this.farbe, required this.child});
+  const _ScrollMitLeiste({super.key, required this.farbe, required this.child});
 
   final Color farbe;
   final Widget child;

@@ -57,6 +57,9 @@ class _Abgleichstand {
 
   DateTime? vorgestellt;
 
+  /// Der Nachweis der eigenen Anfrage, auf deren Antwort dieses Geraet wartet.
+  String? wartetAuf;
+
   /// Laeuft sie noch, wartet das Beitreten darauf: beide suchen sich eine
   /// freie Kennung, und zwei zugleich naehmen sich zwei verschiedene.
   Future<void> vorstellung = Future<void>.value();
@@ -1037,7 +1040,8 @@ extension EigeneGeraete on RealMessengerCore {
   ///
   /// STEHT EIN CODE DARIN, WARTET DAS GERAET WEITER. Wer im Browser neu laedt
   /// oder die App beim Warten schliesst, hat den Code schon eingegeben, und
-  /// er gilt noch.
+  /// er gilt noch. ABER NUR, WAS VON DER FRIST UEBRIG IST, und nicht nach
+  /// "Abbrechen" ([brichBeitrittAb]).
   Future<bool> _fragtSchon(RelayClient relay, Uint8List schluessel) async {
     final eigener = _eigenerSchluesselOderNull();
     if (eigener == null) return false;
@@ -1052,9 +1056,17 @@ extension EigeneGeraete on RealMessengerCore {
         continue;
       }
       final info = GeraeteInfo.entschluessle(schluessel, a.info);
+      final nachweis = base64.encode(a.nachweis);
+      final jetzt = DateTime.now();
+      // Geht die Uhr jetzt anders, hoechstens die ganze Frist.
+      final voll = jetzt.add(_beitrittsFrist);
+      final rest = info?.seit.toLocal().add(_beitrittsFrist) ?? voll;
       if (!(info?.vorstellung ?? false) &&
+          rest.isAfter(jetzt) &&
+          _db?.meta(_beitrittAufgegeben) != nachweis &&
           _geraeteStand == ListenStand.beitrittNoetig) {
-        _warteAufAufnahme();
+        _abgleich.wartetAuf = nachweis;
+        _warteAufAufnahme(rest.isBefore(voll) ? rest : voll);
       }
       return true;
     }

@@ -80,6 +80,8 @@ void main() {
       }
       z.closeSync();
     });
+    // Passt nicht mehr hinein: 100 MB sind die Grenze.
+    lege('zuviel', 90 << 20, (f) => f.writeAsBytesSync(const [1]));
 
     final vorher = ProcessInfo.maxRss;
     final uhr = Stopwatch()..start();
@@ -99,6 +101,8 @@ void main() {
         await Sicherung.schluessel(Bip39.mnemonicToEntropy(await kern.getRecoveryPhrase())));
     final dateien = (wieder['dateien']! as List).cast<Map<String, Object?>>();
     expect(dateien.map((d) => d['name']), ['klein.bin', 'gross.bin']);
+    expect(kern.sicherungOhne.map((a) => a.name), ['zuviel.bin'],
+        reason: 'niemand erfuhr, dass eine Datei fehlt');
     expect(base64.decode(dateien[0]['daten']! as String), klein);
     final gross = base64.decode(dateien[1]['daten']! as String);
     expect(gross.length, 80 << 20);

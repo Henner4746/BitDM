@@ -26,6 +26,7 @@ import 'oberflaeche/apple_teile.dart';
 import 'oberflaeche/eingabetaste.dart' show ausfuellen;
 import 'oberflaeche/feldname.dart';
 import 'oberflaeche/markierbar.dart';
+import 'oberflaeche/meldung.dart';
 
 /// Was diese Oberflaeche vom Hauptbildschirm braucht: Farben, Texte,
 /// Schriften und den Hinweiskasten. Als Buendel, weil die Bausteine dort
@@ -184,13 +185,11 @@ class _GeraeteInhalt extends StatelessWidget {
 
   Future<void> _versuche(BuildContext context, Future<void> Function() tu) async {
     // Vorher geholt: "Dieses Geraet abmelden" schliesst das Fenster gleich.
-    final melder = ScaffoldMessenger.maybeOf(context);
+    final melder = Melder.von(context);
     try {
       await tu();
     } catch (_) {
-      if (melder != null && melder.mounted) {
-        melder.showSnackBar(SnackBar(content: Text(stil.t('geraeteFehler'))));
-      }
+      melder.melde(stil.t('geraeteFehler'), dauer: const Duration(seconds: 6));
     }
   }
 
@@ -855,8 +854,11 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
                     labelText: s.t('beitrittCode'),
                     hintText: 'ABCD-EFGH-IJKL-MNOP',
                     errorText: _fehler,
+                    // Sonst fehlt in einer schmalen Liste gerade, wie lang der Code ist.
+                    errorMaxLines: 4,
                   )
-                : InputDecoration(hintText: 'ABCD-EFGH-IJKL-MNOP', errorText: _fehler),
+                : InputDecoration(
+                    hintText: 'ABCD-EFGH-IJKL-MNOP', errorText: _fehler, errorMaxLines: 4),
             onSubmitted: (_) => _bestaetigen(),
           )),
           const SizedBox(height: 10),
@@ -872,6 +874,10 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
           TextButton(
             key: const ValueKey('beitritt-zuruecksetzen'),
             onPressed: _laeuft ? null : _zuruecksetzen,
+            // Auf einer Linie mit der Frage darueber.
+            style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                alignment: AlignmentDirectional.centerStart),
             child: Text(s.t('beitrittZuruecksetzen'),
                 style: s.text(12.5, p.tintInk, fett: true)),
           ),

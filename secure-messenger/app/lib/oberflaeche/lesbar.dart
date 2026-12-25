@@ -151,11 +151,14 @@ class LesbarSkalierer implements TextScaler {
     return math.max(gross, math.min(kleinsteSchrift, fontSize * hoechsterSchriftFaktor));
   }
 
-  // Der alte, lineare Wert; nur fuer Aufrufer, die noch nicht auf scale()
-  // umgestellt sind. Gemessen an einer 14-Punkt-Schrift.
+  // Der alte, lineare Wert. NICHT UEBER scale(): das fragt bei Flutters eigenem
+  // Skalierer das System nach dem Wert VON JETZT. Und an dieser Zahl vergleicht
+  // MediaQueryData alt und neu. Bis 25.12.2026 waren beide deshalb immer gleich,
+  // niemand baute neu, und groesserer Text in den Einstellungen des Geraets galt
+  // erst nach einem Neustart von BitDM.
   @override
   // ignore: deprecated_member_use
-  double get textScaleFactor => scale(14) / 14;
+  double get textScaleFactor => math.min(system.textScaleFactor * faktor, hoechsterSchriftFaktor);
 
   @override
   TextScaler clamp({double minScaleFactor = 0, double maxScaleFactor = double.infinity}) =>

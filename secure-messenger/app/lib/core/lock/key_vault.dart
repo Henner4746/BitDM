@@ -194,6 +194,13 @@ class UnlockFailedException implements Exception {
       'oeffnen';
 }
 
+/// Der Nutzer hat die Frage des Systems selbst weggetippt. FUER ALLE ANDEREN
+/// EIN GEWOEHNLICHER FEHLSCHLAG; nur die Oberflaeche sagt dazu nichts. Verraten
+/// wird damit niemandem etwas: ein Geheimnis kam gar nicht ins Spiel.
+class EntsperrenAbgebrochen extends UnlockFailedException {
+  const EntsperrenAbgebrochen();
+}
+
 /// Ein einzelnes Fach: dieselbe Nutzlast, verschlossen mit einem Faktor.
 class KeySlot {
   final String id;

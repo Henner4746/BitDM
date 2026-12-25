@@ -46,6 +46,16 @@ const Map<String, Map<String, String>> texteNApple = {
         'BitDM is already open in another window on this Mac. Two at once would lose messages, so this one stops here.\n\nUse the other window. If you cannot find it, quit BitDM in Activity Monitor and try again.',
     'n_apple.torIphone':
         'Everything to the relay and the attachment store goes through a Tor proxy (SOCKS5 on 127.0.0.1:{port}). Not tested on the iPhone yet. If no proxy answers there, BitDM does not connect at all instead of going around Tor.',
+    // Auf dem iPhone statt der Saetze, die von Orbot oder einem Rechner sprechen.
+    'n_apple.torBeimStart':
+        'BitDM then only connects through a Tor proxy on this iPhone. That has not been tested here yet. Without one there is no connection.',
+    'n_apple.torKarte': 'Tor is on, but nothing answers on this iPhone',
+    'n_apple.torKarteSub':
+        'BitDM sends and receives nothing until a Tor proxy runs on port {port}. Tor has not been tested on the iPhone yet. You can turn it off in the settings.',
+    'n_apple.ratTor':
+        'Switch off “Connect via Tor” in the settings. Tor has not been tested on the iPhone yet.',
+    // Unter dem Feld fuer das App-Passwort: Sicherheitsschluessel gibt es dort nicht.
+    'n_apple.pwHinweisHand': 'Your BitDM app password, not the passcode of your iPhone.',
     'n_apple.kameraMac':
         'BitDM may not use the camera. Allow it in System Settings under Privacy & Security, Camera. Or have the ID sent to you.',
     'n_apple.fingerFehlt':
@@ -161,6 +171,14 @@ const Map<String, Map<String, String>> texteNApple = {
         'BitDM ist an diesem Mac schon in einem anderen Fenster offen. Mit zweien gleichzeitig gingen Nachrichten verloren, deshalb hält dieses hier an.\n\nNimm das andere Fenster. Findest du keines, beende BitDM in der Aktivitätsanzeige und versuch es noch einmal.',
     'n_apple.torIphone':
         'Alles zum Relay und ins Zwischenlager geht über einen Tor-Proxy (SOCKS5 auf 127.0.0.1:{port}). Auf dem iPhone ist das noch nicht geprüft. Antwortet dort keiner, verbindet sich BitDM gar nicht, statt an Tor vorbeizugehen.',
+    'n_apple.torBeimStart':
+        'BitDM verbindet sich dann nur über einen Tor-Proxy auf diesem iPhone. Geprüft ist das hier noch nicht. Ohne ihn gibt es keine Verbindung.',
+    'n_apple.torKarte': 'Tor ist an, aber auf diesem iPhone antwortet nichts',
+    'n_apple.torKarteSub':
+        'BitDM sendet und empfängt nichts, bis auf Port {port} ein Tor-Proxy läuft. Auf dem iPhone ist Tor noch nicht geprüft. Ausschalten kannst du es in den Einstellungen.',
+    'n_apple.ratTor':
+        'Schalte „Über Tor verbinden“ in den Einstellungen aus. Auf dem iPhone ist Tor noch nicht geprüft.',
+    'n_apple.pwHinweisHand': 'Dein BitDM-Passwort, nicht der Code deines iPhones.',
     'n_apple.kameraMac':
         'BitDM darf die Kamera nicht benutzen. Erlaube es in den Systemeinstellungen unter Datenschutz & Sicherheit, Kamera. Oder lass dir die ID schicken.',
     'n_apple.fingerFehlt':

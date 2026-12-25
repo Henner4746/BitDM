@@ -206,6 +206,26 @@ void main() {
       }
     });
 
+    testWidgets('AUF DEM iPHONE fragt "Sofort" nichts: im Hintergrund kommt dort ohnehin '
+        'nichts an', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        await starte(tester);
+        await tester.runAsync(() => st.fuegePasswortHinzu('Kupfer-Regen-Turm-Zaun-9042'));
+        await tester.runAsync(() => st.setzeSperrfrist(300));
+        await warte(tester);
+        await tester.tap(find.text('SETTINGS'));
+        await warte(tester);
+        await tester.ensureVisible(find.text('Instantly'));
+        await tester.tap(find.text('Instantly'));
+        await warte(tester);
+        expect(find.byKey(const ValueKey('sofort-warnung')), findsNothing);
+        expect(find.text(textFuer('en', 'n_sperre.sofortText')), findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('Akku-Hinweis mit Knopf zur Systemeinstellung (Android)', (tester) async {
       await starte(tester);
       await tester.runAsync(() => st.setzeEmpfangsTakt(EmpfangsTakt.viertelstunde));
