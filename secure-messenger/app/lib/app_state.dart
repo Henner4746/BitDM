@@ -28,6 +28,8 @@ import 'core/anhang/sende_reste.dart';
 import 'core/app_lock.dart';
 import 'core/benachrichtigungen.dart';
 import 'core/browser/browser_zugang.dart';
+import 'core/browser/dateisystem.dart' show BrowserVoll;
+import 'core/browser/im_browser.dart';
 import 'core/chat_export.dart';
 import 'core/dateien.dart';
 import 'core/empfang.dart';
@@ -5164,10 +5166,16 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   /// Ob das Geraet voll ist (ENOSPC unter Android und Linux, unter Windows
   /// ERROR_HANDLE_DISK_FULL und ERROR_DISK_FULL).
-  static bool _keinPlatz(Object e) =>
-      e is FileSystemException &&
-      (Platform.isWindows ? const {39, 112} : const {28, 122})
-          .contains(e.osError?.errorCode);
+  ///
+  /// IM BROWSER NIE BIS ZU `Platform`: das wirft dort. Hier wird im `catch`
+  /// gefragt, und ein Wurf an dieser Stelle verschluckte bis 25.12.2026 die
+  /// Meldung samt der gewaehlten Datei.
+  static bool _keinPlatz(Object e) {
+    if (e is BrowserVoll) return true;
+    if (imBrowser || e is! FileSystemException) return false;
+    return (Platform.isWindows ? const {39, 112} : const {28, 122})
+        .contains(e.osError?.errorCode);
+  }
 
   /// Waehrend eines Versands: die Ersatzkennung, unter der der Fortschritt
   /// laeuft, bevor es die Nachricht gibt.

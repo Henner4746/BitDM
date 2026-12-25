@@ -159,9 +159,9 @@ const Map<String, Map<String, String>> browserFassung = {
         'Without this lock, your identity exists only in this tab. As soon as '
             'you reload the page or close the tab, it is gone, and you need '
             'your 12 words to get it back.',
-    'sicherung.untertitel':
-        'Contacts, groups and history as an encrypted file. It only opens '
-            'with your 12 words. Keys and attachments are not included.',
+    'n_anhang.keinPlatz':
+        'The browser gives BitDM no more space. Delete old files here or free '
+            'up space on this device.',
     'hilfe.hintergrund.antwort':
         'In the browser BitDM only receives while its tab is open and '
             'unlocked. A red dot on the tab icon and the number in the tab '
@@ -215,9 +215,9 @@ const Map<String, Map<String, String>> browserFassung = {
         'Ohne diese Sperre gibt es deine Identität nur noch in diesem '
             'Tab. Sobald du die Seite neu lädst oder den Tab schließt, ist sie '
             'weg, und du brauchst deine 12 Wörter, um sie zurückzuholen.',
-    'sicherung.untertitel':
-        'Kontakte, Gruppen und Verlauf als verschlüsselte Datei. Sie geht nur '
-            'mit deinen 12 Wörtern auf. Schlüssel und Anhänge sind nicht darin.',
+    'n_anhang.keinPlatz':
+        'Der Browser gibt BitDM keinen Platz mehr. Lösche hier alte Dateien '
+            'oder schaff Platz auf dem Gerät.',
     'hilfe.hintergrund.antwort':
         'Im Browser empfängt BitDM nur, solange der Tab offen und entsperrt '
             'ist. Ein roter Punkt am Symbol und die Zahl im Namen des Tabs '

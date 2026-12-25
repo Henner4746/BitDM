@@ -50,6 +50,23 @@ void main() {
     expect(q.substring(stelle - 200, stelle), isNot(contains('kIsWeb')));
   });
 
+  // Dateien gehen seit Dezember 2026 auch im Browser, Sprachnachrichten nicht.
+  test('KEIN TEXT IM BROWSER SAGT NOCH, DATEIEN GINGEN NICHT', () {
+    final nein = RegExp(
+        r'(Dateien|Anhänge)[^.]*(nur in der App|nicht darin|gibt es nicht)|'
+        r'(files|attachments)[^.]*(app-only|not included|do not work)',
+        caseSensitive: false);
+    for (final sprache in ['de', 'en']) {
+      for (final k in {'webOnboard', 'attachWeb', 'sicherung.untertitel',
+          ...browserFassung[sprache]!.keys}) {
+        expect(textFuer(sprache, k, browser: true), isNot(matches(nein)),
+            reason: '$sprache/$k');
+      }
+    }
+    expect(textFuer('de', 'webOnboard', browser: true), contains('Sprachnachrichten'));
+    expect(textFuer('de', 'sicherung.untertitel', browser: true), contains('Mit Dateien'));
+  });
+
   test('ohne App-Passwort: im Browser kein Schluesselbund, kein "ohne Rueckfrage"', () {
     for (final k in ['secureSub', 'secureSkipBody', 'minOne']) {
       final de = textFuer('de', k, browser: true);

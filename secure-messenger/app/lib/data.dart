@@ -381,10 +381,10 @@ const Map<String, Map<String, String>> strings = {
     'attachQuota': "Today's limit is used up. Attachments are capped at 25 GB per day.",
     'attachBroken': "That file did not come through intact. Ask the sender to send it again.",
     'attachNet': 'That did not go through. Check the connection and try again.',
-    'attachWeb': 'Files do not work in the browser; that needs the app.',
+    'attachWeb': 'That does not work in the browser; it needs the app.',
     'attachNoPicker': 'There is no file picker on this system; that needs the app for Android, Windows or Linux.',
     'webOnboard': 'In the browser, messages only arrive while the tab is open. '
-        'Files, voice messages and nearby radio are app-only.',
+        'Voice messages and nearby radio are app-only.',
     'webVolatile': 'Without an app password your identity is gone as soon as you '
         'reload the page or close the tab.',
     'attachBusy': 'One file at a time. Wait for the current one.',
@@ -970,10 +970,10 @@ const Map<String, Map<String, String>> strings = {
     'attachQuota': 'Das Tagespensum ist aufgebraucht. Anhänge sind auf 25 GB pro Tag begrenzt.',
     'attachBroken': 'Diese Datei ist nicht heil angekommen. Bitte die Gegenstelle, sie noch einmal zu schicken.',
     'attachNet': 'Das ging nicht durch. Prüf die Verbindung und versuch es noch einmal.',
-    'attachWeb': 'Dateien gehen im Browser nicht; dafür braucht es die App.',
+    'attachWeb': 'Das geht im Browser nicht; dafür braucht es die App.',
     'attachNoPicker': 'Auf diesem System gibt es keine Dateiauswahl; dafür braucht es die App für Android, Windows oder Linux.',
     'webOnboard': 'Im Browser kommen Nachrichten nur an, solange der Tab offen '
-        'ist. Dateien, Sprachnachrichten und Nahfunk gibt es nur in der App.',
+        'ist. Sprachnachrichten und Nahfunk gibt es nur in der App.',
     'webVolatile': 'Ohne App-Passwort ist deine Identität weg, sobald du die '
         'Seite neu lädst oder den Tab schließt.',
     'attachBusy': 'Eine Datei nach der anderen. Warte, bis die aktuelle durch ist.',

@@ -32,7 +32,7 @@ class Speicher implements DateiSpeicher {
   @override
   Future<void> legeStueck(int id, int nr, Uint8List daten) async {
     await _kurz();
-    if (voll) throw const FileSystemException('IndexedDB', 'QuotaExceededError');
+    if (voll) throw const BrowserVoll();
     stuecke[(id, nr)] = Uint8List.fromList(daten);
   }
 

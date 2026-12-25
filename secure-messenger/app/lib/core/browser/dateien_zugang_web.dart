@@ -69,7 +69,10 @@ class IdbSpeicher implements DateiSpeicher {
     final t = _db.transaction([for (final l in lager) l.toJS].toJS, 'readwrite');
     void scheitere(web.Event _) {
       if (!fertig.isCompleted) {
-        fertig.completeError(FileSystemException('IndexedDB', '${t.error?.name}'));
+        final name = t.error?.name;
+        fertig.completeError(name == 'QuotaExceededError'
+            ? const BrowserVoll()
+            : FileSystemException('IndexedDB', '$name'));
       }
     }
 

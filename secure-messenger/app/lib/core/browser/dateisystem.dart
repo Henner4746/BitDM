@@ -62,6 +62,12 @@ abstract interface class LeseQuelle {
   Future<Uint8List> lies(int ab, int bis);
 }
 
+/// Der Browser gibt keinen Platz mehr her. Eine eigene Art: die Nummern, an
+/// denen man "voll" sonst erkennt (`osError`), gibt es hier nicht.
+class BrowserVoll extends FileSystemException {
+  const BrowserVoll() : super('kein Platz mehr im Browser');
+}
+
 class _Knoten {
   _Knoten({required this.id, required this.dauerhaft, this.quelle});
 
