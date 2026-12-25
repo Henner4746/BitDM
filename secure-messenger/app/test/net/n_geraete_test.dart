@@ -493,6 +493,30 @@ void main() {
           isTrue);
     });
 
+    test('NACH "ABBRECHEN" WARTET DAS NEUE GERAET NICHT WIEDER, auch nicht nach einem '
+        'Neustart, und ein neuer Code geht', () async {
+      await aufbau();
+      laptop = await bobsGeraet('bob-laptop');
+      await laptop.core.connect();
+      // Ein echter Code, aber nicht der des Handys.
+      await laptop.core.trittBei(Beitrittscode.zeige(Beitrittscode.neu()));
+      expect(laptop.core.geraeteStand, ListenStand.wartetAufBestaetigung);
+      laptop.core.brichBeitrittAb();
+      for (var i = 0; i < 2; i++) {
+        await laptop.neustart();
+        await laptop.core.connect();
+        await Future<void>.delayed(const Duration(seconds: 2));
+        expect(laptop.core.geraeteStand, ListenStand.beitrittNoetig,
+            reason: 'der Kreisel drehte sich wieder, das Eingabefeld war weg');
+      }
+      final code = await handy.core.starteHinzufuegen();
+      await laptop.core.trittBei(code);
+      expect(
+          await Nutzer.warteBis(
+              () => laptop.core.geraeteStand == ListenStand.mitglied),
+          isTrue);
+    });
+
     test('aufgenommen, waehrend das neue Geraet zu war: die Kontakte kommen '
         'mit', () async {
       await aufbau();

@@ -30,6 +30,9 @@ const Duration _beitrittsFrist = Duration(minutes: 10);
 /// Relays).
 const Duration _beitrittsTakt = Duration(seconds: 2);
 
+/// Der Nachweis der eigenen Anfrage, auf die niemand mehr wartet.
+const String _beitrittAufgegeben = 'beitritt_aufgegeben';
+
 /// Wie oft hoechstens die Liste einer Gegenstelle nachgeladen wird, weil
 /// Post von einem unbekannten Geraet kam.
 const Duration _listenNachfrage = Duration(minutes: 1);
@@ -195,21 +198,29 @@ extension Geraeteverwaltung on RealMessengerCore {
     );
     code.fillRange(0, code.length, 0);
     await relay.beantrageBeitritt(anfrage);
-    _warteAufAufnahme();
+    _abgleich.wartetAuf = base64.encode(anfrage.nachweis);
+    _warteAufAufnahme(DateTime.now().add(_beitrittsFrist));
   }
 
-  void _warteAufAufnahme() {
-    _beitrittBis = DateTime.now().add(_beitrittsFrist);
+  void _warteAufAufnahme(DateTime bis) {
+    _beitrittBis = bis;
     _setzeListenStand(ListenStand.wartetAufBestaetigung);
     _beitrittsTimer?.cancel();
     _beitrittsTimer = Timer.periodic(
         _beitrittsTakt, (_) => unawaited(_schaueObAufgenommen()));
   }
 
+  /// Hoert auf zu warten: abgebrochen oder abgelaufen.
+  ///
+  /// UND MERKT SICH DAS. Die Anfrage liegt weiter beim Relay, und bis 25.12.2026
+  /// nahm BitDM sie bei jedem Start wieder auf ([_fragtSchon]): das Eingabefeld
+  /// war weg, und der Kreisel wartete auf eine Antwort, die nicht mehr kam.
   void brichBeitrittAb() {
     _beitrittsTimer?.cancel();
     _beitrittsTimer = null;
     if (_geraeteStand == ListenStand.wartetAufBestaetigung) {
+      final n = _abgleich.wartetAuf;
+      if (n != null) _setzeMeta(_beitrittAufgegeben, n);
       _setzeListenStand(ListenStand.beitrittNoetig);
     }
   }
