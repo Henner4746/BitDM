@@ -646,4 +646,15 @@ void main() {
     await warteBis(() => kern.weiterFuerTest != null);
     expect(kern.weiterFuerTest, isNotNull);
   });
+
+  test('DASS GEFRAGT WURDE, ueberlebt ihn auch; ab Werk ist nicht gefragt',
+      () async {
+    expect((await kern.getPreferences()).weiterGefragt, isFalse);
+    await kern.setPreferences(const AppPreferences(weiterGefragt: true));
+    await kern.dispose();
+    kern = baue();
+    await kern.initialize();
+    final e = await kern.getPreferences();
+    expect([e.weiterGefragt, e.weiterreichen], [true, false]);
+  });
 }

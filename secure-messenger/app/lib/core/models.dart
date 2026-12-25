@@ -1033,6 +1033,11 @@ class AppPreferences {
   /// wem das Handy gehoert.
   final bool weiterreichen;
 
+  /// Ob die Frage zu [weiterreichen] beantwortet ist. Sie kommt genau einmal
+  /// (home/nahbereich.dart); wer den Schalter selbst umlegt, hat sie auch
+  /// beantwortet.
+  final bool weiterGefragt;
+
   /// Bei einer neuen Nachricht ans Ende der Unterhaltung springen.
   ///
   /// STANDARD AN, anders als die beiden Schalter darueber. Die sind aus, weil
@@ -1201,6 +1206,7 @@ class AppPreferences {
     this.nurNahbereich = false,
     this.naheAn = false,
     this.weiterreichen = false,
+    this.weiterGefragt = false,
     this.autoScroll = true,
     this.bilderHolen = 'wlan',
     this.tippAnzeige = false,
@@ -1238,6 +1244,7 @@ class AppPreferences {
     bool? nurNahbereich,
     bool? naheAn,
     bool? weiterreichen,
+    bool? weiterGefragt,
     bool? autoScroll,
     String? bilderHolen,
     bool? tippAnzeige,
@@ -1275,6 +1282,7 @@ class AppPreferences {
         nurNahbereich: nurNahbereich ?? this.nurNahbereich,
         naheAn: naheAn ?? this.naheAn,
         weiterreichen: weiterreichen ?? this.weiterreichen,
+        weiterGefragt: weiterGefragt ?? this.weiterGefragt,
         autoScroll: autoScroll ?? this.autoScroll,
         bilderHolen: bilderHolen ?? this.bilderHolen,
         tippAnzeige: tippAnzeige ?? this.tippAnzeige,
