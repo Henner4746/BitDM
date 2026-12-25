@@ -19,7 +19,7 @@ extension _GruppenMitglied on _HomeState {
   void mitgliedBlatt(String adresse) {
     if (st.istNotizen(adresse)) return;
     var kopiert = false;
-    showModalBottomSheet<void>(
+    zeigeBlatt<void>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,
@@ -63,7 +63,7 @@ extension _GruppenMitglied on _HomeState {
                   // vergleichen kann, weiss, wen er da hinzufuegt.
                   markierbar(adresseFormatiert(adresse),
                       key: const ValueKey('mitglied-id'),
-                      style: mono(size: 12, color: p.ink, height: 1.6)),
+                      style: _alsKennung(mono(size: 12, color: p.ink, height: 1.6))),
                   const SizedBox(height: 8),
                   StatefulBuilder(builder: (ctx, neu) => outlineBtn(
                       t(kopiert ? 'n_gruppen.idKopiert' : 'n_gruppen.idKopieren'), () {
@@ -181,7 +181,7 @@ extension _GruppenMitglied on _HomeState {
       );
 
   void _personenBlatt(String titel, Key key, List<Widget> Function(BuildContext) zeilen) =>
-      showModalBottomSheet<void>(
+      zeigeBlatt<void>(
         context: context,
         backgroundColor: p.surf,
         isScrollControlled: true,
@@ -268,9 +268,9 @@ extension _GruppenMitglied on _HomeState {
         : t('n_gruppen.wartetChatViele').replaceFirst('{n}', '${wer.length}');
     return Padding(
       key: const ValueKey('hinweis-gruppe-wartet'),
-      padding: const EdgeInsets.fromLTRB(17, 0, 17, 8),
+      padding: _leistenRand(),
       child: Container(
-        decoration: BoxDecoration(
+        decoration: _leistenDeko(
             color: p.surf2,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: p.line)),
@@ -303,7 +303,7 @@ extension _GruppenMitglied on _HomeState {
               child: Padding(
                 padding: const EdgeInsets.all(8),
                 child: ExcludeSemantics(
-                    child: Text('×', style: TextStyle(color: p.muted, fontSize: 16, height: 1))),
+                    child: _symbol('×', 'xmark', TextStyle(color: p.muted, fontSize: 16, height: 1))),
               ),
             ),
           ),
@@ -336,7 +336,8 @@ extension _GruppenMitglied on _HomeState {
     if (g == null || g.aktiv) return;
     final ja = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
+        warnend: true,
         key: const ValueKey('gruppe-loeschen-frage'),
         backgroundColor: p.surf,
         scrollable: true,
@@ -370,7 +371,7 @@ extension _GruppenMitglied on _HomeState {
   Widget nichtMehrDabei(String cid) => Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(17, 14, 17, 14),
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: p.lineSoft))),
+        decoration: _leistenDeko(border: Border(top: BorderSide(color: p.lineSoft))),
         child: SafeArea(
           top: false,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -391,7 +392,7 @@ extension _GruppenMitglied on _HomeState {
   /// Muster, das man fuer eine andere Unterhaltung halten konnte).
   Widget gruppenZeichen(Gruppe g, double groesse) => Container(
         width: groesse, height: groesse, alignment: Alignment.center,
-        decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
+        decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text('${g.mitglieder.length}', style: doto(size: 15, weight: FontWeight.w600, color: p.tintInk)),

@@ -131,6 +131,12 @@ void main() {
       await anna.core.sendMessage(bob.core.myId, t);
     }
     expect(await Nutzer.warteBis(() => bob.eingang.length == 2), isTrue);
+    // Annas Haken muessen da sein: was ihr noch als unterwegs gilt, schickt sie dem neuen
+    // Handy noch einmal, und in der Sicherung zaehlt es dann nicht als neu.
+    expect(
+        await Nutzer.warteBis(() =>
+            anna.statusEreignisse.where((s) => s.status == MessageStatus.delivered).length >= 2),
+        isTrue);
     await bob.core.markRead(anna.core.myId);
     final sicherung = await bob.core.erstelleSicherung();
 

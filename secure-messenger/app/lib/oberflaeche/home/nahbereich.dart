@@ -144,12 +144,12 @@ extension _Nahbereich on _HomeState {
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(Masse.innen),
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: p.tint,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: p.tintLine)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t('nearOnlyNow').toUpperCase(),
+            Text(gross(t('nearOnlyNow')),
                 style: mono(
                     size: 10,
                     weight: FontWeight.w600,
@@ -175,7 +175,7 @@ extension _Nahbereich on _HomeState {
         onTap: () => go('nahHilfe'),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(11, 2, 11, 6),
-          child: Text(t('nearGuideLink').toUpperCase(),
+          child: Text(gross(t('nearGuideLink')),
               style: mono(
                   size: 10,
                   weight: FontWeight.w600,
@@ -206,7 +206,8 @@ extension _Nahbereich on _HomeState {
     if (id == null) return;
     final sicher = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
+        warnend: true,
         backgroundColor: p.surf,
         title: Text(t('removeContact'),
             style: mono(size: 15, weight: FontWeight.w500, color: p.ink)),
@@ -263,7 +264,7 @@ extension _Nahbereich on _HomeState {
 
   /// Was das Zeichen an einer Nachricht bedeutet.
   void _erklaereNaehe() {
-    showModalBottomSheet<void>(
+    zeigeBlatt<void>(
       context: context,
       backgroundColor: p.surf,
       shape: const RoundedRectangleBorder(
@@ -278,7 +279,7 @@ extension _Nahbereich on _HomeState {
                 child: Container(
                     width: 36,
                     height: 3,
-                    decoration: BoxDecoration(
+                    decoration: _deko(
                         color: p.line,
                         borderRadius: BorderRadius.circular(99))),
               ),
@@ -315,11 +316,11 @@ extension _Nahbereich on _HomeState {
         };
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+      padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           iconBtn('‹', () => go('set')),
-          const SizedBox(width: 11),
+          if (_apple == null) const SizedBox(width: 11),
           Expanded(child: h2(t('connTest'), size: 20)),
         ]),
         const SizedBox(height: 6),
@@ -334,7 +335,7 @@ extension _Nahbereich on _HomeState {
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             margin: const EdgeInsets.only(bottom: 6),
-            decoration: BoxDecoration(
+            decoration: _deko(
                 color: p.surf2, borderRadius: BorderRadius.circular(8)),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -354,7 +355,7 @@ extension _Nahbereich on _HomeState {
                 ),
                 Expanded(
                   child: Text(t(sch.schluessel),
-                      style: TextStyle(fontSize: 13.5, color: p.ink)),
+                      style: _zeilenTitel),
                 ),
                 if (sch.dauer != null)
                   Text('${sch.dauer!.inMilliseconds} ms',
@@ -412,7 +413,7 @@ extension _Nahbereich on _HomeState {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
+            decoration: _deko(
                 color: p.surf2, borderRadius: BorderRadius.circular(8)),
             child: SelectableText(st.letzteTechnischeMeldung!,
                 style: mono(size: 11, color: p.muted, height: 1.5)),
@@ -445,7 +446,7 @@ extension _Nahbereich on _HomeState {
           width: double.infinity,
           padding: const EdgeInsets.all(13),
           margin: const EdgeInsets.only(bottom: 6),
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: p.surf2, borderRadius: BorderRadius.circular(8)),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(
@@ -458,7 +459,7 @@ extension _Nahbereich on _HomeState {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(titel, style: TextStyle(fontSize: 13.5, color: p.ink)),
+                    Text(titel, style: _zeilenTitel),
                     const SizedBox(height: 3),
                     Text(text,
                         style: mono(size: 11.5, color: p.muted, height: 1.55)),
@@ -468,11 +469,11 @@ extension _Nahbereich on _HomeState {
         );
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+      padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           iconBtn('‹', () => go('set')),
-          const SizedBox(width: 11),
+          if (_apple == null) const SizedBox(width: 11),
           Expanded(child: h2(t('nearGuide'), size: 20)),
         ]),
         const SizedBox(height: 12),

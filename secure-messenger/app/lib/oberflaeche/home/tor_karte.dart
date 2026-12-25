@@ -26,7 +26,7 @@ extension _TorKarte on _HomeState {
           key: const ValueKey('tor-stumm'),
           margin: const EdgeInsets.fromLTRB(17, 2, 17, 10),
           padding: const EdgeInsets.all(11),
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: p.surf2,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: p.line)),

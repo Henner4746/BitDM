@@ -22,7 +22,9 @@ import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 
+import 'core/glas.dart';
 import 'data.dart';
+import 'oberflaeche/apple_stil.dart';
 
 class Thema {
   const Thema({
@@ -35,6 +37,7 @@ class Thema {
     this.monoSchrift = 'Chivo Mono',
     this.textSchrift,
     this.chiffre = _base32,
+    this.apple,
   });
 
   final String id;
@@ -57,6 +60,10 @@ class Thema {
 
   /// Die Zeichen, aus denen der Schleier beim Wechsel zu diesem Thema besteht.
   final String chiffre;
+
+  /// Nur beim Thema "Liquid Glass": die Farben des Macs. Daran haengt, ob die
+  /// Oberflaeche sich baut wie ein Programm von Apple (oberflaeche/apple_stil.dart).
+  final AppleFarben? apple;
 
   String nameIn(String sprache) => name[sprache] ?? name['en']!;
 }
@@ -178,8 +185,11 @@ List<Color> _avatarAusSchema(ColorScheme s) => [
     ];
 
 /// Alle Themen. [systemAkzent] faerbt die beiden Material-Themen ein
-/// (Material You); ohne ihn nehmen sie die Grundfarbe von Material 3.
-List<Thema> bauThemen({Color? systemAkzent}) {
+/// (Material You); ohne ihn nehmen sie die Grundfarbe von Material 3. [glas] ist der
+/// Stand des Macs: gibt es dort das Material, kommt am Ende "Liquid Glass" dazu.
+/// [hoherKontrast] geht nur dieses an; alle anderen hebt [lesbarePalette] an.
+List<Thema> bauThemen(
+    {Color? systemAkzent, GlasStand glas = const GlasStand(), bool hoherKontrast = false}) {
   final grund = systemAkzent ?? materialGrundfarbe;
   final mDunkel = ColorScheme.fromSeed(seedColor: grund, brightness: Brightness.dark);
   final mHell = ColorScheme.fromSeed(seedColor: grund);
@@ -371,13 +381,16 @@ List<Thema> bauThemen({Color? systemAkzent}) {
       dunkel: true,
       chiffre: _wellen,
     ),
+    ?liquidGlassThema(glas, hoch: hoherKontrast),
   ];
 }
 
 /// Die Themen, durch die das Wandern zieht: nur die dunklen. Mitten in der
 /// Nacht von allein auf Papierweiss zu gleiten waere kein Effekt, sondern ein
-/// Blendangriff.
-List<Thema> wanderKreis(List<Thema> alle) => alle.where((t) => t.dunkel).toList();
+/// Blendangriff. Und nicht "Liquid Glass": das ist ein anderes Programmfenster, keine
+/// andere Farbe.
+List<Thema> wanderKreis(List<Thema> alle) =>
+    alle.where((t) => t.dunkel && t.apple == null).toList();
 
 // ═════════════════════════════════════════════════════════ Der Schleier
 

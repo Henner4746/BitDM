@@ -51,9 +51,9 @@
 // entscheidet die Systemeinstellung. Der Text verraet auch dort nur, DASS
 // etwas da ist.
 //
-// Beide Wege bleiben auf dem Geraet: Linux spricht ueber D-Bus mit dem
+// Alle Wege bleiben auf dem Geraet: Linux spricht ueber D-Bus mit dem
 // Benachrichtigungsdienst des Desktops, Windows ueber die eigene
-// Toast-Schnittstelle. Kein Netz, kein Dienst von aussen.
+// Toast-Schnittstelle, der Mac ueber die Mitteilungszentrale. Kein Netz, kein Dienst von aussen.
 //
 // WINDOWS SCHREIBT DABEI IN DIE REGISTRY (das Plugin, beim Start): unter
 // HKCU\Software\Classes\AppUserModelId\<windowsKennung> Name und
@@ -72,17 +72,21 @@ import 'fenster.dart';
 
 /// Wohin die Meldungen gehen.
 ///
-/// [anderer] sind der Browser und die Apple-Geraete: dort richtet BitDM
-/// nichts Eigenes ein, und es bleibt beim Verhalten von vorher.
+/// [anderer] sind der Browser und das iPhone: dort richtet BitDM nichts
+/// Eigenes ein. AUF DEM IPHONE WAERE ES EIN LEERES VERSPRECHEN: iOS haelt eine
+/// verdeckte App nach Sekunden an, sie erfaehrt also nichts, was sie melden
+/// koennte. Nach der Erlaubnis zu fragen, ohne je zu melden, laesst BitDM.
 enum MeldeWeg {
   android,
   linux,
   windows,
+  mac,
   anderer;
 
   /// Am PC zaehlt fuers Melden, ob das FENSTER den Fokus hat — nicht nur,
   /// ob die App offen ist. Siehe `AppState.fensterFokus`.
-  bool get amPc => this == MeldeWeg.linux || this == MeldeWeg.windows;
+  bool get amPc =>
+      this == MeldeWeg.linux || this == MeldeWeg.windows || this == MeldeWeg.mac;
 }
 
 class Benachrichtigungen {
@@ -146,6 +150,7 @@ class Benachrichtigungen {
       TargetPlatform.android => MeldeWeg.android,
       TargetPlatform.linux => MeldeWeg.linux,
       TargetPlatform.windows => MeldeWeg.windows,
+      TargetPlatform.macOS => MeldeWeg.mac,
       _ => MeldeWeg.anderer,
     };
   }
@@ -201,7 +206,7 @@ class Benachrichtigungen {
   /// zurueckmeldet. Eigens fuer BitDM erzeugt; ebenfalls nie aendern.
   static const windowsGuid = 'a11736b7-de2b-4c8a-b870-2d9a054e0c80';
 
-  /// Die Einrichtung fuer alle drei Plattformen auf einmal.
+  /// Die Einrichtung fuer alle vier Plattformen auf einmal.
   ///
   /// Linux: `defaultActionName` verlangt das Plugin; es ist die Beschriftung
   /// fuer "auf die Meldung klicken", die die meisten Desktops gar nicht
@@ -220,6 +225,15 @@ class Benachrichtigungen {
       appName: 'BitDM',
       appUserModelId: windowsKennung,
       guid: windowsGuid,
+    ),
+    // OHNE HIER ZU FRAGEN: die Vorgabe des Pakets fragte beim Start nach der
+    // Erlaubnis. Gefragt wird in [frageErlaubnis]. Kein Zaehler am Dock-Symbol:
+    // den sieht jeder, der am Bildschirm vorbeigeht.
+    macOS: const DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestSoundPermission: false,
+      requestBadgePermission: false,
+      defaultPresentBadge: false,
     ),
   );
 
@@ -338,9 +352,14 @@ class Benachrichtigungen {
       await _legeKanalAn();
       // Windows meldet ein Scheitern als false statt als Wurf. Vorher hiess
       // jede Antwort "bereit" — das bleibt so fuer alle, die null liefern.
-      _bereit = ok != false;
+      //
+      // AM MAC HEISST FALSE NICHTS: dort gibt das Paket die Antwort auf die
+      // Frage nach der Erlaubnis zurueck, und gefragt wird hier mit Absicht
+      // nicht ([einrichtung]) — also immer false. Bis 24.12.2026 kam am Mac
+      // deshalb nie eine Meldung, und die Einstellungen wussten von nichts.
+      _bereit = ok != false || weg == MeldeWeg.mac;
     } catch (_) {
-      // Kein Plugin (Test, Browser ohne Berechtigung, Apple-Geraet) oder
+      // Kein Plugin (Test, Browser ohne Berechtigung, iPhone) oder
       // kein Benachrichtigungsdienst auf dem Desktop. Kein Grund, die App
       // deswegen nicht zu starten.
       _bereit = false;
@@ -364,7 +383,7 @@ class Benachrichtigungen {
   /// die erste Unterhaltung zustande kommt — dann ist klar, wofuer.
   ///
   /// Windows und Linux fragen nicht: dort schaltet man Meldungen in den
-  /// Systemeinstellungen ab, nicht in der App. Der Browser fragt selbst —
+  /// Systemeinstellungen ab, nicht in der App. macOS fragt einmal, wie Android. Der Browser fragt selbst —
   /// aber nur, wenn man ihn darum bittet, und das tat BitDM bis 22.12.2026
   /// nicht: im Browser kam deshalb nie eine Meldung.
   Future<bool> frageErlaubnis() async {
@@ -375,6 +394,13 @@ class Benachrichtigungen {
                 .resolvePlatformSpecificImplementation<
                     WebFlutterLocalNotificationsPlugin>()
                 ?.requestNotificationsPermission() ??
+            false;
+      }
+      if (weg == MeldeWeg.mac) {
+        return await _plugin
+                .resolvePlatformSpecificImplementation<
+                    MacOSFlutterLocalNotificationsPlugin>()
+                ?.requestPermissions(alert: true, sound: true) ??
             false;
       }
       final ok = await _plugin
@@ -398,6 +424,13 @@ class Benachrichtigungen {
         return web == null
             ? null
             : web.permissionStatus == WebNotificationPermission.granted;
+      }
+      if (weg == MeldeWeg.mac) {
+        return (await _plugin
+                .resolvePlatformSpecificImplementation<
+                    MacOSFlutterLocalNotificationsPlugin>()
+                ?.checkPermissions())
+            ?.isEnabled;
       }
       if (weg != MeldeWeg.android) return null;
       return await _plugin

@@ -173,6 +173,22 @@ void main() {
     });
   });
 
+  group('Mac und iPhone', () {
+    for (final plattform in [TargetPlatform.macOS, TargetPlatform.iOS]) {
+      auf(plattform, 'die Gegenstelle raeumt selbst, Dart liest die Ablage nie',
+          (tester) async {
+        gegenstelle((c) => true);
+        expect(await GeheimeAblage.kopiere('eins zwei drei'), isTrue);
+        expect(perFlutter, isEmpty,
+            reason: 'ueber Flutter ginge sie in die gemeinsame Zwischenablage');
+        await tester.pump(const Duration(seconds: 61));
+        expect(aufrufe.map((c) => c.method), ['kopiere']);
+        await GeheimeAblage.raeumeJetzt();
+        expect(aufrufe.last.method, 'raeume');
+      });
+    }
+  });
+
   group('am Rechner (Windows, Linux)', () {
     for (final plattform in [TargetPlatform.windows, TargetPlatform.linux]) {
       auf(plattform,

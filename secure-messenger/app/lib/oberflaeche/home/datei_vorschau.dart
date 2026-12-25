@@ -20,7 +20,7 @@ extension _DateiVorschau on _HomeState {
     final bild = istBildName(g.name) && g.groesse <= AppState.bildGrenze;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('datei-vorschau'),
         backgroundColor: p.surf,
         title: Text(t(einmal ? 'n_rest.einmalTitel' : 'n_rest.dateiTitel'),

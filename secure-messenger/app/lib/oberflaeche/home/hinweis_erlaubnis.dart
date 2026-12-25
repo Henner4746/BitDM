@@ -42,7 +42,7 @@ extension _HinweisErlaubnis on _HomeState {
 
     Future<bool>? antwort;
     _hinweisFrageOffen = true;
-    final ja = await showModalBottomSheet<bool>(
+    final ja = await zeigeBlatt<bool>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,

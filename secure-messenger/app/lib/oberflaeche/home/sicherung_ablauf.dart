@@ -35,7 +35,7 @@ extension _SicherungAblauf on _HomeState {
     // ('attachWeb'), dort waere es eine Frage ohne Bedeutung.
     final mit = kIsWeb ? false : await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         title: Text(t('backup')),
         content: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -100,7 +100,7 @@ extension _SicherungAblauf on _HomeState {
       key: key,
       margin: const EdgeInsets.fromLTRB(17, 8, 17, 0),
       padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
+      decoration: _deko(
           color: p.surf2,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: p.line)),

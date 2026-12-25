@@ -22,7 +22,8 @@ extension _Blockieren on _HomeState {
         );
     final sicher = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
+        warnend: true,
         backgroundColor: p.surf,
         title: Text(t(anfrage
                 ? 'blockieren.anfrageTitel'
@@ -108,7 +109,7 @@ extension _Blockieren on _HomeState {
     final name = b.name?.trim();
     final ja = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('blockiert-hinzufuegen-frage'),
         backgroundColor: p.surf,
         title: Text(t('blockieren.hinzufuegenTitel'),
@@ -148,7 +149,7 @@ extension _Blockieren on _HomeState {
         key: const ValueKey('chat-blockiert'),
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(17, 12, 17, 14),
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: p.lineSoft))),
+        decoration: _leistenDeko(border: Border(top: BorderSide(color: p.lineSoft))),
         child: SafeArea(
           top: false,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -212,7 +213,7 @@ extension _Blockieren on _HomeState {
                       b.name ?? shortId(adresseFormatiert(b.adresse)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: mono(size: 12, color: p.ink)),
+                      style: _alsKennung(mono(size: 12, color: p.ink), wenn: b.name == null)),
                 ),
                 const SizedBox(width: 8),
                 KeyedSubtree(

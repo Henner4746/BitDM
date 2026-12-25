@@ -36,11 +36,11 @@ extension _Hilfe on _HomeState {
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t('hilfe.zeile'), style: TextStyle(fontSize: 13.5, color: p.ink)),
+                Text(t('hilfe.zeile'), style: _zeilenTitel),
                 Text(t(textAufTelefon ? 'n_rest.hilfeAmHandy' : 'hilfe.zeileSub'), style: mono(size: 11, color: p.dim)),
               ]),
             ),
-            ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
+            _weiterPfeil,
           ]),
         ),
       );
@@ -50,8 +50,13 @@ extension _Hilfe on _HomeState {
   /// AM PC STEHT BEIM EMPFANG DER SATZ FUER DEN PC VORN. In texte/hilfe.dart
   /// ist er der letzte Absatz, nach zweien ueber Android und die Akku-
   /// Einstellungen, die es dort nicht gibt.
+  ///
+  /// AM MAC KOMMT BEI DEN GRENZEN EINE DAZU: das fremde Programm traegt den Namen einer
+  /// geoeffneten Datei selbst unter "Benutzte Objekte" ein (nachgesehen mit dem QuickTime
+  /// Player, 24.12.2026), und dort bleibt er, auch wenn in BitDM alles geloescht ist.
   String _hilfeAntwort(String name) {
     final text = t('hilfe.$name.antwort');
+    if (name == 'grenzen' && _amMac) return text + t('n_apple.geoeffnet');
     if (name != 'hintergrund' || imBrowser || !_amRechner) return text;
     final teile = text.split('\n\n');
     return [teile.last, ...teile.take(teile.length - 1)].join('\n\n');
@@ -62,24 +67,21 @@ extension _Hilfe on _HomeState {
   Widget _hilfeFrage(String name) => _Aufklapp(
         key: ValueKey('hilfe-$name'),
         bau: (offen, umschalten) => Padding(
-          padding: const EdgeInsets.only(bottom: 3),
+          padding: EdgeInsets.only(bottom: _apple == null ? 3 : 0),
           child: settingCard(
             onTap: umschalten,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(
                   child: Text(t('hilfe.$name.frage'),
-                      style: TextStyle(fontSize: 13.5, color: p.ink)),
+                      style: _zeilenTitel),
                 ),
                 const SizedBox(width: 8),
                 // Das Zeichen sagt nur "auf/zu"; vorgelesen wird es nicht.
                 // Offen steht derselbe Winkel gedreht da: "⌄" fehlt den
                 // Ersatzschriften (test/oberflaeche/schriftzeichen_test.dart).
                 ExcludeSemantics(
-                  child: RotatedBox(
-                    quarterTurns: offen ? 1 : 0,
-                    child: Text('›', style: TextStyle(fontSize: 18, color: p.dim)),
-                  ),
+                  child: RotatedBox(quarterTurns: offen ? 1 : 0, child: _weiterPfeil),
                 ),
               ]),
               if (offen) ...[
@@ -95,13 +97,13 @@ extension _Hilfe on _HomeState {
 
   Widget hilfeScreen() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
+      padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: _gruppiert([
+        _ausserhalb(Row(children: [
           iconBtn('‹', () => go('set')),
-          const SizedBox(width: 11),
+          if (_apple == null) const SizedBox(width: 11),
           Expanded(child: h2(t('hilfe.titel'), size: 20)),
-        ]),
+        ])),
         const SizedBox(height: 14),
         label6(t('hilfe.fragenKopf')),
         for (final n in hilfeFragen) _hilfeFrage(n),
@@ -121,15 +123,15 @@ extension _Hilfe on _HomeState {
               child: Row(children: [
                 Expanded(
                   child: Text(t('hilfe.kuerzel.frage'),
-                      style: TextStyle(fontSize: 13.5, color: p.ink)),
+                      style: _zeilenTitel),
                 ),
                 const SizedBox(width: 8),
-                ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
+                _weiterPfeil,
               ]),
             ),
           ),
         ],
-      ]),
+      ])),
     );
   }
 
@@ -140,7 +142,7 @@ extension _Hilfe on _HomeState {
   /// danach genau dort weitermachen. Escape schliesst es, wie jedes Fenster.
   Future<void> _zeigeKuerzel() => showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           key: const ValueKey('kuerzel-uebersicht'),
           title: Text(t('hilfe.kuerzel.titel')),
           content: SizedBox(

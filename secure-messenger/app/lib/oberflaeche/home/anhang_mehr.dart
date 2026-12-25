@@ -104,9 +104,9 @@ extension _AnhangMehr on _HomeState {
     return Container(
       key: ObjectKey(v),
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(17, 0, 17, 8),
+      margin: _leistenRand(),
       padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
+      decoration: _leistenDeko(
           color: p.surf2,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: p.line)),
@@ -183,7 +183,7 @@ extension _AnhangMehr on _HomeState {
   /// [imVollbild]: die Unterhaltung ist verdeckt, eine Fehlermeldung dort
   /// saehe niemand. Dann kommt sie als Hinweis am unteren Rand.
   Future<void> anhangWeitergeben(AnhangEintrag a, {bool imVollbild = false}) async {
-    final was = await showModalBottomSheet<String>(
+    final was = await zeigeBlatt<String>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,

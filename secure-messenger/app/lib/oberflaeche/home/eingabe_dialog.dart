@@ -36,19 +36,70 @@ extension _EingabeDialog on _HomeState {
     // Das Fenster bleibt offen, bis es ging. Ein zweiter Tipp in dieser Zeit
     // schickte sonst eine zweite Umfrage.
     var laeuft = false;
+    /// Tut es, und nur einmal.
+    VoidCallback? los(BuildContext ctx, StateSetter neu) => laeuft
+        ? null
+        : () async {
+            // Der Knopf wird erst mit dem naechsten Bild grau. Zwei Klicks davor schickten
+            // zweimal und schlossen zweimal: das Fenster und die App dahinter, der Bildschirm
+            // blieb schwarz (Nachpruefung vom 22.12.2026).
+            if (laeuft) return;
+            neu(() => laeuft = true);
+            try {
+              await beiTun(ctx, neu);
+            } finally {
+              // NUR, WENN ES NOCH OFFEN IST. War das Senden sofort fertig ("Notiz an mich"),
+              // blendete das Fenster gerade erst aus, und der zweite Klick schickte noch
+              // einmal.
+              if (ctx.mounted && (ModalRoute.of(ctx)?.isActive ?? false)) {
+                neu(() => laeuft = false);
+              }
+            }
+          };
+    Widget fragtNach(BuildContext ctx, Widget kind) => PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (weg, _) async {
+            if (weg) return;
+            if (gefuellt() && !await _sollVerwerfen(ctx, frage)) return;
+            if (ctx.mounted) _schliesse(ctx);
+          },
+          child: kind,
+        );
+    // AUF DEM iPHONE EIN BLATT UEBER DIE GANZE HOEHE, mit den Knoepfen oben: dort bleiben sie
+    // neben der Tastatur stehen, hochkant wie quer.
+    if (_apple != null && appleHand) {
+      return zeigeBogen<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, neu) => fragtNach(
+            ctx,
+            HandBogen(
+              key: const ValueKey('eingabe-dialog'),
+              titel: titel,
+              schliessen: t('cancel'),
+              zu: () => unawaited(Navigator.maybePop(ctx)),
+              haken: (name: tun, tun: los(ctx, neu), key: tunKey),
+              kinder: [
+                ...inhalt(neu),
+                if (ausserdem != null) ...[
+                  const SizedBox(height: 20),
+                  AppleKapsel(ausserdem.text, () => ausserdem.tu(ctx),
+                      key: ausserdem.key, breit: true, warnend: true),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return showDialog<void>(
         context: context,
         builder: (ctx) => StatefulBuilder(builder: (ctx, neu) {
           final mq = MediaQuery.of(ctx);
           final eng = mq.size.height - mq.viewInsets.bottom < 480;
-          return PopScope(
-            canPop: false,
-            onPopInvokedWithResult: (weg, _) async {
-              if (weg) return;
-              if (gefuellt() && !await _sollVerwerfen(ctx, frage)) return;
-              if (ctx.mounted) _schliesse(ctx);
-            },
-            child: Dialog(
+          return fragtNach(
+            ctx,
+            Tafel(
               key: const ValueKey('eingabe-dialog'),
               backgroundColor: p.surf,
               insetPadding: EdgeInsets.symmetric(
@@ -68,46 +119,25 @@ extension _EingabeDialog on _HomeState {
                           child: Text(titel,
                               style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
                         ),
-                        const SizedBox(height: 6),
+                        SizedBox(height: _apple == null ? 6 : 12),
                         ...inhalt(neu),
                       ]),
                     ),
                   ),
                   Padding(
-                    padding: EdgeInsets.fromLTRB(12, 0, 12, eng ? 2 : 10),
-                    child: OverflowBar(alignment: MainAxisAlignment.end, children: [
+                    padding: _apple != null
+                        ? const EdgeInsets.fromLTRB(20, 10, 20, 20)
+                        : EdgeInsets.fromLTRB(12, 0, 12, eng ? 2 : 10),
+                    child: OverflowBar(alignment: MainAxisAlignment.end, spacing: _apple == null ? 0 : 8, children: [
                       if (ausserdem != null)
-                        TextButton(
-                            key: ausserdem.key,
-                            onPressed: () => ausserdem.tu(ctx),
-                            child: Text(ausserdem.text, style: mono(size: 12.5, color: p.muted))),
-                      TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
-                      TextButton(
+                        _fensterKnopf(ausserdem.text, () => ausserdem.tu(ctx),
+                            key: ausserdem.key, stil: mono(size: 12.5, color: p.muted)),
+                      _fensterKnopf(t('cancel'), () => Navigator.pop(ctx)),
+                      _fensterKnopf(
+                          tun,
                           key: tunKey,
-                          onPressed: laeuft
-                              ? null
-                              : () async {
-                                  // Der Knopf wird erst mit dem naechsten Bild
-                                  // grau. Zwei Klicks davor schickten zweimal
-                                  // und schlossen zweimal: das Fenster und die
-                                  // App dahinter, der Bildschirm blieb schwarz
-                                  // (Nachpruefung vom 22.12.2026).
-                                  if (laeuft) return;
-                                  neu(() => laeuft = true);
-                                  try {
-                                    await beiTun(ctx, neu);
-                                  } finally {
-                                    // NUR, WENN ES NOCH OFFEN IST. War das
-                                    // Senden sofort fertig ("Notiz an mich"),
-                                    // blendete das Fenster gerade erst aus, und
-                                    // der zweite Klick schickte noch einmal.
-                                    if (ctx.mounted &&
-                                        (ModalRoute.of(ctx)?.isActive ?? false)) {
-                                      neu(() => laeuft = false);
-                                    }
-                                  }
-                                },
-                          child: Text(tun)),
+                          haupt: true,
+                          los(ctx, neu)),
                     ]),
                   ),
                 ]),
@@ -117,6 +147,12 @@ extension _EingabeDialog on _HomeState {
         }),
       );
   }
+
+  /// Ein Knopf unter einem Fenster. [haupt] ist der, um den es geht.
+  Widget _fensterKnopf(String text, VoidCallback? tun, {Key? key, bool haupt = false, TextStyle? stil}) =>
+      _apple != null
+          ? AppleKapsel(text, tun, key: key, haupt: haupt, hoehe: 32)
+          : TextButton(key: key, onPressed: tun, child: Text(text, style: stil));
 
   /// Schliesst das Fenster von [ctx], aber nur, wenn es noch das oberste ist.
   ///
@@ -130,7 +166,8 @@ extension _EingabeDialog on _HomeState {
   Future<bool> _sollVerwerfen(BuildContext ctx, ({String titel, String text})? frage) async =>
       await showDialog<bool>(
         context: ctx,
-        builder: (c) => AlertDialog(
+        builder: (c) => Rueckfrage(
+          warnend: true,
           backgroundColor: p.surf,
           scrollable: true,
           title: Text(frage?.titel ?? t('n_zeit.verwerfenFrage'),
@@ -160,7 +197,10 @@ extension _EingabeDialog on _HomeState {
   Widget _eingabeFeld(TextEditingController feld, String name,
           {Key? key, required int max, FocusNode? fokus, bool zuerst = false, bool zuletzt = false,
           VoidCallback? beiFertig}) =>
-      TextField(
+      Padding(
+        // Die runden Felder brauchen Luft untereinander.
+        padding: EdgeInsets.only(bottom: _apple == null ? 0 : 8),
+        child: Builder(builder: (ctx) => mitFeldnamen(ctx, name, TextField(
         key: key,
         controller: feld,
         focusNode: fokus,
@@ -175,8 +215,8 @@ extension _EingabeDialog on _HomeState {
         onEditingComplete: beiFertig == null || !_amRechner ? null : () {},
         onSubmitted: beiFertig == null || !_amRechner ? null : (_) => beiFertig(),
         style: mono(size: 13, color: p.ink),
-        decoration: InputDecoration(
-            labelText: name, counterText: '', labelStyle: mono(size: 13, color: p.dim)),
+        decoration: feldName(ctx, name, mono(size: 13, color: p.dim), counterText: ''),
+      ))),
       );
 
   /// Was an den Eingaben nicht stimmt. Wird von selbst vorgelesen.

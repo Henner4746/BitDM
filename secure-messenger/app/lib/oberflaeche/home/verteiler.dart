@@ -5,7 +5,17 @@ part of '../home.dart';
 
 extension _Verteilerlisten on _HomeState {
   /// Eine Zeile fuer eine Verteilerliste — Antippen oeffnet das Schreibblatt.
-  Widget verteilerZeile(Verteiler v) => InkWell(
+  Widget verteilerZeile(Verteiler v) => _apple != null
+      ? _appleChatZeile(
+          key: ValueKey('verteiler-${v.id}'),
+          id: v.id,
+          ansage: '${v.name}, ${t('listTag')}, ${_mitgliederZahl(v.mitglieder.length)}',
+          bild: _appleZeichenbild('megaphone.fill', v.id.hashCode, mass(40, 56)),
+          titel: v.name,
+          vorschau: '${t('listTag')} · ${_mitgliederZahl(v.mitglieder.length)}',
+          onTap: () => verteilerBlatt(v),
+        )
+      : InkWell(
         key: ValueKey('verteiler-${v.id}'),
         onTap: () => verteilerBlatt(v),
         child: Padding(
@@ -13,7 +23,7 @@ extension _Verteilerlisten on _HomeState {
           child: Row(children: [
             Container(
               width: 40, height: 40, alignment: Alignment.center,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
+              decoration: _deko(borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
               // Nur Bild: vorgelesen werden die Texte daneben.
               child: ExcludeSemantics(
                   child: Text('⇉', style: TextStyle(fontSize: 18, color: p.accLight, height: 1))),
@@ -47,7 +57,7 @@ extension _Verteilerlisten on _HomeState {
     final bekommen = <String>{};
     var gesendet = '';
     var laeuft = false;
-    showModalBottomSheet<void>(
+    zeigeBlatt<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, neu) {
@@ -109,7 +119,7 @@ extension _Verteilerlisten on _HomeState {
               Container(
                 constraints: const BoxConstraints(minHeight: Masse.eingabeHoehe),
                 alignment: Alignment.centerLeft,
-                decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(Masse.eingabeRund), border: Border.all(color: p.line)),
+                decoration: _deko(color: p.surf2, borderRadius: BorderRadius.circular(Masse.eingabeRund), border: Border.all(color: p.line)),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                 child: TextField(
                   key: const ValueKey('verteiler-text'),
@@ -126,7 +136,7 @@ extension _Verteilerlisten on _HomeState {
                     bekommen.clear();
                     meldung = null;
                   }),
-                  decoration: InputDecoration(border: InputBorder.none, hintText: t('message'),
+                  decoration: InputDecoration(filled: false, border: InputBorder.none, hintText: t('message'),
                       hintStyle: mono(size: 13.5, color: p.dim)),
                 ),
               ),
@@ -179,7 +189,8 @@ extension _Verteilerlisten on _HomeState {
   Future<bool> _listeWirklichLoeschen(BuildContext ctx, Verteiler v) async =>
       await showDialog<bool>(
         context: ctx,
-        builder: (c) => AlertDialog(
+        builder: (c) => Rueckfrage(
+          warnend: true,
           backgroundColor: p.surf,
           scrollable: true,
           title: Text(t('n_zeit.listeWegFrage').replaceFirst('{name}', v.name),
@@ -245,15 +256,7 @@ extension _Verteilerlisten on _HomeState {
         const SizedBox(height: 6),
         if (kandidaten.isEmpty)
           Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
-        for (final k in kandidaten)
-          CheckboxListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            value: gewaehlt.contains(k.id),
-            onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
-            title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
-            subtitle: kurzIdUntertitel(k.id),
-          ),
+        ..._kontaktWahl(kandidaten, gewaehlt, neu),
         if (fehler != null) _eingabeFehler(fehler!),
       ],
       tun: t(aendere == null ? 'actCreate' : 'actSave'),

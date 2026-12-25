@@ -1,0 +1,3 @@
+/* Berechtigungstexte, siehe Info.plist */
+"NSCameraUsageDescription" = "BitDM braucht die Kamera, um QR-Codes zu scannen. Es wird kein Bild gespeichert.";
+"NSMicrophoneUsageDescription" = "BitDM braucht das Mikrofon, um Sprachnachrichten aufzunehmen, und nur, solange du eine aufnimmst.";

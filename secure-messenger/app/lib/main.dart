@@ -9,9 +9,11 @@ import 'app_state.dart';
 import 'core/nah/funk.dart';
 import 'core/real_messenger_core.dart';
 import 'core/fido/stick_zugang.dart';
+import 'core/glas.dart';
 import 'core/lock/geraete_fach.dart';
 import 'core/lock/key_vault.dart';
 import 'core/lock/vault_store.dart';
+import 'core/geraetespeicher.dart' show vergissVorigeInstallation;
 import 'core/secret_store.dart';
 import 'core/browser/adress_wechsel.dart';
 import 'core/browser/browser_zugang.dart';
@@ -26,6 +28,7 @@ import 'core/push.dart';
 import 'core/store/sqlite_zugang.dart' show datenbankFestschreiben;
 import 'themen.dart';
 import 'oberflaeche/app_thema.dart';
+import 'oberflaeche/apple_stil.dart';
 import 'oberflaeche/buehne.dart';
 import 'oberflaeche/doppeltipp.dart';
 import 'oberflaeche/home.dart';
@@ -81,6 +84,9 @@ Uri? get relayTorUri => relayOnion.isNotEmpty
 /// Laeuft die App als Android-App (nicht im Browser auf einem Telefon)?
 bool get _aufAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+/// Laeuft sie auf einem iPhone oder iPad (nicht im Browser dort)?
+bool get _aufIphone => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
 /// [args] sind die Startargumente am Rechner. Gelesen wird daraus nur ein
 /// Einladungslink (`bitdm://add/<ID>`, siehe core/einladung_eingang.dart);
 /// unter Android und im Browser ist die Liste leer.
@@ -124,6 +130,13 @@ Future<void> main(List<String> args) async {
   // VFS liegt in IndexedDB, nicht auf einer Platte).
   final String ablageWeg =
       kIsWeb ? '' : (await getApplicationSupportDirectory()).path;
+
+  // iPhone, erster Start nach dem Laden: was ein frueher geloeschtes BitDM im
+  // Schluesselbund liess, geht weg (core/geraetespeicher.dart). Vor allem, was
+  // den Schluesselbund liest.
+  if (_aufIphone) {
+    await vergissVorigeInstallation(ablageWeg, '$ablageWeg/bitdm.db');
+  }
 
   // Solange kein Faktor eingerichtet ist, liegt die Entropie im
   // Schluesselspeicher des Geraets und die App oeffnet ohne Rueckfrage. Mit
@@ -191,7 +204,12 @@ Future<void> main(List<String> args) async {
     // Minuten nach. Dort bleibt die Leitung einfach stehen.
     ..empfangsDienst = _aufAndroid ? EmpfangsDienst() : null
     ..empfangswecker = _aufAndroid ? Empfangswecker() : null
-    ..verbindungImHintergrund = !_aufAndroid
+    //
+    // AUF DEM IPHONE BLEIBT SIE NICHT: iOS haelt eine verdeckte App nach ein
+    // paar Sekunden an. Damit der Relay sie nicht noch eine Weile fuer
+    // erreichbar haelt, trennt BitDM vorher selbst.
+    ..verbindungImHintergrund = !_aufAndroid && !_aufIphone
+    ..trenntBeimWeglegen = _aufIphone
     // Die Bluetooth-Strecke. Hier angehaengt und nicht im Konstruktor
     // verlangt, weil sie in Tests fehlt: `flutter test` hat keine
     // Plattformkanaele, und ein Pflichtfeld haette jeden Zustandstest an
@@ -230,7 +248,13 @@ Future<void> main(List<String> args) async {
       WidgetsBinding.instance.platformDispatcher.locale.languageCode;
   await benenneMeldekanal(sprache == 'de' ? 'de' : 'en');
   await Benachrichtigungen.instanz.starte();
-  for (final thema in bauThemen()) {
+
+  // AUF MAC UND IPHONE VORHER FRAGEN: das Thema "Liquid Glass" gibt es erst mit den Farben
+  // des Systems, und das erste Bild soll schon stimmen.
+  if (_aufIphone || !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
+    await Glas.instanz.frage();
+  }
+  for (final thema in bauThemen(glas: Glas.instanz.stand.value)) {
     if (thema.id == zustand.anzeigeThemaId) anzeigeThema.value = thema;
   }
 
@@ -325,14 +349,23 @@ class BitApp extends StatelessWidget {
                 state.anzeigeSprache, WidgetsBinding.instance.platformDispatcher.locale),
             supportedLocales: appSprachen,
             localizationsDelegates: appSprachpakete,
-            theme: bitThema(lesbarePalette(thema.pal, hoch: e.hoherKontrast),
-                dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),
-            builder: (context, kind) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                  textScaler: LesbarSkalierer(
-                      MediaQuery.textScalerOf(context), schriftFaktorVon(e.schriftGroesse))),
-              child: DoppeltippSchutz(child: kind ?? const SizedBox.shrink()),
-            ),
+            theme: switch ((lesbarePalette(thema.pal, hoch: e.hoherKontrast), thema.apple)) {
+              (final p, final apple?) => appleThemaDaten(p, apple),
+              (final p, _) => bitThema(p,
+                  dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),
+            },
+            builder: (context, kind) {
+              final schrift = LesbarSkalierer(
+                  MediaQuery.textScalerOf(context), schriftFaktorVon(e.schriftGroesse));
+              return MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                    textScaler:
+                        thema.apple != null && appleHand ? AppleSkalierer(schrift) : schrift),
+                child: AppleStil(
+                    farben: thema.apple,
+                    child: DoppeltippSchutz(child: kind ?? const SizedBox.shrink())),
+              );
+            },
             navigatorObservers: [DoppeltippBeobachter()],
             // Statt `home`: diese Seite laesst sich nicht schliessen.
             onGenerateRoute: (s) => s.name == Navigator.defaultRouteName

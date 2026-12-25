@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/bit_hash.dart';
+import 'oberflaeche/apple_stil.dart';
 
 // 3x3 deterministic identicon
 class Identicon extends StatelessWidget {
@@ -13,6 +14,10 @@ class Identicon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final h = bitHash(id);
+    // Im Thema "Liquid Glass" rund, aus derselben Zahl.
+    if (AppleStil.von(context) != null) {
+      return CustomPaint(size: Size.square(size), painter: _RundesBild(h));
+    }
     final cells = <Widget>[];
     for (int i = 0; i < 9; i++) {
       final v = (h >> (i * 3)) % pal.length;
@@ -32,6 +37,44 @@ class Identicon extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Dasselbe Muster aus drei mal drei Feldern auf einem farbigen Kreis: die Farbe und
+/// jedes Feld haengen an der ganzen Adresse.
+class _RundesBild extends CustomPainter {
+  const _RundesBild(this.h);
+  final int h;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final kreis = Offset.zero & size;
+    final (oben, unten) = AppleFarben.kennungsfarbe(h ~/ 7);
+    canvas
+      ..save()
+      ..clipPath(Path()..addOval(kreis))
+      ..drawRect(
+          kreis,
+          Paint()
+            ..shader = LinearGradient(
+                    begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [oben, unten])
+                .createShader(kreis));
+    // Die Felder liegen IM Kreis: am Rand abgeschnitten, saehe man vier von neun nicht.
+    final feld = size.width * 0.19, luft = size.width * 0.035;
+    final weit = 3 * feld + 2 * luft;
+    final ab = (size.width - weit) / 2;
+    for (var i = 0; i < 9; i++) {
+      final staerke = const [0.16, 0.42, 0.72, 1.0][(h >> (i * 3)) % 4];
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(
+              Rect.fromLTWH(ab + (i % 3) * (feld + luft), ab + (i ~/ 3) * (feld + luft), feld, feld),
+              Radius.circular(feld * 0.3)),
+          Paint()..color = Color.fromRGBO(255, 255, 255, staerke));
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_RundesBild alt) => alt.h != h;
 }
 
 // DER GEFAELSCHTE QR-CODE IST WEG.

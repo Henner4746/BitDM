@@ -1,7 +1,7 @@
 // sprache.dart — Sprachnachrichten aufnehmen und abspielen, ueber den Kanal
-// in SprachKanal.kt.
+// in SprachKanal.kt und, seit 24.12.2026, in apple/SprachKanal.swift.
 //
-// NUR ANDROID. Am Rechner und im Browser gibt es den Kanal nicht; [verfuegbar]
+// ANDROID, IPHONE UND MAC. Unter Windows, Linux und im Browser gibt es den Kanal nicht; [verfuegbar]
 // sagt dann false, und die Oberflaeche zeigt keinen Knopf, statt einen, der
 // nichts tut. Verschickt wird eine Aufnahme wie jeder andere Anhang — die
 // Verschluesselung, das Zwischenlager und der Nachversand sind dieselben.

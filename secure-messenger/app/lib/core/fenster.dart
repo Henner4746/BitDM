@@ -2,7 +2,8 @@
 //
 // Duenne Dart-Seite zum Kanal in MainActivity.kt, windows/runner/
 // flutter_window.cpp und linux/runner/fenster.cc. Die Begruendung steht dort.
-// Unter Linux kennt der Kanal nur [Fenster.nachVorn].
+// Unter Linux kennt der Kanal nur [Fenster.nachVorn]; auf dem iPhone gibt es
+// [Fenster.vorschauSperre] und [FremdeApp.teile].
 //
 // WARUM DAS NICHT IM KERN LIEGT: der Kern ist reines Dart und laeuft in Tests
 // ohne Flutter-Bindung. Ein Plattform-Kanal tut das nicht. Die Einstellung
@@ -36,10 +37,26 @@ class Fenster {
     }
   }
 
+  /// Nur Mac: ob auf die Sperre hier Verlass ist (FensterKanal.swift). Auf
+  /// anderen Plattformen steht das fest, dort fragt niemand. Wirft nie.
+  static Future<bool> sperreMoeglichAmMac() async {
+    try {
+      return await _kanal.invokeMethod<bool>('screenshotSperreMoeglich') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   /// Ob die Uebersicht der zuletzt genutzten Apps BitDM ohne Bild zeigen soll
-  /// (Android, Fensterschutz.kt). Verbietet keine Screenshots. Wirft nie.
+  /// (Android, Fensterschutz.kt; iPhone, SceneDelegate.swift). Verbietet keine Screenshots. Wirft nie.
   static Future<bool> vorschauSperre(bool an) async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
+      return false;
+    }
     try {
       return await _kanal
               .invokeMethod<bool>('setzeVorschauSperre', {'an': an}) ??
@@ -78,6 +95,65 @@ class Fenster {
       return false;
     }
   }
+
+  /// Nur am Mac: ob die Schreibmarke gerade in einem verdeckten Passwortfeld steht.
+  /// Dann antwortet AppKit den Bedienungshilfen mit Punkten (VerdecktesFeld.swift).
+  /// Wirft nie.
+  static Future<void> verdeckt(bool an) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.macOS) return;
+    try {
+      await _kanal.invokeMethod<void>('verdeckt', {'an': an});
+    } on MissingPluginException {
+      // Ein Test.
+    } on PlatformException {
+      // Dann bleibt es, wie Flutter es macht.
+    }
+  }
+
+  /// Nur am Mac: [seite] ist ein Wunsch aus der Menueleiste oben ("Einstellungen …",
+  /// "BitDM-Hilfe"). [sichtbar] meldet, ob das Fenster da ist oder weg (im Dock, in der
+  /// Menueleiste, ausgeblendet mit Befehl-H).
+  ///
+  /// FLUTTER SAGT ES DORT NICHT ZUVERLAESSIG (gemessen am 24.12.2026): solange
+  /// das Zeichen in der Menueleiste steht, gilt die App als sichtbar, und beim
+  /// Verkleinern kam nur `inactive` statt `hidden`. Daran haengt aber die
+  /// Sperrfrist — BitDM haette sich im Dock nie gesperrt.
+  static void horche(
+          {required void Function(bool da) sichtbar,
+          required void Function(String seite) seite}) =>
+      _kanal.setMethodCallHandler((aufruf) async {
+        if (aufruf.method == 'sichtbar') sichtbar(aufruf.arguments == true);
+        if (aufruf.method == 'seite') seite('${aufruf.arguments}');
+        return null;
+      });
+
+  static Map<String, Object?>? _leiste;
+
+  /// Nur am Mac: ob BitDM nach dem Schliessen des Fensters in der Menueleiste
+  /// weiterlaeuft (FensterKanal.swift). Die Texte kommen von hier, weil die
+  /// Sprache in BitDM eingestellt wird und nicht am Mac.
+  ///
+  /// Darf bei jedem Bauen gerufen werden: geschickt wird nur, was neu ist.
+  static Future<void> menueleiste({
+    required bool an,
+    required String oeffnen,
+    required String beenden,
+  }) async {
+    final jetzt = {'an': an, 'oeffnen': oeffnen, 'beenden': beenden};
+    // Nie eingeschaltet: dann erfaehrt der Mac auch nichts davon.
+    if (mapEquals(_leiste, jetzt) || (_leiste == null && !an)) return;
+    _leiste = jetzt;
+    try {
+      await _kanal.invokeMethod<void>('menueleiste', jetzt);
+    } on MissingPluginException {
+      // Kein Mac, oder ein Test.
+    } on PlatformException {
+      // Dann beendet das Schliessen BitDM wie frueher.
+    }
+  }
+
+  @visibleForTesting
+  static void vergissLeiste() => _leiste = null;
 }
 
 /// Andere Apps oeffnen — fuer die Anleitung zum Anstoss-Verteiler.

@@ -1,0 +1,23 @@
+PODS:
+  - FlutterMacOS (1.0.0)
+  - webcrypto (0.0.1):
+    - Flutter
+    - FlutterMacOS
+
+DEPENDENCIES:
+  - FlutterMacOS (from `Flutter/ephemeral`)
+  - webcrypto (from `../apple/webcrypto_leer`)
+
+EXTERNAL SOURCES:
+  FlutterMacOS:
+    :path: Flutter/ephemeral
+  webcrypto:
+    :path: "../apple/webcrypto_leer"
+
+SPEC CHECKSUMS:
+  FlutterMacOS: d0db08ddef1a9af05a5ec4b724367152bb0500b1
+  webcrypto: 89c3c86ab44aa46ae2a9cd79f387ab2927cb460b
+
+PODFILE CHECKSUM: ccde2de01575480426ba5bd488a327762a148df3
+
+COCOAPODS: 1.16.2

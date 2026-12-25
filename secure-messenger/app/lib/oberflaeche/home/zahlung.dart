@@ -202,7 +202,7 @@ extension _Zahlung on _HomeState {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('${t('payReq')} · ${z.waehrung.anzeigename}'.toUpperCase(),
+        Text(gross('${t('payReq')} · ${z.waehrung.anzeigename}'),
             style: mono(size: 9, weight: FontWeight.w600, color: p.accLight, spacing: 1.1)),
         if (z.testnetz != null) _testnetzMarke(z.testnetz!),
         const SizedBox(height: 4),
@@ -223,7 +223,7 @@ extension _Zahlung on _HomeState {
         Text(betrag ?? t('payOpen'),
             key: ValueKey('zahlung-betrag-${m.id}'),
             style: TextStyle(
-                fontSize: betrag == null ? 13 : 16,
+                fontSize: _pt(betrag == null ? 13 : 16),
                 fontWeight: FontWeight.w700,
                 color: betrag == null ? p.muted : p.ink,
                 height: 1.3)),
@@ -234,7 +234,7 @@ extension _Zahlung on _HomeState {
           Text(z.notiz ?? rechnung!.beschreibung!,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, color: p.ink, height: 1.4)),
+              style: TextStyle(fontSize: _pt(12.5), color: p.ink, height: 1.4)),
         ],
         const SizedBox(height: 8),
         // DER QR-CODE ENTSTEHT HIER, auf dem Geraet (zxing2, lib/core/qr_bild.dart)
@@ -323,7 +323,7 @@ extension _Zahlung on _HomeState {
     Widget zeile(String titel, Widget inhalt) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(titel.toUpperCase(),
+            Text(gross(titel),
                 style: mono(size: 9, weight: FontWeight.w600, color: p.dim, spacing: 1.1)),
             const SizedBox(height: 4),
             inhalt,
@@ -331,7 +331,7 @@ extension _Zahlung on _HomeState {
         );
     final ja = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         backgroundColor: p.surf,
         title: Text(t('payAskTitle'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
         content: SingleChildScrollView(
@@ -352,7 +352,7 @@ extension _Zahlung on _HomeState {
                         ),
                       Text(adresseFormatiert(von),
                           key: const ValueKey('zahlung-frage-von'),
-                          style: mono(size: 11.5, color: p.ink, height: 1.45)),
+                          style: _alsKennung(mono(size: 11.5, color: p.ink, height: 1.45))),
                     ]),
                   ),
                 ])),
@@ -362,7 +362,7 @@ extension _Zahlung on _HomeState {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
+                  decoration: _deko(
                       color: p.surf2,
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: p.line)),
@@ -386,7 +386,7 @@ extension _Zahlung on _HomeState {
                     style: mono(size: 13, weight: FontWeight.w600, color: p.ink))),
             if (z.notiz != null)
               zeile(t('payAskNote'),
-                  Text(z.notiz!, style: TextStyle(fontSize: 13, color: p.ink, height: 1.4))),
+                  Text(z.notiz!, style: TextStyle(fontSize: _pt(13), color: p.ink, height: 1.4))),
             Text(t('payAskInfo'), style: mono(size: 11, color: p.muted, height: 1.5)),
           ]),
         ),
@@ -449,7 +449,7 @@ extension _Zahlung on _HomeState {
 
   Future<void> _keineWallet(Zahlungsanfrage z) => showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           backgroundColor: p.surf,
           title: Text(t('payNoWalletTitle'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
           content: Text(t('payNoWallet').replaceFirst('{schema}', z.waehrung.schema),
@@ -473,9 +473,9 @@ extension _Zahlung on _HomeState {
         child: Container(
           key: const ValueKey('zahlung-testnetz'),
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: p.tint, borderRadius: BorderRadius.circular(4), border: Border.all(color: p.tintLine)),
-          child: Text(t('payTestnet').replaceFirst('{n}', netz).toUpperCase(),
+          child: Text(gross(t('payTestnet').replaceFirst('{n}', netz)),
               style: mono(size: 8.5, weight: FontWeight.w600, color: p.tintInk, spacing: 0.8)),
         ),
       );
@@ -492,11 +492,11 @@ extension _Zahlung on _HomeState {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('${t('paySent')} · Bitcoin'.toUpperCase(),
+        Text(gross('${t('paySent')} · Bitcoin'),
             style: mono(size: 9, weight: FontWeight.w600, color: p.accLight, spacing: 1.1)),
         if (b.testnetz != null) _testnetzMarke(b.testnetz!),
         const SizedBox(height: 6),
-        Text(b.betragText, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.ink, height: 1.3)),
+        Text(b.betragText, style: TextStyle(fontSize: _pt(16), fontWeight: FontWeight.w700, color: p.ink, height: 1.3)),
         const SizedBox(height: 4),
         Text(_inGruppen(b.adresse), style: mono(size: 10.5, color: p.ink, height: 1.5)),
         const SizedBox(height: 4),

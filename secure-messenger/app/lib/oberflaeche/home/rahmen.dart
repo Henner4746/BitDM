@@ -132,7 +132,7 @@ extension _Rahmen on _HomeState {
                     // ganzen Rahmen sieht er aus wie ein Dialog, der auf eine
                     // Antwort wartet. Zwei Linien sagen "hier ist die Spalte"
                     // und sonst nichts.
-                    decoration: BoxDecoration(
+                    decoration: _deko(
                       border: Border.symmetric(
                         vertical: BorderSide(color: p.lineSoft),
                       ),
@@ -278,7 +278,7 @@ extension _Rahmen on _HomeState {
   /// (`foregroundDecoration`) und nicht als Rand, damit nichts verrutscht,
   /// wenn man weiterklickt.
   BoxDecoration? _offenStreifen(String id) => _offenDaneben(id)
-      ? BoxDecoration(
+      ? _deko(
           border: Border(left: BorderSide(color: p.accent, width: 3)))
       : null;
 

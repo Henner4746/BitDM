@@ -53,30 +53,51 @@ extension _Notfall on _HomeState {
             : t(knapp ? 'n_notfall.fernKurz' : 'wipeBanner'))
         .replaceFirst('{s}', '${sek < 0 ? 0 : sek}')
         .replaceFirst('{m}', '${(sek / 60).ceil()}');
+    Future<void> stoppe() async {
+      // NUR MIT FRISCHER ANMELDUNG. Sonst haelt jeder, der das entsperrte
+      // Telefon gerade hat, die Loeschung auf, die wegen ihm laeuft.
+      if (!await frischBestaetigt(
+          frage: t('wipeCancelAsk'),
+          // "Abbrechen" hiesse hier zweierlei: die Loeschung oder die Frage.
+          ja: t('n_notfall.fernStoppen'),
+          nein: t('n_notfall.fernWeiter'))) {
+        return;
+      }
+      await st.brichFernloeschungAb();
+      _hinweis(t('wipeCancelled'));
+    }
+
+    if (_apple case final f?) {
+      return Container(
+        key: const ValueKey('fern-banner'),
+        padding: const EdgeInsets.fromLTRB(14, 7, 8, 7),
+        // Rot genug, dass man es nicht uebersieht, und die Schrift bleibt lesbar.
+        decoration: ShapeDecoration(
+            color: f.rot.withValues(alpha: f.dunkel ? 0.3 : 0.16),
+            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18))),
+        child: Row(children: [
+          Zeichen('exclamationmark.triangle.fill', groesse: 14, farbe: f.rotText),
+          const SizedBox(width: 9),
+          Expanded(
+              child: Text(text,
+                  style: systemschrift(12, gewicht: FontWeight.w600, farbe: f.glasText, hoehe: 1.3))),
+          const SizedBox(width: 10),
+          _appleKapsel(t('cancel'), stoppe, haupt: true, klein: true),
+        ]),
+      );
+    }
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: knapp ? 1.2 : 2,
       child: Container(
       key: const ValueKey('fern-banner'),
       margin: EdgeInsets.fromLTRB(17, knapp ? 2 : 8, 17, 0),
       padding: EdgeInsets.all(knapp ? 4 : 11),
-      decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
+      decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
       child: Row(children: [
         Expanded(child: Text(text,
             style: mono(size: 12, weight: FontWeight.w600, color: p.tintInk, height: 1.4))),
         const SizedBox(width: 8),
-        outlineBtn(t('cancel'), () async {
-          // NUR MIT FRISCHER ANMELDUNG. Sonst haelt jeder, der das entsperrte
-          // Telefon gerade hat, die Loeschung auf, die wegen ihm laeuft.
-          if (!await frischBestaetigt(
-              frage: t('wipeCancelAsk'),
-              // "Abbrechen" hiesse hier zweierlei: die Loeschung oder die Frage.
-              ja: t('n_notfall.fernStoppen'),
-              nein: t('n_notfall.fernWeiter'))) {
-            return;
-          }
-          await st.brichFernloeschungAb();
-          _hinweis(t('wipeCancelled'));
-        }, padding: EdgeInsets.all(knapp ? 5 : 8)),
+        outlineBtn(t('cancel'), stoppe, padding: EdgeInsets.all(knapp ? 5 : 8)),
       ]),
       ),
     );
@@ -108,7 +129,7 @@ extension _Notfall on _HomeState {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) => AlertDialog(
+        builder: (ctx, neu) => Rueckfrage(
           key: const ValueKey('fern-einrichten'),
           title: Text(t('wipeTitle')),
           content: SizedBox(
@@ -195,7 +216,7 @@ extension _Notfall on _HomeState {
   /// Einrichten, hier ohne ihn oeffnen zu muessen.
   Future<void> _zeigeFernErklaerung() => showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           key: const ValueKey('fern-erklaerung'),
           title: Text(t('wipeTitle')),
           content: SingleChildScrollView(
@@ -392,7 +413,7 @@ extension _Notfall on _HomeState {
     if (!istPasswort && !letzte) return false;
     return showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('methode-frage'),
         backgroundColor: p.surf,
         title: Text(t(istPasswort ? 'pw' : 'n_notfall.letzteTitel'),
@@ -512,9 +533,12 @@ extension _Notfall on _HomeState {
       titel: t('panicTitle'),
       align: Alignment.center,
       Container(
-        margin: const EdgeInsets.all(22),
+        margin: _apple != null && appleHand ? EdgeInsets.zero : const EdgeInsets.all(22),
         padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(color: p.surf, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.line)),
+        // Auf dem iPhone steht es schon auf Glas ([scrim]).
+        decoration: _apple != null && appleHand
+            ? null
+            : _deko(color: p.surf, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.line)),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           // Der Text rollt, die Knoepfe bleiben stehen: mit grosser Schrift
           // ist er laenger als ein kleines Telefon.

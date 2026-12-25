@@ -59,6 +59,15 @@ class Kern extends FakeMessengerCore {
     if (verbindet) await super.connect();
   }
 
+  /// Ab dann meldet er kein "online" mehr: nach dem gespielten Abbruch versucht
+  /// es die App von selbst wieder.
+  bool ohneNetz = false;
+
+  @override
+  Stream<ConnectionState> get connectionStateChanges => super
+      .connectionStateChanges
+      .where((c) => !ohneNetz || c != ConnectionState.online);
+
   @override
   Future<List<Contact>> getContacts() async =>
       [...await super.getContacts(), ?offen];
@@ -291,6 +300,7 @@ void main() {
       await warte(tester, 20);
     }
     expect(st.verbindung, ConnectionState.online);
+    kern.ohneNetz = true;
     st.verbindung = ConnectionState.disconnected;
     await tester.enterText(
         find.byType(TextField).last, 'zyxwvutsrqponmlkjihgfedcba9876543210');

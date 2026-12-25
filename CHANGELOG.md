@@ -4,6 +4,22 @@ Alle Fassungen der App BitDM. Details und Belege je Funktion:
 [`secure-messenger/docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md).
 Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <https://bitdm.net>.
 
+## Nächste Fassung (noch nicht erschienen)
+
+**BitDM für den Mac: das Thema „Liquid Glass“.** Du findest es unter Einstellungen › Erscheinungsbild, ab macOS 26. Von selbst ist es nicht gewählt.
+
+- BitDM sieht damit aus wie ein Programm von Apple: Seitenleiste, Kopfzeile und Schreibzeile schweben als echtes Glas, und die Nachrichten laufen darunter durch.
+- Schrift, Zeichen und Farben kommen vom Mac. Stellst du ihn auf Dunkel oder änderst die Akzentfarbe, zieht BitDM sofort mit.
+- Chats, Menüs, Fenster, Einstellungen, Einrichtung und Sperrbildschirm haben alle dieselbe Form.
+- Hast du in den Bedienungshilfen „Transparenz reduzieren“ oder „Kontrast erhöhen“ an, bleibt alles deckend.
+- Alle anderen Themen sehen aus wie vorher.
+
+**Außerdem am Mac, in jedem Thema:**
+
+- Ein verdecktes Passwort bekommen auch die Bedienungshilfen nur als Punkte. Bisher konnte VoiceOver oder ein Programm mit diesem Recht es mitlesen.
+- Öffnest du eine Datei aus einem Chat, trägt BitDM ihren Namen nicht mehr unter „Benutzte Objekte“ im Apple-Menü ein. Das Programm, das sie öffnet, tut es vielleicht selbst; das steht jetzt in der Hilfe unter „Was BitDM nicht kann“.
+- Touch ID heißt auch so, und die Menüs oben sind auf Deutsch.
+
 ## 2.3.1 (23.12.2026)
 
 **Kleine Nachbesserungen zu 2.3.0.** Sie wurden bei der großen Prüfung vom 22.12.2026 gefunden, waren aber zu spät für 2.3.0.

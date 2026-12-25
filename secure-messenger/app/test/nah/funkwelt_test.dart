@@ -126,7 +126,9 @@ void main() {
           reason: 'vorher ist der Freund nicht da');
       expect(e.where((x) => x.doppelt), isEmpty);
     }
-  });
+    // Gerechnet wird viel: allein auf dem Linode 27 s, neben anderen Laeufen mehr als die
+    // ueblichen 30.
+  }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('GRUPPE VON VIER: weiterreichen hilft gegen nur direkt', () async {
     final mit = await laeufe(20, (s) => gruppe(lang275, s, abstand: 60));

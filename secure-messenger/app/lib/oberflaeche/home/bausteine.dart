@@ -7,25 +7,36 @@ part of '../home.dart';
 /// Legt das kleine Menue an die Stelle, an der geklickt wurde — und schiebt
 /// es so weit herein, dass es ganz im Fenster steht.
 class _AnDerMaus extends SingleChildLayoutDelegate {
-  const _AnDerMaus(this.stelle);
+  const _AnDerMaus(this.stelle, {this.ueber = false, this.rand = EdgeInsets.zero});
 
   final Offset stelle;
+
+  /// Mit der Unterkante knapp darueber, statt darunter.
+  final bool ueber;
+
+  /// iPhone: Uhr, Balken und Aussparung. Dorthin geht das Menue nicht.
+  final EdgeInsets rand;
 
   /// So viel bleibt bis zum Fensterrand frei.
   static const _luft = 8.0;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints c) =>
-      BoxConstraints.loose(c.biggest).deflate(const EdgeInsets.all(_luft));
+      BoxConstraints.loose(c.biggest).deflate(rand + const EdgeInsets.all(_luft));
 
   @override
   Offset getPositionForChild(Size platz, Size kind) => Offset(
-        math.max(_luft, math.min(stelle.dx, platz.width - kind.width - _luft)),
-        math.max(_luft, math.min(stelle.dy, platz.height - kind.height - _luft)),
+        math.max(rand.left + _luft,
+            math.min(stelle.dx, platz.width - rand.right - kind.width - _luft)),
+        math.max(
+            rand.top + _luft,
+            math.min(ueber ? stelle.dy - kind.height - _luft : stelle.dy,
+                platz.height - rand.bottom - kind.height - _luft)),
       );
 
   @override
-  bool shouldRelayout(_AnDerMaus alt) => alt.stelle != stelle;
+  bool shouldRelayout(_AnDerMaus alt) =>
+      alt.stelle != stelle || alt.ueber != ueber || alt.rand != rand;
 }
 
 /// Fristen, die die Oberflaeche anbietet. null = aus.
@@ -89,22 +100,35 @@ extension _Bausteine on _HomeState {
   /// Emoji-Satz des Telefons faellt darin heraus und sieht auf jedem
   /// Hersteller anders aus.
   Widget marke(String text) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-        decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: p.tintLine)),
-        child: Text(text.toUpperCase(),
+        padding: EdgeInsets.symmetric(horizontal: _apple == null ? 5 : 7, vertical: 2),
+        decoration: _deko(
+            color: _apple == null ? null : p.tint,
+            borderRadius: BorderRadius.circular(_apple == null ? 4 : 99),
+            border: _apple == null ? Border.all(color: p.tintLine) : null),
+        child: Text(gross(text),
             style: mono(size: 8, weight: FontWeight.w600, color: p.accLight, spacing: 0.9)),
       );
 
   /// Die Wahl-Markierung einer Umfrage-Antwort: gezeichnet, nicht als
   /// Unicode-Zeichen — Kreis fuer Einzelwahl, Kaestchen fuer Mehrfachwahl.
-  Widget wahlZeichen(bool gewaehlt, bool mehrfach, Key key) => Container(
+  Widget wahlZeichen(bool gewaehlt, bool mehrfach, Key key) => _apple != null
+      ? SizedBox(
+          key: key,
+          width: 18,
+          height: 18,
+          child: Center(
+              child: Zeichen(
+                  mehrfach
+                      ? (gewaehlt ? 'checkmark.square.fill' : 'square')
+                      : (gewaehlt ? 'checkmark.circle.fill' : 'circle'),
+                  groesse: 14,
+                  farbe: p.accLight)))
+      : Container(
         key: key,
         width: 14,
         height: 14,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
+        decoration: _deko(
           shape: mehrfach ? BoxShape.rectangle : BoxShape.circle,
           borderRadius: mehrfach ? BorderRadius.circular(3) : null,
           border: Border.all(color: p.accLight, width: 1.4),
@@ -113,7 +137,7 @@ extension _Bausteine on _HomeState {
             ? Container(
                 width: 7,
                 height: 7,
-                decoration: BoxDecoration(
+                decoration: _deko(
                   color: p.accLight,
                   shape: mehrfach ? BoxShape.rectangle : BoxShape.circle,
                   borderRadius: mehrfach ? BorderRadius.circular(1.5) : null,
@@ -125,18 +149,62 @@ extension _Bausteine on _HomeState {
   /// Die Zahl der ungelesenen Nachrichten als Pille — leer, wenn keine.
   Widget ungelesenMarke(int zahl) => zahl <= 0
       ? const SizedBox(height: 16)
+      : _apple != null
+      ? _appleZahl(zahl)
       : Container(
           key: const ValueKey('ungelesen-zahl'),
           constraints: const BoxConstraints(minWidth: 18),
           height: 18,
           padding: const EdgeInsets.symmetric(horizontal: 5),
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: p.accent, borderRadius: BorderRadius.circular(99)),
+          decoration: _deko(color: p.accent, borderRadius: BorderRadius.circular(99)),
           child: Text(zahl > 99 ? '99+' : '$zahl',
               // In 18 Punkten Hoehe passt keine doppelte Schrift.
               textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
               style: mono(size: 9.5, weight: FontWeight.w700, color: p.onAcc, height: 1)),
         );
+
+  /// Eine Flaeche mit Rand und runden Ecken.
+  ///
+  /// IM THEMA "LIQUID GLASS" OHNE RAHMEN und runder: dort trennt die Fuellung, nicht
+  /// die Linie. Alle anderen bekommen genau, was dasteht.
+  BoxDecoration _deko(
+      {Color? color,
+      BorderRadius? borderRadius,
+      BoxBorder? border,
+      BoxShape shape = BoxShape.rectangle}) {
+    final f = _apple;
+    if (f == null) {
+      return BoxDecoration(color: color, borderRadius: borderRadius, border: border, shape: shape);
+    }
+    final rahmen = border is Border && border.isUniform && border.top.style != BorderStyle.none;
+    final r = borderRadius?.topLeft.x ?? 0;
+    return BoxDecoration(
+      color: color ?? (rahmen ? (_palDarin?.surf2 ?? f.fuellZart) : null),
+      shape: shape,
+      border: rahmen ? null : border,
+      borderRadius: borderRadius == null || !rahmen && r != 4
+          ? borderRadius
+          : BorderRadius.circular(switch (r) { <= 4 => 9, <= 8 => 12, <= 14 => 16, _ => r }),
+    );
+  }
+
+  /// Rand und Flaeche einer Leiste ueber der Schreibzeile. In "Liquid Glass" liegt sie
+  /// schon auf einer eigenen Tafel und bringt nichts mit.
+  EdgeInsets _leistenRand([EdgeInsets sonst = const EdgeInsets.fromLTRB(17, 0, 17, 8)]) =>
+      _apple == null ? sonst : EdgeInsets.zero;
+
+  BoxDecoration? _leistenDeko({Color? color, BorderRadius? borderRadius, BoxBorder? border}) =>
+      _apple == null ? _deko(color: color, borderRadius: borderRadius, border: border) : null;
+
+  /// Ein Zeichen, das der Entwurf als Buchstaben setzt. In "Liquid Glass" ist es ein
+  /// SF Symbol ([sf]).
+  Widget _symbol(String text, String sf, TextStyle stil, {TextScaler? textScaler}) => _apple == null
+      ? Text(text, textScaler: textScaler, style: stil)
+      : Zeichen(sf,
+          groesse: math.min(16, (stil.fontSize ?? 14) * 0.8),
+          gewicht: Gewicht.mittel,
+          farbe: stil.color ?? p.muted);
 
   // ---- small UI atoms ----
   //
@@ -151,11 +219,23 @@ extension _Bausteine on _HomeState {
   /// stand auf einem kleinen Telefon "WIEDERHERST" und darunter "ELLEN"
   /// (Nachttest r10, 22.12.2026).
   Widget h2(String s, {double size = 26, double neben = 0}) {
-    TextStyle stil(double g) =>
-        doto(size: g, weight: FontWeight.w700, color: p.ink, spacing: 0.4, height: 1.1);
+    if (_apple != null && !appleHand) {
+      return _ausserhalb(Semantics(
+          container: true,
+          header: true,
+          child: Text(s, style: doto(size: size, weight: FontWeight.w700, color: p.ink, height: 1.2))));
+    }
+    // UNTER DEM FINGER APPLES DREI TITEL: gross, 1 und 2. Auch dort bricht kein Wort um.
+    // Auf einer Seite ([_mitSchirm]) der grosse, in einem Blatt der kleinere.
+    if (_apple != null) {
+      size = size >= 26 || _schirmDarin != null ? 34 : size >= 22 ? 28 : 22;
+    }
+    TextStyle stil(double g) => _apple != null
+        ? systemschrift(g, genau: true, gewicht: FontWeight.w700, farbe: p.ink, hoehe: 1.2)
+        : doto(size: g, weight: FontWeight.w700, color: p.ink, spacing: 0.4, height: 1.1);
     final platz = math.max(80.0, MediaQuery.sizeOf(context).width - 44 - neben);
     var breit = 0.0;
-    for (final wort in s.toUpperCase().split(RegExp(r'[\s-]+'))) {
+    for (final wort in gross(s).split(RegExp(r'[\s-]+'))) {
       final m = TextPainter(
           text: TextSpan(text: wort, style: stil(size)),
           textDirection: TextDirection.ltr,
@@ -165,21 +245,24 @@ extension _Bausteine on _HomeState {
       breit = math.max(breit, m.width);
       m.dispose();
     }
-    return Semantics(
+    final fertig = Semantics(
       container: true,
       header: true,
-      child: Text(s.toUpperCase(),
+      child: Text(gross(s),
           semanticsLabel: s,
           style: stil(breit > platz ? (size * platz / breit).floorToDouble() : size)),
     );
+    return _apple == null ? fertig : _ausserhalb(fertig);
   }
 
-  Widget label6(String s) => Padding(
+  Widget label6(String s) => _apple != null
+      ? _ausserhalb(_appleUeberschrift(s))
+      : Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Semantics(
           container: true,
           header: true,
-          child: Text(s.toUpperCase(), semanticsLabel: s, style: mono(size: 10, color: p.dim, spacing: 1.8)),
+          child: Text(gross(s), semanticsLabel: s, style: mono(size: 10, color: p.dim, spacing: 1.8)),
         ),
       );
 
@@ -190,6 +273,9 @@ extension _Bausteine on _HomeState {
   /// gehoeren Fuellung und Rahmen zusammen, `accent` allein trifft es nicht.
   Widget outlineBtn(String labelTxt, VoidCallback? onTap,
       {bool accent = true, double fontSize = 12, EdgeInsets? padding, FontWeight weight = FontWeight.w600, Color? textColor, Color? fuellung, Color? rahmen}) {
+    if (_apple != null) {
+      return _appleKnopfWie(labelTxt, onTap, accent: accent, padding: padding, fuellung: fuellung);
+    }
     // RUECKMELDUNG OHNE LAYOUT: nur Rahmenfarbe und Fuellung wechseln, nie
     // Rahmenbreite oder Abstand. Ein Fokusring aussen herum haette jeden Knopf
     // im Fenster um 3 px verschoben — auch auf den vier fertigen
@@ -206,7 +292,7 @@ extension _Bausteine on _HomeState {
         child: ExcludeSemantics(child: Container(
           padding: padding ?? const EdgeInsets.symmetric(vertical: 13),
           alignment: Alignment.center,
-          decoration: BoxDecoration(
+          decoration: _deko(
             color: fokus ? p.wash : fuellung,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
@@ -214,7 +300,7 @@ extension _Bausteine on _HomeState {
                     ? p.accHover
                     : (rahmen ?? (accent ? p.accent : p.line))),
           ),
-          child: Text(labelTxt.toUpperCase(),
+          child: Text(gross(labelTxt),
               // Bricht eine lange Beschriftung um, bleibt sie mittig.
               textAlign: TextAlign.center,
               style: mono(size: fontSize, weight: weight, color: textColor ?? (accent ? p.ink : p.muted), spacing: fontSize * 0.12)),
@@ -260,14 +346,22 @@ extension _Bausteine on _HomeState {
   /// Bildschirm, der es zeigt, der sichtbare Weg zurueck, und heisst deshalb
   /// ohne Angabe "Zurueck"; jedes andere Zeichen braucht einen eigenen Namen.
   Widget iconBtn(String glyph, VoidCallback onTap, {Color? color, double fontSize = 15, String? name}) =>
-      _knopfAnsage(name ?? (glyph == '‹' ? t('barrierefreiheit_semantik.zurueck') : glyph), true, _Bedienbar(
+      _apple != null
+      // NEBEN DER SEITENLEISTE STEHT DER WEG ZURUECK SCHON OBEN in der
+      // Titelzone ([_appleSeitenKopf]).
+      ? (glyph == '‹' && color == null && _appleImInneren
+          ? const SizedBox.shrink()
+          : _appleZeichenKnopf(glyph == '‹' ? 'chevron.left' : glyph,
+              name ?? t('barrierefreiheit_semantik.zurueck'), onTap,
+              farbe: color))
+      : _knopfAnsage(name ?? (glyph == '‹' ? t('barrierefreiheit_semantik.zurueck') : glyph), true, _Bedienbar(
         imFenster: _imFenster,
         onTap: onTap,
         bau: (ueber, fokus) => Masse.trefferflaeche(
           onTap: onTap,
           child: ExcludeSemantics(child: Container(
             width: 30, height: 30, alignment: Alignment.center,
-            decoration: BoxDecoration(
+            decoration: _deko(
                 color: fokus ? p.wash : null,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
@@ -292,25 +386,27 @@ extension _Bausteine on _HomeState {
             padding: const EdgeInsets.only(top: 7),
             child: Container(
                 width: 5, height: 5,
-                decoration: BoxDecoration(color: p.accent, borderRadius: BorderRadius.circular(1))),
+                decoration: _deko(color: p.accent, borderRadius: BorderRadius.circular(1))),
           ),
           const SizedBox(width: 10),
           Expanded(child: Text(s, style: mono(size: 12, color: p.dim))),
         ]),
       );
 
-  Widget smallBtn(String labelTxt, VoidCallback onTap) => _knopfAnsage(labelTxt, true, _Bedienbar(
+  Widget smallBtn(String labelTxt, VoidCallback onTap) => _apple != null
+      ? _appleKapsel(labelTxt, onTap, klein: true)
+      : _knopfAnsage(labelTxt, true, _Bedienbar(
         imFenster: _imFenster,
         onTap: onTap,
         bau: (ueber, fokus) => Masse.trefferflaeche(
           onTap: onTap,
           child: ExcludeSemantics(child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-            decoration: BoxDecoration(
+            decoration: _deko(
                 color: fokus ? p.wash : null,
                 borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: ueber || fokus ? p.accHover : p.line)),
-            child: Text(labelTxt.toUpperCase(),
+            child: Text(gross(labelTxt),
                 style: mono(
                     size: 11,
                     weight: FontWeight.w400,
@@ -353,7 +449,7 @@ extension _Bausteine on _HomeState {
   Widget _webKasten(String text, String? knopf, {bool hervor = false}) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(11),
-        decoration: BoxDecoration(
+        decoration: _deko(
             color: p.tint,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: p.tintLine)),
@@ -375,14 +471,16 @@ extension _Bausteine on _HomeState {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            height: 3,
-            decoration: BoxDecoration(
-                color: p.line, borderRadius: BorderRadius.circular(2)),
+            width: _apple == null ? null : double.infinity,
+            height: _apple == null ? 3 : 4,
+            decoration: _deko(
+                color: _apple == null ? p.line : p.ink.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(2)),
             child: FractionallySizedBox(
               alignment: Alignment.centerLeft,
               widthFactor: anteil.clamp(0.0, 1.0),
               child: Container(
-                decoration: BoxDecoration(
+                decoration: _deko(
                     color: p.accent, borderRadius: BorderRadius.circular(2)),
               ),
             ),
@@ -408,6 +506,7 @@ extension _Bausteine on _HomeState {
   /// ist; ihr Name ist der Text darin. [knopf] ist nur fuer [toggleRow]
   /// abschaltbar: die sagt "Schalter, an" und braucht keinen zweiten Knoten.
   Widget settingCard({required Widget child, VoidCallback? onTap, bool knopf = true}) {
+    if (_apple != null) return _appleZeile(child, onTap, knopf: knopf);
     Widget karte(bool ueber, bool fokus) => Container(
           width: double.infinity,
           padding: const EdgeInsets.all(11),
@@ -416,7 +515,7 @@ extension _Bausteine on _HomeState {
           // beim Ueberfahren um 1 px eingerueckt. `p.wash` liegt UEBER der
           // Flaeche und ersetzt sie nicht (er ist durchscheinend, 0x24/0x1F in
           // data.dart), sonst waere die Karte beim Ueberfahren verschwunden.
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: ueber || fokus
                   ? Color.alphaBlend(p.wash, p.surf2)
                   : p.surf2,
@@ -435,14 +534,27 @@ extension _Bausteine on _HomeState {
   }
 
   Widget settingHead(String title, String sub) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: TextStyle(fontSize: 13.5, color: p.ink)),
+        Text(title, style: _zeilenTitel),
+        if (_apple != null) const SizedBox(height: 2),
         Text(sub, style: mono(size: 11, color: p.dim)),
       ]);
 
+  /// Der Name einer Zeile in den Einstellungen.
+  TextStyle get _zeilenTitel => _apple == null
+      ? TextStyle(fontSize: 13.5, color: p.ink)
+      : systemschrift(13, farbe: p.ink, hoehe: 1.25);
+
+  /// Das "›" am Ende einer Zeile, die weiterfuehrt.
+  Widget get _weiterPfeil => ExcludeSemantics(
+      child: _apple == null
+          ? Text('›', style: TextStyle(fontSize: 18, color: p.dim))
+          : Zeichen('chevron.right', groesse: 11, gewicht: Gewicht.halbfett, farbe: p.dim));
+
   Widget segmented(List<String> keys, List<String> labels, String cur, ValueChanged<String> onPick) {
+    if (_apple != null) return _appleSegmente(keys, labels, cur, onPick);
     return Container(
       padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: p.bg, borderRadius: BorderRadius.circular(8)),
+      decoration: _deko(color: p.bg, borderRadius: BorderRadius.circular(8)),
       child: Row(children: [
         for (int i = 0; i < keys.length; i++)
           Expanded(
@@ -457,7 +569,7 @@ extension _Bausteine on _HomeState {
                   margin: EdgeInsets.only(right: i < keys.length - 1 ? 3 : 0),
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
+                  decoration: _deko(
                       color: cur == keys[i]
                           ? p.tint
                           : (ueber || fokus ? p.wash : Colors.transparent),
@@ -493,10 +605,12 @@ extension _Bausteine on _HomeState {
   /// `toggled` setzt in Android die Merkmale "checkable" und "checked"; die
   /// Vorlesefunktion sagt dann von sich aus "an" oder "aus" dazu. `container`
   /// haelt den Knoten beisammen — sonst verschmilzt der Zustand mit der
-  /// Nachbarzeile und haengt an beiden.
+  /// Nachbarzeile und haengt an beiden. `enabled` braucht das iPhone: ohne
+  /// Angabe haelt es einen Schalter fuer abgeschaltet (25.12.2026).
   Widget toggleRow(String title, String sub, bool on, VoidCallback onTap) =>
       Semantics(
         toggled: on,
+        enabled: true,
         container: true,
         child: settingCard(
           onTap: onTap,
@@ -504,17 +618,19 @@ extension _Bausteine on _HomeState {
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: TextStyle(fontSize: 13.5, color: p.ink)),
+                Text(title, style: _zeilenTitel),
+                if (_apple != null) const SizedBox(height: 2),
                 Text(sub, style: mono(size: 11, color: p.dim)),
               ]),
             ),
             const SizedBox(width: 12),
+            if (_apple != null) _appleSchalter(on) else
             AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               width: 40, height: 22, padding: const EdgeInsets.all(2),
               alignment: on ? Alignment.centerRight : Alignment.centerLeft,
-              decoration: BoxDecoration(color: on ? p.tint : p.surf, borderRadius: BorderRadius.circular(99), border: Border.all(color: on ? p.accent : p.line)),
-              child: Container(width: 16, height: 16, decoration: BoxDecoration(color: on ? p.accLight : p.muted, shape: BoxShape.circle)),
+              decoration: _deko(color: on ? p.tint : p.surf, borderRadius: BorderRadius.circular(99), border: Border.all(color: on ? p.accent : p.line)),
+              child: Container(width: 16, height: 16, decoration: _deko(color: on ? p.accLight : p.muted, shape: BoxShape.circle)),
             ),
           ]),
         ),
@@ -539,9 +655,40 @@ extension _Bausteine on _HomeState {
   /// EIN INHALT FUER BEIDES. Bis 2.2.0 kam auch am Rechner das Telefonblatt,
   /// quer ueber den unteren Fensterrand und weit weg vom Zeiger. Die Eintraege
   /// sind dieselben; nur wo sie stehen, haengt am Zeiger.
-  void _zeigeMenue(WidgetBuilder inhalt, {Offset? stelle, double breite = 280}) {
+  ///
+  /// [ueber] ist die linke obere Ecke eines Knopfes, ueber dem es aufgehen soll.
+  void _zeigeMenue(WidgetBuilder inhalt, {Offset? stelle, Offset? ueber, double breite = 280}) {
     _tastaturBleibtZu();
-    if (stelle != null && _imFenster) {
+    // AUF DEM IPHONE GEHT ES DORT AUF, WO DER FINGER IST, wie bei Apple. Nur in "Liquid
+    // Glass"; sonst bleibt es das Blatt von unten.
+    if ((stelle ?? ueber) != null && (_imFenster || _apple != null && appleHand)) {
+      if (_apple != null) {
+        unawaited(showGeneralDialog<void>(
+          context: context,
+          barrierDismissible: true,
+          barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+          barrierColor: Colors.transparent,
+          transitionDuration: Duration(milliseconds: appleHand ? 280 : 90),
+          // Auf dem iPhone blendet das Glas selbst ([GlasTafel.blende]).
+          transitionBuilder: appleHand ? (_, _, _, kind) => kind : null,
+          pageBuilder: (ctx, _, _) => GlasMenue(
+              key: const ValueKey('maus-menue'),
+              platz: _AnDerMaus((stelle ?? ueber)!,
+                  ueber: ueber != null,
+                  rand: appleHand ? MediaQuery.viewPaddingOf(ctx) : EdgeInsets.zero),
+              // MIT DER SCHRIFT BREITER: sonst braeche "Fotos auswählen" mitten im Wort um.
+              breite: appleHand
+                  ? math.min(
+                      MediaQuery.sizeOf(ctx).width - 24,
+                      math.max(250, breite * 1.02) *
+                          (MediaQuery.textScalerOf(ctx).scale(17) / 17).clamp(1, 1.6))
+                  : breite,
+              child: appleHand
+                  ? RolltMitRand(child: Padding(padding: const EdgeInsets.all(8), child: inhalt(ctx)))
+                  : Padding(padding: const EdgeInsets.all(5), child: inhalt(ctx))),
+        ));
+        return;
+      }
       unawaited(showGeneralDialog<void>(
         context: context,
         barrierDismissible: true,
@@ -550,7 +697,7 @@ extension _Bausteine on _HomeState {
         barrierColor: Colors.transparent,
         transitionDuration: const Duration(milliseconds: 90),
         pageBuilder: (ctx, _, _) => CustomSingleChildLayout(
-          delegate: _AnDerMaus(stelle),
+          delegate: _AnDerMaus((stelle ?? ueber)!, ueber: ueber != null),
           child: Material(
             key: const ValueKey('maus-menue'),
             color: p.surf,
@@ -565,7 +712,7 @@ extension _Bausteine on _HomeState {
       ));
       return;
     }
-    showModalBottomSheet<void>(
+    zeigeBlatt<void>(
       context: context,
       backgroundColor: p.surf,
       // HOEHER ALS DIE VORGABE, WENN NOETIG. Ohne das darf ein Blatt nur
@@ -575,6 +722,26 @@ extension _Bausteine on _HomeState {
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
       builder: inhalt,
+    );
+  }
+
+  /// Eine Zeile in einem Menue. [tun] null: abgeschaltet, grau und ohne Wirkung.
+  /// [zeichen] steht nur im Thema "Liquid Glass" davor.
+  Widget _menueZeile(BuildContext ctx, String text, VoidCallback? tun,
+      {String? zeichen, bool warnend = false}) {
+    void los() {
+      Navigator.pop(ctx);
+      tun!();
+    }
+
+    if (_apple != null) return _appleMenueZeile(text, tun == null ? null : los, zeichen, warnend);
+    return InkWell(
+      onTap: tun == null ? null : los,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        child: Text(text,
+            style: mono(size: 13.5, color: tun == null ? p.dim : warnend ? p.tintInk : p.ink)),
+      ),
     );
   }
 
@@ -595,7 +762,53 @@ extension _Bausteine on _HomeState {
   /// Das Danebentippen steht nicht im Vorlesebaum: es waere ein namenloser
   /// Halt ueber den ganzen Bildschirm. Jedes Blatt hat unten seinen Knopf, und
   /// die Zurueck-Geste schliesst es auch.
-  Widget scrim(Widget child, {required String titel, Alignment align = Alignment.bottomCenter, VoidCallback? onTapOutside}) {
+  ///
+  /// [bogen]: auf dem iPhone in "Liquid Glass" ueber die ganze Hoehe, [child] ist dann ein
+  /// [HandBogen].
+  Widget scrim(Widget child, {required String titel, Alignment align = Alignment.bottomCenter, VoidCallback? onTapOutside, bool bogen = false}) {
+    if (_apple != null && appleHand) {
+      return Positioned.fill(
+        child: BlockSemantics(
+          child: Semantics(
+            scopesRoute: true,
+            namesRoute: true,
+            explicitChildNodes: true,
+            label: titel,
+            child: HandUeberlager(
+                grund: p.scrim,
+                mitte: align == Alignment.center,
+                bogen: bogen,
+                zu: onTapOutside,
+                child: child),
+          ),
+        ),
+      );
+    }
+    if (_apple != null) {
+      return Positioned.fill(
+        child: BlockSemantics(
+          child: Semantics(
+            scopesRoute: true,
+            namesRoute: true,
+            explicitChildNodes: true,
+            label: titel,
+            child: _Einblenden(
+              child: Stack(fit: StackFit.expand, children: [
+                GestureDetector(
+                    excludeFromSemantics: true,
+                    onTap: onTapOutside,
+                    child: ColoredBox(color: p.scrim)),
+                GlasBlatt(
+                  child: Center(
+                      child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 480), child: child)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
     return Positioned.fill(
       child: BlockSemantics(
         child: Semantics(
@@ -632,13 +845,39 @@ extension _Bausteine on _HomeState {
   ///
   /// 85 Prozent, damit oben ein Streifen frei bleibt: dort tippt man hin, um
   /// abzubrechen, und ohne ihn faende man diesen Weg nicht.
-  Widget sheetCard({required List<Widget> children}) => ConstrainedBox(
+  Widget sheetCard({required List<Widget> children}) => _apple != null && appleHand
+      ? SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                // Den Griff bringt das Blatt selbst mit ([zeigeBlatt]).
+                children: [for (final k in children) if (!_istGriff(k)) k]),
+          ),
+        )
+      : _apple != null
+      ? Padding(
+          padding: const EdgeInsets.symmetric(vertical: 40),
+          child: GlasTafel(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  // Der Griff zum Herunterziehen gehoert ans Telefon.
+                  children: [for (final k in children) if (!_istGriff(k)) k]),
+            ),
+          ),
+        )
+      : ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
         child: Container(
           width: double.infinity,
-          decoration: BoxDecoration(color: p.surf, borderRadius: const BorderRadius.vertical(top: Radius.circular(14)), border: Border.all(color: p.line)),
+          decoration: _deko(color: p.surf, borderRadius: const BorderRadius.vertical(top: Radius.circular(14)), border: Border.all(color: p.line)),
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
                 22, 22, 22, 22 + MediaQuery.of(context).padding.bottom),
@@ -646,6 +885,9 @@ extension _Bausteine on _HomeState {
           ),
         ),
       );
+
+  static bool _istGriff(Widget w) =>
+      w is Center && w.child is Container && (w.child! as Container).constraints?.maxHeight == 3;
 
   /// Entsorgt Eingabefelder eines Dialogs ERST NACH seiner Schliess-Animation.
   ///
@@ -670,7 +912,7 @@ extension _Bausteine on _HomeState {
           Flexible(child: Text(k, style: mono(size: 12, color: p.muted))),
           const SizedBox(width: 16),
           // Bricht um, statt bei grosser Schrift rechts hinauszulaufen.
-          Flexible(child: Text(v, textAlign: TextAlign.end, style: mono2 ? doto(size: 12, weight: FontWeight.w600, color: p.ink, spacing: 0.8) : TextStyle(fontSize: 12, color: p.ink))),
+          Flexible(child: Text(v, textAlign: TextAlign.end, style: mono2 ? _alsKennung(doto(size: 12, weight: FontWeight.w600, color: p.ink, spacing: 0.8)) : TextStyle(fontSize: _pt(12), color: p.ink))),
         ])),
       );
 
@@ -684,21 +926,26 @@ extension _Bausteine on _HomeState {
       TextInputAction? weiter,
       VoidCallback? beiFertig,
       VoidCallback? beiAenderung}) {
+    final feld = _nacktesGeheimFeld(ctl, hinweis,
+        feldKey: feldKey,
+        aktiv: aktiv,
+        nurZahlen: nurZahlen,
+        rahmenlos: true,
+        fokus: fokus,
+        weiter: weiter,
+        beiFertig: beiFertig,
+        beiAenderung: beiAenderung);
+    if (_apple != null) {
+      return _appleFeldkasten(
+          child: Padding(padding: EdgeInsets.only(left: mass(12, 14)), child: feld));
+    }
     return Container(
-      decoration: BoxDecoration(
+      decoration: _deko(
           color: p.surf2,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: p.line)),
       padding: const EdgeInsets.only(left: 12),
-      child: _nacktesGeheimFeld(ctl, hinweis,
-          feldKey: feldKey,
-          aktiv: aktiv,
-          nurZahlen: nurZahlen,
-          rahmenlos: true,
-          fokus: fokus,
-          weiter: weiter,
-          beiFertig: beiFertig,
-          beiAenderung: beiAenderung),
+      child: feld,
     );
   }
 
@@ -755,10 +1002,12 @@ extension _Bausteine on _HomeState {
   /// Der Akzent bleibt dem vorbehalten, was schiefging oder Aufmerksamkeit
   /// braucht. Ruhige Hinweise bekommen die gewoehnliche Umrandung — sie
   /// stehen da, ohne zu rufen.
-  Widget _hinweisKasten(String text, {bool warnend = true}) => Container(
+  Widget _hinweisKasten(String text, {bool warnend = true}) => _apple != null
+      ? _appleHinweis(text, warnend: warnend)
+      : Container(
         width: double.infinity,
         padding: const EdgeInsets.all(Masse.innen),
-        decoration: BoxDecoration(
+        decoration: _deko(
             color: warnend ? p.tint : p.surf2,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: warnend ? p.tintLine : p.line)),
@@ -779,7 +1028,7 @@ extension _Bausteine on _HomeState {
           width: 22,
           height: 22,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: p.tint,
               borderRadius: BorderRadius.circular(11),
               border: Border.all(color: p.tintLine)),
@@ -789,7 +1038,7 @@ extension _Bausteine on _HomeState {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(titel, style: TextStyle(fontSize: 13.5, color: p.ink)),
+            Text(titel, style: _zeilenTitel),
             const SizedBox(height: 3),
             Text(text, style: mono(size: 11.5, color: p.muted, height: 1.5)),
             if (knoepfe.isNotEmpty) ...[
@@ -803,15 +1052,17 @@ extension _Bausteine on _HomeState {
   }
 
   /// Ein kleiner Knopf innerhalb einer Anleitung.
-  Widget _kleinerKnopf(String text, VoidCallback tun) => _knopfAnsage(text, true, Masse.trefferflaeche(
+  Widget _kleinerKnopf(String text, VoidCallback tun) => _apple != null
+      ? _appleKapsel(text, tun, klein: true)
+      : _knopfAnsage(text, true, Masse.trefferflaeche(
         onTap: tun,
         child: ExcludeSemantics(child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: p.surf,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(color: p.line)),
-          child: Text(text.toUpperCase(),
+          child: Text(gross(text),
               style: mono(
                   size: 10,
                   weight: FontWeight.w500,

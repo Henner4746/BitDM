@@ -681,12 +681,19 @@ class ChatRepository {
     String? lies(String k) => db.meta('$_praefix$k');
     final dauer = int.tryParse(lies('lifetime_seconds') ?? '');
     return AppPreferences(
-      thema: (lies('thema') ?? '').isEmpty ? 'nocturne' : lies('thema')!,
+      // DER SCHALTER "LIQUID GLASS" (nur in der Mac-Vorschau vom Dezember 2026) ist
+      // seither ein Thema: wer ihn an hatte, bekommt es.
+      thema: lies('glas') == '1'
+          ? 'liquidGlass'
+          : (lies('thema') ?? '').isEmpty
+              ? 'nocturne'
+              : lies('thema')!,
       themaWandern: int.tryParse(lies('thema_wandern') ?? '') ?? 0,
       schriftGroesse: const ['normal', 'gross', 'sehrgross'].contains(lies('schrift_groesse'))
           ? lies('schrift_groesse')!
           : 'normal',
       hoherKontrast: lies('hoher_kontrast') == '1',
+      menueleiste: lies('menueleiste') != '0',
       sprache: (lies('sprache') ?? '').isEmpty ? null : lies('sprache'),
       entschluesseln: lies('entschluesseln') != '0',
       tor: lies('tor') == '1',
@@ -737,6 +744,8 @@ class ChatRepository {
       setze('thema_wandern', '${p.themaWandern}');
       setze('schrift_groesse', p.schriftGroesse);
       setze('hoher_kontrast', p.hoherKontrast ? '1' : '0');
+      setze('glas', '0');
+      setze('menueleiste', p.menueleiste ? '1' : '0');
       setze('sprache', p.sprache ?? '');
       setze('entschluesseln', p.entschluesseln ? '1' : '0');
       setze('tor', p.tor ? '1' : '0');

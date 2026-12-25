@@ -55,6 +55,26 @@ for n in (192, 512):
     g.save(web / f'icons/Icon-maskable-{n}.png')
 print('web     : favicon 32 klein, 192, 512, maskierbar 192+512')
 
+# iPhone: randlos und ohne Durchsicht, iOS schneidet die Ecken selbst.
+ios = APP / 'ios/Runner/Assets.xcassets/AppIcon.appiconset'
+for datei in sorted(ios.glob('Icon-App-*.png')):
+    mass, faktor = datei.stem.removeprefix('Icon-App-').split('@')
+    n = round(float(mass.split('x')[0]) * int(faktor.rstrip('x')))
+    g = Image.new('RGB', (n, n), f1.GRUND[:3])
+    z = klein(n) if n <= 32 else gross(n)
+    g.paste(z, (0, 0), z)
+    g.save(datei)
+# Mac: die Kachel mit Rand ringsum, wie es Apples Raster verlangt (824 von
+# 1024). Vollflaechig waere sie im Dock groesser als alle anderen.
+mac = APP / 'macos/Runner/Assets.xcassets/AppIcon.appiconset'
+for n in (16, 32, 64, 128, 256, 512, 1024):
+    innen = round(n * 824 / 1024)
+    g = Image.new('RGBA', (n, n), (0, 0, 0, 0))
+    z = klein(innen) if n <= 32 else gross(innen)
+    g.paste(z, ((n - innen) // 2, (n - innen) // 2), z)
+    g.save(mac / f'app_icon_{n}.png')
+print('apple   : iPhone randlos (20-1024), Mac mit Rand (16-1024)')
+
 gross(512).save(APP / 'fastlane/metadata/android/en-US/images/icon.png')
 print('fastlane: icon.png 512 (F-Droid-Eintrag)')
 

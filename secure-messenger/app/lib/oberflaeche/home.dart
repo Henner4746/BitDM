@@ -9,12 +9,15 @@ import 'dart:async';
 import 'dart:convert' show utf8;
 import 'dart:io' show File, IOException, Platform, Process;
 import 'dart:math' as math;
+import 'dart:ui' as ui show Gradient;
 import 'package:flutter/foundation.dart'
     show kDebugMode, kIsWeb, defaultTargetPlatform, listEquals, TargetPlatform, setEquals;
-import 'package:flutter/gestures.dart' show GestureBinding, PointerScrollEvent;
-import 'package:flutter/material.dart' hide ConnectionState;
+import 'package:flutter/gestures.dart' show DragStartBehavior, GestureBinding, PointerScrollEvent;
+import 'package:flutter/material.dart' hide ConnectionState, showDialog;
 import 'package:flutter/widgets.dart' as flutter show ConnectionState;
-import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/rendering.dart' show BoxHitTestResult, BoxParentData, RenderShiftedBox;
+import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation, Tolerance;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction, OrdinalSortKey;
 import 'package:flutter/services.dart';
 import '../app_state.dart';
 import '../core/messenger_core.dart';
@@ -48,14 +51,17 @@ import '../core/einladung.dart';
 import '../core/einladung_eingang.dart';
 import '../core/empfang.dart';
 import '../core/freund_einladen.dart';
+import '../core/feldnamen.dart';
 import '../core/fenster.dart';
 import '../core/fenster_fokus.dart';
+import '../core/glas.dart';
 import '../core/geheime_ablage.dart';
 import '../core/fern_codewort.dart';
 import '../core/meldung.dart';
 import '../core/push.dart';
 import '../core/nutzungsregeln.dart';
 import '../core/qr_bild.dart';
+import '../core/qr_kamera.dart';
 import '../core/wallet/adresse.dart';
 import '../core/wallet/esplora.dart'
     show EsploraFehler, EsploraUnerreichbar, WalletOhneNetz, esploraUrlTaugt;
@@ -85,6 +91,15 @@ import '../core/id_finden.dart';
 import '../core/qr_aus_bild.dart';
 import '../kamera_foto_screen.dart';
 import 'app_thema.dart';
+import 'apple_bogen.dart';
+import 'apple_halten.dart';
+import 'apple_spiegel.dart';
+import 'apple_stil.dart';
+import 'apple_teile.dart';
+import 'apple_zeichen.dart';
+import 'glas_ebene.dart';
+import 'glas_rand.dart';
+import 'systemschrift.dart';
 import 'browser_menue.dart';
 import 'chat_gesten.dart';
 import 'doppeltipp.dart';
@@ -107,6 +122,13 @@ part 'home/bedienbar.dart';
 part 'home/rahmen.dart';
 part 'home/thema.dart';
 part 'home/bausteine.dart';
+part 'home/apple_rahmen.dart';
+part 'home/apple_bausteine.dart';
+part 'home/apple_chat.dart';
+part 'home/apple_hand.dart';
+part 'home/apple_info.dart';
+part 'home/apple_liste.dart';
+part 'home/apple_wallet.dart';
 part 'home/sperre.dart';
 part 'home/zugriff.dart';
 part 'home/notfall.dart';
@@ -240,6 +262,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// zwischen einer und zwei Spalten gezogen wird ([_unterhaltungsFlaeche]).
   final _chatSchluessel = GlobalKey(debugLabel: 'Unterhaltung');
 
+  /// Haelt das Schreibfeld zusammen, wenn "/theme" mitten im Satz die ganze
+  /// Oberflaeche wechselt: ohne ihn ginge die Tastatur ins Leere.
+  final _feldSchluessel = GlobalKey(debugLabel: 'Schreibfeld');
+
 
   /// Die Reiterleiste und ihre gemessene Hoehe, fuer [_meldungsRand].
   final _navSchluessel = GlobalKey(debugLabel: 'Reiterleiste');
@@ -277,7 +303,48 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// die vielen Zugriffe auf [p] pro Bild nicht jedes Mal rechnen.
   Pal? _lesbarVon;
   bool _lesbarHoch = false;
+
+  /// Mac oder iPhone mit einem Sensor am gesicherten Bereich ([_faktorGehtHier]).
+  bool _touchIdHier = false;
+
+  /// Was er erkennt. Danach heisst es auf dem iPhone Face ID oder Touch ID ([t]).
+  BiometrieSorte? _bioSorte;
+
+  /// Mac: das Fenster ist weg, was immer Flutter sagt ([Fenster.horche]).
+  bool _fensterWeg = false;
+
+  /// Nur Mac: ob die Screenshot-Sperre hier verlaesslich ist.
+  bool _macSperre = false;
   Pal? _lesbarErgebnis;
+
+  /// Siehe [_mitPalette].
+  Pal? _palDarin;
+
+  // ── Nur im Thema "Liquid Glass" (home/apple_*.dart)
+
+  GlasStand _glasStand = Glas.instanz.stand.value;
+
+  /// Wie hoch der Kopf in "Liquid Glass" gerade ist. Gesetzt, waehrend der Inhalt
+  /// darunter gebaut wird ([_AppleRahmen._appleInhalt]).
+  double _appleKopfHoehe = 0;
+
+  /// Dasselbe fuer die Leiste unten, nur unter dem Finger (home/apple_hand.dart).
+  double _appleFussHoehe = 0;
+  int? _systemAkzentWert;
+  Color? get _systemAkzent => switch (_systemAkzentWert) { final w? => Color(w), _ => null };
+
+  /// Das Glas des Fensters.
+  final _glas = GlasFormen();
+
+  /// Unter dem Finger: wie weit die Chatliste gerollt ist (home/apple_hand.dart).
+  late final _handLauf = ScrollController();
+
+  /// Der Knopf "nach unten" steht auf dem Glas, die Liste darunter.
+  final _nachUntenStand = ValueNotifier<({int neue, VoidCallback tun})?>(null);
+
+  /// iPhone: ob der Verlauf eben nach unten gerollt wurde ([_AppleChat._verlaufRollt]).
+  final _pfeilRollt = ValueNotifier(false);
+  Timer? _pfeilZeit;
 
   // ── Felder von home/zugriff.dart
 
@@ -390,7 +457,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   // ── Felder, die mehrere Teile benutzen
 
-  String screen = 'onboard';
+  String _screen = 'onboard';
+
+  /// Siehe [_AppleHand._mitSchirm].
+  String? _schirmDarin;
+
+  String get screen => _schirmDarin ?? _screen;
+  set screen(String s) => _screen = s;
 
   String? _chat;
 
@@ -447,7 +520,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   // Siehe lib/themen.dart. Hier liegt nur, welches gerade gilt und wie weit
   // ein Wechsel ist.
 
-  List<Thema> _themen = bauThemen();
+  List<Thema> _themen = bauThemen(glas: Glas.instanz.stand.value);
 
   late Thema _thema = _themen.first;
 
@@ -462,6 +535,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Ob der Sperrbildschirm den Ausweg zeigt: die zwoelf Woerter und das
   /// Zuruecksetzen (home/sperre.dart). Gilt nur, solange gesperrt ist.
   bool _sperrHilfe = false;
+
+  /// iPhone in "Liquid Glass": ob die lange Erklaerung am Sperrschirm aufgeklappt ist.
+  bool _sperrMehr = false;
 
   /// Ob am Sperrbildschirm gerade etwas geoeffnet wird. Argon2id rechnet im
   /// Browser spuerbar lang, und ein zweites Druecken stiesse alles noch
@@ -582,6 +658,29 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // leeren; das gehoert an den Vordergrunddienst, den es noch nicht gibt.
     WidgetsBinding.instance.addObserver(this);
     _fensterFokus.hoere();
+    if (_glasHier) {
+      Glas.instanz.stand.addListener(_glasGeaendert);
+      unawaited(Glas.instanz.frage());
+      unawaited(_frageTouchId());
+    }
+    if (_amMac) {
+      Feldnamen.horche();
+      Fenster.horche(seite: _ausDemMenue, sichtbar: (da) {
+        if (!mounted || _fensterWeg == !da) return;
+        _fensterWeg = !da;
+        // Zurueck: hat es den Fokus, wird daraus `resumed`; sonst liegt es
+        // offen hinter etwas anderem. Auch dann ist es wieder da, und die
+        // Sperrfrist wird geprueft ([AppState.vordergrund]).
+        final stand = WidgetsBinding.instance.lifecycleState;
+        didChangeAppLifecycleState(da
+            ? AppLifecycleState.resumed
+            : AppLifecycleState.hidden);
+        if (da && stand == AppLifecycleState.inactive) st.fensterFokus(false);
+      });
+      unawaited(Fenster.sperreMoeglichAmMac().then((ja) {
+        if (mounted && ja != _macSperre) setState(() => _macSperre = ja);
+      }));
+    }
     _wechsel = AnimationController(vsync: this)
       ..addListener(_wechselTakt)
       ..addStatusListener((z) {
@@ -604,7 +703,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     unawaited(SystemFarbe.akzent().then((farbe) {
       if (farbe == null || !mounted) return;
       setState(() {
-        _themen = bauThemen(systemAkzent: Color(farbe));
+        _systemAkzentWert = farbe;
+        _themen = bauThemen(systemAkzent: Color(farbe), glas: _glasStand);
         _thema = _themen.firstWhere((t) => t.id == _thema.id, orElse: () => _thema);
       });
       if (_vonThema == null) anzeigeThema.value = _thema;
@@ -672,6 +772,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       setState(() => screen = st.hatIdentitaet ? 'chats' : 'onboard');
       _erinnereAnWoerter();
       unawaited(_leseHinweise());
+      _bioFaellig = st.gesperrt;
+      _frageBioVonSelbst();
     });
   }
 
@@ -730,6 +832,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _uebernimmEinstellungen();
     _erinnereAnWoerter();
     setState(() {});
+    _frageBioVonSelbst();
   }
 
   // ── Felder mit Geheimnissen: _raeumeOberflaecheAuf (gleich darunter) leert
@@ -746,6 +849,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Schliesst alles, was ueber dem Bildschirm liegt, und vergisst, was
   /// eingetippt oder angezeigt war — beim Sperren und beim Loeschen.
   void _raeumeOberflaecheAuf() {
+    // Das Kamerafenster gehoert dem Mac, der Navigator kennt es nicht.
+    if (_amMac) unawaited(QrKamera.schliesse());
     try {
       Navigator.maybeOf(context)?.popUntil((r) => r.isFirst);
     } catch (_) {
@@ -760,6 +865,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     lockFehler = null;
     empfangFehler = null;
     _sperrHilfe = false;
+    _sperrMehr = false;
     enroll = null;
     stickSchritt = null;
     laeuftZeile = null;
@@ -821,6 +927,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     );
   }
 
+  /// iPhone: ob BitDM weg war, und ob Face ID beim Zurueckkommen noch einmal von selbst
+  /// fragen soll ([_Sperre._frageBioVonSelbst]).
+  bool _warWeg = false, _bioFaellig = false;
+
   /// Seit wann BitDM gesperrt im Hintergrund liegt.
   DateTime? _sperreVerlassenUm;
 
@@ -837,6 +947,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState zustand) {
+    // Im Dock oder in der Menueleiste: was Flutter dabei meldet, gilt nicht.
+    if (_fensterWeg &&
+        (zustand == AppLifecycleState.resumed ||
+            zustand == AppLifecycleState.inactive)) {
+      return;
+    }
     // WICHTIG: `inactive` zaehlt NICHT als weggelegt.
     //
     // Android meldet `inactive`, sobald irgendetwas ueber der App liegt — der
@@ -855,6 +971,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         st.fensterFokus(true);
         st.vordergrund(true);
         _vergissHalbeWoerter();
+        // NUR, WENN BitDM WIRKLICH WEG WAR: auch nach der Frage nach dem Gesicht selbst kommt
+        // `resumed`, und nach "Abbrechen" kaeme sie sonst gleich wieder.
+        if (_warWeg) _bioFaellig = st.gesperrt;
+        _warWeg = false;
+        _frageBioVonSelbst();
         // Falls die Meldung "neu" des Kanals verloren ging (Dart war noch
         // nicht so weit): beim Zurueckkommen noch einmal nachsehen.
         unawaited(_teilen.pruefe());
@@ -862,6 +983,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:
+        _warWeg = true;
         // EINE LAUFENDE AUFNAHME HAELT AN. Sonst nahm das Mikrofon weiter auf,
         // waehrend die App laengst verdeckt war. Bis 22.12.2026 wurde sie
         // dabei still verworfen; jetzt wartet sie als Karte.
@@ -883,7 +1005,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
           _raeumeOberflaecheAuf();
         }
       case AppLifecycleState.inactive:
-        // AM PC (Windows, Linux) heisst `inactive`: das Fenster ist offen,
+        // AM PC (Windows, Linux, Mac) heisst `inactive`: das Fenster ist offen,
         // hat aber den Fokus verloren. Sperren wie oben: nein. Melden: ja —
         // wer im Browser schreibt, sieht die neue Nachricht nicht.
         if (FensterFokus.hier) {
@@ -914,6 +1036,26 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     }
   }
 
+  /// Ob es hier Touch ID oder Face ID gibt. Auch ohne eingetragenen Finger ja: dann sagt die
+  /// Zeile, was fehlt.
+  Future<void> _frageTouchId() async {
+    try {
+      final s = await st.geraetestand(UnlockFactorKind.biometric);
+      final da = s.ok || s.grund != 'n_sperre.geraet.gehtNicht';
+      if (!mounted || da == _touchIdHier && s.sorte == _bioSorte) return;
+      setState(() {
+        _touchIdHier = da;
+        _bioSorte = s.sorte;
+      });
+      // Der Name steht auch im Dialog des Systems.
+      if (_aufIphone) _setzeMeldetexte();
+    } on LockUnavailableException {
+      // Kein Schluesselspeicher angebunden: dann bleibt das App-Passwort.
+    }
+  }
+
+  void _glasGeaendert() => _nimmGlasStand();
+
   void _teilenGeaendert() {
     if (mounted) setState(() {});
   }
@@ -927,14 +1069,48 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     setState(() {});
   }
 
+  /// AM MAC HEISST ES TOUCH ID, und ein Gesicht erkennt dort niemand.
+  static const _amMacAnders = {
+    'bio': 'n_apple.bio', 'bioSub': 'n_apple.bioSub', 'unlockBio': 'n_apple.bioAuf',
+    'n_sperre.dialogBio': 'n_apple.bioGrund', 'n_sperre.bioUngueltig': 'n_apple.bioUngueltig',
+    'n_sperre.bioAnderer': 'n_apple.bioAnderer', 'n_sperre.bioWoerter': 'n_apple.bioWoerter',
+    'n_sperre.bioFertig': 'n_apple.bioFertig', 'n_sperre.neuNachFinger': 'n_apple.bioNeuNach',
+    'n_sperre.neuBio': 'n_apple.bioNeu', 'n_sperre.nurBio': 'n_apple.bioNur',
+    'panicPwNoPw': 'n_apple.panikOhnePw',
+  };
+
+  /// Dasselbe auf dem iPhone, dort mit dem Namen seines Sensors.
+  static const _amIphoneAnders = {
+    'bio': 'n_apple.bioHand', 'bioSub': 'n_apple.bioHandSub', 'unlockBio': 'n_apple.bioHandAuf',
+    'n_sperre.dialogBio': 'n_apple.bioHandGrund', 'n_sperre.bioUngueltig': 'n_apple.bioHandUngueltig',
+    'n_sperre.bioAnderer': 'n_apple.bioHandAnderer', 'n_sperre.bioWoerter': 'n_apple.bioHandWoerter',
+    'n_sperre.bioFertig': 'n_apple.bioHandFertig', 'n_sperre.neuNachFinger': 'n_apple.bioHandNeuNach',
+    'n_sperre.neuBio': 'n_apple.bioHandNeu', 'n_sperre.nurBio': 'n_apple.bioHandNur',
+    'panicPwNoPw': 'n_apple.panikOhnePwHand',
+  };
+
   /// Am Rechner und im Browser "Geraet" statt "Telefon" — siehe
   /// [geraetErsetzungen] in data.dart.
-  String t(String k) => textFuer(lang, k);
+  /// Ein paar Worte stehen schon in Versalien in den Texten; "Liquid Glass" schreibt
+  /// sie gewoehnlich.
+  static const _inVersalien = {
+    'blockieren.tun', 'blockieren.hinzufuegenTun', 'groupAdmin', 'trustPart', 'listTag', 'removeDo',
+  };
+
+  String t(String k) {
+    var s = textFuer(lang,
+        _amMac ? _amMacAnders[k] ?? k : _aufIphone ? _amIphoneAnders[k] ?? k : k);
+    if (_aufIphone) {
+      s = s.replaceAll('{bio}', _bioSorte == BiometrieSorte.finger ? 'Touch ID' : 'Face ID');
+    }
+    return _apple != null && _inVersalien.contains(k) ? gross(s.toLowerCase()) : s;
+  }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _fensterFokus.schluss();
+    Glas.instanz.stand.removeListener(_glasGeaendert);
     _aufnahmeTakt?.cancel();
     _wanderTakt?.cancel();
     _wechsel.dispose();
@@ -977,6 +1153,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _pwFokus2.dispose();
     _suchFokus.dispose();
     _entwurfFokus.dispose();
+    _nachUntenStand.dispose();
+    _pfeilZeit?.cancel();
+    _pfeilRollt.dispose();
+    _handLauf.dispose();
     _tastenFokus.dispose();
     super.dispose();
   }
@@ -1045,6 +1225,22 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _planeSprung();
     _missNavigation();
 
+    if (_glasHier) Glas.instanz.setze(an: _apple != null);
+    if (_amMac) {
+      // GESPERRT BLEIBT ES, WIE ES WAR: die Einstellung liegt in der
+      // Datenbank, und die ist dann zu. Sperrt sich BitDM bei geschlossenem
+      // Fenster, darf das Zeichen in der Menueleiste nicht verschwinden.
+      if (!st.gesperrt) {
+        unawaited(Fenster.menueleiste(
+            an: st.hatIdentitaet && st.einstellungen.menueleiste,
+            oeffnen: t('n_apple.leisteOeffnen'),
+            beenden: t('n_apple.leisteBeenden')));
+      }
+    }
+
+    // "LIQUID GLASS" AUF DEM IPHONE reicht unter Uhr und Balken durch und rechnet selbst mit
+    // der Tastatur (home/apple_hand.dart).
+    final hand = _apple != null && appleHand;
     final thema = Theme.of(context);
     final Widget geruest = Theme(
       // NUR FUER DIE MELDUNGEN AM UNTEREN RAND: sie werden im Scaffold gebaut
@@ -1053,12 +1249,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
           snackBarTheme: thema.snackBarTheme.copyWith(insetPadding: _meldungsRand)),
       child: Scaffold(
       backgroundColor: p.bg,
-      resizeToAvoidBottomInset: true,
+      resizeToAvoidBottomInset: !hand,
       body: _escapeAusFeld(SafeArea(
+        top: !hand,
+        left: !hand,
+        right: !hand,
         bottom: false,
         child: Stack(
           children: [
-            if (_amSchreibtisch)
+            if (_apple != null)
+              Positioned.fill(child: hand ? _handGeruest() : _appleGeruest())
+            else if (_amSchreibtisch)
               SafeArea(top: false, child: mitFernBanner(schreibtischGeruest()))
             else
               _aufTelefonbreite(Column(
@@ -1093,9 +1294,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       //
       // kDebugMode wird beim Bauen einer Release-Fassung zu einer Konstanten
       // false, der ganze Zweig faellt also aus dem Programm heraus. Beim
-      // Entwickeln bleibt er.
+      // Entwickeln bleibt er — ausser mit BITDM_SPRUNGKNOPF=false: im
+      // iPhone-Simulator gibt es nur Debug-Bauten, und dort lag er ueber
+      // "Senden" (tools/apple_lauf.sh).
       floatingActionButton:
-          (!kDebugMode || sheet || panic || enroll != null)
+          (!kDebugMode ||
+                  !const bool.fromEnvironment('BITDM_SPRUNGKNOPF', defaultValue: true) ||
+                  sheet || panic || enroll != null)
               ? null
               : FloatingActionButton.small(
                   backgroundColor: p.surf,
@@ -1145,7 +1350,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         child: Stack(fit: StackFit.expand, children: [
           // DIE FARBE DAHINTER: verschoben blieb am Rand sonst ein schwarzer
           // Strich stehen, im hellen Thema gut zu sehen (Nachttest r10).
-          _imFenster ? geruest : ColoredBox(color: p.bg, child: Einbrennschutz(child: geruest)),
+          // Glas bis an den Rand wandert nicht mit: dort stuende sonst ein Strich.
+          _imFenster
+              ? geruest
+              : ColoredBox(color: p.bg, child: Einbrennschutz(an: !hand, child: geruest)),
         ]),
       )),
     );
@@ -1242,7 +1450,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     if (!mounted) return false;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('meta-frage'),
         title: Text(t('metaAskTitle')),
         content: Text(

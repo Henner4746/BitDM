@@ -23,6 +23,7 @@
 // haeufiger. [Bewegung.aus] fragt das ab, und die Bausteine hier halten sich
 // daran.
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 
 class Bewegung {
@@ -35,8 +36,14 @@ class Bewegung {
   static const Duration klein = Duration(milliseconds: 160);
 
   /// Ob das System um moeglichst wenig Bewegung gebeten hat.
+  ///
+  /// iOS NENNT ES ANDERS: "Bewegung reduzieren" kommt dort als `reduceMotion` an, und die
+  /// [MediaQuery] kennt nur das andere. Ohne die zweite Frage fuhren die Seiten weiter.
   static bool aus(BuildContext context) =>
-      MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+      (MediaQuery.maybeOf(context)?.disableAnimations ?? false) ||
+      defaultTargetPlatform == TargetPlatform.iOS &&
+          !kIsWeb &&
+          WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.reduceMotion;
 }
 
 /// Laesst etwas einmalig hereingleiten, wenn es neu erscheint.

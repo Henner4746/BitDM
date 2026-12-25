@@ -61,7 +61,7 @@ extension _WalletZahlen on _HomeState {
         : st.unklareZahlungen.where((x) => x.txid == b.unklar?.txid).firstOrNull;
     final wahl = await showDialog<String>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => Rueckfrage(
         key: const ValueKey('zahlung-schon-bezahlt'),
         backgroundColor: p.surf,
         title: Text(t(b.sicher ? 'n_wallet.nochmalTitel' : 'n_wallet.nochmalUnklarTitel'),
@@ -132,16 +132,15 @@ extension _WalletZahlen on _HomeState {
         gefuellt: () => feld.text.trim().isNotEmpty,
         inhalt: (neu) => [
           Builder(
-            builder: (ctx) => TextField(
+            builder: (ctx) => mitFeldnamen(ctx, t('wpAmount'), TextField(
               key: const ValueKey('wallet-betrag-frage'),
               controller: feld,
               autofocus: true,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onSubmitted: (_) => fertig(ctx, neu),
               style: mono(size: 13, color: p.ink),
-              decoration: InputDecoration(
-                  labelText: t('wpAmount'), labelStyle: mono(size: 13, color: p.dim)),
-            ),
+              decoration: feldName(ctx, t('wpAmount'), mono(size: 13, color: p.dim)),
+            )),
           ),
           if (ungueltig) _eingabeFehler(t('payErr_betrag')),
         ],
@@ -286,15 +285,16 @@ class _WalletZahlungState extends State<_WalletZahlung> {
     if (_walletNetz?.echtesGeld ?? true) {
       _fragtNach = true;
       final bool ok;
+      String? woran;
       try {
-        ok = await h.frischBestaetigt();
+        ok = await h.frischBestaetigt(melde: (s) => woran = s);
       } finally {
         _fragtNach = false;
       }
       // Waehrenddessen gesperrt oder geloescht.
       if (!mounted || st.wallet == null) return;
       if (!ok) {
-        setState(() => _fehler = t('n_wallet.nichtsGesendet'));
+        setState(() => _fehler = [?woran, t('n_wallet.nichtsGesendet')].join(' '));
         return;
       }
     }
@@ -385,6 +385,8 @@ class _WalletZahlungState extends State<_WalletZahlung> {
           Expanded(child: Text(a, style: h.mono(size: 11.5, color: p.muted))),
           const SizedBox(width: 8),
           Flexible(
+              // In "Liquid Glass" schliessen die Werte rechts ab.
+              fit: h._apple == null ? FlexFit.loose : FlexFit.tight,
               child: Text(b,
                   key: key,
                   textAlign: TextAlign.end,
@@ -424,7 +426,7 @@ class _WalletZahlungState extends State<_WalletZahlung> {
       // Waehrend die Antwort aussteht, bleibt es offen: wer es wegwischte,
       // wuesste nicht, was aus seinem Geld wurde.
       canPop: _schritt != _Zahlschritt.sendet,
-      child: AlertDialog(
+      child: Rueckfrage(
         backgroundColor: p.surf,
         // Die Frage "senden?" nur, solange sie noch offen ist.
         title: Text(

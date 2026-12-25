@@ -1,0 +1,545 @@
+// apple_rahmen.dart — das Thema "Liquid Glass": wie das Fenster aufgebaut ist.
+//
+// Teil von home.dart (part). Nur mit [_Thema._apple]; jedes andere Thema baut sich
+// weiter in rahmen.dart.
+//
+// DREI SCHICHTEN. Unten der Inhalt ueber das ganze Fenster, darueber Apples Glas
+// (glas_ebene.dart), darueber Schrift und Knoepfe. Nachrichten laufen deshalb
+// wirklich UNTER Kopf- und Schreibzeile durch und werden dort gebrochen.
+//
+// DERSELBE BAUM MIT UND OHNE GLAS: mit "Transparenz reduzieren" zeichnet
+// [GlasForm] eine deckende Flaeche, sonst aendert sich nichts.
+part of '../home.dart';
+
+/// Breite der Seitenleiste und ihr Abstand zum Fensterrand.
+const _appleSeite = 300.0;
+const _appleAbstand = 8.0;
+
+/// Hoehe der schwebenden Knoepfe und Kapseln, wie in Apples Werkzeugleisten.
+double get _appleKnopf => mass(36, 44);
+
+/// Rundung der Seitenleiste. VON AUSSEN NACH INNEN GERECHNET: was mit [_appleAbstand]
+/// Luft darin liegt (Auswahl, Karten), ist um so viel weniger rund ([_appleInnen]). Aus
+/// der Rundung des Fensters (16) kaemen 8 heraus, und dann waere innen alles runder
+/// als aussen.
+const _appleRund = 18.0;
+const _appleInnen = _appleRund - _appleAbstand;
+
+/// So viel Luft bleibt in Ruhe unter dem Kopf und ueber der Schreibzeile: mehr, als der
+/// weiche Rand hinausreicht ([GlasRand.auslauf]).
+const _appleLuft = 14.0;
+
+enum _Platz { inhalt, rand, glas, ampel, kopf, fuss, nachUnten, seite }
+
+/// Der ganze Platz, und wie viel davon Kopf und Fuss verdecken. Im selben Bild
+/// gemessen, in dem der Inhalt gelegt wird: sonst liefe die letzte Nachricht einem
+/// wachsenden Schreibfeld ein Bild hinterher.
+class _Verdeckt extends BoxConstraints {
+  _Verdeckt(super.size, {required this.kopf, required this.fuss}) : super.tight();
+
+  final double kopf, fuss;
+
+  @override
+  bool operator ==(Object other) =>
+      super == other && other is _Verdeckt && other.kopf == kopf && other.fuss == fuss;
+
+  @override
+  int get hashCode => Object.hash(super.hashCode, kopf, fuss);
+}
+
+class _AppleAnordnung extends MultiChildLayoutDelegate {
+  _AppleAnordnung(
+      {required this.links, this.hand = false, this.rechts = 0, this.buendig = false});
+
+  /// Bis hierhin reicht die Seitenleiste; 0 ohne eine.
+  final double links;
+
+  /// Unter dem Finger zaehlt im Fuss die Tastatur mit (apple_hand.dart). [rechts] ist dort der
+  /// Rand, an dem auch das Mikrofon steht.
+  final bool hand;
+  final double rechts;
+
+  /// Die Seitenleiste reicht bis an den Rand ([GlasStand.buendig]). Ihr Glas geht dann noch
+  /// [_ueberstand] darueber hinaus: sein eigener Rand waere sonst als Linie am Fenster zu sehen.
+  final bool buendig;
+  static const _ueberstand = 12.0;
+
+  @override
+  void performLayout(Size size) {
+    final breite = BoxConstraints(
+        minWidth: size.width - links,
+        maxWidth: size.width - links,
+        maxHeight: size.height * (hand ? 1 : 0.7));
+    var kopf = 0.0, fuss = 0.0;
+    if (hasChild(_Platz.kopf)) {
+      kopf = layoutChild(_Platz.kopf, breite).height;
+      positionChild(_Platz.kopf, Offset(links, 0));
+    }
+    if (hasChild(_Platz.fuss)) {
+      fuss = layoutChild(_Platz.fuss, breite).height;
+      positionChild(_Platz.fuss, Offset(links, size.height - fuss));
+    }
+    layoutChild(_Platz.inhalt, _Verdeckt(size, kopf: kopf, fuss: fuss));
+    layoutChild(_Platz.rand, _Verdeckt(size, kopf: kopf, fuss: fuss));
+    layoutChild(_Platz.glas, BoxConstraints.tight(size));
+    if (hasChild(_Platz.ampel)) {
+      layoutChild(_Platz.ampel, BoxConstraints.tight(Size(_ampelBreite, _appleKnopf)));
+      positionChild(_Platz.ampel, const Offset(_appleAbstand, _appleAbstand));
+    }
+    if (hasChild(_Platz.nachUnten)) {
+      final g = layoutChild(_Platz.nachUnten, BoxConstraints.loose(size));
+      positionChild(
+          _Platz.nachUnten,
+          hand
+              ? Offset(size.width - rechts - g.width, size.height - fuss - g.height - 2)
+              : Offset(links + (size.width - links - g.width) / 2, size.height - fuss - g.height - 6));
+    }
+    if (hasChild(_Platz.seite)) {
+      final weg = buendig ? -_ueberstand : _appleAbstand;
+      layoutChild(
+          _Platz.seite,
+          BoxConstraints.tight(
+              Size(_appleSeite + (buendig ? _ueberstand : 0), size.height - 2 * weg)));
+      positionChild(_Platz.seite, Offset(weg, weg));
+    }
+  }
+
+  @override
+  bool shouldRelayout(_AppleAnordnung alt) =>
+      alt.links != links || alt.rechts != rechts || alt.buendig != buendig;
+}
+
+extension _AppleRahmen on _HomeState {
+  /// Bildschirme, die neben der Seitenleiste stehen. "Hinzufuegen", Hilfe und
+  /// Verbindungstest gehoeren hier dazu: eine Unterseite nimmt bei Apple nicht die
+  /// ganze Leiste weg.
+  static const _nebenDerLeiste = {'chats', 'chat', 'id', 'set', 'add', 'test', 'nahHilfe', 'hilfe'};
+
+  /// Ob gerade die Seitenleiste zu sehen ist.
+  bool get _appleMitSeite =>
+      _zweiSpalten && st.bereit && !st.gesperrt && _nebenDerLeiste.contains(screen);
+
+  double get _appleLinks => !_appleMitSeite ? 0 : _appleSeite + (_leisteBuendig ? 0 : _appleAbstand);
+
+  bool get _leisteBuendig => _apple!.stand.buendig;
+
+  /// Hoehe der Titelzone. Im Vollbild gibt es keine, ein Rand bleibt trotzdem.
+  double get _appleOben => _appleKnopf + 2 * _appleAbstand;
+
+  /// Ein Stueck Glas im Fenster — oder dieselbe Flaeche deckend.
+  Widget _glasForm(Widget kind,
+          {Key? key, double? rundung, int rang = 1, bool griff = false, Color? ton}) =>
+      GlasForm(
+          key: key,
+          formen: _glas,
+          rundung: rundung,
+          rang: rang,
+          griff: griff,
+          ton: ton,
+          schleier: ton == null && rang > 0 ? _apple!.schleier : null,
+          deckend: _apple!.deckend ? ton ?? _apple!.tafel : null,
+          linie: _apple!.linie,
+          child: kind);
+
+  Widget _appleGeruest() {
+    final f = _apple!;
+    if (!_appleImInneren) return _appleBuehne();
+    final mitSeite = _appleMitSeite;
+    final chatDa = screen == 'chat';
+    final breit = _zweiSpalten;
+    // Die Liste im schmalen Fenster rollt nicht unter den Kopf: dort stehen Titel, Suche
+    // und Filter.
+    final rollt = breit || screen != 'chats';
+    return CustomMultiChildLayout(
+      delegate: _AppleAnordnung(links: _appleLinks, buendig: _leisteBuendig),
+      children: [
+        LayoutId(
+          id: _Platz.inhalt,
+          child: LayoutBuilder(builder: (_, c) => _vorgelesen(2, _appleInhalt(c as _Verdeckt))),
+        ),
+        LayoutId(
+          id: _Platz.rand,
+          child: LayoutBuilder(
+            builder: (_, c) => GlasRand(
+              formen: _glas,
+              kopf: rollt ? (c as _Verdeckt).kopf : 0,
+              fuss: (c as _Verdeckt).fuss,
+              grund: f.grund,
+              dunkel: f.dunkel,
+              linie: f.deckend ? f.linie : null,
+            ),
+          ),
+        ),
+        LayoutId(id: _Platz.glas, child: GlasEbene(_glas)),
+        // DIE DREI KNOEPFE DES FENSTERS AUF EIGENEM GLAS, wo keine Seitenleiste
+        // darunter liegt. Sonst stuenden sie mitten in einer Nachricht.
+        if (!mitSeite && f.stand.oben > 0)
+          LayoutId(
+              id: _Platz.ampel,
+              child: IgnorePointer(child: _glasForm(const SizedBox.expand()))),
+        LayoutId(
+            id: _Platz.kopf,
+            child: _vorgelesen(1, chatDa ? _appleChatKopf() : _appleSeitenKopf())),
+        if (chatDa)
+          LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _appleChatFuss()))
+        else if (!breit && reiter.contains(screen))
+          LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _appleReiterUnten())),
+        if (chatDa) LayoutId(id: _Platz.nachUnten, child: _appleNachUnten()),
+        if (mitSeite)
+          LayoutId(id: _Platz.seite, child: _vorgelesen(0, _appleSeitenleiste())),
+      ],
+    );
+  }
+
+  /// Ob es ein "Drinnen" gibt: eingerichtet, offen, und keiner der Schritte davor.
+  bool get _appleImInneren =>
+      st.bereit && !st.gesperrt && _nebenDerLeiste.contains(screen);
+
+  /// Der Inhalt unter dem Glas, ueber das ganze Fenster.
+  Widget _appleInhalt(_Verdeckt platz) {
+    _appleKopfHoehe = platz.kopf;
+    final inhalt = screen == 'chat' ? _appleVerlauf(platz) : _appleAndereSeite(platz);
+    final f = _apple!;
+    // DERSELBE BAUM MIT UND OHNE, sonst finge der Verlauf bei jedem Wechsel von vorn an.
+    return CustomPaint(
+      painter: _UnterDerLeiste(_appleMitSeite && !f.deckend ? f : null, _appleLinks),
+      child: inhalt,
+    );
+  }
+
+  Widget _appleAndereSeite(_Verdeckt platz) {
+    final Widget inhalt = switch (screen) {
+      'chats' => _zweiSpalten ? _nichtsGewaehlt() : _appleListe(),
+      'id' => idScreen(),
+      'add' => addScreen(),
+      'test' => testScreen(),
+      'nahHilfe' => nahHilfeScreen(),
+      'hilfe' => hilfeScreen(),
+      _ => settingsScreen(),
+    };
+    // ROLLT UNTER DEM KOPF DURCH: der Abstand liegt im Inhalt ([_rand]), nicht um
+    // ihn herum. Die Rollbalken halten ihn von selbst ein (MediaQuery).
+    final mq = MediaQuery.of(context);
+    return MediaQuery(
+      data: mq.copyWith(padding: EdgeInsets.only(top: platz.kopf, bottom: platz.fuss)),
+      child: Padding(
+        padding: EdgeInsets.only(left: _appleLinks),
+        child: KeyedSubtree(key: ValueKey('bild-$screen'), child: inhalt),
+      ),
+    );
+  }
+
+  /// Der Rand einer rollenden Seite. [normal] ist der aus dem Entwurf; mit Glas kommt
+  /// dazu, was Kopf und Fuss verdecken, und die Spalte steht in der Mitte.
+  EdgeInsets _seitenRand(EdgeInsets normal) {
+    if (_apple == null) return normal;
+    if (appleHand) {
+      if (!_appleImInneren) return EdgeInsets.fromLTRB(16, 0, 16, 28);
+      final r = _handRand;
+      final seite = math.max(0.0, (MediaQuery.sizeOf(context).width - 640) / 2);
+      // Die grosse Ueberschrift beginnt gleich unter den Knoepfen, wie bei Apple.
+      return EdgeInsets.fromLTRB(math.max(r.links, seite), _appleKopfHoehe,
+          math.max(r.rechts, seite), math.max(28, _appleFussHoehe + 18));
+    }
+    final frei = MediaQuery.sizeOf(context).width - _appleLinks;
+    final seitlich = math.max(20.0, (frei - 640) / 2);
+    final unten = !_zweiSpalten && reiter.contains(screen) ? 76.0 : 0.0;
+    // Mit dem Balken der Fernloeschung ist der Kopf hoeher als sonst.
+    return EdgeInsets.fromLTRB(
+        seitlich, _appleImInneren ? _appleKopfHoehe + _appleLuft : 0, seitlich, 28 + unten);
+  }
+
+  /// Der Kopf ueber allem, was kein Chat ist: nur die Titelzone. Unterseiten haben
+  /// dort ihren Weg zurueck.
+  Widget _appleSeitenKopf() {
+    final ziel = reiter.contains(screen) ? null : _zurueckZiel();
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        height: _appleOben,
+        child: Padding(
+          padding: EdgeInsets.only(left: _appleMitSeite ? 12 : _appleAmpel, right: 12),
+          child: Row(children: [
+            if (ziel != null)
+              _appleRundknopf('chevron.left', t('barrierefreiheit_semantik.zurueck'), _gehZurueck),
+            const Spacer(),
+            if (screen == 'chats' && !_zweiSpalten) _appleNeu(),
+          ]),
+        ),
+      ),
+      ..._appleFernBalken(),
+    ]);
+  }
+
+  /// Der Balken einer laufenden Fernloeschung, UNTER JEDEM KOPF. Nur ueber ihn laesst
+  /// sie sich anhalten; dieselbe Regel wie in [_Notfall.mitFernBanner].
+  List<Widget> _appleFernBalken({EdgeInsets rand = const EdgeInsets.fromLTRB(12, 0, 12, 8)}) => [
+        if (st.fernloeschung.faellig != null && st.hatIdentitaet && !st.gesperrt)
+          Padding(
+              padding: rand,
+              child: _glasForm(fernBanner(), rundung: 18)),
+      ];
+
+  /// Platz fuer die drei Knoepfe des Fensters, wo keine Seitenleiste steht.
+  double get _appleAmpel => _apple!.stand.oben > 0 ? _appleAbstand + _ampelBreite + 8 : 12;
+
+  /// "Neu": jemanden hinzufuegen. In der Titelzone, wie in Nachrichten.
+  Widget _appleNeu() => _mitHinweis(
+      t('addContact'),
+      _appleRundknopf('square.and.pencil', t('addContact'), _zumHinzufuegen,
+          key: const ValueKey('neu')));
+
+  /// Ein Zeichen ohne Wort sagt beim Verweilen, was es ist. Vorgelesen wird es am Knopf.
+  Widget _mitHinweis(String text, Widget kind) =>
+      Tooltip(message: text, excludeFromSemantics: true, child: kind);
+
+  // ---- Die Seitenleiste ----
+
+  /// BUENDIG AB macOS 27, SCHWEBEND AUF macOS 26, wie in Apples eigenen Programmen. Was darin
+  /// steht, bleibt an derselben Stelle.
+  Widget _appleSeitenleiste() {
+    // NICHT DURCHKLICKBAR: darunter laeuft der Verlauf weiter.
+    final inhalt = Listener(
+      behavior: HitTestBehavior.opaque,
+      child: Column(children: [
+        Expanded(child: _appleListe()),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(_appleAbstand, 4, _appleAbstand, _appleAbstand),
+          child: _appleReiter(),
+        ),
+      ]),
+    );
+    if (!_leisteBuendig) return _glasForm(inhalt, rundung: _appleRund, rang: 0);
+    const u = _AppleAnordnung._ueberstand;
+    return _glasForm(
+      rundung: 0,
+      rang: 0,
+      Container(
+        padding: const EdgeInsets.fromLTRB(u, u + _appleAbstand, 0, u),
+        decoration: BoxDecoration(border: Border(right: BorderSide(color: _apple!.trenner))),
+        child: inhalt,
+      ),
+    );
+  }
+
+  /// Chats, Meine ID, Einstellungen: eine Gruppe aus Glas. MIT WORT, solange es passt: vor
+  /// einem QR-Code allein weiss niemand, dass dahinter die eigene ID steht. Bei sehr grosser
+  /// Schrift bleiben die Zeichen, und das Wort steht im Hinweis.
+  Widget _appleReiter() => LayoutBuilder(builder: (_, c) => _appleReiterIn(c.maxWidth));
+
+  Widget _appleReiterIn(double platz) {
+    final f = _apple!;
+    final aktiv = screen == 'chat' || screen == 'add' ? 'chats' : reiter.contains(screen) ? screen : 'set';
+    final neu = _neuesInChats;
+    final hoch = _appleKnopf - 6;
+    const ziele = ['chats', 'id', 'set'];
+    TextStyle stil(bool an) => systemschrift(11.5,
+        gewicht: an ? FontWeight.w600 : FontWeight.w500, farbe: an ? f.wahlZeichen : f.glasText, hoehe: 1.2);
+    final namen = [t('navChats'), t('navId'), t('navSet')];
+    // Zeichen, Luft, Wort, Luft. Die Zahl der neuen Nachrichten braucht auch Platz.
+    final worte = [for (final n in namen) 15 + 5 + _textBreite(n, stil(true)) + 18];
+    final summe = worte.reduce((a, b) => a + b);
+    final mitWort = summe + 6 <= platz;
+    final rest = mitWort ? math.min(10.0, (platz - 6 - summe) / 3) : 0.0;
+    final breiten = [for (final w in worte) mitWort ? w + rest : 60.0];
+    double links(int i) => breiten.take(i).fold(0, (a, b) => a + b);
+    return KeyedSubtree(
+      key: _navSchluessel,
+      child: _glasForm(
+        rang: 1,
+        Padding(
+          padding: const EdgeInsets.all(3),
+          child: SizedBox(
+            width: links(3),
+            height: hoch,
+            child: Stack(clipBehavior: Clip.none, children: [
+              // Die Wahl gleitet, wie im System.
+              AnimatedPositioned(
+                duration: Bewegung.aus(context) ? Duration.zero : const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                left: links(ziele.indexOf(aktiv)),
+                width: breiten[ziele.indexOf(aktiv)],
+                top: 0,
+                height: hoch,
+                child: DecoratedBox(
+                    decoration: ShapeDecoration(color: f.fuellWahl, shape: const StadiumBorder())),
+              ),
+              Row(children: [
+                for (final (i, (id, zeichen, voll)) in const [
+                  ('chats', 'bubble.left.and.bubble.right', 'bubble.left.and.bubble.right.fill'),
+                  ('id', 'qrcode', 'qrcode'),
+                  ('set', 'gearshape', 'gearshape.fill'),
+                ].indexed)
+                  _reiterAnsage(namen[i],
+                      gewaehlt: aktiv == id,
+                      neu: id == 'chats' ? neu : 0,
+                      knopf: _mitHinweis(namen[i], AppleDruck(
+                        key: ValueKey('reiter-$id'),
+                        onTap: () => go(id),
+                        bau: (ueber, druck, fokus) => ExcludeSemantics(
+                          child: AppleRing(
+                            an: fokus,
+                            farbe: f.akzent,
+                            child: Container(
+                              width: breiten[i],
+                              height: hoch,
+                              alignment: Alignment.center,
+                              decoration: ShapeDecoration(
+                                  color: druck
+                                      ? f.fuell
+                                      : ueber && aktiv != id
+                                          ? f.fuellHauch
+                                          : null,
+                                  shape: const StadiumBorder()),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                Stack(clipBehavior: Clip.none, children: [
+                                  Zeichen(aktiv == id ? voll : zeichen,
+                                      groesse: mitWort ? 12 : 14,
+                                      gewicht: Gewicht.mittel,
+                                      farbe: aktiv == id ? f.wahlZeichen : f.glasText),
+                                  if (id == 'chats' && neu > 0)
+                                    Positioned(left: mitWort ? 8 : 15, top: -8, child: _reiterZahl(neu)),
+                                ]),
+                                if (mitWort) ...[
+                                  const SizedBox(width: 5),
+                                  Text(namen[i], maxLines: 1, style: stil(aktiv == id)),
+                                ],
+                              ]),
+                            ),
+                          ),
+                        ),
+                      ))),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Im schmalen Fenster schwebt dieselbe Gruppe unten in der Mitte.
+  Widget _appleReiterUnten() => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        child: Center(heightFactor: 1, child: _appleReiter()),
+      );
+
+  // ---- Einrichtung und Sperre ----
+
+  /// Alles, bevor BitDM offen ist: eine Glastafel in der Mitte, dahinter nur ein Hauch
+  /// der Akzentfarbe.
+  Widget _appleBuehne() {
+    final f = _apple!;
+    _appleKopfHoehe = 0;
+    return Stack(fit: StackFit.expand, children: [
+      CustomPaint(painter: _AppleGrund(f)),
+      GlasEbene(_glas),
+      Center(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, math.max(16, f.stand.oben), 16, 16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _buehneBreite),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ..._appleFernBalken(rand: const EdgeInsets.only(bottom: 10)),
+              Flexible(
+                child: _glasForm(
+                  ClipRSuperellipse(
+                    borderRadius: BorderRadius.circular(26),
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeTop: true,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        // Reicht sie nicht, laeuft sie unten weich aus.
+                        child: ShaderMask(
+                          blendMode: BlendMode.dstIn,
+                          shaderCallback: (r) => ui.Gradient.linear(
+                              r.bottomCenter - const Offset(0, 24),
+                              r.bottomCenter,
+                              const [Color(0xFF000000), Color(0x00000000)]),
+                          child: _mitPalette(f.palAufGlas, buildScreen),
+                        ),
+                      ),
+                    ),
+                  ),
+                  rundung: 26,
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// So breit ist die Tafel vor dem Anfang, und so breit sind ihre Knoepfe.
+const _buehneBreite = 460.0;
+const _buehneKnopf = 300.0;
+
+/// Die Kapsel unter den drei Knoepfen des Fensters.
+const _ampelBreite = 82.0;
+
+/// Ein Hauch der Akzentfarbe, oben am staerksten. Er steht still.
+class _AppleGrund extends CustomPainter {
+  const _AppleGrund(this.f);
+  final AppleFarben f;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final flaeche = Offset.zero & size;
+    final farbe = Color.lerp(f.akzent, f.grund, f.dunkel ? 0.35 : 0.1)!;
+    canvas
+      ..drawRect(flaeche, Paint()..color = f.grund)
+      ..drawRect(
+          flaeche,
+          Paint()
+            ..shader = ui.Gradient.linear(flaeche.topCenter, flaeche.bottomCenter, [
+              farbe.withValues(alpha: f.dunkel ? 0.34 : 0.26),
+              farbe.withValues(alpha: f.dunkel ? 0.12 : 0.08),
+            ]))
+      ..drawRect(
+          flaeche,
+          Paint()
+            ..shader = ui.Gradient.radial(
+                const Alignment(-0.5, -0.9).withinRect(flaeche),
+                size.longestSide * 0.62,
+                [farbe.withValues(alpha: f.dunkel ? 0.26 : 0.18), farbe.withValues(alpha: 0)]));
+  }
+
+  @override
+  bool shouldRepaint(_AppleGrund alt) => !identical(alt.f, f);
+}
+
+/// Was unter der Seitenleiste liegt, wo gerade kein Inhalt hinreicht: ein Hauch Ton, der
+/// zum Inhalt hin auslaeuft. OHNE IHN laege sie weiss auf weiss, und Glas, das nichts
+/// zu brechen hat, ist eine Karte mit grauem Rand.
+class _UnterDerLeiste extends CustomPainter {
+  const _UnterDerLeiste(this.f, this.links);
+  final AppleFarben? f;
+  final double links;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final f = this.f;
+    if (f == null) return;
+    final flaeche = Rect.fromLTWH(0, 0, links + 40, size.height);
+    final ton = f.dunkel ? Colors.white : Colors.black;
+    Color misch(double grau, double bunt) => Color.alphaBlend(
+        f.akzent.withValues(alpha: bunt), Color.alphaBlend(ton.withValues(alpha: grau), f.grund));
+    final oben = misch(f.dunkel ? 0.01 : 0.045, f.dunkel ? 0.12 : 0.09);
+    final unten = misch(f.dunkel ? 0.01 : 0.055, f.dunkel ? 0.03 : 0.02);
+    canvas
+      ..drawRect(
+          flaeche,
+          Paint()
+            ..shader = ui.Gradient.linear(flaeche.topCenter, flaeche.bottomCenter, [oben, unten]))
+      // Zum Inhalt hin laeuft er aus.
+      ..drawRect(
+          Rect.fromLTWH(links - 60, 0, 100, size.height),
+          Paint()
+            ..shader = ui.Gradient.linear(Offset(links - 60, 0), Offset(links + 40, 0),
+                [f.grund.withValues(alpha: 0), f.grund]));
+  }
+
+  @override
+  bool shouldRepaint(_UnterDerLeiste alt) => !identical(alt.f, f) || alt.links != links;
+}

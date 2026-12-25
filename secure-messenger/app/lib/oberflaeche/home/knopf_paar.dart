@@ -36,7 +36,7 @@ extension _KnopfPaar on _HomeState {
             container: true,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(name, style: mono(size: 12, color: p.muted)),
-              Text(wert, style: TextStyle(fontSize: 12, color: p.ink)),
+              Text(wert, style: TextStyle(fontSize: _pt(12), color: p.ink)),
             ]),
           ),
         )

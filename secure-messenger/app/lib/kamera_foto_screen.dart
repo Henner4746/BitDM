@@ -6,9 +6,9 @@
 // Metadaten raus, neutraler Name, verschluesselt (AppState.anhangSenden).
 // Danach wird die Aufnahme geloescht — gesendet oder nicht (home/fotos.dart).
 //
-// WO ES DIE KAMERA GIBT: nur in der Android-App. Das Paket camera bringt fuer
-// Windows und Linux keine Umsetzung mit (camera_windows ist nicht
-// eingebunden, fuer Linux gibt es keine), und im Browser fehlt der Anhang-Weg
+// WO ES DIE KAMERA GIBT: in der Android-App und auf dem iPhone. Das Paket camera bringt fuer
+// Windows, Linux und den Mac keine Umsetzung mit (camera_windows ist nicht
+// eingebunden, fuer die anderen beiden gibt es keine), und im Browser fehlt der Anhang-Weg
 // ganz. Dort zeigt das Plus-Menue den Punkt gar nicht erst
 // ([kameraFotoMoeglich]).
 
@@ -18,19 +18,34 @@ import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
-/// Ob es "Foto aufnehmen" hier gibt. Nur in der Android-App.
+import 'core/zwischenordner.dart';
+import 'oberflaeche/apple_bogen.dart';
+import 'oberflaeche/systemschrift.dart';
+
+/// Ob es hier eine Kamera gibt, die BitDM bedienen kann: fuer "Foto aufnehmen"
+/// und den QR-Scanner. In der Android-App und auf dem iPhone.
 ///
 /// [imBrowser] MUSS zuerst geprueft werden: im Browser auf einem Android-
 /// Telefon meldet defaultTargetPlatform android (siehe Dateien.auswahlFehltAuf).
 bool kameraFotoMoeglich({bool imBrowser = kIsWeb, TargetPlatform? plattform}) =>
-    !imBrowser && (plattform ?? defaultTargetPlatform) == TargetPlatform.android;
+    !imBrowser &&
+    switch (plattform ?? defaultTargetPlatform) {
+      TargetPlatform.android || TargetPlatform.iOS => true,
+      _ => false,
+    };
 
 /// So nennt camera_android_camerax eine Aufnahme im Zwischenspeicher der App:
 /// `File.createTempFile("CAP", ".jpg", cacheDir)` (ImageCaptureProxyApi). Die
-/// Zahl dahinter kann unter Android negativ sein.
-final _kameraRest = RegExp(r'^CAP-?\d+\.jpg$');
+/// Zahl dahinter kann unter Android negativ sein. Auf dem iPhone heisst sie
+/// "CAP_<UUID>.jpg" (DefaultCamera.swift, getTemporaryFilePath).
+final _kameraRest = RegExp(r'^CAP(-?\d+|_[0-9A-Fa-f-]{36})\.(jpg|heic|heif)$');
+
+/// Wo die Aufnahmen auf dem iPhone landen: `tmp/camera/pictures`, NICHT im
+/// Zwischenspeicher, den path_provider nennt (das ist dort Library/Caches).
+Directory iphoneKameraOrdner() =>
+    Directory('${Directory.systemTemp.path}/camera/pictures');
 
 /// Loescht Aufnahmen, die ein frueherer Lauf liegen liess — etwa weil die App
 /// zwischen Aufnehmen und Senden beendet wurde. Sie liegen unverschluesselt
@@ -42,7 +57,10 @@ final _kameraRest = RegExp(r'^CAP-?\d+\.jpg$');
 Future<int> raeumeKameraResteAuf([Directory? ordner]) async {
   var weg = 0;
   try {
-    final d = ordner ?? await getTemporaryDirectory();
+    final d = ordner ??
+        (defaultTargetPlatform == TargetPlatform.iOS
+            ? iphoneKameraOrdner()
+            : await zwischenordner());
     await for (final e in d.list(followLinks: false)) {
       if (e is! File) continue;
       if (!_kameraRest.hasMatch(e.uri.pathSegments.last)) continue;
@@ -208,10 +226,92 @@ class _KameraFotoScreenState extends State<KameraFotoScreen> {
     super.dispose();
   }
 
+  /// DER AUSLOESER. Ein Kreis, gross genug fuer den Daumen; grau, solange die Kamera nicht
+  /// bereit ist oder gerade aufnimmt — ein zweiter Druck wuerde sonst ein zweites Foto
+  /// anstossen.
+  Widget _ausloeser() {
+    final bereit = _kamera != null && !_nimmtAuf;
+    return Semantics(
+      button: true,
+      enabled: bereit,
+      label: widget.ausloesen,
+      child: GestureDetector(
+        key: const ValueKey('kamera-ausloesen'),
+        onTap: bereit ? _ausloesen : null,
+        child: Container(
+          width: 72,
+          height: 72,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: bereit ? Colors.white : Colors.white24, width: 4),
+          ),
+          padding: const EdgeInsets.all(5),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: bereit ? Colors.white : Colors.white24,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Auf dem iPhone in "Liquid Glass": wie Apples Kamera, der Ausloeser unten in der Mitte und
+  /// alles andere aus Glas.
+  Widget _hand(BuildContext context) {
+    final kamera = _kamera;
+    Text satz(String s, double grad) => Text(s,
+        textAlign: TextAlign.center,
+        style: systemschrift(grad, genau: true, farbe: HandSchwarz.schrift, hoehe: 1.35)
+            .copyWith(shadows: const [Shadow(color: Color(0xCC000000), blurRadius: 8)]));
+    return HandSchwarz(
+      schliessen: widget.abbrechen,
+      zuKey: const ValueKey('kamera-abbrechen'),
+      unten: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (kamera != null)
+          Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: satz(_misslungen ? widget.streikt : widget.hinweis, 13)),
+        SizedBox(
+          height: 76,
+          child: Stack(children: [
+            Center(child: _ausloeser()),
+            if (_kameras.length > 1)
+              Align(
+                alignment: Alignment.centerRight,
+                child: GlasKnopf(
+                    'arrow.triangle.2.circlepath.camera',
+                    widget.wechseln,
+                    kamera == null || _nimmtAuf
+                        ? null
+                        : () => unawaited(_oeffne((_welche + 1) % _kameras.length)),
+                    key: const ValueKey('kamera-wechseln'),
+                    groesse: 50,
+                    aufSchwarz: true),
+              ),
+          ]),
+        ),
+      ]),
+      child: kamera != null
+          ? Center(child: CameraPreview(kamera))
+          : Center(
+              child: _fehler == null
+                  ? const CircularProgressIndicator(strokeWidth: 2, color: Colors.white54)
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 32), child: satz(_fehler!, 16)),
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (glasHand(context)) return _hand(context);
     final kamera = _kamera;
-    return Scaffold(
+    // Weisse Uhr auf Schwarz, in jedem Thema.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
         child: Stack(children: [
@@ -255,39 +355,7 @@ class _KameraFotoScreenState extends State<KameraFotoScreen> {
                     ),
                   ),
                 ),
-                // DER AUSLOESER. Ein Kreis, gross genug fuer den Daumen; grau,
-                // solange die Kamera nicht bereit ist oder gerade aufnimmt —
-                // ein zweiter Druck wuerde sonst ein zweites Foto anstossen.
-                Semantics(
-                  button: true,
-                  enabled: kamera != null && !_nimmtAuf,
-                  label: widget.ausloesen,
-                  child: GestureDetector(
-                    key: const ValueKey('kamera-ausloesen'),
-                    onTap: kamera != null && !_nimmtAuf ? _ausloesen : null,
-                    child: Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                            color: kamera != null && !_nimmtAuf
-                                ? Colors.white
-                                : Colors.white24,
-                            width: 4),
-                      ),
-                      padding: const EdgeInsets.all(5),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: kamera != null && !_nimmtAuf
-                              ? Colors.white
-                              : Colors.white24,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                _ausloeser(),
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerRight,
@@ -309,6 +377,7 @@ class _KameraFotoScreenState extends State<KameraFotoScreen> {
             ),
           ),
         ]),
+      ),
       ),
     );
   }

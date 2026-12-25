@@ -452,7 +452,7 @@ void main() {
 
     await kommt(tester, cid, 'Sprachnachricht-20261222-011501.m4a',
         zustand: AnhangZustand.angekuendigt, einmal: true);
-    expect(find.text('Anhören geht nur in der Android-App.'), findsOneWidget);
+    expect(find.text('Anhören geht nur in der App für Android, iPhone oder Mac.'), findsOneWidget);
     expect(find.text('ABSPIELEN'), findsOneWidget,
         reason: 'der Knopf haette sie verbraucht, ohne dass etwas zu hoeren ist');
   });

@@ -30,7 +30,7 @@ extension _Chatsuche on _HomeState {
 
   Widget suchFeld() => Container(
         margin: const EdgeInsets.fromLTRB(17, 8, 17, 4),
-        decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
+        decoration: _deko(color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
         child: Row(children: [
           Expanded(
             child: Padding(
@@ -60,8 +60,7 @@ extension _Chatsuche on _HomeState {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   child: ExcludeSemantics(
-                      child: Text('×',
-                          style: TextStyle(
+                      child: _symbol('×', 'xmark', TextStyle(
                               color: ueber || fokus ? p.accLight : p.muted,
                               fontSize: 18, height: 1))),
                 ),
@@ -75,7 +74,10 @@ extension _Chatsuche on _HomeState {
   ///
   /// AUCH ARCHIVIERTES. Wer sucht, will finden — und wer einen Chat ins Archiv
   /// gelegt hat, sucht ihn genau deshalb.
-  Widget suchErgebnis() {
+  Widget suchErgebnis() =>
+      ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: _suchKinder());
+
+  List<Widget> _suchKinder() {
     final wort = Suchwort(st.suchText);
     final notizen = t('notes');
     bool trifft(String id, String? name) =>
@@ -96,20 +98,23 @@ extension _Chatsuche on _HomeState {
       for (final k in gestellt) wartendeAnfrage(k),
     ];
     final nachrichten = st.suchTreffer;
-    return ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: [
+    return [
       if (oben.isEmpty && nachrichten.isEmpty) _suchHinweis(t('noResults')),
       if (oben.isNotEmpty) _trefferTitel(t('n_liste.treffer_chats')),
       ...oben,
       if (nachrichten.isNotEmpty) _trefferTitel(t('n_liste.treffer_nachrichten')),
       for (final m in nachrichten) nachrichtTreffer(m),
-    ]);
+    ];
   }
 
   /// Die markierten Nachrichten (Filter ★).
-  Widget sternListe() => ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: [
+  Widget sternListe() =>
+      ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: _sternKinder());
+
+  List<Widget> _sternKinder() => [
         if (st.sterne.isEmpty) _suchHinweis(t('starEmpty')),
         for (final m in st.sterne) nachrichtTreffer(m),
-      ]);
+      ];
 
   Widget _suchHinweis(String text) => Padding(
         padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
@@ -130,7 +135,25 @@ extension _Chatsuche on _HomeState {
   }
 
   /// Eine Nachricht als Trefferzeile — fuer die Suche und fuer die Sterne.
-  Widget nachrichtTreffer(Message m) => InkWell(
+  Widget nachrichtTreffer(Message m) => _apple != null
+      ? _appleChatZeile(
+          key: ValueKey('treffer-${m.chatId}-${m.id}'),
+          id: 'treffer-${m.id}',
+          ansage: '${st.gruppeZu(m.chatId)?.name ?? _ansageName(m.chatId)}, ${auszug(m)}, '
+              '${listenZeit(m.timestamp, jetzt: DateTime.now(), t: t)}',
+          bild: st.gruppeZu(m.chatId) == null
+              ? _appleBild(m.chatId, mass(32, 56))
+              : _appleGruppenbild(st.gruppeZu(m.chatId)!, mass(32, 56)),
+          titel: st.gruppeZu(m.chatId)?.name ??
+              (st.istNotizen(m.chatId) ? t('notes') : kontaktTitel(m.chatId)),
+          titelIstId: st.gruppeZu(m.chatId) == null &&
+              !st.istNotizen(m.chatId) &&
+              st.spitznameVon(m.chatId) == null,
+          vorschau: auszug(m),
+          zeit: listenZeit(m.timestamp, jetzt: DateTime.now(), t: t),
+          onTap: () => unawaited(_oeffneTreffer(m)),
+        )
+      : InkWell(
         key: ValueKey('treffer-${m.chatId}-${m.id}'),
         onTap: () => unawaited(_oeffneTreffer(m)),
         child: Semantics(button: true, child: Padding(
@@ -144,7 +167,7 @@ extension _Chatsuche on _HomeState {
             if (st.gruppeZu(m.chatId) case final g?)
               Container(
                 width: 32, height: 32, alignment: Alignment.center,
-                decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
+                decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
                 child: Text('${g.mitglieder.length}', style: doto(size: 13, weight: FontWeight.w600, color: p.tintInk)),
               )
             else

@@ -43,6 +43,7 @@ extension _SprachBlase on _HomeState {
   /// Eine Sprachnachricht, die hier ist und zu der es einen Spieler gibt.
   Widget sprachSpielerZeile(String cid, AnhangEintrag a) {
     final schluessel = (cid, a.messageId);
+    if (_apple != null) return _appleSprache(cid, a);
     return ListenableBuilder(
       listenable: st.spieler,
       builder: (_, _) {
@@ -62,7 +63,7 @@ extension _SprachBlase on _HomeState {
                   width: 38,
                   height: 38,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
+                  decoration: _deko(
                       shape: BoxShape.circle,
                       color: p.tint,
                       border: Border.all(color: p.tintLine)),
@@ -117,7 +118,7 @@ extension _SprachBlase on _HomeState {
                   child: Container(
                     key: ValueKey('sprache-tempo-${a.messageId}'),
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-                    decoration: BoxDecoration(
+                    decoration: _deko(
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(color: s.tempo == 1 ? p.line : p.tintLine)),
                     child: Text(_tempoText(s.tempo),
@@ -185,12 +186,12 @@ extension _SprachBlase on _HomeState {
             onTap: _verwirfAufnahme,
             child: Container(
               width: Masse.eingabeHoehe, height: Masse.eingabeHoehe, alignment: Alignment.center,
-              decoration: BoxDecoration(
+              decoration: _deko(
                   color: p.surf2,
                   borderRadius: BorderRadius.circular(Masse.eingabeRund),
                   border: Border.all(color: p.line)),
               child: ExcludeSemantics(
-                  child: Text('×', style: TextStyle(color: p.muted, fontSize: 20, height: 1))),
+                  child: _symbol('×', 'xmark', TextStyle(color: p.muted, fontSize: 20, height: 1))),
             ),
           ),
         ),
@@ -198,13 +199,14 @@ extension _SprachBlase on _HomeState {
         Semantics(
           button: true,
           toggled: _spracheEinmal,
+          enabled: true,
           label: t('onceToggle'),
           child: GestureDetector(
             key: const ValueKey('sprache-einmal'),
             onTap: () => setState(() => _spracheEinmal = !_spracheEinmal),
             child: Container(
               width: Masse.eingabeHoehe, height: Masse.eingabeHoehe, alignment: Alignment.center,
-              decoration: BoxDecoration(
+              decoration: _deko(
                   color: _spracheEinmal ? p.tint : p.surf2,
                   borderRadius: BorderRadius.circular(Masse.eingabeRund),
                   border: Border.all(color: _spracheEinmal ? p.tintLine : p.line)),
@@ -223,7 +225,7 @@ extension _SprachBlase on _HomeState {
             height: Masse.eingabeHoehe,
             alignment: Alignment.centerLeft,
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
+            decoration: _deko(
                 color: p.surf2,
                 borderRadius: BorderRadius.circular(Masse.eingabeRund),
                 border: Border.all(color: p.tintLine)),
@@ -234,7 +236,7 @@ extension _SprachBlase on _HomeState {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Container(
                     width: 9, height: 9,
-                    decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle)),
+                    decoration: _deko(color: p.accent, shape: BoxShape.circle)),
                 const SizedBox(width: 8),
                 Text(_aufnahmeDauer(),
                     semanticsLabel: '${t('n_anhang.nimmtAuf')} ${_aufnahmeDauer()}',

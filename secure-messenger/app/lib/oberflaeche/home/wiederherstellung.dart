@@ -16,7 +16,7 @@ extension _Wiederherstellung on _HomeState {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) => AlertDialog(
+        builder: (ctx, neu) => Rueckfrage(
           title: Text(t('trustTitle')),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t('trustHow'), style: mono(size: 12, color: p.muted, height: 1.5)),
@@ -215,7 +215,8 @@ extension _Wiederherstellung on _HomeState {
   Future<bool> _frageErsetzen({required bool mitWallet}) async =>
       await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
+          warnend: true,
           key: const ValueKey('identitaet-ersetzen'),
           title: Text(t('n_einstieg.ersetzenTitel')),
           content: SingleChildScrollView(
@@ -320,7 +321,7 @@ extension _Wiederherstellung on _HomeState {
           // Nicht auf `go` umgestellt — hier muss zusaetzlich `restoreFehler`
           // weg.
           iconBtn('‹', _verlasseWiederherstellung),
-          const SizedBox(width: 11),
+          if (_apple == null) const SizedBox(width: 11),
           Expanded(child: h2(t('restoreTitle'), size: 24, neben: 55)),
         ]),
         const SizedBox(height: 12),
@@ -387,7 +388,7 @@ extension _Wiederherstellung on _HomeState {
         _mitStrgEingabe(
           fertig,
           Container(
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: p.surf2,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
@@ -439,7 +440,7 @@ extension _Wiederherstellung on _HomeState {
             for (var i = 0; i < woerter.length; i++)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
+                decoration: _deko(
                     color: unbekannt.contains(i) ? p.tint : p.surf,
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(

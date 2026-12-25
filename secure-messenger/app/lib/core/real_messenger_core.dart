@@ -8543,6 +8543,21 @@ class RealMessengerCore implements MessengerCore {
         raeume(() => e.deleteSync(recursive: true));
       }
     });
+    // Dasselbe auf dem iPhone, wo der Behaelter der App ihr allein gehoert:
+    // tmp (Kamera, gewaehlte Fotos) und Library/Caches. Jeder Ordner fuer sich.
+    for (final ordner in [
+      () => Directory.systemTemp,
+      () => Directory('${File(databasePath).parent.parent.path}/Caches'),
+    ]) {
+      raeume(() {
+        if (!Platform.isIOS) return;
+        final d = ordner();
+        if (!d.existsSync()) return;
+        for (final e in d.listSync()) {
+          raeume(() => e.deleteSync(recursive: true));
+        }
+      });
+    }
 
     // Auf dem Geraet die drei Dateien, im Browser die Eintraege in IndexedDB
     // (sqlite_zugang_*.dart).

@@ -26,6 +26,10 @@ import 'package:flutter_test/flutter_test.dart';
 class SchreibtMit extends Fake implements FlutterLocalNotificationsPlugin {
   InitializationSettings? eingerichtet;
   bool wirft = false;
+
+  /// Was `initialize` antwortet. Am Mac immer false, solange BitDM beim Start
+  /// nicht nach der Erlaubnis fragt.
+  bool antwort = true;
   final List<String> rufe = [];
   final Map<int, ({String? titel, String? text, NotificationDetails? details})>
       gezeigt = {};
@@ -39,7 +43,7 @@ class SchreibtMit extends Fake implements FlutterLocalNotificationsPlugin {
   }) async {
     if (wirft) throw ArgumentError('kein Benachrichtigungsdienst');
     eingerichtet = settings;
-    return true;
+    return antwort;
   }
 
   @override
@@ -69,14 +73,15 @@ class SchreibtMit extends Fake implements FlutterLocalNotificationsPlugin {
 
 void main() {
   group('Plattformwahl', () {
-    test('Android, Linux und Windows werden erkannt, alles andere nicht', () {
+    test('Android, Linux, Windows und der Mac werden erkannt, das iPhone nicht', () {
       MeldeWeg weg(TargetPlatform p, {bool web = false}) =>
           Benachrichtigungen.wegFuer(web: web, plattform: p);
 
       expect(weg(TargetPlatform.android), MeldeWeg.android);
       expect(weg(TargetPlatform.linux), MeldeWeg.linux);
       expect(weg(TargetPlatform.windows), MeldeWeg.windows);
-      expect(weg(TargetPlatform.macOS), MeldeWeg.anderer);
+      expect(weg(TargetPlatform.macOS), MeldeWeg.mac);
+      // Eine verdeckte iPhone-App haelt iOS an: sie koennte nie melden.
       expect(weg(TargetPlatform.iOS), MeldeWeg.anderer);
       expect(weg(TargetPlatform.fuchsia), MeldeWeg.anderer);
       // Im Browser meldet ein Telefon android — Kanaele gibt es dort keine.
@@ -84,15 +89,16 @@ void main() {
       expect(weg(TargetPlatform.windows, web: true), MeldeWeg.anderer);
     });
 
-    test('nur Windows und Linux zaehlen als PC', () {
+    test('Windows, Linux und der Mac zaehlen als PC', () {
       expect(MeldeWeg.windows.amPc, isTrue);
       expect(MeldeWeg.linux.amPc, isTrue);
+      expect(MeldeWeg.mac.amPc, isTrue);
       expect(MeldeWeg.android.amPc, isFalse,
           reason: 'auf dem Telefon bleibt der Fokus aussen vor');
       expect(MeldeWeg.anderer.amPc, isFalse);
     });
 
-    test('die Einrichtung traegt Android, Linux UND Windows', () {
+    test('die Einrichtung traegt Android, Linux, Windows UND den Mac', () {
       // MUTATION: `linux:` oder `windows:` aus [einrichtung] streichen —
       // genau so sah es vor Dezember 2026 aus.
       final e = Benachrichtigungen.einrichtung;
@@ -101,6 +107,12 @@ void main() {
           reason: 'ohne linux: wirft initialize() unter Linux einen ArgumentError');
       expect(e.windows, isNotNull,
           reason: 'ohne windows: wirft initialize() unter Windows einen ArgumentError');
+      expect(e.macOS, isNotNull,
+          reason: 'ohne macOS: wirft initialize() am Mac einen ArgumentError');
+      // Gefragt wird, wenn klar ist, wofuer — nicht beim Start.
+      expect(e.macOS!.requestAlertPermission, isFalse);
+      expect(e.macOS!.requestSoundPermission, isFalse);
+      expect(e.macOS!.requestBadgePermission, isFalse);
     });
 
     test('Linux zeigt das BitDM-Symbol aus dem Programmordner', () {
@@ -189,6 +201,22 @@ void main() {
         Benachrichtigungen.fuerTest(plugin: plugin, weg: weg);
 
     setUp(() => plugin = SchreibtMit());
+
+    test('am Mac kommt die Meldung, obwohl initialize false sagt', () async {
+      plugin.antwort = false;
+      final mac = auf(MeldeWeg.mac);
+      await mac.starte();
+      await mac.zeigeNeueNachricht(anzahl: 1, text: 'eine');
+      expect(plugin.gezeigt, isNotEmpty);
+    });
+
+    test('unter Windows heisst false weiterhin: geht nicht', () async {
+      plugin.antwort = false;
+      final windows = auf(MeldeWeg.windows);
+      await windows.starte();
+      await windows.zeigeNeueNachricht(anzahl: 1, text: 'eine');
+      expect(plugin.gezeigt, isEmpty);
+    });
 
     test('Linux: einrichten, melden ohne Inhalt, wegraeumen', () async {
       final b = auf(MeldeWeg.linux);

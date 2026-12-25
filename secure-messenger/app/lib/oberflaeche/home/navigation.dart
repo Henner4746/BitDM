@@ -279,7 +279,7 @@ extension _Navigation on _HomeState {
       ['set', t('navSet')],
     ];
     return Container(
-      decoration: BoxDecoration(color: p.navbg, border: Border(top: BorderSide(color: p.lineSoft))),
+      decoration: _deko(color: p.navbg, border: Border(top: BorderSide(color: p.lineSoft))),
       child: SafeArea(
         top: false,
         child: Row(children: [
@@ -294,7 +294,7 @@ extension _Navigation on _HomeState {
                   // sagt "es ist etwas anderes", eine Bewegung sagt "du bist
                   // dorthin gegangen" — und genau das ist beim Wischen die
                   // Frage.
-                  decoration: BoxDecoration(border: Border(top: BorderSide(color: active == it[0] ? p.accent : Colors.transparent, width: 2))),
+                  decoration: _deko(border: Border(top: BorderSide(color: active == it[0] ? p.accent : Colors.transparent, width: 2))),
                   alignment: Alignment.center,
                   child: AnimatedDefaultTextStyle(
                     duration: Bewegung.klein,
@@ -310,7 +310,7 @@ extension _Navigation on _HomeState {
                       Flexible(child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Text(it[1].toUpperCase(),
+                          Text(gross(it[1]),
                               maxLines: 1, softWrap: false),
                           if (it[0] == 'chats' && neu > 0) _reiterZahl(neu),
                         ]),
@@ -329,7 +329,7 @@ extension _Navigation on _HomeState {
   void showDevJump() {
     final labels = jumpLabels[lang]!;
     const codes = ['onboard', 'secure', 'id', 'add', 'chats', 'chat', 'set'];
-    showModalBottomSheet(
+    zeigeBlatt(
       context: context,
       backgroundColor: p.surf,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
@@ -344,7 +344,7 @@ extension _Navigation on _HomeState {
                 onTap: () { Navigator.pop(ctx); setState(() { screen = codes[i]; chat ??= c1; sheet = false; panic = false; }); },
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: screen == codes[i] ? p.accent : p.line)),
+                  decoration: _deko(borderRadius: BorderRadius.circular(6), border: Border.all(color: screen == codes[i] ? p.accent : p.line)),
                   child: Text(labels[i], style: mono(size: 11, weight: FontWeight.w500, color: screen == codes[i] ? p.accLight : p.muted)),
                 ),
               ),

@@ -41,8 +41,7 @@ abstract class SecretStore {
 /// Der Schluesselspeicher des Geraets.
 class DeviceSecretStore implements SecretStore {
   DeviceSecretStore({FlutterSecureStorage? storage})
-      : _storage = storage ??
-            const FlutterSecureStorage(aOptions: schluesselspeicherAndroid);
+      : _storage = storage ?? geraeteSchluesselspeicher;
 
   final FlutterSecureStorage _storage;
 
@@ -51,7 +50,7 @@ class DeviceSecretStore implements SecretStore {
   @override
   Future<Uint8List?> read() async {
     // ZWEI GETRENNTE FEHLER. Antwortet das Plugin nicht, ist der Speicher nur
-    // zu (unter Linux: Schluesselbund gesperrt) — die Identitaet kann noch da
+    // zu (unter Linux und am Mac: Schluesselbund gesperrt) — die Identitaet kann noch da
     // sein. Steht dagegen Unsinn drin, ist sie beschaedigt. Bis 17.10.2026
     // fing ein gemeinsames catch beides als dasselbe.
     final String? b64;
@@ -87,14 +86,18 @@ class DeviceSecretStore implements SecretStore {
   /// davor nicht: der gesicherte Bereich mancher Geraete stolpert einmal und
   /// antwortet dann wieder.
   ///
-  /// NICHT UNTER LINUX: dort ist der haeufigste Fehler ein gesperrter
-  /// Schluesselbund, und jeder Versuch fragt den Nutzer nach dem Passwort.
+  /// NICHT UNTER LINUX UND NICHT AM MAC: dort ist der haeufigste Fehler ein
+  /// gesperrter Schluesselbund, und jeder Versuch fragt den Nutzer nach dem
+  /// Passwort.
   Future<String?> _liesNochmal() async {
     Future<String?> versuch() => ohneVerlust(() => _storage.read(key: _schluessel));
     try {
       return await versuch();
     } catch (_) {
-      if (defaultTargetPlatform == TargetPlatform.linux) rethrow;
+      if (defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.macOS) {
+        rethrow;
+      }
       return versuch();
     }
   }

@@ -7,9 +7,14 @@
 //
 // Verdeckt ist der Anfang. Aufgedeckt wird nur, solange das Feld steht — beim
 // naechsten Oeffnen ist es wieder verdeckt.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../core/fenster.dart';
 import '../masse.dart';
+import 'apple_stil.dart';
+import 'apple_zeichen.dart';
 import 'eingabetaste.dart';
 
 class GeheimFeld extends StatefulWidget {
@@ -68,11 +73,54 @@ class GeheimFeld extends StatefulWidget {
 class _GeheimFeldState extends State<GeheimFeld> {
   bool _sichtbar = false;
 
+  /// Das Feld, in dem gerade verdeckt getippt wird. Eins fuer alle: springt die
+  /// Schreibmarke ins zweite, meldet das erste sein Ende womoeglich danach.
+  static _GeheimFeldState? _dran;
+
+  FocusNode? _eigener;
+  FocusNode get _fokus => widget.fokus ?? (_eigener ??= FocusNode());
+
   @override
-  Widget build(BuildContext context) => TextField(
+  void initState() {
+    super.initState();
+    _fokus.addListener(_melde);
+  }
+
+  @override
+  void didUpdateWidget(GeheimFeld alt) {
+    super.didUpdateWidget(alt);
+    if (alt.fokus == widget.fokus) return;
+    (alt.fokus ?? _eigener)?.removeListener(_melde);
+    _fokus.addListener(_melde);
+  }
+
+  @override
+  void dispose() {
+    _fokus.removeListener(_melde);
+    _eigener?.dispose();
+    _setze(false);
+    super.dispose();
+  }
+
+  void _melde() => _setze(_fokus.hasFocus && !_sichtbar);
+
+  /// VERDECKT HEISST AUCH FUER DIE BEDIENUNGSHILFEN VERDECKT. Am Mac gab Flutter ihnen
+  /// beim Tippen den Klartext (VerdecktesFeld.swift).
+  void _setze(bool an) {
+    if (an == identical(_dran, this)) return;
+    _dran = an ? this : null;
+    unawaited(Fenster.verdeckt(an));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Eine Maus trifft auch, was kleiner ist als ein Finger.
+    final apple = AppleStil.von(context) != null;
+    final auge = apple ? 34.0 : Masse.antippMass;
+    return TextField(
         key: widget.feldKey,
         controller: widget.controller,
-        focusNode: widget.fokus,
+        focusNode: _fokus,
         autofocus: widget.autofokus,
         enabled: widget.aktiv,
         obscureText: !_sichtbar,
@@ -95,11 +143,18 @@ class _GeheimFeldState extends State<GeheimFeld> {
         textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
           border: widget.rahmenlos ? InputBorder.none : null,
-          hintText: widget.hinweis,
+          filled: widget.rahmenlos ? false : null,
+          // In "Liquid Glass" neben der Schreibmarke, nicht darunter.
+          hint: apple
+              ? Padding(
+                  padding: const EdgeInsets.only(left: 2),
+                  child: Text(widget.hinweis, maxLines: 1, style: widget.hinweisSchrift))
+              : null,
+          hintText: apple ? null : widget.hinweis,
           hintStyle: widget.hinweisSchrift,
           hintMaxLines: 1,
-          suffixIconConstraints: const BoxConstraints(
-              minWidth: Masse.antippMass, minHeight: Masse.antippMass),
+          contentPadding: apple && widget.rahmenlos ? const EdgeInsets.symmetric(vertical: 7) : null,
+          suffixIconConstraints: BoxConstraints(minWidth: auge, minHeight: auge),
           // KEIN IconButton: der stuende im Tab-Weg zwischen den beiden
           // Passwortfeldern, und Tab nach dem ersten Feld landete im Auge.
           suffixIcon: Semantics(
@@ -110,11 +165,20 @@ class _GeheimFeldState extends State<GeheimFeld> {
             child: GestureDetector(
               key: const ValueKey('passwort-auge'),
               behavior: HitTestBehavior.opaque,
-              onTap: widget.aktiv ? () => setState(() => _sichtbar = !_sichtbar) : null,
+              onTap: widget.aktiv
+                  ? () {
+                      setState(() => _sichtbar = !_sichtbar);
+                      _melde();
+                    }
+                  : null,
               child: SizedBox(
-                width: Masse.antippMass,
-                height: Masse.antippMass,
-                child: Icon(
+                width: auge,
+                height: auge,
+                child: apple
+                    ? Center(
+                        child: Zeichen(_sichtbar ? 'eye.slash' : 'eye',
+                            groesse: 13, farbe: widget.augeFarbe))
+                    : Icon(
                     _sichtbar ? Icons.visibility_off : Icons.visibility,
                     size: 18,
                     color: widget.augeFarbe),
@@ -123,4 +187,5 @@ class _GeheimFeldState extends State<GeheimFeld> {
           ),
         ),
       );
+  }
 }

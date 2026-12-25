@@ -80,7 +80,7 @@ extension _BrowserStart on _HomeState {
           Expanded(child: _ScrollMitLeiste(farbe: p.dim, child: inhalt)),
           Container(
             key: const ValueKey('start-fuss'),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: p.lineSoft))),
+            decoration: _deko(border: Border(top: BorderSide(color: p.lineSoft))),
             padding: const EdgeInsets.fromLTRB(22, 12, 22, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: knoepfe),
           ),

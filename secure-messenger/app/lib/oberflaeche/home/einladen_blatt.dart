@@ -17,7 +17,6 @@ import 'dart:io' show File, Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../app_state.dart';
 import '../../core/browser/browser_zugang.dart';
@@ -26,11 +25,14 @@ import '../../core/einladung_bild.dart';
 import '../../core/fenster.dart';
 import '../../core/freund_einladen.dart';
 import '../../core/qr_bild.dart';
+import '../../core/zwischenordner.dart';
 import '../../data.dart';
 import '../../masse.dart';
 import '../../themen.dart';
 import '../app_thema.dart';
+import '../apple_teile.dart';
 import '../lesbar.dart';
+import '../systemschrift.dart';
 
 /// Oeffnet das Blatt. Ohne eigene ID geschieht nichts: dann gibt es nichts,
 /// wozu man einladen koennte.
@@ -44,7 +46,7 @@ Future<bool> zeigeEinladenBlatt(BuildContext context, AppState st,
     {Future<bool> Function()? perMail}) async {
   if (st.meineAdresse.isEmpty) return false;
   var benutzt = false;
-  await showModalBottomSheet<void>(
+  await zeigeBlatt<void>(
     context: context,
     // Hoeher als 9/16 des Bildschirms, wenn noetig, und dann rollbar.
     isScrollControlled: true,
@@ -85,8 +87,11 @@ class _EinladenBlattState extends State<EinladenBlatt> {
 
   String t(String k) => textFuer(_lang, k);
 
-  bool get _android =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  /// Ob das System einen Teilen-Dialog hat, den BitDM oeffnen kann.
+  bool get _teilenDialog =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   Future<void> _tu(Future<String?> Function() was) async {
     if (_beschaeftigt) return;
@@ -109,12 +114,12 @@ class _EinladenBlattState extends State<EinladenBlatt> {
     }
   }
 
-  /// Android oeffnet den Teilen-Dialog. Alle anderen kopieren: den Kanal zum
-  /// Teilen gibt es nur auf Android, und ein Text in der Zwischenablage passt
+  /// Android und iPhone oeffnen den Teilen-Dialog. Alle anderen kopieren: den
+  /// Kanal zum Teilen gibt es dort nicht, und ein Text in der Zwischenablage passt
   /// in jeden Chat.
   Future<String?> _teile() async {
     final text = einladungsText(st.meineAdresse, _lang);
-    if (_android) {
+    if (_teilenDialog) {
       final ok = await FremdeApp.teile(text, titel: t('freund_einladen.knopf'));
       return ok ? null : t('shareFailed');
     }
@@ -142,7 +147,7 @@ class _EinladenBlattState extends State<EinladenBlatt> {
       await browserDownload(daten, name);
       return t('n_einladen.bildGespeichert');
     }
-    final tmp = await getTemporaryDirectory();
+    final tmp = await zwischenordner();
     final datei = File('${tmp.path}${Platform.pathSeparator}$name');
     await datei.writeAsBytes(daten, flush: true);
     try {
@@ -173,7 +178,10 @@ class _EinladenBlattState extends State<EinladenBlatt> {
                 FontWeight dicke = FontWeight.w400,
                 double? abstand,
                 double hoehe = 1.5}) =>
-            TextStyle(
+            thema.apple != null
+                ? systemschrift(appleGrad(groesse),
+                    gewicht: dicke, farbe: farbe, hoehe: hoehe < 1.25 ? hoehe : 1.32)
+                : TextStyle(
               fontFamily: familie ?? thema.monoSchrift,
               fontFamilyFallback: symbolSchriften,
               fontVariations: [FontVariation('wght', dicke.value.toDouble())],
@@ -185,10 +193,14 @@ class _EinladenBlattState extends State<EinladenBlatt> {
             );
 
         Widget knopf(String text, Future<String?> Function() tun,
-                {required String schluessel, bool betont = false}) =>
-            OutlinedButton(
+                {required String schluessel, bool betont = false}) {
+          final los = _beschaeftigt ? null : () => unawaited(_tu(tun));
+          if (thema.apple != null) {
+            return AppleKapsel(text, los, key: ValueKey(schluessel), haupt: betont, breit: true);
+          }
+          return OutlinedButton(
               key: ValueKey(schluessel),
-              onPressed: _beschaeftigt ? null : () => unawaited(_tu(tun)),
+              onPressed: los,
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(48),
                 padding:
@@ -203,25 +215,30 @@ class _EinladenBlattState extends State<EinladenBlatt> {
               ),
               child: Text(text.toUpperCase(), textAlign: TextAlign.center),
             );
+        }
 
         // 6 statt 5 Bildpunkte je Modul, wo die Hoehe reicht (45 Module mit
         // Ruhezone). Auf einem kleinen Bildschirm soll "Link teilen" noch
         // ohne Rollen zu sehen sein.
         final kante = MediaQuery.sizeOf(ctx).height < 700 ? 225.0 : 270.0;
-        const hell = Color(0xFFF2F2F2);
+        final hell = thema.apple != null ? Colors.white : const Color(0xFFF2F2F2);
 
         return SafeArea(
           top: false,
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
-                Masse.rand, 4, Masse.rand, Masse.block),
+                    Masse.rand, 4, Masse.rand, Masse.block) +
+                EdgeInsets.only(top: thema.apple != null ? 16 : 0),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Semantics(
                   header: true,
-                  child: Text(t('freund_einladen.knopf').toUpperCase(),
+                  child: Text(
+                      thema.apple != null
+                          ? t('freund_einladen.knopf')
+                          : t('freund_einladen.knopf').toUpperCase(),
                       style: schrift(20, p.ink,
                           familie: thema.anzeigeSchrift,
                           dicke: FontWeight.w700,
@@ -255,7 +272,7 @@ class _EinladenBlattState extends State<EinladenBlatt> {
                 ),
                 const SizedBox(height: Masse.block),
                 knopf(
-                    t(_android
+                    t(_teilenDialog
                         ? 'n_einladen.linkTeilen'
                         : 'n_einladen.einladungKopieren'),
                     _teile,

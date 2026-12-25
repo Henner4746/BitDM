@@ -29,11 +29,11 @@ extension _SchluesselPruefung on _HomeState {
   Widget _gepruefAbzeichen({Key? key, bool kurz = false}) => Container(
         key: key,
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(
+        decoration: _deko(
             color: p.surf2,
             borderRadius: BorderRadius.circular(4),
             border: Border.all(color: p.line)),
-        child: Text(kurz ? '✓' : t('schluessel_pruefung.abzeichen').toUpperCase(),
+        child: Text(kurz ? '✓' : gross(t('schluessel_pruefung.abzeichen')),
             // Vorgelesen wird immer das ganze Wort.
             semanticsLabel: kurz ? t('schluessel_pruefung.abzeichen') : null,
             style: mono(size: 9.5, weight: FontWeight.w600, color: p.accLight, spacing: 1.2)),
@@ -79,11 +79,12 @@ extension _SchluesselPruefung on _HomeState {
           smallBtn(
               _pruefQrZeigen ? t('schluessel_pruefung.qrVerbergen') : t('schluessel_pruefung.qrZeigen'),
               () => setState(() => _pruefQrZeigen = !_pruefQrZeigen)),
-          // SCANNEN NUR AUF ANDROID — dieselbe Begruendung wie beim Scannen
+          // SCANNEN NUR AUF ANDROID UND IPHONE — dieselbe Begruendung wie beim Scannen
           // einer Adresse (kontakt_neu.dart): anderswo gibt es keine Kamera,
           // die der Leser bedienen kann. ZEIGEN geht ueberall, denn das Telefon
           // der anderen Person kann den Code am Rechner abscannen.
-          if (_nurAufAndroid) smallBtn(t('schluessel_pruefung.qrScannen'), () => _scannePruefQr(id)),
+          if (_scannerGehtHier)
+            smallBtn(t('schluessel_pruefung.qrScannen'), () => _scannePruefQr(id)),
         ]),
         if (_pruefQrZeigen) ...[
           const SizedBox(height: 12),
@@ -138,7 +139,14 @@ extension _SchluesselPruefung on _HomeState {
   Future<void> _scannePruefQr(String id) async {
     final n = pruefnummer;
     if (n == null || n.contactId != id) return;
-    final gelesen = await Navigator.of(context).push<String>(
+    final gelesen = _amMac
+        ? await _qrAmMac(
+            titel: t('schluessel_pruefung.scanTitel'),
+            hinweis: t('schluessel_pruefung.scanHinweis'),
+            // Kein anderer Satz: der Leser sucht einfach weiter.
+            fremderCode: t('schluessel_pruefung.scanHinweis'),
+            passt: SafetyNumber.istPruefQr)
+        : await Navigator.of(context).push<String>(
       MaterialPageRoute(
         builder: (_) => QrScanScreen(
           titel: t('schluessel_pruefung.scanTitel'),

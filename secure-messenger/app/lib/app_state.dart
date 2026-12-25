@@ -16,7 +16,6 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 import 'app_state_verlauf.dart';
 
 import 'core/anhang/anhang_empfang.dart';
@@ -71,6 +70,7 @@ import 'core/wallet/wallet.dart';
 import 'core/wallet/wallet_ablage.dart';
 import 'core/wallet/wallet_tresor.dart';
 import 'core/wallet/woerter.dart';
+import 'core/zwischenordner.dart';
 import 'data.dart' show shortId;
 import 'fassung.dart';
 
@@ -478,13 +478,16 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// der Fehler dauerhaft sein — der Schluessel im gesicherten Bereich ist
   /// dann weg, und "Erneut versuchen" hilft nie. Ohne Ausweg waere das eine
   /// Sackgasse, mit einem voreiligen waere die Identitaet weg, die ein
-  /// Neustart zurueckgebracht haette. Unter Linux NICHT: dort heisst der Fehler
-  /// "Schluesselbund gesperrt", und den oeffnet der Nutzer selbst.
+  /// Neustart zurueckgebracht haette. Unter Linux und auf Apple-Geraeten
+  /// NICHT: dort heisst der Fehler "Schluesselbund gesperrt", und den oeffnet
+  /// der Nutzer selbst.
   bool get schluesselspeicherAusweg =>
       schluesselspeicherZu &&
       _speicherFehlversuche >= 2 &&
       !kIsWeb &&
-      defaultTargetPlatform != TargetPlatform.linux;
+      defaultTargetPlatform != TargetPlatform.linux &&
+      defaultTargetPlatform != TargetPlatform.macOS &&
+      defaultTargetPlatform != TargetPlatform.iOS;
 
   /// Ob hier noch verschluesselte Daten einer frueheren Identitaet liegen —
   /// fuer den Hinweis auf dem Startbildschirm. Gemerkt und nicht bei jedem
@@ -1274,6 +1277,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Fokus. Nur dann ist eine neue Nachricht "gesehen".
   bool get _siehtHin => _imVordergrund && _fensterImFokus;
 
+  @visibleForTesting
+  bool get weggelegt => !_imVordergrund;
+
   /// Wie viele Nachrichten seit dem letzten Hinsehen gekommen sind.
   int _ungelesen = 0;
 
@@ -1388,13 +1394,22 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       if (verbindungImHintergrund) return;
       _wiederverbindung?.cancel();
       _wiederverbindung = null;
+      if (trenntBeimWeglegen) {
+        unawaited(_trenneImTakt());
+        return;
+      }
       unawaited(_starteHintergrundempfang());
     }
   }
 
   /// Ob die Verbindung stehen bleibt, wenn die App verdeckt ist — am Rechner
-  /// und im Browser. Nur Android trennt und uebergibt an den Hintergrundempfang.
+  /// und im Browser. Android trennt und uebergibt an den Hintergrundempfang,
+  /// das iPhone trennt nur: iOS haelt eine verdeckte App nach Sekunden an.
   bool verbindungImHintergrund = false;
+
+  /// Ob die Verbindung beim Weglegen sofort zugeht: auf dem iPhone. Dort gibt
+  /// es keinen Empfang im Hintergrund, dem man sie uebergeben koennte.
+  bool trenntBeimWeglegen = false;
 
   // ═══════════════════════════════════════════════════ Empfang im Hintergrund
 
@@ -1895,6 +1910,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// daran vorbei.
   Future<void> sperreWieder() async {
     if (faktoren.isEmpty) return;
+    // ZUERST, was ueber BitDM liegt: auf dem iPhone blieb eine geoeffnete Datei sonst vor dem
+    // Sperrbildschirm stehen, lesbar und zum Weitergeben (25.12.2026).
+    unawaited(dateien.schliesse());
     _weggelegtUm = null;
     _hintergrundSperre?.cancel();
     _hintergrundSperre = null;
@@ -3879,7 +3897,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       await sicherungGemacht();
       return (wo: name, geprueft: true);
     }
-    final tmp = await getTemporaryDirectory();
+    final tmp = await zwischenordner();
     final datei = File('${tmp.path}${Platform.pathSeparator}$name');
     try {
       // IM try: ist das Geraet voll, bliebe sonst eine halbe Kopie liegen und
@@ -3952,7 +3970,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       await browserDownload(daten, name);
       return name;
     }
-    final tmp = await getTemporaryDirectory();
+    final tmp = await zwischenordner();
     final datei = File('${tmp.path}${Platform.pathSeparator}$name');
     try {
       await datei.writeAsBytes(daten, flush: true);
@@ -4021,7 +4039,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   bool istNotizen(String id) => id == meineAdresse;
 
-  /// Ob dieses Geraet Sprachnachrichten aufnehmen kann — nur Android.
+  /// Ob dieses Geraet Sprachnachrichten aufnehmen kann: Android, iPhone, Mac.
   bool spracheMoeglich = false;
 
   Future<void> pruefeSprache() async {
@@ -4309,7 +4327,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         : await anhangAlsDatei(a.chatId, a.messageId);
     if (klar == null) return null;
     final ging = await reiche(klar.path);
-    if (ging) {
+    if (ging && !dateien.eigeneKopie) {
       _extern[schluessel] = klar;
     } else {
       _extern.remove(schluessel);
@@ -5007,7 +5025,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       switch (bereinige(bytes, vorOrt: true)) {
         case Bereinigt(bytes: final sauber):
           final name = neutralerBildname(sauber, zufall);
-          final ordner = await getTemporaryDirectory();
+          final ordner = await zwischenordner();
           final ziel = File('${ordner.path}${Platform.pathSeparator}'
               '$bereinigteKopie${DateTime.now().microsecondsSinceEpoch}-$name');
           try {
@@ -5706,6 +5724,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// ([RealMessengerCore.verabschiedeVomRelay], ohne darauf zu warten). Nur wo
   /// der Nutzer in Ruhe loescht — Panik-Passwort und Fernloeschung nicht.
   Future<void> allesLoeschen({bool abmelden = false}) async {
+    // Wie in [sperreWieder], und nicht erst danach: was BitDM gerade zeigen laesst, steht
+    // sonst da, solange der Kern raeumt, und bliebe es, wenn er dabei scheitert.
+    unawaited(dateien.schliesse());
     _wiederverbindung?.cancel();
     _wiederverbindung = null;
     if (abmelden) _echt?.verabschiedeVomRelay();
@@ -5742,6 +5763,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// "alles loeschen" und nach einer Abmeldung (docs/GERAETEABMELDUNG.md).
   /// [walletBleibt]: nur nach einer Abmeldung, siehe [_nachAbmeldung].
   Future<void> _vergissIdentitaet({bool walletBleibt = false}) async {
+    unawaited(dateien.schliesse()); // Wie in [sperreWieder].
     // DIE FACHDATEI AUCH HIER, nicht nur im Kern. Der echte Kern loescht sie
     // ueber seinen Schluesselspeicher mit — aber "alles loeschen" ist genau
     // die Stelle, an der ein vergessener Rest am teuersten ist: eine Fachdatei
