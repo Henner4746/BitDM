@@ -87,6 +87,8 @@ Kante weg. Gemessen am 25.12.2026: gleich rechts der Linie 255 von 255, vorher 2
 **Tag und Uhrzeit** („Später senden“, Ruhezeiten) wählt man hier nicht in Androids Kalender
 (`home/apple_zeit.dart`): auf dem iPhone im Drehrad auf einem halben Blatt, am Mac in einem
 kleinen Fenster mit zwei Feldern. Darüber stehen der nächste Abend und der nächste Morgen.
+Geplantes geht auf beiden nur hinaus, wenn BitDM dann offen und entsperrt ist, sonst beim
+nächsten Öffnen. iOS weckt BitDM dafür nicht, und so steht es auch da.
 
 **Bewusst anders als Apple:** Die Einstellungen haben kein eigenes Fenster, sondern stehen neben
 der Seitenleiste, erreichbar auch mit Befehl-Komma. BitDM hat nur ein Fenster, und dieselbe
