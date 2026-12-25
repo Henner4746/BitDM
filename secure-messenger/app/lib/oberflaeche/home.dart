@@ -51,6 +51,7 @@ import '../core/einladung.dart';
 import '../core/einladung_eingang.dart';
 import '../core/empfang.dart';
 import '../core/freund_einladen.dart';
+import '../core/feldnamen.dart';
 import '../core/fenster.dart';
 import '../core/fenster_fokus.dart';
 import '../core/glas.dart';
@@ -659,6 +660,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       unawaited(_frageTouchId());
     }
     if (_amMac) {
+      Feldnamen.horche();
       Fenster.horche(seite: _ausDemMenue, sichtbar: (da) {
         if (!mounted || _fensterWeg == !da) return;
         _fensterWeg = !da;

@@ -10,6 +10,7 @@ import 'dart:ui' show Tristate;
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/dateien.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/feldnamen.dart';
 import 'package:bitdm/core/glas.dart';
 import 'package:bitdm/core/lock/keystore_factor.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
@@ -350,6 +351,21 @@ void main() {
         expect(da != null && versteckt(da), isFalse, reason: 'beim $i. Mal auf etwas Verdecktem');
       }
     });
+  });
+
+  testWidgets('AM MAC ERFAEHRT JEDES TEXTFELD, WIE ES HEISST', (tester) async {
+    final griff = tester.ensureSemantics();
+    await auf(tester, wo: TargetPlatform.macOS, () async {
+      await tippe(tester, ben.first);
+      final felder = Feldnamen.lies(tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+      final namen = [for (var i = 2; i < felder.length; i += 3) felder[i]];
+      expect(namen, containsAll([textFuer('de', 'search'), textFuer('de', 'message')]));
+      // Und wo es liegt: der Mac findet es daran wieder.
+      final i = namen.indexOf(textFuer('de', 'message')) * 3;
+      final feld = tester.getRect(mit('schreibfeld'));
+      expect(feld.inflate(4).contains(Offset(felder[i] as double, felder[i + 1] as double)), isTrue);
+    });
+    griff.dispose();
   });
 
   testWidgets('EIN SATZ BEGINNT AUF DEM iPHONE GROSS', (tester) async {
