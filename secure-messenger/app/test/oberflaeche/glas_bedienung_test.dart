@@ -839,6 +839,39 @@ void main() {
     }
   });
 
+  Future<void> planeBeiBen(WidgetTester tester) async {
+    await tippe(tester, ben.first);
+    await tester.enterText(mit('schreibfeld'), 'Bis dann');
+    await warte(tester);
+    await tippe(tester, plus.first);
+    await tippe(tester, find.text(textFuer('de', 'scheduleTitle')).last);
+  }
+
+  testWidgets('DAS GEDREHTE RAD GILT, auch wenn der andere dabei tippt', (tester) async {
+    await auf(tester, () async {
+      await planeBeiBen(tester);
+      final tage = find
+          .descendant(of: mit('zeit-rad'), matching: find.byType(ListWheelScrollView))
+          .first;
+      await tester.drag(tage, const Offset(0, -96), touchSlopY: 0, warnIfMissed: false);
+      await warte(tester);
+      final rad = tester.widget<ListWheelScrollView>(tage).controller! as FixedExtentScrollController;
+      expect(rad.selectedItem, 3);
+      // Jede Meldung baut das offene Blatt neu.
+      kern.simuliereTippen(st.offeneUnterhaltung!, true);
+      await warte(tester);
+      expect(rad.selectedItem, 3);
+      await tippe(tester, mit('zeit-fertig'));
+      final um = st.geplante.values.single.single.geplantFuer!.toLocal();
+      final soll = DateTime.now().add(const Duration(hours: 1));
+      expect((um.month, um.day), (
+        DateTime(soll.year, soll.month, soll.day + 3).month,
+        DateTime(soll.year, soll.month, soll.day + 3).day,
+      ));
+      await tester.pump(const Duration(seconds: 8));
+    });
+  });
+
   test('TAG UND UHRZEIT, wie Leute sie tippen', () {
     final jetzt = DateTime(2026, 12, 25, 9);
     expect(liesTag('31.12.2026', jetzt: jetzt), DateTime(2026, 12, 31));

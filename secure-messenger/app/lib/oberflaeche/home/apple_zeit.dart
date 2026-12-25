@@ -14,16 +14,14 @@ extension _AppleZeit on _HomeState {
   Future<DateTime?> _appleZeitpunkt(DateTime vorher) {
     final jetzt = DateTime.now();
     return appleHand
-        ? zeigeBlatt<DateTime>(
-            context: context,
-            builder: (ctx) => _blattMitRad(ctx,
-                titel: t('scheduleTitle'),
-                fertig: t('n_apple.planen'),
-                vorschlaege: _vorschlaege(jetzt),
-                art: CupertinoDatePickerMode.dateAndTime,
-                start: vorher,
-                ab: jetzt,
-                bis: jetzt.add(const Duration(days: 365))))
+        ? _blattMitRad(
+            titel: t('scheduleTitle'),
+            fertig: t('n_apple.planen'),
+            vorschlaege: _vorschlaege(jetzt),
+            art: CupertinoDatePickerMode.dateAndTime,
+            start: vorher,
+            ab: jetzt,
+            bis: jetzt.add(const Duration(days: 365)))
         : showDialog<DateTime>(
             context: context,
             builder: (_) => _ZeitFenster(
@@ -39,13 +37,11 @@ extension _AppleZeit on _HomeState {
   Future<int?> _appleUhrzeit(String titel, int minuten) async {
     final start = DateTime(2026, 1, 1, minuten ~/ 60, minuten % 60);
     final um = appleHand
-        ? await zeigeBlatt<DateTime>(
-            context: context,
-            builder: (ctx) => _blattMitRad(ctx,
-                titel: titel,
-                fertig: t('n_meldungen.uhrFertig'),
-                art: CupertinoDatePickerMode.time,
-                start: start))
+        ? await _blattMitRad(
+            titel: titel,
+            fertig: t('n_meldungen.uhrFertig'),
+            art: CupertinoDatePickerMode.time,
+            start: start)
         : await showDialog<DateTime>(
             context: context,
             builder: (_) => _ZeitFenster(
@@ -70,8 +66,7 @@ extension _AppleZeit on _HomeState {
     ];
   }
 
-  Widget _blattMitRad(
-    BuildContext ctx, {
+  Future<DateTime?> _blattMitRad({
     required String titel,
     required String fertig,
     List<({String name, DateTime um})> vorschlaege = const [],
@@ -80,8 +75,35 @@ extension _AppleZeit on _HomeState {
     DateTime? ab,
     DateTime? bis,
   }) {
-    final f = _apple!;
+    // AUSSERHALB DES BLATTS: jede Meldung von AppState baut es neu, etwa wenn der andere
+    // tippt. Das Rad bliebe dabei stehen, die Wahl spraenge auf den Anfang zurueck.
     var wahl = start;
+    return zeigeBlatt<DateTime>(
+      context: context,
+      builder: (ctx) => _radBlatt(ctx,
+          titel: titel,
+          fertig: fertig,
+          vorschlaege: vorschlaege,
+          art: art,
+          ab: ab,
+          bis: bis,
+          wahl: () => wahl,
+          gedreht: (d) => wahl = d),
+    );
+  }
+
+  Widget _radBlatt(
+    BuildContext ctx, {
+    required String titel,
+    required String fertig,
+    required List<({String name, DateTime um})> vorschlaege,
+    required CupertinoDatePickerMode art,
+    required DateTime? ab,
+    required DateTime? bis,
+    required DateTime Function() wahl,
+    required ValueChanged<DateTime> gedreht,
+  }) {
+    final f = _apple!;
     Widget rund(String zeichen, String name, VoidCallback tun, {Key? key, bool haupt = false}) =>
         Semantics(
           container: true,
@@ -134,7 +156,7 @@ extension _AppleZeit on _HomeState {
                   ),
                 ),
               ),
-              rund('checkmark', fertig, () => Navigator.pop(ctx, wahl),
+              rund('checkmark', fertig, () => Navigator.pop(ctx, wahl()),
                   key: const ValueKey('zeit-fertig'), haupt: true),
             ]),
             if (vorschlaege.isNotEmpty) ...[
@@ -165,11 +187,11 @@ extension _AppleZeit on _HomeState {
                   child: CupertinoDatePicker(
                     key: const ValueKey('zeit-rad'),
                     mode: art,
-                    initialDateTime: start,
+                    initialDateTime: wahl(),
                     minimumDate: ab,
                     maximumDate: bis,
                     use24hFormat: lang == 'de' || MediaQuery.alwaysUse24HourFormatOf(ctx),
-                    onDateTimeChanged: (d) => wahl = d,
+                    onDateTimeChanged: gedreht,
                   ),
                 ),
               ),
