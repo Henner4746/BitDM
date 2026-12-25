@@ -31,6 +31,7 @@ extension _AnhangMehr on _HomeState {
       'anhangTeils' => _nichtGesendetText(),
       'anhangLeer' => t('n_anhang.leer'),
       'anhangDatei' => t('n_anhang.dateiFehler'),
+      'speicherVoll' => t('n_browser.speicherVollNicht'),
       'anhangKeinPlatz' => t('n_anhang.keinPlatz'),
       'anhangKlemmt' => t('n_webtabs.anhangKlemmt'),
       'speichernFehler' => t('n_anhang.speichernFehler'),

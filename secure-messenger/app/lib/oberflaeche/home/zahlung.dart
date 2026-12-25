@@ -78,7 +78,7 @@ extension _Zahlung on _HomeState {
               const SizedBox(height: 10),
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Expanded(
-                  child: TextField(
+                  child: Feldname(t('payReqTarget_${waehrung.code}'), TextField(
                     key: const ValueKey('zahlung-ziel'),
                     controller: ziel,
                     maxLines: waehrung == Waehrung.bitcoin ? 1 : 3,
@@ -89,13 +89,17 @@ extension _Zahlung on _HomeState {
                     style: mono(size: 12.5, color: p.ink),
                     decoration: feld(t('payReqTarget_${waehrung.code}')),
                     onChanged: geaendert,
-                  ),
+                  )),
                 ),
                 TextButton(
                   onPressed: () async {
-                    final d = await Clipboard.getData(Clipboard.kTextPlain);
-                    if (d?.text == null) return;
-                    ziel.text = d!.text!;
+                    final text = await _ablageText() ?? '';
+                    if (text.isEmpty) {
+                      _hinweis(t('n_einstieg.ablageNichts'),
+                          dauer: const Duration(seconds: 4));
+                      return;
+                    }
+                    ziel.text = text;
                     geaendert(ziel.text);
                   },
                   child: Text(t('payReqPaste')),
@@ -124,7 +128,7 @@ extension _Zahlung on _HomeState {
                   child: Text(t('payReqLnAmount'), style: mono(size: 11, color: p.muted)),
                 )
               else
-                TextField(
+                Feldname('${t('payReqAmount')} · ${waehrung.einheit}', TextField(
                   key: const ValueKey('zahlung-betrag'),
                   controller: betrag,
                   maxLength: 24,
@@ -133,8 +137,8 @@ extension _Zahlung on _HomeState {
                   style: mono(size: 13, color: p.ink),
                   decoration: feld('${t('payReqAmount')} · ${waehrung.einheit}'),
                   onChanged: geaendert,
-                ),
-              TextField(
+                )),
+              Feldname(t('payReqNote'), TextField(
                 key: const ValueKey('zahlung-notiz'),
                 controller: notiz,
                 maxLength: Zahlungsanfrage.maxNotiz,
@@ -142,7 +146,7 @@ extension _Zahlung on _HomeState {
                 style: mono(size: 13, color: p.ink),
                 decoration: feld(t('payReqNote')),
                 onChanged: geaendert,
-              ),
+              )),
               const SizedBox(height: 10),
               if (fehlerText != null)
                 Padding(
@@ -195,7 +199,7 @@ extension _Zahlung on _HomeState {
     final abgelaufen = rechnung?.abgelaufen(DateTime.now()) ?? false;
     final darf = st.zahlungMoeglich(cid, m);
     final von = _zahlungVon(cid, m);
-    final betrag = z.betragText;
+    final betrag = switch (z.betragText) { final b? => zahl(b), null => null };
     final bezahlt = m.isMine ? null : st.bezahltStand(cid, m.id);
     return Column(
       key: ValueKey('zahlung-${m.id}'),
@@ -319,7 +323,7 @@ extension _Zahlung on _HomeState {
       return;
     }
     final von = _zahlungVon(cid, m);
-    final betrag = z.betragText;
+    final betrag = switch (z.betragText) { final b? => zahl(b), null => null };
     Widget zeile(String titel, Widget inhalt) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -496,7 +500,7 @@ extension _Zahlung on _HomeState {
             style: mono(size: 9, weight: FontWeight.w600, color: p.accLight, spacing: 1.1)),
         if (b.testnetz != null) _testnetzMarke(b.testnetz!),
         const SizedBox(height: 6),
-        Text(b.betragText, style: TextStyle(fontSize: _pt(16), fontWeight: FontWeight.w700, color: p.ink, height: 1.3)),
+        Text(zahl(b.betragText), style: TextStyle(fontSize: _pt(16), fontWeight: FontWeight.w700, color: p.ink, height: 1.3)),
         const SizedBox(height: 4),
         Text(_inGruppen(b.adresse), style: mono(size: 10.5, color: p.ink, height: 1.5)),
         const SizedBox(height: 4),
@@ -519,7 +523,7 @@ extension _Zahlung on _HomeState {
                 String text;
                 try {
                   final r = await st.wallet!.pruefeZahlung(b.txid, b.adresse);
-                  final an = '${btcText(r.anAdresse)} BTC';
+                  final an = '${zahl(btcText(r.anAdresse))} BTC';
                   // AELTER ALS DIE ANFRAGE? Dann belegt die Transaktion eine
                   // fruehere Zahlung an dieselbe Adresse, nicht diese
                   // (Review von PR #51). Ohne Bezug gilt der Beleg selbst.

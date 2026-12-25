@@ -77,6 +77,7 @@ class Verlaufsliste extends StatefulWidget {
     this.hatAeltere = false,
     this.holeAeltere,
     this.sprung,
+    this.zumNeuen = false,
     this.sprungGenommen,
     this.rand = const EdgeInsets.all(17),
     this.knopfRand = const EdgeInsets.all(12),
@@ -116,6 +117,11 @@ class Verlaufsliste extends StatefulWidget {
   /// Wohin gesprungen werden soll. Jeder Sprung hat seine eigene Nummer, sonst
   /// waere der zweite zur selben Nachricht keiner.
   final ({String nachrichtId, int nr})? sprung;
+
+  /// Der Sprung gilt der ersten neuen Nachricht: sie kommt an den oberen Rand,
+  /// leuchtet nicht, und was darunter steht, zaehlt als neu. Passt alles Neue
+  /// aufs Bild, bleibt die Liste am Ende.
+  final bool zumNeuen;
 
   /// Gerufen, sobald der Sprung angenommen ist. Bliebe er stehen, spraenge die
   /// Liste beim naechsten Oeffnen noch einmal.
@@ -274,7 +280,9 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
       final o? => o.maxScrollExtent - o.minScrollExtent < 1,
       null => false,
     };
-    if (passt || widget.mitlaufen && (eigene || _abstand <= _nahAmEnde)) {
+    // DIE EIGENE IMMER, auch ohne "Neuen Nachrichten folgen": der Schalter gilt
+    // dem, was andere schreiben (Funktionstest vom 25.12.2026, B-015).
+    if (passt || eigene || widget.mitlaufen && _abstand <= _nahAmEnde) {
       if (alteReihe.isNotEmpty) _gleitet = letzte;
       final weitWeg = _abstand > (_ort?.viewportDimension ?? 0);
       ankerWarUnten || weitWeg ? _ankereUnten() : _geheAnsEnde();
@@ -361,16 +369,25 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
     // Nicht am Ende halten: dafuer muessten alle Zeilen bis dorthin gebaut
     // werden, nur um sie gleich wieder wegzuwerfen.
     _legeAnsEnde(false);
-    _leuchtet = _anker;
-    _leuchtZeit?.cancel();
-    _leuchtZeit = Timer(const Duration(milliseconds: 1700), () {
-      if (mounted) setState(() => _leuchtet = null);
-    });
+    final zumNeuen = widget.zumNeuen;
+    if (zumNeuen) {
+      _gesehenBis = i > 0 ? _reihe[i - 1] : null;
+    } else {
+      _leuchtet = _anker;
+      _leuchtZeit?.cancel();
+      _leuchtZeit = Timer(const Duration(milliseconds: 1700), () {
+        if (mounted) setState(() => _leuchtet = null);
+      });
+    }
     // Erst in die Mitte. Gemessen werden kann nur, was gelegt ist, deshalb
     // alles Weitere je ein Bild spaeter.
     _nachDemBau(() {
       final o = _ort!;
-      _lauf.jumpTo(math.max(-o.viewportDimension * 0.45, o.minScrollExtent));
+      final hoehe = zumNeuen ? _gebaut[_anker]?.context.size?.height : null;
+      final hoch = hoehe == null
+          ? o.viewportDimension * 0.45
+          : o.viewportDimension - widget.rand.top - hoehe;
+      _lauf.jumpTo(math.max(-hoch, o.minScrollExtent));
       _nachDemBau(_schliesseLuecke);
     });
     return true;

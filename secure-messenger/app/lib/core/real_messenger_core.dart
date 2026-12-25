@@ -26,6 +26,7 @@ import 'dart:typed_data';
 import 'package:cryptography/dart.dart';
 import 'package:libsignal/libsignal.dart';
 import 'package:meta/meta.dart';
+import 'package:sqlite3/common.dart' show SqliteException;
 
 import 'browser/dateisystem.dart';
 import 'browser/lager_zugang.dart';
@@ -66,6 +67,7 @@ import 'store/rucksack_ablage.dart';
 import 'store/sicherung.dart';
 import 'store/sicherung_dazu.dart';
 import 'store/signal_store_repository.dart';
+import 'store/speicherlage.dart';
 import 'store/sqlite_zugang.dart';
 import 'verbindungstest.dart';
 import 'net/geraeteliste.dart';
@@ -78,6 +80,7 @@ part 'geraeteverwaltung.dart';
 part 'gruppen_kern.dart';
 part 'leitung.dart';
 part 'nachreichen.dart';
+part 'sitzung_gestoert.dart';
 
 /// Was ein Vermerk vom letzten Loeschen bedeutet ([RealMessengerCore._vermerkGilt]).
 enum _Vermerk { nichts, nurEintrag, alles }
@@ -91,6 +94,7 @@ class RealMessengerCore implements MessengerCore {
     Uri? lagerUri,
     RelayClient Function(Uri, SignalIdentity)? relayFactory,
     Nahbereich Function()? nahFactory,
+    this.speicherlage = const Speicherlage(),
   }) : lagerUri = lagerUri ?? lagerAdresse(relayUri),
        // Der Analyzer schlaegt `this._relayFactory` vor. Das hiesse, der
        // benannte Parameter hiesse `_relayFactory`, und jeder Aufrufer
@@ -103,6 +107,31 @@ class RealMessengerCore implements MessengerCore {
 
   final SecretStore secretStore;
   final String databasePath;
+
+  /// Ob das Geschriebene noch dauerhaft wird. Nur im Browser je anders als
+  /// "ja"; hereingereicht wird es nur von Tests.
+  final Speicherlage speicherlage;
+
+  /// Der Browser legt nichts mehr dauerhaft ab, meist weil der Platz voll ist.
+  /// Dann geht nichts hinaus, und nichts gilt als empfangen: nach dem Neuladen
+  /// waere beides nicht geschehen (Funktionstest vom 25.12.2026, B-001).
+  bool get speicherKlemmt => speicherlage.klemmt;
+
+  StreamSubscription<bool>? _lageAbo;
+
+  /// Mit wem Nachrichten gerade nicht zu lesen sind (sitzung_gestoert.dart).
+  final _gestoert = <String, Stoerung>{};
+  late DateTime _umschlaegeSeit;
+
+  /// Wann die Sitzung mit wem erneuert wurde, bis von dort wieder etwas aufging.
+  final _erneuertAm = <String, DateTime>{};
+
+  /// Es geht wieder: bestaetigen, was wartete, und nachschicken, was liegt.
+  void _nimmSpeicherlage(bool klemmt) {
+    if (klemmt) return;
+    _relay?.bestaetigeOffene();
+    _stosseNachversandAn();
+  }
   final Uri relayUri;
 
   /// Derselbe Relay als Onion-Dienst — benutzt, wenn "Tor" an ist. Dann
@@ -541,6 +570,12 @@ class RealMessengerCore implements MessengerCore {
   DateTime? _beitrittBis;
   ({DateTime zeit, String? von})? _abmeldung;
 
+  /// Ob dieses Geraet abgemeldet wurde und die alten Daten noch daliegen. Gilt
+  /// auch nach einem Neustart, dann aber ohne [abmeldung]: die Woerter sind weg,
+  /// und von welchem Geraet es kam, soll nicht unverschluesselt herumliegen.
+  bool get warAbgemeldet => _warAbgemeldet;
+  bool _warAbgemeldet = false;
+
   /// Was die eigenen Geraete einander noch zu sagen haben
   /// (eigene_geraete.dart).
   final _abgleich = _Abgleichstand();
@@ -706,6 +741,10 @@ class RealMessengerCore implements MessengerCore {
           'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
           ['wallet_zahlungen', json]));
 
+  /// Was sich die Oberflaeche merken will, unter [name]. Null loescht es.
+  String? vermerk(String name) => _db?.meta('vermerk:$name');
+  void setzeVermerk(String name, String? wert) => _schreibeMeta('vermerk:$name', wert);
+
   /// Vergisst den Ablageschluessel — mit Nullen ueberschrieben, nicht nur
   /// losgelassen. Laufende Arbeiten haben ihre eigene Kopie ([_ruheKopie]).
   void _vergissRuheSchluessel() {
@@ -844,6 +883,7 @@ class RealMessengerCore implements MessengerCore {
       try {
         // MIT FRIST: antwortet IndexedDB gar nicht, bliebe die Seite sonst leer.
         await _sieheNachAltenDaten().timeout(const Duration(seconds: 10));
+        _warAbgemeldet = await istAlsAbgemeldetVermerkt(databasePath);
       } catch (_) {
         // IndexedDB fehlt (privater Tab) oder klemmt. Die Startseite steht
         // trotzdem; vor dem Anlegen und Wiederherstellen wird noch einmal
@@ -1003,6 +1043,12 @@ class RealMessengerCore implements MessengerCore {
       if (datenbankFrisch) await loescheDatenbank(databasePath);
       rethrow;
     }
+    _warAbgemeldet = false;
+    try {
+      await merkeAbgemeldet(databasePath, false);
+    } catch (_) {
+      // Dann steht der Satz nach einem spaeteren Verlust noch einmal da.
+    }
   }
 
   /// Vergisst eine Identitaet, die eben erst geschrieben wurde und sich dann
@@ -1155,6 +1201,8 @@ class RealMessengerCore implements MessengerCore {
     _signalRepo = signalRepo;
     _store = store;
     _chats = ChatRepository(db, signalRepo);
+    _lageAbo ??= speicherlage.klemmen.listen(_nimmSpeicherlage);
+    _ladeStoerungen(db, signalRepo);
     final zuletzt = int.tryParse(db.meta('relay_zuletzt_online') ?? '');
     abgeholtBis = zuletzt == null
         ? null
@@ -1173,6 +1221,14 @@ class RealMessengerCore implements MessengerCore {
     // Bei einer FRISCHEN Installation bleibt sie null und wird beim ersten
     // Verbinden ermittelt ([_ermittleGeraetId]) — dort und nicht hier, weil
     // dafuer der Relay gefragt werden muss.
+    //
+    // ERST VERGESSEN, WAS VORHER GALT. Nach "Alles loeschen" lebt der Kern
+    // weiter, und bis 25.12.2026 blieb die alte Kennung stehen: der Relay wurde
+    // fuer die naechste Identitaet nie gefragt. Der Hinweis auf vertippte Woerter
+    // fehlte (Funktionstest, B-005), und mit den eigenen Woertern hiess dieses
+    // Geraet wie das, das die Person schon hatte.
+    _geraetId = null;
+    _geraetUmzug = false;
     final gemerkt = int.tryParse(db.meta('device_id') ?? '');
     if (gemerkt != null && gemerkt >= 1 && gemerkt <= geraeteKennungMax) {
       _geraetId = gemerkt;
@@ -1693,7 +1749,7 @@ class RealMessengerCore implements MessengerCore {
         baseUri: _relayWeg,
         identity: identitaet,
         geraeteKennung: geraetId == 1 ? null : geraetId,
-        erstFest: bisAllesFest,
+        erstFest: speicherlage.bisAllesFest,
       );
 
   /// Ein ueberholter Verbindungsversuch raeumt SICH auf und sonst nichts.
@@ -2654,6 +2710,7 @@ class RealMessengerCore implements MessengerCore {
       umschlag: roh.ciphertext,
       ueberNaehe: false,
       nachweisFuer: roh.q,
+      am: roh.at,
     );
   }
 
@@ -2919,6 +2976,7 @@ class RealMessengerCore implements MessengerCore {
     required Uint8List umschlag,
     required bool ueberNaehe,
     required int? nachweisFuer,
+    DateTime? am,
   }) {
     final schluessel = '$von:$vonGeraet';
     final kette = _eingangsKetten[schluessel] ?? Future<void>.value();
@@ -2944,6 +3002,7 @@ class RealMessengerCore implements MessengerCore {
               umschlag: umschlag,
               ueberNaehe: ueberNaehe,
               nachweisFuer: nachweisFuer,
+              am: am ?? DateTime.now().toUtc(),
             ))
         .whenComplete(() {
       fertig.complete();
@@ -2975,6 +3034,35 @@ class RealMessengerCore implements MessengerCore {
     required Uint8List umschlag,
     required bool ueberNaehe,
     required int? nachweisFuer,
+    required DateTime am,
+  }) async {
+    final store = _store;
+    if (store == null) return false;
+    try {
+      return await _oeffneUmschlag(
+          von: von,
+          vonGeraet: vonGeraet,
+          umschlag: umschlag,
+          ueberNaehe: ueberNaehe,
+          nachweisFuer: nachweisFuer,
+          am: am);
+    } catch (e) {
+      // NICHT GESPEICHERT, also auch nicht entschluesselt: der Relay bringt
+      // denselben Umschlag noch einmal, und dann muss er sich oeffnen lassen.
+      if (e is SqliteException || e is StaleStateException) {
+        await _vergissUngespeichertes(store);
+      }
+      rethrow;
+    }
+  }
+
+  Future<bool> _oeffneUmschlag({
+    required String von,
+    required int vonGeraet,
+    required Uint8List umschlag,
+    required bool ueberNaehe,
+    required int? nachweisFuer,
+    required DateTime am,
   }) async {
     final store = _store;
     final chats = _chats;
@@ -3012,6 +3100,7 @@ class RealMessengerCore implements MessengerCore {
     }
     if (_store == null) return false;
 
+    final abdruck = GestoerteSitzung._abdruck(umschlag);
     final Payload payload;
     var neueSitzung = false;
     final neuesGeraet = !store.geraeteVon(von).contains(vonGeraet);
@@ -3084,12 +3173,18 @@ class RealMessengerCore implements MessengerCore {
       // "call initialize() first" aus einem Stream-Listener (Gesamtlauf vom
       // 17.10.2026, test/net/schliessen_beim_empfang_test.dart).
       if (!identical(_store, store)) return false;
+      store.merkeUmschlag(abdruck);
       payload = Payload.fromBytes(klar);
       neueSitzung = huelle.startetSitzung;
     } catch (fehler) {
       // Dasselbe fuer den Fehlerweg: `_behandleEingangsfehler` schreibt fest.
       if (!identical(_store, store)) return false;
+      final kamSchon = _signalRepo!.kenntUmschlag(abdruck) ||
+          _signalRepo!.kenntUmschlag('!$abdruck');
+      // Mit "!": er kam an, ging aber nicht auf.
+      store.merkeUmschlag('!$abdruck');
       _behandleEingangsfehler(fehler, von);
+      if (!kamSchon) _pruefeStoerung(fehler, von, am);
       // AUCH HIER bestaetigen. _behandleEingangsfehler schreibt den
       // Sitzungsfortschritt fest; ab da laesst sich dieser Umschlag nie
       // wieder entschluesseln, und ihn 14 Tage lang bei jedem Verbinden
@@ -3097,8 +3192,12 @@ class RealMessengerCore implements MessengerCore {
       // kommt diese Zeile nicht dran — dann bleibt die Zeile beim Relay
       // liegen, und das ist richtig so.
       _bestaetigeEmpfang(nachweisFuer);
-      // Doppelt heisst: sie war schon da.
-      return classify(fehler) == SignalFailure.duplicate;
+      // Doppelt heisst: sie war schon da — aber nur, wenn DIESER Umschlag schon
+      // einmal aufging. Verbrauchte Zaehler hat auch eine neue Nachricht von
+      // einem Geraet auf altem Stand (sitzung_gestoert.dart), und die hat hier
+      // niemand gelesen. Von vor dem Update gibt es keinen Abdruck.
+      return classify(fehler) == SignalFailure.duplicate &&
+          (_signalRepo!.kenntUmschlag(abdruck) || am.isBefore(_umschlaegeSeit));
     }
 
     // BLOCKIERT, ABER IN EINER GEMEINSAMEN GRUPPE (siehe oben): alles ausser
@@ -3295,6 +3394,7 @@ class RealMessengerCore implements MessengerCore {
       _stosseNachversandAn();
     }
     if (neueSitzung && neuesGeraet) _reicheGeraetenNach(von, {vonGeraet});
+    _oeffnetWieder(von, payload, neueSitzung: neueSitzung);
 
     // HIER KANN EIN KONTAKT ENTSTANDEN ODER VERSCHWUNDEN SEIN, und das geht
     // den Nahbereich an: die erste Nachricht von jemand Unbekanntem legt ihn
@@ -3364,9 +3464,8 @@ class RealMessengerCore implements MessengerCore {
         fehler is LibSignalException) {
       _fordereNachKreuzung(von);
     }
-    // Alles Uebrige wird verworfen. Eine Nachricht, die sich nicht
-    // entschluesseln laesst, ist entweder doppelt, veraltet oder nicht von der
-    // Gegenstelle — in keinem Fall etwas, das der Nutzer sehen sollte.
+    // Alles Uebrige wird verworfen. Ob dahinter mehr steckt als eine
+    // Wiederholung, sieht sich danach [_pruefeStoerung] an.
   }
 
   void _legeEingangAb(String von, Payload p, bool ueberNaehe,
@@ -6488,7 +6587,7 @@ class RealMessengerCore implements MessengerCore {
     // Nur bis 50 MB, damit ein grosser Versand nicht den Platz verdoppelt,
     // und nie bei einer Einmal-Ansicht: die soll auch hier nicht liegen.
     String? eigenerPfad;
-    if (!einmal && wirklicheGroesse <= 50 * 1024 * 1024) {
+    if (!einmal && wirklicheGroesse <= eigeneKopieBis) {
       try {
         final ordner = _anhangOrdner;
         await ordner.create(recursive: true);
@@ -7350,6 +7449,12 @@ class RealMessengerCore implements MessengerCore {
     stand ??= _Geraetestand();
     final store = _store;
     if (store == null) throw const NotInitializedException();
+
+    // GAR NICHT ERST VERSCHLUESSELN: hinaus ginge es ohnehin nicht
+    // ([SpeicherVoll]), und jeder Versuch kostete einen Kettenschluessel.
+    if (speicherKlemmt) {
+      return const Wegbescheid(Weg.liegt, 'der eigene Speicher ist voll');
+    }
 
     // DIE LISTE DES EMPFAENGERS IST VERALTET (docs/GERAETEABMELDUNG.md §12.3):
     // ein Stempel hat eine neuere Fassung angekuendigt. Erst nachsehen, ob
@@ -9030,6 +9135,7 @@ class RealMessengerCore implements MessengerCore {
 
   @override
   Future<void> dispose() async {
+    unawaited(_lageAbo?.cancel());
     _vergissGeloeschte();
     _geraeuschTakt?.cancel();
     _abholWecker?.cancel();

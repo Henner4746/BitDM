@@ -11,24 +11,27 @@
 
 // Kein eigener Import von package:sqlite3/common.dart: wasm.dart:15 gibt
 // `export 'common.dart';` weiter, CommonSqlite3 kommt also schon mit.
-import 'package:sqlite3/wasm.dart';
+import 'dart:async';
+import 'dart:js_interop';
 
-import 'festigkeit_web.dart';
+import 'package:sqlite3/wasm.dart';
+import 'package:web/web.dart' as web;
+
+import 'ablage_vfs.dart';
+import 'block_speicher_web.dart';
 
 /// Wird nur von [sqliteVorbereiten] gesetzt. `null` heisst: noch nicht geladen.
 WasmSqlite3? _laufzeit;
 
-/// Das virtuelle Dateisystem in IndexedDB. Gebraucht zum Loeschen
-/// ([loescheDatenbank]) und zum Festschreiben ([flush]).
-IndexedDbFileSystem? _dateisystem;
+/// Das Dateisystem ueber IndexedDB. Gebraucht zum Loeschen
+/// ([loescheDatenbank]) und fuer die Frage, was feststeht ([bisAllesFest]).
+AblageVfs? _dateisystem;
 
-/// Unter diesem Namen haengt das IndexedDB-Dateisystem an SQLite.
+/// Unter diesem Namen haengt das Dateisystem an SQLite.
 const String _vfsName = 'bitdm-idb';
 
 /// So heisst die Datenbank in IndexedDB.
 const String _idbName = 'bitdm';
-
-Festigkeit? _festigkeit;
 
 /// Wartet, bis alles bisher Geschriebene in IndexedDB steht, und sagt, ob es
 /// das tut. Davon haengt ab, wann eine Nachricht dem Relay bestaetigt wird
@@ -36,7 +39,16 @@ Festigkeit? _festigkeit;
 ///
 /// Ohne Dateisystem ist auch nichts offen, was fehlen koennte.
 Future<bool> Function()? get bisAllesFest =>
-    () => _festigkeit?.bisJetzt() ?? Future<bool>.value(true);
+    () => _dateisystem?.bisJetzt() ?? Future<bool>.value(true);
+
+/// Ob der Browser gerade nichts mehr dauerhaft ablegt, meist weil der Speicher
+/// voll ist. Dann darf nichts hinaus, was den Ratchet weiterdreht, und nichts
+/// als empfangen gelten: nach dem Neuladen waere es nicht geschehen.
+bool get speicherKlemmt => _dateisystem?.klemmt ?? false;
+
+/// Meldet jeden Wechsel von [speicherKlemmt].
+Stream<bool> get speicherKlemmen => _klemmen.stream;
+final _klemmen = StreamController<bool>.broadcast(sync: true);
 
 /// UND UNTER DIESEM WIRD GEOEFFNET — nicht unter [_vfsName].
 ///
@@ -102,10 +114,17 @@ Future<void> sqliteVorladen() async {
 
 /// Das Dateisystem in IndexedDB, einmal geoeffnet. GETRENNT VOM MODUL: um
 /// nachzusehen, ob eine alte Datenbank daliegt, braucht es SQLite nicht.
-Future<IndexedDbFileSystem> _oeffneDateisystem() =>
-    _oeffnung ??= IndexedDbFileSystem.open(dbName: _idbName, vfsName: _vfsName)
-        .then((fs) {
-      _festigkeit = Festigkeit(fs, datenbank: _idbName);
+Future<AblageVfs> _oeffneDateisystem() =>
+    _oeffnung ??= AblageVfs.oeffne(IdbBloecke(_idbName), name: _vfsName).then((fs) {
+      fs.klemmen.listen((klemmt) {
+        // VOR DEM NEULADEN FRAGEN: was nur im Arbeitsspeicher steht, waere weg.
+        web.window.onbeforeunload = klemmt
+            ? ((web.Event e) => e.preventDefault()).toJS
+            : null;
+        _klemmen.add(klemmt);
+      });
+      // Damit fragte BitDM bis 25.12.2026 nach, ob etwas feststeht.
+      fs.xDelete('/bitdm-marke', 0);
       return _dateisystem = fs;
     })
         .onError<Object>((fehler, spur) {
@@ -113,13 +132,33 @@ Future<IndexedDbFileSystem> _oeffneDateisystem() =>
       Error.throwWithStackTrace(fehler, spur);
     });
 
-Future<IndexedDbFileSystem>? _oeffnung;
+Future<AblageVfs>? _oeffnung;
 
 /// Ob unter [pfad] eine Datenbank liegt — ohne sie zu oeffnen.
 Future<bool> datenbankVorhanden(String pfad) async {
   final fs = await _oeffneDateisystem();
   return fs.xAccess(fs.xFullPathName(pfad), 0) != 0;
 }
+
+/// Ein leerer Vermerk NEBEN der Datenbank, denn hinein kommt ohne die Woerter
+/// niemand mehr: dieser Browser wurde abgemeldet. Er verschwindet mit ihr.
+Future<void> merkeAbgemeldet(String pfad, bool ja) async {
+  final fs = await _oeffneDateisystem();
+  final name = fs.xFullPathName('$pfad$_abgemeldet');
+  if (ja) {
+    fs.xOpen(Sqlite3Filename(name), SqlFlag.SQLITE_OPEN_CREATE).file.xClose();
+  } else {
+    fs.xDelete(name, 0);
+  }
+  await fs.bisJetzt();
+}
+
+Future<bool> istAlsAbgemeldetVermerkt(String pfad) async {
+  final fs = await _oeffneDateisystem();
+  return fs.xAccess(fs.xFullPathName('$pfad$_abgemeldet'), 0) != 0;
+}
+
+const String _abgemeldet = '-abgemeldet';
 
 Future<void> _bereiteVor() async {
   if (_laufzeit != null) return;
@@ -153,23 +192,12 @@ Future<void> _bereiteVor() async {
   // ist eine Datenbank, die einfach funktioniert, zu wichtig. IndexedDB kann
   // jeder Browser, den Flutter Web ueberhaupt bedient.
   //
-  // HALTBARKEIT, bewusst entschieden statt geerbt: writeAutomatically bleibt
-  // auf dem Standard true. Laut Doku (vfs/indexed_db.dart:462) heisst das
-  // "asynchronously ... without any durability guarantees" — ein bestaetigtes
-  // COMMIT kann also den geschlossenen Tab NICHT ueberleben, obwohl
-  // `PRAGMA synchronous = FULL` gesetzt ist. Die Gegenmassnahme waere
-  // writeAutomatically: false plus ein `await flush()` je Transaktion — und
-  // flush() ist asynchron, waehrend EncryptedDatabase.transaction synchron ist
-  // und synchron bleiben soll. Der Preis dafuer waere die gesamte Store-Schicht
-  // in async, der Gewinn eine Zusage, die der Browser ohnehin nur ungefaehr
-  // haelt. Was das kostet, steht bei synchronous = FULL in
-  // encrypted_database.dart: im schlimmsten Fall ein verbrauchter Prekey ohne
-  // die zugehoerige neue Sitzung, also ein toter Gespraechsfaden mit diesem
-  // einen Gegenueber.
-  //
-  // SEIT 22.12.2026 WIRD DARAUF GEWARTET, WO ES ZAEHLT: bevor der Relay seine
-  // Kopie loeschen darf und bevor etwas Eigenes hinausgeht ([bisAllesFest]).
-  // Wer dazwischen neu laedt, bekommt die Nachricht noch einmal.
+  // HALTBARKEIT: SQLite schreibt hier in den Arbeitsspeicher, und was sich
+  // aendert, geht gleich danach nach IndexedDB (ablage_vfs.dart). Ein COMMIT
+  // allein heisst also noch nichts, trotz `PRAGMA synchronous = FULL`. Deshalb
+  // wird DARAUF GEWARTET, WO ES ZAEHLT: bevor der Relay seine Kopie loeschen darf
+  // und bevor etwas Eigenes hinausgeht ([bisAllesFest]). Wer dazwischen neu
+  // laedt, bekommt die Nachricht noch einmal.
   final dateisystem = await _oeffneDateisystem();
   modul.registerVirtualFileSystem(dateisystem, makeDefault: true);
 
@@ -180,15 +208,15 @@ Future<void> _bereiteVor() async {
 ///
 /// Die Blocks darin sind verschluesselt; ohne den Schluessel sind sie so viel
 /// wert wie auf der Platte. Geloescht wird trotzdem, und zwar bis nach
-/// IndexedDB durch ([IndexedDbFileSystem.flush]): das Dateisystem haelt eine
-/// Kopie im Arbeitsspeicher und schreibt sonst erst irgendwann.
+/// IndexedDB durch. WIRFT NICHT, wenn das gerade nicht geht: das haelt "Alles
+/// loeschen" nicht auf, und das Dateisystem versucht es weiter.
 ///
 /// Laeuft auch, wenn sqliteVorbereiten() noch nie aufgerufen wurde — das
 /// Loeschen der Identitaet darf nicht davon abhaengen, ob in dieser Sitzung
 /// schon eine Datenbank offen war.
 Future<void> loescheDatenbank(String pfad) async {
   final fs = await _oeffneDateisystem();
-  for (final endung in const ['', '-journal']) {
+  for (final endung in const ['', '-journal', _abgemeldet]) {
     // UEBER xFullPathName. SQLite oeffnet 'bitdm.db' als '/bitdm.db' — es
     // fragt die VFS vorher nach dem vollen Namen —, und das Dateisystem
     // kennt die Datei nur unter diesem. Ein xAccess('bitdm.db') findet sie
@@ -202,27 +230,15 @@ Future<void> loescheDatenbank(String pfad) async {
       // Weiter loeschen — dieselbe Haltung wie auf der Platte.
     }
   }
-  _festigkeit?.vergiss();
-  await fs.flush();
+  await fs.bisJetzt();
 }
 
 /// Wartet, bis alles bisher Geschriebene wirklich in IndexedDB steht, und macht
 /// das Dateisystem zu. Danach geht hier nichts mehr, die Seite muss neu laden.
 ///
-/// Das Dateisystem schreibt sonst nebenher weg (siehe HALTBARKEIT oben). Bevor
-/// ein Tab an den naechsten abgibt, muss es durch sein: der liest die Datei
-/// sofort (core/browser/tab_waechter.dart).
-///
-/// close() UND NICHT flush(). Laeuft gerade schon ein Schreibvorgang, kehrt
-/// flush() SOFORT zurueck und wartet auf gar nichts (package:sqlite3 3.5.0,
-/// vfs/indexed_db.dart, _startWorkingIfNeeded) — und beim Empfangen laeuft
-/// fast immer einer. Gemessen am 22.12.2026 mit fuenf Uebergaben waehrend
-/// eintreffender Nachrichten und kuenstlich gebremster IndexedDB: 26 von 45
-/// fehlten danach auch nach dem Neuladen, einige davon mit zwei Haken beim
-/// Absender, und spaetere Nachrichten kamen gar nicht mehr an. close() stellt
-/// sich hinten an und kommt erst zurueck, wenn die ganze Schlange durch ist;
-/// damit fehlte im selben Versuch keine.
-Future<void> datenbankFestschreiben() async => _dateisystem?.close();
+/// Bevor ein Tab an den naechsten abgibt, muss es durch sein: der liest die
+/// Datei sofort (core/browser/tab_waechter.dart).
+Future<void> datenbankFestschreiben() async => _dateisystem?.schliesse();
 
 /// IM BROWSER UEBERLEBT DIE IDENTITAET OHNE APP-PASSWORT KEINEN NEUSTART —
 /// die Datenbank schon.

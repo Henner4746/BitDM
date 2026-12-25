@@ -64,7 +64,12 @@ class StoreDelta {
   final Set<String> kyberBenutzt = <String>{};
   final Set<String> sessions = <String>{};
 
+  /// Abdruecke der Umschlaege, die eben geoeffnet wurden
+  /// ([BitdmSignalStore.merkeUmschlag]). Kein Zustand, nur etwas zu schreiben.
+  final Set<String> umschlaege = <String>{};
+
   bool get isEmpty =>
+      umschlaege.isEmpty &&
       identities.isEmpty &&
       preKeys.isEmpty &&
       signedPreKeys.isEmpty &&
@@ -90,6 +95,7 @@ class StoreDelta {
     kyberPreKeys.clear();
     kyberBenutzt.clear();
     sessions.clear();
+    umschlaege.clear();
   }
 }
 
@@ -166,7 +172,8 @@ class SignalStoreSchnappschuss {
         _signedPreKeys = {...d.signedPreKeys},
         _kyberPreKeys = {...d.kyberPreKeys},
         _kyberBenutzt = {...d.kyberBenutzt},
-        _sessions = {...d.sessions};
+        _sessions = {...d.sessions},
+        _umschlaege = {...d.umschlaege};
 
   final SignalStoreState _state;
   final Set<String> _identities;
@@ -175,6 +182,7 @@ class SignalStoreSchnappschuss {
   final Set<int> _kyberPreKeys;
   final Set<String> _kyberBenutzt;
   final Set<String> _sessions;
+  final Set<String> _umschlaege;
 }
 
 class BitdmSignalStore
@@ -260,7 +268,24 @@ class BitdmSignalStore
     _delta.kyberPreKeys.addAll(s._kyberPreKeys);
     _delta.kyberBenutzt.addAll(s._kyberBenutzt);
     _delta.sessions.addAll(s._sessions);
+    _delta.umschlaege.addAll(s._umschlaege);
   }
+
+  /// Wirft den Zustand weg und nimmt den aus der Datei.
+  ///
+  /// NACH EINEM GESCHEITERTEN SCHREIBEN: der Ratchet ist hier schon weiter, die
+  /// Nachricht aber nicht gespeichert. Kaeme derselbe Umschlag noch einmal,
+  /// gaelte er als Wiederholung und waere fuer immer weg. Ungefaehrlich, weil
+  /// nichts hinausgeht, was nicht vorher festgeschrieben ist.
+  void ersetzeDurch(SignalStoreState ausDerDatei) {
+    stelleWiederHer(SignalStoreSchnappschuss._(ausDerDatei, StoreDelta()));
+  }
+
+  /// [abdruck] eines Umschlags, der jetzt verarbeitet ist. Er geht mit dem
+  /// Sitzungsfortschritt in dieselbe Transaktion; sonst gaebe es nach einem
+  /// Absturz dazwischen eine Wiederholung, die niemand als solche erkennt
+  /// (core/sitzung_gestoert.dart).
+  void merkeUmschlag(String abdruck) => _delta.umschlaege.add(abdruck);
 
   // ══════════════════════════════════════════════ IdentityKeyStore
 

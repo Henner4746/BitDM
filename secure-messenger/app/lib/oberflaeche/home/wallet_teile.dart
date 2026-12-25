@@ -83,7 +83,7 @@ extension _WalletTeile on _HomeState {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _hinweisKasten(t('n_wallet.unklarZeile')
-                      .replaceFirst('{b}', '${btcText(v.sat)} BTC')
+                      .replaceFirst('{b}', '${zahl(btcText(v.sat))} BTC')
                       .replaceFirst('{t}', _tagUndZeit(v.zeit))),
                   Wrap(spacing: 8, children: [
                     TextButton(
@@ -289,7 +289,7 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
       const SizedBox(height: 16),
       h.outlineBtn(t('walletCreate'), darf ? () => _tu(_legeAn) : null),
       const SizedBox(height: 18),
-      TextField(
+      Feldname(t('walletRestoreHint'), TextField(
         key: const ValueKey('wallet-einspielen-woerter'),
         controller: _woerter,
         minLines: 2,
@@ -299,7 +299,7 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
         enableIMEPersonalizedLearning: false,
         style: h.mono(size: 12, color: p.ink),
         decoration: InputDecoration(hintText: t('walletRestoreHint'), hintStyle: h.mono(size: 12, color: p.dim)),
-      ),
+      )),
       if (_fehler != null)
         Padding(
           padding: const EdgeInsets.only(top: 6),
@@ -383,7 +383,7 @@ class _WalletSendenState extends State<_WalletSenden> {
       ? _hand(context)
       : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         h._walletUeberschrift(t('walletSendTo')),
-        TextField(
+        Feldname(t('walletSendTo'), TextField(
           key: const ValueKey('wallet-senden-ziel'),
           controller: _ziel,
           autocorrect: false,
@@ -392,17 +392,17 @@ class _WalletSendenState extends State<_WalletSenden> {
           decoration: InputDecoration(
               hintText: widget.netz.echtesGeld ? 'bc1…' : '${widget.netz.hrp}1…',
               hintStyle: h.mono(size: 12, color: p.dim)),
-        ),
+        )),
         Row(children: [
           Expanded(
-            child: TextField(
+            child: Feldname(t('wpAmount'), TextField(
               key: const ValueKey('wallet-senden-betrag'),
               controller: _betrag,
               enabled: !_alles,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: h.mono(size: 12, color: p.ink),
               decoration: InputDecoration(hintText: t('wpAmount'), hintStyle: h.mono(size: 12, color: p.dim)),
-            ),
+            )),
           ),
           Checkbox(value: _alles, onChanged: (v) => setState(() => _alles = v ?? false)),
           Text(t('walletSendAll'), style: h.mono(size: 11.5, color: p.muted)),

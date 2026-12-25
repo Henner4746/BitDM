@@ -246,6 +246,11 @@ void main() {
       expect(await neustart.initialize(), isFalse,
           reason: 'ein abgemeldetes Geraet steht nach dem Neustart ohne '
               'Identitaet da — es kann sich nicht von selbst wieder anmelden');
+      // Und es weiss noch, warum (Funktionstest vom 25.12.2026, B-007). Ohne den
+      // Namen des anderen Geraets: der laege sonst unverschluesselt da.
+      expect(neustart.warAbgemeldet, isTrue);
+      expect(neustart.abmeldung, isNull);
+      expect(File('${tablet.pfad}-abgemeldet').lengthSync(), 0);
       await neustart.dispose();
 
       // ── 3b) Wer die Woerter hat (der Dieb, der sie im Telefon fand), gibt
@@ -254,6 +259,8 @@ void main() {
       addTearDown(dieb.aufraeumen);
       await dieb.starten();
       expect(await dieb.core.restoreIdentity(woerter), bob);
+      expect(dieb.core.warAbgemeldet, isFalse);
+      expect(File('${tablet.pfad}-abgemeldet').existsSync(), isFalse);
       final alt = await dieb.core.getMessages(anna.core.myId);
       expect(alt.map((m) => m.id), contains(vorher),
           reason: 'der Verlauf lag verschluesselt da und geht mit den Woertern auf');

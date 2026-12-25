@@ -151,6 +151,23 @@ class SignalStoreRepository {
         delta.kyberBenutzt, state.kyberBenutzt);
     _schreibeText(raw, 'sessions', 'address', 'record',
         delta.sessions, state.sessions);
+    for (final u in delta.umschlaege) {
+      raw.execute('INSERT OR IGNORE INTO umschlaege (abdruck, zeit) VALUES (?, ?)',
+          [u, DateTime.now().toUtc().millisecondsSinceEpoch]);
+    }
+  }
+
+  /// Ob ein Umschlag mit diesem Abdruck schon verarbeitet wurde.
+  bool kenntUmschlag(String abdruck) => db.raw
+      .select('SELECT 1 FROM umschlaege WHERE abdruck = ?', [abdruck]).isNotEmpty;
+
+  /// Aeltere stellt der Relay nicht mehr zu.
+  void vergissUmschlaege({required DateTime vor}) {
+    final grenze = [vor.millisecondsSinceEpoch];
+    if (db.raw.select('SELECT 1 FROM umschlaege WHERE zeit < ? LIMIT 1', grenze).isEmpty) {
+      return;
+    }
+    db.transaction((raw) => raw.execute('DELETE FROM umschlaege WHERE zeit < ?', grenze));
   }
 
   static void _schreibeKyber(

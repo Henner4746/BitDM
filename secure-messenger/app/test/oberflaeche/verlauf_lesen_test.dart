@@ -185,6 +185,36 @@ void main() {
     expect(find.textContaining('4. März ${alt.year}'), findsOneWidget);
   });
 
+  // Funktionstest vom 25.12.2026, B-010: man stand bei der letzten, und nichts
+  // wies auf den Anfang hin.
+  testWidgets('VIELE NEUE: DER CHAT GEHT AN DER ERSTEN AUF, nicht an der letzten',
+      (tester) async {
+    await bisZumPartner(tester, st, kern);
+    kern.fuelle(30);
+    st.ungelesen.clear();
+    await oeffnePartner(tester);
+    await tester.binding.handlePopRoute();
+    await warte(tester, 600);
+    for (var i = 0; i < 25; i++) {
+      kern.empfange(kern.baue('neu $i', id: 'n$i'));
+    }
+    await warte(tester);
+    await oeffnePartner(tester);
+    final linie = find.byKey(const ValueKey('neue-linie'));
+    expect(imBild(tester, linie), isTrue);
+    expect(tester.getTopLeft(linie).dy - tester.getTopLeft(liste).dy, inInclusiveRange(0, 60),
+        reason: 'oben, damit moeglichst viel Neues zu sehen ist');
+    expect(imBild(tester, find.text('neu 0')), isTrue);
+    expect(imBild(tester, find.text('neu 24')), isFalse);
+
+    // Der Knopf nach unten sagt, wie viel noch kommt, und bringt ans Ende.
+    final o = ort(tester);
+    expect(o.pixels - o.minScrollExtent, greaterThan(260));
+    await tester.tap(find.byKey(const ValueKey('nach-unten')));
+    await warte(tester, 800);
+    expect(imBild(tester, find.text('neu 24')), isTrue);
+  });
+
   testWidgets('DIE LINIE "NEUE NACHRICHTEN" STEHT VOR DER ERSTEN UNGELESENEN',
       (tester) async {
     await bisZumPartner(tester, st, kern);

@@ -229,7 +229,7 @@ extension _Unterhaltung on _HomeState {
   /// gescheitert.
   static const _schreibMeldungen = {
     'nichtGesendet', 'nichtMehrMoeglich', 'nachrichtWeg', 'nichtNochmal',
-    'gruppeVoll', //
+    'gruppeVoll', 'speicherVoll', //
   };
 
   /// Was die Schreibzeile selbst zu melden hat. Null: dann gilt
@@ -298,10 +298,12 @@ extension _Unterhaltung on _HomeState {
     }
     if (m.kind == MessageKind.zahlung) {
       final z = Zahlungsanfrage.lies(m.text);
-      return [t('payReq'), ?z?.waehrung.anzeigename, ?z?.betragText].join(' · ');
+      return [t('payReq'), ?z?.waehrung.anzeigename, zahl(z?.betragText ?? '')]
+          .where((x) => x.isNotEmpty).join(' · ');
     }
     if (m.kind == MessageKind.zahlungsbeleg) {
-      return [t('paySent'), ?Zahlungsbeleg.lies(m.text)?.betragText].join(' · ');
+      return [t('paySent'), zahl(Zahlungsbeleg.lies(m.text)?.betragText ?? '')]
+          .where((x) => x.isNotEmpty).join(' · ');
     }
     return Formatierung.schlicht(m.text);
   }
@@ -583,6 +585,13 @@ extension _Unterhaltung on _HomeState {
     return Center(child: Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(hints.join(' · '), textAlign: TextAlign.center, style: mono(size: 10.5, color: p.dim, height: 1.5))));
   }
 
+  Future<void> _erneuereSitzung(String wer) async {
+    if (st.erneuertGerade) return;
+    final ging = await st.erneuereVerschluesselung(wer);
+    _hinweis(t(ging ? 'n_zustellung.erneuert' : 'n_zustellung.erneuernGehtNicht'),
+        dauer: const Duration(seconds: 4));
+  }
+
   /// Alles, was zwischen Verlauf und Schreibzeile stehen kann, von oben nach unten.
   List<Widget> _chatLeisten(String cid) => [
         // WAS NICHT RAUSGING, MUSS DASTEHEN. "zuLang" wurde bisher gesetzt und
@@ -593,6 +602,14 @@ extension _Unterhaltung on _HomeState {
         // Aus einer anderen App geteilte Bilder, die auf "Senden" warten
         // (home/teilen.dart).
         geteilteLeiste(cid),
+        // DER BROWSER SPEICHERT NICHTS MEHR, also geht auch nichts hinaus.
+        if (st.speicherKlemmt)
+          Padding(
+            key: const ValueKey('speicher-voll-chat'),
+            padding: _leistenRand(),
+            child: Semantics(
+                liveRegion: true, child: _hinweisKasten(t('n_browser.speicherVoll'))),
+          ),
         // Was noch nicht hinaus ist (home/anhang_mehr.dart).
         offeneVersandKarten(cid),
         geplantLeiste(cid),
@@ -609,6 +626,18 @@ extension _Unterhaltung on _HomeState {
             key: const ValueKey('hinweis-neuere-app'),
             padding: _leistenRand(),
             child: _hinweisKasten(t('peerNeedsUpdate'), warnend: false),
+          ),
+        // NICHTS ZU LESEN, in beide Richtungen (core/sitzung_gestoert.dart).
+        if (st.gestoertIn(cid) case final wer?)
+          Padding(
+            key: const ValueKey('sitzung-gestoert'),
+            padding: _leistenRand(),
+            child: webHinweis(
+                t('n_zustellung.gestoert').replaceFirst('{name}', kontaktEinzeilig(wer)),
+                knopf: t(st.erneuertGerade
+                    ? 'n_zustellung.erneuertGerade'
+                    : 'n_zustellung.erneuern'),
+                beiKnopf: () => unawaited(_erneuereSitzung(wer))),
           ),
         // ZWEI FASSUNGEN DERSELBEN GERAETELISTE (docs/GERAETEABMELDUNG.md
         // §12.3 Regel 5). Warnend: das erzeugt kein ehrlicher Server.
@@ -632,8 +661,14 @@ extension _Unterhaltung on _HomeState {
                 color: p.tint,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: p.tintLine)),
-            child: Text(_schreibFehlerText() ?? chatFehlerText()!,
-                style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
+            // Eigens angesagt. Sonst ging der Satz im Vorlesebaum in dem der
+            // ganzen Seite auf.
+            child: Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(_schreibFehlerText() ?? chatFehlerText()!,
+                  style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
+            ),
           ),
       ];
 
@@ -658,7 +693,7 @@ extension _Unterhaltung on _HomeState {
           // EIN EIGENER KNOTEN FUER DIE VORLESEHILFE. Ohne ihn ging das
           // Feld im schmalen Browser in dem der ganzen Seite auf und lag
           // damit ueber dem ganzen Chat (Zweiertest vom 22.12.2026).
-          child: Semantics(container: true, child: TextField(
+          child: Feldname(t('message'), TextField(
           key: const ValueKey('schreibfeld'),
           controller: draftCtl,
           focusNode: _entwurfFokus,
@@ -668,7 +703,7 @@ extension _Unterhaltung on _HomeState {
           // WhatsApp und Signal; gesendet wird mit dem Knopf. Bis
           // 22.12.2026 schickte sie ab, und eine neue Zeile liess sich
           // dort gar nicht tippen (t04, Fund 12).
-          keyboardType: _amRechner ? TextInputType.text : TextInputType.multiline,
+          keyboardType: mehrzeilig(amRechner: _amRechner),
           // INKOGNITO-TASTATUR, wie bei Signal und Threema — hier immer:
           // die Tastatur soll aus verschluesselten Unterhaltungen keine
           // Woerter lernen und sie spaeter anderswo vorschlagen. Das

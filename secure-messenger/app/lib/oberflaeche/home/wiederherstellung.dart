@@ -404,7 +404,7 @@ extension _Wiederherstellung on _HomeState {
                       ? p.accent
                       : p.line)),
           padding: EdgeInsets.all(_apple != null && appleHand ? 16 : 12),
-          child: TextField(
+          child: Feldname(t('restoreHint'), TextField(
             controller: phraseCtl,
             focusNode: _phraseFokus,
             maxLines: 4,
@@ -418,7 +418,7 @@ extension _Wiederherstellung on _HomeState {
             decoration: InputDecoration.collapsed(
                 hintText: t('restoreHint'),
                 hintStyle: mono(size: 13, color: p.dim, height: 1.6)),
-          ),
+          )),
         ),
         ),
         const SizedBox(height: 6),
@@ -434,7 +434,11 @@ extension _Wiederherstellung on _HomeState {
             // iOS gab sie nicht her: das steht da, sonst sieht es aus, als taete
             // der Knopf nichts.
             if (txt == null) return _qrHinweis('n_apple.einsetzenNein');
-            if (txt.isEmpty) return;
+            // Und der Browser darf das Lesen verweigern (B-006).
+            if (txt.isEmpty) {
+              setState(() => restoreFehler = t('n_einstieg.ablageNichts'));
+              return;
+            }
             setState(() { phraseCtl.text = txt; restoreFehler = null; });
           }),
           Text(_teileImFeld ? _teileZaehler : '${woerter.length} / $kRecoveryPhraseWords',

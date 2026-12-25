@@ -15,9 +15,13 @@ class GruppenExtra {
   /// Adresse → Name, fuer Mitglieder, die kein Kontakt sind.
   Map<String, String> namen = const {};
 
-  /// Weggetippte Hinweise auf Wartende, je Gruppe. Nur bis zum naechsten
-  /// Start: solange jemand fehlt, soll man es wieder erfahren.
-  final Set<String> hinweisWeg = {};
+  /// Weggetippte Hinweise auf Wartende, je Gruppe: um wen es ging, und wann.
+  ///
+  /// UEBER DEN NEUSTART HINAUS (seit 25.12.2026). Vorher nur bis zum naechsten
+  /// Start, damit man es wieder erfaehrt, solange jemand fehlt. Im Browser ist
+  /// aber jedes Neuladen ein Start (Funktionstest, B-011). Wieder zu sehen ist er
+  /// jetzt, wenn jemand Neues wartet, und sonst nach [GruppenZustand.hinweisRuht].
+  final Map<String, ({Set<String> wer, DateTime am})> hinweisWeg = {};
 
   void leere() {
     wartende = const {};
@@ -38,6 +42,27 @@ extension GruppenZustand on AppState {
     gruppenExtra
       ..wartende = neu.$1
       ..namen = neu.$2;
+    if (gruppenExtra.hinweisWeg.isEmpty) _ladeHinweisWeg();
+  }
+
+  static const String _hinweisWegVermerk = 'gruppen_hinweis_weg';
+
+  /// So lange bleibt ein weggetippter Hinweis weg.
+  static const Duration hinweisRuht = Duration(days: 7);
+
+  void _ladeHinweisWeg() {
+    final roh = liesVermerk(_hinweisWegVermerk);
+    if (roh == null) return;
+    try {
+      for (final MapEntry(key: gid, value: e) in (jsonDecode(roh) as Map).entries) {
+        gruppenExtra.hinweisWeg['$gid'] = (
+          wer: {...((e as Map)['wer'] as List).cast<String>()},
+          am: DateTime.fromMillisecondsSinceEpoch(e['am'] as int),
+        );
+      }
+    } catch (_) {
+      // Unleserlich: dann steht der Hinweis eben noch einmal da.
+    }
   }
 
   /// Wer die Gruppe [gid] noch nicht bestaetigt hat, und seit wann. Leer,
@@ -57,16 +82,28 @@ extension GruppenZustand on AppState {
 
   /// Wer so lange nicht bestaetigt hat, dass es im Chat stehen soll.
   List<String> wartendeFuerHinweis(String gid) {
-    if (gruppenExtra.hinweisWeg.contains(gid)) return const [];
     final grenze = DateTime.now().subtract(wartenBisHinweis);
-    return [
+    final wer = [
       for (final e in wartendeIn(gid).entries)
         if (e.value.isBefore(grenze)) e.key,
     ];
+    final weg = gruppenExtra.hinweisWeg[gid];
+    final ruht = weg != null &&
+        DateTime.now().difference(weg.am) < hinweisRuht &&
+        weg.wer.containsAll(wer);
+    return ruht ? const [] : wer;
   }
 
   void hinweisAufWartendeWeg(String gid) {
-    gruppenExtra.hinweisWeg.add(gid);
+    gruppenExtra.hinweisWeg[gid] =
+        (wer: {...wartendeIn(gid).keys}, am: DateTime.now());
+    setzeVermerk(
+        _hinweisWegVermerk,
+        jsonEncode({
+          for (final MapEntry(key: g, value: e) in gruppenExtra.hinweisWeg.entries)
+            if (gruppeZu(g) != null)
+              g: {'wer': [...e.wer], 'am': e.am.millisecondsSinceEpoch},
+        }));
     notifyListeners();
   }
 

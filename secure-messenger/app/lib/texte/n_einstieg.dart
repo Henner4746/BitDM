@@ -28,6 +28,9 @@ const Map<String, Map<String, String>> texteNEinstieg = {
         'No answer yet. Compare the code and keep it open on the other device. If it is wrong, cancel and enter it again.',
 
     // "Kontakt hinzufuegen" mit der eigenen ID.
+    // "Einfügen", und es kommt nichts heraus.
+    'n_einstieg.ablageNichts':
+        'The clipboard is empty, or BitDM is not allowed to read it. Paste directly into the field.',
     'n_einstieg.eigeneId': "That is your own ID. Enter your friend's ID here.",
 
     // Schritt 2 in der leeren Chatliste, wo es keinen Scanner gibt.
@@ -51,6 +54,8 @@ const Map<String, Map<String, String>> texteNEinstieg = {
     'n_einstieg.beitrittStumm':
         'Noch keine Antwort. Vergleiche den Code und lass ihn auf dem anderen Gerät offen. Stimmt er nicht, brich ab und gib ihn neu ein.',
 
+    'n_einstieg.ablageNichts':
+        'Die Zwischenablage ist leer, oder BitDM darf sie nicht lesen. Füg es direkt im Feld ein.',
     'n_einstieg.eigeneId': 'Das ist deine eigene ID. Hier kommt die ID deines Freundes hinein.',
 
     'n_einstieg.schritt2OhneKamera':

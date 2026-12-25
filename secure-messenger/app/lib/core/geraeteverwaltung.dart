@@ -93,7 +93,8 @@ extension Geraeteverwaltung on RealMessengerCore {
   DateTime? get beitrittscodeBis => beitrittscode == null ? null : _hinzufuegeBis;
 
   /// Wann und von welchem Geraet dieses abgemeldet wurde — nur im laufenden
-  /// Prozess (die Woerter, und mit ihnen die Datenbank, sind danach weg).
+  /// Prozess (die Woerter, und mit ihnen die Datenbank, sind danach weg). Dass
+  /// es so war, weiss danach noch [warAbgemeldet].
   ({DateTime zeit, String? von})? get abmeldung => _abmeldung;
 
   /// Die Epoche der eigenen Liste, die der Relay NICHT ausliefert — oder
@@ -537,6 +538,7 @@ extension Geraeteverwaltung on RealMessengerCore {
       von: name,
     );
     _abgewiesen = true;
+    _warAbgemeldet = true;
     _setzeListenStand(ListenStand.abgemeldet);
     _setzeVerbindung(ConnectionState.disconnected);
     // DER FUNK ZULETZT und mit Frist: das Telefon antwortet, wann es will.
@@ -545,6 +547,10 @@ extension Geraeteverwaltung on RealMessengerCore {
     } catch (_) {
       // Ohne Identitaet hat er ohnehin nichts mehr zu sagen.
     }
+    // ZULETZT: scheitert der Vermerk, fehlt nach dem naechsten Start nur ein Satz.
+    try {
+      await merkeAbgemeldet(databasePath, true);
+    } catch (_) {}
   }
 
   // ═══════════════════════════════════════════════════════ Beitritt

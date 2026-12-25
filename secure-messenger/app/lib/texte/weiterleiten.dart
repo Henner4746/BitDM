@@ -20,6 +20,9 @@ const Map<String, Map<String, String>> texteWeiterleiten = {
     'weiterleiten.vermerk': 'Forwarded',
     'weiterleiten.erstHolen':
         'Download the file first. Then you can forward it.',
+    'weiterleiten.wartet':
+        'Not forwarded to {name} yet. The file is waiting in that chat, you '
+            'can send it from there.',
     'weiterleiten.fehlgeschlagen': 'Forwarding didn’t work. Please try again.',
   },
   'de': <String, String>{
@@ -41,6 +44,9 @@ const Map<String, Map<String, String>> texteWeiterleiten = {
     'weiterleiten.vermerk': 'Weitergeleitet',
     'weiterleiten.erstHolen':
         'Lade die Datei zuerst herunter. Dann kannst du sie weiterleiten.',
+    'weiterleiten.wartet':
+        'Noch nicht an {name} weitergeleitet. Die Datei wartet dort im Chat, '
+            'von da aus kannst du sie senden.',
     'weiterleiten.fehlgeschlagen':
         'Weiterleiten hat nicht geklappt. Versuch es noch einmal.',
   },

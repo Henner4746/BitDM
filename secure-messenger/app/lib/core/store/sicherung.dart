@@ -91,11 +91,18 @@ class Sicherung {
 
   static Future<Uint8List> verpacke(
       Map<String, Object?> inhalt, SecretKey schluessel) async {
-    final klar = utf8.encode(jsonEncode(inhalt));
+    final klar = JsonUtf8Encoder().convert(inhalt);
     final box = await _aead.encrypt(klar,
         secretKey: schluessel, aad: magie, nonce: _aead.newNonce());
-    return Uint8List.fromList(
-        [...magie, ...box.nonce, ...box.cipherText, ...box.mac.bytes]);
+    // GLEICH IN BYTES, nicht ueber eine Liste aus Zahlen: die nahm fuer jedes Byte
+    // acht, und mit Dateien darin (bis [dateienGrenze]) ging der Speicher aus. In
+    // WebKit stuerzte die Seite bei 40 MB ab (Zweiertest vom 25.12.2026).
+    final aus = BytesBuilder(copy: false)
+      ..add(magie)
+      ..add(box.nonce)
+      ..add(box.cipherText)
+      ..add(box.mac.bytes);
+    return aus.takeBytes();
   }
 
   static Future<Map<String, Object?>> entpacke(
@@ -111,8 +118,8 @@ class Sicherung {
       }
     }
     final nonce = daten.sublist(magie.length, magie.length + nonceLaenge);
-    final chiffre =
-        daten.sublist(magie.length + nonceLaenge, daten.length - macLaenge);
+    final chiffre = Uint8List.sublistView(
+        daten, magie.length + nonceLaenge, daten.length - macLaenge);
     final mac = daten.sublist(daten.length - macLaenge);
     final List<int> klar;
     try {

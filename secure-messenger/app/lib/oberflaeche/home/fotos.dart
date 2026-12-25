@@ -266,11 +266,11 @@ extension _Fotos on _HomeState {
                         const SingleActivator(LogicalKeyboardKey.numpadEnter, shift: true):
                             () => _neueZeile(unterschrift),
                       },
-                      child: TextField(
+                      child: Feldname(t('fotos.unterschrift'), TextField(
                       key: const ValueKey('foto-unterschrift'),
                       controller: unterschrift,
                       autofocus: _amRechner,
-                      keyboardType: _amRechner ? TextInputType.text : TextInputType.multiline,
+                      keyboardType: mehrzeilig(amRechner: _amRechner),
                       textInputAction: _amRechner
                           ? eingabeAktion(TextInputAction.send)
                           : TextInputAction.newline,
@@ -296,7 +296,7 @@ extension _Fotos on _HomeState {
                         helperMaxLines: 2,
                         helperStyle: mono(size: 10, color: p.dim),
                       ),
-                    )),
+                    ))),
                   ],
                 ),
               ),

@@ -1385,6 +1385,19 @@ const Map<String, Map<String, List<(String, String)>>> geraetErsetzungen = {
   },
 };
 
+/// Womit eine Zahl ihre Nachkommastellen abtrennt. Setzt home.dart mit der
+/// Sprache; ein eigener Wert statt eines Parameters, weil Groessen und Betraege an
+/// zwanzig Stellen stehen.
+String dezimalzeichen = '.';
+
+/// [roh] ("105.9 MB", "0.0015") so, wie man es in dieser Sprache schreibt
+/// (Funktionstest vom 25.12.2026, B-016). NUR FUERS AUGE: was in eine Adresse, einen
+/// Link oder eine Nachricht kommt, behaelt den Punkt.
+String zahl(String roh) => dezimalzeichen == '.'
+    ? roh
+    : roh.replaceFirstMapped(
+        RegExp(r'(\d)\.(\d)'), (m) => '${m[1]}$dezimalzeichen${m[2]}');
+
 /// Der Text [k] in [lang] — fuer die Plattform, auf der die App laeuft, oder
 /// fuer die in [telefon] und [browser] genannte.
 String textFuer(String lang, String k, {bool? telefon, bool? browser}) {

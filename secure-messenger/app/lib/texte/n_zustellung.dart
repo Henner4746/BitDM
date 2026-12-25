@@ -19,6 +19,19 @@ const Map<String, Map<String, String>> texteZustellung = {
     'n_zustellung.geplantRechner':
         'Goes out if BitDM is open and unlocked then. Otherwise the next time you open it.',
 
+    // Zwei Geraete haben nicht mehr dieselbe Sitzung
+    // (core/sitzung_gestoert.dart).
+    'n_zustellung.gestoert':
+        'You and {name} cannot read each other’s messages right now. This '
+            'happens when one of the two devices holds an older copy of its '
+            'data. Renew the encryption and it works again. What did not '
+            'arrive is sent once more.',
+    'n_zustellung.erneuern': 'Renew encryption',
+    'n_zustellung.erneuertGerade': 'One moment …',
+    'n_zustellung.erneuert': 'Renewed. Messages arrive again.',
+    'n_zustellung.erneuernGehtNicht':
+        'That did not work. BitDM has to be connected for it.',
+
     // Was nicht in die Sicherung kommt.
     'n_zustellung.sicherungOhne':
         'Self-destructing messages are not included in the backup.',
@@ -34,6 +47,17 @@ const Map<String, Map<String, String>> texteZustellung = {
         'Geht kurz nach dieser Zeit hinaus. Ist BitDM dann gesperrt, erst nach dem Entsperren.',
     'n_zustellung.geplantRechner':
         'Geht hinaus, wenn BitDM dann offen und entsperrt ist. Sonst beim nächsten Öffnen.',
+
+    'n_zustellung.gestoert':
+        'Du und {name} könnt eure Nachrichten gerade nicht lesen. Das kommt '
+            'vor, wenn auf einem der beiden Geräte ein älterer Stand liegt. '
+            'Erneuere die Verschlüsselung, dann geht es wieder. Was nicht '
+            'ankam, wird noch einmal geschickt.',
+    'n_zustellung.erneuern': 'Verschlüsselung erneuern',
+    'n_zustellung.erneuertGerade': 'Einen Moment …',
+    'n_zustellung.erneuert': 'Erneuert. Nachrichten kommen wieder an.',
+    'n_zustellung.erneuernGehtNicht':
+        'Das ging gerade nicht. BitDM muss dafür verbunden sein.',
 
     'n_zustellung.sicherungOhne':
         'Selbstlöschende Nachrichten kommen nicht in die Sicherung.',

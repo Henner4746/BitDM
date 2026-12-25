@@ -16,6 +16,7 @@ import '../masse.dart';
 import 'apple_stil.dart';
 import 'apple_zeichen.dart';
 import 'eingabetaste.dart';
+import 'feldname.dart';
 
 class GeheimFeld extends StatefulWidget {
   const GeheimFeld({
@@ -117,7 +118,7 @@ class _GeheimFeldState extends State<GeheimFeld> {
     // Eine Maus trifft auch, was kleiner ist als ein Finger.
     final apple = AppleStil.von(context) != null;
     final auge = apple ? 34.0 : Masse.antippMass;
-    return TextField(
+    return Feldname(widget.hinweis, TextField(
         key: widget.feldKey,
         controller: widget.controller,
         focusNode: _fokus,
@@ -186,6 +187,6 @@ class _GeheimFeldState extends State<GeheimFeld> {
             ),
           ),
         ),
-      );
+      ));
   }
 }
