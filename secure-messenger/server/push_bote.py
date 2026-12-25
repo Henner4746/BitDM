@@ -17,6 +17,7 @@ docs/WEB-PUSH.md.
         legt das Schluesselpaar an und nennt den oeffentlichen Teil
         (BITDM_WEBPUSH_KEY fuer den Relay)
     BITDM_WEBPUSH_PEM=/etc/bitdm/webpush.pem uvicorn push_bote:app --port 8092
+        als Dienst: deploy/webapp/bitdm-push-bote.service
 
 ES WIRD NICHTS PROTOKOLLIERT. Die Adresse fuehrt bei Apple und Google zu einem
 Konto; sie steht deshalb auch in keiner Fehlermeldung.
@@ -153,7 +154,10 @@ async def stoss(request: Request) -> JSONResponse:
 
 @asynccontextmanager
 async def _leben(app: Starlette):
-    app.state.unterschrift = Unterschrift.aus(os.environ["BITDM_WEBPUSH_PEM"])
+    # systemd reicht den Schluessel als LoadCredential herein, siehe die Unit.
+    app.state.unterschrift = Unterschrift.aus(
+        os.getenv("BITDM_WEBPUSH_PEM")
+        or os.path.join(os.environ["CREDENTIALS_DIRECTORY"], "webpush.pem"))
     async with httpcore.AsyncConnectionPool(
             ssl_context=httpcore.default_ssl_context(),
             max_connections=20, keepalive_expiry=30.0) as netz:

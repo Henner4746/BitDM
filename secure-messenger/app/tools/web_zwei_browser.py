@@ -14,18 +14,21 @@ RELAY: die Web-Fassung muss mit
 gebaut sein, sonst haelt der Lauf an.
 
 `lauf` faehrt Anna und Ben: anlegen, Kontakt, Fotos (mit Ort darin), Dateien ueber
-mehrere Stuecke, speichern, neu laden, Meldungen, Browser-Push, alles loeschen.
+mehrere Stuecke, speichern, neu laden, Meldungen, Browser-Push, Sicherung, alles
+loeschen, aus der Sicherung zurueckholen.
 Bilder und Bericht liegen danach im Arbeitsordner.
 
 Braucht: `dienste` docker (nginx:stable-alpine) und server/requirements.txt +
 requirements-bote.txt; `lauf` Playwright, am einfachsten aus dessen Bild:
     docker run --rm --network host --ipc host -v <repo>:/r -v <arbeit>:/a \\
-        mcr.microsoft.com/playwright/python:v1.56.0-noble \\
-        bash -c "pip install -q playwright==1.56.0; python /r/app/tools/web_zwei_browser.py lauf /a chromium"
+        mcr.microsoft.com/playwright/python:v1.66.1-noble \\
+        bash -c "pip install -q playwright==1.66.1; python /r/app/tools/web_zwei_browser.py lauf /a chromium"
 
-Firefox und WebKit bekommen den Teil mit dem Browser-Push nicht: nur Chrome laesst
-einen Anstoss von aussen ausloesen. WebKit ist der Kern von Safari, aber KEIN
-IPHONE; was dort gilt, zeigt nur eines.
+FIREFOX braucht eine frische Fassung: die 142 aus Playwright 1.56 stuerzt mittendrin
+ab, die 162 aus 1.66.1 nicht. Mit BITDM_ECHT=1 (bei `dienste` und `lauf`) geht der
+Anstoss dort ueber den echten Dienst von Mozilla. In Chrome ist der Push-Dienst
+nachgestellt, und WebKit laesst im Test gar keine Meldungen zu. WebKit ist der Kern
+von Safari, aber KEIN IPHONE; was dort gilt, zeigt nur eines.
 """
 
 from __future__ import annotations
@@ -48,6 +51,10 @@ from pathlib import Path
 APP = Path(__file__).resolve().parent.parent
 SERVER = APP.parent / "server"
 DEPLOY = APP.parent / "deploy"
+# BITDM_ECHT=1 bei `dienste` UND `lauf firefox`: der Bote spricht mit dem echten
+# Dienst von Mozilla statt mit dem nachgestellten.
+ECHT = os.environ.get("BITDM_ECHT") == "1"
+
 SEITE, LAGER = 8721, 8722          # davor steht nginx
 RELAY, BLOB, BOTE, PUSH = 8731, 8732, 8733, 8734
 URL = f"http://localhost:{SEITE}/app/"
@@ -161,7 +168,8 @@ def dienste(arbeit: Path, web: Path) -> None:
         BITDM_WEBPUSH_TARGET=f"http://127.0.0.1:{BOTE}", BITDM_WEBPUSH_KEY=oeff,
         BITDM_WEBPUSH_PAUSE="5",
         BITDM_WEBPUSH_PEM=str(d / "bote.pem"),
-        BITDM_WEBPUSH_TESTZIEL=f"http://127.0.0.1:{PUSH}")
+        BITDM_WEBPUSH_KONTAKT="https://example.org",
+        BITDM_WEBPUSH_TESTZIEL="" if ECHT else f"http://127.0.0.1:{PUSH}")
 
     def uvi(modul: str, port: int) -> list[str]:
         return [sys.executable, "-m", "uvicorn", f"{modul}:app", "--host", "127.0.0.1",
@@ -275,15 +283,25 @@ class Mensch:
             # sonst nimmt, verbietet jede Meldung.
             "chromium": {"channel": "chromium",
                          "args": ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]},
-            "firefox": {"firefox_user_prefs": {"dom.webnotifications.enabled": True,
-                                               "webgl.force-enabled": True}},
+            # Ohne Fenster stuerzt Firefox hier ab, und ein verdecktes Fenster
+            # zeichnet er nicht: jeder bekommt seinen eigenen Bildschirm.
+            "firefox": {"headless": False, "env": {**os.environ, "DISPLAY": self._bildschirm()},
+                        "firefox_user_prefs": {"dom.webnotifications.enabled": True,
+                                               # Im Behaelter nimmt kein System Meldungen an,
+                                               # dann zeigt Firefox sie selbst.
+                                               "alerts.useSystemBackend": False,
+                                               "webgl.force-enabled": True,
+                                               "dom.push.enabled": True,
+                                               "dom.push.connection.enabled": True,
+                                               "dom.push.serverURL": "wss://push.services.mozilla.com/"}}
+            if art == "firefox" else {},
             "webkit": {},
         }[art]
         ordner = arbeit / f"profil-{art}-{name}"
         shutil.rmtree(ordner, ignore_errors=True)
         self.k = browser.launch_persistent_context(
-            str(ordner), headless=True, locale="de-DE", accept_downloads=True,
-            viewport={"width": 1280, "height": 860}, **einstellung)
+            str(ordner), **{"headless": True, "locale": "de-DE", "accept_downloads": True,
+                            "viewport": {"width": 1280, "height": 860}, **einstellung})
         if art != "webkit":
             self.k.grant_permissions(["notifications"], origin=f"http://localhost:{SEITE}")
         if art == "chromium":
@@ -291,6 +309,15 @@ class Mensch:
         self.s = self.k.pages[0]
         self._horche(self.s)
         self.s.goto(URL)
+
+    @staticmethod
+    def _bildschirm() -> str:
+        lies, schreib = os.pipe()
+        subprocess.Popen(["Xvfb", "-displayfd", str(schreib), "-screen", "0", "1400x1000x24",
+                          "-nolisten", "tcp"], pass_fds=[schreib], stderr=subprocess.DEVNULL)
+        os.close(schreib)
+        with os.fdopen(lies) as f:
+            return ":" + f.readline().strip()
 
     def _horche(self, s):
         def zeile(m):
@@ -377,6 +404,10 @@ class Mensch:
 
     def waehle(self, punkt: str, dateien: list[Path]):
         self.tippe(r"^(Mehr|Anh.nge|Datei).*(anh.ng|send|mehr)|^\+$|anh.ngen, mehr|^Anhängen")
+        self.gib(punkt, dateien)
+
+    def gib(self, punkt: str, dateien: list[Path]):
+        """Tippt [punkt] an und beantwortet die Dateiauswahl, die dann aufgeht."""
         n = self.ruhig(punkt)
         self.bild("menue")
         self.auswahl.clear()
@@ -433,13 +464,13 @@ class Mensch:
     # ── Ablauf ──
     def anlegen(self) -> str:
         self.tippe(r"^Identit.t erstellen", sekunden=90)
-        self.tippe("notiert", sekunden=60)
+        self.warte("notiert", 60)
+        text = "\n".join(n["t"] for n in self.baum())
+        zahlen = dict(re.findall(r"^(\d{1,2})\s+([a-z]{3,8})$", text, re.M))
+        self.woerter = [zahlen.get(str(i + 1), "") for i in range(12)]
+        self.tippe("notiert")
         self.tippe(r"^Sp.ter$")
-        self.warte("^Passwort festlegen")
-        self.schreibe("^Passwort$", self.passwort)
-        self.schreibe("^Wiederholen", self.passwort)
-        self.tippe("^Passwort festlegen")
-        self.warte("^verbunden", 60)
+        self.passwort_setzen()
         for n in self.baum():
             m = re.search(r"([A-Z2-7]{4}-){13}[A-Z2-7]{4}", n["t"], re.I)
             if m:
@@ -450,6 +481,13 @@ class Mensch:
             if m:
                 return m.group(0)
         raise AssertionError("keine ID gefunden")
+
+    def passwort_setzen(self, danach: str = "^verbunden"):
+        self.warte("^Passwort festlegen")
+        self.schreibe("^Passwort$", self.passwort)
+        self.schreibe("^Wiederholen", self.passwort)
+        self.tippe("^Passwort festlegen")
+        self.warte(danach, 60)
 
     def entsperre(self):
         self.warte("Entsperren|Passwort", 90)
@@ -630,8 +668,19 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     else:
         gut("Meldungen: WebKit laesst sie im Test nicht zu", True, "nicht geprueft")
 
-    # ── Alles loeschen ──
+    # ── Sicherung mit den Dateien darin ──
     ben.tippe("^Einstellungen$")
+    n = ben.rolle_zu("^Erstellen$")
+    ben.s.mouse.click(n["x"], n["y"])
+    ben.warte("^Mit Dateien$")
+    t0 = time.time()
+    name, da = ben.lade(lambda: ben.tippe("^Mit Dateien$"))
+    sicherung = proben / name
+    sicherung.write_bytes(da)
+    gut("Sicherung mit Dateien, verschluesselt", len(da) > 40 << 20 and b"KLARTEXTMARKE" not in da,
+        f"{name}, {len(da) >> 20} MB in {time.time() - t0:.0f} s")
+
+    # ── Alles loeschen ──
     n = ben.rolle_zu("^Panik-Modus")
     ben.s.mouse.click(n["x"], n["y"])
     ben.warte("^Alles l.schen")
@@ -645,6 +694,33 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
     ben.warte(r"^Identit.t erstellen", 40)
     c = ben.ablage()
     gut("„Alles löschen“ leert auch die Dateien", c["zeilen"] == [] and c["stuecke"] == 0)
+
+    # ── Und zurueck: zwoelf Woerter, dann die Sicherung ──
+    ben.tippe("^Ich habe schon 12")
+    ben.warte("^Wiederherstellen$")
+    ben.fuelle(ben.finde("", feld=True), " ".join(ben.woerter))
+    n = ben.rolle_zu("^Wiederherstellen$")
+    ben.s.mouse.click(n["x"], n["y"])
+    ben.passwort_setzen("^Sicherung einspielen|^Alle anderen Ger.te abmelden")
+    # Der Relay kennt noch die Geraeteliste von vorher. Hier gibt es kein anderes
+    # Geraet, das dieses bestaetigen koennte.
+    if ben.finde("^Alle anderen Ger.te abmelden"):
+        ben.bild("8-nicht-bestaetigt")
+        ben.tippe("^Alle anderen Ger.te abmelden")
+        time.sleep(1.5)
+        if knopf := [x for x in ben.baum() if x["k"] and re.search("^(Andere |Alle anderen )?.*abmelden$", x["t"], re.I)]:
+            ben.bild("8-abmelden")
+            ben.s.mouse.click(knopf[-1]["x"], knopf[-1]["y"])
+        ben.warte("^verbunden", 60)
+    ben.gib("^Sicherung einspielen", [sicherung])
+    ben.warte("^[A-Z2-7]{4}…|^Jetzt nicht$", 90)
+    if ben.finde("^Jetzt nicht$"):
+        ben.tippe("^Jetzt nicht$")
+    ben.tippe("^[A-Z2-7]{4}…")
+    ben.warte("Größe\\.bin", 60)
+    ben.bild("8-aus-der-sicherung")
+    name, da = ben.speichere("Größe\\.bin")
+    gut("aus der Sicherung sind auch die Dateien wieder da", sha(da) == sha(gross.read_bytes()), name)
 
 
 def _meldungen(anna: Mensch, ben: Mensch, art: str) -> None:
@@ -686,6 +762,8 @@ def _meldungen(anna: Mensch, ben: Mensch, art: str) -> None:
     time.sleep(2)
     gut("wer zurueckkommt, sieht keine alte Meldung mehr", ben.meldungen() == [])
     if art != "chromium":
+        if ECHT:
+            _echter_anstoss(anna, ben)
         return
 
     # ── Geschlossen: Browser-Push, ab Werk aus ──
@@ -750,6 +828,46 @@ def _meldungen(anna: Mensch, ben: Mensch, art: str) -> None:
     ben.chat()
     ben.warte("Und noch eins")
     ben.bild("6-wieder-da")
+    time.sleep(1)
+    gut("wieder offen: die Nachrichten sind da, die Meldung ist weg", ben.meldungen() == [])
+
+
+def _echter_anstoss(anna: Mensch, ben: Mensch) -> None:
+    """Firefox meldet sich bei Mozilla ohne Konto an. Deshalb geht hier der ganze
+    Weg: Relay, Bote, Mozilla, Firefox, Meldung."""
+    ben.tippe("^Einstellungen$")
+    n = ben.rolle_zu("^Melden, wenn BitDM geschlossen")
+    gut("der Schalter nennt Mozilla beim Namen", any("Mozilla" in x["t"] for x in ben.baum()))
+    ben.s.mouse.click(n["x"], n["y"])
+    ende, wo = time.time() + 40, None
+    while time.time() < ende and not wo:
+        time.sleep(1)
+        wo = ben.s.evaluate("""async () => { const r = await navigator.serviceWorker.getRegistration('/app/melden/');
+          const a = r && await r.pushManager.getSubscription(); return a && new URL(a.endpoint).host; }""")
+    ben.bild("5-schalter-an")
+    gut("bei Mozilla angemeldet", wo == "updates.push.services.mozilla.com", str(wo))
+    leer = ben.k.new_page()
+    leer.goto(f"http://localhost:{SEITE}/health")
+    ben.s.close()
+    ben.s = leer
+    time.sleep(2)
+    anna.sage("Noch ein Geheimnis")
+    anna.sage("Und noch eins")
+    ende, da, t0 = time.time() + 60, [], time.time()
+    while time.time() < ende and not da:
+        da = ben.meldungen()
+        leer.wait_for_timeout(300)
+    dauer = time.time() - t0
+    gut("geschlossen: der Anstoss kommt ueber Mozilla an und wird zur Meldung",
+        len(da) == 1 and da[0]["text"] == "Vielleicht wartet eine neue Nachricht.",
+        f"{dauer:.1f} s, {json.dumps(da, ensure_ascii=False)}")
+    ben.s = ben.k.new_page()
+    ben._horche(ben.s)
+    ben.s.goto(URL)
+    leer.close()
+    ben.entsperre()
+    ben.chat()
+    ben.warte("Und noch eins")
     time.sleep(1)
     gut("wieder offen: die Nachrichten sind da, die Meldung ist weg", ben.meldungen() == [])
 

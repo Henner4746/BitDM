@@ -617,12 +617,13 @@ Zwei getrennte Fehler in diesem Projekt hatten genau diese eine Ursache.
   [`docs/GERAETEABMELDUNG.md`](secure-messenger/docs/GERAETEABMELDUNG.md)).
 - **Der Web-Build läuft unter <https://bitdm.net/app/>, aber eingeschränkt.**
   Identität, App-Passwort, Entsperren nach dem Neuladen, Wiederherstellen aus
-  den 12 Wörtern und Textnachrichten zwischen zwei Browsern gehen (headless
-  gegen einen lokalen Relay geprüft). Die Datenbank liegt verschlüsselt in
+  den 12 Wörtern, Textnachrichten, Fotos und Dateien zwischen zwei Browsern
+  gehen (headless gegen einen lokalen Relay geprüft). Die Datenbank liegt verschlüsselt in
   IndexedDB (SQLite3MultipleCiphers als WASM). Ohne App-Passwort liegt die
   Identität nur im Arbeitsspeicher und ist beim Neuladen weg. Mit Absicht,
   weil der Schlüsselspeicher des Browsers den Schlüssel direkt neben die Daten
-  legen würde. Keine Anhänge, keine Sprachnachrichten, kein Nahfunk, kein Push,
+  legen würde. Keine Sprachnachrichten, kein Nahfunk, Push nur, wenn der Betreiber ihn
+  einschaltet ([Browser-Push](secure-messenger/docs/WEB-PUSH.md)),
   kein Screenshot-Schutz. Der Relay selbst schickt keine CORS-Kopfzeilen; das
   nginx vor relay.bitdm.net erlaubt genau die Herkunft `https://bitdm.net`, eine
   Web-Fassung auf einem anderen Host kann sich dort also nicht anmelden.

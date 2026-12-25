@@ -1584,7 +1584,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       notifyListeners();
     }
     unawaited(w.raeumeAuf());
-    if (k == null || !einstellungen.webPush) return;
+    if (!einstellungen.webPush) return;
+    // Der Betreiber hat es abgeschaltet: dann soll die Adresse dort auch nicht
+    // liegen bleiben.
+    if (k == null) return core.setPushEndpoint(null);
     final adresse = await w.aktuell(k);
     if (adresse == null) return;
     await w.setzeText(meldetexte.webPush);

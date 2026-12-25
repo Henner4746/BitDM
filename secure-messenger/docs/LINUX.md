@@ -686,9 +686,8 @@ Regel oben — er hat auf Linux eine Gegenseite.
 - **Speichern unter** — beantwortet der Kanal nicht. `Dateien.speichere` legt
   die Datei dann in den Download-Ordner (XDG) und sagt, wohin.
 
-Im **Browser** gibt es den Kanal weiterhin nicht. Dort ist „Datei anhaengen"
-ausgegraut und nennt den Grund (`DateiWahl.auswahlFehlt`), statt auf Druck
-nichts zu tun. Belegt durch `test/oberflaeche/anhang_knopf_test.dart` (Weiche
+Im **Browser** gibt es den Kanal nicht. Dort waehlt und speichert der Browser
+selbst (`lib/core/browser/dateien_zugang_web.dart`). Belegt durch `test/oberflaeche/anhang_knopf_test.dart` (Weiche
 je Plattform) und `integration_test/datei_kanal_test.dart` (echter Dialog,
 von aussen bedient).
 

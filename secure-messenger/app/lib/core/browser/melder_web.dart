@@ -137,6 +137,8 @@ class _BrowserPush implements WebPush {
   @override
   WebPushLage get lage {
     if (_iPhone && !browserAlsApp()) return WebPushLage.erstHomeBildschirm;
+    // Edge geht ueber Microsoft. Den nimmt der Relay nicht an (WEBPUSH_HOSTS).
+    if (web.window.navigator.userAgent.contains('Edg')) return WebPushLage.gehtNicht;
     return _kannMelden && web.window.has('PushManager')
         ? WebPushLage.geht
         : WebPushLage.gehtNicht;
@@ -149,6 +151,14 @@ class _BrowserPush implements WebPush {
     if (ua.contains('Firefox/')) return 'Mozilla';
     return ua.contains('Chrome/') ? 'Google' : 'Apple';
   }
+
+  /// Nur die drei, die der Relay annimmt und die der Schalter nennt. Ein
+  /// umgebauter Browser kann zu einem ganz anderen Dienst fuehren.
+  static const _dienste = {
+    'Apple': 'web.push.apple.com',
+    'Google': 'fcm.googleapis.com',
+    'Mozilla': 'updates.push.services.mozilla.com',
+  };
 
   static Uint8List _bytes(String s) =>
       base64Url.decode(s.padRight((s.length + 3) ~/ 4 * 4, '='));
@@ -181,6 +191,10 @@ class _BrowserPush implements WebPush {
           .subscribe(web.PushSubscriptionOptionsInit(
               userVisibleOnly: true, applicationServerKey: soll.toJS))
           .toDart;
+      if (Uri.parse(neu.endpoint).host != _dienste[dienst]) {
+        await neu.unsubscribe().toDart;
+        return null;
+      }
       return neu.endpoint;
     } catch (_) {
       return null;
@@ -207,6 +221,7 @@ class _BrowserPush implements WebPush {
     try {
       final da = await (await _melder()).pushManager.getSubscription().toDart;
       await da?.unsubscribe().toDart;
+      await web.window.caches.delete('bitdm-melder').toDart;
     } catch (_) {
       // Dann antwortet der Push-Dienst dem Relay eben erst spaeter mit "gibt es
       // nicht mehr", und der loescht die Adresse.
