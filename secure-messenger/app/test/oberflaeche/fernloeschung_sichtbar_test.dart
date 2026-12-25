@@ -157,6 +157,54 @@ void main() {
     await _raeume(tester, st);
   });
 
+  aufPlattform('KONTAKTE ANGEKREUZT, SCHALTER AUS: BEIM SPEICHERN STEHT DA, DASS SIE AUS BLEIBT',
+      (tester) async {
+    final st = await starteApp(tester);
+    await _zuDenEinstellungen(tester, 'en');
+    final knopf = find.descendant(
+        of: find
+            .ancestor(of: find.text(textFuer('en', 'wipeTitle')), matching: find.byType(Column))
+            .at(1),
+        matching: find.text(textFuer('en', 'wipeSetup').toUpperCase()));
+    final dialog = find.byKey(const ValueKey('fern-einrichten'));
+    final hinweis = find.text(textFuer('en', 'n_notfall.fernBleibtAus'));
+    Future<void> oeffne() async {
+      await tester.ensureVisible(knopf);
+      await warte(tester);
+      await tester.tap(knopf);
+      await warte(tester);
+      expect(dialog, findsOneWidget);
+    }
+
+    Future<void> tippe(Finder f) async {
+      await tester.ensureVisible(f);
+      await warte(tester);
+      await tester.tap(f);
+      await warte(tester);
+    }
+
+    await oeffne();
+    final haken = find.descendant(of: dialog, matching: find.byType(CheckboxListTile));
+    await tippe(haken.at(0));
+    await tippe(haken.at(1));
+    await tester.tap(find.text(textFuer('en', 'actSave')));
+    await warte(tester);
+    expect(dialog, findsNothing);
+    expect(hinweis, findsOneWidget);
+    expect(st.fernloeschung.an, isFalse, reason: 'am Verhalten aendert sich nichts');
+    expect(st.fernloeschung.vertraute, hasLength(2));
+    await warte(tester, 8000);
+
+    // Mit dem Schalter steht der Satz nicht da.
+    await oeffne();
+    await tippe(find.descendant(of: dialog, matching: find.byType(SwitchListTile)));
+    await tester.tap(find.text(textFuer('en', 'actSave')));
+    await warte(tester);
+    expect(st.fernloeschung.an, isTrue);
+    expect(hinweis, findsNothing);
+    await warte(tester, 2400);
+  });
+
   for (final (groesse, plattform) in [
     (const Size(360, 640), TargetPlatform.android),
     (const Size(411, 891), TargetPlatform.android),

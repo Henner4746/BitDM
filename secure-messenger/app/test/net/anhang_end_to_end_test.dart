@@ -504,6 +504,65 @@ void main() {
       await bob.gibAnhangFrei(klar);
     }, timeout: const Timeout(Duration(minutes: 3)));
 
+    // FUNKTIONSTEST 25.12.2026: eine abgeschnittene Kopie blieb fuer immer
+    // auf "Oeffnen" stehen, obwohl die Datei noch auf dem Server lag.
+    test('IST DIE LOKALE KOPIE BESCHAEDIGT, WIRD DER ANHANG WIEDER HOLBAR', () async {
+      if (relay == null || lager == null) return;
+      final angekommen = bob.incomingMessages.first;
+      final quelle = await dateiMit(ordner, 5000, 'halb.bin');
+      await alice.sendeAnhang(bob.myId, quelle);
+      final beiBob = await angekommen.timeout(const Duration(seconds: 20));
+      Future<AnhangEintrag> stand() async =>
+          (await bob.getAnhaenge(alice.myId))[beiBob.id]!;
+      Future<File> beschaedige() async {
+        final f = File((await stand()).pfad!);
+        final roh = await f.readAsBytes();
+        await f.writeAsBytes(roh.sublist(0, 60), flush: true);
+        return f;
+      }
+
+      await bob.holeAnhang(alice.myId, beiBob.id);
+      for (final (weg, lies) in <(String, Future<Object?> Function())>[
+        ('Oeffnen', () => bob.entschluesselterAnhang(alice.myId, beiBob.id)),
+        ('Vorschau', () => bob.anhangInhalt(alice.myId, beiBob.id)),
+        ('Stuecke', () => bob.anhangStuecke(alice.myId, beiBob.id).drain<void>()),
+      ]) {
+        final kaputt = await beschaedige();
+        await expectLater(lies(), throwsA(isA<RuheDateiKaputt>()), reason: weg);
+        expect((await stand()).zustand, AnhangZustand.angekuendigt, reason: weg);
+
+        // OHNE LAGER kommt nichts Neues, also bleibt auch die alte Kopie.
+        await bob.setPreferences((await bob.getPreferences()).copyWith(nurNahbereich: true));
+        await expectLater(bob.holeAnhang(alice.myId, beiBob.id),
+            throwsA(isA<NurNahbereichException>()));
+        expect(await kaputt.length(), 60, reason: weg);
+        await bob.setPreferences((await bob.getPreferences()).copyWith(nurNahbereich: false));
+
+        final neu = await bob.holeAnhang(alice.myId, beiBob.id);
+        expect(neu.zustand, AnhangZustand.da, reason: weg);
+        expect(neu.pfad, isNot(kaputt.path), reason: weg);
+        expect(await kaputt.exists(), isFalse, reason: 'die kaputte Kopie blieb liegen');
+        expect(await bob.anhangInhalt(alice.myId, beiBob.id), await quelle.readAsBytes(),
+            reason: weg);
+      }
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
+    test('EIGENES BLEIBT, WIE ES IST, auch wenn die Kopie beschaedigt ist', () async {
+      if (relay == null || lager == null) return;
+      final m = await alice.sendeAnhang(bob.myId, await dateiMit(ordner, 5000, 'eigen.bin'));
+      final vorher = (await alice.getAnhaenge(bob.myId))[m.id]!;
+      final datei = File(vorher.pfad!);
+      final roh = await datei.readAsBytes();
+      await datei.writeAsBytes(roh.sublist(0, 60), flush: true);
+
+      await expectLater(alice.entschluesselterAnhang(bob.myId, m.id),
+          throwsA(isA<RuheDateiKaputt>()));
+      final nachher = (await alice.getAnhaenge(bob.myId))[m.id]!;
+      expect(nachher.zustand, AnhangZustand.da);
+      expect(nachher.pfad, vorher.pfad);
+      expect(await datei.length(), 60);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
     test('ZWEIMAL HOLEN GEHT NICHT SCHIEF', () async {
       if (relay == null || lager == null) return;
       // Nach dem ersten Holen sind die Bloecke weg. Ein zweiter Aufruf darf

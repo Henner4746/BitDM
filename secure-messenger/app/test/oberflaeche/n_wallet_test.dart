@@ -51,6 +51,17 @@ class _Netz extends EsploraAttrappe {
   }
 }
 
+/// Ein Schluesselspeicher, der beim Loeschen nicht antwortet.
+class _FesteAblage extends SpeicherWalletAblage {
+  bool klemmt = true;
+
+  @override
+  Future<void> loesche() async {
+    if (klemmt) throw StateError('klemmt');
+    await super.loesche();
+  }
+}
+
 void main() {
   setUpAll(ladeAppSchriften);
 
@@ -595,6 +606,72 @@ void main() {
     await tester.enterText(k('zahlung-ziel'), 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu');
     await warte(tester);
     expect(k('zahlung-fehler'), findsNothing);
+  });
+
+  testWidgets('"Aus meiner Wallet" nimmt nach einer Zahlung die naechste Adresse', (tester) async {
+    await starte(tester);
+    await anfrageImChat(tester);
+    Future<void> oeffne() async {
+      await tester.tap(find.text('+').last);
+      await warte(tester);
+      await tester.tap(find.textContaining(t('payReqNew')).last);
+      await warte(tester);
+    }
+
+    String ziel() => tester.widget<TextField>(k('zahlung-ziel')).controller!.text;
+    final w = st.wallet!;
+    await oeffne();
+    await tippe(tester, k('zahlung-aus-wallet'));
+    expect(ziel(), w.adresse(0, 1));
+
+    // Jemand zahlt darauf; die Wallet-Seite oeffnet niemand.
+    netz.anzahl[w.adresse(0, 1)] = 1;
+    await tippe(tester, k('zahlung-aus-wallet'));
+    expect(ziel(), w.adresse(0, 2));
+    expect(st.walletStand!.empfangsAdresse, w.adresse(0, 2),
+        reason: 'dieselbe, die auch die Wallet-Seite zeigt');
+
+    // Ohne neue Zahlung wird nicht weitergezaehlt: sonst laege die Adresse
+    // irgendwann hinter der Luecke, und die Wallet faende das Geld nicht.
+    await tippe(tester, k('zahlung-aus-wallet'));
+    expect(ziel(), w.adresse(0, 2));
+
+    // Antwortet der Server nicht, gilt die letzte bekannte.
+    netz.abfrageFehler = const EsploraFehler('weg', 500);
+    await tippe(tester, k('zahlung-aus-wallet'));
+    expect(ziel(), w.adresse(0, 2));
+  });
+
+  testWidgets('Laesst sie sich nicht loeschen, bleibt der Satz stehen, bis man ihn wegtippt',
+      (tester) async {
+    final ablage = _FesteAblage();
+    st.walletAblage = ablage;
+    await starte(tester);
+    await oeffneWallet(tester);
+    Future<void> loesche() async {
+      await tippe(tester, find.text(t('walletDelete').toUpperCase()));
+      await tester.tap(find.text(t('walletDelete')).last);
+      await warte(tester);
+    }
+
+    final satz = find.text(t('n_sicher.walletNichtGeloescht'));
+    await loesche();
+    expect(satz, findsOneWidget);
+    await tester.pump(const Duration(minutes: 5));
+    await warte(tester);
+    expect(satz, findsOneWidget, reason: 'nach zwei Sekunden war er weg');
+    expect(st.wallet, isNotNull);
+    await tester.tap(find.text(t('close')).last);
+    await warte(tester);
+    expect(satz, findsNothing);
+
+    // Geht es beim naechsten Mal, bleibt kein alter Satz stehen.
+    await loesche();
+    expect(satz, findsOneWidget);
+    ablage.klemmt = false;
+    await loesche();
+    expect(st.wallet, isNull);
+    expect(satz, findsNothing);
   });
 
   testWidgets('Fund 19: "1 Bestaetigung"', (tester) async {

@@ -245,11 +245,13 @@ extension _Wallet on _HomeState {
       ),
     );
     if (ja != true || !await frischBestaetigt()) return;
+    // Der Satz vom letzten Versuch gilt nicht mehr.
+    Melder.raeume();
     try {
       await st.loescheWallet();
     } on Object {
       // Der Schluesselspeicher antwortet nicht: dann ist sie noch da.
-      _hinweis(t('n_sicher.walletNichtGeloescht'));
+      _hinweisBleibt(t('n_sicher.walletNichtGeloescht'));
     }
   }
 }
