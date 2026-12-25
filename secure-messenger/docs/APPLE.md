@@ -57,14 +57,25 @@ Textdatei im DMG (`app/apple/ZUERST-LESEN.txt`).
   Support/com.bitdm.bitdm/`, die Datenbank verschlüsselt wie überall.
 * **Schlüssel:** im Anmelde-Schlüsselbund, Eintrag „BitDM“. Mit App-Passwort
   wandert er in das Fach hinter dem Passwort.
-* **Beim ersten Mal fragt macOS nach dem Schlüsselbund**, „Immer erlauben“ genügt.
-  Nach einer neuen Fassung nicht wieder, solange sie mit demselben Zertifikat
-  signiert ist („Das Zertifikat“). Wer von einer Fassung vor dem 24.12.2026
-  kommt, wird noch einmal gefragt: die waren ohne.
+* **Nach jeder neuen Fassung fragt macOS einmal nach dem Schlüsselbund**: Passwort des
+  Macs eingeben, „Immer erlauben“. Auch mit demselben Zertifikat, denn an jedem Eintrag
+  steht der genaue Stand des Programms, das ihn angelegt hat („Partition“), und nur mit
+  Entwicklerkonto stünde dort statt dessen die Kennung des Kontos. Mit App-Passwort liegt
+  dort nur noch die Wallet; ohne Wallet fragt dann nichts. Gemessen am 25.12.2026 mit zwei
+  Bauten der Probe. Bis dahin stand hier das Gegenteil: das Testprogramm dafür hatte einen
+  Schlüsselbund ohne diese Sicherung.
 * **Ganz entfernen:** erst in BitDM alles löschen (das räumt den Schlüsselbund
   auf), dann die App in den Papierkorb.
+* **„Alles löschen“ wartet nicht auf den Schlüsselbund.** Er kann nach dem Passwort fragen
+  oder nein sagen. Chats, Wallet und Datenbank sind vorher weg (`RealMessengerCore.wipeEverything`,
+  `AppState._vergissZustand`), die Dateien spätestens nach zwei Sekunden. Blieb der Eintrag
+  stehen, sagt BitDM es und bietet es noch einmal an; nach Panik-Wort und Fernlöschung versucht
+  es das still, und in jedem Fall beim nächsten Start.
 
 ### Liquid Glass
+
+Auf Android, Windows, Linux und im Browser gibt es dasselbe Thema mit eigenem Glas, eigener Schrift
+und eigenen Zeichen; dort heißt es „Glas“ ([GLAS.md](GLAS.md)).
 
 Ein eigenes Thema: Einstellungen → Erscheinungsbild, die breite Kachel oben. Am Mac ab
 macOS 26, auf dem iPhone ab iOS 26 (dazu „Liquid Glass auf dem iPhone“), ab Werk nicht
@@ -75,7 +86,15 @@ auch im Lauf.
 
 **Die Seitenleiste** reicht ab macOS 27 bis an den Rand des Fensters, mit einer feinen Linie
 zum Inhalt, wie in Apples Programmen dort. Auf macOS 26 schwebt sie mit Abstand und runden
-Ecken (`GlasStand.buendig`; auf 26 selbst hat das niemand gesehen).
+Ecken (`GlasStand.buendig`; auf 26 selbst hat das niemand gesehen). Bündig wirft Apples Glas
+trotzdem den breiten Schatten einer schwebenden Leiste; `GlasEbene.schneide` nimmt ihn an der
+Kante weg. Gemessen am 25.12.2026: gleich rechts der Linie 255 von 255, vorher 232.
+
+**Tag und Uhrzeit** („Später senden“, Ruhezeiten) wählt man hier nicht in Androids Kalender
+(`home/apple_zeit.dart`): auf dem iPhone im Drehrad auf einem halben Blatt, am Mac in einem
+kleinen Fenster mit zwei Feldern. Darüber stehen der nächste Abend und der nächste Morgen.
+Geplantes geht auf beiden nur hinaus, wenn BitDM dann offen und entsperrt ist, sonst beim
+nächsten Öffnen. iOS weckt BitDM dafür nicht, und so steht es auch da.
 
 **Bewusst anders als Apple:** Die Einstellungen haben kein eigenes Fenster, sondern stehen neben
 der Seitenleiste, erreichbar auch mit Befehl-Komma. BitDM hat nur ein Fenster, und dieselbe
@@ -178,6 +197,9 @@ Schreibmarke im Feld, zwei in der Sekunde, wie in jedem Thema.
 * **Im Vollbild keine leere Werkzeugleiste:** macOS legt sie als eigenes Fenster über den
   ganzen Kopf. Und außerhalb nur mit `displayMode = .iconOnly`, sonst ist die Titelzone
   66 statt 52 Punkt hoch.
+* **Glas, das geht, muss dasselbe Stück bleiben.** Baut Flutter den Baum dafür anders (etwa mit
+  einem `IgnorePointer` mehr), ist es ein neues Glas, und das alte verschwindet auf einen Schlag,
+  während sein Zeichen noch da steht (`_KommtUndGeht`).
 * **Eigenes `p` in Bau-Funktionen:** `_mitPalette` gilt nur, solange der Baum gebaut wird.
   Was später baut (`AppleDruck.bau`), muss sich die Farben vorher holen.
 
@@ -205,9 +227,25 @@ empfängt weiter (`macos/Runner/Menueleiste.swift`). Ab Werk an, abschaltbar unt
 Einstellungen → Empfang. Ganz beenden: Befehl-Q oder das Menü am Zeichen. Das
 Zeichen zeigt nie, ob etwas Neues da ist.
 
-**Falle:** Solange das Zeichen steht, hält Flutter BitDM für sichtbar, auch mit
-dem Fenster im Dock. Die Sperrfrist griffe dann nie. Deshalb meldet
-`FensterKanal.swift` selbst, ob das Fenster da ist (`Fenster.horcheSichtbar`).
+**Es sagt aber, wenn nichts ankommt.** Mit App-Passwort sperrt sich BitDM nach der Frist (ab
+Werk fünf Minuten, nachdem das Fenster zuging oder der Mac gesperrt wurde), und gesperrt empfängt
+es nichts. Dann trägt das Zeichen ein Schloss, und oben in seinem Menü steht „Gesperrt:
+Nachrichten kommen nach dem Entsperren“, nach einer Minute ohne Netz „Keine Verbindung seit …“.
+Dasselbe steht beim Einrichten des Passworts und beim
+Schalter, mit dem Weg zu „Nie“. Geprüft ist das an der Probe und an `Menueleiste.swift` für
+sich; wie das Schloss oben in der Leiste wirkt, hat noch niemand gesehen.
+
+**Weggelegt oder nicht, entscheidet am Mac nur `FensterKanal.swift`** (`Fenster.horche`): im Dock,
+in der Menüleiste, ausgeblendet, oder der Mac selbst ist gesperrt. Flutter taugt dafür nicht. Es
+meldete BitDM mit dem Fenster im Dock als sichtbar, und ein Fenster, das nur hinter einem anderen
+liegt, als weg; dann sperrte sich BitDM, obwohl es offen dastand (gemessen am 24. und 25.12.2026).
+Die Bildschirmsperre kommt als `com.apple.screenIsLocked`. Das ist undokumentiert und hier nur
+gebaut, nicht geprüft: den Mac hat dafür niemand gesperrt.
+
+**Nach einem Ausfall verbindet sich BitDM von selbst**, auch ohne Fenster, spätestens nach
+45 Sekunden. Sagt der Relay „gesperrt“ oder „zu viele Geräte“, sieht es alle 15 bis 20 Minuten
+wieder nach: vielleicht sprach da nur ein Ersatz-Relay mit älterem Stand. Mit gestellter Uhr
+prüft das `test/net/wiederverbinden_uhr_test.dart`, am echten Relay `ersatz_relay_test.dart`.
 
 ### Passwörter und Bedienungshilfen
 
@@ -260,11 +298,16 @@ Werten stehen als `mass(mac, hand)` im Code. Der Aufbau steht in
 
 * **Gedrückt halten** (`apple_halten.dart`): die Blase oder die Zeile bleibt scharf stehen, alles
   andere wird weich und dunkler, die Reaktionen liegen darüber, die Befehle darunter. Reicht die
-  Höhe nicht, rücken sie daneben.
+  Höhe nicht, rücken sie daneben. Eine Zeile der Liste wird dafür schmaler, nie kleiner: sie steht
+  obenauf noch einmal, neu gebaut (`_Karte`), eine Blase als Bild.
 * **Ein Blatt über die ganze Höhe ist kein Glas** (`apple_bogen.dart`): es schließt an die Ränder
   an, und sein Grund deckt. Glas sind nur die Knöpfe oben. So sind auch Umfrage, Gruppe, Name
-  und Passwort gebaut: links schließen, rechts der Haken, beide immer über der Tastatur. Ein
-  halbes Blatt schwebt und ist Glas; wird es fast so hoch wie der Schirm, wechselt es von selbst.
+  und Passwort gebaut: links schließen, rechts der Haken, beide immer über der Tastatur. Der Haken
+  bleibt grau, bis alles da ist, was er braucht. Ein halbes Blatt schwebt und ist Glas; wird es
+  fast so hoch wie der Schirm, wechselt es von selbst.
+* **Die zwölf Wörter** (eingeben, aufschreiben, prüfen) sind aufgebaut wie „Kontakt hinzufügen“:
+  Zurück auf Glas, große Überschrift, der Knopf fest unten, Langes hinter „Mehr erfahren“
+  (`home/apple_woerter.dart`).
 * **Einrichtung und Sperre ohne Karte**, die Knöpfe fest unten. Mit offener Tastatur bleiben auf
   der Sperre nur Feld, Meldung und Knopf.
 * **Kein Ring um das Feld**, in dem man schreibt, und runde Haken.
@@ -420,7 +463,8 @@ unter Windows und Linux fertig, gegen SHA-256 geprüft.
 ## Das Zertifikat
 
 Ein selbst erzeugtes, Name „BitDM“, bei jeder Fassung dasselbe. Daran erkennt macOS
-BitDM nach einem Update wieder. Es kostet nichts und braucht kein Apple-Konto; die
+BitDM nach einem Update wieder, bei Kamera und Mikrofon; beim Schlüsselbund reicht es
+nicht („Benutzen am Mac“). Es kostet nichts und braucht kein Apple-Konto; die
 Warnung beim allerersten Öffnen („Dennoch öffnen“) nimmt es nicht weg.
 
 * **Wo es liegt:** auf Henriks Mac, in einem eigenen Schlüsselbund
@@ -430,10 +474,10 @@ Warnung beim allerersten Öffnen („Dennoch öffnen“) nimmt es nicht weg.
 * **Benutzt wird es nur über `tools/apple_signieren.sh`.** Pakete verlangen es
   (`tools/apple_paket.sh mac` bricht sonst mit 7 ab), Proben gehen auch ohne.
 * **Geht es verloren**, geht nichts kaputt: mit einem neuen fragt jeder Mac wieder
-  einmal nach Schlüsselbund, Kamera und Mikrofon.
+  einmal nach Kamera und Mikrofon.
 * **Kommt es in fremde Hände**, könnte jemand ein Programm bauen, das der Mac für
-  BitDM hält und das ohne Nachfrage an den Schlüsselbund-Eintrag kommt. Wer ein
-  App-Passwort gesetzt hat, ist auch dann geschützt.
+  BitDM hält. An den Schlüsselbund-Eintrag kommt es nur, wenn jemand die Nachfrage
+  bestätigt. Wer ein App-Passwort gesetzt hat, ist auch dann geschützt.
 
 ## Entscheidungen
 
@@ -445,10 +489,19 @@ Warnung beim allerersten Öffnen („Dennoch öffnen“) nimmt es nicht weg.
   ab (-34018). Andere Plattformen benutzen das Paket nicht.
 * **Anmelde-Schlüsselbund am Mac.** Der neuere („Data Protection“) verlangt ein
   Recht, das Apple nur mit Entwicklerkonto vergibt.
+* **Löschen im Schlüsselbund am Mac macht BitDM notfalls selbst**
+  (`macos/Runner/Schluesselbund.swift`, gerufen aus `loescheEintrag` in
+  `core/geraetespeicher.dart`). Der Weg des Pakets (`SecItemDelete`) nimmt einen Eintrag nur
+  dem Programm ab, das ihn angelegt hat. Nach jedem Update ist BitDM dafür ein anderes, auch
+  mit demselben Zertifikat: -25244, ohne Rückfrage, der Eintrag bleibt. Lesen und
+  Überschreiben gehen weiter. Über den Eintrag selbst (`SecKeychainItemDelete`) klappt es,
+  auch bei gesperrtem Schlüsselbund und ohne Fenster (gemessen am 25.12.2026, macOS 27.3.1).
 * **Mit eigenem Zertifikat signiert und mit gehärteter Laufzeit**
   (`tools/apple_signieren.sh`). Gemessen am 24.12.2026: in Xcodes gewöhnlichen
   Release-Bau ließ sich mit `DYLD_INSERT_LIBRARIES` fremder Code laden, in das
   fertige Paket nicht mehr.
+* **Geöffnete Dateien:** HTML, SVG und Skripte gehen unter einem zweiten Namen als Text auf
+  (`Oeffnungskopie.swift`). Der geht beim Sperren und Löschen weg, wie die Kopie selbst.
 * **Sandkasten:** hinaus ins Netz, ausgewählte Dateien, Kamera und Mikrofon,
   sonst nichts (`macos/Runner/Release.entitlements`). Nach Kamera und Mikrofon
   fragt macOS beim ersten Mal.

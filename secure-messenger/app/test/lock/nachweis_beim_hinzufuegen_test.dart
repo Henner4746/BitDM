@@ -231,6 +231,49 @@ void main() {
       expect(await t.weiseNach(pw(echtes)), isA<FrischerNachweis>());
     });
 
+    /// Nach einem Neustart: das Passwort [echtes] ist eingerichtet und hat
+    /// den Tresor geoeffnet, der Fingerabdruck steht daneben.
+    Future<(VaultSecretStore, String)> mitPasswortGeoeffnet() async {
+      final erst = tresor();
+      final alt = await erst.fuegeHinzu(pw(echtes));
+      await erst.fuegeHinzu(finger(), nachweis: await erst.weiseNach(pw(echtes)));
+      final t = tresor();
+      await t.entsperreMit(pw(echtes));
+      return (t, alt.id);
+    }
+
+    test('EIN NEUES PASSWORT ANSTELLE DES ALTEN zaehlt sofort, wenn das alte '
+        'der Nachweis war', () async {
+      final (t, alt) = await mitPasswortGeoeffnet();
+      final neu = await t.fuegeHinzu(pw(fremdes),
+          nachweis: await t.weiseNach(pw(echtes)));
+      expect(t.taugtAlsNachweis(neu.id), isFalse,
+          reason: 'solange das alte noch gilt, ist es nur ein zweites');
+      await t.entferne(alt, ersetzt: true);
+      expect(t.taugtAlsNachweis(neu.id), isTrue);
+      expect(await t.weiseNach(pw(fremdes)), isA<FrischerNachweis>());
+    });
+
+    test('war der Fingerabdruck der Nachweis, zaehlt es erst spaeter', () async {
+      final (t, alt) = await mitPasswortGeoeffnet();
+      final neu = await t.fuegeHinzu(pw(fremdes),
+          nachweis: await t.weiseNach(finger()));
+      await t.entferne(alt, ersetzt: true);
+      expect(t.taugtAlsNachweis(neu.id), isFalse);
+      await expectLater(t.weiseNach(pw(fremdes)),
+          throwsA(isA<UnlockFailedException>()));
+    });
+
+    test('auch ein neuer Fingerabdruck zaehlt mit dem Passwort als Nachweis '
+        'erst spaeter', () async {
+      final (t, _) = await mitPasswortGeoeffnet();
+      final alt = aufPlatte().slotsOf(UnlockFactorKind.biometric).single.id;
+      final neu = await t.fuegeHinzu(finger(),
+          nachweis: await t.weiseNach(pw(echtes)));
+      await t.entferne(alt, faktor: finger(), ersetzt: true);
+      expect(t.taugtAlsNachweis(neu.id), isFalse);
+    });
+
     test('DIE ERSTE SPERRE: ihr Faktor ist der Ausweis', () async {
       // Die Sperre entsteht erst in dieser Sitzung. Es gibt kein aelteres Fach,
       // und vorher war die App offen — ein Ausweis war gar nicht zu verlangen.
@@ -312,6 +355,21 @@ void main() {
       expect(await st.entsperreMitBiometrie(), isTrue);
       expect(st.kannNachweisen(UnlockFactorKind.passphrase), isTrue);
       expect(await st.bestaetigeMitPasswort(echtes), isTrue);
+    });
+
+    test('PASSWORT GEAENDERT, gleich danach das Panik-Wort: geht ohne Neustart',
+        () async {
+      expect(await st.bestaetigeMitBiometrie(), isTrue);
+      await st.fuegePasswortHinzu(echtes);
+      await st.sperreWieder();
+      expect(await st.entsperreMitPasswort(echtes), isTrue);
+
+      expect(await st.bestaetigeMitPasswort(echtes), isTrue);
+      await st.ersetzePasswort(fremdes);
+      expect(st.kannNachweisen(UnlockFactorKind.passphrase), isTrue);
+      expect(await st.bestaetigeMitPasswort(fremdes), isTrue);
+      await st.setzePanikPasswort('weg damit');
+      expect(st.hatPanikPasswort, isTrue);
     });
 
     test('Panik-Wort: ohne Nachweis abgelehnt — und kein Passwort-Orakel',

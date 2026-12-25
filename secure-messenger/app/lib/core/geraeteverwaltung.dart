@@ -525,7 +525,8 @@ extension Geraeteverwaltung on RealMessengerCore {
     // es sehen. Was stehen blieb, holt [loescheEintragNochmal] nach oder der
     // naechste Start.
     try {
-      await _loescheEintrag('abgemeldet').timeout(schluesselFrist);
+      _vermerkeLoeschen(ganz: false);
+      await _loescheEintrag(ganz: false).timeout(schluesselFrist);
     } catch (_) {
       // Weiter.
     }

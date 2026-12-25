@@ -9,8 +9,11 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
+
+import 'linux_schluesselbund.dart';
 
 /// Wie der Schluesselspeicher unter Android geoeffnet wird — EINMAL, fuer die
 /// Identitaet (secret_store.dart) und die Wallet (wallet_ablage.dart).
@@ -173,6 +176,7 @@ Future<void> _reihe = Future<void>.value();
 /// NACHEINANDER, weil ein zweiter Zugriff zwischen Loeschen und Zuruecklegen
 /// "nichts da" saehe.
 Future<T> ohneVerlust<T>(Future<T> Function() zugriff) {
+  if (_auf(TargetPlatform.linux)) return LinuxSchluesselbund.nacheinander(zugriff);
   if (!_auf(TargetPlatform.windows)) return zugriff();
   final lauf = _reihe.then((_) async {
     final datei = await _windowsDatei();
@@ -190,6 +194,29 @@ Future<T> ohneVerlust<T>(Future<T> Function() zugriff) {
   return lauf;
 }
 
+/// Loescht [schluessel]. JEDES LOESCHEN GEHT HIER DURCH, nie am Paket vorbei:
+/// am Mac scheitert dessen Weg nach jedem Update (macos/Runner/Schluesselbund.swift).
+Future<void> loescheEintrag(FlutterSecureStorage speicher, String schluessel,
+        [AndroidOptions? angaben]) =>
+    ohneVerlust(() async {
+      try {
+        await speicher.delete(key: schluessel, aOptions: angaben);
+      } catch (_) {
+        if (!_auf(TargetPlatform.macOS) || !await _macLoescht(schluessel)) rethrow;
+      }
+      if (_auf(TargetPlatform.linux)) await LinuxSchluesselbund.raeumeLeeren(speicher);
+    });
+
+Future<bool> _macLoescht(String schluessel) async {
+  try {
+    return await const MethodChannel('bitdm/schluesselbund').invokeMethod<int>(
+            'loesche', {'name': schluesselbundName, 'konto': schluessel}) ==
+        0;
+  } on Exception {
+    return false;
+  }
+}
+
 /// Loescht [schluessel], auch wenn der Speicher nicht mehr aufgeht — dann mit
 /// ALLEM, was darin steht. Nur aufrufen, wo das in Ordnung ist.
 ///
@@ -199,7 +226,7 @@ Future<T> ohneVerlust<T>(Future<T> Function() zugriff) {
 /// dem iPhone ist nur der Schluesselbund zu; dort bleibt es beim Fehler.
 Future<void> loescheNotfallsAlles(FlutterSecureStorage speicher, String schluessel) async {
   Future<void> versuch([AndroidOptions? angaben]) =>
-      ohneVerlust(() => speicher.delete(key: schluessel, aOptions: angaben));
+      loescheEintrag(speicher, schluessel, angaben);
   try {
     return await versuch();
   } catch (_) {

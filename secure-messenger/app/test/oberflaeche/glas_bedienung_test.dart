@@ -28,7 +28,7 @@ import 'package:bitdm/oberflaeche/apple_bogen.dart';
 import 'package:bitdm/oberflaeche/apple_halten.dart';
 import 'package:bitdm/oberflaeche/apple_teile.dart';
 import 'package:bitdm/oberflaeche/glas_ebene.dart';
-import 'package:bitdm/oberflaeche/home.dart' show liesTag, liesUhr, tagText;
+import 'package:bitdm/oberflaeche/home.dart' show liesTag, liesUhr, planVorschlaege, tagText;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide showDialog;
 import 'package:flutter/services.dart';
@@ -812,11 +812,23 @@ void main() {
         final geplant = st.geplante;
         if (wo == TargetPlatform.iOS) {
           expect(mit('zeit-rad'), findsOneWidget);
-          await tippe(tester, find.text(textFuer('de', 'n_apple.planMorgenFrueh')));
+          final frueh = planVorschlaege(DateTime.now()).firstWhere((v) => v.um.hour == 8);
+          await tippe(tester, find.text(textFuer('de', frueh.text)));
           final um = geplant.values.single.single.geplantFuer!.toLocal();
           expect((um.hour, um.minute), (8, 0));
           expect(um.isAfter(DateTime.now()), isTrue);
+          // iOS weckt BitDM nicht. Das muss dastehen.
+          expect(find.textContaining(textFuer('de', 'n_zustellung.geplantRechner')), findsOneWidget);
         } else {
+          // Das Datum steht mit im Knopf, sobald es nicht heute ist.
+          final spaeter = planVorschlaege(DateTime.now()).last;
+          final tag = spaeter.um.day == DateTime.now().day
+              ? ''
+              : '${'${spaeter.um.day}'.padLeft(2, '0')}.${'${spaeter.um.month}'.padLeft(2, '0')}. ';
+          expect(
+              find.text('${textFuer('de', spaeter.text)}, $tag'
+                  '${'${spaeter.um.hour}'.padLeft(2, '0')}:00'),
+              findsOneWidget);
           await tester.enterText(mit('zeit-tag'), '31.2.2027');
           await tippe(tester, mit('zeit-fertig'));
           expect(find.text(textFuer('de', 'n_apple.planFalsch')), findsOneWidget);
@@ -835,6 +847,79 @@ void main() {
         await tester.pump(const Duration(seconds: 8));
       });
     }
+  });
+
+  Future<void> planeBeiBen(WidgetTester tester) async {
+    await tippe(tester, ben.first);
+    await tester.enterText(mit('schreibfeld'), 'Bis dann');
+    await warte(tester);
+    await tippe(tester, plus.first);
+    await tippe(tester, find.text(textFuer('de', 'scheduleTitle')).last);
+  }
+
+  testWidgets('DAS GEDREHTE RAD GILT, auch wenn der andere dabei tippt', (tester) async {
+    await auf(tester, () async {
+      await planeBeiBen(tester);
+      final tage = find
+          .descendant(of: mit('zeit-rad'), matching: find.byType(ListWheelScrollView))
+          .first;
+      await tester.drag(tage, const Offset(0, -96), touchSlopY: 0, warnIfMissed: false);
+      await warte(tester);
+      final rad = tester.widget<ListWheelScrollView>(tage).controller! as FixedExtentScrollController;
+      expect(rad.selectedItem, 3);
+      // Jede Meldung baut das offene Blatt neu.
+      kern.simuliereTippen(st.offeneUnterhaltung!, true);
+      await warte(tester);
+      expect(rad.selectedItem, 3);
+      await tippe(tester, mit('zeit-fertig'));
+      final um = st.geplante.values.single.single.geplantFuer!.toLocal();
+      final soll = DateTime.now().add(const Duration(hours: 1));
+      expect((um.month, um.day), (
+        DateTime(soll.year, soll.month, soll.day + 3).month,
+        DateTime(soll.year, soll.month, soll.day + 3).day,
+      ));
+      await tester.pump(const Duration(seconds: 8));
+    });
+  });
+
+  testWidgets('MAC: EINE VERGANGENE ZEIT steht im Fenster, und die Eingabe bleibt', (tester) async {
+    await auf(tester, wo: TargetPlatform.macOS, () async {
+      await planeBeiBen(tester);
+      final gestern = tagText(DateTime.now().subtract(const Duration(days: 1)), 'de');
+      await tester.enterText(mit('zeit-tag'), gestern);
+      await tester.enterText(mit('zeit-uhr'), '7:05');
+      await tippe(tester, mit('zeit-fertig'));
+      expect(mit('zeit-fenster'), findsOneWidget);
+      expect(find.text(textFuer('de', 'schedulePast')), findsOneWidget);
+      expect(tester.widget<TextField>(mit('zeit-tag')).controller!.text, gestern);
+      expect(tester.widget<TextField>(mit('zeit-uhr')).controller!.text, '7:05');
+      expect(st.geplante.values.expand((v) => v), isEmpty);
+
+      final morgen = DateTime.now().add(const Duration(days: 1));
+      await tester.enterText(mit('zeit-tag'), tagText(morgen, 'de'));
+      await tester.pump();
+      expect(find.text(textFuer('de', 'schedulePast')), findsNothing);
+      await tippe(tester, mit('zeit-fertig'));
+      expect(mit('zeit-fenster'), findsNothing);
+      final um = st.geplante.values.single.single.geplantFuer!.toLocal();
+      expect((um.day, um.hour, um.minute), (morgen.day, 7, 5));
+      await tester.pump(const Duration(seconds: 8));
+    });
+  });
+
+  test('NACHTS IST DER NAECHSTE MORGEN HEUTE', () {
+    List<(String, DateTime)> um(int stunde, [int minute = 0]) => [
+          for (final v in planVorschlaege(DateTime(2026, 12, 31, stunde, minute)))
+            (textFuer('de', v.text), v.um)
+        ];
+    final frueh = DateTime(2026, 12, 31, 8), abend = DateTime(2026, 12, 31, 20);
+    final morgen = DateTime(2027, 1, 1, 8), morgenAbend = DateTime(2027, 1, 1, 20);
+    expect(um(0), [('Heute früh', frueh), ('Heute Abend', abend)]);
+    expect(um(4, 59), [('Heute früh', frueh), ('Heute Abend', abend)]);
+    expect(um(5), [('Heute Abend', abend), ('Morgen früh', morgen)]);
+    expect(um(19, 29), [('Heute Abend', abend), ('Morgen früh', morgen)]);
+    expect(um(19, 30), [('Morgen früh', morgen), ('Morgen Abend', morgenAbend)]);
+    expect(um(23, 59), [('Morgen früh', morgen), ('Morgen Abend', morgenAbend)]);
   });
 
   test('TAG UND UHRZEIT, wie Leute sie tippen', () {

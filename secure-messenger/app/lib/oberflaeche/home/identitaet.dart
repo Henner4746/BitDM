@@ -319,7 +319,7 @@ extension _Identitaet on _HomeState {
   // ---- ONBOARD ----
   Widget onboardScreen() {
     // Im Browser steht anderes im Vordergrund (home/browser_start.dart).
-    if (imBrowser) return _browserStart();
+    if (imBrowser) return _apple == null ? _browserStart() : _glasBrowserStart();
     if (_apple != null) return _appleWillkommen();
     return LayoutBuilder(builder: (ctx, con) {
       // IM FENSTER OBEN ANSCHLAGEN. Der Inhalt ist etwa 700 px hoch; in dem

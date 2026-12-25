@@ -128,7 +128,13 @@ extension _AppleRahmen on _HomeState {
 
   /// Ein Stueck Glas im Fenster — oder dieselbe Flaeche deckend.
   Widget _glasForm(Widget kind,
-          {Key? key, double? rundung, int rang = 1, bool griff = false, bool buendig = false, Color? ton}) =>
+          {Key? key,
+          double? rundung,
+          int rang = 1,
+          bool griff = false,
+          bool buendig = false,
+          Color? ton,
+          Color? schleier}) =>
       GlasForm(
           key: key,
           formen: _glas,
@@ -137,7 +143,7 @@ extension _AppleRahmen on _HomeState {
           griff: griff,
           buendig: buendig,
           ton: ton,
-          schleier: ton == null && rang > 0 ? _apple!.schleier : null,
+          schleier: ton == null && rang > 0 ? schleier ?? _apple!.schleier : null,
           deckend: _apple!.deckend ? ton ?? _apple!.tafel : null,
           linie: _apple!.linie,
           child: kind);
@@ -151,6 +157,7 @@ extension _AppleRahmen on _HomeState {
     // Die Liste im schmalen Fenster rollt nicht unter den Kopf: dort stehen Titel, Suche
     // und Filter.
     final rollt = breit || screen != 'chats';
+    final glas = LayoutId(id: _Platz.glas, child: GlasEbene(_glas));
     return CustomMultiChildLayout(
       delegate: _AppleAnordnung(links: _appleLinks, buendig: _leisteBuendig),
       children: [
@@ -158,10 +165,15 @@ extension _AppleRahmen on _HomeState {
           id: _Platz.inhalt,
           child: LayoutBuilder(builder: (_, c) => _vorgelesen(2, _appleInhalt(c as _Verdeckt))),
         ),
+        // EIGENES GLAS LIEGT UNTER DEM RAND, Apples darueber (glas_teile.dart).
+        if (eigenesGlas) glas,
         LayoutId(
           id: _Platz.rand,
           child: LayoutBuilder(
-            builder: (_, c) => GlasRand(
+            builder: (_, c) => eigenesGlas
+                ? _glasRandDarueber(
+                    kopf: rollt ? (c as _Verdeckt).kopf : 0, fuss: (c as _Verdeckt).fuss)
+                : GlasRand(
               formen: _glas,
               kopf: rollt ? (c as _Verdeckt).kopf : 0,
               fuss: (c as _Verdeckt).fuss,
@@ -171,7 +183,7 @@ extension _AppleRahmen on _HomeState {
             ),
           ),
         ),
-        LayoutId(id: _Platz.glas, child: GlasEbene(_glas)),
+        if (!eigenesGlas) glas,
         // DIE DREI KNOEPFE DES FENSTERS AUF EIGENEM GLAS, wo keine Seitenleiste
         // darunter liegt. Sonst stuenden sie mitten in einer Nachricht.
         if (!mitSeite && f.stand.oben > 0)
@@ -203,7 +215,8 @@ extension _AppleRahmen on _HomeState {
     final f = _apple!;
     // DERSELBE BAUM MIT UND OHNE, sonst finge der Verlauf bei jedem Wechsel von vorn an.
     return CustomPaint(
-      painter: _UnterDerLeiste(_appleMitSeite && !f.deckend ? f : null, _appleLinks),
+      painter: _UnterDerLeiste(
+          _appleMitSeite && !f.deckend ? f : null, _appleLinks, buendig: _leisteBuendig),
       child: inhalt,
     );
   }
@@ -348,6 +361,7 @@ extension _AppleRahmen on _HomeState {
       key: _navSchluessel,
       child: _glasForm(
         rang: 1,
+        schleier: f.schleierReiter,
         Padding(
           padding: const EdgeInsets.all(3),
           child: SizedBox(
@@ -525,17 +539,19 @@ class _AppleGrund extends CustomPainter {
 
 /// Was unter der Seitenleiste liegt, wo gerade kein Inhalt hinreicht: ein Hauch Ton, der
 /// zum Inhalt hin auslaeuft. OHNE IHN laege sie weiss auf weiss, und Glas, das nichts
-/// zu brechen hat, ist eine Karte mit grauem Rand.
+/// zu brechen hat, ist eine Karte mit grauem Rand. BUENDIG ENDET ER AN DER LINIE: daneben ist
+/// der Inhalt so weiss wie ueberall.
 class _UnterDerLeiste extends CustomPainter {
-  const _UnterDerLeiste(this.f, this.links);
+  const _UnterDerLeiste(this.f, this.links, {required this.buendig});
   final AppleFarben? f;
   final double links;
+  final bool buendig;
 
   @override
   void paint(Canvas canvas, Size size) {
     final f = this.f;
     if (f == null) return;
-    final flaeche = Rect.fromLTWH(0, 0, links + 40, size.height);
+    final flaeche = Rect.fromLTWH(0, 0, links + (buendig ? 0 : 40), size.height);
     final ton = f.dunkel ? Colors.white : Colors.black;
     Color misch(double grau, double bunt) => Color.alphaBlend(
         f.akzent.withValues(alpha: bunt), Color.alphaBlend(ton.withValues(alpha: grau), f.grund));
@@ -546,14 +562,23 @@ class _UnterDerLeiste extends CustomPainter {
           flaeche,
           Paint()
             ..shader = ui.Gradient.linear(flaeche.topCenter, flaeche.bottomCenter, [oben, unten]))
-      // Zum Inhalt hin laeuft er aus.
+      // UNTER EINER TITELLEISTE DES SYSTEMS (Thema "Glas") auch nach oben: sie hat die Farbe des
+      // Grunds, und der Ton begaenne sonst mit einer Kante.
       ..drawRect(
-          Rect.fromLTWH(links - 60, 0, 100, size.height),
+          Rect.fromLTWH(0, 0, flaeche.width, f.stand.eigen && !kIsWeb ? 70 : 0),
           Paint()
-            ..shader = ui.Gradient.linear(Offset(links - 60, 0), Offset(links + 40, 0),
-                [f.grund.withValues(alpha: 0), f.grund]));
+            ..shader = ui.Gradient.linear(
+                Offset.zero, const Offset(0, 70), [f.grund, f.grund.withValues(alpha: 0)]));
+    if (buendig) return;
+    // Zum Inhalt hin laeuft er aus.
+    canvas.drawRect(
+        Rect.fromLTWH(links - 60, 0, 100, size.height),
+        Paint()
+          ..shader = ui.Gradient.linear(Offset(links - 60, 0), Offset(links + 40, 0),
+              [f.grund.withValues(alpha: 0), f.grund]));
   }
 
   @override
-  bool shouldRepaint(_UnterDerLeiste alt) => !identical(alt.f, f) || alt.links != links;
+  bool shouldRepaint(_UnterDerLeiste alt) =>
+      !identical(alt.f, f) || alt.links != links || alt.buendig != buendig;
 }

@@ -84,7 +84,7 @@ extension _Hilfe on _HomeState {
                 // Offen steht derselbe Winkel gedreht da: "⌄" fehlt den
                 // Ersatzschriften (test/oberflaeche/schriftzeichen_test.dart).
                 ExcludeSemantics(
-                  child: RotatedBox(quarterTurns: offen ? 1 : 0, child: _weiterPfeil),
+                  child: RotatedBox(quarterTurns: offen ? 1 : 0, child: _pfeil),
                 ),
               ]),
               if (offen) ...[
@@ -110,6 +110,8 @@ extension _Hilfe on _HomeState {
         const SizedBox(height: 14),
         label6(t('hilfe.fragenKopf')),
         for (final n in hilfeFragen) _hilfeFrage(n),
+        // Nur, wo es das Thema "Glas" gibt (texte/n_glas.dart).
+        if (_glasEigen) _hilfeFrage('glas'),
         const SizedBox(height: 18),
         label6(t('hilfe.versteckKopf')),
         for (final n in hilfeVersteckt) _hilfeFrage(n),

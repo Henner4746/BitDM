@@ -277,7 +277,9 @@ extension _Einstellungen on _HomeState {
           settingHead(t('appearance'),
               t(_apple == null
                   ? 'appearanceSub'
-                  : appleHand
+                  : eigenesGlas
+                      ? 'n_glas.folgt'
+                      : appleHand
                       ? 'n_apple.folgtHand'
                       : 'n_apple.folgtMac')),
           const SizedBox(height: 10),
@@ -491,8 +493,8 @@ extension _Einstellungen on _HomeState {
                 width: double.infinity,
                 padding: const EdgeInsets.all(Masse.innen),
                 decoration: _deko(
-                    color: p.surf2,
-                    borderRadius: BorderRadius.circular(8),
+                    color: _apple?.fuellHauch ?? p.surf2,
+                    borderRadius: BorderRadius.circular(_apple == null ? 8 : 16),
                     border: Border.all(color: p.line)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(t('empfang_hinweise.akkuTitel'),
@@ -518,7 +520,7 @@ extension _Einstellungen on _HomeState {
         // Schalter, die nichts schalten, sind schlimmer als keine.
         if (_nurAufAndroid) ...[
           const SizedBox(height: 22),
-          nahbereichBlock(),
+          if (_apple != null) ..._nahbereichTeile() else nahbereichBlock(),
         ],
         // Wer es vom Android-Handy kennt, sucht es genau hier.
         if (_aufIphone) ...[

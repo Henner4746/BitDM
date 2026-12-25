@@ -17,13 +17,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/anhang/bild_masse.dart';
+import '../core/glas.dart' show eigenesGlas;
 
 /// Im Dunkeln wird es nicht heller, im Hellen nicht dunkler (relative Luminanz).
 const hellsteHelligkeit = 0.033, dunkelsteHelligkeit = 0.27;
 
 /// Macht aus den Bildpunkten eines Fotos seinen Widerschein auf [grund].
 @visibleForTesting
-Uint8List widerschein(Uint8List rgba, {required Color grund, required bool dunkel}) {
+Uint8List widerschein(Uint8List rgba,
+    {required Color grund, required bool dunkel, bool enger = false}) {
+  // UNTER EIGENEM GLAS ENGER: es hellt weniger auf als Apples, und eine Vorschau in der
+  // Seitenleiste kam vor einem schwarzen Foto auf 4,2 : 1.
+  final hellste = enger ? 0.027 : hellsteHelligkeit;
+  final dunkelste = enger ? 0.34 : dunkelsteHelligkeit;
   double lin(double c) => c <= 0.04045 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
   double hell(double r, double g, double b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
   final aus = Uint8List(rgba.length);
@@ -39,7 +45,7 @@ Uint8List widerschein(Uint8List rgba, {required Color grund, required bool dunke
     // Bis an die Grenze zum Grund hin, nicht zu Grau: der Farbton bleibt.
     bool geht(List<double> x) {
       final l = hell(x[0], x[1], x[2]);
-      return dunkel ? l <= hellsteHelligkeit : l >= dunkelsteHelligkeit;
+      return dunkel ? l <= hellste : l >= dunkelste;
     }
 
     if (!geht(c)) {
@@ -132,7 +138,9 @@ class _AppleSpiegelState extends State<AppleSpiegel> {
       final fertig = Completer<ui.Image>();
       ui.decodeImageFromPixels(
           mitAuslauf(
-              widerschein(roh.buffer.asUint8List(), grund: von.grund, dunkel: von.dunkel), w, h, 2),
+              widerschein(roh.buffer.asUint8List(),
+                  grund: von.grund, dunkel: von.dunkel, enger: eigenesGlas),
+              w, h, 2),
           w + 4, h + 4, ui.PixelFormat.rgba8888, fertig.complete);
       final neu = await fertig.future;
       if (!mounted || !identical(von.bild, widget.bild) || von.dunkel != widget.dunkel) {

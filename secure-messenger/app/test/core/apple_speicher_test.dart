@@ -82,6 +82,63 @@ void main() {
     expect(aufrufe, hasLength(2));
   });
 
+  group('MAC, NACH EINEM UPDATE: das Paket darf den Eintrag nicht mehr loeschen', () {
+    const bund = MethodChannel('bitdm/schluesselbund');
+    final geloescht = <Object?>[];
+    late Object? Function() status;
+
+    setUp(() {
+      geloescht.clear();
+      status = () => 0;
+      antwort = (m) => m == 'delete' ? throw PlatformException(code: '-25244') : null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(bund, (c) async {
+        expect(c.method, 'loesche');
+        geloescht.add(c.arguments);
+        return status();
+      });
+    });
+    tearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(bund, null));
+
+    test('dann loescht BitDM ihn selbst, Identitaet und Wallet', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      await DeviceSecretStore().delete();
+      await GeraeteWalletAblage().loesche();
+      await GeraeteWalletAblage(nurWallet: () async => true).loesche();
+      expect(geloescht, [
+        {'name': 'BitDM', 'konto': 'bitdm_identity_entropy_v1'},
+        for (var i = 0; i < 2; i++) {'name': 'BitDM', 'konto': 'bitdm_wallet_v1'},
+      ]);
+    });
+
+    test('geht auch das nicht, kommt der Fehler an', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      for (final s in <Object? Function()>[() => -25293, () => null, () => throw PlatformException(code: 'x')]) {
+        status = s;
+        await expectLater(DeviceSecretStore().delete(), throwsA(isA<SchluesselspeicherException>()));
+      }
+    });
+
+    test('nur am Mac, und nur wenn das Paket scheitert', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await expectLater(DeviceSecretStore().delete(), throwsA(isA<SchluesselspeicherException>()));
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      antwort = (_) => null;
+      await DeviceSecretStore().delete();
+      expect(geloescht, isEmpty);
+    });
+
+    test('NIEMAND LOESCHT AM PAKET VORBEI', () {
+      for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+        if (!f.path.endsWith('.dart') || f.path.endsWith('geraetespeicher.dart')) continue;
+        final text = f.readAsStringSync();
+        if (!text.contains('flutter_secure_storage/')) continue;
+        expect(text, isNot(matches(RegExp(r'\.delete(All)?\((key:|\))'))), reason: f.path);
+      }
+    });
+  });
+
   group('Reste einer geloeschten iPhone-App', () {
     String db() => '${ordner.path}/bitdm.db';
 

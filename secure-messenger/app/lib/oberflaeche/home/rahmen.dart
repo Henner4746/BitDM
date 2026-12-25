@@ -177,7 +177,8 @@ extension _Rahmen on _HomeState {
   /// LINKS UND NICHT MITTIG, weil aller Text dieser Bildschirme links
   /// anschlaegt (`CrossAxisAlignment.start`). Ein mittiger Knopf unter linkem
   /// Text sieht aus wie ein Knopf, der zu einem anderen Abschnitt gehoert.
-  Widget _knopfBreite(Widget knopf) => !_imFenster
+  // Im Browser am Handy, im Thema "Glas", so breit wie auf dem iPhone.
+  Widget _knopfBreite(Widget knopf) => !_imFenster || _apple != null && appleHand
       ? knopf
       : Align(
           alignment: Alignment.centerLeft,
@@ -242,7 +243,10 @@ extension _Rahmen on _HomeState {
   // behoben werden muss.
 
   bool get _zweiSpalten =>
-      _imFenster && MediaQuery.sizeOf(context).width >= _zweiSpaltenAb;
+      _imFenster &&
+      // Ein Handy quer im Browser ist breit genug, im Thema "Glas" aber ein Handy.
+      !(_apple != null && appleHand) &&
+      MediaQuery.sizeOf(context).width >= _zweiSpaltenAb;
 
   bool get _amSchreibtisch =>
       _zweiSpalten &&

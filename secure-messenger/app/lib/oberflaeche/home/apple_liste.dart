@@ -10,26 +10,28 @@ extension _AppleListe on _HomeState {
 
   Widget _appleListenSpalte() {
     final mitSeite = _appleMitSeite;
+    final titel = Row(children: [
+      h2(t('chats'), size: 22),
+      const SizedBox(width: 10),
+      Flexible(child: _verbindungsKnopf()),
+    ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // Die Titelzone. In der Leiste links die drei Knoepfe des Fensters, rechts "Neu";
       // im schmalen Fenster steht beides im Kopf darueber.
       SizedBox(
         height: mitSeite ? _appleKnopf : _appleKopfHoehe,
-        child: mitSeite
+        // OHNE KNOEPFE DARIN (Thema "Glas") rueckt die Ueberschrift in ihre Zeile.
+        child: eigenesGlas
+            ? _glasListenKopf(titel)
+            : mitSeite
             ? Align(
                 alignment: Alignment.centerRight,
                 child: Padding(padding: const EdgeInsets.only(right: 8), child: _appleNeu()),
               )
             : null,
       ),
-      Padding(
-        padding: EdgeInsets.fromLTRB(18, mitSeite ? 8 : 0, 12, 0),
-        child: Row(children: [
-          h2(t('chats'), size: 22),
-          const SizedBox(width: 10),
-          Flexible(child: _verbindungsKnopf()),
-        ]),
-      ),
+      if (!eigenesGlas)
+        Padding(padding: EdgeInsets.fromLTRB(18, mitSeite ? 8 : 0, 12, 0), child: titel),
       const SizedBox(height: 8),
       _appleSuchfeld(),
       if (!_sucht && !_zeigeArchiv) ...[const SizedBox(height: 8), _appleFilter()],

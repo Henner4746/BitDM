@@ -310,7 +310,7 @@ extension _AppleChat on _HomeState {
       // DIE SCHREIBZEILE WANDERT MIT DER TASTATUR: Flutter meldet deren Weg Bild fuer Bild.
       padding: appleHand
           ? EdgeInsets.fromLTRB(_handRand.links, 4, _handRand.rechts,
-              math.max(_handTastatur + 8, _handRand.quer ? 24 : 28))
+              math.max(_handTastatur + 8, _handUnten(_handRand.quer ? 24 : 28)))
           : const EdgeInsets.fromLTRB(12, 4, 12, 12),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final (i, leiste) in _mitPalette(_apple!.palAufGlas, () => _chatLeisten(cid)).indexed)

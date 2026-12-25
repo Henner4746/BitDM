@@ -20,6 +20,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/funk_attrappe.dart';
+import '../support/relay_attrappe.dart';
 
 /// Der Schluesselbund. [vorher] laeuft vor jedem Loeschen.
 class _Bund implements SecretStore {
@@ -44,6 +45,50 @@ class _Nah extends Nahbereich {
   Future<void> Function() beimHalt = () async {};
   @override
   Future<void> halt() => beimHalt();
+}
+
+/// Ein Vermerk, den ein anderes Programm festhaelt, solange [fest] gilt.
+class _Festgehalten implements File {
+  _Festgehalten(this._datei, this._fest);
+  final File _datei;
+  final bool Function() _fest;
+
+  void _pruefe() {
+    if (_fest()) throw FileSystemException('in Benutzung', path);
+  }
+
+  @override
+  String get path => _datei.path;
+  @override
+  Uri get uri => _datei.uri;
+  @override
+  bool existsSync() => _datei.existsSync();
+  @override
+  Uint8List readAsBytesSync() => _datei.readAsBytesSync();
+  @override
+  void deleteSync({bool recursive = false}) {
+    _pruefe();
+    _datei.deleteSync();
+  }
+
+  @override
+  void writeAsBytesSync(List<int> bytes,
+      {FileMode mode = FileMode.write, bool flush = false}) {
+    _pruefe();
+    _datei.writeAsBytesSync(bytes, mode: mode, flush: flush);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+base class _Dateien extends IOOverrides {
+  bool fest = false;
+  @override
+  File createFile(String path) {
+    final f = super.createFile(path);
+    return path.contains('rest-') ? _Festgehalten(f, () => fest) : f;
+  }
 }
 
 void main() {
@@ -213,6 +258,153 @@ void main() {
     expect(await neu.initialize(), isFalse, reason: 'die alte Identitaet waere wieder da');
     expect(bund.inhalt, isNull);
     expect(reste(), isEmpty);
+  });
+
+  /// Der Vermerk fuer den naechsten Start: genau einer, ein Name ohne Sinn und
+  /// 16 Bytes, die nach Zufall aussehen.
+  File vermerk() {
+    final da = [
+      for (final p in reste())
+        if (p != db.path) File(p)
+    ];
+    expect(da, hasLength(1), reason: '$da');
+    expect(da.single.uri.pathSegments.last, matches(RegExp(r'^rest-[0-9a-f]{8}$')));
+    expect(da.single.readAsBytesSync(), hasLength(16));
+    return da.single;
+  }
+
+  Future<void> scheitertUndEndet() async {
+    bund.vorher = () async => throw PlatformException(code: '-128');
+    await expectLater(st.allesLoeschen(), throwsA(anything));
+    await kern.dispose();
+    bund.vorher = null;
+  }
+
+  test('DER VERMERK VERRAET NICHT, was hier war', () async {
+    await auf();
+    await scheitertUndEndet();
+    expect(db.existsSync(), isFalse);
+    vermerk();
+  });
+
+  test('HIELT JEMAND DIE DATENBANK FEST, gehen beide beim naechsten Start', () async {
+    await auf();
+    final kopie = db.readAsBytesSync();
+    await scheitertUndEndet();
+    db.writeAsBytesSync(kopie);
+    final neu = bau(bund);
+    addTearDown(neu.dispose);
+    expect(await neu.initialize(), isFalse, reason: 'die alte Identitaet waere wieder da');
+    expect(bund.inhalt, isNull);
+    expect(reste(), isEmpty);
+  });
+
+  test('NEBEN EINER NEUEN DATENBANK gilt ein alter Vermerk nicht', () async {
+    await auf();
+    await scheitertUndEndet();
+    final alt = vermerk().readAsBytesSync();
+    final andere = _Bund();
+    final daneben = Directory.systemTemp.createTempSync('bitdm_daneben');
+    addTearDown(() {
+      try {
+        daneben.deleteSync(recursive: true);
+      } on FileSystemException {
+        // Windows gibt Handles verzoegert frei.
+      }
+    });
+    final quelle = File('${daneben.path}/t.db');
+    final neueste = RealMessengerCore(
+        secretStore: andere,
+        databasePath: quelle.path,
+        relayUri: Uri.parse('http://127.0.0.1:1'));
+    await neueste.initialize();
+    await neueste.createIdentity();
+    final adresse = neueste.myId;
+    await neueste.dispose();
+    quelle.copySync(db.path);
+    expect(db.readAsBytesSync().sublist(0, 16), isNot(alt));
+    bund.inhalt = andere.inhalt;
+
+    final neu = bau(bund);
+    addTearDown(neu.dispose);
+    expect(await neu.initialize(), isTrue);
+    expect(neu.myId, adresse);
+    expect(bund.inhalt, isNotNull);
+    expect(reste().where((p) => p.contains('rest-')), isEmpty);
+  });
+
+  test('ABGEMELDET, und der Schluesselbund sagt nein: beim naechsten Start geht der '
+      'Eintrag, die Datenbank bleibt', () async {
+    kern = RealMessengerCore(
+        secretStore: bund,
+        databasePath: db.path,
+        relayUri: Uri.parse('http://127.0.0.1:1'),
+        relayFactory: (uri, id) => RelayAttrappe(
+            id,
+            Relaylage()
+              ..liste = []
+              ..kenntListen = true));
+    st = AppState(kern);
+    await kern.initialize();
+    await kern.createIdentity();
+    await kern.connect();
+    bund.vorher = () async => throw PlatformException(code: '-128');
+    await kern.meldeDiesesGeraetAb();
+    expect(kern.geraeteStand, ListenStand.abgemeldet);
+    expect(bund.inhalt, isNotNull);
+    await kern.dispose();
+    bund.vorher = null;
+    expect(vermerk().readAsBytesSync(), db.readAsBytesSync().sublist(0, 16));
+
+    final neu = bau(bund);
+    addTearDown(neu.dispose);
+    expect(await neu.initialize(), isFalse);
+    expect(bund.inhalt, isNull);
+    expect(reste(), [db.path]);
+  });
+
+  test('ZURUECK MIT DEN WOERTERN AUF DERSELBEN DATENBANK: laesst sich der Vermerk nicht '
+      'entfernen, faengt BitDM gar nicht erst an', () async {
+    final dateien = _Dateien();
+    await IOOverrides.runWithIOOverrides(() async {
+      kern = RealMessengerCore(
+          secretStore: bund,
+          databasePath: db.path,
+          relayUri: Uri.parse('http://127.0.0.1:1'),
+          relayFactory: (uri, id) => RelayAttrappe(
+              id,
+              Relaylage()
+                ..liste = []
+                ..kenntListen = true));
+      st = AppState(kern);
+      await kern.initialize();
+      final woerter = await kern.createIdentity();
+      final adresse = kern.myId;
+      await kern.connect();
+      bund.vorher = () async {
+        // Der Vermerk steht, ab jetzt haelt ihn jemand fest.
+        dateien.fest = true;
+      };
+      await kern.meldeDiesesGeraetAb();
+      expect(bund.inhalt, isNull);
+      vermerk();
+
+      await expectLater(
+          kern.restoreIdentity(woerter), throwsA(isA<OrdnerFestException>()));
+      expect(bund.inhalt, isNull, reason: 'nichts angefangen');
+      expect(kern.alteDatenDa, isTrue, reason: 'die Nachrichten sind noch da');
+
+      // Losgelassen: derselbe Knopf noch einmal, ohne Neustart.
+      dateien.fest = false;
+      expect(await kern.restoreIdentity(woerter), adresse);
+      expect(reste().where((p) => p.contains('rest-')), isEmpty);
+      await kern.dispose();
+
+      final neu = bau(bund);
+      addTearDown(neu.dispose);
+      expect(await neu.initialize(), isTrue, reason: 'beim naechsten Start noch da');
+      expect(neu.myId, adresse);
+    }, dateien);
   });
 
   test('NEUE IDENTITAET GLEICH DANACH: das alte Loeschen nimmt sie nicht mit', () async {

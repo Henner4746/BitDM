@@ -17,9 +17,10 @@ import 'package:flutter/material.dart' hide showDialog;
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import '../bewegung.dart';
-import '../core/glas.dart' show appleHand;
+import '../core/glas.dart' show appleHand, eigenesGlas;
 import 'apple_stil.dart';
 import 'apple_teile.dart';
+import 'glas_bewegung.dart';
 import 'glas_ebene.dart';
 import 'glas_rand.dart';
 import 'systemschrift.dart';
@@ -55,11 +56,11 @@ class GlasKnopf extends StatelessWidget {
       label: name,
       child: AppleDruck(
         onTap: tun,
-        bau: (_, _, fokus) => ExcludeSemantics(
+        bau: (_, druck, fokus) => ExcludeSemantics(
           child: AppleRing(
             an: fokus,
             farbe: f.akzent,
-            child: GlasForm(
+            child: GlasDruck(druck: druck, child: GlasForm(
               formen: _leer,
               lebendig: tun != null,
               zeichen: zeichen,
@@ -77,7 +78,7 @@ class GlasKnopf extends StatelessWidget {
                       ? f.schleier
                       : null,
               child: SizedBox.square(dimension: groesse),
-            ),
+            )),
           ),
         ),
       ),
@@ -183,7 +184,7 @@ class HandBogen extends StatelessWidget {
                                 painter: GlasSchwund(
                                     grund: f.blattgrund,
                                     kopf: kopf,
-                                    fuss: 0,
+                                    fuss: unterKnoepfen(ctx),
                                     bogen: true,
                                     gerollt: GlasSeite.gerollt(ctx),
                                     dunkel: f.dunkel,
@@ -198,7 +199,7 @@ class HandBogen extends StatelessWidget {
                               child: GlasWeich(GlasSeite.von(ctx)!,
                                   grund: f.blattgrund,
                                   dunkel: f.dunkel,
-                                  an: !f.stand.ohneTransparenz)),
+                                  an: !eigenesGlas && !f.stand.ohneTransparenz)),
                         ],
                       ]),
                     ),

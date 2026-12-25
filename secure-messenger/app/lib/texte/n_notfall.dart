@@ -35,6 +35,9 @@ const Map<String, Map<String, String>> texteNNotfall = {
     // "Alles loeschen".
     'n_notfall.restBlieb':
         'One file could not be deleted. Another program is probably using it. BitDM will try again the next time it starts.',
+    // Linux: es fehlt nur noch der Schluesselbund.
+    'n_notfall.bundZu':
+        'Your messages and files are deleted. Only the BitDM entry in your keyring is still there, because the keyring is locked or not responding. BitDM removes it as soon as the keyring is open.',
     'n_notfall.walletGehtMit':
         'Your Bitcoin wallet is deleted too. It has its own 12 words. If you did not write them down, the money is lost.',
 
@@ -87,6 +90,8 @@ const Map<String, Map<String, String>> texteNNotfall = {
 
     'n_notfall.restBlieb':
         'Eine Datei ließ sich nicht löschen. Wahrscheinlich benutzt sie gerade ein anderes Programm. BitDM versucht es beim nächsten Start noch einmal.',
+    'n_notfall.bundZu':
+        'Deine Nachrichten und Dateien sind gelöscht. Nur der Eintrag von BitDM im Schlüsselbund steht noch, weil der Schlüsselbund gesperrt ist oder nicht antwortet. BitDM entfernt ihn, sobald er offen ist.',
     'n_notfall.walletGehtMit':
         'Auch deine Bitcoin-Wallet wird gelöscht. Sie hat eigene 12 Wörter. Hast du sie nicht aufgeschrieben, ist das Geld verloren.',
 

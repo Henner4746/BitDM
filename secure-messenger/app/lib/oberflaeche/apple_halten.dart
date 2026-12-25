@@ -16,8 +16,12 @@ import 'package:flutter/material.dart' hide showDialog;
 import 'package:flutter/rendering.dart';
 
 import '../bewegung.dart';
+import '../core/glas.dart' show eigenesGlas;
 import 'apple_stil.dart';
 import 'apple_teile.dart';
+import 'glas_bewegung.dart';
+import 'glas_eigen.dart';
+import 'glas_guete.dart';
 
 /// Etwas, das man gedrueckt halten kann. [kennung] findet es wieder ([RenderAbzug.zu]).
 class Abzug extends SingleChildRenderObjectWidget {
@@ -211,13 +215,13 @@ class _GehaltenState extends State<_Gehalten> {
           child: GlasTafel(rundung: rundung, menue: true, auf: widget.auf, child: kind),
         );
     final karte = widget.karte;
-    return GlasBlatt(
+    final blatt = GlasBlatt(
       child: MediaQuery.removePadding(
         context: context,
         removeTop: true, removeBottom: true, removeLeft: true, removeRight: true,
         child: StatefulBuilder(
           builder: (ctx, neu) => Stack(fit: StackFit.expand, children: [
-            IgnorePointer(child: GlasGrund(auf: widget.auf)),
+            if (!eigenesGlas) IgnorePointer(child: GlasGrund(auf: widget.auf)),
             CustomMultiChildLayout(
               delegate: _Anordnung(
                   auf: _weg, lage: widget.lage, rand: rand, rechts: widget.rechts, karte: karte != null),
@@ -255,6 +259,14 @@ class _GehaltenState extends State<_Gehalten> {
         ),
       ),
     );
+    if (!eigenesGlas) return blatt;
+    return Stack(fit: StackFit.expand, children: [
+      GlasNebelgrund(
+          auf: widget.auf,
+          dunkel: f.dunkel,
+          weich: !GlasWerte.deckt && GlasGuete.stufe.value != GlasStufe.flach),
+      blatt,
+    ]);
   }
 }
 

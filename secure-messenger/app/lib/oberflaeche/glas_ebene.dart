@@ -34,6 +34,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/glas.dart';
+import 'glas_eigen.dart';
+import 'glas_zeichen.dart' show maleGlasZeichen;
 
 /// Die Formen einer Ebene: eine fuer das Fenster, und je eine fuer jedes Blatt und
 /// jeden Dialog darueber.
@@ -52,6 +54,9 @@ class GlasFormen {
   final String ebene;
   final Set<_RenderGlas> _da = {};
 
+  /// Eigenes Glas: Nebel, Brechung und weicher Rand lesen denselben Hintergrund.
+  final int hintergrund = NummerFilterLayer.naechste();
+
   /// Meldet nach dem Bild, dass sich ein Stueck bewegt hat.
   final ValueNotifier<int> bewegt = ValueNotifier(0);
 
@@ -65,6 +70,15 @@ class GlasFormen {
             RSuperellipse.fromRectAndRadius(f.lage, Radius.circular(f._rund(f.lage.size))),
       ];
   Map<String, Object?> _zuletzt = const {};
+
+  /// Eigenes Glas: alle Stuecke, gezaehlt vom Rand von [zu], das hinterste zuerst. Wie
+  /// [stuecke] erst nach dem Anordnen fragen.
+  List<GlasStueck> lies(RenderObject zu) => [
+        for (final f in _da)
+          if (f.attached && f.hasSize && !f.size.isEmpty && f.deckend == null &&
+              f.rest['kante'] == null)
+            f.stueck(zu),
+      ]..sort((a, b) => a.rang != b.rang ? a.rang - b.rang : a.nr - b.nr);
 
   static final Set<GlasFormen> _alle = {};
   static bool _horcht = false;
@@ -125,6 +139,7 @@ class GlasFormen {
     if (_gleich(jetzt, _zuletzt)) return;
     _zuletzt = jetzt;
     SchedulerBinding.instance.addPostFrameCallback((_) => bewegt.value++);
+    if (eigenesGlas) return; // Hier gibt es keine Gegenseite; der Rand horcht auf [bewegt].
     unawaited(Glas.instanz.ruf('formen', {'ebene': ebene, 'nr': ++_nr, 'formen': jetzt}));
   }
 
@@ -150,7 +165,9 @@ class GlasEbene extends StatelessWidget {
   final GlasFormen formen;
 
   @override
-  Widget build(BuildContext context) => appleHand
+  Widget build(BuildContext context) => eigenesGlas
+      ? EigeneGlasEbene(formen)
+      : appleHand
       ? _HandEbene(formen, key: ValueKey('glas-${formen.ebene}'))
       // Im Widget-Test und vor macOS 26 gibt es die Gegenseite nicht.
       : defaultTargetPlatform != TargetPlatform.macOS || !Glas.instanz.stand.value.moeglich
@@ -352,6 +369,7 @@ class GlasForm extends SingleChildRenderObjectWidget {
     this.kante,
     this.blende = false,
     this.weg = false,
+    this.sicht,
     this.dunkel,
     super.child,
   });
@@ -395,7 +413,10 @@ class GlasForm extends SingleChildRenderObjectWidget {
   /// Nur iPhone: das Glas entsteht weich, und mit [weg] vergeht es so.
   final bool blende, weg;
 
-  /// Nur iPhone: haelt das Glas hell oder dunkel fest, gleich, wie das iPhone steht. Auf
+  /// Nur eigenes Glas: wie weit es da ist. Gelesen wird bei jedem Bild, gebaut dafuer nichts.
+  final Animation<double>? sicht;
+
+  /// Nur unter dem Finger: haelt das Glas hell oder dunkel fest, gleich, wie das iPhone steht. Auf
   /// einer schwarzen Seite (Kamera, Bild).
   final bool? dunkel;
 
@@ -424,7 +445,8 @@ class GlasForm extends SingleChildRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderGlas(_wo(context), rundung, _rest, deckend, linie, schleier);
+      _RenderGlas(_wo(context), rundung, _rest, deckend, linie, schleier)
+        ..eigen(sicht, eigenesGlas ? MediaQuery.devicePixelRatioOf(context) : 1);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
@@ -433,9 +455,13 @@ class GlasForm extends SingleChildRenderObjectWidget {
       r.formen._weg(r);
       formen._dazu(r);
     }
+    final rest = _rest;
+    // Was bei Apple die Gegenseite malt (Ton, Zeichen), malt eigenes Glas selbst.
+    if (eigenesGlas && !mapEquals(rest, r.rest)) r.markNeedsPaint();
     r
       ..formen = formen
-      ..rest = _rest
+      ..rest = rest
+      ..eigen(sicht, eigenesGlas ? MediaQuery.devicePixelRatioOf(context) : 1)
       ..male(rundung, deckend, linie, schleier);
   }
 }
@@ -450,6 +476,34 @@ class _RenderGlas extends RenderProxyBox {
   double? rundung;
   Map<String, Object?> rest;
   Color? deckend, linie, schleier;
+  // Nur eigenes Glas.
+  Animation<double>? sicht;
+  double _dichte = 1;
+
+  void eigen(Animation<double>? s, double d) {
+    if (s == sicht && d == _dichte) return;
+    if (attached) {
+      sicht?.removeListener(markNeedsPaint);
+      s?.addListener(markNeedsPaint);
+    }
+    sicht = s;
+    _dichte = d;
+    markNeedsPaint();
+  }
+
+  GlasStueck stueck(RenderObject zu) {
+    final l = MatrixUtils.transformRect(getTransformTo(zu), Offset.zero & size);
+    return GlasStueck(
+      nr: nr,
+      lage: l,
+      rund: _rund(size) * l.width / size.width,
+      rang: rest['rang']! as int,
+      ton: switch (rest['ton']) { final int f => Color(f), _ => null },
+      sicht: sicht?.value ?? 1,
+      dunkel: rest['dunkelFest'] as bool?,
+      linse: (schleier?.a ?? 0) < 0.55,
+    );
+  }
 
   void male(double? r, Color? d, Color? l, Color? s) {
     if (r == rundung && d == deckend && l == linie && s == schleier) return;
@@ -483,17 +537,52 @@ class _RenderGlas extends RenderProxyBox {
   void attach(PipelineOwner owner) {
     super.attach(owner);
     formen._dazu(this);
+    if (!eigenesGlas) return;
+    // Hell, dunkel und Kontrast gelten auch fuer ein Blatt, das sich nicht neu baut.
+    Glas.instanz.stand.addListener(markNeedsPaint);
+    sicht?.addListener(markNeedsPaint);
   }
 
   @override
   void detach() {
     formen._weg(this);
+    Glas.instanz.stand.removeListener(markNeedsPaint);
+    sicht?.removeListener(markNeedsPaint);
     super.detach();
+  }
+
+  /// EIGENES GLAS: Kante, Ton, Schleier und das Zeichen, das bei Apple im Glas selbst liegt.
+  /// Den Inhalt darunter bricht die Ebene (glas_eigen.dart).
+  void _maleEigen(Canvas canvas, Offset offset, GlasWerte w) {
+    final da = sicht?.value ?? 1;
+    if (da <= 0) return;
+    final form = RSuperellipse.fromRectAndRadius(offset & size, Radius.circular(_rund(size)));
+    maleKante(canvas, form,
+        werte: w,
+        dichte: _dichte,
+        // Glas ohne Rundung reicht bis an den Rand des Fensters: dort gibt es keine Kante.
+        nurFlaeche: _rund(size) == 0,
+        ton: switch (rest['ton']) { final int f => Color(f), _ => null },
+        sicht: da);
+    if (schleier case final farbe? when farbe.a > 0) {
+      canvas.drawRSuperellipse(form, Paint()..color = farbe.withValues(alpha: farbe.a * da));
+    }
+    if (rest['zeichen'] case final String name) {
+      final farbe = Color(rest['zeichenFarbe'] as int? ?? 0xFF000000);
+      maleGlasZeichen(canvas, (offset & size).center, name,
+          groesse: rest['zeichenGroesse']! as double,
+          gewicht: rest['zeichenGewicht']! as double,
+          farbe: farbe.withValues(alpha: farbe.a * da));
+    }
   }
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    if (deckend case final farbe? when !size.isEmpty) {
+    if (eigenesGlas && deckend == null) {
+      if (!size.isEmpty && rest['kante'] == null) {
+        _maleEigen(context.canvas, offset, GlasWerte.hier(dunkel: rest['dunkelFest'] as bool?));
+      }
+    } else if (deckend case final farbe? when !size.isEmpty) {
       final flaeche = offset & size;
       final strich = Paint()
         ..color = linie ?? const Color(0x00000000)

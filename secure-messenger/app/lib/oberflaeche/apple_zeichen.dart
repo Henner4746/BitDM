@@ -13,6 +13,7 @@ import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/widgets.dart';
 
 import '../core/glas.dart';
+import 'glas_zeichen.dart';
 import 'systemschrift.dart' show handGrad;
 
 typedef _Wunsch = ({String name, double groesse, double gewicht, double massstab});
@@ -115,6 +116,7 @@ class _ZeichenState extends State<Zeichen> {
   }
 
   void _pruefe() {
+    if (eigenesGlas) return; // Gemalt aus einer Schrift, da gibt es nichts zu holen.
     final w = _wunsch = (
       name: widget.name,
       groesse: _groesse,
@@ -127,6 +129,13 @@ class _ZeichenState extends State<Zeichen> {
 
   @override
   Widget build(BuildContext context) {
+    if (eigenesGlas) {
+      return switch (widget.farbe) {
+        null => GlasZeichen.derApp(groesse: widget.groesse),
+        final f => GlasZeichen(widget.name,
+            groesse: widget.groesse, gewicht: widget.gewicht, farbe: f, genau: widget.genau),
+      };
+    }
     final w = _wunsch!;
     final bild = _Lager.da[w];
     if (bild == null) return SizedBox.square(dimension: _groesse);

@@ -20,6 +20,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Meldet mit [still] nie etwas zur Verbindung.
+class _Kern extends FakeMessengerCore {
+  bool still = false;
+  @override
+  Future<void> connect() async => still ? null : super.connect();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final bote = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -142,7 +149,7 @@ void main() {
 
   group('Das Zeichen in der Menueleiste sagt, wenn nichts ankommt', () {
     late Directory ordner;
-    late FakeMessengerCore kern;
+    late _Kern kern;
     late AppState st;
     final leiste = <Map<Object?, Object?>>[];
 
@@ -158,7 +165,7 @@ void main() {
           datei: vaultDateiIn(ordner.path),
           basis: InMemorySecretStore(Uint8List(16)),
           jetzt: () => 1);
-      kern = FakeMessengerCore()..simulateExistingIdentity = true;
+      kern = _Kern()..simulateExistingIdentity = true;
       st = AppState(kern, tresor: tresor)..verbindungImHintergrund = true;
     });
     tearDown(() {
@@ -201,6 +208,52 @@ void main() {
       }
     });
 
+    testWidgets('NACH EINER MINUTE STEHT ES VON SELBST DA, ohne eine Meldung vom Kern',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      try {
+        kern.still = true;
+        await tester.runAsync(() => st.boot());
+        await tester.pumpWidget(BitApp(state: st));
+        // Was der Start noch nachreicht (Wallet, Sprache), meldet sich auch.
+        for (var i = 0; i < 8; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+        // Das Fenster ist zu: von hier an zeichnet Flutter nichts mehr.
+        tester.binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        // Der Relay lehnt ab: danach meldet AppState 15 bis 20 Minuten nichts.
+        void fastEineMinute() {
+          st.ohneNetzSeit = DateTime.now().subtract(const Duration(milliseconds: 59700));
+          st.notifyListeners();
+          expect(leiste.last['hinweis'], isNull);
+        }
+
+        Future<void> dieMinuteIstUm() async {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+          await tester.pump(const Duration(seconds: 1));
+        }
+
+        fastEineMinute();
+        await dieMinuteIstUm();
+        expect(leiste.last['hinweis'], startsWith('No connection since '));
+
+        // Wieder verbunden, bevor die Minute um ist.
+        fastEineMinute();
+        st.ohneNetzSeit = null;
+        st.notifyListeners();
+        await dieMinuteIstUm();
+        expect(leiste.last['hinweis'], isNull);
+      } finally {
+        tester.binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('ohne Verbindung steht dort, seit wann', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       try {
@@ -221,6 +274,13 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       }
     });
+  });
+
+  test('MIT SPERRE STEHT DA, dass auch der gesperrte Mac den Empfang beendet', () {
+    for (final k in ['leisteSubFrist', 'leisteSubSofort', 'pwLeiste']) {
+      expect(texteNApple['de']!['n_apple.$k'], contains('sperrst du den Mac'), reason: k);
+      expect(texteNApple['en']!['n_apple.$k'], contains('lock the Mac'), reason: k);
+    }
   });
 
   group('QR-Kamera', () {

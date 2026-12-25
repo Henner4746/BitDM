@@ -36,6 +36,7 @@ import 'n_liste.dart';
 import 'n_meldungen.dart';
 import 'n_dialoge.dart';
 import 'n_apple.dart';
+import 'n_glas.dart';
 import 'n_pcstart.dart';
 import 'n_einladen.dart';
 import 'n_verlauf.dart';
@@ -90,6 +91,7 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteNDialoge,
   texteNPcstart,
   texteNApple,
+  texteNGlas,
   texteNEinladen,
   texteNVerlauf,
   texteNAnhang,

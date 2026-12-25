@@ -26,6 +26,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'errors.dart';
 import 'geraetespeicher.dart';
+import 'linux_schluesselbund.dart';
 
 abstract class SecretStore {
   /// Die gespeicherte Entropie, oder null, wenn es noch keine Identitaet gibt.
@@ -38,8 +39,26 @@ abstract class SecretStore {
   Future<void> delete();
 }
 
+/// Ein Speicher, der beim Loeschen von ALLEM mehr kann als [SecretStore.delete].
+///
+/// ZWEI SCHRITTE, weil dazwischen die Datenbank geht: was neben ihr auf der
+/// Platte liegt, geht sofort. Der Schluesselspeicher des Systems antwortet,
+/// wann er will, und kommt zuletzt (RealMessengerCore.wipeEverything).
+abstract interface class AlsGanzesLoeschbar {
+  /// Was auf der Platte liegt. Wirft nicht.
+  Future<void> loescheVorab();
+
+  /// Was im Schluesselspeicher liegt. [still]: ohne Nachfrage des Systems, wo
+  /// sich das bestimmen laesst ([ganzUndStill]).
+  Future<void> loescheRest({required bool still});
+
+  /// Ob [loescheRest] den ganzen Eintrag nimmt, also auch die Wallet, und sich
+  /// an `still` haelt. Nur unter Linux.
+  bool get ganzUndStill;
+}
+
 /// Der Schluesselspeicher des Geraets.
-class DeviceSecretStore implements SecretStore {
+class DeviceSecretStore implements SecretStore, AlsGanzesLoeschbar {
   DeviceSecretStore({FlutterSecureStorage? storage})
       : _storage = storage ?? geraeteSchluesselspeicher;
 
@@ -125,6 +144,23 @@ class DeviceSecretStore implements SecretStore {
   Future<void> delete() async {
     try {
       await loescheNotfallsAlles(_storage, _schluessel);
+    } catch (e) {
+      throw SchluesselspeicherException(
+          'Schluesselspeicher nicht loeschbar (${e.runtimeType})');
+    }
+  }
+
+  @override
+  Future<void> loescheVorab() async {}
+
+  @override
+  bool get ganzUndStill => LinuxSchluesselbund.gibtEs;
+
+  @override
+  Future<void> loescheRest({required bool still}) async {
+    if (!ganzUndStill) return delete();
+    try {
+      await LinuxSchluesselbund.loescheGanz(still: still);
     } catch (e) {
       throw SchluesselspeicherException(
           'Schluesselspeicher nicht loeschbar (${e.runtimeType})');

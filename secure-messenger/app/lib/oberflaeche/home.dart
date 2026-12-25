@@ -106,8 +106,12 @@ import 'apple_spiegel.dart';
 import 'apple_stil.dart';
 import 'apple_teile.dart';
 import 'apple_zeichen.dart';
+import 'glas_bewegung.dart';
 import 'glas_ebene.dart';
+import 'glas_eigen.dart';
+import 'glas_guete.dart';
 import 'glas_rand.dart';
+import 'glas_schrift.dart';
 import 'systemschrift.dart';
 import 'browser_menue.dart';
 import 'chat_gesten.dart';
@@ -141,6 +145,7 @@ part 'home/apple_liste.dart';
 part 'home/apple_wallet.dart';
 part 'home/apple_woerter.dart';
 part 'home/apple_zeit.dart';
+part 'home/glas_teile.dart';
 part 'home/sperre.dart';
 part 'home/zugriff.dart';
 part 'home/notfall.dart';
@@ -686,6 +691,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       Glas.instanz.stand.addListener(_glasGeaendert);
       unawaited(Glas.instanz.frage());
       unawaited(_frageTouchId());
+    } else {
+      // Den Stand fuellt core/glas_stand_eigen.dart, wo BitDM das Glas selbst zeichnet.
+      Glas.instanz.stand.addListener(_glasGeaendert);
     }
     if (_amMac) {
       Feldnamen.horche();
@@ -872,15 +880,25 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   final phraseCtl = TextEditingController();
 
+  /// Meldet der Menueleiste, wenn BitDM eine Minute ohne Verbindung ist.
+  Timer? _leisteTakt;
+
   /// Nur Mac: was das Zeichen in der Menueleiste zeigt.
   ///
   /// GESPERRT BLEIBT ES STEHEN, WIE ES WAR: die Einstellung liegt in der
   /// Datenbank, und die ist dann zu. Aber es sagt, dass nichts ankommt, denn den
   /// Sperrbildschirm sieht bei geschlossenem Fenster niemand.
   void _meldeLeiste() {
+    _leisteTakt?.cancel();
     if (!_amMac) return;
     final gesperrt = st.gesperrt && st.hatIdentitaet;
     final seit = st.hatIdentitaet && !gesperrt ? st.ohneNetzSeit : null;
+    // Ein kurzer Aussetzer ist keine Zeile wert. IST DIE MINUTE UM, SAGT DAS NIEMAND:
+    // lehnt der Relay ab, meldet AppState bis zu 20 Minuten lang nichts.
+    final rest = seit == null
+        ? null
+        : const Duration(minutes: 1) - DateTime.now().difference(seit);
+    if (rest != null && rest > Duration.zero) _leisteTakt = Timer(rest, _meldeLeiste);
     unawaited(Fenster.menueleiste(
         an: gesperrt ? null : st.hatIdentitaet && st.einstellungen.menueleiste,
         oeffnen: t('n_apple.leisteOeffnen'),
@@ -888,8 +906,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         gesperrt: gesperrt,
         hinweis: gesperrt
             ? t('n_apple.leisteGesperrt')
-            // Ein kurzer Aussetzer ist keine Zeile wert.
-            : seit != null && DateTime.now().difference(seit) >= const Duration(minutes: 1)
+            : seit != null && rest! <= Duration.zero
                 ? t('n_apple.leisteOhneNetz').replaceFirst('{zeit}', zeitVon(seit))
                 : null));
   }
@@ -1197,6 +1214,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _teilen.removeListener(_teilenGeaendert);
     _teilen.dispose();
     _fernAnzeigeTakt?.cancel();
+    _leisteTakt?.cancel();
     _entwurfTakt?.cancel();
     draftCtl.dispose();
     suchCtl.dispose();
@@ -1286,7 +1304,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _planeSprung();
     _missNavigation();
 
-    if (_glasHier) Glas.instanz.setze(an: _apple != null);
+    if (_glasHier || _glasEigen) Glas.instanz.setze(an: _apple != null);
+    if (_glasEigen) _glasNachfuehren();
     _meldeLeiste();
 
     // "LIQUID GLASS" AUF DEM IPHONE reicht unter Uhr und Balken durch und rechnet selbst mit
@@ -1389,7 +1408,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
                 // Bis Android 14 legte Flutter hier von sich aus ein Viertel
                 // Schwarz hinter die Uhr: im hellen Thema ein grauer Balken.
                 statusBarColor: Colors.transparent,
-                systemNavigationBarColor: p.navbg,
+                // Eigenes Glas reicht unter der Knopfleiste durch.
+                systemNavigationBarColor: hand && eigenesGlas ? Colors.transparent : p.navbg,
                 systemNavigationBarDividerColor: Colors.transparent,
                 systemNavigationBarIconBrightness:
                     _schriftThema.dunkel ? Brightness.light : Brightness.dark,

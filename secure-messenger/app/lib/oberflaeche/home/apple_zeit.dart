@@ -14,16 +14,14 @@ extension _AppleZeit on _HomeState {
   Future<DateTime?> _appleZeitpunkt(DateTime vorher) {
     final jetzt = DateTime.now();
     return appleHand
-        ? zeigeBlatt<DateTime>(
-            context: context,
-            builder: (ctx) => _blattMitRad(ctx,
-                titel: t('scheduleTitle'),
-                fertig: t('n_apple.planen'),
-                vorschlaege: _vorschlaege(jetzt),
-                art: CupertinoDatePickerMode.dateAndTime,
-                start: vorher,
-                ab: jetzt,
-                bis: jetzt.add(const Duration(days: 365))))
+        ? _blattMitRad(
+            titel: t('scheduleTitle'),
+            fertig: t('n_apple.planen'),
+            vorschlaege: _vorschlaege(jetzt),
+            art: CupertinoDatePickerMode.dateAndTime,
+            start: vorher,
+            ab: jetzt,
+            bis: jetzt.add(const Duration(days: 365)))
         : showDialog<DateTime>(
             context: context,
             builder: (_) => _ZeitFenster(
@@ -39,13 +37,11 @@ extension _AppleZeit on _HomeState {
   Future<int?> _appleUhrzeit(String titel, int minuten) async {
     final start = DateTime(2026, 1, 1, minuten ~/ 60, minuten % 60);
     final um = appleHand
-        ? await zeigeBlatt<DateTime>(
-            context: context,
-            builder: (ctx) => _blattMitRad(ctx,
-                titel: titel,
-                fertig: t('n_meldungen.uhrFertig'),
-                art: CupertinoDatePickerMode.time,
-                start: start))
+        ? await _blattMitRad(
+            titel: titel,
+            fertig: t('n_meldungen.uhrFertig'),
+            art: CupertinoDatePickerMode.time,
+            start: start)
         : await showDialog<DateTime>(
             context: context,
             builder: (_) => _ZeitFenster(
@@ -58,30 +54,49 @@ extension _AppleZeit on _HomeState {
     return um == null ? null : um.hour * 60 + um.minute;
   }
 
-  /// Der naechste Abend und der naechste Morgen.
-  List<({String name, DateTime um})> _vorschlaege(DateTime jetzt) {
-    DateTime am(int tage, int stunde) =>
-        DateTime(jetzt.year, jetzt.month, jetzt.day + tage, stunde);
-    final heute = am(0, 20).difference(jetzt) > const Duration(minutes: 30);
-    return [
-      if (heute) (name: t('n_apple.planHeuteAbend'), um: am(0, 20)),
-      (name: t('n_apple.planMorgenFrueh'), um: am(1, 8)),
-      if (!heute) (name: t('n_apple.planMorgenAbend'), um: am(1, 20)),
-    ];
-  }
+  List<({String name, String zeit, DateTime um})> _vorschlaege(DateTime jetzt) => [
+        for (final v in planVorschlaege(jetzt))
+          (name: t(v.text), zeit: zeitVon(v.um.toUtc()), um: v.um),
+      ];
 
-  Widget _blattMitRad(
-    BuildContext ctx, {
+  Future<DateTime?> _blattMitRad({
     required String titel,
     required String fertig,
-    List<({String name, DateTime um})> vorschlaege = const [],
+    List<({String name, String zeit, DateTime um})> vorschlaege = const [],
     required CupertinoDatePickerMode art,
     required DateTime start,
     DateTime? ab,
     DateTime? bis,
   }) {
-    final f = _apple!;
+    // AUSSERHALB DES BLATTS: jede Meldung von AppState baut es neu, etwa wenn der andere
+    // tippt. Das Rad bliebe dabei stehen, die Wahl spraenge auf den Anfang zurueck.
     var wahl = start;
+    return zeigeBlatt<DateTime>(
+      context: context,
+      builder: (ctx) => _radBlatt(ctx,
+          titel: titel,
+          fertig: fertig,
+          vorschlaege: vorschlaege,
+          art: art,
+          ab: ab,
+          bis: bis,
+          wahl: () => wahl,
+          gedreht: (d) => wahl = d),
+    );
+  }
+
+  Widget _radBlatt(
+    BuildContext ctx, {
+    required String titel,
+    required String fertig,
+    required List<({String name, String zeit, DateTime um})> vorschlaege,
+    required CupertinoDatePickerMode art,
+    required DateTime? ab,
+    required DateTime? bis,
+    required DateTime Function() wahl,
+    required ValueChanged<DateTime> gedreht,
+  }) {
+    final f = _apple!;
     Widget rund(String zeichen, String name, VoidCallback tun, {Key? key, bool haupt = false}) =>
         Semantics(
           container: true,
@@ -134,7 +149,7 @@ extension _AppleZeit on _HomeState {
                   ),
                 ),
               ),
-              rund('checkmark', fertig, () => Navigator.pop(ctx, wahl),
+              rund('checkmark', fertig, () => Navigator.pop(ctx, wahl()),
                   key: const ValueKey('zeit-fertig'), haupt: true),
             ]),
             if (vorschlaege.isNotEmpty) ...[
@@ -146,7 +161,7 @@ extension _AppleZeit on _HomeState {
                     child: Row(children: [
                       Expanded(child: Text(v.name, style: _zeilenTitel)),
                       const SizedBox(width: 12),
-                      Text(zeitVon(v.um.toUtc()), style: systemschrift(13, farbe: p.muted, hoehe: 1.25)),
+                      Text(v.zeit, style: systemschrift(13, farbe: p.muted, hoehe: 1.25)),
                     ]),
                   ),
               ]),
@@ -165,11 +180,11 @@ extension _AppleZeit on _HomeState {
                   child: CupertinoDatePicker(
                     key: const ValueKey('zeit-rad'),
                     mode: art,
-                    initialDateTime: start,
+                    initialDateTime: wahl(),
                     minimumDate: ab,
                     maximumDate: bis,
                     use24hFormat: lang == 'de' || MediaQuery.alwaysUse24HourFormatOf(ctx),
-                    onDateTimeChanged: (d) => wahl = d,
+                    onDateTimeChanged: gedreht,
                   ),
                 ),
               ),
@@ -196,7 +211,7 @@ class _ZeitFenster extends StatefulWidget {
   final String Function(String) t;
   final String lang, titel, fertig;
   final DateTime start;
-  final List<({String name, DateTime um})> vorschlaege;
+  final List<({String name, String zeit, DateTime um})> vorschlaege;
   final bool nurUhrzeit;
 
   @override
@@ -206,7 +221,9 @@ class _ZeitFenster extends StatefulWidget {
 class _ZeitFensterState extends State<_ZeitFenster> {
   late final _tag = TextEditingController(text: tagText(widget.start, widget.lang));
   late final _uhr = TextEditingController(text: uhrText(widget.start));
-  bool _falsch = false;
+
+  /// Was an der Eingabe nicht stimmt, als Textschluessel.
+  String? _fehler;
 
   @override
   void dispose() {
@@ -224,7 +241,7 @@ class _ZeitFensterState extends State<_ZeitFenster> {
   }
 
   void _setze(DateTime d) => setState(() {
-        _falsch = false;
+        _fehler = null;
         _tag.text = tagText(d, widget.lang);
         _uhr.text = uhrText(d);
       });
@@ -243,9 +260,15 @@ class _ZeitFensterState extends State<_ZeitFenster> {
         : neu);
   }
 
+  /// NUR EINE BRAUCHBARE ZEIT SCHLIESST DAS FENSTER, sonst waere die Eingabe weg.
   void _fertig() {
     final w = _wert;
-    if (w == null) return setState(() => _falsch = true);
+    final fehler = w == null
+        ? (widget.nurUhrzeit ? 'n_apple.planUhrFalsch' : 'n_apple.planFalsch')
+        : !widget.nurUhrzeit && !w.isAfter(DateTime.now())
+            ? 'schedulePast'
+            : null;
+    if (fehler != null) return setState(() => _fehler = fehler);
     Navigator.pop(context, w);
   }
 
@@ -288,7 +311,7 @@ class _ZeitFensterState extends State<_ZeitFenster> {
               controller: ctl,
               autofocus: zuerst,
               onChanged: (_) {
-                if (_falsch) setState(() => _falsch = false);
+                if (_fehler != null) setState(() => _fehler = null);
               },
               onSubmitted: (_) => _fertig(),
               style: systemschrift(13, farbe: f.glasText),
@@ -316,7 +339,7 @@ class _ZeitFensterState extends State<_ZeitFenster> {
         if (widget.vorschlaege.isNotEmpty) ...[
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final v in widget.vorschlaege)
-              AppleKapsel('${v.name}, ${uhrText(v.um)}', () => Navigator.pop(context, v.um),
+              AppleKapsel('${v.name}, ${v.zeit}', () => Navigator.pop(context, v.um),
                   hoehe: 28),
           ]),
           const SizedBox(height: 14),
@@ -328,11 +351,11 @@ class _ZeitFensterState extends State<_ZeitFenster> {
         ],
         _feld(_uhr, t('n_apple.planUhr'), const ValueKey('zeit-uhr'), (n) => _ruecke(minuten: n),
             zuerst: widget.nurUhrzeit),
-        if (_falsch) ...[
+        if (_fehler case final fehler?) ...[
           const SizedBox(height: 8),
           Semantics(
             liveRegion: true,
-            child: Text(t(widget.nurUhrzeit ? 'n_apple.planUhrFalsch' : 'n_apple.planFalsch'),
+            child: Text(t(fehler),
                 style: systemschrift(11.5, farbe: f.rotText, hoehe: 1.35)),
           ),
         ],
@@ -344,6 +367,22 @@ class _ZeitFensterState extends State<_ZeitFenster> {
       ],
     );
   }
+}
+
+/// Der naechste Abend und der naechste Morgen, der fruehere zuerst.
+///
+/// NACHTS IST DER NAECHSTE MORGEN HEUTE: um ein Uhr meint niemand mit "morgen frueh" den
+/// uebernaechsten.
+@visibleForTesting
+List<({String text, DateTime um})> planVorschlaege(DateTime jetzt) {
+  DateTime am(int tage, int stunde) =>
+      DateTime(jetzt.year, jetzt.month, jetzt.day + tage, stunde);
+  final heuteAbend = (text: 'n_apple.planHeuteAbend', um: am(0, 20));
+  final morgenFrueh = (text: 'n_apple.planMorgenFrueh', um: am(1, 8));
+  if (jetzt.hour < 5) return [(text: 'n_apple.planHeuteFrueh', um: am(0, 8)), heuteAbend];
+  return heuteAbend.um.difference(jetzt) > const Duration(minutes: 30)
+      ? [heuteAbend, morgenFrueh]
+      : [morgenFrueh, (text: 'n_apple.planMorgenAbend', um: am(1, 20))];
 }
 
 String _zwei(int n) => n.toString().padLeft(2, '0');

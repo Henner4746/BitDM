@@ -574,7 +574,9 @@ extension _Notfall on _HomeState {
             ],
             if (_loeschenGescheitert) ...[
               const SizedBox(height: 11),
-              _hinweisKasten(t('wipeFailed')),
+              _hinweisKasten(t(st.nurSchluesselbundOffen
+                  ? 'n_notfall.bundZu'
+                  : 'wipeFailed')),
             ],
           ]))),
           const SizedBox(height: 16),

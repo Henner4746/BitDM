@@ -107,6 +107,9 @@ bool get _amMac => !imBrowser && defaultTargetPlatform == TargetPlatform.macOS;
 /// Wo es "Liquid Glass" geben kann. Ob, sagt das System ([GlasStand.moeglich]).
 bool get _glasHier => _amMac || _aufIphone;
 
+/// Wo BitDM das Glas selbst zeichnet: Android, Windows, Linux, Browser (Thema "Glas").
+bool get _glasEigen => !_glasHier && eigenesGlas;
+
 extension _Zugriff on _HomeState {
   /// Richtet einen Faktor ein oder entfernt ihn.
   ///

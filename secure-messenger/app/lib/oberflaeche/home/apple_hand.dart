@@ -30,6 +30,7 @@ extension _AppleHand on _HomeState {
   /// 24 Punkt NAEHER am Rand als der sichere Bereich.
   ({double oben, double links, double rechts, bool quer}) get _handRand {
     final mq = MediaQuery.of(context);
+    if (eigenesGlas) return _glasSchirmRand(mq);
     final r = mq.viewPadding, quer = mq.size.width > mq.size.height;
     final rand = !quer && mq.size.width > 413 ? 20.0 : 16.0;
     double seite(double s) => math.max(rand, quer ? s - 24 : s);
@@ -93,7 +94,7 @@ extension _AppleHand on _HomeState {
             color: grund,
             child: CustomMultiChildLayout(
               delegate: _AppleAnordnung(links: 0, hand: true, rechts: _handRand.rechts),
-              children: [
+              children: _handOrdnung([
                 LayoutId(
                   id: _Platz.inhalt,
                   child: LayoutBuilder(
@@ -117,7 +118,7 @@ extension _AppleHand on _HomeState {
                 else if (unten)
                   LayoutId(id: _Platz.fuss, child: _vorgelesen(4, _handReiter(id), an: !darunter)),
                 if (chatDa) LayoutId(id: _Platz.nachUnten, child: _appleNachUnten()),
-              ],
+              ]),
             ),
           ),
         ),
@@ -125,9 +126,15 @@ extension _AppleHand on _HomeState {
     );
   }
 
+  /// Die Schichten einer Seite: Inhalt, Rand, Glas, dann alles andere. EIGENES GLAS LIEGT UNTER
+  /// DEM RAND (glas_teile.dart), dort tauschen der zweite und der dritte.
+  List<Widget> _handOrdnung(List<Widget> s) =>
+      eigenesGlas ? [s[0], s[2], s[1], ...s.skip(3)] : s;
+
   /// Apples weicher Rand unter Kopf und Fuss, und darunter unser Anteil ([GlasSchwund],
   /// [GlasWeich]). Der untere sitzt bei offener Tastatur auf ihr.
   Widget _handKanten(double kopf, double fuss, bool chatDa, Color grund) {
+    if (eigenesGlas) return _glasKanten(kopf, fuss, chatDa, grund);
     final tastatur = chatDa ? _handTastatur : 0.0;
     final durchsicht = !_apple!.stand.ohneTransparenz;
     return IgnorePointer(
@@ -272,8 +279,11 @@ extension _AppleHand on _HomeState {
                   kind,
                 ]),
               ),
-              _handKanten(kopf, 0, false, f.seitengrund),
-              const GlasEbeneHier(),
+              ..._handOrdnung([
+                const SizedBox.shrink(),
+                _handKanten(kopf, 0, false, f.seitengrund),
+                const GlasEbeneHier(),
+              ]),
               Positioned(
                 top: r.oben,
                 left: r.links,
@@ -379,12 +389,13 @@ extension _AppleHand on _HomeState {
       feld('set', t('navSet'), 'gearshape.fill'),
     ];
     return Padding(
-      padding: EdgeInsets.only(left: 16, right: 16, bottom: quer ? 20 : 21),
+      padding: EdgeInsets.only(left: 16, right: 16, bottom: _handUnten(quer ? 20 : 21)),
       child: Center(
         heightFactor: 1,
         child: KeyedSubtree(
           key: _navSchluessel,
           child: _glasForm(
+            schleier: f.schleierReiter,
             Padding(
               padding: const EdgeInsets.all(4),
               child: quer
@@ -888,7 +899,8 @@ class _HandStapelState extends State<_HandStapel> with SingleTickerProviderState
                   child: Transform.translate(
                       offset: Offset(-breite * .3 * w, 0),
                       transformHitTests: false,
-                      child: IgnorePointer(ignoring: w > 0, child: haus)),
+                      child: IgnorePointer(
+                          ignoring: w > 0, child: GlasAbbild(an: w > 0 && w < 1, child: haus))),
                 ),
               ),
             ),
@@ -902,7 +914,9 @@ class _HandStapelState extends State<_HandStapel> with SingleTickerProviderState
                 child: Stack(fit: StackFit.expand, children: [
                   IgnorePointer(
                       ignoring: widget.oben == null,
-                      child: KeyedSubtree(key: ValueKey('hand-$_da'), child: seite)),
+                      child: GlasAbbild(
+                          an: w < 1,
+                          child: KeyedSubtree(key: ValueKey('hand-$_da'), child: seite))),
                   if (widget.oben != null)
                     Positioned(
                       left: 0,

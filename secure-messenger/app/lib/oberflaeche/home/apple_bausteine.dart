@@ -64,8 +64,9 @@ extension _AppleBausteine on _HomeState {
         child: AppleRing(
           an: fokus,
           farbe: f.akzent,
-          child: GlasForm(
+          child: GlasKommt(an: blende, weg: weg, bau: (sicht) => GlasDruck(druck: druck, child: GlasForm(
             formen: _glas,
+            sicht: sicht,
             griff: imTitel,
             lebendig: !f.deckend,
             zeichen: f.deckend ? null : zeichen,
@@ -73,7 +74,7 @@ extension _AppleBausteine on _HomeState {
             zeichenGewicht: Gewicht.mittel,
             zeichenFarbe: farbe ?? f.glasText,
             ton: ton,
-            schleier: appleHand && ton == null ? f.schleier : null,
+            schleier: (appleHand || eigenesGlas) && ton == null ? f.schleier : null,
             blende: blende,
             weg: weg,
             deckend: f.deckend ? (druck ? f.gruppe : ton ?? f.tafel) : null,
@@ -86,7 +87,7 @@ extension _AppleBausteine on _HomeState {
                           groesse: zeichenGroesse, gewicht: Gewicht.mittel, farbe: farbe ?? f.glasText))
                   : null,
             ),
-          ),
+          ))),
         ),
       )),
     ));
@@ -305,7 +306,12 @@ extension _AppleBausteine on _HomeState {
         ? _bioSorte == BiometrieSorte.gesicht
             ? ('faceid', const Color(0xFF34A853))
             : ('touchid', const Color(0xFFE5484D))
-        : ('key.fill', const Color(0xFF7C7C82));
+        : switch (key) {
+            // Beide gibt es nur im Thema "Glas": Geraetesperre und Sicherheitsschluessel.
+            'devpin' => ('lock.fill', const Color(0xFF3478F6)),
+            'hw' => ('key.fill', const Color(0xFFD97706)),
+            _ => ('key.fill', const Color(0xFF7C7C82)),
+          };
     final tut = [
       if (an && !ungueltig && !laeuft) ...[
         ExcludeSemantics(

@@ -20,6 +20,7 @@ import '../bewegung.dart';
 import '../core/glas.dart';
 import 'apple_stil.dart';
 import 'apple_zeichen.dart';
+import 'glas_bewegung.dart';
 import 'glas_ebene.dart';
 import 'systemschrift.dart';
 
@@ -305,6 +306,7 @@ class GlasTafel extends StatelessWidget {
     final rundung = this.rundung ?? mass(26, 34);
     final formen = context.dependOnInheritedWidgetOfExactType<_GlasHier>()!.formen;
     Widget tafel({bool blende = false, bool weg = false, Animation<double>? sicht}) => GlasForm(
+          sicht: sicht,
           formen: formen,
           rundung: rundung,
           schleier: menue ? f.schleierMenue : f.schleierTafel,
@@ -316,11 +318,16 @@ class GlasTafel extends StatelessWidget {
             borderRadius: BorderRadius.circular(rundung),
             child: Material(
                 type: MaterialType.transparency,
-                child: sicht == null ? child : FadeTransition(opacity: sicht, child: child)),
+                child: sicht == null
+                    ? child
+                    : eigenesGlas
+                        ? GlasAbbild(an: !sicht.isCompleted, sicht: sicht, child: child)
+                        : FadeTransition(opacity: sicht, child: child)),
           ),
         );
-    final auf = appleHand && blende && !Bewegung.aus(context)
-        ? this.auf ?? ModalRoute.of(context)?.animation
+    // EIGENES GLAS AUCH UNTER DEM ZEIGER: was Flutter als Ganzes ueberblendet, bricht nichts.
+    final auf = (appleHand || eigenesGlas) && blende && !Bewegung.aus(context)
+        ? this.auf ?? GlasAuf.von(context) ?? ModalRoute.of(context)?.animation
         : null;
     return auf == null
         ? tafel()
@@ -436,8 +443,11 @@ class Rueckfrage extends StatelessWidget {
     final knoepfe = [...?actions];
     final namen = [for (final k in knoepfe) _text(k)];
     // ZWEI KURZE NEBENEINANDER, sonst untereinander, der wichtige zuoberst.
-    final nebeneinander =
-        knoepfe.length == 2 && namen.every((n) => n != null && n.characters.length <= mass(14, 12));
+    // Mit sehr grosser Schrift bricht sonst "Löschen" mitten im Wort um.
+    final gross = eigenesGlas && MediaQuery.textScalerOf(context).scale(17) > 23;
+    final nebeneinander = !gross &&
+        knoepfe.length == 2 &&
+        namen.every((n) => n != null && n.characters.length <= mass(14, 12));
     Widget knopf(int i) {
       final k = knoepfe[i], name = namen[i];
       final letzter = i == knoepfe.length - 1;
@@ -588,7 +598,7 @@ Future<T?> showDialog<T>({
   bool barrierDismissible = true,
   Color? barrierColor,
 }) {
-  if (!appleHand || AppleStil.von(context) == null) {
+  if (!appleHand && !eigenesGlas || AppleStil.von(context) == null) {
     return material.showDialog<T>(
         context: context,
         builder: builder,
@@ -615,9 +625,9 @@ class _OhneBlende<T> extends DialogRoute<T> {
   }) : super(useSafeArea: false);
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 300);
+  Duration get transitionDuration => Duration(milliseconds: appleHand ? 300 : 170);
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 220);
+  Duration get reverseTransitionDuration => Duration(milliseconds: appleHand ? 220 : 130);
 
   @override
   Widget buildTransitions(BuildContext context, Animation<double> animation,
@@ -984,7 +994,8 @@ class UnterDemTitel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (appleHand || AppleStil.von(context) == null) return child;
+    // Am Rechner ohne Apple steht die Titelleiste des Systems darueber.
+    if (appleHand || eigenesGlas || AppleStil.von(context) == null) return child;
     final mq = MediaQuery.of(context);
     return MediaQuery(data: mq.copyWith(padding: mq.padding.copyWith(top: 52)), child: child);
   }

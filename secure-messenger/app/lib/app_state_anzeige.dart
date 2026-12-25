@@ -79,6 +79,8 @@ extension AnzeigeWennZu on AppState {
   Future<void> ladeAnzeige() async {
     final a = anzeigeAblage;
     if (a == null) return;
+    // Wurde das Loeschen beim letzten Mal nicht fertig, geht der Zettel gleich.
+    if (_echt?.loeschenOffen ?? false) return _vergissAnzeige();
     try {
       if (a.existiert()) _anzeigeMerker = AnzeigeMerker.ausText(await a.lies());
     } catch (_) {

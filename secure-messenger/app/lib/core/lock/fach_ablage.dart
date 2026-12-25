@@ -30,6 +30,17 @@ abstract class FachAblage {
   void loesche();
 }
 
+/// Der Vermerk neben [datei], dass ein Loeschen noch nicht zu Ende ist. DER NAME
+/// SAGT NICHT, WOVON: sonst verriete gerade er, was hier war.
+File restVermerk(File datei) {
+  var h = 0x811C9DC5; // FNV-1a ueber den Dateinamen
+  for (final z in datei.uri.pathSegments.last.codeUnits) {
+    h = ((h ^ z) * 0x01000193) & 0xFFFFFFFF;
+  }
+  return File('${datei.parent.path}${Platform.pathSeparator}'
+      'rest-${h.toRadixString(16).padLeft(8, '0')}');
+}
+
 /// Die Fachdatei auf der Platte — das Verhalten von vor der Schnittstelle.
 class DateiFachAblage implements FachAblage {
   DateiFachAblage(this.datei);
@@ -44,16 +55,8 @@ class DateiFachAblage implements FachAblage {
   bool _hatGeschrieben = false;
 
   /// Steht da, solange ein Loeschen nicht zu Ende ist (unter Windows haelt ein
-  /// anderes Programm die Datei offen). DER NAME SAGT NICHT, WOVON: sonst
-  /// verriete gerade er, was hier war.
-  late final File _angefangen = () {
-    var h = 0x811C9DC5; // FNV-1a ueber den Dateinamen
-    for (final z in datei.uri.pathSegments.last.codeUnits) {
-      h = ((h ^ z) * 0x01000193) & 0xFFFFFFFF;
-    }
-    return File('${datei.parent.path}${Platform.pathSeparator}'
-        'rest-${h.toRadixString(16).padLeft(8, '0')}');
-  }();
+  /// anderes Programm die Datei offen).
+  late final File _angefangen = restVermerk(datei);
 
   /// EIN ANGEFANGENES LOESCHEN GEHT VOR: was noch daliegt, gilt als weg, und
   /// der Versuch geht weiter.

@@ -6,18 +6,30 @@
 // liegt, sagt lib/oberflaeche/glas_ebene.dart; wie das Thema daraus wird,
 // lib/oberflaeche/apple_stil.dart.
 //
-// Auf anderen Plattformen, vor macOS 26 und vor iOS 26 ist [GlasStand.moeglich]
-// false: dann gibt es das Thema nicht, und nichts von hier wird je benutzt.
+// Vor macOS 26 und vor iOS 26 ist [GlasStand.moeglich] false: dann gibt es das Thema
+// nicht, und nichts von hier wird je benutzt.
+//
+// AUF ANDROID, WINDOWS, LINUX UND IM BROWSER heisst dasselbe Thema "Glas". Dort gibt es keine
+// Gegenseite: BitDM zeichnet das Glas selbst (oberflaeche/glas_eigen.dart), und den Stand
+// fuellt core/glas_stand_eigen.dart ([GlasStand.eigen]).
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// DIE EINE WEICHE ZWISCHEN DEN ZWEI FASSUNGEN: unter dem Finger (iPhone) oder unter dem
-/// Zeiger (Mac). Unter dem Finger ist alles groesser, Seiten fahren herein, und die Reiter
-/// stehen unten.
-bool get appleHand => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+/// Ein iPhone, mit Apples eigenem Glas aus UIKit.
+bool get _iphone => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+/// DIE EINE WEICHE ZWISCHEN DEN ZWEI FASSUNGEN: unter dem Finger (iPhone, Android, Browser auf
+/// dem Handy) oder unter dem Zeiger (Mac, Windows, Linux, Browser am Rechner). Unter dem Finger
+/// ist alles groesser, Seiten fahren herein, und die Reiter stehen unten.
+///
+/// GILT NUR IN DIESEM THEMA. Wer ausserhalb davon fragt, prueft vorher, ob es gilt.
+bool get appleHand => _iphone || Glas.instanz.stand.value.eigenHand;
+
+/// Ob BitDM das Glas selbst zeichnet (oberflaeche/glas_eigen.dart). Auf Mac und iPhone nie.
+bool get eigenesGlas => Glas.instanz.stand.value.eigen;
 
 /// Ein Mass am Mac und dasselbe unter dem Finger.
 double mass(double mac, double hand) => appleHand ? hand : mac;
@@ -36,6 +48,8 @@ class GlasStand {
     this.oben = 0,
     this.ecke = 16,
     this.buendig = false,
+    this.eigen = false,
+    this.hand = false,
   });
 
   /// Ob es das Material auf diesem System ueberhaupt gibt (ab macOS 26 und iOS 26).
@@ -73,6 +87,11 @@ class GlasStand {
   /// Abstand darin schwebt (macOS 26).
   final bool buendig;
 
+  /// Kein Material des Systems, sondern unseres ([eigenesGlas]), und ob es dort unter dem
+  /// Finger liegt.
+  final bool eigen, hand;
+  bool get eigenHand => eigen && hand;
+
   static GlasStand aus(Map<Object?, Object?> roh) => GlasStand(
         moeglich: roh['moeglich'] == true,
         dunkel: roh['dunkel'] == true,
@@ -96,6 +115,8 @@ class GlasStand {
       o.moeglich == moeglich &&
       o.dunkel == dunkel &&
       o.mehrKontrast == mehrKontrast &&
+      o.eigen == eigen &&
+      o.hand == hand &&
       mapEquals(o.farben, farben);
 
   @override
@@ -121,6 +142,9 @@ class Glas {
 
   final MethodChannel _kanal;
 
+  /// Wer das Fenster umbaut, wo BitDM das Glas selbst zeichnet (core/glas_stand_eigen.dart).
+  void Function({required bool an})? eigen;
+
   final ValueNotifier<GlasStand> stand = ValueNotifier(const GlasStand());
 
   bool _an = false;
@@ -144,6 +168,7 @@ class Glas {
   void setze({required bool an}) {
     if (_an == an) return;
     _an = an;
+    if (eigen case final eigen?) return eigen(an: an);
     unawaited(ruf('setze', {'an': an}).then(_nimm));
   }
 
