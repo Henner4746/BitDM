@@ -898,11 +898,14 @@ extension _Zugriff on _HomeState {
         const SizedBox(height: 14),
 
         // Der Weg zum Stick.
-        Row(children: [
-          Expanded(child: _wegKnopf(StickWeg.usb, t('stickUsb'))),
-          const SizedBox(width: 8),
-          Expanded(child: _wegKnopf(StickWeg.nfc, t('stickNfc'))),
-        ]),
+        if (_apple != null)
+          _appleStickWeg()
+        else
+          Row(children: [
+            Expanded(child: _wegKnopf(StickWeg.usb, t('stickUsb'))),
+            const SizedBox(width: 8),
+            Expanded(child: _wegKnopf(StickWeg.nfc, t('stickNfc'))),
+          ]),
         const SizedBox(height: 14),
 
         Text(gross(t('stickPinLabel')),

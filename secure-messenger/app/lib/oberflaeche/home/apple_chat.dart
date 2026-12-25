@@ -332,7 +332,7 @@ extension _AppleChat on _HomeState {
       child: NotificationListener<ScrollNotification>(
         // Was hier rollt, ist nicht der Verlauf.
         onNotification: (_) => true,
-        child: LeistenSaeule(zeile: _appleKnopf, rang: raenge, children: [
+        child: LeistenSaeule(zeile: _einZeilig, rang: raenge, children: [
           for (final (i, leiste) in leisten.indexed)
             _NurMitInhalt(
                 key: leiste.key ?? ValueKey('leiste-$i'),
@@ -366,6 +366,11 @@ extension _AppleChat on _HomeState {
     return hoehe;
   }
 
+  /// So hoch ist das Schreibfeld mit einer Zeile, auch mit grosser Schrift ([_appleSchreibzeile]).
+  double get _einZeilig => appleHand
+      ? math.max(_appleKnopf, 21 + _zeilenhoehe(1.8))
+      : math.max(_appleKnopf, 15 + _zeilenhoehe(double.infinity));
+
   Widget _appleSchreibzeile(String cid) {
     return KeyedSubtree(
       key: const ValueKey('eingabezeile'),
@@ -386,9 +391,7 @@ extension _AppleChat on _HomeState {
                   // einzeiliges Feld, und Flutter naehme die Umbrueche aus dem Text.
                   constraints: BoxConstraints(
                       minHeight: _appleKnopf,
-                      maxHeight: _handEng
-                          ? math.max(_appleKnopf, 21 + _zeilenhoehe(1.8))
-                          : double.infinity),
+                      maxHeight: _handEng ? _einZeilig : double.infinity),
                   alignment: Alignment.centerLeft,
                   padding: appleHand
                       ? const EdgeInsets.fromLTRB(16, 10, 16, 11)

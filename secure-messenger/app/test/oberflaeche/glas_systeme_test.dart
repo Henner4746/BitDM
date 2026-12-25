@@ -405,6 +405,95 @@ void main() {
     });
   }
 
+  // MIT GROSSER SCHRIFT IST DAS FELD HOEHER als ein Knopf: von "Gyros" war sonst nur die obere
+  // Haelfte zu sehen, sobald etwas darueber stand.
+  for (final (name, groesse, tastatur) in const [
+    ('klein', Size(360, 640), 300.0),
+    ('hoch', Size(412, 915), 336.0),
+    ('quer', Size(915, 412), 261.0),
+  ]) {
+    for (final schrift in [1.0, 1.15, 1.3, 1.5, 2.0]) {
+      testWidgets('ANDROID $name, Schrift $schrift, MIT TASTATUR: eine Zeile ist ganz zu lesen',
+          (tester) async {
+        await auf(tester, schrift: schrift, (name: name, art: TargetPlatform.android, browser: false,
+            hand: true, groesse: groesse), () async {
+          await volleLeisten(tester);
+          tester.view.viewInsets = FakeViewPadding(bottom: tastatur);
+          for (final text in ['Gyros', '/', 'Gyros und mehr, viel mehr davon. ' * 6]) {
+            await tester.enterText(feld, text);
+            await warte(tester);
+            expect(tester.takeException(), isNull);
+            final e = tester.state<EditableTextState>(
+                find.descendant(of: feld, matching: find.byType(EditableText)));
+            expect(tester.getRect(feld).height,
+                greaterThanOrEqualTo(e.renderEditable.preferredLineHeight - .5),
+                reason: 'bei "${text.split(' ').first}" ist die Zeile abgeschnitten');
+            expect(tester.getRect(zeile).bottom, lessThanOrEqualTo(groesse.height - tastatur));
+            if (text != 'Gyros') continue;
+            // Worauf man antwortet, steht ganz da oder gar nicht.
+            final satz = find.descendant(
+                of: find.byWidgetPredicate((w) => w is TextFieldTapRegion),
+                matching: find.textContaining('Bis morgen um zehn'));
+            for (final x in satz.hitTestable().evaluate()) {
+              final kasten = tester.getRect(find
+                  .ancestor(of: find.byWidget(x.widget), matching: find.byType(GlasForm))
+                  .first);
+              final r = tester.getRect(find.byWidget(x.widget));
+              expect(r.bottom, lessThanOrEqualTo(kasten.bottom + .5));
+              expect(r.top, greaterThanOrEqualTo(kasten.top - .5));
+            }
+            expect(satz.hitTestable(), findsOneWidget);
+          }
+          tester.view.viewInsets = FakeViewPadding.zero;
+          await warte(tester);
+        });
+      });
+    }
+  }
+
+  // AUF EINEM KLEINEN HANDY stand das ganze Menue links ausserhalb des Bildes, samt "Antworten"
+  // und "Löschen".
+  for (final groesse in const [
+    Size(320, 568), Size(360, 592), Size(360, 740), Size(412, 915), Size(640, 360), Size(915, 412),
+  ]) {
+    for (final schrift in [1.0, 1.5, 2.0]) {
+      testWidgets('ANDROID ${groesse.width.toInt()}x${groesse.height.toInt()}, Schrift $schrift: '
+          'GEHALTENE NACHRICHT, jeder Befehl ist zu erreichen', (tester) async {
+        await auf(tester, schrift: schrift, (name: 'Handy', art: TargetPlatform.android,
+            browser: false, hand: true, groesse: groesse), () async {
+          await zuBen(tester);
+          for (final (text, befehle) in [
+            ('Bis morgen um zehn', ['reply', 'weiterleiten.aktion', 'edit', 'deleteAll', 'deleteMe']),
+            ('Du bist die Beste', ['reply', 'weiterleiten.aktion', 'deleteMe']),
+          ]) {
+            final blase = find.descendant(
+                of: find.byKey(const ValueKey('verlaufsliste')), matching: find.textContaining(text));
+            await Scrollable.ensureVisible(blase.evaluate().last, alignment: .5);
+            await warte(tester);
+            await tester.longPress(blase.hitTestable().last);
+            await warte(tester);
+            expect(tester.takeException(), isNull);
+            final menue = find.byKey(const ValueKey('maus-menue'));
+            expect(menue, findsOneWidget);
+            for (final b in befehle) {
+              final zeile = find.descendant(of: menue, matching: find.text(textFuer('de', b)));
+              expect(zeile, findsOneWidget, reason: b);
+              await tester.ensureVisible(zeile);
+              await warte(tester);
+              expect(zeile.hitTestable(), findsOneWidget, reason: '$b ist nicht zu erreichen');
+              final r = tester.getRect(zeile);
+              expect(r.left, greaterThanOrEqualTo(0), reason: b);
+              expect(r.right, lessThanOrEqualTo(groesse.width), reason: b);
+            }
+            await tester.tapAt(const Offset(2, 2));
+            await warte(tester);
+            expect(menue, findsNothing);
+          }
+        });
+      });
+    }
+  }
+
   for (final s in [_systeme.first, _systeme.firstWhere((s) => s.name == 'Linux')]) {
     for (final dunkel in [false, true]) {
       testWidgets('${s.name}, ${dunkel ? 'dunkel' : 'hell'}: IN DEN LEISTEN IST ALLES ZU LESEN, '
