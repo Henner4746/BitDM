@@ -858,9 +858,12 @@ BEITRITTE_JE_ADRESSE = 3
 # Der Client stempelt sie mit SEINER Uhr, und die geht auf manchen Rechnern um
 # Stunden falsch (zwei Betriebssysteme, falsche Zeitzone): mit zehn Minuten
 # kaeme so ein Geraet nie hinein und erfuehre nicht, warum. Gegen das
-# Wiedereinspielen hilft nicht das Fenster, sondern beitritt_uhren - das
+# Wiedereinspielen hilft nicht das Fenster, sondern beitritt_gesehen - das
 # Gedaechtnis dort muss nur so lange reichen wie dieses Fenster.
 BEITRITT_ZEITFENSTER = int(os.getenv("BITDM_BEITRITT_ZEITFENSTER", 24 * 3600))
+# So viele merkt sich der Relay je Adresse, die neuesten. Ein wartendes Geraet
+# fragt hoechstens alle BEITRITT_TTL neu.
+BEITRITT_GESEHEN_JE_ADRESSE = 200
 
 # Schlusscode an ein Geraet, das nicht (mehr) in der Liste steht. NICHT 4401:
 # darauf meldet sich die App neu an, und genau das soll ein abgemeldetes
@@ -1448,16 +1451,18 @@ CREATE TABLE IF NOT EXISTS beitritte (
     PRIMARY KEY (user_id, device_id)
 );
 
--- Hoechste bereits angenommene `zeit` je (Adresse, Geraet). Die Tabelle
--- beitritte wird beim Bestaetigen geloescht; ohne dieses Gedaechtnis liesse
--- sich dieselbe unterschriebene Anfrage danach innerhalb des Zeitfensters
--- erneut einspielen. Nur der Hoechstwert, keine Anfrage und kein Schluessel.
-CREATE TABLE IF NOT EXISTS beitritt_uhren (
-    user_id   TEXT NOT NULL,
-    device_id INTEGER NOT NULL,
-    max_zeit  INTEGER NOT NULL,
-    PRIMARY KEY (user_id, device_id)
-);
+-- Welche Beitrittsanfragen es hier schon gab. Die Tabelle beitritte wird beim
+-- Bestaetigen und nach BEITRITT_TTL geleert; ohne dieses Gedaechtnis liesse
+-- sich dieselbe unterschriebene Anfrage danach erneut einspielen. Nur der
+-- Fingerabdruck. NICHT "zeit muss groesser sein als zuletzt": ein neues Geraet
+-- stellt sich vor und schickt gleich danach die Anfrage mit dem Code, beide in
+-- derselben Sekunde.
+CREATE TABLE IF NOT EXISTS beitritt_gesehen (
+    user_id TEXT NOT NULL,
+    abdruck BLOB NOT NULL,
+    zeit    INTEGER NOT NULL,
+    PRIMARY KEY (user_id, abdruck)
+) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS blob_marken (
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -3121,9 +3126,9 @@ def raeume_beitritte_auf() -> int:
         jetzt = time.time()
         weg = db.execute("DELETE FROM beitritte WHERE ts < ?",
                          (jetzt - BEITRITT_TTL,)).rowcount
-        # Die Uhr je Geraet wird nur so lange gebraucht, wie eine Anfrage mit
-        # derselben `zeit` das Zeitfenster ueberhaupt noch passieren koennte.
-        db.execute("DELETE FROM beitritt_uhren WHERE max_zeit < ?",
+        # Nur so lange gebraucht, wie dieselbe Anfrage das Zeitfenster
+        # ueberhaupt noch passieren koennte.
+        db.execute("DELETE FROM beitritt_gesehen WHERE zeit < ?",
                    (jetzt - BEITRITT_ZEITFENSTER,))
         return weg
 
@@ -4369,14 +4374,18 @@ async def beantrage_beitritt(req: BeitrittRequest, request: Request):
             raise HTTPException(409, "keine Geraeteliste")
         if a.device_id in liste[1]:
             raise HTTPException(409, "device_id ist schon vergeben")
-        uhr = db.execute(
-            "SELECT max_zeit FROM beitritt_uhren"
-            " WHERE user_id=? AND device_id=?",
-            (a.adresse, a.device_id)).fetchone()
-        if uhr is not None and a.zeit <= uhr[0]:
-            # Auch innerhalb des Zeitfensters darf dieselbe oder
-            # eine aeltere, echt signierte Anfrage nicht wieder laufen. Sonst
-            # verdraengte ein Wiederholer (INSERT OR REPLACE) jede neue.
+        # JEDE ANFRAGE ZAEHLT EINMAL. Sonst verdraengte ein Wiederholer
+        # (INSERT OR REPLACE) mit einer frueher mitgelesenen jede neue.
+        abdruck = hashlib.sha256(a.roh.encode()).digest()
+        if db.execute("SELECT 1 FROM beitritt_gesehen WHERE user_id=? AND abdruck=?",
+                      (a.adresse, abdruck)).fetchone() is not None:
+            # Liegt genau diese noch da, ging dem Geraet nur die Antwort
+            # verloren. Sie rueckt dadurch nicht nach vorn.
+            if db.execute("SELECT 1 FROM beitritte WHERE user_id=? AND device_id=?"
+                          " AND anfrage=? AND ts >= ?",
+                          (a.adresse, a.device_id, a.roh,
+                           time.time() - BEITRITT_TTL)).fetchone() is not None:
+                return {"ok": True}
             raise HTTPException(409, "Beitrittsanfrage ist veraltet")
         jetzt = time.time()
         with db:
@@ -4392,11 +4401,13 @@ async def beantrage_beitritt(req: BeitrittRequest, request: Request):
                 " SELECT rowid FROM beitritte WHERE user_id=?1"
                 " ORDER BY ts DESC, rowid DESC LIMIT ?2)",
                 (a.adresse, BEITRITTE_JE_ADRESSE))
+            db.execute("INSERT INTO beitritt_gesehen VALUES (?,?,?)",
+                       (a.adresse, abdruck, a.zeit))
             db.execute(
-                "INSERT INTO beitritt_uhren (user_id, device_id, max_zeit)"
-                " VALUES (?,?,?) ON CONFLICT(user_id, device_id)"
-                " DO UPDATE SET max_zeit=excluded.max_zeit",
-                (a.adresse, a.device_id, a.zeit))
+                "DELETE FROM beitritt_gesehen WHERE user_id=? AND abdruck NOT IN ("
+                " SELECT abdruck FROM beitritt_gesehen WHERE user_id=?"
+                " ORDER BY zeit DESC LIMIT ?)",
+                (a.adresse, a.adresse, BEITRITT_GESEHEN_JE_ADRESSE))
     await _melde_an_geraete(a.adresse, list(liste[1]), {"type": "beitritt"})
     return {"ok": True}
 

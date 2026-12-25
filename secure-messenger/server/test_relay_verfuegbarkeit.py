@@ -483,11 +483,35 @@ def test_alte_und_wiederholte_beitrittsanfrage_werden_abgewiesen(relay):
         _bitte(rs, alt)
     assert fehler.value.status_code in (400, 409)
 
-    frisch = _beitritt(henrik, 7, gs)
-    assert _bitte(rs, frisch) == {"ok": True}
+    def wartend():
+        return [z["anfrage"] for z in rs.hole_beitritte(
+            henrik["user_id"], _Anfrage())["beitritte"]]
+
+    # Ein neues Geraet stellt sich vor und schickt gleich danach die Anfrage
+    # mit dem Code. Beide tragen dieselbe Sekunde, und beide gelten.
+    jetzt = int(time.time())
+    vorstellung = _beitritt(henrik, 7, gs, zeit=jetzt)
+    mit_code = _beitritt(henrik, 7, gs, zeit=jetzt)
+    assert _bitte(rs, vorstellung) == {"ok": True}
+    assert _bitte(rs, mit_code) == {"ok": True}
+    assert wartend() == [mit_code.anfrage]
+
+    # Ging nur die Antwort verloren, ist dieselbe noch einmal kein Fehler.
+    assert _bitte(rs, mit_code) == {"ok": True}
+    # Die fruehere eingespielt: abgewiesen, und die neue bleibt liegen.
     with pytest.raises(HTTPException) as fehler:
-        _bitte(rs, frisch)
-    assert fehler.value.status_code in (400, 409)
+        _bitte(rs, vorstellung)
+    assert fehler.value.status_code == 409
+    assert wartend() == [mit_code.anfrage]
+
+    # Auch nach dem Aufraeumen, solange sie das Zeitfenster noch passierte.
+    with rs.db:
+        rs.db.execute("UPDATE beitritte SET ts=0")
+    rs.raeume_beitritte_auf()
+    for wieder in (vorstellung, mit_code):
+        with pytest.raises(HTTPException):
+            _bitte(rs, wieder)
+    assert wartend() == []
 
 
 # --------------------------------------------------------------------------- #
