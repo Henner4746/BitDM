@@ -69,6 +69,11 @@ final class DateiKanal {
         self.oeffne(
           URL(fileURLWithPath: pfad), name: felder["name"] as? String,
           alsText: felder["alsText"] as? Bool ?? false, antwort: antwort)
+      case "schliesse":
+        // Beim Sperren und Loeschen. Ein anderes Programm, das die Datei schon
+        // offen hat, behaelt sein Fenster; hier liegt danach nichts mehr davon.
+        Oeffnungskopie.raeumeAuf()
+        antwort(nil)
       default:
         antwort(FlutterMethodNotImplemented)
       }

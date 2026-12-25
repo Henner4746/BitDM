@@ -16,6 +16,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'app_state_verlauf.dart';
 
 import 'core/anhang/anhang_empfang.dart';
@@ -263,6 +264,16 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// sie steht. Nur fuer die Anzeige (home/leitung.dart).
   DateTime? ohneNetzSeit;
 
+  /// Seit wann die Leitung wirklich weg ist. Anders als [ohneNetzSeit] faengt
+  /// es beim Zurueckkommen in die App nicht neu an.
+  DateTime? _getrenntSeit;
+
+  /// Ob die eigene Anfrage an [k] noch hier liegt: gestellt, seit keine
+  /// Verbindung steht. Beim Verbinden geht sie hinaus.
+  bool anfrageWartetAufNetz(Contact k) =>
+      k.state == ContactState.outgoingPending &&
+      (_getrenntSeit?.isBefore(k.addedAt) ?? false);
+
   /// Wann zuletzt etwas vom Server kam.
   DateTime? get zuletztGehoert => _echt?.zuletztGehoert;
 
@@ -448,7 +459,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     unawaited(webPush?.meldeAb());
     abmeldung = _echt?.abmeldung;
     abgemeldetHinweis = true;
+    _vergissZustand();
     await _vergissIdentitaet(walletBleibt: await _walletIstVerschlossen());
+    await _raeumeRestNach();
   }
 
   @visibleForTesting
@@ -839,7 +852,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       // eingibt, soll danach eine App sehen, die aussieht wie frisch
       // installiert — und nicht eine, die "Alles geloescht" ruft.
       _amFaktor = false;
-      await allesLoeschen();
+      await _loescheStill();
       gesperrt = false;
       notifyListeners();
       return false;
@@ -906,7 +919,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       rethrow;
     } on PanikAusgeloestException {
       _amFaktor = false;
-      await allesLoeschen();
+      await _loescheStill();
       notifyListeners();
       return false;
     } on UnlockFailedException {
@@ -1016,7 +1029,24 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     try {
       hatIdentitaet = await core.initialize();
       gesperrt = false;
-      _weggelegtUm = null;
+      if (_imVordergrund) {
+        _weggelegtUm = null;
+      } else {
+        // WEGGELEGT, WAEHREND DIE ANMELDUNG NOCH LIEF: die Frist beginnt mit dem
+        // Oeffnen. Bis 25.12.2026 galt BitDM hier als nie weggelegt und blieb
+        // offen, bis es jemand von Hand sperrte.
+        //
+        // Android gibt das Ergebnis mancher Anmeldung heraus, BEVOR die App
+        // wieder vorn ist. Dafuer derselbe Nachlauf wie bei der Dateiwahl.
+        final jetzt = DateTime.now();
+        _weggelegtUm = jetzt;
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+          _systemDialogZurueck = jetzt;
+        }
+        _planeHintergrundSperre();
+        // Bei "sofort" ist es damit schon wieder zu.
+        if (gesperrt) return true;
+      }
       if (hatIdentitaet) {
         await _nachIdentitaet();
         // DIE OFFENE UNTERHALTUNG GANZ. `_ladeVorschauen` holt je Chat nur die
@@ -2209,6 +2239,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     }
   }
 
+  /// Wie oft BitDM nach "gesperrt" und "zu viele Geraete" noch nachsieht.
+  static const Duration absageAbstand = Duration(minutes: 15);
+
   void _planeWiederverbindung() {
     if (!_leitungGewollt || _wiederverbindung != null) return;
     // Kein Wiederverbinden gegen den Willen des Nutzers. Ohne diese Zeile
@@ -2223,7 +2256,21 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // daran nichts — es kostet nur Akku und laesst den Nutzer glauben, sein
     // Netz sei schuld. Der naechste ausdrueckliche Versuch (Vordergrund,
     // Einstellungen) fragt ohnehin neu.
-    if (abgewiesen) return;
+    //
+    // ABER HIN UND WIEDER NACHSEHEN: vielleicht sprach da ein Ersatz-Relay mit
+    // einem aelteren Stand, oder der Betreiber hat die Sperre laengst
+    // aufgehoben. Am Rechner laeuft BitDM tagelang, ohne dass jemand von Hand
+    // fragt. Nicht, wo die Geraeteliste nein sagt: darauf wartet
+    // geraeteverwaltung.dart selbst.
+    if (abgewiesen) {
+      if (_echt?.relayAbsage == null) return;
+      _wiederverbindung = Timer(
+          absageAbstand + Duration(seconds: _zufall.nextInt(300)), () {
+        _wiederverbindung = null;
+        unawaited(_versucheVerbindung());
+      });
+      return;
+    }
 
     // Verdoppeln mit Zufallsanteil. Der Zufall ist nicht Zierrat: ohne ihn
     // kaemen nach einem Ausfall des Relays alle Clients gleichzeitig zurueck
@@ -2259,6 +2306,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _abos
       ..add(core.connectionStateChanges.listen((s) {
         verbindung = s;
+        _getrenntSeit =
+            s == ConnectionState.online ? null : _getrenntSeit ?? DateTime.now();
         // "Nur in der Naehe" ist kein Funkloch: danach faengt die Uhr neu an.
         ohneNetzSeit = s == ConnectionState.online || einstellungen.nurNahbereich
             ? null
@@ -2624,7 +2673,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (_fernNachfrist) ziel = jetzt.add(fernNachfrist);
     fernFrist = ziel;
     unawaited(Benachrichtigungen.instanz.zeigeWarnung(text: fernWarnText));
-    _fernTakt = Timer(ziel.difference(jetzt), () => unawaited(allesLoeschen()));
+    _fernTakt = Timer(ziel.difference(jetzt), () => unawaited(_loescheStill()));
     notifyListeners();
   }
 
@@ -2991,6 +3040,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// der an [_versuche] vorbei ins Leere, und der Dialog war einfach zu
   /// (QA-Bericht vom 18.11.2026: "21st group member is rejected silently").
   Future<void> fuegeZuGruppeHinzu(String id, List<String> neue) async {
+    // Ein neuer Versuch: die Meldung vom letzten gilt nicht mehr.
+    if (letzterFehler == 'gruppeVoll') vergissFehler();
     final g = gruppeZu(id);
     if (g != null &&
         g.mitglieder.length + neue.where((n) => !g.mitglieder.contains(n)).length >
@@ -3214,6 +3265,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> anfrageAblehnen(String id) async {
     await core.declineRequest(id);
     vergissVerlauf(id);
+    // Die Nachrichten sind weg, also zaehlen sie nicht mehr: sonst trug der
+    // leere Chat ihre Zahl, wenn man die Person spaeter selbst hinzufuegt.
+    if (ungelesen.remove(id) != null && ungelesen.isEmpty) {
+      unawaited(Benachrichtigungen.instanz.raeumeAuf());
+    }
     await _ladeKontakteNeu();
   }
 
@@ -5025,10 +5081,22 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     notifyListeners();
   }
 
+  /// Gelten fuer einen Versuch in der Unterhaltung, in der man gerade war.
+  static const _nurHierFehler = {
+    'gruppeVoll', 'zuLang', 'nichtGesendet', 'nichtMehrMoeglich',
+    'geplantVorbei', //
+  };
+
   /// Beim Oeffnen von [chatId]: eine Meldung, die schon zu lesen war, geht.
   /// Eine, die zu einer anderen Unterhaltung gehoert und dort noch niemand
   /// sah, wartet weiter.
   void _fehlerBeimWechsel(String chatId) {
+    // "Hoechstens 20 Mitglieder" stand sonst auch im naechsten Chat ueber der
+    // Schreibzeile, bis zum Neustart (25.12.2026).
+    if (_nurHierFehler.contains(letzterFehler)) {
+      vergissFehler();
+      return;
+    }
     if (!istAnhangFehler(letzterFehler)) return;
     if (_fehlerGesehen || _fehlerChat == null) {
       vergissAnhangFehler();
@@ -5961,17 +6029,83 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     unawaited(webPush?.meldeAb());
     dateienNochDa = false;
     dateien.vergissKlartext();
+    Object? fehler;
+    StackTrace? spur;
     try {
-      try {
-        await core.wipeEverything();
-      } on BrowserDateienNochDa {
-        dateienNochDa = true;
-      }
+      // DER KERN SCHLIESST BIS ZU SEINEM ERSTEN WARTEN Datenbank und Schluessel,
+      // und gleich darauf vergisst die App, was sie zeigt. Erst dann wird auf
+      // etwas gewartet: der Schluesselbund am Mac kann nach dem Passwort fragen
+      // oder nein sagen, und solange stuenden sonst Chats und Wallet da.
+      final kern = core.wipeEverything().then<void>((_) {}, onError: (Object e, StackTrace s) {
+        if (e is BrowserDateienNochDa) {
+          dateienNochDa = true;
+        } else {
+          fehler = e;
+          spur = s;
+        }
+      });
+      _vergissZustand();
+      await kern;
+      // NOCH EINMAL, wie in [sperreWieder]: ein laufendes Nachladen kann
+      // dazwischen etwas eingetragen haben.
       await _vergissIdentitaet();
     } finally {
       _loescht = false;
     }
+    if (fehler != null) Error.throwWithStackTrace(fehler!, spur!);
   }
+
+  /// Panik-Wort und Fernloeschung: [allesLoeschen], OHNE EIN WORT, wenn etwas
+  /// nicht ging. BitDM sieht dann schon aus wie frisch installiert, und dabei
+  /// bleibt es. Hat der Schluesselspeicher das Loeschen verweigert, versucht
+  /// BitDM es von selbst noch ein paar Mal, danach beim naechsten Start.
+  Future<void> _loescheStill() async {
+    try {
+      await allesLoeschen();
+    } on Object {
+      // Siehe oben.
+    }
+    unawaited(_raeumeRestNach());
+  }
+
+  /// Wann [_raeumeRestNach] es wieder versucht. Selten: am Mac fragt jeder
+  /// Versuch womoeglich nach dem Passwort.
+  @visibleForTesting
+  List<Duration> loeschPausen = const [
+    Duration(seconds: 3),
+    Duration(seconds: 30),
+    Duration(minutes: 5),
+  ];
+
+  /// Ob der Speicher das Loeschen der Wallet verweigert hat.
+  bool _walletBlieb = false;
+
+  Timer? _restTakt;
+
+  Future<void> _raeumeRestNach([int versuch = 0]) async {
+    // Eine neue Identitaet raeumt vorher selbst auf (RealMessengerCore).
+    bool vorbei() => _entsorgt || hatIdentitaet;
+    if (vorbei()) return;
+    final offen = _echt?.eintragBlieb ?? false;
+    if (!offen && !_walletBlieb || versuch >= loeschPausen.length) return;
+    _restTakt?.cancel();
+    _restTakt = Timer(loeschPausen[versuch], () async {
+      if (vorbei()) return;
+      await _echt?.loescheEintragNochmal();
+      if (_walletBlieb && !vorbei()) await _loescheWalletAblage();
+      await _raeumeRestNach(versuch + 1);
+    });
+  }
+
+  /// Kurz warten (ein beendeter Prozess liesse den Eintrag sonst stehen), aber
+  /// nie lange: im Widget-Test antwortet der Kanal gar nicht, und am Mac fragt
+  /// er vielleicht erst nach dem Passwort. Das Loeschen selbst laeuft weiter.
+  Future<void> _loescheWalletAblage() => walletAblage
+      .loesche()
+      .then<void>((_) => _walletBlieb = false,
+          // Ohne Schluesselspeicher (Tests) liegt auch nichts darin.
+          onError: (Object e) => _walletBlieb = e is! MissingPluginException)
+      .timeout(const Duration(milliseconds: 300), onTimeout: () {});
 
   /// Der letzte Lauf von [allesLoeschen] bekam die verschluesselten Dateien im
   /// Browser nicht weg. Steht auf der Startseite, aber nur, wo der Nutzer in
@@ -5997,29 +6131,31 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// [walletBleibt]: nur nach einer Abmeldung, siehe [_nachAbmeldung].
   Future<void> _vergissIdentitaet({bool walletBleibt = false}) async {
     unawaited(dateien.schliesse()); // Wie in [sperreWieder].
+    // ZUERST ALLES, WAS IM SPEICHER STEHT, ohne auf irgendetwas zu warten.
+    _vergissZustand();
     // DIE FACHDATEI AUCH HIER, nicht nur im Kern. Der echte Kern loescht sie
     // ueber seinen Schluesselspeicher mit — aber "alles loeschen" ist genau
     // die Stelle, an der ein vergessener Rest am teuersten ist: eine Fachdatei
     // nach dem Panik-Passwort verriete, dass hier eine gesperrte Identitaet
-    // war. Doppelt geloescht schadet nicht.
-    await tresor?.delete();
-    faktoren = const [];
-    ungueltigeFaktoren.clear();
+    // war. NICHT DOPPELT, wo der Kern denselben Tresor hat: am Mac fragte der
+    // Schluesselbund sonst zweimal nach dem Passwort.
+    final t = tresor;
+    if (t != null && !identical(_echt?.secretStore, t)) await t.delete();
     // DIE WALLET GEHT MIT. Ohne aufgeschriebene Wallet-Woerter ist ihr Geld
     // danach weg; das sagt die Wallet-Seite beim Anlegen.
-    // OHNE DARAUF ZU WARTEN: ein Schluesselspeicher, der nicht antwortet,
-    // darf das Loeschen der Identitaet nicht aufhalten (im Widget-Test
-    // antwortet der Kanal nie; fernloeschung_ui_test.dart blieb sonst
-    // stehen). Das Loeschen selbst laeuft weiter.
-    // Kurz warten (ein beendeter Prozess liesse den Eintrag sonst stehen),
-    // aber nie lange (im Widget-Test antwortet der Kanal gar nicht).
-    try {
-      if (!walletBleibt) {
-        await walletAblage.loesche().timeout(const Duration(milliseconds: 300));
-      }
-    } on Object {
-      // Weiter; das Loeschen laeuft im Hintergrund zu Ende.
-    }
+    if (!walletBleibt) await _loescheWalletAblage();
+    _pruefeAlteDaten();
+    await _vergissAnzeige();
+    await _wendeSchutzAn();
+    notifyListeners();
+  }
+
+  /// Vergisst alles, was die Oberflaeche von der Identitaet noch weiss, und sagt
+  /// es ihr. WARTET AUF NICHTS: danach steht nichts mehr davon im Speicher, egal
+  /// ob Schluesselspeicher, Funk oder Netz noch antworten.
+  void _vergissZustand() {
+    faktoren = const [];
+    ungueltigeFaktoren.clear();
     _vergissWallet();
     walletUnlesbar = false;
 
@@ -6084,9 +6220,6 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // Zettel ist da schon vergessen, sonst holte sich die Oberflaeche die alte
     // Sprache noch einmal von dort und bliebe dabei.
     _anzeigeMerker = null;
-    notifyListeners();
-    await _vergissAnzeige();
-    await _wendeSchutzAn();
     notifyListeners();
   }
 
@@ -6153,6 +6286,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _verfallTakt?.cancel();
     _empfangsTimer?.cancel();
     _fernTakt?.cancel();
+    _restTakt?.cancel();
     _sucheNach?.cancel();
     for (final a in _abos) {
       unawaited(a.cancel());

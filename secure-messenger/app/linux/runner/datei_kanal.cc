@@ -1,5 +1,7 @@
 #include "datei_kanal.h"
 
+#include "datei_programm.h"
+
 #include <glib/gstdio.h>
 #include <sys/stat.h>
 
@@ -184,6 +186,8 @@ gboolean oeffne(DateiKanal* kanal, const gchar* pfad, gboolean als_text) {
   }
   g_autofree gchar* uri = g_filename_to_uri(pfad, nullptr, &fehler);
   if (uri == nullptr) return FALSE;
+  // GTK startet nebenher und meldet Erfolg, auch wenn es kein Programm gibt.
+  if (!datei_hat_programm(pfad)) return FALSE;
   return gtk_show_uri_on_window(kanal->fenster, uri, GDK_CURRENT_TIME, &fehler);
 }
 

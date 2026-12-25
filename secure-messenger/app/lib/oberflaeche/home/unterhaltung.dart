@@ -228,8 +228,8 @@ extension _Unterhaltung on _HomeState {
   /// gelesen; blieben sie stehen, hielte man die naechste Nachricht fuer
   /// gescheitert.
   static const _schreibMeldungen = {
-    'nichtGesendet', 'nichtMehrMoeglich', 'nachrichtWeg', 'nichtNochmal', //
-    'speicherVoll',
+    'nichtGesendet', 'nichtMehrMoeglich', 'nachrichtWeg', 'nichtNochmal',
+    'gruppeVoll', 'speicherVoll', //
   };
 
   /// Was die Schreibzeile selbst zu melden hat. Null: dann gilt
@@ -340,7 +340,7 @@ extension _Unterhaltung on _HomeState {
                 maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: mono(size: 9.5, weight: FontWeight.w600, color: p.accLight, spacing: 1)),
             const SizedBox(height: 2),
-            Text(auszug(ziel), maxLines: 1, overflow: TextOverflow.ellipsis,
+            EmojiText(auszug(ziel), maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: mono(size: 12, color: p.muted)),
           ]),
         ),
@@ -397,7 +397,7 @@ extension _Unterhaltung on _HomeState {
             marke(t('pinnedTag')),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(auszug(liste[i]), maxLines: 1, overflow: TextOverflow.ellipsis,
+              child: EmojiText(auszug(liste[i]), maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: mono(size: 12, color: p.muted)),
             ),
             if (liste.length > 1)

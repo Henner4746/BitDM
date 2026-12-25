@@ -13,6 +13,13 @@ import 'dart:ui' as ui show Gradient;
 import 'package:flutter/foundation.dart'
     show kDebugMode, kIsWeb, defaultTargetPlatform, listEquals, TargetPlatform, setEquals;
 import 'package:flutter/gestures.dart' show DragStartBehavior, GestureBinding, PointerScrollEvent;
+import 'package:flutter/cupertino.dart'
+    show
+        CupertinoDatePicker,
+        CupertinoDatePickerMode,
+        CupertinoTextThemeData,
+        CupertinoTheme,
+        CupertinoThemeData;
 import 'package:flutter/material.dart' hide ConnectionState, showDialog;
 import 'package:flutter/widgets.dart' as flutter show ConnectionState;
 import 'package:flutter/rendering.dart' show BoxHitTestResult, BoxParentData, RenderShiftedBox;
@@ -76,6 +83,7 @@ import '../core/webseite.dart';
 import '../core/woerter_probe.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data.dart';
+import '../emoji_schrift.dart';
 import '../texte/hilfe.dart'
     show hilfeFragen, hilfeVersteckt, hilfeKuerzelAnzahl;
 import '../geraete_seite.dart';
@@ -131,6 +139,8 @@ part 'home/apple_hand.dart';
 part 'home/apple_info.dart';
 part 'home/apple_liste.dart';
 part 'home/apple_wallet.dart';
+part 'home/apple_woerter.dart';
+part 'home/apple_zeit.dart';
 part 'home/sperre.dart';
 part 'home/zugriff.dart';
 part 'home/notfall.dart';
@@ -274,6 +284,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   double _navHoehe = 0;
 
+  /// Die Zeile "… geplante Nachricht" im Chat, und wie weit ihre Oberkante ueber
+  /// dem unteren Rand liegt (0: nicht da). Auch fuer [_meldungsRand].
+  final _geplantSchluessel = GlobalKey(debugLabel: 'Geplant-Zeile');
+
+  double _geplantOben = 0;
+
   // ── Felder von home/navigation.dart
 
   /// In welche Richtung zuletzt gewechselt wurde. Steuert, von welcher Seite
@@ -363,6 +379,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Ob das letzte "Alles löschen" abbrach: dann sagt es die Rueckfrage, die
   /// dafuer wieder aufgeht ([doWipe]).
   bool _loeschenGescheitert = false;
+
+  /// iPhone in "Liquid Glass": ob die lange Erklaerung zu den zwoelf Woertern offen steht
+  /// (home/apple_woerter.dart).
+  bool _woerterMehr = false;
 
   /// Gerade wird alles geloescht ([doWipe]).
   bool _loescht = false;
@@ -833,6 +853,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _planeFernAnzeige();
     _uebernimmEinstellungen();
     _erinnereAnWoerter();
+    // NICHT NUR BEIM BAUEN: ohne Fenster zeichnet Flutter nichts.
+    _meldeLeiste();
     setState(() {});
     _frageBioVonSelbst();
   }
@@ -847,6 +869,28 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   final pwCtl2 = TextEditingController();
 
   final phraseCtl = TextEditingController();
+
+  /// Nur Mac: was das Zeichen in der Menueleiste zeigt.
+  ///
+  /// GESPERRT BLEIBT ES STEHEN, WIE ES WAR: die Einstellung liegt in der
+  /// Datenbank, und die ist dann zu. Aber es sagt, dass nichts ankommt, denn den
+  /// Sperrbildschirm sieht bei geschlossenem Fenster niemand.
+  void _meldeLeiste() {
+    if (!_amMac) return;
+    final gesperrt = st.gesperrt && st.hatIdentitaet;
+    final seit = st.hatIdentitaet && !gesperrt ? st.ohneNetzSeit : null;
+    unawaited(Fenster.menueleiste(
+        an: gesperrt ? null : st.hatIdentitaet && st.einstellungen.menueleiste,
+        oeffnen: t('n_apple.leisteOeffnen'),
+        beenden: t('n_apple.leisteBeenden'),
+        gesperrt: gesperrt,
+        hinweis: gesperrt
+            ? t('n_apple.leisteGesperrt')
+            // Ein kurzer Aussetzer ist keine Zeile wert.
+            : seit != null && DateTime.now().difference(seit) >= const Duration(minutes: 1)
+                ? t('n_apple.leisteOhneNetz').replaceFirst('{zeit}', zeitVon(seit))
+                : null));
+  }
 
   /// Schliesst alles, was ueber dem Bildschirm liegt, und vergisst, was
   /// eingetippt oder angezeigt war — beim Sperren und beim Loeschen.
@@ -868,6 +912,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     empfangFehler = null;
     _sperrHilfe = false;
     _sperrMehr = false;
+    _woerterMehr = false;
     enroll = null;
     stickSchritt = null;
     laeuftZeile = null;
@@ -953,6 +998,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     if (_fensterWeg &&
         (zustand == AppLifecycleState.resumed ||
             zustand == AppLifecycleState.inactive)) {
+      return;
+    }
+    // AM MAC HEISST `hidden` VON FLUTTER NUR, dass gerade nichts davon zu sehen
+    // ist, etwa hinter einem anderen Fenster. Weggelegt ist BitDM dort erst, wenn
+    // es FensterKanal.swift sagt ([Fenster.horche]). Bis 25.12.2026 lief die
+    // Sperrfrist schon beim Verdecken an, und beim Aufdecken hielt sie niemand an.
+    if (_amMac && !_fensterWeg && zustand == AppLifecycleState.hidden) {
+      st.fensterFokus(false);
       return;
     }
     // WICHTIG: `inactive` zaehlt NICHT als weggelegt.
@@ -1232,17 +1285,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _missNavigation();
 
     if (_glasHier) Glas.instanz.setze(an: _apple != null);
-    if (_amMac) {
-      // GESPERRT BLEIBT ES, WIE ES WAR: die Einstellung liegt in der
-      // Datenbank, und die ist dann zu. Sperrt sich BitDM bei geschlossenem
-      // Fenster, darf das Zeichen in der Menueleiste nicht verschwinden.
-      if (!st.gesperrt) {
-        unawaited(Fenster.menueleiste(
-            an: st.hatIdentitaet && st.einstellungen.menueleiste,
-            oeffnen: t('n_apple.leisteOeffnen'),
-            beenden: t('n_apple.leisteBeenden')));
-      }
-    }
+    _meldeLeiste();
 
     // "LIQUID GLASS" AUF DEM IPHONE reicht unter Uhr und Balken durch und rechnet selbst mit
     // der Tastatur (home/apple_hand.dart).
@@ -1286,7 +1329,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
               GeradeGeoeffnet(key: const ValueKey('auf-enroll'), child: enrollModal()),
             if (sheet && screen == 'chat')
               GeradeGeoeffnet(key: const ValueKey('auf-sheet'), child: encSheet()),
-            if (panic && screen == 'set')
+            if (_panikOffen)
               GeradeGeoeffnet(key: const ValueKey('auf-panik'), child: panicModal()),
             if (_teilenSichtbar)
               GeradeGeoeffnet(key: const ValueKey('auf-teilen'), child: teilenAuswahl()),

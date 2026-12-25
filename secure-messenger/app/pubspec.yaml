@@ -283,6 +283,10 @@ flutter:
     - family: BitDM Mathe
       fonts:
         - asset: assets/fonts/NotoSansMath-BitDM.ttf
+    # Nur das ツ aus /shrug, gut 3 KB, und nur unter Linux benutzt.
+    - family: BitDM Kana
+      fonts:
+        - asset: assets/fonts/NotoSansJP-BitDM.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

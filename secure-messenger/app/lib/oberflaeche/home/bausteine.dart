@@ -1072,8 +1072,13 @@ extension _Bausteine on _HomeState {
       ));
 
   Future<void> _oeffneLink(String url) async {
+    final ziel = Uri.parse(url);
+    if (ziel.host == Uri.parse(webseiteUrl).host) {
+      if (!await Webseite.oeffne(ziel)) _hinweis(t('einstieg.seiteFehlt'));
+      return;
+    }
     try {
-      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      await launchUrl(ziel, mode: LaunchMode.externalApplication);
     } catch (e) {
       if (mounted) setState(() => lockFehler = '$e');
     }

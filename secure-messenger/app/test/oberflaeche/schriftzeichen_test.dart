@@ -27,6 +27,7 @@ import 'dart:typed_data';
 
 import 'package:bitdm/oberflaeche/home.dart' show schnellReaktionen, weitereReaktionen;
 import 'package:bitdm/themen.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart' show JSONMessageCodec;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pointycastle/export.dart' show SHA256Digest;
@@ -50,6 +51,7 @@ final _ohneGlyphe = <int, String>{
   // Stehen nur in den CJK-Schriften der Engine. Die legt im Browser
   // tool/schrift/web_schriften.sh dazu.
   0x2592: 'Spoiler-Platzhalter ▒',
+  // Unter Linux bringt die App es mit (Test unten).
   0x30C4: '/shrug ¯\\_(ツ)_/¯',
   // Sollen gerade fehlen: daran erkennt die Engine, was sie holen muss.
   for (final z in emojiWecker.runes) z: 'emojiWecker',
@@ -79,6 +81,27 @@ void main() {
 
   test('symbolSchriften stehen in der pubspec', () {
     expect(schriften.keys, containsAll(symbolSchriften));
+  });
+
+  test('LINUX: das ツ aus /shrug bringt die App mit, andere Systeme nehmen ihres', () {
+    Set<int> glyphen(TargetPlatform system) {
+      debugDefaultTargetPlatformOverride = system;
+      try {
+        expect(schriften.keys, containsAll(symbolSchriften));
+        return {
+          for (final familie in symbolSchriften)
+            for (final datei in schriften[familie]!)
+              ...glyphenDerSchrift(File(datei).readAsBytesSync()),
+        };
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    }
+
+    expect(glyphen(TargetPlatform.linux), contains(0x30C4));
+    for (final system in TargetPlatform.values) {
+      if (system != TargetPlatform.linux) expect(glyphen(system), isNot(contains(0x30C4)));
+    }
   });
 
   test('JEDES SONDERZEICHEN JENSEITS VON LATIN STECKT IN DEN ERSATZSCHRIFTEN', () {

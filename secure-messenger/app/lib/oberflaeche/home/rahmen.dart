@@ -338,7 +338,13 @@ extension _Rahmen on _HomeState {
     final seite = math.max(15.0, (mq.size.width - links - _meldungMax) / 2);
     final double boden;
     if (screen == 'chat') {
-      boden = Masse.eingabeHoehe + 23;
+      // UEBER DER ZEILE "1 geplante Nachricht", wenn es sie gibt: nach dem
+      // Planen lag die Meldung sieben Sekunden genau darauf, und jeder Klick
+      // ging ins Leere (F-004, 25.12.2026). Quer mit offener Tastatur ist
+      // darueber kein Platz mehr, dann bleibt sie unten.
+      final platz = mq.size.height - mq.viewInsets.bottom - system - _geplantOben;
+      boden = math.max(
+          Masse.eingabeHoehe + 23, platz >= 200 ? _geplantOben : 0.0);
     } else if (!_amSchreibtisch && reiter.contains(screen)) {
       boden = math.max(0.0, _navHoehe - system);
     } else {
@@ -347,15 +353,31 @@ extension _Rahmen on _HomeState {
     return EdgeInsets.fromLTRB(links + seite, 5, seite, boden + 10);
   }
 
-  /// Misst die Reiterleiste nach dem Bild. Gemessen und nicht gerechnet: ihre
-  /// Hoehe haengt an der Schriftgroesse und an der Systemleiste darunter.
+  /// Misst die Reiterleiste und die Zeile "… geplante Nachricht" nach dem Bild.
+  /// Gemessen und nicht gerechnet: ihre Lage haengt an der Schriftgroesse, an
+  /// der Systemleiste und an dem, was darunter steht.
   void _missNavigation() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final hoehe = _navSchluessel.currentContext?.size?.height;
-      if (hoehe == null || hoehe == _navHoehe) return;
-      setState(() => _navHoehe = hoehe);
+      final hoehe = _navSchluessel.currentContext?.size?.height ?? _navHoehe;
+      final oben = _messeGeplant();
+      if (hoehe == _navHoehe && (oben - _geplantOben).abs() < 1) return;
+      setState(() {
+        _navHoehe = hoehe;
+        _geplantOben = oben;
+      });
     });
+  }
+
+  double _messeGeplant() {
+    final zeile = _geplantSchluessel.currentContext?.findRenderObject();
+    if (zeile is! RenderBox || !zeile.hasSize) return 0;
+    final mq = MediaQuery.of(context);
+    final system = mq.viewInsets.bottom > 0 ? 0.0 : mq.viewPadding.bottom;
+    return math.max(
+        0.0,
+        mq.size.height - mq.viewInsets.bottom - system -
+            zeile.localToGlobal(Offset.zero).dy);
   }
 
   /// "Noch keine Chats" nur, wenn es keine gibt. Bis 21.12.2026 stand der

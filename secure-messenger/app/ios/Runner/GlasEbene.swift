@@ -346,16 +346,24 @@ final class GlasEbene: UIView {
 
   /// Apples Weg, Glas kommen und gehen zu lassen: die Wirkung selbst wird bewegt. Der
   /// Schleier darin geht mit.
+  ///
+  /// EIN ZEICHEN KOMMT NACH DEM GLAS UND GEHT VOR IHM: allein, ohne seinen Kreis, saehe es aus wie
+  /// ein Rest.
   private func blende(_ g: UIVisualEffectView, _ f: GlasForm) {
+    let zeichen = f.zeichen != nil
     if !f.weg {
       g.effect = nil
       g.contentView.alpha = 0
     }
     DispatchQueue.main.async {
-      UIView.animate(withDuration: f.weg ? 0.16 : 0.24, delay: 0, options: [.beginFromCurrentState]) {
-        g.effect = f.weg ? nil : Self.wirkung(f)
-        g.contentView.alpha = f.weg ? 0 : 1
-      }
+      UIView.animate(
+        withDuration: f.weg ? 0.12 : 0.24, delay: f.weg && zeichen ? 0.05 : 0,
+        options: [.beginFromCurrentState]
+      ) { g.effect = f.weg ? nil : Self.wirkung(f) }
+      UIView.animate(
+        withDuration: f.weg ? 0.09 : 0.18, delay: !f.weg && zeichen ? 0.1 : 0,
+        options: [.beginFromCurrentState]
+      ) { g.contentView.alpha = f.weg ? 0 : 1 }
     }
   }
 

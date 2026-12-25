@@ -205,6 +205,13 @@ class RealMessengerCore implements MessengerCore {
   static const int preKeyHoechstzahl = 400;
   static const int kyberHoechstzahl = 100;
 
+  /// So viele nimmt der Relay je Anmeldung (relay_server.py,
+  /// OTK_MAX_JE_BUENDEL und KYBER_OTK_MAX_JE_BUENDEL). Mehr lehnt er ganz ab
+  /// (422), und das bei jedem Versuch wieder. Lokal liegen mehr
+  /// ([preKeyHoechstzahl]), also gehen nur die neuesten hin.
+  static const int preKeyJeAnmeldung = 200;
+  static const int kyberJeAnmeldung = 50;
+
   /// Wie oft der signierte EC-Prekey und der Last-Resort-Kyber-Prekey
   /// erneuert werden.
   ///
@@ -460,6 +467,12 @@ class RealMessengerCore implements MessengerCore {
   /// Netz, und dann ginge es sofort.
   static const Duration relayWartenHoechstens = Duration(hours: 1);
 
+  /// WER SCHON EINMAL ANGEMELDET WAR, wartet bei "voll" und "zu viele neue
+  /// Adressen" nur so lange. Beides trifft nur Unbekannte, also spricht hier
+  /// ein Ersatz-Relay, der dieses Geraet nicht kennt, und der eigentliche kann
+  /// gleich zurueck sein.
+  static const Duration relayWartenBekannt = Duration(minutes: 5);
+
   void _merkeAbsage(Object? fehler) {
     final a = fehler is RelayException ? fehler.absage : null;
     _absage = a;
@@ -472,10 +485,16 @@ class RealMessengerCore implements MessengerCore {
       RelayAbsage.neueKonten || RelayAbsage.relayVoll => relayWartenHoechstens,
       _ => null,
     };
+    final hoechstens = switch (a) {
+      RelayAbsage.neueKonten || RelayAbsage.relayVoll
+          when _db?.meta('relay_zuletzt_online') != null =>
+        relayWartenBekannt,
+      _ => relayWartenHoechstens,
+    };
     _absageWarten = a == null
         ? null
-        : w != null && w > relayWartenHoechstens
-            ? relayWartenHoechstens
+        : w != null && w > hoechstens
+            ? hoechstens
             : w;
   }
 
@@ -850,6 +869,7 @@ class RealMessengerCore implements MessengerCore {
     // sie noch da. VOR dem Lesen der Entropie — bei gesperrter App wirft das
     // Lesen, und aufgeraeumt werden soll trotzdem.
     _raeumeKlartextAuf();
+    await _holeLoeschenNach();
     final entropie = await secretStore.read();
     _hatIdentitaet = entropie != null;
     if (entropie == null) {
@@ -967,6 +987,7 @@ class RealMessengerCore implements MessengerCore {
   Future<List<String>> createIdentity({bool alteDatenVerwerfen = false}) async {
     // GANZ OBEN: die Pruefung auf alte Daten oeffnet die Datenbank.
     _nimmInstanzSperre();
+    await _wartAufLoeschen();
     if (_store != null || await secretStore.read() != null) {
       throw StateError('es gibt bereits eine Identitaet');
     }
@@ -1057,6 +1078,7 @@ class RealMessengerCore implements MessengerCore {
   Future<String> restoreIdentity(List<String> words,
       {bool speicherVerwerfen = false, bool alteDatenVerwerfen = false}) async {
     _nimmInstanzSperre();
+    await _wartAufLoeschen();
     if (_store != null) throw StateError('es gibt bereits eine Identitaet');
     var unlesbar = false;
     try {
@@ -1945,14 +1967,17 @@ class RealMessengerCore implements MessengerCore {
     final ecBis = int.tryParse(db.meta('prekey_gemeldet_bis') ?? '');
     final kyBis = int.tryParse(db.meta('kyber_gemeldet_bis') ?? '');
     final voll = ecBis == null || kyBis == null;
-    List<int> neueEc() => [
-          for (final id in store.state.preKeys.keys)
-            if (voll || id > ecBis) id,
-        ];
-    List<int> neueKy() => [
-          for (final id in _kyberEinmalIds(store))
-            if (voll || id > kyBis) id,
-        ];
+    // Die aelteren bleiben nur hier liegen: gegen sie kann noch eine
+    // Erstnachricht unterwegs sein.
+    List<int> neueste(int hoechstens, Iterable<int> ids) {
+      final alle = ids.toList()..sort();
+      return alle.sublist(max(0, alle.length - hoechstens));
+    }
+
+    List<int> neueEc() => neueste(preKeyJeAnmeldung,
+        store.state.preKeys.keys.where((id) => voll || id > ecBis));
+    List<int> neueKy() => neueste(kyberJeAnmeldung,
+        _kyberEinmalIds(store).where((id) => voll || id > kyBis));
     // Keine neuen Einmalschluessel, aber eine Anmeldung (etwa nach einer
     // Erneuerung des signierten Prekeys): sie leerte den Vorrat beim Relay.
     // Also zuerst einen frischen Satz anlegen.
@@ -8573,14 +8598,128 @@ class RealMessengerCore implements MessengerCore {
   ///
   /// Dass die Bytes auf dem Flash-Speicher womoeglich noch physisch vorhanden
   /// sind, spielt deshalb keine Rolle: ohne den Schluessel sind sie Rauschen.
+  ///
+  /// WAS IM ARBEITSSPEICHER STEHT, FAELLT NOCH DAVOR, wie bei [lock]: bis zum
+  /// ersten Warten sind Datenbank und Schluessel zu. Und auf den
+  /// Schluesselspeicher wird nur [schluesselFrist] gewartet, dann gehen die
+  /// Dateien trotzdem. Am Mac kann er nach dem Passwort fragen, und solange
+  /// darf der Rest nicht liegen bleiben.
   @override
-  Future<void> wipeEverything() async {
+  Future<void> wipeEverything() {
+    final lauf = _loescheAlles();
+    _loeschLauf = lauf.then((_) {}, onError: (_) {});
+    return lauf;
+  }
+
+  /// Der letzte Lauf von [wipeEverything]. Wirft nie. Wer etwas Neues anfaengt,
+  /// wartet darauf, sonst raeumte er es gleich mit weg.
+  Future<void>? _loeschLauf;
+
+  /// So lange wartet das Loeschen auf den Schluesselspeicher, bevor es mit den
+  /// Dateien weitermacht.
+  @visibleForTesting
+  Duration schluesselFrist = const Duration(seconds: 2);
+
+  /// Und so lange am Ende, wenn sonst alles weg ist. Danach gilt es als
+  /// gescheitert, damit niemand "alles geloescht" liest, solange der Eintrag
+  /// noch dasteht.
+  @visibleForTesting
+  Duration schluesselGeduld = const Duration(seconds: 30);
+
+  /// Das letzte Loeschen im Schluesselspeicher. Wirft nie.
+  Future<void>? _eintragGeht;
+
+  /// Ob der Eintrag im Schluesselspeicher noch zu loeschen ist.
+  bool _eintragBlieb = false;
+  bool get eintragBlieb => _eintragBlieb;
+
+  /// Merkt sich ueber das Ende von BitDM hinaus, dass der Eintrag noch weg muss.
+  /// Liegt nur da, solange er selbst noch da ist.
+  File? get _loeschMerker => _imBrowser ? null : File('$databasePath.loeschen');
+
+  /// Loescht den Eintrag im Schluesselspeicher. [warum] steht im Merker:
+  /// 'alles' oder 'abgemeldet' ([_holeLoeschenNach]).
+  Future<void> _loescheEintrag([String? warum]) {
+    _eintragBlieb = true;
+    if (warum != null) {
+      try {
+        _loeschMerker?.writeAsStringSync(warum);
+      } on FileSystemException {
+        // Dann ohne: der naechste Start faende den Eintrag noch vor.
+      }
+    }
+    final lauf = Future<void>.sync(secretStore.delete).then<void>((_) {
+      _eintragBlieb = false;
+      _loescheMerker();
+    });
+    _eintragGeht = lauf.then((_) {}, onError: (_) {});
+    return lauf;
+  }
+
+  void _loescheMerker() {
+    try {
+      final m = _loeschMerker;
+      if (m != null && m.existsSync()) m.deleteSync();
+    } on FileSystemException {
+      // Schadet nicht: neben einer Datenbank gilt er nicht.
+    }
+  }
+
+  /// Noch ein Versuch, wenn der Schluesselspeicher das Loeschen verweigerte.
+  /// true: der Eintrag ist weg, oder hier ist laengst eine neue Identitaet.
+  Future<bool> loescheEintragNochmal() async {
+    await _loeschLauf;
+    await _eintragGeht;
+    if (!_eintragBlieb || _store != null) return true;
+    try {
+      await _loescheEintrag();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// VOR EINER NEUEN IDENTITAET: ein Loeschen, das noch laeuft, naehme sie sonst
+  /// gleich wieder mit, und eines, das scheiterte, wird jetzt nachgeholt.
+  Future<void> _wartAufLoeschen() async {
+    await _loeschLauf;
+    await _eintragGeht?.timeout(schluesselGeduld);
+    if (_eintragBlieb) await _loescheEintrag().timeout(schluesselGeduld);
+  }
+
+  /// BEIM START: blieb beim letzten Mal der Eintrag im Schluesselspeicher stehen,
+  /// geht er jetzt. Sonst stuende nach "Alles loeschen" oder einer Fernloeschung
+  /// die alte Identitaet wieder da, ohne Chats.
+  ///
+  /// NICHT NEBEN EINER DATENBANK: dann gehoert er zu etwas Neuerem. Nur nach einer
+  /// Abmeldung bleibt sie mit Absicht liegen.
+  Future<void> _holeLoeschenNach() async {
+    if (_loeschLauf case final lauf?) await lauf;
+    final m = _loeschMerker;
+    if (m == null || _store != null) return;
+    final String warum;
+    try {
+      if (!m.existsSync()) return;
+      warum = m.readAsStringSync();
+    } on FileSystemException {
+      return;
+    }
+    if (warum == 'abgemeldet' || !File(databasePath).existsSync()) {
+      await _loescheEintrag();
+    } else {
+      _loescheMerker();
+    }
+  }
+
+  Future<void> _loescheAlles() async {
     _beitrittsTimer?.cancel();
     _beitrittsTimer = null;
     _bremsWecker?.cancel();
     _vergissPlatz();
     _gruppeDraussen.clear();
     beendeHinzufuegen();
+    final info = _infoSchluessel;
+    if (info != null) info.fillRange(0, info.length, 0);
     _infoSchluessel = null;
     _geraeteSchluessel = null;
     _vergissListenZustand();
@@ -8602,12 +8741,6 @@ class RealMessengerCore implements MessengerCore {
     }
 
     try {
-      await secretStore.delete();
-    } catch (e, s) {
-      merke(e, s);
-    }
-
-    try {
       _db?.close();
     } catch (e, s) {
       merke(e, s);
@@ -8620,6 +8753,16 @@ class RealMessengerCore implements MessengerCore {
     // ganzen Ordner; hier nur Schluessel und Liste.
     _vergissRuheSchluessel();
     _klarDateien.clear();
+
+    final eintrag = _loescheEintrag('alles');
+    var laeuftNoch = false;
+    try {
+      await eintrag.timeout(schluesselFrist);
+    } on TimeoutException {
+      laeuftNoch = true;
+    } catch (e, s) {
+      merke(e, s);
+    }
 
     // DIE ANHAENGE GLEICH DANACH, noch vor der Datenbank.
     //
@@ -8711,8 +8854,16 @@ class RealMessengerCore implements MessengerCore {
     _leitung.vergiss();
     _setzeVerbindung(ConnectionState.disconnected);
     abgeholtBis = null;
-    if (fehler != null) Error.throwWithStackTrace(fehler!, spur!);
+    if (laeuftNoch) {
+      try {
+        await eintrag.timeout(schluesselGeduld);
+      } catch (e, s) {
+        merke(e, s);
+      }
+    }
+    // Auch nach einem Fehler: ohne Datenbank ist hier keine mehr.
     _hatIdentitaet = false;
+    if (fehler != null) Error.throwWithStackTrace(fehler!, spur!);
 
     // IM BROWSER DIE DATEIEN ZULETZT, wenn alles andere schon getan ist. Dort
     // liegen sie nur verschluesselt, der Schluessel ist weg, und IndexedDB

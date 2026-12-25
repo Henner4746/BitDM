@@ -946,7 +946,8 @@ class _KommtUndGehtState<T> extends State<_KommtUndGeht<T>> {
       _zuletzt = null;
     } else if (alt.an) {
       _zuletzt = alt.stand;
-      _raus = Timer(const Duration(milliseconds: 180), () => setState(() => _zuletzt = null));
+      // So lange braucht das Glas zum Gehen (GlasEbene.swift, blende).
+      _raus = Timer(const Duration(milliseconds: 260), () => setState(() => _zuletzt = null));
     }
   }
 
@@ -957,12 +958,17 @@ class _KommtUndGehtState<T> extends State<_KommtUndGeht<T>> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.an
-      ? widget.bau(widget.stand, false)
-      : switch (_zuletzt) {
-          null => const SizedBox.shrink(),
-          final s => IgnorePointer(child: ExcludeSemantics(child: widget.bau(s, true))),
-        };
+  Widget build(BuildContext context) {
+    final an = widget.an;
+    if (!an && _zuletzt == null) return const SizedBox.shrink();
+    // DERSELBE BAUM BEIM GEHEN: anders gebaut waere es ein neues Stueck Glas, und das alte mit
+    // seinem Kreis verschwaende auf einen Schlag.
+    return IgnorePointer(
+      ignoring: !an,
+      child: ExcludeSemantics(
+          excluding: !an, child: widget.bau(an ? widget.stand : _zuletzt as T, !an)),
+    );
+  }
 }
 
 /// Reicht den Stand des Knopfs "nach unten" von der Liste auf das Glas.

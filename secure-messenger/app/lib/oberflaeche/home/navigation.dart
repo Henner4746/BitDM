@@ -67,7 +67,7 @@ extension _Navigation on _HomeState {
     if (enroll != null) return '#enroll';
     // Die Frage "an wen?" beim Teilen liegt ueber allem anderen.
     if (_teilenSichtbar) return '#teilen';
-    if (panic && screen == 'set') return '#panic';
+    if (_panikOffen) return '#panic';
     if (sheet && screen == 'chat') return '#sheet';
     // ANTWORT ODER BEARBEITEN ist die naechste Ebene im Chat: zurueck nimmt
     // erst die Leiste ueber dem Feld weg, dann den Chat. Bis 2.2.0 schloss
@@ -127,7 +127,7 @@ extension _Navigation on _HomeState {
         // Zurueck heisst hier "Abbrechen", wie der Knopf im Blatt.
         unawaited(_teilen.verwirfWartendes());
       case '#panic':
-        setState(() => panic = false);
+        _schliessePanik();
       case '#sheet':
         setState(() => sheet = false);
       case '#bezug':
@@ -286,7 +286,8 @@ extension _Navigation on _HomeState {
           for (final it in items)
             Expanded(
               child: _reiterAnsage(it[1], gewaehlt: active == it[0], neu: it[0] == 'chats' ? neu : 0,
-                  knopf: GestureDetector(
+                  knopf: _Bedienbar(imFenster: _imFenster, onTap: () => go(it[0]),
+                      bau: (ueber, fokus) => GestureDetector(
                 onTap: () => go(it[0]),
                 child: ExcludeSemantics(child: Container(
                   padding: const EdgeInsets.fromLTRB(4, 11, 4, 15),
@@ -294,7 +295,7 @@ extension _Navigation on _HomeState {
                   // sagt "es ist etwas anderes", eine Bewegung sagt "du bist
                   // dorthin gegangen" — und genau das ist beim Wischen die
                   // Frage.
-                  decoration: _deko(border: Border(top: BorderSide(color: active == it[0] ? p.accent : Colors.transparent, width: 2))),
+                  decoration: _deko(color: ueber || fokus ? p.wash : null, border: Border(top: BorderSide(color: active == it[0] ? p.accent : Colors.transparent, width: 2))),
                   alignment: Alignment.center,
                   child: AnimatedDefaultTextStyle(
                     duration: Bewegung.klein,
@@ -318,7 +319,7 @@ extension _Navigation on _HomeState {
                     ]),
                   ),
                 )),
-              )),
+              ))),
             ),
         ]),
       ),

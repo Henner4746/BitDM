@@ -95,7 +95,7 @@ extension _LinksOeffnen on _HomeState {
       await Clipboard.setData(ClipboardData(text: z.uri.toString()));
       _hinweis(t('n_verlauf.linkKopiert'));
     } else if (!await Webseite.oeffne(z.uri)) {
-      _hinweis(t('n_verlauf.linkFehler'));
+      _hinweis(t('n_verlauf.linkFehler'), dauer: const Duration(seconds: 4));
     }
   }
 }

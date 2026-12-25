@@ -42,6 +42,8 @@ struct GlasForm: Equatable {
   /// Nur der Griff, kein Glas: so steht auch die deckende Fassung in der
   /// Titelzone, ohne dass AppKit die Klicks schluckt.
   var ohneGlas = false
+  /// Schliesst buendig an: neben der Form kein Schatten. Nur fuer Rang 0.
+  var buendig = false
 
   init?(_ roh: Any) {
     guard let m = roh as? [String: Any], let l = m["lage"] as? [Double], l.count == 5 else {
@@ -59,6 +61,7 @@ struct GlasForm: Equatable {
     zeichenFarbe = (m["zeichenFarbe"] as? NSNumber).map { NSColor(argb: $0.uint32Value) }
     griff = m["griff"] as? Bool ?? false
     ohneGlas = m["ohneGlas"] as? Bool ?? false
+    buendig = m["buendig"] as? Bool ?? false
   }
 }
 
@@ -135,6 +138,9 @@ final class GlasEbene: NSView {
   /// (Rang 0), oben alles andere, auch was auf ihr liegt.
   private let halter = [NSGlassEffectContainerView(), NSGlassEffectContainerView()]
   private let boden = [VonOben(), VonOben()]
+  /// Um den unteren Behaelter. Die Seitenleiste wirft auch buendig den breiten Schatten einer
+  /// schwebenden; [schneide] nimmt ihn an ihrer Kante weg.
+  private let rahmen = VonOben()
   private var da: [String: NSGlassEffectView] = [:]
   private var griffe: [String: Griff] = [:]
   private var jetzt: [String: GlasForm] = [:]
@@ -142,17 +148,29 @@ final class GlasEbene: NSView {
 
   override init(frame: NSRect) {
     super.init(frame: frame)
-    for (h, b) in zip(halter, boden) {
+    rahmen.frame = bounds
+    addSubview(rahmen)
+    for (i, (h, b)) in zip(halter, boden).enumerated() {
       h.frame = bounds
-      h.autoresizingMask = [.width, .height]
+      h.autoresizingMask = i == 0 ? [] : [.width, .height]
       b.frame = bounds
       b.autoresizingMask = [.width, .height]
       h.contentView = b
       // Null: gemeinsam gezeichnet, aber keine Form laeuft in eine andere.
       h.spacing = 0
-      addSubview(h)
+      (i == 0 ? rahmen : self).addSubview(h)
     }
     setAccessibilityElement(false)
+  }
+
+  /// Der Behaelter bleibt so gross wie das Fenster, nur sein Ausschnitt endet an der Kante.
+  private func schneide() {
+    let kante = jetzt.values.first { $0.buendig && !$0.ohneGlas }?.lage.maxX
+    let breit = kante.map { min($0, bounds.width) } ?? bounds.width
+    let platz = NSRect(x: 0, y: 0, width: breit, height: bounds.height)
+    if rahmen.frame != platz { rahmen.frame = platz }
+    if halter[0].frame != bounds { halter[0].frame = bounds }
+    if rahmen.clipsToBounds != (kante != nil) { rahmen.clipsToBounds = kante != nil }
   }
 
   @available(*, unavailable)
@@ -182,7 +200,12 @@ final class GlasEbene: NSView {
 
   override func accessibilityChildren() -> [Any]? { [] }
 
-  override var frame: NSRect { didSet { uebernimm() } }
+  override var frame: NSRect {
+    didSet {
+      uebernimm()
+      schneide()
+    }
+  }
 
   /// Ob an dieser Stelle des Fensters ein Griff liegt.
   func griff(bei p: NSPoint) -> Bool {
@@ -256,6 +279,7 @@ final class GlasEbene: NSView {
         if let g = da[id] { g.superview?.addSubview(g) }
       }
     }
+    schneide()
     CATransaction.commit()
   }
 

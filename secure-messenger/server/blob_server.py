@@ -53,6 +53,7 @@ geht: das eine braucht eine Erlaubnis, das andere nicht.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import os
@@ -139,6 +140,74 @@ KENNUNG_MUSTER = re.compile(r"[a-z2-7]{52}")
 MARKE_MUSTER = re.compile(r"[0-9a-f]{64}")
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+# --------------------------------------------------------------------------- #
+#  Absagen, waehrend noch gesendet wird
+# --------------------------------------------------------------------------- #
+
+# Wie viel und wie lange nach einer Absage noch gelesen wird. KLEIN: wer
+# abgewiesen ist, soll hier nicht noch 33 MiB abladen koennen.
+REST_BYTES = 256 * 1024
+REST_SEKUNDEN = 2.0
+
+
+class AbsageKommtAn:
+    """Laesst eine Absage ankommen, bevor die Verbindung zugeht.
+
+    Bis 25.12.2026 machte nginx aus 507 und 409 oft ein 502, bei grossen
+    Stuecken in zwei von drei Faellen: Die Absage faellt, bevor der Koerper
+    gelesen ist, uvicorn schliesst sofort (nginx fragt mit
+    "Connection: close"), und weil noch Bytes ungelesen
+    sind, wird daraus ein harter Abbruch (RST). Traf der nginx beim
+    Weiterschicken, las er die fertige Antwort nicht mehr.
+
+    Jetzt geht erst die ganze Antwort hinaus, die Verbindung bleibt aber
+    offen, bis die Gegenseite fertig ist oder auflegt (nginx tut das, sobald
+    es die Antwort hat), hoechstens REST_BYTES und REST_SEKUNDEN lang.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        zu_ende = False
+        status = 0
+
+        async def lies():
+            nonlocal zu_ende
+            m = await receive()
+            zu_ende = m["type"] != "http.request" or not m.get("more_body", False)
+            return m
+
+        async def lies_rest():
+            gelesen = 0
+            while not zu_ende and gelesen < REST_BYTES:
+                gelesen += len((await lies()).get("body", b""))
+            if not zu_ende:
+                # Genug gelesen. Der Gegenseite bleibt die Frist, um die
+                # Antwort zu verarbeiten.
+                await asyncio.sleep(REST_SEKUNDEN)
+
+        async def sende(m):
+            nonlocal status
+            if m["type"] == "http.response.start":
+                status = m["status"]
+            elif status >= 400 and not zu_ende and not m.get("more_body", False):
+                await send({**m, "more_body": True})
+                try:
+                    await asyncio.wait_for(lies_rest(), REST_SEKUNDEN)
+                except asyncio.TimeoutError:
+                    pass
+                m = {"type": "http.response.body", "body": b""}
+            await send(m)
+
+        await self.app(scope, lies, sende)
+
+
+app.add_middleware(AbsageKommtAn)
 
 
 # --------------------------------------------------------------------------- #
