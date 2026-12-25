@@ -67,6 +67,9 @@ class _GlasAbbildState extends State<GlasAbbild> {
   void didUpdateWidget(GlasAbbild alt) {
     super.didUpdateWidget(alt);
     _wann.allowSnapshotting = widget.an;
+    // BEIM SCHLIESSEN IST ES JEDES MAL EINE ANDERE ([GlasTafel]). Mit der ersten blieb die Schrift
+    // stehen, als ihr Glas schon weg war.
+    _malt.sicht = widget.sicht ?? kAlwaysCompleteAnimation;
   }
 
   late final _malt = _Deckkraft(widget.sicht ?? kAlwaysCompleteAnimation);
@@ -89,11 +92,18 @@ class _GlasAbbildState extends State<GlasAbbild> {
 }
 
 class _Deckkraft extends SnapshotPainter {
-  _Deckkraft(this.sicht) {
-    sicht.addListener(notifyListeners);
+  _Deckkraft(this._sicht) {
+    _sicht.addListener(notifyListeners);
   }
 
-  final Animation<double> sicht;
+  Animation<double> _sicht;
+  Animation<double> get sicht => _sicht;
+  set sicht(Animation<double> neu) {
+    if (neu == _sicht) return;
+    _sicht.removeListener(notifyListeners);
+    _sicht = neu..addListener(notifyListeners);
+    notifyListeners();
+  }
 
   @override
   void paint(PaintingContext context, Offset offset, Size size, PaintingContextCallback painter) =>

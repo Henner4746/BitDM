@@ -209,7 +209,7 @@ extension _AppleListe on _HomeState {
                         child: Stack(children: [
                           // Haelt die Hoehe von zwei Zeilen, bei jeder Schriftgroesse.
                           Text('\n', style: vorschauStil),
-                          Text(vorschau,
+                          EmojiText(vorschau,
                               maxLines: 2, overflow: TextOverflow.ellipsis, style: vorschauStil),
                         ]),
                       ),

@@ -391,12 +391,16 @@ extension _Anhaenge on _HomeState {
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: p.line),
       ),
-      child: Text(endung,
-          maxLines: 1,
-          style: mono(
-              size: endung.length > 3 ? 7.5 : 9,
-              color: p.muted,
-              spacing: 0.5)),
+      // MIT GROSSER SCHRIFT KLEINER statt abgeschnitten: aus "PDF" wurde "PD".
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(endung,
+            maxLines: 1,
+            style: mono(
+                size: endung.length > 3 ? 7.5 : 9,
+                color: p.muted,
+                spacing: 0.5)),
+      ),
     );
   }
 
