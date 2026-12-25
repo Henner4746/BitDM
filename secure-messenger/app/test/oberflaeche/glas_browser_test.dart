@@ -4,6 +4,7 @@
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/browser/im_browser.dart';
 import 'package:bitdm/core/glas.dart';
+import 'package:bitdm/core/lock/key_vault.dart' show KeySlot, UnlockFactorKind;
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/oberflaeche/apple_stil.dart' show liquidGlassId;
 import 'package:bitdm/oberflaeche/apple_teile.dart' show GlasTafel;
@@ -124,6 +125,31 @@ void main() {
     await tester.pump(const Duration(milliseconds: 60));
     expect(find.text('Understood.'), findsWidgets);
     if (effekt.evaluate().isNotEmpty) expect(tester.getSize(effekt), gross);
+  });
+
+  imGlas('ZUGRIFF: was der Browser zum Speicher sagte, klebt nicht am Rand', (tester, st) async {
+    speicherZusage.value = false;
+    addTearDown(() => speicherZusage.value = null);
+    st.faktoren = [
+      KeySlot(
+          id: 'eins',
+          kind: UnlockFactorKind.passphrase,
+          label: 'Passwort',
+          createdAt: 1000,
+          nonce: Uint8List(12),
+          cipherText: Uint8List(16),
+          mac: Uint8List(16)),
+    ];
+    await tester.tap(find.byKey(const ValueKey('reiter-set')));
+    await warte(tester);
+    final satz = find.text(en('n_browser.speicherNein'), skipOffstage: false);
+    await tester.ensureVisible(satz);
+    await warte(tester);
+    expect(
+        tester.getTopLeft(satz).dx -
+            tester.getTopLeft(find.byKey(const ValueKey('speicher-zusage'))).dx,
+        12,
+        reason: 'wie alles andere in der Karte');
   });
 
   imGlas('VERTEILERLISTE: ueber dem Namen ist so viel Platz wie an der Seite', (tester, st) async {
