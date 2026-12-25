@@ -320,7 +320,7 @@ extension _Gruppen on _HomeState {
               ['std', 'off', '1h', '24h', '7d'],
               [t('chatFristStd'), t('off'), t('h1'), t('h24'), t('d7')],
               _fristSchluesselVon(g.fristSekunden),
-              (v) => unawaited(st.setzeChatFrist(
+              (v) => unawaited(_stelleFristUm(
                   g.id, v == 'std' ? null : (_fristen[v] ?? Duration.zero))),
             ),
           ),

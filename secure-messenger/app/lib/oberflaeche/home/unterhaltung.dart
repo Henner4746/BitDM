@@ -475,6 +475,19 @@ extension _Unterhaltung on _HomeState {
     );
   }
 
+  /// Stellt die Frist um — fuer die Uhr, das Infoblatt, das Gruppenblatt und
+  /// "/timer". false: es ging nicht (etwa: den Chat gibt es nicht mehr), und
+  /// das steht dann da. Sonst saehe es aus, als waere sie gesetzt.
+  Future<bool> _stelleFristUm(String cid, Duration? frist) async {
+    try {
+      await st.setzeChatFrist(cid, frist);
+      return true;
+    } catch (_) {
+      _hinweis(t('chat_bedienung.frist_fehler'));
+      return false;
+    }
+  }
+
   /// Die Auswahl hinter der Uhr: dieselben fuenf Werte wie im Schloss-Blatt
   /// und bei "/timer".
   void _waehleFrist(String cid) {
@@ -520,15 +533,8 @@ extension _Unterhaltung on _HomeState {
                       key: ValueKey('frist-$k'),
                       onTap: () async {
                         Navigator.pop(ctx);
-                        try {
-                          await st.setzeChatFrist(
-                              cid, k == 'std' ? null : (_fristen[k] ?? Duration.zero));
-                        } on MessengerException {
-                          // Etwa: den Chat gibt es inzwischen nicht mehr.
-                          // Nicht still schlucken — sonst sieht es aus, als
-                          // waere die Frist gesetzt.
-                          _hinweis(t('chat_bedienung.frist_fehler'));
-                        }
+                        await _stelleFristUm(
+                            cid, k == 'std' ? null : (_fristen[k] ?? Duration.zero));
                       },
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),

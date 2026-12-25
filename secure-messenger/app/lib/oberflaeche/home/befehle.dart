@@ -215,7 +215,7 @@ extension _Befehle on _HomeState {
           _hinweis(t('cmdTimerBad'));
           return false;
         }
-        await st.setzeChatFrist(cid, fristen[arg]);
+        if (!await _stelleFristUm(cid, fristen[arg])) return false;
         _hinweis('${t('selfDestruct')}: ${fristText(st.fristFuer(cid))}');
         return true;
       case 'verify':
