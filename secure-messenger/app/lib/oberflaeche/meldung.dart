@@ -31,15 +31,24 @@ class Melder {
   static OverlayEntry? _obenauf;
 
   /// EINE MELDUNG ERSETZT DIE VORIGE, sonst stuende noch der alte Satz da.
+  ///
+  /// [bleibt]: sie geht nicht von selbst weg, sondern erst mit [aktion].
   void melde(String text,
-      {Duration dauer = const Duration(seconds: 4), SnackBarAction? aktion}) {
+      {Duration dauer = const Duration(seconds: 4),
+      SnackBarAction? aktion,
+      bool bleibt = false}) {
+    assert(!bleibt || aktion != null, 'ohne Knopf ginge sie nie wieder weg');
     raeume();
     if (_streifen?.mounted ?? false) _streifen!.clearSnackBars();
     final n = _navigator;
     if (n != null && n.mounted && n.canPop()) {
       final e = OverlayEntry(
           builder: (_) => _Obenauf(
-              text: text, dauer: dauer, aktion: aktion, thema: _thema, fertig: raeume));
+              text: text,
+              dauer: bleibt ? null : dauer,
+              aktion: aktion,
+              thema: _thema,
+              fertig: raeume));
       _obenauf = e;
       n.overlay?.insert(e);
       return;
@@ -50,7 +59,7 @@ class Melder {
         duration: dauer,
         action: aktion,
         // Sonst bliebe eine mit Knopf stehen, bis jemand sie wegwischt.
-        persist: false));
+        persist: bleibt));
   }
 
   /// Nimmt weg, was ueber einem Fenster steht: beim Sperren und Loeschen.
@@ -71,7 +80,8 @@ class _Obenauf extends StatefulWidget {
   });
 
   final String text;
-  final Duration dauer;
+  /// Null: bis jemand den Knopf drueckt.
+  final Duration? dauer;
   final SnackBarAction? aktion;
   final ThemeData thema;
   final VoidCallback fertig;
@@ -81,17 +91,17 @@ class _Obenauf extends StatefulWidget {
 }
 
 class _ObenaufState extends State<_Obenauf> {
-  late final Timer _ende = Timer(widget.dauer, widget.fertig);
+  Timer? _ende;
 
   @override
   void initState() {
     super.initState();
-    _ende;
+    if (widget.dauer case final d?) _ende = Timer(d, widget.fertig);
   }
 
   @override
   void dispose() {
-    _ende.cancel();
+    _ende?.cancel();
     super.dispose();
   }
 
