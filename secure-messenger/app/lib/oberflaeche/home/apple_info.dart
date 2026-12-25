@@ -619,9 +619,20 @@ extension _AppleInfo on _HomeState {
               key: const ValueKey('start-mitbenutzen')),
         ),
         const SizedBox(height: 6),
+        // EIN SCHALTER WIE UEBERALL, kein leeres Kaestchen wie auf einer Webseite.
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _buehneKnopf),
-          child: Column(children: _torBeimStart()),
+          child: Column(children: [
+            ..._gruppiert([
+              _appleSchalterZeile(t('torTitle'), st.torBeimStart,
+                  () => st.waehleTorBeimStart(!st.torBeimStart),
+                  key: const ValueKey('tor-beim-start')),
+            ]),
+            if (st.torBeimStart) ...[
+              const SizedBox(height: 6),
+              leise(t('n_sicher.torBeimStart'), key: const ValueKey('tor-beim-start-text')),
+            ],
+          ]),
         ),
         if (_einladungen.wartend == null) ...[
           const SizedBox(height: 4),

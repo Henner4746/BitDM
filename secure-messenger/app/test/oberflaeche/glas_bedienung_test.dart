@@ -357,13 +357,14 @@ void main() {
     final griff = tester.ensureSemantics();
     await auf(tester, wo: TargetPlatform.macOS, () async {
       await tippe(tester, ben.first);
-      final felder = Feldnamen.lies(tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+      final felder = Feldnamen.lies(tester.binding.renderViews.first);
       final namen = [for (var i = 2; i < felder.length; i += 3) felder[i]];
       expect(namen, containsAll([textFuer('de', 'search'), textFuer('de', 'message')]));
       // Und wo es liegt: der Mac findet es daran wieder.
       final i = namen.indexOf(textFuer('de', 'message')) * 3;
       final feld = tester.getRect(mit('schreibfeld'));
-      expect(feld.inflate(4).contains(Offset(felder[i] as double, felder[i + 1] as double)), isTrue);
+      expect(feld.inflate(4).contains(Offset(felder[i] as double, felder[i + 1] as double)), isTrue,
+          reason: '$felder, das Feld liegt bei $feld');
     });
     griff.dispose();
   });

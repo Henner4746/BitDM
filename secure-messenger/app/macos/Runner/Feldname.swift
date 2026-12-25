@@ -34,14 +34,17 @@ enum Feldname {
   private static let einmal: Void = {
     typealias Art = @convention(c) (AnyObject, Selector) -> AnyObject?
     let s = #selector(NSView.accessibilityLabel)
-    // Das Feld selbst, und der Schreiber, solange die Marke darin steht.
-    for klasse in ["FlutterTextField", "FlutterTextInputPlugin"] {
+    // Das Feld selbst, seine Zelle (sie antwortet, solange niemand darin schreibt) und der
+    // Schreiber, sobald die Marke darin steht.
+    for klasse in ["FlutterTextField", "FlutterTextFieldCell", "FlutterTextInputPlugin"] {
       guard let k = NSClassFromString(klasse), let m = class_getInstanceMethod(k, s) else { continue }
       let sonst = unsafeBitCast(method_getImplementation(m), to: Art.self)
       let neu: @convention(block) (AnyObject) -> AnyObject? = { o in
         let feld: NSView?
         if klasse == "FlutterTextField" {
           feld = o as? NSView
+        } else if klasse == "FlutterTextFieldCell" {
+          feld = (o as? NSCell)?.controlView
         } else {
           let c = NSSelectorFromString("client")
           feld = o.responds(to: c) ? o.perform(c)?.takeUnretainedValue() as? NSView : nil

@@ -30,10 +30,13 @@ abstract final class Feldnamen {
   }
 
   static void _sieh() {
-    if (!SemanticsBinding.instance.semanticsEnabled) return;
+    if (!SemanticsBinding.instance.semanticsEnabled) {
+      _zuletzt = const [];
+      return;
+    }
     final jetzt = <Object>[
       for (final v in RendererBinding.instance.renderViews)
-        if (v.owner?.semanticsOwner?.rootSemanticsNode case final wurzel?) ...lies(wurzel),
+        ...lies(v),
     ];
     if (listEquals(jetzt, _zuletzt)) return;
     _zuletzt = jetzt;
@@ -50,15 +53,19 @@ abstract final class Feldnamen {
     }
   }
 
-  /// Alle Textfelder unter [wurzel]: Mitte waagerecht und senkrecht in Punkten des Fensters,
+  /// Alle Textfelder in [ansicht]: Mitte waagerecht und senkrecht in Punkten des Fensters,
   /// dann der Name, eins hinter dem anderen.
   @visibleForTesting
-  static List<Object> lies(SemanticsNode wurzel) {
+  static List<Object> lies(RenderView ansicht) {
+    final wurzel = ansicht.owner?.semanticsOwner?.rootSemanticsNode;
+    if (wurzel == null || ansicht.size.isEmpty) return const [];
+    // Am Mac rechnet der Vorlesebaum in Bildpunkten, im Test in Punkten.
+    final dichte = wurzel.rect.width / ansicht.size.width;
     final aus = <Object>[];
     void geh(SemanticsNode n, Matrix4 bisher) {
       final d = n.getSemanticsData();
       if (d.flagsCollection.isTextField) {
-        final mitte = MatrixUtils.transformRect(bisher, n.rect).center;
+        final mitte = MatrixUtils.transformRect(bisher, n.rect).center / dichte;
         final name = d.label.isNotEmpty ? d.label : d.hint;
         aus.addAll([mitte.dx.roundToDouble(), mitte.dy.roundToDouble(), name]);
       }
@@ -68,7 +75,6 @@ abstract final class Feldnamen {
       });
     }
 
-    // Die Wurzel selbst rechnet nur in Bildpunkte um.
     geh(wurzel, Matrix4.identity());
     return aus;
   }

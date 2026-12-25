@@ -73,6 +73,14 @@ Programm von Apple: schwebende Seitenleiste, Kopf und Schreibzeile aus Glas,
 Systemschrift, SF Symbols, die Farben des Macs. Hell und Dunkel folgen dem System,
 auch im Lauf.
 
+**Die Seitenleiste** reicht ab macOS 27 bis an den Rand des Fensters, mit einer feinen Linie
+zum Inhalt, wie in Apples Programmen dort. Auf macOS 26 schwebt sie mit Abstand und runden
+Ecken (`GlasStand.buendig`; auf 26 selbst hat das niemand gesehen).
+
+**Bewusst anders als Apple:** Die Einstellungen haben kein eigenes Fenster, sondern stehen neben
+der Seitenleiste, erreichbar auch mit Befehl-Komma. BitDM hat nur ein Fenster, und dieselbe
+Seite gibt es so auf allen Geräten. Unten in der Leiste stehen dafür drei Reiter mit Wort.
+
 **Das Glas ist Apples echtes Material** (`NSGlassEffectView`), kein nachgemachtes
 Verwischen, und es liegt ÜBER dem Inhalt. Drei Schichten im Stapel:
 
@@ -95,7 +103,9 @@ nichts, und AppKit bietet nichts anderes an. Von derselben Probe ist die Kurve a
 geradlinig zum Grund, null zehn Punkt hinter der Leiste, 85 % am Fensterrand. Zwei Dinge
 macht BitDM anders:
 
-* **Neben den Kapseln** verschwimmt der Inhalt auch. Sonst stünden dort halbe Wörter.
+* **Neben den Kapseln** verschwimmt der Inhalt auch, ein wenig (drei Punkt). Sonst stünden
+  dort halbe Wörter; mit mehr franste ein Foto über seine Kante hinaus aus. Auf Seiten, über
+  denen nichts schwebt, blendet er nur aus.
 * **Unter den Kapseln** ist der Rand ausgespart. Dort ist der Inhalt nur ein wenig weich
   (keine Buchstaben unter der Schrift, aber die Formen eines Fotos) und in der Helligkeit
   gedämpft, in der Farbe nicht: hell um 36 %, dunkel um 64 %. Mehr Dämpfung nimmt dem
@@ -121,10 +131,9 @@ der Seitenleiste:
 | --- | --- | --- |
 | Name im Kopf | 6,6 : 1 | 10,8 : 1 |
 | Unterzeile im Kopf | 4,7 : 1 | 5,4 : 1 |
-| „Nachricht“ im leeren Feld | 4,7 : 1 | 5,3 : 1 |
-| Vorschau in der Seitenleiste | 5,4 : 1 | 5,7 : 1 |
+| „Nachricht“ im leeren Feld (25.12.) | 4,5 : 1 | 5,4 : 1 |
+| Vorschau in der bündigen Seitenleiste (25.12.) | 5,2 : 1 | 5,7 : 1 |
 | Platzhalter im Suchfeld | 4,6 : 1 | 4,9 : 1 |
-| Gewählter Filter „Alle“ | 5,8 : 1 | 13,0 : 1 |
 | „Löschen“ in Rückfrage | 4,7 : 1 | 4,7 : 1 |
 | „Für mich löschen“ im Menü | 5,6 : 1 | 5,8 : 1 |
 | Zeichen im Glas (Mikrofon), verlangt sind 3 : 1 | 4,3 : 1 | 8,1 : 1 |
@@ -139,10 +148,9 @@ und steht im Test „KONTRAST AUF GLAS“.
 zwischen größtem und kleinstem Farbkanal, Mitte): hell 50, dunkel 43. Mit einem deckenden
 Band darunter waren es 4 und 3.
 
-**Flüssig, gemessen** in der Release-Fassung auf einem M2 Pro mit 120 Hz: beim Rollen
-durch den Verlauf 725 Bilder in sechs Sekunden, keins ausgelassen. Bauen in der Mitte
-0,2 ms, 99 von 100 Bildern unter 1,2 ms; Zeichnen in der Mitte 1,4 ms und unter 3,6 ms,
-rund die Hälfte davon ist der weiche Rand. In Ruhe kein einziges Bild; steht die
+**Flüssig, gemessen** in der Release-Fassung auf einem M2 Pro mit 120 Hz (25.12.2026): beim
+Rollen durch den Verlauf Bauen in der Mitte 0,2 ms, 99 von 100 Bildern unter 0,9 ms;
+Zeichnen in der Mitte 1,5 ms und unter 2,0 ms. In Ruhe kein einziges Bild; steht die
 Schreibmarke im Feld, zwei in der Sekunde, wie in jedem Thema.
 
 **Fallen:**
@@ -162,7 +170,7 @@ Schreibmarke im Feld, zwei in der Sekunde, wie in jedem Thema.
   aus und kosteten beim Rollen fast das Dreifache (9,6 statt 3,6 ms).
 * **Im schmalen Fenster ist die Liste der Inhalt** und liegt unter der Glasebene. Eigenes
   Glas darin (`_glasForm`) läge über den Wörtern.
-* **Glas auf Glas** (Filter, Reiter und „Neu“ auf der Seitenleiste) braucht einen
+* **Glas auf Glas** (Reiter und „Neu“ auf der Seitenleiste) braucht einen
   zweiten `NSGlassEffectContainerView`. In demselben geht das obere im unteren auf.
 * **Meldungen überholen sich.** Baut sich das Fenster um, wartet Flutter in einer
   Schleife in der Schleife, und was davor losging, kommt danach an. Deshalb zählt
@@ -181,9 +189,14 @@ Bilder und Bildzeiten: `tools/apple_glas.sh`. Rechnen und Schalten prüft
 
 ### Menüs
 
-„Einstellungen …“ (Befehl-Komma) und „BitDM-Hilfe“ (Befehl-?) stehen in `MainMenu.xib`
-und fragen über `FensterKanal.zeige` in Dart nach der Seite. Gesperrt, in der Einrichtung
-oder unter einem offenen Blatt geschieht nichts (`_ausDemMenue`).
+„Einstellungen …“ (Befehl-Komma) und „BitDM-Hilfe“ stehen in `MainMenu.xib`, holen das
+Fenster nach vorn, auch aus dem Dock, und fragen über `FensterKanal.zeige` in Dart nach der
+Seite. Gesperrt, in der Einrichtung oder unter einem offenen Blatt geschieht nichts
+(`_ausDemMenue`).
+
+**Die Hilfe hat kein eigenes Kürzel.** In der Datei steht Befehl-?, wie in Apples Vorlage. Das
+nimmt sich aber macOS für sein eigenes „Hilfemenü anzeigen“ (Systemeinstellungen → Tastatur →
+Kurzbefehle, ab Werk an): es klappt das Menü auf, und dort steht „BitDM-Hilfe“.
 
 ### Menüleiste
 
@@ -203,6 +216,10 @@ Punkte zeigt. `macos/Runner/VerdecktesFeld.swift` antwortet stattdessen wie Appl
 eigenes Passwortfeld, solange die Schreibmarke in einem verdeckten Feld steht. Nach
 einer neuen Flutter-Fassung nachsehen: `tools/apple_felder.swift`.
 
+**Den Namen eines Textfelds** verschweigt Flutter ihnen am Mac ebenso, VoiceOver sagte überall
+nur „Textfeld“. `lib/core/feldnamen.dart` sagt dem Mac, wo welches Feld liegt, und
+`macos/Runner/Feldname.swift` gibt den Namen weiter. Nur, solange jemand zuhört.
+
 ### Touch ID und Face ID
 
 Einstellungen → Zugriff, nur auf Geräten mit Sensor. Eine Datei für Mac und iPhone:
@@ -214,6 +231,9 @@ dazu, gilt das Fach nicht mehr, dann hilft das App-Passwort oder die zwölf Wör
 Auf dem iPhone fragt iOS beim ersten Mal, ob BitDM Face ID benutzen darf
 (`NSFaceIDUsageDescription`). Wer nein sagt oder kein Gesicht eingerichtet hat, bekommt in
 BitDM den Grund und den Weg in die Einstellungen.
+
+**Beim Öffnen fragt Face ID einmal von selbst**, wie bei jeder App damit. Nach „Abbrechen“ oder
+einem fremden Gesicht nur noch auf Tipp (`_frageBioVonSelbst`).
 
 * **Der Simulator kann nur die halbe Frage.** `evaluateAccessControl` antwortet dort mit „This
   call is not supported on iOS Simulator“ (iOS 27.3). In Bauten für den Simulator, und nur
@@ -236,6 +256,20 @@ wie am Mac, nur größer. Weiche dafür ist `appleHand` (`lib/core/glas.dart`); 
 Werten stehen als `mass(mac, hand)` im Code. Der Aufbau steht in
 `lib/oberflaeche/home/apple_hand.dart`.
 
+**Was anders ist als am Mac, weil es auf dem iPhone anders ist:**
+
+* **Gedrückt halten** (`apple_halten.dart`): die Blase oder die Zeile bleibt scharf stehen, alles
+  andere wird weich und dunkler, die Reaktionen liegen darüber, die Befehle darunter. Reicht die
+  Höhe nicht, rücken sie daneben.
+* **Ein Blatt über die ganze Höhe ist kein Glas** (`apple_bogen.dart`): es schließt an die Ränder
+  an, und sein Grund deckt. Glas sind nur die Knöpfe oben. So sind auch Umfrage, Gruppe, Name
+  und Passwort gebaut: links schließen, rechts der Haken, beide immer über der Tastatur. Ein
+  halbes Blatt schwebt und ist Glas; wird es fast so hoch wie der Schirm, wechselt es von selbst.
+* **Einrichtung und Sperre ohne Karte**, die Knöpfe fest unten. Mit offener Tastatur bleiben auf
+  der Sperre nur Feld, Meldung und Knopf.
+* **Kein Ring um das Feld**, in dem man schreibt, und runde Haken.
+* **Der Pfeil nach unten** kommt nur, solange man nach unten rollt oder Neues wartet.
+
 **Drei Schichten wie am Mac, mit zwei Unterschieden** (`lib/oberflaeche/glas_ebene.dart`,
 `ios/Runner/GlasEbene.swift`):
 
@@ -250,26 +284,20 @@ anders als am Mac, auch auf das, was Flutter zeichnet: eine leere, durchsichtige
 liegt über dem Inhalt, und iOS verwischt ihn. Er nimmt ihm aber kaum etwas. Zwei Dinge macht
 BitDM dazu (`lib/oberflaeche/glas_rand.dart`):
 
-* `GlasSchwund` blendet zum Grund aus. Im Chat dieselbe Gerade wie am Mac (85 % am Rand). Auf
-  den anderen Seiten bleibt hinter dem kleinen Titel noch 5 % übrig: er steht ohne eigenes
-  Glas, wie bei Apple, und eine Kapsel läge als Deckel auf den Namen der Liste.
-* `GlasWeich` macht den Inhalt direkt unter den Kapseln weich, kräftiger in der Farbe und im
-  Dunkeln dunkler. Keine Buchstaben im Glas, aber die Farben eines Fotos.
+* `GlasSchwund` blendet zum Grund aus, bis an die Kante der Kapseln fast ganz und auf den
+  Punkten davor schnell: neben ihnen bleibt kein Buchstabe stehen. **Unter den Kapseln ist es
+  ausgespart.** Hinter dem kleinen Titel der anderen Seiten bleiben 5 % übrig: er steht ohne
+  eigenes Glas, wie bei Apple, und eine Kapsel läge als Deckel auf den Namen der Liste.
+* `GlasWeich` dämpft den Inhalt unter den Kapseln und macht ihre Mitte ein wenig weich. **Ein
+  Ring von neun Punkt am Rand bleibt scharf:** dort sitzt Apples Linse, und aus Nebel kann sie
+  nichts biegen. Mit einem Nebel über die ganze Kapsel färbte das Glas nur noch. Prüfen mit
+  schrägen Streifen, senkrechte zeigen an der langen Kante keine Brechung.
 
 **Lesbarkeit, gemessen** am 25.12.2026 im Simulator (iPhone 17 und SE, iOS 27.3), mit einem
 weißen, einem schwarzen und einem bunten Foto genau unter dem Glas, jeweils der schlechteste
 Fall:
 
-| Auf dem Glas | dunkel | hell |
-| --- | --- | --- |
-| Name im Kopf | 6,3 : 1 | 10,6 : 1 |
-| Unterzeile im Kopf | 4,5 : 1 | 5,6 : 1 |
-| „Nachricht“ im leeren Feld | 4,9 : 1 | 5,7 : 1 |
-| Zeichen im Glas (Mikrofon), verlangt sind 3 : 1 | 6,0 : 1 | 10,1 : 1 |
-| Uhr in der Statusleiste | 6,9 : 1 | 8,1 : 1 |
-
-Farbigkeit in den Kapseln vor dem bunten Foto (Abstand zwischen größtem und kleinstem
-Farbkanal, Mitte): 28 bis 44, am Mac sind es 43 bis 50.
+@@MESSUNG@@
 
 **Schrift folgt der Textgröße des iPhones** und zusätzlich der Einstellung in BitDM. Sie wächst
 wie bei Apple, um fast gleich viele Punkte statt im gleichen Verhältnis (`AppleSkalierer`):
@@ -292,6 +320,16 @@ reduzieren“ lässt Seiten springen statt fahren. VoiceOver ist nicht mit Ton g
   iOS einen zweiten weichen Rand gibt. `FremdeRaender` schaltet ihn ab.
 * Was in Swift abgefragt wird, muss vor dem ersten Bild von Dart angemeldet sein
   (`GlasKanal.melde`), danach fragt Flutter die Fabrik nicht mehr.
+* **`Offstage` nimmt den Fokus nicht weg.** Die Liste unter einem Chat bleibt im Baum; ohne
+  `ExcludeFocus` landete das Getippte im verdeckten Suchfeld.
+* **Kein Behälter für die Vorlesefunktion in einer verdeckten Seite** (`_vorgelesen`): ändert
+  sich dort etwas, wirft Flutter 3.44.8 in `_buildSemanticsSubtree`, aber nur manchmal.
+* **Alles, was iOS über BitDM legt** (Dateivorschau, Teilen, Speichern), geht über
+  `FensterKanal.zeige`. Nur so kann es beim Sperren weg. Die Vorschau liegt ÜBER BitDM
+  (`overFullScreen`): an seiner Stelle meldete Flutter „weggelegt“, und BitDM sperrte sich bei
+  jedem Ansehen.
+* **Hell und Dunkel beim Tippen:** Flutter sagt der Tastatur ihr Aussehen nur beim Öffnen, den
+  Wechsel übernimmt `GlasKanal.faerbeTastatur`.
 
 Rechnen und Schalten prüft `test/oberflaeche/glas_hand_test.dart`. Ob es gut aussieht, zeigt
 nur der Simulator.
