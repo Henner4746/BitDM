@@ -67,7 +67,7 @@ void main() {
       await warte(tester, 600);
       await tester.tap(find.text('OK'));
       await warte(tester, 600);
-      await tester.tap(find.text('OK'));
+      await tester.tap(find.text('Übernehmen'));
       await warte(tester, 600);
       expect(kern.verlauf.single.geplantFuer, isNotNull);
       expect(zeileMit(ehrlich), findsOneWidget);
@@ -93,7 +93,7 @@ void main() {
         await warte(tester, 600);
         await tester.tap(find.text('OK'));
         await warte(tester, 600);
-        await tester.tap(find.text('OK'));
+        await tester.tap(find.text('Übernehmen'));
         await warte(tester, 1200);
         expect(zeileMit(ehrlich), findsOneWidget);
         final meldung = tester.getRect(find.descendant(
@@ -194,6 +194,46 @@ void main() {
       });
     }
 
+    for (final (stand, satz) in [
+      ('gesendet', 'Zu spät. Diese Nachricht ist schon gesendet.'),
+      ('unterwegs', 'Zu spät. Diese Nachricht ist vielleicht schon unterwegs.'),
+      ('weg', 'Diese Nachricht gibt es hier nicht mehr.'),
+    ]) {
+      for (final tun in ['weg', 'zeit']) {
+        testWidgets('ZU SPAET, UND DER SATZ STIMMT: $stand, ${tun == 'weg' ? 'Loeschen' : 'Zeit aendern'}',
+            (tester) async {
+          await auf(tester);
+          kern.verlauf.addAll([kern.baue('Hallo', id: 'h'), geplante('a', 2)]);
+          await oeffnePartner(tester);
+          await tester.tap(leiste);
+          await warte(tester, 600);
+          await tippeAuf(tester, 'geplant-$tun-a');
+          // Waehrend die Frage offen steht, ist ihre Zeit um.
+          final m = kern.verlauf.removeLast();
+          kern.zuSpaet = true;
+          if (stand != 'weg') {
+            final um = DateTime.now().subtract(const Duration(minutes: 1)).toUtc();
+            kern.verlauf.add(Message(
+                id: m.id, chatId: m.chatId, senderId: m.senderId, text: m.text,
+                isMine: true, timestamp: um, geplantFuer: um,
+                status: stand == 'gesendet' ? MessageStatus.sent : MessageStatus.sending));
+          }
+          if (tun == 'weg') {
+            await tester.tap(find.byKey(const ValueKey('fuer-mich-ja')));
+          } else {
+            await tester.tap(find.text('OK'));
+            await warte(tester, 600);
+            await tester.tap(find.text('Übernehmen'));
+          }
+          await warte(tester, 600);
+          expect(find.text(satz), findsOneWidget);
+          expect(find.text('Nachricht gelöscht'), findsNothing);
+          expect(kern.verlauf.any((m) => m.id == 'a'), stand != 'weg');
+          await warte(tester, 8000);
+        });
+      }
+    }
+
     testWidgets('ZEIT AENDERN', (tester) async {
       await auf(tester);
       kern.verlauf.add(geplante('a', 50));
@@ -204,7 +244,7 @@ void main() {
       await tippeAuf(tester, 'geplant-zeit-a');
       await tester.tap(find.text('OK'));
       await warte(tester, 600);
-      await tester.tap(find.text('OK'));
+      await tester.tap(find.text('Übernehmen'));
       await warte(tester, 600);
       // Vorbelegt mit dem alten Zeitpunkt, auf die Minute.
       final neu = kern.verlauf.single.geplantFuer!;

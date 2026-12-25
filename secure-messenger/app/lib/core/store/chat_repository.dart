@@ -1167,8 +1167,11 @@ class ChatRepository {
   /// `faellig` BLEIBT AUCH DANN GESETZT: daran erkennt [setzeStatus], dass sie
   /// im Verlauf ans Ende gehoert. Und `sent_at` geht mit, sonst stuende beim
   /// Empfaenger die alte geplante Zeit.
+  ///
+  /// [auchFaellige]: auch eine, deren Zeit schon um ist. Das darf nur, wer weiss,
+  /// dass sie noch nicht hinausging (RealMessengerCore `_geplanteNochHier`).
   bool verschiebeGeplante(String chatId, String senderId, String id,
-      DateTime um, DateTime jetzt) {
+      DateTime um, DateTime jetzt, {bool auchFaellige = false}) {
     var ging = false;
     final t = um.toUtc().millisecondsSinceEpoch;
     db.transaction((raw) {
@@ -1183,7 +1186,7 @@ class ChatRepository {
             senderId,
             id,
             MessageStatus.sending.index,
-            jetzt.toUtc().millisecondsSinceEpoch,
+            auchFaellige ? 0 : jetzt.toUtc().millisecondsSinceEpoch,
           ]);
       ging = raw.updatedRows > 0;
     });

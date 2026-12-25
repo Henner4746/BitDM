@@ -427,11 +427,13 @@ abstract class MessengerCore {
   Future<List<Message>> getGeplante(String contactId);
 
   /// Verschiebt eine geplante Nachricht auf [um], ohne [um] geht sie gleich
-  /// hinaus. false: sie ist inzwischen schon draussen oder geloescht.
+  /// hinaus. false: sie ist inzwischen schon draussen, vielleicht unterwegs oder
+  /// geloescht. Ist ihre Zeit um, sie aber sicher noch hier, geht es weiter.
   Future<bool> verschiebeGeplante(String contactId, String messageId, DateTime? um);
 
-  /// Wie [loescheFuerMich], aber nur, solange die Nachricht noch geplant ist.
-  /// false: sie ist schon draussen oder geht gerade, und nichts wurde geloescht.
+  /// Wie [loescheFuerMich], aber nur, solange eine geplante Nachricht SICHER noch
+  /// hier ist, auch nach ihrer Zeit. false: sie ist schon draussen oder kann
+  /// unterwegs sein, und nichts wurde geloescht.
   Future<bool> loescheGeplante(String contactId, String messageId);
 
   /// Holt zurueck, was das letzte [loescheFuerMich] wegnahm — solange dessen

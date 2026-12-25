@@ -25,7 +25,7 @@ nichts. `appleHand` heißt „unter dem Finger“, gleich, von wem das Glas ist.
 
 Schrift, Zeichen und Shader stecken nicht in den Paketen für Mac und iPhone (`platforms:` in der
 `pubspec.yaml`). Der Browser holt die Schriften erst mit den Einstellungen, wo die Themenauswahl
-steht. Weckt Android BitDM ohne Bildschirm, kommen sie mit dem Fenster (`glas_start.dart`).
+steht; nur die Zeichen (72 KB) kommen gleich, sie stehen in jedem Thema vor den Menüpunkten. Weckt Android BitDM ohne Bildschirm, kommen sie mit dem Fenster (`glas_start.dart`).
 
 ## Das Glas
 

@@ -31,8 +31,7 @@ extension _Geplant on _HomeState {
         lastDate: jetzt.add(const Duration(days: 365)),
         helpText: t('scheduleTitle'));
     if (tag == null || !mounted) return null;
-    final zeit = await showTimePicker(
-        context: context, initialTime: TimeOfDay.fromDateTime(vorher));
+    final zeit = await _frageUhrzeit(TimeOfDay.fromDateTime(vorher));
     if (zeit == null || !mounted) return null;
     final um = DateTime(tag.year, tag.month, tag.day, zeit.hour, zeit.minute);
     if (!um.isAfter(DateTime.now())) {
@@ -41,6 +40,29 @@ extension _Geplant on _HomeState {
     }
     return um;
   }
+
+  /// Fragt nach einer Uhrzeit. JEDE UHRZEIT WIRD HIERUEBER ERFRAGT, damit sie
+  /// ueberall gleich aussieht.
+  ///
+  /// AUF DEUTSCH IMMER 24 STUNDEN, auch wenn das System eine 12-Stunden-Uhr meldet:
+  /// eine getippte 19 nahm "Spaeter senden" dann nicht an. Und mit eigenen
+  /// Woertern: sie richten sich nach der Sprache in BitDM, nicht nach dem System.
+  Future<TimeOfDay?> _frageUhrzeit(TimeOfDay start, {String? titel}) => showTimePicker(
+      context: context,
+      initialTime: start,
+      helpText: titel,
+      cancelText: t('cancel'),
+      confirmText: t('n_meldungen.uhrFertig'),
+      hourLabelText: t('n_meldungen.uhrStunde'),
+      minuteLabelText: t('n_meldungen.uhrMinute'),
+      errorInvalidText: t('n_meldungen.uhrFehler'),
+      builder: (ctx, uhr) {
+        final mq = MediaQuery.of(ctx);
+        return MediaQuery(
+            data: mq.copyWith(
+                alwaysUse24HourFormat: lang == 'de' || mq.alwaysUse24HourFormat),
+            child: uhr!);
+      });
 
   /// WANN GEPLANTES WIRKLICH HINAUSGEHT: das haengt am Geraet und an der
   /// Sperre, und niemand kaeme von selbst darauf.
@@ -165,11 +187,20 @@ extension _Geplant on _HomeState {
     } on MessengerException {
       // Etwa: den Chat gibt es inzwischen nicht mehr.
     }
-    if (!ging) {
-      _hinweis(t('n_zeit.geplantZuSpaet'));
-    } else if (um != null) {
-      _sageGeplant(um);
-    }
+    if (!ging) return _sageZuSpaet(cid, m.id);
+    if (um != null) _sageGeplant(um);
+  }
+
+  /// "SCHON GESENDET" NUR, WENN ES STIMMT. Hat der Versand begonnen und ist
+  /// nichts bestaetigt, weiss es niemand.
+  Future<void> _sageZuSpaet(String cid, String id) async {
+    final hinaus = await st.geplanteIstHinaus(cid, id);
+    if (!mounted) return;
+    _hinweis(t(switch (hinaus) {
+      true => 'n_zeit.geplantZuSpaet',
+      false => 'n_zeit.geplantUnterwegs',
+      null => 'n_verlauf.nachrichtWeg',
+    }));
   }
 
   /// Holt [m] zum Bearbeiten ins Schreibfeld. Was dort angefangen war, ist

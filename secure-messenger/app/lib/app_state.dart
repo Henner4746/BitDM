@@ -3690,7 +3690,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   }
 
   /// Verschiebt eine geplante Nachricht; ohne [um] geht sie gleich hinaus.
-  /// false: dafuer ist es zu spaet, sie ist schon weg.
+  /// false: dafuer ist es zu spaet ([geplanteIstHinaus]).
   Future<bool> verschiebeGeplante(String chatId, String messageId, DateTime? um) =>
       core.verschiebeGeplante(chatId, messageId, um);
 
@@ -3698,6 +3698,17 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// sie steht noch da.
   Future<bool> loescheGeplante(String chatId, String messageId) =>
       core.loescheGeplante(chatId, messageId);
+
+  /// Warum das nicht mehr ging: true, sie ist gesendet; false, sie kann schon
+  /// unterwegs sein; null, es gibt sie hier nicht mehr.
+  Future<bool?> geplanteIstHinaus(String chatId, String messageId) async {
+    try {
+      final da = await core.getEinzelne(chatId, {messageId});
+      return da.where((m) => m.id == messageId).firstOrNull?.status.istDraussen;
+    } on MessengerException {
+      return null;
+    }
+  }
 
   Future<bool> holeGeloeschteZurueck(String chatId, String messageId) =>
       core.holeGeloeschteZurueck(chatId, messageId);
