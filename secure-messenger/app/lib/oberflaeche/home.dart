@@ -832,6 +832,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _planeFernAnzeige();
     _uebernimmEinstellungen();
     _erinnereAnWoerter();
+    // NICHT NUR BEIM BAUEN: ohne Fenster zeichnet Flutter nichts.
+    _meldeLeiste();
     setState(() {});
     _frageBioVonSelbst();
   }
@@ -846,6 +848,28 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   final pwCtl2 = TextEditingController();
 
   final phraseCtl = TextEditingController();
+
+  /// Nur Mac: was das Zeichen in der Menueleiste zeigt.
+  ///
+  /// GESPERRT BLEIBT ES STEHEN, WIE ES WAR: die Einstellung liegt in der
+  /// Datenbank, und die ist dann zu. Aber es sagt, dass nichts ankommt, denn den
+  /// Sperrbildschirm sieht bei geschlossenem Fenster niemand.
+  void _meldeLeiste() {
+    if (!_amMac) return;
+    final gesperrt = st.gesperrt && st.hatIdentitaet;
+    final seit = st.hatIdentitaet && !gesperrt ? st.ohneNetzSeit : null;
+    unawaited(Fenster.menueleiste(
+        an: gesperrt ? null : st.hatIdentitaet && st.einstellungen.menueleiste,
+        oeffnen: t('n_apple.leisteOeffnen'),
+        beenden: t('n_apple.leisteBeenden'),
+        gesperrt: gesperrt,
+        hinweis: gesperrt
+            ? t('n_apple.leisteGesperrt')
+            // Ein kurzer Aussetzer ist keine Zeile wert.
+            : seit != null && DateTime.now().difference(seit) >= const Duration(minutes: 1)
+                ? t('n_apple.leisteOhneNetz').replaceFirst('{zeit}', zeitVon(seit))
+                : null));
+  }
 
   /// Schliesst alles, was ueber dem Bildschirm liegt, und vergisst, was
   /// eingetippt oder angezeigt war — beim Sperren und beim Loeschen.
@@ -952,6 +976,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     if (_fensterWeg &&
         (zustand == AppLifecycleState.resumed ||
             zustand == AppLifecycleState.inactive)) {
+      return;
+    }
+    // AM MAC HEISST `hidden` VON FLUTTER NUR, dass gerade nichts davon zu sehen
+    // ist, etwa hinter einem anderen Fenster. Weggelegt ist BitDM dort erst, wenn
+    // es FensterKanal.swift sagt ([Fenster.horche]). Bis 25.12.2026 lief die
+    // Sperrfrist schon beim Verdecken an, und beim Aufdecken hielt sie niemand an.
+    if (_amMac && !_fensterWeg && zustand == AppLifecycleState.hidden) {
+      st.fensterFokus(false);
       return;
     }
     // WICHTIG: `inactive` zaehlt NICHT als weggelegt.
@@ -1230,17 +1262,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _missNavigation();
 
     if (_glasHier) Glas.instanz.setze(an: _apple != null);
-    if (_amMac) {
-      // GESPERRT BLEIBT ES, WIE ES WAR: die Einstellung liegt in der
-      // Datenbank, und die ist dann zu. Sperrt sich BitDM bei geschlossenem
-      // Fenster, darf das Zeichen in der Menueleiste nicht verschwinden.
-      if (!st.gesperrt) {
-        unawaited(Fenster.menueleiste(
-            an: st.hatIdentitaet && st.einstellungen.menueleiste,
-            oeffnen: t('n_apple.leisteOeffnen'),
-            beenden: t('n_apple.leisteBeenden')));
-      }
-    }
+    _meldeLeiste();
 
     // "LIQUID GLASS" AUF DEM IPHONE reicht unter Uhr und Balken durch und rechnet selbst mit
     // der Tastatur (home/apple_hand.dart).
@@ -1284,7 +1306,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
               GeradeGeoeffnet(key: const ValueKey('auf-enroll'), child: enrollModal()),
             if (sheet && screen == 'chat')
               GeradeGeoeffnet(key: const ValueKey('auf-sheet'), child: encSheet()),
-            if (panic && screen == 'set')
+            if (_panikOffen)
               GeradeGeoeffnet(key: const ValueKey('auf-panik'), child: panicModal()),
             if (_teilenSichtbar)
               GeradeGeoeffnet(key: const ValueKey('auf-teilen'), child: teilenAuswahl()),

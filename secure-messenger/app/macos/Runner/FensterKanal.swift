@@ -42,6 +42,8 @@ final class FensterKanal {
         let felder = aufruf.arguments as? [String: Any] ?? [:]
         Menueleiste.instanz.setze(
           an: felder["an"] as? Bool ?? false,
+          gesperrt: felder["gesperrt"] as? Bool ?? false,
+          hinweis: felder["hinweis"] as? String,
           oeffnen: felder["oeffnen"] as? String ?? "BitDM",
           beenden: felder["beenden"] as? String ?? "Quit", fenster: fenster)
         antwort(nil)
@@ -65,7 +67,33 @@ final class FensterKanal {
   /// genuegt, steht bei Fenster.horche.
   private var zuletztDa = true
 
+  /// Ob der Mac selbst gesperrt ist oder gerade jemand anders daran arbeitet
+  /// (schneller Benutzerwechsel). Dann sieht das Fenster niemand, auch wenn es
+  /// offen ist, und die Sperrfrist laeuft.
+  private var macGesperrt = false
+
   private func horche(_ fenster: NSWindow) {
+    // Undokumentiert, aber seit vielen Fassungen der einzige Weg, davon zu
+    // erfahren. Bleibt die Meldung aus, gilt das Fenster eben als da.
+    let verteilt = DistributedNotificationCenter.default()
+    for (name, zu) in [("com.apple.screenIsLocked", true), ("com.apple.screenIsUnlocked", false)] {
+      verteilt.addObserver(
+        forName: Notification.Name(name), object: nil, queue: .main
+      ) { [weak self, weak fenster] _ in
+        self?.macGesperrt = zu
+        self?.pruefe(fenster)
+      }
+    }
+    let arbeit = NSWorkspace.shared.notificationCenter
+    for (name, zu) in [
+      (NSWorkspace.sessionDidResignActiveNotification, true),
+      (NSWorkspace.sessionDidBecomeActiveNotification, false),
+    ] {
+      arbeit.addObserver(forName: name, object: nil, queue: .main) { [weak self, weak fenster] _ in
+        self?.macGesperrt = zu
+        self?.pruefe(fenster)
+      }
+    }
     let mitte = NotificationCenter.default
     for name in [
       NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification,
@@ -86,7 +114,7 @@ final class FensterKanal {
 
   func pruefe(_ fenster: NSWindow?) {
     guard let f = fenster else { return }
-    let da = f.isVisible && !f.isMiniaturized && !NSApp.isHidden
+    let da = f.isVisible && !f.isMiniaturized && !NSApp.isHidden && !macGesperrt
     guard da != zuletztDa else { return }
     zuletztDa = da
     kanal?.invokeMethod("sichtbar", arguments: da)

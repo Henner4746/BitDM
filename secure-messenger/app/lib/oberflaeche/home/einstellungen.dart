@@ -157,7 +157,10 @@ extension _Einstellungen on _HomeState {
         const SizedBox(height: 3),
         toggleRow(
             t('n_apple.leiste'),
-            t('n_apple.leisteSub'),
+            sperrt
+                ? t(frist == 0 ? 'n_apple.leisteSubSofort' : 'n_apple.leisteSubFrist')
+                    .replaceFirst('{frist}', _fristWort(frist))
+                : t('n_apple.leisteSub'),
             st.einstellungen.menueleiste,
             () => st.setzeEinstellungen(st.einstellungen
                 .copyWith(menueleiste: !st.einstellungen.menueleiste))),
@@ -165,6 +168,9 @@ extension _Einstellungen on _HomeState {
       if (st.webPushAngeboten) ..._webPushZeile(),
     ];
   }
+
+  /// Die Sperrfrist ausgeschrieben, fuer einen Satz.
+  String _fristWort(int sekunden) => t(sekunden <= 60 ? 'n_apple.frist60' : 'n_apple.frist300');
 
   /// "Melden, wenn BitDM geschlossen ist" im Browser. NUR DA, WO DER RELAY ES
   /// ANBIETET, und ab Werk aus. Der Satz darunter nennt den fremden Dienst beim

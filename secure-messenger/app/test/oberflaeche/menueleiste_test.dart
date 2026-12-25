@@ -33,13 +33,27 @@ void main() {
   test('geschickt wird nur, was neu ist, auch eine andere Sprache', () async {
     await setze(true);
     await setze(true);
-    expect(rufe, [
-      {'an': true, 'oeffnen': 'auf', 'beenden': 'zu'}
-    ]);
+    expect(rufe.single, {
+      'an': true, 'oeffnen': 'auf', 'beenden': 'zu', 'gesperrt': false, 'hinweis': null,
+    });
     await setze(true, 'open');
     await setze(false, 'open');
     expect(rufe, hasLength(3));
     expect((rufe.last! as Map)['an'], isFalse);
+  });
+
+  test('gesperrt bleibt das Zeichen, wie es war', () async {
+    Future<void> gesperrt() => Fenster.menueleiste(
+        an: null, oeffnen: 'auf', beenden: 'zu', gesperrt: true, hinweis: 'Gesperrt');
+    await gesperrt();
+    expect(rufe, isEmpty, reason: 'es stand noch gar keines da');
+    await setze(true);
+    await gesperrt();
+    expect(rufe.last, containsPair('an', true));
+    expect(rufe.last, containsPair('gesperrt', true));
+    await setze(false);
+    await gesperrt();
+    expect(rufe.last, containsPair('an', false));
   });
 
   test('ohne Gegenseite passiert nichts', () async {
