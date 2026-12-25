@@ -723,7 +723,12 @@ class RealMessengerCore implements MessengerCore {
   /// Klartext auftaucht (etwa zurueckkopiert), fuer immer uebersehen.
   Future<RuheUmstellung> _stelleAltbestandUm() async {
     const nichts = RuheUmstellung(umgestellt: 0, offen: 0);
-    if (_imBrowser) return nichts;
+    if (_imBrowser) {
+      // Dort gibt es keinen Altbestand, aber womoeglich Dateien, die beim
+      // letzten Mal nicht mehr weggingen.
+      BrowserDateisystem.aktiv?.raeumeVerwaiste(_chats!.anhangPfade());
+      return nichts;
+    }
     final Uint8List wurzel;
     try {
       wurzel = _ruheKopie();
@@ -5294,6 +5299,8 @@ class RealMessengerCore implements MessengerCore {
     }
     final inhalt = chats.sicherungsInhalt()..addAll(sicherungDazu(chats, _prefs));
     if (mitDateien) {
+      // Sonst fehlten sie in der Sicherung, und niemand erfuehre es.
+      if (BrowserDateisystem.aktiv?.klemmt ?? false) throw const AnhangSpeicherKlemmt();
       // DIE DATEIEN SELBST — bis zur Grenze. Vorher standen nur die
       // Anleitungen darin, und die gehen nach 14 Tagen ins Leere.
       final dateien = <Map<String, Object?>>[];
@@ -6292,6 +6299,7 @@ class RealMessengerCore implements MessengerCore {
   Future<(AnhangEintrag, File)> _vorhandenerAnhang(String contactId, String messageId) async {
     final (eintrag, quelle) = _geholterAnhang(contactId, messageId);
     if (await quelle.exists()) return (eintrag, quelle);
+    if (BrowserDateisystem.aktiv?.klemmt ?? false) throw const AnhangSpeicherKlemmt();
     final neuHolbar = eintrag.senderId != myId &&
         _chats!.rezeptText(contactId, eintrag.senderId, messageId) != null;
     _setzeAnhang(eintrag, neuHolbar ? AnhangZustand.angekuendigt : AnhangZustand.weg);
@@ -6337,6 +6345,25 @@ class RealMessengerCore implements MessengerCore {
       throw const NotInitializedException();
     }
     return ziel;
+  }
+
+  @override
+  Stream<Uint8List> anhangStuecke(String contactId, String messageId) async* {
+    final (_, quelle) = await _vorhandenerAnhang(contactId, messageId);
+    if (!await RuheDatei.istVerschluesselt(quelle)) {
+      yield* quelle.openRead().map(Uint8List.fromList);
+      return;
+    }
+    final wurzel = _ruheKopie();
+    final lauf = _ruheLauf;
+    try {
+      await for (final s in RuheDatei.lies(quelle, wurzel)) {
+        if (lauf != _ruheLauf) throw const NotInitializedException();
+        yield s;
+      }
+    } finally {
+      wurzel.fillRange(0, wurzel.length, 0);
+    }
   }
 
   @override
@@ -8081,8 +8108,6 @@ class RealMessengerCore implements MessengerCore {
       // Im Browser wirft `Platform`; die Anhaenge sind da schon weg. Vorher
       // brach ein Wurf hier das ganze Loeschen ab — VOR dem Schluessel.
     }
-    // Im Browser geht das Loeschen in IndexedDB erst danach hinaus.
-    await BrowserDateisystem.aktiv?.festschreiben();
 
     await secretStore.delete();
 
@@ -8096,6 +8121,11 @@ class RealMessengerCore implements MessengerCore {
     _leitung.vergiss();
     _setzeVerbindung(ConnectionState.disconnected);
     abgeholtBis = null;
+
+    // IM BROWSER DIE DATEIEN ZULETZT, wenn alles andere schon getan ist. Dort
+    // liegen sie nur verschluesselt, der Schluessel ist weg, und IndexedDB
+    // antwortet, wann es will. Wirft nach einer Frist [BrowserDateienNochDa].
+    await BrowserDateisystem.aktiv?.vernichte();
   }
 
   /// Hinterlegt beim Relay, wohin angestossen werden soll.

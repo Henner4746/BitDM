@@ -12,6 +12,10 @@ const Map<String, Map<String, String>> texteNBrowser = {
         'There was already an identity in this browser. Get it back with your '
             '12 words. Contacts and messages come back with it.',
     'n_browser.neuAnfangen': 'Start over',
+    // Nach "Alles loeschen", wenn IndexedDB nicht mitspielte.
+    'n_browser.dateienNochDa':
+        'A few encrypted files are still in this browser. Reload the page and '
+            'BitDM deletes them.',
 
     // Der Schritt nach den zwoelf Woertern (home/browser_start.dart).
     'n_browser.passwortText':

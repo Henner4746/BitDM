@@ -92,7 +92,7 @@ extension _Einstellungen on _HomeState {
               children: [
             settingHead(t('n_sperre.empfangTitel'),
                 t(imBrowser
-                    ? st.einstellungen.webPush && st.webPushAngeboten
+                    ? st.webPushAn && st.webPushAngeboten
                         ? 'n_webtabs.empfangPush'
                         : 'n_sperre.empfangTab'
                     : _aufIphone
@@ -128,7 +128,7 @@ extension _Einstellungen on _HomeState {
   List<Widget> _webPushZeile() {
     final w = st.webPush!;
     String text(String k) => t(k).replaceAll('{dienst}', w.dienst);
-    final an = st.einstellungen.webPush;
+    final an = st.webPushAn;
     final fehlt = w.lage == WebPushLage.erstHomeBildschirm
         ? 'n_webtabs.pushHome'
         : st.faktoren.isEmpty

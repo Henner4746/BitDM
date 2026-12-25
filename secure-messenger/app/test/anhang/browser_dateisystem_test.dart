@@ -5,6 +5,7 @@
 // IndexedDB, Auswahl und `fetch` selbst prueft nur ein Browser
 // (tools/web_zwei_browser.py).
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -18,6 +19,12 @@ class Speicher implements DateiSpeicher {
   final zeilen = <String, DateiZeile>{};
   final stuecke = <(int, int), Uint8List>{};
   bool voll = false;
+
+  /// Loeschen scheitert (die Verbindung zu IndexedDB ist weg).
+  bool streikt = false;
+
+  /// Das Loeschen von allem antwortet nie.
+  bool haengt = false;
 
   Future<void> _kurz() => Future<void>.delayed(Duration.zero);
 
@@ -51,8 +58,18 @@ class Speicher implements DateiSpeicher {
   }
 
   @override
+  Future<void> vernichte() async {
+    if (haengt) await Completer<void>().future;
+    await _kurz();
+    if (streikt) throw const FileSystemException('IndexedDB', 'UnknownError');
+    zeilen.clear();
+    stuecke.clear();
+  }
+
+  @override
   Future<void> loesche(String pfad, int id) async {
     await _kurz();
+    if (streikt) throw const FileSystemException('IndexedDB', 'UnknownError');
     if (zeilen[pfad]?.id == id) zeilen.remove(pfad);
     stuecke.removeWhere((k, _) => k.$1 == id);
   }
@@ -234,6 +251,93 @@ void main() {
       await File('anhaenge/x').delete();
       expect(File('anhaenge/x').existsSync(), isFalse);
     }, ohne);
+  });
+
+  group('LOESCHEN, DAS SCHEITERT', () {
+    test('kommt an, und beim naechsten Start geht es weg', () => hier(() async {
+          for (final n in ['a', 'b', 'c']) {
+            await File('anhaenge/$n').writeAsBytes(zufall(10));
+          }
+          sp.streikt = true;
+          await expectLater(
+              File('anhaenge/a').delete(), throwsA(isA<FileSystemException>()));
+          expect(File('anhaenge/a').existsSync(), isFalse, reason: 'hier sofort weg');
+          File('anhaenge/b').deleteSync();
+          await d.festschreiben();
+          expect(sp.zeilen, hasLength(3), reason: 'dort noch nicht');
+
+          sp.streikt = false;
+          final neu = await BrowserDateisystem.oeffne(sp);
+          await IOOverrides.runWithIOOverrides(() async {
+            await File('anhaenge/frisch').writeAsBytes([1]);
+            // Nur an c haengt noch eine Nachricht. Was seit dem Start dazukam,
+            // steht noch nirgends und bleibt trotzdem.
+            neu.raeumeVerwaiste(['./anhaenge/c']);
+            await neu.festschreiben();
+            expect(sp.zeilen.keys, unorderedEquals(['anhaenge/c', 'anhaenge/frisch']));
+            neu.raeumeVerwaiste(const []);
+            await neu.festschreiben();
+            expect(sp.zeilen, hasLength(2), reason: 'nur einmal je Start');
+          }, neu);
+        }));
+
+    test('danach geht das naechste wieder', () => hier(() async {
+          await File('anhaenge/a').writeAsBytes([1]);
+          sp.streikt = true;
+          await expectLater(File('anhaenge/a').delete(), throwsA(anything));
+          sp.streikt = false;
+          await File('anhaenge/b').writeAsBytes([2]);
+          await File('anhaenge/b').delete();
+          expect(sp.zeilen.keys, ['anhaenge/a']);
+        }));
+  });
+
+  group('ALLES LOESCHEN', () {
+    test('auch, was das Verzeichnis nicht kennt', () => hier(() async {
+          await File('anhaenge/a').writeAsBytes(zufall(10));
+          sp.stuecke[(7, 0)] = Uint8List(3);
+          await File('zwischen/k').writeAsBytes([1]);
+          await d.vernichte();
+          expect(sp.zeilen, isEmpty);
+          expect(sp.stuecke, isEmpty);
+          expect(File('zwischen/k').existsSync(), isFalse);
+          await File('anhaenge/neu').writeAsBytes([1, 2]);
+          expect(sp.zeilen.keys, ['anhaenge/neu'], reason: 'danach geht es weiter');
+        }));
+
+    test('WER ANTWORTET NICHT: nach der Frist geht es weiter, und es steht da',
+        () => hier(() async {
+              await File('anhaenge/a').writeAsBytes(zufall(10));
+              sp.haengt = true;
+              await expectLater(
+                  d.vernichte(frist: const Duration(milliseconds: 30)),
+                  throwsA(isA<BrowserDateienNochDa>()));
+              expect(File('anhaenge/a').existsSync(), isFalse);
+              sp
+                ..haengt = false
+                ..streikt = true;
+              await expectLater(d.vernichte(), throwsA(isA<BrowserDateienNochDa>()));
+            }));
+
+    test('was gerade noch schreibt, legt danach nichts mehr ab', () => hier(() async {
+          final g = await File('anhaenge/halb').open(mode: FileMode.write);
+          await g.writeFrom(zufall(10));
+          await d.vernichte();
+          await expectLater(g.writeFrom([1]), throwsA(isA<FileSystemException>()));
+          await expectLater(g.close(), completes);
+          await d.festschreiben();
+          expect(sp.stuecke, isEmpty);
+          expect(sp.zeilen, isEmpty);
+        }));
+
+    test('auch wenn der Speicher beim Start nicht aufging', () async {
+      var weg = 0;
+      final ohne = await BrowserDateisystem.oeffne(null, vernichte: () async => weg++);
+      expect(ohne.klemmt, isTrue);
+      expect(d.klemmt, isFalse);
+      await ohne.vernichte();
+      expect(weg, 1);
+    });
   });
 
   test('was es nicht gibt, wirft wie auf dem Geraet', () => hier(() async {

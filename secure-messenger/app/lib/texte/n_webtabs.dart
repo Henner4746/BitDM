@@ -35,6 +35,16 @@ const Map<String, Map<String, String>> texteNWebtabs = {
             'invite link? Copy it first and paste it there.',
     'n_webtabs.pruefKeinFunk': 'Not available in the browser, only in the app.',
 
+    'n_webtabs.anhangKlemmt':
+        'The browser does not hand out the saved files right now. Reload the '
+            'page to get them back.',
+    'n_webtabs.teilenNochmal':
+        'The file is ready now. Tap “Share” once more.',
+    // Unter einer Sprachnachricht: abspielen kann BitDM sie im Browser nicht.
+    'n_webtabs.sprachSpeichern':
+        'BitDM cannot play it in the browser. Save it and open it with another '
+            'program.',
+
     // Meldungen bei geschlossenem BitDM (core/web_push.dart). {dienst} ist
     // Apple, Google oder Mozilla.
     'n_webtabs.pushTitel': 'Notify me while BitDM is closed',
@@ -92,6 +102,15 @@ const Map<String, Map<String, String>> texteNWebtabs = {
             'Woche. Hast du einen Einladungslink? Kopier ihn vorher und füg '
             'ihn dort ein.',
     'n_webtabs.pruefKeinFunk': 'Gibt es im Browser nicht, nur in der App.',
+
+    'n_webtabs.anhangKlemmt':
+        'Der Browser gibt die gespeicherten Dateien gerade nicht her. Lade die '
+            'Seite neu, dann sind sie wieder da.',
+    'n_webtabs.teilenNochmal':
+        'Die Datei ist jetzt bereit. Tippe noch einmal auf „Teilen“.',
+    'n_webtabs.sprachSpeichern':
+        'Im Browser kann BitDM sie nicht abspielen. Speichere sie und öffne sie '
+            'mit einem anderen Programm.',
 
     'n_webtabs.pushTitel': 'Melden, wenn BitDM geschlossen ist',
     'n_webtabs.pushSub':

@@ -9,8 +9,11 @@
 // Plattform-Plugin und laeuft ausserhalb eines Telefons nicht. Genau dafuer
 // gibt es die Schnittstelle in secret_store.dart.
 
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:bitdm/core/browser/dateisystem.dart';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -536,6 +539,25 @@ void main() {
       expect(a.core.hasIdentity, isFalse);
       expect(await a.core.initialize(), isFalse,
           reason: 'nach dem Loeschen muss die App wieder ins Onboarding');
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
+    test('IM BROWSER: antwortet der Dateispeicher nicht, ist der Schluessel trotzdem weg',
+        () async {
+      final a = nutzer('alice');
+      addTearDown(a.aufraeumen);
+      await a.starten();
+      await a.core.createIdentity();
+      Uint8List? schluesselBeimLoeschen = Uint8List(1);
+      BrowserDateisystem.aktiv = await BrowserDateisystem.oeffne(null, vernichte: () async {
+        schluesselBeimLoeschen = await a.tresor.read();
+        await Completer<void>().future;
+      });
+      addTearDown(() => BrowserDateisystem.aktiv = null);
+
+      await expectLater(a.core.wipeEverything(), throwsA(isA<BrowserDateienNochDa>()));
+      expect(schluesselBeimLoeschen, isNull, reason: 'erst der Schluessel, dann die Dateien');
+      expect(File(a.pfad).existsSync(), isFalse);
+      expect(a.core.hasIdentity, isFalse);
     }, timeout: const Timeout(Duration(minutes: 3)));
 
     test('danach laesst sich eine NEUE Identitaet anlegen', () async {

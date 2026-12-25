@@ -19,7 +19,9 @@
 // Stellen ohne Warten (`existsSync`, `listSync`, `deleteSync`), und IndexedDB
 // kann nur mit Warten. Beim Start wird deshalb einmal die Liste gelesen
 // ([BrowserDateisystem.oeffne]); geloescht wird sofort in der Liste und gleich
-// danach im Speicher ([BrowserDateisystem.festschreiben] wartet darauf).
+// danach im Speicher ([BrowserDateisystem.festschreiben] wartet darauf). Was dort
+// nicht wegging (Tab zu, IndexedDB streikt), raeumt der naechste Start
+// ([BrowserDateisystem.raeumeVerwaiste]).
 //
 // Reines Dart, ohne Browser: die Tests laufen auf dem Rechner. Die Schicht zu
 // IndexedDB ist dateisystem_web.dart.
@@ -53,6 +55,9 @@ abstract interface class DateiSpeicher {
 
   /// Stuecke, zu denen keine Zeile gehoert (abgebrochen, Tab zu).
   Future<void> raeumeAuf(Set<int> bekannt);
+
+  /// Der ganze Speicher auf einmal.
+  Future<void> vernichte();
 }
 
 /// Eine Datei, die der Browser hat und BitDM nur liest: vom Menschen gewaehlt.
@@ -66,6 +71,16 @@ abstract interface class LeseQuelle {
 /// denen man "voll" sonst erkennt (`osError`), gibt es hier nicht.
 class BrowserVoll extends FileSystemException {
   const BrowserVoll() : super('kein Platz mehr im Browser');
+}
+
+/// Nach "Alles loeschen" liegen die verschluesselten Dateien noch da: der
+/// Browser hat sie nicht hergegeben. Der Schluessel ist weg, und der naechste
+/// Start loescht sie (IdbSpeicher.vernichteAlles).
+class BrowserDateienNochDa implements Exception {
+  const BrowserDateienNochDa(this.grund);
+  final Object grund;
+  @override
+  String toString() => 'BrowserDateienNochDa: $grund';
 }
 
 class _Knoten {
@@ -85,7 +100,7 @@ class _Knoten {
 }
 
 base class BrowserDateisystem extends IOOverrides {
-  BrowserDateisystem._(this._speicher);
+  BrowserDateisystem._(this._speicher, this.klemmt, this._vernichte);
 
   /// Das Dateisystem dieses Tabs. Nur im Browser gesetzt
   /// (dateien_zugang_web.dart).
@@ -93,9 +108,12 @@ base class BrowserDateisystem extends IOOverrides {
 
   /// Liest das Verzeichnis. [speicher] null: alles nur im Arbeitsspeicher
   /// (privater Tab, in dem IndexedDB fehlt) — dann ueberlebt nichts, aber
-  /// senden und ansehen gehen.
-  static Future<BrowserDateisystem> oeffne(DateiSpeicher? speicher) async {
-    final d = BrowserDateisystem._(speicher);
+  /// senden und ansehen gehen. [vernichte]: wie sich der Speicher trotzdem
+  /// loeschen laesst, wenn er nur dieses Mal nicht aufging.
+  static Future<BrowserDateisystem> oeffne(DateiSpeicher? speicher,
+      {Future<void> Function()? vernichte}) async {
+    final d = BrowserDateisystem._(
+        speicher, speicher == null, vernichte ?? speicher?.vernichte);
     if (speicher == null) return d;
     final liste = await speicher.liste();
     for (final MapEntry(key: pfad, value: z) in liste.entries) {
@@ -103,6 +121,7 @@ base class BrowserDateisystem extends IOOverrides {
         ..laenge = z.laenge
         ..geaendert = DateTime.fromMillisecondsSinceEpoch(z.geaendert);
     }
+    d._altbestand = liste.keys.toSet();
     d._spaeter(() => speicher.raeumeAuf({for (final z in liste.values) z.id}));
     return d;
   }
@@ -117,15 +136,31 @@ base class BrowserDateisystem extends IOOverrides {
       pfad.startsWith('anhaenge/') && !pfad.startsWith('$klarOrdner/');
 
   final DateiSpeicher? _speicher;
+
+  /// Der dauerhafte Speicher ging bei diesem Start nicht auf. DANN HEISST
+  /// "gibt es nicht" NICHT "ist weg": die Datei kann beim naechsten Start
+  /// wieder da sein.
+  final bool klemmt;
+
+  final Future<void> Function()? _vernichte;
+
   final Map<String, _Knoten> _dateien = {};
   final Set<String> _ordner = {};
   final _zufall = Random.secure();
+
+  /// Was schon beim Start da lag, bis [raeumeVerwaiste] es durchgesehen hat.
+  Set<String> _altbestand = const {};
+
+  /// Zaehlt mit jedem [vernichte] weiter. Was davor angefangen hat, schreibt
+  /// danach nichts mehr.
+  var _lauf = 0;
 
   Future<void> _kette = Future.value();
 
   /// Haengt Arbeit am dauerhaften Speicher an, in der Reihenfolge der Aufrufe.
   Future<void> _spaeter(Future<void> Function() tun) {
-    final f = _kette.then((_) => tun());
+    final lauf = _lauf;
+    final f = _kette.then((_) async => lauf == _lauf ? await tun() : null);
     _kette = f.catchError((Object _) {});
     f.ignore();
     return f;
@@ -133,6 +168,39 @@ base class BrowserDateisystem extends IOOverrides {
 
   /// Fertig, wenn alles bis hierher Geloeschte und Geschriebene fest ist.
   Future<void> festschreiben() => _kette;
+
+  /// "Alles loeschen": die Dateien sind sofort weg, der Speicher als Ganzes
+  /// danach. Wartet NICHT auf das, was noch in der Schlange steht (es koennte
+  /// haengen), und hoechstens [frist]. Wirft [BrowserDateienNochDa].
+  Future<void> vernichte({Duration frist = const Duration(seconds: 5)}) async {
+    _lauf++;
+    _kette = Future.value();
+    for (final k in _dateien.values) {
+      k.ram.clear();
+    }
+    _dateien.clear();
+    _ordner.clear();
+    _altbestand = const {};
+    try {
+      await _vernichte?.call().timeout(frist);
+    } catch (e) {
+      throw BrowserDateienNochDa(e);
+    }
+  }
+
+  /// Loescht, was beim Start schon da lag und zu keinem Pfad aus [gebraucht]
+  /// gehoert: beim letzten Mal ging der Tab zu frueh zu, oder IndexedDB
+  /// scheiterte. Nur einmal je Start, denn was spaeter dazukommt, steht
+  /// womoeglich noch nirgends (ein Versand traegt sich erst am Ende ein).
+  void raeumeVerwaiste(Iterable<String> gebraucht) {
+    final bleibt = {for (final p in gebraucht) normal(p)};
+    final alt = _altbestand;
+    _altbestand = const {};
+    for (final p in alt) {
+      final k = _dateien[p];
+      if (k != null && !bleibt.contains(p)) _entferne(p, k);
+    }
+  }
 
   /// Stellt eine gewaehlte Datei unter einem eigenen Pfad hin. Zurueckgeben mit
   /// [vergiss].
@@ -178,10 +246,13 @@ base class BrowserDateisystem extends IOOverrides {
         id: _neueNummer(), dauerhaft: _speicher != null && dauerhaft(n));
   }
 
-  void _entferne(String n, _Knoten k) {
+  /// Weg ist die Datei sofort. Die Rueckgabe sagt, ob sie auch im Speicher
+  /// wegging; niemand muss darauf warten.
+  Future<void> _entferne(String n, _Knoten k) {
     _dateien.remove(n);
     k.ram.clear();
-    if (k.dauerhaft) _spaeter(() => _speicher!.loesche(n, k.id));
+    if (!k.dauerhaft) return Future.value();
+    return _spaeter(() => _speicher!.loesche(n, k.id));
   }
 
   bool _ordnerDa(String pfad) {
@@ -392,8 +463,7 @@ class BrowserDatei implements File {
 
   @override
   Future<FileSystemEntity> delete({bool recursive = false}) async {
-    deleteSync();
-    await _d.festschreiben();
+    await _d._entferne(BrowserDateisystem.normal(path), _d._hole(path));
     return this;
   }
 
@@ -407,9 +477,10 @@ class BrowserDatei implements File {
 /// Eine offene Datei. Geschrieben wird stueckweise: das angefangene Stueck steht
 /// im Arbeitsspeicher und geht hinaus, sobald ein anderes dran ist.
 class _Griff implements RandomAccessFile {
-  _Griff(this._d, this.path, this._k, this._schreibt);
+  _Griff(this._d, this.path, this._k, this._schreibt) : _lauf = _d._lauf;
 
   final BrowserDateisystem _d;
+  final int _lauf;
   final _Knoten _k;
   final bool _schreibt;
   var _pos = 0;
@@ -426,6 +497,7 @@ class _Griff implements RandomAccessFile {
 
   void _pruefe() {
     if (!_offen) throw FileSystemException('schon geschlossen', path);
+    if (_lauf != _d._lauf) throw FileSystemException('inzwischen geloescht', path);
   }
 
   @override
@@ -486,7 +558,7 @@ class _Griff implements RandomAccessFile {
 
   Future<void> _gibAus() async {
     final nr = _nr;
-    if (nr == null || !_schmutzig) return;
+    if (nr == null || !_schmutzig || _lauf != _d._lauf) return;
     final daten = Uint8List.fromList(Uint8List.sublistView(_puffer!, 0, _fuell));
     _schmutzig = false;
     if (_k.dauerhaft) {
@@ -591,7 +663,9 @@ class BrowserOrdner implements Directory {
       Stream.fromIterable(listSync(recursive: recursive, followLinks: followLinks));
 
   @override
-  void deleteSync({bool recursive = false}) {
+  void deleteSync({bool recursive = false}) => _loesche(recursive);
+
+  List<Future<void>> _loesche(bool recursive) {
     if (!existsSync()) throw FileSystemException('gibt es nicht', path);
     final n = _n;
     final drin = [
@@ -599,16 +673,13 @@ class BrowserOrdner implements Directory {
         if (n.isEmpty || e.key.startsWith('$n/')) e
     ];
     if (drin.isNotEmpty && !recursive) throw FileSystemException('nicht leer', path);
-    for (final e in drin) {
-      _d._entferne(e.key, e.value);
-    }
     _d._ordner.removeWhere((o) => o == n || o.startsWith('$n/'));
+    return [for (final e in drin) _d._entferne(e.key, e.value)];
   }
 
   @override
   Future<FileSystemEntity> delete({bool recursive = false}) async {
-    deleteSync(recursive: recursive);
-    await _d.festschreiben();
+    await Future.wait(_loesche(recursive));
     return this;
   }
 

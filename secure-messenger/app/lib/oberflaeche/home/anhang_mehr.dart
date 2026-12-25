@@ -32,8 +32,10 @@ extension _AnhangMehr on _HomeState {
       'anhangLeer' => t('n_anhang.leer'),
       'anhangDatei' => t('n_anhang.dateiFehler'),
       'anhangKeinPlatz' => t('n_anhang.keinPlatz'),
+      'anhangKlemmt' => t('n_webtabs.anhangKlemmt'),
       'speichernFehler' => t('n_anhang.speichernFehler'),
       'teilenFehler' => t('n_anhang.teilenFehler'),
+      'teilenNochmal' => t('n_webtabs.teilenNochmal'),
       'sprachFehler' => t('n_anhang.sprachFehler'),
       _ => null,
     };

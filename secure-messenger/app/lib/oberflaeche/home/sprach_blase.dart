@@ -137,7 +137,9 @@ extension _SprachBlase on _HomeState {
   }
 
   /// Dasselbe, wo es keinen eigenen Spieler gibt (PC): Abspielen reicht die
-  /// Nachricht an das Programm des Systems weiter, und das steht auch da.
+  /// Nachricht an das Programm des Systems weiter, und das steht auch da. IM
+  /// BROWSER BLEIBT NUR SPEICHERN, ueber dasselbe Blatt wie bei jeder Datei: das
+  /// sagt vorher, dass die Kopie nicht verschluesselt ist.
   Widget sprachOhneSpieler(String cid, AnhangEintrag a) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -155,11 +157,17 @@ extension _SprachBlase on _HomeState {
                 ].join(', ')),
           ),
           const SizedBox(height: Masse.nah),
-          anhangKnopf(t('voicePlay'), () => oeffneAnhang(a), betont: true),
+          st.dateien.oeffnetFremdes
+              ? anhangKnopf(t('voicePlay'), () => oeffneAnhang(a), betont: true)
+              : anhangKnopf(t('n_anhang.speichern'), () => unawaited(anhangWeitergeben(a)),
+                  betont: true),
           const SizedBox(height: 2),
           SizedBox(
             width: 220,
-            child: Text(t('n_anhang.andererSpieler'),
+            child: Text(
+                t(st.dateien.oeffnetFremdes
+                    ? 'n_anhang.andererSpieler'
+                    : 'n_webtabs.sprachSpeichern'),
                 style: mono(size: 9.5, color: p.dim, height: 1.45)),
           ),
         ],

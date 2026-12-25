@@ -1792,6 +1792,13 @@ class ChatRepository {
     }
   }
 
+  /// Alle Pfade, an denen noch ein Anhang haengt.
+  List<String> anhangPfade() => [
+        for (final r in db.raw
+            .select('SELECT pfad FROM anhaenge WHERE pfad IS NOT NULL'))
+          r['pfad'] as String
+      ];
+
   static void _merkeZuLoeschen(CommonDatabase raw, Set<String> pfade) => pfade.isEmpty
       ? raw.execute('DELETE FROM meta WHERE key = ?', [_zuLoeschen])
       : raw.execute(

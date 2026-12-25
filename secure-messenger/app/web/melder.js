@@ -44,6 +44,19 @@ self.addEventListener('push', (e) => {
   })));
 });
 
+// Sagt ALLEN offenen Tabs, was angetippt wurde. Es antwortet nur der, in dem
+// BitDM laeuft: ein zweiter wartet mit "schon in einem anderen Tab offen".
+function werHoert(offen, marke) {
+  return new Promise((ja) => {
+    setTimeout(() => ja(null), 500);
+    for (const c of offen) {
+      const kanal = new MessageChannel();
+      kanal.port1.onmessage = () => ja(c);
+      c.postMessage({ bitdm: 'angeklickt', marke }, [kanal.port2]);
+    }
+  });
+}
+
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const daten = e.notification.data || {};
@@ -51,13 +64,13 @@ self.addEventListener('notificationclick', (e) => {
     const offen = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
       .filter((c) => c.url.startsWith(APP));
     if (offen.length === 0) return self.clients.openWindow(APP);
-    const c = offen.find((x) => x.focused) || offen[0];
+    const c = (await werHoert(offen, daten.marke || ''))
+      || offen.find((x) => x.focused) || offen[0];
     try {
       await c.focus();
     } catch (_) {
-      // Manche Browser lassen es nicht zu; die App erfaehrt es trotzdem.
+      // Manche Browser lassen es nicht zu; die App weiss es trotzdem.
     }
-    c.postMessage({ bitdm: 'angeklickt', marke: daten.marke || '' });
   })());
 });
 

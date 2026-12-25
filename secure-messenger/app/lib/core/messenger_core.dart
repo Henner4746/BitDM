@@ -573,6 +573,10 @@ abstract class MessengerCore {
   /// die Datei nicht aufgeht.
   Future<File> entschluesselterAnhang(String contactId, String messageId);
 
+  /// Derselbe Klartext Stueck fuer Stueck, ohne Datei. Wirft wie
+  /// [entschluesselterAnhang], auch wenn mittendrin gesperrt wird.
+  Stream<Uint8List> anhangStuecke(String contactId, String messageId);
+
   /// Der Klartext eines geholten Anhangs im Speicher, hoechstens [grenze]
   /// Byte (sonst `RuheDateiZuGross`). Fuer Vorschaubilder — ohne Datei.
   Future<Uint8List> anhangInhalt(String contactId, String messageId,

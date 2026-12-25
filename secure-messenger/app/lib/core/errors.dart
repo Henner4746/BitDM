@@ -26,6 +26,12 @@ class AnhangFehltException extends MessengerException {
   const AnhangFehltException([super.message = 'die Datei des Anhangs fehlt']);
 }
 
+/// Im Browser: der Speicher mit den Dateien ging bei diesem Start nicht auf.
+/// Die Datei ist womoeglich noch da, deshalb bleibt der Zustand, wie er ist.
+class AnhangSpeicherKlemmt extends MessengerException {
+  const AnhangSpeicherKlemmt([super.message = 'der Dateispeicher ging nicht auf']);
+}
+
 /// The given address is malformed or fails its checksum. Thrown by
 /// `addContact()`. Use `isValidAddress()` to pre-check in the UI.
 class InvalidAddressException extends MessengerException {

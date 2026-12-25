@@ -4,9 +4,13 @@
 // Push-Dienst und Service Worker selbst: server/tools/push_bote_probe.py und
 // tools/web_zwei_browser.py.
 
+import 'dart:typed_data';
+
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/browser/dateisystem.dart';
 import 'package:bitdm/core/browser/im_browser.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/lock/key_vault.dart';
 import 'package:bitdm/core/models.dart';
 import 'package:bitdm/core/web_push.dart';
 import 'package:bitdm/data.dart';
@@ -19,6 +23,8 @@ class Browser implements WebPush {
   WebPushLage lage = WebPushLage.geht;
   @override
   String dienst = 'Apple';
+  @override
+  bool erlaubt = true;
   WebPushHindernis? hindernis;
   final rufe = <String>[];
 
@@ -40,6 +46,13 @@ class Browser implements WebPush {
 }
 
 class Kern extends FakeMessengerCore {
+  Object? loeschenWirft;
+  @override
+  Future<void> wipeEverything() async {
+    await super.wipeEverything();
+    if (loeschenWirft case final w?) throw w;
+  }
+
   final endpunkte = <String?>[];
   @override
   Future<void> setPushEndpoint(String? endpoint) async => endpunkte.add(endpoint);
@@ -101,6 +114,75 @@ void main() {
     await st.boot();
     await st.allesLoeschen();
     expect(browser.rufe, contains('ab'));
+  });
+
+  test('blieben Dateien im Browser liegen, ist trotzdem alles andere weg', () async {
+    await st.boot();
+    kern.loeschenWirft = const BrowserDateienNochDa('haengt');
+    await st.allesLoeschen();
+    expect(st.dateienNochDa, isTrue);
+    expect(st.hatIdentitaet, isFalse);
+    kern.loeschenWirft = null;
+    await st.allesLoeschen();
+    expect(st.dateienNochDa, isFalse);
+  });
+
+  test('abgemeldet von einem anderen Geraet: auch beim Push-Dienst', () async {
+    await st.boot();
+    await st.nachAbmeldung();
+    expect(browser.rufe, contains('ab'));
+  });
+
+  group('nach jeder Anmeldung beim Relay', () {
+    setUp(() async {
+      await st.boot();
+      st.faktoren = [
+        KeySlot(
+          id: 'eins',
+          kind: UnlockFactorKind.passphrase,
+          label: 'Passwort',
+          createdAt: 1000,
+          nonce: Uint8List(12),
+          cipherText: Uint8List(16),
+          mac: Uint8List(16),
+        ),
+      ];
+      await st.setzeWebPush(true);
+      kern.endpunkte.clear();
+    });
+
+    test('an: die Adresse geht noch einmal hin', () async {
+      expect(st.webPushAn, isTrue);
+      await st.webPushNachAnmeldung('k');
+      expect(kern.endpunkte, ['https://web.push.apple.com/abc']);
+    });
+
+    test('OHNE NETZ ABGESCHALTET: jetzt wird sie geloescht', () async {
+      await st.setzeWebPush(false);
+      kern.endpunkte.clear();
+      await st.webPushNachAnmeldung('k');
+      expect(kern.endpunkte, [null]);
+    });
+
+    test('Erlaubnis im Browser entzogen: der Schalter steht auf aus', () async {
+      browser.erlaubt = false;
+      expect(st.webPushAn, isFalse);
+      await st.webPushNachAnmeldung('k');
+      expect(kern.endpunkte, [null]);
+    });
+
+    test('App-Passwort entfernt: ebenso', () async {
+      st.faktoren = const [];
+      expect(st.webPushAn, isFalse);
+      await st.webPushNachAnmeldung('k');
+      expect(kern.endpunkte, [null]);
+    });
+
+    test('der Betreiber hat es abgeschaltet: der Schalter verschwindet', () async {
+      await st.webPushNachAnmeldung(null);
+      expect(st.webPushAngeboten, isFalse);
+      expect(kern.endpunkte, isEmpty);
+    });
   });
 
   Future<void> warte(WidgetTester tester) async {

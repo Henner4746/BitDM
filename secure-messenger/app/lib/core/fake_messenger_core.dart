@@ -457,6 +457,11 @@ class FakeMessengerCore implements MessengerCore {
   }
 
   @override
+  Stream<Uint8List> anhangStuecke(String contactId, String messageId) async* {
+    yield await (await entschluesselterAnhang(contactId, messageId)).readAsBytes();
+  }
+
+  @override
   Future<void> gibAnhangFrei(File datei) async {}
 
   AnhangEintrag _setzeAnhang(AnhangEintrag e) {

@@ -15,7 +15,8 @@ import 'dateisystem.dart';
 /// Verzeichnis steht danach im Arbeitsspeicher, und ein zweiter Tab machte es
 /// falsch.
 ///
-/// Geht IndexedDB nicht auf (privater Tab), bleibt alles im Arbeitsspeicher.
+/// Geht IndexedDB nicht auf (privater Tab, oder es klemmt gerade), bleibt alles
+/// im Arbeitsspeicher, und [BrowserDateisystem.klemmt] sagt es.
 Future<void> browserDateienBereit() async {
   if (BrowserDateisystem.aktiv != null) return;
   BrowserDateisystem d;
@@ -23,7 +24,7 @@ Future<void> browserDateienBereit() async {
     d = await BrowserDateisystem.oeffne(
         await IdbSpeicher.oeffne().timeout(const Duration(seconds: 10)));
   } catch (_) {
-    d = await BrowserDateisystem.oeffne(null);
+    d = await BrowserDateisystem.oeffne(null, vernichte: IdbSpeicher.vernichteAlles);
   }
   IOOverrides.global = BrowserDateisystem.aktiv = d;
 }
@@ -40,16 +41,81 @@ class IdbSpeicher implements DateiSpeicher {
 
   static const String name = 'bitdm-dateien';
 
-  final web.IDBDatabase _db;
+  /// Null, wenn der Browser sie geschlossen hat (Safari tut das im
+  /// Hintergrund). Der naechste Vorgang oeffnet sie neu.
+  web.IDBDatabase? _db;
 
-  static Future<IdbSpeicher> oeffne() async {
+  static Future<IdbSpeicher> oeffne() async => IdbSpeicher._(await _verbinde());
+
+  static Future<web.IDBDatabase> _verbinde() async {
+    if (_vermerk) await vernichteAlles();
     final frage = web.window.indexedDB.open(name, 1);
     frage.onupgradeneeded = ((web.Event _) {
       final db = frage.result as web.IDBDatabase;
       db.createObjectStore('zeilen');
       db.createObjectStore('stuecke');
     }).toJS;
-    return IdbSpeicher._(await _antwort(frage) as web.IDBDatabase);
+    final db = await _antwort(frage) as web.IDBDatabase;
+    // Wird alles geloescht ([vernichteAlles]), darf keine Verbindung im Weg
+    // stehen, auch keine vergessene.
+    db.onversionchange = ((web.Event _) => db.close()).toJS;
+    return db;
+  }
+
+  /// Ruft [tun] mit einem neuen Vorgang. Hoechstens zweimal: beim zweiten Mal
+  /// mit einer frischen Verbindung. [tun] stellt seine Anfragen SOFORT, ohne
+  /// vorher zu warten, sonst schliesst der Browser den Vorgang.
+  Future<T> _vorgang<T>(List<String> lager, String art,
+      Future<T> Function(web.IDBTransaction t) tun) async {
+    Future<T> einmal(web.IDBDatabase db) =>
+        tun(db.transaction([for (final l in lager) l.toJS].toJS, art));
+    try {
+      return await einmal(_db ??= await _verbinde());
+    } on BrowserVoll {
+      rethrow;
+    } catch (_) {
+      _schliesse();
+      return einmal(_db = await _verbinde());
+    }
+  }
+
+  void _schliesse() {
+    try {
+      _db?.close();
+    } catch (_) {}
+    _db = null;
+  }
+
+  @override
+  Future<void> vernichte() {
+    _schliesse();
+    return vernichteAlles();
+  }
+
+  /// ERST DER VERMERK, dann das Loeschen: geht der Tab dazwischen zu oder
+  /// klemmt es, holt [_verbinde] es nach, bevor es wieder etwas ablegt.
+  static Future<void> vernichteAlles() async {
+    _vermerk = true;
+    await _antwort(web.window.indexedDB.deleteDatabase(name));
+    _vermerk = false;
+  }
+
+  static const String _vermerkName = 'bitdm-dateien-weg';
+
+  static bool get _vermerk {
+    try {
+      return web.window.localStorage.getItem(_vermerkName) != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static set _vermerk(bool an) {
+    try {
+      an
+          ? web.window.localStorage.setItem(_vermerkName, '1')
+          : web.window.localStorage.removeItem(_vermerkName);
+    } catch (_) {}
   }
 
   static Future<JSAny?> _antwort(web.IDBRequest frage) {
@@ -64,9 +130,12 @@ class IdbSpeicher implements DateiSpeicher {
   /// Anfrage beantwortet: erst dann ueberlebt es den Tab. Voll meldet der
   /// Browser auch erst hier (QuotaExceededError).
   Future<void> _aendere(
-      List<String> lager, void Function(web.IDBTransaction t) tun) {
+          List<String> lager, void Function(web.IDBTransaction t) tun) =>
+      _vorgang(lager, 'readwrite', (t) => _bisFertig(t, tun));
+
+  static Future<void> _bisFertig(
+      web.IDBTransaction t, void Function(web.IDBTransaction t) tun) {
     final fertig = Completer<void>();
-    final t = _db.transaction([for (final l in lager) l.toJS].toJS, 'readwrite');
     void scheitere(web.Event _) {
       if (!fertig.isCompleted) {
         final name = t.error?.name;
@@ -95,8 +164,10 @@ class IdbSpeicher implements DateiSpeicher {
 
   @override
   Future<Map<String, DateiZeile>> liste() async {
-    final l = _db.transaction('zeilen'.toJS, 'readonly').objectStore('zeilen');
-    final beide = await Future.wait([_antwort(l.getAllKeys()), _antwort(l.getAll())]);
+    final beide = await _vorgang(['zeilen'], 'readonly', (t) {
+      final l = t.objectStore('zeilen');
+      return Future.wait([_antwort(l.getAllKeys()), _antwort(l.getAll())]);
+    });
     final namen = (beide[0] as JSArray<JSString>).toDart;
     final werte = (beide[1] as JSArray<JSObject>).toDart;
     int zahl(JSObject o, String feld) => (o[feld] as JSNumber).toDartDouble.toInt();
@@ -112,10 +183,8 @@ class IdbSpeicher implements DateiSpeicher {
 
   @override
   Future<Uint8List?> stueck(int id, int nr) async {
-    final b = await _antwort(_db
-        .transaction('stuecke'.toJS, 'readonly')
-        .objectStore('stuecke')
-        .get(_platz(id, nr)));
+    final b = await _vorgang(['stuecke'], 'readonly',
+        (t) => _antwort(t.objectStore('stuecke').get(_platz(id, nr))));
     return b == null ? null : (b as JSUint8Array).toDart;
   }
 
@@ -143,10 +212,9 @@ class IdbSpeicher implements DateiSpeicher {
 
   @override
   Future<void> raeumeAuf(Set<int> bekannt) async {
-    final alle = await _antwort(_db
-        .transaction('stuecke'.toJS, 'readonly')
-        .objectStore('stuecke')
-        .getAllKeys()) as JSArray<JSArray<JSNumber>>;
+    final alle = await _vorgang(['stuecke'], 'readonly',
+            (t) => _antwort(t.objectStore('stuecke').getAllKeys()))
+        as JSArray<JSArray<JSNumber>>;
     final fremd = {
       for (final p in alle.toDart) p.toDart.first.toDartDouble.toInt()
     }.difference(bekannt);
@@ -251,9 +319,17 @@ class BrowserDateiWahl extends DateiWahl {
       await speichere(pfad, name ?? pfad.split('/').last) != null;
 
   @override
-  Future<String?> speichere(String quelle, String name) async {
-    final adresse =
-        web.URL.createObjectURL(await _alsBlob(quelle, 'application/octet-stream'));
+  Future<String?> speichere(String quelle, String name) =>
+      speichereStuecke(File(quelle).openRead(), name);
+
+  @override
+  bool get nimmtStuecke => true;
+
+  @override
+  Future<String?> speichereStuecke(Stream<List<int>> stuecke, String name) async {
+    final adresse = web.URL
+        .createObjectURL(await _sammle(stuecke, 'application/octet-stream'));
+    _offen.add(adresse);
     final a = web.document.createElement('a') as web.HTMLAnchorElement
       ..href = adresse
       ..download = name
@@ -261,17 +337,31 @@ class BrowserDateiWahl extends DateiWahl {
     web.document.body!.append(a);
     a.click();
     a.remove();
-    Timer(const Duration(minutes: 1), () => web.URL.revokeObjectURL(adresse));
+    Timer(const Duration(minutes: 1), () => _gibHer(adresse));
     return name;
   }
 
-  /// STUECKWEISE ZUSAMMENGESETZT: der Browser lagert einen grossen Blob selbst
-  /// aus, ein zusammenhaengendes Feld im Speicher von Dart nicht.
-  static Future<web.Blob> _alsBlob(String pfad, String art) async {
+  /// Adressen, unter denen der Browser noch Klartext haelt.
+  static final Set<String> _offen = {};
+
+  static void _gibHer(String adresse) {
+    if (_offen.remove(adresse)) web.URL.revokeObjectURL(adresse);
+  }
+
+  @override
+  void vergissKlartext() {
+    _bereit = null;
+    _offen.toList().forEach(_gibHer);
+  }
+
+  /// JEDES STUECK SOFORT ALS EIGENER BLOB: den haelt der Browser, und er lagert
+  /// ihn aus, wenn es eng wird. Im Tab selbst steht so nie mehr als ein Stueck.
+  static Future<web.Blob> _sammle(Stream<List<int>> stuecke, String art) async {
     // Kein `cast()`: das gibt eine Huelle, und die nimmt `toJS` nicht.
     final teile = <web.BlobPart>[];
-    await for (final s in File(pfad).openRead()) {
-      teile.add(Uint8List.fromList(s).toJS);
+    await for (final s in stuecke) {
+      teile.add(web.Blob(
+          <web.BlobPart>[(s is Uint8List ? s : Uint8List.fromList(s)).toJS].toJS));
     }
     return web.Blob(teile.toJS, web.BlobPropertyBag(type: art));
   }
@@ -290,19 +380,32 @@ class BrowserDateiWahl extends DateiWahl {
     }
   }
 
+  /// Fertig entschluesselt, aber das Menue ging nicht mehr auf.
+  static (Object, web.File)? _bereit;
+
   @override
-  Future<bool> teile(String pfad, {String? name}) async {
-    final n = name ?? pfad.split('/').last;
+  Future<bool> teileStuecke(
+      Object kennung, Stream<List<int>> Function() stuecke, String name) async {
+    final fertig = _bereit;
+    _bereit = null;
+    final war = fertig != null && fertig.$1 == kennung;
+    final art = _teilArt(name);
+    final datei = war
+        ? fertig.$2
+        : web.File(<web.BlobPart>[await _sammle(stuecke(), art)].toJS, name,
+            web.FilePropertyBag(type: art));
+    final was = web.ShareData(files: [datei].toJS);
+    if (!web.window.navigator.canShare(was)) return false;
     try {
-      final art = _teilArt(n);
-      final f = web.File([await _alsBlob(pfad, art)].toJS, n, web.FilePropertyBag(type: art));
-      final was = web.ShareData(files: [f].toJS);
-      if (!web.window.navigator.canShare(was)) return false;
       await web.window.navigator.share(was).toDart;
       return true;
     } catch (e) {
+      final grund = '$e';
       // Abgebrochen ist kein Fehler: das Menue war offen.
-      return e is web.DOMException ? e.name == 'AbortError' : '$e'.contains('AbortError');
+      if (grund.contains('AbortError')) return true;
+      if (war || !grund.contains('NotAllowedError')) return false;
+      _bereit = (kennung, datei);
+      throw const NochmalTippen();
     }
   }
 

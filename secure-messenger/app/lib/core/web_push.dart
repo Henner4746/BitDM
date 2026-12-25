@@ -39,6 +39,10 @@ class WebPushException implements Exception {
 abstract interface class WebPush {
   WebPushLage get lage;
 
+  /// Ob der Browser BitDM Hinweise zeigen laesst. Das kann der Nutzer dort
+  /// jederzeit entziehen, ohne dass BitDM es erfaehrt.
+  bool get erlaubt;
+
   /// Wem der Anstoss hier gehoert: "Apple", "Google" oder "Mozilla".
   String get dienst;
 

@@ -76,6 +76,8 @@ class BrowserMelder extends WebFlutterLocalNotificationsPlugin {
           if (d == null || !d.isA<JSObject>()) return;
           final o = d as JSObject;
           if ((o['bitdm'] as JSString?)?.toDart != 'angeklickt') return;
+          // Nur dieser Tab antwortet; ein wartender zweiter hoert nicht zu.
+          e.ports.toDart.firstOrNull?.postMessage('hier'.toJS);
           final marke = (o['marke'] as JSString?)?.toDart ?? '';
           onDidReceiveNotificationResponse?.call(NotificationResponse(
             notificationResponseType: NotificationResponseType.selectedNotification,
@@ -152,6 +154,9 @@ class _BrowserPush implements WebPush {
     return ua.contains('Chrome/') ? 'Google' : 'Apple';
   }
 
+  @override
+  bool get erlaubt => _kannMelden && web.Notification.permission == 'granted';
+
   /// Nur die drei, die der Relay annimmt und die der Schalter nennt. Ein
   /// umgebauter Browser kann zu einem ganz anderen Dienst fuehren.
   static const _dienste = {
@@ -211,9 +216,7 @@ class _BrowserPush implements WebPush {
 
   @override
   Future<String?> aktuell(String schluessel) async =>
-      lage == WebPushLage.geht && web.Notification.permission == 'granted'
-          ? _abonniere(schluessel)
-          : null;
+      lage == WebPushLage.geht && erlaubt ? _abonniere(schluessel) : null;
 
   @override
   Future<void> meldeAb() async {
