@@ -21,7 +21,7 @@ BitDM ("Verschlüsselt schreiben, ohne Konto") is built for people who want priv
 
 ## Features
 
-- One-to-one chats, groups of up to 20, polls, reactions, edits, attachments, voice messages (Android, Mac); no calls
+- One-to-one chats, groups of up to 20, polls, reactions, edits, attachments, voice messages (Android; built in on Mac but not tried there yet); no calls
 - Names for contacts, stored only on your own device (since 2.2.0); forwarding, several photos at once, invite links
 - Nearby mode: messages over Bluetooth between Android phones when there is no internet; off by default (Settings › Connection, "Use Bluetooth"); both phones need an up-to-date BitDM (2.3.1 or older and newer versions do not see each other over Bluetooth). Optional and off by default: other people's Android phones running BitDM can pass messages on ("Pass on for others"). "Nearby only" ("Nur in der Nähe") = messages never go through a server
 - Optional Tor routing (Orbot)

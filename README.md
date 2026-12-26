@@ -184,8 +184,8 @@ entry is greyed out and says why.
 
 
 **Features beyond the core:** replies, reactions, edits, delete for everyone,
-polls, groups (up to 20), voice messages (Android, Mac), scheduled and pinned
-messages, note to self, typing indicator, search, encrypted backup, panic
+polls, groups (up to 20), voice messages (Android, not tried on
+Mac yet), scheduled and pinned messages, note to self, typing indicator, search, encrypted backup, panic
 password. Where each comes from, what is deliberately missing and the known
 limits: [`docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md)
 (German).

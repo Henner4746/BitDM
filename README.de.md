@@ -192,8 +192,8 @@ warum.
 
 
 **Funktionen neben dem Kern:** Antworten, Reaktionen, Bearbeiten, Für alle
-löschen, Umfragen, Gruppen (bis 20), Sprachnachrichten (Android, Mac), geplante und
-angeheftete Nachrichten, Notiz an mich, Tipp-Anzeige, Suche, verschlüsselte
+löschen, Umfragen, Gruppen (bis 20), Sprachnachrichten (Android, am Mac noch nicht
+ausprobiert), geplante und angeheftete Nachrichten, Notiz an mich, Tipp-Anzeige, Suche, verschlüsselte
 Sicherung, Panik-Passwort. Was davon woher kommt, was bewusst fehlt und welche
 Grenzen es gibt: [`docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md).
 
