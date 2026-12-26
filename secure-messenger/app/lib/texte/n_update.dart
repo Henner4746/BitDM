@@ -41,10 +41,10 @@ const Map<String, Map<String, String>> texteNUpdate = {
         'BitDM {neu} is downloaded and verified. Android will ask you once more and close BitDM. Open it again afterwards.',
     'n_update.installieren': 'Install',
     // Mac
-    'n_update.macBereit': 'BitDM {neu} is downloaded and verified. The rest is up to you:',
+    'n_update.macBereit': 'BitDM {neu} is downloaded and verified. “Open package” quits BitDM, the rest is up to you:',
     'n_update.macSchritte':
         '1. Drag BitDM into “Applications” and choose “Replace”.\n2. Open BitDM. If your Mac refuses: System Settings › Privacy & Security › “Open Anyway”.\n3. If it asks about the keychain: enter your Mac password and choose “Always Allow”.',
-    'n_update.macOeffnen': 'Quit BitDM and open the package',
+    'n_update.macOeffnen': 'Open package',
   },
   'de': <String, String>{
     'n_update.titel': 'Updates',
@@ -84,9 +84,9 @@ const Map<String, Map<String, String>> texteNUpdate = {
         'BitDM {neu} ist geladen und geprüft. Android fragt noch einmal nach und schließt BitDM dabei. Öffne es danach wieder.',
     'n_update.installieren': 'Installieren',
     // Mac
-    'n_update.macBereit': 'BitDM {neu} ist geladen und geprüft. Den Rest machst du:',
+    'n_update.macBereit': 'BitDM {neu} ist geladen und geprüft. „Paket öffnen“ beendet BitDM, den Rest machst du:',
     'n_update.macSchritte':
         '1. Zieh BitDM in „Programme“ und wähle „Ersetzen“.\n2. Öffne BitDM. Will der Mac es nicht öffnen: Systemeinstellungen › Datenschutz & Sicherheit › „Dennoch öffnen“.\n3. Fragt er nach dem Schlüsselbund: Mac-Passwort eingeben und „Immer erlauben“.',
-    'n_update.macOeffnen': 'BitDM beenden und Paket öffnen',
+    'n_update.macOeffnen': 'Paket öffnen',
   },
 };

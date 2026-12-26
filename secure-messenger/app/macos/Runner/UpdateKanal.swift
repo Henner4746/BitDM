@@ -49,12 +49,16 @@ final class UpdateKanal {
     defer { try? griff.close() }
     var summe = SHA256()
     var da = 0
-    while true {
-      guard let stueck = try? griff.read(upToCount: 1 << 18) else { return false }
-      if stueck.isEmpty { break }
-      da += stueck.count
-      if da > groesse { return false }
-      summe.update(data: stueck)
+    do {
+      // AM ENDE DER DATEI KOMMT nil, kein leeres Stueck. Mit "try?" sah das aus wie ein Fehler, und
+      // jedes richtige Paket galt als falsch (gesehen am 26.12.2026 am Mac).
+      while let stueck = try griff.read(upToCount: 1 << 18), !stueck.isEmpty {
+        da += stueck.count
+        if da > groesse { return false }
+        summe.update(data: stueck)
+      }
+    } catch {
+      return false
     }
     return da == groesse
       && summe.finalize().map { String(format: "%02x", $0) }.joined() == sha256
