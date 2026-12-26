@@ -270,7 +270,7 @@ void main() {
     await tester.tap(find.text('LADEN'));
     await warte(tester);
     expect(find.textContaining('Dennoch öffnen'), findsOneWidget);
-    expect(find.text('BITDM BEENDEN UND PAKET ÖFFNEN'), findsOneWidget);
+    expect(find.text('PAKET ÖFFNEN'), findsOneWidget);
   });
 
   testWidgets('NACH DEM UPDATE steht es einmal da', (tester) async {
