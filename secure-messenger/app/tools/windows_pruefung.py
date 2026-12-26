@@ -732,26 +732,33 @@ def ablauf_update(bauten: Path) -> None:
         P.pruefe("abgelaufene Liste: nur der Hinweis", a["traf"] and not u.pakete(), a.get("update"))
 
         # EIN BitDM, DAS SICH NICHT SELBST TAUSCHEN KANN: unter Windows ausgepackt statt installiert,
-        # unter Linux mit etwas Eigenem im Ordner. Dort darf nicht einmal eine Anfrage hinaus.
+        # und ueberall mit etwas Eigenem im Programmordner. Der kommt nach dem Update weg, und eine
+        # Sicherung darin ginge mit. Dort darf nicht einmal eine Anfrage hinaus.
         u.gib_heraus(s, neu, system, name, paket)
-        was = "aus der ZIP" if WIN else "mit einer eigenen Datei im Programmordner"
         t.ende()
         beende_alle(programm)
-        if WIN:
-            anders = bauten / f"{NAME}-{alt}" / "bitdm.exe"
-        else:
-            anders = Path(tempfile.mkdtemp()) / "b" / "bitdm"
-            shutil.copytree(bauten / "neu", anders.parent, symlinks=True)
-            (anders.parent / "meine Notizen.txt").write_text("nicht wegwerfen", "utf-8")
-        f = Bitdm(NAME, anders)
-        f.probe, f.daten = t.probe, t.daten
-        u.anfragen.clear()
-        f.start().warte(120, bereit=True, identitaet=True)
-        a = f.warte(60, update="hinweis")
-        time.sleep(5)
-        P.pruefe(f"{was}: nur der Hinweis, keine Anfrage", a["traf"] and not u.anfragen, (a.get("update"), u.anfragen))
-        f.ende()
-        beende_alle(anders)
+        faelle = [("aus der ZIP", bauten / f"{NAME}-{alt}" / "bitdm.exe", None)] if WIN else []
+        faelle += [(f"mit {eigen} im Programmordner", programm, eigen)
+                   for eigen in ("Sicherungen/meine.bitdm", "data/meine.bitdm")]
+        for was, anders, eigen in faelle:
+            if eigen:
+                datei = anders.parent / eigen
+                datei.parent.mkdir(exist_ok=True)
+                datei.write_text("nicht wegwerfen", "utf-8")
+            f = Bitdm(NAME, anders)
+            f.probe, f.daten = t.probe, t.daten
+            u.anfragen.clear()
+            f.start().warte(120, bereit=True, identitaet=True)
+            a = f.warte(60, update="hinweis")
+            time.sleep(5)
+            P.pruefe(f"{was}: nur der Hinweis, keine Anfrage", a["traf"] and not u.anfragen, (a.get("update"), u.anfragen))
+            f.ende()
+            beende_alle(anders)
+            if eigen:
+                P.pruefe(f"{was}: die Datei ist noch da", datei.is_file())
+                datei.unlink()
+                if datei.parent.name != "data":
+                    datei.parent.rmdir()
 
         if klein := os.environ.get("BITDM_KLEIN"):
             # EINE WIRKLICH VOLLE PLATTE: ein Datentraeger, auf den das Paket nicht passt.

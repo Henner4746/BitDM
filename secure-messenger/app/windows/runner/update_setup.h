@@ -14,8 +14,9 @@
 // Ohne Flutter, nur Win32: so laesst sich diese Datei auch allein uebersetzen
 // und pruefen (tools/windows_setup_probe.py).
 
-// Ob dieses BitDM mit dem Setup fuer dieses Konto installiert wurde. Falsch
-// bei ZIP, Scoop und "fuer alle Benutzer".
+// Ob dieses BitDM mit dem Setup fuer dieses Konto installiert wurde und in
+// seinem Ordner nichts Eigenes liegt. Falsch bei ZIP, Scoop und "fuer alle
+// Benutzer".
 bool MitSetupInstalliert();
 
 // Prueft [pfad] und startet es als Setup. Dauert gut zwei Sekunden, also nicht

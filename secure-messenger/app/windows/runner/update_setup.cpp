@@ -51,6 +51,52 @@ bool IstDa(const std::wstring& pfad) {
   return GetFileAttributesW(pfad.c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
+// Alles, was unter Windows zu BitDM gehoert und in data liegt
+// (windows/CMakeLists.txt; test/update/update_einrichter_test.dart vergleicht).
+// Dazu kommen oben das Programm selbst, data, die *.dll und was Inno Setup
+// dazulegt. DIESELBE LISTE STEHT IN windows/bitdm.iss.
+constexpr const wchar_t* kInData[] = {L"app.so", L"icudtl.dat",
+                                      L"flutter_assets"};
+
+// Ob [gehoert_dazu] zu jedem Eintrag in [ordner] ja sagt.
+template <typename F>
+bool JederEintrag(const std::wstring& ordner, F gehoert_dazu) {
+  WIN32_FIND_DATAW f = {};
+  const HANDLE suche = FindFirstFileW((ordner + L"\\*").c_str(), &f);
+  if (suche == INVALID_HANDLE_VALUE) return false;
+  bool gut = true;
+  do {
+    const std::wstring n = f.cFileName;
+    if (n != L"." && n != L"..") gut = gehoert_dazu(n);
+  } while (gut && FindNextFileW(suche, &f));
+  if (gut && GetLastError() != ERROR_NO_MORE_FILES) gut = false;
+  FindClose(suche);
+  return gut;
+}
+
+// Ob im Programmordner [hier] NUR LIEGT, WAS BitDM MITBRINGT. Das Setup legt
+// ihn beiseite und wirft ihn danach weg: eine Sicherung, die jemand dort
+// hingelegt hat, ginge mit, und erst recht die Fotos, neben die jemand BitDM
+// eingerichtet hat.
+bool NurMitgebrachtes(const std::wstring& hier, const std::wstring& programm) {
+  const auto gleich = [](const std::wstring& a, const std::wstring& b) {
+    return _wcsicmp(a.c_str(), b.c_str()) == 0;
+  };
+  return JederEintrag(hier,
+                      [&](const std::wstring& n) {
+                        return gleich(n, L"data") || gleich(n, programm) ||
+                               (n.size() > 4 &&
+                                gleich(n.substr(n.size() - 4), L".dll")) ||
+                               _wcsnicmp(n.c_str(), L"unins0", 6) == 0;
+                      }) &&
+         JederEintrag(hier + L"\\data", [&](const std::wstring& n) {
+           for (const wchar_t* d : kInData) {
+             if (gleich(n, d)) return true;
+           }
+           return false;
+         });
+}
+
 // SHA-256 ueber den ganzen Inhalt von [datei], als kleine Hexzeichen.
 std::string Pruefwert(HANDLE datei) {
   BCRYPT_ALG_HANDLE art = nullptr;
@@ -96,7 +142,7 @@ std::string Grund(const char* was, DWORD zahl) {
 }  // namespace
 
 bool MitSetupInstalliert() {
-  const std::wstring hier = Ordner(Programm());
+  const std::wstring programm = Programm(), hier = Ordner(programm);
   if (hier.empty()) return false;
   // NUR HKCU: eine Installation fuer alle Benutzer steht in HKLM und braucht
   // Adminrechte.
@@ -108,7 +154,9 @@ bool MitSetupInstalliert() {
       ort[0] == L'\0') {
     return false;
   }
-  return DerselbeOrdner(hier, ort.data()) && IstDa(hier + L"\\unins000.exe");
+  return DerselbeOrdner(hier, ort.data()) &&
+         IstDa(hier + L"\\unins000.exe") &&
+         NurMitgebrachtes(hier, programm.substr(hier.size() + 1));
 }
 
 std::string StarteSetup(const std::wstring& pfad, int64_t groesse,

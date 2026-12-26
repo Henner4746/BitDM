@@ -128,4 +128,30 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  test('WAS UNTER WINDOWS ZU BitDM GEHOERT, steht in BitDM, im Setup und im Bau gleich da', () {
+    // Nach dem Update kommt der alte Ordner weg. Kennt eine der Listen etwas nicht, bekaeme
+    // niemand mehr ein Update; kennt sie zu viel, ginge etwas Eigenes verloren.
+    final cpp = File('windows/runner/update_setup.cpp').readAsStringSync();
+    final iss = File('windows/bitdm.iss').readAsStringSync();
+    final bau = File('windows/CMakeLists.txt').readAsStringSync();
+    Set<String> worte(String text, String muster) =>
+        {for (final m in RegExp(muster).allMatches(text)) m[1]!};
+    String block(String text, String von, String bis) =>
+        text.substring(text.indexOf(von), text.indexOf(bis, text.indexOf(von)));
+
+    const inData = {'app.so', 'icudtl.dat', 'flutter_assets'};
+    expect(worte(block(cpp, 'kInData[] = {', '};'), 'L"([^"]+)"'), inData);
+    final bringtMit = block(iss, 'function BringtMit(', '\nend;');
+    expect(worte(block(bringtMit, 'if InData then', 'else'), "'([^']+)'"), inData);
+    // In data legt der Bau: ICU, die Dateien der App und den Dart-Code. Alles andere kommt neben
+    // bitdm.exe, und das sind Bibliotheken.
+    expect(worte(bau, r'install\((?:FILES|DIRECTORY) "([^"]+)"\s+DESTINATION "\$\{INSTALL_BUNDLE_DATA_DIR\}"'),
+        {r'${FLUTTER_ICU_DATA_FILE}', r'${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}', r'${AOT_LIBRARY}'});
+    expect(RegExp(r'DESTINATION "\$\{INSTALL_BUNDLE_DATA_DIR\}"').allMatches(bau), hasLength(3));
+
+    expect(worte(block(cpp, 'bool NurMitgebrachtes(', '\n}\n'), 'L"([^"\\\\]+)"'), {'data', '.dll', 'unins0'});
+    expect(worte(block(bringtMit, 'else', 'unins0'), "'([^']+)'"), {'{#ExeName}', 'data', '.dll'});
+    expect(bringtMit, contains("Copy(N, 1, 6) = 'unins0'"));
+  });
 }

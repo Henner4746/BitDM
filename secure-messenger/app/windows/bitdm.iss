@@ -163,10 +163,11 @@ var
 
   // Nur beim Update aus der App. [Programmordner]: wo BitDM liegt. [Beiseite]: der alte Ordner,
   // umbenannt; leer, solange nichts angefasst ist. [Laeuft]: die neue Fassung hat sich hier
-  // starten lassen.
+  // starten lassen. [Ueberholt]: beim Weitermachen zeigt sich, dass nichts mehr zu tun ist.
   Programmordner: String;
   Beiseite: String;
   Laeuft: Boolean;
+  Ueberholt: Boolean;
   EintragNamen: TArrayOfString;
   EintragTexte: TArrayOfString;
   EintragZahlen: array of Cardinal;
@@ -253,6 +254,91 @@ begin
         RegWriteDWordValue(HKCU, EintragPfad(), EintragNamen[I], EintragZahlen[I]);
 end;
 
+// Die Fassung in der Programmliste gegen die in diesem Setup: groesser als 0, wenn dort schon eine
+// neuere steht. Eingetragen wird sie von Inno erst, wenn alle Dateien da sind.
+function VergleicheFassung(): Integer;
+var
+  Da: String;
+  A, B: Int64;
+begin
+  Result := -1;
+  if RegQueryStringValue(HKCU, EintragPfad(), 'DisplayVersion', Da) and
+     StrToVersion(Da, A) and StrToVersion('{#Version}', B) then
+    Result := ComparePackedVersion(A, B);
+end;
+
+// Ob [Name] zu BitDM gehoert. DIESELBE LISTE WIE IN runner\update_setup.cpp. Faellt in einer
+// Fassung etwas weg, bleibt es hier stehen: geprueft wird der Ordner der alten.
+function BringtMit(const Name: String; InData: Boolean): Boolean;
+var
+  N: String;
+begin
+  N := Lowercase(Name);
+  if InData then
+    Result := (N = 'app.so') or (N = 'icudtl.dat') or (N = 'flutter_assets')
+  else
+    Result := (N = Lowercase('{#ExeName}')) or (N = 'data') or
+      (ExtractFileExt(N) = '.dll') or (Copy(N, 1, 6) = 'unins0');
+end;
+
+// Ob in [Ordner] nur liegt, was BitDM mitbringt. Auch wahr, wenn es ihn nicht gibt.
+function NurMitgebrachtes(const Ordner: String; InData: Boolean): Boolean;
+var
+  F: TFindRec;
+begin
+  Result := True;
+  if FindFirst(Ordner + '\*', F) then
+  try
+    repeat
+      if (F.Name <> '.') and (F.Name <> '..') and not BringtMit(F.Name, InData) then
+        Result := False;
+    until not Result or not FindNext(F);
+  finally
+    FindClose(F);
+  end;
+  if Result and not InData then
+    Result := NurMitgebrachtes(Ordner + '\data', True);
+end;
+
+// Mehrere Versuche, denn ein Virenscanner haelt frische Dateien gern kurz fest.
+function Loesche(const Ordner: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := not DirExists(Ordner);
+  for I := 1 to 20 do
+  begin
+    if Result then
+      exit;
+    Result := DelTree(Ordner, True, True, True);
+    if not Result then
+      Sleep(250);
+  end;
+end;
+
+// Loescht einen Ordner, in dem BitDM lag. NIE EINEN MIT ETWAS EIGENEM DARIN: der bleibt stehen.
+function WirfWeg(const Ordner: String): Boolean;
+begin
+  Result := NurMitgebrachtes(Ordner, False) and Loesche(Ordner);
+end;
+
+// Was ein abgeschossenes Update liegen liess. DER VERMERK MUSS MIT WEG: sonst setzte Windows beim
+// naechsten Anmelden die aeltere Fassung ueber die, die hier gerade eingerichtet wurde.
+procedure RaeumeHalbesUpdate();
+var
+  Ordner: String;
+begin
+  if IsAdminInstallMode() then
+    exit;
+  Ordner := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
+  RegDeleteValue(HKCU, Einmal, EinmalName);
+  WirfWeg(Ordner + '.alt');
+  // So heissen Dateien, solange Inno sie schreibt. Blieben sie liegen, hielte BitDM sie fuer etwas
+  // Eigenes und boete nie wieder ein Update an.
+  DelTree(Ordner + '\is-*.tmp', False, True, False);
+  DelTree(Ordner + '\data\is-*.tmp', False, True, False);
+end;
+
 // Eben war BitDM noch offen, und ein Virenscanner sieht gern noch einmal hin.
 function BenenneUm(const Von, Nach: String): Boolean;
 var
@@ -272,6 +358,12 @@ function InitializeSetup(): Boolean;
 var
   I: Integer;
 begin
+  Ueberholt := Weiter() and (VergleicheFassung() > 0);
+  if Ueberholt then
+  begin
+    Result := False;
+    exit;
+  end;
   if AusDerApp() then
   begin
     // Damit auch ein Abbruch vor dem ersten Schritt weiss, was er wieder startet.
@@ -303,12 +395,26 @@ begin
   MerkeEintrag();
 
   // LIEGT SCHON EINE ALTE DANEBEN, blieb ein Lauf auf halbem Weg stehen. Dann ist sie die heile,
-  // und was am Platz liegt, vielleicht nur halb da.
+  // und was am Platz liegt, vielleicht nur halb da. DAS KOMMT UNGESEHEN WEG: es stammt von diesem
+  // Setup. Nur wenn es schon fertig war, kann jemand es benutzt und etwas hineingelegt haben.
   if Weiter() and FileExists(Daneben + '\{#ExeName}') then
   begin
+    Ueberholt := (VergleicheFassung() = 0) and not NurMitgebrachtes(Programmordner, False);
+    if Ueberholt then
+    begin
+      Result := 'Im Programmordner liegt etwas Eigenes.';
+      exit;
+    end;
     Beiseite := Daneben;
-    if DirExists(Programmordner) and not DelTree(Programmordner, True, True, True) then
+    if not Loesche(Programmordner) then
       Result := 'Der Programmordner ist nicht frei.';
+    exit;
+  end;
+
+  // Der alte Ordner kommt am Ende weg. Was jemand hineingelegt hat, ginge mit.
+  if not NurMitgebrachtes(Programmordner, False) then
+  begin
+    Result := 'Im Programmordner liegt etwas Eigenes.';
     exit;
   end;
 
@@ -327,7 +433,7 @@ begin
     RegFlushKey($80000001); // HKEY_CURRENT_USER
   end;
 
-  if DirExists(Daneben) and not DelTree(Daneben, True, True, True) then
+  if not WirfWeg(Daneben) then
     Result := 'Daneben liegt noch ein alter Ordner.'
   else if DirExists(Programmordner) then
   begin
@@ -348,6 +454,8 @@ begin
   if (CurStep = ssPostInstall) and AusDerApp() then
     Laeuft := Exec(ExpandConstant('{app}\{#ExeName}'), '--startprobe', ExpandConstant('{app}'),
                    SW_HIDE, ewWaitUntilTerminated, Antwort) and (Antwort = 0);
+  if (CurStep = ssPostInstall) and not AusDerApp() then
+    RaeumeHalbesUpdate();
 end;
 
 procedure StarteBitdm(const Argument: String);
@@ -360,40 +468,80 @@ begin
     Exec(Programmordner + '\{#ExeName}', Argument, Programmordner, SW_SHOWNORMAL, ewNoWait, Antwort);
 end;
 
-// Laeuft immer, auch nach einem Abbruch und nachdem Inno seine eigenen Dateien schon wieder
-// weggeraeumt hat. ERST HIER steht fest, ob es die neue wird oder die alte bleibt.
-procedure DeinitializeSetup();
+// Beim Weitermachen loescht Windows den Vermerk selbst; anfassen soll man ihn dann nicht.
+procedure LoescheVermerk();
 begin
-  if not AusDerApp() then
-    exit;
-  // AUCH NACH EINEM FEHLSCHLAG, sonst liefe das Setup beim naechsten Anmelden ungefragt. Beim
-  // Weitermachen loescht Windows ihn selbst; hineinschreiben soll man dann nicht.
   if not Weiter() then
     RegDeleteValue(HKCU, Einmal, EinmalName);
+end;
+
+// Die neue Fassung weg, die alte zurueck an ihren Platz. BEIDES ZUSAMMEN IMMER WIEDER, eine Minute
+// lang: solange jemand auch nur eine der neuen Dateien offen hat, wird der Platz nicht frei.
+function HoleZurueck(): Boolean;
+var
+  I: Integer;
+begin
+  for I := 1 to 240 do
+  begin
+    if DirExists(Programmordner) then
+      DelTree(Programmordner, True, True, True);
+    Result := RenameFile(Beiseite, Programmordner);
+    if Result then
+      exit;
+    Sleep(250);
+  end;
+end;
+
+procedure ZeigeImStartmenue();
+begin
+  try
+    ForceDirectories(ExpandConstant('{group}'));
+    CreateShellLink(ExpandConstant('{group}\{#Name}.lnk'), '', Programmordner + '\{#ExeName}',
+                    '', Programmordner, '', 0, SW_SHOWNORMAL);
+  except
+    // Ohne Symbol geht es auch. BitDM muss jetzt vor allem wieder aufgehen.
+  end;
+end;
+
+// Laeuft immer, auch nach einem Abbruch und nachdem Inno seine eigenen Dateien schon wieder
+// weggeraeumt hat. ERST HIER steht fest, ob es die neue wird oder die alte bleibt.
+//
+// DER VERMERK FUERS ANMELDEN geht erst, wenn am Platz wieder ein ganzes BitDM liegt. Dann aber
+// immer, auch nach einem Fehlschlag: sonst liefe das Setup beim naechsten Anmelden ungefragt.
+procedure DeinitializeSetup();
+begin
+  if not AusDerApp() or Ueberholt then
+    exit;
   // BitDM ging gar nicht erst zu: dann laeuft es ja noch.
   if CheckForMutexes(Mutex) then
+  begin
+    if Laeuft or (Beiseite = '') then
+      LoescheVermerk();
     exit;
+  end;
 
   if Laeuft then
   begin
+    LoescheVermerk();
     if Beiseite <> '' then
-      DelTree(Beiseite, True, True, True);
+      WirfWeg(Beiseite);
     StarteBitdm('--nach-update');
     exit;
   end;
 
-  if Beiseite <> '' then
+  if Beiseite = '' then
+    LoescheVermerk()
+  else
   begin
-    DelTree(Programmordner, True, True, True);
-    BenenneUm(Beiseite, Programmordner);
+    if HoleZurueck() then
+      LoescheVermerk()
+    else
+      // LETZTER AUSWEG: der Platz wird nicht frei. Dann laeuft die alte von nebenan, bis Windows
+      // beim naechsten Anmelden noch einmal dieses Setup ruft.
+      Programmordner := Beiseite;
     StelleEintragZurueck();
-    // Mit seinen Dateien nahm Inno auch das Symbol im Startmenue wieder weg.
-    if not FileExists(ExpandConstant('{group}\{#Name}.lnk')) then
-    begin
-      ForceDirectories(ExpandConstant('{group}'));
-      CreateShellLink(ExpandConstant('{group}\{#Name}.lnk'), '', Programmordner + '\{#ExeName}',
-                      '', Programmordner, '', 0, SW_SHOWNORMAL);
-    end;
+    // Mit seinen Dateien nahm Inno vielleicht auch das Symbol wieder weg.
+    ZeigeImStartmenue();
   end;
   StarteBitdm('--update-misslungen');
 end;
@@ -423,6 +571,9 @@ begin
       DirExists(DatenOrdner()) and
       (MsgBox(CustomMessage('DatenWeg'), mbConfirmation,
               MB_YESNO or MB_DEFBUTTON2) = IDYES);
+
+  if CurUninstallStep = usPostUninstall then
+    RaeumeHalbesUpdate();
 
   if (CurUninstallStep = usPostUninstall) and DatenLoeschen then
     if not DelTree(DatenOrdner(), True, True, True) then
