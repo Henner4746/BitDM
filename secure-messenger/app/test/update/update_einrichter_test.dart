@@ -24,7 +24,7 @@ void main() {
     antwort = null;
     bote.setMockMethodCallHandler(UpdateEinrichter.kanal, (r) async {
       rufe.add(r);
-      if (antwort is Exception) throw antwort as Exception;
+      if (antwort case final Exception e) throw e;
       return antwort;
     });
   });
@@ -69,7 +69,7 @@ void main() {
     final gefragt = <Object?>[];
     bote.setMockMethodCallHandler(dateien, (r) async {
       gefragt.add(r.arguments);
-      if (wo is Exception) throw wo as Exception;
+      if (wo case final Exception e) throw e;
       return wo;
     });
     addTearDown(() => bote.setMockMethodCallHandler(dateien, null));

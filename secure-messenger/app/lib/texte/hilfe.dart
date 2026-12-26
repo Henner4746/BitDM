@@ -128,9 +128,11 @@ const Map<String, Map<String, String>> texteHilfe = {
         'button to add BitDM to Obtainium is on bitdm.net.\n'
         '• Our own F-Droid repository. Its address and fingerprint are in the '
         'download section of bitdm.net.\n\n'
-        'With neither, download the new file from bitdm.net and install it '
-        'over the old one. Your identity and contacts stay. On the PC, '
-        'download the new version from bitdm.net.',
+        'With neither, BitDM offers you the new version itself: choose '
+        '“Download” above your chats, then Android asks whether to install it. '
+        'Your identity and contacts stay.\n\n'
+        'On Linux, BitDM downloads new versions by itself and then offers a '
+        'restart. Where it can’t do that, get the new version from bitdm.net.',
 
     'hilfe.notiz.frage': 'Note to self',
     'hilfe.notiz.antwort':
@@ -303,9 +305,12 @@ const Map<String, Map<String, String>> texteHilfe = {
         'Der Knopf, um BitDM bei Obtainium hinzuzufügen, steht auf bitdm.net.\n'
         '• Unsere eigene F-Droid-Quelle. Adresse und Fingerabdruck stehen auf '
         'bitdm.net im Bereich Download.\n\n'
-        'Ohne beides lädst du die neue Datei von bitdm.net und installierst '
-        'sie über die alte. Identität und Kontakte bleiben erhalten. Am PC '
-        'lädst du die neue Version von bitdm.net.',
+        'Ohne beides bietet dir BitDM die neue Version selbst an: Wähl über '
+        'deinen Chats „Laden“, danach fragt Android, ob es sie installieren '
+        'soll. Identität und Kontakte bleiben erhalten.\n\n'
+        'Unter Linux lädt BitDM neue Versionen von selbst und bietet dann den '
+        'Neustart an. Wo das nicht geht, holst du die neue Version von '
+        'bitdm.net.',
 
     'hilfe.notiz.frage': 'Notiz an mich',
     'hilfe.notiz.antwort':

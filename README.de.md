@@ -260,6 +260,12 @@ Android gegen denselben Signierschlüssel geprüft.
 eigene Weiterleitungsseite, weil GitHub `obtainium://`-Links entfernt; auf
 [bitdm.net](https://bitdm.net) öffnet der Verweis Obtainium direkt).
 
+**Ohne beides** kann BitDM ab 3.0.0 die nächste Fassung selbst laden, auf einen
+Tipp und nach einer Rückfrage. Es nimmt nur, was mit demselben Schlüssel
+unterschrieben ist, und Android fragt danach noch einmal. Unter Linux lädt es von
+selbst und bietet den Neustart an. Der Weg dahinter:
+[`lib/core/update`](secure-messenger/app/lib/core/update/update_ablauf.dart).
+
 In den offiziellen Katalogen von F-Droid und Google Play steht BitDM nicht.
 Gebaut wird die APK trotzdem reproduzierbar mit F-Droids eigenen Werkzeugen
 (`fdroid build`, Workflow `.github/workflows/android-fdroid.yml`); F-Droids
