@@ -166,7 +166,7 @@ Along the way that rig also measured something the specs do not make obvious:
 | **Android 9+** | released, signed APK | Android 12+ | UnifiedPush | app password, fingerprint, device PIN, hardware key |
 | **Windows x64** | released, unsigned installer and zip | no | no (the connection stays open instead) | app password |
 | **Linux** | released, tar.gz; tested in a container under Xvfb, not yet on a real desktop | no | no | app password |
-| **Mac, macOS 12+** | released, dmg, not checked by Apple; tested on one Mac with Apple silicon and macOS 27 | no | no (the connection stays open instead) | app password, Touch ID |
+| **Mac, macOS 12+** | released, dmg, not checked by Apple; tested on one Mac with Apple silicon and macOS 27, but not yet recording, camera or Touch ID there | no | no (the connection stays open instead) | app password, Touch ID |
 | **Web** | runs at [bitdm.net/app](https://bitdm.net/app/), limited | no | no | app password |
 
 Nearby, push and three of the four lock factors sit behind an Android platform

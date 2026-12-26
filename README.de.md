@@ -172,7 +172,7 @@ Beide Seiten brauchen BLE 5.0.
 | **Android 9+** | veröffentlicht, signiertes APK | Android 12+ | UnifiedPush | App-Passwort, Fingerabdruck, Geräte-PIN, Hardware-Schlüssel |
 | **Windows x64** | veröffentlicht, unsignierter Installer und Zip | nein | nein (die Verbindung bleibt stattdessen offen) | App-Passwort |
 | **Linux** | veröffentlicht, tar.gz; im Container unter Xvfb getestet, noch nicht auf einem echten Desktop | nein | nein | App-Passwort |
-| **Mac, ab macOS 12** | veröffentlicht, dmg, nicht von Apple geprüft; getestet auf einem Mac mit Apple-Chip und macOS 27 | nein | nein (die Verbindung bleibt stattdessen offen) | App-Passwort, Touch ID |
+| **Mac, ab macOS 12** | veröffentlicht, dmg, nicht von Apple geprüft; getestet auf einem Mac mit Apple-Chip und macOS 27, dort noch ohne Aufnahme, Kamera und Touch ID | nein | nein (die Verbindung bleibt stattdessen offen) | App-Passwort, Touch ID |
 | **Web** | läuft unter [bitdm.net/app](https://bitdm.net/app/), eingeschränkt | nein | nein | App-Passwort |
 
 Nahbereich, Push und drei der vier Sperrfaktoren liegen hinter einem

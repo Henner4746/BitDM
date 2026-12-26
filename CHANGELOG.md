@@ -131,7 +131,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 
 - Nachrichten kommen auch bei geschlossenem Fenster an. BitDM sitzt dann oben in der Menüleiste.
 - VoiceOver sagt neue Nachrichten und Fehlermeldungen von selbst an.
-- Sprachnachrichten, QR-Codes mit der Kamera und Touch ID gehen. Bluetooth und Sicherheitsschlüssel gehen am Mac nicht.
+- Sprachnachrichten aufnehmen, QR-Codes mit der Kamera lesen und mit Touch ID entsperren ist eingebaut, aber noch von niemandem an einem Mac ausprobiert. Klappt etwas nicht, sag uns bitte Bescheid. Bluetooth und Sicherheitsschlüssel gehen am Mac nicht.
 - Ab macOS 26 gibt es das Thema „Liquid Glass“: Seitenleiste, Kopfzeile und Schreibzeile schweben als echtes Glas, und die Nachrichten laufen darunter durch. Von selbst ist es nicht gewählt.
 - Schrift, Zeichen und Farben kommen dabei vom Mac. Stellst du ihn auf Dunkel oder änderst die Akzentfarbe, zieht BitDM sofort mit. Mit „Transparenz reduzieren“ oder „Kontrast erhöhen“ bleibt alles deckend.
 - Ein verdecktes Passwort bekommen auch die Bedienungshilfen nur als Punkte.
