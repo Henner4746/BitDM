@@ -390,13 +390,14 @@ footer a{color:var(--muted)}
             <span class="en">When the app connects, the relay names the latest version; the app doesn't ask anywhere else. From version 3.0.0 on, BitDM can download a new version itself, from the same server as attachments: on a PC automatically, which you can turn off under “About BitDM”, on Android and the Mac only when you tap “Download”. That server then sees your IP address, which version it is and for which system, and nothing else: no ID, no device name, not the version you have now. If you connect over Tor, BitDM only downloads when you tap, and only through Tor; with “Nearby only” it doesn't download at all. If you turn on either one during a download, BitDM stops it. If BitDM came from F-Droid, it downloads nothing itself. On Android, BitDM needs your permission to “install unknown apps”, and Android asks you every time.</span></dd>
       </div>
       <!-- Belege: deploy/install-relay.sh (access_log off, --no-access-log,
-           error_log auf Stufe crit, logrotate weekly rotate 4). Die Zeile zum
-           Anhang-Server steht hier weiter wie bisher; seine nginx-Datei liegt
-           nicht im Repo. -->
+           error_log auf Stufe crit, logrotate weekly rotate 4). Anhang-Server:
+           deploy/README.md, Abschnitt "Zwischenlager", beide server-Bloecke mit
+           access_log off und error_log auf crit; logrotate dort daily rotate 14
+           (am 26.12.2026 auf dem Server nachgesehen). -->
       <div class="plate-row">
         <dt><span class="de">IP-Adresse</span><span class="en">IP address</span></dt>
-        <dd><span class="de">Solange du verbunden bist, sieht der Relay deine IP-Adresse. Er zählt damit Anfragen, um Überlastung abzuwehren, und führt <strong>kein Zugriffsprotokoll</strong>. Nur bei schweren Störungen kann der Webserver davor eine Fehlerzeile mit IP-Adresse schreiben; sie ist nach höchstens fünf Wochen gelöscht. Der Server für Anhänge und Updates protokolliert gekürzte IP-Adresse und Zeitpunkt, 7 Tage, zur Störungssuche.</span>
-            <span class="en">While you're connected, the relay sees your IP address. It uses it to count requests and fend off overload, and keeps <strong>no access log</strong>. Only during severe faults can the web server in front of it write an error line containing an IP address; it's gone after five weeks at most. The server for attachments and updates logs a truncated IP address and the time, for 7 days, for troubleshooting.</span></dd>
+        <dd><span class="de">Solange du verbunden bist, sieht der Relay deine IP-Adresse. Er zählt damit Anfragen, um Überlastung abzuwehren, und führt <strong>kein Zugriffsprotokoll</strong>. Nur bei schweren Störungen kann der Webserver davor eine Fehlerzeile mit IP-Adresse schreiben; sie ist nach höchstens fünf Wochen gelöscht. Für den Server für Anhänge und Updates gilt dasselbe: kein Zugriffsprotokoll, und nur bei schweren Störungen eine Fehlerzeile mit IP-Adresse. Dort ist sie nach gut zwei Wochen gelöscht.</span>
+            <span class="en">While you're connected, the relay sees your IP address. It uses it to count requests and fend off overload, and keeps <strong>no access log</strong>. Only during severe faults can the web server in front of it write an error line containing an IP address; it's gone after five weeks at most. The same goes for the server for attachments and updates: no access log, and only during severe faults an error line containing an IP address. There it's gone after a little over two weeks.</span></dd>
       </div>
     </dl>
     <p class="de"><strong>Ehrlich gesagt:</strong> Das alles sind

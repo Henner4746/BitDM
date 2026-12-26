@@ -412,6 +412,9 @@ server {
     listen 80;
     listen [::]:80;
     server_name dateien.example.org;
+    # Auch hier: sonst steht jede Umleitung mit voller IP-Adresse im allgemeinen Protokoll.
+    access_log off;
+    error_log  /var/log/nginx/dateien.error.log crit;
     location /.well-known/acme-challenge/ { root /var/www/acme; }
     location / { return 301 https://$host$request_uri; }
 }
@@ -423,7 +426,8 @@ server {
     ssl_certificate     /etc/letsencrypt/live/dateien.example.org/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/dateien.example.org/privkey.pem;
 
-    # Kein Protokoll: darin staende, wer wann welchen Anhang holt.
+    # Kein Protokoll: darin staende, wer wann welchen Anhang holt. Und Fehler erst ab "crit":
+    # darunter schreibt nginx fuer jede Datei, die es nicht mehr gibt, eine Zeile mit IP-Adresse.
     access_log off;
     error_log  /var/log/nginx/dateien.error.log crit;
 
