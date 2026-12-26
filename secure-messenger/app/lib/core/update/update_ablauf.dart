@@ -103,6 +103,9 @@ class UpdateAblauf extends ChangeNotifier {
   /// Ob ohne Tipp geladen werden darf: der Schalter ist an, und es geht nicht ueber Tor.
   bool Function() darfVonSelbst = () => false;
 
+  /// Welchen Weg eine Anfrage jetzt naehme: direkt oder durch Tor. Nur zum Vergleichen.
+  Object? Function() weg = () => null;
+
   // ─────────────────────────────────── Der Stand
 
   UpdateLage get lage => _lage;
@@ -158,6 +161,9 @@ class UpdateAblauf extends ChangeNotifier {
 
   ({File datei, UpdateDatei soll, UpdateListe liste})? _paket;
   Abbruch? _abbruch;
+
+  /// Auf welchem [weg] das laufende Laden begann.
+  Object? _begonnenAuf;
   Timer? _takt;
   DateTime? _nichtVor;
   bool _restGeraeumt = false;
@@ -193,7 +199,11 @@ class UpdateAblauf extends ChangeNotifier {
     final nr = _nr;
     final gefragt = await frageArt();
     if (nr != _nr || _zu) return;
-    unawaited(_raeumeAuf(gefragt.laedt && updateFassungTaugt(fassung) ? fassung : null));
+    // NICHT, WENN HIER DIE ALTE FASSUNG VON NEBENAN LAEUFT: der letzte Ausweg in windows/bitdm.iss.
+    // Mit dem Setup, das hier liegt, bringt Windows das beim naechsten Anmelden in Ordnung.
+    if (gefragt.laedt || !ebenMisslungen) {
+      unawaited(_raeumeAuf(gefragt.laedt && updateFassungTaugt(fassung) ? fassung : null));
+    }
     if (!gefragt.laedt || !updateFassungTaugt(fassung)) {
       _setze(gefragt == UpdateArt.keine ? UpdateLage.nichts : UpdateLage.hinweis);
     } else if (ebenMisslungen) {
@@ -224,9 +234,14 @@ class UpdateAblauf extends ChangeNotifier {
 
   /// Etwas an den Bedingungen hat sich geaendert: Tor, "Nur in der Naehe", der Schalter, die
   /// Sperre.
+  ///
+  /// WECHSELT DER WEG, IST AUCH MIT DEM LADEN AUF TIPP SCHLUSS: wer Tor einschaltet, dem darf
+  /// nicht noch eine Viertelstunde lang eine direkte Leitung offen stehen. Was da ist, bleibt
+  /// liegen, und der naechste Tipp macht auf dem neuen Weg weiter.
   void geaendert() {
     if (_zu || _neu == null) return;
-    if (_lage == UpdateLage.laedt && (!darfInsNetz() || _still && !_gehtVonSelbst)) {
+    if (_lage == UpdateLage.laedt &&
+        (!darfInsNetz() || _still && !_gehtVonSelbst || weg() != _begonnenAuf)) {
       _abbruch?.loeseAus();
     }
     // Der Schalter geht aus, solange noch gar nichts geladen wird: dann ist es ein Angebot.
@@ -277,6 +292,7 @@ class UpdateAblauf extends ChangeNotifier {
     final nr = _nr, fassung = _neu!;
     final abbruch = _abbruch = Abbruch();
     bool vorbei() => nr != _nr || _zu;
+    _begonnenAuf = weg();
     _prozent = 0;
     _setze(UpdateLage.laedt, still: still);
     try {

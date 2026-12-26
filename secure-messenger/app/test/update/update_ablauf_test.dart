@@ -52,7 +52,14 @@ void main() {
   tearDown(() async {
     u.dispose();
     await server.halt();
-    ordner.deleteSync(recursive: true);
+    for (var i = 0; ordner.existsSync() && i < 20; i++) {
+      try {
+        ordner.deleteSync(recursive: true);
+      } on FileSystemException {
+        // Das Aufraeumen des Updaters loescht vielleicht gerade darin. Dann gleich noch einmal.
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    }
   });
 
   Future<void> bis(UpdateLage l, [UpdateAblauf? a]) async {
@@ -191,6 +198,37 @@ void main() {
     server.anfragen.clear();
     await ruhe();
     expect(server.anfragen, isEmpty);
+  });
+
+  test('DER WEG WECHSELT WAEHREND DES LADENS (Tor an oder aus): Schluss, auch auf Tipp', () async {
+    var tor = false;
+    u.weg = () => tor;
+    vonSelbst = false;
+    final haengt = Completer<void>();
+    server.antworte = (r) async {
+      if (!r.uri.path.endsWith('.gz')) return false;
+      r.response
+        ..contentLength = paket.length
+        ..bufferOutput = false;
+      r.response.add(paket.sublist(0, 100));
+      await r.response.flush();
+      if (!haengt.isCompleted) haengt.complete();
+      return Completer<bool>().future;
+    };
+    await u.angesagt('3.0.1');
+    unawaited(u.laden());
+    await haengt.future;
+    u.geaendert();
+    await ruhe();
+    expect(u.lage, UpdateLage.laedt, reason: 'derselbe Weg');
+    tor = true;
+    u.geaendert();
+    await bis(UpdateLage.angeboten);
+    expect(u.mangel, isNull, reason: 'abgebrochen, nicht am schweigenden Server gescheitert');
+    server.antworte = null;
+    await u.laden();
+    expect(u.lage, UpdateLage.bereit);
+    expect(server.bereiche.last, 'bytes=100-', reason: 'was da war, bleibt');
   });
 
   test('ANSAGE ZURUECKGENOMMEN: auch "bereit" ist weg, samt der Datei', () async {
@@ -441,6 +479,22 @@ void main() {
     // Von Hand schon.
     await u.laden();
     expect(u.lage, UpdateLage.bereit);
+  });
+
+  test('DIE ALTE FASSUNG LAEUFT VON NEBENAN (Windows, letzter Ausweg): das Setup bleibt liegen', () async {
+    // Windows macht damit beim naechsten Anmelden weiter (windows/bitdm.iss).
+    final o = Directory('${ordner.path}/update')..createSync();
+    File('${o.path}/bitdm-windows-setup-3.0.1.exe').writeAsStringSync('Setup');
+    einrichter.welche = UpdateArt.hinweis;
+    u.ebenMisslungen = true;
+    await u.angesagt('3.0.1');
+    await ruhe();
+    expect(u.lage, UpdateLage.hinweis);
+    expect(liegt(), ['bitdm-windows-setup-3.0.1.exe']);
+    // Nimmt der Relay die Fassung zurueck, geht es mit weg.
+    await u.angesagt(null);
+    await ruhe();
+    expect(liegt(), isEmpty);
   });
 
   test('ALTE PAKETE VERSCHWINDEN, wenn BitDM aktuell ist', () async {

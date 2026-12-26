@@ -28,7 +28,7 @@ extension AppUpdate on AppState {
       !gesperrt &&
       !_loescht &&
       !_entsorgt &&
-      !einstellungen.nurNahbereich;
+      !_fuerUpdate.nurNahbereich;
 
   /// Welche Karte ueber der Chatliste steht, oder null.
   UpdateKarte? get updateKarte {

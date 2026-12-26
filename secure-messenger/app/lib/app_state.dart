@@ -2953,7 +2953,8 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (u == null) return;
     u
       ..darfInsNetz = (() => _updateDarfInsNetz)
-      ..darfVonSelbst = (() => einstellungen.updateVonSelbst && !einstellungen.tor)
+      ..darfVonSelbst = (() => _fuerUpdate.updateVonSelbst && !_fuerUpdate.tor)
+      ..weg = (() => (_fuerUpdate.tor, _fuerUpdate.torPort))
       ..addListener(notifyListeners);
   }
 
@@ -6078,6 +6079,12 @@ class AppState extends ChangeNotifier with VerlaufLaden {
 
   AppPreferences einstellungen = const AppPreferences();
 
+  /// Was [setzeEinstellungen] gerade setzt, solange der Kern noch daran arbeitet.
+  AppPreferences? _wirdGesetzt;
+
+  /// Fuer den Updater gilt eine Wahl ab dem Tipp, nicht erst, wenn der Kern damit fertig ist.
+  AppPreferences get _fuerUpdate => _wirdGesetzt ?? einstellungen;
+
   Future<void> _ladeEinstellungen() async {
     einstellungen = await core.getPreferences();
     _einstellungenBekannt = true;
@@ -6088,9 +6095,17 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   }
 
   Future<void> setzeEinstellungen(AppPreferences neu) async {
-    await core.setPreferences(neu);
-    einstellungen = neu;
+    // DER UPDATER VOR DEM WARTEN: der Kern kommt erst zurueck, wenn die neue Verbindung steht,
+    // und so lange liefe ein Laden auf dem alten Weg weiter, am Tor vorbei.
+    _wirdGesetzt = neu;
     _update?.geaendert();
+    try {
+      await core.setPreferences(neu);
+      einstellungen = neu;
+    } finally {
+      if (identical(_wirdGesetzt, neu)) _wirdGesetzt = null;
+      _update?.geaendert();
+    }
     unawaited(_merkeWebPushMeldung());
     await _wendeSchutzAn();
   }
