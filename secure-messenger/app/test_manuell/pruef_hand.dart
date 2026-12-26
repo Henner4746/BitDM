@@ -15,7 +15,9 @@ import 'dart:ui' as ui;
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/wallet/adresse.dart';
+import 'package:bitdm/fassung.dart';
 import 'package:bitdm/main.dart' as app;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -48,6 +50,36 @@ String _abdruck(String? s) {
 
 String _meldung(Object e) => '${e.runtimeType}';
 
+/// Wo der Updater steht. OHNE IHN BEIM NAMEN ZU NENNEN: 2.3.1 kennt ihn nicht, und diese Datei muss
+/// auch dort uebersetzen.
+String? _update(AppState st) {
+  try {
+    final Object? lage = ((st as dynamic).update as dynamic)?.lage;
+    return lage == null ? null : (lage as Enum).name;
+  } on NoSuchMethodError {
+    return null;
+  }
+}
+
+/// Drueckt wie ein Finger auf die Mitte des Textes [text] (gross oder klein). False: er steht nicht
+/// da.
+Future<bool> _druecke(String text) async {
+  RenderBox? ziel;
+  _alle((e) {
+    if (e.widget case Text(:final data?) when data.toLowerCase() == text.toLowerCase()) {
+      if (e.renderObject case final RenderBox r when r.hasSize) ziel = r;
+    }
+  });
+  final z = ziel;
+  if (z == null) return false;
+  final wo = z.localToGlobal(z.size.center(Offset.zero));
+  final b = GestureBinding.instance;
+  b.handlePointerEvent(PointerDownEvent(pointer: 91, position: wo));
+  await Future<void>.delayed(const Duration(milliseconds: 60));
+  b.handlePointerEvent(PointerUpEvent(pointer: 91, position: wo));
+  return true;
+}
+
 Future<Object?> _tu(AppState st, Map<String, Object?> b) async {
   String s(String was) => b[was]! as String;
   switch (b['tu']) {
@@ -72,6 +104,12 @@ Future<Object?> _tu(AppState st, Map<String, Object?> b) async {
       await st.setzeEinstellungen(st.einstellungen.copyWith(thema: s('thema')));
     case 'loeschen':
       await st.allesLoeschen();
+    case 'notizen':
+      await st.notizenOeffnen();
+    case 'entwurf':
+      st.merkeEntwurf(s('id'), (text: s('text'), antwortAuf: null));
+    case 'druecke':
+      return _druecke(s('text'));
     case 'eingabe':
       // Wie getippt: ins Feld, das da ist, und die Eingabetaste. Gleich nach dem Start steht der
       // Sperrbildschirm noch nicht.
@@ -111,6 +149,8 @@ Future<Map<String, Object?>> _stand(AppState st) async {
     'speicherZu': st.schluesselspeicherZu,
     'alteDaten': st.alteDaten,
     'fehler': st.letzterFehler,
+    'fassung': appFassung,
+    'update': _update(st),
     'thema': st.anzeigeThemaId,
     'id': da ? st.meineAdresse : '',
     'wallet': da ? _abdruck(st.walletWoerter?.join(' ')) : '',
@@ -118,6 +158,10 @@ Future<Map<String, Object?>> _stand(AppState st) async {
       if (da)
         for (final k in st.kontakte) {'id': k.id, 'zustand': k.state.name},
     ],
+    'entwuerfe': {
+      if (da)
+        for (final MapEntry(:key, :value) in (await st.core.getEntwuerfe()).entries) key: value.text,
+    },
     'verlauf': {
       if (da)
         for (final k in st.aktiveKontakte)

@@ -108,7 +108,7 @@ void main() {
     Directory('${o.path}/lib').createSync();
     Directory('${o.path}/data/flutter_assets').createSync(recursive: true);
     File(programm!).copySync('${o.path}/bitdm');
-    for (final b in ['libsqlite3.so', 'liblibsignal_frb.so']) {
+    for (final b in ['libapp.so', 'libsqlite3.so', 'liblibsignal_frb.so']) {
       File(bibliothek!).copySync('${o.path}/lib/$b');
     }
     File('${o.path}/data/fassung').writeAsStringSync(fassung);

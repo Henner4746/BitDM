@@ -34,10 +34,15 @@ def kennung(name: str, wofuer: str) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"https://bitdm.net/testbau/{name}/{wofuer}"))
 
 
-def stellen(name: str) -> list[tuple[str, str, str, int]]:
+def stellen(app: Path, name: str) -> list[tuple[str, str, str, int]]:
     """Datei, was dasteht, was dastehen soll, wie oft."""
     gross = name.upper().replace("-", "_")
-    return [
+    # Den Updater gibt es erst seit 3.0.0.
+    seit_3 = [
+        ("windows/runner/update_setup.cpp", "7E2A9C41-5B3D-4F18-9A6C-BD1E0F3A8C52", kennung(name, "installer").upper(), 1),
+        ("windows/bitdm.iss", "{localappdata}\\com.bitdm\\bitdm\\update", f"{{localappdata}}\\com.bitdm\\{name}\\update", 1),
+    ] if (app / "windows/runner/update_setup.cpp").is_file() else []
+    return seit_3 + [
         ("windows/runner/main.cpp", 'L"BitDM"', f'L"BitDM TEST {name}"', 1),
         ("windows/runner/Runner.rc", '"ProductName", "bitdm"', f'"ProductName", "{name}"', 1),
         ("windows/runner/Runner.rc", '"FileDescription", "BitDM"', f'"FileDescription", "BitDM TEST {name}"', 1),
@@ -59,7 +64,7 @@ def stellen(name: str) -> list[tuple[str, str, str, int]]:
 
 def stelle_um(app: Path, name: str) -> None:
     neu: dict[Path, str] = {}
-    for datei, alt, ersatz, wie_oft in stellen(name):
+    for datei, alt, ersatz, wie_oft in stellen(app, name):
         weg = app / datei
         # newline="" und utf-8 ohne -sig: Zeilenenden und die Kennung am Anfang bleiben, wie sie sind.
         text = neu.get(weg) or weg.open(encoding="utf-8", newline="").read()
@@ -79,7 +84,7 @@ def stelle_um(app: Path, name: str) -> None:
 
 def nenne_um(app: Path, alt: str, neu: str) -> None:
     """Aus dem Testbau [alt] den Testbau [neu], ohne den Ordner neu auszuchecken."""
-    for (datei, _, war, wie_oft), (_, _, wird, _) in zip(stellen(alt), stellen(neu)):
+    for (datei, _, war, wie_oft), (_, _, wird, _) in zip(stellen(app, alt), stellen(app, neu)):
         weg = app / datei
         text = weg.open(encoding="utf-8", newline="").read()
         if (da := text.count(war)) != wie_oft:
@@ -88,29 +93,40 @@ def nenne_um(app: Path, alt: str, neu: str) -> None:
             f.write(text.replace(war, wird))
 
 
+def _zahlen(f: str) -> list[int]:
+    return [int(x) for x in f.removeprefix("v").split(".")]
+
+
+def _fassung(app: Path) -> str:
+    text = (app / "pubspec.yaml").read_text("utf-8")
+    return re.search(r"^version:\s*([0-9.]+)", text, re.M)[1]
+
+
+def _nenne_fassung(app: Path, neu: str) -> None:
+    """In pubspec.yaml und lib/fassung.dart. Nur fuer den Testbau."""
+    hier = _fassung(app)
+    for datei, alt, ersatz in (("pubspec.yaml", f"version: {hier}+", f"version: {neu}+"),
+                               ("lib/fassung.dart", f"appFassung = '{hier}'", f"appFassung = '{neu}'")):
+        with (app / datei).open(encoding="utf-8", newline="") as f:
+            text = f.read()
+        if text.count(alt) != 1:
+            raise SystemExit(f"{datei} nennt nicht {hier}.")
+        with (app / datei).open("w", encoding="utf-8", newline="") as f:
+            f.write(text.replace(alt, ersatz))
+    print(f"Fassung nur fuer den Testbau: {neu} statt {hier}")
+
+
 def hebe_an(app: Path, als: str) -> None:
     """Vor dem Hochzaehlen heisst der Arbeitsstand noch wie die letzte Fassung. Dann trueg sein
     Installer denselben Namen wie der alte, und ein Update waere keines."""
-    def zahlen(f: str) -> list[int]:
-        return [int(x) for x in f.split(".")]
+    if _zahlen(_fassung(app)) <= _zahlen(als):
+        eins_weiter(app, als)
 
-    bau = app / "pubspec.yaml"
-    text = bau.open(encoding="utf-8", newline="").read()
-    hier = re.search(r"^version:\s*([0-9.]+)", text, re.M)[1]
-    als = als.removeprefix("v")
-    if zahlen(hier) > zahlen(als):
-        return
-    a, b, c = zahlen(als)
-    neu = f"{a}.{b}.{c + 1}"
-    dart = app / "lib" / "fassung.dart"
-    zeile = dart.open(encoding="utf-8", newline="").read()
-    if zeile.count(f"appFassung = '{hier}'") != 1:
-        raise SystemExit(f"lib/fassung.dart nennt nicht {hier}.")
-    for weg, inhalt in ((bau, text.replace(f"version: {hier}", f"version: {neu}", 1)),
-                        (dart, zeile.replace(f"appFassung = '{hier}'", f"appFassung = '{neu}'"))):
-        with weg.open("w", encoding="utf-8", newline="") as f:
-            f.write(inhalt)
-    print(f"Fassung nur fuer den Testbau: {neu} statt {hier}")
+
+def eins_weiter(app: Path, als: str | None = None) -> None:
+    """Eine Fassung ueber [als], sonst ueber der von hier."""
+    a, b, c = _zahlen(als or _fassung(app))
+    _nenne_fassung(app, f"{a}.{b}.{c + 1}")
 
 
 def main() -> int:
@@ -119,21 +135,27 @@ def main() -> int:
     p.add_argument("name")
     p.add_argument("--vorher", help="so heisst der Testbau in diesem Ordner bis jetzt")
     p.add_argument("--neuer-als", help="heisst der Stand noch wie diese Fassung, zaehlt der Testbau eins hoch")
+    p.add_argument("--eins-weiter", action="store_true", help="danach noch eine Fassung hochzaehlen")
     p.add_argument("--bauen", action="store_true")
     p.add_argument("--relay", default="http://127.0.0.1:8080")
     p.add_argument("--lager", default="http://127.0.0.1:8099")
     p.add_argument("--push", default="https://push.test.invalid")
+    p.add_argument("--update", default="http://127.0.0.1:8098", help="woher der Testbau neue Fassungen holt")
+    p.add_argument("--update-schluessel", default="",
+                   help="wem er dabei glaubt (tools/update_probe.py schluessel); leer: kein Updater")
     p.add_argument("--installer", type=Path, help="Installer und ausgepackter Bau hierhin")
     a = p.parse_args()
     if not re.fullmatch(r"bitdm-test(-[a-z0-9]+)*", a.name):
         raise SystemExit("Ein Testbau heisst bitdm-test oder bitdm-test-<etwas>.")
-    for adresse in (a.relay, a.lager, a.push):
+    for adresse in (a.relay, a.lager, a.push, a.update):
         if "bitdm.net" in adresse.lower():
             raise SystemExit("Ein Testbau spricht nie mit bitdm.net.")
     app = a.app.resolve()
     nenne_um(app, a.vorher, a.name) if a.vorher else stelle_um(app, a.name)
     if a.neuer_als:
         hebe_an(app, a.neuer_als)
+    if a.eins_weiter:
+        eins_weiter(app)
     if not a.bauen:
         return 0
 
@@ -143,7 +165,9 @@ def main() -> int:
 
     lauf("flutter", "build", "windows", "--release", "-t", "test_manuell/pruef_hand.dart",
          f"--dart-define=BITDM_RELAY={a.relay}", f"--dart-define=BITDM_LAGER={a.lager}",
-         f"--dart-define=BITDM_PUSH={a.push}")
+         f"--dart-define=BITDM_PUSH={a.push}",
+         *([f"--dart-define=BITDM_UPDATE_BASIS={a.update}",
+            f"--dart-define=BITDM_UPDATE_SCHLUESSEL={a.update_schluessel}"] if a.update_schluessel else []))
     if a.installer:
         ziel = a.installer.resolve()
         ziel.mkdir(parents=True, exist_ok=True)

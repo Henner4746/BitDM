@@ -11,6 +11,7 @@
 #include "datei_kanal.h"
 #include "einladung_kanal.h"
 #include "geheime_ablage.h"
+#include "update_kanal.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -48,6 +49,10 @@ class FlutterWindow : public Win32Window {
   // Kanal "bitdm/einladung" — Links, die ein zweiter Start mitbringt, siehe
   // einladung_kanal.cpp.
   std::unique_ptr<EinladungKanal> einladung_kanal_;
+
+  // Kanal "bitdm/update" — das Setup einer neuen Fassung starten, siehe
+  // update_kanal.cpp.
+  std::unique_ptr<UpdateKanal> update_kanal_;
 
   // Womit das Fenster zum ersten Mal gezeigt wird (fenster_platz.h).
   int zeige_mit_ = SW_SHOWNORMAL;

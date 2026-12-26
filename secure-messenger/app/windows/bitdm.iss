@@ -92,7 +92,9 @@ Source: "..\build\windows\x64\runner\Release\*";          DestDir: "{app}"; \
 
 [Icons]
 Name: "{group}\{#Name}";           Filename: "{app}\{#ExeName}"
-Name: "{autodesktop}\{#Name}";     Filename: "{app}\{#ExeName}"; Tasks: desktopicon
+; Wer das Symbol geloescht hat, bekommt es mit einem Update aus der App nicht wieder.
+Name: "{autodesktop}\{#Name}";     Filename: "{app}\{#ExeName}"; Tasks: desktopicon; \
+  Check: DesktopSymbolSoll
 
 [Registry]
 ; EINLADUNGSLINKS (bitdm://add/<ID>) MELDET DER INSTALLER NOCH NICHT AN.
@@ -142,14 +144,33 @@ Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#Name}}"; \
 ; Der Bau-Ausgang, nicht die Nutzerdaten. Die liegen in %APPDATA%\com.bitdm
 ; und bleiben, ausser jemand waehlt unten in [Code] ausdruecklich "Ja".
 Type: filesandordirs; Name: "{app}"
+; Geladene Fassungen (lib\core\update). CompanyName und ProductName aus runner\Runner.rc.
+Type: filesandordirs; Name: "{localappdata}\com.bitdm\bitdm\update"
 
 [Code]
 const
   // Derselbe Name wie kMutex in runner\einzelstart.cpp.
   Mutex = 'BitDM.Messenger.Instanz';
 
+  // Was Windows beim naechsten Anmelden EINMAL ausfuehrt. Kein Autostart: Microsoft sieht den
+  // Schluessel genau dafuer vor, eine angefangene Installation zu Ende zu bringen. Das "!" heisst:
+  // erst nach dem Lauf loeschen, nicht davor.
+  Einmal = 'Software\Microsoft\Windows\CurrentVersion\RunOnce';
+  EinmalName = '!{#Name}-Update';
+
 var
   DatenLoeschen: Boolean;
+
+  // Nur beim Update aus der App. [Programmordner]: wo BitDM liegt. [Beiseite]: der alte Ordner,
+  // umbenannt; leer, solange nichts angefasst ist. [Laeuft]: die neue Fassung hat sich hier
+  // starten lassen.
+  Programmordner: String;
+  Beiseite: String;
+  Laeuft: Boolean;
+  EintragNamen: TArrayOfString;
+  EintragTexte: TArrayOfString;
+  EintragZahlen: array of Cardinal;
+  EintragIstText: array of Boolean;
 
 // Wartet, bis BitDM beendet ist. False: abgebrochen. [Text] ist die fertige
 // Meldung von Inno Setup ("... wird zurzeit ausgefuehrt ...").
@@ -160,10 +181,221 @@ begin
     Result := SuppressibleMsgBox(Text, mbError, MB_OKCANCEL, IDCANCEL) = IDOK;
 end;
 
-function InitializeSetup(): Boolean;
+// ═══════════════════════════════════ Das Update aus der App
+//
+// BitDM hat dieses Setup selbst geladen, geprueft und gestartet (runner\update_setup.cpp, dort
+// stehen auch die Schalter) und beendet sich gerade. ALLES HIER UNTEN GILT NUR DANN. Von Hand und
+// mit winget laeuft es wie immer.
+//
+//   /BITDMUPDATE="<bitdm.exe>"  aus der App
+//   /BITDMWEITER=1              nach einem Stromausfall mittendrin, von Windows beim Anmelden
+//
+// DER ALTE ORDNER WIRD UMBENANNT, NICHT UEBERSCHRIEBEN. Inno sichert ueberschriebene Dateien
+// nicht: eine volle Platte in der Mitte liesse sonst ein Gemisch aus alt und neu zurueck. So liegt
+// die alte Fassung heil daneben, bis die neue einmal gestartet ist.
+
+// Windows schreibt die Registry erst nach und nach auf die Platte. Der Vermerk fuer den
+// Stromausfall muss vorher dort sein.
+function RegFlushKey(Schluessel: LongWord): Integer;
+  external 'RegFlushKey@advapi32.dll stdcall';
+
+function Weiter(): Boolean;
 begin
+  Result := ExpandConstant('{param:BITDMWEITER}') <> '';
+end;
+
+function AusDerApp(): Boolean;
+begin
+  Result := (ExpandConstant('{param:BITDMUPDATE}') <> '') or Weiter();
+end;
+
+function DesktopSymbolSoll(): Boolean;
+begin
+  Result := not AusDerApp() or
+    FileExists(ExpandConstant('{autodesktop}\{#Name}.lnk'));
+end;
+
+function EintragPfad(): String;
+begin
+  Result := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' +
+    ExpandConstant('{#SetupSetting("AppId")}') + '_is1';
+end;
+
+// Merkt sich, was in der Programmliste von Windows steht: Fassung, Groesse, wie man deinstalliert.
+procedure MerkeEintrag();
+var
+  I: Integer;
+begin
+  if not RegGetValueNames(HKCU, EintragPfad(), EintragNamen) then
+    exit;
+  SetArrayLength(EintragTexte, GetArrayLength(EintragNamen));
+  SetArrayLength(EintragZahlen, GetArrayLength(EintragNamen));
+  SetArrayLength(EintragIstText, GetArrayLength(EintragNamen));
+  for I := 0 to GetArrayLength(EintragNamen) - 1 do
+  begin
+    EintragIstText[I] :=
+      RegQueryStringValue(HKCU, EintragPfad(), EintragNamen[I], EintragTexte[I]);
+    if not EintragIstText[I] then
+      if not RegQueryDWordValue(HKCU, EintragPfad(), EintragNamen[I], EintragZahlen[I]) then
+        EintragNamen[I] := '';
+  end;
+end;
+
+procedure StelleEintragZurueck();
+var
+  I: Integer;
+begin
+  for I := 0 to GetArrayLength(EintragNamen) - 1 do
+    if EintragNamen[I] <> '' then
+      if EintragIstText[I] then
+        RegWriteStringValue(HKCU, EintragPfad(), EintragNamen[I], EintragTexte[I])
+      else
+        RegWriteDWordValue(HKCU, EintragPfad(), EintragNamen[I], EintragZahlen[I]);
+end;
+
+// Eben war BitDM noch offen, und ein Virenscanner sieht gern noch einmal hin.
+function BenenneUm(const Von, Nach: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to 40 do
+  begin
+    Result := RenameFile(Von, Nach);
+    if Result then
+      exit;
+    Sleep(250);
+  end;
+end;
+
+function InitializeSetup(): Boolean;
+var
+  I: Integer;
+begin
+  if AusDerApp() then
+  begin
+    // Damit auch ein Abbruch vor dem ersten Schritt weiss, was er wieder startet.
+    Programmordner := RemoveBackslashUnlessRoot(ExpandConstant('{param:DIR}'));
+    for I := 1 to 240 do
+    begin
+      if not CheckForMutexes(Mutex) then
+        break;
+      Sleep(250);
+    end;
+    // Geht es nicht zu, passiert hier nichts, und es laeuft einfach weiter.
+    Result := not CheckForMutexes(Mutex);
+    exit;
+  end;
   Result := WizardSilent() or
     BitDMIstZu(FmtMessage(SetupMessage(msgSetupAppRunningError), ['{#Name}']));
+end;
+
+// Der letzte Schritt vor der ersten Datei. Ein Text heisst: abbrechen, nichts ist angefasst.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Daneben, Befehl: String;
+begin
+  Result := '';
+  if not AusDerApp() then
+    exit;
+  Programmordner := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
+  Daneben := Programmordner + '.alt';
+  MerkeEintrag();
+
+  // LIEGT SCHON EINE ALTE DANEBEN, blieb ein Lauf auf halbem Weg stehen. Dann ist sie die heile,
+  // und was am Platz liegt, vielleicht nur halb da.
+  if Weiter() and FileExists(Daneben + '\{#ExeName}') then
+  begin
+    Beiseite := Daneben;
+    if DirExists(Programmordner) and not DelTree(Programmordner, True, True, True) then
+      Result := 'Der Programmordner ist nicht frei.';
+    exit;
+  end;
+
+  // ERST DER RUECKWEG, DANN DER ERSTE SCHRITT. Geht hier gleich der Strom aus, macht Windows beim
+  // naechsten Anmelden mit genau diesem Setup weiter. Mehr als 260 Zeichen nimmt es nicht.
+  if not Weiter() then
+  begin
+    Befehl := '"' + ExpandConstant('{srcexe}') + '" /SILENT /SUPPRESSMSGBOXES /NORESTART' +
+      ' /NOCANCEL /NOCLOSEAPPLICATIONS /CURRENTUSER /BITDMWEITER=1';
+    if (Length(Befehl) > 260) or
+       not RegWriteStringValue(HKCU, Einmal, EinmalName, Befehl) then
+    begin
+      Result := 'Der Rueckweg laesst sich nicht vermerken.';
+      exit;
+    end;
+    RegFlushKey($80000001); // HKEY_CURRENT_USER
+  end;
+
+  if DirExists(Daneben) and not DelTree(Daneben, True, True, True) then
+    Result := 'Daneben liegt noch ein alter Ordner.'
+  else if DirExists(Programmordner) then
+  begin
+    if BenenneUm(Programmordner, Daneben) then
+      Beiseite := Daneben
+    else
+      Result := 'Der Programmordner ist nicht frei.';
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Antwort: Integer;
+begin
+  // STARTET DIE NEUE HIER UEBERHAUPT? Sie laedt nur ihre Bibliotheken und endet wieder
+  // (runner\update_setup.cpp, Startprobe). Die Datenbank fasst sie dabei nicht an: danach kaeme
+  // die alte vielleicht nicht mehr hinein.
+  if (CurStep = ssPostInstall) and AusDerApp() then
+    Laeuft := Exec(ExpandConstant('{app}\{#ExeName}'), '--startprobe', ExpandConstant('{app}'),
+                   SW_HIDE, ewWaitUntilTerminated, Antwort) and (Antwort = 0);
+end;
+
+procedure StarteBitdm(const Argument: String);
+var
+  Antwort: Integer;
+begin
+  // Mit dem eigenen Ordner als Arbeitsordner: in dem des Pakets stuende es sich selbst im Weg, wenn
+  // es ihn gleich leert.
+  if Programmordner <> '' then
+    Exec(Programmordner + '\{#ExeName}', Argument, Programmordner, SW_SHOWNORMAL, ewNoWait, Antwort);
+end;
+
+// Laeuft immer, auch nach einem Abbruch und nachdem Inno seine eigenen Dateien schon wieder
+// weggeraeumt hat. ERST HIER steht fest, ob es die neue wird oder die alte bleibt.
+procedure DeinitializeSetup();
+begin
+  if not AusDerApp() then
+    exit;
+  // AUCH NACH EINEM FEHLSCHLAG, sonst liefe das Setup beim naechsten Anmelden ungefragt. Beim
+  // Weitermachen loescht Windows ihn selbst; hineinschreiben soll man dann nicht.
+  if not Weiter() then
+    RegDeleteValue(HKCU, Einmal, EinmalName);
+  // BitDM ging gar nicht erst zu: dann laeuft es ja noch.
+  if CheckForMutexes(Mutex) then
+    exit;
+
+  if Laeuft then
+  begin
+    if Beiseite <> '' then
+      DelTree(Beiseite, True, True, True);
+    StarteBitdm('--nach-update');
+    exit;
+  end;
+
+  if Beiseite <> '' then
+  begin
+    DelTree(Programmordner, True, True, True);
+    BenenneUm(Beiseite, Programmordner);
+    StelleEintragZurueck();
+    // Mit seinen Dateien nahm Inno auch das Symbol im Startmenue wieder weg.
+    if not FileExists(ExpandConstant('{group}\{#Name}.lnk')) then
+    begin
+      ForceDirectories(ExpandConstant('{group}'));
+      CreateShellLink(ExpandConstant('{group}\{#Name}.lnk'), '', Programmordner + '\{#ExeName}',
+                      '', Programmordner, '', 0, SW_SHOWNORMAL);
+    end;
+  end;
+  StarteBitdm('--update-misslungen');
 end;
 
 // Beim Deinstallieren auch still: laufende Programme bleiben sonst halb

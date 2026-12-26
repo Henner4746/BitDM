@@ -1,23 +1,28 @@
 #!/usr/bin/env python3
 """windows_pruefung.py — bedient zwei Testbauten von BitDM auf einem echten Windows, ohne Zusehen.
 
-    python tools/windows_pruefung.py <ordner mit den Testbauten> <ordner fuer Bilder und Protokoll>
+    python tools/windows_pruefung.py [--nur-update] <ordner mit den Testbauten> <ordner fuer Bilder und Protokoll>
 
 Der erste Ordner kommt aus tools/windows_testbau.py --installer und enthaelt
     TEST-bitdm-test-setup-<alt>.exe    TEST-bitdm-test-setup-<neu>.exe    bitdm-test-b-<alt>/
+und fuer das Update aus der App heraus
+    neuer/TEST-bitdm-test-setup-<neuer>.exe    neuer/bitdm-test-<neuer>/    schluessel.json
 Relay und Zwischenlager laufen auf diesem Rechner (server/tools/testaufbau.py).
 
 GEPRUEFT WIRD DAS FERTIGE PROGRAMM: Starten, Einrichten, Schreiben mit 2.3.1, das Update mit
 Daten, die Schluesselablage (kaputt, festgehalten), Panik-Wort, "Alles loeschen", Beenden mitten
 im Loeschen, das Thema "Glas", ein stilles Update bei offenem BitDM mit App-Passwort, stilles
-Deinstallieren. Gefuehrt wird es ueber test_manuell/pruef_hand.dart. NICHT GEPRUEFT: die Fragen,
+Deinstallieren. Danach DAS UPDATE, DAS BitDM SELBST HOLT (core/update/): falsche Unterschrift,
+andere Datei, abgerissenes Laden, eine neue Fassung, die nicht startet, und der gute Fall mit
+Daten. Gefuehrt wird es ueber test_manuell/pruef_hand.dart. NICHT GEPRUEFT: die Fragen,
 die der Installer jemandem stellt, der davorsitzt.
 
 INS PROTOKOLL KOMMEN NIE WOERTER, PASSWOERTER ODER IDS, nur ob etwas stimmt. Die Seite mit den
 zwoelf Woertern wird nie geoeffnet und nie fotografiert.
 
-UNTER LINUX ist es nur die Generalprobe fuer dieses Skript: ausgepackte Bauten in alt/ und neu/
-statt der Installer; alles, was Windows braucht, wird uebersprungen.
+UNTER LINUX ist es nur die Generalprobe fuer dieses Skript: ausgepackte Bauten in alt/, neu/ und
+neuer/ statt der Installer; alles, was Windows braucht, wird uebersprungen. NUR DAS UPDATE AUS DER
+APP ist dort der Ernstfall: es geht denselben Weg wie bei jedem, der BitDM unter Linux benutzt.
 """
 
 from __future__ import annotations
@@ -35,6 +40,8 @@ import urllib.error
 import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
+
+from update_probe import Schluessel, UpdateServer
 
 WIN = sys.platform == "win32"
 SERVER = Path(__file__).resolve().parents[2] / "server"
@@ -297,11 +304,11 @@ def pruefe_ablage(t: Bitdm, id_: str, wallet: str) -> None:
     alles_da("nur beim Starten kurz festgehalten")
 
 
-def pruefe_dateien(programm: Path, soll: Path, was: str) -> None:
+def pruefe_dateien(programm: Path, soll: Path, was: str, welche: str = "neuen") -> None:
     """Liegt nach dem Installieren jede Datei des Baus da? Halb ueberschrieben startet manches noch."""
     falsch = [r for r in inhalt(soll) if not (programm.parent / r).is_file()
               or (programm.parent / r).read_bytes() != (soll / r).read_bytes()]
-    P.pruefe(f"{was}: jede Datei der neuen Fassung liegt da", not falsch, falsch[:5])
+    P.pruefe(f"{was}: jede Datei der {welche} Fassung liegt da", not falsch, falsch[:5])
 
 
 def pruefe_update_mit_sperre(t: Bitdm, g: Bitdm, alt: Path, neu: Path, soll: Path, installiere) -> None:
@@ -559,12 +566,353 @@ def ablauf(bauten: Path) -> None:
     g.ende()
 
 
+# ═════════════════════════════════════════════════ Das Update aus der App heraus
+
+def laeuft_noch(programm: Path) -> list[int]:
+    """Die Prozesse, die genau dieses Programm sind."""
+    if not WIN:
+        def exe(p: Path) -> str:
+            try:
+                return os.readlink(p / "exe")
+            except OSError:
+                return ""
+        return [int(p.name) for p in Path("/proc").iterdir() if p.name.isdigit() and exe(p) == str(programm)]
+    aus = subprocess.run(
+        ["powershell", "-NoProfile", "-Command",
+         "Get-Process | Where-Object { $_.Path -eq $env:PROGRAMM } | ForEach-Object { $_.Id }"],
+        env={**os.environ, "PROGRAMM": str(programm)}, capture_output=True, text=True, timeout=60).stdout
+    return [int(z) for z in aus.split()]
+
+
+def beende_alle(programm: Path) -> None:
+    for pid in laeuft_noch(programm):
+        if WIN:
+            subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)
+        else:
+            os.kill(pid, 9)
+    time.sleep(0.5)
+
+
+def fassung_von(ordner: Path) -> str:
+    return json.loads((ordner / "data" / "flutter_assets" / "version.json").read_text("utf-8"))["version"]
+
+
+def registry(schluessel: str, wert: str) -> str | None:
+    import winreg  # noqa: PLC0415 — gibt es nur dort
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, schluessel) as k:
+            return str(winreg.QueryValueEx(k, wert)[0])
+    except FileNotFoundError:
+        return None
+
+
+EINMAL = r"Software\Microsoft\Windows\CurrentVersion\RunOnce"
+
+
+def einmal_eintraege() -> list[tuple[str, str]]:
+    import winreg  # noqa: PLC0415
+
+    aus = []
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, EINMAL) as k:
+            for i in range(winreg.QueryInfoKey(k)[1]):
+                name, wert, _ = winreg.EnumValue(k, i)
+                if "bitdm" in name.lower():
+                    aus.append((name, str(wert)))
+    except FileNotFoundError:
+        pass
+    return aus
+
+
+def ablauf_update(bauten: Path) -> None:
+    """BitDM holt sich die naechste Fassung selbst. Der Relay nennt sie, der Server hier gibt sie
+    heraus, unterschrieben mit dem Schluessel aus dem Testbau."""
+    s = Schluessel.lies(bauten / "schluessel.json")
+    if WIN:
+        setup = next((bauten / "neuer").glob(f"TEST-{NAME}-setup-*.exe"))
+        soll = next(d for d in (bauten / "neuer").glob(f"{NAME}-*") if d.is_dir())
+        hier = sorted(bauten.glob(f"TEST-{NAME}-setup-*.exe"),
+                      key=lambda f: [int(x) for x in re.findall(r"\d+", f.stem.rsplit("-", 1)[1])])[-1]
+        programm = Path(os.environ["LOCALAPPDATA"]) / "Programs" / f"BitDM TEST {NAME}" / "bitdm.exe"
+        lager = Path(os.environ["LOCALAPPDATA"]) / "com.bitdm" / NAME / "update"
+        neu = fassung_von(soll)
+        system, name, paket = "windows-setup", f"bitdm-windows-setup-{neu}.exe", setup.read_bytes()
+        richte_ein(hier)
+    else:
+        soll = bauten / "neuer"
+        neu = fassung_von(soll)
+        programm = Path(tempfile.mkdtemp(prefix="update ")) / "BitDM äöü" / "bitdm"
+        shutil.copytree(bauten / "neu", programm.parent, symlinks=True)
+        lager = None
+        system, name = "linux-x64", f"bitdm-linux-x64-{neu}.tar.gz"
+        paket = packe(soll)
+
+    t = Bitdm(NAME, programm)
+    if WIN:
+        beende_alle(programm)
+        shutil.rmtree(t.daten, ignore_errors=True)
+    else:
+        # Ein eigener Zwischenordner, damit sich hineinsehen laesst.
+        os.environ["XDG_CACHE_HOME"] = str(t.probe / "zwischen")
+        lager = t.probe / "zwischen" / "com.bitdm.bitdm" / "update"
+    u = UpdateServer()
+
+    def liegt() -> list[str]:
+        return sorted(f.name for f in lager.iterdir()) if lager.is_dir() else []
+
+    def frisch(was: str) -> dict:
+        """Neu gestartet: "verworfen" gilt nur bis dahin."""
+        t.ende()
+        beende_alle(programm)
+        shutil.rmtree(lager, ignore_errors=True)
+        u.anfragen.clear()
+        a = t.start().warte(120, bereit=True, identitaet=True)
+        P.pruefe(f"{was}: BitDM startet", a["traf"], lage(a))
+        return a
+
+    def bleibt_beim_alten(was: str) -> None:
+        a = t.tu("stand")
+        P.pruefe(f"{was}: BitDM laeuft weiter, dieselbe Fassung, dieselbe Identitaet",
+                 a.get("fassung") == alt and a.get("id") == vorher["id"], lage(a))
+
+    def neu_starten() -> bool:
+        """Wie jemand, der auf die Karte tippt."""
+        ende = time.monotonic() + 20
+        while time.monotonic() < ende:
+            if t.tu("druecke", text="Neu starten", frist=30).get("ergebnis") is True:
+                return True
+            time.sleep(0.5)
+        return False
+
+    try:
+        P.teil("Update aus der App heraus")
+        # OHNE LISTE zuerst: ein Server, der nichts hat, haelt niemanden auf.
+        a = t.start().warte(120, bereit=True)
+        if not P.pruefe("startet", a["traf"], lage(a)):
+            return
+        alt = a["fassung"]
+        P.notiz(f"von {alt} auf {neu}")
+        t.tu("anlegen")
+        t.tu("wallet")
+        ich = t.tu("stand")["id"]
+        t.tu("notizen")
+        t.tu("senden", id=ich, text="vor dem Update, äöü 😀")
+        t.tu("entwurf", id=ich, text="halb fertig")
+        a = t.warte(60, update="hinweis")
+        P.pruefe("keine Liste da: es bleibt beim Hinweis", a["traf"], a.get("update"))
+        t.ende()
+        a = t.start().warte(120, bereit=True, identitaet=True)
+        vorher = t.tu("stand")
+        P.pruefe("Identitaet, Wallet, Verlauf und Entwurf sind da",
+                 bool(vorher.get("id") and vorher.get("wallet")) and "halb fertig" in vorher["entwuerfe"].values()
+                 and verlauf(vorher) == ["vor dem Update, äöü 😀"], (lage(vorher), verlauf(vorher)))
+
+        u.gib_heraus(Schluessel.neu(), neu, system, name, paket)
+        frisch("fremder Schluessel")
+        a = t.warte(60, update="verworfen")
+        P.pruefe("fremder Schluessel: verworfen, das Paket nicht einmal geholt",
+                 a["traf"] and not u.pakete() and not liegt(), (a.get("update"), u.pakete(), liegt()))
+        t.bild("neu-update-verworfen")
+        bleibt_beim_alten("fremder Schluessel")
+
+        kaputt = bytearray(paket)
+        kaputt[len(paket) // 2] ^= 1
+        u.gib_heraus(s, neu, system, name, paket)
+        u.dateien[f"/update/{neu}/{name}"] = bytes(kaputt)
+        frisch("andere Datei als in der Liste")
+        a = t.warte(90, update="verworfen")
+        P.pruefe("andere Datei als in der Liste: verworfen und geloescht",
+                 a["traf"] and not liegt(), (a.get("update"), liegt()))
+        bleibt_beim_alten("andere Datei als in der Liste")
+
+        u.gib_heraus(s, neu, system, name, paket, gueltig_bis="2026-01-01")
+        frisch("abgelaufene Liste")
+        a = t.warte(60, update="hinweis")
+        P.pruefe("abgelaufene Liste: nur der Hinweis", a["traf"] and not u.pakete(), a.get("update"))
+
+        # EIN BitDM, DAS SICH NICHT SELBST TAUSCHEN KANN: unter Windows ausgepackt statt installiert,
+        # unter Linux mit etwas Eigenem im Ordner. Dort darf nicht einmal eine Anfrage hinaus.
+        u.gib_heraus(s, neu, system, name, paket)
+        was = "aus der ZIP" if WIN else "mit einer eigenen Datei im Programmordner"
+        t.ende()
+        beende_alle(programm)
+        if WIN:
+            anders = bauten / f"{NAME}-{alt}" / "bitdm.exe"
+        else:
+            anders = Path(tempfile.mkdtemp()) / "b" / "bitdm"
+            shutil.copytree(bauten / "neu", anders.parent, symlinks=True)
+            (anders.parent / "meine Notizen.txt").write_text("nicht wegwerfen", "utf-8")
+        f = Bitdm(NAME, anders)
+        f.probe, f.daten = t.probe, t.daten
+        u.anfragen.clear()
+        f.start().warte(120, bereit=True, identitaet=True)
+        a = f.warte(60, update="hinweis")
+        time.sleep(5)
+        P.pruefe(f"{was}: nur der Hinweis, keine Anfrage", a["traf"] and not u.anfragen, (a.get("update"), u.anfragen))
+        f.ende()
+        beende_alle(anders)
+
+        if klein := os.environ.get("BITDM_KLEIN"):
+            # EINE WIRKLICH VOLLE PLATTE: ein Datentraeger, auf den das Paket nicht passt.
+            vorige, os.environ["XDG_CACHE_HOME"] = os.environ["XDG_CACHE_HOME"], klein
+            u.anfragen.clear()
+            t.start().warte(120, bereit=True, identitaet=True)
+            a = t.warte(60, update="angeboten")
+            for _ in range(30):  # Bis er es versucht hat.
+                if u.pakete():
+                    break
+                time.sleep(1)
+            a = t.warte(60, update="angeboten")
+            rest = [p.name for p in Path(klein).rglob("*") if p.is_file() and p.suffix == ".teil"]
+            P.pruefe("Platte voll: kein halbes Paket bleibt liegen", a["traf"] and bool(u.pakete()) and not rest,
+                     (a.get("update"), u.pakete(), rest))
+            bleibt_beim_alten("Platte voll")
+            t.bild("neu-update-voll")
+            t.ende()
+            os.environ["XDG_CACHE_HOME"] = vorige
+
+        u.reisst_ab = len(paket) // 2
+        frisch("Laden abgerissen")
+        a = t.warte(90, update="hinweis")
+        teil = lager / f"{name}.teil"
+        da = teil.stat().st_size if teil.is_file() else 0
+        P.pruefe("Laden abgerissen: der Anfang bleibt liegen", a["traf"] and 0 < da < len(paket),
+                 (a.get("update"), da))
+        t.ende()
+        u.anfragen.clear()
+        t.start().warte(120, bereit=True, identitaet=True)
+        a = t.warte(90, update="bereit")
+        P.pruefe("nach dem Neustart geht es dort weiter, und dann ist es bereit",
+                 a["traf"] and u.pakete() == [f"bytes={da}-"], (a.get("update"), u.pakete()))
+        P.pruefe("in der Anfrage steht nichts ueber den Nutzer",
+                 all(set(k) <= {"host", "range", "content-length", "connection"} for _, _, k in u.anfragen),
+                 [k for _, _, k in u.anfragen])
+        t.bild("neu-update-bereit")
+
+        # NACH DEM PRUEFEN GETAUSCHT, vor dem Tipp.
+        (lager / name).write_bytes(bytes(kaputt))
+        P.pruefe("getauscht nach dem Pruefen: „Neu starten“ laesst sich druecken", neu_starten())
+        a = t.warte(60, update="verworfen")
+        P.pruefe("getauscht nach dem Pruefen: verworfen, nichts eingerichtet", a["traf"], a.get("update"))
+        bleibt_beim_alten("getauscht nach dem Pruefen")
+
+        # EIN PAKET, DAS NICHT STARTET.
+        if WIN:
+            schlecht = (Path(os.environ["SystemRoot"]) / "System32" / "whoami.exe").read_bytes()
+        else:
+            ohne = Path(tempfile.mkdtemp()) / "b"
+            shutil.copytree(soll, ohne, symlinks=True)
+            (ohne / "lib" / "libsqlite3.so").write_bytes(b"keine Bibliothek")
+            schlecht = packe(ohne)
+        u.gib_heraus(s, neu, system, name, schlecht)
+        frisch("neue Fassung startet hier nicht")
+        t.warte(90, update="bereit")
+        neu_starten()
+        a = t.warte(60, update="misslungen")
+        P.pruefe("neue Fassung startet hier nicht: BitDM sagt es", a["traf"], a.get("update"))
+        bleibt_beim_alten("neue Fassung startet hier nicht")
+        t.bild("neu-update-misslungen")
+        pruefe_dateien(programm, bauten / "neu" if not WIN else bauten / f"{NAME}-{alt}",
+                       "danach", "alten")
+
+        u.gib_heraus(s, neu, system, name, paket)
+        if WIN:
+            pruefe_abgeschossenes_setup(t, u, programm, soll, neu, vorher, frisch, neu_starten)
+            # Zurueck auf Anfang fuer den guten Fall.
+            beende_alle(programm)
+            richte_ein(hier)
+        frisch("der gute Fall")
+        a = t.warte(90, update="bereit")
+        P.pruefe("der gute Fall: bereit", a["traf"], a.get("update"))
+        P.pruefe("„Neu starten“ gedrueckt", neu_starten())
+        try:
+            t.p.wait(90)
+            P.pruefe("das alte BitDM ist zu", True)
+        except subprocess.TimeoutExpired:
+            P.pruefe("das alte BitDM ist zu", False)
+        t.p = None  # Ab hier antwortet ein anderer Prozess, gestartet von der neuen Fassung.
+        pruefe_danach(t, programm, soll, neu, vorher)
+        ende = time.monotonic() + 30
+        while liegt() and time.monotonic() < ende:
+            time.sleep(0.5)
+        P.pruefe("das Paket ist weggeraeumt", not liegt(), liegt())
+        u.anfragen.clear()
+        beende_alle(programm)
+        t.start().warte(60, bereit=True, identitaet=True)
+        time.sleep(8)
+        P.pruefe("noch einmal gestartet: nichts mehr zu holen, keine Anfrage",
+                 t.tu("stand").get("update") == "nichts" and not u.anfragen, u.anfragen)
+    finally:
+        u.halt()
+        t.ende()
+        beende_alle(programm)
+
+
+def packe(ordner: Path) -> bytes:
+    """Wie .github/workflows/linux.yml."""
+    ziel = Path(tempfile.mkdtemp()) / "p.tar.gz"
+    subprocess.run(["tar", "-C", str(ordner), "--transform", r"s,^\.,bitdm,S", "-czf", str(ziel), "."], check=True)
+    return ziel.read_bytes()
+
+
+def pruefe_danach(t: Bitdm, programm: Path, soll: Path, neu: str, vorher: dict) -> None:
+    a = t.warte(120, bereit=True, identitaet=True, fassung=neu)
+    P.pruefe(f"BitDM ist von selbst wieder da, jetzt {neu}", a["traf"], (a.get("fassung"), lage(a)))
+    P.pruefe("dieselbe Identitaet, dieselbe Wallet, derselbe Verlauf",
+             all(a.get(k) == vorher[k] for k in ("id", "wallet")) and verlauf(a) == verlauf(vorher), lage(a))
+    P.pruefe("der angefangene Text ist noch da", a.get("entwuerfe") == vorher["entwuerfe"], a.get("entwuerfe"))
+    P.pruefe("genau ein BitDM laeuft", len(laeuft_noch(programm)) == 1, laeuft_noch(programm))
+    t.bild("neu-update-fertig")
+    pruefe_dateien(programm, soll, "danach")
+    daneben = [f.name for f in programm.parent.parent.iterdir()
+               if f != programm.parent and (f.name.startswith(".bitdm-tausch-") or f.name.endswith(".alt"))]
+    P.pruefe("von der alten Fassung liegt nichts mehr herum", not daneben, daneben)
+    if WIN:
+        P.pruefe("kein Eintrag fuer das naechste Anmelden blieb zurueck", not einmal_eintraege(), einmal_eintraege())
+
+
+def pruefe_abgeschossenes_setup(t, u, programm, soll, neu, vorher, frisch, neu_starten) -> None:
+    """Strom weg, waehrend das Setup schreibt. Beim naechsten Anmelden macht es weiter."""
+    was = "Setup mittendrin beendet"
+    frisch(was)
+    t.warte(90, update="bereit")
+    neu_starten()
+    try:
+        t.p.wait(90)
+    except subprocess.TimeoutExpired:
+        P.pruefe(f"{was}: das alte BitDM ist zu", False)
+        return
+    t.p = None
+    beiseite = programm.parent.with_name(programm.parent.name + ".alt")
+    ende = time.monotonic() + 60
+    while not beiseite.is_dir() and time.monotonic() < ende:
+        time.sleep(0.02)
+    time.sleep(0.3)
+    subprocess.run(["powershell", "-NoProfile", "-Command",
+                    "Get-Process | Where-Object { $_.Name -like 'bitdm-windows-setup*' } | Stop-Process -Force"],
+                   capture_output=True, timeout=60)
+    time.sleep(1)
+    eintrag = einmal_eintraege()
+    P.pruefe(f"{was}: die alte Fassung liegt daneben, und Windows weiss, wie es weitergeht",
+             beiseite.is_dir() and len(eintrag) == 1 and len(eintrag[0][1]) <= 260, eintrag)
+    if not eintrag:
+        return
+    # Wie Windows beim Anmelden: ausfuehren, und danach den Eintrag loeschen (das "!" davor).
+    subprocess.run(eintrag[0][1], timeout=300, check=False)
+    import winreg  # noqa: PLC0415
+
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, EINMAL, 0, winreg.KEY_SET_VALUE) as k:
+        winreg.DeleteValue(k, eintrag[0][0])
+    pruefe_danach(t, programm, soll, neu, vorher)
+
+
 @contextmanager
-def server():
+def server(neueste: str = ""):
     """Relay 8080 und Zwischenlager 8099, wie sie der Testbau eingebaut hat."""
-    with (P.ordner / "server.log").open("wb") as log:
+    with (P.ordner / "server.log").open("ab") as log:
         p = subprocess.Popen([sys.executable, str(SERVER / "tools" / "testaufbau.py")], stdout=log, stderr=log,
-                             env={**os.environ, "PYTHONUTF8": "1"})
+                             env={**os.environ, "PYTHONUTF8": "1", "BITDM_NEUESTE_FASSUNG": neueste})
         try:
             for _ in range(60):
                 if p.poll() is not None:
@@ -585,14 +933,21 @@ def server():
 
 def main() -> int:
     global P
-    P = Protokoll(Path(sys.argv[2]).resolve())
+    argumente = [a for a in sys.argv[1:] if a != "--nur-update"]
+    bauten = Path(argumente[0]).resolve()
+    P = Protokoll(Path(argumente[1]).resolve())
     P.schreib(f"# Prüflauf {'Windows' if WIN else '(Generalprobe unter Linux)'}, "
               f"{time.strftime('%d.%m.%Y, %H:%M')} Uhr")
     if WIN:
         P.schreib(f"\nWindows {'.'.join(map(str, sys.getwindowsversion()[:3]))}")
     try:
-        with server():
-            ablauf(Path(sys.argv[1]).resolve())
+        if len(argumente) == len(sys.argv) - 1:
+            with server():
+                ablauf(bauten)
+        # Mit einem eigenen Relay: der hier nennt eine neuere Fassung, und dann laedt BitDM.
+        with server(neueste=fassung_von(next(d for d in (bauten / "neuer").glob(f"{NAME}-*") if d.is_dir())
+                                        if WIN else bauten / "neuer")):
+            ablauf_update(bauten)
     except BaseException as e:
         P.pruefe("der Prüflauf kam bis zum Ende", False, f"{type(e).__name__}: {e}")
         raise

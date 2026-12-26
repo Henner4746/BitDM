@@ -50,10 +50,10 @@ constexpr const char* kMitgebracht[] = {
 // dahinter sechs zufaellige Zeichen.
 constexpr char kTauschordner[] = ".bitdm-tausch-";
 
-// Die beiden Bibliotheken, die erst spaeter geladen werden: Datenbank und
-// Verschluesselung. Alles andere laedt schon mit diesem Programm. NICHT
-// libdartjni.so: der fehlt fast ueberall libjvm.so, und BitDM braucht sie nicht.
-constexpr const char* kBibliotheken[] = {"libsqlite3.so",
+// Was erst spaeter geladen wird: BitDM selbst, Datenbank und Verschluesselung.
+// Alles andere laedt schon mit diesem Programm. NICHT libdartjni.so: der fehlt
+// fast ueberall libjvm.so, und BitDM braucht sie nicht.
+constexpr const char* kBibliotheken[] = {"libapp.so", "libsqlite3.so",
                                          "liblibsignal_frb.so"};
 
 // Hier steht im neuen BitDM, welche Leitung auf sein Zeichen wartet.

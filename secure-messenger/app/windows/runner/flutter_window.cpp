@@ -132,6 +132,9 @@ bool FlutterWindow::OnCreate() {
   einladung_kanal_ = std::make_unique<EinladungKanal>(
       flutter_controller_->engine()->messenger());
 
+  update_kanal_ = std::make_unique<UpdateKanal>(
+      flutter_controller_->engine()->messenger(), [this]() { return GetHandle(); });
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show(zeige_mit_);
   });
@@ -172,6 +175,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       HoleNachVorn(hwnd);
       return kUebergabeAngenommen;
     }
+    case UpdateKanal::kFertig:
+      if (flutter_controller_ && update_kanal_) update_kanal_->Fertig();
+      return 0;
     case WM_GETMINMAXINFO:
       SetzeMindestgroesse(hwnd, reinterpret_cast<MINMAXINFO*>(lparam));
       break;

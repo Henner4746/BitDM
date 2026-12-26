@@ -1,10 +1,14 @@
 # Prüft BitDM auf einem echten Windows, ohne dass jemand zusieht.
 #
-#   bauen   — zwei Testbauten: diese Fassung und die, die es zuletzt gab. Eigener Name, eigener
-#             Datenordner, eigener Relay auf 127.0.0.1 (secure-messenger/app/tools/windows_testbau.py).
+#   schluessel — ein Wegwerf-Schlüssel für das Update aus der App. Die Testbauten glauben nur ihm,
+#             und nur ihnen gilt er.
+#   bauen   — drei Testbauten: diese Fassung, die, die es zuletzt gab, und noch einmal diese, eins
+#             hochgezählt. Eigener Name, eigener Datenordner, eigener Relay auf 127.0.0.1
+#             (secure-messenger/app/tools/windows_testbau.py).
 #   pruefen — installiert die alte, richtet sie ein, aktualisiert mit Daten und bedient die neue:
-#             Schlüsselablage, Sperre, Löschen, Beenden mittendrin, Thema „Glas“
-#             (secure-messenger/app/tools/windows_pruefung.py).
+#             Schlüsselablage, Sperre, Löschen, Beenden mittendrin, Thema „Glas“. Danach holt sich
+#             BitDM die nächste Fassung selbst: falsche Unterschrift, abgerissenes Laden,
+#             abgeschossenes Setup und der gute Fall (secure-messenger/app/tools/windows_pruefung.py).
 #
 # NUR VON HAND und nur mit Leserecht. Nichts hiervon kommt je an einen Release: das macht
 # windows.yml, und das baut immer die richtige Fassung.
@@ -36,18 +40,39 @@ permissions:
   contents: read
 
 jobs:
+  schluessel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      oeffentlich: ${{ steps.neu.outputs.oeffentlich }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: neu
+        run: |
+          mkdir schluessel
+          echo "oeffentlich=$(python3 secure-messenger/app/tools/update_probe.py schluessel schluessel/schluessel.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: schluessel
+          key: testbau-schluessel-${{ github.run_id }}
+          enableCrossOsArchive: true
+
   bauen:
+    needs: schluessel
     runs-on: windows-latest
     timeout-minutes: 90
     strategy:
       matrix:
-        fassung: [alt, neu]
+        fassung: [alt, neu, neuer]
     env:
       # Nie unmittelbar im Skript: was hier jemand eintippt, soll kein Befehl werden.
       RELAY: ${{ inputs.relay }}
       LAGER: ${{ inputs.lager }}
       PUSH: ${{ inputs.push }}
       ALT: ${{ inputs.alt }}
+      SCHLUESSEL: ${{ needs.schluessel.outputs.oeffentlich }}
     defaults:
       run:
         shell: pwsh
@@ -94,7 +119,9 @@ jobs:
         run: |
           $bau = 'secure-messenger/app/tools/windows_testbau.py'
           $wohin = @('--bauen', '--relay', $env:RELAY, '--lager', $env:LAGER, '--push', $env:PUSH, '--installer', 'bauten')
-          if ('${{ matrix.fassung }}' -eq 'neu') { $wohin += @('--neuer-als', $env:ALT) }
+          if ('${{ matrix.fassung }}' -ne 'alt') { $wohin += @('--neuer-als', $env:ALT, '--update-schluessel', $env:SCHLUESSEL) }
+          # Dieselben Quellen noch einmal, nur eine Fassung weiter: die holt sich BitDM dann selbst.
+          if ('${{ matrix.fassung }}' -eq 'neuer') { $wohin += '--eins-weiter'; $wohin[$wohin.IndexOf('bauten')] = 'bauten/neuer' }
           python $bau auszug/secure-messenger/app bitdm-test @wohin
           if ($LASTEXITCODE -ne 0) { throw "Testbau schlug fehl." }
           if ('${{ matrix.fassung }}' -eq 'alt') {
@@ -102,7 +129,7 @@ jobs:
             python $bau auszug/secure-messenger/app bitdm-test-b --vorher bitdm-test @wohin
             if ($LASTEXITCODE -ne 0) { throw "Testbau der Gegenseite schlug fehl." }
           }
-          Get-ChildItem bauten
+          Get-ChildItem bauten -Recurse -Depth 1
       # Ueber den Zwischenspeicher statt als Artefakt: der Platz fuer Artefakte gilt fuer das
       # ganze Konto und war am 25.12.2026 voll.
       - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -115,7 +142,7 @@ jobs:
     # Mit einem anderen Relay sind es nur Testbauten zum Ansehen: der hier läuft auf 127.0.0.1.
     if: inputs.relay == 'http://127.0.0.1:8080' && inputs.lager == 'http://127.0.0.1:8099'
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       BITDM_BEENDEN: ${{ inputs.beenden }}
       PYTHONUTF8: '1'
@@ -136,6 +163,17 @@ jobs:
           path: bauten
           key: testbau-neu-${{ github.run_id }}
           fail-on-cache-miss: true
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: bauten
+          key: testbau-neuer-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: schluessel
+          key: testbau-schluessel-${{ github.run_id }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.12'
@@ -144,7 +182,9 @@ jobs:
           python -m venv venv
           venv\Scripts\python -m pip install --quiet --only-binary :all: --require-hashes -r secure-messenger/server/requirements.txt
       - name: Prüflauf
-        run: venv\Scripts\python secure-messenger/app/tools/windows_pruefung.py bauten ergebnis
+        run: |
+          Copy-Item schluessel/schluessel.json bauten/
+          venv\Scripts\python secure-messenger/app/tools/windows_pruefung.py bauten ergebnis
       - name: Protokoll zeigen
         if: always()
         run: |
