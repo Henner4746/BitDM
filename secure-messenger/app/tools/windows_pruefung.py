@@ -594,6 +594,10 @@ def beende_alle(programm: Path) -> None:
 
 
 def fassung_von(ordner: Path) -> str:
+    # version.json legt Flutter unter Windows nicht dazu. Dort nennt der Testbau seine Fassung im
+    # Ordnernamen (windows_testbau.py).
+    if WIN:
+        return ordner.name.rsplit("-", 1)[1]
     return json.loads((ordner / "data" / "flutter_assets" / "version.json").read_text("utf-8"))["version"]
 
 
