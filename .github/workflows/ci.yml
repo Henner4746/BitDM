@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Relay-Abhaengigkeiten (die Tests starten echte Server)
@@ -66,7 +66,7 @@ jobs:
           printf '%s\n' '#!/bin/bash' 'exec 7z x -y "-o$(cygpath -w "$5")" "$(cygpath -w "$3")" > /dev/null' > "$RUNNER_TEMP/unzip/unzip"
           chmod +x "$RUNNER_TEMP/unzip/unzip"
           cygpath -w "$RUNNER_TEMP/unzip" >> "$GITHUB_PATH"
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: '3.44.8'
           channel: stable
@@ -95,7 +95,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: libsodium fuer XEdDSA

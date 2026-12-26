@@ -56,7 +56,7 @@ jobs:
       # Sonar verlangt fuer Dart die aufgeloesten Pakete (pubspec.lock), sonst
       # fehlen Typen und die Befunde werden unvollstaendig. Dieselbe
       # Flutter-Fassung wie in ci.yml und im Submodul secure-messenger/app/.flutter.
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: '3.44.8'
           channel: stable
@@ -69,7 +69,7 @@ jobs:
       # Berichte stand jeder Pull-Request bei 0 % und war rot. Ob die Tests
       # gruen sind, entscheidet ci.yml. Hier wird nur gemessen, deshalb haelt
       # ein roter Test den Lauf nicht auf.
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Relay-Pakete und libsodium
@@ -122,7 +122,7 @@ jobs:
 
       # Ab v6 laeuft die Aktion nicht mehr in einem Docker-Container und sieht
       # damit die eben geholten Pakete (Sonar-Doku zu Dart).
-      - uses: SonarSource/sonarqube-scan-action@d209202bc7d53ff1cc128f7f907dac145c9d6ae9 # v8.3.0
+      - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: https://sonarcloud.io
