@@ -251,8 +251,8 @@ redirect page, because GitHub strips `obtainium://` links; on
 
 **With neither,** BitDM can download the next version itself from 3.0.0 on, when
 you tap a button and agree. It only accepts what is signed with the same key, and
-Android asks once more afterwards. On Linux it downloads by itself and offers a
-restart. How it works:
+Android asks once more afterwards. On Windows and Linux it downloads by itself and
+offers a restart. How it works:
 [`lib/core/update`](secure-messenger/app/lib/core/update/update_ablauf.dart).
 
 BitDM is in neither official catalogue, F-Droid's or Google Play's. The APK is still built
