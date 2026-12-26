@@ -911,6 +911,9 @@ def _ablauf(anna: Mensch, ben: Mensch, proben: Path, art: str) -> None:
 def _loeschen_und_zurueck(ben: Mensch) -> None:
     # ── Alles loeschen ──
     ben.uebersicht()
+    # Die Meldung zur Sicherung liegt vier Sekunden ueber der letzten Zeile und nimmt den Klick.
+    while ben.finde("^Gespeichert:"):
+        time.sleep(0.5)
     n = ben.rolle_zu("^Panik-Modus")
     ben.s.mouse.click(n["x"], n["y"])
     ben.warte("^Alles l.schen")
