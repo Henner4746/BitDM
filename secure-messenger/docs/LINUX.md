@@ -73,8 +73,13 @@ starte das Skript noch einmal.
 ist; „Neu starten“ tauscht den Ordner aus. Abschalten: Einstellungen › Ueber
 BitDM. Das geht nur, wenn der Ordner dir gehoert, sonst niemand hineinschreiben
 darf und nur das darin liegt, was BitDM mitbringt. Hast du etwas Eigenes
-hineingelegt oder gehoert er root, sagt BitDM nur, dass es eine neue gibt. Auf
-Dateisystemen ohne `RENAME_EXCHANGE` (etwa NFS) auch.
+hineingelegt, auch in `data` oder `lib`, oder gehoert er root, sagt BitDM nur,
+dass es eine neue gibt. Auf Dateisystemen ohne `RENAME_EXCHANGE` (etwa NFS)
+klappt der Tausch nicht. BitDM sagt das dann, und alles bleibt, wie es war.
+
+**Teilt ihr euch einen Rechner,** muss BitDM bei den anderen Konten zu sein, wenn
+es denselben Ordner benutzt. Sonst klappt das Update nicht, und die alte Fassung
+laeuft weiter.
 
 **Von Hand:** BitDM beenden, `~/bitdm` loeschen und neu entpacken. Deine
 Nachrichten liegen woanders, in `~/.local/share/com.bitdm.bitdm/`.
@@ -99,9 +104,12 @@ die alte weg ist, und wechselt beide Ordner in einem Schritt
 danach nicht, bevor sie die Datenbank oeffnet, kommt die alte zurueck.
 
 * `bitdm --startprobe` sagt mit 0, ob hier alles laedt.
+* Was in den Ordner gehoert, steht in `update_tausch.cc` (`kMitgebracht`,
+  `kInData`). Tiefer als `data` und `lib` sieht BitDM nicht nach: was jemand nach
+  `data/flutter_assets` legt, ist nach dem Update weg.
 * Der ganze Weg mit zwei echten Bauten und allen boesen Faellen:
   `tools/windows_pruefung.py --nur-update <bauten> <ergebnis>`. Zuletzt gruen am
-  26.12.2026 in einem Container mit Ubuntu 24.04 unter Xvfb (37 Pruefungen).
+  26.12.2026 in einem Container mit Ubuntu 24.04 unter Xvfb (40 Pruefungen).
 * **Nicht geprueft:** ein echter Desktop und andere Distributionen.
 
 ---
