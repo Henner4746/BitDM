@@ -173,13 +173,15 @@ def nachricht(user: str, nr: int) -> None:
 
 
 def live(user: str, nr: int) -> int:
-    """Wie der Relay eine Nachricht an eine STEHENDE Leitung gibt."""
+    """Wie der Relay eine Nachricht an eine STEHENDE Leitung gibt. Zurueck kommt `q`,
+    die Nummer, mit der das Geraet sie quittiert."""
+    q = r.neue_queue_q()
     with r.schreibsperre, r.db:
         zeile = r.db.execute("INSERT INTO queue (recipient, recipient_device, sender,"
-                             " sender_device, ciphertext, ts) VALUES (?,?,?,?,?,?)",
-                             (user, nr, "absender", 1, b"geheim", time.time())).lastrowid
+                             " sender_device, ciphertext, ts, q) VALUES (?,?,?,?,?,?,?)",
+                             (user, nr, "absender", 1, b"geheim", time.time(), q)).lastrowid
     r.webpush_erwarte_quittung(user, nr, zeile)
-    return zeile
+    return q
 
 
 def endpunkt_von(user: str, nr: int):

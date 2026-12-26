@@ -301,7 +301,8 @@ void main() {
   File vermerk() {
     final da = [
       for (final p in reste())
-        if (p != db.path && p != '${db.path}-abgemeldet') File(p)
+        // Der Name und nicht der Weg: unter Windows schreibt ihn listSync anders.
+        if (!const {'t.db', 't.db-abgemeldet'}.contains(File(p).uri.pathSegments.last)) File(p)
     ];
     expect(da, hasLength(1), reason: '$da');
     expect(da.single.uri.pathSegments.last, matches(RegExp(r'^rest-[0-9a-f]{8}$')));

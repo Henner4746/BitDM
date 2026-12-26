@@ -177,7 +177,8 @@ void main() {
     test('ein neuer Kern an derselben Ablage macht weiter', () async {
       await du.w.sende('freund', umschlag(r), 'n1');
       du.w.vergiss();
-      final neu = Weiterreichen(ablage: du.ablage, fuerAndere: true);
+      // MIT DER UHR DES TESTS: mit der echten lief dieser Test am 26.12.2026 ab.
+      final neu = Weiterreichen(ablage: du.ablage, fuerAndere: true, uhr: () => feld.zeit);
       expect(neu.unterwegs('n1'), isTrue);
       expect(neu.angebot('jemand'), isNotNull);
     });
