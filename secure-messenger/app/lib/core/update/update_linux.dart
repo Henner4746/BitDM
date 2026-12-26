@@ -35,6 +35,10 @@ class LinuxEinrichter extends UpdateEinrichter {
   /// So lange darf die neue Fassung brauchen, bis sie "bereit" sagt.
   final Duration geduld;
 
+  /// Nur fuer Tests: die Leitung zur neuen Fassung. Zu geht sie sonst, wenn dieser Prozess endet.
+  @visibleForTesting
+  IOSink? leitung;
+
   @override
   Future<UpdateArt> art() async =>
       Platform.version.contains('linux_x64') && await _programmordner() != null
@@ -93,6 +97,7 @@ class LinuxEinrichter extends UpdateEinrichter {
       throw e is EinrichtenGescheitert ? e : EinrichtenGescheitert('${e.runtimeType}');
     }
 
+    leitung = helfer.stdin;
     // AB HIER GIBT ES KEIN ZURUECK mehr in dieses Programm.
     await a.schliesse();
     try {

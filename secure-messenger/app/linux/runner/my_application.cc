@@ -12,6 +12,7 @@
 #include "fenster.h"
 #include "geheime_ablage.h"
 #include "schluesselbund.h"
+#include "update_kanal.h"
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
@@ -31,6 +32,9 @@ struct _MyApplication {
   // Kanal "bitdm/schluesselbund" — den Eintrag im Schluesselbund entfernen,
   // siehe schluesselbund.cc.
   FlMethodChannel* schluesselbund;
+  // Kanal "bitdm/update" — der Tausch gegen eine neue Fassung, siehe
+  // update_kanal.cc.
+  FlMethodChannel* update_kanal;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -118,6 +122,8 @@ static void my_application_activate(GApplication* application) {
   self->fenster_kanal = fenster_kanal_neu(bote, window);
   g_clear_object(&self->einladung_kanal);
   self->einladung_kanal = einladung_kanal_neu(bote);
+  g_clear_object(&self->update_kanal);
+  self->update_kanal = update_kanal_neu(bote);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -179,6 +185,7 @@ static void my_application_dispose(GObject* object) {
   g_clear_object(&self->schluesselbund);
   g_clear_object(&self->fenster_kanal);
   g_clear_object(&self->einladung_kanal);
+  g_clear_object(&self->update_kanal);
   if (self->fenster != nullptr) {
     g_object_remove_weak_pointer(G_OBJECT(self->fenster),
                                  reinterpret_cast<gpointer*>(&self->fenster));
