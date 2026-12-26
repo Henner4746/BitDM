@@ -153,6 +153,25 @@ jobs:
             $p | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
             $p
           }
+      # Verkleinert und als Text: so kommen die Bilder auch heraus, wenn der Platz fuer
+      # Artefakte voll ist. Darauf sind nur Testkonten.
+      - name: Bilder als Text
+        if: always()
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $art = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+          $guete = New-Object Drawing.Imaging.EncoderParameters 1
+          $guete.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality), 80L
+          foreach ($f in Get-ChildItem ergebnis -Recurse -Filter neu-*.png) {
+            $b = [Drawing.Image]::FromFile($f.FullName)
+            $m = New-Object IO.MemoryStream
+            $b.Save($m, $art, $guete)
+            $t = [Convert]::ToBase64String($m.ToArray())
+            "BILD-ANFANG $($f.BaseName) $($b.Width)x$($b.Height)"
+            for ($i = 0; $i -lt $t.Length; $i += 4000) { $t.Substring($i, [Math]::Min(4000, $t.Length - $i)) }
+            "BILD-ENDE $($f.BaseName)"
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         # Ist der Platz voll, steht das Protokoll trotzdem oben.
