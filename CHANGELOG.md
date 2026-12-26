@@ -21,10 +21,9 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 
 **BitDM kann sich selbst aktualisieren.** Zum ersten Mal zu sehen ist das mit der Fassung nach dieser.
 
-- Linux: BitDM lädt die neue Fassung im Hintergrund und sagt dir über den Chats, wenn sie bereit ist. Ein Klick auf „Neu starten“, und nach ein paar Sekunden ist BitDM wieder da. Das geht, wenn du BitDM in einen eigenen Ordner entpackt hast und dort nichts von dir liegt. Sonst zeigt BitDM nur, dass es eine neue Fassung gibt.
+- Windows und Linux: BitDM lädt die neue Fassung im Hintergrund und sagt dir über den Chats, wenn sie bereit ist. Ein Klick auf „Neu starten“, und nach ein paar Sekunden ist BitDM wieder da. Unter Windows geht das, wenn du BitDM mit dem Setup nur für dich eingerichtet hast, unter Linux, wenn es in einem eigenen Ordner liegt. Liegt in dem Ordner etwas von dir, oder kam BitDM als ZIP oder über Scoop, zeigt BitDM nur, dass es eine neue Fassung gibt.
 - Android: Hast du BitDM als APK von uns, lädst du die neue Fassung mit einem Tipp in BitDM. Android fragt danach selbst noch einmal und braucht beim ersten Mal deine Erlaubnis „Unbekannte Apps installieren“. Kam BitDM aus F-Droid, bekommst du Updates weiter nur von dort.
-- Windows: Hier zeigt BitDM vorerst nur, dass es eine neue Fassung gibt, wie bisher.
-- Eingerichtet wird nie ungefragt. Unter Linux kannst du auch das Laden abschalten: Einstellungen › Über BitDM.
+- Eingerichtet wird nie ungefragt. Unter Windows und Linux kannst du auch das Laden abschalten: Einstellungen › Über BitDM.
 - BitDM nimmt nur, was mit unserem Schlüssel unterschrieben ist, und nie eine ältere Fassung. Klappt etwas nicht, läuft die alte weiter, und deine Daten bleiben da.
 - Hast du „Über Tor verbinden“ an, lädt BitDM nur auf deinen Tipp und nur durch Tor, bei „Nur in der Nähe“ gar nicht. Schaltest du eines davon ein, während geladen wird, hört BitDM sofort damit auf.
 

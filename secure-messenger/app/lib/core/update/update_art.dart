@@ -47,9 +47,9 @@ enum UpdateArt {
 /// laeuft ja noch die alte. Deshalb ist ein System erst an, wenn sein Weg einmal ganz
 /// durchgelaufen ist. Testbauten fragen hier nicht (update_schluessel.dart, `updateProbe`).
 const Map<UpdateArt, bool> updateFreigegeben = {
-  // ERST NACH EINEM GRUENEN LAUF von .github/workflows/windows-pruefung.yml auf true. Bis dahin
-  // lief nur das Setup, und nur unter Wine (tools/windows_setup_probe.py).
-  UpdateArt.windowsSetup: false,
+  // tools/windows_pruefung.py auf einem echten Windows (.github/workflows/windows-pruefung.yml),
+  // 26.12.2026. Das Setup dazu unter Wine: tools/windows_setup_probe.py.
+  UpdateArt.windowsSetup: true,
   // tools/windows_pruefung.py --nur-update, 26.12.2026.
   UpdateArt.linuxOrdner: true,
   // Mit einem Testbau am echten Mac, 26.12.2026: Laden, Fortsetzen, falsche Unterschrift, andere

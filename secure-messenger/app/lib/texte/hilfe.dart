@@ -131,8 +131,9 @@ const Map<String, Map<String, String>> texteHilfe = {
         'With neither, BitDM offers you the new version itself: choose '
         '“Download” above your chats, then Android asks whether to install it. '
         'Your identity and contacts stay.\n\n'
-        'On Linux, BitDM downloads new versions by itself and then offers a '
-        'restart. Where it can’t do that, get the new version from bitdm.net.',
+        'On Windows and Linux, BitDM downloads new versions by itself and '
+        'then offers a restart. Where it can’t do that, get the new version '
+        'from bitdm.net.',
 
     'hilfe.notiz.frage': 'Note to self',
     'hilfe.notiz.antwort':
@@ -308,9 +309,9 @@ const Map<String, Map<String, String>> texteHilfe = {
         'Ohne beides bietet dir BitDM die neue Version selbst an: Wähl über '
         'deinen Chats „Laden“, danach fragt Android, ob es sie installieren '
         'soll. Identität und Kontakte bleiben erhalten.\n\n'
-        'Unter Linux lädt BitDM neue Versionen von selbst und bietet dann den '
-        'Neustart an. Wo das nicht geht, holst du die neue Version von '
-        'bitdm.net.',
+        'Unter Windows und Linux lädt BitDM neue Versionen von selbst und '
+        'bietet dann den Neustart an. Wo das nicht geht, holst du die neue '
+        'Version von bitdm.net.',
 
     'hilfe.notiz.frage': 'Notiz an mich',
     'hilfe.notiz.antwort':
