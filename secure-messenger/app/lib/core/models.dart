@@ -1079,6 +1079,11 @@ class AppPreferences {
   /// es bei jedem Start nicht erneut piept.
   final String? fassungGemeldet;
 
+  /// VON SELBST AKTUALISIEREN: am Rechner laedt BitDM eine neue Fassung, ohne
+  /// zu fragen, und bietet dann den Neustart an (core/update/). Ab Werk an.
+  /// Eingerichtet wird nie von selbst, und ueber Tor auch nicht geladen.
+  final bool updateVonSelbst;
+
   /// DIE ZWOELF WOERTER SIND NOCH NICHT GEPRUEFT. Gesetzt gleich beim Anlegen,
   /// geloescht mit der bestandenen Kontrolle (lib/core/woerter_probe.dart).
   /// Steht es beim naechsten Start noch da — "Spaeter", oder die App wurde auf
@@ -1213,6 +1218,7 @@ class AppPreferences {
     this.panikFach,
     this.fassungSpaeter,
     this.fassungGemeldet,
+    this.updateVonSelbst = true,
     this.woerterPruefen = false,
     this.sicherungAngebot = false,
     this.sicherungErinnern = true,
@@ -1252,6 +1258,7 @@ class AppPreferences {
     bool loeschePanikFach = false,
     String? fassungSpaeter,
     String? fassungGemeldet,
+    bool? updateVonSelbst,
     bool? woerterPruefen,
     bool? sicherungAngebot,
     bool? sicherungErinnern,
@@ -1289,6 +1296,7 @@ class AppPreferences {
         panikFach: loeschePanikFach ? null : (panikFach ?? this.panikFach),
         fassungSpaeter: fassungSpaeter ?? this.fassungSpaeter,
         fassungGemeldet: fassungGemeldet ?? this.fassungGemeldet,
+        updateVonSelbst: updateVonSelbst ?? this.updateVonSelbst,
         woerterPruefen: woerterPruefen ?? this.woerterPruefen,
         sicherungAngebot: sicherungAngebot ?? this.sicherungAngebot,
         sicherungErinnern: sicherungErinnern ?? this.sicherungErinnern,

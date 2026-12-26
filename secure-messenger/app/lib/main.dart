@@ -31,6 +31,11 @@ import 'core/empfang.dart';
 import 'core/empfangswecker.dart';
 import 'core/push.dart';
 import 'core/store/sqlite_zugang.dart' show datenbankFestschreiben;
+import 'core/update/update_ablauf.dart';
+import 'core/update/update_einrichter.dart';
+import 'core/update/update_laden.dart';
+import 'core/update/update_schluessel.dart';
+import 'fassung.dart';
 import 'themen.dart';
 import 'oberflaeche/app_thema.dart';
 import 'oberflaeche/apple_stil.dart';
@@ -329,6 +334,27 @@ Future<void> main(List<String> args) async {
         await datenbankFestschreiben();
       };
   }
+
+  // DER UPDATER, NUR IM ECHTEN BitDM. Wer mit einem eigenen Relay baut, bekaeme sonst sein
+  // Programm durch eines ersetzt, das mit unserem Server redet. Er tut erst etwas, wenn der
+  // Relay eine neuere Fassung nennt (core/update/update_ablauf.dart).
+  zustand.ebenAktualisiert = args.contains(nachUpdateArgument);
+  if (updateProbe || relayBasis == 'https://relay.bitdm.net') {
+    if (UpdateEinrichter.hier() case final e?) {
+      zustand.update = UpdateAblauf(
+          einrichter: e,
+          lader: UpdateLader(basis: Uri.parse(updateBasis)),
+          schluessel: updateSchluessel,
+          eigene: appFassung,
+          probe: updateProbe,
+          pause: updateProbe ? () => const Duration(seconds: 2) : null)
+        ..ebenMisslungen = args.contains(updateMisslungenArgument);
+    }
+  }
+  // "ICH LAUFE", an die Wache unter Linux (linux/runner/update_tausch.cc). HIER, also bevor die
+  // Datenbank aufgeht: eine neue Fassung hebt sie vielleicht an, und dann kann die alte sie
+  // nicht mehr lesen. Zurueck geht es nur bis zu dieser Stelle.
+  if (zustand.ebenAktualisiert) await UpdateEinrichter.frage<void>('gestartet');
 
   // VOR DEN RUECKRUFEN DES VERTEILERS: ab hier weiss der Zustand, dass
   // niemand hinsieht.

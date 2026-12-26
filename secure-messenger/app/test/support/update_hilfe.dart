@@ -1,11 +1,16 @@
 // update_hilfe.dart — Listen fuer die Tests des Updaters, unterschrieben mit einem Schluessel, den
 // es nur fuer die Dauer eines Laufs gibt. Er steht in keiner Datei.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:bitdm/core/anhang/abbruch.dart';
+import 'package:bitdm/core/update/update_art.dart';
+import 'package:bitdm/core/update/update_einrichter.dart';
+import 'package:bitdm/core/update/update_laden.dart';
 import 'package:bitdm/core/update/update_liste.dart';
 import 'package:cryptography/dart.dart';
 import 'package:pointycastle/export.dart';
@@ -147,4 +152,77 @@ class UpdateServer {
   }
 
   Future<void> halt() => _server.close(force: true);
+}
+
+/// Der Einrichter ohne System dahinter: merkt sich, was er tun sollte.
+class EinrichterAttrappe extends UpdateEinrichter {
+  EinrichterAttrappe({this.welche = UpdateArt.linuxOrdner, Directory? wo})
+      : wo = wo ?? Directory('/gibt/es/nicht');
+  UpdateArt welche;
+  final Directory wo;
+
+  /// Was [richteEin] wirft, statt etwas zu tun.
+  Object? wirft;
+
+  /// Haelt [richteEin] an.
+  Completer<void>? haelt;
+  final auftraege = <UpdateAuftrag>[];
+  var geraeumt = 0;
+
+  @override
+  Future<UpdateArt> art() async => welche;
+  @override
+  Future<Directory> ordner() async => Directory('${wo.path}/update');
+  @override
+  Future<Directory> bereiteOrdner() async => wo.existsSync() ? super.bereiteOrdner() : ordner();
+  @override
+  Future<void> raeume() async => geraeumt++;
+  @override
+  Future<void> richteEin(UpdateAuftrag a) async {
+    await haelt?.future;
+    if (wirft case final w?) throw w;
+    auftraege.add(a);
+    await a.schliesse();
+    await a.beende();
+  }
+}
+
+/// Ein Lader ohne Netz und ohne Platte, fuer Widget-Tests: die Uhr dort steht, und auf eine echte
+/// Antwort wartete er ewig.
+class LaderAttrappe extends UpdateLader {
+  LaderAttrappe(this.ich) : super(basis: Uri.parse('http://127.0.0.1:1'));
+  final WegwerfSchluessel ich;
+  int groesse = 60060393;
+
+  /// Wirft beim Laden des Pakets.
+  Object? wirft;
+
+  /// Haelt das Paket bei [anteil] an.
+  Completer<void>? haelt;
+  double anteil = .42;
+  final geholt = <String>[];
+
+  @override
+  Future<Uint8List> liste(String fassung, {Abbruch? abbruch}) async {
+    geholt.add('liste $fassung');
+    return unterschrieben(
+        listenText(fassung: fassung, gueltigBis: '2999-01-01', dateien: [
+          for (final a in UpdateArt.values)
+            if (a.laedt) 'datei ${a.system} ${a.dateiname(fassung)} $groesse ${'a' * 64}'
+        ]),
+        ich);
+  }
+
+  @override
+  Future<File> paket(UpdateDatei datei,
+      {required String fassung,
+      required Directory ordner,
+      void Function(double anteil)? fortschritt,
+      Abbruch? abbruch}) async {
+    geholt.add(datei.name);
+    fortschritt?.call(anteil);
+    if (haelt case final h?) await (abbruch?.oder(h.future) ?? h.future);
+    if (wirft case final w?) throw w;
+    return File('${ordner.path}/${datei.name}');
+  }
 }

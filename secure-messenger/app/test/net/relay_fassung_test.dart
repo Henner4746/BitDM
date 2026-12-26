@@ -65,6 +65,16 @@ void main() {
     expect(ereignisse.whereType<RelayNeuesteFassung>(), isEmpty);
   });
 
+  test('ZURUECKGENOMMEN: auch das wird gemeldet, bei jeder Anmeldung', () async {
+    zusatz = {'neueste': '1.9.0'};
+    final (_, vorher) = await verbinde();
+    expect(vorher.whereType<RelayKeineFassung>(), isEmpty);
+    zusatz = {};
+    final (c, danach) = await verbinde();
+    expect(c.neuesteFassung, isNull);
+    expect(danach.whereType<RelayKeineFassung>(), hasLength(1));
+  });
+
   test('Unsinn im Feld gilt als nicht gesagt', () async {
     zusatz = {'neueste': 'Bitte hier klicken: https://boese.example'};
     final (c, ereignisse) = await verbinde();

@@ -14,9 +14,10 @@ import 'dart:async';
 import 'dart:convert' show jsonDecode, jsonEncode, utf8;
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' show AppExitType;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show MissingPluginException;
+import 'package:flutter/services.dart' show MissingPluginException, ServicesBinding;
 import 'package:sqlite3/common.dart' show SqliteException;
 import 'app_state_verlauf.dart';
 
@@ -59,6 +60,7 @@ import 'core/web_push.dart';
 import 'core/messenger_core.dart';
 import 'core/nah/funk.dart';
 import 'core/real_messenger_core.dart';
+import 'core/update/update_ablauf.dart';
 import 'core/m4a_dauer.dart';
 import 'core/sprach_spieler.dart';
 import 'core/sprache.dart';
@@ -84,6 +86,7 @@ import 'fassung.dart';
 part 'app_state_anzeige.dart';
 part 'app_state_empfang.dart';
 part 'app_state_gruppen.dart';
+part 'app_state_update.dart';
 part 'app_state_wallet.dart';
 
 /// Was "Kontakt hinzufuegen" wirklich bewirkt hat.
@@ -2213,6 +2216,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     // abgelaufene Nachrichten auf und verband neu, gegen einen Kern, der
     // gerade zugeht. Alles dort fragt `gesperrt`.
     gesperrt = true;
+    _update?.geaendert();
     // Im Hintergrund gesperrt: ein Dienst mit "Empfangsbereit" waere jetzt
     // eine Behauptung ohne etwas dahinter (siehe [empfangMoeglich]). Im
     // Vordergrund laeuft keiner — `vordergrund(true)` hat ihn schon beendet.
@@ -2915,8 +2919,9 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Text der Benachrichtigung — von der Oberflaeche uebersetzt gesetzt.
   String Function(String) updateMeldeText = (v) => 'BitDM $v is available.';
 
-  void _nimmNeuesteFassung(String f) {
+  void _nimmNeuesteFassung(String? f) {
     neuesteFassung = f;
+    unawaited(_update?.angesagt(f));
     final h = updateHinweis;
     if (h != null && einstellungen.fassungGemeldet != h) {
       if (updateBenachrichtigen) {
@@ -2937,6 +2942,35 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     await _merkeEinstellung((e) => e.copyWith(fassungSpaeter: f));
     notifyListeners();
   }
+
+  /// DER UPDATER (core/update/update_ablauf.dart), oder null: im Browser, auf
+  /// dem iPhone, mit eigenem Relay und in Tests. Dann bleibt es beim Hinweis.
+  /// Was AppState damit zu tun hat, steht in app_state_update.dart.
+  UpdateAblauf? get update => _update;
+  UpdateAblauf? _update;
+  set update(UpdateAblauf? u) {
+    _update = u;
+    if (u == null) return;
+    u
+      ..darfInsNetz = (() => _updateDarfInsNetz)
+      ..darfVonSelbst = (() => einstellungen.updateVonSelbst && !einstellungen.tor)
+      ..addListener(notifyListeners);
+  }
+
+  /// Dieser Start ist der erste nach einem Update (Startargument
+  /// `--nach-update`). Steht einmal da, bis jemand es wegtippt.
+  bool ebenAktualisiert = false;
+
+  /// Woran die Oberflaeche gerade arbeitet, wovon AppState nichts weiss: eine
+  /// Aufnahme, eine Bearbeitung. Gesetzt von Home.
+  UpdateHindernis? Function()? updateHindernisOben;
+
+  /// Ob gerade eine Sicherung entsteht ([sichere]).
+  bool _sichert = false;
+
+  /// Der letzte Entwurf, der in die Datenbank ging. Vor dem Beenden wird
+  /// darauf gewartet, sonst laeuft das nebenher.
+  Future<void> _entwurfLauf = Future<void>.value();
 
   /// Schreibt eine Einstellung, ohne an einer gesperrten Datenbank zu
   /// scheitern — ein Hinweis darf nie einen Fehler ausloesen.
@@ -2974,7 +3008,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (!hatIdentitaet) return;
     // Ein Entwurf ist kein Grund fuer eine Fehlermeldung: der Text steht ja
     // noch im Feld.
-    unawaited(core.speichereEntwurf(chatId, neu).catchError((Object e) => _merkeTechnisch(e)));
+    final davor = _entwurfLauf;
+    final lauf =
+        core.speichereEntwurf(chatId, neu).catchError((Object e) => _merkeTechnisch(e));
+    _entwurfLauf = davor.then((_) => lauf);
   }
 
   /// Verteilerlisten (siehe [Verteiler]).
@@ -4353,6 +4390,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     }
     final tmp = await zwischenordner();
     final datei = File('${tmp.path}${pfadTrenner}$name');
+    _sichert = true;
     try {
       // IM try: ist das Geraet voll, bliebe sonst eine halbe Kopie liegen und
       // machte es noch voller.
@@ -4362,6 +4400,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       if (wo != null) await sicherungGemacht();
       return wo;
     } finally {
+      _sichert = false;
       // Die Kopie im Zwischenspeicher ist verschluesselt, aber sie hat dort
       // nichts verloren, sobald sie ihren Ort hat.
       try {
@@ -6051,6 +6090,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   Future<void> setzeEinstellungen(AppPreferences neu) async {
     await core.setPreferences(neu);
     einstellungen = neu;
+    _update?.geaendert();
     unawaited(_merkeWebPushMeldung());
     await _wendeSchutzAn();
   }
@@ -6535,6 +6575,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     empfangsHindernis = null;
     _einstellungenBekannt = false;
     einstellungen = const AppPreferences();
+    neuesteFassung = null;
+    ebenAktualisiert = false;
+    // Samt dem geladenen Paket: wer hier nachsieht, soll nichts finden.
+    unawaited(_update?.vergiss());
     // SOFORT MELDEN, ohne vorher auf das System zu warten: ein Bild dazwischen
     // zeichnete sonst den alten Bildschirm ohne Daten und stuerzte ab. Und der
     // Zettel ist da schon vergessen, sonst holte sich die Oberflaeche die alte
@@ -6593,6 +6637,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _entsorgt = true;
     _haltTakteAn();
     _verwirfAlleVersande();
+    _update?.dispose();
     spieler.dispose();
     unawaited(core.dispose());
     super.dispose();

@@ -2171,6 +2171,9 @@ class RealMessengerCore implements MessengerCore {
       case RelayNeuesteFassung(:final fassung):
         _neuesteFassung = fassung;
         if (!_fassungCtl.isClosed) _fassungCtl.add(fassung);
+      case RelayKeineFassung():
+        _neuesteFassung = null;
+        if (!_fassungCtl.isClosed) _fassungCtl.add(null);
       // Die Geraeteliste: der Relay gibt nur Hinweise, die Liste selbst
       // wird geholt und geprueft (geraeteverwaltung.dart).
       case RelayAbgemeldet():
@@ -2182,13 +2185,13 @@ class RealMessengerCore implements MessengerCore {
   }
 
   String? _neuesteFassung;
-  final _fassungCtl = StreamController<String>.broadcast();
+  final _fassungCtl = StreamController<String?>.broadcast();
 
   @override
   String? get neuesteFassung => _neuesteFassung;
 
   @override
-  Stream<String> get neuesteFassungGemeldet => _fassungCtl.stream;
+  Stream<String?> get neuesteFassungGemeldet => _fassungCtl.stream;
 
   Future<void> _fuelleNachUndMelde() async {
     final relay = _relay;

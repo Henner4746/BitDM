@@ -67,7 +67,7 @@ extension _Listenkarten on _HomeState {
           sicherungAngebotKarte(),
         // EINMAL NACH EINER WOCHE OHNE SICHERUNG (abschaltbar).
         if (st.sicherungErinnerungFaellig) sicherungErinnerungKarte(),
-        if (st.updateHinweis != null) updateKarte(st.updateHinweis!),
+        if (st.updateKarte case final k?) updateKarte(k),
     ];
     return [...karten, if (karten.isNotEmpty) const SizedBox(height: Masse.nah)];
   }

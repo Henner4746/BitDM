@@ -730,6 +730,8 @@ class ChatRepository {
       panikFach: (lies('panik_fach') ?? '').isEmpty ? null : lies('panik_fach'),
       fassungSpaeter: (lies('fassung_spaeter') ?? '').isEmpty ? null : lies('fassung_spaeter'),
       fassungGemeldet: (lies('fassung_gemeldet') ?? '').isEmpty ? null : lies('fassung_gemeldet'),
+      // Ab Werk AN, also `!= '0'` wie bei autoScroll.
+      updateVonSelbst: lies('update_von_selbst') != '0',
       woerterPruefen: lies('woerter_pruefen') == '1',
       sicherungAngebot: lies('sicherung_angebot') == '1',
       // Ab Werk AN, also `!= '0'` wie bei autoScroll.
@@ -775,6 +777,7 @@ class ChatRepository {
       setze('panik_fach', p.panikFach ?? '');
       setze('fassung_spaeter', p.fassungSpaeter ?? '');
       setze('fassung_gemeldet', p.fassungGemeldet ?? '');
+      setze('update_von_selbst', p.updateVonSelbst ? '1' : '0');
       setze('woerter_pruefen', p.woerterPruefen ? '1' : '0');
       setze('sicherung_angebot', p.sicherungAngebot ? '1' : '0');
       setze('sicherung_erinnern', p.sicherungErinnern ? '1' : '0');

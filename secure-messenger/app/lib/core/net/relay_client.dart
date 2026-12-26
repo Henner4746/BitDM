@@ -250,6 +250,12 @@ class RelayNeuesteFassung extends RelayEvent {
   const RelayNeuesteFassung(this.fassung);
 }
 
+/// Der Relay hat bei der Anmeldung keine Fassung genannt: er kennt das Feld
+/// nicht, oder eine Ansage wurde zurueckgenommen.
+class RelayKeineFassung extends RelayEvent {
+  const RelayKeineFassung();
+}
+
 /// Die Verbindung ist weg. Ob und wann neu verbunden wird, entscheidet die
 /// Schicht darueber.
 /// Die Erlaubnis des Relays, ein Stueck im Zwischenlager abzulegen.
@@ -854,11 +860,14 @@ class RelayClient {
           webPushSchluessel = wp is String && wp.length == 87 ? wp : null;
           // VOR dem Abschluss der Anmeldung: wer nach `connect()` fragt,
           // findet die Fassung dann schon vor.
+          //
+          // AUCH "NICHTS" IST EINE AUSKUNFT: nimmt Henrik eine Ansage zurueck,
+          // darf niemand die Fassung mehr einrichten (core/update/).
           final f = liesFassung(m['neueste']);
-          if (f != null) {
-            _neuesteFassung = f;
-            _events.add(RelayNeuesteFassung(f));
-          }
+          _neuesteFassung = f;
+          _events.add(f == null
+              ? const RelayKeineFassung()
+              : RelayNeuesteFassung(f));
           if (!angemeldet.isCompleted) angemeldet.complete();
         } else if (!angemeldet.isCompleted) {
           // MIT DEM GRUND, wenn der Relay einen nennt (gesperrt, ausgelastet).

@@ -542,16 +542,16 @@ class FakeMessengerCore implements MessengerCore {
   FernCodewort? get codewortFuerTest => _codewort;
 
   String? _neuesteFassung;
-  final _fassungCtl = StreamController<String>.broadcast();
+  final _fassungCtl = StreamController<String?>.broadcast();
 
   @override
   String? get neuesteFassung => _neuesteFassung;
 
   @override
-  Stream<String> get neuesteFassungGemeldet => _fassungCtl.stream;
+  Stream<String?> get neuesteFassungGemeldet => _fassungCtl.stream;
 
-  /// Fuer Tests: der Relay nennt bei der Anmeldung [fassung].
-  void simuliereNeuesteFassung(String fassung) {
+  /// Fuer Tests: der Relay nennt bei der Anmeldung [fassung], oder keine.
+  void simuliereNeuesteFassung(String? fassung) {
     _neuesteFassung = fassung;
     _fassungCtl.add(fassung);
   }

@@ -91,7 +91,8 @@ const Map<String, Map<String, String>> texteNEinst = {
     'n_einst.w_wandern': 'theme colours change drift animation',
     'n_einst.w_schrift': 'font text size bigger large',
     'n_einst.w_kontrast': 'contrast accessibility readable',
-    'n_einst.w_fassung': 'version about licence terms privacy policy website update',
+    'n_einst.w_fassung': 'version about licence terms privacy policy website',
+    'n_einst.w_update': 'update upgrade new version download install automatic',
   },
   'de': <String, String>{
     'n_einst.suche': 'Einstellung suchen',
@@ -178,6 +179,7 @@ const Map<String, Map<String, String>> texteNEinst = {
     'n_einst.w_wandern': 'farben wechsel animation',
     'n_einst.w_schrift': 'schriftgröße text größer groß',
     'n_einst.w_kontrast': 'barrierefreiheit lesbar',
-    'n_einst.w_fassung': 'version lizenz nutzungsregeln datenschutz webseite update',
+    'n_einst.w_fassung': 'version lizenz nutzungsregeln datenschutz webseite',
+    'n_einst.w_update': 'update aktualisieren neue fassung version laden installieren automatisch',
   },
 };

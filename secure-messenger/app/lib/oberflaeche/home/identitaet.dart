@@ -671,7 +671,13 @@ extension _Identitaet on _HomeState {
             ),
             const SizedBox(height: 16),
           ],
-          Text(gross(t(_loescht ? 'n_notfall.loescht' : 'creating')),
+          Text(
+              gross(t(_loescht
+                  ? 'n_notfall.loescht'
+                  : _richtetEin
+                      ? 'n_update.richtetEin'
+                      : 'creating')),
+              textAlign: TextAlign.center,
               style: mono(size: 12, color: p.dim, spacing: 1.8)),
         ]),
       );

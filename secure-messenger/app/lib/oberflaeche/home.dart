@@ -56,6 +56,9 @@ import '../core/sprache.dart';
 import '../core/suchwort.dart';
 import '../core/links.dart';
 import '../core/teilen.dart';
+import '../core/update/update_ablauf.dart';
+import '../core/update/update_art.dart';
+import '../core/update/update_liste.dart' show UpdateDatei;
 import '../core/benachrichtigungen.dart';
 import '../bewegung.dart';
 import '../masse.dart';
@@ -168,6 +171,7 @@ part 'home/schluessel_pruefung.dart';
 part 'home/chatliste.dart';
 part 'home/chatsuche.dart';
 part 'home/listenkarten.dart';
+part 'home/update_karte.dart';
 part 'home/kontakt_neu.dart';
 part 'home/kontaktweg.dart';
 part 'home/leitung.dart';
@@ -409,6 +413,22 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   /// Gerade wird alles geloescht ([doWipe]).
   bool _loescht = false;
+
+  // ── Felder von home/update_karte.dart
+
+  /// Gerade wird eine neue Fassung eingerichtet ([_UpdateKarten._neuStarten]).
+  bool _richtetEin = false;
+
+  /// Was ein Neustart hier abschneiden wuerde und AppState nicht sehen kann
+  /// ([AppState.updateHindernisOben]). Ausgewaehlte Fotos stehen in einem eigenen Fenster vor
+  /// allem anderen, an "Neu starten" kommt dann niemand.
+  UpdateHindernis? _updateHindernisHier() => _aufnahmeSeit != null
+      ? UpdateHindernis.aufnahme
+      : _bearbeitungsZiel != null || _bezugOffen?.bearbeitung == true
+          ? UpdateHindernis.bearbeitung
+          : _sendetGerade || _teilen.wartend != null
+              ? UpdateHindernis.versand
+              : null;
 
   /// Zeichnet den Balken nach, solange eine Fernloeschung laeuft — einmal je
   /// Minute, in der letzten Minute jede Sekunde. Ohne Wecker stand "10 Min."
@@ -800,6 +820,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     unawaited(_teilen.pruefe());
     st.addListener(_aktualisiere);
     st.frageOhneBereinigung = _frageMetadaten;
+    st.updateHindernisOben = _updateHindernisHier;
     // Schon das erste Bild so, wie es zuletzt war (main.dart, ladeAnzeige).
     if (anzeigeThema.value.id == st.anzeigeThemaId) {
       _thema = _gewaehltesThema;
@@ -1310,6 +1331,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _einladungen.removeListener(_einladungAngekommen);
     _einladungsKanal?.schliesse();
     if (st.frageOhneBereinigung == _frageMetadaten) st.frageOhneBereinigung = null;
+    if (st.updateHindernisOben == _updateHindernisHier) st.updateHindernisOben = null;
     _teilen.removeListener(_teilenGeaendert);
     _teilen.dispose();
     _fernAnzeigeTakt?.cancel();

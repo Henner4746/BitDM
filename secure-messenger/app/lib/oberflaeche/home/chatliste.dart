@@ -1,4 +1,4 @@
-// chatliste.dart — Chatliste: Filter, Suche, Anfragen, Update-Karte.
+// chatliste.dart — Chatliste: Filter, Suche, Anfragen.
 //
 // Teil von home.dart (part). Der Zustand (Felder) steht in _HomeState,
 // und was beim Sperren vergessen wird, regelt _raeumeOberflaecheAuf dort.
@@ -149,36 +149,6 @@ extension _Chatliste on _HomeState {
         'ungelesen' => st.ungelesenIn(id) > 0,
         _ => true,
       };
-
-  /// Der ruhige Hinweis auf eine neue Fassung ueber der Chatliste.
-  ///
-  /// KEIN ALARM UND KEINE SPERRE: die App bleibt voll benutzbar, und "Spaeter"
-  /// nimmt die Karte fuer genau diese Fassung weg (AppState.updateSpaeter).
-  /// Im Browser gibt es nichts zu installieren — dort laedt "Neu laden" die
-  /// Seite, und der Server liefert die neue Fassung aus.
-  Widget updateKarte(String neu) {
-    return Container(
-      key: const ValueKey('update-hinweis'),
-      margin: const EdgeInsets.fromLTRB(17, 8, 17, 0),
-      padding: const EdgeInsets.all(11),
-      decoration: _deko(
-          color: p.surf2,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: p.line)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(t('updateAvail').replaceFirst('{neu}', neu),
-            style: mono(size: 12, color: p.ink, height: 1.4)),
-        const SizedBox(height: 8),
-        _knopfPaar(
-            outlineBtn(
-                kIsWeb ? t('updateReload') : t('updateSite'),
-                kIsWeb ? browserNeuLaden : () => _oeffneLink('https://bitdm.net'),
-                padding: const EdgeInsets.all(8)),
-            outlineBtn(t('updateLater'), () => unawaited(st.updateSpaeter()),
-                accent: false, padding: const EdgeInsets.all(8))),
-      ]),
-    );
-  }
 
   /// Der Server laesst dieses Geraet gerade nicht herein und hat gesagt,
   /// warum: was los ist, ob sich die App selbst kuemmert, und was der Nutzer

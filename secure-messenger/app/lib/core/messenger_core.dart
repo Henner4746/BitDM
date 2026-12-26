@@ -389,8 +389,9 @@ abstract class MessengerCore {
   /// er es nicht gesagt hat (aeltere Relays sagen es nie).
   String? get neuesteFassung;
 
-  /// Meldet [neuesteFassung], sobald der Relay sie bei der Anmeldung nennt.
-  Stream<String> get neuesteFassungGemeldet;
+  /// Meldet nach jeder Anmeldung [neuesteFassung], auch null: dann nennt der
+  /// Relay keine, oder keine mehr.
+  Stream<String?> get neuesteFassungGemeldet;
 
   /// Welche Mitglieder eine eigene Gruppennachricht schon haben.
   Future<Set<String>> zugestelltAn(String gruppe, String messageId);

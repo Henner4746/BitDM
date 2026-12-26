@@ -57,6 +57,19 @@ void main() {
       expect(p.blockScreenshots, isFalse);
     }, timeout: const Timeout(Duration(minutes: 2)));
 
+    test('"Von selbst aktualisieren" ist ab Werk an und bleibt aus, wenn es aus ist',
+        () async {
+      final a = nutzer('alice');
+      addTearDown(a.aufraeumen);
+      await a.starten();
+      await a.core.createIdentity();
+      final vorher = await a.core.getPreferences();
+      expect(vorher.updateVonSelbst, isTrue);
+      await a.core.setPreferences(vorher.copyWith(updateVonSelbst: false));
+      await a.neustart();
+      expect((await a.core.getPreferences()).updateVonSelbst, isFalse);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
     test('Thema, Wandern, Sprache und Effekt kommen nach dem Neustart zurueck',
         () async {
       // Bis 25.09.2026 vergass die App Sprache und Aussehen bei jedem Start.

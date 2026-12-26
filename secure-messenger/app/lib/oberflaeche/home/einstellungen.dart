@@ -320,6 +320,8 @@ extension _Einstellungen on _HomeState {
       _ => [
           // Version, Webseite, Nutzungsregeln (identitaet.dart).
           punkt('fassung', t('einstieg.ueberTitel'), () => [ueberBitdmBlock()]),
+          if (st.update != null)
+            punkt('update', t('n_update.titel'), _updateTeile, kopf: t('n_update.titel')),
         ],
     };
   }
