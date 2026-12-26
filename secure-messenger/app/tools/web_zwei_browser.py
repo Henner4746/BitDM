@@ -502,10 +502,15 @@ class Mensch:
     def rolle_zu(self, muster: str) -> dict:
         """Der Vorlesebaum kennt auch, was unter dem Rand liegt."""
         self.warte(muster)
+        vorher = None
         for _ in range(60):
             n = self.finde(muster)
             if n and 60 < n["y"] < 780:
                 return self.ruhig(muster)
+            # Weiter geht es nicht: die letzte Zeile steht dann tiefer, aber ganz im Bild.
+            if n and n["y"] == vorher and n["y"] < self.s.viewport_size["height"] - 30:
+                return self.ruhig(muster)
+            vorher = n and n["y"]
             self.s.mouse.move(self.s.viewport_size["width"] / 2, 450)
             self.s.mouse.wheel(0, 500 if not n or n["y"] >= 780 else -300)
             time.sleep(0.3)
