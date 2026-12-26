@@ -4,7 +4,7 @@ Alle Fassungen der App BitDM. Details und Belege je Funktion:
 [`secure-messenger/docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md).
 Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <https://bitdm.net>.
 
-## Nächste Fassung (noch nicht erschienen)
+## 3.0.0 (26.12.2026)
 
 **Nachrichten über Bluetooth (Android): Aktualisiert beide Handys.** Alte und neue Versionen sehen sich über Bluetooth nicht. Nachrichten gehen dann über den Server oder warten.
 
